@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.0...hooks-plugin-v2.23.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **git-plugin:** keep closing keywords out of commit messages ([#3913](https://github.com/laurigates/claude-plugins/issues/3913)) ([c88d9bc](https://github.com/laurigates/claude-plugins/commit/c88d9bcf049004912dd4619fa978fcf4d80c2b6a))
+
 ## [2.23.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.22.9...hooks-plugin-v2.23.0) (2026-11-29)
 
 
