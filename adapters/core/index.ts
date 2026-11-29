@@ -31,8 +31,11 @@ export {
 export { extractFrontmatterBlock, parseFrontmatter } from "./frontmatter.ts";
 export { FUSE_DEPTH, RRF_K, rrfFuse } from "./fusion.ts";
 export {
+  DEFAULT_LOCAL_SKILL_DIRS,
   documentText,
   isUnknownPluginWarning,
+  PROJECT_SKILL_PLUGIN,
+  scanLocalSkills,
   scanSkills,
   UNKNOWN_PLUGIN_WARNING_SUFFIX,
 } from "./indexer.ts";

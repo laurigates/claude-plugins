@@ -44,6 +44,7 @@ import {
   type SearchFilters,
   type SearchResult,
   type SkillIndex,
+  scanLocalSkills,
   scanSkills,
 } from "../core/index.ts";
 import { loadConfig, resolvePins, type SkillDiscoveryConfig } from "./config.ts";
@@ -315,6 +316,21 @@ async function importTypebox(): Promise<typeof import("typebox")> {
   }
 }
 
+function collectIndexedDirs(repoRoot: string, projectRoot: string): string[] {
+  const dirs: string[] = [];
+  const seen = new Set<string>();
+  const add = (skillPath: string) => {
+    const dir = dirname(skillPath);
+    const key = realpathOrResolve(dir);
+    if (seen.has(key)) return;
+    seen.add(key);
+    dirs.push(dir);
+  };
+  for (const entry of scanLocalSkills(projectRoot).entries) add(entry.path);
+  for (const entry of scanSkills(repoRoot).entries) add(entry.path);
+  return dirs;
+}
+
 /**
  * pi extension factory. Heavy work (index build) happens on session_start,
  * not here — factories run in invocations that never start a session;
@@ -324,6 +340,7 @@ async function importTypebox(): Promise<typeof import("typebox")> {
 const skillDiscovery = async (pi: ExtensionAPI): Promise<void> => {
   const { Type } = await importTypebox();
 
+  let sessionCwd: string | null = null;
   let loaded: { config: SkillDiscoveryConfig; warnings: string[] } | null = null;
   let indexPromise: Promise<SkillIndex> | null = null;
   /** Warnings already surfaced this session — emitted once, not per turn. */
@@ -332,9 +349,15 @@ const skillDiscovery = async (pi: ExtensionAPI): Promise<void> => {
   let claudeEnv = createClaudeEnvState();
   /** Indexed skill directories (scan only, no embeddings), built on first need. */
   let indexedDirs: string[] | null = null;
+  let indexedDirsCwd: string | null = null;
+
+  const getCwd = (): string => sessionCwd ?? process.cwd();
+  const recordCwd = (cwd: string | undefined): void => {
+    if (cwd && cwd.length > 0) sessionCwd = cwd;
+  };
 
   const getConfig = (): SkillDiscoveryConfig => {
-    loaded ??= loadConfig({ defaultRepoRoot: DEFAULT_REPO_ROOT });
+    loaded ??= loadConfig({ defaultRepoRoot: DEFAULT_REPO_ROOT, cwd: getCwd() });
     // Surface config-file warnings ("ignored with a warning" is the
     // documented fail-safe contract); the dedupe set makes this once per
     // session even though getConfig runs every turn.
@@ -347,6 +370,7 @@ const skillDiscovery = async (pi: ExtensionAPI): Promise<void> => {
       const config = getConfig();
       const built = buildIndex({
         repoRoot: config.repoRoot,
+        projectRoot: getCwd(),
         plugins: config.plugins,
         embed: { endpoint: config.endpoint, model: config.model },
       }).then((index) => {
@@ -386,33 +410,43 @@ const skillDiscovery = async (pi: ExtensionAPI): Promise<void> => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: names the literal shell variable a skill contains
       "Skills found with search_skills may use ${CLAUDE_SKILL_DIR}; read the skill's SKILL.md first so the adapter can resolve it, or substitute that SKILL.md's absolute directory yourself.",
     ],
-    async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      recordCwd(ctx?.cwd);
       // config.k is the tool's default k too (config.ts / README contract);
       // an explicit params.k from the model wins.
       return runSearchSkills(await ensureIndex(), params, getConfig().k);
     },
   });
 
-  pi.on("session_start", async () => {
+  pi.on("session_start", async (_event, ctx) => {
+    recordCwd(ctx?.cwd);
     await ensureIndex();
   });
 
   pi.on("session_shutdown", () => {
+    sessionCwd = null;
     loaded = null;
     indexPromise = null;
     warned.clear();
     claudeEnv = createClaudeEnvState();
     indexedDirs = null;
+    indexedDirsCwd = null;
   });
 
-  pi.on("tool_call", (event, ctx) =>
-    handleClaudeEnvToolCall(event, ctx, claudeEnv, () => {
-      indexedDirs ??= scanSkills(getConfig().repoRoot).entries.map((entry) => dirname(entry.path));
+  pi.on("tool_call", (event, ctx) => {
+    recordCwd(ctx?.cwd);
+    return handleClaudeEnvToolCall(event, ctx, claudeEnv, () => {
+      const cwd = ctx.cwd || getCwd();
+      if (indexedDirs === null || indexedDirsCwd !== cwd) {
+        indexedDirsCwd = cwd;
+        indexedDirs = collectIndexedDirs(getConfig().repoRoot, cwd);
+      }
       return indexedDirs;
-    }),
-  );
+    });
+  });
 
-  pi.on("before_agent_start", async (event) => {
+  pi.on("before_agent_start", async (event, ctx) => {
+    recordCwd(ctx?.cwd);
     recordExpandedSkills(claudeEnv, event.prompt);
     const config = getConfig();
     const index = await ensureIndex();

@@ -51,6 +51,7 @@ import {
   SEARCH_SKILLS_TOOL_DESCRIPTION,
   type SkillEntry,
   type SkillIndex,
+  scanLocalSkills,
   scanSkills,
   stripAvailableSkillsBlocks,
 } from "../core/index.ts";
@@ -156,6 +157,21 @@ export function handleClaudeEnvToolExecute(
   args.command = rewrite.command;
 }
 
+function collectIndexedDirs(repoRoot: string, projectRoot: string): string[] {
+  const dirs: string[] = [];
+  const seen = new Set<string>();
+  const add = (skillPath: string) => {
+    const dir = dirname(skillPath);
+    const key = realpathOrResolve(dir);
+    if (seen.has(key)) return;
+    seen.add(key);
+    dirs.push(dir);
+  };
+  for (const entry of scanLocalSkills(projectRoot).entries) add(entry.path);
+  for (const entry of scanSkills(repoRoot).entries) add(entry.path);
+  return dirs;
+}
+
 /**
  * Named Plugin export (§4.1): OpenCode resolves the path-like spec relative
  * to the declaring config file and calls every exported Plugin-typed const.
@@ -173,6 +189,7 @@ export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
     statePromise ??= (async () => {
       const index = await buildIndex({
         repoRoot: config.repoRoot,
+        projectRoot: input.directory,
         plugins: config.plugins,
         embed: { endpoint: config.endpoint, model: config.model },
       });
@@ -259,7 +276,7 @@ export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
         output,
         claudeEnvFor(toolInput.sessionID),
         () => {
-          indexedDirs ??= scanSkills(config.repoRoot).entries.map((entry) => dirname(entry.path));
+          indexedDirs ??= collectIndexedDirs(config.repoRoot, input.directory);
           return indexedDirs;
         },
         input.directory,

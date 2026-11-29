@@ -18,7 +18,7 @@ OpenCode binding (`opencode/`) in
 
 | Path | What |
 |------|------|
-| `core/` | Indexer (marketplace scan + DIY frontmatter parse + compatibility filter), BM25 (Lucene IDF, k1=1.2, b=0.75), ollama `/api/embed` client (`search_document:`/`search_query:` prefixes, BM25 fallback), RRF fusion (k=60), L2-normalized Float32Array vector index, XDG content-hash embedding cache, shared render templates, the Claude Code variable resolver both bindings share (`claude-env.ts`) |
+| `core/` | Indexer (marketplace scan + project-local scan + DIY frontmatter parse + compatibility filter), BM25 (Lucene IDF, k1=1.2, b=0.75), ollama `/api/embed` client (`search_document:`/`search_query:` prefixes, BM25 fallback), RRF fusion (k=60), L2-normalized Float32Array vector index, XDG content-hash embedding cache, shared render templates, the Claude Code variable resolver both bindings share (`claude-env.ts`) |
 | `CUTOVER.md` | The #2093/#2094 gate: measurement procedure, the frozen threshold + provenance, the hybrid-integrity guards, and the refuted gate constructions |
 | `eval/` | `tasks.json` (committed golden task set, k=5), `run-eval.ts` runner, ranker seam (`hybrid \| bm25Only \| embeddingOnly \| random(seed) \| oracle \| nameSubstring \| descriptionSubstring`), baseline derivation (the export-opencode glob, computed offline; the pi arm reports `BASELINE_ARM=ABSENT` since #2093 removed `pi/tiers.yaml`), `results/` (gitignored per-run output) |
 | `pi/` | pi binding (#2090) — default-exported extension factory: `search_skills` pull tool + `before_agent_start` push injection, `skill-discovery.json` config |
@@ -150,8 +150,8 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   "k": 5,                                    // push top-k (and search_skills default)
   "endpoint": "http://localhost:11434",      // embedding endpoint
   "model": "nomic-embed-text",               // embedding model
-  "pins": ["git-plugin:git-commit"],         // always injected; ranked results fill k after pins
-  "plugins": ["git-plugin"],                 // index only these plugins; absent/[] = every plugin
+  "pins": ["git-plugin:git-commit"],         // always injected (also accepts "project:<name>"); ranked results fill k after pins
+  "plugins": ["git-plugin"],                 // filter marketplace plugins; absent/[] = every plugin (project-local skills always included)
   "push": true,                              // false = pull-only (debug/ablation)
   "sessionNudges": true                      // false = no session-plugin spinup/end nudges
 }
@@ -206,13 +206,13 @@ config file; the tuple form carries the options):
 - Options (all optional): `repoRoot` (default: this checkout, derived from
   the plugin file's location), `k` (push top-k, default 5), `endpoint` /
   `model` (embeddings; default `http://localhost:11434` /
-  `nomic-embed-text`), `pins` (skill ids always injected first; unknown ids
-  warn and skip), `plugins` (marketplace plugin names to index, e.g.
-  `["git-plugin"]`; absent or empty indexes every plugin; a name the
-  marketplace lacks warns and is ignored; a value with any element that is not
-  a non-empty string is ignored whole, with a warning that every plugin is
-  indexed, as in the pi binding; `just setup-opencode <plugin>...`
-  writes it), `sessionNudges` (default `true`; `false` turns off
+  `nomic-embed-text`), `pins` (skill ids always injected first, including
+  `project:<name>` local skills; unknown ids warn and skip), `plugins`
+  (marketplace plugin names to index, e.g. `["git-plugin"]`; absent or empty
+  indexes every plugin, while project-local skills are always included; a name
+  the marketplace lacks warns and is ignored; a value with any element that is
+  not a non-empty string is ignored whole, with a warning that every plugin is
+  indexed, as in the pi binding; `just setup-opencode <plugin>...` writes it), `sessionNudges` (default `true`; `false` turns off
   session-plugin's spinup and end nudges). Invalid values warn and fall back
   to defaults.
 - Runs session-plugin's spinup and end nudges (`opencode/session-nudges.ts`,
@@ -245,6 +245,30 @@ config file; the tuple form carries the options):
   `opencode export` to read the session (#2725).
   See [`docs/opencode-export.md`](../docs/opencode-export.md) § Claude Code
   variables in OpenCode.
+
+## Project-local skills
+
+Both bindings index project-local skills alongside marketplace skills so they
+appear in per-turn push injection, `search_skills`, `pins`, and the
+`${CLAUDE_SKILL_DIR}` fallback (`indexedDirs`):
+
+- **Directories scanned** (in precedence order): `.claude/skills`,
+  `.pi/skills`, `.agents/skills`, and `.opencode/skills`.
+- **Ancestor walk**: starts at the active project directory (`ctx.cwd` in pi,
+  `input.directory` in OpenCode) and walks upward up to and including the
+  nearest `.git` root (directory or worktree file), closest directory first.
+  Stops before `$HOME` when walking upward; if no `.git` is found, only the
+  active directory itself is scanned.
+- **IDs & precedence**: entries get `project:<skill-dir>` IDs (usable directly
+  in `pins`, e.g. `"pins": ["project:my-skill"]`) and follow the same
+  frontmatter and `compatibility: claude-code` rules as marketplace skills.
+  Symlinked skill directories and symlinks to the same physical `SKILL.md`
+  (such as `.agents/skills -> ../.claude/skills` or a symlink to a marketplace
+  skill) are deduplicated by canonical realpath; on name collisions, the
+  closest directory and earliest skill directory win.
+- **Always included**: `plugins` filters marketplace plugins only — project-local
+  skills are always indexed, and builds with project-local skills merge into the
+  embedding cache rather than evicting other vectors.
 
 ## Embeddings (soft dependency)
 
