@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.78.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.1...git-plugin-v2.78.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **git-plugin:** keep closing keywords out of commit messages ([#3913](https://github.com/laurigates/claude-plugins/issues/3913)) ([c88d9bc](https://github.com/laurigates/claude-plugins/commit/c88d9bcf049004912dd4619fa978fcf4d80c2b6a))
+
 ## [2.78.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.0...git-plugin-v2.78.1) (2026-11-29)
 
 
