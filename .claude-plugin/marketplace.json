@@ -181,7 +181,7 @@
       "name": "cloud-plugin",
       "source": "./cloud-plugin",
       "description": "Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-)",
-      "version": "1.1.2",
+      "version": "1.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -883,6 +883,30 @@
       "category": "language"
     },
     {
+      "name": "reverse-engineering-plugin",
+      "source": "./reverse-engineering-plugin",
+      "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
+      "version": "1.1.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "reverse-engineering",
+        "ghidra",
+        "firmware",
+        "sgx",
+        "tee",
+        "acpi",
+        "vfio",
+        "binary-analysis",
+        "decompile",
+        "uefi"
+      ],
+      "category": "development"
+    },
+    {
       "name": "rust-plugin",
       "source": "./rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
@@ -1109,30 +1133,6 @@
         "oauth"
       ],
       "category": "communication"
-    },
-    {
-      "name": "reverse-engineering-plugin",
-      "source": "./reverse-engineering-plugin",
-      "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
-      "version": "1.1.0",
-      "author": {
-        "name": "Lauri Gates"
-      },
-      "license": "MIT",
-      "repository": "https://github.com/laurigates/claude-plugins",
-      "keywords": [
-        "reverse-engineering",
-        "ghidra",
-        "firmware",
-        "sgx",
-        "tee",
-        "acpi",
-        "vfio",
-        "binary-analysis",
-        "decompile",
-        "uefi"
-      ],
-      "category": "development"
     }
   ]
 }
