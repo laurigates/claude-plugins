@@ -197,3 +197,8 @@ fi
 echo "SERVER_COUNT=${server_count}"
 emit_summary "$check_status" "$(echo -e "$issues_list")"
 echo "=== END MCP SERVERS ==="
+
+# Exit code carries severity (structured-script-output.md): 1 on ERROR,
+# 0 on OK/WARN. Every ERROR row sets check_status, so this covers them all (#3880).
+[ "$check_status" = "ERROR" ] && exit 1
+exit 0
