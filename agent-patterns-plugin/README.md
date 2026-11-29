@@ -183,8 +183,9 @@ Drive Google Antigravity CLI (`agy`) as a headless delegate: one-shot prompts wi
 - Seeing what an open agy session last ran without writing into it
 
 **Features:**
-- `scripts/agy.sh status | run | peek` with a fixed output contract and exit codes (0 success, 1 agy error, 2 refused)
-- Refuses `--resume` of a conversation another `agy` process has open; agy itself does not guard this
+- `scripts/agy.sh status | run | peek | tmux-start | tmux-send | tmux-read` with a fixed output contract and exit codes (0 success, 1 agy error, 2 refused)
+- Refuses `--resume` of a conversation another `agy` process has open: agy accepts the turn, then the open TUI overwrites it
+- tmux route types only into an idle TUI and presses Enter only after the text appears on screen
 - Notes on cloud-container auth (`GEMINI_API_KEY`, `AGY_ADC_AUTH`)
 
 #### `verify-before-plan`

@@ -1,6 +1,6 @@
 ---
 name: agy-headless
-description: Drive Antigravity CLI (agy) headless from Claude Code — one-shot prompts, JSON results, live-session check. Use when delegating a task to agy or reading an open agy session.
+description: Drive Antigravity CLI (agy) from Claude Code — headless prompts with JSON results, or a tmux-hosted TUI. Use when delegating a task to agy or reading an open agy session.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/agy.sh *), Bash(agy models), Read
 created: 2026-11-29
 modified: 2026-11-29
@@ -12,8 +12,8 @@ reviewed: 2026-11-29
 Run Google Antigravity CLI (`agy`) as a delegate from a Claude Code session and
 read its result as data. Every call goes through
 `${CLAUDE_SKILL_DIR}/scripts/agy.sh`, which pins the output format, maps agy's
-JSON to `KEY=VALUE` lines, and refuses to write into a conversation another
-`agy` process has open.
+JSON to `KEY=VALUE` lines, refuses to write into a conversation another `agy`
+process has open, and can host an interactive agy in tmux for live use.
 
 ## When to Use This Skill
 
@@ -65,13 +65,37 @@ made, read from its SQLite store with `sqlite3 -readonly`. The store holds
 protobuf blobs and has no published schema, so treat this as a best-effort view
 of agy 1.5.x, not an API.
 
+### Step 4: Talk to an interactive agy through tmux
+
+When the user wants to watch the conversation live, run agy in tmux and type
+into it:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/agy.sh" tmux-start <session> --dir <workdir> -- --model <id>
+bash "${CLAUDE_SKILL_DIR}/scripts/agy.sh" tmux-send <session> --timeout 600 -- "<one-line prompt>"
+bash "${CLAUDE_SKILL_DIR}/scripts/agy.sh" tmux-read <session> 40
+```
+
+The user can watch with `tmux attach -t <session>`. `tmux-send` types only
+when the TUI's footer reads `? for shortcuts` (idle), checks that the text
+appeared on screen before pressing Enter, waits for the footer to return to
+idle, and prints the lines between the echoed prompt and the input box. It
+refuses (exit 2, nothing typed) on a busy turn (`esc to cancel`), a trust
+prompt, a banner, or any screen it does not recognise. `tmux-start` stops at
+a folder-trust prompt and leaves answering it to the user.
+
 ## Constraints
 
-- **Do not resume a live conversation unless the user asked for it.** agy has
-  no guard of its own: `agy -p --conversation <id>` appends a turn even while an
-  interactive `agy` holds that conversation's presence lock (verified on 1.5.20
-  by holding the lock with `flock` and resuming). The wrapper refuses; pass
-  `--allow-live` only on the user's explicit request.
+- **Never resume a conversation another agy has open.** agy accepts
+  `agy -p --conversation <id>` while a TUI holds that conversation, but the TUI
+  does not reload it: its next turn is written over the same step rows, and the
+  headless turn is lost (agy 1.5.20, verified on a scratch conversation). Neither
+  SIGWINCH nor a resize reloads it; they only repaint. SIGHUP exits agy. The
+  wrapper refuses such a resume. To reach an open conversation, use the tmux
+  route if it runs in tmux, or have the user close that agy first.
+- **Validate every identifier before using it.** An empty PID or conversation
+  id silently widens a lookup: `lsof -p ""` lists every process. The wrapper
+  refuses empty or non-UUID ids.
 - **Never use `-c`/`--continue` headless.** It picks the most recent
   conversation, which is usually the one the user has open.
 - **Tool approval follows the user's agy settings.** With
@@ -105,4 +129,5 @@ Possible with token auth, untested here:
 | Structured answer | `agy.sh run --schema '<json-schema>' -- "<prompt>"` |
 | Continue a thread | `agy.sh run --resume <id> -- "<prompt>"` |
 | What an open session last ran | `agy.sh peek <id> 10` |
+| Live, watchable session | `agy.sh tmux-start <s> --dir <d>`, then `agy.sh tmux-send <s> -- "<prompt>"` |
 | Models | `agy models` |
