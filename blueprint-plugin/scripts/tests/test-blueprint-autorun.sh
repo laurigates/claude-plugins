@@ -415,6 +415,37 @@ else
 fi
 rm -rf "$sb"
 
+# ---- Test L2: the sweep never replaces a known value with a placeholder (#3865) ----
+# Documents that keep their status in the body (a `## Status` section) and
+# their title only in an `# ADR-NNNN: Title` heading have no status: or
+# title: frontmatter key. The engine used to write "unknown" over the
+# registry's recorded status and replace the recorded title with the raw
+# heading, so every session start rewrote the manifest and lost the status
+# (dotfiles, 2026-11-27: 17 ADRs went from Accepted/Superseded to unknown).
+sb=$(make_sandbox)
+write_manifest "$sb" 1 true daily null
+mf="$sb/docs/blueprint/manifest.json"
+"$real_jq" '. + {id_registry: {last_prd: 0, last_prp: 0, github_issues: {},
+    documents: {"ADR-0001": {created: "2025-12-13", relates_to: [], github_issues: [],
+                             path: "docs/adrs/0001-a.md", status: "Superseded", title: "Chezmoi strategy"}}}}' \
+    "$mf" > "$mf.new" && mv "$mf.new" "$mf"
+mkdir -p "$sb/docs/adrs"
+printf -- '---\nid: ADR-0001\ncreated: 2025-12-13\n---\n\n# ADR-0001: Chezmoi strategy\n\n## Status\n\nSuperseded\n' > "$sb/docs/adrs/0001-a.md"
+printf -- '---\nid: ADR-0002\ncreated: 2026-01-01\n---\n\n# ADR-0002: Brand new\n' > "$sb/docs/adrs/0002-b.md"
+out=$(bash "$AUTORUN" --registry-reconcile --project-dir "$sb")
+st=$("$real_jq" -r '.id_registry.documents["ADR-0001"].status' "$mf")
+ti=$("$real_jq" -r '.id_registry.documents["ADR-0001"].title' "$mf")
+[ "$st" = "Superseded" ] && ok "L2: a recorded status survives a document with no status key" \
+    || notok "L2: recorded status was replaced with '$st'"
+[ "$ti" = "Chezmoi strategy" ] && ok "L2: a recorded title survives an id-prefixed heading" \
+    || notok "L2: recorded title was replaced with '$ti'"
+nst=$("$real_jq" -r '.id_registry.documents["ADR-0002"].status' "$mf")
+[ "$nst" = "unknown" ] && ok "L2: a new entry with no status still gets unknown" \
+    || notok "L2: new entry status is '$nst'"
+out2=$(bash "$AUTORUN" --registry-reconcile --project-dir "$sb")
+assert_contains "L2: a second sweep changes nothing" "CHANGED=false" "$out2"
+rm -rf "$sb"
+
 # ---- Test M: jq calls do not grow with the number of documents (#3169) ----
 # 88 docs at several forks each took 6.3 s, past the probe's 5 s hook budget.
 # Count jq invocations for a 2-doc and a 40-doc tree; they must be equal.
