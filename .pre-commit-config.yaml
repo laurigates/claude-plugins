@@ -36,7 +36,7 @@ repos:
   # is a commit SHA on its main, tracked by a git-refs custom manager in
   # renovate.json.
   - repo: https://github.com/laurigates/.github
-    rev: 5ad30813a40c14eb883e0ba220e2a32c89a4f96d
+    rev: bc31be8e51bd61b1d0c35c754c81fe0bf5b6c6bd
     hooks:
       - id: no-closing-keywords
   - repo: local
