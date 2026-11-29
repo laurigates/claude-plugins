@@ -113,7 +113,7 @@ p_k8s() { has_dir k8s || has_dir kubernetes; }
 p_skaffold() { [ -f skaffold.yaml ]; }
 p_argocd() { has_dir argocd; }
 p_sentry() { dep_in_pkg '@sentry/[a-z-]+' || dep_in_py 'sentry-sdk'; }
-p_flags() { dep_in_pkg '@openfeature/[a-z-]+|@flagd/[a-z-]+|launchdarkly-[a-z-]+'; }
+p_flags() { dep_in_pkg '@openfeature/[a-z-]+|@flagd/[a-z-]+|launchdarkly-[a-z-]+' || dep_in_py 'openfeature-|launchdarkly-'; }
 p_mise() { [ -f mise.toml ] || [ -f .mise.toml ] || [ -f .tool-versions ]; }
 p_justfile() { [ -f justfile ] || [ -f Justfile ]; }
 p_makefile() { [ -f Makefile ]; }

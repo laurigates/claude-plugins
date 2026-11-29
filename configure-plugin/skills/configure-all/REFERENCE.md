@@ -56,7 +56,7 @@ The detector prints each probe as `SIGNAL_<NAME>=true|false`. Probes prune
 | `RELPLEASE` | `release-please-config.json` or `.release-please-manifest.json` |
 | `LOCKFILES` | count of npm, bun, pnpm, yarn and uv lockfiles within 2 levels |
 | `MCP_JSON` / `MCP_ENABLED` | `.mcp.json` / `enabledMcpjsonServers` in `.claude/settings.json` |
-| `SENTRY`, `FLAGS` | a Sentry, OpenFeature, flagd or LaunchDarkly dependency |
+| `SENTRY`, `FLAGS` | a Sentry, OpenFeature, flagd or LaunchDarkly dependency in any `package.json` or Python manifest |
 | `K8S`, `SKAFFOLD`, `ARGOCD` | `k8s/` or `kubernetes/`, `skaffold.yaml`, `argocd/` |
 
 A component without a rule in the script falls to `REVIEW` ("unknown component,
