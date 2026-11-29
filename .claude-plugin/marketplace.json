@@ -181,7 +181,7 @@
       "name": "cloud-plugin",
       "source": "./cloud-plugin",
       "description": "Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-)",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -462,7 +462,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "2.78.0",
+      "version": "2.78.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -496,7 +496,7 @@
       "name": "github-actions-plugin",
       "source": "./github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "1.13.10",
+      "version": "1.13.11",
       "author": {
         "name": "Lauri Gates"
       },
@@ -517,7 +517,7 @@
       "name": "health-plugin",
       "source": "./health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.11",
+      "version": "1.24.12",
       "author": {
         "name": "Lauri Gates"
       },
@@ -587,7 +587,7 @@
       "name": "kernel-plugin",
       "source": "./kernel-plugin",
       "description": "Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1009,7 +1009,7 @@
       "name": "tools-plugin",
       "source": "./tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.16.3",
+      "version": "2.16.4",
       "author": {
         "name": "Lauri Gates"
       },
