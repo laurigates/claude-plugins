@@ -11,16 +11,17 @@ Moved verbatim from `SKILL.md`. Read when handling pre-commit output, choosing d
 - When encountering unexpected state, report findings and ask user how to proceed
 - Include all pre-commit automatic fixes in commits
 - **GitHub issue references (REQUIRED)**: Every commit should reference related issues:
-  - **Closing keywords** (`Fixes`, `Closes`, `Resolves`) auto-close issues when merged to default branch
-  - **Reference keywords** (`Refs`, `Related to`, `See`) link without closing - use for partial work
-  - Format examples: `Fixes #123`, `Fixes: #123`, `fixes org/repo#123`
-  - Multiple issues: `Fixes #1, fixes #2, fixes #3` (repeat keyword for each)
-  - When `--issue <num>` provided, use `Fixes #<num>` or `Closes #<num>` in commit body
+  - **Commit messages use reference keywords only** (`Refs`, `Related to`, `See`): a closing keyword in a commit message closes the issue when the commit lands on the default branch, whatever the PR body says
+  - **Closing keywords** (`Fixes`, `Closes`, `Resolves`) go in the **PR body**, which closes the issue when the PR merges
+  - Format examples: commit `Refs #123`, `Refs org/repo#123`; PR body `Fixes #123`, `fixes org/repo#123`
+  - Multiple issues: commit `Refs #1, #2, #3`; PR body `Fixes #1, fixes #2, fixes #3` (repeat keyword for each)
+  - When `--issue <num>` provided, use `Refs #<num>` in the commit body and `Fixes #<num>` or `Closes #<num>` in the PR body
   - If no specific issue exists, consider creating one first for traceability
 
 ## Issue reference keywords (Step 3)
 
-   - **Closing keywords** (auto-close when merged to default branch):
+   - **In commit messages, use reference keywords only.** The closing keywords in this list belong in the PR body: in a commit message they close the issue when the commit lands on the default branch (the `no-closing-keywords` commit-msg hook rejects them).
+   - **Closing keywords** (PR body only; auto-close when the PR merges):
      - `Fixes #N` - for bug fixes that resolve an issue
      - `Closes #N` - for features that complete an issue
      - `Resolves #N` - alternative closing keyword
@@ -28,7 +29,7 @@ Moved verbatim from `SKILL.md`. Read when handling pre-commit output, choosing d
      - `Refs #N` - references issue without closing
      - `Related to #N` - indicates relationship
    - **Cross-repository references**:
-     - `Fixes owner/repo#N` - closes issue in different repo
+     - `Fixes owner/repo#N` - closes issue in different repo (PR body); `Refs owner/repo#N` in a commit
    - **Multiple issues**: `Fixes #1, fixes #2, fixes #3`
    - Keywords are case-insensitive and work with optional colon: `Fixes: #123`
 

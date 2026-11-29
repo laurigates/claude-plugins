@@ -127,7 +127,7 @@ GitHub automatically converts these patterns into clickable links:
 
 ### Closing Keywords
 
-GitHub recognizes **9 keywords** to automatically close issues when commits merge to the default branch:
+GitHub recognizes **9 keywords** that close an issue when they reach the default branch, from a merged PR's body **or from any commit message that lands there**:
 
 | Keyword | Variants | Effect |
 |---------|----------|--------|
@@ -135,21 +135,28 @@ GitHub recognizes **9 keywords** to automatically close issues when commits merg
 | fix | `fix`, `fixes`, `fixed` | Closes the issue |
 | resolve | `resolve`, `resolves`, `resolved` | Closes the issue |
 
+**Write closing keywords in the PR body only, never in a commit message.** A
+commit message keyword closes the issue whatever the PR body says, and under
+squash with `COMMIT_MESSAGES` every branch commit message lands in the squash
+body. Commit messages use `Refs #N`. Where a repo installs it, a
+`no-closing-keywords` commit-msg hook rejects a closing keyword in a commit
+message, and a CI check over the PR's commits rejects the PR.
+
 ### Reference Syntax Patterns
 
 ```bash
-# Close issue in same repository
+# PR body: close issue in same repository
 Fixes #123
 Closes #456
 Resolves #789
 
-# Close issue in different repository
+# PR body: close issue in different repository
 Fixes octo-org/octo-repo#100
 
-# Close multiple issues (use full keyword for each)
+# PR body: close multiple issues (use full keyword for each)
 Fixes #123, fixes #456, fixes #789
 
-# Reference without closing (for related context)
+# Commit message or PR body: reference without closing
 Refs #234
 Related to #567
 See #890
@@ -163,13 +170,13 @@ See #890
 
 ### When to Use Each Pattern
 
-| Scenario | Pattern | Example |
-|----------|---------|---------|
-| Bug fix that resolves an issue | `Fixes #N` | `Fixes #123` |
-| Feature that completes an issue | `Closes #N` | `Closes #456` |
-| Work related to but not completing issue | `Refs #N` | `Refs #789` |
-| Partial progress on larger issue | `Refs #N` | `Refs #101` |
-| Breaking change with migration guide | `See #N` | `See #202` |
+| Scenario | Commit message | PR body |
+|----------|----------------|---------|
+| Bug fix that resolves an issue | `Refs #123` | `Fixes #123` |
+| Feature that completes an issue | `Refs #456` | `Closes #456` |
+| Work related to but not completing issue | `Refs #789` | `Refs #789` |
+| Partial progress on larger issue | `Refs #101` | `Refs #101` |
+| Breaking change with migration guide | `See #202` | `See #202` |
 
 **Important:** Keywords only auto-close issues when merged to the **default branch**. PRs targeting other branches link but don't auto-close.
 
@@ -196,21 +203,21 @@ git diff --cached --name-only
 ### Issue Reference Examples
 
 ```bash
-# Fix with auto-close (single issue)
+# Bug fix for an issue (the PR body carries "Fixes #123")
 git commit -m "fix(api): handle timeout
 
-Fixes #123"
+Refs #123"
 
-# Feature linked to multiple issues
+# Feature linked to multiple issues (the PR body carries "Closes #457, closes #458")
 git commit -m "feat(ui): redesign dashboard
 
 Implements designs from #456
-Closes #457, closes #458"
+Refs #457, #458"
 
 # Cross-repository reference
 git commit -m "fix(shared): resolve validation bug
 
-Fixes org/shared-lib#42"
+Refs org/shared-lib#42"
 
 # Breaking change with migration reference
 git commit -m "feat(api)!: change authentication
@@ -249,7 +256,7 @@ git commit -m "feat(feature): add new capability
 Implements X feature with Y functionality.
 Includes unit tests and integration tests.
 
-Closes #123"
+Refs #123"
 
 # 6. Verify commit
 git log -1 --stat

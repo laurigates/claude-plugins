@@ -94,15 +94,17 @@ Recommended: Run Groups 1, 2, 3 in parallel (3 agents)
 
 ## Commit Message Format
 
-**Issue reference at BOTTOM:**
+**Issue reference at BOTTOM, as `Refs` (the PR body carries `Fixes #123`):**
 
 ```
 <type>: <description>
 
 <optional body explaining the change>
 
-Fixes #123
+Refs #123
 ```
+
+A closing keyword (`Fixes #N`) in a commit message closes the issue when the commit lands on the default branch, whatever the PR body says, so commits use `Refs #N` and the PR body carries `Fixes #N`.
 
 **Multiple issues in single commit:**
 
@@ -112,8 +114,8 @@ fix: resolve authentication and session handling
 - Add token refresh logic
 - Fix session timeout detection
 
-Fixes #123
-Fixes #125
+Refs #123
+Refs #125
 ```
 
 ## Branch-From-Remote Pattern

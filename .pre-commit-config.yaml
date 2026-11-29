@@ -426,6 +426,18 @@ repos:
         language: system
         files: '^scripts/(check-unrendered-templates\.sh|tests/test-check-unrendered-templates\.sh)$'
         pass_filenames: false
+      - id: check-commit-closing-keywords
+        name: no closing keywords in commit-message examples (#3801)
+        entry: ./scripts/check-commit-closing-keywords.sh
+        language: script
+        files: '^([^/]+-plugin/(skills|agents)/.*\.md|[^/]+-plugin/hooks/.*\.sh|scripts/check-commit-closing-keywords\.sh)$'
+        pass_filenames: false
+      - id: test-check-commit-closing-keywords
+        name: commit-message closing-keyword guard regression
+        entry: bash ./scripts/tests/test-check-commit-closing-keywords.sh
+        language: system
+        files: '^scripts/(check-commit-closing-keywords\.sh|lib/extract-md-elements\.py|tests/test-check-commit-closing-keywords\.sh)$'
+        pass_filenames: false
       - id: check-workflow-model
         name: every Claude workflow pins opus + explicit effort (and has a rule-table row)
         entry: ./scripts/check-workflow-model.sh

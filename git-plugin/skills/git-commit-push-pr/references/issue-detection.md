@@ -23,22 +23,27 @@ Moved verbatim from `SKILL.md` Step 2. Run it unless `--skip-issue-detection` or
    Detected potentially related issues:
 
    HIGH CONFIDENCE:
-   - #123 "Login fails with invalid token" → Fixes #123
+   - #123 "Login fails with invalid token" → resolves it (PR body: Fixes #123)
      Match: Changes to src/auth/token.ts, issue mentions token validation
 
    MEDIUM CONFIDENCE:
    - #456 "Improve error messages" → Refs #456
      Match: Error handling changes in src/auth/
 
-   Suggested closing keywords for commit message:
+   Suggested commit message footer:
+   Refs #123
+   Refs #456
+
+   Suggested PR body:
    Fixes #123
    Refs #456
    ```
 
 4. **Determine appropriate keywords**:
-   - Use `Fixes #N` for bug fixes that fully resolve the issue
-   - Use `Closes #N` for features that complete the issue
-   - Use `Refs #N` for partial progress or related changes
+   - Commit message: `Refs #N` for every detected issue, never a closing keyword
+   - PR body: `Fixes #N` for bug fixes that fully resolve the issue
+   - PR body: `Closes #N` for features that complete the issue
+   - PR body: `Refs #N` for partial progress or related changes
    - See **github-issue-autodetect** skill for decision tree
 
 5. **Confirm with user** (if uncertain):

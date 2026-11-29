@@ -1,6 +1,6 @@
 ---
 created: 2026-01-21
-modified: 2026-11-06
+modified: 2026-11-29
 reviewed: 2026-09-02
 name: git-commit
 description: "Local commits only: stage the changes, write a conventional message, run pre-commit, create the commit. Use when the user says \"commit\", \"save my work\", or \"stage and commit\". Pushing is git-push."
@@ -15,7 +15,7 @@ allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git a
 | Use this skill when... | Use the alternative when... |
 |---|---|
 | Creating a local commit with conventional message and pre-commit hooks | Use `git-push` afterwards to send the commit to remote |
-| Auto-detecting related GitHub issues and inserting `Fixes #N` references | Use `github-issue-autodetect` to study the detection patterns themselves |
+| Auto-detecting related GitHub issues and inserting `Refs #N` references | Use `github-issue-autodetect` to study the detection patterns themselves |
 | Staging and committing without pushing or opening a PR | Use `git-commit-push-pr` to chain commit + push + PR creation in one step |
 | Applying repo conventions (humble tone, logical grouping) to a single commit | Use `git-commit-workflow` for the broader staging + message convention guidance |
 
@@ -97,8 +97,7 @@ type(scope): concise description
 
 Optional body explaining the change.
 
-Fixes #123
-Refs #456
+Refs #123
 
 Co-Authored-By: Claude <model name> <noreply@anthropic.com>
 EOF
@@ -132,11 +131,16 @@ See [Conventional Commits Standards](../../../.claude/rules/conventional-commits
 
 ### Issue References
 
-| Keyword | Effect |
-|---------|--------|
-| `Fixes #N` | Closes issue on merge (bug fixes) |
-| `Closes #N` | Closes issue on merge (features) |
-| `Refs #N` | Links without closing (partial work) |
+Commit messages use `Refs #N` only. A closing keyword (`Fixes #N`, `Closes #N`)
+in a commit message closes the issue when the commit lands on the default
+branch, whatever the PR body says; under squash with `COMMIT_MESSAGES` every
+branch commit message lands in the squash body. Put closing keywords in the
+PR body. The `no-closing-keywords` commit-msg hook rejects them here.
+
+| Where | Keyword | Effect |
+|-------|---------|--------|
+| Commit message | `Refs #N` | Links without closing |
+| PR body | `Fixes #N` / `Closes #N` | Closes the issue when the PR merges |
 
 ## Output
 
@@ -145,8 +149,7 @@ On success, report:
 Created commit: abc1234
 Message: feat(auth): add OAuth2 support
 
-Fixes #123
-Refs #456
+Refs #123
 
 Ready for: push to remote, create PR, or continue working
 ```
