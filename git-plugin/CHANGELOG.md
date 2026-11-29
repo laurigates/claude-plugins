@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.78.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.77.3...git-plugin-v2.78.0) (2026-11-29)
+
+
+### Features
+
+* **git-plugin:** issue-labels task/bare-type routing, apply-audit and backfill ([#3892](https://github.com/laurigates/claude-plugins/issues/3892)) ([49ab200](https://github.com/laurigates/claude-plugins/commit/49ab200cbc60cfb25b98fd4e6e79eb74592df0d8))
+
+
+### Bug Fixes
+
+* **git-plugin:** stop merge-chain.sh in cloud sessions; head check before each chain ([#3896](https://github.com/laurigates/claude-plugins/issues/3896)) ([1009310](https://github.com/laurigates/claude-plugins/commit/1009310094287a72a665c2ca43ef4dee660131f5))
+
 ## [2.77.3](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.77.2...git-plugin-v2.77.3) (2026-11-28)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.5](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.30.4...code-quality-plugin-v1.30.5) (2026-11-29)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** silence structural cue without a manifest, mark cues advisory ([#3898](https://github.com/laurigates/claude-plugins/issues/3898)) ([fe9b3e5](https://github.com/laurigates/claude-plugins/commit/fe9b3e5ad30052f673083b9dab9c9c5f87faf89b)), closes [#3799](https://github.com/laurigates/claude-plugins/issues/3799)
+
 ## [1.30.4](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.30.3...code-quality-plugin-v1.30.4) (2026-11-16)
 
 

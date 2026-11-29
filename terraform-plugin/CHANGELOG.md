@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.7.14...terraform-plugin-v1.8.0) (2026-11-29)
+
+
+### Features
+
+* **terraform-plugin:** guard tofu/terraform pipes into early-closing readers ([b4e0619](https://github.com/laurigates/claude-plugins/commit/b4e0619b685dd79a156ebe430bf0dc137b4fd8cf)), closes [#3849](https://github.com/laurigates/claude-plugins/issues/3849)
+
 ## [1.7.14](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.7.13...terraform-plugin-v1.7.14) (2026-11-26)
 
 
