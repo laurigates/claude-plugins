@@ -81,7 +81,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `github-issue-writing` | Create well-structured GitHub issues with clear titles and acceptance criteria |
 | `github-issue-search` | Search GitHub issues for solutions and workarounds to errors in open-source libraries |
 | `github-social-preview` | Generate 1280x640 social preview (Open Graph) images for a repository with nano-banana-pro |
-| `github-labels` | Discover and apply labels to GitHub PRs and issues; the type / `build:` / `area:` / `core:` / `needs:` taxonomy, who sets and clears `needs:` and `blocked`, and `scripts/issue-labels.py` (`provision`, `classify`, `validate`, `unblock`, `audit`) |
+| `github-labels` | Discover and apply labels to GitHub PRs and issues; the type / `build:` / `area:` / `core:` / `needs:` taxonomy, who sets and clears `needs:` and `blocked`, and `scripts/issue-labels.py` (`provision`, `classify`, `validate`, `unblock`, `audit`, `apply-audit`, `backfill`) |
 | `github-pr-title` | PR title only — the `type(scope): subject` line that squash-merge lands and release-please parses |
 | `git-derive-docs` | Derive undocumented rules, PRDs, ADRs, PRPs from git commit history |
 | `release-please-configuration` | Release-please **monorepo** strategy — component tags, per-package extra-files, tag migration (single-repo standards live in configure-plugin) |

@@ -480,9 +480,18 @@ registry_reconcile() (
                         then ($docs0[$kmatch].path) as $rp | ($g | map(select(.path == $rp)) | first)
                         else $g[0] end) as $w
                      | (($docs0[$key] | objects) // {}) as $e
+                     # A document with no status: key, or whose title comes from an
+                     # "# ADR-NNNN: Title" heading, keeps the value already recorded:
+                     # a placeholder or an id-prefixed copy never replaces it (#3865).
+                     | (($e.title | strings) // "") as $et
+                     | (($e.status | strings) // "") as $es
                      | ($e + {path: $w.path,
-                              title: (if $w.title == "" then "untitled" else $w.title end),
-                              status: (if $w.status == "" then "unknown" else $w.status end),
+                              title: (if $w.title == "" then (if $et != "" then $et else "untitled" end)
+                                      elif $et != "" and ($w.title | sub("^\\s*[A-Za-z]+[- ]?[0-9]+\\s*:\\s*"; "")) == $et then $et
+                                      else $w.title end),
+                              status: (if $w.status != "" then $w.status
+                                       elif $es != "" and $es != "unknown" then $es
+                                       else "unknown" end),
                               relates_to: $w.rel,
                               github_issues: $w.gh}
                         | if $w.created != "" then .created = $w.created else . end) as $new
