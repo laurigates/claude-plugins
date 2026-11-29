@@ -15,8 +15,10 @@
 # Schema (kept flat and awk-parseable — no yq dependency):
 #   domains:        domain-key: Human Title
 #   components:     - name / domain / has_script / types
-#     types: "all" or a comma-separated subset of frontend,node,infrastructure,python,rust
-#       (node = package.json without vue/react; see scripts/detect-relevance.sh)
+#     types: "all" or a comma-separated subset of frontend,typescript,infrastructure,python,rust
+#       (typescript = package.json without a frontend framework; the enum is
+#       known_types in scripts/detect-relevance.sh, which maps the legacy "node"
+#       to typescript and lets only "all" rows through for any other value)
 #     has_script: true when skills/<name>/scripts/<name>.sh exists (detection-only script)
 #   orchestrators:  driver skills that are not components themselves
 #   advisory:       guidance-only skills (no check+fix contract)
@@ -89,11 +91,11 @@ components:
   - name: configure-dockerfile
     domain: containers-deploy
     has_script: false
-    types: frontend,node,python,rust
+    types: frontend,typescript,python,rust
   - name: configure-container
     domain: containers-deploy
     has_script: false
-    types: frontend,node,python,rust
+    types: frontend,typescript,python,rust
   - name: configure-skaffold
     domain: containers-deploy
     has_script: false

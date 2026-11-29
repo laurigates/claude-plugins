@@ -23,12 +23,23 @@ then file indicators in this order:
 | `rust` | `Cargo.toml` |
 | `python` | `pyproject.toml` or `requirements.txt` |
 | `frontend` | `package.json` depending on vue, react, svelte, angular, next or nuxt |
-| `node` | any other `package.json` |
+| `typescript` | any other `package.json` |
 | `unknown` | none of the above |
 
 `types` in `components.yaml` names the project types a component runs for
 (`configure-memory-profiling` is `python`, `configure-ux-testing` is `frontend`);
-any other type makes the row `SKIP`.
+any other type makes the row `SKIP`. The dead-code (Knip), coverage, linting and
+formatting (Biome) rows are `all`, so they already run for `typescript`.
+
+A tracked `project_type` (bare or quoted) or a `--type` value is checked against
+the enum `frontend`, `typescript`, `infrastructure`, `python`, `rust`
+(`known_types` in the script):
+
+| Value | Result |
+|-------|--------|
+| In the enum | Used as is |
+| `node` | Read as `typescript`: the detector called this type `node` before #3830, and `.project-standards.yaml` files written since may carry it |
+| Anything else (`cobol`, `ts`) | `STATUS=WARN` with an `unknown_project_type` issue; only the `TYPES=all` rows apply and every other row is `SKIP`. The run continues |
 
 ### Signals
 
