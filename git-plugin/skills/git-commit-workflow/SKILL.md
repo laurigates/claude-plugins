@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-11-29
 reviewed: 2026-05-14
 name: git-commit-workflow
 description: "Commit-message and staging conventions: type(scope): subject, logical grouping, explicit-path staging. Reference only, makes no commit. Use when deciding how to word a message or split changes."
@@ -16,7 +16,7 @@ allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/git-commit-workflow/script
 |---|---|
 | Designing the conventional-commit message and staging conventions for a repo | Use `git-commit` to actually create a commit (handles pre-commit hooks, issue detection) |
 | Reviewing how to group changes logically into focused commits | Use `git-commit-trailers` for `BREAKING CHANGE` / `Co-authored-by` trailer rules |
-| Discussing humble, fact-based commit communication style | Use `github-issue-autodetect` to add `Fixes #N` / `Closes #N` links to messages |
+| Discussing humble, fact-based commit communication style | Use `github-issue-autodetect` to pick the issues a change references (`Refs #N`) or its PR closes |
 | Authoring `feat(scope): subject` rules for your codebase | Use `github-pr-title` to apply the same conventional format to PR titles |
 
 Expert guidance for commit message conventions, staging practices, and commit best practices using conventional commits and explicit staging workflows.
@@ -98,8 +98,9 @@ See migration guide at docs/migration.md"
 - Keep first line under 72 characters
 - Be concise and factual
 - **ALWAYS reference related issues** - every commit should link to relevant issues
-- Use GitHub closing keywords: `Fixes #123`, `Closes #456`, `Resolves #789`
-- Use `Refs #N` for related issues that should not auto-close
+- Reference issues with `Refs #N`; put closing keywords (`Fixes #N`, `Closes #N`) in the PR body only
+  (a closing keyword in a commit message closes the issue when the commit lands on the default branch,
+  whatever the PR body says; the `no-closing-keywords` commit-msg hook rejects it)
 - Use lowercase for type and scope
 - Be humble and modest
 
@@ -159,7 +160,7 @@ feat(auth): add OAuth2 support
 
 Implements token refresh and secure storage.
 
-Fixes #123
+Refs #123
 EOF
 )"
 ```
@@ -194,13 +195,15 @@ Focus on facts: **What changed**, **Why it changed** (if non-obvious), and **Imp
 
 ## Issue Reference Summary
 
-| Scenario | Pattern | Example |
-|----------|---------|---------|
-| Bug fix resolving issue | `Fixes #N` | `Fixes #123` |
-| Feature completing issue | `Closes #N` | `Closes #456` |
-| Related but not completing | `Refs #N` | `Refs #789` |
-| Cross-repository | `Fixes owner/repo#N` | `Fixes org/lib#42` |
-| Multiple issues | Repeat keyword | `Fixes #1, fixes #2` |
+Commit messages reference; only the PR body closes.
+
+| Scenario | Commit message | PR body |
+|----------|----------------|---------|
+| Bug fix resolving issue | `Refs #123` | `Fixes #123` |
+| Feature completing issue | `Refs #456` | `Closes #456` |
+| Related but not completing | `Refs #789` | `Refs #789` |
+| Cross-repository | `Refs org/lib#42` | `Fixes org/lib#42` |
+| Multiple issues | `Refs #1, #2` | `Fixes #1, fixes #2` |
 
 ## Best Practices
 

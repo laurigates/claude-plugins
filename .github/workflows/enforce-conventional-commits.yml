@@ -24,6 +24,11 @@ jobs:
   conventional-commits:
     uses: laurigates/.github/.github/workflows/reusable-enforce-conventional-commits.yml@main
     with:
+      # Fail the PR when a commit message carries a closing keyword with an
+      # issue reference: with COMMIT_MESSAGES squash it lands in the squash
+      # body and closes the issue (#3801). Backstop for commits made without
+      # the no-closing-keywords pre-commit hook.
+      closing-keyword-check: error
       # Extra aliases not yet in the reusable workflow defaults.
       # TODO: upstream these to the reusable workflow, then remove this input.
       extra_type_aliases: >-

@@ -1,6 +1,6 @@
 ---
 created: 2026-03-05
-modified: 2026-11-06
+modified: 2026-11-29
 reviewed: 2026-04-25
 name: git-commit-trailers
 description: "Commit trailer lines: BREAKING CHANGE, Release-As, Co-authored-by, Signed-off-by, parsed with git interpret-trailers. Use when adding, auditing, or parsing trailers in a commit message."
@@ -16,7 +16,7 @@ allowed-tools: Bash(git interpret-trailers *), Bash(git log *), Bash(git config 
 |---|---|
 | Adding `BREAKING CHANGE:`, `Release-As:`, `Co-authored-by:`, or `Signed-off-by:` trailers | Use `git-commit-workflow` for the type/scope/subject portion of the message |
 | Driving release-please version bumps via trailer metadata | Use `release-please-configuration` to set up the manifest and changelog rules |
-| Parsing or programmatically adding trailers via `git interpret-trailers` | Use `github-issue-autodetect` to insert `Fixes #N` / `Closes #N` references |
+| Parsing or programmatically adding trailers via `git interpret-trailers` | Use `github-issue-autodetect` to pick `Refs #N` references (closing keywords go in the PR body) |
 | Auditing existing commits for missing or malformed trailer keys | Use `git-commit-push-pr` for the end-to-end commit-to-PR macro |
 
 Structured key-value metadata at the end of commit messages. Trailers drive release-please automation, attribution, and issue linking.
@@ -107,7 +107,7 @@ Use when a commit message needs correction after merge without reverting.
 | `Tested-by` | `Name <email>` | Test verification |
 | `Acked-by` | `Name <email>` | Acknowledgment without full review |
 
-Issue references (`Fixes #N`, `Closes #N`, `Refs #N`) are also trailers — see **github-issue-autodetect** skill.
+Issue references are also trailers. In a commit message use `Refs #N` only: a closing keyword (`Fixes #N`, `Closes #N`) there closes the issue when the commit lands on the default branch, so closing keywords go in the PR body — see **github-issue-autodetect** skill.
 
 ## Decision Tree
 

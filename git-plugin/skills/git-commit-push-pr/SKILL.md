@@ -1,7 +1,7 @@
 ---
 name: git-commit-push-pr
 created: 2025-12-16
-modified: 2026-11-07
+modified: 2026-11-29
 reviewed: 2026-04-29
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git branch *), Bash(git remote *), Bash(gh pr *), Bash(gh label *), Bash(gh repo *), Bash(gh issue *), Bash(pre-commit *), Bash(python3 *), Bash(find *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__create_pull_request, mcp__github__list_issues, mcp__github__get_issue
 args: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--skip-issue-detection]"
@@ -59,7 +59,7 @@ Parse these parameters from the command (all optional):
 
 ### Step 2: Auto-Detect Related Issues (unless --skip-issue-detection or --issue provided)
 
-Follow [references/issue-detection.md](references/issue-detection.md) to match the staged changes against open issues and pick `Fixes` / `Closes` / `Refs` keywords for Step 3.
+Follow [references/issue-detection.md](references/issue-detection.md) to match the staged changes against open issues and pick `Refs` for the commit (Step 3) and `Fixes` / `Closes` / `Refs` for the PR body (Step 5b).
 
 ### Step 3: Create Commits (unless --no-commit)
 
@@ -69,10 +69,11 @@ Follow [references/issue-detection.md](references/issue-detection.md) to match t
 4. **Run pre-commit hooks** if configured: `pre-commit run`
 5. **Handle pre-commit modifications**: Stage any files modified by hooks with `git add -u`
 6. **Create commit** with conventional commit message format
-7. **Include detected issue references** from Step 2 in the commit message footer:
+7. **Include detected issue references** from Step 2 in the commit message footer as `Refs #N`:
    - Add high-confidence matches automatically
    - Include medium-confidence matches if confirmed
-8. **ALWAYS include GitHub issue references** in commit messages:
+   - **Never a closing keyword in a commit message.** `Fixes #N` there closes the issue when the commit lands on the default branch, whatever the PR body says, and under squash with `COMMIT_MESSAGES` every branch commit message lands in the squash body. The closing keyword goes in the PR body (Step 5b); the `no-closing-keywords` commit-msg hook rejects it in a commit.
+8. **ALWAYS include GitHub issue references** in commit messages (`Refs #N`):
    Keyword catalogue (closing, reference-only, cross-repo, multiple issues): [references/workflow-guidance.md](references/workflow-guidance.md#issue-reference-keywords-step-3).
 
 ### Step 4: Push to Remote (if --push or --pr)
@@ -115,7 +116,7 @@ Use `mcp__github__create_pull_request` with:
 - `head`: The remote branch name (e.g., `feat/auth-oauth2`)
 - `base`: `main`
 - `title`: Derived from commit message
-- `body`: Include summary, issue link if --issue provided, and a `Follow-up:` line plus `Refs #N` footers for any issues created in 5a (plain prose, no headings or checklists — the body may become a commit body). The MCP tool takes the body as a JSON string parameter — no shell escaping, so backticks and code fences pass through unchanged.
+- `body`: Include summary, `Fixes #N` / `Closes #N` for `--issue` and for each detected issue the PR fully resolves, and a `Follow-up:` line plus `Refs #N` footers for any issues created in 5a (plain prose, no headings or checklists — the body may become a commit body). The MCP tool takes the body as a JSON string parameter — no shell escaping, so backticks and code fences pass through unchanged.
 - `draft`: true if --draft flag set
 
 If falling back to `gh pr create` instead of the MCP tool, write the body to a tempfile and pass `--body-file /tmp/pr-body.md` (see the **Body content** rule in `github-issue-writing`).
