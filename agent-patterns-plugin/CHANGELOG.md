@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.60.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.59.1...agent-patterns-plugin-v2.60.0) (2026-11-29)
+
+
+### Features
+
+* **agent-patterns-plugin:** add agy-headless skill for driving Antigravity CLI ([#3916](https://github.com/laurigates/claude-plugins/issues/3916)) ([0ef1ddd](https://github.com/laurigates/claude-plugins/commit/0ef1ddd84518f5ef10264a396592cf893f8cb907))
+
 ## [2.59.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.59.0...agent-patterns-plugin-v2.59.1) (2026-11-27)
 
 
