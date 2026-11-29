@@ -1,14 +1,29 @@
 /**
- * Marketplace scanner (DESIGN §2.3).
+ * Marketplace and project-local skill scanner (DESIGN §2.3).
  *
  * Marketplace-first, not a bare repo glob: `.claude-plugin/marketplace.json`
- * is the discovery root, so a stray non-plugin skills dir cannot leak in.
+ * is the discovery root for marketplace skills, so a stray non-plugin skills
+ * dir cannot leak in. Project-local skills are scanned separately from the
+ * active project directory up to its nearest git root via `scanLocalSkills()`.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { realpathOrResolve } from "./claude-env.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import type { SkillEntry } from "./types.ts";
+
+/** Synthetic plugin/category name for project-local skills discovered outside the marketplace. */
+export const PROJECT_SKILL_PLUGIN = "project";
+
+/** Default project-relative skill roots scanned by `scanLocalSkills`, in precedence order. */
+export const DEFAULT_LOCAL_SKILL_DIRS = [
+  ".claude/skills",
+  ".pi/skills",
+  ".agents/skills",
+  ".opencode/skills",
+] as const;
 
 interface MarketplacePlugin {
   name: string;
@@ -54,6 +69,104 @@ export interface ScanResult {
  *   typo in the config degrades to "that plugin is missing" rather than a
  *   crash.
  */
+function parseSkillFile(
+  skillPath: string,
+  skillDir: string,
+  plugin: string,
+  category: string,
+  keywords: string[],
+  target: "foreign" | "claude-code",
+  warnings: string[],
+): SkillEntry | null {
+  const id = `${plugin}:${skillDir}`;
+  let content: string;
+  try {
+    content = readFileSync(skillPath, "utf8");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    warnings.push(`${id}: unreadable SKILL.md — dropped (${message})`);
+    return null;
+  }
+  const frontmatter = parseFrontmatter(content);
+  if (frontmatter === null) {
+    warnings.push(`${id}: no frontmatter — dropped (description required)`);
+    return null;
+  }
+  const description = frontmatter.description ?? "";
+  if (description.trim().length === 0) {
+    warnings.push(`${id}: missing description — dropped`);
+    return null;
+  }
+  const compatibility = frontmatter.compatibility;
+  if (
+    target === "foreign" &&
+    compatibility !== undefined &&
+    compatibility.includes("claude-code")
+  ) {
+    return null;
+  }
+  const name = (frontmatter.name ?? "").trim() || skillDir;
+  const entry: SkillEntry = {
+    id,
+    name,
+    plugin,
+    description,
+    path: skillPath,
+    category,
+    keywords,
+  };
+  if (compatibility !== undefined) entry.compatibility = compatibility;
+  return entry;
+}
+
+/**
+ * Walk upward from `resolve(projectRoot)` up to and including the nearest
+ * ancestor containing `.git` (directory or worktree file). Stops before
+ * `homedir()` when walking upward; if no `.git` is found before `$HOME` or
+ * the filesystem root, scans only `[resolve(projectRoot)]`.
+ */
+function discoverProjectRoots(projectRoot: string): string[] {
+  const start = resolve(projectRoot);
+  const home = resolve(homedir());
+  const chain: string[] = [];
+  let dir = start;
+  while (true) {
+    chain.push(dir);
+    if (existsSync(join(dir, ".git"))) {
+      return chain;
+    }
+    const parent = dirname(dir);
+    if (dir === home || parent === dir || parent === home) {
+      return [start];
+    }
+    dir = parent;
+  }
+}
+
+function readSkillDirNames(skillsDir: string): string[] {
+  let dirEntries: Dirent[];
+  try {
+    dirEntries = readdirSync(skillsDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const names: string[] = [];
+  for (const dirent of dirEntries) {
+    if (dirent.isDirectory()) {
+      names.push(dirent.name);
+    } else if (dirent.isSymbolicLink()) {
+      try {
+        if (statSync(join(skillsDir, dirent.name)).isDirectory()) {
+          names.push(dirent.name);
+        }
+      } catch {
+        // Broken symlink — skip silently.
+      }
+    }
+  }
+  return names.sort();
+}
+
 export function scanSkills(
   repoRoot: string,
   target: "foreign" | "claude-code" = "foreign",
@@ -84,37 +197,66 @@ export function scanSkills(
     for (const skillDir of skillDirs) {
       const skillPath = join(skillsDir, skillDir, "SKILL.md");
       if (!existsSync(skillPath)) continue;
-      const id = `${plugin.name}:${skillDir}`;
-      const frontmatter = parseFrontmatter(readFileSync(skillPath, "utf8"));
-      if (frontmatter === null) {
-        warnings.push(`${id}: no frontmatter — dropped (description required)`);
-        continue;
+      const entry = parseSkillFile(
+        skillPath,
+        skillDir,
+        plugin.name,
+        plugin.category,
+        plugin.keywords,
+        target,
+        warnings,
+      );
+      if (entry !== null) entries.push(entry);
+    }
+  }
+  return { entries, warnings };
+}
+
+/**
+ * Scan project-local skill directories (`.claude/skills`, `.pi/skills`,
+ * `.agents/skills`, `.opencode/skills` by default) from `projectRoot` up to
+ * the nearest `.git` root. Closest directory and earliest `localSkillDirs`
+ * entry win on `project:<skillDir>` collisions; symlinked directories and
+ * symlinks pointing to the same physical `SKILL.md` are deduplicated via
+ * canonical realpath.
+ */
+export function scanLocalSkills(
+  projectRoot: string,
+  target: "foreign" | "claude-code" = "foreign",
+  localSkillDirs: readonly string[] = DEFAULT_LOCAL_SKILL_DIRS,
+): ScanResult {
+  const entries: SkillEntry[] = [];
+  const warnings: string[] = [];
+  const seenPaths = new Set<string>();
+  const seenIds = new Set<string>();
+
+  for (const root of discoverProjectRoots(projectRoot)) {
+    for (const relDir of localSkillDirs) {
+      const skillsDir = join(root, relDir);
+      if (!existsSync(skillsDir)) continue;
+      for (const skillDir of readSkillDirNames(skillsDir)) {
+        const skillPath = join(skillsDir, skillDir, "SKILL.md");
+        if (!existsSync(skillPath)) continue;
+        const canonicalPath = realpathOrResolve(skillPath);
+        if (seenPaths.has(canonicalPath)) continue;
+        seenPaths.add(canonicalPath);
+
+        const id = `${PROJECT_SKILL_PLUGIN}:${skillDir}`;
+        if (seenIds.has(id)) continue;
+
+        const entry = parseSkillFile(
+          skillPath,
+          skillDir,
+          PROJECT_SKILL_PLUGIN,
+          PROJECT_SKILL_PLUGIN,
+          [],
+          target,
+          warnings,
+        );
+        if (entry === null) continue;
+        seenIds.add(id);
+        entries.push(entry);
       }
-      const description = frontmatter.description ?? "";
-      if (description.trim().length === 0) {
-        warnings.push(`${id}: missing description — dropped`);
-        continue;
-      }
-      const compatibility = frontmatter.compatibility;
-      if (
-        target === "foreign" &&
-        compatibility !== undefined &&
-        compatibility.includes("claude-code")
-      ) {
-        continue;
-      }
-      const name = (frontmatter.name ?? "").trim() || skillDir;
-      const entry: SkillEntry = {
-        id,
-        name,
-        plugin: plugin.name,
-        description,
-        path: skillPath,
-        category: plugin.category,
-        keywords: plugin.keywords,
-      };
-      if (compatibility !== undefined) entry.compatibility = compatibility;
-      entries.push(entry);
     }
   }
   return { entries, warnings };

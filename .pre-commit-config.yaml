@@ -1,3 +1,8 @@
+# commit-msg is needed for no-closing-keywords; without it a plain
+# `pre-commit install` installs only the pre-commit stage.
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Keep in sync with the pinned `uvx ruff@<version>` steps in
@@ -25,6 +30,15 @@ repos:
         # pre-existing findings were cleaned in #1775), and the former
         # -ignore 'property "result"…' suppression is gone (#1774 removed
         # the audit workflows' outputs.result reads).
+  # A closing keyword ("Fixes #N") in a commit message closes the issue when
+  # the commit lands on main, whatever the PR body says (#3801). Closing
+  # keywords belong in the PR body only. laurigates/.github has no tags, so rev
+  # is a commit SHA on its main, tracked by a git-refs custom manager in
+  # renovate.json.
+  - repo: https://github.com/laurigates/.github
+    rev: bc31be8e51bd61b1d0c35c754c81fe0bf5b6c6bd
+    hooks:
+      - id: no-closing-keywords
   - repo: local
     hooks:
       - id: lint-shell-scripts
@@ -411,6 +425,18 @@ repos:
         entry: bash ./scripts/tests/test-check-unrendered-templates.sh
         language: system
         files: '^scripts/(check-unrendered-templates\.sh|tests/test-check-unrendered-templates\.sh)$'
+        pass_filenames: false
+      - id: check-commit-closing-keywords
+        name: no closing keywords in commit-message examples (#3801)
+        entry: ./scripts/check-commit-closing-keywords.sh
+        language: script
+        files: '^([^/]+-plugin/(skills|agents)/.*\.md|[^/]+-plugin/hooks/.*\.sh|scripts/check-commit-closing-keywords\.sh)$'
+        pass_filenames: false
+      - id: test-check-commit-closing-keywords
+        name: commit-message closing-keyword guard regression
+        entry: bash ./scripts/tests/test-check-commit-closing-keywords.sh
+        language: system
+        files: '^scripts/(check-commit-closing-keywords\.sh|lib/extract-md-elements\.py|tests/test-check-commit-closing-keywords\.sh)$'
         pass_filenames: false
       - id: check-workflow-model
         name: every Claude workflow pins opus + explicit effort (and has a rule-table row)

@@ -31,6 +31,18 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "The laurigates/.github pre-commit hook rev (no-closing-keywords). That repo has no tags, so Renovate's pre-commit manager cannot bump it; git-refs follows the head of its main instead, the pattern laurigates/.github uses for plugins-ref.",
+      "managerFilePatterns": ["/^\\.pre-commit-config\\.yaml$/"],
+      "matchStrings": [
+        "repo: https://github\\.com/laurigates/\\.github\\s+rev: (?<currentDigest>[0-9a-f]{40})"
+      ],
+      "currentValueTemplate": "main",
+      "depNameTemplate": "laurigates/.github",
+      "packageNameTemplate": "https://github.com/laurigates/.github",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
       "description": "GitHub Action refs in skill markdown examples (uses: owner/repo@ref). Matches both tag form (@v6) and SHA-pin-with-version-comment form (@<sha> # v6.0.2).",
       "managerFilePatterns": ["/(^|/)[^/]+/skills/.+\\.md$/"],
       "matchStrings": [
@@ -109,6 +121,12 @@
     "managerFilePatterns": ["/(^|/)[^/]+-plugin/templates/.+\\.ya?ml$/"]
   },
   "packageRules": [
+    {
+      "description": "laurigates/.github is pinned to a commit SHA with no tags behind it; the git-refs custom manager above tracks it, so the pre-commit manager must not also look it up.",
+      "matchManagers": ["pre-commit"],
+      "matchPackageNames": ["laurigates/.github"],
+      "enabled": false
+    },
     {
       "description": "Automerge minor/patch devDependencies",
       "matchDepTypes": ["devDependencies"],

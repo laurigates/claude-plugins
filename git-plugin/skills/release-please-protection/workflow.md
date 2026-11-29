@@ -181,7 +181,7 @@ git commit -m "fix(auth): prevent token refresh race condition
 Fixes issue where multiple concurrent requests could
 trigger simultaneous token refreshes, causing 401 errors.
 
-Fixes: #456"
+Refs #456"
 ```
 
 **Version impact:** 1.2.3 → 1.2.4

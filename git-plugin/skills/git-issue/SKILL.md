@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-12
+modified: 2026-11-29
 reviewed: 2026-09-02
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git switch *), Bash(git fetch *), Bash(git pull *), Bash(git stash *), Bash(gh issue *), Bash(gh pr *), Bash(gh repo *), Bash(gh label *), Bash(gh api *), Bash(gh workflow *), Bash(gh run *), Bash(pre-commit *), Read, Edit, Write, Grep, Glob, TodoWrite, AskUserQuestion, Task, mcp__github__create_pull_request, mcp__github__issue_read, mcp__github__list_issues
 description: "GitHub issue to PR end-to-end — branch, TDD implementation, PR — one issue or several in parallel. Use when asked to work on an issue, fix issue #N, or batch-process several."
@@ -160,8 +160,10 @@ unpushed commits that would ride into this issue's PR (see
 
 <optional body explaining the change>
 
-Fixes #N
+Refs #N
 ```
+
+A closing keyword (`Fixes #N`) in a commit message closes the issue when the commit lands on the default branch, whatever the PR body says, so commits use `Refs #N` and the PR body carries `Fixes #N`.
 
 4. **Verify the branch carries only this issue's commits**: `git log --oneline origin/main..HEAD`
 5. **Push the issue branch**: `git push -u origin fix/issue-$N`

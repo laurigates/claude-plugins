@@ -4,7 +4,7 @@ description: "Advanced git rebase — linear history, stacked PRs, --update-refs
 user-invocable: false
 allowed-tools: Bash(git rebase *), Bash(git fetch *), Bash(git switch *), Bash(git pull *), Bash(git log *), Bash(git merge *), Bash(git add *), Bash(git commit *), Bash(git reflog), Read
 created: 2026-01-30
-modified: 2026-11-14
+modified: 2026-11-29
 reviewed: 2026-01-30
 ---
 
@@ -58,7 +58,7 @@ git commit -m "feat: add user authentication system
 - Add login/logout endpoints
 - Create user session management
 
-Closes #123"
+Refs #123"
 ```
 
 ### Interactive Rebase Workflow

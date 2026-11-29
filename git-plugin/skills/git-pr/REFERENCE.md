@@ -74,7 +74,8 @@ Refs #124
 
 > **Do NOT use markdown tables to track linked issues.** GitHub's auto-close
 > machinery only fires on `Fixes #N` / `Closes #N` / `Resolves #N` keywords
-> in the PR body or commits. A `| Issue | Status |` table is decorative —
+> in the PR body (or in a commit message, which is why commits must use
+> `Refs #N`: a commit keyword closes the issue whatever the PR body says). A `| Issue | Status |` table is decorative —
 > linked issues will not auto-close on merge, even if every row says "fixed".
 > Always include the closing keyword as a bare line at the bottom of the
 > body (or in a commit message).

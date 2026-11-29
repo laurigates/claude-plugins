@@ -81,13 +81,20 @@ are in the same file.
 
 ## Issue references
 
-Footer keywords, one per line, after a blank line in the commit body:
+**Closing keywords go in the PR body, never in a commit message.** GitHub
+closes an issue when a commit carrying `close`/`fix`/`resolve` (any form) plus
+a reference lands on `main`, whatever the PR body says, and under
+`COMMIT_MESSAGES` squash every branch commit message lands in the squash body
+(#3801 closed that way under a `Refs` PR body).
 
-| Keyword | Effect |
-|---------|--------|
-| `Fixes #N` | Closes the issue on merge (bug fixes) |
-| `Closes #N` | Closes the issue on merge (features) |
-| `Refs #N` | Links without closing |
+| Where | Keyword | Effect |
+|-------|---------|--------|
+| Commit message | `Refs #N` | Links without closing |
+| PR body | `Fixes #N` (bugs) / `Closes #N` (features) | Closes the issue when the PR merges |
+
+The `no-closing-keywords` commit-msg hook (laurigates/.github, wired in
+`.pre-commit-config.yaml`) rejects a closing keyword in a commit message, and
+`enforce-conventional-commits.yml` fails a PR whose commits carry one.
 
 ## Related
 

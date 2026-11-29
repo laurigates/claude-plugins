@@ -48,7 +48,7 @@ git commit -m "feat: add user authentication system
 - Add login/logout endpoints
 - Create user session management
 
-Closes #123"
+Refs #123"
 ```
 
 ### Interactive Rebase Workflow

@@ -1,9 +1,9 @@
 ---
 created: 2026-01-15
-modified: 2026-11-14
+modified: 2026-11-29
 reviewed: 2026-04-25
 name: github-issue-autodetect
-description: "Fixes/Closes/Refs keywords for a change: match the staged diff against open issues by path, label and title. Use when deciding which issue a change closes before its message is written."
+description: "Which issues a change closes or references: match the staged diff against open issues; Refs in commits, Fixes/Closes in the PR body. Use when writing a commit message or PR body."
 user-invocable: false
 allowed-tools: Bash(git diff *), Bash(gh issue list *), Bash(gh issue view *), Bash(jq *), Read, Grep, Glob, mcp__github__list_issues, mcp__github__get_issue
 ---
@@ -14,12 +14,20 @@ allowed-tools: Bash(git diff *), Bash(gh issue list *), Bash(gh issue view *), B
 
 | Use this skill when... | Use the alternative when... |
 |---|---|
-| Suggesting `Fixes #N` / `Closes #N` keywords from staged-diff content | Use `git-commit-workflow` for the broader commit message style |
+| Choosing `Refs #N` for the commit and `Fixes #N` / `Closes #N` for the PR body from staged-diff content | Use `git-commit-workflow` for the broader commit message style |
 | Matching diff hunks against open issues by file path or label | Use `github-issue-writing` to author or restructure the issue body itself |
-| Inferring proper issue linkage before composing a commit message | Use `git-issue-hierarchy` for parent/child sub-issue and dependency links |
-| Adding closing keywords mechanically based on issue metadata | Use `git-commit-trailers` for trailer-style metadata (Co-authored-by, Release-As) |
+| Inferring proper issue linkage before composing a commit message or PR body | Use `git-issue-hierarchy` for parent/child sub-issue and dependency links |
+| Picking closing vs reference keywords from issue metadata | Use `git-commit-trailers` for trailer-style metadata (Co-authored-by, Release-As) |
 
-Expert guidance for automatically detecting GitHub issues that staged changes may fix or close, ensuring proper issue linkage in commit messages.
+Expert guidance for automatically detecting GitHub issues that staged changes may fix or close, ensuring proper issue linkage in commit messages and PR bodies.
+
+> **Closing keywords go in the PR body, never in a commit message.** GitHub
+> closes an issue when a commit whose message carries `close`/`fix`/`resolve`
+> (any form) plus a reference lands on the default branch, whatever the PR
+> body says. Under squash with `COMMIT_MESSAGES` every branch commit message
+> lands in the squash body, so a stray `Fixes #N` in any commit closes the
+> issue. Commits get `Refs #N`; the PR body gets `Fixes #N` / `Closes #N`.
+> Where a repo installs it, a `no-closing-keywords` commit-msg hook enforces this.
 
 ## Core Expertise
 
@@ -90,9 +98,9 @@ Report issues with score >= 2 as potential matches
 
 ## Keyword Selection Guide
 
-### Closing Keywords (Auto-Close on Merge)
+### Closing Keywords (PR body only — auto-close on merge)
 
-Use when the commit **fully resolves** the issue:
+Use in the **PR body** when the PR **fully resolves** the issue:
 
 | Keyword | Use Case |
 |---------|----------|
@@ -102,7 +110,7 @@ Use when the commit **fully resolves** the issue:
 
 ### Reference Keywords (Link Without Closing)
 
-Use when the commit **relates to** but doesn't fully resolve:
+Use in **commit messages** always, and in the PR body when the PR **relates to** but doesn't fully resolve the issue:
 
 | Keyword | Use Case |
 |---------|----------|
@@ -118,12 +126,14 @@ GitHub does not parse them from commit messages. If the detected issue is a
 hard blocker for (or blocked by) the current work, record that through
 `/git:issue-hierarchy --blocked-by N` (native dependencies API) rather than
 adding a line to the commit footer. Keep commit trailers limited to the
-closing/reference keywords above.
+reference keywords above.
 
 ### Decision Tree
 
 ```
-Is this commit the FINAL fix for the issue?
+Commit message → "Refs #N" (or omit). Never a closing keyword.
+
+PR body: does this PR FULLY resolve the issue?
 ├─ YES → Is it a bug fix?
 │        ├─ YES → Use "Fixes #N"
 │        └─ NO → Use "Closes #N"
@@ -145,7 +155,7 @@ Is this commit the FINAL fix for the issue?
 # - Error message: "invalid token" may appear in diff
 # - Issue label: bug
 
-# Suggested: Fixes #123
+# Suggested: commit "Refs #123"; PR body "Fixes #123"
 ```
 
 ### Feature Implementation Detection
@@ -159,7 +169,7 @@ Is this commit the FINAL fix for the issue?
 # - Issue label: enhancement
 # - Keywords: "dark mode", "theme"
 
-# Suggested: Closes #456
+# Suggested: commit "Refs #456"; PR body "Closes #456"
 ```
 
 ### Partial Work Detection
@@ -223,14 +233,18 @@ When reporting detected issues, use this format:
 Detected potentially related issues:
 
 HIGH CONFIDENCE:
-- #123 "Login fails with invalid token" → Fixes #123
+- #123 "Login fails with invalid token" → resolves it
   Match: File path src/auth/token.ts, error message match
 
 MEDIUM CONFIDENCE:
-- #456 "Improve auth error handling" → Refs #456
+- #456 "Improve auth error handling" → related
   Match: Directory src/auth/, keyword "error"
 
 Suggested commit message footer:
+Refs #123
+Refs #456
+
+Suggested PR body:
 Fixes #123
 Refs #456
 ```
@@ -238,11 +252,12 @@ Refs #456
 ## Best Practices
 
 1. **Always check for related issues** before committing
-2. **Prefer `Fixes` over `Closes`** for bug fixes (clearer intent)
-3. **Use `Refs` for partial work** to maintain traceability without premature closure
-4. **Include multiple references** when a commit addresses several issues
-5. **Verify issue state** - don't reference already-closed issues unless reopening
-6. **Cross-reference PRs** - issues may already have linked PRs in progress
+2. **Closing keywords only in the PR body** - a commit message gets `Refs #N`
+3. **Prefer `Fixes` over `Closes`** for bug fixes in the PR body (clearer intent)
+4. **Use `Refs` for partial work** to maintain traceability without premature closure
+5. **Include multiple references** when a change addresses several issues
+6. **Verify issue state** - don't reference already-closed issues unless reopening
+7. **Cross-reference PRs** - issues may already have linked PRs in progress
 
 ## Edge Cases
 
@@ -257,19 +272,25 @@ If no open issues match the staged changes:
 
 When several issues relate to the same changes:
 ```bash
-# Close all that are fully resolved
+# PR body: close all that are fully resolved
 Fixes #123, fixes #124, fixes #125
 
-# Or mix closing and reference keywords
+# PR body: or mix closing and reference keywords
 Fixes #123
 Refs #124, #125
+
+# Commit message: reference only
+Refs #123, #124, #125
 ```
 
 ### Cross-Repository Issues
 
 ```bash
-# Reference issue in another repository
+# PR body: close an issue in another repository
 Fixes owner/other-repo#42
+
+# Commit message: reference it
+Refs owner/other-repo#42
 
 # Common for monorepo or multi-repo projects
 ```

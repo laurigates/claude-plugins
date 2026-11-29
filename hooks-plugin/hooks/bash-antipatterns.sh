@@ -1046,7 +1046,7 @@ type(scope): description
 
 Body text here.
 
-Fixes #123
+Refs #123
 EOF
 )\"
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-01-30
-modified: 2026-11-25
+modified: 2026-11-29
 reviewed: 2026-04-29
 name: github-issue-writing
 description: "GitHub issue body and `[Type] Component:` title — bug/feature templates, repro steps, acceptance criteria. Use when filing a bug or feature request with gh."
@@ -184,7 +184,7 @@ differently and only the native APIs trigger "Blocked" badges on project boards.
 | Hard dependency (must happen before) | Native `dependencies/blocked_by` API — see `/git:issue-hierarchy --blocked-by N` | Sidebar "Relationships" entry + Blocked badge on boards |
 | Composition (part-of scope) | Sub-issue API — see `/git:issue-hierarchy --add N` | Progress bar on parent, tracked separately from dependencies |
 | Soft reference ("related to") | Plain markdown `Related to #789` in the body | Cross-link only; no lifecycle coupling |
-| Auto-close on merge | `Fixes #N` / `Closes #N` footer in commit or PR body | Closes issue when the PR merges |
+| Auto-close on merge | `Fixes #N` / `Closes #N` in the PR body only (commits use `Refs #N`; a commit keyword closes the issue whatever the PR body says) | Closes issue when the PR merges |
 
 Do **not** write `Blocks #123` or `Blocked by #456` in issue bodies any more —
 those strings used to be GitHub's workaround for missing dependency APIs, but
