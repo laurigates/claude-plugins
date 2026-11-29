@@ -845,6 +845,21 @@ check_skill_body() {
       fi
     fi
 
+    # Regression: task-status reported `[]` as an empty queue when the
+    # checkout's folder name matched no taskwarrior project (issue #3817). The
+    # body must keep calling the bundled resolver (remote-name fallback +
+    # NEAREST_SLUGS) and keep the zero-task lead that turns an empty result
+    # into a slug question. The resolver's behaviour is pinned by
+    # taskwarrior-plugin/skills/task-status/scripts/tests/test-project-slug-check.sh.
+    if [ "$skill_name" = "task-status" ] && [ "$plugin" = "taskwarrior-plugin" ]; then
+      for ts_token in 'scripts/project-slug-check.sh' 'Remote-name fallback' 'NEAREST_SLUGS' 'matched no pending tasks'; do
+        if ! grep -qF "$ts_token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md lost '${ts_token}' — the remote-name fallback / nearest-slug hint (issue #3817)")
+          has_errors=true
+        fi
+      done
+    fi
+
     # Regression: deadbranch must reclassify squash-merged branches. The
     # underlying `deadbranch` CLI detects "merged" via commit ancestry, which
     # under-reports badly on squash-merge repos (the release-please default) — a

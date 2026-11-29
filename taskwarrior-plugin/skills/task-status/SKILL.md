@@ -2,10 +2,10 @@
 name: task-status
 description: Read-only taskwarrior queue report — pending, blocked, ready tasks and drift vs linked PRs. Use when auditing queue health, orienting before a wave, or for standup summaries.
 args: "[--mine] [--blocked] [--stale=N] [--project=<name>] [--all]"
-allowed-tools: Bash(task *), Bash(git config *), Bash(git rev-parse *), Bash(gh auth *), Bash(gh pr *), Bash(jq *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/project-slug-check.sh *), Bash(task *), Bash(gh auth *), Bash(gh pr *), Bash(jq *), Read, TodoWrite
 argument-hint: optional filters
 created: 2026-04-24
-modified: 2026-11-24
+modified: 2026-11-29
 reviewed: 2026-05-22
 ---
 
@@ -28,10 +28,8 @@ Read-only status report on the coordination queue. Strictly uses `export | jq` �
 - GH auth: !`gh auth status`
 - Known projects: !`task _projects`
 
-Git probes (`git rev-parse --show-toplevel`, `git remote`) write to stderr
-in a no-git cwd, and stderr from a Context backtick aborts the skill
-before its body runs. Project resolution is done in the body (Step 1
-below), where `2>/dev/null` and exit-code handling are available.
+Git probes write to stderr in a no-git cwd, which aborts a Context
+command, so the project is resolved in the body by the bundled resolver.
 
 ## Parameters
 
@@ -54,14 +52,28 @@ project identifier in this order:
 
 1. `--project=<name>` if provided.
 2. `--all` → no project filter.
-3. Basename of `git rev-parse --show-toplevel 2>/dev/null`, run via the
-   Bash tool (where stderr suppression and non-zero exits are tolerated).
-4. If no git repo (Step 3 returned empty), basename of the cwd.
+3. Basename of the git toplevel.
+4. Remote-name fallback: the `origin` remote's repo name, used only when
+   the basename slug has 0 pending tasks and the remote name has some.
+5. If no git repo, basename of the cwd.
 
-Cross-check the resolved name against `Known projects`. If it is not in
-the list, note it (likely a fresh project or no tasks filed yet) but
-still apply the filter — `task export` returns `[]` cleanly when the
-project has no matching tasks.
+The bundled resolver applies steps 1 and 3–5, counting pending tasks per
+slug (the slug plus its `.` children). Run it unless `--all` is set:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/project-slug-check.sh"
+bash "${CLAUDE_SKILL_DIR}/scripts/project-slug-check.sh" --project myrepo
+```
+
+It prints `PROJECT=` (the slug to query), `DETECTION=`
+(`flag` / `basename` / `remote` / `cwd`), `PROJECT_PENDING=`, and, when
+that is 0, `NEAREST_SLUGS=slug:count,…` (up to 5: slugs similar to the
+basename or remote name first, then the fullest).
+
+**Zero tasks is a slug question, not an empty queue.** When
+`PROJECT_PENDING=0`, lead with `Project: <slug> matched no pending tasks.`
+and the hint built from `NEAREST_SLUGS` (`Nearest slugs: routines (5),
+claude-config (1). Rerun with --project=<slug>.`) instead of empty sections.
 
 ## Execution
 
@@ -141,6 +153,10 @@ whether they're seeing a single-project view or `--all`:
 Project: myrepo (auto-detected from git toplevel)
 Pass --all for cross-project view, --project=<name> to override.
 ```
+
+Name the `DETECTION` source (`from git remote name` for `remote`). When
+`PROJECT_PENDING=0`, use the zero-task lead from
+[Project resolution](#project-resolution) instead of these sections.
 
 Output these sections, in order:
 
