@@ -174,6 +174,20 @@ Protocol for consulting *other* models (kimi, glm, gemini, gpt via the PAL MCP g
 - PAL mechanics that bite: `listmodels` first, the kimi `temperature` 400, per-model `absolute_file_paths` budgets, the `PAL_WORKSPACE_ROOT` restriction, and `model_used` scrambling under concurrency
 - The curated excerpt bundle: one §-numbered verbatim-excerpt file, sized under the smallest model's budget, attached unchanged to every model
 
+#### `agy-headless`
+Drive Google Antigravity CLI (`agy`) as a headless delegate: one-shot prompts with JSON results mapped to `KEY=VALUE`, a live-session check, and a read-only view of an open conversation's recent tool calls.
+
+**When to use:**
+- Handing a bounded task to agy and reading its answer back as data
+- Checking which agy conversation an interactive `agy` holds open
+- Seeing what an open agy session last ran without writing into it
+
+**Features:**
+- `scripts/agy.sh status | run | peek | tmux-start | tmux-send | tmux-read` with a fixed output contract and exit codes (0 success, 1 agy error, 2 refused)
+- Refuses `--resume` of a conversation another `agy` process has open: agy accepts the turn, then the open TUI overwrites it
+- tmux route types only into an idle TUI and presses Enter only after the text appears on screen
+- Notes on cloud-container auth (`GEMINI_API_KEY`, `AGY_ADC_AUTH`)
+
 #### `verify-before-plan`
 Verify orchestrator premises (file counts, build state, artefact presence) before dispatching parallel subagents. Sits before `parallel-agent-dispatch` in the dispatch sequence — bad premises propagate to every brief in the wave.
 
