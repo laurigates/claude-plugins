@@ -167,11 +167,13 @@ export interface LoadedConfig {
  */
 export function loadConfig(opts: {
   defaultRepoRoot: string;
+  cwd?: string;
   globalPath?: string;
   projectPath?: string;
 }): LoadedConfig {
   const globalPath = opts.globalPath ?? join(homedir(), PI_CONFIG_DIR, "agent", CONFIG_FILE_NAME);
-  const projectPath = opts.projectPath ?? join(process.cwd(), PI_CONFIG_DIR, CONFIG_FILE_NAME);
+  const projectPath =
+    opts.projectPath ?? join(opts.cwd ?? process.cwd(), PI_CONFIG_DIR, CONFIG_FILE_NAME);
   const warnings: string[] = [];
 
   const readPartial = (path: string): Partial<SkillDiscoveryConfig> => {

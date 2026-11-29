@@ -52,6 +52,18 @@ export type PrefixSchemeName = "nomic" | "none";
 export interface IndexOptions {
   /** Marketplace checkout root. */
   repoRoot: string;
+  /**
+   * Optional active project directory. When provided and non-empty,
+   * project-local skills are scanned from this directory up to the nearest
+   * `.git` root and always included alongside marketplace skills (even when
+   * `plugins` filters marketplace plugins).
+   */
+  projectRoot?: string;
+  /**
+   * Override project-relative skill directories scanned under `projectRoot`
+   * (defaults to `DEFAULT_LOCAL_SKILL_DIRS`).
+   */
+  localSkillDirs?: readonly string[];
   /** Default "foreign": skip `compatibility: claude-code` entries. */
   target?: "foreign" | "claude-code";
   /**

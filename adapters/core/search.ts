@@ -17,6 +17,7 @@ import {
   loadCache,
   saveCache,
 } from "./cache.ts";
+import { realpathOrResolve } from "./claude-env.ts";
 import {
   BATCH_TIMEOUT_MS,
   DEFAULT_DIMENSIONS,
@@ -32,7 +33,7 @@ import {
   toNormalizedMatrix,
 } from "./embeddings.ts";
 import { FUSE_DEPTH, type RankedItem, rrfFuse } from "./fusion.ts";
-import { documentText, scanSkills } from "./indexer.ts";
+import { documentText, scanLocalSkills, scanSkills } from "./indexer.ts";
 import {
   DEFAULT_K,
   type IndexOptions,
@@ -233,6 +234,17 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
     entries = scanned.entries;
     warnings = scanned.warnings;
 
+    let localEntries: SkillEntry[] = [];
+    if (opts.projectRoot !== undefined && opts.projectRoot.trim().length > 0) {
+      const local = scanLocalSkills(opts.projectRoot, target, opts.localSkillDirs);
+      const marketplaceRealpaths = new Set(entries.map((entry) => realpathOrResolve(entry.path)));
+      localEntries = local.entries.filter(
+        (entry) => !marketplaceRealpaths.has(realpathOrResolve(entry.path)),
+      );
+      entries = [...entries, ...localEntries];
+      warnings = [...warnings, ...local.warnings];
+    }
+
     if (opts.embed?.disabled) {
       return new SkillIndex(entries, warnings, "bm25-only", null, null, dims);
     }
@@ -277,15 +289,16 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
       return new SkillIndex(entries, warnings, "bm25-only", null, null, dims);
     }
 
-    // Unfiltered: rewrite with only-current entries (self-pruning). Filtered:
-    // the current entries are a subset of the marketplace, so pruning would
-    // evict every other plugin's vectors and the next unfiltered session
-    // would re-embed them all; merge into a valid cache instead. The cache is
-    // re-read here, after embedding, so entries another session saved in the
-    // meantime are merged rather than overwritten (a narrow read-merge-write,
-    // not a lock).
+    // Unfiltered without project-local entries: rewrite with only-current
+    // entries (self-pruning). Filtered or project-local: the current entries
+    // either omit other marketplace plugins or add project-specific skills, so
+    // pruning would evict other plugins' or projects' vectors; merge into a
+    // valid cache instead. The cache is re-read here, after embedding, so
+    // entries another session saved in the meantime are merged rather than
+    // overwritten (a narrow read-merge-write, not a lock).
+    const preserveExistingCache = filtered || localEntries.length > 0;
     let nextEntries: Record<string, number[]> = {};
-    if (filtered) {
+    if (preserveExistingCache) {
       const latest = loadCache(filePath);
       if (latest !== null && cacheMatches(latest, embedOpts.model, dims)) {
         nextEntries = { ...latest.entries };
