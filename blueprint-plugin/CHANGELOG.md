@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.52.3](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.2...blueprint-plugin-v3.52.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** keep recorded status and title when the id-registry sweep has none ([#3902](https://github.com/laurigates/claude-plugins/issues/3902)) ([0f690b0](https://github.com/laurigates/claude-plugins/commit/0f690b0eb28610218bc435d5697555a41dae4ce3)), closes [#3865](https://github.com/laurigates/claude-plugins/issues/3865)
+* **blueprint-plugin:** silence structural cue without a manifest, mark cues advisory ([#3898](https://github.com/laurigates/claude-plugins/issues/3898)) ([fe9b3e5](https://github.com/laurigates/claude-plugins/commit/fe9b3e5ad30052f673083b9dab9c9c5f87faf89b)), closes [#3799](https://github.com/laurigates/claude-plugins/issues/3799)
+
 ## [3.52.2](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.1...blueprint-plugin-v3.52.2) (2026-11-28)
 
 

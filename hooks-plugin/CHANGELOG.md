@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.23.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.22.9...hooks-plugin-v2.23.0) (2026-11-29)
+
+
+### Features
+
+* **terraform-plugin:** guard tofu/terraform pipes into early-closing readers ([b4e0619](https://github.com/laurigates/claude-plugins/commit/b4e0619b685dd79a156ebe430bf0dc137b4fd8cf)), closes [#3849](https://github.com/laurigates/claude-plugins/issues/3849)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** resolve same-command literal variables in repo-deletion-safety ([#3893](https://github.com/laurigates/claude-plugins/issues/3893)) ([fd724a9](https://github.com/laurigates/claude-plugins/commit/fd724a9d063732f64be3f709cd8d7346d41301a0)), closes [#3801](https://github.com/laurigates/claude-plugins/issues/3801)
+
 ## [2.22.9](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.22.8...hooks-plugin-v2.22.9) (2026-11-28)
 
 

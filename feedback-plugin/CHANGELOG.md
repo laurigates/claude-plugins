@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.18.0...feedback-plugin-v1.19.0) (2026-11-29)
+
+
+### Features
+
+* **git-plugin:** issue-labels task/bare-type routing, apply-audit and backfill ([#3892](https://github.com/laurigates/claude-plugins/issues/3892)) ([49ab200](https://github.com/laurigates/claude-plugins/commit/49ab200cbc60cfb25b98fd4e6e79eb74592df0d8))
+
 ## [1.18.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.17.1...feedback-plugin-v1.18.0) (2026-11-28)
 
 
