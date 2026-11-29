@@ -1,3 +1,8 @@
+# commit-msg is needed for no-closing-keywords; without it a plain
+# `pre-commit install` installs only the pre-commit stage.
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Keep in sync with the pinned `uvx ruff@<version>` steps in
@@ -25,6 +30,15 @@ repos:
         # pre-existing findings were cleaned in #1775), and the former
         # -ignore 'property "result"…' suppression is gone (#1774 removed
         # the audit workflows' outputs.result reads).
+  # A closing keyword ("Fixes #N") in a commit message closes the issue when
+  # the commit lands on main, whatever the PR body says (#3801). Closing
+  # keywords belong in the PR body only. laurigates/.github has no tags, so rev
+  # is a commit SHA on its main, tracked by a git-refs custom manager in
+  # renovate.json.
+  - repo: https://github.com/laurigates/.github
+    rev: 5ad30813a40c14eb883e0ba220e2a32c89a4f96d
+    hooks:
+      - id: no-closing-keywords
   - repo: local
     hooks:
       - id: lint-shell-scripts
