@@ -10,6 +10,8 @@
 # first row at the reported severity, every block passes
 # check-structured-output-contract.sh --validate, and the script stays bash 3.2
 # safe (under macOS /bin/bash 3.2 `declare -A` stopped it with no STATUS line).
+#
+# Exit code (#3880): STATUS=ERROR exits 1, OK and WARN exit 0 (cases 5-7).
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -114,6 +116,8 @@ proj5="$(mktemp -d)"
 mkdir -p "${proj5}/.claude"
 printf '{"permissions":{"allow":["Bash(rm *)"],"deny":["Bash(rm *)"]}}' > "${proj5}/.claude/settings.json"
 out5="$(bash "$check_script" --home-dir "$home_dir" --project-dir "$proj5")"
+rc5=$?
+[ "$rc5" -eq 0 ] || fail "STATUS=WARN must exit 0, got exit $rc5"
 grep -q "^STATUS=WARN$" <<<"$out5" || fail "expected STATUS=WARN for a conflict, got:\n$out5"
 grep -q "^REASON=permission_conflict: " <<<"$out5" \
   || fail "expected REASON=permission_conflict: ..., got:\n$out5"
@@ -127,10 +131,13 @@ pass "permission conflict gives WARN with REASON="
 printf '{"permissions":{"allow":["Bash(rm *)"],"deny":["Bash(rm *)"]}}' > "${proj5}/.claude/settings.json"
 printf '{not json' > "${proj5}/.claude/settings.local.json"
 out6="$(bash "$check_script" --home-dir "$home_dir" --project-dir "$proj5")"
+rc6=$?
 grep -q "^STATUS=ERROR$" <<<"$out6" || fail "expected STATUS=ERROR, got:\n$out6"
 grep -q "^REASON=invalid_json: .* (+1 more)$" <<<"$out6" \
   || fail "expected REASON=invalid_json: ... (+1 more), got:\n$out6"
 grep -q "^ISSUE_COUNT=2$" <<<"$out6" || fail "expected ISSUE_COUNT=2, got:\n$out6"
+# #3880: an ERROR result exits 1 (structured-script-output.md); it used to exit 0.
+[ "$rc6" -eq 1 ] || fail "STATUS=ERROR (invalid JSON) must exit 1, got exit $rc6"
 assert_contract "case 6" "$out6"
 pass "mixed ERROR/WARN: REASON names the ERROR row"
 rm -rf "$proj5"
@@ -140,6 +147,8 @@ rm -rf "$proj5"
 # -----------------------------------------------------------------------------
 proj7="$(mktemp -d)"
 out7="$(bash "$check_script" --home-dir "$home_dir" --project-dir "$proj7")"
+rc7=$?
+[ "$rc7" -eq 0 ] || fail "STATUS=OK must exit 0, got exit $rc7"
 grep -q "^STATUS=OK$" <<<"$out7" || fail "expected STATUS=OK, got:\n$out7"
 grep -q "^REASON=" <<<"$out7" && fail "STATUS=OK must not carry REASON=:\n$out7"
 assert_contract "case 7" "$out7"

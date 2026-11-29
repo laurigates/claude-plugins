@@ -5,6 +5,9 @@
 # --home-dir or the filesystem root, and must report the source file of every
 # server it finds. Before the fix a parent-only layout reported SERVER_COUNT=0
 # and STATUS=N_A while servers were in fact configured.
+#
+# Exit code (#3880): STATUS=ERROR exits 1 (case G), OK and WARN exit 0
+# (cases B, I).
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -103,6 +106,8 @@ home_b="$(new_home home_b)"
 mkdir -p "${home_b}/ws/child"
 
 out_b="$(bash "$check_script" --home-dir "$home_b" --project-dir "${home_b}/ws/child")"
+rc_b=$?
+[ "$rc_b" -eq 0 ] || fail "STATUS=OK must exit 0, got exit $rc_b"
 grep -q "^SERVER_COUNT=0$" <<<"$out_b" \
   || fail "no config anywhere must report SERVER_COUNT=0, got:\n$out_b"
 grep -q "^STATUS=OK$" <<<"$out_b" \
@@ -189,6 +194,9 @@ mkdir -p "${home_g}/ws/child"
 printf '{ "mcpServers": ' > "${home_g}/ws/.mcp.json"
 
 out_g="$(bash "$check_script" --home-dir "$home_g" --project-dir "${home_g}/ws/child")"
+rc_g=$?
+# #3880: an ERROR result exits 1 (structured-script-output.md); it used to exit 0.
+[ "$rc_g" -eq 1 ] || fail "STATUS=ERROR (invalid .mcp.json) must exit 1, got exit $rc_g"
 grep -q "FILE=${home_g}/ws/.mcp.json EXISTS=true" <<<"$out_g" \
   || fail "ancestor file must be read by the walk, got:\n$out_g"
 grep -q "SEVERITY=ERROR TYPE=invalid_json FILE=${home_g}/ws/.mcp.json" <<<"$out_g" \
@@ -238,6 +246,8 @@ cat > "${home_i}/ws/.mcp.json" <<'JSON'
 }
 JSON
 out_i="$(MCP_TEST_UNSET_VAR_3580='' bash "$check_script" --home-dir "$home_i" --project-dir "${home_i}/ws")"
+rc_i=$?
+[ "$rc_i" -eq 0 ] || fail "STATUS=WARN must exit 0, got exit $rc_i"
 grep -q "^STATUS=WARN$" <<<"$out_i" || fail "expected STATUS=WARN, got:\n$out_i"
 grep -q "^REASON=missing_command: .* (+1 more)$" <<<"$out_i" \
   || fail "expected REASON=missing_command: ... (+1 more), got:\n$out_i"
