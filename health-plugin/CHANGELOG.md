@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.12](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.11...health-plugin-v1.24.12) (2026-11-29)
+
+
+### Code Refactoring
+
+* **git-plugin:** move misplaced GitHub skills between git and actions plugins ([#3899](https://github.com/laurigates/claude-plugins/issues/3899)) ([71a33ca](https://github.com/laurigates/claude-plugins/commit/71a33cad09774727a29fa98c154e6c1618351984))
+
 ## [1.24.11](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.10...health-plugin-v1.24.11) (2026-11-28)
 
 

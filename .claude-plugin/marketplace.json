@@ -462,7 +462,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "2.78.0",
+      "version": "2.78.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -496,7 +496,7 @@
       "name": "github-actions-plugin",
       "source": "./github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "1.13.10",
+      "version": "1.13.11",
       "author": {
         "name": "Lauri Gates"
       },
@@ -517,7 +517,7 @@
       "name": "health-plugin",
       "source": "./health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.11",
+      "version": "1.24.12",
       "author": {
         "name": "Lauri Gates"
       },
@@ -587,7 +587,7 @@
       "name": "kernel-plugin",
       "source": "./kernel-plugin",
       "description": "Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -883,6 +883,30 @@
       "category": "language"
     },
     {
+      "name": "reverse-engineering-plugin",
+      "source": "./reverse-engineering-plugin",
+      "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
+      "version": "1.1.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "reverse-engineering",
+        "ghidra",
+        "firmware",
+        "sgx",
+        "tee",
+        "acpi",
+        "vfio",
+        "binary-analysis",
+        "decompile",
+        "uefi"
+      ],
+      "category": "development"
+    },
+    {
       "name": "rust-plugin",
       "source": "./rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
@@ -1009,7 +1033,7 @@
       "name": "tools-plugin",
       "source": "./tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.16.3",
+      "version": "2.16.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1109,30 +1133,6 @@
         "oauth"
       ],
       "category": "communication"
-    },
-    {
-      "name": "reverse-engineering-plugin",
-      "source": "./reverse-engineering-plugin",
-      "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
-      "version": "1.1.0",
-      "author": {
-        "name": "Lauri Gates"
-      },
-      "license": "MIT",
-      "repository": "https://github.com/laurigates/claude-plugins",
-      "keywords": [
-        "reverse-engineering",
-        "ghidra",
-        "firmware",
-        "sgx",
-        "tee",
-        "acpi",
-        "vfio",
-        "binary-analysis",
-        "decompile",
-        "uefi"
-      ],
-      "category": "development"
     }
   ]
 }

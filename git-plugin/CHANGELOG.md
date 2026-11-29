@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.78.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.0...git-plugin-v2.78.1) (2026-11-29)
+
+
+### Code Refactoring
+
+* **git-plugin:** move misplaced GitHub skills between git and actions plugins ([#3899](https://github.com/laurigates/claude-plugins/issues/3899)) ([71a33ca](https://github.com/laurigates/claude-plugins/commit/71a33cad09774727a29fa98c154e6c1618351984))
+
 ## [2.78.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.77.3...git-plugin-v2.78.0) (2026-11-29)
 
 

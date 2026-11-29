@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.1.1...kernel-plugin-v1.1.2) (2026-11-29)
+
+
+### Code Refactoring
+
+* **git-plugin:** move misplaced GitHub skills between git and actions plugins ([#3899](https://github.com/laurigates/claude-plugins/issues/3899)) ([71a33ca](https://github.com/laurigates/claude-plugins/commit/71a33cad09774727a29fa98c154e6c1618351984))
+
 ## [1.1.1](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.1.0...kernel-plugin-v1.1.1) (2026-11-16)
 
 
