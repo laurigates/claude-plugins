@@ -273,6 +273,27 @@ run_case "a plugin README link with the exact case resolves" clean \
 run_case "plugin README § prose is not checked as a heading citation" clean \
   "demo-plugin/README.md" 'Exempt via a literal path (W34 §Signal C).'
 
+# --- links: docs/ and the root README (#3791) -------------------------------
+# docs/adrs/0010 linked two absolute `/Users/<maintainer>/...` paths that 404
+# for every other reader; nothing scanned docs/ or the root README.
+run_case "a docs/ link to a missing file is dead" flag:dead-relative-link \
+  "docs/x.md" 'See [rule](../.claude/rules/missing-rule.md).'
+
+run_case "a nested docs/ link anchor no heading slugs to is dead" flag:dead-link-anchor \
+  "docs/adrs/x.md" 'See [rule](../../.claude/rules/demo-rule.md#no-such-heading).'
+
+run_case "a root README link to a missing file is dead" flag:dead-relative-link \
+  "README.md" 'See [docs](docs/missing.md).'
+
+run_case "a docs/ link that resolves is clean" clean \
+  "docs/x.md" 'See [rule](../.claude/rules/demo-rule.md#authoring-rules).'
+
+run_case "docs/ § prose is not checked as a heading citation" clean \
+  "docs/x.md" 'Measured in the 2026-10 audit (report §5 F2, § No Such Heading).'
+
+run_case "a docs/ CHANGELOG.md is generated and not scanned" clean \
+  "docs/sub/CHANGELOG.md" 'See [gone](missing.md).'
+
 # On a case-sensitive runner a wrong-case link already fails as a missing file,
 # so the cases above never reach case_mismatch there. Call it directly: it only
 # reads directory listings, so it behaves the same on every filesystem.
