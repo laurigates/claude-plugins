@@ -100,7 +100,7 @@ A reusable review of this shape skips release-please and bot-authored PRs by def
 
 ## Standalone inline template
 
-When the probe finds no reusable workflow, the repo carries the action wiring in the file. Resolve both action pins to full commit SHAs before writing them (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`; an annotated tag is dereferenced with `gh api repos/<owner>/<repo>/git/tags/<sha> --jq .object.sha`) and keep the version in a trailing comment. `claude-code-action` needs `id-token: write`; without it the job fails with `Could not fetch an OIDC token` before Claude runs. Keep `--model` and `--effort` explicit in `claude_args`: effort level names do not map across model generations, so the pin makes the cost visible. The review sets `--max-turns 50`: `--max-turns 5` died with `error_max_turns` at `num_turns 6` on nearly every PR.
+When the probe finds no reusable workflow, the repo carries the action wiring in the file. Resolve both action pins to full commit SHAs before writing them (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`; an annotated tag is dereferenced with `gh api repos/<owner>/<repo>/git/tags/<sha> --jq .object.sha`) and keep the version in a trailing comment. `claude-code-action` needs `id-token: write`; without it the job fails with `Could not fetch an OIDC token` before Claude runs. Keep `--model` and `--effort` explicit in `claude_args`: effort level names do not map across model generations, so the pin makes the cost visible. Both templates default to `--effort low` for the current Opus; raise it one level for a workflow whose runs fail or miss findings at low, after replaying a few of those runs at the higher level. The review sets `--max-turns 50`: `--max-turns 5` died with `error_max_turns` at `num_turns 6` on nearly every PR.
 
 ```yaml
 name: Claude Code
@@ -136,7 +136,7 @@ jobs:
         uses: anthropics/claude-code-action@<FULL_SHA> # <tag>
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: "--model opus --effort high"
+          claude_args: "--model opus --effort low"
           plugin_marketplaces: |
             https://github.com/laurigates/claude-plugins.git
           plugins: |
@@ -177,7 +177,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: Review this pull request for correctness, security and test coverage.
-          claude_args: "--model opus --effort medium --max-turns 50"
+          claude_args: "--model opus --effort low --max-turns 50"
           plugin_marketplaces: |
             https://github.com/laurigates/claude-plugins.git
           plugins: |

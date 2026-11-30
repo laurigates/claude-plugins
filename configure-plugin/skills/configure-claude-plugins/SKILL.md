@@ -1,6 +1,6 @@
 ---
 created: 2026-01-23
-modified: 2026-11-27
+modified: 2026-11-29
 compatibility: claude-code
 reviewed: 2026-11-25
 description: "Claude plugins marketplace setup: .claude/settings.json, GitHub Actions, plugin pinning. Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins, or overriding global plugins."
@@ -95,7 +95,7 @@ If `.claude/settings.json` already exists, **MERGE** without duplicating entries
 
 When the decision is **skip**, do not write the file, and surface `STATUS=SKIPPED (no git remote)` in the Step 6 report so the omission is visible.
 
-When the decision is **scaffold**, create `.github/workflows/claude.yml` in the layout the Step 1 probe chose: a thin caller of `<owner>/.github`'s `reusable-claude.yml` with a job-level `permissions:` block, or the standalone inline template (SHA-pinned actions, explicit `--model` and `--effort`). Either way the marketplace and plugin list are inputs, and `plugins:` entries use the `@laurigates-claude-plugins` suffix (marketplace `name`, NOT the Step 3 key). For a caller, read the reusable workflow's live inputs and `permissions:` first. Both templates and the live-read commands: [references/workflow-templates.md](references/workflow-templates.md#claudeyml-step-4).
+When the decision is **scaffold**, create `.github/workflows/claude.yml` in the layout the Step 1 probe chose: a thin caller of `<owner>/.github`'s `reusable-claude.yml` with a job-level `permissions:` block, or the standalone inline template (SHA-pinned actions, explicit `--model` and `--effort`, defaulting to `--effort low`). Either way the marketplace and plugin list are inputs, and `plugins:` entries use the `@laurigates-claude-plugins` suffix (marketplace `name`, NOT the Step 3 key). For a caller, read the reusable workflow's live inputs and `permissions:` first. Both templates and the live-read commands: [references/workflow-templates.md](references/workflow-templates.md#claudeyml-step-4).
 
 ### Step 5: Configure .github/workflows/claude-code-review.yml
 
