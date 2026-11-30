@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.16.4...tools-plugin-v2.17.0) (2026-11-30)
+
+
+### Features
+
+* **tools-plugin:** add terminal-output-styling skill ([#3927](https://github.com/laurigates/claude-plugins/issues/3927)) ([c95f7aa](https://github.com/laurigates/claude-plugins/commit/c95f7aadca066d31e94b62a5c28449f7fe401970))
+
 ## [2.16.4](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.16.3...tools-plugin-v2.16.4) (2026-11-29)
 
 
