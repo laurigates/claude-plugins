@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.13](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.12...health-plugin-v1.24.13) (2026-11-30)
+
+
+### Bug Fixes
+
+* **health-plugin:** exit 1 when check-settings and check-mcp report STATUS=ERROR ([99d1cba](https://github.com/laurigates/claude-plugins/commit/99d1cbad8ddaa699d8c1cb80688305cfb545df70)), closes [#3880](https://github.com/laurigates/claude-plugins/issues/3880)
+
 ## [1.24.12](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.11...health-plugin-v1.24.12) (2026-11-29)
 
 
