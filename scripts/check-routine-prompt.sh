@@ -28,8 +28,8 @@
 # just as invisibly. This asserts the load-bearing tokens survive
 # (regression-testing.md: semantic > syntactic).
 #
-# NOTE: this guards the CHECKED-IN prompt only. The Routine itself is stored
-# server-side and must be updated by hand; see docs/routines/README.md.
+# NOTE: the Routine runs this checked-in prompt through a stored pointer that
+# reads it from origin/main each run; see docs/routines/README.md.
 #
 # Output: structured KEY=VALUE per .claude/rules/structured-script-output.md.
 #   --strict  exit 1 when ISSUE_COUNT > 0 (for pre-commit / CI). Default: report.
@@ -85,6 +85,14 @@ forbid() {
         issues+=("  - SEVERITY=ERROR TYPE=forbidden_token FILE=$rel TOKEN=\"$token\" MSG=$msg")
     fi
 }
+
+# (0) Marker lines. The Routine's stored prompt is a pointer that extracts the
+#     block between them from origin/main (docs/routines/README.md, "The stored
+#     pointer"); without either line the run gets an empty or truncated prompt.
+require "$PROMPT" "<!-- BEGIN ROUTINE PROMPT -->" \
+    "prompt lost its begin marker line (the Routine's pointer extracts by it)"
+require "$PROMPT" "<!-- END ROUTINE PROMPT -->" \
+    "prompt lost its end marker line (the Routine's pointer extracts by it)"
 
 # (1) Identity footer — the author-independent signal. Without it the Routine's
 #     own non-question comments are unattributable and corrupt the anchor scan.
