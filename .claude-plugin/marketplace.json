@@ -517,7 +517,7 @@
       "name": "health-plugin",
       "source": "./health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.12",
+      "version": "1.24.13",
       "author": {
         "name": "Lauri Gates"
       },
