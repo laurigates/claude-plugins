@@ -1,9 +1,9 @@
 ---
 name: tui-keybinding-debug
-description: "Debug dead TUI/terminal keybindings — terminal interception (kitty), layout-impossible chords, legacy key aliasing. Use when a configured key does nothing in a TUI, fzf, or shell app."
+description: "Debug dead TUI/terminal keybindings — terminal interception, macOS Option typing Unicode, layout-impossible chords, legacy aliasing. Use when a configured key does nothing in a TUI, fzf, or shell app."
 allowed-tools: Bash(kitty +kitten show_key *), Bash(kitty --debug-keyboard), Bash(grep *), Read, Grep
 created: 2026-07-05
-modified: 2026-11-14
+modified: 2026-11-30
 reviewed: 2026-07-05
 ---
 
@@ -20,17 +20,18 @@ reviewed: 2026-07-05
 
 ## The Core Insight
 
-When a TUI key "does nothing," the instinct is to debug the **app** — its keymap, event matching, focus model. That instinct is wrong about half the time. A keystroke passes through three layers before the app can match it, and it can die silently at any of them:
+When a TUI key "does nothing," the instinct is to debug the **app** — its keymap, event matching, focus model. That instinct is wrong about half the time. A keystroke passes through four layers before the app can match it, and it can die silently at any of them:
 
 1. **Terminal interception** — the terminal (kitty, WezTerm, Ghostty, foot) consumes its own configured shortcut *before the program sees the byte*. No bytes reach the app, so no app-side config or code can catch it.
 2. **Layout-impossible chord** — on a non-US layout the character itself needs a modifier, so the Ctrl-combo is unproducible. The terminal never emits it; there is nothing to intercept.
 3. **App-side legacy aliasing** — the key *does* reach the app, but legacy terminal encoding aliases distinct keys to the same byte (`Ctrl+J` == `Enter`), so the binding fires the wrong action.
+4. **macOS Option as a character key** — the terminal treats Option as the native macOS text modifier, so `Option+<letter>` types a Unicode character (`Option+m` → `µ`, `Option+d` → `∂`) and never sends Alt. The app receives a printable character, not an Alt chord. kitty does this by default (`macos_option_as_alt no`).
 
 **Diagnose the layer first.** One debug run settles where the key dies in seconds, converting an open-ended app-side hunt into a targeted fix. Prefer a key the terminal forwards: bare `Ctrl+<letter>` is the only Ctrl-space that exists on every keyboard layout *and* passes through every terminal.
 
 ## Execution
 
-Diagnose this dead-keybinding failure by proving which of the three layers is eating the key. Work top-down — cheapest, most-common cause first.
+Diagnose this dead-keybinding failure by proving which of the four layers is eating the key. Work top-down — cheapest, most-common cause first.
 
 ### Step 1: Prove where the key dies (terminal vs app)
 
@@ -40,7 +41,7 @@ Run these two kitty probes and press the dead key. (Adapt for other terminals �
 kitty +kitten show_key -m kitty
 ```
 
-Press the dead key. **Nothing printed = the terminal ate it** (layer 1 or 2). A clean `CSI ... u` / escape sequence printed = the key *is* reaching the app, so the bug is app-side (jump to Step 4).
+Press the dead key. **Nothing printed = the terminal ate it** (layer 1 or 2). A clean `CSI ... u` / escape sequence printed = the key *is* reaching the app, so the bug is app-side (jump to Step 4). **On macOS, an `Alt`/`Option` chord that prints a Unicode character (`µ`, `∂`) instead of an alt-modified sequence is layer 4**: the app got a character, not the chord (jump to Step 5).
 
 ```
 kitty --debug-keyboard
@@ -133,6 +134,23 @@ execute!(stdout, PopKeyboardEnhancementFlags)?; // on teardown
 2. Strip `KeyEventState` to `NONE`.
 3. Request **only** `DISAMBIGUATE_ESCAPE_CODES` — *not* `REPORT_EVENT_TYPES` — to keep the stream close to legacy.
 
+### Step 5: Layer 4 — macOS Option types Unicode instead of sending Alt
+
+Symptom: an `Alt+<key>` shortcut is dead on macOS, and `show_key` prints a Unicode character (`µ`) where an ESC-prefixed or alt-modified sequence belongs. The terminal sent the character macOS assigns to `Option+<key>`; the app is matching an Alt chord that never arrives. Read the printed character as this layer, not as "the key reaches the app".
+
+**Fix: make the terminal send Alt for Option.**
+
+| Terminal | Setting |
+|----------|---------|
+| kitty | `macos_option_as_alt left` (or `right`) in `kitty.conf`; default is `no` |
+| Ghostty | `macos-option-as-alt = left` (or `right`) |
+| iTerm2 | Settings → Profiles → Keys → Left Option key: **Esc+** |
+| Terminal.app | Settings → Profiles → Keyboard → **Use Option as Meta key** |
+
+**Caveat — set one side only on layouts that type symbols with Option.** Nordic, German and similar macOS layouts produce `@`, `{`, `[`, `|`, `\` through Option. Setting `yes` (both sides) makes those characters untypeable, so convert the left Option and leave the right one for symbols.
+
+Once the setting is on, remove per-key `send_text` workarounds (`map alt+m send_text all \x1bm`) that emulated Alt one key at a time. Keep Option+arrow maps if the shell binds word motion to `ESC+b`/`ESC+f`: those translate arrows into readline sequences, which the Option-as-Alt setting does not do.
+
 ## Agentic Optimizations
 
 | Context | Command |
@@ -150,7 +168,8 @@ execute!(stdout, PopKeyboardEnhancementFlags)?; // on teardown
 | `show_key` prints nothing; `--debug-keyboard` shows `handled as shortcut` | 1 — terminal interception | Rebind app to bare `Ctrl+<letter>`, or `no_op` the user map |
 | `show_key` prints nothing; chord is a shifted/AltGr punctuation on your layout | 2 — layout-impossible | Rebind to bare `Ctrl+<letter>` |
 | `show_key` prints a sequence; wrong action fires (`Ctrl+J`→Enter, `Ctrl+I`→Tab) | 3 — legacy aliasing | Enable `DISAMBIGUATE_ESCAPE_CODES` + normalize events |
-| `show_key` prints a clean sequence; app still doesn't react | app keymap/focus | Debug the app — the key *is* arriving |
+| macOS: `Alt+<key>` dead; `show_key` prints a Unicode character (`µ`) instead of an ESC/alt-modified sequence | 4 — Option types Unicode | Option-as-Alt on one side: kitty `macos_option_as_alt left`, Ghostty `macos-option-as-alt = left`, iTerm2 Left Option: Esc+, Terminal.app "Use Option as Meta key" |
+| `show_key` prints a clean escape sequence (not a bare Unicode character); app still doesn't react | app keymap/focus | Debug the app — the key *is* arriving |
 
 ## Related
 
