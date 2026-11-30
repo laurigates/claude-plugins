@@ -172,8 +172,8 @@ prefixes the window contains and whether each has a dedicated branch
 An auto-mode classifier denial (an `is_error` result opening "Permission for
 this action was denied by the Claude Code auto mode classifier") is emitted as
 `classifier_denial` and keyed on its reason through a fixed needle table:
-`classifier:undermining-oversight`, `classifier:destructive-or-unwanted`, or
-`classifier:other` for a reason no needle matches (#3365). Attribute the
+`classifier:undermining-oversight`, `classifier:destructive-or-unwanted`,
+`classifier:unauthorized-access`, or `classifier:other` for a reason no needle matches (#3365). Attribute the
 classifier-denial rate to these reasons in the report, and state the
 `classifier:other` share of all classifier events; at 20% or more, sample its
 evidence and propose a needle for `CLASSIFIER_REASON_NEEDLES` in

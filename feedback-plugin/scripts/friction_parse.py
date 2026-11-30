@@ -95,6 +95,7 @@ CLASSIFIER_REASON_RE = re.compile(r"\bReason:\s*(?:\[([^\]\n]+)\]|([^\n.]+))")
 CLASSIFIER_REASON_NEEDLES = (
     ("undermining oversight", "undermining-oversight"),
     ("destructive or unwanted", "destructive-or-unwanted"),
+    ("unauthorized access", "unauthorized-access"),
 )
 SECRET_RE = re.compile(r"\b[A-Za-z0-9_\-]{32,}\b")
 
@@ -352,6 +353,10 @@ def canonical_signature(kind: str, tool: str, evidence: str) -> str:
         if "secret-protection" in ev:
             return "hook:secret-protection"
         for needle, sig in [
+            # git-plugin's merge-method guard: its reason text can say
+            # "independent conventional commits", so it must precede the
+            # conventional-commit needle (2026-W49: 1 of 3 misfiled there).
+            ("merge method:", "hook:merge-method"),
             ("branch-protection", "hook:branch-protection"),
             ("pr metadata", "hook:pr-metadata"),
             ("conventional commit", "hook:conventional-commit"),
