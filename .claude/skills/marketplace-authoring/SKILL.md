@@ -6,6 +6,8 @@ argument-hint: (no args)
 created: 2026-07-29
 modified: 2026-11-02
 reviewed: 2026-07-29
+metadata:
+  internal: true
 ---
 
 # /marketplace-authoring
