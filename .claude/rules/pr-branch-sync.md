@@ -1,6 +1,6 @@
 ---
 created: 2026-06-18
-modified: 2026-11-24
+modified: 2026-12-01
 reviewed: 2026-07-04
 ---
 
@@ -50,19 +50,9 @@ Opt out of the hook with `CLAUDE_HOOKS_DISABLE_BRANCH_SYNC=1`; tune its TTL with
 A `--force-with-lease=<branch>:<sha>` push against the freshly-fetched tip
 silences the hook's `behind` nudge; a bare `--force-with-lease` does not (#2672).
 The hook mechanics (refspec-destination parsing, the lease rule), the field-name
-discipline and the `/git:pr-watch` subscription path are in
+discipline, the `/git:pr-watch` subscription path and why a skill body
+recommends a gated sibling instead of delegating to it are in
 [`docs/rules/pr-branch-sync.md`](../../docs/rules/pr-branch-sync.md).
-
-## Gated siblings are recommended, never delegated to
-
-Seven `git-plugin` skills carry `disable-model-invocation: true` (`git-api-pr`,
-`git-commit-push-pr`, `git-derive-docs`, `git-issue`, `git-maintain`,
-`git-pr-feedback`, `git-upstream-pr`). A catalog-present skill that tells the
-agent to "address it via `/git:pr-feedback`" fails **silently** — the delegation
-is prose, so there is no tool call to refuse. Write the recommendation form
-instead ("summarise the thread and recommend the user run `/git:pr-feedback`");
-`scripts/check-delegation-reachability.sh` is the guard, and since #2483 it
-audits every marketplace skill rather than only `git-plugin`.
 
 ## Related
 
