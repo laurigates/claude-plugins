@@ -39,9 +39,15 @@ if "DEP_POLICY" in m:
 if m.get("TESTS", 0) == 0:
     for k in ("TEST_NO_ASSERT_PCT", "TEST_WEAK_ONLY_PCT"):
         m.pop(k, None)  # no tests: C2 scores 0, assertion criteria are n/a
-if m.get("GIT_COMMITS", 0) < 5:
-    for k in ("NET_SRC_LINES_PER_DAY", "BIG_COMMIT_SHARE_PCT"):
-        m.pop(k, None)  # too little history to judge
+history_na = m.get("POST_IMPORT_COMMITS", m.get("GIT_COMMITS", 0)) < 5
+if history_na:
+    # Fewer than 5 commits after any snapshot import: the history cannot speak.
+    for k in (
+        "NET_SRC_LINES_PER_DAY",
+        "BIG_COMMIT_SHARE_PCT",
+        "COMMITS_PER_ACTIVE_DAY",
+    ):
+        m.pop(k, None)
 
 
 def points(c, v):
@@ -56,7 +62,9 @@ def band(bands, x):
 
 print(
     f"Repo language: {m.get('LANG')}, production lines: {int(m.get('SRC_LINES', 0))}, "
-    f"tests: {int(m.get('TESTS', 0))}, snapshot import: {'yes' if m.get('SNAPSHOT_IMPORT') else 'no'}\n"
+    f"tests: {int(m.get('TESTS', 0))}, snapshot import: {'yes' if m.get('SNAPSHOT_IMPORT') else 'no'}"
+    + (", history: n/a (under 5 commits after any import)" if history_na else "")
+    + "\n"
 )
 ratios = {}
 for axis in ("provenance", "control"):
@@ -66,14 +74,22 @@ for axis in ("provenance", "control"):
         f"### {axis.capitalize()}\n\n| ID | Metric | Value | Points |\n|---|---|---|---|"
     )
     for c in spec["criteria"]:
-        if c["metric"] not in m:
+        # A plain criterion is an any_of with one member; the highest member scores.
+        members = c.get("any_of") or [c]
+        scored = [
+            (points({**sub, "raises_axis": c["raises_axis"]}, m[sub["metric"]]), sub)
+            for sub in members
+            if sub["metric"] in m
+        ]
+        if not scored:
             print(f"| {c['id']} | {c['metric']} | n/a | – |")
             continue
-        p = points(c, m[c["metric"]])
+        p, best = max(scored, key=lambda x: x[0])
         got += p
         mx += 2
-        v = m[c["metric"]]
-        print(f"| {c['id']} | {c['metric']} | {int(v) if v == int(v) else v} | {p} |")
+        v = m[best["metric"]]
+        label = c["metric"] if best is c else f"{c['metric']} ({best['metric']})"
+        print(f"| {c['id']} | {label} | {int(v) if v == int(v) else v} | {p} |")
     r = got / mx if mx else 0
     ratios[axis] = r
     print(

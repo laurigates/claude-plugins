@@ -16,8 +16,14 @@
 #   H. AI co-author trailers are counted per commit
 #   I. the duplication detector finds identical files and passes distinct ones
 #   J. scoring direction: a low no-assert rate raises the control score
-#   K. every metric rubric.json names is emitted by the collector or derived
-#      by the scorer (rubric and collector cannot drift apart)
+#   K. every metric rubric.json names (any_of members included) is emitted by
+#      the collector or derived by the scorer (rubric and collector cannot drift)
+#   L. the commit-shape criterion scores either shape: an agent loop (many
+#      commits a day, ralph-os) and a dump (big commits, Ographis) both score 2
+#   M. under 5 commits after a snapshot import, history criteria are n/a and the
+#      scorecard says so (Win-box: one import, then README edits)
+#   N. vendored code (js-lib/, *.min.js) is not counted as the project's own
+#   O. a mixed-language repo is measured as a whole, not by its majority language
 set -uo pipefail
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
@@ -166,10 +172,39 @@ missing="$(python3 -I -c "
 import json, sys
 r = json.load(open(sys.argv[1]))
 have = set(sys.argv[2].split())
-need = [c['metric'] for a in ('provenance', 'control') for c in r[a]['criteria']]
+need = [s['metric'] for a in ('provenance', 'control') for c in r[a]['criteria'] for s in c.get('any_of', [c])]
 print(' '.join(m for m in need if m not in have))
 " "$rubric" "$emitted")"
 assert "K: rubric metrics missing from collector: [$missing]" "$([ -z "$missing" ] && echo true)"
+
+# --- L: commit shape scores either shape ------------------------------------
+base='LANG=rust\nSRC_LINES=1000\nTESTS=10\nGIT_COMMITS=40\nPOST_IMPORT_COMMITS=40\n'
+card="$(printf '%b' "${base}BIG_COMMIT_SHARE_PCT=0\nCOMMITS_PER_ACTIVE_DAY=16.6\n" | python3 -I "$score" --rubric "$rubric")"
+assert "L: agent-loop cadence scores 2 on P3" \
+  "$(grep -qE '^\| P3 \| COMMIT_SHAPE \(COMMITS_PER_ACTIVE_DAY\) \| 16.6 \| 2 \|' <<<"$card" && echo true)"
+card="$(printf '%b' "${base}BIG_COMMIT_SHARE_PCT=99\nCOMMITS_PER_ACTIVE_DAY=1.2\n" | python3 -I "$score" --rubric "$rubric")"
+assert "L: dump-shaped history scores 2 on P3" \
+  "$(grep -qE '^\| P3 \| COMMIT_SHAPE \(BIG_COMMIT_SHARE_PCT\) \| 99 \| 2 \|' <<<"$card" && echo true)"
+
+# --- M: thin post-import history is n/a -------------------------------------
+card="$(printf 'LANG=ts\nSRC_LINES=1000\nGIT_COMMITS=7\nPOST_IMPORT_COMMITS=3\nNET_SRC_LINES_PER_DAY=-5\nBIG_COMMIT_SHARE_PCT=0\nCOMMITS_PER_ACTIVE_DAY=1\n' | python3 -I "$score" --rubric "$rubric")"
+assert "M: P1 and P3 are n/a and the header says history n/a" \
+  "$(grep -qE '^\| P1 \| NET_SRC_LINES_PER_DAY \| n/a' <<<"$card" && grep -qE '^\| P3 \| COMMIT_SHAPE \| n/a' <<<"$card" && grep -q 'history: n/a' <<<"$card" && echo true)"
+
+# --- N/O: vendored code skipped; mixed languages measured together ----------
+v="$tmp/mixed"
+newrepo "$v"
+mkdir -p "$v/src" "$v/js-lib" "$v/tools"
+printf 'pub fn a() -> i32 {\n    1\n}\n' >"$v/src/lib.rs"
+printf 'def b():\n    return 2\n' >"$v/tools/gen.py"
+python3 -I -c "print('\n'.join(f'var v{i} = {i};' for i in range(500)))" >"$v/js-lib/crypto.js"
+python3 -I -c "print('\n'.join(f'var w{i} = {i};' for i in range(500)))" >"$v/src/app.min.js"
+g "$v" add -A && g "$v" commit -qm init
+out="$(python3 -I "$metrics" "$v")"
+assert "N: vendored JS not counted (SRC_LINES=$(val SRC_LINES "$out"), expected 5)" \
+  "$([ "$(val SRC_LINES "$out")" = 5 ] && echo true)"
+assert "O: both languages measured (LANG=$(val LANG "$out"))" \
+  "$([ "$(val LANG "$out")" = rust+python ] && echo true)"
 
 echo "passed=$pass_count failed=$fail_count"
 [ "$fail_count" -eq 0 ]

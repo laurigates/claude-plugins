@@ -1,5 +1,5 @@
 {
-  "_doc": "Single source of the vibe-check rubric. Each criterion maps one metric from vibe_metrics.py to 0/1/2 points. raises_axis 'high': 0 at or below lo, 1 up to hi, 2 above hi. raises_axis 'low': 2 at or below lo, 1 up to hi, 0 above hi. Missing metric = criterion skipped (n/a) and excluded from the maximum.",
+  "_doc": "Single source of the vibe-check rubric. Each criterion maps one metric from vibe_metrics.py to 0/1/2 points. raises_axis 'high': 0 at or below lo, 1 up to hi, 2 above hi. raises_axis 'low': 2 at or below lo, 1 up to hi, 0 above hi. Missing metric = criterion skipped (n/a) and excluded from the maximum. A criterion with 'any_of' scores the maximum over its sub-metrics that are present.",
   "provenance": {
     "_doc": "How generated the code looks. High = strong generation signal. Not a quality judgement. P4 (narrating comments) was dropped: on the calibration set a human repo (requests) scored higher than an agent-loop repo (ralph-os).",
     "criteria": [
@@ -21,11 +21,21 @@
       },
       {
         "id": "P3",
-        "metric": "BIG_COMMIT_SHARE_PCT",
-        "lo": 30,
-        "hi": 70,
+        "metric": "COMMIT_SHAPE",
         "raises_axis": "high",
-        "why": "Share of added source landing in commits over 2000 lines."
+        "any_of": [
+          {
+            "metric": "BIG_COMMIT_SHARE_PCT",
+            "lo": 30,
+            "hi": 70
+          },
+          {
+            "metric": "COMMITS_PER_ACTIVE_DAY",
+            "lo": 6,
+            "hi": 10
+          }
+        ],
+        "why": "How generated code is packaged into commits; scores the higher of two shapes. Dumps: share of added source in commits over 2000 lines (release mirrors, snapshot uploads). Agent loops: commits per active day (ralph-os 16.6; human calibration repos 2.8-4.5). Human histories show neither, and one repo rarely shows both, so separate criteria would dilute each other."
       },
       {
         "id": "P5",
@@ -173,9 +183,10 @@
     ]
   },
   "quadrants": {
-    "low-low": "hand-written, loosely engineered",
-    "low-high": "hand-written, well engineered",
+    "low-low": "no evidence of generation, loosely engineered",
+    "low-high": "no evidence of generation, well engineered",
     "high-low": "vibecoded: generated and ungated",
     "high-high": "disciplined AI-assisted: generated, but gated and tested"
-  }
+  },
+  "_doc_quadrants": "Low provenance means the deterministic signals found no evidence of generation, not that the code is hand-written: an author who commits AI output by hand in a short, terse history leaves none of these signals (see SKILL.md Limits)."
 }

@@ -26,6 +26,9 @@ SKIP_DIRS = {
     "dist",
     "build",
     "third_party",
+    "third-party",
+    "thirdparty",
+    "js-lib",
     ".venv",
     "venv",
     "__pycache__",
@@ -101,29 +104,24 @@ WEAK = re.compile(
 )
 
 
-def detect_lang(repo):
-    counts = defaultdict(int)
-    for d, dirs, files in os.walk(repo):
-        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
-        for f in files:
-            for lang, exts in EXT.items():
-                if f.endswith(exts):
-                    counts[lang] += 1
-    return max(counts, key=lambda k: counts[k]) if counts else "rust"
+def lang_of(filename, langs):
+    return next((lang for lang in langs if filename.endswith(EXT[lang])), None)
 
 
-def source_files(repo, lang):
+def source_files(repo, langs):
+    """Yield (path, relpath, is_test, lang) for every file in one of `langs`."""
     for d, dirs, files in os.walk(repo):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
         for f in sorted(files):
-            if f.endswith(EXT[lang]):
+            lang = lang_of(f, langs)
+            if lang and not re.search(r"[.-]min\.js$|\.bundle\.js$", f):
                 p = os.path.join(d, f)
                 rel = os.path.relpath(p, repo)
                 parts = set(rel.split(os.sep)[:-1])
                 is_test = bool(parts & TEST_DIRS) or re.search(
                     r"(^test_|_test\.|\.test\.|\.spec\.)", f
                 )
-                yield p, rel, bool(is_test)
+                yield p, rel, bool(is_test), lang
 
 
 def read(p):
@@ -237,6 +235,9 @@ def git_metrics(repo, exts, out):
     net = sum(c["add"] - c["dele"] for c in rest)
     out["GIT_SPAN_DAYS"] = span
     out["GIT_ACTIVE_DAYS"] = len({c["date"] for c in rest})
+    out["POST_IMPORT_COMMITS"] = len(rest)
+    # Agent loops commit many times a day; the human calibration repos make 3-5.
+    out["COMMITS_PER_ACTIVE_DAY"] = round(len(rest) / max(out["GIT_ACTIVE_DAYS"], 1), 1)
     out["NET_SRC_LINES_MEASURED"] = net
     out["NET_SRC_LINES_PER_DAY"] = round(net / span)
     big = sum(c["add"] for c in rest if c["add"] > 2000)
@@ -252,14 +253,21 @@ def git_metrics(repo, exts, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("repo")
-    ap.add_argument("--lang")
+    ap.add_argument(
+        "--lang",
+        default=",".join(EXT),
+        help="comma-separated subset of rust,python,ts (default: all)",
+    )
     ap.add_argument("--sample-dir")
     ap.add_argument("--out", help="write the KEY=VALUE metrics here instead of stdout")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
-    lang = a.lang or detect_lang(repo)
-    L = LANG[lang]
-    out = {"LANG": lang}
+    langs = [x.strip() for x in a.lang.split(",") if x.strip()]
+    unknown = [x for x in langs if x not in EXT]
+    if unknown:
+        ap.error(f"unsupported --lang {','.join(unknown)}; choose from {','.join(EXT)}")
+    out = {}
+    lang_lines = defaultdict(int)
 
     prod_lines = comment = doc = narr = todo = panic = swallow = fallback = (
         parse_def
@@ -269,7 +277,8 @@ def main():
     tests = []
     windows = defaultdict(list)
     mock_refs = 0
-    for p, rel, is_test in source_files(repo, lang):
+    for p, rel, is_test, lang in source_files(repo, langs):
+        L = LANG[lang]
         lines = read(p)
         # Tests (from every file: inline Rust test modules count too).
         for i, line in enumerate(lines):
@@ -312,6 +321,7 @@ def main():
         nonblank = [line for line in prod if line.strip()]
         n = len(nonblank)
         prod_lines += n
+        lang_lines[lang] += n
         file_sizes.append((n, rel))
         if TEMPORAL.search(os.path.splitext(os.path.basename(rel))[0]):
             temporal_lines += n
@@ -353,6 +363,14 @@ def main():
     kloc = max(prod_lines / 1000, 0.001)
     code_lines = max(prod_lines - comment - doc, 1)
     dup = {loc for locs in windows.values() if len(locs) > 1 for loc in locs}
+    present = sorted(lang_lines, key=lambda k: -lang_lines[k])
+    out["LANG"] = "+".join(present) or "-"
+    out["LANG_SHARE"] = (
+        ",".join(
+            f"{k}:{round(100 * lang_lines[k] / max(prod_lines, 1))}" for k in present
+        )
+        or "-"
+    )
     out.update(
         {
             "SRC_FILES": len(file_sizes),
@@ -466,7 +484,7 @@ def main():
             )
         )
     )
-    git_metrics(repo, EXT[lang], out)
+    git_metrics(repo, tuple(e for x in langs for e in EXT[x]), out)
     # Tracked AI-tool instruction files (git ls-files: an untracked local .claude/ is not evidence).
     tracked = set(git(repo, "ls-files").split("\n"))
     ai_files = re.compile(
