@@ -1,6 +1,6 @@
 ---
 created: 2025-12-20
-modified: 2026-11-28
+modified: 2026-12-01
 reviewed: 2026-04-21
 ---
 
@@ -94,17 +94,11 @@ pi and OpenCode load `SKILL.md` unmodified but neither budgets the skill listing
 
 ## Blueprint (constrained dogfooding)
 
-This repo runs `blueprint-plugin` against itself in a deliberately constrained mode. State lives in `docs/blueprint/`; see `docs/blueprint/README.md` for the full rationale.
-
-| Task | Status | Why |
-|------|--------|-----|
-| `adr-validate`, `sync-ids`, `feature-tracker-sync` | enabled | Read-leaning workflows that genuinely add value across this repo's ADRs, PRDs, and PRPs |
-| `story-audit`, `story-reconcile` | enabled | `story-audit` is read-only and writes only its own dated artifact under `docs/blueprint/audits/`. `story-reconcile` mutates PRDs only and confirms each edit interactively. |
-| `derive-plans` (subsumes former `derive-prd`/`derive-adr`), `derive-rules`, `generate-rules`, `claude-md`, `curate-docs` | disabled | Would treat plugin source as project requirements or could overwrite the hand-written `.claude/rules/` / hand-curated `CLAUDE.md` |
+This repo runs `blueprint-plugin` against itself in a deliberately constrained mode. State lives in `docs/blueprint/`; which tasks are enabled and why is in [`docs/blueprint/README.md`](docs/blueprint/README.md) § Enabled vs disabled tasks. The generation tasks (`derive-plans`, `derive-rules`, `generate-rules`, `claude-md`, `curate-docs`) stay off because they would treat plugin source as requirements or overwrite the hand-written `.claude/rules/` and `CLAUDE.md`.
 
 **Always run `/blueprint:sync-ids` with `--dry-run` first.** Each disabled task carries a `context.disabled_reason` in the manifest — read it before flipping any flag back on.
 
-**Autonomy level 3 is consumer-only (ADR-0020, #2005).** This repo stays at `automation.autonomy_level: 1` and never runs the level-3 out-of-band pipeline. `/blueprint:autonomy-level3` scaffolds that pipeline (the `blueprint-autorun` + `blueprint-wo-execute` workflow templates + gate/parser scripts) into a *downstream* consumer repo that opts in; it is authored and tested here but not exercised here.
+**Autonomy level 3 is consumer-only (ADR-0020, #2005).** This repo stays at `automation.autonomy_level: 1` and never runs the level-3 out-of-band pipeline; `/blueprint:autonomy-level3` scaffolds it into downstream repos that opt in.
 
 Blueprint bookkeeping commits are `chore(blueprint): …` and touch only `docs/blueprint/`. The `chore` type keeps the plugin unpublished, not the scope: release-please routes by files touched, so `fix(blueprint): …` on a file inside `blueprint-plugin/` **would** publish. Scope table: [`docs/blueprint/README.md`](docs/blueprint/README.md) § Commit-scope convention.
 
