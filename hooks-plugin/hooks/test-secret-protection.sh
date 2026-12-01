@@ -125,6 +125,73 @@ assert_exit \
     "echo \$..._CREDENTIALS (genuine secret ref) is blocked" 2 \
     "echo \"\$SERVICE_CREDENTIALS\""
 
+# ── secret-print span ends at a command separator (issue #3928) ──────────────
+# The span between the print verb and the `$..._KEY` reference used to be
+# `[^|]*`, which ran across `;`, `&&`, `||` and `&`, so an unrelated `echo`
+# earlier on the line bound to a secret passed as an ARGUMENT to a later
+# command. A redirect's `&` (`2>&1`, `>&2`, `&>`) is not a separator.
+echo ""
+echo "secret-print span does not cross ';' / '&&' / '||' / '&' / newline (#3928):"
+
+assert_exit \
+    "echo x; cmd -P \"\$X_PASSWORD\" is allowed" 0 \
+    "echo x; cmd -P \"\$X_PASSWORD\""
+
+assert_exit \
+    "cmd || echo x; other \"\$X_KEY\" is allowed" 0 \
+    "cmd || echo x; other \"\$X_KEY\""
+
+assert_exit \
+    "echo x && cmd \"\$X_TOKEN\" is allowed" 0 \
+    "echo x && cmd \"\$X_TOKEN\""
+
+assert_exit \
+    "echo x & cmd \"\$X_TOKEN\" (background) is allowed" 0 \
+    "echo x & cmd \"\$X_TOKEN\""
+
+assert_exit \
+    "echo x, newline, cmd \"\$X_KEY\" on the next line is allowed" 0 \
+    "echo x"$'\n'"cmd \"\$X_KEY\""
+
+# The three commands #3928 reports. None prints a secret: each `echo` either
+# ends at a `;` before the secret reference or follows it.
+assert_exit \
+    "#3928 real command 1 (|| echo; fnox exec -- sh -c 'mosquitto_sub -P \"\$X_PASSWORD\"') is allowed" 0 \
+    "ls /dev/ | grep -i usbmodem || echo \"no usb port\"; fnox exec --only ROBOCAR_MQTT_USER --only ROBOCAR_MQTT_PASSWORD -- sh -c 'mosquitto_sub -h host -u \"\$ROBOCAR_MQTT_USER\" -P \"\$ROBOCAR_MQTT_PASSWORD\" -t \"#\"'"
+
+assert_exit \
+    "#3928 real command 2 (echo \"exit=\$?\"; ... bash -c '[ -n \"\${X_API_KEY:-}\" ] && echo ok') is allowed" 0 \
+    "/bin/bash tools/with-secrets.sh -- true; echo \"exit=\$?\"; /bin/bash tools/with-secrets.sh GEMINI_API_KEY -- bash -c '[ -n \"\${GEMINI_API_KEY:-}\" ] && echo ok'"
+
+assert_exit \
+    "#3928 real command 3 (sh -c 'echo FOO=\$FOO'; ... sh -c 'test -n \"\$X_API_KEY\" && echo set') is allowed" 0 \
+    "FOO=x tools/with-secrets.sh FOO -- sh -c 'echo FOO=\$FOO'; tools/with-secrets.sh GEMINI_API_KEY -- sh -c 'test -n \"\$GEMINI_API_KEY\" && echo set'"
+
+# True positives: the verb's own argument span holds the reference.
+assert_exit \
+    "echo \"\$X_KEY\" still blocks" 2 \
+    "echo \"\$X_KEY\""
+
+assert_exit \
+    "printf '%s' \"\$API_TOKEN\" still blocks" 2 \
+    "printf '%s' \"\$API_TOKEN\""
+
+assert_exit \
+    "echo x && echo \"\$X_SECRET\" (the second echo prints it) still blocks" 2 \
+    "echo x && echo \"\$X_SECRET\""
+
+assert_exit \
+    "echo x 2>&1 \"\$API_TOKEN\" (redirect '&' is not a separator) still blocks" 2 \
+    "echo x 2>&1 \"\$API_TOKEN\""
+
+assert_exit \
+    "echo >&2 \"\$API_TOKEN\" (redirect '&' is not a separator) still blocks" 2 \
+    "echo >&2 \"\$API_TOKEN\""
+
+assert_exit \
+    "echo &>/dev/null \"\$API_TOKEN\" (redirect '&' is not a separator) still blocks" 2 \
+    "echo &>/dev/null \"\$API_TOKEN\""
+
 # ── secret-print verbs match only as a command word (issue #3271) ─────────────
 echo ""
 echo "'env' inside .env / dotenv / myenv is not the env verb (issue #3271):"
