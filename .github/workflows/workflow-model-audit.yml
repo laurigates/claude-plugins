@@ -351,6 +351,29 @@ jobs:
             - (still-open recommendations from last month's report; omit this section when there was none)
             ```
 
+      # The run's denied tool calls go into the report itself (#3661), so a
+      # follow-up can name them after the transcript artifact below expires.
+      # scripts/claude-denials-section.sh reads `permission_denials` from the
+      # execution file and appends a `### Denied tool calls` section: tool name
+      # plus a redacted summary of the input cut to 120 characters, first 20
+      # calls, never file contents. Zero denials still writes the section, as
+      # one line saying none were denied. The script appends only to a body
+      # Claude wrote, so a missing body still fails the publish step. The two
+      # secrets are redacted by literal value; continue-on-error keeps a
+      # failure here from blocking the report.
+      - name: Append the denied tool calls to the report
+        if: ${{ !cancelled() && steps.audit.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.audit.outputs.execution_file || format('{0}/claude-execution-output.json', runner.temp) }}
+          SECRET_1: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_2: ${{ github.token }}
+        run: |
+          bash scripts/claude-denials-section.sh \
+            --execution-file "$EXECUTION_FILE" \
+            --append-to workflow-model-audit-issue-body.md \
+            --redact-env SECRET_1 --redact-env SECRET_2
+
       # The bash half of the split (#2769): find or create the issue once,
       # then apply and read back its labels and assignee
       # (scripts/publish-agent-issue.sh). It runs after a failed Claude step

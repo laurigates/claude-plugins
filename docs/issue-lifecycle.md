@@ -42,6 +42,14 @@ extra candidates.
 rule is Lauri's decision on #3346 (2026-11-01, decision 2, option A); the
 `positive-feedback` rule is decision 1 on the same issue.
 
+The three Claude-written monthly reports (`agentic-audit`, `golden-set-eval`,
+`workflow-model-audit`) end with a `### Denied tool calls` section before
+`## Processing`: the tool and a redacted, truncated input summary for up to 20
+calls the run's Claude step was denied, or one line saying none were.
+[`scripts/claude-denials-section.sh`](../scripts/claude-denials-section.sh)
+writes it from the step's execution file, so the list stays readable after the
+45-day transcript artifact expires (#3661).
+
 ## How the supersede rule runs
 
 A monthly report that waited for a person blocked every later month: the
