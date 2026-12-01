@@ -525,7 +525,7 @@ As of 2.1.222, the refusal Claude receives when it tries to invoke a
 `disable-model-invocation` skill now explicitly tells it to ask the user to
 run the skill, rather than replicate the skill's workflow itself. This
 reinforces the recommend-don't-delegate pattern in
-`.claude/rules/pr-branch-sync.md` § "Gated siblings are recommended, never
+`docs/rules/pr-branch-sync.md` § "Gated siblings are recommended, never
 delegated to" — a skill body that says "address it via `/git:pr-feedback`"
 still fails silently as prose delegation; write the recommendation form
 instead.
