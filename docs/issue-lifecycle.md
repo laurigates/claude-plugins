@@ -62,6 +62,7 @@ turns that around.
 | Script-built reports carry forward by recomputation | The audit script re-detects whatever is still wrong, so an unfixed item reappears in the new report |
 | Claude-written reports carry forward explicitly | The workflow writes the previous report to `previous-report.md`, and the prompt lists its still-open recommendations under `### Carried forward from #N` |
 | Earlier reports close after the new one is filed | `scripts/close-superseded-reports.sh` here (the shared action carries its own copy), which closes nothing if the new report is missing, and closes them with `--clean` when the run found nothing |
+| A run that filed nothing without a reason fails | Each `scheduled-audits.yml` job ends with `scripts/assert-audit-outcome.sh`, which writes the outcome to the job summary (filed, this period's report already open, or a clean sweep with no earlier report left open) and fails the job otherwise. The 2026-11-01 run filed nothing and went green because the guard, before supersede mode, matched the open October reports (#3773) |
 
 A finding that needs more than a month of work belongs in its own issue, filed
 from the report, so it does not depend on being carried forward.
