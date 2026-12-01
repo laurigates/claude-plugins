@@ -1,6 +1,6 @@
 ---
 created: 2026-04-21
-modified: 2026-11-24
+modified: 2026-12-01
 reviewed: 2026-10-02
 ---
 
@@ -26,7 +26,7 @@ A child `Agent(isolation: "worktree")` can briefly leak a new file into the **pa
 
 ### Bare flip (issue #1692)
 
-`fatal: this operation must be run in a work tree` on every `git status`/`commit` means the shared checkout was flipped to `core.bare=true`, or a leaked `GIT_DIR`/`GIT_WORK_TREE` redirected git at another tree. It is not your fault; stop and recover via `git-plugin:git-coworker-check` § Recovering from a bare flip. Worktree-isolation hardening (2.1.216, 2.1.222; `.claude/rules/agent-runtime.md` § Worktree Isolation) closes the isolation-driven path to this hazard on 2.1.222+; the *shared, non-isolated* checkout cause — a script/hook bug (the class `scripts/check-git-sandbox-guards.sh` guards against) or a bad `GIT_DIR` export — remains.
+`fatal: this operation must be run in a work tree` on every `git status`/`commit` means the shared checkout was flipped to `core.bare=true`, or a leaked `GIT_DIR`/`GIT_WORK_TREE` redirected git at another tree. It is not your fault; stop and recover via `git-plugin:git-coworker-check` § Recovering from a bare flip. On 2.1.222+ the remaining cause is a shared, non-isolated checkout: a script/hook bug or a bad `GIT_DIR` export.
 
 **Commit early.** Untracked files are the only work a concurrent branch switch / reset can destroy with no recovery path — committed work survives in the reflog, untracked work does not. When many sibling worktrees are active in one clone, commit or stash new files promptly and prefer working in your own `git worktree` so a flip in the shared checkout cannot reach your tree.
 
@@ -71,28 +71,5 @@ warned.
 
 The incidents behind this section (~24 force-removed peer worktrees; the 2026-08-15 non-force cleanup that still killed two live peers) are recorded in `agent-patterns-plugin:parallel-agent-dispatch` `references/worktree-hazards.md` § Remedy.
 
-## Anti-Patterns
-
-| Don't | Do |
-|-------|-----|
-| `git stash` on "unexpected" changes | Compare against baseline first |
-| `git add -A` / `git add .` | Stage explicit paths you know you touched |
-| `git clean -fd` as cleanup | Never auto-clean in a shared checkout |
-| `git worktree remove --force` on "branch not on origin" | Scope prune to your own `wf_<run>-*`; never force-remove a branch you didn't create |
-| Resume a `Workflow` to recover a few failed worktree agents | Re-dispatch the failed ones fresh/sequentially (`agent-patterns-plugin:parallel-agent-dispatch` § Resuming a workflow, #1868) |
-| Trust `git status` as "my changes" | Treat it as "everyone's changes" until proven otherwise |
-| Block on the process scan alone | Treat it as a hint; the baseline + markers are authoritative |
-
-## Limitations
-
-- None of these signals handle concurrent writes to the **same file** — they only detect that a coworker exists, not that you are about to clobber its work.
-
-The remaining per-signal caveats (marker adoption, sandboxed process scans, baseline ambiguity) are in `git-plugin:git-coworker-check` REFERENCE.md § Signal design.
-
-## Related Rules
-
-- `.claude/rules/handling-blocked-hooks.md` — how to respond when a PreToolUse coworker-check hook blocks a command
-- `.claude/rules/agent-runtime.md` — worktree isolation as the preferred answer to concurrency
-- `.claude/rules/sandbox-guidance.md` — `/proc` and `lsof` availability in the web sandbox
-- `git-plugin:git-coworker-check` — the detection skill, its scripts, signal design, and recovery
-- `agent-patterns-plugin:parallel-agent-dispatch` — `Workflow` resume (#1868) and worktree-cleanup incidents
+The anti-pattern table, the limits of detection and the related rules:
+[`docs/rules/agent-coworker-detection.md`](../../docs/rules/agent-coworker-detection.md).
