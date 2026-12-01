@@ -108,6 +108,7 @@ Every non-interactive workflow prompt (all rows except `claude.yml` @mentions) r
 | `workflow-model-audit.yml` | `opus` / `medium` | Recommends effort changes from run health and sampled output (`--max-turns 60`, #2493) |
 | `changelog-review.yml` | — | **Out of scope**: invocation lives in the external `laurigates/.github` reusable workflow (`reusable-changelog-review.yml`), pinned there to opus/medium via input defaults (severity triage, the #1638 deprecation-miss class); the guard skips the thin caller (classification, not allowlist) |
 | `obsidian-cli-changelog.yml` | `opus` / `medium` | Structured doc-to-skill transformation |
+| `feature-flag-upstream-review.yml` | `opus` / `medium` | Release-notes-to-skill transformation; read-only token, publication is a deterministic job |
 | `github-workflow-auto-fix.yml` | `opus` / `medium` | Diagnose + fix CI failures |
 | `auto-resolve-conflicts.yml` (CLI) | `opus` / `medium` | Merge must understand both intents |
 | `claude.yml` (@mentions) | `opus` / `medium` | Interactive; pinned explicitly, no turn cap |
