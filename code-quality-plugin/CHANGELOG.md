@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.30.5...code-quality-plugin-v1.31.0) (2026-12-01)
+
+
+### Features
+
+* **code-quality-plugin:** add code-vibe-check skill ([#3942](https://github.com/laurigates/claude-plugins/issues/3942)) ([afed301](https://github.com/laurigates/claude-plugins/commit/afed301f3509ce6f5a2af4766fd16951e15ad7a0)), closes [#3941](https://github.com/laurigates/claude-plugins/issues/3941)
+
 ## [1.30.5](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.30.4...code-quality-plugin-v1.30.5) (2026-11-29)
 
 
