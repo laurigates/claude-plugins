@@ -1,75 +1,79 @@
-# CLI Tools and Troubleshooting
+# CLI and Troubleshooting
 
-Read when validating a flag file with the `goff` CLI, testing evaluation against a local relay, or diagnosing flags that evaluate wrongly, providers that fail to connect, or configuration that does not update.
+Read when installing or running the GOFF command line, evaluating a flag against a running relay, or diagnosing flags that evaluate wrongly, providers that do not become ready, or configuration that does not refresh. Upstream: https://gofeatureflag.org/docs/tooling/cli.
 
-## CLI Tools
+## Install the CLI
 
-### Validate Configuration
+The binary is `go-feature-flag-cli`. There is no `goff` binary.
 
-```bash
-# Install CLI
-go install github.com/thomaspoignant/go-feature-flag/cmd/goff@latest
+| Method | Command |
+|--------|---------|
+| Homebrew (macOS, Linux) | `brew tap thomaspoignant/homebrew-tap && brew install go-feature-flag-cli` |
+| Scoop (Windows) | `scoop bucket add org https://github.com/go-feature-flag/scoop.git && scoop install go-feature-flag-cli` |
+| Docker | `docker pull gofeatureflag/go-feature-flag-cli` (also `ghcr.io/go-feature-flag/go-feature-flag-cli`) |
+| Release archive | `go-feature-flag-cli_*_<OS>_<arch>.tar.gz` from https://github.com/thomaspoignant/go-feature-flag/releases |
 
-# Validate flag file
-goff lint --config flags.goff.yaml
+Subcommands: `lint` (validate a flag file), `evaluate` (evaluate flags locally from a file), `generate` (OpenFeature flag manifest, experimental).
 
-# Output format
-goff lint --config flags.goff.yaml --format json
-```
-
-### Testing Flags Locally
+## Lint
 
 ```bash
-# Start relay in foreground
-docker run -p 1031:1031 -p 1032:1032 \
-  -v $(pwd)/flags.goff.yaml:/goff/flags.yaml:ro \
-  -e RETRIEVER_KIND=file \
-  -e RETRIEVER_PATH=/goff/flags.yaml \
-  gofeatureflag/go-feature-flag:latest
-
-# Test flag evaluation
-curl -X POST http://localhost:1031/v1/feature/new-feature/eval \
-  -H "Content-Type: application/json" \
-  -d '{"evaluationContext": {"targetingKey": "user-123"}}'
+go-feature-flag-cli lint flags.goff.yaml --format yaml
 ```
+
+The file is positional. `--format` / `-f` names the **input** format (`yaml` default, `json`, `toml`); the command prints errors and exits non-zero on an invalid file. In GitHub Actions, use the upstream action:
+
+```yaml
+- uses: go-feature-flag/gofeatureflag-lint-action@v1
+  with:
+    flag-file: ./flags.goff.yaml
+    format: yaml
+```
+
+## Evaluate Against a Local Relay
+
+```bash
+docker run --rm -p 1031:1031 -v "$PWD/goff-proxy.yaml:/goff/goff-proxy.yaml:ro" -v "$PWD/flags.goff.yaml:/goff/flags.goff.yaml:ro" gofeatureflag/go-feature-flag:v1.59.1
+```
+
+with `goff-proxy.yaml` pointing a `file` retriever at `/goff/flags.goff.yaml`. Then evaluate over OFREP; the context carries `targetingKey` plus any attributes your queries use:
+
+```bash
+curl -s -X POST http://localhost:1031/ofrep/v1/evaluate/flags/new-feature -H 'Content-Type: application/json' -d '{"context":{"targetingKey":"user-123","email":"a@company.com"}}' | jq -c
+```
+
+The response names `value`, `variant`, `reason` (`TARGETING_MATCH`, `SPLIT`, `DEFAULT`, `DISABLED`, …) and, for a named rule, `metadata.evaluatedRuleName`. `POST /ofrep/v1/evaluate/flags` (no key) evaluates every flag. The GOFF-native `/v1/feature/<flag>/eval` takes a different body: `{"evaluationContext":{"key":"user-123","custom":{"email":"a@company.com"}}}`.
+
+With `authorizedKeys.evaluation` set, add `-H 'X-API-Key: <key>'`.
 
 ## Troubleshooting
 
-### Flag Not Evaluating Correctly
+### A flag returns the wrong variation
 
-```bash
-# Check relay logs
-docker logs goff-relay
+1. Evaluate it with the OFREP call from [Evaluate Against a Local Relay](#evaluate-against-a-local-relay), using the exact context the app sends, and read `reason` and `metadata.evaluatedRuleName`.
+2. `reason: DEFAULT` with targeting rules present means no query matched: check attribute names (case-sensitive) and string quoting in the query.
+3. A percentage flag that "ignores" the split for one user is working: bucketing is sticky per `targetingKey` (or `bucketingKey`).
+4. A missing `bucketingKey` attribute in the context makes the SDK return its default value.
+5. `reason: DISABLED` means `disable: true` on the flag, or an `experimentation` window that is not running.
 
-# Test evaluation directly
-curl -X POST http://localhost:1031/v1/feature/my-flag/eval \
-  -H "Content-Type: application/json" \
-  -d '{"evaluationContext": {"targetingKey": "test", "email": "test@example.com"}}'
-```
+### The provider never becomes ready
 
-### Provider Connection Issues
+- Confirm the relay answers from where the app runs: `curl -sf <endpoint>/health`.
+- In-process providers fetch the full flag configuration at start-up; a relay behind auth needs the provider's API key option (`apiKey` in Node, `APIKey` in Go, `api_key` in Python).
+- Observe readiness through the SDK, not the provider object:
 
 ```typescript
-// Check provider initialization
-const provider = new GoFeatureFlagProvider({
-  endpoint: process.env.GOFF_RELAY_URL,
-  timeout: 5000, // Increase timeout
-});
+import { OpenFeature, ProviderEvents } from '@openfeature/server-sdk';
 
-// Handle events
-provider.on('PROVIDER_READY', () => console.log('Provider ready'));
-provider.on('PROVIDER_ERROR', (e) => console.error('Provider error', e));
+OpenFeature.addHandler(ProviderEvents.Ready, () => console.log('flags ready'));
+OpenFeature.addHandler(ProviderEvents.Error, (details) => console.error('flag provider error', details));
+await OpenFeature.setProviderAndWait(provider); // rejects if initialization fails
 ```
 
-### Configuration Not Updating
+### Configuration changes do not show up
 
-```bash
-# Check polling interval
-POLLING_INTERVAL_MS=10000  # 10 seconds
-
-# Verify file is readable
-docker exec goff-relay cat /goff/flags.yaml
-
-# Check retriever status
-curl http://localhost:1032/info
-```
+- `pollingInterval` (relay, ms, default 60000) bounds how fast the relay sees a change; in-process providers poll the relay on their own interval (`flagChangePollingIntervalMs` in Node, default 120000).
+- `curl -s http://localhost:1031/info | jq -c` shows when the relay last refreshed its cache.
+- `POST /admin/v1/retriever/refresh` (admin API key) forces an immediate refetch.
+- A Kubernetes ConfigMap mounted with `subPath` never updates inside the pod; mount the directory.
+- Relay logs: `docker logs goff-relay`, or `kubectl logs deploy/goff-relay`. Set `logLevel: debug` for retriever detail.

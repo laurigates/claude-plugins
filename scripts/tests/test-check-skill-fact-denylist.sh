@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016  # file-level: backticked commands in planted fixtures are literal markdown
+# Regression test for scripts/check-skill-fact-denylist.sh
+#
+#   DETECTION  — each seeded wrong fact is flagged and the report names the file
+#   NARROWNESS — the corrected form is clean; a blockquote may cite the wrong
+#                form; a row's file gate keeps a generic pattern (LOG_LEVEL) out
+#                of skills about another domain
+#   TEETH      — the pre-fix feature-flag skills, pinned at commit 65f18de1f (the
+#                parent of the fix, so the baseline never moves), are ERROR with
+#                the CLI, env-var, port and React-prop facts among the findings
+#   CONTRACT   — output passes check-structured-output-contract.sh --validate
+#   EMPTY      — a tree with no skill markdown is ERROR nothing_scanned, not OK
+#
+# Every case executes the real guard against a planted fixture tree (not a git
+# work tree, so the guard's find fallback is exercised) and asserts on exit
+# code and output.
+#
+# Exit codes: 0 all assertions pass, 1 otherwise.
+set -uo pipefail
+
+# pre-commit exports GIT_INDEX_FILE (and a hook may export GIT_DIR); clear them
+# so every git call below targets the repo or fixture it names (#1745).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+guard="$repo_root/scripts/check-skill-fact-denylist.sh"
+denylist="$repo_root/scripts/skill-fact-denylist.tsv"
+contract="$repo_root/scripts/check-structured-output-contract.sh"
+prefix_commit="65f18de1f"
+
+pass=0
+fail=0
+ok() { pass=$((pass + 1)); printf '  PASS: %s\n' "$1"; }
+bad() { fail=$((fail + 1)); printf '  FAIL: %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/    /'; }
+
+fixture="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
+if [ -z "$fixture" ] || [ ! -d "$fixture" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
+trap 'rm -rf "$fixture"' EXIT
+mkdir -p "$fixture/demo-plugin/skills/goff" "$fixture/demo-plugin/skills/other"
+printf '# Other\n\nPlain skill.\n' > "$fixture/demo-plugin/skills/other/SKILL.md"
+
+run_guard() { bash "$guard" --project-dir "$fixture" --denylist "$denylist" 2>&1; }
+
+# run_case <label> <expect: flag|clean> <relative-path> <body> [expected-type]
+run_case() {
+  local label="$1" expect="$2" rel="$3" body="$4" want_type="${5:-}" out rc
+  mkdir -p "$fixture/$(dirname "$rel")"
+  printf '%s\n' "$body" > "$fixture/$rel"
+  out="$(run_guard)"; rc=$?
+  if [ "$expect" = flag ]; then
+    if [ "$rc" -eq 1 ] && grep -qF "FILE=$rel" <<<"$out" && { [ -z "$want_type" ] || grep -qF "TYPE=$want_type " <<<"$out"; }; then
+      ok "$label"
+    else
+      bad "$label (rc=$rc)" "$out"
+    fi
+  else
+    if [ "$rc" -eq 0 ] && grep -q '^STATUS=OK$' <<<"$out"; then ok "$label"; else bad "$label (rc=$rc)" "$out"; fi
+  fi
+  rm -f "$fixture/$rel"
+}
+
+printf 'test-check-skill-fact-denylist\n'
+
+# --- control ----------------------------------------------------------------
+if out="$(run_guard)" && grep -q '^STATUS=OK$' <<<"$out"; then ok "control: clean fixture is OK"; else bad "control" "$out"; fi
+
+# --- detection --------------------------------------------------------------
+g='demo-plugin/skills/goff/SKILL.md'
+run_case "goff lint --config" flag "$g" $'GO Feature Flag\n\n`goff lint --config flags.goff.yaml`' goff-cli-name
+run_case "go install cmd/goff" flag "$g" $'GO Feature Flag\ngo install github.com/thomaspoignant/go-feature-flag/cmd/goff@latest' goff-cli-install-path
+run_case "POLLING_INTERVAL_MS env var" flag "$g" $'GO Feature Flag relay\n      - POLLING_INTERVAL_MS=10000' goff-env-var-names
+run_case "health on localhost:1032" flag "$g" $'GO Feature Flag\ncurl http://localhost:1032/health' goff-monitoring-port
+run_case "k8s retriever kind" flag "$g" $'GO Feature Flag\nRETRIEVER_KIND=file|s3|http|k8s|googlecloud' goff-kind-names
+run_case "teams notifier kind" flag "$g" $'GO Feature Flag\n  - kind: teams' goff-kind-names
+run_case "CEL-like query claim" flag "$g" $'GO Feature Flag uses a CEL-like query syntax' goff-query-syntax
+run_case "/v1/feature/flags endpoint" flag "$g" $'GO Feature Flag\ncurl -s http://localhost:1031/v1/feature/flags' goff-nonexistent-endpoint
+run_case "React provider prop" flag "demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature React\n<OpenFeatureProvider provider={provider}>' openfeature-react-provider-prop
+run_case "provider.on PROVIDER_READY" flag "$g" $'OpenFeature\nprovider.on(\'PROVIDER_READY\', () => {})' openfeature-provider-event-api
+run_case "detected in a references/ sidecar" flag "demo-plugin/skills/goff/references/relay.md" $'gofeatureflag relay\nHTTP_PORT=1031' goff-env-var-names
+
+# --- narrowness -------------------------------------------------------------
+run_case "corrected CLI and env vars are clean" clean "$g" $'GO Feature Flag\n`go-feature-flag-cli lint flags.goff.yaml --format yaml`\nPOLLINGINTERVAL=10000 SERVER_PORT=1031 SERVER_MONITORINGPORT=1032\ncurl -sf http://localhost:1031/health\n  - kind: microsoftteams'
+run_case "blockquote may cite the wrong form" clean "$g" $'GO Feature Flag\n> Not `goff lint --config`: that binary does not exist.'
+run_case "file gate: LOG_LEVEL in a non-GOFF skill is clean" clean "demo-plugin/skills/other/REFERENCE.md" $'Python logging\nLOG_LEVEL=debug'
+run_case "React with setProvider is clean" clean "demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature\nOpenFeature.setProvider(p);\n<OpenFeatureProvider domain="app">'
+
+# --- contract ---------------------------------------------------------------
+printf 'GO Feature Flag\ngoff lint --config a.yaml\nHTTP_PORT=1\n' > "$fixture/$g"
+out="$(run_guard)"
+if [ -x "$contract" ] || [ -f "$contract" ]; then
+  if vout="$(printf '%s\n' "$out" | bash "$contract" --validate 2>&1)"; then ok "ERROR output passes the structured-output contract"; else bad "ERROR output contract" "$vout"; fi
+  out_ok="$(rm -f "$fixture/$g"; run_guard)"
+  if vout="$(printf '%s\n' "$out_ok" | bash "$contract" --validate 2>&1)"; then ok "OK output passes the structured-output contract"; else bad "OK output contract" "$vout"; fi
+fi
+rm -f "$fixture/$g"
+
+# --- teeth: the pre-fix skills ----------------------------------------------
+if git -C "$repo_root" cat-file -e "$prefix_commit^{commit}" 2>/dev/null; then
+  teeth="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
+  if [ -z "$teeth" ] || [ ! -d "$teeth" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
+  while IFS= read -r old; do
+    mkdir -p "$teeth/$(dirname "$old")"
+    git -C "$repo_root" show "$prefix_commit:$old" > "$teeth/$old"
+  done < <(git -C "$repo_root" ls-tree -r --name-only "$prefix_commit" -- configure-plugin/skills/go-feature-flag configure-plugin/skills/openfeature configure-plugin/skills/configure-feature-flags)
+  tout="$(bash "$guard" --project-dir "$teeth" --denylist "$denylist" 2>&1)"; trc=$?
+  missing=""
+  for t in goff-cli-name goff-env-var-names goff-monitoring-port goff-kind-names openfeature-react-provider-prop openfeature-provider-event-api; do
+    grep -qF "TYPE=$t " <<<"$tout" || missing="$missing $t"
+  done
+  if [ "$trc" -eq 1 ] && [ -z "$missing" ]; then
+    ok "pre-fix skills ($prefix_commit) are ERROR with every core fact flagged"
+  else
+    bad "pre-fix skills: rc=$trc missing:${missing:- none}" "$(head -20 <<<"$tout")"
+  fi
+  rm -rf "$teeth"
+else
+  bad "teeth: commit $prefix_commit not in this clone (shallow?)"
+fi
+
+# --- empty scope ------------------------------------------------------------
+empty="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
+if [ -z "$empty" ] || [ ! -d "$empty" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
+eout="$(bash "$guard" --project-dir "$empty" --denylist "$denylist" 2>&1)"; erc=$?
+if [ "$erc" -eq 1 ] && grep -qF 'TYPE=nothing_scanned' <<<"$eout"; then ok "empty tree is ERROR nothing_scanned"; else bad "empty tree (rc=$erc)" "$eout"; fi
+rm -rf "$empty"
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ] || exit 1
+exit 0

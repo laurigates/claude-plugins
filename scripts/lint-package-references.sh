@@ -58,6 +58,15 @@ denylist=(
   "npm"
   "@langchain/deep-agents"
   "this package does not exist on npm (404). Use the real package: npm install deepagents / import { createDeepAgent } from \"deepagents\" (https://github.com/langchain-ai/deepagentsjs)"
+  # Regression: configure-plugin openfeature/configure-feature-flags documented
+  # the removed in-memory provider package and a GOFF Python provider name that
+  # was never published (both 404 on their registries, 2026-12-01).
+  "npm"
+  "@openfeature/in-memory-provider"
+  "removed from npm (404). InMemoryProvider / TypedInMemoryProvider ship in @openfeature/server-sdk and @openfeature/web-sdk: import { InMemoryProvider } from '@openfeature/server-sdk'"
+  "pypi"
+  "openfeature-provider-go-feature-flag"
+  "not on PyPI (404). The GO Feature Flag Python provider is gofeatureflag-python-provider: uv add gofeatureflag-python-provider / from gofeatureflag_python_provider.provider import GoFeatureFlagProvider"
 )
 
 # Iterate over the denylist in triples.
