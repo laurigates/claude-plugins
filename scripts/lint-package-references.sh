@@ -79,8 +79,12 @@ while [ $i -lt ${#denylist[@]} ]; do
   while IFS= read -r -d '' file; do
     while IFS=: read -r line_no content; do
       # Skip blockquote lines (gotcha callouts cite the broken form on purpose).
-      case "$content" in
-        '>'* | *[[:space:]]'>'*) continue ;;
+      # A blockquote's first non-space character is '>'. The old glob,
+      # `*[[:space:]]'>'*`, matched a space before '>' anywhere on the line,
+      # so `npm install <bad-pkg> > /dev/null` was skipped as a "blockquote".
+      lead="${content#"${content%%[![:space:]]*}"}"
+      case "$lead" in
+        '>'*) continue ;;
       esac
       printf "ERROR [nonexistent-package]: %s:%s\n" "${file#./}" "$line_no"
       printf "  Found:     %s\n" "$content"
