@@ -202,7 +202,7 @@
       "name": "code-quality-plugin",
       "source": "./code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.30.5",
+      "version": "1.31.0",
       "author": {
         "name": "Lauri Gates"
       },

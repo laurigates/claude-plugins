@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-52 plugins, 493 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+52 plugins, 494 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -47,7 +47,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [code-quality-plugin](../code-quality-plugin/) | 19 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
+| [code-quality-plugin](../code-quality-plugin/) | 20 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
 | [codebase-attributes-plugin](../codebase-attributes-plugin/) | 3 | 0 | Structured codebase health attributes with severity-based agent routing and dashboard |
 | [evaluate-plugin](../evaluate-plugin/) | 7 | 3 | Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements |
 | [feedback-plugin](../feedback-plugin/) | 1 | 1 | Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions |
