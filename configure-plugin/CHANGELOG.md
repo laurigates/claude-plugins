@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.0...configure-plugin-v1.46.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct GO Feature Flag and OpenFeature skill facts ([#3945](https://github.com/laurigates/claude-plugins/issues/3945)) ([09b1c17](https://github.com/laurigates/claude-plugins/commit/09b1c17734f490c5d4df1f9f07938711dc8108a0))
+
 ## [1.46.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.45.0...configure-plugin-v1.46.0) (2026-11-30)
 
 
