@@ -26,7 +26,8 @@ kitty sessions recoverable across crashes on macOS.
 ## Requirements
 
 - kitty with remote control enabled (`allow_remote_control` and `listen_on` in
-  `kitty.conf`), so `$KITTY_LISTEN_ON` reaches the agent's shell
+  `kitty.conf`). The agent uses `$KITTY_LISTEN_ON` when it is set, and
+  otherwise the socket that `listen_on` names
 - `jq` for the `kitty @ ls` queries
 - `kitty-session-persistence` is macOS-only (LaunchAgents)
 
