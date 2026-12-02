@@ -114,6 +114,26 @@ run_case "detects the denylisted name in a references/*.md sidecar" flag \
   "demo-plugin/skills/demo/references/install.md" \
   'bun add @langchain/deep-agents'
 
+run_case "detects the removed OpenFeature in-memory provider package" flag \
+  "demo-plugin/skills/demo/references/testing.md" \
+  'npm install @openfeature/in-memory-provider'
+
+run_case "detects the unpublished GOFF Python provider name" flag \
+  "demo-plugin/skills/demo/REFERENCE.md" \
+  'uv add openfeature-sdk openfeature-provider-go-feature-flag'
+
+run_case "an install line with a redirect is not mistaken for a blockquote" flag \
+  "demo-plugin/skills/demo/SKILL.md" \
+  'npm install @langchain/deep-agents > /dev/null'
+
+run_case "an indented JSX/HTML line is not mistaken for a blockquote" flag \
+  "demo-plugin/skills/demo/SKILL.md" \
+  '  <Script src="https://unpkg.com/@langchain/deep-agents" />'
+
+run_case "the real GOFF Python provider name is clean" clean \
+  "demo-plugin/skills/demo/REFERENCE.md" \
+  'uv add gofeatureflag-python-provider'
+
 # --- narrowness -------------------------------------------------------------
 run_case "the real package name is clean" clean \
   "demo-plugin/skills/demo/references/install.md" \

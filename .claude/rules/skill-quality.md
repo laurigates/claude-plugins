@@ -170,7 +170,7 @@ A plugin with 35 skills × 220 chars consumes ~3,100 tokens on its own — alrea
 
 ### `disable-model-invocation` Field
 
-Set `disable-model-invocation: true` to make a skill user-only: Claude cannot invoke it, and its description leaves the model's context. Use it for workflows with side effects whose timing the user should control (a commit, a deploy, a message sent). A skill body must not tell the model to run a gated sibling; it recommends that the user run it (`.claude/rules/pr-branch-sync.md` § Gated siblings are recommended, never delegated to).
+Set `disable-model-invocation: true` to make a skill user-only: Claude cannot invoke it, and its description leaves the model's context. Use it for workflows with side effects whose timing the user should control (a commit, a deploy, a message sent). A skill body must not tell the model to run a gated sibling; it recommends that the user run it (`docs/rules/pr-branch-sync.md` § Gated siblings are recommended, never delegated to).
 
 ## Model Selection
 

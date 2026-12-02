@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-01
+reviewed: 2026-12-01
 description: "Feature flags with OpenFeature and providers (GOFF, flagd, LaunchDarkly). Use when setting up the SDK, configuring a relay proxy, or adding flag test helpers."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"
@@ -46,7 +46,7 @@ Parse from `$ARGUMENTS`:
 
 **CRITICAL**: Before configuring feature flags, verify latest SDK and provider versions using WebSearch or WebFetch:
 
-1. **OpenFeature JS SDK**: Check [npm](https://www.npmjs.com/package/@openfeature/js-sdk)
+1. **OpenFeature JS SDK**: Check [npm](https://www.npmjs.com/package/@openfeature/server-sdk) (`@openfeature/server-sdk`; the old `@openfeature/js-sdk` name is retired)
 2. **OpenFeature Python SDK**: Check [PyPI](https://pypi.org/project/openfeature-sdk/)
 3. **GO Feature Flag**: Check [GitHub releases](https://github.com/thomaspoignant/go-feature-flag/releases)
 4. **flagd**: Check [GitHub releases](https://github.com/open-feature/flagd/releases)
@@ -66,7 +66,7 @@ Check for existing feature flag infrastructure:
 | `@openfeature/react-sdk` in package.json | React | OpenFeature React |
 | `openfeature-sdk` in pyproject.toml | Python | OpenFeature Python |
 | `@openfeature/go-feature-flag-provider` | Node.js | GO Feature Flag |
-| `go-feature-flag-relay-proxy` in docker-compose | Any | GO Feature Flag Relay |
+| `gofeatureflag/go-feature-flag` image in docker-compose/k8s | Any | GO Feature Flag Relay |
 | `flagd` in docker-compose/k8s | Any | flagd provider |
 
 ### Step 2: Analyze current state
@@ -104,7 +104,7 @@ If `--check-only`, stop here.
 
 ### Step 4: Install SDK and configure provider (if --fix or user confirms)
 
-Based on detected language, install and configure the OpenFeature SDK with the selected provider. Use code templates from [REFERENCE.md](REFERENCE.md).
+Based on detected language, install and configure the OpenFeature SDK with the selected provider. Install commands and provider initialization come from the `openfeature` skill ([sdk-installation](../openfeature/references/sdk-installation.md)); the app-side wrapper templates are in [REFERENCE.md](REFERENCE.md).
 
 1. Install OpenFeature SDK and provider packages
 2. Create feature flag client wrapper module
@@ -121,16 +121,18 @@ Create `flags.goff.yaml` with example flags covering common patterns:
 - User-specific override
 - Scheduled rollout
 
-Use flag templates from [REFERENCE.md](REFERENCE.md).
+Take flag shapes from the `go-feature-flag` skill ([flag format and rollouts](../go-feature-flag/REFERENCE.md)), and validate the file with `go-feature-flag-cli lint flags.goff.yaml --format yaml` before finishing.
 
 ### Step 6: Configure infrastructure
 
-1. Create docker-compose entry for relay proxy (local development)
+1. Create `goff-proxy.yaml` and a docker-compose entry for the relay proxy (local development)
 2. Optionally create Kubernetes manifests for production
+
+Use the relay configuration, Compose service and Kubernetes manifests from the `go-feature-flag` skill ([relay-proxy](../go-feature-flag/references/relay-proxy.md)). The relay serves its API and `/health` on port 1031; the image is distroless, so do not add a Compose `healthcheck` that runs a command in the container.
 
 ### Step 7: Create test configuration
 
-Create test file using in-memory provider for feature flag unit tests.
+Create a test file using the SDK's built-in `InMemoryProvider` (from `@openfeature/server-sdk`, no extra package), following the `openfeature` skill ([testing](../openfeature/references/testing.md)).
 
 ### Step 8: Update standards tracking
 
@@ -147,7 +149,7 @@ components:
 
 Print a summary of all changes made including SDK installed, provider configured, flag file created, and next steps (start relay, initialize in app, use flags in code).
 
-For detailed code templates, flag configuration patterns, and infrastructure manifests, see [REFERENCE.md](REFERENCE.md).
+App-side wrapper templates (client module, middleware, context helper) are in [REFERENCE.md](REFERENCE.md); flag, relay and SDK detail stays in the `go-feature-flag` and `openfeature` skills so each fact has one home.
 
 ## Agentic Optimizations
 
@@ -155,9 +157,9 @@ For detailed code templates, flag configuration patterns, and infrastructure man
 |---------|---------|
 | Quick compliance check | `/configure:feature-flags --check-only` |
 | Auto-fix with GOFF provider | `/configure:feature-flags --fix --provider goff` |
-| Validate flag config | `goff lint --file flags.goff.yaml` |
-| Check relay proxy health | `curl -s http://localhost:1031/health | jq -c` |
-| List configured flags | `curl -s http://localhost:1031/v1/feature/flags | jq -r 'keys[]'` |
+| Validate flag config | `go-feature-flag-cli lint flags.goff.yaml --format yaml` |
+| Check relay proxy health | `curl -sf http://localhost:1031/health` |
+| Evaluate every flag for a user | `curl -s -X POST http://localhost:1031/ofrep/v1/evaluate/flags -H 'Content-Type: application/json' -d '{"context":{"targetingKey":"user-123"}}' \| jq -c '.flags[] \| {key, value}'` |
 | Check SDK installed (JS) | `jq -r '.dependencies | keys[] | select(contains("openfeature"))' package.json` |
 
 ## Flags
@@ -189,11 +191,13 @@ For detailed code templates, flag configuration patterns, and infrastructure man
 - **No package manager found**: Cannot install SDK, provide manual steps
 - **Provider not supported**: List supported providers, suggest alternatives
 - **Relay proxy unreachable**: Check Docker/K8s configuration
-- **Invalid flag syntax**: Validate with `goff lint` before deployment
+- **Invalid flag syntax**: Validate with `go-feature-flag-cli lint` before deployment
 
 ## See Also
 
 - `/configure:all` - Run all compliance checks
 - `/configure:sentry` - Error tracking (often used with feature flags for rollback)
+- `openfeature` - SDK API, provider packages, testing
+- `go-feature-flag` - GOFF flag format, relay proxy, CLI
 - **OpenFeature documentation**: https://openfeature.dev
 - **GO Feature Flag documentation**: https://gofeatureflag.org

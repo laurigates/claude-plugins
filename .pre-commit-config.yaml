@@ -1341,6 +1341,24 @@ repos:
         language: system
         files: '^scripts/(check-skill-portability\.sh|skill-portability\.conf|skill-portability-baseline\.txt|tests/test-check-skill-portability\.sh)$'
         pass_filenames: false
+      - id: check-skill-fact-denylist
+        name: skills repeat no upstream fact already found wrong (domain-gated denylist)
+        entry: bash ./scripts/check-skill-fact-denylist.sh
+        language: system
+        files: '([^/]*-plugin/skills/.*\.md|^scripts/(check-skill-fact-denylist\.sh|skill-fact-denylist\.tsv))$'
+        pass_filenames: false
+      - id: test-check-skill-fact-denylist
+        name: skill-fact denylist guard regression (detection, gate, blockquote, pre-fix teeth, contract)
+        entry: bash ./scripts/tests/test-check-skill-fact-denylist.sh
+        language: system
+        files: '^scripts/(check-skill-fact-denylist\.sh|skill-fact-denylist\.tsv|tests/test-check-skill-fact-denylist\.sh)$'
+        pass_filenames: false
+      - id: test-feature-flag-upstream-versions
+        name: feature-flag upstream version collector (offline stubs, fail-fast on non-versions)
+        entry: bash ./scripts/tests/test-feature-flag-upstream-versions.sh
+        language: system
+        files: '^scripts/(feature-flag-upstream-versions\.sh|tests/test-feature-flag-upstream-versions\.sh)$'
+        pass_filenames: false
       - id: check-hook-message-pins
         name: blocking-hook suites read the block message, not just the exit code (#2715)
         entry: bash ./scripts/check-hook-message-pins.sh

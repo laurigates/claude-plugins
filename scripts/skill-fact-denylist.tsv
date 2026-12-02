@@ -1,0 +1,25 @@
+# Known-wrong upstream facts in skill markdown, checked by
+# scripts/check-skill-fact-denylist.sh.
+#
+# One row per fact, four TAB-separated columns:
+#   id         short kebab-case name, reported as TYPE=
+#   file-gate  ERE (case-insensitive); only skill .md files containing a match
+#              are scanned for this row, so a generic pattern (LOG_LEVEL=) is
+#              checked only where the domain is in play
+#   pattern    ERE matched per line (blockquote lines are skipped, so a gotcha
+#              callout may cite the wrong form)
+#   fix        what to write instead, with the upstream source
+#
+# Add a row whenever a skill is fixed for stating an upstream fact wrongly and
+# the wrong form is specific enough to grep for. Verified against upstream
+# 2026-12-01 (thomaspoignant/go-feature-flag v1.59.1, open-feature/js-sdk).
+goff-cli-name	go[- ]?feature[- ]?flag|goff	(^|[^-[:alnum:]])goff (lint|evaluate|generate)\b	The CLI binary is go-feature-flag-cli: go-feature-flag-cli lint <file> --format yaml (gofeatureflag.org/docs/tooling/cli)
+goff-cli-install-path	go[- ]?feature[- ]?flag|goff	cmd/goff	There is no cmd/goff; install go-feature-flag-cli via brew (thomaspoignant/homebrew-tap), scoop, or the gofeatureflag/go-feature-flag-cli image
+goff-lint-config-flag	go[- ]?feature[- ]?flag|goff	lint (--config|--file|--input-file)	lint takes the file as a positional argument; --format names the INPUT format (yaml|json|toml)
+goff-env-var-names	go[- ]?feature[- ]?flag|goff	\b(POLLING_INTERVAL_MS|HTTP_PORT|ADMIN_PORT|LOG_LEVEL|RETRIEVER_REPOSITORY_SLUG|RETRIEVER_FILE_PATH|RETRIEVER_CONFIGMAP_NAME|EXPORTER_ENDPOINT_URL|EXPORTER_FLUSH_INTERVAL_MS|EXPORTER_MAX_EVENTS_IN_MEMORY|NOTIFIER_(SLACK|DISCORD|TEAMS)_WEBHOOK_URL)\b	Relay env vars are the option path uppercased with _ only between nesting levels: POLLINGINTERVAL, LOGLEVEL, SERVER_PORT, SERVER_MONITORINGPORT, RETRIEVERS_0_REPOSITORYSLUG, EXPORTERS_0_ENDPOINTURL, NOTIFIERS_0_WEBHOOKURL (gofeatureflag.org/docs/relay-proxy/configure-relay-proxy)
+goff-monitoring-port	go[- ]?feature[- ]?flag|goff	localhost:1032|port: 1032\b|containerPort: 1032|"1032:1032"	The relay serves /health, /info, /metrics on 1031; 1032 exists only when server.monitoringPort is set
+goff-kind-names	go[- ]?feature[- ]?flag|goff	(kind: ?|KIND=)(k8s|googlecloud|teams)\b|\|(k8s|googlecloud)\|	Kinds are configmap (retriever), googleStorage (retriever/exporter), microsoftteams (notifier)
+goff-query-syntax	go[- ]?feature[- ]?flag|goff	CEL-like|CEL syntax	GOFF queries use the nikunjy/rules syntax or JsonLogic, not CEL
+goff-nonexistent-endpoint	go[- ]?feature[- ]?flag|goff	/v1/feature/flags	No such relay endpoint; evaluate all flags with POST /ofrep/v1/evaluate/flags or POST /v1/allflags
+openfeature-react-provider-prop	openfeature	<OpenFeatureProvider[^>]*provider=	OpenFeatureProvider takes domain or client; register the provider with OpenFeature.setProvider() (openfeature.dev React SDK)
+openfeature-provider-event-api	openfeature|go[- ]?feature[- ]?flag	\.on\(['"]PROVIDER_(READY|ERROR)	Observe provider state with OpenFeature.addHandler(ProviderEvents.Ready, ...) or client.addHandler(...)
