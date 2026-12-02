@@ -3,7 +3,8 @@
 The always-loaded rule [`.claude/rules/loop-integrity.md`](../../.claude/rules/loop-integrity.md)
 states the two pillars and the runaway bound. This page holds the measurement
 behind Pillar 1 and the discussion the rule was distilled from, moved here
-verbatim on 2026-11-24 so they no longer load on every turn.
+verbatim on 2026-11-24 so they no longer load on every turn, and the per-skill
+table and related links, moved on 2026-12-01.
 
 ## Why the verifier must have no stake (Pillar 1)
 
@@ -29,3 +30,30 @@ agents optimise for completion not correctness"* (Pillar 1), and that a loop
 which *"mutates its own goal file without leaving that packet behind"* is
 *"automating context drift"* (Pillar 2). The packet field list is that comment's
 verbatim shape.
+
+## Scope
+
+The rule is the governance layer under the looping skills. It does **not**
+reimplement Claude Code's native `/goal` (stop-hook + neutral verifier) or
+`/loop` (scheduled re-run); it distils *why those work* into a bar our own
+loops can meet.
+
+## Where this applies
+
+| Skill | How it should meet the bar |
+|-------|----------------------------|
+| `project-plugin:project-test-loop` | Mechanical stop (green suite) is already independent; the ceiling is `--max-cycles` and the "same test fails 3×" stop |
+| `workflow-orchestration-plugin:workflow-checkpoint-refactor` | Phase acceptance gets an independent verifier before `done`; the plan file *is* the state packet (carries verifier result + changed-since fields) |
+| `project-plugin:project-continue` | Reads the state packet to re-enter; never assumes the prior session's reasoning |
+| `agent-patterns-plugin:execution-grounded-review` | The reusable independent verifier a behaviour-based stop condition delegates to — runs the suite first, grounds each criterion in execution evidence |
+| Any self-mutating "treadmill" plan | Write the packet before rewriting the goal toward the next phase |
+
+## Related
+
+- `agent-patterns-plugin:adversarial-review` — the isolated second-pass reviewer that a judgement-based stop condition delegates to
+- `agent-patterns-plugin:execution-grounded-review` — the execution-grounded verifier a *behaviour*-based stop condition delegates to (Pillar 1)
+- `agent-patterns-plugin:cold-read-gate` — the isolation pattern both pillars reuse
+- `agent-patterns-plugin:verify-before-plan` — independent review of the loop's *premises* before it starts
+- `.claude/rules/agent-coworker-detection.md` — baseline-drift snapshots, the local-state sibling of the state packet
+- `.claude/rules/pr-branch-sync.md` — the remote sibling: confirm the branch a loop builds on is still live
+- `.claude/rules/regression-testing.md` — `scripts/check-loop-integrity.sh` is this rule's semantic guard

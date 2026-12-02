@@ -1,6 +1,6 @@
 ---
 created: 2026-06-22
-modified: 2026-11-24
+modified: 2026-12-01
 reviewed: 2026-07-04
 ---
 
@@ -16,10 +16,7 @@ work itself and everything to do with how the loop *governs* itself:
 | **Self-judged stop** | The same agent doing the work also decides it's done | The loop optimises for *completion*, not *correctness* — it declares victory the moment the surface symptom clears, rationalising away the residual fault (the bias an agent told to finish always has) |
 | **Drift on self-mutation** | A loop edits its own goal/plan file for the next iteration but leaves no resumable state behind | A fresh session re-enters with no idea what was verified, what changed, or what "done" means — *you are not automating work, you are automating context drift* |
 
-This rule names the two guards that close those gaps. It is the governance
-layer under the looping skills — it does **not** reimplement Claude Code's
-native `/goal` (stop-hook + neutral verifier) or `/loop` (scheduled re-run); it
-distils *why those work* into a bar our own loops can meet.
+This rule names the two guards that close those gaps.
 
 ## Pillar 1 — the stop condition is judged independently
 
@@ -86,22 +83,6 @@ counter, not prompt wording: in arXiv 2610.06191 agents labelled a failing
 source's results useless 97–100% of the time yet rarely stopped on that
 judgment, and prompt cues moved when they stopped, not what they stopped on.
 
-## Where this applies
-
-| Skill | How it should meet the bar |
-|-------|----------------------------|
-| `project-plugin:project-test-loop` | Mechanical stop (green suite) is already independent; the ceiling is `--max-cycles` and the "same test fails 3×" stop |
-| `workflow-orchestration-plugin:workflow-checkpoint-refactor` | Phase acceptance gets an independent verifier before `done`; the plan file *is* the state packet (carries verifier result + changed-since fields) |
-| `project-plugin:project-continue` | Reads the state packet to re-enter; never assumes the prior session's reasoning |
-| `agent-patterns-plugin:execution-grounded-review` | The reusable independent verifier a behaviour-based stop condition delegates to — runs the suite first, grounds each criterion in execution evidence |
-| Any self-mutating "treadmill" plan | Write the packet before rewriting the goal toward the next phase |
-
-## Related
-
-- `agent-patterns-plugin:adversarial-review` — the isolated second-pass reviewer that a judgement-based stop condition delegates to
-- `agent-patterns-plugin:execution-grounded-review` — the execution-grounded verifier a *behaviour*-based stop condition delegates to (Pillar 1)
-- `agent-patterns-plugin:cold-read-gate` — the isolation pattern both pillars reuse
-- `agent-patterns-plugin:verify-before-plan` — independent review of the loop's *premises* before it starts
-- `.claude/rules/agent-coworker-detection.md` — baseline-drift snapshots, the local-state sibling of the state packet
-- `.claude/rules/pr-branch-sync.md` — the remote sibling: confirm the branch a loop builds on is still live
-- `.claude/rules/regression-testing.md` — `scripts/check-loop-integrity.sh` is this rule's semantic guard
+How each looping skill meets this bar, and the related skills and rules:
+[`docs/rules/loop-integrity.md`](../../docs/rules/loop-integrity.md).
+`scripts/check-loop-integrity.sh` is this rule's semantic guard.
