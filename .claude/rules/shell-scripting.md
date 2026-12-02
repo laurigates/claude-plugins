@@ -187,6 +187,24 @@ mean to branch on the content rather than abort on the exit. (Observed
 2026-07-18: a workflow's "reject an invalid packet + comment" step was dead code
 because `OUT=$(bash parser.sh)` aborted the step before the comment path.)
 
+#### `git -C <dir>` under pre-commit answers for the calling repo
+
+pre-commit exports `GIT_INDEX_FILE` (and a hook may export `GIT_DIR`), and git
+honours those over `-C`. A guard or test that points git at a fixture or another
+checkout (`git -C "$fixture" rev-parse`, `git -C "$dir" ls-files`) then reads the
+repo being committed: the result is wrong and the run can be slow, while the same
+script passes when run by hand. Unset the family at the top of any script that
+runs git against a directory other than its own repo:
+
+```bash
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+```
+
+Reproduce it by exporting `GIT_DIR` and `GIT_INDEX_FILE` for the real repo
+before running the script. (Observed 2026-12-01: `test-check-skill-fact-denylist.sh`
+took minutes under pre-commit and scanned the real repo's paths in a fixture
+directory; same class as the hook-test isolation in #1745.)
+
 ### Block Function
 
 Hook scripts that block tool use (exit code 2) must use a standard `block()` function:

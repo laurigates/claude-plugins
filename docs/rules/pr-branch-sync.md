@@ -4,7 +4,9 @@ The always-loaded rule [`.claude/rules/pr-branch-sync.md`](../../.claude/rules/p
 keeps the drifts, the guard trio and the verdict table. This page holds how
 `check-branch-sync-on-push.sh` decides `behind` after a rebase, which branch it
 evaluates, the field-name discipline and the watch path, moved here verbatim on
-2026-11-24 so they no longer load on every turn.
+2026-11-24 so they no longer load on every turn, and the gated-sibling
+authoring rule, moved on 2026-12-01 (`skill-quality.md` states it for skill
+edits).
 
 ## `behind` after a rebase is not a coworker push (#2672)
 
@@ -59,3 +61,14 @@ a recommendation to run `/git:pr-feedback`, which carries
 `disable-model-invocation: true` and is therefore unreachable from the model
 (#2442). Subscription is primarily a remote/web capability
 (`.claude/rules/sandbox-guidance.md`).
+
+## Gated siblings are recommended, never delegated to
+
+Seven `git-plugin` skills carry `disable-model-invocation: true` (`git-api-pr`,
+`git-commit-push-pr`, `git-derive-docs`, `git-issue`, `git-maintain`,
+`git-pr-feedback`, `git-upstream-pr`). A catalog-present skill that tells the
+agent to "address it via `/git:pr-feedback`" fails **silently** — the delegation
+is prose, so there is no tool call to refuse. Write the recommendation form
+instead ("summarise the thread and recommend the user run `/git:pr-feedback`");
+`scripts/check-delegation-reachability.sh` is the guard, and since #2483 it
+audits every marketplace skill rather than only `git-plugin`.
