@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.78.3](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.2...git-plugin-v2.78.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **git-plugin:** recover unstaged edits stranded by an interrupted pre-commit run ([#3959](https://github.com/laurigates/claude-plugins/issues/3959)) ([f067e2c](https://github.com/laurigates/claude-plugins/commit/f067e2c208a4b7b2c141d03372d75b1774d1eb12))
+
 ## [2.78.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.1...git-plugin-v2.78.2) (2026-11-29)
 
 
