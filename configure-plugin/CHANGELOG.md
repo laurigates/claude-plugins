@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.2...configure-plugin-v1.46.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **configure-plugin:** sync feature-flag skills with upstream releases (cb3cbe9ceac5) ([#3965](https://github.com/laurigates/claude-plugins/issues/3965)) ([5c3a1e5](https://github.com/laurigates/claude-plugins/commit/5c3a1e52330a94b4d95b5b94dd4982261c4840b3))
+
 ## [1.46.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.1...configure-plugin-v1.46.2) (2026-12-02)
 
 
