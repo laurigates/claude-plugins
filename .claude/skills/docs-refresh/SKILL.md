@@ -6,6 +6,8 @@ argument-hint: (no args)
 created: 2026-06-13
 modified: 2026-11-07
 reviewed: 2026-06-13
+metadata:
+  internal: true
 ---
 
 # /docs-refresh

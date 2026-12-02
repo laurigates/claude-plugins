@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.16.5...taskwarrior-plugin-v1.17.0) (2026-11-30)
+
+
+### Features
+
+* **taskwarrior-plugin:** fall back to the remote name and list nearest slugs in task-status ([88cd5fc](https://github.com/laurigates/claude-plugins/commit/88cd5fcd7ebac9dd3df6cf912e20d92dab8be4cc)), closes [#3817](https://github.com/laurigates/claude-plugins/issues/3817)
+
 ## [1.16.5](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.16.4...taskwarrior-plugin-v1.16.5) (2026-11-24)
 
 

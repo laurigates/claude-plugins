@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.45.0...configure-plugin-v1.46.0) (2026-11-30)
+
+
+### Features
+
+* **configure-plugin:** typescript project type, more relevance fixtures, effort low in workflow templates ([#3905](https://github.com/laurigates/claude-plugins/issues/3905)) ([3168683](https://github.com/laurigates/claude-plugins/commit/316868392c54761bba6e06453e6f8299ca4bdb30))
+
 ## [1.45.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.44.2...configure-plugin-v1.45.0) (2026-11-28)
 
 

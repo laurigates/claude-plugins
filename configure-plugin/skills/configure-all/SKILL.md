@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-25
-reviewed: 2026-11-25
+modified: 2026-11-29
+reviewed: 2026-11-29
 description: "Run all infrastructure standards checks and fixes. Use when onboarding a new project, doing a full compliance audit, or batch-fixing with --fix."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-relevance.sh *), Bash(find *), Bash(grep *), AskUserQuestion, TodoWrite, SlashCommand, Agent
-args: "[--check-only] [--fix] [--type <frontend|node|infrastructure|python|rust>]"
-argument-hint: "[--check-only] [--fix] [--type <frontend|node|infrastructure|python|rust>]"
+args: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python|rust>]"
+argument-hint: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python|rust>]"
 name: configure-all
 ---
 
@@ -35,7 +35,7 @@ Parse from command arguments:
 
 - `--check-only`: Report status without offering fixes (CI/CD mode)
 - `--fix`: Apply all fixes automatically without prompting
-- `--type <type>`: Override auto-detected project type (frontend, node, infrastructure, python, rust)
+- `--type <type>`: Override auto-detected project type (frontend, typescript, infrastructure, python, rust)
 
 ## Execution
 
@@ -56,7 +56,9 @@ skills on disk have drifted.
 Output: `PROJECT_TYPE=` (and `PROJECT_TYPE_SOURCE=`: `override`, `standards_file`
 or `detected`), `STANDARDS_VERSION=`, `SIGNAL_*=` booleans, then one
 `RELEVANCE=<component> TIER=<APPLY|REVIEW|SKIP> REASON=...` row per component.
-Report the detected type against the tracked one when they differ. The tiers
+Report the detected type against the tracked one when they differ. A tracked or
+`--type` value outside the enum gives `STATUS=WARN` with an `unknown_project_type`
+issue, and only the `TYPES=all` rows apply; report it and continue. The tiers
 and signals are in [REFERENCE.md](REFERENCE.md#relevance-tiers).
 
 ### Step 2: Run the checks
@@ -122,7 +124,7 @@ Template: [REFERENCE.md](REFERENCE.md#standards-tracking-template).
 |------|-------------|
 | `--check-only` | Report status without offering fixes |
 | `--fix` | Apply all fixes automatically |
-| `--type <type>` | Override project type (frontend, node, infrastructure, python, rust) |
+| `--type <type>` | Override project type (frontend, typescript, infrastructure, python, rust) |
 
 ## Exit Codes (for CI)
 

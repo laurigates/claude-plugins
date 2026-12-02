@@ -97,7 +97,6 @@ software-design-plugin/skills/design-patterns/SKILL.md	1
 taskwarrior-plugin/skills/task-add/SKILL.md	1
 taskwarrior-plugin/skills/task-coordinate/SKILL.md	1
 taskwarrior-plugin/skills/task-done/SKILL.md	1
-taskwarrior-plugin/skills/task-status/SKILL.md	1
 testing-plugin/skills/mutation-testing/SKILL.md	1
 testing-plugin/skills/test-analyze/SKILL.md	5
 testing-plugin/skills/test-strategy-review/SKILL.md	1

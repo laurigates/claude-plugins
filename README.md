@@ -41,6 +41,25 @@ claude plugin install python-plugin@laurigates-claude-plugins
 
 Inside a session, `/plugin` browses and installs the same plugins.
 
+### Individual skills (`npx skills`)
+
+To take one skill without its plugin, use the
+[`skills` CLI](https://github.com/vercel-labs/skills) (Node.js 22.20+). It
+reads `.claude-plugin/marketplace.json` and installs into Claude Code, Codex,
+Cursor, OpenCode and other agents:
+
+```bash
+npx skills add laurigates/claude-plugins --list
+npx skills add laurigates/claude-plugins --skill git-commit-workflow -a claude-code
+npx skills add laurigates/claude-plugins --skill 'python-*' -g -a claude-code -a codex
+```
+
+`-g` installs for the user rather than the project; `npx skills update` pulls
+newer versions. A skill installed this way loses what its plugin provides:
+hooks, agents, and scripts outside the skill's own directory. Skills that call
+`${CLAUDE_PLUGIN_ROOT}` or `../../scripts/` need the whole plugin, so install
+those with `claude plugin install`.
+
 ### OpenCode
 
 Needs a clone of this repo, [bun](https://bun.sh) and [just](https://just.systems):

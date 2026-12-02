@@ -143,9 +143,9 @@ Use simple keyword matching (e.g., "new feature", "architecture decision") to tr
 
 ## Links
 
-- [Blueprint Plugin README](/Users/lgates/repos/laurigates/claude-plugins/blueprint-plugin/README.md)
+- [Blueprint Plugin README](../../blueprint-plugin/README.md)
 - [MADR Template](https://adr.github.io/madr/)
-- [Blueprint ADR Command](/Users/lgates/repos/laurigates/claude-plugins/blueprint-plugin/commands/blueprint-adr.md)
+- Blueprint ADR Command: `blueprint-plugin/commands/blueprint-adr.md`, since removed; ADRs are now written from [`templates/adr-template.md`](../../blueprint-plugin/templates/adr-template.md) by `/blueprint:derive-plans`
 - Related agents: `requirements-documentation`, `architecture-decisions`, `prp-preparation` (deleted by ADR-0009)
 
 ---

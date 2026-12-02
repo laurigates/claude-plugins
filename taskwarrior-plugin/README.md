@@ -56,7 +56,11 @@ another agent is already working a task.
 `task-add`, `task-status`, and `task-coordinate` all default to the
 **current repo's project** so an agent in repo A is not distracted by
 tasks from repos B and C. The project identifier is the basename of the
-git toplevel (or the cwd if no git repo is present).
+git toplevel (or the cwd if no git repo is present). `task-status` also falls
+back to the `origin` remote's repo name when the basename slug has no pending
+tasks and the remote name has some, and when the slug still matches nothing it
+says so and lists the nearest slugs with their pending counts instead of
+reporting an empty queue (#3817).
 
 | Skill | Default scope | Override | Opt out |
 |-------|---------------|----------|---------|
@@ -298,7 +302,7 @@ from skill bodies as `${CLAUDE_SKILL_DIR}/../../scripts/<name>.sh`:
 | Script | Used by | Purpose |
 |--------|---------|---------|
 | `ensure-udas.sh` | `task-add`, `task-claim`, drift-probe hook | Single source of the 10-UDA set; idempotent install + `--check` |
-| `resolve-project.sh` | `task-add`, `task-coordinate`, `task-status`, `task-reconcile` | The `--project` > `--all` > git-toplevel > cwd ladder |
+| `resolve-project.sh` | `task-add`, `task-coordinate`, `task-status` (via its `project-slug-check.sh`), `task-reconcile` | The `--project` > `--all` > git-toplevel > cwd ladder |
 | `detect-gh-mode.sh` | GitHub-mode skills | Remote + `gh auth` probe (no stderr-emitting Context probes) |
 | `drain-ghsync-queue.sh` | drift-probe hook | Drains the `on-exit` gh-sync queue: resolves queued UUIDs → projects and busts their drift TTL cache (no network; fails open) |
 | `scheduled-reconcile.sh` | LaunchAgent / cron | Cadence wrapper around `reconcile.sh`: notify-only by default, opt-in bounded auto-apply (`--apply` → `--only-verdicts=pr-merged,issue-closed`) |

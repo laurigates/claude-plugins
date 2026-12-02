@@ -16,11 +16,35 @@ declares mandatory, and nothing surfaced it — because the failure mode is
 *silence* (see below). Checking the prompt in gives the guard a place to stand:
 `scripts/check-routine-prompt.sh` asserts the invariants that broke.
 
-These files are **source of truth for review, not for execution.** The Routines
-above were created via the HTTP API, so agents cannot update them
-(`update_trigger` returns *"Agents can only update routines they created"*).
-Changing a prompt is a two-step edit: land it here, then paste it into the
-Routine.
+These files are the prompts the Routines **execute**. Each Routine's stored
+prompt is a fixed pointer (below) that reads the file from `origin/main` of its
+own checkout at the start of every run, so a merged change takes effect at the
+next run with no paste. The Routines were created through the HTTP API, so
+agents cannot update the stored pointer (`update_trigger` returns *"Agents can
+only update routines they created"*); it changes only if the pointer itself has
+to.
+
+### The stored pointer
+
+Lauri chose on 2026-11-30 to paste this once into Routine
+`trig_01Q4ScmAWZfGkCaTd43eLwg3` in place of the full prompt. Until it is pasted,
+the Routine still runs the last full copy pasted into it.
+
+```
+You are the scheduled issue-resolving Routine for this repository. Your
+instructions live in the repository so that every change to them is reviewed.
+
+1. Run `git fetch origin main`.
+2. Print them with:
+   git show origin/main:docs/routines/resolve-claude-plugins-issues.md | sed -n '/^<!-- BEGIN ROUTINE PROMPT -->$/,/^<!-- END ROUTINE PROMPT -->$/p'
+3. Follow the printed instructions exactly; they are your whole task.
+
+If the fetch fails, or the output is empty or lacks either marker line, do
+nothing else and make that failure your final message.
+```
+
+`scripts/check-routine-prompt.sh` asserts both marker lines, because the
+pointer's extraction depends on them.
 
 ## The failure this documents
 
@@ -71,8 +95,8 @@ milestone's) group as the unit of work, per `.claude/rules/issue-grouping.md`:
 | Ungrouped issues (no epic, no milestone, not exempt) come from `scripts/check-issue-grouping.sh` and are reported under `UNGROUPED`, not worked, unless the fix touches a single file | 1.5, 4.2, 7 |
 | The exempt list (recurring machine-filed and feedback issues) lives only in `scripts/issue-grouping-exempt.txt` | 1.5 |
 
-The live Routine runs whatever was last pasted into it, so these steps take
-effect only after the owner pastes the updated prompt.
+Once the pointer is pasted, these steps take effect at the Routine's next run
+after they merge.
 
 ## Labels the Routine reads (2026-11)
 
@@ -105,10 +129,10 @@ Routine's state. Adding one of those labels to the repo for another purpose
 could move the Routine onto a label that no open thread carries. Provisioning
 the shared set here adds `blocked`, which was in the list.
 
-The live side does not follow from a merge. The pasted prompt copies, the
+The prompt half follows from a merge once the pointer is pasted. The
 `needs-human` label and the open decision threads on `question` are changed by
 hand, in the order #3563 gives. Until that issue is closed, this page and the
-running Routine disagree.
+repository's labels disagree.
 
 ## Working alongside the Routine
 
