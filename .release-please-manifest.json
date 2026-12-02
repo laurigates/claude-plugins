@@ -27,7 +27,7 @@
   "home-assistant-plugin": "1.4.1",
   "hooks-plugin": "2.23.2",
   "kernel-plugin": "1.1.2",
-  "kitty-plugin": "2.0.0",
+  "kitty-plugin": "2.0.1",
   "kubernetes-plugin": "1.10.4",
   "langchain-plugin": "1.5.10",
   "linux-plugin": "1.2.0",
