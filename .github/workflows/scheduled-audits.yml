@@ -30,6 +30,7 @@ jobs:
       # issue creation all live in the composite action. The script emits
       # nothing when clean, so a clean sweep files no issue.
       - name: Blueprint health audit
+        id: audit
         uses: laurigates/.github/.github/actions/script-to-issue@main
         with:
           label: blueprint-health
@@ -47,6 +48,22 @@ jobs:
             - **Completed means:** superseded by next month's report. File or fix each finding that needs work before then; one that needs longer gets its own issue.
             - **Closes:** automatically when next month's report opens. That report re-detects and carries forward whatever is still open, and a run that finds nothing closes this one too. See `docs/issue-lifecycle.md`.
 
+      # The job's last word on its report (#3773). The 2026-11-01 run went green
+      # in every job and filed nothing: the guard matched last month's open
+      # report and every later step skipped. assert-audit-outcome.sh writes
+      # the outcome to the job summary (filed, this period's report already
+      # open, or a clean sweep with no earlier report left open) and fails the
+      # job on anything else.
+      - name: Assert the audit filed a report or logged why not
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTS: ${{ steps.audit.outputs.exists }}
+          TITLE: ${{ steps.audit.outputs.title }}
+        run: |
+          bash scripts/assert-audit-outcome.sh --repo "$GITHUB_REPOSITORY" \
+            --label blueprint-health --title-prefix 'Monthly Blueprint Health:' \
+            --title "$TITLE" --exists "$EXISTS"
+
   infra-compliance:
     # Orchestration only (scripts + `gh`) — 1-CPU slim runner is 3x cheaper.
     runs-on: ubuntu-slim
@@ -56,6 +73,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Infra compliance audit
+        id: audit
         uses: laurigates/.github/.github/actions/script-to-issue@main
         with:
           label: infra-compliance
@@ -72,6 +90,22 @@ jobs:
             - **Processed by:** Lauri, or an agent asked to act on this report.
             - **Completed means:** superseded by next month's report. File or fix each finding that needs work before then; one that needs longer gets its own issue.
             - **Closes:** automatically when next month's report opens. That report re-detects and carries forward whatever is still open, and a run that finds nothing closes this one too. See `docs/issue-lifecycle.md`.
+
+      # The job's last word on its report (#3773). The 2026-11-01 run went green
+      # in every job and filed nothing: the guard matched last month's open
+      # report and every later step skipped. assert-audit-outcome.sh writes
+      # the outcome to the job summary (filed, this period's report already
+      # open, or a clean sweep with no earlier report left open) and fails the
+      # job on anything else.
+      - name: Assert the audit filed a report or logged why not
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTS: ${{ steps.audit.outputs.exists }}
+          TITLE: ${{ steps.audit.outputs.title }}
+        run: |
+          bash scripts/assert-audit-outcome.sh --repo "$GITHUB_REPOSITORY" \
+            --label infra-compliance --title-prefix 'Infrastructure Compliance Dashboard:' \
+            --title "$TITLE" --exists "$EXISTS"
 
   agentic-audit:
     runs-on: ubuntu-latest
@@ -266,6 +300,29 @@ jobs:
             - (still-open recommendations from last month's report; omit this section when there was none)
             ```
 
+      # The run's denied tool calls go into the report itself (#3661), so a
+      # follow-up can name them after the transcript artifact below expires.
+      # scripts/claude-denials-section.sh reads `permission_denials` from the
+      # execution file and appends a `### Denied tool calls` section: tool name
+      # plus a redacted summary of the input cut to 120 characters, first 20
+      # calls, never file contents. Zero denials still writes the section, as
+      # one line saying none were denied. The script appends only to a body
+      # Claude wrote, so a missing body still fails the publish step. The two
+      # secrets are redacted by literal value; continue-on-error keeps a
+      # failure here from blocking the report.
+      - name: Append the denied tool calls to the report
+        if: ${{ !cancelled() && steps.audit.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.audit.outputs.execution_file || format('{0}/claude-execution-output.json', runner.temp) }}
+          SECRET_1: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_2: ${{ github.token }}
+        run: |
+          bash scripts/claude-denials-section.sh \
+            --execution-file "$EXECUTION_FILE" \
+            --append-to agentic-audit-issue-body.md \
+            --redact-env SECRET_1 --redact-env SECRET_2
+
       # The bash half of the split (#2769): find or create the issue once,
       # then apply and read back its labels and assignee
       # (scripts/publish-agent-issue.sh). It runs after a failed Claude step
@@ -393,6 +450,25 @@ jobs:
           bash scripts/close-superseded-reports.sh --label agentic-audit \
             --title-prefix 'Monthly Agentic Quality Audit:' --current-title "$CURRENT_TITLE"
 
+      # The job's last word on its report (#3773). The 2026-11-01 run went green
+      # in every job and filed nothing: the guard matched last month's open
+      # report and every later step skipped. assert-audit-outcome.sh writes
+      # the outcome to the job summary (filed, this period's report already
+      # open, or a clean sweep with no earlier report left open) and fails the
+      # job on anything else.
+      # --require-report: the Claude audit always writes a report, so no open
+      # report is never a clean sweep here.
+      - name: Assert the audit filed a report or logged why not
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTS: ${{ steps.check_issue.outputs.exists }}
+          TITLE: ${{ steps.check_issue.outputs.title }}
+        run: |
+          bash scripts/assert-audit-outcome.sh --repo "$GITHUB_REPOSITORY" \
+            --label agentic-audit --title-prefix 'Monthly Agentic Quality Audit:' \
+            --title "$TITLE" --exists "$EXISTS" \
+            --require-report
+
   audit-liveness:
     # Watches the workflows whose only output is an issue, for the case where
     # they go green while filing nothing. Orchestration only — slim runner.
@@ -405,6 +481,7 @@ jobs:
       # `--issue-body` emits nothing while the watched workflows are filing, so
       # a healthy month opens no issue.
       - name: Audit-liveness sweep
+        id: audit
         uses: laurigates/.github/.github/actions/script-to-issue@main
         with:
           label: audit-liveness
@@ -424,6 +501,22 @@ jobs:
             - **Completed means:** superseded by next month's report. File or fix each finding that needs work before then; one that needs longer gets its own issue.
             - **Closes:** automatically when next month's report opens. That report re-detects and carries forward whatever is still open, and a run that finds nothing closes this one too. See `docs/issue-lifecycle.md`.
 
+      # The job's last word on its report (#3773). The 2026-11-01 run went green
+      # in every job and filed nothing: the guard matched last month's open
+      # report and every later step skipped. assert-audit-outcome.sh writes
+      # the outcome to the job summary (filed, this period's report already
+      # open, or a clean sweep with no earlier report left open) and fails the
+      # job on anything else.
+      - name: Assert the audit filed a report or logged why not
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTS: ${{ steps.audit.outputs.exists }}
+          TITLE: ${{ steps.audit.outputs.title }}
+        run: |
+          bash scripts/assert-audit-outcome.sh --repo "$GITHUB_REPOSITORY" \
+            --label audit-liveness --title-prefix 'Scheduled audit filing nothing:' \
+            --title "$TITLE" --exists "$EXISTS"
+
   docs-index:
     # Orchestration only (scripts + `gh`) — 1-CPU slim runner is 3x cheaper.
     runs-on: ubuntu-slim
@@ -435,6 +528,7 @@ jobs:
       # `--issue-body` emits nothing when the docs index is in sync, so a clean
       # sweep files no issue.
       - name: Docs-index drift audit
+        id: audit
         uses: laurigates/.github/.github/actions/script-to-issue@main
         with:
           label: drift:docs-index
@@ -453,3 +547,19 @@ jobs:
             - **Processed by:** Lauri, or an agent asked to act on this report.
             - **Completed means:** superseded by next month's report. File or fix each finding that needs work before then; one that needs longer gets its own issue.
             - **Closes:** automatically when next month's report opens. That report re-detects and carries forward whatever is still open, and a run that finds nothing closes this one too. See `docs/issue-lifecycle.md`.
+
+      # The job's last word on its report (#3773). The 2026-11-01 run went green
+      # in every job and filed nothing: the guard matched last month's open
+      # report and every later step skipped. assert-audit-outcome.sh writes
+      # the outcome to the job summary (filed, this period's report already
+      # open, or a clean sweep with no earlier report left open) and fails the
+      # job on anything else.
+      - name: Assert the audit filed a report or logged why not
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTS: ${{ steps.audit.outputs.exists }}
+          TITLE: ${{ steps.audit.outputs.title }}
+        run: |
+          bash scripts/assert-audit-outcome.sh --repo "$GITHUB_REPOSITORY" \
+            --label drift:docs-index --title-prefix 'Top-level docs drift (Layer 1):' \
+            --title "$TITLE" --exists "$EXISTS"
