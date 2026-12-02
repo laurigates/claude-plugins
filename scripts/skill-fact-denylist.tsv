@@ -23,3 +23,5 @@ goff-query-syntax	go[- ]?feature[- ]?flag|goff	CEL-like|CEL syntax	GOFF queries 
 goff-nonexistent-endpoint	go[- ]?feature[- ]?flag|goff	/v1/feature/flags	No such relay endpoint; evaluate all flags with POST /ofrep/v1/evaluate/flags or POST /v1/allflags
 openfeature-react-provider-prop	openfeature	<OpenFeatureProvider[^>]*provider=	OpenFeatureProvider takes domain or client; register the provider with OpenFeature.setProvider() (openfeature.dev React SDK)
 openfeature-provider-event-api	openfeature|go[- ]?feature[- ]?flag	\.on\(['"]PROVIDER_(READY|ERROR)	Observe provider state with OpenFeature.addHandler(ProviderEvents.Ready, ...) or client.addHandler(...)
+# 2026-12-02 (open-feature/js-sdk packages/react, DEFAULT_OPTIONS).
+openfeature-react-suspense-default	openfeature|react-sdk	[Hh]ooks suspend[^.]*by default|\{ ?suspend: false ?\}|suspendUntilReady=\{false\}	React SDK hooks do not suspend by default (DEFAULT_OPTIONS suspendUntilReady/suspendWhileReconciling are false); opt in with useSuspenseFlag, { suspend: true }, or suspendUntilReady on OpenFeatureProvider (open-feature/js-sdk packages/react)

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-01
-reviewed: 2026-12-01
+modified: 2026-12-02
+reviewed: 2026-12-02
 name: openfeature
 description: "OpenFeature vendor-agnostic feature flag SDK: installation, evaluation, providers. Use when implementing feature flags, A/B testing, or progressive rollouts."
 user-invocable: false
@@ -96,7 +96,7 @@ OpenFeature.addHooks(loggingHook); // global; client.addHooks() scopes to one cl
 ## React
 
 ```tsx
-import { OpenFeature, OpenFeatureProvider, useFlag, useBooleanFlagValue } from '@openfeature/react-sdk';
+import { OpenFeature, OpenFeatureProvider, useFlag, useBooleanFlagValue, useSuspenseFlag } from '@openfeature/react-sdk';
 import { GoFeatureFlagWebProvider } from '@openfeature/go-feature-flag-web-provider';
 
 await OpenFeature.setContext({ targetingKey: user.id, email: user.email });
@@ -105,7 +105,7 @@ OpenFeature.setProvider(new GoFeatureFlagWebProvider({ endpoint: import.meta.env
 export function App() {
   return (
     <OpenFeatureProvider>               {/* takes `domain` or `client`, not a provider */}
-      <Suspense fallback={<Spinner />}> {/* hooks suspend until the provider is ready, by default */}
+      <Suspense fallback={<Spinner />}> {/* only needed for hooks that opt into suspense */}
         <Checkout />
       </Suspense>
     </OpenFeatureProvider>
@@ -115,11 +115,12 @@ export function App() {
 function Checkout() {
   const showNew = useBooleanFlagValue('new-checkout', false);
   const { value: color } = useFlag('button-color', '#000'); // also variant, reason, flagMetadata
-  return showNew ? <NewCheckout color={color} /> : <OldCheckout />;
+  const { value: banner } = useSuspenseFlag('promo-banner', false); // suspends until the provider is ready
+  return showNew ? <NewCheckout color={color} showBanner={banner} /> : <OldCheckout />;
 }
 ```
 
-Hooks re-render on context and configuration changes. To render with defaults instead of suspending, pass `{ suspend: false }` to a hook, or set `suspendUntilReady={false}` and `suspendWhileReconciling={false}` on `OpenFeatureProvider`.
+Hooks re-render on context and configuration changes. They do **not** suspend by default: before the provider is ready they return the default value. To show a `<Suspense>` fallback instead, use `useSuspenseFlag` (or pass `{ suspend: true }` to a hook), or set `suspendUntilReady` and `suspendWhileReconciling` on `OpenFeatureProvider` to apply it to every hook below it.
 
 ## Testing
 
