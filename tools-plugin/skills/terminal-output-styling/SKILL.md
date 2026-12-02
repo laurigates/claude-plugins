@@ -1,7 +1,7 @@
 ---
 created: 2026-11-30
-modified: 2026-11-30
-reviewed: 2026-11-30
+modified: 2026-12-02
+reviewed: 2026-12-02
 name: terminal-output-styling
 description: "Human-facing terminal output: colour gating (TTY, NO_COLOR, FORCE_COLOR), semantic palette, layout. Use when styling script, CLI, or TUI output."
 user-invocable: false
@@ -128,6 +128,10 @@ handling differs — check the column before relying on `NO_COLOR` alone.
 ## Testing
 
 Capture output through a pipe (`out=$(cmd)`), which makes stdout a non-TTY.
+
+The caller's environment leaks in otherwise (tmux sets `FORCE_COLOR=3` in
+every pane), so the test setup runs `unset FORCE_COLOR NO_COLOR CLICOLOR_FORCE`
+and then sets each one explicitly per case, as the assertion table does.
 
 | Assertion | Shape |
 |---|---|
