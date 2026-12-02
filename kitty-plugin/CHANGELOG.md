@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/kitty-plugin-v2.0.0...kitty-plugin-v2.0.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **kitty-plugin:** document the listen_on socket fallback and send-text land check ([#3940](https://github.com/laurigates/claude-plugins/issues/3940)) ([bb20b01](https://github.com/laurigates/claude-plugins/commit/bb20b01392731466d1b4c848c50fd21b4c7d3d76)), closes [#3926](https://github.com/laurigates/claude-plugins/issues/3926)
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/kitty-plugin-v1.0.0...kitty-plugin-v2.0.0) (2026-11-09)
 
 

@@ -609,7 +609,7 @@
       "name": "kitty-plugin",
       "source": "./kitty-plugin",
       "description": "kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
