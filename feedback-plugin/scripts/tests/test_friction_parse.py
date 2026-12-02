@@ -422,6 +422,42 @@ def test_classifier_needle_table_keeps_other_as_fallback():
     )
 
 
+def test_classifier_unauthorized_access_has_own_slug():
+    """2026-W49: all 7 classifier:other events (26.9% of 26) were
+    `[Unauthorized Access]`, above #3365's 20% needle bar."""
+    mod = _parser_module()
+    lead = CLASSIFIER_LEAD + "."
+    assert (
+        mod.canonical_signature(
+            "classifier_denial", "Bash", f"{lead} Reason: [Unauthorized Access]."
+        )
+        == "classifier:unauthorized-access"
+    )
+
+
+def test_merge_method_block_is_not_a_conventional_commit_block():
+    """2026-W49: a MERGE METHOD block whose rule text says "independent
+    conventional commits" was keyed hook:conventional-commit."""
+    mod = _parser_module()
+    for body in (
+        "MERGE METHOD: o/r#98 should be merged with --rebase, not --squash. "
+        "rule: independent_commits \u2014 2 independent conventional commits",
+        "MERGE METHOD: o/r#267 should be merged with --squash, not --rebase. "
+        "rule: single_concern \u2014 every commit is feat(providers)",
+    ):
+        ev = f"PreToolUse:Bash hook error: [command hook 9]: {body}"
+        assert mod.canonical_signature("hook_block", "Bash", ev) == "hook:merge-method"
+    # The conventional-commit needle still keys its own hook.
+    assert (
+        mod.canonical_signature(
+            "hook_block",
+            "Bash",
+            "PreToolUse:Bash hook error: [command hook 3]: conventional commit format required",
+        )
+        == "hook:conventional-commit"
+    )
+
+
 def test_classifier_signatures_reach_clusters_json():
     """#3365 acceptance: `clusters.json` contains a `classifier:<reason>` signature."""
     events = run_parser(CLASSIFIER_FIXTURE)

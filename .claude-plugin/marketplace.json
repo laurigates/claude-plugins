@@ -399,7 +399,7 @@
       "name": "feedback-plugin",
       "source": "./feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.19.1",
+      "version": "1.19.2",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"

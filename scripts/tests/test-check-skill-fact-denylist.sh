@@ -28,6 +28,7 @@ guard="$repo_root/scripts/check-skill-fact-denylist.sh"
 denylist="$repo_root/scripts/skill-fact-denylist.tsv"
 contract="$repo_root/scripts/check-structured-output-contract.sh"
 prefix_commit="65f18de1f"
+prefix_commit_full="65f18de1f667ae6ec5b586403fb0936cbf765b83"
 
 pass=0
 fail=0
@@ -96,6 +97,11 @@ fi
 rm -f "$fixture/$g"
 
 # --- teeth: the pre-fix skills ----------------------------------------------
+# CI checks out shallow, so the pinned commit may be absent. It is on main, so
+# fetch it by full SHA; only a clone that still cannot reach it fails the case.
+if ! git -C "$repo_root" cat-file -e "$prefix_commit^{commit}" 2>/dev/null; then
+  git -C "$repo_root" fetch --quiet --depth=1 origin "$prefix_commit_full" 2>/dev/null || true
+fi
 if git -C "$repo_root" cat-file -e "$prefix_commit^{commit}" 2>/dev/null; then
   teeth="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
   if [ -z "$teeth" ] || [ ! -d "$teeth" ]; then echo "mktemp returned no dir" >&2; exit 1; fi

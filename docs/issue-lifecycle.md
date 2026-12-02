@@ -42,6 +42,14 @@ extra candidates.
 rule is Lauri's decision on #3346 (2026-11-01, decision 2, option A); the
 `positive-feedback` rule is decision 1 on the same issue.
 
+The three Claude-written monthly reports (`agentic-audit`, `golden-set-eval`,
+`workflow-model-audit`) end with a `### Denied tool calls` section before
+`## Processing`: the tool and a redacted, truncated input summary for up to 20
+calls the run's Claude step was denied, or one line saying none were.
+[`scripts/claude-denials-section.sh`](../scripts/claude-denials-section.sh)
+writes it from the step's execution file, so the list stays readable after the
+45-day transcript artifact expires (#3661).
+
 ## How the supersede rule runs
 
 A monthly report that waited for a person blocked every later month: the
@@ -54,6 +62,7 @@ turns that around.
 | Script-built reports carry forward by recomputation | The audit script re-detects whatever is still wrong, so an unfixed item reappears in the new report |
 | Claude-written reports carry forward explicitly | The workflow writes the previous report to `previous-report.md`, and the prompt lists its still-open recommendations under `### Carried forward from #N` |
 | Earlier reports close after the new one is filed | `scripts/close-superseded-reports.sh` here (the shared action carries its own copy), which closes nothing if the new report is missing, and closes them with `--clean` when the run found nothing |
+| A run that filed nothing without a reason fails | Each `scheduled-audits.yml` job ends with `scripts/assert-audit-outcome.sh`, which writes the outcome to the job summary (filed, this period's report already open, or a clean sweep with no earlier report left open) and fails the job otherwise. The 2026-11-01 run filed nothing and went green because the guard, before supersede mode, matched the open October reports (#3773) |
 
 A finding that needs more than a month of work belongs in its own issue, filed
 from the report, so it does not depend on being carried forward.
