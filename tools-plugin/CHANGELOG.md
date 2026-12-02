@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.0...tools-plugin-v2.17.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **tools-plugin:** clear ambient colour variables in terminal-output-styling tests ([#3960](https://github.com/laurigates/claude-plugins/issues/3960)) ([afb634f](https://github.com/laurigates/claude-plugins/commit/afb634fb1d76fb3a202d73075c6a12233a6ca1f3)), closes [#3929](https://github.com/laurigates/claude-plugins/issues/3929)
+
 ## [2.17.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.16.4...tools-plugin-v2.17.0) (2026-11-30)
 
 
