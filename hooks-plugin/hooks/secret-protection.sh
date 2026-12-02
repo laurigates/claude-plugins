@@ -401,18 +401,22 @@ if [ "$TOOL_NAME" = "Bash" ] && [ -n "$COMMAND" ]; then
   # only — portable ERE for both `grep -E` and bash `=~` (bash 3.2, BSD grep).
   #
   # The span from the verb to the reference ends at a command separator
-  # (issue #3928): `([^|;&]|[<>]&|&>)*`, not `[^|]*`. The wider form ran across
-  # `;`, `&&`, `||` and `&`, so an unrelated `echo` bound to a secret passed as
-  # an ARGUMENT to a later command (`cmd || echo x; other -P "$X_PASSWORD"`).
-  # A redirect's `&` (`2>&1`, `>&2`, `&>`) is not a separator and stays inside
-  # the span. A newline needs no class entry: both `grep -E` here and the
-  # sp_executed_matches re-check match one line at a time, and a literal
-  # newline in a grep pattern would split it into two patterns. Known limit:
-  # a `;` or `&` inside a quoted argument (`echo "a; $API_TOKEN"`) also ends
-  # the span, as `|` already did.
+  # (issue #3928): `([^|;&]|[<>]&|&>|&[^&;|[:space:]])*`, not `[^|]*`. The
+  # wider form ran across `;`, `&&`, `||` and `&`, so an unrelated `echo`
+  # bound to a secret passed as an ARGUMENT to a later command
+  # (`cmd || echo x; other -P "$X_PASSWORD"`). A redirect's `&` (`2>&1`,
+  # `>&2`, `&>`) is not a separator and stays inside the span, and so does a
+  # lone `&` followed by a non-space character, as in a URL query string
+  # (`echo "…?a=1&key=$API_KEY"` still blocks); only `&&` or `&` plus
+  # whitespace ends it. A newline needs no class entry: both `grep -E` here
+  # and the sp_executed_matches re-check match one line at a time, and a
+  # literal newline in a grep pattern would split it into two patterns.
+  # Known limit: the span is not quote- or substitution-aware, so a `;`, `|`
+  # or `& ` inside a quoted argument (`echo "a; $API_TOKEN"`) or inside
+  # `$(...)` (`echo $(date; pwd) "$API_TOKEN"`) also ends it (#3939).
   secret_var_verbs='(echo|printf|cat|env|printenv|export)'
   # shellcheck disable=SC2016  # $... is a grep pattern, not shell expansion
-  secret_var_re="(^${secret_var_verbs}|[^A-Za-z0-9_.-]${secret_var_verbs})"'[[:space:]]([^|;&]|[<>]&|&>)*\$\{?[A-Za-z0-9_]*_(KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL|AUTH)[Ss]?\b'
+  secret_var_re="(^${secret_var_verbs}|[^A-Za-z0-9_.-]${secret_var_verbs})"'[[:space:]]([^|;&]|[<>]&|&>|&[^&;|[:space:]])*\$\{?[A-Za-z0-9_]*_(KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL|AUTH)[Ss]?\b'
   # SP_REMOTE_ON adds the remote single-quoted script exemption (#3424) for
   # this check only.
   sp_secret_var_blocks=0

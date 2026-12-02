@@ -192,6 +192,24 @@ assert_exit \
     "echo &>/dev/null \"\$API_TOKEN\" (redirect '&' is not a separator) still blocks" 2 \
     "echo &>/dev/null \"\$API_TOKEN\""
 
+# A lone `&` followed by a non-space character is not a separator (a URL
+# query string), so the span runs on past it. Only `&&` or `&` followed by
+# whitespace ends the span.
+assert_exit \
+    "echo \"https://api.example.com/?a=1&key=\$API_KEY\" (URL '&' is not a separator) still blocks" 2 \
+    "echo \"https://api.example.com/?a=1&key=\$API_KEY\""
+
+# Accepted limits: the span is not quote- or substitution-aware, so a `;`
+# inside a quoted argument or a `$(...)` still ends it. These rows pin the
+# documented behaviour so a later change to the span is visible here.
+assert_exit \
+    "echo \"a; \$API_TOKEN\" passes (accepted limit: ';' inside quotes ends the span)" 0 \
+    "echo \"a; \$API_TOKEN\""
+
+assert_exit \
+    "echo \$(date; pwd) \"\$API_TOKEN\" passes (accepted limit: ';' inside \$(...) ends the span)" 0 \
+    "echo \$(date; pwd) \"\$API_TOKEN\""
+
 # ── secret-print verbs match only as a command word (issue #3271) ─────────────
 echo ""
 echo "'env' inside .env / dotenv / myenv is not the env verb (issue #3271):"
