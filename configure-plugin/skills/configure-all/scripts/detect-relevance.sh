@@ -33,6 +33,7 @@ dr_issue_count=0
 dr_status="OK"
 dr_issues_list=""
 dr_first_error=""
+dr_first_warn=""
 
 add_issue() {
   dr_issues_list="${dr_issues_list}  - SEVERITY=$1 TYPE=$2 MSG=$3\n"
@@ -40,12 +41,17 @@ add_issue() {
   if [ "$1" = "ERROR" ]; then
     dr_status="ERROR"
     [ -z "$dr_first_error" ] && dr_first_error="$2: $3"
+  elif [ "$1" = "WARN" ]; then
+    [ "$dr_status" = "OK" ] && dr_status="WARN"
+    [ -z "$dr_first_warn" ] && dr_first_warn="$2: $3"
   fi
 }
 
 finish() {
+  local reason="$dr_first_error"
+  [ "$dr_status" = "WARN" ] && reason="$dr_first_warn"
   echo "STATUS=${dr_status}"
-  [ "$dr_status" != "OK" ] && echo "REASON=$(printf '%s' "$dr_first_error" | tr -s '[:space:]' ' ' | cut -c1-180)"
+  [ "$dr_status" != "OK" ] && echo "REASON=$(printf '%s' "$reason" | tr -s '[:space:]' ' ' | cut -c1-180)"
   echo "ISSUE_COUNT=${dr_issue_count}"
   if [ -n "$dr_issues_list" ]; then
     echo "ISSUES:"
@@ -107,7 +113,7 @@ p_k8s() { has_dir k8s || has_dir kubernetes; }
 p_skaffold() { [ -f skaffold.yaml ]; }
 p_argocd() { has_dir argocd; }
 p_sentry() { dep_in_pkg '@sentry/[a-z-]+' || dep_in_py 'sentry-sdk'; }
-p_flags() { dep_in_pkg '@openfeature/[a-z-]+|@flagd/[a-z-]+|launchdarkly-[a-z-]+'; }
+p_flags() { dep_in_pkg '@openfeature/[a-z-]+|@flagd/[a-z-]+|launchdarkly-[a-z-]+' || dep_in_py 'openfeature-|launchdarkly-'; }
 p_mise() { [ -f mise.toml ] || [ -f .mise.toml ] || [ -f .tool-versions ]; }
 p_justfile() { [ -f justfile ] || [ -f Justfile ]; }
 p_makefile() { [ -f Makefile ]; }
@@ -130,9 +136,13 @@ s_lockfiles="$(find_files 2 \( -name package-lock.json -o -name bun.lock -o -nam
 
 # ---------------------------------------------------------------------------
 # Project type: override > .project-standards.yaml > file indicators
+# known_types is the enum components.yaml TYPES may name (the test pins it).
+# "node" is the pre-#3830 name for typescript; .project-standards.yaml files
+# written since the detector shipped may carry it, so it maps, not warns.
 # ---------------------------------------------------------------------------
+known_types="frontend typescript infrastructure python rust"
 declared_type=""
-[ -f .project-standards.yaml ] && declared_type="$(awk -F'"' '/^project_type:/ {print $2; exit}' .project-standards.yaml)"
+[ -f .project-standards.yaml ] && declared_type="$(sed -n "s/^project_type:[[:space:]]*[\"']\{0,1\}\([^\"'#[:space:]]*\).*/\1/p" .project-standards.yaml | head -n1)"
 if [ -n "$type_override" ]; then
   project_type="$type_override"; type_source="override"
 elif [ -n "$declared_type" ]; then
@@ -143,9 +153,18 @@ else
   elif [ "$s_cargo" = "true" ]; then project_type="rust"
   elif [ "$s_py" = "true" ]; then project_type="python"
   elif [ "$s_pkg" = "true" ] && [ "$s_frontend" = "true" ]; then project_type="frontend"
-  elif [ "$s_pkg" = "true" ]; then project_type="node"
+  elif [ "$s_pkg" = "true" ]; then project_type="typescript"
   else project_type="unknown"
   fi
+fi
+[ "$project_type" = "node" ] && project_type="typescript"
+# An explicit type outside the enum never blocks the run: warn, and let only
+# the TYPES=all rows through (type_allows below already skips the rest).
+if [ "$type_source" != "detected" ]; then
+  case " ${known_types} " in
+    *" ${project_type} "*) ;;
+    *) add_issue "WARN" "unknown_project_type" "${type_source} project_type '${project_type}' is not one of: ${known_types}; only TYPES=all components apply" ;;
+  esac
 fi
 
 echo "PROJECT_DIR=$(pwd)"

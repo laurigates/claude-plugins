@@ -125,6 +125,8 @@ for token in \
   "any \`needs:*\` label other than \`needs:decision\`" \
   "\`on-hold\`, \`blocked\`" \
   "another \`needs:*\` label such as \`needs:human\`" \
+  "<!-- BEGIN ROUTINE PROMPT -->" \
+  "<!-- END ROUTINE PROMPT -->" \
   ; do
   slug="$WORK/strip-$(printf '%s' "$token" | tr -c 'a-zA-Z0-9' '-')"
   seed "$slug"

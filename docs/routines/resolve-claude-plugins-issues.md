@@ -3,10 +3,12 @@ Source of truth for the prompt of Routine trig_01Q4ScmAWZfGkCaTd43eLwg3
 ("Resolve claude-plugins repo issues", daily `CRON_TZ=Europe/Helsinki 0 9 * * *`:
 07:00 UTC in winter, 06:00 UTC in summer).
 
-The Routine itself is stored server-side and was created via the HTTP API, so
-agents cannot update it -- changes here must be pasted into the Routine by the
-owner. Keeping the prompt in-repo is the point: a mandatory marker line silently
-stopped being emitted for a month with no diff, no review, and no signal.
+The Routine's stored prompt is a pointer (docs/routines/README.md, "The stored
+pointer") that reads the block between the two marker lines from origin/main at
+the start of each run, so a merge here is what the next run executes. Keep both
+marker lines exactly as they are: the pointer extracts by them. Keeping the
+prompt in-repo is the point: a mandatory marker line silently stopped being
+emitted for a month with no diff, no review, and no signal.
 
 Everything below the marker line is the prompt verbatim. Do not add repo-facing
 prose inside it; the scheduled session receives it as its only instruction.

@@ -1266,7 +1266,7 @@ elif mutation == "id-token":
     assert hits == 1, "fixture precondition: review template has no id-token: write"
     text = head + tail
 elif mutation == "max-turns":
-    text = once('--effort medium --max-turns 50"', '--effort medium --max-turns 5"')
+    text = once('--effort low --max-turns 50"', '--effort low --max-turns 5"')
 elif mutation == "owner-constant":
     text = once("uses: <owner>/.github/.github/workflows/reusable-claude-review.yml@main",
                 "uses: acme/.github/.github/workflows/reusable-claude-review.yml@main")

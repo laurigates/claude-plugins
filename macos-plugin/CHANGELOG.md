@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.0.2...macos-plugin-v2.0.3) (2026-11-30)
+
+
+### Documentation
+
+* **macos-plugin:** cover Option typing Unicode in tui-keybinding-debug ([#3923](https://github.com/laurigates/claude-plugins/issues/3923)) ([2e7b96a](https://github.com/laurigates/claude-plugins/commit/2e7b96a31abe93971d3b59ac1101fd9109b09504)), closes [#3912](https://github.com/laurigates/claude-plugins/issues/3912)
+
 ## [2.0.2](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.0.1...macos-plugin-v2.0.2) (2026-11-24)
 
 
