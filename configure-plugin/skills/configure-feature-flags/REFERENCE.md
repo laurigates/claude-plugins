@@ -1,457 +1,165 @@
 # configure-feature-flags Reference
 
-Code templates, flag configuration patterns, and infrastructure manifests for feature flag setup.
+App-side templates this skill scaffolds: a flag client module, an evaluation-context helper, and HTTP middleware. Everything else has one home in a sibling skill; take it from there rather than copying it into this file.
 
-## Node.js / TypeScript (Server-Side)
+| Need | Source |
+|------|--------|
+| SDK and provider install commands, provider initialization per language | `openfeature` → [references/sdk-installation.md](../openfeature/references/sdk-installation.md) |
+| React wiring | `openfeature` → [SKILL.md, React section](../openfeature/SKILL.md#react) |
+| In-memory provider test file | `openfeature` → [references/testing.md](../openfeature/references/testing.md) |
+| `flags.goff.yaml` shapes, targeting queries, rollouts | `go-feature-flag` SKILL.md and [REFERENCE.md](../go-feature-flag/REFERENCE.md) |
+| `goff-proxy.yaml`, Docker Compose, Kubernetes, exporters, notifiers | `go-feature-flag` → [references/relay-proxy.md](../go-feature-flag/references/relay-proxy.md) |
+| CI lint step, evaluating against a relay | `go-feature-flag` → [references/cli-and-troubleshooting.md](../go-feature-flag/references/cli-and-troubleshooting.md) |
 
-### Install Dependencies
+## Node.js / TypeScript
 
-```bash
-# OpenFeature SDK
-npm install @openfeature/server-sdk
-
-# GO Feature Flag provider (recommended)
-npm install @openfeature/go-feature-flag-provider
-
-# OR flagd provider
-npm install @openfeature/flagd-provider
-
-# OR in-memory provider for development
-npm install @openfeature/in-memory-provider
-```
-
-### Feature Flag Client (`src/featureFlags.ts`)
+### Flag client module (`src/featureFlags.ts`)
 
 ```typescript
-import { OpenFeature, EvaluationContext } from '@openfeature/server-sdk';
+import { OpenFeature, type EvaluationContext } from '@openfeature/server-sdk';
 import { GoFeatureFlagProvider } from '@openfeature/go-feature-flag-provider';
 
 export async function initializeFeatureFlags(): Promise<void> {
-  const provider = new GoFeatureFlagProvider({
-    endpoint: process.env.GOFF_RELAY_URL || 'http://localhost:1031',
-  });
-
-  await OpenFeature.setProviderAndWait(provider);
+  await OpenFeature.setProviderAndWait(new GoFeatureFlagProvider({
+    endpoint: process.env.GOFF_RELAY_URL ?? 'http://localhost:1031',
+    apiKey: process.env.GOFF_API_KEY,
+  }));
 }
 
-export function getFeatureFlagClient(name = 'default') {
-  return OpenFeature.getClient(name);
-}
+export const featureFlags = () => OpenFeature.getClient();
 
 export function createEvaluationContext(user?: {
   id: string;
   email?: string;
   groups?: string[];
-  attributes?: Record<string, unknown>;
+  attributes?: Record<string, string | number | boolean>;
 }): EvaluationContext {
-  if (!user) {
-    return { targetingKey: 'anonymous' };
-  }
+  if (!user) return { targetingKey: 'anonymous', anonymous: true };
+  return { targetingKey: user.id, email: user.email, groups: user.groups, ...user.attributes };
+}
 
-  return {
-    targetingKey: user.id,
-    email: user.email,
-    groups: user.groups,
-    ...user.attributes,
-  };
+export async function shutdownFeatureFlags(): Promise<void> {
+  await OpenFeature.close(); // flushes exported evaluation events
 }
 ```
 
-### Express Middleware (`src/middleware/featureFlags.ts`)
+Call `initializeFeatureFlags()` before the server starts listening and `shutdownFeatureFlags()` on SIGTERM.
+
+### Express middleware (`src/middleware/featureFlags.ts`)
 
 ```typescript
-import { Request, Response, NextFunction } from 'express';
-import { getFeatureFlagClient, createEvaluationContext } from '../featureFlags';
+import type { NextFunction, Request, Response } from 'express';
+import type { Client, EvaluationContext } from '@openfeature/server-sdk';
+import { createEvaluationContext, featureFlags } from '../featureFlags';
 
 declare global {
   namespace Express {
     interface Request {
-      featureFlags: ReturnType<typeof getFeatureFlagClient>;
-      evaluationContext: ReturnType<typeof createEvaluationContext>;
+      flags: Client;
+      flagContext: EvaluationContext;
     }
   }
 }
 
 export function featureFlagMiddleware() {
   return (req: Request, _res: Response, next: NextFunction) => {
-    req.featureFlags = getFeatureFlagClient();
-    req.evaluationContext = createEvaluationContext(
-      req.user ? {
-        id: req.user.id,
-        email: req.user.email,
-        groups: req.user.roles,
-      } : undefined
+    req.flags = featureFlags();
+    req.flagContext = createEvaluationContext(
+      req.user ? { id: req.user.id, email: req.user.email, groups: req.user.roles } : undefined,
     );
     next();
   };
 }
-```
 
-## React (Client-Side)
-
-### Install Dependencies
-
-```bash
-npm install @openfeature/react-sdk @openfeature/web-sdk @openfeature/go-feature-flag-web-provider
-```
-
-### Provider Component (`src/providers/FeatureFlagProvider.tsx`)
-
-```tsx
-import { OpenFeatureProvider, useFlag } from '@openfeature/react-sdk';
-import { GoFeatureFlagWebProvider } from '@openfeature/go-feature-flag-web-provider';
-
-const provider = new GoFeatureFlagWebProvider({
-  endpoint: import.meta.env.VITE_GOFF_RELAY_URL || 'http://localhost:1031',
-});
-
-export function FeatureFlagProvider({ children }: { children: React.ReactNode }) {
-  return (
-    <OpenFeatureProvider provider={provider}>
-      {children}
-    </OpenFeatureProvider>
-  );
-}
-
-export { useFlag };
+// In a handler:
+//   if (await req.flags.getBooleanValue('checkout.new-flow', false, req.flagContext)) { ... }
 ```
 
 ## Python
 
-### Install Dependencies
-
-```bash
-uv add openfeature-sdk openfeature-provider-go-feature-flag
-```
-
-### Feature Flag Client (`src/feature_flags.py`)
+### Flag client module (`src/feature_flags.py`)
 
 ```python
-from openfeature import api
-from openfeature.provider.go_feature_flag import GoFeatureFlagProvider
-from openfeature.evaluation_context import EvaluationContext
 import os
+
+from gofeatureflag_python_provider.options import GoFeatureFlagOptions
+from gofeatureflag_python_provider.provider import GoFeatureFlagProvider
+from openfeature import api
+from openfeature.client import OpenFeatureClient
+from openfeature.evaluation_context import EvaluationContext
 
 
 def initialize_feature_flags() -> None:
-    provider = GoFeatureFlagProvider(
+    api.set_provider_and_wait(GoFeatureFlagProvider(options=GoFeatureFlagOptions(
         endpoint=os.getenv("GOFF_RELAY_URL", "http://localhost:1031"),
-    )
-    api.set_provider(provider)
+        api_key=os.getenv("GOFF_API_KEY"),
+    )))
 
 
-def get_client(name: str = "default"):
-    return api.get_client(name)
+def feature_flags() -> OpenFeatureClient:
+    return api.get_client()
 
 
-def create_evaluation_context(
-    user_id: str | None = None,
-    email: str | None = None,
-    groups: list[str] | None = None,
-    **attributes,
-) -> EvaluationContext:
-    return EvaluationContext(
-        targeting_key=user_id or "anonymous",
-        attributes={
-            "email": email,
-            "groups": groups or [],
-            **attributes,
-        },
-    )
+def create_evaluation_context(user_id: str | None = None, **attributes: str | int | bool) -> EvaluationContext:
+    return EvaluationContext(targeting_key=user_id or "anonymous", attributes=attributes)
+
+
+def shutdown_feature_flags() -> None:
+    api.shutdown()
 ```
 
 ## Go
 
-### Install Dependencies
-
-```bash
-go get github.com/open-feature/go-sdk
-go get github.com/open-feature/go-sdk-contrib/providers/go-feature-flag
-```
-
-### Feature Flag Client (`pkg/featureflags/featureflags.go`)
+### Flag client package (`pkg/featureflags/featureflags.go`)
 
 ```go
 package featureflags
 
 import (
-    "context"
-    "os"
+	"context"
+	"os"
 
-    "github.com/open-feature/go-sdk/openfeature"
-    gofeatureflag "github.com/open-feature/go-sdk-contrib/providers/go-feature-flag/pkg"
+	gofeatureflag "github.com/open-feature/go-sdk-contrib/providers/go-feature-flag/pkg"
+	"github.com/open-feature/go-sdk/openfeature"
 )
 
-func Initialize() error {
-    endpoint := os.Getenv("GOFF_RELAY_URL")
-    if endpoint == "" {
-        endpoint = "http://localhost:1031"
-    }
-
-    provider, err := gofeatureflag.NewProvider(gofeatureflag.ProviderOptions{
-        Endpoint: endpoint,
-    })
-    if err != nil {
-        return err
-    }
-
-    return openfeature.SetProviderAndWait(provider)
+func Initialize(ctx context.Context) error {
+	endpoint := os.Getenv("GOFF_RELAY_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:1031"
+	}
+	provider, err := gofeatureflag.NewProviderWithContext(ctx, gofeatureflag.ProviderOptions{
+		Endpoint: endpoint,
+		APIKey:   os.Getenv("GOFF_API_KEY"),
+	})
+	if err != nil {
+		return err
+	}
+	return openfeature.SetProviderAndWait(provider)
 }
 
-func GetClient(name string) openfeature.Client {
-    if name == "" {
-        name = "default"
-    }
-    return *openfeature.NewClient(name)
+func Client() *openfeature.Client {
+	return openfeature.NewClient("app")
 }
 
-func CreateContext(userID, email string, groups []string) openfeature.EvaluationContext {
-    return openfeature.NewEvaluationContext(
-        userID,
-        map[string]interface{}{
-            "email":  email,
-            "groups": groups,
-        },
-    )
+func Context(userID string, attrs map[string]any) openfeature.EvaluationContext {
+	if userID == "" {
+		userID = "anonymous"
+	}
+	return openfeature.NewEvaluationContext(userID, attrs)
+}
+
+func Shutdown() {
+	openfeature.Shutdown()
 }
 ```
 
-## Flag Configuration (`flags.goff.yaml`)
-
-```yaml
-# Feature Flags Configuration
-# Documentation: https://gofeatureflag.org/docs/configure_flag/flag_format
-
-# Simple boolean flag
-new-dashboard:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    variation: disabled
-  targeting:
-    - name: beta-users
-      query: 'groups co "beta"'
-      variation: enabled
-
-# Percentage rollout
-new-checkout-flow:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    percentage:
-      enabled: 20
-      disabled: 80
-
-# Multi-variant flag (A/B test)
-button-color:
-  variations:
-    blue: "#0066CC"
-    green: "#00CC66"
-    red: "#CC0066"
-  defaultRule:
-    percentage:
-      blue: 34
-      green: 33
-      red: 33
-
-# Environment-specific flag
-debug-mode:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    variation: disabled
-  targeting:
-    - name: development
-      query: 'env eq "development"'
-      variation: enabled
-
-# User-specific override
-admin-features:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    variation: disabled
-  targeting:
-    - name: admins
-      query: 'groups co "admin"'
-      variation: enabled
-
-# Scheduled rollout
-holiday-theme:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    variation: disabled
-  scheduledRollout:
-    - date: 2024-12-01T00:00:00Z
-      variation: enabled
-    - date: 2025-01-02T00:00:00Z
-      variation: disabled
-
-# Progressive rollout
-new-api-v2:
-  variations:
-    enabled: true
-    disabled: false
-  defaultRule:
-    variation: disabled
-  experimentation:
-    start: 2024-11-01T00:00:00Z
-    end: 2024-12-01T00:00:00Z
-    progressiveRollout:
-      initial:
-        variation: enabled
-        percentage: 0
-      end:
-        variation: enabled
-        percentage: 100
-```
-
-## Infrastructure
-
-### Docker Compose (Relay Proxy)
-
-```yaml
-services:
-  goff-relay:
-    image: gofeatureflag/go-feature-flag:latest
-    ports:
-      - "1031:1031"
-      - "1032:1032"
-    volumes:
-      - ./flags.goff.yaml:/goff/flags.yaml:ro
-    environment:
-      - RETRIEVER_KIND=file
-      - RETRIEVER_PATH=/goff/flags.yaml
-      - POLLING_INTERVAL_MS=10000
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:1032/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-```
-
-### Kubernetes Deployment
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: goff-relay
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: goff-relay
-  template:
-    metadata:
-      labels:
-        app: goff-relay
-    spec:
-      containers:
-        - name: goff-relay
-          image: gofeatureflag/go-feature-flag:latest
-          ports:
-            - containerPort: 1031
-            - containerPort: 1032
-          env:
-            - name: RETRIEVER_KIND
-              value: "configmap"
-            - name: RETRIEVER_CONFIGMAP_NAME
-              value: "feature-flags"
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 1032
-            initialDelaySeconds: 5
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 1032
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: goff-relay
-spec:
-  selector:
-    app: goff-relay
-  ports:
-    - name: api
-      port: 1031
-    - name: health
-      port: 1032
-```
-
-## Testing Configuration
-
-### In-Memory Provider Test (`tests/featureFlags.test.ts`)
-
-```typescript
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { OpenFeature } from '@openfeature/server-sdk';
-import { InMemoryProvider } from '@openfeature/in-memory-provider';
-
-describe('Feature Flags', () => {
-  beforeAll(async () => {
-    const testProvider = new InMemoryProvider({
-      'new-feature': {
-        variants: { on: true, off: false },
-        defaultVariant: 'off',
-        disabled: false,
-      },
-      'button-color': {
-        variants: { blue: '#0066CC', green: '#00CC66' },
-        defaultVariant: 'blue',
-        disabled: false,
-      },
-    });
-    await OpenFeature.setProviderAndWait(testProvider);
-  });
-
-  afterAll(async () => {
-    await OpenFeature.close();
-  });
-
-  it('should evaluate boolean flag', async () => {
-    const client = OpenFeature.getClient();
-    const value = await client.getBooleanValue('new-feature', false);
-    expect(value).toBe(false);
-  });
-
-  it('should evaluate string flag', async () => {
-    const client = OpenFeature.getClient();
-    const value = await client.getStringValue('button-color', '#000000');
-    expect(value).toBe('#0066CC');
-  });
-
-  it('should use fallback for missing flag', async () => {
-    const client = OpenFeature.getClient();
-    const value = await client.getBooleanValue('non-existent', true);
-    expect(value).toBe(true);
-  });
-});
-```
-
-## CI/CD Integration
-
-### Environment Variable
+## CI Environment
 
 ```yaml
 env:
-  GOFF_RELAY_URL: ${{ secrets.GOFF_RELAY_URL }}
+  GOFF_RELAY_URL: ${{ vars.GOFF_RELAY_URL }}
+  GOFF_API_KEY: ${{ secrets.GOFF_API_KEY }}
 ```
 
-### Flag Validation Step
-
-```yaml
-- name: Validate feature flags
-  run: |
-    go install github.com/thomaspoignant/go-feature-flag/cmd/goff@latest
-    goff lint --config flags.goff.yaml
-```
+The relay URL is configuration, not a secret; only the API key belongs in `secrets`.
