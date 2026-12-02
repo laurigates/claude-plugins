@@ -15,12 +15,15 @@
 #   C. zero denials → one line saying so
 #   D. the list is capped at --max, with a count of the rest
 #   E. a missing execution file → WARN, the section says the list is unavailable
-#   F. a missing or empty body file → nothing appended, no file created
+#   F. a missing, empty or whitespace-only body file → nothing appended, no
+#      file created
 #   G. a JSON-lines execution file is read too
 #   H. usage errors exit 2
 #   I. a multi-line input with backticks stays on one list line
 #   J. an unreadable execution file → WARN, the section says so
 #   K. a long input is truncated
+#   L. an input with no command or path shows its scalar fields and names,
+#      without showing, its content-bearing fields
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -152,6 +155,10 @@ assert "F reports ACTION=skipped" "$(has_line "$out" 'ACTION=skipped')"
 : > "$work/f2.md"
 run_helper --execution-file "$work/a.json" --append-to "$work/f2.md" >/dev/null
 assert "F leaves an empty body empty" "$([ ! -s "$work/f2.md" ] && echo true || echo false)"
+printf '\n  \n' > "$work/f3.md"
+out="$(run_helper --execution-file "$work/a.json" --append-to "$work/f3.md")"
+assert "F3 reports ACTION=skipped on a whitespace-only body" "$(has_line "$out" 'ACTION=skipped')"
+assert "F3 leaves a whitespace-only body blank" "$(grep -q '[^[:space:]]' "$work/f3.md" && echo false || echo true)"
 
 # --- G. JSON lines -----------------------------------------------------------
 jq -c '.[]' "$work/a.json" > "$work/g.jsonl"
@@ -192,6 +199,19 @@ run_helper --execution-file "$work/k.json" --append-to "$work/k.md" >/dev/null
 line="$(grep '^- `Bash`' "$work/k.md")"
 assert "K truncates a long input (len ${#line})" "$([ "${#line}" -lt 200 ] && echo true || echo false)"
 assert "K marks the truncation" "$(has "$line" '…')"
+
+# --- L. input with no command or path ---------------------------------------
+make_exec "$work/l.json" '[
+  {"tool_name":"mcp__github__create_issue","tool_use_id":"t1","tool_input":{"owner":"o","repo":"r","title":"t","body":"secret body text","labels":["bug"]}},
+  {"tool_name":"Task","tool_use_id":"t2","tool_input":{"description":"scan","prompt":"hidden prompt text","subagent_type":"general"}}
+]'
+new_body "$work/l.md"
+run_helper --execution-file "$work/l.json" --append-to "$work/l.md" >/dev/null
+body="$(cat "$work/l.md")"
+assert "L shows the scalar fields" "$(has "$body" '- `mcp__github__create_issue`: `owner=o repo=r title=t omitted: body,labels`')"
+assert "L drops the issue body text" "$(lacks "$body" 'secret body text')"
+assert "L drops the Task prompt text" "$(lacks "$body" 'hidden prompt text')"
+assert "L names the omitted Task prompt" "$(has "$body" '- `Task`: `description=scan subagent_type=general omitted: prompt`')"
 
 echo "test-claude-denials-section: ${pass_count} passed, ${fail_count} failed"
 [ "$fail_count" -eq 0 ]

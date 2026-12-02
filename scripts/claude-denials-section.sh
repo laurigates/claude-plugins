@@ -13,8 +13,11 @@
 #   - one list line per denial, `- \`<tool>\`: \`<summary>\``, for the first
 #     --max denials, then a line counting the rest;
 #   - the summary is the input's `command`, else its `file_path`/`path`/
-#     `pattern`/`url`/`notebook_path`, else the input as JSON. It never carries
-#     file contents or a full input: whitespace is collapsed, backticks become
+#     `pattern`/`url`/`notebook_path`, else the input's other fields as
+#     `key=value`: content-bearing fields (body, content, prompt, text,
+#     message, new_string, old_string, new_source, edits, todos) and nested
+#     values are named under `omitted:` but not shown. It never carries file
+#     contents or a full input: whitespace is collapsed, backticks become
 #     quotes, secret-shaped strings are redacted, and the result is cut to
 #     120 characters;
 #   - redaction replaces the values of the --redact-env variables literally,
@@ -27,9 +30,10 @@
 # was denied". A missing or unreadable execution file, or one with no result
 # message, writes a line saying the list is unavailable (STATUS=WARN).
 #
-# The body is appended to only when it exists and is non-empty. A missing body
-# means the Claude step wrote no report; creating one here would let a
-# denials-only body pass as a filed report.
+# The body is appended to only when it exists and has a non-whitespace
+# character, the same test publish-agent-issue.sh uses for a missing body. A
+# missing or blank body means the Claude step wrote no report; appending to it
+# here would let a denials-only body pass as a filed report.
 #
 # Usage:
 #   bash scripts/claude-denials-section.sh --execution-file PATH \
@@ -161,12 +165,27 @@ else
         | gsub("[A-Za-z0-9_+=-]{40,}"; "[REDACTED_LONG_STRING]");
       def oneline: gsub("\\s+"; " ") | gsub("`"; ([39] | implode)) | ltrimstr(" ") | rtrimstr(" ");
       def cut($n): if length > $n then .[0:$n] + "…" else . end;
+      # The fallback for an input with no command or path: scalar fields as
+      # key=value; content-bearing and nested fields by name only.
+      def fields($in):
+        ["body", "content", "prompt", "text", "message", "new_string",
+         "old_string", "new_source", "edits", "todos"] as $content
+        | ($in | to_entries) as $e
+        | ([$e[] | select((.key | IN($content[]) | not)
+                          and (.value | type | IN("string", "number", "boolean")))
+            | "\(.key)=\(.value)"]) as $shown
+        | ([$e[] | select((.key | IN($content[]))
+                          or (.value | type | IN("string", "number", "boolean") | not))
+            | .key]) as $omitted
+        | ($shown + (if ($omitted | length) > 0
+                     then ["omitted: " + ($omitted | join(","))] else [] end))
+        | if length == 0 then "(no input)" else join(" ") end;
       def summary:
         (.tool_input // {}) as $in
         | if ($in | type) != "object" then ($in | tostring)
           elif ($in.command | type) == "string" then $in.command
           else ([$in.file_path, $in.path, $in.pattern, $in.url, $in.notebook_path]
-                | map(select(type == "string")) | first) // ($in | tostring)
+                | map(select(type == "string")) | first) // fields($in)
           end;
       (.[0:$max][]
         | "- `" + ((.tool_name // "unknown") | tostring | oneline | cut(80)) + "`: `"
@@ -181,7 +200,7 @@ if [ "$denial_count" != "unknown" ]; then
   listed=$(( denial_count < max_items ? denial_count : max_items ))
 fi
 
-if [ ! -s "$body_file" ]; then
+if [ ! -f "$body_file" ] || ! grep -q '[^[:space:]]' "$body_file"; then
   emit "$denial_count" "$listed" "skipped" "$item_status" "$reason"
   exit 0
 fi
