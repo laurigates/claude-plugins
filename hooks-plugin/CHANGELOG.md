@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.2](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.1...hooks-plugin-v2.23.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** end the secret-protection echo span at command separators ([#3937](https://github.com/laurigates/claude-plugins/issues/3937)) ([4207a4b](https://github.com/laurigates/claude-plugins/commit/4207a4badf8cec059ea0930048ea6674dbf991be))
+
 ## [2.23.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.0...hooks-plugin-v2.23.1) (2026-11-29)
 
 
