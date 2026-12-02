@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.1...configure-plugin-v1.46.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **configure-plugin:** review configure-repo against the claude.yml effort default ([#3964](https://github.com/laurigates/claude-plugins/issues/3964)) ([e343580](https://github.com/laurigates/claude-plugins/commit/e3435806246c49f0c7f0668b3f24d42168ee237c)), closes [#3944](https://github.com/laurigates/claude-plugins/issues/3944)
+
 ## [1.46.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.0...configure-plugin-v1.46.1) (2026-12-02)
 
 
