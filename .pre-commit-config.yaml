@@ -1353,6 +1353,12 @@ repos:
         language: system
         files: '^scripts/(check-skill-fact-denylist\.sh|skill-fact-denylist\.tsv|tests/test-check-skill-fact-denylist\.sh)$'
         pass_filenames: false
+      - id: test-feature-flag-upstream-versions
+        name: feature-flag upstream version collector (offline stubs, fail-fast on non-versions)
+        entry: bash ./scripts/tests/test-feature-flag-upstream-versions.sh
+        language: system
+        files: '^scripts/(feature-flag-upstream-versions\.sh|tests/test-feature-flag-upstream-versions\.sh)$'
+        pass_filenames: false
       - id: check-hook-message-pins
         name: blocking-hook suites read the block message, not just the exit code (#2715)
         entry: bash ./scripts/check-hook-message-pins.sh

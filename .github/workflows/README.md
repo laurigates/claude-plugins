@@ -39,6 +39,7 @@ PR: Auto-resolve conflicts
 PR: Enforce conventional commits
 PR: Secret scan
 Plugin: Enablement drift
+Plugin: Feature-flag upstream review
 Plugin: Fleet drift audit
 Plugin: Golden-set evaluation
 Plugin: Lint skills
