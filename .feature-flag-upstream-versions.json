@@ -1,0 +1,20 @@
+{
+  "lastCheckedDate": "2026-12-01",
+  "versions": {
+    "crate:open-feature": "0.3.0",
+    "go-feature-flag": "v1.59.1",
+    "go-sdk": "v1.20.0",
+    "go-sdk-contrib-go-feature-flag": "v1.2.0",
+    "java-sdk": "v1.23.0",
+    "npm:@openfeature/flagd-provider": "0.18.0",
+    "npm:@openfeature/go-feature-flag-provider": "2.3.0",
+    "npm:@openfeature/go-feature-flag-web-provider": "0.2.11",
+    "npm:@openfeature/ofrep-provider": "0.2.5",
+    "npm:@openfeature/react-sdk": "1.4.1",
+    "npm:@openfeature/server-sdk": "1.23.0",
+    "npm:@openfeature/web-sdk": "1.10.0",
+    "pypi:gofeatureflag-python-provider": "1.4.0",
+    "pypi:openfeature-provider-flagd": "0.6.1",
+    "pypi:openfeature-sdk": "0.11.0"
+  }
+}

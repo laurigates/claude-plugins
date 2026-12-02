@@ -3,8 +3,8 @@ name: git-local-hazards
 description: Local git traps where a green command is wrong. Use when branching after a squash-merge, cutting a PR branch, after a clean merge or rebase, when a staged file vanishes, or before reset --hard.
 allowed-tools: Read, Grep, Glob, Bash(git *), Bash(gh pr list *), Bash(grep *), TodoWrite
 created: 2026-09-24
-modified: 2026-11-04
-reviewed: 2026-09-24
+modified: 2026-12-02
+reviewed: 2026-12-02
 ---
 
 # Git Local Hazards — Verify the Content, Not the Exit Code
@@ -159,6 +159,15 @@ Unstaged content has no reflog entry, so this looks unrecoverable — but
 - **Recover**: `git fsck --lost-found`, then per dangling *commit* (not blob)
   `git show <c>:<path>`; rank by `git diff --numstat HEAD <c> -- <path>`
   against the diff shape you remember.
+- **An interrupted commit strands them in a patch file.** pre-commit saves the
+  unstaged diff to `~/.cache/pre-commit/patch<epoch>-<pid>`, checks the files
+  out clean, and reapplies the patch when the hooks finish. A commit that is
+  killed mid-run (a stopped tool call, a timeout) never reapplies it, so the
+  unstaged edits are simply gone from the working tree and `git status` is
+  clean. Find the newest patch with `ls -t ~/.cache/pre-commit/patch*`, read its
+  file list (`grep '^diff' <patch>`), then `git apply --check <patch>` and
+  `git apply <patch>`. (2026-12-01: a stopped commit dropped an unrelated
+  `manifest.json` edit; the patch named by the killed run's pid restored it.)
 
 ## Related
 

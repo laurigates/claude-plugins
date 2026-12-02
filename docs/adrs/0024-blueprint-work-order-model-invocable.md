@@ -172,4 +172,4 @@ methodology's own routes work as written.
 - [Issue #2592](https://github.com/laurigates/claude-plugins/issues/2592) — the residual adjudication and the recorded decision
 - [Issue #2483](https://github.com/laurigates/claude-plugins/issues/2483) — the marketplace-wide guard and the declared residuals
 - [Issue #1906](https://github.com/laurigates/claude-plugins/issues/1906) — the work-order reference misread as a missing skill
-- `.claude/rules/pr-branch-sync.md` § Gated siblings are recommended, never delegated to — the rule the guard enforces
+- `docs/rules/pr-branch-sync.md` § Gated siblings are recommended, never delegated to — the rule the guard enforces

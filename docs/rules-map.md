@@ -39,7 +39,7 @@ Unscoped rules load on every turn; the rest load when a file matching their
 | Allow rules auto mode drops | `auto-mode.md` § What Happens to Allow Rules on Entering Auto Mode | `agentic-permissions.md`, `skill-development.md` |
 | Skill `model:` / `effort:` selection | `skill-development.md` § Model Selection | `skill-quality.md`, `skill-fork-context.md` |
 | Subagent model tiers | `agent-development.md` § Model Selection for Agents | `skill-development.md` |
-| `disable-model-invocation` meaning | `skill-development.md` § Optional Frontmatter Fields | `skill-quality.md`, `pr-branch-sync.md` |
+| `disable-model-invocation` meaning | `skill-development.md` § Optional Frontmatter Fields | `skill-quality.md`, `docs/rules/pr-branch-sync.md` |
 | Required vs optional skill body sections | `context-engineering.md` § Supersedes | `skill-quality.md`, `agentic-optimization.md`, `skill-development.md` |
 | Which commits bump which package | `conventional-commits.md` § Scope is a label; the files touched decide what releases | `release-please.md` |
 | Release-please config and auth facts | `release-please.md`, checked by `scripts/check-release-please-rule.sh` | — |

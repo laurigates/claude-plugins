@@ -1,6 +1,6 @@
 ---
 created: 2026-04-24
-modified: 2026-09-16
+modified: 2026-12-01
 reviewed: 2026-09-16
 ---
 
@@ -10,14 +10,13 @@ Commands that **exit 1 on empty result** silently cancel every sibling tool
 call in the same parallel Bash batch. The failure is invisible — no error
 message, no partial results, just missing tool outputs.
 
-> **Narrowed by 2.1.128.** A failing **read-only** command — the changelog
-> names `grep`, `git diff`, and `ls` — no longer cancels sibling calls in a
-> parallel batch. The strongest form of this rule's premise, below, now
-> applies mainly to *application-level* exit-1-on-empty results (`task list`,
-> `gh pr list`) rather than to a plain read command's failure in general. The
-> changelog does not spell out the harness's exact scope of "read-only"
-> detection beyond those three examples, so treat any other command as
-> unverified and keep using the machine-readable variant as the safe default.
+Unscoped on purpose: the hazard fires on a query **command** in a parallel
+batch, which no `paths:` glob can see (`.claude/rules/context-engineering.md`).
+
+Since 2.1.128 a failing read-only command (`grep`, `git diff`, `ls`) no longer
+cancels its siblings; application-level exit-1-on-empty tools (`task list`,
+`gh pr list`) still do. Any other command is unverified, so default to the
+machine-readable variant.
 
 ## The Rule
 
@@ -27,9 +26,7 @@ message, no partial results, just missing tool outputs.
 
 Parallel batches die at the first non-zero exit. A zero-result `task list`
 or `gh pr list` looks identical to a failure, and the harness reaps the
-whole batch. This core case is unaffected by 2.1.128 — `task list` and `gh pr
-list` are application-level tools exiting 1 on empty results, not the
-grep/git-diff/ls class the fix narrows.
+whole batch.
 
 ## The Pattern
 
@@ -46,27 +43,8 @@ The common fix: pick the machine-readable variant (`--json`, `export`,
 `--output=json`) and post-process with `jq`. Empty JSON (`[]` or `{}`) is
 exit-0 and valid input for `jq`.
 
-## Verification
-
-When authoring a skill that runs queries in parallel, run the query
-against an empty state and check the exit code:
-
-```bash
-# Should exit 0 even with no matching tasks
-task status:pending export | jq '.[]'
-echo "exit: $?"
-```
-
-If the exit code is non-zero, the command will cancel siblings. Switch
-to the machine-readable variant.
-
-## Why This Lives Here (for now)
-
-This rule is broadly applicable across many plugins (taskwarrior, gh,
-ripgrep, grep). It lives as a claude-plugins project rule first so the
-claude-plugins skills that run queries in parallel can cite it while the
-pattern is settled. Promote to a shared-rules section of a plugin if it
-earns dedicated reference from more than a handful of skills.
+How to verify a query's empty-state exit code, the full 2.1.128 scope note,
+and why this rule lives here: [`docs/rules/parallel-safe-queries.md`](../../docs/rules/parallel-safe-queries.md).
 
 ## Related
 

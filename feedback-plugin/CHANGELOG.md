@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.2](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.1...feedback-plugin-v1.19.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** key unauthorized-access denials and merge-method blocks ([#3925](https://github.com/laurigates/claude-plugins/issues/3925)) ([d3c900b](https://github.com/laurigates/claude-plugins/commit/d3c900be0501636a04a8700a6420ed9796c4395e))
+
 ## [1.19.1](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.0...feedback-plugin-v1.19.1) (2026-11-29)
 
 

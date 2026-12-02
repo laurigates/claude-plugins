@@ -174,6 +174,7 @@ jobs:
             --only 'scripts/tests/test-check-research-radar-grounding.sh' \
             --only 'scripts/tests/test-check-routine-prompt.sh' \
             --only 'scripts/tests/test-check-ruff-version-sync.sh' \
+            --only 'scripts/tests/test-check-skill-fact-denylist.sh' \
             --only 'scripts/tests/test-check-skill-portability.sh' \
             --only 'scripts/tests/test-check-skill-xrefs.sh' \
             --only 'scripts/tests/test-check-split-content-preservation.sh' \
@@ -559,6 +560,13 @@ jobs:
         # may only go down. A new hit is ERROR. Whole-repo, always-on; the
         # self-test step above proves the guard first.
         run: bash scripts/check-skill-portability.sh
+
+      - name: Check skills repeat no upstream fact already found wrong
+        # scripts/skill-fact-denylist.tsv holds facts verified against upstream
+        # and fixed once (a CLI name, a relay env var, a port). A row is checked
+        # only in skill markdown matching its domain gate. Whole-repo,
+        # always-on; the self-test step above proves the guard first.
+        run: bash scripts/check-skill-fact-denylist.sh
 
       - name: Check shell scripts follow shell-scripting.md
         # Whole-repo invariant (every shell script follows shell-scripting.md:

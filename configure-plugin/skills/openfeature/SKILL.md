@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-01
+reviewed: 2026-12-01
 name: openfeature
 description: "OpenFeature vendor-agnostic feature flag SDK: installation, evaluation, providers. Use when implementing feature flags, A/B testing, or progressive rollouts."
 user-invocable: false
@@ -14,264 +14,135 @@ allowed-tools: Bash(npm install *), Bash(uv add *), Bash(go get *), Read, Write,
 
 | Use this skill when... | Use a sibling skill instead when... |
 |---|---|
-| You need the vendor-agnostic OpenFeature SDK API, hooks, and evaluation patterns | You need the GO Feature Flag (GOFF) self-hosted backend specifics — use `go-feature-flag` |
-| You are choosing between providers or wiring an OpenFeature client into application code | You want to scaffold the full feature-flag stack (SDK + provider + CI) from scratch — use `configure-feature-flags` |
-| Another skill needs the canonical reference for OpenFeature semantics | You want runtime detection of an existing feature-flag setup before changing anything — use `configure-feature-flags` |
+| You need the vendor-agnostic OpenFeature SDK API, hooks, events and evaluation patterns | You need GO Feature Flag (GOFF) backend specifics — flag files, relay, targeting — use `go-feature-flag` |
+| You are wiring an OpenFeature client and provider into application code | You want to scaffold the full feature-flag stack (SDK + provider + infra) — use `configure-feature-flags` |
+| Another skill needs the canonical reference for OpenFeature semantics or provider packages | You want an audit of an existing setup before changing it — use `configure-feature-flags` |
 
-Vendor-agnostic feature flag SDK providing standardized API across languages and providers. Use when implementing feature flags, A/B testing, canary releases, or progressive rollouts with any feature flag backend.
+This skill owns SDK usage and provider packages in this plugin; `go-feature-flag` owns the GOFF flag format and relay.
 
 ### Activation triggers
 
-- User mentions "feature flags", "feature toggles", or "feature management"
-- User asks about A/B testing or canary releases
-- User wants to implement progressive rollouts
-- Project has OpenFeature SDK dependencies
-- User mentions OpenFeature, flagd, or vendor-agnostic flags
-
-**Related skills:**
-- `go-feature-flag` - Specific GO Feature Flag provider details
-- `launchdarkly` - LaunchDarkly provider integration
+- User mentions "feature flags", "feature toggles", OpenFeature, flagd, or OFREP
+- Project depends on `@openfeature/*`, `openfeature-sdk`, `github.com/open-feature/go-sdk`, `dev.openfeature:sdk`, or the `open-feature` crate
 
 ## Core Concepts
 
-### Architecture
+| Concept | Role |
+|---------|------|
+| **Evaluation API** | `getBooleanValue` / `getStringValue` / `getNumberValue` / `getObjectValue`, and `*Details` variants returning value, variant, reason, error code |
+| **Provider** | Backend adapter (GOFF, flagd, OFREP, LaunchDarkly, in-memory, …) registered with `setProvider` |
+| **Evaluation context** | `targetingKey` plus attributes used by targeting rules; set globally, per client, or per call |
+| **Hooks** | `before` / `after` / `error` / `finally` stages around each evaluation |
+| **Events** | `Ready`, `Error`, `Stale`, `ConfigurationChanged`, observed with `addHandler` |
+| **Domain** | Name binding a client to a specific provider when an app uses more than one |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Application Code                          │
-├─────────────────────────────────────────────────────────────┤
-│                  OpenFeature SDK (API)                       │
-│  ┌─────────────┬──────────────┬─────────────┬─────────────┐ │
-│  │  getBool()  │  getString() │  getNumber()│  getObject()│ │
-│  └─────────────┴──────────────┴─────────────┴─────────────┘ │
-├─────────────────────────────────────────────────────────────┤
-│                       Provider                               │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │  GO Feature Flag │ flagd │ LaunchDarkly │ Split │ etc  │ │
-│  └─────────────────────────────────────────────────────────┘ │
-├─────────────────────────────────────────────────────────────┤
-│                    Flag Source                               │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │   File   │   S3   │  GitHub  │  API  │  ConfigMap      │ │
-│  └─────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-```
+**Evaluations never throw.** On any failure (provider not ready, flag missing, type mismatch) the SDK returns the default value and records an error code. Read `*Details` to see why.
 
-### Key Components
-
-1. **API** - Standardized interface for flag evaluation
-2. **Provider** - Backend-specific implementation
-3. **Evaluation Context** - User/request data for targeting
-4. **Hooks** - Lifecycle extensions for logging, telemetry
+Server SDKs (Node `@openfeature/server-sdk`, Python, Go, Java) take context per evaluation. Client SDKs (`@openfeature/web-sdk`, React, mobile) use a **static context**: set it with `OpenFeature.setContext()` and evaluations are synchronous.
 
 ## SDK Installation
 
-Install the core SDK for the runtime plus one provider package (GO Feature Flag, flagd, or the in-memory provider for tests). Per-language install commands (Node.js server and browser/React, Python, Go, Java, Rust): see [references/sdk-installation.md](references/sdk-installation.md).
+Install the SDK for the runtime plus one provider package. Per-language commands and GOFF provider initialization (Node server, web/React, Python, Go, Java, Rust): [references/sdk-installation.md](references/sdk-installation.md).
 
-## Basic Usage Patterns
-
-### Initialization
+## Server Usage (Node.js)
 
 ```typescript
-// TypeScript/Node.js
-import { OpenFeature } from '@openfeature/server-sdk';
-import { GoFeatureFlagProvider } from '@openfeature/go-feature-flag-provider';
+import { OpenFeature, ProviderEvents } from '@openfeature/server-sdk';
+import { GoFeatureFlagProvider, EvaluationType } from '@openfeature/go-feature-flag-provider';
 
-// Initialize provider
 const provider = new GoFeatureFlagProvider({
-  endpoint: process.env.GOFF_RELAY_URL || 'http://localhost:1031',
+  endpoint: process.env.GOFF_RELAY_URL ?? 'http://localhost:1031',
+  evaluationType: EvaluationType.InProcess, // the default; Remote sends every evaluation to the relay
 });
 
-// Set provider (awaitable for ready state)
-await OpenFeature.setProviderAndWait(provider);
+OpenFeature.addHandler(ProviderEvents.Error, (details) => console.error('flag provider error', details));
+await OpenFeature.setProviderAndWait(provider); // resolves when ready, rejects if init fails
 
-// Get client
-const client = OpenFeature.getClient('my-app');
+const client = OpenFeature.getClient();
+const context = { targetingKey: user.id, email: user.email, plan: user.plan };
+
+const enabled = await client.getBooleanValue('new-feature', false, context);
+const color = await client.getStringValue('button-color', '#000000', context);
+const limit = await client.getNumberValue('max-items', 10, context);
+const config = await client.getObjectValue('feature-config', {}, context);
 ```
 
-### Flag Evaluation
+### Inspecting failures
 
 ```typescript
-// Boolean flag
-const isEnabled = await client.getBooleanValue('new-feature', false);
-
-// String flag
-const buttonColor = await client.getStringValue('button-color', '#000000');
-
-// Number flag
-const maxItems = await client.getNumberValue('max-items', 10);
-
-// Object/JSON flag
-const config = await client.getObjectValue('feature-config', {});
-
-// With evaluation context
-const context = { targetingKey: userId, email: userEmail, groups: ['beta'] };
-const isEnabled = await client.getBooleanValue('new-feature', false, context);
+const details = await client.getBooleanDetails('risky-feature', false, context);
+if (details.errorCode) {
+  logger.warn('flag fell back to default', { flag: details.flagKey, errorCode: details.errorCode, message: details.errorMessage });
+}
+// details.value, details.variant, details.reason ('TARGETING_MATCH' | 'SPLIT' | 'DEFAULT' | 'DISABLED' | 'ERROR' | …)
 ```
 
-### Evaluation Context
+### Global context and hooks
 
 ```typescript
-// Creating context
-const context: EvaluationContext = {
-  // Required: unique identifier for targeting
-  targetingKey: user.id,
+import type { Hook } from '@openfeature/server-sdk';
 
-  // Optional: additional attributes for targeting rules
-  email: user.email,
-  groups: user.roles,
-  plan: user.subscription,
+OpenFeature.setContext({ service: 'checkout-api', region: process.env.REGION }); // merged into every evaluation
 
-  // Custom attributes
-  country: request.geoip.country,
-  browser: request.headers['user-agent'],
-};
-
-// Set global context (applies to all evaluations)
-OpenFeature.setContext(context);
-
-// Or per-evaluation context
-await client.getBooleanValue('feature', false, context);
-```
-
-### Hooks
-
-```typescript
-import { Hook, HookContext, EvaluationDetails } from '@openfeature/server-sdk';
-
-// Logging hook
 const loggingHook: Hook = {
-  before: (hookContext: HookContext) => {
-    console.log(`Evaluating flag: ${hookContext.flagKey}`);
-  },
-  after: (hookContext: HookContext, details: EvaluationDetails<unknown>) => {
-    console.log(`Flag ${hookContext.flagKey} = ${details.value}`);
-  },
-  error: (hookContext: HookContext, error: Error) => {
-    console.error(`Error evaluating ${hookContext.flagKey}:`, error);
-  },
+  before: (hookContext) => { logger.debug('evaluating', hookContext.flagKey); },
+  after: (hookContext, details) => { metrics.increment(`feature_flag.${hookContext.flagKey}.${details.variant ?? 'default'}`); },
+  error: (hookContext, err) => { logger.error('flag evaluation error', { flag: hookContext.flagKey, err }); },
 };
 
-// Register globally
-OpenFeature.addHooks(loggingHook);
-
-// Or per-client
-client.addHooks(loggingHook);
+OpenFeature.addHooks(loggingHook); // global; client.addHooks() scopes to one client
 ```
 
-### React Integration
+## React
 
 ```tsx
-import { OpenFeatureProvider, useFlag, useBooleanFlagValue } from '@openfeature/react-sdk';
+import { OpenFeature, OpenFeatureProvider, useFlag, useBooleanFlagValue } from '@openfeature/react-sdk';
 import { GoFeatureFlagWebProvider } from '@openfeature/go-feature-flag-web-provider';
 
-// Provider setup
-const provider = new GoFeatureFlagWebProvider({
-  endpoint: import.meta.env.VITE_GOFF_RELAY_URL,
-});
+await OpenFeature.setContext({ targetingKey: user.id, email: user.email });
+OpenFeature.setProvider(new GoFeatureFlagWebProvider({ endpoint: import.meta.env.VITE_GOFF_RELAY_URL }));
 
-function App() {
+export function App() {
   return (
-    <OpenFeatureProvider provider={provider}>
-      <MyComponent />
+    <OpenFeatureProvider>               {/* takes `domain` or `client`, not a provider */}
+      <Suspense fallback={<Spinner />}> {/* hooks suspend until the provider is ready, by default */}
+        <Checkout />
+      </Suspense>
     </OpenFeatureProvider>
   );
 }
 
-// Using flags in components
-function MyComponent() {
-  // Simple boolean value
-  const isEnabled = useBooleanFlagValue('new-feature', false);
-
-  // Full flag details
-  const { value, isLoading, error } = useFlag('button-color', '#000');
-
-  if (isLoading) return <Spinner />;
-
-  return (
-    <div>
-      {isEnabled && <NewFeature />}
-      <Button color={value}>Click me</Button>
-    </div>
-  );
+function Checkout() {
+  const showNew = useBooleanFlagValue('new-checkout', false);
+  const { value: color } = useFlag('button-color', '#000'); // also variant, reason, flagMetadata
+  return showNew ? <NewCheckout color={color} /> : <OldCheckout />;
 }
 ```
+
+Hooks re-render on context and configuration changes. To render with defaults instead of suspending, pass `{ suspend: false }` to a hook, or set `suspendUntilReady={false}` and `suspendWhileReconciling={false}` on `OpenFeatureProvider`.
 
 ## Testing
 
-Use the in-memory provider for deterministic flag values in tests, or mock the SDK client in unit tests. Fixture and mock examples: see [references/testing.md](references/testing.md).
+Use `InMemoryProvider` from the SDK itself (`@openfeature/server-sdk` or `@openfeature/web-sdk`; the separate in-memory package was removed) for deterministic flags. Fixtures and mocking: [references/testing.md](references/testing.md).
 
 ## Best Practices
 
-### 1. Initialize Early
-
-```typescript
-// Initialize before app starts handling requests
-async function bootstrap() {
-  await initializeFeatureFlags();  // First
-  await initializeDatabase();
-  await startServer();
-}
-```
-
-### 2. Use Meaningful Flag Names
-
-```typescript
-// Good: descriptive, namespaced
-'checkout.new-payment-flow'
-'dashboard.beta-analytics'
-'api.rate-limit-v2'
-
-// Bad: vague, unclear
-'feature1'
-'test-flag'
-'enabled'
-```
-
-### 3. Always Provide Defaults
-
-```typescript
-// Good: safe default that works if provider fails
-const isEnabled = await client.getBooleanValue('risky-feature', false);
-
-// Consider: what's the safe behavior if flags fail?
-const maxItems = await client.getNumberValue('max-items', 100); // Safe limit
-```
-
-### 4. Handle Provider Errors
-
-```typescript
-try {
-  const value = await client.getBooleanValue('feature', false);
-} catch (error) {
-  // Log but don't crash - use default
-  logger.error('Feature flag evaluation failed', { error });
-  return defaultBehavior();
-}
-```
-
-### 5. Clean Up Old Flags
-
-```typescript
-// Track flag usage with hooks
-const flagUsageHook: Hook = {
-  after: (context, details) => {
-    metrics.increment(`feature_flag.${context.flagKey}.evaluations`);
-  },
-};
-
-// Regularly review and remove flags with 100% rollout
-// or flags that haven't been evaluated in months
-```
+- **Register the provider before serving traffic.** `await setProviderAndWait()` in the bootstrap path; evaluations before readiness return defaults with `PROVIDER_NOT_READY`.
+- **Choose defaults as the safe behaviour.** The default is what users get whenever the provider is down.
+- **Namespace flag keys** (`checkout.new-payment-flow`), and give each flag an owner and a removal date.
+- **Remove flags that always serve one variation** — a hook counting variants per flag finds them.
+- **Close the SDK on shutdown** (`await OpenFeature.close()`) so providers flush exported events.
 
 ## Documentation
 
-- **OpenFeature Specification**: https://openfeature.dev/specification
-- **SDK Reference**: https://openfeature.dev/docs/reference/concepts/evaluation-api
-- **Providers List**: https://openfeature.dev/ecosystem
-- **Hooks Guide**: https://openfeature.dev/docs/reference/concepts/hooks
+- Specification: https://openfeature.dev/specification
+- Evaluation API: https://openfeature.dev/docs/reference/concepts/evaluation-api
+- Hooks: https://openfeature.dev/docs/reference/concepts/hooks
+- Events: https://openfeature.dev/docs/reference/concepts/events
+- React SDK: https://openfeature.dev/docs/reference/technologies/client/web/react
+- Ecosystem (providers): https://openfeature.dev/ecosystem
 
-## Related Commands
+## Related
 
-- `/configure:feature-flags` - Set up feature flag infrastructure
-- `/configure:sentry` - Error tracking (for feature flag rollback monitoring)
+- `go-feature-flag` — GOFF flag format, relay proxy, CLI
+- `/configure:feature-flags` — scaffold the stack in a project
