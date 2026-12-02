@@ -321,7 +321,9 @@
         "relates_to": [
           "ADR-0016"
         ],
-        "github_issues": [],
+        "github_issues": [
+          3580
+        ],
         "path": "docs/adrs/0018-health-usage-scope-from-session-telemetry.md",
         "status": "Accepted",
         "title": "ADR-0018: Usage-Telemetry Scope for `health-plugin`"
@@ -622,6 +624,9 @@
       ],
       "3554": [
         "ADR-0027"
+      ],
+      "3580": [
+        "ADR-0018"
       ]
     }
   }
