@@ -7,7 +7,7 @@ argument-hint: "[--check-only] [--skip-health] [--skip-migrations]"
 created: 2026-04-14
 modified: 2026-11-25
 compatibility: claude-code
-reviewed: 2026-11-25
+reviewed: 2026-12-02
 ---
 
 # /configure:repo
