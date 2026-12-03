@@ -192,4 +192,67 @@ out="$(run_probe "$bare_ci")"
 assert_ci_format false "$out" "project with no .github/workflows"
 rm -rf "$bare_ci"
 
+# -----------------------------------------------------------------------------
+# Case 11 (#3873): ruff format configured without [tool.ruff.format]
+# Ruff formats with no config at all, so a repo running `ruff format` in
+# pre-commit or CI, or carrying a root ruff.toml/.ruff.toml, has a formatter.
+# -----------------------------------------------------------------------------
+assert_ruff_configured() { # <proj> <label>
+  local out
+  out="$(bash "$check_script" --home-dir "$HOME" --project-dir "$1")"
+  grep -q "^RUFF_FORMAT=true$" <<<"$out" || fail "expected RUFF_FORMAT=true for $2:\n$out"
+  grep -q "^RECOMMENDATION=configured$" <<<"$out" || fail "expected RECOMMENDATION=configured for $2:\n$out"
+  grep -q "TYPE=no_formatter" <<<"$out" && fail "no_formatter reported for $2:\n$out"
+  pass "ruff format detected — $2"
+}
+proj="$(mktemp -d)"
+printf '[tool.ruff]\nline-length = 100\n' > "${proj}/pyproject.toml"
+printf 'repos:\n  - repo: https://github.com/astral-sh/ruff-pre-commit\n    hooks:\n      - id: ruff\n      - id: ruff-format\n' > "${proj}/.pre-commit-config.yaml"
+assert_ruff_configured "$proj" "[tool.ruff] + ruff-format pre-commit hook"
+rm -rf "$proj"
+
+proj="$(mktemp -d)"
+printf '[tool.ruff]\nline-length = 100\n' > "${proj}/pyproject.toml"
+mkdir -p "${proj}/.github/workflows"
+printf 'jobs:\n  fmt:\n    steps:\n      - run: uv run ruff format --check .\n' > "${proj}/.github/workflows/ci.yml"
+assert_ruff_configured "$proj" "[tool.ruff] + ruff format in CI"
+rm -rf "$proj"
+
+for cfg in ruff.toml .ruff.toml; do
+  proj="$(mktemp -d)"
+  printf 'line-length = 100\n\n[format]\nquote-style = "double"\n' > "${proj}/${cfg}"
+  assert_ruff_configured "$proj" "root ${cfg} with no pyproject.toml"
+  rm -rf "$proj"
+done
+
+# Ruff as a linter only (no format hook, no format command, no ruff.toml)
+# beside Black is still a migrate case, not "configured".
+proj="$(mktemp -d)"
+printf '[tool.ruff]\nline-length = 100\n\n[tool.black]\nline-length = 100\n' > "${proj}/pyproject.toml"
+printf 'repos:\n  - repo: https://github.com/astral-sh/ruff-pre-commit\n    hooks:\n      - id: ruff\n' > "${proj}/.pre-commit-config.yaml"
+out="$(bash "$check_script" --home-dir "$HOME" --project-dir "$proj")"
+grep -q "^RUFF_FORMAT=false$" <<<"$out" || fail "ruff lint hook alone must not count as ruff format:\n$out"
+grep -q "^RECOMMENDATION=migrate$" <<<"$out" || fail "expected migrate for ruff-lint + black:\n$out"
+pass "ruff lint hook alone is not ruff format"
+rm -rf "$proj"
+
+# -----------------------------------------------------------------------------
+# Case 12 (#3873): a root .clang-format is a configured C/C++ formatter
+# -----------------------------------------------------------------------------
+for cfg in .clang-format _clang-format; do
+  proj="$(mktemp -d)"
+  printf 'BasedOnStyle: LLVM\n' > "${proj}/${cfg}"
+  out="$(bash "$check_script" --home-dir "$HOME" --project-dir "$proj")"
+  grep -q "^CLANG_FORMAT=true$" <<<"$out" || fail "expected CLANG_FORMAT=true for ${cfg}:\n$out"
+  grep -q "^RECOMMENDATION=configured$" <<<"$out" || fail "expected configured for ${cfg}:\n$out"
+  pass "clang-format detected — ${cfg}"
+  rm -rf "$proj"
+done
+proj="$(mktemp -d)"
+mkdir -p "${proj}/.github/workflows"
+printf 'jobs:\n  fmt:\n    steps:\n      - run: clang-format --dry-run --Werror src/*.c\n' > "${proj}/.github/workflows/ci.yml"
+out="$(run_probe "$proj")"
+assert_ci_format true "$out" "clang-format in CI"
+rm -rf "$proj"
+
 echo "ALL TESTS PASSED"
