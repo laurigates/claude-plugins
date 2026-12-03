@@ -249,7 +249,8 @@ if (isImpl) {
   // bodies; this hold stops the rest from being opened as drafted.
   {
     const bodyDefect = { severity: 'minor', where: 'pr_body', problem: 'says 802 tests; the suite has 803', fix: 'update the count' }
-    const codeDefect = { severity: 'minor', where: 'a.js:1', problem: 'p', fix: 'f' }
+    // A file:line whose path contains pr-body is a code defect, not the body.
+    const codeDefect = { severity: 'minor', where: 'scripts/pr-body.sh:12', problem: 'p', fix: 'f' }
     const r = await run(units(['a', 'b', 'c']), (k, u) =>
       k === 'implement' ? fix(u, { pr_body: 'body' })
         : k === 'verify' ? (u === 'c' ? { ...verdict(u, 'pass'), new_defects: [bodyDefect] } : verdict(u, 'fix-needed'))
@@ -258,7 +259,7 @@ if (isImpl) {
         : k === 'finalise' ? { prs: [] } : undefined)
     check('re-verifier flags pr_body → HELD_PR_BODY', statuses(r).a === 'HELD_PR_BODY', statuses(r))
     check('first verifier flags pr_body on a PASS → HELD_PR_BODY', statuses(r).c === 'HELD_PR_BODY', statuses(r))
-    check('a non-body minor defect still lands', statuses(r).b === 'REPAIRED_PASS', statuses(r))
+    check('a non-body minor defect still lands, even on a path naming pr-body', statuses(r).b === 'REPAIRED_PASS', statuses(r))
     check('held units are not in finalisePlan', r.result.finalisePlan.map((p) => p.unit).join() === 'b', r.result.finalisePlan)
     check('finalise brief never sees a held unit', !/"unit": "(a|c)"/.test(r.sent.finalise?.prompt ?? ''), r.sent.finalise?.prompt)
     // Only held units: no finalise agent at all.

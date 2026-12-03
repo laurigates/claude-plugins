@@ -90,11 +90,41 @@ check_read() { # <label> <SKILL.md>
 check_read blueprint-init "$INIT_SKILL"
 check_read blueprint-upgrade "$UPGRADE_SKILL"
 
+# passes_plugin_version <file>: succeeds when the file passes --plugin-version,
+# either at the start of a line or anywhere in a register-generated-rules.sh
+# call block (its line through the first line without a trailing backslash), so
+# `--source-hash "$X" --plugin-version="$(jq …)"` on a continuation line counts.
+passes_plugin_version() {
+    grep -qE -- '(^[[:space:]]*|register-generated-rules\.sh.*[[:space:]])--plugin-version' "$1" && return 0
+    awk '
+        /register-generated-rules\.sh/ { inblk = 1 }
+        inblk && /--plugin-version/ { found = 1 }
+        inblk && !/\\[[:space:]]*$/ { inblk = 0 }
+        END { exit !found }
+    ' "$1"
+}
+
+# Control: the matcher must see a flag that does not start its line.
+ctl="$(mktemp)"
+trap 'rm -f "$ctl"' EXIT
+# shellcheck disable=SC2016,SC1003  # literal SKILL.md text, not expanded
+printf '%s\n' 'bash "${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh" \' \
+    '  --source "x" --plugin-version="$(jq -r .version p.json)" \' '  a.md' > "$ctl"
+passes_plugin_version "$ctl" \
+    && ok "control: a --plugin-version mid-line in a register call block is seen" \
+    || notok "control: the matcher missed --plugin-version mid-line in a register call block"
+# shellcheck disable=SC2016,SC1003  # literal SKILL.md text, not expanded
+printf '%s\n' 'bash "${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh" \' \
+    '  --source "x" a.md' 'other-tool --plugin-version 1' > "$ctl"
+passes_plugin_version "$ctl" \
+    && notok "control: a --plugin-version after the register call block ended was counted" \
+    || ok "control: the block ends at the first line without a trailing backslash"
+
 # blueprint-init used to pass --plugin-version "$(jq -r .version …)". A $(…) on
 # a bundled-script line voids the skill's pre-approved grant (#3640), so init
 # passes no --plugin-version and register-generated-rules.sh reads plugin.json
 # itself (pinned by case 8 of test-register-generated-rules.sh).
-grep -qE -- '(^[[:space:]]*|register-generated-rules\.sh.*[[:space:]])--plugin-version' "$INIT_SKILL" \
+passes_plugin_version "$INIT_SKILL" \
     && notok "B: blueprint-init passes --plugin-version (the script reads plugin.json itself)" \
     || ok "B: blueprint-init leaves --plugin-version to register-generated-rules.sh"
 
@@ -112,7 +142,7 @@ grep -qE "\"plugin_version\"[[:space:]]*:[[:space:]]*\"${SEMVER}\"" "$GENRULES_S
 grep -q 'register-generated-rules\.sh' "$GENRULES_SKILL" \
     && ok "C: blueprint-generate-rules SKILL.md still calls register-generated-rules.sh" \
     || notok "C: blueprint-generate-rules SKILL.md no longer calls register-generated-rules.sh (update this test)"
-grep -qE -- '(^[[:space:]]*|register-generated-rules\.sh.*[[:space:]])--plugin-version' "$GENRULES_SKILL" \
+passes_plugin_version "$GENRULES_SKILL" \
     && notok "C: blueprint-generate-rules passes --plugin-version (the script reads plugin.json itself)" \
     || ok "C: blueprint-generate-rules leaves --plugin-version to register-generated-rules.sh"
 

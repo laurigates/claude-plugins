@@ -382,8 +382,8 @@ OUT=$(run5 --session-id "$SID7")
 check "G no results stays OK" "$OUT" "STATUS=OK"
 check "G no results count" "$OUT" "WORKFLOW_RESULT_COUNT=0"
 check_absent "G no reason on OK" "$OUT" "REASON="
-# A journal for a result runId is a recognised layout even when the scripts dir
-# has moved: no run script is found, yet the session stays OK.
+# A journal for a result runId with no run script is half a layout: a release
+# that moved only the scripts dir would otherwise read as RUN_COUNT=0 OK.
 SID8="88888888-8888-8888-8888-888888888888"
 { tu g3 '{"name":"j"}'; tr_ g3 wf_9999cccc-003 j; } > "$SL5/$SID8.jsonl"
 mkdir -p "$SL5/$SID8/subagents/workflows/wf_9999cccc-003"
@@ -391,8 +391,14 @@ printf '{"type":"launched"}\n' > "$SL5/$SID8/subagents/workflows/wf_9999cccc-003
 OUT=$(run5 --session-id "$SID8")
 check "G journal only: no runs found" "$OUT" "RUN_COUNT=0"
 check "G journal only: result count" "$OUT" "WORKFLOW_RESULT_COUNT=1"
-check "G journal only stays OK" "$OUT" "STATUS=OK"
-check_absent "G journal only has no reason" "$OUT" "REASON="
+check "G journal only warns" "$OUT" "STATUS=WARN"
+check "G journal only issue count" "$OUT" "ISSUE_COUNT=1"
+REASON=$(value_of "$OUT" REASON)
+case "$REASON" in
+  layout_unrecognized:*journal*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: G journal only reason names the found journal (got: ${REASON:-none})" ;;
+esac
+if [ "${#REASON}" -le 200 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: G journal only reason over 200 chars"; fi
 # A run script under workflows/scripts/ is a recognised layout even when no
 # result runId has a journal: the run_count guard keeps this session OK.
 SID9="99999999-9999-9999-9999-999999999999"

@@ -81,7 +81,7 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 |---|---|---|
 | `PASS` | verifier passed it first time | yes |
 | `REPAIRED_PASS` | one repair, then a fresh re-verify passed it | yes |
-| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` names the PR body; fix the body, then land by hand | no |
+| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` starts with the PR body (`pr_body`, `PR body`, `PR description`; a file:line whose path contains pr-body does not count); fix the body, then land by hand | no |
 | `FIX_NEEDED` | still failing after the allowed rounds; feed it to `repair-round` | no |
 | `REJECTED` | verifier judged the approach wrong; a human decides | no |
 | `UNVERIFIED` | the verifier returned nothing | no |
@@ -99,6 +99,9 @@ The repair brief passes in the author's `pr_body`, drafted before any verifier r
 rewritten for the repaired branch; the rewrite replaces it. A verifier reports a body claim the
 branch contradicts with `where: "pr_body"`, which holds the unit (`HELD_PR_BODY`). Observed
 2026-11-11: two repaired units' bodies kept pre-repair test counts (#3650).
+In `repair-round` the value passed in is the first fixer's `pr_body`, which its brief never asks
+for, and finalise appends the rewrite to the existing PR as `pr_body_note`, so treat it as a note
+to append, not a whole PR body; `repair-round` does not hold a unit over it.
 
 Each row carries the author's report (`fix`, including `followups` and
 `decisions_for_user`) and every verdict, so a re-dispatch starts from the state

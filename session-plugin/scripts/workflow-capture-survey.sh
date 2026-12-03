@@ -38,8 +38,8 @@
 #   Workflow tool_use input keys: script | scriptPath | name, resumeFromRunId, args
 #   Workflow toolUseResult keys:  runId, scriptPath, workflowName, transcriptDir,
 #     status (the launch status, e.g. async_launched, not the run's outcome)
-# When the transcript holds Workflow results but no run script and no journal
-# sits at these paths, session mode reports STATUS=WARN with
+# When the transcript holds Workflow results but no run script sits at these
+# paths (whether or not a journal does), session mode reports STATUS=WARN with
 # REASON=layout_unrecognized: a moved layout must not read as RUN_COUNT=0 OK.
 set -uo pipefail
 
@@ -510,10 +510,10 @@ session_mode() {
   [ -n "$run_rows" ] && run_count=$(wc -l <<<"$run_rows")
   run_count=$((run_count + 0))
 
-  # Layout check (#3683): the transcript recorded Workflow results, yet neither
-  # a persisted script nor a journal sits where the layout above puts them. A
-  # release that moved those paths would otherwise read as a session that ran
-  # no Workflow. Needs jq, like the transcript join it reuses.
+  # Layout check (#3683): the transcript recorded Workflow results, yet no
+  # persisted script sits where the layout above puts it. A release that moved
+  # those paths (all of them, or only the scripts dir) would otherwise read as a
+  # session that ran no Workflow. Needs jq, like the transcript join it reuses.
   local result_ids result_count=0 layout_reason="" rid_chk journal_found=false
   result_ids=$(cut -f1 <<<"$calls_by_run" | sed '/^$/d' | sort -u)
   [ -n "$result_ids" ] && result_count=$(wc -l <<<"$result_ids")
@@ -524,6 +524,9 @@ session_mode() {
     done <<<"$result_ids"
     if [ "$journal_found" = false ]; then
       layout_reason="layout_unrecognized: ${result_count} Workflow result(s) in the transcript, but no run script under workflows/scripts/ and no journal under subagents/workflows/<runId>/"
+    else
+      # Journals without scripts: a release that moved only the scripts dir.
+      layout_reason="layout_unrecognized: ${result_count} Workflow result(s) and a journal under subagents/workflows/<runId>/, but no run script under workflows/scripts/"
     fi
   fi
 
