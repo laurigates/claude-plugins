@@ -11,6 +11,8 @@
 #      must not also lose last month's findings)
 #   D  --clean closes earlier reports with no current report (clean sweep)
 #   E  a gh failure exits 1; usage errors exit 2
+#   F  a current report the first lists miss (created a moment earlier) is
+#      found on a retry; C's missing report is re-queried the full count
 #
 # A stub `gh` on PATH replays a fixture issue list and records every call.
 set -uo pipefail
@@ -47,7 +49,14 @@ cat > "$tmp/bin/gh" <<'STUB'
 printf '%s\n' "$*" >> "$GH_STUB_ARGS"
 if [ "${1:-}" = "issue" ] && [ "${2:-}" = "list" ]; then
   if [ "${GH_STUB_RC:-0}" != "0" ]; then echo "stub: HTTP 502" >&2; exit "$GH_STUB_RC"; fi
-  printf '%s\n' "$GH_STUB_JSON"
+  # GH_STUB_STALE_CALLS: answer that many lists with GH_STUB_STALE_JSON first,
+  # the way a list issued right after `gh issue create` can miss the new issue.
+  n=$(( $(grep -c '^issue list' "$GH_STUB_ARGS") ))
+  if [ "$n" -le "${GH_STUB_STALE_CALLS:-0}" ]; then
+    printf '%s\n' "$GH_STUB_STALE_JSON"
+  else
+    printf '%s\n' "$GH_STUB_JSON"
+  fi
   exit 0
 fi
 if [ "${1:-}" = "issue" ] && [ "${2:-}" = "close" ]; then exit 0; fi
@@ -67,7 +76,7 @@ run() { # <json> [args...] -- sets OUT, RC, ARGS
   local json="$1"; shift
   : > "$tmp/args"
   OUT="$(PATH="$tmp/bin:$PATH" GH_STUB_JSON="$json" GH_STUB_ARGS="$tmp/args" \
-    GITHUB_REPOSITORY="o/r" bash "$closer" "$@" 2>&1)"
+    CLOSE_SUPERSEDED_DELAY=0 GITHUB_REPOSITORY="o/r" bash "$closer" "$@" 2>&1)"
   RC=$?
   ARGS="$(<"$tmp/args")"
 }
@@ -95,6 +104,7 @@ run "[$PREV,$ROUTED]" --label agentic-audit --title-prefix "$PREFIX" \
 assert "C exits 1 when the current report is missing" "$(is_rc 1)"
 assert "C closes nothing" "$(lacks "$ARGS" '^issue close')"
 assert "C says the current report is missing" "$(contains "$OUT" 'no open issue titled')"
+assert "C re-queried 5 times before giving up" "$([ "$(grep -c '^issue list' <<<"$ARGS")" -eq 5 ] && echo true || echo false)"
 
 # --- D: --clean closes earlier reports without a current one -----------------
 run "[$PREV,$ROUTED]" --label agentic-audit --title-prefix "$PREFIX" \
@@ -107,6 +117,19 @@ run "[$ROUTED]" --label agentic-audit --title-prefix "$PREFIX" \
   --current-title 'Monthly Agentic Quality Audit: 2026-11' --clean
 assert "D nothing to close exits 0" "$(is_rc 0)"
 assert "D nothing to close reports CLOSED=" "$(contains "$OUT" '^CLOSED=$')"
+
+# --- F: the first lists miss the just-created current report -----------------
+GH_STUB_STALE_CALLS=2 GH_STUB_STALE_JSON="[$PREV,$ROUTED]" \
+  run "[$PREV,$CUR,$ROUTED]" --label agentic-audit --title-prefix "$PREFIX" \
+  --current-title 'Monthly Agentic Quality Audit: 2026-11'
+assert "F exits 0 once the current report is listed" "$(is_rc 0)"
+assert "F listed three times" "$([ "$(grep -c '^issue list' <<<"$ARGS")" -eq 3 ] && echo true || echo false)"
+assert "F closes the earlier report" "$(contains "$ARGS" '^issue close 3200 ')"
+assert "F reports CURRENT=3400" "$(contains "$OUT" '^CURRENT=3400$')"
+GH_STUB_STALE_CALLS=5 GH_STUB_STALE_JSON="[$PREV,$ROUTED]" \
+  run "[$PREV,$ROUTED]" --label agentic-audit --title-prefix "$PREFIX" \
+  --current-title 'Monthly Agentic Quality Audit: 2026-11' --clean
+assert "F --clean does not retry" "$([ "$(grep -c '^issue list' <<<"$ARGS")" -eq 1 ] && echo true || echo false)"
 
 # --- E: failures -------------------------------------------------------------
 : > "$tmp/args"
