@@ -24,8 +24,9 @@ reports an issue with no type label.
 `session-feedback` issues as friction hypotheses and `positive-feedback` issues
 as stability markers, in two separate queries. A positive finding therefore
 carries `positive-feedback` alone; it does not need `session-feedback` to be
-read. A positive issue filed with no label (`$SKIP_SESSION_LABELS=true`) is
-invisible to that agent until the label is added.
+read. A positive issue filed with no label (`$SKIP_SESSION_LABELS=true` in a
+repo without `positive-feedback`) is invisible to that agent until the label is
+added.
 
 **After filing, a positive issue closes on its own.** The next weekly
 `friction-learner` run cites it in its PR's `## Fast-loop signal` section, then

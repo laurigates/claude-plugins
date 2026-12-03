@@ -69,6 +69,12 @@ COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT" 2>/dev/null || true)
 
 if [ -z "$COMMAND" ]; then exit 0; fi
 
+# Cheap text pre-filter: no `|`, or no tofu/terraform/wrapper word anywhere,
+# means nothing can match. The node-containment pass below is quadratic in the
+# number of command nodes, so a long unrelated script must not pay for it.
+case $COMMAND in *'|'*) ;; *) exit 0 ;; esac
+if ! [[ $COMMAND =~ tofu|terraform|terragrunt|just|make|mise|task ]]; then exit 0; fi
+
 ASTGREP=""
 if [ "${CLAUDE_HOOKS_TERRAFORM_LOCK_PIPE_NO_ASTGREP:-}" != "1" ]; then
     if command -v ast-grep >/dev/null 2>&1; then
@@ -221,9 +227,21 @@ tokenize() {
 # tofu/terraform subcommand. Returns 1 otherwise.
 LOCK_PROG=""
 LOCK_SUB=""
+#
+# The program must be in command position: argv[0] after any NAME=value
+# assignments, or any later word when argv[0] is a prefix runner (timeout, env,
+# sudo, …), whose own options and values come first. So `echo tofu plan` and
+# `find terraform -name plan` are data.
+PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset "
 lock_op() {
-    local n=${#TOK_VAL[@]} i j k prog sub
-    for ((i = 0; i < n; i++)); do
+    local n=${#TOK_VAL[@]} i j k prog sub first=0 runner=0
+    while [ "$first" -lt "$n" ] && [[ ${TOK_VAL[first]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
+        first=$((first + 1))
+    done
+    [ "$first" -lt "$n" ] || return 1
+    case $PREFIX_RUNNERS in *" ${TOK_VAL[first]##*/} "*) runner=1 ;; esac
+    for ((i = first; i < n; i++)); do
+        [ "$i" -eq "$first" ] || [ "$runner" = 1 ] || break
         prog=${TOK_VAL[i]##*/}
         if [ "$prog" != "tofu" ] && [ "$prog" != "terraform" ]; then continue; fi
         # Skip global options (-chdir=…).
@@ -318,7 +336,9 @@ early_reader() {
             for ((k = 1; k < n; k++)); do
                 a=${TOK_VAL[k]}
                 case $a in
-                    -e | --expression=* | -n | --quiet | --silent | -E | -r) continue ;;
+                    -e | -n | --quiet | --silent | -E | -r) continue ;;
+                    # The value is the script: check it like any other operand.
+                    --expression=*) a=${a#--expression=} ;;
                 esac
                 if [[ $a =~ (^|[0-9$/;{}[:space:]])[qQ][0-9]*[[:space:]]*(;|\}|$) ]]; then
                     READER="sed …q"
@@ -340,14 +360,20 @@ gap_is_pipe() {
     if [[ $g =~ (^|[[:space:]])(1?>>?|&>>?|>\|)[[:space:]]*[^[:space:]\&|] ]]; then
         return 1
     fi
+    # stdout duplicated onto another fd (1>&2, >&2): it never enters the pipe.
+    if [[ $g =~ (^|[[:space:]])1?\>\&[02-9] ]]; then
+        return 1
+    fi
     # Drop fd duplications (2>&1, >&2) and redirections of other fds.
     g=$(sed -E \
+        -e 's/(^|[[:space:]])#.*$//' \
         -e 's/[0-9]*[<>]&[0-9]+-?//g' \
         -e 's/[0-9]+>>?[[:space:]]*[^[:space:]|;&<>]+//g' \
         -e 's/[0-9]*<[[:space:]]*[^[:space:]|;&<>]+//g' <<<"$g")
     g=${g//$'\n'/;}
     g=${g//[[:space:]]/}
-    [[ $g =~ ^(\;*(\)|\}|done|fi|esac))*\|\&?$ ]]
+    # Trailing `;` is a newline after the pipe (`|` then an indented next line).
+    [[ $g =~ ^(\;*(\)|\}|done|fi|esac))*\|\&?\;*$ ]]
 }
 
 block() {
