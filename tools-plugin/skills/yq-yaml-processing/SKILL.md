@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-08-15
+modified: 2026-12-03
 reviewed: 2025-12-16
 name: yq-yaml-processing
 description: "yq YAML processing: query, filter, transform YAML. Use when parsing configs, modifying Kubernetes manifests or GitHub Actions workflows, or transforming YAML."

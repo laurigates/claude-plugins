@@ -1,9 +1,10 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-08-07
 allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/code-lint/scripts/detect-and-fix.sh *), Bash(find *), Bash(uv run ruff check *), Bash(uv run ruff format *), Bash(npx eslint *), Bash(npx prettier *), Bash(npx tsc *), Bash(cargo clippy *), Bash(cargo fmt *), Bash(cargo check *), Bash(go vet *), Bash(gofmt *), Bash(pre-commit run *), Bash(npm run lint *), Bash(just lint *), Read, SlashCommand
 model: sonnet
+effort: medium
 args: "[path] [--fix] [--format]"
 argument-hint: "[path] [--fix] [--format]"
 description: Run the project's linters and formatters — auto-detects ruff/eslint/clippy/gofmt. Use when linting code, auto-fixing lint errors, or checking formatting.

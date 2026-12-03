@@ -1,6 +1,6 @@
 ---
 created: 2026-05-29
-modified: 2026-05-29
+modified: 2026-12-03
 reviewed: 2026-05-29
 name: odiff-image-diffing
 description: "odiff pixel-by-pixel image diffing. Use when comparing screenshots, detecting visual regressions, diffing before/after PNGs, asserting golden images."
