@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-04-29
 description: "Load testing: k6, Artillery, Locust. Use when setting up load tests, auditing smoke/stress/spike/soak coverage, or adding CI performance regression detection."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(k6 *), Bash(bun add *), AskUserQuestion, TodoWrite
@@ -32,7 +32,6 @@ Check and configure load and performance testing infrastructure for stress testi
 - Locust files: !`find . -maxdepth 2 -name 'locustfile.py'`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' \)`
 - CI workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*load*' -o -name '*perf*'`
-- k6 binary: !`k6 version`
 
 ## Parameters
 
@@ -56,7 +55,10 @@ Execute this load testing configuration check:
 
 ### Step 1: Detect existing load testing infrastructure
 
-Read the values in [Context](#context) and identify:
+Read the values in [Context](#context), then run `k6 version` with the Bash
+tool. k6 is optional: a non-zero exit or `command not found` means it is not
+installed, so record that and continue (it is not probed in Context because a
+missing binary there aborts the skill before it can report anything). Identify:
 
 | Indicator | Component | Status |
 |-----------|-----------|--------|

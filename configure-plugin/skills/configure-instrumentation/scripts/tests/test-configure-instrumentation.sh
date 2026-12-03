@@ -3,7 +3,8 @@
 # Fixtures prove: a project with the OTel SDK + init file recommends
 # "configured"; a bare project recommends "setup" (WARN); a Sentry-only or
 # logger-only project recommends "partial" with the no_otel_sdk issue; a
-# Python OTel project is detected through pyproject.toml.
+# Python OTel project is detected through pyproject.toml; a Python stdlib
+# logging.Formatter subclass that emits JSON counts as a structured logger (#3873).
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -83,5 +84,44 @@ grep -q "^STRUCTURED_LOGGER=python$" <<<"$out4" || fail "expected STRUCTURED_LOG
 grep -q "^RECOMMENDATION=configured$" <<<"$out4" || fail "expected RECOMMENDATION=configured for python fixture:\n$out4"
 pass "python OTel project detected via pyproject.toml"
 rm -rf "$py_proj"
+
+# -----------------------------------------------------------------------------
+# Case 5 (#3873): Python stdlib logging with a JSON Formatter subclass, or
+# python-json-logger, is a structured logger; a plain Formatter subclass is not
+# -----------------------------------------------------------------------------
+dj_proj="$(mktemp -d)"
+[ -n "$dj_proj" ] || fail "mktemp -d returned empty"
+mkdir -p "${dj_proj}/app/core" "${dj_proj}/.venv/lib"
+printf '[project]\ndependencies = ["django>=5.0", "gunicorn"]\n' > "${dj_proj}/pyproject.toml"
+cat > "${dj_proj}/app/core/logs.py" <<'PY'
+import json
+import logging
+
+
+class CloudLoggingFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps({"severity": record.levelname, "message": record.getMessage()})
+PY
+out5="$(bash "$check_script" --home-dir "$HOME" --project-dir "$dj_proj")"
+grep -q "^STRUCTURED_LOGGER=python$" <<<"$out5" || fail "expected STRUCTURED_LOGGER=python for a JSON Formatter subclass:\n$out5"
+grep -q "^STRUCTURED_LOGGER_FILE=app/core/logs.py$" <<<"$out5" || fail "expected STRUCTURED_LOGGER_FILE naming the formatter:\n$out5"
+grep -q "TYPE=no_structured_logger" <<<"$out5" && fail "no_structured_logger reported for a JSON Formatter subclass:\n$out5"
+
+printf 'import logging\n\nclass Plain(logging.Formatter):\n    pass\n' > "${dj_proj}/app/core/logs.py"
+cat > "${dj_proj}/.venv/lib/vendored.py" <<'PY'
+import json, logging
+class VendoredJson(logging.Formatter):
+    def format(self, record):
+        return json.dumps({})
+PY
+out5b="$(bash "$check_script" --home-dir "$HOME" --project-dir "$dj_proj")"
+grep -q "^STRUCTURED_LOGGER=false$" <<<"$out5b" || fail "a non-JSON Formatter (or one under .venv) must not count:\n$out5b"
+
+rm -f "${dj_proj}/app/core/logs.py"
+printf '[project]\ndependencies = ["django>=5.0", "python-json-logger>=3.0"]\n' > "${dj_proj}/pyproject.toml"
+out5c="$(bash "$check_script" --home-dir "$HOME" --project-dir "$dj_proj")"
+grep -q "^STRUCTURED_LOGGER=python$" <<<"$out5c" || fail "expected STRUCTURED_LOGGER=python for python-json-logger:\n$out5c"
+pass "python stdlib JSON formatter and python-json-logger are structured loggers"
+rm -rf "$dj_proj"
 
 echo "ALL TESTS PASSED"

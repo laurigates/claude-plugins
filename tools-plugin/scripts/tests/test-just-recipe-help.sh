@@ -40,6 +40,8 @@
 #      it runs (V); a recipe running a .sh gets no argparse --help hint (W)
 #   Y. an async def's and a keyword-only parameter are forgotten, and a
 #      helper's parameter stops being UNTRACED when the helper ends
+#   Z. a single-quoted [doc('...')] counts as a summary, as it does for just
+#      (#3873)
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -812,6 +814,37 @@ assert "Y: the helper's own flag is marked UNTRACED" \
   "$(eq "$(flags_in "$out" "UNTRACED  flags added through \`parser\`")" "--helper-flag")"
 assert "Y: a flag added after the helper is not reported as its parameter's" \
   "$(eq "$(flags_in "$out" "FLAGS  (")" "--top")"
+
+# ------------------- Z: a single-quoted [doc('...')] is a summary (#3873)
+# just accepts either quote style; the audit read only `[doc("...")]`, so a
+# single-quoted summary was reported as missing and the comment block's last
+# line was judged instead.
+mkdir -p "$tmp/sq"
+cat >"$tmp/sq/justfile" <<'JUSTFILE'
+# Render the thing.
+#   just single --flag
+[doc('Render the thing with single quotes.')]
+single:
+    @echo hi
+
+# Render the thing.
+#   just double --flag
+[doc("Render the thing with double quotes.")]
+double:
+    @echo hi
+JUSTFILE
+sq_out="$(cd "$tmp/sq" && python3 "$helper" --audit 2>&1)"
+rc_sq=$?
+assert "Z: single- and double-quoted [doc()] both count as a summary" \
+  "$(contains "$sq_out" "0 with an unusable description")"
+assert "Z: and the audit exits 0" "$([ "$rc_sq" = "0" ] && echo true || echo false)"
+sq_show="$(cd "$tmp/sq" && python3 "$helper" single 2>&1)"
+assert "Z: the single-quoted text is shown without its quotes" \
+  "$(contains "$sq_show" "    Render the thing with single quotes.")"
+if command -v just >/dev/null 2>&1; then
+  assert "Z: control: just itself lists the single-quoted summary" \
+    "$(contains "$(cd "$tmp/sq" && just --list 2>&1)" "Render the thing with single quotes.")"
+fi
 
 # ---------------------------------------------------------------- summary
 echo "PASSED=$pass_count FAILED=$fail_count"
