@@ -22,7 +22,8 @@
 # for any `bash <script>` command, so a deleted hook script was never reported
 # (case 12). ~/.claude/settings.local.json was read for every project, though it
 # is local scope for the home directory only (case 13). Cases 11-14 fail against
-# that version. Run any case set against any copy with
+# that version. Case 15 (#3581): the repository-root settings.local.json was
+# missed for a subdirectory or a linked worktree. Run any case set against any copy with
 #   CHECK_HOOKS_SCRIPT=/path/to/check-hooks.sh bash test-check-hooks.sh
 #
 # Hermetic: every run gets scratch --home-dir/--project-dir; the real HOME is
@@ -354,5 +355,29 @@ out_unres="$(run_check)"
 assert_has "unresolved count" "^PLUGINS_UNRESOLVED=2$" "$out_unres"
 assert_has "nothing enabled" "^PLUGINS_ENABLED=0$" "$out_unres"
 pass "an enabled key with no install for this project counts as unresolved"
+
+# -----------------------------------------------------------------------------
+# Case 15: settings.local.json at the repository root (issue #3581)
+# -----------------------------------------------------------------------------
+# Since 2.1.211 Claude Code saves local rules at the repository root, the main
+# checkout's root for a worktree. A --project-dir in a subdirectory or a linked
+# worktree used to read only <project>/.claude/settings.local.json and miss it.
+reset_sandbox
+repo="${scratch}/repo"
+rm -rf "$repo" "${scratch}/repo-wt"
+mkdir -p "${repo}/.claude" "${repo}/sub/.claude"
+git -C "$repo" init -q 2>/dev/null || fail "git init failed"
+git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init \
+  || fail "git commit failed"
+git -C "$repo" worktree add -q "${scratch}/repo-wt" 2>/dev/null || fail "git worktree add failed"
+printf '%s' '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"true"}]}]}}' \
+  > "${repo}/.claude/settings.local.json"
+out_sub="$(bash "$check_script" --home-dir "$home_dir" --project-dir "${repo}/sub")"
+assert_has "root local read from a subdirectory" "^SETTINGS_HOOK_COUNT=1$" "$out_sub"
+out_wt="$(bash "$check_script" --home-dir "$home_dir" --project-dir "${scratch}/repo-wt")"
+assert_has "main-checkout local read from a worktree" "^SETTINGS_HOOK_COUNT=1$" "$out_wt"
+out_root="$(bash "$check_script" --home-dir "$home_dir" --project-dir "$repo")"
+assert_has "root local counted once at the root" "^SETTINGS_HOOK_COUNT=1$" "$out_root"
+pass "settings.local.json at the repository root counts for a subdirectory and a worktree"
 
 echo "ALL TESTS PASSED"

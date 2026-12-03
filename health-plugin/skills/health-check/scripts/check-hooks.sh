@@ -2,7 +2,8 @@
 # shellcheck disable=SC2016  # literal ${CLAUDE_*} patterns and jq programs are single-quoted on purpose
 # Check Hooks Configuration
 # Inventories every hook Claude Code loads for this project and validates it:
-#   - settings hooks: user, project and local settings files
+#   - settings hooks: user, project and local settings files (local includes
+#     the repository root's settings.local.json, lib/local-settings.sh)
 #   - plugin hooks: each installed plugin that is enabled here (enabledPlugins,
 #     or its manifest defaultEnabled when no scope sets it), read from the one
 #     install of it that loads here (installed_plugins.json), via its default
@@ -255,11 +256,17 @@ scan_hooks_file() {
 # Code reads it only in a session started in the home directory itself
 # (https://code.claude.com/docs/en/permissions, "When your local settings file
 # needs trust"). With --project-dir == --home-dir it is the project local file.
+# The local scope also includes settings.local.json at the repository root
+# (lib/local-settings.sh, #3581), for a subdirectory or a linked worktree.
+# shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
+source "$(dirname "${BASH_SOURCE[0]}")/lib/local-settings.sh"
 settings_files=(
   "${home_dir}/.claude/settings.json"
   "${project_dir}/.claude/settings.json"
-  "${project_dir}/.claude/settings.local.json"
 )
+while IFS= read -r local_file; do
+  settings_files+=("$local_file")
+done < <(local_settings_files "$project_dir")
 
 for settings_file in "${settings_files[@]}"; do
   [ -f "$settings_file" ] || continue
@@ -277,11 +284,7 @@ done
 # `defaultEnabled: false` (settings reference § enabledPlugins: a plugin with no
 # entry falls back to its defaultEnabled value, default true). This is the same
 # rule check-usage.sh applies, so both report the same PLUGINS_ENABLED.
-enabled_sources=(
-  "${home_dir}/.claude/settings.json"
-  "${project_dir}/.claude/settings.json"
-  "${project_dir}/.claude/settings.local.json"
-)
+enabled_sources=("${settings_files[@]}")
 enabled_objects=""
 for settings_file in "${enabled_sources[@]}"; do
   [ -f "$settings_file" ] || continue
