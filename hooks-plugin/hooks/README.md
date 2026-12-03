@@ -584,7 +584,7 @@ all-zero findings report never reads as an argument against its own block.
 | `rm -r`/`-rf`/`-fr`/`--recursive` on a repo **root** with no remote (tier 1a) | **Blocked** (exit 2) |
 | Same, on a repo whose remote has never been pushed to — no `refs/remotes` (tier 1b) | **Blocked** (exit 2) |
 | Same, on a plain directory that *holds* repos (scanned to depth 3, capped at 20 hits) | **Blocked** per offending repo |
-| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2) | `permissionDecision: "ask"` — **opt-in**, off by default |
+| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2); unpushed counts commits on HEAD or any local branch that no remote-tracking ref reaches, including branches whose upstream is gone (#3801) | `permissionDecision: "ask"` — **opt-in**, off by default. By default such a repo passes once any `refs/remotes` entry exists |
 
 The operand must be a repo **root**: the hook compares
 `git rev-parse --absolute-git-dir` against `<dir>/.git` (or `<dir>` for a bare
