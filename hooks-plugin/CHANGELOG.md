@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.23.3](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.2...hooks-plugin-v2.23.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** count gone-upstream branch commits in repo-deletion tier 2 ([ad43fad](https://github.com/laurigates/claude-plugins/commit/ad43fad8948b60f8c3db077c221e8a758de23aaa)), closes [#3801](https://github.com/laurigates/claude-plugins/issues/3801)
+* **hooks-plugin:** keep quoted separators inside the secret-print span ([6f2e275](https://github.com/laurigates/claude-plugins/commit/6f2e2755c902ae6bfd27dba19e99faa55000d491)), closes [#3939](https://github.com/laurigates/claude-plugins/issues/3939)
+* **hooks-plugin:** let git-chain allow chains made only of git add ([7916b25](https://github.com/laurigates/claude-plugins/commit/7916b2515dc86d089aea273c8dca80a37791979c)), closes [#3042](https://github.com/laurigates/claude-plugins/issues/3042)
+
 ## [2.23.2](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.1...hooks-plugin-v2.23.2) (2026-12-02)
 
 

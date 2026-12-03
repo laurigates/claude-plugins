@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.47.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.3...configure-plugin-v1.47.0) (2026-12-03)
+
+
+### Features
+
+* **configure-plugin:** launch the policy pal entry through fnox instead of ${VAR} keys ([b6c0298](https://github.com/laurigates/claude-plugins/commit/b6c0298a82511a29f9881ab5d923ddc6841b7003)), closes [#3797](https://github.com/laurigates/claude-plugins/issues/3797)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct four detector and loader false results seen on a Django repo ([f97f0c9](https://github.com/laurigates/claude-plugins/commit/f97f0c9b2775220e7d56ec6abad227c8347b1093)), closes [#3873](https://github.com/laurigates/claude-plugins/issues/3873)
+
 ## [1.46.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.2...configure-plugin-v1.46.3) (2026-12-02)
 
 
