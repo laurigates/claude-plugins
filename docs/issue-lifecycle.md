@@ -31,7 +31,7 @@ extra candidates.
 | `golden-set-eval` | [`golden-set-evaluation.yml`](../.github/workflows/golden-set-evaluation.yml) (monthly) | Lauri | Superseded by the next month's sweep | As above |
 | `workflow-model-audit` | [`workflow-model-audit.yml`](../.github/workflows/workflow-model-audit.yml) (monthly) | Lauri | Superseded by the next month's audit | As above |
 | `stranded-work` | [`stranded-work-audit.yml`](../.github/workflows/stranded-work-audit.yml) (weekly) | Lauri | Every listed branch has been landed, deleted, or kept on purpose | By hand once processed. The audit files no new report while this one is open |
-| `drift:fleet` | [`fleet-drift-audit.yml`](../.github/workflows/fleet-drift-audit.yml) (weekly) | Lauri | Every listed divergence has been fixed or accepted as intended | By hand once processed. The audit files no new report while this one is open |
+| `drift:fleet` | [`fleet-drift-audit.yml`](../.github/workflows/fleet-drift-audit.yml) (weekly) | Lauri | Every listed divergence has been fixed or accepted as intended, or the report is superseded by next week's | The generator closes it when next week's report opens; the audit re-detects, so that report carries forward what is still open. A next run that finds nothing closes it too. Under close-by-hand, #2852 (2026-09-28) blocked every run for over two months |
 | `changelog-review` | [`changelog-review.yml`](../.github/workflows/changelog-review.yml), body written by `laurigates/.github` `reusable-changelog-review.yml` | Lauri | Every listed action has been applied, filed or dismissed | By hand once processed |
 | `drift:config` | [`config-drift-audit.yml`](../.github/workflows/config-drift-audit.yml) (twice weekly) | Lauri reads each run's comment | Each finding is fixed or waived (`health-plugin/README.md`) | Never: it is a rolling issue. If it is closed, the next run with findings opens a new one |
 | `fleet-drift`, `config-drift` | The same audits, before 2026-11-28 | As the `drift:` rows above | As above | Still exempt so reports filed under the old names are not grouped. `fleet-drift` stays a routing label for related work; the audits read only `drift:<surface>` |
@@ -69,9 +69,9 @@ from the report, so it does not depend on being carried forward.
 
 ## Open questions
 
-- The weekly reports (`stranded-work`, `drift:fleet`, `changelog-review`) keep
-  the close-by-hand rule. Whether the supersede rule also applies to them is
-  not decided.
+- The weekly reports `stranded-work` and `changelog-review` keep the
+  close-by-hand rule. Whether the supersede rule also applies to them is not
+  decided. `drift:fleet` moved to supersede on 2026-12-03.
 - The `changelog-review` body is written in `laurigates/.github`, so its
   `## Processing` section has to be added there; this repository cannot change
   it.
