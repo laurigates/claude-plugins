@@ -291,6 +291,8 @@ When plugins declare dependencies on one another, the harness enforces the graph
 
 This prevents the previous "I disabled a base plugin and now its dependents fail mysteriously" footgun.
 
+**`optionalDependencies` (2.1.331+)** sits beside `dependencies` in the manifest: the plugins it lists install with the plugin that lists them, but can be disabled or uninstalled on their own, so the enforcement above does not apply to them. Use it for a companion plugin a skill works better with but does not need.
+
 `claude plugin update`, `/plugin` "Update now" and background auto-update install dependencies that a new version adds (2.1.319); before that, a release adding a dependency left it uninstalled on upgrade. Auto-updates no longer re-download per worktree or folder (2.1.321).
 
 ### Marketplace and Validate Changes (2.1.317–2.1.321)
@@ -302,6 +304,9 @@ This prevents the previous "I disabled a base plugin and now its dependents fail
 - `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321), nor do those in `--plugin-dir` plugins from a session started above them (2.1.325); see `skill-development.md` § Nested `.claude/skills` Directories.
 
 ### Install, Validate and Bundle Changes (2.1.323+)
+
+- **Managed `extraKnownMarketplaces` auto-update by default** on or after 2026-11-30 (announced in 2.1.331); opt an entry out with `"autoUpdate": false`. The repo baseline already writes `autoUpdate: true` into project settings (`configure-plugin:configure-claude-plugins`, `references/settings-json.md`).
+- An interrupted plugin update no longer leaves a partial folder that loads with components missing (2.1.331), and `temp_*` folders no longer pile up in `~/.claude/plugins/cache` (2.1.332). The "not cached" error points to `/reload-plugins` (2.1.332), and `claude plugin install`/`marketplace add` no longer hang when managed settings need an approval that cannot be asked for (2.1.331).
 
 - **Malformed display fields no longer block loading (2.1.326):** an enabled plugin whose `plugin.json` has a malformed display field (`author`, `homepage`) now loads, hooks and MCP servers included, and `/plugin` and `claude plugin list` name the ignored field. A broken `author` therefore no longer fails loudly at load; `scripts/plugin-compliance-check.sh` (its `author.name` predicate) is what keeps `author` well formed here.
 

@@ -198,6 +198,9 @@ done
 | A token ends up in shell history from `claude mcp add-json` | Since 2.1.327, `claude mcp add-json <name> -` reads the server JSON from stdin. Not available inside a session |
 | `claude mcp add`/`remove --scope project` dropped other top-level `.mcp.json` keys | Fixed in 2.1.327. `--scope project` now stops instead of overwriting when `.mcp.json` lists servers at the top level with no `mcpServers` key |
 | A `managed-mcp.json` added mid-session applies only partly | It may apply only at the next check (2.1.326); restart open sessions. A failed `headersHelper` no longer drops the server from other sessions, and a broken `.mcp.json` error gives the line and column (2.1.326) |
+| A server's skills appear in the `/` menu as `server:skill` | Skills served by MCP servers (beta, 2.1.332). Do not name a server after a plugin whose skills it would then shadow in a reader's eyes; `anthropic-skills` stays reserved |
+| An SSE server hangs or refuses every call after its stream reconnects on a new endpoint | Fixed in 2.1.331/2.1.332, as are a local server flooding stdout freezing the terminal, task IDs up to 1,024 characters failing, and malformed replies hanging a call for 30 minutes |
+| `/mcp reconnect all` or `/mcp disable all` reports more servers than are on | It counted built-in servers that are not turned on; fixed in 2.1.332 |
 | An unknown `easel` server appears, or an allow/deny list warns about it | `easel` is a built-in chart MCP server (2.1.330). A list that excludes it no longer warns at every start, and it stays blocked |
 
 ### SDK MCP server race condition (2.1.49/2.1.50)

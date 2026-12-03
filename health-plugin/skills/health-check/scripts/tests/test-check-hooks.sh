@@ -189,6 +189,14 @@ assert_has "unknown reason" "^REASON=unknown_event: .* \(\+2 more\)$" "$out_unkn
 assert_contract "unknown" "$out_unknown"
 pass "unknown event and unknown/missing hook type are flagged; documented ones pass"
 
+# Case 6b: PreSkillShellCommand (Claude Code 2.1.332, changelog review #3934)
+# is a documented event, so it must not be reported as unknown_event.
+printf '%s' '{"hooks":{"PreSkillShellCommand":[{"hooks":[{"type":"command","command":"true"}]}]}}' \
+  > "${home_dir}/.claude/settings.json"
+out_preskill="$(run_check)"
+assert_lacks "PreSkillShellCommand known" "TYPE=unknown_event EVENT=PreSkillShellCommand " "$out_preskill"
+pass "PreSkillShellCommand (2.1.332) is a documented event"
+
 # -----------------------------------------------------------------------------
 # Case 7: enabled plugin hooks — inline object and string-ref forms
 # -----------------------------------------------------------------------------

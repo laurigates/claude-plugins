@@ -544,6 +544,14 @@ Classifier model selection (2.1.302): `CLAUDE_CODE_AUTO_MODE_MODEL` picks the **
 - File tools refuse writes to Claude Code sign-in files (`.credentials.json`) and some device and process files, and some `cp`/`mv` commands ask (2.1.326). `--add-dir`/`/add-dir` shows a trust prompt for an untrusted folder, and `claude --bg` refuses one (2.1.326). A startup warning flags malformed `--allowedTools`/`--disallowedTools`/`--tools` entries (2.1.326).
 - Starting mode: auto is the default when org policy has not loaded and for HIPAA-configured orgs, and a session that starts in auto by default takes a server-managed `defaultMode` once settings load (2.1.326). Auto mode reached Opus 4.6 and Sonnet 4.6 on Bedrock, Agent Platform, Foundry and the apps gateway, where interactive sessions with no mode start in it; `disableAutoMode` turns it off (2.1.328).
 
+### Rule Validation and Plan-Mode Changes (2.1.331–2.1.332)
+
+- `/permissions` refuses a rule that would be skipped at the next start, such as `rm -rf` with no tool name, and shows the reason (2.1.332). The startup warning for malformed `--allowedTools`/`--disallowedTools`/`--tools` entries (2.1.326) is the command-line counterpart; write every rule as `Tool(pattern)`.
+- Plan mode in Desktop's Code tab and VS Code asks for approval, instead of refusing, when no auto-mode safety check can judge a command, for plans entered from Manual or Accept edits (2.1.332).
+- `--model default` in auto mode steps down only to a model auto mode accepts (2.1.332). Starting in auto on Sonnet 5/5.5 third-party sessions: `auto-mode.md` § Availability.
+- Under `allowManagedPermissionRulesOnly`, VS Code permission cards show only Yes/No where they would offer an allow rule (2.1.331).
+- `PermissionRequest` hooks save `Skill(name:*)` allow rules outside local settings (2.1.331), and an `Agent(model:*)` rule no longer blocks a follow-up message to a subagent started with no model (2.1.331; `agent-development.md`).
+
 ### Hook `if` Condition Matching (2.1.147+)
 
 `if`-gated permission rules whose condition targeted PowerShell commands — e.g. `PowerShell(git push*)` — never matched, so the gate silently never fired. 2.1.147 fixed the condition matching. If a skill or settings file relies on an `if`-conditioned rule against a PowerShell command to allow or prompt, that gate now evaluates correctly rather than being a no-op.

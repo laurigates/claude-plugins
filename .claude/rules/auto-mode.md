@@ -28,6 +28,8 @@ Auto mode is conditional on every row of this table. If any row is unmet, auto m
 | Provider | Anthropic API, Claude Platform on AWS, Amazon Bedrock, Google Cloud Agent Platform, Microsoft Foundry, signed-in Claude apps gateway |
 | Admin | On Team / Enterprise, available by default; admins can disable via `permissions.disableAutoMode` in managed settings |
 
+Since 2.1.332, terminal and VS Code sessions on Sonnet 5 or 5.5 via Bedrock Mantle, Agent Platform or Foundry also start in auto mode when no mode is set; `disableAutoMode: "disable"` stops this.
+
 Admins can lock it off project-wide by setting `permissions.disableAutoMode: "disable"` in [managed settings](https://code.claude.com/docs/en/permissions#managed-settings).
 
 `/auto-mode-setup` (2.1.304) walks through enabling it, including on Bedrock, Vertex, Foundry, the apps gateway and telemetry-off sessions.

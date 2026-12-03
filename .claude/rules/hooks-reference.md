@@ -39,6 +39,7 @@ Comprehensive reference for Claude Code hook events, schemas, and patterns. This
 | `SessionEnd` | Session terminates | none |
 | `UserPromptSubmit` | User submits a prompt | none |
 | `UserPromptExpansion` | A typed command or MCP prompt expands, before it reaches Claude | `command_name` |
+| `PreSkillShellCommand` | A skill's or command's inline `!` shell line, as it loads; can refuse it (2.1.332+, sidecar) | — |
 | `PreCompact` | Before context compaction | none |
 | `PostCompact` | After context compaction completes (2.1.76+) | matcher: `"manual"`, `"auto"`, `""` (all) |
 
@@ -1209,6 +1210,7 @@ Exit code 2 blocks even when the hook's stdout JSON fails schema validation (2.1
 | `UserPromptSubmit` | Session | |
 | `PreCompact` | Session | |
 | `PostCompact` | Session | 2.1.76 |
+| `PreSkillShellCommand` | Session | 2.1.332 |
 | `PreToolUse` | Tool | |
 | `PostToolUse` | Tool | |
 | `PostToolUseFailure` | Tool | |

@@ -64,3 +64,12 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 - Stop and SubagentStop hooks list a Monitor's script as `monitor`, not `shell`, in `background_tasks` (2.1.329).
 - The trust dialog names where a folder's hooks are declared, and managed-settings hooks that fail to load warn in non-interactive hosts (2.1.329). `/status` lists hook matchers that never match (2.1.327).
 - Env vars a SessionStart hook writes are no longer lost with `claude -p --continue` (2.1.330).
+
+### 2.1.331–2.1.332
+
+- **`PreSkillShellCommand` (2.1.332)** is a new event that can refuse a skill's or command's inline (`!`) shell lines while the skill loads. `UserPromptSubmit` still runs first, before skill and command expansion (2.1.299), so it gates the whole prompt while `PreSkillShellCommand` gates each embedded line. On 2.1.331 and older a settings file that names the event opens a dialog at start, so a hook config using it needs that version floor. Upstream does not state its input fields or whether `prompt`/`agent` hook types run on it; confirm against code.claude.com/docs before relying on either. `health-plugin`'s `check-hooks.sh` accepts the name.
+- A `PermissionDenied` hook's `retry: true` tells Claude to make the refused call again only if it asked for that call (2.1.331).
+- Stop hooks that read the transcript no longer miss the last reply in Claude Desktop, and SubagentStop hooks wait for it too (2.1.331).
+- A blocking or failing hook's output over about 50,000 characters is shortened, and endless hook output no longer freezes the session or eats memory in most cases (2.1.332).
+- A PreToolUse hook's `ask` reason shows on terminal Read/Grep/Glob/Edit/Write prompts (2.1.332). A hook's reason for stopping a forked skill no longer shows twice (2.1.331).
+- Fixed: a freeze when a hook `if:` condition or permission rule with several wildcards was checked against a long command (2.1.332).

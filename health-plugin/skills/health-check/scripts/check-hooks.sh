@@ -44,7 +44,8 @@ done
 
 # Documented hook events and handler types. Source:
 # https://code.claude.com/docs/en/hooks (hook events table and handler `type`
-# field), read 2026-11-10 against Claude Code 2.1.322. Refresh both arrays from
+# field), read 2026-11-10 against Claude Code 2.1.322; PreSkillShellCommand
+# added from the 2.1.332 changelog (review #3934). Refresh both arrays from
 # that page when Claude Code adds an event or a handler type; an event missing
 # here is reported as unknown_event. Claude Code skips an unknown event name
 # with a "Settings Warning" (https://code.claude.com/docs/en/settings), so
@@ -56,7 +57,7 @@ VALID_HOOK_EVENTS=(
   TaskCreated TaskCompleted Stop StopFailure TeammateIdle InstructionsLoaded
   ConfigChange CwdChanged DirectoryAdded FileChanged WorktreeCreate
   WorktreeRemove PreCompact PostCompact PreModelSwitch PostModelSwitch
-  Elicitation ElicitationResult SessionEnd
+  Elicitation ElicitationResult SessionEnd PreSkillShellCommand
 )
 VALID_HOOK_TYPES=(command http mcp_tool prompt agent)
 

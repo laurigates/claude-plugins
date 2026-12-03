@@ -55,6 +55,8 @@ Nested loading has since narrowed, so do not tell a reader that a nested skill f
 
 Also in 2.1.323–2.1.325: scheduled tasks and `/loop` ask before running a skill that declares `allowed-tools` or hooks, so add `Skill(<name>)` to `permissions.allow` for an unattended run (2.1.325; `agentic-permissions.md` § Unattended Skills, Foreign Repos and Rule Scope). A skill's inline git commands stop at a prompt in bare-repository worktrees, `--separate-git-dir` and Android `repo` checkouts outside auto/bypass until allowed (2.1.323; 2.1.325 fixed the hard error there), and `/security-review` asks before Claude runs it. After safeguards stop a forked skill or workflow agent, Claude is told to retry with a narrower prompt or tell the user (2.1.323). A managed `strictPluginOnlyCustomization` lock on agents and skills takes effect in running sessions (2.1.325).
 
+`PermissionRequest` hooks save `Skill(name:*)` allow rules outside local settings too since 2.1.331, which is one way to grant the `Skill(<name>)` allow that scheduled tasks and `/loop` need.
+
 Discovery fixes in 2.1.326–2.1.329: a first skill, command or agent created mid-session is found immediately, and `/`, `/skills` and `/plugin` no longer show duplicate-name rows (2.1.326); a new skills, commands or agents folder is no longer missed when `--add-dir` names the working directory or the session starts in the home folder (2.1.329); `/status` lists broken agent, skill, command and output-style files (2.1.327). Skills with an inline `!` command that needs approval no longer fail to load in Code Mode under auto mode (2.1.326).
 
 Also in 2.1.317–2.1.321: project skills, commands and agents no longer stay missing after their folder is removed and restored mid-session (`git stash`, entering a worktree) (2.1.321); a skill or command name containing a Bamum letter is refused, extending the 2.1.299 hidden-character rule (2.1.321); a slash command typed after leading whitespace runs instead of reaching Claude as text (2.1.319); a custom command that fails, or that only Claude can invoke, no longer prints nothing under `-p`/SDK (2.1.318); headless sessions reload mods in `.claude/skills` when files change, and `CLAUDE_CODE_PLUGIN_DIR_WATCH=0` turns that off (2.1.321).
@@ -87,6 +89,10 @@ Skills live in `<plugin-name>/skills/<skill-name>/SKILL.md` (or `skill.md`).
 > **Save `SKILL.md` as UTF-8 without a byte-order mark (2.1.239 fix).** A leading BOM caused Claude Code to silently ignore the entire file (agent, skill, or command) before this fix — worth checking first if a skill mysteriously never loads.
 
 > **`anthropic-skills` is a reserved namespace (2.1.283).** Skill folders, command files and workflow commands in the `anthropic-skills` namespace do not load. Do not name a plugin or skill namespace `anthropic-skills`.
+
+> **`computer-use` is a reserved skill name (2.1.332)** on Macs with computer use on: a skill or command of that name stops loading, and a start-up notice says to rename it. No skill here uses the name; do not introduce one.
+
+> **Skills from MCP servers (beta, 2.1.332)** show as `server:skill` in the `/` menu, and other skills keep their names. An MCP server name therefore occupies the same `prefix:` position as a plugin namespace (`skill-naming.md`); a server named after a plugin here would make `/<plugin>:<skill>` ambiguous to a reader.
 
 > **Unsafe names are not offered (2.1.299).** A skill or command whose file or folder name contains hidden, direction-changing or blank-like characters, `<` or `>` is not offered until renamed, and such a `name:` is ignored. The same applies to plugin skill and command paths. Keep names to lowercase letters, digits and hyphens (Naming Conventions below).
 
@@ -190,6 +196,8 @@ Log to logs/${CLAUDE_SESSION_ID}.log.
 
 Run helper: !`bash ${CLAUDE_SKILL_DIR}/scripts/helper.sh`
 ```
+
+Since 2.1.332 a `PreSkillShellCommand` hook can refuse a skill's or command's inline `!` shell lines as the skill loads (`hooks-reference.md`, and the detail in `docs/hooks-version-history.md`). A skill whose body depends on load-time `!` output must read sensibly when that output is missing: say what the command would have shown and how to get it, rather than reasoning over an empty slot.
 
 Since 2.1.290, a `!` shell command containing raw control characters other than tab and newline is refused, with a message showing where they are.
 

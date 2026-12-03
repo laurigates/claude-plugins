@@ -168,6 +168,12 @@ Diagnostics: `/sandbox` and the startup warning name Ubuntu's AppArmor restricti
 - `claude mcp serve` ignores `sandbox.excludedCommands`, and `/rewind` skips some files with the sandbox on (2.1.326). `--worktree` with a relative `--add-dir` changes which folder the Bash sandbox gets (2.1.327).
 - On Linux, `/sandbox` no longer lists `allowUnixSockets` entries as allowed, because they do not open those sockets there (2.1.329). The macOS error for over-long sandbox deny lists names the long lists (2.1.330).
 
+### Temp-Disk, Compression and Token-Prefix Notes (2.1.331–2.1.332)
+
+- Sandboxed Bash commands no longer fail to start on a full temp disk when sandbox file rules keep commands out of the temp directory (2.1.331).
+- `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` (2.1.331) is for proxies that cut off compressed responses. Upstream advises against it for self-hosted runners and Remote Control for now.
+- Self-hosted runner `CLAUDE_CODE_OAUTH_TOKEN` values can start `oat02-` as well as `oat01-` (2.1.332). A proxy rule, log scrubber or secret pattern must mask the whole value rather than match one prefix.
+
 ### Nested User Namespaces on Linux — `sandbox.allowNestedUserNamespaces` (2.1.305+)
 
 Opt-in setting that lets sandboxed commands on Linux create user namespaces, which Chromium and rootless podman need. Upstream warns that it lets those commands get around the sandbox's file protections, so enable it only for a skill that must run such a tool.
