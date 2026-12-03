@@ -2,11 +2,11 @@
 name: evaluate-context-engineering
 description: Context-engineering audit (C1-C6) of skills and always-loaded rules. Use when trimming context bloat, auditing a plugin, or after a new Claude model ships.
 args: "[plugin | plugin/skill | --always-loaded] [--judge]"
-allowed-tools: Bash(python3 *), Bash(bash *), Read, Glob, Grep, Task, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-context-engineering.py *), Read, Glob, Grep, Task, TodoWrite
 argument-hint: "git-plugin/git-commit --judge"
 model: opus
 created: 2026-07-26
-modified: 2026-09-23
+modified: 2026-12-03
 reviewed: 2026-09-23
 ---
 

@@ -1,11 +1,11 @@
 ---
 name: youtube-upload
 description: Upload a video to YouTube via the Data API v3 and edit its title, description, tags or thumbnail afterwards. Use when publishing or retitling a YouTube video.
-allowed-tools: Bash(uv run *), Bash(python3 *), Read, AskUserQuestion
+allowed-tools: Bash(uv run *), Read, AskUserQuestion
 args: "[video-file | video-id]"
 argument-hint: path to a video to upload, or the id of an uploaded video to edit
 created: 2026-10-29
-modified: 2026-10-29
+modified: 2026-12-03
 reviewed: 2026-10-29
 ---
 

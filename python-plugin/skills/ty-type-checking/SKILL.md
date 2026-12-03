@@ -1,11 +1,11 @@
 ---
 created: 2026-01-29
-modified: 2026-05-09
+modified: 2026-12-03
 reviewed: 2026-01-29
 name: ty-type-checking
 description: "ty: Astral's extremely fast Python type checker (mypy/Pyright alternative). Use when checking Python types or setting up type checking. Triggers: ty, mypy alternative."
 user-invocable: false
-allowed-tools: Bash(ty *), Bash(python *), Bash(uv *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(ty *), Bash(uv run ty *), Read, Edit, Write, Grep, Glob, TodoWrite
 ---
 
 # ty Type Checking

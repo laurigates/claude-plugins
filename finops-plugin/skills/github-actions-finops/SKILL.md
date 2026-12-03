@@ -2,9 +2,9 @@
 name: github-actions-finops
 description: "One-pass GitHub Actions cost report for an org or repo: billing, per-workflow runs and durations, waste counts. Use when investigating CI/CD costs; to fix one repo's waste use finops-waste."
 user-invocable: false
-allowed-tools: Bash(bash *), Bash(gh api *), Bash(gh repo *), Bash(gh workflow *), Bash(gh run *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/github-actions-finops.sh *), Bash(gh api *), Bash(gh repo *), Bash(gh workflow *), Read, Grep, Glob, TodoWrite
 created: 2025-01-30
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-06-10
 ---
 

@@ -1,9 +1,9 @@
 ---
 name: kitty-show-image
 description: Show the user an image with a note on what to judge, via a file send or a labelled kitty tab. Use when the user must see an image, or icat fails with no /dev/tty.
-allowed-tools: Bash(bash *), Bash(kitty @ ls), Bash(kitty @ ls *), Bash(kitty @ get-text *), Bash(open *), Bash(xdg-open *), Read, Write
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/show-image.sh *), Bash(kitty @ ls), Bash(kitty @ ls *), Bash(kitty @ get-text *), Bash(open *), Bash(xdg-open *), Read, Write
 created: 2026-10-24
-modified: 2026-11-09
+modified: 2026-12-03
 reviewed: 2026-11-09
 ---
 

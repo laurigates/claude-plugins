@@ -1149,11 +1149,12 @@ check_skill_body() {
     # pairing check, not a bare string search: a body referencing GITHUB_DRIFT
     # must carry --with-dedup on EVERY session-survey.sh invocation LINE, so a
     # skill that merely mentions --with-dedup in explanatory prose (without
-    # putting it on the actual command) still fails.
+    # putting it on the actual command) still fails. The frontmatter
+    # `allowed-tools` grant for the script (#3668) is not an invocation line.
     if [ "$skill_name" = "session-end" ] || [ "$skill_name" = "session-wrap" ]; then
       if grep -q "GITHUB_DRIFT" "$skill_file"; then
         local invocation_lines missing_dedup_lines
-        invocation_lines=$(grep -v '^[[:space:]]*>' "$skill_file" | grep "session-survey\.sh" || true)
+        invocation_lines=$(grep -v -e '^[[:space:]]*>' -e '^allowed-tools:' "$skill_file" | grep "session-survey\.sh" || true)
         if [ -n "$invocation_lines" ]; then
           missing_dedup_lines=$(printf '%s\n' "$invocation_lines" | grep -v -- '--with-dedup' || true)
           if [ -n "$missing_dedup_lines" ]; then

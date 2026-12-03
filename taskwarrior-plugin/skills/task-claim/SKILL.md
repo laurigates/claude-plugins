@@ -2,10 +2,10 @@
 name: task-claim
 description: Claim a taskwarrior task as in-flight (+ACTIVE) and write a coworker marker. Use when picking up a task from task-coordinate output before starting implementation.
 args: "<task-id> [--no-coworker-marker] [--force]"
-allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(git config *), Bash(hostname *), Bash(jq *), Bash(bash *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(hostname *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Read, TodoWrite
 argument-hint: task id (required)
 created: 2026-05-09
-modified: 2026-08-19
+modified: 2026-12-03
 reviewed: 2026-08-19
 ---
 

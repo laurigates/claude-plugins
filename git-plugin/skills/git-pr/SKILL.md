@@ -1,11 +1,11 @@
 ---
 created: 2026-01-21
-modified: 2026-11-27
+modified: 2026-12-03
 reviewed: 2026-06-10
 name: git-pr
 description: "From an already-pushed branch: open the pull request with body, labels, reviewers and issue refs. Use when the user says \"create PR\", \"open pull request\", or \"submit for review\"."
 user-invocable: false
-allowed-tools: Bash(bash *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git push *), Bash(git fetch *), Bash(git rev-list *), Bash(gh pr *), Bash(gh issue *), Bash(gh repo *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-pr.sh *), Bash(git diff *), Bash(git log *), Bash(git push *), Bash(git fetch *), Bash(gh pr *), Bash(gh issue *), Read, Grep, Glob, TodoWrite
 ---
 
 # Git PR

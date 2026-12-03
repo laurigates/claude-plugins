@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-07-05
 description: "Infrastructure compliance status (read-only). Use when checking overall compliance, generating a report, or reviewing project health without making changes."
-allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash *)
+allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *)
 args: "[--verbose]"
 argument-hint: "[--verbose]"
 name: configure-status

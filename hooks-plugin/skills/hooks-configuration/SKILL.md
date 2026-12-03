@@ -2,9 +2,9 @@
 name: hooks-configuration
 description: Claude Code hooks configuration and development. Use when the user mentions hooks, PreToolUse, PostToolUse, SessionStart, SubagentStart, PermissionRequest, or TaskCompleted.
 user-invocable: false
-allowed-tools: Bash(bash *), Bash(cat *), Read, Write, Edit, Glob, Grep, TodoWrite
+allowed-tools: Bash(cat *), Read, Write, Edit, Glob, Grep, TodoWrite
 created: 2025-12-16
-modified: 2026-11-11
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-09-02
 ---

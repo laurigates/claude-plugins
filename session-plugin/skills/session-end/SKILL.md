@@ -1,9 +1,9 @@
 ---
 name: session-end
 description: End-of-session orchestrator. Runs reversible wrap/distill/taskwarrior work at once, asks once for outward filings. Use when winding down a session.
-allowed-tools: Bash(bash *), Bash(task *), Bash(git *), Bash(gh *), Read, Skill, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(task *), Bash(gh issue create *), Read, Skill, AskUserQuestion, TodoWrite
 created: 2026-06-10
-modified: 2026-11-28
+modified: 2026-12-03
 reviewed: 2026-06-24
 ---
 

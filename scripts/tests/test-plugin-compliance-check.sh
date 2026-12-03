@@ -255,9 +255,10 @@ assert_absent "heading without a table does NOT emit a ❌ issue" "$out_heading"
 # ============================================================================
 
 make_session_wrap_fixture() {
-  # make_session_wrap_fixture <survey-invocation-line> <extra-body-line>
+  # make_session_wrap_fixture <survey-invocation-line> <extra-body-line> [<allowed-tools value>]
   local invocation="$1"
   local extra="${2:-}"
+  local tools="${3:-Read}"
   local dir="$root/$PLUGIN/skills/session-wrap"
   rm -rf "$dir"
   mkdir -p "$dir"
@@ -265,7 +266,7 @@ make_session_wrap_fixture() {
     printf -- '---\n'
     printf 'name: session-wrap\n'
     printf 'description: Fixture session-wrap. Use when exercising the compliance self-test.\n'
-    printf 'allowed-tools: Read\n'
+    printf 'allowed-tools: %s\n' "$tools"
     printf 'created: 2026-08-11\n'
     printf 'modified: 2026-08-11\n'
     printf 'reviewed: 2026-08-11\n'
@@ -317,6 +318,17 @@ run_check; out_fixed="$OUT"; rc_fixed="$RC"
 assert_absent "with --with-dedup on the invocation line, no #2357 finding" \
   "$out_fixed" "missing --with-dedup"
 assert_eq "with --with-dedup, session-wrap fixture exits 0" "$rc_fixed" "0"
+
+# --- An allowed-tools grant naming the script is not an invocation line: the
+# anchored grant (#3668) ends in ` *`, never carries --with-dedup, and must not
+# trip the check while the real invocation carries the flag.
+make_session_wrap_fixture \
+  'bash "${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh" --with-commits --with-dedup' '' \
+  'Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Read'
+run_check; out_grant="$OUT"
+
+assert_absent "an allowed-tools grant for session-survey.sh is not an invocation line" \
+  "$out_grant" "missing --with-dedup"
 
 rm -rf "${root:?}/$PLUGIN/skills/session-wrap"
 
