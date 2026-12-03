@@ -183,8 +183,11 @@ else
   # drifts when the policy changes. Prose and manual-start lines naming a
   # package stay allowed. Relative paths from inside the root, as above.
   mapfile -t mcp_servers < <(jq -r '(.mcpServers // {}) | keys[]' "$policy")
+  # Args are split into words first: pal launches through `sh -c "… exec uvx
+  # palaver-mcp-server@latest"` (#3797), so its package is the last word of
+  # one shell-string argument, not an argument of its own.
   mapfile -t mcp_packages < <(
-    jq -r '(.mcpServers // {})[] | [.args[]? | select(startswith("-") | not)] | last // empty' "$policy" \
+    jq -r '(.mcpServers // {})[] | [.args[]? | splits("[[:space:]]+") | select(. != "" and (startswith("-") | not))] | last // empty' "$policy" \
       | sed -E 's/(.)@[^@\/]*$/\1/'
   )
   # PAL's package before the rename to palaver-mcp-server
