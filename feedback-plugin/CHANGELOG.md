@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.3](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.2...feedback-plugin-v1.19.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** key unstamped hook blocks by their message text ([3abfcd6](https://github.com/laurigates/claude-plugins/commit/3abfcd621804b03057da11fd3320c9adbaac6619)), closes [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [1.19.2](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.1...feedback-plugin-v1.19.2) (2026-12-02)
 
 

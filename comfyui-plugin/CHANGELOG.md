@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.11](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.10...comfyui-plugin-v1.15.11) (2026-12-03)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** drop the Active-only listing claim from the hygiene test ([76ee66b](https://github.com/laurigates/claude-plugins/commit/76ee66baf1d5e98abc337c4718ae25cf813c660b)), closes [#3696](https://github.com/laurigates/claude-plugins/issues/3696)
+
 ## [1.15.10](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.9...comfyui-plugin-v1.15.10) (2026-11-26)
 
 

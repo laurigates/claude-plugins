@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.5](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.4...blueprint-plugin-v3.52.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* **session-plugin:** stop the end nudge advertising the per-task loop ([d0d0068](https://github.com/laurigates/claude-plugins/commit/d0d0068899f7fcb2d5b145c22eacd78db3940e04)), closes [#2360](https://github.com/laurigates/claude-plugins/issues/2360)
+
 ## [3.52.4](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.3...blueprint-plugin-v3.52.4) (2026-12-03)
 
 

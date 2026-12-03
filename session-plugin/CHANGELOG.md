@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.2](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.1...session-plugin-v1.21.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **session-plugin:** stop the end nudge advertising the per-task loop ([d0d0068](https://github.com/laurigates/claude-plugins/commit/d0d0068899f7fcb2d5b145c22eacd78db3940e04)), closes [#2360](https://github.com/laurigates/claude-plugins/issues/2360)
+
 ## [1.21.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.0...session-plugin-v1.21.1) (2026-11-28)
 
 
