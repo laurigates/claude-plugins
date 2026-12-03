@@ -327,6 +327,41 @@ sp_confirm() {
   [ -n "$(sp_executed_matches "$1" "$2" "$3")" ]
 }
 
+# Rewrite SP_VIEW with every `;`, `|` and `&` that sits inside a double-quoted
+# string replaced by a space (#3939). It assigns SP_VIEW itself rather than
+# printing, because a `$(...)` around the call would strip trailing newlines. One pass from the first byte tracks
+# single quotes, double quotes, backslash escapes and `#` comments; the output
+# has the same bytes everywhere else, so offsets into it match COMMAND.
+sp_mask_dq_separators() {
+  local LC_ALL=C masked
+  masked=$(printf '%s' "$SP_VIEW" | awk '
+    BEGIN { st = 0 }
+    {
+      n = length($0); com = 0
+      for (i = 1; i <= n; i++) {
+        c = substr($0, i, 1)
+        if (com) { printf "%s", c; continue }
+        if (st == 1) { if (c == "\047") st = 0; printf "%s", c; continue }
+        if (c == "\\") { printf "%s%s", c, substr($0, i + 1, 1); i++; continue }
+        if (st == 2) {
+          if (c == "\"") st = 0
+          else if (c == ";" || c == "|" || c == "&") c = " "
+          printf "%s", c; continue
+        }
+        if (c == "\047") st = 1
+        else if (c == "\"") st = 2
+        else if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[[:space:];&|(]/)) com = 1
+        printf "%s", c
+      }
+      printf "\n"
+    }'
+    printf x)
+  masked=${masked%x}
+  # awk ends the last line with a newline; drop it when SP_VIEW had none.
+  case "$SP_VIEW" in *$'\n') ;; *) masked=${masked%$'\n'} ;; esac
+  SP_VIEW=$masked
+}
+
 # Sensitive file patterns (applied to Read, Edit, Write file_path and Bash arguments)
 check_sensitive_path() {
   local target="$1"
@@ -411,20 +446,30 @@ if [ "$TOOL_NAME" = "Bash" ] && [ -n "$COMMAND" ]; then
   # whitespace ends it. A newline needs no class entry: both `grep -E` here
   # and the sp_executed_matches re-check match one line at a time, and a
   # literal newline in a grep pattern would split it into two patterns.
-  # Known limit: the span is not quote- or substitution-aware, so a `;`, `|`
-  # or `& ` inside a quoted argument (`echo "a; $API_TOKEN"`) or inside
-  # `$(...)` (`echo $(date; pwd) "$API_TOKEN"`) also ends it (#3939).
+  # A `;`, `|` or `&` inside a double-quoted argument is part of that argument,
+  # not a separator (#3939): `echo "a; $API_TOKEN"` prints the token. Before
+  # this check runs, sp_mask_dq_separators turns each such byte into a space
+  # (same byte length, so the parse offsets still line up) in a view scanned
+  # from the start of the command, which tracks single quotes, double quotes,
+  # backslash escapes and `#` comments; scanning from the start keeps the quote
+  # parity of `sh -c '… "$X_KEY" && …'` (#3928) right. Single-quoted text is
+  # left alone. Known limit: a separator inside an unquoted `$(...)`
+  # (`echo $(date; pwd) "$API_TOKEN"`) still ends the span, and a quote the
+  # scan misreads (an apostrophe in a heredoc body) can only widen a span.
   secret_var_verbs='(echo|printf|cat|env|printenv|export)'
   # shellcheck disable=SC2016  # $... is a grep pattern, not shell expansion
   secret_var_re="(^${secret_var_verbs}|[^A-Za-z0-9_.-]${secret_var_verbs})"'[[:space:]]([^|;&]|[<>]&|&>|&[^&;|[:space:]])*\$\{?[A-Za-z0-9_]*_(KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL|AUTH)[Ss]?\b'
   # SP_REMOTE_ON adds the remote single-quoted script exemption (#3424) for
   # this check only.
   sp_secret_var_blocks=0
+  sp_view_raw=$SP_VIEW
+  if grep -Eq "$SP_SECRETVAR" <<<"$SP_VIEW"; then sp_mask_dq_separators; fi
   if grep -Eq "$secret_var_re" <<<"$SP_VIEW"; then
     SP_REMOTE_ON=1
     sp_confirm "$secret_var_verbs" "$secret_var_re" 1 && sp_secret_var_blocks=1
     SP_REMOTE_ON=0
   fi
+  SP_VIEW=$sp_view_raw
   if [ "$sp_secret_var_blocks" = 1 ]; then
     block "BLOCKED: Command may expose secret environment variables.
 Use the application's configuration system instead of echoing secrets.
