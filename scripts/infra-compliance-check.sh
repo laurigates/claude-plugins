@@ -385,7 +385,10 @@ while IFS= read -r -d '' wf; do
   # `task-3.4.2.tar.gz`, `task-list tools`) — 4 false positives across two
   # workflows that reference no secret at all. No `\b`: GNU-only, breaks BSD grep
   # (.claude/rules/shell-scripting.md).
-  if grep -qiE '(ghp_|gho_|github_pat_|sk-[A-Za-z0-9_-]{20,}|Bearer [A-Za-z0-9_.-]{20,})' "$wf" 2>/dev/null; then
+  # The GitHub prefixes are length-anchored too: the bare `github_pat_` matched
+  # the redaction regex `r"github_pat_[A-Za-z0-9_]{11,221}"` that five workflows
+  # use to SCRUB tokens from transcripts (5 false 🔴 rows in #3955).
+  if grep -qiE '(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|Bearer [A-Za-z0-9_.-]{20,})' "$wf" 2>/dev/null; then
     security_rows+=("🔴 | $wf_name | Token pattern detected")
   elif grep -qiE '(token|key|secret|password)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9+/=]{20,}' "$wf" 2>/dev/null; then
     security_rows+=("🔴 | $wf_name | Potential hardcoded secret")
