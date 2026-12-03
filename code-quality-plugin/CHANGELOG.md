@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.1](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.0...code-quality-plugin-v1.31.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [1.31.0](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.30.5...code-quality-plugin-v1.31.0) (2026-12-01)
 
 

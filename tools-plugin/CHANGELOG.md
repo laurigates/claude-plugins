@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.2](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.1...tools-plugin-v2.17.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [2.17.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.0...tools-plugin-v2.17.1) (2026-12-02)
 
 

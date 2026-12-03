@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.4](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.3...blueprint-plugin-v3.52.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [3.52.3](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.2...blueprint-plugin-v3.52.3) (2026-11-29)
 
 
