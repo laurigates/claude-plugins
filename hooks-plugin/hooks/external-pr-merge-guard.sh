@@ -49,7 +49,7 @@
 #     forms). An unquoted `eval gh pr merge …` is scanned as nested command
 #     text, exactly like `eval "…"`.
 #   - Running git-plugin's merge-chain.sh (`merge-chain.sh …`, `./…/merge-chain.sh`,
-#     `"${CLAUDE_PLUGIN_ROOT}/…/merge-chain.sh"`, `bash|sh|zsh <path>/merge-chain.sh`,
+#     `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"`, `bash|sh|zsh <path>/merge-chain.sh`,
 #     `source …`) merges every PR in its --prs list through gh calls this hook
 #     never sees, so the command is checked as one merge per listed PR against
 #     --repo, BEFORE the script runs: one disallowed author denies the whole
@@ -57,8 +57,14 @@
 #     in prose, a quoted argument or a quoted heredoc body that no shell or
 #     pipe reads is not an invocation. An unquoted `$HOME/…` or `${HOME}/…`
 #     path is judged as the literal path it expands to when HOME is a plain
-#     absolute path the command does not touch; `~/…` already is; no other
-#     variable is expanded (issue #3533). The
+#     absolute path the command does not touch; `~/…` already is (issue
+#     #3533). A quoted variable path is not accepted on its file name (issue
+#     #3882): `"$HOME/…"` follows the $HOME rule, and only the exact plugin
+#     paths `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` and
+#     `"${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh"`
+#     (or `$VAR` spellings) resolve, to the git-plugin script in the plugin
+#     cache, while the command does not assign or export either variable.
+#     Any other variable or substitution in the path is DENIED. The
 #     arguments are read exactly as the script reads them (separate words;
 #     `--prs` comma-separated, spaces dropped, a leading `#` allowed). DENIED as
 #     unverifiable: no --repo or --prs, a non-integer entry, a `$var` or
@@ -559,10 +565,7 @@ case "$TOOL_NAME" in
       }
       # chain_stmt(ci, …): token ci of statement s names the script. Emit one
       # merge record per listed PR, or one chain record saying why not.
-      function chain_stmt(ci, nt, s, a, b, off, wrapped, trunc, concat,   gpos, pq, pud, pre, script, pa, k, e, unv, prevc) {
-        # `$HOME/…/merge-chain.sh` is judged as the literal path it expands
-        # to; any other variable in the path still splits (issue #3533).
-        scan(home_word(TO[ci])); pq = (SV ~ QCH); pud = (SUDYN || SGLOB)
+      function chain_stmt(ci, nt, s, a, b, off, wrapped, trunc, concat,   gpos, pq, pud, pdyn, pw, pre, script, pa, k, e, unv, prevc) {
         gpos = a + off + TP[ci] - 1
         pre = substr(buf, a, gpos - a)
         CN = 0; for (k = ci + 1; k <= nt; k++) { CN++; CAO[CN] = TO[k]; CAM[CN] = TM[k] }
@@ -579,7 +582,15 @@ case "$TOOL_NAME" in
             split_words(substr(buf, b + 2))
           }
         }
+        # The script path as the shell sees it: under a shell invoker the
+        # quoted path is its own statement, so put its quotes back. A leading
+        # `$HOME/` (#3533) and the two plugin variables (#3882) are resolved
+        # to literal paths; any other variable or substitution left in the
+        # path means the hook cannot tell which file runs.
+        pw = script ? (prevc TO[ci] prevc) : TO[ci]
+        scan(plugin_word(home_word(pw))); pq = (SV ~ QCH); pud = (SUDYN || SGLOB); pdyn = SDYN
         if (pq) { emit_chain_fail("quote", TO[ci], ""); return }
+        if (!pud && pdyn) { emit_chain_fail("varpath", pw, ""); return }
         if (!script && pud) { emit_chain_fail("split", TO[ci], ""); return }
         if (!script && concat) { emit_chain_fail("quote", TO[ci], ""); return }
         if (CSTOP == "(" || CSTOP == BT || CSTOP == "quote") { emit_chain_fail("unparsable", "", ""); return }
@@ -648,6 +659,26 @@ case "$TOOL_NAME" in
         if (SAFEHOME == "" || HOMEDIRTY) return t
         if (substr(t, 1, 6) == "$HOME/") return SAFEHOME substr(t, 6)
         if (substr(t, 1, 8) == "${HOME}/") return SAFEHOME substr(t, 8)
+        # The quoted form `"$HOME/…"` (issue #3882): same value, inside the quotes.
+        if (substr(t, 1, 7) == DQ "$HOME/") return DQ SAFEHOME substr(t, 7)
+        if (substr(t, 1, 9) == DQ "${HOME}/") return DQ SAFEHOME substr(t, 9)
+        return t
+      }
+      # plugin_word(t): a double-quoted script path built from one of the two
+      # variables Claude Code sets for plugin content, resolved to the
+      # git-plugin merge-chain.sh in the plugin cache (issue #3882, option 2). Only the
+      # exact place of the script resolves: `$CLAUDE_SKILL_DIR` (or
+      # `${CLAUDE_SKILL_DIR}`) followed by /scripts/merge-chain.sh, and
+      # `$CLAUDE_PLUGIN_ROOT` followed by
+      # /skills/git-merge-hazards/scripts/merge-chain.sh. Anything else —
+      # another variable, a default form, a different suffix, `..`, or a
+      # command that assigns or exports either variable (PLUGDIRTY) — is
+      # returned unchanged, so its `$` keeps it unverifiable.
+      function plugin_word(t,   r) {
+        if (PLUGDIRTY) return t
+        r = DQ "~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh" DQ
+        if (t == DQ "$CLAUDE_SKILL_DIR/scripts/merge-chain.sh" DQ || t == DQ "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" DQ) return r
+        if (t == DQ "$CLAUDE_PLUGIN_ROOT/skills/git-merge-hazards/scripts/merge-chain.sh" DQ || t == DQ "${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh" DQ) return r
         return t
       }
       BEGIN {
@@ -684,6 +715,9 @@ case "$TOOL_NAME" in
         # the $HOME expansion in home_word.
         hd_t = OUTERPRE buf; gsub(/\$\{HOME\}|\$HOME/, "", hd_t)
         HOMEDIRTY = (hd_t ~ /(^|[^A-Za-z0-9_])HOME([^A-Za-z0-9_]|$)/)
+        # The same for the two plugin variables plugin_word resolves (#3882).
+        pd_t = OUTERPRE buf; gsub(/\$\{CLAUDE_(SKILL_DIR|PLUGIN_ROOT)\}|\$CLAUDE_(SKILL_DIR|PLUGIN_ROOT)/, "", pd_t)
+        PLUGDIRTY = (pd_t ~ /(^|[^A-Za-z0-9_])CLAUDE_(SKILL_DIR|PLUGIN_ROOT)([^A-Za-z0-9_]|$)/)
         split("eval bash sh zsh ksh dash nix-shell", sl, " "); for (k in sl) shcmd[sl[k]] = 1
         # Commands that run a STRING argument as a command line, so a quoted
         # argument of theirs is command text exactly like `bash -c "…"`:
@@ -1319,11 +1353,12 @@ check_record() {
       split)      why="the word '${detail}' holds an unquoted variable, substitution, glob or brace, which the shell can expand into more arguments (another --prs or --repo)" ;;
       quote)      why="the word '${detail}' still holds a quote or backslash after one level of quoting, or its quoted text is joined with more words (nested shell text), so this hook cannot be sure how the inner shell splits it" ;;
       cmdword)    why="the script path '${detail}' is a shell variable, substitution or glob, so this hook cannot tell whether it is merge-chain.sh" ;;
+      varpath)    why="the script path ${detail} is built from a shell variable or substitution, so this hook cannot tell which file runs; only \$HOME and the exact plugin paths \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" and \"\${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh\" are resolved" ;;
       novalue)    why="${detail} has no value" ;;
       unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P])" ;;
       *)          why="its arguments could not be parsed (a command substitution or unterminated quote cut them off)" ;;
     esac
-    deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} Retry with the script path spelled literally — an absolute path, ~/…, \$HOME/… or \"\$HOME/…\" (the installed copy is ~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh) — and literal values: bash <that path> --repo OWNER/REPO --prs 219,220 --review-ts <UTC timestamp>"
+    deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} Retry with the script path spelled literally — an absolute path, ~/…, \$HOME/…, \"\$HOME/…\" or, from the git-merge-hazards skill, \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" (the installed copy is ~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh) — and literal values: bash <that path> --repo OWNER/REPO --prs 219,220 --review-ts <UTC timestamp>"
   fi
 
   # A bare backtick or `(` truncated the merge statement mid-argument (see the

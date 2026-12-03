@@ -137,8 +137,9 @@ script repeats the authorship check inside as a second layer: it merges only
 PRs authored by the `gh api user` login or a bot, skips any other author and any
 PR whose author cannot be read, and stops before touching a PR when its own
 login cannot be read. Pass it the PR numbers as literals, never `--prs "$X"`,
-and spell its path as an absolute path, `~/…` or `$HOME/…`, never through
-another unquoted variable such as `$S/merge-chain.sh`.
+and spell its path as an absolute path, `~/…`, `$HOME/…` or
+`"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"`, never through another
+variable, quoted or not, such as `$S/merge-chain.sh` or `"$S/merge-chain.sh"`.
 
 The denial names the fix — "resolve shell variables to their literal values
 first … then merge with literal values one at a time" — so the recovery costs

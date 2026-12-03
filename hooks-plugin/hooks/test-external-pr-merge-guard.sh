@@ -1298,6 +1298,45 @@ ck_chain_home "HOME is relative"                      DENY "$MC_SELF" "rel/home"
 ck_chain_home "HOME reassigned earlier"               DENY "$MC_SELF" "$H33" "HOME=/tmp; \$HOME/merge-chain.sh $MC_ARGS"
 ck_chain_home "\$HOME path, --prs still literal-only" DENY "$MC_SELF" "$H33" "\$HOME/merge-chain.sh --repo laurigates/claude-plugins --prs \$P --review-ts x" "unquoted"
 
+echo "== issue #3882: quoted variable script paths — only the two plugin variables resolve =="
+# Decision on #3882 (2026-12-03, option 2): a quoted variable path is no longer
+# accepted by its file name. "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" and
+# "${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh" (and
+# their $VAR forms) resolve to git-plugin's script in the plugin cache; every
+# other variable, and either of those two pointing anywhere else, is denied.
+# Each DENY on an all-self list is paired with an ALLOW control.
+MC_SKILL='"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"'
+echo "-- allowlisted variables that resolve to git-plugin's merge-chain.sh"
+ck_chain "bash quoted \${CLAUDE_SKILL_DIR} path, self"      ALLOW "$MC_SELF"     "bash $MC_SKILL $MC_ARGS"
+ck_chain "bash quoted \${CLAUDE_SKILL_DIR} path, stranger"  DENY  "$MC_STRANGER" "bash $MC_SKILL $MC_ARGS" "#220"
+ck_chain "quoted \${CLAUDE_SKILL_DIR} path, self"           ALLOW "$MC_SELF"     "$MC_SKILL $MC_ARGS"
+ck_chain "quoted \${CLAUDE_SKILL_DIR} path, stranger"       DENY  "$MC_STRANGER" "$MC_SKILL $MC_ARGS" "#220"
+ck_chain "quoted \$CLAUDE_SKILL_DIR path, self"             ALLOW "$MC_SELF"     "\"\$CLAUDE_SKILL_DIR/scripts/merge-chain.sh\" $MC_ARGS"
+ck_chain "bash quoted \$CLAUDE_PLUGIN_ROOT path, self"      ALLOW "$MC_SELF"     "bash \"\$CLAUDE_PLUGIN_ROOT/skills/git-merge-hazards/scripts/merge-chain.sh\" $MC_ARGS"
+ck_chain "bash quoted \$CLAUDE_PLUGIN_ROOT path, stranger"  DENY  "$MC_STRANGER" "bash \"\$CLAUDE_PLUGIN_ROOT/skills/git-merge-hazards/scripts/merge-chain.sh\" $MC_ARGS" "#220"
+# A single-quoted path is a literal word: the shell expands nothing in it.
+ck_chain "single-quoted '\$FOO/…' is a literal path, self"  ALLOW "$MC_SELF"     "'\$FOO/merge-chain.sh' $MC_ARGS"
+echo "-- any other quoted variable is refused"
+ck_chain "quoted \$FOO path"                    DENY "$MC_SELF" "\"\$FOO/merge-chain.sh\" $MC_ARGS" "shell variable"
+ck_chain "quoted \$FOO refusal names the plugin-variable form" DENY "$MC_SELF" "\"\$FOO/merge-chain.sh\" $MC_ARGS" '${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh'
+ck_chain "bash quoted \$FOO path"               DENY "$MC_SELF" "bash \"\$FOO/merge-chain.sh\" $MC_ARGS" "shell variable"
+ck_chain "quoted \${S} path"                    DENY "$MC_SELF" "\"\${S}/skills/git-merge-hazards/scripts/merge-chain.sh\" $MC_ARGS" "shell variable"
+ck_chain "quoted \"\$S\" joined to /merge-chain.sh" DENY "$MC_SELF" "\"\$S\"/merge-chain.sh $MC_ARGS"
+ck_chain "quoted substitution path"             DENY "$MC_SELF" "\"\$(pwd)/merge-chain.sh\" $MC_ARGS"
+echo "-- an allowlisted variable that resolves anywhere else is refused"
+ck_chain "\${CLAUDE_PLUGIN_ROOT}/merge-chain.sh (not the script's place)" DENY "$MC_SELF" "\"\${CLAUDE_PLUGIN_ROOT}/merge-chain.sh\" $MC_ARGS" "shell variable"
+ck_chain "\${CLAUDE_SKILL_DIR}/merge-chain.sh (no scripts/)"             DENY "$MC_SELF" "bash \"\${CLAUDE_SKILL_DIR}/merge-chain.sh\" $MC_ARGS"
+ck_chain "\${CLAUDE_SKILL_DIR}/../ escapes the skill"                    DENY "$MC_SELF" "bash \"\${CLAUDE_SKILL_DIR}/../x/scripts/merge-chain.sh\" $MC_ARGS"
+ck_chain "\${CLAUDE_PLUGIN_ROOT} with another skill's scripts/"          DENY "$MC_SELF" "\"\${CLAUDE_PLUGIN_ROOT}/skills/other/scripts/merge-chain.sh\" $MC_ARGS"
+ck_chain "\${CLAUDE_SKILL_DIR:-/tmp} default form"                       DENY "$MC_SELF" "bash \"\${CLAUDE_SKILL_DIR:-/tmp}/scripts/merge-chain.sh\" $MC_ARGS"
+ck_chain "CLAUDE_SKILL_DIR reassigned earlier"                           DENY "$MC_SELF" "CLAUDE_SKILL_DIR=/tmp/x; bash $MC_SKILL $MC_ARGS"
+ck_chain "CLAUDE_PLUGIN_ROOT exported earlier"                           DENY "$MC_SELF" "export CLAUDE_PLUGIN_ROOT=/tmp/x && $MC_SCRIPT $MC_ARGS"
+ck_chain "unquoted \$CLAUDE_SKILL_DIR path"                              DENY "$MC_SELF" "\$CLAUDE_SKILL_DIR/scripts/merge-chain.sh $MC_ARGS" "unquoted"
+# A quoted "$HOME/…" now follows the unquoted rule: resolved only while the
+# command leaves HOME alone (it used to pass on the file name alone).
+ck_chain_home "quoted \"\$HOME/…\" after HOME reassigned"  DENY  "$MC_SELF" "$H33" "HOME=/tmp; bash \"\$HOME/$MC_CACHE\" $MC_ARGS" "shell variable"
+ck_chain_home "quoted \"\${HOME}/…\" cache path, self"      ALLOW "$MC_SELF" "$H33" "bash \"\${HOME}/$MC_CACHE\" $MC_ARGS"
+
 echo "-- quoted heredoc bodies are inert unless a shell or a pipe reads them"
 # The delimiter is the whole word after << with its quotes removed, as the
 # shell reads it. Reading only `E` of `E"OF"` (or `EOF` of `EOF-X`) masked
