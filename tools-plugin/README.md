@@ -36,7 +36,7 @@ Collection of general-purpose development utilities for file finding, text searc
 | Skill | Description |
 |-------|-------------|
 | `shell-expert` | Shell scripting and bash patterns |
-| `zsh-gotchas` | Zsh expansions that rewrite a command — `$VAR:word` modifiers, leading `=`, no word splitting, `path` tied to `PATH`, a bare `local` that lists every parameter |
+| `zsh-gotchas` | Zsh expansions that rewrite a command — `$VAR:word` modifiers, leading `=`, no word splitting, `path` tied to `PATH`, a bare `local` that lists every parameter, extendedglob `^` negation in an unquoted regex |
 | `justfile-expert` | Just command runner and recipe development |
 | `terminal-output-styling` | Human-facing terminal output — colour only on a TTY, `NO_COLOR`/`FORCE_COLOR`, one meaning per colour, aligned blocks and a closing tally, tests with a teeth check |
 | `cli-smoke-recipes` | Advisory pattern for exposing transforming modules via CLI plus a bulk-smoke justfile recipe — decoders, codecs, parsers, formatters |
