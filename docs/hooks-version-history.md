@@ -49,3 +49,18 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 - `mcp_tool` hooks are no longer skipped after a momentarily refused token refresh, and deny/ask rules and hooks for the Artifact tool apply in all cloud sessions (2.1.325).
 - `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` no longer re-runs a turn that a hook's `continue: false` stopped (2.1.323). HTTP hooks no longer fail with 500 on Linux under `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` with the sandbox off (2.1.323).
 - Cloud scheduled tasks: a `PostToolUse` hook from your own settings can no longer replace the plan in `ExitPlanMode`'s result (2.1.323).
+
+### 2.1.326–2.1.330
+
+- **`"decision": "block"` holds in more cases (2.1.326).** A hook that prints one on every run may start blocking calls it used to let through, so emit it only on the branch that means to block.
+- `PreToolUse` `updatedInput` is kept when more than one hook answers a tool call, and the rewrite runs in more cases (2.1.326). A PreToolUse hook that exits 127 gets an error saying its check may not have run, and hook failures and blocks show in the transcript with their reason (2.1.326).
+- Commands a permission hook or SDK host rewrites while approving stay sandboxed if the original was checked as sandboxed, unless the approver adds `dangerouslyDisableSandbox: true` (2.1.326); a `PermissionRequest` rewrite to a sandbox-excluded command runs outside the sandbox (2.1.327).
+- `allowedHttpHookUrls` and `httpHookAllowedEnvVars` apply differently to hooks from managed settings, and HTTP hooks ignore `Content-Length`/`Transfer-Encoding` in `headers` (2.1.326).
+- Managed `PostToolUse` hooks no longer fire for calls refused before they ran; `PostToolBatch` receives most of those calls, not marked as refused (2.1.327).
+- `onFailure: "block"` extends to `mcp_tool` hooks, matching command and HTTP hooks (2.1.327). In Code Mode, a PreToolUse hook that errors no longer refuses a script's tool call, matching behaviour outside Code Mode, so set `"onFailure": "block"` on any hook that must refuse (2.1.329).
+- Code Mode does not run `UserPromptSubmit` hooks (managed ones included) on script output; redact it with PostToolUse `updatedToolOutput` (2.1.327).
+- `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` stops `claude -p --resume`/`--continue` from running a tool call a hook deferred (2.1.327).
+- Agent hooks no longer run past their timeout while compacting (2.1.327). Failures now show for SubagentStop on background agents, SessionEnd at `/clear` and `/resume`, and CwdChanged/FileChanged hooks in fullscreen (2.1.327).
+- Stop and SubagentStop hooks list a Monitor's script as `monitor`, not `shell`, in `background_tasks` (2.1.329).
+- The trust dialog names where a folder's hooks are declared, and managed-settings hooks that fail to load warn in non-interactive hosts (2.1.329). `/status` lists hook matchers that never match (2.1.327).
+- Env vars a SessionStart hook writes are no longer lost with `claude -p --continue` (2.1.330).

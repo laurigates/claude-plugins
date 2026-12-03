@@ -197,6 +197,8 @@ When "Switch models when a message is flagged" is set to "Ask each time", a suba
 
 Subagents with their own model are no longer moved to the plan-mode model under `opusplan`/`haiku`, and a subagent on a different model summarizes reads and MCP results with its own model (2.1.325). A subagent cut off at the output-token limit is asked for the whole answer again, more briefly (2.1.325). `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1` turns off subagent progress summaries (available since 2.1.318, documented in 2.1.323). The `subagentStatusLine` setting was removed in 2.1.323: subagent rows always use the default look, and a settings file that still holds the key loads as before. OTel `agent.name` reports `custom` for a user-defined subagent launched by an official plugin's skill (2.1.323).
 
+Model carry-over (2.1.327–2.1.330): a subagent launched without a model stays on its starting model when resumed, including after `/model`, and the first subagent on a model waits up to 1.5 s (10 s in `-p`) for that model's settings (2.1.327). A finished subagent no longer resumes on a messaging sibling's model or effort, and in-process teammates on a different model use their own context limit and model (2.1.327). A subagent resumed by a sibling's message follows the session's permission settings, so it may ask, or be refused where nobody can answer (2.1.327). A subagent's model fallback carries over: agents with no model, and the forks it starts, run on the fallback, and the agents they start use its Bedrock region; its own subagents and forks no longer run on the plan-mode model under `opusplan`/`haiku` (2.1.330). The Agent tool's `effort` parameter is honoured for named teammates in agent teams (2.1.329). A subagent whose `disallowedTools` lists `Artifact` is no longer offered artifact tools (2.1.326).
+
 On an org account that restricts model choice, an agent's `model: opus` frontmatter steps down to the newest org-allowed model in the Opus family rather than falling back to the parent session's model (2.1.222); a hard-restricted request instead warns and runs the parent's model (2.1.223).
 
 > **Note (fast mode)**: Fast mode is available only on Opus 5.5, Opus 5 and Opus 4.8; Fable 5.1 has no fast mode. **Opus 4.8 fast mode is deprecated** as of 2026-10-30 and is removed on 2026-11-30 (2.1.316). After removal a fast-mode request on Opus 4.8 returns an error and does not fall back to standard Opus 4.8; migrate to Opus 5.5, and drop Opus 4.8 from this list after that date. The legacy fast-mode override env var has been a no-op since 2.1.160 — delete it from agent launch scripts.
@@ -361,6 +363,8 @@ When multiple agents share the same name, higher-priority location wins:
 | Plugin `agents/` directory | Where plugin is enabled | 4 (lowest) |
 
 > **Note (2.1.178)**: With **nested** `.claude/` directories, the agent (and workflow / output-style) **closest to the working directory wins** on a name collision. A repo-root `.claude/agents/reviewer.md` is shadowed by a `subdir/.claude/agents/reviewer.md` when working inside `subdir/`. Project-scope workflow saves now target the closest existing `.claude/workflows/`.
+
+Within one scope, the choice between two user or project agent files that declare the same `name` is deterministic since 2.1.330; before, it depended on file-search order.
 
 CLI-defined agents use `--agents` flag with JSON (same frontmatter fields, use `prompt` for body). With `-p` it also takes a JSON file path (2.1.281):
 ```bash

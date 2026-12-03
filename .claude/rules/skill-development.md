@@ -55,6 +55,8 @@ Nested loading has since narrowed, so do not tell a reader that a nested skill f
 
 Also in 2.1.323–2.1.325: scheduled tasks and `/loop` ask before running a skill that declares `allowed-tools` or hooks, so add `Skill(<name>)` to `permissions.allow` for an unattended run (2.1.325; `agentic-permissions.md` § Unattended Skills, Foreign Repos and Rule Scope). A skill's inline git commands stop at a prompt in bare-repository worktrees, `--separate-git-dir` and Android `repo` checkouts outside auto/bypass until allowed (2.1.323; 2.1.325 fixed the hard error there), and `/security-review` asks before Claude runs it. After safeguards stop a forked skill or workflow agent, Claude is told to retry with a narrower prompt or tell the user (2.1.323). A managed `strictPluginOnlyCustomization` lock on agents and skills takes effect in running sessions (2.1.325).
 
+Discovery fixes in 2.1.326–2.1.329: a first skill, command or agent created mid-session is found immediately, and `/`, `/skills` and `/plugin` no longer show duplicate-name rows (2.1.326); a new skills, commands or agents folder is no longer missed when `--add-dir` names the working directory or the session starts in the home folder (2.1.329); `/status` lists broken agent, skill, command and output-style files (2.1.327). Skills with an inline `!` command that needs approval no longer fail to load in Code Mode under auto mode (2.1.326).
+
 Also in 2.1.317–2.1.321: project skills, commands and agents no longer stay missing after their folder is removed and restored mid-session (`git stash`, entering a worktree) (2.1.321); a skill or command name containing a Bamum letter is refused, extending the 2.1.299 hidden-character rule (2.1.321); a slash command typed after leading whitespace runs instead of reaching Claude as text (2.1.319); a custom command that fails, or that only Claude can invoke, no longer prints nothing under `-p`/SDK (2.1.318); headless sessions reload mods in `.claude/skills` when files change, and `CLAUDE_CODE_PLUGIN_DIR_WATCH=0` turns that off (2.1.321).
 
 ### Hiding Bundled Skills (2.1.169+)
@@ -205,6 +207,8 @@ Skills inherit the user's active model by default. Tag a skill with `model:` onl
 | `model: sonnet` + `effort:` | Bounded, checkable work: the done check fits in one sentence and a wrong answer is cheap to catch | CLI tool wrappers (fd, rg, jq), formatters, status checks, single-file lookups |
 | `model: haiku` + `effort: low` | A **report, listing, or user-driven terminal task** whose output ends the turn, with no `AskUserQuestion` | Script-backed status rollups, read-only listings, one-command wrappers the user types |
 | _(unset)_ | Everything in the middle | Default — inherits the user's active model |
+
+**Scope of a skill's `model:` (2.1.330):** a skill Claude runs with a `model` setting, other than a `context: fork` skill, now leaves subagents, forks, compaction and `/recap` on the session's model; only the skill's own turn uses the override. A skill that needs its spawned agents on a given model must say so per spawn (`Agent(model: …)`) or in the agent's frontmatter.
 
 `model:` also accepts `fable` and `inherit` (Claude Code 2.1.255+). `inherit` is identical to leaving the field unset; `fable` is a turn-scoped override worth tagging only on a skill whose work is genuinely long-horizon or verification-heavy — otherwise the session model decides.
 

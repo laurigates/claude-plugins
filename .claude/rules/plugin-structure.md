@@ -301,13 +301,19 @@ This prevents the previous "I disabled a base plugin and now its dependents fail
 - Plugin monitors no longer trigger the "Background work is running" exit prompt (2.1.317).
 - `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321), nor do those in `--plugin-dir` plugins from a session started above them (2.1.325); see `skill-development.md` § Nested `.claude/skills` Directories.
 
-### Install, Validate and Bundle Changes (2.1.323–2.1.325)
+### Install, Validate and Bundle Changes (2.1.323+)
+
+- **Malformed display fields no longer block loading (2.1.326):** an enabled plugin whose `plugin.json` has a malformed display field (`author`, `homepage`) now loads, hooks and MCP servers included, and `/plugin` and `claude plugin list` name the ignored field. A broken `author` therefore no longer fails loudly at load; `scripts/plugin-compliance-check.sh` (its `author.name` predicate) is what keeps `author` well formed here.
 
 - Plugin loading skips, and `claude plugin validate` reports, unsafe paths and links inside a plugin folder (2.1.325). Validate also type-checks TypeScript hooks modules (warnings; failure under `--strict`) (2.1.323).
 - Marketplace and plugin installs fail when a git submodule is not on the commit its repository records (2.1.323). A marketplace `ref` accepts any full commit ID on a branch or tag, but older clients cannot clone such a pin (2.1.325).
 - Plugin MCP bundles (`.mcpb`, `.dxt`) unpack under the plugins directory, not a `.mcpb-cache` folder inside the plugin (2.1.325).
 - `claude plugin install --json` reports `unsetOptionCount`, and an install command writing to stderr shows a warning rather than success (2.1.323).
 - Plugin downloads use a CONNECT tunnel when `ALL_PROXY` is the only proxy set (2.1.325).
+- `claude plugin install --json` results gain `commandPrinted` and `commandFailed`, and concurrent `claude plugin` commands no longer drop plugins from the installed list (2.1.330).
+- Uninstalling a plugin deletes the files extracted from its `.mcpb`/`.dxt` bundles unless another plugin uses them (2.1.326). `/mcp` lists plugin servers under "Plugin MCPs" rather than as built-in, and a server's page names its plugin (2.1.330).
+- Cloud and self-hosted runner sessions show a notice when a marketplace cannot be fetched because its repository is not one of the session's (2.1.330). Some worktree sessions skip some plugin settings, with a notice (2.1.326).
+- `claude plugin eval` keeps its deny rules over a plugin's permission hook and flags calls the hook let through (2.1.327).
 
 ## Plugin Sources
 

@@ -159,6 +159,15 @@ Diagnostics: `/sandbox` and the startup warning name Ubuntu's AppArmor restricti
 - **Credentials:** sandbox helper programs (network bridge and the like) run without Claude Code's sign-in tokens and API keys (2.1.325). ripgrep and internal git commands run without most credentials, so a credential helper or hook under such a git command no longer finds them (2.1.323).
 - Security fixes: the sandbox did not fully protect a worktree's settings and hooks or a linked worktree's shared git folder, and sandboxed commands could write to the native updater's folder (2.1.325); the sandbox could switch off mid-session, `excludedCommands` let unnamed commands run outside it, and sandboxed commands could read file checkpoints (2.1.323).
 
+### Home-Folder, `.git` and Rewrite Changes (2.1.326–2.1.330)
+
+- **Sensitive home folders (2.1.326):** sandboxed commands on macOS, Linux and WSL no longer write to some sensitive home folders by default. Allow one with `sandbox.filesystem.allowWrite` in user or managed settings; a project setting cannot grant it.
+- The sandbox sets aside unexpected entries in a repository's `.git` folder after a command, keeps its state across a session until `/sandbox` or `/cd`, and on Linux/WSL creates missing `--add-dir` folders before each sandboxed command (2.1.326). With auto-allow off it asks before env-var-setting lines (2.1.326).
+- **Rewritten commands:** a command that a permission hook or SDK host rewrites while approving stays sandboxed if the original was checked as sandboxed; the approver can add `dangerouslyDisableSandbox: true` (2.1.326). A `PermissionRequest` rewrite that turns it into a sandbox-excluded command runs outside the sandbox (2.1.328). Claude sees when a sandbox-exempt command stayed sandboxed because its permission check relied on the sandbox (2.1.327).
+- A sandbox that cannot start (without `sandbox.failIfUnavailable`) is reported by refusing the next sandboxed Bash command (2.1.328).
+- `claude mcp serve` ignores `sandbox.excludedCommands`, and `/rewind` skips some files with the sandbox on (2.1.326). `--worktree` with a relative `--add-dir` changes which folder the Bash sandbox gets (2.1.327).
+- On Linux, `/sandbox` no longer lists `allowUnixSockets` entries as allowed, because they do not open those sockets there (2.1.329). The macOS error for over-long sandbox deny lists names the long lists (2.1.330).
+
 ### Nested User Namespaces on Linux — `sandbox.allowNestedUserNamespaces` (2.1.305+)
 
 Opt-in setting that lets sandboxed commands on Linux create user namespaces, which Chromium and rootless podman need. Upstream warns that it lets those commands get around the sandbox's file protections, so enable it only for a skill that must run such a tool.

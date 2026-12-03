@@ -1,6 +1,6 @@
 ---
 created: 2026-02-27
-modified: 2026-11-05
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -107,7 +107,7 @@ Single-turn LLM evaluation. Haiku by default, 30-second timeout.
 |-------|----------|---------|-------------|
 | `type` | Yes | — | `"prompt"` |
 | `prompt` | Yes | — | Prompt text. `$ARGUMENTS` is replaced with hook input JSON |
-| `model` | No | Fast model (Haiku) | Model for evaluation |
+| `model` | No | Fast model (Haiku) | Model for evaluation. Accepts aliases such as `haiku` or `sonnet` since 2.1.330; on older clients give a full model ID |
 | `timeout` | No | 30s | Seconds before canceling |
 | `statusMessage` | No | — | Custom spinner message while running |
 
@@ -132,7 +132,7 @@ Multi-turn subagent with tool access (Read, Grep, Glob, Bash). 60-second default
 | `timeout` | No | 60s | Seconds before canceling |
 | `statusMessage` | No | — | Custom spinner message while running |
 
-An agent hook honours its `model` since 2.1.300: aliases such as `haiku` resolve, and a subagent's model no longer overrides the hook's. If the model is unavailable the hook falls back to the **caller's** model; before 2.1.300 it fell back to **allowing the action**, a fail-open bug, so an older agent-hook gate with a `model` that might be unavailable was not a gate.
+An agent hook honours its `model` since 2.1.300: aliases such as `haiku` resolve, and a subagent's model no longer overrides the hook's. If the model is unavailable the hook falls back to the **caller's** model; before 2.1.300 it fell back to **allowing the action**, a fail-open bug, so an older agent-hook gate with a `model` that might be unavailable was not a gate. Since 2.1.327 an agent hook no longer runs past its timeout while compacting after a too-large refusal, so `timeout` bounds it in that case too.
 
 ### MCP Tool Hook (2.1.118+)
 

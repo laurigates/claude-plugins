@@ -195,6 +195,10 @@ done
 | The tool that finishes a server sign-in prompts even in bypass or auto mode | It always asks since 2.1.323; in `dontAsk`, sign in through `/mcp` |
 | A background MCP task's question vanished after Esc | Since 2.1.325 Esc means "answer later": the question stays in `/tasks`, and Claude is told when a task waits for input |
 | Some of a server's tools are missing with no error | The API rejected their input schemas; `/mcp` shows how many were dropped (2.1.323) |
+| A token ends up in shell history from `claude mcp add-json` | Since 2.1.327, `claude mcp add-json <name> -` reads the server JSON from stdin. Not available inside a session |
+| `claude mcp add`/`remove --scope project` dropped other top-level `.mcp.json` keys | Fixed in 2.1.327. `--scope project` now stops instead of overwriting when `.mcp.json` lists servers at the top level with no `mcpServers` key |
+| A `managed-mcp.json` added mid-session applies only partly | It may apply only at the next check (2.1.326); restart open sessions. A failed `headersHelper` no longer drops the server from other sessions, and a broken `.mcp.json` error gives the line and column (2.1.326) |
+| An unknown `easel` server appears, or an allow/deny list warns about it | `easel` is a built-in chart MCP server (2.1.330). A list that excludes it no longer warns at every start, and it stays blocked |
 
 ### SDK MCP server race condition (2.1.49/2.1.50)
 
