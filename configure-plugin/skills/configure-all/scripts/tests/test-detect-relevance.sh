@@ -10,7 +10,8 @@
 # project_type of "typescript" (quoted or bare) is honoured and the legacy
 # "node" maps to it; a tracked type outside the enum warns and leaves only the
 # TYPES=all rows eligible (#3830); Python, Rust and infrastructure fixtures get
-# their type and the SKIP/APPLY tiers REFERENCE.md describes (#3818).
+# their type and the SKIP/APPLY tiers REFERENCE.md describes (#3818); a
+# Python repo skips configure-cache-busting, whose TYPES is frontend only (#3906).
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -217,6 +218,7 @@ out11="$(bash "$detector" --project-dir "$py_repo")" || fail "detector failed on
 grep -q '^PROJECT_TYPE=python$' <<<"$out11" || fail "expected PROJECT_TYPE=python:\n$out11"
 expect_tier "$out11" configure-memory-profiling REVIEW "python repo (python only)"
 expect_tier "$out11" configure-ux-testing SKIP "python repo (frontend only)"
+expect_tier "$out11" configure-cache-busting SKIP "python repo (frontend only, #3906)"
 expect_tier "$out11" configure-dockerfile APPLY "python repo"
 expect_tier "$out11" configure-api-tests APPLY "python repo (fastapi + tests)"
 expect_tier "$out11" configure-coverage APPLY "python repo"
