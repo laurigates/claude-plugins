@@ -219,6 +219,38 @@ _UNSTAMPED_BA_NEEDLES = (
 )
 
 
+# Leading message text of the other blocking hooks, lowercased, so they too
+# classify without the script name the "[command hook N]" wrapper dropped
+# (#3532; 2026-W47: 33 of 356 hook blocks still `hook:unclassified`). The text
+# also works for worktree-location-guard's bracketless
+# "PreToolUse:Bash hook error: WORKTREE LOCATION: ..." shape. Each needle must
+# occur in its hook's source; test_friction_parse.py checks that.
+_HOOK_MESSAGE_KEYS = (
+    ("blocked: command accesses a sensitive file", "hook:secret-protection"),
+    (
+        "blocked: command may expose secret environment variables",
+        "hook:secret-protection",
+    ),
+    (
+        "blocked: dumping the full environment may expose secrets",
+        "hook:secret-protection",
+    ),
+    ("blocked: access to .env file", "hook:secret-protection"),
+    ("blocked: access to ssh key/config", "hook:secret-protection"),
+    ("blocked: access to cloud credentials", "hook:secret-protection"),
+    ("blocked: access to credential file", "hook:secret-protection"),
+    ("blocked: access to private key file", "hook:secret-protection"),
+    ("worktree location:", "hook:worktree-location-guard"),
+    ("pr issue linking:", "hook:pr-issue-linking"),
+    ("refusing this graphql", "hook:external-pr-merge-guard"),
+    ("terraform safety:", "hook:terraform-apply"),
+    ("terraform state lock:", "hook:terraform-state-lock"),
+    ("kubectl safety:", "hook:kube-context"),
+    ("helm safety:", "hook:kube-context"),
+    ("skaffold safety:", "hook:kube-context"),
+)
+
+
 def classifier_reason_slug(evidence: str) -> str:
     """Slug of a classifier denial's reason, `other` when no needle matches.
 
@@ -352,6 +384,9 @@ def canonical_signature(kind: str, tool: str, evidence: str) -> str:
             return "hook:harness-worktree-guard:other"
         if "secret-protection" in ev:
             return "hook:secret-protection"
+        for needle, sig in _HOOK_MESSAGE_KEYS:
+            if needle in ev:
+                return sig
         for needle, sig in [
             # git-plugin's merge-method guard: its reason text can say
             # "independent conventional commits", so it must precede the
