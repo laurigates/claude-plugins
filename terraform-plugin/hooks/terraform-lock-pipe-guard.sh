@@ -50,7 +50,9 @@
 # Known gaps: a tofu stage that is not the last command of a group before the
 # pipe (`(tofu plan; echo done) | head`), process substitution (`grep -m1 x <(
 # tofu plan)`), readers other than head/sed/grep (`awk 'NR==5{exit}'`, `rg -m`),
-# and a program name assembled from an expansion.
+# a program name assembled from an expansion, and an unlisted runner that takes
+# its command without a `--` separator (`somerunner tofu plan | head`). The
+# `--` rule over-blocks `echo -- tofu plan | head`.
 #
 # FAIL OPEN where ast-grep is absent, as validate-terraform-apply.sh and
 # bash-antipatterns.sh do: a PreToolUse hook that hard-fails without its parser
@@ -229,10 +231,13 @@ LOCK_PROG=""
 LOCK_SUB=""
 #
 # The program must be in command position: argv[0] after any NAME=value
-# assignments, or any later word when argv[0] is a prefix runner (timeout, env,
-# sudo, …), whose own options and values come first. So `echo tofu plan` and
-# `find terraform -name plan` are data.
-PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset "
+# assignments, any later word when argv[0] is a prefix runner (timeout, env,
+# sudo, a secret injector such as fnox or aws-vault, …), whose own options and
+# values come first, or the word right after a `--` separator, which is how
+# runners not on the list (`<runner> exec … -- tofu plan`) hand over the
+# command. So `echo tofu plan` and `find terraform -name plan` are data, while
+# `fnox exec --only TF_TOKEN -- tofu plan` is not.
+PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset fnox aws-vault doppler op dotenvx dotenv direnv sops chamber envchain with-contenv "
 lock_op() {
     local n=${#TOK_VAL[@]} i j k prog sub first=0 runner=0
     while [ "$first" -lt "$n" ] && [[ ${TOK_VAL[first]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
@@ -241,7 +246,8 @@ lock_op() {
     [ "$first" -lt "$n" ] || return 1
     case $PREFIX_RUNNERS in *" ${TOK_VAL[first]##*/} "*) runner=1 ;; esac
     for ((i = first; i < n; i++)); do
-        [ "$i" -eq "$first" ] || [ "$runner" = 1 ] || break
+        [ "$i" -eq "$first" ] || [ "$runner" = 1 ] \
+            || [ "${TOK_VAL[i - 1]}" = "--" ] || continue
         prog=${TOK_VAL[i]##*/}
         if [ "$prog" != "tofu" ] && [ "$prog" != "terraform" ]; then continue; fi
         # Skip global options (-chdir=…).
