@@ -167,10 +167,20 @@ if [ "$type_source" != "detected" ]; then
   esac
 fi
 
+# A tracked standards_version that differs from the one components.yaml
+# declares means the repo was stamped by another run (#3819). Warn; never block.
+skill_version="$(grep -m1 '^STANDARDS_VERSION=' <<<"$lister_out" | cut -d= -f2)"
+tracked_version=""
+[ -f .project-standards.yaml ] && tracked_version="$(sed -n "s/^standards_version:[[:space:]]*[\"']\{0,1\}\([^\"'#[:space:]]*\).*/\1/p" .project-standards.yaml | head -n1)"
+if [ -n "$tracked_version" ] && [ "$tracked_version" != "$skill_version" ]; then
+  add_issue "WARN" "STANDARDS_VERSION_MISMATCH" "tracked=${tracked_version} skill=${skill_version}"
+fi
+
 echo "PROJECT_DIR=$(pwd)"
 echo "PROJECT_TYPE=${project_type}"
 echo "PROJECT_TYPE_SOURCE=${type_source}"
-echo "STANDARDS_VERSION=$(grep -m1 '^STANDARDS_VERSION=' <<<"$lister_out" | cut -d= -f2)"
+echo "STANDARDS_VERSION=${skill_version}"
+[ -n "$tracked_version" ] && echo "STANDARDS_VERSION_TRACKED=${tracked_version}"
 for sig in pkg py cargo tf frontend dockerfile workflows tests integration http_api relplease k8s skaffold argocd sentry flags mise justfile makefile env mcp_json mcp_enabled docs cli_bin changelog; do
   v="s_${sig}"
   echo "SIGNAL_$(printf '%s' "$sig" | tr '[:lower:]' '[:upper:]')=${!v}"

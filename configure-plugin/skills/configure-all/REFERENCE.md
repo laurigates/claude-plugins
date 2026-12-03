@@ -41,6 +41,16 @@ the enum `frontend`, `typescript`, `infrastructure`, `python`, `rust`
 | `node` | Read as `typescript`: the detector called this type `node` before #3830, and `.project-standards.yaml` files written since may carry it |
 | Anything else (`cobol`, `ts`) | `STATUS=WARN` with an `unknown_project_type` issue; only the `TYPES=all` rows apply and every other row is `SKIP`. The run continues |
 
+### Standards version
+
+`STANDARDS_VERSION=` is the version `components.yaml` declares. When
+`.project-standards.yaml` tracks a `standards_version` (bare or quoted), the
+detector also prints it as `STANDARDS_VERSION_TRACKED=`. If the two differ, it
+reports `STATUS=WARN` with a `STANDARDS_VERSION_MISMATCH` issue
+(`MSG=tracked=<x> skill=<y>`); the ranking is unchanged and the run continues.
+Report the mismatch; Step 6 rewrites the tracked value to `STANDARDS_VERSION=`.
+A missing tracked value, or one equal to the declared version, adds no issue.
+
 ### Signals
 
 The detector prints each probe as `SIGNAL_<NAME>=true|false`. Probes prune
@@ -102,7 +112,9 @@ Run with --fix to apply automatic fixes.
 ## Standards Tracking Template
 
 `standards_version` is `STANDARDS_VERSION=` from the detector, which reads it
-from the top of `components.yaml`. Do not write another value.
+from the top of `components.yaml`. Do not write another value: a tracked value
+that differs makes the next run warn with `STANDARDS_VERSION_MISMATCH`
+([Standards version](#standards-version)).
 
 ```yaml
 # Standards Tracking
