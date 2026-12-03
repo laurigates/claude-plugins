@@ -36,14 +36,12 @@ import {
 } from "../core/session-nudges.ts";
 
 export {
-  END_TASK_CUE,
   END_TIMEOUT_MS,
   endNudgeReason,
   MIN_USER_TURNS,
   RECENT_USER_WINDOW,
   SPINUP_HOOK,
   SPINUP_TIMEOUT_MS,
-  SURVEY_SCRIPT,
   WIND_DOWN_PATTERN,
 } from "../core/session-nudges.ts";
 
@@ -198,7 +196,6 @@ export interface EndNudgeState {
 export async function runEndNudge(
   api: NudgeApi,
   ctx: NudgeContext,
-  repoRoot: string,
   state: EndNudgeState,
 ): Promise<void> {
   const sessionId = ctx.sessionManager.getSessionId();
@@ -218,11 +215,11 @@ export async function runEndNudge(
 
   state.pending.add(sessionId);
   try {
-    const capture = await probeCapture(execOf(api), ctx.cwd, repoRoot);
+    const capture = await probeCapture(execOf(api), ctx.cwd);
     if (!capture.surface) return;
     state.nudged.add(sessionId);
     api.sendMessage(
-      { customType: END_NUDGE_TYPE, content: endNudgeReason(capture.openTasks), display: true },
+      { customType: END_NUDGE_TYPE, content: endNudgeReason(), display: true },
       { triggerTurn: true, deliverAs: "followUp" },
     );
   } finally {
@@ -244,6 +241,6 @@ export function registerSessionNudges(
 
   pi.on("agent_settled", async (_event, ctx) => {
     if (!options.enabled()) return;
-    await runEndNudge(pi, ctx, options.repoRoot(), state);
+    await runEndNudge(pi, ctx, state);
   });
 }
