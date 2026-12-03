@@ -2760,7 +2760,7 @@ check_bash_patterns() {
       local scripts_dir
       scripts_dir="$(dirname "$skill_file")/scripts"
       if [ ! -d "$scripts_dir" ]; then
-        recommendations+=("⚠️ ${plugin}/${skill_name}: ${util_count} shell utility Bash patterns (${util_list}) — consider consolidating into scripts/ with Bash(bash *)")
+        recommendations+=("⚠️ ${plugin}/${skill_name}: ${util_count} shell utility Bash patterns (${util_list}) — consider consolidating into a scripts/ helper granted as Bash(bash \${CLAUDE_SKILL_DIR}/scripts/<name>.sh *), not Bash(bash *)")
         has_warnings=true
       fi
     fi

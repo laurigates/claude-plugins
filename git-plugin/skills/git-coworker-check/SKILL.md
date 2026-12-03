@@ -5,7 +5,7 @@ args: "[--check | --claim | --release]"
 argument-hint: "[--claim | --release | --check (default)]"
 allowed-tools: Bash(bash *), Bash(git status *), Bash(git stash *), Bash(git rev-parse *), Read, TodoWrite
 created: 2026-04-21
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-05-19
 ---
 
@@ -145,7 +145,7 @@ Bulk-edit / commit-loop skills invoke this **before staging any files**. For the
 
 | Context | Command |
 |---------|---------|
-| Cheapest detection (no baseline) | `bash scripts/detect-coworkers.sh` |
+| Cheapest detection (no baseline) | `bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh` |
 | Full detection with drift | Add `--baseline-status` + `--baseline-stash` from a `--claim` run |
 | One-line verdict check | `... \| awk -F= '/^VERDICT=/ {print $2}'` |
 

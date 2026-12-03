@@ -1546,6 +1546,33 @@ assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
   "$out_pub6" "#3308"
 rm -rf "${root:?}/$PLUGIN/skills/foundryvtt-module-scaffold"
 
+# --- Shell-utility consolidation advice names an anchored grant (#3666) -------
+# Three or more shell-utility Bash patterns with no scripts/ directory raise a
+# recommendation to consolidate. It used to suggest Bash(bash *), which
+# .claude/rules/agentic-permissions.md lists as a grant to avoid (it
+# prefix-matches any `bash -c '<script>'`).
+util_dir="$root/$PLUGIN/skills/util-heavy"
+mkdir -p "$util_dir"
+{
+  printf -- '---\n'
+  printf 'name: util-heavy\n'
+  printf 'description: Fixture skill util-heavy. Use when exercising the compliance self-test.\n'
+  printf 'allowed-tools: Bash(jq *), Bash(head *), Bash(wc *), Read\n'
+  printf 'created: 2026-12-03\n'
+  printf 'modified: 2026-12-03\n'
+  printf 'reviewed: 2026-12-03\n'
+  printf -- '---\n\n'
+  printf '# Fixture util-heavy\n\nBody text.\n'
+} > "$util_dir/SKILL.md"
+run_check; out_util="$OUT"
+assert_contains "util consolidation: recommendation is raised" \
+  "$out_util" "util-heavy: 3 shell utility Bash patterns"
+assert_absent "util consolidation: does not recommend Bash(bash *)" \
+  "$out_util" "with Bash(bash *)"
+assert_contains "util consolidation: recommends an anchored script grant" \
+  "$out_util" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/<name>.sh *)'
+rm -rf "$util_dir"
+
 echo "---"
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

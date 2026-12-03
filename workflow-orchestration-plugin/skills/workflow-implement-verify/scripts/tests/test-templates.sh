@@ -59,6 +59,15 @@ if [[ "$docs" == *"because a PR can merge while its verifier runs"* \
 fi
 echo "PASS SKILL.md states the PR-state check's reason per template"
 
+# 5b. SKILL.md stays within the compliance check's 10,000-character WARN line
+#     (scripts/plugin-compliance-check.sh SKILL_SIZE_WARN_CHARS); detail lives in
+#     references/ (#3666, #3642).
+chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill")
+if (( chars > 10000 )); then
+  echo "FAIL SKILL.md is $chars characters, over the 10,000-character WARN line"; exit 1
+fi
+echo "PASS SKILL.md is $chars characters, within the 10,000-character WARN line"
+
 # 6. The PR-state ancestry test the briefs prescribe, run against git (#3642).
 #    A merged PR whose head was pushed from another clone, with its branch
 #    deleted on merge, leaves a headRefOid the local clone does not have and
