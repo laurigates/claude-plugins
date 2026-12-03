@@ -1,6 +1,6 @@
 # Hook Behaviour Fixes: Version History
 
-Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-reference.md`](../.claude/rules/hooks-reference.md) describes current behaviour; this file holds what used to be broken, moved out so the path-scoped rule stays under the 50,000-char ceiling (`scripts/check-context-engineering.py --strict`). Read it only when debugging a hook on a Claude Code older than the version tagged below.
+Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-reference.md`](../.claude/rules/hooks-reference.md) describes current behaviour; this file holds what used to be broken, moved out so the path-scoped rule stays under the 50,000-char ceiling (`scripts/check-context-engineering.py --strict`). Read the table only when debugging a hook on a Claude Code older than the version tagged in it. [Behaviour changes from 2.1.317](#behaviour-changes-from-21317) holds current behaviour that no longer fits in the rule; read it before relying on a hook detail newer than 2.1.316.
 
 | Version | Area | What was broken, and the fix |
 |---------|------|------------------------------|
@@ -24,3 +24,18 @@ Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-ref
 | 2.1.295 | Async | An async hook's JSON output was ignored when printed over several lines, and an async `SessionStart` hook's unchanged context was re-added on every resume. On older clients, emit async JSON on one line (`jq -c`). |
 | 2.1.304 | `PreToolUse` | A `PreToolUse` hook's deny reason was replaced by a timeout error when an Agent SDK callback hook on the same tool call timed out. |
 | 2.1.304 | Headless runs | A plugin could keep a headless run going past `--max-turns`, Stop or ended input by spawning or re-running subagents. |
+
+## Behaviour changes from 2.1.317
+
+Hook behaviour changes, by release window, that bear on how a hook is written or debugged. Unlike the table above these describe current behaviour; they live here because the rule is at its size ceiling. Pure display fixes are left out.
+
+### 2.1.317–2.1.321
+
+- `PostToolUse` hooks now run for a tool call that finishes after a new message interrupted the turn, with up to 10 s to finish (2.1.319). A PostToolUse hook can no longer replace the `AskUserQuestion` answer or the `ExitPlanMode` plan in Cowork cloud sessions (2.1.321).
+- A `PreToolUse` `mcp_tool` hook whose answer exceeds 16 MiB now refuses the tool call instead of being skipped, the same fail-closed stance as the rule's 2.1.288 note (2.1.321).
+- A PreToolUse `ask` is no longer lost when another hook's `defer` finished first and could not be honoured; embedding apps get their own hook's `ask` reason when several hooks ask (2.1.321). A large hook output no longer points Claude at the file holding another hook's output from the same tool call (2.1.321).
+- Hook matchers, deny/ask rules and `disallowedTools` written with a claude.ai connector's terminal name (`mcp__claude_ai_Slack`) apply in Claude Desktop too (2.1.319).
+- Self-hosted runners: `--trust-workspace false` also stops hooks declared in repository settings files and in skills (2.1.319).
+- Agent SDK hook callbacks accept `onFailure: "block"`, the option command and HTTP hooks gained in 2.1.295 (2.1.317).
+- Remote sessions no longer run `UserPromptSubmit` hooks on a permission answer replayed after a restart (2.1.321). A `Setup` hook's `CLAUDE_ENV_FILE` reaches Bash in cloud sessions (2.1.318).
+- Fixed: Windows `FileChanged` hooks with `watchPaths` stopped after the first shell command when the drive letter was lowercase (2.1.321). OTel `num_hooks`/`num_success` leave out two built-in hooks in non-interactive sessions (2.1.321), so a count compared across versions shifts by two.

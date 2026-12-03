@@ -1,6 +1,6 @@
 ---
 created: 2026-10-02
-modified: 2026-11-05
+modified: 2026-12-03
 reviewed: 2026-10-02
 paths:
   - "**/agents/**"
@@ -107,6 +107,18 @@ Agent tool with run_in_background: true
 | 2.1.143 | `/bg` preserves `--mcp-config`, `--settings`, `--add-dir`, `--plugin-dir`, and `--strict-mcp-config` across respawn |
 | 2.1.169 | Background sessions are now told that edits to the shared checkout are blocked until `EnterWorktree` is called — the session gets explicit guidance to enter a worktree before writing, instead of silently failing edits |
 
+### Loops, Task List and Background Agents (2.1.317–2.1.321)
+
+- **Self-paced `/loop` ends when a turn finishes without rescheduling** (2.1.319). It no longer schedules a fallback wakeup, so a self-paced loop that must keep going has to reschedule on every turn. `CLAUDE_CODE_LOOP_KEEPALIVE=1` restores the old fallback-wakeup behaviour.
+- `/tasks` gains an "Earlier in this session" row: a finished subagent can be reopened and messaged after it leaves the list or after a restart (2.1.319). `/clear` no longer kills the running commands of background agents, teammates and workflows that keep running (2.1.319).
+- `SendMessage` to a running background agent arrives sooner: its running command moves to the background without being stopped (2.1.317).
+- Background subagents move a shell command to the background after 3 minutes on every provider (2.1.318). `claude -p` no longer tells Claude that background commands get 30 minutes when they are stopped after 10 (2.1.321); the 30-minute default above is the `run_in_background` command timeout, which this message had misstated for `-p`.
+- Background command notifications and `TaskStop` results show only the start and end of a command over 1,000 characters (2.1.321).
+- Background-agent reports: a report lost when compaction ran before Claude answered is fixed (2.1.321); a refused later report says so and how to ask for it (2.1.319); waiting reports in headless, desktop and VS Code sessions are answered in one call (2.1.321).
+- Workflows: Claude is told when a running workflow is stopped or paused (2.1.321); a workflow resumed after a usage limit no longer re-runs finished agents (2.1.318).
+- Worktrees: a sandbox escape when creating a worktree is fixed (2.1.319, security); a `claude --bg --worktree` setup failure shows the full error in agent view (2.1.321).
+- Agent teams (2.1.317): late messages no longer re-create a deleted inbox, an old shutdown approval no longer removes a re-created teammate, and tmux/iTerm2 teammates no longer start in auto mode under a manual-mode lead.
+
 > **Note (2.1.154)**: `claude agents` accepts `! <command>` to run a shell command as a background session (equivalently `claude --bg --exec '<command>'`). Use it to fire off a one-shot background job from the dashboard without a full interactive session.
 
 ### Dynamic Workflows (`/workflows`, 2.1.154+)
@@ -168,6 +180,8 @@ The dashboard's "new session" launcher accepts the same flags as the top-level `
 | `--model <model>` | Pick the model (`opus`, `sonnet`, `haiku`, `fable`, `best`, or a full ID such as `claude-fable-5-2`) |
 | `--effort <level>` | Set effort (`low`, `medium`, `high`, `xhigh`, `max`) |
 | `--dangerously-skip-permissions` | Skip permission prompts — use only in trusted sandboxes |
+
+Since 2.1.321, `claude agents` also honours `--permission-mode`, `--dangerously-skip-permissions`, `--model`, `--effort` and `--agent` given **before** the `agents` subcommand (`claude --model opus agents`); earlier versions ignored them there.
 
 Pair `--cwd` with the launch flags to spin up isolated, per-directory background sessions without leaving the dashboard.
 

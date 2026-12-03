@@ -1,6 +1,6 @@
 ---
 created: 2026-01-16
-modified: 2026-11-25
+modified: 2026-12-03
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -510,6 +510,16 @@ Classifier model selection (2.1.302): `CLAUDE_CODE_AUTO_MODE_MODEL` picks the **
 - Sandboxed commands and auto-accepted edits cannot modify the file passed with `--mcp-config` (2.1.309). A disabled MCP server is no longer reconnected by a later permission prompt in print and SDK sessions (2.1.309).
 - Under `allowManagedPermissionRulesOnly`, plugins that Claude Desktop mounts by path lose their `allowed-tools` (2.1.305).
 - `claude ultrareview` requires workspace trust (2.1.309): on a terminal it asks, otherwise it refuses. A script passes `--trust-workspace` (no value) or sets `CLAUDE_CODE_DISABLE_ULTRAREVIEW_TRUST_CHECK=1`.
+
+### Prompt, Rule and Mod Changes (2.1.317–2.1.321)
+
+- **`permissions.denyInsteadOfPrompting` (2.1.319):** a tool call that would wait on a permission prompt is denied and the turn continues, in terminal sessions, subagents and teammates. A skill run under it must have every call it needs pre-approved, as in `dontAsk`.
+- `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` (2.1.319) stops feature-flag fetching without disabling telemetry. The auto-mode consequences of running with flags or telemetry off are in `auto-mode.md` § Availability.
+- Rule evaluation (2.1.319): a session's exact Bash/PowerShell ask rule is refused, not asked, when a broader deny covers the command; `which` with flags outside a lookup/display set asks; Monitor's WebSocket watch follows Bash rules; a plain `timeout DURATION` wrapper on a read-only command no longer prompts. `$PWD`-relative Bash reads no longer prompt where the typed-out path does not (2.1.321).
+- Security fixes: a crafted environment prefix hiding part of a command, Bash deny/ask missing quoted words, and `sed` skipping the check in accept-edits/auto (2.1.319); read-only Bash running outside the sandbox unprompted, file writes judged from the wrong folder, and deny rules and protected-file prompts missing `cp`/`mv` into a directory (2.1.321). `/bin/cp`-style absolute paths get the same checks as `cp`/`mv` (2.1.321).
+- Mods (2.1.321): mods Claude writes turn on without asking in auto and bypass modes, even under managed `allowUnsandboxedCommands: false` or `allowManagedDomainsOnly`, and do not load in `dontAsk`. A mod's own `$.tool.call`/`$.mcp.call` raises no prompt even under ask rules or in `dontAsk`/`-p`; deny rules and org policy still apply.
+- Account email: 2.1.317 added a check that asks before a web or shell call sends the account email; 2.1.321 narrowed it to refuse only shell commands that hold the email **and** name a User-Agent. A skill that sets a User-Agent must not put the account email in it.
+- `deniedMcpServers` URL entries also block Anthropic-provided servers and cloud or self-hosted connectors whose upstream URL matches (2.1.318).
 
 ### Hook `if` Condition Matching (2.1.147+)
 

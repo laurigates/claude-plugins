@@ -1,6 +1,6 @@
 ---
 created: 2025-12-20
-modified: 2026-11-06
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -44,6 +44,15 @@ Use `/reload-skills` after scaffolding a new skill so it becomes invocable immed
 ### Nested `.claude/skills` Directories (2.1.178+)
 
 Skills in **nested** `.claude/skills` directories (not just the project root) now load. When two skills collide on name across scopes, the skill is surfaced in disambiguated `plugin:name` form so both remain addressable. Combine with the project-root auto-load behavior in `.claude/rules/plugin-structure.md` (§ Local `.claude/skills` Plugins). Since 2.1.312 per-directory and `paths:` skills are also found after a Bash `cd` deeper into a git repo.
+
+Nested loading has since narrowed, so do not tell a reader that a nested skill folder is always picked up:
+
+| Version | Narrowing |
+|---------|-----------|
+| 2.1.319 | With the Bash sandbox on, `.claude/skills` folders below the starting folder load only when Claude Code starts there or `/cd`s there |
+| 2.1.321 | `.claude/skills` folders inside `~/.claude/plugins` no longer load when Claude works on files there |
+
+Also in 2.1.317–2.1.321: project skills, commands and agents no longer stay missing after their folder is removed and restored mid-session (`git stash`, entering a worktree) (2.1.321); a skill or command name containing a Bamum letter is refused, extending the 2.1.299 hidden-character rule (2.1.321); a slash command typed after leading whitespace runs instead of reaching Claude as text (2.1.319); a custom command that fails, or that only Claude can invoke, no longer prints nothing under `-p`/SDK (2.1.318); headless sessions reload mods in `.claude/skills` when files change, and `CLAUDE_CODE_PLUGIN_DIR_WATCH=0` turns that off (2.1.321).
 
 ### Hiding Bundled Skills (2.1.169+)
 

@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -286,6 +286,16 @@ When plugins declare dependencies on one another, the harness enforces the graph
 | `claude plugin enable <plugin>` | Force-enables transitive dependencies in one step. |
 
 This prevents the previous "I disabled a base plugin and now its dependents fail mysteriously" footgun.
+
+`claude plugin update`, `/plugin` "Update now" and background auto-update install dependencies that a new version adds (2.1.319); before that, a release adding a dependency left it uninstalled on upgrade. Auto-updates no longer re-download per worktree or folder (2.1.321).
+
+### Marketplace and Validate Changes (2.1.317–2.1.321)
+
+- **Managed `extraKnownMarketplaces` take-overs (2.1.321):** a marketplace name declared there cannot be added from another source, entries from elsewhere are hidden, and the listed plugins reinstall from the declared marketplace. A take-over from an undeclared source sets saved data aside for `cleanupPeriodDays`, and options and secrets until `claude plugin restore-set-aside`.
+- `--add-dir` directories register plugin marketplaces only after that directory's trust dialog is accepted (2.1.319).
+- `claude plugin validate` no longer passes a custom-named marketplace file that `marketplace add` rejects (2.1.318), so a green validate on an older client is not proof the file installs. `claude plugin eval` no longer suggests the impossible `max: 0` (2.1.319).
+- Plugin monitors no longer trigger the "Background work is running" exit prompt (2.1.317).
+- `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321); see `skill-development.md` § Nested `.claude/skills` Directories.
 
 ## Plugin Sources
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-02-26
-modified: 2026-11-11
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -26,7 +26,7 @@ Comprehensive reference for Claude Code hook events, schemas, and patterns. This
 
 > **Skill hook cap (2.1.304)**: the skills of one source (a repo, the user's own folder or a plugin) can register at most **1,024 hooks and 16,384 matcher characters per session**. A plugin that spreads hooks across many skills' frontmatter shares one budget.
 
-> **Version-history sidecar**: dated notes for bugs since fixed (matcher/`if` fixes 2.1.147-2.1.191, worktree `transcript_path`, `SessionStart` stderr, keep-alives, working-directory deletion, async JSON, exit-code and output fixes 2.1.214-2.1.304) moved to [`docs/hooks-version-history.md`](../../docs/hooks-version-history.md). The behaviour described in this file is current; the sidecar records only what used to be broken.
+> **Version-history sidecar**: [`docs/hooks-version-history.md`](../../docs/hooks-version-history.md) holds dated notes for bugs since fixed (2.1.141-2.1.304) and, because this file is at its 50,000-char ceiling, the hook behaviour changes from 2.1.317 on, by release window. Read it before relying on a hook detail newer than 2.1.316.
 
 ## Hook Events
 

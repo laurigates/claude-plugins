@@ -1,6 +1,6 @@
 ---
 created: 2026-02-25
-modified: 2026-11-07
+modified: 2026-12-03
 reviewed: 2026-09-23
 paths:
   - "**/agents/**"
@@ -191,7 +191,9 @@ Distinct from nesting depth above, Claude Code also caps how many subagents may 
 
 **Resolution order (2.1.251+):** per-spawn `Agent(model: …)` > agent frontmatter `model:` > `CLAUDE_CODE_SUBAGENT_MODEL` > the main session model. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` (2.1.257) overrides all of these, so a frontmatter `model: opus` is a default, not a guarantee, when a user or CI environment sets the force variable; `scripts/check-agent-model.sh` checks the frontmatter only. The model actually used is reported in the `SubagentStart` hook's `subagent_model` field (`.claude/rules/hooks-reference.md`).
 
-**Effort resolution (2.1.316+):** per-spawn `Agent(effort: …)` > agent frontmatter `effort:` > `CLAUDE_CODE_SUBAGENT_EFFORT` > the session's effort. Before 2.1.316 a subagent that no layer named an effort for inherited the session's. `CLAUDE_CODE_EFFORT_LEVEL` overrides the per-spawn and frontmatter values (see [Lean subagents](#lean-subagents-omitclaudemd--a-narrow-tools-list)).
+**Effort resolution (2.1.316+):** per-spawn `Agent(effort: …)` > agent frontmatter `effort:` > `CLAUDE_CODE_SUBAGENT_EFFORT` > the session's effort. Before 2.1.316 a subagent that no layer named an effort for inherited the session's. Since 2.1.317 the last layer depends on the model: a subagent or teammate on a **different model** from the main conversation uses that model's saved effort level or its default, not the session's effort. `CLAUDE_CODE_EFFORT_LEVEL` overrides the per-spawn and frontmatter values (see [Lean subagents](#lean-subagents-omitclaudemd--a-narrow-tools-list)).
+
+When "Switch models when a message is flagged" is set to "Ask each time", a subagent stops instead of switching models (2.1.318). After safeguards stop a subagent, Claude is told to retry with a narrower prompt or tell the user, not to do the work itself (2.1.319), so a dispatching skill should expect that retry rather than an inline fallback.
 
 On an org account that restricts model choice, an agent's `model: opus` frontmatter steps down to the newest org-allowed model in the Opus family rather than falling back to the parent session's model (2.1.222); a hard-restricted request instead warns and runs the parent's model (2.1.223).
 

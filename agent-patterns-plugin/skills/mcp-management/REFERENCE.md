@@ -187,6 +187,11 @@ done
 | `claude mcp add`/`remove` run below the repo root edits the wrong project entry | Fixed in 2.1.311 |
 | Interrupt does not take effect while an MCP resource read is pending | Fixed in 2.1.311 |
 | A subagent cannot see tools from a server that connected after it started | Fixed in 2.1.311 |
+| A long-running MCP task call returns at once and reports later | MCP tasks in the terminal move to the background immediately (2.1.319). `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` waits inside the tool call instead; `CLAUDE_CODE_DISABLE_MCP_TASKS=1` turns MCP tasks off. They work without feature flags on Bedrock, Vertex, Foundry and gateways |
+| A stdio server on the older handshake will not connect | Fixed in 2.1.319. A stdio server that dies within 3 s is pinned to the legacy handshake for 7 days (2.1.318) |
+| Concurrent `claude mcp add`/`remove` lose an entry | They take the config lock since 2.1.318 |
+| A call made before the tool loaded fails with no hint | Since 2.1.318 it returns the tool's input schema. A server showing connected with no tools after reconnect is fixed (2.1.321) |
+| OAuth refresh token sent to another host after a redirect | Security fix in 2.1.321 |
 
 ### SDK MCP server race condition (2.1.49/2.1.50)
 

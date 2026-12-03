@@ -1,6 +1,6 @@
 ---
 created: 2026-03-03
-modified: 2026-11-05
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -140,6 +140,14 @@ If a sandboxed session previously failed to start in a repo that symlinks `.clau
 Later fixes: sandbox protections apply to a worktree entered by `claude -p --resume` or `--continue` (2.1.314), and Linux sandboxed Bash no longer fails with `bwrap: Can't create file` when a `--plugin-dir` folder is also an added directory under `blockReadsOutsideWorkingDirectories` (2.1.311). The Bash tool description no longer claims the working directory always persists between calls (2.1.311), so a skill should not rely on a `cd` carrying over; pass absolute paths.
 
 Diagnostics: `/sandbox` and the startup warning name Ubuntu's AppArmor restriction on user namespaces, and how to lift it, when it keeps bubblewrap from starting (2.1.310). A `denyRead` glob with brackets that are not a character class no longer stops the sandbox from starting (2.1.304).
+
+### Worktree, Nested-Skill and Proxy Changes (2.1.319–2.1.321)
+
+- Security: a sandbox escape when creating a worktree (2.1.319) and a read-only Bash command running outside the sandbox without a prompt (2.1.321) are fixed.
+- With the sandbox on, nested `.claude/skills` folders below the start folder load only when Claude Code starts there or after `/cd` (2.1.319); see `skill-development.md` § Nested `.claude/skills` Directories.
+- `CLAUDE_CODE_PROXY_RESOLVES_HOSTS` can no longer come from settings files where the host manages the network; set it in the process environment (2.1.319).
+- Cloud sessions no longer report an allowed host as "probably not allowed" when the proxy could not connect (2.1.321), so that message on an older client is not evidence the host is off the allowlist. `pkill`/`pgrep`/`pidwait` no longer match the session's own parent processes (2.1.321).
+- Mods Claude writes turn on in auto and bypass modes even under managed `allowUnsandboxedCommands: false` (2.1.321); see `agentic-permissions.md` § Prompt, Rule and Mod Changes.
 
 ### Nested User Namespaces on Linux — `sandbox.allowNestedUserNamespaces` (2.1.305+)
 

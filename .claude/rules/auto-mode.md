@@ -1,6 +1,6 @@
 ---
 created: 2026-04-29
-modified: 2026-11-25
+modified: 2026-12-03
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -46,6 +46,15 @@ telemetry off (2.1.282).
 including a direct API connection (2.1.281): `0` opts out, `1` opts in. Where
 the review runs server-side, read-only and sandboxed shell commands also wait
 for it and are blocked if it flags them (2.1.281).
+
+With telemetry or feature flags off (including behind LLM gateways), 2.1.319
+removed the fallback to the built-in classifier: a call the server cannot check
+is asked about or denied, and `claude -p` exits 1 when no safety check was
+available. `CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps the client-side classifier.
+Behind a gateway, `CLAUDE_CODE_AUTO_MODE_SERVER=1` now wins over
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, and project settings and plugins can
+no longer switch the server-side check back on (2.1.319). `/config` shows Auto
+as the default mode (2.1.321).
 
 The **client-side** classifier ignores an `ANTHROPIC_DEFAULT_SONNET_MODEL` pin
 naming Sonnet 5.5 or Opus 5.5 and uses Sonnet 5 instead (2.1.288), so that pin
