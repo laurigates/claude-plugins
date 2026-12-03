@@ -14,6 +14,11 @@ All commands support two modes:
 - `--check-only` - Audit current state without making changes
 - `--fix` - Automatically configure to meet standards
 
+Skills that write JSON (`configure-mcp`, `configure-claude-plugins`) finish with
+[`scripts/format-json.sh`](scripts/format-json.sh), which applies the
+biome/prettier default layout and then runs the repo's own formatter at its
+resolved version, so the written file passes a formatter-checked CI.
+
 ## Skills
 
 The domain grouping below mirrors the authoritative manifest
