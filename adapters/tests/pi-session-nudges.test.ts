@@ -6,8 +6,6 @@
  * the shipped hook through a real child process.
  */
 
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the parity block names the shell hook's ${task_cue} literally
-
 import { describe, expect, test } from "bun:test";
 import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +16,6 @@ import { defaultConfig, parseConfigText } from "../pi/config.ts";
 import skillDiscovery, { DEFAULT_REPO_ROOT } from "../pi/index.ts";
 import {
   END_NUDGE_TYPE,
-  END_TASK_CUE,
   endNudgeReason,
   genuineUserMessages,
   MIN_USER_TURNS,
@@ -310,39 +307,21 @@ describe("end nudge (agent_settled)", () => {
     await fire("agent_settled", { type: "agent_settled" }, ctxOf(WINDING_DOWN));
     expect(sent).toEqual([
       {
-        message: { customType: END_NUDGE_TYPE, content: endNudgeReason(false), display: true },
+        message: { customType: END_NUDGE_TYPE, content: endNudgeReason(), display: true },
         options: { triggerTurn: true, deliverAs: "followUp" },
       },
     ]);
-    expect(endNudgeReason(false)).toContain("session-plugin:session-end");
+    expect(endNudgeReason()).toContain("session-plugin:session-end");
   });
 
-  test("open tasks add the taskwarrior cue; the survey runs against the session cwd", async () => {
+  test("open tasks add no taskwarrior cue and the task store is not surveyed (#2360 C8)", async () => {
     const { execCalls, sent, fire } = register(
       endResponder({ task: true, summary: { OPEN_TASKS: "2", RECENT_TASK_COUNT: "0" } }),
     );
     await fire("agent_settled", {}, ctxOf(WINDING_DOWN, "/proj"));
-    expect(contentOf(sent)).toBe(endNudgeReason(true));
-    expect(endNudgeReason(true)).toContain(END_TASK_CUE);
-    const survey = execCalls.find((c) => c.args[0]?.endsWith("session-survey.sh"));
-    expect(survey?.args.slice(1)).toEqual(["--summary", "--project-dir", "/proj"]);
-    expect(survey?.options?.timeout).toBe(10_000);
-  });
-
-  test("a low-confidence zero is not a clean queue: the cue stays", async () => {
-    const { sent, fire } = register(
-      endResponder({
-        task: true,
-        summary: {
-          OPEN_TASKS: "0",
-          RECENT_TASK_COUNT: "0",
-          TASK_SCOPE: "exact",
-          PROJECT_CONFIDENCE: "low",
-        },
-      }),
-    );
-    await fire("agent_settled", {}, ctxOf(WINDING_DOWN));
-    expect(contentOf(sent)).toBe(endNudgeReason(true));
+    expect(contentOf(sent)).toBe(endNudgeReason());
+    expect(endNudgeReason()).not.toContain("state-sync");
+    expect(execCalls.some((c) => c.args[0]?.endsWith("session-survey.sh"))).toBe(false);
   });
 
   test("fewer than six genuine turns: silent, nothing executed", async () => {
@@ -402,12 +381,12 @@ describe("end nudge (agent_settled)", () => {
     expect(sent).toEqual([]);
   });
 
-  test("no taskwarrior but a justfile: nudges without the task cue", async () => {
+  test("no taskwarrior but a justfile: nudges", async () => {
     const withJustfile = mkdtempSync(join(tmpdir(), "pi-nudge-just-"));
     writeFileSync(join(withJustfile, "justfile"), "default:\n");
     const { sent, fire } = register(endResponder({ task: false }));
     await fire("agent_settled", {}, ctxOf(WINDING_DOWN, withJustfile));
-    expect(contentOf(sent)).toBe(endNudgeReason(false));
+    expect(contentOf(sent)).toBe(endNudgeReason());
   });
 
   test("disabled: silent", async () => {
@@ -441,12 +420,9 @@ describe("parity with session-end-nudge.sh", () => {
     expect(RECENT_USER_WINDOW).toBe(Number(capture(/recent=\$\(.*\| tail -(\d+)\)/)));
   });
 
-  test("same offer text, with and without the taskwarrior cue", () => {
-    const reason = capture(/^reason="(.*)"$/m);
-    // The assignment inside the open-tasks branch, not the empty initialiser.
-    const cue = capture(/^\s+task_cue="(.+)"$/m);
-    expect(endNudgeReason(false)).toBe(reason.replace("${task_cue}", ""));
-    expect(endNudgeReason(true)).toBe(reason.replace("${task_cue}", cue));
+  test("same offer text, with no taskwarrior cue", () => {
+    expect(endNudgeReason()).toBe(capture(/^reason="(.*)"$/m));
+    expect(script).not.toContain("task_cue");
   });
 });
 
