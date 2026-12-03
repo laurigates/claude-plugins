@@ -167,6 +167,18 @@ config-drift.py --format=report                    # + embeddings, scheduled use
 hash**, never mtime, so it cannot go stale and cannot be invalidated by a
 checkout that rewrites timestamps.
 
+The SessionStart probe (`hooks/config-drift-probe.sh`) hit its 5 s hook timeout
+on some sessions (#3822), so it runs the fast tier through a TTL cache with
+background recompute (`hooks/lib/drift-probe-cache.sh`, byte-identical to the
+copy in `taskwarrior-plugin`). The hook emits the last result at once and, when
+it is older than `CLAUDE_DRIFT_PROBE_CACHE_TTL` (default `3600` s), refreshes it
+in the background after returning. With no cached result it waits up to
+`CLAUDE_DRIFT_PROBE_SYNC_BUDGET` (default `3` s) for the first run and otherwise
+writes no signal for that session, which the aggregator reads as "did not run".
+`CLAUDE_DRIFT_PROBE_CACHE_TTL=0` restores the synchronous run;
+`CLAUDE_DRIFT_PROBE_CACHE_DIR` moves the cache from its default
+`${XDG_CACHE_HOME:-~/.cache}/claude-drift-probes`.
+
 **Waivers.** A finding judged not to be a defect is suppressed by a waiver that
 records the content hash of every file it vouches for, so it expires the moment
 one of them is edited. Without that, a recurring report re-lists its

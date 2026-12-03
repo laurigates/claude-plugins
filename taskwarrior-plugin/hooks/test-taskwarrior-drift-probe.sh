@@ -61,6 +61,9 @@ exit 0
 SH
 chmod +x "${BIN}/task" "${BIN}/gh"
 export PATH="${BIN}:${PATH}"
+# These cases pin the probe's own logic, run by run, so the whole-probe TTL
+# cache (#3822, covered by test-drift-probe-cache.sh) is switched off here.
+export CLAUDE_DRIFT_PROBE_CACHE_TTL=0
 
 # Fake reconcile.sh: emits a controlled dry-run result and records that it ran.
 FAKE_RECONCILE="${WORK}/fake-reconcile.sh"

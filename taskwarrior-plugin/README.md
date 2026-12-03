@@ -193,6 +193,21 @@ network I/O itself and fails open on a stale/corrupt queue.
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_TTL` | `14400` | Poll interval in seconds; `0` disables the stale check |
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_LIMIT` | `50` | Max linked tasks inspected per poll (the count is a floor above this) |
 | `CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS` | unset | Set `1` to skip the dead-PID `+ACTIVE` claim check |
+| `CLAUDE_DRIFT_PROBE_CACHE_TTL` | `3600` | Seconds the whole probe's last result stays fresh; `0` runs every check synchronously each session |
+| `CLAUDE_DRIFT_PROBE_CACHE_DIR` | `${XDG_CACHE_HOME:-~/.cache}/claude-drift-probes` | Where that result is cached, one file per probe and working directory |
+| `CLAUDE_DRIFT_PROBE_SYNC_BUDGET` | `3` | Seconds a session with no cached result waits for the first run |
+
+All of the checks above run as one compute step behind a second, whole-probe
+cache (`hooks/lib/drift-probe-cache.sh`, #3822), because the probe hit its 5 s
+hook timeout on some sessions. The hook emits the last result at once; when that
+result is older than `CLAUDE_DRIFT_PROBE_CACHE_TTL` it starts one background
+recompute that refreshes the cache after the hook has returned, so a finding can
+lag by up to one TTL plus one session. With no cached result, the hook waits up
+to the sync budget for the first run and otherwise writes no signal for that
+session (the aggregator reads a missing file as "did not run", not as "no
+drift"). The same helper ships byte-identical in `health-plugin` for
+`config-drift-probe.sh`; `hooks/test-drift-probe-cache.sh` checks the two copies
+and the timing.
 
 ### Drift is also swept on a cadence (scheduled poll)
 
