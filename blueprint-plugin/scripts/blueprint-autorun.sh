@@ -77,9 +77,11 @@ usage() {
 #     inside single quotes is one quote, `\"` inside double quotes is a quote);
 #     trailing whitespace is trimmed;
 #   - a plain id, status, title or created value continues on more-indented
-#     lines, each folded in with one space, until a ` #` comment, a list item
-#     or a less-indented line; a blank line inside is skipped, not kept as
-#     the newline YAML would fold it to;
+#     lines (a line starting with `- ` included), each folded in with one
+#     space, until a ` #` comment or a less-indented line; a blank line inside
+#     is skipped, not kept as the newline YAML would fold it to; quoted
+#     multi-line scalars and `>`/`|` block scalars are not folded, so they
+#     differ from yaml.safe_load;
 #   - relates-to and github-issues are read as block (`- x`) or flow (`[x, y]`)
 #     lists;
 #   - an empty title falls back to the first `# ` heading of the body (outside
@@ -255,7 +257,7 @@ frontmatter_rows() {
                 # A ` #` comment ends it; a blank line keeps it open (YAML
                 # folds that to a newline, which a row cannot carry).
                 if (cont != "") {
-                    if (line ~ /^[ \t]+[^ \t]/ && ltrim(line) !~ /^(#|-([ \t]|$))/) {
+                    if (line ~ /^[ \t]+[^ \t]/ && ltrim(line) !~ /^#/) {
                         v = ltrim(line)
                         stop = match(v, /[ \t]#/)
                         if (stop) v = substr(v, 1, RSTART - 1)
