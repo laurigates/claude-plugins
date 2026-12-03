@@ -1619,6 +1619,12 @@ check_skill_body() {
         issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --publisher <owner>, so the scaffold's default owner lands in the generated repo URLs (#3308)")
         has_errors=true
       fi
+      # --author defaults to the same maintainer, whose name then lands in the
+      # generated LICENSE, manifest authors and ADR deciders (#3658).
+      if [ -n "$scaffold_lines" ] && grep -qvF -- '--author' <<<"$scaffold_lines"; then
+        issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --author \"<author>\", so the scaffold's default author lands in the generated LICENSE and manifest (#3658)")
+        has_errors=true
+      fi
     fi
 
     # Regression: configure-worktreeinclude generates a .worktreeinclude whose

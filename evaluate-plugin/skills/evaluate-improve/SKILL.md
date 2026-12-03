@@ -5,7 +5,7 @@ args: <plugin/skill-name> [--apply] [--description-only] [--best-of N]
 allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(bash *), Bash(python3 *), Bash(cat *), Bash(jq *), Bash(find *), Bash(diff *), AskUserQuestion, TodoWrite
 argument-hint: "git-plugin/git-commit [--apply] [--best-of 3]"
 created: 2026-03-04
-modified: 2026-08-31
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-03-04
 ---
@@ -77,8 +77,15 @@ Task subagent_type: evaluate-plugin:eval-analyzer
 Prompt: Analyze these evaluation results and identify improvement opportunities.
   Skill: <path to SKILL.md>
   Benchmark: <benchmark.json contents>
+  Run directories: <runs-root>/<plugin>/<skill>/runs/ (one <eval-id>-run-<N>/
+    per run, each holding transcript.md; baseline runs under .../baseline/)
   Mode: comparison (if baseline data exists) or benchmark (otherwise)
 ```
+
+`<runs-root>` is where `prepare_run.sh` staged the runs: `$EVAL_RUNS_ROOT`, else
+`<repo-root>/tmp/eval-runs`. The analyzer reads a passing and a failing run's
+`transcript.md` to diagnose a variable assertion; without the directories it
+cannot.
 
 The analyzer produces categorized suggestions:
 - **instructions**: Execution flow improvements

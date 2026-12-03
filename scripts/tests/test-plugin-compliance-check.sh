@@ -1522,6 +1522,15 @@ assert_eq "pipeline: no scaffold invocation at all exits 1" "$rc_pub3" "1"
 assert_contains "pipeline: missing scaffold invocation is named" \
   "$out_pub3" "lost its 'scaffold.py --name' invocation"
 
+# --- --publisher without --author must FAIL (#3658) -------------------------
+# The scaffolds also default --author to one maintainer's name, which lands in
+# the generated LICENSE, manifest and ADR deciders.
+make_pipeline_skill "$PIPE_BASE --publisher <owner>"
+run_check; out_auth1="$OUT"; rc_auth1="$RC"
+assert_eq "pipeline: scaffold line without --author exits 1" "$rc_auth1" "1"
+assert_contains "pipeline: missing --author is named (#3658)" \
+  "$out_auth1" "invocation omits --author"
+
 # --- The fix: --publisher <owner> on the scaffold line PASSES ----------------
 make_pipeline_skill "$PIPE_BASE --publisher <owner> --author \"<author>\""
 run_check; out_pub4="$OUT"; rc_pub4="$RC"
