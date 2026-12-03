@@ -39,3 +39,13 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 - Agent SDK hook callbacks accept `onFailure: "block"`, the option command and HTTP hooks gained in 2.1.295 (2.1.317).
 - Remote sessions no longer run `UserPromptSubmit` hooks on a permission answer replayed after a restart (2.1.321). A `Setup` hook's `CLAUDE_ENV_FILE` reaches Bash in cloud sessions (2.1.318).
 - Fixed: Windows `FileChanged` hooks with `watchPaths` stopped after the first shell command when the drive letter was lowercase (2.1.321). OTel `num_hooks`/`num_success` leave out two built-in hooks in non-interactive sessions (2.1.321), so a count compared across versions shifts by two.
+
+### 2.1.322–2.1.325
+
+- `PreCompact`, `PostCompact` and post-compaction `SessionStart` hooks receive `agent_id`/`agent_type` when a subagent compacts (2.1.323), so a compaction hook can tell a subagent's compaction from the main session's.
+- `-p`/SDK sessions send a progress heartbeat every 30 s while hooks run long, so a host no longer ends the turn as hung (2.1.323).
+- When a tool's permission check errors after a `PreToolUse` hook returned "allow", Claude Code decides as if no hook answered; on an error over `PermissionRequest`-rewritten input it asks again or refuses (2.1.323). See `.claude/rules/agentic-permissions.md` § Unattended Skills, Foreign Repos and Rule Scope.
+- `EnterWorktree` refuses a `WorktreeCreate` hook path that runs through a symlink inside the project, so the hook must print the real path (2.1.325). `--worktree` no longer skips a plugin `WorktreeCreate` hook from `CLAUDE_CODE_PLUGIN_SEED_DIR` on first run (2.1.325).
+- `mcp_tool` hooks are no longer skipped after a momentarily refused token refresh, and deny/ask rules and hooks for the Artifact tool apply in all cloud sessions (2.1.325).
+- `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` no longer re-runs a turn that a hook's `continue: false` stopped (2.1.323). HTTP hooks no longer fail with 500 on Linux under `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` with the sandbox off (2.1.323).
+- Cloud scheduled tasks: a `PostToolUse` hook from your own settings can no longer replace the plan in `ExitPlanMode`'s result (2.1.323).

@@ -131,6 +131,10 @@ LSP servers declared via `lspServers` show up in `claude plugin details` and `/p
 
 > **`defaultEnabled` (2.1.154+)**: A plugin can declare `"defaultEnabled": false` in `plugin.json` (or in its marketplace entry) so it installs in a disabled state. Users opt in later via `/plugin` or `claude plugin enable <plugin>`. Use this for opt-in or heavyweight plugins that shouldn't activate on install.
 
+> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. No plugin in this marketplace declares it yet.
+
+> **Deprecated keys (2.1.323, 2.1.325)**: A plugin's top-level `agent` setting is deprecated: it still applies, and warns at startup, in `claude plugin list` and in `claude plugin validate` (2.1.323). `pluginDigests` is deprecated and ignored (2.1.325); plugins of a remote marketplace that managed settings declare, enable and list in `prependPlugins`/`appendPlugins` count as the organization's. No plugin here uses either key.
+
 > **Note (2.1.136+)**: Adding a `skills` entry in `plugin.json` no longer hides the default `skills/` directory. Previously, specifying `skills` would hide auto-discovery of the default path.
 
 > **Note (2.1.140+)**: When a `plugin.json` key (e.g. `commands`, `agents`) silently shadows the matching default folder, Claude Code surfaces a warning in `/doctor`, `claude plugin list`, and the `/plugin` details pane. Previously the default folder was ignored silently.
@@ -295,7 +299,15 @@ This prevents the previous "I disabled a base plugin and now its dependents fail
 - `--add-dir` directories register plugin marketplaces only after that directory's trust dialog is accepted (2.1.319).
 - `claude plugin validate` no longer passes a custom-named marketplace file that `marketplace add` rejects (2.1.318), so a green validate on an older client is not proof the file installs. `claude plugin eval` no longer suggests the impossible `max: 0` (2.1.319).
 - Plugin monitors no longer trigger the "Background work is running" exit prompt (2.1.317).
-- `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321); see `skill-development.md` § Nested `.claude/skills` Directories.
+- `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321), nor do those in `--plugin-dir` plugins from a session started above them (2.1.325); see `skill-development.md` § Nested `.claude/skills` Directories.
+
+### Install, Validate and Bundle Changes (2.1.323–2.1.325)
+
+- Plugin loading skips, and `claude plugin validate` reports, unsafe paths and links inside a plugin folder (2.1.325). Validate also type-checks TypeScript hooks modules (warnings; failure under `--strict`) (2.1.323).
+- Marketplace and plugin installs fail when a git submodule is not on the commit its repository records (2.1.323). A marketplace `ref` accepts any full commit ID on a branch or tag, but older clients cannot clone such a pin (2.1.325).
+- Plugin MCP bundles (`.mcpb`, `.dxt`) unpack under the plugins directory, not a `.mcpb-cache` folder inside the plugin (2.1.325).
+- `claude plugin install --json` reports `unsetOptionCount`, and an install command writing to stderr shows a warning rather than success (2.1.323).
+- Plugin downloads use a CONNECT tunnel when `ALL_PROXY` is the only proxy set (2.1.325).
 
 ## Plugin Sources
 

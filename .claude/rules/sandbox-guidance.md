@@ -149,6 +149,16 @@ Diagnostics: `/sandbox` and the startup warning name Ubuntu's AppArmor restricti
 - Cloud sessions no longer report an allowed host as "probably not allowed" when the proxy could not connect (2.1.321), so that message on an older client is not evidence the host is off the allowlist. `pkill`/`pgrep`/`pidwait` no longer match the session's own parent processes (2.1.321).
 - Mods Claude writes turn on in auto and bypass modes even under managed `allowUnsandboxedCommands: false` (2.1.321); see `agentic-permissions.md` § Prompt, Rule and Mod Changes.
 
+### Worktree, Symlink and Protected-Path Changes (2.1.323–2.1.325)
+
+- **Worktrees:** on macOS and Linux the sandbox makes `git worktree add`/`move`/`remove` fail read-only, and commits fail in a worktree the session was not started in or given, even one inside the project (2.1.323). A worktree-based skill run under the sandbox must create its worktree outside the sandboxed command (the `EnterWorktree`/`isolation: worktree` path) or be granted the folder.
+- **Protected `.claude` paths:** sandboxed writes to `.claude` settings, skills, agents, commands and hooks are refused in added directories too, as in the launch folder (2.1.325). Claude gets a note when a sandboxed `git checkout`, `git stash` or autostash pull cannot update protected `.claude` files (2.1.325).
+- **Symlinks:** write access granted through a symlink that leads elsewhere or to a missing path is ignored, so grant the real path (2.1.323). `glab config set` without `--global`/`--host` fails read-only (2.1.323).
+- **Settings validation:** start-up stops when a `--settings` file is not valid JSON and has a `sandbox` key, and `-p`/SDK stop at start-up when sandbox-enabling settings fail validation instead of running Bash unsandboxed (2.1.323).
+- **Cloud sessions** (web, cloud scheduled tasks, Cowork) start despite `sandbox.failIfUnavailable`, because the hosted container has no command sandbox (2.1.325).
+- **Credentials:** sandbox helper programs (network bridge and the like) run without Claude Code's sign-in tokens and API keys (2.1.325). ripgrep and internal git commands run without most credentials, so a credential helper or hook under such a git command no longer finds them (2.1.323).
+- Security fixes: the sandbox did not fully protect a worktree's settings and hooks or a linked worktree's shared git folder, and sandboxed commands could write to the native updater's folder (2.1.325); the sandbox could switch off mid-session, `excludedCommands` let unnamed commands run outside it, and sandboxed commands could read file checkpoints (2.1.323).
+
 ### Nested User Namespaces on Linux — `sandbox.allowNestedUserNamespaces` (2.1.305+)
 
 Opt-in setting that lets sandboxed commands on Linux create user namespaces, which Chromium and rootless podman need. Upstream warns that it lets those commands get around the sandbox's file protections, so enable it only for a skill that must run such a tool.
@@ -363,7 +373,9 @@ Sandboxed `git` no longer asks credential helpers to store the proxy login (2.1.
 
 ## Auto-Allow in Sandbox
 
-### `autoAllowBashIfSandboxed` and Shell Expansions (2.1.139+)
+### `autoAllowBashIfSandboxed` and Shell Expansions (2.1.139+; off by default since 2.1.325)
+
+**Since 2.1.325 sandboxed Bash commands follow the normal permission flow by default.** Set `sandbox.autoAllowBashIfSandboxed: true` to keep running them without prompts; when managed settings turn the sandbox on, that key must be set in the highest-ranking managed source. A skill must not assume that the sandbox alone removes its prompts: on 2.1.325+ it still needs granular `allowed-tools` unless the user opted in. The rest of this section describes what the setting does when it is on.
 
 The `autoAllowBashIfSandboxed` setting auto-approves Bash tool calls when the harness is running in a sandboxed environment. Before 2.1.139, the auto-approval **skipped** commands containing shell expansions like `$VAR` or `$(cmd)` — those still surfaced a permission prompt even though they were sandbox-safe. The fix means a sandboxed session no longer prompts for routine `git diff $(git merge-base HEAD origin/main)`-style invocations.
 

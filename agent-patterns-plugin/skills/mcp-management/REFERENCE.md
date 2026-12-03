@@ -192,6 +192,9 @@ done
 | Concurrent `claude mcp add`/`remove` lose an entry | They take the config lock since 2.1.318 |
 | A call made before the tool loaded fails with no hint | Since 2.1.318 it returns the tool's input schema. A server showing connected with no tools after reconnect is fixed (2.1.321) |
 | OAuth refresh token sent to another host after a redirect | Security fix in 2.1.321 |
+| The tool that finishes a server sign-in prompts even in bypass or auto mode | It always asks since 2.1.323; in `dontAsk`, sign in through `/mcp` |
+| A background MCP task's question vanished after Esc | Since 2.1.325 Esc means "answer later": the question stays in `/tasks`, and Claude is told when a task waits for input |
+| Some of a server's tools are missing with no error | The API rejected their input schemas; `/mcp` shows how many were dropped (2.1.323) |
 
 ### SDK MCP server race condition (2.1.49/2.1.50)
 
@@ -200,7 +203,7 @@ SDK-based MCP servers causes `CLIConnectionError: ProcessTransport is not ready
 for writing`. Workaround: use pre-computed context or static stdio servers
 instead of SDK MCP servers.
 
-Since 2.1.274, a `"type": "sdk"` entry in `.mcp.json`, settings, a plugin or an agent file is skipped with a warning (only an SDK host application can register in-process servers), and Bedrock, Vertex, Foundry and telemetry-disabled installs use the v2 MCP client with direct HTTP servers (opt out: `MCP_SDK_GENERATION=v1` or `MCP_PROTOCOL_NEGOTIATION=legacy`).
+Since 2.1.274, a `"type": "sdk"` entry in `.mcp.json`, settings, a plugin or an agent file is skipped with a warning (only an SDK host application can register in-process servers), and Bedrock, Vertex, Foundry and telemetry-disabled installs use the v2 MCP client with direct HTTP servers. The v1 client was removed in 2.1.323: `MCP_SDK_GENERATION=v1` now runs the v2 client in a compatibility mode and no longer opts out, so `MCP_PROTOCOL_NEGOTIATION=legacy` is the remaining opt-out.
 
 ## Configuration patterns
 
