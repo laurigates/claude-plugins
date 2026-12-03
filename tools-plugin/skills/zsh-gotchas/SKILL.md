@@ -1,21 +1,22 @@
 ---
 name: zsh-gotchas
-description: "Zsh expansions that rewrite a command: $VAR:word, leading =, no word splitting, `path` tied to PATH, bare `local`. Use when a zsh command gives a wrong result, dumps variables or a tool seems missing."
+description: "Zsh expansions that rewrite a command: $VAR:word, leading =, no word splitting, `path` tied to PATH, bare `local`, extendedglob ^. Use when a zsh command gives a wrong result, dumps variables or a tool seems missing."
 allowed-tools: Read
 created: 2026-09-21
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-09-21
 ---
 
-# Zsh Gotchas — Five Expansions That Rewrite Your Command
+# Zsh Gotchas — Six Expansions That Rewrite Your Command
 
-Five zsh behaviours. The first four have no bash equivalent; the fifth is
+Six zsh behaviours. The first four have no bash equivalent; the fifth is
 shared with bash for `typeset`, `declare` and `export`, and is zsh's own for
-`local`. Each one fires on **ordinary commands**, including the one-liners an
+`local`; the sixth needs the `extendedglob` option, which interactive setups
+commonly turn on. Each one fires on **ordinary commands**, including the one-liners an
 agent runs through the Bash tool — not just on `.zsh` files — so a snippet
 lifted from a bash-tested doc breaks only here.
 
-What makes them expensive is that three of the five **fail silently or
+What makes them expensive is that four of the six **fail silently or
 misattribute**: the command runs, exits, and reports something that looks like a
 real answer about the world. The fifth is loud, and what it prints is the
 environment. The first four were each diagnosed the wrong way first.
@@ -27,9 +28,11 @@ environment. The first four were each diagnosed the wrong way first.
 | `$2` empty after `set -- $spec`; tool prints its usage text | zsh does not word-split | [3](#3-zsh-does-not-word-split-an-unquoted-parameter) |
 | `command not found` for a tool that is installed | `path` is tied to `PATH` | [4](#4-path-is-not-a-free-variable-name) |
 | A function prints hundreds of `NAME=value` lines before its real output | `local $names` with `names` empty is a bare `local` | [5](#5-a-declaration-with-only-expansions-lists-every-parameter) |
+| A local or remote `grep`/`sed` uses a file name as its pattern, or reports "No such file" for files in the cwd | unquoted `^…` (also `#`, `~`) is `extendedglob` syntax | [6](#6-with-extendedglob-an-unquoted--is-a-negation-glob) |
 
-Out of scope: zsh-vs-POSIX pattern expansion and extended glob. Those bite when
-writing `.zsh` / `zshrc` files, not on every command, and are not covered here.
+Out of scope: zsh-vs-POSIX pattern expansion in general (glob qualifiers,
+`setopt` choices in `.zsh` / `zshrc` files). Those bite when writing shell
+config, not on every command, and are not covered here.
 
 ## When to Use This Skill
 
@@ -40,8 +43,8 @@ writing `.zsh` / `zshrc` files, not on every command, and are not covered here.
 | `command not found` names a tool you know is installed | Structuring error handling, `set` flags, or CLI argument parsing |
 | A bash-tested snippet behaves differently once run through the Bash tool | The question is shell *style* rather than a wrong runtime result |
 
-The split is runtime versus authoring: this skill covers five expansions that
-make a correct-looking zsh command do something else, three of them silently.
+The split is runtime versus authoring: this skill covers six expansions that
+make a correct-looking zsh command do something else, four of them silently.
 
 ## 1. `$VAR:word` Is a Modifier, Not a Colon After a Variable
 
@@ -268,6 +271,48 @@ with no arguments are zero words as well.
 Where `hooks-plugin` is installed, its `bare-declaration-guard.sh` blocks an
 Edit or Write that adds such a line to a shell file.
 
+## 6. With `extendedglob`, an Unquoted `^` Is a Negation Glob
+
+With `setopt extendedglob`, an unquoted word that starts with `^` is a glob
+meaning "every file in the directory that does **not** match the rest". Regex
+anchors are the usual way in: `grep ^API_KEY= file` hands `grep` the cwd's
+file names instead of the pattern, because the expansion happens in the local
+shell before `grep`, `sed` or `ssh` ever sees the word.
+
+```zsh
+# Wrong — ^API_KEY= expands to the local cwd's files before ssh runs
+ssh host sudo grep ^API_KEY= /srv/app/app.conf | sed 's/^API_KEY=/export KEY=/' >> local.conf
+```
+
+Observed 2026-11-26 (a command handed to the user under `!`): `^API_KEY=` expanded
+to the ten entries in the local cwd (reproduced with
+`zsh -o extendedglob -c 'print -l ^API_KEY='`). The remote `grep` took
+`CLAUDE.md` as its pattern and searched files that do not exist on the remote
+host. Its `No such file or directory` errors went to stderr and the pipeline's
+exit status came from `sed`, so the `&& …` after it still ran and the secret
+line was silently missing. The quoted `sed` expression in the same command was
+unaffected.
+
+### The fix
+
+Quote every regex argument, and quote a remote command as one string so the
+remote shell, not the local one, parses it:
+
+```zsh
+ssh host "sudo sed -n 's/^API_KEY=/export KEY=/p' /srv/app/app.conf" >> local.conf
+```
+
+### When it bites
+
+- `extendedglob` is off in `zsh -f` and in a bare non-interactive zsh, so a
+  command that worked through the Bash tool can still expand in the user's
+  interactive shell, where it is on. Test with `zsh -o extendedglob -fc '…'`.
+- `#` and `~` are extendedglob operators too: `x#` means "zero or more `x`",
+  and `a~b` means "matches `a` but not `b`". A pattern word containing them is
+  a glob.
+- In a directory where nothing matches, `NOMATCH` skips that command with
+  `no matches found: ^…` instead, so the symptom depends on the cwd.
+
 ## Verifying a Suspected Hit
 
 The first four are testable in one line against a pristine shell (`zsh -f` skips
@@ -283,6 +328,13 @@ zsh -fc 'v="a b"; set -- $v; echo "bare: 1=[$1] 2=[$2]"; set -- ${=v}; echo "spl
 
 If the braced or `${=…}` form differs from the bare one, the expansion is the
 bug — not the tool you were calling.
+
+For the sixth, compare the word with and without the option; a file listing
+means the pattern never reached the command:
+
+```zsh
+zsh -o extendedglob -fc 'print -l ^API_KEY='; zsh -fc 'print -l ^API_KEY='
+```
 
 For the fifth, count the lines a bare declaration prints. Zsh prints a few
 hundred, bash prints `0`:
