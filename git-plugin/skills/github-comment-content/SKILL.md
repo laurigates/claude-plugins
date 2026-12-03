@@ -1,9 +1,9 @@
 ---
 name: github-comment-content
 description: Decide what a PR or issue comment says — cut every fact the GitHub page already renders, keep what it cannot show. Use when writing a PR/issue comment, or briefing a cold-read gate on one.
-allowed-tools: Read, Bash(gh pr view *), Bash(gh issue view *), Bash(gh api *), TodoWrite
+allowed-tools: Read, Write, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reply-preflight.sh *), Bash(gh pr view *), Bash(gh issue view *), Bash(gh api *), Skill, Agent, TodoWrite
 created: 2026-09-24
-modified: 2026-10-29
+modified: 2026-12-03
 reviewed: 2026-09-24
 ---
 
@@ -94,6 +94,40 @@ Two consequences:
   partly *because* of the verification hedging; the fix that followed made the
   comment longer. Both a prose linter and a cold reader score what is on the
   page. Only a human asked the question that removed 58% of it.
+
+## Replying to review — draft, check, approve, post
+
+A reply posted in your name cannot be taken back once the maintainer has read
+it. Every reply goes through these steps, in order:
+
+1. **Draft to a file**, one file per comment answered. A reply answers the
+   comment it is under; a second point goes under its own comment.
+2. **Prose check**: `prose-plugin:prose-check <file> --kind answer`.
+3. **Cold read**: `agent-patterns-plugin:cold-read-gate`, shown the
+   maintainer's comment and the draft only.
+4. **Preflight against the thread**:
+
+   ```sh
+   bash "${CLAUDE_SKILL_DIR}/scripts/reply-preflight.sh" --repo <owner>/<repo> --pr <n> --in-reply-to <comment-id> --body reply.md
+   ```
+
+   It exits 1 when the comment id is not on that PR (the wrong thread), warns
+   when the same body is already posted there or the draft runs past 150 words,
+   reports `FOOTER=present|absent`, and prints `POST_COMMAND=`.
+5. **Show the user the drafts** and wait for a go-ahead. Do not post on your
+   own judgment.
+6. **Post**: when the user wants no tool footer on the comment, hand them
+   `POST_COMMAND` to run themselves (`! <command>`, or
+   `agent-patterns-plugin:local-run-handoff` from a cloud session); otherwise
+   run it after the go-ahead.
+
+Do not send a follow-up to a thread the maintainer has not answered. Four long
+unprompted follow-ups on `ynqa/jnv#116`/`#121` drew no reply.
+
+> Evidence (2026-12 audit of 190 upstream PRs): a correction posted to the wrong
+> thread (`Comfy-Org/ComfyUI_frontend#14689`), one Bandit reply posted six times
+> (`oaslananka/kicad-mcp-pro#965`), and replies written without the prose and
+> cold-read checks on `Ralim/IronOS#2262`.
 
 ## Related
 
