@@ -526,6 +526,10 @@ check "  ...that targets a [[package]] entry, not the lockfile format version" "
     "$(grep -q 'package\[?(' <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 check "  ...and reads through the tagged AST (.name.value)" "yes" \
     "$(grep -q '@\.name\.value' <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
+# The plain `@.name` arm is the fallback for a release-please that stops wrapping
+# values; a `.value`-only filter would then match nothing without an error.
+check "  ...with the unwrapped @.name fallback arm" "yes" \
+    "$(grep -q "@\.name==='comfyui-fp-demo' || @\.name\.value==='comfyui-fp-demo'" <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 check "  ...naming this pack" "yes" \
     "$(grep -q "comfyui-fp-demo" <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 
@@ -573,7 +577,7 @@ try:
 except ModuleNotFoundError:  # python < 3.11
     print("SKIP")
     sys.exit(0)
-name = re.search(r"@\.name\.value\s*==\s*'([^']+)'", sys.argv[2])
+name = re.search(r"@\.name\.value\s*={2,3}\s*'([^']+)'", sys.argv[2])
 if not name:
     print("UNPARSEABLE")
     sys.exit(0)
