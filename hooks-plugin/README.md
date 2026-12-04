@@ -477,8 +477,8 @@ character and the command does not assign or read into `HOME` (#3533). Of the
 other variables, only two quoted paths resolve, to git-plugin's script in the
 plugin cache: `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` and
 `"${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh"` (or
-the `$VAR` spellings), and only while the command does not assign or export
-either variable. Any other variable or substitution in the path, quoted or
+the `$VAR` spellings), and only while the command names neither variable other
+than as that read (an assignment, an export or a bare mention, which fails closed). Any other variable or substitution in the path, quoted or
 not, is denied, as is either plugin variable followed by any other suffix
 (#3882). The arguments are read
 as the script reads them: separate words, `--prs` comma-separated with spaces

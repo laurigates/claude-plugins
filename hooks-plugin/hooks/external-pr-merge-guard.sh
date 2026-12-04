@@ -63,7 +63,8 @@
 #     paths `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` and
 #     `"${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh"`
 #     (or `$VAR` spellings) resolve, to the git-plugin script in the plugin
-#     cache, while the command does not assign or export either variable.
+#     cache, while the command names neither variable other than as that
+#     `$VAR`/`${VAR}` read (an assignment, an export or a bare mention).
 #     Any other variable or substitution in the path is DENIED. The
 #     arguments are read exactly as the script reads them (separate words;
 #     `--prs` comma-separated, spaces dropped, a leading `#` allowed). DENIED as
@@ -672,7 +673,8 @@ case "$TOOL_NAME" in
       # `$CLAUDE_PLUGIN_ROOT` followed by
       # /skills/git-merge-hazards/scripts/merge-chain.sh. Anything else —
       # another variable, a default form, a different suffix, `..`, or a
-      # command that assigns or exports either variable (PLUGDIRTY) — is
+      # command that names either variable other than as a read, bare
+      # mentions included (PLUGDIRTY, fails closed) — is
       # returned unchanged, so its `$` keeps it unverifiable.
       function plugin_word(t,   r) {
         if (PLUGDIRTY) return t
