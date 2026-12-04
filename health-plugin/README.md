@@ -175,6 +175,11 @@ it is older than `CLAUDE_DRIFT_PROBE_CACHE_TTL` (default `3600` s), refreshes it
 in the background after returning. With no cached result it waits up to
 `CLAUDE_DRIFT_PROBE_SYNC_BUDGET` (default `3` s) for the first run and otherwise
 writes no signal for that session, which the aggregator reads as "did not run".
+A cached result older than `CLAUDE_DRIFT_PROBE_CACHE_MAX_AGE` (default 24 × the
+TTL) is treated as missing, a background run is killed after
+`CLAUDE_DRIFT_PROBE_COMPUTE_TIMEOUT` (default `300` s), and an
+`analyzer_failed` finding is cached as already stale, so the next session
+recomputes instead of repeating a transient analyzer crash for a whole TTL.
 `CLAUDE_DRIFT_PROBE_CACHE_TTL=0` restores the synchronous run;
 `CLAUDE_DRIFT_PROBE_CACHE_DIR` moves the cache from its default
 `${XDG_CACHE_HOME:-~/.cache}/claude-drift-probes`.

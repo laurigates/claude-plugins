@@ -32,6 +32,7 @@
 #  T2. its dead-PID claim check runs every session while the poll is cached
 #  T3. a non-empty gh-sync drain forces the poll to re-run in the same session
 #   H. config-drift-probe.sh with an analyzer that takes 8 s does the same
+#  H2. an analyzer failure is emitted, then recomputed next session
 #
 # Each case runs in its own cache dir; the real HOME and XDG cache are never used.
 
@@ -387,7 +388,7 @@ run_hp() {
     rh_start=$(now_ms)
     rm -rf "$H/sig"
     printf '{"session_id":"hp1","cwd":"%s"}' "$H/cwd" \
-        | CLAUDE_DRIFT_SIGNALS_DIR="$H/sig" CLAUDE_DRIFT_PROBE_CACHE_DIR="$H/cache" \
+        | H2_LOG="${H2_LOG:-/dev/null}" CLAUDE_DRIFT_SIGNALS_DIR="$H/sig" CLAUDE_DRIFT_PROBE_CACHE_DIR="$H/cache" \
           bash "$H/health-plugin/hooks/config-drift-probe.sh" >/dev/null 2>&1
     ELAPSED_MS=$(($(now_ms) - rh_start))
     if [ -f "$H/sig/hp1/config-drift.json" ]; then
@@ -404,6 +405,22 @@ if command -v python3 >/dev/null 2>&1; then
     wait_for 12 cache_has "$H/cache" review_staleness
     run_hp; out=$OUT
     check "H next session serves the background finding" "review_staleness" "$out"
+    # H2. an analyzer failure is emitted but cached as already stale, so the next
+    # session serves it once and recomputes instead of repeating it for a full TTL.
+    cat >"$H/health-plugin/scripts/config-drift.py" <<'PY'
+import os, sys
+open(os.environ["H2_LOG"], "a").write("run\n")
+sys.stderr.write("ModuleNotFoundError: No module named 'lib'\n")
+sys.exit(1)
+PY
+    rm -rf "$H/cache"
+    H2_LOG="$H/h2.log" run_hp; out=$OUT
+    check "H2 analyzer failure is reported" "analyzer_failed" "$out"
+    wait_for 3 bash -c "! ls -d '$H'/cache/*.lock >/dev/null 2>&1"
+    H2_LOG="$H/h2.log" run_hp; out=$OUT
+    wait_for 4 bash -c "[ \"\$(wc -l <'$H/h2.log')\" -ge 2 ]"
+    check "H2 next session recomputes after an analyzer failure" "analyzer_failed 2" \
+        "$out $(wc -l <"$H/h2.log" | tr -d ' ')"
 else
     echo "note: python3 missing, skipping H" >&2
 fi

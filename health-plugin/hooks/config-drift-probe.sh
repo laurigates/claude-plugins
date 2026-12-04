@@ -196,6 +196,15 @@ config_compute() {
         fi
 
         drift_add_finding "$SEVERITY" "$KIND" "$SUMMARY" "/health:check"
+        # A crashed analyzer may be transient (cold start, a half-written
+        # install), and this finding is the only one this branch adds. Store it
+        # as already stale (drift-probe-cache.sh): it is emitted now, and the
+        # next session serves it once and recomputes, instead of repeating it for
+        # a full CLAUDE_DRIFT_PROBE_CACHE_TTL after the analyzer has recovered.
+        if [ "$KIND" = "analyzer_failed" ]; then
+            # shellcheck disable=SC2034  # read by _pc_spawn (drift-probe-cache.sh)
+            PROBE_CACHE_RESULT_STALE=1
+        fi
         [ -n "$ERRFILE" ] && rm -f "$ERRFILE"
         return 0
     fi
