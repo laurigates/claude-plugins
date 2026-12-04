@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-05-04
+modified: 2026-12-03
 reviewed: 2026-04-25
 name: jq-json-processing
 description: "jq JSON processing: query, filter, transform JSON. Use when parsing JSON files, filtering arrays/objects, transforming structures, or extracting fields from JSON."

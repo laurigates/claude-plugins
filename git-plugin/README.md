@@ -70,12 +70,12 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-merge-driver` | Custom git merge drivers — the `.gitattributes`/git-config split, the `%O %A %B` exit-code contract, design rules for a structural JSON merge, per-clone registration, and testing through a real merge with an unregistered control |
 | `git-local-hazards` | Local git traps where exit 0 lies — commits orphaned after a squash-merge, stray local-`main` commits, duplicate additions from a clean merge, atomic `git add`, a "vanished" staged file, recovering `reset --hard` from a pre-commit stash |
 | `external-pr-trust` | Authorship as a precondition of merging — bot vs stranger classification across `gh` subcommands, what a merge executes, the merge-guard hook, one literal PR number per `gh pr merge` |
-| `github-comment-content` | What a PR or issue comment should say — cut every fact the GitHub page already renders, keep what it cannot show |
+| `github-comment-content` | What a PR or issue comment should say — cut every fact the GitHub page already renders; replying to review: draft, check, approve, then post or hand over the post command |
 | `git-repo-detection` | Detect GitHub repository name and owner from git remotes |
 | `git-security-checks` | gitleaks secret scanning and `.gitleaks.toml` allowlists — including why the hook ignores `--files` and has to be run after staging |
 | `git-issue-converge` | Shrink a growing issue backlog: measure inflow vs outflow (`issue-flow.sh`), close what is fixed, fold the rest into checklists, ship fixes as one batched PR, one rollup per PR |
 | `git-issue-scoping` | Read an issue's full comment thread and re-verify its cited `file:line` evidence at HEAD before scoping a PR or plan |
-| `upstream-pr-contribution` | Read CONTRIBUTING.md and the PR template in full before an upstream PR — the issue-first and no-AI-walls-of-text gates live below the fold and are enforced by bots on a timer |
+| `upstream-pr-contribution` | Read CONTRIBUTING.md and the PR template in full before an upstream PR, run the branch preflight (stray commits, base, CRLF churn, platform code and names in shared layers, speculative comments, body claims, PR pacing), rewrite the description after a split |
 | `worktree-stale-base-merge` | A parallel worktree-agent branch's green CI is about a `main` that no longer exists — merge-base equality as the gate, and the `update-branch` vs rebase choice |
 | `github-issue-autodetect` | Fixes/Closes/Refs keywords for a change — match the staged diff against open issues by path, label and title |
 | `github-issue-writing` | Create well-structured GitHub issues with clear titles and acceptance criteria |

@@ -516,6 +516,40 @@ assert_exit "tier 2 never escalates to exit 2" 0 \
     "$(make_json "rm -rf $WORK/backed")" CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY=1
 rm -f "$WORK/backed/untracked.txt"
 
+# gone-upstream: the residual #3801 shape (#3897). origin/main is still
+# tracked, so tier 1b does not fire, but two local branches hold commits whose
+# remote branches were deleted (squash-merge) and pruned. `git branch -vv`
+# shows them as `[origin/x: gone]` and `@{u}..HEAD` reads only the current
+# branch, so the tier-2 probes used to count nothing even with WARN_DIRTY=1.
+mkdir -p "$WORK/gone-upstream"; new_repo "$WORK/gone-upstream"
+git init -q --bare "$WORK/gone-origin.git"
+git -C "$WORK/gone-upstream" remote add origin "$WORK/gone-origin.git"
+git -C "$WORK/gone-upstream" push -q -u origin main
+for br in feat/a feat/b; do
+    git -C "$WORK/gone-upstream" switch -q -c "$br" main
+    git -C "$WORK/gone-upstream" commit -q --allow-empty -m "work on $br"
+    git -C "$WORK/gone-upstream" push -q -u origin "$br"
+    git --git-dir="$WORK/gone-origin.git" branch -q -D "$br"
+done
+git -C "$WORK/gone-upstream" switch -q main
+git -C "$WORK/gone-upstream" fetch -q --prune origin
+GONE_TRACKING=$(git -C "$WORK/gone-upstream" for-each-ref refs/remotes | wc -l | tr -d '[:space:]')
+GONE_UNPUSHED=$(git -C "$WORK/gone-upstream" log --oneline --branches --not --remotes | wc -l | tr -d '[:space:]')
+if [ "$GONE_TRACKING" -lt 1 ] || [ "$GONE_UNPUSHED" -lt 2 ]; then
+    echo "FATAL: gone-upstream fixture has $GONE_TRACKING tracking refs and $GONE_UNPUSHED unpushed commits (want >=1 and >=2)" >&2
+    exit 1
+fi
+assert_decision "gone-upstream branch commits with WARN_DIRTY=1 ask (#3801 residual)" ask \
+    "$(make_json "B=$WORK/gone-upstream; rm -rf \"\$B\"")" CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY=1
+assert_decision "gone-upstream repo is silent by default (tier 2 is opt-in)" none \
+    "$(make_json "B=$WORK/gone-upstream; rm -rf \"\$B\"")"
+gone_reason=$(env "${HOOK_ENV[@]}" CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY=1 bash "$HOOK" 2>/dev/null \
+    <<<"$(make_json "rm -rf $WORK/gone-upstream")" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
+case "$gone_reason" in
+    *"--branches --not --remotes):  2"*) printf "  PASS: %s\n" "ask counts the 2 gone-upstream commits"; PASS=$((PASS + 1)) ;;
+    *) printf "  FAIL: %s (reason: %s)\n" "ask counts the 2 gone-upstream commits" "$gone_reason"; FAIL=$((FAIL + 1)) ;;
+esac
+
 # ── Degradation ───────────────────────────────────────────────────────────────
 echo ""
 echo "degradation (allow silently, exit 0):"

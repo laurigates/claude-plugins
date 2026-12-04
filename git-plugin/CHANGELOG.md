@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.79.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.0...git-plugin-v2.79.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** let git-chain allow chains made only of git add ([7916b25](https://github.com/laurigates/claude-plugins/commit/7916b2515dc86d089aea273c8dca80a37791979c)), closes [#3042](https://github.com/laurigates/claude-plugins/issues/3042)
+
+## [2.79.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.3...git-plugin-v2.79.0) (2026-12-03)
+
+
+### Features
+
+* **git-plugin:** upstream PR preflight and review-reply checks ([#3973](https://github.com/laurigates/claude-plugins/issues/3973)) ([acad255](https://github.com/laurigates/claude-plugins/commit/acad2554616a40ca616c061ad0dec7df284ddce2))
+
 ## [2.78.3](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.78.2...git-plugin-v2.78.3) (2026-12-02)
 
 

@@ -64,38 +64,15 @@ user_turns=${user_turns:-0}
 # surface in the repo (distill target). SESSION_NUDGE_TASK_BIN is a test
 # seam — point it at a nonexistent path to simulate "no taskwarrior".
 #
-# Taskwarrior availability delegates open-task detection to the shared
-# collector's --summary mode (scripts/session-survey.sh) — the same
-# project-scope ladder session-spinup-nudge.sh already uses (exact slug →
-# git-remote-resolved project → ancestor slug → all-projects fallback, with
-# confidence and prefix-sibling guards). A raw `task project:$(basename $cwd)`
-# query both under-counts (never fires when basename≠slug) and over-counts
-# (taskwarrior's own CLI `project:` filter is a PREFIX match, so
-# `project:comfyui` also sweeps in `comfyui-nodes` tasks) — the collector's
-# hierarchy-aware jq scoping avoids both (#2359).
+# Taskwarrior counts by presence alone; the hook does not query the store.
+# It used to run session-survey.sh --summary to add a taskwarrior state-sync
+# cue when tasks were open, but the offer already names "updates to tasks the
+# session touched", so the cue advertised that pass twice (#2360, C8 of
+# docs/plans/session-end-proposal-records.md).
 task_bin="${SESSION_NUDGE_TASK_BIN:-task}"
 has_surface=0
-has_open_tasks=0
 if command -v "$task_bin" >/dev/null 2>&1; then
     has_surface=1
-    collector="$script_dir/../scripts/session-survey.sh"
-    if [ -f "$collector" ]; then
-        summary=$(SESSION_SURVEY_TASK_BIN="$task_bin" \
-                  bash "$collector" --summary --project-dir "$cwd" 2>/dev/null || echo "")
-        get() { printf '%s\n' "$summary" | grep -m1 "^$1=" | cut -d= -f2- || echo ""; }
-        open_tasks=$(get OPEN_TASKS)
-        recent_tasks=$(get RECENT_TASK_COUNT)
-        task_scope=$(get TASK_SCOPE)
-        project_confidence=$(get PROJECT_CONFIDENCE)
-        if [ "${open_tasks:-0}" -gt 0 ] 2>/dev/null || [ "${recent_tasks:-0}" -gt 0 ] 2>/dev/null; then
-            has_open_tasks=1
-        elif [ "$task_scope" != "none" ] && [ "$project_confidence" = "low" ]; then
-            # A low-confidence zero is an unqueried project, never a clean
-            # queue (session-end/SKILL.md, session-spinup/SKILL.md Step 1c) —
-            # suppress the CONCLUSION that nothing's open, not the cue.
-            has_open_tasks=1
-        fi
-    fi
 elif [ -n "$cwd" ] && [ -d "$cwd" ]; then
     repo_root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || echo "$cwd")
     if [ -d "$repo_root/.claude/rules" ] \
@@ -136,11 +113,6 @@ fi
 # the agent produces one more response — an offer, never an execution.
 touch "$state_file"
 
-task_cue=""
-if [ "$has_open_tasks" = 1 ]; then
-    task_cue=" Also mention that a taskwarrior state-sync pass looks worth offering."
-fi
-
-reason="The user is winding down the session. Briefly offer to run the session-plugin:session-end orchestrator — it surveys the session once, runs the reversible end-of-session passes (session-wrap loose-thread capture, session-distill durable learnings, updates to tasks the session touched, /feedback:session issues) and asks once at the end for outward-facing items such as journal entries or cross-repo PRs.${task_cue} Offer only — never run it without explicit user confirmation. If nothing follow-up-worthy surfaced this session, acknowledge the wind-down and end."
+reason="The user is winding down the session. Briefly offer to run the session-plugin:session-end orchestrator — it surveys the session once, runs the reversible end-of-session passes (session-wrap loose-thread capture, session-distill durable learnings, updates to tasks the session touched, /feedback:session issues) and asks once at the end for outward-facing items such as journal entries or cross-repo PRs. Offer only — never run it without explicit user confirmation. If nothing follow-up-worthy surfaced this session, acknowledge the wind-down and end."
 
 jq -nc --arg r "$reason" '{decision: "block", reason: $r}'

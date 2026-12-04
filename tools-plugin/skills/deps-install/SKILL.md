@@ -1,9 +1,10 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-08-07
 allowed-tools: Bash(find *), Bash(uv sync *), Bash(uv add *), Bash(uv pip install *), Bash(bun install *), Bash(bun add *), Bash(npm ci *), Bash(npm install *), Bash(yarn install *), Bash(yarn add *), Bash(pnpm install *), Bash(pnpm add *), Bash(cargo build *), Bash(cargo add *), Bash(go mod download *), Bash(go get *), Read, Write
 model: sonnet
+effort: medium
 args: "[package-names] [--dev] [--global]"
 argument-hint: "[package-names] [--dev] [--global]"
 description: "Deps install: auto-detect package manager (uv, bun, npm, yarn, pnpm, cargo, go) and run the right install. Use when installing deps or syncing lockfiles."

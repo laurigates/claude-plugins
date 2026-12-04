@@ -3,8 +3,9 @@ name: cli-smoke-recipes
 description: "CLI smoke recipes: expose pure-function modules via subcommands with a bulk-smoke justfile recipe. Use when designing data-transform modules or authoring smoke tests."
 allowed-tools: Read, Grep, Glob, TodoWrite
 model: sonnet
+effort: medium
 created: 2026-04-24
-modified: 2026-08-15
+modified: 2026-12-03
 reviewed: 2026-04-24
 ---
 

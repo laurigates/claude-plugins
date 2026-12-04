@@ -49,7 +49,9 @@
 #      override. That property is what keeps the same-session repeat-block rate
 #      near zero.
 #   7. Tier 2 (opt-in, `ask`): a remote-backed repo that still carries
-#      uncommitted / unpushed / stashed work. Off by default — agents delete
+#      uncommitted / unpushed / stashed work, where unpushed means a commit on
+#      HEAD or any local branch that no remote-tracking ref reaches, so a branch
+#      whose upstream is gone counts (#3801). Off by default — agents delete
 #      dirty clones and worktrees constantly and no *history* is at risk there,
 #      so a default-on prompt would be pure tax.
 #
@@ -376,9 +378,14 @@ classify() {
         { echo "remote_never_pushed"; return 0; }
 
     # TIER 2 — opt-in. History is on the remote; only local-only work is at risk.
+    # Unpushed commits are counted on HEAD and every local branch against every
+    # remote-tracking ref, not `@{u}..HEAD`: that read only the current branch,
+    # so commits on a branch whose upstream was deleted and pruned
+    # (`[origin/x: gone]`, the #3801 shape with origin/main still tracked) were
+    # counted nowhere. Capped like the tier-1 probes.
     [ "$WARN_DIRTY" = "1" ] || return 0
     u=$(git -C "$d" status --porcelain 2>/dev/null | wc -l | tr -d '[:space:]')
-    p=$(git -C "$d" log --oneline '@{u}..HEAD' 2>/dev/null | wc -l | tr -d '[:space:]')
+    p=$(git -C "$d" rev-list --count --max-count="$FINDINGS_CAP" HEAD --branches --not --remotes 2>/dev/null || true)
     s=$(git -C "$d" stash list 2>/dev/null | wc -l | tr -d '[:space:]')
     b=$(git -C "$d" branch -vv 2>/dev/null | grep -vc '\[' || true)
     case "$u" in ''|*[!0-9]*) u=0 ;; esac
@@ -476,7 +483,7 @@ emit_ask() {
     s="${rest%%|*}"; b="${rest##*|}"
     ask "'$abs' is a git repository backed by a remote, so its pushed history survives this deletion — but local-only work would not:
   uncommitted changes (git status --porcelain): $u
-  unpushed commits (git log @{u}..HEAD):        $p
+  unpushed commits (git log --branches --not --remotes):  $p
   stashes (git stash list):                     $s
   branches with no upstream (git branch -vv):   $b
 

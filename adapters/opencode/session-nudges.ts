@@ -211,11 +211,7 @@ export function createSessionNudges(options: SessionNudgeOptions) {
     if (midFlow(lastAssistantText(messages))) return;
     const session = (await client.session.get({ path: { id: sessionID } })).data;
     if (session?.parentID) return;
-    const capture = await probeCapture(
-      options.exec,
-      session?.directory || options.directory,
-      options.repoRoot(),
-    );
+    const capture = await probeCapture(options.exec, session?.directory || options.directory);
     if (!capture.surface) return;
     nudged.add(sessionID);
     const last = (users[users.length - 1] as OcMessage).info;
@@ -223,7 +219,7 @@ export function createSessionNudges(options: SessionNudgeOptions) {
       parts: [
         {
           type: "text",
-          text: endNudgeReason(capture.openTasks),
+          text: endNudgeReason(),
           synthetic: true,
           metadata: { [NUDGE_METADATA_KEY]: END_NUDGE_TYPE },
         },

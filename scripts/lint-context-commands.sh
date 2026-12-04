@@ -32,6 +32,8 @@
 #     -name probe never matches (issue #3207)
 # 19. find -name with a '/' in its pattern never matches; -name sees only the
 #     basename (use -path) (issue #3438)
+# 20. an optional binary's `<tool> version` probe in context aborts the skill
+#     with "command not found" when the tool is absent (issue #3873)
 #
 # Exit codes:
 #   0 - no issues
@@ -201,7 +203,7 @@ done < <(grep -rn '^- .*!`[^`]*gh \(issue\|pr\) list' --include='SKILL.md' --inc
 check_pattern ERROR \
   "command-v-in-context" \
   '^- .*!`command -v ' \
-  "replace 'command -v <tool>' with '<tool> --version' (or 'tool version'); 'command' is a builtin not covered by Bash(<tool> *) permission"
+  "replace 'command -v <tool>' with '<tool> --version' only for a tool the skill cannot run without; for an optional tool, probe it in the skill body via the Bash tool, because '<tool> --version' aborts the skill with 'command not found' when the tool is absent (#3873). 'command' is a builtin not covered by Bash(<tool> *) permission"
 
 # which <tool> in context: `which` signals "not found" purely through its exit
 # code — it exits 1 and writes NOTHING to stderr. A non-zero exit from a Context
@@ -226,6 +228,20 @@ check_pattern ERROR \
   "which-in-context" \
   '^- .*!`\([^`]*[[:space:]]\)\?which [^`]*`' \
   "move the probe into the skill body and run it via the Bash tool (a non-zero exit is survivable there), then report availability from the body; 'which'/'type'/'hash' exit 1 silently when the tool is absent, which aborts the skill"
+
+# Optional binary probed in context: `<tool> version` / `<tool> --version`
+# exits 127 with "command not found" on stderr when the tool is absent, and a
+# failing Context backtick aborts the skill before its body runs, so the skill
+# cannot even report that the tool is missing. scripts/check-context-command-execution.sh
+# classifies "command not found" as ENV_MISSING, so it never catches this.
+# The command-v-in-context fix message used to recommend exactly this shape.
+# List a tool here once a skill treats it as optional; probe it in the body.
+# Regression: configure-load-tests probed `k6 version`, so /configure:load-tests
+# failed to load on every machine without k6 (issue #3873)
+check_pattern ERROR \
+  "optional-tool-probe-in-context" \
+  '^- .*!`k6 \(version\|--version\)' \
+  "move the probe into the skill body and run it via the Bash tool (a non-zero exit is survivable there), then report availability from the body; '<tool> version' exits 127 when the tool is absent, which aborts the skill"
 
 # git config --get <key> in context: exits 1 when the requested key is unset.
 # A non-zero exit aborts the skill before its body runs.

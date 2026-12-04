@@ -1,9 +1,9 @@
 ---
 name: upstream-pr-contribution
-description: "Opening a pull request against a repository you do not own. Use when about to open one, to read CONTRIBUTING.md and the PR template in full and meet the contribution gates bots enforce."
-allowed-tools: Bash(gh api *), Bash(base64 *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh pr create *), Read, Grep, Glob, TodoWrite
+description: "Opening or updating a pull request against a repository you do not own. Use when opening or pushing to one: read CONTRIBUTING.md in full, run the branch preflight, meet the gates bots enforce."
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh *), Bash(gh api *), Bash(base64 *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh pr create *), Bash(git diff *), Bash(git log *), Agent, Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-09-12
 ---
 
@@ -55,6 +55,68 @@ gh pr view <n> -R <owner>/<repo> --json comments --jq '.comments[]|"\(.author.lo
 gh pr checks <n> -R <owner>/<repo>
 ```
 
+## Preflight the branch — before opening and before every push
+
+Run the preflight on the branch as it will be submitted. It reads
+`git diff <base>...HEAD`, never the working tree:
+
+```sh
+bash "${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh" --base upstream/<branch> --body pr-body.md --contributing CONTRIBUTING.md --repo <owner>/<repo> --config ~/.config/upstream-preflight/<owner>__<repo>.ini
+```
+
+| Section | Catches | On a hit |
+|---|---|---|
+| `COMMITS` | commits from another feature riding along; a diff over `--max-lines` (400) | Rebuild the branch from the intended commits, or split |
+| `BASE` | a base that moved on; CONTRIBUTING asking for `develop`/`dev` | Rebase; retarget before opening, not weeks later |
+| `ISSUE_FIRST` | an issue-first policy with no `Fixes #N` in the body | Open the issue first |
+| `EOL` | files whose diff shrinks under `--ignore-cr-at-eol` | Restore the original line endings |
+| `LAYER` / `NAMES` | platform `#ifdef`s, HAL calls, board or product names in shared directories | Move the code behind the platform layer; drop the name |
+| `COMMENTS` | added comments with "best-effort", "mirrors", "assumption", "TODO tune" | Rewrite to what the code does now; plans go in the PR text |
+| `CLAIMS` | `` `names` `` in the body that the diff never mentions | Check each claim against the diff; rewrite the body |
+| `OPEN_PRS` | more than `--max-open` (2) of your PRs already open in the repo | Wait for a reply, or combine |
+
+Every finding is a candidate. A hit in `COMMENTS` may be a true statement worth
+keeping; a miss in `CLAIMS` may be a name the diff spells differently. Judge
+each one, then re-run until only judged candidates remain.
+
+The per-repo config (`[shared]`, `[layer]`, `[names]`, `[names_from_dirs]`,
+`[phrases]`) lives outside the upstream checkout, since the repo is not yours
+to commit to. `fixtures/ironos.ini` is a worked example.
+
+## After a split, rebase or amend — rewrite the description
+
+A description edited across reworks keeps sentences about code that left the
+branch. Text written for a larger change also survives a split into the smaller
+PR: board names, references to sibling work, notes for hardware the split never
+touches.
+
+1. Write the description again from `git diff <base>...HEAD`; do not patch the old one.
+2. Run the preflight; `CLAIMS` lists the names to verify.
+3. Run one cold read (`agent-patterns-plugin:cold-read-gate`) with **only** the
+   final diff, the description and CONTRIBUTING.md, persona "the maintainer of
+   this repository reviewing a PR from a stranger". Ask two questions: does the
+   description claim anything the diff does not do, and does anything in the
+   diff or text refer to code, boards or work outside this diff? That reader
+   returns verdicts, so run it on Opus, not haiku
+   (`agent-and-tool-selection.md` § cold-read exception).
+
+> Evidence (2026-12, `Ralim/IronOS#2262`): a driver split out of a T90 bring-up
+> claimed a clock-stretch change the diff no longer made, guarded shared code
+> with `#ifndef N32L40X`, and named the T90 in a device-independent driver. The
+> review flagged all four in one pass. `lamaalrajih/kicad-mcp#19` shipped two
+> runtime breaks for the same reason.
+
+## Pace PRs to one repository
+
+Open the next PR to a repository after the maintainer has answered the last
+ones, and combine related changes into one. A burst reads as noise, and the
+maintainer closes PRs in bulk without reviewing them.
+
+> Evidence (2026-12 audit of 190 upstream PRs): `hacksider/Deep-Live-Cam` got 31
+> PRs in about two days; 7 merged, 24 closed, most without a stated reason, and
+> the maintainer asked to "combine your Pull requests into few based on
+> category". `ynqa/jnv` holds 8 open PRs with no maintainer reply.
+
 ## Check the outcome, not the reaction
 
 The contribution gates cover the PR's form; this one covers the evidence for
@@ -86,6 +148,11 @@ which observable is still unchecked.
 - **Verification is not optional prose** — most templates ask *how you
   verified it works* and *how a reviewer reproduces it*. Paste the actual
   output (a runner log excerpt, a before/after command), not a claim.
+- **When the design is debatable, offer the choice.** Name two options and
+  the trade-off, and let the maintainer pick (the 2026-12 audit found this
+  worked on `fablabnbg/inkscape-silhouette#404`).
+- **File pre-existing problems separately.** A bug noticed on the way goes in
+  its own issue, not in the PR (`Comfy-Org/registry-web#272`).
 - The house style for a portfolio-internal PR body (detailed, sectioned,
   evidence-heavy) is **wrong** for an upstream one. Different audience,
   different budget for your words.

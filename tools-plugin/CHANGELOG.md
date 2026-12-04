@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.17.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.2...tools-plugin-v2.17.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct four detector and loader false results seen on a Django repo ([f97f0c9](https://github.com/laurigates/claude-plugins/commit/f97f0c9b2775220e7d56ec6abad227c8347b1093)), closes [#3873](https://github.com/laurigates/claude-plugins/issues/3873)
+
+
+### Documentation
+
+* **tools-plugin:** add extendedglob ^ negation to zsh-gotchas ([c4c0c4f](https://github.com/laurigates/claude-plugins/commit/c4c0c4fbee71cf2e47deee7ae8514703977ac06e)), closes [#3859](https://github.com/laurigates/claude-plugins/issues/3859)
+
+## [2.17.2](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.1...tools-plugin-v2.17.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [2.17.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.0...tools-plugin-v2.17.1) (2026-12-02)
 
 

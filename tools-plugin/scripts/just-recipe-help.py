@@ -65,7 +65,9 @@ DOC = __doc__ or ""
 #: test-just-recipe-help.sh diffs this parse against `just --summary`.
 RECIPE_RE = re.compile(r"^(?P<name>[a-z0-9_][a-z0-9_-]*)(?P<params>[^:\n]*):(?!=)")
 
-DOC_RE = re.compile(r'^\[doc\("(?P<text>.*)"\)\]$')
+#: just accepts either quote style for an attribute argument; reading only
+#: `[doc("...")]` reported every `[doc('...')]` summary as missing (#3873).
+DOC_RE = re.compile(r"""^\[doc\((?P<q>["'])(?P<text>.*)(?P=q)\)\]$""")
 
 #: A path ending in .py or .sh anywhere in a recipe body, including the
 #: `{{var}}` interpolations a justfile uses to build one.
