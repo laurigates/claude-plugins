@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.12](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.11...comfyui-plugin-v1.15.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** emit the wrapped-or-unwrapped uv.lock jsonpath ([4697707](https://github.com/laurigates/claude-plugins/commit/46977079d6453fc13728d35e1ec0e1761cf38561))
+
 ## [1.15.11](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.10...comfyui-plugin-v1.15.11) (2026-12-03)
 
 
