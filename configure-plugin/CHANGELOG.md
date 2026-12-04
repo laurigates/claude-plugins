@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.47.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.0...configure-plugin-v1.47.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **configure-plugin:** standards version mismatch warning, cache-busting types and fan-out gate ([#3971](https://github.com/laurigates/claude-plugins/issues/3971)) ([5898fcd](https://github.com/laurigates/claude-plugins/commit/5898fcd79ee96d37e19fba8ee0fe90cf225d729d))
+
 ## [1.47.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.3...configure-plugin-v1.47.0) (2026-12-03)
 
 
