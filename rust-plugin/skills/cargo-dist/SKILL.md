@@ -23,7 +23,7 @@ when it differs.
 | Use this skill when... | Use instead when... |
 |------------------------|---------------------|
 | Shipping prebuilt binaries of a Rust CLI on GitHub Releases | Versioning and changelogs only: `configure-plugin:configure-release-please` |
-| Pairing dist with release-please tags | Tap layout, formula review, homebrew-core eligibility: the proposed `homebrew-plugin` |
+| Pairing dist with release-please tags | Tap layout, formula review, homebrew-core eligibility: `homebrew-plugin:homebrew-tap`, `homebrew-plugin:homebrew-formula-authoring`, `homebrew-plugin:homebrew-core-eligibility` |
 | Adding a Homebrew formula or shell/PowerShell installer | Container images: `configure-plugin:configure-container` |
 | Pinning the actions in dist's generated `release.yml` | Starting the crate itself: `rust-plugin:cargo-generate` |
 | Producing the release once the binary is ready to ship | The binary still reads files from its checkout (embedded config, user dirs, clap shape): `rust-plugin:rust-installable-cli` |
