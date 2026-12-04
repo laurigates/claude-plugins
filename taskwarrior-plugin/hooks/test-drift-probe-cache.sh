@@ -18,9 +18,19 @@
 #   5. corrupt cache -> treated as missing
 #   6. TTL=0        -> no cache file, compute runs every time (old behaviour)
 #   7. two sessions on a stale cache start ONE recompute (lock)
+#   8. a live step runs every session; its findings join the cached ones and
+#      are never cached
+#   9. a live step that sets PROBE_CACHE_FORCE bypasses a fresh cache
+#  10. a cache past CLAUDE_DRIFT_PROBE_CACHE_MAX_AGE (default 24 x TTL) is
+#      treated as missing
+#  11. a compute past CLAUDE_DRIFT_PROBE_COMPUTE_TIMEOUT is killed and unlocks
+#  12. a run whose lock was reclaimed leaves the new owner's lock in place
+#  13. a PROBE_CACHE_RESULT_STALE result is emitted, then recomputed next session
 # And against the real probes:
 #   T. taskwarrior-drift-probe.sh with a reconcile step that takes 8 s returns
 #      inside its 5 s timeout, then serves the background result next session
+#  T2. its dead-PID claim check runs every session while the poll is cached
+#  T3. a non-empty gh-sync drain forces the poll to re-run in the same session
 #   H. config-drift-probe.sh with an analyzer that takes 8 s does the same
 #
 # Each case runs in its own cache dir; the real HOME and XDG cache are never used.
@@ -97,10 +107,23 @@ set -uo pipefail
 { drift_init "cache-test"; }
 compute() {
     echo run >>"$COMPUTE_LOG"
+    if [ "${COMPUTE_STEAL:-0}" = "1" ]; then
+        # Simulate another run reclaiming the lock while this one still runs.
+        for l in "$CLAUDE_DRIFT_PROBE_CACHE_DIR"/*.lock; do
+            rm -rf "$l"; mkdir "$l"; echo foreign >"$l/epoch"; echo foreign >"$l/owner"
+        done
+    fi
     sleep "${COMPUTE_SLEEP:-0}"
+    [ "${COMPUTE_RESULT_STALE:-0}" = "1" ] && PROBE_CACHE_RESULT_STALE=1
     drift_add_finding warn "${COMPUTE_KIND:-fresh}" "computed" "/x:y"
 }
-probe_cache_run "cache-test" compute
+live() {
+    echo run >>"$LIVE_LOG"
+    [ "${LIVE_FORCE:-0}" = "1" ] && PROBE_CACHE_FORCE=1
+    [ -n "${LIVE_KIND:-}" ] && drift_add_finding warn "$LIVE_KIND" "live" "/x:y"
+    return 0
+}
+probe_cache_run "cache-test" compute live
 exit 0
 SH
 
@@ -111,7 +134,7 @@ run_driver() {
     rd_start=$(now_ms)
     rm -rf "$rd_dir/sig"
     printf '{"session_id":"s1","cwd":"%s"}' "$rd_dir" \
-        | PROTO="$PROTO" HELPER="$1" COMPUTE_LOG="$rd_dir/compute.log" \
+        | PROTO="$PROTO" HELPER="$1" COMPUTE_LOG="$rd_dir/compute.log" LIVE_LOG="$rd_dir/live.log" \
           CLAUDE_DRIFT_SIGNALS_DIR="$rd_dir/sig" CLAUDE_DRIFT_PROBE_CACHE_DIR="$rd_dir/cache" \
           bash "$DRIVER" >/dev/null 2>&1
     ELAPSED_MS=$(($(now_ms) - rd_start))
@@ -132,6 +155,7 @@ seed() { # seed <case-dir> <epoch> — one cached finding of kind "cached"
 }
 
 runs() { [ -f "$1/compute.log" ] && wc -l <"$1/compute.log" | tr -d ' ' || echo 0; }
+live_runs() { [ -f "$1/live.log" ] && wc -l <"$1/live.log" | tr -d ' ' || echo 0; }
 
 for helper in "$TW_HELPER" "$HP_HELPER"; do
     tag=$(basename "$(dirname "$(dirname "$(dirname "$helper")")")")
@@ -190,6 +214,62 @@ for helper in "$TW_HELPER" "$HP_HELPER"; do
     wait_for 8 cache_has "$d/cache" fresh
     sleep 0.5
     check "$tag 7 two stale sessions start one recompute" "1" "$(runs "$d")"
+
+    # 8. live checks run every session, outside the cache
+    d="$WORK/$tag-8"; mkdir -p "$d"; seed "$d" "$now"
+    LIVE_KIND=livek run_driver "$helper" "$d"; out=$OUT
+    check "$tag 8 live findings join the cached ones" "livek cached" "$out"
+    LIVE_KIND='' run_driver "$helper" "$d"; out=$OUT
+    check "$tag 8 a cleared live finding disappears at once" "cached" "$out"
+    check "$tag 8 live step ran each session, compute never" "2 0" "$(live_runs "$d") $(runs "$d")"
+    check "$tag 8 live findings are not cached" "false" \
+        "$(cache_has "$d/cache" livek && echo true || echo false)"
+    d="$WORK/$tag-8t"; mkdir -p "$d"
+    CLAUDE_DRIFT_PROBE_CACHE_TTL=0 LIVE_KIND=livek run_driver "$helper" "$d"; out=$OUT
+    check "$tag 8 TTL=0 runs live and compute" "livek fresh" "$out"
+
+    # 9. a live step that sets PROBE_CACHE_FORCE bypasses a fresh cache
+    d="$WORK/$tag-9"; mkdir -p "$d"; seed "$d" "$now"
+    LIVE_FORCE=1 run_driver "$helper" "$d"; out=$OUT
+    check "$tag 9 forced refresh recomputes despite a fresh cache" "fresh 1" "$out $(runs "$d")"
+    d="$WORK/$tag-9s"; mkdir -p "$d"; seed "$d" "$now"
+    LIVE_FORCE=1 COMPUTE_SLEEP=4 CLAUDE_DRIFT_PROBE_SYNC_BUDGET=1 run_driver "$helper" "$d"; out=$OUT
+    check "$tag 9 slow forced refresh never serves the old result" "__NO_SIGNAL_FILE__" "$out"
+
+    # 10. a cache older than the max age is treated as missing
+    d="$WORK/$tag-10"; mkdir -p "$d"; seed "$d" $((now - 1000))
+    CLAUDE_DRIFT_PROBE_CACHE_TTL=10 COMPUTE_SLEEP=4 CLAUDE_DRIFT_PROBE_SYNC_BUDGET=1 run_driver "$helper" "$d"; out=$OUT
+    check "$tag 10 cache past 24x TTL is not served" "__NO_SIGNAL_FILE__" "$out"
+    d="$WORK/$tag-10o"; mkdir -p "$d"; seed "$d" $((now - 1000))
+    CLAUDE_DRIFT_PROBE_CACHE_TTL=10 CLAUDE_DRIFT_PROBE_CACHE_MAX_AGE=5000 COMPUTE_SLEEP=2 run_driver "$helper" "$d"; out=$OUT
+    check "$tag 10 CLAUDE_DRIFT_PROBE_CACHE_MAX_AGE widens the bound" "cached" "$out"
+    wait_for 8 cache_has "$d/cache" fresh
+
+    # 11. a hung compute is killed at the compute timeout and releases the lock
+    d="$WORK/$tag-11"; mkdir -p "$d"; seed "$d" $((now - 7200))
+    CLAUDE_DRIFT_PROBE_COMPUTE_TIMEOUT=1 COMPUTE_SLEEP=6 run_driver "$helper" "$d"
+    check "$tag 11 timed-out compute releases the lock" "true" \
+        "$(wait_for 4 bash -c "! ls -d '$d'/cache/*.lock >/dev/null 2>&1" && echo true || echo false)"
+    sleep 3
+    check "$tag 11 timed-out compute writes nothing" "false" \
+        "$(cache_has "$d/cache" fresh && echo true || echo false)"
+
+    # 12. the EXIT trap leaves a lock another run has reclaimed
+    d="$WORK/$tag-12"; mkdir -p "$d"; seed "$d" $((now - 7200))
+    COMPUTE_STEAL=1 run_driver "$helper" "$d"
+    wait_for 8 cache_has "$d/cache" fresh
+    sleep 0.5
+    check "$tag 12 a reclaimed lock survives the old run's exit" "foreign" \
+        "$(cat "$d"/cache/*.lock/epoch 2>/dev/null || echo gone)"
+
+    # 13. a result marked PROBE_CACHE_RESULT_STALE is emitted but recomputed next session
+    d="$WORK/$tag-13"; mkdir -p "$d"
+    COMPUTE_RESULT_STALE=1 run_driver "$helper" "$d"; out=$OUT
+    check "$tag 13 stale-marked result is emitted" "fresh" "$out"
+    wait_for 3 bash -c "! ls -d '$d'/cache/*.lock >/dev/null 2>&1"
+    COMPUTE_RESULT_STALE=1 run_driver "$helper" "$d"; out=$OUT
+    wait_for 4 bash -c "[ \"\$(wc -l <'$d/compute.log')\" -ge 2 ]"
+    check "$tag 13 stale-marked result is served and recomputed" "fresh 2" "$out $(runs "$d")"
 done
 
 # --- T. taskwarrior-drift-probe.sh ---------------------------------------------------
@@ -234,6 +314,62 @@ wait_for 12 cache_has "$T/cache" stale_linked_tasks
 run_tw; out=$OUT
 check "T next session serves the background finding" "stale_linked_tasks" "$out"
 check "T serving the cache is fast" "true" "$([ "$ELAPSED_MS" -lt 2000 ] && echo true || echo false)"
+
+# T2/T3. The cheap local checks (UDA, gh-sync drain, dead-PID claims) run every
+# session outside the cache; only the gh-backed reconcile poll is cached, and a
+# non-empty drain forces that poll to re-run in the same session.
+T2="$WORK/tw2"
+mkdir -p "$T2/proj" "$T2/home"
+: >"$T2/home/.taskrc"
+cat >"$T2/reconcile.sh" <<'SH'
+#!/usr/bin/env bash
+echo run >>"$T2_RECONCILE_LOG"
+echo "GH_AVAILABLE=true"
+echo "STALE_COUNT=${T2_STALE:-0}"
+SH
+cat >"$T2/claims.sh" <<'SH'
+#!/usr/bin/env bash
+echo run >>"$T2_CLAIMS_LOG"
+echo "STALE_CLAIMS=${T2_CLAIMS:-0}"
+SH
+cat >"$T2/drain.sh" <<'SH'
+#!/usr/bin/env bash
+echo "DRAINED=${T2_DRAINED:-0}"
+[ "${T2_DRAINED:-0}" -gt 0 ] && rm -f "$CLAUDE_TASKWARRIOR_DRIFT_CACHE_DIR"/*.stale
+exit 0
+SH
+chmod +x "$T2/reconcile.sh" "$T2/claims.sh" "$T2/drain.sh"
+run_tw2() {
+    rm -rf "$T2/sig"
+    printf '{"session_id":"tw2","cwd":"%s"}' "$T2/proj" \
+        | PATH="$T/bin:$PATH" HOME="$T2/home" \
+          T2_RECONCILE_LOG="$T2/reconcile.log" T2_CLAIMS_LOG="$T2/claims.log" \
+          CLAUDE_DRIFT_SIGNALS_DIR="$T2/sig" CLAUDE_DRIFT_PROBE_CACHE_DIR="$T2/cache" \
+          CLAUDE_TASKWARRIOR_DRIFT_CACHE_DIR="$T2/twcache" \
+          TW_DRIFT_RECONCILE_SCRIPT="$T2/reconcile.sh" TW_DRIFT_RESOLVE_SCRIPT="$T/resolve.sh" \
+          TW_DRIFT_ENSURE_UDAS="$T/udas.sh" TW_DRIFT_STALE_CLAIMS_SCRIPT="$T2/claims.sh" \
+          TW_DRIFT_DRAIN_SCRIPT="$T2/drain.sh" \
+          bash "$TW_PROBE" >/dev/null 2>&1
+    if [ -f "$T2/sig/tw2/taskwarrior-plugin.json" ]; then
+        OUT=$(jq -r '[.findings[].kind] | sort | join(" ")' "$T2/sig/tw2/taskwarrior-plugin.json")
+    else
+        OUT="__NO_SIGNAL_FILE__"
+    fi
+}
+lines() { if [ -f "$1" ]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
+T2_STALE=2 run_tw2; out=$OUT
+check "T2 first session computes the poll within budget" "stale_linked_tasks" "$out"
+T2_STALE=2 T2_CLAIMS=1 run_tw2; out=$OUT
+check "T2 a new dead claim surfaces while the poll is cached" "stale_claims stale_linked_tasks" "$out"
+T2_STALE=2 T2_CLAIMS=0 run_tw2; out=$OUT
+check "T2 a released claim clears while the poll is cached" "stale_linked_tasks" "$out"
+check "T2 claims ran every session, the poll once" "3 1" \
+    "$(lines "$T2/claims.log") $(lines "$T2/reconcile.log")"
+T2_STALE=0 run_tw2; out=$OUT
+check "T2 without a drain the cached poll is still served" "stale_linked_tasks" "$out"
+T2_STALE=0 T2_DRAINED=1 run_tw2; out=$OUT
+check "T3 a drained queue forces the poll in the same session" "" "$out"
+check "T3 the forced poll ran" "2" "$(lines "$T2/reconcile.log")"
 
 # --- H. config-drift-probe.sh -------------------------------------------------------
 H="$WORK/hp"

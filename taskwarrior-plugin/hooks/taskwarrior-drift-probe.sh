@@ -24,10 +24,12 @@
 # mutate no tasks. Opt out of the gh poll with CLAUDE_TASKWARRIOR_DRIFT_NO_RECONCILE=1
 # and the dead-PID check with CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS=1.
 #
-# The three checks run as one compute step behind a whole-probe TTL cache with
-# background recompute (hooks/lib/drift-probe-cache.sh, issue #3822): the hook
-# emits the last result at once and refreshes it after the hook has returned,
-# so it stays inside its 5 s timeout. See tw_compute below for the knobs.
+# Only the gh-backed reconcile poll (check 2) sits behind the whole-probe TTL
+# cache with background recompute (hooks/lib/drift-probe-cache.sh, issue
+# #3822): the hook emits its last result at once and refreshes it after the
+# hook has returned, so it stays inside its 5 s timeout. The cheap local checks
+# (UDA check, gh-sync queue drain, dead-PID claims) run in tw_live on every
+# session, outside that cache. See tw_live and tw_compute below for the knobs.
 
 set -uo pipefail
 
@@ -93,15 +95,13 @@ if ! command -v task >/dev/null 2>&1; then
     exit 0
 fi
 
-# --- Compute step, served through the TTL cache (issue #3822) ----------------
-# Everything below (UDA check, gh-sync drain, reconcile poll, dead-PID claims)
-# runs inside tw_compute. hooks/lib/drift-probe-cache.sh serves the last result
-# at once and recomputes in the background when it is older than
-# CLAUDE_DRIFT_PROBE_CACHE_TTL (default 3600 s), so a slow `gh`/`task` call no
-# longer runs into the 5 s hook timeout. CLAUDE_DRIFT_PROBE_CACHE_TTL=0 restores
-# the synchronous run. The compute step adds findings and returns; it never
-# emits or exits.
-tw_compute() {
+# --- Live step: cheap local checks, every session (issue #3822) --------------
+# tw_live runs in-process on every session start, before the cache is read, and
+# its findings are never cached: the UDA check, the gh-sync queue drain and the
+# dead-PID claim check are local and cheap. When the drain empties a non-empty
+# queue it sets PROBE_CACHE_FORCE=1, so this session re-runs the reconcile poll
+# instead of serving the cached result the drain just made stale.
+tw_live() {
     # Single-source the required-UDA list: ask the shared ensure-udas.sh script
     # (which task-add / task-claim also use) what is missing, in --check mode so it
     # never mutates ~/.taskrc from a SessionStart probe.
@@ -121,16 +121,59 @@ tw_compute() {
 
     # --- Drain the on-exit GitHub-sync queue -------------------------------------
     # The on-exit-taskwarrior-plugin native hook (issue #1810) queues the UUIDs of
-    # tasks whose GitHub linkage changed. Drain it BEFORE the stale-check below so a
+    # tasks whose GitHub linkage changed. Drain it BEFORE the stale-check so a
     # busted drift cache forces the affected projects to re-poll in THIS run rather
-    # than waiting out the TTL. The drain does no network I/O (it only resolves
+    # than waiting out the TTL: the drain removes the per-project `.stale` files
+    # tw_compute reads, and DRAINED>0 sets PROBE_CACHE_FORCE so the whole-probe
+    # cache is bypassed too. The drain does no network I/O (it only resolves
     # UUIDs→projects via one batched `task export` and invalidates the matching
     # cache files), so it is cheap to run every session start. Fails open.
     DRAIN_SH="${TW_DRIFT_DRAIN_SCRIPT:-${SCRIPT_DIR}/../scripts/drain-ghsync-queue.sh}"
     if [ "${CLAUDE_TASKWARRIOR_NO_GHSYNC_QUEUE:-0}" != "1" ] && [ -f "$DRAIN_SH" ]; then
-        bash "$DRAIN_SH" >/dev/null 2>&1 || true
+        drain_out=$(bash "$DRAIN_SH" 2>/dev/null || true)
+        drained=$(grep -m1 '^DRAINED=' <<<"$drain_out" | cut -d= -f2-)
+        case "$drained" in '' | *[!0-9]*) drained=0 ;; esac
+        if [ "$drained" -gt 0 ]; then
+            # shellcheck disable=SC2034  # read by probe_cache_run (drift-probe-cache.sh)
+            PROBE_CACHE_FORCE=1
+        fi
     fi
 
+    # --- Stale (dead-PID) claim drift --------------------------------------------
+    # Surface +ACTIVE claims whose claiming process is dead ON THIS HOST, so an
+    # abandoned claim (crashed/exited agent) does not linger and pollute
+    # /git:coworker-check and task-coordinate's "in flight" view.
+    #
+    # Unlike the linked-task check, a dead PID is a LOCAL event (`kill -0`), so
+    # no network poll and no TTL debounce are needed — the check is cheap and runs
+    # every session (see .claude/rules/drift-detection-triggering.md: local event ⇒
+    # event/hook, no poll). release-stale-claims.sh is run in DRY-RUN (no --apply), so
+    # nothing is mutated here; the finding points at the script to actually drain them.
+    # Opt out with CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS=1.
+    STALE_CLAIMS_SH="${TW_DRIFT_STALE_CLAIMS_SCRIPT:-${SCRIPT_DIR}/../scripts/release-stale-claims.sh}"
+    if [ "${CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS:-0}" != "1" ] \
+        && [ -f "$STALE_CLAIMS_SH" ] \
+        && command -v jq >/dev/null 2>&1; then
+        sc_out=$(bash "$STALE_CLAIMS_SH" 2>/dev/null || true)
+        stale_claims=$(printf '%s\n' "$sc_out" | grep -m1 '^STALE_CLAIMS=' | cut -d= -f2-)
+        case "$stale_claims" in ''|*[!0-9]*) stale_claims=0 ;; esac
+        if [ "$stale_claims" -gt 0 ] 2>/dev/null; then
+            drift_add_finding warn \
+                stale_claims \
+                "${stale_claims} +ACTIVE claim(s) on this host whose claiming process is gone — run scripts/release-stale-claims.sh --apply to drain them" \
+                "/taskwarrior:task-status"
+        fi
+    fi
+}
+
+# --- Compute step: the gh-backed reconcile poll, cached (issue #3822) ---------
+# hooks/lib/drift-probe-cache.sh serves tw_compute's last result at once and
+# recomputes it in the background when it is older than
+# CLAUDE_DRIFT_PROBE_CACHE_TTL (default 3600 s), so a slow `gh` call no longer
+# runs into the 5 s hook timeout. CLAUDE_DRIFT_PROBE_CACHE_TTL=0 restores the
+# synchronous run. The compute step adds findings and returns; it never emits
+# or exits.
+tw_compute() {
     # --- Stale linked-task drift -------------------------------------------------
     # Surface tasks whose linked GitHub issue/PR has closed or merged, so the queue
     # does not silently accumulate stale trackers between manual reconcile sweeps.
@@ -141,8 +184,8 @@ tw_compute() {
     # poll; to keep SessionStart fast we debounce it behind a per-project TTL cache so
     # the `gh` round-trips run at most once per interval per project.
     #
-    # Opt out entirely with CLAUDE_TASKWARRIOR_DRIFT_NO_RECONCILE=1 (the UDA check
-    # above still runs). Tune the poll interval with CLAUDE_TASKWARRIOR_DRIFT_STALE_TTL
+    # Opt out entirely with CLAUDE_TASKWARRIOR_DRIFT_NO_RECONCILE=1 (tw_live
+    # still runs). Tune the poll interval with CLAUDE_TASKWARRIOR_DRIFT_STALE_TTL
     # (seconds, default 14400 = 4h) and the inspected-task cap with
     # CLAUDE_TASKWARRIOR_DRIFT_STALE_LIMIT (default 50; the count is a floor when the
     # queue carries more linked tasks than the cap).
@@ -167,10 +210,12 @@ tw_compute() {
 
         # Resolve the current repo's project so the poll is scoped (cost + parity
         # with the rest of the plugin), matching what `/taskwarrior:task-reconcile`
-        # does by default.
+        # does by default: both pass --remote-fallback (read-only callers, #3907),
+        # so a worktree checkout whose basename has no tasks resolves to the
+        # origin remote's repo name.
         proj=""
         if [ -f "$RESOLVE_SH" ]; then
-            proj=$(bash "$RESOLVE_SH" --project-dir "$probe_dir" 2>/dev/null \
+            proj=$(bash "$RESOLVE_SH" --project-dir "$probe_dir" --remote-fallback 2>/dev/null \
                 | grep -m1 '^PROJECT=' | cut -d= -f2- || true)
         fi
 
@@ -222,32 +267,6 @@ tw_compute() {
                 "/taskwarrior:task-reconcile"
         fi
     fi
-
-    # --- Stale (dead-PID) claim drift --------------------------------------------
-    # Surface +ACTIVE claims whose claiming process is dead ON THIS HOST, so an
-    # abandoned claim (crashed/exited agent) does not linger and pollute
-    # /git:coworker-check and task-coordinate's "in flight" view.
-    #
-    # Unlike the linked-task check above, a dead PID is a LOCAL event (`kill -0`), so
-    # no network poll and no TTL debounce are needed — the check is cheap and runs
-    # every session (see .claude/rules/drift-detection-triggering.md: local event ⇒
-    # event/hook, no poll). release-stale-claims.sh is run in DRY-RUN (no --apply), so
-    # nothing is mutated here; the finding points at the script to actually drain them.
-    # Opt out with CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS=1.
-    STALE_CLAIMS_SH="${TW_DRIFT_STALE_CLAIMS_SCRIPT:-${SCRIPT_DIR}/../scripts/release-stale-claims.sh}"
-    if [ "${CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS:-0}" != "1" ] \
-        && [ -f "$STALE_CLAIMS_SH" ] \
-        && command -v jq >/dev/null 2>&1; then
-        sc_out=$(bash "$STALE_CLAIMS_SH" 2>/dev/null || true)
-        stale_claims=$(printf '%s\n' "$sc_out" | grep -m1 '^STALE_CLAIMS=' | cut -d= -f2-)
-        case "$stale_claims" in ''|*[!0-9]*) stale_claims=0 ;; esac
-        if [ "$stale_claims" -gt 0 ] 2>/dev/null; then
-            drift_add_finding warn \
-                stale_claims \
-                "${stale_claims} +ACTIVE claim(s) on this host whose claiming process is gone — run scripts/release-stale-claims.sh --apply to drain them" \
-                "/taskwarrior:task-status"
-        fi
-    fi
 }
 
 PROBE_CACHE="${SCRIPT_DIR}/lib/drift-probe-cache.sh"
@@ -255,8 +274,9 @@ if [ -f "$PROBE_CACHE" ]; then
     # shellcheck source=lib/drift-probe-cache.sh
     # shellcheck disable=SC1091  # path resolves at runtime from SCRIPT_DIR
     . "$PROBE_CACHE"
-    probe_cache_run "taskwarrior-drift" tw_compute
+    probe_cache_run "taskwarrior-drift" tw_compute tw_live
 else
+    tw_live
     tw_compute
     drift_emit
 fi

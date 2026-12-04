@@ -336,6 +336,30 @@ out=$(TW10_FIXTURE="$TW10_FIXTURE" run_probe_real)
 case " $out " in *" stale_linked_tasks "*) got=yes ;; *) got=no ;; esac
 check "ghpr UDA task on merged PR drives stale_linked_tasks" "yes" "$got"
 
+# --- Test 11: the probe scopes like task-reconcile (--remote-fallback, #3907) ---
+# A worktree checkout's basename is not the repo's project; task-reconcile passes
+# --remote-fallback, so the probe must too or it polls an empty project.
+ARGS_RESOLVE="${WORK}/args-resolve.sh"
+cat > "$ARGS_RESOLVE" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$RESOLVE_ARGS_LOG"
+echo "PROJECT=testproj"
+SH
+chmod +x "$ARGS_RESOLVE"
+RESOLVE_ARGS_LOG="${WORK}/resolve-args.log"; rm -f "$RESOLVE_ARGS_LOG" "$CACHE_FILE"
+rm -rf "${SIGNALS:?}"/* 2>/dev/null || true
+printf '{"session_id":"testsess","cwd":"%s"}' "$PROJ" \
+    | HOME="$FAKE_HOME" RESOLVE_ARGS_LOG="$RESOLVE_ARGS_LOG" \
+      CLAUDE_DRIFT_SIGNALS_DIR="$SIGNALS" \
+      CLAUDE_TASKWARRIOR_DRIFT_CACHE_DIR="$CACHE" \
+      TW_DRIFT_RECONCILE_SCRIPT="$FAKE_RECONCILE" \
+      TW_DRIFT_RESOLVE_SCRIPT="$ARGS_RESOLVE" \
+      TW_DRIFT_ENSURE_UDAS="$FAKE_UDAS" \
+      bash "$PROBE" >/dev/null 2>&1
+resolve_args=$(cat "$RESOLVE_ARGS_LOG" 2>/dev/null || echo "")
+case " $resolve_args " in *" --remote-fallback "*) got=yes ;; *) got=no ;; esac
+check "probe resolves its project with --remote-fallback" "yes" "$got"
+
 # --- Summary -----------------------------------------------------------------
 echo "=== TASKWARRIOR DRIFT PROBE TEST ==="
 echo "PASS=${pass}"
