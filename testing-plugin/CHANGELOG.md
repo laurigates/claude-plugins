@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.27.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.2...testing-plugin-v3.27.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [3.27.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.1...testing-plugin-v3.27.2) (2026-11-16)
 
 

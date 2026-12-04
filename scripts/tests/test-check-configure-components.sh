@@ -9,6 +9,7 @@
 #   D. flow.md naming a skill not in the manifest → flow_dangling_skill
 #   E. README missing a manifest skill → readme_missing_skill
 #   F. on-disk skill absent from manifest → manifest_disk_drift (via lister)
+#   G. Step 3 fan-out gated on `STATUS=OK` → fanout_gate_on_ok (#3961)
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -169,5 +170,20 @@ printf -- '---\nname: configure-orphan\n---\n' > "${sandbox}/configure-plugin/sk
 outF="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for on-disk skill missing from manifest"
 grep -q "TYPE=manifest_disk_drift" <<<"$outF" || fail "expected manifest_disk_drift issue:\n$outF"
 pass "on-disk skill absent from manifest fails"
+
+# -----------------------------------------------------------------------------
+# Case G (#3961): the Step 3 fan-out gate requires `STATUS=OK`, so any detector
+# WARN (unknown_project_type, STANDARDS_VERSION_MISMATCH) blocks the fan-out →
+# fanout_gate_on_ok. A gate on "did not return `STATUS=ERROR`" passes.
+# -----------------------------------------------------------------------------
+build_fixture
+printf '| The detector returned `STATUS=OK` | An empty roster has no fan-out width |\n' >> "${sandbox}/configure-plugin/skills/configure-all/SKILL.md"
+outG="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for a fan-out gate on STATUS=OK"
+grep -q "TYPE=fanout_gate_on_ok" <<<"$outG" || fail "expected fanout_gate_on_ok issue:\n$outG"
+pass "fan-out gate on STATUS=OK fails"
+build_fixture
+printf '| The detector did not return `STATUS=ERROR` | An empty roster has no fan-out width |\n' >> "${sandbox}/configure-plugin/skills/configure-all/SKILL.md"
+outG2="$(bash "$guard" --strict --root "$sandbox")" || fail "expected exit 0 for a fan-out gate on not-ERROR:\n$outG2"
+pass "fan-out gate on not-ERROR passes"
 
 echo "ALL TESTS PASSED"

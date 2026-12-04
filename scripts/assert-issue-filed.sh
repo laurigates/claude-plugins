@@ -123,21 +123,39 @@ trap 'rm -f "$errf"' EXIT
 # updated_at (>= created_at), so it only trims the scan and never drops a match.
 since_iso=$(jq -rn --argjson s "$since" '$s | todate')
 endpoint="repos/$repo/issues?labels=$label&state=all&since=$since_iso&per_page=100"
-if ! items=$(gh api --paginate "$endpoint" \
-    --jq '.[] | {number, created_at, title: (.title // ""), is_pr: (.pull_request != null)} | @json' 2>"$errf"); then
-  emit ERROR unknown unknown unknown "" \
-    "SEVERITY=ERROR TYPE=api_unreadable MSG=could not list issues labelled $label: $(head -1 "$errf")"
-  exit 2
-fi
 
-read -r scanned matched numbers <<< "$(jq -rs --argjson since "$since" --arg prefix "$title_prefix" '
-  [ .[] | select(.created_at != null) ] as $all
-  | [ $all[]
-      | select(.is_pr | not)
-      | select((.created_at | fromdateiso8601) >= $since)
-      | select($prefix == "" or (.title | startswith($prefix)))
-    ] as $hit
-  | "\($all | length) \($hit | length) \([$hit[].number | tostring] | join(","))"' <<< "$items")"
+# A label-filtered list can miss an issue filed seconds earlier: on 2026-12-02
+# the agentic audit filed #3957 six seconds before this gate, which listed
+# nothing and failed the job. A miss is re-listed with a growing delay before it
+# counts. ASSERT_ISSUE_FILED_ATTEMPTS / ASSERT_ISSUE_FILED_DELAY (seconds,
+# multiplied by the attempt number) tune it; the test sets the delay to 0.
+attempts="${ASSERT_ISSUE_FILED_ATTEMPTS:-5}"
+delay="${ASSERT_ISSUE_FILED_DELAY:-3}"
+attempt=1
+while :; do
+  if ! items=$(gh api --paginate "$endpoint" \
+      --jq '.[] | {number, created_at, title: (.title // ""), is_pr: (.pull_request != null)} | @json' 2>"$errf"); then
+    emit ERROR unknown unknown unknown "" \
+      "SEVERITY=ERROR TYPE=api_unreadable MSG=could not list issues labelled $label: $(head -1 "$errf")"
+    exit 2
+  fi
+
+  read -r scanned matched numbers <<< "$(jq -rs --argjson since "$since" --arg prefix "$title_prefix" '
+    [ .[] | select(.created_at != null) ] as $all
+    | [ $all[]
+        | select(.is_pr | not)
+        | select((.created_at | fromdateiso8601) >= $since)
+        | select($prefix == "" or (.title | startswith($prefix)))
+      ] as $hit
+    | "\($all | length) \($hit | length) \([$hit[].number | tostring] | join(","))"' <<< "$items")"
+
+  if [ "$matched" -gt 0 ] || [ "$attempt" -ge "$attempts" ]; then
+    break
+  fi
+  echo "assert-issue-filed.sh: no match yet (attempt $attempt/$attempts); retrying" >&2
+  sleep $((delay * attempt))
+  attempt=$((attempt + 1))
+done
 
 if [ "$matched" -gt 0 ]; then
   emit OK true "$scanned" "$matched" "$numbers"

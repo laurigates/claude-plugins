@@ -187,4 +187,16 @@ while read -r mname; do
 done <<< "$manifest_names"
 echo "README_MISSING=${readme_missing}"
 
+# ---------------------------------------------------------------------------
+# Check 5 (#3961): the Step 3 parallel fan-out must not be gated on the
+# detector returning `STATUS=OK`. Every detector WARN (unknown_project_type,
+# STANDARDS_VERSION_MISMATCH) would then close the fan-out although the roster
+# is full; the gate is "did not return `STATUS=ERROR`".
+# ---------------------------------------------------------------------------
+fanout_ok_gates="$(grep -cE '^\|.*detector returned `STATUS=OK`' "$all_skill" || true)"
+echo "FANOUT_GATE_ON_OK=${fanout_ok_gates}"
+if [ "${fanout_ok_gates:-0}" -gt 0 ]; then
+  add_issue "ERROR" "fanout_gate_on_ok" "configure-all/SKILL.md gates the fan-out on STATUS=OK; gate on the detector not returning STATUS=ERROR (#3961)"
+fi
+
 finish

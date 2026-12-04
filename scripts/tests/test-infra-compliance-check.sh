@@ -184,6 +184,27 @@ jobs:
           curl -H "Authorization: Bearer x" https://example.test/
 YAML
 
+# The redaction step five workflows run before uploading a transcript names
+# the token shapes it scrubs as regex literals. A pattern is not a token
+# (#3955: every one of these raised a 🔴 row under the bare `github_pat_`).
+cat > "$sec_neg/.github/workflows/redaction-patterns.yml" <<'YAML'
+name: "Redact: patterns"
+on:
+  workflow_dispatch:
+jobs:
+  scrub:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          patterns = [
+              (r"github_pat_[A-Za-z0-9_]{11,221}", "[REDACTED_GITHUB_PAT]"),
+              (r"gh[pousr]_[A-Za-z0-9]{36,251}", "[REDACTED_GITHUB_TOKEN]"),
+              (r"sk-ant-[A-Za-z0-9_-]{20,}", "[REDACTED_ANTHROPIC_KEY]"),
+          ]
+          PY
+YAML
+
 report="$(run_check "$sec_neg")"
 echo "=== security: task- is not a token ==="
 assert "negative fixture reached the workflow table (guard integrity)" \
@@ -192,6 +213,8 @@ assert "a file whose only 'sk-' is inside 'task-' raises NO security row" \
   "$(has_security_row "$report" 'taskwarrior-refs.yml' && echo false || echo true)"
 assert "an interpolated / short 'Bearer ' value raises NO security row" \
   "$(has_security_row "$report" 'bearer-interpolated.yml' && echo false || echo true)"
+assert "a redaction regex naming github_pat_ raises NO security row" \
+  "$(has_security_row "$report" 'redaction-patterns.yml' && echo false || echo true)"
 assert "negative fixture reports no security findings at all" \
   "$(grep -q 'No security issues found.' <<<"$report" && echo true || echo false)"
 
@@ -216,6 +239,16 @@ jobs:
     steps:
       - run: echo "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 YAML
+cat > "$sec_pos/.github/workflows/github-fine-grained-pat.yml" <<'YAML'
+name: "Leak: fine-grained pat"
+on:
+  workflow_dispatch:
+jobs:
+  leak:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
+YAML
 # Positive control for the Bearer alternative. Deliberately carries NO other
 # token shape (no `sk-`, no `ghp_`/`gho_`/`github_pat_`), so the row can only
 # be attributed to `Bearer [A-Za-z0-9_.-]{20,}` — delete that alternative and
@@ -237,6 +270,8 @@ assert "a 40-char sk- token IS reported" \
   "$(has_security_row "$report" 'openai-key.yml' && echo true || echo false)"
 assert "a ghp_ token IS reported" \
   "$(has_security_row "$report" 'github-pat.yml' && echo true || echo false)"
+assert "a fine-grained github_pat_ token IS reported" \
+  "$(has_security_row "$report" 'github-fine-grained-pat.yml' && echo true || echo false)"
 assert "a literal 'Bearer ' + 36 token chars IS reported" \
   "$(has_security_row "$report" 'bearer-literal.yml' && echo true || echo false)"
 

@@ -33,6 +33,10 @@ paths = [
   # Placeholder credential in a Helm values example (`key: api-key-12345`)
   '''kubernetes-plugin/skills/helm-values-management/REFERENCE\.md''',
 
+  # Regression-ledger row naming hooks: generic-api-key matches
+  # "secret-protection, kubectl/helm/skaffold" (#3532)
+  '''docs/regression-ledger/3532-friction-parse-unstamped-hook-message-keys\.md''',
+
   # Virtual environments
   '''\.venv/.*''',
 ]

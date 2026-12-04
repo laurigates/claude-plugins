@@ -1000,6 +1000,135 @@ def test_harness_worktree_edit_guard_has_own_signature():
     )
 
 
+# Hook message prefixes keyed by `canonical_signature` once the harness stopped
+# naming the script (#3532). Each entry: (hook source, a block message as the
+# hook emits it, the expected signature). The message's leading text is what
+# the needle reads, so the tripwire below checks that it is still in the hook.
+UNSTAMPED_MESSAGE_KEYS = (
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Command accesses a sensitive file matching '\\.env\\b' (matched: 'x').",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Command may expose secret environment variables.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Dumping the full environment may expose secrets.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Access to .env file 'a/.env' denied. These files contain secrets.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Access to SSH key/config '~/.ssh/id' denied.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Access to cloud credentials '~/.aws/credentials' denied.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Access to credential file '~/.netrc' denied.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/secret-protection.sh",
+        "BLOCKED: Access to private key file 'k.pem' denied.",
+        "hook:secret-protection",
+    ),
+    (
+        "hooks-plugin/hooks/worktree-location-guard.sh",
+        "WORKTREE LOCATION: '../wt' resolves to /x, outside /repo/.claude/worktrees.",
+        "hook:worktree-location-guard",
+    ),
+    (
+        "git-plugin/hooks/validate-pr-issue-links.sh",
+        "PR ISSUE LINKING: PR body is missing issue closing keywords.",
+        "hook:pr-issue-linking",
+    ),
+    (
+        "hooks-plugin/hooks/external-pr-merge-guard.sh",
+        "Refusing this GraphQL call: its query is a shell variable or command substitution.",
+        "hook:external-pr-merge-guard",
+    ),
+    (
+        "terraform-plugin/hooks/validate-terraform-apply.sh",
+        "TERRAFORM SAFETY: Run 'terraform plan' before 'terraform apply'.",
+        "hook:terraform-apply",
+    ),
+    (
+        "terraform-plugin/hooks/terraform-lock-pipe-guard.sh",
+        "TERRAFORM STATE LOCK: 'terraform plan' piped into an early-closing reader (head).",
+        "hook:terraform-state-lock",
+    ),
+    (
+        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "KUBECTL SAFETY: Missing --context flag.",
+        "hook:kube-context",
+    ),
+    (
+        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "HELM SAFETY: Missing --kube-context flag.",
+        "hook:kube-context",
+    ),
+    (
+        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "SKAFFOLD SAFETY: Missing --kube-context flag.",
+        "hook:kube-context",
+    ),
+)
+
+
+def test_unstamped_hook_blocks_key_by_message_text():
+    """#3532: after #3531, 33 of 356 hook blocks in 2026-W47 were still
+    `hook:unclassified`: secret-protection, kubectl/helm context safety,
+    worktree-location-guard and others whose messages carry no script name
+    under the "[command hook N]" wrapper. Each must key by its own message
+    text, under all three wrapper shapes: "[command hook N]", the older
+    "[bash .../<hook>.sh]", and the bracketless "PreToolUse:Bash hook error:"
+    that worktree-location-guard output arrives in.
+    """
+    p = _parser_module()
+    wrappers = (
+        "PreToolUse:Bash hook error: [command hook 20]: ",
+        "PreToolUse:Bash hook error: [bash /x/hooks/some-hook.sh]: ",
+        "PreToolUse:Bash hook error: ",
+    )
+    for _src, message, expected in UNSTAMPED_MESSAGE_KEYS:
+        for wrapper in wrappers:
+            sig = p.canonical_signature("hook_block", "Bash", wrapper + message)
+            assert sig == expected, (wrapper + message, sig)
+    # Control: an unrelated message under the same wrapper stays unclassified.
+    sig = p.canonical_signature(
+        "hook_block", "Bash", "PreToolUse:Bash hook error: [command hook 3]: no."
+    )
+    assert sig == "hook:unclassified", sig
+
+
+def test_unstamped_message_keys_match_deployed_hooks():
+    """Tripwire for the parser's message-key table: every needle must still
+    occur in the hook that emits it, so rewording a hook message fails here
+    instead of silently refilling `hook:unclassified`.
+    """
+    p = _parser_module()
+    sources = {src for src, _m, _e in UNSTAMPED_MESSAGE_KEYS}
+    text = "\n".join(
+        (REPO_ROOT / src).read_text(encoding="utf-8").lower() for src in sources
+    )
+    assert p._HOOK_MESSAGE_KEYS, "parser has no message-key table"
+    for needle, _sig in p._HOOK_MESSAGE_KEYS:
+        assert needle in text, needle
+
+
 def test_stop_hook_feedback_emits_one_event_per_record():
     """Issue #2659: a Stop-hook block reaches the transcript as an isMeta user
     record (`Stop hook feedback:\\n<reason>`), not a tool_result, so the parser

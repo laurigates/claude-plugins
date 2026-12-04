@@ -213,22 +213,42 @@ assert_exit \
     "GUARD: git reset && git add (two index writers, neither is commit) still blocks" 2 \
     "git reset HEAD~1 && git add a.ts"
 
-# ── git-chain block message prescribes the single-add form (issue #3042) ─────
-# `git add A && git add B` was 214 events in W41 because the block message said
-# "run git commands as separate calls" without naming the replacement. The block
-# stays (#2349's index.lock rationale) but the message now prescribes
-# `git status --short` -> ONE `git add -- A B C` -> `git commit` as its own call.
+# ── git-chain: add-only chains pass, the message prescribes one add (#3042) ──
+# `git add A && git add B` was 214 events in W41 and still over 50% of git-chain
+# blocks in W48/W49 after the message (#3089) prescribed one `git add --`. `&&`
+# runs the adds one after another, so each releases index.lock before the next
+# starts: Lauri decided (2026-12-03, R1) to let a chain made only of `git add`
+# through. A chain that mixes an add with another index writer still blocks,
+# and its message keeps prescribing `git status --short` -> ONE `git add --`.
 echo ""
-echo "git-chain block message prescribes one git add (#3042):"
+echo "git-chain: add-only chains allowed, mixed chains block (#3042):"
 
-CHAIN_JSON=$(jq -nc --arg cmd "git add a.ts && git add b.ts" '{tool_name:"Bash",tool_input:{command:$cmd}}')
-chain_exit=0
-chain_msg=$(printf '%s' "$CHAIN_JSON" | bash "$HOOK" 2>&1) || chain_exit=$?
-if [ "$chain_exit" -eq 2 ]; then
-    printf "  PASS: git add a && git add b still blocks\n"; PASS=$((PASS + 1))
-else
-    printf "  FAIL: git add a && git add b (expected exit 2, got %d)\n" "$chain_exit"; FAIL=$((FAIL + 1))
-fi
+assert_exit \
+    "git add a && git add b (add-only chain) is allowed (#3042 R1)" 0 \
+    "git add a.ts && git add b.ts"
+
+assert_exit \
+    "git add a && git add b && git add c (add-only chain) is allowed (#3042 R1)" 0 \
+    "git add a.ts && git add b.ts && git add c.ts"
+
+assert_exit \
+    "git add a && git status --short && git add b (add-only writers) is allowed (#3042 R1)" 0 \
+    "git add a.ts && git status --short && git add b.ts"
+
+assert_exit \
+    "GUARD: git add a && git add b && git commit still blocks (#3042)" 2 \
+    "git add a.ts && git add b.ts && git commit -m msg"
+
+assert_exit \
+    "GUARD: git add a && git rm b still blocks (#3042)" 2 \
+    "git add a.ts && git rm b.ts"
+
+assert_exit \
+    "GUARD: git rm a && git add b still blocks (#3042)" 2 \
+    "git rm a.ts && git add b.ts"
+
+CHAIN_JSON=$(jq -nc --arg cmd "git add a.ts && git add b.ts && git commit -m msg" '{tool_name:"Bash",tool_input:{command:$cmd}}')
+chain_msg=$(printf '%s' "$CHAIN_JSON" | bash "$HOOK" 2>&1) || true
 for needle in 'git add -- ' 'git status --short'; do
     if grep -qF -- "$needle" <<<"$chain_msg"; then
         printf "  PASS: block message contains '%s'\n" "$needle"; PASS=$((PASS + 1))

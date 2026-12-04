@@ -10,7 +10,10 @@
 # project_type of "typescript" (quoted or bare) is honoured and the legacy
 # "node" maps to it; a tracked type outside the enum warns and leaves only the
 # TYPES=all rows eligible (#3830); Python, Rust and infrastructure fixtures get
-# their type and the SKIP/APPLY tiers REFERENCE.md describes (#3818).
+# their type and the SKIP/APPLY tiers REFERENCE.md describes (#3818); a
+# Python repo skips configure-cache-busting, whose TYPES is frontend only (#3906).
+# A tracked standards_version that differs from components.yaml gives
+# STATUS=WARN with a STANDARDS_VERSION_MISMATCH issue; a match does not (#3819).
 # Exit 0 on success, non-zero on failure.
 
 set -uo pipefail
@@ -217,6 +220,7 @@ out11="$(bash "$detector" --project-dir "$py_repo")" || fail "detector failed on
 grep -q '^PROJECT_TYPE=python$' <<<"$out11" || fail "expected PROJECT_TYPE=python:\n$out11"
 expect_tier "$out11" configure-memory-profiling REVIEW "python repo (python only)"
 expect_tier "$out11" configure-ux-testing SKIP "python repo (frontend only)"
+expect_tier "$out11" configure-cache-busting SKIP "python repo (frontend only, #3906)"
 expect_tier "$out11" configure-dockerfile APPLY "python repo"
 expect_tier "$out11" configure-api-tests APPLY "python repo (fastapi + tests)"
 expect_tier "$out11" configure-coverage APPLY "python repo"
@@ -273,5 +277,36 @@ expect_tier "$out13" configure-tests REVIEW "infra repo (no tests)"
 expect_tier "$out13" configure-memory-profiling SKIP "infra repo"
 expect_tier "$out13" configure-cache-busting SKIP "infra repo"
 pass "infrastructure: type infrastructure, argocd APPLY, code and container rows SKIP"
+
+# -----------------------------------------------------------------------------
+# Case 14: a tracked standards_version that differs from components.yaml warns
+# with STANDARDS_VERSION_MISMATCH (#3819); a matching or absent one does not
+# -----------------------------------------------------------------------------
+sv_repo="${sandbox}/standards-version"
+mkdir -p "$sv_repo"
+printf '{"dependencies":{}}\n' > "${sv_repo}/package.json"
+skill_sv="$(bash "$lister" | sed -n 's/^STANDARDS_VERSION=//p')"
+{ [ -n "$skill_sv" ] && [ "$skill_sv" != "unknown" ]; } || fail "lister reported no STANDARDS_VERSION"
+
+printf 'standards_version: "2026.11"\nproject_type: "typescript"\n' > "${sv_repo}/.project-standards.yaml"
+out14="$(bash "$detector" --project-dir "$sv_repo")" || fail "detector failed on a version mismatch:\n$out14"
+grep -q '^STATUS=WARN$' <<<"$out14" || fail "mismatch: expected STATUS=WARN:\n$out14"
+grep -q '^REASON=STANDARDS_VERSION_MISMATCH: ' <<<"$out14" || fail "mismatch: expected REASON=STANDARDS_VERSION_MISMATCH:\n$out14"
+grep -qF "SEVERITY=WARN TYPE=STANDARDS_VERSION_MISMATCH MSG=tracked=2026.11 skill=${skill_sv}" <<<"$out14" || fail "mismatch: expected the issue row to name both versions:\n$out14"
+grep -q '^STANDARDS_VERSION_TRACKED=2026.11$' <<<"$out14" || fail "mismatch: expected STANDARDS_VERSION_TRACKED=2026.11:\n$out14"
+[ -n "$(tier_of "$out14" configure-workflows)" ] || fail "mismatch: the warning must not stop the ranking:\n$out14"
+
+for tracked in "standards_version: \"${skill_sv}\"" "standards_version: ${skill_sv}" "standards_version: '${skill_sv}'"; do
+  printf '%s\nproject_type: "typescript"\n' "$tracked" > "${sv_repo}/.project-standards.yaml"
+  out14b="$(bash "$detector" --project-dir "$sv_repo")" || fail "detector failed on a matching version [${tracked}]:\n$out14b"
+  if grep -q 'STANDARDS_VERSION_MISMATCH' <<<"$out14b"; then fail "match [${tracked}]: unexpected STANDARDS_VERSION_MISMATCH:\n$out14b"; fi
+  grep -q '^STATUS=OK$' <<<"$out14b" || fail "match [${tracked}]: expected STATUS=OK:\n$out14b"
+done
+
+printf 'project_type: "typescript"\n' > "${sv_repo}/.project-standards.yaml"
+out14c="$(bash "$detector" --project-dir "$sv_repo")" || fail "detector failed with no tracked version:\n$out14c"
+if grep -q 'STANDARDS_VERSION_MISMATCH' <<<"$out14c"; then fail "no tracked version: unexpected STANDARDS_VERSION_MISMATCH:\n$out14c"; fi
+grep -q '^STATUS=OK$' <<<"$out14c" || fail "no tracked version: expected STATUS=OK:\n$out14c"
+pass "tracked standards_version: mismatch warns STANDARDS_VERSION_MISMATCH, match or absent does not"
 
 echo "ALL TESTS PASSED"

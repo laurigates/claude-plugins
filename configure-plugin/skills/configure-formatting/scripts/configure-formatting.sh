@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Detect code-formatting posture for a project.
 # Scans --project-dir for formatter config-file signals (biome.json /
-# .prettierrc / pyproject [tool.ruff.format] / [tool.black] / rustfmt.toml),
+# .prettierrc / ruff format / [tool.black] / rustfmt.toml / .clang-format),
 # script/hook/CI presence, and emits a recommendation over the detected
 # booleans. Generative steps (writing configs) stay with the model.
 # Usage: bash configure-formatting.sh --home-dir <path> --project-dir <path>
@@ -66,8 +66,24 @@ for f in "${project_dir}"/.prettierrc "${project_dir}"/.prettierrc.* \
 done
 echo "PRETTIER=${prettier}"
 
+# Ruff formats with no configuration at all, so a [tool.ruff.format] table is
+# only one of the ways a repo shows it uses ruff format (#3873): a root
+# ruff.toml / .ruff.toml with a [format] section, a ruff-format pre-commit
+# hook, or a workflow running `ruff format` count too. A ruff lint hook or a
+# bare [tool.ruff] table alone does not: ruff may be the linter beside Black.
 ruff_format=false
 if [ "$pyproject" = "true" ] && grep -q "tool.ruff.format" "${project_dir}/pyproject.toml" 2>/dev/null; then
+  ruff_format=true
+fi
+for f in "${project_dir}/ruff.toml" "${project_dir}/.ruff.toml"; do
+  [ -f "$f" ] && grep -q '^\[format\]' "$f" 2>/dev/null && ruff_format=true
+done
+if [ -f "${project_dir}/.pre-commit-config.yaml" ] \
+  && grep -qE "ruff-format|ruff format" "${project_dir}/.pre-commit-config.yaml" 2>/dev/null; then
+  ruff_format=true
+fi
+if [ -d "${project_dir}/.github/workflows" ] \
+  && grep -qsE "ruff format" "${project_dir}"/.github/workflows/*.yml "${project_dir}"/.github/workflows/*.yaml; then
   ruff_format=true
 fi
 echo "RUFF_FORMAT=${ruff_format}"
@@ -83,6 +99,14 @@ if [ -f "${project_dir}/rustfmt.toml" ] || [ -f "${project_dir}/.rustfmt.toml" ]
   rustfmt=true
 fi
 echo "RUSTFMT=${rustfmt}"
+
+# C/C++ formatting (#3873): clang-format reads a root .clang-format or
+# _clang-format; there is no newer tool to migrate it to.
+clang_format=false
+if [ -f "${project_dir}/.clang-format" ] || [ -f "${project_dir}/_clang-format" ]; then
+  clang_format=true
+fi
+echo "CLANG_FORMAT=${clang_format}"
 
 editorconfig=$(exists_file "${project_dir}/.editorconfig")
 echo "EDITORCONFIG=${editorconfig}"
@@ -101,7 +125,7 @@ echo "PRE_COMMIT_CONFIG=${precommit_config}"
 
 precommit_format=false
 if [ "$precommit_config" = "true" ]; then
-  if grep -qE "biome|ruff|rustfmt|prettier|black" "${project_dir}/.pre-commit-config.yaml" 2>/dev/null; then
+  if grep -qE "biome|ruff|rustfmt|prettier|black|clang-format" "${project_dir}/.pre-commit-config.yaml" 2>/dev/null; then
     precommit_format=true
   fi
 fi
@@ -111,7 +135,7 @@ echo "PRE_COMMIT_FORMAT=${precommit_format}"
 # command (formatter + linter + import sorting) and `biome ci` its CI-oriented
 # variant, so both cover formatting; `biome lint` is lint-only and is
 # deliberately absent from this pattern (issue #2497).
-fmt_cmd_re='biome check|biome ci|biome format|ruff format|cargo fmt|prettier'
+fmt_cmd_re='biome check|biome ci|biome format|ruff format|cargo fmt|prettier|clang-format'
 
 # Body of a package.json script, or empty when unavailable. Degrades silently
 # when package.json is absent/unparseable, has no `scripts` key, or jq is not
@@ -159,11 +183,12 @@ echo "CI_FORMAT=${ci_format}"
 # -----------------------------------------------------------------------------
 # Recommendation over detected booleans
 # -----------------------------------------------------------------------------
-# A modern formatter is one of biome / ruff-format / rustfmt.
+# A modern formatter is one of biome / ruff-format / rustfmt / clang-format.
 modern_formatter=false
 [ "$biome" = "true" ] && modern_formatter=true
 [ "$ruff_format" = "true" ] && modern_formatter=true
 [ "$rustfmt" = "true" ] && modern_formatter=true
+[ "$clang_format" = "true" ] && modern_formatter=true
 
 recommendation="setup"
 if [ "$modern_formatter" = "true" ]; then

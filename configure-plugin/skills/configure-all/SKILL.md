@@ -54,7 +54,8 @@ Pass `--type <type>` through when the user gave one. If it reports
 skills on disk have drifted.
 
 Output: `PROJECT_TYPE=` (and `PROJECT_TYPE_SOURCE=`: `override`, `standards_file`
-or `detected`), `STANDARDS_VERSION=`, `SIGNAL_*=` booleans, then one
+or `detected`), `STANDARDS_VERSION=`, `STANDARDS_VERSION_TRACKED=` (when the
+file sets one; a mismatch is a `STANDARDS_VERSION_MISMATCH` WARN), `SIGNAL_*=` booleans, then one
 `RELEVANCE=<component> TIER=<APPLY|REVIEW|SKIP> REASON=...` row per component.
 Report the detected type against the tracked one when they differ. A tracked or
 `--type` value outside the enum gives `STATUS=WARN` with an `unknown_project_type`
@@ -76,7 +77,7 @@ Step 2 is sequential and stays the default. Fan out only when all hold:
 |-----------|-----|
 | **15 or more** `APPLY` + `REVIEW` rows | Below ~15, sequential is cheaper than 15 agent preambles; the harness aborts under it |
 | A check, not a fix | `--fix` never enters the workflow (Step 5) |
-| The detector returned `STATUS=OK` | An empty roster has no fan-out width |
+| The detector did not return `STATUS=ERROR` | An empty roster has no fan-out width; a WARN (`unknown_project_type`, `STANDARDS_VERSION_MISMATCH`) still leaves a full roster |
 
 The harness needs `Agent` in `allowed-tools` and `SlashCommand` in each check
 agent's toolset (without it the agent re-derives the check instead of invoking

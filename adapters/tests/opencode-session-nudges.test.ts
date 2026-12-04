@@ -12,8 +12,6 @@
  * publishers in session/status.ts and session/session.ts at v1.18.3 and v1.19.5.
  */
 
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the parity block names the shell hook's ${task_cue} literally
-
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +20,6 @@ import { join } from "node:path";
 import type { PluginInput } from "@opencode-ai/plugin";
 import { deriveSessionId } from "../core/claude-env.ts";
 import {
-  END_TASK_CUE,
   endNudgeReason,
   MID_FLOW_PATTERN,
   MIN_USER_TURNS,
@@ -357,7 +354,7 @@ describe("end nudge on idle", () => {
     expect(prompt.body.parts).toEqual([
       {
         type: "text",
-        text: endNudgeReason(false),
+        text: endNudgeReason(),
         synthetic: true,
         metadata: { [NUDGE_METADATA_KEY]: END_NUDGE_TYPE },
       },
@@ -385,7 +382,7 @@ describe("end nudge on idle", () => {
     expect(prompts[0]?.body.variant).toBe("high");
   });
 
-  test("open tasks add the taskwarrior cue; the survey runs in the session directory", async () => {
+  test("open tasks add no taskwarrior cue and the task store is not surveyed (#2360 C8)", async () => {
     const { nudges, prompts, execCalls } = setup(
       (call) =>
         call.args[1] === "command -v task" ? ok("/usr/bin/task") : ok(SUMMARY({ OPEN_TASKS: "2" })),
@@ -394,10 +391,9 @@ describe("end nudge on idle", () => {
     await nudges.event(idle("ses_one"));
     expect(prompts).toHaveLength(1);
     const parts = (prompts[0] as Prompt).body.parts as { text: string }[];
-    expect(parts[0]?.text).toBe(endNudgeReason(true));
-    const survey = execCalls.find((c) => c.args.includes("--summary"));
-    expect(survey?.options.cwd).toBe("/proj");
-    expect(survey?.args).toContain("/proj");
+    expect(parts[0]?.text).toBe(endNudgeReason());
+    expect(parts[0]?.text).not.toContain("state-sync");
+    expect(execCalls.some((c) => c.args.includes("--summary"))).toBe(false);
   });
 
   test("fewer than six genuine turns: silent, nothing executed or fetched beyond the messages", async () => {
@@ -484,7 +480,7 @@ describe("end nudge on idle", () => {
   test("at most once per session: a persisted nudge or a second idle stays silent", async () => {
     const persisted = [
       ...windingDown(),
-      user(endNudgeReason(false), {
+      user(endNudgeReason(), {
         synthetic: true,
         metadata: { [NUDGE_METADATA_KEY]: END_NUDGE_TYPE },
       }),
@@ -587,12 +583,9 @@ describe("parity with session-end-nudge.sh", () => {
     expect(RECENT_USER_WINDOW).toBe(Number(capture(/recent=\$\(.*\| tail -(\d+)\)/)));
   });
 
-  test("same offer text, with and without the taskwarrior cue", () => {
-    const reason = capture(/^reason="(.*)"$/m);
-    const cue = capture(/^\s+task_cue="(.+)"$/m);
-    expect(END_TASK_CUE).toBe(cue);
-    expect(endNudgeReason(false)).toBe(reason.replace("${task_cue}", ""));
-    expect(endNudgeReason(true)).toBe(reason.replace("${task_cue}", cue));
+  test("same offer text, with no taskwarrior cue", () => {
+    expect(endNudgeReason()).toBe(capture(/^reason="(.*)"$/m));
+    expect(script).not.toContain("task_cue");
   });
 });
 

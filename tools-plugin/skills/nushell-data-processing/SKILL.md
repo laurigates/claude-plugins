@@ -1,6 +1,6 @@
 ---
 created: 2025-12-25
-modified: 2026-05-09
+modified: 2026-12-03
 reviewed: 2026-04-25
 name: nushell-data-processing
 description: Structured data processing with nushell — native tables, multi-format parsing (JSON/YAML/TOML/CSV/XML), pipelines, group-by. Use when running multi-step cross-format transforms awkward in jq.

@@ -167,6 +167,34 @@ assert_exit \
     "#3928 real command 3 (sh -c 'echo FOO=\$FOO'; ... sh -c 'test -n \"\$X_API_KEY\" && echo set') is allowed" 0 \
     "FOO=x tools/with-secrets.sh FOO -- sh -c 'echo FOO=\$FOO'; tools/with-secrets.sh GEMINI_API_KEY -- sh -c 'test -n \"\$GEMINI_API_KEY\" && echo set'"
 
+# A separator inside a double-quoted argument does not end the span (#3939):
+# the quote is one argument of the same echo, which prints the value. The span
+# is still cut by a separator outside quotes, and the three #3928 rows above
+# (whose `sh -c '…'` strings hold `"` and `&&`) stay allowed.
+assert_exit \
+    "echo \"a; \$API_TOKEN\" (';' inside the quotes) blocks (#3939)" 2 \
+    "echo \"a; \$API_TOKEN\""
+
+assert_exit \
+    "echo \"a | \$API_TOKEN\" ('|' inside the quotes) blocks (#3939)" 2 \
+    "echo \"a | \$API_TOKEN\""
+
+assert_exit \
+    "echo \"a && \$API_TOKEN\" ('&&' inside the quotes) blocks (#3939)" 2 \
+    "echo \"a && \$API_TOKEN\""
+
+assert_exit \
+    "echo \"it's; \$API_TOKEN\" (apostrophe inside double quotes) blocks (#3939)" 2 \
+    "echo \"it's; \$API_TOKEN\""
+
+assert_exit \
+    "echo \"a;\"; cmd \"\$X_TOKEN\" (separator after the quote closes) is allowed (#3939)" 0 \
+    "echo \"a;\"; cmd \"\$X_TOKEN\""
+
+assert_exit \
+    "echo 'it'\\''s'; cmd \"\$X_TOKEN\" (escaped quote keeps parity) is allowed (#3939)" 0 \
+    "echo 'it'\\''s'; cmd \"\$X_TOKEN\""
+
 # True positives: the verb's own argument span holds the reference.
 assert_exit \
     "echo \"\$X_KEY\" still blocks" 2 \
@@ -199,13 +227,9 @@ assert_exit \
     "echo \"https://api.example.com/?a=1&key=\$API_KEY\" (URL '&' is not a separator) still blocks" 2 \
     "echo \"https://api.example.com/?a=1&key=\$API_KEY\""
 
-# Accepted limits: the span is not quote- or substitution-aware, so a `;`
-# inside a quoted argument or a `$(...)` still ends it. These rows pin the
-# documented behaviour so a later change to the span is visible here.
-assert_exit \
-    "echo \"a; \$API_TOKEN\" passes (accepted limit: ';' inside quotes ends the span)" 0 \
-    "echo \"a; \$API_TOKEN\""
-
+# Accepted limit: the span is not substitution-aware, so a `;` inside an
+# unquoted `$(...)` still ends it (a double-quoted one no longer does, #3939).
+# This row pins the documented behaviour so a later change is visible here.
 assert_exit \
     "echo \$(date; pwd) \"\$API_TOKEN\" passes (accepted limit: ';' inside \$(...) ends the span)" 0 \
     "echo \$(date; pwd) \"\$API_TOKEN\""

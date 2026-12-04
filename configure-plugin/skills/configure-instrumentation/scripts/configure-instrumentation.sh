@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Detect observability-instrumentation posture for a project.
 # Scans --project-dir for OpenTelemetry SDK/init/env signals, structured
-# loggers (pino/winston, structlog/loguru), metrics exporters
+# loggers (pino/winston, structlog/loguru/python-json-logger, a JSON
+# logging.Formatter subclass), metrics exporters
 # (prom-client/prometheus-client), and Sentry SDK presence, then emits a
 # recommendation over the detected booleans. Generative steps (writing init
 # files and configs) stay with the model.
@@ -114,12 +115,28 @@ echo "OTEL_ENV=${otel_env}"
 # Structured logging
 # -----------------------------------------------------------------------------
 structured_logger="false"
+structured_logger_file=""
 if [ "$(dep_present '"(pino|winston)"' "$pkg_json")" = "true" ]; then
   structured_logger="node"
-elif [ "$(dep_present '(structlog|loguru)' "$pyproject" "$requirements")" = "true" ]; then
+elif [ "$(dep_present '(structlog|loguru|python-json-logger)' "$pyproject" "$requirements")" = "true" ]; then
   structured_logger="python"
+else
+  # Python stdlib logging with a JSON-emitting Formatter subclass (#3873): a
+  # Django/gunicorn service wires one through the LOGGING dict and needs no
+  # logging dependency, so the manifest alone reports it as absent.
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if grep -qE '^class [A-Za-z0-9_]+\((logging\.)?Formatter\)' "$f" 2>/dev/null && grep -qE 'json' "$f" 2>/dev/null; then
+      structured_logger="python"
+      structured_logger_file="$f"
+      break
+    fi
+  done < <(find "$project_dir" -maxdepth 4 \
+             \( -path '*/node_modules' -o -path '*/.venv' -o -path '*/venv' -o -path '*/.git' -o -path '*/site-packages' \) -prune -o \
+             -type f -name '*.py' -print 2>/dev/null)
 fi
 echo "STRUCTURED_LOGGER=${structured_logger}"
+[ -n "$structured_logger_file" ] && echo "STRUCTURED_LOGGER_FILE=${structured_logger_file#"${project_dir}"/}"
 
 # -----------------------------------------------------------------------------
 # Metrics exporters (outside the OTel SDK)
@@ -166,7 +183,7 @@ case "$recommendation" in
       add_issue "WARN" "no_otel_init" "OpenTelemetry SDK installed but no init file found — SDK is never started"
     fi
     if [ "$structured_logger" = "false" ]; then
-      add_issue "WARN" "no_structured_logger" "no structured logger detected (pino/winston or structlog/loguru)"
+      add_issue "WARN" "no_structured_logger" "no structured logger detected (pino/winston, structlog/loguru/python-json-logger, or a JSON logging.Formatter subclass)"
     fi
     ;;
 esac

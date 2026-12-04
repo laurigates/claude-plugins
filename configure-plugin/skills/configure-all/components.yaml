@@ -171,7 +171,7 @@ components:
   - name: configure-cache-busting
     domain: package-management
     has_script: false
-    types: frontend,python
+    types: frontend
   - name: configure-editor
     domain: dev-environment
     has_script: false

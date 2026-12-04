@@ -1,6 +1,6 @@
 ---
 created: 2026-07-05
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-07-05
 description: "Observability instrumentation: OpenTelemetry traces/metrics, structured logging, Sentry. Use when wiring telemetry, tracing, or logging into a repo."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
@@ -57,6 +57,9 @@ bash "${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh"
 
 The script emits `OTEL_SDK=`, `OTEL_INIT=`, `OTEL_ENV=`, `STRUCTURED_LOGGER=`,
 `METRICS_EXPORTER=`, `SENTRY_SDK=`, and `RECOMMENDATION=configured|partial|setup`.
+`STRUCTURED_LOGGER=python` also covers python-json-logger and a stdlib
+`logging.Formatter` subclass that emits JSON; `STRUCTURED_LOGGER_FILE=` then
+names the file defining it.
 Use these booleans as the ground truth for the rest of the check — do not
 re-derive detection by hand.
 
