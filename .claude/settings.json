@@ -96,6 +96,7 @@
     "github-actions-plugin@laurigates-claude-plugins": true,
     "health-plugin@laurigates-claude-plugins": true,
     "home-assistant-plugin@laurigates-claude-plugins": true,
+    "homebrew-plugin@laurigates-claude-plugins": true,
     "hooks-plugin@laurigates-claude-plugins": true,
     "kernel-plugin@laurigates-claude-plugins": true,
     "kitty-plugin@laurigates-claude-plugins": true,

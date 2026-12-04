@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-52 plugins, 494 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+53 plugins, 498 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -25,6 +25,7 @@
 | [foundryvtt-plugin](../foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
 | [git-plugin](../git-plugin/) | 52 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
 | [home-assistant-plugin](../home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
+| [homebrew-plugin](../homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
 | [kernel-plugin](../kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |
 | [kitty-plugin](../kitty-plugin/) | 3 | 0 | kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore |
 | [linux-plugin](../linux-plugin/) | 2 | 0 | Linux workstation operations - disk-usage forensics and space recovery across root and data drives, with a usual-suspects scanner for caches, build dirs, runner workspaces and model stores, and laptop battery drain measurement while off, suspended or idle |
