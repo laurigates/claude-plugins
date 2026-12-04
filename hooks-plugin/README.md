@@ -466,15 +466,21 @@ the hook never sees, so the hook reads the list from the invocation and checks
 every PR before the script runs: `merge-chain.sh --repo OWNER/REPO --prs
 219,220 …` is checked like `gh pr merge 219 -R OWNER/REPO && gh pr merge 220 -R
 OWNER/REPO`, and one disallowed author denies the whole command, naming that
-PR. It is recognised as `merge-chain.sh …`, `./…/merge-chain.sh …`, a quoted
-path built from `${CLAUDE_PLUGIN_ROOT}` or `$HOME`, an unquoted `$HOME/…`,
-`${HOME}/…` or `~/…` path, `bash|sh|zsh <path>/merge-chain.sh
+PR. It is recognised as `merge-chain.sh …`, `./…/merge-chain.sh …`, a `$HOME/…`,
+`${HOME}/…`, `"$HOME/…"` or `~/…` path, the quoted plugin paths described
+below, `bash|sh|zsh <path>/merge-chain.sh
 …`, `source …`, behind a wrapper, or inside `bash -c '…'`; a mention in prose, a
 quoted argument or a quoted heredoc body that no shell or pipe reads is not an
-invocation. An unquoted `$HOME` is expanded to your `HOME` and judged as that
+invocation. `$HOME` (quoted or not) is expanded to your `HOME` and judged as that
 literal path, only when `HOME` is absolute with no blank, glob or quote
-character and the command does not assign or read into `HOME`; no other
-unquoted variable is expanded (#3533). The arguments are read
+character and the command does not assign or read into `HOME` (#3533). Of the
+other variables, only two quoted paths resolve, to git-plugin's script in the
+plugin cache: `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` and
+`"${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh"` (or
+the `$VAR` spellings), and only while the command names neither variable other
+than as that read (an assignment, an export or a bare mention, which fails closed). Any other variable or substitution in the path, quoted or
+not, is denied, as is either plugin variable followed by any other suffix
+(#3882). The arguments are read
 as the script reads them: separate words, `--prs` comma-separated with spaces
 dropped and a leading `#` allowed. Denied as unverifiable: no `--repo` or
 `--prs`, a non-integer entry, a variable or command substitution in `--prs` or
@@ -482,8 +488,8 @@ dropped and a leading `#` allowed. Denied as unverifiable: no `--repo` or
 `$S/merge-chain.sh` for example, apart from the `$HOME` expansion in this paragraph), an
 argument the script does not accept (`--repo=x` included), xargs, and a script
 path that is a variable or glob given a `--prs` list. Each such refusal names
-the accepted form: the path spelled as an absolute path, `~/…` or `$HOME/…`
-(the installed copy is
+the accepted form: the path spelled as an absolute path, `~/…`, `$HOME/…` or
+`"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` (the installed copy is
 `~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh`)
 with literal `--repo`/`--prs`/`--review-ts` values. `-h`/`--help` is allowed.
 Each listed PR costs one `gh pr view`, run sequentially inside the hook's 20 s
