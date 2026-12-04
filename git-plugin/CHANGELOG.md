@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.79.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.1...git-plugin-v2.79.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** refuse quoted variable merge-chain.sh paths except the plugin variables ([#3972](https://github.com/laurigates/claude-plugins/issues/3972)) ([10cebed](https://github.com/laurigates/claude-plugins/commit/10cebed97404efd91b2eeb1073568325fa4ac1d9))
+
 ## [2.79.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.0...git-plugin-v2.79.1) (2026-12-03)
 
 
