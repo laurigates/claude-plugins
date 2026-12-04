@@ -2635,7 +2635,10 @@ BANNER_SVG = """\
 # 0.1.29 closed issue #106 at 16:39:39Z against a Pending API response).
 #
 # Each alert body ends with a hidden `<!-- registry-health ver=… problem=…
-# phantom=… -->` marker. A scheduled run whose verdict matches the newest
+# phantom=… resolved=… findings=… -->` marker, where `resolved` is the version
+# /install returns and `findings` is a 12-character sha256 prefix of the scan
+# findings (#3704). Only markers the github-actions bot wrote are read, so a
+# person quoting one cannot reset the dedupe. A scheduled run whose verdict matches the newest
 # marker on the open issue posts nothing, and an unchanged `flagged` verdict
 # exits 0 with a ::warning:: (the commit status stays failure). Before this,
 # every daily run re-commented and exited 1: comfyui-image-browser#113 collected
@@ -2762,7 +2765,7 @@ jobs:
           highest=$(jq -r '.[] | select(.status == "NodeVersionStatusActive"
               or .status == "NodeVersionStatusFlagged"
               or .status == "NodeVersionStatusPending") | .version' versions.json | sort -V | tail -1)
-          body=$(mktemp); problem=""
+          body=$(mktemp); problem=""; findings=""; resolved=""
 
           if [ -z "$status" ]; then
             problem="missing"
@@ -2880,8 +2883,11 @@ jobs:
 
           if [ -n "$problem" ]; then
             # The marker identifies the verdict, so a repeat run can tell it
-            # already reported this one. It renders as nothing.
-            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} -->"
+            # already reported this one. It renders as nothing. The /install
+            # fallback and a digest of the findings are part of the verdict: a
+            # re-scan or a moved fallback is news even under the same problem.
+            findings_digest=$(printf '%s' "$findings" | sha256sum | cut -c1-12)
+            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} resolved=${resolved:-none} findings=${findings_digest} -->"
             title="Registry: release ${ver} not healthy (${problem})"
             { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
             unchanged=""
@@ -2889,9 +2895,14 @@ jobs:
               gh issue create --title "$title" --label "$ISSUE_LABEL" --body-file "$body"
             else
               # Newest marker this workflow wrote, from the issue body or any
-              # comment; comments without a marker (people, older runs) are skipped.
-              alerts=$(gh issue view "$existing" --json body,comments \
-                --jq '[.body] + [.comments[].body] | map(select(contains("<!-- registry-health "))) | last // ""')
+              # comment. Only the bot's entries count (gh names it app/github-actions
+              # on the body, github-actions on comments), so a person quoting an
+              # older marker cannot reset the dedupe state.
+              alerts=$(gh issue view "$existing" --json author,body,comments \
+                --jq '[{a: .author.login, b: .body}] + [.comments[] | {a: .author.login, b: .body}]
+                  | map(select((.a // "") | test("^(app/)?github-actions(\\[bot\\])?$")) | .b
+                        | select(contains("<!-- registry-health ")))
+                  | last // ""')
               last=$(grep -oE '<!-- registry-health [^>]*-->' <<<"$alerts" | tail -n1 || true)
               if [ "$last" = "$marker" ]; then
                 unchanged=1
