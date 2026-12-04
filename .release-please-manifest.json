@@ -17,6 +17,7 @@
   "container-plugin": "2.12.0",
   "css-plugin": "1.2.4",
   "documentation-plugin": "1.16.2",
+  "embedded-plugin": "1.0.0",
   "evaluate-plugin": "1.22.1",
   "feedback-plugin": "1.19.3",
   "finops-plugin": "1.4.7",

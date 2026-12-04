@@ -376,6 +376,30 @@
       "category": "documentation"
     },
     {
+      "name": "embedded-plugin",
+      "source": "./embedded-plugin",
+      "description": "Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server",
+      "version": "1.0.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "embedded",
+        "firmware",
+        "cross-compile",
+        "toolchain",
+        "esp32",
+        "esp-idf",
+        "xtensa",
+        "arm",
+        "clangd",
+        "zephyr"
+      ],
+      "category": "development"
+    },
+    {
       "name": "evaluate-plugin",
       "source": "./evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
