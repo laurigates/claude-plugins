@@ -57,3 +57,9 @@ tool (`mcp__github__create_pull_request`), using the row's `pr_title`, `pr_body`
 `gh pr list`; in `implement-verify` no PR exists yet, so that read guards only a reused branch name.
 Observed 2026-11-11: a 7-unit cloud run with the MCP wording and `land: 'local'` had every
 implementer read its issues; the `gh` wording was not run in a cloud session.
+
+## `pr_body` in `repair-round`
+
+In `repair-round` the value passed in is the first fixer's `pr_body`, which its brief never asks for, and finalise appends the rewrite to the existing PR as `pr_body_note`, so treat it as a note to append, not a whole PR body; `repair-round` does not hold a unit over it.
+
+Observed 2026-11-11: two repaired units' bodies kept pre-repair test counts (#3650), which is why a verifier holds a unit over a contradicted body claim.
