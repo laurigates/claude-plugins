@@ -1,7 +1,7 @@
 ---
 name: git-merge-hazards
 description: Traps in GitHub's merge machinery. Use when merging a PR, merging a stacked or serial PR chain, auditing whether a branch really landed, or merging over red CI.
-allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), TodoWrite
+allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git -C *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(sleep *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), TodoWrite
 created: 2026-08-19
 modified: 2026-12-03
 reviewed: 2026-08-21
@@ -64,7 +64,7 @@ branch is gone **cannot be reopened**.
   3. `git rebase --onto origin/main <old-base-tip> <child-branch>` (drops the
      base's commits) + `git push --force-with-lease`
   4. merge the child.
-- **No-force alternative (skill-only, preferred when the child builds only on its base)**: merge `main` into the child with no force-push, after a classification that decides whether `-X ours` is lossless. Recipe: [references/no-force-push-stack.md](references/no-force-push-stack.md). The rebase path in the Fix steps is the fallback.
+- **No-force alternative (skill-only, preferred when the child builds only on its base)**: merge `main` into the child with no force-push, after a classification that decides whether `-X ours` is lossless. Recipe: [references/no-force-push-stack.md](references/no-force-push-stack.md). The Fix steps' rebase path is the fallback.
 - **Delta-apply (skill-only)** when the child forked from an older base head, or an independent PR shares its files: [references/delta-apply-stack.md](references/delta-apply-stack.md).
 - **Fork PR on an open upstream PR's head (skill-only)**: merging pushes into that PR too: [references/fork-upstream-base.md](references/fork-upstream-base.md).
 - **If already auto-closed**: the head branch survives — rebase as above,
