@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.14](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.13...comfyui-plugin-v1.15.14) (2026-12-05)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** key the registry-health dedupe marker on findings and fallback, trust only the bot ([#3985](https://github.com/laurigates/claude-plugins/issues/3985)) ([0a180aa](https://github.com/laurigates/claude-plugins/commit/0a180aab66d40d27717533d909e073e44c8d5674))
+
 ## [1.15.13](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.12...comfyui-plugin-v1.15.13) (2026-12-05)
 
 
