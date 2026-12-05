@@ -40,7 +40,7 @@ Architecture:
 
 ## Quick Reference
 
-**Quick Reference** (show if user selects "I'm done for now"):
+Show if user selects "I'm done for now":
 ```
 Management commands:
 - /blueprint:status          - Check version and configuration

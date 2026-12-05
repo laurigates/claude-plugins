@@ -129,7 +129,6 @@ Blueprint is up to date.
 
 ## Example output
 
-**Example Output**:
 ```
 Blueprint Status
 
