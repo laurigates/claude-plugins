@@ -94,7 +94,7 @@ Three composable skills that can be invoked individually or combined based on us
 Most skills here are catalog-present: Claude can offer them when the situation
 matches their `description`. A few carry `disable-model-invocation: true`, which
 removes the skill from the catalog entirely — it is then reachable only when the
-user types `/git-plugin:<name>`.
+user types `git-plugin:<name>`.
 
 The rule this plugin applies:
 
@@ -112,7 +112,7 @@ The rule this plugin applies:
 | `git-conflicts` | **removed** | Reactive to a conflicted tree the model already observes; user phrasings ("fix the merge conflicts") match its description almost verbatim |
 | `git-derive-docs` | keep | Bulk generative writer over `.claude/rules/` and `docs/`; needs an explicit `--rules`/`--prd`/`--adr`/`--prp` mode |
 | `git-fix-pr` | **removed** | Reactive to a red PR check the model already observes when it reads CI status |
-| `git-issue` | keep | Takes a required issue reference, then branches, implements, and opens a PR; `--parallel` fans out subagents. Invoked by hand as `/git-plugin:git-issue <number>` |
+| `git-issue` | keep | Takes a required issue reference, then branches, implements, and opens a PR; `--parallel` fans out subagents. Invoked by hand as `git-plugin:git-issue <number>` |
 | `git-maintain` | keep | Destructive maintenance — `gc`, repack, branch pruning, stash deletion, `git rm` |
 | `git-pr-feedback` | keep | Posts replies and resolves threads on reviewers' PRs by default, and can open follow-up issues; `--all` fans out worktree subagents that push. Catalog-present skills must therefore **recommend** it rather than delegate to it — enforced marketplace-wide by `scripts/check-delegation-reachability.sh` since #2483 |
 | `git-upstream-pr` | keep | Cherry-picks, resets, and pushes to a fork, then opens a PR against a third-party upstream |
