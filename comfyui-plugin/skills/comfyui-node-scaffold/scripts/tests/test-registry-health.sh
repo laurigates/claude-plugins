@@ -71,6 +71,10 @@
 #                     without claiming latest_version counts only Active (#3675).
 #   20. A higher Deleted or Banned version is not a phantom (/install never
 #                     resolves to one); a higher Pending one still is (#3675).
+#   21-23. The dedupe marker keys on findings and the /install fallback, and
+#       trusts only the bot (#3704): Flagged with changed findings under the
+#       same verdict comments once (21); Banned whose fallback moved comments
+#       once (22); a laurigates comment quoting an older marker is ignored (23).
 #
 # Requires python3 and jq; SKIPs cleanly when unavailable.
 
@@ -509,12 +513,18 @@ check "7: a status row naming only its own status stays exempt" "0" \
 #    body an earlier case actually wrote, so the marker is never retyped here.
 # --------------------------------------------------------------------------- #
 gh_called() { grep -c -- "$1" "${CASE_DIR}/log/gh.log" 2>/dev/null || true; }
-# open_issue <case> <number> <body-file> [comment-text...]: the case's open issue
+# open_issue <case> <number> <body-file> [comment-text...]: the case's open issue.
+# Authors follow what gh reported on comfyui-output-swap#36: the issue body as
+# app/github-actions, every comment as github-actions. A comment given as
+# "@<login> <text>" is authored by <login> instead (#3704).
 open_issue() {
     local case_name="$1" number="$2" body_file="$3"
     shift 3
     printf '%s\n' "$number" >"${WORK}/${case_name}/fixture/existing"
-    jq -n --rawfile b "$body_file" '{body: $b, comments: ($ARGS.positional | map({body: .}))}' \
+    jq -n --rawfile b "$body_file" '{body: $b, author: {login: "app/github-actions"},
+        comments: ($ARGS.positional | map(
+            if startswith("@") then (capture("^@(?<l>[^ ]+) (?<t>.*)$"; "s") | {author: {login: .l}, body: .t})
+            else {author: {login: "github-actions"}, body: .} end))}' \
         --args "$@" >"${WORK}/${case_name}/fixture/issue.json"
 }
 FLAGGED_ALERT="${WORK}/flagged/log/body.md"
@@ -676,7 +686,7 @@ CASE_DIR="${WORK}/flagged-phantom"
 rc="$(run_case 0.1.33)"
 check "17: control: the first Flagged+phantom alert exits 1" "1" "$rc"
 check "17: control: its marker records the phantom" "1" \
-    "$(grep -c '^<!-- registry-health ver=0.1.33 problem=flagged phantom=0.1.40 -->$' \
+    "$(grep -c '^<!-- registry-health ver=0.1.33 problem=flagged phantom=0.1.40 .*-->$' \
         "${CASE_DIR}/log/body.md" 2>/dev/null || true)"
 mkdir -p "${WORK}/flagged-phantom-repeat" \
     && cp -R "${WORK}/flagged-phantom/fixture" "${WORK}/flagged-phantom-repeat/fixture"
@@ -747,6 +757,50 @@ CASE_DIR="${WORK}/phantom-pending"
 rc="$(run_case 0.2.3)"
 check "20: control: a higher Pending version is still reported as a phantom" "phantom-ahead: v0.2.3" "$(desc)"
 check "20: control: ...and fails the run" "1" "$rc"
+
+# --------------------------------------------------------------------------- #
+# 21-23. The dedupe marker (#3704). It keyed only on ver/problem/phantom, so a
+#     re-scan with different findings, or a moved /install fallback, matched the
+#     old marker and posted nothing; and any author's comment quoting a marker
+#     reset the dedupe state. Each previous alert is again a body a case wrote.
+# --------------------------------------------------------------------------- #
+# 21. Flagged, same verdict, different findings -> one comment, exit 1.
+fixture flagged-refindings \
+    '[{"version":"0.1.33","status":"NodeVersionStatusFlagged","createdAt":"2026-09-28T10:46:18Z","status_reason":"[{\"issue_type\":\"obfuscated-code\",\"scanner\":\"x\",\"file_path\":\"web/dist/vendor.js\",\"description\":\"minified bundle\"}]"},
+      {"version":"0.1.32","status":"NodeVersionStatusFlagged","createdAt":"2026-08-27T00:00:00Z"}]' \
+    '{"version":"0.1.33","deprecated":false,"status":"NodeVersionStatusFlagged","createdAt":"2026-09-28T10:46:18Z"}' \
+    '{"latest_version":null}'
+open_issue flagged-refindings 113 "$FLAGGED_ALERT"
+CASE_DIR="${WORK}/flagged-refindings"
+rc="$(run_case 0.1.33)"
+check "21: Flagged re-scanned with different findings comments once" "1" "$(gh_called 'issue comment')"
+check "21: ...the comment carries the new findings" "1" "$(body_has 'web/dist/vendor.js')"
+check "21: ...and exits 1, since it is news" "1" "$rc"
+
+# 22. Banned whose /install fallback moved (0.1.7 -> 0.1.6) -> one comment.
+fixture banned-moved \
+    '[{"version":"0.1.30","status":"NodeVersionStatusBanned","createdAt":"2026-08-20T00:00:00Z"},
+      {"version":"0.1.6","status":"NodeVersionStatusActive","createdAt":"2026-06-01T00:00:00Z"}]' \
+    '{"version":"0.1.6","deprecated":false,"status":"NodeVersionStatusActive","createdAt":"2026-06-01T00:00:00Z"}' \
+    '{"latest_version":{"version":"0.1.6"}}'
+open_issue banned-moved 49 "$BANNED_ALERT"
+CASE_DIR="${WORK}/banned-moved"
+rc="$(run_case 0.1.30)"
+check "22: Banned whose /install fallback moved comments once" "1" "$(gh_called 'issue comment')"
+check "22: ...naming the new fallback" "1" "$(body_has 'resolves to **`0.1.6`**')"
+
+# 23. A person quoting an older marker after the current alert: the bot's own
+#     newest marker still decides, so the unchanged Flagged verdict stays quiet.
+#     Control: the quoted marker really differs from the current alert's.
+OLD_MARKER="$(grep -oE '<!-- registry-health [^>]*-->' "${WORK}/flagged-old/log/body.md" | tail -n1)"
+check "23: control: the quoted older marker differs from the current one" "1" \
+    "$([ -n "$OLD_MARKER" ] && ! grep -qF -- "$OLD_MARKER" "$FLAGGED_ALERT" && echo 1 || echo 0)"
+mkdir -p "${WORK}/flagged-quoted" && cp -R "${WORK}/flagged/fixture" "${WORK}/flagged-quoted/fixture"
+open_issue flagged-quoted 113 "$FLAGGED_ALERT" "@laurigates Last week it said: ${OLD_MARKER}"
+CASE_DIR="${WORK}/flagged-quoted"
+rc="$(run_case 0.1.33)"
+check "23: a human comment quoting an older marker is ignored" "0" "$(gh_called 'issue comment')"
+check "23: ...and the unchanged Flagged run still exits 0" "0" "$rc"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1
