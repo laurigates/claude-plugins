@@ -237,7 +237,7 @@ LOCK_SUB=""
 # runners not on the list (`<runner> exec … -- tofu plan`) hand over the
 # command. So `echo tofu plan` and `find terraform -name plan` are data, while
 # `fnox exec --only TF_TOKEN -- tofu plan` is not.
-PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset fnox aws-vault doppler op dotenvx dotenv direnv sops chamber envchain with-contenv "
+PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset fnox aws-vault doppler op dotenvx dotenv direnv sops chamber envchain with-contenv ssh docker podman vault-env gcloud-env "
 lock_op() {
     local n=${#TOK_VAL[@]} i j k prog sub first=0 runner=0
     while [ "$first" -lt "$n" ] && [[ ${TOK_VAL[first]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
@@ -366,9 +366,11 @@ gap_is_pipe() {
     if [[ $g =~ (^|[[:space:]])(1?>>?|&>>?|>\|)[[:space:]]*[^[:space:]\&|] ]]; then
         return 1
     fi
-    # stdout duplicated onto another fd (1>&2, >&2): it never enters the pipe.
-    if [[ $g =~ (^|[[:space:]])1?\>\&[02-9] ]]; then
-        return 1
+    # stdout duplicated onto another fd (1>&2, >&2): it never enters the pipe,
+    # unless that fd was itself pointed at the pipe first (2>&1 >&2).
+    if [[ $g =~ (^|[[:space:]])1?\>\&([02-9]) ]]; then
+        local dup_fd=${BASH_REMATCH[2]} before=${g%%"${BASH_REMATCH[0]}"*}
+        [[ $before =~ (^|[[:space:]])${dup_fd}\>\&1([[:space:]]|$) ]] || return 1
     fi
     # Drop fd duplications (2>&1, >&2) and redirections of other fds.
     g=$(sed -E \
