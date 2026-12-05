@@ -2,7 +2,7 @@
 name: task-add
 description: File a taskwarrior task with a verified project slug and blueprint/GitHub linkage. Use when logging cross-session follow-ups, confirming a project slug, or mirroring a GitHub issue.
 args: "[description] [project:<name>] [--no-project] [due:<date>] [scheduled:<date>] [wait:<date>] [recur:<freq>] [until:<date>]"
-allowed-tools: Bash(task *), Bash(jq *), Bash(git config *), Bash(git rev-parse *), Bash(gh auth *), Bash(gh issue *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(git config *), Bash(git rev-parse *), Bash(gh auth *), Bash(gh issue *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Bash(gh api *), Read, TodoWrite
 argument-hint: short task description
 created: 2026-04-24
 modified: 2026-12-03

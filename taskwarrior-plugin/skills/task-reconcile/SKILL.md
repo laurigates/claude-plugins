@@ -2,7 +2,7 @@
 name: task-reconcile
 description: Close taskwarrior tasks whose linked GitHub issue/PR closed or merged. Use when stale trackers pile up, after a PR-merge sweep, or auditing queue drift.
 args: "[--apply] [--project=<name>] [--all]"
-allowed-tools: Bash(task *), Bash(gh issue *), Bash(gh pr *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reconcile.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(gh issue *), Bash(gh pr *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reconcile.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), Bash(git rev-parse *), Read, TodoWrite
 argument-hint: optional --apply to close (default dry-run preview)
 created: 2026-06-20
 modified: 2026-12-03

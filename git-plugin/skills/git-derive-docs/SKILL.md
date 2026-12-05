@@ -2,7 +2,7 @@
 created: 2026-01-24
 modified: 2026-12-03
 reviewed: 2026-06-10
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-derive-docs.sh *), Bash(git log *), Bash(git branch *),
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-derive-docs.sh *), Bash(git log *), Bash(git branch *), Bash(git shortlog *), Bash(git diff *), 
                Bash(git rev-list *), Bash(git diff-tree *),
                Read, Grep, Glob, Edit, Write, TodoWrite
 args: "[--rules] [--prd] [--adr] [--prp] [--all] [--since=<date>] [--depth=<N>]"

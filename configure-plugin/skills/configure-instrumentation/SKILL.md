@@ -3,7 +3,7 @@ created: 2026-07-05
 modified: 2026-12-03
 reviewed: 2026-07-05
 description: "Observability instrumentation: OpenTelemetry traces/metrics, structured logging, Sentry. Use when wiring telemetry, tracing, or logging into a repo."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 argument-hint: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 name: configure-instrumentation

@@ -1,7 +1,7 @@
 ---
 name: tool-result-traps
 description: Tool results that mean something other than they look — a pattern that never compiled, a glob that cannot match a directory, one tier searched but reported absent, a rejected flag reading as "no results". Use when an empty result is about to gate an action, land in a doc, or be reported as done.
-allowed-tools: Read, Glob, Grep, Bash(rg *), Bash(git grep *), Bash(git log *), Bash(git worktree *), Bash(gh api *), Bash(gh pr view *), TodoWrite
+allowed-tools: Read, Glob, Grep, Bash(rg *), Bash(git grep *), Bash(git log *), Bash(git worktree *), Bash(gh api *), Bash(gh pr view *), Bash(git status *), TodoWrite
 model: opus
 created: 2026-08-21
 modified: 2026-12-03

@@ -5,7 +5,7 @@ reviewed: 2025-12-16
 name: ruff-formatting
 description: Python code formatting with ruff format. Fast, Black-compatible formatter. Use when formatting Python files, enforcing style, or checking format compliance.
 user-invocable: false
-allowed-tools: Bash(ruff *), Read, Edit, Write, Grep, Glob
+allowed-tools: Bash(ruff *), Bash(uv *), Read, Edit, Write, Grep, Glob
 ---
 
 # ruff Formatting

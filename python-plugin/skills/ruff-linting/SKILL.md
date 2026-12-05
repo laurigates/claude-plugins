@@ -5,7 +5,7 @@ reviewed: 2026-05-29
 name: ruff-linting
 description: Python linting with ruff. Fast linting, rule selection, auto-fixing, and config. Use when checking Python code quality, enforcing standards, or finding bugs.
 user-invocable: false
-allowed-tools: Bash(ruff *), Read, Edit, Write, Grep, Glob
+allowed-tools: Bash(ruff *), Bash(uv *), Read, Edit, Write, Grep, Glob
 ---
 
 # ruff Linting

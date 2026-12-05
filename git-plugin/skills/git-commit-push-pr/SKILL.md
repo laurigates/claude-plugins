@@ -3,7 +3,7 @@ name: git-commit-push-pr
 created: 2025-12-16
 modified: 2026-12-03
 reviewed: 2026-04-29
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git push *), Bash(git branch *), Bash(git remote *), Bash(gh pr *), Bash(gh issue *), Bash(pre-commit *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py *), Bash(find *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__create_pull_request, mcp__github__list_issues, mcp__github__get_issue
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git push *), Bash(git branch *), Bash(git remote *), Bash(gh pr *), Bash(gh issue *), Bash(pre-commit *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py *), Bash(find *), Bash(git commit *), Bash(gh label *), Bash(gh repo *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__create_pull_request, mcp__github__list_issues, mcp__github__get_issue
 args: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--skip-issue-detection]"
 argument-hint: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--skip-issue-detection]"
 disable-model-invocation: true

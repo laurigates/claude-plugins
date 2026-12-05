@@ -3,7 +3,7 @@ name: git-pr-sync-check
 description: "Checks whether the current PR branch is still live and in sync (merged/behind/changes-requested). Use when continuing work on a PR branch before adding commits."
 args: "[--project-dir <path>]"
 argument-hint: "[--project-dir <path>]"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-pr-sync.sh *), Bash(git fetch *), Bash(git status *), Bash(git branch *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-pr-sync.sh *), Bash(git fetch *), Bash(git status *), Bash(git branch *), Bash(git rev-list *), Bash(gh pr view *), Read, TodoWrite
 created: 2026-06-17
 modified: 2026-12-03
 reviewed: 2026-06-17

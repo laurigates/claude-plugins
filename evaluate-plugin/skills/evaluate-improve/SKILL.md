@@ -2,7 +2,7 @@
 name: evaluate-improve
 description: Suggest improvements to SKILL.md content, descriptions, or tool config from eval results. Use when raising pass rates, fixing triggering, or iterating on a skill after evaluation.
 args: <plugin/skill-name> [--apply] [--description-only] [--best-of N]
-allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(cat *), Bash(jq *), AskUserQuestion, TodoWrite
+allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(cat *), Bash(jq *), Bash(find *), Bash(diff *), AskUserQuestion, TodoWrite
 argument-hint: "git-plugin/git-commit [--apply] [--best-of 3]"
 created: 2026-03-04
 modified: 2026-12-03

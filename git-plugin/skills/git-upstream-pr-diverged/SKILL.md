@@ -2,7 +2,7 @@
 name: git-upstream-pr-diverged
 description: Submit a diverged-fork commit to upstream as a clean PR via cherry-pick with re-derive fallback, message scrubbing, and regression checks. Use when direct rebase fails.
 args: "<sha> [--topic <slug>]"
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git show *), Bash(git remote *), Bash(git checkout *), Bash(git cherry-pick *), Bash(git commit *), Bash(git push *), Bash(git stash *), Bash(git branch *), Bash(git patch-id *), Bash(gh pr *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-eligibility.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-branch.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scrub-commit.sh *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git show *), Bash(git remote *), Bash(git checkout *), Bash(git cherry-pick *), Bash(git commit *), Bash(git push *), Bash(git stash *), Bash(git branch *), Bash(git patch-id *), Bash(gh pr *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-eligibility.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-branch.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scrub-commit.sh *), Bash(git log *), Bash(git fetch *), Bash(git switch *), Bash(git reset *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git cat-file *), Bash(gh repo *), Bash(uv *), Bash(pytest *), Bash(ruff *), Read, Edit, Write, Grep, Glob, TodoWrite
 argument-hint: "<sha-to-send-upstream>"
 created: 2026-04-29
 modified: 2026-12-03

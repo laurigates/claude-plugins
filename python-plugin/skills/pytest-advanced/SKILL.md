@@ -5,7 +5,7 @@ reviewed: 2026-01-24
 name: pytest-advanced
 description: "Advanced pytest: fixtures, markers, parametrization, parallel execution. Use when implementing test infrastructure, writing fixtures, or running with coverage."
 user-invocable: false
-allowed-tools: Bash(pytest *), Read, Grep, Glob
+allowed-tools: Bash(pytest *), Bash(uv run *), Read, Grep, Glob
 ---
 
 # Advanced Pytest Patterns
