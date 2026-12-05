@@ -565,7 +565,7 @@
       "name": "homebrew-plugin",
       "source": "./homebrew-plugin",
       "description": "Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -933,7 +933,7 @@
       "name": "rust-plugin",
       "source": "./rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.9.1",
+      "version": "1.10.0",
       "author": {
         "name": "Lauri Gates"
       },
