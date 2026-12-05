@@ -60,7 +60,10 @@ git toplevel (or the cwd if no git repo is present). `task-status` also falls
 back to the `origin` remote's repo name when the basename slug has no pending
 tasks and the remote name has some, and when the slug still matches nothing it
 says so and lists the nearest slugs with their pending counts instead of
-reporting an empty queue (#3817).
+reporting an empty queue (#3817). `task-coordinate` and `task-reconcile` get
+the same remote-name fallback through `resolve-project.sh --remote-fallback`
+(#3907). `task-add` does not opt in: it writes tasks, so a fallback would change
+which project new tasks land under.
 
 | Skill | Default scope | Override | Opt out |
 |-------|---------------|----------|---------|
@@ -180,9 +183,10 @@ When the opt-in `on-exit` native hook is installed, it queues the UUID of every
 task whose `ghid`/`ghpr` linkage changed to `<data>/claude-plugin-ghsync.queue`.
 The probe **drains** that queue (`scripts/drain-ghsync-queue.sh`) before its
 stale-check: the drain resolves the queued UUIDs to their projects in one batched
-`task export` and busts those projects' TTL cache, so the stale-check re-polls
-them promptly in the same run instead of waiting out the TTL. The drain does no
-network I/O itself and fails open on a stale/corrupt queue.
+`task export` and busts those projects' TTL cache, and a non-empty drain also
+bypasses the whole-probe cache below, so the stale-check re-polls them promptly in
+the same run instead of waiting out either TTL. The drain does no network I/O
+itself and fails open on a stale/corrupt queue.
 
 | Env var | Default | Effect |
 |---------|---------|--------|
@@ -190,6 +194,25 @@ network I/O itself and fails open on a stale/corrupt queue.
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_TTL` | `14400` | Poll interval in seconds; `0` disables the stale check |
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_LIMIT` | `50` | Max linked tasks inspected per poll (the count is a floor above this) |
 | `CLAUDE_TASKWARRIOR_DRIFT_NO_STALE_CLAIMS` | unset | Set `1` to skip the dead-PID `+ACTIVE` claim check |
+| `CLAUDE_DRIFT_PROBE_CACHE_TTL` | `3600` | Seconds the cached reconcile-poll result stays fresh; `0` runs the poll synchronously each session |
+| `CLAUDE_DRIFT_PROBE_CACHE_MAX_AGE` | 24 × the TTL | Seconds after which that result is not served at all and is recomputed as if missing |
+| `CLAUDE_DRIFT_PROBE_COMPUTE_TIMEOUT` | `300` | Seconds a background recompute may run before it is killed; `0` = no limit |
+| `CLAUDE_DRIFT_PROBE_CACHE_DIR` | `${XDG_CACHE_HOME:-~/.cache}/claude-drift-probes` | Where that result is cached, one file per probe and working directory |
+| `CLAUDE_DRIFT_PROBE_SYNC_BUDGET` | `3` | Seconds a session with no usable cached result waits for the poll |
+
+The `gh`-backed reconcile poll also sits behind a second, whole-probe cache
+(`hooks/lib/drift-probe-cache.sh`, #3822), because the probe hit its 5 s hook
+timeout on some sessions. The UDA check, the queue drain and the dead-PID claim
+check stay outside it and run every session. The hook emits the cached poll
+result at once; when it is older than `CLAUDE_DRIFT_PROBE_CACHE_TTL` it starts
+one background recompute that refreshes the cache after the hook has returned,
+so a `stale_linked_tasks` finding can lag by up to one TTL plus one session
+unless the drain forces a re-poll. With no usable cached result (none yet, past
+the max age, or bypassed by the drain), the hook waits up to the sync budget for
+the poll and otherwise writes no signal for that session (the aggregator reads a
+missing file as "did not run", not as "no drift"). The same helper ships byte-identical in `health-plugin` for
+`config-drift-probe.sh`; `hooks/test-drift-probe-cache.sh` checks the two copies
+and the timing.
 
 ### Drift is also swept on a cadence (scheduled poll)
 
@@ -302,7 +325,7 @@ from skill bodies as `${CLAUDE_SKILL_DIR}/../../scripts/<name>.sh`:
 | Script | Used by | Purpose |
 |--------|---------|---------|
 | `ensure-udas.sh` | `task-add`, `task-claim`, drift-probe hook | Single source of the 10-UDA set; idempotent install + `--check` |
-| `resolve-project.sh` | `task-add`, `task-coordinate`, `task-status` (via its `project-slug-check.sh`), `task-reconcile` | The `--project` > `--all` > git-toplevel > cwd ladder |
+| `resolve-project.sh` | `task-add`, `task-coordinate`, `task-status` (via its `project-slug-check.sh`), `task-reconcile` | The `--project` > `--all` > git-toplevel > cwd ladder; `--remote-fallback` (read-only callers only) swaps in the origin remote's repo name when the basename has no pending tasks |
 | `detect-gh-mode.sh` | GitHub-mode skills | Remote + `gh auth` probe (no stderr-emitting Context probes) |
 | `drain-ghsync-queue.sh` | drift-probe hook | Drains the `on-exit` gh-sync queue: resolves queued UUIDs → projects and busts their drift TTL cache (no network; fails open) |
 | `scheduled-reconcile.sh` | LaunchAgent / cron | Cadence wrapper around `reconcile.sh`: notify-only by default, opt-in bounded auto-apply (`--apply` → `--only-verdicts=pr-merged,issue-closed`) |

@@ -60,13 +60,17 @@ Execute this reconciliation workflow:
 ### Step 1: Resolve scope
 
 Run the shared project resolver (handles `--project` / `--all` / git-toplevel /
-cwd, with no stderr-emitting git probes):
+cwd, with no stderr-emitting git probes), passing `--project=<name>` or `--all`
+through when given. This skill opts in to the remote-name fallback: when the
+git-toplevel basename has 0 pending tasks and the `origin` remote's repo name
+has some, the resolver returns the remote name (`SOURCE=remote`). `task-add`
+does not opt in, so where new tasks land is unchanged.
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh"
+bash "${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh" --remote-fallback
 ```
 
-Read `PROJECT=` from the output. GitHub mode must be on (an authenticated `gh`
+Read `PROJECT=` from the output, and name the source when it is `remote`. GitHub mode must be on (an authenticated `gh`
 plus a remote) — the reconcile script reports `GH_AVAILABLE=false` and exits
 cleanly if not.
 
