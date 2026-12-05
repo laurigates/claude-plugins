@@ -2,11 +2,11 @@
 name: evaluate-plugin-batch
 description: Batch evaluate every skill in a plugin and produce a plugin-level report. Use when auditing an entire plugin's quality or validating before a release.
 args: <plugin-name> [--create-missing-evals] [--parallel N] [--harness subagent|headless]
-allowed-tools: Task, Read, Write, Glob, Grep, Bash(bash *), SlashCommand
+allowed-tools: Task, Read, Write, Glob, Grep, SlashCommand
 argument-hint: "git-plugin [--create-missing-evals]"
 agent: general-purpose
 created: 2026-03-04
-modified: 2026-10-05
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-09-02
 ---

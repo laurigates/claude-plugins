@@ -2,10 +2,10 @@
 name: workflow-preflight
 description: Pre-work validation before implementation. Use when starting an issue or fix, or before fanning out agents, to check remote state, existing PRs, branch conflicts, gh auth, and merge gates.
 args: "[issue-number|branch-name]"
-allowed-tools: Bash(bash *), Bash(git fetch *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git stash *), Bash(gh pr *), Bash(gh issue *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/preflight.sh *), Bash(git fetch *), Bash(git status *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git stash *), Bash(gh pr *), Bash(gh issue *), Bash(git diff *), Read, Grep, Glob, TodoWrite
 argument-hint: optional issue number or branch name to check
 created: 2026-02-08
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-06-10
 ---
 

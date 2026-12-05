@@ -2,10 +2,10 @@
 name: task-coordinate
 description: Surface next N unblocked taskwarrior tasks by urgency, skipping lock-contending tasks. Use when planning a parallel-agent wave or choosing tasks for a dispatch slot.
 args: "[--n=N] [--lock=<resource>] [--wave] [--project=<name>] [--all]"
-allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(jq *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), Bash(jq *), Read, TodoWrite
 argument-hint: optional count (default 3) and lock filter
 created: 2026-04-24
-modified: 2026-05-22
+modified: 2026-12-03
 reviewed: 2026-05-22
 ---
 
@@ -52,9 +52,23 @@ out by default. Resolve `$PROJECT` in this order:
 
 1. `--project=<name>` if provided.
 2. `--all` → no project filter (cross-project wave).
-3. Basename of `git rev-parse --show-toplevel 2>/dev/null`, run via the
-   Bash tool (where stderr suppression and non-zero exits are tolerated).
-4. If no git repo (Step 3 returned empty), basename of cwd.
+3. Basename of the git toplevel.
+4. Remote-name fallback: the `origin` remote's repo name, used only when
+   the basename slug has 0 pending tasks and the remote name has some
+   (the slug plus its `.` children). This skill only reads the queue, so it
+   opts in; `task-add` does not, and keeps filing under the basename.
+5. If no git repo, basename of cwd.
+
+Run the plugin's shared resolver with the opt-in flag (it runs the git probe
+where stderr and non-zero exits are tolerated), passing `--project=<name>` or
+`--all` through when given:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh" --remote-fallback
+```
+
+Read `PROJECT=` and `SOURCE=` (`override` / `all` / `git-toplevel` /
+`remote` / `cwd`) from the output.
 
 ## Execution
 
@@ -137,6 +151,9 @@ knows the wave is single-repo (default) or cross-project (`--all`):
 Project: myrepo (auto-detected from git toplevel)
 ```
 
+When `SOURCE=remote`, say so (`Project: myrepo (from git remote name; folder
+is myrepo-wt)`), so the reader knows the folder name matched no tasks.
+
 Default format (compact):
 
 ```
@@ -210,7 +227,7 @@ mechanism (`.claude/rules/task-id-stability.md`).
 | `--n=3` | 3 | How many candidates |
 | `--lock=ghidra` | unset | Drop ghidra-contending tasks |
 | `--wave` | off | Emit wave brief format |
-| `--project=<name>` | repo basename | Override the project filter |
+| `--project=<name>` | repo basename (remote name when the basename has no tasks) | Override the project filter |
 | `--all` | off | Disable project filter (cross-project wave) |
 | `--include-active` | off | Include `+ACTIVE` (claimed) tasks in candidate ranking |
 | `--stale-after=N` | 4 | Hours before a `+ACTIVE` claim is flagged stale in the report |

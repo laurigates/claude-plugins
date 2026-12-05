@@ -187,6 +187,21 @@ done
 | `claude mcp add`/`remove` run below the repo root edits the wrong project entry | Fixed in 2.1.311 |
 | Interrupt does not take effect while an MCP resource read is pending | Fixed in 2.1.311 |
 | A subagent cannot see tools from a server that connected after it started | Fixed in 2.1.311 |
+| A long-running MCP task call returns at once and reports later | MCP tasks in the terminal move to the background immediately (2.1.319). `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` waits inside the tool call instead; `CLAUDE_CODE_DISABLE_MCP_TASKS=1` turns MCP tasks off. They work without feature flags on Bedrock, Vertex, Foundry and gateways |
+| A stdio server on the older handshake will not connect | Fixed in 2.1.319. A stdio server that dies within 3 s is pinned to the legacy handshake for 7 days (2.1.318) |
+| Concurrent `claude mcp add`/`remove` lose an entry | They take the config lock since 2.1.318 |
+| A call made before the tool loaded fails with no hint | Since 2.1.318 it returns the tool's input schema. A server showing connected with no tools after reconnect is fixed (2.1.321) |
+| OAuth refresh token sent to another host after a redirect | Security fix in 2.1.321 |
+| The tool that finishes a server sign-in prompts even in bypass or auto mode | It always asks since 2.1.323; in `dontAsk`, sign in through `/mcp` |
+| A background MCP task's question vanished after Esc | Since 2.1.325 Esc means "answer later": the question stays in `/tasks`, and Claude is told when a task waits for input |
+| Some of a server's tools are missing with no error | The API rejected their input schemas; `/mcp` shows how many were dropped (2.1.323) |
+| A token ends up in shell history from `claude mcp add-json` | Since 2.1.327, `claude mcp add-json <name> -` reads the server JSON from stdin. Not available inside a session |
+| `claude mcp add`/`remove --scope project` dropped other top-level `.mcp.json` keys | Fixed in 2.1.327. `--scope project` now stops instead of overwriting when `.mcp.json` lists servers at the top level with no `mcpServers` key |
+| A `managed-mcp.json` added mid-session applies only partly | It may apply only at the next check (2.1.326); restart open sessions. A failed `headersHelper` no longer drops the server from other sessions, and a broken `.mcp.json` error gives the line and column (2.1.326) |
+| A server's skills appear in the `/` menu as `server:skill` | Skills served by MCP servers (beta, 2.1.332). Do not name a server after a plugin whose skills it would then shadow in a reader's eyes; `anthropic-skills` stays reserved |
+| An SSE server hangs or refuses every call after its stream reconnects on a new endpoint | Fixed in 2.1.331/2.1.332, as are a local server flooding stdout freezing the terminal, task IDs up to 1,024 characters failing, and malformed replies hanging a call for 30 minutes |
+| `/mcp reconnect all` or `/mcp disable all` reports more servers than are on | It counted built-in servers that are not turned on; fixed in 2.1.332 |
+| An unknown `easel` server appears, or an allow/deny list warns about it | `easel` is a built-in chart MCP server (2.1.330). A list that excludes it no longer warns at every start, and it stays blocked |
 
 ### SDK MCP server race condition (2.1.49/2.1.50)
 
@@ -195,7 +210,7 @@ SDK-based MCP servers causes `CLIConnectionError: ProcessTransport is not ready
 for writing`. Workaround: use pre-computed context or static stdio servers
 instead of SDK MCP servers.
 
-Since 2.1.274, a `"type": "sdk"` entry in `.mcp.json`, settings, a plugin or an agent file is skipped with a warning (only an SDK host application can register in-process servers), and Bedrock, Vertex, Foundry and telemetry-disabled installs use the v2 MCP client with direct HTTP servers (opt out: `MCP_SDK_GENERATION=v1` or `MCP_PROTOCOL_NEGOTIATION=legacy`).
+Since 2.1.274, a `"type": "sdk"` entry in `.mcp.json`, settings, a plugin or an agent file is skipped with a warning (only an SDK host application can register in-process servers), and Bedrock, Vertex, Foundry and telemetry-disabled installs use the v2 MCP client with direct HTTP servers. The v1 client was removed in 2.1.323: `MCP_SDK_GENERATION=v1` now runs the v2 client in a compatibility mode and no longer opts out, so `MCP_PROTOCOL_NEGOTIATION=legacy` is the remaining opt-out.
 
 ## Configuration patterns
 

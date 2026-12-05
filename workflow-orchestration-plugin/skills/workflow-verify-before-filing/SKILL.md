@@ -1,10 +1,10 @@
 ---
 name: workflow-verify-before-filing
 description: Verify accumulated bug claims at upstream HEAD and dedup against trackers before filing issues. Use when filing upstream reports from backlogs, audit docs, or git-history findings.
-allowed-tools: Agent, Read, Write, Edit, Bash(bash *), Bash(glab *), Bash(gh *), TodoWrite
+allowed-tools: Agent, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/file-wave.sh *), Bash(glab *), Bash(gh pr list *), TodoWrite
 model: opus
 created: 2026-06-11
-modified: 2026-09-26
+modified: 2026-12-03
 reviewed: 2026-08-08
 ---
 

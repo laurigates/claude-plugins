@@ -1,6 +1,6 @@
 ---
 created: 2026-10-02
-modified: 2026-11-05
+modified: 2026-12-03
 reviewed: 2026-10-02
 paths:
   - "**/agents/**"
@@ -29,6 +29,8 @@ For filesystem-level isolation, give agents their own git worktree so they work 
 > **Note (2.1.203–2.1.222, isolation hardening)**: Several releases closed escape vectors where an `isolation: worktree` subagent could still touch the parent checkout: shell commands running in the parent checkout instead of the isolated worktree (2.1.203), git-mutating commands against the main repo checkout (2.1.210), and `git -C` / `--git-dir` / `GIT_DIR` / `GIT_WORK_TREE` redirection out of the isolated worktree (2.1.216). As of 2.1.222, isolation applies to both file edits and Bash in every session type, and isolated sessions can no longer run destructive git commands against the main checkout. Treat isolation as materially more trustworthy on 2.1.222+ than on older installs — see `.claude/rules/agent-coworker-detection.md` § Bare flip for how this narrows that hazard. Before 2.1.295, a subagent in its own linked worktree was shown the parent session's git branch, status and recent commits, so its own git context read as the parent's.
 
 > **Note (2.1.311, 2.1.314)**: A subagent's isolated worktree is no longer removed while a background subagent it started is still working in it (2.1.311). Background diff refreshes no longer take `.git/index.lock` (2.1.314), so a concurrent git command no longer fails with "File exists" for that reason; other index-modifying commands still contend for the lock (`agent-coworker-detection.md`).
+
+> **Note (2.1.323, 2.1.325)**: An isolated worktree session or agent is refused `git bisect run`, `git maintenance register|start` and `scalar` set-up commands (2.1.325). Worktree creation refuses a checkout whose `.git` folder is a link or holds hard links (git-new-workdir, `cp -al`), so use a plain clone (2.1.323). Subagent transcripts are no longer saved apart from the session after entering a `WorktreeCreate`-hook or nested-repo worktree, and `ExitWorktree`/`/resume` handle a deleted pre-worktree folder (2.1.323). Under the Bash sandbox, `git worktree add` itself fails read-only (`sandbox-guidance.md`).
 
 **Two ways to enable worktree isolation:**
 
@@ -107,6 +109,23 @@ Agent tool with run_in_background: true
 | 2.1.143 | `/bg` preserves `--mcp-config`, `--settings`, `--add-dir`, `--plugin-dir`, and `--strict-mcp-config` across respawn |
 | 2.1.169 | Background sessions are now told that edits to the shared checkout are blocked until `EnterWorktree` is called — the session gets explicit guidance to enter a worktree before writing, instead of silently failing edits |
 
+### Loops, Task List and Background Agents (2.1.317+)
+
+- **Self-paced `/loop` ends when a turn finishes without rescheduling** (2.1.319). It no longer schedules a fallback wakeup, so a self-paced loop that must keep going has to reschedule on every turn. `CLAUDE_CODE_LOOP_KEEPALIVE=1` restores the old fallback-wakeup behaviour.
+- `/tasks` gains an "Earlier in this session" row: a finished subagent can be reopened and messaged after it leaves the list or after a restart (2.1.319). `/clear` no longer kills the running commands of background agents, teammates and workflows that keep running (2.1.319).
+- `SendMessage` to a running background agent arrives sooner: its running command moves to the background without being stopped (2.1.317).
+- Background subagents move a shell command to the background after 3 minutes on every provider (2.1.318). `claude -p` no longer tells Claude that background commands get 30 minutes when they are stopped after 10 (2.1.321); the 30-minute default above is the `run_in_background` command timeout, which this message had misstated for `-p`.
+- Background command notifications and `TaskStop` results show only the start and end of a command over 1,000 characters (2.1.321).
+- Background-agent reports: a report lost when compaction ran before Claude answered is fixed (2.1.321); a refused later report says so and how to ask for it (2.1.319); waiting reports in headless, desktop and VS Code sessions are answered in one call (2.1.321).
+- Workflows: Claude is told when a running workflow is stopped or paused (2.1.321); a workflow resumed after a usage limit no longer re-runs finished agents (2.1.318).
+- Worktrees: a sandbox escape when creating a worktree is fixed (2.1.319, security); a `claude --bg --worktree` setup failure shows the full error in agent view (2.1.321).
+- **Recurring scheduled tasks and `/loop` run up to 30 days** while their session keeps running (2.1.330); before, 7. Tasks created before 2.1.330 still end at 7 days. Saved scheduled tasks from earlier versions mostly need re-scheduling in new signed-in sessions, 'Exit and stop tasks' ends this session's scheduled tasks, and `/tasks` lists scheduled tasks, `/loop` wakeups, the goal and forks (2.1.329).
+- With `CLAUDE_CODE_FORK_SUBAGENT=0`, subagents in `-p`/SDK/desktop/VS Code wait for their own subagents by default, and `-p` counts the whole chain against one 10-minute wait, `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` (2.1.328).
+- A stopped background subagent stays stopped; an MCP server declared by several subagents is no longer shut down when one of them finishes; concurrent task updates no longer lose dependencies or metadata (2.1.330). Workflow resume tells Claude how many results were reused and where reuse stopped (2.1.326).
+- 2.1.331–2.1.332: a Workflow agent's background shells and MCP servers are no longer left running after it hands back its report (2.1.331); headless and cloud sessions no longer report a foreground fork's Agent call as finished the moment the fork starts (2.1.332); task IDs are no longer reused, deleted tasks no longer come back when several tasks are deleted or updated at once, and `TaskGet` no longer lists completed tasks as blockers (2.1.332); auto mode no longer refuses Claude's call to stop a `/loop` (2.1.331). CLAUDE.md and rules are no longer sent a second time after a session moves into `.claude/worktrees` through `EnterWorktree` or resumes there (2.1.332). The UI now says "cloud scheduled task" for what it called a routine, and `/routines` still works (2.1.332); this repo's `docs/routines/` naming is unaffected.
+- Later (2.1.323–2.1.325): a prompt that an app marks as not typed no longer reaches workflow agents as the user's request, and Desktop Code-tab workflows pause at a usage limit (2.1.323). Sessions on one machine can send each other about 100,000 messages without a prompt, up from about 20 (2.1.323). Code Mode, an experimental opt-in where Claude writes JavaScript to call its tools, arrived in 2.1.323; 2.1.325 fixed it ignoring `EnterWorktree`.
+- Agent teams (2.1.317): late messages no longer re-create a deleted inbox, an old shutdown approval no longer removes a re-created teammate, and tmux/iTerm2 teammates no longer start in auto mode under a manual-mode lead.
+
 > **Note (2.1.154)**: `claude agents` accepts `! <command>` to run a shell command as a background session (equivalently `claude --bg --exec '<command>'`). Use it to fire off a one-shot background job from the dashboard without a full interactive session.
 
 ### Dynamic Workflows (`/workflows`, 2.1.154+)
@@ -139,6 +158,9 @@ The background session then edits the working copy directly. Trade-off: concurre
 
 ### Worktree Cleanup Safety (2.1.143+)
 
+`ExitWorktree` now guards removal itself (2.1.326–2.1.330): it refuses removal while a background subagent or shell may still run in the worktree unless `discard_changes` is passed (2.1.326); it asks before removing a worktree that may hold unsaved work, and is refused in `dontAsk` mode or with nobody to answer unless an allow rule or auto/bypass mode allows it (2.1.327); it and the worktree exit dialog no longer delete a worktree another running session is working in (2.1.330). These match the never-force-remove-a-peer's-worktree rule in `agent-coworker-detection.md`; on an older client the harness offers none of these guards. Worktree-isolated subagents refuse, in any repository, Bash git commands that can rewrite branches shared with the checkout (2.1.326). Worktree creation, `/teleport` and IDE checkouts run git with a stricter `PATH`, so a git filter or helper may need its full path (2.1.326).
+
+
 When `git worktree remove` fails (e.g., gitignored build artifacts or in-progress files in the worktree), the harness used to fall back to `rm -rf` — silently destroying any non-tracked work. As of 2.1.143, the fallback is gone: the cleanup logs the failure and leaves the worktree in place. Inspect manually with `git worktree list` and remove with `git worktree remove --force <path>` once you have rescued any wanted files.
 
 ## MCP Servers Declared in Agent Frontmatter (2.1.153+)
@@ -168,6 +190,8 @@ The dashboard's "new session" launcher accepts the same flags as the top-level `
 | `--model <model>` | Pick the model (`opus`, `sonnet`, `haiku`, `fable`, `best`, or a full ID such as `claude-fable-5-2`) |
 | `--effort <level>` | Set effort (`low`, `medium`, `high`, `xhigh`, `max`) |
 | `--dangerously-skip-permissions` | Skip permission prompts — use only in trusted sandboxes |
+
+Since 2.1.321, `claude agents` also honours `--permission-mode`, `--dangerously-skip-permissions`, `--model`, `--effort` and `--agent` given **before** the `agents` subcommand (`claude --model opus agents`); earlier versions ignored them there.
 
 Pair `--cwd` with the launch flags to spin up isolated, per-directory background sessions without leaving the dashboard.
 

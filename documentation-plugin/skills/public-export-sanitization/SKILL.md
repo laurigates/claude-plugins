@@ -1,9 +1,9 @@
 ---
 name: public-export-sanitization
 description: "Sanitize internal content before it goes public (repo, blog, talk). Use when publishing, to catch leaked project ids, service-account emails, hostnames, names, and repo-escaping links."
-allowed-tools: Bash(bash *), Read, Grep, Glob, Edit, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-public-export.sh *), Read, Grep, Glob, Edit, TodoWrite
 created: 2026-09-24
-modified: 2026-10-26
+modified: 2026-12-03
 reviewed: 2026-09-24
 ---
 

@@ -2,9 +2,9 @@
 name: macos-incident-postmortem
 description: Reconstruct macOS freeze, panic, or reboot from DiagnosticReports and shell history. Use when investigating hangs, panics, watchdog timeouts, jetsam, or thermal throttling.
 user-invocable: false
-allowed-tools: Bash(bash *), Bash(uname *), Bash(sysctl *), Bash(uptime *), Bash(last *), Bash(log *), Bash(pmset *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/macos-incident-postmortem.sh *), Bash(uname *), Bash(last *), Bash(log *), Bash(pmset *), Bash(sysctl *), Bash(uptime *), Read, Grep, Glob, TodoWrite
 created: 2026-05-03
-modified: 2026-11-09
+modified: 2026-12-03
 reviewed: 2026-06-10
 ---
 

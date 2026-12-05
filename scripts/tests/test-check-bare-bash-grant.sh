@@ -296,6 +296,17 @@ assert "I10 narrow look-alikes are not hits" \
   "$(grep -qE 'bashate|python3-m|bash-script|multiline-narrow|plain-narrow' <<<"$OUT" && echo false || echo true)"
 assert "I11 exactly 10 rows" "$(is "$(grep -c . <<<"$OUT")" 10)"
 
+##########
+# J. The shipped baseline is empty, so the lint is a plain gate (#3668)
+##########
+echo "=== J: shipped baseline is empty ==="
+shipped="$repo_root/scripts/bare-bash-grant-baseline.txt"
+assert "J1 the shipped baseline exists" "$( [ -f "$shipped" ] && echo true || echo false)"
+assert "J2 the shipped baseline holds no entries" "$(is "$(grep -cv '^#' "$shipped")" 0)"
+run_check "$repo_root"
+assert "J3 the repository has no full-shell grant (STATUS=OK)" "$(is "$(field STATUS)" OK)"
+assert "J4 ... and scanned skills (positive control)" "$( [ "$(field SKILLS_SCANNED)" -gt 0 ] && echo true || echo false)"
+
 echo ""
 echo "Passed: $pass_count, Failed: $fail_count"
 [ "$fail_count" -eq 0 ]

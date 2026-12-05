@@ -11,8 +11,8 @@
 # required suite), never as a PASS over the bash half alone.
 #
 # Cases:
-#   1. BARE_DECL_TEST_NO_ZSH=1: the suite exits 0, indents its own output and
-#      ends on one unindented SKIP line.
+#   1. BARE_DECL_TEST_NO_ZSH=1: the suite exits 0, indents its own output,
+#      runs no zsh row, and ends on one unindented SKIP line.
 #   2. The real runner, scoped to the suite with the real manifest, reports
 #      that run as `required_test_skipped` and exits 1.
 #   3. zsh removed from PATH (not the variable): same SKIP, so the suite's own
@@ -51,6 +51,11 @@ top=$(unindented "$out")
 grep -qE '^  Results: [0-9]+ passed, 0 failed' <<<"$out" \
     && ok "BARE_DECL_TEST_NO_ZSH=1: the bash half still runs and passes" \
     || notok "BARE_DECL_TEST_NO_ZSH=1: no indented passing Results line"
+# The variable must skip the zsh rows themselves, not only the final verdict:
+# with zsh installed, a HAVE_ZSH that ignored it would still run them.
+! grep -qE '^[[:space:]]*PASS: zsh ' <<<"$out" && grep -qF 'zsh column not run' <<<"$out" \
+    && ok "BARE_DECL_TEST_NO_ZSH=1: no zsh row runs and Results says the zsh column did not run" \
+    || notok "BARE_DECL_TEST_NO_ZSH=1: zsh rows ran ($(grep -cE '^[[:space:]]*PASS: zsh ' <<<"$out") PASS: zsh lines) or no 'zsh column not run' note"
 
 # 2. The runner, with the real manifest, turns that skip into an ERROR.
 out=$(env BARE_DECL_TEST_NO_ZSH=1 bash "$RUNNER" --root "$REPO_ROOT" --only "$REL" 2>&1); rc=$?

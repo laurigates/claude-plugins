@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Bash(git *), Bash(gh *), Read, TodoWrite
 model: opus
 created: 2026-10-26
-modified: 2026-11-28
+modified: 2026-12-03
 reviewed: 2026-10-26
 ---
 
@@ -25,21 +25,8 @@ Both share one Verify/Repair stage, byte-identical between the two files. A
 (`{ id, branch, findings: verdict.new_defects }`), so a second round is a second
 run, not a bigger loop.
 
-## Where these came from
-
-They were distilled from 51 ad-hoc implement runs and 12 ad-hoc repair runs
-written on the fly across 14 projects. Measured from the run records:
-
-- 44 of the 51 implement runs added a fresh verifier per unit, and 11 ran a
-  repair round in the same run. The existing `git-plugin:git-issue`
-  `issue-group-wave` template has neither.
-- 20 runs opened PRs from inside the parallel agents, against the
-  push-only-in-finalise rule in `.claude/rules/workflow-vs-skill.md`.
-- Three repair runs gated with `if (!v || v.approved)`. When the verifier died,
-  that check skipped the repair and reported the unit as approved. Here a null
-  verdict is `UNVERIFIED` and is never landed.
-- Only 1 of the 51 used a grouping stage. Callers almost always knew their units,
-  so `units` is the primary input.
+They were distilled from 51 ad-hoc implement runs and 12 ad-hoc repair runs; the
+measurements behind each design choice are in [references/provenance.md](references/provenance.md).
 
 ## When to Use This Skill
 
@@ -94,7 +81,7 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 |---|---|---|
 | `PASS` | verifier passed it first time | yes |
 | `REPAIRED_PASS` | one repair, then a fresh re-verify passed it | yes |
-| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` names the PR body; fix the body, then land by hand | no |
+| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` starts with the PR body (`pr_body`, `PR body`, `PR description`; not a pr-body file path); fix the body, then land by hand | no |
 | `FIX_NEEDED` | still failing after the allowed rounds; feed it to `repair-round` | no |
 | `REJECTED` | verifier judged the approach wrong; a human decides | no |
 | `UNVERIFIED` | the verifier returned nothing | no |
@@ -104,22 +91,14 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 Every repair brief reads the branch's PR state first (`gh pr list --head <branch> --state all`).
 In `repair-round` the branch already has a PR, which can merge while its verifier runs.
 In `implement-verify` no PR exists before finalise, so the check fires only on a reused branch name.
-The list matches by branch name, not commits, so it holds every PR ever opened from that name:
-an `OPEN` entry wins, and a `MERGED` or `CLOSED` entry counts only when its `headRefOid` and the
-branch tip lie on one line of history (`git merge-base --is-ancestor`, both directions, after
-`git fetch origin pull/<number>/head`, since a head pushed from another clone may be missing here).
-An entry whose head cannot be fetched counts. Only when no entry is `OPEN`
-and a `MERGED` or `CLOSED` entry counts does the repairer commit
-nothing and return `blocked` with the PR in `blockers`, and the template skips the re-verify.
-Both finalise briefs apply the same rule against `head_sha` before pushing.
-The template stops and reports rather than opening a follow-up PR: to carry the findings forward,
-pass them to the next run as a new unit cut from `base`. Observed 2026-11-10: a repairer told to
-continue on a branch whose PR had merged found the remote branch deleted and opened a second PR.
+The list matches by branch name, so an `OPEN` entry wins and a `MERGED` or `CLOSED` entry blocks
+the repair only when its head and the branch tip share history; the exact ancestry test, the
+fetch-failure rule and the incident behind it are in [references/pr-state-check.md](references/pr-state-check.md).
 
 The repair brief passes in the author's `pr_body`, drafted before any verifier ran, and asks for it
 rewritten for the repaired branch; the rewrite replaces it. A verifier reports a body claim the
-branch contradicts with `where: "pr_body"`, which holds the unit (`HELD_PR_BODY`). Observed
-2026-11-11: two repaired units' bodies kept pre-repair test counts (#3650).
+branch contradicts with `where: "pr_body"`, which holds the unit (`HELD_PR_BODY`; #3650).
+`repair-round` treats `pr_body` as a note to append: [references/landing.md](references/landing.md).
 
 Each row carries the author's report (`fix`, including `followups` and
 `decisions_for_user`) and every verdict, so a re-dispatch starts from the state

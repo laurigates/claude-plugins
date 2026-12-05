@@ -3,9 +3,9 @@ name: blueprint-workspace-scan
 description: Discover child blueprint workspaces and refresh the manifest. Use when adding/removing a child blueprint or when status shows stale portfolio data.
 args: "[--max-depth N] [--dry-run]"
 argument-hint: "--dry-run to preview without writing; --max-depth sets search depth (default 4)"
-allowed-tools: Bash(bash *), Read, Glob
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workspace-scan.sh *), Read, Glob
 created: 2026-04-12
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-04-12
 ---
 

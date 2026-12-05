@@ -3,9 +3,9 @@ name: git-issue-converge
 description: "Shrink a growing issue backlog and keep it shrinking — measure inflow, close/fold, batch fixes, one rollup per PR. Use when open issues keep growing or follow-ups outpace closes."
 args: "[--repo owner/name] [--days N] [--label-cap N] [--label-pattern ERE] [--phase measure|plan|consolidate|fix|decide|all]"
 argument-hint: "--days 28 --label-cap 20 --label-pattern '^(build|area):' (defaults: current repo, --phase all)"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/issue-flow.sh *), Bash(gh issue *), Bash(gh pr *), Read, Write, Grep, Glob, Skill, AskUserQuestion
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/issue-flow.sh *), Bash(gh issue *), Bash(gh pr *), Read, Write, Grep, Glob, Skill, Workflow, AskUserQuestion
 created: 2026-11-26
-modified: 2026-11-26
+modified: 2026-12-03
 reviewed: 2026-11-26
 ---
 
@@ -58,7 +58,10 @@ sources with counts; they decide which inflow rules Step 3 proposes.
 ### Step 2: Classify every open issue
 
 Run `git-plugin:git-triage` over the whole backlog (`--batch` set to
-`OPEN_TOTAL`), then put each issue in one bucket:
+`OPEN_TOTAL`), then put each issue in one bucket. For a backlog of more than
+about 40 issues, adapt `workflows/classify.workflow.js`
+([Workflow harness](#workflow-harness-template)): a classifier per chunk and a
+skeptic that re-checks every close or fold verdict before Step 3 uses it.
 
 | Bucket | Action |
 |---|---|
@@ -145,6 +148,41 @@ opened more issues than it closed says why.
 - Print: `Open issues: B → A (closed C, folded F, opened O). Net window: N.`
 - Re-run Step 1 after a few weeks; `NET_WINDOW` above zero again means the
   inflow rules are not being followed or miss a source.
+
+## Workflow harness (template)
+
+`workflows/classify.workflow.js` ships beside this skill. **It is a TEMPLATE to adapt,
+not a script to run verbatim.** Read it, then rewrite it for the work in front of you.
+
+It sorts every listed issue into the Step 2 buckets (plus `standing_queue` for
+intentional long-lived issues), one read-only classifier per chunk of up to 40,
+then sends each chunk's close and fold verdicts to a fresh skeptic that defaults
+to refuted. Each row comes back with `final_bucket` and `verified`
+(`upheld`, `overturned`, `unverified`, `not_checked`); re-check every
+`unverified` row before closing it. Inputs (`repos`, then `issues`, `chunks`, or
+chunk names in an `issue_file`) and the return shape are in the file header.
+
+**Adapt freely:** the agent prompts and reading commands, the bucket
+definitions, `args.context` (queue issues, open epics, who decides), and
+`CHUNK_SIZE`, `FLOOR` and `MAX_CHUNKS` together with the literal in the fan-out.
+
+**Agent budget:** 10 — one classifier and at most one skeptic per chunk, at the cap of 5 chunks (200 issues; split a larger backlog into several runs).
+
+**Preserve across any adaptation:** (a) the loop bound comes from the chunk list
+in `args`, cut by `CHUNKS.slice(0, 5)` in the fan-out after an explicit over-cap
+abort, never a silent truncation; (b) the closed bucket enum shared by both
+schemas, a missing check reported as `unverified` (never upheld), and a dead
+classifier reported in `missing_chunks`; (c) the skeptic's barrier is its
+chunk's classification, because it checks verdicts rather than issues, and it is
+a fresh agent so it does not share the classifier's stake in its answer. All
+agents stay read-only and read code from the base ref without switching a
+clone's branch.
+
+**Skip the harness when:** the backlog is under about 20 issues — classify it in
+the session, or with `git-plugin:git-triage`; that is a linear pass and the
+harness is pure overhead. The [Execution](#execution) steps remain the
+authoritative description of *what* each stage must produce; the harness only
+fixes *how* the work is split.
 
 ## Measured example
 

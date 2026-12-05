@@ -542,6 +542,12 @@ repos:
         language: script
         files: '^(blueprint-plugin/templates/blueprint-(autorun|wo-execute)\.workflow\.yml|scripts/check-blueprint-level3-templates\.sh)$'
         pass_filenames: false
+      - id: blueprint-registry-reconcile-check
+        name: committed blueprint id_registry matches what the engine derives (#3550)
+        entry: bash ./blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
+        language: system
+        files: '^(docs/.*\.md|docs/blueprint/manifest\.json|blueprint-plugin/scripts/blueprint-autorun\.sh)$'
+        pass_filenames: false
       - id: test-check-generated-rules-registration
         name: blueprint generated-rules registration contract regression (#2331)
         entry: bash ./blueprint-plugin/scripts/tests/test-check-generated-rules-registration.sh

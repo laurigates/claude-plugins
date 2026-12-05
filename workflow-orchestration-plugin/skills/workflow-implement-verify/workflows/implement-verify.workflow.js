@@ -447,7 +447,9 @@ log(`${UNITS.length} units, repair rounds ${REPAIR_ROUNDS}, land ${LAND}`)
 // A clearing verdict whose defect list names the PR body holds the unit: its
 // body describes a branch that no longer exists, and finalise would open the PR
 // as drafted (#3650). The repair brief rewrites the body; this catches the rest.
-const PR_BODY_WHERE = /\bpr[ _-]?body\b|\bpr description\b|\bpull request (?:body|description)\b/i
+// Anchored at the start, so a file:line such as scripts/pr-body.sh:12 is a code
+// defect and does not hold the unit.
+const PR_BODY_WHERE = /^\s*(?:pr[ _-]?body|pr description|pull request (?:body|description))\b/i
 const flagsPrBody = (v) => (v?.new_defects ?? []).some((d) => PR_BODY_WHERE.test(d.where ?? ''))
 const holdStale = (status, v) => (['PASS', 'REPAIRED_PASS'].includes(status) && flagsPrBody(v) ? 'HELD_PR_BODY' : status)
 

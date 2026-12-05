@@ -1,9 +1,9 @@
 ---
 name: blueprint-docs-currency
 description: Enforce same-commit landing of code and docs (APIs, formats, ADRs). Use when committing API/format changes, finding docs a staged change affects, promoting research, or landing an ADR.
-allowed-tools: Bash(bash *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/docs-dependency-sweep.sh *), Read, Grep, Glob, TodoWrite
 created: 2026-04-24
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-09-23
 ---
 

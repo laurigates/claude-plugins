@@ -312,6 +312,37 @@ fi
 rm -rf "$proj"
 
 
+# --- a hook-triggered prune is shown to the agent (#3951) -----------------------
+
+# The engine rewrites the tracked manifest from a PostToolUse hook; a prune must
+# not happen behind the agent's back. A registered ADR whose frontmatter lost
+# its id is pruned on the next hook call, and the pruned id comes back as
+# additionalContext. A reconcile that prunes nothing stays silent.
+proj=$(make_project 0)
+write_adr "$proj" 601 Proposed
+run_hook "$HOOK" "$proj" "$(write_payload Write "$proj/docs/adrs/ADR-601-probe.md")" >/dev/null
+printf -- '---\ntitle: Probe decision 601\nstatus: Proposed\ncreated: 2026-10-09\n---\n\n# Probe\n' > "$proj/docs/adrs/ADR-601-probe.md"
+out=$(run_hook "$HOOK" "$proj" "$(write_payload Edit "$proj/docs/adrs/ADR-601-probe.md")")
+ctx=$(printf '%s' "$out" | jq -r '.hookSpecificOutput | select(.hookEventName == "PostToolUse") | .additionalContext' 2>/dev/null)
+case "$ctx" in
+    *"ACTION=prune ID=ADR-601"*)
+        ok "a hook-triggered reconcile that prunes an entry names the pruned id in additionalContext" ;;
+    *)
+        notok "a hook-triggered prune is shown to the agent (got $out)" ;;
+esac
+if [ "$(registered_path "$proj" ADR-601)" = "NONE" ]; then
+    ok "the reported prune was applied"
+else
+    notok "the reported prune was applied"
+fi
+write_adr "$proj" 602 Proposed
+out=$(run_hook "$HOOK" "$proj" "$(write_payload Write "$proj/docs/adrs/ADR-602-probe.md")")
+case "$out" in
+    *ACTION=prune*) notok "a reconcile with no prune reports none (got $out)" ;;
+    *) ok "a reconcile with no prune reports none" ;;
+esac
+rm -rf "$proj"
+
 # --- one engine, once per tool call (ADR-0027 Q4, #3550) -------------------------
 
 # Cross-refs follow the frontmatter: an edit to relates-to/github-issues on a

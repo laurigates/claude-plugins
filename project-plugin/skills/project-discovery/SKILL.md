@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-06-05
+modified: 2026-12-03
 reviewed: 2026-06-05
 name: project-discovery
 description: Project orientation for unfamiliar codebases. Use when entering a new project, exploring unknown repos, or working on shaky assumptions about build, test, lint, or CI setup.
 user-invocable: false
-allowed-tools: Bash(bash *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/discover.sh *), Read, Grep, Glob, TodoWrite
 ---
 
 # Project Discovery

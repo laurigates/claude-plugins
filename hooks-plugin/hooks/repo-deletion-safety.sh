@@ -63,8 +63,10 @@
 # target), non-directories, and — by default — anything under a temp directory
 # (this repo's own fixtures create remote-less repos under mktemp -d and clean
 # them up with `rm -rf`). Sibling deletion verbs (`git clean -xdff`, `trash`,
-# `mv`, `rmdir`, `shred`, `find … -delete`) are out of scope. See
-# hooks/README.md for the full enumerated gap list.
+# `mv`, `rmdir`, `shred`, `find … -delete`) are out of scope. Scope tracking
+# is not paren-aware, so a few subshell shapes over-block instead (a `$(` in
+# the statement that closes a `( … )`, statements split inside `$( … )`). See
+# hooks/README.md for the full enumerated gap list and those over-blocks.
 #
 # Opt out: CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY=1 — honored only when the
 #   human operator has it in the *process* environment. An inline
@@ -422,7 +424,8 @@ emit_block() {
     base=$(basename "$abs")
     case "$verdict" in
         no_remote) cause="no remote configured" ;;
-        remote_never_pushed) cause="a remote that has never been pushed to" ;;
+        # No refs/remotes: never pushed, or pushed and the tracking refs pruned.
+        remote_never_pushed) cause="a remote but no remote-tracking refs" ;;
         *) cause="no off-machine copy of its history" ;;
     esac
 

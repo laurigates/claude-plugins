@@ -419,6 +419,15 @@ jobs:
         # before it gates, and covers the writer's own suite too.
         run: bash blueprint-plugin/scripts/check-generated-rules-registration.sh --strict
 
+      - name: Check this repo's blueprint id registry matches its documents
+        # The id-registry engine (ADR-0027 Q4, #3550) rewrites
+        # docs/blueprint/manifest.json from frontmatter at session start and from
+        # the write-time hook. --check writes nothing and exits 1 when the
+        # committed id_registry differs from what the engine derives, so a stale
+        # registry is fixed in the PR that caused it instead of in the next
+        # session's unrelated diff. Fix: bash blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --project-dir .
+        run: bash blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
+
       - name: Check bundled workflow .js agent() model/effort
         # Bundled dynamic-workflow harnesses live at */skills/*/workflows/*.js —
         # outside every existing gate's discovery scope (check-agent-model.sh

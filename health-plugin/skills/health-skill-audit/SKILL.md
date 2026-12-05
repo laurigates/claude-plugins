@@ -1,10 +1,10 @@
 ---
 created: 2026-04-24
-modified: 2026-09-23
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-04-24
 description: "Skill-overlap report for a plugin repo — confusable siblings, split-pressure, merge candidates. Use when two skills seem to answer one request, or a long SKILL.md may need a REFERENCE.md split."
-allowed-tools: Bash(python3 *), Read, TodoWrite
+allowed-tools: Read, TodoWrite
 args: "[--plugin <name>] [--strict]"
 argument-hint: "[--plugin <name>] [--strict]"
 name: health-skill-audit
