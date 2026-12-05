@@ -147,8 +147,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: go-feature-flag/gofeatureflag-lint-action@v1
+      - uses: actions/checkout@v6.1.0
+      - uses: go-feature-flag/gofeatureflag-lint-action@v1.1.0
         with:
           flag-file: flags/production.goff.yaml
           format: yaml
