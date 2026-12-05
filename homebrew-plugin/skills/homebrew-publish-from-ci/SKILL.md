@@ -91,13 +91,13 @@ jobs:
       PLAN: ${{ inputs.plan }}
     steps:
       - id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v2.2.2
         with:
           app-id: ${{ vars.HOMEBREW_TAP_APP_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_PRIVATE_KEY }}
           owner: <owner>
           repositories: homebrew-tap
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           repository: <owner>/homebrew-tap
           token: ${{ steps.app-token.outputs.token }}
