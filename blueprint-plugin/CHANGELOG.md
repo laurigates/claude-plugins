@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.6](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.5...blueprint-plugin-v3.52.6) (2026-12-05)
+
+
+### Bug Fixes
+
+* issue convergence round 2 (changelog reviews, verifier rollups, blueprint, configure, grants) ([#3983](https://github.com/laurigates/claude-plugins/issues/3983)) ([b4eb15b](https://github.com/laurigates/claude-plugins/commit/b4eb15b425ce1b60fdef1a1c941eef38789b06e5))
+
 ## [3.52.5](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.4...blueprint-plugin-v3.52.5) (2026-12-03)
 
 

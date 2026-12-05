@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.13](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.12...python-plugin-v1.5.13) (2026-12-05)
+
+
+### Bug Fixes
+
+* issue convergence round 2 (changelog reviews, verifier rollups, blueprint, configure, grants) ([#3983](https://github.com/laurigates/claude-plugins/issues/3983)) ([b4eb15b](https://github.com/laurigates/claude-plugins/commit/b4eb15b425ce1b60fdef1a1c941eef38789b06e5))
+
 ## [1.5.12](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.11...python-plugin-v1.5.12) (2026-11-27)
 
 
