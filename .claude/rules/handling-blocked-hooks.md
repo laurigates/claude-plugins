@@ -1,7 +1,7 @@
 ---
 created: 2026-01-01
-modified: 2026-11-24
-reviewed: 2026-09-02
+modified: 2026-12-05
+reviewed: 2026-12-05
 ---
 
 # Handling Blocked Hooks
@@ -14,6 +14,32 @@ Unscoped on purpose: a block can land on any command in any session, which no
 ## How Hook Blocks Work
 
 Hooks block commands with exit code 2. The block is definitive - use the suggested alternative or delegate to the user.
+
+## A Timeout Is Not a Block
+
+A hook that ran out of time, or a hook suite killed mid-run, is a different
+failure from a block. The command may already have happened, and the hooks
+themselves move state: a pre-commit run stashes, a checkpoint hook writes stash
+entries, a formatter rewrites files.
+
+- Before a command whose hooks can mutate state (`git commit`,
+  `pre-commit run --all-files`), note the unrelated dirty paths in
+  `git status --porcelain` — the ones outside your own edit.
+- After a timeout or an interrupted run, re-read them: they must be unchanged.
+  A path that vanished is not lost. `git fsck --unreachable` still lists its
+  blob, whose content stays on disk until a prune, so it can be found by
+  searching for a phrase it contained and restored with
+  `git cat-file -p <sha> > <path>`.
+- A stash entry you did not create at `stash@{0}` (`autostash`,
+  `auto-checkpoint`) is not yours to pop. Check the entry's identity
+  (`git stash list`, `git log -g refs/stash`) before and after any pop: a pop
+  applies whatever is at `stash@{0}`, which may be an older file version from
+  another session.
+
+Observed 2026-12-05: a `git commit` whose pre-commit suite exceeded the tool
+timeout left an unrelated dirty file out of the worktree, and a later
+`git stash pop` applied a stale `autostash` instead of it. The file was
+recovered from unreachable objects by searching for a phrase it contained.
 
 ## Decision Process
 
