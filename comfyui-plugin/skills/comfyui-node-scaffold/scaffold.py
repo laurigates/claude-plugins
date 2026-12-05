@@ -2638,9 +2638,10 @@ BANNER_SVG = """\
 # phantom=… resolved=… findings=… -->` marker, where `resolved` is the version
 # /install returns and `findings` is a 12-character sha256 prefix of the scan
 # findings (#3704). Only markers the github-actions bot wrote are read, so a
-# person quoting one cannot reset the dedupe. A scheduled run whose verdict matches the newest
-# marker on the open issue posts nothing, and an unchanged `flagged` verdict
-# exits 0 with a ::warning:: (the commit status stays failure). Before this,
+# person quoting one cannot reset the dedupe. A scheduled run whose verdict
+# matches the newest marker on the open issue posts nothing, and an unchanged
+# `flagged` verdict exits 0 with a ::warning:: (the commit status stays
+# failure). Before this,
 # every daily run re-commented and exited 1: comfyui-image-browser#113 collected
 # 26 identical "0.1.33 is Flagged" comments under a title still naming 0.1.32,
 # and main's schedule was red every day with nothing new to act on. The other
