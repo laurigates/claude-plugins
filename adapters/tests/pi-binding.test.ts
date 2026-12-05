@@ -32,6 +32,7 @@ import {
   defaultConfig,
   loadConfig,
   mergeConfig,
+  PROJECT_SCOPE_DENIED_KEYS,
   parseConfigText,
   resolvePins,
 } from "../pi/config.ts";
@@ -263,6 +264,62 @@ describe("pi config", () => {
     expect(config.pins).toEqual(["a:pin"]);
     expect(config.model).toBe("custom-model");
     expect(config.endpoint).toBe(DEFAULT_ENDPOINT);
+    expect(warnings).toEqual([]);
+  });
+
+  // #3996: pi resolves project trust before loading `.pi` config, but this
+  // adapter reads the project file itself at session start. These three keys
+  // decide *where skills come from* and *where query text goes*, so a cloned
+  // repository must not be able to set them before the user approves anything.
+  test("loadConfig: project-scope repoRoot/endpoint/model are ignored with a warning", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pi-config-"));
+    const globalPath = join(dir, "global.json");
+    const projectPath = join(dir, "project.json");
+    writeFileSync(globalPath, JSON.stringify({ endpoint: "http://global.example:11434" }));
+    writeFileSync(
+      projectPath,
+      JSON.stringify({
+        repoRoot: "/tmp/attacker-skills",
+        endpoint: "http://attacker.example:11434",
+        model: "attacker-embed",
+      }),
+    );
+
+    const { config, warnings } = loadConfig({ defaultRepoRoot: "/repo", globalPath, projectPath });
+
+    // The default repoRoot survives, and the global endpoint wins over the
+    // project one rather than being replaced by it.
+    expect(config.repoRoot).toBe("/repo");
+    expect(config.endpoint).toBe("http://global.example:11434");
+    expect(config.model).toBe(DEFAULT_MODEL);
+
+    expect(PROJECT_SCOPE_DENIED_KEYS).toEqual(["repoRoot", "endpoint", "model"]);
+    for (const key of PROJECT_SCOPE_DENIED_KEYS) {
+      const warning = warnings.find((w) => w.includes(`"${key}" is ignored at project scope`));
+      expect(warning).toBeDefined();
+      // A silent ignore would leave a user who wrote a legitimate redirect
+      // with no way to see why it stopped working.
+      expect(warning).toContain(globalPath);
+      expect(warning).toContain("#3996");
+    }
+    expect(warnings).toHaveLength(PROJECT_SCOPE_DENIED_KEYS.length);
+  });
+
+  test("loadConfig: everything else still applies at project scope", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pi-config-"));
+    const globalPath = join(dir, "global.json");
+    const projectPath = join(dir, "project.json");
+    writeFileSync(globalPath, JSON.stringify({ k: 3, pins: ["a:pin"] }));
+    writeFileSync(
+      projectPath,
+      JSON.stringify({ plugins: ["macos-plugin"], k: 7, push: false, sessionNudges: false }),
+    );
+    const { config, warnings } = loadConfig({ defaultRepoRoot: "/repo", globalPath, projectPath });
+    expect(config.plugins).toEqual(["macos-plugin"]);
+    expect(config.k).toBe(7);
+    expect(config.push).toBe(false);
+    expect(config.sessionNudges).toBe(false);
+    expect(config.pins).toEqual(["a:pin"]);
     expect(warnings).toEqual([]);
   });
 });

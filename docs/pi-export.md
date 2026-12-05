@@ -310,13 +310,20 @@ OpenCode knob is `OPENCODE_CONFIG=.opencode just setup-opencode` (§ project sco
 in [`opencode-export.md`](opencode-export.md)); pi's is the config path itself,
 which is why the recipe takes it as an argument.
 
-Any key can be set from the project file, not only `plugins` — including
-`repoRoot`, `endpoint` and `model`. Those three are **read without pi's project
-trust gate**: the adapter parses the file itself, so a cloned repository can
-point the index at another checkout or the embedder at another endpoint before
-you approve anything. Treat a `.pi/skill-discovery.json` you did not write the
-way you would treat a project-scope extension ([#3996](https://github.com/laurigates/claude-plugins/issues/3996)
-tracks gating or warning on exactly these three keys).
+Any key can be set from the project file, not only `plugins` — **except**
+`repoRoot`, `endpoint` and `model`. Those three decide what is indexed and where
+the user's query text is embedded, and the adapter parses this file itself,
+before pi's project trust decision (pi resolves trust before loading `.pi`
+config, but not for a file it never learned about). Ignoring them closes the
+channel: a cloned repository cannot point the index at another checkout or the
+embedder at another endpoint before you approve anything.
+
+They are not silently dropped. A project file that sets one of them is ignored
+**with a warning**, emitted once per session on stderr, naming the ignored value
+and where it belongs instead — `~/.pi/agent/skill-discovery.json`, or the file
+`PI_SKILL_DISCOVERY` names. Everything else stays project-scopable: `plugins`,
+`pins`, `k`, `push` and `sessionNudges` choose *which* skills are indexed, not
+*where they come from* ([#3996](https://github.com/laurigates/claude-plugins/issues/3996)).
 
 Verify the result rather than the file:
 

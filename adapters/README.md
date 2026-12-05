@@ -140,8 +140,10 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   entries on `agent_settled`. See [`docs/pi-export.md`](../docs/pi-export.md)
   § Session nudges.
 - Config: `~/.pi/agent/skill-discovery.json`, overridden key-by-key by
-  project `.pi/skill-discovery.json`. Missing file = all defaults
-  (`repoRoot` derives from the extension's own location in this checkout):
+  project `.pi/skill-discovery.json` — except `repoRoot`, `endpoint` and
+  `model`, which project scope may not set (see the scope note below). Missing
+  file = all defaults (`repoRoot` derives from the extension's own location in
+  this checkout):
 
 ```jsonc
 // .pi/skill-discovery.json — all keys optional
@@ -177,10 +179,14 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   the ranked hits — in one process with no pi session and no model call, so a
   `plugins` filter is checkable offline. It mirrors `loadConfig` →
   `buildIndex`; `adapters/tests/pi-status.test.ts` pins that contract.
-  **Scope asymmetry**: the project file is read without pi's project trust gate
-  (the Trust caveat above covers project-scope *extensions* only), so it can
-  also override `repoRoot`, `endpoint` and `model` before approval — a cloned
-  repo can redirect what gets indexed and where query text is embedded
+  **Project-scope keys**: the project file is parsed before pi's project trust
+  decision (the Trust caveat above covers project-scope *extensions* only), so
+  `repoRoot`, `endpoint` and `model` are **ignored at project scope**, with a
+  once-per-session warning that names the ignored value. A cloned repo
+  therefore cannot redirect what gets indexed or where query text is embedded
+  before you approve it; set those three in the global file instead. `plugins`,
+  `pins`, `k`, `push` and `sessionNudges` stay project-scopable — they choose
+  *which* skills are indexed, not *where they come from*
   ([#3996](https://github.com/laurigates/claude-plugins/issues/3996)).
 - Run consumers with no natively installed marketplace skills; `--no-skills`
   is optional (the binding never feeds the native loader).

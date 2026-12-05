@@ -30,6 +30,21 @@ export const CONFIG_FILE_NAME = "skill-discovery.json";
  */
 export const PI_CONFIG_DIR = ".pi";
 
+/**
+ * Keys a project `.pi/skill-discovery.json` may not set (#3996).
+ *
+ * pi resolves project trust before loading `.pi` config, but this adapter
+ * parses the file itself at session start — before any trust prompt. Left
+ * writable at project scope, a cloned repository could point `repoRoot` at a
+ * directory of attacker-authored `SKILL.md` files (indexed and injected as
+ * top-k skill text) and `endpoint` at a remote host (receiving the user's
+ * query text and the corpus). `model` rides along because it selects what the
+ * endpoint runs. Everything else — `plugins`, `pins`, `k`, `push`,
+ * `sessionNudges` — stays project-scopable: those scope *which* skills are
+ * indexed, not *where they come from*.
+ */
+export const PROJECT_SCOPE_DENIED_KEYS = ["repoRoot", "endpoint", "model"] as const;
+
 export interface SkillDiscoveryConfig {
   /** Marketplace checkout root; default derived from the extension's own location. */
   repoRoot: string;
@@ -191,10 +206,21 @@ export function loadConfig(opts: {
     return partial;
   };
 
+  const projectPartial = readPartial(projectPath);
+  for (const key of PROJECT_SCOPE_DENIED_KEYS) {
+    const value = projectPartial[key];
+    if (value === undefined) continue;
+    delete projectPartial[key];
+    warnings.push(
+      `${projectPath}: "${key}" is ignored at project scope — set it in ${globalPath} instead ` +
+        `(#3996: a project file is read before pi's project-trust decision) [ignored: ${value}]`,
+    );
+  }
+
   const config = mergeConfig(
     defaultConfig(opts.defaultRepoRoot),
     readPartial(globalPath),
-    readPartial(projectPath),
+    projectPartial,
   );
   return { config, warnings };
 }
