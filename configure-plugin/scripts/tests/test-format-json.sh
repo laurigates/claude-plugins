@@ -171,6 +171,8 @@ check "invalid: reason" "$out7" "REASON=invalid_json"
 # --- Case 8: usage errors -----------------------------------------------------
 out8="$(bash "$HELPER" --project-dir "$r1" 2>&1)"; rc8=$?
 [ "$rc8" -eq 2 ] && ok || bad "usage: no files exits 2 (got $rc8)" "$out8"
+rc8c=0; timeout 5 bash "$HELPER" --project-dir >/dev/null 2>&1 || rc8c=$?
+[ "$rc8c" -eq 2 ] && ok || bad "usage: --project-dir with no value exits 2 (got $rc8c)" ""
 out8b="$(bash "$HELPER" --project-dir "$r1" missing.json)"; rc8b=$?
 [ "$rc8b" -eq 1 ] && ok || bad "missing file exits 1 (got $rc8b)" "$out8b"
 check "missing file: reason" "$out8b" "REASON=missing_file"

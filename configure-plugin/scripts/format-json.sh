@@ -22,7 +22,9 @@ project_dir="."
 files=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --project-dir) project_dir="${2:-}"; shift 2 ;;
+    --project-dir)
+      [ $# -ge 2 ] || { echo "usage: format-json.sh [--project-dir DIR] FILE..." >&2; exit 2; }
+      project_dir="$2"; shift 2 ;;
     -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     --) shift; files+=("$@"); break ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
