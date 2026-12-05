@@ -72,7 +72,8 @@ eval harness — is [`../adapters/README.md`](../adapters/README.md) § pi. Read
 there rather than restating it here.
 
 ```
-just pi-adapter-check        # prereqs: pi, bun deps, ollama embed model, the two packages in § Extension triad
+just pi-adapter-check        # prereqs: pi, bun deps, embed model, the packages + hooks in § Extension surfaces
+just pi-adapter-status       # what it resolves for THIS directory: scope, mode, counts, top hits
 just pi-adapter              # trial it, ZERO config changes (pi -e <path>)
 just pi-adapter-register     # persist into ~/.pi/agent/settings.json extensions[]
 just pi-adapter-unregister   # reverse the above
@@ -141,20 +142,24 @@ turns both off. The end nudge's phrase list, turn threshold, window and offer
 text are copies of the shell hook's, and `adapters/tests/pi-session-nudges.test.ts`
 reads the hook and fails when they diverge.
 
-## Extension triad
+## Extension surfaces
 
 pi ships without subagents and without an MCP client by design, so running the
-marketplace's skills, agents and `.mcp.json` servers under pi takes three
-extensions:
+marketplace's skills, agents, `.mcp.json` servers and safety hooks under pi
+takes four extensions:
 
 | Surface | Extension | Install | Documented in |
 |---|---|---|---|
 | Skills | `adapters/pi/` (ADR-0022) | `just pi-adapter-register` | § The adapter |
 | Subagents | `@tintinweb/pi-subagents` | `pi install npm:@tintinweb/pi-subagents` | § Subagents |
 | MCP servers | `pi-mcp-adapter` | `pi install npm:pi-mcp-adapter` | § MCP servers, below |
+| Safety hooks | `dist/pi/extensions/plugin-hooks/` | `just install-pi-hooks` | § Safety hooks |
 
-`just pi-adapter-check` reports the two packages as `SUBAGENTS=` and
-`MCP_ADAPTER=`. It reads the `packages` array of `~/.pi/agent/settings.json`
+`just pi-adapter-check` reports all four as `SUBAGENTS=`, `MCP_ADAPTER=`,
+`HOOKS=` and `SKILL_SCOPE=` (the global config's plugin filter). `just setup-pi`
+installs all four; when the hooks surface was added later the check was not
+extended with it, which is why a missing `plugin-hooks` used to be invisible
+outside a `ls` of the extensions directory. It reads the `packages` array of `~/.pi/agent/settings.json`
 (or `$PI_CODING_AGENT_DIR/settings.json`), where an npm, git or local-path
 source counts, and the `npm/node_modules/` tree that `pi install` fills. It
 prints the install command for a package found in neither. The adapter is not a package (it is registered through `extensions`),
@@ -276,13 +281,59 @@ plugins:
 
 `scripts/set-adapter-plugins.sh` writes the key with jq, keeping every other
 key. `just setup-pi` with no names removes `plugins`, so an unscoped re-run
-indexes every plugin again. A project `.pi/skill-discovery.json` that sets its
-own `plugins` still overrides the global one. A name that is not a plugin
-directory exits 2 before anything is written. The subagent install is
-additive, so agents from an earlier, wider install stay in place until you
-delete them. A filtered index merges its embeddings into the shared cache
-instead of pruning it, so the next unfiltered session does not re-embed the
-other plugins.
+indexes every plugin again. A name that is not a plugin directory exits 2 before
+anything is written. The subagent install is additive, so agents from an
+earlier, wider install stay in place until you delete them. A filtered index
+merges its embeddings into the shared cache instead of pruning it, so the next
+unfiltered session does not re-embed the other plugins.
+
+Which plugins? [`PLUGIN-MAP.md`](PLUGIN-MAP.md) groups them by tier and domain;
+a repo-scoped set is usually 15–20 of them (this repo's examples: a
+reverse-engineering repo takes `reverse-engineering-plugin` + the host-language
+planners, not the k8s/terraform/frontend ones).
+
+#### Project scope
+
+`setup-pi` scopes the **global** config, which is the right default for a
+machine. For one repo, write its own config instead — the adapter reads the
+global file and then overrides it key by key from `<project>/.pi/skill-discovery.json`:
+
+```
+just pi-adapter-scope .pi/skill-discovery.json git-plugin macos-plugin  # set
+just pi-adapter-scope .pi/skill-discovery.json                          # delete the key (back to every plugin)
+PI_SKILL_DISCOVERY=.pi/skill-discovery.json just setup-pi git-plugin    # the same file, via setup-pi
+```
+
+`pi-adapter-scope` touches only the `plugins` key of the file you name, so it is
+safe against a config that already pins or customises other keys. The equivalent
+OpenCode knob is `OPENCODE_CONFIG=.opencode just setup-opencode` (§ project scope
+in [`opencode-export.md`](opencode-export.md)); pi's is the config path itself,
+which is why the recipe takes it as an argument.
+
+Any key can be set from the project file, not only `plugins` — including
+`repoRoot`, `endpoint` and `model`. Those three are **read without pi's project
+trust gate**: the adapter parses the file itself, so a cloned repository can
+point the index at another checkout or the embedder at another endpoint before
+you approve anything. Treat a `.pi/skill-discovery.json` you did not write the
+way you would treat a project-scope extension ([#3996](https://github.com/laurigates/claude-plugins/issues/3996)
+tracks gating or warning on exactly these three keys).
+
+Verify the result rather than the file:
+
+```
+just pi-adapter-status                      # this directory (wherever just was invoked)
+just pi-adapter-status . 'deploy the SD card'
+```
+
+It runs the binding's own `loadConfig` → `buildIndex` in one process — no pi
+session, no model call — and prints `KEY=value` lines: `CONFIG_GLOBAL`/
+`CONFIG_PROJECT` (which files were read), `SKILL_SCOPE`, `PLUGINS`, `MODE`
+(`hybrid`, or `bm25-only` when the embedder is unreachable), `INDEXED`,
+`MARKETPLACE`, `PROJECT_SKILLS` and the ranked `HIT[n]=` list for an optional
+query. Config and scan warnings go to stderr with the `skill-discovery:` prefix
+a live session uses, so a typo'd key shows up here too. A BM25-only index is
+reported, not failed: the exit status stays 0 for everything the adapter itself
+tolerates.
 
 ### 4. Run pi against the local model
 
@@ -522,4 +573,4 @@ which wrote its signal file under pi's session id.
 - [`opencode-export.md`](opencode-export.md) — the sibling harness: same adapter for skills, plus its own subagent/hook export
 - [`antigravity-export.md`](antigravity-export.md) § Parity with pi and OpenCode — the three harnesses side by side
 - [pi custom-provider docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/custom-provider.md) — upstream `models.json` schema
-- [pi-mcp-adapter](https://github.com/nicobailon/pi-mcp-adapter) and [pi-subagents](https://github.com/tintinweb/pi-subagents) — upstream READMEs for the two packages in § Extension triad
+- [pi-mcp-adapter](https://github.com/nicobailon/pi-mcp-adapter) and [pi-subagents](https://github.com/tintinweb/pi-subagents) — upstream READMEs for the two packages in § Extension surfaces
