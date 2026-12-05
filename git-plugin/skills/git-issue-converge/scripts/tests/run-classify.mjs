@@ -114,6 +114,11 @@ const refs = (n, repo = 'acme/app', from = 1) => Array.from({ length: n }, (_, i
       ? { items: issues.map((l) => item(l.split(' ')[0], 'parked')) }
       : { checks: [{ ref: 'acme/app#1', upheld: false, reason: 'unsure' }] })
   check('overturn without a corrected bucket → needs_person', r2.result.rows.find((x) => x.ref === 'acme/app#1').final_bucket === 'needs_person', r2.result.rows[0])
+  const r3 = await run({ repos: REPOS, issues }, (kind) =>
+    kind === 'classify'
+      ? { items: issues.map((l) => item(l.split(' ')[0], 'fixed_on_main')) }
+      : { checks: [{ ref: 'acme/app#1', upheld: false, corrected_bucket: 'parked', reason: 'unsure' }] })
+  check('overturn into another closing bucket → needs_person', r3.result.rows.find((x) => x.ref === 'acme/app#1').final_bucket === 'needs_person', r3.result.rows[0])
 }
 
 // 4. Chunks named in an issue file are read by the agent, not by the script.

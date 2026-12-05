@@ -278,8 +278,10 @@ CHUNKS.forEach((c, i) => {
       if (!k) row.verified = 'unverified'
       else if (k.upheld === true) Object.assign(row, { verified: 'upheld', check_reason: String(k.reason ?? '') })
       else {
-        const to = BUCKETS.includes(k.corrected_bucket) ? k.corrected_bucket : 'needs_person'
-        Object.assign(row, { verified: 'overturned', final_bucket: to, check_reason: String(k.reason ?? '') })
+        // A corrected bucket that is itself closing is the skeptic's guess, and nobody
+        // re-checks it: route it to a person rather than act on it.
+        const to = BUCKETS.includes(k.corrected_bucket) && !CLOSING.includes(k.corrected_bucket) ? k.corrected_bucket : 'needs_person'
+        Object.assign(row, { verified: 'overturned', final_bucket: to, check_reason: String(k.reason ?? ''), corrected_bucket: k.corrected_bucket ?? '' })
       }
     }
     rows.push(row)
