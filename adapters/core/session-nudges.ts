@@ -21,7 +21,6 @@ import { join } from "node:path";
 
 /** Paths relative to the marketplace checkout. */
 export const SPINUP_HOOK = ["session-plugin", "hooks", "session-spinup-nudge.sh"] as const;
-export const SURVEY_SCRIPT = ["session-plugin", "scripts", "session-survey.sh"] as const;
 
 /** The hooks' own timeouts in session-plugin/.claude-plugin/plugin.json (15 s, 10 s). */
 export const SPINUP_TIMEOUT_MS = 15_000;
@@ -35,17 +34,15 @@ export const WIND_DOWN_PATTERN =
 /** The hook's mid-flow guard (#3180): a next-step proposal in the assistant's last text. */
 export const MID_FLOW_PATTERN =
   /\b(next steps?|want me to|shall i|should i|would you like|which (option|one|way))\b/i;
-export const END_TASK_CUE =
-  " Also mention that a taskwarrior state-sync pass looks worth offering.";
 
 /** An end-of-session skill that owns the flow once it is running. */
 export const END_SKILL = /session-(wrap|end|distill|workflow-capture)/;
 /** A read of one of those skills' SKILL.md, the way a binding loads a skill search_skills returned. */
 export const END_SKILL_FILE = /session-(wrap|end|distill|workflow-capture)\/SKILL\.md$/;
 
-/** The Stop hook's `reason`, verbatim, with or without the taskwarrior cue. */
-export function endNudgeReason(taskCue: boolean): string {
-  return `The user is winding down the session. Briefly offer to run the session-plugin:session-end orchestrator — it surveys the session once, runs the reversible end-of-session passes (session-wrap loose-thread capture, session-distill durable learnings, updates to tasks the session touched, /feedback:session issues) and asks once at the end for outward-facing items such as journal entries or cross-repo PRs.${taskCue ? END_TASK_CUE : ""} Offer only — never run it without explicit user confirmation. If nothing follow-up-worthy surfaced this session, acknowledge the wind-down and end.`;
+/** The Stop hook's `reason`, verbatim. */
+export function endNudgeReason(): string {
+  return `The user is winding down the session. Briefly offer to run the session-plugin:session-end orchestrator — it surveys the session once, runs the reversible end-of-session passes (session-wrap loose-thread capture, session-distill durable learnings, updates to tasks the session touched, /feedback:session issues) and asks once at the end for outward-facing items such as journal entries or cross-repo PRs. Offer only — never run it without explicit user confirmation. If nothing follow-up-worthy surfaced this session, acknowledge the wind-down and end.`;
 }
 
 /**
@@ -90,47 +87,16 @@ async function execQuietly(
   }
 }
 
-function parseSummary(stdout: string): Map<string, string> {
-  const fields = new Map<string, string>();
-  for (const line of stdout.split("\n")) {
-    const eq = line.indexOf("=");
-    if (eq > 0 && !fields.has(line.slice(0, eq))) fields.set(line.slice(0, eq), line.slice(eq + 1));
-  }
-  return fields;
-}
-
-function positive(value: string | undefined): boolean {
-  return Number(value ?? "0") > 0;
-}
-
 /**
- * The end hook's "something to capture into" gate and its taskwarrior cue:
- * taskwarrior on PATH (then the survey decides the cue), else a distillable
- * surface (`.claude/rules/` or a justfile) at the repo root.
+ * The end hook's "something to capture into" gate: taskwarrior on PATH, else
+ * a distillable surface (`.claude/rules/` or a justfile) at the repo root.
+ * Like the hook, it does not query the task store (#2360 C8).
  */
-export async function probeCapture(
-  exec: NudgeExec,
-  cwd: string,
-  repoRoot: string,
-): Promise<{ surface: boolean; openTasks: boolean }> {
+export async function probeCapture(exec: NudgeExec, cwd: string): Promise<{ surface: boolean }> {
   const which = await execQuietly(exec, "bash", ["-c", "command -v task"], {
     timeout: END_TIMEOUT_MS,
   });
-  if (!(which instanceof Error) && which.code === 0) {
-    const survey = join(repoRoot, ...SURVEY_SCRIPT);
-    if (!existsSync(survey)) return { surface: true, openTasks: false };
-    const result = await execQuietly(exec, "bash", [survey, "--summary", "--project-dir", cwd], {
-      timeout: END_TIMEOUT_MS,
-      cwd,
-    });
-    const summary = parseSummary(result instanceof Error ? "" : result.stdout);
-    const openTasks =
-      positive(summary.get("OPEN_TASKS")) ||
-      positive(summary.get("RECENT_TASK_COUNT")) ||
-      // A low-confidence zero is an unqueried project, never a clean queue.
-      ((summary.get("TASK_SCOPE") ?? "") !== "none" && summary.get("PROJECT_CONFIDENCE") === "low");
-    return { surface: true, openTasks };
-  }
+  if (!(which instanceof Error) && which.code === 0) return { surface: true };
   const top = await execQuietly(exec, "git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
     timeout: END_TIMEOUT_MS,
   });
@@ -138,7 +104,7 @@ export async function probeCapture(
   const surface = [".claude/rules", "justfile", "Justfile"].some((name) =>
     existsSync(join(root, name)),
   );
-  return { surface, openTasks: false };
+  return { surface };
 }
 
 /**

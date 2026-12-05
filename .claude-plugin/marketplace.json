@@ -157,7 +157,7 @@
       "name": "blueprint-plugin",
       "source": "./blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.3",
+      "version": "3.52.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -202,7 +202,7 @@
       "name": "code-quality-plugin",
       "source": "./code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.31.0",
+      "version": "1.31.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -244,7 +244,7 @@
       "name": "comfyui-plugin",
       "source": "./comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.10",
+      "version": "1.15.12",
       "author": {
         "name": "Lauri Gates"
       },
@@ -305,7 +305,7 @@
       "name": "configure-plugin",
       "source": "./configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.46.3",
+      "version": "1.48.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -399,7 +399,7 @@
       "name": "feedback-plugin",
       "source": "./feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.19.2",
+      "version": "1.19.3",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -462,7 +462,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "2.78.3",
+      "version": "2.79.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -565,7 +565,7 @@
       "name": "hooks-plugin",
       "source": "./hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.23.2",
+      "version": "2.23.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -725,7 +725,7 @@
       "name": "migration-patterns-plugin",
       "source": "./migration-patterns-plugin",
       "description": "Safe database and system migration patterns - dual write, shadow mode, strangler fig",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -928,7 +928,7 @@
       "name": "session-plugin",
       "source": "./session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.21.1",
+      "version": "1.21.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1011,7 +1011,7 @@
       "name": "testing-plugin",
       "source": "./testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.27.2",
+      "version": "3.27.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1033,7 +1033,7 @@
       "name": "tools-plugin",
       "source": "./tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.17.1",
+      "version": "2.17.3",
       "author": {
         "name": "Lauri Gates"
       },

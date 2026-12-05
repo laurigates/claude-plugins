@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.15.12](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.11...comfyui-plugin-v1.15.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** emit the wrapped-or-unwrapped uv.lock jsonpath ([4697707](https://github.com/laurigates/claude-plugins/commit/46977079d6453fc13728d35e1ec0e1761cf38561))
+
+## [1.15.11](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.10...comfyui-plugin-v1.15.11) (2026-12-03)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** drop the Active-only listing claim from the hygiene test ([76ee66b](https://github.com/laurigates/claude-plugins/commit/76ee66baf1d5e98abc337c4718ae25cf813c660b)), closes [#3696](https://github.com/laurigates/claude-plugins/issues/3696)
+
 ## [1.15.10](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.9...comfyui-plugin-v1.15.10) (2026-11-26)
 
 

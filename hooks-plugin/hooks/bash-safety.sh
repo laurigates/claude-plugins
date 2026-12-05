@@ -254,21 +254,31 @@ fi
 # pass — issue #1587's "patterns matched inside quoted strings" false positive.
 # This is a reminder about index.lock races, not a security control, so stripping
 # quoted strings cannot create a dangerous bypass.
+#
+# A chain whose only index writers are `git add` passes (issue #3042, R1): `&&`
+# runs each add after the previous one exited and released index.lock, and the
+# blocked shape was over half of all git-chain blocks for weeks after the
+# message prescribed one `git add --`. Any other writer in the chain (commit,
+# rm, mv, reset) keeps the block. The writers are captured into a variable
+# rather than piped into `grep -q`, whose early exit could SIGPIPE the producer
+# and, under pipefail, read as "no other writer" (a fail-open).
 INDEX_MODIFYING='(add|commit|rm|mv|reset)'
-if grep -Eq "git\\s+${INDEX_MODIFYING}\\b.*&&.*git\\s+${INDEX_MODIFYING}\\b" <<<"$COMMAND_NO_STRINGS"; then
+INDEX_WRITERS=$(grep -Eo "git\\s+${INDEX_MODIFYING}\\b" <<<"$COMMAND_NO_STRINGS" || true)
+if grep -Eq "git\\s+${INDEX_MODIFYING}\\b.*&&.*git\\s+${INDEX_MODIFYING}\\b" <<<"$COMMAND_NO_STRINGS" &&
+    grep -Evq '[[:space:]]add$' <<<"$INDEX_WRITERS"; then
     block "REMINDER: Chaining git commands with '&&' can cause index.lock race conditions.
 The lock file from an index-modifying command (add, commit, rm, mv, reset) may not be
 released before the next command tries to acquire it.
-Instead of: git add A && git add B   (or: git add . && git commit -m 'msg')
+Instead of: git add A && git commit -m 'msg'   (or: git add A && git rm B)
 Use this sequence, one Bash tool call per step:
 1. git status --short            (confirm which paths are present and changed)
 2. git add -- A B C              (ONE git add for all the confirmed-present paths)
 3. git commit -m 'msg'           (a separate call, never chained to the add)
-Never repeat 'git add' in a chain: list every path in the single 'git add --' call.
 This avoids race conditions and is more reliable.
-This fires only when BOTH chained commands modify the index (add, commit, rm, mv,
-reset). Chaining one of those to a read-only git command — 'git add f && git
-status --short', 'git fetch && git switch -c b && git add f' — is allowed."
+This fires only when the chain holds two index writers (add, commit, rm, mv,
+reset) and at least one of them is not 'git add'. A chain of 'git add' calls
+alone ('git add A && git add B'), or one writer chained to a read-only git
+command ('git add f && git status --short'), is allowed."
 fi
 
 # Check for git reset --hard (destructive operation, usually unnecessary)

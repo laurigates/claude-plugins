@@ -74,19 +74,36 @@ done
 REPO_ARGS=()
 if [ -n "${GITHUB_REPOSITORY:-}" ]; then REPO_ARGS=(--repo "$GITHUB_REPOSITORY"); fi
 
-if ! ISSUES_JSON="$(gh issue list "${REPO_ARGS[@]}" --label "$LABEL" --state open \
-    --limit 100 --json number,title)"; then
-  echo "close-superseded-reports.sh: gh issue list failed for label '$LABEL'" >&2
-  exit 1
-fi
-if ! printf '%s' "${ISSUES_JSON:-[]}" | jq -e 'type == "array"' >/dev/null 2>&1; then
-  echo "close-superseded-reports.sh: gh issue list did not return a JSON array" >&2
-  exit 1
-fi
+# `gh issue list` can miss an issue created a moment earlier: the 2026-12-02
+# monthly audits filed their reports and this lookup, 0.6 s later, found none,
+# so every job ran red and last month's reports stayed open. In default mode a
+# missing current report is therefore re-queried with a growing delay before
+# it counts as missing. CLOSE_SUPERSEDED_ATTEMPTS / CLOSE_SUPERSEDED_DELAY
+# (seconds, multiplied by the attempt number) tune it; the test sets the delay to 0.
+ATTEMPTS="${CLOSE_SUPERSEDED_ATTEMPTS:-5}"
+DELAY="${CLOSE_SUPERSEDED_DELAY:-3}"
+attempt=1
+while :; do
+  if ! ISSUES_JSON="$(gh issue list "${REPO_ARGS[@]}" --label "$LABEL" --state open \
+      --limit 100 --json number,title)"; then
+    echo "close-superseded-reports.sh: gh issue list failed for label '$LABEL'" >&2
+    exit 1
+  fi
+  if ! printf '%s' "${ISSUES_JSON:-[]}" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    echo "close-superseded-reports.sh: gh issue list did not return a JSON array" >&2
+    exit 1
+  fi
 
-# The newest issue with the exact current title is the report that supersedes.
-CURRENT="$(printf '%s' "$ISSUES_JSON" | jq -r --arg c "$CURRENT_TITLE" \
-  '[.[] | select(.title == $c) | .number] | max // empty')"
+  # The newest issue with the exact current title is the report that supersedes.
+  CURRENT="$(printf '%s' "$ISSUES_JSON" | jq -r --arg c "$CURRENT_TITLE" \
+    '[.[] | select(.title == $c) | .number] | max // empty')"
+  if [ "$CLEAN" = true ] || [ -n "$CURRENT" ] || [ "$attempt" -ge "$ATTEMPTS" ]; then
+    break
+  fi
+  echo "close-superseded-reports.sh: '$CURRENT_TITLE' not listed yet (attempt $attempt/$ATTEMPTS); retrying" >&2
+  sleep $((DELAY * attempt))
+  attempt=$((attempt + 1))
+done
 EARLIER="$(printf '%s' "$ISSUES_JSON" | jq -r --arg p "$TITLE_PREFIX" --arg c "$CURRENT_TITLE" \
   '[.[] | select((.title // "") | startswith($p)) | select(.title != $c) | .number] | sort | .[] | tostring')"
 

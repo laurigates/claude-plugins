@@ -33,6 +33,9 @@
 #       "at least one asset declared" while --verify graded an undeclared key
 #       ERROR, so a pack with Icon and no Banner was "ready" per CI and
 #       "broken" per the audit (comfyui-image-browser sat in that gap).
+#   13. the emitted hygiene test's docstring does not claim the registry
+#       listing is Active-only (#3696): the listing returned a Flagged 0.1.33
+#       as latest_version for comfyui-gallery-loader on 2026-11-14 (#3675).
 #
 # Blocks 14-16 pin the two scaffold back-ports from issues #2186 / #2187 — the
 # generator-level half of defects that had only ever been fixed on deployed
@@ -229,6 +232,9 @@ else
         --desc "w" --variant gesture --dir "$WORK" >/dev/null 2>&1
     check "emitted pack ships tests/test_publish_hygiene.py" "yes" \
         "$([ -f "$PT/tests/test_publish_hygiene.py" ] && echo yes || echo no)"
+    # 13. No false listing claim in the docstring (#3696).
+    check "hygiene docstring makes no Active-only listing claim" "no" \
+        "$(grep -qi 'active-only' "$PT/tests/test_publish_hygiene.py" && echo yes || echo no)"
 
     git -C "$PT" init -b main >/dev/null 2>&1
     git -C "$PT" add -A >/dev/null 2>&1
@@ -520,6 +526,10 @@ check "  ...that targets a [[package]] entry, not the lockfile format version" "
     "$(grep -q 'package\[?(' <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 check "  ...and reads through the tagged AST (.name.value)" "yes" \
     "$(grep -q '@\.name\.value' <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
+# The plain `@.name` arm is the fallback for a release-please that stops wrapping
+# values; a `.value`-only filter would then match nothing without an error.
+check "  ...with the unwrapped @.name fallback arm" "yes" \
+    "$(grep -q "@\.name==='comfyui-fp-demo' || @\.name\.value==='comfyui-fp-demo'" <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 check "  ...naming this pack" "yes" \
     "$(grep -q "comfyui-fp-demo" <<<"$UVLOCK_JSONPATH" && echo yes || echo no)"
 
@@ -567,7 +577,7 @@ try:
 except ModuleNotFoundError:  # python < 3.11
     print("SKIP")
     sys.exit(0)
-name = re.search(r"@\.name\.value\s*==\s*'([^']+)'", sys.argv[2])
+name = re.search(r"@\.name\.value\s*={2,3}\s*'([^']+)'", sys.argv[2])
 if not name:
     print("UNPARSEABLE")
     sys.exit(0)

@@ -21,6 +21,8 @@
 #   G. usage errors exit 2 and make no API call
 #   H. pagination: a match on page 2 counts
 #   I. an issue created exactly at --since counts (inclusive bound)
+#   J. an issue the first lists miss (filed seconds earlier) counts on a retry;
+#      B's genuine miss is re-listed the full count first
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,6 +56,11 @@ cat > "$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_LOG"
 : > "$STUB_SENTINEL"
+# STUB_STALE_CALLS: answer that many calls with an empty list first, the way a
+# label-filtered list issued right after `gh issue create` can miss the issue.
+if [ "$(grep -c '' "$STUB_LOG")" -le "${STUB_STALE_CALLS:-0}" ]; then
+  exit 0
+fi
 if [ -n "${STUB_FAIL:-}" ]; then
   echo "HTTP 401: Bad credentials (https://api.github.com/)" >&2
   exit 1
@@ -92,8 +99,8 @@ run() { # run <pages> <args...>
   local pages="$1"; shift
   : > "$work/gh.log"; rm -f "$work/sentinel"
   OUT=$(PATH="$work/bin:$PATH" STUB_LOG="$work/gh.log" STUB_SENTINEL="$work/sentinel" \
-        STUB_PAGES="$pages" STUB_FAIL="${STUB_FAIL:-}" \
-        bash "$helper" "$@" 2>&1)
+        STUB_PAGES="$pages" STUB_FAIL="${STUB_FAIL:-}" STUB_STALE_CALLS="${STUB_STALE_CALLS:-0}" \
+        ASSERT_ISSUE_FILED_DELAY=0 bash "$helper" "$@" 2>&1)
   RC=$?
   LOG=$(cat "$work/gh.log")
 }
@@ -123,6 +130,7 @@ assert "B: STATUS=ERROR" "$(has_line "$OUT" 'STATUS=ERROR')"
 assert "B: TYPE=deliverable_missing" "$(has "$OUT" 'TYPE=deliverable_missing')"
 assert "B: REASON= names the cause" "$(grep -qE '^REASON=deliverable_missing: .+' <<<"$OUT" && echo true || echo false)"
 assert "B: ISSUE_COUNT=1" "$(has_line "$OUT" 'ISSUE_COUNT=1')"
+assert "B: re-listed 5 times before failing" "$([ "$(grep -c '' <<<"$LOG")" -eq 5 ] && echo true || echo false)"
 
 echo "=== TEST C: last month's report does not satisfy this run ==="
 C=$(page c.json "[
@@ -191,6 +199,12 @@ I=$(page i.json "[
 ]")
 run "$I" "${ARGS[@]}"
 assert "I: exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
+
+echo "=== TEST J: the first lists miss an issue filed seconds earlier ==="
+STUB_STALE_CALLS=2 run "$A" "${ARGS[@]}"
+assert "J: exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
+assert "J: listed three times" "$([ "$(grep -c '' <<<"$LOG")" -eq 3 ] && echo true || echo false)"
+assert "J: names the filed issue" "$(has_line "$OUT" 'FILED_ISSUES=3001')"
 
 echo ""
 echo "Passed: $pass_count  Failed: $fail_count"

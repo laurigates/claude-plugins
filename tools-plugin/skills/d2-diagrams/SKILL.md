@@ -3,9 +3,8 @@ name: d2-diagrams
 description: Generate diagrams from text using D2 with automatic layouts and themes. Use when creating architecture diagrams, flowcharts, decision trees, sequence flows, or ERDs.
 user-invocable: false
 allowed-tools: Bash(d2 *), Read, Write, Grep, Glob, TodoWrite
-model: sonnet
 created: 2025-12-26
-modified: 2026-08-15
+modified: 2026-12-03
 reviewed: 2026-07-18
 ---
 

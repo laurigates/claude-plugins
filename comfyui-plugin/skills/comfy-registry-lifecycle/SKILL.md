@@ -1,6 +1,6 @@
 ---
 created: 2026-07-07
-modified: 2026-11-16
+modified: 2026-12-04
 reviewed: 2026-07-07
 name: comfy-registry-lifecycle
 description: >-

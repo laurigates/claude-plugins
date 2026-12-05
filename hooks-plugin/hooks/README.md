@@ -29,7 +29,7 @@ that hook's Read/Edit/Write advice (#2788). It is pure regex, never consults
 | Pattern | Reminder |
 |---------|----------|
 | `git add -A` / `git add .` | Stage specific files by name instead of broad staging |
-| `git X && git Y` where **both** X and Y modify the index (`add`, `commit`, `rm`, `mv`, `reset`) | Run `git status --short`, then ONE `git add -- A B C` of the confirmed-present paths, then `git commit` as a separate Bash call (avoids index.lock race condition; never chain `git add A && git add B` — #3042). Chaining one index writer to a read-only git command — `git add f && git status --short` — is allowed |
+| `git X && git Y` where **both** X and Y modify the index (`add`, `commit`, `rm`, `mv`, `reset`) and at least one is not `git add` | Run `git status --short`, then ONE `git add -- A B C` of the confirmed-present paths, then `git commit` as a separate Bash call (avoids index.lock race condition). A chain made only of `git add` calls (`git add A && git add B`) is allowed, because `&&` runs each add after the previous one released the lock (#3042). Chaining one index writer to a read-only git command — `git add f && git status --short` — is allowed |
 | `git reset --hard` | Use safer alternatives; if truly needed, ask user to run manually |
 | `git push -u origin main:feat/x` from `main` | Push without `-u` (#1600) |
 | `curl`/`wget` piped to a shell | Download, review, then execute (#3178, #3186) |
@@ -584,7 +584,7 @@ all-zero findings report never reads as an argument against its own block.
 | `rm -r`/`-rf`/`-fr`/`--recursive` on a repo **root** with no remote (tier 1a) | **Blocked** (exit 2) |
 | Same, on a repo whose remote has never been pushed to — no `refs/remotes` (tier 1b) | **Blocked** (exit 2) |
 | Same, on a plain directory that *holds* repos (scanned to depth 3, capped at 20 hits) | **Blocked** per offending repo |
-| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2) | `permissionDecision: "ask"` — **opt-in**, off by default |
+| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2); unpushed counts commits on HEAD or any local branch that no remote-tracking ref reaches, including branches whose upstream is gone (#3801) | `permissionDecision: "ask"` — **opt-in**, off by default. By default such a repo passes once any `refs/remotes` entry exists |
 
 The operand must be a repo **root**: the hook compares
 `git rev-parse --absolute-git-dir` against `<dir>/.git` (or `<dir>` for a bare

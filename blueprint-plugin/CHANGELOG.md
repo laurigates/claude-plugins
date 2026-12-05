@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.52.5](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.4...blueprint-plugin-v3.52.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* **session-plugin:** stop the end nudge advertising the per-task loop ([d0d0068](https://github.com/laurigates/claude-plugins/commit/d0d0068899f7fcb2d5b145c22eacd78db3940e04)), closes [#2360](https://github.com/laurigates/claude-plugins/issues/2360)
+
+## [3.52.4](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.3...blueprint-plugin-v3.52.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [3.52.3](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.2...blueprint-plugin-v3.52.3) (2026-11-29)
 
 

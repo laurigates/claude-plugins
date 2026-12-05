@@ -183,6 +183,21 @@ out_l3="$(bash "$check" --project-dir "$l3")"
 assert_has "a placeholder server, a manual start line and a prose mention pass" "$out_l3" "^STATUS=OK$"
 assert_has "the outside-configure-plugin skill doc is counted" "$out_l3" "^MCP_DOCS_SCANNED=1$"
 
+# --- TEST M: the policy's pal entry injects provider keys through fnox (#3797)
+# A `${VAR}` env value expands only a variable Claude Code itself exports; a
+# workstation that keeps API tokens in the OS keychain exports none, so pal got
+# the literal text. The entry launches through `fnox exec --only … --replace`
+# when fnox is on PATH and falls back to a plain launch, which inherits an
+# exported key in CI.
+pal_env_refs="$(jq -r '[.mcpServers.pal.env // {} | to_entries[] | select(.value | test("\\$\\{")) | .key] | join(",")' "$real_policy")"
+assert_has "the policy's pal env carries no \${VAR} secret reference (found: ${pal_env_refs:-none})" "${pal_env_refs:-none}" "^none$"
+pal_launch="$(jq -r '[.mcpServers.pal.command] + (.mcpServers.pal.args // []) | join(" ")' "$real_policy")"
+assert_has "the policy's pal launches through fnox exec --only with the provider keys" "$pal_launch" "fnox exec --only GEMINI_API_KEY,OPENAI_API_KEY --replace -- uvx palaver-mcp-server@latest"
+assert_has "the policy's pal falls back to a plain launch without fnox" "$pal_launch" "fi; exec uvx palaver-mcp-server@latest"
+# Check 6 must still find pal's package inside the shell-wrapped args: the git+
+# registration in TEST L2 is flagged only if it does.
+assert_has "check 6 still flags a git+ palaver-mcp-server registration under the wrapped policy" "$out_l2" "registers palaver-mcp-server from a git+ source"
+
 echo ""
 echo "RESULTS: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

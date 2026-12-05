@@ -1593,10 +1593,9 @@ TEST_PUBLISH_HYGIENE = r'''"""Registry-tarball hygiene guard.
 
 The Comfy Registry security scan flags a node version on ANY finding —
 even info severity (see Comfy-Org/registry-backend#180,
-Comfy-Org/ComfyUI-Manager#2927). A Flagged version still installs but drops
-out of the registry's Active-only listing; a Banned one is skipped by
-installs (laurigates/comfyui-image-browser#111). Every shipped file is scan
-surface.
+Comfy-Org/ComfyUI-Manager#2927). A Flagged version still installs and is
+marked for review; a Banned one is skipped by installs
+(laurigates/comfyui-image-browser#111). Every shipped file is scan surface.
 
 comfy-cli builds node.zip as: git-tracked files - .comfyignore matches,
 with [tool.comfy] includes force-kept (see comfy_cli/file_utils.py
@@ -2141,9 +2140,11 @@ RENOVATE_JSON = """\
 # the lock's self-version silently trails `pyproject.toml` on EVERY release
 # (observed on comfyui-filename-prefix at v0.1.1 and v0.1.2; issue #2187).
 #
-# The jsonpath shape is the one documented in `comfy-registry-lifecycle` and
-# already deployed across the fleet — keep it identical, a second form here
-# would make every new pack drift from the packs the skill describes.
+# The jsonpath shape is the one documented in `git-plugin:release-please-configuration`
+# (references/uv-lock.md) and `comfy-registry-lifecycle`. Packs generated before
+# 2026-12 carry the `.name.value`-only form, which still works; the `@.name ===`
+# arm added since keeps the filter matching if release-please stops wrapping
+# values, where a `.value`-only filter would silently match nothing.
 #
 # Two wrong-looking-but-plausible variants, both verified against the real
 # comfyui-filename-prefix lock with release-please 17.11.1's GenericToml:
@@ -2152,8 +2153,8 @@ RENOVATE_JSON = """\
 #      FORMAT revision, not the package version — never target it.
 #   `$.package[?(@.name=="<pack>")].version` -> SILENT no-op ("No entries
 #      modified"): release-please's TaggedTOMLParser wraps every scalar as
-#      {start,end,value}, so `@.name` is an object, never a string. Hence
-#      `.name.value`.
+#      {start,end,value}, so `@.name` alone is an object, never a string.
+#      Hence the `.name.value` arm.
 # The working form rewrites exactly one line by byte offset (replaceTomlValue),
 # so comments and formatting elsewhere in the lock stay byte-identical.
 #
@@ -2174,7 +2175,7 @@ RP_CONFIG = """\
         {
           "type": "toml",
           "path": "uv.lock",
-          "jsonpath": "$.package[?(@.name.value=='@@NAME@@')].version"
+          "jsonpath": "$.package[?(@.name==='@@NAME@@' || @.name.value==='@@NAME@@')].version"
         }
       ]
     }
@@ -3461,7 +3462,8 @@ def _uvlock_updater_finding(target: Path) -> tuple[str, str, str, str]:
             key,
             "mistargeted",
             "the uv.lock updater's jsonpath does not select a [[package]] "
-            "entry — use $.package[?(@.name.value=='<pack>')].version (#2187)",
+            "entry — use $.package[?(@.name==='<pack>' || @.name.value==='<pack>')]"
+            ".version (#2187)",
         )
     return ("OK", key, "wired", "release-please keeps uv.lock's version in step")
 

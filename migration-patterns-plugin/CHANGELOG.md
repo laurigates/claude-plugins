@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.1...migration-patterns-plugin-v1.7.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **skills:** unpin model-loaded sonnet skills, set effort on the rest ([dd535dc](https://github.com/laurigates/claude-plugins/commit/dd535dc43d4bf07572e8a0756b6d1585f9b133fd)), closes [#3957](https://github.com/laurigates/claude-plugins/issues/3957)
+
 ## [1.7.1](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.0...migration-patterns-plugin-v1.7.1) (2026-11-16)
 
 

@@ -212,7 +212,7 @@ recommended order instead: create a draft, attach the assets, then publish.
 | Project type | release-type | Updates |
 |--------------|--------------|---------|
 | Node.js frontend/backend | `node` (+ `node-workspace` plugin) | `package.json` version field |
-| Python service | `python` | `pyproject.toml` version field, `__version__` in code |
+| Python service | `python` | `pyproject.toml` version field, `__version__` in code; `uv.lock` via a `toml` extra-file (`git-plugin:release-please-configuration`) |
 | Infrastructure (Helm) | `helm` | `Chart.yaml` version field |
 | Multi-package repo | per-package `component` + root `include-component-in-tag: true` | See `git-plugin:release-please-configuration` for the full monorepo strategy |
 

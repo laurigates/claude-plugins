@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.48.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.1...configure-plugin-v1.48.0) (2026-12-04)
+
+
+### Features
+
+* **configure-plugin:** check and fix the uv.lock updater in configure-release-please ([7998c85](https://github.com/laurigates/claude-plugins/commit/7998c85b2f9fe4bbd010785af59cf2d0e9c2f9b6))
+
+## [1.47.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.0...configure-plugin-v1.47.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **configure-plugin:** standards version mismatch warning, cache-busting types and fan-out gate ([#3971](https://github.com/laurigates/claude-plugins/issues/3971)) ([5898fcd](https://github.com/laurigates/claude-plugins/commit/5898fcd79ee96d37e19fba8ee0fe90cf225d729d))
+
+## [1.47.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.3...configure-plugin-v1.47.0) (2026-12-03)
+
+
+### Features
+
+* **configure-plugin:** launch the policy pal entry through fnox instead of ${VAR} keys ([b6c0298](https://github.com/laurigates/claude-plugins/commit/b6c0298a82511a29f9881ab5d923ddc6841b7003)), closes [#3797](https://github.com/laurigates/claude-plugins/issues/3797)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct four detector and loader false results seen on a Django repo ([f97f0c9](https://github.com/laurigates/claude-plugins/commit/f97f0c9b2775220e7d56ec6abad227c8347b1093)), closes [#3873](https://github.com/laurigates/claude-plugins/issues/3873)
+
 ## [1.46.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.46.2...configure-plugin-v1.46.3) (2026-12-02)
 
 

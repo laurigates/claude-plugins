@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2025-12-16
 name: imagemagick-conversion
 description: "ImageMagick image manipulation: format conversion, resizing, batch processing, quality. Use when converting, resizing, batch-processing, or generating thumbnails."

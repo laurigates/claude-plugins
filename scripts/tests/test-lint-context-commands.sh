@@ -30,6 +30,11 @@
 #      or a later -path that contains '/') are NOT flagged
 #   L. no SKILL.md anywhere carries the slash-in--name shape — pins the
 #      health-plugins and project-skill-scripts fix so a revert is caught
+#   O. a Context `k6 version` / `k6 --version` probe is reported ERROR under
+#      rule `optional-tool-probe-in-context` (#3873 — "command not found"
+#      aborts the skill on every machine without k6)
+#   P. no SKILL.md anywhere carries that probe — pins the configure-load-tests
+#      fix so a revert is caught
 #
 # The linter greps relative to its cwd, so each fixture is exercised by running
 # it from a throwaway directory containing only that fixture.
@@ -66,7 +71,8 @@ mkdir -p "$workdir/which-ctx/skills/probe" \
          "$workdir/name-slash/skills/probe" \
          "$workdir/name-noslash/skills/probe" \
          "$workdir/home-ctx/skills/probe" \
-         "$workdir/home-body/skills/probe"
+         "$workdir/home-body/skills/probe" \
+         "$workdir/optional-tool/skills/probe"
 
 # A fixture: the #2145 shape, verbatim.
 cat > "$workdir/which-ctx/skills/probe/SKILL.md" <<'EOF'
@@ -171,6 +177,18 @@ name: probe
 EOF
 
 # M fixture: a Context command on a home-directory path (both spellings).
+# O fixture: the #3873 shape — an optional binary probed in Context aborts
+# the skill when the binary is absent ("command not found").
+cat > "$workdir/optional-tool/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- k6 binary: !`k6 version`
+- k6 again: !`k6 --version`
+EOF
+
 cat > "$workdir/home-ctx/skills/probe/SKILL.md" <<'EOF'
 ---
 name: probe
@@ -286,6 +304,20 @@ assert "M: Context ~/ and \$HOME/ commands are ERROR [home-dir-in-context] (foun
 n_out="$(run_lint home-body)"
 grep -q 'All context commands OK' <<<"$n_out" && n_ok=true || n_ok=false
 assert "N: \$HOME/ and ~/ outside a Context command are NOT flagged (#3854)" "$n_ok"
+
+# O. an optional binary's version probe in Context -> ERROR
+#    [optional-tool-probe-in-context] on both lines (#3873)
+o_out="$(run_lint optional-tool)"
+o_rc="$(lint_rc optional-tool)"
+o_hits="$(grep -c 'ERROR \[optional-tool-probe-in-context\]' <<<"$o_out" || true)"
+[ "$o_hits" -eq 2 ] && [ "$o_rc" -eq 1 ] && o_ok=true || o_ok=false
+assert "O: Context k6 version probes are ERROR [optional-tool-probe-in-context] (#3873; found $o_hits)" "$o_ok"
+
+# P. no SKILL.md anywhere probes an optional binary in Context (pins the
+#    configure-load-tests fix, #3873)
+p_hits="$(grep -c '\[optional-tool-probe-in-context\]' <<<"$e_out" || true)"
+[ "$p_hits" -eq 0 ] && p_ok=true || p_ok=false
+assert "P: no Context command in any SKILL.md probes an optional binary (found $p_hits)" "$p_ok"
 
 echo "----"
 echo "PASS=$pass_count FAIL=$fail_count"

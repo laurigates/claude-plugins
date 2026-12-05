@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-08-26
+modified: 2026-12-03
 reviewed: 2026-04-25
 name: rg-code-search
 description: "ripgrep (rg) fast code search: smart defaults, regex, file filtering. Use when searching for text patterns, code snippets, or doing multi-file analysis."

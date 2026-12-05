@@ -55,6 +55,13 @@ jobs:
       # step (below) between the guard and the issue creation, so the composite
       # is invoked twice — here for the label + duplicate guard, and again at the
       # end to file the issue.
+      #
+      # Supersede mode: only a report titled with today's date blocks the run.
+      # Before it, an open report blocked every later one, and #2852
+      # (2026-09-28) kept the audit skipping for over two months. The audit
+      # re-detects every divergence, so the new report carries forward whatever
+      # is still open, and the full call below closes the earlier report once the
+      # new one is filed, or on a clean sweep (docs/issue-lifecycle.md).
       - name: Ensure label and check for existing open issue
         id: check_issue
         uses: laurigates/.github/.github/actions/script-to-issue@main
@@ -62,7 +69,9 @@ jobs:
           label: drift:fleet
           color: b60205
           description: Drift between the ComfyUI pack fleet and its scaffold
+          title: 'Fleet drift: ComfyUI packs vs the scaffold template ({date})'
           title-prefix: 'Fleet drift:'
+          supersede: 'true'
 
       - name: Clone the pack fleet
         if: steps.check_issue.outputs.exists == 'false'
@@ -149,6 +158,7 @@ jobs:
           title-prefix: 'Fleet drift:'
           script: cat "${RUNNER_TEMP}/audit-body.md"
           title: 'Fleet drift: ComfyUI packs vs the scaffold template ({date})'
+          supersede: 'true'
           extra-labels: comfyui-plugin,maintenance
           assignee: laurigates
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
@@ -156,5 +166,5 @@ jobs:
             ## Processing
 
             - **Processed by:** Lauri.
-            - **Completed means:** every listed divergence has been fixed in the pack or the scaffold, or accepted as intended.
-            - **Closes:** by hand once processed. The weekly audit files no new report while this one is open. See `docs/issue-lifecycle.md`.
+            - **Completed means:** every listed divergence has been fixed in the pack or the scaffold, or accepted as intended, or the report is superseded by next week's.
+            - **Closes:** automatically when next week's report opens. That report re-detects and carries forward whatever is still open, and a run that finds nothing closes this one too. See `docs/issue-lifecycle.md`.

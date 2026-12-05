@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-04
 reviewed: 2026-06-24
 description: "release-please workflow file, manifest, and config for a single-package repo — setup and compliance audit. Use when adding release-please or upgrading release-please-action."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(curl *), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -85,6 +85,12 @@ Determine appropriate release-type from detected package files:
 - Valid release-type for project
 - changelog-sections includes `feat` and `fix`
 - Appropriate plugins (e.g., `node-workspace` for Node projects)
+- `python` with a committed `uv.lock`: a `toml` extra-file on `uv.lock` that
+  selects the project's own `[[package]]` entry. Without it every release PR
+  fails `uv sync --locked` / `uv lock --check`. A `release-lock.yml` (or any
+  workflow that runs `uv lock` on the release branch and pushes) is a WARN:
+  replace it with the extra-file. Entry shape and why:
+  `git-plugin:release-please-configuration` (`references/uv-lock.md`)
 
 **Manifest file checks**:
 - Valid JSON structure
@@ -112,6 +118,10 @@ For the report format, see [REFERENCE.md](REFERENCE.md).
 5. **Wrong token**: Use the GitHub App-token pattern (preferred) or
    `MY_RELEASE_PLEASE_TOKEN` — never `GITHUB_TOKEN`. A workflow already on
    `create-github-app-token` is compliant; leave it as-is.
+6. **`uv.lock` not bumped**: add to the root package's `extra-files`, with
+   `<name>` from `pyproject.toml`'s `[project]` table:
+   `{"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name==='<name>' || @.name.value==='<name>')].version"}`.
+   Delete a relock workflow it replaces, and update CI comments that named it.
 
 For both token templates (App-token preferred, PAT legacy), see [REFERENCE.md](REFERENCE.md).
 

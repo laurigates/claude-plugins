@@ -60,7 +60,7 @@ user-local by convention (`agent-patterns-plugin:plugin-settings`).
 | Hook | Event | Behavior |
 |---|---|---|
 | `session-spinup-nudge.sh` | SessionStart (startup/resume) | Injects a one-time context note when open threads exist (dirty tree, unpushed commits, open tasks for the cwd project, assigned GitHub issues). Names the scope the task count actually came from, so a remote-resolved or all-projects-fallback count is not passed off as `project:<basename>`. Informational only — never blocks |
-| `session-end-nudge.sh` | Stop | Offers `session-plugin:session-end` at most once per session when the user's own messages carry a wind-down phrase. Collapses the former separate wrap + distill nudges (design D4). When taskwarrior is on PATH and the project has open/active tasks, the offer also mentions a taskwarrior state-sync pass |
+| `session-end-nudge.sh` | Stop | Offers `session-plugin:session-end` at most once per session when the user's own messages carry a wind-down phrase. Collapses the former separate wrap + distill nudges (design D4). Taskwarrior on PATH counts as something to capture into; the hook does not query the task store, and the offer already names updating the tasks the session touched (#2360) |
 | `session-ledger.sh` | Stop, SessionEnd | Records each session with 3+ genuine user turns in a ledger until an end-of-session skill appears in its transcript, so closing a session without `session-end` leaves a resumable record. Prints nothing; see [Unfinished-session ledger](#unfinished-session-ledger) |
 
 The Stop nudge is deliberately conservative:

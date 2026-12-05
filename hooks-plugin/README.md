@@ -185,7 +185,7 @@ A PreToolUse hook that blocks access to sensitive files and prevents credential 
 | Cloud credentials | `.aws/credentials`, `.config/gcloud/`, `.kube/config`, `.docker/config.json` |
 | Credential files | `credentials.json`, `secrets.json`, `.api_tokens` (e.g. `~/.api_tokens`), `*.keystore`, `*.key` |
 | Bash reader verbs | `cat`/`head`/`tail`/`less`/`more`/editors (any argument mentioning a protected path), plus `sed`/`awk`/`grep`/`cut`/`perl`/`rg` when the protected path is a standalone file argument — a protected name inside a quoted search pattern or sed script passes. `source`/`.` of a token file is allowed (it loads, not prints). A protected path that is only an output-redirect target is a write and passes (`cat > .env`, `… \| ssh host 'cat > /srv/app/.env'`); one read anywhere in the command (`cat .env > /tmp/x`, `ssh host 'cat /srv/app/.env'`, the read-write redirect `cat <>.env`, a substitution such as `cat >/tmp/a$(cat .env)`) still blocks (#3594) |
-| Env var exposure | Commands that echo `$API_KEY`, `$SECRET`, `$TOKEN`, `$PASSWORD`; the verb (`echo`/`printf`/`cat`/`env`/`printenv`/`export`) must be a command word, so `source .env && tool --token=$X_TOKEN` and `dotenv run -- …` pass; the reference must sit in that verb's own command (the match ends at `\|`, `;`, `&&`, `&` plus whitespace, or a newline; not at a redirect's `&` or a URL's `&key=`), so `echo x; tool -P "$X_PASSWORD"` passes (#3928) |
+| Env var exposure | Commands that echo `$API_KEY`, `$SECRET`, `$TOKEN`, `$PASSWORD`; the verb (`echo`/`printf`/`cat`/`env`/`printenv`/`export`) must be a command word, so `source .env && tool --token=$X_TOKEN` and `dotenv run -- …` pass; the reference must sit in that verb's own command (the match ends at `\|`, `;`, `&&`, `&` plus whitespace, or a newline; not at a redirect's `&` or a URL's `&key=`), so `echo x; tool -P "$X_PASSWORD"` passes (#3928); a separator inside a double-quoted argument does not end the match, so `echo "a; $API_TOKEN"` blocks (#3939) |
 | Full env dump | Bare `printenv` or `env` commands |
 
 The Bash checks match their patterns against the raw command, then — when `ast-grep` is installed — lift a block whose every matching verb sits in text no shell runs: a quoted argument or heredoc body of `git commit` / `gh issue|pr <create|comment|edit|review|close|reopen|merge>`, a `$(cat <<'EOF' … EOF)` body feeding one, or a comment. So `git commit -m "docs: never cat .env in CI"` passes, while `$(cat .env)` or backticks inside that text, any other program's text (`echo 'cat .env' | bash`, `bash -c`, `ssh`, `eval`), a command that rebinds `git`/`gh` (a function, `alias`, `trap`, `PATH=`), an allowlisted command that itself names a protected file (`--body-file .env`, `--template .env`), and double-quoted or unquoted-heredoc text that expands a secret variable (`"$API_TOKEN"`) still block. Backslash-newline continuations are joined before matching, so `cat \`⏎`.env` is one read. Without `ast-grep`, or on a parse error, the regex verdict stands (#2737).
@@ -466,15 +466,21 @@ the hook never sees, so the hook reads the list from the invocation and checks
 every PR before the script runs: `merge-chain.sh --repo OWNER/REPO --prs
 219,220 …` is checked like `gh pr merge 219 -R OWNER/REPO && gh pr merge 220 -R
 OWNER/REPO`, and one disallowed author denies the whole command, naming that
-PR. It is recognised as `merge-chain.sh …`, `./…/merge-chain.sh …`, a quoted
-path built from `${CLAUDE_PLUGIN_ROOT}` or `$HOME`, an unquoted `$HOME/…`,
-`${HOME}/…` or `~/…` path, `bash|sh|zsh <path>/merge-chain.sh
+PR. It is recognised as `merge-chain.sh …`, `./…/merge-chain.sh …`, a `$HOME/…`,
+`${HOME}/…`, `"$HOME/…"` or `~/…` path, the quoted plugin paths described
+below, `bash|sh|zsh <path>/merge-chain.sh
 …`, `source …`, behind a wrapper, or inside `bash -c '…'`; a mention in prose, a
 quoted argument or a quoted heredoc body that no shell or pipe reads is not an
-invocation. An unquoted `$HOME` is expanded to your `HOME` and judged as that
+invocation. `$HOME` (quoted or not) is expanded to your `HOME` and judged as that
 literal path, only when `HOME` is absolute with no blank, glob or quote
-character and the command does not assign or read into `HOME`; no other
-unquoted variable is expanded (#3533). The arguments are read
+character and the command does not assign or read into `HOME` (#3533). Of the
+other variables, only two quoted paths resolve, to git-plugin's script in the
+plugin cache: `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` and
+`"${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh"` (or
+the `$VAR` spellings), and only while the command names neither variable other
+than as that read (an assignment, an export or a bare mention, which fails closed). Any other variable or substitution in the path, quoted or
+not, is denied, as is either plugin variable followed by any other suffix
+(#3882). The arguments are read
 as the script reads them: separate words, `--prs` comma-separated with spaces
 dropped and a leading `#` allowed. Denied as unverifiable: no `--repo` or
 `--prs`, a non-integer entry, a variable or command substitution in `--prs` or
@@ -482,8 +488,8 @@ dropped and a leading `#` allowed. Denied as unverifiable: no `--repo` or
 `$S/merge-chain.sh` for example, apart from the `$HOME` expansion in this paragraph), an
 argument the script does not accept (`--repo=x` included), xargs, and a script
 path that is a variable or glob given a `--prs` list. Each such refusal names
-the accepted form: the path spelled as an absolute path, `~/…` or `$HOME/…`
-(the installed copy is
+the accepted form: the path spelled as an absolute path, `~/…`, `$HOME/…` or
+`"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` (the installed copy is
 `~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh`)
 with literal `--repo`/`--prs`/`--review-ts` values. `-h`/`--help` is allowed.
 Each listed PR costs one `gh pr view`, run sequentially inside the hook's 20 s
