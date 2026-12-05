@@ -204,7 +204,13 @@ def main(argv: list[str]) -> int:
 
     root = repo_root(args.repo)
     raw = args.pattern.encode()
-    pattern = re.compile(raw if args.regex else re.escape(raw))
+    try:
+        pattern = re.compile(raw if args.regex else re.escape(raw))
+    except re.error as exc:
+        # A typo in --regex is a usage error, not a crash: emit the same one
+        # block the non-repo path does so a caller still parses it.
+        emit_error(root, args.pattern, "invalid_pattern", f"not a valid regex: {exc}")
+        return 1
     shas = unreachable_blobs(root)
     scanned, matches, truncated = scan(root, shas, pattern, args.max)
 

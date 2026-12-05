@@ -225,6 +225,20 @@ echo "=== K: a missing pattern exits 2 ==="
 python3 "$sut" --repo "$repo" >/dev/null 2>&1
 assert_eq "K: exit status" "2" "$?"
 
+# --- L. a bad -E pattern is an ERROR block, not a traceback ----------------
+# A typo'd regex used to escape main() as a Python traceback, which breaks the
+# structured-output contract this script otherwise keeps on every other path.
+echo "=== L: an invalid regex is a reported error ==="
+scan --repo "$repo" -E '('
+assert_eq "L: exit status" "1" "$rc"
+assert_eq "L: STATUS" "ERROR" "$(field "$out" STATUS)"
+assert_eq "L: ISSUE_COUNT" "1" "$(field "$out" ISSUE_COUNT)"
+grep -q '^REASON=invalid_pattern: ' <<<"$out" ||
+    fail "L: REASON does not name the failure"
+pass "L: REASON names the failure"
+assert_contract "L" "$out"
+
+
 echo ""
 echo "PASS: all lost_blobs.py cases"
 exit 0

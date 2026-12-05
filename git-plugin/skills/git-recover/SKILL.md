@@ -64,15 +64,20 @@ PATTERN=the paragraph that vanished
 MODE=literal
 BLOBS_UNREACHABLE=7231
 BLOBS_SCANNED=7231
-MAX=5000
+MAX=10000
 TRUNCATED=false
 MATCH_COUNT=2
 MATCH blob=1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d size=8523 lines=98
   13:the paragraph that vanished, with its surrounding line
+MATCH blob=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c size=310 lines=8
+  2:the paragraph that vanished
 STATUS=OK
 ISSUE_COUNT=0
 === END LOST BLOB SEARCH ===
 ```
+
+`BLOBS_SCANNED` stops at `MAX`, so a scan that hits the cap shows
+`BLOBS_SCANNED=MAX` and `TRUNCATED=true`.
 
 Read the block, not the exit code:
 
