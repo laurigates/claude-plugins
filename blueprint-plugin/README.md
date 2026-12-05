@@ -337,8 +337,9 @@ The sweep and the write-time hook call one engine,
 derives each entry's path, status, title, `relates_to` and `github_issues` from
 frontmatter and keeps keys frontmatter does not carry (`implements`); takes
 `created` from frontmatter or the existing entry, never the clock; prunes an
-entry whose path exists but no longer carries its id, and never one whose path
-is missing; rebuilds the `github_issues` reverse index; and raises
+entry whose path exists but whose frontmatter no longer carries its id, never
+one whose file has no frontmatter at all (an id kept as a `**ID:**` body line,
+or only in the registry; #3951), and never one whose path is missing; rebuilds the `github_issues` reverse index; and raises
 `last_prd`/`last_prp`/`last_trp` without ever lowering them. It writes only
 when `id_registry` differs, under an `mkdir` lock, through a per-PID temp file.
 `--registry-reconcile --check` writes nothing and exits 1 when the committed

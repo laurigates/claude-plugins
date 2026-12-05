@@ -45,6 +45,8 @@
 #   Q. the rewrites the former tolerance accepted (pointer words swapped for
 #      an anchor or file link, nothing else changed) are ERROR
 #   R. a pointer dropped with no link in its place is ERROR
+#   S. the splitter prompt says to move text verbatim and asks for no pointer
+#      rewrite (#3658)
 #
 # SKILL_SPLITTER_WORKFLOW overrides the workflow under test, so L can be shown
 # red against the pre-#3016 file. PLUGIN_PR_CHECKS_WORKFLOW does the same for
@@ -357,6 +359,19 @@ run "$r" --base "$base" >/dev/null; rc=$?
 assert_eq "M no skill dir exits 2" "$rc" "2"
 run "$r" --base no-such-rev "$SKILL" >/dev/null; rc=$?
 assert_eq "M unknown revision exits 2" "$rc" "2"
+
+# --- S: the splitter prompt moves text verbatim (#3658) ------------------------
+# The checker tolerates no changed line, so a prompt that still asked Claude to
+# rewrite positional pointers would steer every such split into a failed run.
+prompt="$(cat "$workflow")"
+assert_has "S the prompt tells Claude to move text verbatim" "$prompt" "Move text verbatim"
+assert_has "S the prompt keeps a pointer line unchanged and adds a link line" "$prompt" "keep
+                 that line unchanged and add a new line after it"
+if grep -qiE 'rewrite (the |each |any )?positional pointer' <<<"$prompt"; then
+  ko "S the prompt no longer asks for pointer rewrites" "found a 'rewrite positional pointer' instruction"
+else
+  ok "S the prompt no longer asks for pointer rewrites"
+fi
 
 echo "PASSED=$pass FAILED=$fail"
 [ "$fail" -eq 0 ]

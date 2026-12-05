@@ -9,8 +9,9 @@ The lockfile records the **workspace package's own version** in its
 `pyproject.toml` but **not** `uv.lock`
 ([googleapis/release-please#2561](https://github.com/googleapis/release-please/issues/2561)),
 so the lock's self-version silently trails `pyproject.toml` across releases.
-There is **no uv/`pyproject.toml` setting** to omit the project's own
-version from the lock, so the lock must be kept in sync explicitly.
+Only a dynamic version (`hatch-vcs`) drops it from the lock, and that does
+not fit a pack: registry publishing reads `[project].version`. So the lock is
+kept in sync explicitly.
 
 **Fix — a structured `toml` `extra-files` updater** in
 `release-please-config.json` (the declarative equivalent of
@@ -21,15 +22,18 @@ version from the lock, so the lock must be kept in sync explicitly.
   {
     "type": "toml",
     "path": "uv.lock",
-    "jsonpath": "$.package[?(@.name.value=='<pack-name>')].version"
+    "jsonpath": "$.package[?(@.name==='<pack-name>' || @.name.value==='<pack-name>')].version"
   }
 ]
 ```
 
 `<pack-name>` is the directory/package name. The `toml` updater parses the
 lock and sets only the matched `version` value at the JSONPath — everything
-else stays byte-stable. Note `.name.value` (release-please's TOML AST wraps
-scalar values).
+else stays byte-stable. The `.name.value` arm is the one that matches
+(release-please's TOML AST wraps scalar values); the `@.name` arm keeps it
+matching if that ever changes. Packs carrying the older `.value`-only form
+still work. Why this beats a relock workflow, and the full reasoning:
+`git-plugin:release-please-configuration` (`references/uv-lock.md`).
 
 To repair an already-drifted lock once: `uv lock` regenerates it to match
 `pyproject.toml` (the only diff is the self-version line, plus occasional uv
@@ -46,7 +50,9 @@ created after a fix sweep can silently lack the updater. Before merging any
 pack's release PR — and when scaffolding or auditing a pack — confirm
 `grep -c extra-files release-please-config.json` ≥ 1 and that the release
 PR's changed files include `uv.lock`. Adding the updater to `main` while a
-release PR is open regenerates that PR to include the lock bump.
+release PR is open does not change that PR: release-please rewrites it only when
+its notes change. Close it and re-run the release workflow to regenerate it with
+the lock bump.
 
 ## 2. The registry "Updates" changelog — use native `COMFY_NODE_CHANGELOG`, not a post-publish PUT
 

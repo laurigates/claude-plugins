@@ -72,17 +72,23 @@ bite in practice):
 | Gap | Effect | Partial cover |
 |---|---|---|
 | No §6 guard | Nothing checks for a commit pushed after review before auto-merge fires | The §6 REST commit read in the code block after this table, run before step 3. A push after that read still lands |
-| A red required check | Auto-merge keeps waiting; the `ls-remote` wait times out without naming the check | The REST check-run read in the code block after this table, run on timeout |
+| A red required check | Auto-merge keeps waiting; the `ls-remote` wait times out without naming the check | The REST check-run and commit-status reads in the code block after this table, run on timeout |
 | Update adds a merge commit | A multi-commit PR that would rebase becomes merge-synced, so the rule table squashes it | None needed: squash is the rule table's answer for a merge-synced branch. Choose `mergeMethod` after step 2, not before |
 
-Both reads go through REST, which the proxy passes. The §6 read must print
-nothing; it applies the script's exemption (two or more parents and committer
-`noreply@github.com`). The check-run read also lists runs a newer run of the
-same check superseded; only the latest run per name counts:
+All three reads go through REST, which the proxy passes, and page with
+`--paginate` (`--jq` runs on each page). The commits endpoint lists oldest
+first, so without it a PR over 100 commits drops the newest ones, the late
+pushes §6 exists for; it stops at 250 commits even when paged. The §6 read must
+print nothing; it applies the script's exemption (two or more parents and
+committer `noreply@github.com`). The check-run read also lists runs a newer run
+of the same check superseded; only the latest run per name counts. A required
+check reported through the commit statuses API is not a check run, so the third
+read lists those:
 
 ```bash
-gh api 'repos/OWNER/REPO/pulls/N/commits?per_page=100' --jq '.[] | select(.commit.committer.date > "REVIEW_TS") | select((.parents | length) < 2 or .commit.committer.email != "noreply@github.com") | "\(.sha[0:8]) \(.commit.message | split("\n")[0])"'
-gh api 'repos/OWNER/REPO/commits/HEAD_SHA/check-runs?per_page=100' --jq '.check_runs[] | select(.status == "completed" and (.conclusion as $c | ["success", "neutral", "skipped"] | index($c) | not)) | .name'
+gh api --paginate 'repos/OWNER/REPO/pulls/N/commits?per_page=100' --jq '.[] | select(.commit.committer.date > "REVIEW_TS") | select((.parents | length) < 2 or .commit.committer.email != "noreply@github.com") | "\(.sha[0:8]) \(.commit.message | split("\n")[0])"'
+gh api --paginate 'repos/OWNER/REPO/commits/HEAD_SHA/check-runs?per_page=100' --jq '.check_runs[] | select(.status == "completed" and (.conclusion as $c | ["success", "neutral", "skipped"] | index($c) | not)) | .name'
+gh api --paginate 'repos/OWNER/REPO/commits/HEAD_SHA/status?per_page=100' --jq '.statuses[] | select(.state != "success") | "\(.context) \(.state)"'
 ```
 
 ## Read the result

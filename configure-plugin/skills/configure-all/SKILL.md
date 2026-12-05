@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-29
+modified: 2026-12-03
 reviewed: 2026-11-29
 description: "Run all infrastructure standards checks and fixes. Use when onboarding a new project, doing a full compliance audit, or batch-fixing with --fix."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-relevance.sh *), Bash(find *), Bash(grep *), AskUserQuestion, TodoWrite, SlashCommand, Agent
@@ -68,6 +68,13 @@ For each `APPLY` row, then each `REVIEW` row, invoke the component in
 check-only mode with the SlashCommand tool, e.g.
 `COMPONENT=configure-tests` runs `/configure:tests --check-only`. `SKIP` rows are
 not run; list them in the report with their `REASON`. Collect each result.
+
+Run them in batches of 3–6 components that read the same files (the manifest,
+`.github/workflows/`, `Dockerfile`, `.pre-commit-config.yaml`). Gather a batch's
+shared facts once, with Read/Grep/Glob, before invoking its components, and
+answer each check from those facts instead of re-reading the files per
+component. The cost of this path is context (each SKILL.md is a few thousand
+tokens), not wall-clock time; it fits a 20–35 row roster in one session (#3829).
 
 ### Step 3: Heavy path — parallel check fan-out (optional)
 
@@ -164,7 +171,10 @@ sequentially.
 **Agent budget:** 1 + components. The wave width bounds how many run at once, not
 how many run. **Skip the harness when** fewer than ~15 components are
 applicable, the run checks a single component, or the detector reported
-`STATUS=ERROR`.
+`STATUS=ERROR`. Above ~15 the row count alone is not a reason to fan out: take
+the harness when the checks are costly (web lookups, test runs, builds), and
+batch checks that only read the same files in Step 2, where they share one read
+instead of 1 + N agents each re-reading them.
 
 ## See Also
 

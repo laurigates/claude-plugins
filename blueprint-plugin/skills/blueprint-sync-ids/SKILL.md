@@ -107,7 +107,8 @@ Parse `STATUS=` and `ISSUES:` from the output:
   the rows are what the engine would change on its next reconcile:
   - `REGISTRY_ID_ABSENT` / `registry_id_absent` (ERROR): the entry's path exists
     but its frontmatter does not carry the id (`HAS=` is what it carries) — a
-    junk entry or the old key of a re-id'd document. The engine prunes it.
+    junk entry or the old key of a re-id'd document. The engine prunes it. A
+    file with no frontmatter keeps its entry unless the key is malformed.
   - `REGISTRY_UNREGISTERED` / `unregistered` (WARN): the id is not in
     `documents`. Add it in Step 7.
   - `REGISTRY_ID_PATH_MISMATCH` / `id_path_mismatch` (ERROR): the id is

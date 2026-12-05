@@ -10,7 +10,9 @@
 #                              the one id-registry engine (ADR-0027 Q4, #3550),
 #                              called ONCE per tool call when any changed path,
 #                              existing or deleted, is a PRD/ADR/PRP/TRP/WO
-#                              document. Runs at every autonomy level.
+#                              document. Runs at every autonomy level. Any
+#                              ACTION=prune rows go back to Claude as
+#                              additionalContext (#3951).
 #   sync-feature-tracker.sh    tracker last_updated/statistics (autonomy >= 1)
 #   validate-frontmatter.sh    schema check of PRD/ADR/PRP documents; ERRORs are
 #                              returned to Claude as additionalContext (a nudge:
@@ -78,14 +80,28 @@ ${errors}
 done < <(blueprint_changed_paths "$INPUT")
 
 # One whole-tree reconcile covers every changed document, deletions included.
+# A prune rewrites the tracked manifest, so its rows go back to Claude instead
+# of /dev/null (#3951): a silent prune would ride along in an unrelated commit.
+pruned=""
 if [ "$registry_due" = 1 ]; then
-    bash "${HOOK_DIR}/../scripts/blueprint-autorun.sh" --registry-reconcile --project-dir "$ROOT" >/dev/null 2>&1 || true
+    pruned=$(bash "${HOOK_DIR}/../scripts/blueprint-autorun.sh" --registry-reconcile --project-dir "$ROOT" 2>/dev/null \
+        | grep -E '^[[:space:]]*- ACTION=prune ' | sed -E 's/^[[:space:]]*-[[:space:]]*//' || true)
 fi
 
+msg=""
+if [ -n "$pruned" ]; then
+    msg="Blueprint id registry: this edit's reconcile removed the entries below from docs/blueprint/manifest.json, because each path exists but its frontmatter no longer carries the id (HAS= is the id it carries). If a removal is wrong, restore the id in the document's frontmatter and re-run \`blueprint-autorun.sh --registry-reconcile\`; otherwise commit the manifest change on its own.
+$(printf '%s\n' "$pruned" | head -n 20)"
+fi
 if [ -n "$schema_errors" ]; then
     detail=$(printf '%s' "$schema_errors" | head -n 20)
-    msg="Blueprint schema check: a document you just changed violates its schema (blueprint-plugin/schemas/). The edit was kept; fix these before committing, because the blueprint-doc-schemas pre-commit hook fails on ERROR.
+    [ -n "$msg" ] && msg="${msg}
+
+"
+    msg="${msg}Blueprint schema check: a document you just changed violates its schema (blueprint-plugin/schemas/). The edit was kept; fix these before committing, because the blueprint-doc-schemas pre-commit hook fails on ERROR.
 ${detail}"
+fi
+if [ -n "$msg" ]; then
     jq -nc --arg msg "$msg" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $msg}}'
 fi
 

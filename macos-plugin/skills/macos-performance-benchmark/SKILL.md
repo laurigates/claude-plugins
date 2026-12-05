@@ -3,9 +3,9 @@ name: macos-performance-benchmark
 description: Repeatable macOS/Apple-Silicon benchmark + diagnostics scored PASS/WARN/FAIL with saved reports. Use when baselining a Mac, verifying it performs to spec, or tracking CPU/memory/disk/thermal health.
 args: "[mode]"
 argument-hint: mode — diagnose | bench | full | report (default full)
-allowed-tools: Bash(bash *), Bash(uname *), Bash(sudo bash *), Read, Grep, Glob
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Bash(uname *), Bash(sudo bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Read, Grep, Glob
 created: 2026-07-03
-modified: 2026-10-10
+modified: 2026-12-03
 reviewed: 2026-08-07
 model: haiku
 effort: low

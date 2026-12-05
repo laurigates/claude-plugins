@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.48.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.48.0...configure-plugin-v1.48.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* issue convergence round 2 (changelog reviews, verifier rollups, blueprint, configure, grants) ([#3983](https://github.com/laurigates/claude-plugins/issues/3983)) ([b4eb15b](https://github.com/laurigates/claude-plugins/commit/b4eb15b425ce1b60fdef1a1c941eef38789b06e5))
+
+## [1.48.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.1...configure-plugin-v1.48.0) (2026-12-04)
+
+
+### Features
+
+* **configure-plugin:** check and fix the uv.lock updater in configure-release-please ([7998c85](https://github.com/laurigates/claude-plugins/commit/7998c85b2f9fe4bbd010785af59cf2d0e9c2f9b6))
+
 ## [1.47.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.0...configure-plugin-v1.47.1) (2026-12-04)
 
 

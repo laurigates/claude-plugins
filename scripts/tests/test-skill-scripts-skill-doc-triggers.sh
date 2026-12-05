@@ -136,6 +136,21 @@ assert "B2: pre-fix list misses REFERENCE.md" \
 assert "B3: pre-fix list misses references/**" \
   "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/references/monorepo.md UNMATCHED' <<<"$out" && echo true || echo false)"
 
+# Control: a single `*` must not cross `/`. A matcher with that bug would still
+# leave CASE B's samples unmatched, so B alone cannot see it.
+cat > "$fx/star-slash.yml" <<'EOF'
+on:
+  pull_request:
+    paths:
+      - '*-plugin/*.md'
+  push:
+    paths:
+      - '*-plugin/*.md'
+EOF
+out="$(check_workflow "$fx/star-slash.yml")"
+assert "B4: '*-plugin/*.md' does not match a nested SKILL.md (* stops at /)" \
+  "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/SKILL.md UNMATCHED' <<<"$out" && echo true || echo false)"
+
 # --- CASE C: coverage on pull_request alone is not enough --------------------
 echo "=== CASE C: a push list without the entries is reported ==="
 cat > "$fx/pr-only.yml" <<'EOF'

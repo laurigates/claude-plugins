@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.79.4](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.3...git-plugin-v2.79.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* issue convergence round 2 (changelog reviews, verifier rollups, blueprint, configure, grants) ([#3983](https://github.com/laurigates/claude-plugins/issues/3983)) ([b4eb15b](https://github.com/laurigates/claude-plugins/commit/b4eb15b425ce1b60fdef1a1c941eef38789b06e5))
+
+## [2.79.3](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.2...git-plugin-v2.79.3) (2026-12-04)
+
+
+### Documentation
+
+* **git-plugin:** standardize the uv.lock jsonpath and record why not a relock workflow ([082e460](https://github.com/laurigates/claude-plugins/commit/082e4604b9f5afb8a369fc679f0bef1b8ad426e5))
+
 ## [2.79.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.1...git-plugin-v2.79.2) (2026-12-04)
 
 

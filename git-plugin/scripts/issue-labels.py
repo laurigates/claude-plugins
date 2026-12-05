@@ -1354,6 +1354,7 @@ def cmd_apply_audit(a: argparse.Namespace, cfg: Config) -> int:
     actions = plan_apply_audit(findings, repo_labels, cfg)
     applied = 0
     rows: list[str] = []
+    ops: list[str] = []  # the op each listed row ended with, for ADD/REMOVE
     failure: list[dict] = []
     for action in actions:
         number, op, reason = action["number"], action["op"], action["reason"]
@@ -1381,12 +1382,15 @@ def cmd_apply_audit(a: argparse.Namespace, cfg: Config) -> int:
                 rows.append(f"  - NUMBER={number} ACTION=error REASON=gh_failed")
                 break
         rows.append(f"  - NUMBER={number} ACTION={op} REASON={reason}")
+        ops.append(op)
     lines = [
         f"REPO={repo}",
         f"DRY_RUN={'true' if a.dry_run else 'false'}",
         f"OPEN_ISSUES={len(issues)}",
-        f"ADD={sum(x['op'] == 'add' for x in actions)}",
-        f"REMOVE={sum(x['op'] == 'remove' for x in actions)}",
+        # Counted from the rows, so a remove that became skip already_removed
+        # is not reported as a remove.
+        f"ADD={ops.count('add')}",
+        f"REMOVE={ops.count('remove')}",
         f"APPLIED={applied}",
         *(["ACTIONS:", *rows] if rows else []),
     ]

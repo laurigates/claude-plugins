@@ -100,15 +100,7 @@ All skills are located in the `skills/` directory:
 
 ### Agent
 
-Located in `agents/`:
-
-- **cicd-pipelines** - Pipeline Engineer agent
-  - CI/CD pipeline architecture design
-  - GitHub Actions workflow optimization
-  - Deployment strategy implementation
-  - Build and test automation
-  - Pipeline security and compliance
-  - Performance optimization
+This plugin ships no agent. For complex pipeline design, use `agents-plugin:ci`.
 
 ## Use Cases
 
@@ -385,7 +377,7 @@ For issues or questions:
 1. Check skill documentation in `skills/` directory
 2. Review workflow examples in this README
 3. Search GitHub issues for similar problems
-4. Use the `cicd-pipelines` agent for complex pipeline design
+4. Use the `agents-plugin:ci` agent for complex pipeline design
 
 ---
 

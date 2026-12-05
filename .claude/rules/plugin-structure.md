@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -130,6 +130,10 @@ LSP servers declared via `lspServers` show up in `claude plugin details` and `/p
 > **`userConfig` (2.1.83+)**: Declares plugin options a user configures at enable time. Mark a value `sensitive: true` to store it in the OS keychain (macOS) or a protected credentials file (other platforms) instead of plaintext settings. See § Plugin Option Values below for how hooks/monitors read these values back.
 
 > **`defaultEnabled` (2.1.154+)**: A plugin can declare `"defaultEnabled": false` in `plugin.json` (or in its marketplace entry) so it installs in a disabled state. Users opt in later via `/plugin` or `claude plugin enable <plugin>`. Use this for opt-in or heavyweight plugins that shouldn't activate on install.
+
+> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. No plugin in this marketplace declares it yet.
+
+> **Deprecated keys (2.1.323, 2.1.325)**: A plugin's top-level `agent` setting is deprecated: it still applies, and warns at startup, in `claude plugin list` and in `claude plugin validate` (2.1.323). `pluginDigests` is deprecated and ignored (2.1.325); plugins of a remote marketplace that managed settings declare, enable and list in `prependPlugins`/`appendPlugins` count as the organization's. No plugin here uses either key.
 
 > **Note (2.1.136+)**: Adding a `skills` entry in `plugin.json` no longer hides the default `skills/` directory. Previously, specifying `skills` would hide auto-discovery of the default path.
 
@@ -286,6 +290,35 @@ When plugins declare dependencies on one another, the harness enforces the graph
 | `claude plugin enable <plugin>` | Force-enables transitive dependencies in one step. |
 
 This prevents the previous "I disabled a base plugin and now its dependents fail mysteriously" footgun.
+
+**`optionalDependencies` (2.1.331+)** sits beside `dependencies` in the manifest: the plugins it lists install with the plugin that lists them, but can be disabled or uninstalled on their own, so the enforcement above does not apply to them. Use it for a companion plugin a skill works better with but does not need.
+
+`claude plugin update`, `/plugin` "Update now" and background auto-update install dependencies that a new version adds (2.1.319); before that, a release adding a dependency left it uninstalled on upgrade. Auto-updates no longer re-download per worktree or folder (2.1.321).
+
+### Marketplace and Validate Changes (2.1.317–2.1.321)
+
+- **Managed `extraKnownMarketplaces` take-overs (2.1.321):** a marketplace name declared there cannot be added from another source, entries from elsewhere are hidden, and the listed plugins reinstall from the declared marketplace. A take-over from an undeclared source sets saved data aside for `cleanupPeriodDays`, and options and secrets until `claude plugin restore-set-aside`.
+- `--add-dir` directories register plugin marketplaces only after that directory's trust dialog is accepted (2.1.319).
+- `claude plugin validate` no longer passes a custom-named marketplace file that `marketplace add` rejects (2.1.318), so a green validate on an older client is not proof the file installs. `claude plugin eval` no longer suggests the impossible `max: 0` (2.1.319).
+- Plugin monitors no longer trigger the "Background work is running" exit prompt (2.1.317).
+- `.claude/skills` folders inside `~/.claude/plugins` no longer auto-load (2.1.321), nor do those in `--plugin-dir` plugins from a session started above them (2.1.325); see `skill-development.md` § Nested `.claude/skills` Directories.
+
+### Install, Validate and Bundle Changes (2.1.323+)
+
+- **Managed `extraKnownMarketplaces` auto-update by default** on or after 2026-11-30 (announced in 2.1.331); opt an entry out with `"autoUpdate": false`. The repo baseline already writes `autoUpdate: true` into project settings (`configure-plugin:configure-claude-plugins`, `references/settings-json.md`).
+- An interrupted plugin update no longer leaves a partial folder that loads with components missing (2.1.331), and `temp_*` folders no longer pile up in `~/.claude/plugins/cache` (2.1.332). The "not cached" error points to `/reload-plugins` (2.1.332), and `claude plugin install`/`marketplace add` no longer hang when managed settings need an approval that cannot be asked for (2.1.331).
+
+- **Malformed display fields no longer block loading (2.1.326):** an enabled plugin whose `plugin.json` has a malformed display field (`author`, `homepage`) now loads, hooks and MCP servers included, and `/plugin` and `claude plugin list` name the ignored field. A broken `author` therefore no longer fails loudly at load; `scripts/plugin-compliance-check.sh` (its `author.name` predicate) is what keeps `author` well formed here.
+
+- Plugin loading skips, and `claude plugin validate` reports, unsafe paths and links inside a plugin folder (2.1.325). Validate also type-checks TypeScript hooks modules (warnings; failure under `--strict`) (2.1.323).
+- Marketplace and plugin installs fail when a git submodule is not on the commit its repository records (2.1.323). A marketplace `ref` accepts any full commit ID on a branch or tag, but older clients cannot clone such a pin (2.1.325).
+- Plugin MCP bundles (`.mcpb`, `.dxt`) unpack under the plugins directory, not a `.mcpb-cache` folder inside the plugin (2.1.325).
+- `claude plugin install --json` reports `unsetOptionCount`, and an install command writing to stderr shows a warning rather than success (2.1.323).
+- Plugin downloads use a CONNECT tunnel when `ALL_PROXY` is the only proxy set (2.1.325).
+- `claude plugin install --json` results gain `commandPrinted` and `commandFailed`, and concurrent `claude plugin` commands no longer drop plugins from the installed list (2.1.330).
+- Uninstalling a plugin deletes the files extracted from its `.mcpb`/`.dxt` bundles unless another plugin uses them (2.1.326). `/mcp` lists plugin servers under "Plugin MCPs" rather than as built-in, and a server's page names its plugin (2.1.330).
+- Cloud and self-hosted runner sessions show a notice when a marketplace cannot be fetched because its repository is not one of the session's (2.1.330). Some worktree sessions skip some plugin settings, with a notice (2.1.326).
+- `claude plugin eval` keeps its deny rules over a plugin's permission hook and flags calls the hook let through (2.1.327).
 
 ## Plugin Sources
 

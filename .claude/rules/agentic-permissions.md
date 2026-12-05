@@ -1,6 +1,6 @@
 ---
 created: 2026-01-16
-modified: 2026-11-25
+modified: 2026-12-03
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -510,6 +510,47 @@ Classifier model selection (2.1.302): `CLAUDE_CODE_AUTO_MODE_MODEL` picks the **
 - Sandboxed commands and auto-accepted edits cannot modify the file passed with `--mcp-config` (2.1.309). A disabled MCP server is no longer reconnected by a later permission prompt in print and SDK sessions (2.1.309).
 - Under `allowManagedPermissionRulesOnly`, plugins that Claude Desktop mounts by path lose their `allowed-tools` (2.1.305).
 - `claude ultrareview` requires workspace trust (2.1.309): on a terminal it asks, otherwise it refuses. A script passes `--trust-workspace` (no value) or sets `CLAUDE_CODE_DISABLE_ULTRAREVIEW_TRUST_CHECK=1`.
+
+### Prompt, Rule and Mod Changes (2.1.317–2.1.321)
+
+- **`permissions.denyInsteadOfPrompting` (2.1.319):** a tool call that would wait on a permission prompt is denied and the turn continues, in terminal sessions, subagents and teammates. A skill run under it must have every call it needs pre-approved, as in `dontAsk`.
+- `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` (2.1.319) stops feature-flag fetching without disabling telemetry. The auto-mode consequences of running with flags or telemetry off are in `auto-mode.md` § Availability.
+- Rule evaluation (2.1.319): a session's exact Bash/PowerShell ask rule is refused, not asked, when a broader deny covers the command; `which` with flags outside a lookup/display set asks; Monitor's WebSocket watch follows Bash rules; a plain `timeout DURATION` wrapper on a read-only command no longer prompts. `$PWD`-relative Bash reads no longer prompt where the typed-out path does not (2.1.321).
+- Security fixes: a crafted environment prefix hiding part of a command, Bash deny/ask missing quoted words, and `sed` skipping the check in accept-edits/auto (2.1.319); read-only Bash running outside the sandbox unprompted, file writes judged from the wrong folder, and deny rules and protected-file prompts missing `cp`/`mv` into a directory (2.1.321). `/bin/cp`-style absolute paths get the same checks as `cp`/`mv` (2.1.321).
+- Mods (2.1.321): mods Claude writes turn on without asking in auto and bypass modes, even under managed `allowUnsandboxedCommands: false` or `allowManagedDomainsOnly`, and do not load in `dontAsk`. A mod's own `$.tool.call`/`$.mcp.call` raises no prompt even under ask rules or in `dontAsk`/`-p`; deny rules and org policy still apply.
+- Account email: 2.1.317 added a check that asks before a web or shell call sends the account email; 2.1.321 narrowed it to refuse only shell commands that hold the email **and** name a User-Agent. A skill that sets a User-Agent must not put the account email in it.
+- `deniedMcpServers` URL entries also block Anthropic-provided servers and cloud or self-hosted connectors whose upstream URL matches (2.1.318).
+
+### Unattended Skills, Foreign Repos and Rule Scope (2.1.323–2.1.325)
+
+- **Scheduled tasks and `/loop` ask before running a skill that declares `allowed-tools` or hooks (2.1.325).** Add `Skill(<name>)` to `permissions.allow` for every such skill meant to run unattended; without it the run stops at a prompt nobody answers. Most skills in this marketplace declare `allowed-tools`, so this applies to nearly any of them put on a schedule.
+- **Read-only git commands ask first in a repository that is not the project's or a trusted one (2.1.325).** To run them without prompts, name the repo with `--add-dir`; `additionalDirectories` does not count. A skill that inspects sibling repos (`~/repos/*`) prompts per repo unless launched that way.
+- **"Always allow"** in Desktop, IDE and SDK hosts offers a bare rule only when saving it would allow the command again (2.1.325). "Don't ask again" on a rule that looks like it holds a secret, or that would land in a git-tracked `settings.local.json`, lasts for the session only (2.1.323).
+- **Hook allow plus a failing check (2.1.323):** when a tool's permission check errors after a `PreToolUse` hook returned "allow", Claude Code decides as if no hook answered; when it errors on input a `PermissionRequest` hook rewrote, it asks again or refuses. A hook's "allow" is not a guarantee the call runs.
+- **Rule scope (2.1.325):** relative deny/ask rules such as `Read(./.env)` keep covering the project after a `cd` and also apply in added directories. `mcp__plugin_*_` deny/ask rules match the server and tool spelling case-insensitively. Project `.mcp.json` approvals match the exact server name (2.1.323).
+- A slash command's `allowed-tools` grants no longer apply to background agents woken during or after its turn (2.1.325). A skill that spawns background agents cannot lend them its grants.
+- Bash security fixes: compound commands that ran without asking, an allow rule running a different program than it names, and deny/ask misses (2.1.325); attached-wildcard allow rules (`Bash(ls*)`), with rules whose program is a variable now asking, deny/ask through `sudo`/`env` wrappers and combined `sudo` flags, Write/Edit to a `Read`-denied path, the zsh option bypass, and `rm` judged from the wrong folder (2.1.323). A start-up warning flags `*` inside a variable's value, as in `Bash(PORT=* npm run dev)` (2.1.323).
+- Auto mode: `--permission-mode auto` and `defaultMode: auto` start in Manual when auto mode is unavailable (2.1.323); behind a gateway it refuses "haiku"-named models other than `claude-haiku-5-5` (2.1.323); its yes on an externally visible artifact covers that one change only (2.1.325).
+- Trust: under `--trust-workspace false` and in untrusted VS Code folders, repository settings can no longer disable your hooks or toggle plugins (2.1.323). `-p`/SDK in a container-mounted worktree or submodule apply `.claude/settings.local.json` allow rules only once the folder is trusted (2.1.325).
+
+### Removal, Read-Scope and Auto-Mode Rule Changes (2.1.326–2.1.330)
+
+- More `rm` commands aimed at root, home, a top-level folder or the working folder ask for approval, and are refused where nobody can answer (2.1.330). An unattended skill's cleanup step should remove named paths, never a variable that can expand to one of those.
+- `deniedMcpServers` name entries hide only the named claude.ai connector, not others at its URL; to block them all, deny the exact URL (2.1.330). `claude.ai <name>` entries apply in cloud and self-hosted runner sessions too (2.1.328).
+- `permissions.blockReadsOutsideWorkingDirectories` asks about more Bash commands in bypass and auto, denies some in auto, and refuses more commands that name a path under a Read or Edit deny rule; what counts as inside a working directory changed, and path checks refuse some symlinks (2.1.327).
+- Auto mode ignores more allow rules: rules that run any package (`Bash(pnpm dlx *)`, `/usr/bin/npm run:*`) (2.1.327), and wildcard rules that name no program or start with `$HOME` (2.1.326). The billed-classifier fallback notice says an upcoming release removes that fallback (2.1.327). A managed `autoMode.environment` without `"$defaults"` replaces every built-in entry in Desktop and SDK too (2.1.326).
+- Auto mode runs `git status` less often, and a git command that discards changes may be blocked until the working tree is checked (2.1.329). `/auto-mode-setup` considers recent auto-mode denials (2.1.329).
+- Bash commands whose variables expand to very long text are denied; PowerShell asks before one more command even under a rule naming it; Bash start-up files may run before the first command is approved, and `CLAUDE_CODE_DISABLE_SHELL_HEAD_START=1` stops that (2.1.327).
+- File tools refuse writes to Claude Code sign-in files (`.credentials.json`) and some device and process files, and some `cp`/`mv` commands ask (2.1.326). `--add-dir`/`/add-dir` shows a trust prompt for an untrusted folder, and `claude --bg` refuses one (2.1.326). A startup warning flags malformed `--allowedTools`/`--disallowedTools`/`--tools` entries (2.1.326).
+- Starting mode: auto is the default when org policy has not loaded and for HIPAA-configured orgs, and a session that starts in auto by default takes a server-managed `defaultMode` once settings load (2.1.326). Auto mode reached Opus 4.6 and Sonnet 4.6 on Bedrock, Agent Platform, Foundry and the apps gateway, where interactive sessions with no mode start in it; `disableAutoMode` turns it off (2.1.328).
+
+### Rule Validation and Plan-Mode Changes (2.1.331–2.1.332)
+
+- `/permissions` refuses a rule that would be skipped at the next start, such as `rm -rf` with no tool name, and shows the reason (2.1.332). The startup warning for malformed `--allowedTools`/`--disallowedTools`/`--tools` entries (2.1.326) is the command-line counterpart; write every rule as `Tool(pattern)`.
+- Plan mode in Desktop's Code tab and VS Code asks for approval, instead of refusing, when no auto-mode safety check can judge a command, for plans entered from Manual or Accept edits (2.1.332).
+- `--model default` in auto mode steps down only to a model auto mode accepts (2.1.332). Starting in auto on Sonnet 5/5.5 third-party sessions: `auto-mode.md` § Availability.
+- Under `allowManagedPermissionRulesOnly`, VS Code permission cards show only Yes/No where they would offer an allow rule (2.1.331).
+- `PermissionRequest` hooks save `Skill(name:*)` allow rules outside local settings (2.1.331), and an `Agent(model:*)` rule no longer blocks a follow-up message to a subagent started with no model (2.1.331; `agent-development.md`).
 
 ### Hook `if` Condition Matching (2.1.147+)
 

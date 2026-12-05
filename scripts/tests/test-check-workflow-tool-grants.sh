@@ -33,8 +33,8 @@
 # I is the sharpest -- it replays the real `gh issue create --body "$(cat
 # <<'EOF' ... EOF )"` call site, whose heredoc body is markdown. A guard that
 # did not skip heredoc bodies would report `## Heading` and `| Skill | Model |`
-# as ungranted commands and make the working call site in three shipped
-# workflows unlintable.
+# as ungranted commands. Three workflows shipped that call site until #3654
+# moved issue filing to a script step; the shape stays a valid prompt pattern.
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -177,7 +177,7 @@ assert "H SHAPE=chain" "$(contains "$out" 'SHAPE=chain')"
 
 # --- TEST I: the real heredoc call site must NOT be shredded ------------------
 # Load-bearing counter-case. `gh issue create --body "$(cat <<'EOF' … EOF )"`
-# ships in three workflows; a guard that did not skip heredoc bodies would
+# shipped in three workflows until #3654; a guard that did not skip heredoc bodies would
 # report the markdown inside as ungranted commands.
 echo "=== TEST I: gh issue create with a markdown heredoc body passes ==="
 d="$(mkwf i "$DEFAULT_TOOLS" 'gh issue create \

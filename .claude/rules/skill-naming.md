@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-10-07
+modified: 2026-12-03
 reviewed: 2026-02-06
 paths:
   - "**/skills/**"
@@ -20,6 +20,8 @@ Skills use a hierarchical namespace based on the plugin they belong to:
 - `/blueprint:init` - Blueprint plugin, init skill
 - `/git:commit` - Git plugin, commit skill
 - `/test:run` - Testing plugin, run skill
+
+Two prefixes are taken outside this scheme: `anthropic-skills` is reserved (2.1.283), and skills an MCP server serves appear as `<server>:<skill>` (beta, 2.1.332). The bare name `computer-use` is reserved on Macs with computer use on (2.1.332). Details: `skill-development.md` § Skill File Structure.
 
 ## Directory Naming
 
