@@ -29,7 +29,8 @@ entries, a formatter rewrites files.
   A path that vanished is not lost. `git fsck --unreachable` still lists its
   blob, whose content stays on disk until a prune, so it can be found by
   searching for a phrase it contained and restored with
-  `git cat-file -p <sha> > <path>`.
+  `git cat-file -p <sha> > <path>`. The `git-plugin:git-recover` skill does
+  exactly that search, with the identification and verification steps.
 - A stash entry you did not create at `stash@{0}` (`autostash`,
   `auto-checkpoint`) is not yours to pop. Check the entry's identity
   (`git stash list`, `git log -g refs/stash`) before and after any pop: a pop
@@ -39,7 +40,8 @@ entries, a formatter rewrites files.
 Observed 2026-12-05: a `git commit` whose pre-commit suite exceeded the tool
 timeout left an unrelated dirty file out of the worktree, and a later
 `git stash pop` applied a stale `autostash` instead of it. The file was
-recovered from unreachable objects by searching for a phrase it contained.
+recovered from unreachable objects by searching for a phrase it contained
+(`git-plugin:git-recover`).
 
 ## Decision Process
 
