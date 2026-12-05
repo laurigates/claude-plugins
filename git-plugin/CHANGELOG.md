@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.80.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.4...git-plugin-v2.80.0) (2026-12-05)
+
+
+### Features
+
+* **git-plugin:** add git-recover for work that left the index ([#4001](https://github.com/laurigates/claude-plugins/issues/4001)) ([3bf7cc3](https://github.com/laurigates/claude-plugins/commit/3bf7cc306b34417e2dc8bc5e9db0cc388714fa88))
+
 ## [2.79.4](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.3...git-plugin-v2.79.4) (2026-12-05)
 
 
