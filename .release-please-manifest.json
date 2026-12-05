@@ -25,6 +25,7 @@
   "github-actions-plugin": "1.13.12",
   "health-plugin": "1.24.14",
   "home-assistant-plugin": "1.4.2",
+  "homebrew-plugin": "1.0.0",
   "hooks-plugin": "2.23.5",
   "kernel-plugin": "1.1.2",
   "kitty-plugin": "2.0.2",
