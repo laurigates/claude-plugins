@@ -1,6 +1,6 @@
 # Hook Behaviour Fixes: Version History
 
-Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-reference.md`](../.claude/rules/hooks-reference.md) describes current behaviour; this file holds what used to be broken, moved out so the path-scoped rule stays under the 50,000-char ceiling (`scripts/check-context-engineering.py --strict`). Read it only when debugging a hook on a Claude Code older than the version tagged below.
+Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-reference.md`](../.claude/rules/hooks-reference.md) describes current behaviour; this file holds what used to be broken, moved out so the path-scoped rule stays under the 50,000-char ceiling (`scripts/check-context-engineering.py --strict`). Read the table only when debugging a hook on a Claude Code older than the version tagged in it. [Behaviour changes from 2.1.317](#behaviour-changes-from-21317) holds current behaviour that no longer fits in the rule; read it before relying on a hook detail newer than 2.1.316.
 
 | Version | Area | What was broken, and the fix |
 |---------|------|------------------------------|
@@ -24,3 +24,52 @@ Dated record of hook bugs Claude Code has since fixed. [`.claude/rules/hooks-ref
 | 2.1.295 | Async | An async hook's JSON output was ignored when printed over several lines, and an async `SessionStart` hook's unchanged context was re-added on every resume. On older clients, emit async JSON on one line (`jq -c`). |
 | 2.1.304 | `PreToolUse` | A `PreToolUse` hook's deny reason was replaced by a timeout error when an Agent SDK callback hook on the same tool call timed out. |
 | 2.1.304 | Headless runs | A plugin could keep a headless run going past `--max-turns`, Stop or ended input by spawning or re-running subagents. |
+
+## Behaviour changes from 2.1.317
+
+Hook behaviour changes, by release window, that bear on how a hook is written or debugged. Unlike the table above these describe current behaviour; they live here because the rule is at its size ceiling. Pure display fixes are left out.
+
+### 2.1.317–2.1.321
+
+- `PostToolUse` hooks now run for a tool call that finishes after a new message interrupted the turn, with up to 10 s to finish (2.1.319). A PostToolUse hook can no longer replace the `AskUserQuestion` answer or the `ExitPlanMode` plan in Cowork cloud sessions (2.1.321).
+- A `PreToolUse` `mcp_tool` hook whose answer exceeds 16 MiB now refuses the tool call instead of being skipped, the same fail-closed stance as the rule's 2.1.288 note (2.1.321).
+- A PreToolUse `ask` is no longer lost when another hook's `defer` finished first and could not be honoured; embedding apps get their own hook's `ask` reason when several hooks ask (2.1.321). A large hook output no longer points Claude at the file holding another hook's output from the same tool call (2.1.321).
+- Hook matchers, deny/ask rules and `disallowedTools` written with a claude.ai connector's terminal name (`mcp__claude_ai_Slack`) apply in Claude Desktop too (2.1.319).
+- Self-hosted runners: `--trust-workspace false` also stops hooks declared in repository settings files and in skills (2.1.319).
+- Agent SDK hook callbacks accept `onFailure: "block"`, the option command and HTTP hooks gained in 2.1.295 (2.1.317).
+- Remote sessions no longer run `UserPromptSubmit` hooks on a permission answer replayed after a restart (2.1.321). A `Setup` hook's `CLAUDE_ENV_FILE` reaches Bash in cloud sessions (2.1.318).
+- Fixed: Windows `FileChanged` hooks with `watchPaths` stopped after the first shell command when the drive letter was lowercase (2.1.321). OTel `num_hooks`/`num_success` leave out two built-in hooks in non-interactive sessions (2.1.321), so a count compared across versions shifts by two.
+
+### 2.1.322–2.1.325
+
+- `PreCompact`, `PostCompact` and post-compaction `SessionStart` hooks receive `agent_id`/`agent_type` when a subagent compacts (2.1.323), so a compaction hook can tell a subagent's compaction from the main session's.
+- `-p`/SDK sessions send a progress heartbeat every 30 s while hooks run long, so a host no longer ends the turn as hung (2.1.323).
+- When a tool's permission check errors after a `PreToolUse` hook returned "allow", Claude Code decides as if no hook answered; on an error over `PermissionRequest`-rewritten input it asks again or refuses (2.1.323). See `.claude/rules/agentic-permissions.md` § Unattended Skills, Foreign Repos and Rule Scope.
+- `EnterWorktree` refuses a `WorktreeCreate` hook path that runs through a symlink inside the project, so the hook must print the real path (2.1.325). `--worktree` no longer skips a plugin `WorktreeCreate` hook from `CLAUDE_CODE_PLUGIN_SEED_DIR` on first run (2.1.325).
+- `mcp_tool` hooks are no longer skipped after a momentarily refused token refresh, and deny/ask rules and hooks for the Artifact tool apply in all cloud sessions (2.1.325).
+- `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` no longer re-runs a turn that a hook's `continue: false` stopped (2.1.323). HTTP hooks no longer fail with 500 on Linux under `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` with the sandbox off (2.1.323).
+- Cloud scheduled tasks: a `PostToolUse` hook from your own settings can no longer replace the plan in `ExitPlanMode`'s result (2.1.323).
+
+### 2.1.326–2.1.330
+
+- **`"decision": "block"` holds in more cases (2.1.326).** A hook that prints one on every run may start blocking calls it used to let through, so emit it only on the branch that means to block.
+- `PreToolUse` `updatedInput` is kept when more than one hook answers a tool call, and the rewrite runs in more cases (2.1.326). A PreToolUse hook that exits 127 gets an error saying its check may not have run, and hook failures and blocks show in the transcript with their reason (2.1.326).
+- Commands a permission hook or SDK host rewrites while approving stay sandboxed if the original was checked as sandboxed, unless the approver adds `dangerouslyDisableSandbox: true` (2.1.326); a `PermissionRequest` rewrite to a sandbox-excluded command runs outside the sandbox (2.1.327).
+- `allowedHttpHookUrls` and `httpHookAllowedEnvVars` apply differently to hooks from managed settings, and HTTP hooks ignore `Content-Length`/`Transfer-Encoding` in `headers` (2.1.326).
+- Managed `PostToolUse` hooks no longer fire for calls refused before they ran; `PostToolBatch` receives most of those calls, not marked as refused (2.1.327).
+- `onFailure: "block"` extends to `mcp_tool` hooks, matching command and HTTP hooks (2.1.327). In Code Mode, a PreToolUse hook that errors no longer refuses a script's tool call, matching behaviour outside Code Mode, so set `"onFailure": "block"` on any hook that must refuse (2.1.329).
+- Code Mode does not run `UserPromptSubmit` hooks (managed ones included) on script output; redact it with PostToolUse `updatedToolOutput` (2.1.327).
+- `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` stops `claude -p --resume`/`--continue` from running a tool call a hook deferred (2.1.327).
+- Agent hooks no longer run past their timeout while compacting (2.1.327). Failures now show for SubagentStop on background agents, SessionEnd at `/clear` and `/resume`, and CwdChanged/FileChanged hooks in fullscreen (2.1.327).
+- Stop and SubagentStop hooks list a Monitor's script as `monitor`, not `shell`, in `background_tasks` (2.1.329).
+- The trust dialog names where a folder's hooks are declared, and managed-settings hooks that fail to load warn in non-interactive hosts (2.1.329). `/status` lists hook matchers that never match (2.1.327).
+- Env vars a SessionStart hook writes are no longer lost with `claude -p --continue` (2.1.330).
+
+### 2.1.331–2.1.332
+
+- **`PreSkillShellCommand` (2.1.332)** is a new event that can refuse a skill's or command's inline (`!`) shell lines while the skill loads. `UserPromptSubmit` still runs first, before skill and command expansion (2.1.299), so it gates the whole prompt while `PreSkillShellCommand` gates each embedded line. On 2.1.331 and older a settings file that names the event opens a dialog at start, so a hook config using it needs that version floor. Upstream does not state its input fields or whether `prompt`/`agent` hook types run on it; confirm against code.claude.com/docs before relying on either. `health-plugin`'s `check-hooks.sh` accepts the name.
+- A `PermissionDenied` hook's `retry: true` tells Claude to make the refused call again only if it asked for that call (2.1.331).
+- Stop hooks that read the transcript no longer miss the last reply in Claude Desktop, and SubagentStop hooks wait for it too (2.1.331).
+- A blocking or failing hook's output over about 50,000 characters is shortened, and endless hook output no longer freezes the session or eats memory in most cases (2.1.332).
+- A PreToolUse hook's `ask` reason shows on terminal Read/Grep/Glob/Edit/Write prompts (2.1.332). A hook's reason for stopping a forked skill no longer shows twice (2.1.331).
+- Fixed: a freeze when a hook `if:` condition or permission rule with several wildcards was checked against a long command (2.1.332).

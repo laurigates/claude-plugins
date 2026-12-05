@@ -3,7 +3,7 @@ created: 2025-12-16
 modified: 2026-12-03
 reviewed: 2026-10-30
 description: Check and configure MCP servers for project integration. Use when setting up MCP servers, checking MCP status, or adding new servers to a project.
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(sort *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(sort *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--core] [--server <name>]"
 argument-hint: "[--check-only] [--fix] [--core] [--server <name>]"
 name: configure-mcp
@@ -81,7 +81,7 @@ For each selected server:
 1. Get the server configuration: core servers from the policy's `mcpServers`, every other server from [REFERENCE.md](REFERENCE.md).
 2. If `.mcp.json` doesn't exist, create it with `{"mcpServers": {}}`.
 3. Merge the server config into the existing `mcpServers` object. Preserve every other server untouched. To normalize a legacy `pal` entry, set its `command` and `args` to the policy's and set each `env` key the policy names to the policy's value; drop `GEMINI_API_KEY`/`OPENAI_API_KEY` `env` keys whose value is a `${VAR}` or `$VAR` reference (the policy's launch command injects them), and keep any other extra `env` keys the existing entry carries.
-4. Write the updated `.mcp.json` with proper JSON formatting.
+4. Write the updated `.mcp.json`, then format it to the repo's formatter: `bash "${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh" .mcp.json`. The helper lays the file out as biome and prettier do by default (a short array stays on one line), then runs the repo's biome or prettier at the version the repo resolves, so a formatter-checked repo does not fail CI on the write. Report a `STATUS=ERROR` from it.
 
 Handle git tracking:
 - Check if `.mcp.json` is in `.gitignore`.

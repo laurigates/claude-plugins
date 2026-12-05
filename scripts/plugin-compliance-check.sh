@@ -1149,11 +1149,12 @@ check_skill_body() {
     # pairing check, not a bare string search: a body referencing GITHUB_DRIFT
     # must carry --with-dedup on EVERY session-survey.sh invocation LINE, so a
     # skill that merely mentions --with-dedup in explanatory prose (without
-    # putting it on the actual command) still fails.
+    # putting it on the actual command) still fails. The frontmatter
+    # `allowed-tools` grant for the script (#3668) is not an invocation line.
     if [ "$skill_name" = "session-end" ] || [ "$skill_name" = "session-wrap" ]; then
       if grep -q "GITHUB_DRIFT" "$skill_file"; then
         local invocation_lines missing_dedup_lines
-        invocation_lines=$(grep -v '^[[:space:]]*>' "$skill_file" | grep "session-survey\.sh" || true)
+        invocation_lines=$(grep -v -e '^[[:space:]]*>' -e '^allowed-tools:' "$skill_file" | grep "session-survey\.sh" || true)
         if [ -n "$invocation_lines" ]; then
           missing_dedup_lines=$(printf '%s\n' "$invocation_lines" | grep -v -- '--with-dedup' || true)
           if [ -n "$missing_dedup_lines" ]; then
@@ -1617,6 +1618,12 @@ check_skill_body() {
         has_errors=true
       elif grep -qvF -- '--publisher' <<<"$scaffold_lines"; then
         issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --publisher <owner>, so the scaffold's default owner lands in the generated repo URLs (#3308)")
+        has_errors=true
+      fi
+      # --author defaults to the same maintainer, whose name then lands in the
+      # generated LICENSE, manifest authors and ADR deciders (#3658).
+      if [ -n "$scaffold_lines" ] && grep -qvF -- '--author' <<<"$scaffold_lines"; then
+        issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --author \"<author>\", so the scaffold's default author lands in the generated LICENSE and manifest (#3658)")
         has_errors=true
       fi
     fi
@@ -2760,7 +2767,7 @@ check_bash_patterns() {
       local scripts_dir
       scripts_dir="$(dirname "$skill_file")/scripts"
       if [ ! -d "$scripts_dir" ]; then
-        recommendations+=("⚠️ ${plugin}/${skill_name}: ${util_count} shell utility Bash patterns (${util_list}) — consider consolidating into scripts/ with Bash(bash *)")
+        recommendations+=("⚠️ ${plugin}/${skill_name}: ${util_count} shell utility Bash patterns (${util_list}) — consider consolidating into a scripts/ helper granted as Bash(bash \${CLAUDE_SKILL_DIR}/scripts/<name>.sh *), not Bash(bash *)")
         has_warnings=true
       fi
     fi

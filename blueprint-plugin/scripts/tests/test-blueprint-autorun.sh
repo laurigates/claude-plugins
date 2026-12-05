@@ -695,6 +695,41 @@ reconcile "$sb" >/dev/null
 [ "$(reg_get "$sb" '.id_registry.last_prd')" = "40" ] && ok "R1: a counter above every id never decreases" || notok "R1: last_prd decreased"
 rm -rf "$sb"
 
+# R1b: a document with no frontmatter is unparsed, not id-less (#3951). Repos
+# whose ADRs open with a heading and record the id as a `**ID:**` body line, or
+# carry no id at all, keep their entries; only a document whose frontmatter
+# does not carry the id is pruned (R1's ADR-0021). Shape from the report: 13
+# ADRs with body ids, 6 documents with frontmatter, one id-less PRD.
+sb=$(make_sandbox)
+write_manifest "$sb" 1 true on-change null
+mkdir -p "$sb/docs/adrs" "$sb/docs/prds"
+r1b_docs='{}'
+for n in $(seq 1 13); do
+    id=$(printf 'ADR-%04d' "$n")
+    printf '# %s: Body id\n\n**ID:** %s\n' "$id" "$id" > "$sb/docs/adrs/$(printf '%04d' "$n")-body.md"
+    r1b_docs=$("$real_jq" -c --arg id "$id" --arg p "docs/adrs/$(printf '%04d' "$n")-body.md" \
+        '.[$id] = {path: $p, title: "Body id", status: "Accepted"}' <<<"$r1b_docs")
+done
+for n in $(seq 20 25); do
+    printf -- '---\nid: PRD-%03d\nstatus: Draft\ncreated: 2026-01-01\n---\n# PRD %s\n' "$n" "$n" > "$sb/docs/prds/PRD-$n.md"
+done
+printf '# PRD nine\n\nNo id anywhere.\n' > "$sb/docs/prds/PRD-009-noid.md"
+r1b_docs=$("$real_jq" -c '.["PRD-009"] = {path: "docs/prds/PRD-009-noid.md", title: "PRD nine", status: "Draft", github_issues: [102]}' <<<"$r1b_docs")
+set_registry "$sb" "$("$real_jq" -c --argjson d "$r1b_docs" -n '{last_prd: 25, last_prp: 0, github_issues: {"102": ["PRD-009"]}, documents: $d}')"
+out=$(reconcile "$sb" --check)
+assert_not_contains "R1b: --check on body-id documents reports no prune rows" "ACTION=prune" "$out"
+reconcile "$sb" >/dev/null
+[ "$(reg_get "$sb" '[.id_registry.documents | keys[] | select(startswith("ADR-"))] | length')" = "13" ] \
+    && ok "R1b: 13 ADRs with a **ID:** body line and no frontmatter survive a reconcile" \
+    || notok "R1b: ADR keys $(reg_keys "$sb")"
+[ "$(reg_get "$sb" '.id_registry.documents["PRD-009"].path // "GONE"')" = '"docs/prds/PRD-009-noid.md"' ] \
+    && ok "R1b: a document with no frontmatter and no id anywhere survives a reconcile" \
+    || notok "R1b: PRD-009 is $(reg_get "$sb" '.id_registry.documents["PRD-009"]')"
+[ "$(reg_get "$sb" '.id_registry.github_issues["102"]')" = '["PRD-009"]' ] \
+    && ok "R1b: the surviving entry keeps its reverse-index link" \
+    || notok "R1b: github_issues[102] is $(reg_get "$sb" '.id_registry.github_issues["102"]')"
+rm -rf "$sb"
+
 # R2: zero padding — `id: ADR-012` registered under ADR-0012 is the same id.
 sb=$(make_sandbox)
 write_manifest "$sb" 1 true on-change null

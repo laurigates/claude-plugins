@@ -77,9 +77,11 @@ usage() {
 #     inside single quotes is one quote, `\"` inside double quotes is a quote);
 #     trailing whitespace is trimmed;
 #   - a plain id, status, title or created value continues on more-indented
-#     lines, each folded in with one space, until a ` #` comment, a list item
-#     or a less-indented line; a blank line inside is skipped, not kept as
-#     the newline YAML would fold it to;
+#     lines (a line starting with `- ` included), each folded in with one
+#     space, until a ` #` comment or a less-indented line; a blank line inside
+#     is skipped, not kept as the newline YAML would fold it to; quoted
+#     multi-line scalars and `>`/`|` block scalars are not folded, so they
+#     differ from yaml.safe_load;
 #   - relates-to and github-issues are read as block (`- x`) or flow (`[x, y]`)
 #     lists;
 #   - an empty title falls back to the first `# ` heading of the body (outside
@@ -255,7 +257,7 @@ frontmatter_rows() {
                 # A ` #` comment ends it; a blank line keeps it open (YAML
                 # folds that to a newline, which a row cannot carry).
                 if (cont != "") {
-                    if (line ~ /^[ \t]+[^ \t]/ && ltrim(line) !~ /^(#|-([ \t]|$))/) {
+                    if (line ~ /^[ \t]+[^ \t]/ && ltrim(line) !~ /^#/) {
                         v = ltrim(line)
                         stop = match(v, /[ \t]#/)
                         if (stop) v = substr(v, 1, RSTART - 1)
@@ -325,7 +327,10 @@ fi
 #   - Prune (P1): an entry whose own path exists, in any directory, and whose
 #     frontmatter does not carry the entry's id is removed. Ids compare after
 #     norm() (ADR-012 == ADR-0012). An entry whose path is missing (P2) is never
-#     touched: work orders are git-ignored, checkouts can be sparse.
+#     touched: work orders are git-ignored, checkouts can be sparse. A file with
+#     no frontmatter at all is unparsed, not id-less: its entry is kept unless
+#     the key is not a well-formed id (a template ADR-NNNN), since such repos
+#     record ids as a `**ID:**` body line or only in the registry (#3951).
 #   - Duplicates: the registered path keeps the id while it still carries it,
 #     else the lexically first path. Reported as ACTION=duplicate.
 #   - Counters: last_prd/last_prp/last_trp = max(existing, ids on disk,
@@ -457,10 +462,11 @@ registry_reconcile() (
              ($manifest_doc[0]) as $doc
              | ($doc.id_registry // null) as $old
              | [split("\n")[] | select(length > 0) | split("\u001f")
-                | {path: .[0], id: (if .[1] == "1" then .[2] else "" end),
+                | {path: .[0], fm: (.[1] == "1"), id: (if .[1] == "1" then .[2] else "" end),
                    status: (.[3] // ""), title: (.[4] // ""), created: (.[5] // ""),
                    rel: lst(.[6]), gh: (lst(.[7]) | map(ltrimstr("#") | tonumber? // empty))}] as $all
              | ($all | map({key: .path, value: .id}) | from_entries) as $fm_id
+             | ($all | map(select(.fm)) | map({key: .path, value: true}) | from_entries) as $fm_has
              | ($all | map(select(.id != "" and (.path | scan_path))) | sort_by(.path)) as $scan
              | if ($old | type) != "object" and ($scan | length) == 0 then
                  {changed: false, registry: $old, docs: 0, findings: []}
@@ -507,7 +513,12 @@ registry_reconcile() (
                                      else [] end))
                  | ([.docs | to_entries[]
                      | select((.value | objects | .path | strings) as $p
-                              | ($fm_id | has($p)) and (($fm_id[$p] | norm) != (.key | norm)))
+                              | ($fm_id | has($p)) and (($fm_id[$p] | norm) != (.key | norm))
+                              # A file with no frontmatter is unparsed, not id-less:
+                              # it may carry its id as a body line, or nowhere, and
+                              # the registry is then its only record (#3951). Only
+                              # a malformed key (a template ADR-NNNN) is pruned.
+                              and (($fm_has[$p] // false) or ((.key | test("^[A-Za-z]+-[0-9]+$")) | not)))
                      | {action: "prune", id: .key, path: .value.path, has: $fm_id[.value.path]}]) as $pruned
                  | ($pruned | map(.id)) as $pids
                  | .docs |= with_entries(select(.key as $k | ($pids | index($k)) == null))

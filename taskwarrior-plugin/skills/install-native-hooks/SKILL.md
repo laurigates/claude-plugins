@@ -2,10 +2,10 @@
 name: install-native-hooks
 description: "Install opt-in taskwarrior native on-add/on-modify/on-exit hooks: auto-stamp project, enforce claims, batch GitHub sync, maintain coworker markers. Use when hardening a local taskwarrior store."
 args: "[--check] [--uninstall]"
-allowed-tools: Bash(task *), Bash(bash *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/install-hooks.sh *), Read, TodoWrite
 argument-hint: optional --check (preview) or --uninstall
 created: 2026-06-20
-modified: 2026-06-28
+modified: 2026-12-03
 reviewed: 2026-06-28
 ---
 

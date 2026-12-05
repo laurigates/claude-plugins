@@ -1,6 +1,6 @@
 ---
 created: 2026-04-29
-modified: 2026-11-25
+modified: 2026-12-03
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -28,6 +28,8 @@ Auto mode is conditional on every row of this table. If any row is unmet, auto m
 | Provider | Anthropic API, Claude Platform on AWS, Amazon Bedrock, Google Cloud Agent Platform, Microsoft Foundry, signed-in Claude apps gateway |
 | Admin | On Team / Enterprise, available by default; admins can disable via `permissions.disableAutoMode` in managed settings |
 
+Since 2.1.332, terminal and VS Code sessions on Sonnet 5 or 5.5 via Bedrock Mantle, Agent Platform or Foundry also start in auto mode when no mode is set; `disableAutoMode: "disable"` stops this.
+
 Admins can lock it off project-wide by setting `permissions.disableAutoMode: "disable"` in [managed settings](https://code.claude.com/docs/en/permissions#managed-settings).
 
 `/auto-mode-setup` (2.1.304) walks through enabling it, including on Bedrock, Vertex, Foundry, the apps gateway and telemetry-off sessions.
@@ -46,6 +48,15 @@ telemetry off (2.1.282).
 including a direct API connection (2.1.281): `0` opts out, `1` opts in. Where
 the review runs server-side, read-only and sandboxed shell commands also wait
 for it and are blocked if it flags them (2.1.281).
+
+With telemetry or feature flags off (including behind LLM gateways), 2.1.319
+removed the fallback to the built-in classifier: a call the server cannot check
+is asked about or denied, and `claude -p` exits 1 when no safety check was
+available. `CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps the client-side classifier.
+Behind a gateway, `CLAUDE_CODE_AUTO_MODE_SERVER=1` now wins over
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, and project settings and plugins can
+no longer switch the server-side check back on (2.1.319). `/config` shows Auto
+as the default mode (2.1.321).
 
 The **client-side** classifier ignores an `ANTHROPIC_DEFAULT_SONNET_MODEL` pin
 naming Sonnet 5.5 or Opus 5.5 and uses Sonnet 5 instead (2.1.288), so that pin

@@ -2,12 +2,12 @@
 name: evaluate-legibility
 description: Cold-read a SKILL.md with a zero-context agent reader to check its intent is legible. Use when validating whether a skill says clearly when to invoke it and how to start.
 args: <plugin/skill-name>
-allowed-tools: Task, Read, Glob, Bash(bash *), TodoWrite
+allowed-tools: Task, Read, Glob, TodoWrite
 argument-hint: "git-plugin/git-commit"
 model: opus
 agent: general-purpose
 created: 2026-06-13
-modified: 2026-07-18
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-06-13
 ---

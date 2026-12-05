@@ -2,12 +2,12 @@
 name: evaluate-skill
 description: Evaluate a skill by running test cases and grading results. Use when testing whether a skill produces correct guidance, validating improvements, or benchmarking before release.
 args: <plugin/skill-name> [--create-evals] [--runs N] [--baseline] [--harness subagent|headless] [--triggers|--triggers-only]
-allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(bash *), Bash(python3 *), TodoWrite
+allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/run_trigger_evals.py *), TodoWrite
 argument-hint: "git-plugin/git-commit [--runs 3] [--baseline] [--harness headless] [--triggers]"
 agent: general-purpose
 context: fork
 created: 2026-03-04
-modified: 2026-11-10
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-03-04
 ---

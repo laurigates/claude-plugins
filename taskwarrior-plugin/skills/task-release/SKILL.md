@@ -2,10 +2,10 @@
 name: task-release
 description: Release a taskwarrior task without closing it — stops +ACTIVE clock and annotates state for handoff. Use when pausing mid-task, handing off to another agent, or aborting cleanly.
 args: "<task-id> [<state-message>] [--clear-identity] [--no-coworker-marker]"
-allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(jq *), Bash(bash *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(jq *), Read, TodoWrite
 argument-hint: task id (required) and optional state message
 created: 2026-05-09
-modified: 2026-05-22
+modified: 2026-12-03
 reviewed: 2026-05-22
 ---
 

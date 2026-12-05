@@ -1,6 +1,6 @@
 ---
 created: 2026-06-04
-modified: 2026-11-14
+modified: 2026-12-03
 reviewed: 2026-07-29
 model: opus
 name: comfy-node
@@ -8,7 +8,7 @@ description: >-
   New ComfyUI node pack to a gitops-adopted repo: scaffold, create + seed the
   GitHub repo, open the gitops adoption PR. Use when standing up a new comfyui
   node pack end to end.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git add *), Bash(git commit *), Bash(uv sync *), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git config user.name), Bash(git add *), Bash(git commit *), Bash(uv sync *), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (comfy-node gitops-owner block, #2142) -->
@@ -59,12 +59,13 @@ idea → `scaffold.py` → `gh repo create` + seed `main` → gitops PR → **hu
 
 ## Values from context
 
-The commands in Phases 1–5 use three placeholders. Resolve them before Phase 1;
+The commands in Phases 1–5 use four placeholders. Resolve them before Phase 1;
 none of them has a default.
 
 | Placeholder | Meaning | Where it comes from |
 |---|---|---|
 | `<owner>` | GitHub account that owns the pack repos; also the scaffold's `--publisher` | `PublisherId` in a sibling pack's `pyproject.toml`, else `gh api user --jq .login` |
+| `<author>` | Name in the generated LICENSE and `pyproject.toml` authors; the scaffold's `--author` | `authors[0].name` in a sibling pack's `pyproject.toml`, else `git config user.name` |
 | `<iac-repo>` | `owner/name` of the repo that manages repository settings as code | `iac_repo:` in `.claude/comfyui-plugin.local.md` |
 | `<iac-dir>` | Local clone of `<iac-repo>` | `iac_dir:` in the same file |
 
@@ -116,7 +117,7 @@ All three must report free. Stop and surface any collision.
 ## Phase 2 — Scaffold + local green check
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated pinch-to-resize for ComfyUI nodes and groups on touch devices." --variant gesture --publisher <owner>
+python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated pinch-to-resize for ComfyUI nodes and groups on touch devices." --variant gesture --publisher <owner> --author "<author>"
 ```
 
 Then bring the pack to green locally (the scaffold prints these too):

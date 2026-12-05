@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2015   # file-level: `cond && ok … || notok …` is the
-# deliberate assertion idiom (ok/notok both exit 0) — see test-check-schema.sh.
+# shellcheck disable=SC2015,SC2016   # file-level: `cond && ok … || notok …` is the
+# deliberate assertion idiom (ok/notok both exit 0) — see test-check-schema.sh;
+# the printf fixtures are literal markdown whose backticks must not expand.
 #
 # Regression test for issue #3666: when #3664 moved the
 # blueprint-feature-tracker-status display into references/status-display.md,

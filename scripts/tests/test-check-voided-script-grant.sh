@@ -334,6 +334,16 @@ assert "I14 clean count corpus STATUS=OK" "$(is "$(field STATUS)" OK)"
 
 # Fail closed when the parser dies on the SECOND run (the markdown-fence re-parse):
 # a copy of the checker whose helper is a stub that delegates once, then fails.
+# The corpus has a markdown fence and no findings, so STATUS=ERROR and exit 1
+# can only come from the fail-closed path (corpus $i has findings of its own).
+i_fail="$sandbox/i_fail"
+write_md "$i_fail" "u-plugin/skills/fence/SKILL.md" '# Fence
+```markdown
+Run: !`bash ${CLAUDE_SKILL_DIR}/scripts/h.sh`
+```'
+run_check "$i_fail"
+assert "I14a control: the fence-only corpus is STATUS=OK with the real parser" "$(is "$(field STATUS)" OK)"
+assert "I14b control: and exits 0" "$(is "$RC" 0)"
 stub_root="$sandbox/stub"
 mkdir -p "$stub_root/scripts/lib"
 cp "$CHECK" "$stub_root/scripts/check-voided-script-grant.sh"
@@ -343,7 +353,7 @@ printf '#!/usr/bin/env bash\nn=$(cat %q 2>/dev/null || echo 0); n=$((n + 1)); ec
   "$counter" "$counter" "$repo_root/scripts/lib/extract-md-elements.py" > "$stub"
 chmod +x "$stub"
 assert "I15 the parser stub is executable" "$([ -x "$stub" ] && echo true || echo false)"
-OUT="$(bash "$stub_root/scripts/check-voided-script-grant.sh" --project-dir "$i" 2>/dev/null)"; RC=$?
+OUT="$(bash "$stub_root/scripts/check-voided-script-grant.sh" --project-dir "$i_fail" 2>/dev/null)"; RC=$?
 assert "I16 the stub ran twice (it, not the real parser, served both runs)" "$(is "$(cat "$counter" 2>/dev/null)" 2)"
 assert "I17 a second-run parser failure is STATUS=ERROR" "$(is "$(field STATUS)" ERROR)"
 assert "I18 REASON is parser_failed on a markdown fence" \

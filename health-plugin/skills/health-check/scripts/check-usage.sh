@@ -17,7 +17,8 @@
 #   in <plugins>/installed_plugins.json, take the install record that applies
 #   to --project-dir (local, then project scope with a matching projectPath,
 #   else user scope), keep it when enabledPlugins (user < project < local
-#   settings, per key) does not set it to false (an absent entry falls back to
+#   settings, per key; local includes the repository root's
+#   settings.local.json, lib/local-settings.sh) does not set it to false (an absent entry falls back to
 #   the manifest's defaultEnabled, default true), and enumerate skills/agents
 #   only under that record's installPath. The plugin cache keeps one directory
 #   per installed version (old ones linger 14 days with .orphaned_at), and it
@@ -35,6 +36,10 @@
 # with that exact name (ADR-0018's bias toward "fired", limited to exact name
 # equality). The former substring fallback is gone: it marked `review` fired
 # whenever `code-review` fired.
+#
+# Fired signal: Skill/Agent/Task tool_use events in transcripts, merged with
+# ~/.claude/skill-usage.jsonl (and its rotated .1) when it exists, the only
+# source that sees a user-typed /plugin:skill (#3581).
 #
 # Implements ADR-0018. Output follows .claude/rules/structured-script-output.md.
 #
@@ -73,6 +78,8 @@ done
 
 # shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
 source "$(dirname "${BASH_SOURCE[0]}")/lib/retention.sh"
+# shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
+source "$(dirname "${BASH_SOURCE[0]}")/lib/local-settings.sh"
 
 echo "=== USAGE TELEMETRY ==="
 
@@ -258,6 +265,47 @@ done < "$agg_tsv"
 
 echo "TOOL_USE_EVENTS=${total_tool_use}"
 
+# --- Durable skill-usage log (#3581) ------------------------------------------
+# feedback-plugin's opt-in skill-usage-log.sh appends one record per skill
+# invocation, including a user-typed /plugin:skill, which never becomes a Skill
+# tool call and so never appears in a transcript. Its records ({skill, ts} with
+# an ISO 8601 ts, offset or Z) merge into fired_last: the later of the two
+# signals wins. The writer rotates the file to <log>.1 at 16 MB, so both are
+# read. A record whose ts does not parse counts as fired at epoch 0 (dormant).
+usage_log="${CLAUDE_SKILL_USAGE_LOG:-${home_dir}/.claude/skill-usage.jsonl}"
+usage_log_records=0
+usage_log_files=()
+for log_file in "${usage_log}.1" "$usage_log"; do
+  [ -f "$log_file" ] && [ -r "$log_file" ] && usage_log_files+=("$log_file")
+done
+if [ "${#usage_log_files[@]}" -gt 0 ]; then
+  log_tsv="${work_dir}/usage-log.tsv"
+  jq -R -r '
+    fromjson? | select(type == "object")
+    | (.skill // "") as $s | select(($s | type) == "string" and $s != "")
+    | [ (.ts // "") | tostring
+        | capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") ][0] as $c
+      | (if $c == null then 0
+         else (($c.d + "Z") | fromdateiso8601)
+              - (if ($c.z // "Z") == "Z" then 0
+                 else ($c.z | gsub(":"; "")) as $o
+                      | (($o[1:3] | tonumber) * 3600 + ($o[3:5] | tonumber) * 60)
+                        * (if $o[0:1] == "-" then -1 else 1 end)
+                 end)
+         end) as $epoch
+    | [($s | ltrimstr("/") | gsub("[\t\r\n]"; " ")), ($epoch | floor | tostring)] | @tsv
+  ' "${usage_log_files[@]}" > "$log_tsv" 2>/dev/null
+  while IFS=$'\t' read -r log_tok log_epoch; do
+    [ -n "$log_tok" ] || continue
+    usage_log_records=$((usage_log_records + 1))
+    [[ "$log_epoch" =~ ^[0-9]+$ ]] || log_epoch=0
+    if [ -z "${fired_last[$log_tok]+x}" ] || [ "$log_epoch" -gt "${fired_last[$log_tok]}" ]; then
+      fired_last["$log_tok"]="$log_epoch"
+    fi
+  done < "$log_tsv"
+fi
+echo "USAGE_LOG_RECORDS=${usage_log_records}"
+
 # --- Schema-drift sentinel ----------------------------------------------------
 # A populated history with zero detectable tool_use events almost certainly
 # means the transcript JSON shape changed under us, not that the user ran no
@@ -375,11 +423,14 @@ if [ -n "$skills_dir" ]; then
         done >> "$agent_list"
   fi
 else
-  # Registry inventory. enabledPlugins merges per key, user < project < local.
+  # Registry inventory. enabledPlugins merges per key, user < project < local;
+  # local includes the repository root's settings.local.json (#3581).
+  local_files=()
+  while IFS= read -r local_file; do local_files+=("$local_file"); done < <(local_settings_files "$project_dir")
   merged_enabled=$(
     for settings_file in "${home_dir}/.claude/settings.json" \
                          "${project_dir}/.claude/settings.json" \
-                         "${project_dir}/.claude/settings.local.json"; do
+                         "${local_files[@]}"; do
       if [ -f "$settings_file" ]; then
         jq -c '(.enabledPlugins // {}) | if type == "object" then . else {} end' \
           "$settings_file" 2>/dev/null || echo '{}'

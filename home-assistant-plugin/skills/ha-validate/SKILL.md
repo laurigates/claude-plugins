@@ -1,10 +1,10 @@
 ---
 description: Validate Home Assistant YAML for syntax errors, undefined secrets, and duplicate keys. Use when validating HA config, diagnosing YAML errors, or running hass check_config.
 args: "[path]"
-allowed-tools: Bash(python3 *), Bash(docker exec *), Bash(ha *), Read, Grep, Glob
+allowed-tools: Bash(docker exec *), Bash(ha *), Read, Grep, Glob
 argument-hint: "Optional path to config directory (defaults to current directory)"
 created: 2025-02-01
-modified: 2026-10-12
+modified: 2026-12-03
 reviewed: 2026-04-25
 name: ha-validate
 ---

@@ -73,7 +73,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `github-comment-content` | What a PR or issue comment should say — cut every fact the GitHub page already renders; replying to review: draft, check, approve, then post or hand over the post command |
 | `git-repo-detection` | Detect GitHub repository name and owner from git remotes |
 | `git-security-checks` | gitleaks secret scanning and `.gitleaks.toml` allowlists — including why the hook ignores `--files` and has to be run after staging |
-| `git-issue-converge` | Shrink a growing issue backlog: measure inflow vs outflow (`issue-flow.sh`), close what is fixed, fold the rest into checklists, ship fixes as one batched PR, one rollup per PR |
+| `git-issue-converge` | Shrink a growing issue backlog: measure inflow vs outflow (`issue-flow.sh`), classify the backlog with a chunked classify-and-verify harness (`classify.workflow.js`), close what is fixed, fold the rest into checklists, ship fixes as one batched PR, one rollup per PR |
 | `git-issue-scoping` | Read an issue's full comment thread and re-verify its cited `file:line` evidence at HEAD before scoping a PR or plan |
 | `upstream-pr-contribution` | Read CONTRIBUTING.md and the PR template in full before an upstream PR, run the branch preflight (stray commits, base, CRLF churn, platform code and names in shared layers, speculative comments, body claims, PR pacing), rewrite the description after a split |
 | `worktree-stale-base-merge` | A parallel worktree-agent branch's green CI is about a `main` that no longer exists — merge-base equality as the gate, and the `update-branch` vs rebase choice |

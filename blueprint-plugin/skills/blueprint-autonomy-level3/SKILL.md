@@ -3,9 +3,9 @@ name: blueprint-autonomy-level3
 description: "Install blueprint autonomy level 3 (ADR-0020): scheduled-autorun + approved-work-order-execution GitHub workflows. Use when enabling out-of-band blueprint automation in a repo."
 args: "[--check]"
 argument-hint: "--check to audit an already-scaffolded repo for drift"
-allowed-tools: Bash(bash *), Bash(cp *), Bash(mkdir *), Bash(diff *), Bash(gh label *), Read, Write, Glob, Grep, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cp *), Bash(mkdir *), Bash(diff *), Bash(gh label *), Read, Write, Glob, Grep, TodoWrite
 created: 2026-07-18
-modified: 2026-07-18
+modified: 2026-12-03
 reviewed: 2026-07-18
 ---
 

@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-05-29
+modified: 2026-12-03
 reviewed: 2026-05-29
 name: ruff-linting
 description: Python linting with ruff. Fast linting, rule selection, auto-fixing, and config. Use when checking Python code quality, enforcing standards, or finding bugs.
 user-invocable: false
-allowed-tools: Bash(ruff *), Bash(python *), Bash(uv *), Read, Edit, Write, Grep, Glob
+allowed-tools: Bash(ruff *), Bash(uv *), Read, Edit, Write, Grep, Glob
 ---
 
 # ruff Linting
