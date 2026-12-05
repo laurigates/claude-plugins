@@ -328,6 +328,10 @@ Commands use machine-readable output formats:
 
 See the `git-cli-agentic` and `gh-cli-agentic` skills for complete reference.
 
+## Moved skills
+
+`gh-workflow-monitoring` moved to **github-actions-plugin** (`github-actions-plugin:gh-workflow-monitoring`). Install github-actions-plugin to keep using it. The name is unchanged (#3899).
+
 ## License
 
 MIT
