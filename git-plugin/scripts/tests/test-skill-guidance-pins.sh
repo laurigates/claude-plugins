@@ -203,6 +203,17 @@ gca_chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8"
 [ "$gca_chars" -le 10000 ] && ok "gh-cli-agentic SKILL.md is within the 10,000-char WARN line" ||
     notok "gh-cli-agentic SKILL.md is ${gca_chars} chars, over the 10,000-char WARN line"
 
+echo "=== #3666 skill-local scripts are invoked through \${CLAUDE_SKILL_DIR} ==="
+# `bash scripts/x.sh` resolves against the user's working directory, not the
+# skill directory, so the agentic-optimization rows must anchor the path the
+# way each skill's own Execution steps do (#3666).
+for s in git-coworker-check git-pr-sync-check; do
+  body=$(cat "${SKILLS}/${s}/SKILL.md")
+  lacks "${s}: no unanchored \`bash scripts/\` invocation" "$body" '`bash scripts/'
+  # shellcheck disable=SC2016  # literal ${CLAUDE_SKILL_DIR}, not an expansion
+  has "${s}: invokes its script through \${CLAUDE_SKILL_DIR}" "$body" '`bash ${CLAUDE_SKILL_DIR}/scripts/'
+done
+
 echo
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

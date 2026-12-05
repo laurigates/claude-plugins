@@ -1,10 +1,10 @@
 ---
 created: 2026-01-23
-modified: 2026-11-29
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-11-25
 description: "Claude plugins marketplace setup: .claude/settings.json, GitHub Actions, plugin pinning. Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins, or overriding global plugins."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(ls *), Bash(git remote *), Bash(gh api *), Bash(jq *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(ls *), Bash(git remote *), Bash(gh api *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--exhaustive] [--plugins <plugin1,plugin2,...>] [--workflows] [--no-workflows]"
 argument-hint: "[--check-only] [--fix] [--exhaustive] [--plugins <plugin1,plugin2,...>] [--workflows] [--no-workflows]"
 name: configure-claude-plugins
@@ -80,6 +80,8 @@ Pick the mode: the default writes only the recommended plugins as `true` (lean, 
 4. **MCP consistency** — every name in `enabledMcpjsonServers` must be defined by a `.mcp.json` the repo carries. The floor names `pal`, `context7` and `sequential-thinking`; if `.mcp.json` is absent, add the policy's `mcpServers` entries (env-var references only, via `/configure:mcp`). A name the repo adds beyond the floor (a project server such as `foundryvtt`) is allowed only when something real defines it: list the names and say which file supplies each. A parent directory's `.mcp.json` supplies them in a nested checkout but not in a clone, and the web.
 
 If `.claude/settings.json` already exists, **MERGE** without duplicating entries. Preserve any existing `hooks`, `env`, or other fields.
+
+After writing, format the file to the repo's formatter: `bash "${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh" .claude/settings.json` (add `.mcp.json` when step 4 wrote it). It applies the biome/prettier default layout, then runs the repo's own biome or prettier at its resolved version; report a `STATUS=ERROR`.
 
 ### Step 4: Configure .github/workflows/claude.yml
 

@@ -9,8 +9,9 @@
 # `bash -c '<anything>'` / `python3 -c '<anything>'` by prefix match, which is
 # nearly the same grant. The house standard is narrow `Bash(<command> *)`
 # patterns (decided on #2839; the grant model is
-# .claude/rules/agentic-permissions.md). This lint holds the existing offenders
-# in a baseline while #3464 migrates them, and fails on any new one.
+# .claude/rules/agentic-permissions.md). This lint held the existing offenders
+# in a baseline while #3464 (bare Bash) and #3668 (interpreter wildcards)
+# migrated them; the baseline is now empty, so any hit fails.
 #
 # FINDINGS
 #   bare_bash          a bare `Bash` token

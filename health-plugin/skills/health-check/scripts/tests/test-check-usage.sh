@@ -20,6 +20,11 @@
 #      ISSUE_COUNT (cases 1, 7 and 7c fail against the pre-fix copy), and bash
 #      older than 4.3 gets STATUS=ERROR TYPE=bash_too_old instead of stopping
 #      at `declare -A` with no STATUS line.
+#  17. ~/.claude/skill-usage.jsonl (feedback-plugin's opt-in log) is merged with
+#      the transcript signal, so a user-typed /plugin:skill, which never becomes
+#      a Skill tool call, counts as fired (#3581).
+#  18. settings.local.json at the repository root sets enabledPlugins for a
+#      --project-dir in a subdirectory (#3581).
 #
 # Hermetic: every path is a mktemp sandbox; HOME is never read (--home-dir and
 # --project-dir always point into the sandbox, CLAUDE_CODE_PLUGIN_CACHE_DIR is
@@ -66,8 +71,8 @@ sandbox() {
   printf '%s' "$d"
 }
 
-run_check() {  # all args forwarded; never inherits a real plugin-cache override
-  env -u CLAUDE_CODE_PLUGIN_CACHE_DIR bash "$check_script" "$@"
+run_check() {  # all args forwarded; never inherits a real plugin-cache override or usage log
+  env -u CLAUDE_CODE_PLUGIN_CACHE_DIR -u CLAUDE_SKILL_USAGE_LOG bash "$check_script" "$@"
 }
 
 # Emit one assistant-event JSONL line containing a Skill tool_use.
@@ -476,6 +481,54 @@ if [ -n "$old_bash" ]; then
 else
   echo "SKIP: case 16 needs a bash older than 4 (none at /bin/bash or /usr/bin/bash)"
 fi
+
+# -----------------------------------------------------------------------------
+# Case 17: skill-usage.jsonl is merged with the transcripts (#3581)
+# -----------------------------------------------------------------------------
+# Transcripts hold no Skill call. The log names k1 now (offset timestamp, as
+# skill-usage-log.sh writes it), k2 in 2020 (dormant), k4 in the rotated .1
+# file; k3 is in neither. A corrupt line is skipped.
+home17="$(sandbox)"; make_home "$home17"; proj17="$(sandbox)"
+k_root="$(cache_plugin "$home17" mk kappa-plugin 1.0.0 "k1,k2,k3,k4")"
+write_registry "$home17" "$(jq -n --arg k "$k_root" '{"kappa-plugin@mk": [{scope:"user", installPath:$k}]}')"
+tool_event "Bash" > "$home17/.claude/projects/proj/a.jsonl"
+tool_event "Read" > "$home17/.claude/projects/proj/b.jsonl"
+{
+  jq -nc --arg ts "$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/')" '{v:1, ts:$ts, src:"slash", skill:"kappa-plugin:k1"}'
+  echo '{not json'
+  jq -nc '{v:1, ts:"2020-01-01T00:00:00+02:00", src:"tool", skill:"k2"}'
+} > "$home17/.claude/skill-usage.jsonl"
+jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{v:1, ts:$ts, src:"slash", skill:"kappa:k4"}' \
+  > "$home17/.claude/skill-usage.jsonl.1"
+out17="$(run_check --home-dir "$home17" --project-dir "$proj17" --verbose)"
+[ "$(key_of "$out17" USAGE_LOG_RECORDS)" = "3" ] || fail "Case17 expected USAGE_LOG_RECORDS=3:\n$out17"
+never17="$(never_of "$out17")"
+in_list "$never17" "kappa-plugin:k3" || fail "Case17 expected kappa-plugin:k3 never-fired:\n$out17"
+for fired in k1 k2 k4; do
+  in_list "$never17" "kappa-plugin:${fired}" && fail "Case17 kappa-plugin:${fired} is in the usage log and must not be never-fired:\n$out17"
+done
+grep -q "TYPE=dormant .*SKILLS=.*kappa-plugin:k2" <<<"$out17" || fail "Case17 expected kappa-plugin:k2 dormant (log entry from 2020):\n$out17"
+grep -q "TYPE=dormant .*SKILLS=.*kappa-plugin:k1" <<<"$out17" && fail "Case17 kappa-plugin:k1 was logged now and must not be dormant:\n$out17"
+validate_block "Case17" "$out17"
+pass "skill-usage.jsonl (and its rotated .1) counts as a fired signal"
+rm -rf "$home17" "$proj17"
+
+# -----------------------------------------------------------------------------
+# Case 18: repository-root settings.local.json enables a plugin (#3581)
+# -----------------------------------------------------------------------------
+home18="$(sandbox)"; make_home "$home18"; repo18="$(sandbox)"
+mkdir -p "${repo18}/sub"
+git -C "$repo18" init -q 2>/dev/null || fail "Case18 git init failed"
+l_root="$(cache_plugin "$home18" mk lambda-plugin 1.0.0 "l1")"
+write_registry "$home18" "$(jq -n --arg l "$l_root" '{"lambda-plugin@mk": [{scope:"user", installPath:$l}]}')"
+write_settings "$home18/.claude/settings.json" '{"lambda-plugin@mk": false}'
+write_settings "$repo18/.claude/settings.local.json" '{"lambda-plugin@mk": true}'
+tool_event "Bash" > "$home18/.claude/projects/proj/a.jsonl"
+tool_event "Read" > "$home18/.claude/projects/proj/b.jsonl"
+out18="$(run_check --home-dir "$home18" --project-dir "${repo18}/sub")"
+[ "$(key_of "$out18" PLUGINS_ENABLED)" = "1" ] || fail "Case18 expected the root settings.local.json to enable lambda-plugin:\n$out18"
+pass "settings.local.json at the repository root applies to a subdirectory"
+rm -rf "$home18" "$repo18"
 
 if [ "$fail_count" -gt 0 ]; then
   echo "FAILED: ${fail_count} assertion(s)" >&2

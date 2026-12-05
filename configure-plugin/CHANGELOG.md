@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.48.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.1...configure-plugin-v1.48.0) (2026-12-04)
+
+
+### Features
+
+* **configure-plugin:** check and fix the uv.lock updater in configure-release-please ([7998c85](https://github.com/laurigates/claude-plugins/commit/7998c85b2f9fe4bbd010785af59cf2d0e9c2f9b6))
+
 ## [1.47.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.47.0...configure-plugin-v1.47.1) (2026-12-04)
 
 

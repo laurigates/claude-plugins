@@ -1056,6 +1056,16 @@ else
              "$HK/hooks-plugin/hooks/lib" "$HK/sig" "$HK/cwd"
     cp "$HOOK_SRC" "$HK/health-plugin/hooks/config-drift-probe.sh"
     cp "$PROTO_SRC" "$HK/hooks-plugin/hooks/lib/drift-protocol.sh"
+    # The shipped hook runs config_compute through hooks/lib/drift-probe-cache.sh
+    # (#3822). Without the helper in the fixture, the hook takes its uncached
+    # fallback branch and the D-series never exercises probe_cache_run. run_hook
+    # sets CLAUDE_DRIFT_PROBE_CACHE_TTL=0 so each run still computes afresh.
+    mkdir -p "$HK/health-plugin/hooks/lib"
+    cp "${REPO_ROOT}/health-plugin/hooks/lib/drift-probe-cache.sh" \
+        "$HK/health-plugin/hooks/lib/drift-probe-cache.sh"
+    assert_eq "hook fixture carries the shipped drift-probe-cache.sh" \
+        "$(cmp -s "${REPO_ROOT}/health-plugin/hooks/lib/drift-probe-cache.sh" \
+            "$HK/health-plugin/hooks/lib/drift-probe-cache.sh" && echo same || echo missing)" "same"
     STUB="$HK/health-plugin/scripts/config-drift.py"
 
     # run_hook <session-tag> -> sets HOOK_RC and HOOK_FINDINGS (compact JSON
@@ -1064,7 +1074,7 @@ else
         local tag="$1"
         rm -rf "$HK/sig/$tag"
         printf '{"session_id":"%s","cwd":"%s"}' "$tag" "$HK/cwd" \
-            | CLAUDE_DRIFT_SIGNALS_DIR="$HK/sig" \
+            | CLAUDE_DRIFT_SIGNALS_DIR="$HK/sig" CLAUDE_DRIFT_PROBE_CACHE_TTL=0 \
               bash "$HK/health-plugin/hooks/config-drift-probe.sh" >/dev/null 2>&1
         HOOK_RC=$?
         if [ -f "$HK/sig/$tag/config-drift.json" ]; then

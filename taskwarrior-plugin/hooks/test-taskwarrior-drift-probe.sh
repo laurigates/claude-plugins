@@ -61,6 +61,9 @@ exit 0
 SH
 chmod +x "${BIN}/task" "${BIN}/gh"
 export PATH="${BIN}:${PATH}"
+# These cases pin the probe's own logic, run by run, so the whole-probe TTL
+# cache (#3822, covered by test-drift-probe-cache.sh) is switched off here.
+export CLAUDE_DRIFT_PROBE_CACHE_TTL=0
 
 # Fake reconcile.sh: emits a controlled dry-run result and records that it ran.
 FAKE_RECONCILE="${WORK}/fake-reconcile.sh"
@@ -332,6 +335,30 @@ printf '%s' '[{"id":1,"uuid":"aaaaaaaa-0000-0000-0000-000000000002","project":"t
 out=$(TW10_FIXTURE="$TW10_FIXTURE" run_probe_real)
 case " $out " in *" stale_linked_tasks "*) got=yes ;; *) got=no ;; esac
 check "ghpr UDA task on merged PR drives stale_linked_tasks" "yes" "$got"
+
+# --- Test 11: the probe scopes like task-reconcile (--remote-fallback, #3907) ---
+# A worktree checkout's basename is not the repo's project; task-reconcile passes
+# --remote-fallback, so the probe must too or it polls an empty project.
+ARGS_RESOLVE="${WORK}/args-resolve.sh"
+cat > "$ARGS_RESOLVE" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$RESOLVE_ARGS_LOG"
+echo "PROJECT=testproj"
+SH
+chmod +x "$ARGS_RESOLVE"
+RESOLVE_ARGS_LOG="${WORK}/resolve-args.log"; rm -f "$RESOLVE_ARGS_LOG" "$CACHE_FILE"
+rm -rf "${SIGNALS:?}"/* 2>/dev/null || true
+printf '{"session_id":"testsess","cwd":"%s"}' "$PROJ" \
+    | HOME="$FAKE_HOME" RESOLVE_ARGS_LOG="$RESOLVE_ARGS_LOG" \
+      CLAUDE_DRIFT_SIGNALS_DIR="$SIGNALS" \
+      CLAUDE_TASKWARRIOR_DRIFT_CACHE_DIR="$CACHE" \
+      TW_DRIFT_RECONCILE_SCRIPT="$FAKE_RECONCILE" \
+      TW_DRIFT_RESOLVE_SCRIPT="$ARGS_RESOLVE" \
+      TW_DRIFT_ENSURE_UDAS="$FAKE_UDAS" \
+      bash "$PROBE" >/dev/null 2>&1
+resolve_args=$(cat "$RESOLVE_ARGS_LOG" 2>/dev/null || echo "")
+case " $resolve_args " in *" --remote-fallback "*) got=yes ;; *) got=no ;; esac
+check "probe resolves its project with --remote-fallback" "yes" "$got"
 
 # --- Summary -----------------------------------------------------------------
 echo "=== TASKWARRIOR DRIFT PROBE TEST ==="

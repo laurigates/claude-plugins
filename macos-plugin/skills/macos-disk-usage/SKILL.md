@@ -2,9 +2,9 @@
 name: macos-disk-usage
 description: macOS disk-usage forensics and space recovery on APFS. Use when df reports a disk near-full, hunting what's eating space, reclaiming OrbStack/Docker, or pruning caches and local snapshots.
 user-invocable: false
-allowed-tools: Bash(bash *), Bash(uname *), Bash(df *), Bash(du *), Bash(find *), Bash(diskutil *), Bash(tmutil *), Bash(docker *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(git *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Read, Grep, Glob, TodoWrite
 created: 2026-06-21
-modified: 2026-10-30
+modified: 2026-12-03
 reviewed: 2026-08-04
 ---
 

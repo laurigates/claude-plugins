@@ -84,6 +84,13 @@ tree-sitter's `pipeline` node. tree-sitter-bash parses `a && b | c` as
 `(a && b) | c`, while bash runs `a && (b | c)`. Known gaps: a tofu stage that is
 not the last command of a group before the pipe (`(tofu plan; echo) | head`),
 process substitution, and readers other than `head`, `sed …q` and `grep -m/-q`.
+tofu counts only in command position: first word, after a prefix runner
+(`timeout`, `env`, `sudo`, and secret injectors such as `fnox`, `aws-vault`,
+`doppler`, `op`, `dotenvx`), or right after a `--` separator, so
+`fnox exec --only TF_TOKEN -- tofu plan | head` is blocked and
+`echo tofu plan | head` is not. An unlisted runner that takes the command
+without `--` (`somerunner tofu plan | head`) is not caught, and `echo -- tofu
+plan | head` over-blocks.
 Like the apply gate, it **fails open where `ast-grep` is not installed**.
 Recovering an orphaned lock is covered in the `infrastructure-terraform` skill.
 

@@ -630,6 +630,8 @@ full:
 | A remote whose URL is itself a local path | Counts as "has a remote" and clears the block — not decidable inside a hook |
 | Sibling deletion verbs | `git clean -xdff`, `trash`, `mv repo /tmp`, `rmdir`, `shred`, `find … -delete` are **out of scope** |
 
+Accepted over-blocks, the one direction where the hook errs toward blocking: subshell scope tracking is not paren-aware, so an assignment inside a `( … )` whose last statement also opens a `$(`, as in `(B=repo; X=$(pwd)); rm -rf "$B"`, or inside a `$( … )` that splits into statements, as in `X=$(true; B=repo); rm -rf "$B"`, is still treated as set when the `rm` runs. Bash leaves `B` unset in both. The block can only hit a repo the command itself names.
+
 ### Configuration
 
 | Variable | Default | Effect |

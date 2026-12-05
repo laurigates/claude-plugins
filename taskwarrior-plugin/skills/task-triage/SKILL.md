@@ -2,10 +2,10 @@
 name: task-triage
 description: Judge every pending taskwarrior task against current repo/PR/CI state via read-only cluster agents, then apply done/obsolete/update by UUID. Use when triaging or cleaning up a large, outdated queue.
 args: "[--dry-run]"
-allowed-tools: Bash(task *), Bash(jq *), Bash(python3 *), Bash(gh *), Read, Write, Agent, AskUserQuestion, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/triage.py *), Bash(gh issue view *), Bash(gh pr view *), Bash(gh repo view *), Bash(gh run list *), Bash(gh api *), Read, Write, Agent, AskUserQuestion, TodoWrite
 argument-hint: optional --dry-run to stop after validation and the apply preview
 created: 2026-11-03
-modified: 2026-11-03
+modified: 2026-12-03
 reviewed: 2026-11-03
 ---
 

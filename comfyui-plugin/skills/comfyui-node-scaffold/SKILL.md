@@ -1,6 +1,6 @@
 ---
 created: 2026-06-04
-modified: 2026-11-14
+modified: 2026-12-04
 reviewed: 2026-07-29
 name: comfyui-node-scaffold
 description: >-

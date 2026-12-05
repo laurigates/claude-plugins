@@ -465,12 +465,18 @@ bsc_assert_silent_without_manifest "Write of an export line in a .ts file" \
 # Payload cwd fallback: no CLAUDE_PROJECT_DIR, cwd names the manifest-less repo.
 BSC_CWD_PAYLOAD="$(printf '%s' "$(bsc_payload Edit src/lib.rs 'pub struct Config {}' '' nobp-4)" \
     | jq -c --arg cwd "$BSC_TEST_NO_BLUEPRINT_DIR" '. + {cwd: $cwd}')"
+BSC_CWD_EXIT=0
 BSC_CWD_OUT="$(env -u CLAUDE_PROJECT_DIR BLUEPRINT_STRUCTURAL_CUE_CACHE_DIR="$BSC_TEST_CACHE_DIR" \
-    bash "$BSC_SCRIPT" <<<"$BSC_CWD_PAYLOAD")"
-if [ -z "$BSC_CWD_OUT" ]; then
+    bash "$BSC_SCRIPT" <<<"$BSC_CWD_PAYLOAD" 2>&1)" || BSC_CWD_EXIT=$?
+if [ -z "$BSC_CWD_OUT" ] && [ "$BSC_CWD_EXIT" -eq 0 ]; then
     bsc_pass "payload cwd without a manifest -> silent"
 else
-    bsc_fail "payload cwd without a manifest should be silent; got: $BSC_CWD_OUT"
+    bsc_fail "payload cwd without a manifest should be silent, exit 0; exit=$BSC_CWD_EXIT got: ${BSC_CWD_OUT:-<empty>}"
+fi
+if [ ! -f "${BSC_TEST_CACHE_DIR}/nobp-4" ]; then
+    bsc_pass "payload cwd without a manifest: no dedup marker written"
+else
+    bsc_fail "payload cwd without a manifest: dedup marker written although no cue was emitted"
 fi
 
 # Controls: the same payloads fire once a manifest exists, so the silence above

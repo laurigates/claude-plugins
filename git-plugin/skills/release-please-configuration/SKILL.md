@@ -1,6 +1,6 @@
 ---
 created: 2025-12-28
-modified: 2026-11-25
+modified: 2026-12-04
 reviewed: 2026-07-04
 name: release-please-configuration
 description: "release-please monorepo config — component tags, per-package extra-files, tag migration. Use when adding packages or fixing duplicate-tag / no-bump failures."

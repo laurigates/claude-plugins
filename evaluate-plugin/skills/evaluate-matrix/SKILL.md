@@ -2,12 +2,12 @@
 name: evaluate-matrix
 description: Cross-model skill evals with real execution and grading — the executability gate. Use when checking whether a weak model can actually do a skill, not just comprehend it.
 args: <plugin/skill-name> [--models opus,haiku] [--with-skill-only] [--runs N] [--harness subagent|headless]
-allowed-tools: Task, Read, Write, Edit, Glob, Bash(bash *), Bash(python3 *), TodoWrite
+allowed-tools: Task, Read, Write, Edit, Glob, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_matrix_report.py *), TodoWrite
 argument-hint: "git-plugin/git-commit --models opus,haiku --with-skill-only"
 model: opus
 agent: general-purpose
 created: 2026-06-13
-modified: 2026-11-13
+modified: 2026-12-03
 compatibility: claude-code
 reviewed: 2026-09-02
 ---

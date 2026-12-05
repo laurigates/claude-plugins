@@ -284,6 +284,10 @@ assert_exit "subshell statement blocks" 2 "$(make_json "(cd /tmp && rm -rf $WORK
 echo ""
 echo "tier 1b + parent scan (block, exit 2):"
 assert_exit "remote added but never pushed blocks" 2 "$(make_json "rm -rf $WORK/added-never-pushed")"
+# No refs/remotes also fits a repo that was pushed and then had its tracking refs
+# pruned, so the message must not claim the remote was never pushed to.
+assert_stderr_contains "tier 1b names the missing remote-tracking refs" "no remote-tracking refs" "$(make_json "rm -rf $WORK/added-never-pushed")"
+assert_stderr_lacks "tier 1b does not claim the remote was never pushed to" "never been pushed" "$(make_json "rm -rf $WORK/added-never-pushed")"
 assert_exit "parent dir holding a remote-less repo blocks" 2 "$(make_json "rm -rf $WORK/parent")"
 assert_exit "multi-operand: second operand still fires" 2 "$(make_json "rm -rf $WORK/plain $WORK/lonely")"
 

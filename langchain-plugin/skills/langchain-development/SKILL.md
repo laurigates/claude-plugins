@@ -2,9 +2,9 @@
 name: langchain-development
 description: LangChain JS/TS framework for building LLM-powered apps. Use when working with chat models, prompt templates, LCEL chains, tool binding, or RAG pipelines.
 user-invocable: false
-allowed-tools: Bash(python *), Bash(uv *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
 created: 2026-01-08
-modified: 2026-09-02
+modified: 2026-12-03
 reviewed: 2026-09-02
 ---
 

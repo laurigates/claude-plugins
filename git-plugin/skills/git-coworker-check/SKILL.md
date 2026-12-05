@@ -3,9 +3,9 @@ name: git-coworker-check
 description: "Detect coworker Claude agents in a shared checkout. Use when starting a session in a shared clone, before destructive git ops (stash, reset, checkout), or before bulk-edit / commit-loop workflows."
 args: "[--check | --claim | --release]"
 argument-hint: "[--claim | --release | --check (default)]"
-allowed-tools: Bash(bash *), Bash(git status *), Bash(git stash *), Bash(git rev-parse *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/claim-session.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/release-session.sh *), Bash(git status *), Bash(git stash *), Bash(git rev-parse *), Read, TodoWrite
 created: 2026-04-21
-modified: 2026-11-13
+modified: 2026-12-03
 reviewed: 2026-05-19
 ---
 
@@ -145,7 +145,7 @@ Bulk-edit / commit-loop skills invoke this **before staging any files**. For the
 
 | Context | Command |
 |---------|---------|
-| Cheapest detection (no baseline) | `bash scripts/detect-coworkers.sh` |
+| Cheapest detection (no baseline) | `bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh` |
 | Full detection with drift | Add `--baseline-status` + `--baseline-stash` from a `--claim` run |
 | One-line verdict check | `... \| awk -F= '/^VERDICT=/ {print $2}'` |
 

@@ -30,7 +30,7 @@ Add a `toml` extra-file that selects the project's own `[[package]]` entry by na
         {
           "type": "toml",
           "path": "uv.lock",
-          "jsonpath": "$.package[?(@.name.value==='<project>')].version"
+          "jsonpath": "$.package[?(@.name==='<project>' || @.name.value==='<project>')].version"
         }
       ]
     }
@@ -38,22 +38,49 @@ Add a `toml` extra-file that selects the project's own `[[package]]` entry by na
 }
 ```
 
+Keep `uv lock --check` (or `uv sync --locked`) in CI beside it. That check is
+what fails the release PR if the jsonpath ever stops matching; `uv run` and a
+bare `uv sync` re-lock a stale lock silently.
+
 Replace `<project>` with the `name` from `pyproject.toml`'s `[project]` table, as
 uv writes it in the lock. As with any extra-file in a monorepo package, `path` is
 relative to the package directory.
 
-### The filter compares `@.name.value`, not `@.name`
+### The filter compares `@.name.value`, and `@.name` as a fallback
 
 release-please's TOML updater (`GenericToml`, built on a toml-edit parser) wraps
 every parsed value as `{start, end, value}` so it can rewrite the value in place
-and keep the file's formatting. A filter on `@.name` compares that wrapper object
-against the string and never matches; the updater logs `No entries modified` and
-the lock stays behind. Compare `@.name.value`.
+and keep the file's formatting. A filter on `@.name` alone compares that wrapper
+object against the string and never matches; the updater logs
+`No entries modified` and the lock stays behind. The `@.name.value` arm is the
+one that matches under release-please 17. The `@.name` arm costs nothing and
+keeps the filter matching if a later release stops wrapping values, where a
+`.value`-only filter would quietly match nothing. Both forms were checked with
+release-please 17.12.0: each changes the one line.
 
 The updater rewrites only the matched `version` line. On a real ~3,700-line
 `uv.lock`, `GenericToml` changed exactly one line and kept the file's formatting
 under release-please 17.3.0 (the floor that release-please-action
 v4.4.1 declares) and 17.11.2.
+
+For a project installed from its own source tree (`source = { editable = "." }`
+or `{ virtual = "." }`) that line is the only version-dependent field: no hash,
+`revision` or dependency entry records the project's version. Bumping it by hand
+is therefore byte-identical to a real `uv lock`, which was confirmed on two
+repositories (2026-12). In a uv workspace each versioned member needs its own
+extra-file; references between members carry no version.
+
+## Alternatives, and why this is the default
+
+| Approach | What it costs |
+|----------|---------------|
+| **toml extra-file** (this page) | Nothing at run time. A stale lock on `main` still fails `--locked` on the release PR, which is correct |
+| A relock workflow (`release-lock.yml` running `uv lock` on the release branch and pushing) | A second commit per release PR, an App private key in a `pull_request` workflow, CI twice, concurrency guards against release-please's force-pushes, and it folds unrelated lock drift into the release |
+| Dynamic version (`hatch-vcs`, `uv-dynamic-versioning`) | `uv.lock` then omits the root version, so nothing drifts. But every build needs git tags (`fetch-depth: 0`); a source tree without `.git` (Docker context, an MCPB bundle, ComfyUI registry publishing, which reads `[project].version`) fails or builds `0.0.0`; and release-please must move to the `simple` release type. Fits only a library that is never built without git |
+| `uv version --bump` in a workflow | Duplicates release-please's version calculation, or is the relock workflow under another name |
+
+Replace an existing relock workflow with the extra-file, and update the CI
+comments that pointed at it.
 
 ## Check the release PR
 

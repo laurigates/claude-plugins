@@ -79,6 +79,7 @@ If `.claude/settings.json` already exists, **MERGE** without duplicating entries
 
 - The `CLAUDE_CODE_OAUTH_TOKEN` secret must be added manually to the repository
 - `extraKnownMarketplaces` in `.claude/settings.json` is the key to surviving ephemeral web sessions — without it, the marketplace is only enrolled via CI
+- The floor writes `autoUpdate: true` explicitly, so the stanza does not depend on Claude Code's default. That default changed for **managed** `extraKnownMarketplaces` entries, which auto-update on or after 2026-11-30 (announced in Claude Code 2.1.331); an entry opts out with `"autoUpdate": false`
 - **Workflow scaffolding is gated on a git remote.** A repo without a remote cannot run GitHub Actions, so `claude.yml` and `claude-code-review.yml` are skipped by default — writing them would create dormant files that confuse future readers. Override with `--workflows` to pre-stage them before adding a remote.
 - **One suffix in both places** (see [Suffix forms](#suffix-forms)):
   - `enabledPlugins` entries use `<plugin>@laurigates-claude-plugins` — the `extraKnownMarketplaces` *key*

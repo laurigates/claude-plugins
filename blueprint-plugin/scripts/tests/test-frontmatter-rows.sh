@@ -62,6 +62,9 @@ printf -- '---\nid: PRP-9014\nstatus: Ready\n---\n\n```bash\n# shell comment, no
 printf -- '---\nid: ADR-9015\ntitle: A title wrapped\n  over two lines\nstatus: Accepted\n---\n' > "$fx/13-folded-title.md"
 printf -- '---\nid: ADR-9016\ntitle:\n  Starts on the next line\nstatus:\n  Draft\nrelates-to:\n  - ADR-0001\n---\n' > "$fx/14-next-line-scalar.md"
 printf -- '---\nid: ADR-9017\ntitle: Wrapped then\n  cut by a comment # not title\nstatus: Accepted\n---\n' > "$fx/15-folded-comment.md"
+# A continuation line starting with `- ` is still part of the plain scalar:
+# yaml.safe_load gives "Wrapped - with a dash" (#3642).
+printf -- '---\nid: ADR-9018\ntitle: Wrapped\n  - with a dash\nstatus: Accepted\n---\n' > "$fx/16-folded-dash.md"
 
 fixture_files=("$fx"/*.md)
 repo_docs=()
@@ -110,6 +113,8 @@ empty_rows=$(bash "$AUTORUN" --frontmatter-rows "$fx/07-comment-line.md" "$fx/06
     && ok "a plain scalar starting on the next line is read" || notok "next-line title=$(field 14-next-line-scalar.md 5) status=$(field 14-next-line-scalar.md 4)"
 [ "$(field 15-folded-comment.md 5)" = "Wrapped then cut by a comment" ] \
     && ok "a comment ends a folded plain scalar" || notok "folded comment title=$(field 15-folded-comment.md 5)"
+[ "$(field 16-folded-dash.md 5)" = "Wrapped - with a dash" ] && [ "$(field 16-folded-dash.md 4)" = "Accepted" ] \
+    && ok "a continuation line starting with '- ' is folded" || notok "folded dash title=$(field 16-folded-dash.md 5) status=$(field 16-folded-dash.md 4)"
 
 # ---- Sorted output whatever the argument order ----
 shuffled=$(bash "$AUTORUN" --frontmatter-rows "$fx/12-fenced-heading.md" "$fx/03-single-quoted.md" "$fx/01-inline-comment.md")

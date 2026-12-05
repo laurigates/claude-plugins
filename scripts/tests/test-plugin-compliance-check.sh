@@ -255,9 +255,10 @@ assert_absent "heading without a table does NOT emit a ❌ issue" "$out_heading"
 # ============================================================================
 
 make_session_wrap_fixture() {
-  # make_session_wrap_fixture <survey-invocation-line> <extra-body-line>
+  # make_session_wrap_fixture <survey-invocation-line> <extra-body-line> [<allowed-tools value>]
   local invocation="$1"
   local extra="${2:-}"
+  local tools="${3:-Read}"
   local dir="$root/$PLUGIN/skills/session-wrap"
   rm -rf "$dir"
   mkdir -p "$dir"
@@ -265,7 +266,7 @@ make_session_wrap_fixture() {
     printf -- '---\n'
     printf 'name: session-wrap\n'
     printf 'description: Fixture session-wrap. Use when exercising the compliance self-test.\n'
-    printf 'allowed-tools: Read\n'
+    printf 'allowed-tools: %s\n' "$tools"
     printf 'created: 2026-08-11\n'
     printf 'modified: 2026-08-11\n'
     printf 'reviewed: 2026-08-11\n'
@@ -317,6 +318,17 @@ run_check; out_fixed="$OUT"; rc_fixed="$RC"
 assert_absent "with --with-dedup on the invocation line, no #2357 finding" \
   "$out_fixed" "missing --with-dedup"
 assert_eq "with --with-dedup, session-wrap fixture exits 0" "$rc_fixed" "0"
+
+# --- An allowed-tools grant naming the script is not an invocation line: the
+# anchored grant (#3668) ends in ` *`, never carries --with-dedup, and must not
+# trip the check while the real invocation carries the flag.
+make_session_wrap_fixture \
+  'bash "${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh" --with-commits --with-dedup' '' \
+  'Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Read'
+run_check; out_grant="$OUT"
+
+assert_absent "an allowed-tools grant for session-survey.sh is not an invocation line" \
+  "$out_grant" "missing --with-dedup"
 
 rm -rf "${root:?}/$PLUGIN/skills/session-wrap"
 
@@ -1522,6 +1534,15 @@ assert_eq "pipeline: no scaffold invocation at all exits 1" "$rc_pub3" "1"
 assert_contains "pipeline: missing scaffold invocation is named" \
   "$out_pub3" "lost its 'scaffold.py --name' invocation"
 
+# --- --publisher without --author must FAIL (#3658) -------------------------
+# The scaffolds also default --author to one maintainer's name, which lands in
+# the generated LICENSE, manifest and ADR deciders.
+make_pipeline_skill "$PIPE_BASE --publisher <owner>"
+run_check; out_auth1="$OUT"; rc_auth1="$RC"
+assert_eq "pipeline: scaffold line without --author exits 1" "$rc_auth1" "1"
+assert_contains "pipeline: missing --author is named (#3658)" \
+  "$out_auth1" "invocation omits --author"
+
 # --- The fix: --publisher <owner> on the scaffold line PASSES ----------------
 make_pipeline_skill "$PIPE_BASE --publisher <owner> --author \"<author>\""
 run_check; out_pub4="$OUT"; rc_pub4="$RC"
@@ -1545,6 +1566,33 @@ assert_eq "scaffold skill: scaffold line with --publisher exits 0" "$rc_pub6" "0
 assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
   "$out_pub6" "#3308"
 rm -rf "${root:?}/$PLUGIN/skills/foundryvtt-module-scaffold"
+
+# --- Shell-utility consolidation advice names an anchored grant (#3666) -------
+# Three or more shell-utility Bash patterns with no scripts/ directory raise a
+# recommendation to consolidate. It used to suggest Bash(bash *), which
+# .claude/rules/agentic-permissions.md lists as a grant to avoid (it
+# prefix-matches any `bash -c '<script>'`).
+util_dir="$root/$PLUGIN/skills/util-heavy"
+mkdir -p "$util_dir"
+{
+  printf -- '---\n'
+  printf 'name: util-heavy\n'
+  printf 'description: Fixture skill util-heavy. Use when exercising the compliance self-test.\n'
+  printf 'allowed-tools: Bash(jq *), Bash(head *), Bash(wc *), Read\n'
+  printf 'created: 2026-12-03\n'
+  printf 'modified: 2026-12-03\n'
+  printf 'reviewed: 2026-12-03\n'
+  printf -- '---\n\n'
+  printf '# Fixture util-heavy\n\nBody text.\n'
+} > "$util_dir/SKILL.md"
+run_check; out_util="$OUT"
+assert_contains "util consolidation: recommendation is raised" \
+  "$out_util" "util-heavy: 3 shell utility Bash patterns"
+assert_absent "util consolidation: does not recommend Bash(bash *)" \
+  "$out_util" "with Bash(bash *)"
+assert_contains "util consolidation: recommends an anchored script grant" \
+  "$out_util" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/<name>.sh *)'
+rm -rf "$util_dir"
 
 echo "---"
 echo "passed: $pass, failed: $fail"

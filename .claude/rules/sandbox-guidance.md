@@ -1,6 +1,6 @@
 ---
 created: 2026-03-03
-modified: 2026-11-05
+modified: 2026-12-03
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -140,6 +140,39 @@ If a sandboxed session previously failed to start in a repo that symlinks `.clau
 Later fixes: sandbox protections apply to a worktree entered by `claude -p --resume` or `--continue` (2.1.314), and Linux sandboxed Bash no longer fails with `bwrap: Can't create file` when a `--plugin-dir` folder is also an added directory under `blockReadsOutsideWorkingDirectories` (2.1.311). The Bash tool description no longer claims the working directory always persists between calls (2.1.311), so a skill should not rely on a `cd` carrying over; pass absolute paths.
 
 Diagnostics: `/sandbox` and the startup warning name Ubuntu's AppArmor restriction on user namespaces, and how to lift it, when it keeps bubblewrap from starting (2.1.310). A `denyRead` glob with brackets that are not a character class no longer stops the sandbox from starting (2.1.304).
+
+### Worktree, Nested-Skill and Proxy Changes (2.1.319–2.1.321)
+
+- Security: a sandbox escape when creating a worktree (2.1.319) and a read-only Bash command running outside the sandbox without a prompt (2.1.321) are fixed.
+- With the sandbox on, nested `.claude/skills` folders below the start folder load only when Claude Code starts there or after `/cd` (2.1.319); see `skill-development.md` § Nested `.claude/skills` Directories.
+- `CLAUDE_CODE_PROXY_RESOLVES_HOSTS` can no longer come from settings files where the host manages the network; set it in the process environment (2.1.319).
+- Cloud sessions no longer report an allowed host as "probably not allowed" when the proxy could not connect (2.1.321), so that message on an older client is not evidence the host is off the allowlist. `pkill`/`pgrep`/`pidwait` no longer match the session's own parent processes (2.1.321).
+- Mods Claude writes turn on in auto and bypass modes even under managed `allowUnsandboxedCommands: false` (2.1.321); see `agentic-permissions.md` § Prompt, Rule and Mod Changes.
+
+### Worktree, Symlink and Protected-Path Changes (2.1.323–2.1.325)
+
+- **Worktrees:** on macOS and Linux the sandbox makes `git worktree add`/`move`/`remove` fail read-only, and commits fail in a worktree the session was not started in or given, even one inside the project (2.1.323). A worktree-based skill run under the sandbox must create its worktree outside the sandboxed command (the `EnterWorktree`/`isolation: worktree` path) or be granted the folder.
+- **Protected `.claude` paths:** sandboxed writes to `.claude` settings, skills, agents, commands and hooks are refused in added directories too, as in the launch folder (2.1.325). Claude gets a note when a sandboxed `git checkout`, `git stash` or autostash pull cannot update protected `.claude` files (2.1.325).
+- **Symlinks:** write access granted through a symlink that leads elsewhere or to a missing path is ignored, so grant the real path (2.1.323). `glab config set` without `--global`/`--host` fails read-only (2.1.323).
+- **Settings validation:** start-up stops when a `--settings` file is not valid JSON and has a `sandbox` key, and `-p`/SDK stop at start-up when sandbox-enabling settings fail validation instead of running Bash unsandboxed (2.1.323).
+- **Cloud sessions** (web, cloud scheduled tasks, Cowork) start despite `sandbox.failIfUnavailable`, because the hosted container has no command sandbox (2.1.325).
+- **Credentials:** sandbox helper programs (network bridge and the like) run without Claude Code's sign-in tokens and API keys (2.1.325). ripgrep and internal git commands run without most credentials, so a credential helper or hook under such a git command no longer finds them (2.1.323).
+- Security fixes: the sandbox did not fully protect a worktree's settings and hooks or a linked worktree's shared git folder, and sandboxed commands could write to the native updater's folder (2.1.325); the sandbox could switch off mid-session, `excludedCommands` let unnamed commands run outside it, and sandboxed commands could read file checkpoints (2.1.323).
+
+### Home-Folder, `.git` and Rewrite Changes (2.1.326–2.1.330)
+
+- **Sensitive home folders (2.1.326):** sandboxed commands on macOS, Linux and WSL no longer write to some sensitive home folders by default. Allow one with `sandbox.filesystem.allowWrite` in user or managed settings; a project setting cannot grant it.
+- The sandbox sets aside unexpected entries in a repository's `.git` folder after a command, keeps its state across a session until `/sandbox` or `/cd`, and on Linux/WSL creates missing `--add-dir` folders before each sandboxed command (2.1.326). With auto-allow off it asks before env-var-setting lines (2.1.326).
+- **Rewritten commands:** a command that a permission hook or SDK host rewrites while approving stays sandboxed if the original was checked as sandboxed; the approver can add `dangerouslyDisableSandbox: true` (2.1.326). A `PermissionRequest` rewrite that turns it into a sandbox-excluded command runs outside the sandbox (2.1.328). Claude sees when a sandbox-exempt command stayed sandboxed because its permission check relied on the sandbox (2.1.327).
+- A sandbox that cannot start (without `sandbox.failIfUnavailable`) is reported by refusing the next sandboxed Bash command (2.1.328).
+- `claude mcp serve` ignores `sandbox.excludedCommands`, and `/rewind` skips some files with the sandbox on (2.1.326). `--worktree` with a relative `--add-dir` changes which folder the Bash sandbox gets (2.1.327).
+- On Linux, `/sandbox` no longer lists `allowUnixSockets` entries as allowed, because they do not open those sockets there (2.1.329). The macOS error for over-long sandbox deny lists names the long lists (2.1.330).
+
+### Temp-Disk, Compression and Token-Prefix Notes (2.1.331–2.1.332)
+
+- Sandboxed Bash commands no longer fail to start on a full temp disk when sandbox file rules keep commands out of the temp directory (2.1.331).
+- `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` (2.1.331) is for proxies that cut off compressed responses. Upstream advises against it for self-hosted runners and Remote Control for now.
+- Self-hosted runner `CLAUDE_CODE_OAUTH_TOKEN` values can start `oat02-` as well as `oat01-` (2.1.332). A proxy rule, log scrubber or secret pattern must mask the whole value rather than match one prefix.
 
 ### Nested User Namespaces on Linux — `sandbox.allowNestedUserNamespaces` (2.1.305+)
 
@@ -355,7 +388,9 @@ Sandboxed `git` no longer asks credential helpers to store the proxy login (2.1.
 
 ## Auto-Allow in Sandbox
 
-### `autoAllowBashIfSandboxed` and Shell Expansions (2.1.139+)
+### `autoAllowBashIfSandboxed` and Shell Expansions (2.1.139+; off by default since 2.1.325)
+
+**Since 2.1.325 sandboxed Bash commands follow the normal permission flow by default.** Set `sandbox.autoAllowBashIfSandboxed: true` to keep running them without prompts; when managed settings turn the sandbox on, that key must be set in the highest-ranking managed source. A skill must not assume that the sandbox alone removes its prompts: on 2.1.325+ it still needs granular `allowed-tools` unless the user opted in. The rest of this section describes what the setting does when it is on.
 
 The `autoAllowBashIfSandboxed` setting auto-approves Bash tool calls when the harness is running in a sandboxed environment. Before 2.1.139, the auto-approval **skipped** commands containing shell expansions like `$VAR` or `$(cmd)` — those still surfaced a permission prompt even though they were sandbox-safe. The fix means a sandboxed session no longer prompts for routine `git diff $(git merge-base HEAD origin/main)`-style invocations.
 

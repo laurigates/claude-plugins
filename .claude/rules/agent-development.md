@@ -1,6 +1,6 @@
 ---
 created: 2026-02-25
-modified: 2026-11-07
+modified: 2026-12-03
 reviewed: 2026-09-23
 paths:
   - "**/agents/**"
@@ -89,7 +89,7 @@ hooks:                 # Agent-scoped hooks (active only when agent is running)
 |-------|------|----------|-------------|
 | `name` | string | Yes | Agent identifier (kebab-case); `:` is rejected (2.1.218) — reserved for plugin namespacing (`plugin:agent-name`); at most 256 characters, a longer name is rejected (2.1.292) |
 | `description` | string | Yes | Purpose and use cases for agent selection |
-| `model` | string | Yes | `opus`, `sonnet`, `haiku`, `fable` (2.1.255+), `inherit`, or a full model ID (e.g. `claude-fable-5-2`). Aliases resolve to the current generation (`opus` → Opus 5.5, `sonnet` → Sonnet 5.5 on the Anthropic API since 2.1.284, `haiku` → Haiku 5.5 since 2.1.293, `fable` → Fable 5.2 since 2.1.321). Full IDs honoured since 2.1.74 |
+| `model` | string | Yes | `opus`, `sonnet`, `haiku`, `fable` (2.1.255+), `inherit`, or a full model ID (e.g. `claude-fable-5-2`). Aliases resolve to the current generation (`opus` → Opus 5.5, `sonnet` → Sonnet 5.5 on the Anthropic API since 2.1.284, `haiku` → Haiku 5.5 since 2.1.293, `fable` → Fable 5.2 since 2.1.321). Third-party providers resolve differently (2.1.332): `sonnet` → Sonnet 5.5 on Agent Platform and Foundry, Foundry `opus` → Opus 5.5, Bedrock `sonnet` stays at Sonnet 4.5, Bedrock Mantle `sonnet` → Sonnet 5. Full IDs honoured since 2.1.74 |
 | `effort` | string | No | `low`, `medium`, `high`, `xhigh`, or `max` (2.1.251+) — overrides the session effort while this agent runs; default inherits. This is the per-agent cost lever the Model Selection section refers to |
 | `tools` | comma-list | Yes | Tools the agent can use; use `Agent(name)` to restrict spawnable subagents |
 | `isolation` | string | No | `worktree` to run agent in an isolated git worktree |
@@ -191,7 +191,13 @@ Distinct from nesting depth above, Claude Code also caps how many subagents may 
 
 **Resolution order (2.1.251+):** per-spawn `Agent(model: …)` > agent frontmatter `model:` > `CLAUDE_CODE_SUBAGENT_MODEL` > the main session model. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` (2.1.257) overrides all of these, so a frontmatter `model: opus` is a default, not a guarantee, when a user or CI environment sets the force variable; `scripts/check-agent-model.sh` checks the frontmatter only. The model actually used is reported in the `SubagentStart` hook's `subagent_model` field (`.claude/rules/hooks-reference.md`).
 
-**Effort resolution (2.1.316+):** per-spawn `Agent(effort: …)` > agent frontmatter `effort:` > `CLAUDE_CODE_SUBAGENT_EFFORT` > the session's effort. Before 2.1.316 a subagent that no layer named an effort for inherited the session's. `CLAUDE_CODE_EFFORT_LEVEL` overrides the per-spawn and frontmatter values (see [Lean subagents](#lean-subagents-omitclaudemd--a-narrow-tools-list)).
+**Effort resolution (2.1.316+):** per-spawn `Agent(effort: …)` > agent frontmatter `effort:` > `CLAUDE_CODE_SUBAGENT_EFFORT` > the session's effort. Before 2.1.316 a subagent that no layer named an effort for inherited the session's. Since 2.1.317 the last layer depends on the model: a subagent or teammate on a **different model** from the main conversation uses that model's saved effort level or its default, not the session's effort. `CLAUDE_CODE_EFFORT_LEVEL` overrides the per-spawn and frontmatter values (see [Lean subagents](#lean-subagents-omitclaudemd--a-narrow-tools-list)).
+
+When "Switch models when a message is flagged" is set to "Ask each time", a subagent stops instead of switching models (2.1.318). After safeguards stop a subagent, Claude is told to retry with a narrower prompt or tell the user, not to do the work itself (2.1.319), so a dispatching skill should expect that retry rather than an inline fallback.
+
+Subagents with their own model are no longer moved to the plan-mode model under `opusplan`/`haiku`, and a subagent on a different model summarizes reads and MCP results with its own model (2.1.325). A subagent cut off at the output-token limit is asked for the whole answer again, more briefly (2.1.325). `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1` turns off subagent progress summaries (available since 2.1.318, documented in 2.1.323). The `subagentStatusLine` setting was removed in 2.1.323: subagent rows always use the default look, and a settings file that still holds the key loads as before. OTel `agent.name` reports `custom` for a user-defined subagent launched by an official plugin's skill (2.1.323).
+
+Model carry-over (2.1.327–2.1.330): a subagent launched without a model stays on its starting model when resumed, including after `/model`, and the first subagent on a model waits up to 1.5 s (10 s in `-p`) for that model's settings (2.1.327). A finished subagent no longer resumes on a messaging sibling's model or effort, and in-process teammates on a different model use their own context limit and model (2.1.327). A subagent resumed by a sibling's message follows the session's permission settings, so it may ask, or be refused where nobody can answer (2.1.327). A subagent's model fallback carries over: agents with no model, and the forks it starts, run on the fallback, and the agents they start use its Bedrock region; its own subagents and forks no longer run on the plan-mode model under `opusplan`/`haiku` (2.1.330). The Agent tool's `effort` parameter is honoured for named teammates in agent teams (2.1.329). A permission rule on a subagent's model, such as `Agent(model:*)`, no longer blocks Claude's follow-up message to a subagent started with no model named, and Claude is told when Agent-tool permission rules drop its queued message to a subagent that has already ended (2.1.331). A Bedrock subagent with no profile for its model in the parent's region uses the model's own profile, which can be outside that region (2.1.332). `--model default` and a Default pick step down to an older model instead of erroring (2.1.332). A subagent whose `disallowedTools` lists `Artifact` is no longer offered artifact tools (2.1.326).
 
 On an org account that restricts model choice, an agent's `model: opus` frontmatter steps down to the newest org-allowed model in the Opus family rather than falling back to the parent session's model (2.1.222); a hard-restricted request instead warns and runs the parent's model (2.1.223).
 
@@ -285,7 +291,7 @@ For rules an agent **must not forget** between threads — the friction-mining o
 
 ## Agent Teams (Multi-Agent Collaboration)
 
-Team mechanics — the implicit team (2.1.178), `SendMessage` / `ListAgents` and cross-session messaging, team roles, and when to choose teams over subagents — live in the `agent-patterns-plugin:agent-teams` skill. Before 2.1.288, a plugin-defined agent spawned by name into a team ran with the default prompt, tools, `disallowedTools` and effort instead of its own. `SendMessage` finds a subagent by name again after a CLI restart and resume (2.1.299); a name given before the last compaction still needs the agent ID. Fixed too: background subagents in auto mode sent their final report twice (2.1.299), and messaged subagents vanished from `/tasks` after finishing (2.1.300). Security fix (2.1.309): split-pane teammates inherit the tool deny rules and `--tools` rules from the leader's command line; before, they did not, so a leader's command-line deny did not bind them. Foreground/background defaults per surface: `agent-runtime.md` § Background Execution. What stays here is the per-agent body convention:
+Team mechanics — the implicit team (2.1.178), `SendMessage` / `ListAgents` and cross-session messaging, team roles, and when to choose teams over subagents — live in the `agent-patterns-plugin:agent-teams` skill. Before 2.1.288, a plugin-defined agent spawned by name into a team ran with the default prompt, tools, `disallowedTools` and effort instead of its own. `SendMessage` finds a subagent by name again after a CLI restart and resume (2.1.299); a name given before the last compaction still needs the agent ID. Fixed too: background subagents in auto mode sent their final report twice (2.1.299), and messaged subagents vanished from `/tasks` after finishing (2.1.300). Security fix (2.1.309): split-pane teammates inherit the tool deny rules and `--tools` rules from the leader's command line; before, they did not, so a leader's command-line deny did not bind them. Split-pane teammates check that requests come from their team lead: a teammate that outlives its lead has its asks refused, and plan approvals must be re-sent after `/clear` or `/resume` (2.1.323). tmux/iTerm2 teammates start in the session's folder (2.1.325). Foreground/background defaults per surface: `agent-runtime.md` § Background Execution. What stays here is the per-agent body convention:
 
 ### Team Configuration
 
@@ -357,6 +363,8 @@ When multiple agents share the same name, higher-priority location wins:
 | Plugin `agents/` directory | Where plugin is enabled | 4 (lowest) |
 
 > **Note (2.1.178)**: With **nested** `.claude/` directories, the agent (and workflow / output-style) **closest to the working directory wins** on a name collision. A repo-root `.claude/agents/reviewer.md` is shadowed by a `subdir/.claude/agents/reviewer.md` when working inside `subdir/`. Project-scope workflow saves now target the closest existing `.claude/workflows/`.
+
+Within one scope, the choice between two user or project agent files that declare the same `name` is deterministic since 2.1.330; before, it depended on file-search order.
 
 CLI-defined agents use `--agents` flag with JSON (same frontmatter fields, use `prompt` for body). With `-p` it also takes a JSON file path (2.1.281):
 ```bash

@@ -877,6 +877,8 @@ rc=0
 out=$(python3 "$TOOL" apply-audit --repo o/r) || rc=$?
 is "a label another run already removed is not an error" "$rc" "0"
 has "and is reported as already_removed" "$out" "NUMBER=5 ACTION=skip REASON=already_removed"
+has "REMOVE counts the removes taken, not the ones planned" "$out" "REMOVE=0"
+has "ADD still counts both adds" "$out" "ADD=2"
 has "the adds after it still run" "$(writes)" "api -X POST repos/o/r/issues/13/labels -f labels[]=blocked"
 
 audit_scenario
