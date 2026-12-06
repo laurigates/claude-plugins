@@ -167,53 +167,53 @@ assert "D13 no pattern is printed in two of CANDIDATE, REVIEW, DROPPED" "$(is "$
 # E. --check
 ##########
 echo "=== E: --check ==="
-run "$cli" --check
+run "$cli" --check --grants-only
 assert "E1 a bare Bash fails --check (exit 1)" "$(is "$RC" 1)"
 assert "E2 ... as TYPE=bare_bash" "$(hasre 'SEVERITY=ERROR TYPE=bare_bash ')"
 assert "E3 failing --check output satisfies the contract" "$(validates "$OUT")"
 set_grants "$cli" 'Bash(jq *), Bash(head *), Bash(cat *), Read'
-run "$cli" --check
+run "$cli" --check --grants-only
 assert "E4 grants matching the body pass --check (exit 0)" "$(is "$RC" 0)"
 assert "E5 ... with STATUS=OK" "$(is "$(field STATUS)" OK)"
 assert "E6 passing --check output satisfies the contract" "$(validates "$OUT")"
 # Negative control on the same skill: one grant the body never runs.
 set_grants "$cli" 'Bash(jq *), Bash(head *), Bash(cat *), Bash(git status *), Read'
-run "$cli" --check
+run "$cli" --check --grants-only
 assert "E7 a grant for a command the body never shows fails (exit 1)" "$(is "$RC" 1)"
 assert "E8 ... as TYPE=grant_not_in_body" "$(hasre 'SEVERITY=ERROR TYPE=grant_not_in_body MSG=Bash\(git status \*\)')"
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E9 Bash(bash *) fails as TYPE=broad_shell_grant" "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=broad_shell_grant')" = true ] && echo true || echo false)"
 set_grants "$scr" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check.sh *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/report.py *), Bash(${CLAUDE_SKILL_DIR}/scripts/direct.sh *), Bash(git status *), Bash(git log *), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E10 anchored and sidecar grants pass --check" "$(is "$RC" 0)"
 set_grants "$scr" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/gone.sh *), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E11 an anchored grant naming a script the body never runs fails" "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(bash \$\{CLAUDE_SKILL_DIR\}/scripts/gone\.sh')" = true ] && echo true || echo false)"
 set_grants "$scr" 'Bash(git push *), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E12 a subcommand the body never runs fails even when the head appears" "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(git push \*\)')" = true ] && echo true || echo false)"
 set_grants "$scr" 'Bash(git status:*), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E13 the colon form Bash(git status:*) is matched like the space form" "$(is "$RC" 0)"
 set_grants "$scr" 'Read, Grep'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E14 a skill with no Bash grant passes --check" "$( [ "$RC" = 0 ] && [ "$(field GRANTS)" = 0 ] && echo true || echo false)"
 # A quoted script grant is an ERROR; the unquoted rule is the canonical
 # spelling and matches a quoted invocation (#3464 F4).
 set_grants "$scr" 'Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/report.py" *), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E15 a quoted script grant fails as TYPE=quoted_script_grant" \
   "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=quoted_script_grant MSG=')" = true ] && echo true || echo false)"
 assert "E15b ... and its words still match the body (no grant_not_in_body)" "$(lacks 'TYPE=grant_not_in_body')"
 set_grants "$scr" 'Bash(${CLAUDE_SKILL_DIR}/scripts/quoted-direct.sh *), Read'
-run "$scr" --check
+run "$scr" --check --grants-only
 assert "E15c an unquoted grant passes against a quoted body invocation" "$(is "$RC" 0)"
 
 # A hazardous grant the body runs is a WARN, exit 0 (#3464 F3).
 for g in 'Bash(git push *)' 'Bash(git push --force-with-lease *)' 'Bash(git reset:*)' 'Bash(rm *)' \
          'Bash(docker run *)' 'Bash(sudo apt-get install *)'; do
   set_grants "$gw" "$g, Read"
-  run "$gw" --check
+  run "$gw" --check --grants-only
   assert "E16 $g is a WARN hazardous_grant, exit 0" \
     "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && [ "$(hasre '^REASON=hazardous_grant: ')" = true ] && [ "$(hasre 'SEVERITY=WARN TYPE=hazardous_grant MSG=')" = true ] && echo true || echo false)"
 done
@@ -222,32 +222,32 @@ assert "E18 WARN output satisfies the contract" "$(validates "$OUT")"
 # A grant that pre-approves arbitrary code is an ERROR, exit 1.
 for g in 'Bash(xargs *)' 'Bash(sudo *)' 'Bash(perl -e *)' 'Bash(timeout 30 *)'; do
   set_grants "$gw" "$g, Read"
-  run "$gw" --check
+  run "$gw" --check --grants-only
   assert "E16b $g is TYPE=arbitrary_code_grant, exit 1" \
     "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=arbitrary_code_grant MSG=')" = true ] && echo true || echo false)"
 done
 set_grants "$gw" 'Bash(timeout 30 git fetch *), Read'
-run "$gw" --check
+run "$gw" --check --grants-only
 assert "E16c a runner followed by a fixed command passes" "$(is "$RC" 0)"
 set_grants "$gw" 'Bash(git push *), Bash(xargs *), Read'
-run "$gw" --check
+run "$gw" --check --grants-only
 assert "E16d a mixed ERROR+WARN result is exit 1 with REASON from the ERROR row" \
   "$( [ "$RC" = 1 ] && [ "$(hasre '^REASON=arbitrary_code_grant: .*\(\+1 more\)$')" = true ] && echo true || echo false)"
 assert "E16e mixed output satisfies the contract" "$(validates "$OUT")"
 # Positive control on the same skill: narrow grants for commands it runs pass.
 set_grants "$gw" 'Bash(git status *), Bash(git commit *), Bash(git branch *), Bash(gh pr create *), Read'
-run "$gw" --check
+run "$gw" --check --grants-only
 assert "E19 narrow grants on the same skill still pass (control)" "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 
 # A multi-level CLI granted with no subcommand is an ERROR (#3464 F2).
 for g in 'Bash(git *)' 'Bash(git:*)' 'Bash(gh *)' 'Bash(docker *)' 'Bash(git -C *)'; do
   set_grants "$gw" "$g, Read"
-  run "$gw" --check
+  run "$gw" --check --grants-only
   assert "E20 $g is TYPE=no_subcommand, exit 1" \
     "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=no_subcommand MSG=')" = true ] && echo true || echo false)"
 done
 set_grants "$gw" 'Bash(git status *), Read'
-run "$gw" --check
+run "$gw" --check --grants-only
 assert "E21 Bash(git status *) on the same skill passes (pair of E20)" "$(is "$RC" 0)"
 
 ##########
@@ -302,17 +302,17 @@ assert "I8c the alternatives of a regex line are not commands" "$(lacks '^HEAD=(
 assert "I8d a key = value line and an array assignment are not commands" "$(lacks '^HEAD=(requires-python|europe-north1-c) ')"
 assert "I9 listing satisfies the contract" "$(validates "$OUT")"
 set_grants "$gc" 'Bash(gcloud run services *), Bash(gcloud auth print-access-token *), Bash(mycli status *), Bash(frobnicate the *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "I10 correct grants for unknown heads pass --check, prose span included" "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 set_grants "$gc" 'Bash(gcloud storage ls *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "I11 a gcloud grant the body never shows still fails (control)" \
   "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(gcloud storage ls')" = true ] && echo true || echo false)"
 set_grants "$gc" 'Bash(gcloud *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "I12 Bash(gcloud *) is TYPE=no_subcommand" "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=no_subcommand')" = true ] && echo true || echo false)"
 set_grants "$gc" 'Bash(gcloud run deploy *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "I13 a deploy grant the body runs is WARN, exit 0" "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && [ "$(validates "$OUT")" = true ] && echo true || echo false)"
 
 ##########
@@ -326,10 +326,10 @@ assert "J2 ... with a candidate" "$(has 'CANDIDATE=Bash(playwright-cli *)')"
 assert "J3 a command only in a sidecar's bash fence is listed with that source" "$(has 'HEAD=pwsnap SUB= SUB2= COUNT=1 SOURCES=REFERENCE.md')"
 assert "J4 an unknown head in an unlabeled fence stays out of the listing" "$(lacks 'pwreport')"
 set_grants "$pw" 'Bash(playwright-cli open *), Bash(playwright-cli screenshot *), Bash(pwsnap capture *), Bash(pwreport build *), Read'
-run "$pw" --check
+run "$pw" --check --grants-only
 assert "J5 grants for SKILL.md, sidecar-fence and sidecar-unlabeled commands pass" "$(is "$RC" 0)"
 set_grants "$pw" 'Bash(playwright-cli install *), Read'
-run "$pw" --check
+run "$pw" --check --grants-only
 assert "J6 a playwright-cli subcommand the body never shows fails (control)" \
   "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(playwright-cli install')" = true ] && echo true || echo false)"
 
@@ -347,30 +347,30 @@ assert "K4 kept candidates on the same run (control)" \
   "$( [ "$(has 'CANDIDATE=Bash(find *)')" = true ] && [ "$(hasre '^REVIEW=Bash\(sudo powermetrics \*\) WHY=sudo')" = true ] && echo true || echo false)"
 assert "K5 listing satisfies the contract" "$(validates "$OUT")"
 set_grants "$rt" 'Bash(find *), Bash(wc *), Read'
-run "$rt" --check
+run "$rt" --check --grants-only
 assert "K6 a grant for the command after a table-cell \\| passes" "$(is "$RC" 0)"
 set_grants "$rt" 'Bash(powermetrics *), Read'
-run "$rt" --check
+run "$rt" --check --grants-only
 assert "K7 a grant leaving out the sudo the body shows fails" \
   "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(powermetrics')" = true ] && echo true || echo false)"
 set_grants "$rt" 'Bash(sudo powermetrics *), Read'
-run "$rt" --check
+run "$rt" --check --grants-only
 assert "K8 the anchored sudo grant is a WARN, exit 0 (pair of K7)" \
   "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && [ "$(hasre 'TYPE=hazardous_grant MSG=Bash\(sudo powermetrics')" = true ] && echo true || echo false)"
 set_grants "$rt" 'Bash(timeout 60 ${CLAUDE_SKILL_DIR}/scripts/probe.sh *), Read'
-run "$rt" --check
+run "$rt" --check --grants-only
 assert "K9 a runner before a bundled script is a fixed command, exit 0" "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 for g in 'Bash(xargs bash *)' 'Bash(sudo sh *)'; do
   set_grants "$rt" "$g, Read"
-  run "$rt" --check
+  run "$rt" --check --grants-only
   assert "K10 $g is TYPE=arbitrary_code_grant" "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=arbitrary_code_grant ')" = true ] && echo true || echo false)"
 done
 set_grants "$gc" 'Bash(ready to *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "K11 a console fence's output line is not a command to grant" \
   "$( [ "$RC" = 1 ] && [ "$(hasre 'TYPE=grant_not_in_body MSG=Bash\(ready to')" = true ] && echo true || echo false)"
 set_grants "$gc" 'Bash(mycli status *), Read'
-run "$gc" --check
+run "$gc" --check --grants-only
 assert "K12 its prompt line is (pair of K11)" "$(is "$RC" 0)"
 
 ##########
@@ -405,26 +405,93 @@ drops="$(sed -n 's/^DROPPED=\(Bash(.*)\) WHY=\(inline code\|interpreter options\
 assert "L8 the sweep below has rows to check (positive control)" "$(is "$(grep -c . <<<"$drops")" 10)"
 while IFS= read -r g; do
   set_grants "$ifl" "$g, Read"
-  run "$ifl" --check
+  run "$ifl" --check --grants-only
   assert "L9 listed drop $g is rejected by --check as arbitrary_code_grant" \
     "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=arbitrary_code_grant ')" = true ] && echo true || echo false)"
 done <<<"$drops"
 for g in 'Bash(bash -lc *)' 'Bash(/bin/zsh -fc *)' 'Bash(sh -ec *)' 'Bash(env bash -lc *)' 'Bash(perl -lne *)'; do
   set_grants "$ifl" "$g, Read"
-  run "$ifl" --check
+  run "$ifl" --check --grants-only
   assert "L10 $g is TYPE=arbitrary_code_grant, exit 1" \
     "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=arbitrary_code_grant ')" = true ] && echo true || echo false)"
 done
 cands="$(sed -n 's/^CANDIDATE=//p' <<<"$listing" | paste -sd, -)"
 set_grants "$ifl" "$cands, Read"
-run "$ifl" --check
+run "$ifl" --check --grants-only
 assert "L11 every listed candidate, granted together, passes --check (pair of L9)" \
   "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 for g in 'Bash(bash -e script.sh *)' 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/x.sh *)' 'Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/x.py *)' 'Bash(node --version *)'; do
   set_grants "$ifl" "$g, Read"
-  run "$ifl" --check
+  run "$ifl" --check --grants-only
   assert "L12 near miss $g passes --check" "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 done
+
+##########
+# N. ungranted_command: a command the skill shows that no grant covers (#3755),
+#    and the --baseline / --emit-baseline ratchet the pre-commit gate uses
+##########
+echo "=== N: ungranted commands and baseline ==="
+ung="$(stage ungranted-skill)"
+run "$ung" --check
+assert "N1 an ungranted command fails --check (exit 1)" "$(is "$RC" 1)"
+assert "N2 a fence command with no grant is TYPE=ungranted_command, named by its candidate" \
+  "$(hasre 'SEVERITY=ERROR TYPE=ungranted_command MSG=.*shows `git diff --stat` .*grant Bash\(git diff \*\)')"
+assert "N3 an inline command span with no grant is reported" \
+  "$(hasre 'TYPE=ungranted_command MSG=.*`git restore README.md`')"
+assert "N4 a sidecar command is reported with its source" \
+  "$(hasre 'TYPE=ungranted_command MSG=.*`jq .labels labels.json` \(REFERENCE.md\)')"
+assert "N5 a command a narrower grant covers is not reported (grep -q under Bash(grep -q *), the #3733 shape)" \
+  "$(lacks 'TYPE=ungranted_command MSG=.*`grep')"
+assert "N6 a granted command is not reported (control)" "$(lacks 'TYPE=ungranted_command MSG=.*`(git status|gh label)')"
+assert "N7 a REVIEW-class command is left to the author, not reported" "$(lacks 'TYPE=ungranted_command MSG=.*git push')"
+assert "N8 exactly three ungranted rows" "$(is "$(grep -c 'TYPE=ungranted_command' <<<"$OUT")" 3)"
+assert "N9 failing output satisfies the contract" "$(validates "$OUT")"
+run "$ung" --check --grants-only
+assert "N10 --grants-only skips the finding (exit 0, no row)" \
+  "$( [ "$RC" = 0 ] && [ "$(lacks 'ungranted_command')" = true ] && echo true || echo false)"
+set_grants "$ung" "Read, Grep"
+run "$ung" --check
+assert "N11 a skill with no Bash grant gets no ungranted rows" \
+  "$( [ "$RC" = 0 ] && [ "$(field GRANTS)" = 0 ] && [ "$(lacks 'ungranted_command')" = true ] && echo true || echo false)"
+set_grants "$ung" "Bash, Read"
+run "$ung" --check
+assert "N12 a bare Bash covers every command: only the bare_bash row" \
+  "$( [ "$(hasre 'TYPE=bare_bash')" = true ] && [ "$(lacks 'ungranted_command')" = true ] && echo true || echo false)"
+
+# Baseline: keys are skill paths relative to the working directory.
+ung="$(stage ungranted-skill)"
+cd "$sandbox" || exit 1
+BL="$sandbox/baseline.txt"
+python3 "$HELPER" ungranted-skill --emit-baseline >"$BL" 2>/dev/null; RC=$?
+OUT="$(cat "$BL")"
+assert "N13 --emit-baseline prints skill<TAB>type<TAB>subject rows, exit 0" \
+  "$( [ "$RC" = 0 ] && [ "$(has "$(printf 'ungranted-skill\tungranted_command\tBash(git diff *)')")" = true ] && echo true || echo false)"
+assert "N14 ... one row per ERROR finding" "$(is "$(grep -c . "$BL")" 3)"
+OUT="$(python3 "$HELPER" ungranted-skill/SKILL.md --check --baseline "$BL" 2>/dev/null)"; RC=$?
+assert "N15 baselined findings pass, as WARN rows held by the baseline (SKILL.md path accepted)" \
+  "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && [ "$(grep -c 'SEVERITY=WARN TYPE=ungranted_command .*(held by the baseline)' <<<"$OUT")" = 3 ] && echo true || echo false)"
+assert "N16 held output satisfies the contract" "$(validates "$OUT")"
+printf '\nAlso `make build` here.\n' >>ungranted-skill/SKILL.md
+OUT="$(python3 "$HELPER" ungranted-skill --check --baseline "$BL" 2>/dev/null)"; RC=$?
+assert "N17 a new ungranted command is not held (exit 1, ERROR row)" \
+  "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=ungranted_command MSG=.*`make build`')" = true ] && echo true || echo false)"
+set_grants ungranted-skill "Bash(git status *), Bash(gh label list *), Bash(grep -q *), Bash(git diff *), Bash(make build *), Read"
+OUT="$(python3 "$HELPER" ungranted-skill --check --baseline "$BL" 2>/dev/null)"; RC=$?
+assert "N18 a baseline entry the skill no longer earns is ERROR stale_baseline" \
+  "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=stale_baseline MSG=.*ungranted_command Bash\(git diff \*\)')" = true ] && echo true || echo false)"
+assert "N19 stale output satisfies the contract" "$(validates "$OUT")"
+OUT="$(python3 "$HELPER" ungranted-skill "$cli" --check 2>/dev/null)"; RC=$?
+assert "N20 several skills give one section each, exit 1 if any fails" \
+  "$( [ "$RC" = 1 ] && [ "$(grep -c '^=== END SKILL GRANT CHECK ===$' <<<"$OUT")" = 2 ] && echo true || echo false)"
+python3 "$HELPER" ungranted-skill --baseline "$BL" >/dev/null 2>&1; RC=$?
+assert "N21 --baseline without --check is a usage error (exit 2)" "$(is "$RC" 2)"
+printf 'one-column-only\n' >"$sandbox/bad.txt"
+python3 "$HELPER" ungranted-skill --check --baseline "$sandbox/bad.txt" >/dev/null 2>&1; RC=$?
+assert "N22 a malformed baseline is exit 2" "$(is "$RC" 2)"
+cd "$repo_root" || exit 1
+OUT="$(python3 "$HELPER" --check --baseline scripts/skill-grant-check-baseline.txt feedback-plugin/skills/feedback-session 2>/dev/null)"; RC=$?
+assert "N23 feedback-session shows no ungranted git restore (#3755)" \
+  "$( [ "$RC" = 0 ] && [ "$(lacks 'git restore')" = true ] && echo true || echo false)"
 
 ##########
 # M. The docstring states what the anchors rest on and the known limits

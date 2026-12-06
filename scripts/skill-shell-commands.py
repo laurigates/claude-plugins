@@ -122,11 +122,30 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
                         unquoted (see CANDIDATE above). The quoted body
                         invocation is fine
   grant_not_in_body     the grant's words match no command segment
+  ungranted_command     a CANDIDATE command the skill shows (SKILL.md or a
+                        sidecar) that no Bash grant covers by token prefix,
+                        so it prompts mid-run (#3733, #3755). Reported only
+                        when the skill grants at least one Bash command; a
+                        bare `Bash` covers everything. REVIEW and DROPPED
+                        patterns are never reported. The subject is the
+                        candidate pattern. --grants-only skips this finding
+  stale_baseline        (with --baseline) an entry for this skill that --check
+                        no longer reports; delete the line
   WARN rows (exit 0, STATUS=WARN):
   hazardous_grant       a grant for a REVIEW-class command; confirm running it
                         is what the skill is for (house practice grants
                         Bash(git push *) in PR skills and anchored sudo forms
                         in diagnostics skills)
+  An ERROR finding listed in the --baseline file is held: printed as WARN with
+  "(held by the baseline)". The pre-commit hook skill-grant-check runs
+  --check --baseline scripts/skill-grant-check-baseline.txt on changed
+  SKILL.md files, so findings that predate it do not block an unrelated edit.
+
+--baseline FILE   lines `skill<TAB>type<TAB>subject`, skill relative to the
+                  working directory (run from the repo root); `#` comments
+--emit-baseline   print those lines for each skill's ERROR findings, nothing
+                  else, exit 0 (seeds or refreshes one skill's entries)
+--grants-only     --check the grants alone, without ungranted_command
 
 Known limits (both modes; read the body as well):
   - A VAR=$(cmd with spaces) assignment prefix mis-lists the command after
@@ -143,13 +162,18 @@ Known limits (both modes; read the body as well):
     read as the script: `bash -o pipefail x.sh` gives Bash(bash -o pipefail *).
 
 Usage:
-  python3 scripts/skill-shell-commands.py <skill-dir> [--check]
+  python3 scripts/skill-shell-commands.py <skill-dir>
+  python3 scripts/skill-shell-commands.py <skill-dir|SKILL.md>... --check
+      [--baseline FILE] [--grants-only]
+  python3 scripts/skill-shell-commands.py <skill-dir|SKILL.md>... --emit-baseline
+  --check takes several skills and prints one section per skill.
 
 Exit codes:
   0 - listing printed, or --check found no ERROR (STATUS=OK or WARN)
   1 - --check found an ERROR row
   2 - usage or environment error (bad arguments, no SKILL.md, the shared
-      library or markdown parser missing or failing)
+      library or markdown parser missing or failing, a --baseline file
+      unreadable or malformed)
 """
 
 from __future__ import annotations
@@ -874,6 +898,9 @@ class Inventory:
         self.scripts: dict[tuple[str, str, int], list] = {}
         # pattern -> [words, fixed drop reason or None, shown with arguments]
         self.patterns: dict[str, list] = {}
+        # pattern -> [(full token list as shown, source), ...]: what an
+        # allowed-tools grant has to cover for ungranted_command (#3755)
+        self.shown: dict[str, list[tuple[list[str], str]]] = {}
         self.match_tokens: list[list[str]] = []
 
     @staticmethod
@@ -882,10 +909,18 @@ class Inventory:
         entry[0] += 1
         entry[1].add(source)
 
-    def _pattern(self, words: list[str], fixed: str | None, with_args: bool) -> None:
+    def _pattern(
+        self,
+        words: list[str],
+        fixed: str | None,
+        with_args: bool,
+        toks: list[str],
+        source: str,
+    ) -> None:
         pattern = "Bash(%s *)" % " ".join(words)
         entry = self.patterns.setdefault(pattern, [words, fixed, False])
         entry[2] = entry[2] or with_args
+        self.shown.setdefault(pattern, []).append((toks, source))
 
     def add(self, stripped: str, raw: str, source: str, src_type: str) -> None:
         toks = tokens_of(stripped)
@@ -908,7 +943,9 @@ class Inventory:
                 path, interp = toks[width], " ".join(toks[:width])
                 quoted = 1 if ('"' + path in raw or "'" + path in raw) else 0
                 self._bump(self.scripts, (path, interp, quoted), source)
-                self._pattern([w for w in (interp, path) if w], None, True)
+                self._pattern(
+                    [w for w in (interp, path) if w], None, True, toks, source
+                )
                 return
 
         words, why = grant_words(toks)
@@ -920,7 +957,13 @@ class Inventory:
         if not why and any(DYNAMIC_WORD.search(w) for w in words):
             why = DYNAMIC
         with_args = not (src_type == "inline_code" and len(toks) == 1)
-        self._pattern((["sudo"] if sudo else []) + words, why, with_args)
+        self._pattern(
+            (["sudo"] if sudo else []) + words,
+            why,
+            with_args,
+            (["sudo"] if sudo else []) + toks,
+            source,
+        )
 
     def resolved(
         self,
@@ -1072,14 +1115,27 @@ def collect(skill_dir: str, title: str) -> tuple[Inventory, int]:
 
 
 # --- check ---------------------------------------------------------------------
+def prefix_match(words: list[str], toks: list[str]) -> bool:
+    """A grant's words are a token prefix of a shown command (a `*` word globs)."""
+    return len(toks) >= len(words) and all(
+        fnmatch.fnmatchcase(t, w) if "*" in w else t == w for w, t in zip(words, toks)
+    )
+
+
 def grant_findings(
-    skill_dir: str, inv: Inventory
-) -> tuple[int, list[tuple[str, str, str]]]:
+    skill_dir: str, inv: Inventory, ungranted: bool = True
+) -> tuple[int, list[tuple[str, str, str, str]]]:
+    """(Bash grant count, [(severity, type, msg, subject), ...]).
+
+    The subject is what a baseline entry keys on: the grant token for a grant
+    finding, the candidate pattern for ungranted_command.
+    """
     sys.path.insert(0, LIB)
     from allowed_tools import bash_inner, classify, read_allowed_tools  # noqa: E402
 
-    findings: list[tuple[str, str, str]] = []  # (severity, type, msg)
+    findings: list[tuple[str, str, str, str]] = []
     grants = 0
+    covers: list[list[str]] = []  # each Bash grant's words; [] admits everything
     for token in read_allowed_tools(os.path.join(skill_dir, "SKILL.md")):
         kind = classify(token)
         inner = bash_inner(token)
@@ -1093,16 +1149,20 @@ def grant_findings(
                     kind,
                     "%s is a full-shell grant; list the commands the skill runs "
                     "as Bash(<command> *)" % token,
+                    token,
                 )
             )
-            continue
+            if inner is None:  # a bare `Bash`
+                covers.append([])
+                continue
         pattern = " ".join(inner.split())
         for suffix in (":*", " *"):
             if pattern.endswith(suffix):
                 pattern = pattern[: -len(suffix)].rstrip()
                 break
-        words = tokens_of(pattern)
-        if not words:
+        words = tokens_of(pattern) if pattern not in ("*", "") else []
+        covers.append(words)
+        if kind or not words:
             continue
         if QUOTED_ANCHOR.search(pattern):
             findings.append(
@@ -1112,6 +1172,7 @@ def grant_findings(
                     "%s quotes the script path; write the rule unquoted, "
                     "Bash(%s *), which also matches a quoted invocation"
                     % (token, " ".join(words)),
+                    token,
                 )
             )
         cls = grant_class(words)
@@ -1123,6 +1184,7 @@ def grant_findings(
                     "%s names no %s subcommand, so it admits every one; grant "
                     "the subcommands the skill runs, as Bash(%s <subcommand> *)"
                     % (token, words[0].rstrip("*"), words[0].rstrip("*")),
+                    token,
                 )
             )
         elif cls and cls[0] == ARB:
@@ -1131,6 +1193,7 @@ def grant_findings(
                     "ERROR",
                     ARB,
                     "%s pre-approves arbitrary code (%s)" % (token, cls[1]),
+                    token,
                 )
             )
         elif cls:
@@ -1140,31 +1203,153 @@ def grant_findings(
                     HAZ,
                     "%s pre-approves a hazardous command (%s); confirm running "
                     "it is what the skill is for" % (token, cls[1]),
+                    token,
                 )
             )
 
-        def matches(toks: list[str]) -> bool:
-            return len(toks) >= len(words) and all(
-                fnmatch.fnmatchcase(t, w) if "*" in w else t == w
-                for w, t in zip(words, toks)
-            )
-
-        if not any(matches(t) for t in inv.match_tokens):
+        if not any(prefix_match(words, t) for t in inv.match_tokens):
             head_seen = any(t and t[0] == words[0] for t in inv.match_tokens)
             msg = "%s matches no command the skill or its sidecars show" % token
             if head_seen and len(words) > 1:
                 msg += "; it runs %s, but not as %s" % (words[0], " ".join(words))
-            findings.append(("ERROR", "grant_not_in_body", msg))
+            findings.append(("ERROR", "grant_not_in_body", msg, token))
+
+    # ungranted_command (#3755): a skill that grants Bash commands at all has
+    # opted into narrow grants, so every CANDIDATE it shows needs one, or it
+    # prompts mid-run (#3733: a missing grep grant). REVIEW and DROPPED rows
+    # are left out: those are not granted by default.
+    if grants and ungranted:
+        cands, _, _ = inv.resolved()
+        for pattern in cands:
+            missed = [
+                (toks, src)
+                for toks, src in inv.shown.get(pattern, [])
+                if not any(prefix_match(words, toks) for words in covers)
+            ]
+            if not missed:
+                continue
+            toks, _ = missed[0]
+            sources = ",".join(sorted({src for _, src in missed}))
+            findings.append(
+                (
+                    "ERROR",
+                    "ungranted_command",
+                    "%s shows `%s` (%s) but no allowed-tools grant covers it; "
+                    "grant %s, or reword it so the skill does not show it as a "
+                    "command it runs" % (skill_dir, " ".join(toks), sources, pattern),
+                    pattern,
+                )
+            )
     findings.sort(key=lambda f: 0 if f[0] == "ERROR" else 1)
     return grants, findings
 
 
+def baseline_key(skill_dir: str) -> str:
+    """A skill's baseline key: its path relative to the working directory."""
+    return os.path.normpath(os.path.relpath(os.path.abspath(skill_dir)))
+
+
+def read_baseline(path: str, title: str) -> set[tuple[str, str, str]]:
+    entries: set[tuple[str, str, str]] = set()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except OSError as exc:
+        emit_env_error(title, "baseline_unreadable", "%s: %s" % (path, exc))
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3:
+            emit_env_error(
+                title,
+                "baseline_malformed",
+                "%s: %r (want skill<TAB>type<TAB>subject)" % (path, line),
+            )
+        entries.add((parts[0], parts[1], parts[2]))
+    return entries
+
+
+def apply_baseline(
+    key: str, findings: list, baseline: set[tuple[str, str, str]]
+) -> list[tuple[str, str, str, str]]:
+    """Hold baselined ERROR findings as WARN; an unused entry is stale_baseline."""
+    held = {(t, subj) for k, t, subj in baseline if k == key}
+    used = set()
+    out = []
+    for sev, itype, msg, subj in findings:
+        if sev == "ERROR" and (itype, subj) in held:
+            used.add((itype, subj))
+            out.append(("WARN", itype, msg + " (held by the baseline)", subj))
+        else:
+            out.append((sev, itype, msg, subj))
+    for itype, subj in sorted(held - used):
+        out.append(
+            (
+                "ERROR",
+                "stale_baseline",
+                "the baseline holds %s %s for %s, which --check no longer "
+                "reports; delete that baseline line" % (itype, subj, key),
+                subj,
+            )
+        )
+    out.sort(key=lambda f: 0 if f[0] == "ERROR" else 1)
+    return out
+
+
+def check_one(skill_dir: str, baseline: set | None, emit: bool, ungranted: bool) -> int:
+    title = "SKILL GRANT CHECK"
+    inv, files_scanned = collect(skill_dir, title)
+    grants, findings = grant_findings(skill_dir, inv, ungranted)
+    key = baseline_key(skill_dir)
+    if emit:
+        for sev, itype, _, subj in findings:
+            if sev == "ERROR":
+                print("%s\t%s\t%s" % (key, itype, subj))
+        return 0
+    if baseline is not None:
+        findings = apply_baseline(key, findings, baseline)
+    print("=== %s ===" % title)
+    print("SKILL=%s" % skill_dir)
+    print("FILES_SCANNED=%d" % files_scanned)
+    print("COMMANDS=%d" % len(inv.heads))
+    print("SCRIPTS=%d" % len(inv.scripts))
+    errors = sum(1 for f in findings if f[0] == "ERROR")
+    item_status = "ERROR" if errors else ("WARN" if findings else "OK")
+    print("GRANTS=%d" % grants)
+    print("STATUS=%s" % item_status)
+    if findings:
+        first = next(f for f in findings if f[0] == item_status)
+        reason = one_line("%s: %s" % (first[1], first[2]))[:180]
+        if len(findings) > 1:
+            reason += " (+%d more)" % (len(findings) - 1)
+        print("REASON=%s" % reason)
+    print("ISSUE_COUNT=%d" % len(findings))
+    if findings:
+        print("ISSUES:")
+        for sev, itype, msg, _ in findings:
+            print("  - SEVERITY=%s TYPE=%s MSG=%s" % (sev, itype, one_line(msg)))
+    print("=== END %s ===" % title)
+    return 1 if errors else 0
+
+
 def main(argv: list[str]) -> int:
-    check = False
+    check = emit = grants_only = False
+    baseline_path = None
     positional = []
-    for arg in argv:
+    args = list(argv)
+    while args:
+        arg = args.pop(0)
         if arg == "--check":
             check = True
+        elif arg == "--emit-baseline":
+            check = emit = True
+        elif arg == "--grants-only":
+            grants_only = True
+        elif arg == "--baseline":
+            if not args or args[0].startswith("-"):
+                usage("--baseline requires a file")
+            baseline_path = args.pop(0)
         elif arg in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -1172,13 +1357,21 @@ def main(argv: list[str]) -> int:
             usage("unknown argument: %s" % arg)
         else:
             positional.append(arg)
-    if len(positional) != 1:
-        usage("expected exactly one skill directory")
-    skill_dir = positional[0]
-    if not os.path.isdir(skill_dir):
-        usage("not a directory: %s" % skill_dir)
-    if not os.path.isfile(os.path.join(skill_dir, "SKILL.md")):
-        usage("no SKILL.md in %s" % skill_dir)
+    if (baseline_path or grants_only) and not check:
+        usage("--baseline and --grants-only need --check")
+    if not positional or (len(positional) > 1 and not check):
+        usage("expected exactly one skill directory (several only with --check)")
+    skill_dirs = []
+    for arg in positional:
+        # pre-commit passes SKILL.md paths; a skill dir works the same.
+        skill_dir = (
+            os.path.dirname(arg) or "." if os.path.basename(arg) == "SKILL.md" else arg
+        )
+        if not os.path.isdir(skill_dir):
+            usage("not a directory: %s" % skill_dir)
+        if not os.path.isfile(os.path.join(skill_dir, "SKILL.md")):
+            usage("no SKILL.md in %s" % skill_dir)
+        skill_dirs.append(skill_dir)
 
     title = "SKILL GRANT CHECK" if check else "SKILL SHELL COMMANDS"
     for needed in (EXTRACT, SHELL_AWK, ALLOWED_TOOLS_PY):
@@ -1187,6 +1380,14 @@ def main(argv: list[str]) -> int:
                 title, "missing_helper", "shared library file not found: %s" % needed
             )
 
+    if check:
+        baseline = read_baseline(baseline_path, title) if baseline_path else None
+        rc = 0
+        for skill_dir in skill_dirs:
+            rc = max(rc, check_one(skill_dir, baseline, emit, not grants_only))
+        return rc
+
+    skill_dir = skill_dirs[0]
     inv, files_scanned = collect(skill_dir, title)
 
     print("=== %s ===" % title)
@@ -1194,25 +1395,6 @@ def main(argv: list[str]) -> int:
     print("FILES_SCANNED=%d" % files_scanned)
     print("COMMANDS=%d" % len(inv.heads))
     print("SCRIPTS=%d" % len(inv.scripts))
-    if check:
-        grants, findings = grant_findings(skill_dir, inv)
-        errors = sum(1 for f in findings if f[0] == "ERROR")
-        item_status = "ERROR" if errors else ("WARN" if findings else "OK")
-        print("GRANTS=%d" % grants)
-        print("STATUS=%s" % item_status)
-        if findings:
-            first = next(f for f in findings if f[0] == item_status)
-            reason = one_line("%s: %s" % (first[1], first[2]))[:180]
-            if len(findings) > 1:
-                reason += " (+%d more)" % (len(findings) - 1)
-            print("REASON=%s" % reason)
-        print("ISSUE_COUNT=%d" % len(findings))
-        if findings:
-            print("ISSUES:")
-            for sev, itype, msg in findings:
-                print("  - SEVERITY=%s TYPE=%s MSG=%s" % (sev, itype, one_line(msg)))
-        print("=== END %s ===" % title)
-        return 1 if errors else 0
 
     for (head, sub, sub2), (count, sources) in sorted(inv.heads.items()):
         print(

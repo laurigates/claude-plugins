@@ -279,8 +279,16 @@ repos:
         name: skill shell-command / grant helper regression (#3464)
         entry: ./scripts/tests/test-skill-shell-commands.sh
         language: script
-        files: '^scripts/(skill-shell-commands\.py|lib/(allowed_tools\.py|shell-commands\.awk|extract-md-elements\.py)|tests/(test-skill-shell-commands\.sh|fixtures/skill-shell-commands/.*))$'
+        files: '^scripts/(skill-shell-commands\.py|skill-grant-check-baseline\.txt|lib/(allowed_tools\.py|shell-commands\.awk|extract-md-elements\.py)|tests/(test-skill-shell-commands\.sh|fixtures/skill-shell-commands/.*))$'
         pass_filenames: false
+      # A changed skill's grants must match the commands it shows: no grant for
+      # a command it never shows, no command it shows without a grant. Findings
+      # that predate the gate are held in the baseline (#3755).
+      - id: skill-grant-check
+        name: changed skills' grants match their commands (#3755)
+        entry: python3 scripts/skill-shell-commands.py --check --baseline scripts/skill-grant-check-baseline.txt
+        language: system
+        files: '^[^/]+-plugin/skills/.*/SKILL\.md$'
       # evalCoverageFloor counts that an evals.json EXISTS; this proves each
       # golden-set suite grades -- patterns compile and recorded probes pass or
       # fail as they should, a fabricated abstention answer on its absent_regex
