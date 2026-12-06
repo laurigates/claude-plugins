@@ -520,6 +520,23 @@ assert "O7 the pinned candidates pass --check, ungranted rows aside from the dro
   "$( [ "$(lacks 'TYPE=broad_shell_grant')" = true ] && [ "$(lacks 'TYPE=grant_not_in_body')" = true ] && [ "$(lacks 'TYPE=ungranted_command MSG=.*`(uv run pytest|npm run build|npx|uvx|bun)')" = true ] && echo true || echo false)"
 
 ##########
+# P. generate-image runs its bundled generator through ${CLAUDE_SKILL_DIR}
+#    and grants exactly that, instead of a repo-root .claude/scripts path that
+#    resolves only in this checkout (#3669)
+##########
+echo "=== P: generate-image bundled script ==="
+gi="$repo_root/tools-plugin/skills/generate-image"
+run "$gi"
+assert "P1 the body runs the bundled script via uv run, anchored" \
+  "$(has 'SCRIPT=${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py INTERP=uv run QUOTED=0 COUNT=1 SOURCES=SKILL.md')"
+assert "P2 the bundled script exists" "$( [ -f "$gi/scripts/nano_banana_pro.py" ] && echo true || echo false)"
+assert "P3 the body no longer names the repo-root path" \
+  "$(grep -q '\.claude/scripts/nano_banana_pro' "$gi/SKILL.md" && echo false || echo true)"
+run "$gi" --check
+assert "P4 generate-image passes --check, ungranted commands included" \
+  "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
+
+##########
 # M. The docstring states what the anchors rest on and the known limits
 #    (#3464 round 4 R3); --help prints it
 ##########

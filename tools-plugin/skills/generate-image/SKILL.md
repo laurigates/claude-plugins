@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
+modified: 2026-12-06
 reviewed: 2026-04-25
 description: "Image generation via Gemini 3 Pro Image: aspect ratio, resolution, reference images. Use when creating artwork, product photos, or mockups with AI."
-allowed-tools: Read, WebFetch
+allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py *), Bash(echo *), Read, WebFetch
 model: haiku
 args: <prompt> [--aspect <ratio>] [--resolution <size>] [--reference <path>] [--output <path>]
 disable-model-invocation: true
@@ -63,11 +63,12 @@ If not set, get one from: https://aistudio.google.com/apikey
    - Read `--aspect` (default `16:9`), `--resolution` (default `2K`),
      each `--reference <path>` (at most 5), and `--output <path>` if given
 
-2. **Build and execute the command**, substituting the parsed values for the
+2. **Build and execute the command** with the bundled script, whose inline
+   dependencies (`google-genai`, `pillow`) uv installs on first run, substituting the parsed values for the
    `<...>` slots. Add one `--reference <path>` per reference image and
    `--output <path>` only when given:
    ```bash
-   uv run python .claude/scripts/nano_banana_pro.py "<prompt>" \
+   uv run ${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py "<prompt>" \
      --aspect <ratio> \
      --resolution <size> \
      --reference <path>
