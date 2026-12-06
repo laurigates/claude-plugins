@@ -24,7 +24,7 @@ go-feature-flag-cli lint flags.goff.yaml --format yaml
 The file is positional. `--format` / `-f` names the **input** format (`yaml` default, `json`, `toml`); the command prints errors and exits non-zero on an invalid file. In GitHub Actions, use the upstream action:
 
 ```yaml
-- uses: go-feature-flag/gofeatureflag-lint-action@v1
+- uses: go-feature-flag/gofeatureflag-lint-action@v1.1.0
   with:
     flag-file: ./flags.goff.yaml
     format: yaml
