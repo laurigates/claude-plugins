@@ -494,6 +494,32 @@ assert "N23 feedback-session shows no ungranted git restore (#3755)" \
   "$( [ "$RC" = 0 ] && [ "$(lacks 'git restore')" = true ] && echo true || echo false)"
 
 ##########
+# O. Runner wildcards (#3668): --check rejects Bash(npx *), Bash(uvx *),
+#    Bash(uv run *), Bash(npm run *), Bash(bun *) as broad_shell_grant, so the
+#    listing pins the package or script after the runner instead
+##########
+echo "=== O: runner wildcards ==="
+rnr="$sandbox/runners"; mkdir -p "$rnr"
+printf -- '---\nname: runners\ndescription: Fixture. Use when testing.\nallowed-tools: Read\n---\n\n```bash\nuv run pytest -q\nnpm run build\nnpx playwright test\nuvx ruff check .\nbun test\nuv run --with rich report.py\n```\n' >"$rnr/SKILL.md"
+run "$rnr"
+assert "O1 uv run pins its command" "$(has 'CANDIDATE=Bash(uv run pytest *)')"
+assert "O2 npm run pins its script" "$(has 'CANDIDATE=Bash(npm run build *)')"
+assert "O3 npx and uvx pin their package, bun its subcommand (controls)" \
+  "$( [ "$(has 'CANDIDATE=Bash(npx playwright *)')" = true ] && [ "$(has 'CANDIDATE=Bash(uvx ruff *)')" = true ] && [ "$(has 'CANDIDATE=Bash(bun test *)')" = true ] && echo true || echo false)"
+assert "O4 no runner wildcard is ever a candidate" "$(lacks '^CANDIDATE=Bash\((npx|uvx|uv run|npm run|bun) \*\)')"
+assert "O5 an option before the script leaves nothing pinned: DROPPED" "$(hasre '^DROPPED=Bash\(uv run --with \*\) WHY=runner')"
+for g in 'Bash(npx *)' 'Bash(uvx *)' 'Bash(uv run *)' 'Bash(npm run *)' 'Bash(bun *)' 'Bash(npx:*)'; do
+  set_grants "$rnr" "$g, Read"
+  run "$rnr" --check --grants-only
+  assert "O6 $g is ERROR broad_shell_grant" \
+    "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=broad_shell_grant ')" = true ] && echo true || echo false)"
+done
+set_grants "$rnr" "Bash(uv run pytest *), Bash(npm run build *), Bash(npx playwright *), Bash(uvx ruff *), Bash(bun test *), Read"
+run "$rnr" --check
+assert "O7 the pinned candidates pass --check, ungranted rows aside from the dropped one" \
+  "$( [ "$(lacks 'TYPE=broad_shell_grant')" = true ] && [ "$(lacks 'TYPE=grant_not_in_body')" = true ] && [ "$(lacks 'TYPE=ungranted_command MSG=.*`(uv run pytest|npm run build|npx|uvx|bun)')" = true ] && echo true || echo false)"
+
+##########
 # M. The docstring states what the anchors rest on and the known limits
 #    (#3464 round 4 R3); --help prints it
 ##########

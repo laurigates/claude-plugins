@@ -11,7 +11,8 @@
 # patterns (decided on #2839; the grant model is
 # .claude/rules/agentic-permissions.md). This lint held the existing offenders
 # in a baseline while #3464 (bare Bash) and #3668 (interpreter wildcards)
-# migrated them; the baseline is now empty, so any hit fails.
+# migrated them. #3668 then classed runner wildcards as broad too; the
+# baseline holds the ones that predate that, as a second migration queue.
 #
 # FINDINGS
 #   bare_bash          a bare `Bash` token
@@ -19,9 +20,13 @@
 #                      interp in bash sh zsh python python3 node, however
 #                      spelled: no space before * (bash*), extra spaces, a
 #                      path or env prefix (/bin/bash *, env bash *), or an
-#                      inline-code flag (bash -c *, node -e *)
+#                      inline-code flag (bash -c *, node -e *); and a runner
+#                      wildcard, Bash(npx *), Bash(uvx *), Bash(uv run *),
+#                      Bash(npm run *), Bash(bun *) (or :*), which runs an
+#                      arbitrary package or project script (#3668)
 # An anchored bundled-script grant, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/x.sh *),
-# is narrow and never a finding.
+# is narrow and never a finding; so is a runner pinned to a package, script or
+# subcommand: Bash(npx playwright *), Bash(bun test *).
 #
 # WHAT IT SCANS
 # <plugin>/skills/**/SKILL.md under every top-level `*-plugin` directory, the
@@ -191,7 +196,7 @@ if not scoped:
         with open(baseline, "w", encoding="utf-8") as fh:
             fh.write("# Bare-Bash grant baseline -- see scripts/check-bare-bash-grant.sh.\n"
                      "# path<TAB>type<TAB>token: full-shell allowed-tools grants that predate\n"
-                     "# the lint and wait for the #3464 migration. Entries may only be removed;\n"
+                     "# the lint and wait for migration (#3464, #3668). Entries may only be removed;\n"
                      "# rewrite with --update-baseline, which never adds one.\n")
             for row in sorted(base):
                 fh.write("\t".join(row) + "\n")

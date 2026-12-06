@@ -297,15 +297,57 @@ assert "I10 narrow look-alikes are not hits" \
 assert "I11 exactly 10 rows" "$(is "$(grep -c . <<<"$OUT")" 10)"
 
 ##########
-# J. The shipped baseline is empty, so the lint is a plain gate (#3668)
+# J. The shipped baseline holds only runner wildcards, the second migration
+#    queue (#3668); the repository passes the ratchet
 ##########
-echo "=== J: shipped baseline is empty ==="
+echo "=== J: shipped baseline ==="
 shipped="$repo_root/scripts/bare-bash-grant-baseline.txt"
 assert "J1 the shipped baseline exists" "$( [ -f "$shipped" ] && echo true || echo false)"
-assert "J2 the shipped baseline holds no entries" "$(is "$(grep -cv '^#' "$shipped")" 0)"
+assert "J2 every shipped entry is a runner-wildcard broad_shell_grant (no bare Bash or interpreter wildcard)" \
+  "$(is "$(grep -v '^#' "$shipped" | grep -cvE '	broad_shell_grant	Bash\((npx|uvx|uv run|npm run|bun)( \*|:\*)\)$')" 0)"
 run_check "$repo_root"
-assert "J3 the repository has no full-shell grant (STATUS=OK)" "$(is "$(field STATUS)" OK)"
+assert "J3 the repository passes the ratchet (exit 0, nothing new)" \
+  "$( [ "$RC" = 0 ] && [ "$(field NEW_HITS)" = 0 ] && [ "$(field STALE_BASELINE)" = 0 ] && echo true || echo false)"
 assert "J4 ... and scanned skills (positive control)" "$( [ "$(field SKILLS_SCANNED)" -gt 0 ] && echo true || echo false)"
+assert "J5 no bare Bash anywhere" "$(is "$(field BARE_BASH_HITS)" 0)"
+
+##########
+# K. Runner wildcards are broad_shell_grant (#3668): each runs an arbitrary
+#    package or script, so a new one fails while a baselined one holds
+##########
+echo "=== K: runner wildcards ==="
+k="$sandbox/k"
+make_skill "$k" "x-plugin/skills/npx-star"     'allowed-tools: Bash(npx *), Read'
+make_skill "$k" "x-plugin/skills/uvx-star"     'allowed-tools: Bash(uvx *), Read'
+make_skill "$k" "x-plugin/skills/uv-run-star"  'allowed-tools: Bash(uv run *), Read'
+make_skill "$k" "x-plugin/skills/npm-run-star" 'allowed-tools: Bash(npm run *), Read'
+make_skill "$k" "x-plugin/skills/bun-star"     'allowed-tools: Bash(bun *), Read'
+make_skill "$k" "x-plugin/skills/npx-colon"    'allowed-tools: Bash(npx:*), Read'
+make_skill "$k" "x-plugin/skills/uv-run-glued" 'allowed-tools: Bash(uv run*), Read'
+# Negative controls: the runner pinned to a package, script or subcommand.
+make_skill "$k" "x-plugin/skills/npx-pinned"   'allowed-tools: Bash(npx playwright test *), Read'
+make_skill "$k" "x-plugin/skills/uv-run-script" 'allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/x.py *), Read'
+make_skill "$k" "x-plugin/skills/bun-test"     'allowed-tools: Bash(bun test *), Read'
+make_skill "$k" "x-plugin/skills/npm-run-lint" 'allowed-tools: Bash(npm run lint *), Read'
+make_skill "$k" "x-plugin/skills/uvx-pinned"   'allowed-tools: Bash(uvx ruff *), Read'
+run_check "$k" --list
+for s in npx-star uvx-star uv-run-star npm-run-star bun-star npx-colon uv-run-glued; do
+  assert "K1 $s is broad_shell_grant" "$(listed "$s" broad_shell_grant)"
+done
+assert "K2 pinned runner grants are not hits" \
+  "$(grep -qE 'npx-pinned|uv-run-script|bun-test|npm-run-lint|uvx-pinned' <<<"$OUT" && echo false || echo true)"
+assert "K3 exactly 7 rows" "$(is "$(grep -c . <<<"$OUT")" 7)"
+kb="$sandbox/k-baseline.txt"
+printf 'x-plugin/skills/npx-star/SKILL.md\tbroad_shell_grant\tBash(npx *)\n' >"$kb"
+rm -rf "$k/x-plugin/skills/"{uvx-star,uv-run-star,npm-run-star,bun-star,npx-colon,uv-run-glued}
+run_check "$k" --baseline "$kb"
+assert "K4 a baselined Bash(npx *) passes as WARN, exit 0" \
+  "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && echo true || echo false)"
+make_skill "$k" "x-plugin/skills/npx-new" 'allowed-tools: Bash(npx *), Read'
+run_check "$k" --baseline "$kb"
+assert "K5 a new Bash(npx *) fails as new_hit, exit 1" \
+  "$( [ "$RC" = 1 ] && grep -q 'SEVERITY=ERROR TYPE=new_hit SKILL=x-plugin/skills/npx-new/SKILL.md HIT_TYPE=broad_shell_grant' <<<"$OUT" && echo true || echo false)"
+assert "K6 mixed output satisfies the contract" "$(validates "$OUT")"
 
 echo ""
 echo "Passed: $pass_count, Failed: $fail_count"

@@ -89,8 +89,10 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
   rows are where lone mentions are kept out of the candidates.
   ERROR rows (exit 1):
   bare_bash             a bare `Bash` remains
-  broad_shell_grant     Bash(*) or an interpreter wildcard remains (the lint's
-                        classifier, scripts/lib/allowed_tools.py)
+  broad_shell_grant     Bash(*), an interpreter wildcard or a runner wildcard
+                        (Bash(npx *), Bash(uvx *), Bash(uv run *),
+                        Bash(npm run *), Bash(bun *); #3668) remains (the
+                        lint's classifier, scripts/lib/allowed_tools.py)
   arbitrary_code_grant  a grant that pre-approves arbitrary code the way an
                         interpreter wildcard does: an inline-code flag, alone
                         or inside a single-dash option cluster (c for sh,
@@ -155,9 +157,11 @@ Known limits (both modes; read the body as well):
     `gcloud compute instances delete` gets no REVIEW row.
   - A path on a variable other than the two anchors (`${SKILL_DIR}/x.sh`) is
     offered as an ordinary candidate.
-  - Runner wildcards (Bash(npx *), Bash(uvx *), Bash(uv run *),
-    Bash(npm run *), Bash(bun *)) and exec-capable tools (fd -x, ssh, strace,
-    command) pass both the listing and --check.
+  - Exec-capable tools (fd -x, ssh, strace, command) pass both the listing
+    and --check. Runner wildcards no longer do (#3668): --check rejects
+    Bash(npx *) and its kin, and the listing pins the word after `uv run` or
+    `npm run` (Bash(uv run pytest *)), dropping the pattern when an option
+    comes first.
   - An interpreter option that takes an argument, other than python's -m, is
     read as the script: `bash -o pipefail x.sh` gives Bash(bash -o pipefail *).
 
@@ -434,6 +438,13 @@ LONE_WORD = (
     "arguments; grant it only if the skill runs it"
 )
 GLOBAL_OPT = "global option before the subcommand; a prefix grant cannot narrow it"
+# `uv run` and `npm run` take the command or script as their next word; a grant
+# that stops before it is a runner wildcard, broad_shell_grant (#3668).
+OPEN_RUNNERS = {("uv", "run"), ("npm", "run")}
+RUNNER_OPEN = (
+    "runner with nothing pinned: Bash(%s *) runs any package or script "
+    "(broad_shell_grant, #3668); pin the script after it"
+)
 DESTRUCTIVE = "destructive: a prefix grant on it also admits the dangerous forms"
 HAZARD_HEADS = {
     "rm": "destructive: Bash(rm *) also admits rm -rf",
@@ -774,6 +785,10 @@ def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
         t1 = toks[1]
         if PLAIN.match(t1):
             words = [head, t1]
+            if (head, t1) in OPEN_RUNNERS:
+                if len(toks) > 2 and not toks[2].startswith("-"):
+                    return words + [toks[2]], None
+                return words + toks[2:3], RUNNER_OPEN % " ".join(words + toks[2:3])
             subs = TWO_LEVEL.get(head, set())
             if (
                 head in TWO_LEVEL
