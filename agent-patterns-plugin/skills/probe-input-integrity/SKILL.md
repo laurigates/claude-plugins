@@ -138,7 +138,6 @@ the first match is someone else's resource.
 | `lsof -p ""` | Lists open files of **every** process |
 | `git -C "" …` | Acts on the current directory's repo |
 | `tool --resume ""` | Often treated as "no resume": a new session starts |
-| `ps -p ""`, `pgrep -f ""` | Matches all processes |
 
 > Observed 2026-11 (an agent-CLI probe): a scratch TUI started in tmux exited
 > at a trust prompt, so `tmux display '#{pane_pid}'` returned nothing.
@@ -152,8 +151,9 @@ the first match is someone else's resource.
 - **Prove the resource is yours before writing to it.** Snapshot what exists
   before the run creates anything, and refuse to write to an id that was
   already in the snapshot.
-- **Narrow the lookup explicitly**: `lsof -a -p "$PID"` ANDs the selection; a
-  bare `lsof -p` ORs it with any other selector on the line.
+- **Narrow the lookup explicitly**: a bare `lsof -p "$PID" -u "$USER"` ORs the
+  selectors, so add `-a` to AND them. `-a` does not make an empty PID safe
+  (`lsof -a -p ""` only fails with a usage error); validating the PID's shape does.
 - **Treat a flag's empty value as a usage error** in wrappers you write: track
   that the flag was given, separately from its value.
 
