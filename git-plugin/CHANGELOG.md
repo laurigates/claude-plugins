@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.1...git-plugin-v3.1.0) (2026-12-08)
+
+
+### Features
+
+* **git-plugin:** add maintainer-lens skill ([#4028](https://github.com/laurigates/claude-plugins/issues/4028)) ([409e0c7](https://github.com/laurigates/claude-plugins/commit/409e0c7edb460c823a40cdfb5a5f6ef0572ad898))
+
 ## [3.0.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.0...git-plugin-v3.0.1) (2026-12-08)
 
 
