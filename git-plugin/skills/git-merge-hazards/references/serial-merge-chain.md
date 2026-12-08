@@ -33,6 +33,21 @@ which updates, waits for the required checks, and merges each PR in turn.
 > `gh pr update-branch <n>`, `gh pr checks <n> --required --watch`, and
 > `gh pr merge --squash --match-head-commit <new head>`.
 
+The `gh pr checks <n> --required --watch` step in that sequence is not a safe
+wait (#4019). Right after `gh pr update-branch` the new head's required checks
+are still `QUEUED` or not yet registered, so `--watch` can return at once,
+non-zero, and the next `gh pr merge` fails with "head branch is not up to date"
+or a required check still `QUEUED`. `scripts/merge-chain.sh` waits correctly: it
+ignores reads that still show the pre-update head, counts every check that has
+not completed as pending, requires a non-empty rollup, and merges only after two
+consecutive reads agree. Without the script, poll
+`gh pr checks <n> --required --json name,state` until at least one required
+check exists and none is `PENDING`, `QUEUED`, `IN_PROGRESS`, `EXPECTED` or
+`WAITING`, and stop if any is neither `SUCCESS`, `SKIPPED` nor `NEUTRAL`; then
+merge. A merge that still reports "not up to date" means `main` moved again: run
+the update, wait and merge once more. Why two consecutive reads, not a check
+count: `.claude/rules/gh-json-fields.md` § Polling a PR.
+
 ## The mechanism
 
 A serial merge loop runs, for each PR: `gh pr update-branch`, wait for green,
