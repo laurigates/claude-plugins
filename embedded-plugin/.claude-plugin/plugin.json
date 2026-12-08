@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "embedded-plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server",
   "author": {
     "name": "Lauri Gates"

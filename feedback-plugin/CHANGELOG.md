@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.4...feedback-plugin-v1.20.0) (2026-12-08)
+
+
+### Features
+
+* **scripts:** gate skill grants on --check and runner wildcards, bundle generate-image script ([#4009](https://github.com/laurigates/claude-plugins/issues/4009)) ([fd85a19](https://github.com/laurigates/claude-plugins/commit/fd85a192d387d6a1434bd4fe442d27af25d1a5c3))
+
 ## [1.19.4](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.3...feedback-plugin-v1.19.4) (2026-12-05)
 
 
