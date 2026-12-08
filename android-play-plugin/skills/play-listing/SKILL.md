@@ -41,7 +41,7 @@ searching upwards from the working directory.
    uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py validate
    ```
    `STATUS=ERROR` blocks a push; `STATUS=WARN` (missing screenshots) does not.
-3. **Show the plan.** Needs Play credentials (below):
+3. **Show the plan.** Needs Play credentials ([Credentials](#credentials)):
    ```
    uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py push --dry-run
    ```
