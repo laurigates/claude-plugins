@@ -265,6 +265,16 @@ Hand a probe, test or bug repro to the user's own machine as a one-command bundl
 - Return channels behind a secret scan: PR comment, `SendMessage` to a local session, opt-in `--clip`
 - `just list` and `just archive` (decided probes older than 14 days), `REQUIRES_OS` guard for Mac vs Linux
 
+#### `browser-secret-handoff`
+Move a token a web UI shows once into the secret store through the page's Copy button and the clipboard, so the value never appears in a tool result, command line or screenshot.
+
+**When to use:**
+- Creating or rotating an API token in a browser UI that reveals it once
+
+**Features:**
+- Never reading the reveal dialog (accessibility labels carry the value), with a bounding-rect locator for the Copy button
+- Anchored clipboard shape check, then storing over stdin, clearing the clipboard, and verifying with redaction
+
 #### `adversarial-review`
 Adversarial second-pass review that tries to break code, designs, plans, or ADRs — a thin posture (isolation, inverted objective, triage gate, bounded loop) layered on top of the existing domain review skills.
 
