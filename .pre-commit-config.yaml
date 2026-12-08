@@ -283,12 +283,14 @@ repos:
         pass_filenames: false
       # A changed skill's grants must match the commands it shows: no grant for
       # a command it never shows, no command it shows without a grant. Findings
-      # that predate the gate are held in the baseline (#3755).
+      # that predate the gate are held in the baseline (#3755). A sidecar shows
+      # commands too, so any changed file of a skill selects that skill; the
+      # plugin-pr-checks workflow runs the same check for commits that skip hooks.
       - id: skill-grant-check
         name: changed skills' grants match their commands (#3755)
         entry: python3 scripts/skill-shell-commands.py --check --baseline scripts/skill-grant-check-baseline.txt
         language: system
-        files: '^[^/]+-plugin/skills/.*/SKILL\.md$'
+        files: '^[^/]+-plugin/skills/[^/]+/.+'
       # evalCoverageFloor counts that an evals.json EXISTS; this proves each
       # golden-set suite grades -- patterns compile and recorded probes pass or
       # fail as they should, a fabricated abstention answer on its absent_regex

@@ -22,8 +22,11 @@
 #                      path or env prefix (/bin/bash *, env bash *), or an
 #                      inline-code flag (bash -c *, node -e *); and a runner
 #                      wildcard, Bash(npx *), Bash(uvx *), Bash(uv run *),
-#                      Bash(npm run *), Bash(bun *) (or :*), which runs an
-#                      arbitrary package or project script (#3668)
+#                      Bash(npm run *), Bash(bun *), Bash(bun run *),
+#                      Bash(bunx *) (or :*), which runs an arbitrary package or
+#                      project script (#3668); options alone after the runner
+#                      (Bash(npx -y *)) or an interpreter (Bash(uv run python *))
+#                      pin nothing either
 # An anchored bundled-script grant, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/x.sh *),
 # is narrow and never a finding; so is a runner pinned to a package, script or
 # subcommand: Bash(npx playwright *), Bash(bun test *).

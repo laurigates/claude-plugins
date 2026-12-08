@@ -151,7 +151,7 @@ assert "D9b a linter with subcommands is narrowed to the subcommand" "$( [ "$(ha
 assert "D9c docker run is a REVIEW row (any image, any mount)" "$(hasre '^REVIEW=Bash\(docker run \*\) WHY=runs arbitrary code in a container')"
 assert "D10b a command runner (xargs) is dropped" "$(hasre '^DROPPED=Bash\(xargs \*\) WHY=runs another command')"
 assert "D10c a runner shown with a fixed command is still dropped as Bash(timeout *)" "$(hasre '^DROPPED=Bash\(timeout \*\) WHY=runs another command')"
-assert "D11a a leading flag that takes no argument is itself a narrow candidate" "$(has 'CANDIDATE=Bash(bun --inspect-brk *)')"
+assert "D11a a flag after a runner pins nothing, so bun --inspect-brk is dropped like bun *" "$(hasre '^DROPPED=Bash\(bun --inspect-brk \*\) WHY=runner')"
 assert "D11b a bare multi-level CLI is dropped, never Bash(gh *)" \
   "$( [ "$(hasre '^DROPPED=Bash\(gh \*\) WHY=no subcommand')" = true ] && [ "$(lacks '^CANDIDATE=Bash\(gh \*\)')" = true ] && echo true || echo false)"
 assert "D11c a placeholder path is dropped, not offered" \
@@ -401,7 +401,7 @@ assert "L7 no pattern is printed in two of CANDIDATE, REVIEW, DROPPED" "$(is "$d
 # The listing drops exactly what --check rejects: every inline-code or
 # option-only DROPPED row, granted, is an arbitrary_code_grant ERROR.
 listing="$OUT"
-drops="$(sed -n 's/^DROPPED=\(Bash(.*)\) WHY=\(inline code\|interpreter options\).*/\1/p' <<<"$listing")"
+drops="$(sed -nE 's/^DROPPED=(Bash\(.*\)) WHY=(inline code|interpreter options).*/\1/p' <<<"$listing")"
 assert "L8 the sweep below has rows to check (positive control)" "$(is "$(grep -c . <<<"$drops")" 10)"
 while IFS= read -r g; do
   set_grants "$ifl" "$g, Read"
@@ -488,6 +488,28 @@ assert "N21 --baseline without --check is a usage error (exit 2)" "$(is "$RC" 2)
 printf 'one-column-only\n' >"$sandbox/bad.txt"
 python3 "$HELPER" ungranted-skill --check --baseline "$sandbox/bad.txt" >/dev/null 2>&1; RC=$?
 assert "N22 a malformed baseline is exit 2" "$(is "$RC" 2)"
+# A sidecar selects its skill (the pre-commit hook passes changed files), and
+# two files of one skill are one section.
+OUT="$(python3 "$HELPER" ungranted-skill/REFERENCE.md ungranted-skill/SKILL.md --check --baseline "$BL" 2>/dev/null)"; RC=$?
+assert "N24 a sidecar path selects its skill, once per skill (one section, SKILL=ungranted-skill)" \
+  "$( [ "$(grep -c '^=== END SKILL GRANT CHECK ===$' <<<"$OUT")" = 1 ] && [ "$(field SKILL)" = ungranted-skill ] && echo true || echo false)"
+# --grants-only does not run ungranted_command, so its held entries are not stale.
+OUT="$(python3 "$HELPER" ungranted-skill --check --grants-only --baseline "$BL" 2>/dev/null)"; RC=$?
+assert "N25 --grants-only with a baseline holding ungranted rows reports no stale_baseline (exit 0)" \
+  "$( [ "$RC" = 0 ] && [ "$(lacks 'stale_baseline')" = true ] && echo true || echo false)"
+OUT="$(python3 "$HELPER" ungranted-skill --check --baseline "$BL" 2>/dev/null)"
+assert "N25b the same baseline without --grants-only still reports the stale row (control)" \
+  "$(hasre 'TYPE=stale_baseline MSG=.*ungranted_command Bash\(git diff \*\)')"
+# A baseline row for a skill that no longer exists is stale.
+BL2="$sandbox/baseline-gone.txt"
+printf 'deleted-skill\tgrant_not_in_body\tBash(foo *)\n' >"$BL2"
+OUT="$(python3 "$HELPER" ungranted-skill --check --grants-only --baseline "$BL2" 2>/dev/null)"; RC=$?
+assert "N26 a baseline row for a deleted skill is ERROR stale_baseline in its own section (exit 1)" \
+  "$( [ "$RC" = 1 ] && [ "$(hasre '^SKILL=deleted-skill$')" = true ] && [ "$(hasre 'SEVERITY=ERROR TYPE=stale_baseline MSG=.*no SKILL.md')" = true ] && echo true || echo false)"
+last_section="$(awk '/^=== SKILL GRANT CHECK ===$/ {buf = ""} {buf = buf $0 "\n"} END {printf "%s", buf}' <<<"$OUT")"
+assert "N27 the stale section satisfies the contract" "$(validates "$last_section")"
+OUT="$(python3 "$HELPER" ungranted-skill --emit-baseline --baseline "$BL2" 2>/dev/null)"; RC=$?
+assert "N28 --emit-baseline never reports a gone skill (exit 0)" "$(is "$RC" 0)"
 cd "$repo_root" || exit 1
 OUT="$(python3 "$HELPER" --check --baseline scripts/skill-grant-check-baseline.txt feedback-plugin/skills/feedback-session 2>/dev/null)"; RC=$?
 assert "N23 feedback-session shows no ungranted git restore (#3755)" \
@@ -506,7 +528,7 @@ assert "O1 uv run pins its command" "$(has 'CANDIDATE=Bash(uv run pytest *)')"
 assert "O2 npm run pins its script" "$(has 'CANDIDATE=Bash(npm run build *)')"
 assert "O3 npx and uvx pin their package, bun its subcommand (controls)" \
   "$( [ "$(has 'CANDIDATE=Bash(npx playwright *)')" = true ] && [ "$(has 'CANDIDATE=Bash(uvx ruff *)')" = true ] && [ "$(has 'CANDIDATE=Bash(bun test *)')" = true ] && echo true || echo false)"
-assert "O4 no runner wildcard is ever a candidate" "$(lacks '^CANDIDATE=Bash\((npx|uvx|uv run|npm run|bun) \*\)')"
+assert "O4 no runner wildcard is ever a candidate" "$(lacks '^CANDIDATE=Bash\((npx|uvx|bunx|uv run|npm run|bun|bun run|bun x) \*\)')"
 assert "O5 an option before the script leaves nothing pinned: DROPPED" "$(hasre '^DROPPED=Bash\(uv run --with \*\) WHY=runner')"
 for g in 'Bash(npx *)' 'Bash(uvx *)' 'Bash(uv run *)' 'Bash(npm run *)' 'Bash(bun *)' 'Bash(npx:*)'; do
   set_grants "$rnr" "$g, Read"
@@ -518,6 +540,29 @@ set_grants "$rnr" "Bash(uv run pytest *), Bash(npm run build *), Bash(npx playwr
 run "$rnr" --check
 assert "O7 the pinned candidates pass --check, ungranted rows aside from the dropped one" \
   "$( [ "$(lacks 'TYPE=broad_shell_grant')" = true ] && [ "$(lacks 'TYPE=grant_not_in_body')" = true ] && [ "$(lacks 'TYPE=ungranted_command MSG=.*`(uv run pytest|npm run build|npx|uvx|bun)')" = true ] && echo true || echo false)"
+# An option straight after the runner, or an interpreter after it, pins nothing
+# a grant can narrow; --check and the listing read the same classifier.
+rnr2="$sandbox/runners2"; mkdir -p "$rnr2"
+printf -- '---\nname: runners2\ndescription: Fixture. Use when testing.\nallowed-tools: Read\n---\n\n```bash\nnpx -y some-pkg\nuv run python -c "print(1)"\nuv run python tool.py --flag\nbun run build\nbun x cowsay hi\nbunx cowsay hi\n```\n' >"$rnr2/SKILL.md"
+run "$rnr2"
+assert "O8 an option after npx leaves nothing pinned: DROPPED" "$(hasre '^DROPPED=Bash\(npx -y \*\) WHY=runner')"
+assert "O9 uv run python -c is DROPPED as inline code" "$(hasre '^DROPPED=Bash\(uv run python -c \*\) WHY=inline code')"
+assert "O10 uv run python pins the script after the interpreter" "$(has 'CANDIDATE=Bash(uv run python tool.py *)')"
+assert "O11 bun run pins its script, bun x and bunx their package" \
+  "$( [ "$(has 'CANDIDATE=Bash(bun run build *)')" = true ] && [ "$(has 'CANDIDATE=Bash(bun x cowsay *)')" = true ] && [ "$(has 'CANDIDATE=Bash(bunx cowsay *)')" = true ] && echo true || echo false)"
+assert "O12 none of those is offered as a wildcard" \
+  "$(lacks '^CANDIDATE=Bash\((npx -y|uv run python|bun run|bun x|bunx) \*\)')"
+for g in 'Bash(npx -y *)' 'Bash(uv run --with *)' 'Bash(uv run python *)' 'Bash(uv run python -c *)' 'Bash(bun run *)' 'Bash(bun x *)' 'Bash(bunx *)' 'Bash(bunx --yes *)'; do
+  set_grants "$rnr2" "$g, Read"
+  run "$rnr2" --check --grants-only
+  assert "O13 $g is ERROR broad_shell_grant" \
+    "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=broad_shell_grant ')" = true ] && echo true || echo false)"
+done
+for g in 'Bash(npx -y some-pkg *)' 'Bash(uv run python tool.py *)' 'Bash(bun run build *)' 'Bash(bun x cowsay *)' 'Bash(bunx cowsay *)'; do
+  set_grants "$rnr2" "$g, Read"
+  run "$rnr2" --check --grants-only
+  assert "O14 $g pins its command (control)" "$(lacks 'TYPE=broad_shell_grant')"
+done
 
 ##########
 # P. generate-image runs its bundled generator through ${CLAUDE_SKILL_DIR}

@@ -132,7 +132,11 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
                         patterns are never reported. The subject is the
                         candidate pattern. --grants-only skips this finding
   stale_baseline        (with --baseline) an entry for this skill that --check
-                        no longer reports; delete the line
+                        no longer reports, or for a skill with no SKILL.md
+                        left (renamed or deleted; one section per such skill);
+                        delete the line. --grants-only does not run the
+                        ungranted_command check, so it leaves those entries
+                        alone
   WARN rows (exit 0, STATUS=WARN):
   hazardous_grant       a grant for a REVIEW-class command; confirm running it
                         is what the skill is for (house practice grants
@@ -140,8 +144,10 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
                         in diagnostics skills)
   An ERROR finding listed in the --baseline file is held: printed as WARN with
   "(held by the baseline)". The pre-commit hook skill-grant-check runs
-  --check --baseline scripts/skill-grant-check-baseline.txt on changed
-  SKILL.md files, so findings that predate it do not block an unrelated edit.
+  --check --baseline scripts/skill-grant-check-baseline.txt on the skills
+  whose files changed (SKILL.md or a sidecar), and the plugin-pr-checks
+  workflow runs it on the PR's changed skills, so findings that predate it do
+  not block an unrelated edit.
 
 --baseline FILE   lines `skill<TAB>type<TAB>subject`, skill relative to the
                   working directory (run from the repo root); `#` comments
@@ -159,17 +165,20 @@ Known limits (both modes; read the body as well):
     offered as an ordinary candidate.
   - Exec-capable tools (fd -x, ssh, strace, command) pass both the listing
     and --check. Runner wildcards no longer do (#3668): --check rejects
-    Bash(npx *) and its kin, and the listing pins the word after `uv run` or
-    `npm run` (Bash(uv run pytest *)), dropping the pattern when an option
-    comes first.
+    Bash(npx *) and its kin, with only options after the runner (Bash(npx -y *),
+    Bash(uv run --with *)) or an interpreter after it (Bash(uv run python *)).
+    The listing pins the word after `uv run`, `npm run`, `bun run` or `bun x`
+    (Bash(uv run pytest *)), and drops the pattern when an option comes first
+    or an interpreter runs inline code. An option's own argument reads as the
+    command: Bash(uv run --with x python *) passes.
   - An interpreter option that takes an argument, other than python's -m, is
     read as the script: `bash -o pipefail x.sh` gives Bash(bash -o pipefail *).
 
 Usage:
   python3 scripts/skill-shell-commands.py <skill-dir>
-  python3 scripts/skill-shell-commands.py <skill-dir|SKILL.md>... --check
+  python3 scripts/skill-shell-commands.py <skill-dir|file-in-skill>... --check
       [--baseline FILE] [--grants-only]
-  python3 scripts/skill-shell-commands.py <skill-dir|SKILL.md>... --emit-baseline
+  python3 scripts/skill-shell-commands.py <skill-dir|file-in-skill>... --emit-baseline
   --check takes several skills and prints one section per skill.
 
 Exit codes:
@@ -438,9 +447,10 @@ LONE_WORD = (
     "arguments; grant it only if the skill runs it"
 )
 GLOBAL_OPT = "global option before the subcommand; a prefix grant cannot narrow it"
-# `uv run` and `npm run` take the command or script as their next word; a grant
-# that stops before it is a runner wildcard, broad_shell_grant (#3668).
-OPEN_RUNNERS = {("uv", "run"), ("npm", "run")}
+# These take the command or script as their next word; a grant that stops
+# before it, or at an interpreter, is a runner wildcard, broad_shell_grant
+# (#3668). allowed_tools.runner_unpinned is the shared classifier.
+OPEN_RUNNERS = {("uv", "run"), ("npm", "run"), ("bun", "run"), ("bun", "x")}
 RUNNER_OPEN = (
     "runner with nothing pinned: Bash(%s *) runs any package or script "
     "(broad_shell_grant, #3668); pin the script after it"
@@ -765,6 +775,14 @@ def interpreter_scan(interp: str, rest: list[str]) -> tuple[int, str]:
     return len(rest), "options"
 
 
+def runner_open(words: list[str]) -> bool:
+    """The grant `Bash(<words> *)` is a runner wildcard (npx -y, bunx --yes)."""
+    sys.path.insert(0, LIB)
+    from allowed_tools import runner_unpinned  # noqa: E402
+
+    return runner_unpinned(words)
+
+
 def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
     """The words a candidate grant pins, and a reason when it can never be granted."""
     head = toks[0]
@@ -787,6 +805,9 @@ def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
             words = [head, t1]
             if (head, t1) in OPEN_RUNNERS:
                 if len(toks) > 2 and not toks[2].startswith("-"):
+                    if head_name(toks[2]) in INLINE_LETTERS:
+                        inner, why = grant_words(toks[2:])
+                        return words + inner, why
                     return words + [toks[2]], None
                 return words + toks[2:3], RUNNER_OPEN % " ".join(words + toks[2:3])
             subs = TWO_LEVEL.get(head, set())
@@ -799,9 +820,11 @@ def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
                 words.append(toks[2])
             return words, None
         if t1.startswith("-"):
+            if runner_open(toks[:2]):
+                return toks[:2], RUNNER_OPEN % " ".join(toks[:2])
             # `git -C <dir> <any subcommand>`: the option's argument sits where
             # the subcommand would, so no prefix grant can narrow it. A flag
-            # that takes no argument (`bun --inspect-brk x.ts`) is itself narrow.
+            # that takes no argument is itself narrow, except after a runner.
             if t1 in GLOBAL_ARG_OPTS or "=" in t1:
                 return [head, t1], GLOBAL_OPT
             return [head, t1], None
@@ -1286,10 +1309,21 @@ def read_baseline(path: str, title: str) -> set[tuple[str, str, str]]:
 
 
 def apply_baseline(
-    key: str, findings: list, baseline: set[tuple[str, str, str]]
+    key: str,
+    findings: list,
+    baseline: set[tuple[str, str, str]],
+    ungranted: bool = True,
 ) -> list[tuple[str, str, str, str]]:
-    """Hold baselined ERROR findings as WARN; an unused entry is stale_baseline."""
-    held = {(t, subj) for k, t, subj in baseline if k == key}
+    """Hold baselined ERROR findings as WARN; an unused entry is stale_baseline.
+
+    Without `ungranted` (--grants-only) the ungranted_command check did not
+    run, so its entries are neither held nor stale.
+    """
+    held = {
+        (t, subj)
+        for k, t, subj in baseline
+        if k == key and (ungranted or t != "ungranted_command")
+    }
     used = set()
     out = []
     for sev, itype, msg, subj in findings:
@@ -1312,23 +1346,21 @@ def apply_baseline(
     return out
 
 
-def check_one(skill_dir: str, baseline: set | None, emit: bool, ungranted: bool) -> int:
+def print_section(
+    skill_dir: str,
+    files_scanned: int,
+    commands: int,
+    scripts: int,
+    grants: int,
+    findings: list,
+) -> int:
+    """Print one skill's --check section; the exit code is 1 on any ERROR."""
     title = "SKILL GRANT CHECK"
-    inv, files_scanned = collect(skill_dir, title)
-    grants, findings = grant_findings(skill_dir, inv, ungranted)
-    key = baseline_key(skill_dir)
-    if emit:
-        for sev, itype, _, subj in findings:
-            if sev == "ERROR":
-                print("%s\t%s\t%s" % (key, itype, subj))
-        return 0
-    if baseline is not None:
-        findings = apply_baseline(key, findings, baseline)
     print("=== %s ===" % title)
     print("SKILL=%s" % skill_dir)
     print("FILES_SCANNED=%d" % files_scanned)
-    print("COMMANDS=%d" % len(inv.heads))
-    print("SCRIPTS=%d" % len(inv.scripts))
+    print("COMMANDS=%d" % commands)
+    print("SCRIPTS=%d" % scripts)
     errors = sum(1 for f in findings if f[0] == "ERROR")
     item_status = "ERROR" if errors else ("WARN" if findings else "OK")
     print("GRANTS=%d" % grants)
@@ -1346,6 +1378,58 @@ def check_one(skill_dir: str, baseline: set | None, emit: bool, ungranted: bool)
             print("  - SEVERITY=%s TYPE=%s MSG=%s" % (sev, itype, one_line(msg)))
     print("=== END %s ===" % title)
     return 1 if errors else 0
+
+
+def check_one(skill_dir: str, baseline: set | None, emit: bool, ungranted: bool) -> int:
+    title = "SKILL GRANT CHECK"
+    inv, files_scanned = collect(skill_dir, title)
+    grants, findings = grant_findings(skill_dir, inv, ungranted)
+    key = baseline_key(skill_dir)
+    if emit:
+        for sev, itype, _, subj in findings:
+            if sev == "ERROR":
+                print("%s\t%s\t%s" % (key, itype, subj))
+        return 0
+    if baseline is not None:
+        findings = apply_baseline(key, findings, baseline, ungranted)
+    return print_section(
+        skill_dir, files_scanned, len(inv.heads), len(inv.scripts), grants, findings
+    )
+
+
+def enclosing_skill(path: str) -> str:
+    """The nearest directory above a file that holds a SKILL.md, else its own dir."""
+    start = os.path.dirname(path) or "."
+    probe = start
+    while True:
+        if os.path.isfile(os.path.join(probe, "SKILL.md")):
+            return probe
+        parent = os.path.dirname(probe)
+        if not parent or parent == probe:
+            return start
+        probe = parent
+
+
+def gone_skill_keys(baseline: set[tuple[str, str, str]]) -> list[str]:
+    """Baseline skills with no SKILL.md left: renamed or deleted since seeding."""
+    keys = {k for k, _, _ in baseline}
+    return sorted(k for k in keys if not os.path.isfile(os.path.join(k, "SKILL.md")))
+
+
+def report_gone_skill(key: str, baseline: set[tuple[str, str, str]]) -> int:
+    """One section for a baselined skill that no longer exists: stale_baseline."""
+    held = sorted((t, s) for k, t, s in baseline if k == key)
+    findings = [
+        (
+            "ERROR",
+            "stale_baseline",
+            "the baseline holds %s %s for %s, which has no SKILL.md; delete "
+            "that baseline line" % (t, s, key),
+            s,
+        )
+        for t, s in held
+    ]
+    return print_section(key, 0, 0, 0, 0, findings)
 
 
 def main(argv: list[str]) -> int:
@@ -1378,15 +1462,15 @@ def main(argv: list[str]) -> int:
         usage("expected exactly one skill directory (several only with --check)")
     skill_dirs = []
     for arg in positional:
-        # pre-commit passes SKILL.md paths; a skill dir works the same.
-        skill_dir = (
-            os.path.dirname(arg) or "." if os.path.basename(arg) == "SKILL.md" else arg
-        )
+        # pre-commit passes the changed files of a skill (SKILL.md or a
+        # sidecar); a skill dir works the same.
+        skill_dir = arg if os.path.isdir(arg) else enclosing_skill(arg)
         if not os.path.isdir(skill_dir):
             usage("not a directory: %s" % skill_dir)
         if not os.path.isfile(os.path.join(skill_dir, "SKILL.md")):
             usage("no SKILL.md in %s" % skill_dir)
-        skill_dirs.append(skill_dir)
+        if skill_dir not in skill_dirs:
+            skill_dirs.append(skill_dir)
 
     title = "SKILL GRANT CHECK" if check else "SKILL SHELL COMMANDS"
     for needed in (EXTRACT, SHELL_AWK, ALLOWED_TOOLS_PY):
@@ -1400,6 +1484,9 @@ def main(argv: list[str]) -> int:
         rc = 0
         for skill_dir in skill_dirs:
             rc = max(rc, check_one(skill_dir, baseline, emit, not grants_only))
+        if baseline is not None and not emit:
+            for key in gone_skill_keys(baseline):
+                rc = max(rc, report_gone_skill(key, baseline))
         return rc
 
     skill_dir = skill_dirs[0]

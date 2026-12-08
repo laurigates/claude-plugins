@@ -324,22 +324,31 @@ make_skill "$k" "x-plugin/skills/npm-run-star" 'allowed-tools: Bash(npm run *), 
 make_skill "$k" "x-plugin/skills/bun-star"     'allowed-tools: Bash(bun *), Read'
 make_skill "$k" "x-plugin/skills/npx-colon"    'allowed-tools: Bash(npx:*), Read'
 make_skill "$k" "x-plugin/skills/uv-run-glued" 'allowed-tools: Bash(uv run*), Read'
+make_skill "$k" "x-plugin/skills/npx-yes"      'allowed-tools: Bash(npx -y *), Read'
+make_skill "$k" "x-plugin/skills/uv-with"      'allowed-tools: Bash(uv run --with *), Read'
+make_skill "$k" "x-plugin/skills/uv-python"    'allowed-tools: Bash(uv run python *), Read'
+make_skill "$k" "x-plugin/skills/bun-run-star" 'allowed-tools: Bash(bun run *), Read'
+make_skill "$k" "x-plugin/skills/bunx-star"    'allowed-tools: Bash(bunx *), Read'
+make_skill "$k" "x-plugin/skills/bun-x-star"   'allowed-tools: Bash(bun x *), Read'
 # Negative controls: the runner pinned to a package, script or subcommand.
 make_skill "$k" "x-plugin/skills/npx-pinned"   'allowed-tools: Bash(npx playwright test *), Read'
 make_skill "$k" "x-plugin/skills/uv-run-script" 'allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/x.py *), Read'
 make_skill "$k" "x-plugin/skills/bun-test"     'allowed-tools: Bash(bun test *), Read'
 make_skill "$k" "x-plugin/skills/npm-run-lint" 'allowed-tools: Bash(npm run lint *), Read'
 make_skill "$k" "x-plugin/skills/uvx-pinned"   'allowed-tools: Bash(uvx ruff *), Read'
+make_skill "$k" "x-plugin/skills/npx-yes-pkg"  'allowed-tools: Bash(npx -y playwright *), Read'
+make_skill "$k" "x-plugin/skills/uv-python-script" 'allowed-tools: Bash(uv run python tool.py *), Read'
+make_skill "$k" "x-plugin/skills/bun-run-build" 'allowed-tools: Bash(bun run build *), Read'
 run_check "$k" --list
-for s in npx-star uvx-star uv-run-star npm-run-star bun-star npx-colon uv-run-glued; do
+for s in npx-star uvx-star uv-run-star npm-run-star bun-star npx-colon uv-run-glued npx-yes uv-with uv-python bun-run-star bunx-star bun-x-star; do
   assert "K1 $s is broad_shell_grant" "$(listed "$s" broad_shell_grant)"
 done
 assert "K2 pinned runner grants are not hits" \
-  "$(grep -qE 'npx-pinned|uv-run-script|bun-test|npm-run-lint|uvx-pinned' <<<"$OUT" && echo false || echo true)"
-assert "K3 exactly 7 rows" "$(is "$(grep -c . <<<"$OUT")" 7)"
+  "$(grep -qE 'npx-pinned|uv-run-script|bun-test|npm-run-lint|uvx-pinned|npx-yes-pkg|uv-python-script|bun-run-build' <<<"$OUT" && echo false || echo true)"
+assert "K3 exactly 13 rows" "$(is "$(grep -c . <<<"$OUT")" 13)"
 kb="$sandbox/k-baseline.txt"
 printf 'x-plugin/skills/npx-star/SKILL.md\tbroad_shell_grant\tBash(npx *)\n' >"$kb"
-rm -rf "$k/x-plugin/skills/"{uvx-star,uv-run-star,npm-run-star,bun-star,npx-colon,uv-run-glued}
+rm -rf "$k/x-plugin/skills/"{uvx-star,uv-run-star,npm-run-star,bun-star,npx-colon,uv-run-glued,npx-yes,uv-with,uv-python,bun-run-star,bunx-star,bun-x-star}
 run_check "$k" --baseline "$kb"
 assert "K4 a baselined Bash(npx *) passes as WARN, exit 0" \
   "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && echo true || echo false)"
