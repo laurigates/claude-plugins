@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.7](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.6...blueprint-plugin-v3.52.7) (2026-12-07)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** drop the last two repeated report labels ([c8653f9](https://github.com/laurigates/claude-plugins/commit/c8653f96f86435a0988906b54344d7ca040911d9)), closes [#3887](https://github.com/laurigates/claude-plugins/issues/3887)
+
 ## [3.52.6](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.5...blueprint-plugin-v3.52.6) (2026-12-05)
 
 

@@ -31,6 +31,7 @@ See [`docs/flow.md`](docs/flow.md) for a diagram of how the skills fit together.
 | `/git:upstream-fix-check` | Check whether a bug in vendored, tarball-installed, or forked code is already fixed upstream before patching it — `gh api contents` lookups, stale-repo read, and when to skip the check |
 | `/git:coworker-check` | Detect another agent working in the same repo clone before destructive git ops |
 | `/git:repo-delete-check` | Verify a repo's work survives deletion — remote, unpushed commits, stashes — then offer a push or tar backup |
+| `/git:recover` | Recover lost work by content — vanished uncommitted edits, dropped or stale stashes, dangling blobs, orphaned commits; searches unreachable objects and restores by hash |
 | `/git:pr-sync-check` | Check whether the current PR branch is still live and in sync (merged / behind / changes-requested) before building on it |
 | `/git:pr-watch` | Subscribe to a PR's activity and react to review comments and CI as they arrive (fixes CI via `/git:fix-pr`; surfaces review threads for the user to run `/git:pr-feedback`) |
 | `/git:pr-sweep` | Review, fix, then merge one repo's open PRs, ready drafts included: script-planned review runs (two finder lenses per PR group, refute-by-default verifiers), fixes pushed to the PRs' own branches, then gates, `gh pr ready` and `merge-chain.sh` from the main session |
@@ -326,6 +327,10 @@ Commands use machine-readable output formats:
 | GH CLI | JSON + jq | `gh pr checks $N --json name,state,conclusion` |
 
 See the `git-cli-agentic` and `gh-cli-agentic` skills for complete reference.
+
+## Moved skills
+
+`gh-workflow-monitoring` moved to **github-actions-plugin** (`github-actions-plugin:gh-workflow-monitoring`). Install github-actions-plugin to keep using it. The name is unchanged (#3899).
 
 ## License
 

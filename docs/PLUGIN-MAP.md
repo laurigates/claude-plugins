@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 52 plugins and 380+ skills. Start here.
+Navigation guide for 53 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -34,7 +34,7 @@ The development loop: plan, code, commit, ship.
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
 | blueprint-plugin | 35 | PRD/ADR/PRP/TRP methodology, `/blueprint:execute` auto-pilot, ambient autonomy levels (`/blueprint:autopilot`, `/blueprint:autonomy-level3`), monorepo portfolio tracking, story-audit/reconcile |
-| git-plugin | 52 + 1 agent | Commits, branches, PRs, issues, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
+| git-plugin | 53 + 1 agent | Commits, branches, PRs, issues, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
 | project-plugin | 7 | Project init, modernization, maintenance |
 | session-plugin | 5 | Session bookends: spinup briefing, wrap capture, end orchestrator, distill, Workflow-script capture |
 | agents-plugin | 1 + 13 agents | Task delegation to specialized agents |
@@ -136,7 +136,7 @@ Pre-assembled plugin lists for common project types. Foundation + Core + Quality
 | Core | blueprint, git, project, agents |
 | Quality | testing, code-quality, documentation |
 | Stack | rust-plugin |
-| Optional | container-plugin, github-actions-plugin |
+| Optional | container-plugin, github-actions-plugin, homebrew-plugin |
 
 ### Infrastructure / DevOps
 
@@ -177,6 +177,7 @@ Install based on your project's tech stack and domain.
 | typescript-plugin | Project uses TypeScript or JavaScript |
 | python-plugin | Project uses Python |
 | rust-plugin | Project uses Rust |
+| homebrew-plugin | Distributing a CLI through Homebrew — tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, homebrew-core eligibility |
 | bevy-plugin | Game development with Bevy engine |
 | comfyui-plugin | Building ComfyUI custom-node packs — scaffold, create + seed repo, gitops adoption, Comfy Registry publish |
 | foundryvtt-plugin | Building FoundryVTT v13 modules — scaffold (Vite + TS + bun), create + seed repo, gitops adoption |
