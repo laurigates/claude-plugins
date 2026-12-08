@@ -1,6 +1,6 @@
 {
-  "lastCheckedVersion": "2.1.332",
-  "lastCheckedDate": "2026-11-30",
+  "lastCheckedVersion": "2.1.339",
+  "lastCheckedDate": "2026-12-07",
   "rewindNote": "Rewound from 2.1.257 to 2.1.185 on 2026-09-03. The excerpt is sliced from lastCheckedVersion forward, so the pointer must name the last version a review actually covered. 2.1.257 was written by the Fable 5.1 adaptation sweep (docs/audits/fable-5.1-adaptation-2026-09-02.md), whose declared window was 2.1.232-2.1.257 -- it advanced the pointer past 46 versions it never read. The automated changelog review had already gone silent after 2.1.185: 22 successful runs, 13 consecutive filing nothing, last tracking issue #1733 (2026-06-21). The blind spot's confirmed casualty was the subagent nesting ceiling in .claude/rules/agent-development.md, which instructed 5 levels after 2.1.217 disabled nesting by default and 2.1.219 set it to 3. CORRECTED 2026-09-16: that line was already fixed on 2026-09-02 (the file now carries a depth-3 default with a per-version history table); the fix and this note crossed in flight, so the 2.1.241 entry's claim that the rule 'still claims 5 levels' was stale when written. The rewind itself was still correct -- the unread ranges were real, and reviewing them found 6 further stale assertions the pointer had hidden.",
   "knownUnreviewedRanges": [
     {
@@ -30,6 +30,35 @@
   ],
   "changelogUrl": "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md",
   "reviewedChanges": [
+    {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "windowed": false,
+      "relevantChanges": [
+        "HIGH: new Interrupt hook event fires when a turn is interrupted and names who stopped it (2.1.335)",
+        "HIGH: HTTP hooks behind a proxy with the Bash sandbox on need each hook host in sandbox.network.allowedDomains (2.1.339)",
+        "HIGH: auto mode's built-in safety check is ending for direct-API/gateway sessions; a warning covers hooks that edit tool input; when the check can't run, auto mode asks instead of refusing (2.1.339); in -p/SDK runs an unchecked action ends with is_error and exit 1, opt out with CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1 (2.1.337)",
+        "HIGH: --allowedTools/--tools given as several values can stop the launch; pass the list as one value (2.1.333; old-name and bare '*' regression fixed in 2.1.337)",
+        "MEDIUM: skill frontmatter background: false keeps a skill in the conversation when 'Run in background' is offered (2.1.337); nested braces in paths: globs now expand correctly; ${user_config.KEY} uses the declared default (2.1.334)",
+        "MEDIUM: hooks get MCP server built_in (2.1.337); managed PostToolUse rewrites must return the tool's output shape (2.1.334); Stop hook last_assistant_message fix (2.1.339); CwdChanged/FileChanged watchPaths from HTTP hooks honoured (2.1.334); Enterprise Admin Console can supply managed hooks (2.1.336)",
+        "MEDIUM: worktree removal no longer discards just-saved work, running workflows or the launch worktree (2.1.339); a workflow agent can be stopped individually (2.1.333); SDK sessions end background work when the host is gone (2.1.333)",
+        "MEDIUM: subagent launches less likely to pick a costlier model than the session's (2.1.339)",
+        "MEDIUM: plugin install from a git address (2.1.337); /plugin install name@marketplace installs at user scope right away and open sessions auto-load new plugins (2.1.339); claude plugin validate warns on bin/ files (2.1.336); cloud sessions load .claude/skills plugins, where hooks using ../ fail (2.1.335)",
+        "No deprecated identifiers referenced in repo code; the 2.1.339 breaking entries are self-hosted-runner config only"
+      ],
+      "actionsRequired": [
+        "See issue #4020 for the rule update plan",
+        "Update .claude/rules/hooks-reference.md: Interrupt event, built_in MCP field, PostToolUse rewrite shape, PDF image timing, HTTP hooks + sandbox allowedDomains, auto-mode input-editing hook change, Windows long temp paths",
+        "Update .claude/rules/skill-development.md: background frontmatter key, nested-brace paths: fix, user_config defaults",
+        "Update .claude/rules/agent-development.md: subagent model selection change, @agent-name mention fixes, teammate effort",
+        "Update .claude/rules/agent-runtime.md: worktree removal safety fixes, per-agent workflow stop, SDK background-work lifetime, BASH_DEFAULT_BACKGROUND_TIMEOUT_MS",
+        "Update .claude/rules/agentic-permissions.md (and cross-check auto-mode.md): --allowedTools single-value form, auto-mode check transition and CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR, removed outside-read question",
+        "Update .claude/rules/plugin-structure.md: git-address install, user-scope install, auto-load, validate bin/ warning and Runs list, headless first-start loading, ../ hook paths in cloud sessions",
+        "Update .claude/rules/sandbox-guidance.md: HTTP hook hosts in sandbox.network.allowedDomains, auto-mode asking about new sandbox hosts",
+        "Audit headless .github/workflows Claude invocations for multi-value --allowedTools and for the is_error exit-1 behaviour on unchecked auto-mode actions",
+        "Tracking issue #4020, as read back by the workflow: labels present: changelog-review, maintenance; assignee laurigates present"
+      ]
+    },
     {
       "version": "2.1.332",
       "date": "2026-11-30",
