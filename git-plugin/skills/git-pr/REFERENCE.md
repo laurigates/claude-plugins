@@ -103,7 +103,11 @@ gh pr create --head feat/feature-name --base main --title "..." --body-file /tmp
 When merging a PR whose head branch is the **base** of one or more open
 downstream PRs, deleting the head branch on merge will close every dependent
 PR. `gh pr merge --delete-branch` and the matching UI checkbox both delete
-the head branch — safe for leaf PRs, destructive for stack parents.
+the head branch — safe for leaf PRs, destructive for stack parents. GitHub
+closes the dependent rather than retargeting it to `main`, and a PR whose base
+branch no longer exists cannot be reopened: the only recovery is to
+cherry-pick its commits onto a new branch from `origin/main` and open a new
+PR. The ordering rule and its checks are in `git-plugin:git-merge-hazards` §2.
 
 ### Pre-merge check
 
@@ -175,7 +179,9 @@ GitHub-registered stack, where those workflows run for every PR in the stack
 (`git-plugin:git-stacked-prs`) — its pre-merge verification falls
 to a local build/test run in the meantime. Retarget early (or verify locally);
 don't wait on a green check that will never appear while the PR's base is a
-feature branch.
+feature branch. Retarget before the base PR merges: merging the base with
+`--delete-branch` closes the dependent for good (see
+[§ Re-targeting dependents](#re-targeting-dependents)).
 
 ## Post-Merge Follow-up Issues
 

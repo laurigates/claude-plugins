@@ -21,7 +21,10 @@
 # exit-0 on empty (.claude/rules/parallel-safe-queries.md). A missing projects
 # dir or session yields TRANSCRIPT_AVAILABLE=false + STATUS=SKIP, the same
 # degradation distill-survey.sh uses, so the skill falls back to reading the
-# conversation.
+# conversation. Session mode reports TRANSCRIPT_FORMAT=claude-code for a Claude
+# Code transcript. When that lookup finds nothing and PI_SESSION_FILE names a pi
+# transcript, it reports TRANSCRIPT_FORMAT=pi with STATUS=SKIP and
+# SKIP_REASON=layout_unrecognized: pi's Workflow artefact layout is not known.
 #
 # Usage:
 #   bash workflow-capture-survey.sh --session-id <id> [--project-dir <path>]
@@ -83,6 +86,13 @@ MAX_NAMES=25
 have() { command -v "$1" >/dev/null 2>&1; }
 
 file_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
+
+# True when line 1 of $1 is a pi session header ({"type":"session",...}); the
+# same probe as distill-survey.sh's pi_header.
+pi_header() {
+  have jq || return 1
+  head -n 1 -- "$1" 2>/dev/null | jq -e 'type == "object" and .type == "session"' >/dev/null 2>&1
+}
 
 file_hash() {
   if have sha256sum; then sha256sum "$1" 2>/dev/null | cut -d' ' -f1
@@ -428,11 +438,29 @@ session_mode() {
     [ -n "$session_dir$transcript" ] || skip_reason="session not found under projects dir"
   fi
 
+  # pi fallback (#4003), the probe distill-survey.sh uses: only when the Claude
+  # lookup found nothing. pi's Workflow artefact layout is unconfirmed, so a pi
+  # transcript resolves but nothing is counted from it: guessing a path would
+  # report silent zeros. SKIP_REASON then says the layout is unknown, not that
+  # the session is missing.
+  local pi_transcript=""
+  if [ -n "$skip_reason" ] && [ -n "${PI_SESSION_FILE:-}" ] && [ -f "$PI_SESSION_FILE" ] \
+     && [ -r "$PI_SESSION_FILE" ] && pi_header "$PI_SESSION_FILE"; then
+    pi_transcript="$PI_SESSION_FILE"
+    skip_reason="layout_unrecognized: pi transcript resolved, but no pi Workflow artefact layout is known to read"
+  fi
+
   echo "=== WORKFLOW CAPTURE SURVEY ==="
   echo "MODE=session"
   echo "SESSION_ID=${session_id}"
   if [ -n "$skip_reason" ]; then
-    echo "TRANSCRIPT_AVAILABLE=false"
+    if [ -n "$pi_transcript" ]; then
+      echo "TRANSCRIPT_AVAILABLE=true"
+      echo "TRANSCRIPT_FORMAT=pi"
+      echo "TRANSCRIPT=${pi_transcript}"
+    else
+      echo "TRANSCRIPT_AVAILABLE=false"
+    fi
     echo "SKIP_REASON=${skip_reason}"
     echo "=== END WORKFLOW CAPTURE SURVEY ==="
     echo "=== SUMMARY ==="
@@ -443,6 +471,7 @@ session_mode() {
     return 0
   fi
   echo "TRANSCRIPT_AVAILABLE=true"
+  echo "TRANSCRIPT_FORMAT=claude-code"
   emit_repos
   echo "SESSION_DIR=${session_dir}"
   echo "TRANSCRIPT=${transcript}"

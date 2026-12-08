@@ -35,18 +35,47 @@ INLINE_FLAGS = {
     "python3": ("-c",),
     "node": ("-e", "-p", "--eval", "--print"),
 }
+# Runners that fetch or run an arbitrary package or project script; a wildcard
+# straight after one admits whatever it runs (#3668, decision 2026-11-21).
+RUNNERS = (
+    ("npx",),
+    ("uvx",),
+    ("bunx",),
+    ("uv", "run"),
+    ("npm", "run"),
+    ("bun",),
+    ("bun", "run"),
+    ("bun", "x"),
+)
 # A pattern ending in a wildcard: ` *`, `:*`, or `*` glued to the last word.
 TRAILING_WILDCARD = re.compile(r"^(.*?)(?: ?\*|:\*)$")
 
 
+def runner_unpinned(words: list[str]) -> bool:
+    """A runner followed by no command, or by one that is itself a broad grant."""
+    for runner in RUNNERS:
+        n = len(runner)
+        if tuple(words[:n]) != runner:
+            continue
+        rest = [w for w in words[n:] if not w.startswith("-")]
+        if not rest or is_broad_inner(" ".join(rest) + " *"):
+            return True
+    return False
+
+
 def is_broad_inner(inner: str) -> bool:
-    """Bash(*), an interpreter wildcard, or an interpreter's inline-code wildcard.
+    """Bash(*), an interpreter or runner wildcard, or an inline-code wildcard.
 
     Each admits `<interp> -c '<anything>'` by prefix match, which is nearly a
     bare Bash. Whitespace is normalised (`bash  *`), the space before `*` is
     optional (`bash*`), a path prefix on the interpreter is ignored
     (`/bin/bash *`), so is a leading `env` (`env bash *`), and an interpreter
     followed by its inline-code flag is broad too (`bash -c *`, `node -e *`).
+    A runner with nothing pinned after it is broad (`npx *`, `uvx *`,
+    `uv run *`, `npm run *`, `bun *`, `bun run *`, `bunx *`), and so is one with
+    only options after it (`npx -y *`, `uv run --with *`); `npx playwright *`
+    is not. A runner pinned to an interpreter is as broad as the interpreter
+    (`uv run python *`). An option's own argument reads as the pinned command.
     """
     pattern = " ".join(inner.split())
     if pattern in ("*", ":*"):
@@ -61,6 +90,8 @@ def is_broad_inner(inner: str) -> bool:
         words = words[1:]
     if not words or "$" in words[0]:
         return False
+    if runner_unpinned(words):
+        return True
     interp = words[0].rsplit("/", 1)[-1]
     if interp not in INTERPRETERS:
         return False
