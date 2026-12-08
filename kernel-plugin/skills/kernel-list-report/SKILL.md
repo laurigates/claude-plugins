@@ -60,6 +60,11 @@ short.
 
 ## 4. Gate the Draft
 
+A draft that asks for something (a change, an API choice, a patch) first gets
+`git-plugin:maintainer-lens`, which checks the proposal against the
+maintainers' stated goals and past objections. A report that only describes a
+problem skips it.
+
 1. `prose-plugin:prose-check` on the draft. Kernel shorthand (`ms`, `alloc`,
    `GiB`) dominates the grammar layer; judge the three tics and long sentences.
 2. `agent-patterns-plugin:cold-read-gate` with the persona "an XFS kernel
