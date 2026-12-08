@@ -17,7 +17,7 @@ GitHub release → `android-bundle.yml` builds the signed AAB and runs
 `play.toml` with notes rendered from that version's `CHANGELOG.md` entry. Nobody
 edits release notes by hand: the CHANGELOG is the source.
 
-`playctl` is `${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py`.
+In this skill, `playctl` is short for `uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py`.
 
 ## When to Use This Skill
 

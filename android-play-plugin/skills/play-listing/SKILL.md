@@ -20,7 +20,7 @@ website, phone); `fastlane/metadata/android/<lang>/` holds `title.txt`,
 Console: the next push overwrites the edit, and the weekly status run reports it as
 drift.
 
-`playctl` is `${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py`; it finds `play.toml` by
+In this skill, `playctl` is short for `uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py`; it finds `play.toml` by
 searching upwards from the working directory.
 
 ## When to Use This Skill
@@ -72,4 +72,3 @@ Play Console → Users and permissions.
 |---|---|
 | Lint before commit | `uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py validate` |
 | Drift as a CI gate | `uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py diff --exit-code` |
-| Status line only | append `\| grep -E '^(STATUS\|REASON)='` |
