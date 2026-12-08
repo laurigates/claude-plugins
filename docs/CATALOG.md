@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-54 plugins, 500 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+54 plugins, 501 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -24,7 +24,7 @@
 | [comfyui-plugin](../comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
 | [embedded-plugin](../embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
 | [foundryvtt-plugin](../foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
-| [git-plugin](../git-plugin/) | 53 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
+| [git-plugin](../git-plugin/) | 54 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
 | [home-assistant-plugin](../home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
 | [homebrew-plugin](../homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
 | [kernel-plugin](../kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |
