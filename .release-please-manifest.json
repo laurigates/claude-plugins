@@ -2,6 +2,7 @@
   "accessibility-plugin": "2.3.6",
   "agent-patterns-plugin": "2.61.0",
   "agents-plugin": "1.16.3",
+  "android-play-plugin": "1.0.0",
   "api-plugin": "2.0.1",
   "bevy-plugin": "1.4.2",
   "bios-plugin": "1.2.0",

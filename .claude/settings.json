@@ -73,6 +73,7 @@
     "accessibility-plugin@laurigates-claude-plugins": true,
     "agent-patterns-plugin@laurigates-claude-plugins": true,
     "agents-plugin@laurigates-claude-plugins": true,
+    "android-play-plugin@laurigates-claude-plugins": true,
     "api-plugin@laurigates-claude-plugins": true,
     "bevy-plugin@laurigates-claude-plugins": true,
     "bios-plugin@laurigates-claude-plugins": true,
