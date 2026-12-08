@@ -23,7 +23,7 @@ on:
     branches: [main]
     paths: [.github/issue-labels.json, .github/workflows/issue-labels.yml]
   schedule:
-    - cron: '23 5 * * 1'
+    - cron: '41 5 * * 1'
   workflow_dispatch:
     inputs:
       mode:
