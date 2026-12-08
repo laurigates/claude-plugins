@@ -1,7 +1,7 @@
 ---
 name: play-status
 description: "Check an app's Google Play state: tracks, review state, listing drift, policy deadlines, pipeline health. Use when asked for a Play check-up, release state or why an upload failed."
-allowed-tools: Bash(uv run *), Bash(gh api *), Read, Grep, Glob
+allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Bash(gh api *), Read, Grep, Glob
 args: "[--markdown]"
 argument-hint: --markdown for a report; default JSON
 created: 2026-12-08

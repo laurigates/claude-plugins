@@ -1,7 +1,7 @@
 ---
 name: play-bootstrap
 description: "Put an Android app's Google Play setup under git: play.toml, listing files, workflows, secrets. Use when onboarding a repo to the playctl pipeline or setting up a new Play app."
-allowed-tools: Bash(uv run *), Bash(gh secret list *), Read, Write, Edit, Glob, AskUserQuestion
+allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Bash(gh secret list *), Read, Write, Edit, Glob, AskUserQuestion
 args: "[package-name]"
 argument-hint: applicationId of the app, e.g. dev.example.app
 created: 2026-12-08

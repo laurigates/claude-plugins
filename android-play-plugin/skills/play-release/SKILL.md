@@ -1,7 +1,7 @@
 ---
 name: play-release
 description: "Ship an Android app via release-please to Google Play: preview notes, re-run an upload, promote tracks, stage a rollout. Use when releasing, promoting or rolling out a Play build."
-allowed-tools: Bash(uv run *), Bash(gh workflow run *), Bash(gh run list *), Read, Glob
+allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Bash(gh workflow run *), Bash(gh run list *), Read, Glob
 args: "[notes | upload | promote <from> <to> | rollout <fraction>]"
 argument-hint: what to do with the release; default shows the next release's notes and track state
 created: 2026-12-08

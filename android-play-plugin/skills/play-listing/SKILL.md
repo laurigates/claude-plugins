@@ -1,7 +1,7 @@
 ---
 name: play-listing
 description: Edit a Google Play listing, graphics or contact details in the repo and sync them with playctl. Use when changing Play listing text, screenshots, icon, feature graphic or contact email.
-allowed-tools: Bash(uv run *), Read, Edit, Write, Glob
+allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Read, Edit, Write, Glob
 args: "[validate | diff | push | pull]"
 argument-hint: playctl subcommand; default is validate then diff
 created: 2026-12-08
