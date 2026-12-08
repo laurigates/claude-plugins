@@ -181,7 +181,7 @@
       "name": "cloud-plugin",
       "source": "./cloud-plugin",
       "description": "Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-)",
-      "version": "1.2.0",
+      "version": "1.1.1",
       "author": {
         "name": "Lauri Gates"
       },
