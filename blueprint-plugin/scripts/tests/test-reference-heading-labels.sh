@@ -25,13 +25,9 @@ fail=0
 ok()    { pass=$((pass + 1)); printf 'ok   - %s\n' "$1"; }
 notok() { fail=$((fail + 1)); printf 'FAIL - %s\n' "$1"; }
 
-# Two older reference splits carry the same shape. Issue #3666's decision scoped
-# this fix to blueprint-feature-tracker-status, so they are listed here rather
-# than edited. Shrink-only: remove an entry when its file is fixed; never add one.
-KNOWN=(
-    "skills/blueprint-init/references/report-templates.md:quick reference"
-    "skills/blueprint-status/references/report-template.md:example output"
-)
+# Shrink-only: emptied 2026-12-05 when the last two files were fixed. Never add
+# an entry; fix the file instead.
+KNOWN=()
 
 # Prints `<path>:<line>:<normalised heading>` for every heading whose next
 # non-blank line is a bold label with the same normalised words.

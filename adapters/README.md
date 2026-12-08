@@ -32,7 +32,7 @@ consume `.ts` source directly (jiti / Bun). This also sidesteps the repo-wide
 ## Dev commands
 
 ```
-cd adapters && bun install        # once per checkout
+cd adapters && bun install        # once per checkout (or: just adapters-install)
 bunx tsc --noEmit                 # type gate (bun runs TS but does not check)
 bunx biome ci .                   # lint + format check
 bun test                          # all suites incl. eval meta-tests
@@ -140,8 +140,10 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   entries on `agent_settled`. See [`docs/pi-export.md`](../docs/pi-export.md)
   § Session nudges.
 - Config: `~/.pi/agent/skill-discovery.json`, overridden key-by-key by
-  project `.pi/skill-discovery.json`. Missing file = all defaults
-  (`repoRoot` derives from the extension's own location in this checkout):
+  project `.pi/skill-discovery.json` — except `repoRoot`, `endpoint` and
+  `model`, which project scope may not set (see the scope note below). Missing
+  file = all defaults (`repoRoot` derives from the extension's own location in
+  this checkout):
 
 ```jsonc
 // .pi/skill-discovery.json — all keys optional
@@ -159,7 +161,10 @@ the Trust caveat below — global is preferred). Equivalent by hand:
 
   `just setup-pi <plugin>...` writes `plugins` into the global file
   (`PI_SKILL_DISCOVERY` overrides the path) and `just setup-pi` with no
-  names removes it. A `plugins` name the marketplace lacks warns and is
+  names removes it; `just pi-adapter-scope <config> <plugin>...` writes the
+  same key into any one config file, which is how a repo gets its own scope
+  (`just pi-adapter-scope .pi/skill-discovery.json git-plugin`). A `plugins`
+  name the marketplace lacks warns and is
   ignored; a `plugins` value that is not an array of non-empty strings is
   ignored whole, with a warning that every plugin is indexed (both bindings). A filtered index merges into the embedding cache instead of
   pruning it, so the other plugins' vectors survive for the next unfiltered
@@ -168,6 +173,21 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   with a warning (never fatal to the session). Warnings — including the
   BM25-only degradation notice when the embedding endpoint is unreachable —
   are emitted once per session on stderr, prefixed `skill-discovery:`.
+  `just pi-adapter-status [dir] [query]` (`pi/status.ts`) prints exactly what
+  the binding would resolve for a directory — the config files it read,
+  `SKILL_SCOPE`, `PLUGINS`, `MODE`, `INDEXED`, `PROJECT_SKILLS` and optionally
+  the ranked hits — in one process with no pi session and no model call, so a
+  `plugins` filter is checkable offline. It mirrors `loadConfig` →
+  `buildIndex`; `adapters/tests/pi-status.test.ts` pins that contract.
+  **Project-scope keys**: the project file is parsed before pi's project trust
+  decision (the Trust caveat above covers project-scope *extensions* only), so
+  `repoRoot`, `endpoint` and `model` are **ignored at project scope**, with a
+  once-per-session warning that names the ignored value. A cloned repo
+  therefore cannot redirect what gets indexed or where query text is embedded
+  before you approve it; set those three in the global file instead. `plugins`,
+  `pins`, `k`, `push` and `sessionNudges` stay project-scopable — they choose
+  *which* skills are indexed, not *where they come from*
+  ([#3996](https://github.com/laurigates/claude-plugins/issues/3996)).
 - Run consumers with no natively installed marketplace skills; `--no-skills`
   is optional (the binding never feeds the native loader).
 

@@ -3,7 +3,7 @@ name: probe-input-integrity
 description: Take probe identifiers from the system, run a known-good control, extract (never retype) the code under test, make stubs executable. Use when probing an endpoint, id, path or test harness.
 allowed-tools: Read, Glob, Grep, Bash(gh *), Bash(curl *), Bash(sed *), Bash(chmod *), Bash(ls *), Bash(command *), TodoWrite
 created: 2026-09-24
-modified: 2026-09-24
+modified: 2026-12-05
 reviewed: 2026-09-24
 ---
 
@@ -27,6 +27,7 @@ indistinguishable in the response.
 | Building a harness around code that is awkward to run directly | A named entity in an error may be a zero/default sentinel → `code-quality-plugin:debugging-methodology` |
 | Stubbing a CLI on `PATH` for a local test | Verifying premises before a wave dispatch → `verify-before-plan` |
 | Your own target set is empty, so a sweep would be green by construction | |
+| An id from an earlier step may be empty (a PID, a session id) before a lookup or write | |
 
 ## The trap
 
@@ -125,11 +126,44 @@ side effects — performs them.
 Same law as the two forms above, one layer out: the harness was green while
 measuring production.
 
+## Don't let an *empty* identifier widen the lookup
+
+The fourth form. The identifier came from the system, but an earlier step
+failed and left it empty, and many lookups read an empty argument as "no
+filter" rather than an error. The result is not nothing: it is everything, and
+the first match is someone else's resource.
+
+| Empty argument | What runs |
+|---|---|
+| `lsof -p ""` | Lists open files of **every** process |
+| `git -C "" …` | Acts on the current directory's repo |
+| `tool --resume ""` | Often treated as "no resume": a new session starts |
+
+> Observed 2026-11 (an agent-CLI probe): a scratch TUI started in tmux exited
+> at a trust prompt, so `tmux display '#{pane_pid}'` returned nothing.
+> `lsof -p "$PID"` then listed every process, the first presence-lock file it
+> found belonged to the user's own open session, and the probe sent a headless
+> turn into that conversation.
+
+- **Validate the shape before use**: `[[ "$PID" =~ ^[0-9]+$ ]]`, a UUID regex
+  for a conversation id, `test -n` at the very least. Fail the run, do not skip
+  the step.
+- **Prove the resource is yours before writing to it.** Snapshot what exists
+  before the run creates anything, and refuse to write to an id that was
+  already in the snapshot.
+- **Narrow the lookup explicitly**: a bare `lsof -p "$PID" -u "$USER"` ORs the
+  selectors, so add `-a` to AND them. `-a` does not make an empty PID safe
+  (`lsof -a -p ""` only fails with a usage error); validating the PID's shape does.
+- **Treat a flag's empty value as a usage error** in wrappers you write: track
+  that the flag was given, separately from its value.
+
 ## When it bites
 
 - Diagnosing whether an endpoint, credential, or permission works — exactly where a
   wrong conclusion triggers a redesign that was never needed.
 - Writing tests or repro cases against "example" ids nobody verified exist.
+- Feeding a PID or session id captured from a step that can fail into a
+  lookup that treats an empty value as "all".
 - Citing an issue/PR/commit number from memory instead of looking it up. A
   plausible-but-wrong `#162` is worse than no number: it reads as researched.
 

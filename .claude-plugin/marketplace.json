@@ -157,7 +157,7 @@
       "name": "blueprint-plugin",
       "source": "./blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.6",
+      "version": "3.52.7",
       "author": {
         "name": "Lauri Gates"
       },
@@ -462,7 +462,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "2.79.4",
+      "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -496,7 +496,7 @@
       "name": "github-actions-plugin",
       "source": "./github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "1.13.12",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -558,6 +558,29 @@
         "integrations",
         "blueprints",
         "iot"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "homebrew-plugin",
+      "source": "./homebrew-plugin",
+      "description": "Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks",
+      "version": "1.1.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "homebrew",
+        "brew",
+        "tap",
+        "formula",
+        "homebrew-core",
+        "packaging",
+        "distribution",
+        "release",
+        "cargo-dist"
       ],
       "category": "development"
     },
@@ -910,7 +933,7 @@
       "name": "rust-plugin",
       "source": "./rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.9.1",
+      "version": "1.10.0",
       "author": {
         "name": "Lauri Gates"
       },

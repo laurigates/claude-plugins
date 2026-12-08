@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "homebrew-plugin",
+  "version": "1.1.0",
+  "description": "Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks",
+  "author": {
+    "name": "Lauri Gates"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/laurigates/claude-plugins",
+  "keywords": [
+    "homebrew",
+    "brew",
+    "tap",
+    "formula",
+    "homebrew-core",
+    "packaging",
+    "distribution",
+    "release",
+    "cargo-dist"
+  ]
+}

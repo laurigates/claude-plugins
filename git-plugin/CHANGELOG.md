@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.0.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.80.0...git-plugin-v3.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **git-plugin:** gh-workflow-monitoring is now in github-actions-plugin (github-actions-plugin:gh-workflow-monitoring). Install github-actions-plugin to keep using it.
+
+### Features
+
+* **git-plugin:** move gh-workflow-monitoring to github-actions-plugin ([9ff2999](https://github.com/laurigates/claude-plugins/commit/9ff2999299042811c511621036180cc5a346060c)), closes [#3899](https://github.com/laurigates/claude-plugins/issues/3899)
+
+## [2.80.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.4...git-plugin-v2.80.0) (2026-12-05)
+
+
+### Features
+
+* **git-plugin:** add git-recover for work that left the index ([#4001](https://github.com/laurigates/claude-plugins/issues/4001)) ([3bf7cc3](https://github.com/laurigates/claude-plugins/commit/3bf7cc306b34417e2dc8bc5e9db0cc388714fa88))
+
 ## [2.79.4](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.79.3...git-plugin-v2.79.4) (2026-12-05)
 
 
