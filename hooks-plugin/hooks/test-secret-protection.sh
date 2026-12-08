@@ -532,6 +532,39 @@ assert_matched_text \
     "ls -la; less .env reports the match from the verb, not the separator" "less ${env_token}" \
     "ls -la; less ${env_token}"
 
+# ── a reader verb inside an option word is not the verb (issue #4017) ────────
+# `-` was a valid left boundary, so `--head` supplied the `head` verb and the
+# match ran on to a protected name quoted in a later `--title`. That occurrence
+# is an unquoted option word, so the #2737 parsed exemption never applied.
+echo ""
+echo "a reader verb inside an option word (--head, --tail) is not the verb (#4017):"
+
+tok_token="$(printf '.%s' api_tokens)"
+
+assert_exit \
+    "gh pr create --head <branch> --title naming ~/.api_tokens is allowed (#4017)" 0 \
+    "gh pr create --head fix/empty-api-tokens-migration --base main --title \"fix(scripts): remove an empty ~/${tok_token} instead of failing the fnox migration\" --body-file -"
+
+assert_exit \
+    "docker logs --tail 5 <name containing .env> is allowed (option word, no read)" 0 \
+    "docker logs --tail 5 app-${env_token}-worker"
+
+assert_exit \
+    "head ~/.api_tokens is still blocked" 2 \
+    "head ~/${tok_token}"
+
+assert_exit \
+    "gh pr create --head x --title y; head .env (chained real read) is still blocked" 2 \
+    "gh pr create --head x --title y; head ${env_token}"
+
+assert_exit \
+    "foo --head x && tail ~/.api_tokens is still blocked" 2 \
+    "foo --head x && tail ~/${tok_token}"
+
+assert_exit \
+    "/usr/bin/head .env (path-prefixed verb) is still blocked" 2 \
+    "/usr/bin/head ${env_token}"
+
 # ── all reader matches inspected: template exemption cannot mask secrets (#2611)
 # Taking only `head -1` let a real secret read pass undetected if preceded by
 # an exempted template in a chained command (`cat .env.example; cat .env`).
