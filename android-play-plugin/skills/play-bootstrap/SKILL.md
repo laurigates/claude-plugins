@@ -1,6 +1,6 @@
 ---
 name: play-bootstrap
-description: Put an Android app's Google Play setup under git: play.toml, listing files, workflows, secrets. Use when onboarding a repo to the playctl pipeline or setting up a new Play app.
+description: "Put an Android app's Google Play setup under git: play.toml, listing files, workflows, secrets. Use when onboarding a repo to the playctl pipeline or setting up a new Play app."
 allowed-tools: Bash(uv run *), Bash(gh secret list *), Read, Write, Edit, Glob, AskUserQuestion
 args: "[package-name]"
 argument-hint: applicationId of the app, e.g. dev.example.app
@@ -15,6 +15,14 @@ End state: the repo holds every Play value that has an API, CI pushes the listin
 merge and uploads each release-please release, and a weekly run reports drift. The
 pipeline already in use: laurigates/CleanScope (Tauri) and laurigates/catchpad
 (Gradle). Copy from those rather than inventing.
+
+## When to Use This Skill
+
+| Use this skill when... | Use another skill when... |
+|---|---|
+| A repo has no `play.toml` yet | Editing listing text or graphics: `play-listing` |
+| Setting up a new app on Google Play | Shipping or promoting a build: `play-release` |
+| Moving a hand-run Play pipeline to playctl | Checking track state or drift: `play-status` |
 
 ## Steps
 

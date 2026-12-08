@@ -29,4 +29,14 @@ if ! python3 -S "$SCRIPT_DIR/../playctl.py" --help >/dev/null 2>&1; then
     rc=1
 fi
 
+# Skill descriptions holding ": " must be quoted, or the frontmatter is not YAML
+# (play-bootstrap, play-release and play-status once failed to parse that way).
+for skill in "$SCRIPT_DIR"/../../skills/*/SKILL.md; do
+    desc=$(sed -n '2,/^---$/{/^description: /p}' "$skill")
+    case "$desc" in
+        'description: "'*) ;;
+        *': '*': '*) echo "FAIL: unquoted ': ' in description of $skill" >&2; rc=1 ;;
+    esac
+done
+
 exit "$rc"
