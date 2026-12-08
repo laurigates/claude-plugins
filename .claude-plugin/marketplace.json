@@ -399,7 +399,7 @@
       "name": "embedded-plugin",
       "source": "./embedded-plugin",
       "description": "Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -443,7 +443,7 @@
       "name": "feedback-plugin",
       "source": "./feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.19.4",
+      "version": "1.20.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -506,7 +506,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -632,7 +632,7 @@
       "name": "hooks-plugin",
       "source": "./hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.23.5",
+      "version": "2.23.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -995,7 +995,7 @@
       "name": "session-plugin",
       "source": "./session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.21.3",
+      "version": "1.21.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1078,7 +1078,7 @@
       "name": "testing-plugin",
       "source": "./testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.27.3",
+      "version": "3.27.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1100,7 +1100,7 @@
       "name": "tools-plugin",
       "source": "./tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.17.3",
+      "version": "2.18.0",
       "author": {
         "name": "Lauri Gates"
       },

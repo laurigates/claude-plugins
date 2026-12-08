@@ -110,7 +110,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/norwoodj/helm-docs
-    rev: v1.14.2
+    rev: v1.15.1
     hooks:
       - id: helm-docs
         args:

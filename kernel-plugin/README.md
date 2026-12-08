@@ -11,6 +11,8 @@ and `git send-email` rather than GitHub pull requests. Related skills elsewhere:
 - `code-quality-plugin:debugging-methodology` finds where threads block (context
   switches, `wchan`, bpftrace off-CPU stacks) before this plugin's work starts.
 - `cloud-plugin:gcp-throwaway-vm` rents the stock-kernel VM for checkpoint runs.
+- `git-plugin:maintainer-lens` checks a draft that asks for a change or an API
+  choice against the maintainers' stated goals and past objections.
 - `prose-plugin:prose-check` and `agent-patterns-plugin:cold-read-gate` gate the
   report draft.
 - `git-plugin:upstream-pr-contribution` covers contributions to GitHub-hosted
