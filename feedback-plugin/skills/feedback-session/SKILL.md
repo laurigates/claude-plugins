@@ -174,7 +174,7 @@ If `--dry-run`, present findings and stop here.
 only removes findings, so the filed set is never larger than what was
 approved.
 
-**Auto mode does not skip this step.** Filing a GitHub issue is not reversible via `git restore` — closing an issue leaves noise in the issue tracker and notifies subscribers. Always confirm the selection set before Step 5, regardless of mode. To skip the prompt entirely, the user can pass `--dry-run` and re-run after reviewing.
+**Auto mode does not skip this step.** Filing a GitHub issue cannot be undone the way a local file edit can — closing an issue leaves noise in the issue tracker and notifies subscribers. Always confirm the selection set before Step 5, regardless of mode. To skip the prompt entirely, the user can pass `--dry-run` and re-run after reviewing.
 
 **In plan mode**: do not file issues; follow [references/plan-mode.md](references/plan-mode.md).
 

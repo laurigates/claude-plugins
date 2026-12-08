@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "embedded-plugin",
+  "version": "1.0.0",
+  "description": "Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server",
+  "author": {
+    "name": "Lauri Gates"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/laurigates/claude-plugins",
+  "keywords": [
+    "embedded",
+    "firmware",
+    "cross-compile",
+    "toolchain",
+    "esp32",
+    "esp-idf",
+    "xtensa",
+    "arm",
+    "clangd",
+    "zephyr"
+  ]
+}

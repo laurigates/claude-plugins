@@ -20,7 +20,8 @@ tree with the base's pre-squash tip. The child then carries a merge of `main`,
 so it squashes too (rule 4 in `github-pr-title` →
 [merge-strategies.md](../../github-pr-title/merge-strategies.md)). When the
 merge-method script recommends rebase for the base, use the rebase path in
-SKILL.md §2 instead of this route.
+SKILL.md §2 instead of this route, unless the child already contains the base:
+then see [Base merged with --rebase](#base-merged-with---rebase).
 
 ## Check the base first
 
@@ -383,6 +384,32 @@ equal the pushed SHA (`$new`); for an `update-branch` merge, the head that Case 
 step 1 read. Do not gate on a check count. Once the push has succeeded,
 remove the worktree with `git worktree remove <dir>`, without `--force`. It
 refuses a dirty tree, and a dirty tree means work is still in progress.
+
+## Base merged with --rebase
+
+A rebase merge rewrites the base's commits with new SHAs on `main`. A child that
+had merged the base (an integration branch, a parallel milestone) now carries
+the old commits, so GitHub reports it `CONFLICTING` although `main` holds the
+same content. The no-force route still works, gated on trees instead of the
+squash commit:
+
+1. **Prove `main` adds nothing the child lacks.** Compare `main`'s tree with the
+   base's pre-merge tip, which the child contains:
+   `[ "$(git rev-parse origin/main^{tree})" = "$(git rev-parse <base-tip>^{tree})" ]`.
+   The base branch is usually deleted after the merge, so record its tip SHA
+   first or take it from the PR (`gh pr view <base> --json headRefOid`). A
+   mismatch means `main` moved beyond the base: stop and use Case B or the
+   rebase path.
+2. **Merge with the child's side:** `git merge --no-ff -X ours origin/main`.
+3. **Gate on the tested tree, not on the merge's exit code:**
+   `[ "$(git rev-parse HEAD^{tree})" = "$(git rev-parse <child-tested-tip>^{tree})" ]`.
+   `-X ours` resolves conflicting hunks only. A hunk from `main` that does not
+   conflict is applied anyway, and where the child restructured the base's code
+   that hunk lands a second time. Observed 2026-12 (nintendo-switch-cfw #49 after
+   #50 rebase-merged): a 12-line `--goto` block from the base was duplicated in
+   `main.cpp` by an otherwise clean merge. Restore the differing paths from the
+   tested tip (`git checkout <child-tested-tip> -- <path>`), amend the unpushed
+   merge, and re-check the tree before pushing.
 
 ## Fallback
 
