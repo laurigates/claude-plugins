@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v1.13.12...github-actions-plugin-v2.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **github-actions-plugin:** github-social-preview and github-issue-search are now in git-plugin (git-plugin:github-social-preview, git-plugin:github-issue-search). Install git-plugin to keep using them.
+
+### Features
+
+* **github-actions-plugin:** move github-social-preview and github-issue-search to git-plugin ([520d2f3](https://github.com/laurigates/claude-plugins/commit/520d2f3b1f163000255cb2671518512cd40a319d)), closes [#3899](https://github.com/laurigates/claude-plugins/issues/3899)
+
 ## [1.13.12](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v1.13.11...github-actions-plugin-v1.13.12) (2026-12-05)
 
 

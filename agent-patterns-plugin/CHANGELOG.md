@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.61.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.60.1...agent-patterns-plugin-v2.61.0) (2026-12-08)
+
+
+### Features
+
+* **agent-patterns-plugin:** add the empty-identifier trap to probe-input-integrity ([#3995](https://github.com/laurigates/claude-plugins/issues/3995)) ([fc79d53](https://github.com/laurigates/claude-plugins/commit/fc79d53cc47cee25a36bffcd386339e12c6d04b2))
+
 ## [2.60.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.60.0...agent-patterns-plugin-v2.60.1) (2026-12-05)
 
 
