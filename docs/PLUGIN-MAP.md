@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 53 plugins and 380+ skills. Start here.
+Navigation guide for 54 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
