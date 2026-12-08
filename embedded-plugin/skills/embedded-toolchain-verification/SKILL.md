@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-modified: 2026-12-04
+modified: 2026-12-08
 reviewed: 2026-12-04
 name: embedded-toolchain-verification
 description: "Verify cross-compiled firmware with the real cross-toolchain, not host clangd. Use when LSP diagnostics flag embedded code (ESP32, ARM) the build accepts."
@@ -62,8 +62,14 @@ database each; use the one for the configuration being changed.
 ### 2. Extract the entry and re-run it
 
 ```bash
-jq -r --arg f "$PWD/main/app.c" '.[] | select(.file == $f) | .command // (.arguments | join(" "))' build/compile_commands.json
+jq -r --arg f "main/app.c" '.[] | select(.file | endswith($f)) | .command // (.arguments | join(" "))' build/compile_commands.json
 ```
+
+`.file` is not always absolute: bear and PlatformIO databases can store it
+relative to the entry's `directory`, so an exact match on `$PWD/main/app.c`
+prints nothing for a file that is in the database. Match on the path suffix
+instead, and make the suffix long enough to pick one entry when two
+components share a file name.
 
 In the printed command, delete the `-o <object>` pair, put `-fsyntax-only`
 before `-c`, and run it from the entry's `directory`. Run it inside the
