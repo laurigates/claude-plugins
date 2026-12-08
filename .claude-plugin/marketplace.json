@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.60.1",
+      "version": "2.61.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -157,7 +157,7 @@
       "name": "blueprint-plugin",
       "source": "./blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.6",
+      "version": "3.52.7",
       "author": {
         "name": "Lauri Gates"
       },
@@ -462,7 +462,7 @@
       "name": "git-plugin",
       "source": "./git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "2.80.0",
+      "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -496,7 +496,7 @@
       "name": "github-actions-plugin",
       "source": "./github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "1.13.12",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },

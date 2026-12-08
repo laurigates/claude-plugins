@@ -326,6 +326,10 @@ gh run view <run-id> --log-failed | grep -E "FAIL|Error" -A 5
 - Check tool syntax: `'Bash(npm *)'` not `'Bash(npm *)'`
 - Verify permissions include `actions: read` for CI/CD tools
 
+## Moved skills
+
+`github-social-preview` and `github-issue-search` moved to **git-plugin** (`git-plugin:github-social-preview`, `git-plugin:github-issue-search`). Install git-plugin to keep using them. The names are unchanged (#3899).
+
 ## Integration
 
 This plugin works well with:
