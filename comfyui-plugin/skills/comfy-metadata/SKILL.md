@@ -189,7 +189,7 @@ becomes useless then.
 ## Related skills
 
 - `comfy-workflow-layout` — once you've extracted a workflow with
-  `extract -k workflow`, run it through `scripts/layout_workflow.py` to
+  `extract -k workflow`, run it through that skill's bundled script to
   tidy node positions before importing.
 - `comfy-cli` — `comfy node install-deps <workflow.json>` consumes a
   workflow JSON file; pipe `extract -k workflow` straight into a temp

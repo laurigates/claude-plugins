@@ -1,11 +1,11 @@
 ---
 created: 2026-07-07
-modified: 2026-11-21
+modified: 2026-12-09
 reviewed: 2026-07-07
 name: comfyui-pack-live-smoke
 description: >-
   Live-smoke a ComfyUI pack in a running instance: browser-driven and headless API-driven checks catch frontend/backend bugs unit tests miss. Use when verifying a pack before opening a registry PR.
-allowed-tools: Bash(curl *), Bash(bun run build *), Read, Grep, Glob
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/comfy_run.py *), Bash(curl *), Bash(bun run build *), Read, Grep, Glob
 ---
 
 # comfyui-pack-live-smoke
@@ -107,15 +107,20 @@ link-integrity validation.
 ComfyUI's `/prompt` endpoint does **not** accept the saved UI workflow
 JSON — it wants the **API-format prompt**: `{node_id: {class_type,
 inputs}}`. The browser frontend converts UI→API (`graphToPrompt`) before
-POSTing; running headless means reimplementing that conversion. A
-`comfy_run.py`-style script (queue, poll `/history`, print output
-filenames or `node_errors`) is the reusable shape:
+POSTing; running headless means reimplementing that conversion. The
+bundled script `comfy_run.py` (in this skill's `scripts/` directory)
+does it (stdlib only):
+it converts the UI workflow, queues it, polls `/history`, and prints the
+output filenames or the `node_errors`. `--host` defaults to
+`COMFYUI_HOST`, else `127.0.0.1:8188`:
 
 ```sh
-python3 comfy_run.py --host "${COMFYUI_HOST:-127.0.0.1:8188}" --timeout 600 wf.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/comfy_run.py --timeout 600 wf.json
 ```
 
 Run it from the ComfyUI install root so relative workflow paths resolve.
+Of the items under "The conversion gotchas a naive UI→API converter gets
+wrong", it handles 1-3; item 4 (dynamic-combo widgets) it does not.
 The service must be up: `curl -sf http://$COMFYUI_HOST/object_info
 >/dev/null`.
 
