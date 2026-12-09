@@ -25,6 +25,8 @@
 # Code transcript. When that lookup finds nothing and PI_SESSION_FILE names a pi
 # transcript, it reports TRANSCRIPT_FORMAT=pi with STATUS=SKIP and
 # SKIP_REASON=layout_unrecognized: pi's Workflow artefact layout is not known.
+# When neither resolves, SKIP_REASON ends "(tried: claude-code projects dir;
+# pi: <why PI_SESSION_FILE was not used>)".
 #
 # Usage:
 #   bash workflow-capture-survey.sh --session-id <id> [--project-dir <path>]
@@ -448,6 +450,17 @@ session_mode() {
      && [ -r "$PI_SESSION_FILE" ] && pi_header "$PI_SESSION_FILE"; then
     pi_transcript="$PI_SESSION_FILE"
     skip_reason="layout_unrecognized: pi transcript resolved, but no pi Workflow artefact layout is known to read"
+  elif [ -n "$session_id" ] && [ -n "$skip_reason" ]; then
+    # Neither format resolved: name both lookups and why pi was not used.
+    local pi_state="PI_SESSION_FILE unset"
+    if [ -n "${PI_SESSION_FILE:-}" ]; then
+      if [ -f "$PI_SESSION_FILE" ] && [ -r "$PI_SESSION_FILE" ]; then
+        pi_state="PI_SESSION_FILE has no pi session header"
+      else
+        pi_state="PI_SESSION_FILE not a readable file"
+      fi
+    fi
+    skip_reason="${skip_reason} (tried: claude-code projects dir; pi: ${pi_state})"
   fi
 
   echo "=== WORKFLOW CAPTURE SURVEY ==="

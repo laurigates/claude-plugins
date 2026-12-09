@@ -219,11 +219,13 @@ check "C unknown session exit 0" "rc=$rc" "rc=0"
 check "C unknown session skip" "$OUT" "STATUS=SKIP"
 check "C unknown session unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
 check "C unknown session zero candidates" "$OUT" "CAPTURE_CANDIDATE_COUNT=0"
+# Neither format resolved: the reason names both lookups (#4003).
+check "C unknown session names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE unset)"
 OUT=$(run); rc=$?
 check "C no session id skip" "$OUT" "SKIP_REASON=no --session-id"
 check "C no session id exit 0" "rc=$rc" "rc=0"
 OUT=$(WORKFLOW_CAPTURE_PROJECTS_DIR="$SANDBOX/none" bash "$COLLECTOR" --session-id "$SID" --home-dir "$HOME_DIR" --project-dir "$PROJ")
-check "C no projects dir skip" "$OUT" "SKIP_REASON=no projects dir"
+check "C no projects dir skip" "$OUT" "SKIP_REASON=no projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE unset)"
 
 # === TEST D: --usage =================================================================
 # The current project's slug is derived from --project-dir.
@@ -459,10 +461,10 @@ NOT_PI="$PIDIR/not-pi.jsonl"
 printf '%s\n' '{"type":"assistant","message":{"content":[]}}' > "$NOT_PI"
 OUT=$(PI_SESSION_FILE="$NOT_PI" runpi --session-id "$SID")
 check "H non-pi file: unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
-check "H non-pi file: old skip reason" "$OUT" "SKIP_REASON=session not found under projects dir"
+check "H non-pi file: skip names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE has no pi session header)"
 check_absent "H non-pi file: no pi format" "$OUT" "TRANSCRIPT_FORMAT=pi"
 OUT=$(PI_SESSION_FILE="$PIDIR/missing.jsonl" runpi --session-id "$SID")
-check "H missing file: old skip reason" "$OUT" "SKIP_REASON=session not found under projects dir"
+check "H missing file: skip names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE not a readable file)"
 # The Claude lookup stays authoritative over PI_SESSION_FILE.
 OUT=$(PI_SESSION_FILE="$PI_FILE" run --session-id "$SID")
 check "H Claude lookup stays authoritative" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
