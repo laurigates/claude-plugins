@@ -29,6 +29,15 @@ if ! python3 -S "$SCRIPT_DIR/../playctl.py" --help >/dev/null 2>&1; then
     rc=1
 fi
 
+# CI runs `uv run --locked --script`, so the action holds the Play key only
+# with the locked google-auth/requests. The lock must match the inline metadata.
+if command -v uv >/dev/null 2>&1; then
+    if ! uv lock --check --script "$SCRIPT_DIR/../playctl.py" >/dev/null 2>&1; then
+        echo "FAIL: playctl.py.lock is stale; run uv lock --script playctl.py" >&2
+        rc=1
+    fi
+fi
+
 # Skill descriptions holding ": " must be quoted, or the frontmatter is not YAML
 # (play-bootstrap, play-release and play-status once failed to parse that way).
 for skill in "$SCRIPT_DIR"/../../skills/*/SKILL.md; do

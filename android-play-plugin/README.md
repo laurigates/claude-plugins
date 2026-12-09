@@ -61,6 +61,11 @@ skills, pinned by commit SHA:
     args: push --dry-run
 ```
 
+The action runs `uv run --locked --script`, so the Play key is only ever in a process
+with the google-auth and requests versions in `scripts/playctl.py.lock`. After
+changing the script's dependencies, run `uv lock --script scripts/playctl.py`; the
+tests fail on a stale lock.
+
 Outputs: `status`, `version-code`. `templates/play-listing.yml` (validate on PRs,
 push on merge) and `templates/play-status.yml` (weekly report) are the workflows the
 apps use.
