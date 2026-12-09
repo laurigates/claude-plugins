@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 54 plugins and 380+ skills. Start here.
+Navigation guide for 55 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -178,6 +178,7 @@ Install based on your project's tech stack and domain.
 | python-plugin | Project uses Python |
 | rust-plugin | Project uses Rust |
 | homebrew-plugin | Distributing a CLI through Homebrew — tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, homebrew-core eligibility |
+| android-play-plugin | Shipping an Android app on Google Play — store listing, graphics and contact details as code, release-please uploads with CHANGELOG notes, track promotion, drift and policy-deadline checks |
 | bevy-plugin | Game development with Bevy engine |
 | comfyui-plugin | Building ComfyUI custom-node packs — scaffold, create + seed repo, gitops adoption, Comfy Registry publish |
 | foundryvtt-plugin | Building FoundryVTT v13 modules — scaffold (Vite + TS + bun), create + seed repo, gitops adoption |

@@ -68,6 +68,26 @@
       "category": "ai"
     },
     {
+      "name": "android-play-plugin",
+      "source": "./android-play-plugin",
+      "description": "Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines",
+      "version": "1.0.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "android",
+        "google-play",
+        "play-console",
+        "release-please",
+        "gitops",
+        "fastlane-metadata"
+      ],
+      "category": "development"
+    },
+    {
       "name": "api-plugin",
       "source": "./api-plugin",
       "description": "API integration and testing - REST endpoints, client generation",

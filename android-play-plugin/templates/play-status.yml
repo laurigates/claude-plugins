@@ -1,0 +1,48 @@
+# Template from android-play-plugin (laurigates/claude-plugins). Replace PLAYCTL_SHA with the
+# claude-plugins commit SHA to pin; Renovate then keeps every pin of the action in step.
+name: Play Store Status
+
+# Weekly snapshot of the Google Play publishing state: tracks and review state,
+# drift between the repo and the Play Console, and upcoming policy deadlines.
+# Fails when the Play secret is missing or the Play API rejects it, so a lost Play Console
+# permission surfaces here instead of at the next release.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+concurrency:
+  group: play-status
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    name: Play Store status
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      HAS_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - name: No Play credentials
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set, so the next release upload would fail too."
+          exit 1
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Collect Play status
+        if: env.HAS_KEY == 'true'
+        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        with:
+          service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          args: status --markdown --summary ${{ runner.temp }}/summary.md
+
+      - name: Job summary
+        if: always() && env.HAS_KEY == 'true'
+        run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
