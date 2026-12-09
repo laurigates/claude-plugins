@@ -1,0 +1,19 @@
+name: OpenCode review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  opencode-review:
+    uses: laurigates/.github/.github/workflows/reusable-opencode-review.yml@main
+    # Explicit, so the scopes do not depend on the repo's default workflow permissions.
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      # The default ruleset requires conversation resolution, so each inline
+      # comment would block merging until resolved (laurigates/.github#100).
+      inline-comments: false
+    secrets:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
