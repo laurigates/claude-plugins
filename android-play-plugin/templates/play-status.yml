@@ -4,7 +4,7 @@ name: Play Store Status
 
 # Weekly snapshot of the Google Play publishing state: tracks and review state,
 # drift between the repo and the Play Console, and upcoming policy deadlines.
-# Fails when the Play API rejects the service account, so a lost Play Console
+# Fails when the Play secret is missing or the Play API rejects it, so a lost Play Console
 # permission surfaces here instead of at the next release.
 on:
   workflow_dispatch:
@@ -28,7 +28,9 @@ jobs:
     steps:
       - name: No Play credentials
         if: env.HAS_KEY != 'true'
-        run: echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; skipping."
+        run: |
+          echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set, so the next release upload would fail too."
+          exit 1
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
