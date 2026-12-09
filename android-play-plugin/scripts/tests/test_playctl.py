@@ -9,13 +9,17 @@ transport. Run through test-playctl.sh.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import hashlib
 import io
+import os
+import re
 import struct
 import sys
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 import zlib
 from pathlib import Path
 
@@ -166,8 +170,11 @@ class FakePlay:
         if path.startswith("/edits/E1/listings/"):
             parts = path.split("/")[4:]
             if len(parts) == 1:
-                self.listings[parts[0]] = json_body
-                return json_body
+                if method == "PATCH":
+                    self.listings.setdefault(parts[0], {}).update(json_body)
+                else:  # PUT replaces the whole listing
+                    self.listings[parts[0]] = json_body
+                return self.listings[parts[0]]
             lang, kind = parts[0], parts[1]
             if method == "GET":
                 return {"images": self.images.get((lang, kind), [])}
@@ -210,8 +217,10 @@ class RoutingFake(FakePlay):
             head, tail = url.split("/applications/com.example.app", 1)
             if tail.endswith("/bundles"):
                 tail = "/upload-bundles"
-            elif "/deobfuscationFiles/" in tail:
-                tail = "/upload-deobfuscation/" + tail.split("/deobfuscationFiles/")[1]
+            elif m := re.fullmatch(
+                r"/edits/E1/apks/(\d+)/deobfuscationFiles/proguard", tail
+            ):
+                tail = f"/upload-deobfuscation/{m.group(1)}"
             elif "/listings/" in tail:
                 lang, kind = tail.split("/listings/")[1].split("/")[:2]
                 tail = f"/upload-listings/{lang}/{kind}"
@@ -254,7 +263,7 @@ class Config(unittest.TestCase):
             root = make_repo(Path(d))
             sub = root / "a/b"
             sub.mkdir(parents=True)
-            self.assertEqual(playctl.find_config(sub), root / "play.toml")
+            self.assertEqual(playctl.find_config(sub), (root / "play.toml").resolve())
 
 
 class Whatsnew(unittest.TestCase):
@@ -294,6 +303,35 @@ class Whatsnew(unittest.TestCase):
         self.assertLessEqual(len(notes), playctl.LIMITS["whatsnew"])
         self.assertTrue(notes.endswith(playctl.MORE_LINE))
         self.assertNotIn("feature number 39", notes)
+
+    def test_keeps_the_word_closes_inside_an_entry(self):
+        _, text = playctl._entry_text(
+            "* fix crash when the dialog closes on rotate ([#9](u)) ([abc](u))"
+        )
+        self.assertEqual(text, "Fix crash when the dialog closes on rotate")
+        _, text = playctl._entry_text(
+            "* fix the box that encloses the view ([#9](u)) ([abc](u)), "
+            "closes [#12](https://github.com/o/r/issues/12)"
+        )
+        self.assertEqual(text, "Fix the box that encloses the view")
+
+    def test_no_truncation_when_everything_fits(self):
+        limit = playctl.LIMITS["whatsnew"]
+        entries = [f"feature {i:02d} " + "x" * 40 for i in range(20)]
+        while True:  # longest list whose full rendering, plus a short entry, fits
+            full = "New:\n" + "\n".join(f"• {e[:1].upper()}{e[1:]}" for e in entries)
+            if len(full) + len("\n• Ab") <= limit:
+                break
+            entries.pop()
+        entries.append("ab")
+        full = "New:\n" + "\n".join(f"• {e[:1].upper()}{e[1:]}" for e in entries)
+        self.assertGreater(len(full), limit - len(playctl.MORE_LINE))
+        log = "## [1.0.0](x) (2026-01-01)\n\n### Features\n\n" + "".join(
+            f"* {e}\n" for e in entries
+        )
+        self.assertEqual(
+            playctl.render_whatsnew(log, "1.0.0", exclude_scopes=set()), full
+        )
 
     def test_cli_writes_changelog_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -444,6 +482,20 @@ class Push(unittest.TestCase):
                 (code, fields["CHANGE_COUNT"], fields["COMMITTED"]), (0, "0", "false")
             )
 
+    def test_push_patches_listing_text_and_keeps_unmanaged_fields(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            fake = RoutingFake(root)
+            fake.listings["en-GB"]["shortDescription"] = "Changed in the console"
+            fake.listings["en-GB"]["video"] = "https://youtu.be/x"
+            code, fields, _ = run(["--config", str(root / "play.toml"), "push"], fake)
+            self.assertEqual(code, 0, fields)
+            listing = fake.listings["en-GB"]
+            self.assertEqual(listing["video"], "https://youtu.be/x")
+            self.assertNotEqual(listing["shortDescription"], "Changed in the console")
+            self.assertIn(("PATCH", "/edits/E1/listings/en-GB"), fake.calls)
+            self.assertNotIn(("PUT", "/edits/E1/listings/en-GB"), fake.calls)
+
     def test_invalid_repo_refuses_to_push(self):
         with tempfile.TemporaryDirectory() as d:
             root = make_repo(Path(d), title="x" * 31)
@@ -484,6 +536,19 @@ class Upload(unittest.TestCase):
             self.assertEqual(release["releaseNotes"][0]["language"], "en-GB")
             self.assertTrue(release["releaseNotes"][0]["text"].startswith("New:"))
             self.assertEqual(fake.committed, 1)
+
+    def test_upload_refuses_statuses_it_cannot_send(self):
+        for status in ("inProgress", "halted"):
+            with (
+                self.assertRaises(SystemExit),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                playctl.build_parser().parse_args(["upload", "--status", status])
+        with tempfile.TemporaryDirectory() as d:
+            cfg = playctl.load_config(make_repo(Path(d)) / "play.toml")
+            cfg = dataclasses.replace(cfg, status="inProgress")
+            types = {i["type"] for i in playctl.validate(cfg)}
+            self.assertIn("bad_release_status", types)
 
     def test_dry_run_uploads_nothing(self):
         with tempfile.TemporaryDirectory() as d:
@@ -551,6 +616,63 @@ class Promote(unittest.TestCase):
             self.assertEqual(code, 0)
             rel = fake.tracks["production"]["releases"][0]
             self.assertEqual((rel["status"], rel["userFraction"]), ("inProgress", 0.1))
+
+    def test_skips_releases_without_version_codes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            fake = RoutingFake(root)
+            fake.tracks["internal"]["releases"] += [
+                {"name": "x", "versionCodes": [], "status": "draft"},
+                {"name": "y", "status": "draft"},
+            ]
+            code, fields, _ = run(
+                [
+                    "--config",
+                    str(root / "play.toml"),
+                    "promote",
+                    "--from",
+                    "internal",
+                    "--to",
+                    "alpha",
+                ],
+                fake,
+            )
+            self.assertEqual((code, fields["VERSION_CODES"]), (0, "7000"))
+
+    def test_rollout_must_be_a_fraction_and_excludes_status(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            base = [
+                "--config",
+                str(root / "play.toml"),
+                "promote",
+                "--from",
+                "internal",
+                "--to",
+                "alpha",
+            ]
+            for bad in ("0", "-0.1", "1.5"):
+                fake = RoutingFake(root)
+                code, fields, _ = run([*base, "--rollout", bad], fake)
+                self.assertEqual((code, fields["STATUS"]), (1, "ERROR"), bad)
+                self.assertEqual(fake.committed, 0)
+            with (
+                self.assertRaises(SystemExit),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                playctl.build_parser().parse_args(
+                    [
+                        "promote",
+                        "--from",
+                        "a",
+                        "--to",
+                        "b",
+                        "--rollout",
+                        "0.1",
+                        "--status",
+                        "draft",
+                    ]
+                )
 
     def test_empty_source_track_is_an_error(self):
         with tempfile.TemporaryDirectory() as d:
@@ -624,6 +746,51 @@ class Cli(unittest.TestCase):
             playctl.main(["--help"])
         self.assertEqual(cm.exception.code, 0)
         self.assertNotIn("google.auth", sys.modules)
+
+    def test_credential_failure_exits_2_with_a_status_block(self):
+        class Refused:
+            def request(self, *a, **kw):
+                raise playctl.CredentialError("token refresh refused")
+
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            code, fields, _ = run(
+                ["--config", str(root / "play.toml"), "diff"], Refused()
+            )
+            self.assertEqual((code, fields["STATUS"]), (2, "ERROR"))
+            self.assertIn("credentials", fields["REASON"])
+
+    def test_malformed_service_account_json_exits_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            env = {"GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": "{not json"}
+            with unittest.mock.patch.dict(os.environ, env):
+                code, fields, _ = run(["--config", str(root / "play.toml"), "diff"])
+            self.assertEqual((code, fields["STATUS"]), (2, "ERROR"))
+            self.assertIn("credentials", fields["REASON"])
+
+    def test_status_writes_its_report_when_credentials_fail(self):
+        class Refused:
+            def request(self, *a, **kw):
+                raise playctl.CredentialError("token refresh refused")
+
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            summary = Path(d) / "summary.md"
+            code, _, text = run(
+                [
+                    "--config",
+                    str(root / "play.toml"),
+                    "status",
+                    "--no-deadlines",
+                    "--summary",
+                    str(summary),
+                ],
+                Refused(),
+            )
+            self.assertEqual(code, 2)
+            self.assertIn("token refresh refused", text)
+            self.assertTrue(summary.read_text())
 
     def test_no_config_found(self):
         with tempfile.TemporaryDirectory() as d:

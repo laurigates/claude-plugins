@@ -109,6 +109,8 @@ SECTION_LABELS = {
 }
 FALLBACK_NOTES = "Bug fixes and improvements."
 MORE_LINE = "• …and more"
+# A new release can only be sent as these; staged rollouts go through promote.
+UPLOAD_STATUSES = ("completed", "draft")
 CONSOLE_ONLY_CHECKS = [
     "Dashboard 'Finish setting up your app' checklist",
     "Policy status / policy issues",
@@ -126,6 +128,10 @@ class ConfigError(Exception):
 
 class PlayError(Exception):
     pass
+
+
+class CredentialError(PlayError):
+    """No usable credentials, or Google refused them. Exits 2."""
 
 
 # --- configuration ----------------------------------------------------------
@@ -278,7 +284,8 @@ def _entry_text(line: str) -> tuple[str | None, str]:
     m = re.match(r"\*\*([^*:]+):\*\*\s*(.*)", body)
     if m:
         scope, body = m.group(1).strip(), m.group(2)
-    body = re.sub(r",?\s*closes\s+.*$", "", body, flags=re.IGNORECASE)
+    # release-please's ", closes [#N](...)" suffix; the word alone stays
+    body = re.sub(r",?\s*\bcloses\s+\[#.*$", "", body, flags=re.IGNORECASE)
     body = re.sub(
         r"\s*\(\[[^\]]*\]\([^)]*\)\)", "", body
     )  # ([#145](...)) and ([4d37a4c](...))
@@ -309,8 +316,10 @@ def render_whatsnew(
     for label in SECTION_LABELS.values():
         if label in groups:
             lines += [label, *groups[label]]
-    out: list[str] = []
     limit = LIMITS["whatsnew"]
+    if len("\n".join(lines)) <= limit:
+        return "\n".join(lines)
+    out: list[str] = []
     for i, line in enumerate(lines):
         candidate = "\n".join([*out, line])
         rest_fits = i == len(lines) - 1 or len(candidate) + 1 + len(MORE_LINE) <= limit
@@ -390,7 +399,7 @@ def validate(cfg: Config) -> list[dict]:
                     "whatsnew_too_long",
                     f"{lang}: changelogs/{f.name} > {LIMITS['whatsnew']} characters",
                 )
-    if cfg.status not in ("completed", "draft", "inProgress", "halted"):
+    if cfg.status not in UPLOAD_STATUSES:
         add("bad_release_status", f"[release] status = {cfg.status!r}")
     return issues
 
@@ -414,33 +423,59 @@ class GoogleTransport:
     """AuthorizedSession wrapper. google-auth is imported here and nowhere else."""
 
     def __init__(self, key_file: str | None):
-        from google.auth.transport.requests import AuthorizedSession
-
-        self.session = AuthorizedSession(self._credentials(key_file))
+        # Credentials load on the first request, so a refusal surfaces inside
+        # the command (status still writes its report) as CredentialError.
+        self.key_file = key_file
+        self._session = None
 
     @staticmethod
     def _credentials(key_file: str | None):
+        raw = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON")
+        try:
+            info = json.loads(raw) if raw else None
+        except ValueError as exc:
+            raise CredentialError(
+                f"GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not JSON: {exc}"
+            ) from None
         import google.auth
+        import google.auth.exceptions
         from google.oauth2 import service_account
 
-        raw = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON")
-        if raw:
-            return service_account.Credentials.from_service_account_info(
-                json.loads(raw), scopes=[SCOPE]
-            )
-        key_file = key_file or os.environ.get("PLAY_KEY_FILE")
-        if key_file:
-            return service_account.Credentials.from_service_account_file(
-                key_file, scopes=[SCOPE]
-            )
-        creds, _ = google.auth.default(scopes=[SCOPE])
-        return creds
+        try:
+            if info is not None:
+                return service_account.Credentials.from_service_account_info(
+                    info, scopes=[SCOPE]
+                )
+            key_file = key_file or os.environ.get("PLAY_KEY_FILE")
+            if key_file:
+                return service_account.Credentials.from_service_account_file(
+                    key_file, scopes=[SCOPE]
+                )
+            creds, _ = google.auth.default(scopes=[SCOPE])
+            return creds
+        except (google.auth.exceptions.GoogleAuthError, ValueError, OSError) as exc:
+            raise CredentialError(str(exc).splitlines()[0]) from None
 
     def request(self, method, url, *, json_body=None, data=None, content_type=None):
+        if self._session is None:
+            creds = self._credentials(self.key_file)
+            from google.auth.transport.requests import AuthorizedSession
+
+            self._session = AuthorizedSession(creds)
+        import google.auth.exceptions
+        import requests
+
         headers = {"Content-Type": content_type} if content_type else None
-        resp = self.session.request(
-            method, url, json=json_body, data=data, headers=headers, timeout=600
-        )
+        try:
+            resp = self._session.request(
+                method, url, json=json_body, data=data, headers=headers, timeout=600
+            )
+        except google.auth.exceptions.GoogleAuthError as exc:
+            raise CredentialError(str(exc).splitlines()[0]) from None
+        except requests.RequestException as exc:
+            raise PlayError(
+                f"{method} {url.split('/applications/')[-1]}: {exc}"
+            ) from None
         if not resp.ok:
             try:
                 err = resp.json()["error"]
@@ -570,7 +605,14 @@ def apply_drift(cfg: Config, edit: Edit, drift: list[dict]) -> int:
         edit.patch("/details", details)
         changes += 1
     for lang in sorted({d["lang"] for d in drift if d["type"] == "listing"}):
-        edit.put(f"/listings/{lang}", read_listing(cfg, lang))
+        # PATCH only what drifted: a PUT replaces the listing and would clear
+        # fields the repo does not manage (no video.txt means hands off video).
+        body = {
+            d["key"].split(".", 1)[1]: d["repo"]
+            for d in drift
+            if d["type"] == "listing" and d["lang"] == lang
+        }
+        edit.patch(f"/listings/{lang}", body)
         changes += 1
     for d in drift:
         if d["type"] != "images":
@@ -975,7 +1017,7 @@ def cmd_upload(cfg: Config, args, transport) -> int:
         )
         if mapping and mapping.is_file():
             edit.upload_file(
-                f"/deobfuscationFiles/{code}/proguard",
+                f"/apks/{code}/deobfuscationFiles/proguard",
                 mapping.read_bytes(),
                 "application/octet-stream",
             )
@@ -997,13 +1039,18 @@ def cmd_upload(cfg: Config, args, transport) -> int:
 def cmd_promote(cfg: Config, args, transport) -> int:
     out = Out("promote")
     with Edit(transport, cfg.package) as edit:
-        source = edit.get(f"/tracks/{args.source}").get("releases", [])
+        if args.rollout is not None and not 0 < args.rollout <= 1:
+            out.issue("ERROR", "bad_rollout", f"--rollout {args.rollout} not in (0, 1]")
+            return out.finish()
+        source = [
+            r
+            for r in edit.get(f"/tracks/{args.source}").get("releases", [])
+            if r.get("versionCodes")
+        ]
         if not source:
             out.issue("ERROR", "empty_source_track", f"{args.source} has no releases")
             return out.finish()
-        latest = max(
-            source, key=lambda r: max(int(c) for c in r.get("versionCodes", ["0"]))
-        )
+        latest = max(source, key=lambda r: max(int(c) for c in r["versionCodes"]))
         release = {
             k: latest[k]
             for k in ("name", "versionCodes", "releaseNotes")
@@ -1108,15 +1155,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("bundle", nargs="?", help="AAB path (default: [release] bundle)")
     p.add_argument("--mapping", help="R8 mapping.txt (default: [release] mapping)")
     p.add_argument("--track")
-    p.add_argument("--status", choices=["completed", "draft", "inProgress", "halted"])
+    p.add_argument("--status", choices=UPLOAD_STATUSES)
     p.add_argument("--version", help="release name and CHANGELOG version for the notes")
     p.add_argument("--notes-file", help="use this text instead of the CHANGELOG")
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("promote", help="copy the latest release between tracks")
     p.add_argument("--from", dest="source", required=True)
     p.add_argument("--to", dest="target", required=True)
-    p.add_argument("--rollout", type=float, help="staged rollout fraction, e.g. 0.1")
-    p.add_argument("--status", choices=["completed", "draft"])
+    how = p.add_mutually_exclusive_group()
+    how.add_argument("--rollout", type=float, help="staged rollout fraction, e.g. 0.1")
+    how.add_argument("--status", choices=["completed", "draft"])
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("status", help="tracks, drift, policy deadlines")
     p.add_argument("--markdown", action="store_true")
@@ -1143,6 +1191,10 @@ def main(argv: list[str] | None = None, *, transport: Transport | None = None) -
         if needs_api and transport is None:
             transport = GoogleTransport(args.key_file)
         return COMMANDS[args.command](cfg, args, transport)
+    except CredentialError as exc:
+        out = Out(args.command)
+        out.issue("ERROR", "credentials", str(exc))
+        return out.finish(error_exit=2)
     except PlayError as exc:
         out = Out(args.command)
         out.issue("ERROR", "play_api", str(exc))

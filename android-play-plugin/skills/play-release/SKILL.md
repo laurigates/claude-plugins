@@ -67,7 +67,9 @@ uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py promote --from alpha --to produc
 ```
 
 `promote` copies the source track's highest-versionCode release with its name and
-notes. `--rollout` below 1 sets `inProgress` with that user fraction. A personal
+notes. `--rollout` takes a fraction in (0, 1]: below 1 it sets `inProgress` with
+that user fraction, and it cannot be combined with `--status`. `upload` sends a new
+release only as `completed` or `draft`; stage a rollout by promoting it afterwards. A personal
 developer account needs a 14-day closed test with 12 opted-in testers before
 production access; `play-status` reports whether that is the blocker.
 

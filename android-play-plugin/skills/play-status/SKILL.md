@@ -20,7 +20,8 @@ lifecycle state, and the repo/console drift for details, listings and graphics. 
 public Play policy-deadlines table is parsed and each deadline is flagged when it
 names a permission declared in the manifest set as `manifest` in `play.toml`, or
 applies to all apps (target API level, Play Console requirements). Exit 2 means the
-Play API refused the credentials; deadlines are still reported.
+Play API call failed (refused credentials or an API error); the report, with the
+error and the deadlines, is still written.
 
 ## When to Use This Skill
 
