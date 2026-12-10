@@ -25,7 +25,8 @@ import time
 import urllib.request
 
 WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
-SKIP_TYPES = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
+REROUTE_TYPES = {"Reroute", "Reroute (rgthree)"}  # frontend-only pass-throughs
+SKIP_TYPES = {"Note", "MarkdownNote", "PrimitiveNode"} | REROUTE_TYPES
 BYPASS_MODES = {2, 4}  # 2 = muted, 4 = bypassed
 PRIMITIVE = object()  # resolve() marker: the link carries a PrimitiveNode value
 
@@ -56,7 +57,7 @@ def graph_to_api(wf, oinfo):
         """Follow bypass/mute and Reroute pass-through to a real producing
         (node, slot); a PrimitiveNode resolves to (PRIMITIVE, its value)."""
         n = byid[node_id]
-        if n["type"] == "Reroute":
+        if n["type"] in REROUTE_TYPES:
             for inp in n.get("inputs", []):
                 if inp.get("link") is not None:
                     return resolve(*linkmap[inp["link"]])

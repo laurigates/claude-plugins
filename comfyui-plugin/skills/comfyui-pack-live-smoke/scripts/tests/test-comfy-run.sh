@@ -188,11 +188,24 @@ got = prompt["5"]["inputs"]
 if got != {"model": ["1", 0], "seed": 1, "steps": 30, "cfg": 8.0} or "4" in prompt or "6" in prompt:
     problems.append(f"reroute/primitive: {prompt}")
 
+# rgthree's frontend reroute is not in /object_info and resolves like Reroute.
+wf = {"nodes": [
+    {"id": 1, "type": "Loader", "inputs": [], "outputs": [{"type": "MODEL"}], "widgets_values": ["m"]},
+    {"id": 7, "type": "Reroute (rgthree)", "inputs": [{"name": "", "type": "*", "link": 1}], "outputs": [{"type": "MODEL"}]},
+    {"id": 8, "type": "Sampler", "inputs": [{"name": "model", "type": "MODEL", "link": 2}], "outputs": [], "widgets_values": [1, "fixed", 20, 8.0]},
+], "links": [[1, 1, 0, 7, 0, "MODEL"], [2, 7, 0, 8, 0, "MODEL"]]}
+try:
+    prompt = graph_to_api(wf, oinfo)
+    if prompt["8"]["inputs"]["model"] != ["1", 0] or "7" in prompt:
+        problems.append(f"rgthree reroute: {prompt}")
+except SystemExit as e:
+    problems.append(f"rgthree reroute: {e}")
+
 print("OK" if not problems else "; ".join(problems))
 PY
 )"
 set -e
-check "C9 linked widgets keep their slot; Reroute and PrimitiveNode resolve ($verdict)" \
+check "C9 linked widgets keep their slot; Reroute, rgthree Reroute and PrimitiveNode resolve ($verdict)" \
   "$([[ "$verdict" == OK ]] && echo true || echo false)"
 
 check "C5 the docstring no longer names the source repo's ../tooling/scripts path" \
