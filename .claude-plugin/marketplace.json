@@ -995,7 +995,7 @@
       "name": "session-plugin",
       "source": "./session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.21.4",
+      "version": "1.21.5",
       "author": {
         "name": "Lauri Gates"
       },
