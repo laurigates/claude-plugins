@@ -34,7 +34,7 @@ value chosen here is written back to `play.toml` or `docs/PUBLISHING.md`.
 
 - Ask which connected browser holds the Play developer account if more than one
   is connected; Play accounts are per Chrome profile.
-- Read the page as text and act on what it shows. Console URLs below are starting
+- Read the page as text and act on what it shows. Console URLs in [Steps](#steps) are starting
   points (`/console/u/0/developers/<developer_id>/…`); if one redirects, navigate
   from the app's left menu instead.
 - Declarations, terms and anything that publishes or submits (Create app, Save on
