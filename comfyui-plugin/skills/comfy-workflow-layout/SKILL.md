@@ -183,8 +183,8 @@ done
 ```
 
 The `case` skips already-laid-out outputs left over from earlier A/B
-runs. `--verify` aborts on overlap, which is cheap and reasonable for
-batch jobs. **Always run on one workflow first**, eyeball it, then
+runs. `--verify` exits 1 on overlap without writing the file, which is
+cheap and reasonable for batch jobs. **Always run on one workflow first**, eyeball it, then
 batch — unwinding 30 simultaneously-broken layouts is painful.
 
 ## What gets preserved vs rewritten

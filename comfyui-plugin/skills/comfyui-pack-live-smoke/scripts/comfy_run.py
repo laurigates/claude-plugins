@@ -27,6 +27,7 @@ import urllib.request
 WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
 SKIP_TYPES = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
 BYPASS_MODES = {2, 4}  # 2 = muted, 4 = bypassed
+PRIMITIVE = object()  # resolve() marker: the link carries a PrimitiveNode value
 
 
 def api(host, path, payload=None):
@@ -52,8 +53,17 @@ def graph_to_api(wf, oinfo):
     }  # link_id -> (src_id, src_slot)
 
     def resolve(node_id, slot):
-        """Follow bypass/mute pass-through to a real producing (node, slot)."""
+        """Follow bypass/mute and Reroute pass-through to a real producing
+        (node, slot); a PrimitiveNode resolves to (PRIMITIVE, its value)."""
         n = byid[node_id]
+        if n["type"] == "Reroute":
+            for inp in n.get("inputs", []):
+                if inp.get("link") is not None:
+                    return resolve(*linkmap[inp["link"]])
+            return None
+        if n["type"] == "PrimitiveNode":
+            wv = n.get("widgets_values") or []
+            return (PRIMITIVE, wv[0]) if wv else None
         if n.get("mode") in BYPASS_MODES:
             out_type = n["outputs"][slot]["type"]
             for inp in n["inputs"]:
@@ -88,22 +98,28 @@ def graph_to_api(wf, oinfo):
                 else {}
             )
             linked = by_name.get(name, {}).get("link") is not None
-            if is_widget(stype) and not linked:
-                if wi < len(wv):
+            if is_widget(stype):
+                # A widget converted to an input keeps its slot in
+                # widgets_values, so it consumes that slot even when linked.
+                if wi < len(wv) and not linked:
                     inputs[name] = wv[wi]
-                    wi += 1
-                    # The frontend injects a control_after_generate widget for
-                    # any INT widget named seed/noise_seed, adding an extra
-                    # widgets_values entry that is NOT a node input. Some nodes
-                    # (e.g. PiDDecode) don't set the object_info opt, so mirror
-                    # the frontend's name-based rule as well as the opt.
-                    if opts.get("control_after_generate") or (
-                        stype == "INT" and name in ("seed", "noise_seed")
-                    ):
-                        wi += 1  # skip the control_after_generate value (not an input)
-            elif linked:
+                wi += 1
+                # The frontend injects a control_after_generate widget for
+                # any INT widget named seed/noise_seed, adding an extra
+                # widgets_values entry that is NOT a node input. Some nodes
+                # (e.g. PiDDecode) don't set the object_info opt, so mirror
+                # the frontend's name-based rule as well as the opt.
+                if opts.get("control_after_generate") or (
+                    stype == "INT" and name in ("seed", "noise_seed")
+                ):
+                    wi += 1  # skip the control_after_generate value (not an input)
+            if linked:
                 r = resolve(*linkmap[by_name[name]["link"]])
-                if r is not None:
+                if r is None:
+                    continue
+                if r[0] == PRIMITIVE:
+                    inputs[name] = r[1]
+                else:
                     inputs[name] = [str(r[0]), r[1]]
         prompt[str(n["id"])] = {"class_type": n["type"], "inputs": inputs}
     return prompt
@@ -143,7 +159,7 @@ def run(host, wf_path, timeout):
             print(
                 f"  {'✓' if ok else '✗'} {wf_path}: {status.get('status_str')} -> {outs}"
             )
-            return outs
+            return outs if ok else None
         time.sleep(2)
     print(f"  ✗ {wf_path}: timed out after {timeout}s")
     return None
@@ -155,8 +171,9 @@ def main():
     ap.add_argument("--host", default=os.environ.get("COMFYUI_HOST", "127.0.0.1:8188"))
     ap.add_argument("--timeout", type=int, default=600)
     args = ap.parse_args()
-    for wf in args.workflows:
-        run(args.host, wf, args.timeout)
+    failed = [wf for wf in args.workflows if run(args.host, wf, args.timeout) is None]
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

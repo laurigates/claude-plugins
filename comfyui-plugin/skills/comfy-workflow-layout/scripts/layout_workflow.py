@@ -686,13 +686,13 @@ def main() -> None:
     if not args.no_groups:
         groups_touched = recompute_groups(workflow, membership)
 
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(workflow, f, indent=2, ensure_ascii=False)
-
     if args.verify:
         bad = verify_no_overlap(nodes)
         if bad:
             sys.exit(f"Overlap detected: {bad[:5]}{'...' if len(bad) > 5 else ''}")
+
+    with out_path.open("w", encoding="utf-8") as f:
+        json.dump(workflow, f, indent=2, ensure_ascii=False)
 
     if not args.quiet:
         if use_strict:

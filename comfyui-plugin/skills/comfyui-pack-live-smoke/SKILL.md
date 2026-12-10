@@ -120,7 +120,9 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/comfy_run.py --timeout 600 wf.json
 
 Run it from the ComfyUI install root so relative workflow paths resolve.
 Of the items under "The conversion gotchas a naive UI→API converter gets
-wrong", it handles 1-3; item 4 (dynamic-combo widgets) it does not.
+wrong", it handles 1-3, converted-to-input widgets, Reroute and
+PrimitiveNode; item 4 (dynamic-combo widgets) it does not. It exits 1 when
+any workflow is rejected, errors or times out.
 The service must be up: `curl -sf http://$COMFYUI_HOST/object_info
 >/dev/null`.
 

@@ -107,6 +107,24 @@ set -e
 check "L5 --in-place with -o is rejected (rc=$rc)" \
   "$([[ $rc -eq 2 && "$err" == *"not allowed with argument"* ]] && echo true || echo false)"
 
+# Two unlinked stacked nodes and a tall Note beneath the lower one: place_notes
+# parks the Note above its neighbour, onto the upper node, so --verify fails.
+# --in-place must then leave the original file untouched.
+cat >"$work/overlap.json" <<'JSON'
+{"nodes": [
+ {"id": 1, "type": "A", "pos": [0, 0], "size": [300, 100], "inputs": [], "outputs": []},
+ {"id": 2, "type": "B", "pos": [0, 200], "size": [300, 100], "inputs": [], "outputs": []},
+ {"id": 3, "type": "Note", "pos": [0, 320], "size": [300, 200], "inputs": [], "outputs": [], "widgets_values": ["n"]}
+], "links": [], "groups": [], "config": {}, "extra": {}}
+JSON
+cp "$work/overlap.json" "$work/overlap.orig.json"
+set +e
+err="$(python3 "$script" --in-place --verify "$work/overlap.json" 2>&1 >/dev/null)"
+rc=$?
+set -e
+check "L9 --in-place --verify on an overlapping result exits 1 and leaves the file unchanged (rc=$rc)" \
+  "$([[ $rc -eq 1 && "$err" == *"Overlap detected"* ]] && cmp -s "$work/overlap.json" "$work/overlap.orig.json" && echo true || echo false)"
+
 grants="$(grep -E '^allowed-tools:' "$skill_md" || true)"
 check "L6 SKILL.md runs the bundled script through \${CLAUDE_SKILL_DIR}" \
   "$(grep -qF 'python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py' "$skill_md" && echo true || echo false)"

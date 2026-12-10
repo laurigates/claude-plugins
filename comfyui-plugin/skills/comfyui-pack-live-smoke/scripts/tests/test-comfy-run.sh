@@ -149,8 +149,51 @@ set +e
 out="$(python3 "$script" --host "$host" --timeout 20 "$work/wf.json" 2>&1)"
 rc=$?
 set -e
-check "C4 a 400 from /prompt is reported with its node_errors (rc=$rc)" \
-  "$([[ $rc -eq 0 && "$out" == *"HTTP 400"* && "$out" == *"node 4:"*"missing prefix"* ]] && echo true || echo false)"
+check "C4 a 400 from /prompt is reported with its node_errors and exits non-zero (rc=$rc)" \
+  "$([[ $rc -ne 0 && "$out" == *"HTTP 400"* && "$out" == *"node 4:"*"missing prefix"* ]] && echo true || echo false)"
+
+# graph_to_api unit cases, imported from the script's directory (no server).
+set +e
+verdict="$(python3 - "$(dirname "$script")" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+from comfy_run import graph_to_api
+
+oinfo = {
+    "Loader": {"input": {"required": {"name": ["STRING", {}]}}},
+    "IntNode": {"input": {"required": {"value": ["INT", {}]}}},
+    "Sampler": {"input": {"required": {"model": ["MODEL"], "seed": ["INT", {}], "steps": ["INT", {}], "cfg": ["FLOAT", {}]}}},
+}
+problems = []
+
+# A linked widget input still consumes its widgets_values slot (and the seed control slot).
+wf = {"nodes": [
+    {"id": 1, "type": "Loader", "inputs": [], "outputs": [{"type": "MODEL"}], "widgets_values": ["m"]},
+    {"id": 2, "type": "IntNode", "inputs": [], "outputs": [{"type": "INT"}], "widgets_values": [7]},
+    {"id": 3, "type": "Sampler", "inputs": [{"name": "model", "type": "MODEL", "link": 1}, {"name": "seed", "type": "INT", "link": 2, "widget": {"name": "seed"}}], "outputs": [], "widgets_values": [42, "randomize", 20, 7.5]},
+], "links": [[1, 1, 0, 3, 0, "MODEL"], [2, 2, 0, 3, 1, "INT"]]}
+got = graph_to_api(wf, oinfo)["3"]["inputs"]
+if got != {"model": ["1", 0], "seed": ["2", 0], "steps": 20, "cfg": 7.5}:
+    problems.append(f"linked widget: {got}")
+
+# A Reroute is followed to its source, and a PrimitiveNode's value replaces the link.
+wf = {"nodes": [
+    {"id": 1, "type": "Loader", "inputs": [], "outputs": [{"type": "MODEL"}], "widgets_values": ["m"]},
+    {"id": 4, "type": "Reroute", "inputs": [{"name": "", "type": "*", "link": 1}], "outputs": [{"type": "MODEL"}]},
+    {"id": 6, "type": "PrimitiveNode", "inputs": [], "outputs": [{"type": "INT"}], "widgets_values": [30, "fixed"]},
+    {"id": 5, "type": "Sampler", "inputs": [{"name": "model", "type": "MODEL", "link": 2}, {"name": "steps", "type": "INT", "link": 3, "widget": {"name": "steps"}}], "outputs": [], "widgets_values": [1, "fixed", 20, 8.0]},
+], "links": [[1, 1, 0, 4, 0, "MODEL"], [2, 4, 0, 5, 0, "MODEL"], [3, 6, 0, 5, 1, "INT"]]}
+prompt = graph_to_api(wf, oinfo)
+got = prompt["5"]["inputs"]
+if got != {"model": ["1", 0], "seed": 1, "steps": 30, "cfg": 8.0} or "4" in prompt or "6" in prompt:
+    problems.append(f"reroute/primitive: {prompt}")
+
+print("OK" if not problems else "; ".join(problems))
+PY
+)"
+set -e
+check "C9 linked widgets keep their slot; Reroute and PrimitiveNode resolve ($verdict)" \
+  "$([[ "$verdict" == OK ]] && echo true || echo false)"
 
 check "C5 the docstring no longer names the source repo's ../tooling/scripts path" \
   "$([[ -f "$script" ]] && ! grep -qF '../tooling/scripts' "$script" && echo true || echo false)"
