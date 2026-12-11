@@ -19,5 +19,25 @@ status = "completed"          # "draft" until the app's first rollout
 bundle = "app/build/outputs/bundle/release/app-release.aab"
 mapping = "app/build/outputs/mapping/release/mapping.txt"
 
+# Play Console account; needed by [[access]].
+# [account]
+# developer_id = ""             # the number after /developers/ in Play Console URLs
+
+# Users and permissions for this app, applied by `playctl access --apply` (admin login).
+# Values: grants.appLevelPermissions in the Play Developer API.
+# [[access]]
+# email = "deploy@PROJECT.iam.gserviceaccount.com"
+# permissions = ["CAN_VIEW_NON_FINANCIAL_DATA", "CAN_MANAGE_TRACK_APKS", "CAN_MANAGE_PUBLIC_LISTING"]
+
+# Testers per track. groups (Google Groups) are pushed by `playctl push`; email lists have
+# no API. optin_url is the Testers tab "Copy link": apps/internaltest/<id> for internal,
+# apps/testing/<package> for closed and open tracks. `playctl validate` checks the shape.
+# [testing.internal]
+# groups = []
+# optin_url = "https://play.google.com/apps/internaltest/"
+
+# [policy]
+# privacy_policy_url = "https://OWNER.github.io/REPO/privacy-policy.html"
+
 [whatsnew]
 exclude_scopes = ["build", "ci", "deps", "release", "play-store", "docs", "test", "chore"]
