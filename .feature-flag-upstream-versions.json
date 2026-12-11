@@ -1,9 +1,9 @@
 {
-  "lastCheckedDate": "2026-12-02",
+  "lastCheckedDate": "2026-12-11",
   "versions": {
     "crate:open-feature": "0.3.0",
     "go-feature-flag": "v1.59.1",
-    "go-sdk": "v1.20.0",
+    "go-sdk": "v1.20.1",
     "go-sdk-contrib-go-feature-flag": "v1.2.0",
     "java-sdk": "v1.23.0",
     "npm:@openfeature/flagd-provider": "0.18.0",
