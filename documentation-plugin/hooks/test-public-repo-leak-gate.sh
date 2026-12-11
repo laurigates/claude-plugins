@@ -166,6 +166,17 @@ expect_ask "word after > inside a double-quoted message still flags" \
     "$(run_hook "$(bash_json 'git commit -m "migrate from old > acme-prod-db"' "$PUB")")" "Acme project id"
 expect_ask "word after < inside a single-quoted message still flags" \
     "$(run_hook "$(bash_json "git commit -m 'see <acme-prod-db>'" "$PUB")")" "Acme project id"
+expect_silent "double-quoted redirect target is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x > "/private/tmp/claude-502/s/255529603491/scratchpad/c.log" 2>&1' "$PUB")")"
+expect_silent "single-quoted redirect target is not scanned" \
+    "$(run_hook "$(bash_json "git commit -m x 2>'/private/tmp/claude-502/s/255529603491/scratchpad/e.log'" "$PUB")")"
+expect_ask "a > at a line end does not swallow the next heredoc line" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+The path is >
+/Users/nobody/secret
+EOF" "$PUB")")" "Absolute home path"
+expect_ask "non-ASCII message text is still scanned" \
+    "$(run_hook "$(bash_json 'git commit -m "café — migrate acme-prod-db"' "$PUB")")" "Acme project id"
 expect_ask "unquoted heredoc blockquote line still flags" \
     "$(run_hook "$(bash_json "git commit -F - <<EOF
 subject

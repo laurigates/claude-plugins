@@ -93,12 +93,16 @@ scrub_command() {
 # but only outside single or double quotes, and only when the target starts with
 # / ~ $ or . (a path). A > or < inside the commit message, or a "> word"
 # blockquote line in an unquoted heredoc body, is published text and stays in
-# the scan. fd duplications (2>&1) and here-docs/strings (<< <<<) never match.
+# the scan. A quoted target ("/tmp/x" right after the operator) is scrubbed too.
+# The target must sit on the operator's line, so a > ending a heredoc line does
+# not consume the next line. fd duplications (2>&1) and here-docs/strings
+# (<< <<<) never match. LC_ALL=C: macOS awk aborts on a multibyte character
+# under substr() in a UTF-8 locale, and every character matched here is ASCII.
 scrub_redirects() {
-    awk '
+    LC_ALL=C awk '
     function scrub(seg,   out, m, keep) {
         out = ""
-        while (match(seg, /(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[[:space:]]*[\/~$.][^[:space:];&|)<>"'"'"']*/)) {
+        while (match(seg, /(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[ \t]*[\/~$.][^[:space:];&|)<>"'"'"']*/)) {
             m = substr(seg, RSTART, RLENGTH)
             out = out substr(seg, 1, RSTART - 1)
             seg = substr(seg, RSTART + RLENGTH)
@@ -116,6 +120,12 @@ scrub_redirects() {
             if (state == 0) {
                 if (c == "\\") { seg = seg c substr(text, i + 1, 1); i++; continue }
                 if (c == "'"'"'" || c == "\"") {
+                    # A quote right after a redirect operator opens the target.
+                    j = index(substr(text, i + 1), c)
+                    if (j > 0 && seg ~ /(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[ \t]*$/ &&
+                        substr(text, i + 1, 1) ~ /[\/~$.]/) {
+                        res = res scrub(seg) "<path>"; seg = ""; i = i + j; continue
+                    }
                     res = res scrub(seg) c; seg = ""; state = (c == "\"") ? 2 : 1; continue
                 }
                 seg = seg c
