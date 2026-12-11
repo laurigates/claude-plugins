@@ -106,6 +106,30 @@
       "category": "development"
     },
     {
+      "name": "audio-plugin",
+      "source": "./audio-plugin",
+      "description": "Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio",
+      "version": "1.0.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "audio",
+        "sound-effects",
+        "sfx",
+        "tts",
+        "voice",
+        "moss",
+        "dia2",
+        "mlx",
+        "apple-silicon",
+        "game-audio"
+      ],
+      "category": "development"
+    },
+    {
       "name": "bevy-plugin",
       "source": "./bevy-plugin",
       "description": "Bevy game engine development - ECS, rendering, game architecture",
