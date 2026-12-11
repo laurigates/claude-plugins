@@ -41,6 +41,12 @@
 # When the transcript holds Workflow results but no run script sits at these
 # paths (whether or not a journal does), session mode reports STATUS=WARN with
 # REASON=layout_unrecognized: a moved layout must not read as RUN_COUNT=0 OK.
+#
+# pi fallback (#4003): when the Claude Code lookup finds nothing and
+# PI_SESSION_FILE (exported by the pi adapter) names a file whose line 1 is a pi
+# session header, the transcript resolves with TRANSCRIPT_FORMAT=pi. Where pi
+# keeps Workflow artefacts is not confirmed, so that case reports STATUS=WARN
+# with SKIP_REASON/REASON=layout_unrecognized rather than zero counts as OK.
 set -uo pipefail
 
 project_dir=""
@@ -81,6 +87,13 @@ MAX_RUNS=40
 MAX_NAMES=25
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# pi session header probe, the same test distill-survey.sh's pi_header() runs:
+# line 1 of a pi transcript is a {"type":"session",...} object.
+pi_header() {   # $1 = file; true when line 1 is a pi session header
+  have jq || return 1
+  head -n 1 -- "$1" 2>/dev/null | jq -e 'type == "object" and .type == "session"' >/dev/null 2>&1
+}
 
 file_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 
@@ -409,7 +422,7 @@ usage_mode() {
 # Session mode
 # ---------------------------------------------------------------------------
 session_mode() {
-  local transcript="" session_dir="" skip_reason="" d
+  local transcript="" session_dir="" skip_reason="" d transcript_format="claude-code"
   if [ -z "$session_id" ]; then
     skip_reason="no --session-id"
   elif [ ! -d "$projects_dir" ]; then
@@ -428,6 +441,15 @@ session_mode() {
     [ -n "$session_dir$transcript" ] || skip_reason="session not found under projects dir"
   fi
 
+  # pi fallback: only when the Claude Code lookup found nothing.
+  if [ -n "$skip_reason" ] && [ -n "${PI_SESSION_FILE:-}" ]; then
+    if [ -f "$PI_SESSION_FILE" ] && [ -r "$PI_SESSION_FILE" ] && pi_header "$PI_SESSION_FILE"; then
+      transcript="$PI_SESSION_FILE"; transcript_format="pi"; skip_reason=""
+    else
+      skip_reason="${skip_reason}; PI_SESSION_FILE is not a readable pi session transcript"
+    fi
+  fi
+
   echo "=== WORKFLOW CAPTURE SURVEY ==="
   echo "MODE=session"
   echo "SESSION_ID=${session_id}"
@@ -443,9 +465,26 @@ session_mode() {
     return 0
   fi
   echo "TRANSCRIPT_AVAILABLE=true"
+  echo "TRANSCRIPT_FORMAT=${transcript_format}"
   emit_repos
   echo "SESSION_DIR=${session_dir}"
   echo "TRANSCRIPT=${transcript}"
+  if [ "$transcript_format" = "pi" ]; then
+    # No pi Workflow artefact path is confirmed, so nothing is read past the
+    # transcript: zero counts here mean "layout unknown", not "no workflows".
+    local pi_reason="layout_unrecognized: pi transcript resolved via PI_SESSION_FILE, but no pi Workflow artefact layout is known to this collector"
+    echo "SKIP_REASON=${pi_reason}"
+    echo "=== END WORKFLOW CAPTURE SURVEY ==="
+    echo "=== SUMMARY ==="
+    echo "RUN_COUNT=0"; echo "WORKFLOW_COUNT=0"
+    echo "CAPTURE_CANDIDATE_COUNT=0"; echo "FRICTION_SIGNAL_COUNT=0"
+    echo "WORKFLOW_RESULT_COUNT=0"
+    echo "STATUS=WARN"
+    echo "REASON=${pi_reason:0:200}"
+    echo "ISSUE_COUNT=1"
+    echo "=== END SUMMARY ==="
+    return 0
+  fi
   echo "=== END WORKFLOW CAPTURE SURVEY ==="
 
   collect_known

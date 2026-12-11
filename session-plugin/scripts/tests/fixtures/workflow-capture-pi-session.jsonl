@@ -1,0 +1,2 @@
+{"type":"session","version":3,"id":"0198c0de-0000-7000-8000-000000004003","timestamp":"2026-12-05T10:00:00.000Z","cwd":"/sandbox/proj"}
+{"type":"message","id":"m1","message":{"role":"user","content":[{"type":"text","text":"hello"}]}}

@@ -21,7 +21,8 @@ and loads any `*.js` from `.claude/workflows/` (project) and
 
 | Section | Key | Meaning |
 |---|---|---|
-| `WORKFLOW CAPTURE SURVEY` | `TRANSCRIPT_AVAILABLE` | `false` with `SKIP_REASON` when the session was not found; judge from the conversation |
+| `WORKFLOW CAPTURE SURVEY` | `TRANSCRIPT_AVAILABLE` | `false` with `SKIP_REASON` when the session was not found; the reason names each lookup tried (the projects dir, then `PI_SESSION_FILE` when it is set). Judge from the conversation |
+| | `TRANSCRIPT_FORMAT` | `claude-code` for a transcript under the projects dir, `pi` for the `PI_SESSION_FILE` fallback (see "Other harnesses") |
 | | `CALLING_REPO` | `owner/name` of the `origin` remote (or the first remote when there is no `origin`), only when its host is github.com or `GH_HOST`; `unknown` otherwise, because `gh issue create -R` would resolve the name on GitHub |
 | | `CALLING_REPO_HOST` | The remote's host, or `none` |
 | | `PLUGINS_REPO`, `PLUGINS_REPO_SOURCE` | The tracker for generic patterns: `workflow_capture_repo:` from `.claude/session-plugin.local.md` (`settings-project`, `settings-user`) or the `repository` in session-plugin's own `plugin.json` (`manifest`) |
@@ -38,7 +39,7 @@ and loads any `*.js` from `.claude/workflows/` (project) and
 | `SUMMARY` | `CAPTURE_CANDIDATE_COUNT` | Workflows whose origin is `authored` or `adapted` |
 | | `FRICTION_SIGNAL_COUNT` | Workflows with at least one signal |
 | | `WORKFLOW_RESULT_COUNT` | Distinct `runId`s among the transcript's Workflow tool results (needs `jq`; `0` without it) |
-| | `STATUS`, `REASON` | `WARN` with `REASON=layout_unrecognized: ...` when `WORKFLOW_RESULT_COUNT` > 0 but no run script sits at the paths in the "Where the data comes from" table, which is what a release that moves them looks like; the reason says whether a journal for a result `runId` was still found (only the scripts dir moved). `OK` otherwise: a run script present for any run counts as a recognised layout |
+| | `STATUS`, `REASON` | `WARN` with `REASON=layout_unrecognized: ...` when `WORKFLOW_RESULT_COUNT` > 0 but no run script sits at the paths in the "Where the data comes from" table, which is what a release that moves them looks like; the reason says whether a journal for a result `runId` was still found (only the scripts dir moved). `OK` otherwise: a run script present for any run counts as a recognised layout. A `pi` transcript always reports `WARN` with `REASON=layout_unrecognized: ...` (the same text in `SKIP_REASON`) and zero counts |
 
 `--summary` prints only the survey header and `SUMMARY`, which is what
 `session-plugin:session-end` reads to decide whether the pass qualifies.
@@ -62,7 +63,16 @@ for the window scanned, not a verdict on all time.
 
 ## Other harnesses
 
-pi and OpenCode have no Workflow tool and keep no `~/.claude/projects`
-transcript for the session, so the collector reports `STATUS=SKIP` there and
-the pass is judged from the conversation, which normally means it does not
-qualify.
+The Claude Code projects dir is always tried first. When it yields nothing
+and `PI_SESSION_FILE` (exported into bash calls by the pi adapter) names a file
+whose first line is a pi `{"type":"session",…}` header — the probe
+`distill-survey.sh` uses — the transcript resolves with
+`TRANSCRIPT_AVAILABLE=true` and `TRANSCRIPT_FORMAT=pi`. Where pi stores Workflow
+scripts and run journals is not confirmed yet (#4003), so the collector reads
+nothing past the transcript and reports `STATUS=WARN` with
+`REASON=layout_unrecognized`: its zero counts mean the layout is unknown, not
+that no workflow ran. Judge the pass from the conversation.
+
+OpenCode has no Workflow tool and keeps no `~/.claude/projects` transcript, so
+the collector reports `STATUS=SKIP` there and the pass is judged from the
+conversation, which normally means it does not qualify.

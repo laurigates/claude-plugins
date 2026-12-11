@@ -9,13 +9,18 @@
 # apostrophe), signals, owning-repo lookup from a plugin manifest, the calling
 # repo from git, the plugins-repo settings override, SKIP on a missing session,
 # --summary shape, --usage counts, and STATUS=WARN when the transcript has
-# Workflow results but the on-disk layout is not found (#3683).
+# Workflow results but the on-disk layout is not found (#3683), and the pi
+# transcript fallback through PI_SESSION_FILE (#4003).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COLLECTOR="$SCRIPT_DIR/../workflow-capture-survey.sh"
 # Keep git hermetic: an inherited GIT_DIR would point every git call elsewhere (#1745).
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+# The pi harness exports PI_SESSION_FILE into bash calls; a run under pi must
+# not leak the real session into the Claude Code cases.
+unset PI_SESSION_FILE
+FIXTURES="$SCRIPT_DIR/fixtures"
 
 pass=0
 fail=0
@@ -159,6 +164,7 @@ run() { WORKFLOW_CAPTURE_PROJECTS_DIR="$PROJECTS" WORKFLOW_CAPTURE_PLUGIN_CACHE=
 OUT=$(run --session-id "$SID"); rc=$?
 check "A exit 0" "rc=$rc" "rc=0"
 check "A transcript found" "$OUT" "TRANSCRIPT_AVAILABLE=true"
+check "A transcript format claude-code" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
 check "A calling repo from git remote" "$OUT" "CALLING_REPO=me/proj"
 check "A run count" "$OUT" "RUN_COUNT=6"
 check "A run 1 mode inline" "$OUT" "RUN_1_MODE=inline"
@@ -413,6 +419,68 @@ OUT=$(run --session-id "$SID")
 check "G recognised layout stays OK" "$OUT" "STATUS=OK"
 check "G recognised layout result count" "$OUT" "WORKFLOW_RESULT_COUNT=5"
 check_absent "G recognised layout has no reason" "$OUT" "REASON="
+
+# === TEST H: pi transcript fallback through PI_SESSION_FILE (#4003) =================
+# The Claude Code lookup stays first; a pi session header in PI_SESSION_FILE is
+# the fallback. No pi Workflow artefact layout is known yet, so a resolved pi
+# transcript reports layout_unrecognized instead of "session not found".
+PI_FIX="$FIXTURES/workflow-capture-pi-session.jsonl"
+NOT_PI_FIX="$FIXTURES/workflow-capture-not-pi.jsonl"
+SID_PI="0198c0de-0000-7000-8000-000000004003"
+OUT=$(PI_SESSION_FILE="$PI_FIX" run --session-id "$SID_PI"); rc=$?
+check "H pi exit 0" "rc=$rc" "rc=0"
+check "H pi transcript available" "$OUT" "TRANSCRIPT_AVAILABLE=true"
+check "H pi transcript format" "$OUT" "TRANSCRIPT_FORMAT=pi"
+check "H pi transcript path" "$OUT" "TRANSCRIPT=$PI_FIX"
+check "H pi status warn" "$OUT" "STATUS=WARN"
+check "H pi issue count" "$OUT" "ISSUE_COUNT=1"
+check "H pi zero runs" "$OUT" "RUN_COUNT=0"
+check_absent "H pi is not reported as session not found" "$OUT" "session not found"
+SKIPR=$(value_of "$OUT" SKIP_REASON)
+case "$SKIPR" in
+  layout_unrecognized:*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: H pi SKIP_REASON is layout_unrecognized (got: ${SKIPR:-none})" ;;
+esac
+REASON=$(value_of "$OUT" REASON)
+case "$REASON" in
+  layout_unrecognized:*pi*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: H pi REASON is layout_unrecognized naming pi (got: ${REASON:-none})" ;;
+esac
+if [ "${#REASON}" -le 200 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: H pi reason over 200 chars"; fi
+# --summary keeps the same verdict, which is what session-end reads.
+OUT=$(PI_SESSION_FILE="$PI_FIX" run --session-id "$SID_PI" --summary)
+check "H pi summary format" "$OUT" "TRANSCRIPT_FORMAT=pi"
+check "H pi summary status" "$OUT" "STATUS=WARN"
+# Under pi there is usually no ~/.claude/projects at all: the fallback still engages.
+OUT=$(PI_SESSION_FILE="$PI_FIX" WORKFLOW_CAPTURE_PROJECTS_DIR="$SANDBOX/none" \
+        bash "$COLLECTOR" --session-id "$SID_PI" --home-dir "$HOME_DIR" --project-dir "$PROJ")
+check "H pi without projects dir" "$OUT" "TRANSCRIPT_FORMAT=pi"
+# The Claude Code transcript wins over PI_SESSION_FILE when both resolve.
+OUT=$(PI_SESSION_FILE="$PI_FIX" run --session-id "$SID")
+check "H claude lookup stays first" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
+check "H claude lookup run count" "$OUT" "RUN_COUNT=6"
+# A non-pi file in PI_SESSION_FILE is not accepted; the reason names both attempts.
+OUT=$(PI_SESSION_FILE="$NOT_PI_FIX" run --session-id "$SID_PI"); rc=$?
+check "H non-pi exit 0" "rc=$rc" "rc=0"
+check "H non-pi unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
+check "H non-pi skip" "$OUT" "STATUS=SKIP"
+check_absent "H non-pi has no pi format" "$OUT" "TRANSCRIPT_FORMAT=pi"
+SKIPR=$(value_of "$OUT" SKIP_REASON)
+case "$SKIPR" in
+  "session not found under projects dir"*PI_SESSION_FILE*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: H non-pi reason names both attempts (got: ${SKIPR:-none})" ;;
+esac
+# A PI_SESSION_FILE naming a missing file is not accepted either.
+OUT=$(PI_SESSION_FILE="$SANDBOX/missing.jsonl" run --session-id "$SID_PI")
+check "H missing pi file unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
+SKIPR=$(value_of "$OUT" SKIP_REASON)
+case "$SKIPR" in
+  "session not found under projects dir"*PI_SESSION_FILE*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: H missing pi file reason names both attempts (got: ${SKIPR:-none})" ;;
+esac
+# Control: with PI_SESSION_FILE unset, the Claude-only reason is unchanged.
+OUT=$(run --session-id "$SID_PI")
+check "H unset pi file keeps the Claude reason" "$OUT" "SKIP_REASON=session not found under projects dir"
 
 echo ""
 echo "workflow-capture-survey: $pass passed, $fail failed"
