@@ -175,6 +175,22 @@ expect_ask "a > at a line end does not swallow the next heredoc line" \
 The path is >
 /Users/nobody/secret
 EOF" "$PUB")")" "Absolute home path"
+expect_ask "quoted path on a heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+subject
+
+> \"/Users/nobody/secret\"
+EOF" "$PUB")")" "Absolute home path"
+expect_ask "unquoted path on a heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<'EOF'
+subject
+
+> /Users/nobody/secret
+EOF" "$PUB")")" "Absolute home path"
+expect_silent "redirect on the heredoc command line is still scrubbed" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF > /private/tmp/claude-502/s/255529603491/scratchpad/c.log
+subject
+EOF" "$PUB")")"
 expect_ask "non-ASCII message text is still scanned" \
     "$(run_hook "$(bash_json 'git commit -m "café — migrate acme-prod-db"' "$PUB")")" "Acme project id"
 expect_ask "unquoted heredoc blockquote line still flags" \
