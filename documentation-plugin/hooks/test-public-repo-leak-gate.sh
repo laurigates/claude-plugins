@@ -160,6 +160,18 @@ expect_ask "12-digit number in the commit message still flags" \
     "$(run_hook "$(bash_json 'git commit -m "project 255529603491"' "$PUB")")" "GCP project number"
 expect_ask "12-digit number in the message flags beside a redirect" \
     "$(run_hook "$(bash_json 'git commit -m "project 255529603491" > /tmp/c.log 2>&1' "$PUB")")" "GCP project number"
+# A > or < inside the quoted message is text, not a redirect: the word after it
+# is still scanned (PR #4044 review).
+expect_ask "word after > inside a double-quoted message still flags" \
+    "$(run_hook "$(bash_json 'git commit -m "migrate from old > acme-prod-db"' "$PUB")")" "Acme project id"
+expect_ask "word after < inside a single-quoted message still flags" \
+    "$(run_hook "$(bash_json "git commit -m 'see <acme-prod-db>'" "$PUB")")" "Acme project id"
+expect_ask "unquoted heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+subject
+
+> acme-prod-db
+EOF" "$PUB")")" "Acme project id"
 
 git -C "$PUB" reset -q
 rm -f "$PUB/new.txt"

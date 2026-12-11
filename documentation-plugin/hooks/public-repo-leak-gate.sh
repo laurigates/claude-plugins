@@ -82,15 +82,53 @@ unquote() {
 # The command text is part of what gets published (commit message, --body), but
 # its path operands are not: `cd /Users/me/repo && git commit` must not flag the
 # home path. Replace the operands of cd / -C / --body-file / -F / --file, and
-# redirect targets (> >> < &> and fd forms such as 2> 1>>), so a 12-digit
-# scratchpad segment in `> /tmp/.../255529603491/x.log` does not read as a GCP
-# project number. fd duplications (2>&1) and here-docs/strings (<< <<<) are left
-# as they are: a target may not start with & or <.
+# redirect targets, so a 12-digit scratchpad segment in
+# `> /tmp/.../255529603491/x.log` does not read as a GCP project number.
 scrub_command() {
-    sed -E \
-        -e "s#(^|[[:space:];&|(])(cd|-C|--body-file|-F|--file)([[:space:]]+|=)(\"[^\"]*\"|'[^']*'|[^[:space:];&|)]+)#\\1\\2 <path>#g" \
-        -e "s#(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[[:space:]]*(\"[^\"]*\"|'[^']*'|[^[:space:];&|)<>]+)#\\1\\2<path>#g" \
-        <<<"$1"
+    sed -E "s#(^|[[:space:];&|(])(cd|-C|--body-file|-F|--file)([[:space:]]+|=)(\"[^\"]*\"|'[^']*'|[^[:space:];&|)]+)#\\1\\2 <path>#g" <<<"$1" |
+        scrub_redirects
+}
+
+# Replace a redirect target (> >> < &> and fd forms such as 2> 1>>) with <path>,
+# but only outside single or double quotes, and only when the target starts with
+# / ~ $ or . (a path). A > or < inside the commit message, or a "> word"
+# blockquote line in an unquoted heredoc body, is published text and stays in
+# the scan. fd duplications (2>&1) and here-docs/strings (<< <<<) never match.
+scrub_redirects() {
+    awk '
+    function scrub(seg,   out, m, keep) {
+        out = ""
+        while (match(seg, /(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[[:space:]]*[\/~$.][^[:space:];&|)<>"'"'"']*/)) {
+            m = substr(seg, RSTART, RLENGTH)
+            out = out substr(seg, 1, RSTART - 1)
+            seg = substr(seg, RSTART + RLENGTH)
+            match(m, /([0-9]*>>?|&>>?|[0-9]*<)/)
+            keep = substr(m, 1, RSTART + RLENGTH - 1)
+            out = out keep "<path>"
+        }
+        return out seg
+    }
+    { text = (NR == 1) ? $0 : text "\n" $0 }
+    END {
+        n = length(text); state = 0; seg = ""; res = ""
+        for (i = 1; i <= n; i++) {
+            c = substr(text, i, 1)
+            if (state == 0) {
+                if (c == "\\") { seg = seg c substr(text, i + 1, 1); i++; continue }
+                if (c == "'"'"'" || c == "\"") {
+                    res = res scrub(seg) c; seg = ""; state = (c == "\"") ? 2 : 1; continue
+                }
+                seg = seg c
+            } else if (state == 1) {
+                res = res c; if (c == "'"'"'") state = 0
+            } else {
+                if (c == "\\") { res = res c substr(text, i + 1, 1); i++; continue }
+                res = res c; if (c == "\"") state = 0
+            }
+        }
+        if (state == 0) res = res scrub(seg); else res = res seg
+        printf "%s\n", res
+    }'
 }
 
 # Append the content of each --body-file / -F / --file operand that is a file.
