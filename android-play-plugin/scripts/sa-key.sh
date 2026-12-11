@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # sa-key.sh: Play service-account keys, one per consuming repo.
 #
-#   sa-key.sh list   --sa EMAIL [--repo O/R ...] [--max-age DAYS]
-#   sa-key.sh rotate --sa EMAIL --repo O/R [--config play.toml] [--keep-old]
-#   sa-key.sh prune  --sa EMAIL [--repo O/R ...] [--yes]
+#   sa-key.sh list   [--sa EMAIL] [--repo O/R ...] [--max-age DAYS]
+#   sa-key.sh rotate [--sa EMAIL] --repo O/R [--config play.toml] [--keep-old]
+#   sa-key.sh prune  [--sa EMAIL] [--repo O/R ...] [--yes]
+#
+# Without --sa, the service account is the first *.iam.gserviceaccount.com
+# entry under [[access]] in --config (default play.toml).
 #
 # Each repo holds its own key in the GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret and
 # records that key's id in the GOOGLE_PLAY_SA_KEY_ID Actions variable, so a key
@@ -51,11 +54,19 @@ source "$sk_dir/lib/out.sh"
 
 out_begin "SA-KEY ${sk_cmd^^}"
 case "$sk_cmd" in list | rotate | prune) ;; *)
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
-[[ -n "$sk_sa" ]] || out_fail usage "--sa EMAIL is required"
+sk_toml="${sk_config:-play.toml}"
+if [[ -z "$sk_sa" && -f "$sk_toml" ]]; then
+    sk_sa=$(py -c 'import sys, tomllib
+for a in tomllib.load(open(sys.argv[1], "rb")).get("access", []):
+    if a.get("email", "").endswith(".iam.gserviceaccount.com"):
+        print(a["email"]); break' "$sk_toml") || sk_sa=""
+fi
+[[ -n "$sk_sa" ]] || out_fail usage "--sa EMAIL is required (or a service account under [[access]] in $sk_toml)"
+echo "SA=$sk_sa"
 sk_project="${sk_sa#*@}"
 sk_project="${sk_project%%.iam.gserviceaccount.com}"
 [[ "$sk_project" != "$sk_sa" && -n "$sk_project" ]] || out_fail bad_sa "$sk_sa is not a name@PROJECT.iam.gserviceaccount.com address"
@@ -73,7 +84,7 @@ list_keys() {
 repo_key() { gh variable get "$SK_VAR" -R "$1" 2>/dev/null || true; }
 
 age_days() {
-    python3 -c 'import datetime as d,sys; t=d.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); print((d.datetime.now(d.UTC)-t).days)' "$1"
+    py -c 'import datetime as d,sys; t=d.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); print((d.datetime.now(d.UTC)-t).days)' "$1"
 }
 
 declare -A sk_used=()
@@ -114,7 +125,7 @@ case "$sk_cmd" in
         trap 'rm -rf "$tmp"' EXIT
         gc iam service-accounts keys create "$tmp/key.json" --iam-account "$sk_sa" >/dev/null 2>&1 \
             || out_fail create_failed "gcloud could not create a key for $sk_sa"
-        new=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["private_key_id"])' "$tmp/key.json")
+        new=$(py -c 'import json,sys; print(json.load(open(sys.argv[1]))["private_key_id"])' "$tmp/key.json")
         echo "NEW_KEY=$new"
         echo "OLD_KEY=${old:--}"
         config="${sk_config:-play.toml}"

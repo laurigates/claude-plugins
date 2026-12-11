@@ -14,7 +14,7 @@ script, the Play Console driven in the browser (`play-console` skill).
 | 3 | Upload keystore, password in Keychain / libsecret | CLI | `keystore.sh generate --app <name>` | doctor `keystore` |
 | 4 | Keystore backup | CLI | `keystore.sh backup --to <dir>` | `keystore.sh verify` |
 | 5 | Signing secrets in GitHub | CLI | `keystore.sh secrets --repo <o/r>` | doctor `secrets` |
-| 6 | Service-account key in GitHub, id recorded | CLI | `sa-key.sh rotate --sa <sa> --repo <o/r>` | doctor `sa_key` |
+| 6 | Service-account key in GitHub, id recorded | CLI | `sa-key.sh rotate --repo <o/r>` (SA from `[[access]]`, or `--sa`) | doctor `sa_key` |
 | 7 | Grant the service account access to the app | API (`grants`) | `playctl access --apply` (admin login) | doctor `access` |
 | 8 | Listing text, graphics, contact details | API (`edits`) | `playctl push` (CI on merge) | doctor `drift` |
 | 9 | Privacy policy page deployed | CI (GitHub Pages) | `templates/play-privacy-pages.yml` | doctor `privacy`, `pages` |

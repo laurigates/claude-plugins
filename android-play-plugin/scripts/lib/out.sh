@@ -53,3 +53,13 @@ out_finish() {
     [[ "$state" == ERROR ]] && exit 1
     exit 0
 }
+
+# py: Python 3.11+ (tomllib, datetime.UTC). Uses python3 when it is new enough,
+# else a uv-managed interpreter, so macOS's /usr/bin/python3 (3.9) is never hit.
+py() {
+    if python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+        python3 "$@"
+    else
+        uv run --quiet --no-project --python '>=3.11' python "$@"
+    fi
+}

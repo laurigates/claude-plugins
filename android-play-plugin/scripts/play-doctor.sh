@@ -50,7 +50,7 @@ playctl="${PLAYCTL:-$pd_dir/playctl.py}"
 
 # play.toml values the checks need, as KEY<TAB>VALUE lines
 toml() {
-    python3 - <<'PY'
+    py - <<'PY'
 import sys, tomllib
 d = tomllib.load(open("play.toml", "rb"))
 print("package\t" + d.get("package", ""))
@@ -155,7 +155,7 @@ elif have gcloud && [[ -n "$pd_sa" ]]; then
         check sa_key error
         out_issue ERROR sa_key_disabled "key $key_id used by $pd_repo is disabled; sa-key.sh rotate"
     else
-        age=$(python3 -c 'import datetime as d,sys; t=d.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); print((d.datetime.now(d.UTC)-t).days)' "$(cut -f2 <<<"$row")")
+        age=$(py -c 'import datetime as d,sys; t=d.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); print((d.datetime.now(d.UTC)-t).days)' "$(cut -f2 <<<"$row")")
         echo "SA_KEY_AGE_DAYS=$age"
         if [[ $age -gt 90 ]]; then
             check sa_key warn
@@ -185,7 +185,7 @@ if have uv && ! $pd_offline; then
     esac
     if [[ "${pd_cfg[release_status]:-}" == draft ]]; then
         if uv run --quiet --script "$playctl" status --no-deadlines 2>/dev/null \
-            | python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if any(x.get("status")=="completed" for t in r["play_api"]["tracks"] for x in t["releases"]) else 1)' 2>/dev/null; then
+            | py -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if any(x.get("status")=="completed" for t in r["play_api"]["tracks"] for x in t["releases"]) else 1)' 2>/dev/null; then
             check release warn
             out_issue WARN release_status "the app has rolled out; set [release] status = \"completed\" in play.toml"
         else

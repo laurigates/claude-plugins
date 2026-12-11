@@ -138,6 +138,13 @@ grep -q "REASON=in_use" <<<"$out" && ok || bad "prune reports the recorded key: 
 out=$(bash "$scripts/sa-key.sh" list --sa "$SA" --max-age 5 2>&1)
 grep -q "TYPE=key_too_old" <<<"$out" && ok || bad "list flags old enabled keys: $out"
 
+printf 'package = "a.b"\n[[access]]\nemail = "lauri@example.com"\npermissions = []\n[[access]]\nemail = "%s"\npermissions = []\n' "$SA" >play.toml
+out=$(bash "$scripts/sa-key.sh" list --max-age 5 2>&1)
+[[ "$(field SA "$out")" == "$SA" ]] && ok || bad "list takes the SA from play.toml [[access]]: $out"
+printf 'package = "a.b"\n' >play.toml
+out=$(bash "$scripts/sa-key.sh" list 2>&1)
+grep -q "REASON=usage" <<<"$out" && ok || bad "no --sa and no SA in play.toml is a usage error: $out"
+
 # --- play-doctor.sh ------------------------------------------------------------
 cat >play.toml <<'EOF'
 package = "a.b"
