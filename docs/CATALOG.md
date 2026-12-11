@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 507 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 508 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -18,7 +18,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [android-play-plugin](../android-play-plugin/) | 4 | 0 | Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines |
+| [android-play-plugin](../android-play-plugin/) | 5 | 0 | Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines |
 | [api-plugin](../api-plugin/) | 1 | 0 | API integration and testing - REST endpoints, client generation |
 | [audio-plugin](../audio-plugin/) | 2 | 0 | Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio |
 | [bios-plugin](../bios-plugin/) | 7 | 0 | BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware |

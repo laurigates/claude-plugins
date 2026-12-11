@@ -19,7 +19,8 @@ tracks.
   pull       import listing text from the Play Console into the repo
   upload     upload an AAB (+ R8 mapping) to a track with release notes
   promote    copy the latest release of one track to another
-  status     tracks, review state and policy deadlines (JSON or Markdown)
+  status     tracks, review state, policy deadlines, privacy policy reachability
+  access     Play Console users and permissions for this app, from play.toml
 
 Credentials, first match wins: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (key JSON in
 the environment), --key-file / PLAY_KEY_FILE, then Application Default
@@ -44,6 +45,8 @@ import os
 import re
 import struct
 import sys
+import urllib.error
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -51,7 +54,8 @@ from typing import Any, Protocol, Self
 
 import tomllib
 
-API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
+API_ROOT = "https://androidpublisher.googleapis.com/androidpublisher/v3"
+API = f"{API_ROOT}/applications"
 UPLOAD_API = (
     "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
 )
@@ -120,6 +124,28 @@ CONSOLE_ONLY_CHECKS = [
     "Store settings category and tags (no API)",
 ]
 ACCOUNT_WIDE_POLICIES = ("Play Console requirements", "Target API level")
+# grants.appLevelPermissions values (CAN_ACCESS_APP is deprecated by Google).
+APP_PERMISSIONS = frozenset(
+    {
+        "CAN_VIEW_FINANCIAL_DATA",
+        "CAN_MANAGE_PERMISSIONS",
+        "CAN_REPLY_TO_REVIEWS",
+        "CAN_MANAGE_PUBLIC_APKS",
+        "CAN_MANAGE_TRACK_APKS",
+        "CAN_MANAGE_TRACK_USERS",
+        "CAN_MANAGE_PUBLIC_LISTING",
+        "CAN_MANAGE_DRAFT_APPS",
+        "CAN_MANAGE_ORDERS",
+        "CAN_MANAGE_APP_CONTENT",
+        "CAN_VIEW_NON_FINANCIAL_DATA",
+        "CAN_VIEW_APP_QUALITY",
+        "CAN_MANAGE_DEEPLINKS",
+    }
+)
+# Tester opt-in links. Internal testing has its own per-track id that only the
+# Console shows (Testers tab, Copy link); apps/testing/<package> is the link for
+# closed and open tracks and does not work for internal testing.
+INTERNAL_OPTIN_RE = re.compile(r"https://play\.google\.com/apps/internaltest/\d+")
 
 
 class ConfigError(Exception):
@@ -150,6 +176,12 @@ class Config:
     bundle: Path | None
     mapping: Path | None
     exclude_scopes: set[str]
+    # [testing.<track>]: groups (Google Groups, synced by push), optin_url
+    testing: dict[str, dict] = dataclasses.field(default_factory=dict)
+    developer_id: str | None = None
+    # [[access]]: email, permissions (synced by `access --apply`)
+    access: list[dict] = dataclasses.field(default_factory=list)
+    privacy_policy_url: str | None = None
 
     @property
     def default_language(self) -> str:
@@ -195,6 +227,14 @@ def load_config(path: Path) -> Config:
         bundle=opt(rel.get("bundle")),
         mapping=opt(rel.get("mapping")),
         exclude_scopes=set(notes.get("exclude_scopes", DEFAULT_EXCLUDE_SCOPES)),
+        testing={str(k): dict(v) for k, v in data.get("testing", {}).items()},
+        developer_id=(
+            str(data["account"]["developer_id"])
+            if data.get("account", {}).get("developer_id")
+            else None
+        ),
+        access=list(data.get("access", [])),
+        privacy_policy_url=data.get("policy", {}).get("privacy_policy_url"),
     )
 
 
@@ -401,7 +441,41 @@ def validate(cfg: Config) -> list[dict]:
                 )
     if cfg.status not in UPLOAD_STATUSES:
         add("bad_release_status", f"[release] status = {cfg.status!r}")
+    for track, spec in cfg.testing.items():
+        url = spec.get("optin_url")
+        if url and not optin_url_ok(cfg.package, track, url):
+            add(
+                "bad_optin_url",
+                f"[testing.{track}] optin_url {url!r}: {optin_hint(cfg.package, track)}",
+            )
+    if cfg.privacy_policy_url and not cfg.privacy_policy_url.startswith("https://"):
+        add("bad_privacy_policy_url", f"{cfg.privacy_policy_url!r} is not https")
+    if cfg.access and not cfg.developer_id:
+        add("missing_developer_id", "[[access]] needs [account] developer_id")
+    for entry in cfg.access:
+        if not entry.get("email"):
+            add("bad_access", f"[[access]] entry without email: {entry}")
+        for perm in entry.get("permissions", []):
+            if perm not in APP_PERMISSIONS:
+                add("unknown_permission", f"{entry.get('email')}: {perm}")
     return issues
+
+
+def _base_track(track: str) -> str:
+    """'wear:internal' -> 'internal'. Form-factor tracks share the base rules."""
+    return track.rsplit(":", 1)[-1]
+
+
+def optin_url_ok(package: str, track: str, url: str) -> bool:
+    if _base_track(track) == "internal":
+        return bool(INTERNAL_OPTIN_RE.fullmatch(url))
+    return url == f"https://play.google.com/apps/testing/{package}"
+
+
+def optin_hint(package: str, track: str) -> str:
+    if _base_track(track) == "internal":
+        return "internal testing uses https://play.google.com/apps/internaltest/<id> (Testers tab, Copy link)"
+    return f"closed/open testing uses https://play.google.com/apps/testing/{package}"
 
 
 # --- Play API ---------------------------------------------------------------
@@ -585,6 +659,22 @@ def compute_drift(cfg: Config, edit: Edit) -> list[dict]:
                         "console": f"{len(remote_hashes)} image(s)",
                     }
                 )
+    for track, spec in sorted(cfg.testing.items()):
+        if "groups" not in spec:
+            continue
+        want = sorted(spec["groups"])
+        have = sorted(edit.get(f"/testers/{track}").get("googleGroups", []))
+        if want != have:
+            drift.append(
+                {
+                    "type": "testers",
+                    "key": track,
+                    "track": track,
+                    "groups": want,
+                    "repo": ",".join(want),
+                    "console": ",".join(have),
+                }
+            )
     for lang in sorted(set(remote_listings) - set(listing_languages(cfg))):
         drift.append(
             {
@@ -624,6 +714,10 @@ def apply_drift(cfg: Config, edit: Edit, drift: list[dict]) -> int:
                 f"/listings/{d['lang']}/{d['kind']}", f.read_bytes(), ctype
             )
         changes += 1
+    for d in drift:
+        if d["type"] == "testers":
+            edit.put(f"/testers/{d['track']}", {"googleGroups": d["groups"]})
+            changes += 1
     return changes
 
 
@@ -753,8 +847,29 @@ def collect_tracks(
     ], warnings
 
 
-def status_findings(play: dict | None, deadlines: list[dict]) -> list[dict]:
+def http_status(url: str) -> int | None:
+    """HTTP status of a GET, None when the host is unreachable."""
+    req = urllib.request.Request(url, headers={"User-Agent": "playctl"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+    except OSError:
+        return None
+
+
+def status_findings(
+    play: dict | None, deadlines: list[dict], privacy: dict | None = None
+) -> list[dict]:
     found = []
+    if privacy and privacy["http_status"] != 200:
+        found.append(
+            {
+                "severity": "action",
+                "message": f"Privacy policy {privacy['url']} returned {privacy['http_status'] or 'no response'}",
+            }
+        )
     if play:
         tracks = {t["track"]: t for t in play["tracks"]}
         if not any(t != "internal" and tracks[t]["releases"] for t in tracks):
@@ -827,6 +942,10 @@ def status_markdown(report: dict) -> str:
                     f"| {t['track']} | {r['name']} | {codes} | {r['status']} | {r['state'] or '—'} |"
                 )
         lines += [""] + [f"> {w}" for w in play.get("warnings", [])]
+    if report.get("testing"):
+        lines += ["### Tester opt-in links", ""]
+        lines += [f"- {t}: {url}" for t, url in report["testing"].items()]
+        lines += [""]
     lines += ["### Findings", ""]
     lines += [f"- **{f['severity']}** {f['message']}" for f in report["findings"]] or [
         "- none"
@@ -1100,18 +1219,129 @@ def cmd_status(cfg: Config, args, transport) -> int:
             )
         except OSError as exc:
             print(f"warning: deadlines unavailable: {exc}", file=sys.stderr)
+    privacy = None
+    if cfg.privacy_policy_url:
+        privacy = {
+            "url": cfg.privacy_policy_url,
+            "http_status": http_status(cfg.privacy_policy_url),
+        }
     report = {
         "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "package": cfg.package,
         "play_api": {"error": error, **(play or {"tracks": [], "warnings": []})},
+        "testing": {
+            t: spec["optin_url"]
+            for t, spec in sorted(cfg.testing.items())
+            if spec.get("optin_url")
+        },
+        "privacy_policy": privacy,
         "policy_deadlines": deadlines,
-        "findings": status_findings(play, deadlines),
+        "findings": status_findings(play, deadlines, privacy),
     }
     print(status_markdown(report) if args.markdown else json.dumps(report, indent=2))
     if args.summary:
         with Path(args.summary).open("a") as fh:
             fh.write(status_markdown(report))
     return 2 if error else 0
+
+
+def access_plan(cfg: Config, users: list[dict]) -> list[dict]:
+    """Changes that make this app's grants match [[access]]. Other users and
+    other apps' grants are never touched."""
+    by_email = {u.get("email", "").lower(): u for u in users}
+    plan = []
+    for entry in cfg.access:
+        email, want = entry["email"], sorted(set(entry.get("permissions", [])))
+        user = by_email.get(email.lower())
+        if user is None:
+            plan.append({"action": "invite", "email": email, "permissions": want})
+            continue
+        current = next(
+            (g for g in user.get("grants", []) if g.get("packageName") == cfg.package),
+            None,
+        )
+        if current is None:
+            plan.append({"action": "grant", "email": email, "permissions": want})
+        elif sorted(set(current.get("appLevelPermissions", []))) != want:
+            plan.append(
+                {
+                    "action": "patch",
+                    "email": email,
+                    "permissions": want,
+                    "had": sorted(current.get("appLevelPermissions", [])),
+                }
+            )
+    return plan
+
+
+def list_users(transport: Transport, developer_id: str) -> list[dict]:
+    users, token = [], None
+    while True:
+        query = "?pageSize=100" + (
+            f"&pageToken={urllib.parse.quote(token)}" if token else ""
+        )
+        page = transport.request(
+            "GET", f"{API_ROOT}/developers/{developer_id}/users{query}"
+        )
+        users += page.get("users", [])
+        token = page.get("nextPageToken")
+        if not token:
+            return users
+
+
+def cmd_access(cfg: Config, args, transport) -> int:
+    out = Out("access")
+    problems = [
+        i
+        for i in validate(cfg)
+        if i["severity"] == "ERROR"
+        and i["type"] in ("missing_developer_id", "unknown_permission", "bad_access")
+    ]
+    if not cfg.access:
+        problems.append(
+            {"type": "no_access", "msg": "play.toml has no [[access]] entries"}
+        )
+    if problems:
+        for i in problems:
+            out.issue("ERROR", i["type"], i["msg"])
+        out.kv("APPLIED", "false")
+        return out.finish()
+    users = list_users(transport, cfg.developer_id)
+    plan = access_plan(cfg, users)
+    managed = {e["email"].lower() for e in cfg.access}
+    for u in users:
+        if u.get("email", "").lower() not in managed:
+            out.kv("UNMANAGED", u.get("email"))
+    for step in plan:
+        print(f"PLAN={step['action']} {step['email']} {','.join(step['permissions'])}")
+    out.kv("CHANGE_COUNT", len(plan))
+    base = f"{API_ROOT}/developers/{cfg.developer_id}/users"
+    if args.apply:
+        for step in plan:
+            g = {"packageName": cfg.package, "appLevelPermissions": step["permissions"]}
+            email = urllib.parse.quote(step["email"], safe="@")
+            if step["action"] == "invite":
+                transport.request(
+                    "POST", base, json_body={"email": step["email"], "grants": [g]}
+                )
+            elif step["action"] == "grant":
+                transport.request("POST", f"{base}/{email}/grants", json_body=g)
+            else:
+                transport.request(
+                    "PATCH",
+                    f"{base}/{email}/grants/{cfg.package}?updateMask=appLevelPermissions",
+                    json_body=g,
+                )
+    if not args.apply:
+        for step in plan:
+            out.issue(
+                "WARN",
+                "access_drift",
+                f"{step['action']} {','.join(step['permissions'])}; playctl access --apply",
+                email=step["email"],
+            )
+    out.kv("APPLIED", str(bool(args.apply and plan)).lower())
+    return out.finish()
 
 
 COMMANDS = {
@@ -1123,6 +1353,7 @@ COMMANDS = {
     "upload": cmd_upload,
     "promote": cmd_promote,
     "status": cmd_status,
+    "access": cmd_access,
 }
 OFFLINE = {"validate", "whatsnew"}
 
@@ -1170,6 +1401,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--markdown", action="store_true")
     p.add_argument("--summary", help="also append the Markdown report to this file")
     p.add_argument("--no-deadlines", action="store_true")
+    p = sub.add_parser(
+        "access",
+        help="Play Console users and permissions for this app (needs an admin login)",
+    )
+    p.add_argument(
+        "--apply", action="store_true", help="make the grants match play.toml"
+    )
     return ap
 
 

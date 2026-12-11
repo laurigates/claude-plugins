@@ -22,6 +22,7 @@ import unittest
 import unittest.mock
 import zlib
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import playctl
@@ -144,6 +145,7 @@ class FakePlay:
             },
             "alpha": {"track": "alpha", "releases": []},
         }
+        self.testers: dict[str, list[str]] = {}
         self.committed = 0
         self.deleted_edits = 0
         self.uploaded: list[str] = []
@@ -196,8 +198,16 @@ class FakePlay:
                 return self.tracks[name]
             self.tracks[name] = json_body
             return json_body
+        if method == "GET" and re.fullmatch(r"/tracks/[^/]+/releases", path):
+            name = path.split("/")[2]
+            return {"releases": self.tracks.get(name, {}).get("releases", [])}
         if path.startswith("/edits/E1/testers/"):
-            return {}
+            name = path.rsplit("/", 1)[1]
+            if method in ("PUT", "PATCH"):
+                self.testers[name] = list(json_body.get("googleGroups", []))
+                return json_body
+            groups = self.testers.get(name)
+            return {"googleGroups": groups} if groups else {}
         if path == "/upload-bundles":
             self.uploaded.append("bundle")
             return {"versionCode": 7001, "sha256": sha256(data)}
@@ -796,6 +806,258 @@ class Cli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             code, fields, _ = run(["--config", str(Path(d) / "nope.toml"), "validate"])
             self.assertEqual((code, fields["STATUS"]), (2, "ERROR"))
+
+
+TESTING_TOML = """
+[testing.internal]
+groups = ["testers@googlegroups.com"]
+optin_url = "https://play.google.com/apps/internaltest/4701349073540841100"
+"""
+
+ACCESS_TOML = """
+[account]
+developer_id = "8619808928869873960"
+
+[[access]]
+email = "deploy@p.iam.gserviceaccount.com"
+permissions = ["CAN_VIEW_NON_FINANCIAL_DATA", "CAN_MANAGE_TRACK_APKS"]
+"""
+
+
+class LifecycleValidate(unittest.TestCase):
+    def issues(self, extra: str) -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), extra_toml=extra)
+            cfg = playctl.load_config(root / "play.toml")
+            return {i["type"]: i["severity"] for i in playctl.validate(cfg)}
+
+    def test_internal_optin_url_must_be_the_internaltest_link(self):
+        # apps/testing/<package> is the closed-testing link; it was once handed
+        # out for an internal track and did not work.
+        bad = TESTING_TOML.replace(
+            "apps/internaltest/4701349073540841100", "apps/testing/com.example.app"
+        )
+        self.assertEqual(self.issues(bad).get("bad_optin_url"), "ERROR")
+        self.assertNotIn("bad_optin_url", self.issues(TESTING_TOML))
+
+    def test_closed_track_optin_url_is_apps_testing_package(self):
+        good = '[testing.alpha]\noptin_url = "https://play.google.com/apps/testing/com.example.app"\n'
+        self.assertNotIn("bad_optin_url", self.issues(good))
+        bad = '[testing.alpha]\noptin_url = "https://play.google.com/apps/testing/com.other"\n'
+        self.assertEqual(self.issues(bad).get("bad_optin_url"), "ERROR")
+
+    def test_wear_form_factor_track_follows_its_base_track(self):
+        good = '[testing."wear:internal"]\noptin_url = "https://play.google.com/apps/internaltest/42"\n'
+        self.assertNotIn("bad_optin_url", self.issues(good))
+
+    def test_privacy_policy_must_be_https(self):
+        bad = '[policy]\nprivacy_policy_url = "http://example.com/privacy"\n'
+        self.assertEqual(self.issues(bad).get("bad_privacy_policy_url"), "ERROR")
+        good = '[policy]\nprivacy_policy_url = "https://example.com/privacy"\n'
+        self.assertNotIn("bad_privacy_policy_url", self.issues(good))
+
+    def test_access_permissions_are_checked(self):
+        self.assertEqual(self.issues(ACCESS_TOML), {})
+        bad = ACCESS_TOML.replace("CAN_MANAGE_TRACK_APKS", "RELEASE_TO_TESTING")
+        self.assertEqual(self.issues(bad).get("unknown_permission"), "ERROR")
+
+    def test_access_needs_a_developer_id(self):
+        bad = ACCESS_TOML.replace('developer_id = "8619808928869873960"', "")
+        self.assertEqual(self.issues(bad).get("missing_developer_id"), "ERROR")
+
+
+class Testers(unittest.TestCase):
+    def test_diff_reports_tester_groups(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), extra_toml=TESTING_TOML)
+            fake = RoutingFake(root)
+            _, _, text = run(["--config", str(root / "play.toml"), "diff"], fake)
+            self.assertIn("TYPE=testers KEY=internal", text)
+
+    def test_push_sets_groups_and_second_push_is_a_no_op(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), extra_toml=TESTING_TOML)
+            fake = RoutingFake(root)
+            run(["--config", str(root / "play.toml"), "push"], fake)
+            self.assertEqual(fake.testers["internal"], ["testers@googlegroups.com"])
+            fake.calls.clear()
+            _, _, text = run(["--config", str(root / "play.toml"), "diff"], fake)
+            self.assertNotIn("TYPE=testers", text)
+
+    def test_tracks_without_groups_are_not_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            fake = RoutingFake(root)
+            run(["--config", str(root / "play.toml"), "diff"], fake)
+            self.assertFalse(any("/testers/" in p for _, p in fake.calls))
+
+
+class FakeDeveloper:
+    """developers/{id}/users and grants: the endpoints `playctl access` calls."""
+
+    def __init__(self, users: list[dict] | None = None):
+        self.users = users if users is not None else []
+        self.calls: list[tuple[str, str, Any]] = []
+
+    def request(self, method, url, *, json_body=None, data=None, content_type=None):
+        path = url.split("/androidpublisher/v3/", 1)[1]
+        self.calls.append((method, path, json_body))
+        base = "developers/8619808928869873960/users"
+        if method == "GET" and path.startswith(base) and path.count("/") == 2:
+            return {"users": self.users}
+        if method == "POST" and path == base:
+            self.users.append(json_body)
+            return json_body
+        m = re.fullmatch(base + r"/([^/]+)/grants(?:/([^/?]+))?(?:\?.*)?", path)
+        if m:
+            user = next(u for u in self.users if u["email"] == m.group(1))
+            grants = user.setdefault("grants", [])
+            if method == "POST":
+                grants.append(json_body)
+                return json_body
+            if method == "PATCH":
+                g = next(g for g in grants if g["packageName"] == m.group(2))
+                g["appLevelPermissions"] = json_body["appLevelPermissions"]
+                return g
+        raise AssertionError(f"unexpected call {method} {path}")
+
+
+def grant(perms: list[str], package: str = "com.example.app") -> dict:
+    return {"packageName": package, "appLevelPermissions": perms}
+
+
+class Access(unittest.TestCase):
+    def access(self, fake: FakeDeveloper, *flags: str):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), extra_toml=ACCESS_TOML)
+            return run(["--config", str(root / "play.toml"), "access", *flags], fake)
+
+    def writes(self, fake: FakeDeveloper) -> list[tuple[str, str]]:
+        return [(m, p) for m, p, _ in fake.calls if m != "GET"]
+
+    def test_plan_only_by_default(self):
+        fake = FakeDeveloper()
+        code, fields, text = self.access(fake)
+        self.assertEqual(
+            (code, fields["CHANGE_COUNT"], fields["APPLIED"]), (0, "1", "false")
+        )
+        self.assertIn("PLAN=invite deploy@p.iam.gserviceaccount.com", text)
+        self.assertEqual(fields["STATUS"], "WARN")
+        self.assertEqual(self.writes(fake), [])
+
+    def test_apply_invites_a_missing_user_with_the_grant(self):
+        fake = FakeDeveloper()
+        _, fields, _ = self.access(fake, "--apply")
+        self.assertEqual(fields["APPLIED"], "true")
+        _, path, body = next(c for c in fake.calls if c[0] == "POST")
+        self.assertEqual(path, "developers/8619808928869873960/users")
+        self.assertEqual(body["email"], "deploy@p.iam.gserviceaccount.com")
+        self.assertEqual(
+            body["grants"],
+            [grant(["CAN_MANAGE_TRACK_APKS", "CAN_VIEW_NON_FINANCIAL_DATA"])],
+        )
+
+    def test_apply_adds_a_grant_for_this_app_to_an_existing_user(self):
+        # The service account already serves another app (CleanScope serving catchpad).
+        user = {
+            "email": "deploy@p.iam.gserviceaccount.com",
+            "grants": [grant(["CAN_MANAGE_TRACK_APKS"], "com.other")],
+        }
+        fake = FakeDeveloper([user])
+        self.access(fake, "--apply")
+        self.assertEqual(
+            self.writes(fake),
+            [
+                (
+                    "POST",
+                    "developers/8619808928869873960/users/deploy@p.iam.gserviceaccount.com/grants",
+                )
+            ],
+        )
+        self.assertEqual(len(user["grants"]), 2)
+
+    def test_apply_patches_permissions_to_match_the_repo(self):
+        user = {
+            "email": "deploy@p.iam.gserviceaccount.com",
+            "grants": [grant(["CAN_MANAGE_PUBLIC_APKS"])],
+        }
+        fake = FakeDeveloper([user])
+        _, _, text = self.access(fake, "--apply")
+        self.assertIn("PLAN=patch deploy@p.iam.gserviceaccount.com", text)
+        ((method, path),) = self.writes(fake)
+        self.assertEqual(method, "PATCH")
+        self.assertTrue(
+            path.endswith("/grants/com.example.app?updateMask=appLevelPermissions")
+        )
+        self.assertEqual(
+            sorted(user["grants"][0]["appLevelPermissions"]),
+            ["CAN_MANAGE_TRACK_APKS", "CAN_VIEW_NON_FINANCIAL_DATA"],
+        )
+
+    def test_in_sync_and_other_users_left_alone(self):
+        users = [
+            {
+                "email": "deploy@p.iam.gserviceaccount.com",
+                "grants": [
+                    grant(["CAN_VIEW_NON_FINANCIAL_DATA", "CAN_MANAGE_TRACK_APKS"])
+                ],
+            },
+            {
+                "email": "owner@example.com",
+                "accessState": "ACCESS_GRANTED",
+                "developerAccountPermissions": ["CAN_MANAGE_PERMISSIONS_GLOBAL"],
+            },
+        ]
+        fake = FakeDeveloper(users)
+        code, fields, text = self.access(fake, "--apply")
+        self.assertEqual(
+            (code, fields["STATUS"], fields["CHANGE_COUNT"]), (0, "OK", "0")
+        )
+        self.assertIn("UNMANAGED=owner@example.com", text)
+        self.assertEqual(self.writes(fake), [])
+
+    def test_no_access_section_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d))
+            code, fields, _ = run(
+                ["--config", str(root / "play.toml"), "access"], FakeDeveloper()
+            )
+            self.assertEqual((code, fields["STATUS"]), (1, "ERROR"))
+
+
+class StatusLifecycle(unittest.TestCase):
+    def status(self, extra: str, http_status: int | None):
+        with tempfile.TemporaryDirectory() as d:
+            root = make_repo(Path(d), extra_toml=extra)
+            with unittest.mock.patch.object(
+                playctl, "http_status", return_value=http_status
+            ):
+                code, _, text = run(
+                    [
+                        "--config",
+                        str(root / "play.toml"),
+                        "status",
+                        "--no-deadlines",
+                        "--markdown",
+                    ],
+                    RoutingFake(root),
+                )
+            return code, text
+
+    def test_privacy_policy_unreachable_is_an_action(self):
+        extra = '[policy]\nprivacy_policy_url = "https://example.com/privacy"\n'
+        _, text = self.status(extra, 404)
+        self.assertIn(
+            "**action** Privacy policy https://example.com/privacy returned 404", text
+        )
+        _, text = self.status(extra, 200)
+        self.assertNotIn("Privacy policy https://example.com/privacy returned", text)
+
+    def test_markdown_lists_tester_opt_in_links(self):
+        _, text = self.status(TESTING_TOML, None)
+        self.assertIn(
+            "https://play.google.com/apps/internaltest/4701349073540841100", text
+        )
 
 
 if __name__ == "__main__":
