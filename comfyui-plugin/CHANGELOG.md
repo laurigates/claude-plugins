@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.15](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.14...comfyui-plugin-v1.15.15) (2026-12-11)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** bundle layout_workflow.py and comfy_run.py with their skills ([#4034](https://github.com/laurigates/claude-plugins/issues/4034)) ([e2a73a4](https://github.com/laurigates/claude-plugins/commit/e2a73a4655779dc97c70bb2bf5b52f2da399254a))
+
 ## [1.15.14](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.13...comfyui-plugin-v1.15.14) (2026-12-05)
 
 
