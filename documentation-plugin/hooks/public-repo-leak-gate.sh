@@ -81,9 +81,16 @@ unquote() {
 
 # The command text is part of what gets published (commit message, --body), but
 # its path operands are not: `cd /Users/me/repo && git commit` must not flag the
-# home path. Replace the operands of cd / -C / --body-file / -F / --file.
+# home path. Replace the operands of cd / -C / --body-file / -F / --file, and
+# redirect targets (> >> < &> and fd forms such as 2> 1>>), so a 12-digit
+# scratchpad segment in `> /tmp/.../255529603491/x.log` does not read as a GCP
+# project number. fd duplications (2>&1) and here-docs/strings (<< <<<) are left
+# as they are: a target may not start with & or <.
 scrub_command() {
-    sed -E "s#(^|[[:space:];&|(])(cd|-C|--body-file|-F|--file)([[:space:]]+|=)(\"[^\"]*\"|'[^']*'|[^[:space:];&|)]+)#\\1\\2 <path>#g" <<<"$1"
+    sed -E \
+        -e "s#(^|[[:space:];&|(])(cd|-C|--body-file|-F|--file)([[:space:]]+|=)(\"[^\"]*\"|'[^']*'|[^[:space:];&|)]+)#\\1\\2 <path>#g" \
+        -e "s#(^|[[:space:];|(])([0-9]*>>?|&>>?|[0-9]*<)[[:space:]]*(\"[^\"]*\"|'[^']*'|[^[:space:];&|)<>]+)#\\1\\2<path>#g" \
+        <<<"$1"
 }
 
 # Append the content of each --body-file / -F / --file operand that is a file.

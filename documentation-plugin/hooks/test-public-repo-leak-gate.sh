@@ -148,6 +148,19 @@ expect_silent "cd/-C path operands are not scanned" \
 expect_ask "home path in the commit message itself still flags" \
     "$(run_hook "$(bash_json 'git commit -m "see /Users/nobody/notes"' "$PUB")")" "Absolute home path"
 
+# Redirect targets are paths, not published text: a 12-digit scratchpad segment
+# there must not read as a GCP project number (#4040).
+expect_silent "redirect target (>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -q -m "x" > /private/tmp/claude-502/s/255529603491/scratchpad/c.log 2>&1' "$PUB")")"
+expect_silent "redirect target (>>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x >> /private/tmp/claude-502/s/255529603491/scratchpad/c.log' "$PUB")")"
+expect_silent "redirect target (2>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x 2>/private/tmp/claude-502/s/255529603491/scratchpad/err.log' "$PUB")")"
+expect_ask "12-digit number in the commit message still flags" \
+    "$(run_hook "$(bash_json 'git commit -m "project 255529603491"' "$PUB")")" "GCP project number"
+expect_ask "12-digit number in the message flags beside a redirect" \
+    "$(run_hook "$(bash_json 'git commit -m "project 255529603491" > /tmp/c.log 2>&1' "$PUB")")" "GCP project number"
+
 git -C "$PUB" reset -q
 rm -f "$PUB/new.txt"
 printf 'acme-prod-db\n' >>"$PUB/tracked.txt"
