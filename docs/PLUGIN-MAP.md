@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 53 plugins and 380+ skills. Start here.
+Navigation guide for 55 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -34,7 +34,7 @@ The development loop: plan, code, commit, ship.
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
 | blueprint-plugin | 35 | PRD/ADR/PRP/TRP methodology, `/blueprint:execute` auto-pilot, ambient autonomy levels (`/blueprint:autopilot`, `/blueprint:autonomy-level3`), monorepo portfolio tracking, story-audit/reconcile |
-| git-plugin | 53 + 1 agent | Commits, branches, PRs, issues, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
+| git-plugin | 54 + 1 agent | Commits, branches, PRs, issues, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
 | project-plugin | 7 | Project init, modernization, maintenance |
 | session-plugin | 5 | Session bookends: spinup briefing, wrap capture, end orchestrator, distill, Workflow-script capture |
 | agents-plugin | 1 + 13 agents | Task delegation to specialized agents |
@@ -178,6 +178,7 @@ Install based on your project's tech stack and domain.
 | python-plugin | Project uses Python |
 | rust-plugin | Project uses Rust |
 | homebrew-plugin | Distributing a CLI through Homebrew — tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, homebrew-core eligibility |
+| android-play-plugin | Shipping an Android app on Google Play — store listing, graphics and contact details as code, release-please uploads with CHANGELOG notes, track promotion, drift and policy-deadline checks |
 | bevy-plugin | Game development with Bevy engine |
 | comfyui-plugin | Building ComfyUI custom-node packs — scaffold, create + seed repo, gitops adoption, Comfy Registry publish |
 | foundryvtt-plugin | Building FoundryVTT v13 modules — scaffold (Vite + TS + bun), create + seed repo, gitops adoption |
@@ -194,6 +195,7 @@ Install based on your project's tech stack and domain.
 | linux-plugin | Linux workstation operations — disk-usage forensics and space recovery across root and data drives, laptop battery drain measurement |
 | kernel-plugin | Investigating or reporting Linux kernel behaviour — source history across tags, lore research, standalone reproducers, mailing-list reports |
 | bios-plugin | BIOS/UEFI firmware — fetching vendor firmware from the vendor's update service, installing UEFI capsules from Linux through fwupd, hidden setup options via efivarfs, SPI flash protection audit and backup, external SPI programming, EC firmware analysis |
+| embedded-plugin | Building firmware or other cross-compiled code — verifying changes with the real cross-toolchain (ESP-IDF, Zephyr, PlatformIO, vendor GCC) instead of host clangd diagnostics |
 | reverse-engineering-plugin | Low-level reverse-engineering — headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility |
 | macos-plugin | macOS-specific operational tooling — LaunchServices health, incident postmortems, APFS disk-usage / space recovery, performance triage, and a repeatable threshold-scored benchmark suite |
 | kitty-plugin | Working inside the kitty terminal — safe read-only remote control, showing the user an image in a labelled tab, session snapshot/restore on macOS |

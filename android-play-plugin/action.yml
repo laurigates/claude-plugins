@@ -1,0 +1,48 @@
+name: playctl
+description: >-
+  Run android-play-plugin's playctl against the play.toml in the calling repository:
+  validate, diff and push the store listing, upload a bundle, promote, report status.
+  Pin it by commit SHA; the scripts come from the same commit.
+
+inputs:
+  args:
+    description: playctl arguments, for example "push" or "upload app.aab --version 1.2.0".
+    required: true
+  working-directory:
+    description: Directory holding play.toml.
+    default: .
+  service-account-json:
+    description: Play service account key JSON. Leave empty to use Application Default Credentials (workload identity federation).
+    default: ''
+
+outputs:
+  status:
+    description: STATUS line of the run (OK, WARN or ERROR).
+    value: ${{ steps.run.outputs.status }}
+  version-code:
+    description: VERSION_CODE printed by upload, empty for other commands.
+    value: ${{ steps.run.outputs.version-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+    - id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PLAYCTL_ARGS: ${{ inputs.args }}
+        GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ inputs.service-account-json }}
+      run: |
+        set -uo pipefail
+        [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] || unset GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+        # Word-splitting of the argument string is intended: args is a command line.
+        # shellcheck disable=SC2086
+        uv run --locked --script "$GITHUB_ACTION_PATH/scripts/playctl.py" $PLAYCTL_ARGS | tee "$RUNNER_TEMP/playctl.out"
+        rc=${PIPESTATUS[0]}
+        {
+          echo "status=$(grep -m1 '^STATUS=' "$RUNNER_TEMP/playctl.out" | cut -d= -f2)"
+          echo "version-code=$(grep -m1 '^VERSION_CODE=' "$RUNNER_TEMP/playctl.out" | cut -d= -f2)"
+        } >> "$GITHUB_OUTPUT"
+        exit "$rc"

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.1.2...kernel-plugin-v1.2.0) (2026-12-08)
+
+
+### Features
+
+* **git-plugin:** add maintainer-lens skill ([#4028](https://github.com/laurigates/claude-plugins/issues/4028)) ([409e0c7](https://github.com/laurigates/claude-plugins/commit/409e0c7edb460c823a40cdfb5a5f6ef0572ad898))
+
 ## [1.1.2](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.1.1...kernel-plugin-v1.1.2) (2026-11-29)
 
 

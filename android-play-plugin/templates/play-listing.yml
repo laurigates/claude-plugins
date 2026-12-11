@@ -1,0 +1,64 @@
+# Template from android-play-plugin (laurigates/claude-plugins). Replace PLAYCTL_SHA with the
+# claude-plugins commit SHA to pin; Renovate then keeps every pin of the action in step.
+name: Play Store Listing
+
+# play.toml and fastlane/metadata/android/ are the source of truth for the store
+# listing, contact details and graphics. Pull requests validate them offline and
+# show what a push would change; a merge to main pushes the difference to the Play
+# Console. Changes made by hand in the console show up as drift in the weekly
+# play-status.yml run and are overwritten by the next push.
+on:
+  pull_request:
+    paths:
+      - 'play.toml'
+      - 'fastlane/metadata/android/**'
+      - '.github/workflows/play-listing.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'play.toml'
+      - 'fastlane/metadata/android/**'
+      - '.github/workflows/play-listing.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-listing-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  listing:
+    name: Validate and sync listing
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    env:
+      HAS_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: No Play credentials
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; validating only."
+
+      - name: Validate
+        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        with:
+          args: validate
+
+      - name: Plan (dry run)
+        if: github.event_name == 'pull_request' && env.HAS_KEY == 'true'
+        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        with:
+          service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          args: push --dry-run
+
+      - name: Push to Play Console
+        if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
+        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        with:
+          service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          args: push

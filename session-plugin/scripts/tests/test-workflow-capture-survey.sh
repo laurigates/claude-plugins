@@ -8,14 +8,18 @@
 # matched by bytes), meta.name parsing (single-line meta, double quotes with an
 # apostrophe), signals, owning-repo lookup from a plugin manifest, the calling
 # repo from git, the plugins-repo settings override, SKIP on a missing session,
-# --summary shape, --usage counts, and STATUS=WARN when the transcript has
-# Workflow results but the on-disk layout is not found (#3683).
+# --summary shape, --usage counts, STATUS=WARN when the transcript has
+# Workflow results but the on-disk layout is not found (#3683), and the pi
+# transcript fallback through PI_SESSION_FILE (#4003).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COLLECTOR="$SCRIPT_DIR/../workflow-capture-survey.sh"
 # Keep git hermetic: an inherited GIT_DIR would point every git call elsewhere (#1745).
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+# The pi harness exports PI_SESSION_FILE into bash calls; an inherited one would
+# make every SKIP case below resolve the caller's real pi transcript.
+unset PI_SESSION_FILE
 
 pass=0
 fail=0
@@ -159,6 +163,7 @@ run() { WORKFLOW_CAPTURE_PROJECTS_DIR="$PROJECTS" WORKFLOW_CAPTURE_PLUGIN_CACHE=
 OUT=$(run --session-id "$SID"); rc=$?
 check "A exit 0" "rc=$rc" "rc=0"
 check "A transcript found" "$OUT" "TRANSCRIPT_AVAILABLE=true"
+check "A Claude transcript reports its format" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
 check "A calling repo from git remote" "$OUT" "CALLING_REPO=me/proj"
 check "A run count" "$OUT" "RUN_COUNT=6"
 check "A run 1 mode inline" "$OUT" "RUN_1_MODE=inline"
@@ -214,11 +219,13 @@ check "C unknown session exit 0" "rc=$rc" "rc=0"
 check "C unknown session skip" "$OUT" "STATUS=SKIP"
 check "C unknown session unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
 check "C unknown session zero candidates" "$OUT" "CAPTURE_CANDIDATE_COUNT=0"
+# Neither format resolved: the reason names both lookups (#4003).
+check "C unknown session names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE unset)"
 OUT=$(run); rc=$?
 check "C no session id skip" "$OUT" "SKIP_REASON=no --session-id"
 check "C no session id exit 0" "rc=$rc" "rc=0"
 OUT=$(WORKFLOW_CAPTURE_PROJECTS_DIR="$SANDBOX/none" bash "$COLLECTOR" --session-id "$SID" --home-dir "$HOME_DIR" --project-dir "$PROJ")
-check "C no projects dir skip" "$OUT" "SKIP_REASON=no projects dir"
+check "C no projects dir skip" "$OUT" "SKIP_REASON=no projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE unset)"
 
 # === TEST D: --usage =================================================================
 # The current project's slug is derived from --project-dir.
@@ -413,6 +420,55 @@ OUT=$(run --session-id "$SID")
 check "G recognised layout stays OK" "$OUT" "STATUS=OK"
 check "G recognised layout result count" "$OUT" "WORKFLOW_RESULT_COUNT=5"
 check_absent "G recognised layout has no reason" "$OUT" "REASON="
+
+# === TEST H: pi transcript fallback through PI_SESSION_FILE (#4003) ==================
+# Under pi there is no Claude projects entry for the session. A pi transcript
+# resolves, but pi's Workflow artefact layout is unknown, so the collector says
+# so (layout_unrecognized) instead of "session not found under projects dir".
+PIH="$SANDBOX/pi-home"; PIDIR="$PIH/.pi/agent/sessions/--sandbox-pi--"
+EMPTY_PROJECTS="$SANDBOX/pi-empty-projects"
+mkdir -p "$PIDIR" "$EMPTY_PROJECTS" || exit 1
+PI_FILE="$PIDIR/2026-12-07T10-00-00-000Z_abc.jsonl"
+{
+  printf '%s\n' '{"type":"session","version":3,"id":"abc","timestamp":"2026-12-07T10:00:00.000Z","cwd":"/sandbox/pi"}'
+  printf '%s\n' '{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"hi"}]}}'
+} > "$PI_FILE"
+runpi() { WORKFLOW_CAPTURE_PROJECTS_DIR="$EMPTY_PROJECTS" WORKFLOW_CAPTURE_PLUGIN_CACHE="$CACHE" \
+            bash "$COLLECTOR" --home-dir "$PIH" --project-dir "$PROJ" "$@"; }
+OUT=$(PI_SESSION_FILE="$PI_FILE" runpi --session-id "$SID"); rc=$?
+check "H exit 0" "rc=$rc" "rc=0"
+check "H pi transcript resolves" "$OUT" "TRANSCRIPT_AVAILABLE=true"
+check "H pi format reported" "$OUT" "TRANSCRIPT_FORMAT=pi"
+check "H pi transcript path" "$OUT" "TRANSCRIPT=$PI_FILE"
+check "H skips" "$OUT" "STATUS=SKIP"
+check "H zero runs" "$OUT" "RUN_COUNT=0"
+check_absent "H not reported as a missing session" "$OUT" "session not found under projects dir"
+check_absent "H not reported as a Claude transcript" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
+SKIPR=$(value_of "$OUT" SKIP_REASON)
+case "$SKIPR" in
+  layout_unrecognized*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: H skip reason is layout_unrecognized (got: ${SKIPR:-none})" ;;
+esac
+OUT=$(PI_SESSION_FILE="$PI_FILE" runpi --session-id "$SID" --summary)
+check "H --summary pi format" "$OUT" "TRANSCRIPT_FORMAT=pi"
+check "H --summary skips" "$OUT" "STATUS=SKIP"
+# Under pi the Claude projects dir may not exist at all.
+OUT=$(PI_SESSION_FILE="$PI_FILE" WORKFLOW_CAPTURE_PROJECTS_DIR="$SANDBOX/pi-no-such-dir" \
+        WORKFLOW_CAPTURE_PLUGIN_CACHE="$CACHE" bash "$COLLECTOR" --home-dir "$PIH" --project-dir "$PROJ" --session-id "$SID")
+check "H no projects dir still resolves pi" "$OUT" "TRANSCRIPT_FORMAT=pi"
+# Controls: a non-pi file in PI_SESSION_FILE, and a missing one, keep the old skip.
+NOT_PI="$PIDIR/not-pi.jsonl"
+printf '%s\n' '{"type":"assistant","message":{"content":[]}}' > "$NOT_PI"
+OUT=$(PI_SESSION_FILE="$NOT_PI" runpi --session-id "$SID")
+check "H non-pi file: unavailable" "$OUT" "TRANSCRIPT_AVAILABLE=false"
+check "H non-pi file: skip names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE has no pi session header)"
+check_absent "H non-pi file: no pi format" "$OUT" "TRANSCRIPT_FORMAT=pi"
+OUT=$(PI_SESSION_FILE="$PIDIR/missing.jsonl" runpi --session-id "$SID")
+check "H missing file: skip names formats tried" "$OUT" "SKIP_REASON=session not found under projects dir (tried: claude-code projects dir; pi: PI_SESSION_FILE not a readable file)"
+# The Claude lookup stays authoritative over PI_SESSION_FILE.
+OUT=$(PI_SESSION_FILE="$PI_FILE" run --session-id "$SID")
+check "H Claude lookup stays authoritative" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
+check "H Claude lookup keeps OK" "$OUT" "STATUS=OK"
 
 echo ""
 echo "workflow-capture-survey: $pass passed, $fail failed"

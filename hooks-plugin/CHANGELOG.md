@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.6](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.5...hooks-plugin-v2.23.6) (2026-12-08)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** stop secret-protection matching a read verb inside an option word ([#4025](https://github.com/laurigates/claude-plugins/issues/4025)) ([51e2e83](https://github.com/laurigates/claude-plugins/commit/51e2e83e5b2edbb51bfd250088ca5d9daa6e2250)), closes [#4017](https://github.com/laurigates/claude-plugins/issues/4017)
+
 ## [2.23.5](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.4...hooks-plugin-v2.23.5) (2026-12-05)
 
 

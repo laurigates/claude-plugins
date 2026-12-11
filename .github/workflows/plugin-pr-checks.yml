@@ -330,6 +330,30 @@ jobs:
         # bare and 66 broad grants; the self-tests run under `Test: Skill scripts`.
         run: bash scripts/check-bare-bash-grant.sh
 
+      - name: Check changed skills' grants match their commands
+        # The pre-commit hook skill-grant-check (#3755) never runs for a commit
+        # that skips hooks, a claude.yml push or a cloud session, so the same
+        # check runs here on the skills this PR touches (SKILL.md or a sidecar).
+        # A change to the checker, its classifier or the baseline, or a deleted
+        # or renamed skill (its baseline rows go stale), checks every skill.
+        # Findings that predate the gate are held by the baseline.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          CHANGED=$(git diff --name-only --diff-filter=d "origin/$BASE_REF...HEAD")
+          GONE=$(git diff --name-only --diff-filter=DR "origin/$BASE_REF...HEAD" | grep -cE '^[^/]+-plugin/skills/[^/]+/SKILL\.md$' || true)
+          if [ "$GONE" != 0 ] || grep -qE '^scripts/(skill-shell-commands\.py|skill-grant-check-baseline\.txt|lib/(allowed_tools\.py|shell-commands\.awk|extract-md-elements\.py))$' <<<"$CHANGED"; then
+            SKILLS=$(printf '%s\n' *-plugin/skills/*/)
+          else
+            SKILLS=$(sed -nE 's#^([^/]+-plugin/skills/[^/]+)/.*#\1#p' <<<"$CHANGED" | sort -u | while read -r d; do [ -f "$d/SKILL.md" ] && echo "$d"; done)
+          fi
+          if [ -z "$SKILLS" ]; then
+            echo "No skill changed."
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          python3 scripts/skill-shell-commands.py $SKILLS --check --baseline scripts/skill-grant-check-baseline.txt
+
       - name: Check workflow-run scripts are reachable from their path triggers
         # Guards the `paths:`-filter invariant this file's own header argues for:
         # a workflow that RUNS scripts/check-*.sh must be triggerable by a change

@@ -22,6 +22,7 @@ and loads any `*.js` from `.claude/workflows/` (project) and
 | Section | Key | Meaning |
 |---|---|---|
 | `WORKFLOW CAPTURE SURVEY` | `TRANSCRIPT_AVAILABLE` | `false` with `SKIP_REASON` when the session was not found; judge from the conversation |
+| | `TRANSCRIPT_FORMAT` | `claude-code` for a Claude Code transcript; `pi` when the Claude lookup found nothing and `PI_SESSION_FILE` names a pi transcript (see "Other harnesses") |
 | | `CALLING_REPO` | `owner/name` of the `origin` remote (or the first remote when there is no `origin`), only when its host is github.com or `GH_HOST`; `unknown` otherwise, because `gh issue create -R` would resolve the name on GitHub |
 | | `CALLING_REPO_HOST` | The remote's host, or `none` |
 | | `PLUGINS_REPO`, `PLUGINS_REPO_SOURCE` | The tracker for generic patterns: `workflow_capture_repo:` from `.claude/session-plugin.local.md` (`settings-project`, `settings-user`) or the `repository` in session-plugin's own `plugin.json` (`manifest`) |
@@ -62,7 +63,19 @@ for the window scanned, not a verdict on all time.
 
 ## Other harnesses
 
-pi and OpenCode have no Workflow tool and keep no `~/.claude/projects`
-transcript for the session, so the collector reports `STATUS=SKIP` there and
-the pass is judged from the conversation, which normally means it does not
-qualify.
+pi and OpenCode keep no `~/.claude/projects` transcript for the session, so
+the collector reports `STATUS=SKIP` there and the pass is judged from the
+conversation.
+
+Under pi, when the Claude lookup finds nothing and `PI_SESSION_FILE` names a
+file whose first line is a `{"type":"session",…}` header (the probe
+`distill-survey.sh` uses), the transcript resolves: `TRANSCRIPT_AVAILABLE=true`,
+`TRANSCRIPT_FORMAT=pi`, `TRANSCRIPT=<path>`. Where pi persists Workflow
+artefacts is not known, so nothing is counted and the collector reports
+`STATUS=SKIP` with `SKIP_REASON=layout_unrecognized: ...`, which separates "no
+readable layout" from "no session" (`SKIP_REASON=session not found under
+projects dir (tried: ...)`). A `PI_SESSION_FILE` that is missing or not a pi
+header keeps the not-found skip. When neither format resolves, the reason ends
+`(tried: claude-code projects dir; pi: <state>)`, where `<state>` is
+`PI_SESSION_FILE unset`, `PI_SESSION_FILE not a readable file` or
+`PI_SESSION_FILE has no pi session header`.

@@ -1,4 +1,28 @@
 # Bare-Bash grant baseline -- see scripts/check-bare-bash-grant.sh.
 # path<TAB>type<TAB>token: full-shell allowed-tools grants that predate
-# the lint and wait for the #3464 migration. Entries may only be removed;
+# the lint and wait for migration (#3464, #3668). Entries may only be removed;
 # rewrite with --update-baseline, which never adds one.
+accessibility-plugin/skills/accessibility-implementation/SKILL.md	broad_shell_grant	Bash(npx *)
+accessibility-plugin/skills/design-tokens/SKILL.md	broad_shell_grant	Bash(npx *)
+agent-patterns-plugin/skills/execution-grounded-review/SKILL.md	broad_shell_grant	Bash(npx *)
+agent-patterns-plugin/skills/execution-grounded-review/SKILL.md	broad_shell_grant	Bash(uv run *)
+code-quality-plugin/skills/code-complexity/SKILL.md	broad_shell_grant	Bash(npx *)
+code-quality-plugin/skills/code-dep-audit/SKILL.md	broad_shell_grant	Bash(npx *)
+code-quality-plugin/skills/dry-consolidation/SKILL.md	broad_shell_grant	Bash(bun *)
+code-quality-plugin/skills/dry-consolidation/SKILL.md	broad_shell_grant	Bash(npm run *)
+code-quality-plugin/skills/dry-consolidation/SKILL.md	broad_shell_grant	Bash(npx *)
+configure-plugin/skills/configure-instrumentation/SKILL.md	broad_shell_grant	Bash(bun *)
+git-plugin/skills/git-fix-pr/SKILL.md	broad_shell_grant	Bash(npm run *)
+git-plugin/skills/git-fix-pr/SKILL.md	broad_shell_grant	Bash(uv run *)
+git-plugin/skills/git-pr-feedback/SKILL.md	broad_shell_grant	Bash(npm run *)
+git-plugin/skills/git-pr-feedback/SKILL.md	broad_shell_grant	Bash(uv run *)
+migration-patterns-plugin/skills/black-to-ruff-format/SKILL.md	broad_shell_grant	Bash(uvx *)
+migration-patterns-plugin/skills/eslint-to-biome/SKILL.md	broad_shell_grant	Bash(bun *)
+migration-patterns-plugin/skills/eslint-to-biome/SKILL.md	broad_shell_grant	Bash(npx *)
+migration-patterns-plugin/skills/flake8-to-ruff/SKILL.md	broad_shell_grant	Bash(uvx *)
+migration-patterns-plugin/skills/mypy-to-ty/SKILL.md	broad_shell_grant	Bash(uvx *)
+python-plugin/skills/pytest-advanced/SKILL.md	broad_shell_grant	Bash(uv run *)
+workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md	broad_shell_grant	Bash(npm run *)
+workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md	broad_shell_grant	Bash(npx *)
+workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md	broad_shell_grant	Bash(uv run *)
+youtube-plugin/skills/youtube-upload/SKILL.md	broad_shell_grant	Bash(uv run *)

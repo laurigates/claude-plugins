@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.3...tools-plugin-v2.18.0) (2026-12-08)
+
+
+### Features
+
+* **scripts:** gate skill grants on --check and runner wildcards, bundle generate-image script ([#4009](https://github.com/laurigates/claude-plugins/issues/4009)) ([fd85a19](https://github.com/laurigates/claude-plugins/commit/fd85a192d387d6a1434bd4fe442d27af25d1a5c3))
+
 ## [2.17.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.2...tools-plugin-v2.17.3) (2026-12-03)
 
 

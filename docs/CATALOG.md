@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-53 plugins, 501 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+55 plugins, 507 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -18,12 +18,14 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
+| [android-play-plugin](../android-play-plugin/) | 4 | 0 | Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines |
 | [api-plugin](../api-plugin/) | 2 | 0 | API integration and testing - REST endpoints, client generation |
 | [bios-plugin](../bios-plugin/) | 7 | 0 | BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware |
 | [blueprint-plugin](../blueprint-plugin/) | 35 | 0 | Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking |
 | [comfyui-plugin](../comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
+| [embedded-plugin](../embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
 | [foundryvtt-plugin](../foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
-| [git-plugin](../git-plugin/) | 53 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
+| [git-plugin](../git-plugin/) | 54 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
 | [home-assistant-plugin](../home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
 | [homebrew-plugin](../homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
 | [kernel-plugin](../kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |

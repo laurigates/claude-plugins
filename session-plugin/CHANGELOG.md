@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.21.5](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.4...session-plugin-v1.21.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* **session-plugin:** name formats tried when workflow-capture-survey skips ([#4033](https://github.com/laurigates/claude-plugins/issues/4033)) ([b5ca811](https://github.com/laurigates/claude-plugins/commit/b5ca811baecec0ef8d03c4a84db0f2bec103f480)), closes [#4003](https://github.com/laurigates/claude-plugins/issues/4003)
+
+## [1.21.4](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.3...session-plugin-v1.21.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **session-plugin:** resolve pi transcripts in workflow-capture-survey ([#4015](https://github.com/laurigates/claude-plugins/issues/4015)) ([ac41c5f](https://github.com/laurigates/claude-plugins/commit/ac41c5fd999ef3d5ca46e64771f79df6fc8223e1)), closes [#4003](https://github.com/laurigates/claude-plugins/issues/4003)
+
 ## [1.21.3](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.2...session-plugin-v1.21.3) (2026-12-05)
 
 

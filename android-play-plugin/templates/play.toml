@@ -1,0 +1,23 @@
+# Google Play store presence. This file and metadata_dir are the source of truth:
+# play-listing.yml pushes them to the Play Console on merge to main.
+# Tool: android-play-plugin (laurigates/claude-plugins).
+
+package = "dev.example.app"
+metadata_dir = "fastlane/metadata/android"
+changelog = "CHANGELOG.md"
+manifest = "app/src/main/AndroidManifest.xml"
+
+[details]
+default_language = "en-GB"
+# contact_email = ""
+# contact_website = ""
+# contact_phone = ""
+
+[release]
+track = "internal"
+status = "completed"          # "draft" until the app's first rollout
+bundle = "app/build/outputs/bundle/release/app-release.aab"
+mapping = "app/build/outputs/mapping/release/mapping.txt"
+
+[whatsnew]
+exclude_scopes = ["build", "ci", "deps", "release", "play-store", "docs", "test", "chore"]

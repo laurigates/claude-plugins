@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.1...git-plugin-v3.1.0) (2026-12-08)
+
+
+### Features
+
+* **git-plugin:** add maintainer-lens skill ([#4028](https://github.com/laurigates/claude-plugins/issues/4028)) ([409e0c7](https://github.com/laurigates/claude-plugins/commit/409e0c7edb460c823a40cdfb5a5f6ef0572ad898))
+
+## [3.0.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.0...git-plugin-v3.0.1) (2026-12-08)
+
+
+### Documentation
+
+* **git-plugin:** no-force route for a child of a rebase-merged base ([#4011](https://github.com/laurigates/claude-plugins/issues/4011)) ([a616e49](https://github.com/laurigates/claude-plugins/commit/a616e495ca9002c7ad694e0f72acba7079e0ed38))
+* **git-plugin:** say a deleted stack base closes the dependent PR for good ([#4014](https://github.com/laurigates/claude-plugins/issues/4014)) ([6d1c71b](https://github.com/laurigates/claude-plugins/commit/6d1c71bd6bd37a95423d0ddd89b40ef1ef654866)), closes [#4010](https://github.com/laurigates/claude-plugins/issues/4010)
+* **git-plugin:** warn that checks --watch returns early after update-branch ([#4024](https://github.com/laurigates/claude-plugins/issues/4024)) ([27b5fdf](https://github.com/laurigates/claude-plugins/commit/27b5fdf535273e0db2beaab5543fffcf8c8cf77f)), closes [#4019](https://github.com/laurigates/claude-plugins/issues/4019)
+
 ## [3.0.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.80.0...git-plugin-v3.0.0) (2026-12-07)
 
 

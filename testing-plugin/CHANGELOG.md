@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.27.4](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.3...testing-plugin-v3.27.4) (2026-12-08)
+
+
+### Documentation
+
+* **testing-plugin:** gate a pass/fail oracle on a known-bad case ([#4012](https://github.com/laurigates/claude-plugins/issues/4012)) ([f2c353c](https://github.com/laurigates/claude-plugins/commit/f2c353c5c4bb30c335a5533d7fa61a4d7391c019))
+
 ## [3.27.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.2...testing-plugin-v3.27.3) (2026-12-03)
 
 

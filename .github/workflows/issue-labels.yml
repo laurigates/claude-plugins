@@ -1,0 +1,50 @@
+name: Issue labels
+
+# Added by laurigates/gitops claude-config-reconcile (rule `issue-labels`).
+# Calls laurigates/.github reusable-issue-labels.yml, which labels issues from
+# .github/issue-labels.json (or the built-in core: globs when there is none),
+# clears `blocked` when every blocker closes, and posts a weekly audit. Edit
+# freely: the reconciler only adds this file where it is missing. To opt a
+# repository out, list `issue-labels` for it in gitops
+# claude-config-exceptions.json before deleting the file, or the PR returns.
+#
+# Issues only: `pr-labels: false` and no `pull_request` trigger until PR
+# labelling is decided (laurigates/mcu-tinkering-lab#1066). No `labeled` /
+# `unlabeled` trigger: the reusable jobs ignore label events, and each one
+# would still start a run. A manual run defaults to `dry-run: true`.
+#
+# `pull-requests: write` is granted although no job here uses it: a caller
+# that grants less than any one reusable job asks for fails at startup.
+
+on:
+  issues:
+    types: [opened, reopened, edited, closed]
+  push:
+    branches: [main]
+    paths: [.github/issue-labels.json, .github/workflows/issue-labels.yml]
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'audit reports label gaps; backfill labels open issues that lack a type or routing label'
+        type: choice
+        options: [audit, backfill]
+        default: audit
+      dry-run:
+        description: 'Print what would change and write nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  issue-labels:
+    uses: laurigates/.github/.github/workflows/reusable-issue-labels.yml@main
+    with:
+      mode: ${{ inputs.mode || 'audit' }}
+      dry-run: ${{ inputs.dry-run || false }}
+      pr-labels: false

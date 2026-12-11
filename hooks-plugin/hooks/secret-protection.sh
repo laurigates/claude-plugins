@@ -494,12 +494,15 @@ ${OVERRIDE_NOTE}"
   # the only `.env` is inside a grep pattern (issue #2444). Same greediness
   # class as the `.*` → `[A-Za-z0-9_]*` narrowing documented above (#1580).
   #
-  # The verb group is anchored at a word start — `(^VERB|[^A-Za-z]VERB)` — so
+  # The verb group is anchored at a word start — `(^VERB|[^A-Za-z-]VERB)` — so
   # a verb cannot match inside an ordinary English word. Without it
   # `regardless`, `unless`, `thread`, `encode` and `furthermore` each supplied a
   # verb, and prose that went on to mention `.env.integration` — a
   # commit-message heredoc describing config precedence — was blocked as a
-  # sensitive-file read (issue #2597).
+  # sensitive-file read (issue #2597). A `-` is not a boundary either, so an
+  # option word (`gh pr create --head <branch>`, `docker logs --tail 5`) does
+  # not supply the verb and bind to a protected name quoted later on the line
+  # (issue #4017). A verb after `/` (`/usr/bin/head`) is still a command word.
   #
   # The hook may run under BSD grep 2.6.0 (macOS), GNU grep (CI) or ugrep, and
   # they disagree on the shorter anchor forms. `(^|[^A-Za-z])VERB` is a compile
@@ -585,7 +588,7 @@ ${OVERRIDE_NOTE}"
   }
 
   for pattern in '\.env\b' '\.ssh/' '\.aws/credentials' '\.kube/config' '\.docker/config\.json' 'credentials\.json' 'secrets\.json' '\.api_tokens\b'; do
-    reader_re="(^${reader_verbs}|[^A-Za-z]${reader_verbs})[[:space:]]+[^|;&]*${pattern}[^[:space:]|;&'\"]*"
+    reader_re="(^${reader_verbs}|[^A-Za-z-]${reader_verbs})[[:space:]]+[^|;&]*${pattern}[^[:space:]|;&'\"]*"
     filter_re="(^${filter_verbs}|[^A-Za-z0-9_-]${filter_verbs})[[:space:]]+([^|;&]*[[:space:]<])?${path_prefix}${pattern}[^[:space:]|;&'\"]*"
     # Capture the matched substrings (verb + path) rather than a bare boolean,
     # so the block message can name what tripped it and the exemption below can
