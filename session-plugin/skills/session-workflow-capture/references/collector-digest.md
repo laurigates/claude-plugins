@@ -74,5 +74,8 @@ file whose first line is a `{"type":"session",…}` header (the probe
 artefacts is not known, so nothing is counted and the collector reports
 `STATUS=SKIP` with `SKIP_REASON=layout_unrecognized: ...`, which separates "no
 readable layout" from "no session" (`SKIP_REASON=session not found under
-projects dir`). A `PI_SESSION_FILE` that is missing or not a pi header keeps
-the not-found skip.
+projects dir (tried: ...)`). A `PI_SESSION_FILE` that is missing or not a pi
+header keeps the not-found skip. When neither format resolves, the reason ends
+`(tried: claude-code projects dir; pi: <state>)`, where `<state>` is
+`PI_SESSION_FILE unset`, `PI_SESSION_FILE not a readable file` or
+`PI_SESSION_FILE has no pi session header`.
