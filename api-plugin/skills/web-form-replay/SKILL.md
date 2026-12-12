@@ -1,7 +1,7 @@
 ---
 name: web-form-replay
 description: Replay a server-rendered web form over HTTP by copying the request the browser actually sends — charset, script-added headers, sent fields. Use when writing or fixing a client that posts to a web app.
-allowed-tools: Read, Grep, Glob, Edit, Bash(curl *), TodoWrite
+allowed-tools: Read, Grep, Glob, Edit, TodoWrite
 created: 2026-12-08
 modified: 2026-12-08
 reviewed: 2026-12-08

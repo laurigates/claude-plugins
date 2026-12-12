@@ -1,7 +1,7 @@
 ---
 name: browser-secret-handoff
 description: Move a token a web UI shows once into the secret store via the page's Copy button and the clipboard, never through the transcript. Use when creating an API token in a browser.
-allowed-tools: Read, Bash(pbpaste *), Bash(pbcopy *), Bash(rg *), Bash(fnox *), TodoWrite
+allowed-tools: Read, Bash(pbpaste *), Bash(pbcopy *), Bash(rg *), Bash(fnox set *), Bash(fnox exec --redact *), TodoWrite
 created: 2026-12-08
 modified: 2026-12-08
 reviewed: 2026-12-08
@@ -50,12 +50,15 @@ invariant ("never read the reveal dialog") and points here.
    that permission and fails.
 5. **Check the clipboard by shape, then store it over stdin**, never argv:
    `pbpaste | rg -q --multiline '\A<prefix>[A-Za-z0-9_-]{30,}\n?\z' && echo ok`,
-   then pipe it into the store's set command (fnox:
-   `pbpaste | fnox set NAME`, with `-c <config>` when the user keeps local
-   secrets in a separate config). The `\A`/`\z` anchors reject a clipboard
-   holding more than the token (a label line, a curl example); `fnox set`
-   trims surrounding whitespace from stdin itself.
-6. **Clear the clipboard** (`printf '' | pbcopy`) and close the dialog and
+   then pipe it into the store's set command, naming the user's secret config
+   explicitly (fnox: `pbpaste | fnox set -c <config> NAME`, or `--global`).
+   Without either, `fnox set` writes `fnox.toml` in the current directory,
+   which in a project repo leaves an untracked file (plain text when no
+   provider resolves) and a secret that resolves only from that directory.
+   The `\A`/`\z` anchors reject a clipboard holding more than the token (a
+   label line, a curl example); `fnox set` trims surrounding whitespace from
+   stdin itself.
+6. **Clear the clipboard** (`pbcopy < /dev/null`) and close the dialog and
    tab. This replaces the current pasteboard entry only: a clipboard-history
    app keeps the token, and Universal Clipboard may already have synced it.
 7. **Verify against the vendor** through the store's exec wrapper with output
@@ -81,6 +84,6 @@ The bounding-rect locator in step 3 was not exercised in that session.
 | Context | Command |
 |---|---|
 | Clipboard shape check, no value printed | `pbpaste \| rg -q --multiline '\A<prefix>[A-Za-z0-9_-]{30,}\n?\z' && echo ok` |
-| Store from stdin | `pbpaste \| fnox set NAME` |
-| Clear the clipboard | `printf '' \| pbcopy` |
+| Store from stdin into the user's config | `pbpaste \| fnox set -c <config> NAME` |
+| Clear the clipboard | `pbcopy < /dev/null` |
 | Verify with redaction | `fnox exec --redact --only NAME -- curl -s <verify-endpoint>` |
