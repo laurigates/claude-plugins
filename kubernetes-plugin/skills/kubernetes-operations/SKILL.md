@@ -5,7 +5,7 @@ reviewed: 2026-04-25
 name: kubernetes-operations
 description: "Kubernetes operations — deployment, management, troubleshooting, kubectl mastery. Use when the user mentions K8s, kubectl, pods, deployments, services, ingress, or cluster stability."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(kubectl *), Bash(helm *), Bash(kustomize *), Bash(yq *), Edit, Write, TodoWrite, WebFetch
+allowed-tools: Glob, Grep, Read, Bash(kubectl *), Bash(helm *), Bash(kustomize *), Bash(yq *), Bash(jq *), Edit, Write, TodoWrite, WebFetch
 ---
 
 # Kubernetes Operations

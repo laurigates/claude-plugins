@@ -1525,7 +1525,6 @@ kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(gcloud log
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(git grep *)
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(grep *)
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(journalctl *)
-kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(jq *)
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(kprod *)
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(kstage *)
 kubernetes-plugin/skills/kubernetes-operations	ungranted_command	Bash(systemctl status *)

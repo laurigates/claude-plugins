@@ -39,6 +39,11 @@ both mount.
      | jq '.spec | {selector, serviceName, volumeClaimTemplates}'
    ```
 
+   A StatefulSet installed by `helm install` or `helm upgrade` carries no such
+   annotation, so the command prints `null`. Take the fields from the chart's
+   rendered manifest instead (`helm -n <ns> get manifest <release>`), not from
+   the defaulted live spec.
+
    Reproduce `volumeClaimTemplates` from it exactly, including the template
    labels and the explicit `apiVersion`/`kind` keys. Do not add defaulted
    fields such as `volumeMode`, and never copy the live `status`. If the
@@ -60,7 +65,10 @@ both mount.
 kubectl --context <ctx> -n <ns> apply --dry-run=server -f manifests/
 ```
 
-Every object should report `configured (server dry run)`. That alone proves
+Every object that already exists should report `configured (server dry run)`,
+and anything newly re-declared in step 2 reports `created (server dry run)`.
+A StatefulSet reported as `created` means its name differs from the live one.
+That alone proves
 little, so run the control too: change one byte of `volumeClaimTemplates`
 (for example `storage: 8Gi` to `9Gi`) in a copy and dry-run that. It must fail
 with `spec: Forbidden`. If the control passes, the dry run is not checking what
