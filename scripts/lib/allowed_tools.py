@@ -119,14 +119,15 @@ RUNNER_OPTIONS: dict[tuple[str, ...], tuple[tuple[str, ...], tuple[str, ...]]] =
     ("bun", "run"): (("--cwd", "--filter", "-F"), _BUN_FLAG + ("--if-present",)),
     ("bun", "x"): (("--package", "-p"), ("--bun",)),
 }
-# Options that print and exit, so the runner runs nothing after them.
-HARMLESS_OPTIONS = ("--version", "--help")
 
 
-def runner_command(runner: tuple[str, ...], rest: list[str]) -> list[str] | None:
-    """The words after a runner's options, or None when an option prints and exits.
+def runner_command(runner: tuple[str, ...], rest: list[str]) -> list[str]:
+    """The words after a runner's options.
 
     An unknown option yields [] (nothing pinned), so the caller fails closed.
+    A print-only flag such as `--version` is unknown on purpose: under a
+    trailing wildcard it still admits another verb (`bun --version exec <cmd>`
+    runs the command, `.claude/rules/agentic-permissions.md`).
     """
     arg_opts, flag_opts = RUNNER_OPTIONS[runner]
     i = 0
@@ -135,8 +136,6 @@ def runner_command(runner: tuple[str, ...], rest: list[str]) -> list[str] | None
         if not word.startswith("-"):
             return rest[i:]
         name = word.split("=", 1)[0]
-        if name in HARMLESS_OPTIONS:
-            return None
         if name in arg_opts:
             i += 1 if "=" in word else 2
         elif name in flag_opts:
@@ -157,8 +156,6 @@ def runner_unpinned(words: list[str]) -> bool:
         if tuple(words[:n]) != runner:
             continue
         rest = runner_command(runner, words[n:])
-        if rest is None:
-            continue
         if not rest or is_broad_inner(" ".join(rest) + " *"):
             return True
     return False
