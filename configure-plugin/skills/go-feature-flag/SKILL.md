@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
 modified: 2026-12-01
-reviewed: 2026-12-02
+reviewed: 2026-12-11
 name: go-feature-flag
 description: GO Feature Flag (GOFF) self-hosted feature flags with OpenFeature integration — config, relay proxy, targeting, rollouts. Use when working with GOFF or flags.goff.yaml.
 user-invocable: false

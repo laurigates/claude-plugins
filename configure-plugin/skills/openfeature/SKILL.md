@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
 modified: 2026-12-02
-reviewed: 2026-12-02
+reviewed: 2026-12-11
 name: openfeature
 description: "OpenFeature vendor-agnostic feature flag SDK: installation, evaluation, providers. Use when implementing feature flags, A/B testing, or progressive rollouts."
 user-invocable: false
