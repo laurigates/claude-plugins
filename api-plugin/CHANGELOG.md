@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.0.1...api-plugin-v2.1.0) (2026-12-12)
+
+
+### Features
+
+* add browser-secret-handoff and web-form-replay skills ([#4039](https://github.com/laurigates/claude-plugins/issues/4039)) ([21fe87b](https://github.com/laurigates/claude-plugins/commit/21fe87bf18974e9c39de64fd25f1ddd079740cb5))
+
 ## [2.0.1](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.0.0...api-plugin-v2.0.1) (2026-09-02)
 
 

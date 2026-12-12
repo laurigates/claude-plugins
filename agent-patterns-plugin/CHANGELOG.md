@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.62.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.61.0...agent-patterns-plugin-v2.62.0) (2026-12-12)
+
+
+### Features
+
+* add browser-secret-handoff and web-form-replay skills ([#4039](https://github.com/laurigates/claude-plugins/issues/4039)) ([21fe87b](https://github.com/laurigates/claude-plugins/commit/21fe87bf18974e9c39de64fd25f1ddd079740cb5))
+
 ## [2.61.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.60.1...agent-patterns-plugin-v2.61.0) (2026-12-08)
 
 
