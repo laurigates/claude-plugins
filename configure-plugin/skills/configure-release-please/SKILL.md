@@ -79,7 +79,12 @@ Determine appropriate release-type from detected package files:
     do **not** flag it to switch to `MY_RELEASE_PLEASE_TOKEN`.
   - **PAT (legacy)** — `token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}`.
 - Trigger: Push to `main` branch
-- Permissions: `contents: write`, `pull-requests: write`
+- Permissions follow the token. With `token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}`
+  or no `token:` (the action falls back to `GITHUB_TOKEN`), require
+  `contents: write` and `pull-requests: write`. With the GitHub App token the
+  release step authenticates as the App and `GITHUB_TOKEN` is unused, so
+  `permissions: contents: read` (or `{}`) is the least-privilege setting:
+  treat it as compliant and do **not** propose write scopes.
 
 **Config file checks**:
 - Valid release-type for project
