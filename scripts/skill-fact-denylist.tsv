@@ -25,3 +25,5 @@ openfeature-react-provider-prop	openfeature	<OpenFeatureProvider[^>]*provider=	O
 openfeature-provider-event-api	openfeature|go[- ]?feature[- ]?flag	\.on\(['"]PROVIDER_(READY|ERROR)	Observe provider state with OpenFeature.addHandler(ProviderEvents.Ready, ...) or client.addHandler(...)
 # 2026-12-02 (open-feature/js-sdk packages/react, DEFAULT_OPTIONS).
 openfeature-react-suspense-default	openfeature|react-sdk	[Hh]ooks suspend[^.]*by default|\{ ?suspend: false ?\}|suspendUntilReady=\{false\}	React SDK hooks do not suspend by default (DEFAULT_OPTIONS suspendUntilReady/suspendWhileReconciling are false); opt in with useSuspenseFlag, { suspend: true }, or suspendUntilReady on OpenFeatureProvider (open-feature/js-sdk packages/react)
+# 2026-12-12 (pre-commit autoupdate uses git describe on the hook repo's default-branch HEAD; gitleaks v8.30.1 is off master, #3989).
+precommit-autoupdate-newest-tag	pre-commit	resolves each hook repo's newest tag|gitleaks` v8\.22\.1 to v8\.30\.0	autoupdate takes the newest tag reachable from the hook repo's default branch, not the newest release, and can propose a downgrade; reject any rev older than the current one
