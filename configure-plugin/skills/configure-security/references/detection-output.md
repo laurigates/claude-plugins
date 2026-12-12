@@ -56,7 +56,7 @@ bounds it (default 8s).
 GitHub reads a repo's policy from `SECURITY.md`, `.github/SECURITY.md` or
 `docs/SECURITY.md`, and otherwise applies the owner's default from a public
 `<owner>/.github` repository. The script checks the three local paths first;
-only when none exists does it run `gh repo view --json securityPolicyUrl`.
+only when none exists does it ask GitHub, once, for the repo's `securityPolicyUrl`.
 
 | `SECURITY_POLICY_SOURCE` | Meaning | Finding |
 |---|---|---|

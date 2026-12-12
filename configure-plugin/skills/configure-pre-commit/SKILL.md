@@ -63,7 +63,7 @@ Execute this pre-commit compliance check:
 
 **CRITICAL**: Take the latest revs from the tool, not from a pinned list or memory. After writing or auditing the config, run `pre-commit autoupdate`, then `pre-commit validate-config .pre-commit-config.yaml`. A new config written from a template with older revs moved `pre-commit-hooks` v5.0.0 to v6.0.0, `conventional-pre-commit` v4.3.0 to v4.5.0 and `actionlint` v1.7.7 to v1.7.12 in one run.
 
-`autoupdate` takes the newest tag **reachable from the hook repo's default branch** (`git describe` on its HEAD), not the newest release. A release tagged off a side branch is invisible to it, so it can propose a *downgrade*: gitleaks v8.30.1 is not on gitleaks' `master`, and autoupdate turns a current `v8.30.1` into `v8.30.0`. Reject every proposed rev older than the one in the config, and keep the current rev.
+`autoupdate` takes the newest tag **reachable from the hook repo's default branch** (git describe on its HEAD), not the newest release. A release tagged off a side branch is invisible to it, so it can propose a *downgrade*: gitleaks v8.30.1 is not on gitleaks' `master`, and autoupdate turns a current `v8.30.1` into `v8.30.0`. Reject every proposed rev older than the one in the config, and keep the current rev.
 
 `autoupdate` cannot resolve a `repo: local` hook; read a local hook's version from where it is pinned (for a Biome hook, `package.json`). Use WebSearch or WebFetch on a hook repo's releases page only when `autoupdate` fails for it. For `--check-only`, run it on a copy (`cp .pre-commit-config.yaml tmp/pc.yaml && pre-commit autoupdate --config tmp/pc.yaml`) and diff, so the audit writes nothing.
 
