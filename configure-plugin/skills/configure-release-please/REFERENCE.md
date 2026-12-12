@@ -46,9 +46,10 @@ on:
     branches:
       - main
 
+# The release step authenticates with the App token; GITHUB_TOKEN is unused,
+# so it gets read-only scope.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:

@@ -9,7 +9,7 @@ Project Type: frontend (detected)
 Workflows Directory: .github/workflows/ (found)
 
 Workflow Status:
-  container-build.yml   [PASS | MISSING]
+  container-build.yml   [PASS | MISSING | N/A (no Dockerfile)]
   release-please.yml    [PASS | MISSING]
   test.yml              [PASS | MISSING]
 
@@ -22,7 +22,8 @@ container-build.yml Checks:
 
 release-please.yml Checks:
   Action version        v5              [PASS | OUTDATED]
-  Token                 MY_RELEASE...   [PASS | WRONG TOKEN]
+  Token                 App / PAT       [PASS | WRONG TOKEN]
+  Permissions           per token       [PASS | MISSING (GITHUB_TOKEN/PAT only)]
 
 Renovate:
   Owner                 laurigates      [App-covered | not covered]

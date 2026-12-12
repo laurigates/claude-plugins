@@ -8,7 +8,8 @@ The `KEY=VALUE` lines
 report language detection (`LANG_JS`, `LANG_PYTHON`, `LANG_RUST`, `LANG_GO`) and
 the presence matrix (`DEPENDABOT`, `RENOVATE`, `DEPENDENCY_AUTOMATION`, `CODEQL`,
 `CODEQL_AVAILABLE`, `CODEQL_AVAILABILITY_REASON`, `GITLEAKS_CONFIG`, `GITLEAKS_RULES`,
-`SECURITY_POLICY`, `TRUFFLEHOG`, `DEPENDENCY_REVIEW`, `SECURITY_LAYERS_PRESENT`).
+`PRE_COMMIT_GITLEAKS`, `SECURITY_POLICY`, `SECURITY_POLICY_SOURCE`, `TRUFFLEHOG`,
+`DEPENDENCY_REVIEW`, `SECURITY_LAYERS_PRESENT`).
 
 ## Secret-detection rules
 
@@ -25,7 +26,7 @@ that pass every time.
 | `extend-path` | `[extend] path = "<file>"`; the script does not follow the path | none |
 | `custom` | own `[[rules]]` (or `[["rules"]]`), no `[extend]` | none |
 | `none` | `[allowlist]` / `[[allowlists]]` only, or a `useDefault` gitleaks reads as false (`false`, `"false"`, `0`) | `SEVERITY=WARN TYPE=inert_secret_detection`; fix by adding `[extend]` / `useDefault = true` above the allowlist |
-| `absent` | no `.gitleaks.toml` | `SEVERITY=WARN TYPE=missing_secret_detection` |
+| `absent` | no `.gitleaks.toml` | `SEVERITY=WARN TYPE=missing_secret_detection`, unless `PRE_COMMIT_GITLEAKS=true`: a hook with no config runs gitleaks' built-in rules (the `useDefault` set), so it counts as the layer |
 
 Some spellings load rules in gitleaks 8.30.1 but report `none`, a false WARN on a
 working config: a root-level `rules = [ { ... } ]` array instead of `[[rules]]`
@@ -49,3 +50,20 @@ The probe is the script's only network call and runs only when `CODEQL=false`; a
 repo that already has the workflow reports `not-probed`.
 `CONFIGURE_SECURITY_NO_GHAS_PROBE=1` skips it and `CONFIGURE_SECURITY_GH_TIMEOUT`
 bounds it (default 8s).
+
+## Security policy
+
+GitHub reads a repo's policy from `SECURITY.md`, `.github/SECURITY.md` or
+`docs/SECURITY.md`, and otherwise applies the owner's default from a public
+`<owner>/.github` repository. The script checks the three local paths first;
+only when none exists does it ask GitHub, once, for the repo's `securityPolicyUrl`.
+
+| `SECURITY_POLICY_SOURCE` | Meaning | Finding |
+|---|---|---|
+| `repo` | a local policy file exists; no network call | none |
+| `owner-default` | GitHub reports a policy URL for a repo with no local file | none |
+| `none` | GitHub reports no policy, or the remote is not GitHub | `SEVERITY=WARN TYPE=missing_security_policy` |
+| `unknown` | no `gh`, a failed call, or `CONFIGURE_SECURITY_NO_POLICY_PROBE` / `CONFIGURE_SECURITY_NO_GHAS_PROBE` set | the same WARN, saying the owner default was not checked |
+
+Creating a repo-level `SECURITY.md` over an owner default overrides it, so offer
+it only when the repo needs a policy that differs from the owner's.

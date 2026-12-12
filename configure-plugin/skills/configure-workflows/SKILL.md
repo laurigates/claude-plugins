@@ -73,9 +73,11 @@ Determine required workflows based on project type:
 
 | Project Type | Required Workflows |
 |--------------|-------------------|
-| Frontend | container-build, release-please (optional: claude-auto-fix) |
-| Python | container-build, release-please, test (optional: claude-auto-fix) |
+| Frontend | container-build†, release-please (optional: claude-auto-fix) |
+| Python | container-build†, release-please, test (optional: claude-auto-fix) |
 | Infrastructure | release-please (optional: docs, claude-auto-fix) |
+
+† Only when a `Dockerfile` or `Containerfile` exists: a PyPI, `uvx`, npm or static-host project has nothing to build.
 
 Renovate is not a per-project-type requirement; where it runs depends on the repo owner (see the Renovate Workflow Checks table). A repo the `laurigates-renovate` App covers needs no Renovate workflow at all. A repo in an org the App does not cover gets the reusable Renovate caller from [REFERENCE.md](REFERENCE.md).
 
@@ -105,8 +107,8 @@ Renovate is not a per-project-type requirement; where it runs depends on the rep
 | Check | Standard | Severity |
 |-------|----------|----------|
 | Action version | v5 | WARN if older |
-| Token | MY_RELEASE_PLEASE_TOKEN | WARN if GITHUB_TOKEN |
-| Permissions | contents: write, pull-requests: write | FAIL if missing |
+| Token | App token (`create-github-app-token`) or MY_RELEASE_PLEASE_TOKEN | WARN if GITHUB_TOKEN |
+| Permissions | `contents: write`, `pull-requests: write` for a `GITHUB_TOKEN` or PAT step; `contents: read` for an App token (`GITHUB_TOKEN` unused) | FAIL if a `GITHUB_TOKEN`/PAT step lacks them |
 
 **Test Workflow Checks:**
 
