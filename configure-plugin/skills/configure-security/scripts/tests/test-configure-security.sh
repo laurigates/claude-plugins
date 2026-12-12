@@ -239,6 +239,13 @@ if [ -z "$stub_bin" ] || [ ! -d "$stub_bin" ]; then fail "bad stub dir"; fi
 cat > "${stub_bin}/gh" <<'GH_STUB'
 #!/usr/bin/env bash
 # Canned `gh`. Logs its argv so a test can assert the probe ran — or did NOT.
+# The security-policy probe (`gh repo view`) has its own log and canned output,
+# so the CodeQL cases below keep asserting on CodeQL calls alone.
+if [ "${1:-}" = "repo" ] && [ "${2:-}" = "view" ]; then
+  printf '%s\n' "$*" >> "${GH_STUB_POLICY_LOG:-/dev/null}"
+  [ -n "${GH_STUB_POLICY_OUT:-}" ] && printf '%s\n' "$GH_STUB_POLICY_OUT"
+  exit "${GH_STUB_POLICY_RC:-0}"
+fi
 printf '%s\n' "$*" >> "${GH_STUB_LOG:-/dev/null}"
 if [ -n "${GH_STUB_ERR:-}" ]; then printf '%s\n' "$GH_STUB_ERR" >&2; fi
 if [ -n "${GH_STUB_OUT:-}" ]; then printf '%s\n' "$GH_STUB_OUT"; fi
@@ -429,7 +436,6 @@ fi
 [ "$sast_rc" -eq 0 ] || fail "expected exit 0, got $sast_rc"
 rm -rf "$sast_j"
 
-rm -rf "$stub_bin"
 pass "missing-SAST severity is gated on CodeQL availability, with the reason reported (#2498)"
 
 # -----------------------------------------------------------------------------
@@ -576,5 +582,80 @@ else
   echo "SKIP: gitleaks (8.19+) not on PATH — 5e cross-check against the real parser not run"
 fi
 rm -rf "$gl_root"
+
+# -----------------------------------------------------------------------------
+# Case 6 (#3989): two false positives from a /configure:all run.
+#   6a-6c: a gitleaks pre-commit hook with no .gitleaks.toml runs gitleaks'
+#     built-in rules, so it IS secret detection. The WARN stays when neither
+#     exists (6c, guard integrity) and for an inert config (covered by case 5).
+#   6d-6h: GitHub applies an owner-level SECURITY.md from <owner>/.github to a
+#     repo without one. The probe (gh repo view securityPolicyUrl) may only
+#     remove the WARN on a definite URL; every other outcome keeps it.
+# -----------------------------------------------------------------------------
+pc6="$(mktemp -d)" || { fail "mktemp -d failed"; }
+if [ -z "$pc6" ] || [ ! -d "$pc6" ]; then fail "bad case 6 dir"; fi
+printf 'repos:\n  - repo: https://github.com/gitleaks/gitleaks\n    rev: v8.30.1\n    hooks:\n      - id: gitleaks\n' \
+  > "${pc6}/.pre-commit-config.yaml"
+printf '# Security Policy\n' > "${pc6}/SECURITY.md"
+out6="$(CONFIGURE_SECURITY_NO_GHAS_PROBE=1 bash "$check_script" --home-dir "$HOME" --project-dir "$pc6")"
+grep -q "^PRE_COMMIT_GITLEAKS=true$" <<<"$out6" || fail "6a fixture: expected PRE_COMMIT_GITLEAKS=true:\n$out6"
+grep -q "^GITLEAKS_RULES=absent$" <<<"$out6" || fail "6a fixture: expected GITLEAKS_RULES=absent:\n$out6"
+grep -q "TYPE=missing_secret_detection" <<<"$out6" \
+  && fail "6a: a gitleaks pre-commit hook is secret detection:\n$out6"
+grep -q "^SECURITY_LAYERS_PRESENT=1$" <<<"$out6" \
+  || fail "6b: the hook must count as the secret-detection layer:\n$out6"
+rm -f "${pc6}/.pre-commit-config.yaml"
+out6="$(CONFIGURE_SECURITY_NO_GHAS_PROBE=1 bash "$check_script" --home-dir "$HOME" --project-dir "$pc6")"
+grep -q "SEVERITY=WARN TYPE=missing_secret_detection" <<<"$out6" \
+  || fail "6c: no hook and no config must still warn:\n$out6"
+grep -q "^SECURITY_POLICY_SOURCE=repo$" <<<"$out6" || fail "6c: expected SECURITY_POLICY_SOURCE=repo:\n$out6"
+rm -rf "$pc6"
+
+run_policy_case() {
+  # $1 = project dir, rest = VAR=VALUE env. Sets pol_out, pol_log.
+  local rp_dir="$1"; shift
+  pol_log="$(mktemp)" || fail "mktemp failed"
+  local rp_err
+  rp_err="$(mktemp)" || fail "mktemp failed"
+  pol_out="$(env PATH="${stub_bin}:$PATH" GH_STUB_POLICY_LOG="$pol_log" GH_STUB_OUT='true enabled' "$@" \
+    bash "$check_script" --home-dir "$HOME" --project-dir "$rp_dir" 2>"$rp_err")"
+  [ -s "$rp_err" ] && fail "collector wrote to stderr [$(cat "$rp_err")]"
+  rm -f "$rp_err"
+  return 0
+}
+
+# 6d — owner-level default: the probe returns a policy URL, the WARN goes.
+pol="$(mktemp -d)" || { fail "mktemp -d failed"; }
+make_repo "$pol" "https://github.com/acme/demo.git"
+run_policy_case "$pol" GH_STUB_POLICY_OUT='https://github.com/acme/demo/security/policy'
+grep -q "^SECURITY_POLICY=true$" <<<"$pol_out" || fail "6d: expected SECURITY_POLICY=true:\n$pol_out"
+grep -q "^SECURITY_POLICY_SOURCE=owner-default$" <<<"$pol_out" \
+  || fail "6d: expected SECURITY_POLICY_SOURCE=owner-default:\n$pol_out"
+grep -q "TYPE=missing_security_policy" <<<"$pol_out" && fail "6d: owner default must satisfy the policy:\n$pol_out"
+grep -q "securityPolicyUrl" "$pol_log" || fail "6d: the probe must ask for securityPolicyUrl: $(cat "$pol_log")"
+
+# 6e — no policy anywhere (empty URL): WARN stays, source none.
+run_policy_case "$pol" GH_STUB_POLICY_OUT=''
+grep -q "^SECURITY_POLICY_SOURCE=none$" <<<"$pol_out" || fail "6e: expected source none:\n$pol_out"
+grep -q "SEVERITY=WARN TYPE=missing_security_policy" <<<"$pol_out" || fail "6e: WARN must stay:\n$pol_out"
+
+# 6f — gh fails: unknown, WARN stays and says the owner default was not checked.
+run_policy_case "$pol" GH_STUB_POLICY_RC=1 GH_STUB_POLICY_OUT='https://github.com/acme/demo/security/policy'
+grep -q "^SECURITY_POLICY_SOURCE=unknown$" <<<"$pol_out" || fail "6f: expected source unknown:\n$pol_out"
+grep "TYPE=missing_security_policy" <<<"$pol_out" | grep -q "not checked" \
+  || fail "6f: the WARN must say the owner default was not checked:\n$pol_out"
+
+# 6g — opt-out: no policy probe call at all.
+run_policy_case "$pol" CONFIGURE_SECURITY_NO_POLICY_PROBE=1 GH_STUB_POLICY_OUT='https://x/security/policy'
+[ -s "$pol_log" ] && fail "6g: the opt-out must make no policy call: $(cat "$pol_log")"
+grep -q "SEVERITY=WARN TYPE=missing_security_policy" <<<"$pol_out" || fail "6g: WARN must stay:\n$pol_out"
+
+# 6h — a repo with its own SECURITY.md (docs/ location) pays no policy call.
+mkdir -p "${pol}/docs" && printf '# Security Policy\n' > "${pol}/docs/SECURITY.md"
+run_policy_case "$pol" GH_STUB_POLICY_OUT='https://x/security/policy'
+grep -q "^SECURITY_POLICY_SOURCE=repo$" <<<"$pol_out" || fail "6h: expected source repo:\n$pol_out"
+[ -s "$pol_log" ] && fail "6h: a repo-local policy must make no policy call: $(cat "$pol_log")"
+rm -rf "$pol" "$stub_bin"
+pass "gitleaks pre-commit hook and owner-level SECURITY.md satisfy their layers (#3989)"
 
 echo "ALL TESTS PASSED"

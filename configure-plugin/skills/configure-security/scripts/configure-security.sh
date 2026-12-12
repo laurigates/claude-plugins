@@ -355,11 +355,65 @@ echo "PRE_COMMIT_GITLEAKS=${precommit_gitleaks}"
 # -----------------------------------------------------------------------------
 # Security policy
 # -----------------------------------------------------------------------------
-security_policy=$(exists_file "${project_dir}/SECURITY.md")
-if [ "$security_policy" = "false" ] && [ -f "${project_dir}/.github/SECURITY.md" ]; then
-  security_policy="true"
-fi
+# GitHub reads a repo's own policy from SECURITY.md, .github/SECURITY.md or
+# docs/SECURITY.md, and falls back to the owner's public `.github` repository
+# (an owner-level default community health file). The local files are checked
+# first; only when none exists does one `gh repo view` ask GitHub whether a
+# policy applies, so a repo with its own file pays no network call (#3989).
+#
+# SECURITY_POLICY_SOURCE=repo|owner-default|none|unknown. `unknown` (no remote,
+# non-GitHub remote, no gh, opt-out, API failure) keeps the missing-policy WARN:
+# the probe can only remove a false positive, never hide a real gap.
+# CONFIGURE_SECURITY_NO_GHAS_PROBE or CONFIGURE_SECURITY_NO_POLICY_PROBE skips it.
+security_policy="false"
+security_policy_source="none"
+for policy_path in SECURITY.md .github/SECURITY.md docs/SECURITY.md; do
+  if [ -f "${project_dir}/${policy_path}" ]; then
+    security_policy="true"
+    security_policy_source="repo"
+    break
+  fi
+done
+
+probe_owner_security_policy() {
+  # Sets security_policy / security_policy_source. Always returns 0, never
+  # writes to stderr.
+  if [ -n "${CONFIGURE_SECURITY_NO_GHAS_PROBE:-}" ] || [ -n "${CONFIGURE_SECURITY_NO_POLICY_PROBE:-}" ]; then
+    security_policy_source="unknown"; return 0
+  fi
+  local remote_url
+  remote_url=$(git -C "$project_dir" config --get remote.origin.url 2>/dev/null || true)
+  case "$remote_url" in
+    *github*) : ;;
+    *) return 0 ;;
+  esac
+  command -v gh >/dev/null 2>&1 || { security_policy_source="unknown"; return 0; }
+
+  local out_file gh_pid wd_pid rc policy_url
+  out_file=$(mktemp) || { security_policy_source="unknown"; return 0; }
+  ( cd "$project_dir" && gh repo view --json securityPolicyUrl --jq '.securityPolicyUrl // ""' ) \
+    >"$out_file" 2>/dev/null &
+  gh_pid=$!
+  ( sleep "$gh_probe_timeout"; kill -TERM "$gh_pid" ) >/dev/null 2>&1 &
+  wd_pid=$!
+  wait "$gh_pid"
+  rc=$?
+  kill -TERM "$wd_pid" >/dev/null 2>&1
+  wait "$wd_pid" >/dev/null 2>&1
+  policy_url=$(awk 'NR==1{print $1}' "$out_file")
+  rm -f "$out_file"
+  if [ "$rc" -ne 0 ]; then
+    security_policy_source="unknown"
+  elif [ -n "$policy_url" ] && [ "$policy_url" != "null" ]; then
+    security_policy="true"
+    security_policy_source="owner-default"
+  fi
+  return 0
+}
+
+[ "$security_policy" = "false" ] && probe_owner_security_policy
 echo "SECURITY_POLICY=${security_policy}"
+echo "SECURITY_POLICY_SOURCE=${security_policy_source}"
 
 # -----------------------------------------------------------------------------
 # Workflow action-name grep: which security workflow actions are referenced
@@ -383,8 +437,13 @@ present_layers=0
 [ "$dep_automation" = "true" ] && present_layers=$((present_layers + 1))
 [ "$codeql" = "true" ] && present_layers=$((present_layers + 1))
 # A config that loads no rules scans nothing, so it does not count as the layer.
+# With no .gitleaks.toml, a gitleaks pre-commit hook runs gitleaks' built-in
+# rules — the same set `[extend] useDefault = true` loads — so it is active
+# secret detection (#3989). An inert config (`none`) still does not count: the
+# hook auto-discovers it and scans with zero rules.
 case "$gitleaks_rules" in
   default|extend-path|custom) present_layers=$((present_layers + 1)) ;;
+  absent) [ "$precommit_gitleaks" = "true" ] && present_layers=$((present_layers + 1)) ;;
 esac
 echo "SECURITY_LAYERS_PRESENT=${present_layers}"
 
@@ -405,10 +464,17 @@ if [ "$codeql" = "false" ]; then
       "no CodeQL workflow or codeql-action reference (CodeQL availability: ${codeql_available}, ${codeql_reason})"
   fi
 fi
-[ "$gitleaks_config" = "false" ] && add_issue "WARN" "missing_secret_detection" "no .gitleaks.toml secret-scanning config"
+[ "$gitleaks_config" = "false" ] && [ "$precommit_gitleaks" = "false" ] \
+  && add_issue "WARN" "missing_secret_detection" "no gitleaks pre-commit hook and no .gitleaks.toml secret-scanning config"
 [ "$gitleaks_rules" = "none" ] && add_issue "WARN" "inert_secret_detection" \
   ".gitleaks.toml loads zero rules (no [extend] useDefault = true and no [[rules]]), so every gitleaks scan that reads it reports no leaks — add [extend] useDefault = true above the [allowlist]"
-[ "$security_policy" = "false" ] && add_issue "WARN" "missing_security_policy" "no SECURITY.md policy"
+if [ "$security_policy" = "false" ]; then
+  if [ "$security_policy_source" = "unknown" ]; then
+    add_issue "WARN" "missing_security_policy" "no SECURITY.md policy in the repo (an owner-level default in <owner>/.github was not checked)"
+  else
+    add_issue "WARN" "missing_security_policy" "no SECURITY.md policy"
+  fi
+fi
 
 echo "STATUS=${sec_status}"
 echo "ISSUE_COUNT=${sec_issue_count}"
