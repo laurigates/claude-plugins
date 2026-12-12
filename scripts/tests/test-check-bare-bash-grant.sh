@@ -358,6 +358,37 @@ assert "K5 a new Bash(npx *) fails as new_hit, exit 1" \
   "$( [ "$RC" = 1 ] && grep -q 'SEVERITY=ERROR TYPE=new_hit SKILL=x-plugin/skills/npx-new/SKILL.md HIT_TYPE=broad_shell_grant' <<<"$OUT" && echo true || echo false)"
 assert "K6 mixed output satisfies the contract" "$(validates "$OUT")"
 
+##########
+# L. Runner options are skipped before deciding a grant is pinned (#4045): an
+#    option's argument pins nothing, an unknown option fails closed to broad,
+#    including a print-only --version / --help, which under a wildcard still
+#    admits another verb (`bun --version exec <cmd>` runs it)
+##########
+echo "=== L: runner options ==="
+l="$sandbox/l"
+make_skill "$l" "x-plugin/skills/uv-with-arg"     'allowed-tools: Bash(uv run --with rich *), Read'
+make_skill "$l" "x-plugin/skills/uv-with-python"  'allowed-tools: Bash(uv run --with rich python *), Read'
+make_skill "$l" "x-plugin/skills/uv-unknown-opt"  'allowed-tools: Bash(uv run --frob pytest *), Read'
+make_skill "$l" "x-plugin/skills/uv-with-eq"      'allowed-tools: Bash(uv run --with=rich *), Read'
+make_skill "$l" "x-plugin/skills/uvx-from-only"   'allowed-tools: Bash(uvx --from cairosvg *), Read'
+make_skill "$l" "x-plugin/skills/npx-pkg-only"    'allowed-tools: Bash(npx --package left-pad *), Read'
+make_skill "$l" "x-plugin/skills/bun-version"     'allowed-tools: Bash(bun --version *), Read'
+make_skill "$l" "x-plugin/skills/uv-help"         'allowed-tools: Bash(uv run --help *), Read'
+# Negative controls: the exact print-only grant, and the option-carrying shapes
+# shipped skills grant, each pinned to a command after its options.
+make_skill "$l" "x-plugin/skills/bun-version-exact" 'allowed-tools: Bash(bun --version), Read'
+make_skill "$l" "x-plugin/skills/uv-script"       'allowed-tools: Bash(uv run --quiet --script ${CLAUDE_SKILL_DIR}/scripts/x.py *), Read'
+make_skill "$l" "x-plugin/skills/uv-with-script"  'allowed-tools: Bash(uv run -q --no-project --with numpy==2.5.4 python -I ${CLAUDE_SKILL_DIR}/scripts/x.py *), Read'
+make_skill "$l" "x-plugin/skills/uvx-from-pinned" 'allowed-tools: Bash(uvx --from cairosvg cairosvg *), Read'
+make_skill "$l" "x-plugin/skills/bun-inspect"     'allowed-tools: Bash(bun --inspect-brk test *), Read'
+run_check "$l" --list
+for s in uv-with-arg uv-with-python uv-unknown-opt uv-with-eq uvx-from-only npx-pkg-only bun-version uv-help; do
+  assert "L1 $s is broad_shell_grant" "$(listed "$s" broad_shell_grant)"
+done
+assert "L2 the exact grant and pinned option shapes are not hits" \
+  "$(grep -qE 'bun-version-exact|uv-script|uv-with-script|uvx-from-pinned|bun-inspect' <<<"$OUT" && echo false || echo true)"
+assert "L3 exactly 8 rows" "$(is "$(grep -c . <<<"$OUT")" 8)"
+
 echo ""
 echo "Passed: $pass_count, Failed: $fail_count"
 [ "$fail_count" -eq 0 ]

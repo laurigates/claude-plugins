@@ -582,6 +582,24 @@ assert "P4 generate-image passes --check, ungranted commands included" \
   "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = OK ] && echo true || echo false)"
 
 ##########
+# Q. --check skips runner options before deciding a grant is pinned (#4045):
+#    an option's argument pins nothing and an unknown option fails closed,
+#    a print-only --version included
+##########
+echo "=== Q: runner options ==="
+for g in 'Bash(uv run --with rich *)' 'Bash(uv run --with rich python *)' 'Bash(uv run --frob pytest *)' 'Bash(bun --version *)'; do
+  set_grants "$rnr2" "$g, Read"
+  run "$rnr2" --check --grants-only
+  assert "Q1 $g is ERROR broad_shell_grant" \
+    "$( [ "$RC" = 1 ] && [ "$(hasre 'SEVERITY=ERROR TYPE=broad_shell_grant ')" = true ] && echo true || echo false)"
+done
+for g in 'Bash(uv run --with rich report.py *)' 'Bash(uv run --quiet --script tool.py *)'; do
+  set_grants "$rnr2" "$g, Read"
+  run "$rnr2" --check --grants-only
+  assert "Q2 $g is not a broad grant (control)" "$(lacks 'TYPE=broad_shell_grant')"
+done
+
+##########
 # M. The docstring states what the anchors rest on and the known limits
 #    (#3464 round 4 R3); --help prints it
 ##########
