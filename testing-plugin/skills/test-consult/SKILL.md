@@ -23,7 +23,7 @@ name: test-consult
 | Topic | What it covers |
 |-------|----------------|
 | `coverage` | Analyze gaps, recommend the highest-value tests to write, at the lowest layer that can catch the fault |
-| `strategy` / `pyramid` | Tier distribution against the principles below; ice-cream-cone and hourglass shapes |
+| `strategy` / `pyramid` | Tier distribution against the [Principles to Apply](#principles-to-apply) table; ice-cream-cone and hourglass shapes |
 | `framework` | Testing tools for the stack |
 | `flaky` | Root causes and remediation |
 | `new-feature` | Test design for new functionality, layer by layer |
