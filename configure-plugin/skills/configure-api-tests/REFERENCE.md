@@ -743,6 +743,9 @@ provider PR.
           --pacticipant user-service
           --version "$GITHUB_SHA"
           --environment production
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
 ```
 
 ### Without a broker
