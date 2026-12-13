@@ -146,6 +146,19 @@ jobs:
 
 **File**: `.github/workflows/test.yml`
 
+The pipeline runs the test pyramid in stages, fastest first (Fowler/Vocke,
+*The Practical Test Pyramid*):
+
+| Stage | Runs | When | Fails fast because |
+|---|---|---|---|
+| `unit` | lint, type check, unit tests with coverage | every push and PR | seconds; most faults surface here |
+| `integration` | integration and contract tests, one boundary each | after `unit` passes | needs services; pointless if a unit test is red |
+| `e2e` | the critical user journeys only | push to `main`, merge queue, before deploy | slowest and flakiest; a PR changing a journey can opt in |
+
+Each stage runs only what the stage before it cannot see. A behaviour already
+asserted in `unit` is not asserted again in `e2e`; a failure that only `e2e`
+catches means a lower test is missing.
+
 ```yaml
 name: "Test: Suite"
 
@@ -154,36 +167,90 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6.5.0
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: '22'
           cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run linter
-        run: npm run lint
-
-      - name: Run type check
-        run: npm run typecheck
-
-      - name: Run tests
-        run: npm run test:coverage
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v6.0.2
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit -- --coverage
+      - uses: codecov/codecov-action@v6.0.2
         with:
           files: ./coverage/lcov.info
+          flags: unit
+
+  integration:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run test:integration
+        env:
+          DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+      - run: npm run test:contract
+
+  e2e:
+    needs: integration
+    # Critical journeys only. On a PR, add the `e2e` label to opt in when a
+    # journey's wiring (auth, routing, checkout) changed.
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 ```
+
+Adapt it as follows:
+
+- **Scripts.** The stages map to `test:unit`, `test:integration`,
+  `test:contract` and `test:e2e`, so each tier can also run locally on its
+  own. In Python, use `pytest -m "not integration and not e2e"`,
+  `-m integration` and `-m e2e`.
+- **Services.** Drop the `services:` block when integration tests use
+  Testcontainers or stub servers.
+- **Deploy gate.** A deploy job `needs: e2e`. With a Pact broker, it also runs
+  `can-i-deploy` (`configure-plugin:configure-api-tests`).
+- **Labels.** The opt-in label must exist in the repository. Add a
+  `labeled` type to `pull_request` if adding it should start a run.
 
 ## 5. Claude Auto-Fix Workflow (Optional)
 
