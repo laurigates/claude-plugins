@@ -10,6 +10,8 @@
 #   D. pruned dirs (node_modules, .venv) are not scanned
 #   E. an empty tree is STATUS=WARN SHAPE=none, and every output satisfies the
 #      structured-output contract
+#   F. a Rust tests/ helper with no #[test] is not counted as a test file
+#   G. an unknown flag or a second path is a usage error, exit 2
 #
 # Run: bash testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh
 set -uo pipefail
@@ -94,6 +96,23 @@ check "empty output satisfies the contract" "$(valid "$OUT")"
 echo "=== --json ==="
 J="$(python3 -I "$census" "$tmp/pyr" --json)"
 check "--json parses and carries shape" "$(python3 -c 'import json,sys; print(str(json.loads(sys.argv[1])["shape"]=="pyramid").lower())' "$J")"
+
+# --- F: Rust helpers ---------------------------------------------------------------
+echo "=== F: Rust tests/ helper ==="
+put rs/tests/common.rs $'pub fn setup() {}'
+put rs/tests/api.rs $'mod common;\n#[test]\nfn a() {}\n#[tokio::test]\nasync fn b() {}'
+run "$tmp/rs"
+check "helper is not a test file" "$(has "$OUT" UNIT_FILES=1)"
+check "only real cases are counted" "$(has "$OUT" UNIT_CASES=2)"
+
+# --- G: usage errors ----------------------------------------------------------------
+echo "=== G: usage errors ==="
+python3 -I "$census" "$tmp/pyr" --jsn >/dev/null 2>&1; RC=$?
+check "unknown flag exits 2" "$([ "$RC" -eq 2 ] && echo true || echo false)"
+python3 -I "$census" -h >/dev/null 2>&1; RC=$?
+check "-h is not taken as a path" "$([ "$RC" -eq 2 ] && echo true || echo false)"
+python3 -I "$census" "$tmp/pyr" "$tmp/pr" >/dev/null 2>&1; RC=$?
+check "a second path exits 2" "$([ "$RC" -eq 2 ] && echo true || echo false)"
 
 echo ""
 echo "Passed: $PASS  Failed: $FAIL"

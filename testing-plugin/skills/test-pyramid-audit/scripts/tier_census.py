@@ -126,8 +126,17 @@ def shape(c: dict[str, int]) -> str:
     return "flat"
 
 
+FLAGS = ("--json", "--list-e2e")
+
+
 def main(argv: list[str]) -> int:
-    args = [a for a in argv if not a.startswith("--")]
+    unknown = [a for a in argv if a.startswith("-") and a not in FLAGS]
+    args = [a for a in argv if not a.startswith("-")]
+    if unknown or len(args) > 1:
+        bad = " ".join(unknown + args[1:])
+        print(f"tier_census.py: unexpected argument: {bad}", file=sys.stderr)
+        print("usage: tier_census.py [<dir>] [--json] [--list-e2e]", file=sys.stderr)
+        return 2
     as_json = "--json" in argv
     list_e2e = "--list-e2e" in argv
     root = args[0] if args else "."
@@ -149,6 +158,13 @@ def main(argv: list[str]) -> int:
                 with open(full, encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
             except OSError:
+                continue
+            # tests/common.rs and other shared helpers hold no #[test]
+            if (
+                rel.endswith(".rs")
+                and "#[test]" not in text
+                and "#[tokio::test]" not in text
+            ):
                 continue
             tier = classify(rel, text)
             files[tier] += 1
