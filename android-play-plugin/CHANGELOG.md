@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.1.0...android-play-plugin-v1.2.0) (2026-12-11)
+
+
+### Features
+
+* **android-play-plugin:** codify the Play lifecycle beyond the listing ([#4041](https://github.com/laurigates/claude-plugins/issues/4041)) ([3dd6010](https://github.com/laurigates/claude-plugins/commit/3dd6010e85f8a6c133b221a43c6c2f27e1c9622c))
+
 ## [1.1.0](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.0.0...android-play-plugin-v1.1.0) (2026-12-09)
 
 

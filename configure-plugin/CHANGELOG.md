@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.49.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.48.1...configure-plugin-v1.49.0) (2026-12-12)
+
+
+### Features
+
+* **configure-plugin:** add blueprint format version to the repo baseline ([#4048](https://github.com/laurigates/claude-plugins/issues/4048)) ([150b9db](https://github.com/laurigates/claude-plugins/commit/150b9dbcd6f1937358583a9b0a4e2cc6ecccf94f))
+
 ## [1.48.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.48.0...configure-plugin-v1.48.1) (2026-12-05)
 
 

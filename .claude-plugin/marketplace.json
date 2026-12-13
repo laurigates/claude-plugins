@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.61.0",
+      "version": "2.62.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -71,7 +71,7 @@
       "name": "android-play-plugin",
       "source": "./android-play-plugin",
       "description": "Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -91,7 +91,7 @@
       "name": "api-plugin",
       "source": "./api-plugin",
       "description": "API integration and testing - REST endpoints, client generation",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -102,6 +102,30 @@
         "rest",
         "integration",
         "testing"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "audio-plugin",
+      "source": "./audio-plugin",
+      "description": "Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio",
+      "version": "1.1.0",
+      "author": {
+        "name": "Lauri Gates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "audio",
+        "sound-effects",
+        "sfx",
+        "tts",
+        "voice",
+        "moss",
+        "dia2",
+        "mlx",
+        "apple-silicon",
+        "game-audio"
       ],
       "category": "development"
     },
@@ -264,7 +288,7 @@
       "name": "comfyui-plugin",
       "source": "./comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.14",
+      "version": "1.15.15",
       "author": {
         "name": "Lauri Gates"
       },
@@ -325,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.48.1",
+      "version": "1.49.0",
       "author": {
         "name": "Lauri Gates"
       },

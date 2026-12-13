@@ -38,6 +38,18 @@ Expert knowledge for HTTP API testing with Supertest (TypeScript/JavaScript) and
 > plugin previously shipped a duplicate `api-tests` skill; it was removed in
 > favor of the canonical configure skill.
 
+#### `web-form-replay`
+Replay a server-rendered web form over HTTP by copying the request the browser actually sends, not the one the form's HTML suggests.
+
+**When to use:**
+- Writing or fixing a client, scraper or tool that logs in to or posts to a server-rendered web app
+- A replayed post returns HTTP 200 but nothing is saved
+
+**Covers:**
+- Recording one real submission: body charset, script-added headers (`X-Requested-With`), the fields actually sent
+- Building the body from the live page's fields and keeping the server's answer in the error
+- Checking the side effect instead of the status code
+
 ## Installation
 
 Install this plugin in your Claude Code environment:

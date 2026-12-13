@@ -1,20 +1,21 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
+modified: 2026-12-09
 reviewed: 2026-07-07
 name: comfy-workflow-layout
 description: >-
   Auto-layout a ComfyUI workflow JSON with a layered DAG algorithm. Use when a workflow's nodes overlap, are messy or cramped, or were imported and need tidying before use.
-allowed-tools: Bash(mv *), Read, Grep, Glob
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py *), Bash(mv *), Read, Grep, Glob
 model: haiku
 effort: low
 ---
 
 # ComfyUI workflow auto-layout
 
-`scripts/layout_workflow.py` runs a layered (Sugiyama-style) DAG layout
-over the nodes in a workflow JSON: median layering (each node sits at
-the midpoint between its earliest and latest possible depth, so source
+The bundled script `layout_workflow.py` (in this skill's `scripts/`
+directory) runs a layered (Sugiyama-style) DAG layout over the nodes in
+a workflow JSON:
+median layering (each node sits at the midpoint between its earliest and latest possible depth, so source
 and sink nodes spread across columns instead of piling up at the edges),
 a barycenter sweep within each layer to reduce edge crossings, and a
 group-cohesion post-pass that clusters members of the same authored
@@ -76,10 +77,11 @@ graph.
 
 ## Default invocation (safe A/B)
 
-From the install root, run the script via the venv on the target file:
+From the ComfyUI install root, run the bundled script on the target file
+(stdlib only, so any `python3` works; no venv needed):
 
 ```
-.venv/bin/python scripts/layout_workflow.py user/default/workflows/2026-05/<file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py user/default/workflows/2026-05/<file>.json
 ```
 
 This writes `<file>-laidout.json` next to the original. Open **both** in
@@ -101,7 +103,7 @@ Defaults are `--col-gap 40` (pixels between layers) and `--row-gap 20`
 raise the gaps. If sparse, lower them.
 
 ```
-.venv/bin/python scripts/layout_workflow.py --col-gap 60 --row-gap 30 \
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --col-gap 60 --row-gap 30 \
   user/default/workflows/2026-05/<file>.json
 ```
 
@@ -114,7 +116,7 @@ between-groups gap is fixed at 60×80 (source constants `SUPER_COL_GAP`
 ## Mode flags
 
 ```
-.venv/bin/python scripts/layout_workflow.py --strict-groups <file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --strict-groups <file>.json
 ```
 
 Two-level group-aware layout: each group renders as its own bounded
@@ -123,7 +125,7 @@ separation. Use when the user wants visible group containers more than
 compactness.
 
 ```
-.venv/bin/python scripts/layout_workflow.py --no-cohesion <file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --no-cohesion <file>.json
 ```
 
 Skip the group-cohesion pass — group members may scatter across the
@@ -131,7 +133,7 @@ layer based purely on barycenter. Useful when a workflow has groups
 that fight DAG topology (e.g. one logical "group" spans many depths).
 
 ```
-.venv/bin/python scripts/layout_workflow.py --no-absorb <file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --no-absorb <file>.json
 ```
 
 Don't absorb ungrouped leaf nodes into adjacent groups. Useful when
@@ -139,7 +141,7 @@ the user has deliberately placed nodes outside a group and wants the
 layout to honor that.
 
 ```
-.venv/bin/python scripts/layout_workflow.py --no-groups <file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --no-groups <file>.json
 ```
 
 Skip the group bounding-box recompute. Positions still shift, so the
@@ -158,7 +160,7 @@ Or re-run with `--in-place` to overwrite directly (no A/B copy
 produced):
 
 ```
-.venv/bin/python scripts/layout_workflow.py --in-place \
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --in-place \
   user/default/workflows/2026-05/<file>.json
 ```
 
@@ -176,13 +178,13 @@ same bucket usually follow. Batch with `--in-place`:
 ```
 for f in user/default/workflows/<bucket>/2026-05/*.json; do
   case "$f" in *-laidout.json) continue ;; esac
-  .venv/bin/python scripts/layout_workflow.py --in-place --verify "$f"
+  python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --in-place --verify "$f"
 done
 ```
 
 The `case` skips already-laid-out outputs left over from earlier A/B
-runs. `--verify` aborts on overlap, which is cheap and reasonable for
-batch jobs. **Always run on one workflow first**, eyeball it, then
+runs. `--verify` exits 1 on overlap without writing the file, which is
+cheap and reasonable for batch jobs. **Always run on one workflow first**, eyeball it, then
 batch — unwinding 30 simultaneously-broken layouts is painful.
 
 ## What gets preserved vs rewritten
