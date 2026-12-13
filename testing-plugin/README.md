@@ -20,6 +20,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `test-analyze` | Analyze test results for patterns and improvements |
 | `test-tier-selection` | Decide which tier a change needs (unit / integration / E2E); runs nothing itself |
 | `test-quality-analysis` | Analyze and improve test quality |
+| `test-pyramid-audit` | Measure tier shape (pyramid, cone, hourglass), find behaviour tested at two tiers, name what to push down or delete |
 | `test-strategy-review` | Audit whether a green suite actually tests what you aim for (adversarial + tests-hidden cold read, verified) |
 | `test-tripwire` | A test that fails when an unenforced code assumption breaks — replaces an issue that defers a fix until a list, limit or version changes |
 | `benchmark-controls` | Benchmark control hazards — a fixture step that mutates the control, two timing harnesses that disagree, lock scaling exaggerated by a desktop-hypervisor VM, hyperfine 2.0's renamed export fields |
