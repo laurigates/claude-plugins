@@ -109,8 +109,10 @@ def test_get_user(httpserver):
     assert client.get(42).id == 42
 ```
 
-Set unhandled requests to fail (`onUnhandledRequest: 'error'` in MSW,
-`assert_all_called` in respx, `httpserver.check_assertions()`): a stub that
+Make unhandled requests fail the test: `onUnhandledRequest: 'error'` in MSW;
+`assert_all_mocked=True` in respx (the default, so do not turn it off);
+`httpserver.check_assertions()` after the call in pytest-httpserver, which
+answers an unmatched URL with a 500 and raises only there. A stub that
 silently answers an unexpected URL hides the bug the test exists for.
 
 ### Step 4: Keep the stubs honest
