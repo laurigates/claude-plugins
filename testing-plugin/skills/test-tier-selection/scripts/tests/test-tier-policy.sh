@@ -60,6 +60,9 @@ for line in lines:
         cells = [c.strip() for c in line.strip("|").split("|")]
         if set(cells[0]) <= set("-: "):
             continue
+        if len(cells) != 4:
+            print(f"ISSUE malformed_row\t{line}")
+            continue
         verdicts = []
         for cell in cells[1:4]:
             m = VERDICT.match(cell)
@@ -80,7 +83,7 @@ for change, unit, integ, e2e in rows:
     for v in (unit, integ, e2e):
         if v.startswith("UNPARSED:"):
             print(f"ISSUE unparsed_cell\t{change}\t{v[9:]}")
-if not any(e2e == "Required" and JOURNEY.search(c) for c, _u, _i, e2e in rows):
+if not any(r[3] == "Required" and JOURNEY.search(r[0]) for r in rows):
     print("ISSUE no_journey_row")
 
 if policy != "/dev/null":
@@ -92,6 +95,8 @@ if policy != "/dev/null":
         if w != g:
             print("ISSUE golden_mismatch\t" + " | ".join(g) + "\twant: " + " | ".join(w))
 PY
+  # A parser crash prints nothing on stdout, which would read as "no issues".
+  [ "${PIPESTATUS[0]}" -eq 0 ] || echo "ISSUE parser_failed"
 }
 
 # --- A + B: the shipped skill ----------------------------------------------
@@ -138,6 +143,8 @@ mk '| New feature, logic only | Required | Required | Skip |' logic
 check "logic-only change escalated to integration is flagged" "$(policy_issues "$tmp/logic.md" /dev/null | grep -q '^ISSUE logic_only_escalated' && echo true || echo false)"
 mk '| UI change | Required | Skip | Maybe |' unparsed
 check "unknown verdict is flagged" "$(policy_issues "$tmp/unparsed.md" /dev/null | grep -q '^ISSUE unparsed_cell' && echo true || echo false)"
+mk '| API change | Required | Required |' short
+check "a row with a missing cell is flagged, not a crash" "$(policy_issues "$tmp/short.md" /dev/null | grep -q '^ISSUE malformed_row' && echo true || echo false)"
 mk '| Single function fix | Required | Skip | Skip |' clean
 check "a conforming matrix passes" "$([ -z "$(policy_issues "$tmp/clean.md" /dev/null)" ] && echo true || echo false)"
 
