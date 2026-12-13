@@ -20,6 +20,8 @@
 #      extracted as dispatches (false-positive integrity)
 #   G. an exception entry suppresses a value at one path only
 #   H. .claude/worktrees/ copies are pruned, not scanned (#1492 parity)
+#   J. prose agent mentions (`name` agent, (use name agent)) must resolve;
+#      tool names and bare live agents are not flagged
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -212,6 +214,35 @@ assert "workflow fixture reports exactly 1 unresolvable" "$(contains "$OUT" 'UNR
 assert "workflow fixture names the renamed agent" \
   "$(contains "$OUT" 'FILE=demo-plugin/skills/thing/workflows/thing.workflow.js VALUE=agents-plugin:renamed-reader')"
 assert "workflow fixture checks the two literals, not the computed g.at" "$(contains "$OUT" 'REFS_CHECKED=2')"
+
+# --- TEST J: prose agent mentions must resolve (test pyramid audit) ----------
+# The pre-fix test-consult / test-tier-selection / configure-* lines: prose that
+# routes the reader to an agent ADR-0009 deleted. No subagent_type, so TEST B's
+# extraction never saw them.
+echo "=== TEST J: prose agent mentions resolve; tool names and bare live agents pass ==="
+fx_j="$(mktemp -d)"
+[ -n "$fx_j" ] || { echo "mktemp failed" >&2; exit 1; }
+trap 'cleanup; rm -rf "$fx_i" "$fx_j"' EXIT
+make_agent "$fx_j/agents-plugin/agents/test.md"
+make_agent "$fx_j/agents-plugin/agents/debug.md"
+make_agent "$fx_j/testing-plugin/agents/test-runner.md"
+make_skill "$fx_j/testing-plugin/skills/test-tier-selection/SKILL.md" '**Consult `test-architecture` agent when:**
+**Consult `test-runner` agent when:**
+Use the `Task` tool, or the `Agent` subagent, or `agents-plugin:debug` agent.'
+make_skill "$fx_j/configure-plugin/skills/configure-ux-testing/SKILL.md" '| E2E | Debugging a failing test (use system-debugging agent) |
+| API | Reviewing design (code-review agent) |
+| Cov | Analyzing failures (test-runner agent) |'
+run "$fx_j"
+assert "prose fixture exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
+assert "prose fixture reports UNRESOLVABLE=3" "$(contains "$OUT" 'UNRESOLVABLE=3')"
+for stale in test-architecture system-debugging code-review; do
+  assert "prose fixture names stale mention $stale" "$(contains "$OUT" "TYPE=unresolvable_agent_mention FILE=.* VALUE=$stale")"
+done
+assert "bare live agent in prose is not a WARN" "$(contains "$OUT" 'UNQUALIFIED=0')"
+assert "tool names Task/Agent are not checked" \
+  "$([ "$(contains "$OUT" 'VALUE=Task')" = "false" ] && [ "$(contains "$OUT" 'VALUE=Agent')" = "false" ] && echo true || echo false)"
+run "$fx_j" --strict
+assert "prose fixture still exits 1 under --strict" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 
 # --- Summary -----------------------------------------------------------------
 echo ""

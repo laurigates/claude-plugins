@@ -20,7 +20,7 @@ Check and configure API contract testing infrastructure for validating API contr
 | Setting up Pact consumer/provider contract tests | Writing individual unit tests (`/configure:tests`) |
 | Configuring OpenAPI request/response validation | Validating a single API endpoint manually |
 | Adding JSON Schema or Zod schema testing | Checking general test coverage (`/configure:coverage`) |
-| Detecting breaking API changes in CI | Reviewing API design decisions (code-review agent) |
+| Detecting breaking API changes in CI | Reviewing API design decisions (`agents-plugin:review` agent) |
 | Auditing API testing compliance across a project | Configuring general CI/CD workflows (`/configure:workflows`) |
 
 ## Context
