@@ -28,8 +28,10 @@ proj_dir="."
 manifest=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --project-dir) proj_dir="$2"; shift 2 ;;
-    --manifest) manifest="$2"; shift 2 ;;
+    --project-dir | --manifest)
+      [ $# -ge 2 ] || { echo "contract-mirrors.sh: $1 needs a value" >&2; exit 2; }
+      if [ "$1" = --project-dir ]; then proj_dir="$2"; else manifest="$2"; fi
+      shift 2 ;;
     -h | --help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "contract-mirrors.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -55,9 +57,13 @@ else
   line_no=0
   while IFS= read -r line || [ -n "$line" ]; do
     line_no=$((line_no + 1))
+    line="${line%$'\r'}"
     line="${line%%#*}"
     [ -n "${line//[[:space:]]/}" ] || continue
     IFS=$'\t' read -r local_path remote_repo remote_path remote_ref <<<"$line"
+    # A comment after the last field, or a trailing tab, leaves blanks behind.
+    remote_path="${remote_path%"${remote_path##*[![:space:]]}"}"
+    remote_ref="${remote_ref%"${remote_ref##*[![:space:]]}"}"
     remote_ref="${remote_ref:-main}"
     if [ -z "${local_path:-}" ] || [ -z "${remote_repo:-}" ] || [ -z "${remote_path:-}" ]; then
       add_issue bad_manifest_line "$manifest:$line_no" - "expected <local>\\t<owner/repo>\\t<remote>[\\t<ref>]"

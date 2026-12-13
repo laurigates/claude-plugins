@@ -10,6 +10,8 @@
 #   E. a manifest with no mirrors, or no manifest, is an error, never OK
 #   F. the ref column defaults to main and is passed through when set
 #   G. every output satisfies the structured-output contract
+#   H. CRLF line endings and an inline comment after the last field still match
+#   I. a flag missing its value is a usage error, exit 2
 #
 # Run: bash testing-plugin/skills/contract-fixture-mirror/scripts/tests/test-contract-mirrors.sh
 set -uo pipefail
@@ -117,6 +119,24 @@ check "empty output satisfies the contract" "$(valid "$OUT")"
 run "$p"
 check "absent manifest exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 check "absent manifest is typed" "$(contains "$OUT" 'TYPE=manifest_missing')"
+
+# --- H ---------------------------------------------------------------------------
+echo "=== H: CRLF and inline comments ==="
+p="$tmp/crlf"
+put "$p/tests/fixtures/thread.json" '{"title": "t", "comments": 3}'
+put "$p/tests/fixtures/body.md" '## Content'
+printf 'tests/fixtures/thread.json\tacme/producer\ttests/fixtures/expected.json  # producer\r\ntests/fixtures/body.md\tacme/parser\tfixtures/body.md\tv2 # parser\r\n' >"$p/m.tsv"
+: >"$REMOTE_ROOT/calls.log"
+run "$p" --manifest m.tsv
+check "CRLF manifest exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
+check "CRLF manifest matches both" "$(has "$OUT" MIRRORS_MATCHED=2)"
+check "inline comment leaves no blank in the ref" "$(contains "$(cat "$REMOTE_ROOT/calls.log")" 'body.md?ref=v2$')"
+
+# --- I ---------------------------------------------------------------------------
+echo "=== I: flag without a value ==="
+OUT="$(bash "$script" --manifest 2>&1)"; RC=$?
+check "missing flag value exits 2" "$([ "$RC" -eq 2 ] && echo true || echo false)"
+check "missing flag value is named" "$(contains "$OUT" 'needs a value')"
 
 echo ""
 echo "Passed: $PASS  Failed: $FAIL"
