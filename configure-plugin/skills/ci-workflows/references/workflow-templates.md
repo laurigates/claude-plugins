@@ -167,6 +167,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # labeled: adding the e2e label to an open PR starts a run
+    types: [opened, synchronize, reopened, labeled]
   merge_group:
 
 concurrency:
@@ -249,8 +251,9 @@ Adapt it as follows:
   Testcontainers or stub servers.
 - **Deploy gate.** A deploy job `needs: e2e`. With a Pact broker, it also runs
   `can-i-deploy` (`configure-plugin:configure-api-tests`).
-- **Labels.** The opt-in label must exist in the repository. Add a
-  `labeled` type to `pull_request` if adding it should start a run.
+- **Labels.** The opt-in label must exist in the repository. The `labeled`
+  type makes adding it start a run; it also reruns the suite for any other
+  label, so drop it where labels change often and push to start e2e instead.
 
 ## 5. Claude Auto-Fix Workflow (Optional)
 
