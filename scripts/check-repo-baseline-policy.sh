@@ -26,6 +26,11 @@
 #      mcpServers entry: a `"<server>": {` key, or a git+ line naming a policy
 #      server's package or PAL's pre-rename `pal-mcp-server` (#3321, #3826).
 #      Prose and manual-start lines stay allowed.
+#   7. When the policy has a `blueprint` block: `blueprint.formatVersion` is
+#      X.Y.Z and equals the `target="X.Y.Z"` in
+#      blueprint-plugin/skills/blueprint-upgrade/SKILL.md, and
+#      `blueprint.manifest` is set. The reconciler flags repos below
+#      formatVersion, so a stale value hides drift or invents it.
 #
 # Emits the structured KEY=value / STATUS= convention
 # (.claude/rules/structured-script-output.md).
@@ -87,6 +92,8 @@ policy_plugin_count=0
 lsp_count=0
 docs_scanned=0
 doc_refs=0
+blueprint_format=""
+upgrade_rel="blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 mcp_docs_scanned=0
 
 if [ "$jq_available" = false ]; then
@@ -223,6 +230,25 @@ else
   fi
 fi
 
+# Check 7: the blueprint format version the reconciler enforces equals the
+# upgrade skill's target, the only other place it is written.
+if [ "$jq_available" = true ] && [ -f "$policy" ] && jq -e 'type == "object" and has("blueprint")' "$policy" >/dev/null 2>&1; then
+  blueprint_format="$(jq -r '.blueprint.formatVersion // empty' "$policy")"
+  blueprint_manifest="$(jq -r '.blueprint.manifest // empty' "$policy")"
+  [ -n "$blueprint_manifest" ] || add_issue ERROR blueprint_manifest_missing "$policy_rel blueprint.manifest is empty or missing"
+  if ! [[ "$blueprint_format" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    add_issue ERROR blueprint_format_invalid "$policy_rel blueprint.formatVersion '$blueprint_format' is not X.Y.Z"
+  elif [ ! -f "$proj_dir/$upgrade_rel" ]; then
+    add_issue ERROR blueprint_upgrade_missing "$upgrade_rel not found; cannot confirm blueprint.formatVersion"
+  else
+    upgrade_target="$(sed -nE 's/^target="([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$proj_dir/$upgrade_rel" | head -n1)"
+    if [ "$upgrade_target" != "$blueprint_format" ]; then
+      add_issue ERROR blueprint_format_mismatch \
+        "$policy_rel blueprint.formatVersion is '$blueprint_format' but $upgrade_rel targets '${upgrade_target:-none}'"
+    fi
+  fi
+fi
+
 # --- Status -------------------------------------------------------------------
 overall_status="OK"
 exit_severity=0
@@ -247,6 +273,7 @@ echo "LSP_PLUGINS=$lsp_count"
 echo "DOCS_SCANNED=$docs_scanned"
 echo "DOC_OFFICIAL_REFS=$doc_refs"
 echo "MCP_DOCS_SCANNED=$mcp_docs_scanned"
+echo "BLUEPRINT_FORMAT_VERSION=$blueprint_format"
 echo "STATUS=$overall_status"
 if [ "$overall_status" != "OK" ]; then
   # REASON= is the first finding at the reported severity as `<TYPE>: <MSG>`,

@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 55 plugins and 380+ skills. Start here.
+Navigation guide for 56 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -25,7 +25,7 @@ Install these first. They configure the environment other plugins rely on.
 | health-plugin | 7 | Diagnose config issues, audit plugin selection |
 | hooks-plugin | 4 | Enforce best practices via lifecycle hooks |
 | configure-plugin | 49 | Infrastructure standards (CI, linting, testing, Docker, repo onboarding) |
-| agent-patterns-plugin | 26 | Agent orchestration, MCP management, delegation |
+| agent-patterns-plugin | 27 | Agent orchestration, MCP management, delegation |
 
 ### Tier 1 - Core Workflow
 
@@ -208,6 +208,7 @@ Install based on your project's tech stack and domain.
 | evaluate-plugin | Behavioral skill evaluation, benchmarking, and quality improvement |
 | feedback-plugin | Capturing session skill feedback as GitHub issues |
 | tools-plugin | fd, rg, jq, shell, ImageMagick, d2 utilities |
+| audio-plugin | Generating SFX or wordless voice with local open models, or evaluating a TTS model on Apple Silicon with mlx-audio |
 | video-plugin | Preparing a chaptered video for YouTube (chapter lines, music, thumbnail) or adding a timeline bar, title card, beat glow or karaoke lyrics |
 | taskwarrior-plugin | Multi-agent coordination via taskwarrior — parallel-safe queries, urgency scoring, optional GitHub issue/PR linkage |
 | workflow-orchestration-plugin | Preflight checks, checkpoint refactoring, sequential-wave agent dispatch, Workflow run recovery and budgeting |

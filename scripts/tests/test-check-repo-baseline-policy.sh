@@ -18,6 +18,7 @@ check="$script_dir/check-repo-baseline-policy.sh"
 contract="$script_dir/check-structured-output-contract.sh"
 real_policy="$repo_root/configure-plugin/policy/repo-baseline.json"
 real_marketplace="$repo_root/.claude-plugin/marketplace.json"
+real_upgrade="$repo_root/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 
 pass=0
 fail=0
@@ -46,10 +47,13 @@ tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
 
 # make_fixture <dir> <policy-json> [<skill-doc-text>]
-# Writes the real marketplace, the given policy and one skill doc.
+# Writes the real marketplace, the real blueprint-upgrade skill, the given
+# policy and one skill doc.
 make_fixture() {
-  mkdir -p "$1/.claude-plugin" "$1/configure-plugin/policy" "$1/configure-plugin/skills/demo/references"
+  mkdir -p "$1/.claude-plugin" "$1/configure-plugin/policy" "$1/configure-plugin/skills/demo/references" \
+    "$1/blueprint-plugin/skills/blueprint-upgrade"
   cp "$real_marketplace" "$1/.claude-plugin/marketplace.json"
+  cp "$real_upgrade" "$1/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
   printf '%s\n' "$2" > "$1/configure-plugin/policy/repo-baseline.json"
   printf '%s\n' "${3:-Enable \`typescript-lsp@claude-plugins-official\` for TypeScript.}" \
     > "$1/configure-plugin/skills/demo/references/notes.md"
@@ -181,7 +185,8 @@ printf '%s\n' '"my-local-server": {' 'bunx -y @upstash/context7-mcp  # manual st
   > "$l3/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
 out_l3="$(bash "$check" --project-dir "$l3")"
 assert_has "a placeholder server, a manual start line and a prose mention pass" "$out_l3" "^STATUS=OK$"
-assert_has "the outside-configure-plugin skill doc is counted" "$out_l3" "^MCP_DOCS_SCANNED=1$"
+# 2: the planted doc plus the blueprint-upgrade SKILL.md every fixture carries.
+assert_has "the outside-configure-plugin skill doc is counted" "$out_l3" "^MCP_DOCS_SCANNED=2$"
 
 # --- TEST M: the policy's pal entry injects provider keys through fnox (#3797)
 # A `${VAR}` env value expands only a variable Claude Code itself exports; a
@@ -197,6 +202,33 @@ assert_has "the policy's pal falls back to a plain launch without fnox" "$pal_la
 # Check 6 must still find pal's package inside the shell-wrapped args: the git+
 # registration in TEST L2 is flagged only if it does.
 assert_has "check 6 still flags a git+ palaver-mcp-server registration under the wrapped policy" "$out_l2" "registers palaver-mcp-server from a git+ source"
+
+# --- TEST N: blueprint.formatVersion tracks the upgrade skill's target ---------
+# The gitops reconciler reports repos whose manifest format_version is below
+# this value; a value behind the skill hides drift, one ahead invents it.
+assert_has "real policy reports the blueprint format version" "$out_a" "^BLUEPRINT_FORMAT_VERSION=[0-9]*\.[0-9]*\.[0-9]*$"
+n="$tmp_root/n"
+make_fixture "$n" "$(policy_with '.blueprint.formatVersion = "3.4.0"')"
+out_n="$(bash "$check" --project-dir "$n")"
+assert_has "a formatVersion behind the upgrade skill flagged blueprint_format_mismatch" "$out_n" "TYPE=blueprint_format_mismatch MSG=.*'3.4.0'"
+assert_strict_fails "a stale formatVersion fails --strict" "$n"
+n2="$tmp_root/n2"
+make_fixture "$n2" "$(policy_with '.blueprint.formatVersion = "3.5"')"
+out_n2="$(bash "$check" --project-dir "$n2")"
+assert_has "a formatVersion that is not X.Y.Z flagged blueprint_format_invalid" "$out_n2" "TYPE=blueprint_format_invalid"
+n3="$tmp_root/n3"
+make_fixture "$n3" "$(policy_with '.')"
+rm "$n3/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+out_n3="$(bash "$check" --project-dir "$n3")"
+assert_has "a missing upgrade skill flagged blueprint_upgrade_missing" "$out_n3" "TYPE=blueprint_upgrade_missing"
+n4="$tmp_root/n4"
+make_fixture "$n4" "$(policy_with 'del(.blueprint)')"
+out_n4="$(bash "$check" --project-dir "$n4")"
+assert_has "a policy without a blueprint block passes" "$out_n4" "^STATUS=OK$"
+n5="$tmp_root/n5"
+make_fixture "$n5" "$(policy_with 'del(.blueprint.manifest)')"
+out_n5="$(bash "$check" --project-dir "$n5")"
+assert_has "a blueprint block without manifest flagged blueprint_manifest_missing" "$out_n5" "TYPE=blueprint_manifest_missing"
 
 echo ""
 echo "RESULTS: $pass passed, $fail failed"

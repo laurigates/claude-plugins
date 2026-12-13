@@ -29,5 +29,3 @@ tools-plugin/skills/rg-code-search/SKILL.md	skills/name/SKILL.md
 # decision (port the scripts or reword the skills); listed so the guard lands.
 comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_check.py
 comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_probe.py
-comfyui-plugin/skills/comfy-metadata/SKILL.md	scripts/layout_workflow.py
-comfyui-plugin/skills/comfy-workflow-layout/SKILL.md	scripts/layout_workflow.py
