@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.4](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.3...documentation-plugin-v1.16.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **documentation-plugin:** scrub redirect targets in the public-repo leak gate ([#4044](https://github.com/laurigates/claude-plugins/issues/4044)) ([a09fdf0](https://github.com/laurigates/claude-plugins/commit/a09fdf0180a18133106cc90faf2a29227cc837c0))
+
 ## [1.16.3](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.2...documentation-plugin-v1.16.3) (2026-12-05)
 
 
