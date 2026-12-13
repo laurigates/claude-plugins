@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-13
 reviewed: 2025-12-16
 description: "API contract testing: Pact, OpenAPI validation, JSON Schema/Zod. Use when adding consumer/provider contract tests or detecting breaking API changes in CI."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), AskUserQuestion, TodoWrite
@@ -48,6 +48,7 @@ Parse from command arguments:
 | Pact | Microservices, multiple consumers, breaking change detection |
 | OpenAPI | API-first development, documentation-driven testing |
 | Schema | Simple validation, GraphQL APIs, single service |
+| Fixture mirror | Two or three repos you own sharing one payload, no broker: `testing-plugin:contract-fixture-mirror` |
 
 ## Execution
 
@@ -147,6 +148,12 @@ Create `.github/workflows/api-tests.yml` with jobs for:
 - OpenAPI spec validation
 - Breaking change detection on PRs
 
+When consumer and provider live in different repositories, split the pipeline
+instead: the consumer publishes its pact with version and branch, the provider
+verifies with consumer version selectors and provider states, and each deploy
+job runs `can-i-deploy` then `record-deployment`. Templates are in
+[REFERENCE.md](REFERENCE.md) § Cross-Repository Consumer-Driven Contracts.
+
 Add npm/bun scripts to `package.json` for local testing. Use workflow templates from [REFERENCE.md](REFERENCE.md).
 
 ### Step 6: Update standards tracking
@@ -219,6 +226,7 @@ For detailed templates and code examples, see [REFERENCE.md](REFERENCE.md).
 - `/configure:tests` - Unit testing configuration
 - `/configure:integration-tests` - Integration testing
 - `/configure:all` - Run all compliance checks
+- `testing-plugin:contract-fixture-mirror` - Broker-free cross-repo fixture contracts
 - **Pact documentation**: https://docs.pact.io
 - **OpenAPI specification**: https://swagger.io/specification
 - **Zod documentation**: https://zod.dev

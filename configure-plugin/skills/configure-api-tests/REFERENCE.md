@@ -637,29 +637,120 @@ jobs:
             bunx oasdiff breaking openapi-main.yaml openapi.yaml --fail-on ERR
           fi
 
-  # Optional: Publish to Pact Broker
+  # Same-repo consumer and provider only. When they live in different
+  # repositories, publish and verify through a broker instead: see
+  # "Cross-Repository Consumer-Driven Contracts".
+```
+
+## Cross-Repository Consumer-Driven Contracts
+
+The template in "CI/CD Workflow Template" runs consumer and provider in one
+repository. In a consumer-driven contract the two usually live apart, and the
+broker is how the pact crosses the boundary. Each side runs its own pipeline:
+
+| Stage | Repo | Command | Gate |
+|---|---|---|---|
+| Consumer tests write the pact | consumer | the consumer contract test script | PR |
+| Publish with version and branch | consumer | `pact-broker publish pacts --consumer-app-version "$GITHUB_SHA" --branch "$GITHUB_REF_NAME"` | every build |
+| Verify the pacts the provider must honour | provider | provider test with consumer version selectors | PR + broker webhook |
+| Ask before deploying | both | `pact-broker can-i-deploy --pacticipant <name> --version "$GITHUB_SHA" --to-environment production` | deploy job |
+| Record what shipped | both | `pact-broker record-deployment --pacticipant <name> --version "$GITHUB_SHA" --environment production` | after deploy |
+
+The broker URL and token come from `PACT_BROKER_BASE_URL` and
+`PACT_BROKER_TOKEN`; the CLI reads both from the environment. Install it with
+`gem install pact_broker-client`, or use the `pactfoundation/pact-cli` image or
+the standalone binary.
+
+### Consumer side
+
+```yaml
   publish-pacts:
     runs-on: ubuntu-latest
-    needs: [consumer-tests, provider-tests]
-    if: github.ref == 'refs/heads/main'
+    needs: consumer-tests
     steps:
-      - uses: actions/checkout@v6.1.0
-
-      - name: Download pacts
-        uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7
         with:
           name: pacts
           path: pacts/
-
-      - name: Publish to Pact Broker
-        run: |
-          curl -X PUT \
-            -H "Content-Type: application/json" \
-            -d @pacts/frontend-app-user-service.json \
-            "${{ secrets.PACT_BROKER_URL }}/pacts/provider/user-service/consumer/frontend-app/version/${{ github.sha }}"
+      - run: gem install --no-document pact_broker-client
+      - name: Publish pacts
+        run: >
+          pact-broker publish pacts
+          --consumer-app-version "$GITHUB_SHA"
+          --branch "$GITHUB_REF_NAME"
         env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
 ```
+
+Publish from every branch, not only `main`: `--branch` lets the provider verify
+a feature branch's pact before it merges.
+
+### Provider side
+
+Verify against selectors, not a fixed pact file, so the provider checks every
+consumer version that is deployed or on its main branch:
+
+```typescript
+// tests/contract/provider/verify.test.ts
+import { Verifier } from '@pact-foundation/pact';
+
+await new Verifier({
+  providerBaseUrl: 'http://localhost:3000',
+  provider: 'user-service',
+  pactBrokerUrl: process.env.PACT_BROKER_BASE_URL,
+  pactBrokerToken: process.env.PACT_BROKER_TOKEN,
+  providerVersion: process.env.GITHUB_SHA,
+  providerVersionBranch: process.env.GITHUB_REF_NAME,
+  publishVerificationResult: process.env.CI === 'true',
+  consumerVersionSelectors: [
+    { mainBranch: true },
+    { deployedOrReleased: true },
+  ],
+  stateHandlers: {
+    'user 42 exists': async () => seedUser({ id: 42 }),
+  },
+}).verifyProvider();
+```
+
+Each `given(...)` in a consumer test names a provider state; the provider's
+`stateHandlers` set up the data for it. A state the provider does not
+implement fails verification, which is the point.
+
+Configure a broker webhook on "contract requiring verification published" that
+triggers the provider's verification workflow (`workflow_dispatch` or
+`repository_dispatch`), so a consumer change is verified without waiting for a
+provider PR.
+
+### Deploy gate
+
+```yaml
+      - run: gem install --no-document pact_broker-client
+      - name: Can I deploy?
+        run: >
+          pact-broker can-i-deploy
+          --pacticipant user-service
+          --version "$GITHUB_SHA"
+          --to-environment production
+          --retry-while-unknown 6 --retry-interval 10
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+      # ... deploy ...
+      - name: Record deployment
+        run: >
+          pact-broker record-deployment
+          --pacticipant user-service
+          --version "$GITHUB_SHA"
+          --environment production
+```
+
+### Without a broker
+
+Two or three repositories you own, exchanging one payload, can skip the
+broker: each keeps the payload as a fixture and one repo checks that the
+copies are byte-identical. That is `testing-plugin:contract-fixture-mirror`.
+Move to a broker when consumers multiply or teams deploy independently.
 
 ## Package.json Scripts
 
