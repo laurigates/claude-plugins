@@ -723,7 +723,7 @@
       "name": "kubernetes-plugin",
       "source": "./kubernetes-plugin",
       "description": "Kubernetes and Helm operations - deployments, charts, releases",
-      "version": "1.10.4",
+      "version": "1.10.5",
       "author": {
         "name": "Lauri Gates"
       },
