@@ -25,6 +25,7 @@ STATUS=WARN for cone, hourglass, an e2e share above 20%, or no test file
 found (SHAPE=none). STATUS=OK otherwise. Exit 0 in every case: the shape is
 a finding, not a failure.
 """
+
 from __future__ import annotations
 
 import json
@@ -32,9 +33,23 @@ import os
 import re
 import sys
 
-PRUNE = {".git", "node_modules", ".venv", "venv", "vendor", "target", "dist",
-         "build", ".tox", ".mypy_cache", ".pytest_cache", "__pycache__",
-         "coverage", ".next", ".claude"}
+PRUNE = {
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "vendor",
+    "target",
+    "dist",
+    "build",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    "__pycache__",
+    "coverage",
+    ".next",
+    ".claude",
+}
 
 TEST_FILE = re.compile(
     r"(^test_.+\.py$|.+_test\.py$|.+\.(test|spec|cy)\.[cm]?[jt]sx?$|.+_test\.go$"
@@ -46,23 +61,32 @@ E2E_SEG = re.compile(r"(^|/)(e2e|end-to-end|end2end|acceptance|journeys)(/|$)", 
 E2E_NAME = re.compile(r"\.e2e\.|[-_]e2e[-_.]", re.I)
 # A browser *test runner* import marks E2E. A browser *library* import
 # (Python `from playwright`, selenium) is an adapter's narrow integration test.
-E2E_IMPORT = re.compile(r"@playwright/test|from ['\"]cypress|cy\.visit\(|webdriverio", re.I)
+E2E_IMPORT = re.compile(
+    r"@playwright/test|from ['\"]cypress|cy\.visit\(|webdriverio", re.I
+)
 CONTRACT_SEG = re.compile(r"(^|/)(contracts?|pacts?)(/|$)", re.I)
-CONTRACT_IMPORT = re.compile(r"@pact-foundation|from pact\b|import pact\b|pact_python|au\.com\.dius\.pact", re.I)
+CONTRACT_IMPORT = re.compile(
+    r"@pact-foundation|from pact\b|import pact\b|pact_python|au\.com\.dius\.pact", re.I
+)
 INTEG_SEG = re.compile(r"(^|/)(integration|integ|it)(/|$)", re.I)
 INTEG_NAME = re.compile(r"\.(integration|int)\.|[-_]integration[-_.]", re.I)
-INTEG_MARK = re.compile(r"pytest\.mark\.integration|testcontainers|@Testcontainers"
-                        r"|^\s*from playwright|^\s*import selenium|^\s*from selenium", re.I | re.M)
+INTEG_MARK = re.compile(
+    r"pytest\.mark\.integration|testcontainers|@Testcontainers"
+    r"|^\s*from playwright|^\s*import selenium|^\s*from selenium",
+    re.I | re.M,
+)
 
 CASE_PATTERNS = [
-    re.compile(r"^\s*(async\s+)?def\s+test_\w*\s*\(", re.M),          # pytest
-    re.compile(r"^\s*(it|test)(\.(only|skip|each\([^)]*\)))?\s*\(", re.M),  # jest/vitest/mocha/playwright
-    re.compile(r"^\s*func\s+Test\w*\s*\(", re.M),                     # go
-    re.compile(r"#\[(tokio::)?test\]", re.M),                         # rust
-    re.compile(r"^\s*@test\s+", re.M),                                # bats
-    re.compile(r"^\s*@Test\b", re.M),                                 # junit
+    re.compile(r"^\s*(async\s+)?def\s+test_\w*\s*\(", re.M),  # pytest
+    re.compile(
+        r"^\s*(it|test)(\.(only|skip|each\([^)]*\)))?\s*\(", re.M
+    ),  # jest/vitest/mocha/playwright
+    re.compile(r"^\s*func\s+Test\w*\s*\(", re.M),  # go
+    re.compile(r"#\[(tokio::)?test\]", re.M),  # rust
+    re.compile(r"^\s*@test\s+", re.M),  # bats
+    re.compile(r"^\s*@Test\b", re.M),  # junit
 ]
-SH_ASSERT = re.compile(r"^\s*assert\w*\s", re.M)                       # shell test scripts
+SH_ASSERT = re.compile(r"^\s*assert\w*\s", re.M)  # shell test scripts
 
 TIERS = ("unit", "integration", "contract", "e2e")
 
@@ -134,14 +158,24 @@ def main(argv: list[str]) -> int:
 
     total = sum(cases.values())
     if total == 0:
-        result = {"status": "WARN", "shape": "none", "files": files, "cases": cases,
-                  "e2e_share_pct": 0}
+        result = {
+            "status": "WARN",
+            "shape": "none",
+            "files": files,
+            "cases": cases,
+            "e2e_share_pct": 0,
+        }
     else:
         sh = shape(cases)
         e2e_pct = round(100 * cases["e2e"] / total)
         status = "WARN" if sh in ("cone", "hourglass") or e2e_pct > 20 else "OK"
-        result = {"status": status, "shape": sh, "files": files, "cases": cases,
-                  "e2e_share_pct": e2e_pct}
+        result = {
+            "status": status,
+            "shape": sh,
+            "files": files,
+            "cases": cases,
+            "e2e_share_pct": e2e_pct,
+        }
     if list_e2e:
         result["e2e_files"] = e2e_files
 
