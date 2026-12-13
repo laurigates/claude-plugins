@@ -32,7 +32,7 @@
   "hooks-plugin": "2.23.6",
   "kernel-plugin": "1.2.0",
   "kitty-plugin": "2.0.2",
-  "kubernetes-plugin": "1.10.4",
+  "kubernetes-plugin": "1.10.5",
   "langchain-plugin": "1.5.11",
   "linux-plugin": "1.2.0",
   "macos-plugin": "2.0.4",

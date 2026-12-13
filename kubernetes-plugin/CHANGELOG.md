@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.5](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.4...kubernetes-plugin-v1.10.5) (2026-12-13)
+
+
+### Documentation
+
+* **kubernetes-plugin:** add StatefulSet in-place source migration reference ([#4038](https://github.com/laurigates/claude-plugins/issues/4038)) ([dcecf0a](https://github.com/laurigates/claude-plugins/commit/dcecf0ae7c29f58239547f04efd03a32a4df66d3))
+
 ## [1.10.4](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.3...kubernetes-plugin-v1.10.4) (2026-11-16)
 
 
