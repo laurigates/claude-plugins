@@ -361,9 +361,11 @@ echo "PRE_COMMIT_GITLEAKS=${precommit_gitleaks}"
 # first; only when none exists does one `gh repo view` ask GitHub whether a
 # policy applies, so a repo with its own file pays no network call (#3989).
 #
-# SECURITY_POLICY_SOURCE=repo|owner-default|none|unknown. `unknown` (no remote,
-# non-GitHub remote, no gh, opt-out, API failure) keeps the missing-policy WARN:
-# the probe can only remove a false positive, never hide a real gap.
+# SECURITY_POLICY_SOURCE=repo|owner-default|none|unknown. `none` covers a
+# GitHub answer of no policy and a repo with no GitHub remote (no owner default
+# can apply). `unknown` (no gh, opt-out, API failure) keeps the WARN and says the
+# owner default was not checked: the probe can only remove a false positive,
+# never hide a real gap.
 # CONFIGURE_SECURITY_NO_GHAS_PROBE or CONFIGURE_SECURITY_NO_POLICY_PROBE skips it.
 security_policy="false"
 security_policy_source="none"
