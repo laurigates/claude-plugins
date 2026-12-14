@@ -337,7 +337,8 @@ nested_in_linked() {
 # to commit (issue #3436). Sets IGNORE_NOTE when check-ignore says "not ignored"
 # (exit 1); an error (128) or an unreadable exclude path says nothing, so the
 # hook never warns on uncertainty. The exclude file comes from --git-path, so a
-# linked worktree or a non-`.git` layout still names the shared one.
+# linked worktree or a non-`.git` layout still names the shared one. The printed
+# command creates info/ first, since a clone can lack it (issue #4059).
 IGNORE_NOTE=""
 ignore_note() {
     local rc=0 exclude
@@ -346,7 +347,7 @@ ignore_note() {
     exclude=$(git -C "$ROOT" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null || echo "")
     [ -n "$exclude" ] || return 0
     IGNORE_NOTE="$ALLOWED/ is not git-ignored in $ROOT, so a worktree there shows up as an untracked directory in that checkout, and an untracked-files check (git status, a Stop hook) reports it as work to commit. Exclude it locally:
-  echo '.claude/worktrees/' >> '$exclude'
+  mkdir -p '${exclude%/*}' && echo '.claude/worktrees/' >> '$exclude'
 or add .claude/worktrees/ to the repo's .gitignore (configure-plugin:configure-gitignore manages that block)."
 }
 
