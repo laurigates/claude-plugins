@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.28.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.4...testing-plugin-v3.28.0) (2026-12-14)
+
+
+### Features
+
+* **configure-plugin:** stage the canonical test workflow by pyramid tier ([#4066](https://github.com/laurigates/claude-plugins/issues/4066)) ([765e5cd](https://github.com/laurigates/claude-plugins/commit/765e5cda39e32935abadde40e2a36b3b427a7576))
+* **testing-plugin:** add service-test-doubles skill ([#4065](https://github.com/laurigates/claude-plugins/issues/4065)) ([af15483](https://github.com/laurigates/claude-plugins/commit/af1548387f929b3b1d37a8b8ad61f0eb94c628c9))
+
+
+### Bug Fixes
+
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [3.27.4](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.27.3...testing-plugin-v3.27.4) (2026-12-08)
 
 
