@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Verify every `subagent_type` named in a skill body, and every quoted
-# `agentType:` literal in a bundled `*.workflow.js`, resolves to an agent that
+# Verify every `subagent_type` named in a skill body, every quoted
+# `agentType:` literal in a bundled `*.workflow.js`, and every prose agent
+# mention (`` `name` agent ``, ``(use name agent)``) resolves to an agent that
 # actually exists.
 #
 # Background: a skill that instructs Claude to dispatch
@@ -24,6 +25,13 @@
 #   - built-ins       — `general-purpose`, `Explore`, `fork` (BUILTIN_SUBAGENT_TYPES).
 #                       `fork` inherits the parent conversation (on by default
 #                       since Claude Code 2.1.232).
+#   - prose mentions  — not dispatches, so a bare name a plugin provides is
+#                       fine (no WARN). A name nothing provides is an ERROR
+#                       (TYPE=unresolvable_agent_mention): test-consult,
+#                       test-tier-selection and four configure-* skills routed
+#                       readers to `test-architecture` / `system-debugging` /
+#                       `code-review` for a year after ADR-0009 deleted them.
+#                       Tool names (`Task`, `Agent`) are skipped.
 #
 # Usage:
 #   bash scripts/check-subagent-types.sh [--project-dir <path>] [--strict]
@@ -50,7 +58,16 @@ SUBAGENT_TYPE_EXCEPTIONS=(
   # Generic placeholder in a doc showing how to reference *your own* custom
   # agent defined under .claude/agents/ — no repo agent is intended.
   "agent-patterns-plugin/skills/custom-agent-definitions/REFERENCE.md|security-auditor"
+  # OpenCode's own built-in `build` agent, described in prose.
+  "agent-patterns-plugin/skills/multi-model-delegation/references/opencode-cli.md|build"
 )
+
+# Prose agent mentions: "`name` agent" and "(use name agent)".
+# shellcheck disable=SC2016  # the backticks are literal
+PROSE_AGENT_PATTERN='`[A-Za-z][A-Za-z0-9_:.-]*`[[:space:]]+(sub-?)?[Aa]gent\b|\((use (the )?)?[a-z][a-z0-9:-]* agent\)'
+
+# Tool names that read like agents in prose ("the `Task` subagent").
+PROSE_TOOL_NAMES=(Task Agent)
 # Test seam: extend the exception list without editing the script.
 # shellcheck disable=SC2206  # intentional word-split of the test-seam env var
 SUBAGENT_TYPE_EXCEPTIONS+=(${CHECK_SUBAGENT_TYPE_EXCEPTIONS:-})
@@ -134,12 +151,21 @@ files_scanned=0
 error_lines=()
 warn_lines=()
 
-# check_value <rel_path> <value> — classify one named agent type.
+# check_value <rel_path> <value> [prose] — classify one named agent type.
 check_value() {
-  local rel_path="$1" value="$2"
+  local rel_path="$1" value="$2" mode="${3:-dispatch}" tool
+  if [ "$mode" = prose ]; then
+    for tool in "${PROSE_TOOL_NAMES[@]}"; do [ "$value" = "$tool" ] && return 0; done
+  fi
   refs=$((refs + 1))
   is_exception "$rel_path" "$value" && return 0
   [ -n "${QUALIFIED_AGENTS[$value]:-}" ] && return 0
+  if [ "$mode" = prose ]; then
+    [ -n "${BARE_AGENTS[$value]:-}" ] && return 0
+    errors=$((errors + 1))
+    error_lines+=("  - SEVERITY=ERROR TYPE=unresolvable_agent_mention FILE=$rel_path VALUE=$value MSG=prose names an agent no plugin provides")
+    return 0
+  fi
   if [ -n "${BARE_AGENTS[$value]:-}" ]; then
     warns=$((warns + 1))
     warn_lines+=("  - SEVERITY=WARN TYPE=unqualified_subagent_type FILE=$rel_path VALUE=$value FIX=${BARE_AGENTS[$value]}:$value")
@@ -182,6 +208,18 @@ for skill_file in ${skill_files[@]+"${skill_files[@]}"}; do
     [ -n "$value" ] || continue
     check_value "$rel_path" "$value"
   done < <(grep -oE "agentType['\"]?[[:space:]]*:[[:space:]]*['\"][A-Za-z][A-Za-z0-9_:.-]*" "$skill_file" 2>/dev/null || true)
+
+  # Prose that routes the reader to an agent: "`name` agent" / "`name` subagent",
+  # and the unquoted "(name agent)" / "(use name agent)" table-cell form.
+  while IFS= read -r match; do
+    [ -n "$match" ] || continue
+    case "$match" in
+      \`*) value="${match#\`}"; value="${value%%\`*}" ;;
+      *) value="${match#(}"; value="${value#use }"; value="${value#the }"; value="${value%% *}" ;;
+    esac
+    [ -n "$value" ] || continue
+    check_value "$rel_path" "$value" prose
+  done < <(grep -oE "$PROSE_AGENT_PATTERN" "$skill_file" 2>/dev/null || true)
 done
 
 echo "FILES_SCANNED=$files_scanned"
@@ -222,7 +260,7 @@ echo "=== END SUBAGENT TYPE RESOLUTION ==="
 
 if [ $errors -gt 0 ]; then
   echo "" >&2
-  echo "Found $errors unresolvable subagent_type value(s) in skill bodies." >&2
+  echo "Found $errors unresolvable agent reference(s) in skill bodies." >&2
   echo "Every dispatch a skill instructs must name an agent that exists — use the" >&2
   echo "plugin-qualified 'plugin:agent' form (e.g. agents-plugin:review). A stale" >&2
   echo "name fails at dispatch with \"Agent type not found\" and no lint sees it." >&2

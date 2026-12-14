@@ -15,7 +15,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `test-focus` | One test file, fail-fast — headed/debug and serial single-worker modes |
 | `test-full` | Every tier in pyramid order — unit, integration, E2E; coverage optional |
 | `test-setup` | Configure testing infrastructure with CI/CD integration |
-| `test-consult` | Consult test-architecture agent for testing strategy |
+| `test-consult` | Test-strategy advice: pyramid balance, layer choice, doubles, flaky tests |
 | `test-report` | Cached results from the last run — pass/fail, coverage, history, flaky tests — no re-run |
 | `test-analyze` | Analyze test results for patterns and improvements |
 | `test-tier-selection` | Decide which tier a change needs (unit / integration / E2E); runs nothing itself |
@@ -37,7 +37,6 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | Agent | Description |
 |-------|-------------|
 | `test-runner` | Test execution, failure analysis, concise reporting |
-| `test-architecture` | Test strategies, coverage analysis, framework selection |
 
 ## Tiered Test Execution
 
@@ -88,7 +87,7 @@ Runs complete test suite with coverage reporting.
 /test:consult new-feature
 ```
 
-Gets recommendations from test-architecture agent for testing a new feature.
+Gets a layer-by-layer test design for a new feature.
 
 ### Setup Testing Infrastructure
 

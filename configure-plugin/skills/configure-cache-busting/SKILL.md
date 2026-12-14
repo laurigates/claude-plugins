@@ -14,7 +14,7 @@ name: configure-cache-busting
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
 | Configuring content hashing for Next.js or Vite builds | Optimizing server-side caching (nginx, CDN config directly) |
-| Setting up CDN cache headers for Vercel or Cloudflare | Debugging build output issues (system-debugging agent) |
+| Setting up CDN cache headers for Vercel or Cloudflare | Debugging build output issues (`agents-plugin:debug` agent) |
 | Verifying cache-busting compliance after a framework upgrade | Configuring general CI/CD workflows (`/configure:workflows`) |
 | Adding build verification scripts for hashed assets | Setting up container builds (`/configure:container`) |
 | Auditing static asset caching strategy across a project | Profiling frontend performance (browser devtools) |

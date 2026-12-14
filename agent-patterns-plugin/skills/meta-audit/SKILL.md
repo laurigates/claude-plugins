@@ -72,9 +72,9 @@ Evaluate tool assignments for security and appropriateness:
 
 **Special privileges** (validate necessity):
 
-- Bash access (security-audit, system-debugging, cicd-pipelines, test-architecture)
+- Bash access (security-audit, debug, ci, test)
 - GitHub access (cicd-pipelines, commit-review)
-- Zen MCP access (system-debugging only)
+- PAL MCP access (debug only)
 - All tools access (should be rare, validate justification)
 
 **LSP tool assignments** (language-specific):
