@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.51.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.51.0...configure-plugin-v1.51.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **configure-plugin:** forward "$@" and make help optional in configure-justfile ([734f5e3](https://github.com/laurigates/claude-plugins/commit/734f5e31d062d476e4d016d1cfa5da5ac0f66c5f))
+
 ## [1.51.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.50.0...configure-plugin-v1.51.0) (2026-12-14)
 
 
