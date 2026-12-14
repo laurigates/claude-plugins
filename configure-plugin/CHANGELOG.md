@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.51.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.50.0...configure-plugin-v1.51.0) (2026-12-14)
+
+
+### Features
+
+* **testing-plugin:** add contract-fixture-mirror skill and cross-repo Pact flow ([#4064](https://github.com/laurigates/claude-plugins/issues/4064)) ([f807ea6](https://github.com/laurigates/claude-plugins/commit/f807ea6e2aca518f04d3e5f8517e1413ed538a00))
+
 ## [1.50.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.49.1...configure-plugin-v1.50.0) (2026-12-14)
 
 
