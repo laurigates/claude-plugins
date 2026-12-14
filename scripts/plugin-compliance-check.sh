@@ -664,6 +664,19 @@ check_skill_body() {
     # different key also registers the marketplace a second time on machines that
     # already know it. Invariants: both sources stay annotated inline, and the
     # reference stanza never reintroduces the old key or suffix.
+    # Regression: upstream-pr-contribution gave no workflow for templates that
+    # forbid LLM-written PR text, so Claude declined to draft and handed the whole
+    # description back to the user (issue #4056). Invariant: the skill keeps the
+    # draft-then-hand-over guidance and the unticked-attestation instruction.
+    if [ "$skill_name" = "upstream-pr-contribution" ] && [ "$plugin" = "git-plugin" ]; then
+      for token in "Leave any attestation checkbox unticked" "gh pr create -R"; do
+        if ! grep -qF "$token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (restricted-LLM-text template workflow, issue #4056)")
+          has_errors=true
+        fi
+      done
+    fi
+
     if [ "$skill_name" = "configure-claude-plugins" ]; then
       # The annotations must both exist (proves the two forms are explained inline)
       if ! grep -q "extraKnownMarketplaces key" "$skill_file"; then
