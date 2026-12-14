@@ -43,7 +43,8 @@ assert_strict_fails() {
 valid() { printf '%s\n' "$1" | bash "$contract" --validate - >/dev/null 2>&1 && echo true || echo false; }
 
 tmp_root="$(mktemp -d)"
-[ -n "$tmp_root" ] || { echo "mktemp -d failed" >&2; exit 1; }
+[ -n "$tmp_root" ] && [ -d "$tmp_root" ] || { echo "mktemp -d failed" >&2; exit 1; }
+tmp_root=$(cd -P -- "$tmp_root" && pwd -P) || { echo "cannot resolve temp dir" >&2; exit 1; }
 trap 'rm -rf "$tmp_root"' EXIT
 
 # make_fixture <dir> <policy-json> [<skill-doc-text>]
@@ -197,8 +198,51 @@ assert_has "the outside-configure-plugin skill doc is counted" "$out_l3" "^MCP_D
 pal_env_refs="$(jq -r '[.mcpServers.pal.env // {} | to_entries[] | select(.value | test("\\$\\{")) | .key] | join(",")' "$real_policy")"
 assert_has "the policy's pal env carries no \${VAR} secret reference (found: ${pal_env_refs:-none})" "${pal_env_refs:-none}" "^none$"
 pal_launch="$(jq -r '[.mcpServers.pal.command] + (.mcpServers.pal.args // []) | join(" ")' "$real_policy")"
-assert_has "the policy's pal launches through fnox exec --only with the provider keys" "$pal_launch" "fnox exec --only GEMINI_API_KEY,OPENAI_API_KEY --replace -- uvx palaver-mcp-server@latest"
-assert_has "the policy's pal falls back to a plain launch without fnox" "$pal_launch" "fi; exec uvx palaver-mcp-server@latest"
+assert_has "the policy's pal launches through fnox exec --only --replace" "$pal_launch" 'fnox exec --only "$k" --replace -- uvx palaver-mcp-server@latest'
+assert_has "the policy's pal falls back to a plain launch" "$pal_launch" "fi; exec uvx palaver-mcp-server@latest"
+
+# --- TEST M2: the pal launch survives fnox configs that lack the keys -------
+# `fnox exec --only X` exits non-zero when no loaded fnox config declares X, and
+# the wrapper `exec`s fnox, so before this guard pal did not start at all on a
+# machine with fnox on PATH but neither key declared. The wrapper passes --only
+# just the declared provider keys, and launches without fnox when none is.
+# Runs the real policy script against stub fnox/uvx binaries.
+pal_cmd="$(jq -r '.mcpServers.pal.command' "$real_policy")"
+mapfile -t pal_args < <(jq -r '.mcpServers.pal.args[]' "$real_policy")
+m2="$tmp_root/m2"
+mkdir -p "$m2/with-fnox" "$m2/base"
+for tool in sh grep paste tr cat; do ln -s "$(command -v "$tool")" "$m2/base/$tool"; done
+cat >"$m2/base/uvx" <<'EOF'
+#!/bin/sh
+echo "UVX $* GEMINI=${GEMINI_API_KEY-unset}"
+EOF
+# Emulates fnox: `list --complete` prints declared keys, `exec --only` errors on
+# an undeclared name the way the real CLI does.
+cat >"$m2/with-fnox/fnox" <<'EOF'
+#!/bin/sh
+[ "${STUB_FNOX_LIST_FAILS:-}" = 1 ] && [ "$1" = list ] && exit 1
+case "$1" in
+  list) [ "$2" = --complete ] || exit 2; printf '%s\n' $STUB_FNOX_KEYS; exit 0 ;;
+  exec) shift; [ "$1" = --only ] || exit 2
+        for k in $(printf '%s' "$2" | tr , ' '); do
+          case " $STUB_FNOX_KEYS " in *" $k "*) ;; *) echo "fnox: unknown secret $k" >&2; exit 1 ;; esac
+        done
+        echo "FNOX --only $2"; exit 0 ;;
+esac
+exit 2
+EOF
+chmod +x "$m2/base/uvx" "$m2/with-fnox/fnox"
+run_pal() { (cd "$m2" && env -i PATH="$1" STUB_FNOX_KEYS="$2" STUB_FNOX_LIST_FAILS="${3:-}" "$pal_cmd" "${pal_args[@]}" 2>&1); }
+out_m2="$(run_pal "$m2/base" "")"
+assert_has "pal without fnox launches plain uvx" "$out_m2" "^UVX palaver-mcp-server@latest"
+out_m2="$(run_pal "$m2/with-fnox:$m2/base" "GEMINI_API_KEY OPENAI_API_KEY OTHER")"
+assert_has "pal with both keys declared runs fnox --only both" "$out_m2" "^FNOX --only GEMINI_API_KEY,OPENAI_API_KEY$"
+out_m2="$(run_pal "$m2/with-fnox:$m2/base" "OPENAI_API_KEY")"
+assert_has "pal with one key declared runs fnox --only that key" "$out_m2" "^FNOX --only OPENAI_API_KEY$"
+out_m2="$(run_pal "$m2/with-fnox:$m2/base" "OTHER")"
+assert_has "pal with fnox but no provider key declared launches plain uvx" "$out_m2" "^UVX palaver-mcp-server@latest"
+out_m2="$(run_pal "$m2/with-fnox:$m2/base" "GEMINI_API_KEY" 1)"
+assert_has "pal whose fnox list fails launches plain uvx" "$out_m2" "^UVX palaver-mcp-server@latest"
 # Check 6 must still find pal's package inside the shell-wrapped args: the git+
 # registration in TEST L2 is flagged only if it does.
 assert_has "check 6 still flags a git+ palaver-mcp-server registration under the wrapped policy" "$out_l2" "registers palaver-mcp-server from a git+ source"
