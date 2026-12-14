@@ -148,6 +148,58 @@ expect_silent "cd/-C path operands are not scanned" \
 expect_ask "home path in the commit message itself still flags" \
     "$(run_hook "$(bash_json 'git commit -m "see /Users/nobody/notes"' "$PUB")")" "Absolute home path"
 
+# Redirect targets are paths, not published text: a 12-digit scratchpad segment
+# there must not read as a GCP project number (#4040).
+expect_silent "redirect target (>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -q -m "x" > /private/tmp/claude-502/s/255529603491/scratchpad/c.log 2>&1' "$PUB")")"
+expect_silent "redirect target (>>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x >> /private/tmp/claude-502/s/255529603491/scratchpad/c.log' "$PUB")")"
+expect_silent "redirect target (2>) is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x 2>/private/tmp/claude-502/s/255529603491/scratchpad/err.log' "$PUB")")"
+expect_ask "12-digit number in the commit message still flags" \
+    "$(run_hook "$(bash_json 'git commit -m "project 255529603491"' "$PUB")")" "GCP project number"
+expect_ask "12-digit number in the message flags beside a redirect" \
+    "$(run_hook "$(bash_json 'git commit -m "project 255529603491" > /tmp/c.log 2>&1' "$PUB")")" "GCP project number"
+# A > or < inside the quoted message is text, not a redirect: the word after it
+# is still scanned (PR #4044 review).
+expect_ask "word after > inside a double-quoted message still flags" \
+    "$(run_hook "$(bash_json 'git commit -m "migrate from old > acme-prod-db"' "$PUB")")" "Acme project id"
+expect_ask "word after < inside a single-quoted message still flags" \
+    "$(run_hook "$(bash_json "git commit -m 'see <acme-prod-db>'" "$PUB")")" "Acme project id"
+expect_silent "double-quoted redirect target is not scanned" \
+    "$(run_hook "$(bash_json 'git commit -m x > "/private/tmp/claude-502/s/255529603491/scratchpad/c.log" 2>&1' "$PUB")")"
+expect_silent "single-quoted redirect target is not scanned" \
+    "$(run_hook "$(bash_json "git commit -m x 2>'/private/tmp/claude-502/s/255529603491/scratchpad/e.log'" "$PUB")")"
+expect_ask "a > at a line end does not swallow the next heredoc line" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+The path is >
+/Users/nobody/secret
+EOF" "$PUB")")" "Absolute home path"
+expect_ask "quoted path on a heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+subject
+
+> \"/Users/nobody/secret\"
+EOF" "$PUB")")" "Absolute home path"
+expect_ask "unquoted path on a heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<'EOF'
+subject
+
+> /Users/nobody/secret
+EOF" "$PUB")")" "Absolute home path"
+expect_silent "redirect on the heredoc command line is still scrubbed" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF > /private/tmp/claude-502/s/255529603491/scratchpad/c.log
+subject
+EOF" "$PUB")")"
+expect_ask "non-ASCII message text is still scanned" \
+    "$(run_hook "$(bash_json 'git commit -m "café — migrate acme-prod-db"' "$PUB")")" "Acme project id"
+expect_ask "unquoted heredoc blockquote line still flags" \
+    "$(run_hook "$(bash_json "git commit -F - <<EOF
+subject
+
+> acme-prod-db
+EOF" "$PUB")")" "Acme project id"
+
 git -C "$PUB" reset -q
 rm -f "$PUB/new.txt"
 printf 'acme-prod-db\n' >>"$PUB/tracked.txt"

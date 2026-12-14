@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-06-18
+modified: 2026-12-13
 reviewed: 2026-04-25
 allowed-tools: Read, Write, Edit, Bash(pip install *), Bash(npm install *), Bash(pre-commit *), Bash(pytest *), Bash(npm test *), Bash(git *), TodoWrite, SlashCommand
 description: "Configure testing infrastructure with CI/CD. Use when setting up tests, scaffolding test dirs, adding pre-commit hooks, GitHub Actions workflows, Codecov, or coverage badges."
@@ -35,16 +35,21 @@ name: test-setup
 
 ### 2. Test Structure
 - Create test directories: `tests/unit`, `tests/integration`, `tests/e2e`
-- Write comprehensive tests covering:
-  - Unit tests for all functions
-  - Integration tests for components
-  - Edge cases and error handling
+- Shape the suite as a pyramid: many unit tests, fewer integration tests
+  (one boundary each), a few E2E tests for critical journeys only. Edge cases
+  and error handling go in the lowest tier that can see them
+  (`testing-plugin:test-tier-selection`)
 - Use SlashCommand: `/test:run` to verify test execution
 - Use SlashCommand: `/code:lint` to ensure test code quality
 
 ### 3. GitHub Actions
-- Create `.github/workflows/tests.yml` with matrix testing
-- Add coverage reporting with Codecov integration
+- Create `.github/workflows/test.yml` as a staged pipeline: `unit` on every
+  push, `integration` (with contract tests) after it, `e2e` on `main` and
+  before deploy. Copy the canonical shape from `configure-plugin:ci-workflows`
+  (Test workflow) and give each tier its own script (`test:unit`,
+  `test:integration`, `test:e2e`) so it also runs alone locally
+- Add a version matrix to the `unit` stage only, where it is cheap
+- Add coverage reporting with Codecov integration on the `unit` stage
 - Configure GitHub Pages for coverage reports
 
 ### 4. Documentation
