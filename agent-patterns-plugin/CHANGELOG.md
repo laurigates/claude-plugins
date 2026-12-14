@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.62.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.62.0...agent-patterns-plugin-v2.62.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [2.62.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.61.0...agent-patterns-plugin-v2.62.0) (2026-12-12)
 
 
