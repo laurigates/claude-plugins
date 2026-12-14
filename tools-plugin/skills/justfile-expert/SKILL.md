@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-14
 reviewed: 2026-02-06
 name: justfile-expert
 description: Just command runner expertise — Justfile syntax, recipes, parameters, modules, shebang recipes. Use when authoring justfiles, project commands, or task automation.
@@ -82,7 +82,7 @@ build target:
     cd {{quote(target)}} && make
 
 test *args:
-    uv run pytest {{args}}
+    uv run pytest "$@"    # needs `set positional-arguments`; see below
 ```
 
 **Interpolation is UNQUOTED — quote anything that can contain spaces**
@@ -118,6 +118,21 @@ caption DIR SUBJECT="" *ARGS:
 that is what lets several trailing flags expand as separate words — and accept
 its corollary: an individual passthrough flag's value must not contain spaces.
 When one might, promote it to a named parameter too.
+
+**Preferred passthrough: `set positional-arguments` + `"$@"`.** With the setting
+on, just hands recipe arguments to the shell as positional parameters, and
+`"$@"` forwards each one intact, spaces and quotes included, with no `quote()`
+bookkeeping. This is the house default for project justfiles
+(`configure-plugin:configure-justfile` audits for it). Interpolating `{{args}}`
+in a justfile that sets `positional-arguments` is the bug, not a style choice:
+the setting is there precisely so the body can use `"$@"`.
+
+```just
+set positional-arguments
+
+caption *ARGS:
+    ./tool.py "$@"
+```
 
 **What `--list` Shows Is ONE Line, and It Is Not Your Comment Block**
 
@@ -237,7 +252,8 @@ To let an AI client list and run recipes over MCP instead of reading the justfil
 6. **Test portability**: Verify on all target platforms
 
 **Critical Guidelines**
-- Always provide `default` recipe pointing to help
+- Always provide a `default` recipe that runs `just --list`; a separate `help` is optional (`alias help := default`)
+- Put `[confirm("…")]` on recipes that destroy data (`db-reset`, `clean-all`)
 - Use `@` prefix to suppress command echo when appropriate
 - Use shebang recipes for multi-line logic
 - Prefer `set dotenv-load` for configuration

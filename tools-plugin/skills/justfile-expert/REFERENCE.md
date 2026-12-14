@@ -6,7 +6,7 @@ Use this template as a starting point for new projects. Uncomment and adapt reci
 
 ```just
 # Justfile - Project task runner
-# Run `just` or `just help` to see available recipes
+# Run `just` to see available recipes
 # https://just.systems/
 
 ####################
@@ -14,7 +14,8 @@ Use this template as a starting point for new projects. Uncomment and adapt reci
 ####################
 
 # set dotenv-load                     # Uncomment if using .env files
-# set positional-arguments            # Uncomment if recipes use $1, $2, etc.
+# Recipes forward *args as "$@"; interpolating the args variable re-splits quoted arguments
+set positional-arguments
 
 ####################
 # Variables
@@ -27,19 +28,17 @@ Use this template as a starting point for new projects. Uncomment and adapt reci
 # Metadata
 ####################
 
-# Default recipe - show help
+# List recipes (a separate `help` is optional: alias help := default)
+[private]
 default:
     @just --list
-
-# Show available recipes with descriptions
-help:
-    @just --list --unsorted
 
 ####################
 # Development
 ####################
 
 # Start development environment
+[group("dev")]
 dev:
     echo "TODO: Start dev server"
     # bun run dev
@@ -48,6 +47,7 @@ dev:
     # skaffold dev --port-forward
 
 # Build for production
+[group("build")]
 build:
     echo "TODO: Build project"
     # bun run build
@@ -55,6 +55,7 @@ build:
     # docker-compose build
 
 # Clean build artifacts
+[group("build")]
 clean:
     echo "TODO: Clean artifacts"
     # rm -rf dist build .next node_modules/.cache
@@ -64,38 +65,45 @@ clean:
 # Code Quality
 ####################
 
-# Run linter (read-only)
-lint *args:
+# Run linter and format check (read-only, same commands as CI)
+[group("quality")]
+lint *args: format-check
     echo "TODO: Run linter"
-    # bun run lint {{ args }}
-    # uv run ruff check {{ args }}
+    # bun run lint "$@"
+    # uv run ruff check "$@"
 
 # Auto-fix lint issues
+# [group("quality")]
 # lint-fix:
 #     bun run lint:fix
 #     uv run ruff check --fix .
 
 # Format code (mutating)
+[group("quality")]
 format *args:
     echo "TODO: Format code"
-    # bun run format {{ args }}
-    # uv run ruff format {{ args }}
+    # bun run format "$@"
+    # uv run ruff format "$@"
 
 # Check code formatting without modifying (non-mutating)
+[group("quality")]
 format-check *args:
     echo "TODO: Check formatting"
-    # bun run format:check {{ args }}
-    # uv run ruff format --check {{ args }}
+    # bun run format:check "$@"
+    # uv run ruff format --check "$@"
 
 # TypeScript/Python type checking
+# [group("quality")]
 # typecheck:
 #     bunx tsc --noEmit --skipLibCheck
 #     uv run basedpyright
 
-# Composite: format-check + lint + typecheck (code quality only, no tests)
-# check: format-check lint typecheck
+# Composite: lint (incl. format-check) + typecheck (code quality only, no tests)
+# [group("quality")]
+# check: lint typecheck
 
 # Check and auto-fix
+# [group("quality")]
 # check-fix:
 #     bun run check:fix
 
@@ -104,22 +112,26 @@ format-check *args:
 ####################
 
 # Run all tests
+[group("test")]
 test *args:
     echo "TODO: Run tests"
-    # bun test {{ args }}
-    # uv run pytest -v {{ args }}
+    # bun test "$@"
+    # uv run pytest -v "$@"
 
 # Run unit tests only
+# [group("test")]
 # test-unit *args:
-#     bun run test:unit {{ args }}
-#     uv run pytest -m unit -v {{ args }}
+#     bun run test:unit "$@"
+#     uv run pytest -m unit -v "$@"
 
 # Run integration tests
+# [group("test")]
 # test-integration *args:
-#     bun run test:integration {{ args }}
-#     uv run pytest -m integration -v {{ args }}
+#     bun run test:integration "$@"
+#     uv run pytest -m integration -v "$@"
 
 # Run tests with coverage report
+# [group("test")]
 # test-coverage:
 #     bun run test:coverage
 #     uv run pytest --cov --cov-report=html --cov-report=term-missing
@@ -129,12 +141,14 @@ test *args:
 ####################
 
 # Pre-commit checks (fast, non-mutating)
-pre-commit: format-check lint test
+[group("quality")]
+pre-commit: lint test
     @echo "Pre-commit checks passed"
-    # With typecheck: pre-commit: format-check lint typecheck test-unit
+    # With typecheck: pre-commit: check test-unit
 
 # Full CI simulation
-ci: format-check lint test build
+[group("quality")]
+ci: lint test build
     @echo "CI simulation passed"
     # With typecheck + coverage: ci: check test-coverage build
 
@@ -143,11 +157,13 @@ ci: format-check lint test build
 ####################
 
 # Install dependencies
+# [group("deps")]
 # install:
 #     bun install --frozen-lockfile
 #     uv sync
 
 # Update all dependencies
+# [group("deps")]
 # update:
 #     bun update
 #     uv lock --upgrade
@@ -157,15 +173,19 @@ ci: format-check lint test build
 ####################
 
 # Run database migrations
+# [group("db")]
 # db-migrate:
 #     uv run python manage.py migrate
 #     bun run db:migrate
 
 # Seed database with test data
+# [group("db")]
 # db-seed:
 #     bun run db:seed
 
-# Reset database (WARNING: destroys data)
+# Reset database (destroys data)
+# [group("db")]
+# [confirm("Drop the local database? [y/N]")]
 # db-reset:
 #     echo "WARNING: This will delete all database data"
 
@@ -174,10 +194,12 @@ ci: format-check lint test build
 ####################
 
 # Start Skaffold development
+# [group("k8s")]
 # skaffold:
 #     skaffold dev --port-forward
 
 # Start Skaffold with file sync (hot reload)
+# [group("k8s")]
 # dev-k8s:
 #     skaffold dev -p dev --port-forward
 
@@ -186,10 +208,12 @@ ci: format-check lint test build
 ####################
 
 # Generate documentation
+# [group("docs")]
 # docs:
 #     bun run docs
 
 # Serve documentation locally
+# [group("docs")]
 # docs-serve:
 #     bun run docs:serve
 ```
@@ -209,8 +233,9 @@ ci: format-check lint test build
 
 | Recipe | Equals | Description |
 |--------|--------|-------------|
-| `check` | `format-check` + `lint` + `typecheck` | Code quality only, no tests |
-| `pre-commit` | `format-check` + `lint` + `typecheck` + `test-unit` | Non-mutating, fast |
+| `lint` | linter + `format-check` | Read-only, same commands as CI |
+| `check` | `lint` + `typecheck` | Code quality only, no tests; framework checks are `django-check` etc. |
+| `pre-commit` | `check` + `test-unit` | Non-mutating, fast |
 | `ci` | `check` + `test-coverage` + `build` | Full CI simulation |
 | `clean` | Remove build artifacts | Partial cleanup |
 | `clean-all` | `clean` + remove deps/caches | Full cleanup |
@@ -787,12 +812,15 @@ repos:
 
 ## Language-Specific Templates
 
+Each template sets `positional-arguments` so `*args` forwards as `"$@"` (see SKILL.md, "Interpolation is UNQUOTED"), and its `lint` is read-only and includes the format check. Add `[group("…")]` attributes as in the golden template.
+
 ### Python (uv)
 
 ```just
 set dotenv-load
+set positional-arguments
 
-# Run linters
+# Run linters and format check (read-only)
 lint:
     uv run ruff check .
     uv run ruff format --check .
@@ -804,7 +832,7 @@ format:
 
 # Run tests
 test *args:
-    uv run pytest {{args}}
+    uv run pytest "$@"
 
 # Run tests with coverage
 test-cov:
@@ -833,10 +861,12 @@ clean:
 
 ```just
 set dotenv-load
+set positional-arguments
 
-# Run linters
+# Run linters and format check (read-only)
 lint:
     bun run lint
+    bun run format:check
 
 # Format code
 format:
@@ -844,7 +874,7 @@ format:
 
 # Run tests
 test *args:
-    bun test {{args}}
+    bun test "$@"
 
 # Development server
 dev:
@@ -866,9 +896,12 @@ install:
 ### Rust
 
 ```just
-# Run linters
+set positional-arguments
+
+# Run linters and format check (read-only)
 lint:
     cargo clippy -- -D warnings
+    cargo fmt --check
 
 # Format code
 format:
@@ -876,7 +909,7 @@ format:
 
 # Run tests
 test *args:
-    cargo nextest run {{args}}
+    cargo nextest run "$@"
 
 # Build release
 build:
@@ -884,14 +917,14 @@ build:
 
 # Run with arguments
 run *args:
-    cargo run -- {{args}}
+    cargo run -- "$@"
 
 # Clean artifacts
 clean:
     cargo clean
 
-# Check without building
-check:
+# Type-check without building (`check` is reserved for the lint + typecheck composite)
+cargo-check:
     cargo check
 
 # Documentation
@@ -902,9 +935,12 @@ doc:
 ### Go
 
 ```just
-# Run linters
+set positional-arguments
+
+# Run linters and format check (read-only)
 lint:
     golangci-lint run
+    test -z "$(gofmt -s -l .)"
 
 # Format code
 format:
@@ -913,7 +949,7 @@ format:
 
 # Run tests
 test *args:
-    go test ./... {{args}}
+    go test ./... "$@"
 
 # Build binary
 build:
@@ -921,7 +957,7 @@ build:
 
 # Run application
 run *args:
-    go run ./cmd/app {{args}}
+    go run ./cmd/app "$@"
 
 # Clean artifacts
 clean:
