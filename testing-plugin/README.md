@@ -15,13 +15,14 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `test-focus` | One test file, fail-fast — headed/debug and serial single-worker modes |
 | `test-full` | Every tier in pyramid order — unit, integration, E2E; coverage optional |
 | `test-setup` | Configure testing infrastructure with CI/CD integration |
-| `test-consult` | Consult test-architecture agent for testing strategy |
+| `test-consult` | Test-strategy advice: pyramid balance, layer choice, doubles, flaky tests |
 | `test-report` | Cached results from the last run — pass/fail, coverage, history, flaky tests — no re-run |
 | `test-analyze` | Analyze test results for patterns and improvements |
 | `test-tier-selection` | Decide which tier a change needs (unit / integration / E2E); runs nothing itself |
 | `test-quality-analysis` | Analyze and improve test quality |
 | `test-pyramid-audit` | Measure tier shape (pyramid, cone, hourglass), find behaviour tested at two tiers, name what to push down or delete |
 | `test-strategy-review` | Audit whether a green suite actually tests what you aim for (adversarial + tests-hidden cold read, verified) |
+| `contract-fixture-mirror` | Keep a payload fixture byte-identical across repos with a CI drift check (broker-free consumer-driven contract) |
 | `service-test-doubles` | Stub-server tests for outbound HTTP (MSW, respx, pytest-httpserver, httptest, wiremock) and how to keep the stubs honest |
 | `test-tripwire` | A test that fails when an unenforced code assumption breaks — replaces an issue that defers a fix until a list, limit or version changes |
 | `benchmark-controls` | Benchmark control hazards — a fixture step that mutates the control, two timing harnesses that disagree, lock scaling exaggerated by a desktop-hypervisor VM, hyperfine 2.0's renamed export fields |
@@ -38,7 +39,6 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | Agent | Description |
 |-------|-------------|
 | `test-runner` | Test execution, failure analysis, concise reporting |
-| `test-architecture` | Test strategies, coverage analysis, framework selection |
 
 ## Tiered Test Execution
 
@@ -89,7 +89,7 @@ Runs complete test suite with coverage reporting.
 /test:consult new-feature
 ```
 
-Gets recommendations from test-architecture agent for testing a new feature.
+Gets a layer-by-layer test design for a new feature.
 
 ### Setup Testing Infrastructure
 

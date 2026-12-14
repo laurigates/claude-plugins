@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.7](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.6...accessibility-plugin-v2.3.7) (2026-12-14)
+
+
+### Bug Fixes
+
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [2.3.6](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.5...accessibility-plugin-v2.3.6) (2026-09-03)
 
 

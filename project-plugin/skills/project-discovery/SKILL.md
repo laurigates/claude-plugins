@@ -99,7 +99,7 @@ For the full manual workflow (5 steps with all commands, risk flags, the summary
 After project discovery, if user asks for deeper investigation:
 - "How does authentication work?" → Use `Explore` agent
 - "Review this code for security" → Use `security-audit` agent
-- "Understand the architecture" → Use `code-analysis` agent
+- "Understand the architecture" → Use `Explore` agent
 
 Project discovery establishes **baseline context**; specialized skills handle **deep investigation**.
 

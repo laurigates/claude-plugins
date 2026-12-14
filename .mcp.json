@@ -11,7 +11,7 @@
       "command": "sh",
       "args": [
         "-c",
-        "if command -v fnox >/dev/null 2>&1; then exec fnox exec --only GEMINI_API_KEY,OPENAI_API_KEY --replace -- uvx palaver-mcp-server@latest; fi; exec uvx palaver-mcp-server@latest"
+        "k=$(command -v fnox >/dev/null 2>&1 && fnox list --complete 2>/dev/null | grep -xE 'GEMINI_API_KEY|OPENAI_API_KEY' | paste -sd, -); if [ -n \"$k\" ]; then exec fnox exec --only \"$k\" --replace -- uvx palaver-mcp-server@latest; fi; exec uvx palaver-mcp-server@latest"
       ],
       "env": {
         "CUSTOM_API_URL": "http://localhost:11434/v1",

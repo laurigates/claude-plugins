@@ -45,7 +45,7 @@ Automated quality enforcement.
 
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
-| testing-plugin | 22 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs |
+| testing-plugin | 23 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors |
 | code-quality-plugin | 20 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dead code, dep audit, test quality, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
 | software-design-plugin | 6 | Deep modules, design by contract, GoF pattern selection, legacy seams, design by pseudocode |
 | documentation-plugin | 11 | API docs, README generation, LaTeX PDFs, single-source linking, machine-fact verification, doc-claim hygiene, dangling doc-reference gate, public-export sanitization, WebFetch fallbacks |

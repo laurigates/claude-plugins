@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.50.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.49.1...configure-plugin-v1.50.0) (2026-12-14)
+
+
+### Features
+
+* **configure-plugin:** stage the canonical test workflow by pyramid tier ([#4066](https://github.com/laurigates/claude-plugins/issues/4066)) ([765e5cd](https://github.com/laurigates/claude-plugins/commit/765e5cda39e32935abadde40e2a36b3b427a7576))
+
+
+### Bug Fixes
+
+* **configure-plugin:** drop five false positives in configure checks ([#4052](https://github.com/laurigates/claude-plugins/issues/4052)) ([03d6443](https://github.com/laurigates/claude-plugins/commit/03d6443180220343d30ecf98c41d89b0a47fc963))
+* **configure-plugin:** launch pal without fnox when no provider key is declared ([#4075](https://github.com/laurigates/claude-plugins/issues/4075)) ([31d4941](https://github.com/laurigates/claude-plugins/commit/31d49415b927c1d9cfc593c56e8be0afd47df90c))
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [1.49.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.49.0...configure-plugin-v1.49.1) (2026-12-13)
 
 

@@ -1,0 +1,16 @@
+# Encoded pyramid policy for the test-tier-selection decision matrix.
+# One row per matrix row: change type, then the leading verdict of the
+# Unit, Integration and E2E cells (Required, Skip, Optional, Run if, Only if).
+# Policy (Fowler/Vocke, The Practical Test Pyramid): unit on every change;
+# integration only where the change touches a boundary; E2E Required only
+# where a critical journey's wiring changes (auth, session, routing).
+# Change a row here and in SKILL.md in the same commit, on purpose.
+Single function fix	Required	Skip	Skip
+New feature, logic only	Required	Skip	Skip
+New feature crossing a boundary (DB, HTTP, queue, file format)	Required	Required	Skip
+Refactoring, no behaviour change	Required	Run if	Skip
+API change (request/response shape)	Required	Required	Only if
+UI change, component behaviour	Required	Skip	Only if
+Database schema or query	Required	Required	Skip
+Auth / session / routing wiring	Required	Required	Required
+Config or dependency bump	Required	Required	Optional
