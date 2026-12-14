@@ -43,7 +43,8 @@ assert_strict_fails() {
 valid() { printf '%s\n' "$1" | bash "$contract" --validate - >/dev/null 2>&1 && echo true || echo false; }
 
 tmp_root="$(mktemp -d)"
-[ -n "$tmp_root" ] || { echo "mktemp -d failed" >&2; exit 1; }
+[ -n "$tmp_root" ] && [ -d "$tmp_root" ] || { echo "mktemp -d failed" >&2; exit 1; }
+tmp_root=$(cd -P -- "$tmp_root" && pwd -P) || { echo "cannot resolve temp dir" >&2; exit 1; }
 trap 'rm -rf "$tmp_root"' EXIT
 
 # make_fixture <dir> <policy-json> [<skill-doc-text>]
