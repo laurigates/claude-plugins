@@ -123,7 +123,7 @@ provider:
 | Situation | Pin with |
 |---|---|
 | You own both services | Consumer-driven contract (Pact): the consumer test generates the pact, the provider verifies it. `configure-plugin:configure-api-tests` |
-| Both repos are yours and share one payload | The same fixture file in both repos with a CI drift check |
+| Both repos are yours and share one payload | The same fixture file in both repos with a CI drift check: `testing-plugin:contract-fixture-mirror` |
 | Third-party API with an OpenAPI spec | Validate each fixture against the spec in the test suite |
 | Third-party API, no spec | A scheduled job that calls the real sandbox and diffs the response shape against the fixture |
 
