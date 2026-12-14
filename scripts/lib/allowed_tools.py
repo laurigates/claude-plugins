@@ -49,15 +49,113 @@ RUNNERS = (
 )
 # A pattern ending in a wildcard: ` *`, `:*`, or `*` glued to the last word.
 TRAILING_WILDCARD = re.compile(r"^(.*?)(?: ?\*|:\*)$")
+# Options each runner accepts before the command it runs (#4045): those that
+# take the next word as their argument, and flags that take none. An option
+# missing from both is unknown and pins nothing, so the grant reads as broad.
+_UV_ARG = (
+    "--with",
+    "--with-editable",
+    "--with-requirements",
+    "--python",
+    "-p",
+    "--directory",
+    "--project",
+    "--package",
+    "--extra",
+    "--group",
+    "--only-group",
+    "--env-file",
+    "--index",
+    "--default-index",
+    "--index-url",
+    "--extra-index-url",
+    "--find-links",
+    "-f",
+    "--config-file",
+    "--cache-dir",
+)
+_UV_FLAG = (
+    "--quiet",
+    "-q",
+    "--verbose",
+    "-v",
+    "--script",
+    "-s",
+    "--module",
+    "-m",
+    "--no-project",
+    "--isolated",
+    "--frozen",
+    "--locked",
+    "--offline",
+    "--no-sync",
+    "--all-extras",
+    "--no-dev",
+    "--active",
+    "--no-cache",
+    "--exact",
+    "--refresh",
+)
+_BUN_FLAG = (
+    "--bun",
+    "--silent",
+    "--smol",
+    "--watch",
+    "--hot",
+    "--inspect",
+    "--inspect-brk",
+    "--inspect-wait",
+)
+RUNNER_OPTIONS: dict[tuple[str, ...], tuple[tuple[str, ...], tuple[str, ...]]] = {
+    ("npx",): (("--package", "-p"), ("--yes", "-y", "--no", "--quiet", "-q")),
+    ("uvx",): (("--from",) + _UV_ARG, _UV_FLAG),
+    ("bunx",): (("--package", "-p"), ("--bun",)),
+    ("uv", "run"): (_UV_ARG, _UV_FLAG),
+    ("npm", "run"): (
+        ("--workspace", "-w", "--prefix"),
+        ("--silent", "-s", "--if-present", "--workspaces"),
+    ),
+    ("bun",): (("--cwd",), _BUN_FLAG),
+    ("bun", "run"): (("--cwd", "--filter", "-F"), _BUN_FLAG + ("--if-present",)),
+    ("bun", "x"): (("--package", "-p"), ("--bun",)),
+}
+
+
+def runner_command(runner: tuple[str, ...], rest: list[str]) -> list[str]:
+    """The words after a runner's options.
+
+    An unknown option yields [] (nothing pinned), so the caller fails closed.
+    A print-only flag such as `--version` is unknown on purpose: under a
+    trailing wildcard it still admits another verb (`bun --version exec <cmd>`
+    runs the command, `.claude/rules/agentic-permissions.md`).
+    """
+    arg_opts, flag_opts = RUNNER_OPTIONS[runner]
+    i = 0
+    while i < len(rest):
+        word = rest[i]
+        if not word.startswith("-"):
+            return rest[i:]
+        name = word.split("=", 1)[0]
+        if name in arg_opts:
+            i += 1 if "=" in word else 2
+        elif name in flag_opts:
+            i += 1
+        else:
+            return []
+    return []
 
 
 def runner_unpinned(words: list[str]) -> bool:
-    """A runner followed by no command, or by one that is itself a broad grant."""
+    """A runner followed by no command, or by one that is itself a broad grant.
+
+    The runner's own options, and the argument of each that takes one, are
+    skipped first; an unknown option pins nothing (#4045).
+    """
     for runner in RUNNERS:
         n = len(runner)
         if tuple(words[:n]) != runner:
             continue
-        rest = [w for w in words[n:] if not w.startswith("-")]
+        rest = runner_command(runner, words[n:])
         if not rest or is_broad_inner(" ".join(rest) + " *"):
             return True
     return False
@@ -73,9 +171,11 @@ def is_broad_inner(inner: str) -> bool:
     followed by its inline-code flag is broad too (`bash -c *`, `node -e *`).
     A runner with nothing pinned after it is broad (`npx *`, `uvx *`,
     `uv run *`, `npm run *`, `bun *`, `bun run *`, `bunx *`), and so is one with
-    only options after it (`npx -y *`, `uv run --with *`); `npx playwright *`
+    only options after it (`npx -y *`, `uv run --with rich *`); `npx playwright *`
     is not. A runner pinned to an interpreter is as broad as the interpreter
-    (`uv run python *`). An option's own argument reads as the pinned command.
+    (`uv run python *`). Runner options and their arguments are skipped before
+    the pinned command is read (RUNNER_OPTIONS); an unknown option pins
+    nothing, and `--version`/`--help` print and exit, so are not broad.
     """
     pattern = " ".join(inner.split())
     if pattern in ("*", ":*"):

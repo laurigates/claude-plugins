@@ -22,6 +22,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `test-quality-analysis` | Analyze and improve test quality |
 | `test-strategy-review` | Audit whether a green suite actually tests what you aim for (adversarial + tests-hidden cold read, verified) |
 | `contract-fixture-mirror` | Keep a payload fixture byte-identical across repos with a CI drift check (broker-free consumer-driven contract) |
+| `service-test-doubles` | Stub-server tests for outbound HTTP (MSW, respx, pytest-httpserver, httptest, wiremock) and how to keep the stubs honest |
 | `test-tripwire` | A test that fails when an unenforced code assumption breaks — replaces an issue that defers a fix until a list, limit or version changes |
 | `benchmark-controls` | Benchmark control hazards — a fixture step that mutates the control, two timing harnesses that disagree, lock scaling exaggerated by a desktop-hypervisor VM, hyperfine 2.0's renamed export fields |
 | `measurement-controls` | Trust a measurement before it gates work — A/B arms that differ only in the variable, an oracle gated on a known-good case, pooled correlations and x/N rates, locating an event by scanning, per-axis metric authority, per-layer stems, per-stream guarantees |

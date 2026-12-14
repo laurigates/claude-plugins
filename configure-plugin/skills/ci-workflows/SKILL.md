@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-13
 reviewed: 2026-06-01
 name: ci-workflows
 description: "Reference YAML for the canonical container-build, test, release-please and auto-fix workflow files. Use when another skill or a review needs the standard shape to cite or diff against."
@@ -35,7 +35,7 @@ Full YAML, key features, and prerequisites for each file live in [references/wor
 | 1 | [Container Build](references/workflow-templates.md#1-container-build-workflow) | `.github/workflows/container-build.yml` | Required if Dockerfile |
 | 2 | Release Please | `.github/workflows/release-please.yml` | Required |
 | 3 | [ArgoCD Auto-merge](references/workflow-templates.md#3-argocd-auto-merge-workflow-optional) | `.github/workflows/argocd-automerge.yml` | Optional |
-| 4 | [Test](references/workflow-templates.md#4-test-workflow-recommended) | `.github/workflows/test.yml` | Recommended |
+| 4 | [Test](references/workflow-templates.md#4-test-workflow-recommended), staged unit → integration → E2E | `.github/workflows/test.yml` | Recommended |
 | 5 | [Claude Auto-Fix](references/workflow-templates.md#5-claude-auto-fix-workflow-optional) | `.github/workflows/claude-auto-fix.yml` | Optional |
 
 ### 2. Release Please Workflow
