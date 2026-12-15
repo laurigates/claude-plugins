@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.2.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.1.1...git-plugin-v3.2.0) (2026-12-15)
+
+
+### Features
+
+* **git-plugin:** label lockfile-only PRs mechanical in issue-labels classify ([74682ca](https://github.com/laurigates/claude-plugins/commit/74682ca14271bfbcf15a0045ebff4d367a5b6266))
+
+
+### Documentation
+
+* **git-plugin:** label a draft PR for what holds it in git-pr ([9cf8e85](https://github.com/laurigates/claude-plugins/commit/9cf8e85135ba78253b630bfc7b83d47196cf2c21))
+
+## [3.1.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.1.0...git-plugin-v3.1.1) (2026-12-15)
+
+
+### Documentation
+
+* **git-plugin:** draft upstream PR text when the template restricts LLM writing ([#4071](https://github.com/laurigates/claude-plugins/issues/4071)) ([740da13](https://github.com/laurigates/claude-plugins/commit/740da136248fabb01f54be4a064021a48e69e7dd)), closes [#4056](https://github.com/laurigates/claude-plugins/issues/4056)
+
 ## [3.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.1...git-plugin-v3.1.0) (2026-12-08)
 
 

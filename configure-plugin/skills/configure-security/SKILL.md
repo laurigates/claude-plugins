@@ -32,7 +32,7 @@ Check and configure security scanning tools for dependency audits, SAST, and sec
 - Dependabot config: !`find . -maxdepth 2 -path '*/.github/dependabot.yml'`
 - Renovate config: !`find . -maxdepth 2 \( -name 'renovate.json' -o -name 'renovate.json5' -o -name '.renovaterc' -o -name '.renovaterc.json' -o -name '.renovaterc.json5' \)`
 - CodeQL workflow: !`find . -maxdepth 3 -path '*/.github/workflows/codeql*'`
-- Security policy: !`find . -maxdepth 1 -name 'SECURITY.md'`
+- Security policy: !`find . -maxdepth 2 -name 'SECURITY.md'`
 
 **Security scanning layers:**
 1. **Dependency automation** - Keep dependencies patched via Renovate *or* Dependabot (they are alternatives — see Step 4)

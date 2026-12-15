@@ -20,7 +20,7 @@ Check and configure Skaffold against project standards.
 | Checking Skaffold configuration compliance for a Kubernetes project | Project has no k8s/ or helm/ directories (Skaffold is not applicable) |
 | Fixing port forwarding security issues (binding to 0.0.0.0) | Managing Kubernetes manifests or Helm charts directly |
 | Adding dotenvx hooks for secret generation in Skaffold | Configuring container builds without Kubernetes (use `/configure:dockerfile`) |
-| Upgrading Skaffold API version to latest | Debugging Skaffold runtime errors (use system-debugging agent) |
+| Upgrading Skaffold API version to latest | Debugging Skaffold runtime errors (use `agents-plugin:debug` agent) |
 | Creating a standard skaffold.yaml from template | Setting up a non-Skaffold local dev workflow (e.g., Docker Compose) |
 
 ## Context
