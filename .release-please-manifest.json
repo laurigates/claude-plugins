@@ -1,6 +1,6 @@
 {
   "accessibility-plugin": "2.3.7",
-  "agent-patterns-plugin": "2.62.1",
+  "agent-patterns-plugin": "2.62.2",
   "agents-plugin": "1.16.3",
   "android-play-plugin": "1.2.0",
   "api-plugin": "2.1.0",
@@ -29,7 +29,7 @@
   "health-plugin": "1.24.14",
   "home-assistant-plugin": "1.4.2",
   "homebrew-plugin": "1.1.0",
-  "hooks-plugin": "2.23.6",
+  "hooks-plugin": "2.23.7",
   "kernel-plugin": "1.2.0",
   "kitty-plugin": "2.0.2",
   "kubernetes-plugin": "1.10.5",
