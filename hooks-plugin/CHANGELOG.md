@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.7](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.6...hooks-plugin-v2.23.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** create info/ before the worktree exclude hint appends ([#4070](https://github.com/laurigates/claude-plugins/issues/4070)) ([c4d267e](https://github.com/laurigates/claude-plugins/commit/c4d267ee4960ba428cf790e86435374d02d4d9d3)), closes [#4059](https://github.com/laurigates/claude-plugins/issues/4059)
+
 ## [2.23.6](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.5...hooks-plugin-v2.23.6) (2026-12-08)
 
 
