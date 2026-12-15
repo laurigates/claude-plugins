@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.2.0...git-plugin-v3.3.0) (2026-12-15)
+
+
+### Features
+
+* **git-plugin:** add github-review-suggestions skill ([#4089](https://github.com/laurigates/claude-plugins/issues/4089)) ([0e5534f](https://github.com/laurigates/claude-plugins/commit/0e5534f1244344f659453a05073aa9dcd7151ec0))
+
 ## [3.2.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.1.1...git-plugin-v3.2.0) (2026-12-15)
 
 
