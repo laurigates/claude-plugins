@@ -234,7 +234,9 @@ def check_taxonomy(tax: object, for_provision: bool = False) -> list[str]:
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
         problems.append("max_routing_labels must be a whole number of at least 1")
     mech = tax.get("mechanical_paths", [])
-    if not isinstance(mech, list) or not all(isinstance(g, str) and g.strip() for g in mech):
+    if not isinstance(mech, list) or not all(
+        isinstance(g, str) and g.strip() for g in mech
+    ):
         problems.append("mechanical_paths must be a list of globs")
     for section, entries in tax.items():
         if section.startswith(("$", "_")) or section in SETTINGS:
