@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.0...tools-plugin-v2.18.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **tools-plugin:** align justfile-expert templates with configure-justfile ([baeeeac](https://github.com/laurigates/claude-plugins/commit/baeeeac24ad0d9f985cbf17083c14e2495bbe68e))
+
 ## [2.18.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.17.3...tools-plugin-v2.18.0) (2026-12-08)
 
 

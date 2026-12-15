@@ -491,7 +491,12 @@ path that is a variable or glob given a `--prs` list. Each such refusal names
 the accepted form: the path spelled as an absolute path, `~/…`, `$HOME/…` or
 `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` (the installed copy is
 `~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh`)
-with literal `--repo`/`--prs`/`--review-ts` values. `-h`/`--help` is allowed.
+with literal `--repo`/`--prs`/`--review-ts` values. Also denied: under
+`bash|sh|zsh|source` with an unquoted script path, a quoted argument
+(`--review-ts "$(date -u …)"`), and nested text joined with more words
+(`bash -c '…' x`). That refusal names the quoted argument, not the path, and
+advises double-quoting the path (`bash "<path>" … --review-ts "$(date -u …)"`
+is checked) or passing unquoted literals. `-h`/`--help` is allowed.
 Each listed PR costs one `gh pr view`, run sequentially inside the hook's 20 s
 timeout.
 

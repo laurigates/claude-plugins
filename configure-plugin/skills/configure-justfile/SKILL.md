@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-14
 reviewed: 2025-12-16
 description: Check and configure Justfiles with standard recipes. Use when setting up a Justfile, auditing for missing recipes, or migrating from Makefile to Justfile.
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(just --list *), Bash(just --summary *), AskUserQuestion, TodoWrite
@@ -64,10 +64,9 @@ Check for required recipes:
 
 | Recipe | Purpose | Severity |
 |--------|---------|----------|
-| `default` | Alias to help (first recipe) | FAIL if missing |
-| `help` | Display available recipes | FAIL if missing |
+| `default` | First recipe; runs `just --list` | FAIL if missing |
 | `test` | Run test suite | FAIL if missing |
-| `lint` | Run linters | FAIL if missing |
+| `lint` | Read-only: linter **and** format check, the same commands CI runs | FAIL if missing |
 | `build` | Build project artifacts | WARN if missing |
 | `clean` | Remove temporary files | WARN if missing |
 
@@ -79,6 +78,7 @@ Check for context-dependent recipes:
 | `start` | If project has runnable service | INFO |
 | `stop` | If project has background service | INFO |
 | `dev` | If project supports watch mode | INFO |
+| `help` | Optional; `default` already lists recipes. Accept `alias help := default` | INFO |
 
 ### Step 3: Check compliance settings
 
@@ -89,7 +89,11 @@ Validate Justfile settings:
 | File exists | justfile present | FAIL if missing |
 | Default recipe | First recipe is `default` | WARN if missing |
 | Dotenv loading | `set dotenv-load` present | INFO |
-| Help recipe | Lists all recipes | FAIL if missing |
+| Default lists recipes | `default` runs `just --list` | FAIL if missing |
+| `lint` is read-only | Includes the formatter in `--check` mode (ruff format, cargo fmt, …); never `--fix` | WARN if it mutates or skips the format check |
+| Argument passthrough | `set positional-arguments` with `"$@"` in the body; `{{args}}` re-splits a quoted argument | WARN if `*args` is interpolated |
+| Groups | `[group("…")]` on each public recipe, so `just --list` is grouped (banners alone do not group the listing) | WARN if a justfile with >10 recipes has none |
+| Destructive recipes | `[confirm("…")]` on recipes that delete data (`db-reset`, `clean-all`) | WARN if missing |
 | Language-specific | Commands match project type | FAIL if mismatched |
 | Recipe descriptions | What `just --list` actually renders is usable | WARN if any are fragments |
 
@@ -127,10 +131,9 @@ Project Type: python (detected)
 Justfile: Found
 
 Recipe Status:
-  default ✅ PASS
-  help    ✅ PASS (just --list)
+  default ✅ PASS (just --list)
   test    ✅ PASS (uv run pytest)
-  lint    ✅ PASS (uv run ruff check)
+  lint    ✅ PASS (ruff check + ruff format --check)
   build   ✅ PASS (docker build)
   clean   ✅ PASS
   format  ✅ PASS (uv run ruff format)
@@ -139,8 +142,10 @@ Recipe Status:
   dev     ✅ PASS (uv run uvicorn --reload)
 
 Settings Status:
-  dotenv-load         ✅ PASS
-  positional-arguments ℹ️  INFO (not set)
+  dotenv-load          ✅ PASS
+  positional-arguments ✅ PASS ("$@" passthrough)
+  groups               ✅ PASS
+  confirm              ⚠️  WARN (db-reset has no [confirm])
 
 Descriptions (what `just --list` renders):
   4 recipes list a fragment rather than a description
@@ -159,8 +164,9 @@ If `--fix` flag or user confirms:
 
 1. **Missing Justfile**: Create from standard template based on project type
 2. **Missing recipes**: Add recipes with appropriate commands
-3. **Missing settings**: Add `set dotenv-load` if `.env` exists
-4. **Missing help**: Add help recipe with `just --list`
+3. **Missing settings**: Add `set dotenv-load` if `.env` exists, and `set positional-arguments` when any recipe forwards `*args`
+4. **Argument passthrough**: Replace `{{args}}` with `"$@"`
+5. **Missing groups / confirms**: Add `[group("…")]` to public recipes and `[confirm("…")]` to destructive ones
 
 Use language-specific commands from the template section in [REFERENCE.md](REFERENCE.md).
 

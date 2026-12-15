@@ -27,7 +27,8 @@ branch)::
      "area":  {"ota": {"description": "...", "color": "0e8a16", "scopes": ["ota"]}},
      "core":  {"components": {"paths": ["packages/components/**"]}},
      "type_words_as_scope": false,
-     "max_routing_labels": 3}
+     "max_routing_labels": 3,
+     "mechanical_paths": ["**/uv.lock"]}
 
 ``build`` and ``area`` entries own a label's colour and, when they give one,
 its description; ``core`` entries carry only ``paths`` and ``scopes``, and
@@ -36,13 +37,16 @@ one of its scopes. A glob matches the whole repo-relative path: ``*`` and ``?``
 stay inside one path segment, ``**`` crosses segments, and a trailing ``/**``
 also matches the directory itself.
 
-Two top-level settings change how ``classify`` reads an item.
+Three top-level settings change how ``classify`` reads an item.
 ``type_words_as_scope`` (default false) offers a title's type word ("docs" in
 "docs(robot): ...") as a scope too, so it can select a ``docs`` entry. A bare
 type word with no parenthesised scope ("docs: ...") is offered either way.
 ``max_routing_labels`` (default 3) caps the routing labels a pull request
 takes; the title's count first, and the changed-file labels matching the most
 files fill the rest.
+``mechanical_paths`` (default: the lockfiles in DEFAULT_MECHANICAL_PATHS)
+gives a pull request the ``--mechanical-label`` (``mechanical``) when every
+file it changes matches one of the globs; ``[]`` switches it off.
 
 Every label name comes from a flag default (``--build-prefix build:``,
 ``--area-prefix area:``, ``--core-prefix core:``, ``--needs-prefix needs:``,
@@ -108,7 +112,24 @@ SECTIONS = ("build", "area", "core")
 # Top-level taxonomy keys that are settings, not sections, with their defaults.
 DEFAULT_TYPE_WORDS_AS_SCOPE = False
 DEFAULT_MAX_ROUTING_LABELS = 3
-SETTINGS = ("type_words_as_scope", "max_routing_labels")
+# A pull request whose every changed file matches one of these takes the
+# mechanical label. Lockfiles only: a regenerated lock is a change no reviewer
+# reads line by line, and CI is what checks it. A taxonomy's
+# ``mechanical_paths`` replaces the list; an empty list switches it off.
+DEFAULT_MECHANICAL_PATHS = (
+    "**/uv.lock",
+    "**/poetry.lock",
+    "**/package-lock.json",
+    "**/npm-shrinkwrap.json",
+    "**/pnpm-lock.yaml",
+    "**/yarn.lock",
+    "**/bun.lock",
+    "**/bun.lockb",
+    "**/Cargo.lock",
+    "**/go.sum",
+    "**/.terraform.lock.hcl",
+)
+SETTINGS = ("type_words_as_scope", "max_routing_labels", "mechanical_paths")
 # Label families provisioned elsewhere that a taxonomy may not rename into a
 # build: or area: label, besides the type, core, needs and blocked labels.
 RESERVED_RENAME_PREFIXES = ("merge:",)
@@ -132,6 +153,7 @@ class Config(NamedTuple):
     core_prefix: str
     needs_prefix: str
     blocked_label: str
+    mechanical_label: str
     type_labels: tuple[str, ...]
     type_keywords: dict[str, str]  # title keyword -> type label
     never_derive: frozenset[str]
@@ -211,6 +233,11 @@ def check_taxonomy(tax: object, for_provision: bool = False) -> list[str]:
     cap = tax.get("max_routing_labels", DEFAULT_MAX_ROUTING_LABELS)
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
         problems.append("max_routing_labels must be a whole number of at least 1")
+    mech = tax.get("mechanical_paths", [])
+    if not isinstance(mech, list) or not all(
+        isinstance(g, str) and g.strip() for g in mech
+    ):
+        problems.append("mechanical_paths must be a list of globs")
     for section, entries in tax.items():
         if section.startswith(("$", "_")) or section in SETTINGS:
             continue
@@ -485,6 +512,15 @@ def derive(
         return hits
 
     capped: list[dict] = []
+    files = item.get("files") or []
+    mech = tax.get("mechanical_paths", DEFAULT_MECHANICAL_PATHS)
+    if (
+        item.get("is_pr")
+        and files
+        and mech
+        and all(any(path_matches(f, glob) for glob in mech) for f in files)
+    ):
+        derived[cfg.mechanical_label] = f"files:all {len(files)} mechanical"
     if item.get("is_pr"):
         hits = {
             name: paths
@@ -1492,6 +1528,11 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--needs-prefix", default="needs:")
     g.add_argument("--blocked-label", default="blocked")
     g.add_argument(
+        "--mechanical-label",
+        default="mechanical",
+        help="label for a PR whose every changed file matches mechanical_paths",
+    )
+    g.add_argument(
         "--type-labels",
         default="bug,enhancement,chore,docs,security,refactor",
         help="comma-separated type labels; an item needs one",
@@ -1633,12 +1674,15 @@ def config_from(a: argparse.Namespace) -> Config:
             raise Error(f"empty_prefix: --{flag.replace('_', '-')} must not be empty")
     if not a.blocked_label.strip():
         raise Error("empty_label: --blocked-label must not be empty")
+    if not a.mechanical_label.strip():
+        raise Error("empty_label: --mechanical-label must not be empty")
     return Config(
         build_prefix=a.build_prefix,
         area_prefix=a.area_prefix,
         core_prefix=a.core_prefix,
         needs_prefix=a.needs_prefix,
         blocked_label=a.blocked_label,
+        mechanical_label=a.mechanical_label,
         type_labels=tuple(t.strip() for t in a.type_labels.split(",") if t.strip()),
         type_keywords=parse_type_map(a.type_map),
         never_derive=frozenset(

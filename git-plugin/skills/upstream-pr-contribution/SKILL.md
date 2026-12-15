@@ -3,7 +3,7 @@ name: upstream-pr-contribution
 description: "Opening or updating a pull request against a repository you do not own. Use when opening or pushing to one: read CONTRIBUTING.md in full, run the branch preflight, meet the gates bots enforce."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh *), Bash(gh api *), Bash(base64 *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh pr create *), Bash(git diff *), Bash(git log *), Agent, Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-12-03
+modified: 2026-12-14
 reviewed: 2026-09-12
 ---
 
@@ -156,6 +156,27 @@ which observable is still unchecked.
 - The house style for a portfolio-internal PR body (detailed, sectioned,
   evidence-heavy) is **wrong** for an upstream one. Different audience,
   different budget for your words.
+
+### When the template restricts LLM-written text
+
+Some templates or CONTRIBUTING files ask contributors not to use an LLM to
+write the PR. The user's own review and edit is what that rule protects, so
+Claude still drafts the body for the user to verify:
+
+- Write the body to a file (`pr-body.md`) in the user's style, then run
+  `prose-plugin:prose-check` on it and one Opus cold read
+  (`agent-patterns-plugin:cold-read-gate`, maintainer persona as in
+  [After a split, rebase or amend](#after-a-split-rebase-or-amend--rewrite-the-description)).
+- Leave any attestation checkbox unticked ("I have manually audited the
+  code", "I wrote this description"): ticking it is the user's statement.
+- Hand over the file and the command for the user to run after editing,
+  instead of opening the PR:
+  `gh pr create -R <owner>/<repo> --head <fork-owner>:<branch> -F pr-body.md`
+
+> Evidence (2026-12, `Ralim/IronOS#2276`): the template said "Do NOT use the
+> LLM to write the PR", and Claude first returned an empty template. The user
+> asked for a draft to verify; prose-check fixed two candidates and the cold
+> read caught an unexplained byte count and an unticked attestation box.
 
 ## Bots enforce on a deadline
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.29.0...testing-plugin-v3.30.0) (2026-12-14)
+
+
+### Features
+
+* **testing-plugin:** add test-pyramid-audit skill ([#4063](https://github.com/laurigates/claude-plugins/issues/4063)) ([bd42491](https://github.com/laurigates/claude-plugins/commit/bd42491f2fe813ecc003e17118fdb8b697180af0))
+
 ## [3.29.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.28.0...testing-plugin-v3.29.0) (2026-12-14)
 
 
