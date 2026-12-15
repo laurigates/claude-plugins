@@ -283,12 +283,30 @@ assert_context_contains "from a linked worktree, context names the MAIN repo's i
 assert_silent "\$TMPDIR scratch worktree in un-ignored repo is silent" \
     "$(make_json "git worktree add --detach $WORK/scratch2 HEAD" "$REPO")"
 
+# The printed command creates info/ first: a clone without .git/info/ made a
+# bare `echo >> info/exclude` fail (issue #4059).
+assert_reason_contains "deny's exclude command creates info/ first" \
+    "mkdir -p '$REPO/.git/info' && echo '.claude/worktrees/' >> '$REPO/.git/info/exclude'" \
+    "$(make_json "git worktree add -b feat/x ../infra-wt-x origin/main" "$REPO")"
+
 # The exclude command the guard prints must actually silence it — extract it
-# from the message and run it, never retype it.
+# from the message and run it, never retype it. FRESH has no .git/info/, the
+# layout that broke the old command (issue #4059).
+rm -rf "$FRESH/.git/info"
 J=$(make_json "git worktree add -b feat/x ../fresh-wt-x origin/main" "$FRESH")
-EXCL_CMD=$(reason_of "$J" | sed -n "s/^  \(echo '\.claude\/worktrees\/' >> .*\)$/\1/p" | head -1)
+assert_reason_contains "repo without info/ still gets the warning" "not git-ignored" "$J"
+EXCL_CMD=$(reason_of "$J" | sed -n "s/^  \(mkdir -p '.*' && echo '\.claude\/worktrees\/' >> .*\)$/\1/p" | head -1)
 if [ -n "$EXCL_CMD" ]; then
-    (cd "$FIXBASE" && bash -c "$EXCL_CMD") >/dev/null 2>&1
+    if (cd "$FIXBASE" && bash -c "$EXCL_CMD") >/dev/null 2>&1; then
+        printf "  PASS: printed exclude command succeeds without info/\n"; PASS=$((PASS + 1))
+    else
+        printf "  FAIL: printed exclude command failed without info/\n"; FAIL=$((FAIL + 1))
+    fi
+    if git -C "$FRESH" check-ignore -q -- ".claude/worktrees/x"; then
+        printf "  PASS: git check-ignore passes after the printed command\n"; PASS=$((PASS + 1))
+    else
+        printf "  FAIL: git check-ignore still fails after the printed command\n"; FAIL=$((FAIL + 1))
+    fi
     assert_reason_lacks "after running the printed exclude command, the warning is gone" "not git-ignored" "$J"
     assert_silent "after running the printed exclude command, an allowed add is silent" \
         "$(make_json "git worktree add -b feat/x .claude/worktrees/x origin/main" "$FRESH")"

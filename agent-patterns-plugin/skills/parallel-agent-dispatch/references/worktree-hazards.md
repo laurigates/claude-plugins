@@ -357,6 +357,7 @@ worktrees you don't own" owns them):
 - Every path carries **this run's own** `wf_<run-id>-` prefix. Never remove a worktree another session created.
 - **Never `--force`.** A non-forced remove *refuses* on a dirty tree, and that refusal is precisely what makes the sweep safe.
 - Skip any `locked` worktree — `locked` is a live-work signal.
+- **Initialized submodules block a plain remove.** `git worktree remove` refuses a worktree with an initialized submodule ("working trees containing submodules cannot be moved or removed"), even after `git submodule deinit --all -f`. For a worktree that is **your own** and whose `git status` shows it clean, `git worktree remove --force` is the route; the **Never `--force`** condition still holds for every other worktree (#4059).
 
 **Incidents behind these conditions** (moved from `.claude/rules/agent-coworker-detection.md`):
 
@@ -366,7 +367,7 @@ worktrees you don't own" owns them):
 Distinct from `workflow-orchestration-plugin:workflow-interrupted-run-recovery`
 § 5, which covers a run **killed** mid-flight: there salvage precedes a
 `--force` removal. Here the run **completed**, so there is nothing to salvage
-and force is never warranted.
+and force is never warranted outside the initialized-submodule case in the scoping conditions.
 
 ## PR feedback on a worktree agent's PR: resume the original agent, don't spawn a fresh one
 

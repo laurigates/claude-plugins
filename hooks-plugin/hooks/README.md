@@ -805,9 +805,10 @@ fix the agent can make itself.
   `<main-repo>/.claude/worktrees/` is not ignored, every worktree there shows up
   as an untracked directory in the main checkout, and an untracked-files Stop
   hook asks to commit it (issue #3436). The deny message then adds the
-  `echo '.claude/worktrees/' >> '<info/exclude>'` command (the exclude path
-  comes from `git rev-parse --git-path info/exclude`, so a linked worktree names
-  the shared file), and an allowed add gets the same note as `additionalContext`
+  `mkdir -p '<info>' && echo '.claude/worktrees/' >> '<info/exclude>'` command
+  (the exclude path comes from `git rev-parse --git-path info/exclude`, so a
+  linked worktree names the shared file; the `mkdir -p` covers a clone with no
+  `info/` directory, issue #4059), and an allowed add gets the same note as `additionalContext`
   without being blocked. The hook never writes the exclude file itself: a
   PreToolUse hook that mutates the repo would act on a command that has not run
   yet. A `check-ignore` error says nothing.
@@ -834,14 +835,15 @@ correctly.
 ### Testing
 
 ```bash
-bash hooks-plugin/hooks/test-worktree-location-guard.sh   # 68 passed, 0 failed
+bash hooks-plugin/hooks/test-worktree-location-guard.sh   # 72 passed, 0 failed
 ```
 
 The suite builds its fixture repos under `$HOME/.cache`, not `mktemp -d`: the
 hook exempts temp dirs, so fixtures there would be allowed wholesale. It
 extracts the suggested fix from the deny message and re-feeds it, asserting the
 hook allows its own correction. It does the same with the printed exclude
-command: it runs it in a fresh fixture repo and asserts the warning is gone.
+command: it runs it in a fresh fixture repo with no `.git/info/` directory and
+asserts the command succeeds and the warning is gone.
 
 ### Exit Codes
 
