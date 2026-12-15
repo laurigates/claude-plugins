@@ -135,7 +135,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v5.0.1
+      - uses: googleapis/release-please-action@v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
