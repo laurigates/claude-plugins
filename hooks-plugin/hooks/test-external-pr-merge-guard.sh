@@ -1298,6 +1298,24 @@ ck_chain_home "HOME is relative"                      DENY "$MC_SELF" "rel/home"
 ck_chain_home "HOME reassigned earlier"               DENY "$MC_SELF" "$H33" "HOME=/tmp; \$HOME/merge-chain.sh $MC_ARGS"
 ck_chain_home "\$HOME path, --prs still literal-only" DENY "$MC_SELF" "$H33" "\$HOME/merge-chain.sh --repo laurigates/claude-plugins --prs \$P --review-ts x" "unquoted"
 
+echo "-- a quoted argument after an unquoted path under bash: the refusal names it, not the path"
+# Under a shell invoker with an unquoted script path, a quoted argument such as
+# --review-ts "$(date …)" is read as nested shell text joined with more words.
+# The refusal used to blame the script path ("the word '<path>' still holds a
+# quote") and advise spelling it literally, which it already was.
+MC_DATE_ARGS='--repo laurigates/claude-plugins --prs 219,220,227 --review-ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)"'
+ck_chain_home "bash \$HOME path + \"\$(date …)\" argument" DENY "$MC_SELF" "$H33" "bash \$HOME/$MC_CACHE $MC_DATE_ARGS" "command substitution"
+case "$LAST_REASON" in
+    *"the word '/"*|*"script path spelled literally"*)
+        printf '  FAIL concat refusal blames the literal script path\n'; FAIL=$((FAIL + 1)) ;;
+    *) printf '  ok   concat refusal does not blame the literal script path\n'; PASS=$((PASS + 1)) ;;
+esac
+ck_reason "concat refusal names the quoted-path retry" "bash \"<path>\""
+ck_chain_home "bash \$HOME path + literal timestamp, self"   ALLOW "$MC_SELF"     "$H33" "bash \$HOME/$MC_CACHE $MC_ARGS"
+ck_chain_home "bash quoted \"\$HOME/…\" + \"\$(date …)\", self"     ALLOW "$MC_SELF"     "$H33" "bash \"\$HOME/$MC_CACHE\" $MC_DATE_ARGS"
+ck_chain_home "bash quoted \"\$HOME/…\" + \"\$(date …)\", stranger" DENY  "$MC_STRANGER" "$H33" "bash \"\$HOME/$MC_CACHE\" $MC_DATE_ARGS" "#220"
+ck_chain "bash -c '…' joined with more words" DENY "$MC_SELF" "bash -c 'merge-chain.sh $MC_ARGS' extra" "joined with more words"
+
 echo "== issue #3882: quoted variable script paths — only the two plugin variables resolve =="
 # Decision on #3882 (2026-12-03, option 2): a quoted variable path is no longer
 # accepted by its file name. "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" and
