@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.1.0...git-plugin-v3.1.1) (2026-12-15)
+
+
+### Documentation
+
+* **git-plugin:** draft upstream PR text when the template restricts LLM writing ([#4071](https://github.com/laurigates/claude-plugins/issues/4071)) ([740da13](https://github.com/laurigates/claude-plugins/commit/740da136248fabb01f54be4a064021a48e69e7dd)), closes [#4056](https://github.com/laurigates/claude-plugins/issues/4056)
+
 ## [3.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.0.1...git-plugin-v3.1.0) (2026-12-08)
 
 
