@@ -1,6 +1,6 @@
 ---
 created: 2026-01-21
-modified: 2026-12-03
+modified: 2026-12-15
 reviewed: 2026-06-10
 name: git-pr
 description: "From an already-pushed branch: open the pull request with body, labels, reviewers and issue refs. Use when the user says \"create PR\", \"open pull request\", or \"submit for review\"."
@@ -168,6 +168,12 @@ A PR opened with `--draft` ends its body with a `## Draft status` section: what
 is incomplete, and the exact condition for `gh pr ready`. A draft without one
 gives nobody a reason to mark it ready, and an automated PR sweep surfaces it
 instead of readying it. Run `gh pr ready` yourself once the work is complete.
+
+Label the draft for what holds it, as an issue would be: `needs:decision`,
+`needs:human` or `needs:hardware` when the condition is the maintainer's, `blocked` when
+it waits on another PR or an upstream change, `wip` when nothing outside the PR
+does. The sweep adds `blocked` or `wip` to a draft with none, and never adds
+`mechanical`: only a bot may set that label on a PR.
 
 How to record a blocking PR (same repo or another repo): [REFERENCE.md](REFERENCE.md#draft-status-dependencies).
 
