@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
+modified: 2026-12-15
 reviewed: 2026-11-10
 name: github-labels
 description: "GitHub labels via gh CLI and the build:/area:/needs: taxonomy. Use when labeling a PR or issue, checking which labels a repo has, or creating a label."
@@ -52,6 +52,7 @@ larger repo a label that exists reads as missing.
 | `area:<name>` | A toolchain or subsystem that cuts across builds | The repo's taxonomy file |
 | `core:<name>` | Repo machinery: `core:ci`, `core:quality`, `core:agent`, `core:build`, `core:components`, `core:docs` | The standard set |
 | `needs:hardware`, `needs:decision`, `needs:human`, `blocked` | What stops the issue being picked up | The standard set |
+| `mechanical` | No judgement needed: a lockfile refresh, a rename, a fix a script or linter could make | The standard set |
 
 An issue carries one type label and at least one routing label (`build:`,
 `area:` or `core:`). A repository that does not use these prefixes is labelled
@@ -71,6 +72,18 @@ label.
 | `needs:decision` | An agent stopping on a call that is the maintainer's, with a comment giving the options and a recommendation | Whoever records the decision in a comment |
 | `needs:human` | An agent, when the work needs a live session, credentials, local data or a scheduled run | The maintainer, or the agent that lands the work |
 | `blocked` | Together with a `blocked_by` dependency link when the blocker is an issue; by hand when it is a PR or an upstream change | The `unblock` subcommand for linked issues; by hand otherwise |
+
+## Mechanical Work: Who Sets It and What It Unlocks
+
+| On | Set by | Effect |
+|----|--------|--------|
+| An issue | An agent or the maintainer, when the fix is mechanical | A triage signal: routines can pick these first. Nothing else reads it |
+| A PR | `classify` (through the issue-labels workflow, as `github-actions[bot]`) when every changed file matches the taxonomy's `mechanical_paths` (default: lockfiles), or a bot that opens mechanical PRs | pr-sweep merges the PR once CI is green without waiting for a review, **only when a bot applied the label** |
+
+An agent never adds `mechanical` to its own PR: pr-sweep reads who applied the
+label from the PR's timeline, and a label added by a user account counts for
+nothing. Labelling an issue `mechanical` does not carry over to the PR that
+fixes it.
 
 The dependency link is the record and `blocked` shows it on the issue list.
 Add the link with the `git-issue-hierarchy` skill (`--blocked-by <N>`), then
@@ -92,7 +105,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/issue-labels.py" <subcommand> --repo <own
 | Subcommand | Does | Writes |
 |------------|------|--------|
 | `provision` | Creates the taxonomy file's missing `build:` and `area:` labels, updates colour and (when the entry gives one) description, renames through `renamed_from`. Refuses any other name, and a rename from a type, `core:`, `needs:`, `blocked`, `merge:*` or `dependencies` label; an unprefixed label may be renamed. Deletes nothing. An absent taxonomy file is `taxonomy_missing`, an empty one `taxonomy_empty`. `--dry-run` prints the actions | Labels |
-| `classify --issue <N>` or `--pr <N>` | Prints the labels the item's title, body and changed files point at, as JSON (`add`). A prefix that already has a label is skipped. It does not set `security` | Nothing |
+| `classify --issue <N>` or `--pr <N>` | Prints the labels the item's title, body and changed files point at, as JSON (`add`). A prefix that already has a label is skipped. It does not set `security`. A PR whose every file matches `mechanical_paths` also gets `mechanical` | Nothing |
 | `validate --issue <N> --labels-file <file>` | Filters labels a model proposed: type labels and `build:`/`area:`/`core:`/`needs:` names that exist in the repo. A `needs:` label is kept only with a quote found in the issue, and of two type labels only the first | Nothing |
 | `unblock --issue <N>` | After issue N closes, removes `blocked` from each open issue it was blocking whose `blocked_by` issues are all closed | Removes `blocked` |
 | `audit` | Lists open issues with no type label, no routing label, `blocked` without a link, an open `blocked_by` link without `blocked`, or a `needs:` label older than `--needs-stale-days` (30) | Nothing |
