@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.1.0...reverse-engineering-plugin-v1.2.0) (2026-12-15)
+
+
+### Features
+
+* **reverse-engineering-plugin:** add embedded OS feasibility, undocumented ISA, safe patching, and zero-UART probing skills ([#4078](https://github.com/laurigates/claude-plugins/issues/4078)) ([c1becaf](https://github.com/laurigates/claude-plugins/commit/c1becaf2e88269a757751b6eb67520ae9e3ca390))
+
 ## [1.1.0](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.0.0...reverse-engineering-plugin-v1.1.0) (2026-11-17)
 
 
