@@ -593,7 +593,7 @@ case "$TOOL_NAME" in
         if (pq) { emit_chain_fail("quote", TO[ci], ""); return }
         if (!pud && pdyn) { emit_chain_fail("varpath", pw, ""); return }
         if (!script && pud) { emit_chain_fail("split", TO[ci], ""); return }
-        if (!script && concat) { emit_chain_fail("quote", TO[ci], ""); return }
+        if (!script && concat) { emit_chain_fail("concat", TO[ci], ""); return }
         if (CSTOP == "(" || CSTOP == BT || CSTOP == "quote") { emit_chain_fail("unparsable", "", ""); return }
         if (!chain_parse()) {
           if (CERR != "help") emit_chain_fail(CERR, CDET, CREPO)
@@ -1345,6 +1345,7 @@ check_record() {
   # knowing what it merges.
   if [ "$kind" = "chain" ]; then
     local what_chain="merge-chain.sh merges every PR in its --prs list, so this hook checks each one's author before the script runs" detail="$2" why
+    local retry_chain="Retry with the script path spelled literally — an absolute path, ~/…, \$HOME/…, \"\$HOME/…\" or, from the git-merge-hazards skill, \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" (the installed copy is ~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh) — and literal values: bash <that path> --repo OWNER/REPO --prs 219,220 --review-ts <UTC timestamp>"
     case "$unv" in
       norepo)     why="it has no --repo OWNER/REPO argument" ;;
       badrepo)    why="its --repo value '${detail}' is not OWNER/REPO" ;;
@@ -1354,13 +1355,15 @@ check_record() {
       dynrepo)    why="its --repo value is a shell variable or command substitution (${detail}), so the repository is not known until it runs" ;;
       split)      why="the word '${detail}' holds an unquoted variable, substitution, glob or brace, which the shell can expand into more arguments (another --prs or --repo)" ;;
       quote)      why="the word '${detail}' still holds a quote or backslash after one level of quoting, or its quoted text is joined with more words (nested shell text), so this hook cannot be sure how the inner shell splits it" ;;
+      concat)     why="quoted text in the command is joined with more words: an argument after the unquoted script path is quoted under a shell invoker (bash, sh, zsh, source), for example --review-ts \"\$(date -u …)\" with its command substitution, or nested command text (bash -c '…', eval '…') is followed by more words, so this hook cannot be sure how the shell splits it"
+                  retry_chain="Retry with the script path in double quotes, which keeps a quoted argument a single word: bash \"<path>\" --repo OWNER/REPO --prs 219,220 --review-ts \"\$(date -u +%Y-%m-%dT%H:%M:%SZ)\" — or pass every argument as an unquoted literal (--review-ts 2026-12-13T07:54:00Z), or run the script directly rather than as nested command text" ;;
       cmdword)    why="the script path '${detail}' is a shell variable, substitution or glob, so this hook cannot tell whether it is merge-chain.sh" ;;
       varpath)    why="the script path ${detail} is built from a shell variable or substitution, so this hook cannot tell which file runs; only \$HOME and the exact plugin paths \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" and \"\${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh\" are resolved" ;;
       novalue)    why="${detail} has no value" ;;
       unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P])" ;;
       *)          why="its arguments could not be parsed (a command substitution or unterminated quote cut them off)" ;;
     esac
-    deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} Retry with the script path spelled literally — an absolute path, ~/…, \$HOME/…, \"\$HOME/…\" or, from the git-merge-hazards skill, \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" (the installed copy is ~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh) — and literal values: bash <that path> --repo OWNER/REPO --prs 219,220 --review-ts <UTC timestamp>"
+    deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} ${retry_chain}"
   fi
 
   # A bare backtick or `(` truncated the merge statement mid-argument (see the

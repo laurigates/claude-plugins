@@ -159,7 +159,7 @@ jobs:
           script: cat "${RUNNER_TEMP}/audit-body.md"
           title: 'Fleet drift: ComfyUI packs vs the scaffold template ({date})'
           supersede: 'true'
-          extra-labels: comfyui-plugin,maintenance
+          extra-labels: build:comfyui-plugin,maintenance
           assignee: laurigates
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
           processing: |

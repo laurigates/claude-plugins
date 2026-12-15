@@ -1,10 +1,13 @@
 # Reverse-Engineering Plugin
 
 Low-level reverse-engineering workflows: decompiling binaries, carving firmware
-images apart, reasoning about hardware/VM passthrough and TEE-sealed secrets, and
-reading ACPI tables. The skills grew out of recurring RE work across several
-projects — a 1998 game port (`skullcaps`), Switch homebrew, and a laptop
-firmware/fingerprint investigation — distilled into reusable form.
+images apart, reasoning about hardware/VM passthrough and TEE-sealed secrets,
+reading ACPI tables, assessing embedded OS feasibility, bootstrapping
+undocumented ISAs, safely patching compressed firmware in-place, and building
+zero-UART read-only live probes. The skills grew out of recurring RE work across
+several projects — a 1998 game port (`skullcaps`), Switch homebrew, a laptop
+firmware/fingerprint investigation, and embedded consumer IoT firmware — distilled
+into reusable form.
 
 These cover the parts that are the same regardless of target: how to drive
 Ghidra at scale, where things live in a flash dump, what a TEE actually protects,
@@ -33,3 +36,7 @@ Related skills elsewhere:
 | `sgx-sealed-secret-recovery` | Whether a TEE-sealed secret is recoverable: the CPU+MRSIGNER binding, `EGETKEY`, the created-on-device inference, routes that work (capture at source, non-attesting peers, run the genuine enclave) vs don't (off-platform unseal, hypervisor peek, closed side channels) |
 | `device-passthrough-feasibility` | Whether hardware or a physical address range can be forwarded into a VM: what's bindable, the `/proc/iomem`+e820 classification, data-plane vs control-plane, and why a TEE makes the VM boundary the wrong layer |
 | `re-deterministic-examiner` | Build a deterministic examiner for a binary format instead of guessing its structure: slice into labelled units + a manifest, measure the slicing and refuse when underdetermined, keep it diffable and shell-reachable |
+| `embedded-os-feasibility` | Assess feasibility of running an alternative OS (Linux, FreeRTOS, Zephyr, NuttX) on a proprietary SoC by auditing MMIO compatibility, closed blobs, and subsystem blockers |
+| `undocumented-isa-re` | Bootstrap disassembly for undocumented or compressed-mode ISAs and overlaid firmware: per-tag overlay reconstruction, mixed-ISA partitioning, bus-alias/PC-scaling math, and incremental decoder cross-referencing |
+| `firmware-inplace-patch-safety` | Design and validate surgical in-place patches inside compressed/containerized firmware without shifting chunk boundaries: recovery gate, single-chunk budget, round-trip CRC/boundary verification |
+| `zero-uart-live-probe` | Repurpose an existing network request handler (HTTP/ZeroConf/UPnP) as a strictly read-only live probe / hardware oracle when UART, JTAG, or shell access is unavailable |

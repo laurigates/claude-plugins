@@ -1,6 +1,6 @@
 {
-  "lastCheckedVersion": "2.1.339",
-  "lastCheckedDate": "2026-12-07",
+  "lastCheckedVersion": "2.1.347",
+  "lastCheckedDate": "2026-12-15",
   "rewindNote": "Rewound from 2.1.257 to 2.1.185 on 2026-09-03. The excerpt is sliced from lastCheckedVersion forward, so the pointer must name the last version a review actually covered. 2.1.257 was written by the Fable 5.1 adaptation sweep (docs/audits/fable-5.1-adaptation-2026-09-02.md), whose declared window was 2.1.232-2.1.257 -- it advanced the pointer past 46 versions it never read. The automated changelog review had already gone silent after 2.1.185: 22 successful runs, 13 consecutive filing nothing, last tracking issue #1733 (2026-06-21). The blind spot's confirmed casualty was the subagent nesting ceiling in .claude/rules/agent-development.md, which instructed 5 levels after 2.1.217 disabled nesting by default and 2.1.219 set it to 3. CORRECTED 2026-09-16: that line was already fixed on 2026-09-02 (the file now carries a depth-3 default with a per-version history table); the fix and this note crossed in flight, so the 2.1.241 entry's claim that the rule 'still claims 5 levels' was stale when written. The rewind itself was still correct -- the unread ranges were real, and reviewing them found 6 further stale assertions the pointer had hidden.",
   "knownUnreviewedRanges": [
     {
@@ -30,6 +30,38 @@
   ],
   "changelogUrl": "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md",
   "reviewedChanges": [
+    {
+      "version": "2.1.347",
+      "date": "2026-12-15",
+      "windowed": false,
+      "relevantChanges": [
+        "HIGH: skill/command argument substitution: $N is one digit (use $ARGUMENTS[10]+), `ID$1` after capitals stays literal, prices like $20 no longer substituted (2.1.347)",
+        "HIGH (breaking): Bash allow rules like Bash(rm *) / Bash(sed *) no longer cover commands run via xargs (2.1.347)",
+        "HIGH (breaking): Agent SDK and Claude Code GitHub Actions require permission or a Bash allow rule for read-only Bash with shell syntax ($, brackets) (2.1.347)",
+        "HIGH: auto mode ignores approvals from skill/command/agent frontmatter hooks; sandbox.autoAllowBashIfSandboxed no longer approves in auto mode (2.1.345)",
+        "HIGH: sandboxed commands no longer read saved SSH/cloud logins by default; allowRead or sandbox.credentials.preset \"none\" (2.1.341)",
+        "HIGH (breaking): CLAUDE_CONFIG_DIR set stops ~/.claude instructions/rules loading (2.1.347)",
+        "MEDIUM: tool/permission/Stop hook input gains model and context_window.context_window_size; async hook exit-2 message reaches Claude (2.1.345)",
+        "MEDIUM: SessionStart CLAUDE_ENV_FILE append no longer duplicated per resume/compaction; mcp_tool and InstructionsLoaded hook fixes (2.1.346-2.1.347)",
+        "MEDIUM: skill/command/agent frontmatter over 64 KB doesn't load (2.1.340); claude -p exits 1 when a skill can't build its prompt (2.1.346)",
+        "MEDIUM: MCP tasks in forks/subagents (CLAUDE_CODE_DISABLE_MCP_TASKS); subagent worktree lock/deletion fixes; workflow resume via p in /workflows (2.1.345-2.1.347)",
+        "MEDIUM: accept-edits asks before every mv (headless needs Bash(mv *)) (2.1.340); built-in rm-of-home/system-folder refusal (2.1.347)",
+        "MEDIUM: Linux sandbox uses system bwrap/socat (sandbox.bwrapPath/socatPath), sandbox.allowNewRepositories, invalid managed sandbox values no longer ignored (2.1.345-2.1.346)",
+        "MEDIUM: plugin validate bin/ as notes; third-party marketplace listing edits need new version; uninstall/prune secret warnings (2.1.340-2.1.347)"
+      ],
+      "actionsRequired": [
+        "See issue #4086 for the rule update plan",
+        "Update .claude/rules/hooks-reference.md: new hook input fields, async exit-2, CLAUDE_ENV_FILE idempotency, InstructionsLoaded/mcp_tool fixes",
+        "Update .claude/rules/skill-development.md: $N one-digit / $ARGUMENTS[N] substitution, 64 KB frontmatter limit, -p exit 1 on prompt-build failure; audit skills using $N",
+        "Update .claude/rules/agent-development.md and .claude/rules/agent-runtime.md: MCP tasks in subagents, worktree lock fixes, workflow resume, plan-mode agent choice",
+        "Update .claude/rules/agentic-permissions.md and .claude/rules/auto-mode.md: xargs breaking change, SDK/GitHub Actions shell-syntax Bash permission, frontmatter-hook approvals ignored, accept-edits mv, rm safety check",
+        "Audit .github/workflows Claude invocations and configure-plugin workflow templates for allowedTools after the 2.1.347 shell-syntax Bash permission change",
+        "Update .claude/rules/sandbox-guidance.md: credential read default, autoAllowBashIfSandboxed change, bwrap/socat paths, allowNewRepositories, managed sandbox validation",
+        "Update .claude/rules/plugin-structure.md: 64 KB frontmatter limit, marketplace listing propagation, plugin validate bin/ notes",
+        "Review CLAUDE.md / local-model export docs for the CLAUDE_CONFIG_DIR breaking change",
+        "Tracking issue #4086, as read back by the workflow: labels present: changelog-review, maintenance; assignee laurigates present"
+      ]
+    },
     {
       "version": "2.1.339",
       "date": "2026-12-07",

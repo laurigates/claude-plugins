@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.8](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.7...hooks-plugin-v2.23.8) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** name the command-substitution argument when the external-PR guard refuses a concat word ([#4074](https://github.com/laurigates/claude-plugins/issues/4074)) ([c43e229](https://github.com/laurigates/claude-plugins/commit/c43e229e3a687573a6f4cb197f56751e0d2696ba)), closes [#3533](https://github.com/laurigates/claude-plugins/issues/3533)
+
 ## [2.23.7](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.6...hooks-plugin-v2.23.7) (2026-12-15)
 
 
