@@ -72,6 +72,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-local-hazards` | Local git traps where exit 0 lies — commits orphaned after a squash-merge, stray local-`main` commits, duplicate additions from a clean merge, atomic `git add`, a "vanished" staged file, recovering `reset --hard` from a pre-commit stash |
 | `external-pr-trust` | Authorship as a precondition of merging — bot vs stranger classification across `gh` subcommands, what a merge executes, the merge-guard hook, one literal PR number per `gh pr merge` |
 | `github-comment-content` | What a PR or issue comment should say — cut every fact the GitHub page already renders; replying to review: draft, check, approve, then post or hand over the post command |
+| `github-review-suggestions` | Post review change requests on someone else's PR as GitHub suggested changes — one review via `gh api`, `suggestion` blocks, ranges, diff-line limits, draft unless asked to post |
 | `git-repo-detection` | Detect GitHub repository name and owner from git remotes |
 | `git-security-checks` | gitleaks secret scanning and `.gitleaks.toml` allowlists — including why the hook ignores `--files` and has to be run after staging |
 | `git-issue-converge` | Shrink a growing issue backlog: measure inflow vs outflow (`issue-flow.sh`), classify the backlog with a chunked classify-and-verify harness (`classify.workflow.js`), close what is fixed, fold the rest into checklists, ship fixes as one batched PR, one rollup per PR |
