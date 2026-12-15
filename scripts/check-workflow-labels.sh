@@ -66,7 +66,9 @@ set -euo pipefail
 # Labels managed OUTSIDE any workflow. A label belongs here only when it was
 # verified to exist in the repo AND something else genuinely owns its lifecycle
 # -- never to silence a finding. Each entry below was confirmed present via the
-# GitHub label API on 2026-08-21.
+# GitHub label API on 2026-08-21. build:comfyui-plugin is the renamed
+# comfyui-plugin label: .github/issue-labels.json owns it (provisioned by the
+# issue-labels workflow).
 #
 # One entry per LINE, not per word: GitHub label names may contain spaces
 # (release-please ships "autorelease: pending"), so a whitespace-split allowlist
@@ -78,7 +80,7 @@ set -euo pipefail
 DEFAULT_ALLOWLIST='maintenance
 bug
 stranded-work
-comfyui-plugin'
+build:comfyui-plugin'
 
 STRICT=0
 ROOT_DIR=""
