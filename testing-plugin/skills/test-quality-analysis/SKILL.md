@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-13
 reviewed: 2025-12-16
 name: test-quality-analysis
 description: "Detect test smells, overmocking, flaky tests, coverage gaps, and tests that touch the real HOME or git config. Use when reviewing tests or analyzing test effectiveness and reliability."
@@ -40,10 +40,25 @@ Expert knowledge for analyzing and improving test quality - detecting test smell
 | **Fragile tests** | Break on refactor without behavior change | Test public APIs; use semantic selectors |
 | **Flaky tests** | Non-deterministic pass/fail | Proper async/await; mock time; ensure isolation |
 | **Test duplication** | Copy-pasted setup across tests | Extract to `beforeEach()`, fixtures, helpers |
+| **Cross-tier duplication** | One behaviour asserted in unit *and* E2E | Keep the lowest tier that catches it; drop the higher copy |
+| **Testing private methods** | `_private` imports, reflection | Test via the public API; extract a class if needed |
 | **Slow tests** | Suite > 10s for unit tests | `beforeAll()` for expensive setup; parallelize |
 | **Poor assertions** | `toBeDefined()`, no assertions, mock-only assertions | Specific matchers; assert outputs and state |
 | **Insufficient coverage** | Critical paths untested | 80%+ on business logic; test error paths and boundaries |
 | **Real user environment** | Test spawns git/CLIs or touches config with the developer's `HOME` | Temp `HOME` + `XDG_*_HOME` + `GIT_CONFIG_GLOBAL`; see [Tests That Reach the Real User Environment](#tests-that-reach-the-real-user-environment) |
+
+## Test Doubles
+
+Meszaros: **stub** returns canned answers, **spy** records calls, **mock** asserts expected calls, **fake** is a working light implementation (in-memory repo, stub HTTP server).
+
+| Choice | Use when | Not when |
+|---|---|---|
+| Real collaborator (sociable) | Fast and deterministic | Network, clock, randomness, another team's code |
+| Stub / fake | You need its *answers* | You are tempted to assert on how it was called |
+| Mock (call assertions) | The call *is* the behaviour (sent email, published event) | The call is an implementation detail of computing a value |
+| Stub HTTP server | Narrow integration test of your client | No contract test pins the stub to the provider |
+
+Solitary tests (all collaborators doubled) break on refactors: default to sociable.
 
 ## Analysis Tools
 

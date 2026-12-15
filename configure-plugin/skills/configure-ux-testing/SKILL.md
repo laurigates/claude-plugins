@@ -19,7 +19,7 @@ Check and configure UX testing infrastructure with Playwright as the primary too
 |------------------------|------------------------------|
 | Setting up Playwright E2E testing infrastructure for a project | Running existing Playwright tests (use `bun test:e2e` or test-runner agent) |
 | Adding accessibility testing with axe-core to a project | Performing manual accessibility audits on a live site |
-| Configuring visual regression testing with screenshot assertions | Debugging a specific failing E2E test (use system-debugging agent) |
+| Configuring visual regression testing with screenshot assertions | Debugging a specific failing E2E test (use `agents-plugin:debug` agent) |
 | Setting up Playwright CLI or MCP for Claude browser automation | Writing individual test cases (use playwright-testing skill) |
 | Creating CI/CD workflows for E2E and accessibility test execution | Configuring unit or integration tests (use `/configure:tests`) |
 

@@ -21,7 +21,7 @@ Check and configure comprehensive container infrastructure against project stand
 | Checking multi-stage builds, non-root users, and security hardening | Configuring Kubernetes deployments (`/configure:skaffold`) |
 | Setting up container build workflows with GHCR and multi-platform support | Running vulnerability scans on a built image (Trivy CLI directly) |
 | Verifying `.dockerignore`, OCI labels, and base image versions | Configuring devcontainer features for VS Code |
-| Adding Trivy/Grype scanning to CI pipelines | Debugging container runtime issues (system-debugging agent) |
+| Adding Trivy/Grype scanning to CI pipelines | Debugging container runtime issues (`agents-plugin:debug` agent) |
 
 ## Context
 
