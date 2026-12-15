@@ -284,6 +284,33 @@ for bad in 0 '"3"' true; do
     is "max_routing_labels $bad is a malformed taxonomy" "$rc|$(jq -r .status <<<"$out")" "1|ERROR"
 done
 
+echo "=== mechanical: a PR that changes only lockfiles ==="
+jq '. + [{"name": "mechanical", "color": "c2e0c6", "description": ""}]' "$FX/repo-labels.json" >"$TMP/labels-mech.json"
+mech() { # mech <files json> [taxonomy] — labels a chore PR touching those files gets
+    item "chore(deps): refresh locks" "" '[]' "$1"
+    python3 "$TOOL" classify --fixture "$TMP/item.json" --taxonomy "${2:-$FX/taxonomy.json}" \
+        --repo-labels "$TMP/labels-mech.json" | jq -r '.add | join(",")'
+}
+has "lockfiles only, at the root and nested -> mechanical" "$(mech '["uv.lock", "packages/x/package-lock.json"]')" "mechanical"
+hasnt "no changed files (all() of nothing) -> not mechanical" "$(mech '[]')" "mechanical"
+hasnt "one non-lock file -> not mechanical" "$(mech '["uv.lock", "pyproject.toml"]')" "mechanical"
+hasnt "an issue never takes it" "$(item "chore: refresh uv.lock" 'Run `uv lock` on `uv.lock`.'; python3 "$TOOL" classify --fixture "$TMP/item.json" --taxonomy "$FX/taxonomy.json" --repo-labels "$TMP/labels-mech.json" | jq -r '.add | join(",")')" "mechanical"
+hasnt "a repo without the label gets nothing" "$(item "chore: x" "" '[]' '["uv.lock"]'; cls)" "mechanical"
+jq '. + {mechanical_paths: []}' "$FX/taxonomy.json" >"$TMP/tax-mech-off.json"
+hasnt "mechanical_paths [] switches it off" "$(mech '["uv.lock"]' "$TMP/tax-mech-off.json")" "mechanical"
+jq '. + {mechanical_paths: ["docs/generated/**"]}' "$FX/taxonomy.json" >"$TMP/tax-mech-gen.json"
+has "mechanical_paths replaces the default list" "$(mech '["docs/generated/a.md"]' "$TMP/tax-mech-gen.json")" "mechanical"
+hasnt "and the default lockfiles no longer count" "$(mech '["uv.lock"]' "$TMP/tax-mech-gen.json")" "mechanical"
+item "chore: x" "" '["mechanical"]' '["uv.lock"]'
+is "already set is skipped, not re-added" "$(python3 "$TOOL" classify --fixture "$TMP/item.json" --taxonomy "$FX/taxonomy.json" --repo-labels "$TMP/labels-mech.json" | jq -r '[.skipped[] | select(.label == "mechanical") | .reason] | join(",")')" "already_set"
+for bad in '"uv.lock"' '[1]' '[""]'; do
+    printf '{"mechanical_paths": %s}' "$bad" >"$TMP/tax-badmech.json"
+    rc=0
+    out=$(python3 "$TOOL" classify --fixture "$TMP/item.json" --taxonomy "$TMP/tax-badmech.json" \
+        --repo-labels "$TMP/labels-mech.json") || rc=$?
+    is "mechanical_paths $bad is a malformed taxonomy" "$rc|$(jq -r .status <<<"$out")" "1|ERROR"
+done
+
 echo "=== built-in core globs, and the taxonomy overriding them ==="
 echo '{}' >"$TMP/empty.json"
 core() { # core <file> [taxonomy] — labels a PR touching one file gets
