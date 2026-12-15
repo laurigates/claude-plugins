@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.51.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.51.0...configure-plugin-v1.51.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **configure-plugin:** forward "$@" and make help optional in configure-justfile ([734f5e3](https://github.com/laurigates/claude-plugins/commit/734f5e31d062d476e4d016d1cfa5da5ac0f66c5f))
+
+## [1.51.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.50.0...configure-plugin-v1.51.0) (2026-12-14)
+
+
+### Features
+
+* **testing-plugin:** add contract-fixture-mirror skill and cross-repo Pact flow ([#4064](https://github.com/laurigates/claude-plugins/issues/4064)) ([f807ea6](https://github.com/laurigates/claude-plugins/commit/f807ea6e2aca518f04d3e5f8517e1413ed538a00))
+
+## [1.50.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.49.1...configure-plugin-v1.50.0) (2026-12-14)
+
+
+### Features
+
+* **configure-plugin:** stage the canonical test workflow by pyramid tier ([#4066](https://github.com/laurigates/claude-plugins/issues/4066)) ([765e5cd](https://github.com/laurigates/claude-plugins/commit/765e5cda39e32935abadde40e2a36b3b427a7576))
+
+
+### Bug Fixes
+
+* **configure-plugin:** drop five false positives in configure checks ([#4052](https://github.com/laurigates/claude-plugins/issues/4052)) ([03d6443](https://github.com/laurigates/claude-plugins/commit/03d6443180220343d30ecf98c41d89b0a47fc963))
+* **configure-plugin:** launch pal without fnox when no provider key is declared ([#4075](https://github.com/laurigates/claude-plugins/issues/4075)) ([31d4941](https://github.com/laurigates/claude-plugins/commit/31d49415b927c1d9cfc593c56e8be0afd47df90c))
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [1.49.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.49.0...configure-plugin-v1.49.1) (2026-12-13)
 
 

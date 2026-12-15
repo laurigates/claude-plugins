@@ -129,7 +129,7 @@ claude agent service-design "Map user journey for onboarding experience"
 ## Integration with Other Plugins
 
 ### Testing Plugin
-- Use with `test-architecture` agent for accessibility test strategy
+- Use with `agents-plugin:test` agent for accessibility test strategy
 - Combine with `test-runner` for automated a11y testing
 - Integrate axe-core tests into CI/CD pipelines
 

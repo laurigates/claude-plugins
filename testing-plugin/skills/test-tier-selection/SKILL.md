@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-09-05
+modified: 2026-12-13
 reviewed: 2026-04-25
 name: test-tier-selection
 description: "Decide which test tier a change needs — unit, integration, or E2E — from its scope; runs nothing itself. Use when deciding how much of the suite to run after a change."
@@ -23,41 +23,46 @@ Automatic guidance for selecting appropriate test tiers based on change context 
 
 ## Test Tier Definitions
 
-| Tier | Duration | Scope | When to Run |
-|------|----------|-------|-------------|
-| **Unit** | < 30s | Single function/module | After every code change |
-| **Integration** | < 5min | Component interactions | After feature completion |
-| **E2E** | < 30min | Full user flows | Before commit/PR |
+Tiers are defined by **scope**; the durations are budgets, not the definition.
+
+| Tier | Scope | Budget | When to Run |
+|------|-------|--------|-------------|
+| **Unit** | One unit through its public interface; doubles only at slow or non-deterministic boundaries | < 30s total | After every code change |
+| **Integration** | One boundary per test: DB, filesystem, one HTTP service (real or stub server), one contract | < 5min | When the change touches that boundary |
+| **E2E** | A few critical user journeys through the deployed stack | < 30min | When a journey's wiring changed, and in CI before deploy |
 
 ## Decision Matrix
+
+Push tests down: a tier is required only when a lower tier cannot see the fault.
+E2E covers the critical journeys, not every feature (Fowler/Vocke, *The Practical Test Pyramid*).
 
 ### Change Type → Test Tier
 
 | Change Type | Unit | Integration | E2E |
 |-------------|------|-------------|-----|
 | Single function fix | Required | Skip | Skip |
-| New feature (1 file) | Required | Required | Skip |
-| Multi-file feature | Required | Required | Required |
-| Refactoring | Required | Required | Optional |
-| API changes | Required | Required | Required |
-| UI changes | Required | Optional | Required |
-| Bug fix (isolated) | Required | Optional | Skip |
-| Database changes | Required | Required | Required |
-| Config changes | Required | Required | Optional |
+| New feature, logic only | Required | Skip | Skip |
+| New feature crossing a boundary (DB, HTTP, queue, file format) | Required | Required (that boundary) | Skip |
+| Refactoring, no behaviour change | Required | Run if boundary code moved | Skip |
+| API change (request/response shape) | Required | Required + contract tests | Only if a critical journey uses it |
+| UI change, component behaviour | Required (component test) | Skip | Only if a critical journey's flow changed |
+| Database schema or query | Required | Required | Skip unless a migration runs at deploy |
+| Auth / session / routing wiring | Required | Required | Required |
+| Config or dependency bump | Required | Required | Optional |
 
 ## Escalation Signals
 
 **Escalate to Integration when:**
-- Changes span multiple files
-- Business logic affected
-- Service boundaries modified
-- Database queries changed
+- The change crosses a boundary a unit test replaces with a double
+- Queries, serialization, or a file/wire format changed
+- A contract with another service or repo changed
 
 **Escalate to E2E when:**
-- User-facing features modified
-- Authentication/authorization changes
-- Critical path functionality
-- Before creating PR
+- Wiring between deployed components changed (routing, auth, config)
+- A critical user journey's steps changed
+- Never only "because it is a PR": CI runs E2E; locally it is opt-in
+
+**A high-level failure with no lower-level failure** means a unit or integration test is missing. Write it before fixing.
 
 ## Commands by Tier
 
@@ -68,28 +73,17 @@ Automatic guidance for selecting appropriate test tiers based on change context 
 # Tier 2: Integration (feature completion)
 /test:full --coverage
 
-# Tier 3: E2E (pre-commit)
+# Tier 3: E2E (CI, or when a critical journey changed)
 /test:full
 ```
 
-## Agent Consultation Triggers
+## Escalation Beyond Running Tests
 
-**Consult `test-architecture` agent when:**
-- New feature module created
-- Coverage drops > 5%
-- > 3 flaky tests detected
-- Framework questions arise
-- Test strategy needs adjustment
-
-**Consult `test-runner` agent when:**
-- Need test execution with analysis
-- Multiple failures to diagnose
-- Want concise failure summary
-
-**Consult `system-debugging` agent when:**
-- Integration test failures with unclear cause
-- Environment/timing issues
-- Flaky tests related to concurrency
+| Situation | Use |
+|---|---|
+| New module, coverage drop > 5%, > 3 flaky tests, framework or layering question | `/test:consult` |
+| Several failures to execute and summarise | `testing-plugin:test-runner` agent |
+| Integration failure with unclear cause, timing or concurrency flake | `agents-plugin:debug` agent |
 
 ## Quick Reference
 
@@ -109,8 +103,8 @@ Automatic guidance for selecting appropriate test tiers based on change context 
 
 ### Before Commit/PR
 ```
-1. Run /test:full
-2. All tiers must pass
+1. Run the tiers the matrix requires
+2. Leave the full E2E run to CI unless a critical journey changed
 3. Review coverage report
 ```
 

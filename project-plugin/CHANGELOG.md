@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.19](https://github.com/laurigates/claude-plugins/compare/project-plugin-v1.21.18...project-plugin-v1.21.19) (2026-12-14)
+
+
+### Bug Fixes
+
+* **testing-plugin:** resolve stale agent refs, push tests down in tier selection ([#4062](https://github.com/laurigates/claude-plugins/issues/4062)) ([e167213](https://github.com/laurigates/claude-plugins/commit/e1672131d5bad451e9b7a2da67ed7f9b9f8c75e3))
+
 ## [1.21.18](https://github.com/laurigates/claude-plugins/compare/project-plugin-v1.21.17...project-plugin-v1.21.18) (2026-12-05)
 
 
