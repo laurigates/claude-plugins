@@ -8,17 +8,18 @@ name: Issue labels
 # repository out, list `issue-labels` for it in gitops
 # claude-config-exceptions.json before deleting the file, or the PR returns.
 #
-# Issues only: `pr-labels: false` and no `pull_request` trigger until PR
-# labelling is decided (laurigates/mcu-tinkering-lab#1066). No `labeled` /
+# Pull requests too: `classify-pr` adds the type label from the title, a
+# build:<plugin> label per plugin directory touched (.github/issue-labels.json),
+# and `mechanical` on a lockfile-only diff. It replaced pr-auto-label.yml.
+# Fork PRs, Dependabot and release-please heads are skipped. No `labeled` /
 # `unlabeled` trigger: the reusable jobs ignore label events, and each one
 # would still start a run. A manual run defaults to `dry-run: true`.
-#
-# `pull-requests: write` is granted although no job here uses it: a caller
-# that grants less than any one reusable job asks for fails at startup.
 
 on:
   issues:
     types: [opened, reopened, edited, closed]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
     paths: [.github/issue-labels.json, .github/workflows/issue-labels.yml]
@@ -47,4 +48,3 @@ jobs:
     with:
       mode: ${{ inputs.mode || 'audit' }}
       dry-run: ${{ inputs.dry-run || false }}
-      pr-labels: false

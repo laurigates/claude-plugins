@@ -1,0 +1,468 @@
+{
+  "$comment": "Label taxonomy read by .github/workflows/issue-labels.yml (git-plugin/scripts/issue-labels.py). Each plugin directory is a build: label; renamed_from carries the per-plugin labels pr-auto-label.yml used to mint, so provision renames them in place and existing issues keep theirs. core.quality adds scripts/ (repo check scripts) and core.build adds .claude-plugin/ (marketplace metadata) to the built-in globs. A new plugin needs an entry here: scripts/tests/test-issue-labels-taxonomy.sh fails without one.",
+  "build": {
+    "accessibility-plugin": {
+      "description": "The accessibility-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "accessibility-plugin/**"
+      ],
+      "renamed_from": "accessibility-plugin"
+    },
+    "agent-patterns-plugin": {
+      "description": "The agent-patterns-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "agent-patterns-plugin/**"
+      ],
+      "renamed_from": "agent-patterns-plugin"
+    },
+    "agents-plugin": {
+      "description": "The agents-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "agents-plugin/**"
+      ],
+      "renamed_from": "agents-plugin"
+    },
+    "android-play-plugin": {
+      "description": "The android-play-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "android-play-plugin/**"
+      ],
+      "renamed_from": null
+    },
+    "api-plugin": {
+      "description": "The api-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "api-plugin/**"
+      ],
+      "renamed_from": "api-plugin"
+    },
+    "audio-plugin": {
+      "description": "The audio-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "audio-plugin/**"
+      ],
+      "renamed_from": null
+    },
+    "bevy-plugin": {
+      "description": "The bevy-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "bevy-plugin/**"
+      ],
+      "renamed_from": "bevy-plugin"
+    },
+    "bios-plugin": {
+      "description": "The bios-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "bios-plugin/**"
+      ],
+      "renamed_from": "bios-plugin"
+    },
+    "blog-plugin": {
+      "description": "The blog-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "blog-plugin/**"
+      ],
+      "renamed_from": "blog-plugin"
+    },
+    "blueprint-plugin": {
+      "description": "The blueprint-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "blueprint-plugin/**"
+      ],
+      "renamed_from": "blueprint-plugin"
+    },
+    "cloud-plugin": {
+      "description": "The cloud-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "cloud-plugin/**"
+      ],
+      "renamed_from": "cloud-plugin"
+    },
+    "code-quality-plugin": {
+      "description": "The code-quality-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "code-quality-plugin/**"
+      ],
+      "renamed_from": "code-quality-plugin"
+    },
+    "codebase-attributes-plugin": {
+      "description": "The codebase-attributes-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "codebase-attributes-plugin/**"
+      ],
+      "renamed_from": "codebase-attributes-plugin"
+    },
+    "comfyui-plugin": {
+      "description": "The comfyui-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "comfyui-plugin/**"
+      ],
+      "renamed_from": "comfyui-plugin"
+    },
+    "communication-plugin": {
+      "description": "The communication-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "communication-plugin/**"
+      ],
+      "renamed_from": "communication-plugin"
+    },
+    "component-patterns-plugin": {
+      "description": "The component-patterns-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "component-patterns-plugin/**"
+      ],
+      "renamed_from": "component-patterns-plugin"
+    },
+    "configure-plugin": {
+      "description": "The configure-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "configure-plugin/**"
+      ],
+      "renamed_from": "configure-plugin"
+    },
+    "container-plugin": {
+      "description": "The container-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "container-plugin/**"
+      ],
+      "renamed_from": "container-plugin"
+    },
+    "css-plugin": {
+      "description": "The css-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "css-plugin/**"
+      ],
+      "renamed_from": "css-plugin"
+    },
+    "documentation-plugin": {
+      "description": "The documentation-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "documentation-plugin/**"
+      ],
+      "renamed_from": "documentation-plugin"
+    },
+    "embedded-plugin": {
+      "description": "The embedded-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "embedded-plugin/**"
+      ],
+      "renamed_from": null
+    },
+    "evaluate-plugin": {
+      "description": "The evaluate-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "evaluate-plugin/**"
+      ],
+      "renamed_from": "evaluate-plugin"
+    },
+    "feedback-plugin": {
+      "description": "The feedback-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "feedback-plugin/**"
+      ],
+      "renamed_from": "feedback-plugin"
+    },
+    "finops-plugin": {
+      "description": "The finops-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "finops-plugin/**"
+      ],
+      "renamed_from": "finops-plugin"
+    },
+    "foundryvtt-plugin": {
+      "description": "The foundryvtt-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "foundryvtt-plugin/**"
+      ],
+      "renamed_from": "foundryvtt-plugin"
+    },
+    "git-plugin": {
+      "description": "The git-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "git-plugin/**"
+      ],
+      "renamed_from": "git-plugin"
+    },
+    "github-actions-plugin": {
+      "description": "The github-actions-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "github-actions-plugin/**"
+      ],
+      "renamed_from": "github-actions-plugin"
+    },
+    "health-plugin": {
+      "description": "The health-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "health-plugin/**"
+      ],
+      "renamed_from": "health-plugin"
+    },
+    "home-assistant-plugin": {
+      "description": "The home-assistant-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "home-assistant-plugin/**"
+      ],
+      "renamed_from": "home-assistant-plugin"
+    },
+    "homebrew-plugin": {
+      "description": "The homebrew-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "homebrew-plugin/**"
+      ],
+      "renamed_from": null
+    },
+    "hooks-plugin": {
+      "description": "The hooks-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "hooks-plugin/**"
+      ],
+      "renamed_from": "hooks-plugin"
+    },
+    "kernel-plugin": {
+      "description": "The kernel-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "kernel-plugin/**"
+      ],
+      "renamed_from": "kernel-plugin"
+    },
+    "kitty-plugin": {
+      "description": "The kitty-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "kitty-plugin/**"
+      ],
+      "renamed_from": "kitty-plugin"
+    },
+    "kubernetes-plugin": {
+      "description": "The kubernetes-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "kubernetes-plugin/**"
+      ],
+      "renamed_from": "kubernetes-plugin"
+    },
+    "langchain-plugin": {
+      "description": "The langchain-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "langchain-plugin/**"
+      ],
+      "renamed_from": "langchain-plugin"
+    },
+    "linux-plugin": {
+      "description": "The linux-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "linux-plugin/**"
+      ],
+      "renamed_from": "linux-plugin"
+    },
+    "macos-plugin": {
+      "description": "The macos-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "macos-plugin/**"
+      ],
+      "renamed_from": "macos-plugin"
+    },
+    "migration-patterns-plugin": {
+      "description": "The migration-patterns-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "migration-patterns-plugin/**"
+      ],
+      "renamed_from": "migration-patterns-plugin"
+    },
+    "networking-plugin": {
+      "description": "The networking-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "networking-plugin/**"
+      ],
+      "renamed_from": "networking-plugin"
+    },
+    "obsidian-plugin": {
+      "description": "The obsidian-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "obsidian-plugin/**"
+      ],
+      "renamed_from": "obsidian-plugin"
+    },
+    "project-plugin": {
+      "description": "The project-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "project-plugin/**"
+      ],
+      "renamed_from": "project-plugin"
+    },
+    "prompt-engineering-plugin": {
+      "description": "The prompt-engineering-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "prompt-engineering-plugin/**"
+      ],
+      "renamed_from": "prompt-engineering-plugin"
+    },
+    "prose-plugin": {
+      "description": "The prose-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "prose-plugin/**"
+      ],
+      "renamed_from": "prose-plugin"
+    },
+    "python-plugin": {
+      "description": "The python-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "python-plugin/**"
+      ],
+      "renamed_from": "python-plugin"
+    },
+    "reverse-engineering-plugin": {
+      "description": "The reverse-engineering-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "reverse-engineering-plugin/**"
+      ],
+      "renamed_from": "reverse-engineering-plugin"
+    },
+    "rust-plugin": {
+      "description": "The rust-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "rust-plugin/**"
+      ],
+      "renamed_from": "rust-plugin"
+    },
+    "session-plugin": {
+      "description": "The session-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "session-plugin/**"
+      ],
+      "renamed_from": "session-plugin"
+    },
+    "software-design-plugin": {
+      "description": "The software-design-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "software-design-plugin/**"
+      ],
+      "renamed_from": "software-design-plugin"
+    },
+    "taskwarrior-plugin": {
+      "description": "The taskwarrior-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "taskwarrior-plugin/**"
+      ],
+      "renamed_from": "taskwarrior-plugin"
+    },
+    "terraform-plugin": {
+      "description": "The terraform-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "terraform-plugin/**"
+      ],
+      "renamed_from": "terraform-plugin"
+    },
+    "testing-plugin": {
+      "description": "The testing-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "testing-plugin/**"
+      ],
+      "renamed_from": "testing-plugin"
+    },
+    "tools-plugin": {
+      "description": "The tools-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "tools-plugin/**"
+      ],
+      "renamed_from": "tools-plugin"
+    },
+    "typescript-plugin": {
+      "description": "The typescript-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "typescript-plugin/**"
+      ],
+      "renamed_from": "typescript-plugin"
+    },
+    "video-plugin": {
+      "description": "The video-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "video-plugin/**"
+      ],
+      "renamed_from": "video-plugin"
+    },
+    "workflow-orchestration-plugin": {
+      "description": "The workflow-orchestration-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "workflow-orchestration-plugin/**"
+      ],
+      "renamed_from": "workflow-orchestration-plugin"
+    },
+    "youtube-plugin": {
+      "description": "The youtube-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "youtube-plugin/**"
+      ],
+      "renamed_from": "youtube-plugin"
+    }
+  },
+  "core": {
+    "quality": {
+      "paths": [
+        ".pre-commit-config.yaml",
+        "scripts/**"
+      ]
+    },
+    "build": {
+      "paths": [
+        "justfile",
+        "*.just",
+        ".claude-plugin/**"
+      ]
+    }
+  }
+}
