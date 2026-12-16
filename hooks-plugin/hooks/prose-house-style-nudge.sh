@@ -82,8 +82,10 @@ esac
 [ -f "$target" ] || exit 0
 
 # The checker is advisory; a failure inside it must never surface as a hook
-# failure on the user's write.
-report=$("$CHECKER" --kind "$kind" "$target" 2>/dev/null) || exit 0
+# failure on the user's write. PROSE_CHECK_AUTO_INSTALL=0: the hook runs under
+# a 5 s timeout, too short for a first-time vale/harper download, so it uses
+# whatever is already installed and leaves installing to the skill.
+report=$(PROSE_CHECK_AUTO_INSTALL=0 "$CHECKER" --kind "$kind" "$target" 2>/dev/null) || exit 0
 
 count=$(printf '%s\n' "$report" \
     | awk '/^=== PROSE CHECK ===$/{f=1} f && /^ISSUE_COUNT=/{sub(/^ISSUE_COUNT=/,""); print; exit}')
