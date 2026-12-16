@@ -119,16 +119,17 @@ scrub_redirects() {
             c = substr(text, i, 1)
             if (state == 0) {
                 if (c == "\\") { seg = seg c substr(text, i + 1, 1); i++; continue }
-                # <<WORD / <<-WORD / <<"WORD": note the delimiter; the body that
-                # starts on the next line is message text, copied unscrubbed.
+                # <<WORD / <<-WORD / <<"WORD" / <<\WORD, or ANSI-C quoted: note the
+                # whole delimiter word, quotes removed; the body that starts on the
+                # next line is message text, copied unscrubbed.
                 if (c == "<" && substr(text, i + 1, 1) == "<" && substr(text, i + 2, 1) != "<" &&
                     substr(text, i - 1, 1) != "<") {
                     k = i + 2; strip = 0
                     if (substr(text, k, 1) == "-") { strip = 1; k++ }
                     while (substr(text, k, 1) ~ /[ \t]/) k++
-                    if (substr(text, k, 1) ~ /["'"'"']/) k++
                     w = ""
-                    while (substr(text, k, 1) ~ /[A-Za-z0-9_]/) { w = w substr(text, k, 1); k++ }
+                    while (k <= n && substr(text, k, 1) !~ /[ \t\n;&|<>()]/) { w = w substr(text, k, 1); k++ }
+                    gsub(/\$'"'"'/, "'"'"'", w); gsub(/[\\"'"'"']/, "", w)
                     if (w != "") { nd++; delim[nd] = w; dstrip[nd] = strip }
                     seg = seg "<<"; i++; continue
                 }
