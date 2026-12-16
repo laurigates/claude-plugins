@@ -1,6 +1,6 @@
 ---
 created: 2026-06-22
-modified: 2026-12-01
+modified: 2026-12-16
 reviewed: 2026-07-04
 ---
 
@@ -42,9 +42,7 @@ The independent-verifier requirement bites when "done" is a judgement
 must come from outside the worker.
 
 A reciprocal pair (A verifies B, B verifies A, round after round) is not this
-independence: in arXiv 2609.24967, such pairs drifted off the verification
-protocol in 94% of trajectories across 10 models once compliance conflicted with
-reward. Start a fresh verifier for each iteration instead of reusing one.
+independence. Start a fresh verifier for each iteration instead of reusing one.
 
 ## Pillar 2 — every iteration leaves a compact state packet
 
@@ -66,8 +64,7 @@ context-free successor pick up cleanly:
 The dangerous shape the community flagged: a treadmill that overwrites its goal
 file with the next phase but carries none of the above forward. It keeps moving;
 it stops being *resumable*. Fields, not a serialised graph: an ordering entry past
-a few lines has failed. RSIAgent's action→consequence memory (#2693) is prior art
-for *Changed since last run*.
+a few lines has failed.
 
 ## Bounding runaway
 
@@ -79,10 +76,9 @@ forever; bound it and surface the stuck state for a human.
 
 A loop that queries tools needs the same ceiling per source: "same tool or
 source returns nothing useful N times in a row = stop querying it". Make it a
-counter, not prompt wording: in arXiv 2610.06191 agents labelled a failing
-source's results useless 97–100% of the time yet rarely stopped on that
-judgment, and prompt cues moved when they stopped, not what they stopped on.
+counter, not prompt wording.
 
-How each looping skill meets this bar, and the related skills and rules:
+How each looping skill meets this bar, the evidence behind the reciprocal-pair
+and useless-source limits, and the related skills and rules:
 [`docs/rules/loop-integrity.md`](../../docs/rules/loop-integrity.md).
 `scripts/check-loop-integrity.sh` is this rule's semantic guard.
