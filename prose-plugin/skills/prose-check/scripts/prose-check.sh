@@ -20,8 +20,11 @@
 # A hedge that carries real uncertainty is a true negative that still appears
 # here. See the skill body.
 #
-# Degrades rather than fails: vale, harper-cli, and uv are each optional, and a
-# missing one is reported as AVAILABLE=false with the other layers still running.
+# Installs missing tools: a missing or too-old vale or harper-cli is fetched by
+# install-prose-tools.sh (pinned GitHub release into ~/.local/bin) before the
+# run. PROSE_CHECK_AUTO_INSTALL=0 turns that off. Degrades rather than fails:
+# a tool that is still missing (offline, unsupported platform), or a missing
+# uv, is reported as AVAILABLE=false with the other layers still running.
 #
 # Output: KEY=VALUE inside === SECTION === delimiters, per
 # .claude/rules/structured-script-output.md.
@@ -92,6 +95,7 @@ resolve_tool() {
         return
     fi
     for candidate in \
+        "${PROSE_TOOLS_BIN:-$HOME/.local/bin}/$name" \
         "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/$name" \
         "$HOME/.local/share/mise/shims/$name" \
         /opt/homebrew/bin/"$name" \
@@ -105,6 +109,28 @@ resolve_tool() {
 
 VALE_BIN="$(resolve_tool vale)"
 HARPER_BIN="$(resolve_tool harper-cli)"
+
+# Auto-install. The installer re-finds each tool, keeps one at or above its
+# minimum version, and otherwise downloads the pinned release; it prints
+# <TOOL>_BIN=, <TOOL>_ACTION= and <TOOL>_REASON= lines that are read here.
+# A failed install keeps whatever resolve_tool found (an older binary still
+# beats a skipped layer) and reports the reason in the tool's section.
+VALE_INSTALL=""
+HARPER_INSTALL=""
+VALE_INSTALL_REASON=""
+HARPER_INSTALL_REASON=""
+if [ "${PROSE_CHECK_AUTO_INSTALL:-1}" != "0" ]; then
+    install_out="$(bash "$SCRIPT_DIR/install-prose-tools.sh" vale harper 2>/dev/null)"
+    install_field() { printf '%s\n' "$install_out" | sed -n "s/^$1=//p" | head -1; }
+    installed_bin="$(install_field VALE_BIN)"
+    VALE_BIN="${installed_bin:-$VALE_BIN}"
+    installed_bin="$(install_field HARPER_BIN)"
+    HARPER_BIN="${installed_bin:-$HARPER_BIN}"
+    VALE_INSTALL="$(install_field VALE_ACTION)"
+    HARPER_INSTALL="$(install_field HARPER_ACTION)"
+    VALE_INSTALL_REASON="$(install_field VALE_REASON)"
+    HARPER_INSTALL_REASON="$(install_field HARPER_REASON)"
+fi
 
 for f in "${FILES[@]}"; do
     if [ ! -f "$f" ]; then
@@ -192,12 +218,15 @@ total_issues=0
 echo "=== VALE ==="
 if [ -z "$VALE_BIN" ]; then
     echo "VALE_AVAILABLE=false"
-    echo "MSG=vale not found on PATH or in the mise shim dir; install via mise (aqua backend). Skipped."
+    [ -n "$VALE_INSTALL" ] && echo "VALE_INSTALL=$VALE_INSTALL"
+    [ -n "$VALE_INSTALL_REASON" ] && echo "VALE_INSTALL_REASON=$VALE_INSTALL_REASON"
+    echo "MSG=vale not available and not installed; run scripts/install-prose-tools.sh vale. Skipped."
     echo "STATUS=OK"
     echo "ISSUE_COUNT=0"
 else
     echo "VALE_AVAILABLE=true"
     echo "VALE_BIN=$VALE_BIN"
+    [ -n "$VALE_INSTALL" ] && echo "VALE_INSTALL=$VALE_INSTALL"
     echo "VALE_VERSION=$("$VALE_BIN" --version 2>/dev/null | head -1 | tr -d '\n')"
 
     if [ -z "$VALE_CONFIG" ]; then
@@ -228,8 +257,9 @@ echo "=== END VALE ==="
 # -------------------------------------------------------------- harper -------
 #
 # harper-cli is a debugging front-end for the Harper grammar engine and is not
-# distributed through aqua or crates.io -- only harper-ls ships there. It is
-# therefore treated as optional throughout.
+# distributed through aqua or crates.io -- only harper-ls ships there. Harper's
+# GitHub releases do carry harper-cli binaries, which is what the installer
+# fetches.
 #
 # The ignore list removes rules that fire on technical prose by construction:
 # spell-check and word-splitting flag every identifier and coined term, heading
@@ -238,12 +268,15 @@ echo "=== END VALE ==="
 echo "=== HARPER ==="
 if [ -z "$HARPER_BIN" ]; then
     echo "HARPER_AVAILABLE=false"
-    echo "MSG=harper-cli not found on PATH or in the usual prefixes (brew install harper). Skipped."
+    [ -n "$HARPER_INSTALL" ] && echo "HARPER_INSTALL=$HARPER_INSTALL"
+    [ -n "$HARPER_INSTALL_REASON" ] && echo "HARPER_INSTALL_REASON=$HARPER_INSTALL_REASON"
+    echo "MSG=harper-cli not available and not installed; run scripts/install-prose-tools.sh harper. Skipped."
     echo "STATUS=OK"
     echo "ISSUE_COUNT=0"
 else
     echo "HARPER_AVAILABLE=true"
     echo "HARPER_BIN=$HARPER_BIN"
+    [ -n "$HARPER_INSTALL" ] && echo "HARPER_INSTALL=$HARPER_INSTALL"
     harper_out=$("$HARPER_BIN" lint --format compact --no-color --quiet \
         --ignore SpellCheck \
         --ignore DisjointPrefixes \
