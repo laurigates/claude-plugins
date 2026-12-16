@@ -1,6 +1,6 @@
 ---
 created: 2025-12-20
-modified: 2026-12-01
+modified: 2026-12-16
 reviewed: 2026-04-21
 ---
 
@@ -86,7 +86,7 @@ Claude Code plugin collection providing skills and agents for development workfl
 
 ## Authoring Skills and Plugins
 
-Invoke `/marketplace-authoring` — it carries the create-a-skill and create-a-user-invocable-skill frontmatter shapes, the seven metadata files a plugin add/delete must touch, and the development workflow. All four are procedures with a clear trigger, so they live in a skill rather than here (#2140).
+Invoke `/marketplace-authoring` — it carries the create-a-skill and create-a-user-invocable-skill frontmatter shapes, the seven metadata files a plugin add/delete must touch, and the development workflow.
 
 ## Local-model export
 
