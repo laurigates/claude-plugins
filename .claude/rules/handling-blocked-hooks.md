@@ -1,6 +1,6 @@
 ---
 created: 2026-01-01
-modified: 2026-12-05
+modified: 2026-12-16
 reviewed: 2026-12-05
 ---
 
@@ -26,22 +26,14 @@ entries, a formatter rewrites files.
   `pre-commit run --all-files`), note the unrelated dirty paths in
   `git status --porcelain` — the ones outside your own edit.
 - After a timeout or an interrupted run, re-read them: they must be unchanged.
-  A path that vanished is not lost. `git fsck --unreachable` still lists its
-  blob, whose content stays on disk until a prune, so it can be found by
-  searching for a phrase it contained and restored with
-  `git cat-file -p <sha> > <path>`. The `git-plugin:git-recover` skill does
-  exactly that search, with the identification and verification steps.
+  A path that vanished is not lost: recover it from unreachable objects with
+  `git-plugin:git-recover`.
 - A stash entry you did not create at `stash@{0}` (`autostash`,
   `auto-checkpoint`) is not yours to pop. Check the entry's identity
-  (`git stash list`, `git log -g refs/stash`) before and after any pop: a pop
-  applies whatever is at `stash@{0}`, which may be an older file version from
-  another session.
+  (`git stash list`) before and after any pop.
 
-Observed 2026-12-05: a `git commit` whose pre-commit suite exceeded the tool
-timeout left an unrelated dirty file out of the worktree, and a later
-`git stash pop` applied a stale `autostash` instead of it. The file was
-recovered from unreachable objects by searching for a phrase it contained
-(`git-plugin:git-recover`).
+Recovery mechanics and the 2026-12-05 incident:
+[`docs/rules/handling-blocked-hooks.md`](../../docs/rules/handling-blocked-hooks.md#a-timeout-is-not-a-block).
 
 ## Decision Process
 
@@ -77,7 +69,7 @@ The `branch-protection.sh` hook in `hooks-plugin` blocks writes on `main`/`maste
 
 1. **Create a feature branch**: `git switch -c feature/your-change`, then re-run the command.
 2. **Explicit-refspec push** (for `git push` only): `git push origin main:feature/your-change` is allowed by the hook and is the right way to move local `main` commits onto a remote feature branch.
-3. **Delegate to the user** per the template above.
+3. **Delegate to the user** per Step 3 above.
 
 Do **not** attempt to prefix commands with `CLAUDE_HOOKS_DISABLE_BRANCH_PROTECTION=1` as a self-serve override. The hook only honors that variable when the **human operator** has exported it in their shell environment — inline prefixes on an agent-emitted command are intentionally ignored. If the repo legitimately uses main-branch-dev (personal repo, dotfiles), ask the user to export the variable for their session rather than injecting it into the command.
 
