@@ -1,11 +1,11 @@
 ---
 created: 2026-08-27
-modified: 2026-11-25
+modified: 2026-12-16
 reviewed: 2026-08-27
 name: prose-check
 description: "Self-evaluate outward-bound prose against the house rubric — the three tics, end-on-the-fact, TL;DR footer. Use when drafting a PR body, issue body, doc, rule, or commit body before it ships."
 args: "[path to the draft] [--kind doc|answer|ticket|email]"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh *), Read, Edit, Grep, Glob
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/install-prose-tools.sh *), Read, Edit, Grep, Glob
 argument-hint: <path to the draft> [--kind doc|answer|ticket|email]
 ---
 
@@ -59,6 +59,16 @@ bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh --kind doc path/to/draft.md
 | `--kind email` | scores only the author's text in a plain-text mail draft: skips the leading header block (to the first blank line, folded lines included), the `On <date>, X wrote:` attribution, lines starting with `>`, and everything after a `-- ` signature line. Line numbers still match the draft. Explicit only, never auto-detected |
 | `--long-words N` | paragraph-final sentence word threshold (default 40) |
 | `--strict` | exit 1 when any candidate is found |
+
+A missing or too-old `vale` or `harper-cli` is installed before the run: the
+pinned GitHub release goes into `~/.local/bin` (`PROSE_TOOLS_BIN` overrides),
+on Linux and macOS, x86_64 and arm64. `PROSE_CHECK_AUTO_INSTALL=0` turns that
+off. To install or check the tools on their own:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/install-prose-tools.sh --check
+bash ${CLAUDE_SKILL_DIR}/scripts/install-prose-tools.sh
+```
 
 Read the rollup first — `=== PROSE CHECK ===` carries `STATUS=` and
 `ISSUE_COUNT=`. Only open the per-layer sections when the count is non-zero.
@@ -116,7 +126,7 @@ automatically after a `Write`/`Edit` of a `.md` file and before
 |---|---|
 | One draft file | `bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh --kind <kind> <file>`; read the rollup, open sections only if `ISSUE_COUNT` > 0 |
 | Many files | pass them all in one invocation — the script batches and reports per file |
-| Tool missing | check the `*_AVAILABLE=false` line before concluding a document is clean |
+| Tool missing | the run installs it; if `*_AVAILABLE=false` remains, read `*_INSTALL_REASON=` before concluding a document is clean |
 | Pre-commit / CI | add `--strict` to turn candidates into a non-zero exit |
 
 For the three-layer architecture, the optional-tool/binary-discovery behaviour,
