@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.52.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.51.1...configure-plugin-v1.52.0) (2026-12-16)
+
+
+### Features
+
+* **configure-plugin:** configure-gitignore adds an OS-metadata block with .DS_Store ([#4095](https://github.com/laurigates/claude-plugins/issues/4095)) ([b515353](https://github.com/laurigates/claude-plugins/commit/b51535322b3bd2a8b7b397b3fc988d72ab308091))
+
 ## [1.51.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.51.0...configure-plugin-v1.51.1) (2026-12-14)
 
 
