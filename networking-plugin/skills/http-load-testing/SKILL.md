@@ -1,11 +1,11 @@
 ---
 created: 2026-01-01
-modified: 2026-04-25
+modified: 2026-12-17
 reviewed: 2026-04-25
 name: http-load-testing
 description: HTTP load testing with oha. Use when measuring latency percentiles, finding a server's breaking point, or validating SLA targets under coordinated-omission correction.
 user-invocable: false
-allowed-tools: Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(oha *), Bash(vegeta *), Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, Glob, TodoWrite
 ---
 
 # HTTP Load Testing

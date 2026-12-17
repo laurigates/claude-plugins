@@ -5,7 +5,7 @@ reviewed: 2026-04-25
 name: layer2-discovery
 description: Layer 2 device discovery and topology mapping. Use when finding switch port assignments, enumerating hosts via ARP, or identifying unknown devices by MAC vendor.
 user-invocable: false
-allowed-tools: Bash(arp *), Bash(arp-scan *), Bash(ip *), Bash(bridge *), Bash(ethtool *), Read, Write, Edit, Grep, Glob
+allowed-tools: Bash(arp *), Bash(arp-scan *), Bash(arping *), Bash(lldpcli *), Bash(ip *), Bash(bridge *), Bash(ethtool *), Read, Write, Edit, Grep, Glob
 ---
 
 # Layer 2 Network Discovery

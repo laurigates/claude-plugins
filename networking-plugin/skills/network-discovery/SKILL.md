@@ -2,7 +2,7 @@
 name: network-discovery
 description: Network host and port discovery with nmap. Use when scanning TCP ports, enumerating hosts on a subnet, or identifying running services and versions.
 user-invocable: false
-allowed-tools: Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(rustscan *), Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
 modified: 2026-12-17
 reviewed: 2026-04-25
