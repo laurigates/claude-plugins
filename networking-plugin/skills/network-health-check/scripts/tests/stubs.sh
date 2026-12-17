@@ -103,7 +103,8 @@ esac'
 
 install_macos_stubs() {
   local b="$1"
-  make_stub "$b" route 'cat "$F/macos/route_get.txt"'
+  # ROUTE_FIXTURE overrides `route -n get default` (VPN on the default route)
+  make_stub "$b" route 'cat "${ROUTE_FIXTURE:-$F/macos/route_get.txt}"'
   make_stub "$b" netstat '
 case "$*" in
   *-rn*) cat "$F/macos/netstat_rn.txt" ;;
@@ -128,6 +129,9 @@ if [ "$1" = "-n" ]; then grep "($2)" "$fx"; else cat "$fx"; fi'
   make_stub "$b" nmap '
 case "$*" in
   *--version*) echo "Nmap version 7.95" ;;
+  # --sweep: host discovery, then the per-device insecure-service scan
+  *-sn*) printf "Host: 192.0.2.10 ()\tStatus: Up\nHost: 192.0.2.11 ()\tStatus: Up\nHost: 192.0.2.1 ()\tStatus: Up\nHost: 192.0.2.115 ()\tStatus: Up\n" ;;
+  *"-p 21,23,"*) printf "Host: 192.0.2.10 ()\tPorts: 23/open/tcp//telnet///\tIgnored State: closed (8)\nHost: 192.0.2.11 ()\tPorts: \tIgnored State: closed (9)\n" ;;
   *-sT*) echo "Host: 192.0.2.1 ()	Ports: 22/open/tcp//ssh///, 53/open/tcp//domain///, 443/open/tcp//https///	Ignored State: filtered (97)" ;;
 esac'
 }

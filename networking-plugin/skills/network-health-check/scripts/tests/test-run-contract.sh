@@ -6,7 +6,12 @@
 #   - the stubs, not real tools, answered (sentinel log)
 #   - passive state is read before the first active probe
 #   - JSON mode: schema, per-check fields, 0600/0700 permissions
-#   - baseline: first run INFO, gateway-MAC change ERROR, accept re-baselines
+#   - baseline: first run INFO, gateway-MAC change ERROR (also with no DHCP
+#     server id), accept re-baselines, randomized MACs stay out of inventory
+#   - valid=false (busy link, VPN on the default route) demotes to INFO
+#   - --sweep: subnet sweep, per-device services, inventory re-read
+#   - DNS: DNSSEC needs an observed validation; rebinding tells no answer
+#     from a withheld one
 #   - --no-external sends nothing to third parties; usage errors exit 2;
 #     an unsupported platform gets one INFO row per dimension; a missing tool
 #     becomes a skipped row
@@ -73,6 +78,18 @@ base_file=$(find "$XDG_CACHE_HOME/network-health-check" -name baseline.env 2>/de
 check "baseline written" '[ -n "$base_file" ]'
 check "baseline is 0600" '[ "$(ls -l "$base_file" | cut -c1-10)" = "-rw-------" ]'
 check "baseline dir is 0700" '[ "$(ls -ld "$(dirname "$base_file")" | cut -c1-10)" = "drwx------" ]'
+# Randomized (locally administered) MACs rotate by design: they stay out of the
+# inventory, so a phone rejoining with a new MAC is not a new device.
+inventory=$(grep '^INVENTORY=' "$base_file")
+has "inventory keeps a universal MAC" "$inventory" "00:00:5e:00:53:10"
+lacks "inventory leaves out the randomized (LAA) MAC" "$inventory" "06:01:02:03:04:05"
+sed 's/6:1:2:3:4:5 /a:1:2:3:4:6 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_laa_rotated.txt"
+check "fixture edit rotated the LAA MAC" '! cmp -s "$FIXTURES/macos/arp_an.txt" "${SANDBOX}/arp_laa_rotated.txt"'
+ARP_FIXTURE="${SANDBOX}/arp_laa_rotated.txt" run_nhc --tier=quick --only=anomalies
+has "a rotated randomized MAC is not a new device" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
+sed 's/6:1:2:3:4:5 /0:0:5e:0:53:20 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_new_device.txt"
+ARP_FIXTURE="${SANDBOX}/arp_new_device.txt" run_nhc --tier=quick --only=anomalies
+has "control: a new universal MAC is a new device" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=WARN"
 
 # --- 2. second run: gateway MAC changed -> ERROR, exit 1 -----------------------
 sed 's/2:0:5e:0:0:1 /2:0:5e:0:0:99 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_changed.txt"
@@ -116,6 +133,47 @@ has "standard tier scans the gateway only, politely" "$(cat "$STUB_LOG")" "nmap 
 lacks "no version probes" "$(cat "$STUB_LOG")" "-sV"
 lacks "no --allports" "$(cat "$STUB_LOG")" "--allports"
 lacks "no subnet sweep without --sweep" "$(cat "$STUB_LOG")" "nmap -sn"
+cleanup
+
+# --- 3b. valid=false demotes WARN/ERROR to INFO ----------------------------------
+# A busy link or a VPN on the default route makes latency and throughput
+# numbers meaningless, not bad. Section 3 is the control: the same fixture's
+# upload RPM 174 is an ERROR there.
+rpm_row() { jq -r ".checks[] | select(.id==\"lat.responsiveness_rpm\") | \"\(.status) \(.valid)\"" "$1"; }
+if command -v jq >/dev/null 2>&1; then
+  new_sandbox macos
+  NHC_BG_INVALID_MBPS=0 run_nhc --tier=standard --format=json --only=pre,latency
+  rj=$(sed -n 's/^RESULT_JSON=//p' <<<"$OUT")
+  check "busy link: RESULT_JSON written" '[ -n "$rj" ] && [ -f "$rj" ]' "$OUT"
+  check "busy link: upload RPM 174 is INFO valid=false" '[ "$(rpm_row "$rj")" = "INFO false" ]' "$(rpm_row "$rj" 2>&1)"
+  check "busy link: the message keeps the would-be status" 'jq -r ".checks[] | select(.id==\"lat.responsiveness_rpm\") | .message" "$rj" | grep -q "would be ERROR"'
+  cleanup
+
+  new_sandbox macos
+  sed 's/interface: en0/interface: utun4/' "$FIXTURES/macos/route_get.txt" > "${SANDBOX}/route_vpn.txt"
+  check "fixture edit put utun4 on the default route" '! cmp -s "$FIXTURES/macos/route_get.txt" "${SANDBOX}/route_vpn.txt"'
+  ROUTE_FIXTURE="${SANDBOX}/route_vpn.txt" run_nhc --tier=standard --format=json --only=latency
+  rj=$(sed -n 's/^RESULT_JSON=//p' <<<"$OUT")
+  has "VPN detected on the default route" "$OUT" "VPN=true"
+  check "VPN: upload RPM 174 is INFO valid=false" '[ "$(rpm_row "$rj")" = "INFO false" ]' "$(rpm_row "$rj" 2>&1)"
+  check "VPN: the run does not exit 1 on an invalidated row" '[ "$RC" -eq 0 ]' "rc=$RC"
+  cleanup
+fi
+
+# --- 3c. --sweep: host sweep, per-device services, inventory re-read -----------------
+new_sandbox macos
+run_nhc --tier=quick --only=security,anomalies --sweep
+has "sweep runs a ping sweep of the subnet" "$(cat "$STUB_LOG")" "nmap -sn -T3 -oG - 192.0.2.0/24"
+has "sweep scans the insecure-service ports" "$(cat "$STUB_LOG")" "-p 21,23,445,554,1883,2375,3389,5555,5900"
+dev_hosts=$(grep -- '-p 21,23,' "$STUB_LOG" | sed -n 's/.*-oG - //p' | tr ' ' '\n')
+check "per-device scan targets the swept devices" 'grep -qx 192.0.2.10 <<<"$dev_hosts" && grep -qx 192.0.2.11 <<<"$dev_hosts"' "$dev_hosts"
+check "per-device scan leaves out the gateway" '! grep -qx 192.0.2.1 <<<"$dev_hosts"' "$dev_hosts"
+check "per-device scan leaves out this host" '! grep -qx 192.0.2.115 <<<"$dev_hosts"' "$dev_hosts"
+has "telnet on a device is an ERROR" "$(section SECURITY)" "SEC_DEVICE_INSECURE_SERVICES=ERROR"
+has "the exposed device is named" "$(section SECURITY)" "192.0.2.10:23"
+has "inventory re-reads the cache after the sweep" "$(section ANOMALIES)" "cache after --sweep"
+check "neighbour cache read twice (passive, then after the sweep)" '[ "$(grep -c "^arp -an" "$STUB_LOG")" -ge 2 ]' "$(grep -c '^arp -an' "$STUB_LOG")"
+validate_sections "sweep"
 cleanup
 
 # --- 4. --no-external ----------------------------------------------------------
