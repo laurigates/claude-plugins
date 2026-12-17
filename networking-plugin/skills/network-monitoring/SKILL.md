@@ -105,25 +105,26 @@ sudo bandwhich -i en0 -n -r
 
 ### rustnet - Connection Monitor with JSON Output
 
-Capture needs privileges: on macOS run it with `sudo` (PKTAP); on Linux
-configure capabilities per the upstream install guide. Listing interfaces
-needs none.
+Capture needs privileges: on macOS a person runs the capture commands as
+root (PKTAP); on Linux, configure capabilities per the upstream install
+guide. Without them rustnet stops with `INSUFFICIENT PRIVILEGES`. Listing
+interfaces needs none.
 
 ```bash
 # List capture interfaces as JSON and exit (no privileges needed)
 rustnet --list-interfaces
 
-# Interactive TUI on one interface
-sudo rustnet -i en0
+# Interactive TUI on one interface (needs privileges)
+rustnet -i en0
 
-# Headless: one final JSON snapshot after 10 seconds
-sudo rustnet --headless --duration 10 --output json > /tmp/rustnet.json
+# Headless: one final JSON snapshot after 10 seconds (needs privileges)
+rustnet --headless --duration 10 --output json > /tmp/rustnet.json
 
 # Headless: stream JSON Lines snapshots (or jsonl-delta for changes only)
-sudo rustnet --headless --duration 30 --output jsonl
+rustnet --headless --duration 30 --output jsonl
 
 # Skip reverse DNS and restrict the capture with a BPF filter
-sudo rustnet --headless --duration 10 --output json --no-resolve-dns -f "tcp port 443"
+rustnet --headless --duration 10 --output json --no-resolve-dns -f "tcp port 443"
 ```
 
 On macOS a BPF filter disables PKTAP, so process names fall back to `lsof`.
@@ -208,7 +209,7 @@ sudo bandwhich -r -n | grep -v "127.0.0.1" | head -20
 | Specific interface | `sudo bandwhich -i <iface> -n` |
 | Capture sample | `sudo timeout 5 bandwhich -r > /tmp/bw.log` |
 | Parse top processes | `grep '^process:' /tmp/bw.log \| cut -d'"' -f2 \| sort \| uniq -c` |
-| JSON snapshot (rustnet) | `sudo rustnet --headless --duration 10 --output json` |
+| JSON snapshot (rustnet, needs privileges) | `rustnet --headless --duration 10 --output json` |
 
 ## Quick Reference
 
