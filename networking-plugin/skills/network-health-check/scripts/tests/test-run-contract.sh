@@ -128,7 +128,16 @@ if command -v jq >/dev/null 2>&1 && [ -f "$rj" ]; then
   check "load test declares its egress" '[ "$(jq -r ".checks[] | select(.id==\"perf.wan_down_up\") | .egress[0]" "$rj")" = mensura.cdn-apple.com ]'
   check "gateway scan finds 22/53/443" '[ "$(jq -r ".checks[] | select(.id==\"sec.gateway_services_lan\") | .value" "$rj")" = "22,53,443" ]'
   check "dimensions map matches the rollup" '[ "$(jq -r ".dimensions | length" "$rj")" = 8 ]'
+  # The plan promises every third-party host the run would contact.
+  plan_egress=",$(sed -n 's/^EGRESS_HOSTS=//p' <<<"$OUT"),"
+  unplanned=$(jq -r '.checks[].egress[]?' "$rj" | sort -u | while read -r eg; do
+    case "$eg" in ""|192.0.2.*) continue ;; esac
+    case "$plan_egress" in *",$eg,"*) ;; *) echo "$eg" ;; esac
+  done)
+  check "every recorded egress is in the plan's EGRESS_HOSTS" '[ -z "$unplanned" ]' "not in plan: $unplanned"
+  has "the plan names the random-label NXDOMAIN lookups" "$plan_egress" "via-resolver:<random>.com"
 fi
+has "standard plan lists the mDNS service browse" "$(section PLAN)" "mdns-service-browse"
 has "standard tier scans the gateway only, politely" "$(cat "$STUB_LOG")" "nmap -sT --top-ports 100 -T3 -Pn -oG - 192.0.2.1"
 lacks "no version probes" "$(cat "$STUB_LOG")" "-sV"
 lacks "no --allports" "$(cat "$STUB_LOG")" "--allports"

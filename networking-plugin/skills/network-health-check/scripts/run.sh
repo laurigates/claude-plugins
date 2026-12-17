@@ -44,7 +44,7 @@ est=2; egress=""
 add_egress() { case ",$egress," in *",$1,"*) ;; *) egress="${egress:+$egress,}$1" ;; esac; }
 if nhc_external_allowed; then
   est=$((est + 18))
-  for h in 1.1.1.1 9.9.9.9 2606:4700:4700::1111 cloudflare-dns.com www.cloudflare.com via-resolver:dnssec-failed.org via-resolver:rhybar.cz via-resolver:isc.org via-resolver:example.com; do add_egress "$h"; done
+  for h in 1.1.1.1 9.9.9.9 2606:4700:4700::1111 cloudflare-dns.com www.cloudflare.com via-resolver:dnssec-failed.org via-resolver:rhybar.cz via-resolver:isc.org via-resolver:example.com "via-resolver:<random>.com" "via-resolver:<random>.invalid"; do add_egress "$h"; done
   if [ "$NHC_OS" = macos ]; then add_egress time.apple.com; add_egress captive.apple.com; else add_egress cp.cloudflare.com; fi
 else
   est=$((est + 6))
@@ -67,7 +67,7 @@ echo "TIER=${NHC_TIER}"
 echo "DIMENSIONS=$(tr ' ' ',' <<<"$DIMS")"
 echo "ESTIMATED_SECONDS=${est}"
 echo "EGRESS_HOSTS=${egress:-none}"
-echo "LAN_TARGETS=gateway$( nhc_tier_at_least standard && echo ',gateway-tcp-scan-top100')$( [ "$NHC_SWEEP" = 1 ] && echo ',subnet-sweep,device-services')"
+echo "LAN_TARGETS=gateway$( nhc_tier_at_least standard && echo ',gateway-tcp-scan-top100,mdns-service-browse')$( [ -n "$NHC_PEER" ] && echo ',peer')$( [ "$NHC_SWEEP" = 1 ] && echo ',subnet-sweep,device-services')"
 echo "PRIVILEGED_COMMANDS=$( [ "$NHC_PRIVILEGED" = 1 ] && echo printed || echo skipped)"
 nhc_print_tools
 echo "STATUS=OK"

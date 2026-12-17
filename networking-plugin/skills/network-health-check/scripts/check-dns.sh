@@ -79,7 +79,7 @@ else
     done
   done
   dur=$(( $(nhc_now_ms) - t0 ))
-  nhc_record "$D" dns.nxdomain_hijack "$st" "$( [ "$st" = OK ] && echo NXDOMAIN || echo rewritten)" "" "NXDOMAIN for non-existent names" "RFC 6761 (.invalid); RFC 8020" dig "via-resolver:.com" true "$dur" \
+  nhc_record "$D" dns.nxdomain_hijack "$st" "$( [ "$st" = OK ] && echo NXDOMAIN || echo rewritten)" "" "NXDOMAIN for non-existent names" "RFC 6761 (.invalid); RFC 8020" dig "via-resolver:<random>.com,via-resolver:<random>.invalid" true "$dur" \
     "$( [ "$st" = OK ] && echo "every resolver returns NXDOMAIN for non-existent names" || echo "NXDOMAIN rewriting: $bad")" \
     "turn off the ISP/router 'search assist' or switch resolver"
 
