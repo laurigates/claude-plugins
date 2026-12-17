@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -180,6 +180,9 @@ run_case "arp-scan flag table: -l is --localnet" flag "$n" $'arp-scan-rs\n| `-l`
 run_case "arp-scan positional CIDR" flag "$n" $'arp-scan-rs\narp-scan -i eth0 192.168.1.0/24' arp-scan-rs-positional-target
 run_case "arp-scan JSON read as .hosts[].ip" flag "$n" $'arp-scan-rs\narp-scan -o json | jq -r \'.hosts[].ip\'' arp-scan-rs-json-shape
 run_case "corrected arp-scan-rs invocations are clean" clean "$n" $'### arp-scan-rs - Local Network Discovery\narp-scan-rs (kongbytes)\n```bash\nbrew install arp-scan-rs\narp-scan -l   # list interfaces\narp-scan -i en0 -p fast -o json | jq -r \'.results[].ipv4\'\narp-scan -n 192.168.1.0/24 -Q 100 --numeric\n```\n| `-l` | `--list` | List interfaces and exit |'
+run_case "bandwhich -r colon format" flag "$n" $'bandwhich\n```\n<interface>:<process_name>:<bytes_downloaded>:<bytes_uploaded>\nen0:firefox:1048576:65536\n```' bandwhich-raw-format
+run_case "bandwhich -r parsed with cut -d:" flag "$n" $'bandwhich\n| Parse top processes | `sudo bandwhich -r \\| cut -d: -f2 \\| sort` |' bandwhich-raw-format
+run_case "bandwhich real raw lines are clean" clean "$n" $'bandwhich\n```\nRefreshing:\nprocess: <1734441600> "firefox" up/down Bps: 65536/1048576 connections: 3\n```\ngrep \'^process:\' bw.log | cut -d\'"\' -f2 | sort | uniq -c'
 run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
 
 # --- empty scope ------------------------------------------------------------
