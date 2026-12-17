@@ -1,0 +1,8 @@
+Connected to 02:00:5e:00:00:77 (on wlan0)
+	SSID: example-net
+	freq: 5180
+	RX: 123456 bytes (1000 packets)
+	TX: 65432 bytes (500 packets)
+	signal: -71 dBm
+	rx bitrate: 433.3 MBit/s VHT-MCS 9 80MHz short GI VHT-NSS 1
+	tx bitrate: 390.0 MBit/s VHT-MCS 8 80MHz short GI VHT-NSS 1

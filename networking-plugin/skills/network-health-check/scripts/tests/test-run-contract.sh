@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2013,SC2016,SC2034  # check() evals single-quoted assertions; variables are read inside them
+# test-run-contract.sh — end-to-end runs of run.sh against stub tools on a
+# sandbox PATH (macOS and Linux output shapes), checking:
+#   - every section passes the repo's structured-output validator
+#   - the stubs, not real tools, answered (sentinel log)
+#   - passive state is read before the first active probe
+#   - JSON mode: schema, per-check fields, 0600/0700 permissions
+#   - baseline: first run INFO, gateway-MAC change ERROR, accept re-baselines
+#   - --no-external sends nothing to third parties; usage errors exit 2;
+#     an unsupported platform gets one INFO row per dimension; a missing tool
+#     becomes a skipped row
+set -u
+
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "${TESTS_DIR}/stubs.sh"
+REPO_ROOT="$(cd "${TESTS_DIR}/../../../../.." && pwd)"
+VALIDATOR="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
+
+pass=0; fail=0
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); printf 'FAIL %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | head -20; }
+check() { if eval "$2"; then ok; else bad "$1" "${3:-}"; fi }
+has() { if grep -qF -- "$3" <<<"$2"; then ok; else bad "$1" "missing: $3"; fi }
+lacks() { if grep -qF -- "$3" <<<"$2"; then bad "$1" "unexpected: $3"; else ok; fi }
+
+# validate_sections — run every === NETWORK HEALTH X === block through the validator
+validate_sections() {
+  local label="$1" name block
+  [ -f "$VALIDATOR" ] || return 0
+  for name in $(sed -n 's/^=== NETWORK HEALTH \([A-Z]*\) ===$/\1/p' <<<"$OUT"); do
+    block=$(section "$name")
+    if bash "$VALIDATOR" --validate - <<<"$block" >"${SANDBOX}/validate.out" 2>&1; then ok
+    else bad "${label}: section ${name} fails the contract" "$(cat "${SANDBOX}/validate.out")"; fi
+  done
+}
+
+cleanup() { [ -n "${SANDBOX:-}" ] && rm -rf "$SANDBOX"; }
+trap cleanup EXIT
+
+# --- 1. macOS quick, kv ------------------------------------------------------
+new_sandbox macos
+check "stub fping shadows the real one" '[ "$(PATH="$STUB_BIN" command -v fping)" = "$STUB_BIN/fping" ]'
+run_nhc --tier=quick
+check "macOS quick exits 0 or 1" '[ "$RC" -le 1 ]' "rc=$RC $(cat "$SANDBOX/stderr")"
+validate_sections "macOS quick"
+has "plan section printed" "$OUT" "=== NETWORK HEALTH PLAN ==="
+has "rollup section printed" "$OUT" "=== NETWORK HEALTH ROLLUP ==="
+for dim_title in PRE ADDRESSING DNS QUALITY LATENCY SECURITY PERF ANOMALIES; do
+  has "macOS section ${dim_title}" "$OUT" "=== NETWORK HEALTH ${dim_title} ==="
+done
+has "sentinel: route stub ran" "$(cat "$STUB_LOG")" "route -n get default"
+has "sentinel: fping stub ran" "$(cat "$STUB_LOG")" "fping -C"
+has "sentinel: system_profiler stub ran" "$(cat "$STUB_LOG")" "system_profiler SPAirPortDataType -json"
+first_arp=$(grep -n '^arp -an' "$STUB_LOG" | head -n1 | cut -d: -f1)
+first_fping=$(grep -n '^fping -C' "$STUB_LOG" | head -n1 | cut -d: -f1)
+check "neighbour cache read before the first active probe" '[ -n "$first_arp" ] && [ -n "$first_fping" ] && [ "$first_arp" -lt "$first_fping" ]' "arp line ${first_arp:-none}, fping line ${first_fping:-none}"
+has "VPN Supplemental resolver is not the system resolver" "$(section DNS)" "DNS_CONFIG_VALUE=2001:db8:0:1::1,192.0.2.1"
+has "gateway answered" "$(section LATENCY)" "LAT_GATEWAY_IDLE=OK"
+has "Wi-Fi signal graded" "$(section QUALITY)" "WIFI_SIGNAL=OK"
+has "WPA3-transition read through Apple's typo" "$(section SECURITY)" "SEC_WIFI_SECURITY_VALUE=wpa3_transition"
+has "wildcard listeners flagged" "$(section SECURITY)" "SEC_LOCAL_HOST_LISTENERS=WARN"
+has "WARN rows carry a remediation hint key" "$(section SECURITY)" "SEC_LOCAL_HOST_LISTENERS_HINT="
+has "no ARP conflict from broadcast/multicast/APIPA rows" "$(section ANOMALIES)" "ANOM_ARP_CONFLICTS=OK"
+has "first run writes the baseline" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
+has "root-only check is a skipped row" "$(section ADDRESSING)" "TYPE=skipped CHECK=addr.dhcp_servers"
+lacks "quick tier never scans the gateway" "$(cat "$STUB_LOG")" "nmap -sT"
+lacks "quick tier never runs a load test" "$(cat "$STUB_LOG")" "networkQuality"
+lacks "skill never runs sudo" "$(cat "$STUB_LOG")" "sudo"
+lacks "gateway MAC not printed as a value" "$OUT" "02:00:5e:00:00:01"
+base_file=$(find "$XDG_CACHE_HOME/network-health-check" -name baseline.env 2>/dev/null | head -n1)
+check "baseline written" '[ -n "$base_file" ]'
+check "baseline is 0600" '[ "$(ls -l "$base_file" | cut -c1-10)" = "-rw-------" ]'
+check "baseline dir is 0700" '[ "$(ls -ld "$(dirname "$base_file")" | cut -c1-10)" = "drwx------" ]'
+
+# --- 2. second run: gateway MAC changed -> ERROR, exit 1 -----------------------
+sed 's/2:0:5e:0:0:1 /2:0:5e:0:0:99 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_changed.txt"
+check "fixture edit changed the gateway MAC" '! cmp -s "$FIXTURES/macos/arp_an.txt" "${SANDBOX}/arp_changed.txt"'
+run_nhc --tier=quick --only=anomalies
+has "unchanged second run matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "gateway MAC change on the same subnet+DHCP server is an ERROR" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+check "ERROR exits 1" '[ "$RC" -eq 1 ]' "rc=$RC"
+validate_sections "baseline drift"
+ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "the ERROR repeats until accepted" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies --baseline=accept
+has "--baseline=accept re-baselines" "$(section ANOMALIES)" "re-baselined"
+ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "after accept the new gateway matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+cleanup
+
+# --- 3. macOS standard, json ---------------------------------------------------
+new_sandbox macos
+run_nhc --tier=standard --format=json
+validate_sections "macOS standard json"
+lacks "json mode prints no dimension sections" "$OUT" "=== NETWORK HEALTH DNS ==="
+rj=$(sed -n 's/^RESULT_JSON=//p' <<<"$OUT")
+check "RESULT_JSON printed and exists" '[ -n "$rj" ] && [ -f "$rj" ]' "$OUT"
+case "$rj" in "$XDG_CACHE_HOME"/network-health-check/*/*/result.json) ok ;; *) bad "result.json under the cache root" "$rj" ;; esac
+check "result.json is 0600" '[ "$(ls -l "$rj" | cut -c1-10)" = "-rw-------" ]'
+if command -v jq >/dev/null 2>&1 && [ -f "$rj" ]; then
+  check "result.json parses" 'jq -e . "$rj" >/dev/null'
+  check "schema_version is 1" '[ "$(jq -r .schema_version "$rj")" = 1 ]'
+  check "every check carries the contract fields" \
+    '[ "$(jq "[.checks[] | select(has(\"id\") and has(\"dimension\") and has(\"status\") and has(\"value\") and has(\"unit\") and has(\"threshold\") and has(\"threshold_source\") and has(\"tool\") and has(\"egress\") and has(\"valid\") and has(\"duration_ms\") | not)] | length" "$rj")" = 0 ]'
+  check "statuses are from the closed set" \
+    '[ "$(jq "[.checks[].status | select(IN(\"OK\",\"WARN\",\"ERROR\",\"INFO\",\"SKIP\") | not)] | length" "$rj")" = 0 ]'
+  check "upload RPM 174 is an ERROR (<300)" '[ "$(jq -r ".checks[] | select(.id==\"lat.responsiveness_rpm\") | .status" "$rj")" = ERROR ]'
+  check "load test declares its egress" '[ "$(jq -r ".checks[] | select(.id==\"perf.wan_down_up\") | .egress[0]" "$rj")" = mensura.cdn-apple.com ]'
+  check "gateway scan finds 22/53/443" '[ "$(jq -r ".checks[] | select(.id==\"sec.gateway_services_lan\") | .value" "$rj")" = "22,53,443" ]'
+  check "dimensions map matches the rollup" '[ "$(jq -r ".dimensions | length" "$rj")" = 8 ]'
+fi
+has "standard tier scans the gateway only, politely" "$(cat "$STUB_LOG")" "nmap -sT --top-ports 100 -T3 -Pn -oG - 192.0.2.1"
+lacks "no version probes" "$(cat "$STUB_LOG")" "-sV"
+lacks "no --allports" "$(cat "$STUB_LOG")" "--allports"
+lacks "no subnet sweep without --sweep" "$(cat "$STUB_LOG")" "nmap -sn"
+cleanup
+
+# --- 4. --no-external ----------------------------------------------------------
+new_sandbox macos
+run_nhc --tier=standard --no-external
+has "plan declares no egress" "$(section PLAN)" "EGRESS_HOSTS=none"
+lacks "no packet to 1.1.1.1" "$(cat "$STUB_LOG")" "1.1.1.1"
+lacks "no request to cloudflare" "$(cat "$STUB_LOG")" "cloudflare"
+lacks "no request to apple.com" "$(cat "$STUB_LOG")" "apple.com"
+lacks "no query to a public test zone" "$(cat "$STUB_LOG")" "isc.org"
+lacks "no sntp" "$(cat "$STUB_LOG")" "sntp"
+lacks "no networkQuality" "$(cat "$STUB_LOG")" "networkQuality"
+has "skipped rows say why" "$OUT" "MSG=--no-external"
+validate_sections "no-external"
+cleanup
+
+# --- 5. Linux quick (two RA sources, weak signal, EUI-64) ------------------------
+new_sandbox linux
+run_nhc --tier=quick
+check "Linux quick exits 1 on the rogue-RA ERROR" '[ "$RC" -eq 1 ]' "rc=$RC $(cat "$SANDBOX/stderr")"
+validate_sections "Linux quick"
+has "sentinel: ip stub ran" "$(cat "$STUB_LOG")" "ip route show default"
+has "Linux medium from sysfs" "$(section PRE)" "PRE_LINK_TYPE_VALUE=wifi"
+has "two RA sources is an ERROR" "$(section ADDRESSING)" "ADDR_IPV6_RA=ERROR"
+has "EUI-64 address warned" "$(section ADDRESSING)" "ADDR_IPV6_HEALTH=WARN"
+has "resolvectl resolvers" "$(section DNS)" "DNS_CONFIG_VALUE=192.0.2.1,2001:db8:0:1::1"
+has "iw signal -71 dBm warns" "$(section QUALITY)" "WIFI_SIGNAL=WARN"
+has "retry ratio from station dump" "$(section QUALITY)" "WIFI_RETRIES_VALUE=15.0 %"
+has "nmcli security mode" "$(section SECURITY)" "SEC_WIFI_SECURITY=WARN"
+has "ss listeners" "$(section SECURITY)" "22(sshd)"
+has "chrony offset" "$(section ADDRESSING)" "ADDR_NTP=OK"
+has "rollup mixes WARN and ERROR rows" "$(section ROLLUP)" "SEVERITY=WARN"
+cleanup
+
+# --- 6. Missing tools become skipped rows ------------------------------------------
+new_sandbox linux
+rm -f "$STUB_BIN/fping" "$STUB_BIN/ping"
+run_nhc --tier=quick --only=latency
+has "no fping/ping -> skipped" "$(section LATENCY)" "TYPE=skipped CHECK=lat.gateway_idle"
+validate_sections "missing tools"
+cleanup
+
+# --- 7. Unsupported platform, usage errors, --plan -----------------------------------
+new_sandbox unsupported
+run_nhc --tier=quick
+check "unsupported platform exits 0" '[ "$RC" -eq 0 ]' "rc=$RC"
+has "one INFO row per dimension" "$(section DNS)" "TYPE=dns.platform MSG=unsupported platform"
+validate_sections "unsupported"
+run_nhc --tier=bogus
+check "bad --tier exits 2" '[ "$RC" -eq 2 ]'
+run_nhc --only=dns,nope
+check "bad --only exits 2" '[ "$RC" -eq 2 ]'
+run_nhc '--peer=host;rm'
+check "--peer rejects shell metacharacters" '[ "$RC" -eq 2 ]'
+: > "$STUB_LOG"
+run_nhc --plan --tier=deep --sweep
+check "--plan exits 0" '[ "$RC" -eq 0 ]'
+has "--plan estimates seconds" "$OUT" "ESTIMATED_SECONDS="
+lacks "--plan runs no probe" "$OUT" "=== NETWORK HEALTH ROLLUP ==="
+cleanup
+
+echo "PASSED=${pass} FAILED=${fail}"
+[ "$fail" -eq 0 ]

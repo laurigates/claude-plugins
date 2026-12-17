@@ -1,0 +1,25 @@
+{
+  "SPAirPortDataType" : [
+    {
+      "spairport_airport_interfaces" : [
+        {
+          "_name" : "en0",
+          "spairport_airport_other_local_wireless_networks" : [
+            { "_name" : "<redacted>", "spairport_network_channel" : "36 (5GHz, 80MHz)", "spairport_security_mode" : "spairport_security_mode_wpa2_personal" },
+            { "_name" : "<redacted>", "spairport_network_channel" : "36 (5GHz, 80MHz)", "spairport_security_mode" : "pairport_security_mode_wpa3_transition" },
+            { "_name" : "<redacted>", "spairport_network_channel" : "6 (2GHz, 20MHz)", "spairport_security_mode" : "spairport_security_mode_none" }
+          ],
+          "spairport_current_network_information" : {
+            "_name" : "<redacted>",
+            "spairport_network_channel" : "36 (5GHz, 80MHz)",
+            "spairport_network_phymode" : "802.11ax",
+            "spairport_network_rate" : 1080,
+            "spairport_security_mode" : "pairport_security_mode_wpa3_transition",
+            "spairport_signal_noise" : "-49 dBm / -94 dBm"
+          }
+        },
+        { "_name" : "awdl0", "spairport_current_network_information" : { "spairport_network_type" : "spairport_network_type_station" } }
+      ]
+    }
+  ]
+}

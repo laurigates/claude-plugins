@@ -78,7 +78,7 @@
 | [container-plugin](../container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
 | [kubernetes-plugin](../kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
 | [migration-patterns-plugin](../migration-patterns-plugin/) | 7 | 0 | Safe database and system migration patterns - dual write, shadow mode, strangler fig |
-| [networking-plugin](../networking-plugin/) | 7 | 0 | Network diagnostics, reconnaissance, monitoring, and HTTP load testing |
+| [networking-plugin](../networking-plugin/) | 8 | 0 | Network diagnostics, reconnaissance, monitoring, and HTTP load testing |
 | [terraform-plugin](../terraform-plugin/) | 6 | 1 | Terraform and Terraform Cloud - infrastructure as code |
 
 ## Documentation
