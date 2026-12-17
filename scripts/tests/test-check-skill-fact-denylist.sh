@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -183,6 +183,12 @@ run_case "corrected arp-scan-rs invocations are clean" clean "$n" $'### arp-scan
 run_case "bandwhich -r colon format" flag "$n" $'bandwhich\n```\n<interface>:<process_name>:<bytes_downloaded>:<bytes_uploaded>\nen0:firefox:1048576:65536\n```' bandwhich-raw-format
 run_case "bandwhich -r parsed with cut -d:" flag "$n" $'bandwhich\n| Parse top processes | `sudo bandwhich -r \\| cut -d: -f2 \\| sort` |' bandwhich-raw-format
 run_case "bandwhich real raw lines are clean" clean "$n" $'bandwhich\n```\nRefreshing:\nprocess: <1734441600> "firefox" up/down Bps: 65536/1048576 connections: 3\n```\ngrep \'^process:\' bw.log | cut -d\'"\' -f2 | sort | uniq -c'
+run_case "oha -j (removed)" flag "$n" $'oha\noha --no-tui -j -n 1000 https://api.example.com/health' oha-removed-flags
+run_case "oha --disable-latency-correction (removed)" flag "$n" $'oha\noha --no-tui --disable-latency-correction -n 10 https://x.example' oha-removed-flags
+run_case "oha latency correction claimed default" flag "$n" $'oha addresses this with `--latency-correction` (enabled by default).' oha-latency-correction-default
+run_case "oha invented long flag" flag "$n" $'oha\n| `-n, --number` | Total requests to send | 200 |' oha-short-only-flags
+run_case "oha JSON .latencyDistribution / successRate > 99" flag "$n" $'oha\njq \'.latencyDistribution."99"\'\njq -e \'.summary.successRate > 99\'' oha-json-paths
+run_case "corrected oha invocations are clean" clean "$n" $'oha\n```bash\noha --no-tui --output-format json -t 10s -q 100 -z 30s --latency-correction https://x.example\noha -m POST -D request.json --connect-timeout 5s https://x.example\noha --no-tui --output-format json https://x.example | jq -e \'.summary.successRate > 0.99\'\njq \'.latencyPercentiles.p99\'\n```\n| `-n` | Total requests to send | 200 |'
 run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
 
 # --- empty scope ------------------------------------------------------------
