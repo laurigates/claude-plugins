@@ -184,9 +184,11 @@ the load test never overlaps the idle-latency series.
   Location Services and randomizes the host's MAC, so neither can identify the
   network.
 - A changed gateway MAC produces a new `network_id`. When a baseline exists
-  for the same subnet and DHCP server with another gateway MAC, the run
-  reports `anom.gateway_mac` ERROR and writes no new baseline until
-  `--baseline=accept`.
+  for the same subnet with another gateway MAC, the run reports
+  `anom.gateway_mac` ERROR and writes no new baseline until
+  `--baseline=accept`. The DHCP server id rules a baseline out only when both
+  runs know it and it differs: it is empty on a static address and on Linux
+  without nmcli (systemd-networkd, dhclient).
 - First run on a network: baseline written, `INFO`. Later runs: exact-match
   diff of the security facts; new devices are reported once and then added
   (arpwatch new-station semantics); randomized MACs are excluded from the

@@ -122,12 +122,13 @@ esac'
 
 install_linux_stubs() {
   local b="$1"
+  # IP_NEIGH_FIXTURE overrides the neighbour cache (gateway-MAC change scenarios)
   make_stub "$b" ip '
 case "$*" in
   "route show default") cat "$F/linux/ip_route_default.txt" ;;
   "-6 route show default") cat "$F/linux/ip6_route_default.txt" ;;
   "addr show dev wlan0") cat "$F/linux/ip_addr_wlan0.txt" ;;
-  "neigh show"*) cat "$F/linux/ip_neigh.txt" ;;
+  "neigh show"*) cat "${IP_NEIGH_FIXTURE:-$F/linux/ip_neigh.txt}" ;;
 esac'
   make_stub "$b" nmcli '
 case "$*" in

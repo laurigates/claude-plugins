@@ -37,24 +37,36 @@ nhc_current_facts() {
 }
 
 # nhc_baseline_sibling — path of another network's baseline with the same
-# subnet and DHCP server but a different gateway MAC, or nothing. The gateway
-# MAC is part of NETWORK_ID, so a changed MAC (a new router, or ARP spoofing of
-# the gateway IP) arrives as an unknown network; this lookup is what turns it
-# into a gateway-MAC change instead of a silent "first run".
+# subnet but a different gateway MAC, or nothing. The gateway MAC is part of
+# NETWORK_ID, so a changed MAC (a new router, or ARP spoofing of the gateway IP)
+# arrives as an unknown network; this lookup is what turns it into a
+# gateway-MAC change instead of a silent "first run".
+#
+# The DHCP server id only rules a candidate out when both sides know it and
+# they differ. It is empty on a static address and on Linux without nmcli
+# (systemd-networkd, dhclient), and requiring it there would let a changed
+# gateway MAC pass as a new network. A candidate whose DHCP server matches
+# wins over one where either side is unknown.
 nhc_baseline_sibling() {
-  local cand c_subnet c_dhcp c_gw
-  [ -n "${SUBNET:-}" ] && [ -n "${DHCP_SERVER:-}" ] || return 0
+  local cand c_subnet c_dhcp c_gw fallback=""
+  [ -n "${SUBNET:-}" ] || return 0
   for cand in "$(nhc_cache_root)"/*/baseline.env; do
     [ -f "$cand" ] || continue
     [ "$cand" = "$(nhc_baseline_file)" ] && continue
     c_subnet=$( (source "$cand"; echo "${SUBNET:-}") 2>/dev/null)
     c_dhcp=$( (source "$cand"; echo "${DHCP_SERVER:-}") 2>/dev/null)
     c_gw=$( (source "$cand"; echo "${GATEWAY_MAC:-}") 2>/dev/null)
-    if [ "$c_subnet" = "$SUBNET" ] && [ "$c_dhcp" = "$DHCP_SERVER" ] && [ "$c_gw" != "${GATEWAY_MAC:-}" ]; then
+    if [ "$c_subnet" != "$SUBNET" ] || [ "$c_gw" = "${GATEWAY_MAC:-}" ]; then continue; fi
+    if [ -n "${DHCP_SERVER:-}" ] && [ "$c_dhcp" = "$DHCP_SERVER" ]; then
       echo "$cand"
       return 0
     fi
+    if [ -z "${DHCP_SERVER:-}" ] || [ -z "$c_dhcp" ]; then
+      [ -z "$fallback" ] && fallback="$cand"
+    fi
   done
+  [ -n "$fallback" ] && echo "$fallback"
+  return 0
 }
 
 # nhc_baseline_write <facts-file> — atomically replace the baseline

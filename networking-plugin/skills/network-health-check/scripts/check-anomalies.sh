@@ -114,11 +114,15 @@ else
   SIBLING=""
   [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ] && SIBLING=$(nhc_baseline_sibling)
   if [ -n "$SIBLING" ]; then
-    # Same subnet and DHCP server, new gateway MAC. No baseline is written, so
-    # the ERROR repeats until a human confirms with --baseline=accept.
+    # Same subnet (and DHCP server where both runs know it), new gateway MAC.
+    # No baseline is written, so the ERROR repeats until a human confirms
+    # with --baseline=accept.
     old_mac=$( (source "$SIBLING"; echo "${GATEWAY_MAC:-}") 2>/dev/null)
+    old_dhcp=$( (source "$SIBLING"; echo "${DHCP_SERVER:-}") 2>/dev/null)
+    same_what="same subnet and DHCP server"
+    if [ -z "${DHCP_SERVER:-}" ] || [ -z "$old_dhcp" ]; then same_what="same subnet; DHCP server unknown"; fi
     nhc_record "$D" anom.gateway_mac ERROR changed "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-      "gateway MAC changed: ${old_mac} -> ${GATEWAY_MAC:-unknown} (same subnet and DHCP server)" \
+      "gateway MAC changed: ${old_mac} -> ${GATEWAY_MAC:-unknown} (${same_what})" \
       "a new router explains it (then --baseline=accept); otherwise suspect ARP spoofing of the gateway (layer2-discovery)"
     nhc_record "$D" anom.baseline_drift INFO "held" "" "first run writes, later runs diff" "arpwatch-style baseline" baseline "" true 0 \
       "baseline not written while the gateway MAC change is unconfirmed" ""

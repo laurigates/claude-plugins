@@ -150,6 +150,25 @@ has "chrony offset" "$(section ADDRESSING)" "ADDR_NTP=OK"
 has "rollup mixes WARN and ERROR rows" "$(section ROLLUP)" "SEVERITY=WARN"
 cleanup
 
+# --- 5b. Linux without nmcli: no DHCP server id, gateway MAC still compared ------
+# systemd-networkd/dhclient hosts and static addresses have no DHCP server id;
+# the gateway-MAC change must not pass as a new network there.
+new_sandbox linux
+rm -f "$STUB_BIN/nmcli"
+check "no nmcli on the sandbox PATH" '! PATH="$STUB_BIN" command -v nmcli >/dev/null'
+sed 's/02:00:5e:00:00:01/02:00:5e:00:00:99/g' "$FIXTURES/linux/ip_neigh.txt" > "${SANDBOX}/ip_neigh_changed.txt"
+check "fixture edit changed the Linux gateway MAC" '! cmp -s "$FIXTURES/linux/ip_neigh.txt" "${SANDBOX}/ip_neigh_changed.txt"'
+run_nhc --tier=quick --only=anomalies
+has "no-nmcli first run writes the baseline" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
+empty_dhcp="DHCP_SERVER=''"
+check "baseline records an empty DHCP server" 'grep -qxF "$empty_dhcp" "$(find "$XDG_CACHE_HOME/network-health-check" -name baseline.env | head -n1)"'
+IP_NEIGH_FIXTURE="${SANDBOX}/ip_neigh_changed.txt" run_nhc --tier=quick --only=anomalies
+has "gateway MAC change without a DHCP server id is an ERROR" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+has "the message says the DHCP server is unknown" "$(section ANOMALIES)" "DHCP server unknown"
+check "no-nmcli gateway change exits 1" '[ "$RC" -eq 1 ]' "rc=$RC"
+validate_sections "Linux no-nmcli gateway change"
+cleanup
+
 # --- 6. Missing tools become skipped rows ------------------------------------------
 new_sandbox linux
 rm -f "$STUB_BIN/fping" "$STUB_BIN/ping"
