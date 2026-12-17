@@ -22,7 +22,7 @@ allowed-tools: Bash(arp *), Bash(ip *), Bash(bridge *), Bash(ethtool *), Read, W
 | Detect duplicate IP addresses | Yes (arping -D) | |
 | Scan for open TCP/UDP ports on remote hosts | | network-discovery (RustScan, nmap) |
 | Trace the network path to a remote host | | network-diagnostics (trippy) |
-| Look up DNS records for a domain | | dns-tools (dog, dig) |
+| Look up DNS records for a domain | | dns-tools (doggo, dig) |
 | Load test an HTTP endpoint | | http-load-testing (oha) |
 | Monitor per-process bandwidth usage | | network-monitoring (bandwhich) |
 | Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |

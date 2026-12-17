@@ -21,7 +21,7 @@ reviewed: 2026-04-25
 | Detect OS fingerprint of a remote host | Yes (nmap -O) | |
 | Discover which switch port a server is on (LLDP) | | layer2-discovery (lldpcli) |
 | Trace the route or diagnose latency to a host | | network-diagnostics (trippy, gping) |
-| Resolve DNS records for a domain | | dns-tools (dog, dig) |
+| Resolve DNS records for a domain | | dns-tools (doggo, dig) |
 | Stress test an HTTP endpoint under load | | http-load-testing (oha) |
 | Monitor which process is using bandwidth | | network-monitoring (bandwhich) |
 | Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |

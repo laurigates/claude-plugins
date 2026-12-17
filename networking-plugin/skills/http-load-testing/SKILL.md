@@ -20,7 +20,7 @@ allowed-tools: Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, G
 | Validate SLA targets under sustained load | Yes | |
 | Compare latency with/without coordinated omission | Yes | |
 | Troubleshoot why a single request is slow | | network-diagnostics (trippy, gping) |
-| Resolve a domain name or check DNS records | | dns-tools (dog, dig) |
+| Resolve a domain name or check DNS records | | dns-tools (doggo, dig) |
 | Scan for open ports on a host | | network-discovery (RustScan, nmap) |
 | See which process is consuming bandwidth | | network-monitoring (bandwhich) |
 | Map physical switch topology | | layer2-discovery (LLDP, ARP) |

@@ -21,7 +21,7 @@ allowed-tools: Bash(sudo bandwhich *), Bash(bandwhich *), Bash(getcap *), Read, 
 | Identify unexpected outbound connections | Yes (bandwhich) | |
 | Scan for open ports on a remote host | | network-discovery (RustScan, nmap) |
 | Trace the route or diagnose packet loss | | network-diagnostics (trippy) |
-| Look up DNS records for a domain | | dns-tools (dog, dig) |
+| Look up DNS records for a domain | | dns-tools (doggo, dig) |
 | Discover devices on the local L2 segment | | layer2-discovery (ARP/LLDP) |
 | Load test an HTTP endpoint | | http-load-testing (oha) |
 | Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |

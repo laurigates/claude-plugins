@@ -27,7 +27,7 @@ allowed-tools: Bash(ip *), Bash(bridge *), Read, Grep, Glob, TodoWrite
 | Enumerate hosts on the local L2 segment | | layer2-discovery (arp-scan, LLDP) |
 | Discover which switch port a host is on | | layer2-discovery (lldpcli) |
 | Scan open ports on a remote host | | network-discovery (RustScan, nmap) |
-| Resolve DNS records for a domain | | dns-tools (dog, dig) |
+| Resolve DNS records for a domain | | dns-tools (doggo, dig) |
 | Monitor per-process bandwidth | | network-monitoring (bandwhich) |
 | Load test an HTTP endpoint | | http-load-testing (oha) |
 

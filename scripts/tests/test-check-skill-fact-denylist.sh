@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -167,6 +167,11 @@ run_case "trip -p 443 (protocol read as port)" flag "$n" $'trippy\ntrip --tcp -p
 run_case "trip -i en0 (round duration read as interface)" flag "$n" $'trippy\ntrip -i en0 example.com' trippy-interface-flag
 run_case "trip -N 16 (no such flag)" flag "$n" $'trippy\ntrip example.com -N 16' trippy-misread-flags
 run_case "trippy UDP needs no root claim" flag "$n" $'trippy\n- **trippy**: ICMP mode requires root; UDP/TCP modes work without elevation' trippy-unprivileged-claim
+run_case "cargo install dog (unrelated crate)" flag "$n" $'DNS lookups\n```bash\ncargo install dog\n```' dns-dog-client
+run_case "dog @resolver query" flag "$n" $'DNS lookups\n```bash\ndog @8.8.8.8 example.com\n```' dns-dog-client
+run_case "sibling pointer to dns-tools (dog, dig)" flag "$n" $'| Look up DNS records | | dns-tools (dog, dig) |' dns-dog-client
+run_case "doggo --tls (dog transport flag)" flag "$n" $'doggo\ndoggo --tls @1.1.1.1 example.com' doggo-dog-flags
+run_case "doggo invocations and pointers are clean" clean "$n" $'DNS lookups with doggo\n```bash\nbrew install doggo\ndoggo example.com MX @1.1.1.1\ndoggo example.com @tls://1.1.1.1 --tls-hostname=one.one.one.one\ndoggo example.com --do --rd=false\n```\n| Look up DNS records | | dns-tools (doggo, dig) |'
 run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
 
 # --- empty scope ------------------------------------------------------------
