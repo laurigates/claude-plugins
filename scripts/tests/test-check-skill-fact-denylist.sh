@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -172,6 +172,14 @@ run_case "dog @resolver query" flag "$n" $'DNS lookups\n```bash\ndog @8.8.8.8 ex
 run_case "sibling pointer to dns-tools (dog, dig)" flag "$n" $'| Look up DNS records | | dns-tools (dog, dig) |' dns-dog-client
 run_case "doggo --tls (dog transport flag)" flag "$n" $'doggo\ndoggo --tls @1.1.1.1 example.com' doggo-dog-flags
 run_case "doggo invocations and pointers are clean" clean "$n" $'DNS lookups with doggo\n```bash\nbrew install doggo\ndoggo example.com MX @1.1.1.1\ndoggo example.com @tls://1.1.1.1 --tls-hostname=one.one.one.one\ndoggo example.com --do --rd=false\n```\n| Look up DNS records | | dns-tools (doggo, dig) |'
+run_case "arp-scan-rs invoked by crate name" flag "$n" $'arp-scan-rs\nsudo arp-scan-rs -l' arp-scan-rs-binary-name
+run_case "arp-scan --json / --format json" flag "$n" $'arp-scan-rs\narp-scan -l --json\narp-scan-rs --format json' arp-scan-rs-output-flag
+run_case "arp-scan --alive-only" flag "$n" $'arp-scan-rs\narp-scan -p fast --alive-only' arp-scan-rs-nonexistent-flags
+run_case "arp-scan -i en0 -l (list read as scan)" flag "$n" $'arp-scan-rs\narp-scan -i en0 -l' arp-scan-rs-list-flag
+run_case "arp-scan flag table: -l is --localnet" flag "$n" $'arp-scan-rs\n| `-l` | `--localnet` | Scan local network |' arp-scan-rs-list-flag
+run_case "arp-scan positional CIDR" flag "$n" $'arp-scan-rs\narp-scan -i eth0 192.168.1.0/24' arp-scan-rs-positional-target
+run_case "arp-scan JSON read as .hosts[].ip" flag "$n" $'arp-scan-rs\narp-scan -o json | jq -r \'.hosts[].ip\'' arp-scan-rs-json-shape
+run_case "corrected arp-scan-rs invocations are clean" clean "$n" $'### arp-scan-rs - Local Network Discovery\narp-scan-rs (kongbytes)\n```bash\nbrew install arp-scan-rs\narp-scan -l   # list interfaces\narp-scan -i en0 -p fast -o json | jq -r \'.results[].ipv4\'\narp-scan -n 192.168.1.0/24 -Q 100 --numeric\n```\n| `-l` | `--list` | List interfaces and exit |'
 run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
 
 # --- empty scope ------------------------------------------------------------

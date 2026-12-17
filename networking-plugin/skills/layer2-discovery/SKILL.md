@@ -1,11 +1,11 @@
 ---
 created: 2026-01-01
-modified: 2026-04-25
+modified: 2026-12-17
 reviewed: 2026-04-25
 name: layer2-discovery
 description: Layer 2 device discovery and topology mapping. Use when finding switch port assignments, enumerating hosts via ARP, or identifying unknown devices by MAC vendor.
 user-invocable: false
-allowed-tools: Bash(arp *), Bash(ip *), Bash(bridge *), Bash(ethtool *), Read, Write, Edit, Grep, Glob
+allowed-tools: Bash(arp *), Bash(arp-scan *), Bash(ip *), Bash(bridge *), Bash(ethtool *), Read, Write, Edit, Grep, Glob
 ---
 
 # Layer 2 Network Discovery
@@ -151,53 +151,57 @@ configure cdp status rx-only
 
 ### arp-scan-rs
 
-Fast, Rust-based ARP scanner for local network host discovery.
+Fast, Rust-based ARP scanner ([kongbytes/arp-scan-rs](https://github.com/kongbytes/arp-scan-rs)) for local network host discovery. Its binary is named **`arp-scan`**, the same name the C tool [royhills/arp-scan](https://github.com/royhills/arp-scan) installs with a different interface; the two Homebrew formulae conflict. Run `arp-scan --version` to see which one is on `PATH`. The commands in this skill are for the Rust tool.
 
 ```bash
-# Install
+# Install (binary: arp-scan)
+brew install arp-scan-rs
 cargo install arp-scan
 
-# Basic scan (default interface)
+# List interfaces and exit (does not scan)
 arp-scan -l
 
+# Basic scan (default interface)
+arp-scan
+
 # Specify interface
-arp-scan -i en0 -l
+arp-scan -i en0
 
 # Scan specific subnet
-arp-scan -i eth0 192.168.1.0/24
+arp-scan -i eth0 -n 192.168.1.0/24
 
 # Fast profile (less accuracy, more speed)
-arp-scan -p fast -l
+arp-scan -p fast
 
-# Stealth profile (slower, harder to detect)
-arp-scan -p stealth -l
+# Stealth profile (slower, minimizes network impact)
+arp-scan -p stealth
 
-# JSON output for parsing
-arp-scan -l --json
-
-# Show only responding hosts
-arp-scan -l --alive-only
+# JSON output for parsing (only responding hosts are listed)
+arp-scan -o json
 ```
 
 ### Scan Profiles
 
-| Profile | Timing | Retries | Use Case |
-|---------|--------|---------|----------|
-| `default` | Balanced | 2 | General use |
-| `fast` | Aggressive | 1 | Quick enumeration |
-| `stealth` | Slow | 1 | Minimize detection |
+| Profile | Use Case |
+|---------|----------|
+| `default` | General use (used when `-p` is omitted) |
+| `fast` | Quick enumeration, may be less accurate |
+| `stealth` | Slower scans that minimize network impact |
+| `chaos` | Randomly selected scan values |
 
 ### Output Parsing
 
+`-o json` prints `{packet_count, arp_count, duration_ms, results: [{ipv4, mac, hostname, vendor}]}`.
+
 ```bash
 # Get IPs only
-arp-scan -l --json | jq -r '.hosts[].ip'
+arp-scan -o json | jq -r '.results[].ipv4'
 
 # Get MAC addresses
-arp-scan -l --json | jq -r '.hosts[] | "\(.ip) \(.mac)"'
+arp-scan -o json | jq -r '.results[] | "\(.ipv4) \(.mac)"'
 
 # Count discovered hosts
-arp-scan -l --json | jq '.hosts | length'
+arp-scan -o json | jq '.results | length'
 ```
 
 ### arping - Single Host Probe
@@ -230,7 +234,7 @@ arping -D 192.168.1.100
 
 ```bash
 # 1. Find all hosts on local segment
-arp-scan -l --json > /tmp/hosts.json
+arp-scan -o json > /tmp/hosts.json
 
 # 2. Check LLDP neighbors for switch info
 lldpcli show neighbors
@@ -242,8 +246,9 @@ lldpcli show neighbors | grep -A 10 "Interface:"
 ### Identify Unknown Devices
 
 ```bash
-# Get MAC vendor info (arp-scan-rs includes OUI database)
-arp-scan -l
+# Get MAC vendor info (needs the IEEE OUI CSV at /usr/share/arp-scan/ieee-oui.csv,
+# or pass one with --oui-file)
+arp-scan
 
 # Sample output includes vendor:
 # 192.168.1.50    00:11:32:xx:xx:xx    Synology Inc.
@@ -285,24 +290,26 @@ lldpcli show neighbors -f json | jq '.lldp.interface[] | {
 
 | Context | Command |
 |---------|---------|
-| Quick host list | `arp-scan -l --json \| jq -r '.hosts[].ip'` |
-| Count hosts | `arp-scan -l --json \| jq '.hosts \| length'` |
-| Fast scan | `arp-scan -p fast -l --alive-only` |
+| Quick host list | `arp-scan -o json \| jq -r '.results[].ipv4'` |
+| Count hosts | `arp-scan -o json \| jq '.results \| length'` |
+| Fast scan | `arp-scan -p fast -o json` |
 | LLDP neighbors JSON | `lldpcli show neighbors -f json` |
 | Switch port info | `lldpcli show neighbors \| grep -E "(PortID\|PortDescr)"` |
 | Single host check | `arping -c 1 -w 1 192.168.1.1; echo $?` |
 
 ## Quick Reference
 
-### arp-scan-rs Flags
+### arp-scan-rs Flags (binary `arp-scan`)
 
 | Flag | Long | Description |
 |------|------|-------------|
-| `-l` | `--localnet` | Scan local network |
+| `-l` | `--list` | List interfaces and exit |
 | `-i` | `--interface` | Specify interface |
-| `-p` | `--profile` | Scan profile (default/fast/stealth) |
-| | `--json` | JSON output |
-| | `--alive-only` | Only show responding hosts |
+| `-n` | `--network` | IPv4 range to scan (CIDR) |
+| `-p` | `--profile` | Scan profile (default/fast/stealth/chaos) |
+| `-o` | `--output` | Output format (plain/json/yaml/csv) |
+| | `--numeric` | Skip hostname resolution |
+| | `--oui-file` | Custom IEEE OUI CSV for vendor lookup |
 
 ### lldpcli Commands
 
@@ -347,7 +354,7 @@ ip link show eth0
 
 ```bash
 # ARP scanning requires raw socket access
-sudo arp-scan -l
+sudo arp-scan
 
 # Or grant capability
 sudo setcap cap_net_raw+ep $(which arp-scan)
@@ -375,6 +382,7 @@ sudo apt install lldpd arping
 # macOS
 brew install lldpd arping
 
-# arp-scan-rs (all platforms)
+# arp-scan-rs (binary: arp-scan; conflicts with royhills arp-scan)
+brew install arp-scan-rs
 cargo install arp-scan
 ```

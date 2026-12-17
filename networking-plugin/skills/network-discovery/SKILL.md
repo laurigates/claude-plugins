@@ -2,9 +2,9 @@
 name: network-discovery
 description: Network host and port discovery with nmap. Use when scanning TCP ports, enumerating hosts on a subnet, or identifying running services and versions.
 user-invocable: false
-allowed-tools: Bash(nmap *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-04-25
+modified: 2026-12-17
 reviewed: 2026-04-25
 ---
 
@@ -47,10 +47,12 @@ Network discovery follows a two-phase approach: **fast enumeration** followed by
 
 ### arp-scan-rs Advantages
 
-- Faster than traditional arp-scan
-- Built-in scan profiles (default, fast, stealth)
+- Built-in scan profiles (default, fast, stealth, chaos)
 - VLAN tagging support
-- JSON output for parsing
+- JSON, YAML and CSV output for parsing
+- MAC vendor lookup from an IEEE OUI file
+
+[kongbytes/arp-scan-rs](https://github.com/kongbytes/arp-scan-rs) installs a binary named **`arp-scan`**, from the Homebrew formula `arp-scan-rs` or the crates.io crate `arp-scan`. The C tool [royhills/arp-scan](https://github.com/royhills/arp-scan) installs the same name with a different interface, and the two Homebrew formulae conflict. Run `arp-scan --version` to see which one is on `PATH`; the commands in this skill are for the Rust tool.
 
 ## Essential Commands
 
@@ -85,29 +87,32 @@ rustscan -a 192.168.1.100 --ulimit 5000 --batch-size 2500
 ### arp-scan-rs - Local Network Discovery
 
 ```bash
-# Scan local network (auto-detect interface)
-arp-scan-rs -l
+# List interfaces and exit (does not scan)
+arp-scan -l
+
+# Scan the default interface's network
+arp-scan
 
 # Scan specific interface
-arp-scan-rs -i en0
+arp-scan -i en0
 
 # Scan specific range
-arp-scan-rs 192.168.1.0/24
+arp-scan -n 192.168.1.0/24
 
 # Fast profile (less accurate, faster)
-arp-scan-rs -l --profile fast
+arp-scan --profile fast
 
-# Stealth profile (slower, harder to detect)
-arp-scan-rs -l --profile stealth
+# Stealth profile (slower, minimizes network impact)
+arp-scan --profile stealth
 
 # JSON output for parsing
-arp-scan-rs -l --format json
+arp-scan -o json
 
 # With VLAN tagging
-arp-scan-rs -l --vlan 100
+arp-scan --vlan 100
 
-# Resolve hostnames
-arp-scan-rs -l --resolve
+# Skip hostname resolution (resolution is on by default)
+arp-scan --numeric
 ```
 
 ### nmap - Deep Service Analysis
@@ -143,10 +148,10 @@ sudo nmap -sU -p 53,161 192.168.1.100
 
 ```bash
 # 1. Discover live hosts
-arp-scan-rs -l --format json > hosts.json
+arp-scan -o json > hosts.json
 
 # 2. Extract IPs and scan ports
-arp-scan-rs -l | awk '{print $1}' > hosts.txt
+jq -r '.results[].ipv4' hosts.json > hosts.txt
 rustscan -a hosts.txt -- -sV -oN scan-results.txt
 
 # 3. Deep dive on specific services
@@ -167,7 +172,7 @@ nmap --script http-headers,http-title -p 80,443 192.168.1.100
 
 ```bash
 # Slow ARP discovery
-arp-scan-rs -l --profile stealth
+arp-scan --profile stealth
 
 # RustScan with lower batch (less noisy)
 rustscan -a 192.168.1.100 --batch-size 500 --ulimit 1000
@@ -194,12 +199,12 @@ nmap --script dns-* -p 53 192.168.1.100
 | Context | Command |
 |---------|---------|
 | Quick port check | `rustscan -a $IP -p $PORTS 2>/dev/null` |
-| Host discovery | `arp-scan-rs -l --format json 2>/dev/null` |
+| Host discovery | `arp-scan -o json 2>/dev/null` |
 | Minimal output | `rustscan -a $IP --greppable` |
-| JSON parsing | `arp-scan-rs -l --format json \| jq -r '.[].ip'` |
+| JSON parsing | `arp-scan -o json \| jq -r '.results[].ipv4'` |
 | Service IDs only | `nmap -sV -p $PORTS $IP -oG - \| grep open` |
 | Suppress banners | `rustscan -a $IP -q -- -sV` |
-| Fast local scan | `arp-scan-rs -l --profile fast --format json` |
+| Fast local scan | `arp-scan --profile fast -o json` |
 
 ## Quick Reference
 
@@ -217,17 +222,20 @@ nmap --script dns-* -p 53 192.168.1.100
 | `-q` | Quiet mode |
 | `--` | Pass remaining args to nmap |
 
-### arp-scan-rs Flags
+### arp-scan-rs Flags (binary `arp-scan`)
 
 | Flag | Description |
 |------|-------------|
-| `-l` | Scan local network |
-| `-i` | Interface to use |
-| `--profile` | Scan profile (default/fast/stealth) |
-| `--format` | Output format (plain/json) |
-| `--vlan` | VLAN ID for tagging |
-| `--resolve` | Resolve hostnames |
-| `--timeout` | Response timeout in ms |
+| `-l`, `--list` | List interfaces and exit |
+| `-i`, `--interface` | Interface to scan (default: first up interface with IPv4) |
+| `-n`, `--network` | IPv4 range to scan (CIDR) |
+| `-p`, `--profile` | Scan profile (default/fast/stealth/chaos) |
+| `-o`, `--output` | Output format (plain/json/yaml/csv) |
+| `-Q`, `--vlan` | VLAN ID for 802.1Q tagging |
+| `--numeric` | Skip hostname resolution |
+| `-t`, `--timeout` | Minimum scan duration (e.g. `5s`, default 2000ms) |
+
+JSON output shape: `{packet_count, arp_count, duration_ms, results: [{ipv4, mac, hostname, vendor}]}`.
 
 ### nmap Common Flags
 
@@ -277,13 +285,14 @@ rustscan -a $IP --batch-size 8000 --ulimit 10000
 **"Permission denied":**
 ```bash
 # ARP scanning requires raw socket access
-sudo arp-scan-rs -l
+sudo arp-scan
 ```
 
 **No hosts found:**
 ```bash
-# Verify interface
-arp-scan-rs -l -i en0  # Specify correct interface
+# List interfaces, then scan the right one
+arp-scan -l
+arp-scan -i en0
 ```
 
 ### nmap Issues
