@@ -85,8 +85,8 @@ Print a table of dimensions with status and the one-line reason, then the WARN/E
 
 ## Safety Rules
 
-- Default and `standard` tiers touch only this host, the default gateway and the hosts in `EGRESS_HOSTS`. The gateway scan is TCP connect, top 100 ports, `-T3`, no version probes; an IPS on the gateway may still notice it.
-- `--sweep` scans other devices on the segment: use it only on a network the user administers.
+- Default and `standard` tiers send unicast traffic only to this host, the default gateway and the hosts in `EGRESS_HOSTS`. The gateway scan is TCP connect, top 100 ports, `-T3`, no version probes; an IPS on the gateway may still notice it. `standard` also sends one mDNS service browse to the segment, which every advertising device answers.
+- `--sweep` is the only active scan of other devices on the segment: use it only on a network the user administers. `--peer=<host>` contacts the named host only.
 - The baseline (gateway MAC, resolvers, device inventory) is private. It lives under `${XDG_CACHE_HOME:-~/.cache}/network-health-check/` with mode 0600; never copy it into a repository or an issue.
 
 For the check catalogue (id, signal, thresholds and their sources, tier, privilege, egress, macOS/Linux commands), the output contract, the JSON schema, the tool ladder and configuration variables, see [REFERENCE.md](REFERENCE.md).
