@@ -246,6 +246,7 @@ Any other platform gets one INFO row per dimension saying so and exits 0.
 | `sec.natpmp_pcp`, built-in SSDP probe | Need a UDP client; bash has none | `upnpc -s` |
 | `dns.ipv6_and_consistency`, `addr.ipv6_inbound_exposure`, `sec.wan_exposure`, Shodan/InternetDB | External probes; InternetDB sends the public IP to a third party | Manual |
 | Packet-capture checks (rogue DHCP/RA capture, broadcast rate, LLMNR/NBNS) | BPF is root-only | `--privileged` prints the commands |
+| VPN DNS and IPv6 leak probes | v1 only marks perf/latency `valid=false` and drops the VPN's Supplemental resolver when a VPN holds the default route; a leak test needs a resolver-identity service (an extra third party) and a v6 path check | dns-tools, by hand |
 | `--watch` sampling over time | Out of scope for one-shot runs | Schedule repeated `--format=json` runs; each writes its own `result.json` |
 
 Never run, at any tier: default-credential checks, ARP spoofing, UPnP/NAT-PMP
