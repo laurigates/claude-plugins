@@ -71,6 +71,14 @@ case "$args" in
   *dnssec-failed.org*|*rhybar.cz*) hdr "${DIG_BROKEN_STATUS:-SERVFAIL}" "qr rd ra" 0 ;;
   *isc.org*) hdr NOERROR "qr rd ra ad" 2 ;;
   *example.com*) hdr NOERROR "qr rd ra" 1; echo ";; Query time: 4 msec" ;;
+  # DIG_REBIND: private (answers 10.0.0.1), nxdomain, empty (NOERROR, no A), timeout
+  *nip.io*)
+    case "${DIG_REBIND:-private}" in
+      private) hdr NOERROR "qr rd ra" 1; printf ";; ANSWER SECTION:\n10.0.0.1.nip.io.\t60\tIN\tA\t10.0.0.1\n\n" ;;
+      nxdomain) hdr NXDOMAIN "qr rd ra" 0 ;;
+      empty) hdr NOERROR "qr rd ra" 0 ;;
+      timeout) echo ";; connection timed out; no servers could be reached"; exit 9 ;;
+    esac ;;
   *wpad*) : ;;
   *) hdr NOERROR "qr rd ra" 1 ;;
 esac'

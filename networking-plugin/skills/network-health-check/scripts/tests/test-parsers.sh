@@ -37,6 +37,13 @@ eq "cidr network" "$(nhc_cidr_network 192.0.2.115 24)" "192.0.2.0/24"
 nhc_ip_in_cidr 192.0.2.1 192.0.2.0/24 && r=in || r=out; eq "ip in cidr" "$r" in
 nhc_ip_in_cidr 198.51.100.1 192.0.2.0/24 && r=in || r=out; eq "ip outside cidr" "$r" out
 
+# --- DNS grading ---
+eq "DoT and DoH reachable is OK" "$(nhc_grade_encrypted_dns yes yes)" OK
+eq "DoT blocked, DoH reachable is WARN" "$(nhc_grade_encrypted_dns no yes)" WARN
+eq "both blocked is ERROR" "$(nhc_grade_encrypted_dns no no)" ERROR
+eq "no DoH client: DoT reachable is OK" "$(nhc_grade_encrypted_dns yes untested)" OK
+eq "no DoH client: DoT blocked is WARN, not ERROR" "$(nhc_grade_encrypted_dns no untested)" WARN
+
 # --- Routing ---
 kv=$(nhc_parse_route_get_macos < "$FX/macos/route_get.txt")
 has "route get gateway" "$kv" "GATEWAY=192.0.2.1"

@@ -137,23 +137,27 @@ fi
 
 # dns.encrypted_availability — DoT (853) and DoH (443) reachability
 if nhc_external_allowed && [ "$TOOL_dns" != none ]; then
-  t0=$(nhc_now_ms); dot=no; doh=no; via=""
+  t0=$(nhc_now_ms); dot=no; doh=no; via=""; doh_note=""
   if command -v doggo >/dev/null 2>&1; then
     via=doggo
     run_bounded 6 doggo example.com A @tls://1.1.1.1 --timeout=4s >/dev/null 2>&1 && dot=yes
     run_bounded 6 doggo example.com A @https://cloudflare-dns.com/dns-query --timeout=4s >/dev/null 2>&1 && doh=yes
   else
-    via="bash-tcp,curl"
+    via="bash-tcp"
     nhc_tcp_open 1.1.1.1 853 3 && dot=yes
-    [ "$TOOL_curl" != none ] && curl -s -o /dev/null --max-time 4 -H 'accept: application/dns-json' \
-      'https://cloudflare-dns.com/dns-query?name=example.com&type=A' -w '%{http_code}' 2>/dev/null | grep -q '^200$' && doh=yes
+    if [ "$TOOL_curl" = none ]; then
+      # No DoH client: a missing tool is not a blocked network.
+      doh=untested; doh_note=" (no curl or doggo: $(nhc_install_hint curl))"
+    else
+      via="bash-tcp,curl"
+      curl -s -o /dev/null --max-time 4 -H 'accept: application/dns-json' \
+        'https://cloudflare-dns.com/dns-query?name=example.com&type=A' -w '%{http_code}' 2>/dev/null | grep -q '^200$' && doh=yes
+    fi
   fi
   dur=$(( $(nhc_now_ms) - t0 ))
-  if [ "$dot" = yes ] && [ "$doh" = yes ]; then st=OK
-  elif [ "$doh" = yes ]; then st=WARN
-  else st=ERROR; fi
+  st=$(nhc_grade_encrypted_dns "$dot" "$doh")
   nhc_record "$D" dns.encrypted_availability "$st" "DoT=${dot},DoH=${doh}" "" "both OK; DoT blocked WARN; both blocked ERROR" "RFC 7858 (DoT), RFC 8484 (DoH)" "$via" "1.1.1.1,cloudflare-dns.com" true "$dur" \
-    "DNS-over-TLS ${dot}, DNS-over-HTTPS ${doh}" "a network that blocks encrypted DNS while plain DNS works is filtering; check router or ISP policy"
+    "DNS-over-TLS ${dot}, DNS-over-HTTPS ${doh}${doh_note}" "a network that blocks encrypted DNS while plain DNS works is filtering; check router or ISP policy"
 fi
 
 # dns.rebinding_protection — deep tier only: uses the public nip.io service
@@ -162,13 +166,22 @@ if nhc_tier_at_least deep; then
     nhc_skip "$D" dns.rebinding_protection "--no-external, no dig or no resolver"
   else
     r="${RES_LIST%% *}"
-    ans=$(dig @"$r" 10.0.0.1.nip.io A +short +tries=1 +time=2 2>/dev/null | head -n1)
-    if [ "$ans" = 10.0.0.1 ]; then
+    # The header tells a withheld answer (NXDOMAIN, or NOERROR with no A
+    # record) from no answer at all (timeout: no header).
+    reb_out=$(dig @"$r" 10.0.0.1.nip.io A +tries=1 +time=2 2>/dev/null)
+    reb_st=$(awk '/->>HEADER<<-/ { for (i = 1; i <= NF; i++) if ($i == "status:") { s = $(i + 1); sub(/,$/, "", s) } } END { print (s == "" ? "NOANSWER" : s) }' <<<"$reb_out")
+    reb_ans=$(awk '/^;; ANSWER SECTION:/ { a = 1; next } a && /^$/ { a = 0 } a && $4 == "A" { print $5 }' <<<"$reb_out")
+    if grep -qx 10.0.0.1 <<<"$reb_ans"; then
       nhc_record "$D" dns.rebinding_protection WARN "private answer" "" "public names resolving to RFC 1918 are blocked" "common guidance (dnsmasq --stop-dns-rebind, Unbound private-address)" dig "nip.io" true 0 \
         "${r} returns 10.0.0.1 for a public name: no DNS-rebinding protection" "enable rebind protection on the router's resolver"
-    else
+    elif [ "$reb_st" = NXDOMAIN ] || { [ "$reb_st" = NOERROR ] && [ -z "$reb_ans" ]; }; then
       nhc_record "$D" dns.rebinding_protection OK "blocked" "" "public names resolving to RFC 1918 are blocked" "common guidance" dig "nip.io" true 0 \
-        "${r} withholds a private answer for a public name" ""
+        "${r} withholds a private answer for a public name (${reb_st})" ""
+    elif [ "$reb_st" = NOANSWER ]; then
+      nhc_skip "$D" dns.rebinding_protection "${r} did not answer the nip.io query" dig
+    else
+      nhc_record "$D" dns.rebinding_protection INFO "inconclusive" "" "public names resolving to RFC 1918 are blocked" "common guidance" dig "nip.io" false 0 \
+        "${r} answered ${reb_st}${reb_ans:+ with $(paste -sd, - <<<"$reb_ans")}: neither a private answer nor a withheld one" "query 10.0.0.1.nip.io by hand (dns-tools)"
     fi
   fi
 fi

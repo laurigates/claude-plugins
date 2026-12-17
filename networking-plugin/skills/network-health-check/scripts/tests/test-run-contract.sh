@@ -141,6 +141,19 @@ has "sentinel: the oracle queries reached the stub" "$(cat "$STUB_LOG")" "dnssec
 has "no oracle answer is INFO, not OK" "$(section DNS)" "DNS_DNSSEC_VALIDATION=INFO"
 has "no oracle answer is reported inconclusive" "$(section DNS)" "DNS_DNSSEC_VALIDATION_VALUE=inconclusive"
 validate_sections "DNSSEC no answer"
+
+# --- 4c. Deep-tier rebinding: a timeout is not protection -----------------------
+run_nhc --tier=deep --only=dns
+has "sentinel: the nip.io query reached the stub" "$(cat "$STUB_LOG")" "10.0.0.1.nip.io"
+has "private answer for a public name warns" "$(section DNS)" "DNS_REBINDING_PROTECTION=WARN"
+DIG_REBIND=nxdomain run_nhc --tier=deep --only=dns
+has "NXDOMAIN counts as withheld" "$(section DNS)" "DNS_REBINDING_PROTECTION=OK"
+DIG_REBIND=empty run_nhc --tier=deep --only=dns
+has "NOERROR with no A record counts as withheld" "$(section DNS)" "DNS_REBINDING_PROTECTION=OK"
+DIG_REBIND="timeout" run_nhc --tier=deep --only=dns
+has "no answer is a skipped row" "$(section DNS)" "TYPE=skipped CHECK=dns.rebinding_protection"
+lacks "no answer is never graded blocked" "$(section DNS)" "DNS_REBINDING_PROTECTION=OK"
+validate_sections "rebinding timeout"
 cleanup
 
 # --- 5. Linux quick (two RA sources, weak signal, EUI-64) ------------------------
