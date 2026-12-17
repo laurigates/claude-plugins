@@ -132,6 +132,17 @@ has "skipped rows say why" "$OUT" "MSG=--no-external"
 validate_sections "no-external"
 cleanup
 
+# --- 4b. DNSSEC oracles: OK only when a validation was observed ------------------
+new_sandbox macos
+run_nhc --tier=quick --only=dns
+has "control: validating resolvers grade OK" "$(section DNS)" "DNS_DNSSEC_VALIDATION=OK"
+DIG_ORACLE_FAIL=1 run_nhc --tier=quick --only=dns
+has "sentinel: the oracle queries reached the stub" "$(cat "$STUB_LOG")" "dnssec-failed.org"
+has "no oracle answer is INFO, not OK" "$(section DNS)" "DNS_DNSSEC_VALIDATION=INFO"
+has "no oracle answer is reported inconclusive" "$(section DNS)" "DNS_DNSSEC_VALIDATION_VALUE=inconclusive"
+validate_sections "DNSSEC no answer"
+cleanup
+
 # --- 5. Linux quick (two RA sources, weak signal, EUI-64) ------------------------
 new_sandbox linux
 run_nhc --tier=quick

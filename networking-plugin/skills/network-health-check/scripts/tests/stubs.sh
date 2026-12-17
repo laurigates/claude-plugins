@@ -59,6 +59,10 @@ echo "$out" >&2'
 args="$*"
 [ "$1" = "-v" ] && { echo "DiG 9.18.0" >&2; exit 0; }
 hdr() { echo ";; ->>HEADER<<- opcode: QUERY, status: $1, id: 1"; echo ";; flags: $2; QUERY: 1, ANSWER: $3, AUTHORITY: 0, ADDITIONAL: 1"; }
+# DIG_ORACLE_FAIL=1: every DNSSEC oracle query times out (no header, exit 9)
+case "$args" in
+  *dnssec-failed.org*|*rhybar.cz*|*isc.org*) [ "${DIG_ORACLE_FAIL:-0}" = 1 ] && exit 9 ;;
+esac
 case "$args" in
   *id.server*1.1.1.1*|*1.1.1.1*id.server*) echo "\"hel01\"" ;;
   *id.server*9.9.9.9*|*9.9.9.9*id.server*) echo "\"res100.qhel1\"" ;;

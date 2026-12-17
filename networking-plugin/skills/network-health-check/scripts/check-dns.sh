@@ -85,13 +85,13 @@ else
 
   # dns.dnssec_validation — two independent broken-signature zones (Comcast's
   # dnssec-failed.org, CZ.NIC's rhybar.cz) must SERVFAIL, a signed zone must set AD
-  t0=$(nhc_now_ms); st=OK; notes=""; no_val=""; disagree=""
+  t0=$(nhc_now_ms); st=OK; notes=""; no_val=""; disagree=""; n_valid=0
   for r in $RES_LIST; do
     read -r s1 _ _ <<<"$(nhc_dig_status "$r" dnssec-failed.org A +dnssec)"
     read -r s2 _ _ <<<"$(nhc_dig_status "$r" rhybar.cz A +dnssec)"
     read -r sg fg _ <<<"$(nhc_dig_status "$r" isc.org A +dnssec)"
     if [ "$s1" = SERVFAIL ] && [ "$s2" = SERVFAIL ] && [[ ",$fg," == *",ad,"* ]]; then
-      notes="${notes:+$notes; }${r} validates"
+      notes="${notes:+$notes; }${r} validates"; n_valid=$((n_valid + 1))
     elif [ "$s1" = NOERROR ] && [ "$s2" = NOERROR ]; then
       no_val="${no_val:+$no_val, }${r}"
     elif [ "$s1" = NOANSWER ] && [ "$s2" = NOANSWER ]; then
@@ -107,6 +107,11 @@ else
   elif [ -n "$disagree" ]; then
     nhc_record "$D" dns.dnssec_validation INFO "inconclusive" "" "both oracles must agree" "RFC 4033-4035" dig "via-resolver:dnssec-failed.org,via-resolver:rhybar.cz,via-resolver:isc.org" false "$dur" \
       "oracles disagree: ${disagree}; a test zone may have changed" "check the zones by hand with dns-tools"
+  elif [ "$n_valid" -eq 0 ]; then
+    # OK needs at least one observed validation: a resolver that answers
+    # neither oracle has shown nothing either way.
+    nhc_record "$D" dns.dnssec_validation INFO "inconclusive" "" "both broken zones SERVFAIL and a signed zone sets AD" "RFC 4033-4035" dig "via-resolver:dnssec-failed.org,via-resolver:rhybar.cz,via-resolver:isc.org" false "$dur" \
+      "no resolver answered the DNSSEC oracle queries${notes:+: $notes}" "check that the resolvers answer at all (dns-tools), then re-run"
   else
     nhc_record "$D" dns.dnssec_validation OK "yes" "" "both broken zones SERVFAIL and a signed zone sets AD" "RFC 4033-4035" dig "via-resolver:dnssec-failed.org,via-resolver:rhybar.cz,via-resolver:isc.org" true "$dur" \
       "${notes}" ""
