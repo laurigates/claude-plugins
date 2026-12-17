@@ -30,3 +30,10 @@ precommit-autoupdate-newest-tag	pre-commit	resolves each hook repo's newest tag|
 # 2026-12-12 (#3989): an App-token release step leaves GITHUB_TOKEN unused; container-build needs a Dockerfile.
 release-please-app-token-write-scopes	create-github-app-token	^- Permissions: `contents: write`, `pull-requests: write`$	Write scopes are needed only when the release step uses GITHUB_TOKEN or MY_RELEASE_PLEASE_TOKEN; with an App token, contents: read is least privilege
 container-build-required-without-dockerfile	Required Workflows	^\| (Python|Frontend) \| container-build, 	container-build is required only when a Dockerfile or Containerfile exists; mark it with the Dockerfile condition
+# 2026-12-17 (trippy 0.13.0 `trip --help`, crates/trippy-tui/src/config/cmd.rs, docs guides/privileges.md): networking-plugin network-diagnostics read -m as the protocol, -c as the count, -i as the interface.
+trippy-mode-not-protocol	trippy	(^|[^[:alnum:]_-])trip ([^#]* )?-m (icmp|udp|tcp)\b|`-m` [|] `--mode` [|] Protocol	-m/--mode is the output mode (tui|stream|pretty|markdown|csv|json|dot|flows|silent); pick the protocol with -p/--protocol or --icmp/--udp/--tcp (trippy 0.13.0)
+trippy-count-flag	trippy	(^|[^[:alnum:]_-])trip ([^#]* )?-c [0-9]|`-c` [|] `--count`	-c is --config-file; the cycle count for the report modes is -C/--report-cycles (trippy 0.13.0)
+trippy-port-flag	trippy	(^|[^[:alnum:]_-])trip ([^#]* )?-p [0-9]|`-p` [|] `--port`	-p is --protocol; the TCP/UDP target port is -P/--target-port (trippy 0.13.0)
+trippy-interface-flag	trippy	(^|[^[:alnum:]_-])trip ([^#]* )?-i [a-z]	-i is --min-round-duration; the interface is -I/--interface (trippy 0.13.0)
+trippy-misread-flags	trippy	(^|[^[:alnum:]_-])trip ([^#]* )?-(S|N) [0-9]|`-S` [|] `--packet-size`	-S is --source-port and -N does not exist; packet size is --packet-size (long form only), in-flight probes are -U/--max-inflight (trippy 0.13.0)
+trippy-unprivileged-claim	trippy	UDP/TCP modes work without elevation|# UDP \(no root needed\)	Every trippy protocol needs root or CAP_NET_RAW unless -u/--unprivileged is given, and only macOS supports that (trippy docs guides/privileges.md, 0.13.0)

@@ -124,6 +124,51 @@ else
   bad "teeth: commit $prefix_commit not in this clone (shallow?)"
 fi
 
+# --- teeth: the pre-fix networking skills ------------------------------------
+# 0ba8f2e32 is the parent of the networking-plugin fix, so this baseline never
+# moves. Each fact id below must fire on those files.
+net_commit="0ba8f2e32"
+net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim"
+if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
+  git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
+fi
+if git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
+  nteeth="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
+  if [ -z "$nteeth" ] || [ ! -d "$nteeth" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
+  while IFS= read -r old; do
+    mkdir -p "$nteeth/$(dirname "$old")"
+    git -C "$repo_root" show "$net_commit:$old" > "$nteeth/$old"
+  done < <(git -C "$repo_root" ls-tree -r --name-only "$net_commit" -- networking-plugin/skills)
+  nout="$(bash "$guard" --project-dir "$nteeth" --denylist "$denylist" 2>&1)"; nrc=$?
+  missing=""
+  for t in $net_facts; do
+    grep -qF "TYPE=$t " <<<"$nout" || missing="$missing $t"
+  done
+  if [ "$nrc" -eq 1 ] && [ -z "$missing" ]; then
+    ok "pre-fix networking skills ($net_commit) are ERROR with every networking fact flagged"
+  else
+    bad "pre-fix networking skills: rc=$nrc missing:${missing:- none}" "$(head -20 <<<"$nout")"
+  fi
+  rm -rf "$nteeth"
+else
+  bad "networking teeth: commit $net_commit not in this clone (shallow?)"
+fi
+
+# --- networking-plugin facts -------------------------------------------------
+# Each wrong form the networking skills shipped is flagged; the corrected form
+# written into the skills is clean. Verified against the installed tools and
+# the upstream source at the tags named in scripts/skill-fact-denylist.tsv.
+n='demo-plugin/skills/net/SKILL.md'
+run_case "trip -m tcp (mode read as protocol)" flag "$n" $'trippy\n```bash\ntrip -m tcp example.com\n```' trippy-mode-not-protocol
+run_case "trippy flag table: -m is Protocol" flag "$n" $'trippy\n| `-m` | `--mode` | Protocol: icmp, udp, tcp |' trippy-mode-not-protocol
+run_case "trip -c 10 (config file read as count)" flag "$n" $'trippy\ntrip example.com --mode json -c 10' trippy-count-flag
+run_case "trip -p 443 (protocol read as port)" flag "$n" $'trippy\ntrip --tcp -p 443 example.com' trippy-port-flag
+run_case "trip -i en0 (round duration read as interface)" flag "$n" $'trippy\ntrip -i en0 example.com' trippy-interface-flag
+run_case "trip -N 16 (no such flag)" flag "$n" $'trippy\ntrip example.com -N 16' trippy-misread-flags
+run_case "trippy UDP needs no root claim" flag "$n" $'trippy\n- **trippy**: ICMP mode requires root; UDP/TCP modes work without elevation' trippy-unprivileged-claim
+run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
+
 # --- empty scope ------------------------------------------------------------
 empty="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
 if [ -z "$empty" ] || [ ! -d "$empty" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
