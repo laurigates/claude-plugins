@@ -27,12 +27,16 @@ make_stub() {
   chmod +x "${bin_dir}/${stub_name}"
 }
 
-# link_system_tools <bin-dir> — real utilities the scripts need, nothing else
+# link_system_tools <bin-dir> — real utilities the scripts need, nothing else.
+# echo is listed for GNU xargs, which runs `echo` through PATH when given no
+# command (BSD xargs uses /bin/echo directly).
 link_system_tools() {
   local bin_dir="$1" tool real
   for tool in bash awk sed grep sort uniq head tail tr cut wc cat date mkdir rm mktemp sleep kill \
-              basename dirname paste xargs comm tee mv cp chmod env ls find cksum expr od jq printf true false; do
-    real=$(command -v "$tool" 2>/dev/null) || continue
+              basename dirname paste xargs echo comm tee mv cp chmod env ls find cksum expr od jq printf true false; do
+    # type -P finds the file even for builtins (echo, printf), where
+    # command -v returns only the bare name
+    real=$(type -P "$tool" 2>/dev/null) || continue
     case "$real" in /*) ln -sf "$real" "${bin_dir}/${tool}" ;; esac
   done
 }
