@@ -161,9 +161,15 @@ def list_runs(owner: str, repo: str, since: str, until: str) -> list[dict]:
 
 
 def run_jobs(owner: str, repo: str, run_id: int) -> list[dict]:
-    data = gh(f"repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=100") or {}
+    pages = (
+        gh(
+            f"repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=100",
+            paginate=True,
+        )
+        or []
+    )
     out = []
-    for j in data.get("jobs", []):
+    for j in (j for page in pages for j in page.get("jobs", [])):
         s, c = parse_ts(j.get("started_at")), parse_ts(j.get("completed_at"))
         secs = (c - s).total_seconds() if s and c else None
         out.append(
@@ -234,9 +240,11 @@ def gather_repo(
     name = repo["name"]
     out: dict = {"repo": name, "visibility": repo["visibility"], "errors": []}
     try:
-        wfs = (gh(f"repos/{owner}/{name}/actions/workflows?per_page=100") or {}).get(
-            "workflows", []
+        wf_pages = (
+            gh(f"repos/{owner}/{name}/actions/workflows?per_page=100", paginate=True)
+            or []
         )
+        wfs = [w for page in wf_pages for w in page.get("workflows", [])]
     except RuntimeError as e:
         out["errors"].append(str(e))
         wfs = []
@@ -279,10 +287,14 @@ def gather_repo(
         ]
         targets += [r["id"] for r in ran[:sample]]
     with ThreadPoolExecutor(8) as ex:
-        for rid, jobs in zip(
+        for rid, res in zip(
             targets, ex.map(lambda i: _safe_jobs(owner, name, i), targets)
         ):
-            jobs_by_run[rid] = jobs
+            jobs, err = res
+            if err:
+                out["errors"].append(f"run {rid} jobs: {err}")
+            else:
+                jobs_by_run[rid] = jobs
     out["runs"] = runs
     out["jobs_by_run"] = {str(k): v for k, v in jobs_by_run.items()}
     out["static"] = {p: static_flags(t) for p, t in files.items()}
@@ -301,11 +313,11 @@ def gather_repo(
     return out
 
 
-def _safe_jobs(owner: str, repo: str, run_id: int) -> list[dict]:
+def _safe_jobs(owner: str, repo: str, run_id: int) -> tuple[list[dict], str | None]:
     try:
-        return run_jobs(owner, repo, run_id)
-    except RuntimeError:
-        return []
+        return run_jobs(owner, repo, run_id), None
+    except RuntimeError as e:
+        return [], str(e)
 
 
 # --- summarise ----------------------------------------------------------------
@@ -543,7 +555,13 @@ def cmd_check(a) -> None:
             bad += 1
             print(f"UNREADABLE {f}")
             continue
-        for x in doc.get("findings", []) + doc.get("reviewed_no_change", []):
+        findings = doc.get("findings", []) if isinstance(doc, dict) else None
+        reviewed = doc.get("reviewed_no_change", []) if isinstance(doc, dict) else None
+        if not isinstance(findings, list) or not isinstance(reviewed, list):
+            bad += 1
+            print(f"UNREADABLE {f}")
+            continue
+        for x in findings + reviewed:
             named.add(x.get("workflow_key") if isinstance(x, dict) else x)
     gaps = [
         r

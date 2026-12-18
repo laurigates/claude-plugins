@@ -70,5 +70,23 @@ out = subprocess.run([sys.executable, path, "check", "--scratch", tmp, "--min-mo
 check("check lists the uncovered row", "UNCOVERED b/.github/workflows/ci.yml" in out, True)
 check("check ignores rows under the floor", "d/.github" in out, False)
 check("check reports GAPS", out.strip().splitlines()[-1].startswith("STATUS=GAPS uncovered=1"), True)
+# check: a findings file that is not an object with list fields is unreadable, not a crash
+json.dump([{"workflow_key": "b/.github/workflows/ci.yml"}], open(f"{tmp}/findings/u2.json", "w"))
+json.dump({"findings": None, "reviewed_no_change": []}, open(f"{tmp}/findings/u3.json", "w"))
+r = subprocess.run([sys.executable, path, "check", "--scratch", tmp, "--min-monthly", "50"], capture_output=True, text=True)
+check("check survives malformed findings files", r.returncode, 0)
+check("check counts malformed files as unreadable", r.stdout.strip().splitlines()[-1].endswith("unreadable=2"), True)
+
+# run_jobs flattens every page of the jobs endpoint
+mod.gh = lambda path, paginate=False, jq=None: [
+    {"jobs": [{"name": "a", "conclusion": "success", "labels": [], "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:01:00Z"}]},
+    {"jobs": [{"name": "b", "conclusion": "success", "labels": [], "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:02:00Z"}]},
+]
+check("run_jobs keeps jobs from every page", [j["name"] for j in mod.run_jobs("o", "r", 1)], ["a", "b"])
+
+# a failed jobs fetch is reported, not stored as a zero-minute run
+def boom(*a, **k): raise RuntimeError("HTTP 502")
+mod.gh = boom
+check("_safe_jobs reports a failed fetch", mod._safe_jobs("o", "r", 1), ([], "HTTP 502"))
 sys.exit(1 if fails else 0)
 PY
