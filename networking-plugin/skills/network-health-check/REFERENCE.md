@@ -191,7 +191,10 @@ the load test never overlaps the idle-latency series.
   network from ARP spoofing of the gateway; the WARN names all three. The DHCP server id rules a baseline out only when both
   runs know it and it differs: it is empty on a static address and on Linux
   without nmcli (systemd-networkd, dhclient).
-- First run on a network: baseline written, `INFO`. Later runs: exact-match
+- First run on a network: baseline written, `INFO`. Exception: when a stored
+  baseline has the same subnet (and DHCP server, when known) but a different
+  gateway MAC, the run reports `anom.gateway_mac` `WARN` and holds the
+  baseline until `--baseline=accept`. Later runs: exact-match
   diff of the security facts; new devices are reported once and then added
   (arpwatch new-station semantics); randomized MACs are excluded from the
   inventory.
