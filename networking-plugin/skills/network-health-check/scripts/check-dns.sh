@@ -156,7 +156,7 @@ if nhc_external_allowed && [ "$TOOL_dns" != none ]; then
   fi
   dur=$(( $(nhc_now_ms) - t0 ))
   st=$(nhc_grade_encrypted_dns "$dot" "$doh")
-  nhc_record "$D" dns.encrypted_availability "$st" "DoT=${dot},DoH=${doh}" "" "both OK; DoT blocked WARN; both blocked ERROR" "RFC 7858 (DoT), RFC 8484 (DoH)" "$via" "1.1.1.1,cloudflare-dns.com" true "$dur" \
+  nhc_record "$D" dns.encrypted_availability "$st" "DoT=${dot},DoH=${doh}" "" "both OK; one blocked WARN; both blocked ERROR" "RFC 7858 (DoT), RFC 8484 (DoH)" "$via" "1.1.1.1,cloudflare-dns.com" true "$dur" \
     "DNS-over-TLS ${dot}, DNS-over-HTTPS ${doh}${doh_note}" "a network that blocks encrypted DNS while plain DNS works is filtering; check router or ISP policy"
 fi
 

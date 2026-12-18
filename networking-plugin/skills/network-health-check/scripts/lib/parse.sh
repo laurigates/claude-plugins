@@ -503,13 +503,13 @@ nhc_parse_nmap_up_hosts() {
 }
 
 # nhc_grade_encrypted_dns <dot yes|no> <doh yes|no|untested> — OK|WARN|ERROR
-# for dns.encrypted_availability. "untested" means no DoH client was
-# installed: a missing tool says nothing about the network, so only DoT is
-# graded then.
+# for dns.encrypted_availability: both reachable OK, one blocked WARN, both
+# blocked ERROR. "untested" means no DoH client was installed: a missing tool
+# says nothing about the network, so only DoT is graded then.
 nhc_grade_encrypted_dns() {
   case "$1:$2" in
     yes:yes|yes:untested) echo OK ;;
-    no:yes|no:untested) echo WARN ;;
-    *) echo ERROR ;;
+    no:no) echo ERROR ;;
+    *) echo WARN ;;
   esac
 }

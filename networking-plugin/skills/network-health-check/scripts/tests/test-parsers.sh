@@ -41,6 +41,7 @@ nhc_ip_in_cidr 198.51.100.1 192.0.2.0/24 && r=in || r=out; eq "ip outside cidr" 
 eq "DoT and DoH reachable is OK" "$(nhc_grade_encrypted_dns yes yes)" OK
 eq "DoT blocked, DoH reachable is WARN" "$(nhc_grade_encrypted_dns no yes)" WARN
 eq "both blocked is ERROR" "$(nhc_grade_encrypted_dns no no)" ERROR
+eq "DoT reachable, DoH blocked is WARN, not ERROR" "$(nhc_grade_encrypted_dns yes no)" WARN
 eq "no DoH client: DoT reachable is OK" "$(nhc_grade_encrypted_dns yes untested)" OK
 eq "no DoH client: DoT blocked is WARN, not ERROR" "$(nhc_grade_encrypted_dns no untested)" WARN
 
