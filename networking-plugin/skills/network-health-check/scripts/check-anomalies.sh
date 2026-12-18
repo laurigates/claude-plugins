@@ -183,7 +183,10 @@ else
           "download ${PERF_DL_MBPS} Mbit/s is below 70% of this network's median ${med} Mbit/s" "re-run wired to separate Wi-Fi from WAN; then contact the ISP"
       fi
     fi
-    ( umask 077; { cat "$HIST" 2>/dev/null; echo "${PERF_DL_MBPS} ${PERF_UL_MBPS}"; } | tail -n 10 > "${HIST}.tmp" && mv "${HIST}.tmp" "$HIST" )
+    # Only a valid run (no VPN on the default route, idle link) feeds the median.
+    if [ "$(nhc_validity perf)" = true ]; then
+      ( umask 077; { cat "$HIST" 2>/dev/null; echo "${PERF_DL_MBPS} ${PERF_UL_MBPS}"; } | tail -n 10 > "${HIST}.tmp" && mv "${HIST}.tmp" "$HIST" )
+    fi
   fi
 fi
 

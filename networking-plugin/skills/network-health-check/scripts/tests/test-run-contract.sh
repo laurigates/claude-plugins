@@ -10,7 +10,8 @@
 #   - baseline: first run INFO, gateway MAC differing from a known network
 #     with the same addressing WARN, not ERROR (also with no DHCP server id),
 #     accept re-baselines, randomized MACs stay out of inventory
-#   - valid=false (busy link, VPN on the default route) demotes to INFO
+#   - valid=false (busy link, VPN on the default route) demotes to INFO and
+#     adds no perf.history row
 #   - --sweep: subnet sweep, per-device services, inventory re-read
 #   - DNS: DNSSEC needs an observed validation; rebinding tells no answer
 #     from a withheld one
@@ -195,6 +196,19 @@ if command -v jq >/dev/null 2>&1; then
   check "VPN: the run does not exit 1 on an invalidated row" '[ "$RC" -eq 0 ]' "rc=$RC"
   cleanup
 fi
+
+# --- 3b2. perf.history: only valid runs feed the rolling median ------------------
+# A busy-link or VPN run's throughput would drag the median anom.perf_drift
+# compares against.
+new_sandbox macos
+NHC_BG_INVALID_MBPS=0 run_nhc --tier=standard --only=pre,perf,anomalies
+has "busy link: the run is marked invalid" "$OUT" "valid=false"
+hist=$(find "$XDG_CACHE_HOME/network-health-check" -name perf.history 2>/dev/null | head -n1)
+check "busy link: no perf.history row" '[ -z "$hist" ] || [ ! -s "$hist" ]' "$(cat "$hist" 2>/dev/null)"
+run_nhc --tier=standard --only=pre,perf,anomalies
+hist=$(find "$XDG_CACHE_HOME/network-health-check" -name perf.history 2>/dev/null | head -n1)
+check "control: a valid run appends one perf.history row" '[ -n "$hist" ] && [ "$(wc -l < "$hist" | tr -d " ")" = 1 ]' "$(cat "$hist" 2>/dev/null)"
+cleanup
 
 # --- 3c. --sweep: host sweep, per-device services, inventory re-read -----------------
 new_sandbox macos

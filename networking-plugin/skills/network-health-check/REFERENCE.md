@@ -107,7 +107,7 @@ Every configured resolver is tested, IPv4 and IPv6.
 | `anom.tls_interception` | Certificate chain to www.cloudflare.com | Validation failure ERROR; issuer not a known public CA WARN (heuristic; Durumeric et al., NDSS 2017) | quick | none | www.cloudflare.com | curl, tlsx → openssl s_client |
 | `anom.gateway_mac` | Gateway MAC against the baseline | Differs from a known network with the same subnet (and DHCP server) WARN until `--baseline=accept`: a new router, another network with the same addressing, or ARP spoofing. One IP claimed by two MACs is the ERROR, in `anom.arp_conflicts` (RFC 826; arpwatch technique) | quick | none | — | from state |
 | `anom.baseline_drift` | Resolvers, DHCP server, subnet, RA routers, gateway open ports, inventory | Security fact changed ERROR; new device WARN (reported once, then remembered); first run INFO | quick | none | — | baseline file |
-| `anom.perf_drift` | Download against the rolling median of the last 10 runs (≥5 needed) | <70 % of the median WARN (heuristic) | standard | none | — | perf.history |
+| `anom.perf_drift` | Download against the rolling median of the last 10 valid runs (≥5 needed; a `valid=false` run adds no row) | <70 % of the median WARN (heuristic) | standard | none | — | perf.history |
 | `anom.connections` | Per-process connections | Printed command only | deep + `--privileged` | root (human) | — | sudo rustnet --headless --duration 10 --output json |
 
 ## Output contract
