@@ -90,11 +90,11 @@ Every configured resolver is tested, IPv4 and IPv6.
 | `sec.wifi_security` | Security mode of the joined network (Apple misspells the WPA3 value `pairport_security_mode_wpa3_transition`; matched on the suffix) | WPA3 / WPA2-WPA3 OK; WPA2 WARN; WEP, WPA/TKIP, open ERROR (NSA 2023; CISA) | quick | none | — | system_profiler / nmcli |
 | `sec.host_firewall` | Host firewall | Off WARN (heuristic; CIS benchmark) | quick | none | — | socketfilterfw --getglobalstate --getstealthmode / systemctl is-active ufw firewalld nftables |
 | `sec.local_host_listeners` | TCP listeners not on loopback, minus `NHC_LISTENER_ALLOW` | Any WARN (heuristic) | quick | none | — | netstat -anv -p tcp / ss -Hltnp |
-| `sec.wpad_proxy` | Proxy auto-discovery and a `wpad` record | On + record ERROR; on WARN (US-CERT TA16-144A) | quick (macOS) | none | via-resolver | scutil --proxy, dig wpad +search |
+| `sec.wpad_proxy` | Proxy auto-discovery and a `wpad` record | On + record ERROR; on WARN; under `--no-external` the `wpad` lookup is skipped and on is WARN (US-CERT TA16-144A) | quick (macOS) | none | via-resolver:wpad | scutil --proxy, dig wpad +search |
 | `sec.gateway_services_lan` | Open TCP ports on the gateway only | 21/23/161/7547 ERROR; 22/1900/5000/8080 WARN (NSA 2023; OWASP IoT 2018 I2) | standard | none | — | nmap -sT --top-ports 100 -T3 -Pn -oG - → TCP connect to 12 ports |
 | `sec.gateway_http_redirect` | HTTP on :80 redirects to HTTPS | No redirect WARN (NSA 2023) | standard | none | — | curl -sI http://GATEWAY/ |
 | `sec.gateway_tls` | TLS on :443 | TLS <1.2 accepted or expired WARN; self-signed noted (RFC 8996) | standard | none | — | tlsx -tv -ve -ex -ss -j → openssl s_client |
-| `sec.upnp_igd` | UPnP IGD status and mappings (read-only queries) | Enabled WARN (CISA; NSA 2023; OWASP IoT I9) | standard | none | — | upnpc -s, upnpc -l when installed, else SKIP |
+| `sec.upnp_igd` | UPnP IGD status and mappings (read-only queries; upnpc finds the IGD with one SSDP M-SEARCH to the segment, `LAN_TARGETS` `ssdp-discovery`) | Enabled WARN (CISA; NSA 2023; OWASP IoT I9) | standard | none | — | upnpc -s, upnpc -l when installed, else SKIP |
 | `sec.name_service_leakage` | mDNS service types advertised on the segment | INFO inventory (MITRE ATT&CK T1557.001 for the LLMNR/NBNS half, which needs capture) | standard | none | — | dns-sd -B _services._dns-sd._udp (4 s bound) / avahi-browse -apt --terminate |
 | `sec.device_insecure_services` | Hosts found by a subnet sweep, then 21,23,445,554,1883,2375,3389,5555,5900 | Telnet, Docker 2375, ADB 5555 ERROR; others WARN (OWASP IoT 2018 I2, I5). 9100 is never probed | `--sweep` (subnet ≤ /22) | none | — | nmap -sn, then nmap -sT -T3 --open -p … |
 

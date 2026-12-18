@@ -13,6 +13,8 @@
 #   - --sweep: subnet sweep, per-device services, inventory re-read
 #   - DNS: DNSSEC needs an observed validation; rebinding tells no answer
 #     from a withheld one
+#   - WPAD: the wpad lookup is declared egress and skipped under --no-external
+#   - SSDP discovery is a declared LAN target when upnpc is installed
 #   - --no-external sends nothing to third parties; usage errors exit 2;
 #     an unsupported platform gets one INFO row per dimension; a missing tool
 #     becomes a skipped row
@@ -207,6 +209,32 @@ has "skipped rows say why" "$OUT" "MSG=--no-external"
 validate_sections "no-external"
 cleanup
 
+# --- 4a. WPAD: the lookup goes to the resolver, so it is declared egress ------------
+new_sandbox macos
+sed 's/ProxyAutoDiscoveryEnable : 0/ProxyAutoDiscoveryEnable : 1/' "$FIXTURES/macos/scutil_proxy.txt" > "${SANDBOX}/scutil_proxy_wpad.txt"
+check "fixture edit turned proxy auto-discovery on" '! cmp -s "$FIXTURES/macos/scutil_proxy.txt" "${SANDBOX}/scutil_proxy_wpad.txt"'
+export SCUTIL_PROXY_FIXTURE="${SANDBOX}/scutil_proxy_wpad.txt" DIG_WPAD=192.0.2.80
+run_nhc --tier=quick --only=security
+has "WPAD on with a wpad record is an ERROR" "$(section SECURITY)" "SEC_WPAD_PROXY=ERROR"
+has "sentinel: the wpad lookup reached the stub" "$(cat "$STUB_LOG")" "dig wpad +search"
+has "the plan declares the wpad lookup" "$(section PLAN)" "via-resolver:wpad"
+if command -v jq >/dev/null 2>&1; then
+  run_nhc --tier=quick --only=security --format=json
+  rj=$(sed -n 's/^RESULT_JSON=//p' <<<"$OUT")
+  wpad_egress=$(jq -r '.checks[] | select(.id=="sec.wpad_proxy") | .egress | join(",")' "$rj" 2>/dev/null)
+  check "the wpad row records its egress" '[ "$wpad_egress" = "via-resolver:wpad" ]' "egress=${wpad_egress}"
+  has "the wpad row's egress is in the plan's EGRESS_HOSTS" ",$(sed -n 's/^EGRESS_HOSTS=//p' <<<"$OUT")," ",via-resolver:wpad,"
+fi
+: > "$STUB_LOG"
+run_nhc --tier=quick --only=security --no-external
+has "--no-external: WPAD on is still graded" "$(section SECURITY)" "SEC_WPAD_PROXY=WARN"
+has "--no-external: the message says the lookup was skipped" "$(section SECURITY)" "wpad lookup skipped: --no-external"
+lacks "--no-external sends no wpad lookup to the resolver" "$(cat "$STUB_LOG")" "dig wpad"
+has "control: the scutil stub ran under --no-external" "$(cat "$STUB_LOG")" "scutil --proxy"
+validate_sections "WPAD no-external"
+unset SCUTIL_PROXY_FIXTURE DIG_WPAD
+cleanup
+
 # --- 4b. DNSSEC oracles: OK only when a validation was observed ------------------
 new_sandbox macos
 run_nhc --tier=quick --only=dns
@@ -229,6 +257,19 @@ DIG_REBIND="timeout" run_nhc --tier=deep --only=dns
 has "no answer is a skipped row" "$(section DNS)" "TYPE=skipped CHECK=dns.rebinding_protection"
 lacks "no answer is never graded blocked" "$(section DNS)" "DNS_REBINDING_PROTECTION=OK"
 validate_sections "rebinding timeout"
+cleanup
+
+# --- 4d. SSDP discovery is a declared LAN target when upnpc is installed --------
+new_sandbox macos
+run_nhc --plan --tier=standard
+lacks "control: without upnpc the plan declares no SSDP discovery" "$(section PLAN)" "ssdp-discovery"
+make_stub "$STUB_BIN" upnpc 'echo "No IGD UPnP Device found on the network !"'
+run_nhc --plan --tier=standard
+has "with upnpc the plan declares SSDP discovery beside the mDNS browse" "$(section PLAN)" "LAN_TARGETS=gateway,gateway-tcp-scan-top100,mdns-service-browse,ssdp-discovery"
+run_nhc --plan --tier=quick
+lacks "quick tier runs no upnpc, so no SSDP discovery" "$(section PLAN)" "ssdp-discovery"
+run_nhc --tier=standard --only=security
+has "sentinel: the upnpc stub ran in standard tier" "$(cat "$STUB_LOG")" "upnpc -s"
 cleanup
 
 # --- 5. Linux quick (two RA sources, weak signal, EUI-64) ------------------------

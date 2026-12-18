@@ -79,7 +79,8 @@ case "$args" in
       empty) hdr NOERROR "qr rd ra" 0 ;;
       timeout) echo ";; connection timed out; no servers could be reached"; exit 9 ;;
     esac ;;
-  *wpad*) : ;;
+  # DIG_WPAD: the address the wpad name resolves to (unset: no record)
+  *wpad*) if [ -n "${DIG_WPAD:-}" ]; then echo "$DIG_WPAD"; fi ;;
   *) hdr NOERROR "qr rd ra" 1 ;;
 esac'
   make_stub "$b" doggo 'exit 0'
@@ -119,7 +120,8 @@ fx="${ARP_FIXTURE:-$F/macos/arp_an.txt}"
 if [ "$1" = "-n" ]; then grep "($2)" "$fx"; else cat "$fx"; fi'
   make_stub "$b" ndp 'cat "$F/macos/ndp_rn.txt"'
   make_stub "$b" ipconfig 'cat "$F/macos/ipconfig_getpacket.txt"'
-  make_stub "$b" scutil 'case "$1" in --dns) cat "$F/macos/scutil_dns.txt" ;; --proxy) cat "$F/macos/scutil_proxy.txt" ;; esac'
+  # SCUTIL_PROXY_FIXTURE overrides `scutil --proxy` (proxy auto-discovery on)
+  make_stub "$b" scutil 'case "$1" in --dns) cat "$F/macos/scutil_dns.txt" ;; --proxy) cat "${SCUTIL_PROXY_FIXTURE:-$F/macos/scutil_proxy.txt}" ;; esac'
   make_stub "$b" system_profiler 'cat "$F/macos/sp_wifi.json"'
   make_stub "$b" networkQuality 'cat "$F/macos/networkquality.json"'
   make_stub "$b" sntp 'echo "+0.012000 +/- 0.003000 time.apple.com 192.0.2.53"'

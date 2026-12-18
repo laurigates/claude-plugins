@@ -10,7 +10,9 @@
 # prints garbage pages), no UPnP/NAT-PMP writes, never sudo.
 #
 # Usage: check-security.sh [run.sh options]
-# Egress: none beyond the LAN, except the system resolver for the WPAD name.
+# Egress: via-resolver:wpad (the configured resolver, for the WPAD name)
+# unless --no-external. LAN: with miniupnpc installed, upnpc sends one SSDP
+# discovery (M-SEARCH multicast) that every UPnP device on the segment answers.
 # Exit: 0 OK/WARN, 1 ERROR, 2 usage error.
 #
 # set -u only: a diagnostic must reach every check even when one probe fails.
@@ -92,13 +94,17 @@ fi
 
 # sec.wpad_proxy — macOS only (Linux has no system-wide WPAD)
 if [ "$NHC_OS" = macos ]; then
-  if [ "${WPAD_AUTODISCOVERY:-0}" = 1 ]; then
+  if [ "${WPAD_AUTODISCOVERY:-0}" = 1 ] && ! nhc_external_allowed; then
+    # The resolver may be the ISP's: under --no-external the name is not sent.
+    nhc_record "$D" sec.wpad_proxy WARN on "" "auto-discovery off" "US-CERT TA16-144A" scutil "" true 0 \
+      "proxy auto-discovery is on (wpad lookup skipped: --no-external)" "turn off Auto Proxy Discovery unless the network is managed"
+  elif [ "${WPAD_AUTODISCOVERY:-0}" = 1 ]; then
     wpad=""; [ "$TOOL_dns" != none ] && wpad=$(dig wpad +search +short +tries=1 +time=2 2>/dev/null | head -n1)
     if [ -n "$wpad" ]; then
-      nhc_record "$D" sec.wpad_proxy ERROR "$wpad" "" "auto-discovery off, or no wpad record" "US-CERT TA16-144A" scutil "system-resolver" true 0 \
+      nhc_record "$D" sec.wpad_proxy ERROR "$wpad" "" "auto-discovery off, or no wpad record" "US-CERT TA16-144A" scutil,dig "via-resolver:wpad" true 0 \
         "proxy auto-discovery is on and 'wpad' resolves to ${wpad}" "turn off Auto Proxy Discovery unless the network is managed"
     else
-      nhc_record "$D" sec.wpad_proxy WARN on "" "auto-discovery off" "US-CERT TA16-144A" scutil "system-resolver" true 0 \
+      nhc_record "$D" sec.wpad_proxy WARN on "" "auto-discovery off" "US-CERT TA16-144A" scutil,dig "via-resolver:wpad" true 0 \
         "proxy auto-discovery is on (no wpad record today)" "turn off Auto Proxy Discovery unless the network is managed"
     fi
   else
@@ -178,7 +184,9 @@ if nhc_tier_at_least standard && [ -n "${GATEWAY:-}" ]; then
     fi
   fi
 
-  # sec.upnp_igd — read-only status query when miniupnpc is installed
+  # sec.upnp_igd — read-only status query when miniupnpc is installed. upnpc
+  # finds the IGD with an SSDP M-SEARCH to the segment's multicast group,
+  # declared in the plan's LAN_TARGETS as ssdp-discovery.
   if command -v upnpc >/dev/null 2>&1; then
     up=$(run_bounded 10 upnpc -s 2>/dev/null)
     if grep -qi 'Found valid IGD' <<<"$up"; then
