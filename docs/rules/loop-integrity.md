@@ -3,8 +3,9 @@
 The always-loaded rule [`.claude/rules/loop-integrity.md`](../../.claude/rules/loop-integrity.md)
 states the two pillars and the runaway bound. This page holds the measurement
 behind Pillar 1 and the discussion the rule was distilled from, moved here
-verbatim on 2026-11-24 so they no longer load on every turn, and the per-skill
-table and related links, moved on 2026-12-01.
+verbatim on 2026-11-24 so they no longer load on every turn, the per-skill
+table and related links, moved on 2026-12-01, and the evidence behind three
+sentences of the rule, moved on 2026-12-16.
 
 ## Why the verifier must have no stake (Pillar 1)
 
@@ -19,6 +20,20 @@ table and related links, moved on 2026-12-01.
 > and a guard that counted any `*.md` file as a template. The variable was not
 > the model or the prompt; it was whether the reviewer had a stake in the work
 > being done.
+
+## Evidence behind the rule's limits
+
+Moved verbatim from the rule; the instruction each supports stays there.
+
+- **Reciprocal verifier pairs (Pillar 1).** In arXiv 2609.24967, such pairs
+  drifted off the verification protocol in 94% of trajectories across 10 models
+  once compliance conflicted with reward.
+- **State-packet prior art (Pillar 2).** RSIAgent's action→consequence memory
+  (#2693) is prior art for *Changed since last run*.
+- **Useless-source stop counter (Bounding runaway).** In arXiv 2610.06191 agents
+  labelled a failing source's results useless 97–100% of the time yet rarely
+  stopped on that judgment, and prompt cues moved when they stopped, not what
+  they stopped on.
 
 ## Origin
 
