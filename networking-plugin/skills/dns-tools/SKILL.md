@@ -2,10 +2,10 @@
 name: dns-tools
 description: DNS resolution and propagation debugging. Use when looking up A/AAAA/MX/TXT records, verifying DNS changes across resolvers, or querying via DoT/DoH.
 user-invocable: false
-allowed-tools: Bash(dog *), Bash(dig *), Bash(drill *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(doggo *), Bash(dig *), Bash(drill *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-10-12
-reviewed: 2026-04-25
+modified: 2026-12-17
+reviewed: 2026-12-17
 ---
 
 # DNS Tools
@@ -16,7 +16,7 @@ reviewed: 2026-04-25
 |----------|---------------|-------------|
 | Look up DNS records (A, MX, TXT, etc.) | Yes | |
 | Check DNS propagation across resolvers | Yes | |
-| Query via encrypted DNS (DoT/DoH) | Yes | |
+| Query via encrypted DNS (DoT/DoH/DoQ) | Yes | |
 | Verify email auth records (SPF/DKIM/DMARC) | Yes | |
 | Reverse DNS lookup for an IP | Yes | |
 | Troubleshoot connectivity or packet loss | | network-diagnostics (trippy, gping) |
@@ -28,26 +28,26 @@ reviewed: 2026-04-25
 
 ## Core Expertise
 
-**dog** is a modern, Rust-based DNS client that serves as a user-friendly alternative to `dig`. Key advantages:
+**doggo** ([mr-karan/doggo](https://github.com/mr-karan/doggo)) is a maintained, Go-based DNS client with a human-friendly alternative to `dig`'s output:
 
-- **Readable output**: Colorized, human-friendly formatting by default
-- **Modern protocols**: Native support for DNS-over-TLS (DoT) and DNS-over-HTTPS (DoH)
-- **JSON output**: Machine-parseable output for scripting and automation
-- **Fast**: Compiled Rust binary with minimal dependencies
-- **Cross-platform**: Works on Linux, macOS, and Windows
+- **Readable output**: Colorized table by default
+- **Encrypted transports**: DNS-over-TLS, DNS-over-HTTPS (incl. HTTP/3), DNS-over-QUIC and DNSCrypt, chosen by the nameserver's URL scheme
+- **JSON output**: `--json` for scripting
+- **Free-form arguments**: hostnames, record types, classes and `@nameserver` in any order
+
+> `ogham/dog`, which this skill used to document, has had no release since v0.1.0 (2020). The crates.io package named `dog` is an unrelated Datadog API client, so `cargo install dog` does not install a DNS tool.
 
 ### Installation
 
 ```bash
-# macOS
-brew install dog
-
-# Cargo (any platform)
-cargo install dog
+# macOS / Linuxbrew
+brew install doggo
 
 # Arch Linux
-pacman -S dog
+pacman -S doggo
 ```
+
+Other channels (Go module, Scoop, Winget, Nix, release binaries, container image) are listed in the upstream README.
 
 ## Essential Commands
 
@@ -55,115 +55,133 @@ pacman -S dog
 
 ```bash
 # Query A record (default)
-dog example.com
+doggo example.com
 
 # Query specific record type
-dog example.com MX
-dog example.com AAAA
-dog example.com TXT
+doggo example.com MX
+doggo example.com AAAA
+doggo example.com TXT
 
 # Query multiple record types
-dog example.com A AAAA MX
+doggo example.com A AAAA MX
 
 # Query multiple domains
-dog example.com example.org
+doggo example.com example.org
+
+# Named arguments instead of free-form
+doggo -q example.com -t MX -n 1.1.1.1
 ```
 
 ### Specifying DNS Server
 
 ```bash
-# Use specific resolver
-dog @8.8.8.8 example.com
-dog @1.1.1.1 example.com MX
+# Use specific resolver (UDP)
+doggo example.com @8.8.8.8
+doggo example.com MX @1.1.1.1
 
-# Use system resolver explicitly
-dog @/etc/resolv.conf example.com
+# Force TCP
+doggo example.com @tcp://1.1.1.1
+
+# Query several resolvers; --strategy picks all (default), first, random, or internal
+doggo example.com @1.1.1.1 @9.9.9.9 --strategy=first
 ```
+
+With no `@nameserver`, doggo uses the system resolver (`/etc/resolv.conf`, honouring its `ndots` and search list).
 
 ### Output Formats
 
 ```bash
 # JSON output for parsing
-dog --json example.com
+doggo example.com --json
 
-# Short output (answers only)
-dog --short example.com
+# Short output (answer data only)
+doggo example.com --short
 
-# Quiet mode (minimal output)
-dog -q example.com
+# Show round-trip time per answer
+doggo example.com --time
 ```
 
-## DNS-over-TLS and DNS-over-HTTPS
+## Encrypted DNS
 
-Modern encrypted DNS protocols prevent eavesdropping and tampering.
+The transport comes from the nameserver's URL scheme; there are no `--tls`/`--https` flags.
 
 ### DNS-over-TLS (DoT)
 
 ```bash
 # Query via DoT (port 853)
-dog --tls @dns.google example.com
-dog --tls @1.1.1.1 example.com
+doggo example.com @tls://1.1.1.1
+doggo example.com @tls://dns.quad9.net
 
-# Explicit TLS server specification
-dog --tls @dns.quad9.net example.com
+# Verify the certificate against a specific hostname
+doggo example.com @tls://1.1.1.1 --tls-hostname=one.one.one.one
 ```
 
 ### DNS-over-HTTPS (DoH)
 
 ```bash
 # Query via DoH
-dog --https @https://dns.google/dns-query example.com
-dog --https @https://cloudflare-dns.com/dns-query example.com
+doggo example.com @https://dns.google/dns-query
+doggo example.com @https://cloudflare-dns.com/dns-query
 
-# Quad9 DoH
-dog --https @https://dns.quad9.net/dns-query example.com
+# DoH over HTTP/3
+doggo example.com @https://dns.google/dns-query --http3
 ```
 
-### Protocol Comparison
+### Transport Comparison
 
-| Protocol | Flag | Port | Use Case |
-|----------|------|------|----------|
-| UDP | (default) | 53 | Standard queries |
-| TCP | `--tcp` | 53 | Large responses, reliability |
-| DoT | `--tls` | 853 | Encrypted, TLS-based |
-| DoH | `--https` | 443 | Encrypted, HTTPS-based |
+| Transport | Nameserver form | Port | Use Case |
+|-----------|-----------------|------|----------|
+| UDP | `@1.1.1.1` (default) | 53 | Standard queries |
+| TCP | `@tcp://1.1.1.1` | 53 | Large responses, reliability |
+| DoT | `@tls://1.1.1.1` | 853 | Encrypted, TLS-based |
+| DoH | `@https://host/dns-query` | 443 | Encrypted, HTTPS-based |
+| DoQ | `@quic://host` | 853 | Encrypted, QUIC-based |
+| DNSCrypt / stamp | `@sdns://...` | varies | DNS stamps |
 
 ## Advanced Features
 
 ### Query Options
 
 ```bash
-# Force TCP instead of UDP
-dog --tcp example.com
+# Set query timeout (duration)
+doggo example.com --timeout=5s
 
-# Set query timeout (seconds)
-dog --timeout 5 example.com
+# Disable recursion (ask an authoritative server directly)
+doggo example.com --rd=false @a.iana-servers.net
 
-# Disable recursion (query authoritative only)
-dog --no-recurse example.com
+# Query the zone's authoritative nameservers
+doggo example.com -A
 
-# Query specific class
-dog --class CH version.bind TXT  # Chaos class for version info
+# Trace delegation from the root servers
+doggo example.com --trace
+
+# Query a specific class (Chaos class for server version)
+doggo -q version.bind -t TXT -c CH @9.9.9.9
 ```
 
 ### Reverse DNS
 
 ```bash
 # PTR lookup for IP address
-dog -x 8.8.8.8
-dog --reverse 1.1.1.1
+doggo -x 8.8.8.8
+doggo --reverse 1.1.1.1
 ```
 
 ### DNSSEC Queries
 
 ```bash
-# Request DNSSEC records
-dog --dnssec example.com
+# Set the DNSSEC OK bit (returns RRSIG records)
+doggo example.com --do
 
-# Query DNSKEY records directly
-dog example.com DNSKEY
-dog example.com DS
+# Ask for Authenticated Data (validating resolvers set AD)
+doggo example.com --ad @1.1.1.1
+
+# Query DNSKEY / DS records directly
+doggo example.com DNSKEY
+doggo example.com DS
 ```
+
+doggo shows the records but not a validation verdict; use `dig +dnssec` or `drill -S` for that.
 
 ## Common Patterns
 
@@ -171,33 +189,35 @@ dog example.com DS
 
 ```bash
 # Check propagation across multiple resolvers
-dog @8.8.8.8 example.com A
-dog @1.1.1.1 example.com A
-dog @9.9.9.9 example.com A
+doggo example.com A @8.8.8.8
+doggo example.com A @1.1.1.1
+doggo example.com A @9.9.9.9
 
 # Verify MX records for email
-dog example.com MX --json | jq '.answers[].data'
+doggo example.com MX --json | jq -r '.responses[].answers[].address'
 
 # Check SPF/DKIM/DMARC for email auth
-dog example.com TXT | grep -E 'spf|dkim|dmarc'
-dog _dmarc.example.com TXT
-dog selector._domainkey.example.com TXT
+doggo example.com TXT | grep -E 'spf|dkim|dmarc'
+doggo _dmarc.example.com TXT
+doggo selector._domainkey.example.com TXT
 ```
 
 ### Automation and Scripting
 
 ```bash
 # Extract IP addresses from JSON
-dog --json example.com A | jq -r '.answers[].data'
+doggo example.com A --json | jq -r '.responses[].answers[].address'
 
-# Check if domain resolves
-dog --short example.com && echo "Resolves" || echo "No resolution"
+# Check if a domain resolves. doggo exits 0 on NXDOMAIN, so test the output
+doggo example.com --short | grep -q . && echo "Resolves" || echo "No resolution"
 
 # Batch queries
 for domain in example.com example.org; do
-  dog --json "$domain" A
+  doggo "$domain" A --json
 done
 ```
+
+The JSON shape is `{"responses": [{"answers": [...], "authorities": [...], "questions": [...]}]}`; each answer carries `name`, `type`, `class`, `ttl`, `address`, `status`, `rtt` and `nameserver`.
 
 ## Alternative Tools
 
@@ -232,12 +252,12 @@ drill -T example.com
 
 | Context | Command |
 |---------|---------|
-| Parse results | `dog --json example.com` |
-| Quick check | `dog --short example.com` |
-| Minimal output | `dog -q example.com A` |
-| Extract IPs | `dog --json example.com A \| jq -r '.answers[].data'` |
+| Parse results | `doggo example.com --json` |
+| Quick check | `doggo example.com --short` |
+| Extract IPs | `doggo example.com A --json \| jq -r '.responses[].answers[].address'` |
+| No colour | `doggo example.com --color=false` |
 | Batch queries | Loop with `--json` for structured output |
-| CI/CD checks | `dog --json --timeout 5` for fast, parseable results |
+| CI/CD checks | `doggo --json --timeout=5s example.com` for fast, parseable results |
 
 ## Quick Reference
 
@@ -245,31 +265,36 @@ drill -T example.com
 
 | Type | Description | Example |
 |------|-------------|---------|
-| A | IPv4 address | `dog example.com A` |
-| AAAA | IPv6 address | `dog example.com AAAA` |
-| MX | Mail exchanger | `dog example.com MX` |
-| NS | Name server | `dog example.com NS` |
-| TXT | Text record | `dog example.com TXT` |
-| CNAME | Canonical name | `dog www.example.com CNAME` |
-| SOA | Start of authority | `dog example.com SOA` |
-| PTR | Pointer (reverse) | `dog -x 8.8.8.8` |
-| SRV | Service record | `dog _sip._tcp.example.com SRV` |
-| CAA | Certificate authority | `dog example.com CAA` |
+| A | IPv4 address | `doggo example.com A` |
+| AAAA | IPv6 address | `doggo example.com AAAA` |
+| MX | Mail exchanger | `doggo example.com MX` |
+| NS | Name server | `doggo example.com NS` |
+| TXT | Text record | `doggo example.com TXT` |
+| CNAME | Canonical name | `doggo www.example.com CNAME` |
+| SOA | Start of authority | `doggo example.com SOA` |
+| PTR | Pointer (reverse) | `doggo -x 8.8.8.8` |
+| SRV | Service record | `doggo _sip._tcp.example.com SRV` |
+| CAA | Certificate authority | `doggo example.com CAA` |
 
 ### Common Flags
 
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--json` | `-J` | JSON output |
-| `--short` | `-s` | Answers only |
-| `--tcp` | `-T` | Use TCP |
-| `--tls` | | DNS-over-TLS |
-| `--https` | `-H` | DNS-over-HTTPS |
+| `--short` | | Answers only |
+| `--query` | `-q` | Hostname to query |
+| `--type` | `-t` | Record type |
+| `--nameserver` | `-n` | Nameserver (scheme selects the transport) |
+| `--class` | `-c` | Query class |
 | `--reverse` | `-x` | Reverse lookup |
-| `--timeout` | | Query timeout |
-| `--dnssec` | `-D` | Request DNSSEC |
-| `--class` | `-C` | Query class |
-| `--no-recurse` | | Disable recursion |
+| `--timeout` | | Query timeout (duration, e.g. `5s`) |
+| `--do` | | Set the DNSSEC OK bit |
+| `--rd=false` | | Disable recursion |
+| `--trace` | | Trace delegation from the root |
+| `--authoritative` | `-A` | Query the zone's authoritative nameservers |
+| `--strategy` | | Nameserver strategy: all, random, first, internal |
+
+`--gp-from` sends the query through the third-party Globalping API; leave it out when a lookup must stay on the local network.
 
 ## Error Handling
 
@@ -279,4 +304,4 @@ drill -T example.com
 | SERVFAIL | Server failure | Try different resolver |
 | REFUSED | Query refused | Server policy, try public resolver |
 | Timeout | No response | Check network, increase `--timeout` |
-| Connection refused | DoT/DoH server unreachable | Verify server address and port |
+| Connection refused | DoT/DoH server unreachable | Verify server address and scheme |

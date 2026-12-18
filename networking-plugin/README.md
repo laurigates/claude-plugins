@@ -9,7 +9,7 @@ Modern network discovery, diagnostics, monitoring, and load testing tools - prio
 | [network-discovery](skills/network-discovery/SKILL.md) | Host and port discovery using RustScan, arp-scan-rs, and nmap |
 | [network-diagnostics](skills/network-diagnostics/SKILL.md) | Connectivity troubleshooting with trippy, gping, and ss |
 | [network-monitoring](skills/network-monitoring/SKILL.md) | Real-time traffic monitoring with bandwhich and Sniffnet |
-| [dns-tools](skills/dns-tools/SKILL.md) | Modern DNS queries with dog (DoT/DoH support) |
+| [dns-tools](skills/dns-tools/SKILL.md) | Modern DNS queries with doggo (DoT/DoH/DoQ support) |
 | [layer2-discovery](skills/layer2-discovery/SKILL.md) | Layer 2 topology mapping with LLDP/CDP and ARP scanning |
 | [interface-state](skills/interface-state/SKILL.md) | Local interface, address, route, and neighbor state with iproute2 (`ip`) |
 | [http-load-testing](skills/http-load-testing/SKILL.md) | HTTP load testing with oha (coordinated omission handling) |
@@ -29,7 +29,7 @@ Modern network discovery, diagnostics, monitoring, and load testing tools - prio
 | trippy | Modern traceroute/mtr with TUI, ASN/geo | Rust |
 | gping | Graphical ping with multi-host comparison | Rust |
 | ss | Socket statistics (netstat replacement) | C |
-| dog | DNS queries with DoT/DoH support | Rust |
+| doggo | DNS queries with DoT/DoH/DoQ support | Go |
 
 ### Monitoring & Analysis
 | Tool | Purpose | Language |
@@ -48,10 +48,10 @@ Modern network discovery, diagnostics, monitoring, and load testing tools - prio
 
 ```bash
 # Core Rust tools (via Homebrew or Cargo)
-brew install rustscan trippy gping dog bandwhich oha
+brew install rustscan trippy gping doggo bandwhich oha
 
-# Or via Cargo
-cargo install rustscan trippy gping dog bandwhich oha arp-scan
+# Or via Cargo (doggo is a Go tool: use brew or a release binary)
+cargo install rustscan trippy gping bandwhich oha arp-scan
 
 # Traditional tools
 brew install nmap lldpd
@@ -70,7 +70,7 @@ trip --tui-as-mode asn example.com
 gping 8.8.8.8 1.1.1.1 9.9.9.9
 
 # DNS query with DoH
-dog --https @https://dns.google/dns-query example.com
+doggo example.com @https://dns.google/dns-query
 
 # Per-process bandwidth
 sudo bandwhich
