@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim trippy-agentic-row-privileged gping-nonexistent-flags gping-repeated-cmd gping-buffer-unit gping-agent-row dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim trippy-agentic-row-privileged gping-nonexistent-flags gping-repeated-cmd gping-buffer-unit gping-agent-row dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape rustscan-quiet-flag rustscan-ulimit-semantics bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -176,6 +176,12 @@ run_case "gping --cmd given twice" flag "$n" $'gping\ngping --cmd "curl -s local
 run_case "gping -b read as a ping count" flag "$n" $'gping\n# Set buffer size (number of pings to display)\ngping -b 100 example.com' gping-buffer-unit
 run_case "gping in an agent-facing table" flag "$n" $'gping\n| Quick latency check | `gping -b 10 HOST 2>&1 \\| head -20` |' gping-agent-row
 run_case "corrected gping usage is clean" clean "$n" $'gping\n```bash\ngping -n 0.5 example.com\ngping -b 60 example.com\ngping --tcp --tcp-port 443 example.com\ngping --cmd "curl -s localhost:3000" "curl -s localhost:8080"\n```\n| `-b` | `--buffer` | Seconds of history in the graph (default 30) |\n| `-n` | `--watch-interval` | Interval in seconds |\n| Quick latency check | `ping -c 5 HOST` |'
+run_case "rustscan -q (no such flag)" flag "$n" $'RustScan\n| Suppress banners | `rustscan -a $IP -q -- -sV` |' rustscan-quiet-flag
+run_case "rustscan flag table: -q Quiet" flag "$n" $'RustScan\nrustscan -a 10.0.0.1\n| `-q` | Quiet mode |' rustscan-quiet-flag
+run_case "rustscan --ulimit default claimed" flag "$n" $'RustScan\nrustscan -a 10.0.0.1\n| `--ulimit` | Max file descriptors (default: 5000) |' rustscan-ulimit-semantics
+run_case "rustscan: reduce ulimit for too many open files" flag "$n" $'RustScan\n# Reduce ulimit and batch size\nrustscan -a $IP --ulimit 2000 --batch-size 1000' rustscan-ulimit-semantics
+run_case "arping -q beside a RustScan pointer is clean" clean "$n" $'| Scan open ports | | network-discovery (RustScan, nmap) |\n### arping Flags\n| `-q` | Quiet mode |'
+run_case "corrected rustscan usage is clean" clean "$n" $'RustScan\n| Suppress banners | `rustscan -a $IP --no-banner -- -sV` |\n| `-u`, `--ulimit` | Raise the open-file limit to N before scanning (no default) |\n# Lower the batch size below the open-file limit\nrustscan -a $IP -b 1000\nrustscan -a hosts.txt -- -sV -oN scan-results.txt'
 run_case "cargo install dog (unrelated crate)" flag "$n" $'DNS lookups\n```bash\ncargo install dog\n```' dns-dog-client
 run_case "dog @resolver query" flag "$n" $'DNS lookups\n```bash\ndog @8.8.8.8 example.com\n```' dns-dog-client
 run_case "sibling pointer to dns-tools (dog, dig)" flag "$n" $'| Look up DNS records | | dns-tools (dog, dig) |' dns-dog-client

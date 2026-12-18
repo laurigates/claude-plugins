@@ -4,7 +4,7 @@ description: Network host and port discovery with nmap. Use when scanning TCP po
 user-invocable: false
 allowed-tools: Bash(rustscan *), Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-12-17
+modified: 2026-12-18
 reviewed: 2026-04-25
 ---
 
@@ -58,6 +58,8 @@ Network discovery follows a two-phase approach: **fast enumeration** followed by
 
 ### RustScan - Fast Port Discovery
 
+The RustScan commands in this skill follow [bee-san/RustScan](https://github.com/bee-san/RustScan) 2.4.1.
+
 ```bash
 # Scan single host (all 65k ports)
 rustscan -a 192.168.1.100
@@ -82,6 +84,9 @@ rustscan -a 192.168.1.100 -r 1-1000
 
 # Adjust for reliability (slower but more accurate)
 rustscan -a 192.168.1.100 --ulimit 5000 --batch-size 2500
+
+# Open ports only, no nmap stage
+rustscan -a 192.168.1.100 --scripts none
 ```
 
 ### arp-scan-rs - Local Network Discovery
@@ -203,7 +208,7 @@ nmap --script dns-* -p 53 192.168.1.100
 | Minimal output | `rustscan -a $IP --greppable` |
 | JSON parsing | `arp-scan -o json \| jq -r '.results[].ipv4'` |
 | Service IDs only | `nmap -sV -p $PORTS $IP -oG - \| grep open` |
-| Suppress banners | `rustscan -a $IP -q -- -sV` |
+| Suppress banners | `rustscan -a $IP --no-banner -- -sV` |
 | Fast local scan | `arp-scan --profile fast -o json` |
 
 ## Quick Reference
@@ -215,11 +220,12 @@ nmap --script dns-* -p 53 192.168.1.100
 | `-a` | Target address(es) or file |
 | `-p` | Specific ports (comma-separated) |
 | `-r` | Port range (e.g., 1-1000) |
-| `--ulimit` | Max file descriptors (default: 5000) |
-| `--batch-size` | Ports per batch (default: 4500) |
-| `--timeout` | Timeout in ms (default: 1500) |
-| `-g, --greppable` | Greppable output format |
-| `-q` | Quiet mode |
+| `-u, --ulimit` | Raise the open-file limit to N before scanning (no default; the OS limit applies) |
+| `-b, --batch-size` | Ports per batch (default: 4500; lowered when the open-file limit is below it) |
+| `-t, --timeout` | Timeout in ms (default: 1500) |
+| `-g, --greppable` | Print open ports only, no nmap stage |
+| `--scripts none` | Skip the nmap stage (`default` runs nmap on the open ports) |
+| `--no-banner` | Hide the banner |
 | `--` | Pass remaining args to nmap |
 
 ### arp-scan-rs Flags (binary `arp-scan`)
@@ -270,8 +276,9 @@ JSON output shape: `{packet_count, arp_count, duration_ms, results: [{ipv4, mac,
 
 **"Too many open files":**
 ```bash
-# Reduce ulimit and batch size
-rustscan -a $IP --ulimit 2000 --batch-size 1000
+# Lower the batch size below the open-file limit (ulimit -n), or raise the limit
+rustscan -a $IP --batch-size 1000
+rustscan -a $IP --ulimit 5000
 ```
 
 **Slow scans:**
