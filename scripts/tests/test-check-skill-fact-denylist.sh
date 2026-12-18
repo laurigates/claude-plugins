@@ -182,6 +182,8 @@ run_case "arp-scan JSON read as .hosts[].ip" flag "$n" $'arp-scan-rs\narp-scan -
 run_case "corrected arp-scan-rs invocations are clean" clean "$n" $'### arp-scan-rs - Local Network Discovery\narp-scan-rs (kongbytes)\n```bash\nbrew install arp-scan-rs\narp-scan -l   # list interfaces\narp-scan -i en0 -p fast -o json | jq -r \'.results[].ipv4\'\narp-scan -n 192.168.1.0/24 -Q 100 --numeric\n```\n| `-l` | `--list` | List interfaces and exit |'
 run_case "bandwhich -r colon format" flag "$n" $'bandwhich\n```\n<interface>:<process_name>:<bytes_downloaded>:<bytes_uploaded>\nen0:firefox:1048576:65536\n```' bandwhich-raw-format
 run_case "bandwhich -r parsed with cut -d:" flag "$n" $'bandwhich\n| Parse top processes | `sudo bandwhich -r \\| cut -d: -f2 \\| sort` |' bandwhich-raw-format
+run_case "bandwhich log parsed with cut -d: on its own line" flag "$n" $'bandwhich\n```bash\nsudo timeout 10 bandwhich -r > /tmp/bandwidth.log\ncat /tmp/bandwidth.log | cut -d: -f2 | sort | uniq -c | sort -rn\n```' bandwhich-raw-format
+run_case "bandwhich log file handed to cut -d:" flag "$n" $'bandwhich\ncut -d: -f2 /tmp/bw.log | sort | uniq -c' bandwhich-raw-format
 run_case "bandwhich real raw lines are clean" clean "$n" $'bandwhich\n```\nRefreshing:\nprocess: <1734441600> "firefox" up/down Bps: 65536/1048576 connections: 3\n```\ngrep \'^process:\' bw.log | cut -d\'"\' -f2 | sort | uniq -c'
 run_case "oha -j (removed)" flag "$n" $'oha\noha --no-tui -j -n 1000 https://api.example.com/health' oha-removed-flags
 run_case "oha --disable-latency-correction (removed)" flag "$n" $'oha\noha --no-tui --disable-latency-correction -n 10 https://x.example' oha-removed-flags
