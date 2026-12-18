@@ -1566,10 +1566,11 @@ check_skill_body() {
     # `.claude/worktrees/` (an agent worktree is a full repo clone; committing one
     # is a large accidental diff). The block is delimited by a header carrying
     # 'managed by /configure:gitignore' so the skill can stay additive/idempotent.
-    # A bulk edit that "tightens" the skill must not drop the load-bearing entry
-    # or the managed-block marker, so assert both survive.
+    # A bulk edit that "tightens" the skill must not drop the load-bearing entry,
+    # the managed-block marker or the OS-metadata block's `.DS_Store`, so assert
+    # all three survive.
     if [ "$skill_name" = "configure-gitignore" ]; then
-      for token in '.claude/worktrees/' 'managed by /configure:gitignore'; do
+      for token in '.claude/worktrees/' 'managed by /configure:gitignore' '.DS_Store'; do
         if ! grep -qF "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain managed-block token '${token}' (Claude runtime-state .gitignore guarantee)")
           has_errors=true

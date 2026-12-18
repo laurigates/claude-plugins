@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.9](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.8...hooks-plugin-v2.23.9) (2026-12-16)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** keep the prose nudge hook from installing tools ([12e115d](https://github.com/laurigates/claude-plugins/commit/12e115de17c93058d83b7d45d528383589e2bc90))
+
 ## [2.23.8](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.7...hooks-plugin-v2.23.8) (2026-12-15)
 
 
