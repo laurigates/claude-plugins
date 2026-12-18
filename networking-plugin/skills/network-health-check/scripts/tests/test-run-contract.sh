@@ -6,6 +6,7 @@
 #   - the stubs, not real tools, answered (sentinel log)
 #   - passive state is read before the first active probe
 #   - JSON mode: schema, per-check fields, 0600/0700 permissions
+#   - gateway missing from the cache: one ping, -W in each OS's unit
 #   - baseline: first run INFO, gateway MAC differing from a known network
 #     with the same addressing WARN, not ERROR (also with no DHCP server id),
 #     accept re-baselines, randomized MACs stay out of inventory
@@ -116,6 +117,22 @@ ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies -
 has "--baseline=accept re-baselines" "$(section ANOMALIES)" "re-baselined"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
 has "after accept the new gateway matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+cleanup
+
+# --- 2b. gateway missing from the cache: one ping, in each OS's -W unit ----------
+# macOS ping -W is milliseconds and Linux ping -W is seconds; -W 1 on macOS
+# waits 1 ms, misses the ARP reply and leaves GATEWAY_MAC and NETWORK_ID empty.
+new_sandbox macos
+grep -vF '(192.0.2.1)' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_no_gw.txt"
+check "fixture edit dropped the macOS gateway row" '! cmp -s "$FIXTURES/macos/arp_an.txt" "${SANDBOX}/arp_no_gw.txt"'
+ARP_FIXTURE="${SANDBOX}/arp_no_gw.txt" run_nhc --tier=quick --only=addressing
+check "macOS gateway ping waits 1000 ms (-W is milliseconds)" 'grep -qx "ping -c 1 -W 1000 192.0.2.1" "$STUB_LOG"' "$(grep '^ping' "$STUB_LOG")"
+cleanup
+new_sandbox linux
+grep -v '^192\.0\.2\.1 ' "$FIXTURES/linux/ip_neigh.txt" > "${SANDBOX}/ip_neigh_no_gw.txt"
+check "fixture edit dropped the Linux gateway row" '! cmp -s "$FIXTURES/linux/ip_neigh.txt" "${SANDBOX}/ip_neigh_no_gw.txt"'
+IP_NEIGH_FIXTURE="${SANDBOX}/ip_neigh_no_gw.txt" run_nhc --tier=quick --only=addressing
+check "Linux gateway ping waits 1 s (-W is seconds)" 'grep -qx "ping -c 1 -W 1 192.0.2.1" "$STUB_LOG"' "$(grep '^ping' "$STUB_LOG")"
 cleanup
 
 # --- 3. macOS standard, json ---------------------------------------------------

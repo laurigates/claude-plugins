@@ -176,10 +176,12 @@ nhc_collect_state() {
   local gw_mac="" gw_src=cache
   gw_mac=$(awk -v g="$GATEWAY" '$1 == g { print $2; exit }' "${NHC_RUN_DIR}/neighbors.raw" 2>/dev/null)
   if [ -z "$gw_mac" ] && [ -n "$GATEWAY" ]; then
-    ping -c 1 -W 1 "$GATEWAY" >/dev/null 2>&1 || true
+    # -W is milliseconds on macOS and seconds on Linux: wait 1 s on both.
     if [ "$NHC_OS" = macos ]; then
+      ping -c 1 -W 1000 "$GATEWAY" >/dev/null 2>&1 || true
       gw_mac=$(arp -n "$GATEWAY" 2>/dev/null | nhc_parse_arp_macos | awk '{ print $2; exit }')
     else
+      ping -c 1 -W 1 "$GATEWAY" >/dev/null 2>&1 || true
       gw_mac=$(ip neigh show "$GATEWAY" 2>/dev/null | nhc_parse_ip_neigh | awk '{ print $2; exit }')
     fi
     gw_src=ping
