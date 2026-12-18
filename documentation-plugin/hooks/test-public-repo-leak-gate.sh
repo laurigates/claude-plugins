@@ -187,6 +187,18 @@ subject
 
 > /Users/nobody/secret
 EOF" "$PUB")")" "Absolute home path"
+expect_ask "backslash-quoted heredoc delimiter keeps its body scanned" \
+    "$(run_hook "$(bash_json 'git commit -F - <<\EOF
+subject
+
+> /Users/nobody/secret
+EOF' "$PUB")")" "Absolute home path"
+expect_ask "punctuated heredoc delimiter is read whole" \
+    "$(run_hook "$(bash_json "git commit -F - <<END-OF-MSG
+subject
+END
+> /Users/nobody/secret
+END-OF-MSG" "$PUB")")" "Absolute home path"
 expect_silent "redirect on the heredoc command line is still scrubbed" \
     "$(run_hook "$(bash_json "git commit -F - <<EOF > /private/tmp/claude-502/s/255529603491/scratchpad/c.log
 subject
