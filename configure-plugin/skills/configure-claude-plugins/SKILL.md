@@ -1,6 +1,6 @@
 ---
 created: 2026-01-23
-modified: 2026-12-03
+modified: 2026-12-18
 compatibility: claude-code
 reviewed: 2026-11-25
 description: "Claude plugins marketplace setup: .claude/settings.json, GitHub Actions, plugin pinning. Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins, or overriding global plugins."
@@ -105,7 +105,14 @@ When the decision is **scaffold**, create `.github/workflows/claude.yml` in the 
 
 When the decision is **scaffold**, create `.github/workflows/claude-code-review.yml` for automatic PR reviews in the layout the Step 1 probe chose: a caller of `<owner>/.github`'s `reusable-claude-review.yml`, or the standalone inline template with `--max-turns 50`, from [references/workflow-templates.md](references/workflow-templates.md#claude-code-reviewyml-step-5). The reusable workflow skips release-please and bot-authored PRs by default; the standalone inline template keeps a job-level `if: github.event.pull_request.user.type != 'Bot'` for the same reason (claude-code-action fails on a Bot-authored PR unless the bot is in `allowed_bots`).
 
-### Step 6: Report results
+### Step 6: Update standards tracking and report
+
+When `.project-standards.yaml` exists, set `checked.claude-plugins` to today's
+date (`YYYY-MM-DD`), on `--check-only` too; create the `checked:` block if it
+is missing. Leave the file alone when it does not exist. The session-start
+drift probe reads this date and also reports when `enabledPlugins` lacks a
+plugin of a [policy](../../policy/repo-baseline.json) stack the repo matches
+([probe findings](../configure-all/REFERENCE.md#drift-probe)).
 
 Print the status report (settings, git remote, each workflow's status incl. `SKIPPED` reasons, next steps) from [references/report-template.md](references/report-template.md).
 

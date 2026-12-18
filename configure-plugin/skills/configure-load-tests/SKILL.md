@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-18
 reviewed: 2026-04-29
 description: "Load testing: k6, Artillery, Locust. Use when setting up load tests, auditing smoke/stress/spike/soak coverage, or adding CI performance regression detection."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(k6 *), Bash(bun add *), AskUserQuestion, TodoWrite
@@ -134,6 +134,8 @@ components:
   load_tests_scenarios: ["smoke", "load", "stress"]
   load_tests_ci: true
   load_tests_thresholds: true
+checked:
+  load_tests: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Print final compliance report

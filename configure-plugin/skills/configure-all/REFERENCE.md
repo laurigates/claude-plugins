@@ -128,9 +128,35 @@ components:
   pre-commit: "<STANDARDS_VERSION>"
   tests: "<STANDARDS_VERSION>"
 
+# Date each component was last checked or fixed (YYYY-MM-DD). A check-only
+# run updates it too: it records that the component was verified, not changed.
+checked:
+  pre-commit: "<date>"
+  tests: "<date>"
+  claude-plugins: "<date>"
+
 # Documented deviations from standard
 deviations: []
 ```
+
+### Drift probe
+
+`configure-plugin`'s SessionStart hook (`hooks/configure-drift-probe.sh`) reads
+this file in every repo that has one and nudges, through the drift aggregator,
+when:
+
+| Finding | Condition | Points to |
+|---------|-----------|-----------|
+| `last_configured_stale` | `last_configured` older than the threshold | `/configure:status` |
+| `components_stale` | a `checked:` date older than the threshold | `/configure:all --check-only` |
+| `standards_undated` | neither `last_configured` nor `checked:` | `/configure:all --check-only` |
+| `project_type_drift` | `project_type` does not match the detected stack (`node`, `typescript` and `frontend` all match a `package.json`) | `/configure:status` |
+| `project_plugins_unconfigured` | `.claude/settings.json` missing or without `enabledPlugins` | `/configure:claude-plugins` |
+| `project_plugins_missing` | a [policy](../../policy/repo-baseline.json) stack matches the repo root and one of its plugins has no key in `enabledPlugins`; an explicit `false` is an opt-out and is not reported | `/configure:claude-plugins` |
+
+The threshold is 90 days; `CONFIGURE_DRIFT_STALE_DAYS` overrides it. The probe
+only reports; it never edits a file. Without `.project-standards.yaml` it does
+nothing, so a repo opts in by running `/configure:all` once.
 
 ## Fix Commands
 
