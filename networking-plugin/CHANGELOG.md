@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.4.5...networking-plugin-v1.5.0) (2026-12-18)
+
+
+### Features
+
+* **networking-plugin:** add network-health-check skill ([#4110](https://github.com/laurigates/claude-plugins/issues/4110)) ([72879e8](https://github.com/laurigates/claude-plugins/commit/72879e8f522776aa7b575dddbd0ec21b70fc642e))
+
 ## [1.4.5](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.4.4...networking-plugin-v1.4.5) (2026-12-18)
 
 
