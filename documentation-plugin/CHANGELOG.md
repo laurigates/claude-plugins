@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.5](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.4...documentation-plugin-v1.16.5) (2026-12-18)
+
+
+### Bug Fixes
+
+* **documentation-plugin:** read whole heredoc delimiter in the public-repo leak gate ([#4097](https://github.com/laurigates/claude-plugins/issues/4097)) ([d6b071e](https://github.com/laurigates/claude-plugins/commit/d6b071e13459e63a2baead074d7c78974f4b278b)), closes [#4067](https://github.com/laurigates/claude-plugins/issues/4067)
+
 ## [1.16.4](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.3...documentation-plugin-v1.16.4) (2026-12-13)
 
 

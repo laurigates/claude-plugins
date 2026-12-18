@@ -1,22 +1,23 @@
 ---
 name: configure-gitignore
-description: "Manage .gitignore's Claude Code block — worktrees, scheduled-task lock, local settings. Use when onboarding a repo or .gitignore lacks Claude entries."
+description: "Manage .gitignore's managed blocks — Claude Code worktrees, scheduled-task lock, local settings, and macOS .DS_Store. Use when onboarding a repo or .gitignore lacks them."
 args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *), Bash(git check-ignore *), Bash(find *), AskUserQuestion, TodoWrite
 created: 2026-06-24
-modified: 2026-07-18
+modified: 2026-12-16
 compatibility: claude-code
 reviewed: 2026-06-24
 ---
 
 # /configure:gitignore
 
-Append a managed **Claude Code runtime-state** block to a repo's `.gitignore` so
-the files Claude Code writes during a session — agent worktrees, the
-scheduled-task lock, the per-user local settings overlay — never get committed.
-The block is added non-destructively: every other line in the repo's
-`.gitignore` is left untouched.
+Append two managed blocks to a repo's `.gitignore`: **Claude Code runtime
+state**, so the files Claude Code writes during a session — agent worktrees, the
+scheduled-task lock, the per-user local settings overlay — never get committed,
+and **OS metadata**, so a contributor on macOS without a global ignore cannot
+commit Finder's `.DS_Store`. The blocks are added non-destructively: every other
+line in the repo's `.gitignore` is left untouched.
 
 ## When to Use This Skill
 
@@ -24,9 +25,9 @@ The block is added non-destructively: every other line in the repo's
 |------------------------|------------------------------|
 | Onboarding a repo to Claude Code (also reachable via `/configure:repo`) | Ignoring a project-specific build artifact — edit `.gitignore` directly |
 | A repo's `.gitignore` is missing the Claude Code runtime-state entries | Configuring `.gitattributes` — use `/configure:gitattributes` |
-| `.claude/worktrees/` or `settings.local.json` keeps showing as untracked | Configuring Claude Code settings — use `/configure:repo` |
+| `.claude/worktrees/`, `settings.local.json` or `.DS_Store` keeps showing as untracked | Configuring Claude Code settings — use `/configure:repo` |
 
-## The managed block
+## The managed blocks
 
 ```
 # Claude Code runtime state (managed by /configure:gitignore)
@@ -34,6 +35,9 @@ The block is added non-destructively: every other line in the repo's
 /worktrees/
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+
+# OS metadata (managed by /configure:gitignore)
+.DS_Store
 ```
 
 | Entry | Why it's ignored |
@@ -42,10 +46,11 @@ The block is added non-destructively: every other line in the repo's
 | `/worktrees/` | Repo-root variant some workflows use for the same agent worktrees |
 | `.claude/scheduled_tasks.lock` | Scheduled-task lock — pure runtime state |
 | `.claude/settings.local.json` | Per-user local settings overlay — personal, not shared |
+| `.DS_Store` | macOS Finder metadata, written into any folder Finder opens. A global excludes file covers it on one machine; the repo entry covers every contributor |
 
-The block is **additive only** — it never removes or reorders existing lines, and
-a project that wants more ignored (e.g. OpenCode export artifacts) keeps those
-entries alongside this block.
+The blocks are **additive only** — they never remove or reorder existing lines,
+and a project that wants more ignored (e.g. OpenCode export artifacts) keeps
+those entries alongside them.
 
 ## Context
 
@@ -75,22 +80,24 @@ existing pattern already ignores it (e.g. a bare `.claude/` covers
 
 ### Step 2: Compute the missing entries
 
-From the managed block above, build the set of entries not already covered.
-If every entry is present, report "already configured" and stop.
+From the managed blocks above, build the set of entries not already covered,
+per block. If every entry is present, report "already configured" and stop.
 
 ### Step 3: Write or report
 
 - `--check-only`: print the missing entries as a diff-style block; write nothing.
-- Otherwise: append the managed-block header comment (only if not already
-  present) followed by the missing entries to the end of `.gitignore` (or create
-  the file with the block). Preserve all existing content verbatim. Then
-  `git add .gitignore`.
+- Otherwise: for each block with missing entries, append its header comment
+  (only if not already present) followed by its missing entries to the end of
+  `.gitignore` (or create the file with the blocks). Preserve all existing
+  content verbatim. Then `git add .gitignore`.
 
 ### Step 4: Verify
 
-Confirm the block took effect: `git check-ignore -v .claude/worktrees/probe`
-should report a match against the new line. (The probe path need not exist —
-`git check-ignore` matches patterns, not files.)
+Confirm the blocks took effect: `git check-ignore -v .claude/worktrees/probe .DS_Store`
+should report a match for each against a `.gitignore` line. (The probe paths need
+not exist — `git check-ignore` matches patterns, not files.) A match from the
+global excludes file (`core.excludesFile`) instead means the repo entry is
+still missing for other contributors.
 
 ### Step 5: Report
 
@@ -100,7 +107,7 @@ Print a summary: entries added vs already-present, the file path, and the
 ## Important Notes
 
 - **Additive only.** Never remove, reorder, or rewrite existing `.gitignore`
-  lines — append the managed block at the end. This makes the skill safe to
+  lines — append the managed blocks at the end. This makes the skill safe to
   re-run (idempotent) and safe alongside project-specific ignores.
 - **Respect broader existing patterns.** If the repo already ignores a parent
   (`.claude/`), don't add the narrower child — it's redundant.
@@ -113,10 +120,10 @@ Print a summary: entries added vs already-present, the file path, and the
 
 | Context | Command |
 |---------|---------|
-| Propose + append the managed block | `/configure:gitignore` |
+| Propose + append the managed blocks | `/configure:gitignore` |
 | Dry-run, no file changes | `/configure:gitignore --check-only` |
 | Append headless (no prompt) | `/configure:gitignore --fix` |
-| Confirm an entry took effect | `git check-ignore -v .claude/worktrees/probe` |
+| Confirm the entries took effect | `git check-ignore -v .claude/worktrees/probe .DS_Store` |
 | Review staged change | `git diff --cached` |
 
 ## See Also

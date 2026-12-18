@@ -14,8 +14,16 @@ Each layer exists because of a measured limit in the previous layer.
 | **script** | paragraph-final position + tic shape, TL;DR footer | the position half of "position plus shape" |
 | **model** | *is* this a chiasmus? an aphorism? | irreducibly judgment |
 
-All three tool layers are **optional**. A missing `vale`, `harper-cli`, or `uv`
-is reported as `AVAILABLE=false` and the remaining layers still run.
+`vale` and `harper-cli` are **installed when missing**. Before the run,
+`scripts/install-prose-tools.sh` keeps a binary at or above its minimum version
+and otherwise downloads the pinned release from GitHub into `~/.local/bin`.
+The versions are pinned (Renovate bumps them) because sandboxes that allow
+github.com release downloads often block the API that `releases/latest` needs.
+vale's archive is checked against the release's checksums file; harper
+publishes none. A tool that still cannot be had (offline, unsupported
+platform), or a missing `uv`, is reported as `AVAILABLE=false` with an
+`*_INSTALL_REASON=`, and the remaining layers still run. The PostToolUse hook
+passes `PROSE_CHECK_AUTO_INSTALL=0`: its 5 s timeout cannot hold a download.
 
 `PATH` alone does not find them. mise puts `vale` behind a shim that is only on
 `PATH` in a mise-**activated** shell, and a hook shell is not one — so the

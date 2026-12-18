@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 518 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 519 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -66,7 +66,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [finops-plugin](../finops-plugin/) | 7 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
+| [finops-plugin](../finops-plugin/) | 8 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
 | [github-actions-plugin](../github-actions-plugin/) | 11 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
 
 ## Infrastructure

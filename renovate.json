@@ -87,8 +87,8 @@
     },
     {
       "customType": "regex",
-      "description": "Tool version pins in scripts/install_pkgs.sh, annotated with `# renovate: datasource=... depName=... [extractVersion=...]` above each <TOOL>_VERSION=\"x.y.z\" line.",
-      "managerFilePatterns": ["/(^|/)scripts/install_pkgs\\.sh$/"],
+      "description": "Tool version pins in scripts/install_pkgs.sh and prose-check's install-prose-tools.sh, annotated with `# renovate: datasource=... depName=... [extractVersion=...]` above each <TOOL>_VERSION=\"x.y.z\" line.",
+      "managerFilePatterns": ["/(^|/)scripts/install_pkgs\\.sh$/", "/^prose-plugin/skills/prose-check/scripts/install-prose-tools\\.sh$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+_VERSION=\"(?<currentValue>[^\"]+)\""
       ],
