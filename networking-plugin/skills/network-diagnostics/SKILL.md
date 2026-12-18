@@ -137,7 +137,7 @@ trip -g 100ms example.com
 
 ## gping - Graphical Ping
 
-Visual latency graphs with multi-host parallel ping support.
+Visual latency graphs with multi-host parallel ping support. gping draws a full-screen TUI and runs until `q`, `Esc` or Ctrl-C, so it is for a person at a terminal; an agent measuring latency runs `ping -c N` instead ([Agentic Optimizations](#agentic-optimizations)).
 
 ### Essential Commands
 
@@ -158,7 +158,7 @@ gping -i en0 example.com
 # Simple graphics (ASCII, for terminals without unicode)
 gping -s example.com
 
-# Set buffer size (number of pings to display)
+# Seconds of history shown in the graph (default 30)
 gping -b 100 example.com
 ```
 
@@ -170,18 +170,18 @@ gping --cmd "curl -s https://api.example.com/health"
 gping --cmd "dig example.com"
 gping --cmd "http https://api.example.com/status"
 
-# Compare multiple commands
-gping --cmd "curl -s localhost:3000" --cmd "curl -s localhost:8080"
+# Compare multiple commands: --cmd is a switch, given once; every positional is a command
+gping --cmd "curl -s localhost:3000" "curl -s localhost:8080"
 ```
 
 ### Customization
 
 ```bash
-# Set ping interval (seconds)
+# Set ping interval (seconds; default 0.2 for hosts, 0.5 for --cmd)
 gping -n 0.5 example.com
 
-# Watch specific timeout
-gping -w 2 example.com
+# TCP connect pings instead of ICMP
+gping --tcp --tcp-port 443 example.com
 
 # Clear screen before starting
 gping --clear example.com
@@ -302,7 +302,7 @@ gping primary.example.com secondary.example.com backup.example.com
 gping 8.8.8.8 1.1.1.1 9.9.9.9
 
 # Compare API endpoints
-gping --cmd "curl -s api1.example.com" --cmd "curl -s api2.example.com"
+gping --cmd "curl -s api1.example.com" "curl -s api2.example.com"
 ```
 
 ### Port Availability Check
@@ -331,12 +331,12 @@ trip --tui-as-mode asn cdn.example.com
 
 | Context | Command |
 |---------|---------|
-| Quick latency check | `gping -b 10 HOST 2>&1 \| head -20` |
+| Quick latency check | `ping -c 5 HOST` |
 | Path analysis (JSON) | `trip -u -m json -C 5 HOST` |
 | Listening ports | `ss -tlnp` |
 | Connection count | `ss -tn state established \| wc -l` |
 | Port in use | `ss -tlnp 'sport = :PORT'` |
-| Multi-host compare | `gping HOST1 HOST2 HOST3 -b 5` |
+| Latency summary only | `ping -c 10 -q HOST` |
 | TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |
 | Listening ports (macOS) | `lsof -nP -iTCP -sTCP:LISTEN` |
 
@@ -371,12 +371,12 @@ The `trip` rows use `-u` (unprivileged mode), which only macOS supports. Without
 | `-4` | | Force IPv4 |
 | `-6` | | Force IPv6 |
 | `-i` | `--interface` | Source interface |
-| `-s` | `--simple-graphics` | ASCII-only output |
-| `-b` | `--buffer` | Number of pings to display |
-| `-n` | `--interval` | Ping interval (seconds) |
-| `-w` | `--watch-interval` | Watch timeout |
-| | `--cmd` | Ping command execution time |
-| | `--clear` | Clear screen before starting |
+| `-s` | `--simple-graphics` | Dots instead of braille characters |
+| `-b` | `--buffer` | Seconds of history in the graph (default 30) |
+| `-n` | `--watch-interval` | Interval in seconds (default 0.2 for hosts, 0.5 for `--cmd`) |
+| | `--cmd` | Treat every positional as a command and graph its run time (give once) |
+| | `--tcp` / `--tcp-port` | TCP connect pings to a port (default 80) instead of ICMP |
+| | `--clear` | Clear the graph from the terminal on exit |
 
 ### ss Flags
 

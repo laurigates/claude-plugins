@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim trippy-agentic-row-privileged dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim trippy-agentic-row-privileged gping-nonexistent-flags gping-repeated-cmd gping-buffer-unit gping-agent-row dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -170,6 +170,12 @@ run_case "trippy UDP needs no root claim" flag "$n" $'trippy\n- **trippy**: ICMP
 run_case "agentic trip row without -u" flag "$n" $'trippy\n| Path analysis (JSON) | `trip -m json -C 5 HOST` |' trippy-agentic-row-privileged
 run_case "agentic trip row, pre-fix flag order" flag "$n" $'trippy\n| TCP path check | `trip --tcp -P 443 -m pretty -C 3 HOST` |' trippy-agentic-row-privileged
 run_case "agentic trip rows with -u are clean" clean "$n" $'trippy\n| Path analysis (JSON) | `trip -u -m json -C 5 HOST` |\n| TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |\n| Unprivileged | `trip --unprivileged -m json -C 5 HOST` |'
+run_case "gping -w (no such flag)" flag "$n" $'gping\n```bash\ngping -w 2 example.com\n```' gping-nonexistent-flags
+run_case "gping flag table: -w / --interval" flag "$n" $'gping\n| `-n` | `--interval` | Ping interval (seconds) |\n| `-w` | `--watch-interval` | Watch timeout |' gping-nonexistent-flags
+run_case "gping --cmd given twice" flag "$n" $'gping\ngping --cmd "curl -s localhost:3000" --cmd "curl -s localhost:8080"' gping-repeated-cmd
+run_case "gping -b read as a ping count" flag "$n" $'gping\n# Set buffer size (number of pings to display)\ngping -b 100 example.com' gping-buffer-unit
+run_case "gping in an agent-facing table" flag "$n" $'gping\n| Quick latency check | `gping -b 10 HOST 2>&1 \\| head -20` |' gping-agent-row
+run_case "corrected gping usage is clean" clean "$n" $'gping\n```bash\ngping -n 0.5 example.com\ngping -b 60 example.com\ngping --tcp --tcp-port 443 example.com\ngping --cmd "curl -s localhost:3000" "curl -s localhost:8080"\n```\n| `-b` | `--buffer` | Seconds of history in the graph (default 30) |\n| `-n` | `--watch-interval` | Interval in seconds |\n| Quick latency check | `ping -c 5 HOST` |'
 run_case "cargo install dog (unrelated crate)" flag "$n" $'DNS lookups\n```bash\ncargo install dog\n```' dns-dog-client
 run_case "dog @resolver query" flag "$n" $'DNS lookups\n```bash\ndog @8.8.8.8 example.com\n```' dns-dog-client
 run_case "sibling pointer to dns-tools (dog, dig)" flag "$n" $'| Look up DNS records | | dns-tools (dog, dig) |' dns-dog-client
