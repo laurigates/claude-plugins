@@ -1,0 +1,8 @@
+<dictionary> {
+  ExceptionsList : <array> {
+    0 : *.local
+  }
+  FTPPassive : 1
+  HTTPEnable : 0
+  ProxyAutoDiscoveryEnable : 0
+}

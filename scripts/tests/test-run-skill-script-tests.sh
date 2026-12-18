@@ -844,6 +844,8 @@ UNDISCOVERED_ALLOWLIST=(
     "evaluate-plugin/scripts/tests/fixtures/fake-claude.sh"
     # Comparison helper sourced by the health-plugin suites, not a test itself.
     "health-plugin/scripts/tests/compare-ref-output.sh"
+    # Fixture helper: the stub-tool sandbox the network-health-check suites source.
+    "networking-plugin/skills/network-health-check/scripts/tests/stubs.sh"
 )
 
 is_allowlisted() {

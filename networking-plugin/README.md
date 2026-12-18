@@ -13,6 +13,7 @@ Modern network discovery, diagnostics, monitoring, and load testing tools - prio
 | [layer2-discovery](skills/layer2-discovery/SKILL.md) | Layer 2 topology mapping with LLDP/CDP and ARP scanning |
 | [interface-state](skills/interface-state/SKILL.md) | Local interface, address, route, and neighbor state with iproute2 (`ip`) |
 | [http-load-testing](skills/http-load-testing/SKILL.md) | HTTP load testing with oha (coordinated omission handling) |
+| [network-health-check](skills/network-health-check/SKILL.md) | `/networking:network-health-check` — one-run local network health and safety check (latency, Wi-Fi, DNS, gateway exposure, baseline anomalies), graded OK/WARN/ERROR with KV or JSON output; macOS and Linux |
 
 ## Tool Categories
 
