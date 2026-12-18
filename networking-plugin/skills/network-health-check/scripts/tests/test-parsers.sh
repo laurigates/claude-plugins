@@ -37,6 +37,10 @@ eq "cidr network" "$(nhc_cidr_network 192.0.2.115 24)" "192.0.2.0/24"
 nhc_ip_in_cidr 192.0.2.1 192.0.2.0/24 && r=in || r=out; eq "ip in cidr" "$r" in
 nhc_ip_in_cidr 198.51.100.1 192.0.2.0/24 && r=in || r=out; eq "ip outside cidr" "$r" out
 
+# --- IoT vendor match: whole words ---
+eq "IoT vendors counted by whole word" "$(printf 'Espressif Inc.\nRing LLC\nTp-link Technologies Co.,ltd.\n' | nhc_count_iot_vendors)" 3
+eq "'ring' inside Manufacturing or Engineering is not an IoT vendor" "$(printf 'Acme Manufacturing Co.\nGlobal Engineering Ltd\n' | nhc_count_iot_vendors)" 0
+
 # --- DNS grading ---
 eq "DoT and DoH reachable is OK" "$(nhc_grade_encrypted_dns yes yes)" OK
 eq "DoT blocked, DoH reachable is WARN" "$(nhc_grade_encrypted_dns no yes)" WARN

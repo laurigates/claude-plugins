@@ -502,6 +502,13 @@ nhc_parse_nmap_up_hosts() {
   awk '/Status: Up/ { print $2 }'
 }
 
+# nhc_count_iot_vendors — OUI vendor names on stdin, one per line -> how many
+# name a common IoT vendor. Whole words only: "Ring" must not match
+# "Engineering" or "Manufacturing".
+nhc_count_iot_vendors() {
+  grep -ciwE 'espressif|tuya|shenzhen|hangzhou|dreame|xiaomi|ring|wyze|amazon|google|sonos|philips|signify|tp-link|broadlink|itead|shelly' || true
+}
+
 # nhc_grade_encrypted_dns <dot yes|no> <doh yes|no|untested> — OK|WARN|ERROR
 # for dns.encrypted_availability: both reachable OK, one blocked WARN, both
 # blocked ERROR. "untested" means no DoH client was installed: a missing tool

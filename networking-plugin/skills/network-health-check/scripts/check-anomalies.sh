@@ -69,7 +69,7 @@ if [ -n "$oui_db" ]; then
     [ -n "$inv_mac" ] || continue
     pfx=$(tr -d ':' <<<"${inv_mac:0:8}" | tr 'a-f' 'A-F')
     awk -v p="$pfx" '$1 == p { $1 = ""; print substr($0, 2); exit }' "$oui_db"
-  done < "$INV_FILE" | grep -ciE 'espressif|tuya|shenzhen|hangzhou|dreame|xiaomi|ring|wyze|amazon|google|sonos|philips|signify|tp-link|broadlink|itead|shelly' || true)
+  done < "$INV_FILE" | nhc_count_iot_vendors)
 fi
 [ "$iot" = 0 ] && iot=""
 # Facts for the baseline use the inventory file chosen here.
