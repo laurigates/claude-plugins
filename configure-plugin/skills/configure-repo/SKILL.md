@@ -85,7 +85,7 @@ Invoke `/configure:gitattributes --fix` using the SlashCommand tool. This applie
 
 ### Step 3c: Configure .gitignore
 
-Invoke `/configure:gitignore --fix` using the SlashCommand tool. This appends the managed Claude Code runtime-state block (`.claude/worktrees/`, `/worktrees/`, `.claude/scheduled_tasks.lock`, `.claude/settings.local.json`) so session-generated files never get committed. Additive only — existing `.gitignore` lines are left untouched.
+Invoke `/configure:gitignore --fix` using the SlashCommand tool. This appends the managed Claude Code runtime-state block (`.claude/worktrees/`, `/worktrees/`, `.claude/scheduled_tasks.lock`, `.claude/settings.local.json`) and the OS-metadata block (`.DS_Store`) so session-generated files and Finder metadata never get committed. Additive only — existing `.gitignore` lines are left untouched.
 
 ### Step 3d: Configure .worktreeinclude
 

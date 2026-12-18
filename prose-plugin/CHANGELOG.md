@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.5.0...prose-plugin-v1.6.0) (2026-12-16)
+
+
+### Features
+
+* **prose-plugin:** install vale and harper-cli when prose-check finds them missing ([075ad01](https://github.com/laurigates/claude-plugins/commit/075ad0152277d2ab7c6bc51a0bac56cc1c58f5f2))
+
 ## [1.5.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.4.5...prose-plugin-v1.5.0) (2026-11-25)
 
 
