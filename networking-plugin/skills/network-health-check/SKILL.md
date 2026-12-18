@@ -81,7 +81,7 @@ Remediations are recommendations for the user to apply on their router, AP or ho
 
 ### Step 4: Report
 
-Print a table of dimensions with status and the one-line reason, then the WARN/ERROR findings with their remediation and sibling. Report a first-run baseline (`anom.baseline_drift` value `written`) as information, and a gateway-MAC change as the most urgent finding. When the result came from `--format=json`, give the `RESULT_JSON` path. Leave out MAC addresses and hostnames from anything the user may paste elsewhere.
+Print a table of dimensions with status and the one-line reason, then the WARN/ERROR findings with their remediation and sibling. Report a first-run baseline (`anom.baseline_drift` value `written`) as information, and an `anom.gateway_mac` WARN with its three explanations (new router, another network with the same addressing, ARP spoofing); an `anom.arp_conflicts` ERROR on the gateway IP is the most urgent finding. When the result came from `--format=json`, give the `RESULT_JSON` path. Leave out MAC addresses and hostnames from anything the user may paste elsewhere.
 
 ## Safety Rules
 

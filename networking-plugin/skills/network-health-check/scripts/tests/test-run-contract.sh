@@ -6,8 +6,9 @@
 #   - the stubs, not real tools, answered (sentinel log)
 #   - passive state is read before the first active probe
 #   - JSON mode: schema, per-check fields, 0600/0700 permissions
-#   - baseline: first run INFO, gateway-MAC change ERROR (also with no DHCP
-#     server id), accept re-baselines, randomized MACs stay out of inventory
+#   - baseline: first run INFO, gateway MAC differing from a known network
+#     with the same addressing WARN, not ERROR (also with no DHCP server id),
+#     accept re-baselines, randomized MACs stay out of inventory
 #   - valid=false (busy link, VPN on the default route) demotes to INFO
 #   - --sweep: subnet sweep, per-device services, inventory re-read
 #   - DNS: DNSSEC needs an observed validation; rebinding tells no answer
@@ -91,17 +92,24 @@ sed 's/6:1:2:3:4:5 /0:0:5e:0:53:20 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}
 ARP_FIXTURE="${SANDBOX}/arp_new_device.txt" run_nhc --tier=quick --only=anomalies
 has "control: a new universal MAC is a new device" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=WARN"
 
-# --- 2. second run: gateway MAC changed -> ERROR, exit 1 -----------------------
+# --- 2. gateway MAC differs from a known network with the same subnet -> WARN --
+# Consumer routers share addressing (192.168.1.0/24, DHCP server .1), so a
+# second network on a known subnet looks exactly like a gateway-MAC change: a
+# new router, a different network, or ARP spoofing. That is WARN, never ERROR.
 sed 's/2:0:5e:0:0:1 /2:0:5e:0:0:99 /' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_changed.txt"
 check "fixture edit changed the gateway MAC" '! cmp -s "$FIXTURES/macos/arp_an.txt" "${SANDBOX}/arp_changed.txt"'
 run_nhc --tier=quick --only=anomalies
 has "unchanged second run matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
-has "gateway MAC change on the same subnet+DHCP server is an ERROR" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
-check "ERROR exits 1" '[ "$RC" -eq 1 ]' "rc=$RC"
+has "a second network on the same subnet+DHCP server is WARN" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=WARN"
+lacks "a second network on the same subnet is not ERROR" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+check "a second network on the same subnet exits 0" '[ "$RC" -eq 0 ]' "rc=$RC"
+has "the hint names a different network as an explanation" "$(section ANOMALIES)" "a different network with the same addressing"
+has "the hint names ARP spoofing as an explanation" "$(section ANOMALIES)" "ARP spoofing"
+has "the hint says --baseline=accept records it" "$(section ANOMALIES)" "--baseline=accept records it"
 validate_sections "baseline drift"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
-has "the ERROR repeats until accepted" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+has "the WARN repeats until accepted" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=WARN"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies --baseline=accept
 has "--baseline=accept re-baselines" "$(section ANOMALIES)" "re-baselined"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
@@ -254,9 +262,9 @@ has "no-nmcli first run writes the baseline" "$(section ANOMALIES)" "ANOM_BASELI
 empty_dhcp="DHCP_SERVER=''"
 check "baseline records an empty DHCP server" 'grep -qxF "$empty_dhcp" "$(find "$XDG_CACHE_HOME/network-health-check" -name baseline.env | head -n1)"'
 IP_NEIGH_FIXTURE="${SANDBOX}/ip_neigh_changed.txt" run_nhc --tier=quick --only=anomalies
-has "gateway MAC change without a DHCP server id is an ERROR" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=ERROR"
+has "gateway MAC change without a DHCP server id is still compared (WARN)" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=WARN"
+lacks "gateway MAC change without a DHCP server id is not a silent first run" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
 has "the message says the DHCP server is unknown" "$(section ANOMALIES)" "DHCP server unknown"
-check "no-nmcli gateway change exits 1" '[ "$RC" -eq 1 ]' "rc=$RC"
 validate_sections "Linux no-nmcli gateway change"
 cleanup
 

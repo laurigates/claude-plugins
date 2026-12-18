@@ -105,7 +105,7 @@ Every configured resolver is tested, IPv4 and IPv6.
 | `anom.arp_conflicts` | Neighbour cache read before any probe, minus broadcast, 01:00:5e / 33:33 multicast and 169.254/16 rows | IP with >1 MAC, or the gateway IP sharing a MAC ERROR; a MAC answering for several IPs WARN (RFC 5227; RFC 826) | quick | none | — | arp -an / ip neigh show |
 | `anom.inventory` | Device count, randomized (LAA) MACs, IoT vendors via nmap's OUI file | INFO (NIST SP 800-53 CM-8 at home scale) | quick | none | — | same; after --sweep the refreshed cache |
 | `anom.tls_interception` | Certificate chain to www.cloudflare.com | Validation failure ERROR; issuer not a known public CA WARN (heuristic; Durumeric et al., NDSS 2017) | quick | none | www.cloudflare.com | curl, tlsx → openssl s_client |
-| `anom.gateway_mac` | Gateway MAC against the baseline | Changed ERROR until `--baseline=accept` (RFC 826; arpwatch technique) | quick | none | — | from state |
+| `anom.gateway_mac` | Gateway MAC against the baseline | Differs from a known network with the same subnet (and DHCP server) WARN until `--baseline=accept`: a new router, another network with the same addressing, or ARP spoofing. One IP claimed by two MACs is the ERROR, in `anom.arp_conflicts` (RFC 826; arpwatch technique) | quick | none | — | from state |
 | `anom.baseline_drift` | Resolvers, DHCP server, subnet, RA routers, gateway open ports, inventory | Security fact changed ERROR; new device WARN (reported once, then remembered); first run INFO | quick | none | — | baseline file |
 | `anom.perf_drift` | Download against the rolling median of the last 10 runs (≥5 needed) | <70 % of the median WARN (heuristic) | standard | none | — | perf.history |
 | `anom.connections` | Per-process connections | Printed command only | deep + `--privileged` | root (human) | — | sudo rustnet --headless --duration 10 --output json |
@@ -185,8 +185,10 @@ the load test never overlaps the idle-latency series.
   network.
 - A changed gateway MAC produces a new `network_id`. When a baseline exists
   for the same subnet with another gateway MAC, the run reports
-  `anom.gateway_mac` ERROR and writes no new baseline until
-  `--baseline=accept`. The DHCP server id rules a baseline out only when both
+  `anom.gateway_mac` WARN and writes no new baseline until
+  `--baseline=accept`. Consumer routers share addressing (192.168.1.0/24 with
+  the DHCP server on .1), so the run cannot tell a new router or a different
+  network from ARP spoofing of the gateway; the WARN names all three. The DHCP server id rules a baseline out only when both
   runs know it and it differs: it is empty on a static address and on Linux
   without nmcli (systemd-networkd, dhclient).
 - First run on a network: baseline written, `INFO`. Later runs: exact-match

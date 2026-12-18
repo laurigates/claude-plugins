@@ -115,17 +115,19 @@ else
   [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ] && SIBLING=$(nhc_baseline_sibling)
   if [ -n "$SIBLING" ]; then
     # Same subnet (and DHCP server where both runs know it), new gateway MAC.
-    # No baseline is written, so the ERROR repeats until a human confirms
-    # with --baseline=accept.
+    # Consumer routers share addressing (192.168.1.0/24, server .1), so this
+    # cannot tell a new router or another network from ARP spoofing: WARN.
+    # An IP claimed by two MACs in this cache is the ERROR (anom.arp_conflicts).
+    # No baseline is written, so the WARN repeats until --baseline=accept.
     old_mac=$( (source "$SIBLING"; echo "${GATEWAY_MAC:-}") 2>/dev/null)
     old_dhcp=$( (source "$SIBLING"; echo "${DHCP_SERVER:-}") 2>/dev/null)
     same_what="same subnet and DHCP server"
     if [ -z "${DHCP_SERVER:-}" ] || [ -z "$old_dhcp" ]; then same_what="same subnet; DHCP server unknown"; fi
-    nhc_record "$D" anom.gateway_mac ERROR changed "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-      "gateway MAC changed: ${old_mac} -> ${GATEWAY_MAC:-unknown} (${same_what})" \
-      "a new router explains it (then --baseline=accept); otherwise suspect ARP spoofing of the gateway (layer2-discovery)"
+    nhc_record "$D" anom.gateway_mac WARN changed "" "matches the baseline of a network with this addressing" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
+      "gateway MAC differs from a known network with the ${same_what}: ${old_mac} -> ${GATEWAY_MAC:-unknown}" \
+      "a new router, a different network with the same addressing, or ARP spoofing of the gateway (layer2-discovery); if it is a router or network you trust, --baseline=accept records it"
     nhc_record "$D" anom.baseline_drift INFO "held" "" "first run writes, later runs diff" "arpwatch-style baseline" baseline "" true 0 \
-      "baseline not written while the gateway MAC change is unconfirmed" ""
+      "baseline not written until the gateway MAC is confirmed with --baseline=accept" ""
   elif [ "$NHC_BASELINE" = accept ] || [ ! -f "$BASE" ]; then
     reason=$( [ "$NHC_BASELINE" = accept ] && echo "re-baselined (--baseline=accept)" || echo "first run on this network: baseline written" )
     if nhc_baseline_write "${NHC_RUN_DIR}/facts.env"; then
