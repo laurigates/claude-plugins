@@ -197,6 +197,8 @@ run_case "arp-scan -i en0 -l (list read as scan)" flag "$n" $'arp-scan-rs\narp-s
 run_case "arp-scan flag table: -l is --localnet" flag "$n" $'arp-scan-rs\n| `-l` | `--localnet` | Scan local network |' arp-scan-rs-list-flag
 run_case "arp-scan positional CIDR" flag "$n" $'arp-scan-rs\narp-scan -i eth0 192.168.1.0/24' arp-scan-rs-positional-target
 run_case "arp-scan JSON read as .hosts[].ip" flag "$n" $'arp-scan-rs\narp-scan -o json | jq -r \'.hosts[].ip\'' arp-scan-rs-json-shape
+run_case "arp-scan --timeout as minimum scan duration" flag "$n" $'arp-scan-rs\n| `-t`, `--timeout` | Minimum scan duration (e.g. `5s`, default 2000ms) |' arp-scan-rs-timeout-semantics
+run_case "arp-scan --timeout as reply wait is clean" clean "$n" $'arp-scan-rs\n| `-t`, `--timeout` | Wait for ARP replies after sending (e.g. `5s`; default 2000ms, 800ms with `-p fast`) |'
 run_case "corrected arp-scan-rs invocations are clean" clean "$n" $'### arp-scan-rs - Local Network Discovery\narp-scan-rs (kongbytes)\n```bash\nbrew install arp-scan-rs\narp-scan -l   # list interfaces\narp-scan -i en0 -p fast -o json | jq -r \'.results[].ipv4\'\narp-scan -n 192.168.1.0/24 -Q 100 --numeric\n```\n| `-l` | `--list` | List interfaces and exit |'
 run_case "bandwhich -r colon format" flag "$n" $'bandwhich\n```\n<interface>:<process_name>:<bytes_downloaded>:<bytes_uploaded>\nen0:firefox:1048576:65536\n```' bandwhich-raw-format
 run_case "bandwhich -r parsed with cut -d:" flag "$n" $'bandwhich\n| Parse top processes | `sudo bandwhich -r \\| cut -d: -f2 \\| sort` |' bandwhich-raw-format

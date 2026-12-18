@@ -239,7 +239,7 @@ nmap --script dns-* -p 53 192.168.1.100
 | `-o`, `--output` | Output format (plain/json/yaml/csv) |
 | `-Q`, `--vlan` | VLAN ID for 802.1Q tagging |
 | `--numeric` | Skip hostname resolution |
-| `-t`, `--timeout` | Minimum scan duration (e.g. `5s`, default 2000ms) |
+| `-t`, `--timeout` | Wait for ARP replies after sending (e.g. `5s`; default 2000ms, 800ms with `-p fast`) |
 
 JSON output shape: `{packet_count, arp_count, duration_ms, results: [{ipv4, mac, hostname, vendor}]}`.
 
