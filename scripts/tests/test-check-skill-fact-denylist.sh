@@ -129,7 +129,7 @@ fi
 # moves. Each fact id below must fire on those files.
 net_commit="0ba8f2e32"
 net_commit_full="0ba8f2e325c509c6228880dd4bad799c5ca8274d"
-net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
+net_facts="trippy-mode-not-protocol trippy-count-flag trippy-port-flag trippy-interface-flag trippy-misread-flags trippy-unprivileged-claim trippy-agentic-row-privileged dns-dog-client arp-scan-rs-binary-name arp-scan-rs-output-flag arp-scan-rs-nonexistent-flags arp-scan-rs-list-flag arp-scan-rs-positional-target arp-scan-rs-json-shape bandwhich-raw-format oha-removed-flags oha-latency-correction-default oha-short-only-flags oha-json-paths"
 if ! git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   git -C "$repo_root" fetch --quiet --depth=1 origin "$net_commit_full" 2>/dev/null || true
 fi
@@ -167,6 +167,9 @@ run_case "trip -p 443 (protocol read as port)" flag "$n" $'trippy\ntrip --tcp -p
 run_case "trip -i en0 (round duration read as interface)" flag "$n" $'trippy\ntrip -i en0 example.com' trippy-interface-flag
 run_case "trip -N 16 (no such flag)" flag "$n" $'trippy\ntrip example.com -N 16' trippy-misread-flags
 run_case "trippy UDP needs no root claim" flag "$n" $'trippy\n- **trippy**: ICMP mode requires root; UDP/TCP modes work without elevation' trippy-unprivileged-claim
+run_case "agentic trip row without -u" flag "$n" $'trippy\n| Path analysis (JSON) | `trip -m json -C 5 HOST` |' trippy-agentic-row-privileged
+run_case "agentic trip row, pre-fix flag order" flag "$n" $'trippy\n| TCP path check | `trip --tcp -P 443 -m pretty -C 3 HOST` |' trippy-agentic-row-privileged
+run_case "agentic trip rows with -u are clean" clean "$n" $'trippy\n| Path analysis (JSON) | `trip -u -m json -C 5 HOST` |\n| TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |\n| Unprivileged | `trip --unprivileged -m json -C 5 HOST` |'
 run_case "cargo install dog (unrelated crate)" flag "$n" $'DNS lookups\n```bash\ncargo install dog\n```' dns-dog-client
 run_case "dog @resolver query" flag "$n" $'DNS lookups\n```bash\ndog @8.8.8.8 example.com\n```' dns-dog-client
 run_case "sibling pointer to dns-tools (dog, dig)" flag "$n" $'| Look up DNS records | | dns-tools (dog, dig) |' dns-dog-client

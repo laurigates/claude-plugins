@@ -1,6 +1,6 @@
 ---
 created: 2026-01-01
-modified: 2026-12-17
+modified: 2026-12-18
 reviewed: 2026-04-25
 name: network-diagnostics
 description: Network connectivity and latency diagnostics. Use when tracing routes, comparing ping latency across endpoints, or inspecting local socket/port usage.
@@ -332,13 +332,15 @@ trip --tui-as-mode asn cdn.example.com
 | Context | Command |
 |---------|---------|
 | Quick latency check | `gping -b 10 HOST 2>&1 \| head -20` |
-| Path analysis (JSON) | `trip -m json -C 5 HOST` |
+| Path analysis (JSON) | `trip -u -m json -C 5 HOST` |
 | Listening ports | `ss -tlnp` |
 | Connection count | `ss -tn state established \| wc -l` |
 | Port in use | `ss -tlnp 'sport = :PORT'` |
 | Multi-host compare | `gping HOST1 HOST2 HOST3 -b 5` |
-| TCP path check | `trip --tcp -P 443 -m pretty -C 3 HOST` |
+| TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |
 | Listening ports (macOS) | `lsof -nP -iTCP -sTCP:LISTEN` |
+
+The `trip` rows use `-u` (unprivileged mode), which only macOS supports. Without it, trippy exits with "privileges are required" when not run as root. On Linux, drop `-u` and run as root or with `CAP_NET_RAW`.
 
 ## Quick Reference
 
