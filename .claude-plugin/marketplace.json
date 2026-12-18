@@ -837,7 +837,7 @@
       "name": "networking-plugin",
       "source": "./networking-plugin",
       "description": "Network diagnostics, reconnaissance, monitoring, and HTTP load testing",
-      "version": "1.4.4",
+      "version": "1.4.5",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
