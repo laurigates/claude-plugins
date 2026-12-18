@@ -183,7 +183,7 @@ gping -n 0.5 example.com
 # TCP connect pings instead of ICMP
 gping --tcp --tcp-port 443 example.com
 
-# Clear screen before starting
+# Clear the graph from the terminal on exit
 gping --clear example.com
 ```
 
