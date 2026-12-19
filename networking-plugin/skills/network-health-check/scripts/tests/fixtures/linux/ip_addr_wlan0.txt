@@ -1,0 +1,8 @@
+3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 02:00:5e:aa:bb:cc brd ff:ff:ff:ff:ff:ff
+    inet 192.0.2.115/24 brd 192.0.2.255 scope global dynamic noprefixroute wlan0
+       valid_lft 85000sec preferred_lft 85000sec
+    inet6 2001:db8:0:1:200:5eff:feaa:bbcc/64 scope global dynamic mngtmpaddr noprefixroute
+       valid_lft 86000sec preferred_lft 14000sec
+    inet6 fe80::200:5eff:feaa:bbcc/64 scope link noprefixroute
+       valid_lft forever preferred_lft forever

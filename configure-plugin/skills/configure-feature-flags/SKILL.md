@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-01
+modified: 2026-12-18
 reviewed: 2026-12-11
 description: "Feature flags with OpenFeature and providers (GOFF, flagd, LaunchDarkly). Use when setting up the SDK, configuring a relay proxy, or adding flag test helpers."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -143,6 +143,8 @@ components:
   feature_flags: "2025.1"
   feature_flags_sdk: "openfeature"
   feature_flags_provider: "[goff|flagd|launchdarkly]"
+checked:
+  feature_flags: "[YYYY-MM-DD]"
 ```
 
 ### Step 9: Print completion report

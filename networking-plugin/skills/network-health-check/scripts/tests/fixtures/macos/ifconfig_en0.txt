@@ -1,0 +1,7 @@
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:aa:bb:cc
+	inet6 fe80::1c2e:c713:268:a0d5%en0 prefixlen 64 secured scopeid 0xe
+	inet 192.0.2.115 netmask 0xffffff00 broadcast 192.0.2.255
+	inet6 2001:db8:0:1:1c2e:c713:268:a0d5 prefixlen 64 autoconf secured
+	inet6 2001:db8:0:1:4d1:2bcf:9a0:11 prefixlen 64 autoconf temporary
+	status: active

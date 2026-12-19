@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-18
 reviewed: 2026-11-25
 description: "Set up formatters (Biome, Ruff format, rustfmt) with pre-commit and CI format checks. Use when a repo has no formatter, replacing Prettier or Black, or unifying monorepo style."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-formatting.sh *), Bash(find *), Bash(npm install *), Bash(npm uninstall *), Bash(bun add *), Bash(uv add *), Bash(uv remove *), Bash(uv run ruff *), Bash(biome format *), Bash(ruff format *), Bash(cargo fmt *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -166,6 +166,8 @@ components:
   formatting_tool: "[biome|ruff|rustfmt]"
   formatting_pre_commit: true
   formatting_ci: true
+checked:
+  formatting: "[YYYY-MM-DD]"
 ```
 
 ### Step 10: Print completion report

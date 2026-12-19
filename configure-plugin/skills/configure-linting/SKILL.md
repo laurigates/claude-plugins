@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Set up linters (Biome, Ruff, Clippy) and wire them into pre-commit and CI. Use when a repo has no linter config, migrating ESLint to Biome, or auditing lint rules."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(bun remove *), Bash(npm install *), Bash(uv add *), Bash(uv remove *), Bash(cargo clippy *), Bash(jq *), Bash(grep *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -145,6 +145,8 @@ components:
   linting_tool: "[biome|ruff|clippy]"
   linting_pre_commit: true
   linting_ci: true
+checked:
+  linting: "[YYYY-MM-DD]"
 ```
 
 ### Step 8: Print final compliance report

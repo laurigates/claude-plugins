@@ -63,8 +63,11 @@ usage() {
 
 # frontmatter_rows FILE... — print one row per file, fields separated by \037:
 #   path, has_frontmatter (1|0), id, status, title, created, relates_to,
-#   github_issues
-# relates_to and github_issues are lists, items separated by \036.
+#   github_issues, has_relates_to (1|0), has_github_issues (1|0)
+# relates_to and github_issues are lists, items separated by \036. The two
+# has_ fields tell a key that is absent (0) from one that is present with an
+# empty list (1): the registry keeps its stored links only for the first
+# (#4108).
 #
 # Semantics follow check-schema.py split_frontmatter plus the YAML scalar
 # subset blueprint documents use, so the hook, the sweep and the audit cannot
@@ -194,6 +197,10 @@ frontmatter_rows() {
             if (key == "relates-to") rel = rel (rel == "" ? "" : "\036") v
             else gh = gh (gh == "" ? "" : "\036") v
         }
+        function mark_list(key) {
+            if (key == "relates-to") has_rel = 1
+            else has_gh = 1
+        }
         function emit(    t) {
             if (doc == "") return
             if (state != 2) {
@@ -201,13 +208,14 @@ frontmatter_rows() {
                 # frontmatter (split_frontmatter returns None), the whole
                 # file is body.
                 has_fm = 0; id = status = title = created = rel = gh = ""
+                has_rel = has_gh = 0
                 body_heading = any_heading
             }
             t = title
             if (t == "") t = body_heading
             gsub(/[\036\037\n]/, " ", t)
-            printf "%s\037%d\037%s\037%s\037%s\037%s\037%s\037%s\n", \
-                doc, has_fm, id, status, t, created, rel, gh
+            printf "%s\037%d\037%s\037%s\037%s\037%s\037%s\037%s\037%d\037%d\n", \
+                doc, has_fm, id, status, t, created, rel, gh, has_rel, has_gh
         }
         # any_heading: first heading of the whole file (the fallback when an
         # opened frontmatter never closes); body_heading: first heading after
@@ -227,7 +235,7 @@ frontmatter_rows() {
         # skipped that way, keeping one row per file in argument order.
         function emit_empty_until(f) {
             while (argi < ARGC && ARGV[argi] != f) {
-                printf "%s\0370\037\037\037\037\037\037\n", ARGV[argi]
+                printf "%s\0370\037\037\037\037\037\037\0370\0370\n", ARGV[argi]
                 argi++
             }
             argi++
@@ -239,6 +247,7 @@ frontmatter_rows() {
             doc = FILENAME
             has_fm = 0; state = 2; in_fence = any_fence = 0; inlist = ""; cont = ""
             id = status = title = created = rel = gh = ""
+            has_rel = has_gh = 0
             body_heading = any_heading = ""
             split("", seen)
             line = $0; gsub(/\r/, "", line)
@@ -291,6 +300,7 @@ frontmatter_rows() {
                     if (plain_open(rest)) cont = key
                 }
                 else if (key == "relates-to" || key == "github-issues") {
+                    mark_list(key)
                     v = ltrim(rest)
                     if (v == "" || substr(v, 1, 1) == "#") inlist = key
                     else if (substr(v, 1, 1) == "[") {
@@ -464,7 +474,8 @@ registry_reconcile() (
              | [split("\n")[] | select(length > 0) | split("\u001f")
                 | {path: .[0], fm: (.[1] == "1"), id: (if .[1] == "1" then .[2] else "" end),
                    status: (.[3] // ""), title: (.[4] // ""), created: (.[5] // ""),
-                   rel: lst(.[6]), gh: (lst(.[7]) | map(ltrimstr("#") | tonumber? // empty))}] as $all
+                   rel: lst(.[6]), gh: (lst(.[7]) | map(ltrimstr("#") | tonumber? // empty)),
+                   has_rel: (.[8] == "1"), has_gh: (.[9] == "1")}] as $all
              | ($all | map({key: .path, value: .id}) | from_entries) as $fm_id
              | ($all | map(select(.fm)) | map({key: .path, value: true}) | from_entries) as $fm_has
              | ($all | map(select(.id != "" and (.path | scan_path))) | sort_by(.path)) as $scan
@@ -498,8 +509,14 @@ registry_reconcile() (
                               status: (if $w.status != "" then $w.status
                                        elif $es != "" and $es != "unknown" then $es
                                        else "unknown" end),
-                              relates_to: $w.rel,
-                              github_issues: $w.gh}
+                              # An absent relates-to:/github-issues: key keeps the
+                              # stored list (links written by sync-ids --link-issues,
+                              # work-order or by hand); a present key, an explicit
+                              # [] included, replaces it (#4108).
+                              relates_to: (if $w.has_rel or ($e | has("relates_to") | not)
+                                           then $w.rel else $e.relates_to end),
+                              github_issues: (if $w.has_gh or ($e | has("github_issues") | not)
+                                              then $w.gh else $e.github_issues end)}
                         | if $w.created != "" then .created = $w.created else . end) as $new
                      | .docs[$key] = $new
                      | .findings += (if $e == {} then [{action: "add", id: $key, path: $w.path}]

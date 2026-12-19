@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2026-06-01
 description: "actions/deploy-pages workflow publishing a docs site (MkDocs, TypeDoc, Docusaurus) to GitHub Pages. Use when setting up Pages or migrating off peaceiris/actions-gh-pages."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(gh api *), AskUserQuestion, TodoWrite
@@ -151,6 +151,8 @@ components:
   github-pages: "2025.1"
   github-pages-generator: "[typedoc|mkdocs|sphinx|rustdoc|static]"
   github-pages-source: "[docs/|site/|custom]"
+checked:
+  github-pages: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Print post-configuration instructions

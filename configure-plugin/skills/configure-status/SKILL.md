@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-18
 reviewed: 2026-07-05
 description: "Infrastructure compliance status (read-only). Use when checking overall compliance, generating a report, or reviewing project health without making changes."
 allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *)
@@ -54,7 +54,7 @@ Execute this read-only compliance status check:
 
 ### Step 1: Detect project type
 
-1. Read `.project-standards.yaml` if it exists (shows tracked version and last configured date)
+1. Read `.project-standards.yaml` if it exists (shows tracked version, last configured date, and the per-component `checked:` dates; list any older than 90 days)
 2. Auto-detect project type from file structure
 3. Report discrepancy if detected type differs from tracked type
 

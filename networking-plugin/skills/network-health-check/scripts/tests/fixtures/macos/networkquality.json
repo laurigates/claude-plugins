@@ -1,0 +1,11 @@
+{
+  "base_rtt" : 13.6,
+  "dl_flows" : 12,
+  "dl_responsiveness" : 1080.4,
+  "dl_throughput" : 645600000,
+  "end_date" : null,
+  "interface_name" : "en0",
+  "ul_flows" : 11,
+  "ul_responsiveness" : 174.2,
+  "ul_throughput" : 83500000
+}

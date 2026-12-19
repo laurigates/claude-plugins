@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-10-05
+modified: 2026-12-18
 reviewed: 2026-06-01
 description: "GHCR image pipeline: multi-platform builds, Trivy/Grype scanning, .dockerignore, devcontainer. Use when setting up GHCR image publishing or adding image scanning to CI."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
@@ -136,6 +136,10 @@ components:
   container: "2025.1"
   dockerfile: "2025.1"
   container-workflow: "2025.1"
+checked:
+  container: "[YYYY-MM-DD]"
+  dockerfile: "[YYYY-MM-DD]"
+  container-workflow: "[YYYY-MM-DD]"
 ```
 
 For detailed templates (Dockerfile, workflow, devcontainer, .dockerignore), see [REFERENCE.md](REFERENCE.md).

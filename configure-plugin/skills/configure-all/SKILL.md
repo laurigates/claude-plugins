@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-18
 reviewed: 2026-11-29
 description: "Run all infrastructure standards checks and fixes. Use when onboarding a new project, doing a full compliance audit, or batch-fixing with --fix."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-relevance.sh *), Bash(find *), Bash(grep *), AskUserQuestion, TodoWrite, SlashCommand, Agent
@@ -114,7 +114,10 @@ Known traps: [references/gotchas.md](references/gotchas.md).
 
 Create or update `.project-standards.yaml` using `STANDARDS_VERSION=` from the
 detector (defined once, in `components.yaml`) and the detected project type.
-Template: [REFERENCE.md](REFERENCE.md#standards-tracking-template).
+Set `checked.<component>` to today's date for every component this run checked
+or fixed, `--check-only` included; the session-start drift probe reads those
+dates. Template and probe findings:
+[REFERENCE.md](REFERENCE.md#standards-tracking-template).
 
 ## Agentic Optimizations
 

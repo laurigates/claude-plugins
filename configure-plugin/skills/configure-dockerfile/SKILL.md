@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-11
+modified: 2026-12-18
 reviewed: 2026-06-01
 description: "Dockerfile standards: Alpine/slim base, non-root user, multi-stage builds. Use when creating a Dockerfile, hardening security, or auditing image size."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -141,6 +141,8 @@ Update `.project-standards.yaml`:
 ```yaml
 components:
   dockerfile: "2025.1"
+checked:
+  dockerfile: "[YYYY-MM-DD]"
 ```
 
 ## Standard Templates

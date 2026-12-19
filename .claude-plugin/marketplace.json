@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.7",
+      "version": "3.52.8",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.52.0",
+      "version": "1.53.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -836,8 +836,8 @@
     {
       "name": "networking-plugin",
       "source": "./networking-plugin",
-      "description": "Network diagnostics, reconnaissance, monitoring, and HTTP load testing",
-      "version": "1.4.4",
+      "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
+      "version": "1.5.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"

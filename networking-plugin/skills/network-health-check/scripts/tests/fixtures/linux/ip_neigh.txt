@@ -1,0 +1,6 @@
+192.0.2.1 dev wlan0 lladdr 02:00:5e:00:00:01 REACHABLE
+192.0.2.10 dev wlan0 lladdr 00:00:5e:00:53:10 STALE
+192.0.2.11 dev wlan0 lladdr 00:00:5e:00:53:11 STALE
+192.0.2.13 dev wlan0  FAILED
+169.254.1.5 dev wlan0 lladdr 00:00:5e:00:53:10 STALE
+fe80::200:5eff:fe00:1 dev wlan0 lladdr 02:00:5e:00:00:01 router REACHABLE

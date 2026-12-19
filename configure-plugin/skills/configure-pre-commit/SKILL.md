@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-25
+modified: 2026-12-18
 reviewed: 2026-11-25
 description: "Set up .pre-commit-config.yaml: hooks for the project type at current revs. Use when installing pre-commit in a repo, auditing stale hook revs, or migrating to pre-commit."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(pre-commit install *), Bash(pre-commit autoupdate *), Bash(pre-commit validate-config *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -134,6 +134,8 @@ project_type: "[detected]"
 last_configured: "[timestamp]"
 components:
   pre-commit: "2025.1"
+checked:
+  pre-commit: "[YYYY-MM-DD]"
 ```
 
 ## Agentic Optimizations

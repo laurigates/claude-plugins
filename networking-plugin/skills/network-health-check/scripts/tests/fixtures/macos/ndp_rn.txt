@@ -1,0 +1,3 @@
+fe80::200:5eff:fe00:1%en0 if=en0, flags=T, pref=high, expire=21m6s
+fe80::%utun0 if=utun0, flags=IST, pref=medium, expire=Never
+fe80::%utun1 if=utun1, flags=IST, pref=medium, expire=Never

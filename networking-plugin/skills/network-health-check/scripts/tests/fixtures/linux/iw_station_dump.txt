@@ -1,0 +1,6 @@
+Station 02:00:5e:00:00:77 (on wlan0)
+	inactive time:	120 ms
+	tx packets:	10000
+	tx retries:	1500
+	tx failed:	3
+	signal:  	-71 dBm

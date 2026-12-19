@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Integration testing: Supertest, pytest, Testcontainers. Use when setting up integration tests, creating docker-compose.test.yml, or separating from unit tests."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), Bash(bun test *), Bash(pytest *), Bash(docker compose -f docker-compose.test.yml up *), AskUserQuestion, TodoWrite
@@ -189,6 +189,8 @@ components:
   integration_tests_framework: "[supertest|pytest|testcontainers]"
   integration_tests_containers: true
   integration_tests_ci: true
+checked:
+  integration_tests: "[YYYY-MM-DD]"
 ```
 
 ### Step 9: Print final report
