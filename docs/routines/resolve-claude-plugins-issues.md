@@ -283,6 +283,36 @@ the cap to fresher work is starved again every run it loses. If the cap defers a
 reply-unblocked issue anyway, say so explicitly in the summary and name it first
 among the deferred.
 
+## Step 4a — Process one machine-filed report per run, outside the cap
+
+Weekly `research-radar` and `changelog-review` issues are filed by workflows and
+went unprocessed for weeks when they competed for the step 4 cap. Each run
+processes **one machine-filed report**, in addition to the step 4 cap. Lauri's
+standing rule (2026-12-19): agent-written edits from these reports reach him as
+PRs he merges through his morning decision cards; nothing here merges.
+
+1. Pick the oldest open issue labelled `research-radar` or `changelog-review`
+   that has no comment whose first line is `<!-- routine:report-verdicts v1 -->`
+   and that no open PR references. If there is none, go to step 4a.5.
+2. For each candidate paper (radar) or listed action (changelog), decide
+   **adopt** or **reject** against the repo at `origin/main`. Grep the target
+   for the surface the candidate would change. Reject with a one-line reason
+   when the surface does not exist, the change is already made, it is not a
+   concrete edit, or it duplicates another candidate. Adopt only a concrete
+   edit to a named file you have read.
+3. Post ONE comment on the issue: first line `<!-- routine:report-verdicts v1 -->`,
+   then a table of candidate, verdict and reason, then the footer line as its
+   last line. Verify both lines on the round-trip, as in step 3.
+4. Each adopted target file becomes one work unit for step 5 (at most 2 units
+   from this report; name the rest in the summary and leave them for the next
+   run, which picks the same issue up again because its PRs are open). Each PR
+   says `Related: #<issue>` and follows step 6.
+5. **Closing processed reports** is the one exception to the never-close
+   guardrail. Close an issue labelled `research-radar` or `changelog-review`
+   when it carries your verdict comment and every PR that names it is merged or
+   closed, or the verdicts adopted nothing. Comment the closing reason, with
+   the footer, before closing.
+
 ## Step 5 — Dispatch one subagent per work unit
 
 Follow the `agent-patterns-plugin:parallel-agent-dispatch` and
@@ -342,7 +372,8 @@ remaining members before keeping any of the unit's work.
 
 ## Guardrails
 
-- Never push to `main`, never force-push, never merge, never close an issue.
+- Never push to `main`, never force-push, never merge, never close an issue
+  (except a processed machine-filed report, step 4a.5).
 - Never edit workflow secrets or add credentials.
 - If a change would exceed ~15 files, stop and turn it into a NEEDS-DECISION
   comment describing the scope instead.
@@ -353,7 +384,8 @@ remaining members before keeping any of the unit's work.
 
 Write a run summary in your final message: issues examined, work units built
 (each with its epic or milestone and members), PRs opened with numbers, issues
-newly labelled for decision, issues unblocked by a reply, groups deferred whole
+newly labelled for decision, the machine-filed report processed in step 4a
+(verdict counts, PRs, any closed), issues unblocked by a reply, groups deferred whole
 and the sibling that blocked them, an `UNGROUPED` list (every ungrouped issue
 from step 1.5 not worked as a standalone fix, with its suggested epic or
 `no fitting epic`), and everything else deferred with the reason. Do not notify anyone. If nothing was

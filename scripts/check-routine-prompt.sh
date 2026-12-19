@@ -169,6 +169,12 @@ require "$PROMPT" "One subagent per work unit, never one per member" \
     "prompt lost one-subagent-per-group dispatch (siblings are implemented independently again)"
 require "$PROMPT" "Defer the whole group" \
     "prompt lost the partial-group deferral (actionable siblings get built ahead of a blocking decision and redone)"
+require "$PROMPT" "one machine-filed report" \
+    "prompt lost the per-run machine-filed report slot (research-radar and changelog-review issues starve behind the cap again)"
+require "$PROMPT" "<!-- routine:report-verdicts v1 -->" \
+    "prompt lost the report-verdict marker (a processed report cannot be told from an unprocessed one)"
+require "$PROMPT" "nothing here merges" \
+    "prompt lost the no-merge rule for report adoptions (Lauri merges them through decision cards)"
 require "$PROMPT" "3 work units and 6 issues in total" \
     "prompt lost the group-aware run cap"
 require "$PROMPT" "never close a tracking issue from a PR" \
