@@ -60,7 +60,7 @@ jobs:
         with:
           app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
-      - uses: googleapis/release-please-action@v5.0.2
+      - uses: googleapis/release-please-action@v5.0.3
         with:
           token: ${{ steps.app-token.outputs.token }}
 ```
@@ -86,7 +86,7 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v5.0.2
+      - uses: googleapis/release-please-action@v5.0.3
         with:
           token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
 ```
