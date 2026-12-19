@@ -60,7 +60,7 @@ def expected_row(split_frontmatter, path: str) -> list[str] | None:
         content = fh.read()
     fm, body = split_frontmatter(content)
     if fm is None:
-        return [path, "0", "", "", body_heading(body), "", "", ""]
+        return [path, "0", "", "", body_heading(body), "", "", "", "0", "0"]
     try:
         data = yaml.safe_load(fm) or {}
     except yaml.YAMLError:
@@ -77,6 +77,8 @@ def expected_row(split_frontmatter, path: str) -> list[str] | None:
         scalar(data.get("created")),
         RS.join(as_list(data.get("relates-to"))),
         RS.join(as_list(data.get("github-issues"))),
+        "1" if "relates-to" in data else "0",
+        "1" if "github-issues" in data else "0",
     ]
 
 
@@ -89,6 +91,8 @@ FIELDS = [
     "created",
     "relates_to",
     "github_issues",
+    "has_relates_to",
+    "has_github_issues",
 ]
 
 
