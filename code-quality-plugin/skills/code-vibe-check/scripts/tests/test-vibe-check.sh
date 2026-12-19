@@ -24,6 +24,10 @@
 #      scorecard says so (Win-box: one import, then README edits)
 #   N. vendored code (js-lib/, *.min.js) is not counted as the project's own
 #   O. a mixed-language repo is measured as a whole, not by its majority language
+#   P. a lockfile in a nested directory counts (RuView: v2/Cargo.lock, no root
+#      lockfile); one inside node_modules/ does not
+#   Q. bundler caches (.vite/deps, .next) are not counted as source (RuView:
+#      a committed .vite/deps held a 21k-line react-dom bundle)
 set -uo pipefail
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
@@ -205,6 +209,29 @@ assert "N: vendored JS not counted (SRC_LINES=$(val SRC_LINES "$out"), expected 
   "$([ "$(val SRC_LINES "$out")" = 5 ] && echo true)"
 assert "O: both languages measured (LANG=$(val LANG "$out"))" \
   "$([ "$(val LANG "$out")" = rust+python ] && echo true)"
+
+# --- P: nested lockfiles ----------------------------------------------------
+l="$tmp/locks"
+mkdir -p "$l/src" "$l/v2" "$l/node_modules/dep"
+printf 'pub fn a() -> i32 {\n    1\n}\n' >"$l/src/lib.rs"
+echo '{}' >"$l/node_modules/dep/package-lock.json"
+out="$(python3 -I "$metrics" "$l" --lang rust)"
+assert "P: a lockfile only under node_modules/ does not count (LOCKFILE=$(val LOCKFILE "$out"))" \
+  "$([ "$(val LOCKFILE "$out")" = 0 ] && echo true)"
+echo '# lock' >"$l/v2/Cargo.lock"
+out="$(python3 -I "$metrics" "$l" --lang rust)"
+assert "P: nested v2/Cargo.lock counts (LOCKFILE=$(val LOCKFILE "$out"))" \
+  "$([ "$(val LOCKFILE "$out")" = 1 ] && echo true)"
+
+# --- Q: bundler caches are not source ---------------------------------------
+c="$tmp/caches"
+mkdir -p "$c/ui/src" "$c/ui/.vite/deps" "$c/web/.next/static"
+printf 'export function a(): number {\n  return 1;\n}\n' >"$c/ui/src/app.ts"
+python3 -I -c "print('\n'.join(f'var r{i} = {i};' for i in range(500)))" >"$c/ui/.vite/deps/react-dom_client.js"
+python3 -I -c "print('\n'.join(f'var n{i} = {i};' for i in range(500)))" >"$c/web/.next/static/chunk.js"
+out="$(python3 -I "$metrics" "$c" --lang ts)"
+assert "Q: .vite/deps and .next not counted (SRC_LINES=$(val SRC_LINES "$out"), expected 3)" \
+  "$([ "$(val SRC_LINES "$out")" = 3 ] && echo true)"
 
 echo "passed=$pass_count failed=$fail_count"
 [ "$fail_count" -eq 0 ]

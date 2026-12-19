@@ -44,7 +44,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/vibe_score.py "$OUT/metrics.txt" --out "$OUT
 
 `$OUT` is a scratch directory outside the repo. Every supported language (Rust, Python,
 TS/JS) is measured, each file with its own language's patterns; `LANG_SHARE` shows the
-mix. Pass `--lang rust` (or a comma list) to restrict it. Vendor directories and
+mix. Pass `--lang rust` (or a comma list) to restrict it. Vendor directories, bundler caches (`.vite/`, `.next/`, ...) and
 `*.min.js` / `*.bundle.js` are skipped. Read `scorecard.md` first.
 
 Two results need checking before you use them:
