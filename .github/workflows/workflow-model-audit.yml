@@ -224,6 +224,10 @@ jobs:
           #     files for model/effort/max-turns lines and truncates the hits.
           # Both are read-only; the no-write-tool / no-Bash(git *) boundary is
           # unchanged.
+          #   - Bash(gh api *) DROPPED (#2769): it reaches POST/PATCH, so it was
+          #     a publish verb. Run 48165919779 (2026-12-08) made no `gh api`
+          #     call and had zero permission denials; the gh run/issue/pr
+          #     read grants above cover the audit.
           #
           # One flag per line: scripts/check-workflow-model.sh matches
           # `--model`/`--effort` anchored at line start in a folded scalar.
@@ -231,7 +235,7 @@ jobs:
             --model opus
             --effort medium
             --max-turns 60
-            --allowedTools "Read,Grep,Glob,TodoWrite,Edit(./workflow-model-audit-issue-body.md),Bash(gh run list *),Bash(gh run view *),Bash(gh issue list *),Bash(gh issue view *),Bash(gh pr list *),Bash(gh pr view *),Bash(gh api *),Bash(grep *),Bash(head *),mcp__github_ci"
+            --allowedTools "Read,Grep,Glob,TodoWrite,Edit(./workflow-model-audit-issue-body.md),Bash(gh run list *),Bash(gh run view *),Bash(gh issue list *),Bash(gh issue view *),Bash(gh pr list *),Bash(gh pr view *),Bash(grep *),Bash(head *),mcp__github_ci"
           # Claude reads Actions run health, so its token needs the Actions
           # scope as a real permissions map (paired with `actions: read` in the
           # job permissions block above).
