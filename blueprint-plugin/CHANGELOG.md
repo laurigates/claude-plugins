@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.8](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.7...blueprint-plugin-v3.52.8) (2026-12-19)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** keep manifest-only issue links when frontmatter omits the key ([#4109](https://github.com/laurigates/claude-plugins/issues/4109)) ([8d679b6](https://github.com/laurigates/claude-plugins/commit/8d679b61fafcb7e54fbb73db3a9c9bdbd58fd9fd)), closes [#4108](https://github.com/laurigates/claude-plugins/issues/4108)
+
 ## [3.52.7](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.6...blueprint-plugin-v3.52.7) (2026-12-07)
 
 
