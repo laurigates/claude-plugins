@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.3](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.2...code-quality-plugin-v1.31.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **code-quality-plugin:** find nested lockfiles and skip bundler caches in vibe-check ([#4121](https://github.com/laurigates/claude-plugins/issues/4121)) ([b24d2a4](https://github.com/laurigates/claude-plugins/commit/b24d2a4f25d528e20e48d84c646626c5d2d17647))
+
 ## [1.31.2](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.1...code-quality-plugin-v1.31.2) (2026-12-05)
 
 
