@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Install and configure dead-code tooling (Knip, Vulture, cargo-machete, deadcode): config, pre-commit, CI. Use when setting up or migrating unused-code scanning; to run a scan use code-dead-code."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(npm install *), Bash(uv add *), Bash(npx knip *), Bash(npm run knip *), Bash(vulture *), Bash(uv run vulture *), Bash(uv run deadcode *), Bash(cargo machete *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -142,6 +142,8 @@ components:
   dead_code: "2025.1"
   dead_code_tool: "[knip|vulture|deadcode|machete]"
   dead_code_ci: true
+checked:
+  dead_code: "[YYYY-MM-DD]"
 ```
 
 ### Step 6: Print final report

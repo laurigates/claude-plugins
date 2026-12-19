@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-13
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "API contract testing: Pact, OpenAPI validation, JSON Schema/Zod. Use when adding consumer/provider contract tests or detecting breaking API changes in CI."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), AskUserQuestion, TodoWrite
@@ -169,6 +169,8 @@ components:
   api_tests_openapi: true
   api_tests_schema: "[zod|ajv|none]"
   api_tests_breaking_change_ci: true
+checked:
+  api_tests: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Print final report

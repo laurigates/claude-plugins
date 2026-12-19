@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Cache-busting for Next.js and Vite: content hashing, CDN cache headers. Use when adding Vercel/Cloudflare cache headers or auditing static asset caching."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), AskUserQuestion, TodoWrite
@@ -162,6 +162,8 @@ components:
   cache-busting-framework: "[nextjs|vite]"
   cache-busting-cdn: "[vercel|cloudflare|none]"
   cache-busting-verified: true
+checked:
+  cache-busting: "[YYYY-MM-DD]"
 ```
 
 ### Step 10: Print final report

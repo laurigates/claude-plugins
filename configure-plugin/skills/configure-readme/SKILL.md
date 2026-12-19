@@ -1,6 +1,6 @@
 ---
 created: 2025-12-17
-modified: 2026-11-13
+modified: 2026-12-18
 reviewed: 2026-02-08
 description: "Slim README.md (badges, quick start, docs index) with the detail moved into docs/ pages. Use when creating or auditing a README, splitting a long one, or adding badges."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-readme-links.sh *), Bash(find *), Bash(rg *), Bash(basename *), Bash(git remote -v), AskUserQuestion, TodoWrite, WebSearch
@@ -145,6 +145,8 @@ components:
   readme_has_logo: true|false
   readme_badges: ["license", "ci", "version"]
   readme_docs_pages: ["usage", "development"]
+checked:
+  readme: "[YYYY-MM-DD]"
 ```
 
 ### Step 8: Report results

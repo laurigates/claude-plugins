@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Code docs: TSDoc, JSDoc, pydoc, rustdoc, TypeDoc, MkDocs, Sphinx. Use when setting up docstrings, configuring a docs generator, or enforcing doc coverage in CI."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(bun add *), Bash(uv add *), Bash(typedoc *), Bash(ruff check *), Bash(cargo doc *), Bash(mkdocs build *), AskUserQuestion, TodoWrite
@@ -191,6 +191,8 @@ components:
   docs: "2025.1"
   docs_level: "[minimal|standard|strict]"
   docs_languages: ["typescript", "python", "rust"]
+checked:
+  docs: "[YYYY-MM-DD]"
 ```
 
 For detailed configuration templates, see [REFERENCE.md](REFERENCE.md).

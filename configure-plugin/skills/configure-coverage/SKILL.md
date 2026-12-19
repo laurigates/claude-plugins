@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Code coverage: thresholds and reporters for Vitest, Jest, pytest, Rust. Use when setting thresholds, adding Codecov/Coveralls, or wiring lcov/HTML reports."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -148,6 +148,8 @@ components:
   coverage_provider: "[v8|istanbul|pytest-cov|llvm-cov]"
   coverage_reporters: ["text", "json", "html", "lcov"]
   coverage_ci: "codecov"
+checked:
+  coverage: "[YYYY-MM-DD]"
 ```
 
 ### Step 6: Print final report

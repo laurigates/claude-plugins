@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Memory profiling with pytest-memray for Python. Use when setting up memory profiling, adding CI memory regression detection, or setting memory thresholds."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(uv add *), Bash(uv run pytest *), Bash(uv run memray flamegraph *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -133,6 +133,8 @@ components:
   memory_profiling_leak_detection: true
   memory_profiling_ci: true
   memory_profiling_native: false
+checked:
+  memory_profiling: "[YYYY-MM-DD]"
 ```
 
 ### Step 10: Print final compliance report

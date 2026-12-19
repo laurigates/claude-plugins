@@ -5,7 +5,7 @@ args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(cargo *), Bash(go *), Bash(uv *), Bash(just *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(find *), Bash(test *), Bash(bash -n *), Bash(zsh -n *), Bash(fish -n *), AskUserQuestion, TodoWrite
 created: 2026-10-30
-modified: 2026-10-30
+modified: 2026-12-18
 reviewed: 2026-10-30
 ---
 
@@ -124,6 +124,8 @@ components:
   completions: "2025.1"
   completions_framework: "[clap|cobra|typer|click]"
   completions_channels: [homebrew, archives, docs]
+checked:
+  completions: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Report

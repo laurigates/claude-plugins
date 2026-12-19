@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-04
+modified: 2026-12-18
 reviewed: 2026-06-24
 description: "release-please workflow file, manifest, and config for a single-package repo — setup and compliance audit. Use when adding release-please or upgrading release-please-action."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(curl *), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -137,6 +137,8 @@ Update `.project-standards.yaml`:
 ```yaml
 components:
   release-please: "2025.1"
+checked:
+  release-please: "[YYYY-MM-DD]"
 ```
 
 ## Agentic Optimizations

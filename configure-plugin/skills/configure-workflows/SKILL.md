@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2026-06-03
 description: "Whole-repo audit of .github/workflows/ — baseline workflows the project type is missing, and stale action pins. Use when reviewing a repo's CI as a set or bumping outdated action versions."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(git remote get-url *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -175,6 +175,8 @@ Update `.project-standards.yaml`:
 ```yaml
 components:
   workflows: "2025.1"
+checked:
+  workflows: "[YYYY-MM-DD]"
 ```
 
 ## Agentic Optimizations
