@@ -291,27 +291,38 @@ processes **one machine-filed report**, in addition to the step 4 cap. Lauri's
 standing rule (2026-12-19): agent-written edits from these reports reach him as
 PRs he merges through his morning decision cards; nothing here merges.
 
+A report's state lives in two places a later run can read: your verdict
+comment, whose first line is the visible marker
+`**Routine report verdicts** · `routine:report-verdicts v2`` (visible markdown
+for the reason given in step 3), and the PRs whose body carries
+`Related: #<issue>` and `Target: <path>` lines. An adopted target is
+**pending** while no PR names it with both lines.
+
 1. Pick the oldest open issue labelled `research-radar` or `changelog-review`
-   that has no comment whose first line is `<!-- routine:report-verdicts v1 -->`
-   and that no open PR references. If there is none, go to step 4a.5.
+   that either has no verdict comment, or has one with an adopted target still
+   pending. If there is none, go to step 4a.5. If the issue already has a
+   verdict comment, skip to step 4a.4: never decide a report twice.
 2. For each candidate paper (radar) or listed action (changelog), decide
    **adopt** or **reject** against the repo at `origin/main`. Grep the target
    for the surface the candidate would change. Reject with a one-line reason
    when the surface does not exist, the change is already made, it is not a
    concrete edit, or it duplicates another candidate. Adopt only a concrete
-   edit to a named file you have read.
-3. Post ONE comment on the issue: first line `<!-- routine:report-verdicts v1 -->`,
-   then a table of candidate, verdict and reason, then the footer line as its
-   last line. Verify both lines on the round-trip, as in step 3.
-4. Each adopted target file becomes one work unit for step 5 (at most 2 units
-   from this report; name the rest in the summary and leave them for the next
-   run, which picks the same issue up again because its PRs are open). Each PR
-   says `Related: #<issue>` and follows step 6.
+   edit to a named file you have read; that file path is the adopted target.
+3. Post ONE comment on the issue: first line
+   `**Routine report verdicts** · `routine:report-verdicts v2``, then a table
+   of candidate, verdict, target path (adopted rows only) and reason, then the
+   footer line as its last line. Verify both lines on the round-trip, as in
+   step 3.
+4. Each pending adopted target becomes one work unit for step 5, at most 2
+   from this report per run. The rest stay pending, so the next run picks the
+   same issue again; name them in the summary. Each PR body carries
+   `Related: #<issue>` and `Target: <path>`, and follows step 6.
 5. **Closing processed reports** is the one exception to the never-close
    guardrail. Close an issue labelled `research-radar` or `changelog-review`
-   when it carries your verdict comment and every PR that names it is merged or
-   closed, or the verdicts adopted nothing. Comment the closing reason, with
-   the footer, before closing.
+   when it carries your verdict comment, no adopted target is pending, and
+   every PR that names it is merged or closed (or the verdicts adopted
+   nothing). A target whose PR Lauri closed unmerged counts as declined, not
+   pending. Comment the closing reason, with the footer, before closing.
 
 ## Step 5 — Dispatch one subagent per work unit
 

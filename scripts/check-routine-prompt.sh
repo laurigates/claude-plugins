@@ -171,8 +171,10 @@ require "$PROMPT" "Defer the whole group" \
     "prompt lost the partial-group deferral (actionable siblings get built ahead of a blocking decision and redone)"
 require "$PROMPT" "one machine-filed report" \
     "prompt lost the per-run machine-filed report slot (research-radar and changelog-review issues starve behind the cap again)"
-require "$PROMPT" "<!-- routine:report-verdicts v1 -->" \
-    "prompt lost the report-verdict marker (a processed report cannot be told from an unprocessed one)"
+require "$PROMPT" "**Routine report verdicts** · \`routine:report-verdicts v2\`" \
+    "prompt lost the visible report-verdict marker (a processed report cannot be told from an unprocessed one; an HTML-comment marker gets stripped or escaped)"
+require "$PROMPT" "The rest stay pending, so the next run picks" \
+    "prompt lost re-picking of reports with pending adopted targets (targets past the per-run cap are dropped when the report closes)"
 require "$PROMPT" "nothing here merges" \
     "prompt lost the no-merge rule for report adoptions (Lauri merges them through decision cards)"
 require "$PROMPT" "3 work units and 6 issues in total" \
