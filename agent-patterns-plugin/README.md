@@ -334,6 +334,19 @@ Expose a live-adjustable control instead of guessing a magic constant for a para
 - Anti-pattern catalog: silent precision theater, unreachable knobs, knob sprawl
 - Worked example from a live face-swap app's mouth-mask tuning
 
+#### `in-app-feedback-loop`
+Add a dev-only in-app capture: a hotkey grabs a screenshot, a short note and reproduction state into a queue that an agent works through, one commit per note.
+
+**When to use:**
+- A human is manually testing a game, web, mobile, desktop or embedded app the agent is changing
+- Describing visual or stateful bugs by hand is the slow part of the loop
+- Batching notes during a test session and having them fixed afterwards
+
+**Features:**
+- Engine- and framework-agnostic loop: capture surface, queue, processor, with options and a default for each
+- Invariants: dev builds only, screenshot before the overlay, input isolation, build identity and repro state, idempotent processing, one commit per note
+- Per-platform capture recipes (Godot, Unity, Unreal, Bevy, web, Electron, Android, iOS, native desktop, CLI, firmware), note schema and processor prompt template in REFERENCE.md
+
 #### `agent-cli-worktree-safety`
 Data-loss invariants for a CLI that runs an agent SDK inside a git worktree and force-removes it afterwards.
 
