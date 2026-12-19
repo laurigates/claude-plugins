@@ -382,9 +382,9 @@ jobs:
           PROCESSING: |
             ## Processing
 
-            - **Processed by:** the daily issue-resolving Routine, or Lauri.
+            - **Processed by:** the daily issue-resolving Routine, one report per run (step 4a of `docs/routines/resolve-claude-plugins-issues.md`). Lauri merges the adoption PRs.
             - **Completed means:** every candidate has a verdict comment on this issue (adopt, or reject with a one-line reason), and every adopted candidate is merged, one PR per target file. Group candidates from different radars that hit the same file into one PR; never edit one target from two PRs at once.
-            - **Closes:** when the last adopted candidate merges. A later radar does not supersede this one. See `docs/issue-lifecycle.md`.
+            - **Closes:** the Routine closes it once every PR naming it is merged or closed, or nothing was adopted. A later radar does not supersede this one. See `docs/issue-lifecycle.md`.
         run: |
           bash scripts/publish-agent-issue.sh \
             --repo "$GITHUB_REPOSITORY" \
