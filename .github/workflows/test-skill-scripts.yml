@@ -317,8 +317,10 @@ jobs:
       # Exits 1 when a test fails OR when a test named in
       # scripts/required-to-run-tests.txt SKIPs — the installs above exist so
       # those gates run, and a silent skip made the log read green (#2221).
+      # --jobs: the runner prints and counts exactly as a serial run; the
+      # suite took ~20 min serial and ~7 min on this runner's 4 cores.
       - name: Run skill-local regression tests
-        run: bash scripts/run-skill-script-tests.sh
+        run: bash scripts/run-skill-script-tests.sh --jobs "$(nproc)"
 
       # The three OpenCode suites that used to be named individually here
       # (test-configure-opencode.sh, test-rewrite-skill-name-to-dir.sh,

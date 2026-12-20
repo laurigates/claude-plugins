@@ -137,10 +137,10 @@ config-drift-calibrate *args:
 # Testing
 ####################
 
-# Run every skill-local regression test (**/skills/**/scripts/tests/test-*.sh)
+# Run every skill-local regression test (**/skills/**/scripts/tests/test-*.sh). Usage: just test-skill-scripts [--jobs N] [--only <glob>]...
 [group: "test"]
-test-skill-scripts:
-    ./scripts/run-skill-script-tests.sh
+test-skill-scripts *args:
+    ./scripts/run-skill-script-tests.sh "$@"
 
 # Mutation probe: mutate a file with a sed expression, run a gate, restore the file, report MUTANT=killed|survived. Usage: just mutation-check [-E] <path> <sed-expr> -- <gate command...>
 [group: "test"]

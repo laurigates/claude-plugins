@@ -95,7 +95,15 @@
 # distinguishable from a discovery collapse. An UNSCOPED empty corpus keeps its
 # greenfield-safe WARN (see above) — that contract is unchanged.
 #
-# Usage: bash scripts/run-skill-script-tests.sh [--root <dir>] [--required-file <path>] [--only <glob>]... [--list]
+# Parallelism: `--jobs <n>` runs up to n tests at once (default 1, serial).
+# Each test writes to its own log and exit-code file, and results are
+# classified and printed in discovery order once they are in, so the output
+# and every count are identical to a serial run; only the wall time changes.
+# With n > 1 the per-test lines appear at the end rather than as each test
+# finishes. A test that cannot share the machine with another one (fixed /tmp
+# path, a fixed port, a write under the repo root) is a bug in that test.
+#
+# Usage: bash scripts/run-skill-script-tests.sh [--root <dir>] [--required-file <path>] [--only <glob>]... [--jobs <n>] [--list]
 #
 # Exit codes: 0 = OK or WARN, 1 = ERROR (a failure, a required-test violation,
 #             or a --only that matched nothing), 2 = unknown argument, an empty
@@ -105,7 +113,7 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/run-skill-script-tests.sh [--root <dir>] [--required-file <path>] [--only <glob>]... [--list]
+Usage: bash scripts/run-skill-script-tests.sh [--root <dir>] [--required-file <path>] [--only <glob>]... [--jobs <n>] [--list]
 
   --root <dir>            Directory to discover tests under (default: .)
   --required-file <path>  Manifest of tests that must not SKIP
@@ -116,6 +124,8 @@ Usage: bash scripts/run-skill-script-tests.sh [--root <dir>] [--required-file <p
                           `*` crosses `/`. A required test outside the scope is
                           DEFERRED, not skipped — see REQUIRED_OUT_OF_SCOPE=.
                           A glob matching nothing is an ERROR, never a pass.
+  --jobs <n>              Run up to n tests at once (default 1). Output order
+                          and counts are the same as a serial run.
   --list                  Print every discovered test (repo-relative, one per
                           line, before --only scoping) and exit 0 without
                           running any of them.
@@ -127,6 +137,7 @@ required_file=""
 required_file_given=0
 scope_patterns=()
 list_only=0
+jobs=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -142,6 +153,12 @@ while [ $# -gt 0 ]; do
       # rather than as the argument error it actually is. Reject it up front.
       [ -n "$2" ] || { echo "run-skill-script-tests.sh: --only needs a non-empty glob" >&2; exit 2; }
       scope_patterns+=("$2"); shift 2 ;;
+    --jobs)
+      [ $# -ge 2 ] || { echo "run-skill-script-tests.sh: --jobs needs a value" >&2; exit 2; }
+      case "$2" in
+        ''|*[!0-9]*|0) echo "run-skill-script-tests.sh: --jobs needs a positive integer, got: $2" >&2; exit 2 ;;
+      esac
+      jobs="$2"; shift 2 ;;
     --list)
       list_only=1; shift ;;
     -h|--help)
@@ -297,6 +314,7 @@ seen_required=""
 issues=""
 skip_list=""
 
+run_list=()
 while IFS= read -r -d '' test_file; do
   rel="$(norm_path "$test_file")"
   discovered=$((discovered + 1))
@@ -308,14 +326,30 @@ while IFS= read -r -d '' test_file; do
     continue
   fi
   total=$((total + 1))
-  log_file="$(mktemp)"
-  # </dev/null: the loop's stdin IS the find stream — a test that reads stdin
-  # would otherwise swallow the remaining file list (and mis-parse it as its
-  # own input). Observed with hooks-plugin/hooks/test-verification.sh.
-  if bash "${root_abs}/${rel}" >"$log_file" 2>&1 </dev/null; then
+  run_list+=("$rel")
+done < <(discover_tests)
+
+results_dir="$(mktemp -d)"
+trap 'rm -rf "$results_dir"' EXIT
+
+# run_one <index>: run one test, leaving its merged output in <index>.log and
+# its exit code in <index>.rc. </dev/null: a test that reads stdin must not
+# swallow anything of the runner's (observed with
+# hooks-plugin/hooks/test-verification.sh when the loop read the find stream).
+run_one() {
+  local idx="$1" rc=0
+  bash "${root_abs}/${run_list[$idx]}" >"${results_dir}/${idx}.log" 2>&1 </dev/null || rc=$?
+  printf '%s\n' "$rc" >"${results_dir}/${idx}.rc"
+}
+
+# classify <index>: print the PASS=/SKIP=/FAIL= line and update the counts.
+classify() {
+  local idx="$1" rel="${run_list[$1]}" log_file="${results_dir}/${1}.log" rc reason
+  rc="$(cat "${results_dir}/${idx}.rc" 2>/dev/null || echo 1)"
+  if [ "$rc" = "0" ]; then
     if is_skipped_log "$log_file"; then
       reason="$(skip_reason "$log_file")"
-      echo "SKIP=${test_file}"
+      echo "SKIP=./${rel}"
       skipped=$((skipped + 1))
       skip_list="${skip_list}  - ${rel} (${reason})\n"
       if is_required "$rel"; then
@@ -323,11 +357,11 @@ while IFS= read -r -d '' test_file; do
         issues="${issues}  - SEVERITY=ERROR TYPE=required_test_skipped TEST=${rel} MSG=${reason}\n"
       fi
     else
-      echo "PASS=${test_file}"
+      echo "PASS=./${rel}"
       passed=$((passed + 1))
     fi
   else
-    echo "FAIL=${test_file}"
+    echo "FAIL=./${rel}"
     sed 's/^/  | /' "$log_file"
     failed=$((failed + 1))
     issues="${issues}  - SEVERITY=ERROR TYPE=test_failed TEST=${rel}\n"
@@ -335,8 +369,34 @@ while IFS= read -r -d '' test_file; do
   if is_required "$rel"; then
     seen_required="${seen_required}${rel}"$'\n'
   fi
-  rm -f "$log_file"
-done < <(discover_tests)
+  rm -f "$log_file" "${results_dir}/${idx}.rc"
+}
+
+if [ "$jobs" -eq 1 ]; then
+  # Serial: classify each test as soon as it finishes, so the log streams.
+  for ((idx = 0; idx < ${#run_list[@]}; idx++)); do
+    run_one "$idx"
+    classify "$idx"
+  done
+else
+  # Bounded pool. `wait -n` needs bash 4.3 and macOS ships 3.2, so wait on the
+  # oldest running job instead; one slow test can briefly idle a slot, which
+  # costs a little wall time and nothing else.
+  pids=()
+  head=0
+  for ((idx = 0; idx < ${#run_list[@]}; idx++)); do
+    if [ $(( ${#pids[@]} - head )) -ge "$jobs" ]; then
+      wait "${pids[$head]}" 2>/dev/null || true
+      head=$((head + 1))
+    fi
+    run_one "$idx" &
+    pids+=("$!")
+  done
+  wait
+  for ((idx = 0; idx < ${#run_list[@]}; idx++)); do
+    classify "$idx"
+  done
+fi
 
 # A manifest entry that matched no discovered test is drift — the guard would
 # silently stop guarding that path (the allowlist-drift class).

@@ -47,6 +47,7 @@ Your regression script should answer:
 | (a) Does the artefact still parse? | Syntactic floor — necessary, not sufficient |
 | (b) Does it still carry the trigger / contract / invariant it was designed for? | The semantic question that bulk-edit agents reliably break |
 | (c) Is the failure message actionable enough that an agent can self-repair? | A pre-commit failure that emits `--json` lets a follow-up agent enumerate paths, repair, and re-run without human relay |
+| (d) Can it run beside another test? | CI runs `run-skill-script-tests.sh --jobs "$(nproc)"`, so a fixed `/tmp` path, a fixed port or a write under the repo root collides; use `mktemp -d` |
 
 The audit script in this repo is the canonical example — it pairs a human report with `--json` output for scriptable repair. PR #1314 bakes that same audit into `agents-plugin/agents/refactor.md` as a mandatory post-pass, so the refactor agent self-verifies before reporting completion.
 
