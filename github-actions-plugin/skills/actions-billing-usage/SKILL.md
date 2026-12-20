@@ -42,10 +42,10 @@ gh api "/users/<user>/settings/billing/usage"
 
 Org equivalent of the working endpoint: `/orgs/<org>/settings/billing/usage`.
 
-Aggregate before reading; the raw response is one row per repo × month × SKU:
+Aggregate before reading, one month per call; the raw response is one row per repo × month × SKU:
 
 ```
-gh api "/users/<u>/settings/billing/usage" --jq '[.usageItems[] | select(.product=="actions" and .unitType=="Minutes")] | group_by(.repositoryName) | map({repo:.[0].repositoryName, minutes:(map(.quantity)|add), net:(map(.netAmount)|add)}) | sort_by(-.minutes)'
+gh api "/users/<u>/settings/billing/usage?year=<yyyy>&month=<m>" --jq '[.usageItems[] | select(.product=="actions" and .unitType=="Minutes")] | group_by(.repositoryName) | map({repo:.[0].repositoryName, minutes:(map(.quantity)|add), net:(map(.netAmount)|add)}) | sort_by(-.minutes)'
 ```
 
 ## Reading it correctly
