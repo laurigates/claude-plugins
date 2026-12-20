@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Regression test for scripts/select-skill-tests.py: the pull-request test
+# selector for `Test: Skill scripts`.
+#
+# Semantic, not syntactic: it runs the real selector (and, through it, the real
+# runner's --list discovery) over a planted fixture tree and asserts which tests
+# each diff selects. Every "not selected" assertion is paired with a positive
+# control in the same case, so a selector that picked nothing, or everything,
+# cannot pass.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SELECTOR="$REPO_ROOT/scripts/select-skill-tests.py"
+RUNNER="$REPO_ROOT/scripts/run-skill-script-tests.sh"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+pass=0
+fail=0
+check() { # check <description> <expected> <actual>
+    if [ "$2" = "$3" ]; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+        printf 'FAIL: %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+    fi
+}
+has() { grep -qxF -- "TEST=$1" <<<"$2" && echo yes || echo no; }
+mode() { sed -n 's/^MODE=//p' <<<"$1"; }
+select_for() { printf '%s\n' "$@" | python3 "$SELECTOR" --root "$ROOT" --changed -; }
+plant() { mkdir -p "$(dirname "$ROOT/$1")"; printf '%s\n' "${@:2}" > "$ROOT/$1"; }
+
+ROOT="$WORK/tree"
+mkdir -p "$ROOT/scripts"
+cp "$RUNNER" "$ROOT/scripts/run-skill-script-tests.sh"
+
+# alpha's test uses only its own plugin.
+plant alpha-plugin/skills/a/scripts/a.sh 'echo a'
+plant alpha-plugin/skills/a/scripts/tests/test-a.sh \
+    '# beta-plugin/skills/b/scripts/b.sh is named in a comment only' \
+    'bash "$(dirname "$0")/../a.sh"'
+# gamma's test reaches beta through a sourced helper (two hops).
+plant beta-plugin/skills/b/scripts/b.sh 'echo b'
+plant gamma-plugin/scripts/helper.sh 'source "$REPO_ROOT/beta-plugin/skills/b/scripts/b.sh"'
+plant gamma-plugin/scripts/tests/test-g.sh 'source "$REPO_ROOT/gamma-plugin/scripts/helper.sh"'
+# A root guard that scans every plugin.
+plant scripts/check-all.sh 'for f in */skills/*/SKILL.md; do :; done'
+plant scripts/tests/test-check-all.sh 'bash "$REPO_ROOT/scripts/check-all.sh"'
+# A root guard that reads one doc.
+plant docs/map.md '# map'
+plant scripts/tests/test-map.sh 'grep -q map "$REPO_ROOT/docs/map.md"'
+plant README.md 'readme'
+# A guard reached through a directory variable that points one level up.
+plant scripts/guard-up.sh 'echo up'
+plant scripts/tests/test-up.sh 'SCRIPTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"' 'bash "$SCRIPTS_DIR/guard-up.sh"'
+# A guard whose script the PR deletes (absent from the tree).
+plant scripts/tests/test-gone.sh 'bash "$REPO_ROOT/scripts/gone.sh"'
+# A test that only names the docs/ directory as a path prefix.
+plant docs/other.md '# other'
+plant scripts/tests/test-prefix.sh 'DOCS="$REPO_ROOT/docs"; echo "$DOCS/generated.md"'
+
+# CASE 1: a change inside beta reaches gamma's test through the helper, and the
+# corpus-wide guard; alpha's comment-only mention does not count.
+out="$(select_for beta-plugin/skills/b/scripts/b.sh)"
+check "case 1: scoped" "scoped" "$(mode "$out")"
+check "case 1: two-hop reference selects gamma" "yes" "$(has gamma-plugin/scripts/tests/test-g.sh "$out")"
+check "case 1: corpus-wide guard selected" "yes" "$(has scripts/tests/test-check-all.sh "$out")"
+check "case 1: comment-only mention ignored" "no" "$(has alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
+check "case 1: unrelated doc guard not selected" "no" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 2: any file in a plugin selects that plugin's tests (owner rule).
+out="$(select_for alpha-plugin/skills/a/SKILL.md)"
+check "case 2: owner rule selects alpha" "yes" "$(has alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
+check "case 2: gamma not selected" "no" "$(has gamma-plugin/scripts/tests/test-g.sh "$out")"
+
+# CASE 3: a root doc selects only the guard naming it; no plugin is touched, so
+# the corpus-wide guard stays out.
+out="$(select_for docs/map.md)"
+check "case 3: doc guard selected" "yes" "$(has scripts/tests/test-map.sh "$out")"
+check "case 3: corpus guard not selected without a plugin change" "no" "$(has scripts/tests/test-check-all.sh "$out")"
+
+# CASE 4: a diff no test can reach selects nothing.
+out="$(select_for README.md)"
+check "case 4: mode none" "none" "$(mode "$out")"
+check "case 4: zero selected" "SELECTED=0" "$(grep -m1 '^SELECTED=' <<<"$out")"
+
+# CASE 5: the runner, the selector and the workflow force a full run.
+for f in scripts/run-skill-script-tests.sh scripts/select-skill-tests.py .github/workflows/test-skill-scripts.yml scripts/required-to-run-tests.txt; do
+    check "case 5: $f forces MODE=all" "all" "$(mode "$(select_for "$f")")"
+done
+
+# CASE 6: a changed test selects itself.
+out="$(select_for scripts/tests/test-map.sh)"
+check "case 6: self rule" "yes" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 7: an empty diff selects nothing, and the contract lines are present.
+out="$(: | python3 "$SELECTOR" --root "$ROOT" --changed -)"
+check "case 7: empty diff is MODE=none" "none" "$(mode "$out")"
+check "case 7: STATUS line" "STATUS=OK" "$(grep -m1 '^STATUS=' <<<"$out")"
+check "case 7: discovery counted the fixture's tests" "DISCOVERED=7" "$(grep -m1 '^DISCOVERED=' <<<"$out")"
+
+# CASE 8: naming a bare top-level directory is a path prefix, not a dependency
+# on every file under it; the guard naming docs/map.md is the control.
+out="$(select_for docs/other.md docs/map.md)"
+check "case 8: bare docs/ prefix does not select" "no" "$(has scripts/tests/test-prefix.sh "$out")"
+check "case 8: control: docs/map.md guard selected" "yes" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 9: `$SCRIPTS_DIR` set to the test's parent: the tail resolves against
+# an ancestor when the test's own directory has no such file.
+out="$(select_for scripts/guard-up.sh)"
+check "case 9: directory variable one level up selects the guard's test" "yes" "$(has scripts/tests/test-up.sh "$out")"
+check "case 9: control: unrelated guard test not selected" "no" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 10: a deleted file still selects the tests that name it.
+out="$(select_for scripts/gone.sh)"
+check "case 10: deleted dependency selects its test" "yes" "$(has scripts/tests/test-gone.sh "$out")"
+check "case 10: control: unrelated test not selected" "no" "$(has scripts/tests/test-up.sh "$out")"
+
+echo "=== SUMMARY ==="
+echo "PASS_COUNT=${pass}"
+echo "FAIL_COUNT=${fail}"
+if [ "$fail" -eq 0 ]; then
+    echo "STATUS=OK"
+    exit 0
+fi
+echo "STATUS=FAIL"
+exit 1

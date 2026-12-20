@@ -160,6 +160,12 @@ on:
       - '*-plugin/skills/**/SKILL.md'
       - '*-plugin/skills/**/REFERENCE.md'
       - '*-plugin/skills/**/references/**'
+  # Pull requests run only the tests their diff can affect
+  # (scripts/select-skill-tests.py). These two runs are the full-suite safety
+  # net for anything that textual dependency scan misses.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: test-skill-scripts-${{ github.event.pull_request.number || github.ref }}
@@ -183,6 +189,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          # A pull_request checkout is the merge commit, so HEAD^1 is the base
+          # tip and `git diff HEAD^1 HEAD` is exactly what the PR changes.
+          fetch-depth: 2
 
       # ast-grep powers the code-antipatterns / code-hidden-failures rule-project
       # regression tests (issue #2010). Absent, those tests SKIP; installed, the
@@ -319,8 +329,30 @@ jobs:
       # those gates run, and a silent skip made the log read green (#2221).
       # --jobs: the runner prints and counts exactly as a serial run; the
       # suite took ~20 min serial and ~7 min on this runner's 4 cores.
+      # Pull requests only: pick the tests the diff can affect. Changes to the
+      # runner, the selector, this workflow or the required-test manifest, or a
+      # diff over 300 files, select everything (MODE=all).
+      - name: Select tests for this pull request
+        id: select
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          python3 scripts/select-skill-tests.py --changed "$RUNNER_TEMP/changed.txt" --why | tee "$RUNNER_TEMP/select.out"
+          echo "mode=$(sed -n 's/^MODE=//p' "$RUNNER_TEMP/select.out")" >> "$GITHUB_OUTPUT"
+
       - name: Run skill-local regression tests
-        run: bash scripts/run-skill-script-tests.sh --jobs "$(nproc)"
+        env:
+          MODE: ${{ steps.select.outputs.mode || 'all' }}
+        run: |
+          if [ "$MODE" = none ]; then
+            echo "No skill-script test can be affected by this diff; the nightly full run still covers it."
+            exit 0
+          fi
+          scope=()
+          if [ "$MODE" = scoped ]; then
+            while IFS= read -r t; do scope+=(--only "$t"); done < <(sed -n 's/^TEST=//p' "$RUNNER_TEMP/select.out")
+          fi
+          bash scripts/run-skill-script-tests.sh --jobs "$(nproc)" "${scope[@]}"
 
       # The three OpenCode suites that used to be named individually here
       # (test-configure-opencode.sh, test-rewrite-skill-name-to-dir.sh,

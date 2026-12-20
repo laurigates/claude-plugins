@@ -76,6 +76,9 @@
 # so a caller can run a cheap subset without dragging a heavy toolchain
 # (ast-grep, cargo-generate, a source-built taskwarrior) into a required check.
 # It is NOT a way to make a red run green.
+# On pull requests the `Test: Skill scripts` workflow passes one `--only` per
+# test that scripts/select-skill-tests.py picks from the diff; push to main and
+# the nightly schedule run unscoped.
 #
 # A required test OUTSIDE the requested scope is **not in scope** — it is
 # neither run nor counted as skipped, and it raises neither
