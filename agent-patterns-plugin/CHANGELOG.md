@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.63.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.62.2...agent-patterns-plugin-v2.63.0) (2026-12-20)
+
+
+### Features
+
+* **agent-patterns-plugin:** require an evidence link on each meta-local-notes entry ([#4126](https://github.com/laurigates/claude-plugins/issues/4126)) ([cb0a904](https://github.com/laurigates/claude-plugins/commit/cb0a904318d3edcb5e03814db9a223a16993d485)), closes [#3619](https://github.com/laurigates/claude-plugins/issues/3619)
+
 ## [2.62.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.62.1...agent-patterns-plugin-v2.62.2) (2026-12-15)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.0...github-actions-plugin-v2.0.1) (2026-12-20)
+
+
+### Documentation
+
+* **github-actions-plugin:** read per-repo billing net only from per-month calls ([#4125](https://github.com/laurigates/claude-plugins/issues/4125)) ([3335a04](https://github.com/laurigates/claude-plugins/commit/3335a040938c4c18b5cc942a6bef953e2fe9109c))
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v1.13.12...github-actions-plugin-v2.0.0) (2026-12-07)
 
 
