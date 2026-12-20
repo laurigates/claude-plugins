@@ -3,7 +3,7 @@ name: actions-billing-usage
 description: Measure GitHub Actions cost with the billing-usage API — per repo, month and SKU; net vs gross; per-job rounding; budgets and their hard stop. Use when optimizing CI cost or speed, before removing a workflow as expensive, or when jobs fail with zero steps because a budget ran out.
 allowed-tools: Bash(gh api *), Bash(gh run list *), Bash(jq *), Read, TodoWrite
 created: 2026-09-24
-modified: 2026-11-27
+modified: 2026-12-20
 reviewed: 2026-09-24
 ---
 
@@ -42,10 +42,10 @@ gh api "/users/<user>/settings/billing/usage"
 
 Org equivalent of the working endpoint: `/orgs/<org>/settings/billing/usage`.
 
-Aggregate before reading; the raw response is one row per repo × month × SKU:
+Aggregate before reading, one month per call; the raw response is one row per repo × month × SKU:
 
 ```
-gh api "/users/<u>/settings/billing/usage" --jq '[.usageItems[] | select(.product=="actions" and .unitType=="Minutes")] | group_by(.repositoryName) | map({repo:.[0].repositoryName, minutes:(map(.quantity)|add), net:(map(.netAmount)|add)}) | sort_by(-.minutes)'
+gh api "/users/<u>/settings/billing/usage?year=<yyyy>&month=<m>" --jq '[.usageItems[] | select(.product=="actions" and .unitType=="Minutes")] | group_by(.repositoryName) | map({repo:.[0].repositoryName, minutes:(map(.quantity)|add), net:(map(.netAmount)|add)}) | sort_by(-.minutes)'
 ```
 
 ## Reading it correctly
@@ -76,6 +76,13 @@ gh api "/users/<u>/settings/billing/usage" --jq '[.usageItems[] | select(.produc
   ```
   for m in $(seq 1 12); do gh api "/orgs/<org>/settings/billing/usage?year=2026&month=$m" --jq "[.usageItems[] | select(.product==\"actions\" and .unitType==\"Minutes\" and .repositoryName==\"<repo>\")] | map(.quantity) | add // 0" ; done
   ```
+- **Read per-repo `netAmount` only from `?year=&month=` calls.** The bare call
+  can attribute net to a repo that bills nothing. Observed 2026-12-16: the bare
+  `/users/<u>/settings/billing/usage` put $34.50 of December net on a public
+  repo, while `?year=2026&month=12` showed $0 net for it, and that month's
+  private-repo net ($36.86) equalled the month's whole net. Control: sum the
+  month's `netAmount` across repos and compare it with the month total; a
+  public repo carrying net is the sign of a misattributed read.
 - **Read the outcome distribution, not just the minutes.** Minutes tell you
   something is expensive; outcomes tell you whether you are buying anything.
   An E2E suite billing close to an hour per run while `cancel-in-progress`
