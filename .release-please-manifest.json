@@ -1,6 +1,6 @@
 {
   "accessibility-plugin": "2.3.7",
-  "agent-patterns-plugin": "2.62.2",
+  "agent-patterns-plugin": "2.63.0",
   "agents-plugin": "1.16.3",
   "android-play-plugin": "1.2.0",
   "api-plugin": "2.1.0",
@@ -25,7 +25,7 @@
   "finops-plugin": "1.5.0",
   "foundryvtt-plugin": "1.6.4",
   "git-plugin": "3.3.0",
-  "github-actions-plugin": "2.0.0",
+  "github-actions-plugin": "2.0.1",
   "health-plugin": "1.24.14",
   "home-assistant-plugin": "1.4.2",
   "homebrew-plugin": "1.1.0",

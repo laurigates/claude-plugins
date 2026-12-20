@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.62.2",
+      "version": "2.63.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -564,7 +564,7 @@
       "name": "github-actions-plugin",
       "source": "./github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates"
       },
