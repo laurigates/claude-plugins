@@ -379,20 +379,18 @@ if [ "$jobs" -eq 1 ]; then
     classify "$idx"
   done
 else
-  # Bounded pool. `wait -n` needs bash 4.3 and macOS ships 3.2, so wait on the
-  # oldest running job instead; one slow test can briefly idle a slot, which
-  # costs a little wall time and nothing else.
-  pids=()
-  head=0
+  # Work queue: xargs -P starts the next test as soon as any slot frees. (A
+  # pool that waits on the oldest job instead stalls three slots behind one
+  # slow test: CI took 17 min that way against 20 serial.) Each pair on the
+  # queue is <index> <repo-relative path>; the child mirrors run_one.
   for ((idx = 0; idx < ${#run_list[@]}; idx++)); do
-    if [ $(( ${#pids[@]} - head )) -ge "$jobs" ]; then
-      wait "${pids[$head]}" 2>/dev/null || true
-      head=$((head + 1))
-    fi
-    run_one "$idx" &
-    pids+=("$!")
-  done
-  wait
+    printf '%s\0%s\0' "$idx" "${run_list[$idx]}"
+  done | RUNNER_ROOT="$root_abs" RUNNER_RESULTS="$results_dir" \
+    xargs -0 -n 2 -P "$jobs" bash -c '
+      rc=0
+      bash "${RUNNER_ROOT}/$2" >"${RUNNER_RESULTS}/$1.log" 2>&1 </dev/null || rc=$?
+      printf "%s\n" "$rc" >"${RUNNER_RESULTS}/$1.rc"
+    ' _
   for ((idx = 0; idx < ${#run_list[@]}; idx++)); do
     classify "$idx"
   done
