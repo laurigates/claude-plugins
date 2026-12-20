@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.53.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.52.0...configure-plugin-v1.53.0) (2026-12-19)
+
+
+### Features
+
+* **configure-plugin:** track per-component check dates and project plugins in the drift probe ([#4107](https://github.com/laurigates/claude-plugins/issues/4107)) ([0e86299](https://github.com/laurigates/claude-plugins/commit/0e862993356e81f251a8a7dfb9798de784dde377))
+
 ## [1.52.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.51.1...configure-plugin-v1.52.0) (2026-12-16)
 
 

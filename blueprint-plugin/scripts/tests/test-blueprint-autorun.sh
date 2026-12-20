@@ -362,7 +362,8 @@ rm -rf "$stub_dir"
 # last_prd/last_prp take the max numeric suffix. Since the engine (#3550):
 # missing created -> omitted, never the clock; an existing entry keeps its
 # created when frontmatter has none; relates_to/github_issues are derived
-# from frontmatter, and the reverse index is rebuilt from the entries.
+# from frontmatter when the key is present and kept when it is absent (#4108),
+# and the reverse index is rebuilt from the entries.
 sb=$(make_sandbox)
 write_manifest "$sb" 1 true daily null
 mf="$sb/docs/blueprint/manifest.json"
@@ -389,11 +390,11 @@ printf -- '# ADR index\n\nTemplate:\n\n```markdown\n---\nid: ADR-NNNN\ntitle: "A
 out=$(bash "$AUTORUN" --project-dir "$sb")
 assert_contains "L: sweep registered the six id-bearing docs" "STATE=ran DOCS=6 CHANGED=true" "$out"
 expected='{
-  "github_issues": {},
+  "github_issues": {"7": ["PRD-0003"]},
   "last_prd": 10,
   "last_prp": 7,
   "documents": {
-    "PRD-0003": {"created": "2026-01-02", "relates_to": [], "github_issues": [],
+    "PRD-0003": {"created": "2026-01-02", "relates_to": ["ADR-0001"], "github_issues": [7],
                  "path": "docs/prds/0003-search.md", "status": "Accepted", "title": "Search"},
     "PRD-0010": {"created": "2026-02-03", "relates_to": [], "github_issues": [],
                  "path": "docs/prds/0010 spaced name.md", "status": "Draft", "title": "Ten from heading"},
@@ -902,6 +903,45 @@ reconcile "$sb2" >/dev/null
 cmp -s "$sb/docs/blueprint/manifest.json" "$sb2/docs/blueprint/manifest.json" \
     && ok "R10: run_sync_ids delegates to the engine" || notok "R10: sweep and engine differ"
 rm -rf "$sb" "$sb2"
+
+# R11: an absent relates-to:/github-issues: key keeps the stored list; a
+# present key, an explicit [] included, replaces it (#4108). Links written into
+# the manifest by sync-ids --link-issues, work-order or by hand were emptied
+# by every hook-driven reconcile, and the reverse index with them.
+sb=$(make_sandbox)
+write_manifest "$sb" 1 true on-change null
+mkdir -p "$sb/docs/prps"
+printf -- '---\nid: PRP-001\nstatus: Ready\ncreated: 2026-01-01\n---\n# Absent keys\n' > "$sb/docs/prps/001-absent.md"
+printf -- '---\nid: PRP-002\nstatus: Ready\ncreated: 2026-01-02\ngithub-issues: []\nrelates-to: []\n---\n# Explicit empty\n' > "$sb/docs/prps/002-empty.md"
+printf -- '---\nid: PRP-003\nstatus: Ready\ncreated: 2026-01-03\n---\n# New, no keys\n' > "$sb/docs/prps/003-new.md"
+set_registry "$sb" '{"last_prd": 0, "last_prp": 3, "github_issues": {"11": ["PRP-001"], "12": ["PRP-001"], "21": ["PRP-002"]},
+  "documents": {
+    "PRP-001": {"path": "docs/prps/001-absent.md", "title": "Absent keys", "status": "Ready", "created": "2026-01-01",
+                "relates_to": ["ADR-0001"], "github_issues": [11, 12]},
+    "PRP-002": {"path": "docs/prps/002-empty.md", "title": "Explicit empty", "status": "Ready", "created": "2026-01-02",
+                "relates_to": ["ADR-0002"], "github_issues": [21]}}}'
+out=$(reconcile "$sb" --check)
+assert_not_contains "R11: --check reports no update to the entry whose frontmatter omits the keys" "ACTION=update ID=PRP-001" "$out"
+reconcile "$sb" >/dev/null
+[ "$(reg_get "$sb" '.id_registry.documents["PRP-001"] | [.relates_to, .github_issues]')" = '[["ADR-0001"],[11,12]]' ] \
+    && ok "R11: absent frontmatter keys keep the stored relates_to and github_issues" \
+    || notok "R11: PRP-001 is $(reg_get "$sb" '.id_registry.documents["PRP-001"]')"
+[ "$(reg_get "$sb" '.id_registry.documents["PRP-002"] | [.relates_to, .github_issues]')" = '[[],[]]' ] \
+    && ok "R11: an explicit [] in frontmatter clears the stored lists" \
+    || notok "R11: PRP-002 is $(reg_get "$sb" '.id_registry.documents["PRP-002"]')"
+[ "$(reg_get "$sb" '.id_registry.documents["PRP-003"] | [.relates_to, .github_issues]')" = '[[],[]]' ] \
+    && ok "R11: a new entry without the keys gets empty lists" \
+    || notok "R11: PRP-003 is $(reg_get "$sb" '.id_registry.documents["PRP-003"]')"
+[ "$(reg_get "$sb" '.id_registry.github_issues')" = '{"11":["PRP-001"],"12":["PRP-001"]}' ] \
+    && ok "R11: the reverse index keeps the links of documents without the key" \
+    || notok "R11: reverse index is $(reg_get "$sb" '.id_registry.github_issues')"
+cp "$sb/docs/blueprint/manifest.json" "$sb/before.json"
+printf -- '---\nid: PRP-001\nstatus: Done\ncreated: 2026-01-01\n---\n# Absent keys\n' > "$sb/docs/prps/001-absent.md"
+reconcile "$sb" >/dev/null
+[ "$(reg_get "$sb" '.id_registry.documents["PRP-001"] | [.status, .github_issues]')" = '["Done",[11,12]]' ] \
+    && ok "R11: an unrelated frontmatter edit leaves the stored links alone" \
+    || notok "R11: after the edit PRP-001 is $(reg_get "$sb" '.id_registry.documents["PRP-001"]')"
+rm -rf "$sb"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

@@ -22,6 +22,7 @@ This plugin provides tools for analyzing and optimizing GitHub Actions costs and
 | `/finops:caches [repo\|org:name]` | Cache usage breakdown by prefix, branch, staleness |
 | `/finops:waste [repo]` | Identify waste patterns and suggest fixes |
 | `/finops:compare <org> [repos...]` | Compare metrics across multiple repositories |
+| `/finops:cost-optimize <owner> [--scope private]` | Portfolio cost-reduction pass: billing baseline, verified savings plan (bundled workflow harness) |
 
 ## Quick Start
 

@@ -8,7 +8,8 @@ With --sample-dir, also writes deterministic samples (every k-th item) for
 the judgment checklist: fallbacks.txt, tests.txt, functions.txt.
 
 Production code = source files outside tests/, vendor/, target/,
-node_modules/, and (Rust) everything after a file's first #[cfg(test)].
+node_modules/, bundler caches (.vite/, .next/, ...), and (Rust) everything
+after a file's first #[cfg(test)].
 """
 
 import argparse
@@ -32,7 +33,37 @@ SKIP_DIRS = {
     ".venv",
     "venv",
     "__pycache__",
+    # Bundler and framework caches: prebundled dependencies and build output.
+    ".vite",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".parcel-cache",
+    ".turbo",
+    ".angular",
 }
+
+LOCKFILES = {
+    "Cargo.lock",
+    "uv.lock",
+    "poetry.lock",
+    "package-lock.json",
+    "bun.lock",
+    "bun.lockb",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+}
+
+
+def has_lockfile(repo):
+    """True if any directory outside SKIP_DIRS holds a lockfile; monorepos nest them."""
+    for _, dirs, files in os.walk(repo):
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        if LOCKFILES.intersection(files):
+            return True
+    return False
+
+
 TEST_DIRS = {"tests", "test", "__tests__", "spec"}
 EXT = {"rust": (".rs",), "python": (".py",), "ts": (".ts", ".tsx", ".js", ".jsx")}
 
@@ -469,21 +500,7 @@ def main():
             )
         )
     )
-    out["LOCKFILE"] = int(
-        any(
-            os.path.exists(os.path.join(repo, f))
-            for f in (
-                "Cargo.lock",
-                "uv.lock",
-                "poetry.lock",
-                "package-lock.json",
-                "bun.lock",
-                "bun.lockb",
-                "pnpm-lock.yaml",
-                "yarn.lock",
-            )
-        )
-    )
+    out["LOCKFILE"] = int(has_lockfile(repo))
     git_metrics(repo, tuple(e for x in langs for e in EXT[x]), out)
     # Tracked AI-tool instruction files (git ls-files: an untracked local .claude/ is not evidence).
     tracked = set(git(repo, "ls-files").split("\n"))

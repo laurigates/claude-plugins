@@ -335,7 +335,10 @@ byte-identical, and one that registers a document changes only `id_registry`.
 The sweep and the write-time hook call one engine,
 `blueprint-autorun.sh --registry-reconcile` (ADR-0027 Q2/Q4, format 3.5.0). It
 derives each entry's path, status, title, `relates_to` and `github_issues` from
-frontmatter and keeps keys frontmatter does not carry (`implements`); takes
+frontmatter and keeps keys frontmatter does not carry (`implements`); keeps the
+stored `relates_to`/`github_issues` when the document has no `relates-to:` or
+`github-issues:` key, so links written only to the manifest survive, while a
+present key, an explicit `[]` included, replaces them (#4108); takes
 `created` from frontmatter or the existing entry, never the clock; prunes an
 entry whose path exists but whose frontmatter no longer carries its id, never
 one whose file has no frontmatter at all (an id kept as a `**ID:**` body line,
@@ -365,7 +368,7 @@ ask the agent to create a work order or execute a PRP directly.
 bash <plugin-root>/scripts/blueprint-autorun.sh --report
 
 # One \037-separated row per file: path, has_frontmatter, id, status, title,
-# created, relates_to, github_issues
+# created, relates_to, github_issues, has_relates_to, has_github_issues
 bash <plugin-root>/scripts/blueprint-autorun.sh --frontmatter-rows docs/adrs/*.md
 
 # Kill levels 1-2 locally regardless of manifest

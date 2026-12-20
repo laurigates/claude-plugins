@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-06-18
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Makefile with standard targets (help, test, build, clean, lint). Use when setting up a Makefile, auditing missing targets, or adding language-specific targets."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite
@@ -148,6 +148,8 @@ Update `.project-standards.yaml`:
 ```yaml
 components:
   makefile: "2025.1"
+checked:
+  makefile: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Print final report

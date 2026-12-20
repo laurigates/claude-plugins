@@ -1,0 +1,24 @@
+op = BOOTREPLY
+htype = 1
+flags = 0
+hlen = 6
+hops = 0
+xid = 0x1a2b3c4d
+secs = 0
+ciaddr = 192.0.2.115
+yiaddr = 192.0.2.115
+siaddr = 0.0.0.0
+giaddr = 0.0.0.0
+chaddr = 2:0:5e:aa:bb:cc
+sname =
+file =
+options:
+Options count is 8
+dhcp_message_type (uint8): ACK 0x5
+server_identifier (ip): 192.0.2.1
+lease_time (uint32): 0x15180
+subnet_mask (ip): 255.255.255.0
+router (ip_mult): {192.0.2.1}
+domain_name_server (ip_mult): {192.0.2.1}
+domain_name (string): home.example
+end (none):

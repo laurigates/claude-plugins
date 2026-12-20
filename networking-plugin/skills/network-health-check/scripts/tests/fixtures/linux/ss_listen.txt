@@ -1,0 +1,4 @@
+LISTEN 0      4096       127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=500,fd=14))
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=900,fd=3))
+LISTEN 0      128             [::]:22            [::]:*    users:(("sshd",pid=900,fd=4))
+LISTEN 0      511        127.0.0.1:6379       0.0.0.0:*    users:(("redis-server",pid=1200,fd=6))

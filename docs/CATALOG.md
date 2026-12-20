@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 518 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 520 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -66,7 +66,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [finops-plugin](../finops-plugin/) | 7 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
+| [finops-plugin](../finops-plugin/) | 8 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
 | [github-actions-plugin](../github-actions-plugin/) | 11 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
 
 ## Infrastructure
@@ -78,7 +78,7 @@
 | [container-plugin](../container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
 | [kubernetes-plugin](../kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
 | [migration-patterns-plugin](../migration-patterns-plugin/) | 7 | 0 | Safe database and system migration patterns - dual write, shadow mode, strangler fig |
-| [networking-plugin](../networking-plugin/) | 7 | 0 | Network diagnostics, reconnaissance, monitoring, and HTTP load testing |
+| [networking-plugin](../networking-plugin/) | 8 | 0 | Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check |
 | [terraform-plugin](../terraform-plugin/) | 6 | 1 | Terraform and Terraform Cloud - infrastructure as code |
 
 ## Documentation

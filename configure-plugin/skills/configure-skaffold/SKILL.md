@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-03
+modified: 2026-12-18
 reviewed: 2026-04-29
 description: "Skaffold for Kubernetes: port forwarding, dotenvx hooks, API version. Use when fixing 0.0.0.0 binding, adding secret generation hooks, or creating skaffold.yaml."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -125,6 +125,8 @@ Update `.project-standards.yaml`:
 ```yaml
 components:
   skaffold: "2025.1"
+checked:
+  skaffold: "[YYYY-MM-DD]"
 ```
 
 ## Agentic Optimizations

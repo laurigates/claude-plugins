@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2026-06-01
 description: "Package managers: uv (Python), bun (TypeScript). Use when setting up uv or bun, migrating from pip/npm/yarn/poetry/pipenv, or resolving lockfile conflicts."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(uv init *), Bash(uv add *), Bash(uv sync *), Bash(uv pip list --format json), Bash(uv --version), Bash(bun install *), Bash(bun add *), Bash(bun pm ls *), Bash(bun --version), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -189,6 +189,8 @@ components:
   python_package_manager: "uv"
   javascript_package_manager: "bun"
   lock_files_committed: true
+checked:
+  package_management: "[YYYY-MM-DD]"
 ```
 
 ### Step 8: Print final report

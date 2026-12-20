@@ -1,11 +1,11 @@
 ---
 created: 2026-01-01
-modified: 2026-04-25
+modified: 2026-12-17
 reviewed: 2026-04-25
 name: http-load-testing
 description: HTTP load testing with oha. Use when measuring latency percentiles, finding a server's breaking point, or validating SLA targets under coordinated-omission correction.
 user-invocable: false
-allowed-tools: Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(oha *), Bash(vegeta *), Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, Glob, TodoWrite
 ---
 
 # HTTP Load Testing
@@ -20,7 +20,7 @@ allowed-tools: Bash(hey *), Bash(ab *), Bash(wrk *), Bash(curl *), Read, Grep, G
 | Validate SLA targets under sustained load | Yes | |
 | Compare latency with/without coordinated omission | Yes | |
 | Troubleshoot why a single request is slow | | network-diagnostics (trippy, gping) |
-| Resolve a domain name or check DNS records | | dns-tools (dog, dig) |
+| Resolve a domain name or check DNS records | | dns-tools (doggo, dig) |
 | Scan for open ports on a host | | network-discovery (RustScan, nmap) |
 | See which process is consuming bandwidth | | network-monitoring (bandwhich) |
 | Map physical switch topology | | layer2-discovery (LLDP, ARP) |
@@ -38,7 +38,7 @@ Traditional load testers measure only the time from request send to response rec
 - **Without correction**: Measures only successful request latencies (looks good)
 - **With correction**: Accounts for requests that couldn't be sent on schedule (reveals true user experience)
 
-oha addresses this with `--latency-correction` (enabled by default).
+oha corrects for it with `--latency-correction`, which is off by default and takes effect only with a target rate (`-q`) or `--burst-delay`.
 
 ### Latency Percentiles
 
@@ -55,7 +55,7 @@ oha addresses this with `--latency-correction` (enabled by default).
 
 | Feature | oha | wrk | vegeta | hey |
 |---------|-----|-----|--------|-----|
-| Latency correction | Yes (default) | No | No | No |
+| Latency correction | Yes (`--latency-correction`) | No | No | No |
 | Real-time TUI | Yes | No | No | No |
 | HTTP/2 | Yes | No | Yes | Yes |
 | HTTP/3 (experimental) | Yes | No | No | No |
@@ -101,7 +101,7 @@ oha -m POST -H "Content-Type: application/json" -d '{"key":"value"}' https://api
 oha -H "Authorization: Bearer TOKEN" -H "X-Custom: value" https://api.example.com/protected
 
 # Request body from file
-oha -m POST -D @request.json https://api.example.com/data
+oha -m POST -D request.json https://api.example.com/data
 ```
 
 ### Connection Settings
@@ -113,8 +113,8 @@ oha --http-version 2 https://api.example.com/health
 # Disable keep-alive (new connection per request)
 oha --disable-keepalive https://api.example.com/health
 
-# Connection timeout
-oha --timeout 10s https://api.example.com/slow-endpoint
+# Per-request timeout, and connection timeout
+oha -t 10s --connect-timeout 5s https://api.example.com/slow-endpoint
 ```
 
 ### TUI and Output Control
@@ -123,11 +123,11 @@ oha --timeout 10s https://api.example.com/slow-endpoint
 # Disable TUI (for scripts/CI)
 oha --no-tui -n 1000 https://api.example.com/health
 
-# JSON output for parsing
-oha --no-tui -j -n 1000 https://api.example.com/health
+# JSON output for parsing (also: text, csv, quiet)
+oha --no-tui --output-format json -n 1000 https://api.example.com/health
 
-# Disable latency correction (compare with corrected)
-oha --no-tui --disable-latency-correction -n 1000 https://api.example.com/health
+# Latency correction (needs a target rate)
+oha --no-tui --latency-correction -q 100 -z 30s https://api.example.com/health
 ```
 
 ## Common Patterns
@@ -152,7 +152,7 @@ oha -z 5m -q 100 -c 50 https://api.example.com/endpoint
 # Gradually increase load
 for qps in 50 100 200 400 800; do
   echo "Testing at $qps RPS..."
-  oha --no-tui -j -z 30s -q $qps https://api.example.com/health | jq '.summary'
+  oha --no-tui --output-format json --latency-correction -z 30s -q $qps https://api.example.com/health | jq '.summary'
 done
 ```
 
@@ -161,10 +161,10 @@ done
 ```bash
 # Shows the coordinated omission effect
 echo "With correction:"
-oha --no-tui -z 30s -q 500 https://api.example.com/health
+oha --no-tui --latency-correction -z 30s -q 500 https://api.example.com/health
 
 echo "Without correction:"
-oha --no-tui --disable-latency-correction -z 30s -q 500 https://api.example.com/health
+oha --no-tui -z 30s -q 500 https://api.example.com/health
 ```
 
 ### POST Endpoint Load Test
@@ -191,17 +191,17 @@ The real-time TUI shows:
 ### JSON Output Fields
 
 ```bash
-oha --no-tui -j -n 1000 https://api.example.com/health | jq '.'
+oha --no-tui --output-format json -n 1000 https://api.example.com/health | jq '.'
 ```
 
 Key fields:
-- `.summary.successRate` - Percentage of 2xx responses
-- `.summary.total` - Total requests sent
-- `.summary.slowest` - Maximum latency
-- `.summary.fastest` - Minimum latency
-- `.summary.average` - Mean latency
-- `.latencyDistribution` - Percentile breakdown (p50, p90, p99, etc.)
+- `.summary.successRate` - Success ratio, 0.0-1.0 (not a percentage)
+- `.summary.total` - Elapsed run time in seconds
+- `.summary.requestsPerSec` - Achieved request rate
+- `.summary.slowest` / `.fastest` / `.average` - Latency in seconds
+- `.latencyPercentiles` - `p10` … `p50`, `p90`, `p95`, `p99`, `p99.9`, `p99.99` in seconds
 - `.statusCodeDistribution` - Count per HTTP status code
+- `.errorDistribution` - Count per error message
 
 ### What to Look For
 
@@ -270,11 +270,11 @@ hey -n 10000 -c 100 -q 50 https://api.example.com/health
 | Context | Command |
 |---------|---------|
 | Quick test | `oha --no-tui -n 100 -c 10 $URL` |
-| CI pipeline | `oha --no-tui -j -z 30s -q 100 $URL` |
-| JSON parsing | `oha --no-tui -j $URL \| jq '.summary'` |
-| Success rate | `oha --no-tui -j $URL \| jq '.summary.successRate'` |
-| Latency p99 | `oha --no-tui -j $URL \| jq '.latencyDistribution."99"'` |
-| Fail on errors | `oha --no-tui -j $URL \| jq -e '.summary.successRate > 99'` |
+| CI pipeline | `oha --no-tui --output-format json --latency-correction -z 30s -q 100 $URL` |
+| JSON parsing | `oha --no-tui --output-format json $URL \| jq '.summary'` |
+| Success rate | `oha --no-tui --output-format json $URL \| jq '.summary.successRate'` |
+| Latency p99 | `oha --no-tui --output-format json $URL \| jq '.latencyPercentiles.p99'` |
+| Fail on errors | `oha --no-tui --output-format json $URL \| jq -e '.summary.successRate > 0.99'` |
 
 ## Quick Reference
 
@@ -282,35 +282,35 @@ hey -n 10000 -c 100 -q 50 https://api.example.com/health
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-n, --number` | Total requests to send | 200 |
-| `-c, --connections` | Concurrent connections | 50 |
-| `-z, --duration` | Test duration (e.g., 30s, 5m) | - |
-| `-q, --query-per-second` | Target QPS rate limit | unlimited |
+| `-n` | Total requests to send | 200 |
+| `-c` | Concurrent connections | 50 |
+| `-z` | Test duration (e.g., 30s, 5m) | - |
+| `-q` | Target QPS rate limit | unlimited |
 
 ### Request Flags
 
 | Flag | Description |
 |------|-------------|
 | `-m, --method` | HTTP method (GET, POST, etc.) |
-| `-H, --header` | Add header (repeatable) |
-| `-d, --data` | Request body |
-| `-D, --data-file` | Request body from file |
+| `-H` | Add header (repeatable) |
+| `-d` | Request body |
+| `-D` | Request body from file (plain path) |
 
 ### Output Flags
 
 | Flag | Description |
 |------|-------------|
 | `--no-tui` | Disable real-time TUI |
-| `-j, --json` | JSON output (requires --no-tui) |
-| `--disable-latency-correction` | Disable coordinated omission fix |
+| `--output-format` | text (default), json, csv, quiet |
+| `--latency-correction` | Correct for coordinated omission (needs `-q` or `--burst-delay`) |
 
 ### Connection Flags
 
 | Flag | Description |
 |------|-------------|
-| `--http-version` | 1.0, 1.1, or 2 |
+| `--http-version` | 0.9, 1.0, 1.1, 2, or 3 |
 | `--disable-keepalive` | New connection per request |
-| `--timeout` | Request timeout |
+| `-t` | Per-request timeout (default: none) |
 | `--connect-timeout` | Connection timeout |
 
 ## Resources

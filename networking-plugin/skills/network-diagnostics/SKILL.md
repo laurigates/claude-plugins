@@ -1,11 +1,11 @@
 ---
 created: 2026-01-01
-modified: 2026-10-12
+modified: 2026-12-18
 reviewed: 2026-04-25
 name: network-diagnostics
 description: Network connectivity and latency diagnostics. Use when tracing routes, comparing ping latency across endpoints, or inspecting local socket/port usage.
 user-invocable: false
-allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(ping *), Bash(traceroute *), Bash(mtr *), Bash(ip *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(lsof *), Bash(ping *), Bash(traceroute *), Bash(mtr *), Bash(ip *), Read, Grep, Glob, TodoWrite
 ---
 
 # Network Diagnostics
@@ -21,7 +21,7 @@ allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(pi
 | Count established connections to a service | Yes (ss) | |
 | Inspect local socket states (TIME_WAIT, etc.) | Yes (ss) | |
 | Scan all open ports on a remote host | | network-discovery (RustScan, nmap) |
-| Look up DNS records or check propagation | | dns-tools (dog, dig) |
+| Look up DNS records or check propagation | | dns-tools (doggo, dig) |
 | Enumerate hosts on the local L2 segment | | layer2-discovery (ARP/LLDP) |
 | Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |
 | Benchmark HTTP endpoint throughput | | http-load-testing (oha) |
@@ -59,75 +59,85 @@ Rust-based network path analyzer combining traceroute and ping with a rich TUI.
 # Basic traceroute with TUI
 trip example.com
 
-# Specify protocol mode
-trip -m icmp example.com    # ICMP (default, needs root/caps)
-trip -m udp example.com     # UDP (no root needed)
-trip -m tcp example.com     # TCP
+# Choose the protocol (ICMP is the default)
+trip --icmp example.com
+trip --udp example.com
+trip --tcp example.com
+trip -p tcp example.com      # same as --tcp
 
-# TCP to specific port
-trip -m tcp -p 443 example.com
-trip -m tcp -p 80 example.com
+# TCP/UDP to a specific target port
+trip --tcp -P 443 example.com
+trip --tcp -P 80 example.com
+
+# Unprivileged mode (macOS only; every protocol)
+trip -u --tcp -P 443 example.com
 
 # Specify source interface
-trip -i en0 example.com
-trip -i eth0 example.com
+trip -I en0 example.com
+trip -I eth0 example.com
 
 # Enable ASN lookups in TUI
 trip --tui-as-mode asn example.com
 trip --tui-as-mode prefix example.com
 
-# Geo-location in TUI
-trip --tui-geoip-mode short example.com
-trip --tui-geoip-mode long example.com
+# Geo-location in TUI (needs a MaxMind/IPinfo mmdb file via -G)
+trip -G GeoLite2-City.mmdb --tui-geoip-mode short example.com
+trip -G GeoLite2-City.mmdb --tui-geoip-mode long example.com
 ```
 
 ### Non-Interactive Output
 
-```bash
-# JSON output for parsing
-trip example.com --mode json -c 10
+`-m`/`--mode` selects the output mode; `-C`/`--report-cycles` sets how many
+rounds a report mode runs before it prints.
 
-# Dot format (Graphviz)
-trip example.com --mode dot -c 10
+```bash
+# JSON output for parsing (per-hop loss_pct, avg, best, worst, stddev, jitter)
+trip -m json -C 10 example.com
+
+# Dot format (Graphviz); dot and flows need a UDP paris or dublin strategy, run as root
+trip --udp -R paris -m dot -C 10 example.com
 
 # CSV format
-trip example.com --mode csv -c 10
+trip -m csv -C 10 example.com
+
+# Markdown table
+trip -m markdown -C 10 example.com
 
 # Flows (path changes)
-trip example.com --mode flows -c 10
+trip --udp -R paris -m flows -C 10 example.com
 
-# Silent mode (summary only)
-trip example.com --mode silent -c 10
+# Silent mode (no tracing output)
+trip -m silent -C 10 example.com
 
 # Pretty print (no TUI)
-trip example.com --mode pretty -c 10
+trip -m pretty -C 10 example.com
 ```
 
 ### Advanced Options
 
 ```bash
-# Set packet count
-trip example.com -c 100
+# Run 100 report cycles
+trip -m pretty -C 100 example.com
 
 # Set max TTL (hops)
-trip example.com -t 30
+trip -t 30 example.com
 
-# Set packet size
-trip example.com -S 64
+# Set IP packet size in bytes (long form only)
+trip --packet-size 64 example.com
 
 # First TTL to start from
-trip example.com -f 5
+trip -f 5 example.com
 
-# Parallel probes per hop
-trip example.com -N 16
+# Maximum in-flight ICMP echo requests
+trip -U 16 example.com
 
 # Grace period after target reached
-trip example.com -g 100ms
+trip -g 100ms example.com
 ```
 
 ## gping - Graphical Ping
 
-Visual latency graphs with multi-host parallel ping support.
+Visual latency graphs with multi-host parallel ping support. gping draws a full-screen TUI and runs until `q`, `Esc` or Ctrl-C, so it is for a person at a terminal; an agent measuring latency runs `ping -c N` instead ([Agentic Optimizations](#agentic-optimizations)).
 
 ### Essential Commands
 
@@ -148,7 +158,7 @@ gping -i en0 example.com
 # Simple graphics (ASCII, for terminals without unicode)
 gping -s example.com
 
-# Set buffer size (number of pings to display)
+# Seconds of history shown in the graph (default 30)
 gping -b 100 example.com
 ```
 
@@ -160,20 +170,20 @@ gping --cmd "curl -s https://api.example.com/health"
 gping --cmd "dig example.com"
 gping --cmd "http https://api.example.com/status"
 
-# Compare multiple commands
-gping --cmd "curl -s localhost:3000" --cmd "curl -s localhost:8080"
+# Compare multiple commands: --cmd is a switch, given once; every positional is a command
+gping --cmd "curl -s localhost:3000" "curl -s localhost:8080"
 ```
 
 ### Customization
 
 ```bash
-# Set ping interval (seconds)
+# Set ping interval (seconds; default 0.2 for hosts, 0.5 for --cmd)
 gping -n 0.5 example.com
 
-# Watch specific timeout
-gping -w 2 example.com
+# TCP connect pings instead of ICMP
+gping --tcp --tcp-port 443 example.com
 
-# Clear screen before starting
+# Clear the graph from the terminal on exit
 gping --clear example.com
 ```
 
@@ -292,7 +302,7 @@ gping primary.example.com secondary.example.com backup.example.com
 gping 8.8.8.8 1.1.1.1 9.9.9.9
 
 # Compare API endpoints
-gping --cmd "curl -s api1.example.com" --cmd "curl -s api2.example.com"
+gping --cmd "curl -s api1.example.com" "curl -s api2.example.com"
 ```
 
 ### Port Availability Check
@@ -321,13 +331,16 @@ trip --tui-as-mode asn cdn.example.com
 
 | Context | Command |
 |---------|---------|
-| Quick latency check | `gping -b 10 HOST 2>&1 \| head -20` |
-| Path analysis (JSON) | `trip HOST --mode json -c 5` |
+| Quick latency check | `ping -c 5 HOST` |
+| Path analysis (JSON) | `trip -u -m json -C 5 HOST` |
 | Listening ports | `ss -tlnp` |
 | Connection count | `ss -tn state established \| wc -l` |
 | Port in use | `ss -tlnp 'sport = :PORT'` |
-| Multi-host compare | `gping HOST1 HOST2 HOST3 -b 5` |
-| TCP path check | `trip -m tcp -p 443 HOST --mode pretty -c 3` |
+| Latency summary only | `ping -c 10 -q HOST` |
+| TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |
+| Listening ports (macOS) | `lsof -nP -iTCP -sTCP:LISTEN` |
+
+The `trip` rows use `-u` (unprivileged mode), which only macOS supports. Without it, trippy exits with "privileges are required" when not run as root. On Linux, drop `-u` and run as root or with `CAP_NET_RAW`.
 
 ## Quick Reference
 
@@ -335,16 +348,21 @@ trip --tui-as-mode asn cdn.example.com
 
 | Flag | Long | Description |
 |------|------|-------------|
-| `-m` | `--mode` | Protocol: icmp, udp, tcp |
-| `-p` | `--port` | Target port (tcp/udp mode) |
-| `-i` | `--interface` | Source interface |
-| `-c` | `--count` | Number of probes |
+| `-m` | `--mode` | Output: tui, stream, pretty, markdown, csv, json, dot, flows, silent |
+| `-p` | `--protocol` | Protocol: icmp (default), udp, tcp |
+| | `--icmp` / `--udp` / `--tcp` | Protocol shorthands |
+| `-P` | `--target-port` | Target port (tcp/udp, default 80) |
+| `-u` | `--unprivileged` | Trace without root (macOS only) |
+| `-I` | `--interface` | Source interface |
+| `-C` | `--report-cycles` | Rounds to run in a report mode |
+| `-c` | `--config-file` | Config file |
 | `-t` | `--max-ttl` | Maximum TTL/hops |
 | `-f` | `--first-ttl` | Starting TTL |
-| `-S` | `--packet-size` | Packet size in bytes |
-| | `--tui-as-mode` | ASN display: asn, prefix |
-| | `--tui-geoip-mode` | Geo display: short, long |
-| | `--mode` | Output: tui, json, csv, dot, flows, silent, pretty |
+| | `--packet-size` | IP packet size in bytes |
+| `-U` | `--max-inflight` | Maximum in-flight ICMP echo requests |
+| `-R` | `--multipath-strategy` | UDP ECMP strategy: classic, paris, dublin (dot/flows need paris or dublin) |
+| | `--tui-as-mode` | ASN display: asn, prefix, country-code, registry, allocated, name |
+| `-G` | `--geoip-mmdb-file` | GeoIP database for `--tui-geoip-mode` |
 
 ### gping Flags
 
@@ -353,12 +371,12 @@ trip --tui-as-mode asn cdn.example.com
 | `-4` | | Force IPv4 |
 | `-6` | | Force IPv6 |
 | `-i` | `--interface` | Source interface |
-| `-s` | `--simple-graphics` | ASCII-only output |
-| `-b` | `--buffer` | Number of pings to display |
-| `-n` | `--interval` | Ping interval (seconds) |
-| `-w` | `--watch-interval` | Watch timeout |
-| | `--cmd` | Ping command execution time |
-| | `--clear` | Clear screen before starting |
+| `-s` | `--simple-graphics` | Dots instead of braille characters |
+| `-b` | `--buffer` | Seconds of history in the graph (default 30) |
+| `-n` | `--watch-interval` | Interval in seconds (default 0.2 for hosts, 0.5 for `--cmd`) |
+| | `--cmd` | Treat every positional as a command and graph its run time (give once) |
+| | `--tcp` / `--tcp-port` | TCP connect pings to a port (default 80) instead of ICMP |
+| | `--clear` | Clear the graph from the terminal on exit |
 
 ### ss Flags
 
@@ -408,9 +426,9 @@ ss --version  # Linux only
 
 ## Platform Notes
 
-- **trippy**: ICMP mode requires root or `CAP_NET_RAW` capability; UDP/TCP modes work without elevation
+- **trippy**: every protocol (ICMP, UDP, TCP) needs root or, on Linux, `CAP_NET_RAW`. On macOS, `-u`/`--unprivileged` traces without elevation; Linux has no unprivileged mode
 - **gping**: Works without elevation on all platforms
-- **ss**: Linux only; use `netstat -an` on macOS for similar functionality
+- **ss**: Linux only. On macOS, list listening TCP sockets with their processes using `lsof -nP -iTCP -sTCP:LISTEN`, or all sockets with `netstat -an`
 
 ## Resources
 

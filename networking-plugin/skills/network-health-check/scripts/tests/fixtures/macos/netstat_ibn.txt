@@ -1,0 +1,3 @@
+Name       Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll
+en0        1500  <Link#14>   02:00:5e:aa:bb:cc   200000     0  250000000   100000     0   40000000     0
+en0        1500  192.0.2       192.0.2.115         200000     -  250000000   100000     -   40000000     -

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.4.8...finops-plugin-v1.5.0) (2026-12-18)
+
+
+### Features
+
+* **finops-plugin:** add cost-optimize skill with a verified savings-plan workflow ([#4098](https://github.com/laurigates/claude-plugins/issues/4098)) ([1bd30f0](https://github.com/laurigates/claude-plugins/commit/1bd30f0544d38459952f3df1a4a3ab2d74258a05))
+
 ## [1.4.8](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.4.7...finops-plugin-v1.4.8) (2026-12-05)
 
 

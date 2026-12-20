@@ -1,0 +1,7 @@
+DHCP4.OPTION[1]:broadcast_address = 192.0.2.255
+DHCP4.OPTION[2]:dhcp_lease_time = 86400
+DHCP4.OPTION[3]:dhcp_server_identifier = 192.0.2.1
+DHCP4.OPTION[4]:domain_name_servers = 192.0.2.1
+DHCP4.OPTION[5]:ip_address = 192.0.2.115
+DHCP4.OPTION[6]:routers = 192.0.2.1
+DHCP4.OPTION[7]:subnet_mask = 255.255.255.0

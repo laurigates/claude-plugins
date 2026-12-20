@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Test frameworks: Vitest, Jest, pytest, cargo-nextest. Use when setting up test infrastructure, migrating to a modern framework, or validating coverage config."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(npm install *), Bash(npm uninstall *), Bash(uv add *), Bash(grep *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -156,6 +156,8 @@ components:
   tests_framework: "<vitest|jest|pytest|nextest>"
   tests_coverage_threshold: 80
   tests_ci_integrated: true
+checked:
+  tests: "[YYYY-MM-DD]"
 ```
 
 For detailed configuration templates, migration guides, CI/CD integration examples, and directory structure patterns, see [REFERENCE.md](REFERENCE.md).

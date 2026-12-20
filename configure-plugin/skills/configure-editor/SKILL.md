@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
+modified: 2026-12-18
 reviewed: 2025-12-16
 description: "Set up .editorconfig and .vscode/ workspace settings shared by the team. Use when adding format-on-save, recommended extensions, or debug launch configs."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(editorconfig-checker *), AskUserQuestion, TodoWrite
@@ -118,6 +118,8 @@ components:
   editor_config: true
   vscode_settings: true
   vscode_extensions: true
+checked:
+  editor: "[YYYY-MM-DD]"
 ```
 
 ### Step 7: Create documentation
