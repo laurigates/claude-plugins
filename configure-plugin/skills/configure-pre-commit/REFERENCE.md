@@ -54,7 +54,7 @@ repos:
         stages: [commit-msg]
 
   - repo: https://github.com/biomejs/pre-commit
-    rev: v2.6.10
+    rev: v2.6.11
     hooks:
       - id: biome-check
         additional_dependencies: ["@biomejs/biome@2.4.16"]
@@ -110,7 +110,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/norwoodj/helm-docs
-    rev: v1.15.1
+    rev: v1.16.1
     hooks:
       - id: helm-docs
         args:

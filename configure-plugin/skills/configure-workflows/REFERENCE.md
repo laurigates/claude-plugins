@@ -367,7 +367,7 @@ jobs:
 
       - name: Run Claude auto-fix analysis
         if: steps.dedup.outputs.skip != 'true'
-        uses: anthropics/claude-code-action@v1.0.296
+        uses: anthropics/claude-code-action@v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
