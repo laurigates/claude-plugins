@@ -58,7 +58,7 @@ before using an API name: several of these moved between major versions.
 | Bevy | The engine's screenshot API (the component/observer form in recent releases, `ScreenshotManager` in older ones) | Run gameplay input systems with a `run_if` on an overlay-closed state | A cargo feature (`dev_tools`) off in release profiles |
 | Custom engine (GL/Vulkan/Metal) | Read back the swapchain image after present of the frame to keep | Route input through a stack where the overlay layer swallows events | Compile-time flag in the build system |
 | Web (any framework) | `html2canvas`-style DOM render for DOM UIs; `canvas.toDataURL()` for canvas/WebGL (needs `preserveDrawingBuffer` or capture in the same frame); `getDisplayMedia` only when the user accepts the browser prompt | Overlay sets a flag that the app's keyboard handlers check; stop propagation on the overlay's inputs | Register the overlay only under the bundler's dev mode (`import.meta.env.DEV`, `process.env.NODE_ENV !== 'production'`) |
-| Web: writing the note | A browser cannot write to the repo. Add a dev-server-only endpoint that accepts the POST and writes the queue files (e.g. Vite `configureServer` middleware, a Next.js route guarded by `NODE_ENV`) | — | The endpoint exists only in the dev server, so a production build has no route |
+| Web: writing the note | A browser cannot write to the repo. Add a dev-server-only endpoint that accepts the POST and writes the queue files (e.g. Vite `configureServer` middleware, a Next.js route guarded by `NODE_ENV`). Bind it to localhost, generate filenames server-side, write only inside the queue directory, cap the body size and validate against the note schema: a dev server reachable on a LAN or tunnel otherwise accepts arbitrary file writes | — | The endpoint exists only in the dev server, so a production build has no route |
 | Electron | `webContents.capturePage()` | Overlay window or in-page overlay; same flag approach as web | `!app.isPackaged` |
 | Tauri / other webview shells | In-page canvas capture as for web, or an OS-level capture command from the backend | As for web | Debug build flag (`cfg!(debug_assertions)` in the Rust backend) |
 | Android | In-app: draw the root view into a `Bitmap` (or `PixelCopy` for surfaces). From the host: `adb exec-out screencap -p` | Debug drawer or shake gesture opens a dialog; the activity pauses gameplay | `BuildConfig.DEBUG` or a `debug` source set |
@@ -107,7 +107,8 @@ For each JSON note with status "new", oldest first:
 4. Run <test command>. If it fails, revert your change, set status to
    "failed" with the reason in result.reason, and move to the next note.
 5. Commit only the files the fix touched, with a message whose subject
-   summarises the fix and whose body quotes the note text and its id.
+   summarises the fix and whose body cites the note id. Quote the note text
+   only after checking it holds no secrets, tokens or personal data.
 6. Write result.commit and result.summary, set status to "done".
 
 Process one note at a time. Leave notes with any other status untouched.

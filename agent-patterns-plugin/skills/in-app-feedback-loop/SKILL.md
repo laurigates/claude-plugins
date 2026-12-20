@@ -74,8 +74,10 @@ These hold for every engine, framework and platform:
    `status` (`new` → `processing` → `done` / `failed`); the processor claims
    by status, so no note is handled twice and a crash leaves a visible
    `processing` entry, not a silent loss.
-8. **One commit per note, note text in the message.** Any single fix reverts
-   alone. The processor writes its summary back into the note.
+8. **One commit per note, citing the note.** Any single fix reverts alone.
+   The message cites the note id; it quotes the note text only after a check
+   for secrets and personal data, because commit history outlives the queue.
+   The processor writes its summary back into the note.
 9. **Headless processors get a tool allowlist.** A watcher that runs
    `claude -p` per note passes `--allowedTools` scoped to edit, read and the
    project's test command — never an open permission mode.
