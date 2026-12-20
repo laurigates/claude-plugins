@@ -76,7 +76,9 @@ def walk(root: str) -> set[str]:
 
 
 def strip_comments(text: str) -> str:
-    return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+    return "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("#")
+    )
 
 
 class Index:
@@ -163,7 +165,7 @@ def discover(root: str) -> list[str]:
         text=True,
         check=True,
     )
-    return [l.removeprefix("./") for l in res.stdout.split()]
+    return [p.removeprefix("./") for p in res.stdout.split()]
 
 
 def select(
@@ -229,7 +231,9 @@ def main() -> int:
     else:
         with open(a.changed) as fh:
             lines = fh.read().splitlines()
-    changed = sorted({l.strip().removeprefix("./") for l in lines if l.strip()})
+    changed = sorted(
+        {line.strip().removeprefix("./") for line in lines if line.strip()}
+    )
     root = os.path.abspath(a.root)
     mode, reason, picked, reasons = select(root, changed, a.why)
     print("=== SELECT SKILL TESTS ===")
