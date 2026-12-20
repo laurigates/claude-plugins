@@ -4,7 +4,7 @@ description: Configure per-project plugin settings via .claude/plugin-name.local
 user-invocable: false
 allowed-tools: Bash(chmod *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-03-06
-modified: 2026-11-14
+modified: 2026-12-20
 compatibility: claude-code
 reviewed: 2026-03-06
 ---
@@ -14,6 +14,14 @@ reviewed: 2026-03-06
 Per-project plugin configuration using `.claude/plugin-name.local.md` files with YAML frontmatter for structured settings and markdown body for additional context.
 
 Reach for a different mechanism when the settings are **global** (`~/.claude/settings.json`) or **purely structured** with no prose/prompt content (a plain `.json` file). The `.local.md` form earns its keep when config must carry prompts or instructions alongside structured fields.
+
+## When to Use This Skill
+
+| Use this skill when... | Use something else instead when... |
+|---|---|
+| A plugin needs per-project settings that carry prompts or instructions beside structured fields | The setting is global: `~/.claude/settings.json` (`health-plugin:settings-configuration`) |
+| A hook or agent must read project-local state or an enable flag | The config is purely structured with no prose: a plain `.json` file |
+| Building a plugin whose behaviour users toggle per repo | Configuring MCP servers: `agent-patterns-plugin:mcp-management` |
 
 ## File Structure
 

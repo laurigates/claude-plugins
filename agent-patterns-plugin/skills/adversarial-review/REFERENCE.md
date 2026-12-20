@@ -86,6 +86,32 @@ It moves findings in both directions, and both are wins:
 - `agent-patterns-plugin:tool-result-traps` — control-test the negatives the
   audit rests on
 
+## Anti-patterns
+
+| Mistake | Correct approach |
+|---|---|
+| Running it as a first pass | It's a second pass — a normal review runs first (Step 1) |
+| Using it on low-stakes / reversible work | Skip it; the precondition gate exists to say no |
+| Acting on every objection the reviewer raises | Triage first (Step 4); the inverted objective guarantees noise |
+| Using a weak model "to be tougher" | Opus — subtle faults are a reasoning task (inverse of cold-read-gate) |
+| Restating each lens's checklist inline | Delegate to the owning skill; this is a posture, not a checklist |
+| Looping until the reviewer goes silent | One revise round; persistent faults = structural problem |
+
+
+## Workflow harnesses: adapting and finalising
+
+**Adapt freely:** lens prompts and their skills, `context`, `decided`, `measured`,
+`verifyCap` (≤ 6), `controlSample` (≤ 2), the verifier run hint and isolation, the
+spec sections. A find-verify lens may be an external model (`finder: { pal: '<model>' }`).
+
+Never `Workflow({resumeFromRunId})` to retry a few failed worktree agents — a resume
+re-runs agents that already succeeded and opens duplicate PRs (#1868). Re-dispatch the
+failed units fresh and sequentially after checking
+`gh pr list --head <branch> --state all --json number,state`.
+
+Push, PR creation, and GitHub mutations happen **only** in the single sequential
+finalise stage, never inside a fanned-out agent. These templates have no such stage.
+
 ## Workflow harnesses: what to preserve
 
 The SKILL.md framing section names the two templates; these are the clauses an
