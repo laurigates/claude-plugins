@@ -320,7 +320,10 @@ reset_repo
 echo "function f() { /* TODO: should be ignored */ }" > "$TMPDIR/app.js"
 git -C "$TMPDIR" add app.js
 override_exit=0
-override_output=$(printf '{"cwd":"%s"}' "$TMPDIR" | CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1 bash "$HOOK" 2>/dev/null) || override_exit=$?
+# Here-string, not a pipe: with the opt-out set the hook exits before reading
+# stdin, so a piped printf can hit EPIPE and pipefail reports 141. Parallel
+# runs make that likely (same race as test-branch-protection.sh).
+override_output=$(CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1 bash "$HOOK" 2>/dev/null <<<"{\"cwd\":\"$TMPDIR\"}") || override_exit=$?
 assert_exit       "CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1 exits 0" 0 "$override_exit"
 assert_not_contains "CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1 emits no decision" '"decision"' "$override_output"
 
