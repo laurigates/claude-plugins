@@ -54,8 +54,12 @@ CORPUS_RE = re.compile(
     r"|find \. "
     r"|run-skill-script-tests\.sh[^\n]*--list|git ls-files"
 )
+# `$(dirname "$0")/x`, `$SCRIPT_DIR/x`, `${scripts_dir}/x`, `$HERE/x`: a path
+# relative to a directory variable. Where that variable points is not parsed
+# (`SCRIPT_DIR=$(cd "$(dirname "$0")/.." && pwd)` points one level up), so the
+# tail is resolved against the file's directory and then each ancestor.
 REL_RE = re.compile(
-    r"(?:\$\(dirname[^)]*\)|\$\{?(?:SCRIPT_DIR|HERE|DIR|TEST_DIR|TESTS_DIR|script_dir|here)\}?)"
+    r"(?:\$\(dirname[^)]*\)|\$\{?(?:[A-Za-z_]*(?:DIR|dir)[A-Za-z_]*|HERE|here)\}?)"
     r"((?:/\.\.)*)/([A-Za-z0-9_.@/-]+)"
 )
 
@@ -82,9 +86,11 @@ def strip_comments(text: str) -> str:
 
 
 class Index:
-    def __init__(self, root: str):
+    def __init__(self, root: str, changed: list[str] | tuple[str, ...] = ()):
         self.root = root
-        self.files = walk(root)
+        # Changed paths count as existing: a PR that deletes or renames a file
+        # must still select the tests that name its old path.
+        self.files = walk(root) | set(changed)
         self.dirs = {os.path.dirname(f) for f in self.files}
         for d in list(self.dirs):
             while d:
@@ -126,9 +132,18 @@ class Index:
                 out.add(p)
         base = os.path.dirname(f)
         for ups, tail in REL_RE.findall(body):
-            p = os.path.normpath(os.path.join(base, *([".."] * ups.count("..")), tail))
-            if self.exists(p):
-                out.add(p)
+            start = os.path.normpath(os.path.join(base, *([".."] * ups.count(".."))))
+            d = "" if start == "." else start
+            while True:
+                p = os.path.normpath(os.path.join(d, tail))
+                if p in (".", "..") or ("/" not in p and p in self.dirs):
+                    break  # a bare top-level directory: a prefix, as above
+                if self.exists(p):
+                    out.add(p)
+                    break
+                if not d:
+                    break
+                d = os.path.dirname(d)
         self._refs[f] = out
         return out
 
@@ -179,7 +194,7 @@ def select(
         return "all", "changed " + forced[0], tests, []
     if len(changed) > MAX_CHANGED:
         return "all", f"more than {MAX_CHANGED} changed files", tests, []
-    idx = Index(root)
+    idx = Index(root, changed)
     touched_plugins = {p for p in map(plugin_of, changed) if p}
     picked: list[str] = []
     reasons: list[str] = []

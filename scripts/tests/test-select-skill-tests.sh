@@ -52,6 +52,11 @@ plant scripts/tests/test-check-all.sh 'bash "$REPO_ROOT/scripts/check-all.sh"'
 plant docs/map.md '# map'
 plant scripts/tests/test-map.sh 'grep -q map "$REPO_ROOT/docs/map.md"'
 plant README.md 'readme'
+# A guard reached through a directory variable that points one level up.
+plant scripts/guard-up.sh 'echo up'
+plant scripts/tests/test-up.sh 'SCRIPTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"' 'bash "$SCRIPTS_DIR/guard-up.sh"'
+# A guard whose script the PR deletes (absent from the tree).
+plant scripts/tests/test-gone.sh 'bash "$REPO_ROOT/scripts/gone.sh"'
 # A test that only names the docs/ directory as a path prefix.
 plant docs/other.md '# other'
 plant scripts/tests/test-prefix.sh 'DOCS="$REPO_ROOT/docs"; echo "$DOCS/generated.md"'
@@ -94,13 +99,24 @@ check "case 6: self rule" "yes" "$(has scripts/tests/test-map.sh "$out")"
 out="$(: | python3 "$SELECTOR" --root "$ROOT" --changed -)"
 check "case 7: empty diff is MODE=none" "none" "$(mode "$out")"
 check "case 7: STATUS line" "STATUS=OK" "$(grep -m1 '^STATUS=' <<<"$out")"
-check "case 7: discovery counted the fixture's tests" "DISCOVERED=5" "$(grep -m1 '^DISCOVERED=' <<<"$out")"
+check "case 7: discovery counted the fixture's tests" "DISCOVERED=7" "$(grep -m1 '^DISCOVERED=' <<<"$out")"
 
 # CASE 8: naming a bare top-level directory is a path prefix, not a dependency
 # on every file under it; the guard naming docs/map.md is the control.
 out="$(select_for docs/other.md docs/map.md)"
 check "case 8: bare docs/ prefix does not select" "no" "$(has scripts/tests/test-prefix.sh "$out")"
 check "case 8: control: docs/map.md guard selected" "yes" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 9: `$SCRIPTS_DIR` set to the test's parent: the tail resolves against
+# an ancestor when the test's own directory has no such file.
+out="$(select_for scripts/guard-up.sh)"
+check "case 9: directory variable one level up selects the guard's test" "yes" "$(has scripts/tests/test-up.sh "$out")"
+check "case 9: control: unrelated guard test not selected" "no" "$(has scripts/tests/test-map.sh "$out")"
+
+# CASE 10: a deleted file still selects the tests that name it.
+out="$(select_for scripts/gone.sh)"
+check "case 10: deleted dependency selects its test" "yes" "$(has scripts/tests/test-gone.sh "$out")"
+check "case 10: control: unrelated test not selected" "no" "$(has scripts/tests/test-up.sh "$out")"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"
