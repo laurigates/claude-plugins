@@ -97,7 +97,11 @@ run_hook() {
       # shellcheck disable=SC2163
       export "$assign"
     done
-    printf '%s' "$input" | bash "$HOOK"
+    # Here-string, not `printf | bash`: on the escape-hatch path the hook exits
+    # without reading stdin, and if it exits before printf writes, printf gets
+    # EPIPE and `set -euo pipefail` aborts the suite. Rare serially; it showed
+    # up once the runner started tests in parallel (--jobs).
+    bash "$HOOK" <<<"$input"
   )
 }
 
