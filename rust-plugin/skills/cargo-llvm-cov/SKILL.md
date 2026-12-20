@@ -192,7 +192,7 @@ jobs:
         run: rustup component add llvm-tools-preview
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2.90.19
+        uses: taiki-e/install-action@v2.91.3
         with:
           tool: cargo-llvm-cov
 
