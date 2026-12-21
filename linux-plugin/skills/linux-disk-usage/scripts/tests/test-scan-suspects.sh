@@ -162,6 +162,12 @@ cat_cmd() { awk -F'\t' -v id="$1" '$2==id{print $6}' "$catalog"; }
 [ "$(cat_cmd pre-commit-cache)" = "pre-commit gc" ] || fail "pre-commit-cache should use gc, got '$(cat_cmd pre-commit-cache)'"
 [ "$(cat_cmd bun-store)" = "bun pm cache rm -g" ] || fail "bun-store should use -g, got '$(cat_cmd bun-store)'"
 pass "hf-cache / pre-commit-cache / bun-store commands stay scoped"
+# asdf's Go module caches are read-only: a bare rm -rf fails with Permission denied
+case "$(cat_cmd asdf-installs)" in
+  "chmod -R u+w {dir} && rm -rf {dir}") ;;
+  *) fail "asdf-installs must chmod before rm (read-only Go module cache), got '$(cat_cmd asdf-installs)'" ;;
+esac
+pass "asdf-installs makes the read-only Go module cache writable before deleting"
 
 # Commands measured to be incomplete in their plain form keep the full form
 [ "$(cat_cmd brew-cache)" = "brew cleanup --prune=all -s" ] || fail "brew-cache needs --prune=all (plain -s leaves downloads/), got '$(cat_cmd brew-cache)'"

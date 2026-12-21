@@ -35,6 +35,16 @@ path	swapfile	/swapfile	-	decision	swapon --show	recreate with fallocate + mkswa
 path	flatpak-user	.local/share/flatpak	-	decision	flatpak uninstall --unused	runtimes reinstall with the apps that need them	-
 path	steam-library	.steam/debian-installation/steamapps	-	userdata	(review)	games re-download from Steam	move the library to a bigger drive in Steam settings rather than deleting
 path	trash	.local/share/Trash	-	userdata	rm -rf {dir}/*	permanent	confirm before emptying
+path	asdf-installs	.asdf/installs	-	decision	chmod -R u+w {dir} && rm -rf {dir}	reinstall with asdf install	only when another manager (mise) replaced asdf and no .asdf/shims dir is on PATH; Go module caches inside are read-only, so a plain rm -rf fails with Permission denied
+path	espressif-tools	.espressif/tools	-	decision	python <idf>/tools/idf_tools.py uninstall --dry-run	reinstalled by the IDF install script	uninstall considers one IDF checkout; with several, delete only versions absent from every checkout's tools/tools.json (status recommended)
+path	espressif-dist	.espressif/dist	-	safe	rm -rf {dir}	re-downloaded by the IDF install script	downloaded toolchain archives
+path	espressif-python-env	.espressif/python_env	-	decision	(review)	recreated by the IDF install script	one env per IDF and Python version; remove the ones no IDF checkout still uses
+path	prek-cache	.cache/prek	-	safe	rm -rf {dir}	rebuilt on next hook run	-
+path	gh-cache	.cache/gh	-	safe	rm -rf {dir}	re-fetched by gh	-
+path	esphome-cache	.cache/esphome	-	safe	rm -rf {dir}	rebuilt on next esphome compile	-
+path	opengrep-cache	.cache/opengrep	-	safe	rm -rf {dir}	re-downloaded on next scan	-
+path	arduino-staging	.arduino15/staging	-	safe	rm -rf {dir}	re-downloaded on next core install	downloaded board-package archives
+path	arduino-packages	.arduino15/packages	-	decision	arduino-cli core list	reinstalled with arduino-cli core install	board toolchains; remove cores no project builds for
 dir	claude-worktrees	.claude/worktrees	.git	decision	git -C {parent} worktree list	re-created per task by git worktree add	Claude Code agent worktrees; remove only merged-branch ones with git worktree remove <path>, never --force (discards uncommitted work)
 dir	actions-runner-work	_work	.runner	decision	systemctl list-units 'actions.runner.*'	recreated per job	self-hosted GitHub Actions runner workspace; clear only while no job runs; also delete externals.<old-version> dirs the runner leaves beside the current one after auto-update
 dir	go-build-tmp	go-build[0-9]*	-	safe	rm -rf {dir}	temp dirs from interrupted go builds	only ones older than an hour; a running build owns the newest

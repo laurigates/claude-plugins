@@ -4,7 +4,7 @@ description: Linux disk-usage forensics and space recovery. Use when a Linux dis
 user-invocable: false
 allowed-tools: Bash(df *), Bash(lsblk *), Bash(findmnt *), Bash(swapon --show), Bash(mise exec aqua:bootandy/dust@latest -- dust *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(journalctl --disk-usage), Bash(brew cleanup *), Bash(npm cache clean *), Bash(uv cache clean *), Bash(mise prune *), Bash(go clean *), Bash(cargo clean *), Bash(rsync *), Bash(sha256sum *), Read, Grep, Glob, TodoWrite
 created: 2026-10-30
-modified: 2026-11-14
+modified: 2026-12-21
 reviewed: 2026-10-30
 ---
 
@@ -58,7 +58,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --home-dir "$HOME" --root "$
 bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 ```
 
-Output: `SUSPECT id=… tier=… size_kb=… cmd="…"`, a ranked table, `TIER_*_KB=` totals, and `UNKNOWN` lines for big uncatalogued dirs. Rows with absolute targets (`/swapfile`, `/var/log/journal`, the linuxbrew Cellar) read the real host whatever `--home-dir` says. A recurring `UNKNOWN` becomes a catalog row, written as a pattern; this repo is public. The scanner is a copy of the macOS one with a different catalog, so a scanner fix lands in both.
+Output: `SUSPECT id=… tier=… size_kb=… cmd="…"`, a ranked table, `TIER_*_KB=` totals, and `UNKNOWN` lines for big uncatalogued dirs. A directory holding a `CACHEDIR.TAG` with the spec signature is reported as `id=cachedir-tag tier=safe` even without a catalog row. Rows with absolute targets (`/swapfile`, `/var/log/journal`, the linuxbrew Cellar) read the real host whatever `--home-dir` says. A recurring `UNKNOWN` becomes a catalog row, written as a pattern; this repo is public. The scanner is a copy of the macOS one with a different catalog, so a scanner fix lands in both.
 
 ## Step 2: Clean by tier
 
