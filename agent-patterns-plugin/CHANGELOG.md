@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.64.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.63.0...agent-patterns-plugin-v2.64.0) (2026-12-21)
+
+
+### Features
+
+* **agent-patterns-plugin:** add in-app-feedback-loop skill ([#4104](https://github.com/laurigates/claude-plugins/issues/4104)) ([ad83d2a](https://github.com/laurigates/claude-plugins/commit/ad83d2a124d4bcd1baa96d01291c2e6552e2abe3))
+
 ## [2.63.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.62.2...agent-patterns-plugin-v2.63.0) (2026-12-20)
 
 
