@@ -84,7 +84,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --home-dir "$HOME" --root "$
 bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 ```
 
-Besides the catalog, the scan reports any directory holding a `CACHEDIR.TAG` with the [spec signature](https://bford.info/cachedir/) as `id=cachedir-tag tier=safe`: cargo `target/` folders kept outside a repo, and other build-tool caches no catalog row names.
+Besides the catalog, the scan reports any directory holding a `CACHEDIR.TAG` with the [spec signature](https://bford.info/cachedir/) as `id=cachedir-tag`: cargo `target/` folders kept outside a repo, and other build-tool caches no catalog row names. It is `tier=safe`, except a tagged folder that is the home folder or a scan root, or sits directly under one, which is `tier=decision`: its removal would take a whole top-level tree.
 
 Output follows the structured `SUSPECT id=… tier=… size_kb=… cmd="…"` convention, plus a ranked human table and per-tier totals (`TIER_SAFE_KB=…`, `RECLAIMABLE_SAFE=…`). Work the tiers exactly as Step 4 — exhaust `safe` before `decision`, never blind-delete `userdata`.
 
@@ -139,10 +139,11 @@ Work top-down — exhaust the safe tier before touching anything that needs a de
 | **Safe / regenerable** | Homebrew downloads | `brew cleanup -s` | Rebuilds on next install |
 | | Go module cache | `go clean -modcache` | Re-downloads on next build |
 | | pip cache | `pip cache purge` | |
-| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — find the holders with `pgrep -fl uvx` and read [troubleshooting](references/troubleshooting.md) before `--force` |
-| | Old toolchains (asdf after a move to mise, superseded ESP-IDF and Arduino cores) | catalog rows `asdf-installs`, `espressif-*`, `arduino-*` | Check nothing still uses a version first; recipes in [troubleshooting](references/troubleshooting.md) |
+| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — find the holders with `pgrep -fl 'uvx|uv (tool )?run'` and read [troubleshooting](references/troubleshooting.md) before `--force` |
+| | Downloaded toolchain archives and compile caches | catalog rows `espressif-dist`, `arduino-staging`, `arduino-cache` | Re-downloaded or rebuilt on next install or compile |
 | | Playwright / Yarn / node-gyp caches | `rm -rf ~/Library/Caches/{ms-playwright,Yarn,node-gyp}` | Regenerable |
 | **Needs a decision** | Docker images + build cache | `docker system prune -a -f` | OrbStack auto-shrinks host image after |
+| | Old toolchains (asdf after a move to mise, superseded ESP-IDF tools and Python envs, Arduino cores) | catalog rows `asdf-installs`, `espressif-tools`, `espressif-python-env`, `arduino-packages` | Check nothing still uses a version first; recipes in [troubleshooting](references/troubleshooting.md) |
 | | Local Time Machine snapshots | `sudo tmutil thinlocalsnapshots /` | Loses local restore points |
 | **User data** | Named Docker volumes | confirm each | Live project databases — never blind-prune |
 | | Anything in `~/Documents`, `~/Downloads` | user confirms | Irreplaceable |

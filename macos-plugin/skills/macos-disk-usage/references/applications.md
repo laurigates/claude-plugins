@@ -29,4 +29,4 @@ Installed games live in Steam's `steamapps/common/<Game>` folder under Applicati
 grep -h '"name"\|LastPlayed' ~/Library/Application\ Support/Steam/steamapps/appmanifest_*.acf
 ```
 
-To remove a game, quit Steam first (`pgrep -x steam_osx` prints nothing), then delete both `steamapps/common/<Game>` and its `appmanifest_<id>.acf`. Steam then lists the game as not installed. With Steam running it may rewrite the manifest, so use Steam's own Uninstall instead.
+To remove a game, quit Steam first (`pgrep -x steam_osx` prints nothing), then delete both `steamapps/common/<Game>` and its `appmanifest_<id>.acf`. Steam then lists the game as not installed. Before deleting, check the game folder for saves: most games keep them under `~/Library/Application Support` or in Steam Cloud, but some write them inside `common/<Game>`, and those go with the folder. Ask the user when unsure. With Steam running it may rewrite the manifest, so use Steam's own Uninstall instead.

@@ -191,16 +191,29 @@ for root in "${roots[@]}"; do
   while IFS= read -r tag; do
     [ -n "$tag" ] || continue
     d=${tag%/CACHEDIR.TAG}
-    IFS= read -r first_line < "$tag" 2>/dev/null || first_line=""
+    # A tag file without a trailing newline still has its first line read:
+    # `read` returns non-zero at EOF but has already filled the variable.
+    first_line=""
+    IFS= read -r first_line < "$tag" 2>/dev/null || true
     [ "${first_line:0:${#cachedir_sig}}" = "$cachedir_sig" ] || continue
     is_covered "$d" && continue
     size=$(du -skx "$d" 2>/dev/null | awk 'NR==1{print $1}')
     [ -n "${size:-}" ] || continue
-    echo "SUSPECT id=cachedir-tag tier=safe size_kb=$size path=$d cmd=\"rm -rf $d\""
-    record "$size" "safe" "cachedir-tag" "$d"
+    # A tag at the home dir or a scan root, or one level under either, would
+    # have the cleanup take a whole top-level tree: make that a decision.
+    tag_tier=safe
+    for top in "$home_dir" "${roots[@]}"; do
+      if [ "$d" = "$top" ] || [ "${d%/*}" = "$top" ]; then tag_tier=decision; break; fi
+    done
+    printf -v qd '%q' "$d"
+    echo "SUSPECT id=cachedir-tag tier=$tag_tier size_kb=$size path=$d cmd=\"rm -rf -- $qd\""
+    record "$size" "$tag_tier" "cachedir-tag" "$d"
   # Shallowest first, so a tagged parent is recorded before a tagged child
   # (the child is then covered) and never the other way round.
-  done < <(find "$root" -type f -name CACHEDIR.TAG -print 2>/dev/null \
+  # -xdev keeps to one filesystem, like du -x; .git and node_modules never
+  # hold a cache tag worth reporting and are the slowest trees to walk.
+  done < <(find "$root" -xdev \( -name .git -o -name node_modules \) -prune \
+             -o -type f -name CACHEDIR.TAG -print 2>/dev/null \
              | awk -F/ '{print NF "\t" $0}' | sort -n -s | cut -f2-)
 done
 

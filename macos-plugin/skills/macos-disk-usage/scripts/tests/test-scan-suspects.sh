@@ -58,6 +58,15 @@ printf '%s\n' "$cachedir_sig" > "$fx/.cache/toolx-target/debug/CACHEDIR.TAG"
 printf '%s\n' "$cachedir_sig" > "$fx/.cache/uv/CACHEDIR.TAG"
 mkfile "$fx/.cache/fake/obj"                 700
 printf 'not a cache tag\n' > "$fx/.cache/fake/CACHEDIR.TAG"
+# a tag file with no trailing newline is still a tag
+mkfile "$fx/.cache/nonl/obj"                 50
+printf '%s' "$cachedir_sig" > "$fx/.cache/nonl/CACHEDIR.TAG"
+# a path with a space and a shell metacharacter: cmd must quote it
+mkfile "$fx/repos/my cache;x/obj"           50
+printf '%s\n' "$cachedir_sig" > "$fx/repos/my cache;x/CACHEDIR.TAG"
+# a tagged dir directly under the home/root: deleting it is a decision
+mkfile "$fx/toptagged/obj"                  50
+printf '%s\n' "$cachedir_sig" > "$fx/toptagged/CACHEDIR.TAG"
 mkfile "$fx/.ollama/models/blob"            2000   # fixed path, tier=decision
 # rust project: target/ beside Cargo.toml -> matched (mkfile creates proj/ first)
 mkfile "$fx/repos/proj/target/artifact"     8000   # dir rust-target, biggest
@@ -149,6 +158,15 @@ grep -q 'path=[^ ]*/\.cache/uv ' <<<"$tag_lines" \
 grep -q 'path=[^ ]*/\.cache/fake ' <<<"$tag_lines" \
   && fail "CACHEDIR.TAG without the spec signature was trusted"
 pass "CACHEDIR.TAG dirs reported once, signature checked, catalog rows win"
+grep -q 'tier=safe .*path=[^ ]*/\.cache/nonl ' <<<"$tag_lines" \
+  || fail "CACHEDIR.TAG without a trailing newline was not detected"
+grep -qF 'repos/my\ cache\;x"' <<<"$tag_lines" \
+  || fail "cachedir-tag cmd does not shell-quote the path: $(grep -F 'my cache' <<<"$tag_lines")"
+grep -qF 'cmd="rm -rf -- ' <<<"$tag_lines" \
+  || fail "cachedir-tag cmd must end option parsing with --"
+grep -q 'tier=decision .*path=[^ ]*/toptagged ' <<<"$tag_lines" \
+  || fail "tagged dir directly under the scan root must be tier=decision"
+pass "cachedir-tag reads unterminated tags, quotes cmd, top-level is a decision"
 
 # --- --help and unknown arguments -----------------------------------------
 out_help="$(bash "$scan" --help --home-dir "$fx" 2>&1)"
