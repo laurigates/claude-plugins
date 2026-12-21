@@ -4,7 +4,7 @@ description: Audit a CLAUDE.local.md — verify each claim live, fix drifted env
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(ssh *), Bash(gh api *), Bash(gh workflow *), Bash(git log *), Bash(git status *), Bash(git stash list *), Bash(ls *), Bash(wc *), TodoWrite
 model: opus
 created: 2026-08-13
-modified: 2026-11-13
+modified: 2026-12-20
 reviewed: 2026-08-13
 ---
 
@@ -126,7 +126,9 @@ file from the surviving claims, and give it:
   appended;
 - a pointer to where findings actually live (`docs/adrs/`, `docs/roadmap.md`);
 - a **"verified &lt;date&gt;"** line, so the next reader knows the age of what they
-  are trusting.
+  are trusting;
+- each claim's evidence link from step 2 (see
+  [Writing discipline](#writing-discipline-this-is-what-prevents-the-next-audit)).
 
 ### 6. Report the verdict table
 
@@ -142,6 +144,18 @@ the issue — and the local file gets **at most a pointer**.
 
 Before appending anything to a machine-local notes file, ask the keep test: *is
 this about the machine, or about the project?* Only the first kind belongs.
+
+Every line that passes carries its evidence link: the probe command that
+confirms it, plus the commit, PR or date it came from. The next session and the
+step 2 probe of a later audit can then re-run the check instead of trusting the
+line. Agents that follow lessons stored without their source evidence fail
+tasks they would otherwise solve, and linking each lesson to its evidence
+reduces that ("Don't Just Trust Your Memory: Evidence-Linked Memory Reduces
+Memory-Induced Degradation in LLM Agents", arXiv 2611.14320).
+
+```markdown
+- Models cache lives on /data/hf (`ssh gpu 'ls -d /data/hf'`; 2026-12-20, PR #42)
+```
 
 ## Evidence
 

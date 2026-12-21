@@ -55,7 +55,7 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v5.0.2
+        uses: googleapis/release-please-action@v5.0.3
 
   build:
     needs: release-please

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression test for scripts/run-skill-script-tests.sh (issues #2221, #2219,
-# #2333, #2816, #2890).
+# #2333, #2816, #2890; --jobs in CASE 20).
 #
 # #2221 — the runner printed `PASS=<file>` for a test that SKIPped, so a
 # gate whose dependency was absent on the runner was indistinguishable, in the
@@ -985,6 +985,43 @@ check "case 19: every planted required test passes" "PASSED=400" \
 check_absent "case 19: no passing required test is reported missing" \
     "required_test_missing" "$out"
 check "case 19: the run is clean" "0" "$rc"
+
+# ---------------------------------------------------------------------------
+# CASE 20 — --jobs runs tests concurrently and changes nothing but wall time
+#
+# The parallel path must classify, count and order exactly like the serial
+# one: same stdout byte for byte, same exit code, over a tree that carries a
+# pass, a skip, a failure and a required test. A runner that ignored --jobs
+# would pass the identity half, so the timing half proves the tests overlap:
+# four tests that each sleep 1s cannot finish in under 3s one after another.
+# ---------------------------------------------------------------------------
+JROOT="${WORK}/jobs"
+JREL="demo-plugin/skills/beta/scripts/tests"
+write_test "${JROOT}/${JREL}/test-a-pass.sh" 'sleep 1' 'echo "STATUS=OK"' 'exit 0'
+write_test "${JROOT}/${JREL}/test-b-skip.sh" 'sleep 1' 'echo "SKIP: tool absent"' 'exit 0'
+write_test "${JROOT}/${JREL}/test-c-fail.sh" 'sleep 1' 'echo "boom"' 'exit 3'
+write_test "${JROOT}/${JREL}/test-d-pass.sh" 'sleep 1' 'echo "PASSED=1"' 'exit 0'
+REQ_J="${WORK}/required-jobs.txt"
+echo "${JREL}/test-d-pass.sh" > "$REQ_J"
+
+serial_out="$(bash "$RUNNER" --root "$JROOT" --required-file "$REQ_J" 2>&1)"
+serial_rc=$?
+start=$(date +%s)
+par_out="$(bash "$RUNNER" --root "$JROOT" --required-file "$REQ_J" --jobs 4 2>&1)"
+par_rc=$?
+elapsed=$(( $(date +%s) - start ))
+
+check "case 20: serial run fails on the failing test (control)" "1" "$serial_rc"
+check "case 20: --jobs exit code equals serial" "$serial_rc" "$par_rc"
+check "case 20: --jobs output identical to serial" "$serial_out" "$par_out"
+check_contains "case 20: failure output still shown under --jobs" "  | boom" "$par_out"
+check "case 20: --jobs overlaps tests (4 x 1s in under 3s)" "yes" \
+    "$([ "$elapsed" -lt 3 ] && echo yes || echo "no (${elapsed}s)")"
+
+for bad in 0 -1 abc ''; do
+    bash "$RUNNER" --root "$JROOT" --jobs "$bad" >/dev/null 2>&1
+    check "case 20: --jobs '${bad}' is an argument error" "2" "$?"
+done
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"

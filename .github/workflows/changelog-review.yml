@@ -43,6 +43,11 @@ jobs:
       force-full-review: ${{ inputs.force_full_review || false }}
       analyzer-script: project-plugin/skills/changelog-review/scripts/analyze-changelog.sh
       commit-type-scope: chore(project-plugin)
+      # The ratchet PR changes only .claude-code-version-check.json; the
+      # reusable workflow enables squash auto-merge only after verifying that,
+      # and the required checks (validate, gate, compliance) still decide the
+      # merge. The tracking issue stays open for the follow-up work.
+      auto-merge-ratchet: true
       rule-file-sections: |
         .claude/rules/hooks-reference.md
         .claude/rules/skill-development.md

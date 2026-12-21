@@ -478,6 +478,25 @@ you parse by field**, regardless of how many files you expect — "expect" is
 doing load-bearing work in that sentence, and a fixture with one file is exactly
 the case that triggers it.
 
+#### A sandbox PATH built with `command -v` has no `echo`, and GNU `xargs` needs one
+
+Test harnesses that stub tools often build a restricted PATH by linking real
+utilities: `real=$(command -v "$tool")`, then `ln -s` it when it is an absolute
+path. For a shell builtin (`echo`, `printf`, `true`, `false`) `command -v`
+prints only the bare name, so the link is skipped. GNU `xargs` with no command
+runs `echo` through PATH and fails in that sandbox, so `cmd | xargs` returns
+empty. BSD `xargs` uses `/bin/echo` directly, so the macOS run passes.
+
+```bash
+real=$(command -v "$tool")   # Wrong: "echo" for a builtin, never linked
+real=$(type -P "$tool")      # Right: /usr/bin/echo, the file on PATH
+```
+
+Observed 2026-12-18 (networking-plugin `network-health-check`, PR #4110): the
+contract suite passed 214/214 on macOS and failed one assertion on Linux CI.
+The IPv6 router list piped through `xargs` was empty. An `ubuntu:24.04`
+container reproduced it (213/214 before the fix, 214/214 after).
+
 #### BSD `date` fills unspecified time fields with the *current* time
 
 `date -j -f "%Y-%m-%d" "$d" "+%s"` does **not** parse a bare date as
