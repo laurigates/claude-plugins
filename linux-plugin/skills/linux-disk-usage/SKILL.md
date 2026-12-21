@@ -58,7 +58,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --home-dir "$HOME" --root "$
 bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 ```
 
-Output: `SUSPECT id=… tier=… size_kb=… cmd="…"`, a ranked table, `TIER_*_KB=` totals, and `UNKNOWN` lines for big uncatalogued dirs. A directory holding a `CACHEDIR.TAG` with the spec signature is reported as `id=cachedir-tag tier=safe` even without a catalog row. Rows with absolute targets (`/swapfile`, `/var/log/journal`, the linuxbrew Cellar) read the real host whatever `--home-dir` says. A recurring `UNKNOWN` becomes a catalog row, written as a pattern; this repo is public. The scanner is a copy of the macOS one with a different catalog, so a scanner fix lands in both.
+Output: `SUSPECT id=… tier=… size_kb=… cmd="…"`, a ranked table, `TIER_*_KB=` totals, and `UNKNOWN` lines for big uncatalogued dirs. A directory holding a `CACHEDIR.TAG` with the spec signature is reported as `id=cachedir-tag` even without a catalog row: `tier=safe`, or `tier=decision` when the folder is the home folder or a scan root, or sits directly under one. Rows with absolute targets (`/swapfile`, `/var/log/journal`, the linuxbrew Cellar) read the real host whatever `--home-dir` says. A recurring `UNKNOWN` becomes a catalog row, written as a pattern; this repo is public. The scanner is a copy of the macOS one with a different catalog, so a scanner fix lands in both.
 
 ## Step 2: Clean by tier
 
