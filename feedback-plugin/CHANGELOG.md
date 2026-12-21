@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.1](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.0...feedback-plugin-v1.20.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** key the test-grep-chain and external-PR refusal messages in the friction parser ([#4138](https://github.com/laurigates/claude-plugins/issues/4138)) ([6d1be92](https://github.com/laurigates/claude-plugins/commit/6d1be92ec693f6180d504109d3fcb7c122f6b0fb)), closes [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [1.20.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.19.4...feedback-plugin-v1.20.0) (2026-12-08)
 
 
