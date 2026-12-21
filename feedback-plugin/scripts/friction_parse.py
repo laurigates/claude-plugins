@@ -216,6 +216,7 @@ _UNSTAMPED_BA_NEEDLES = (
     "'timeout' command is usually unnecessary",
     "instead of 'awk'",
     "piping network content directly to a shell",
+    "parsing test output with grep chains",
 )
 
 
@@ -243,6 +244,7 @@ _HOOK_MESSAGE_KEYS = (
     ("worktree location:", "hook:worktree-location-guard"),
     ("pr issue linking:", "hook:pr-issue-linking"),
     ("refusing this graphql", "hook:external-pr-merge-guard"),
+    ("refusing this command:", "hook:external-pr-merge-guard"),
     ("terraform safety:", "hook:terraform-apply"),
     ("terraform state lock:", "hook:terraform-state-lock"),
     ("kubectl safety:", "hook:kube-context"),
