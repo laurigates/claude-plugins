@@ -53,6 +53,17 @@ trap 'rm -rf "$fx"' EXIT
 
 # --- Plant the fixture home ------------------------------------------------
 mkfile "$fx/.cache/uv/blob"                 5000   # fixed path, tier=safe
+# CACHEDIR.TAG caches: a tagged dir the catalog does not know -> cachedir-tag;
+# a nested tagged child is covered by its parent; a tag inside a catalogued
+# suspect (uv) adds no duplicate row; a tag without the signature is ignored.
+cachedir_sig='Signature: 8a477f597d28d172789f06886806bc55'
+mkfile "$fx/.cache/toolx-target/obj"         1200
+printf '%s\n# a cache\n' "$cachedir_sig" > "$fx/.cache/toolx-target/CACHEDIR.TAG"
+mkfile "$fx/.cache/toolx-target/debug/obj"   300
+printf '%s\n' "$cachedir_sig" > "$fx/.cache/toolx-target/debug/CACHEDIR.TAG"
+printf '%s\n' "$cachedir_sig" > "$fx/.cache/uv/CACHEDIR.TAG"
+mkfile "$fx/.cache/fake/obj"                 700
+printf 'not a cache tag\n' > "$fx/.cache/fake/CACHEDIR.TAG"
 mkfile "$fx/.ollama/models/blob"            2000   # fixed path, tier=decision
 # rust project: target/ beside Cargo.toml -> matched (mkfile creates proj/ first)
 mkfile "$fx/repos/proj/target/artifact"     8000   # dir rust-target, biggest
@@ -161,6 +172,18 @@ pass "brew-cache uses --prune=all; npx-cache is catalogued"
 [ "$(awk -F'\t' '$2=="swapfile"{print $5}' "$catalog")" = "decision" ] || fail "swapfile row missing or not tier=decision"
 [ "$(awk -F'\t' '$2=="journal"{print $5}' "$catalog")" = "decision" ] || fail "journal row missing or not tier=decision"
 pass "absolute-path rows (swapfile, journal) present as decision"
+
+# --- CACHEDIR.TAG pass ------------------------------------------------------
+tag_lines="$(grep 'SUSPECT id=cachedir-tag ' <<<"$out")"
+grep -q 'tier=safe .*path=[^ ]*/\.cache/toolx-target ' <<<"$tag_lines" \
+  || fail "tagged uncatalogued cache not reported as cachedir-tag"
+grep -q 'path=[^ ]*/toolx-target/debug ' <<<"$tag_lines" \
+  && fail "nested tagged dir reported separately from its tagged parent"
+grep -q 'path=[^ ]*/\.cache/uv ' <<<"$tag_lines" \
+  && fail "tagged dir already reported by a catalog row was reported twice"
+grep -q 'path=[^ ]*/\.cache/fake ' <<<"$tag_lines" \
+  && fail "CACHEDIR.TAG without the spec signature was trusted"
+pass "CACHEDIR.TAG dirs reported once, signature checked, catalog rows win"
 
 # --- --help and unknown arguments -----------------------------------------
 out_help="$(bash "$scan" --help --home-dir "$fx" 2>&1)"

@@ -165,11 +165,8 @@ while IFS=$'\t' read -r kind id target marker tier command regen note; do
   done
 done < "$catalog"
 
-# --- Pass 3: unclassified big dirs (feedback loop) -------------------------
 # A dir is "covered" when it equals, contains, or sits inside a reported path,
-# so known suspects don't reappear here as noise. What survives is a candidate
-# for a new catalog entry.
-echo "--- UNCLASSIFIED (>= ${min_mb}M, not in catalog) ---"
+# so known suspects don't reappear in later passes as noise.
 is_covered() {  # candidate
   local c="$1" r
   while IFS= read -r r; do
@@ -182,6 +179,36 @@ $reported
 EOF
   return 1
 }
+
+# --- Pass 2b: dirs tagged with CACHEDIR.TAG --------------------------------
+# A directory holding a CACHEDIR.TAG whose first line is the spec signature
+# (https://bford.info/cachedir/) declares itself a regenerable cache: cargo
+# target dirs, uv, pip and many others write one. This catches caches the
+# catalog has no row for, wherever a build tool put them. Dirs already
+# reported by a catalog row are skipped.
+echo "--- CACHEDIR.TAG DIRS ---"
+cachedir_sig="Signature: 8a477f597d28d172789f06886806bc55"
+for root in "${roots[@]}"; do
+  [ -d "$root" ] || continue
+  while IFS= read -r tag; do
+    [ -n "$tag" ] || continue
+    d=${tag%/CACHEDIR.TAG}
+    IFS= read -r first_line < "$tag" 2>/dev/null || first_line=""
+    [ "${first_line:0:${#cachedir_sig}}" = "$cachedir_sig" ] || continue
+    is_covered "$d" && continue
+    size=$(du -skx "$d" 2>/dev/null | awk 'NR==1{print $1}')
+    [ -n "${size:-}" ] || continue
+    echo "SUSPECT id=cachedir-tag tier=safe size_kb=$size path=$d cmd=\"rm -rf $d\""
+    record "$size" "safe" "cachedir-tag" "$d"
+  # Shallowest first, so a tagged parent is recorded before a tagged child
+  # (the child is then covered) and never the other way round.
+  done < <(find "$root" -type f -name CACHEDIR.TAG -print 2>/dev/null \
+             | awk -F/ '{print NF "\t" $0}' | sort -n -s | cut -f2-)
+done
+
+# --- Pass 3: unclassified big dirs (feedback loop) -------------------------
+# What survives the coverage check is a candidate for a new catalog entry.
+echo "--- UNCLASSIFIED (>= ${min_mb}M, not in catalog) ---"
 unclassified=""
 for root in "${roots[@]}"; do
   [ -d "$root" ] || continue
