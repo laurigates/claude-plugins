@@ -1,6 +1,6 @@
 {
-  "lastCheckedVersion": "2.1.347",
-  "lastCheckedDate": "2026-12-15",
+  "lastCheckedVersion": "2.1.353",
+  "lastCheckedDate": "2026-12-21",
   "rewindNote": "Rewound from 2.1.257 to 2.1.185 on 2026-09-03. The excerpt is sliced from lastCheckedVersion forward, so the pointer must name the last version a review actually covered. 2.1.257 was written by the Fable 5.1 adaptation sweep (docs/audits/fable-5.1-adaptation-2026-09-02.md), whose declared window was 2.1.232-2.1.257 -- it advanced the pointer past 46 versions it never read. The automated changelog review had already gone silent after 2.1.185: 22 successful runs, 13 consecutive filing nothing, last tracking issue #1733 (2026-06-21). The blind spot's confirmed casualty was the subagent nesting ceiling in .claude/rules/agent-development.md, which instructed 5 levels after 2.1.217 disabled nesting by default and 2.1.219 set it to 3. CORRECTED 2026-09-16: that line was already fixed on 2026-09-02 (the file now carries a depth-3 default with a per-version history table); the fix and this note crossed in flight, so the 2.1.241 entry's claim that the rule 'still claims 5 levels' was stale when written. The rewind itself was still correct -- the unread ranges were real, and reviewing them found 6 further stale assertions the pointer had hidden.",
   "knownUnreviewedRanges": [
     {
@@ -30,6 +30,43 @@
   ],
   "changelogUrl": "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md",
   "reviewedChanges": [
+    {
+      "version": "2.1.353",
+      "date": "2026-12-21",
+      "windowed": false,
+      "relevantChanges": [
+        "HIGH (stale assertion): default concurrent-subagent limit raised from 20 to 64 (32 with <=4 GB); agent-development.md still says 20 (2.1.349)",
+        "HIGH: mcp_tool hooks now block the guarded action on lost server connection/session; opt out with \"onFailure\": \"continue\" (2.1.353)",
+        "HIGH: SubagentStop hooks can block SubagentHandback reports, capped by CLAUDE_CODE_STOP_HOOK_BLOCK_CAP; last_assistant_message holds the report (2.1.353)",
+        "HIGH: user-settings disableAllHooks / disableSkillShellExecution / skipWebFetchPreflight:false now win over project .claude/settings.json (2.1.353)",
+        "HIGH: deny/ask permission rules on one MCP tool parameter, e.g. mcp__github__create_pull_request(repo:acme*) (2.1.352)",
+        "HIGH: auto mode now sees permissions.deny, autoMode.soft_deny and autoMode.hard_deny block rules on every provider (2.1.353)",
+        "HIGH: `!` shell lines in skills with piped arguments beyond one plain word no longer execute in claude -p / piped runs (2.1.348)",
+        "HIGH: enabledPlugins with extraKnownMarketplaces no longer loads or downloads uninstalled plugins at startup (2.1.349)",
+        "HIGH: git status/diff/log ask first except in auto mode with repo-root trust (2.1.349)",
+        "MEDIUM: skills from MCP servers generally available (2.1.353)",
+        "MEDIUM: UserPromptSubmit hook input gains `attachments` (2.1.348); InstructionsLoaded fires after /cd (2.1.348)",
+        "MEDIUM: PostToolUse sees empty/little output for commands moved to the background (2.1.349, 2.1.352)",
+        "MEDIUM: workflows resume from where agents stopped after usage-limit reset/resume (2.1.352) and auto-continue after restart in cloud/Remote Control (2.1.353)",
+        "MEDIUM: claude --agent steps down to an older model when the agent's model family is unavailable (2.1.352)",
+        "MEDIUM: plugin validate --strict fails commands/outputStyles/workflows files with non-loading extensions (2.1.353); validate warns on marketplace `hooks` file path/array entries (2.1.349)",
+        "MEDIUM: pluginRedirects managed setting (2.1.352)",
+        "MEDIUM: sandbox.network.allowLocalPorts on macOS (2.1.352); sandbox network prompt reworked (2.1.349, 2.1.353); startup files run in an empty folder (2.1.349); allowRead/allowWrite trailing-space exact match (2.1.349)",
+        "MEDIUM: find with -prune and -delete refused (2.1.353); auto mode blocks flagged recursive deletes despite ask rules (2.1.352)",
+        "REMOVED: CLAUDE_CODE_ENABLE_XAA MCP sign-in (2.1.352) and /design-login, /design consent, /design revoke (2.1.349); not referenced in shipped plugin code"
+      ],
+      "actionsRequired": [
+        "See issue #4145 for the rule update plan",
+        "Fix the stale concurrent-subagent default (20 -> 64/32) in .claude/rules/agent-development.md line 166, plus the --agent model step-down and worktree+memory notes",
+        "Update .claude/rules/hooks-reference.md for SubagentStop/SubagentHandback, mcp_tool onFailure, UserPromptSubmit attachments, InstructionsLoaded after /cd, PostToolUse background output, and disableAllHooks precedence",
+        "Update .claude/rules/skill-development.md for MCP-server skills GA, headless `!` shell-line restriction with piped arguments, and disableSkillShellExecution precedence",
+        "Update .claude/rules/agent-runtime.md for workflow resume/restart behaviour, worktree mount fix, earlier_results in -p JSON, and the self-hosted EnterWorktree breaking change",
+        "Update .claude/rules/agentic-permissions.md (and cross-check .claude/rules/auto-mode.md) for MCP parameter rules, auto mode seeing deny rules, git read prompts, find -prune -delete refusal and settings precedence",
+        "Update .claude/rules/plugin-structure.md for validate --strict extension checks, marketplace hooks-path warning, pluginRedirects and the enabledPlugins/extraKnownMarketplaces loading change",
+        "Update .claude/rules/sandbox-guidance.md for allowLocalPorts, the reworked network prompt, empty-folder startup files and allowRead/allowWrite exact matching",
+        "Tracking issue #4145, as read back by the workflow: labels present: changelog-review, maintenance; assignee laurigates present"
+      ]
+    },
     {
       "version": "2.1.347",
       "date": "2026-12-15",
