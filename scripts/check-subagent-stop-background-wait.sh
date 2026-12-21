@@ -123,8 +123,18 @@ require finish_deliverable "the reason does not tell the subagent to finish the 
 # the field and tie it to an ok:true verdict.
 require stop_hook_active "no early return when stop_hook_active is set (re-block loop)" \
     'stop[_ -]?hook[_ -]?active'
-require stop_hook_active_ok "the stop_hook_active clause does not respond {\"ok\": true}" \
-    'stop[_ -]?hook[_ -]?active[^{]{0,80}\{\\?"ok\\?": true\}'
+# The clause names the true case and ties it to an ok:true verdict on the
+# same line (grep matches per line).
+# "is false ... {"ok": true}" fails; spacing inside the verdict is free.
+# shellcheck disable=SC2016  # backticks in the ERE are literal
+require stop_hook_active_ok "the stop_hook_active clause does not respond {\"ok\": true} when it is true" \
+    'stop[_ -]?hook[_ -]?active[`"]? *(is|==?) *[`"]?true.{0,160}\{ *\\?"ok\\?" *: *true *\}'
+# The early return comes before the numbered checks: placed after them, the
+# model has already judged the output when it reads the exception.
+checks_prefix="${prompt%%$'\n'Check:*}"
+if [ "$checks_prefix" = "$prompt" ] || ! grep -Eiq 'stop[_ -]?hook[_ -]?active' <<<"$checks_prefix"; then
+    add_issue stop_hook_active_first "the stop_hook_active clause does not come before the numbered checks"
+fi
 
 # Existing contract and checks must survive (issue scope: add one check only).
 require contract_ok_true "the {\"ok\": true} response shape is gone" '\{\\?"ok\\?": true\}'

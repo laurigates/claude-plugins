@@ -14,6 +14,9 @@
 #   D. a stop_hook_active mention with no ok:true verdict still fails
 #   E. removing the background-wait clause still fails (existing rule kept)
 #   F. an unknown argument exits 2
+#   G. a wrong-polarity clause ("is false ... ok: true") fails
+#   H. the clause placed after the numbered checks fails
+#   I. {"ok":true} without a space still passes
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,12 +69,14 @@ assert "C: patched exits 0 (got $RC): $OUT" "$([ "$RC" -eq 0 ] && echo true || e
 
 echo "=== TEST D: stop_hook_active without an ok:true verdict fails ==="
 with_prompt "$tmp/d.json" 'gsub("First check: if stop_hook_active[^\n]*\n\n"; "") | sub("Check:\n1\\."; "Note: stop_hook_active may be set.\n\nCheck:\n1.")'
+assert "D: fixture lost the original clause" "$(grep -q 'First check: if stop_hook_active' "$tmp/d.json" && echo false || echo true)"
 run "$tmp/d.json"
 assert "D: exits 1 (got $RC): $OUT" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "D: names the verdict rule" "$(contains "$OUT" 'TYPE=stop_hook_active_ok')"
 
 echo "=== TEST E: dropping the background-wait clause still fails ==="
 with_prompt "$tmp/e.json" 'gsub("6\\. If the output says the subagent is waiting[^\n]*\n"; "")'
+assert "E: fixture lost the waiting clause" "$(grep -q 'subagent is waiting' "$tmp/e.json" && echo false || echo true)"
 run "$tmp/e.json"
 assert "E: exits 1 (got $RC): $OUT" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "E: names the waiting rule" "$(contains "$OUT" 'TYPE=waiting_condition')"
@@ -80,6 +85,26 @@ echo "=== TEST F: unknown argument exits 2 ==="
 bash "$checker" --bogus >/dev/null 2>&1
 rc=$?
 assert "F: exits 2 (got $rc)" "$([ "$rc" -eq 2 ] && echo true || echo false)"
+
+echo "=== TEST G: wrong-polarity clause fails ==="
+with_prompt "$tmp/g.json" 'sub("if stop_hook_active is true"; "if stop_hook_active is false")'
+assert "G: fixture has the false clause" "$(grep -q 'stop_hook_active is false' "$tmp/g.json" && echo true || echo false)"
+run "$tmp/g.json"
+assert "G: exits 1 (got $RC): $OUT" "$([ "$RC" -eq 1 ] && echo true || echo false)"
+assert "G: names the verdict rule" "$(contains "$OUT" 'TYPE=stop_hook_active_ok')"
+
+echo "=== TEST H: clause after the numbered checks fails ==="
+jq --arg c "$STOP_CLAUSE" '.hooks.SubagentStop[0].hooks[0].prompt |= sub("\nRespond with ONLY one"; "\n" + $c + "Respond with ONLY one")' "$tmp/b.json" >"$tmp/h.json"
+assert "H: fixture carries the clause" "$(grep -q stop_hook_active "$tmp/h.json" && echo true || echo false)"
+run "$tmp/h.json"
+assert "H: exits 1 (got $RC): $OUT" "$([ "$RC" -eq 1 ] && echo true || echo false)"
+assert "H: names the ordering rule" "$(contains "$OUT" 'TYPE=stop_hook_active_first')"
+
+echo "=== TEST I: compact verdict spacing passes ==="
+with_prompt "$tmp/i.json" 'sub("respond \\{\"ok\": true\\} immediately"; "respond {\"ok\":true} immediately")'
+assert "I: fixture has the compact verdict" "$(grep -qF 'respond {\"ok\":true} immediately' "$tmp/i.json" && echo true || echo false)"
+run "$tmp/i.json"
+assert "I: exits 0 (got $RC): $OUT" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 
 echo "PASS=$pass_count FAIL=$fail_count"
 [ "$fail_count" -eq 0 ]
