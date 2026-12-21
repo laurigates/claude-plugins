@@ -78,7 +78,12 @@ A loop that queries tools needs the same ceiling per source: "same tool or
 source returns nothing useful N times in a row = stop querying it". Make it a
 counter, not prompt wording.
 
-How each looping skill meets this bar, the evidence behind the reciprocal-pair
-and useless-source limits, and the related skills and rules:
+A ceiling caps a loop that never finishes; the opposite case is a loop whose
+work is already done. When the exit condition is mechanical (green suite, clean
+`tsc`, exit 0), run it after every edit and exit on the first pass, so no steps
+are spent after the solution is correct.
+
+How each looping skill meets this bar, the evidence behind the reciprocal-pair,
+useless-source and first-pass limits, and the related skills and rules:
 [`docs/rules/loop-integrity.md`](../../docs/rules/loop-integrity.md).
 `scripts/check-loop-integrity.sh` is this rule's semantic guard.
