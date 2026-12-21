@@ -70,6 +70,13 @@ Metadata is cached per server URL. If a remote server changes its OAuth
 configuration, force a refresh by `/mcp disable <server>` then
 `/mcp enable <server>` in the session, or by restarting Claude Code.
 
+### CLI authentication (2.1.186+)
+
+`claude mcp login <server>` / `claude mcp logout <server>` authenticate or
+de-authenticate a server from the command line, without opening the
+interactive `/mcp` menu. Pass `--no-browser` to complete the OAuth flow over
+SSH or another environment with no local browser.
+
 ## Dynamic tool discovery (`list_changed`)
 
 Servers that support `list_changed` update their tool list without a session
@@ -211,6 +218,52 @@ for writing`. Workaround: use pre-computed context or static stdio servers
 instead of SDK MCP servers.
 
 Since 2.1.274, a `"type": "sdk"` entry in `.mcp.json`, settings, a plugin or an agent file is skipped with a warning (only an SDK host application can register in-process servers), and Bedrock, Vertex, Foundry and telemetry-disabled installs use the v2 MCP client with direct HTTP servers. The v1 client was removed in 2.1.323: `MCP_SDK_GENERATION=v1` now runs the v2 client in a compatibility mode and no longer opts out, so `MCP_PROTOCOL_NEGOTIATION=legacy` is the remaining opt-out.
+
+## Stale cached git source
+
+A server registered from a **git URL** rather than a published package serves a
+**cached commit**, so an upstream fix never arrives:
+
+```jsonc
+"my-server": {
+  "command": "uvx",
+  "args": ["--from", "git+https://github.com/<owner>/<repo>.git", "<pkg>"]
+}
+```
+
+`uvx` resolves the ref to a commit **once**, builds it, and caches by that
+commit. Later spawns reuse the build and do **not** re-fetch the branch head. So
+after a fix merges to the server's `main`, every client keeps running the old
+code — and the symptom is misattributed: you restart the client, the bug
+persists, and you suspect the fix, the registration, or the environment.
+
+**Confirm** by comparing the cached checkout's commit against upstream:
+
+```sh
+fd -H '<a-file-from-the-repo>' "$(uv cache dir)/git-v0/checkouts"   # .../<hash>/<commit>/...
+git ls-remote https://github.com/<owner>/<repo>.git refs/heads/main
+```
+
+A cached `<commit>` that is not the current head is the confirmation.
+
+**Fix** — refresh, then restart the client so it re-spawns from the new build:
+
+```sh
+uvx --refresh --from git+https://github.com/<owner>/<repo>.git <pkg> </dev/null
+```
+
+`</dev/null` feeds EOF so a **stdio** server exits after building instead of
+hanging for requests; the rebuild happens during resolve, so the cache is warm
+even if the process is then killed.
+
+**Durable fix — publish and pin.** This footgun exists *only* for an unpinned
+git source. Once the server is on PyPI, register it as `uvx <pkg>` (or
+`uvx <pkg>@<version>`): a version bump re-resolves cleanly and there is no
+cached-head-went-stale failure at all. Prefer the `git+` form only as an interim
+before the first publish. PAL now ships on PyPI, and the repo baseline policy
+registers it as `uvx palaver-mcp-server@latest`
+([`configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/configure-plugin/policy/repo-baseline.json),
+`mcpServers`).
 
 ## Configuration patterns
 

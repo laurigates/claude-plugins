@@ -6,7 +6,7 @@ argument-hint: "path|PR|file|plan description; optional 'focus on X'"
 allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(gh pr view *), TodoWrite
 model: opus
 created: 2026-06-21
-modified: 2026-10-27
+modified: 2026-12-20
 compatibility: claude-code
 reviewed: 2026-09-02
 ---
@@ -48,23 +48,18 @@ an agent told to find faults will invent them.
 | **Triage gate** | Separate genuine faults from manufactured objections **before** acting | `cold-read-gate` Step 3 |
 | **Bounded loop** | One revise round; a third means a structural problem the gate can't fix | `cold-read-gate` Step 4 |
 
-> **Model choice is the inverse of cold-read-gate.** That skill uses *haiku
-> on purpose* — the weak reader is the measurement instrument for legibility.
-> Adversarial review wants **opus**: finding subtle faults is a reasoning
-> task, not a low-context-reader simulation.
+Use **opus** for the reviewer: finding subtle faults is a reasoning task (the inverse of
+`cold-read-gate`, whose haiku reader is the instrument).
 
 ## Parameters
 
 Parse `$ARGUMENTS`:
 
-- **Target** (first positional) — what to attack: a path, a PR ref
-  (`#123` or URL), a file, or a free-text description of a plan/decision.
-  If absent, default to the current diff (`git diff` + staged) and say so.
-- **Focus directive** (optional, free text after the target, e.g.
-  `focus on the failure path, ignore style`) — biases the lens. It
-  **steers, never overrides**: it must not cancel a live user boundary
-  stated earlier in the session (the `auto-mode.md` conversation-boundary
-  hazard).
+- **Target** (first positional): a path, a PR ref (`#123` or URL), a file, or a free-text
+  plan/decision. If absent, default to the current diff (`git diff` + staged) and say so.
+- **Focus directive** (optional, e.g. `focus on the failure path`) biases the lens. It
+  **steers, never overrides**: it must not cancel a user boundary the session already set
+  (`auto-mode.md`).
 
 ## Execution
 
@@ -74,13 +69,12 @@ Execute this adversarial review:
 
 Confirm both hold before spending tokens:
 
-1. **Stakes are high** — the change is hard to reverse, or a missed fault
-   is expensive. If not, stop and recommend a normal review instead.
-2. **A first pass exists** — a normal review/lint/test pass already ran.
-   If not, run that first (`code-review`) — adversarial review is a
-   *second* pass, and leading with it skips cheap, high-yield findings.
+1. **Stakes are high**: hard to reverse, or a missed fault is expensive. If not, recommend
+   a normal review.
+2. **A first pass exists**: a normal review, lint or test pass already ran. If not, run
+   `code-review` first; leading with this skips cheap, high-yield findings.
 
-If either fails, say so and redirect rather than proceeding.
+If either fails, say so and redirect.
 
 ### Step 2: Name the target and pick the lens
 
@@ -99,14 +93,10 @@ checklist rather than restating it**:
 
 ### Step 3: Dispatch the isolated reviewer
 
-One `Agent` per lens on `model: opus` — adversarial review is judgement-tier
-work (`.claude/rules/agent-development.md` § "Model Selection for Agents"), so
-not a place for `sonnet` or `haiku` — and `model: fable` is sanctioned too: it
-is exactly the hardest delegated reasoning, so the reviewer must not be weaker
-than the author it is attacking.
-Dispatch lenses in parallel only when there are several and the session is not
-on a 1M-context model (every Fable 5.1 session, or Opus with the `[1m]`
-suffix) — the parallel-subagent rate-limit caveat in `skill-fork-context.md`.
+One `Agent` per lens on `model: opus` (or `fable`): adversarial review is judgement-tier work
+(`.claude/rules/agent-development.md`), so the reviewer must not be weaker than the author.
+Dispatch lenses in parallel only when there are several and the session is not on a
+1M-context model (`skill-fork-context.md`).
 Template:
 
 ```
@@ -148,12 +138,9 @@ adversarial review sends you down the wrong path):
 
 ### Step 5: Report and bound the loop
 
-Emit a prioritised report: target, verdict, surviving genuine faults
-(severity-ordered, with evidence and a suggested fix), and explicitly note
-the objections you dropped in triage and why. Apply or hand off the genuine
-fixes. Re-dispatch a fresh reviewer **only if the verdict was `flawed`**;
-do not loop more than twice — a third round means a structural problem the
-review can't resolve.
+Report the target, the verdict, the surviving faults (by severity, with evidence and a
+suggested fix) and the objections dropped in triage, with why. Re-dispatch a fresh reviewer
+**only if the verdict was `flawed`**, at most twice: a third round means a structural problem. Apply or hand off the fixes.
 
 ## Workflow harness (template)
 
@@ -163,9 +150,7 @@ skill. **Each is a TEMPLATE to adapt, not a script to run verbatim.** Read it, t
 rewrite it for the work in front of you. Step 1's gate stays in prose here; no gate
 agent goes inside a harness.
 
-**Adapt freely:** lens prompts and their skills, `context`, `decided`, `measured`,
-`verifyCap` (≤ 6), `controlSample` (≤ 2), the verifier run hint and isolation, the
-spec sections. A find-verify lens may be an external model (`finder: { pal: '<model>' }`).
+**Adapt freely:** see [REFERENCE.md](REFERENCE.md#workflow-harnesses-adapting-and-finalising).
 
 **Agent budget:** 3 + 1 x <verifiers or architect passes> — the counted 3 are the lens agents (`lenses.slice(0, 3)` in both files); find-verify adds one verifier per ranked finding up to `verifyCap` plus the control sample (≤ 11 in all), design-review adds the drafter and the reviser (5).
 
@@ -175,39 +160,22 @@ cap, behind a dead verifier, or folded into a duplicate; a resolution row per de
 issue; read-only agents; a `status` that is never `clean` over a coverage gap. The
 full list is in [REFERENCE.md](REFERENCE.md#workflow-harnesses-what-to-preserve).
 
-Never `Workflow({resumeFromRunId})` to retry a few failed worktree agents — a resume
-re-runs agents that already succeeded and opens duplicate PRs (#1868). Re-dispatch the
-failed units fresh and sequentially after checking
-`gh pr list --head <branch> --state all --json number,state`.
+Never `Workflow({resumeFromRunId})` to retry failed worktree agents (#1868). GitHub
+mutations happen in one finalise stage, never inside a fanned-out agent
+([REFERENCE.md](REFERENCE.md#workflow-harnesses-adapting-and-finalising)).
 
-Push, PR creation, and GitHub mutations happen **only** in the single sequential
-finalise stage, never inside a fanned-out agent. These templates have no such stage.
-
-**Skip the harness when:** there is one lens on one target — dispatch one reviewer
-(Step 3) and triage inline. The Execution steps remain the authoritative description of
-*what* each stage must produce; the harness only fixes *how* the work is split.
-
-## Anti-patterns
-
-| Mistake | Correct approach |
-|---|---|
-| Running it as a first pass | It's a second pass — a normal review runs first (Step 1) |
-| Using it on low-stakes / reversible work | Skip it; the precondition gate exists to say no |
-| Acting on every objection the reviewer raises | Triage first (Step 4); the inverted objective guarantees noise |
-| Using a weak model "to be tougher" | Opus — subtle faults are a reasoning task (inverse of cold-read-gate) |
-| Restating each lens's checklist inline | Delegate to the owning skill; this is a posture, not a checklist |
-| Looping until the reviewer goes silent | One revise round; persistent faults = structural problem |
+**Skip the harness when:** there is one lens on one target: dispatch one reviewer
+(Step 3) and triage inline. The harness only fixes *how* the work is split.
 
 ## Related
 
-- [REFERENCE.md](REFERENCE.md) — audit sweeps: find, verify adversarially, then resolve settled facts before editing; apply an undecided finding only where the facts make it policy-neutral, never "TBD" or a plausible owner
+- [REFERENCE.md](REFERENCE.md) — anti-patterns; audit sweeps: find, verify adversarially, then resolve settled facts before editing; apply an undecided finding only where the facts make it policy-neutral, never "TBD" or a plausible owner
 - [`cold-read-gate`](../cold-read-gate/SKILL.md) — the isolation + triage +
   bounded-loop pattern this skill generalises (legibility lens; uses haiku)
 - [`verify-before-plan`](../verify-before-plan/SKILL.md) — adversarial review
   of *premises*; the plan/wave lens delegates here
-- [`execution-grounded-review`](../execution-grounded-review/SKILL.md) — the
-  sibling verifier for *running behaviour* against acceptance criteria (this
-  skill attacks a design; that one grounds each criterion in execution evidence)
+- [`execution-grounded-review`](../execution-grounded-review/SKILL.md) — sibling that
+  grounds each acceptance criterion in execution evidence
 - `code-quality-plugin:code-review` — the first-pass review this layers on top of
 - `agents-plugin` security-audit / `/security-review` — the security lens
 - `.claude/rules/skill-fork-context.md` — the `[1m]` parallel-dispatch caveat

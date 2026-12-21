@@ -1,10 +1,10 @@
 ---
 name: expose-tunable-knob
-description: Expose a live-adjustable control instead of guessing a magic constant for a parameter the agent cannot itself perceive. Use when tuning visual, audio, or UX output (color, size, position, timing, volume) that only the user can judge.
+description: Expose a live-adjustable control instead of guessing a constant the agent cannot perceive. Use when tuning visual, audio or UX output (color, size, timing, volume) only the user can judge.
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(cargo test *), Bash(npm test *), Bash(pytest *)
 model: opus
 created: 2026-07-08
-modified: 2026-07-08
+modified: 2026-12-20
 reviewed: 2026-07-08
 ---
 

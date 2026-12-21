@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
+modified: 2026-12-20
 reviewed: 2026-09-16
 name: mcp-management
 description: Install, configure and troubleshoot MCP servers. Use when adding/enabling servers, editing .mcp.json, fixing OAuth, or when a server runs stale code after an upstream fix.
@@ -69,28 +69,15 @@ check — a disabled server no longer costs a connection attempt to inspect.
 
 ## OAuth Remote Servers (2.1.50+)
 
-Remote HTTP+SSE servers use OAuth 2.1: Claude Code discovers metadata from
-`/.well-known/oauth-authorization-server` (cached per URL), the user authorizes
-in-browser once, and **step-up auth** re-prompts when a tool needs elevated
-scope. To refresh stale OAuth config, `/mcp disable` then `/mcp enable` the
-server. Full flow, step-up detail, and caching behavior in
-[REFERENCE.md → OAuth support](REFERENCE.md#oauth-support-for-remote-mcp-servers).
-
-### CLI Authentication (2.1.186+)
-
-`claude mcp login <server>` / `claude mcp logout <server>` authenticate or
-de-authenticate a server from the command line, without opening the
-interactive `/mcp` menu. Pass `--no-browser` to complete the OAuth flow over
-SSH or another environment with no local browser.
+Remote HTTP+SSE servers use OAuth 2.1 with per-URL cached discovery and step-up auth; refresh
+stale config with `/mcp disable` then `/mcp enable`. `claude mcp login|logout <server>`
+(2.1.186+, `--no-browser` over SSH) authenticates from the CLI.
+Detail: [REFERENCE.md](REFERENCE.md#oauth-support-for-remote-mcp-servers).
 
 ## Dynamic Tool Discovery (`list_changed`)
 
-Servers declaring `{"tools": {"listChanged": true}}` push
-`notifications/tools/list_changed` when their tool set changes, and Claude Code
-refreshes that server's tools **without a session restart** — useful for servers
-exposing project-context-specific tools. Same pattern for `resources` and
-`prompts`. Subscription is automatic; no client config needed. See
-[REFERENCE.md → Dynamic tool discovery](REFERENCE.md#dynamic-tool-discovery-list_changed).
+A server declaring `tools.listChanged` refreshes its tools mid-session, no restart and no
+client config: [REFERENCE.md](REFERENCE.md#dynamic-tool-discovery-list_changed).
 
 ## Troubleshooting
 
@@ -118,49 +105,10 @@ with a teammate.
 
 ## Stale cached git source
 
-A server registered from a **git URL** rather than a published package serves a
-**cached commit**, so an upstream fix never arrives:
-
-```jsonc
-"my-server": {
-  "command": "uvx",
-  "args": ["--from", "git+https://github.com/<owner>/<repo>.git", "<pkg>"]
-}
-```
-
-`uvx` resolves the ref to a commit **once**, builds it, and caches by that
-commit. Later spawns reuse the build and do **not** re-fetch the branch head. So
-after a fix merges to the server's `main`, every client keeps running the old
-code — and the symptom is misattributed: you restart the client, the bug
-persists, and you suspect the fix, the registration, or the environment.
-
-**Confirm** by comparing the cached checkout's commit against upstream:
-
-```sh
-fd -H '<a-file-from-the-repo>' "$(uv cache dir)/git-v0/checkouts"   # .../<hash>/<commit>/...
-git ls-remote https://github.com/<owner>/<repo>.git refs/heads/main
-```
-
-A cached `<commit>` that is not the current head is the confirmation.
-
-**Fix** — refresh, then restart the client so it re-spawns from the new build:
-
-```sh
-uvx --refresh --from git+https://github.com/<owner>/<repo>.git <pkg> </dev/null
-```
-
-`</dev/null` feeds EOF so a **stdio** server exits after building instead of
-hanging for requests; the rebuild happens during resolve, so the cache is warm
-even if the process is then killed.
-
-**Durable fix — publish and pin.** This footgun exists *only* for an unpinned
-git source. Once the server is on PyPI, register it as `uvx <pkg>` (or
-`uvx <pkg>@<version>`): a version bump re-resolves cleanly and there is no
-cached-head-went-stale failure at all. Prefer the `git+` form only as an interim
-before the first publish. PAL now ships on PyPI, and the repo baseline policy
-registers it as `uvx palaver-mcp-server@latest`
-([`configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/configure-plugin/policy/repo-baseline.json),
-`mcpServers`).
+A server registered from a `git+https://…` source under `uvx` keeps serving the commit it
+first cached, so an upstream fix never arrives. Confirm by comparing the cached checkout's
+commit with `git ls-remote`; fix with `uvx --refresh … </dev/null` and a client restart;
+publish to PyPI and pin for the durable fix. Commands: [REFERENCE.md](REFERENCE.md#stale-cached-git-source).
 
 ## Configuration Patterns
 
