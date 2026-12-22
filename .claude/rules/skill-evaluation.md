@@ -1,6 +1,6 @@
 ---
 created: 2026-05-30
-modified: 2026-10-10
+modified: 2026-12-21
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -56,6 +56,12 @@ A bare pass rate means nothing; the delta against the model's own baseline
 |---|---|---|
 | **with-skill high** | possibly **redundant** — the model already knows; candidate to slim or drop | **earns its keep** |
 | **with-skill low** | **fighting the model** — adds noise | **ineffective** — rewrite |
+
+A multi-agent or fan-out variant spends more samples and tokens than one pass,
+so also run a **compute-matched baseline**: best-of-N or self-consistency at the
+same sample count and token budget. Credit the variant only with its delta over
+that arm. Across 516 multi-agent configurations, most gains reported against a
+single greedy pass disappeared at matched compute (arXiv 2611.17610).
 
 Two derived signals:
 
