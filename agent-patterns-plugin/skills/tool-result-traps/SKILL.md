@@ -84,7 +84,7 @@ See [references/process-match-traps.md](references/process-match-traps.md) when 
 
 ## A rejected flag looks exactly like "no results"
 
-See [references/rejected-flags.md](references/rejected-flags.md) when an empty pipeline result is about to dedup an issue, a silent mutating call is about to be reported as done, or `gh run list --commit` given a short SHA returned no runs.
+See [references/rejected-flags.md](references/rejected-flags.md) when an empty pipeline result is about to dedup an issue, a silent mutating call is about to be reported as done, or `gh run list --commit` given a short SHA returned no runs. The same file covers a filter the server ignored, which returns a plausible non-empty list, with a `jq -e` invariant check.
 
 ## Your own `2>/dev/null` turns a loud rejection into a clean negative
 

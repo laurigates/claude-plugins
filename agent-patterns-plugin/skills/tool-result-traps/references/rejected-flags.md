@@ -81,3 +81,48 @@ shape against a term you know is present; if the control also returns nothing,
 the tool is broken, not the result empty. One control run caught all six in this section.
 This is `never-fabricate-test-identifiers.md`'s known-good control, applied to
 search.
+
+## An ignored filter looks exactly like a filtered result
+
+The mirror of [§ A rejected flag looks exactly like "no results"](#a-rejected-flag-looks-exactly-like-no-results):
+the call exits 0 and returns a plausible, non-empty list, but the server
+dropped part of the request — a misspelled search qualifier, a parameter the
+endpoint does not take, a filter value it does not recognise. The rows are real;
+they are not the rows you asked for. A model reading such output often notices
+the mismatch and reports the result anyway (arXiv 2611.20595). That paper moves
+the check into the harness, testing each result against invariants any correct
+response satisfies, so write the check as a `jq -e` assertion rather than
+judging the output by reading it. `jq -e` exits 1 when the last value is
+`false` or `null`.
+
+Two invariants hold for any filter:
+
+- **Every returned item satisfies the filter you sent.** Request the filtered
+  field in `--json` and assert it on every row:
+
+  ```
+  gh pr list --search "head:feat/x" --state all --limit 200 --json number,headRefName | jq -e --arg b feat/x 'all(.[]; .headRefName == $b)'
+  ```
+
+- **A filtered count is no larger than the unfiltered count.** Both calls need
+  a `--limit` above the expected count: `gh pr list` returns 30 items by
+  default, and two capped lists compare equal whether the filter applied or not.
+
+  ```
+  total=$(gh pr list --state all --limit 1000 --json number --jq length)
+  gh pr list --state all --limit 1000 --search "head:feat/x" --json number | jq -e --argjson total "$total" 'length <= $total'
+  ```
+
+Notes on the assertion:
+
+- `all(.[]; …)` on an empty array is `true`, so it says nothing about an empty
+  result; that case is [§ A rejected flag looks exactly like "no results"](#a-rejected-flag-looks-exactly-like-no-results)
+  and its control.
+- Exit 4 means `jq` got no input: the `gh` call failed, not the invariant.
+- Pass the expected value with `--arg`, not by splicing it into the filter
+  string, so a quote in a branch name cannot change the expression.
+- Chain the next step on the exit code (`… | jq -e '…' && next-step`) so a
+  violating result never reaches it.
+- `head:` is an exact branch-name match, not a prefix; `gh-json-fields.md`
+  § Search qualifiers covers that case. The `all(.[]; …)` assertion checks
+  that the match held.
