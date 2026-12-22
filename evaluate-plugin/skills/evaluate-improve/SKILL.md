@@ -2,12 +2,12 @@
 name: evaluate-improve
 description: Suggest improvements to SKILL.md content, descriptions, or tool config from eval results. Use when raising pass rates, fixing triggering, or iterating on a skill after evaluation.
 args: <plugin/skill-name> [--apply] [--description-only] [--best-of N]
-allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(cat *), Bash(jq *), Bash(find *), Bash(diff *), AskUserQuestion, TodoWrite
+allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(jq *), Bash(find *), Bash(diff *), AskUserQuestion, TodoWrite
 argument-hint: "git-plugin/git-commit [--apply] [--best-of 3]"
 created: 2026-03-04
-modified: 2026-12-03
+modified: 2026-12-22
 compatibility: claude-code
-reviewed: 2026-03-04
+reviewed: 2026-12-22
 ---
 
 # /evaluate:improve
@@ -57,15 +57,18 @@ eval-case IDs that *failed* with the skill active — these are the cases the
 forthcoming edit is meant to fix, and they are the input to the delta-verify
 gate below:
 
+```bash
+jq -r '[.results[] | select(.config == "with_skill") | select(any(.runs[]; (.grading.summary.pass_rate // 0) < 1)) | .eval_id] | unique' \
+  <plugin>/skills/<skill>/eval-results/benchmark.json
 ```
-cat <plugin>/skills/<skill>/eval-results/benchmark.json \
-  | jq -r '[.cases[] | select(.with_skill.passed == false) | .id]'
-```
+
+A case counts as failed when any of its runs missed an assertion or has no grade.
+The shape is `benchmark.json` in `evaluate-plugin/references/schemas.md`.
 
 This set is distinct from the golden `evals.json` suite as a whole: the golden
 set measures overall pass rate, the source-failure set measures whether the
 edit fixed *the specific failures that motivated it* (AEGIS delta-verify). If
-the set is empty (a clean benchmark, or no per-case data), there is nothing for
+the set is empty (a clean benchmark), there is nothing for
 the gate to verify — skip it and proceed.
 
 ### Step 2: Analyze results
@@ -187,11 +190,10 @@ Changes applied. Run `/evaluate:skill <plugin/skill-name>` to measure improvemen
 
 | Context | Command |
 |---------|---------|
-| Read benchmark | `cat <plugin>/skills/<skill>/eval-results/benchmark.json \| jq .summary` |
-| Read skill | `cat <plugin>/skills/<skill>/SKILL.md` |
-| Read history | `cat <plugin>/skills/<skill>/eval-results/history.json \| jq '.iterations[-1]'` |
-| Check pass rate | `cat <plugin>/skills/<skill>/eval-results/benchmark.json \| jq '.summary.with_skill.mean_pass_rate'` |
-| Source-failure set | `cat <plugin>/skills/<skill>/eval-results/benchmark.json \| jq -r '[.cases[] \| select(.with_skill.passed == false) \| .id]'` |
+| Read benchmark | `jq .summary <plugin>/skills/<skill>/eval-results/benchmark.json` |
+| Read history | `jq '.iterations[-1]' <plugin>/skills/<skill>/eval-results/history.json` |
+| Check pass rate | `jq '.summary.with_skill.mean_pass_rate' <plugin>/skills/<skill>/eval-results/benchmark.json` |
+| Source-failure set | The `jq` command in [Step 1](#step-1-load-eval-results) |
 
 ## Quick Reference
 

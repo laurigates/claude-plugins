@@ -7,9 +7,9 @@ argument-hint: "git-plugin/git-commit [--runs 3] [--baseline] [--harness headles
 agent: general-purpose
 context: fork
 created: 2026-03-04
-modified: 2026-12-03
+modified: 2026-12-22
 compatibility: claude-code
-reviewed: 2026-03-04
+reviewed: 2026-12-22
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (evaluate-skill block) -->
