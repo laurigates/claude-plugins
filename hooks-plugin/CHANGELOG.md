@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.11](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.10...hooks-plugin-v2.23.11) (2026-12-22)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** keep the secret-protection block when its exemption re-check crashes ([#4154](https://github.com/laurigates/claude-plugins/issues/4154)) ([16ddcf7](https://github.com/laurigates/claude-plugins/commit/16ddcf7d79f28d63343d9b56dd77045828042653))
+
 ## [2.23.10](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.9...hooks-plugin-v2.23.10) (2026-12-22)
 
 
