@@ -338,11 +338,13 @@ Next Steps:
 | Technology | Badge URL |
 |------------|-----------|
 | Bun | `https://img.shields.io/badge/runtime-Bun-f9f1e1` |
-| Node.js | `https://img.shields.io/badge/node-%3E%3D20-brightgreen` |
-| TypeScript | `https://img.shields.io/badge/TypeScript-5.x-blue` |
-| Python | `https://img.shields.io/badge/python-3.12-blue` |
-| Rust | `https://img.shields.io/badge/rust-1.75+-orange` |
-| Go | `https://img.shields.io/badge/go-1.22-00ADD8` |
+| Node.js | `https://img.shields.io/badge/node-%3E%3D24-brightgreen` |
+| TypeScript | `https://img.shields.io/badge/TypeScript-7.x-blue` |
+| Python | `https://img.shields.io/badge/python-3.14-blue` |
+| Rust | `https://img.shields.io/badge/rust-1.90+-orange` |
+| Go | `https://img.shields.io/badge/go-1.26-00ADD8` |
+
+The versions are examples: write the minimum that the package file declares.
 
 Keep the badge row to three to five badges; a version, CI and licence badge
 cover most projects.
