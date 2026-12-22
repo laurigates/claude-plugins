@@ -6,7 +6,7 @@ Detailed reference material for basedpyright type checking configuration and pat
 
 ```toml
 [tool.basedpyright]
-# Type checking mode (off, basic, standard, strict, all)
+# Type checking mode (off, basic, standard, strict, recommended, all)
 typeCheckingMode = "strict"
 
 # Python version and platform
@@ -25,7 +25,7 @@ strictDictionaryInference = true
 strictSetInference = true
 strictParameterNoneValue = true
 
-# Additional strict rules (beyond standard Pyright)
+# Rules that strict mode leaves off
 reportUnusedCallResult = "error"
 reportImplicitStringConcatenation = "error"
 reportMissingSuperCall = "error"
@@ -52,8 +52,6 @@ reportIncompatibleMethodOverride = "error"
 reportIncompatibleVariableOverride = "error"
 reportInconsistentConstructor = "error"
 reportOverlappingOverload = "error"
-reportMissingSuperCall = "warning"
-reportUninitializedInstanceVariable = "warning"
 reportInvalidStringEscapeSequence = "error"
 reportUnknownParameterType = "warning"
 reportUnknownArgumentType = "warning"
@@ -69,7 +67,6 @@ reportUnnecessaryCast = "warning"
 reportUnnecessaryComparison = "warning"
 reportAssertAlwaysTrue = "error"
 reportSelfClsParameterName = "error"
-reportImplicitStringConcatenation = "warning"
 reportUndefinedVariable = "error"
 reportUnboundVariable = "error"
 reportInvalidStubStatement = "error"
@@ -91,9 +88,8 @@ exclude = [
 # Stub search paths
 stubPath = "typings"
 
-# Virtual environment detection
-venvPath = "."
-venv = ".venv"
+# The project's .venv is found automatically; basedpyright discourages
+# venvPath/venv in the config. Use --pythonpath for an unusual interpreter.
 ```
 
 ## LSP Integration
@@ -101,14 +97,8 @@ venv = ".venv"
 ### Neovim with nvim-lspconfig
 
 ```lua
--- Using mason.nvim
-require("mason").setup()
-require("mason-lspconfig").setup({
-  ensure_installed = { "basedpyright" }
-})
-
--- Direct configuration
-require("lspconfig").basedpyright.setup({
+-- Neovim 0.11+, with nvim-lspconfig supplying the base config
+vim.lsp.config("basedpyright", {
   settings = {
     basedpyright = {
       analysis = {
@@ -124,6 +114,7 @@ require("lspconfig").basedpyright.setup({
     }
   }
 })
+vim.lsp.enable("basedpyright")
 ```
 
 ### VS Code Settings
@@ -162,11 +153,10 @@ basedpyright-langserver --stdio
 
 | Feature | Basedpyright | Pyright | mypy |
 |---------|-------------|---------|------|
-| **Speed** | Fastest | Fastest | Slower |
-| **Strictness** | Strictest defaults | Configurable | Configurable |
-| **LSP Support** | Built-in | Built-in | Via dmypy |
-| **Type Inference** | Enhanced | Excellent | Good |
-| **Plugin System** | Limited | Limited | Extensive |
+| **Default mode** | `recommended` | `standard` | Non-strict |
+| **LSP Support** | Built-in | Built-in | None |
+| **Baseline file** | Built-in | No | No |
+| **Plugin System** | None | None | Yes |
 | **Community** | Growing | Microsoft-backed | Large |
 | **Additional Rules** | Yes (stricter) | Standard | Via plugins |
 
@@ -174,7 +164,6 @@ basedpyright-langserver --stdio
 
 **Choose Basedpyright when:**
 - You want maximum type safety with stricter defaults
-- You need the fastest type checker available
 - You're starting a new project with strict typing requirements
 - You want additional strictness rules beyond standard Pyright
 - You prefer opinionated defaults over extensive configuration
@@ -261,28 +250,22 @@ stubPath = "typings"  # Directory for custom .pyi files
 ### Ignore Specific Errors
 
 ```python
-# Inline type ignore
-result = unsafe_operation()  # type: ignore[reportUnknownVariableType]
+# File level: a comment on its own line sets rules or the mode for the file
+# pyright: basic, reportMissingImports=false
 
-# File-level ignore
-# basedpyright: ignore[reportMissingImports]
-
-# Function-level ignore
-def legacy_function():  # basedpyright: ignore
-    # No type checking in this function
-    pass
+# Line level
+result = unsafe_operation()  # pyright: ignore[reportUnknownVariableType]
 ```
 
 ### Type Checking Specific Files Only
 
 ```toml
 [tool.basedpyright]
-# Strict checking for new code only
-include = [
-  "src/api/**/*.py",
-  "src/models/**/*.py",
-  "!src/legacy/**/*.py"  # Exclude legacy code
-]
+# include has no "!" negation; use exclude, which wins over include
+include = ["src"]
+exclude = ["src/legacy"]
+# Or check everything, but only these paths in strict mode
+strict = ["src/api", "src/models"]
 ```
 
 ## CI Integration
@@ -320,7 +303,7 @@ jobs:
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: https://github.com/DetachHead/basedpyright
+  - repo: https://github.com/DetachHead/basedpyright-prek-mirror
     rev: v1.40.2
     hooks:
       - id: basedpyright
@@ -355,12 +338,9 @@ include = ["src"]
 ### 2. Progressive Type Coverage
 
 ```bash
-# Generate baseline of current issues
-basedpyright --outputjson > baseline.json
-
-# Fix issues incrementally
-# Use reportUnknownMemberType = "warning" initially
-# Upgrade to "error" when resolved
+# Record current errors in .basedpyright/baseline.json and commit the file.
+# Later runs report new errors only, and drop entries once they are fixed.
+basedpyright --writebaseline
 ```
 
 ### 3. Type Annotations First
@@ -422,10 +402,8 @@ def create_user(data: UserData) -> User:
 ### 6. Monitor Type Coverage
 
 ```bash
-# Check type coverage percentage
-basedpyright --verbose | grep "completion"
-
-# Goal: Aim for 95%+ type annotation coverage
+# Type completeness of an installed package that ships py.typed
+basedpyright --verifytypes my_package --ignoreexternal
 ```
 
 ## Common Issues and Solutions
