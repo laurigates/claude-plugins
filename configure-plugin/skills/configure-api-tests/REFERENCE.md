@@ -7,169 +7,123 @@ Templates and code examples for API contract testing configuration.
 ### Install Dependencies
 
 ```bash
-bun add --dev @pact-foundation/pact @pact-foundation/pact-core
+bun add --dev @pact-foundation/pact vitest
 ```
 
-### Consumer Test Template (`tests/contract/consumer/userService.pact.ts`)
+### Consumer Test Template (`tests/contract/consumer/user-service.pact.test.ts`)
+
+`PactV4` takes method, path and status as arguments and the rest through a
+builder callback. The object form (`withRequest({ method, path, … })`) belongs to
+`PactV3` and does not type-check here. The file name needs `.test.` for Vitest to
+collect it.
 
 ```typescript
-import { PactV4, MatchersV3 } from '@pact-foundation/pact';
-import { resolve } from 'path';
+import { resolve } from 'node:path';
+import { MatchersV3, PactV4 } from '@pact-foundation/pact';
+import { describe, expect, it } from 'vitest';
 
-const { like, eachLike, regex, datetime } = MatchersV3;
+const { datetime, integer, like, regex } = MatchersV3;
 
-const provider = new PactV4({
+const pact = new PactV4({
   consumer: 'frontend-app',
   provider: 'user-service',
-  dir: resolve(__dirname, '../../../pacts'),
+  dir: resolve(import.meta.dirname, '../../../pacts'),
   logLevel: 'warn',
 });
 
-describe('User Service Contract', () => {
-  describe('GET /api/users/:id', () => {
-    it('returns a user when user exists', async () => {
-      await provider
-        .addInteraction()
-        .given('a user with ID 1 exists')
-        .uponReceiving('a request to get user 1')
-        .withRequest({
-          method: 'GET',
-          path: '/api/users/1',
-          headers: {
-            Accept: 'application/json',
-          },
-        })
-        .willRespondWith({
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: {
-            id: like(1),
-            name: like('John Doe'),
-            email: regex(/^[\w.-]+@[\w.-]+\.\w+$/, 'john@example.com'),
-            createdAt: datetime("yyyy-MM-dd'T'HH:mm:ss.SSSXXX"),
-          },
-        })
-        .executeTest(async (mockServer) => {
-          const response = await fetch(`${mockServer.url}/api/users/1`, {
-            headers: { Accept: 'application/json' },
-          });
-
-          expect(response.status).toBe(200);
-
-          const user = await response.json();
-          expect(user).toHaveProperty('id');
-          expect(user).toHaveProperty('name');
-          expect(user).toHaveProperty('email');
+describe('GET /api/users/:id', () => {
+  it('returns a user when user exists', async () => {
+    await pact
+      .addInteraction()
+      .given('a user with ID 1 exists')
+      .uponReceiving('a request to get user 1')
+      .withRequest('GET', '/api/users/1', (request) => {
+        request.headers({ Accept: 'application/json' });
+      })
+      .willRespondWith(200, (response) => {
+        response.jsonBody({
+          id: integer(1),
+          name: like('John Doe'),
+          email: regex(/^[\w.-]+@[\w.-]+\.\w+$/, 'john@example.com'),
+          createdAt: datetime("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", '2026-01-02T03:04:05.678Z'),
         });
-    });
-
-    it('returns 404 when user does not exist', async () => {
-      await provider
-        .addInteraction()
-        .given('no user with ID 999 exists')
-        .uponReceiving('a request to get non-existent user')
-        .withRequest({
-          method: 'GET',
-          path: '/api/users/999',
-          headers: {
-            Accept: 'application/json',
-          },
-        })
-        .willRespondWith({
-          status: 404,
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: {
-            error: like('User not found'),
-            code: like('USER_NOT_FOUND'),
-          },
-        })
-        .executeTest(async (mockServer) => {
-          const response = await fetch(`${mockServer.url}/api/users/999`, {
-            headers: { Accept: 'application/json' },
-          });
-
-          expect(response.status).toBe(404);
+      })
+      .executeTest(async (mockServer) => {
+        // Call your own client here, not fetch: the pact records what it sends
+        const response = await fetch(`${mockServer.url}/api/users/1`, {
+          headers: { Accept: 'application/json' },
         });
-    });
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ id: 1, name: 'John Doe' });
+      });
   });
 
-  describe('POST /api/users', () => {
-    it('creates a new user', async () => {
-      await provider
-        .addInteraction()
-        .uponReceiving('a request to create a user')
-        .withRequest({
-          method: 'POST',
-          path: '/api/users',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: {
-            name: like('Jane Doe'),
-            email: like('jane@example.com'),
-          },
-        })
-        .willRespondWith({
-          status: 201,
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: {
-            id: like(1),
-            name: like('Jane Doe'),
-            email: like('jane@example.com'),
-            createdAt: datetime("yyyy-MM-dd'T'HH:mm:ss.SSSXXX"),
-          },
-        })
-        .executeTest(async (mockServer) => {
-          const response = await fetch(`${mockServer.url}/api/users`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify({
-              name: 'Jane Doe',
-              email: 'jane@example.com',
-            }),
-          });
+  it('returns 404 when user does not exist', async () => {
+    await pact
+      .addInteraction()
+      .given('no user with ID 999 exists')
+      .uponReceiving('a request to get a non-existent user')
+      .withRequest('GET', '/api/users/999')
+      .willRespondWith(404, (response) => {
+        response.jsonBody({ code: like('USER_NOT_FOUND') });
+      })
+      .executeTest(async (mockServer) => {
+        const response = await fetch(`${mockServer.url}/api/users/999`);
+        expect(response.status).toBe(404);
+      });
+  });
+});
 
-          expect(response.status).toBe(201);
+describe('POST /api/users', () => {
+  it('creates a new user', async () => {
+    await pact
+      .addInteraction()
+      .uponReceiving('a request to create a user')
+      .withRequest('POST', '/api/users', (request) => {
+        request.jsonBody({ name: like('Jane Doe'), email: like('jane@example.com') });
+      })
+      .willRespondWith(201, (response) => {
+        response.jsonBody({ id: integer(1), name: like('Jane Doe') });
+      })
+      .executeTest(async (mockServer) => {
+        const response = await fetch(`${mockServer.url}/api/users`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Jane Doe', email: 'jane@example.com' }),
         });
-    });
+        expect(response.status).toBe(201);
+      });
   });
 });
 ```
 
-### Provider Verification Template (`tests/contract/provider/userService.provider.ts`)
+### Provider Verification Template (`tests/contract/provider/user-service.provider.test.ts`)
 
 ```typescript
+import type { Server } from 'node:http';
+import { resolve } from 'node:path';
 import { Verifier } from '@pact-foundation/pact';
-import { resolve } from 'path';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { app } from '../../../src/app'; // Your Express/Fastify app
 import { setupTestDatabase, seedProviderStates } from '../helpers/database';
 
 describe('User Service Provider Verification', () => {
-  let server: any;
+  let server: Server;
 
   beforeAll(async () => {
     await setupTestDatabase();
     server = app.listen(3001);
   });
 
-  afterAll(async () => {
+  afterAll(() => {
     server.close();
   });
 
   it('validates the expectations of the consumer', async () => {
     const verifier = new Verifier({
       providerBaseUrl: 'http://localhost:3001',
-      pactUrls: [resolve(__dirname, '../../../pacts/frontend-app-user-service.json')],
+      pactUrls: [resolve(import.meta.dirname, '../../../pacts/frontend-app-user-service.json')],
       // Or use Pact Broker:
       // pactBrokerUrl: process.env.PACT_BROKER_URL,
       // providerVersion: process.env.GIT_SHA,
@@ -197,64 +151,65 @@ describe('User Service Provider Verification', () => {
 ### Install Dependencies
 
 ```bash
-uv add --group dev pact-python
+uv add --group dev pact-python httpx
 ```
 
 ### Consumer Test Template (`tests/contract/consumer/test_user_service.py`)
 
+For pact-python 3 and later. The 2.x API (`Consumer(...).has_pact_with(...)`,
+`Like`, `Term`, `start_service()`) is gone from the `pact` module.
+
 ```python
+from pathlib import Path
+
+import httpx
 import pytest
-from pact import Consumer, Provider, Like, EachLike, Term
-import requests
+from pact import Pact, match
 
-pact = Consumer('frontend-app').has_pact_with(
-    Provider('user-service'),
-    pact_dir='./pacts',
-    log_dir='./logs',
-)
+PACT_DIR = Path(__file__).parents[3] / "pacts"
 
-@pytest.fixture(scope='module')
-def pact_setup():
-    pact.start_service()
+
+@pytest.fixture
+def pact():
+    pact = Pact("frontend-app", "user-service")
     yield pact
-    pact.stop_service()
+    pact.write_file(PACT_DIR)
 
-def test_get_user(pact_setup):
-    """Test getting a user by ID."""
-    expected = {
-        'id': Like(1),
-        'name': Like('John Doe'),
-        'email': Term(r'^[\w.-]+@[\w.-]+\.\w+$', 'john@example.com'),
-    }
 
-    (pact_setup
-        .given('a user with ID 1 exists')
-        .upon_receiving('a request to get user 1')
-        .with_request('GET', '/api/users/1')
-        .will_respond_with(200, body=expected))
+def test_get_user(pact):
+    (
+        pact.upon_receiving("a request to get user 1")
+        .given("a user with ID 1 exists")
+        .with_request("GET", "/api/users/1")
+        .will_respond_with(200)
+        .with_body(
+            {
+                "id": match.int(1),
+                "name": match.str("John Doe"),
+                "email": match.regex("john@example.com", regex=r"^[\w.-]+@[\w.-]+\.\w+$"),
+            },
+            content_type="application/json",
+        )
+    )
 
-    with pact_setup:
-        result = requests.get(f'{pact_setup.uri}/api/users/1')
+    with pact.serve() as server:
+        # Call your own client here: the pact records what it sends
+        response = httpx.get(f"{server.url}/api/users/1")
 
-    assert result.status_code == 200
-    assert 'id' in result.json()
-    assert 'name' in result.json()
+    assert response.status_code == 200
+    assert response.json()["name"] == "John Doe"
 
-def test_get_nonexistent_user(pact_setup):
-    """Test 404 response for non-existent user."""
-    (pact_setup
-        .given('no user with ID 999 exists')
-        .upon_receiving('a request to get non-existent user')
-        .with_request('GET', '/api/users/999')
-        .will_respond_with(404, body={
-            'error': Like('User not found'),
-            'code': Like('USER_NOT_FOUND'),
-        }))
 
-    with pact_setup:
-        result = requests.get(f'{pact_setup.uri}/api/users/999')
+def test_get_nonexistent_user(pact):
+    (
+        pact.upon_receiving("a request to get a non-existent user")
+        .given("no user with ID 999 exists")
+        .with_request("GET", "/api/users/999")
+        .will_respond_with(404)
+    )
 
-    assert result.status_code == 404
+    with pact.serve() as server:
+        assert httpx.get(f"{server.url}/api/users/999").status_code == 404
 ```
 
 ## OpenAPI Validation (JavaScript/TypeScript)
@@ -262,14 +217,14 @@ def test_get_nonexistent_user(pact_setup):
 ### Install Dependencies
 
 ```bash
-bun add --dev @apidevtools/swagger-parser ajv ajv-formats
+bun add --dev @apidevtools/swagger-parser ajv ajv-formats openapi-types
 bun add --dev openapi-typescript  # For TypeScript types from OpenAPI
 ```
 
 ### OpenAPI Validator (`tests/api/openapi-validator.ts`)
 
 ```typescript
-import Ajv from 'ajv';
+import Ajv from 'ajv/dist/2020'; // OpenAPI 3.1 uses JSON Schema 2020-12; for 3.0 import 'ajv'
 import addFormats from 'ajv-formats';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import { OpenAPIV3 } from 'openapi-types';
@@ -400,10 +355,7 @@ describe('Users API - OpenAPI Compliance', () => {
 
       const result = validator.validateResponse('/api/users', 'GET', 200, response.body);
 
-      expect(result.valid).toBe(true);
-      if (!result.valid) {
-        console.error('Validation errors:', result.errors);
-      }
+      expect(result.errors).toEqual([]);
     });
   });
 
@@ -456,7 +408,7 @@ describe('Users API - OpenAPI Compliance', () => {
 ### Install oasdiff
 
 ```bash
-bun add --dev @oasdiff/oasdiff
+bun add --dev @oasdiff/oasdiff   # not `oasdiff`: that npm name is an empty placeholder
 # Or via homebrew
 brew install oasdiff
 ```
@@ -479,8 +431,10 @@ brew install oasdiff
 
 ```bash
 bun add zod
-bun add --dev @anatine/zod-openapi  # Optional: generate OpenAPI from Zod
 ```
+
+Zod 4 converts schemas itself: `z.toJSONSchema(UserSchema, { target: 'openapi-3.0' })`
+(without `target`: JSON Schema 2020-12, which OpenAPI 3.1 uses).
 
 ### Schema Definitions (`src/schemas/user.ts`)
 
@@ -488,11 +442,11 @@ bun add --dev @anatine/zod-openapi  # Optional: generate OpenAPI from Zod
 import { z } from 'zod';
 
 export const UserSchema = z.object({
-  id: z.number().int().positive(),
+  id: z.int().positive(),
   name: z.string().min(1).max(100),
-  email: z.string().email(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime().optional(),
+  email: z.email(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime().optional(),
 });
 
 export const CreateUserSchema = UserSchema.omit({
@@ -513,7 +467,7 @@ export type UpdateUser = z.infer<typeof UpdateUserSchema>;
 ### Schema Test Template (`tests/api/schema.test.ts`)
 
 ```typescript
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../../src/app';
 import { UserSchema, UserListSchema } from '../../src/schemas/user';
@@ -525,12 +479,8 @@ describe('API Schema Validation', () => {
         .get('/api/users')
         .expect(200);
 
-      const result = UserListSchema.safeParse(response.body);
-
-      expect(result.success).toBe(true);
-      if (!result.success) {
-        console.error('Schema errors:', result.error.format());
-      }
+      // parse() throws with the failing paths, which the runner prints
+      UserListSchema.parse(response.body);
     });
   });
 
@@ -540,9 +490,7 @@ describe('API Schema Validation', () => {
         .get('/api/users/1')
         .expect(200);
 
-      const result = UserSchema.safeParse(response.body);
-
-      expect(result.success).toBe(true);
+      UserSchema.parse(response.body);
     });
   });
 });
@@ -568,7 +516,7 @@ jobs:
   consumer-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: oven-sh/setup-bun@v2.2.0
 
@@ -598,7 +546,7 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: oven-sh/setup-bun@v2.2.0
 
@@ -606,7 +554,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Download pacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8.0.2
         with:
           name: pacts
           path: pacts/
@@ -619,22 +567,20 @@ jobs:
   openapi-validation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Validate OpenAPI spec
         run: |
-          bunx @apidevtools/swagger-cli validate openapi.yaml
+          bunx @redocly/cli lint openapi.yaml
 
       - name: Check for breaking changes
         if: github.event_name == 'pull_request'
         run: |
           git fetch origin main
-          git show origin/main:openapi.yaml > openapi-main.yaml || echo "No existing spec"
-
-          if [ -f openapi-main.yaml ]; then
-            bunx oasdiff breaking openapi-main.yaml openapi.yaml --fail-on ERR
+          if git show origin/main:openapi.yaml > openapi-main.yaml; then
+            bunx --package @oasdiff/oasdiff oasdiff breaking openapi-main.yaml openapi.yaml --fail-on ERR
           fi
 
   # Same-repo consumer and provider only. When they live in different
@@ -668,7 +614,7 @@ the standalone binary.
     runs-on: ubuntu-latest
     needs: consumer-tests
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: pacts
           path: pacts/
@@ -763,10 +709,10 @@ Move to a broker when consumers multiply or teams deploy independently.
     "test:contract": "bun run test:contract:consumer && bun run test:contract:provider",
     "test:contract:consumer": "vitest run tests/contract/consumer/",
     "test:contract:provider": "vitest run tests/contract/provider/",
-    "test:openapi": "vitest run tests/api/*.openapi.test.ts",
+    "test:openapi": "vitest run .openapi.test",
     "test:schema": "vitest run tests/api/schema.test.ts",
-    "openapi:validate": "bunx @apidevtools/swagger-cli validate openapi.yaml",
-    "openapi:bundle": "bunx @apidevtools/swagger-cli bundle openapi.yaml -o dist/openapi.json",
+    "openapi:validate": "bunx @redocly/cli lint openapi.yaml",
+    "openapi:bundle": "bunx @redocly/cli bundle openapi.yaml -o dist/openapi.json",
     "openapi:types": "bunx openapi-typescript openapi.yaml -o src/types/api.d.ts"
   }
 }
