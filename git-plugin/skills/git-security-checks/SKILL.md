@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: git-security-checks
 description: "Pre-commit security validation and secret detection via gitleaks. Use when scanning for secrets, setting up gitleaks, or configuring .gitleaks.toml pre-commit security."
 user-invocable: false
-allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/git-security-checks/scripts/security-scan.sh *), Bash(gitleaks *), Bash(pre-commit run *), Bash(pre-commit install *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(git commit *), Read
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/git-security-checks/scripts/security-scan.sh *), Bash(gitleaks *), Bash(jq *), Bash(sort *), Bash(uniq *), Bash(pre-commit run *), Bash(pre-commit install *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(git commit *), Read
 ---
 
 # Git Security Checks
@@ -33,7 +33,7 @@ Expert guidance for pre-commit security validation and secret detection using gi
 Run the comprehensive security scan pipeline in one command:
 
 ```bash
-# Full scan: check all tracked files
+# Full scan: git history, plus the names of all tracked files
 bash "${CLAUDE_PLUGIN_ROOT}/skills/git-security-checks/scripts/security-scan.sh"
 
 # Staged-only: check only files about to be committed
@@ -56,16 +56,23 @@ go install github.com/gitleaks/gitleaks/v8@latest
 # Install gitleaks (binary download)
 # See https://github.com/gitleaks/gitleaks/releases
 
-# Scan repository
-gitleaks detect --source .
+# What each command reads (gitleaks 8.19 and later)
+gitleaks git .              # commits only: uncommitted changes are not scanned
+gitleaks git --staged .     # the index: what the next commit adds
+gitleaks dir .              # files on disk, also untracked and ignored ones
+echo "$TEXT" | gitleaks stdin
 
-# Scan with verbose output
-gitleaks detect --source . --verbose
+# Show the findings without printing the secrets
+gitleaks git --staged --redact --verbose .
 ```
+
+`detect` and `protect` are the old names of these: `detect --source .` is `gitleaks git .`, and
+`protect --staged` is `gitleaks git --staged .`. They still run, but are hidden from `--help`.
+The exit code is 1 when something is found.
 
 ### Configuration
 
-Create `.gitleaks.toml` for project-specific allowlists. Keep the `[extend]` block: gitleaks loads rules only from `[extend]` and `[[rules]]`, so a file with just an `[allowlist]` loads zero rules and every scan reports clean. `scripts/security-scan.sh` reports that as `CONFIG=inert`.
+Create `.gitleaks.toml` for project-specific allowlists. Keep the `[extend]` block: gitleaks loads rules only from `[extend]` and `[[rules]]`, so a file with just an `[[allowlists]]` table loads zero rules and every scan reports clean. `scripts/security-scan.sh` reports that as `CONFIG=inert`.
 
 ```toml
 title = "Gitleaks Configuration"
@@ -73,7 +80,7 @@ title = "Gitleaks Configuration"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Project-wide allowlist for false positives"
 paths = [
     '''test/fixtures/.*''',
@@ -81,25 +88,23 @@ paths = [
 ]
 
 regexes = [
-    '''example\.com''',
-    '''localhost''',
     '''fake-key-for-testing''',
 ]
 ```
+
+`regexes` are matched against the found secret, unless `regexTarget` is `"match"` or
+`"line"`. Before 8.25 the table was the single `[allowlist]`, which still works.
 
 ### Pre-commit Scan Workflow
 
 Run gitleaks before every commit:
 
 ```bash
-# Scan for secrets in current state
-gitleaks detect --source .
+git add src/file.ts
+gitleaks git --staged .
 
-# Scan only staged changes (pre-commit mode)
-gitleaks protect --staged
-
-# Scan with specific config
-gitleaks detect --source . --config .gitleaks.toml
+# With a config in another place than .gitleaks.toml
+gitleaks git --staged --config path/to/gitleaks.toml .
 ```
 
 ### Managing False Positives
@@ -122,7 +127,7 @@ password = "test-fixture"  # gitleaks:allow
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 paths = [
     '''test/fixtures/.*''',
     '''.*\.example$''',
@@ -136,12 +141,8 @@ paths = [
 [extend]
 useDefault = true
 
-[allowlist]
-regexes = [
-    '''example\.com''',
-    '''localhost''',
-    '''PLACEHOLDER''',
-]
+[[allowlists]]
+regexes = ['''PLACEHOLDER''']
 ```
 
 **4. Per-rule allowlists** — target specific detection rules:
@@ -150,26 +151,30 @@ regexes = [
 [extend]
 useDefault = true
 
-[[rules]]
-id = "generic-api-key"
-description = "Generic API Key"
-
-[rules.allowlist]
+[[allowlists]]
+targetRules = ["generic-api-key"]
 regexes = ['''test-api-key-.*''']
 paths = ['''test/.*''']
+```
+
+**5. One finding** — put its fingerprint in `.gitleaksignore`. This is the narrowest
+form, and the one for a revoked secret that stays in history:
+
+```bash
+gitleaks git --report-format json --report-path - --redact . | jq -r '.[].Fingerprint'
 ```
 
 ### Complete Pre-commit Security Flow
 
 ```bash
-# 1. Scan for secrets
-gitleaks protect --staged
-
-# 2. Run all pre-commit hooks
-pre-commit run --all-files --show-diff-on-failure
-
-# 3. Stage your actual changes
+# 1. Stage first: the scan reads the index, so before `git add` it passes on zero bytes
 git add src/file.ts
+
+# 2. Scan what is staged
+gitleaks git --staged --redact --verbose .
+
+# 3. Run the pre-commit hooks on the staged files
+pre-commit run --show-diff-on-failure
 
 # 4. Show what's staged
 git status
@@ -188,7 +193,7 @@ Example configuration with gitleaks:
 ```yaml
 repos:
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.22.1
+    rev: v8.30.0
     hooks:
       - id: gitleaks
 ```
