@@ -7,32 +7,26 @@ Detailed configuration templates, migration guides, and integration patterns for
 ### Installation
 
 ```bash
-npm install --save-dev @biomejs/biome
+npm install --save-dev --save-exact @biomejs/biome
 # or
-bun add --dev @biomejs/biome
+bun add --dev --exact @biomejs/biome
 ```
 
 ### biome.json Template
 
+For Biome 2. A 1.x file (`files.include`/`ignore`, top-level `organizeImports`,
+`noConsoleLog`) is rejected; `biome migrate --write` converts it.
+
 ```json
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
     "useIgnoreFile": true
   },
   "files": {
-    "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx"],
-    "ignore": [
-      "node_modules",
-      "dist",
-      "build",
-      ".next",
-      "coverage",
-      "*.config.js",
-      "*.config.ts"
-    ]
+    "includes": ["**", "!**/dist", "!**/build", "!**/.next", "!**/coverage"]
   },
   "formatter": {
     "enabled": true,
@@ -44,10 +38,10 @@ bun add --dev @biomejs/biome
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "warn",
-        "noConsoleLog": "warn"
+        "noConsole": "warn"
       },
       "complexity": {
         "noExcessiveCognitiveComplexity": "warn",
@@ -62,9 +56,6 @@ bun add --dev @biomejs/biome
       }
     }
   },
-  "organizeImports": {
-    "enabled": true
-  },
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
@@ -72,14 +63,13 @@ bun add --dev @biomejs/biome
       "trailingCommas": "all",
       "arrowParentheses": "always"
     }
-  },
-  "json": {
-    "formatter": {
-      "enabled": true
-    }
   }
 }
 ```
+
+`useIgnoreFile` needs a `.gitignore` to exist. Import sorting and JSON formatting
+are on by default. Warnings do not fail
+`biome ci`: use `"error"` for rules that must block, or `--error-on-warnings`.
 
 ### npm Scripts
 
@@ -133,7 +123,7 @@ select = [
     "B",      # flake8-bugbear
     "C4",     # flake8-comprehensions
     "SIM",    # flake8-simplify
-    "TCH",    # flake8-type-checking
+    "TC",     # flake8-type-checking
     "PTH",    # flake8-use-pathlib
     "RUF",    # Ruff-specific rules
 ]
@@ -147,7 +137,7 @@ ignore = [
 # Per-file ignores
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]  # Unused imports
-"tests/**/*.py" = ["S101"]  # Use of assert
+"tests/**/*.py" = ["S101"]  # Use of assert; matters only if "S" is selected
 
 [tool.ruff.lint.isort]
 known-first-party = ["your_package"]
@@ -172,13 +162,10 @@ line-ending = "auto"
 # Enable pedantic lints
 pedantic = { level = "warn", priority = -1 }
 
-# Specific lints to deny
-all = "warn"
-correctness = "deny"
-suspicious = "deny"
-complexity = "warn"
-perf = "warn"
-style = "warn"
+# `all` covers correctness, suspicious, complexity, perf and style. Groups need a
+# lower priority than single lints: Cargo ignores the order of the table, and
+# clippy's lint_groups_priority reports a group left at priority 0
+all = { level = "warn", priority = -1 }
 
 # Allow some pedantic lints that are too noisy
 module-name-repetitions = "allow"
@@ -195,15 +182,30 @@ unsafe-code = "deny"
 missing-docs = "warn"
 ```
 
+`unwrap-used` and `expect-used` also fire in tests. Allow them there:
+
+```toml
+# clippy.toml
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+```
+
 ### Workspace Configuration
 
 ```toml
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-all = "warn"
+all = { level = "warn", priority = -1 }
 
 [workspace.lints.rust]
 unsafe-code = "deny"
+```
+
+```toml
+# Each member crate: without this the workspace lints do not apply to it
+[lints]
+workspace = true
 ```
 
 ### Run Command
@@ -224,11 +226,13 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 ### ESLint to Biome
 
-1. Install Biome: `bun add --dev @biomejs/biome`
-2. Create `biome.json` (see [§ biome.json Template](#biomejson-template))
+1. Install Biome: `bun add --dev --exact @biomejs/biome`
+2. Import the rules while ESLint is still installed: `bunx biome init`, then `bunx biome migrate eslint --write` and `bunx biome migrate prettier --write`
 3. Remove ESLint: `bun remove eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin`
-4. Remove config files: `rm .eslintrc* .eslintignore`
+4. Remove its config files (`.eslintrc*`, `eslint.config.*`, `.eslintignore`)
 5. Update npm scripts and pre-commit hooks
+
+Plugin coverage and the full procedure: `migration-patterns-plugin:eslint-to-biome`.
 
 ## Pre-commit Integration
 
@@ -240,7 +244,7 @@ repos:
     rev: v2.6.11
     hooks:
       - id: biome-check
-        additional_dependencies: ["@biomejs/biome@2.4.16"]
+        additional_dependencies: ["@biomejs/biome@2.6.11"] # same version as package.json
 ```
 
 ### Ruff
@@ -248,9 +252,9 @@ repos:
 ```yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.15
+    rev: v0.17.8
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 ```
@@ -301,7 +305,7 @@ Linting Configuration Compliance Report
 ========================================
 Project: [name]
 Language: [TypeScript | Python | Rust]
-Linter: [Biome 1.x | Ruff 0.x | Clippy 1.x]
+Linter: [Biome 2.x | Ruff 0.x | Clippy 1.x]
 
 Configuration:
   Config file             biome.json                 [EXISTS | MISSING]

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Set up linters (Biome, Ruff, Clippy) and wire them into pre-commit and CI. Use when a repo has no linter config, migrating ESLint to Biome, or auditing lint rules."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(bun remove *), Bash(npm install *), Bash(uv add *), Bash(uv remove *), Bash(cargo clippy *), Bash(jq *), Bash(grep *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--linter <biome|ruff|clippy>]"
@@ -29,7 +29,7 @@ Check and configure linting tools against modern best practices.
 - Biome config: !`find . -maxdepth 1 -name 'biome.json' -o -name 'biome.jsonc'`
 - Ruff config: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -l 'tool.ruff' {} +`
 - Clippy config: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -l 'lints.clippy' {} +`
-- Legacy linters: !`find . -maxdepth 1 \( -name '.eslintrc*' -o -name '.flake8' -o -name '.pylintrc' \)`
+- Legacy linters: !`find . -maxdepth 1 \( -name '.eslintrc*' -o -name 'eslint.config.*' -o -name '.flake8' -o -name '.pylintrc' \)`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' \)`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
 - CI workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml'`
@@ -60,6 +60,7 @@ Read the values in [Context](#context) and determine:
 | `biome.json` | JavaScript/TypeScript | Biome |
 | `pyproject.toml` [tool.ruff] | Python | Ruff |
 | `.flake8` | Python | Flake8 (legacy) |
+| `.eslintrc*`, `eslint.config.*` | JavaScript/TypeScript | ESLint (legacy here) |
 | `Cargo.toml` [lints.clippy] | Rust | Clippy |
 
 If `--linter` flag is set, use that linter regardless of detection.
@@ -90,7 +91,8 @@ For each detected linter, check configuration completeness:
 **Clippy:**
 - `Cargo.toml` has `[lints.clippy]` section
 - Pedantic lints enabled
-- Workspace-level lints if applicable
+- Every lint *group* has `priority = -1` (otherwise clippy's `lint_groups_priority` fails the run)
+- In a workspace, each member has `[lints] workspace = true`
 
 ### Step 4: Generate compliance report
 
