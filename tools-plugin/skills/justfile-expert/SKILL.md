@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-14
-reviewed: 2026-02-06
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: justfile-expert
 description: Just command runner expertise — Justfile syntax, recipes, parameters, modules, shebang recipes. Use when authoring justfiles, project commands, or task automation.
 user-invocable: false
-allowed-tools: Bash(just --list *), Bash(just -l *), Bash(just --summary *), Bash(just --dump *), Bash(grep *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/just-recipe-help.py *), Grep, Glob, Read, Write, Edit, TodoWrite
+allowed-tools: Bash(just --list *), Bash(just -l *), Bash(just --summary *), Bash(just --usage *), Bash(just --dump *), Bash(grep *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/just-recipe-help.py *), Grep, Glob, Read, Write, Edit, TodoWrite
 model: sonnet
 ---
 
@@ -170,17 +170,21 @@ a block, so inserting a recipe between a block and the recipe it describes
 hands the block to the newcomer — the original then lists blank, and nothing
 warns. Re-read `just --list` after inserting a recipe into an existing file.
 
-**A recipe with a required positional has no `--help` form.** `recipe *ARGS:`
+**A required positional keeps `--help` from reaching the tool.** `recipe *ARGS:`
 forwards `--help` to the underlying tool, but just refuses the call before the
 tool runs once a positional is required:
 
 ```
 $ just autotune --help
 error: recipe `autotune` got 1 positional argument but takes at least 2
+usage:
+    just autotune IN OUT [FLAGS...]
 ```
 
-There is no bare-help spelling for such a recipe. Put the flags in its `[doc]`
-or comment block, or add a `help` recipe that prints them.
+`just --usage autotune` prints the same usage without the error. Both show
+just's own parameters, never the wrapped tool's flags, so put those in the
+recipe's `[doc]` or comment block. A recipe that declares its options with
+`[arg("n", long="name", help="…")]` does answer `--help` itself.
 
 **Recipe Dependencies**
 ```just

@@ -6,8 +6,8 @@ For [SKILL.md](../SKILL.md).
 
 | Feature | Just | Make | mise tasks |
 |---------|------|------|------------|
-| Syntax | Simple, clear | Complex, tabs required | YAML |
-| Dependencies | Built-in | Built-in | Manual |
+| Syntax | Simple, clear | Complex, tabs required | TOML, or a script file with `#MISE` headers |
+| Dependencies | Built-in | Built-in | Built-in (`depends`) |
 | Parameters | Full support | Limited | Full support |
 | Cross-platform | Excellent | Good | Excellent |
 | Tool versions | No | No | Yes |

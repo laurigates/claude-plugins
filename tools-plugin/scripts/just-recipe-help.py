@@ -11,8 +11,9 @@ opening it.
 Two mechanical reasons the obvious escapes do not work:
 
   1. `just <recipe> --help` is REFUSED BY JUST for any recipe with a required
-     positional: "got 1 positional argument but takes at least 2". There is no
-     bare-help spelling for such a recipe.
+     positional: "got 1 positional argument but takes at least 2". The usage
+     line it prints, like `just --usage <recipe>`, names the recipe's own
+     parameters and not the wrapped tool's flags.
   2. Supplying dummy positionals does reach the tool -- and a script whose
      argparse sits behind a module-scope import of a heavy dependency raises
      ImportError before argparse ever runs, so --help is unreachable on any

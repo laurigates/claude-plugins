@@ -42,7 +42,8 @@ db-migrate:
 db-revision message:
     uv run alembic revision --autogenerate -m "{{message}}"
 
-# Reset database
+# Reset database (destroys data)
+[confirm("Drop every table in the local database? [y/N]")]
 db-reset:
     uv run alembic downgrade base
     uv run alembic upgrade head
