@@ -1,6 +1,6 @@
 ---
 created: 2026-01-19
-modified: 2026-11-14
+modified: 2026-12-22
 reviewed: 2026-04-25
 allowed-tools: Bash(find *), Bash(bunx playwright test *), Bash(bunx vitest run *), Bash(bunx jest *), Bash(cargo test *), Bash(go test *), Read, Grep, Glob, TodoWrite
 args: "<file-path> [--serial] [--debug]"
@@ -57,7 +57,7 @@ bunx playwright test "$FILE" --max-failures=1 --headed --debug
 bunx vitest run "$FILE" --bail=1 --reporter=dot
 
 # With --serial
-bunx vitest run "$FILE" --bail=1 --pool=forks --poolOptions.threads.singleThread --reporter=dot
+bunx vitest run "$FILE" --bail=1 --maxWorkers=1 --maxConcurrency=1 --reporter=dot
 
 # With --debug
 bunx vitest run "$FILE" --bail=1 --inspect-brk
