@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.12.1](https://github.com/laurigates/claude-plugins/compare/container-plugin-v2.12.0...container-plugin-v2.12.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **container-plugin:** correct the uv, Alpine and distroless container advice ([a86d50a](https://github.com/laurigates/claude-plugins/commit/a86d50ae5efb0b66ab495e45097344adccfc424c)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **container-plugin:** fix the Skaffold security test template and verify stage ([cd236df](https://github.com/laurigates/claude-plugins/commit/cd236df04c8e2eb193fbe326da4e0e34e71d320c)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [2.12.0](https://github.com/laurigates/claude-plugins/compare/container-plugin-v2.11.5...container-plugin-v2.12.0) (2026-11-26)
 
 

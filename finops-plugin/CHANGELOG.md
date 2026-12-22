@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.1](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.5.0...finops-plugin-v1.5.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **finops-plugin:** correct the Actions cache limits, filters and cleanup workflow ([7269131](https://github.com/laurigates/claude-plugins/commit/72691314969b47e8be996d863e5b79d726178f8f)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
+
+### Documentation
+
+* **finops-plugin:** route from finops-waste to the one-pass report ([aad8922](https://github.com/laurigates/claude-plugins/commit/aad892245a4b1f69cc239a3920cd40cae6be6e1f)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.5.0](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.4.8...finops-plugin-v1.5.0) (2026-12-18)
 
 

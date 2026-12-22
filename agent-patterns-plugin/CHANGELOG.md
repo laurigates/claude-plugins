@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.65.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.65.0...agent-patterns-plugin-v2.65.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent-patterns-plugin:** make the settings parser survive a missing field ([9584cbc](https://github.com/laurigates/claude-plugins/commit/9584cbcbe46a253129073f59c7c3b6045236feb9)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [2.65.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.64.0...agent-patterns-plugin-v2.65.0) (2026-12-22)
 
 

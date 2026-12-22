@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.4](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.3...workflow-orchestration-plugin-v1.20.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **workflow-orchestration-plugin:** resume an interrupted phase and commit new files ([128d89e](https://github.com/laurigates/claude-plugins/commit/128d89e2db6e380bdf0e10c104868f7769448c5d)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.20.3](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.2...workflow-orchestration-plugin-v1.20.3) (2026-12-05)
 
 

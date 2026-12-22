@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.30.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.0...testing-plugin-v3.30.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **skills:** match the tool grants to the corrected examples ([2c4c791](https://github.com/laurigates/claude-plugins/commit/2c4c791772c27f7913dd9ec163b1d887a1bc5ef1)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **testing-plugin:** await fast-check assertions and register Hypothesis profiles ([b601d2b](https://github.com/laurigates/claude-plugins/commit/b601d2b0cf2c8834ef1303c835c08824755d6d4e)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **testing-plugin:** correct Playwright flags and the CI image ([bb6bf14](https://github.com/laurigates/claude-plugins/commit/bb6bf147cc30c8642540f9d3f004df512e2e12c0)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **testing-plugin:** correct test-quality commands and examples ([fe7d1c4](https://github.com/laurigates/claude-plugins/commit/fe7d1c4a7b5998b92a555dfa474826b524e6b607)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **testing-plugin:** correct Vitest flags, watch mode and coverage scope ([1da9882](https://github.com/laurigates/claude-plugins/commit/1da988274cb4465f3f03632d0080be51e81f98fe)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **testing-plugin:** rewrite mutmut guidance for version 3 and correct Stryker paths ([ade8d2c](https://github.com/laurigates/claude-plugins/commit/ade8d2cd2643cd792d449aece48111010d93fd1b)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [3.30.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.29.0...testing-plugin-v3.30.0) (2026-12-14)
 
 

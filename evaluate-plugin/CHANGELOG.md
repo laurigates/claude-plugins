@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.3](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.2...evaluate-plugin-v1.22.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** read the source failures from the real benchmark shape ([8c17a18](https://github.com/laurigates/claude-plugins/commit/8c17a18975ff1ccf050719b6584468f3a4525cb1)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.22.2](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.1...evaluate-plugin-v1.22.2) (2026-12-05)
 
 

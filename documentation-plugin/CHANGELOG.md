@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.6](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.5...documentation-plugin-v1.16.6) (2026-12-22)
+
+
+### Bug Fixes
+
+* **documentation-plugin:** repair the LaTeX templates that did not compile ([c74ceb2](https://github.com/laurigates/claude-plugins/commit/c74ceb2834d90e132d6ade01e987ba64f075f38e)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.16.5](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.4...documentation-plugin-v1.16.5) (2026-12-18)
 
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.53.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.0...configure-plugin-v1.53.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct Justfile checks and recipes ([f9e88c6](https://github.com/laurigates/claude-plugins/commit/f9e88c67da9c1ca08c5888afedb54fedbcc34a15)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** correct test and coverage templates that enforced nothing ([6bd2c34](https://github.com/laurigates/claude-plugins/commit/6bd2c34b6d94c957d5ff20c197a104be0c66805a)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** correct the dead-code tool templates ([11e7f2f](https://github.com/laurigates/claude-plugins/commit/11e7f2f8dfbc3aa66de3732ab0f6d4aa94798d17)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** fix the Makefile template colours, tabs and clean target ([e159911](https://github.com/laurigates/claude-plugins/commit/e15991155d194a61aaf7237aee0f5200e4825367)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** make the documentation checks fail on problems ([2a3d260](https://github.com/laurigates/claude-plugins/commit/2a3d26007aaa551ca3b612608480d603f6b2d453)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** rebuild the cache-busting templates for Next.js 16 and Vite 8 ([7f9d6cc](https://github.com/laurigates/claude-plugins/commit/7f9d6cc44603bf1dfec955cad4ff17a4ac7acccf)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** repair the integration-test templates ([1dce4e7](https://github.com/laurigates/claude-plugins/commit/1dce4e7ca970f60ce1eca4bb17e216b6e4178777)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** replace invented pytest-memray options ([5eb9536](https://github.com/laurigates/claude-plugins/commit/5eb9536e26a79df67e39fbe90b3d6d19c308c88b)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** replace superseded VS Code extensions and settings ([efb59b7](https://github.com/laurigates/claude-plugins/commit/efb59b726cf8874002c9aa1d0c6e7cf7354ce245)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** rewrite the contract-test templates for current Pact, Zod and OpenAPI tools ([503710d](https://github.com/laurigates/claude-plugins/commit/503710d3c8397f66dfab1498831fd43167b71eac)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **configure-plugin:** update the linting templates and ESLint migration to Biome 2 ([a77473c](https://github.com/laurigates/claude-plugins/commit/a77473c3bef9707b9be713e210a66f8388d4d619)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **git-plugin:** scan for secrets after staging, not before ([75431dc](https://github.com/laurigates/claude-plugins/commit/75431dcdb061ac00d70482fb13a9c863f875aed2)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **skills:** match the tool grants to the corrected examples ([2c4c791](https://github.com/laurigates/claude-plugins/commit/2c4c791772c27f7913dd9ec163b1d887a1bc5ef1)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **typescript-plugin:** update Sentry setup for SDK v11 ([4cae2ad](https://github.com/laurigates/claude-plugins/commit/4cae2adf0a2882a38371c064d1005361ce2e24b7)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
+
+### Documentation
+
+* **configure-plugin:** refresh the README badge examples ([6676b00](https://github.com/laurigates/claude-plugins/commit/6676b00c1b9bf6a8c65005232d8a317617cd46e4)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.53.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.52.0...configure-plugin-v1.53.0) (2026-12-19)
 
 

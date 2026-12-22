@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.14](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.13...python-plugin-v1.5.14) (2026-12-22)
+
+
+### Bug Fixes
+
+* **configure-plugin:** repair the integration-test templates ([1dce4e7](https://github.com/laurigates/claude-plugins/commit/1dce4e7ca970f60ce1eca4bb17e216b6e4178777)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **python-plugin:** correct basedpyright modes, baseline and ignore comments ([c1e096a](https://github.com/laurigates/claude-plugins/commit/c1e096abf60422c7cacce951b184d598cde248e6)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **python-plugin:** correct ruff format configuration claims ([f2ddab5](https://github.com/laurigates/claude-plugins/commit/f2ddab59e826b5577df6481178503162d87f5edf)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **python-plugin:** replace invented deadcode flags and vulture thresholds ([9cfc9d0](https://github.com/laurigates/claude-plugins/commit/9cfc9d0bf851451707f680e0f2f3219ce6a86c2b)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.5.13](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.12...python-plugin-v1.5.13) (2026-12-05)
 
 

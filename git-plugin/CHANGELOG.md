@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.0...git-plugin-v3.3.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **git-plugin:** scan for secrets after staging, not before ([75431dc](https://github.com/laurigates/claude-plugins/commit/75431dcdb061ac00d70482fb13a9c863f875aed2)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [3.3.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.2.0...git-plugin-v3.3.0) (2026-12-15)
 
 

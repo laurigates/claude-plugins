@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.18.2](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.1...tools-plugin-v2.18.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **tools-plugin:** correct ripgrep type names, case and hidden-file flags ([ffaa2db](https://github.com/laurigates/claude-plugins/commit/ffaa2db59b91ea748d232171da87b04d37a1f381)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **tools-plugin:** drop the npm just-mcp config and correct just functions ([a1d4f91](https://github.com/laurigates/claude-plugins/commit/a1d4f91205b3527b5c78887a55f0d1e3538c5e62)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **tools-plugin:** separate jq-only syntax from yq v4 expressions ([33a09e7](https://github.com/laurigates/claude-plugins/commit/33a09e765c354a36e42bd76675c7034a42cb17ba)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [2.18.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.0...tools-plugin-v2.18.1) (2026-12-14)
 
 

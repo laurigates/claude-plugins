@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.9](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.8...blueprint-plugin-v3.52.9) (2026-12-22)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** scope curated library rules with paths ([8d9e3f6](https://github.com/laurigates/claude-plugins/commit/8d9e3f6f62bd55303adfe886c8f2903b4c32b030)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [3.52.8](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.7...blueprint-plugin-v3.52.8) (2026-12-19)
 
 
