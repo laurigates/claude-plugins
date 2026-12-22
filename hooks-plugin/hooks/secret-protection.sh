@@ -599,14 +599,17 @@ ${OVERRIDE_NOTE}"
   # shellcheck disable=SC2016  # `$` and the backtick are regex literals
   sp_redir_re='[0-9&]?>>?[|]?[[:space:]]*([^[:space:]|;&<>$`(]|\$[^[:space:]|;&<>`(])+'
   match_is_secret() {
-    local env_tokens non_template m
+    local env_tokens non_template m rc=0
     # A failed filter keeps the block: its empty output would read as "no
     # secret here" (#3949).
     m=$(printf '%s\n' "$2" | sed -E "s/<>/< /g; s/${sp_redir_re}//g") || return 0
-    grep -Eq "$1" <<<"$m" || return 1
+    grep -Eq "$1" <<<"$m" || rc=$?
+    case $rc in 0) ;; 1) return 1 ;; *) return 0 ;; esac
     if [ "$1" = '\.env\b' ]; then
       env_tokens=$(echo "$m" | grep -oE "${1}${sp_env_tok_class}" | sed 's/\.*$//' || true)
-      non_template=$(echo "$env_tokens" | grep -vE '\.(example|sample|template)$' || true) || return 0
+      rc=0
+      non_template=$(grep -vE '\.(example|sample|template)$' <<<"$env_tokens") || rc=$?
+      [ "$rc" -le 1 ] || return 0
       [ -n "$env_tokens" ] && [ -z "$non_template" ] && return 1
     fi
     return 0
