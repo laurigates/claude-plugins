@@ -92,9 +92,14 @@ check() {
 
 write_prp ready 8
 write_prp low-conf 5
+# Longer than a pipe buffer: a reader that stops at the closing `---` leaves the
+# writer with a broken pipe, which under pipefail exits 1 and lets the PRP run.
+write_prp long-low-conf 5
+printf 'Filler line.\n%.0s' {1..20000} >> "$PROJ/docs/prps/long-low-conf.md"
 
 check "a ready PRP passes" 0 "INFO: PRP readiness check passed" blueprint-plugin:blueprint-prp-execute ready
 check "a PRP below confidence 7 is blocked" 2 "ERROR: Confidence score" blueprint-plugin:blueprint-prp-execute low-conf
+check "a long PRP below confidence 7 is blocked" 2 "ERROR: Confidence score" blueprint-plugin:blueprint-prp-execute long-low-conf
 check "a missing PRP is blocked" 2 "ERROR: PRP file not found" blueprint-plugin:blueprint-prp-execute nonexistent
 check "the short prp-execute alias is gated too" 2 "ERROR: PRP file not found" prp-execute nonexistent
 check "another skill whose args name a missing PRP passes untouched" 0 "" blueprint-plugin:blueprint-status nonexistent

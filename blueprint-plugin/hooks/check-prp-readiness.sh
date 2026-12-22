@@ -72,7 +72,9 @@ PRP_CONTENT=$(cat "$PRP_PATH")
 
 # Extract frontmatter (between first two ---)
 extract_frontmatter() {
-    echo "$1" | awk '/^---$/{if(++n==2)exit}n' | tail -n +2
+    # A here-string, not `echo |`: awk stops at the closing `---`, and a broken
+    # pipe under pipefail would exit 1, which does not block.
+    awk '/^---$/{if(++n==2)exit}n' <<<"$1" | tail -n +2
 }
 
 # Extract field value from frontmatter
