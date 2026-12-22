@@ -7,8 +7,8 @@ effort: medium
 args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 created: 2026-04-14
-modified: 2026-12-03
-reviewed: 2026-04-14
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # /migration-patterns:eslint-to-biome
@@ -19,18 +19,18 @@ Migrate from [ESLint](https://eslint.org/) (and optionally [Prettier](https://pr
 
 | Use this skill when... | Keep ESLint when... |
 |------------------------|---------------------|
-| `biome.json` does not exist yet | You rely on an ESLint plugin with no Biome equivalent (e.g., `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`) |
+| `biome.json` does not exist yet | You rely on ESLint rules Biome does not have (`biome migrate eslint` lists them) |
 | `.eslintrc*` or `eslint.config.*` exists | CI requires ESLint's exit codes specifically |
 | You also want to replace Prettier with Biome formatter | Team has invested in custom ESLint rules |
 | Using TypeScript and want a single tool | |
 
-> **Important:** Biome covers ~90% of common ESLint rules but not all plugins. Audit `eslint-plugin-*` dependencies before migrating. The most common unsupported plugins are accessibility (jsx-a11y) and framework hooks (react-hooks). You may need to keep ESLint alongside Biome for these.
+> **Important:** Biome 2 has rules from typescript-eslint, `react-hooks`, `jsx-a11y`, `import`, `unicorn` and others, but not every rule of each. `biome migrate eslint` prints which of the project's own rules it moved and which it has no counterpart for; decide from that list, not from plugin names. Custom rules can be rewritten as GritQL plugins.
 
 ## Context
 
 - ESLint configs: !`find . -maxdepth 2 \( -name '.eslintrc' -o -name '.eslintrc.js' -o -name '.eslintrc.cjs' -o -name '.eslintrc.json' -o -name '.eslintrc.yaml' -o -name '.eslintrc.yml' -o -name 'eslint.config.js' -o -name 'eslint.config.mjs' -o -name 'eslint.config.ts' \)`
 - Prettier configs: !`find . -maxdepth 2 \( -name '.prettierrc' -o -name '.prettierrc.js' -o -name '.prettierrc.json' -o -name 'prettier.config.js' \)`
-- Biome config: !`find . -maxdepth 2 -name 'biome.json'`
+- Biome config: !`find . -maxdepth 2 \( -name 'biome.json' -o -name 'biome.jsonc' \)`
 - package.json: !`find . -maxdepth 1 -name 'package.json'`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
 
@@ -57,41 +57,54 @@ Execute this ESLint-to-Biome migration:
    ESLint config:    .eslintrc.json (N rules, plugins: [...])
    Prettier config:  .prettierrc (printWidth=N, singleQuote=true)
    ESLint plugins:   eslint-plugin-import, @typescript-eslint, ...
-   Biome support:    ✓ eslint-plugin-import → Biome handles this
-                     ⚠ eslint-plugin-jsx-a11y → No Biome equivalent (keep ESLint for this)
+   Biome support:    N of M rules migrate; unsupported: no-restricted-syntax, ...
    biome.json:       NOT PRESENT
+   ```
+   For the support line, run the migration without `--write`; it changes nothing but needs a `biome.json` to exist, so do this in a scratch copy when there is none:
+   ```bash
+   npx @biomejs/biome migrate eslint
    ```
    If `--check-only`, stop here.
 
-### Step 2: Check plugin compatibility
+### Step 2: Check rule coverage
 
-For each `eslint-plugin-*` found, determine Biome coverage:
+The migration output names the unsupported rules. As orientation per plugin:
 
 | ESLint plugin | Biome equivalent |
 |---------------|-----------------|
-| `@typescript-eslint` | Biome has TypeScript-aware rules (`nursery/use*`, `suspicious/`, `correctness/`) |
-| `eslint-plugin-import` | Biome `correctness/noUndeclaredDependencies`, `correctness/noUnusedImports` |
+| `@typescript-eslint` | Most syntactic rules. For type-aware ones (`no-floating-promises`, …) check the output: several exist only in `nursery` |
+| `eslint-plugin-import` | `correctness/noUndeclaredDependencies`, `correctness/noUnusedImports`, `suspicious/noImportCycles`; ordering is the `organizeImports` assist |
 | `eslint-plugin-unicorn` | Biome has partial coverage via `style/` rules |
-| `eslint-plugin-jsx-a11y` | **Not covered by Biome** — keep ESLint for accessibility |
-| `eslint-plugin-react-hooks` | **Not covered by Biome** — keep ESLint for hooks rules |
+| `eslint-plugin-jsx-a11y` | The `a11y/` group |
+| `eslint-plugin-react-hooks` | `correctness/useHookAtTopLevel` and `correctness/useExhaustiveDependencies`; no counterpart to its React Compiler rules |
 | `eslint-plugin-security` | Partial coverage in Biome `security/` rules |
 
-If unsupported plugins are found, ask the user whether to proceed with a partial migration (keep ESLint only for those plugins). If the user declines, abort.
+If rules the project relies on are unsupported, ask the user whether to proceed with a partial migration (keep ESLint only for those rules). If the user declines, abort.
 
 ### Step 3: Create biome.json
 
-Generate `biome.json` preserving equivalent rules from the existing ESLint and Prettier configurations:
+Install Biome, then let it import both configurations. ESLint and its plugins must still be installed, because Biome loads the shared configs they provide:
+
+```bash
+npm install --save-dev --save-exact @biomejs/biome
+npx @biomejs/biome init
+npx @biomejs/biome migrate eslint --write     # add --include-inspired for close matches
+npx @biomejs/biome migrate prettier --write
+```
+
+Read the result before going on:
+
+- Ignore patterns must be negated in `includes` (`"!**/dist"`). Biome 2.6.11 wrote an `ignorePatterns` entry as a plain `"**/dist"`, which ignores nothing.
+- `"preset": "none"` means only the migrated rules run. Set `"recommended"` to also get Biome's defaults.
+
+If the ESLint config cannot be loaded, start from this and carry the rules over by hand:
 
 ```json
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.0/schema.json",
-  "organizeImports": {
-    "enabled": true
-  },
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "linter": {
-    "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended"
     }
   },
   "formatter": {
@@ -110,7 +123,7 @@ Generate `biome.json` preserving equivalent rules from the existing ESLint and P
 }
 ```
 
-Adjust these defaults to match the Prettier config found in Step 1:
+In that case adjust these defaults to match the Prettier config found in Step 1:
 - `lineWidth` → from `printWidth`
 - `quoteStyle` → from `singleQuote: true` → `"single"`
 - `trailingCommas` → from `trailingComma: "es5"` → `"es5"`
@@ -124,13 +137,10 @@ Adjust these defaults to match the Prettier config found in Step 1:
    "devDependencies": {
      remove: eslint, @typescript-eslint/parser, @typescript-eslint/eslint-plugin,
              eslint-plugin-import, prettier, eslint-config-prettier, eslint-plugin-prettier
-     keep: eslint-plugin-jsx-a11y, eslint-plugin-react-hooks (if partial migration)
+     keep: eslint and the plugins of the unsupported rules (if partial migration)
    }
    ```
-2. Add Biome:
-   ```json
-   "@biomejs/biome": "^1.9.0"
-   ```
+2. Check that `@biomejs/biome` is pinned to an exact version, not a range.
 3. Update scripts in package.json:
    ```json
    {
@@ -148,10 +158,10 @@ Remove any ESLint/Prettier pre-commit hooks. Add Biome:
 
 ```yaml
 - repo: https://github.com/biomejs/pre-commit
-  rev: v0.6.1  # use latest
+  rev: v2.6.11
   hooks:
     - id: biome-check
-      additional_dependencies: ["@biomejs/biome@1.9.0"]
+      additional_dependencies: ["@biomejs/biome@2.6.11"]  # same version as package.json
 ```
 
 ### Step 6: Delete old config files
@@ -160,7 +170,7 @@ Remove ESLint and Prettier config files (unless keeping ESLint for unsupported p
 - `.eslintrc*` → delete (if full migration)
 - `eslint.config.*` → delete (if full migration)
 - `.prettierrc*` → delete
-- `.eslintignore` → convert relevant patterns to `biome.json` `ignore` section
+- `.eslintignore` → add its patterns to `files.includes` in `biome.json` as `"!…"` entries
 
 ### Step 7: Verify migration
 
@@ -172,7 +182,7 @@ npx @biomejs/biome check .
 bunx @biomejs/biome check .
 ```
 
-Address any errors that weren't caught by ESLint (Biome may surface additional issues). Errors on first run are expected — fix them or add to `biome.json` ignore rules.
+Address any errors that weren't caught by ESLint (Biome may surface additional issues). Errors on first run are expected — fix them, or turn the rule off in `biome.json`. Warnings do not fail the run; use `"error"` for rules that must block.
 
 ### Step 8: Report
 
@@ -188,8 +198,7 @@ package.json              UPDATED (added @biomejs/biome, removed eslint/prettier
 .pre-commit-config.yaml   UPDATED (added biome-check hook)
 
 Partial migration note (if applicable):
-  Kept eslint-plugin-jsx-a11y and eslint-plugin-react-hooks — these plugins
-  have no Biome equivalent. ESLint is still needed for these rules.
+  Kept ESLint for: no-restricted-syntax, ... (no Biome counterpart).
 
 Files to stage:
   git add biome.json package.json .pre-commit-config.yaml
@@ -211,7 +220,7 @@ Files to stage:
 |------|-------|
 | Biome docs | https://biomejs.dev/ |
 | ESLint migration guide | https://biomejs.dev/guides/migrate-eslint-prettier/ |
-| Config schema | `https://biomejs.dev/schemas/1.9.0/schema.json` |
+| Rule sources (ESLint rule → Biome rule) | https://biomejs.dev/linter/rules-sources/ |
 | Pre-commit hook | `biomejs/pre-commit` |
 
 ## See Also

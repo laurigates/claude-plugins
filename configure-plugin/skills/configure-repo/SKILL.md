@@ -5,9 +5,9 @@ allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *
 args: "[--check-only] [--skip-health] [--skip-migrations]"
 argument-hint: "[--check-only] [--skip-health] [--skip-migrations]"
 created: 2026-04-14
-modified: 2026-12-05
+modified: 2026-12-22
 compatibility: claude-code
-reviewed: 2026-12-05
+reviewed: 2026-12-22
 ---
 
 # /configure:repo
