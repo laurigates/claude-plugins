@@ -208,10 +208,11 @@ indent_size = 2
     "rust-lang.rust-analyzer",
     "yzhang.markdown-all-in-one",
     "redhat.vscode-yaml",
-    "ms-azuretools.vscode-docker",
+    "ms-azuretools.vscode-containers",
+    "esbenp.prettier-vscode",
+    "tamasfe.even-better-toml",
     "eamodio.gitlens",
     "vitest.explorer",
-    "gruntfuggly.todo-tree",
     "usernamehw.errorlens"
   ],
   "unwantedRecommendations": []
@@ -255,7 +256,8 @@ indent_size = 2
     "editorconfig.editorconfig",
     "rust-lang.rust-analyzer",
     "vadimcn.vscode-lldb",
-    "serayuzgur.crates",
+    "fill-labs.dependi",
+    "tamasfe.even-better-toml",
     "usernamehw.errorlens"
   ]
 }
@@ -291,7 +293,7 @@ indent_size = 2
 ```json
 {
   "rust-analyzer.check.command": "clippy",
-  "rust-analyzer.cargo.allFeatures": true,
+  "rust-analyzer.cargo.features": "all",
   "rust-analyzer.inlayHints.chainingHints.enable": true,
   "rust-analyzer.inlayHints.parameterHints.enable": true
 }
@@ -309,7 +311,7 @@ indent_size = 2
       "name": "Debug TypeScript",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "tsx",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/tsx",
       "runtimeArgs": ["${workspaceFolder}/src/index.ts"],
       "skipFiles": ["<node_internals>/**"]
     },
@@ -360,7 +362,7 @@ indent_size = 2
       "name": "Debug Rust",
       "type": "lldb",
       "request": "launch",
-      "program": "${workspaceFolder}/target/debug/${workspaceFolderBasename}",
+      "cargo": { "args": ["build"] },
       "args": [],
       "cwd": "${workspaceFolder}"
     }
@@ -429,9 +431,10 @@ This project includes EditorConfig and VS Code settings for consistent developme
 
 ### Other Editors
 
-Install EditorConfig plugin for your editor:
-- **Vim/Neovim**: `editorconfig/editorconfig-vim`
-- **Emacs**: `editorconfig-emacs`
+EditorConfig support per editor:
+- **Neovim** (0.9+): Built-in support
+- **Vim** (9.1+): bundled, enable with `packadd! editorconfig`
+- **Emacs** (30+): bundled, enable `editorconfig-mode`
 - **Sublime Text**: `EditorConfig`
 - **IntelliJ IDEA**: Built-in support
 

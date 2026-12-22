@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Set up .editorconfig and .vscode/ workspace settings shared by the team. Use when adding format-on-save, recommended extensions, or debug launch configs."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(editorconfig-checker *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix]"
@@ -137,7 +137,7 @@ For detailed configuration templates and language-specific settings, see [REFERE
 | Context | Command |
 |---------|---------|
 | Check if EditorConfig exists | `test -f .editorconfig && echo "exists" \|\| echo "missing"` |
-| Validate EditorConfig syntax | `editorconfig-checker .editorconfig 2>&1` (if installed) |
+| Check files against `.editorconfig` | `editorconfig-checker` (if installed; no arguments checks all tracked files) |
 | Check VS Code settings exist | `test -f .vscode/settings.json && jq empty .vscode/settings.json 2>&1` |
 | List detected languages | `find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' \) -exec basename {} \;` |
 | Quick compliance check | `/configure:editor --check-only` |
