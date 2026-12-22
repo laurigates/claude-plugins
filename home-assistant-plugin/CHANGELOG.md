@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.3](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.2...home-assistant-plugin-v1.4.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **home-assistant-plugin:** update YAML that Home Assistant no longer accepts ([a494ca7](https://github.com/laurigates/claude-plugins/commit/a494ca77d8c338b0b385793f5dea6abd28ffe4c8)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.4.2](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.1...home-assistant-plugin-v1.4.2) (2026-12-05)
 
 

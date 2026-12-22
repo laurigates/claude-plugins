@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.8](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.7...accessibility-plugin-v2.3.8) (2026-12-22)
+
+
+### Bug Fixes
+
+* **accessibility-plugin:** add WCAG 2.2 and use the native dialog ([0900562](https://github.com/laurigates/claude-plugins/commit/09005620c57b0adbe8206f7135791ba1da47adc9)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **accessibility-plugin:** move design tokens to light-dark(), DTCG 2025.10 and Tailwind 4 ([6bfe8d8](https://github.com/laurigates/claude-plugins/commit/6bfe8d8766dbc32176643ec85b652d1bf79bceab)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [2.3.7](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.6...accessibility-plugin-v2.3.7) (2026-12-14)
 
 

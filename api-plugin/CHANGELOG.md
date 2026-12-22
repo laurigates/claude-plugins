@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.1.0...api-plugin-v2.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **configure-plugin:** repair the integration-test templates ([1dce4e7](https://github.com/laurigates/claude-plugins/commit/1dce4e7ca970f60ce1eca4bb17e216b6e4178777)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [2.1.0](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.0.1...api-plugin-v2.1.0) (2026-12-12)
 
 

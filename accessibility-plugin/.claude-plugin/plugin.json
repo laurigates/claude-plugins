@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "accessibility-plugin",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "description": "Accessibility and UX implementation - WCAG, ARIA, design tokens",
   "author": {
     "name": "Lauri Gates"

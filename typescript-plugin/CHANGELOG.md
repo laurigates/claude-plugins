@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.10.5](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.4...typescript-plugin-v1.10.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* **skills:** match the tool grants to the corrected examples ([2c4c791](https://github.com/laurigates/claude-plugins/commit/2c4c791772c27f7913dd9ec163b1d887a1bc5ef1)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **typescript-plugin:** correct Knip flags and configuration keys ([bcdc214](https://github.com/laurigates/claude-plugins/commit/bcdc214bcc53efd0adf67232fadea1c3090eaa99)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **typescript-plugin:** move biome-tooling to the Biome 2 configuration ([0f19027](https://github.com/laurigates/claude-plugins/commit/0f190270a4377a0a3a87d40027d7176f7794900a)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **typescript-plugin:** update Sentry setup for SDK v11 ([4cae2ad](https://github.com/laurigates/claude-plugins/commit/4cae2adf0a2882a38371c064d1005361ce2e24b7)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **typescript-plugin:** update strict options for TypeScript 7 ([fe497aa](https://github.com/laurigates/claude-plugins/commit/fe497aa66fa0280f7e8d2a0869b9ae04dfd16a16)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.10.4](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.3...typescript-plugin-v1.10.4) (2026-11-16)
 
 

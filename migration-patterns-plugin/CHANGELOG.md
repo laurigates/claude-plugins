@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.3](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.2...migration-patterns-plugin-v1.7.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **configure-plugin:** update the linting templates and ESLint migration to Biome 2 ([a77473c](https://github.com/laurigates/claude-plugins/commit/a77473c3bef9707b9be713e210a66f8388d4d619)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **skills:** match the tool grants to the corrected examples ([2c4c791](https://github.com/laurigates/claude-plugins/commit/2c4c791772c27f7913dd9ec163b1d887a1bc5ef1)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.7.2](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.1...migration-patterns-plugin-v1.7.2) (2026-12-03)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.1](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.10.0...rust-plugin-v1.10.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **rust-plugin:** correct cargo-machete flags and ignore configuration ([06c2cb5](https://github.com/laurigates/claude-plugins/commit/06c2cb5f8494f1b4166d707b6b7f8246dd6b1b4e)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+* **rust-plugin:** correct clippy lint-group priorities and clippy.toml keys ([4f4ea9c](https://github.com/laurigates/claude-plugins/commit/4f4ea9c03180c5160c77c343590c276f5453d1d7)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.10.0](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.9.1...rust-plugin-v1.10.0) (2026-12-05)
 
 

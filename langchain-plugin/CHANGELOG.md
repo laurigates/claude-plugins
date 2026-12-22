@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.12](https://github.com/laurigates/claude-plugins/compare/langchain-plugin-v1.5.11...langchain-plugin-v1.5.12) (2026-12-22)
+
+
+### Bug Fixes
+
+* **langchain-plugin:** update LangGraph examples to 1.8 and createAgent ([5fba8ec](https://github.com/laurigates/claude-plugins/commit/5fba8ec11698b9356895cb1126460b8e452fa70d)), closes [#2738](https://github.com/laurigates/claude-plugins/issues/2738)
+
 ## [1.5.11](https://github.com/laurigates/claude-plugins/compare/langchain-plugin-v1.5.10...langchain-plugin-v1.5.11) (2026-12-05)
 
 
