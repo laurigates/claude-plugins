@@ -66,3 +66,13 @@ oha-removed-flags	\boha\b	oha [^#|]*( -j\b|--json\b|--disable-latency-correction
 oha-latency-correction-default	\boha\b	latency-correction`? \(enabled by default\)|Latency correction [|] Yes \(default\)	oha's --latency-correction is off by default and applies only with -q or --burst-delay (oha 1.17.0 --help)
 oha-short-only-flags	\boha\b	`-(n|c|z|q|H|d|D), --(number|connections|duration|query-per-second|header|data|data-file)`|oha [^#|]*-D @	-n, -c, -z, -q, -H, -d and -D have no long forms in oha 1.17.0, and -D takes a plain file path (no @ prefix)
 oha-json-paths	\boha\b	\.latencyDistribution|successRate > [1-9][0-9]|summary\.total` - Total requests	oha JSON has .latencyPercentiles.p50 … .p99.99 in seconds, .summary.successRate as a 0.0-1.0 ratio, and .summary.total as elapsed seconds (oha 1.17.0 --output-format json)
+# 2026-12-22 (#2738 document reviews; each checked by running the tool: basedpyright 1.40.2, ruff 0.17.8, vulture 2.16, deadcode 2.7.0, cargo-machete 0.9.2, clippy 1.97, ripgrep, yq 4.55.1, just 1.60.0).
+basedpyright-ignore-comment	basedpyright	^[^`]*# basedpyright: ?ignore	basedpyright reads `# pyright: ignore[rule]`; a `# basedpyright: ignore` comment suppresses nothing
+deadcode-invented-flags	\bdeadcode\b	(^|[^[:alnum:]_/-])deadcode ([^#|]* )?--(dry-run|show-unreachable|init|strict)\b	deadcode has none of these; preview with `deadcode . --fix --dry` (deadcode --help)
+cargo-machete-invented-flags	cargo[- ]machete	cargo machete ([^#|`]* )?(--workspace|--exclude|-p)\b	cargo machete takes directories as positional arguments and has no --workspace, --exclude or -p (cargo machete --help)
+cargo-machete-ignore-comment	cargo[- ]machete	^[^`]*# ?(cargo-)?machete: ?ignore	cargo-machete reads no comments; list the crate under [package.metadata.cargo-machete] ignored
+rg-type-rs	\b(rg|ripgrep)\b	(^|[^[:alnum:]_-])rg ([^#|]* )?(-t ?|--type[ =])rs\b	The ripgrep type is rust, not rs: `rg -t rust` (rg --type-list)
+yq-jq-only-functions	\byq\b	(^|[^[:alnum:]_-])yq [^#]*(\bif .* then |\| ?gsub\(|\| ?add\b)	yq (mikefarah v4) has no if/then/else, gsub or add; use select() with //, sub(), and ireduce
+ruff-reads-black-config	\bruff\b	[Rr]uff (automatically )?(respects|reads|honou?rs) .*tool\.black	ruff ignores [tool.black]; copy line-length and target-version into [tool.ruff]
+just-mcp-npm-placeholder	just-mcp	(npx|uvx|bunx|pipx run)( -y)? just-mcp|\"-y\", ?\"just-mcp\"	The npm package just-mcp is a third-party placeholder and PyPI has none; use `cargo install just-mcp` (PromptExecution/just-mcp)
+just-choose-items	\bjust(file)?\b	choose\('a', ?'b'	just's choose(n, alphabet) returns n random characters, e.g. choose('8', HEX); it does not pick from a list (just 1.60)
