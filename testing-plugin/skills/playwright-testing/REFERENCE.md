@@ -15,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: [
-    ['html'],
+    ['html', { open: 'never' }], // the default serves the report after a failure
     ['json', { outputFile: 'test-results/results.json' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
   ],
@@ -46,11 +46,11 @@ export default defineConfig({
     },
     {
       name: 'mobile-chrome',
-      use: { ...devices['Pixel 5'] },
+      use: { ...devices['Pixel 10'] },
     },
     {
       name: 'mobile-safari',
-      use: { ...devices['iPhone 13'] },
+      use: { ...devices['iPhone 17'] },
     },
   ],
   webServer: {
@@ -66,7 +66,7 @@ export default defineConfig({
 
 ```typescript
 // page-objects/login-page.ts
-import { Page, Locator } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 export class LoginPage {
   readonly page: Page;
@@ -120,6 +120,7 @@ test('built-in fixtures', async ({ page, context, browser }) => {
 
   // browser - browser instance
   const newPage = await browser.newPage();
+  await newPage.close(); // not closed for you, unlike page
 });
 ```
 
@@ -127,7 +128,7 @@ test('built-in fixtures', async ({ page, context, browser }) => {
 
 ```typescript
 // fixtures/auth-fixture.ts
-import { test as base } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 import { LoginPage } from '../page-objects/login-page';
 
 type AuthFixtures = {
@@ -173,6 +174,8 @@ setup('authenticate', async ({ page }) => {
   await page.context().storageState({ path: authFile });
 });
 ```
+
+The file holds live session cookies: add `playwright/.auth/` to `.gitignore`.
 
 ### Use Saved State
 
@@ -294,25 +297,30 @@ test('visual regression', async ({ page }) => {
 // bunx playwright test --update-snapshots
 ```
 
+Fonts and anti-aliasing differ between systems, so the browser and platform are
+part of the file name (`homepage-chromium-linux.png`). Create the Linux
+snapshots that CI compares in the Playwright container, not on a Mac. The first
+run of a new snapshot writes it and **fails**, on purpose.
+
 ## Mobile Emulation
 
 ```typescript
 import { test, devices } from '@playwright/test';
 
 test.use({
-  ...devices['iPhone 13'],
+  ...devices['iPhone 17'],
 });
 
 test('mobile test', async ({ page }) => {
   await page.goto('/');
-  // Test runs in iPhone 13 viewport
+  // iPhone 17 viewport, user agent and touch. The engine is the project's browser
 });
 
 // Or configure in playwright.config.ts:
 // projects: [
 //   {
 //     name: 'mobile',
-//     use: { ...devices['Pixel 5'] },
+//     use: { ...devices['Pixel 10'] },
 //   },
 // ]
 ```
@@ -323,7 +331,7 @@ test('mobile test', async ({ page }) => {
 // playwright.config.ts
 export default defineConfig({
   fullyParallel: true,
-  workers: process.env.CI ? 1 : undefined, // All cores locally, 1 in CI
+  workers: process.env.CI ? 1 : undefined, // Half the cores locally, 1 in CI
 });
 
 // Force serial execution for specific tests
@@ -349,9 +357,13 @@ bunx playwright test --debug
 # Debug specific test
 bunx playwright test tests/login.spec.ts --debug
 
-# Pause on failure
-bunx playwright test --headed --pause-on-failure
+# One test by line number
+bunx playwright test tests/login.spec.ts:42 --debug
 ```
+
+`--debug` opens the inspector and implies `--headed --workers=1 --timeout=0
+--max-failures=1`. Without a display, record a trace instead. To stop at one
+place, put `await page.pause()` in the test and run it `--headed`.
 
 ### Trace Viewer
 
@@ -359,14 +371,14 @@ bunx playwright test --headed --pause-on-failure
 // playwright.config.ts
 export default defineConfig({
   use: {
-    trace: 'on-first-retry', // or 'on', 'off', 'retain-on-failure'
+    trace: 'on-first-retry', // no trace at all when retries is 0: use 'retain-on-failure'
   },
 });
 ```
 
 ```bash
 # View trace
-bunx playwright show-trace trace.zip
+bunx playwright show-trace test-results/<test>/trace.zip
 ```
 
 **Trace viewer shows:**
@@ -420,11 +432,13 @@ jobs:
 
 ```yaml
 playwright:
-  image: mcr.microsoft.com/playwright:v1.40.0-jammy
+  # Must be the same version as @playwright/test in the lockfile: the image
+  # holds the browsers of exactly that release
+  image: mcr.microsoft.com/playwright:v1.66.1-noble
   stage: test
   script:
-    - bun install --frozen-lockfile
-    - bunx playwright test
+    - npm ci # the image has Node.js but not Bun
+    - npx playwright test
   artifacts:
     when: always
     paths:
@@ -559,19 +573,19 @@ bunx playwright test --retries=3
 ### Element Not Found
 
 ```typescript
-// Wait for element explicitly
-await page.waitForSelector('.element');
-
-// Or use auto-wait assertions
-await expect(page.locator('.element')).toBeVisible();
+// Assertions wait by themselves; waitForSelector is not needed
+await expect(page.getByRole('dialog')).toBeVisible();
 ```
+
+Two matches are an error too ("strict mode violation"). Narrow the locator with
+`filter()` or a role name before you reach for `.first()`.
 
 ### Browser Not Found
 
 ```bash
-# Reinstall browsers
+# Each Playwright release needs its own browser builds: run after every upgrade
 bunx playwright install
 
-# Verify installation
-bunx playwright install --help
+# What is installed, and for which versions
+bunx playwright install --list
 ```

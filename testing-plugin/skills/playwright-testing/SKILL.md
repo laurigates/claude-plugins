@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: playwright-testing
 description: "Playwright E2E testing — cross-browser, visual regression, API testing, mobile emulation. Use when writing E2E tests or setting up automated UI testing for web apps."
 user-invocable: false
@@ -10,7 +10,7 @@ allowed-tools: Glob, Grep, Read, Bash(bunx playwright test *), Bash(bunx playwri
 
 # Playwright Testing
 
-Playwright is a modern end-to-end testing framework for web applications. It provides reliable, fast, and cross-browser testing with excellent developer experience.
+Playwright Test runs end-to-end tests in Chromium, Firefox and WebKit. Examples are checked against 1.66.
 
 ## When to Use This Skill
 
@@ -25,9 +25,8 @@ Playwright is a modern end-to-end testing framework for web applications. It pro
 ## Core Expertise
 
 - **Cross-browser**: Test on Chromium, Firefox, WebKit (Safari)
-- **Reliable**: Auto-wait, auto-retry, no flaky tests
-- **Fast**: Parallel execution, browser context isolation
-- **Modern**: TypeScript-first, async/await, auto-complete
+- **Waiting**: Actions wait for the element, `expect(locator)` retries until it passes
+- **Isolation**: Each test gets its own browser context; files run in parallel
 - **Multi-platform**: Windows, macOS, Linux
 
 ## Installation
@@ -72,9 +71,14 @@ bunx playwright test --project=chromium        # Specific browser
 bunx playwright test --ui                      # UI mode
 bunx playwright codegen http://localhost:3000  # Record tests
 bunx playwright show-report                    # Last report
-bunx playwright show-trace trace.zip           # Trace viewer
+bunx playwright show-trace test-results/<test>/trace.zip  # Trace viewer
+bunx playwright test --last-failed             # Only what failed last time
+bunx playwright test --only-changed=main       # Test files changed since main
 bunx playwright test --update-snapshots        # Update snapshots
 ```
+
+`bunx playwright` runs on Node.js. `bunx --bun playwright test` (1.65+) runs on
+Bun, with limits: no watching in UI mode, and `--tsconfig` has no effect.
 
 ## Writing Tests
 
@@ -91,9 +95,9 @@ test('basic test', async ({ page }) => {
 test.describe('login flow', () => {
   test('should login successfully', async ({ page }) => {
     await page.goto('/login');
-    await page.fill('input[name="email"]', 'user@example.com');
-    await page.fill('input[name="password"]', 'password123');
-    await page.click('button[type="submit"]');
+    await page.getByLabel('Email').fill('user@example.com');
+    await page.getByLabel('Password').fill('password123');
+    await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL('/dashboard');
   });
 });
@@ -128,21 +132,28 @@ await page.locator('.card').filter({ hasText: 'Product' }).getByRole('button').c
 | `toHaveText(text)` | Element text |
 | `toContainText(text)` | Partial text |
 | `toHaveAttribute(name, value)` | Attribute value |
-| `toHaveClass(class)` | CSS class |
+| `toHaveClass(class)` | Whole `class` attribute |
+| `toContainClass(class)` | One of the classes |
 | `toHaveValue(value)` | Input value |
 | `toBeEmpty()` | Empty input |
 | `toHaveCount(n)` | Element count |
-| `not.toBeDisabled()` | Negation |
+| `not.toBeVisible()` | Negation; also passes when the element does not exist |
+| `toMatchAriaSnapshot(yaml)` | Accessibility tree |
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Quick test | `bunx playwright test --reporter=line --bail` |
+| Quick test | `bunx playwright test --reporter=line -x` |
+| Failures only | `bunx playwright test --reporter=failures` |
+| Re-run failures | `bunx playwright test --last-failed --reporter=line` |
 | CI test | `bunx playwright test --reporter=github` |
 | Single browser | `bunx playwright test --project=chromium --reporter=line` |
 | Debug failing | `bunx playwright test --trace on --reporter=line` |
-| Headed debug | `bunx playwright test --headed --debug` |
+| Step through (needs a display) | `bunx playwright test --debug` |
+
+With the `html` reporter, a failed local run starts a web server and does not exit.
+Set `['html', { open: 'never' }]` or pass another `--reporter`.
 
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
 
