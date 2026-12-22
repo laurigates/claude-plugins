@@ -7,55 +7,45 @@ Configuration templates and code examples for integration testing.
 ### Install Dependencies
 
 ```bash
-bun add --dev supertest @types/supertest
-bun add --dev @testcontainers/postgresql
-bun add --dev testcontainers
+bun add --dev vitest supertest @types/supertest @testcontainers/postgresql @faker-js/faker
 ```
 
-### Container Setup (`tests/integration/setup.ts`)
+### Container Setup (`tests/integration/global-setup.ts`)
+
+Vitest runs this once, before any test file is loaded. A `beforeAll` in a setup
+file would start one container per test file, and too late: the app has already
+read `DATABASE_URL` when it was imported.
 
 ```typescript
-import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { afterAll, beforeAll } from 'vitest';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
-let postgresContainer: StartedPostgreSqlContainer;
+export default async function setup() {
+  // In CI the workflow's service container is already running
+  if (process.env.DATABASE_URL) return;
 
-export async function setupTestDatabase(): Promise<string> {
-  postgresContainer = await new PostgreSqlContainer('postgres:17-alpine')
-    .withDatabase('test_db')
-    .withUsername('test')
-    .withPassword('test')
-    .start();
+  const postgres = await new PostgreSqlContainer('postgres:17-alpine').start();
+  process.env.DATABASE_URL = postgres.getConnectionUri();
+  // run the migrations here
 
-  return postgresContainer.getConnectionUri();
+  return async () => {
+    await postgres.stop();
+  };
 }
-
-export async function teardownTestDatabase(): Promise<void> {
-  if (postgresContainer) {
-    await postgresContainer.stop();
-  }
-}
-
-// Global setup for all integration tests
-beforeAll(async () => {
-  const connectionUri = await setupTestDatabase();
-  process.env.DATABASE_URL = connectionUri;
-}, 60000); // 60s timeout for container startup
-
-afterAll(async () => {
-  await teardownTestDatabase();
-});
 ```
 
 ### API Test (`tests/integration/api.test.ts`)
 
 ```typescript
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { app } from '../../src/app'; // Your Express/Fastify app
-import './setup'; // Import container setup
+import { app } from '../../src/app'; // Express app; for Fastify pass app.server
+import { db } from '../../src/db';
 
 describe('API Integration Tests', () => {
+  beforeEach(async () => {
+    await db.query('TRUNCATE users CASCADE');
+  });
+
   describe('GET /api/users', () => {
     it('should return empty array when no users exist', async () => {
       const response = await request(app)
@@ -112,7 +102,6 @@ describe('API Integration Tests', () => {
 ```typescript
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/db'; // Your database client
-import './setup';
 
 describe('Database Integration Tests', () => {
   beforeEach(async () => {
@@ -161,18 +150,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/integration/**/*.test.ts'],
-    setupFiles: ['tests/integration/setup.ts'],
-    testTimeout: 30000, // 30s for container operations
-    hookTimeout: 60000, // 60s for container startup
-    pool: 'forks', // Use forks for isolation
-    poolOptions: {
-      forks: {
-        singleFork: true, // Run sequentially to avoid port conflicts
-      },
-    },
-    env: {
-      NODE_ENV: 'test',
-    },
+    globalSetup: ['tests/integration/global-setup.ts'],
+    testTimeout: 30000,
+    maxWorkers: 1, // One file at a time: the files share a database
   },
 });
 ```
@@ -184,8 +164,8 @@ export default defineConfig({
   "scripts": {
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:integration:watch": "vitest --config vitest.integration.config.ts",
-    "test:integration:docker": "docker compose -f docker-compose.test.yml up -d && npm run test:integration && docker compose -f docker-compose.test.yml down",
-    "docker:test:up": "docker compose -f docker-compose.test.yml up -d",
+    "test:integration:docker": "docker compose -f docker-compose.test.yml up -d --wait && DATABASE_URL=postgresql://test:test@localhost:5433/test_db npm run test:integration",
+    "docker:test:up": "docker compose -f docker-compose.test.yml up -d --wait",
     "docker:test:down": "docker compose -f docker-compose.test.yml down -v"
   }
 }
@@ -196,7 +176,7 @@ export default defineConfig({
 ### Install Dependencies
 
 ```bash
-uv add --group dev testcontainers httpx pytest-asyncio
+uv add --group dev 'testcontainers[postgres]' httpx pytest pytest-asyncio asyncpg 'sqlalchemy[asyncio]'
 ```
 
 ### pytest Configuration (`pyproject.toml`)
@@ -210,7 +190,10 @@ markers = [
     "slow: Slow running tests",
 ]
 
-# Default to running unit tests only
+# Async tests and fixtures need no marker of their own
+asyncio_mode = "auto"
+
+# Default to unit tests; a later -m on the command line replaces this one
 addopts = "-m 'not integration and not e2e'"
 ```
 
@@ -218,16 +201,8 @@ addopts = "-m 'not integration and not e2e'"
 
 ```python
 import pytest
-from testcontainers.postgres import PostgresContainer
-from httpx import AsyncClient
-import asyncio
-
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create event loop for async tests."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
+from httpx import ASGITransport, AsyncClient
+from testcontainers.community.postgres import PostgresContainer  # testcontainers 4.15+
 
 @pytest.fixture(scope="session")
 def postgres_container():
@@ -238,34 +213,29 @@ def postgres_container():
 @pytest.fixture(scope="session")
 def database_url(postgres_container):
     """Get database URL from container."""
-    return postgres_container.get_connection_url()
+    # The default driver in the URL is psycopg2
+    return postgres_container.get_connection_url(driver="asyncpg")
 
 @pytest.fixture
 async def db_session(database_url):
     """Create database session with automatic cleanup."""
-    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-    async_url = database_url.replace("postgresql://", "postgresql+asyncpg://")
-    engine = create_async_engine(async_url)
-
-    async_session = sessionmaker(
-        engine, class_=AsyncSession, expire_on_commit=False
-    )
-
-    async with async_session() as session:
+    engine = create_async_engine(database_url)
+    async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
         await session.rollback()
+    await engine.dispose()
 
 @pytest.fixture
-async def api_client(database_url):
+async def api_client(database_url, monkeypatch):
     """Create test client for API."""
-    import os
-    os.environ["DATABASE_URL"] = database_url
+    monkeypatch.setenv("DATABASE_URL", database_url)
 
-    from app.main import app  # Your FastAPI/Flask app
+    from app.main import app  # Your ASGI app (FastAPI, Starlette)
 
-    async with AsyncClient(app=app, base_url="http://test") as client:
+    # httpx 0.28 removed the `app` argument. ASGITransport does not run lifespan events
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 ```
 
@@ -277,7 +247,6 @@ from httpx import AsyncClient
 
 pytestmark = pytest.mark.integration
 
-@pytest.mark.asyncio
 async def test_create_user(api_client: AsyncClient):
     """Test user creation through API."""
     response = await api_client.post(
@@ -290,7 +259,6 @@ async def test_create_user(api_client: AsyncClient):
     assert data["name"] == "Test User"
     assert "id" in data
 
-@pytest.mark.asyncio
 async def test_get_users(api_client: AsyncClient):
     """Test fetching users list."""
     await api_client.post(
@@ -304,7 +272,6 @@ async def test_get_users(api_client: AsyncClient):
     data = response.json()
     assert len(data) >= 1
 
-@pytest.mark.asyncio
 async def test_authentication_flow(api_client: AsyncClient):
     """Test complete auth flow: register -> login -> access protected."""
     register_response = await api_client.post(
@@ -332,8 +299,6 @@ async def test_authentication_flow(api_client: AsyncClient):
 ### `docker-compose.test.yml`
 
 ```yaml
-version: '3.8'
-
 services:
   test-db:
     image: postgres:17-alpine
@@ -387,7 +352,7 @@ jobs:
       - uses: actions/checkout@v6.1.0
       - uses: oven-sh/setup-bun@v2.2.0
       - run: bun install --frozen-lockfile
-      - run: bun test
+      - run: bunx vitest run
 
   integration-tests:
     runs-on: ubuntu-latest

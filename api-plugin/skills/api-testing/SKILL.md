@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-07-05
+modified: 2026-12-22
 reviewed: 2026-04-25
 name: api-testing
 description: HTTP API testing with Supertest (TS) and httpx/pytest (Python). Use when the user mentions API testing, Supertest, httpx, REST/GraphQL validation, or HTTP response errors.

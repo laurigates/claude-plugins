@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-01-24
 name: pytest-advanced
 description: "Advanced pytest: fixtures, markers, parametrization, parallel execution. Use when implementing test infrastructure, writing fixtures, or running with coverage."

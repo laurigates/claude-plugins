@@ -111,14 +111,19 @@ async def async_db() -> AsyncGenerator[AsyncDatabase, None]:
 
 ### Event Loop Management
 
+pytest-asyncio 1.0 removed the `event_loop` fixture; overriding it does nothing.
+Each test gets its own loop unless a wider scope is named:
+
 ```python
-@pytest.fixture(scope="session")
-def event_loop():
-    policy = asyncio.get_event_loop_policy()
-    loop = policy.new_event_loop()
-    yield loop
-    loop.close()
+@pytest.mark.asyncio(loop_scope="module")
+class TestPool: ...
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def pool(): ...
 ```
+
+A fixture and the tests that use it must share the loop scope. For the whole
+suite set `asyncio_default_fixture_loop_scope` and `asyncio_default_test_loop_scope`.
 
 ### Testing Async Context Managers
 

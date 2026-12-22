@@ -127,19 +127,19 @@ describe('Error handling', () => {
 
 ```python
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from main import app
 
 @pytest.mark.asyncio
 async def test_async_health_check():
-    async with AsyncClient(app=app, base_url="http://test") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get("/api/health")
         assert response.status_code == 200
         assert response.json() == {"status": "ok"}
 
 @pytest.mark.asyncio
 async def test_async_create_user():
-    async with AsyncClient(app=app, base_url="http://test") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post(
             "/api/users",
             json={"name": "Jane Doe", "email": "jane@example.com"}
@@ -153,7 +153,7 @@ async def test_async_create_user():
 
 ```python
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from fastapi.testclient import TestClient
 from main import app
 
@@ -165,7 +165,7 @@ def client():
 @pytest.fixture
 async def async_client():
     """Async test client"""
-    async with AsyncClient(app=app, base_url="http://test") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
 @pytest.fixture
