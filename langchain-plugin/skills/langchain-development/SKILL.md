@@ -4,7 +4,7 @@ description: LangChain JS/TS framework for building LLM-powered apps. Use when w
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
 created: 2026-01-08
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-09-02
 ---
 
@@ -62,7 +62,7 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 
 // OpenAI
 const openai = new ChatOpenAI({
-  model: "gpt-4o",
+  model: "<current-model-id>",
   temperature: 0,
 });
 
@@ -194,7 +194,7 @@ const branch = RunnableBranch.from([
 | --------------- | -------------------------------------- |
 | Quick test      | `npx tsx --test src/**/*.test.ts`      |
 | Type check      | `npx tsc --noEmit`                     |
-| Debug traces    | Set `LANGCHAIN_TRACING_V2=true`        |
+| Debug traces    | Set `LANGSMITH_TRACING=true`        |
 | Reduce tokens   | Use `StringOutputParser` for text-only |
 | Stream output   | Use `.stream()` instead of `.invoke()` |
 | Batch requests  | Use `.batch([inputs])` for parallel    |
@@ -208,9 +208,9 @@ const branch = RunnableBranch.from([
 | ---------------------- | ------------------------ |
 | `OPENAI_API_KEY`       | OpenAI API key           |
 | `ANTHROPIC_API_KEY`    | Anthropic API key        |
-| `LANGCHAIN_TRACING_V2` | Enable LangSmith tracing |
-| `LANGCHAIN_API_KEY`    | LangSmith API key        |
-| `LANGCHAIN_PROJECT`    | LangSmith project name   |
+| `LANGSMITH_TRACING` | Enable LangSmith tracing |
+| `LANGSMITH_API_KEY`    | LangSmith API key        |
+| `LANGSMITH_PROJECT`    | LangSmith project name   |
 
 ### Common Imports
 

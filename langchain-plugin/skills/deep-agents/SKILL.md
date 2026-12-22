@@ -4,7 +4,7 @@ description: Build hierarchical AI agents with the deepagents npm package. Use w
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
 created: 2026-01-08
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-09-02
 ---
 
@@ -133,7 +133,7 @@ Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
 | Focused work | Delegate via the `task` tool |
 | Long sessions | Enable checkpointing |
 | Learned patterns | Store via LangGraph `store` |
-| Debug | Enable `LANGCHAIN_TRACING_V2` |
+| Debug | Enable `LANGSMITH_TRACING` |
 
 ## Quick Reference
 
@@ -170,8 +170,8 @@ Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
 
 | Variable | Description |
 |----------|-------------|
-| `LANGCHAIN_TRACING_V2` | Enable LangSmith |
-| `LANGCHAIN_API_KEY` | LangSmith key |
-| `LANGCHAIN_PROJECT` | Project name |
+| `LANGSMITH_TRACING` | Enable LangSmith |
+| `LANGSMITH_API_KEY` | LangSmith key |
+| `LANGSMITH_PROJECT` | Project name |
 
 For custom tools, persistence, full configuration options, multi-agent subagent patterns, context-management strategy, streaming, and the Claude Code comparison, see [REFERENCE.md](REFERENCE.md).
