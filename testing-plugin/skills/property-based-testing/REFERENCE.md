@@ -1,6 +1,8 @@
 # Property-Based Testing - Reference
 
-Detailed reference material for property-based testing with fast-check and Hypothesis.
+Detailed reference material for property-based testing with fast-check 5 and
+Hypothesis 6. In fast-check 5 every `fc.assert` must be awaited: without `await`
+the test passes while the property fails.
 
 ## TypeScript/JavaScript (fast-check) - Detailed Reference
 
@@ -19,15 +21,16 @@ fc.double()                           // Double precision
 // Strings
 fc.string()                           // Any string
 fc.string({ minLength: 1, maxLength: 10 })
-fc.hexaString()                       // Hex strings
-fc.asciiString()                      // ASCII only
-fc.unicodeString()                    // Unicode
+fc.string({ unit: 'binary' })         // Any Unicode, combining and unassigned too
+fc.string({ unit: 'binary-ascii' })   // ASCII only
+fc.string({ unit: fc.constantFrom(...'0123456789abcdef') }) // Hex strings
 fc.emailAddress()                     // Email format
 
 // Arrays and Objects
 fc.array(fc.integer())                // Array of integers
 fc.array(fc.string(), { minLength: 1, maxLength: 5 })
-fc.set(fc.integer())                  // Unique values
+fc.uniqueArray(fc.integer())          // Array of distinct values
+fc.set(fc.integer())                  // Set object
 fc.record({                           // Objects
   name: fc.string(),
   age: fc.nat(),
@@ -40,7 +43,7 @@ fc.constantFrom('a', 'b', 'c')        // Pick from options
 
 // Dates
 fc.date()
-fc.date({ min: new Date('2020-01-01') })
+fc.date({ min: new Date('2020-01-01'), noInvalidDate: true }) // Invalid Date is included by default
 
 // Complex Types
 fc.tuple(fc.string(), fc.integer())   // Fixed-size tuple
@@ -63,8 +66,8 @@ const userArbitrary = fc.record({
   }),
 })
 
-test('user validation properties', () => {
-  fc.assert(
+test('user validation properties', async () => {
+  await fc.assert(
     fc.property(userArbitrary, (user) => {
       const validated = validateUser(user)
       expect(validated.age).toBeGreaterThanOrEqual(18)
@@ -78,12 +81,14 @@ test('user validation properties', () => {
 const positiveNumberArbitrary = fc.nat().map((n) => n + 1)
 
 // Generate using chain (dependent values)
-const emailAndDomainArbitrary = fc.string().chain((domain) =>
-  fc.record({
-    email: fc.constant(`user@${domain}.com`),
-    domain: fc.constant(domain),
-  })
-)
+const listAndIndexArbitrary = fc
+  .array(fc.string(), { minLength: 1 })
+  .chain((list) =>
+    fc.record({
+      list: fc.constant(list),
+      index: fc.nat({ max: list.length - 1 }),
+    })
+  )
 ```
 
 ### Full Property Examples
@@ -91,8 +96,8 @@ const emailAndDomainArbitrary = fc.string().chain((domain) =>
 #### Roundtrip Property (Encode/Decode)
 
 ```typescript
-test('JSON serialization roundtrip', () => {
-  fc.assert(
+test('JSON serialization roundtrip', async () => {
+  await fc.assert(
     fc.property(
       fc.record({
         name: fc.string(),
@@ -112,8 +117,8 @@ test('JSON serialization roundtrip', () => {
 #### Idempotence (f(f(x)) = f(x))
 
 ```typescript
-test('sort is idempotent', () => {
-  fc.assert(
+test('sort is idempotent', async () => {
+  await fc.assert(
     fc.property(fc.array(fc.integer()), (arr) => {
       const sorted = sort(arr)
       const doubleSorted = sort(sorted)
@@ -126,8 +131,8 @@ test('sort is idempotent', () => {
 #### Commutativity (f(a, b) = f(b, a))
 
 ```typescript
-test('addition is commutative', () => {
-  fc.assert(
+test('addition is commutative', async () => {
+  await fc.assert(
     fc.property(fc.integer(), fc.integer(), (a, b) => {
       expect(add(a, b)).toBe(add(b, a))
     })
@@ -138,8 +143,8 @@ test('addition is commutative', () => {
 #### Associativity ((a + b) + c = a + (b + c))
 
 ```typescript
-test('addition is associative', () => {
-  fc.assert(
+test('addition is associative', async () => {
+  await fc.assert(
     fc.property(fc.integer(), fc.integer(), fc.integer(), (a, b, c) => {
       expect(add(add(a, b), c)).toBe(add(a, add(b, c)))
     })
@@ -150,8 +155,8 @@ test('addition is associative', () => {
 #### Identity (f(x, identity) = x)
 
 ```typescript
-test('multiplication identity', () => {
-  fc.assert(
+test('multiplication identity', async () => {
+  await fc.assert(
     fc.property(fc.integer(), (n) => {
       expect(multiply(n, 1)).toBe(n)
     })
@@ -162,8 +167,8 @@ test('multiplication identity', () => {
 #### Inverse (f(g(x)) = x)
 
 ```typescript
-test('encryption/decryption inverse', () => {
-  fc.assert(
+test('encryption/decryption inverse', async () => {
+  await fc.assert(
     fc.property(fc.string(), fc.string(), (plaintext, key) => {
       const encrypted = encrypt(plaintext, key)
       const decrypted = decrypt(encrypted, key)
@@ -179,8 +184,8 @@ test('encryption/decryption inverse', () => {
 // When a property fails, fast-check automatically shrinks
 // the input to the minimal failing case
 
-test('finds minimal failing case', () => {
-  fc.assert(
+test('finds minimal failing case', async () => {
+  await fc.assert(
     fc.property(fc.array(fc.integer()), (arr) => {
       // This will fail for arrays containing 42
       expect(arr).not.toContain(42)
@@ -197,15 +202,15 @@ test('finds minimal failing case', () => {
 ### Configuration
 
 ```typescript
-test('configured property test', () => {
-  fc.assert(
+test('configured property test', async () => {
+  await fc.assert(
     fc.property(fc.array(fc.integer()), (arr) => {
-      expect(sort(arr)).toBeSorted()
+      expect(sort(arr)).toEqual(arr.toSorted((a, b) => a - b))
     }),
     {
       numRuns: 1000,      // Run 1000 tests (default: 100)
-      seed: 42,           // Reproducible tests
-      endOnFailure: true, // Stop after first failure
+      seed: 42,           // Same cases every run
+      endOnFailure: true, // Do not shrink the failure
       verbose: true,      // Show all generated values
     }
   )
@@ -215,8 +220,8 @@ test('configured property test', () => {
 ### Preconditions (Filtering)
 
 ```typescript
-test('division properties for non-zero divisors', () => {
-  fc.assert(
+test('division properties for non-zero divisors', async () => {
+  await fc.assert(
     fc.property(fc.integer(), fc.integer(), (a, b) => {
       fc.pre(b !== 0) // Skip cases where b is 0
 
@@ -302,14 +307,12 @@ def test_user_validation(user):
 # Using map
 positive_numbers = st.integers(min_value=0).map(lambda n: n + 1)
 
-# Using flatmap (dependent values)
+# Using composite (dependent values)
 @st.composite
-def email_and_domain(draw):
-    domain = draw(st.text(min_size=1))
-    return {
-        'email': f'user@{domain}.com',
-        'domain': domain,
-    }
+def list_and_index(draw):
+    items = draw(st.lists(st.text(), min_size=1))
+    index = draw(st.integers(min_value=0, max_value=len(items) - 1))
+    return items, index
 ```
 
 ### Full Property Examples (Python)
@@ -403,7 +406,7 @@ def test_with_custom_settings(arr):
 # Global settings
 from hypothesis import settings, Verbosity
 
-settings.register_profile("ci", max_examples=1000, verbosity=Verbosity.verbose)
+settings.register_profile("nightly", max_examples=1000, verbosity=Verbosity.verbose)
 settings.register_profile("dev", max_examples=100)
 settings.load_profile("dev")
 ```
@@ -530,7 +533,7 @@ st.from_regex(r"[a-z]+@[a-z]+\.[a-z]{2,3}", fullmatch=True)
 ### Stateful Testing with Preconditions
 
 ```python
-from hypothesis.stateful import RuleBasedStateMachine, rule, precondition, invariant, Bundle
+from hypothesis.stateful import RuleBasedStateMachine, rule, precondition, invariant
 import hypothesis.strategies as st
 
 class DatabaseStateMachine(RuleBasedStateMachine):
@@ -546,14 +549,18 @@ class DatabaseStateMachine(RuleBasedStateMachine):
         self.db.put(key, value)
         self.model[key] = value
 
+    # sampled_from needs a real sequence, and the model is known only at run
+    # time, so draw from it inside the rule
     @precondition(lambda self: len(self.model) > 0)
-    @rule(key=st.sampled_from(lambda self: list(self.model.keys())))
-    def get(self, key):
+    @rule(data=st.data())
+    def get(self, data):
+        key = data.draw(st.sampled_from(sorted(self.model)))
         assert self.db.get(key) == self.model[key]
 
     @precondition(lambda self: len(self.model) > 0)
-    @rule(key=st.sampled_from(lambda self: list(self.model.keys())))
-    def delete(self, key):
+    @rule(data=st.data())
+    def delete(self, data):
+        key = data.draw(st.sampled_from(sorted(self.model)))
         self.db.delete(key)
         del self.model[key]
 
@@ -572,6 +579,10 @@ from hypothesis.stateful import Bundle, RuleBasedStateMachine, rule
 class FileSystemMachine(RuleBasedStateMachine):
     files = Bundle("files")
     directories = Bundle("directories")
+
+    def __init__(self):
+        super().__init__()
+        self.fs = FakeFileSystem()
 
     @rule(target=directories, name=st.text(min_size=1, max_size=10))
     def create_directory(self, name):
@@ -606,7 +617,9 @@ from hypothesis import given, settings, HealthCheck, Phase, Verbosity
         Phase.explicit,          # Run @example cases
         Phase.reuse,             # Replay from database
         Phase.generate,          # Generate new examples
+        Phase.target,            # Follow target() towards larger values
         Phase.shrink,            # Minimize failures
+        Phase.explain,           # Say which parts of the input matter
     ],
     verbosity=Verbosity.verbose,
     derandomize=True,            # Deterministic for CI
@@ -625,12 +638,13 @@ from hypothesis import settings, Verbosity
 import os
 
 settings.register_profile("dev", max_examples=50, deadline=1000)
-settings.register_profile("ci", max_examples=500, deadline=5000,
-                          verbosity=Verbosity.verbose)
+# "ci" replaces the built-in profile; inherit from it to keep derandomize=True
+settings.register_profile("ci", settings.get_profile("ci"), max_examples=500)
 settings.register_profile("debug", max_examples=10, deadline=None,
                           verbosity=Verbosity.debug)
 
-settings.load_profile(os.getenv("HYPOTHESIS_PROFILE", "dev"))
+# Your own variable: Hypothesis does not read one
+settings.load_profile(os.getenv("HYPOTHESIS_PROFILE", "ci" if os.getenv("CI") else "dev"))
 ```
 
 ### Debugging Failing Tests
@@ -703,8 +717,8 @@ def test_numeric_stability(x):
 ```typescript
 import * as fc from 'fast-check'
 
-test('URL parsing roundtrip', () => {
-  fc.assert(
+test('URL parsing roundtrip', async () => {
+  await fc.assert(
     fc.property(
       fc.webUrl(), // Built-in URL generator
       (url) => {
@@ -736,7 +750,7 @@ class Product(BaseModel):
 ))
 def test_product_validation_accepts_valid_data(product):
     # Should not raise
-    validated = Product(**product.dict())
+    validated = Product(**product.model_dump())
     assert validated.price > 0
     assert validated.quantity >= 0
 ```
@@ -744,19 +758,18 @@ def test_product_validation_accepts_valid_data(product):
 ### TypeScript: List Operations
 
 ```typescript
-test('filter and map compose correctly', () => {
-  fc.assert(
+test('filter and map compose correctly', async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.integer()),
       fc.func(fc.boolean()),
       fc.func(fc.integer()),
       (arr, predicate, transform) => {
-        const result1 = arr.filter(predicate).map(transform)
-        const result2 = arr.map(transform).filter((_, i) =>
-          predicate(arr[i])
-        )
-        // Order might differ but length should match
-        expect(result1.length).toBe(result2.length)
+        // Pass one argument on purpose: a generated function hashes *all* its
+        // arguments, and filter/map also hand over the index and the array
+        const twoPasses = arr.filter((x) => predicate(x)).map((x) => transform(x))
+        const onePass = arr.flatMap((x) => (predicate(x) ? [transform(x)] : []))
+        expect(twoPasses).toEqual(onePass)
       }
     )
   )
@@ -799,8 +812,8 @@ test('addition examples', () => {
   expect(add(-1, 1)).toBe(0)
 })
 
-test('addition properties', () => {
-  fc.assert(
+test('addition properties', async () => {
+  await fc.assert(
     fc.property(fc.integer(), fc.integer(), (a, b) => {
       expect(add(a, b)).toBe(add(b, a)) // Commutative
       expect(add(a, 0)).toBe(a)          // Identity
@@ -817,7 +830,7 @@ test('addition properties', () => {
 **Performance Considerations**
 ```typescript
 // Limit expensive tests
-fc.assert(
+await fc.assert(
   fc.property(fc.array(fc.integer()), (arr) => {
     expensiveOperation(arr)
   }),
@@ -839,14 +852,14 @@ def test_reproducible(arr):
 **Overly Permissive Assertions**
 ```typescript
 // BAD: Too weak
-fc.assert(
+await fc.assert(
   fc.property(fc.array(fc.integer()), (arr) => {
     expect(sort(arr)).toBeDefined() // Passes even if sort is broken!
   })
 )
 
 // GOOD: Specific properties
-fc.assert(
+await fc.assert(
   fc.property(fc.array(fc.integer()), (arr) => {
     const sorted = sort(arr)
     // Check actual properties
@@ -878,7 +891,7 @@ def test_fast(a, b):
 **Testing Implementation, Not Properties**
 ```typescript
 // BAD: Tests implementation
-fc.assert(
+await fc.assert(
   fc.property(fc.array(fc.integer()), (arr) => {
     const spy = vi.spyOn(Math, 'max')
     sort(arr)
@@ -887,7 +900,7 @@ fc.assert(
 )
 
 // GOOD: Tests properties
-fc.assert(
+await fc.assert(
   fc.property(fc.array(fc.integer()), (arr) => {
     const sorted = sort(arr)
     // Test what it does, not how
@@ -905,8 +918,8 @@ fc.assert(
 {
   "scripts": {
     "test": "vitest",
-    "test:property": "vitest --grep 'property'",
-    "test:ci": "vitest --run --coverage"
+    "test:property": "vitest run -t 'property'",
+    "test:ci": "vitest run --coverage"
   }
 }
 ```
@@ -934,7 +947,7 @@ jobs:
 **Tests taking too long**
 ```typescript
 // Reduce number of runs
-fc.assert(property, { numRuns: 50 })
+await fc.assert(property, { numRuns: 50 })
 ```
 
 ```python
@@ -945,12 +958,15 @@ fc.assert(property, { numRuns: 50 })
 **Hard to find failing case**
 ```typescript
 // Increase attempts
-fc.assert(property, { numRuns: 10000 })
+await fc.assert(property, { numRuns: 10000 })
 ```
 
 **Flaky property tests**
 ```python
-# Use seed for reproducibility
+# Replay the exact failure that Hypothesis printed, then remove the line
+@reproduce_failure('6.177.2', b'...')
+
+# Same examples on every run: hides the flake, does not fix it
 @settings(derandomize=True)
 ```
 
