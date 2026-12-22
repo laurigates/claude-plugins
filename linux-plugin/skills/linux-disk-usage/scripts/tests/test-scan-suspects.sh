@@ -53,6 +53,26 @@ trap 'rm -rf "$fx"' EXIT
 
 # --- Plant the fixture home ------------------------------------------------
 mkfile "$fx/.cache/uv/blob"                 5000   # fixed path, tier=safe
+# CACHEDIR.TAG caches: a tagged dir the catalog does not know -> cachedir-tag;
+# a nested tagged child is covered by its parent; a tag inside a catalogued
+# suspect (uv) adds no duplicate row; a tag without the signature is ignored.
+cachedir_sig='Signature: 8a477f597d28d172789f06886806bc55'
+mkfile "$fx/.cache/toolx-target/obj"         1200
+printf '%s\n# a cache\n' "$cachedir_sig" > "$fx/.cache/toolx-target/CACHEDIR.TAG"
+mkfile "$fx/.cache/toolx-target/debug/obj"   300
+printf '%s\n' "$cachedir_sig" > "$fx/.cache/toolx-target/debug/CACHEDIR.TAG"
+printf '%s\n' "$cachedir_sig" > "$fx/.cache/uv/CACHEDIR.TAG"
+mkfile "$fx/.cache/fake/obj"                 700
+printf 'not a cache tag\n' > "$fx/.cache/fake/CACHEDIR.TAG"
+# a tag file with no trailing newline is still a tag
+mkfile "$fx/.cache/nonl/obj"                 50
+printf '%s' "$cachedir_sig" > "$fx/.cache/nonl/CACHEDIR.TAG"
+# a path with a space and a shell metacharacter: cmd must quote it
+mkfile "$fx/repos/my cache;x/obj"           50
+printf '%s\n' "$cachedir_sig" > "$fx/repos/my cache;x/CACHEDIR.TAG"
+# a tagged dir directly under the home/root: deleting it is a decision
+mkfile "$fx/toptagged/obj"                  50
+printf '%s\n' "$cachedir_sig" > "$fx/toptagged/CACHEDIR.TAG"
 mkfile "$fx/.ollama/models/blob"            2000   # fixed path, tier=decision
 # rust project: target/ beside Cargo.toml -> matched (mkfile creates proj/ first)
 mkfile "$fx/repos/proj/target/artifact"     8000   # dir rust-target, biggest
@@ -151,6 +171,12 @@ cat_cmd() { awk -F'\t' -v id="$1" '$2==id{print $6}' "$catalog"; }
 [ "$(cat_cmd pre-commit-cache)" = "pre-commit gc" ] || fail "pre-commit-cache should use gc, got '$(cat_cmd pre-commit-cache)'"
 [ "$(cat_cmd bun-store)" = "bun pm cache rm -g" ] || fail "bun-store should use -g, got '$(cat_cmd bun-store)'"
 pass "hf-cache / pre-commit-cache / bun-store commands stay scoped"
+# asdf's Go module caches are read-only: a bare rm -rf fails with Permission denied
+case "$(cat_cmd asdf-installs)" in
+  "chmod -R u+w {dir} && rm -rf {dir}") ;;
+  *) fail "asdf-installs must chmod before rm (read-only Go module cache), got '$(cat_cmd asdf-installs)'" ;;
+esac
+pass "asdf-installs makes the read-only Go module cache writable before deleting"
 
 # Commands measured to be incomplete in their plain form keep the full form
 [ "$(cat_cmd brew-cache)" = "brew cleanup --prune=all -s" ] || fail "brew-cache needs --prune=all (plain -s leaves downloads/), got '$(cat_cmd brew-cache)'"
@@ -161,6 +187,52 @@ pass "brew-cache uses --prune=all; npx-cache is catalogued"
 [ "$(awk -F'\t' '$2=="swapfile"{print $5}' "$catalog")" = "decision" ] || fail "swapfile row missing or not tier=decision"
 [ "$(awk -F'\t' '$2=="journal"{print $5}' "$catalog")" = "decision" ] || fail "journal row missing or not tier=decision"
 pass "absolute-path rows (swapfile, journal) present as decision"
+
+# --- CACHEDIR.TAG pass ------------------------------------------------------
+tag_lines="$(grep 'SUSPECT id=cachedir-tag ' <<<"$out")"
+grep -q 'tier=safe .*path=[^ ]*/\.cache/toolx-target ' <<<"$tag_lines" \
+  || fail "tagged uncatalogued cache not reported as cachedir-tag"
+grep -q 'path=[^ ]*/toolx-target/debug ' <<<"$tag_lines" \
+  && fail "nested tagged dir reported separately from its tagged parent"
+grep -q 'path=[^ ]*/\.cache/uv ' <<<"$tag_lines" \
+  && fail "tagged dir already reported by a catalog row was reported twice"
+grep -q 'path=[^ ]*/\.cache/fake ' <<<"$tag_lines" \
+  && fail "CACHEDIR.TAG without the spec signature was trusted"
+pass "CACHEDIR.TAG dirs reported once, signature checked, catalog rows win"
+grep -q 'tier=safe .*path=[^ ]*/\.cache/nonl ' <<<"$tag_lines" \
+  || fail "CACHEDIR.TAG without a trailing newline was not detected"
+grep -qF 'repos/my\ cache\;x"' <<<"$tag_lines" \
+  || fail "cachedir-tag cmd does not shell-quote the path: $(grep -F 'my cache' <<<"$tag_lines")"
+grep -qF 'cmd="rm -rf -- ' <<<"$tag_lines" \
+  || fail "cachedir-tag cmd must end option parsing with --"
+grep -q 'tier=decision .*path=[^ ]*/toptagged ' <<<"$tag_lines" \
+  || fail "tagged dir directly under the scan root must be tier=decision"
+pass "cachedir-tag reads unterminated tags, quotes cmd, top-level is a decision"
+
+# A trailing slash on --home-dir/--root (tab completion) must not turn the
+# top-level decision into safe, nor report a catalogued tagged dir twice.
+out_slash="$(bash "$scan" --home-dir "$fx/" --root "$fx/" --catalog "$catalog" --min-mb 1 2>&1)"
+slash_lines="$(grep 'SUSPECT id=cachedir-tag ' <<<"$out_slash")"
+grep -q 'tier=decision .*path=[^ ]*/toptagged ' <<<"$slash_lines" \
+  || fail "trailing-slash root: top-level tagged dir must stay tier=decision"
+grep -q 'path=[^ ]*/\.cache/uv ' <<<"$slash_lines" \
+  && fail "trailing-slash root: catalogued tagged dir was reported twice"
+grep -q "^ROOTS=$fx\$" <<<"$out_slash" || fail "trailing slash not stripped from --root"
+pass "trailing slashes on --home-dir/--root are stripped"
+
+# --- Catalog row commands quote discovered paths ----------------------------
+# An unquoted `rm -rf /x/my app;&/node_modules` removes other paths.
+qfx="$fx/quoting"
+mkfile "$qfx/my app;&/node_modules/blob" 50
+printf '{}\n' > "$qfx/my app;&/package.json"
+out_quote="$(bash "$scan" --home-dir "$qfx" --catalog "$catalog" --min-mb 1 2>&1)"
+quote_line="$(grep 'SUSPECT id=node-modules ' <<<"$out_quote")"
+quote_cmd=${quote_line#*cmd=\"}
+quote_cmd=${quote_cmd%\"}
+eval "set -- $quote_cmd"
+[ "$#:${3:-}" = "3:$qfx/my app;&/node_modules" ] \
+  || fail "catalog row cmd does not shell-quote the path: $quote_cmd"
+pass "catalog row commands shell-quote discovered paths"
 
 # --- --help and unknown arguments -----------------------------------------
 out_help="$(bash "$scan" --help --home-dir "$fx" 2>&1)"

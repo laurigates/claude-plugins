@@ -26,6 +26,18 @@ path	simulator-caches	Library/Developer/CoreSimulator/Caches	-	decision	xcrun si
 path	orbstack-image	Library/Group Containers/HUAQ24HBR6.dev.orbstack/data/data.img.raw	-	decision	docker system prune -a -f	OrbStack auto-shrinks after in-VM prune	never delete the .raw directly
 path	docker-desktop-vms	Library/Containers/com.docker.docker/Data/vms	-	decision	docker system prune -a -f	manual reclaim on Docker Desktop	-
 path	trash	.Trash	-	userdata	rm -rf {dir}/*	permanent	confirm before emptying
+path	asdf-installs	.asdf/installs	-	decision	chmod -R u+w {dir} && rm -rf {dir}	reinstall with asdf install	only when another manager (mise) replaced asdf and no .asdf/shims dir is on PATH; Go module caches inside are read-only, so a plain rm -rf fails with Permission denied
+path	espressif-tools	.espressif/tools	-	decision	python <idf>/tools/idf_tools.py uninstall --dry-run	reinstalled by the IDF install script	uninstall considers one IDF checkout; with several, delete only versions absent from every checkout's tools/tools.json (status recommended)
+path	espressif-dist	.espressif/dist	-	safe	rm -rf {dir}	re-downloaded by the IDF install script	downloaded toolchain archives
+path	espressif-python-env	.espressif/python_env	-	decision	(review)	recreated by the IDF install script	one env per IDF and Python version; remove the ones no IDF checkout still uses
+path	prek-cache	.cache/prek	-	safe	rm -rf {dir}	rebuilt on next hook run	-
+path	gh-cache	.cache/gh	-	safe	rm -rf {dir}	re-fetched by gh	-
+path	esphome-cache	.cache/esphome	-	safe	rm -rf {dir}	rebuilt on next esphome compile	-
+path	opengrep-cache	.cache/opengrep	-	safe	rm -rf {dir}	re-downloaded on next scan	-
+path	arduino-staging	Library/Arduino15/staging	-	safe	rm -rf {dir}	re-downloaded on next core install	downloaded board-package archives
+path	arduino-packages	Library/Arduino15/packages	-	decision	arduino-cli core list	reinstalled with arduino-cli core install	board toolchains; remove cores no project builds for
+path	arduino-cache	Library/Caches/arduino	-	safe	rm -rf {dir}	rebuilt on next compile	-
+path	steam-library	Library/Application Support/Steam/steamapps/common	-	userdata	(review)	games re-download from Steam	per game: with Steam closed, delete common/<game> and its appmanifest_<id>.acf; LastPlayed in the manifest is the last-played epoch; some games keep saves inside common/<game>
 dir	claude-worktrees	.claude/worktrees	.git	decision	git -C {parent} worktree list	re-created per task by git worktree add	Claude Code agent worktrees; remove only merged-branch ones with git worktree remove <path>, never --force (discards uncommitted work)
 dir	rust-target	target	Cargo.toml	safe	cargo clean --manifest-path {parent}/Cargo.toml	rebuilt on next cargo build	matched only beside a Cargo.toml
 dir	node-modules	node_modules	package.json	safe	rm -rf {dir}	restored by npm/bun/yarn install	-

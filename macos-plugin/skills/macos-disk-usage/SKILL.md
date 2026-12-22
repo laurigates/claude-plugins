@@ -2,9 +2,9 @@
 name: macos-disk-usage
 description: macOS disk-usage forensics and space recovery on APFS. Use when df reports a disk near-full, hunting what's eating space, reclaiming OrbStack/Docker, or pruning caches and local snapshots.
 user-invocable: false
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Bash(grep *), Bash(head *), Bash(ls *), Bash(jq *), Read, Grep, Glob, TodoWrite
 created: 2026-06-21
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-08-04
 ---
 
@@ -52,6 +52,10 @@ du -hx -d1 / 2>/dev/null | sort -h
 du -hx -d1 ~ 2>/dev/null | sort -h
 ```
 
+**Leave `/System` out of a whole-disk breakdown.** `du -skx /System` descends into the data volume under `/System/Volumes/Data` (both report the same device number, so `-x` does not stop there): it reported 818G of a 926G disk in one session, double-counting everything else. Size `/Applications`, `/Library`, `/private/var`, `/opt/homebrew` and the home folder instead.
+
+**Read `df` right before each cleanup step, not once at the start.** Other processes keep writing during a session (free space dropped 12G between two steps in one), so a delta against an old baseline misattributes the change.
+
 BSD `du` counts **allocated blocks**, so it reports the real on-disk size of sparse files (e.g. OrbStack's `data.img.raw` reads its true 33 GB, not its apparent size). Trust the number *for sparse files* — but not as a general rule: allocated blocks are also what makes `du` over-count clones (below), and they never include purgeable snapshot space.
 
 When a size gates a decision ("how much will this free?"), or `df` barely moves after a delete, open [references/cow-clones.md](references/cow-clones.md) for the measured clone over-count, the per-package-manager table, and the `df`-delta recipe.
@@ -80,6 +84,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --home-dir "$HOME" --root "$
 bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 ```
 
+Besides the catalog, the scan reports any directory holding a `CACHEDIR.TAG` with the [spec signature](https://bford.info/cachedir/) as `id=cachedir-tag`: cargo `target/` folders kept outside a repo, and other build-tool caches no catalog row names. It is `tier=safe`, except a tagged folder that is the home folder or a scan root, or sits directly under one, which is `tier=decision`: its removal would take a whole top-level tree.
+
 Output follows the structured `SUSPECT id=… tier=… size_kb=… cmd="…"` convention, plus a ranked human table and per-tier totals (`TIER_SAFE_KB=…`, `RECLAIMABLE_SAFE=…`). Work the tiers exactly as Step 4 — exhaust `safe` before `decision`, never blind-delete `userdata`.
 
 ⚠️ Those totals are `du` sums, so they are an **upper bound** wherever CoW clones apply, e.g. the `node_modules` / `.venv` suspects, which `uv` and `bun` clone from a global cache. Treat `RECLAIMABLE_*` as "at most this much"; confirm with a `df` delta. See [CoW clones](references/cow-clones.md).
@@ -90,7 +96,7 @@ Output follows the structured `SUSPECT id=… tier=… size_kb=… cmd="…"` co
 
 Two operational notes:
 
-- **Runtime scales with disk size** — `du` walks every tree, so a full disk can take a minute or two. Bound with `--root <project-dir>` and `--min-mb`; or use `dust` (Step 3) for a parallel walk.
+- **Runtime scales with disk size** — `du` walks every tree; `--root "$HOME"` on a near-full 1 TB disk ran for more than 10 minutes. Start it in the background and show a quick `du -skx` of the top-level folders meanwhile, or bound it with `--root <project-dir>` and `--min-mb`, or use `dust` (Step 3) for a parallel walk.
 - **The catalog is the shared artifact; the scan *output* is machine-specific** — keep it in scratch, never commit it.
 
 ## Step 2: The OrbStack / Docker recovery play
@@ -106,6 +112,8 @@ docker system prune -a -f
 ```
 
 A real session reclaimed **85 GB** this way (159 images / 57 GB reclaimable, 42 GB build cache), after which OrbStack auto-shrank the host image **103 GB → 33 GB**.
+
+**OrbStack Linux machines live in the same image.** When `data.img.raw` (its `du` size) is much larger than the `docker system df` total, list the machines: `orb list` prints each with its size. One session found a 23 GB Ubuntu machine accounting for the whole gap. Removing one (`orb delete <name>`) destroys its filesystem, so it is a user decision.
 
 ### Never blind-prune named volumes
 
@@ -131,12 +139,15 @@ Work top-down — exhaust the safe tier before touching anything that needs a de
 | **Safe / regenerable** | Homebrew downloads | `brew cleanup -s` | Rebuilds on next install |
 | | Go module cache | `go clean -modcache` | Re-downloads on next build |
 | | pip cache | `pip cache purge` | |
-| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — read [troubleshooting](references/troubleshooting.md) before `--force` |
+| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — find the holders with `pgrep -fl uvx` and `pgrep -fl 'uv (tool )?run'`, and read [troubleshooting](references/troubleshooting.md) before `--force` |
+| | Downloaded toolchain archives and compile caches | catalog rows `espressif-dist`, `arduino-staging`, `arduino-cache` | Re-downloaded or rebuilt on next install or compile |
 | | Playwright / Yarn / node-gyp caches | `rm -rf ~/Library/Caches/{ms-playwright,Yarn,node-gyp}` | Regenerable |
 | **Needs a decision** | Docker images + build cache | `docker system prune -a -f` | OrbStack auto-shrinks host image after |
+| | Old toolchains (asdf after a move to mise, superseded ESP-IDF tools and Python envs, Arduino cores) | catalog rows `asdf-installs`, `espressif-tools`, `espressif-python-env`, `arduino-packages` | Check nothing still uses a version first; recipes in [troubleshooting](references/troubleshooting.md) |
 | | Local Time Machine snapshots | `sudo tmutil thinlocalsnapshots /` | Loses local restore points |
 | **User data** | Named Docker volumes | confirm each | Live project databases — never blind-prune |
 | | Anything in `~/Documents`, `~/Downloads` | user confirms | Irreplaceable |
+| | Applications and Steam games | user picks | See [references/applications.md](references/applications.md): last-used dates are unreliable, and root-owned apps need `sudo` |
 
 ## Quick Reference
 

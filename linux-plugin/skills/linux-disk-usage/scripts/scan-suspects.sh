@@ -75,6 +75,15 @@ done
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${catalog:=${script_dir}/suspects.tsv}"
 [ "${#roots[@]}" -gt 0 ] || roots=("$home_dir")
+# A trailing slash (shell tab completion) would make find spell paths unlike the
+# catalog pass and break the path comparisons below; strip it, leaving "/".
+strip_slash() {
+  local p="$1"
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+  printf '%s' "$p"
+}
+home_dir="$(strip_slash "$home_dir")"
+for i in "${!roots[@]}"; do roots[i]="$(strip_slash "${roots[i]}")"; done
 min_kb=$(( min_mb * 1024 ))
 
 # KB -> human (input already in KB; 1 unit == 1 KiB).
@@ -129,7 +138,8 @@ while IFS=$'\t' read -r kind id target marker tier command regen note; do
   [ -e "$p" ] || continue
   size=$(du -skx "$p" 2>/dev/null | awk 'NR==1{print $1}')
   [ -n "${size:-}" ] || continue
-  cmd=${command//\{dir\}/$p}
+  printf -v qp '%q' "$p"
+  cmd=${command//\{dir\}/"$qp"}
   echo "SUSPECT id=$id tier=$tier size_kb=$size path=$p cmd=\"$cmd\""
   record "$size" "$tier" "$id" "$p"
 done < "$catalog"
@@ -157,19 +167,18 @@ while IFS=$'\t' read -r kind id target marker tier command regen note; do
       fi
       size=$(du -skx "$d" 2>/dev/null | awk 'NR==1{print $1}')
       [ -n "${size:-}" ] || continue
-      cmd=${command//\{dir\}/$d}
-      cmd=${cmd//\{parent\}/$parent}
+      printf -v qd '%q' "$d"
+      printf -v qparent '%q' "$parent"
+      cmd=${command//\{dir\}/"$qd"}
+      cmd=${cmd//\{parent\}/"$qparent"}
       echo "SUSPECT id=$id tier=$tier size_kb=$size path=$d cmd=\"$cmd\""
       record "$size" "$tier" "$id" "$d"
     done < <(find "$root" -type d "${find_test[@]}" -prune -print 2>/dev/null)
   done
 done < "$catalog"
 
-# --- Pass 3: unclassified big dirs (feedback loop) -------------------------
 # A dir is "covered" when it equals, contains, or sits inside a reported path,
-# so known suspects don't reappear here as noise. What survives is a candidate
-# for a new catalog entry.
-echo "--- UNCLASSIFIED (>= ${min_mb}M, not in catalog) ---"
+# so known suspects don't reappear in later passes as noise.
 is_covered() {  # candidate
   local c="$1" r
   while IFS= read -r r; do
@@ -182,6 +191,51 @@ $reported
 EOF
   return 1
 }
+
+# --- Pass 2b: dirs tagged with CACHEDIR.TAG --------------------------------
+# A directory holding a CACHEDIR.TAG whose first line is the spec signature
+# (https://bford.info/cachedir/) declares itself a regenerable cache: cargo
+# target dirs, uv, pip and many others write one. This catches caches the
+# catalog has no row for, wherever a build tool put them. Dirs already
+# reported by a catalog row are skipped.
+echo "--- CACHEDIR.TAG DIRS ---"
+cachedir_sig="Signature: 8a477f597d28d172789f06886806bc55"
+for root in "${roots[@]}"; do
+  [ -d "$root" ] || continue
+  while IFS= read -r tag; do
+    [ -n "$tag" ] || continue
+    d=${tag%/CACHEDIR.TAG}
+    # A tag file without a trailing newline still has its first line read:
+    # `read` returns non-zero at EOF but has already filled the variable.
+    first_line=""
+    IFS= read -r first_line < "$tag" 2>/dev/null || true
+    [ "${first_line:0:${#cachedir_sig}}" = "$cachedir_sig" ] || continue
+    is_covered "$d" && continue
+    size=$(du -skx "$d" 2>/dev/null | awk 'NR==1{print $1}')
+    [ -n "${size:-}" ] || continue
+    # A tag at the home dir or a scan root, or one level under either, would
+    # have the cleanup take a whole top-level tree: make that a decision.
+    tag_tier=safe
+    up=${d%/*}
+    [ -n "$up" ] || up=/
+    for top in "$home_dir" "${roots[@]}"; do
+      if [ "$d" = "$top" ] || [ "$up" = "$top" ]; then tag_tier=decision; break; fi
+    done
+    printf -v qd '%q' "$d"
+    echo "SUSPECT id=cachedir-tag tier=$tag_tier size_kb=$size path=$d cmd=\"rm -rf -- $qd\""
+    record "$size" "$tag_tier" "cachedir-tag" "$d"
+  # Shallowest first, so a tagged parent is recorded before a tagged child
+  # (the child is then covered) and never the other way round.
+  # -xdev keeps to one filesystem, like du -x; .git and node_modules never
+  # hold a cache tag worth reporting and are the slowest trees to walk.
+  done < <(find "$root" -xdev \( -name .git -o -name node_modules \) -prune \
+             -o -type f -name CACHEDIR.TAG -print 2>/dev/null \
+             | awk -F/ '{print NF "\t" $0}' | sort -n -s | cut -f2-)
+done
+
+# --- Pass 3: unclassified big dirs (feedback loop) -------------------------
+# What survives the coverage check is a candidate for a new catalog entry.
+echo "--- UNCLASSIFIED (>= ${min_mb}M, not in catalog) ---"
 unclassified=""
 for root in "${roots[@]}"; do
   [ -d "$root" ] || continue
