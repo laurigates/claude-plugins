@@ -15,10 +15,13 @@ Configuration templates for documentation linting, generators, and tests.
 ### TypeDoc Installation
 
 ```bash
-npm install --save-dev typedoc
+npm install --save-dev typedoc typedoc-plugin-markdown
 # or
-bun add --dev typedoc
+bun add --dev typedoc typedoc-plugin-markdown
 ```
+
+Leave the plugin out here and in `typedoc.json` for HTML output. TypeDoc 0.28 needs
+TypeScript 5.0 to 6.0; with TypeScript 7 in the project, install 6.0 next to it.
 
 ### `typedoc.json`
 
@@ -31,7 +34,11 @@ bun add --dev typedoc
   "name": "PROJECT_NAME",
   "includeVersion": true,
   "readme": "README.md",
-  "plugin": ["typedoc-plugin-markdown"]
+  "plugin": ["typedoc-plugin-markdown"],
+  "validation": {
+    "invalidLink": true,
+    "notDocumented": true
+  }
 }
 ```
 
@@ -41,7 +48,7 @@ bun add --dev typedoc
 {
   "scripts": {
     "docs:build": "typedoc",
-    "docs:check": "typedoc --emit none",
+    "docs:check": "typedoc --emit none --treatWarningsAsErrors",
     "docs:serve": "npx serve docs"
   }
 }
@@ -83,14 +90,18 @@ convention = "google"  # or "numpy" for scientific projects
 | Level | Rules |
 |-------|-------|
 | minimal | `D1` (missing docstrings warning) |
-| standard | `D` with convention, ignore D107 (init), D203 |
-| strict | All D rules, no ignores |
+| standard | `D` with a convention, plus `ignore = ["D107"]` (`__init__`). The convention turns off the rules that conflict with it |
+| strict | `D` with a convention, no ignores. Without a convention D203/D211 and D212/D213 contradict each other |
 
 ### MkDocs Installation
 
 ```bash
-uv add --group docs mkdocs mkdocs-material mkdocstrings[python]
+uv add --group docs mkdocs mkdocs-material 'mkdocstrings[python]'
 ```
+
+Material for MkDocs gets only critical fixes until its end of life on 2027-05-05.
+[Zensical](https://zensical.org/docs/compatibility/mkdocs/migration/), from the same
+team, reads the existing `mkdocs.yml`.
 
 ### `mkdocs.yml`
 
@@ -117,7 +128,16 @@ plugins:
 
 nav:
   - Home: index.md
-  - API Reference: api/
+  - API Reference: api.md
+```
+
+`docs/api.md` names the package to document. A nav entry must be a file:
+`mkdocs build --strict` fails on a directory.
+
+```markdown
+# API Reference
+
+::: my_package
 ```
 
 ### Sphinx Installation (Alternative)
@@ -144,7 +164,6 @@ html_theme = 'sphinx_rtd_theme'
 ```python
 """Documentation compliance tests."""
 import subprocess
-import pytest
 
 
 def test_pydocstyle_compliance():
@@ -205,11 +224,13 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - name: Check documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
         run: |
           cargo doc --no-deps
-          cargo clippy -- -W missing_docs
+          cargo clippy -- -D missing_docs
 ```
 
 ## Pre-commit Integration
@@ -218,17 +239,17 @@ jobs:
 repos:
   # Python
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.15
+    rev: v0.17.8
     hooks:
-      - id: ruff
-        args: [--select, D, --fix]
+      - id: ruff-check
+        args: [--extend-select, D, --fix]
 
   # Rust (if not already present)
   - repo: local
     hooks:
       - id: cargo-clippy-docs
         name: clippy docs
-        entry: cargo clippy -- -W missing_docs
+        entry: cargo clippy -- -D missing_docs
         language: system
         types: [rust]
         pass_filenames: false
