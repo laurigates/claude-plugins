@@ -1,7 +1,7 @@
 ---
 name: eslint-to-biome
 description: "Migrate JS/TS linting from ESLint+Prettier to Biome. Use when .eslintrc* or eslint.config.* exists and no biome.json is present."
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(test *), Bash(npx *), Bash(bun *), AskUserQuestion, TodoWrite
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(test *), Bash(npx *), Bash(bun *), Bash(biome migrate *), Bash(npm install *), AskUserQuestion, TodoWrite
 model: sonnet
 effort: medium
 args: "[--check-only] [--fix]"

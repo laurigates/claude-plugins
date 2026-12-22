@@ -2,7 +2,7 @@
 name: typescript-sentry
 description: Error monitoring and performance with Sentry SDK for Bun/Node.js/Next.js — error capture, breadcrumbs, spans, cron monitoring, source maps, structured logging, profiling. Use when adding Sentry, upgrading it to v11, instrumenting cron, or uploading sourcemaps.
 user-invocable: false
-allowed-tools: Bash(npx sentry sourcemap inject *), Bash(npx sentry sourcemap upload *), Bash(npm pkg get *), Bash(tr *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx sentry sourcemap upload *), Bash(npm pkg get *), Bash(tr *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-22
 modified: 2026-12-22
 reviewed: 2026-12-22

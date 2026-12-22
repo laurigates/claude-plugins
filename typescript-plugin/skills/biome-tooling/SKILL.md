@@ -5,7 +5,7 @@ reviewed: 2026-12-22
 name: biome-tooling
 description: "Biome all-in-one JS/TS formatter, linter and import sorter. Use when setting up formatting/linting, moving a Biome 1.x config to 2.x, or migrating from ESLint+Prettier."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(bunx biome *), Bash(bun remove *), Edit, Write, TodoWrite, WebFetch, WebSearch
+allowed-tools: Glob, Grep, Read, Bash(bunx biome *), Bash(bun remove *), Bash(biome migrate *), Edit, Write, TodoWrite, WebFetch, WebSearch
 ---
 
 # Biome Tooling

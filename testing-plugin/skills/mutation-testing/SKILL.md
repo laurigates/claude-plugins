@@ -5,7 +5,7 @@ reviewed: 2026-12-22
 name: mutation-testing
 description: "Mutation testing with Stryker (TS/JS) and mutmut (Python). Use when finding weak tests that pass on mutated code, or improving test quality through mutation analysis."
 user-invocable: false
-allowed-tools: Bash(npx stryker *), Bash(uv run mutmut *), Bash(uv run pytest *), Bash(bun test *), Bash(vitest *), Bash(jq *), Bash(grep *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx stryker *), Bash(uv run mutmut *), Bash(uv run pytest *), Bash(jq *), Bash(grep *), Bash(bunx vitest run *), Bash(head *), Read, Edit, Write, Grep, Glob, TodoWrite
 ---
 
 # Mutation Testing
