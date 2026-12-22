@@ -44,12 +44,11 @@
 #
 # ── TWO SHAPES OF `features` ──────────────────────────────────────────────────
 #
-# schemas/feature-tracker.schema.json declares `features` as an OBJECT keyed by
-# FR id (patternProperties `^FR\d+$`), each an FR category holding a nested
-# `features` object of FR sub-features. Real trackers in the wild (and
-# blueprint-feature-tracker-sync.sh's own rollup) also use a flat ARRAY of
-# records carrying `id` + `status`. Both are handled and the resolved shape is
-# reported as FEATURES_SHAPE=object|array|absent.
+# schemas/feature-tracker.schema.json accepts `features` as an OBJECT keyed by
+# FR id (FR categories holding a nested `features` object of sub-features, or
+# flat records) and as a flat ARRAY of records carrying `id` + `status`. Both
+# containers are handled and the resolved shape is reported as
+# FEATURES_SHAPE=object|array|absent.
 #
 # A "feature record" is any object inside the features collection that carries a
 # `status` field. In the object shape, an FR *category* with no `status` of its

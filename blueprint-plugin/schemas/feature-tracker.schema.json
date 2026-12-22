@@ -52,26 +52,27 @@
       }
     },
     "features": {
-      "description": "Feature requirements. Two shapes exist in the wild and both are accepted: an OBJECT keyed FR1/FR2 (the canonical form this schema originally declared), and an ARRAY of the same records (used by reporting repos). blueprint-tracker-check.sh handles both and reports which it found as FEATURES_SHAPE=. The schema has to describe what the system accepts, or the tolerance lives only in a script comment.",
-      "anyOf": [
-        {
-          "type": "object",
-          "title": "keyed by FR code",
-          "patternProperties": {
-            "^FR\\d+$": {
-              "$ref": "#/definitions/featureCategory"
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "type": "array",
-          "title": "array of feature records",
-          "items": {
-            "$ref": "#/definitions/featureCategory"
-          }
+      "description": "Feature requirements, as a flat ARRAY of records that carry their own id, or as an OBJECT keyed by FR code. In the object form each entry is an FR category holding nested `features`, or a flat record. All three are supported by blueprint-tracker-check.sh and blueprint-feature-tracker-sync.sh, which report the container as FEATURES_SHAPE=array|object. `if`/`then` rather than `anyOf`, so an error points at the record at fault instead of quoting the whole collection.",
+      "type": [
+        "object",
+        "array"
+      ],
+      "if": {
+        "type": "array"
+      },
+      "then": {
+        "items": {
+          "$ref": "#/definitions/listedFeature"
         }
-      ]
+      },
+      "else": {
+        "patternProperties": {
+          "^N?FR[A-Z0-9-]*[A-Z0-9](\\.\\d+)*$": {
+            "$ref": "#/definitions/keyedFeature"
+          }
+        },
+        "additionalProperties": false
+      }
     },
     "prds": {
       "type": "object",
@@ -186,6 +187,119 @@
         }
       }
     },
+    "listedFeature": {
+      "description": "An entry of the array form: a flat record (or a category) that names itself with `id` or `code`",
+      "allOf": [
+        {
+          "$ref": "#/definitions/keyedFeature"
+        },
+        {
+          "title": "a listed feature needs an `id` (or `code`) such as FR-001",
+          "anyOf": [
+            {
+              "required": [
+                "id"
+              ]
+            },
+            {
+              "required": [
+                "code"
+              ]
+            }
+          ]
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^N?FR[A-Z0-9-]*[A-Z0-9](\\.\\d+)*$"
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^N?FR[A-Z0-9-]*[A-Z0-9](\\.\\d+)*$"
+            }
+          }
+        }
+      ]
+    },
+    "keyedFeature": {
+      "description": "A category when it holds nested `features`, a flat record otherwise",
+      "type": "object",
+      "if": {
+        "required": [
+          "features"
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/featureCategory"
+      },
+      "else": {
+        "$ref": "#/definitions/flatFeature"
+      }
+    },
+    "flatFeature": {
+      "type": "object",
+      "description": "A feature record with no nesting. Projects add their own keys (priority, prd, evidence, ...).",
+      "required": [
+        "status"
+      ],
+      "allOf": [
+        {
+          "title": "a feature needs a `name`, `title` or `description`",
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "title"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/status"
+        }
+      }
+    },
+    "nestedFeature": {
+      "description": "An entry of a nested `features` object: a sub-category (nested `features`, no status of its own) or a feature",
+      "type": "object",
+      "if": {
+        "required": [
+          "features"
+        ],
+        "not": {
+          "required": [
+            "status"
+          ]
+        }
+      },
+      "then": {
+        "$ref": "#/definitions/featureCategory"
+      },
+      "else": {
+        "$ref": "#/definitions/feature"
+      }
+    },
     "featureCategory": {
       "type": "object",
       "required": [
@@ -201,8 +315,8 @@
           "type": "object",
           "description": "Features within this category",
           "patternProperties": {
-            "^FR\\d+(\\.\\d+)+$": {
-              "$ref": "#/definitions/feature"
+            "^N?FR[A-Z0-9-]*[A-Z0-9](\\.\\d+)*$": {
+              "$ref": "#/definitions/nestedFeature"
             }
           },
           "additionalProperties": false
@@ -255,8 +369,8 @@
           "type": "object",
           "description": "Nested sub-features",
           "patternProperties": {
-            "^FR\\d+(\\.\\d+)+$": {
-              "$ref": "#/definitions/feature"
+            "^N?FR[A-Z0-9-]*[A-Z0-9](\\.\\d+)*$": {
+              "$ref": "#/definitions/nestedFeature"
             }
           },
           "additionalProperties": false

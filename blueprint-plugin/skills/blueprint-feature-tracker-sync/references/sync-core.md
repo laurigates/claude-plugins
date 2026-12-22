@@ -19,13 +19,13 @@ bash "${CLAUDE_SKILL_DIR}/scripts/blueprint-feature-tracker-sync.sh" --home-dir 
 
 ## Both `features` shapes
 
-The helper accepts both shapes of the `features` collection and writes the
-shape it read back unchanged (#2867). `FEATURES_SHAPE=` reports which one it
+The helper accepts both shapes of the `features` collection, as
+`schemas/feature-tracker.schema.json` does, and writes the shape it read back unchanged (#2867). `FEATURES_SHAPE=` reports which one it
 found, with the same vocabulary as `blueprint-plugin/scripts/blueprint-tracker-check.sh`:
 
 | `FEATURES_SHAPE=` | Shape | Feature records |
 |---|---|---|
-| `object` | Keyed by FR id, as `schemas/feature-tracker.schema.json` declares: an FR category holds a nested `features` object of FR sub-features | Every status-bearing object reached through `features` collections; an FR category without its own `status` is not counted |
+| `object` | Keyed by FR id: an FR category holds a nested `features` object of FR sub-features, or the entry is a flat record | Every status-bearing object reached through `features` collections; an FR category without its own `status` is not counted |
 | `array` | A flat list of records carrying `id` + `status` | Each status-bearing item, plus any status-bearing nested `features` |
 | `absent` | No `features` key, or `null` | None; the stats are all zero |
 
