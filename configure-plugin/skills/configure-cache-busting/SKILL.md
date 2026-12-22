@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Cache-busting for Next.js and Vite: content hashing, CDN cache headers. Use when adding Vercel/Cloudflare cache headers or auditing static asset caching."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--framework <nextjs|vite>] [--cdn <cloudflare|vercel|none>]"
@@ -62,20 +62,16 @@ If both detected, prompt user to specify with `--framework`. If neither detected
 
 For the detected framework, read config files and check:
 
-**Next.js** - Read `next.config.js/ts` and check:
-- [ ] `generateBuildId` configured for deterministic builds
-- [ ] `assetPrefix` configured for CDN
-- [ ] `compress: true` enabled
-- [ ] `poweredByHeader: false` for security
-- [ ] `generateEtags` configured
-- [ ] Cache headers configured in `headers()` function
+**Next.js** - Hashed names and immutable headers for `/_next/static` are built in. Read `next.config.js/ts` and check:
+- [ ] `generateBuildId` returns the commit SHA when several replicas or builds serve one release, with no constant fallback
+- [ ] `assetPrefix` set if static files come from another host
+- [ ] `headers()` sets no `Cache-Control` for `/_next/static` or `/_next/image`
+- [ ] No `immutable` on files from `public/`
+- [ ] No `webpack` function kept only for `moduleIds` (stops the Next.js 16 build)
 
-**Vite** - Read `vite.config.js/ts` and check:
-- [ ] `build.rollupOptions.output.entryFileNames` uses `[hash]`
-- [ ] `build.rollupOptions.output.chunkFileNames` uses `[hash]`
-- [ ] `build.rollupOptions.output.assetFileNames` uses `[hash]`
-- [ ] `build.manifest: true` for SSR/manifest-based routing
-- [ ] `build.cssCodeSplit` configured appropriately
+**Vite** - Default output names contain a hash; unset is compliant. Read `vite.config.js/ts` and check:
+- [ ] `entryFileNames`, `chunkFileNames` and `assetFileNames`, where set (under `build.rolldownOptions.output`, or `rollupOptions` before Vite 8), keep `[hash]`
+- [ ] `build.manifest: true` if a backend renders the HTML
 
 ### Step 3: Detect CDN provider
 
@@ -87,7 +83,7 @@ Identify CDN from project files:
 | `.vercelignore` exists | Vercel |
 | `_headers` in root or `public/` | Cloudflare Pages |
 | `_redirects` exists | Cloudflare Pages / Netlify |
-| `wrangler.toml` exists | Cloudflare Workers/Pages |
+| `wrangler.toml` or `wrangler.jsonc` exists | Cloudflare Workers/Pages |
 | None of the above | Generic / None |
 
 ### Step 4: Generate compliance report
@@ -98,15 +94,14 @@ Print a formatted compliance report:
 Cache-Busting Compliance Report
 ================================
 Project: [name]
-Framework: [Next.js 14.x | Vite 5.x]
+Framework: [Next.js 16.x | Vite 8.x]
 CDN Provider: [Vercel | Cloudflare | None detected]
 
 Framework Configuration:
   Config file             next.config.js              [EXISTS | MISSING]
   Asset hashing           [hash] in filenames         [ENABLED | DISABLED]
-  Build manifest          manifest files              [GENERATED | MISSING]
-  Deterministic builds    Build ID configured         [PASS | NOT SET]
-  Compression             gzip/brotli enabled         [PASS | DISABLED]
+  Build manifest          backend-rendered HTML       [GENERATED | MISSING | N/A]
+  Build ID                from the commit             [PASS | NOT SET | N/A]
 
 Cache Headers:
   Static assets           immutable, 1y               [CONFIGURED | MISSING]
@@ -116,8 +111,6 @@ Cache Headers:
 
 Build Output (if built):
   Hashed filenames        app.[hash].js               [DETECTED | NOT BUILT]
-  Content addressing      Unique hashes per version   [PASS | DUPLICATE]
-  Manifest integrity      Valid manifest.json         [PASS | INVALID]
 
 Overall: [X issues found]
 
@@ -131,8 +124,8 @@ If `--check-only`, stop here.
 
 Based on detected framework, create or update config files using templates from [REFERENCE.md](REFERENCE.md):
 
-1. **Next.js**: Update `next.config.js/ts` with deterministic builds, compression, cache headers
-2. **Vite**: Update `vite.config.js/ts` with content hashing, manifest, chunk splitting
+1. **Next.js**: Update `next.config.js/ts` with the build ID and headers for `public/` and API routes
+2. **Vite**: Update `vite.config.js/ts` only where a check failed: restore `[hash]`, add the manifest, split the vendor chunk
 
 ### Step 6: Configure CDN cache headers
 
@@ -144,7 +137,7 @@ Based on detected CDN provider, create or update cache header configuration usin
 
 ### Step 7: Add build verification
 
-Create `scripts/verify-cache-busting.js` to verify content hashing works after build. Add `package.json` scripts for build verification. Use the verification script template from [REFERENCE.md](REFERENCE.md).
+For Vite, create `scripts/verify-cache-busting.mjs` to verify content hashing after a build (skip this and Step 8 for Next.js). Add `package.json` scripts for build verification. Use the verification script template from [REFERENCE.md](REFERENCE.md).
 
 ### Step 8: Configure CI/CD verification
 
@@ -198,6 +191,6 @@ Provide:
 - `/configure:status` - Quick compliance overview
 - `/configure:workflows` - GitHub Actions workflow standards
 - `/configure:dockerfile` - Container configuration with build caching
-- **Next.js Documentation** - https://nextjs.org/docs/pages/api-reference/next-config-js
-- **Vite Documentation** - https://vitejs.dev/config/build-options.html
-- **Web.dev Caching Guide** - https://web.dev/http-cache/
+- **Next.js Documentation** - https://nextjs.org/docs/app/api-reference/config/next-config-js
+- **Vite Documentation** - https://vite.dev/config/build-options
+- **Web.dev Caching Guide** - https://web.dev/articles/http-cache
