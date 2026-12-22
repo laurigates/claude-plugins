@@ -1,17 +1,30 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: yq-yaml-processing
 description: "yq YAML processing: query, filter, transform YAML. Use when parsing configs, modifying Kubernetes manifests or GitHub Actions workflows, or transforming YAML."
 user-invocable: false
-allowed-tools: Bash(yq *), Read, Write, Edit, Grep, Glob
+allowed-tools: Bash(yq *), Bash(git show *), Read, Write, Edit, Grep, Glob
 model: sonnet
 ---
 
 # yq YAML Processing
 
 Expert knowledge for processing, querying, and transforming YAML data using yq v4+, the lightweight command-line YAML processor with jq-like syntax.
+
+**It is not jq.** These jq forms are syntax errors in yq 4.55, or do nothing:
+
+| jq | yq |
+|----|----|
+| `{name, version}` | `pick(["name", "version"])`, or `{"name": .name}` |
+| `if A then B else C end` | `select(A)` on the path to update, or `with(select(A); …)` |
+| `add` | `.items[].price as $i ireduce (0; . + $i)` |
+| `gsub(a; b)` | `sub(a, b)`, which already replaces every match |
+| `first`, `last` | `.[0]`, `.[-1]` |
+| `values` | `.[]` |
+| `… // empty` | `… \| select(. != null)` |
+| `ascii_downcase` | `downcase` |
 
 ## When to Use This Skill
 
@@ -96,7 +109,7 @@ yq -i '(.items[] | select(.name == "foo")).status = "active"' file.yaml
 ### Multi-Document YAML
 
 ```bash
-# Split multi-document YAML
+# Split into one file per document, named by the expression (web.yml, db.yml)
 yq -s '.metadata.name' multi-doc.yaml
 
 # Select specific document (0-indexed)
@@ -119,13 +132,13 @@ yq eval-all '. as $item ireduce ({}; . * $item)' file1.yaml file2.yaml
 yq 'keys' file.yaml
 
 # Select specific fields
-yq '{name, version}' file.yaml
+yq 'pick(["name", "version"])' file.yaml
 
-# Merge objects
+# Merge objects (deep; the right side wins, arrays are replaced)
 yq '. * {"updated": true}' file.yaml
 yq eval-all 'select(fileIndex == 0) * select(fileIndex == 1)' base.yaml override.yaml
 
-# Deep merge
+# Same, but append arrays instead of replacing them
 yq eval-all '. as $item ireduce ({}; . *+ $item)' base.yaml override.yaml
 ```
 
@@ -147,19 +160,20 @@ yq -o=json -I=0 '.' file.yaml
 - `|` - Pipe (chain operations)
 - `,` - Multiple outputs
 - `//` - Alternative operator (default value)
-- `*` - Merge objects (shallow)
-- `*+` - Deep merge objects
+- `*` - Deep merge; arrays are replaced
+- `*+` - Deep merge; arrays are appended
+- `*n` - Deep merge; only add keys that are missing
 
 ### Functions
-- `keys`, `values` - Object keys/values
+- `keys` - Object keys
 - `length` - Array/object/string length
 - `select()` - Filter
 - `sort_by()` - Sort
 - `group_by()` - Group
 - `unique` - Remove duplicates
 - `has()` - Check field existence
-- `type` - Get value type
-- `add` - Sum or concatenate
+- `type`, `tag` - YAML tag, such as `!!str` or `!!int` (not `"string"`)
+- `ireduce` - Fold: `.[] as $i ireduce (0; . + $i)`
 - `del()` - Delete field
 
 ### Flags
@@ -167,10 +181,11 @@ yq -o=json -I=0 '.' file.yaml
 | Flag | Description |
 |------|-------------|
 | `-i` | In-place edit |
-| `-o` | Output format (json, yaml, xml, csv, tsv, props) |
-| `-p` | Input format (json, yaml, xml) |
+| `-o` | Output format (json, yaml, xml, csv, tsv, props, toml, ini, …) |
+| `-p` | Input format (same names; default: from the file extension) |
 | `-I` | Indent (default: 2) |
-| `-r` | Raw output (no quotes) |
+| `-r=false` | Keep quotes on strings (YAML output is unquoted by default) |
+| `-e` | Exit 1 when the result is null, false or empty |
 | `-n` | Null input (create from scratch) |
 | `-s` | Split multi-document YAML |
 
@@ -178,7 +193,7 @@ yq -o=json -I=0 '.' file.yaml
 - `split()`, `join()` - String/array conversion
 - `contains()` - String/array contains
 - `test()` - Regex match
-- `sub()`, `gsub()` - String substitution
+- `sub(regex, new)` - Replace every match
 - `upcase`, `downcase` - Case conversion
 
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).

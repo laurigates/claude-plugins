@@ -20,8 +20,8 @@ yq '.items | sort_by(.name)' file.yaml
 yq '.items | sort_by(.date) | reverse' file.yaml
 
 # Get first/last elements
-yq '.items | first' file.yaml
-yq '.items | last' file.yaml
+yq '.items[0]' file.yaml
+yq '.items[-1]' file.yaml
 
 # Unique values
 yq '.tags | unique' file.yaml
@@ -64,7 +64,7 @@ yq '.tags | contains(["important"])' file.yaml
 yq '"Hello, \(.name)"' file.yaml
 
 # Convert to string
-yq '.port | tostring' file.yaml
+yq '.port | to_string' file.yaml
 
 # String contains
 yq '.[] | select(.email | contains("@gmail.com"))' file.yaml
@@ -84,7 +84,7 @@ yq '.name | downcase' file.yaml
 yq '.name | upcase' file.yaml
 
 # String substitution
-yq '.image | sub("v1.0"; "v2.0")' file.yaml
+yq '.image | sub("v1\.0", "v2.0")' file.yaml   # a regex; replaces every match
 ```
 
 ## Format Conversion
@@ -99,9 +99,9 @@ yq -p=json '.' file.json
 # YAML to XML
 yq -o=xml '.' file.yaml
 
-# YAML to CSV/TSV
-yq -o=csv '.' file.yaml
-yq -o=tsv '.' file.yaml
+# YAML to CSV/TSV: the result must be an array
+yq -o=csv '.items' file.yaml
+yq -o=tsv '.items' file.yaml
 
 # Properties format
 yq -o=props '.' file.yaml
@@ -113,17 +113,14 @@ yq -o=json -I=0 '.' file.yaml
 ## Output Formatting
 
 ```bash
-# Compact output
-yq -o=yaml -I=0 '.' file.yaml
-
 # Custom indentation
 yq -I=4 '.' file.yaml
 
 # No colors
 yq --no-colors '.' file.yaml
 
-# Raw output (no quotes)
-yq -r '.message' file.yaml
+# Strings print unquoted by default; keep the quotes
+yq -r=false '.message' file.yaml
 
 # Null input (create YAML from scratch)
 yq -n '.name = "example" | .version = "1.0"'
@@ -133,16 +130,16 @@ yq -n '.name = "example" | .version = "1.0"'
 
 ```bash
 # Recursive descent (find all images)
-yq '.. | select(has("image")) | .image' file.yaml
+yq '.. | select(tag == "!!map" and has("image")) | .image' file.yaml
 
 # Variable assignment
-yq '.items[] | . as $item | $item.name + " - " + ($item.price | tostring)' file.yaml
+yq '.items[] | . as $item | $item.name + " - " + ($item.price | to_string)' file.yaml
 
 # Conditional updates
-yq -i '(.spec.replicas) |= if . < 3 then 3 else . end' deployment.yaml
+yq -i '(.spec.replicas | select(. < 3)) = 3' deployment.yaml   # yq has no if/then/else
 
 # Reduce (sum, accumulate)
-yq '[.items[].price] | add' file.yaml
+yq '.items[].price as $i ireduce (0; . + $i)' file.yaml
 
 # Group by
 yq 'group_by(.category)' items.yaml
@@ -153,8 +150,8 @@ yq '.items | flatten' file.yaml
 # Alternative operator (default values)
 yq '.optional // "default-value"' file.yaml
 
-# Error handling with alternative
-yq '.mayNotExist // empty' file.yaml
+# Print nothing when the field is missing
+yq '.mayNotExist | select(. != null)' file.yaml
 ```
 
 ## Real-World Examples
@@ -173,7 +170,7 @@ yq -i '(.metadata.labels.environment = "production")' deployment.yaml
 yq '.jobs | keys' .github/workflows/ci.yml
 
 # GitHub Actions: Update checkout action version
-yq -i '(.jobs.*.steps[] | select(.uses == "actions/checkout*")).uses = "actions/checkout@v5"' workflow.yml
+yq -i '(.jobs[].steps[] | select(.uses == "actions/checkout@*")).uses = "actions/checkout@v5"' workflow.yml
 
 # Docker Compose: Get all service names
 yq '.services | keys' docker-compose.yml
@@ -195,7 +192,7 @@ yq -n '.apiVersion = "v1" | .kind = "ConfigMap" | .metadata.name = "myconfig" |
   .data.key1 = "value1" | .data.key2 = "value2"'
 
 # Batch update: Change all port references
-yq -i '(.. | select(has("port"))).port = 8080' config.yaml
+yq -i '(.. | select(tag == "!!map" and has("port"))).port = 8080' config.yaml
 ```
 
 ## Common Patterns
@@ -232,7 +229,7 @@ yq '.jobs | keys' .github/workflows/ci.yml
 yq '.jobs.build.steps[].name' .github/workflows/ci.yml
 
 # Update action version
-yq -i '(.jobs.*.steps[] | select(.uses | test("actions/checkout"))).uses = "actions/checkout@v5"' workflow.yml
+yq -i '(.jobs[].steps[] | select(.uses == "actions/checkout@*")).uses = "actions/checkout@v5"' workflow.yml
 
 # Add environment variable to job
 yq -i '.jobs.build.env.NODE_ENV = "production"' .github/workflows/ci.yml
@@ -276,7 +273,6 @@ yq -i '.services.app.environment.DEBUG = "true"' docker-compose.yml
 ## Best Practices
 
 **Query Construction**
-- Use `yq eval` for complex expressions
 - Test on small files first before modifying production configs
 - Use `-i` flag carefully (always backup first)
 - Prefer specific paths over recursive descent for performance
@@ -295,7 +291,6 @@ yq -i '.services.app.environment.DEBUG = "true"' docker-compose.yml
 **Performance**
 - Use targeted queries with specific paths for large files
 - Process files in parallel when operating on multiple files
-- Stream large files if yq supports it
 
 ## Troubleshooting
 
@@ -303,9 +298,6 @@ yq -i '.services.app.environment.DEBUG = "true"' docker-compose.yml
 ```bash
 # Validate YAML syntax
 yq '.' file.yaml  # Will show parse errors
-
-# Check YAML structure
-yq eval '.' file.yaml
 ```
 
 ### Empty Results
@@ -357,8 +349,8 @@ kubectl get deployment myapp -o yaml | yq '.spec.replicas'
 # With helm
 helm template myapp ./chart | yq 'select(.kind == "Service")'
 
-# With git (version control)
-git diff deployment.yaml | grep '^+' | yq -p yaml '.'
+# With git: a value as of another revision
+git show main:deployment.yaml | yq '.spec.replicas'
 
 # With find (batch processing)
 find . -name "*.yaml" -exec yq '.version' {} \;
@@ -366,7 +358,7 @@ find . -name "*.yaml" -exec yq '.version' {} \;
 # With jq (JSON processing)
 yq -o=json '.' file.yaml | jq '.specific.field'
 
-# With envsubst (environment variable substitution)
+# Values from the environment (strenv = string, env = parsed as YAML)
 yq '.database.host = strenv(DB_HOST)' config.yaml
 ```
 
@@ -376,8 +368,8 @@ yq '.database.host = strenv(DB_HOST)' config.yaml
 |-----------|----|----|
 | Read field | `jq '.field'` | `yq '.field'` |
 | Update in-place | Not supported | `yq -i '.field = "value"'` |
-| Format output | `jq .` | `yq .` |
 | Multi-file merge | `jq -s` | `yq eval-all` |
+| Conditional | `if … then … else … end` | `select()`, `with()` |
 | String interpolation | `"\(.var)"` | `"\(.var)"` |
 | Convert to JSON | N/A | `yq -o=json` |
 
@@ -387,13 +379,10 @@ yq '.database.host = strenv(DB_HOST)' config.yaml
 # macOS (Homebrew)
 brew install yq
 
-# Note: Install mikefarah/yq (v4+), not the Python yq
-brew install yq
-
-# Ubuntu/Debian (snap)
+# Ubuntu/Debian: `apt install yq` is the Python yq. Use snap or a release binary
 sudo snap install yq
 
-# Verify installation (should be v4+)
+# Verify: must print "mikefarah/yq ... version v4"
 yq --version
 ```
 
