@@ -44,8 +44,8 @@ function initTheme() {
 
 ## React Theme Context
 
-```typescript
-import { createContext, useContext, useEffect, useState } from 'react';
+```tsx
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -57,26 +57,32 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('system');
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
+  // After hydration, so that server and client markup match; the inline <head> script
+  // under Theme Switching prevents the flash
   useEffect(() => {
-    const saved = localStorage.getItem('theme') as Theme;
-    if (saved) setThemeState(saved);
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') setThemeState(saved);
   }, []);
 
   useEffect(() => {
     const root = document.documentElement;
 
-    if (theme === 'system') {
-      root.removeAttribute('data-theme');
-      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      setResolvedTheme(isDark ? 'dark' : 'light');
-    } else {
+    if (theme !== 'system') {
       root.setAttribute('data-theme', theme);
       setResolvedTheme(theme);
+      return;
     }
+
+    root.removeAttribute('data-theme');
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => setResolvedTheme(query.matches ? 'dark' : 'light');
+    update();
+    query.addEventListener('change', update); // the system can switch at sunset
+    return () => query.removeEventListener('change', update);
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
@@ -104,25 +110,53 @@ export function useTheme() {
 
 ## JSON Token Format (for tooling)
 
+The Design Tokens Community Group format (2025.10): keys start with `$`, and colours
+and dimensions are objects. A `$type` on a group applies to all tokens in it.
+
 ```json
 {
   "color": {
-    "primary": {
-      "value": "#3b82f6",
-      "type": "color",
-      "description": "Primary brand color"
+    "$type": "color",
+    "blue": {
+      "600": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.145, 0.388, 0.922],
+          "hex": "#2563eb"
+        }
+      }
     },
-    "background": {
-      "value": "{color.gray.50}",
-      "type": "color"
+    "primary": {
+      "$value": "{color.blue.600}",
+      "$description": "Primary brand color"
     }
   },
   "spacing": {
-    "sm": { "value": "0.5rem", "type": "spacing" },
-    "md": { "value": "1rem", "type": "spacing" },
-    "lg": { "value": "2rem", "type": "spacing" }
+    "$type": "dimension",
+    "2": { "$value": { "value": 0.5, "unit": "rem" } },
+    "4": { "$value": { "value": 1, "unit": "rem" } }
   }
 }
+```
+
+Style Dictionary 5 reads it and writes `--color-primary: var(--color-blue-600)`:
+
+```javascript
+// sd.config.js, run with: npx style-dictionary build --config sd.config.js
+export default {
+  source: ['tokens/**/*.json'],
+  platforms: {
+    css: {
+      transformGroup: 'css',
+      buildPath: 'styles/tokens/',
+      files: [{
+        destination: 'tokens.css',
+        format: 'css/variables',
+        options: { outputReferences: true },
+      }],
+    },
+  },
+};
 ```
 
 ## Responsive Tokens
@@ -150,32 +184,28 @@ export function useTheme() {
 
 ## Tailwind CSS Integration
 
-```javascript
-// tailwind.config.js
-module.exports = {
-  theme: {
-    colors: {
-      primary: 'var(--color-primary)',
-      'primary-hover': 'var(--color-primary-hover)',
-      background: 'var(--color-background)',
-      surface: 'var(--color-surface)',
-      text: 'var(--color-text)',
-      'text-muted': 'var(--color-text-muted)',
-    },
-    spacing: {
-      1: 'var(--spacing-1)',
-      2: 'var(--spacing-2)',
-      4: 'var(--spacing-4)',
-      8: 'var(--spacing-8)',
-    },
-    borderRadius: {
-      sm: 'var(--border-radius-sm)',
-      DEFAULT: 'var(--border-radius-md)',
-      lg: 'var(--border-radius-lg)',
-    },
-  },
-};
+Tailwind 4 is configured in CSS. Each `@theme` variable creates its utilities:
+
+```css
+@import "tailwindcss";
+
+:root {
+  --app-primary: #2563eb;
+  --app-surface: light-dark(#f9fafb, #1f2937);
+}
+
+@theme inline {
+  --color-*: initial;                  /* drop the default palette */
+  --color-primary: var(--app-primary); /* bg-primary, text-primary/50, ... */
+  --color-surface: var(--app-surface);
+  --spacing: 0.25rem;                  /* p-4 = 4 × this */
+  --radius-sm: 4px;
+}
 ```
+
+`inline` puts `var(--app-primary)` into the utilities, so a value that changes with the
+theme works. The names differ (`--app-*`) because a `@theme` variable cannot refer to
+itself. A `tailwind.config.js` from version 3 loads only through `@config`.
 
 ## Best Practices
 
@@ -243,9 +273,9 @@ module.exports = {
 /**
  * Primary brand color
  * Use for: buttons, links, focus rings
- * Contrast: 4.5:1 on white background
+ * Contrast: 5.2:1 on white (#3b82f6 would be 3.7:1, too low for text)
  */
---color-primary: #3b82f6;
+--color-primary: #2563eb;
 
 /**
  * Base spacing unit
