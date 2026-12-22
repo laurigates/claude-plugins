@@ -366,7 +366,7 @@ Considered, Related ADRs).
 ```
 
 Set only these keys and leave `format_version` as it is. The import's commit
-counts go to the task registry (below) and each document's metadata to its own
+counts go to the task registry ([Task Registry Update](#task-registry-update)) and each document's metadata to its own
 frontmatter, from which `id_registry` is reconciled. The manifest schema is
 closed: an extra top-level key such as `import_metadata` or
 `generated_artifacts` makes the manifest invalid.
