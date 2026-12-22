@@ -136,7 +136,7 @@ options:
 - For v3.2 → v3.3: Load `migrations/v3.2-to-v3.3.md` (see Step 3b summary)
 - For v3.3 → v3.4: Load `migrations/v3.3-to-v3.4.md` (see Step 3c summary)
 - For v3.4 → v3.5: Load `migrations/v3.4-to-v3.5.md` (see Step 3e)
-- After the version migrations above, if Step 3d reported findings or the manifest started at v1.x: re-run its command without `--dry-run`; report `MIGRATED=`, `RETIRED_REMOVED=` and `ISSUES:` in Step 10
+- Once every version migration has run, if Step 3d reported findings or the manifest started at v1.x: re-run its command without `--dry-run`; report `MIGRATED=`, `RETIRED_REMOVED=` and `ISSUES:` in Step 10
 - Execute each step with user confirmation for destructive operations
 
 ### Step 7: v1.x → v2.0 migration overview (from migration document)
