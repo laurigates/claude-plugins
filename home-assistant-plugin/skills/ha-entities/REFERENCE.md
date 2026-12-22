@@ -8,16 +8,19 @@ Detailed reference material for Home Assistant entity management, device classes
 |-------|----------|-----------|
 | `battery` | Low | Normal |
 | `battery_charging` | Charging | Not charging |
+| `carbon_monoxide` | CO detected | Clear |
 | `cold` | Cold | Normal |
 | `connectivity` | Connected | Disconnected |
 | `door` | Open | Closed |
 | `garage_door` | Open | Closed |
 | `gas` | Gas detected | Clear |
+| `glass_break` | Glass break detected | Clear |
 | `heat` | Hot | Normal |
 | `light` | Light detected | No light |
 | `lock` | Unlocked | Locked |
 | `moisture` | Wet | Dry |
 | `motion` | Motion detected | Clear |
+| `moving` | Moving | Not moving |
 | `occupancy` | Occupied | Clear |
 | `opening` | Open | Closed |
 | `plug` | Plugged in | Unplugged |
@@ -35,51 +38,73 @@ Detailed reference material for Home Assistant entity management, device classes
 
 ## Sensor Device Classes
 
+The unit column shows a common unit; most classes accept several and convert between
+them. A unit that the class does not accept logs a warning. The micro sign is `μ`
+(Greek mu, U+03BC).
+
 | Class | Unit | Description |
 |-------|------|-------------|
+| `absolute_humidity` | g/m³ | Water vapour content |
 | `apparent_power` | VA | Apparent power |
 | `aqi` | - | Air quality index |
+| `area` | m² | Area |
 | `atmospheric_pressure` | hPa | Atmospheric pressure |
 | `battery` | % | Battery level |
+| `blood_glucose_concentration` | mmol/L | Blood glucose |
 | `carbon_dioxide` | ppm | CO2 concentration |
 | `carbon_monoxide` | ppm | CO concentration |
+| `conductivity` | μS/cm | Conductivity |
 | `current` | A | Electric current |
 | `data_rate` | Mbps | Data transfer rate |
 | `data_size` | GB | Data size |
+| `date` | - | Date (ISO 8601) |
 | `distance` | m | Distance |
 | `duration` | s | Time duration |
+| `energy_distance` | kWh/100km | Consumption per distance |
+| `energy_storage` | kWh | Stored energy (battery charge) |
 | `energy` | kWh | Energy consumption |
+| `enum` | - | One of a fixed list of `options` |
 | `frequency` | Hz | Frequency |
-| `gas` | m3 | Gas consumption |
+| `gas` | m³ | Gas consumption |
 | `humidity` | % | Relative humidity |
 | `illuminance` | lx | Light level |
-| `irradiance` | W/m2 | Solar irradiance |
+| `irradiance` | W/m² | Solar irradiance |
 | `moisture` | % | Moisture level |
 | `monetary` | currency | Monetary value |
-| `nitrogen_dioxide` | ug/m3 | NO2 concentration |
-| `nitrogen_monoxide` | ug/m3 | NO concentration |
-| `ozone` | ug/m3 | O3 concentration |
+| `nitrogen_dioxide` | μg/m³ | NO2 concentration |
+| `nitrogen_monoxide` | μg/m³ | NO concentration |
+| `nitrous_oxide` | μg/m³ | N2O concentration |
+| `ozone` | μg/m³ | O3 concentration |
 | `ph` | - | pH level |
-| `pm1` | ug/m3 | PM1 concentration |
-| `pm10` | ug/m3 | PM10 concentration |
-| `pm25` | ug/m3 | PM2.5 concentration |
-| `power` | W | Power consumption |
+| `pm10` | μg/m³ | PM10 concentration |
+| `pm1` | μg/m³ | PM1 concentration |
+| `pm25` | μg/m³ | PM2.5 concentration |
+| `pm4` | μg/m³ | PM4 concentration |
 | `power_factor` | % | Power factor |
-| `precipitation` | mm | Precipitation |
+| `power` | W | Power consumption |
 | `precipitation_intensity` | mm/h | Precipitation rate |
+| `precipitation` | mm | Precipitation |
 | `pressure` | hPa | Pressure |
+| `radon` | Bq/m³ | Radon concentration |
+| `reactive_energy` | varh | Reactive energy |
 | `reactive_power` | var | Reactive power |
 | `signal_strength` | dBm | Signal strength |
 | `sound_pressure` | dB | Sound level |
 | `speed` | m/s | Speed |
-| `sulphur_dioxide` | ug/m3 | SO2 concentration |
-| `temperature` | C | Temperature |
+| `sulphur_dioxide` | μg/m³ | SO2 concentration |
+| `temperature_delta` | °C | Temperature difference |
+| `temperature` | °C | Temperature |
 | `timestamp` | - | Timestamp |
-| `volatile_organic_compounds` | ug/m3 | VOC concentration |
+| `uptime` | - | Start time of a device |
+| `volatile_organic_compounds_parts` | ppb | VOC ratio |
+| `volatile_organic_compounds` | μg/m³ | VOC concentration |
 | `voltage` | V | Voltage |
+| `volume_flow_rate` | m³/h | Flow rate |
+| `volume_storage` | L | Stored volume (tank level) |
 | `volume` | L | Volume |
 | `water` | L | Water consumption |
 | `weight` | kg | Weight |
+| `wind_direction` | ° | Wind direction |
 | `wind_speed` | m/s | Wind speed |
 
 ## Extended Template Entity Examples
@@ -95,22 +120,19 @@ template:
           {{ is_state('person.user1', 'home') or
              is_state('person.user2', 'home') }}
 
-      - name: "House Secure"
+      # `safety` means unsafe when on, so the template lists the problems
+      - name: "House Open"
         device_class: safety
         state: >-
-          {{ is_state('lock.front_door', 'locked') and
-             is_state('lock.back_door', 'locked') and
-             is_state('cover.garage', 'closed') }}
+          {{ not is_state('lock.front_door', 'locked') or
+             not is_state('lock.back_door', 'locked') or
+             not is_state('cover.garage', 'closed') }}
         icon: >-
-          {% if is_state('binary_sensor.house_secure', 'on') %}
-            mdi:shield-check
-          {% else %}
-            mdi:shield-alert
-          {% endif %}
+          {{ 'mdi:shield-alert' if this.state == 'on' else 'mdi:shield-check' }}
 
       - name: "Washing Machine Running"
         device_class: running
-        state: "{{ states('sensor.washer_power') | float > 10 }}"
+        state: "{{ states('sensor.washer_power') | float(0) > 10 }}"
         delay_off:
           minutes: 5
 ```
@@ -123,14 +145,14 @@ template:
       - name: "Guest Mode"
         state: "{{ is_state('input_boolean.guest_mode', 'on') }}"
         turn_on:
-          - service: input_boolean.turn_on
+          - action: input_boolean.turn_on
             target:
               entity_id: input_boolean.guest_mode
-          - service: notify.mobile_app
+          - action: notify.mobile_app_my_phone
             data:
               message: "Guest mode enabled"
         turn_off:
-          - service: input_boolean.turn_off
+          - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.guest_mode
 ```
@@ -142,8 +164,8 @@ template:
   - button:
       - name: "Restart Server"
         press:
-          - service: shell_command.restart_server
-          - service: notify.admin
+          - action: shell_command.restart_server
+          - action: notify.admin
             data:
               message: "Server restart initiated"
 ```
@@ -157,9 +179,9 @@ template:
         min: 0
         max: 100
         step: 5
-        state: "{{ state_attr('media_player.tv', 'volume_level') | float * 100 }}"
+        state: "{{ state_attr('media_player.tv', 'volume_level') | float(0) * 100 }}"
         set_value:
-          - service: media_player.volume_set
+          - action: media_player.volume_set
             target:
               entity_id: media_player.tv
             data:
@@ -280,10 +302,10 @@ timer:
 # Developer Tools > States
 # Shows all entities with current state and attributes
 
-# Developer Tools > Services
-# Test services with entity targets
+# Developer Tools > Actions
+# Test actions with entity targets
 
-# Configuration > Entities
+# Settings > Devices & services > Entities
 # UI for managing entity settings
 ```
 
@@ -306,5 +328,5 @@ timer:
 {{ states.sensor | selectattr('attributes.device_class', 'eq', 'temperature') | list }}
 
 # Average of multiple sensors
-{{ expand('group.temperature_sensors') | map(attribute='state') | map('float') | average }}
+{{ expand('group.temperature_sensors') | map(attribute='state') | select('is_number') | map('float') | average }}
 ```
