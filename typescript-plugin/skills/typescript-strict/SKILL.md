@@ -5,7 +5,7 @@ reviewed: 2026-12-22
 name: typescript-strict
 description: "TypeScript strict mode: tsconfig.json, strict flags, Bundler/NodeNext moduleResolution, verbatimModuleSyntax. Use when setting up TS or migrating to stricter type safety."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(bunx tsc *), Bash(grep *), Edit, Write, TodoWrite, WebFetch, WebSearch
+allowed-tools: Glob, Grep, Read, Bash(bunx tsc *), Bash(grep *), Bash(tsc *), Bash(sort *), Bash(uniq *), Edit, Write, TodoWrite, WebFetch, WebSearch
 ---
 
 # TypeScript Strict Mode
