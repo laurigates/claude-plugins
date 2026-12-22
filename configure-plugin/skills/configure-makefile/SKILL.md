@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Makefile with standard targets (help, test, build, clean, lint). Use when setting up a Makefile, auditing missing targets, or adding language-specific targets."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix]"
@@ -29,7 +29,7 @@ Check and configure project Makefile against project standards.
 - Makefile exists: !`find . -maxdepth 1 -name 'Makefile'`
 - Makefile targets: !`find . -maxdepth 1 -name 'Makefile' -exec grep -E '^[a-zA-Z_-]+:' {} +`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' -o -name 'go.mod' \)`
-- Docker files: !`find . -maxdepth 1 \( -name 'Dockerfile' -o -name 'docker-compose.yml' -o -name 'compose.yml' \)`
+- Docker files: !`find . -maxdepth 1 \( -name 'Dockerfile' -o -name 'docker-compose.yml' -o -name 'compose.yaml' -o -name 'compose.yml' \)`
 - Server files: !`find . -path '*/src/*' -maxdepth 2 \( -name 'server.*' -o -name 'main.*' \)`
 
 ## Parameters
@@ -56,7 +56,7 @@ Read the context values and determine project type (in order):
 5. **Generic**: None of the above
 
 Check for service indicators (start/stop needed):
-- Has `docker-compose.yml` or `compose.yml` -> Docker Compose service
+- Has `compose.yaml`, `compose.yml` or `docker-compose.yml` -> Docker Compose service
 - Has `Dockerfile` + HTTP server code -> Container service
 - Has `src/server.*` or `src/main.*` -> Application service
 
@@ -114,7 +114,7 @@ If `--check-only` is set, stop here.
 Use the language-specific commands below:
 
 **Python (uv-based):**
-- `lint`: `@uv run ruff check .`
+- `lint`: `@uv run ruff check .` and `@uv run ruff format --check .`
 - `format`: `@uv run ruff format .`
 - `test`: `@uv run pytest`
 - `build`: `@docker build -t {{PROJECT_NAME}} .`
@@ -128,7 +128,7 @@ Use the language-specific commands below:
 - `clean`: `@rm -rf node_modules/ dist/ .next/ .turbo/`
 
 **Rust:**
-- `lint`: `@cargo clippy -- -D warnings`
+- `lint`: `@cargo clippy -- -D warnings` and `@cargo fmt --check`
 - `format`: `@cargo fmt`
 - `test`: `@cargo nextest run`
 - `build`: `@cargo build --release`
@@ -166,7 +166,7 @@ For the universal Makefile template structure, see [REFERENCE.md](REFERENCE.md).
 | Auto-fix all issues | `/configure:makefile --fix` |
 | List existing targets | `grep -E '^[a-zA-Z_-]+:' Makefile` |
 | Dry-run a target | `make -n <target>` |
-| Show default goal | `make -p \| grep '.DEFAULT_GOAL'` |
+| Show default goal | `make -np 2>/dev/null \| grep '^.DEFAULT_GOAL'` (without `-n`, `make -p` runs the default target) |
 
 ## Flags
 
