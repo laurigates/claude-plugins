@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
+modified: 2026-12-22
 reviewed: 2026-07-05
 description: "Sentry error tracking setup. Use when installing the Sentry SDK, fixing hardcoded DSNs, or adding source map upload for frontend, Next.js, Node, or Python."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -107,7 +107,7 @@ Read the Sentry initialization files and check against the compliance tables in 
 1. DSN comes from environment variables (not hardcoded)
 2. Tracing sample rate is configured (different for prod vs dev)
 3. Source maps are enabled (frontend/Next.js)
-4. Init location is correct (Node.js: before other imports)
+4. Init location is correct (Node.js: loaded with `--import`)
 5. Framework integration is enabled (Python)
 
 **Additional checks for Next.js projects:**
@@ -116,13 +116,13 @@ Read the Sentry initialization files and check against the compliance tables in 
 7. `src/instrumentation-client.ts` exists with client-side Sentry init
 8. `sentry.server.config.ts` and `sentry.edge.config.ts` exist at project root
 9. `next.config.mjs` wraps config with `withSentryConfig()`
-10. Tunnel route configured (`tunnelRoute: "/monitoring"`)
-11. Source maps hidden and deleted after upload (`hideSourceMaps`, `deleteSourcemapsAfterUpload`)
+10. Tunnel configured (`tunnel: true` in the client init, `serveTunnelIntegration()` in the server and edge inits)
+11. Client source maps deleted after upload (`sourcemaps.delete` is not `false`)
 12. `@sentry/profiling-node` listed in `serverExternalPackages`
 13. Error boundaries exist (`src/app/error.tsx`, `src/app/global-error.tsx`)
-14. Structured logging enabled (`enableLogs: true`)
+14. `dataCollection` is set on purpose, and no option that v11 removed is left (`sendDefaultPii`, `enableLogs`, `hideSourceMaps`)
 15. Sensitive header stripping in `beforeSend`
-16. Transaction filtering in `beforeSendTransaction` (drop health checks, static assets)
+16. Trace filtering with `ignoreSpans` (drop health checks, static assets); `beforeSendTransaction` never runs in v11
 
 ### Step 4: Run security checks
 

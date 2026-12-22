@@ -542,7 +542,7 @@ export default defineConfig({
 **Upload to Error Tracking**
 ```bash
 # Upload sourcemaps to Sentry
-sentry-cli releases files VERSION upload-sourcemaps ./dist
+npx sentry sourcemap upload my-org/my-project ./dist
 
 # Or store separately and load on-demand
 ```

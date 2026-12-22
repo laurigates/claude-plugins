@@ -1,6 +1,7 @@
 # TypeScript Sentry - Reference
 
-Detailed reference material for Sentry SDK integration.
+Detailed reference material for Sentry SDK integration. Examples target SDK v11
+and Sentry CLI v4.
 
 ## Initialization Examples
 
@@ -19,11 +20,12 @@ Sentry.init({
   // Performance monitoring (1.0 = 100% in dev, lower in prod)
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
 
-  // Send user IP and headers
-  sendDefaultPii: true,
-
-  // Enable log forwarding
-  enableLogs: true,
+  // v11 collects user info, HTTP bodies and query data unless told not to
+  dataCollection: {
+    userInfo: false,
+    httpBodies: [],
+    databaseQueryData: false,
+  },
 });
 ```
 
@@ -44,10 +46,19 @@ Sentry.init({
   release: process.env.npm_package_version,
   tracesSampleRate: 0.1,
   integrations: [
-    Sentry.httpIntegration(),
-    Sentry.expressIntegration(),
+    // On by default; listed only to pass options
+    Sentry.expressIntegration({
+      shouldHandleError: (error) => Number(error.statusCode ?? 500) >= 500,
+    }),
   ],
 });
+```
+
+Load it before the application, so that the libraries it instruments are not
+imported first. `--require` is not supported in v11, for CommonJS apps either:
+
+```bash
+node --import ./instrument.js app.js
 ```
 
 ## Context & Enrichment
@@ -78,7 +89,7 @@ Sentry.setUser({
   id: user.id,
   email: user.email,
   username: user.username,
-  ip_address: "{{auto}}", // Captured automatically
+  ip_address: "{{auto}}", // Ask Sentry to use the connection's IP address
 });
 
 // Clear on logout
@@ -171,9 +182,9 @@ Sentry.startSpan(
     op: "db.query",
     name: "Bulk insert",
     attributes: {
-      "db.system": "postgresql",
-      "db.operation": "INSERT",
-      "db.rows_affected": records.length,
+      "db.system.name": "postgresql",
+      "db.operation.name": "INSERT",
+      "app.rows_inserted": records.length,
     },
   },
   () => db.batchInsert(records)
@@ -184,24 +195,19 @@ Sentry.startSpan(
 
 ```typescript
 Sentry.init({
-  // Sample rate (0.0 - 1.0)
-  tracesSampleRate: 0.1, // 10% of transactions
-
-  // Or dynamic sampling
-  tracesSampler: (samplingContext) => {
-    // Always sample errors
-    if (samplingContext.transactionContext?.name?.includes("error")) {
-      return 1.0;
-    }
-    // Sample health checks less
-    if (samplingContext.transactionContext?.name === "GET /health") {
-      return 0.01;
-    }
-    // Default rate
-    return 0.1;
+  // Either a fixed rate (tracesSampleRate: 0.1) or a function. If both are
+  // set, tracesSampleRate is ignored.
+  tracesSampler: ({ name, inheritOrSampleWith }) => {
+    if (name === "GET /health") return 0;
+    if (name.startsWith("POST /checkout")) return 1.0;
+    // Follow the upstream service's decision, otherwise sample 10%
+    return inheritOrSampleWith(0.1);
   },
 });
 ```
+
+The sampler runs when the root span starts, so it cannot see whether the
+request will fail. Errors are captured separately and are not affected by it.
 
 ## Cron Monitoring
 
@@ -209,7 +215,7 @@ Sentry.init({
 
 ```typescript
 // Basic usage
-Sentry.withMonitor("daily-cleanup", () => {
+Sentry.withMonitor("daily-cleanup", async () => {
   await cleanupOldRecords();
 });
 
@@ -282,29 +288,33 @@ new InstrumentedCronJob("0 0 * * *", () => dailyTask());
 {
   "compilerOptions": {
     "sourceMap": true,
-    "inlineSources": true,
-    "sourceRoot": "/",
-    "noEmitHelpers": true,
-    "importHelpers": true
+    "inlineSources": true
   }
 }
 ```
 
+A bundler ignores these and needs its own setting, for example
+`build.sourcemap: "hidden"` in Vite.
+
 ### Upload with Sentry CLI
 
 ```bash
-# Install CLI
-bun add -D @sentry/cli
+# Install CLI (v4: the package and the command are both `sentry`)
+bun add -D sentry
 
-# Inject debug IDs
-npx sentry-cli sourcemaps inject ./dist
-
-# Upload
-npx sentry-cli sourcemaps upload ./dist \
-  --release=$(npm pkg get version | tr -d '"') \
-  --org=your-org \
-  --project=your-project
+# Injects missing debug IDs into ./dist, then uploads
+npx sentry sourcemap upload your-org/your-project ./dist \
+  --release "$(npm pkg get version | tr -d '"')"
 ```
+
+Upload the same files you deploy: the debug ID injected into them is what
+matches an event to its source map. In CI the command waits up to five minutes
+for processing and fails if it fails (`--no-wait` returns at once). It also
+fails when it finds no source maps.
+
+`sentry-cli` 3.x took `--org`/`--project` flags. `@sentry/cli@4` still installs
+a `sentry-cli` command that translates most v3 syntax with a warning. For the
+rest, see <https://cli.sentry.dev/migrating-from-v3/>.
 
 ### Automated with Wizard
 
@@ -329,7 +339,7 @@ SENTRY_AUTH_TOKEN=sntrys_xxx
 ```typescript
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  integrations: [Sentry.bunServerIntegration()],
+  // bunServerIntegration() is on by default
 });
 
 // Errors in Bun.serve() automatically captured
@@ -349,8 +359,8 @@ Sentry.init({
   dsn: process.env.SENTRY_DSN,
   integrations: [
     Sentry.httpIntegration({
-      tracing: true,
       breadcrumbs: true,
+      ignoreOutgoingRequests: (url) => url.includes("/internal/metrics"),
     }),
   ],
 });
@@ -362,6 +372,7 @@ Sentry.init({
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
   integrations: [Sentry.prismaIntegration()],
+  dataCollection: { databaseQueryData: false }, // keep bound parameters out
 });
 ```
 
@@ -412,15 +423,10 @@ src/
 ### next.config.mjs Integration
 
 ```javascript
-import { withSentryConfig } from "@sentry/nextjs"
+import { withSentryConfig } from "@sentry/nextjs/config"
 
 const nextConfig = {
   serverExternalPackages: ["@sentry/profiling-node"],
-  async headers() {
-    return [
-      { source: "/monitoring", headers: [{ key: "Cache-Control", value: "no-store" }] },
-    ]
-  },
 }
 
 const sentryOptions = {
@@ -428,16 +434,19 @@ const sentryOptions = {
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
-  hideSourceMaps: true,
-  tunnelRoute: "/monitoring",
-  sourcemaps: { deleteSourcemapsAfterUpload: true },
-  release: { name: version, setCommits: { auto: true, ignoreMissing: true } },
+  sourcemaps: { delete: true }, // delete client source maps after the upload
+  release: { name: process.env.NEXT_PUBLIC_APP_VERSION },
 }
 
 // Skip during container builds to save ~1GB memory
 const skip = process.env.NEXT_PUBLIC_SENTRY_SKIP_BUILD === "1"
 export default skip ? nextConfig : withSentryConfig(nextConfig, sentryOptions)
 ```
+
+To get past ad blockers, set `tunnel: true` in the browser `Sentry.init` and
+add `Sentry.serveTunnelIntegration()` to the server and edge ones. That
+replaces the deprecated `tunnelRoute` option. Every browser event then passes
+through your server.
 
 ### Instrumentation Hook
 
@@ -485,12 +494,18 @@ export const onRouterTransitionStart = Sentry.captureRouterTransitionStart
 
 ## Structured Logging
 
-Forward application logs to Sentry for correlation with errors and traces.
+`Sentry.logger` sends logs that link to the errors and traces around them. No
+option turns it on. To forward `console.*` calls too, add
+`Sentry.consoleLoggingIntegration()`.
+
+```typescript
+Sentry.logger.info("Order created", { orderId: order.id });
+Sentry.logger.error("Payment failed", { orderId: order.id, reason });
+```
 
 ```typescript
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  enableLogs: true,
 
   // Filter logs before sending
   beforeSendLog(log) {
@@ -521,8 +536,9 @@ import { nodeProfilingIntegration } from "@sentry/profiling-node"
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  profileSessionSampleRate: 1.0, // Profile 100% of sampled transactions
-  profileLifecycle: "trace",      // Profile every traced request
+  tracesSampleRate: 0.1,          // "trace" profiles only sampled traces
+  profileSessionSampleRate: 1.0,  // Decided once per process start
+  profileLifecycle: "trace",      // Profile while a sampled span is active
   integrations: [nodeProfilingIntegration()],
 })
 ```
@@ -534,13 +550,18 @@ For Next.js, add `@sentry/profiling-node` to `serverExternalPackages` (native bi
 ```typescript
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+  tracesSampleRate: 0.1,
   profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
-  integrations: [Sentry.browserProfilingIntegration()],
+  integrations: [
+    Sentry.browserTracingIntegration(),
+    Sentry.browserProfilingIntegration(),
+  ],
 })
 ```
 
-Uses the JS Self-Profiling API (Chromium-based browsers only).
+Uses the JS Self-Profiling API (Chromium-based browsers only). The page must be
+served with the header `Document-Policy: js-profiling`, or nothing is recorded.
 
 ## Session Replay
 
@@ -567,7 +588,7 @@ Sentry.init({
       autoInject: true,
       enableScreenshot: true,
       showBranding: false,
-      useSentryUser: true, // Pre-fill from Sentry.setUser()
+      useSentryUser: { email: "email", name: "username" }, // Pre-fill from Sentry.setUser()
     }),
   ],
 })
@@ -632,24 +653,29 @@ Consequences:
   failed:", err`) survives only in `extra.arguments`. If `beforeSend` scrubs
   `extra`, copy the prefix to a tag first.
 
-### Transaction Filtering (beforeSendTransaction)
+### Span Filtering (ignoreSpans, beforeSendSpan)
 
 ```typescript
 Sentry.init({
-  beforeSendTransaction(event) {
-    const name = event.transaction
-    // Drop health checks and static assets
-    if (
-      name?.startsWith("GET /api/health") ||
-      name?.startsWith("GET /monitoring") ||
-      name?.startsWith("GET /_next/")
-    ) {
-      return null
+  // Drop health checks and static assets. Matching the root span drops
+  // everything under it.
+  ignoreSpans: [
+    { name: /^GET \/(api\/health|_next\/)/, op: "http.server" },
+  ],
+  // Rewrite what is sent. This callback cannot drop a span.
+  beforeSendSpan(span) {
+    if (span.is_segment) {
+      span.name = span.name.replace(/\/[0-9a-f-]{36}/g, "/:id")
     }
-    return event
+    return span
   },
 })
 ```
+
+`is_segment` marks the root span, which replaced the transaction. A
+`beforeSendTransaction` or `ignoreTransactions` left over from v10 is never
+called: the SDK logs one warning at startup, and the health checks it dropped
+are sent again. `traceLifecycle: "static"` brings transactions back until v12.
 
 ## Enrichment Helpers
 
@@ -659,7 +685,7 @@ Sentry.init({
 // Domain-specific structured context
 Sentry.setContext("ai_operation", {
   operation: "generate-description",
-  model: "gpt-4",
+  model: modelId,
   entityType: "theme",
   entityId: "theme-123",
 })
@@ -758,11 +784,19 @@ await Sentry.close(2000);
 
 ### Source Maps Not Working
 
-1. Verify `release` matches between SDK and CLI upload
+1. Check that the deployed files are the ones the CLI injected: each ends with a
+   `//# debugId=` comment
 2. Check source maps uploaded: Project Settings > Source Maps
-3. Ensure `sourceMap: true` in tsconfig.json
+3. Check that the build writes `.map` files (`sourceMap: true` in tsconfig.json,
+   or the bundler's own setting)
+4. Only files uploaded with `--no-rewrite` and no debug ID are matched by
+   `release`, which must then be the same in the SDK and the upload
 
 ### Performance Data Missing
 
-- Don't set `tracesSampleRate: 0` (disables sampling, not tracing)
-- Omit `tracesSampleRate` entirely to disable tracing
+- Set `tracesSampleRate` or `tracesSampler`. With neither, tracing is off
+- `tracesSampleRate: 0` leaves tracing on and samples nothing. To turn it off,
+  omit the option
+- Library spans missing on Node.js: start with `--import ./instrument.js`
+- Tags missing on spans: v11 does not copy scope tags to them. Use
+  `Sentry.setAttribute()`

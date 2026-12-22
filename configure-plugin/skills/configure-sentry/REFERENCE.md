@@ -12,18 +12,19 @@
 | Edge config | `sentry.edge.config.ts` at root | WARN if missing |
 | Instrumentation hook | `src/instrumentation.ts` with `register()` | FAIL if missing |
 | Client instrumentation | `src/instrumentation-client.ts` | FAIL if missing |
-| withSentryConfig | `next.config.mjs` wraps with `withSentryConfig()` | FAIL if missing |
-| Tunnel route | `tunnelRoute: "/monitoring"` | WARN if missing |
-| Source maps hidden | `hideSourceMaps: true` | WARN if exposed |
-| Source maps deleted | `deleteSourcemapsAfterUpload: true` | WARN if retained |
+| withSentryConfig | `next.config.mjs` wraps with `withSentryConfig()` from `@sentry/nextjs/config` | FAIL if missing |
+| Tunnel | `tunnel: true` in the client init + `serveTunnelIntegration()` in the server and edge inits | WARN if missing |
+| Source maps deleted | `sourcemaps: { delete: true }` | WARN if `false` |
+| Data collection | `dataCollection` set on purpose; unset sends user info, HTTP bodies and query data | WARN if missing |
+| Removed v10 options | No `sendDefaultPii`, `enableLogs`, `hideSourceMaps`, `disableLogger` | WARN if present |
 | Tracing | `tracesSampleRate` set (prod ≤ 0.2) | WARN if missing/high |
 | Profiling (server) | `@sentry/profiling-node` + `nodeProfilingIntegration()` | INFO (optional) |
 | Profiling (client) | `browserProfilingIntegration()` | INFO (optional) |
 | Session replay | `replayIntegration()` | INFO (optional) |
-| Structured logging | `enableLogs: true` | INFO (optional) |
+| Structured logging | `Sentry.logger.*` calls or a logging integration (v11 has no `enableLogs`) | INFO (optional) |
 | Error boundaries | `src/app/error.tsx` + `src/app/global-error.tsx` | WARN if missing |
 | Sensitive header stripping | `beforeSend` removes auth/cookie headers | WARN if missing |
-| Transaction filtering | `beforeSendTransaction` drops health/static | INFO (recommended) |
+| Trace filtering | `ignoreSpans` drops health/static (`beforeSendTransaction` never runs in v11) | INFO (recommended) |
 | External packages | `@sentry/profiling-node` in `serverExternalPackages` | FAIL if profiling used |
 | Container build skip | `NEXT_PUBLIC_SENTRY_SKIP_BUILD` support | INFO (for Docker) |
 | User identity sync | Component calling `Sentry.setUser()` | INFO (optional) |
@@ -45,7 +46,7 @@
 | Check | Standard | Severity |
 |-------|----------|----------|
 | DSN from env | `process.env.SENTRY_DSN` | FAIL if hardcoded |
-| Init location | Before other imports | WARN if late |
+| Init location | Loaded with `node --import ./instrument.js` | WARN if late or `--require` |
 | Tracing | `tracesSampleRate` set | WARN if missing |
 | Profiling | Profiling integration | INFO (optional) |
 | Release | Auto-set by CI/CD | WARN if missing |
@@ -116,12 +117,14 @@ Sentry.init({
 
   tracesSampleRate: isProduction ? 0.1 : 1.0,
 
+  // Everything is collected by default; turn off what you don't need
+  dataCollection: { userInfo: false, httpBodies: [], databaseQueryData: false },
+
   // Profiling
   profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
 
-  // Structured logging
-  enableLogs: true,
+  // Structured logging (sent whenever Sentry.logger is used)
   beforeSendLog(log) {
     if (isProduction && (log.level === "trace" || log.level === "debug")) {
       return null // Drop verbose logs in production
@@ -133,6 +136,7 @@ Sentry.init({
     Sentry.httpIntegration(),
     Sentry.onUnhandledRejectionIntegration(),
     nodeProfilingIntegration(),
+    Sentry.serveTunnelIntegration(),
   ],
 
   // Strip sensitive headers
@@ -146,18 +150,10 @@ Sentry.init({
     return event
   },
 
-  // Drop low-value transactions
-  beforeSendTransaction(event) {
-    const name = event.transaction
-    if (
-      name?.startsWith("GET /api/health") ||
-      name?.startsWith("GET /monitoring") ||
-      name?.startsWith("GET /_next/")
-    ) {
-      return null
-    }
-    return event
-  },
+  // Drop low-value traces: matching the root span drops everything under it
+  ignoreSpans: [{ name: /^GET \/(api\/health|_next\/)/, op: "http.server" }],
+
+  // Answer the browser SDK's `tunnel: true` requests
 
   initialScope: {
     tags: {
@@ -179,7 +175,7 @@ Sentry.init({
   release: process.env.NEXT_PUBLIC_APP_VERSION,
   environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
-  enableLogs: true,
+  integrations: [Sentry.serveTunnelIntegration()],
   initialScope: {
     tags: { runtime: "edge" },
   },
@@ -209,8 +205,8 @@ Sentry.init({
   profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
 
-  // Structured logging
-  enableLogs: true,
+  // Send events through this app's own server, past ad blockers
+  tunnel: true,
 
   integrations: [
     Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true }),
@@ -259,20 +255,11 @@ export const onRequestError = Sentry.captureRequestError
 
 ```javascript
 // next.config.mjs
-import { withSentryConfig } from "@sentry/nextjs"
+import { withSentryConfig } from "@sentry/nextjs/config"
 
 const nextConfig = {
   // Keep @sentry/profiling-node unbundled (native bindings)
   serverExternalPackages: ["@sentry/profiling-node"],
-
-  async headers() {
-    return [
-      {
-        source: "/monitoring",
-        headers: [{ key: "Cache-Control", value: "no-store" }],
-      },
-    ]
-  },
 }
 
 const sentryOptions = {
@@ -280,16 +267,11 @@ const sentryOptions = {
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
-  disableServerWebpackPlugin: process.env.NODE_ENV !== "production",
-  disableClientWebpackPlugin: process.env.NODE_ENV !== "production",
-  disableLogger: true,
-  hideSourceMaps: true,
   release: {
-    name: version,
+    name: process.env.NEXT_PUBLIC_APP_VERSION,
     setCommits: { auto: true, ignoreMissing: true },
   },
-  tunnelRoute: "/monitoring",
-  sourcemaps: { deleteSourcemapsAfterUpload: true },
+  sourcemaps: { delete: true }, // delete client source maps after the upload
 }
 
 // Skip Sentry plugin during container builds (saves ~1GB memory)
@@ -493,7 +475,7 @@ def init_sentry():
 ### Node.js
 
 ```javascript
-// instrument.js (must be first import)
+// instrument.js (run as: node --import ./instrument.js app.js)
 import * as Sentry from '@sentry/node'
 
 Sentry.init({
