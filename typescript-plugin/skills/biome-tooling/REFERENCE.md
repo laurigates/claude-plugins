@@ -96,8 +96,46 @@ rule reported. Set the `allow` list yourself.
 
 ### Severity levels
 
-`"error"` fails the run. `"warn"` and `"info"` are printed and exit 0, unless
-`--error-on-warnings` is passed. `"on"` uses the rule's own default.
+`"error"` fails the run. `"warn"` is printed and exits 0, unless
+`--error-on-warnings` is passed. `"info"` always exits 0. `"on"` uses the rule's
+own default. A whole group takes a severity too: `"a11y": "off"`.
+
+### Monorepos
+
+The root `biome.json` holds the shared settings. A package that differs has its
+own file, which must not be a second root:
+
+```json
+{
+  "root": false,
+  "extends": "//",
+  "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+}
+```
+
+- `"extends": "//"` inherits the root config and implies `"root": false`. Leave
+  it out, and keep `"root": false`, for a package that inherits nothing.
+- Without either, Biome stops with `Found a nested root configuration`. For a
+  vendored project or submodule, exclude the folder in `files.includes` instead.
+- One run from the root applies every nested config.
+
+### HTML, Vue, Svelte and Astro
+
+By default Biome does not format HTML, and it lints only the script part of
+`.vue`, `.svelte` and `.astro` files. Without the template it reports variables
+used only there as unused. Either turn on the experimental support:
+
+```json
+{
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": { "enabled": true }
+  }
+}
+```
+
+or set `noUnusedVariables`, `noUnusedImports`, `useConst` and `useImportType` to
+`"off"` in an override for those files.
 
 ## Editor Integration
 
@@ -151,9 +189,9 @@ vim.api.nvim_create_autocmd('BufWritePre', {
 ### JetBrains IDEs
 
 - Settings > Plugins > Search "Biome" > Install
-- Settings > Languages & Frameworks > Biome
-- Enable "Run Biome on save"
-- Set Biome executable path
+- On the Biome settings page, enable "Enable LSP-based code formatting"
+- For save actions, enable "Run format on save", "Run safe fixes on save" and
+  "Sort import on save"
 
 ## Pre-commit Hook Setup
 
@@ -174,8 +212,8 @@ bunx husky init
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{js,ts,jsx,tsx,json}": [
-      "biome check --write --no-errors-on-unmatched"
+    "*": [
+      "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
     ]
   }
 }
@@ -189,18 +227,33 @@ bunx lint-staged
 
 **Using pre-commit or prek:**
 
+A local hook runs the Biome pinned in `package.json`:
+
 ```yaml
 # .pre-commit-config.yaml
+repos:
+  - repo: local
+    hooks:
+      - id: biome-check
+        name: biome check
+        entry: npx --no-install @biomejs/biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+        language: system
+        types: [text]
+        files: "\\.(jsx?|tsx?|[cm][jt]s|jsonc?|css)$"
+```
+
+In a repo with no `package.json`, use the mirror. Its tag installs the Biome of
+the same number, so `additional_dependencies` is not needed:
+
+```yaml
 repos:
   - repo: https://github.com/biomejs/pre-commit
     rev: v2.6.11
     hooks:
       - id: biome-check
-        additional_dependencies: ["@biomejs/biome@2.6.11"]
 ```
 
-`biome-check` writes fixes; `biome-ci` only reports. Keep the version equal to
-the one in `package.json`, or the hook and `bunx biome` format differently.
+`biome-check` writes fixes; `biome-ci` only reports.
 
 ## CI/CD Integration
 
@@ -228,8 +281,16 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run Biome
-        run: bunx biome ci --reporter=github
+        run: bunx biome ci .
 ```
+
+On GitHub Actions `biome ci` prints annotations without a `--reporter` flag. When
+the config extends nothing from `node_modules`, `biomejs/setup-biome` can replace
+the Bun and install steps: it installs the version found in the lockfile or
+`package.json`, and the last step becomes `biome ci .`.
+
+For `biome ci --changed`, set `fetch-depth: 0` on the checkout: the default
+fetches one commit and leaves no base to compare against.
 
 ### GitLab CI
 
@@ -239,13 +300,17 @@ biome:
   stage: test
   script:
     - bun install --frozen-lockfile
-    - bunx biome ci src/
+    - bunx biome ci --reporter=default --reporter=gitlab --reporter-file=code-quality.json .
+  artifacts:
+    reports:
+      codequality: code-quality.json
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
 
-`--reporter=gitlab --reporter-file=biome.json` writes a Code Quality report.
+The `gitlab` reporter writes the Code Quality report; `default` keeps the
+readable log. Never name the report `biome.json`: it overwrites the config.
 
 ## Migration Strategies
 
@@ -289,5 +354,8 @@ Give each tool its own files, so they never format the same one:
 | `No files were processed` | `bunx biome check --verbose <path>` lists the processed files. Look for `includes` without `**`, or a path in `.gitignore` |
 | The editor formats differently from the CLI | The extension uses another Biome version. `bunx biome rage` prints the CLI's version and config path |
 | A rule does not fire | `bunx biome explain <rule>` shows whether it is recommended and at which severity |
-| Slow run | `bunx biome lint --profile-rules src/` times each rule |
+| Slow run | Exclude build output with `!!**/dist`, then try `"project": "none"` and `"types": "none"` under `linter.domains`. `bunx biome lint --profile-rules src/` times each rule, `--profile-type-inference` the type inference |
+| `couldn't find an ignore file` | `useIgnoreFile` is on and the folder has no `.gitignore`. Add one |
+| `Found a nested root configuration` | See [Monorepos](#monorepos) |
+| `bunx biome` does not behave like Biome | `@biomejs/biome` is not installed here, so npm's unrelated `biome` ran |
 | Neovim: no client attached | `:checkhealth vim.lsp` |
