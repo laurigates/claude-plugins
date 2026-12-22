@@ -780,7 +780,7 @@ assert_message_framing \
     "env"
 
 # ── every block message carries its own guidance (#2727) ─────────────────────
-# All eight messages open with `BLOCKED:`, so scripts/check-hook-message-pins.sh
+# All nine messages open with `BLOCKED:`, so scripts/check-hook-message-pins.sh
 # cannot tell them apart by headline tag. Each is pinned by a token only that
 # message carries; the `hook-message-pin:` lines declare those tokens to the
 # guard, which fails when a token matches no message, matches two, or is
@@ -862,6 +862,19 @@ assert_stderr_contains_json \
     "Read of ~/.api_tokens names the credential-file class (#2900)" \
     "Access to credential file" \
     "$(read_json "/home/u/${tok_token}")"
+
+# The separator scan (awk) decides what a secret-print span covers, so a failed
+# scan blocks rather than judging an empty view (#3949).
+AWK_STUB=$(mktemp -d) || { echo 'mktemp failed' >&2; exit 1; }
+[ -n "$AWK_STUB" ] && [ -d "$AWK_STUB" ] || { echo 'bad sandbox dir' >&2; exit 1; }
+printf '#!/bin/sh\nexit 1\n' > "$AWK_STUB/awk"
+chmod +x "$AWK_STUB/awk"
+# hook-message-pin: Could not scan this command for secret environment variables
+PATH="$AWK_STUB:$PATH" assert_stderr_contains_json \
+    "a failed separator scan blocks and says so (#3949)" \
+    "Could not scan this command for secret environment variables" \
+    "$(bash_json "echo \"\$API_TOKEN\"")"
+rm -rf "$AWK_STUB"
 
 # ── Parsed exemption: a quoted mention is not a read (issue #2737) ───────────
 # The reader-verb, secret-variable and env-dump patterns match the raw command
