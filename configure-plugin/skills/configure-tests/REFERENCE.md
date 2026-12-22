@@ -7,14 +7,14 @@ Testing Framework Compliance Report
 ====================================
 Project: [name]
 Language: [TypeScript | Python | Rust]
-Framework: [Vitest 2.x | pytest 8.x | cargo-nextest 0.9.x]
+Framework: [Vitest 5.x | pytest 9.x | cargo-nextest 0.9.x]
 
 Configuration:
   Config file             <file>                     EXISTS/MISSING
   Test directory          <dir>                      EXISTS/NON-STANDARD
   Coverage provider       <provider>                 CONFIGURED/MISSING
   Environment             <env>                      CONFIGURED/NOT SET
-  Watch exclusions        <patterns>                 CONFIGURED/INCOMPLETE
+  Coverage include        <patterns>                 CONFIGURED/MISSING
 
 Test Organization:
   Unit tests              <pattern>                  FOUND/NONE
@@ -42,11 +42,13 @@ npm install --save-dev vitest @vitest/ui @vitest/coverage-v8
 bun add --dev vitest @vitest/ui @vitest/coverage-v8
 ```
 
+The `jsdom` and `happy-dom` environments are separate packages; add the one the config names.
+
 ### vitest.config.ts Template
 
 ```typescript
-import { defineConfig } from 'vitest/config';
-import { resolve } from 'path';
+import { fileURLToPath } from 'node:url';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
@@ -63,13 +65,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8', // or 'istanbul'
       reporter: ['text', 'json', 'html', 'lcov'],
-      exclude: [
-        'node_modules/',
-        'dist/',
-        'tests/',
-        '**/*.config.*',
-        '**/*.d.ts',
-      ],
+      // Without `include` only files that a test imports are counted
+      include: ['src/**/*.{ts,tsx}'],
       thresholds: {
         lines: 80,
         functions: 80,
@@ -78,21 +75,19 @@ export default defineConfig({
       },
     },
 
-    // Watch mode exclusions
-    watchExclude: ['**/node_modules/**', '**/dist/**', '**/.next/**'],
-
     // Test timeout
     testTimeout: 10000,
 
     // Include/exclude patterns
     include: ['**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-    exclude: ['node_modules', 'dist', '.next', 'out'],
+    // The default excludes only node_modules and .git
+    exclude: [...configDefaults.exclude, '**/dist/**', '**/.next/**', '**/out/**'],
   },
 
   // Resolve aliases (if using path aliases)
   resolve: {
     alias: {
-      '@': resolve(__dirname, './src'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
 });
@@ -113,6 +108,11 @@ export default defineConfig({
 ```
 
 ## Jest Configuration
+
+```bash
+npm install --save-dev jest ts-jest @types/jest
+npm install --save-dev jest-environment-jsdom   # only for testEnvironment: 'jsdom'
+```
 
 ### jest.config.ts Template
 
@@ -137,7 +137,8 @@ const config: Config = {
     '!src/**/*.stories.tsx',
   ],
 
-  coverageThresholds: {
+  // Singular. Jest warns about `coverageThresholds` and enforces nothing
+  coverageThreshold: {
     global: {
       lines: 80,
       functions: 80,
@@ -194,8 +195,8 @@ omit = [
 ]
 
 [tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
+# exclude_lines would replace the defaults, `pragma: no cover` included
+exclude_also = [
     "def __repr__",
     "if __name__ == .__main__.:",
     "raise AssertionError",
@@ -220,14 +221,13 @@ uv add --group dev pytest pytest-cov pytest-asyncio pytest-mock
 cargo install cargo-nextest --locked
 ```
 
-### .nextest.toml Template
+### .config/nextest.toml Template
 
 ```toml
 [profile.default]
 retries = 0
 fail-fast = false
 
-# Run tests with all features enabled
 test-threads = "num-cpus"
 
 [profile.ci]
@@ -235,20 +235,20 @@ retries = 2
 fail-fast = true
 test-threads = 2
 
-# JUnit output for CI
+# Relative to target/nextest/<profile>/, so this is target/nextest/ci/junit.xml
 [profile.ci.junit]
-path = "target/nextest/ci/junit.xml"
-
-[profile.default.junit]
-path = "target/nextest/default/junit.xml"
+path = "junit.xml"
 ```
 
 ### Optional cargo alias (.cargo/config.toml)
 
 ```toml
 [alias]
-test = "nextest run"
+nt = "nextest run"
 ```
+
+An alias named `test` has no effect: Cargo ignores aliases that shadow a built-in
+command. Doctests are not run by nextest; run `cargo test --doc` beside it.
 
 ## Test Directory Structures
 
@@ -293,11 +293,12 @@ tests/
 
 ```yaml
 - name: Run tests
-  run: npm test -- --reporter=junit --reporter=default --coverage
+  run: npm test -- --reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage
 
 - name: Upload coverage
-  uses: codecov/codecov-action@v5.5.5
+  uses: codecov/codecov-action@v7.1.1
   with:
+    token: ${{ secrets.CODECOV_TOKEN }}
     files: ./coverage/lcov.info
 ```
 
@@ -309,8 +310,9 @@ tests/
     uv run pytest --junitxml=junit.xml --cov-report=xml
 
 - name: Upload coverage
-  uses: codecov/codecov-action@v5.5.5
+  uses: codecov/codecov-action@v7.1.1
   with:
+    token: ${{ secrets.CODECOV_TOKEN }}
     files: ./coverage.xml
 ```
 
@@ -340,21 +342,21 @@ tests/
    npm install --save-dev vitest @vitest/ui @vitest/coverage-v8
    ```
 
-2. **Rename config file:**
-   ```bash
-   mv jest.config.ts vitest.config.ts
-   ```
+2. **Write `vitest.config.ts` and delete `jest.config.*`.** The formats differ, so renaming the file is not enough: `testEnvironment` → `environment`, `setupFilesAfterEnv` → `setupFiles`, `moduleNameMapper` → `resolve.alias`, `coverageThreshold.global` → `coverage.thresholds`, `collectCoverageFrom` → `coverage.include`. `transform` goes away.
 
 3. **Update test imports:**
    ```typescript
    // Before (Jest)
    import { describe, it, expect } from '@jest/globals';
 
-   // After (Vitest with globals)
-   // No import needed if globals: true in config
+   // After (Vitest)
+   import { describe, it, expect, vi } from 'vitest';
+   // or globals: true in the config and "types": ["vitest/globals"] in tsconfig.json
    ```
 
-4. **Update package.json scripts:**
+4. **Rename the API:** `jest.fn`/`spyOn`/`mock` → `vi.*`. Behaviour differences (mock hoisting, `mockReset`, module factories) are in `testing-plugin:vitest-testing`.
+
+5. **Update package.json scripts:**
    ```json
    {
      "scripts": {
