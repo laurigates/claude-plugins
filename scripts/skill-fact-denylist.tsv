@@ -76,3 +76,23 @@ yq-jq-only-functions	\byq\b	(^|[^[:alnum:]_-])yq [^#]*(\bif .* then |\| ?gsub\(|
 ruff-reads-black-config	\bruff\b	[Rr]uff (automatically )?(respects|reads|honou?rs) .*tool\.black	ruff ignores [tool.black]; copy line-length and target-version into [tool.ruff]
 just-mcp-npm-placeholder	just-mcp	(npx|uvx|bunx|pipx run)( -y)? just-mcp|\"-y\", ?\"just-mcp\"	The npm package just-mcp is a third-party placeholder and PyPI has none; use `cargo install just-mcp` (PromptExecution/just-mcp)
 just-choose-items	\bjust(file)?\b	choose\('a', ?'b'	just's choose(n, alphabet) returns n random characters, e.g. choose('8', HEX); it does not pick from a list (just 1.60)
+# 2026-12-22 (#2738 document reviews, batch 2; checked by running biome 2.6.11, vitest 5.1.2, playwright 1.66.1, fast-check 5.0.1, hypothesis 6.177.2, mutmut 3.10.0 and @sentry/node 11).
+biome-1x-config	\bbiome\b	biomejs\.dev/schemas/1\.|^ *\"noConsoleLog\"|^ *\"organizeImports\": \{ *$	Biome 2 rejects the 1.x keys: use the local $schema path, suspicious/noConsole, files.includes and the assist action organizeImports; `biome migrate --write` converts (biome 2.6.11)
+biome-no-a11y-hooks	\bbiome\b	\*\*Not covered by Biome\*\*|jsx-a11y.*No Biome equivalent	Biome covers jsx-a11y (a11y/) and react-hooks (useHookAtTopLevel, useExhaustiveDependencies); `biome migrate eslint` lists what it cannot move
+sentry-js-removed-options	@sentry/	^ *(sendDefaultPii|enableLogs|hideSourceMaps): 	Removed in the Sentry JavaScript SDK v11: use dataCollection, plain Sentry.logger calls, and sourcemaps.delete
+vitest-invented-flags	\bvitest\b	\bvitest ([^#|`]* )?--(dots|grep|threads)\b|^ *watchExclude:	vitest 5 has --reporter=dot, -t/--testNamePattern and --pool/--maxWorkers; watchExclude became server.watch.ignored (vitest --help)
+vitest-coverage-watches	\bvitest\b	^vitest --coverage\b	Without `run` vitest stays in watch mode in a terminal: `vitest run --coverage`
+playwright-invented-flags	\bplaywright\b	playwright test ([^#|`]* )?--(bail|pause-on-failure)\b	playwright test has -x / --max-failures and --debug (playwright test --help)
+fast-check-removed-strings	fast-check	\bfc\.(hexaString|asciiString|unicodeString|fullUnicodeString|stringOf)\(	Removed from fast-check: fc.string({ unit: 'binary-ascii' | 'binary' | 'grapheme' | arbitrary })
+fast-check-assert-not-awaited	fast-check	^ *fc\.assert\(	fc.assert returns a promise since fast-check 5; without await the test passes while the property fails
+hypothesis-pyproject-table	\bhypothesis\b	^\[tool\.hypothesis	Hypothesis does not read pyproject.toml; use settings.register_profile() in conftest.py (hypothesis 6.177.2)
+mutmut-2x-commands	\bmutmut\b	^(uv run )?mutmut (html|summary)\b|mutmut run [^`]*--(paths-to-mutate|use-coverage)|^ *(paths_to_mutate|runner) = 	mutmut 3 has no html or summary command and takes mutant names; configure source_paths, only_mutate (mutmut --help, 3.10.0)
+jest-coverage-threshold-plural	\bjest\b	^ *coverageThresholds: \{	The Jest key is coverageThreshold; the plural prints a warning and enforces nothing (jest 30.5.2)
+nextest-config-path	\bnextest\b	^#+ \.nextest\.toml|\| `\.nextest\.toml`|name '\.nextest\.toml'	nextest reads .config/nextest.toml in the workspace root (nexte.st configuration docs)
+vitest-pool-options	\bvitest\b	^ *poolOptions: \{|--poolOptions	Vitest 4 removed poolOptions; use top-level maxWorkers, isolate, execArgv
+httpx-asyncclient-app	\bhttpx\b	AsyncClient\(app=	httpx 0.28 removed app=; use AsyncClient(transport=ASGITransport(app=app), base_url=...)
+pytest-asyncio-event-loop-fixture	pytest|asyncio	^ *def event_loop\(	pytest-asyncio 1.0 removed the event_loop fixture; use loop_scope
+ruff-tch-prefix	\bruff\b	^ *\"TCH\"	ruff renamed the flake8-type-checking prefix TCH to TC
+pact-python-2x-api	\bpact\b	from pact import .*\b(Consumer|Like|Term)\b	pact-python 3 removed Consumer/Like/Term: from pact import Pact, match (pact-python 4.3.0)
+oasdiff-npm-placeholder	\boasdiff\b	(bunx|npx)( -y)? oasdiff\b	The npm package oasdiff is a placeholder; use @oasdiff/oasdiff
+swagger-cli-abandoned	openapi|swagger	@apidevtools/swagger-cli	Deprecated on npm by its authors in favour of @redocly/cli (lint, bundle)
