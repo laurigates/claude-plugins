@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: mutation-testing
 description: "Mutation testing with Stryker (TS/JS) and mutmut (Python). Use when finding weak tests that pass on mutated code, or improving test quality through mutation analysis."
 user-invocable: false
@@ -28,7 +28,7 @@ Expert knowledge for mutation testing - validating that your tests actually catc
 - **Mutants**: Small code changes (mutations) introduced automatically
 - **Killed**: Test fails with mutation (good - test caught the bug)
 - **Survived**: Test passes with mutation (bad - weak test)
-- **Coverage**: Tests execute mutated code but don't catch it
+- **No coverage**: No test executes the mutated code
 - **Score**: Percentage of mutants killed (aim for 80%+)
 
 **What Mutation Testing Reveals**
@@ -57,10 +57,11 @@ bun add -d @stryker-mutator/jest-runner
 
 ```bash
 npx stryker run                                    # Run mutation testing
-npx stryker run --incremental                      # Only changed files
+npx stryker run --incremental                      # Reuse results for unchanged code and tests
 npx stryker run --mutate "src/utils/**/*.ts"       # Specific files
+npx stryker run --mutate src/price.ts:10-25        # A line range
 npx stryker run --reporters html,clear-text        # HTML report
-open reports/mutation/html/index.html              # View report
+open reports/mutation/mutation.html                # View report
 ```
 
 ### Understanding Results
@@ -69,8 +70,8 @@ open reports/mutation/html/index.html              # View report
 Mutation score: 82.5%
 - Killed: 66 (tests caught the mutation)
 - Survived: 14 (tests passed despite mutation - weak tests!)
-- No Coverage: 0 (mutated code not executed)
-- Timeout: 0 (tests took too long)
+- No Coverage: 0 (mutated code not executed; counts against the score)
+- Timeout: 0 (the mutant looped forever; counts as detected)
 ```
 
 ### Example: Weak vs Strong Test
@@ -132,22 +133,28 @@ pip install mutmut                     # Using pip
 ### Running mutmut
 
 ```bash
-uv run mutmut run                                          # Run mutation testing
-uv run mutmut run --paths-to-mutate=src/calculator.py      # Specific files
-uv run mutmut results                                      # Show results
-uv run mutmut summary                                      # Summary
-uv run mutmut show 1                                       # Show specific mutant
-uv run mutmut apply 1                                      # Apply mutant manually
-uv run mutmut html                                         # HTML report
+uv run mutmut run                                  # Everything not already cached
+uv run mutmut run "shop.calc.*"                    # Mutants whose name matches
+uv run mutmut results                              # Mutants that were not killed
+uv run mutmut show shop.calc.x_label__mutmut_1     # Diff of one mutant
+uv run mutmut tests-for-mutant shop.calc.x_label__mutmut_1  # Tests that cover it
+uv run mutmut apply shop.calc.x_label__mutmut_1    # Write it into the source
+uv run mutmut browse                               # Terminal UI
+uv run mutmut export-cicd-stats                    # Totals as JSON in mutants/
 ```
+
+This is mutmut **3**. The 2.x options `--paths-to-mutate`, `--use-coverage`, the
+numeric mutant ids and the `summary` and `html` commands no longer exist. Which
+files are mutated is set in the configuration (REFERENCE.md § mutmut Configuration).
 
 ### Understanding Results
 
 ```
-Status: 45/50 mutants killed (90%)
-- Killed: 45 (tests caught the mutation)
-- Survived: 5 (tests passed despite mutation)
+50/50  🎉 45 🫥 1  ⏰ 0  🤔 0  🙁 4  🔇 0  🧙 0
 ```
+
+🎉 killed, 🙁 survived, 🫥 no test covers it, ⏰ timeout, 🤔 suspicious, 🔇 skipped,
+🧙 caught by the type checker.
 
 ## Hand-rolled harnesses report LESS than Stryker and mutmut do
 
@@ -231,9 +238,10 @@ the work is split.
 | Context | Command |
 |---------|---------|
 | Quick TS mutation | `npx stryker run --incremental --reporters clear-text` |
+| Survivors as data | `jq -r '.files \| to_entries[] \| .key as $f \| .value.mutants[] \| select(.status=="Survived") \| "\($f):\(.location.start.line) \(.mutatorName)"' reports/mutation/mutation.json` |
 | Targeted TS mutation | `npx stryker run --mutate "src/core/**/*.ts"` |
-| Quick Python mutation | `uv run mutmut run --paths-to-mutate=src/core/` |
-| View survived | `uv run mutmut results \| grep Survived` |
+| Quick Python mutation | `uv run mutmut run "mypkg.core.*"` |
+| View survived | `uv run mutmut results \| grep survived` |
 | CI mode | `npx stryker run --reporters json` |
 
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).

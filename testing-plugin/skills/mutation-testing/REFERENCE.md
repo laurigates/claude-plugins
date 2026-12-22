@@ -8,10 +8,8 @@ Detailed reference material for mutation testing with Stryker and mutmut.
 // stryker.config.mjs
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
-  packageManager: 'bun',
-  reporters: ['html', 'clear-text', 'progress', 'dashboard'],
+  reporters: ['html', 'json', 'clear-text', 'progress'],
   testRunner: 'vitest',
-  coverageAnalysis: 'perTest',
 
   // Files to mutate
   mutate: [
@@ -28,44 +26,56 @@ export default {
     break: 60, // Fail build if below this
   },
 
-  // Incremental mode (faster)
+  // Reuse the results of unchanged mutants and tests. Keep the file out of
+  // .stryker-tmp: Stryker deletes that directory after a successful run
   incremental: true,
-  incrementalFile: '.stryker-tmp/incremental.json',
+  incrementalFile: 'reports/stryker-incremental.json', // the default
 
-  // Concurrency
+  // Default: CPU count - 1
   concurrency: 4,
 
-  // Timeout
-  timeoutMS: 60000,
+  // Added to the measured time of the tests (default 5000)
+  timeoutMS: 5000,
 }
 ```
+
+Coverage analysis is `perTest` by default: each mutant runs only the tests that
+cover it. Add `.stryker-tmp/` and `reports/` to `.gitignore`.
 
 ## Common Mutation Types (TypeScript/JavaScript)
 
 ```typescript
 // Arithmetic Operator
 // Original: a + b
-// Mutants: a - b, a * b, a / b
+// Mutant: a - b   (* becomes /, % becomes *)
 
-// Relational Operator
+// Equality Operator
 // Original: a > b
-// Mutants: a >= b, a < b, a <= b, a === b
+// Mutants: a >= b, a <= b   (=== becomes !==)
 
-// Conditional Boundary
-// Original: a >= 10
-// Mutants: a > 10, a < 10
+// Conditional Expression
+// Original: if (a > b)
+// Mutants: if (true), if (false)
 
 // Logical Operator
 // Original: a && b
-// Mutants: a || b, a, b
+// Mutant: a || b   (?? becomes &&)
+
+// Boolean Literal
+// Original: !condition
+// Mutant: condition
 
 // Unary Operator
-// Original: !condition
-// Mutants: condition
+// Original: -a
+// Mutant: +a
+
+// Block Statement
+// Original: { save(order) }
+// Mutant: {}
 
 // String Literal
 // Original: 'hello'
-// Mutants: '', 'Stryker was here!'
+// Mutant: ''   (an empty string becomes 'Stryker was here!')
 
 // Boolean Literal
 // Original: true
@@ -79,26 +89,20 @@ export default {
 ## Common Mutation Types (Python)
 
 ```python
-# Arithmetic operators
-# Original: a + b -> a - b, a * b, a / b, a // b, a % b
+# Arithmetic and assignment operators
+# a + b -> a - b;  a += 1 -> a = 1, a -= 1
 
 # Comparison operators
-# Original: a > b -> a >= b, a < b, a <= b, a == b, a != b
+# a > b -> a >= b
 
 # Logical operators
-# Original: a and b -> a or b, a, b
+# a and b -> a or b;  not a -> a
 
-# Assignment operators
-# Original: a += 1 -> a -= 1, a *= 1, a /= 1
+# Literals
+# True -> False;  42 -> 43;  "hello" -> "XXhelloXX", "HELLO"
 
-# Boolean literals
-# Original: True -> False
-
-# Number literals
-# Original: 42 -> 43, 41
-
-# String literals
-# Original: "hello" -> "XXhelloXX", ""
+# Assignments and calls
+# x = f(a, b) -> x = None, f(None, b), f(a, )
 ```
 
 ## Ignoring Specific Mutations
@@ -121,10 +125,10 @@ const total = price + tax
 ### mutmut
 
 ```python
-# Exclude entire function
-# pragma: no mutate
-def legacy_code():
-    pass
+# Exclude an entire function: `block`, on the def line. A plain
+# `no mutate` there, or on the line above, does not cover the body
+def legacy_code():  # pragma: no mutate block
+    return 1
 
 # Exclude specific line
 result = expensive_computation()  # pragma: no mutate
@@ -135,23 +139,30 @@ result = expensive_computation()  # pragma: no mutate
 ```toml
 # pyproject.toml
 [tool.mutmut]
-paths_to_mutate = "src/"
-backup = false
-runner = "python -m pytest -x --assert=plain -q"
-tests_dir = "tests/"
+source_paths = ["src/"]
+only_mutate = ["src/shop/*"]           # optional, default: all of source_paths
+do_not_mutate = ["src/shop/_vendor/*"]
+pytest_add_cli_args_test_selection = ["tests/unit"]
+mutate_only_covered_lines = true
+also_copy = ["fixtures/"]              # other files the tests read
 ```
+
+The tests run on a copy in `mutants/`, so a test that reads a file outside
+`tests/` fails there until the path is in `also_copy`. Add `mutants/` to
+`.gitignore`. The 2.x keys `runner` and `backup` are ignored; `paths_to_mutate`
+and `tests_dir` still work with a deprecation warning.
 
 ## mutmut Filtering Results
 
 ```bash
 # Show only survived mutants
-uv run mutmut results | grep "^Survived"
+uv run mutmut results | grep ': survived'
 
-# Show killed mutants
-uv run mutmut results | grep "^Killed"
+# Include killed mutants (hidden by default)
+uv run mutmut results --all true | grep ': killed'
 
-# Show mutants for specific file
-uv run mutmut show src/calculator.py
+# Mutants of one module
+uv run mutmut results | grep ' shop\.calc\.'
 ```
 
 ## CI/CD Integration
@@ -186,7 +197,7 @@ jobs:
         if: always()
         with:
           name: mutation-report
-          path: reports/mutation/html/
+          path: reports/mutation/mutation.html
 ```
 
 ### mutmut (GitHub Actions)
@@ -218,17 +229,13 @@ jobs:
         if: always()
         run: uv run mutmut results
 
-      - name: Generate HTML report
-        if: always()
-        run: uv run mutmut html
-
-      - name: Upload report
-        uses: actions/upload-artifact@v3.2.2
-        if: always()
-        with:
-          name: mutation-report
-          path: html/
+      - name: Fail below 80%
+        run: |
+          uv run mutmut export-cicd-stats
+          jq -e '.killed / .total >= 0.8' mutants/mutmut-cicd-stats.json
 ```
+
+`mutmut run` exits 0 when mutants survive, so the job needs its own threshold.
 
 ## Survived Mutants Analysis
 
@@ -267,21 +274,13 @@ def test_calculation():
 ### 3. Dead code
 
 ```typescript
-function example(x: number) {
-  if (x > 10) {
-    return 'large'
-  }
-  if (x < 0) {
-    return 'negative'
-  }
+function size(x: number) {
+  if (x > 10) return 'large'
+  if (x > 20) return 'huge' // never reached: every x > 20 returned above
   return 'small'
-  // Unreachable code mutated but never executed
 }
 
-// Fix: Remove dead code or add test
-test('handles edge case', () => {
-  expect(example(0)).toBe('small')
-})
+// Mutants of the second line survive every test. Fix the order, or remove it
 ```
 
 ### 4. Equivalent mutants
@@ -316,24 +315,23 @@ const result = x - 0
 ```typescript
 // Stryker
 export default {
-  // Only mutate changed files
+  // Reuse earlier results
   incremental: true,
 
   // Focus on important files
   mutate: ['src/core/**/*.ts', 'src/utils/**/*.ts'],
 
-  // Skip slow tests
-  disableTypeChecks: '{src,test}/**/*.ts',
+  // Skip mutants that need every test to run again
+  ignoreStatic: true,
 
-  // Adjust concurrency
-  concurrency: 4,
+  // Drop mutants that do not compile (@stryker-mutator/typescript-checker)
+  checkers: ['typescript'],
+  tsconfigFile: 'tsconfig.json',
 }
 ```
 
-```bash
-# mutmut - incremental runs
-uv run mutmut run --paths-to-mutate=src/core/
-```
+mutmut keeps its results in `mutants/` and re-runs only what changed. Cache that
+directory between CI runs, and name the mutants to run fewer of them.
 
 **Common Pitfalls**
 - Running mutation tests before basic coverage
@@ -345,7 +343,7 @@ uv run mutmut run --paths-to-mutate=src/core/
 **Integration with Coverage**
 ```bash
 # 1. First, ensure good coverage
-vitest --coverage
+bunx vitest run --coverage
 # Target: 80%+ coverage
 
 # 2. Then, validate test quality with mutations
@@ -359,7 +357,7 @@ npx stryker run
 
 ```bash
 # 1. Write tests with coverage
-bun test --coverage
+bunx vitest run --coverage
 
 # 2. Check coverage report
 open coverage/index.html
@@ -369,7 +367,7 @@ open coverage/index.html
 npx stryker run
 
 # 4. Check mutation report
-open reports/mutation/html/index.html
+open reports/mutation/mutation.html
 
 # 5. Fix survived mutants by improving tests
 # (Review each survived mutant)
@@ -396,12 +394,12 @@ uv run mutmut run
 uv run mutmut results
 
 # 5. Investigate survived mutants
-uv run mutmut show <id>
+uv run mutmut show <mutant-name>
 
 # 6. Fix weak tests
 
-# 7. Re-run on updated files
-uv run mutmut run --paths-to-mutate=src/fixed_module.py
+# 7. Re-run the mutants of the fixed module
+uv run mutmut run "mypkg.fixed_module.*"
 ```
 
 ## Improving Weak Tests
@@ -464,16 +462,18 @@ test('validates age boundaries', () => {
 
 **Mutation tests taking too long**
 ```typescript
-// Stryker: Increase concurrency
+// Stryker: the default concurrency already uses all CPUs but one.
+// Mutate less, reuse results, skip static mutants
 export default {
-  concurrency: Math.max(os.cpus().length - 1, 1),
-  timeoutMS: 30000,
+  mutate: ['src/core/**/*.ts'],
+  incremental: true,
+  ignoreStatic: true,
 }
 ```
 
 ```bash
-# mutmut: Use caching
-uv run mutmut run --use-coverage
+# mutmut: how long will each mutant take, and which tests are slow?
+uv run mutmut print-time-estimates | head -20
 ```
 
 **Too many survived mutants**
@@ -485,12 +485,12 @@ uv run mutmut run --use-coverage
 **All tests failing**
 ```bash
 # Verify tests pass before mutations
-bun test  # or uv run pytest
+bunx vitest run  # or uv run pytest
 ```
 
 **False positives (equivalent mutants)**
 ```typescript
 // Ignore mathematically equivalent mutants
-// Stryker disable next-line all
+// Stryker disable next-line ArithmeticOperator: x + 0 and x - 0 are equal
 const result = x + 0
 ```
