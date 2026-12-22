@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: Check and configure Justfiles with standard recipes. Use when setting up a Justfile, auditing for missing recipes, or migrating from Makefile to Justfile.
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(just --list *), Bash(just --summary *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix]"
@@ -26,10 +26,10 @@ Check and configure project Justfile against project standards.
 ## Context
 
 - Project root: !`pwd`
-- Justfile: !`find . -maxdepth 1 \( -name 'justfile' -o -name 'Justfile' \)`
+- Justfile: !`find . -maxdepth 1 \( -name 'justfile' -o -name 'Justfile' -o -name '.justfile' \)`
 - Makefile: !`find . -maxdepth 1 -name 'Makefile'`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' -o -name 'go.mod' \)`
-- Docker files: !`find . -maxdepth 1 \( -name 'Dockerfile' -o -name 'docker-compose.yml' \)`
+- Docker files: !`find . -maxdepth 1 \( -name 'Dockerfile' -o -name 'docker-compose.yml' -o -name 'compose.yaml' -o -name 'compose.yml' \)`
 - Env file: !`find . -maxdepth 1 -name '.env'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 
@@ -189,7 +189,7 @@ checked:
 | Auto-fix all issues | `/configure:justfile --fix` |
 | List existing recipes | `just --list` |
 | Verify specific recipe exists | `just --summary` |
-| Check Justfile syntax | `just --evaluate 2>&1` |
+| Check Justfile syntax | `just --summary` (exits non-zero on a parse error; `just --evaluate` would run the backticks) |
 | Audit what `--list` renders | `just-recipe-help.py --audit` (ships with `tools-plugin`) |
 | Read one recipe's notes + flags | `just-recipe-help.py <recipe>` |
 

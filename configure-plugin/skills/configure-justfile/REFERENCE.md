@@ -122,7 +122,7 @@ format:
     bun run format
 
 test *args:
-    bun test "$@"
+    bun run test "$@"
 
 dev:
     bun run dev
@@ -147,7 +147,7 @@ test *args:
     cargo nextest run "$@"
 
 dev:
-    cargo watch -x run
+    bacon run
 
 build:
     cargo build --release
@@ -177,21 +177,20 @@ build:
 
 clean:
     rm -rf bin dist
-    go clean -cache
 ```
 
 ## Detection Logic
 
 **Service detection (start/stop needed):**
-- Has `docker-compose.yml` -> Docker Compose service
+- Has `compose.yaml` or `docker-compose.yml` -> Docker Compose service
 - Has `Dockerfile` + HTTP server code -> Container service
 - Has `src/server.*` or `src/main.*` -> Application service
 
 **Dev mode detection:**
 - Python: Has FastAPI/Flask/Django -> uvicorn/flask/manage.py with reload
 - Node: Has `dev` script in package.json
-- Rust: Has `cargo-watch` in dependencies
-- Go: Has `air.toml` or `main.go`
+- Rust: Has `bacon.toml`; otherwise `bacon run` works without one (cargo-watch is archived)
+- Go: Has `.air.toml`
 
 ## Migration from Makefile
 
