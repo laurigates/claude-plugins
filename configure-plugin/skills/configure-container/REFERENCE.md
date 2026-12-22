@@ -295,7 +295,7 @@ ENTRYPOINT ["/server"]
     "vscode": {
       "extensions": [
         "biomejs.biome",
-        "ms-azuretools.vscode-docker"
+        "ms-azuretools.vscode-containers"
       ]
     }
   },
@@ -321,7 +321,7 @@ ENTRYPOINT ["/server"]
         "ms-python.python",
         "ms-python.vscode-pylance",
         "charliermarsh.ruff",
-        "ms-azuretools.vscode-docker"
+        "ms-azuretools.vscode-containers"
       ]
     }
   },
