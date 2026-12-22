@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: property-based-testing
 description: "Property-based testing with fast-check (TS/JS) and Hypothesis (Python). Use when generating test data, finding edge cases, testing properties, or writing QuickCheck-style tests."
 user-invocable: false
@@ -51,15 +51,26 @@ bun add -d fast-check
 npm install -D fast-check
 ```
 
+### Always `await fc.assert`
+
+Since fast-check **5** `fc.assert` returns a promise, also for a synchronous
+predicate. Without `await` the test is **green while the property fails**: the
+failure surfaces only as an unhandled rejection outside the test, if the runner
+reports those at all. Existing 4.x suites: `npx @fast-check/codemod@latest
+v5/minimal <path>`, and turn on `@typescript-eslint/no-floating-promises`.
+
+v5 needs Node 22.12+, has no default export (`import * as fc`), and `fc.set`
+now makes a `Set`; `fc.uniqueArray` makes an array of distinct values.
+
 ### Basic Example
 
 ```typescript
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 import * as fc from 'fast-check'
 
 // Property-based test
-test('reverse twice returns original - property based', () => {
-  fc.assert(
+test('reverse twice returns original - property based', async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.integer()), // Generate random arrays of integers
       (arr) => {
@@ -68,7 +79,7 @@ test('reverse twice returns original - property based', () => {
     )
   )
 })
-// fast-check automatically generates 100s of test cases!
+// 100 generated cases by default
 ```
 
 ### Key Generators (Quick Reference)
@@ -80,14 +91,14 @@ test('reverse twice returns original - property based', () => {
 | `fc.float()` / `fc.double()` | Floating-point numbers |
 | `fc.string()` | Any string (with optional length) |
 | `fc.emailAddress()` | Email format strings |
-| `fc.array(arb)` | Arrays of arbitrary type |
+| `fc.array(arb)` / `fc.uniqueArray(arb)` | Arrays, optionally of distinct values |
 | `fc.record({...})` | Object with typed fields |
 | `fc.boolean()` | Boolean values |
 | `fc.constantFrom(...)` | Pick from options |
 | `fc.tuple(...)` | Fixed-size tuples |
 | `fc.oneof(...)` | Union types |
 | `fc.option(arb)` | Value or null |
-| `fc.date()` | Date objects |
+| `fc.date()` | Date objects, invalid ones included unless `noInvalidDate: true` |
 
 ### Common Properties to Test
 
@@ -103,12 +114,14 @@ test('reverse twice returns original - property based', () => {
 ### Configuration
 
 ```typescript
-fc.assert(property, {
+await fc.assert(property, {
   numRuns: 1000,      // Run 1000 tests (default: 100)
-  seed: 42,           // Reproducible tests
-  endOnFailure: true, // Stop after first failure
+  seed: 42,           // Same cases every run
+  endOnFailure: true, // Report the first failure as is, without shrinking it
 })
 ```
+
+To replay a failure, copy `seed` and `path` from the report into this object.
 
 ### Preconditions
 
@@ -131,27 +144,20 @@ uv add --dev hypothesis[django]  # Django model strategies
 
 ### Configuration
 
-```toml
-# pyproject.toml
-[tool.hypothesis]
-max_examples = 200
-deadline = 1000
-
-[tool.hypothesis.profiles.dev]
-max_examples = 50
-deadline = 1000
-
-[tool.hypothesis.profiles.ci]
-max_examples = 500
-deadline = 5000
-verbosity = "verbose"
-```
+Settings live in Python. Hypothesis does **not** read `pyproject.toml`: a
+`[tool.hypothesis]` table there is ignored without a warning.
 
 ```python
-# Activate profile in conftest.py
+# conftest.py
 from hypothesis import settings
-settings.load_profile("ci")
+
+settings.register_profile("dev", max_examples=50)
+settings.register_profile("nightly", max_examples=2000, deadline=None)
 ```
+
+Select one with `pytest --hypothesis-profile=nightly`. A built-in `ci` profile
+is loaded by itself when a CI variable is set: no deadline, `derandomize=True`
+(the same examples every run) and no example database.
 
 ### Basic Example
 
@@ -221,18 +227,12 @@ Hypothesis supports stateful testing via `RuleBasedStateMachine` for testing seq
 # .github/workflows/test.yml
 - name: Run hypothesis tests
   run: |
-    uv run pytest \
-      --hypothesis-show-statistics \
-      --hypothesis-profile=ci \
-      --hypothesis-seed=${{ github.run_number }}
-
-- name: Upload hypothesis database
-  uses: actions/upload-artifact@v4.6.2
-  if: failure()
-  with:
-    name: hypothesis-examples
-    path: .hypothesis/
+    uv run pytest --hypothesis-show-statistics
 ```
+
+A pull request then never fails on an input that `main` did not try. Look for
+new failures in a scheduled job with `--hypothesis-profile=nightly`, and copy
+what it finds into an `@example(...)`.
 
 ### Quick Reference
 
@@ -252,12 +252,12 @@ target(value)                 # Guide generation toward value
 
 | Context | Command |
 |---------|---------|
-| Quick TS test | `bunx vitest --dots --bail=1 --grep 'property'` |
+| Quick TS test | `bunx vitest run --reporter=dot --bail=1 -t 'property'` |
 | Quick Python test | `uv run pytest -x -q --tb=short -k 'property'` |
-| CI TS test | `bunx vitest run --reporter=junit --grep 'property'` |
-| CI Python test | `uv run pytest --hypothesis-profile=ci --hypothesis-show-statistics -q` |
-| Reproducible | `fc.assert(prop, { seed: 42 })` or `pytest --hypothesis-seed=42` |
-| Fast iteration | `fc.assert(prop, { numRuns: 50 })` or `pytest --hypothesis-profile=dev -x` |
+| CI TS test | `bunx vitest run --reporter=junit -t 'property'` |
+| Python statistics | `uv run pytest --hypothesis-show-statistics -q` |
+| Reproducible | `await fc.assert(prop, { seed: 42 })` or `pytest --hypothesis-seed=42` |
+| Fast iteration | `await fc.assert(prop, { numRuns: 50 })` or `pytest --hypothesis-profile=dev -x` |
 | Debug failing | `pytest -x -s --hypothesis-verbosity=debug` |
 | No shrinking | Add `phases=[Phase.generate]` to `@settings` |
 
