@@ -4,7 +4,7 @@ description: macOS disk-usage forensics and space recovery on APFS. Use when df 
 user-invocable: false
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Bash(grep *), Bash(head *), Bash(ls *), Bash(jq *), Read, Grep, Glob, TodoWrite
 created: 2026-06-21
-modified: 2026-12-21
+modified: 2026-12-22
 reviewed: 2026-08-04
 ---
 
@@ -52,7 +52,7 @@ du -hx -d1 / 2>/dev/null | sort -h
 du -hx -d1 ~ 2>/dev/null | sort -h
 ```
 
-**Leave `/System` out of a whole-disk breakdown.** The data volume is reachable under `/System/Volumes/Data` through firmlinks, which `-x` does not stop, so `du -skx /System` reports nearly the whole used space (818G of a 926G disk in one session) and double-counts everything else. Size `/Applications`, `/Library`, `/private/var`, `/opt/homebrew` and the home folder instead.
+**Leave `/System` out of a whole-disk breakdown.** `du -skx /System` descends into the data volume under `/System/Volumes/Data` (both report the same device number, so `-x` does not stop there): it reported 818G of a 926G disk in one session, double-counting everything else. Size `/Applications`, `/Library`, `/private/var`, `/opt/homebrew` and the home folder instead.
 
 **Read `df` right before each cleanup step, not once at the start.** Other processes keep writing during a session (free space dropped 12G between two steps in one), so a delta against an old baseline misattributes the change.
 
@@ -139,7 +139,7 @@ Work top-down — exhaust the safe tier before touching anything that needs a de
 | **Safe / regenerable** | Homebrew downloads | `brew cleanup -s` | Rebuilds on next install |
 | | Go module cache | `go clean -modcache` | Re-downloads on next build |
 | | pip cache | `pip cache purge` | |
-| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — find the holders with `pgrep -fl 'uvx|uv (tool )?run'` and read [troubleshooting](references/troubleshooting.md) before `--force` |
+| | uv cache | `uv cache clean` | **Blocks on the lock** while any `uvx`/`uv run` process (e.g. an MCP server) runs — find the holders with `pgrep -fl uvx` and `pgrep -fl 'uv (tool )?run'`, and read [troubleshooting](references/troubleshooting.md) before `--force` |
 | | Downloaded toolchain archives and compile caches | catalog rows `espressif-dist`, `arduino-staging`, `arduino-cache` | Re-downloaded or rebuilt on next install or compile |
 | | Playwright / Yarn / node-gyp caches | `rm -rf ~/Library/Caches/{ms-playwright,Yarn,node-gyp}` | Regenerable |
 | **Needs a decision** | Docker images + build cache | `docker system prune -a -f` | OrbStack auto-shrinks host image after |
