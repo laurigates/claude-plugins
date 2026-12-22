@@ -2,10 +2,10 @@
 name: github-actions-cache-optimization
 description: "GitHub Actions cache analysis and optimization. Use when investigating cache bloat, finding stale caches, optimizing keys, or comparing cache usage across repos."
 user-invocable: false
-allowed-tools: Bash(gh api *), Bash(gh repo *), Bash(gh cache *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(gh api *), Bash(gh cache *), Bash(jq *), Bash(sort *), Bash(head *), Read, Grep, Glob, TodoWrite
 created: 2025-01-30
-modified: 2025-01-30
-reviewed: 2025-01-30
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # GitHub Actions Cache Optimization
@@ -18,17 +18,25 @@ Analyze cache usage, identify bloat, and optimize cache strategies for GitHub Ac
 |------------------------|----------------------|
 | Analyzing cache size and count | Investigating workflow run failures → gh-workflow-monitoring |
 | Identifying stale or bloated caches | Analyzing billing/minutes → github-actions-finops |
-| Optimizing cache key strategies | Setting up new cache actions → github-actions-workflows |
+| Optimizing cache key strategies | Writing or editing a workflow → github-actions-plugin:workflow-dev |
 | Cleaning up old caches | General workflow efficiency → github-actions-finops |
 
 ## Cache Limits
 
-| Limit | Value |
-|-------|-------|
-| Max cache size | 10 GB per repository |
-| Max single entry | 10 GB |
-| Retention | 7 days without access |
-| Eviction | LRU when limit exceeded |
+| Limit | Default | Can be changed |
+|-------|---------|----------------|
+| Total size | 10 GB per repository | Up to 10 TB; usage over 10 GB is billed |
+| Retention | 7 days without access | Yes, per repository, organization or enterprise |
+| Eviction | Least recently used first, when a save exceeds the limit | |
+| Rate | 200 uploads and 1500 downloads per minute per repository | |
+
+```bash
+gh api "/repos/$OWNER/$REPO/actions/cache/storage-limit"
+gh api "/repos/$OWNER/$REPO/actions/cache/retention-limit"
+```
+
+GitHub removes stale entries by itself. The problem to look for is the opposite:
+entries that are evicted before anyone reuses them, because the total is at the limit.
 
 ## Org-Level Cache Usage
 
@@ -79,20 +87,17 @@ gh api "/repos/$OWNER/$REPO/actions/caches?per_page=100" \
         sort_by(-.size_mb)'
 ```
 
-### Stale Cache Detection
+### Caches Saved but Never Reused
 
 ```bash
-# Caches not accessed in 7+ days (candidates for cleanup)
-gh api "/repos/$OWNER/$REPO/actions/caches?per_page=100" \
-  --jq --arg cutoff "$(date -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)" \
-  '.actions_caches[] | select(.last_accessed_at < $cutoff) |
-   "\(.key): \(.size_in_bytes / 1024 / 1024 | floor)MB, last: \(.last_accessed_at)"'
-
-# macOS date variant
-gh api "/repos/$OWNER/$REPO/actions/caches?per_page=100" \
-  --jq --arg cutoff "$(date -v-7d +%Y-%m-%dT%H:%M:%SZ)" \
-  '.actions_caches[] | select(.last_accessed_at < $cutoff) | ...'
+# Never read after the save: last access within a minute of creation
+gh api --paginate "/repos/$OWNER/$REPO/actions/caches?per_page=100" \
+  --jq '.actions_caches[]
+        | select((.last_accessed_at[0:19] + "Z" | fromdate) - (.created_at[0:19] + "Z" | fromdate) < 60)
+        | "\(.size_in_bytes / 1048576 | floor)MB \(.ref) \(.key)"' | sort -rn | head -20
 ```
+
+`gh api --jq` takes one filter and no `--arg`. To pass a variable, pipe to `jq --arg`.
 
 ## Cache Cleanup
 
@@ -108,29 +113,27 @@ gh api -X DELETE "/repos/$OWNER/$REPO/actions/caches?key=$CACHE_KEY"
 
 ### Bulk Cleanup
 
-```bash
-# Delete all caches for a specific branch
-gh api "/repos/$OWNER/$REPO/actions/caches?per_page=100&ref=refs/heads/$BRANCH" \
-  --jq '.actions_caches[].id' | while read id; do
-    gh api -X DELETE "/repos/$OWNER/$REPO/actions/caches/$id"
-  done
+`ref` is where the cache was saved: `refs/heads/<branch>` for a push, and
+`refs/pull/<number>/merge` for a pull request, never the head branch.
 
-# Delete caches matching key prefix
-gh api "/repos/$OWNER/$REPO/actions/caches?per_page=100" \
-  --jq '.actions_caches[] | select(.key | startswith("PREFIX-")) | .id' | while read id; do
-    gh api -X DELETE "/repos/$OWNER/$REPO/actions/caches/$id"
-  done
+```bash
+# All caches of one pull request
+gh cache delete --all --ref "refs/pull/$PR/merge" --succeed-on-no-caches -R "$OWNER/$REPO"
+
+# Caches with a key prefix (list first, then delete)
+gh cache list --key "PREFIX-" --limit 1000 --json id --jq '.[].id' -R "$OWNER/$REPO" |
+  while read -r id; do gh cache delete "$id" -R "$OWNER/$REPO"; done
 ```
 
 ## Cache Bloat Indicators
 
 | Indicator | Threshold | Issue |
 |-----------|-----------|-------|
-| Total size | >5 GB | Approaching 10GB limit |
-| Cache count | >50 | Too many keys/branches |
-| Stale caches | >20% older than 7d | Inefficient key strategy |
-| Single cache | >2 GB | Consider splitting |
-| Branch caches | Many closed PR branches | Missing cleanup workflow |
+| Total size | Near the storage limit | Eviction starts; useful caches are lost |
+| Never reused | Many large entries | The key changes on every run |
+| Same prefix, many entries | More than the lockfile changes explain | A volatile value in the key |
+| Single cache | Restore slower than a clean install | Do not cache it |
+| `refs/pull/*` | Most of the total | Save only on the default branch, or clean up on close |
 
 ## Cache Key Strategies
 
@@ -152,50 +155,41 @@ key: ${{ runner.os }}-node-${{ matrix.node-version }}-${{ hashFiles('**/package-
 
 | Pattern | Issue | Fix |
 |---------|-------|-----|
-| `${{ github.sha }}` in key | Never reused | Use lockfile hash |
-| `${{ github.run_id }}` | Never reused | Remove from key |
+| `${{ github.sha }}` or `github.run_id` in key, no `restore-keys` | Never reused | Use lockfile hash |
+| The same with `restore-keys` | One new entry per run | Fine for incremental build caches only; save on the default branch |
 | No `restore-keys` | Cache misses | Add fallback keys |
-| Branch in key | PR cache bloat | Use base branch fallback |
+| Branch in key | Pointless: caches are already scoped by ref, and pull requests can read the base branch's | Remove it |
+
+To let pull requests read without saving, use `actions/cache/restore` in them and
+`actions/cache/save` on the default branch.
 
 ## Cache Cleanup Workflow
 
-Add to repository for automatic cleanup:
+Deletes a pull request's caches when it closes, so they do not push out the default
+branch's. No scheduled job is needed for old entries: retention handles them.
 
 ```yaml
 name: Cache Cleanup
 on:
   pull_request:
     types: [closed]
-  schedule:
-    - cron: '0 0 * * 0'  # Weekly
+
+permissions:
+  actions: write  # delete caches
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Cleanup PR caches
-        if: github.event_name == 'pull_request'
-        run: |
-          gh api "/repos/${{ github.repository }}/actions/caches?ref=refs/heads/${{ github.head_ref }}" \
-            --jq '.actions_caches[].id' | while read id; do
-              gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
-            done
+      - run: gh cache delete --all --ref "refs/pull/$PR/merge" --succeed-on-no-caches
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Cleanup stale caches
-        if: github.event_name == 'schedule'
-        run: |
-          # Delete caches not accessed in 14 days
-          cutoff=$(date -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
-          gh api "/repos/${{ github.repository }}/actions/caches?per_page=100" \
-            --jq --arg cutoff "$cutoff" \
-            '.actions_caches[] | select(.last_accessed_at < $cutoff) | .id' | while read id; do
-              gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
-            done
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
 ```
+
+A pull request from a fork gets a read-only token, so its caches stay until they
+expire.
 
 ## Multi-Repo Cache Comparison
 
@@ -207,13 +201,10 @@ for repo in repo1 repo2 repo3; do
     --jq '"\(.active_caches_count) caches, \(.active_caches_size_in_bytes / 1024 / 1024 | floor)MB"'
 done
 
-# Full org scan
-gh repo list $GITHUB_ORG --json nameWithOwner --limit 100 --jq '.[].nameWithOwner' | while read repo; do
-  size=$(gh api "/repos/$repo/actions/cache/usage" --jq '.active_caches_size_in_bytes // 0' 2>/dev/null)
-  if [ "$size" -gt 0 ]; then
-    echo "$repo: $((size / 1024 / 1024))MB"
-  fi
-done | sort -t: -k2 -n -r | head -20
+# Full org scan, largest first
+gh api --paginate "/orgs/$GITHUB_ORG/actions/cache/usage-by-repository?per_page=100" \
+  --jq '.repository_cache_usages[] | "\(.active_caches_size_in_bytes / 1048576 | floor)MB \(.full_name)"' |
+  sort -rn | head -20
 ```
 
 ## Agentic Optimizations
@@ -231,10 +222,13 @@ done | sort -t: -k2 -n -r | head -20
 | API Endpoint | Method | Purpose |
 |--------------|--------|---------|
 | `/orgs/{org}/actions/cache/usage` | GET | Org-wide cache stats |
+| `/orgs/{org}/actions/cache/usage-by-repository` | GET | Usage of each repository |
 | `/repos/{owner}/{repo}/actions/cache/usage` | GET | Repo cache stats |
-| `/repos/{owner}/{repo}/actions/caches` | GET | List all caches |
+| `/repos/{owner}/{repo}/actions/cache/storage-limit` | GET, PUT | Size limit |
+| `/repos/{owner}/{repo}/actions/cache/retention-limit` | GET, PUT | Days without access |
+| `/repos/{owner}/{repo}/actions/caches` | GET | List caches; filters `key` (prefix) and `ref` |
 | `/repos/{owner}/{repo}/actions/caches/{id}` | DELETE | Delete specific cache |
-| `/repos/{owner}/{repo}/actions/caches?key={key}` | DELETE | Delete by key |
+| `/repos/{owner}/{repo}/actions/caches?key={key}` | DELETE | Delete by complete key |
 
 ## See Also
 
