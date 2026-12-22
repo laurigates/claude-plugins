@@ -4,32 +4,35 @@ Detailed reference material for Biome formatter and linter.
 
 ## Recommended Production Setup
 
+Accepted by Biome 2.6:
+
 ```json
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": true
+    "useIgnoreFile": true,
+    "defaultBranch": "main"
   },
   "files": {
-    "ignoreUnknown": false,
-    "ignore": ["dist", "build", "node_modules", ".next", ".nuxt", "coverage"]
+    "includes": ["**", "!**/dist", "!**/.next", "!**/coverage"]
   },
   "formatter": {
-    "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100,
     "lineEnding": "lf"
   },
   "linter": {
-    "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "error",
-        "noConsoleLog": "warn"
+        "noConsole": {
+          "level": "warn",
+          "options": { "allow": ["error", "warn"] }
+        }
       },
       "style": {
         "noNonNullAssertion": "warn",
@@ -38,26 +41,19 @@ Detailed reference material for Biome formatter and linter.
       "correctness": {
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
-      },
-      "complexity": {
-        "noForEach": "off"
       }
     }
-  },
-  "organizeImports": {
-    "enabled": true
   },
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
-      "trailingCommas": "all",
       "semicolons": "asNeeded",
       "arrowParentheses": "asNeeded"
     }
   },
   "overrides": [
     {
-      "include": ["*.test.ts", "*.spec.ts"],
+      "includes": ["**/*.test.ts", "**/*.spec.ts"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -65,10 +61,43 @@ Detailed reference material for Biome formatter and linter.
           }
         }
       }
+    },
+    {
+      "includes": ["scripts/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     }
   ]
 }
 ```
+
+A pattern without `**/` matches at the project root only: `*.test.ts` does not
+reach `src/a.test.ts`.
+
+### Moving from 1.x
+
+`bunx biome migrate` previews the changes and `--write` applies them:
+
+| 1.x | 2.x |
+|---|---|
+| `files.ignore: ["dist"]` | `files.includes: ["**", "!**/dist"]` |
+| `overrides[].include` / `ignore` | `overrides[].includes` |
+| `"organizeImports": { "enabled": true }` | `assist.actions.source.organizeImports: "on"` (the default) |
+| `suspicious/noConsoleLog` | `suspicious/noConsole` |
+| `linter.rules.recommended: true` | `linter.rules.preset: "recommended"` |
+
+The migrated `noConsole` has `"allow": ["log"]`, which permits the call the old
+rule reported. Set the `allow` list yourself.
+
+### Severity levels
+
+`"error"` fails the run. `"warn"` and `"info"` are printed and exit 0, unless
+`--error-on-warnings` is passed. `"on"` uses the rule's own default.
 
 ## Editor Integration
 
@@ -86,7 +115,7 @@ code --install-extension biomejs.biome
     "editor.defaultFormatter": "biomejs.biome",
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
-      "quickfix.biome": "explicit",
+      "source.fixAll.biome": "explicit",
       "source.organizeImports.biome": "explicit"
     }
   },
@@ -94,7 +123,7 @@ code --install-extension biomejs.biome
     "editor.defaultFormatter": "biomejs.biome",
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
-      "quickfix.biome": "explicit",
+      "source.fixAll.biome": "explicit",
       "source.organizeImports.biome": "explicit"
     }
   },
@@ -105,33 +134,16 @@ code --install-extension biomejs.biome
 }
 ```
 
-### Neovim (with nvim-lspconfig)
+### Neovim (0.11+)
+
+nvim-lspconfig ships the `biome` server definition:
 
 ```lua
--- Using mason and lspconfig
-require('lspconfig').biome.setup({
-  cmd = { 'biome', 'lsp-proxy' },
-  filetypes = {
-    'javascript',
-    'typescript',
-    'javascriptreact',
-    'typescriptreact',
-    'json',
-    'jsonc',
-  },
-  root_dir = require('lspconfig.util').root_pattern(
-    'biome.json',
-    'biome.jsonc'
-  ),
-  single_file_support = false,
-  on_attach = function(client, bufnr)
-    -- Format on save
-    vim.api.nvim_create_autocmd('BufWritePre', {
-      buffer = bufnr,
-      callback = function()
-        vim.lsp.buf.format({ async = false })
-      end,
-    })
+vim.lsp.enable('biome')
+
+vim.api.nvim_create_autocmd('BufWritePre', {
+  callback = function(args)
+    vim.lsp.buf.format({ bufnr = args.buf, name = 'biome' })
   end,
 })
 ```
@@ -175,17 +187,20 @@ bunx husky init
 bunx lint-staged
 ```
 
-**Using pre-commit (Python):**
+**Using pre-commit or prek:**
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/biomejs/pre-commit
-    rev: v0.1.0
+    rev: v2.6.11
     hooks:
       - id: biome-check
-        additional_dependencies: ["@biomejs/biome@1.9.4"]
+        additional_dependencies: ["@biomejs/biome@2.6.11"]
 ```
+
+`biome-check` writes fixes; `biome-ci` only reports. Keep the version equal to
+the one in `package.json`, or the hook and `bunx biome` format differently.
 
 ## CI/CD Integration
 
@@ -213,7 +228,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run Biome
-        run: bunx biome ci src/
+        run: bunx biome ci --reporter=github
 ```
 
 ### GitLab CI
@@ -225,149 +240,54 @@ biome:
   script:
     - bun install --frozen-lockfile
     - bunx biome ci src/
-  only:
-    - merge_requests
-    - main
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
+
+`--reporter=gitlab --reporter-file=biome.json` writes a Code Quality report.
 
 ## Migration Strategies
 
 ### From ESLint + Prettier
 
+Migrate the settings before deleting the old configs: `biome migrate` reads
+them, and ESLint has to be installed to resolve its plugins.
+
 ```bash
-# 1. Remove old tools
-bun remove eslint prettier eslint-config-prettier
-
-# 2. Delete config files
-rm .eslintrc.json .prettierrc .prettierignore
-
-# 3. Install Biome
-bun add --dev @biomejs/biome
-
-# 4. Initialize configuration
+bun add --dev --exact @biomejs/biome
 bunx biome init
-
-# 5. Migrate rules (optional)
 bunx biome migrate eslint --write
 bunx biome migrate prettier --write
+bunx biome check --write .
 
-# 6. Format entire codebase
-bunx biome check --write src/
-
-# 7. Update scripts in package.json
-{
-  "scripts": {
-    "format": "biome format --write src/",
-    "lint": "biome lint --write src/",
-    "check": "biome check --write src/",
-    "ci": "biome ci src/"
-  }
-}
+# Once the result is reviewed
+bun remove eslint prettier eslint-config-prettier
 ```
 
-### Gradual Migration (Keep Both)
+Then delete the ESLint and Prettier config files and point the `format`, `lint`
+and `check` scripts at Biome. Commit the reformatting on its own and list that
+commit in `.git-blame-ignore-revs`.
+
+### Side by side
+
+Give each tool its own files, so they never format the same one:
 
 ```json
 {
   "scripts": {
-    "format": "biome format --write src/ && prettier --write 'docs/**/*.md'",
-    "lint": "biome lint --write src/ && eslint --fix 'legacy/**/*.js'"
-  }
-}
-```
-
-**Use Biome for new code, keep old tools for legacy directories.**
-
-## Rule-Specific Overrides
-
-```json
-{
-  "overrides": [
-    {
-      "include": ["*.test.ts", "*.spec.ts"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noExplicitAny": "off"
-          }
-        }
-      }
-    },
-    {
-      "include": ["scripts/**/*.ts"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noConsoleLog": "off"
-          }
-        }
-      }
-    }
-  ]
-}
-```
-
-## Custom Rule Severity
-
-```json
-{
-  "linter": {
-    "rules": {
-      "suspicious": {
-        "noExplicitAny": "error",      // CI fails
-        "noConsoleLog": "warn",        // CI warning
-        "noDebugger": "info"           // CI info only
-      }
-    }
+    "lint": "biome check src/ && eslint 'legacy/**/*.js'"
   }
 }
 ```
 
 ## Troubleshooting
 
-### Biome Not Detecting Files
-
-```bash
-# Check what Biome sees
-bunx biome check --verbose src/
-
-# Ensure files aren't ignored
-bunx biome explain --verbose noUnusedVariables
-```
-
-### Conflicts with Prettier Formatting
-
-```bash
-# Migrate Prettier config
-bunx biome migrate prettier --write
-
-# Verify compatibility
-bunx biome format --write test.js
-prettier --write test.js
-diff test.js test.js.bak
-```
-
-### Editor Not Formatting
-
-**VS Code:**
-- Check extension is installed and enabled
-- Verify `biome.json` exists in workspace root
-- Restart TypeScript server: Cmd+Shift+P > "Restart TS Server"
-
-**Neovim:**
-- Check LSP is attached: `:LspInfo`
-- Verify `biome` binary in PATH: `:!which biome`
-- Check `biome.json` location matches `root_dir`
-
-### Performance Issues
-
-```bash
-# Use --max-diagnostics to limit output
-bunx biome check --max-diagnostics=50 src/
-
-# Check specific files instead of entire directory
-bunx biome check src/problematic-file.ts
-
-# Use --reporter=json for CI
-bunx biome check --reporter=json src/
-```
+| Symptom | Check |
+|---|---|
+| `Found an unknown key` | A 1.x config. Run `bunx biome migrate --write` |
+| `No files were processed` | `bunx biome check --verbose <path>` lists the processed files. Look for `includes` without `**`, or a path in `.gitignore` |
+| The editor formats differently from the CLI | The extension uses another Biome version. `bunx biome rage` prints the CLI's version and config path |
+| A rule does not fire | `bunx biome explain <rule>` shows whether it is recommended and at which severity |
+| Slow run | `bunx biome lint --profile-rules src/` times each rule |
+| Neovim: no client attached | `:checkhealth vim.lsp` |
