@@ -8,12 +8,13 @@ Detailed reference material for ruff format advanced features, integrations, and
 
 ```bash
 # Use single quotes
-ruff format --config '[format]\nquote-style = "single"'
+ruff format --config 'format.quote-style = "single"'
 
 # Use double quotes (Black default)
-ruff format --config '[format]\nquote-style = "double"'
+ruff format --config 'format.quote-style = "double"'
 
-# Ruff enforces consistent quote style — pick one above
+# Leave quotes as written
+ruff format --config 'format.quote-style = "preserve"'
 ```
 
 **Quote Style Behavior**
@@ -120,15 +121,10 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.0
     hooks:
-      # Formatter
+      # Lint fixes first, then the formatter
+      - id: ruff-check
+        args: [--fix]
       - id: ruff-format
-        types_or: [python, pyi]
-
-      # Advanced configuration
-      - id: ruff-format
-        args:
-          - --config=pyproject.toml
-        types_or: [python, pyi]
 ```
 
 ### GitHub Actions
@@ -151,18 +147,6 @@ jobs:
       - name: Check formatting
         run: ruff format --check
 
-      # Or with auto-commit
-      - name: Format code
-        run: ruff format
-
-      - name: Commit changes
-        if: failure()
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git add .
-          git commit -m "Auto-format with ruff"
-          git push
 ```
 
 ### GitLab CI
@@ -188,23 +172,21 @@ Ruff Format:
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "charliermarsh.ruff"
   },
-  "ruff.format.args": [
-    "--line-length=100"
-  ]
+  "ruff.lineLength": 100
 }
 ```
 
 #### Neovim
 
 ```lua
--- Using nvimf-lint and conform.nvim
+-- Using conform.nvim
 require("conform").setup({
   formatters_by_ft = {
     python = { "ruff_format" },
   },
   format_on_save = {
     timeout_ms = 500,
-    lsp_fallback = true,
+    lsp_format = "fallback",
   },
 })
 ```
@@ -237,19 +219,6 @@ git diff --name-only main...HEAD | grep '\.py$' | xargs ruff format
 git diff --cached --name-only --diff-filter=d | grep '\.py$' | xargs ruff format
 ```
 
-### Parallel Formatting
-
-```bash
-# Format multiple directories in parallel
-ruff format src/ &
-ruff format tests/ &
-ruff format scripts/ &
-wait
-
-# Or use find with parallel
-find src tests -name "*.py" -print0 | xargs -0 -P 4 ruff format
-```
-
 ### Combined with Linting
 
 ```bash
@@ -270,8 +239,11 @@ ruff format --check && ruff check
 pip uninstall black
 pip install ruff
 
-# 2. Keep Black configuration
-# ruff respects [tool.black] in pyproject.toml
+# 2. Port the configuration: ruff ignores [tool.black]
+#    line-length     -> [tool.ruff] line-length
+#    target-version  -> [tool.ruff] target-version (one version, not a list)
+#    skip-string-normalization -> [tool.ruff.format] quote-style = "preserve"
+#    extend-exclude  -> [tool.ruff] extend-exclude (globs, not a regex)
 
 # 3. Test formatting
 ruff format --diff
@@ -291,9 +263,6 @@ ruff format .
 [tool.ruff.format]
 exclude = [
     "*.pyi",                    # Type stubs
-    "**/node_modules",          # Dependencies
-    ".venv",                    # Virtual environment
-    "**/__pycache__",           # Cache
     "**/migrations/*.py",       # Django migrations
     "generated/**/*.py",        # Generated code
 ]
@@ -301,12 +270,16 @@ exclude = [
 
 ### Command-line
 
+`.venv`, `node_modules`, `__pycache__` and other tool directories are excluded by default.
+`--exclude` replaces those defaults; `--extend-exclude` adds to them. Neither takes a
+`{a,b}` alternation: commas separate patterns, so the braces are a glob error.
+
 ```bash
 # Exclude patterns
 ruff format --exclude "migrations" --exclude "*.pyi"
 
 # Multiple patterns
-ruff format --exclude "{migrations,node_modules,generated}"
+ruff format --exclude migrations,generated
 
 # Using extend-exclude (add to defaults)
 ruff format --extend-exclude "legacy/"
