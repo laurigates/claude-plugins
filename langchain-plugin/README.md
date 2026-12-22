@@ -45,10 +45,10 @@ npm install langchain @langchain/core @langchain/langgraph @langchain/openai
 
 ```typescript
 import { ChatOpenAI } from "@langchain/openai";
-import { createReactAgent } from "@langchain/langgraph/prebuilt";
+import { createAgent } from "langchain";
 
-const agent = createReactAgent({
-  llm: new ChatOpenAI({ model: "gpt-4o" }),
+const agent = createAgent({
+  model: new ChatOpenAI({ model: "<current-model-id>" }),
   tools: [myTool],
 });
 
@@ -63,8 +63,8 @@ const result = await agent.invoke({
 import { MemorySaver } from "@langchain/langgraph";
 
 const checkpointer = new MemorySaver();
-const agent = createReactAgent({
-  llm: model,
+const agent = createAgent({
+  model,
   tools: [myTool],
   checkpointer,
 });

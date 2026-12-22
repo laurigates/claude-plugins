@@ -133,10 +133,10 @@ const response = await ragChain.invoke({
 ### Basic Agent
 
 ```typescript
-import { createReactAgent } from "@langchain/langgraph/prebuilt";
+import { createAgent } from "langchain";
 
-const agent = createReactAgent({
-  llm: model,
+const agent = createAgent({
+  model,
   tools: [calculatorTool, searchTool],
 });
 

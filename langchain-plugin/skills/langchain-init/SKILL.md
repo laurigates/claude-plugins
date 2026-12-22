@@ -5,7 +5,7 @@ allowed-tools: Bash(bun init *), Bash(bun add *), Bash(npm init *), Bash(npm ins
 argument-hint: my-agent-project
 disable-model-invocation: true
 created: 2026-01-08
-modified: 2026-10-12
+modified: 2026-12-22
 reviewed: 2026-04-25
 name: langchain-init
 ---
@@ -100,8 +100,7 @@ mkdir -p src
 Create `src/agent.ts`:
 ```typescript
 import { ChatOpenAI } from "@langchain/openai";
-import { createReactAgent } from "@langchain/langgraph/prebuilt";
-import { tool } from "@langchain/core/tools";
+import { createAgent, tool } from "langchain";
 import { z } from "zod";
 
 // Example tool
@@ -118,12 +117,12 @@ const greetTool = tool(
 
 // Create the agent
 const model = new ChatOpenAI({
-  model: "gpt-4o",
+  model: process.env.OPENAI_MODEL ?? "<current-model-id>",
   temperature: 0,
 });
 
-export const agent = createReactAgent({
-  llm: model,
+export const agent = createAgent({
+  model,
   tools: [greetTool],
 });
 
@@ -147,9 +146,9 @@ OPENAI_API_KEY=sk-...
 # ANTHROPIC_API_KEY=sk-ant-...
 
 # Optional: LangSmith tracing
-# LANGCHAIN_TRACING_V2=true
-# LANGCHAIN_API_KEY=ls__...
-# LANGCHAIN_PROJECT=my-project
+# LANGSMITH_TRACING=true
+# LANGSMITH_API_KEY=lsv2_...
+# LANGSMITH_PROJECT=my-project
 ```
 
 ### 8. Update package.json Scripts

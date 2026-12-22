@@ -4,8 +4,8 @@ description: LangGraph stateful AI agents with graph-based workflows. Use when c
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
 created: 2026-01-08
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # LangGraph Agents
@@ -29,18 +29,18 @@ LangGraph is a low-level orchestration framework for stateful agents:
 - Streaming and time-travel debugging
 - LangSmith observability integration
 
+The examples are for JavaScript LangGraph 1.8 and LangChain 1.6.
+
 ## Installation
 
 ```bash
-# Core LangGraph package
-npm install @langchain/langgraph
+npm install @langchain/langgraph @langchain/core zod
+npm install langchain               # createAgent, tool
+npm install @langchain/openai       # or your model provider
 
-# Required dependencies
-npm install @langchain/core
-npm install @langchain/openai  # or your preferred model provider
-
-# Optional: Checkpointing backends
-npm install @langchain/langgraph-checkpoint-sqlite
+# Persistent checkpointers
+npm install @langchain/langgraph-checkpoint-sqlite     # one machine
+npm install @langchain/langgraph-checkpoint-postgres   # production
 ```
 
 ## Graph Fundamentals
@@ -48,125 +48,100 @@ npm install @langchain/langgraph-checkpoint-sqlite
 ### State Definition
 
 ```typescript
-import { Annotation, StateGraph } from "@langchain/langgraph";
+import { StateSchema, MessagesValue, StateGraph, START, END } from "@langchain/langgraph";
+import * as z from "zod";
 
-// Define state schema using Annotation
-const StateAnnotation = Annotation.Root({
-  messages: Annotation<BaseMessage[]>({
-    reducer: (prev, next) => [...prev, ...next],
-    default: () => [],
-  }),
-  currentStep: Annotation<string>({
-    reducer: (_, next) => next,
-    default: () => "start",
-  }),
+const State = new StateSchema({
+  // Appends messages, and replaces one that has the same id
+  messages: MessagesValue,
+  currentStep: z.string().default("start"), // no reducer: the last write wins
 });
-
-type State = typeof StateAnnotation.State;
 ```
+
+`Annotation.Root` still works. For messages in it, use `messagesStateReducer` rather than
+`[...prev, ...next]`: plain appending cannot update or remove a message.
 
 ### Basic Graph
 
 ```typescript
-import { StateGraph, START, END } from "@langchain/langgraph";
+import { ToolNode, toolsCondition } from "@langchain/langgraph/prebuilt";
 
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("agent", agentNode)
-  .addNode("tools", toolsNode)
+  .addNode("tools", new ToolNode(tools))
   .addEdge(START, "agent")
-  .addConditionalEdges("agent", routeAgent)
+  .addConditionalEdges("agent", toolsCondition, ["tools", END])
   .addEdge("tools", "agent")
   .compile();
 ```
 
+A node that nothing leads to fails at `compile()`.
+
 ### Nodes
 
 ```typescript
-// Nodes are async functions that receive and return state
-async function agentNode(state: State): Promise<Partial<State>> {
-  const response = await model.invoke(state.messages);
-  return {
-    messages: [response],
-  };
-}
+import type { GraphNode } from "@langchain/langgraph";
 
-async function toolsNode(state: State): Promise<Partial<State>> {
-  const lastMessage = state.messages[state.messages.length - 1];
-  const toolCalls = lastMessage.tool_calls || [];
+const modelWithTools = model.bindTools(tools);
 
-  const results = await Promise.all(
-    toolCalls.map(tc => tools[tc.name].invoke(tc.args))
-  );
-
-  return {
-    messages: results.map((r, i) =>
-      new ToolMessage({ content: r, tool_call_id: toolCalls[i].id })
-    ),
-  };
-}
+// A node receives the state and returns only the fields it changes
+const agentNode: GraphNode<typeof State> = async (state) => {
+  const response = await modelWithTools.invoke(state.messages);
+  return { messages: [response] };
+};
 ```
+
+`ToolNode` runs the tool calls of the last message in parallel and returns a
+`ToolMessage` for each, including for a tool that throws.
 
 ### Conditional Edges
 
 ```typescript
-function routeAgent(state: State): string {
-  const lastMessage = state.messages[state.messages.length - 1];
+import { AIMessage } from "@langchain/core/messages";
 
-  if (lastMessage.tool_calls?.length) {
-    return "tools";
-  }
-  return END;
+// What toolsCondition does; write your own for other routes
+function routeAgent(state: typeof State.State) {
+  const last = state.messages.at(-1);
+  return AIMessage.isInstance(last) && last.tool_calls?.length ? "tools" : END;
 }
 
-// Add conditional routing
-graph.addConditionalEdges("agent", routeAgent, {
-  tools: "tools",
-  [END]: END,
-});
+// On the builder, before compile(). The third argument lists the possible targets.
+builder.addConditionalEdges("agent", routeAgent, ["tools", END]);
 ```
 
-## Prebuilt Agents
+## Prebuilt Agent
 
-### ReAct Agent
+Use this when the loop is only "model, tools, repeat". `createReactAgent` from
+`@langchain/langgraph/prebuilt` is deprecated in favour of it.
 
 ```typescript
-import { createReactAgent } from "@langchain/langgraph/prebuilt";
-import { ChatOpenAI } from "@langchain/openai";
+import { createAgent } from "langchain";
 
-const model = new ChatOpenAI({ model: "gpt-4o" });
-
-const agent = createReactAgent({
-  llm: model,
+const agent = createAgent({
+  model: "openai:<model-id>", // or a chat model instance
   tools: [searchTool, calculatorTool],
+  systemPrompt: "You are a helpful research assistant.",
 });
 
-// Run the agent
 const result = await agent.invoke({
   messages: [{ role: "user", content: "What's the weather in NYC?" }],
 });
 ```
 
-### With System Prompt
-
-```typescript
-const agent = createReactAgent({
-  llm: model,
-  tools: [searchTool],
-  stateModifier: "You are a helpful research assistant.",
-});
-```
+The agent is itself a LangGraph graph: it takes a `checkpointer`, streams, and can be a
+node in another graph. Approval, summarization and retries are `middleware`.
 
 ## Agentic Optimizations
 
 | Context | Pattern |
 |---------|---------|
 | Quick iteration | Use `MemorySaver` for development |
-| Production | Use `SqliteSaver` or external DB |
-| Debug state | `graph.getState(config)` |
-| Time travel | `graph.getStateHistory(config)` |
-| Trace execution | Enable `LANGCHAIN_TRACING_V2` |
+| Production | `PostgresSaver`; `SqliteSaver` for one local process |
+| Debug state | `await graph.getState(config)` |
+| Time travel | `for await (const s of graph.getStateHistory(config))` |
+| Trace execution | `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` |
 | Reduce tokens | Stream updates, not full state |
-| Human approval | `interruptBefore: ["dangerous_node"]` |
+| Human approval | `interrupt()` in the node, resume with `new Command({ resume })` |
 
 ## Quick Reference
 
@@ -174,11 +149,10 @@ const agent = createReactAgent({
 
 | Import | Package |
 |--------|---------|
-| `StateGraph` | `@langchain/langgraph` |
-| `Annotation` | `@langchain/langgraph` |
-| `START, END` | `@langchain/langgraph` |
-| `MemorySaver` | `@langchain/langgraph` |
-| `createReactAgent` | `@langchain/langgraph/prebuilt` |
+| `StateGraph`, `StateSchema`, `MessagesValue`, `START`, `END` | `@langchain/langgraph` |
+| `MemorySaver`, `interrupt`, `Command`, `isInterrupted` | `@langchain/langgraph` |
+| `ToolNode`, `toolsCondition` | `@langchain/langgraph/prebuilt` |
+| `createAgent`, `tool` | `langchain` |
 
 ### Graph Methods
 
@@ -200,14 +174,17 @@ const agent = createReactAgent({
 | `"values"` | Full state after each step |
 | `"updates"` | Only changed values |
 | `"messages"` | Message chunks for streaming UI |
+| `"custom"` | What a node writes with `config.writer` |
 | `"debug"` | Detailed execution info |
+
+Pass an array to get several; each chunk is then `[mode, data]`.
 
 ### Config Options
 
 | Option | Description |
 |--------|-------------|
-| `thread_id` | Conversation/session ID |
-| `checkpoint_id` | Specific checkpoint to resume |
-| `recursion_limit` | Max graph iterations (default: 25) |
+| `configurable.thread_id` | Conversation ID; required with a checkpointer |
+| `configurable.checkpoint_id` | Specific checkpoint to resume |
+| `recursionLimit` | Max steps, beside `configurable` and not in it; `GraphRecursionError` past it |
 
 For checkpointing backends, human-in-the-loop interrupts, streaming modes, subgraph composition, long-term memory, and composite graph patterns, see [REFERENCE.md](REFERENCE.md).

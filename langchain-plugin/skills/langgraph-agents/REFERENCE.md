@@ -9,10 +9,12 @@ Checkpointing backends, human-in-the-loop interrupts, streaming modes, subgraph 
 ```typescript
 import { MemorySaver } from "@langchain/langgraph";
 
-const checkpointer = new MemorySaver();
+const checkpointer = new MemorySaver(); // lost when the process exits
 
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("agent", agentNode)
+  .addEdge(START, "agent")
+  .addEdge("agent", END)
   .compile({ checkpointer });
 
 // Invoke with thread_id for persistence
@@ -31,7 +33,16 @@ import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
 
 const checkpointer = SqliteSaver.fromConnString("./checkpoints.db");
 
-const graph = workflow.compile({ checkpointer });
+const graph = builder.compile({ checkpointer });
+```
+
+### Postgres Checkpointer
+
+```typescript
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+
+const checkpointer = PostgresSaver.fromConnString(process.env.DATABASE_URL!);
+await checkpointer.setup(); // creates the tables; run it once
 ```
 
 ### Get State History
@@ -41,40 +52,53 @@ const graph = workflow.compile({ checkpointer });
 const state = await graph.getState(config);
 
 // Get state history (time travel)
-const history = await graph.getStateHistory(config);
-for await (const snapshot of history) {
+for await (const snapshot of graph.getStateHistory(config)) {
   console.log(snapshot.values, snapshot.next);
+  // To run again from here: graph.invoke(null, snapshot.config)
 }
 ```
 
 ## Human-in-the-Loop
 
-### Interrupt Before Node
+Every form needs a checkpointer and a `thread_id`.
+
+### Ask Inside a Node
 
 ```typescript
-const graph = new StateGraph(StateAnnotation)
-  .addNode("agent", agentNode)
-  .addNode("tools", toolsNode)
-  .compile({
-    checkpointer,
-    interruptBefore: ["tools"],  // Pause before running tools
+import { interrupt, Command, isInterrupted, INTERRUPT } from "@langchain/langgraph";
+
+const approveNode: GraphNode<typeof State> = async (state) => {
+  const approved = interrupt<{ question: string }, boolean>({
+    question: `Run ${state.currentStep}?`,
   });
+  return { currentStep: approved ? "run" : "cancelled" };
+};
 
-// First invocation stops before tools
-const result1 = await graph.invoke(input, config);
-// result1.next === ["tools"]
-
-// User reviews, then continue
-const result2 = await graph.invoke(null, config);
+const result = await graph.invoke(input, config);
+if (isInterrupted(result)) {
+  console.log(result[INTERRUPT][0].value); // { question: ... }
+  // Later, also from another process with the same checkpointer
+  await graph.invoke(new Command({ resume: true }), config);
+}
 ```
 
-### Interrupt After Node
+On resume the node runs again from its start. Do side effects after `interrupt()` or
+in another node, and do not catch the exception it throws.
+
+### Static Breakpoints
+
+Meant for debugging: they stop at a node every time, whatever the state.
 
 ```typescript
-const graph = workflow.compile({
+const graph = builder.compile({
   checkpointer,
-  interruptAfter: ["agent"],  // Pause after agent responds
+  interruptBefore: ["tools"], // or interruptAfter: ["agent"]
 });
+
+await graph.invoke(input, config); // stops before tools
+const { next } = await graph.getState(config); // ["tools"]
+
+await graph.invoke(null, config); // continue
 ```
 
 ### Update State
@@ -91,12 +115,12 @@ await graph.invoke(null, config);
 
 ## Streaming
 
-### Stream Events
+### Stream State
 
 ```typescript
 const stream = await graph.stream(
   { messages: [userMessage] },
-  { streamMode: "values" }
+  { ...config, streamMode: "values" }
 );
 
 for await (const state of stream) {
@@ -109,7 +133,7 @@ for await (const state of stream) {
 ```typescript
 const stream = await graph.stream(
   { messages: [userMessage] },
-  { streamMode: "updates" }
+  { ...config, streamMode: "updates" }
 );
 
 for await (const update of stream) {
@@ -123,13 +147,12 @@ for await (const update of stream) {
 ```typescript
 const stream = await graph.stream(
   { messages: [userMessage] },
-  { streamMode: "messages" }
+  { ...config, streamMode: "messages" }
 );
 
 for await (const [message, metadata] of stream) {
-  if (message.content) {
-    process.stdout.write(message.content);
-  }
+  // metadata.langgraph_node names the node; text joins the text parts of the content
+  process.stdout.write(message.text);
 }
 ```
 
@@ -146,7 +169,8 @@ const researchGraph = new StateGraph(ResearchState)
   .addEdge("summarize", END)
   .compile();
 
-// Use as node in parent graph
+// Use as node in parent graph. They share the state keys that have the same name;
+// with no common key, call researchGraph.invoke() in a node and map the state.
 const parentGraph = new StateGraph(ParentState)
   .addNode("research", researchGraph)
   .addNode("write", writeNode)
@@ -159,61 +183,43 @@ const parentGraph = new StateGraph(ParentState)
 ## Long-Term Memory (Store)
 
 ```typescript
-import { InMemoryStore } from "@langchain/langgraph";
+import { InMemoryStore } from "@langchain/langgraph"; // PostgresStore in production
 
 const store = new InMemoryStore();
 
-const graph = workflow.compile({
+const graph = builder.compile({
   checkpointer,
   store,
 });
 
-// In nodes, access store via config
-async function agentNode(
-  state: State,
-  config: RunnableConfig
-): Promise<Partial<State>> {
-  const store = config.store;
+// Nodes get the store from the second argument
+const agentNode: GraphNode<typeof State> = async (state, config) => {
+  const namespace = ["users", config.configurable?.userId, "memories"];
 
-  // Get memories for user
-  const memories = await store.search(["user", userId]);
+  const memories = await config.store!.search(namespace, { limit: 10 });
+  await config.store!.put(namespace, crypto.randomUUID(), { content: "..." });
 
-  // Save new memory
-  await store.put(["user", userId], memoryId, { content: "..." });
-
-  return { ... };
-}
+  return { currentStep: `loaded ${memories.length}` };
+};
 ```
 
 ## Common Patterns
 
-### Tool Execution Loop
-
-```typescript
-const graph = new StateGraph(StateAnnotation)
-  .addNode("agent", agentNode)
-  .addNode("tools", toolsNode)
-  .addEdge(START, "agent")
-  .addConditionalEdges("agent", (state) => {
-    const last = state.messages[state.messages.length - 1];
-    return last.tool_calls?.length ? "tools" : END;
-  })
-  .addEdge("tools", "agent")
-  .compile();
-```
-
 ### Multi-Agent Workflow
 
 ```typescript
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("researcher", researcherAgent)
   .addNode("writer", writerAgent)
   .addNode("reviewer", reviewerAgent)
   .addEdge(START, "researcher")
   .addEdge("researcher", "writer")
   .addEdge("writer", "reviewer")
-  .addConditionalEdges("reviewer", (state) => {
-    return state.approved ? END : "writer";
-  })
+  // Count the rounds, or an unhappy reviewer loops until recursionLimit
+  .addConditionalEdges(
+    "reviewer",
+    (state) => (state.approved || state.rounds >= 3 ? END : "writer"),
+    ["writer", END],
+  )
   .compile();
 ```
