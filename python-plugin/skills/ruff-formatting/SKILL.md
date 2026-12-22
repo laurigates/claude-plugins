@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: ruff-formatting
 description: Python code formatting with ruff format. Fast, Black-compatible formatter. Use when formatting Python files, enforcing style, or checking format compliance.
 user-invocable: false
@@ -24,12 +24,12 @@ Expert knowledge for using `ruff format` as an extremely fast Python code format
 ## Core Expertise
 
 **ruff format Advantages**
-- 10-30x faster than Black
-- Drop-in Black replacement (99.9% compatible)
+- Near drop-in Black replacement (>99.9% of lines identical on Black-formatted projects)
 - Written in Rust for performance
-- Supports Black's configuration options
+- Does **not** read `[tool.black]`: port `line-length` and friends to `[tool.ruff]`
 - Format checking and diff preview
 - Respects `.gitignore` automatically
+- Formats notebooks, and Python code blocks in Markdown files
 
 ## Basic Usage
 
@@ -51,7 +51,7 @@ ruff format services/orchestrator
 # Check if files are formatted (exit code 1 if not)
 ruff format --check
 
-# Show diff without modifying files
+# Show diff without modifying files (exit code 1 if anything would change)
 ruff format --diff
 
 # Check specific files
@@ -64,9 +64,6 @@ ruff format services/orchestrator  # Apply after review
 
 ### Selective Formatting
 ```bash
-# Format only Python files
-ruff format src/**/*.py
-
 # Format excluding tests
 ruff format --exclude tests/
 
@@ -83,7 +80,7 @@ ruff format src/core/ src/utils/
 ```toml
 [tool.ruff]
 line-length = 88
-target-version = "py39"
+target-version = "py311"  # omit when pyproject.toml has project.requires-python
 
 [tool.ruff.format]
 quote-style = "double"
@@ -94,9 +91,6 @@ docstring-code-format = true
 docstring-code-line-length = "dynamic"
 exclude = [
     "*.pyi",
-    "**/__pycache__",
-    "**/node_modules",
-    ".venv",
 ]
 ```
 
@@ -116,7 +110,7 @@ docstring-code-format = true
 [tool.ruff]
 line-length = 88
 indent-width = 4
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.format]
 quote-style = "double"
@@ -172,7 +166,7 @@ ruff format --line-length 100       # Override line length
 |---------|---------|-----------|----------------|
 | `ruff format` | Format files | 0 | Yes |
 | `ruff format --check` | Validate formatting | 1 if unformatted | No |
-| `ruff format --diff` | Show changes | 0 | No |
+| `ruff format --diff` | Show changes | 1 if unformatted | No |
 | `ruff format --check --diff` | Validate + show | 1 if unformatted | No |
 
 ### Configuration Quick Start
