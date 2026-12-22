@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Install and configure dead-code tooling (Knip, Vulture, cargo-machete, deadcode): config, pre-commit, CI. Use when setting up or migrating unused-code scanning; to run a scan use code-dead-code."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(npm install *), Bash(uv add *), Bash(npx knip *), Bash(npm run knip *), Bash(vulture *), Bash(uv run vulture *), Bash(uv run deadcode *), Bash(cargo machete *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--tool <knip|vulture|deadcode|machete>]"
@@ -17,7 +17,7 @@ Check and configure dead code detection tools.
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Setting up dead code detection for a new project | Running a dead code scan and reporting findings (`/code:dead-code`) |
+| Setting up dead code detection for a new project | Finding and reporting dead code in this repo now, with whatever tool is there (`code-quality-plugin:code-dead-code`) |
 | Auditing whether Knip, Vulture, or cargo-machete is configured correctly | Manually removing specific unused exports or imports |
 | Migrating between dead code detection tools | Debugging why a specific file is flagged as unused |
 | Adding dead code checks to CI/CD pipelines | Reviewing dead code findings one by one |
@@ -28,7 +28,7 @@ Check and configure dead code detection tools.
 - Project root: !`pwd`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' \)`
 - Knip config: !`find . -maxdepth 1 \( -name 'knip.json' -o -name 'knip.config.*' \)`
-- Vulture config: !`find . -maxdepth 1 \( -name '.vulture' -o -name 'vulture.ini' \)`
+- Python tool config: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -E '^\[tool\.(vulture|deadcode)' {} +`
 - Pre-commit: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 
@@ -57,8 +57,8 @@ Check for language and tool indicators:
 |-----------|----------|------|
 | `knip.json` or `knip.config.*` | JavaScript/TypeScript | Knip |
 | `package.json` with knip | JavaScript/TypeScript | Knip |
-| `pyproject.toml` [tool.vulture] | Python | Vulture |
-| `.vulture` or `vulture.ini` | Python | Vulture |
+| `pyproject.toml` `[tool.vulture]` | Python | Vulture (it reads no other config file) |
+| `pyproject.toml` `[tool.deadcode]` | Python | deadcode |
 | `Cargo.toml` | Rust | cargo-machete |
 
 Use WebSearch or WebFetch to verify latest versions before configuring.
@@ -70,21 +70,21 @@ For the detected tool, check configuration completeness:
 **Knip:**
 - [ ] Config file exists (`knip.json` or `knip.config.*`)
 - [ ] Entry points configured
-- [ ] Ignore patterns set
-- [ ] Plugin configurations
+- [ ] No configuration hints in the output (Knip lists redundant and unused patterns)
+- [ ] `ignore` not used to hide findings; tests stay in the project files
 - [ ] Workspace support (monorepo)
 - [ ] CI integration
 
 **Vulture:**
 - [ ] Configuration file exists
-- [ ] Minimum confidence set
+- [ ] `min_confidence` at 60 (unused functions, classes and methods are always 60%)
 - [ ] Paths configured
 - [ ] Ignore patterns
 - [ ] Allowlist file (if needed)
 
 **cargo-machete:**
 - [ ] Installed as cargo subcommand
-- [ ] Workspace configuration
+- [ ] False positives listed in `[package.metadata.cargo-machete]`
 - [ ] CI integration
 
 ### Step 3: Generate compliance report
@@ -96,12 +96,12 @@ Dead Code Detection Compliance Report
 ======================================
 Project: [name]
 Language: [TypeScript | Python | Rust]
-Tool: [Knip 5.x | Vulture 2.x | cargo-machete 0.6.x]
+Tool: [Knip 6.x | Vulture 2.x | deadcode 2.x | cargo-machete 0.9.x]
 
 Configuration:
   Config file             knip.json                  [EXISTS | MISSING]
   Entry points            configured                 [CONFIGURED | AUTO-DETECTED]
-  Ignore patterns         node_modules, dist         [CONFIGURED | INCOMPLETE]
+  Configuration hints     none                       [CLEAN | N HINTS]
   Plugin support          enabled                    [ENABLED | N/A]
 
 Detection Scope:
@@ -127,9 +127,9 @@ If `--check-only`, stop here.
 Apply configuration based on detected language. Use templates from [REFERENCE.md](REFERENCE.md):
 
 1. **Install tool** (e.g., `bun add --dev knip`, `uv add --group dev vulture`)
-2. **Create config file** with entry points, exclusions, and plugins
+2. **Run it once without a config file**, then configure only what it gets wrong
 3. **Add scripts** to package.json or create run commands
-4. **Add CI workflow step** (warning mode, not blocking)
+4. **Add CI workflow step**, non-blocking until the existing findings are cleared
 
 ### Step 5: Update standards tracking
 
@@ -159,7 +159,7 @@ For detailed configuration templates and usage examples, see [REFERENCE.md](REFE
 | Quick compliance check | `/configure:dead-code --check-only` |
 | Auto-fix all issues | `/configure:dead-code --fix` |
 | Run Knip scan (JS/TS) | `npx knip --reporter compact` |
-| Run Vulture scan (Python) | `vulture . --min-confidence 80` |
+| Run Vulture scan (Python) | `uv run vulture src` |
 | Run cargo-machete (Rust) | `cargo machete` |
 | CI mode (JSON output) | `npx knip --reporter json` |
 
@@ -189,7 +189,7 @@ For detailed configuration templates and usage examples, see [REFERENCE.md](REFE
 - **No language detected**: Cannot determine appropriate tool, error
 - **Tool installation fails**: Report error, suggest manual installation
 - **Configuration conflicts**: Warn about multiple tools, suggest consolidation
-- **High number of findings**: Suggest starting with allowlist
+- **High number of findings**: Check the entry points first; missing ones mark whole trees as unused
 
 ## See Also
 

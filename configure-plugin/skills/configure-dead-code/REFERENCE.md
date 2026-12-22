@@ -14,67 +14,35 @@ bun add --dev knip
 
 ### `knip.json` Template
 
+Knip finds entry points from `package.json` and from the config files of the tools
+it knows (Vitest, Vite, Next.js, ESLint, …), and skips what `.gitignore` lists.
+Run `npx knip` without a config first. List only what it could not find:
+
 ```json
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": [
-    "src/index.ts",
-    "src/cli.ts",
-    "src/server.ts"
-  ],
-  "project": [
-    "src/**/*.ts",
-    "src/**/*.tsx"
-  ],
-  "ignore": [
-    "src/**/*.test.ts",
-    "src/**/*.spec.ts",
-    "dist/**",
-    "coverage/**"
-  ],
-  "ignoreDependencies": [
-    "@types/*"
-  ],
-  "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": [
-    "tsc",
-    "tsx"
-  ],
-  "workspaces": {
-    ".": {
-      "entry": "src/index.ts",
-      "project": "src/**/*.ts"
-    }
-  }
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/cli.ts", "scripts/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
 }
 ```
 
-### `knip.config.ts` Template (TypeScript)
+- Do not put tests in `ignore`: `ignore` hides findings in a file, it does not
+  exclude the file from the analysis. For code that only tests use, run `--production`.
+- `ignoreDependencies` and `ignoreBinaries` are for confirmed false positives, by name.
+- A monorepo sets `entry` and `project` per workspace, under `workspaces`.
+- `ignoreExportsUsedInFile: true` drops exports that are also used in their own file.
+
+Knip prints configuration hints for redundant or unused patterns. Remove those lines.
+
+The same in TypeScript, as `knip.config.ts`:
 
 ```typescript
 import type { KnipConfig } from 'knip';
 
-const config: KnipConfig = {
-  entry: [
-    'src/index.ts',
-    'src/cli.ts',
-  ],
-  project: [
-    'src/**/*.ts',
-    'src/**/*.tsx',
-  ],
-  ignore: [
-    'src/**/*.test.ts',
-    'dist/**',
-    'coverage/**',
-  ],
-  ignoreDependencies: [
-    '@types/*',
-  ],
-  ignoreExportsUsedInFile: true,
-};
-
-export default config;
+export default {
+  entry: ['src/cli.ts', 'scripts/*.ts'],
+  project: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
+} satisfies KnipConfig;
 ```
 
 ### Package.json Scripts
@@ -97,7 +65,7 @@ export default config;
 # Find all unused code
 npm run knip
 
-# Production mode (ignore devDependencies)
+# Production mode: leaves out tests and devDependencies
 npm run knip:production
 
 # Find unused dependencies only
@@ -106,23 +74,11 @@ npm run knip:dependencies
 # Find unused exports only
 npm run knip:exports
 
-# Fix automatically (remove unused dependencies)
-knip --fix
-```
+# Remove unused exports and dependencies (edits source files and package.json)
+npx knip --fix
 
-### Knip Ignores
-
-```json
-{
-  "ignoreDependencies": [
-    "@types/*"
-  ],
-  "ignoreExportsUsedInFile": true,
-  "ignoreMembers": [
-    "then",
-    "catch"
-  ]
-}
+# Also delete unused files
+npx knip --fix --allow-remove-files
 ```
 
 ## Vulture Configuration (Python)
@@ -137,57 +93,42 @@ uv add --group dev vulture
 
 ```toml
 [tool.vulture]
-min_confidence = 80
-paths = ["src", "tests"]
-exclude = [
-    "*/migrations/*",
-    "*/tests/fixtures/*",
-]
+paths = ["src", "vulture_allowlist.py"]
+min_confidence = 60
+exclude = ["*/migrations/*"]
 ignore_decorators = ["@app.route", "@celery.task"]
-ignore_names = ["setUp", "tearDown", "setUpClass", "tearDownClass"]
-make_whitelist = true
+ignore_names = ["setUp", "tearDown", "visit_*"]
 ```
 
-### Allowlist File (`vulture-allowlist.py`)
+Unused functions, classes, methods and variables are always reported at 60%, so
+`min_confidence = 80` leaves only imports, arguments and unreachable code. Do not
+set `make_whitelist` here: every run would print a whitelist in place of the report.
+
+### Allowlist File (`vulture_allowlist.py`)
+
+Vulture counts a name as used when the file **mentions** it. Defining the name
+there does not help; the definition is reported too.
 
 ```python
-"""
-Vulture allowlist for intentionally unused code.
-
-This file is referenced by Vulture to ignore known false positives.
-"""
-
-# Intentionally unused for future use
-future_feature
-placeholder_function
-
-# Framework-required but appears unused
-class Meta:
-    pass
-
-# Framework hooks
-def setUp(self): pass
-def tearDown(self): pass
-
-# Exported for library users
+# Library API, used by callers outside this repository
 public_api_function
+_.on_disconnect  # a method: called by the framework
 ```
 
 ### Vulture Usage
 
 ```bash
-# Basic scan
-uv run vulture src/ --min-confidence 80
+# Scan the configured paths
+uv run vulture
 
-# Generate allowlist
-uv run vulture src/ --make-whitelist > vulture-allowlist.py
+# Generate an allowlist, then delete every line that is really dead code
+uv run vulture src/ --make-whitelist > vulture_allowlist.py
 
-# With allowlist
-uv run vulture src/ vulture-allowlist.py
-
-# Sorted by confidence
+# Largest findings first
 uv run vulture src/ --sort-by-size
 ```
+
+Exit code 3 means that dead code was found.
 
 ## deadcode Configuration (Python Alternative)
 
@@ -226,36 +167,29 @@ uv run deadcode src/
 cargo install cargo-machete --locked
 ```
 
-### `.cargo-machete.toml` Template
+### False Positives (`Cargo.toml`)
+
+The only configuration is package metadata; there is no `.cargo-machete.toml`.
 
 ```toml
-[workspace]
-exclude = ["example-package"]
-ignore = ["tokio"]  # Used in proc macros
-```
-
-### Workspace Configuration (`Cargo.toml`)
-
-```toml
-[workspace.metadata.cargo-machete]
-ignored = [
-    "serde",        # Used in derive macros
-    "tokio",        # Used in proc macros
-    "anyhow",       # Used via ? operator
-]
+[package.metadata.cargo-machete]   # [workspace.metadata.cargo-machete] in the workspace root
+ignored = ["prost"]                # used only in code that build.rs generates
 ```
 
 ### cargo-machete Usage
 
 ```bash
-# Find unused dependencies
+# Find unused dependencies, in all crates below the current directory
 cargo machete
+
+# Fewer false positives (runs cargo metadata, may update Cargo.lock)
+cargo machete --with-metadata
 
 # Fix automatically
 cargo machete --fix
 
-# Check specific package
-cargo machete --package my-crate
+# One crate: give its directory
+cargo machete crates/my-crate
 ```
 
 ## CI/CD Integration
@@ -272,6 +206,7 @@ cargo machete --package my-crate
 
 - name: Run Knip (production mode)
   run: npm run knip:production
+  continue-on-error: true
 ```
 
 ### GitHub Actions - Vulture
@@ -281,7 +216,7 @@ cargo machete --package my-crate
   run: uv sync --group dev
 
 - name: Run Vulture
-  run: uv run vulture src/ --min-confidence 80
+  run: uv run vulture
   continue-on-error: true  # Don't fail CI, just warn
 ```
 
@@ -289,7 +224,7 @@ cargo machete --package my-crate
 
 ```yaml
 - name: Install cargo-machete
-  run: cargo install cargo-machete --locked
+  uses: taiki-e/install-action@cargo-machete
 
 - name: Check for unused dependencies
   run: cargo machete
@@ -307,7 +242,7 @@ repos:
       - id: knip
         name: knip
         entry: npx knip
-        language: node
+        language: system # use the project's node_modules
         pass_filenames: false
         always_run: true
         stages: [manual]  # Only run manually, not on every commit
@@ -321,7 +256,7 @@ repos:
     hooks:
       - id: vulture
         name: vulture
-        entry: uv run vulture src/ --min-confidence 80
+        entry: uv run vulture
         language: system
         types: [python]
         pass_filenames: false
