@@ -8,7 +8,7 @@
 # Files in the CONSUMER project that the skill tells the reader to write or
 # that a generated repo contains:
 component-patterns-plugin/skills/components-version-badge/SKILL.md	scripts/parse-changelog.mjs
-configure-plugin/skills/configure-cache-busting/REFERENCE.md	scripts/verify-cache-busting.js
+configure-plugin/skills/configure-cache-busting/REFERENCE.md	scripts/verify-cache-busting.mjs
 configure-plugin/skills/configure-security/REFERENCE.md	scripts/audit-dependencies.sh
 foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	templates/app.hbs
 foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	templates/app.hbs
