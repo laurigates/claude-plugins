@@ -200,8 +200,8 @@ describe('User API', () => {
 
   test('updates user', async () => {
     const user = await createUser({ name: 'John' })
-    await updateUser(user.id, { name: 'Jane' })
-    expect(user.name).toBe('Jane')
+    const updated = await updateUser(user.id, { name: 'Jane' })
+    expect(updated.name).toBe('Jane')
   })
 })
 
@@ -348,12 +348,10 @@ export default defineConfig({
         branches: 80,
         statements: 80,
       },
-      exclude: [
-        'node_modules/',
-        '**/*.config.ts',
-        '**/*.d.ts',
-        '**/types/**',
-      ],
+      // Without `include` a file that no test imports is missing from the
+      // report, so the thresholds pass over it
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/types/**'],
     },
   },
 })
@@ -523,11 +521,15 @@ test('animation completes', async () => {
   vi.useFakeTimers()
 
   triggerAnimation()
-  vi.advanceTimersByTime(500)
+  await vi.advanceTimersByTimeAsync(500)
 
   expect(isAnimationComplete()).toBe(true)
+})
 
-  vi.restoreAllMocks()
+// In a hook, so that it also runs when the test fails.
+// vi.restoreAllMocks() does not restore the timers
+afterEach(() => {
+  vi.useRealTimers()
 })
 ```
 
@@ -583,20 +585,20 @@ test('feature works correctly', () => {
 ### TypeScript/JavaScript
 
 ```bash
-# Run tests with coverage
-vitest --coverage
+# Run tests with coverage (plain `vitest` stays in watch mode in a terminal)
+npx vitest run --coverage
 
 # Find slow tests
-vitest --reporter=verbose
+npx vitest run --reporter=verbose
 
 # Watch mode for TDD
-vitest --watch
+npx vitest --watch
 
 # UI mode for debugging
-vitest --ui
+npx vitest --ui
 
 # Generate coverage report
-vitest --coverage --coverage.reporter=html
+npx vitest run --coverage --coverage.reporter=html
 ```
 
 ### Python
@@ -622,13 +624,13 @@ uv run pytest --cov --cov-report=html
 
 ```bash
 # Vitest: Show slow tests
-vitest --reporter=verbose
+npx vitest run --reporter=verbose
 
 # pytest: Show slowest tests
 uv run pytest --durations=10
 
-# pytest: Profile test execution
-uv run pytest --profile
+# pytest: Profile test execution (needs the pytest-profiling plugin)
+uv run --with pytest-profiling pytest --profile
 
 # Playwright: Trace for performance
 npx playwright test --trace on
