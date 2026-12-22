@@ -6,7 +6,7 @@ argument-hint: "diff|PR|files to verify; optional --criteria <file> of acceptanc
 allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(git merge-base *), Bash(git worktree *), Bash(git rev-parse *), Bash(gh pr view *), Bash(npm *), Bash(npx *), Bash(uv run *), Bash(pytest *), Bash(cargo *), Bash(go test *), TodoWrite
 model: opus
 created: 2026-06-22
-modified: 2026-10-07
+modified: 2026-12-22
 compatibility: claude-code
 reviewed: 2026-09-02
 ---
@@ -76,7 +76,7 @@ a scratch file (this is the **execution evidence** the verifier grades against):
 
 | Stack | Suite | Typecheck | Lint |
 |---|---|---|---|
-| Node/TS | `npm test` (or `npx vitest run`) | `npx tsc --noEmit` | `npx biome check` |
+| Node/TS | `npm test` (or `npx vitest run`) | `npx tsc --noEmit` | `npx @biomejs/biome check` |
 | Python | `uv run pytest -q` | `uv run ty check` | `uv run ruff check` |
 | Rust | `cargo test` | `cargo check` | `cargo clippy` |
 | Go | `go test ./...` | `go vet ./...` | — |
