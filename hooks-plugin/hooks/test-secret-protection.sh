@@ -780,7 +780,7 @@ assert_message_framing \
     "env"
 
 # ── every block message carries its own guidance (#2727) ─────────────────────
-# All eight messages open with `BLOCKED:`, so scripts/check-hook-message-pins.sh
+# All nine messages open with `BLOCKED:`, so scripts/check-hook-message-pins.sh
 # cannot tell them apart by headline tag. Each is pinned by a token only that
 # message carries; the `hook-message-pin:` lines declare those tokens to the
 # guard, which fails when a token matches no message, matches two, or is
@@ -862,6 +862,19 @@ assert_stderr_contains_json \
     "Read of ~/.api_tokens names the credential-file class (#2900)" \
     "Access to credential file" \
     "$(read_json "/home/u/${tok_token}")"
+
+# The separator scan (awk) decides what a secret-print span covers, so a failed
+# scan blocks rather than judging an empty view (#3949).
+AWK_STUB=$(mktemp -d) || { echo 'mktemp failed' >&2; exit 1; }
+[ -n "$AWK_STUB" ] && [ -d "$AWK_STUB" ] || { echo 'bad sandbox dir' >&2; exit 1; }
+printf '#!/bin/sh\nexit 1\n' > "$AWK_STUB/awk"
+chmod +x "$AWK_STUB/awk"
+# hook-message-pin: Could not scan this command for secret environment variables
+PATH="$AWK_STUB:$PATH" assert_stderr_contains_json \
+    "a failed separator scan blocks and says so (#3949)" \
+    "Could not scan this command for secret environment variables" \
+    "$(bash_json "echo \"\$API_TOKEN\"")"
+rm -rf "$AWK_STUB"
 
 # ── Parsed exemption: a quoted mention is not a read (issue #2737) ───────────
 # The reader-verb, secret-variable and env-dump patterns match the raw command
@@ -1109,6 +1122,69 @@ else
     # (e.g. `watch 'zcat …'`), reported so a shrinking floor is visible.
     printf "  INFO: %d of %d generated spellings block under this hook\n" \
         "$(( ${#SPELLINGS[@]} - missed ))" "${#SPELLINGS[@]}"
+fi
+
+# ── a re-check that dies keeps the block (issue #3949) ───────────────────────
+# The parsed exemption lifts a block on empty output. When the `$(...)` child
+# that produces that output is killed, the output is empty too, and the hook let
+# the secret read through. Homebrew bash with no locale set did this at random
+# (a segfault on the `local LC_ALL=C` restore); a grep stub that kills its
+# parent does it every time, on any platform.
+echo ""
+echo "a crashed exemption re-check fails closed (#3949):"
+if have_parser; then
+CRASH_BIN=$(mktemp -d) || { echo 'mktemp failed' >&2; exit 1; }
+[ -n "$CRASH_BIN" ] && [ -d "$CRASH_BIN" ] || { echo 'bad sandbox dir' >&2; exit 1; }
+REAL_GREP=$(type -P grep)
+cat > "$CRASH_BIN/grep" <<EOF
+#!/bin/sh
+case "\$2" in
+  "^("*) [ "\$1" = "-oE" ] && { : > "$CRASH_BIN/hit"; kill -SEGV "\$PPID"; exit 1; } ;;
+esac
+exec "$REAL_GREP" "\$@"
+EOF
+chmod +x "$CRASH_BIN/grep"
+assert_crash_blocks() {
+    local desc="$1" cmd="$2" json exit_code=0
+    rm -f "$CRASH_BIN/hit"
+    json=$(jq -nc --arg cmd "$cmd" '{tool_name:"Bash",tool_input:{command:$cmd}}')
+    printf '%s' "$json" | PATH="$CRASH_BIN:$PATH" bash "$HOOK" >/dev/null 2>&1 || exit_code=$?
+    if [ ! -e "$CRASH_BIN/hit" ]; then
+        printf "  FAIL: %s (vacuous: the stub never fired)\n" "$desc"; FAIL=$((FAIL + 1))
+    elif [ "$exit_code" -eq 2 ]; then
+        printf "  PASS: %s\n" "$desc"; PASS=$((PASS + 1))
+    else
+        printf "  FAIL: %s (expected exit 2, got %d)\n" "$desc" "$exit_code"; FAIL=$((FAIL + 1))
+    fi
+}
+assert_crash_blocks "reader verb: cat .env" 'cat .env'
+assert_crash_blocks "filter verb: sed on .api_tokens" 'sed -n 1p ~/.api_tokens'
+# shellcheck disable=SC2016  # the variable is the command's, not this test's
+assert_crash_blocks "secret variable: echo \$API_TOKEN" 'echo $API_TOKEN'
+assert_crash_blocks "environment dump: printenv" 'printenv'
+rm -rf "$CRASH_BIN"
+else
+    printf "  SKIP: forced-crash rows (ast-grep not installed)\n"
+fi
+
+# The random form: no locale in the environment, as in a desktop-app session.
+no_locale_allowed=0
+no_locale_json=$(jq -nc '{tool_name:"Bash",tool_input:{command:"cat .env"}}')
+for _ in $(seq 1 40); do
+    rc=0
+    printf '%s' "$no_locale_json" | env -u LANG -u LC_ALL -u LC_CTYPE bash "$HOOK" >/dev/null 2>&1 || rc=$?
+    [ "$rc" -eq 2 ] || no_locale_allowed=$((no_locale_allowed + 1))
+done
+if [ "$no_locale_allowed" -eq 0 ]; then
+    printf "  PASS: cat .env blocks 40 of 40 times with no locale set\n"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: cat .env was allowed %d of 40 times with no locale set\n" "$no_locale_allowed"; FAIL=$((FAIL + 1))
+fi
+# Only macOS can crash there, so pin the construct that triggers it as well.
+if command grep -nE '^[[:space:]]*(local|declare|typeset)[^#]*LC_' "$HOOK"; then
+    printf "  FAIL: a function-scoped locale in the hook can crash its \$(...) child on macOS\n"; FAIL=$((FAIL + 1))
+else
+    printf "  PASS: the hook scopes no locale to a function\n"; PASS=$((PASS + 1))
 fi
 
 # ── Summary ──────────────────────────────────────────────────────────────────

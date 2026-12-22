@@ -12,6 +12,15 @@
 
 set -euo pipefail
 
+# One locale for the whole hook, set once in the main shell. The parsed
+# exemption below does byte arithmetic, so it needs C. Do NOT scope it with
+# `local LC_ALL=C` in a function: when such a function returns inside a
+# `$(...)` child, bash restores the locale there, and with no LANG/LC_* set
+# Homebrew bash's libintl then calls CoreFoundation in the forked child, which
+# can segfault. The dead child's empty output read as "every match is exempt",
+# so the hook let secret reads through at random (issue #3949).
+export LC_ALL=C
+
 # Toggle off
 [ "${CLAUDE_HOOKS_DISABLE_SECRET_PROTECTION:-}" = "1" ] && exit 0
 
@@ -82,7 +91,7 @@ block() {
 # message) — the exemption trusts `git commit` and `gh` to send their text, not
 # run it. CLAUDE_HOOKS_SECRET_PROTECTION_NO_ASTGREP=1
 # forces that path (tests). Offsets are bytes (ast-grep reports byte offsets),
-# so the offset arithmetic runs under LC_ALL=C.
+# so the offset arithmetic needs LC_ALL=C (set at the top).
 #
 # Three more conditions keep an occurrence from being exempt (review of #2737):
 #
@@ -257,7 +266,7 @@ sp_build() {
 # outside them: the local shell expands that reference, so no part of the
 # command gets the remote exemption.
 sp_remote_guard() {
-  local LC_ALL=C masked=$SP_VIEW r s e pad
+  local masked=$SP_VIEW r s e pad rc=0
   [ "$SP_REMOTE" = " " ] && return 0
   for r in $SP_REMOTE; do
     s=${r%%:*}
@@ -265,7 +274,9 @@ sp_remote_guard() {
     printf -v pad '%*s' "$((e - s))" ''
     masked="${masked:0:s}${pad}${masked:e}"
   done
-  if grep -Eq "$SP_SECRETVAR" <<<"$masked"; then SP_REMOTE=" "; fi
+  # Only a clean "no match" (1) keeps the exemption; a failed grep drops it.
+  grep -Eq "$SP_SECRETVAR" <<<"$masked" || rc=$?
+  [ "$rc" -eq 1 ] || SP_REMOTE=" "
   return 0
 }
 
@@ -295,9 +306,13 @@ sp_offset_exempt() {
 # `(^VERB|[^…]VERB)` boundary alternation, so the anchor sits one byte before
 # the verb (on the boundary character) unless the verb starts a line; 2 when $2
 # is a whole-line pattern anchored at the start of the verb's line.
+#
+# Empty output lifts a block, so it counts only with exit status 0. Callers must
+# keep the block on any other status, which includes a child killed by a signal
+# (#3949): capture with `out=$(…) || <keep the block>`, never `[ -n "$(…)" ]` or
+# `<<<"$(…)"`, which drop the status.
 sp_executed_matches() {
-  local LC_ALL=C
-  local verbs=$1 re=$2 bounded=$3 rest=$SP_VIEW base=0 pre v s line
+  local verbs=$1 re=$2 bounded=$3 rest=$SP_VIEW base=0 pre v s line hit rc
   while [[ $rest =~ $verbs ]]; do
     pre=${rest%%"${BASH_REMATCH[0]}"*}
     v=$((base + ${#pre}))
@@ -314,17 +329,24 @@ sp_executed_matches() {
     fi
     line=${SP_VIEW:s}
     line=${line%%$'\n'*}
-    printf '%s\n' "$line" | grep -oE "^(${re})" | head -1 || true
+    rc=0
+    hit=$(grep -oE "^(${re})" <<<"$line") || rc=$?
+    [ "$rc" -le 1 ] || return "$rc"
+    [ -z "$hit" ] || printf '%s\n' "${hit%%$'\n'*}"
   done
+  return 0
 }
 
 # A regex has decided to block. Exit 0 to keep the block (parser floor, or an
-# executed occurrence); exit 1 when every occurrence is exempt text.
+# executed occurrence, or a re-check that did not finish); exit 1 when every
+# occurrence is exempt text.
 # $1 = verb alternation, $2 = the same regex, $3 = bounded flag (above).
 sp_confirm() {
+  local found
   [ -n "$SP_STATE" ] || sp_build
   [ "$SP_STATE" = "ready" ] || return 0
-  [ -n "$(sp_executed_matches "$1" "$2" "$3")" ]
+  found=$(sp_executed_matches "$1" "$2" "$3") || return 0
+  [ -n "$found" ]
 }
 
 # Rewrite SP_VIEW with every `;`, `|` and `&` that sits inside a double-quoted
@@ -333,7 +355,7 @@ sp_confirm() {
 # single quotes, double quotes, backslash escapes and `#` comments; the output
 # has the same bytes everywhere else, so offsets into it match COMMAND.
 sp_mask_dq_separators() {
-  local LC_ALL=C masked
+  local masked
   masked=$(printf '%s' "$SP_VIEW" | awk '
     BEGIN { st = 0 }
     {
@@ -354,8 +376,9 @@ sp_mask_dq_separators() {
         printf "%s", c
       }
       printf "\n"
-    }'
-    printf x)
+    }' || exit 1
+    printf x) || block "BLOCKED: Could not scan this command for secret environment variables.
+${OVERRIDE_NOTE}"
   masked=${masked%x}
   # awk ends the last line with a newline; drop it when SP_VIEW had none.
   case "$SP_VIEW" in *$'\n') ;; *) masked=${masked%$'\n'} ;; esac
@@ -576,12 +599,17 @@ ${OVERRIDE_NOTE}"
   # shellcheck disable=SC2016  # `$` and the backtick are regex literals
   sp_redir_re='[0-9&]?>>?[|]?[[:space:]]*([^[:space:]|;&<>$`(]|\$[^[:space:]|;&<>`(])+'
   match_is_secret() {
-    local env_tokens non_template m
-    m=$(printf '%s\n' "$2" | sed -E "s/<>/< /g; s/${sp_redir_re}//g")
-    grep -Eq "$1" <<<"$m" || return 1
+    local env_tokens non_template m rc=0
+    # A failed filter keeps the block: its empty output would read as "no
+    # secret here" (#3949).
+    m=$(printf '%s\n' "$2" | sed -E "s/<>/< /g; s/${sp_redir_re}//g") || return 0
+    grep -Eq "$1" <<<"$m" || rc=$?
+    case $rc in 0) ;; 1) return 1 ;; *) return 0 ;; esac
     if [ "$1" = '\.env\b' ]; then
       env_tokens=$(echo "$m" | grep -oE "${1}${sp_env_tok_class}" | sed 's/\.*$//' || true)
-      non_template=$(echo "$env_tokens" | grep -vE '\.(example|sample|template)$' || true)
+      rc=0
+      non_template=$(grep -vE '\.(example|sample|template)$' <<<"$env_tokens") || rc=$?
+      [ "$rc" -le 1 ] || return 0
       [ -n "$env_tokens" ] && [ -z "$non_template" ] && return 1
     fi
     return 0
@@ -618,6 +646,14 @@ ${OVERRIDE_NOTE}"
       [ -n "$SP_STATE" ] || sp_build
       if [ "$SP_STATE" = "ready" ]; then
         executed=""
+        if ! candidates=$(
+          sp_executed_matches "$reader_verbs" "$reader_re" 1 &&
+            sp_executed_matches "$filter_verbs" "$filter_re" 1
+        ); then
+          # The re-check did not finish, so nothing is known to be exempt.
+          candidates=""
+          executed=$match
+        fi
         while IFS= read -r m; do
           [ -n "$m" ] || continue
           m="${m#[!A-Za-z]}"
@@ -625,10 +661,7 @@ ${OVERRIDE_NOTE}"
             executed=$m
             break
           fi
-        done <<<"$(
-          sp_executed_matches "$reader_verbs" "$reader_re" 1
-          sp_executed_matches "$filter_verbs" "$filter_re" 1
-        )"
+        done <<<"$candidates"
         [ -n "$executed" ] || break
         match=$executed
       fi
