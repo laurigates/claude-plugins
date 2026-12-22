@@ -27,7 +27,7 @@ declare -a FIX_COMMANDS=()
 declare -a CHECK_COMMANDS=()
 
 # JavaScript/TypeScript: Biome
-if [ -f "biome.json" ] || [ -f "biome.jsonc" ]; then
+if [ -f "biome.json" ] || [ -f "biome.jsonc" ] || [ -f ".biome.json" ] || [ -f ".biome.jsonc" ]; then
   DETECTED_LINTERS+=("biome")
   FIX_COMMANDS+=("npx @biomejs/biome check --write .")
   CHECK_COMMANDS+=("npx @biomejs/biome check --reporter=github --max-diagnostics=20 .")
