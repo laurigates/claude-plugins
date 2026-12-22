@@ -96,3 +96,9 @@ ruff-tch-prefix	\bruff\b	^ *\"TCH\"	ruff renamed the flake8-type-checking prefix
 pact-python-2x-api	\bpact\b	from pact import .*\b(Consumer|Like|Term)\b	pact-python 3 removed Consumer/Like/Term: from pact import Pact, match (pact-python 4.3.0)
 oasdiff-npm-placeholder	\boasdiff\b	(bunx|npx)( -y)? oasdiff\b	The npm package oasdiff is a placeholder; use @oasdiff/oasdiff
 swagger-cli-abandoned	openapi|swagger	@apidevtools/swagger-cli	Deprecated on npm by its authors in favour of @redocly/cli (lint, bundle)
+cargo-machete-config-file	cargo[- ]machete	^#+ `?\.cargo-machete\.toml	cargo-machete has no config file; use [package.metadata.cargo-machete] ignored in Cargo.toml
+vulture-config-files	\bvulture\b	name '(\.vulture|vulture\.ini)'|^make_whitelist = true	Vulture reads only [tool.vulture] in pyproject.toml, and make_whitelist there replaces every report (vulture 2.16)
+rustdoc-warn-as-gate	missing_docs	cargo clippy -- -W missing_docs	-W never fails the run; use -D missing_docs
+vscode-crates-extension	vscode|VS Code	serayuzgur\.crates|ms-azuretools\.vscode-docker	Superseded: fill-labs.dependi and ms-azuretools.vscode-containers
+make-p-runs-default	\bmake\b	`make -p \\?\|	make -p runs the default target; use make -np
+cargo-watch-archived	\bcargo\b	^ *cargo watch -x	cargo-watch is archived; use bacon
