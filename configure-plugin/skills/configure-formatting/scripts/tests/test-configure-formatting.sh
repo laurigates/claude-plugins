@@ -28,6 +28,15 @@ grep -q "^BIOME=true$" <<<"$out1" || fail "expected BIOME=true:\n$out1"
 grep -q "^RECOMMENDATION=configured$" <<<"$out1" || fail "expected RECOMMENDATION=configured:\n$out1"
 grep -q "^STATUS=OK$" <<<"$out1" || fail "expected STATUS=OK with biome configured:\n$out1"
 pass "biome.json detected and recommends configured"
+
+# Biome reads three more config names; missing one recommends a second config.
+for name in biome.jsonc .biome.json .biome.jsonc; do
+  rm -f "${biome_proj}"/biome.json* "${biome_proj}"/.biome.json*
+  printf '{}' > "${biome_proj}/${name}"
+  out1="$(bash "$check_script" --home-dir "$HOME" --project-dir "$biome_proj")"
+  grep -q "^BIOME=true$" <<<"$out1" || fail "expected BIOME=true for ${name}:\n$out1"
+done
+pass "biome.jsonc, .biome.json and .biome.jsonc detected"
 rm -rf "$biome_proj"
 
 # -----------------------------------------------------------------------------

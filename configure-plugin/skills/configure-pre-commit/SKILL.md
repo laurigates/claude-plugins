@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
+modified: 2026-12-22
 reviewed: 2026-11-25
 description: "Set up .pre-commit-config.yaml: hooks for the project type at current revs. Use when installing pre-commit in a repo, auditing stale hook revs, or migrating to pre-commit."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(pre-commit install *), Bash(pre-commit autoupdate *), Bash(pre-commit validate-config *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -77,7 +77,7 @@ Compare existing configuration against the project standards in [REFERENCE.md](R
 - `default_install_hook_types` listing `pre-commit` and `commit-msg`, plus `default_stages: [pre-commit]` whenever `commit-msg` is installed. Flag a missing `default_stages` as WARN: without it every unstaged file hook runs at both installed stages, so each commit runs the hook list twice
 
 **Frontend-specific:**
-- `biome` (pre-commit) v0.4.0+
+- `biome` (pre-commit) v2.0.0+, `rev` equal to the version in `package.json` and no `additional_dependencies`; or a local hook that runs the `package.json` version
 - `helmlint` (if helm/ directory exists)
 
 **Infrastructure-specific:**

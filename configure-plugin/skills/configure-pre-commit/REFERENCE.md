@@ -14,7 +14,7 @@ Standard pre-commit configuration for repository compliance.
 |------|---------|---------|
 | pre-commit-hooks | v6.0.0 | Core hooks (trailing-whitespace, check-yaml, etc.) |
 | conventional-pre-commit | v4.4.0 | Conventional commit message validation |
-| biome | v2.4.16 | Code formatting and linting (JS, TS, JSON) |
+| biome | v2.6.11 | Code formatting and linting (JS, TS, JSON) |
 | gruntwork pre-commit | v0.1.30 | helmlint, tflint (infrastructure only) |
 | actionlint | v1.7.12 | GitHub Actions validation (infrastructure only) |
 | helm-docs | v1.14.2 | Helm documentation (infrastructure only) |
@@ -56,8 +56,7 @@ repos:
   - repo: https://github.com/biomejs/pre-commit
     rev: v2.6.11
     hooks:
-      - id: biome-check
-        additional_dependencies: ["@biomejs/biome@2.4.16"]
+      - id: biome-check # the tag installs the Biome of the same number
 
   # Optional: If project has Helm charts
   - repo: https://github.com/gruntwork-io/pre-commit

@@ -137,7 +137,7 @@ brew install bun
   },
   "dependencies": {},
   "devDependencies": {
-    "@biomejs/biome": "^1.9.0",
+    "@biomejs/biome": "2.6.11",
     "@types/bun": "latest",
     "typescript": "^5.7.0"
   },

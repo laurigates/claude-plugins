@@ -119,7 +119,7 @@ done
 formatter="builtin"
 version=""
 cmd=()
-if [ -f biome.json ] || [ -f biome.jsonc ]; then
+if [ -f biome.json ] || [ -f biome.jsonc ] || [ -f .biome.json ] || [ -f .biome.jsonc ]; then
   formatter="biome"
   version="$(resolve_version @biomejs/biome)"
   runner=(bunx); command -v bunx >/dev/null 2>&1 || runner=(npx --yes)
