@@ -1,7 +1,7 @@
 ---
 created: 2025-02-01
-modified: 2026-05-09
-reviewed: 2025-02-01
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: ha-configuration
 description: Home Assistant YAML configuration management. Use when editing configuration.yaml, setting up integrations, configuring secrets, or troubleshooting HA configuration.
 user-invocable: false
@@ -51,10 +51,6 @@ homeassistant:
 # Core integrations
 default_config:
 
-# Text-to-speech
-tts:
-  - platform: google_translate
-
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
@@ -65,16 +61,10 @@ scene: !include scenes.yaml
 **secrets.yaml:**
 ```yaml
 # API keys
-openweathermap_api_key: "abc123def456"
-spotify_client_id: "your_client_id"
-spotify_client_secret: "your_client_secret"
+github_auth_header: "Bearer github_pat_xxx"
 
 # Database
 recorder_db_url: "postgresql://user:pass@localhost/hass"
-
-# MQTT
-mqtt_username: "homeassistant"
-mqtt_password: "secure_password"
 
 # Network
 latitude: 60.1699
@@ -83,13 +73,18 @@ longitude: 24.9384
 
 **Reference in configuration.yaml:**
 ```yaml
-weather:
-  - platform: openweathermap
-    api_key: !secret openweathermap_api_key
+homeassistant:
+  latitude: !secret latitude
+  longitude: !secret longitude
 
 recorder:
   db_url: !secret recorder_db_url
 ```
+
+Most integrations (weather, TTS, MQTT broker, Spotify) are set up under
+**Settings > Devices & services** and keep their credentials in `.storage/`, not in
+YAML. An old `- platform: <name>` entry for such an integration passes
+`check_config`, then logs an error at startup and creates no entity.
 
 ## Include Directives
 
@@ -105,77 +100,78 @@ recorder:
 
 ## Package Organization
 
-Packages allow modular configuration by domain:
+Packages allow modular configuration by domain. With `!include_dir_named packages/`
+the file name is the package name, so the file starts directly with domains. A
+wrapper key such as `climate_package:` fails with "Integration not found".
 
 **packages/climate.yaml:**
 ```yaml
-climate_package:
-  sensor:
-    - platform: template
-      sensors:
-        average_indoor_temp:
-          friendly_name: "Average Indoor Temperature"
-          unit_of_measurement: "°C"
-          value_template: >-
-            {{ (states('sensor.living_room_temp') | float +
-                states('sensor.bedroom_temp') | float) / 2 | round(1) }}
+template:
+  - sensor:
+      - name: "Average Indoor Temperature"
+        unique_id: average_indoor_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: >-
+          {{ ((states('sensor.living_room_temp') | float +
+               states('sensor.bedroom_temp') | float) / 2) | round(1) }}
+        availability: >-
+          {{ has_value('sensor.living_room_temp') and
+             has_value('sensor.bedroom_temp') }}
 
-  automation:
-    - alias: "Climate - AC Auto Off"
-      trigger:
-        - platform: numeric_state
-          entity_id: sensor.average_indoor_temp
-          below: 22
-      action:
-        - service: climate.turn_off
-          target:
-            entity_id: climate.living_room_ac
+automation:
+  - alias: "Climate - AC Auto Off"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.average_indoor_temperature
+        below: 22
+    actions:
+      - action: climate.turn_off
+        target:
+          entity_id: climate.living_room_ac
 
-  script:
-    climate_cool_down:
-      alias: "Cool Down House"
-      sequence:
-        - service: climate.set_temperature
-          target:
-            entity_id: climate.living_room_ac
-          data:
-            temperature: 20
-            hvac_mode: cool
+script:
+  climate_cool_down:
+    alias: "Cool Down House"
+    sequence:
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.living_room_ac
+        data:
+          temperature: 20
+          hvac_mode: cool
 ```
 
 **packages/presence.yaml:**
 ```yaml
-presence_package:
-  input_boolean:
-    guest_mode:
-      name: "Guest Mode"
-      icon: mdi:account-multiple
+input_boolean:
+  guest_mode:
+    name: "Guest Mode"
+    icon: mdi:account-multiple
 
-  binary_sensor:
-    - platform: template
-      sensors:
-        anyone_home:
-          friendly_name: "Anyone Home"
-          device_class: presence
-          value_template: >-
-            {{ is_state('person.user1', 'home') or
-               is_state('person.user2', 'home') or
-               is_state('input_boolean.guest_mode', 'on') }}
+template:
+  - binary_sensor:
+      - name: "Anyone Home"
+        unique_id: anyone_home
+        device_class: presence
+        state: >-
+          {{ is_state('person.user1', 'home') or
+             is_state('person.user2', 'home') or
+             is_state('input_boolean.guest_mode', 'on') }}
 ```
+
+The older form, `sensor:` or `binary_sensor:` with `platform: template`, has been
+removed. It also passes `check_config`; Home Assistant then raises a repair issue and
+creates no entities.
 
 ## Common Integration Patterns
 
 ### MQTT Configuration
 
 ```yaml
+# Broker, credentials and discovery are set in the UI; YAML holds entities only
 mqtt:
-  broker: !secret mqtt_broker
-  port: 1883
-  username: !secret mqtt_username
-  password: !secret mqtt_password
-  discovery: true
-  discovery_prefix: homeassistant
-
   sensor:
     - name: "Outdoor Temperature"
       state_topic: "sensors/outdoor/temperature"
@@ -194,7 +190,7 @@ sensor:
     value_template: "{{ value_json.stargazers_count }}"
     scan_interval: 3600
     headers:
-      Authorization: !secret github_token
+      Authorization: !secret github_auth_header  # the whole value, "Bearer ..."
 ```
 
 ### Template Sensors
@@ -206,15 +202,8 @@ template:
         unit_of_measurement: "°"
         state: "{{ state_attr('sun.sun', 'elevation') | round(1) }}"
 
-      - name: "Daylight Hours"
-        unit_of_measurement: "hours"
-        state: >-
-          {% set sunrise = as_timestamp(state_attr('sun.sun', 'next_rising')) %}
-          {% set sunset = as_timestamp(state_attr('sun.sun', 'next_setting')) %}
-          {{ ((sunset - sunrise) / 3600) | round(1) }}
-
   - binary_sensor:
-      - name: "Workday"
+      - name: "Weekday"  # for holidays, use the Workday integration
         state: "{{ now().weekday() < 5 }}"
 ```
 
@@ -267,22 +256,20 @@ docker exec homeassistant hass --script check_config
 
 # Home Assistant OS
 ha core check
-
-# Supervised
-hassio homeassistant check
-
-# Python venv
-hass --script check_config -c /path/to/config
 ```
+
+These are the two supported installation types. A pass means that the YAML matches
+the schemas it knows; check the log after a restart too.
 
 ### Common Validation Errors
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `found undefined alias` | Missing `!secret` value | Add to secrets.yaml |
-| `could not determine a constructor` | Invalid YAML syntax | Check indentation |
-| `duplicate key` | Same key defined twice | Remove duplicate |
-| `Platform not found` | Missing integration | Install via UI/HACS |
+| `Secret ... not defined` | Missing `!secret` value | Add to secrets.yaml |
+| `found undefined alias` | `*name` without a matching `&name` | Define the anchor in the same file |
+| `could not determine a constructor` | Unknown `!tag` | Check the directive's spelling |
+| `contains duplicate key` | Same key defined twice; the last one wins | Merge them |
+| `Integration '...' not found` | Missing custom integration, or a wrapper key in a package | Install via HACS, or remove the key |
 
 ## Recorder Configuration
 
@@ -295,7 +282,7 @@ recorder:
   exclude:
     domains:
       - automation
-      - updater
+      - update
     entity_globs:
       - sensor.weather_*
     entities:
@@ -308,6 +295,10 @@ recorder:
       - binary_sensor
       - switch
 ```
+
+With both lists, the more specific filter wins: a domain in `include` is recorded
+except for the globs and entities in `exclude`, and an unlisted domain is not
+recorded. Normally one of the two lists is enough.
 
 ## Logger Configuration
 
@@ -327,7 +318,7 @@ logger:
 ```yaml
 # configuration.yaml
 lovelace:
-  mode: yaml
+  resource_mode: yaml  # resources from this list; `mode: yaml` was removed
   resources:
     - url: /hacsfiles/button-card/button-card.js
       type: module
@@ -362,7 +353,8 @@ lovelace:
 | State attribute | `state_attr('sun.sun', 'elevation')` |
 | Convert to float | `states('sensor.temp') \| float` |
 | Round | `value \| round(1)` |
-| Default value | `states('sensor.x') \| default('unknown')` |
+| Default value | `states('sensor.x') \| float(0)` (`states()` never returns undefined, so `default()` has no effect) |
+| Entity is usable | `has_value('sensor.x')` |
 | Timestamp | `as_timestamp(now())` |
 | Time delta | `now() - timedelta(hours=1)` |
 
@@ -374,4 +366,4 @@ lovelace:
 | Find entity usage | `grep -r "entity_id:" config/ --include="*.yaml"` |
 | Find secret refs | `grep -r "!secret" config/ --include="*.yaml"` |
 | List packages | `ls -la config/packages/` |
-| Check YAML syntax | `python3 -c "import yaml; yaml.safe_load(open('file.yaml'))"` |
+| Check YAML syntax | `yq '.' file.yaml` (PyYAML's `safe_load` stops at `!secret` and `!include`) |

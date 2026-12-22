@@ -1,7 +1,7 @@
 ---
 created: 2025-02-01
-modified: 2026-02-14
-reviewed: 2025-02-01
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: ha-entities
 description: Home Assistant entity and domain management. Use when working with entity IDs, device classes, template entities, groups, or domain-specific attribute customizations.
 user-invocable: false
@@ -38,7 +38,7 @@ domain.object_id
 |--------|-------------|---------|
 | `light` | Lighting control | `light.kitchen` |
 | `switch` | On/off switches | `switch.outlet` |
-| `sensor` | Numeric sensors | `sensor.temperature` |
+| `sensor` | Numeric, text and timestamp readings | `sensor.temperature` |
 | `binary_sensor` | On/off sensors | `binary_sensor.motion` |
 | `climate` | HVAC control | `climate.thermostat` |
 | `cover` | Blinds, garage doors | `cover.garage` |
@@ -90,9 +90,13 @@ sensor.outdoor_temperature:
   unit_of_measurement: "°C"
 ```
 
+Prefer the UI (the entity's settings) for entities that have a unique ID;
+`customize` is for those that do not, and overrides only attributes.
+
 ### Glob Customization
 
 ```yaml
+# configuration.yaml, under homeassistant:
 customize_glob:
   "light.*_ceiling":
     icon: mdi:ceiling-light
@@ -133,8 +137,12 @@ template:
         unit_of_measurement: "W"
         device_class: power
         state: "{{ states('sensor.inverter_power') }}"
-        availability: "{{ states('sensor.inverter_power') != 'unavailable' }}"
+        availability: "{{ has_value('sensor.inverter_power') }}"
 ```
+
+Without `availability`, `float` with no default raises an error while a source is
+`unavailable` or `unknown`. Give each template a `unique_id` to make it editable in the
+UI, and a `state_class` to get long-term statistics.
 
 For template binary sensors, switches, buttons, numbers, groups, utility meters, counters, and timers, see [REFERENCE.md](REFERENCE.md).
 
@@ -144,11 +152,11 @@ For template binary sensors, switches, buttons, numbers, groups, utility meters,
 
 | Domain | Common Attributes |
 |--------|-------------------|
-| `light` | `brightness`, `color_temp`, `rgb_color`, `hs_color`, `effect` |
+| `light` | `brightness`, `color_temp_kelvin`, `rgb_color`, `hs_color`, `effect` |
 | `climate` | `temperature`, `current_temperature`, `hvac_action`, `preset_mode` |
 | `media_player` | `volume_level`, `media_title`, `media_artist`, `source` |
 | `cover` | `current_position`, `current_tilt_position` |
-| `weather` | `temperature`, `humidity`, `pressure`, `wind_speed`, `forecast` |
+| `weather` | `temperature`, `humidity`, `pressure`, `wind_speed` (forecasts come from the `weather.get_forecasts` action) |
 | `person` | `source`, `latitude`, `longitude`, `gps_accuracy` |
 | `sun` | `elevation`, `azimuth`, `next_rising`, `next_setting` |
 
@@ -161,7 +169,7 @@ For template binary sensors, switches, buttons, numbers, groups, utility meters,
 {{ state_attr('sun.sun', 'elevation') }}
 
 # In conditions
-condition:
+conditions:
   - condition: numeric_state
     entity_id: light.living_room
     attribute: brightness
@@ -176,6 +184,7 @@ condition:
 |----------|-------------|---------|
 | `states('entity')` | Get state | `states('sensor.temp')` |
 | `state_attr('entity', 'attr')` | Get attribute | `state_attr('light.x', 'brightness')` |
+| `has_value('entity')` | Neither `unknown` nor `unavailable` | `has_value('sensor.temp')` |
 | `is_state('entity', 'value')` | Check state | `is_state('light.x', 'on')` |
 | `is_state_attr('entity', 'attr', 'val')` | Check attribute | `is_state_attr('climate.x', 'hvac_action', 'heating')` |
 | `states.domain` | All entities in domain | `states.light` |
@@ -187,6 +196,6 @@ condition:
 |---------|---------|
 | Find entity usage | `grep -r "entity_id:" config/ --include="*.yaml"` |
 | List customizations | `grep -rA2 "^[a-z_]*\\..*:" config/customize.yaml` |
-| Find template sensors | `grep -rB2 "platform: template" config/ --include="*.yaml"` |
+| Find removed template syntax | `grep -rnB2 "platform: template" config/ --include="*.yaml"` |
 | Find groups | `grep -rA5 "^group:" config/ --include="*.yaml"` |
 | List domains used | `grep -roh "[a-z_]*\\." config/ --include="*.yaml" \| sort -u` |
