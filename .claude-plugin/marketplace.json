@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.23.10",
+      "version": "2.23.11",
       "author": {
         "name": "Lauri Gates"
       },
