@@ -31,22 +31,41 @@ fn player_input(
 ```rust
 fn mouse_click(
     mouse: Res<ButtonInput<MouseButton>>,
-    windows: Query<&Window>,
+    window: Single<&Window, With<PrimaryWindow>>, // use bevy::window::PrimaryWindow
+    camera: Single<(&Camera, &GlobalTransform)>,
 ) {
-    if mouse.just_pressed(MouseButton::Left) {
-        if let Some(position) = windows.single().cursor_position() {
-            println!("Clicked at: {:?}", position);
-        }
+    if !mouse.just_pressed(MouseButton::Left) {
+        return;
+    }
+    let (camera, camera_transform) = *camera;
+    if let Some(cursor) = window.cursor_position()
+        && let Ok(world) = camera.viewport_to_world_2d(camera_transform, cursor)
+    {
+        println!("Clicked at: {cursor} on screen, {world} in the world");
     }
 }
 ```
 
 Cursor position comes from the `Window` component, not from the input resource,
-and is `None` while the cursor is outside the window.
+and is `None` while the cursor is outside the window. Screen coordinates start at the
+top left with y down; world coordinates have y up. A system with a `Single` parameter
+is skipped when there is not exactly one match.
 
 ## Gamepad and advanced input
 
-Gamepad buttons and axes follow the same `ButtonInput` / `Axis` resource shape.
+Each connected gamepad is an entity with a `Gamepad` component, not a resource:
+
+```rust
+fn gamepad_input(gamepads: Query<&Gamepad>) {
+    for gamepad in &gamepads {
+        let stick = gamepad.left_stick();
+        if gamepad.just_pressed(GamepadButton::South) {
+            println!("Jump, stick at {stick}");
+        }
+    }
+}
+```
+
 For rebindable actions, layered input contexts, and multi-device abstraction,
 add `leafwing-input-manager` (see the essential-commands block in
 [`SKILL.md`](../SKILL.md)).

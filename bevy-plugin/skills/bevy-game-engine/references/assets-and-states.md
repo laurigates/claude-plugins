@@ -31,9 +31,14 @@ fn check_assets_loaded(
     assets: Res<GameAssets>,
     mut next_state: ResMut<NextState<GameState>>,
 ) {
-    use bevy::asset::LoadState;
+    let handles = [
+        assets.player_sprite.id().untyped(),
+        assets.font.id().untyped(),
+        assets.sound.id().untyped(),
+    ];
 
-    if asset_server.get_load_state(&assets.player_sprite) == Some(LoadState::Loaded) {
+    // Includes the assets that an asset itself loads
+    if handles.iter().all(|id| asset_server.is_loaded_with_dependencies(*id)) {
         next_state.set(GameState::Playing);
     }
 }
@@ -42,7 +47,8 @@ fn check_assets_loaded(
 `asset_server.load()` returns immediately with a `Handle<T>`; the load is
 asynchronous. Hold the handles in a `Resource` so they are not dropped (a
 dropped handle can unload the asset), and gate the transition out of the loading
-state on `get_load_state`.
+state on `is_loaded_with_dependencies`. A failed load never becomes loaded: check
+`get_load_state(id)` for `LoadState::Failed`, or the loading screen stays forever.
 
 For declarative loading states and collection derives, add `bevy_asset_loader`
 (see the essential-commands block in [`SKILL.md`](../SKILL.md)).
@@ -88,8 +94,11 @@ Three scheduling hooks carry most state work:
 | Hook | Runs |
 |------|------|
 | `OnEnter(S)` | Once, when the state becomes `S` — spawn the screen |
-| `OnExit(S)` | Once, when the state leaves `S` — despawn the screen |
+| `OnExit(S)` | Once, when the state leaves `S` — clean up resources |
 | `.run_if(in_state(S))` | Every frame the state is `S` — the conditional systems |
 
 `NextState` is applied at the state-transition point in the schedule, not
 immediately, so a system that sets it still finishes the current frame.
+
+Spawn the entities of a screen with `DespawnOnExit(GameState::Menu)` and Bevy despawns
+them on exit; no cleanup system is needed.

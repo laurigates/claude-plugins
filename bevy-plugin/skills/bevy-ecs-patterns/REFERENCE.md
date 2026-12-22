@@ -7,15 +7,7 @@ System scheduling, change detection, performance patterns, custom entity command
 **System Ordering**
 ```rust
 fn configure_systems(app: &mut App) {
-    app.add_systems(Update, (
-        // Sequential execution
-        read_input,
-        apply_movement.after(read_input),
-        check_collisions.after(apply_movement),
-        update_ui.after(check_collisions),
-    ));
-
-    // Alternative: chain for strict ordering
+    // chain() runs them in this order
     app.add_systems(Update, (
         read_input,
         apply_movement,
@@ -23,7 +15,11 @@ fn configure_systems(app: &mut App) {
         update_ui,
     ).chain());
 
-    // Parallel by default when no dependencies
+    // `.after()` and `.before()` order single systems, also across plugins
+    app.add_systems(Update, play_footsteps.after(apply_movement));
+
+    // No order given: parallel when their data access does not conflict,
+    // in an unspecified order when it does
     app.add_systems(Update, (
         update_animations,  // Runs in parallel
         update_particles,   // with these systems
@@ -44,9 +40,9 @@ enum PhysicsSet {
 fn configure_physics(app: &mut App) {
     app.configure_sets(Update, (
         PhysicsSet::Movement,
-        PhysicsSet::CollisionDetection.after(PhysicsSet::Movement),
-        PhysicsSet::CollisionResolution.after(PhysicsSet::CollisionDetection),
-    ));
+        PhysicsSet::CollisionDetection,
+        PhysicsSet::CollisionResolution,
+    ).chain());
 
     app.add_systems(Update, (
         apply_velocity.in_set(PhysicsSet::Movement),
@@ -83,7 +79,7 @@ fn should_spawn_enemy(
     time: Res<Time>,
     enemy_count: Query<&Enemy>,
 ) -> bool {
-    enemy_count.iter().count() < 10 && time.elapsed_seconds() > 5.0
+    enemy_count.iter().count() < 10 && time.elapsed_secs() > 5.0
 }
 ```
 
@@ -92,23 +88,22 @@ fn should_spawn_enemy(
 fn configure_fixed_timestep(app: &mut App) {
     app.insert_resource(Time::<Fixed>::from_seconds(1.0 / 60.0));
 
-    app.add_systems(FixedUpdate, (
-        physics_step,
-        apply_forces,
-        integrate_positions,
-    ));
+    app.add_systems(FixedUpdate, (apply_forces, integrate_positions).chain());
 }
 
-fn physics_step(
-    time: Res<Time<Fixed>>,
+fn integrate_positions(
+    time: Res<Time>, // in FixedUpdate this is the fixed clock
     mut query: Query<(&mut Transform, &Velocity)>,
 ) {
-    let dt = time.delta_seconds();
+    let dt = time.delta_secs();
     for (mut transform, velocity) in &mut query {
         transform.translation += velocity.0.extend(0.0) * dt;
     }
 }
 ```
+
+The default rate is 64 Hz. FixedUpdate runs zero or more times per frame, so read
+`just_pressed` input in `Update` (or `PreUpdate`) and store it; a fixed system can miss it.
 
 ## Change Detection
 
@@ -117,11 +112,11 @@ fn physics_step(
 // React to component changes
 fn on_health_change(
     query: Query<(Entity, &Health), Changed<Health>>,
-    mut death_events: EventWriter<DeathEvent>,
+    mut deaths: MessageWriter<Died>,
 ) {
     for (entity, health) in &query {
         if health.0 <= 0.0 {
-            death_events.send(DeathEvent(entity));
+            deaths.write(Died(entity));
         }
     }
 }
@@ -152,12 +147,20 @@ fn track_changes(
 }
 ```
 
+`Changed<T>` is true for any mutable access, even one that writes the same value. Use
+`set_if_neq` on the `Mut<T>` to avoid false changes. The filter still visits every entity
+that has `T`; it saves the work in the loop, not the iteration.
+
+To react to an addition or removal at once, use an observer (`On<Add, Enemy>`,
+`On<Remove, Enemy>`) instead of polling with `Added<T>`.
+
 **Deferred Operations**
 ```rust
-// Commands are deferred until the end of the stage
+// Commands are applied at the next sync point. Bevy inserts one between two systems
+// that are ordered (.after, .chain) when the first uses Commands.
 fn spawn_system(mut commands: Commands) {
     let entity = commands.spawn(Enemy).id();
-    // Entity exists but components aren't queryable yet
+    // The id is valid, but no query finds the entity yet
 }
 
 // For immediate access, use World directly (exclusive systems)
@@ -177,31 +180,23 @@ use bevy::prelude::*;
 fn parallel_update(
     mut query: Query<(&mut Transform, &Velocity)>,
 ) {
-    // Automatically parallelized when possible
+    // Splits the entities over the task pool. Pays off for thousands of entities or
+    // heavy work per entity; below that a plain loop is faster.
     query.par_iter_mut().for_each(|(mut transform, velocity)| {
         transform.translation += velocity.0.extend(0.0);
     });
 }
 ```
 
-**Query Caching**
+**Do Less per Frame**
 ```rust
-#[derive(Resource)]
-struct CachedEnemies {
-    entities: Vec<Entity>,
-    last_update: f32,
-}
+use bevy::time::common_conditions::on_timer;
+use std::time::Duration;
 
-fn cache_enemies(
-    time: Res<Time>,
-    query: Query<Entity, With<Enemy>>,
-    mut cache: ResMut<CachedEnemies>,
-) {
-    // Update cache periodically instead of every frame
-    if time.elapsed_seconds() - cache.last_update > 0.1 {
-        cache.entities = query.iter().collect();
-        cache.last_update = time.elapsed_seconds();
-    }
+// Iterating a query is cheap; caching its entities in a Vec only makes them stale.
+// Run expensive logic less often instead.
+fn configure_ai(app: &mut App) {
+    app.add_systems(Update, plan_paths.run_if(on_timer(Duration::from_millis(100))));
 }
 ```
 
@@ -247,7 +242,7 @@ impl SpawnEnemyExt for Commands<'_, '_> {
             Enemy,
             Health(health),
             Transform::from_translation(position),
-            SpriteBundle::default(),
+            Sprite::default(),
         )).id()
     }
 }
@@ -264,14 +259,14 @@ fn spawn_wave(mut commands: Commands) {
 
 **Query Design**
 - Use the most specific query possible
-- Prefer `Changed<T>` over checking every entity
-- Use `Option<&T>` sparingly; prefer separate queries
-- Profile query iteration with `bevy_diagnostic`
+- Use `Changed<T>` to skip work for unchanged entities
+- `Option<&T>` widens the match to every entity with the other components
+- Profile systems with Tracy (`--features bevy/trace_tracy`); `bevy_diagnostic` shows only frame-level numbers
 
 **System Design**
 - Keep systems small and focused
-- Use events for cross-system communication
-- Use queries to look up entities dynamically rather than storing `Entity` IDs in components
+- Use messages or observers for cross-system communication
+- Link entities with a relationship rather than a plain `Entity` field, which stays after the target is despawned
 - Use run conditions to skip unnecessary work
 
 **Memory Layout**
@@ -281,11 +276,10 @@ fn spawn_wave(mut commands: Commands) {
 
 **Debugging**
 ```rust
-// Enable bevy diagnostics
-app.add_plugins(bevy::diagnostic::DiagnosticsPlugin)
-   .add_plugins(bevy::diagnostic::FrameTimeDiagnosticsPlugin)
-   .add_plugins(bevy::diagnostic::EntityCountDiagnosticsPlugin);
-
-// Log system execution
-app.add_plugins(bevy::diagnostic::SystemInformationDiagnosticsPlugin);
+// DefaultPlugins already includes DiagnosticsPlugin
+app.add_plugins((
+    bevy::diagnostic::FrameTimeDiagnosticsPlugin::default(),
+    bevy::diagnostic::EntityCountDiagnosticsPlugin::default(),
+    bevy::diagnostic::LogDiagnosticsPlugin::default(), // prints them
+));
 ```
