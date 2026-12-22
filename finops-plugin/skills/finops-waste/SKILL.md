@@ -4,7 +4,7 @@ args: "[repo]"
 allowed-tools: Bash(gh api *), Bash(gh workflow *), Bash(gh repo *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh *), Read, Grep, Glob, Edit, TodoWrite
 argument-hint: Optional repo (owner/name format, defaults to current repo)
 created: 2025-01-30
-modified: 2026-11-16
+modified: 2026-12-22
 reviewed: 2026-04-25
 name: finops-waste
 ---
@@ -21,6 +21,7 @@ Identify GitHub Actions waste patterns and provide actionable fix suggestions. A
 | You need to add `cancel-in-progress` to PR workflows | You need workflow run frequency and duration stats — use `/finops:workflows` |
 | You are auditing skipped runs and bot-triggered noise | You are auditing cache bloat or stale caches — use `/finops:caches` |
 | You want to fix one repo's workflow config | You want to rank waste across many repos — use `/finops:compare` |
+| You already know the repo and want the fix | You want one report of cost and waste for an org or repo — use `github-actions-finops` |
 
 ## Context
 
