@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: knip-dead-code
 description: "Knip dead-code detector for JS/TS: unused files, deps, exports, types. Use when cleaning up codebases, finding dead exports, or enforcing dependency hygiene in CI."
 user-invocable: false
@@ -10,203 +10,122 @@ allowed-tools: Glob, Grep, Read, Bash(bunx knip *), Edit, Write, TodoWrite, WebF
 
 # Knip Dead Code Detection
 
-Knip is a comprehensive tool for finding unused code, dependencies, and exports in JavaScript and TypeScript projects. It helps maintain clean codebases and catch dead code before it accumulates.
+Knip follows imports from a project's entry files and reports files,
+dependencies, exports and types that nothing reaches. Checked against Knip 6.57,
+which needs Node 20.19+ or 22.12+.
 
-Knip finds *statically* unreachable code. Reach for a different tool for unused CSS (PurgeCSS), runtime dead code paths, bundle-size trimming (bundler tree-shaking), or duplicate dependencies (npm-dedupe).
+## When to Use This Skill
 
-## Core Expertise
+| Use this skill when... | Use the sibling instead when... |
+|---|---|
+| Finding unused files, exports or packages in a JS/TS project | Setting Knip up in a repo with CI and hooks → `configure-plugin:configure-dead-code` |
+| Failing CI on new unused code | Unused variables inside one file → `biome-tooling` |
 
-**What is Knip?**
-- **Unused detection**: Files, dependencies, exports, types, enum members
-- **Plugin system**: Supports 80+ frameworks and tools
-- **Fast**: Analyzes large codebases in seconds
-- **Actionable**: Clear reports with file locations
-- **CI-ready**: Exit codes for failing builds
-
-## Installation
-
-```bash
-# Project-local (recommended)
-bun add --dev knip
-
-# Verify installation
-bunx knip --version
-```
+Knip sees static imports only. Unused CSS, code behind runtime conditions and
+bundle size need other tools.
 
 ## Basic Usage
 
 ```bash
-# Run Knip (scans entire project)
-bunx knip
+bun add --dev knip typescript @types/node
 
-# Show only unused dependencies
-bunx knip --dependencies
-
-# Show only unused exports
-bunx knip --exports
-
-# Show only unused files
+bunx knip                                # everything; exits 1 on any issue
+bunx knip --dependencies                 # packages, unlisted imports, binaries
+bunx knip --exports                      # exports, types, enum members, duplicates
 bunx knip --files
-
-# Production mode (only check production dependencies)
-bunx knip --production
-
-# Exclude specific issue types
-bunx knip --exclude-exports-used-in-file
-
-# Output JSON (for CI)
-bunx knip --reporter json
-
-# Debug mode (show configuration)
-bunx knip --debug
+bunx knip --production                   # shipped code only: no tests, no devDependencies
+bunx knip --workspace packages/web       # by name, directory or glob
+bunx knip --trace-export formatDate      # where one export is used
 ```
 
 ## Configuration
 
-### Auto-detection (Zero Config)
-
-Knip automatically detects:
-- Entry points (package.json `main`, `exports`, `bin`)
-- Frameworks (Next.js, Vite, Remix, etc.)
-- Test runners (Vitest, Jest, Playwright)
-- Build tools (ESLint, TypeScript, PostCSS)
-
-**No configuration needed for standard projects.**
-
-### knip.json (Explicit Configuration)
+Start without a config file. Knip reads entry points from `package.json`
+(`main`, `exports`, `bin`, scripts), and its plugins add those of the
+frameworks and test runners it finds. Add `knip.json` or `knip.ts` only for what
+the report gets wrong:
 
 ```json
 {
-  "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": ["src/index.ts", "src/cli.ts"],
-  "project": ["src/**/*.ts"],
-  "ignore": ["**/*.test.ts", "scripts/**"],
-  "ignoreDependencies": ["@types/*"],
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.ts"],
+  "project": ["src/**/*.ts", "scripts/**/*.ts"],
+  "ignoreDependencies": ["@acme/runtime-only"],
   "ignoreBinaries": ["npm-check-updates"]
 }
 ```
 
-### knip.ts (TypeScript Configuration)
+- **`entry` is where tracing starts; `project` is the set that must be
+  reached.** A file in `project` that no entry imports is reported as unused.
+- **Report too long? Add the missing entry, not an `ignore`.** One unlisted
+  entry file makes everything it imports look unused.
+- **Do not put test files in `ignore`.** The test-runner plugin already treats
+  them as entries, and `--production` leaves them out.
+- An unknown key is an error (`Invalid input (unrecognized_keys: …)`).
+
+## Keep One Export on Purpose
+
+Use a JSDoc tag. Knip has no ignore comment of its own.
 
 ```typescript
-// knip.ts
-import type { KnipConfig } from 'knip';
+/** @public */
+export const apiVersion = 3;      // never reported
 
-const config: KnipConfig = {
-  entry: ['src/index.ts', 'src/cli.ts'],
-  project: ['src/**/*.ts', 'scripts/**/*.ts'],
-  ignore: ['**/*.test.ts', '**/*.spec.ts', 'tmp/**'],
-  ignoreDependencies: [
-    '@types/*', // Type definitions
-    'typescript', // Always needed
-  ],
-  ignoreExportsUsedInFile: true,
-  ignoreWorkspaces: ['packages/legacy/**'],
-};
-
-export default config;
+/** @internal */
+export const resetForTests = () => {};  // not reported with --production
 ```
 
-## Common Patterns
-
-### Check Only Unused Dependencies
-
-```bash
-# Fastest check - only dependencies
-bunx knip --dependencies
-
-# Exit with error if any unused dependencies
-bunx knip --dependencies --max-issues 0
-```
-
-**Use in CI to enforce strict dependency hygiene.**
-
-### Check Only Exports (Library Development)
-
-```bash
-# Check for unused exports
-bunx knip --exports
-
-# Allow exports used in same file
-bunx knip --exports --exclude-exports-used-in-file
-```
-
-**Use for libraries to ensure clean public API.**
-
-### Production vs Development Dependencies
-
-```bash
-# Check production code only
-bunx knip --production
-
-# Check everything (including dev dependencies)
-bunx knip
-```
-
-## Interpreting Results
-
-### Example Output
+## Reading the Report
 
 ```
-No unused files
-No unused dependencies
-2 unused exports
-
-src/utils.ts:
-  - calculateTax (line 42)
-  - formatDate (line 58)
-
-src/types.ts:
-  - UserRole (line 12)
+Unused files (1)
+src/legacy.ts
+Unused devDependencies (1)
+left-pad  package.json:12:6
+Unused exports (1)
+formatDate  src/utils.ts:58:14
+Unused exported types (1)
+UserRole  type  src/types.ts:12:13
 ```
 
-### Issue Types
+| Section | Action |
+|------|--------|
+| Unused files | Delete, or add as an `entry` if something outside the import graph loads it |
+| Unused dependencies | Remove; first check for use in a config file Knip has no plugin for |
+| Unlisted dependencies or binaries | Used but missing from `package.json`: add it |
+| Unused exports, exported types | Drop the `export` keyword if the file uses it, else delete it |
+| Duplicate exports | One value exported under two names: keep one |
 
-| Type | Description | Action |
-|------|-------------|--------|
-| Unused file | File not imported anywhere | Delete or add to entry points |
-| Unused dependency | Package in package.json not used | Remove from dependencies |
-| Unused export | Exported but never imported | Remove export or make private |
-| Unused type | Type/interface exported but unused | Remove or make internal |
-| Unused enum member | Enum member never referenced | Remove member |
-| Duplicate export | Same export from multiple files | Consolidate exports |
+Fix files and dependencies first. Removing a file often clears many export
+findings.
+
+## Automatic Fixes
+
+`bunx knip --fix` edits source files and `package.json`. Commit first, limit it
+with `--fix-type exports,types`, and read the diff: it removes the `export`
+keyword and leaves the now-unused code for the linter. Files are deleted only
+with `--allow-remove-files`.
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Quick scan | `bunx knip` |
-| Dependencies only | `bunx knip --dependencies` |
-| Exports only | `bunx knip --exports` |
-| CI strict mode | `bunx knip --max-issues 0` |
-| Production check | `bunx knip --production` |
-| JSON output | `bunx knip --reporter json` |
-| Debug config | `bunx knip --debug` |
-| Changed files | `bunx knip --changed --base main` |
+| One line per file | `bunx knip --reporter compact` |
+| Machine-readable | `bunx knip --reporter json` |
+| Look without failing the shell call | `bunx knip --no-exit-code` |
+| Cap a long report | `bunx knip --max-show-issues 20` |
+| Accept today's issues, block new ones | `bunx knip --suppress-all`, then `bunx knip` |
+| Repeat runs | `bunx knip --cache` |
+| Which files and plugins it picked | `bunx knip --debug` |
 
-## Quick Reference
+Commit the generated `.knip-suppressions.json`. Knip has no changed-files mode,
+because whether an export is unused depends on the
+whole project; on a pull request the suppressions file does that job.
 
-| Flag | Description |
-|------|-------------|
-| `--dependencies` | Check only unused dependencies |
-| `--exports` | Check only unused exports |
-| `--files` | Check only unused files |
-| `--production` | Production dependencies only |
-| `--max-issues N` | Fail if more than N issues |
-| `--reporter json` | JSON output for CI |
-| `--reporter compact` | Compact output |
-| `--debug` | Show configuration details |
-| `--changed` | Check only changed files |
-| `--changed --base main` | Changed files since main |
-| `--workspace NAME` | Check specific workspace |
-| `--exclude-exports-used-in-file` | Ignore same-file exports |
-
-For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
+Plugins, monorepos, CI and false positives: [REFERENCE.md](REFERENCE.md).
 
 ## References
 
-- Official docs: https://knip.dev
 - Configuration: https://knip.dev/reference/configuration
+- CLI: https://knip.dev/reference/cli
 - Plugins: https://knip.dev/reference/plugins
-- CLI reference: https://knip.dev/reference/cli
-- FAQ: https://knip.dev/reference/faq
