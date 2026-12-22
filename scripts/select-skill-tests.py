@@ -8,7 +8,8 @@ the runner's `--only` flags. It over-selects on purpose: a test is picked when
   owner      it lives in a plugin directory the diff touches;
   reference  the diff touches a path the test names, or a path named by a
              script the test reaches (sourced or invoked, three hops deep),
-             after comments are stripped;
+             after comments are stripped; a `$DIR/test_*.py` glob and a
+             Python pathlib join (`REPO_ROOT / "x" / "y"`) count as names;
   corpus     it, or a root scripts/ guard it names directly, scans the repo (globs
              over `*-plugin`, `find .`, `git ls-files`, the runner's own
              `--list`) and the diff touches any plugin;
@@ -36,6 +37,7 @@ Usage: select-skill-tests.py --changed <file with one path per line> [--root <di
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import re
 import subprocess
@@ -60,8 +62,17 @@ CORPUS_RE = re.compile(
 # tail is resolved against the file's directory and then each ancestor.
 REL_RE = re.compile(
     r"(?:\$\(dirname[^)]*\)|\$\{?(?:[A-Za-z_]*(?:DIR|dir)[A-Za-z_]*|HERE|here)\}?)"
-    r"((?:/\.\.)*)/([A-Za-z0-9_.@/-]+)"
+    r"\"?((?:/\.\.)*)/([A-Za-z0-9_.@/*-]+)"
 )
+# Python pathlib paths: `Path(__file__)` or a variable bound to a path, then
+# `.parent` / `.parents[N]` / `.resolve()`, then `/ "literal"` joins.
+PY_PATH = (
+    r"(Path\(__file__\)|[A-Za-z_]\w*)"
+    r"((?:\.resolve\(\)|\.parents\[\d+\]|\.parent)*)"
+    r"((?:\s*/\s*[\"'][^\"'\n]+[\"'])*)"
+)
+PY_ASSIGN_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*=\s*" + PY_PATH + r"\s*$", re.M)
+PY_JOIN_RE = re.compile(PY_PATH)
 
 
 def walk(root: str) -> set[str]:
@@ -107,6 +118,54 @@ class Index:
     def exists(self, p: str) -> bool:
         return p in self.files or p in self.dirs
 
+    def glob(self, p: str) -> set[str]:
+        """Files matching a pattern whose `*` sits in the last component."""
+        if "*" not in p:
+            return {p} if self.exists(p) else set()
+        d, pat = os.path.split(p)
+        if "*" in d:
+            return set()
+        return {
+            f
+            for f in self.files
+            if os.path.dirname(f) == d and fnmatch.fnmatch(os.path.basename(f), pat)
+        }
+
+    def py_paths(self, f: str, body: str) -> set[str]:
+        """Repo paths a Python file builds with pathlib joins."""
+        env: dict[str, str] = {}
+
+        def resolve(base: str, attrs: str, joins: str) -> str | None:
+            if base == "Path(__file__)":
+                p = f
+            elif base in env:
+                p = env[base]
+            else:
+                return None
+            for m in re.finditer(r"\.parents\[(\d+)\]|\.parent", attrs):
+                for _ in range(int(m.group(1)) + 1 if m.group(1) else 1):
+                    if not p:
+                        return None  # above the repo root
+                    p = os.path.dirname(p)
+            for lit in re.findall(r"[\"']([^\"'\n]+)[\"']", joins):
+                p = os.path.join(p, lit)
+            p = os.path.normpath(p) if p else ""
+            return None if p.startswith("..") else ("" if p == "." else p)
+
+        for name, base, attrs, joins in PY_ASSIGN_RE.findall(body):
+            p = resolve(base, attrs, joins)
+            if p is not None:
+                env[name] = p
+        out: set[str] = set()
+        for base, attrs, joins in PY_JOIN_RE.findall(body):
+            if not joins:
+                continue
+            p = resolve(base, attrs, joins)
+            # A bare top-level directory is a prefix, as in refs().
+            if p and "/" in p and self.exists(p):
+                out.add(p)
+        return out
+
     def text(self, f: str) -> str:
         if f not in self._text:
             try:
@@ -138,12 +197,15 @@ class Index:
                 p = os.path.normpath(os.path.join(d, tail))
                 if p in (".", "..") or ("/" not in p and p in self.dirs):
                     break  # a bare top-level directory: a prefix, as above
-                if self.exists(p):
-                    out.add(p)
+                hits = self.glob(p)
+                if hits:
+                    out |= hits
                     break
                 if not d:
                     break
                 d = os.path.dirname(d)
+        if f.endswith(".py"):
+            out |= self.py_paths(f, body)
         self._refs[f] = out
         return out
 
