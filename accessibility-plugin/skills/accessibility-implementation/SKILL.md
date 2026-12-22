@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-05-09
-reviewed: 2026-04-25
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: accessibility-implementation
 description: "WCAG 2.1/2.2 compliance, ARIA patterns, keyboard nav, focus management, a11y testing. Use when implementing accessible components or user mentions WCAG/ARIA/screen readers."
 user-invocable: false
@@ -41,14 +41,28 @@ Technical implementation of WCAG guidelines, ARIA patterns, and assistive techno
 | 2.4.1 Bypass Blocks | Skip links, landmarks |
 | 4.1.2 Name, Role, Value | ARIA labels, roles for custom widgets |
 
-### Level AA (Should Have)
+### Level AA (the usual legal and contractual target)
 
 | Criterion | Implementation |
 |-----------|----------------|
 | 1.4.3 Contrast (Minimum) | 4.5:1 text, 3:1 large text |
 | 1.4.11 Non-text Contrast | 3:1 for UI components |
-| 2.4.6 Headings and Labels | Descriptive, hierarchical headings |
-| 2.4.7 Focus Visible | Visible focus indicator (2px+ outline) |
+| 1.4.10 Reflow | No two-way scrolling at 320 CSS px (1280 px at 400% zoom) |
+| 2.4.6 Headings and Labels | Descriptive headings and labels |
+| 2.4.7 Focus Visible | A visible focus indicator |
+
+### New in WCAG 2.2
+
+| Criterion | Level | Implementation |
+|-----------|-------|----------------|
+| 3.2.6 Consistent Help | A | Help links in the same place on every page |
+| 3.3.7 Redundant Entry | A | Do not ask for the same data twice in one process |
+| 2.4.11 Focus Not Obscured | AA | `scroll-padding` for sticky headers and footers |
+| 2.5.7 Dragging Movements | AA | A click alternative for each drag |
+| 2.5.8 Target Size (Minimum) | AA | 24×24 CSS px, or that much spacing |
+| 3.3.8 Accessible Authentication | AA | Allow paste and password managers; no puzzle as the only way |
+
+2.2 also removed 4.1.1 Parsing.
 
 ## Best Practices
 
@@ -59,14 +73,14 @@ Use native HTML elements before ARIA. A `<button>` is better than `<div role="bu
 Native elements have built-in accessibility. Don't break it with JavaScript.
 
 ### Test with Real Users
-Automated tools catch ~30% of issues. Manual testing with assistive technology is essential.
+Automated tools find only a part of the issues: a clean axe run is a start, not proof of conformance. Test with a keyboard and a screen reader too.
 
 ### Provide Multiple Ways
 Offer keyboard, mouse, and touch alternatives for all interactions.
 
 ## References
 
-- WCAG 2.1 Guidelines: https://www.w3.org/WAI/WCAG21/quickref/
+- WCAG 2.2 Quick Reference: https://www.w3.org/WAI/WCAG22/quickref/
 - ARIA Authoring Practices: https://www.w3.org/WAI/ARIA/apg/
 - axe-core Rules: https://dequeuniversity.com/rules/axe/
 - A11y Project Checklist: https://www.a11yproject.com/checklist/
