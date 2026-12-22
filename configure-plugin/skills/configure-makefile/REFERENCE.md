@@ -4,6 +4,9 @@ Universal Makefile template and language-specific command patterns.
 
 ## Universal Makefile Template
 
+Recipe lines start with a tab. Colours go through `printf`: whether `echo` expands
+`\033` depends on the shell behind `/bin/sh` (dash does, bash does not).
+
 ```makefile
 # Makefile for {{PROJECT_NAME}}
 # Provides common commands for development, testing, and building.
@@ -29,34 +32,34 @@ help: ## Display this help message
 ##@ Development
 
 lint: ## Run linters
-	@echo "$(BLUE)Running linters...$(NC)"
-{{LINT_COMMAND}}
+	@printf '$(BLUE)Running linters...$(NC)\n'
+	{{LINT_COMMAND}}
 
 format: ## Format code
-	@echo "$(BLUE)Formatting code...$(NC)"
-{{FORMAT_COMMAND}}
+	@printf '$(BLUE)Formatting code...$(NC)\n'
+	{{FORMAT_COMMAND}}
 
 test: ## Run tests
-	@echo "$(BLUE)Running tests...$(NC)"
-{{TEST_COMMAND}}
+	@printf '$(BLUE)Running tests...$(NC)\n'
+	{{TEST_COMMAND}}
 
 ##@ Build & Deploy
 
 build: ## Build project
-	@echo "$(BLUE)Building project...$(NC)"
-{{BUILD_COMMAND}}
+	@printf '$(BLUE)Building project...$(NC)\n'
+	{{BUILD_COMMAND}}
 
 clean: ## Clean up temporary files and build artifacts
-	@echo "$(BLUE)Cleaning up...$(NC)"
-{{CLEAN_COMMAND}}
+	@printf '$(BLUE)Cleaning up...$(NC)\n'
+	{{CLEAN_COMMAND}}
 
 start: ## Start service
-	@echo "$(BLUE)Starting service...$(NC)"
-{{START_COMMAND}}
+	@printf '$(BLUE)Starting service...$(NC)\n'
+	{{START_COMMAND}}
 
 stop: ## Stop service
-	@echo "$(BLUE)Stopping service...$(NC)"
-{{STOP_COMMAND}}
+	@printf '$(BLUE)Stopping service...$(NC)\n'
+	{{STOP_COMMAND}}
 ```
 
 ## Language-Specific Templates
@@ -66,6 +69,7 @@ stop: ## Stop service
 ```makefile
 lint:
 	@uv run ruff check .
+	@uv run ruff format --check .
 
 format:
 	@uv run ruff format .
@@ -77,8 +81,7 @@ build:
 	@docker build -t {{PROJECT_NAME}} .
 
 clean:
-	@find . -type f -name "*.pyc" -delete
-	@find . -type d -name "__pycache__" -delete
+	@find . -type d -name "__pycache__" -prune -exec rm -rf {} +
 	@rm -rf .pytest_cache .ruff_cache dist/ build/
 ```
 
@@ -107,6 +110,7 @@ clean:
 ```makefile
 lint:
 	@cargo clippy -- -D warnings
+	@cargo fmt --check
 
 format:
 	@cargo fmt
