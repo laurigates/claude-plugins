@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-11-14
-reviewed: 2026-01-15
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: python-containers
-description: "Python container optimization — slim images (not Alpine), virtualenv, multi-stage, pip/poetry/uv, musl gotchas (1GB to ~120MB). Use when working with Python containers or optimizing image sizes."
+description: "Python container optimization — slim images (not Alpine), virtualenv, multi-stage, pip/poetry/uv, musl gotchas. Use when working with Python containers or optimizing image sizes."
 user-invocable: false
-allowed-tools: Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(head *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
+allowed-tools: Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(uv export *), Bash(head *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
 ---
 
 # Python Container Optimization
@@ -25,47 +25,47 @@ Expert knowledge for building optimized Python container images using slim base 
 
 **Python Container Challenges**:
 - Large base images with unnecessary packages (~1GB)
-- **Critical**: Alpine causes issues with Python (musl vs glibc)
+- Alpine needs `musllinux` wheels or a compiler (musl vs glibc)
 - Complex dependency management (pip, poetry, pipenv, uv)
 - Compiled C extensions requiring build tools
 - Virtual environment handling in containers
 
 **Key Capabilities**:
-- Slim-based images (NOT Alpine for Python)
+- Slim-based images
 - Multi-stage builds with modern tools (uv recommended)
 - Virtual environment optimization
 - Compiled extension handling
 - Non-root user configuration
 
-## Why NOT Alpine for Python
+## Slim or Alpine
 
-Use `slim` instead of Alpine for Python containers. Alpine uses musl libc which causes:
-- Many wheels don't work (numpy, pandas, scipy)
-- Forces compilation from source (slow builds)
-- Larger final images due to build tools
-- Runtime errors with native extensions
+Use `slim` unless you have checked that every dependency works on musl. The large
+packages (numpy, pandas, scipy, pillow, psycopg) now publish `musllinux` wheels, but:
+- A package without one compiles from source on Alpine: slower builds, and compilers
+  in the build stage
+- musl's allocator and small thread stacks can slow down or crash native code
+- The saving is about 75 MB unpacked (`python:3.14-slim` 125 MB, `-alpine` 51 MB)
 
 ## Optimized Dockerfile Pattern (uv)
 
-The recommended pattern achieves ~80-120MB images:
+The result is the slim base (125 MB unpacked) plus the virtual environment:
 
 ```dockerfile
 # Both stages MUST share this interpreter version — see below.
-ARG PYTHON_VERSION=3.11
+ARG PYTHON_VERSION=3.14
 
 # Build stage
 FROM python:${PYTHON_VERSION}-slim AS builder
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 
 # Copy dependency files
 COPY pyproject.toml uv.lock ./
 
-# Install dependencies with uv (much faster than pip)
-RUN uv sync --frozen --no-dev
-
-COPY . .
+# Dependencies only: the project's source is not copied yet
+RUN uv sync --frozen --no-dev --no-install-project
 
 # Runtime stage
 FROM python:${PYTHON_VERSION}-slim
@@ -84,7 +84,6 @@ RUN addgroup --gid 1001 appgroup && \
 # Copy only what's needed
 COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
 COPY --chown=appuser:appgroup app/ /app/app/
-COPY --chown=appuser:appgroup pyproject.toml /app/
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -93,7 +92,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
 USER appuser
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s CMD python -c "import requests; requests.get('http://localhost:8000/health')" || exit 1
+HEALTHCHECK --interval=30s CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"
 
 CMD ["python", "-m", "app"]
 ```
@@ -136,12 +135,12 @@ them together; when they name *different* images — a builder like
 `python:3.12-alpine` — its python rule matches only the second and moves that one
 alone. Nothing in the diff shows a coupling was broken.
 
-If you need uv in the builder, copy the binary in rather than switching base
-images, so both stages stay on the same `python:` base:
+So copy the uv binary in rather than switching base images, and both stages stay
+on the same `python:` base. A named stage lets Renovate update the uv version too:
 
 ```dockerfile
-ARG PYTHON_VERSION=3.12
-FROM ghcr.io/astral-sh/uv:0.12.7 AS uv
+ARG PYTHON_VERSION=3.14
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM python:${PYTHON_VERSION}-slim AS build
 COPY --from=uv /uv /uvx /bin/
@@ -173,46 +172,27 @@ it against a deliberately mismatched build and requiring it to fail.
 
 | Manager | Speed | Command | Notes |
 |---------|-------|---------|-------|
-| **uv** | 10-100x faster | `uv sync --frozen --no-dev` | Recommended |
+| **uv** | 10-100x faster | `uv sync --frozen --no-dev --no-install-project` | Recommended |
 | **poetry** | Standard | `poetry install --only=main` | Set `POETRY_VIRTUALENVS_IN_PROJECT=1` |
 | **pip** | Standard | `pip install --no-cache-dir --prefix=/install -r requirements.txt` | Use `--prefix` for multi-stage |
-
-## Performance Impact
-
-| Metric | Full (1GB) | Slim (400MB) | Multi-Stage (150MB) | Optimized (100MB) |
-|--------|------------|--------------|---------------------|-------------------|
-| **Image Size** | 1GB | 400MB | 150MB | 100MB |
-| **Pull Time** | 4m | 1m 30s | 35s | 20s |
-| **Build Time (pip)** | 5m | 4m | 3m | 3m |
-| **Build Time (uv)** | - | - | 45s | 30s |
-| **Memory Usage** | 600MB | 350MB | 200MB | 150MB |
-
-## Security Impact
-
-| Image Type | Vulnerabilities | Size | Risk |
-|------------|-----------------|------|------|
-| **python:3.11 (full)** | 50-70 CVEs | 1GB | High |
-| **python:3.11-slim** | 12-18 CVEs | 400MB | Medium |
-| **Multi-stage slim** | 8-12 CVEs | 150MB | Low |
-| **Distroless Python** | 4-6 CVEs | 140MB | Very Low |
 
 ## Agentic Optimizations
 
 | Context | Command | Purpose |
 |---------|---------|---------|
-| **Quick build** | `DOCKER_BUILDKIT=1 docker build -t app .` | Fast build with cache |
+| **Quick build** | `docker build -t app .` | Fast build with cache |
 | **Size check** | `docker images app --format "table {{.Repository}}\t{{.Size}}"` | Check image size |
 | **Layer analysis** | `docker history app:latest --human \| head -20` | Find large layers |
 | **Test imports** | `docker run --rm app python -c "import app"` | Verify imports work |
-| **Dependency list** | `docker run --rm app pip list --format=freeze` | See installed packages |
-| **Security scan** | `docker run --rm app pip-audit` | Check for vulnerabilities |
+| **Dependency list** | `uv export --frozen --no-dev --no-hashes` | The environment has no pip; pip in the image lists the base image's packages |
+| **Security scan** | `trivy image app` or `grype app` | Check OS and Python packages |
 
 ## Best Practices
 
-- Use `slim` NOT `alpine` for Python
+- Use `slim` unless every dependency is known to work on musl
 - Use uv for fastest builds (10-100x faster than pip)
 - Use multi-stage builds
-- Set `PYTHONUNBUFFERED=1` and `PYTHONDONTWRITEBYTECODE=1`
+- Set `PYTHONUNBUFFERED=1` and `PYTHONDONTWRITEBYTECODE=1`, and compile bytecode at build time (`UV_COMPILE_BYTECODE=1`), or every start compiles again
 - Run as non-root user
 - Use virtual environments and pin dependencies with lock files
 - Use `--no-cache-dir` with pip
