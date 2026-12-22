@@ -12,6 +12,9 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 
+% Space between a caption and the table under it
+\usepackage[skip=6pt]{caption}
+
 % Page layout
 \usepackage[margin=2.5cm]{geometry}
 \setlength{\headheight}{14pt}
@@ -111,9 +114,10 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
 
 % Diagrams
 \usepackage{tikz}
+\usepackage{pgf-pie}  % \pie; delete this line if the document has none
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\usetikzlibrary{shapes,arrows,positioning,calc,patterns,decorations.markings}
+\usetikzlibrary{shapes,positioning,calc,patterns,decorations.markings}
 ```
 
 ## TikZ Visualization Templates
@@ -130,7 +134,7 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
   }
 ]
   % Timeline arrow
-  \draw[->,very thick,gray!50] (-0.5,0) -- (14,0);
+  \draw[->,very thick,gray!50] (0,0) -- (13.7,0);
 
   % Phase boxes
   \node[phase,fill=info] (p1) at (1.5,1.5) {Phase 1};
@@ -138,9 +142,9 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
   \node[phase,fill=warning] (p3) at (8.5,1.5) {Phase 3};
   \node[phase,fill=critical] (p4) at (12,1.5) {Phase 4};
 
-  % Connectors to timeline
+  % Ticks on the timeline
   \foreach \x in {1.5,5,8.5,12} {
-    \draw[thick,gray] (\x,0.1) -- (\x,0.8);
+    \draw[thick,gray] (\x,-0.1) -- (\x,0.1);
   }
 
   % Date labels
@@ -189,15 +193,15 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
   \node[below,font=\small] at (5,0) {High};
   \node[below=0.5cm,font=\bfseries] at (3,0) {Impact};
 
-  \node[left,font=\small,rotate=90] at (0,1) {Low};
-  \node[left,font=\small,rotate=90] at (0,3) {Medium};
-  \node[left,font=\small,rotate=90] at (0,5) {High};
-  \node[left=0.5cm,font=\bfseries,rotate=90] at (0,3) {Likelihood};
+  \node[left,font=\small] at (0,1) {Low};
+  \node[left,font=\small] at (0,3) {Medium};
+  \node[left,font=\small] at (0,5) {High};
+  \node[rotate=90,font=\bfseries] at (-1.9,3) {Likelihood};
 
   % Risk items (customize per document)
-  \node[font=\scriptsize,text width=1.8cm,text centered] at (5,5) {Vendor lock-in};
-  \node[font=\scriptsize,text width=1.8cm,text centered] at (3,3) {Scope creep};
-  \node[font=\scriptsize,text width=1.8cm,text centered] at (1,1) {Minor delays};
+  \node[font=\scriptsize,text width=1.6cm,text centered] at (5,5) {Vendor lock-in};
+  \node[font=\scriptsize,text width=1.6cm,text centered] at (3,3) {Scope creep};
+  \node[font=\scriptsize,text width=1.6cm,text centered] at (1,1) {Minor delays};
 \end{tikzpicture}
 \caption{Risk Assessment Matrix}
 \end{figure}
@@ -277,18 +281,18 @@ Detailed LaTeX templates and patterns for the `/docs:latex` skill.
   text=legend,
   color={info!60, critical!60, success!60, warning!60, gray!40}
 ]{
-  22/Features,
-  37/Bug Fixes,
-  8/Performance,
-  12/Refactoring,
-  15/Documentation
+  23/Features,
+  39/Bug Fixes,
+  9/Performance,
+  13/Refactoring,
+  16/Documentation
 }
 \end{tikzpicture}
 \caption{Release Type Distribution}
 \end{figure}
 ```
 
-Note: Pie charts require `\usepackage{pgf-pie}`. If unavailable, use a bar chart instead.
+Note: `\pie` is in the `pgf-pie` package, not in `pgfplots`. The values are percentages: if they do not add up to 100, the pie has a gap (`sum=auto` takes raw counts). Prefer the bar chart for more than about four values.
 
 ### Area/Line Chart (Release Velocity)
 
@@ -297,7 +301,6 @@ Note: Pie charts require `\usepackage{pgf-pie}`. If unavailable, use a bar chart
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  area style,
   xlabel={Month},
   ylabel={Releases},
   symbolic x coords={Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec},
@@ -305,11 +308,9 @@ Note: Pie charts require `\usepackage{pgf-pie}`. If unavailable, use a bar chart
   x tick label style={rotate=45,anchor=east,font=\small},
   ymin=0,
   width=12cm,
-  height=6cm,
-  fill opacity=0.3,
-  draw opacity=1
+  height=6cm
 ]
-\addplot+[mark=*,fill=info!30,draw=info] coordinates {
+\addplot[mark=*,draw=info,fill=info!10] coordinates {
   (Jan,3) (Feb,5) (Mar,8) (Apr,6) (May,2) (Jun,1)
   (Jul,4) (Aug,7) (Sep,9) (Oct,12) (Nov,16) (Dec,4)
 } \closedcycle;
@@ -339,7 +340,7 @@ Note: Pie charts require `\usepackage{pgf-pie}`. If unavailable, use a bar chart
   \node[bar,fill=critical,minimum width=2.5cm,anchor=west] at (8.5,0*0.9) {Ship};
 
   % Month markers
-  \foreach \x/\m in {0.5/Jan,2/Mar,4/May,6/Jul,8/Sep,10/Nov} {
+  \foreach \x/\m in {0.5/Jan,2.5/Mar,4.5/May,6.5/Jul,8.5/Sep,10.5/Nov} {
     \node[below,font=\scriptsize] at (\x,-0.5) {\m};
   }
   \draw[gray!30] (0.5,-0.3) -- (11,-0.3);
@@ -387,7 +388,7 @@ Phase 4 & Launch and stabilization & 3 & 2 months & \$100K \\
 \textbf{Total} & & \textbf{5 peak} & \textbf{12 months} & \textbf{\$750K} \\
 \bottomrule
 \end{tabularx}
-\end{table>
+\end{table}
 ```
 
 ### Checklist Table
@@ -464,7 +465,7 @@ and the need for ACID transactions.
 | `~` | `\textasciitilde{}` |
 | `^` | `\textasciicircum{}` |
 | `\` | `\textbackslash{}` |
-| `€` | `\texteuro{}` (requires `eurosym`) or `\EUR{}` |
+| `€` | works as typed with this preamble; else `\texteuro{}` |
 | `©` | `\copyright{}` |
 | `®` | `\textregistered{}` |
 | `™` | `\texttrademark{}` |
@@ -513,6 +514,7 @@ apt-get install -y texlive-latex-extra texlive-fonts-recommended \
 | `Package hyperref Warning: Token not allowed` | Special chars in section titles | Use `\texorpdfstring{LaTeX}{text}` |
 | `Overfull \hbox` | Content too wide | Reduce table/image width or use `\resizebox` |
 | `! Missing $ inserted` | Math symbol outside math mode | Wrap in `$...$` |
-| TOC shows `??` | Single compilation pass | Run `pdflatex` twice |
+| `! LaTeX Error: Unicode character … not set up` | Emoji, arrows, check marks and box characters in the source | Replace them (`$\rightarrow$`, `\faCheck`), or compile with `lualatex` |
+| References show `??`, or the TOC is empty | Single compilation pass | Use `latexmk -pdf`, which runs as many as needed |
 | Fonts look wrong | Missing font packages | Install `texlive-fonts-extra` |
 | `! LaTeX Error: Too many unprocessed floats` | Many consecutive figures | Add `\clearpage` or use `[H]` placement |
