@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Code docs: TSDoc, JSDoc, pydoc, rustdoc, TypeDoc, MkDocs, Sphinx. Use when setting up docstrings, configuring a docs generator, or enforcing doc coverage in CI."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(bun add *), Bash(uv add *), Bash(typedoc *), Bash(ruff check *), Bash(cargo doc *), Bash(mkdocs build *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(bun add *), Bash(uv add *), Bash(npx typedoc *), Bash(ruff check *), Bash(cargo doc *), Bash(mkdocs build *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--level <minimal|standard|strict>] [--type <typescript|javascript|python|rust>] [--generator <typedoc|sphinx|mkdocs|rustdoc>]"
 argument-hint: "[--check-only] [--fix] [--level <minimal|standard|strict>] [--type <typescript|javascript|python|rust>] [--generator <typedoc|sphinx|mkdocs|rustdoc>]"
 name: configure-docs
@@ -54,7 +54,7 @@ Parse from command arguments:
 | Project Type | Default Generator |
 |--------------|-------------------|
 | TypeScript/JavaScript | TypeDoc |
-| Python | MkDocs (simpler) or Sphinx |
+| Python | MkDocs, or Sphinx. Material for MkDocs reaches end of life on 2027-05-05; its successor Zensical reads `mkdocs.yml` |
 | Rust | rustdoc |
 | Multi-language/Other | MkDocs |
 
@@ -80,8 +80,7 @@ For multi-language projects, configure each detected language. Allow `--type` ov
 For each detected language, check existing configuration:
 
 **TypeScript/JavaScript:**
-- [ ] `tsdoc.json` exists (TypeScript)
-- [ ] Biome configured with organize imports
+- [ ] `tsdoc.json` exists when custom TSDoc tags are used
 - [ ] TypeDoc or API Extractor configured for documentation generation
 
 **Python:**
@@ -140,8 +139,8 @@ If `--check-only`, stop here.
 Apply configuration based on detected language. Use templates from [REFERENCE.md](REFERENCE.md):
 
 #### TypeScript Configuration
-1. Create `tsdoc.json` with schema reference
-2. Install TypeDoc: `npm install --save-dev typedoc`
+1. Create `tsdoc.json` if the project defines its own tags
+2. Install TypeDoc: `npm install --save-dev typedoc` (0.28 supports TypeScript 5.0 to 6.0, not 7)
 3. Create `typedoc.json` with entry points and output directory
 
 #### Python Configuration
@@ -158,9 +157,9 @@ Apply configuration based on detected language. Use templates from [REFERENCE.md
 
 Create tests to validate documentation compliance:
 
-1. **TypeScript/JavaScript**: Add `docs:check` script running `typedoc --emit none`
+1. **TypeScript/JavaScript**: Add `docs:check` script running `typedoc --emit none --treatWarningsAsErrors` (broken links are warnings, exit 0 without the flag)
 2. **Python**: Add test file running `ruff check --select D` on source
-3. **Rust**: Add `cargo doc --no-deps` and `cargo clippy -- -W missing_docs` to CI
+3. **Rust**: Run `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` and `cargo clippy -- -D missing_docs` in CI (`-W` never fails)
 
 Use test templates from [REFERENCE.md](REFERENCE.md).
 
@@ -211,10 +210,10 @@ Provide:
 |---------|---------|
 | Quick compliance check | `/configure:docs --check-only` |
 | Auto-fix all issues | `/configure:docs --fix` |
-| Check TSDoc validity | `typedoc --emit none 2>&1 | head -20` |
+| Check TSDoc validity | `npx typedoc --emit none --treatWarningsAsErrors` |
 | Check Python docstrings | `ruff check --select D --output-format=github` |
-| Check Rust doc lints | `cargo doc --no-deps 2>&1 | head -20` |
-| Build docs (MkDocs) | `mkdocs build --strict 2>&1 | tail -5` |
+| Check Rust doc lints | `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` |
+| Build docs (MkDocs) | `mkdocs build --strict` |
 
 ## See Also
 
