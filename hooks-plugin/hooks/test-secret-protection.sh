@@ -1120,7 +1120,8 @@ fi
 echo ""
 echo "a crashed exemption re-check fails closed (#3949):"
 if have_parser; then
-CRASH_BIN=$(mktemp -d)
+CRASH_BIN=$(mktemp -d) || { echo 'mktemp failed' >&2; exit 1; }
+[ -n "$CRASH_BIN" ] && [ -d "$CRASH_BIN" ] || { echo 'bad sandbox dir' >&2; exit 1; }
 REAL_GREP=$(type -P grep)
 cat > "$CRASH_BIN/grep" <<EOF
 #!/bin/sh
