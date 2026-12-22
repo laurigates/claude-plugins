@@ -2,12 +2,12 @@
 name: docs-latex
 description: Convert Markdown to LaTeX with TikZ and compile to PDF. Use when wanting a presentation-quality PDF, a professional report with diagrams, or print-ready documentation.
 args: <file> [--no-compile] [--visualizations] [--report-type=roadmap|lifecycle|general]
-allowed-tools: Bash(pdflatex *), Bash(find *), Bash(which *), Bash(stat *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(latexmk *), Bash(pdfinfo *), Bash(pdftoppm *), Bash(apt-get *), Bash(find *), Bash(which *), Read, Write, Edit, Grep, Glob, TodoWrite
 argument-hint: path/to/document.md
 disable-model-invocation: true
 created: 2026-02-08
-modified: 2026-11-14
-reviewed: 2026-02-08
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # Markdown to LaTeX Conversion
@@ -59,9 +59,9 @@ Apply the Markdown-to-LaTeX conversion rules:
 
 | Markdown | LaTeX |
 |----------|-------|
-| `# Title` | `\chapter{Title}` |
-| `## Section` | `\section{Section}` |
-| `### Subsection` | `\subsection{Subsection}` |
+| `# Title` (the only one) | `\title{Title}` and `\maketitle`, then `\tableofcontents` |
+| `## Section` | `\chapter{Section}` |
+| `### Subsection` | `\section{Subsection}` |
 | `**bold**` | `\textbf{bold}` |
 | `*italic*` | `\textit{italic}` |
 | `` `code` `` | `\texttt{code}` |
@@ -73,6 +73,8 @@ Apply the Markdown-to-LaTeX conversion rules:
 | Code blocks | `\begin{lstlisting}...\end{lstlisting}` |
 | `- [ ]` / `- [x]` | `$\square$` / `$\boxtimes$` (requires `amssymb`) |
 
+In text, escape the LaTeX special characters (`& % $ # _ { } ~ ^ \`). Do not escape inside `lstlisting` or in the URL of `\href`; a `%` or `#` there needs `\%` or `\#` only when the link is inside another command's argument.
+
 ### Step 3: Add visualizations (when --visualizations or data suggests it)
 
 Choose appropriate TikZ/PGFPlots visualizations based on document content. Use the visualization templates from [REFERENCE.md](REFERENCE.md):
@@ -83,21 +85,30 @@ Choose appropriate TikZ/PGFPlots visualizations based on document content. Use t
 
 ### Step 4: Compile to PDF
 
-1. Install LaTeX toolchain if not available:
+1. If `latexmk` is missing, install the toolchain. It takes about 2 GB, so ask first on
+   the user's own machine:
    ```bash
-   apt-get update && apt-get install -y texlive-latex-extra texlive-fonts-recommended \
+   # Debian and Ubuntu
+   apt-get install -y texlive-latex-extra texlive-fonts-recommended \
      texlive-fonts-extra texlive-science latexmk
    ```
-2. Compile with two passes for cross-references:
+   On macOS, install MacTeX (Homebrew cask `mactex-no-gui`).
+2. Compile. `latexmk` repeats the run until the references are stable:
    ```bash
-   pdflatex -interaction=nonstopmode DOCUMENT.tex
-   pdflatex -interaction=nonstopmode DOCUMENT.tex
+   latexmk -pdf -interaction=nonstopmode -halt-on-error DOCUMENT.tex
    ```
-3. If compilation fails, check [REFERENCE.md](REFERENCE.md) for common compilation fixes.
+3. If compilation fails, read the first line that starts with `!` in `DOCUMENT.log`, and
+   check [REFERENCE.md](REFERENCE.md#compilation-troubleshooting).
+4. Look at the pages. A document can compile and still have labels that overlap or text
+   outside the margin:
+   ```bash
+   pdftoppm -r 60 -png DOCUMENT.pdf page
+   ```
+   Read the images of the pages with figures and tables.
 
 ### Step 5: Clean up repository artifacts
 
-Add LaTeX build artifacts to `.gitignore` if not already present: `*.aux`, `*.log`, `*.out`, `*.toc`, `*.lof`, `*.lot`, `*.fls`, `*.fdb_latexmk`, `*.synctex.gz`, `*.bbl`, `*.blg`, `*.nav`, `*.snm`, `*.vrb`.
+Remove the build files with `latexmk -c DOCUMENT.tex`, which keeps the PDF. If the document stays in the repository, add the artifacts to `.gitignore` if not already present: `*.aux`, `*.log`, `*.out`, `*.toc`, `*.lof`, `*.lot`, `*.fls`, `*.fdb_latexmk`, `*.synctex.gz`, `*.bbl`, `*.blg`, `*.nav`, `*.snm`, `*.vrb`.
 
 ## Post-actions
 
@@ -110,12 +121,11 @@ Add LaTeX build artifacts to `.gitignore` if not already present: `*.aux`, `*.lo
 
 | Context | Command |
 |---------|---------|
-| Check LaTeX installed | `which pdflatex 2>/dev/null` |
-| Quick compile | `pdflatex -interaction=nonstopmode -halt-on-error FILE.tex` |
-| Full compile (with TOC) | `pdflatex -interaction=nonstopmode FILE.tex && pdflatex -interaction=nonstopmode FILE.tex` |
-| Check PDF page count | `pdfinfo FILE.pdf 2>/dev/null` |
-| Check PDF file size | `stat -f %z FILE.pdf 2>/dev/null` |
-| Install toolchain | `apt-get install -y texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-science` |
-| Errors only | `pdflatex -interaction=nonstopmode FILE.tex 2>&1` |
+| Check LaTeX installed | `which latexmk` |
+| Compile | `latexmk -pdf -interaction=nonstopmode -halt-on-error FILE.tex` |
+| Errors | search `FILE.log` for lines that start with `!` |
+| Text outside the margin | search `FILE.log` for `Overfull` |
+| Page count and size | `pdfinfo FILE.pdf` |
+| Remove build files | `latexmk -c FILE.tex` |
 
 For detailed LaTeX patterns, TikZ templates, and package reference, see [REFERENCE.md](REFERENCE.md).
