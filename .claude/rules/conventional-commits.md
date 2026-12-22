@@ -42,7 +42,7 @@ Three inputs, routinely conflated:
 | **Files touched** | **which packages** bump |
 | **Scope** | the changelog label — nothing else |
 
-`release-please-config.json` is a 44-package manifest keyed by plugin
+`release-please-config.json` is a manifest keyed by plugin
 directory, so a commit is routed to **every package whose directory it
 touches**. A scope matching no package does *not* suppress the release:
 

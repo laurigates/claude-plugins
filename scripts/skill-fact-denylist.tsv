@@ -107,9 +107,15 @@ kubeval-abandoned	kube	^\s*(- )?(command: )?kubeval 	kubeval is unmaintained; us
 next-images-domains	next	^\s*domains: \[	images.domains is deprecated; use images.remotePatterns (Next.js 16)
 vite-manualchunks	\bvite\b	manualChunks: \(id\)	Vite 8 (Rolldown): build.rolldownOptions.output.codeSplitting
 numpy-needs-libgomp	numpy	libgomp1 .*numpy|numpy.*\blibgomp1\b	The numpy wheel bundles its libraries
-gh-api-jq-arg	gh api	--jq --arg	gh api --jq takes one filter and no --arg; pipe to jq --arg
-ha-legacy-template-platform	home assistant|Home Assistant	^\s*- platform: template\s*$	Removed from Home Assistant: use template: with sensor:/binary_sensor: (2026.12)
+gh-api-jq-arg	gh api	^[^`]*--jq --arg	gh api --jq takes one filter and no --arg; pipe to jq --arg
 ha-mqtt-broker-yaml	Home Assistant	^\s*discovery_prefix: homeassistant|broker: !secret	The MQTT broker is set up in the UI; mqtt: in YAML holds entities only
 ha-lovelace-mode	lovelace:	^  mode: yaml	lovelace mode was removed; use resource_mode: yaml (Home Assistant 2026.12)
 axe-tags-not-cumulative	axe	withTags\(\['wcag2a', 'wcag2aa'\]\)	axe tags are not cumulative: add wcag21a, wcag21aa and wcag22aa
 contrast-595959	contrast	#595959.*4\.56	#595959 on white is 7:1
+bevy-bundles-removed	[Bb]evy	(Sprite|Spatial|Camera2d|Camera3d|Node)Bundle\b	Bevy bundles were removed: spawn the component, its required components follow (0.20)
+bevy-delta-seconds	[Bb]evy	(delta|elapsed)_seconds\(\)	Renamed delta_secs()/elapsed_secs() in Bevy 0.16
+bevy-event-writer	[Bb]evy	add_event::|EventWriter<|EventReader<	Buffered events are messages since Bevy 0.17: Message, MessageWriter, add_message
+gitleaks-staged-before-add	gitleaks	^gitleaks (detect --source|protect --staged)	Old command names; use gitleaks git, git --staged or dir, and stage before a --staged scan (8.19)
+langgraph-create-react-agent	langgraph|langchain	^import \{ createReactAgent|stateModifier:|LANGCHAIN_TRACING_V2	Deprecated or removed: createAgent from langchain, systemPrompt, LANGSMITH_TRACING
+evaluate-benchmark-cases	benchmark\.json	\.cases\[\]	benchmark.json has results[], not cases[] (evaluate-plugin/references/schemas.md)
+git-add-u-phase-commit	REFACTOR_PLAN	git add -u &&	git add -u leaves out new files; name the paths
