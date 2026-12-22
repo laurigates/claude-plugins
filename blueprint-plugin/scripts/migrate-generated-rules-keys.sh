@@ -29,9 +29,14 @@
 #                          untouched, reported (WARN) for a human
 #   retired_key            the manifest carries a key an older skill or template
 #                          wrote and the closed manifest schema rejects (see
-#                          RETIRED_KEYS below; issue #3610) -> deleted. Nothing
-#                          reads them. Runs whether or not generated.rules
-#                          exists. A key outside the list is never deleted: it
+#                          RETIRED_KEYS below; issue #3610) -> deleted. No
+#                          current skill reads them. Runs whether or not
+#                          generated.rules exists. Two values are kept safe:
+#                          generated_artifacts stays while format_version is
+#                          1.x (the v2.0 migration reads it), and a
+#                          last_derived_at date moves to
+#                          task_registry["derive-rules"].last_completed_at
+#                          when that is empty. A key outside the list is never deleted: it
 #                          may be a typo of a real one, which
 #                          check-manifest-schema.py reports.
 #
@@ -153,11 +158,12 @@ sha256_of() { # <file>
 
 # ── Retired keys (issue #3610) ───────────────────────────────────────────────
 # Dot paths that older templates and skills wrote and the closed manifest schema
-# does not accept. Nothing reads them, so the fix is to delete them. This runs
+# does not accept. No current skill reads them, so the fix is to delete them. This runs
 # before the generated.rules logic so it applies on every path, including a
 # manifest with no generated.rules at all.
 #   structure.has_ai_docs   v3.0.0 upgrade template, v1.0->v1.1 migration
-#   generated_artifacts     derive-plans, blueprint-rules
+#   generated_artifacts     derive-plans, blueprint-rules; also a real v1.x key,
+#                           which v1.x-to-v2.0 Step 6 reads: kept on 1.x
 #   import_metadata         derive-plans (now task_registry["derive-plans"])
 #   derived_rules           derive-rules (now task_registry["derive-rules"])
 #   generated.rules.<stat>  the same derive-rules block, written under
@@ -185,6 +191,8 @@ while IFS= read -r rk; do
     retired_findings+=("SEVERITY=WARN TYPE=retired_key KEY=$rk MSG=not in the manifest schema (retired, #3610); delete it")
 done < <(jq -r --argjson keys "$retired_json" '
     . as $m | $keys[] | . as $k | split(".") as $p
+    | select($k != "generated_artifacts"
+        or (($m.format_version // "1") | tostring | test("^1(\\.|$)") | not))
     | select(($m | try getpath($p[:-1]) catch null) as $parent
         | ($parent | type) == "object" and ($parent | has($p[-1])))
     | $k' "$manifest")
@@ -196,7 +204,15 @@ if ! $dry_run && [ "$n_retired" -gt 0 ]; then
     # object, which the select has already ruled out.
     found_json="$(printf '%s\n' ${retired_findings[@]+"${retired_findings[@]}"} | sed -E 's/.* KEY=([^ ]+) .*/\1/' | jq -R . | jq -sc .)"
     if jq --argjson keys "$found_json" --arg at "$at" '
-        delpaths([$keys[] | split(".")])
+        ([.derived_rules, (.generated | objects | .rules)]
+            | map(objects | .last_derived_at | strings | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T")))
+            | first) as $derived_at
+        | if $derived_at != null
+              and (.task_registry | type) == "object"
+              and (.task_registry["derive-rules"] | type) == "object"
+              and .task_registry["derive-rules"].last_completed_at == null
+          then .task_registry["derive-rules"].last_completed_at = $derived_at else . end
+        | delpaths([$keys[] | split(".")])
         | .updated_at = $at
         ' "$manifest" >"$tmp" 2>/dev/null && [ -s "$tmp" ]; then
         mv "$tmp" "$manifest"
