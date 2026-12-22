@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: basedpyright-type-checking
 description: Basedpyright static type checker for Python. Use when setting up type checking, configuring LSP, or comparing type checkers (basedpyright, pyright, mypy alternative).
 user-invocable: false
@@ -68,9 +68,8 @@ basedpyright --verbose
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 include = ["src"]
-exclude = ["**/__pycache__", "**/.venv"]
 
-# Basedpyright-specific strict rules
+# Rules that strict mode leaves off
 reportUnusedCallResult = "error"
 reportImplicitStringConcatenation = "error"
 reportMissingSuperCall = "error"
@@ -83,49 +82,44 @@ reportUninitializedInstanceVariable = "error"
 |------|-------------|----------|
 | `off` | No type checking | Legacy code, migration start |
 | `basic` | Basic type checking | Gradual typing adoption |
-| `standard` | Standard strictness | Most projects (default Pyright) |
+| `standard` | Standard strictness | Pyright's default |
 | `strict` | Strict type checking | Type-safe codebases |
-| `all` | Maximum strictness | High-assurance systems |
+| `recommended` | Every rule on, the less severe ones as warnings; warnings also fail the run (`failOnWarnings`) | **basedpyright's default** when no mode is set |
+| `all` | Every rule on, as errors | High-assurance systems |
 
-### Progressive Type Checking
+### Adopting on an Existing Codebase
 
-```toml
-# Start with basic mode
-[tool.basedpyright]
-typeCheckingMode = "basic"
-include = ["src/new_module"]  # Type check new code only
+Baseline the current errors instead of lowering the mode. Only new errors are
+then reported, and the file shrinks by itself as old ones are fixed:
 
-# Gradually expand
-include = ["src/new_module", "src/api"]
-
-# Eventually enable strict mode
-typeCheckingMode = "strict"
-include = ["src"]
+```bash
+basedpyright --writebaseline      # writes .basedpyright/baseline.json; commit it
 ```
 
 ## Choosing a Type Checker
 
 | Factor | Basedpyright | Pyright | mypy |
 |--------|-------------|---------|------|
-| **Speed** | Fastest | Fastest | Slower |
-| **Strictness** | Strictest defaults | Configurable | Configurable |
-| **LSP Support** | Built-in | Built-in | Via dmypy |
-| **Plugin System** | Limited | Limited | Extensive |
+| **Default mode** | `recommended` (all rules) | `standard` | Non-strict |
+| **LSP Support** | Built-in | Built-in | None (dmypy is a daemon, not a language server) |
+| **Baseline file** | Built-in | No | No |
+| **Plugin System** | None | None | Yes |
 
-**Choose Basedpyright** for maximum type safety with stricter defaults and fastest speed.
+**Choose Basedpyright** for stricter defaults, a baseline, and Pylance features outside VS Code.
 **Choose Pyright** for Microsoft's official support and VS Code Pylance compatibility.
 **Choose mypy** for extensive plugin ecosystem (django-stubs, pydantic-mypy).
 
 ## Inline Error Suppression
 
 ```python
-# Inline type ignore
-result = unsafe_operation()  # type: ignore[reportUnknownVariableType]
-
-# Function-level ignore
-def legacy_function():  # basedpyright: ignore
-    pass
+result = unsafe_operation()  # pyright: ignore[reportUnknownVariableType]
 ```
+
+- The comment is `# pyright: ignore[rule]`. `# basedpyright: ignore` is not
+  recognised, and it covers one line, not a function body.
+- `# type: ignore` is **off by default** (`enableTypeIgnoreComments = false`), so
+  a codebase coming from mypy or pyright sees those errors again.
+- `reportIgnoreCommentWithoutRule` flags an ignore that names no rule.
 
 ## Agentic Optimizations
 
@@ -135,7 +129,7 @@ def legacy_function():  # basedpyright: ignore
 | JSON output | `basedpyright --outputjson` |
 | Watch mode | `basedpyright --watch` |
 | CI check | `uv run basedpyright` |
-| Verbose | `basedpyright --verbose` |
+| Errors only | `basedpyright --level error` |
 
 ## Quick Reference
 
@@ -145,6 +139,7 @@ def legacy_function():  # basedpyright: ignore
 | `--outputjson` | JSON output for tooling |
 | `--verbose` | Verbose diagnostics |
 | `--pythonversion X.Y` | Override Python version |
-| `--level <mode>` | Override type checking mode |
+| `--level <error\|warning>` | Minimum severity to report (not the checking mode, which is config-only) |
+| `--writebaseline` | Record current errors in `.basedpyright/baseline.json` |
 
 For detailed configuration options, LSP integration, migration guides, CI setup, and best practices, see [REFERENCE.md](REFERENCE.md).
