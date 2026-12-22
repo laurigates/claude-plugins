@@ -399,8 +399,8 @@ title := titlecase('hello world')        # "Hello World"
 
 # String building
 prefixed := prepend('prefix_', 'name')   # "prefix_name"
-suffixed := append('name', '_suffix')    # "name_suffix"
-quoted := quote("it's")                  # "'it'\"'\"'s'" (shell-safe)
+suffixed := append('_suffix', 'name')    # "name_suffix" (suffix comes first)
+quoted := quote("it's")                  # 'it'\''s' (shell-safe)
 
 # Path joining
 full := join('a', 'b', 'c')       # "a/b/c"
@@ -428,11 +428,11 @@ just_path := justfile()           # Path of the ROOT justfile, even when evaluat
 
 # External command execution
 output := shell('echo hello')           # Execute and capture output
-output := shell('echo', 'hello')        # With separate args
+greeting := shell('echo "$1"', 'hello')  # Extra arguments arrive as $1, $2, …
 
 # Executable discovery
-bin_path := which('python3')            # Find in PATH, empty if not found
 required_bin := require('python3')      # Find in PATH, error if missing
+# which('python3') is the non-failing form; it needs the unstable `set lists`
 
 # File operations
 exists := path_exists('config.json')    # Boolean check
@@ -442,7 +442,8 @@ contents := read('VERSION')             # Read file contents
 cpus := num_cpus()                      # Number of CPUs
 
 # Error handling
-error('message')                        # Abort with error message
+# error() is an expression, so it goes inside another one
+mode := if env('CI', '') == '' { 'local' } else { error('not for CI') }
 
 # Datetime
 now := datetime('%Y-%m-%d')             # Current date/time formatted
@@ -451,7 +452,7 @@ now := datetime('%Y-%m-%d')             # Current date/time formatted
 matches := semver_matches('1.2.3', '>=1.0.0')
 
 # Random selection
-pick := choose('a', 'b', 'c')           # Random item from list
+token := choose('8', HEX)               # 8 random characters from an alphabet string
 ```
 
 ### Parameter Patterns
@@ -694,8 +695,9 @@ default:
 ### Private Modules
 
 ```just
-# Module with private recipes
-mod _internal  # Hidden from --list
+# Hide the module from --list (a leading `_` does not hide a module)
+[private]
+mod internal
 
 # Or mark recipes private within module
 [private]
@@ -1044,8 +1046,8 @@ just --dump
 # Verbose execution
 just --verbose recipe
 
-# Show justfile search path
-just --list --justfile
+# List the recipes of a specific justfile
+just --justfile path/to/justfile --list
 ```
 
 ### Cross-Platform Gotchas
@@ -1075,15 +1077,15 @@ complex:
 2. **Avoid unnecessary dependencies** - only depend on what's needed
 3. **Use shebang recipes** for multi-command operations (single process)
 4. **Cache expensive operations** - use variables for repeated values
-5. **Parallelize independent work** - run tasks concurrently with `&`
+5. **Parallelize independent work** - `[parallel]` runs a recipe's dependencies concurrently (just 1.42+)
 
 ```just
-# Parallel execution
+# Both builds run at once; `all` fails if either does
+[parallel]
 all: (build "frontend") (build "backend")
-    wait
 
 build target:
-    cd {{target}} && npm run build &
+    cd {{target}} && npm run build
 ```
 
 ## Quick Reference

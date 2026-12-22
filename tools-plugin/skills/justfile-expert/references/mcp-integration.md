@@ -8,23 +8,22 @@ The `just-mcp` MCP server enables AI assistants to discover and execute justfile
 
 **Installation:**
 ```bash
-# Via npm
-npx just-mcp --stdio
-
-# Via pip/uvx
-uvx just-mcp --stdio
-
-# Via cargo
 cargo install just-mcp
 ```
 
-**Claude Desktop configuration (`.claude/mcp.json`):**
+Install it from crates.io only
+([PromptExecution/just-mcp](https://github.com/PromptExecution/just-mcp)). The
+npm package named `just-mcp` is a third-party placeholder, not this server, and
+PyPI has no package of that name (checked 2026-12-22), so a config that fetches
+it through an npm or PyPI runner executes whatever is published there later.
+
+**Claude Code configuration (`.mcp.json` in the project root):**
 ```json
 {
   "mcpServers": {
     "just-mcp": {
-      "command": "npx",
-      "args": ["-y", "just-mcp", "--stdio"]
+      "command": "just-mcp",
+      "args": ["--stdio"]
     }
   }
 }

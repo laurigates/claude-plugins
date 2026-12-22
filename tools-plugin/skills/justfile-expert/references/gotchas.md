@@ -76,8 +76,12 @@ latest := `ls runs/ | grep -E '^run-' | tail -1`   # evaluated for EVERY recipe
 With no matching file, `grep` exits 1, `pipefail` makes the pipeline fail, and
 just aborts with `Backtick failed with exit code 1` — while running `just fmt`,
 a recipe that never reads `latest`. `just --dry-run <recipe>` exits 0 on the
-same justfile (checked with just 1.59), so the failure only shows up on a real
+same justfile (checked with just 1.60), so the failure only shows up on a real
 run.
+
+`set lazy` (just 1.47+) skips variables the chosen recipe does not use, which
+protects `just fmt` here. The recipes that do read `latest` still abort on an
+empty directory, and an older just rejects the setting.
 
 Fix: move the logic into a script that exits 0 on an empty result and prints
 nothing, call it from inside the recipes that need it, and give the script a
