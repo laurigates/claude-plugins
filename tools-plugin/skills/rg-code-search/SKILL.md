@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: rg-code-search
 description: "ripgrep (rg) fast code search: smart defaults, regex, file filtering. Use when searching for text patterns, code snippets, or doing multi-file analysis."
 user-invocable: false
@@ -31,9 +31,7 @@ Expert knowledge for using `rg` (ripgrep) as a blazingly fast code search tool w
 **ripgrep Advantages**
 - Extremely fast (written in Rust)
 - Respects `.gitignore` automatically
-- Smart case-insensitive search
 - Recursive by default
-- Colorized output
 - Multi-line search support
 - Replace functionality
 
@@ -41,26 +39,27 @@ Expert knowledge for using `rg` (ripgrep) as a blazingly fast code search tool w
 
 ### Simple Search
 ```bash
-# Basic search
-rg pattern                  # Search in current directory
+# Basic search: name the path. Without one, rg reads stdin when stdin is a
+# pipe or socket, as in many agent and CI shells, and waits there forever.
+rg pattern .                # Search in current directory
 rg "import numpy"           # Search for exact phrase
 rg function_name            # Search for function name
 
-# Case-sensitive search
-rg -s Pattern               # Force case-sensitive
-rg -i PATTERN               # Force case-insensitive
+# Case: sensitive by default
+rg -i PATTERN               # Case-insensitive
+rg -S pattern               # Smart: insensitive unless the pattern has a capital
 ```
 
 ### File Type Filtering
 ```bash
 # Search specific file types
 rg pattern -t py            # Python files only
-rg pattern -t rs            # Rust files only
+rg pattern -t rust          # Rust files only (`-t rs` is an unknown type)
 rg pattern -t js            # JavaScript files
 rg pattern -t md            # Markdown files
 
 # Multiple types
-rg pattern -t py -t rs      # Python and Rust
+rg pattern -t py -t rust    # Python and Rust
 
 # List available types
 rg --type-list              # Show all known types
@@ -108,21 +107,21 @@ rather than content, prefer `rg -l <pattern>` or `find -type d -name <name>`.
 ### Content Filtering
 ```bash
 # Search only in files containing pattern
-rg --files-with-matches "import.*React" | xargs rg "useState"
+rg -l0 "import.*React" . | xargs -0 rg "useState"
 
-# Exclude files by content
-rg pattern --type-not markdown
+# Exclude a file type
+rg pattern -T markdown
 
-# Search only uncommitted files
-rg pattern $(git diff --name-only)
+# Search only files with unstaged changes (an empty list searches nothing)
+git diff --name-only -z | xargs -0 -r rg pattern
 ```
 
-### Size and Hidden Files
+### Size, Ignored and Hidden Files
 ```bash
-# Include hidden files
-rg pattern -u               # Include hidden
-rg pattern -uu              # Include hidden + .gitignore'd
-rg pattern -uuu             # Unrestricted: everything
+rg pattern -u               # Also .gitignore'd files (--no-ignore)
+rg pattern -uu              # Also hidden files (--no-ignore --hidden)
+rg pattern -uuu             # Also binary files: everything
+rg pattern --hidden -g '!.git/'   # Hidden files, still honouring .gitignore
 
 # Exclude by size
 rg pattern --max-filesize 1M  # Skip files over 1MB
@@ -137,17 +136,18 @@ rg pattern --max-filesize 1M  # Skip files over 1MB
 | `-t TYPE` | File type filter | `rg -t py pattern` |
 | `-g GLOB` | Glob pattern | `rg -g '*.rs' pattern` |
 | `-i` | Case-insensitive | `rg -i pattern` |
-| `-s` | Case-sensitive | `rg -s Pattern` |
+| `-S` | Smart case | `rg -S pattern` |
+| `-F` | Fixed string, no regex | `rg -F "requests.get("` |
 | `-w` | Match whole words | `rg -w word` |
 | `-l` | Files with matches | `rg -l pattern` |
 | `-c` | Count per file | `rg -c pattern` |
 | `-A N` | Lines after | `rg -A 5 pattern` |
 | `-B N` | Lines before | `rg -B 3 pattern` |
 | `-C N` | Context lines | `rg -C 2 pattern` |
-| `-U` | Multi-line | `rg -U 'pattern.*'` |
-| `-u` | Include hidden | `rg -u pattern` |
-| `--replace` | Replace text | `rg pattern --replace new` |
+| `-U` | Match across lines | `rg -U 'fn \w+\([^)]*\)'` |
+| `-u` | Include ignored files | `rg -u pattern` |
+| `-r` | Replace in the output; files are not changed | `rg pattern -r new` |
 
-This makes rg the preferred tool for fast, powerful code search in development workflows.
+Exit code: 0 match, 1 no match, 2 error.
 
 For the full regex and multi-line recipes, output formatting, language-specific search patterns, tool integrations, performance tuning, and the complete file-type table, see [REFERENCE.md](REFERENCE.md).

@@ -23,9 +23,10 @@ rg '\d{3}-\d{4}'            # Phone numbers
 
 ### Multi-line Search
 ```bash
-# Multi-line patterns
-rg -U 'fn.*\{.*\}'          # Function definitions (Rust)
-rg -U 'struct.*{[^}]*}'     # Struct definitions
+# Multi-line patterns: with -U, `.` still stops at a newline. Use a negated
+# class, or --multiline-dotall.
+rg -U 'fn [^{]*\{[^}]*\}'    # Rust functions without nested braces
+rg -U 'struct [^{]*\{[^}]*\}'  # Struct definitions
 
 # Context lines
 rg -A 5 pattern             # Show 5 lines after
@@ -38,12 +39,12 @@ rg -C 2 pattern             # Show 2 lines before and after
 # Control output
 rg -l pattern               # List files with matches only
 rg -c pattern               # Count matches per file
-rg --count-matches pattern  # Total match count
+rg --count-matches pattern  # Matches per file (-c counts matching lines)
 
 # Show context
-rg -n pattern               # Show line numbers (default)
+rg -n pattern               # Line numbers (default only on a terminal; pass it when piping)
 rg -N pattern               # Don't show line numbers
-rg --heading pattern        # Group by file (default)
+rg --heading pattern        # Group by file (default only on a terminal)
 rg --no-heading pattern     # Don't group by file
 
 # Customize output
@@ -74,7 +75,7 @@ rg 'functionName\('         # Direct calls
 rg '\.methodName\('         # Method calls
 
 # Find imports
-rg '^import.*module_name'   # Python imports
+rg '^(from|import) .*module_name'   # Python imports
 rg '^use.*crate_name'       # Rust uses
 rg "^import.*'package'"     # JavaScript imports
 ```
@@ -84,7 +85,7 @@ rg "^import.*'package'"     # JavaScript imports
 # Find TODOs and FIXMEs
 rg 'TODO|FIXME|XXX|HACK'    # Find all markers
 rg -t py '#\s*TODO'         # Python TODOs
-rg -t rs '//\s*TODO'        # Rust TODOs
+rg -t rust '//\s*TODO'      # Rust TODOs
 
 # Find debug statements
 rg 'console\.log'           # JavaScript
@@ -101,12 +102,12 @@ rg 'exec\('                 # Exec usage
 ```bash
 # Find tests
 rg '^def test_' -t py       # Python tests
-rg '#\[test\]' -t rs        # Rust tests
+rg '#\[test\]' -t rust      # Rust tests
 rg "describe\(|it\(" -t js  # JavaScript tests
 
 # Find skipped tests
 rg '@skip|@pytest.mark.skip' -t py
-rg '#\[ignore\]' -t rs
+rg '#\[ignore\]' -t rust
 rg 'test\.skip|it\.skip' -t js
 ```
 
@@ -117,11 +118,9 @@ rg 'test\.skip|it\.skip' -t js
 # Preview replacements
 rg pattern --replace replacement
 
-# Perform replacement (requires external tool)
-rg pattern -l | xargs sed -i 's/pattern/replacement/g'
-
-# With confirmation (using fd and interactive)
-fd -e rs | xargs rg pattern --files-with-matches | xargs -I {} sh -c 'vim -c "%s/pattern/replacement/gc" -c "wq" {}'
+# Apply: rg never writes files
+rg -l0 pattern . | xargs -0 -r sed -i 's/pattern/replacement/g'      # GNU sed
+rg -l0 pattern . | xargs -0 -r sed -i '' 's/pattern/replacement/g'   # macOS sed
 ```
 
 ### Integration with Other Tools
@@ -156,14 +155,11 @@ rg pattern -c | sort -t: -k2 -rn | head -10
 ```bash
 # Limit search
 rg pattern --max-depth 3    # Limit directory depth
-rg pattern -g '*.rs' -t rust  # Use type filters
+rg pattern -t rust          # Use type filters
 
-# Parallel processing (default)
+# Threads (parallel by default)
 rg pattern -j 4             # Use 4 threads
-
-# Memory management
-rg pattern --mmap           # Use memory maps (faster)
-rg pattern --no-mmap        # Don't use memory maps
+rg pattern --sort path      # Stable order, at the cost of parallelism
 ```
 
 ### Large Codebase Strategies
@@ -171,10 +167,6 @@ rg pattern --no-mmap        # Don't use memory maps
 # Narrow scope first
 rg pattern src/             # Specific directory
 rg pattern -t py -g '!test*'  # Specific type, exclude tests
-
-# Use file list caching
-rg --files > /tmp/files.txt
-rg pattern $(cat /tmp/files.txt)
 
 # Exclude large directories
 rg pattern -g '!{target,node_modules,dist,build}/'
@@ -197,7 +189,7 @@ rg pattern -g '!{target,node_modules,dist,build}/'
 
 **Tips for Effective Searches**
 - Escape regex special characters in patterns
-- Use `-u` flags when searching ignored/hidden files
+- Use `-u` for ignored files and `-uu` for hidden ones too
 - Exclude large binary/generated files with `--glob '!vendor'`
 - Prefer rg over grep for speed and smart defaults
 
@@ -206,9 +198,9 @@ rg pattern -g '!{target,node_modules,dist,build}/'
 | Type | Extensions |
 |------|------------|
 | `-t py` | Python (.py, .pyi) |
-| `-t rs` | Rust (.rs) |
-| `-t js` | JavaScript (.js, .jsx) |
-| `-t ts` | TypeScript (.ts, .tsx) |
+| `-t rust` | Rust (.rs) |
+| `-t js` | JavaScript (.js, .jsx, .cjs, .mjs, .vue) |
+| `-t ts` | TypeScript (.ts, .tsx, .cts, .mts) |
 | `-t go` | Go (.go) |
 | `-t md` | Markdown (.md, .markdown) |
 | `-t yaml` | YAML (.yaml, .yml) |
@@ -218,10 +210,10 @@ rg pattern -g '!{target,node_modules,dist,build}/'
 
 ```bash
 # Find function definitions across codebase
-rg '^\s*(def|fn|function)\s+\w+' -t py -t rs -t js
+rg '^\s*(def|fn|function)\s+\w+' -t py -t rust -t js
 
 # Find all imports
-rg '^(import|use|require)' -t py -t rs -t js
+rg '^(import|use|require)' -t py -t rust -t js
 
 # Find potential bugs
 rg 'TODO|FIXME|XXX|HACK|BUG'
@@ -233,5 +225,5 @@ rg -t py '^def test_' -c
 rg -U 'def \w+.*\n(.*\n){50,}' -t py
 
 # Security audit
-rg 'password|api_key|secret|token' -i -g '!*.{lock,log}'
+rg -i 'password|api_key|secret|token' -g '!*.{lock,log}' .
 ```
