@@ -59,46 +59,31 @@ Full ARIA widget patterns, keyboard navigation implementations, testing recipes,
 
 ### Modal Dialog
 
+Use the native element. `showModal()` makes the rest of the page inert, moves focus
+into the dialog, closes it on Escape and returns focus to the opener:
+
 ```html
-<div role="dialog"
-     aria-modal="true"
-     aria-labelledby="dialog-title"
-     aria-describedby="dialog-desc">
+<dialog id="confirm" aria-labelledby="dialog-title" aria-describedby="dialog-desc">
   <h2 id="dialog-title">Confirm Action</h2>
   <p id="dialog-desc">Are you sure you want to proceed?</p>
-  <button>Cancel</button>
-  <button>Confirm</button>
-</div>
+  <form method="dialog">
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="confirm">Confirm</button>
+  </form>
+</dialog>
 ```
 
 ```typescript
-// Focus trap implementation
-function trapFocus(dialog: HTMLElement) {
-  const focusable = dialog.querySelectorAll(
-    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-  );
-  const first = focusable[0] as HTMLElement;
-  const last = focusable[focusable.length - 1] as HTMLElement;
-
-  dialog.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-    if (e.key === 'Escape') {
-      closeDialog();
-    }
-  });
-
-  // Move focus to first element
-  first.focus();
-}
+const dialog = document.querySelector<HTMLDialogElement>('#confirm')!;
+dialog.addEventListener('close', () => {
+  if (dialog.returnValue === 'confirm') proceed();
+});
+openButton.addEventListener('click', () => dialog.showModal());
 ```
+
+Give the safest action the initial focus. For a custom `role="dialog"` with
+`aria-modal="true"`, set `inert` on the rest of the page instead of writing a focus
+trap, and restore the focus yourself.
 
 ### Tabs
 
@@ -119,19 +104,29 @@ function trapFocus(dialog: HTMLElement) {
   </button>
 </div>
 
-<div role="tabpanel" id="panel-1" aria-labelledby="tab-1">
+<!-- tabindex="0" when the panel has no focusable content -->
+<div role="tabpanel" id="panel-1" aria-labelledby="tab-1" tabindex="0">
   General settings content
 </div>
-<div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+<div role="tabpanel" id="panel-2" aria-labelledby="tab-2" tabindex="0" hidden>
   Privacy settings content
 </div>
 ```
 
 ```typescript
+function activateTab(tab: HTMLElement) {
+  for (const t of tablist.querySelectorAll<HTMLElement>('[role="tab"]')) {
+    const selected = t === tab;
+    t.setAttribute('aria-selected', String(selected));
+    t.tabIndex = selected ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')!)!.hidden = !selected;
+  }
+}
+
 // Tab keyboard navigation
 tablist.addEventListener('keydown', (e) => {
-  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-  const current = tabs.indexOf(document.activeElement as Element);
+  const tabs = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]'));
+  const current = tabs.indexOf(document.activeElement as HTMLElement);
 
   let next: number;
   switch (e.key) {
@@ -152,28 +147,29 @@ tablist.addEventListener('keydown', (e) => {
   }
 
   e.preventDefault();
-  (tabs[next] as HTMLElement).focus();
+  tabs[next].focus();
   activateTab(tabs[next]);
 });
 ```
 
 ### Live Regions
 
+The region must be in the page, empty, before the message is written into it.
+`role="status"` and `role="alert"` already imply the `aria-live` value.
+
 ```html
 <!-- Status messages -->
-<div role="status" aria-live="polite">
+<div role="status">
   Form saved successfully
 </div>
 
 <!-- Alerts (interrupts) -->
-<div role="alert" aria-live="assertive">
+<div role="alert">
   Error: Connection lost
 </div>
 
-<!-- Progress updates -->
-<div aria-live="polite" aria-atomic="true">
-  Loading: 45% complete
-</div>
+<!-- Progress: a value on demand; do not announce every percent -->
+<progress max="100" value="45" aria-label="Upload"></progress>
 ```
 
 ## Keyboard Navigation
@@ -192,11 +188,11 @@ tablist.addEventListener('keydown', (e) => {
 ### Focus Management
 
 ```typescript
-// Return focus after modal close
-const triggerElement = document.activeElement;
-openModal();
+// Return focus after closing a custom overlay (<dialog> does this itself)
+const triggerElement = document.activeElement as HTMLElement | null;
+openOverlay();
 // On close:
-closeModal();
+closeOverlay();
 triggerElement?.focus();
 
 // Move focus to error
@@ -204,8 +200,10 @@ function showValidationErrors() {
   const firstError = document.querySelector('[aria-invalid="true"]');
   (firstError as HTMLElement)?.focus();
 }
+```
 
-// Skip link
+```html
+<!-- Skip link: the first focusable element -->
 <a href="#main-content" class="skip-link">Skip to main content</a>
 <main id="main-content" tabindex="-1">...</main>
 ```
@@ -247,7 +245,7 @@ function setRovingTabindex(container: HTMLElement, selector: string) {
 
 ```bash
 # axe-core CLI
-npx @axe-core/cli https://localhost:3000
+npx @axe-core/cli http://localhost:3000
 
 # Lighthouse accessibility audit
 npx lighthouse http://localhost:3000 --only-categories=accessibility --output=json
@@ -255,9 +253,12 @@ npx lighthouse http://localhost:3000 --only-categories=accessibility --output=js
 # pa11y
 npx pa11y http://localhost:3000
 
-# jest-axe for unit tests
+# Unit tests: jest-axe, or vitest-axe with Vitest
 npm install --save-dev jest-axe
 ```
+
+jsdom does no layout, so jest-axe cannot check colour contrast or target size; the
+Playwright test does.
 
 ```typescript
 // jest-axe example
@@ -281,7 +282,8 @@ test('page should not have accessibility violations', async ({ page }) => {
   await page.goto('/');
 
   const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa'])
+    // The tags are not cumulative: list each version
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
 
   expect(results.violations).toEqual([]);
@@ -293,7 +295,7 @@ test('page should not have accessibility violations', async ({ page }) => {
 **Keyboard Navigation**
 - [ ] All interactive elements reachable via Tab
 - [ ] Focus order matches visual order
-- [ ] Focus indicator always visible
+- [ ] Focus indicator always visible, and not under a sticky header
 - [ ] No keyboard traps
 - [ ] Escape closes modals/menus
 
@@ -305,7 +307,7 @@ test('page should not have accessibility violations', async ({ page }) => {
 - [ ] Test: Dynamic content announced
 
 **Visual Testing**
-- [ ] Zoom to 200% without horizontal scroll
+- [ ] Text readable at 200% zoom; no horizontal scroll at 400% (1280 px window)
 - [ ] Color contrast meets ratios
 - [ ] Information not conveyed by color alone
 - [ ] Focus indicators visible in all themes
@@ -341,6 +343,8 @@ test('page should not have accessibility violations', async ({ page }) => {
 
 ### Missing Heading Structure
 
+A skipped level is not a WCAG failure as such, but screen reader users navigate by it.
+
 ```html
 <!-- Bad: Skipping heading levels -->
 <h1>Page Title</h1>
@@ -372,7 +376,7 @@ button:focus-visible {
 .text { color: #999; background: #fff; } /* 2.85:1 ratio */
 
 /* Good: Sufficient contrast */
-.text { color: #595959; background: #fff; } /* 4.56:1 ratio */
+.text { color: #595959; background: #fff; } /* 7:1 ratio; #767676 is the lightest grey that passes AA */
 ```
 
 ## CSS Utilities
@@ -386,7 +390,7 @@ button:focus-visible {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
