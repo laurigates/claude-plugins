@@ -168,6 +168,17 @@ grep -q 'tier=decision .*path=[^ ]*/toptagged ' <<<"$tag_lines" \
   || fail "tagged dir directly under the scan root must be tier=decision"
 pass "cachedir-tag reads unterminated tags, quotes cmd, top-level is a decision"
 
+# A trailing slash on --home-dir/--root (tab completion) must not turn the
+# top-level decision into safe, nor report a catalogued tagged dir twice.
+out_slash="$(bash "$scan" --home-dir "$fx/" --root "$fx/" --catalog "$catalog" --min-mb 1 2>&1)"
+slash_lines="$(grep 'SUSPECT id=cachedir-tag ' <<<"$out_slash")"
+grep -q 'tier=decision .*path=[^ ]*/toptagged ' <<<"$slash_lines" \
+  || fail "trailing-slash root: top-level tagged dir must stay tier=decision"
+grep -q 'path=[^ ]*/\.cache/uv ' <<<"$slash_lines" \
+  && fail "trailing-slash root: catalogued tagged dir was reported twice"
+grep -q "^ROOTS=$fx\$" <<<"$out_slash" || fail "trailing slash not stripped from --root"
+pass "trailing slashes on --home-dir/--root are stripped"
+
 # --- --help and unknown arguments -----------------------------------------
 out_help="$(bash "$scan" --help --home-dir "$fx" 2>&1)"
 rc_help=$?

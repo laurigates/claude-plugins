@@ -73,6 +73,15 @@ done
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${catalog:=${script_dir}/suspects.tsv}"
 [ "${#roots[@]}" -gt 0 ] || roots=("$home_dir")
+# A trailing slash (shell tab completion) would make find spell paths unlike the
+# catalog pass and break the path comparisons below; strip it, leaving "/".
+strip_slash() {
+  local p="$1"
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+  printf '%s' "$p"
+}
+home_dir="$(strip_slash "$home_dir")"
+for i in "${!roots[@]}"; do roots[i]="$(strip_slash "${roots[i]}")"; done
 min_kb=$(( min_mb * 1024 ))
 
 # KB -> human (input already in KB; 1 unit == 1 KiB).
@@ -202,8 +211,10 @@ for root in "${roots[@]}"; do
     # A tag at the home dir or a scan root, or one level under either, would
     # have the cleanup take a whole top-level tree: make that a decision.
     tag_tier=safe
+    up=${d%/*}
+    [ -n "$up" ] || up=/
     for top in "$home_dir" "${roots[@]}"; do
-      if [ "$d" = "$top" ] || [ "${d%/*}" = "$top" ]; then tag_tier=decision; break; fi
+      if [ "$d" = "$top" ] || [ "$up" = "$top" ]; then tag_tier=decision; break; fi
     done
     printf -v qd '%q' "$d"
     echo "SUSPECT id=cachedir-tag tier=$tag_tier size_kb=$size path=$d cmd=\"rm -rf -- $qd\""
