@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "API contract testing: Pact, OpenAPI validation, JSON Schema/Zod. Use when adding consumer/provider contract tests or detecting breaking API changes in CI."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--type <pact|openapi|schema>]"
@@ -63,7 +63,7 @@ Check for these indicators:
 | `pact` in dependencies | Pact contract testing | Installed |
 | `openapi.yaml` or `swagger.json` | OpenAPI specification | Present |
 | `@apidevtools/swagger-parser` | OpenAPI validation | Configured |
-| `ajv` in dependencies | JSON Schema validation | Configured |
+| `ajv` or `zod` in dependencies | Schema validation | Configured |
 | `pacts/` directory | Pact contracts | Present |
 
 ### Step 2: Analyze current state
@@ -230,5 +230,5 @@ For detailed templates and code examples, see [REFERENCE.md](REFERENCE.md).
 - `/configure:all` - Run all compliance checks
 - `testing-plugin:contract-fixture-mirror` - Broker-free cross-repo fixture contracts
 - **Pact documentation**: https://docs.pact.io
-- **OpenAPI specification**: https://swagger.io/specification
+- **OpenAPI specification**: https://spec.openapis.org/oas/latest.html
 - **Zod documentation**: https://zod.dev
