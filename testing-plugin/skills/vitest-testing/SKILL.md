@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: vitest-testing
 description: "Vitest test runner — Vite-native, ESM, watch/UI mode, coverage, mocking, snapshots. Use when setting up tests for Vite projects, migrating from Jest, or needing fast execution."
 user-invocable: false
@@ -10,7 +10,7 @@ allowed-tools: Glob, Grep, Read, Bash(bunx vitest *), Edit, Write, TodoWrite, We
 
 # Vitest Testing
 
-Vitest is a modern test runner designed for Vite projects. It's fast, ESM-native, and provides a Jest-compatible API with better TypeScript support and instant HMR-powered watch mode.
+Vitest runs tests through Vite: it reuses the project's Vite config and offers an API close to Jest's. Examples target Vitest **5** (Node 22.12+, Vite 6.4+).
 
 ## When to Use This Skill
 
@@ -25,10 +25,10 @@ Vitest is a modern test runner designed for Vite projects. It's fast, ESM-native
 ## Core Expertise
 
 - **Vite-native**: Reuses Vite config, transforms, and plugins
-- **Fast**: Instant feedback with HMR-powered watch mode
-- **Jest-compatible**: Drop-in replacement with similar API
+- **Watch mode**: Reruns only the tests a change affects
+- **Jest-like API**: Mocks behave differently in places (see REFERENCE.md § Migration from Jest)
 - **TypeScript**: First-class TypeScript support
-- **ESM**: Native ESM support, no transpilation needed
+- **ESM**: Native ESM support
 - **jsdom DOM tests**: and the assertions that silently lie under it (see below)
 
 ## Installation
@@ -39,6 +39,18 @@ bun add --dev @vitest/coverage-v8      # Coverage (recommended)
 bun add --dev happy-dom                # DOM testing (optional)
 bunx vitest --version                  # Verify
 ```
+
+## Upgrading to 5
+
+| Before | Vitest 5 |
+|--------|----------|
+| `import { bench } from 'vitest'` | `test('x', async ({ bench }) => { await bench('x', fn).run() })` |
+| `vi.mock()` inside `describe` or `test` | Throws. Move it to the top level, or use `vi.doMock()` |
+| Unawaited `expect(p).resolves` / `.rejects` | Fails the test. Add `await` |
+| `-t 'suite test'` | Names are joined with ` > `: `-t 'suite > test'` |
+| `--reporter=json` / `junit` printed to stdout | Writes `.vitest/json/output.json` / `.vitest/junit/output.xml`. Set `outputFile` to choose |
+| Mock calls carried over between tests | `clearMocks` is on by default |
+| `vitest` found a parent directory's config | Pass `--config ../vitest.config.ts` |
 
 ## Configuration (vitest.config.ts)
 
@@ -58,12 +70,14 @@ export default defineConfig({
 ```bash
 bunx vitest                            # Watch mode (default)
 bunx vitest run                        # Run once (CI mode)
-bunx vitest --coverage                 # With coverage
-bunx vitest src/utils.test.ts          # Specific file
-bunx vitest -t "should add numbers"    # Filter by name
-bunx vitest related src/utils.ts       # Related tests
-bunx vitest -u                         # Update snapshots
-bunx vitest bench                      # Benchmarks
+bunx vitest run --coverage             # With coverage
+bunx vitest run src/utils.test.ts      # Specific file
+bunx vitest run -t "should add numbers"  # Filter by name
+bunx vitest related --run src/utils.ts # Tests that import this file
+bunx vitest run --changed              # Tests affected by uncommitted changes
+bunx vitest run --lastFailed           # Only what failed last time
+bunx vitest run -u                     # Update snapshots
+bunx vitest bench                      # Benchmarks (*.bench.ts)
 bunx vitest --ui                       # UI mode
 ```
 
@@ -199,7 +213,7 @@ vi.mock('./api', () => ({
 // Mock timers
 vi.useFakeTimers();
 vi.advanceTimersByTime(1000);
-vi.restoreAllMocks();
+vi.useRealTimers(); // restoreAllMocks() does not undo fake timers
 
 // Spy on method
 const spy = vi.spyOn(object, 'method');
@@ -222,20 +236,23 @@ test('inline snapshot', () => {
 
 ```bash
 bun add --dev @vitest/coverage-v8
-bunx vitest --coverage
+bunx vitest run --coverage
 ```
 
-Key config options: `provider`, `reporter`, `include`, `exclude`, `thresholds`.
+Set `coverage.include`: without it the report lists only files that a test
+imported, so an untested file does not lower the percentage. Other options:
+`provider`, `reporter`, `exclude`, `thresholds`.
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Quick test | `bunx vitest --reporter=dot --bail=1` |
-| CI test | `bunx vitest run --reporter=junit` |
-| Coverage check | `bunx vitest --coverage --reporter=dot` |
+| Quick test | `bunx vitest run --reporter=dot --bail=1` |
+| CI test | `bunx vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml` |
+| Coverage check | `bunx vitest run --coverage --reporter=dot` |
 | Single file | `bunx vitest run src/utils.test.ts --reporter=dot` |
-| Failed only | `bunx vitest --changed --bail=1` |
+| Failed only | `bunx vitest run --lastFailed --bail=1` |
+| Changed code only | `bunx vitest run --changed` |
 
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
 

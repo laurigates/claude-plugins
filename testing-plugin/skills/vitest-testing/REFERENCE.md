@@ -6,8 +6,7 @@ Detailed reference material for Vitest test runner configuration, mocking, migra
 
 ```typescript
 // vitest.config.ts
-import { defineConfig } from 'vitest/config';
-import path from 'path';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
@@ -15,16 +14,12 @@ export default defineConfig({
     environment: 'node', // or 'happy-dom' for browser-like environment
     setupFiles: ['./test/setup.ts'],
     include: ['**/*.{test,spec}.{js,ts,jsx,tsx}'],
-    exclude: ['node_modules', 'dist', 'build', '.next'],
+    // Setting exclude replaces the defaults, so spread them
+    exclude: [...configDefaults.exclude, 'dist/**', '.next/**'],
     coverage: {
       provider: 'v8', // or 'istanbul'
       reporter: ['text', 'json', 'html', 'lcov'],
-      exclude: [
-        'node_modules/',
-        'test/',
-        '**/*.config.{js,ts}',
-        '**/*.d.ts',
-      ],
+      include: ['src/**/*.{ts,tsx}'], // count untested files too
       thresholds: {
         lines: 80,
         functions: 80,
@@ -33,13 +28,13 @@ export default defineConfig({
       },
     },
     testTimeout: 10000,
-    mockReset: true,
-    restoreMocks: true,
-    clearMocks: true,
+    restoreMocks: true, // undo vi.spyOn before each test
+    unstubGlobals: true, // undo vi.stubGlobal
+    unstubEnvs: true, // undo vi.stubEnv
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': new URL('./src', import.meta.url).pathname,
     },
   },
 });
@@ -111,19 +106,15 @@ test('mock return values', () => {
 ### Mock Modules
 
 ```typescript
-import { vi, beforeEach, test, expect } from 'vitest';
+import { vi, test, expect } from 'vitest';
 
-// Mock entire module
+// Mock entire module. Hoisted above the imports, so it must be at the top level
 vi.mock('./api', () => ({
   fetchUser: vi.fn(() => Promise.resolve({ id: 1, name: 'John' })),
   createUser: vi.fn(),
 }));
 
-import { fetchUser, createUser } from './api';
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+import { fetchUser } from './api';
 
 test('uses mocked api', async () => {
   const user = await fetchUser(1);
@@ -139,7 +130,7 @@ import { vi, test, expect } from 'vitest';
 
 // Mock only specific exports
 vi.mock('./utils', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<typeof import('./utils')>();
   return {
     ...actual,
     add: vi.fn(() => 999), // Mock only 'add'
@@ -154,6 +145,9 @@ test('partial mock', () => {
 });
 ```
 
+The mock replaces what *importers* of `./utils` see. A function inside `utils`
+that calls `add` itself still calls the real one.
+
 ### Mock Timers
 
 ```typescript
@@ -164,7 +158,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  vi.useRealTimers(); // vi.restoreAllMocks() leaves the fake timers in place
 });
 
 test('timer mocking', () => {
@@ -193,11 +187,8 @@ test('fast-forward time', () => {
 import { vi, test, expect } from 'vitest';
 
 test('mock fetch', async () => {
-  global.fetch = vi.fn(() =>
-    Promise.resolve({
-      json: () => Promise.resolve({ data: 'mocked' }),
-    })
-  );
+  // Undone by unstubGlobals: true, or by vi.unstubAllGlobals()
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: 'mocked' })));
 
   const response = await fetch('https://api.example.com');
   const data = await response.json();
@@ -216,7 +207,7 @@ test('mock fetch', async () => {
 bun add --dev @vitest/coverage-v8
 
 # Run with coverage
-bunx vitest --coverage
+bunx vitest run --coverage
 ```
 
 **Configuration:**
@@ -228,12 +219,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
-      exclude: [
-        'node_modules/',
-        'test/',
-        '**/*.config.ts',
-        '**/*.d.ts',
-      ],
+      exclude: ['src/generated'], // a plain path matches everything inside it
       thresholds: {
         lines: 80,
         functions: 80,
@@ -248,17 +234,12 @@ export default defineConfig({
 ### Istanbul Provider
 
 ```bash
-# Install
+# Install, then set coverage.provider to 'istanbul'
 bun add --dev @vitest/coverage-istanbul
-
-# Run with coverage
-bunx vitest --coverage
 ```
 
-**When to use:**
-- Need specific Istanbul features
-- Migrating from Jest (Istanbul is default)
-- Note: Slower than v8
+Use it where V8 coverage is not available (a runtime other than V8, or browser
+mode in Firefox or WebKit). It instruments the source, so it is slower.
 
 ## Watch Mode - Detailed
 
@@ -267,21 +248,23 @@ bunx vitest --coverage
 bunx vitest
 
 # Commands in watch mode:
-# - r: rerun all tests
+# - a or Enter: rerun all tests
+# - r: rerun the current pattern
 # - f: rerun only failed tests
 # - u: update snapshots
+# - i: review failed snapshots one by one
 # - p: filter by filename
 # - t: filter by test name
+# - w: filter by project
 # - q: quit
 ```
 
-**Configuration:**
+Vitest watches only in an interactive terminal; with no TTY or in CI it runs once.
+To keep the watcher out of a directory, use Vite's own option:
+
 ```typescript
 export default defineConfig({
-  test: {
-    watch: true,
-    watchExclude: ['node_modules/**', 'dist/**'],
-  },
+  server: { watch: { ignored: ['**/generated/**'] } },
 });
 ```
 
@@ -291,7 +274,8 @@ export default defineConfig({
 # Start UI mode
 bunx vitest --ui
 
-# Opens browser at http://localhost:51204
+# Open the printed URL. It carries a token that the UI requires:
+# http://localhost:51204/__vitest__/?token=...
 ```
 
 **Features:**
@@ -305,28 +289,16 @@ bunx vitest --ui
 
 ```typescript
 // test/setup.ts
-import { beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
-beforeAll(() => {
-  // Setup once before all tests
-  console.log('Starting tests');
-});
-
-afterAll(() => {
-  // Cleanup once after all tests
-  console.log('Tests complete');
-});
-
-beforeEach(() => {
-  // Setup before each test
-  vi.clearAllMocks();
-});
-
+// Runs in every test file, before the file itself
 afterEach(() => {
-  // Cleanup after each test
-  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 ```
+
+A `setupFiles` module runs once per test *file*. For something that starts once
+per run (a database container), use `globalSetup`.
 
 **Reference in config:**
 ```typescript
@@ -341,7 +313,17 @@ export default defineConfig({
 
 ### API Compatibility
 
-Vitest provides a Jest-compatible API:
+Most tests need only new imports. What behaves differently:
+
+| Jest | Vitest |
+|------|--------|
+| `jest.mock('./x', () => value)` with a default export | The factory must return `{ default: value }` |
+| `jest.requireActual('./x')` | `await vi.importActual('./x')`, or the factory's `importOriginal` |
+| `__mocks__/` for a node module applies by itself | Only after `vi.mock('module')` |
+| `mockReset()` leaves an empty function | Restores the original implementation |
+| `jest.restoreAllMocks()` | Restores `vi.spyOn` spies only, not `vi.fn()` state |
+| Globals always there | Off unless `globals: true` |
+| `jest.setTimeout(ms)` | `vi.setConfig({ testTimeout: ms })` |
 
 ```typescript
 // Works in both Jest and Vitest
@@ -372,7 +354,7 @@ bun add --dev vitest
   "scripts": {
     "test": "vitest",
     "test:ci": "vitest run",
-    "test:coverage": "vitest --coverage"
+    "test:coverage": "vitest run --coverage"
   }
 }
 ```
@@ -384,7 +366,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom', // was testEnvironment in Jest
-    setupFiles: ['./test/setup.ts'], // was setupFilesAfterEnv
+    setupFiles: ['./test/setup.ts'], // was setupFilesAfterEnv in Jest
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
@@ -455,8 +437,8 @@ test:
   stage: test
   script:
     - bun install --frozen-lockfile
-    - bunx vitest run --coverage
-  coverage: '/Lines\s*:\s*(\d+\.\d+)%/'
+    - bunx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura
+  coverage: '/Lines\s*:\s*(\d+(?:\.\d+)?)%/'
   artifacts:
     reports:
       coverage_report:
@@ -469,69 +451,51 @@ test:
 ### Tests Not Running
 
 ```bash
-# Verify config is detected
-bunx vitest --config vitest.config.ts
+# Which test files does the config match?
+bunx vitest list --filesOnly
 
-# Check test file patterns
-bunx vitest --reporter=verbose
-
-# Debug configuration
-bunx vitest --help
+# Use a config from another directory (parents are not searched)
+bunx vitest run --config ../vitest.config.ts
 ```
 
 ### ESM Import Errors
 
+Packages in `node_modules` are handed to Node unprocessed. One that ships
+TypeScript, extensionless imports or CSS imports then fails to load. Send it
+through Vite:
+
 ```typescript
 // vitest.config.ts
 export default defineConfig({
-  test: {
-    environment: 'node',
-    globals: true,
-  },
-  resolve: {
-    conditions: ['import', 'node'],
-  },
+  test: { server: { deps: { inline: ['broken-package'] } } },
 });
 ```
 
 ### Coverage Thresholds Failing
 
 ```bash
-# View detailed coverage report
-bunx vitest --coverage
-
-# Open HTML report
-open coverage/index.html
-
-# Adjust thresholds in vitest.config.ts:
-coverage: {
-  thresholds: {
-    lines: 70,      // Lower threshold
-    functions: 70,
-    branches: 70,
-    statements: 70,
-  },
-}
+# Show only the files with gaps
+bunx vitest run --coverage --coverage.skipFull
 ```
+
+To raise coverage gradually in an old codebase, set the thresholds to today's
+numbers and add `autoUpdate: true`, which raises them whenever coverage improves.
 
 ### Slow Tests
 
 ```bash
-# Run tests in parallel (default)
-bunx vitest --threads
+# Test files run in parallel processes (pool: forks). Limit them:
+bunx vitest run --maxWorkers=4
 
-# Limit parallelism
-bunx vitest --maxWorkers=4
+# Threads start faster, but native modules may not work in them
+bunx vitest run --pool=threads
 
-# Profile slow tests
-bunx vitest --reporter=verbose
+# Skip the per-file isolation. Only for tests that leave no global state behind
+bunx vitest run --no-isolate
+
+# Print the time of each test; over --slowTestThreshold (300 ms) counts as slow
+bunx vitest run --reporter=verbose
 ```
 
-## Performance Comparison
-
-| Tool | Startup | Watch Mode | Coverage |
-|------|---------|------------|----------|
-| Vitest | ~100ms | Instant HMR | v8 (fast) |
-| Jest | ~3-5s | Polling | Istanbul (slower) |
-
-**Vitest is 5-10x faster than Jest in watch mode.**
+Read the `Duration` line first: a large `import` or `transform` share means
+that the modules under test are slow to load, not the tests.
