@@ -2,7 +2,8 @@
 # blueprint-drift-probe.sh — SessionStart probe for blueprint-plugin drift.
 #
 # Checks (when docs/blueprint/manifest.json is present):
-#   1. manifest.format_version vs the plugin's current format version (3.4.0)
+#   1. manifest.format_version vs the plugin's current format version
+#      (CURRENT_FORMAT_VERSION below)
 #   2. generated.rules{filename}.content_hash vs current hash of the file on disk
 #   3. docs/blueprint/feature_tracker.json `last_updated` vs TODO.md mtime
 #

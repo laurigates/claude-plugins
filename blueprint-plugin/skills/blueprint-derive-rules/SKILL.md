@@ -1,6 +1,6 @@
 ---
 created: 2026-01-30
-modified: 2026-11-14
+modified: 2026-12-22
 reviewed: 2026-05-22
 description: Derive Claude rules from git commit history. Use when extracting implicit decisions from commits or codifying code-style, testing, and API-design rules.
 args: "[--since DATE] [--scope SCOPE]"
@@ -145,9 +145,9 @@ jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
 ```
 
-### Step 8: Update manifest and report
+### Step 8: Update timestamp and report
 
-1. Update `docs/blueprint/manifest.json` with derived rules metadata: timestamp, commits analyzed, rules generated, source commits
+1. Set `updated_at` in `docs/blueprint/manifest.json`. Counts are already in the task registry (Step 7); add no other key ([why](REFERENCE.md#manifest-format))
 2. Generate completion report showing:
    - Commits analyzed (count and date range)
    - Conventional commits percentage
