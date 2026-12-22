@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-05-09
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: design-tokens
 description: "Design tokens and CSS custom properties: theme systems, dark mode, component libraries. Use when implementing design systems or user mentions tokens, CSS variables, or theming."
 user-invocable: false
@@ -40,6 +40,9 @@ Design token architecture, CSS custom properties, and theme system implementatio
   --color-blue-500: #3b82f6;
   --color-blue-600: #2563eb;
   --color-blue-700: #1d4ed8;
+  --color-gray-50: #f9fafb;
+  --color-gray-600: #4b5563;
+  --color-gray-900: #111827;
 
   --spacing-1: 0.25rem;
   --spacing-2: 0.5rem;
@@ -105,36 +108,29 @@ Design token architecture, CSS custom properties, and theme system implementatio
 
 ### Light/Dark Mode
 
+Define each token once with `light-dark()`; `color-scheme` picks the side, and also
+switches form controls and scrollbars:
+
 ```css
-/* Default (light) theme */
 :root {
-  --color-background: #ffffff;
-  --color-surface: #f9fafb;
-  --color-text: #111827;
-  --color-text-muted: #6b7280;
-  --color-border: #e5e7eb;
+  color-scheme: light dark; /* follow the system */
+
+  --color-background: light-dark(#ffffff, #111827);
+  --color-surface: light-dark(#f9fafb, #1f2937);
+  --color-text: light-dark(#111827, #f9fafb);
+  --color-text-muted: light-dark(#6b7280, #9ca3af);
+  --color-border: light-dark(#e5e7eb, #374151);
 }
 
-/* Dark theme */
-[data-theme="dark"] {
-  --color-background: #111827;
-  --color-surface: #1f2937;
-  --color-text: #f9fafb;
-  --color-text-muted: #9ca3af;
-  --color-border: #374151;
-}
-
-/* System preference */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-background: #111827;
-    --color-surface: #1f2937;
-    --color-text: #f9fafb;
-    --color-text-muted: #9ca3af;
-    --color-border: #374151;
-  }
-}
+/* The user's explicit choice */
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
 ```
+
+`light-dark()` takes colours only. For other values (shadows, images), and for browsers
+from before mid-2024, use a `[data-theme="dark"]` block plus the same declarations in
+`@media (prefers-color-scheme: dark)` under `:root:not([data-theme="light"])`, and set
+`color-scheme` in both. Check the contrast of each pair in both themes.
 
 ## File Organization
 
@@ -146,9 +142,8 @@ styles/
 │   ├── primitives.css      # Raw values
 │   ├── semantic.css        # Purpose-based tokens
 │   └── index.css           # Combines all tokens
-├── themes/
-│   ├── light.css           # Light theme overrides
-│   └── dark.css            # Dark theme overrides
+├── themes/                 # Only for themes beyond light and dark
+│   └── high-contrast.css
 ├── base/
 │   ├── reset.css           # CSS reset
 │   └── typography.css      # Base typography
@@ -203,6 +198,6 @@ For detailed examples, advanced patterns, and best practices, see [REFERENCE.md]
 ## References
 
 - CSS Custom Properties: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_cascading_variables
-- Design Tokens Format: https://design-tokens.github.io/community-group/format/
+- Design Tokens Format: https://www.designtokens.org/tr/2025.10/format/
 - Style Dictionary: https://styledictionary.com/
-- Tailwind CSS: https://tailwindcss.com/docs/customizing-colors
+- Tailwind CSS: https://tailwindcss.com/docs/theme
