@@ -17,7 +17,7 @@ Report GitHub Actions spend for an organization or repository in one pass: billi
 | Use this skill when... | Use X instead when... |
 |------------------------|----------------------|
 | Analyzing CI/CD costs and billing | Debugging a specific failed workflow -- use gh-workflow-monitoring |
-| Identifying wasted workflow runs | Setting up new workflows -- use github-actions-workflows |
+| Identifying wasted workflow runs | Setting up new workflows -- use github-actions-plugin:workflow-dev |
 | Investigating workflow trigger patterns | Managing cache keys -- use github-actions-cache-optimization |
 | Comparing efficiency across repos | Monitoring a single run -- use gh-workflow-monitoring |
 | Sweeping an org or repo for waste | Fixing one repo's waste (concurrency, path filters, bot guards) -- use `/finops:waste` |
