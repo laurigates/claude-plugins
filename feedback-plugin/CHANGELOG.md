@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.2](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.1...feedback-plugin-v1.20.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** skip the SubagentStop completeness check when stop_hook_active is set ([#4139](https://github.com/laurigates/claude-plugins/issues/4139)) ([4ee4854](https://github.com/laurigates/claude-plugins/commit/4ee48547ef5519501d53491217934121faed1af4))
+
 ## [1.20.1](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.0...feedback-plugin-v1.20.1) (2026-12-21)
 
 

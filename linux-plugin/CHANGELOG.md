@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.2.0...linux-plugin-v1.3.0) (2026-12-22)
+
+
+### Features
+
+* **macos-plugin:** cover disk-usage gaps found in a cleanup session ([#4142](https://github.com/laurigates/claude-plugins/issues/4142)) ([7bc44cd](https://github.com/laurigates/claude-plugins/commit/7bc44cd90af359d4d7d404dd58f8406aa1b94068))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.1.1...linux-plugin-v1.2.0) (2026-11-25)
 
 
