@@ -142,7 +142,7 @@ For CodeQL workflow and Bandit configuration templates, see [REFERENCE.md](REFER
 
 1. Install gitleaks: `brew install gitleaks` (or `go install github.com/gitleaks/gitleaks/v8@latest`)
 2. Create `.gitleaks.toml` that starts with `[extend] useDefault = true`, then add project-specific allowlists. On `GITLEAKS_RULES=none`, add that block to the existing file
-3. Run initial scan: `gitleaks detect --source .`
+3. Run initial scan: `gitleaks git .`
 4. Add pre-commit hook to `.pre-commit-config.yaml`
 5. Optionally configure TruffleHog workflow for CI
 
@@ -185,7 +185,7 @@ For the results report format, see [REFERENCE.md](REFERENCE.md).
 | Dependencies only | `/configure:security --type dependencies` |
 | Secret detection only | `/configure:security --type secrets` |
 | SAST scanning only | `/configure:security --type sast` |
-| Verify secrets scan | `gitleaks detect --source . --verbose` |
+| Verify secrets scan | `gitleaks git --redact --verbose .` |
 
 ## Error Handling
 

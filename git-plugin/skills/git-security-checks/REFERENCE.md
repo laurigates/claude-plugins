@@ -4,7 +4,7 @@ Detailed gitleaks patterns, false-positive management, leak remediation, CI/CD i
 
 ## Common Secret Patterns
 
-Gitleaks ships with 140+ built-in rules covering:
+Gitleaks ships with over 200 built-in rules covering:
 
 - **API Keys**: AWS, GitHub, Stripe, Google, Azure, etc.
 - **Authentication Tokens**: JWT, OAuth tokens, session tokens
@@ -35,17 +35,16 @@ MIIEpAIBAAKCAQEA...  # gitleaks:allow
 ### Excluding Files
 
 In `.gitleaks.toml`, under the `[extend]` block that loads the default rules (an
-`[allowlist]` on its own loads zero rules):
+`[[allowlists]]` table on its own loads zero rules):
 
 ```toml
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 paths = [
     '''package-lock\.json$''',
     '''.*\.lock$''',
-    '''test/.*\.py$''',
 ]
 ```
 
@@ -107,33 +106,32 @@ If a secret is committed and pushed:
 # - Change passwords, revoke API keys, regenerate tokens
 # - Do this BEFORE cleaning git history
 
-# 2. Remove from current commit (if just committed)
-git reset --soft HEAD~1
-# Remove secret from files
-git add .
-git commit -m "fix(security): remove leaked credentials"
-
-# 3. Force push (if not shared widely)
-git push --force-with-lease origin branch-name
+# 2. If the commit is NOT pushed yet: take the secret out of it
+# (edit the file first)
+git add path/to/file
+git commit --amend --no-edit
 ```
+
+A pushed secret is public from that moment, and rotation is the fix. Rewriting history
+is optional cleanup: GitHub keeps the old commits reachable by SHA, in forks and in
+pull requests, until its support removes them.
 
 ### Full History Cleanup
 
 ```bash
-# Use git-filter-repo to remove from all history
-pip install git-filter-repo
-
-# Remove specific file from all history
+# Rewrites every commit hash: agree with everyone who has a clone first.
+# Run it in a fresh clone; it removes the origin remote on purpose.
+# It is a separate tool: uv tool install git-filter-repo
 git filter-repo --path path/to/secret/file --invert-paths
 
-# Remove specific string from all files
-git filter-repo --replace-text <(echo "SECRET_KEY=abc123==>SECRET_KEY=REDACTED")
+# Or replace the string in all files. Keep the file with the secret outside the repo.
+git filter-repo --replace-text ../replacements.txt   # line: <secret>==>REDACTED
 ```
 
 ### Prevention
 
 ```bash
-# Always run security checks before committing
+# Scans the staged files, so stage first
 pre-commit run gitleaks
 
 # Check what's being committed
@@ -149,19 +147,10 @@ echo ".api_tokens" >> .gitignore
 ### Daily Development Flow
 
 ```bash
-# Before staging any files
-gitleaks protect --staged
-pre-commit run --all-files
-
-# Stage changes
 git add src/feature.ts
-
-# Final check before commit
 git diff --cached  # Review changes
-gitleaks protect --staged  # One more scan
-
-# Commit
-git commit -m "feat(feature): add new capability"
+gitleaks git --staged --redact --verbose .
+git commit -m "feat(feature): add new capability"  # the hook scans again
 ```
 
 ### CI/CD Integration
@@ -176,14 +165,18 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v2.3.9
+        uses: gitleaks/gitleaks-action@v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # organizations only
 ```
+
+Add `permissions: contents: read`, and pin both actions to a commit SHA. In an
+organization the action needs a licence key; the gitleaks binary does not.
 
 ## Troubleshooting
 
@@ -191,7 +184,7 @@ jobs:
 
 ```bash
 # Check what rules are triggering
-gitleaks detect --source . --verbose 2>&1 | head -50
+gitleaks git --report-format json --report-path - --redact . | jq -r '.[].RuleID' | sort | uniq -c
 
 # Add targeted allowlists in .gitleaks.toml
 # Use path exclusions for test fixtures
@@ -206,7 +199,7 @@ gitleaks detect --source . --verbose 2>&1 | head -50
 pre-commit run gitleaks --verbose
 
 # Check gitleaks config validity
-gitleaks detect --source . --config .gitleaks.toml --verbose
+gitleaks git --verbose --log-level debug .
 
 # Update pre-commit hooks
 pre-commit autoupdate
@@ -216,13 +209,14 @@ pre-commit autoupdate
 
 ```bash
 # Scan entire git history for leaked secrets
-gitleaks detect --source . --log-opts="--all"
+gitleaks git --log-opts="--all" .
 
 # Scan specific commit range
-gitleaks detect --source . --log-opts="HEAD~10..HEAD"
+gitleaks git --log-opts="HEAD~10..HEAD" .
 
-# Generate JSON report
-gitleaks detect --source . --report-format json --report-path gitleaks-report.json
+# Report only what is new since a first scan (the report holds the secrets: do not commit it)
+gitleaks git --report-path baseline.json .
+gitleaks git --baseline-path baseline.json .
 ```
 
 ## Tools Reference
@@ -230,26 +224,14 @@ gitleaks detect --source . --report-format json --report-path gitleaks-report.js
 ### Gitleaks Commands
 
 ```bash
-# Detect secrets in repository
-gitleaks detect --source .
-
-# Protect staged changes (pre-commit mode)
-gitleaks protect --staged
-
-# Scan with custom config
-gitleaks detect --source . --config .gitleaks.toml
-
-# Verbose output
-gitleaks detect --source . --verbose
-
-# JSON report
-gitleaks detect --source . --report-format json --report-path report.json
-
-# Scan git history
-gitleaks detect --source . --log-opts="--all"
-
-# Scan specific commit range
-gitleaks detect --source . --log-opts="main..HEAD"
+gitleaks git .                                    # history of the current branch
+gitleaks git --log-opts="--all" .                 # every branch
+gitleaks git --log-opts="main..HEAD" .            # one range
+gitleaks git --staged .                           # the index
+gitleaks dir .                                    # files on disk
+gitleaks git --config path/to/config.toml .
+gitleaks git --redact --verbose .
+gitleaks git --report-format json --report-path report.json .   # also csv, junit, sarif
 ```
 
 ### pre-commit Commands
