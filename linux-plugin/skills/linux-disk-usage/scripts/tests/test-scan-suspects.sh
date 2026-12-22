@@ -220,6 +220,20 @@ grep -q 'path=[^ ]*/\.cache/uv ' <<<"$slash_lines" \
 grep -q "^ROOTS=$fx\$" <<<"$out_slash" || fail "trailing slash not stripped from --root"
 pass "trailing slashes on --home-dir/--root are stripped"
 
+# --- Catalog row commands quote discovered paths ----------------------------
+# An unquoted `rm -rf /x/my app;&/node_modules` removes other paths.
+qfx="$fx/quoting"
+mkfile "$qfx/my app;&/node_modules/blob" 50
+printf '{}\n' > "$qfx/my app;&/package.json"
+out_quote="$(bash "$scan" --home-dir "$qfx" --catalog "$catalog" --min-mb 1 2>&1)"
+quote_line="$(grep 'SUSPECT id=node-modules ' <<<"$out_quote")"
+quote_cmd=${quote_line#*cmd=\"}
+quote_cmd=${quote_cmd%\"}
+eval "set -- $quote_cmd"
+[ "$#:${3:-}" = "3:$qfx/my app;&/node_modules" ] \
+  || fail "catalog row cmd does not shell-quote the path: $quote_cmd"
+pass "catalog row commands shell-quote discovered paths"
+
 # --- --help and unknown arguments -----------------------------------------
 out_help="$(bash "$scan" --help --home-dir "$fx" 2>&1)"
 rc_help=$?

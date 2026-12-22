@@ -138,7 +138,8 @@ while IFS=$'\t' read -r kind id target marker tier command regen note; do
   [ -e "$p" ] || continue
   size=$(du -skx "$p" 2>/dev/null | awk 'NR==1{print $1}')
   [ -n "${size:-}" ] || continue
-  cmd=${command//\{dir\}/$p}
+  printf -v qp '%q' "$p"
+  cmd=${command//\{dir\}/"$qp"}
   echo "SUSPECT id=$id tier=$tier size_kb=$size path=$p cmd=\"$cmd\""
   record "$size" "$tier" "$id" "$p"
 done < "$catalog"
@@ -166,8 +167,10 @@ while IFS=$'\t' read -r kind id target marker tier command regen note; do
       fi
       size=$(du -skx "$d" 2>/dev/null | awk 'NR==1{print $1}')
       [ -n "${size:-}" ] || continue
-      cmd=${command//\{dir\}/$d}
-      cmd=${cmd//\{parent\}/$parent}
+      printf -v qd '%q' "$d"
+      printf -v qparent '%q' "$parent"
+      cmd=${command//\{dir\}/"$qd"}
+      cmd=${cmd//\{parent\}/"$qparent"}
       echo "SUSPECT id=$id tier=$tier size_kb=$size path=$d cmd=\"$cmd\""
       record "$size" "$tier" "$id" "$d"
     done < <(find "$root" -type d "${find_test[@]}" -prune -print 2>/dev/null)
