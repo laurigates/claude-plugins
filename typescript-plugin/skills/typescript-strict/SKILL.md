@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: typescript-strict
 description: "TypeScript strict mode: tsconfig.json, strict flags, Bundler/NodeNext moduleResolution, verbatimModuleSyntax. Use when setting up TS or migrating to stricter type safety."
 user-invocable: false
@@ -10,215 +10,137 @@ allowed-tools: Glob, Grep, Read, Bash(bunx tsc *), Bash(grep *), Edit, Write, To
 
 # TypeScript Strict Mode
 
-Modern TypeScript configuration with strict type checking for maximum safety and developer experience. This guide focuses on TypeScript 5.x best practices for 2025.
+Strict `tsconfig.json` setup for TypeScript 6 and 7. Checked against 7.1.
 
-## Core Expertise
+**`strict` is on by default since TypeScript 6.** A config written for 5.x can
+fail outright: see [Options TypeScript 7 rejects](#options-typescript-7-rejects)
+before reusing one.
 
-**What is Strict Mode?**
-- **Type safety**: Catch more bugs at compile time
-- **Better IDE experience**: Improved autocomplete and refactoring
-- **Maintainability**: Self-documenting code with explicit types
-- **Modern defaults**: Align with current TypeScript best practices
+## When to Use This Skill
 
-**Key Capabilities**
-- Strict null checking
-- Strict function types
-- No implicit any
-- No unchecked indexed access
-- Proper module resolution
-- Modern import/export syntax enforcement
+| Use this skill when... | Use the sibling instead when... |
+|---|---|
+| Writing or tightening `tsconfig.json` | Debugging a running program → `typescript-debugging` |
+| Choosing `Bundler` or `NodeNext` resolution | Typing `Temporal` dates → `typescript-temporal` |
+| Moving a 5.x config to TypeScript 6 or 7 | Lint rules, not compiler checks → `biome-tooling` |
 
-## Recommended tsconfig.json (2025)
+## Recommended tsconfig.json
 
-### Minimal Production Setup
+For an app a bundler builds (Vite, Bun, webpack):
 
 ```json
 {
   "compilerOptions": {
-    // Type Checking
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
 
-    // Modules
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": false,
     "verbatimModuleSyntax": true,
-
-    // Emit
-    "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "outDir": "dist",
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "removeComments": false,
-    "noEmit": false,
-
-    // Interop
     "isolatedModules": true,
-    "allowJs": false,
-    "checkJs": false,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true,
+    "skipLibCheck": true
   },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "build"]
+  "include": ["src/**/*"]
 }
 ```
 
-## Strict Flags Explained
+A Node.js library that emits needs `NodeNext` and an explicit `rootDir`; that
+template is in [REFERENCE.md](REFERENCE.md#nodejs-library-nodenext).
 
-### `strict: true` (Umbrella Flag)
+**`types` is not automatic.** Since TypeScript 6 installed `@types/*` packages
+are not included by themselves. List the globals you need, for example
+`"types": ["node"]`, or `process` fails with `Cannot find name 'process'`.
 
-Enables all strict type-checking options:
+## What `strict` Covers
 
-```json
-{
-  "strict": true
-  // Equivalent to:
-  // "noImplicitAny": true,
-  // "strictNullChecks": true,
-  // "strictFunctionTypes": true,
-  // "strictBindCallApply": true,
-  // "strictPropertyInitialization": true,
-  // "noImplicitThis": true,
-  // "alwaysStrict": true
-}
-```
+`noImplicitAny`, `strictNullChecks`, `strictFunctionTypes`,
+`strictBindCallApply`, `strictBuiltinIteratorReturn`,
+`strictPropertyInitialization`, `noImplicitThis` and
+`useUnknownInCatchVariables`.
 
-**Always enable `strict: true` for new projects.**
+These are separate and worth adding:
 
-### Additional Strict Flags (Recommended for 2025)
-
-| Flag | Purpose |
-|------|---------|
-| `noUncheckedIndexedAccess` | Index signatures return `T \| undefined` instead of `T` |
-| `noImplicitOverride` | Require `override` keyword for overridden methods |
-| `noPropertyAccessFromIndexSignature` | Force bracket notation for index signatures |
-| `noFallthroughCasesInSwitch` | Prevent fallthrough in switch statements |
-| `exactOptionalPropertyTypes` | Optional properties cannot be set to `undefined` explicitly |
-
-### `noUncheckedIndexedAccess` (Essential)
+| Flag | Effect |
+|------|--------|
+| `noUncheckedIndexedAccess` | `record[key]` and `array[i]` are `T \| undefined` |
+| `exactOptionalPropertyTypes` | `age?: number` does not accept an explicit `undefined` |
+| `noImplicitOverride` | An overriding method needs `override` |
+| `noPropertyAccessFromIndexSignature` | Index-signature keys need `obj['key']` |
+| `noFallthroughCasesInSwitch` | A non-empty `case` must end in `break`, `return` or `throw` |
+| `erasableSyntaxOnly` | Rejects `enum`, runtime `namespace` and parameter properties, which Node's type stripping cannot run |
 
 ```typescript
-// With noUncheckedIndexedAccess
 const users: Record<string, User> = {};
-const user = users['john'];
-// Type: User | undefined (correct - must check before use)
-
-if (user) {
-  console.log(user.name); // Type narrowed to User
-}
+const user = users['john'];  // User | undefined with noUncheckedIndexedAccess
+if (user) console.log(user.name);
 ```
-
-**Always enable this flag to prevent runtime errors.**
 
 ## Module Resolution
 
-### Choosing a Strategy
+| Setting | Use for | Relative imports |
+|---------|---------|------------------|
+| `module: ESNext`, `moduleResolution: Bundler` | Vite, webpack, Bun | No extension needed |
+| `module: NodeNext` (resolution follows it) | Code Node.js runs, and published libraries | `./utils.js`, even for a `.ts` source |
 
-| Strategy | Use For | Extensions Required |
-|----------|---------|---------------------|
-| `Bundler` | Vite, Webpack, Bun projects | No |
-| `NodeNext` | Node.js libraries and servers | Yes (`.js`) |
+To write `./utils.ts` instead, set `allowImportingTsExtensions` with `noEmit`,
+or `rewriteRelativeImportExtensions` when emitting, which turns the extension
+into `.js`.
 
-### `moduleResolution: "Bundler"` (Vite/Bun)
+## verbatimModuleSyntax
 
-```json
-{
-  "compilerOptions": {
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
-  }
-}
-```
-
-- No file extensions required in imports
-- JSON imports without assertions
-- Package.json `exports` field support
-
-### `moduleResolution: "NodeNext"` (Node.js)
-
-```json
-{
-  "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext"
-  }
-}
-```
-
-- Respects package.json `type: "module"`
-- Requires explicit `.js` extensions (even for `.ts` files)
-- Supports conditional exports
-
-## verbatimModuleSyntax (Recommended for 2025)
-
-Prevents TypeScript from rewriting imports/exports.
-
-```json
-{
-  "compilerOptions": {
-    "verbatimModuleSyntax": true
-  }
-}
-```
+Imports are emitted as written, so a type must be imported as one:
 
 ```typescript
-// Error: 'User' is a type and must be imported with 'import type'
-import { User } from './types';
-
-// Correct
 import type { User } from './types';
-
-// Correct (mixed import)
 import { fetchUser, type User } from './api';
 ```
 
-**Replaces** deprecated `importsNotUsedAsValues` and `preserveValueImports`.
+It replaced `importsNotUsedAsValues` and `preserveValueImports`.
+
+## Options TypeScript 7 Rejects
+
+Each of these is a hard error, not a warning:
+
+| In a 5.x config | Do this |
+|---|---|
+| `"esModuleInterop": false`, `"allowSyntheticDefaultImports": false` | Delete the line; both are always on |
+| `"alwaysStrict": false` | Delete the line |
+| `"baseUrl": "."` | Delete it and make `paths` targets relative: `"@/*": ["./src/*"]` |
+| `"moduleResolution": "node"` or `"node10"` | `Bundler` or `NodeNext` |
+| `"target": "ES5"` | `ES2015` or later; let a bundler go lower |
+| `import x from './x.json' assert { type: 'json' }` | `with { type: 'json' }` |
+| `outDir` without `rootDir`, sources in `src/` | Add `"rootDir": "./src"` |
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Check errors | `bunx tsc --noEmit` |
-| Check single file | `bunx tsc --noEmit src/utils.ts` |
-| Show config | `bunx tsc --showConfig` |
-| Check module resolution | `bunx tsc --showConfig \| grep moduleResolution` |
+| Check the project | `bunx tsc --noEmit` |
+| One error per line, no colour | `bunx tsc --noEmit --pretty false` |
+| Files the project includes | `bunx tsc --listFilesOnly` |
+| Resolved config | `bunx tsc --showConfig` |
+| Why an import does not resolve | `bunx tsc --noEmit --traceResolution` |
 
-## Quick Reference
+**Do not pass a file to `tsc` to check only that file.** With a `tsconfig.json`
+present TypeScript 7 stops with TS5112, and `--ignoreConfig` checks the file
+under default options instead of yours. Check the project and filter the output:
+`bunx tsc --noEmit --pretty false | grep '^src/utils.ts'`.
 
-### Recommended Flags
-
-| Flag | Value | Category |
-|------|-------|----------|
-| `strict` | `true` | Type Checking |
-| `noUncheckedIndexedAccess` | `true` | Type Checking |
-| `noImplicitOverride` | `true` | Type Checking |
-| `noPropertyAccessFromIndexSignature` | `true` | Type Checking |
-| `noFallthroughCasesInSwitch` | `true` | Type Checking |
-| `module` | `ESNext` / `NodeNext` | Modules |
-| `moduleResolution` | `Bundler` / `NodeNext` | Modules |
-| `verbatimModuleSyntax` | `true` | Modules |
-| `target` | `ES2022` | Emit |
-| `lib` | add `"ESNext"` (TS 6.0+) for `Temporal` types; see `typescript-temporal` | Type Checking |
-| `isolatedModules` | `true` | Interop |
-| `skipLibCheck` | `true` | Interop |
-
-For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
+Full templates, an example per flag, and the migration order:
+[REFERENCE.md](REFERENCE.md).
 
 ## References
 
-- TypeScript Handbook: https://www.typescriptlang.org/docs/handbook/intro.html
-- TSConfig Reference: https://www.typescriptlang.org/tsconfig
-- Strict Mode Guide: https://www.typescriptlang.org/tsconfig#strict
-- Module Resolution: https://www.typescriptlang.org/docs/handbook/module-resolution.html
-- Best Practices: https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html
+- TSConfig reference: https://www.typescriptlang.org/tsconfig
+- Module resolution: https://www.typescriptlang.org/docs/handbook/modules/reference.html

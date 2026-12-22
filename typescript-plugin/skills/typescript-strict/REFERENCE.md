@@ -4,89 +4,78 @@ Detailed reference material for TypeScript strict mode configuration.
 
 ## Full tsconfig.json Templates
 
-### Vite/Bun Project (Bundler)
+Both are accepted by TypeScript 7.1. The app template without a path alias is in
+[SKILL.md](SKILL.md#recommended-tsconfigjson).
+
+### Vite/Bun app with JSX and a path alias
 
 ```json
 {
   "compilerOptions": {
-    // Type Checking - Maximum strictness
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "allowUnreachableCode": false,
-    "allowUnusedLabels": false,
-    "exactOptionalPropertyTypes": true,
 
-    // Modules (Bundler for Vite/Bun)
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": false,
     "verbatimModuleSyntax": true,
-
-    // Emit (Vite handles bundling)
-    "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "jsx": "preserve", // Vite handles JSX
-    "noEmit": true, // Vite handles emit
-
-    // Interop
     "isolatedModules": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
 
-    // Path Mapping
-    "baseUrl": ".",
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+
     "paths": {
-      "@/*": ["src/*"],
-      "@components/*": ["src/components/*"]
+      "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*", "vite.config.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*"]
 }
 ```
 
-### Node.js Library (NodeNext)
+Type-check `vite.config.ts` in a second config with `"types": ["node"]`, so
+that Node globals stay out of browser code.
+
+### Node.js library (NodeNext)
 
 ```json
 {
   "compilerOptions": {
-    // Type Checking
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
 
-    // Modules (NodeNext for Node.js)
     "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "resolveJsonModule": true,
-    "allowSyntheticDefaultImports": false,
-    "esModuleInterop": true,
     "verbatimModuleSyntax": true,
+    "isolatedModules": true,
 
-    // Emit (Node.js library)
-    "target": "ES2022",
+    "target": "ES2023",
     "lib": ["ES2023"],
-    "outDir": "dist",
+    "types": ["node"],
+
+    "rootDir": "./src",
+    "outDir": "./dist",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-
-    // Interop
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "skipLibCheck": true
   },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*"]
 }
 ```
+
+`types: ["node"]` needs `@types/node` installed. `rootDir` is required once
+sources sit in a subdirectory; without it TypeScript 7 stops with TS5011.
 
 ## Strict Flags Detailed Examples
 
@@ -97,7 +86,7 @@ Disallows variables with implicit `any` type.
 ```typescript
 // Error with noImplicitAny
 function add(a, b) {
-  //         ^ Error: Parameter 'a' implicitly has an 'any' type
+  //         ^ TS7006: Parameter 'a' implicitly has an 'any' type
   return a + b;
 }
 
@@ -306,64 +295,27 @@ const user2: User = { name: 'Jane', age: 25 };
 
 ## Module Resolution Details
 
-### `moduleResolution: "Bundler"` (Vite/Bun)
-
-Use for projects with bundlers (Vite, Webpack, Bun).
-
-```json
-{
-  "compilerOptions": {
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
-  }
-}
-```
-
-**Features:**
-- No file extensions required in imports
-- JSON imports without assertions
-- Package.json `exports` field support
-- Optimized for bundlers
+The choice of strategy is in [SKILL.md](SKILL.md#module-resolution).
 
 ```typescript
-// Works with Bundler
+// Bundler
 import config from './config.json';
-import { add } from './utils'; // No .ts extension
-```
+import { add } from './utils';
 
-### `moduleResolution: "NodeNext"` (Node.js)
-
-Use for Node.js libraries and servers.
-
-```json
-{
-  "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext"
-  }
-}
-```
-
-**Features:**
-- Respects package.json `type: "module"`
-- Requires explicit `.js` extensions (even for `.ts` files)
-- Supports conditional exports
-- Aligned with Node.js ESM behavior
-
-```typescript
-// Works with NodeNext (note .js extension)
+// NodeNext: the emitted extension, and an import attribute for JSON
 import { add } from './utils.js';
-import config from './config.json' assert { type: 'json' };
+import config from './config.json' with { type: 'json' };
 ```
 
-**package.json:**
+A package's `exports` lists `types` first, because conditions match in order:
+
 ```json
 {
   "type": "module",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   }
 }
@@ -371,18 +323,22 @@ import config from './config.json' assert { type: 'json' };
 
 ## Path Mapping
 
+`paths` targets are relative to the `tsconfig.json`. TypeScript 7 removed
+`baseUrl` and rejects a target without the leading `./`.
+
 ```json
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@components/*": ["src/components/*"],
-      "@utils/*": ["src/utils/*"]
+      "@/*": ["./src/*"],
+      "@components/*": ["./src/components/*"]
     }
   }
 }
 ```
+
+`paths` affects type checking only. The bundler or runtime needs the same
+mapping: Bun reads it from `tsconfig.json`, Vite needs an alias.
 
 **Usage:**
 ```typescript
@@ -390,17 +346,17 @@ import config from './config.json' assert { type: 'json' };
 import { Button } from '@components/Button';
 ```
 
-**Vite/Bun configuration:**
+**Vite configuration:**
 ```typescript
 // vite.config.ts
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import path from 'path';
 
 export default defineConfig({
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@components': path.resolve(__dirname, './src/components'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@components': fileURLToPath(new URL('./src/components', import.meta.url)),
     },
   },
 });
@@ -408,39 +364,39 @@ export default defineConfig({
 
 ## Migrating to Strict Mode
 
-### Step 1: Enable Gradually
+### Step 1: Turn `strict` off explicitly, then add flags
+
+`strict` defaults to true since TypeScript 6, so a gradual migration has to
+switch it off first. Leaving it out enables everything at once.
 
 ```json
 {
   "compilerOptions": {
-    // Start with these
+    "strict": false,
     "noImplicitAny": true,
-    "strictNullChecks": false, // Enable later
     "strictFunctionTypes": true,
     "strictBindCallApply": true,
-    "strictPropertyInitialization": false, // Enable later
-    "noImplicitThis": true,
-    "alwaysStrict": true
+    "noImplicitThis": true
   }
 }
 ```
 
-### Step 2: Fix Errors Incrementally
+### Step 2: Fix errors by file
 
 ```bash
-# Check errors without emitting
-bunx tsc --noEmit
-
-# Fix files one at a time
-bunx tsc --noEmit src/utils.ts
+# Error count per file, worst first
+bunx tsc --noEmit --pretty false | grep -oE '^[^(]+' | sort | uniq -c | sort -rn
 ```
 
-### Step 3: Enable Remaining Flags
+`strictNullChecks` usually produces the most errors. Enable it last, together
+with `strictPropertyInitialization`, which needs it.
+
+### Step 3: Replace the individual flags with `strict: true`
 
 ```json
 {
   "compilerOptions": {
-    "strict": true, // Enable all at once
+    "strict": true,
     "noUncheckedIndexedAccess": true
   }
 }
@@ -502,40 +458,18 @@ if (value === undefined) throw new Error('Key not found');
 
 ## Troubleshooting
 
-### Too Many Errors
+| Symptom | Cause and fix |
+|---|---|
+| `TS5102` / `TS5108`: option has been removed | A 5.x option. See the table in [SKILL.md](SKILL.md#options-typescript-7-rejects) |
+| `TS5112`: tsconfig.json is present but will not be loaded | A file was named on the command line. Run `tsc --noEmit` on the project |
+| `Cannot find name 'process'`, `'describe'` | Add the package to `types`; `@types/*` is no longer picked up by itself |
+| `TS2307` for a package that is installed | `bunx tsc --noEmit --traceResolution` shows each path tried |
+| A tool fails on `ts.createProgram` or another compiler API call | TypeScript 7's main export has only the version number. Keep TypeScript 6 for that tool until it supports 7 |
 
-```bash
-# Enable flags gradually
-# Start with noImplicitAny, then add others
-
-# Use @ts-expect-error for temporary fixes
-// @ts-expect-error - TODO: Fix this type
-const value: string = null;
-```
-
-### Library Types Missing
-
-```bash
-# Install type definitions
-bun add --dev @types/node @types/react
-
-# Skip type checking for libraries
-{
-  "compilerOptions": {
-    "skipLibCheck": true
-  }
-}
-```
-
-### Module Resolution Errors
+For an error that cannot be fixed yet, use `@ts-expect-error` with a reason.
+Unlike `@ts-ignore` it fails once the error is gone:
 
 ```typescript
-// Bundler: No extension needed
-import { add } from './utils';
-
-// NodeNext: Requires .js extension
-import { add } from './utils.js';
-
-// Check moduleResolution setting
-bunx tsc --showConfig | grep moduleResolution
+// @ts-expect-error -- legacy API returns null here
+const value: string = legacyCall();
 ```
