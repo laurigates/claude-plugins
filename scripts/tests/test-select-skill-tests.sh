@@ -60,6 +60,25 @@ plant scripts/tests/test-gone.sh 'bash "$REPO_ROOT/scripts/gone.sh"'
 # A test that only names the docs/ directory as a path prefix.
 plant docs/other.md '# other'
 plant scripts/tests/test-prefix.sh 'DOCS="$REPO_ROOT/docs"; echo "$DOCS/generated.md"'
+# delta's shim globs its Python suites; the suite loads a fixture generator
+# that builds hook paths from pathlib joins (#4149). Three hops, no full path.
+plant delta-plugin/scripts/tests/test-delta.sh \
+    'TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"' \
+    'for suite in "$TESTS_DIR"/test_*.py; do python3 "$suite"; done'
+plant delta-plugin/scripts/tests/test_delta.py \
+    'HERE = Path(__file__).resolve().parent' \
+    'FIXTURES = HERE / "fixtures"' \
+    'GEN_DIR = FIXTURES / "gen"' \
+    'load(GEN_DIR / "generate.py")'
+plant delta-plugin/scripts/tests/fixtures/gen/generate.py \
+    'HERE = Path(__file__).resolve().parent' \
+    'REPO_ROOT = HERE.parents[4]' \
+    'HOOKS = REPO_ROOT / "epsilon-plugin" / "hooks"' \
+    'NUDGE = HOOKS / "nudge.sh"' \
+    'MANIFEST = REPO_ROOT / "epsilon-plugin" / ".claude-plugin" / "plugin.json"'
+plant epsilon-plugin/hooks/nudge.sh 'echo nudge'
+plant epsilon-plugin/.claude-plugin/plugin.json '{}'
+plant epsilon-plugin/README.md 'epsilon'
 
 # CASE 1: a change inside beta reaches gamma's test through the helper, and the
 # corpus-wide guard; alpha's comment-only mention does not count.
@@ -99,7 +118,7 @@ check "case 6: self rule" "yes" "$(has scripts/tests/test-map.sh "$out")"
 out="$(: | python3 "$SELECTOR" --root "$ROOT" --changed -)"
 check "case 7: empty diff is MODE=none" "none" "$(mode "$out")"
 check "case 7: STATUS line" "STATUS=OK" "$(grep -m1 '^STATUS=' <<<"$out")"
-check "case 7: discovery counted the fixture's tests" "DISCOVERED=7" "$(grep -m1 '^DISCOVERED=' <<<"$out")"
+check "case 7: discovery counted the fixture's tests" "DISCOVERED=8" "$(grep -m1 '^DISCOVERED=' <<<"$out")"
 
 # CASE 8: naming a bare top-level directory is a path prefix, not a dependency
 # on every file under it; the guard naming docs/map.md is the control.
@@ -117,6 +136,15 @@ check "case 9: control: unrelated guard test not selected" "no" "$(has scripts/t
 out="$(select_for scripts/gone.sh)"
 check "case 10: deleted dependency selects its test" "yes" "$(has scripts/tests/test-gone.sh "$out")"
 check "case 10: control: unrelated test not selected" "no" "$(has scripts/tests/test-up.sh "$out")"
+
+# CASE 11: a hook source read by a fixture generator selects the shim that
+# globs the suite loading that generator (#4149).
+for f in epsilon-plugin/hooks/nudge.sh epsilon-plugin/.claude-plugin/plugin.json; do
+    out="$(select_for "$f")"
+    check "case 11: $f selects the delta shim" "yes" "$(has delta-plugin/scripts/tests/test-delta.sh "$out")"
+done
+out="$(select_for epsilon-plugin/README.md)"
+check "case 11: control: unread epsilon file does not select the delta shim" "no" "$(has delta-plugin/scripts/tests/test-delta.sh "$out")"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"
