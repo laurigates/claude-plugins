@@ -952,6 +952,8 @@ def test_unstamped_command_hook_wrapper_still_classifies():
         "REMINDER: Chaining git commands with '&&' can cause index.lock races.": "hook:bash-antipatterns:git-chain",
         "BLOCKED: 'cat file.md' -> use Read(file_path=...)": "hook:bash-antipatterns:cat-head-tail",
         "REMINDER: Use the Edit tool instead of 'sed -i'.": "hook:bash-antipatterns:sed-inplace",
+        # 2026-W52: 3 of the 4 unclassified hook blocks.
+        "REMINDER: Parsing test output with grep chains is fragile. Better alternatives:": "hook:bash-antipatterns:test-grep-chain",
         "Some unrelated hook said no.": "hook:unclassified",
     }
     for body, expected in cases.items():
@@ -1058,6 +1060,12 @@ UNSTAMPED_MESSAGE_KEYS = (
     (
         "hooks-plugin/hooks/external-pr-merge-guard.sh",
         "Refusing this GraphQL call: its query is a shell variable or command substitution.",
+        "hook:external-pr-merge-guard",
+    ),
+    (
+        # 2026-W52: 1 of the 4 unclassified hook blocks.
+        "hooks-plugin/hooks/external-pr-merge-guard.sh",
+        "Refusing this command: a shell reads its script from a pipe (… | bash), so this hook cannot see whether — or what — it merges.",
         "hook:external-pr-merge-guard",
     ),
     (

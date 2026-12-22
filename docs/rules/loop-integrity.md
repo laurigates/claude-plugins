@@ -23,7 +23,8 @@ sentences of the rule, moved on 2026-12-16.
 
 ## Evidence behind the rule's limits
 
-Moved verbatim from the rule; the instruction each supports stays there.
+The first three moved verbatim from the rule; the instruction each supports
+stays there.
 
 - **Reciprocal verifier pairs (Pillar 1).** In arXiv 2609.24967, such pairs
   drifted off the verification protocol in 94% of trajectories across 10 models
@@ -34,6 +35,11 @@ Moved verbatim from the rule; the instruction each supports stays there.
   labelled a failing source's results useless 97–100% of the time yet rarely
   stopped on that judgment, and prompt cues moved when they stopped, not what
   they stopped on.
+- **Stop on the first mechanical pass (Bounding runaway).** In arXiv 2611.14960
+  ("Termination Lag: Coding Agents Solve Early but Stop Late"), across five
+  models and three SWE-bench sets, 38–82% of successful runs had a correct patch
+  on their first edit, yet a median of 35–37% of steps came after the solution
+  was already correct (#3731).
 
 ## Origin
 

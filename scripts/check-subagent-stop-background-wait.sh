@@ -12,6 +12,10 @@
 # own background job or notification gets ok:false with a reason telling it to
 # collect that result first.
 #
+# It also pins the stop_hook_active early return: without it the hook re-blocks
+# a subagent that is already acting on its earlier block (W52 friction report:
+# 158 blocks in 9 sessions, one subagent blocked 44 times in 4 minutes).
+#
 # WHY A DEDICATED SCRIPT
 # The artefact is a prompt string inside plugin.json, so
 # plugin-compliance-check.sh (which iterates SKILL.md files) cannot reach it.
@@ -111,6 +115,26 @@ require collect_result "the reason does not tell the subagent to collect/retriev
     '(collect|retrieve|read|fetch)[^.]{0,40}(result|output)'
 require finish_deliverable "the reason does not tell the subagent to finish the deliverable before stopping" \
     '(finish|complete)[^.]{0,40}(deliverable|task)'
+
+# Loop guard (W52 regression of #3194): a SubagentStop prompt hook fires again
+# after the subagent acts on its block. Without an early return on
+# stop_hook_active it re-blocked one subagent 44 times in 4 minutes
+# (.claude/rules/prompt-agent-hooks.md requires the check). The clause must name
+# the field and tie it to an ok:true verdict.
+require stop_hook_active "no early return when stop_hook_active is set (re-block loop)" \
+    'stop[_ -]?hook[_ -]?active'
+# The clause names the true case and ties it to an ok:true verdict on the
+# same line (grep matches per line).
+# "is false ... {"ok": true}" fails; spacing inside the verdict is free.
+# shellcheck disable=SC2016  # backticks in the ERE are literal
+require stop_hook_active_ok "the stop_hook_active clause does not respond {\"ok\": true} when it is true" \
+    'stop[_ -]?hook[_ -]?active[`"]? *(is|==?) *[`"]?true.{0,160}\{ *\\?"ok\\?" *: *true *\}'
+# The early return comes before the numbered checks: placed after them, the
+# model has already judged the output when it reads the exception.
+checks_prefix="${prompt%%$'\n'Check:*}"
+if [ "$checks_prefix" = "$prompt" ] || ! grep -Eiq 'stop[_ -]?hook[_ -]?active' <<<"$checks_prefix"; then
+    add_issue stop_hook_active_first "the stop_hook_active clause does not come before the numbered checks"
+fi
 
 # Existing contract and checks must survive (issue scope: add one check only).
 require contract_ok_true "the {\"ok\": true} response shape is gone" '\{\\?"ok\\?": true\}'
