@@ -7,9 +7,11 @@ Detailed reference material for advanced Clippy configuration, CI integration, a
 ```toml
 # clippy.toml - Project-wide clippy configuration
 
-# Enforce documentation for public items
-# Warn if public items are missing documentation
-missing-docs-in-crate-items = "warn"
+# An unknown key or a wrong value type is an error: clippy then checks nothing.
+# Lint levels ("warn", "deny") do not belong here; set them in Cargo.toml.
+
+# Restrict missing_docs_in_private_items to crate-visible items
+missing-docs-in-crate-items = true
 
 # Cognitive complexity threshold
 # Functions with complexity above this will trigger a warning
@@ -46,46 +48,16 @@ disallowed-types = [
 # Allowed identifiers (bypass naming lints)
 allowed-idents-below-min-chars = ["i", "j", "x", "y", "id", "db"]
 
-# Import granularity (prefer full paths)
-# Options: "crate", "module", "item", "one"
-imports-granularity = "module"
-
-# Enforce module inception
-# Warn about modules that only contain a single item
-# which could be moved up to parent module
-allow-module-inception = false
-
-# Standard library imports style
-# Options: "absolute", "module"
-imports-prefer-module = true
-
-# Single component path imports
-# Warn about imports of single component paths
-single-component-path-imports = "warn"
-
 # Array size threshold for performance lints
 # Large arrays passed by value will trigger a warning
 array-size-threshold = 512
 
-# String literal as bytes
-# Prefer b"string" over "string".as_bytes()
-# Options: "always", "never"
-literal-representation = "always"
-
-# Allowed scripts for confusable characters
-# Prevent mixing similar-looking characters from different scripts
-allowed-confusable-scripts = ["Latin", "Greek"]
-
-# Semicolon consistency
-# Options: "never", "always"
-semicolon-if-nothing-returned = "always"
+# Scripts allowed in identifiers (disallowed_script_idents)
+allowed-scripts = ["Latin", "Greek"]
 
 # Blacklist/whitelist naming
 # Use inclusive terminology
 disallowed-names = ["foo", "bar", "baz", "master", "slave", "whitelist", "blacklist"]
-
-# Prefer module-level documentation
-doc-markdown-inline-code = true
 ```
 
 ## Full Cargo.toml Lint Configuration
@@ -93,27 +65,24 @@ doc-markdown-inline-code = true
 ```toml
 # Cargo.toml - Modern workspace lint configuration (Rust 1.74+)
 [workspace.lints.clippy]
-# Correctness - deny bugs
-correctness = { level = "deny", priority = -1 }
+# Default-on groups (correctness, complexity, perf, style, suspicious) need no
+# entry. Give any group you do set priority = -1, so single lints override it.
 
 # Complexity
-complexity = "warn"
 cognitive_complexity = "warn"
 too_many_arguments = "warn"
 too_many_lines = "warn"
 type_complexity = "warn"
 
 # Performance
-perf = "warn"
 large_enum_variant = "warn"
 large_stack_arrays = "warn"
 
-# Style
-style = "warn"
+# Documentation
 missing_docs_in_private_items = "warn"
 
 # Pedantic (selective)
-pedantic = "warn"
+pedantic = { level = "warn", priority = -1 }
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
@@ -140,7 +109,7 @@ use_self = "warn"
 useless_let_if_seq = "warn"
 
 # Cargo
-cargo = "warn"
+cargo = { level = "warn", priority = -1 }
 multiple_crate_versions = "warn"
 
 [workspace.lints.rust]
@@ -356,7 +325,7 @@ Or in `rust-analyzer.toml`:
 
 ```toml
 # rust-analyzer.toml
-[checkOnSave]
+[check]
 command = "clippy"
 extraArgs = [
   "--all-targets",
@@ -379,27 +348,28 @@ disallowed-methods = [
   { path = "std::option::Option::expect", reason = "Use unwrap_or, unwrap_or_else, or proper error handling" },
   { path = "std::result::Result::expect", reason = "Use unwrap_or, unwrap_or_else, or the ? operator" },
 
-  # Prevent panic
-  { path = "std::panic", reason = "Use Result and proper error handling" },
-
   # Prevent process::exit
   { path = "std::process::exit", reason = "Return from main or propagate errors" },
 
   # Environment variable handling
   { path = "std::env::var", reason = "Use std::env::var_os for better Unicode handling" },
 
-  # Prevent direct println! in libraries
+  # Functions, not types
+  { path = "std::sync::mpsc::channel", reason = "Use crossbeam-channel for better performance" },
+  { path = "std::mem::uninitialized", reason = "Use MaybeUninit instead" },
+]
+
+# Macros have their own key; under disallowed-methods they only warn
+# "expected a function, found a macro" and are not checked
+disallowed-macros = [
+  { path = "std::panic", reason = "Use Result and proper error handling" },
   { path = "std::println", reason = "Use logging (log, tracing) instead of println" },
   { path = "std::eprintln", reason = "Use logging (log, tracing) instead of eprintln" },
 ]
 
 disallowed-types = [
   # Prefer newer stdlib types
-  { path = "std::sync::mpsc::channel", reason = "Use crossbeam-channel for better performance" },
   { path = "std::collections::HashMap", reason = "Consider indexmap for deterministic ordering" },
-
-  # Deprecated types
-  { path = "std::mem::uninitialized", reason = "Use MaybeUninit instead" },
 ]
 ```
 
@@ -428,11 +398,8 @@ mod tests {
 ### Feature-gated Lints
 
 ```rust
-#[cfg(not(feature = "unsafe_optimizations"))]
-#![deny(unsafe_code)]
-
-#[cfg(feature = "unsafe_optimizations")]
-#![warn(unsafe_code)]
+#![cfg_attr(not(feature = "unsafe_optimizations"), deny(unsafe_code))]
+#![cfg_attr(feature = "unsafe_optimizations", warn(unsafe_code))]
 ```
 
 ### Documentation Lints
@@ -458,14 +425,13 @@ fn private_function() {
 1. **Start with defaults, gradually enable stricter lints**:
    ```toml
    [workspace.lints.clippy]
-   all = "warn"
-   correctness = "deny"
+   pedantic = { level = "warn", priority = -1 }
    ```
 
 2. **Use Cargo.toml for workspace-wide configuration**:
    ```toml
    [workspace.lints.clippy]
-   # All crates inherit these
+   # Applies to a member crate only if it sets `[lints] workspace = true`
    ```
 
 3. **Document why lints are suppressed**:
@@ -481,13 +447,13 @@ fn private_function() {
 
 5. **Enable pedantic selectively**:
    ```toml
-   pedantic = "warn"
+   pedantic = { level = "warn", priority = -1 }
    must_use_candidate = "allow"  # Too noisy
    ```
 
 6. **Use disallowed-methods for project-specific rules**:
    ```toml
-   disallowed-methods = [
+   disallowed-macros = [
      { path = "std::println", reason = "Use tracing instead" }
    ]
    ```
@@ -501,8 +467,8 @@ fn private_function() {
 **Too many warnings:**
 ```bash
 # Start with just correctness
-cargo clippy -- -W clippy::correctness
-# Gradually enable more
+cargo clippy -- -A clippy::all -D clippy::correctness
+# Then drop the -A, and enable more groups
 ```
 
 **False positives:**
@@ -511,7 +477,7 @@ cargo clippy -- -W clippy::correctness
 fn special_case() { }
 ```
 
-**Lint not applying:**
+**Lint not applying:** check that the crate has `[lints] workspace = true`.
 ```bash
 # Check clippy version
 cargo clippy --version

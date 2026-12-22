@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: clippy-advanced
 description: "Advanced Clippy configuration for Rust — custom rules, pedantic/nursery lints, clippy.toml, IDE and CI integration. Use when configuring or enforcing lint standards."
 user-invocable: false
@@ -49,8 +49,11 @@ cargo clippy --all-features
 # Run on workspace
 cargo clippy --workspace --all-targets --all-features
 
-# Show detailed lint explanations
-cargo clippy -- -W clippy::all -A clippy::pedantic
+# Explain one lint
+cargo clippy --explain unwrap_used
+
+# Apply machine-applicable suggestions
+cargo clippy --fix --allow-dirty
 
 # Treat warnings as errors
 cargo clippy -- -D warnings
@@ -73,16 +76,14 @@ cargo clippy -- -D warnings
 ### Recommended Cargo.toml Configuration
 
 ```toml
+# Root Cargo.toml. Each member crate opts in with:
+#   [lints]
+#   workspace = true
 [workspace.lints.clippy]
-# Deny correctness issues (likely bugs)
-correctness = "deny"
-complexity = "warn"
-perf = "warn"
-style = "warn"
-suspicious = "warn"
-
-# Enable pedantic but allow some noisy lints
-pedantic = "warn"
+# correctness (deny), complexity, perf, style, suspicious (warn) are on by default.
+# A group needs a lower priority than the single lints that override it:
+# at equal priority clippy fails with `lint_groups_priority`.
+pedantic = { level = "warn", priority = -1 }
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 
@@ -110,6 +111,9 @@ too-many-arguments-threshold = 5
 disallowed-methods = [
   { path = "std::env::var", reason = "Use std::env::var_os for better Unicode handling" },
   { path = "std::process::exit", reason = "Use Result propagation instead" },
+]
+disallowed-macros = [
+  { path = "std::println", reason = "Use tracing instead" },  # a macro is not a method
 ]
 
 disallowed-names = ["foo", "bar", "baz"]
@@ -171,6 +175,6 @@ let x = value as u8;
 - [Clippy documentation](https://doc.rust-lang.org/clippy/)
 - [Lint list](https://rust-lang.github.io/rust-clippy/master/)
 - [Configuration options](https://doc.rust-lang.org/clippy/configuration.html)
-- [rust-analyzer integration](https://rust-analyzer.github.io/manual.html)
+- [rust-analyzer integration](https://rust-analyzer.github.io/book/)
 
 For detailed configuration examples, CI integration, IDE setup, and best practices, see [REFERENCE.md](REFERENCE.md). A CI job that gates on `-D warnings` needs a pinned compiler: [REFERENCE.md § Pin the toolchain](REFERENCE.md#pin-the-toolchain).
