@@ -438,6 +438,8 @@ rejects "a feature without a name"       '[{"id":"FR-001","status":"complete"}]'
 rejects "a listed feature without a status" '[{"id":"FR-001","title":"A"}]' "AT=/features/0 DETAIL='status' is a required property"
 rejects "an unknown status in a list"    '[{"id":"FR-001","title":"A","status":"implemented"}]' "AT=/features/0/status"
 rejects "an unknown status in a record"  '{"FR-001":{"title":"A","status":"completed"}}' "AT=/features/FR-001/status"
+rejects "an unknown status on a group"   '{"FR1":{"name":"G","status":"implemented","features":{}}}' "AT=/features/FR1/status"
+accepts "a group with its own status"    '{"FR1":{"name":"G","status":"partial","features":{}}}'
 rejects "an unknown status in a group"   '{"FR1":{"name":"G","features":{"FR1.1":{"name":"A","status":"done","phase":"phase-1"}}}}' "AT=/features/FR1/features/FR1.1/status"
 rejects "a key that is not an FR code"   '{"login":{"title":"A","status":"complete"}}' "'login' does not match"
 rejects "a string collection"            '"FR-001"' "AT=/features"

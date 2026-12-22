@@ -311,6 +311,9 @@
           "type": "string",
           "description": "Category name"
         },
+        "status": {
+          "$ref": "#/definitions/status"
+        },
         "features": {
           "type": "object",
           "description": "Features within this category",
