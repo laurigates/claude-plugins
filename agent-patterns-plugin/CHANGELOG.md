@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.65.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.64.0...agent-patterns-plugin-v2.65.0) (2026-12-22)
+
+
+### Features
+
+* **agent-patterns-plugin:** add the silently-ignored-filter trap to tool-result-traps ([#4152](https://github.com/laurigates/claude-plugins/issues/4152)) ([8fc5116](https://github.com/laurigates/claude-plugins/commit/8fc5116bb52923f515639e63eac2052f66151a39)), closes [#3731](https://github.com/laurigates/claude-plugins/issues/3731)
+
 ## [2.64.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.63.0...agent-patterns-plugin-v2.64.0) (2026-12-21)
 
 
