@@ -76,7 +76,7 @@ select = [
     "UP",   # pyupgrade
     "ARG",  # flake8-unused-arguments
     "SIM",  # flake8-simplify
-    "TCH",  # flake8-type-checking
+    "TC",   # flake8-type-checking
     "PTH",  # flake8-use-pathlib
 ]
 ignore = [

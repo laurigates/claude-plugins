@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Integration testing: Supertest, pytest, Testcontainers. Use when setting up integration tests, creating docker-compose.test.yml, or separating from unit tests."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), Bash(bun test *), Bash(pytest *), Bash(docker compose -f docker-compose.test.yml up *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), Bash(bunx vitest run *), Bash(uv run pytest *), Bash(docker compose -f docker-compose.test.yml up *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--framework <supertest|pytest|testcontainers>]"
 argument-hint: "[--check-only] [--fix] [--framework <supertest|pytest|testcontainers>]"
 name: configure-integration-tests
@@ -18,7 +18,7 @@ Check and configure integration testing infrastructure for testing service inter
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
 | Setting up integration testing infrastructure with Supertest, pytest, or Testcontainers | Writing individual integration test cases for specific endpoints (use `api-plugin:api-testing`) |
-| Creating docker-compose.test.yml for local test service containers | Running existing integration tests (`bun test`, `pytest -m integration`) |
+| Creating docker-compose.test.yml for local test service containers | Running existing integration tests (`bunx vitest run --config vitest.integration.config.ts`, `uv run pytest -m integration`) |
 | Auditing integration test setup for completeness (fixtures, factories, CI) | Configuring unit test runners (`/configure:tests` instead) |
 | Adding integration test jobs to GitHub Actions with service containers | Debugging a specific failing integration test |
 | Separating integration tests from unit tests in project structure | Setting up API contract testing (`/configure:api-tests` instead) |
@@ -67,7 +67,7 @@ Check for these indicators:
 | `testcontainers` in dependencies | Container testing | Configured |
 | `supertest` in package.json | HTTP testing | Configured |
 | `docker-compose.test.yml` | Test services | Present |
-| `pytest.ini` with `integration` marker | pytest integration | Configured |
+| `integration` marker in `pyproject.toml` or `pytest.ini` | pytest integration | Configured |
 
 ### Step 2: Analyze current state
 
@@ -205,10 +205,10 @@ For detailed templates and code examples, see [REFERENCE.md](REFERENCE.md).
 |---------|---------|
 | Quick compliance check | `/configure:integration-tests --check-only` |
 | Auto-fix all issues | `/configure:integration-tests --fix` |
-| Run integration tests (JS) | `bun test tests/integration --dots --bail=1` |
-| Run integration tests (Python) | `pytest -m integration -x -q` |
-| Start test containers | `docker compose -f docker-compose.test.yml up -d` |
-| Check container health | `docker compose -f docker-compose.test.yml ps --format json | jq -c '.[] | {Name, State}'` |
+| Run integration tests (JS) | `bunx vitest run --config vitest.integration.config.ts --reporter=dot --bail=1` |
+| Run integration tests (Python) | `uv run pytest -m integration -x -q` |
+| Start test containers | `docker compose -f docker-compose.test.yml up -d --wait` |
+| Check container health | `docker compose -f docker-compose.test.yml ps --format json \| jq -c '{Name, State, Health}'` |
 
 ## Flags
 
