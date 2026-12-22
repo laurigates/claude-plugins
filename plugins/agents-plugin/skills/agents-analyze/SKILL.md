@@ -30,19 +30,19 @@ Analyze the plugin collection to identify where sub-agents would improve workflo
 
 | Context | Command |
 |---------|---------|
-| List all plugins | `find . -maxdepth 1 -type d -name '*-plugin'` |
-| Count skills per plugin | `find <plugin>/skills -name 'SKILL.md' -o -name 'skill.md' \| wc -l` |
-| List existing agents | `find agents-plugin/agents -maxdepth 1 -name '*.md'` |
-| Check agent model field | `grep -r '^model:' agents-plugin/agents/` |
-| Check agent allowed-tools | `grep -r '^allowed-tools:' agents-plugin/agents/` |
+| List all plugins | `find . -maxdepth 2 -type d -name '*-plugin' -not -name '.claude-plugin'` |
+| Count skills per plugin | `find plugins/<plugin>/skills -name 'SKILL.md' -o -name 'skill.md' \| wc -l` |
+| List existing agents | `find plugins/agents-plugin/agents -maxdepth 1 -name '*.md'` |
+| Check agent model field | `grep -r '^model:' plugins/agents-plugin/agents/` |
+| Check agent allowed-tools | `grep -r '^allowed-tools:' plugins/agents-plugin/agents/` |
 | Skill tool permissions | `grep -r '^allowed-tools:' */skills/*/SKILL.md` |
 
 ## Context
 
-- Plugin directories: !`find . -maxdepth 1 -type d -name '*-plugin'`
-- Existing agents: !`find . -path '*/agents-plugin/agents/*' -maxdepth 3 -name '*.md'`
+- Plugin directories: !`find . -maxdepth 2 -type d -name '*-plugin' -not -name '.claude-plugin'`
+- Existing agents: !`find . -path '*/agents-plugin/agents/*' -maxdepth 4 -name '*.md'`
 - Skills: !`find . -path '*/skills/*/skill.md'`
-- Skills (user-invocable): !`find . -path '*/skills/*/SKILL.md' -not -path './agents-plugin/*'`
+- Skills (user-invocable): !`find . -path '*/skills/*/SKILL.md' -not -path '*/agents-plugin/*'`
 
 ## Parameters
 
@@ -57,7 +57,7 @@ Perform a systematic analysis of the plugin collection to identify sub-agent opp
 Scan the repository to build an inventory:
 
 1. **List all plugins** with their skill/command counts
-2. **Read existing agents** in `agents-plugin/agents/` to understand current coverage
+2. **Read existing agents** in `plugins/agents-plugin/agents/` to understand current coverage
 3. **If `--focus` is provided**, restrict analysis to that plugin only
 
 ### Step 2: Identify Sub-Agent Opportunities
@@ -188,6 +188,6 @@ If new agents are recommended, check:
 
 After presenting the analysis:
 1. Ask the user if they want to implement any of the recommendations
-2. If yes, create the agent files following the existing patterns in `agents-plugin/agents/`
-3. Update `agents-plugin/README.md` with new agents
+2. If yes, create the agent files following the existing patterns in `plugins/agents-plugin/agents/`
+3. Update `plugins/agents-plugin/README.md` with new agents
 4. Update `/delegate` command's agent reference table if needed

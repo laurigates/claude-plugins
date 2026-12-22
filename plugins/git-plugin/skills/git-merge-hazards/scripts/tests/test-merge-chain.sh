@@ -46,7 +46,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAIN="${SCRIPT_DIR}/../merge-chain.sh"
 SKILL_DIR="${SCRIPT_DIR}/../.."
-REPO_ROOT="$(cd "${SKILL_DIR}/../../.." && pwd)"
+REPO_ROOT="$(cd "${SKILL_DIR}/../../../.." && pwd)"
 VALIDATOR="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -295,7 +295,7 @@ mkpr 106 '._method = "rebase"'
 run_chain 106 --method merge
 expect_has "--method overrides the per-PR method" "$LOG" "^STUB_GH pr merge 106 -R o/r --merge "
 expect_no "--method skips pr-merge-method.py" "$LOG" "STUB_METHOD"
-if [ -x "$SKILL_DIR/../../scripts/pr-merge-method.py" ]; then ok "default method command git-plugin/scripts/pr-merge-method.py exists and is executable"; else bad "git-plugin/scripts/pr-merge-method.py missing or not executable"; fi
+if [ -x "$SKILL_DIR/../../scripts/pr-merge-method.py" ]; then ok "default method command plugins/git-plugin/scripts/pr-merge-method.py exists and is executable"; else bad "plugins/git-plugin/scripts/pr-merge-method.py missing or not executable"; fi
 
 # ---- 2. SKIPPED: stranger, release-please, Renovate, closed ----------------
 echo "SKIPPED"

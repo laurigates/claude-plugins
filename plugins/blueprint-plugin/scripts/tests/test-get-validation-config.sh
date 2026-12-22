@@ -4,7 +4,7 @@
 # collision guard (#2129).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Pins the SEMANTIC contract two sibling scripts depend on:
 #   - absent block / absent manifest / absent jq / malformed value -> defaults, exit 0

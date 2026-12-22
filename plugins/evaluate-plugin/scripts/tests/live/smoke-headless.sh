@@ -4,7 +4,7 @@
 # Deliberately NOT named test-*.sh, so scripts/run-skill-script-tests.sh and CI
 # never discover it -- it spends real money. It does nothing unless EVAL_LIVE=1.
 #
-#   EVAL_LIVE=1 bash evaluate-plugin/scripts/tests/live/smoke-headless.sh
+#   EVAL_LIVE=1 bash plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh
 #
 # What it proves end to end (rollout_headless.sh -> parse_trace.py ->
 # grade_deterministic.py, and run_trigger_evals.py), on git-plugin/git-commit:
@@ -59,11 +59,11 @@ if [ "${EVAL_LIVE:-}" != "1" ]; then
 fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/../../../.." && pwd)"
-scripts="$repo_root/evaluate-plugin/scripts"
-skill_dir="$repo_root/git-plugin/skills/git-commit"
+repo_root="$(cd "$script_dir/../../../../.." && pwd)"
+scripts="$repo_root/plugins/evaluate-plugin/scripts"
+skill_dir="$repo_root/plugins/git-plugin/skills/git-commit"
 evals="$skill_dir/evals.json"
-plugin_dir="$repo_root/git-plugin"
+plugin_dir="$repo_root/plugins/git-plugin"
 
 MODEL="haiku"
 ROLLOUT_CAP_USD="0.25"

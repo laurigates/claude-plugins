@@ -161,7 +161,7 @@ the `.md` extension**, so the registry stays stable when
 `"$RULES_DIR/$key"` and must **not** append `.md`.
 
 The resulting `generated.rules` **object map** (per
-`blueprint-plugin/schemas/manifest.schema.json`):
+`plugins/blueprint-plugin/schemas/manifest.schema.json`):
 
 ```json
 {
@@ -185,7 +185,7 @@ The resulting `generated.rules` **object map** (per
 
 **Hash form** — `content_hash` and `source_hash` are **bare lowercase hex**
 sha256 digests with no `sha256:` prefix. Both readers (`/blueprint:sync`
-Step 2b and `blueprint-plugin/hooks/blueprint-drift-probe.sh`) compare the
+Step 2b and `plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh`) compare the
 raw output of `sha256sum` / `shasum -a 256` against these fields, so a
 prefixed value can never match and every rule would read as perpetually
 modified.

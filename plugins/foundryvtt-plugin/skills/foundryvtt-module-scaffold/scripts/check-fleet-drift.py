@@ -209,7 +209,7 @@ def emit_issue_body(
         "module can be ahead of the template (a Renovate bump) or behind it. "
         "Classify each row's direction before fixing. Per-file authority is "
         "declared in "
-        "`foundryvtt-plugin/skills/foundryvtt-module-scaffold/fleet-policy.toml`.\n"
+        "`plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/fleet-policy.toml`.\n"
     )
 
     if findings["policy_problem"]:
@@ -283,7 +283,7 @@ def emit_issue_body(
     print(
         "Reproduce locally from the directory holding your module clones (or pass "
         f"`--fleet-root`, or set `{FLEET_ROOT_ENV}`):\n\n```\n"
-        "python3 foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/check-fleet-drift.py\n"
+        "python3 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/check-fleet-drift.py\n"
         "```\n"
     )
 

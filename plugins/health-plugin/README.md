@@ -25,7 +25,7 @@ Diagnose and fix Claude Code configuration issues including plugin registry, set
 | `stack` | Enabled plugins vs project tech stack | `health-audit` |
 | `agentic` | Bare CLI commands missing compact/fail-fast/JSON flags; stale `reviewed` dates | `health-agentic-audit` |
 | `runtime` | `~/.claude.json` bloat (dead projects/githubRepoPaths, orphaned MCP, legacy per-project history), `history.jsonl` growth, `cleanupPeriodDays` validity. Read-only | `check-runtime.sh` |
-| `usage` | Never-fired and dormant skills *and* plugin agents mined from session telemetry. Read-only, local-leaning ([ADR-0018](../docs/adrs/0018-health-usage-scope-from-session-telemetry.md)) | `check-usage.sh` |
+| `usage` | Never-fired and dormant skills *and* plugin agents mined from session telemetry. Read-only, local-leaning ([ADR-0018](../../docs/adrs/0018-health-usage-scope-from-session-telemetry.md)) | `check-usage.sh` |
 | `all` | All of the above (default) | — |
 
 These internal skills are auto-discoverable but not user-invocable — use `/health:check` instead.
@@ -189,7 +189,7 @@ records the content hash of every file it vouches for, so it expires the moment
 one of them is edited. Without that, a recurring report re-lists its
 known-accepted findings until you stop reading it. `--waivers` defaults to the
 operator-local `~/.claude/config-drift-waivers.json`; this repo's own corpus has
-a committed, reviewed file at `health-plugin/config-drift-waivers.json`, which
+a committed, reviewed file at `plugins/health-plugin/config-drift-waivers.json`, which
 `just config-drift-semantic` reads. Two entry forms share one file:
 
 | Form | Keys | Suppresses |
@@ -230,7 +230,7 @@ It complements the portfolio run tracked in #2319 rather than replacing it:
 | | CI audit | Portfolio run (#2319) |
 |---|---|---|
 | Corpus | this checkout: rules, skills, agents, `CLAUDE.md` in git | `~/repos` and `~/.claude/rules`, the fleet `T_PROMOTE` was calibrated on |
-| Waivers | committed `health-plugin/config-drift-waivers.json` | operator-local `~/.claude/config-drift-waivers.json` |
+| Waivers | committed `plugins/health-plugin/config-drift-waivers.json` | operator-local `~/.claude/config-drift-waivers.json` |
 | A finding is | fixable by a PR to this repo | often in another repo or in home config |
 
 - **State.** The baseline and both caches share one `actions/cache` entry, saved
@@ -309,7 +309,7 @@ session transcripts (`~/.claude/projects/*/*.jsonl`):
 /health:check --scope=usage
 
 # List the offending skill/agent names, custom dormancy window
-bash health-plugin/skills/health-check/scripts/check-usage.sh \
+bash plugins/health-plugin/skills/health-check/scripts/check-usage.sh \
   --home-dir "$HOME" --project-dir "$(pwd)" --window-days 60 --verbose
 ```
 
@@ -317,7 +317,7 @@ Findings are **advisory review candidates** (a skill can be correct yet rarely
 needed), feeding skill-consolidation and description-quality reviews. The audit
 is read-only and **local-leaning**: it needs a long-running local install and
 reports `STATUS=OK` with `SKIPPED=true` in a fresh/remote checkout where there is no history. See
-[ADR-0018](../docs/adrs/0018-health-usage-scope-from-session-telemetry.md).
+[ADR-0018](../../docs/adrs/0018-health-usage-scope-from-session-telemetry.md).
 "Enabled" means enabled in settings and installed for this project: the
 inventory comes from `~/.claude/plugins/installed_plugins.json` and
 `enabledPlugins`, at each plugin's active version, so older cached versions and
@@ -336,16 +336,16 @@ Clean up your `~/.claude.json` by removing orphaned projects and cached data:
 
 ```bash
 # Preview what would be removed
-python health-plugin/scripts/prune-claude-config.py --dry-run
+python plugins/health-plugin/scripts/prune-claude-config.py --dry-run
 
 # Interactive mode (confirm before changes)
-python health-plugin/scripts/prune-claude-config.py --interactive
+python plugins/health-plugin/scripts/prune-claude-config.py --interactive
 
 # Run immediately (creates backup automatically)
-python health-plugin/scripts/prune-claude-config.py
+python plugins/health-plugin/scripts/prune-claude-config.py
 
 # Also drop legacy projects[*].history arrays
-python health-plugin/scripts/prune-claude-config.py --drop-legacy-history
+python plugins/health-plugin/scripts/prune-claude-config.py --drop-legacy-history
 ```
 
 The script removes:

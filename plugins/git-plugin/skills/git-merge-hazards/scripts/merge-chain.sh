@@ -19,7 +19,7 @@
 #                than 60 s after the current UTC time is a usage error: it
 #                would count commits pushed during the run as reviewed.
 #   --method     Merge method for every PR. Without it, each PR takes the
-#                METHOD= that git-plugin/scripts/pr-merge-method.py prints for
+#                METHOD= that plugins/git-plugin/scripts/pr-merge-method.py prints for
 #                it after update-branch (a branch with a merge commit squashes),
 #                because the check-pr-merge-method hook cannot see inside this
 #                script either.

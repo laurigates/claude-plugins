@@ -36,7 +36,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check_script="${CHECK_USAGE_SCRIPT:-${script_dir}/../check-usage.sh}"
-contract="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 
 # CHECK_USAGE_KEEP_GOING=1 records failures and continues, so a replay against
 # a pre-fix copy shows every case it fails rather than only the first.

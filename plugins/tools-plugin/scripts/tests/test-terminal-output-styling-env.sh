@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for tools-plugin/skills/terminal-output-styling: the Testing
+# Regression test for plugins/tools-plugin/skills/terminal-output-styling: the Testing
 # section's colour assertions must not inherit the caller's FORCE_COLOR,
 # NO_COLOR or CLICOLOR_FORCE (#3929).
 #

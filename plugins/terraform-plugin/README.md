@@ -32,7 +32,7 @@ an unreviewed apply.
 | `bash -c "terraform apply"`, `echo "$(terraform apply)"` | Blocked — that text is shell, not data |
 
 The hook decides command position with **`ast-grep --lang bash`**
-(tree-sitter-bash), the classifier `hooks-plugin/hooks/bash-antipatterns.sh`
+(tree-sitter-bash), the classifier `plugins/hooks-plugin/hooks/bash-antipatterns.sh`
 adopted in #2008. Each `command` node of the Bash call is examined on its own,
 so a heredoc body is never a command, a redirection's fd digit is never an
 argument, a `do`/`then` keyword is never glued to the program name, and any

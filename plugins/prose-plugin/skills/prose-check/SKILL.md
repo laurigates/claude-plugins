@@ -114,7 +114,7 @@ The script never rewrites. It locates; you decide.
 
 ## Hook
 
-`hooks-plugin/hooks/prose-house-style-nudge.sh` runs the same check
+`plugins/hooks-plugin/hooks/prose-house-style-nudge.sh` runs the same check
 automatically after a `Write`/`Edit` of a `.md` file and before
 `gh pr create` / `gh issue create`. It **never blocks** — style is a nudge, per
 `.claude/rules/hook-block-vs-nudge.md` — and is opt-in behind

@@ -68,8 +68,8 @@ trap 'rm -rf "$fx"' EXIT
 
 wt="$fx/repo/.claude/worktrees/agent-f00dcafe"
 
-mkdir -p "$wt/demo-plugin/agents"
-cat > "$wt/demo-plugin/agents/helper.md" <<'EOF'
+mkdir -p "$wt/plugins/demo-plugin/agents"
+cat > "$wt/plugins/demo-plugin/agents/helper.md" <<'EOF'
 ---
 name: helper
 model: opus
@@ -79,8 +79,8 @@ tools: Read
 Body.
 EOF
 
-mkdir -p "$wt/demo-plugin/skills/demo-skill"
-cat > "$wt/demo-plugin/skills/demo-skill/SKILL.md" <<'EOF'
+mkdir -p "$wt/plugins/demo-plugin/skills/demo-skill"
+cat > "$wt/plugins/demo-plugin/skills/demo-skill/SKILL.md" <<'EOF'
 ---
 name: demo-skill
 description: Fixture skill. Use when testing worktree-root discovery.
@@ -116,7 +116,7 @@ assert "check-unused-bash-grant: does not report SKILLS_SCANNED=0" \
 
 # The zero-scan discriminator: plugin dirs present but nothing discovered is a
 # MISFIRE and must be loud, not a green "nothing to do".
-mkdir -p "$fx/misfire/demo-plugin"
+mkdir -p "$fx/misfire/plugins/demo-plugin"
 out="$(bash "$repo_root/scripts/check-unused-bash-grant.sh" --project-dir "$fx/misfire" 2>&1)"; rc=$?
 assert "check-unused-bash-grant: plugin dirs but zero skills is ERROR, not OK" "$(contains_line "$out" 'STATUS=ERROR')"
 assert "check-unused-bash-grant: misfire names the cause" "$(contains "$out" 'nothing_scanned')"
@@ -161,8 +161,8 @@ assert "check-workflow-js-model: empty corpus stays STATUS=OK" "$(contains_line 
 # Guard integrity: with a real .js present under the SAME worktree-shaped root the
 # guard must both discover it AND flag its defect. Without this, every assertion
 # above would also pass against a guard that discovers nothing and reports nothing.
-mkdir -p "$wt/demo-plugin/skills/demo-skill/workflows"
-cat > "$wt/demo-plugin/skills/demo-skill/workflows/demo.workflow.js" <<'EOF'
+mkdir -p "$wt/plugins/demo-plugin/skills/demo-skill/workflows"
+cat > "$wt/plugins/demo-plugin/skills/demo-skill/workflows/demo.workflow.js" <<'EOF'
 export default async function ({ agent }) {
   await agent("do the thing", { model: 'inherit', effort: 'low' });
 }
@@ -178,8 +178,8 @@ assert "check-workflow-js-model: --strict exits 1 on the defect" "$(is_true "$([
 # worst: a collapse here means every skill-local and hook regression suite in the
 # tree silently does not run. Its `--root` is the analogue of the others'
 # `--project-dir`.
-mkdir -p "$wt/demo-plugin/skills/demo-skill/scripts/tests"
-cat > "$wt/demo-plugin/skills/demo-skill/scripts/tests/test-fixture-passes.sh" <<'EOF'
+mkdir -p "$wt/plugins/demo-plugin/skills/demo-skill/scripts/tests"
+cat > "$wt/plugins/demo-plugin/skills/demo-skill/scripts/tests/test-fixture-passes.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "STATUS=OK"
 exit 0
@@ -193,7 +193,7 @@ assert "run-skill-script-tests: does not collapse to an empty corpus" \
 # Guard integrity: discovering the file is not the same as running it. Without
 # this, every assertion above would also pass against a runner that listed tests
 # and executed none — so plant a FAILING test and require it to be caught.
-cat > "$wt/demo-plugin/skills/demo-skill/scripts/tests/test-fixture-fails.sh" <<'EOF'
+cat > "$wt/plugins/demo-plugin/skills/demo-skill/scripts/tests/test-fixture-fails.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "assertion blew up"
 exit 1

@@ -82,7 +82,7 @@ Three consequences of (a)–(c) that are also non-negotiable:
   `complete`.
 
 **This harness runs near-empty until a golden set of `evals.json` files exists.**
-Per [`.claude/rules/skill-evaluation.md`](../../../.claude/rules/skill-evaluation.md)
+Per [`.claude/rules/skill-evaluation.md`](../../../../.claude/rules/skill-evaluation.md)
 eval coverage is deliberately scoped to ~15–25 canary skills, so most plugins
 today have zero or one eval-ready skill and the run aborts with
 `reason: 'below-floor'`. That is the designed outcome, not a bug — an empty
@@ -103,7 +103,7 @@ must produce; the harness only fixes *how* the work is split.
 
 `context: fork` stays **off** for this skill. The fan-out here is a caller-chosen
 `--parallel N` width, so the `[1m]` concurrent-subagent cascade hazard in
-[`.claude/rules/skill-fork-context.md`](../../../.claude/rules/skill-fork-context.md)
+[`.claude/rules/skill-fork-context.md`](../../../../.claude/rules/skill-fork-context.md)
 applies; `scripts/plugin-compliance-check.sh` keeps this skill out of its
 `context: fork` pin list for that reason, and the harness does not change it.
 
@@ -113,7 +113,7 @@ applies; `scripts/plugin-compliance-check.sh` keeps this skill out of its
 
 Find all skills in the plugin:
 ```
-<plugin-name>/skills/*/SKILL.md
+plugins/<plugin-name>/skills/*/SKILL.md
 ```
 
 List them and count the total.
@@ -156,10 +156,10 @@ models unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set; do not depend on them
 After all skill evaluations complete, read each skill's `benchmark.json` and aggregate:
 
 ```
-bash evaluate-plugin/scripts/aggregate_benchmark.sh <plugin-name>
+bash plugins/evaluate-plugin/scripts/aggregate_benchmark.sh <plugin-name>
 ```
 
-Write aggregated results to `<plugin-name>/eval-results/plugin-benchmark.json`.
+Write aggregated results to `plugins/<plugin-name>/eval-results/plugin-benchmark.json`.
 
 ### Step 5: Report
 
@@ -183,9 +183,9 @@ Rank skills by pass rate. Flag any below 50% as needing attention.
 
 | Context | Command |
 |---------|---------|
-| Inventory plugin skills + evals | `bash evaluate-plugin/scripts/inspect_eval.sh --plugin-dir <plugin>` |
-| Inspect a single skill's evals | `bash evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
-| Aggregate results | `bash evaluate-plugin/scripts/aggregate_benchmark.sh <plugin>` |
+| Inventory plugin skills + evals | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin-dir <plugin>` |
+| Inspect a single skill's evals | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
+| Aggregate results | `bash plugins/evaluate-plugin/scripts/aggregate_benchmark.sh <plugin>` |
 
 ## Quick Reference
 

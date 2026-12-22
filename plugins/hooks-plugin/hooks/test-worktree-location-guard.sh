@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for worktree-location-guard.sh
 #
-# Run: bash hooks-plugin/hooks/test-worktree-location-guard.sh
+# Run: bash plugins/hooks-plugin/hooks/test-worktree-location-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook always exits 0 and signals a deny by emitting a PreToolUse

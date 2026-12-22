@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Golden test for testing-plugin/skills/test-tier-selection: the tiers its
+# Golden test for plugins/testing-plugin/skills/test-tier-selection: the tiers its
 # decision matrix picks for each change type, against an encoded pyramid policy.
 #
 # Pins:
@@ -21,7 +21,7 @@
 # Deterministic: parses the skill's markdown table, no model run. The model-run
 # counterpart is ../../evals.json (graded by grade_deterministic.py).
 #
-# Run: bash testing-plugin/skills/test-tier-selection/scripts/tests/test-tier-policy.sh
+# Run: bash plugins/testing-plugin/skills/test-tier-selection/scripts/tests/test-tier-policy.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"

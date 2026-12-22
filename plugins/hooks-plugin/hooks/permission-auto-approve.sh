@@ -24,7 +24,7 @@
 #   1. The deny rules run FIRST, on the raw text (over-denying is the safe
 #      polarity for a deny rule, so they stay regexes).
 #   2. The command is parsed with `ast-grep --lang bash` (tree-sitter-bash), as
-#      terraform-plugin/hooks/validate-terraform-apply.sh (#2506) and
+#      plugins/terraform-plugin/hooks/validate-terraform-apply.sh (#2506) and
 #      auto-checkpoint.sh (#2652) do, and approval requires that:
 #        - the parse has no ERROR node and no empty (MISSING) command node;
 #        - every byte outside the command nodes is a list/pipeline separator

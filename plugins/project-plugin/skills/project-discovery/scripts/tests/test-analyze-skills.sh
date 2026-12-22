@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression test for analyze-skills.sh
 #
-# Run: bash project-plugin/skills/project-discovery/scripts/tests/test-analyze-skills.sh
+# Run: bash plugins/project-plugin/skills/project-discovery/scripts/tests/test-analyze-skills.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers issue #1548 (analyze-skills.sh scans .claude/worktrees/ copies):

@@ -140,7 +140,7 @@ Write `grading.json` with this structure:
 ```json
 {
   "eval_id": "eval-001",
-  "skill_path": "git-plugin/skills/git-commit/SKILL.md",
+  "skill_path": "plugins/git-plugin/skills/git-commit/SKILL.md",
   "expectations": [
     {
       "assertion": "Commit message starts with feat(",

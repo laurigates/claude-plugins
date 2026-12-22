@@ -44,7 +44,7 @@
     ]
   },
   "blueprint": {
-    "$comment": "Report-only. The portfolio reconciler flags a repo whose blueprint manifest is not at `manifest`, or whose format_version is below `formatVersion`. formatVersion equals the `target=` in blueprint-plugin/skills/blueprint-upgrade/SKILL.md (scripts/check-repo-baseline-policy.sh check 7).",
+    "$comment": "Report-only. The portfolio reconciler flags a repo whose blueprint manifest is not at `manifest`, or whose format_version is below `formatVersion`. formatVersion equals the `target=` in plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md (scripts/check-repo-baseline-policy.sh check 7).",
     "manifest": "docs/blueprint/manifest.json",
     "formatVersion": "3.5.0"
   },

@@ -1,6 +1,6 @@
 {
   "skill_name": "configure-claude-plugins",
-  "skill_path": "configure-plugin/skills/configure-claude-plugins/SKILL.md",
+  "skill_path": "plugins/configure-plugin/skills/configure-claude-plugins/SKILL.md",
   "evals": [
     {
       "id": "ccp-001",

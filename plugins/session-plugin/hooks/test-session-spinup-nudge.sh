@@ -8,7 +8,7 @@
 # Semantic invariant: when the hook fires, the JSON must mention
 # session-plugin:session-spinup literally.
 #
-# Run: bash session-plugin/hooks/test-session-spinup-nudge.sh
+# Run: bash plugins/session-plugin/hooks/test-session-spinup-nudge.sh
 set -euo pipefail
 
 # Neutralize any inherited git context before building sandbox repos (issues #1745, #3080).

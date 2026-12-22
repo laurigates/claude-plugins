@@ -43,7 +43,7 @@ Result: structured plan with objective, key decisions, ordered actions, dependen
 Run a draft through the house rubric before it ships:
 
 ```
-prose-plugin/skills/prose-check/scripts/prose-check.sh --kind ticket /tmp/pr-body.md
+plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh --kind ticket /tmp/pr-body.md
 ```
 
 Result: a `STATUS=` / `ISSUE_COUNT=` rollup over three layers — vale token
@@ -64,7 +64,7 @@ Result: "This process verifies each component meets the required specifications.
 ## Plugin Structure
 
 ```
-prose-plugin/
+plugins/prose-plugin/
 ├── .claude-plugin/
 │   └── plugin.json
 ├── styles/                      # vale style package (House = derived rubric)
@@ -113,6 +113,6 @@ Three tools, three limits:
 
 ## Automatic Nudge
 
-`hooks-plugin/hooks/prose-house-style-nudge.sh` runs the same check after a
+`plugins/hooks-plugin/hooks/prose-house-style-nudge.sh` runs the same check after a
 `Write`/`Edit` of a `.md` file and before `gh pr create` / `gh issue create`. It
 never blocks, and is opt-in behind `CLAUDE_HOOKS_ENABLE_PROSE_CHECK=1`.

@@ -40,7 +40,7 @@ export const meta = {
 // category" column; the values are its "Dispatch" column, in the
 // plugin-qualified `plugin:agent` form the Task/Agent tool resolves for a
 // plugin-provided agent. Every value below is backed by a real
-// `agents-plugin/agents/<name>.md` — `scripts/check-subagent-types.sh` is the
+// `plugins/agents-plugin/agents/<name>.md` — `scripts/check-subagent-types.sh` is the
 // guard that keeps the SKILL.md side honest.
 const AGENT_FOR = {
   accessibility: 'agents-plugin:review',

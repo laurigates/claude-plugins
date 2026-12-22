@@ -96,7 +96,7 @@ the real ADR-0016 collision had its claimants in `docs/adrs/` and
 `docs/blueprint/adrs/`, which a single-directory scan cannot see. Precedence:
 repeatable `--adr-dir <dir>`, else `validation.adr_dirs` from the **shared**
 `validation` manifest block (issue #2128, read via
-`blueprint-plugin/scripts/get-validation-config.sh` — do not add a second config
+`plugins/blueprint-plugin/scripts/get-validation-config.sh` — do not add a second config
 mechanism), else the default `docs/adrs` then `docs/adr` order. It emits
 `ADR_DIRS=` (TAB-separated) and `ADR_DIR_COUNT=`; `ADR_DIR=`, `ADR_COUNT=` and
 `INDEX=` keep their #1585 meanings.

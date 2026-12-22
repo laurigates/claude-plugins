@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate every golden-set canary's evals.json and prove its typed checks bite.
 
-The golden set (evaluate-plugin/golden-set.json) is the Tier-2 canary set, and
+The golden set (plugins/evaluate-plugin/golden-set.json) is the Tier-2 canary set, and
 its `evalCoverageFloor` ratchet only counts that an evals.json EXISTS
 (scripts/check-golden-set-coverage.sh). Existence says nothing about whether the
 suite can grade anything: a regex that never compiles, a flag the grader
@@ -63,7 +63,9 @@ from pathlib import Path, PurePosixPath
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 GRADER = SCRIPT_DIR / "grade_deterministic.py"
-DEFAULT_PROBES = Path("evaluate-plugin/scripts/tests/fixtures/golden-set-probes.json")
+DEFAULT_PROBES = Path(
+    "plugins/evaluate-plugin/scripts/tests/fixtures/golden-set-probes.json"
+)
 
 sys.path.insert(0, str(SCRIPT_DIR))
 from grade_deterministic import MalformedCheck, _parse_query  # noqa: E402
@@ -189,7 +191,7 @@ def _check_shape(check: str, exp: dict) -> list[str]:
 def _plugin_name(root: Path, plugin: str) -> str | None:
     try:
         data = json.loads(
-            (root / plugin / ".claude-plugin" / "plugin.json").read_text(
+            (root / "plugins" / plugin / ".claude-plugin" / "plugin.json").read_text(
                 encoding="utf-8"
             )
         )
@@ -201,7 +203,7 @@ def _plugin_name(root: Path, plugin: str) -> str | None:
 
 def validate_suite(root: Path, ref: str, issues: list) -> dict | None:
     plugin, skill = ref.split("/", 1)
-    rel = f"{plugin}/skills/{skill}/evals.json"
+    rel = f"plugins/{plugin}/skills/{skill}/evals.json"
     path = root / rel
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -216,7 +218,7 @@ def validate_suite(root: Path, ref: str, issues: list) -> dict | None:
         issues.append(("evals_empty", rel, "no non-empty evals[] array"))
         return None
 
-    skill_md_rel = f"{plugin}/skills/{skill}/SKILL.md"
+    skill_md_rel = f"plugins/{plugin}/skills/{skill}/SKILL.md"
     if data.get("skill_path") != skill_md_rel:
         issues.append(
             (
@@ -442,7 +444,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     root = (
-        Path(args.project_dir).resolve() if args.project_dir else SCRIPT_DIR.parents[1]
+        Path(args.project_dir).resolve() if args.project_dir else SCRIPT_DIR.parents[2]
     )
     if not root.is_dir():
         print(
@@ -453,7 +455,7 @@ def main(argv=None) -> int:
     probes_path = Path(args.probes) if args.probes else root / DEFAULT_PROBES
 
     issues: list = []
-    golden = root / "evaluate-plugin/golden-set.json"
+    golden = root / "plugins/evaluate-plugin/golden-set.json"
     try:
         gs = json.loads(golden.read_text(encoding="utf-8"))
         canaries = [c["skill"] for c in gs.get("canaries", [])]
@@ -464,7 +466,7 @@ def main(argv=None) -> int:
         print("ISSUE_COUNT=1")
         print("ISSUES:")
         print(
-            f"  - SEVERITY=ERROR TYPE=golden_set_unreadable FILE=evaluate-plugin/golden-set.json MSG={err}"
+            f"  - SEVERITY=ERROR TYPE=golden_set_unreadable FILE=plugins/evaluate-plugin/golden-set.json MSG={err}"
         )
         print("=== END GOLDEN SET EVALS ===")
         return 1
@@ -473,7 +475,8 @@ def main(argv=None) -> int:
         ref
         for ref in canaries
         if (
-            root / f"{ref.split('/', 1)[0]}/skills/{ref.split('/', 1)[1]}/evals.json"
+            root
+            / f"plugins/{ref.split('/', 1)[0]}/skills/{ref.split('/', 1)[1]}/evals.json"
         ).is_file()
     ]
     suites = {}
@@ -486,7 +489,7 @@ def main(argv=None) -> int:
         issues.append(
             (
                 "nothing_scanned",
-                "evaluate-plugin/golden-set.json",
+                "plugins/evaluate-plugin/golden-set.json",
                 "no canary carries an evals.json; nothing was validated",
             )
         )
@@ -494,7 +497,7 @@ def main(argv=None) -> int:
         issues.append(
             (
                 "coverage_below_floor",
-                "evaluate-plugin/golden-set.json",
+                "plugins/evaluate-plugin/golden-set.json",
                 f"{len(ready)} of {len(canaries)} canaries carry an evals.json, below the floor of {floor}",
             )
         )

@@ -151,7 +151,7 @@ that payload, and it is exactly the content #2610 was filed to protect. Both new
 filters fail toward **reporting**, so an unreadable memory file or an errored
 comparison costs a repeated nag rather than silent information loss.
 
-**Tests:** `bash hooks-plugin/hooks/test-git-stash-reminder.sh` (hermetic — sandboxed via `CLAUDE_STASH_BASELINE_DIR`).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-git-stash-reminder.sh` (hermetic — sandboxed via `CLAUDE_STASH_BASELINE_DIR`).
 
 ### session-end-issue-hook.sh
 
@@ -231,7 +231,7 @@ The block message reports what the preflight **found** in that repo (commits, un
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY=1` in your shell environment. Like branch protection, a **human-operator** opt-in — an inline `VAR=1 rm -rf …` prefix is intentionally not honored (the statement parser strips leading assignments), so agents cannot self-serve the bypass. Tuning: `CLAUDE_REPO_BACKUP_DIR` (default `$HOME/Backups`), `CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT` (default `1`), `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY` (default `0`).
 
-**Tests:** `bash hooks-plugin/hooks/test-repo-deletion-safety.sh` (hermetic — all fixtures under `mktemp -d`).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh` (hermetic — all fixtures under `mktemp -d`).
 
 ### workflow-scale-guard.sh
 
@@ -264,7 +264,7 @@ Bundled workflow templates declare their agent count as `**Agent budget:**` in t
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_WORKFLOW_SCALE_GUARD=1`. Tuning: `CLAUDE_HOOKS_WORKFLOW_MAX_AGENTS` (default 10, matching the `medium` guideline; the guard asks when the counted total exceeds it, so a total equal to it is silent, `0` asks on any counted agent, and a value that is not all digits means 10), `CLAUDE_HOOKS_WORKFLOW_ASSUMED_WIDTH` (default 8, read only by the no-`node` fallback). `CLAUDE_HOOKS_WORKFLOW_PARSE_TIMEOUT` is the estimator's per-attempt parser timeout in seconds (default 2; a value that is not a positive number means 2). The hook leaves it at 2 so two attempts fit its 5 s budget: at 4, a double timeout outlasted the budget, the runtime killed the hook, and the `Workflow` call ran with no ask (#3093); `scripts/check-workflow-js-model.sh`, a CI guard with no latency budget, runs the estimator with 30 so a cold `node` start on a loaded runner that outlasts both 2 s attempts is not reported as `estimator_error` (#3005, #2975). A hook runs as its own process with the session environment, so there is no inline prefix an agent can use to reach these — raising the limit is an operator action.
 
-**Tests:** `bash hooks-plugin/hooks/test-workflow-scale-guard.sh` (table-driven: counted shapes stay silent, each unbounded kind asks, over-limit and parse-error ask, the structural guards stay silent, the no-`node` fallback reproduces the pre-parser behaviour, and a crashing or cold-starting parser asks rather than falling back).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-workflow-scale-guard.sh` (table-driven: counted shapes stay silent, each unbounded kind asks, over-limit and parse-error ask, the structural guards stay silent, the no-`node` fallback reproduces the pre-parser behaviour, and a crashing or cold-starting parser asks rather than falling back).
 
 ### subagent-count-tripwire.sh
 
@@ -281,7 +281,7 @@ A workflow's agents start after the `Stop` of the turn that launched it, so the 
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_SUBAGENT_COUNT=1`. The first threshold is `CLAUDE_HOOKS_WORKFLOW_MAX_AGENTS` (default 10), shared with `workflow-scale-guard.sh`, which reads it differently. Here a count equal to the threshold reports, and `0`, or a value that is not all digits, means 10, since the thresholds double from it. The guard asks only when a script's counted total exceeds the limit, and treats `0` as asking on any counted agent.
 
-**Tests:** `bash hooks-plugin/hooks/test-subagent-count-tripwire.sh`.
+**Tests:** `bash plugins/hooks-plugin/hooks/test-subagent-count-tripwire.sh`.
 
 ### context-threshold-nudge.sh
 
@@ -304,7 +304,7 @@ It never blocks and always exits 0. State is one small file per session (and per
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_CONTEXT_THRESHOLD=1`. Tuning: `CLAUDE_HOOKS_CONTEXT_THRESHOLDS` (comma-separated token counts; entries that are not all digits are dropped, and a list with no valid entry means the Haiku defaults).
 
-**Tests:** `bash hooks-plugin/hooks/test-context-threshold-nudge.sh`.
+**Tests:** `bash plugins/hooks-plugin/hooks/test-context-threshold-nudge.sh`.
 
 ### branch-base-guard.sh
 
@@ -325,7 +325,7 @@ Known gaps: bare `git branch <name>` is deliberately out of scope (listing/delet
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_BRANCH_BASE_GUARD=1` in your shell environment — the documented answer for a repo that legitimately develops on its default branch (dotfiles, personal repos). Human-operator opt-in; an inline prefix is intentionally ignored. Tuning: `CLAUDE_HOOKS_BRANCH_BASE_TTL` (default `300` seconds), `CLAUDE_HOOKS_BRANCH_BASE_FETCH` (default `0`).
 
-**Tests:** `bash hooks-plugin/hooks/test-branch-base-guard.sh` (hermetic — fixture repos under `mktemp -d`).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-branch-base-guard.sh` (hermetic — fixture repos under `mktemp -d`).
 
 ### worktree-location-guard.sh
 
@@ -343,7 +343,7 @@ A PreToolUse hook that denies a hand-rolled `git worktree add` whose path lands 
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_WORKTREE_LOCATION_GUARD=1` in your shell environment. An inline prefix is intentionally ignored.
 
-**Tests:** `bash hooks-plugin/hooks/test-worktree-location-guard.sh` (fixture repos under `$HOME/.cache`, since the hook exempts temp dirs).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-worktree-location-guard.sh` (fixture repos under `$HOME/.cache`, since the hook exempts temp dirs).
 
 ### bare-declaration-guard.sh
 
@@ -363,7 +363,7 @@ Which shells print the listing was measured with an exported canary variable (ba
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_BARE_DECLARATION_GUARD=1` in your shell environment. An inline prefix does not reach the hook.
 
-**Tests:** `bash hooks-plugin/hooks/test-bare-declaration-guard.sh` (bash always; the zsh column when `zsh` is installed, and the make and just rows when those tools are). Without `zsh` the suite still runs the bash half, indents its output and ends on one `SKIP:` line. The `Test: Skill scripts` workflow installs `zsh` and lists the suite in `scripts/required-to-run-tests.txt`, so in CI a missing `zsh` is an error rather than a pass over the bash half (#3629). `bash hooks-plugin/hooks/test-bare-declaration-guard-zsh-floor.sh` pins that behaviour; `BARE_DECL_TEST_NO_ZSH=1` hides `zsh` from the suite.
+**Tests:** `bash plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh` (bash always; the zsh column when `zsh` is installed, and the make and just rows when those tools are). Without `zsh` the suite still runs the bash half, indents its output and ends on one `SKIP:` line. The `Test: Skill scripts` workflow installs `zsh` and lists the suite in `scripts/required-to-run-tests.txt`, so in CI a missing `zsh` is an error rather than a pass over the bash half (#3629). `bash plugins/hooks-plugin/hooks/test-bare-declaration-guard-zsh-floor.sh` pins that behaviour; `BARE_DECL_TEST_NO_ZSH=1` hides `zsh` from the suite.
 
 ### external-pr-merge-guard.sh
 
@@ -560,7 +560,7 @@ The human-side counterpart lives in the `ghsq`/`ghrb` zsh wrappers (dotfiles): e
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE=1` in your shell environment. Like branch protection, this is a **human-operator** opt-in — an inline `CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE=1 gh pr merge ...` prefix is intentionally not honored, so agents cannot self-serve the bypass.
 
-**Tests:** `bash hooks-plugin/hooks/test-external-pr-merge-guard.sh` (hermetic — `gh` is stubbed).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-external-pr-merge-guard.sh` (hermetic — `gh` is stubbed).
 
 ### auto-checkpoint.sh
 
@@ -581,7 +581,7 @@ Each message ends with `[worktree: <toplevel>]` naming the checkout that took it
 
 **Toggle:** `CLAUDE_HOOKS_ENABLE_AUTO_CHECKPOINT=1` enables it (only the literal `1`). The former opt-out `CLAUDE_HOOKS_DISABLE_AUTO_CHECKPOINT` is no longer read. `git-stash-reminder.sh` reports `auto-checkpoint before …` entries only when the same flag is set.
 
-**Tests:** `bash hooks-plugin/hooks/test-auto-checkpoint.sh` (hermetic — fixture repos under `mktemp -d`).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-auto-checkpoint.sh` (hermetic — fixture repos under `mktemp -d`).
 
 ### event-logger.sh
 
@@ -638,7 +638,7 @@ like an absolute path goes to the prompt.
 
 **Toggle:** `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1`
 
-**Tests:** `bash hooks-plugin/hooks/test-permission-auto-approve.sh` (needs ast-grep for the parser sections; SKIPs them otherwise).
+**Tests:** `bash plugins/hooks-plugin/hooks/test-permission-auto-approve.sh` (needs ast-grep for the parser sections; SKIPs them otherwise).
 
 ### task-completeness.sh
 
@@ -752,7 +752,7 @@ Copy the hooks to your project's `.claude/hooks/` directory:
 
 ```bash
 mkdir -p .claude/hooks
-cp hooks-plugin/hooks/*.sh .claude/hooks/
+cp plugins/hooks-plugin/hooks/*.sh .claude/hooks/
 chmod +x .claude/hooks/*.sh
 ```
 
@@ -939,7 +939,7 @@ result. An inline `--body` is already sent by the time PostToolUse fires and a
 heredoc body has no path, so only the `--body-file` form is checkable.
 
 It **never blocks**: style is a nudge, per
-[`.claude/rules/hook-block-vs-nudge.md`](../.claude/rules/hook-block-vs-nudge.md).
+[`.claude/rules/hook-block-vs-nudge.md`](../../.claude/rules/hook-block-vs-nudge.md).
 Findings are candidates for judgment rather than defects — a hedge carrying real
 uncertainty is a true negative that still appears.
 
@@ -981,6 +981,6 @@ deliberate exception: with `jq` absent (or `git`, for `branch-protection.sh`)
 each of the four exits 0 and lets every call through, because failing closed
 there would block every Read through `secret-protection.sh`. The other hooks keep the default,
 because a style nudge or a logger that fails closed would block ordinary work
-([`.claude/rules/hook-block-vs-nudge.md`](../.claude/rules/hook-block-vs-nudge.md)).
+([`.claude/rules/hook-block-vs-nudge.md`](../../.claude/rules/hook-block-vs-nudge.md)).
 `scripts/check-hook-fail-closed.sh` keeps the key on exactly these four and
 checks that each exits 0 when it does not apply.

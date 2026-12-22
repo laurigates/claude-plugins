@@ -1,6 +1,6 @@
 {
   "skill_name": "execution-grounded-review",
-  "skill_path": "agent-patterns-plugin/skills/execution-grounded-review/SKILL.md",
+  "skill_path": "plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md",
   "evals": [
     {
       "id": "egr-001",

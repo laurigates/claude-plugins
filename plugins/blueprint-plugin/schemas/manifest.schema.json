@@ -155,7 +155,7 @@
     },
     "automation": {
       "type": "object",
-      "description": "Autonomy configuration (ADR-0020), read by blueprint-plugin/scripts/get-automation-config.sh. Fixed key set — closed: `autonomy_levle` reads as level 0 with no warning otherwise.",
+      "description": "Autonomy configuration (ADR-0020), read by plugins/blueprint-plugin/scripts/get-automation-config.sh. Fixed key set — closed: `autonomy_levle` reads as level 0 with no warning otherwise.",
       "additionalProperties": false,
       "properties": {
         "autonomy_level": {
@@ -188,7 +188,7 @@
     },
     "validation": {
       "type": "object",
-      "description": "Shared validation config (issues #2128/#2129) read by blueprint-plugin/scripts/get-validation-config.sh. Fixed key set — closed: `adr_dris` reads as unconfigured otherwise.",
+      "description": "Shared validation config (issues #2128/#2129) read by plugins/blueprint-plugin/scripts/get-validation-config.sh. Fixed key set — closed: `adr_dris` reads as unconfigured otherwise.",
       "additionalProperties": false,
       "properties": {
         "status_vocabulary": {

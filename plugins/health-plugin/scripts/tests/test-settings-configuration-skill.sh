@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-settings-configuration-skill.sh — semantic guard for
-# health-plugin/skills/settings-configuration (SKILL.md + REFERENCE.md), and
-# for the correctness subset of it in configure-plugin/skills/
+# plugins/health-plugin/skills/settings-configuration (SKILL.md + REFERENCE.md), and
+# for the correctness subset of it in plugins/configure-plugin/skills/
 # claude-security-settings (#3572).
 #
 # The skill went stale for nine months (reviewed 2026-02-04) and shipped false
@@ -54,9 +54,9 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-LIVE_DIR="${REPO_ROOT}/health-plugin/skills/settings-configuration"
-SECURITY_DIR="${REPO_ROOT}/configure-plugin/skills/claude-security-settings"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+LIVE_DIR="${REPO_ROOT}/plugins/health-plugin/skills/settings-configuration"
+SECURITY_DIR="${REPO_ROOT}/plugins/configure-plugin/skills/claude-security-settings"
 
 # --- checker ---------------------------------------------------------------
 
@@ -77,8 +77,8 @@ skill_exists() {
   plugin="${ref%%:*}"
   skill="${ref#*:}"
   ns="${plugin%-plugin}"
-  [ -f "${REPO_ROOT}/${plugin}/skills/${skill}/SKILL.md" ] ||
-    [ -f "${REPO_ROOT}/${plugin}/skills/${ns}-${skill}/SKILL.md" ]
+  [ -f "${REPO_ROOT}/plugins/${plugin}/skills/${skill}/SKILL.md" ] ||
+    [ -f "${REPO_ROOT}/plugins/${plugin}/skills/${ns}-${skill}/SKILL.md" ]
 }
 
 # Resolve a bare skill name against every plugin's skills/ directory.
@@ -87,8 +87,8 @@ skill_exists() {
 # then prune the whole scan root and resolve nothing.
 bare_skill_exists() {
   local found
-  found="$(cd "$REPO_ROOT" && find . -maxdepth 4 -path './.claude/worktrees' -prune -o \
-    -path "./*-plugin/skills/$1/SKILL.md" -print 2>/dev/null | head -1)"
+  found="$(cd "$REPO_ROOT" && find . -maxdepth 5 -path './.claude/worktrees' -prune -o \
+    -path "./plugins/*-plugin/skills/$1/SKILL.md" -print 2>/dev/null | head -1)"
   [ -n "$found" ]
 }
 

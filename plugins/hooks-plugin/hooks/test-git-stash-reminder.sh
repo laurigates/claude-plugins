@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for git-stash-reminder.sh (+ git-stash-session-init.sh)
 #
-# Run: bash hooks-plugin/hooks/test-git-stash-reminder.sh
+# Run: bash plugins/hooks-plugin/hooks/test-git-stash-reminder.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook contract: print {"decision":"block","reason":…} on stdout to report

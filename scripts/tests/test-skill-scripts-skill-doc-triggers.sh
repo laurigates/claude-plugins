@@ -5,7 +5,7 @@
 #
 # Plugin-level suites under <plugin>/scripts/tests/ pin SKILL.md content (size
 # caps, required phrases). #3804 changed only
-# git-plugin/skills/release-please-configuration/SKILL.md, matched none of the
+# plugins/git-plugin/skills/release-please-configuration/SKILL.md, matched none of the
 # workflow's `paths:` entries, skipped the suite, merged green, and left main red
 # on test-skill-guidance-pins.sh. Splitting text out into REFERENCE.md or
 # references/ moves the same size pins, so those paths are required too
@@ -54,10 +54,10 @@ import sys
 import yaml
 
 SAMPLES = [
-    "git-plugin/skills/release-please-configuration/SKILL.md",
-    "git-plugin/skills/release-please-configuration/REFERENCE.md",
-    "git-plugin/skills/release-please-configuration/references/monorepo.md",
-    "testing-plugin/skills/test-tripwire/references/nested/deep.md",
+    "plugins/git-plugin/skills/release-please-configuration/SKILL.md",
+    "plugins/git-plugin/skills/release-please-configuration/REFERENCE.md",
+    "plugins/git-plugin/skills/release-please-configuration/references/monorepo.md",
+    "plugins/testing-plugin/skills/test-tripwire/references/nested/deep.md",
 ]
 
 
@@ -119,22 +119,22 @@ on:
     paths:
       - '**/skills/**/scripts/**'
       - '**/skills/**/workflows/**'
-      - '*-plugin/scripts/**'
-      - 'comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
-      - 'testing-plugin/skills/test-tripwire/SKILL.md'
-      - 'health-plugin/skills/**/*.md'
+      - 'plugins/*-plugin/scripts/**'
+      - 'plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
+      - 'plugins/testing-plugin/skills/test-tripwire/SKILL.md'
+      - 'plugins/health-plugin/skills/**/*.md'
   push:
     paths:
       - '**/skills/**/scripts/**'
-      - '*-plugin/scripts/**'
+      - 'plugins/*-plugin/scripts/**'
 EOF
 out="$(check_workflow "$fx/pre-fix.yml")"
 assert "B1: pre-fix pull_request list misses the #3804 SKILL.md" \
-  "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/SKILL.md UNMATCHED' <<<"$out" && echo true || echo false)"
+  "$(grep -qx 'pull_request plugins/git-plugin/skills/release-please-configuration/SKILL.md UNMATCHED' <<<"$out" && echo true || echo false)"
 assert "B2: pre-fix list misses REFERENCE.md" \
-  "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/REFERENCE.md UNMATCHED' <<<"$out" && echo true || echo false)"
+  "$(grep -qx 'pull_request plugins/git-plugin/skills/release-please-configuration/REFERENCE.md UNMATCHED' <<<"$out" && echo true || echo false)"
 assert "B3: pre-fix list misses references/**" \
-  "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/references/monorepo.md UNMATCHED' <<<"$out" && echo true || echo false)"
+  "$(grep -qx 'pull_request plugins/git-plugin/skills/release-please-configuration/references/monorepo.md UNMATCHED' <<<"$out" && echo true || echo false)"
 
 # Control: a single `*` must not cross `/`. A matcher with that bug would still
 # leave CASE B's samples unmatched, so B alone cannot see it.
@@ -142,14 +142,14 @@ cat > "$fx/star-slash.yml" <<'EOF'
 on:
   pull_request:
     paths:
-      - '*-plugin/*.md'
+      - 'plugins/*-plugin/*.md'
   push:
     paths:
-      - '*-plugin/*.md'
+      - 'plugins/*-plugin/*.md'
 EOF
 out="$(check_workflow "$fx/star-slash.yml")"
-assert "B4: '*-plugin/*.md' does not match a nested SKILL.md (* stops at /)" \
-  "$(grep -qx 'pull_request git-plugin/skills/release-please-configuration/SKILL.md UNMATCHED' <<<"$out" && echo true || echo false)"
+assert "B4: 'plugins/*-plugin/*.md' does not match a nested SKILL.md (* stops at /)" \
+  "$(grep -qx 'pull_request plugins/git-plugin/skills/release-please-configuration/SKILL.md UNMATCHED' <<<"$out" && echo true || echo false)"
 
 # --- CASE C: coverage on pull_request alone is not enough --------------------
 echo "=== CASE C: a push list without the entries is reported ==="
@@ -157,12 +157,12 @@ cat > "$fx/pr-only.yml" <<'EOF'
 on:
   pull_request:
     paths:
-      - '*-plugin/skills/**/SKILL.md'
-      - '*-plugin/skills/**/REFERENCE.md'
-      - '*-plugin/skills/**/references/**'
+      - 'plugins/*-plugin/skills/**/SKILL.md'
+      - 'plugins/*-plugin/skills/**/REFERENCE.md'
+      - 'plugins/*-plugin/skills/**/references/**'
   push:
     paths:
-      - '*-plugin/scripts/**'
+      - 'plugins/*-plugin/scripts/**'
 EOF
 out="$(check_workflow "$fx/pr-only.yml")"
 assert "C1: pull_request rows all match" \

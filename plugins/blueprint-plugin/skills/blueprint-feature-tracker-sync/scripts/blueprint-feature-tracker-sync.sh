@@ -121,7 +121,7 @@ finish_error() {
   exit 1
 }
 
-# Shape detection, the same resolution blueprint-plugin/scripts/
+# Shape detection, the same resolution plugins/blueprint-plugin/scripts/
 # blueprint-tracker-check.sh reports: array | object | absent (missing/null).
 # Any other type (a string, a number) is a malformed tracker, not "absent".
 features_shape="$(jq -r '(.features // null) | type' "$tracker" 2>&1)" \

@@ -102,7 +102,7 @@ write_marketplace() {
   "plugins": [
     {
       "name": "${PLUGIN}",
-      "source": "./${PLUGIN}",
+      "source": "./plugins/${PLUGIN}",
       "description": "Fixture plugin for the compliance-check self-test.",
       "version": "1.0.0"$1
     }
@@ -114,19 +114,19 @@ write_marketplace "$CLEAN_META"
 cat > "$root/release-please-config.json" <<JSON
 {
   "packages": {
-    "${PLUGIN}": {
+    "plugins/${PLUGIN}": {
       "component": "${PLUGIN}",
       "release-type": "simple"
     }
   }
 }
 JSON
-printf '{\n  "%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
+printf '{\n  "plugins/%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
 
-mkdir -p "$root/$PLUGIN/.claude-plugin"
+mkdir -p "$root/plugins/$PLUGIN/.claude-plugin"
 # write_manifest <manifest-meta-fragment>
 write_manifest() {
-  cat > "$root/$PLUGIN/.claude-plugin/plugin.json" <<JSON
+  cat > "$root/plugins/$PLUGIN/.claude-plugin/plugin.json" <<JSON
 {
   "name": "${PLUGIN}",
   "version": "1.0.0",
@@ -135,11 +135,11 @@ write_manifest() {
 JSON
 }
 write_manifest "$CLEAN_META"
-printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/$PLUGIN/README.md"
+printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/plugins/$PLUGIN/README.md"
 
 # make_skill <name> <with|without>  — the ONLY difference is the When-to-Use section.
 make_skill() {
-  local dir="$root/$PLUGIN/skills/$1"
+  local dir="$root/plugins/$PLUGIN/skills/$1"
   mkdir -p "$dir"
   {
     printf -- '---\n'
@@ -183,7 +183,7 @@ assert_eq "baseline: fixture WITH the section exits 0" "$rc_with" "0"
 assert_absent "baseline: no ❌ issues in the sandbox" "$out_with" "❌"
 
 # --- The regression: no section → ⚠️ recommendation, exit 0 (#2141) ----------
-rm -rf "${root:?}/$PLUGIN/skills/haswhen"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haswhen"
 make_skill nowhen without
 run_check; out_without="$OUT"; rc_without="$RC"
 
@@ -206,7 +206,7 @@ assert_absent "plugin overall verdict is not ❌" "$out_without" "| ❌ |"
 # would still pass. A heading with no following table must still be flagged —
 # advisory now, but flagged.
 make_skill_heading_no_table() {
-  local dir="$root/$PLUGIN/skills/$1"
+  local dir="$root/plugins/$PLUGIN/skills/$1"
   mkdir -p "$dir"
   {
     printf -- '---\n'
@@ -227,7 +227,7 @@ make_skill_heading_no_table() {
     printf 'Or here.\n'
   } > "$dir/SKILL.md"
 }
-rm -rf "${root:?}/$PLUGIN/skills/nowhen"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/nowhen"
 make_skill_heading_no_table headingonly
 run_check; out_heading="$OUT"; rc_heading="$RC"
 
@@ -259,7 +259,7 @@ make_session_wrap_fixture() {
   local invocation="$1"
   local extra="${2:-}"
   local tools="${3:-Read}"
-  local dir="$root/$PLUGIN/skills/session-wrap"
+  local dir="$root/plugins/$PLUGIN/skills/session-wrap"
   rm -rf "$dir"
   mkdir -p "$dir"
   {
@@ -330,7 +330,7 @@ run_check; out_grant="$OUT"
 assert_absent "an allowed-tools grant for session-survey.sh is not an invocation line" \
   "$out_grant" "missing --with-dedup"
 
-rm -rf "${root:?}/$PLUGIN/skills/session-wrap"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-wrap"
 
 
 # --------------------------------------------------------------------------
@@ -354,7 +354,7 @@ make_session_end_skill() {
   # the compliant Act-before-Ask shape so the #2358 cases test only the gate.
   local gate_line="$1"
   local lanes="${2-$SESSION_END_LANES_OK}"
-  local dir="$root/$PLUGIN/skills/session-end"
+  local dir="$root/plugins/$PLUGIN/skills/session-end"
   mkdir -p "$dir"
   {
     printf -- '---\n'
@@ -404,7 +404,7 @@ End every run with a handoff prompt, printed as the last thing in the final
 message; template in references/handoff-prompt.md.'
 
 # --- The regression: old two-field form (no enabled check) must FAIL --------
-rm -rf "${root:?}/$PLUGIN/skills/headingonly"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/headingonly"
 make_session_end_skill 'jq -r '"'"'if ((.automation.autonomy_level // 0) >= 1) and (.task_registry["feature-tracker-sync"].auto_run == true) then "auto" else "ask" end'"'"' docs/blueprint/manifest.json 2>/dev/null'
 run_check; out_twofield="$OUT"; rc_twofield="$RC"
 
@@ -413,7 +413,7 @@ assert_contains "old two-field gate is flagged by name" \
   "$out_twofield" "session-end: the blueprint auto-drain jq gate must pin task_registry[...].enabled == true"
 
 # --- Guard integrity: the correct three-field form must PASS clean ---------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill 'jq -r '"'"'if ((.automation.autonomy_level // 0) >= 1) and (.task_registry["feature-tracker-sync"].enabled == true) and (.task_registry["feature-tracker-sync"].auto_run == true) then "auto" else "ask" end'"'"' docs/blueprint/manifest.json 2>/dev/null'
 run_check; out_threefield="$OUT"; rc_threefield="$RC"
 
@@ -432,7 +432,7 @@ assert_absent "three-field gate raises no auto-drain gate issue" \
 GATE3='jq -r '"'"'if ((.automation.autonomy_level // 0) >= 1) and (.task_registry["feature-tracker-sync"].enabled == true) and (.task_registry["feature-tracker-sync"].auto_run == true) then "auto" else "ask" end'"'"' docs/blueprint/manifest.json 2>/dev/null'
 
 # --- Ask before Act (the old preview-then-confirm order) must FAIL ----------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/\#\#\# Step 3: Run the Act lane now/### Step 5: Run the Act lane now}"
 run_check; out_order="$OUT"; rc_order="$RC"
 assert_eq "session-end: Ask before Act exits 1" "$rc_order" "1"
@@ -440,7 +440,7 @@ assert_contains "session-end: Ask before Act is named" \
   "$out_order" "must run the Act lane (Step 3) before the single Ask-lane question (Step 4)"
 
 # --- Backlog-count qualifier (the old OPEN_TASKS row) must FAIL --------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/at least one session-linked task/\`OPEN_TASKS\` ≥ 1}"
 run_check; out_backlog="$OUT"; rc_backlog="$RC"
 assert_eq "session-end: OPEN_TASKS qualifier exits 1" "$rc_backlog" "1"
@@ -448,14 +448,14 @@ assert_contains "session-end: OPEN_TASKS qualifier is named" \
   "$out_backlog" "must require a session-linked task, not an OPEN_TASKS count"
 
 # --- Dropping --orchestrated from the wrap hand-off must FAIL ----------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/session-wrap\` with \`--orchestrated/session-wrap\`}"
 run_check; out_orch="$OUT"; rc_orch="$RC"
 assert_eq "session-end: wrap hand-off without --orchestrated exits 1" "$rc_orch" "1"
 assert_contains "session-end: missing wrap --orchestrated is named" \
   "$out_orch" "single-question contract with the sub-skills"
 # --- Feedback moved back behind the question (Step 4) must FAIL -----------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 fb_line='`feedback-plugin:feedback-session --confirmed "<findings>"`.'
 lanes_fb_late="${SESSION_END_LANES_OK/, then
 $fb_line/.}
@@ -466,55 +466,55 @@ assert_eq "session-end: feedback behind the question exits 1" "$rc_fb" "1"
 assert_contains "session-end: feedback behind the question is named" \
   "$out_fb" "feedback-session --confirmed must run in Step 3 (Act lane)"
 # --- Dropping the workflow-capture hand-off must FAIL ------------------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/session-workflow-capture\` with \`--orchestrated/session-workflow-capture\`}"
 run_check; out_wfc="$OUT"; rc_wfc="$RC"
 assert_eq "session-end: workflow-capture hand-off without --orchestrated exits 1" "$rc_wfc" "1"
 assert_contains "session-end: missing workflow-capture --orchestrated is named" \
   "$out_wfc" "session-workflow-capture\` with \`--orchestrated"
 # --- Dropping the already-filed exclusion (double filing) must FAIL ---------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/Feedback files its findings minus any workflow friction already filed./}"
 run_check; out_fbl="$OUT"; rc_fbl="$RC"
 assert_eq "session-end: no already-filed exclusion exits 1" "$rc_fbl" "1"
 assert_contains "session-end: missing already-filed exclusion is named" \
   "$out_fbl" "must retain 'minus any workflow friction'"
 # --- #3689: Step 4 asking without printing the pending items must FAIL ------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/Print the pending Ask-lane items before the question, then ask/Ask}"
 run_check; out_print="$OUT"; rc_print="$RC"
 assert_eq "session-end: Step 4 without printed pending items exits 1" "$rc_print" "1"
 assert_contains "session-end: missing printed pending items is named" \
   "$out_print" "Step 4 must retain 'Print the pending Ask-lane items before the'"
 # --- #3689: Step 4 without the resume re-ask clause must FAIL ---------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/does not count as a second round/is forbidden}"
 run_check; out_resume="$OUT"; rc_resume="$RC"
 assert_eq "session-end: Step 4 without resume re-ask exits 1" "$rc_resume" "1"
 assert_contains "session-end: missing resume re-ask is named" \
   "$out_resume" "Step 4 must retain 'does not count as a second round'"
 # --- Handoff prompt: dropping Step 6 must FAIL ------------------------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/\#\#\# Step 6: Handoff prompt/### Notes}"
 run_check; out_ho="$OUT"; rc_ho="$RC"
 assert_eq "session-end: no Step 6 handoff exits 1" "$rc_ho" "1"
 assert_contains "session-end: missing Step 6 handoff is named" \
   "$out_ho" "must end with '### Step 6: Handoff prompt' after Step 5"
 # --- Handoff prompt: made conditional (not every run) must FAIL -------------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/End every run with/When asked, end with}"
 run_check; out_hoc="$OUT"; rc_hoc="$RC"
 assert_eq "session-end: conditional handoff exits 1" "$rc_hoc" "1"
 assert_contains "session-end: conditional handoff is named" \
   "$out_hoc" "Step 6 must retain 'End every run'"
 # --- Handoff prompt: nothing-qualifies exit ending before it must FAIL ------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/say so in one line and skip to Step 6/say so in one line and end}"
 run_check; out_hon="$OUT"; rc_hon="$RC"
 assert_eq "session-end: nothing-qualifies exit skipping handoff exits 1" "$rc_hon" "1"
 assert_contains "session-end: nothing-qualifies exit is named" \
   "$out_hon" "the nothing-qualifies exit must skip to Step 6"
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3"
 
 # ---------------------------------------------------------------------------
@@ -695,7 +695,7 @@ assert_eq "restored fixture exits 0 (license-only)" "$rc_f_lo" "0"
 make_refs_skill() {
   # make_refs_skill <body-line...>  — SKILL.md whose body is the given lines;
   # references/present.md and references/other.md always exist.
-  local dir="$root/$PLUGIN/skills/refsplit"
+  local dir="$root/plugins/$PLUGIN/skills/refsplit"
   rm -rf "$dir"
   mkdir -p "$dir/references"
   printf '# present\n' > "$dir/references/present.md"
@@ -720,7 +720,7 @@ make_refs_skill() {
 }
 
 # --- Guard integrity: a clean split (anchor link + plain link) exits 0 -------
-rm -rf "${root:?}/$PLUGIN/skills/session-end"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_refs_skill \
   'See [present](references/present.md#some-section) for one path.' \
   'See [other](references/other.md) for the other.'
@@ -738,7 +738,7 @@ assert_absent "dead references/ link in SKILL.md raises no #2700 line" \
   "$out_refs_dead" "#2700"
 
 make_refs_skill 'See [present](references/present.md) and [other](references/other.md).'
-printf -- '- [gone](references/index-only-missing.md)\n' > "$root/$PLUGIN/skills/refsplit/REFERENCE.md"
+printf -- '- [gone](references/index-only-missing.md)\n' > "$root/plugins/$PLUGIN/skills/refsplit/REFERENCE.md"
 run_check; out_refs_dead_idx="$OUT"; rc_refs_dead_idx="$RC"
 assert_eq "dead references/ link in REFERENCE.md is not this script's finding (exits 0)" "$rc_refs_dead_idx" "0"
 assert_absent "dead references/ link in REFERENCE.md raises no #2700 line" \
@@ -756,13 +756,13 @@ assert_contains "orphaned reference file is flagged ❌ by path" \
 # --- reverse: the thin REFERENCE.md index counts as an entry point ----------
 make_refs_skill 'See [present](references/present.md) only.'
 printf -- '| Path | File |\n|---|---|\n| other | [references/other.md](references/other.md) |\n' \
-  > "$root/$PLUGIN/skills/refsplit/REFERENCE.md"
+  > "$root/plugins/$PLUGIN/skills/refsplit/REFERENCE.md"
 run_check; out_refs_index="$OUT"; rc_refs_index="$RC"
 assert_eq "reference file named only from REFERENCE.md exits 0" "$rc_refs_index" "0"
 assert_absent "reference file named only from REFERENCE.md is not flagged" \
   "$out_refs_index" "#2700"
 
-rm -rf "${root:?}/$PLUGIN/skills/refsplit"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/refsplit"
 
 # ---------------------------------------------------------------------------
 # PR #2771 / issue #2720: changelog-review Step 6 must not tell the CI triage
@@ -774,7 +774,7 @@ rm -rf "${root:?}/$PLUGIN/skills/refsplit"
 # the check reads the Step 6 slice rather than grepping the whole body.
 make_changelog_review_skill() {
   # make_changelog_review_skill <step6-extra-line> <later-section-line>
-  local dir="$root/$PLUGIN/skills/changelog-review"
+  local dir="$root/plugins/$PLUGIN/skills/changelog-review"
   rm -rf "$dir"
   mkdir -p "$dir"
   {
@@ -821,7 +821,7 @@ assert_eq "changelog-review: fixed Step 6 exits 0" "$rc_cr_fixed" "0"
 assert_absent "changelog-review: fixed Step 6 raises no Step 6 issue" \
   "$out_cr_fixed" "SKILL.md Step 6 must retain"
 
-rm -rf "${root:?}/$PLUGIN/skills/changelog-review"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/changelog-review"
 
 # --- check_skill_body DENYLIST checks read the skill's sidecars too ----------
 # The 2026-10 split moved skill content into `references/*.md`. A "must NOT
@@ -831,10 +831,10 @@ rm -rf "${root:?}/$PLUGIN/skills/changelog-review"
 # linked from SKILL.md so the #2700 orphan check stays quiet and the run's only
 # possible ❌ is the one under test.
 make_skill sidecarban with
-printf '\nSee [usage](references/usage.md).\n' >> "$root/$PLUGIN/skills/sidecarban/SKILL.md"
-mkdir -p "$root/$PLUGIN/skills/sidecarban/references"
+printf '\nSee [usage](references/usage.md).\n' >> "$root/plugins/$PLUGIN/skills/sidecarban/SKILL.md"
+mkdir -p "$root/plugins/$PLUGIN/skills/sidecarban/references"
 printf '# Usage\n\nCapture it with `task +LATEST _get uuid`.\n' \
-  > "$root/$PLUGIN/skills/sidecarban/references/usage.md"
+  > "$root/plugins/$PLUGIN/skills/sidecarban/references/usage.md"
 run_check; out_sb="$OUT"; rc_sb="$RC"
 assert_eq "denylist: a banned command in references/*.md exits 1" "$rc_sb" "1"
 assert_contains "denylist: the banned command in a sidecar is named" \
@@ -843,13 +843,13 @@ assert_contains "denylist: the banned command in a sidecar is named" \
 # Guard integrity: the same sidecar quoting it in a blockquote is a gotcha
 # callout, not a recommendation, and stays clean.
 printf '# Usage\n\n> Not `task +LATEST _get uuid`, which returns empty.\n' \
-  > "$root/$PLUGIN/skills/sidecarban/references/usage.md"
+  > "$root/plugins/$PLUGIN/skills/sidecarban/references/usage.md"
 run_check; out_sbq="$OUT"; rc_sbq="$RC"
 assert_eq "denylist: a blockquoted mention in a sidecar exits 0" "$rc_sbq" "0"
 assert_absent "denylist: a blockquoted mention in a sidecar is not flagged" \
   "$out_sbq" "_get uuid"
 
-rm -rf "${root:?}/$PLUGIN/skills/sidecarban"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/sidecarban"
 
 # ============================================================================
 # git-plugin scope-required pin covers git-pr (issue #2774)
@@ -866,17 +866,17 @@ write_plugin_metadata() {
   cat > "$root/release-please-config.json" <<JSON
 {
   "packages": {
-    "${PLUGIN}": {
+    "plugins/${PLUGIN}": {
       "component": "${PLUGIN}",
       "release-type": "simple"
     }
   }
 }
 JSON
-  printf '{\n  "%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
-  mkdir -p "$root/$PLUGIN/.claude-plugin"
+  printf '{\n  "plugins/%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
+  mkdir -p "$root/plugins/$PLUGIN/.claude-plugin"
   write_manifest "$CLEAN_META"
-  printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/$PLUGIN/README.md"
+  printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/plugins/$PLUGIN/README.md"
 }
 PLUGIN_SAVED="$PLUGIN"
 PLUGIN="git-plugin"
@@ -884,14 +884,14 @@ write_plugin_metadata
 
 make_skill git-pr with
 printf '\n## PR Title Format\n\n```\n<type>(<scope>): <subject>\n```\n' \
-  >> "$root/$PLUGIN/skills/git-pr/SKILL.md"
+  >> "$root/plugins/$PLUGIN/skills/git-pr/SKILL.md"
 run_check; out_scope_missing="$OUT"; rc_scope_missing="$RC"
 assert_eq "scope pin: git-pr without the sentence exits 1" "$rc_scope_missing" "1"
 assert_contains "scope pin: git-pr without the sentence is flagged ❌" \
   "$out_scope_missing" "❌ git-plugin/git-pr: SKILL.md must state 'The scope is required'"
 
 printf '\n**The scope is required.** Write `type(scope): …`.\n' \
-  >> "$root/$PLUGIN/skills/git-pr/SKILL.md"
+  >> "$root/plugins/$PLUGIN/skills/git-pr/SKILL.md"
 run_check; out_scope_ok="$OUT"; rc_scope_ok="$RC"
 assert_eq "scope pin: git-pr with the sentence exits 0" "$rc_scope_ok" "0"
 assert_absent "scope pin: git-pr with the sentence raises no scope issue" \
@@ -911,7 +911,7 @@ write_plugin_metadata
 
 # make_named_skill <name> <body> [reference-md]
 make_named_skill() {
-  local dir="$root/$PLUGIN/skills/$1"
+  local dir="$root/plugins/$PLUGIN/skills/$1"
   rm -rf "$dir"
   mkdir -p "$dir"
   {
@@ -954,7 +954,7 @@ for wfc_token in "check-issue-draft.sh" "cold-read-gate" "session-feedback" "DEF
   assert_eq "session-workflow-capture: without $wfc_token exits 1" "$RC" "1"
   assert_contains "session-workflow-capture: missing $wfc_token is named" "$OUT" "'$wfc_token'"
 done
-wfc_dir="$root/$PLUGIN/skills/session-workflow-capture"
+wfc_dir="$root/plugins/$PLUGIN/skills/session-workflow-capture"
 make_named_skill session-workflow-capture "$WFC_OK"
 awk '{ print } /^allowed-tools: Read$/ { print "disable-model-invocation: true" }' "$wfc_dir/SKILL.md" > "$wfc_dir/SKILL.md.tmp" && mv "$wfc_dir/SKILL.md.tmp" "$wfc_dir/SKILL.md"
 grep -q '^disable-model-invocation: true$' "$wfc_dir/SKILL.md" || { echo "FIXTURE: dmi line not inserted"; exit 1; }
@@ -1035,7 +1035,7 @@ run_check; out_rpg="$OUT"; rc_rpg="$RC"
 assert_eq "release-please: initial-version off the Missing-manifest line exits 1" "$rc_rpg" "1"
 assert_contains "release-please: the Missing-manifest line is still flagged" \
   "$out_rpg" "'Missing manifest' fix must set 'initial-version'"
-rm -rf "${root:?}/$PLUGIN/skills/configure-release-please"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/configure-release-please"
 
 # --- (b) configure-workflows: Renovate is App-covered (#2745) ---------------
 CW_TABLE_OLD='| Project Type | Required Workflows |
@@ -1089,7 +1089,7 @@ run_check; out_cwnew="$OUT"; rc_cwnew="$RC"
 assert_eq "workflows: the fixed skill exits 0" "$rc_cwnew" "0"
 assert_absent "workflows: the fixed skill raises no #2745 issue" "$out_cwnew" "#2745"
 assert_absent "workflows: the fixed skill raises no #2757 issue" "$out_cwnew" "#2757"
-rm -rf "${root:?}/$PLUGIN/skills/configure-workflows"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/configure-workflows"
 
 # --- (c) configure-pre-commit: default_stages beside commit-msg (#2824) -----
 PC_BLOCK_NO_STAGES='```yaml
@@ -1125,7 +1125,7 @@ make_named_skill configure-pre-commit "Body." "$PC_BLOCK_NO_STAGES"
 run_check; out_pcblock="$OUT"; rc_pcblock="$RC"
 assert_eq "pre-commit: commit-msg without default_stages exits 1" "$rc_pcblock" "1"
 assert_contains "pre-commit: the offending fence is named by file and line" \
-  "$out_pcblock" "YAML fence at ${PLUGIN}/skills/configure-pre-commit/REFERENCE.md:1 installs commit-msg"
+  "$out_pcblock" "YAML fence at plugins/${PLUGIN}/skills/configure-pre-commit/REFERENCE.md:1 installs commit-msg"
 
 # Guard: the inline-list spelling is the same config and must fail too.
 make_named_skill configure-pre-commit "Body." "$PC_INLINE_NO_STAGES"
@@ -1139,7 +1139,7 @@ make_named_skill configure-pre-commit "$PC_BLOCK_NO_STAGES"
 run_check; out_pcskill="$OUT"; rc_pcskill="$RC"
 assert_eq "pre-commit: an offending fence in SKILL.md exits 1" "$rc_pcskill" "1"
 assert_contains "pre-commit: the SKILL.md fence is named" \
-  "$out_pcskill" "YAML fence at ${PLUGIN}/skills/configure-pre-commit/SKILL.md:"
+  "$out_pcskill" "YAML fence at plugins/${PLUGIN}/skills/configure-pre-commit/SKILL.md:"
 
 # The fix, plus two shapes that must stay clean: a config installing only the
 # pre-commit type, and a non-YAML fence that merely mentions the key.
@@ -1151,7 +1151,7 @@ $PC_PRECOMMIT_ONLY"
 run_check; out_pcfix="$OUT"; rc_pcfix="$RC"
 assert_eq "pre-commit: default_stages beside commit-msg exits 0" "$rc_pcfix" "0"
 assert_absent "pre-commit: the fixed skill raises no #2824 issue" "$out_pcfix" "#2824"
-rm -rf "${root:?}/$PLUGIN/skills/configure-pre-commit"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/configure-pre-commit"
 # Issues #2865 / #2858: ai-review-max-turns must keep the bot-actor refusal
 # ('non-human actor') and the base-branch config restore ('.claude-pr/') on
 # its SKILL.md page.
@@ -1165,15 +1165,15 @@ rm -rf "${root:?}/$PLUGIN/skills/configure-pre-commit"
 # page an agent lands on.
 FIXTURE_PLUGIN="$PLUGIN"
 PLUGIN="github-actions-plugin"
-mkdir -p "$root/$PLUGIN/.claude-plugin" "$root/$PLUGIN/skills"
+mkdir -p "$root/plugins/$PLUGIN/.claude-plugin" "$root/plugins/$PLUGIN/skills"
 write_marketplace "$CLEAN_META"
 write_manifest "$CLEAN_META"
-printf '{\n  "packages": {\n    "%s": {\n      "component": "%s",\n      "release-type": "simple"\n    }\n  }\n}\n' \
+printf '{\n  "packages": {\n    "plugins/%s": {\n      "component": "%s",\n      "release-type": "simple"\n    }\n  }\n}\n' \
   "$PLUGIN" "$PLUGIN" > "$root/release-please-config.json"
-printf '{\n  "%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
-printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/$PLUGIN/README.md"
-cp -R "$REPO_ROOT/github-actions-plugin/skills/ai-review-max-turns" "$root/$PLUGIN/skills/"
-armt="$root/$PLUGIN/skills/ai-review-max-turns/SKILL.md"
+printf '{\n  "plugins/%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
+printf '# %s\n\nFixture.\n' "$PLUGIN" > "$root/plugins/$PLUGIN/README.md"
+cp -R "$REPO_ROOT/plugins/github-actions-plugin/skills/ai-review-max-turns" "$root/plugins/$PLUGIN/skills/"
+armt="$root/plugins/$PLUGIN/skills/ai-review-max-turns/SKILL.md"
 cp "$armt" "$tmp/armt.orig"
 
 run_check; out_armt="$OUT"; rc_armt="$RC"
@@ -1195,12 +1195,12 @@ PY
     "$out_armt_red" "SKILL.md must retain token '${armt_token}'"
 done
 
-rm -rf "${root:?}/$PLUGIN"
+rm -rf "${root:?}/plugins/$PLUGIN"
 PLUGIN="$FIXTURE_PLUGIN"
 write_marketplace "$CLEAN_META"
-printf '{\n  "packages": {\n    "%s": {\n      "component": "%s",\n      "release-type": "simple"\n    }\n  }\n}\n' \
+printf '{\n  "packages": {\n    "plugins/%s": {\n      "component": "%s",\n      "release-type": "simple"\n    }\n  }\n}\n' \
   "$PLUGIN" "$PLUGIN" > "$root/release-please-config.json"
-printf '{\n  "%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
+printf '{\n  "plugins/%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.json"
 
 # Issue #3443: the configure-claude-plugins workflow templates put a `#` line
 # inside the `plugins: |` block scalar (content, not a comment, so
@@ -1232,8 +1232,8 @@ printf '{\n  "%s": "1.0.0"\n}\n' "$PLUGIN" > "$root/.release-please-manifest.jso
 # root matches as the only auto-selection and reports one-level-down matches as
 # candidate stacks. The `candidate-step2` and `candidate-report` mutations drop
 # the Step 2 instruction and the Step 6 report line.
-cp -R "$REPO_ROOT/configure-plugin/skills/configure-claude-plugins" "$root/$PLUGIN/skills/"
-ccp_dir="$root/$PLUGIN/skills/configure-claude-plugins"
+cp -R "$REPO_ROOT/plugins/configure-plugin/skills/configure-claude-plugins" "$root/plugins/$PLUGIN/skills/"
+ccp_dir="$root/plugins/$PLUGIN/skills/configure-claude-plugins"
 mkdir -p "$tmp/ccp-orig"
 cp -R "$ccp_dir/." "$tmp/ccp-orig/"
 
@@ -1310,7 +1310,7 @@ PY
   assert_contains "configure-claude-plugins: reintroducing ${ccp_mutation} is named" \
     "$out_ccp_red" "$ccp_needle"
 done
-rm -rf "${root:?}/$PLUGIN/skills/configure-claude-plugins"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/configure-claude-plugins"
 
 # --- model: haiku limits (Haiku 5.5 re-evaluation, 2026-10) ------------------
 # Haiku is allowed except where one of two measured hazards applies, and each
@@ -1319,7 +1319,7 @@ rm -rf "${root:?}/$PLUGIN/skills/configure-claude-plugins"
 # make_haiku_skill <name> <extra-frontmatter-lines> [body-line]
 make_haiku_skill() {
   make_skill "$1" with
-  local f="$root/$PLUGIN/skills/$1/SKILL.md"
+  local f="$root/plugins/$PLUGIN/skills/$1/SKILL.md"
   awk -v extra="model: haiku\n${HAIKU_EFFORT_LINE-effort: low\n}$2" \
     'NR > 1 && /^---$/ && !done { printf "%s", extra; done = 1 } { print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
   [ -n "${3:-}" ] && printf '%s\n' "$3" >> "$f"
@@ -1330,27 +1330,27 @@ make_haiku_skill haikuok ""
 run_check; out_hk="$OUT"; rc_hk="$RC"
 assert_eq "haiku: a user-invocable skill with no AskUserQuestion exits 0" "$rc_hk" "0"
 assert_absent "haiku: the allowed case raises no haiku issue" "$out_hk" "model: haiku"
-rm -rf "${root:?}/$PLUGIN/skills/haikuok"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikuok"
 
 make_haiku_skill haikuask "" "Confirm with AskUserQuestion before writing."
 run_check; out_hka="$OUT"; rc_hka="$RC"
 assert_eq "haiku: haiku + AskUserQuestion exits 1" "$rc_hka" "1"
 assert_contains "haiku: haiku + AskUserQuestion is named (#881)" \
   "$out_hka" "haikuask: model: haiku with AskUserQuestion is disallowed"
-rm -rf "${root:?}/$PLUGIN/skills/haikuask"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikuask"
 
 make_haiku_skill haikuref "user-invocable: false\n"
 run_check; out_hkr="$OUT"; rc_hkr="$RC"
 assert_eq "haiku: user-invocable: false without fork exits 1" "$rc_hkr" "1"
 assert_contains "haiku: the turn-scope leak is named" \
   "$out_hkr" "haikuref: model: haiku on a user-invocable: false skill"
-rm -rf "${root:?}/$PLUGIN/skills/haikuref"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikuref"
 
 make_haiku_skill haikufork "user-invocable: false\ncontext: fork\n"
 run_check; out_hkf="$OUT"; rc_hkf="$RC"
 assert_eq "haiku: user-invocable: false WITH context: fork exits 0" "$rc_hkf" "0"
 assert_absent "haiku: a forked reference skill is not flagged" "$out_hkf" "model: haiku"
-rm -rf "${root:?}/$PLUGIN/skills/haikufork"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikufork"
 
 # Haiku 5.5 defaults to effort medium; a haiku skill must pin one (PR #3019).
 HAIKU_EFFORT_LINE="" make_haiku_skill haikunoeffort ""
@@ -1358,13 +1358,13 @@ run_check; out_hkn="$OUT"; rc_hkn="$RC"
 assert_eq "haiku: haiku with no effort exits 1" "$rc_hkn" "1"
 assert_contains "haiku: the missing effort is named" \
   "$out_hkn" "haikunoeffort: model: haiku requires an explicit effort"
-rm -rf "${root:?}/$PLUGIN/skills/haikunoeffort"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikunoeffort"
 
 HAIKU_EFFORT_LINE="effort: medium\n" make_haiku_skill haikumedium ""
 run_check; out_hkm="$OUT"; rc_hkm="$RC"
 assert_eq "haiku: haiku with an explicit non-low effort exits 0" "$rc_hkm" "0"
 assert_absent "haiku: an explicit effort raises no haiku issue" "$out_hkm" "model: haiku"
-rm -rf "${root:?}/$PLUGIN/skills/haikumedium"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/haikumedium"
 
 # ---------------------------------------------------------------------------
 # #2360 C5: feedback-session creates labels at apply time, not in Step 1.
@@ -1381,7 +1381,7 @@ gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md
 make_feedback_skill() {
   # make_feedback_skill <step1-label-line> <step5-label-line> [<issue-create-block>]
   # FB_ALLOWED_TOOLS overrides the allowed-tools line (default: Read).
-  local dir="$root/$PLUGIN/skills/feedback-session"
+  local dir="$root/plugins/$PLUGIN/skills/feedback-session"
   mkdir -p "$dir"
   {
     printf -- '---\n'
@@ -1414,7 +1414,7 @@ assert_contains "feedback-session: label creation in Step 1 is named" \
   "$out_fbl1" "feedback-session: label creation must happen in Step 5"
 
 # --- A raw gh label create before Step 5 must FAIL even if Step 5 creates too
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 make_feedback_skill "$FB_CHECK_IAC Then run \`gh label create session-feedback\`." "$FB_CREATE"
 run_check; out_fbl2="$OUT"; rc_fbl2="$RC"
 assert_eq "feedback-session: gh label create before Step 5 exits 1" "$rc_fbl2" "1"
@@ -1422,7 +1422,7 @@ assert_contains "feedback-session: gh label create before Step 5 is named" \
   "$out_fbl2" "feedback-session: label creation must happen in Step 5"
 
 # --- Dropping label creation entirely must FAIL ------------------------------
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 make_feedback_skill "$FB_CHECK_IAC" "Create each issue."
 run_check; out_fbl3="$OUT"; rc_fbl3="$RC"
 assert_eq "feedback-session: no label creation at all exits 1" "$rc_fbl3" "1"
@@ -1430,13 +1430,13 @@ assert_contains "feedback-session: missing Step 5 label creation is named" \
   "$out_fbl3" "feedback-session: Step 5 must create missing labels"
 
 # --- Guard integrity: check in Step 1, create in Step 5 PASSES ---------------
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 make_feedback_skill "$FB_CHECK_IAC" "$FB_CREATE"
 run_check; out_fbl4="$OUT"; rc_fbl4="$RC"
 assert_eq "feedback-session: create-at-apply-time shape exits 0" "$rc_fbl4" "0"
 assert_absent "feedback-session: compliant shape raises no label issue" \
   "$out_fbl4" "label creation must happen in Step 5"
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # ---------------------------------------------------------------------------
 # #3680: feedback-session files bodies with --body-file and grants gh repo view.
@@ -1458,7 +1458,7 @@ assert_contains "feedback-session: inline --body is named" \
   "$out_fbb1" "must pass the body with --body-file"
 assert_contains "feedback-session: missing @path guard is named" \
   "$out_fbb1" "only an '@path' reference"
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # --- gh repo view without its grant must FAIL --------------------------------
 make_feedback_skill "$FB_CHECK_IAC Run \`gh repo view --json nameWithOwner\`." "$FB_CREATE"
@@ -1466,7 +1466,7 @@ run_check; out_fbb2="$OUT"; rc_fbb2="$RC"
 assert_eq "feedback-session: ungranted gh repo view exits 1" "$rc_fbb2" "1"
 assert_contains "feedback-session: ungranted gh repo view is named" \
   "$out_fbb2" "allowed-tools must grant 'Bash(gh repo view *)'"
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # --- Guard integrity: gh repo view WITH its grant PASSES ---------------------
 FB_ALLOWED_TOOLS='Bash(gh repo view *), Read' \
@@ -1475,7 +1475,7 @@ run_check; out_fbb3="$OUT"; rc_fbb3="$RC"
 assert_eq "feedback-session: granted gh repo view exits 0" "$rc_fbb3" "0"
 assert_absent "feedback-session: granted gh repo view raises no grant issue" \
   "$out_fbb3" "Bash(gh repo view *)"
-rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # ============================================================================
 # Regression (#3308): the end-to-end pipelines (foundryvtt-module, comfy-node)
@@ -1489,7 +1489,7 @@ rm -rf "${root:?}/$PLUGIN/skills/feedback-session"
 make_pipeline_skill() {
   # make_pipeline_skill <scaffold-line-or-empty> [<extra-body-line>] [<skill-name>]
   local skill="${3:-foundryvtt-module}"
-  local dir="$root/$PLUGIN/skills/$skill"
+  local dir="$root/plugins/$PLUGIN/skills/$skill"
   rm -rf "$dir"
   mkdir -p "$dir"
   {
@@ -1549,7 +1549,7 @@ run_check; out_pub4="$OUT"; rc_pub4="$RC"
 assert_eq "pipeline: scaffold line with --publisher exits 0" "$rc_pub4" "0"
 assert_absent "pipeline: compliant shape raises no #3308 issue" \
   "$out_pub4" "#3308"
-rm -rf "${root:?}/$PLUGIN/skills/foundryvtt-module"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module"
 
 # --- The standalone scaffold skill is guarded too (#3308) -------------------
 # foundryvtt-module-scaffold's own examples omitted --publisher, so following
@@ -1565,14 +1565,14 @@ run_check; out_pub6="$OUT"; rc_pub6="$RC"
 assert_eq "scaffold skill: scaffold line with --publisher exits 0" "$rc_pub6" "0"
 assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
   "$out_pub6" "#3308"
-rm -rf "${root:?}/$PLUGIN/skills/foundryvtt-module-scaffold"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module-scaffold"
 
 # --- Shell-utility consolidation advice names an anchored grant (#3666) -------
 # Three or more shell-utility Bash patterns with no scripts/ directory raise a
 # recommendation to consolidate. It used to suggest Bash(bash *), which
 # .claude/rules/agentic-permissions.md lists as a grant to avoid (it
 # prefix-matches any `bash -c '<script>'`).
-util_dir="$root/$PLUGIN/skills/util-heavy"
+util_dir="$root/plugins/$PLUGIN/skills/util-heavy"
 mkdir -p "$util_dir"
 {
   printf -- '---\n'

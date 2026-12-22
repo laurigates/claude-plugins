@@ -41,7 +41,7 @@ TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty')
 # then the project dir, and no-op if none resolves - a hook must never fail
 # because an optional sibling is absent.
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-REL="prose-plugin/skills/prose-check/scripts/prose-check.sh"
+REL="plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh"
 CHECKER=""
 for candidate in \
     "$PLUGIN_ROOT/../$REL" \

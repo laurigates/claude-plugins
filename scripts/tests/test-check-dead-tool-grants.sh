@@ -7,7 +7,7 @@
 # lists 45 tools including their successors). Two ALWAYS-LOADED authoring rules
 # were minting them, so the count grew with every skill written from them.
 # TaskOutput joined in #2712: removed in 2.1.277 (upstream CHANGELOG) while
-# still granted by agents-plugin/agents/{debug,test}.md.
+# still granted by plugins/agents-plugin/agents/{debug,test}.md.
 #
 # The negative cases carry as much weight as the positives: this guard scans a
 # corpus where the retired names are legitimately DISCUSSED (the rules that
@@ -27,9 +27,9 @@ fx="$(mktemp -d)"; [ -n "$fx" ] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$fx"' EXIT
 
 mkskill() { # mkskill <dir> <name> <grant-line>
-  mkdir -p "$fx/$1/x-plugin/skills/$2"
+  mkdir -p "$fx/$1/plugins/x-plugin/skills/$2"
   printf -- '---\nname: %s\ndescription: Use when testing.\n%s\n---\n\n# %s\n\nBody.\n' \
-    "$2" "$3" "$2" > "$fx/$1/x-plugin/skills/$2/SKILL.md"
+    "$2" "$3" "$2" > "$fx/$1/plugins/x-plugin/skills/$2/SKILL.md"
 }
 
 # --- A: the real repo is clean, and non-vacuously so -------------------------
@@ -93,7 +93,7 @@ assert "C both names on one line are caught" \
   "$([ "$(has "$out" 'TOOL=BashOutput')" = true ] && [ "$(has "$out" 'TOOL=KillShell')" = true ] && echo true || echo false)"
 assert "C reports both, not just the first" "$(has "$out" 'ISSUE_COUNT=2')"
 # The two agents that still granted TaskOutput after its 2.1.277 removal
-# (#2712), verbatim from agents-plugin/agents/{debug,test}.md:6 pre-sweep.
+# (#2712), verbatim from plugins/agents-plugin/agents/{debug,test}.md:6 pre-sweep.
 mkskill c-debug "s" "tools: Glob, Grep, Read, Edit, Write, Bash(npm *), Bash(yarn *), Bash(bun *), Bash(pytest *), Bash(python *), Bash(node *), Bash(cargo *), Bash(go *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), TaskOutput, TodoWrite"
 out="$(bash "$CHECK" --project-dir "$fx/c-debug" 2>&1)"
 assert "C debug.md TaskOutput grant is caught" "$(has "$out" 'TOOL=TaskOutput')"

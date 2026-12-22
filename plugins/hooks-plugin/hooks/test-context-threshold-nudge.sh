@@ -2,7 +2,7 @@
 # Tests for context-threshold-nudge.sh — writes synthetic transcripts, feeds
 # PostToolUse payloads, and asserts when the hook injects additionalContext.
 #
-# Run: bash hooks-plugin/hooks/test-context-threshold-nudge.sh
+# Run: bash plugins/hooks-plugin/hooks/test-context-threshold-nudge.sh
 # Exit 0 = all pass, 1 = failures
 set -uo pipefail
 

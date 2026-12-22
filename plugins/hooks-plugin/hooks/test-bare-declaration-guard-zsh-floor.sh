@@ -23,9 +23,9 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUITE="${SCRIPT_DIR}/test-bare-declaration-guard.sh"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 RUNNER="${REPO_ROOT}/scripts/run-skill-script-tests.sh"
-REL="hooks-plugin/hooks/test-bare-declaration-guard.sh"
+REL="plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh"
 
 pass=0
 fail=0

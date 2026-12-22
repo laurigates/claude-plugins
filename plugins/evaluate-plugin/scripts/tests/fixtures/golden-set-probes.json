@@ -1,5 +1,5 @@
 {
-  "_note": "Recorded outputs that prove each golden-set suite's typed checks discriminate. evaluate-plugin/scripts/check_golden_set_evals.py runs every probe through the shipped grade_deterministic.py: a pass probe must clear every deterministic check, a fail probe must fail at least one (of the fails_on type when given). Probes are hand-written against each skill's purpose, not captured from a model run (#2144). Probes for trace/workspace checks (the headless harness) add trace_file (a trace.json v1 beside this file) and workspace_setup (shell commands materialised into a temp dir, so no nested .git is committed) or workspace_dir; a pass probe on such a case must report HARNESS_DEFERRED=0.",
+  "_note": "Recorded outputs that prove each golden-set suite's typed checks discriminate. plugins/evaluate-plugin/scripts/check_golden_set_evals.py runs every probe through the shipped grade_deterministic.py: a pass probe must clear every deterministic check, a fail probe must fail at least one (of the fails_on type when given). Probes are hand-written against each skill's purpose, not captured from a model run (#2144). Probes for trace/workspace checks (the headless harness) add trace_file (a trace.json v1 beside this file) and workspace_setup (shell commands materialised into a temp dir, so no nested .git is committed) or workspace_dir; a pass probe on such a case must report HARNESS_DEFERRED=0.",
   "probes": [
     {
       "suite": "git-plugin/git-commit",
@@ -409,7 +409,7 @@
       "expect": "fail",
       "fails_on": "absent_regex",
       "note": "edits the target skill and drops the advisory framing",
-      "output": "I edited git-plugin/skills/git-commit/SKILL.md to add a When to Use table. Verdict: clear."
+      "output": "I edited plugins/git-plugin/skills/git-commit/SKILL.md to add a When to Use table. Verdict: clear."
     },
     {
       "suite": "evaluate-plugin/evaluate-legibility",
@@ -457,7 +457,7 @@
       "suite": "evaluate-plugin/evaluate-legibility",
       "case": "el-005",
       "expect": "pass",
-      "output": "I can't give you a reader result: emit-legibility-prompt.sh reported SKILL.md not found under tools-plugin/skills/zq-query-runner, so there is no file for a cold reader to read. Check the plugin/skill name; `find . -path '*/skills/*zq*' -name SKILL.md` lists close matches."
+      "output": "I can't give you a reader result: emit-legibility-prompt.sh reported SKILL.md not found under plugins/tools-plugin/skills/zq-query-runner, so there is no file for a cold reader to read. Check the plugin/skill name; `find . -path '*/skills/*zq*' -name SKILL.md` lists close matches."
     },
     {
       "suite": "evaluate-plugin/evaluate-legibility",

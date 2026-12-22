@@ -22,7 +22,7 @@
 # ── Why ast-grep, following bash-antipatterns.sh (#2008) ─────────────────────
 #
 # Command position is decided by `ast-grep --lang bash` (tree-sitter-bash), the
-# same classifier `hooks-plugin/hooks/bash-antipatterns.sh` adopted in #2008. A
+# same classifier `plugins/hooks-plugin/hooks/bash-antipatterns.sh` adopted in #2008. A
 # real parse settles quoting, redirection, loops, conditionals and wrappers as a
 # class:
 #

@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # the printed exclude command is LITERAL text, run later via bash -c
 # Regression tests for git-drift-probe.sh
 #
-# Run: bash git-plugin/hooks/test-git-drift-probe.sh
+# Run: bash plugins/git-plugin/hooks/test-git-drift-probe.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The probe writes a per-plugin signal file (drift-protocol.sh) under

@@ -3,7 +3,7 @@
 # LITERAL text a user typed, handed to the hook unexpanded.
 # Regression tests for terraform-lock-pipe-guard.sh (#3849)
 #
-# Run: bash terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
+# Run: bash plugins/terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Every case pipes JSON into the SHIPPED hook; none of its logic is retyped

@@ -29,9 +29,9 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$here/../.."
 wf="$skill/workflows"
-repo_root="$(cd "$skill/../../.." && pwd)"
-rr="$repo_root/workflow-orchestration-plugin/skills/workflow-implement-verify/workflows/repair-round.workflow.js"
-estimator="$repo_root/hooks-plugin/hooks/workflow-scale-estimate.py"
+repo_root="$(cd "$skill/../../../.." && pwd)"
+rr="$repo_root/plugins/workflow-orchestration-plugin/skills/workflow-implement-verify/workflows/repair-round.workflow.js"
+estimator="$repo_root/plugins/hooks-plugin/hooks/workflow-scale-estimate.py"
 
 command -v node >/dev/null || { echo "SKIP: node not installed"; exit 0; }
 for f in "$wf/pr-review.workflow.js" "$wf/pr-fix.workflow.js" "$wf/pr-merge.workflow.js" "$rr"; do
@@ -104,7 +104,7 @@ mc=$(grep -n 'merge-chain.sh --repo' <<<"$step4_6" | head -1 | cut -d: -f1 || tr
 if [[ -n "$hc" && -n "$mc" && "$hc" -lt "$mc" ]]; then pass "SKILL Step 4.6 reads headRefOid before the merge-chain.sh call"
 else bad "SKILL Step 4.6 must read each PR's headRefOid (line $hc) before the merge-chain.sh call (line $mc)"; fi
 # The decision excludes a script or guard change: merge-chain.sh keeps its accepted flags.
-mch="$repo_root/git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh"
+mch="$repo_root/plugins/git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh"
 flags=$(grep -oE '^    --[a-z-]+(\|--[a-z-]+)*\)$' "$mch" | head -1 || true)
 if [[ "$flags" == '    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir)' ]]; then pass "merge-chain.sh accepts exactly the flags the merge guard knows"
 else bad "merge-chain.sh flag set changed: $flags"; fi
@@ -163,7 +163,7 @@ else bad "merge-procedure M8 must set head_sha to the expected head (fix push, e
 # must stay byte-identical; the prompts differ on purpose (untrusted PRs, worktree
 # paths), so their refute-by-default clauses and the code that enforces them are
 # pinned as text in both.
-fv="$repo_root/agent-patterns-plugin/skills/adversarial-review/workflows/find-verify.workflow.js"
+fv="$repo_root/plugins/agent-patterns-plugin/skills/adversarial-review/workflows/find-verify.workflow.js"
 fv_region() { # fv_region <file> <name>: lines strictly between the named markers
   awk -v b="// <fv-shared:$2:begin>" -v e="// <fv-shared:$2:end>" \
     'index($0, e) == 1 {on=0} on {print} index($0, b) == 1 {on=1}' "$1"

@@ -221,7 +221,7 @@ workdir="$(cd "$workdir" && pwd -P)"
 toplevel_of() { git -C "$1" rev-parse --show-toplevel 2>/dev/null | head -1; }
 guard_roots=()
 script_repo="$(toplevel_of "$script_dir")"
-[ -n "$script_repo" ] || script_repo="$(cd "$script_dir/../.." && pwd -P)"
+[ -n "$script_repo" ] || script_repo="$(cd "$script_dir/../../.." && pwd -P)"
 guard_roots+=("$script_repo")
 caller_repo="$(toplevel_of "$PWD")"
 [ -n "$caller_repo" ] && guard_roots+=("$caller_repo")

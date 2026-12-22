@@ -29,6 +29,8 @@ echo "=== INSPECT EVAL ==="
 
 # Mode 1: list all skills in a plugin
 if [ -n "$plugin_dir" ]; then
+  # A bare plugin name works too: plugins/<name>.
+  [ -d "$plugin_dir" ] || [ ! -d "plugins/$plugin_dir" ] || plugin_dir="plugins/$plugin_dir"
   if [ ! -d "$plugin_dir/skills" ]; then
     echo "SKILLS_DIR_EXISTS=false"
     echo "STATUS=ERROR"
@@ -55,8 +57,12 @@ if [ -z "$plugin_name" ] || [ -z "$skill_name" ]; then
   exit 1
 fi
 
-skill_md="$plugin_name/skills/$skill_name/SKILL.md"
-evals_json="$plugin_name/skills/$skill_name/evals.json"
+# A plugin is named, not located: its directory is plugins/<name> in a
+# marketplace that keeps them there, else <name> at the root.
+plugin_path="$plugin_name"
+[ ! -d "plugins/$plugin_name" ] || plugin_path="plugins/$plugin_name"
+skill_md="$plugin_path/skills/$skill_name/SKILL.md"
+evals_json="$plugin_path/skills/$skill_name/evals.json"
 
 skill_md_exists=false
 evals_json_exists=false

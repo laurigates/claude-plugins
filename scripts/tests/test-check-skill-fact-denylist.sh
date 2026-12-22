@@ -38,8 +38,8 @@ bad() { fail=$((fail + 1)); printf '  FAIL: %s\n' "$1"; [ -n "${2:-}" ] && print
 fixture="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
 if [ -z "$fixture" ] || [ ! -d "$fixture" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
 trap 'rm -rf "$fixture"' EXIT
-mkdir -p "$fixture/demo-plugin/skills/goff" "$fixture/demo-plugin/skills/other"
-printf '# Other\n\nPlain skill.\n' > "$fixture/demo-plugin/skills/other/SKILL.md"
+mkdir -p "$fixture/plugins/demo-plugin/skills/goff" "$fixture/plugins/demo-plugin/skills/other"
+printf '# Other\n\nPlain skill.\n' > "$fixture/plugins/demo-plugin/skills/other/SKILL.md"
 
 run_guard() { bash "$guard" --project-dir "$fixture" --denylist "$denylist" 2>&1; }
 
@@ -67,7 +67,7 @@ printf 'test-check-skill-fact-denylist\n'
 if out="$(run_guard)" && grep -q '^STATUS=OK$' <<<"$out"; then ok "control: clean fixture is OK"; else bad "control" "$out"; fi
 
 # --- detection --------------------------------------------------------------
-g='demo-plugin/skills/goff/SKILL.md'
+g='plugins/demo-plugin/skills/goff/SKILL.md'
 run_case "goff lint --config" flag "$g" $'GO Feature Flag\n\n`goff lint --config flags.goff.yaml`' goff-cli-name
 run_case "go install cmd/goff" flag "$g" $'GO Feature Flag\ngo install github.com/thomaspoignant/go-feature-flag/cmd/goff@latest' goff-cli-install-path
 run_case "POLLING_INTERVAL_MS env var" flag "$g" $'GO Feature Flag relay\n      - POLLING_INTERVAL_MS=10000' goff-env-var-names
@@ -76,15 +76,15 @@ run_case "k8s retriever kind" flag "$g" $'GO Feature Flag\nRETRIEVER_KIND=file|s
 run_case "teams notifier kind" flag "$g" $'GO Feature Flag\n  - kind: teams' goff-kind-names
 run_case "CEL-like query claim" flag "$g" $'GO Feature Flag uses a CEL-like query syntax' goff-query-syntax
 run_case "/v1/feature/flags endpoint" flag "$g" $'GO Feature Flag\ncurl -s http://localhost:1031/v1/feature/flags' goff-nonexistent-endpoint
-run_case "React provider prop" flag "demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature React\n<OpenFeatureProvider provider={provider}>' openfeature-react-provider-prop
+run_case "React provider prop" flag "plugins/demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature React\n<OpenFeatureProvider provider={provider}>' openfeature-react-provider-prop
 run_case "provider.on PROVIDER_READY" flag "$g" $'OpenFeature\nprovider.on(\'PROVIDER_READY\', () => {})' openfeature-provider-event-api
-run_case "detected in a references/ sidecar" flag "demo-plugin/skills/goff/references/relay.md" $'gofeatureflag relay\nHTTP_PORT=1031' goff-env-var-names
+run_case "detected in a references/ sidecar" flag "plugins/demo-plugin/skills/goff/references/relay.md" $'gofeatureflag relay\nHTTP_PORT=1031' goff-env-var-names
 
 # --- narrowness -------------------------------------------------------------
 run_case "corrected CLI and env vars are clean" clean "$g" $'GO Feature Flag\n`go-feature-flag-cli lint flags.goff.yaml --format yaml`\nPOLLINGINTERVAL=10000 SERVER_PORT=1031 SERVER_MONITORINGPORT=1032\ncurl -sf http://localhost:1031/health\n  - kind: microsoftteams'
 run_case "blockquote may cite the wrong form" clean "$g" $'GO Feature Flag\n> Not `goff lint --config`: that binary does not exist.'
-run_case "file gate: LOG_LEVEL in a non-GOFF skill is clean" clean "demo-plugin/skills/other/REFERENCE.md" $'Python logging\nLOG_LEVEL=debug'
-run_case "React with setProvider is clean" clean "demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature\nOpenFeature.setProvider(p);\n<OpenFeatureProvider domain="app">'
+run_case "file gate: LOG_LEVEL in a non-GOFF skill is clean" clean "plugins/demo-plugin/skills/other/REFERENCE.md" $'Python logging\nLOG_LEVEL=debug'
+run_case "React with setProvider is clean" clean "plugins/demo-plugin/skills/goff/REFERENCE.md" $'OpenFeature\nOpenFeature.setProvider(p);\n<OpenFeatureProvider domain="app">'
 
 # --- contract ---------------------------------------------------------------
 printf 'GO Feature Flag\ngoff lint --config a.yaml\nHTTP_PORT=1\n' > "$fixture/$g"
@@ -97,6 +97,8 @@ fi
 rm -f "$fixture/$g"
 
 # --- teeth: the pre-fix skills ----------------------------------------------
+# The pinned commits predate the move into plugins/ (#3087), so they are read at
+# the old root paths and planted under plugins/, where the guard looks.
 # CI checks out shallow, so the pinned commit may be absent. It is on main, so
 # fetch it by full SHA; only a clone that still cannot reach it fails the case.
 if ! git -C "$repo_root" cat-file -e "$prefix_commit^{commit}" 2>/dev/null; then
@@ -106,8 +108,8 @@ if git -C "$repo_root" cat-file -e "$prefix_commit^{commit}" 2>/dev/null; then
   teeth="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
   if [ -z "$teeth" ] || [ ! -d "$teeth" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
   while IFS= read -r old; do
-    mkdir -p "$teeth/$(dirname "$old")"
-    git -C "$repo_root" show "$prefix_commit:$old" > "$teeth/$old"
+    mkdir -p "$teeth/plugins/$(dirname "$old")"
+    git -C "$repo_root" show "$prefix_commit:$old" > "$teeth/plugins/$old"
   done < <(git -C "$repo_root" ls-tree -r --name-only "$prefix_commit" -- configure-plugin/skills/go-feature-flag configure-plugin/skills/openfeature configure-plugin/skills/configure-feature-flags)
   tout="$(bash "$guard" --project-dir "$teeth" --denylist "$denylist" 2>&1)"; trc=$?
   missing=""
@@ -137,8 +139,8 @@ if git -C "$repo_root" cat-file -e "$net_commit^{commit}" 2>/dev/null; then
   nteeth="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
   if [ -z "$nteeth" ] || [ ! -d "$nteeth" ]; then echo "mktemp returned no dir" >&2; exit 1; fi
   while IFS= read -r old; do
-    mkdir -p "$nteeth/$(dirname "$old")"
-    git -C "$repo_root" show "$net_commit:$old" > "$nteeth/$old"
+    mkdir -p "$nteeth/plugins/$(dirname "$old")"
+    git -C "$repo_root" show "$net_commit:$old" > "$nteeth/plugins/$old"
   done < <(git -C "$repo_root" ls-tree -r --name-only "$net_commit" -- networking-plugin/skills)
   nout="$(bash "$guard" --project-dir "$nteeth" --denylist "$denylist" 2>&1)"; nrc=$?
   missing=""
@@ -159,7 +161,7 @@ fi
 # Each wrong form the networking skills shipped is flagged; the corrected form
 # written into the skills is clean. Verified against the installed tools and
 # the upstream source at the tags named in scripts/skill-fact-denylist.tsv.
-n='demo-plugin/skills/net/SKILL.md'
+n='plugins/demo-plugin/skills/net/SKILL.md'
 run_case "trip -m tcp (mode read as protocol)" flag "$n" $'trippy\n```bash\ntrip -m tcp example.com\n```' trippy-mode-not-protocol
 run_case "trippy flag table: -m is Protocol" flag "$n" $'trippy\n| `-m` | `--mode` | Protocol: icmp, udp, tcp |' trippy-mode-not-protocol
 run_case "trip -c 10 (config file read as count)" flag "$n" $'trippy\ntrip example.com --mode json -c 10' trippy-count-flag

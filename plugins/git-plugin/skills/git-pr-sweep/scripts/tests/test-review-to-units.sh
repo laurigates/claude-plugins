@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for review-to-units.sh — pure jq, no network.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-review-to-units.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-review-to-units.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # Rosters are built from one default row plus per-case overrides, so each case
@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UNITS="$SCRIPT_DIR/../review-to-units.sh"
 LISTER="$SCRIPT_DIR/../list-sweep-prs.sh"
 FIX="$SCRIPT_DIR/fixtures"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

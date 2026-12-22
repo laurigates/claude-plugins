@@ -1,6 +1,6 @@
 {
   "skill_name": "parallel-agent-dispatch",
-  "skill_path": "agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md",
+  "skill_path": "plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md",
   "evals": [
     {
       "id": "pad-001",

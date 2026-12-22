@@ -23,7 +23,7 @@
 # level in .vale.ini and already covers them.
 extends: existence
 message: "Unfilled placeholder '%s' — fill it in or delete the section."
-link: https://github.com/laurigates/claude-plugins/blob/main/git-plugin/skills/github-issue-writing/SKILL.md
+link: https://github.com/laurigates/claude-plugins/blob/main/plugins/git-plugin/skills/github-issue-writing/SKILL.md
 level: error
 scope: sentence
 ignorecase: true

@@ -3,7 +3,7 @@
 # not on regex over the raw command string (issue #2737).
 #
 # Usage (sourced by a git-plugin PreToolUse hook):
-#   # shellcheck source=git-plugin/hooks/lib/parsed-commands.sh
+#   # shellcheck source=plugins/git-plugin/hooks/lib/parsed-commands.sh
 #   . "$(dirname "$0")/lib/parsed-commands.sh" 2>/dev/null || PC_LIB_MISSING=1
 #   pc_scan "$COMMAND"   # 0 = parsed, 1 = no parser / parse failed
 #   pc_find_git 'push'   # PC_HIT_* arrays hold every `git … push` invocation
@@ -33,7 +33,7 @@
 #
 # Plugins install independently; a git-plugin hook cannot assume hooks-plugin
 # (or terraform-plugin) is installed. The tokenizer below is a copy of the one
-# in terraform-plugin/hooks/validate-terraform-apply.sh (#2506), kept
+# in plugins/terraform-plugin/hooks/validate-terraform-apply.sh (#2506), kept
 # behaviourally honest by each plugin's own tests.
 #
 # ── No parser ────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 {
   "skill_name": "docs-generate",
-  "skill_path": "documentation-plugin/skills/docs-generate/SKILL.md",
+  "skill_path": "plugins/documentation-plugin/skills/docs-generate/SKILL.md",
   "evals": [
     {
       "id": "dg-001",

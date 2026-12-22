@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for skill_usage_report.py.
 
-Run: python3 feedback-plugin/scripts/tests/test_skill_usage_report.py
+Run: python3 plugins/feedback-plugin/scripts/tests/test_skill_usage_report.py
 
 The fixtures mirror shapes taken from real data, not invented ones: the hook log
 record is what hooks/skill-usage-log.sh emits, and the transcript lines carry

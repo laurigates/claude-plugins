@@ -3,9 +3,9 @@ created: 2026-08-15
 modified: 2026-08-20
 reviewed: 2026-08-20
 paths:
-  - "health-plugin/**"
-  - "evaluate-plugin/**"
-  - "feedback-plugin/**"
+  - "plugins/health-plugin/**"
+  - "plugins/evaluate-plugin/**"
+  - "plugins/feedback-plugin/**"
 ---
 # `pluginUsage.usageCount` Counts Hook Fires, Not Plugin Value
 
@@ -104,10 +104,10 @@ full sweep of them found 57 distinct skills used out of 420 in the marketplace.
 That 363-skill remainder is a *floor*, not a verdict — anything used before the
 window is indistinguishable from never used.
 
-`feedback-plugin/hooks/skill-usage-log.sh` (`PreToolUse(Skill|SlashCommand)` +
+`plugins/feedback-plugin/hooks/skill-usage-log.sh` (`PreToolUse(Skill|SlashCommand)` +
 `UserPromptSubmit`, **opt-in** via `CLAUDE_HOOKS_ENABLE_SKILL_USAGE_LOG=1`)
 appends one JSONL record per invocation to `~/.claude/skill-usage.jsonl`, which
-no retention policy trims. `feedback-plugin/scripts/skill_usage_report.py` reads
+no retention policy trims. `plugins/feedback-plugin/scripts/skill_usage_report.py` reads
 it — merging the expiring transcripts on `--include-transcripts` — and
 `friction-learner` Step 1b consumes that to target which skills the weekly slow
 loop analyses. It lives in `feedback-plugin` rather than `hooks-plugin` because
@@ -129,8 +129,8 @@ Two traps it exists to avoid re-deriving:
 
 ## Related
 
-- `feedback-plugin/hooks/skill-usage-log.sh` — the durable per-invocation log described above
-- `feedback-plugin/scripts/skill_usage_report.py` — its consumer; `friction-learner` Step 1b
+- `plugins/feedback-plugin/hooks/skill-usage-log.sh` — the durable per-invocation log described above
+- `plugins/feedback-plugin/scripts/skill_usage_report.py` — its consumer; `friction-learner` Step 1b
 - `health-plugin:health-check` — `--scope=usage` (transcript mining) and `--scope=runtime` (`~/.claude.json` bloat); neither touches the counter
 - `.claude/rules/skill-evaluation.md` — how skill *effectiveness* is actually measured (with-skill vs baseline delta), the question the counter looks like it answers
 - `.claude/rules/context-engineering.md` — the catalog-cost question a delivery signal would inform

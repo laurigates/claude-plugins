@@ -25,7 +25,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "${TESTS_DIR}/stubs.sh"
-REPO_ROOT="$(cd "${TESTS_DIR}/../../../../.." && pwd)"
+REPO_ROOT="$(cd "${TESTS_DIR}/../../../../../.." && pwd)"
 VALIDATOR="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
 
 pass=0; fail=0

@@ -3,11 +3,11 @@
 #
 # The suites themselves are Python (`test_friction_*.py`), but
 # scripts/run-skill-script-tests.sh (and the `Test: Skill scripts` CI workflow)
-# discover only `*-plugin/scripts/tests/test-*.sh`. Without this shim the
+# discover only `plugins/*-plugin/scripts/tests/test-*.sh`. Without this shim the
 # friction parser/cluster regressions ran by hand only — the checks existed but
 # nothing fired them, so a regression could land green.
 #
-# Usage: bash feedback-plugin/scripts/tests/test-friction-parse.sh
+# Usage: bash plugins/feedback-plugin/scripts/tests/test-friction-parse.sh
 
 set -uo pipefail
 

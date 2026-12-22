@@ -23,7 +23,7 @@ typecheck it, and the only proof it is valid is running the generator.
 ```bash
 cargo install cargo-generate --locked
 
-cargo generate --path foundryvtt-plugin/templates/foundryvtt-module \
+cargo generate --path plugins/foundryvtt-plugin/templates/foundryvtt-module \
   --name foundryvtt-initiative-tweaks --vcs none \
   --define 'display_name=Initiative Tweaks' \
   --define 'description=Tweaks initiative rolls.' \
@@ -40,7 +40,7 @@ both generators over the same inputs and requires byte-identical output across
 all three variants, with defaults and with every value non-default. It SKIPs on
 a machine without `cargo-generate` — but **not in CI**: the `Test: Skill
 scripts` workflow installs the binary from its release tarball, and the test is
-listed in [`scripts/required-to-run-tests.txt`](../../scripts/required-to-run-tests.txt),
+listed in [`scripts/required-to-run-tests.txt`](../../../scripts/required-to-run-tests.txt),
 where a SKIP is an error rather than a green log. It ran nowhere for weeks
 before that (issue #2221); this directory is also a path trigger for that
 workflow, so editing the template alone runs the gate.
@@ -105,7 +105,7 @@ concatenate with `""` first.
 ### Follow-ups if the pilot is adopted
 
 - **Renovate coverage.** The template's `uses:` / `FROM` pins sit at
-  `foundryvtt-plugin/templates/…/.github/workflows/`, which neither this repo's
+  `plugins/foundryvtt-plugin/templates/…/.github/workflows/`, which neither this repo's
   skill-markdown `customManagers` nor Renovate's built-in github-actions
   `fileMatch` (anchored at the repo root) picks up. They were equally unmanaged
   as `scaffold.py` string literals, so this is not a regression — but real files

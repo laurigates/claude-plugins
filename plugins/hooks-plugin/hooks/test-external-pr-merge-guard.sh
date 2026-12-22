@@ -18,7 +18,7 @@
 #   <name>[bot]        + is_bot false  → trusted  (search-API bot rendering)
 #   anyone else                        → DENIED
 #
-# Run: bash hooks-plugin/hooks/test-external-pr-merge-guard.sh
+# Run: bash plugins/hooks-plugin/hooks/test-external-pr-merge-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 
@@ -963,8 +963,8 @@ case "$LAST_REASON" in
     *"EXECUTE"*) printf '  FAIL benign paths must not be flagged as executing\n'; FAIL=$((FAIL + 1)) ;;
     *) printf '  ok   benign paths not flagged as executing\n'; PASS=$((PASS + 1)) ;;
 esac
-STUB_FILES='hooks-plugin/hooks/x.sh' run "$(bash_json 'gh pr merge 2231 --squash')" >/dev/null
-ck_reason "shell path flagged" "hooks-plugin/hooks/x.sh"
+STUB_FILES='plugins/hooks-plugin/hooks/x.sh' run "$(bash_json 'gh pr merge 2231 --squash')" >/dev/null
+ck_reason "shell path flagged" "plugins/hooks-plugin/hooks/x.sh"
 
 echo "== fails CLOSED when authorship cannot be established =="
 # `run` called directly (not in $()) so $LAST_REASON survives for ck_reason.
@@ -1102,8 +1102,8 @@ ck_chain "quoted substitution in --review-ts" ALLOW "$MC_SELF"    'merge-chain.s
 echo "-- invocation shapes"
 ck_chain "./path, stranger"                  DENY "$MC_STRANGER" "./git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS" "#220"
 ck_chain "./path, self"                      ALLOW "$MC_SELF"     "./git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS"
-ck_chain "bash path, stranger"               DENY "$MC_STRANGER" "bash git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS" "#220"
-ck_chain "bash path, self"                   ALLOW "$MC_SELF"     "bash git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS"
+ck_chain "bash path, stranger"               DENY "$MC_STRANGER" "bash plugins/git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS" "#220"
+ck_chain "bash path, self"                   ALLOW "$MC_SELF"     "bash plugins/git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh $MC_ARGS"
 ck_chain "quoted \${CLAUDE_PLUGIN_ROOT} path, stranger" DENY "$MC_STRANGER" "$MC_SCRIPT $MC_ARGS" "#220"
 ck_chain "quoted \${CLAUDE_PLUGIN_ROOT} path, self"     ALLOW "$MC_SELF"     "$MC_SCRIPT $MC_ARGS"
 ck_chain "bash + quoted \${CLAUDE_PLUGIN_ROOT} path, stranger" DENY "$MC_STRANGER" "bash $MC_SCRIPT --repo laurigates/claude-plugins --prs \"219,220\" --review-ts 2026-10-27T08:00:00Z" "#220"
@@ -1142,7 +1142,7 @@ ck_chain "cat heredoc body"                  ALLOW "$MC_STRANGER" "cat <<'EOF'
 merge-chain.sh $MC_ARGS
 EOF"
 ck_chain "gh pr create --body text"          ALLOW "$MC_STRANGER" "gh pr create --title x --body \"Run merge-chain.sh $MC_ARGS after review\""
-ck_chain "rg for the name"                   ALLOW "$MC_STRANGER" 'rg -n "merge-chain.sh --prs" git-plugin/'
+ck_chain "rg for the name"                   ALLOW "$MC_STRANGER" 'rg -n "merge-chain.sh --prs" plugins/git-plugin/'
 
 echo "-- combined with other merges"
 ck_chain "self chain + literal merge of a stranger" DENY "$MC_STRANGER" "merge-chain.sh --repo laurigates/claude-plugins --prs 219,227 --review-ts 2026-10-27T08:00:00Z && gh pr merge 220 -R laurigates/claude-plugins --squash" "#220"

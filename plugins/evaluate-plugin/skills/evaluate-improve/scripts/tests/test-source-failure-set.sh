@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Step 1's jq command must read the benchmark.json shape in
-# evaluate-plugin/references/schemas.md. It read `.cases[]`, which that file never
+# plugins/evaluate-plugin/references/schemas.md. It read `.cases[]`, which that file never
 # had, so the source-failure set was a jq error and the delta-verify gate had no
 # input. This runs the command as written in SKILL.md on a file of that shape.
 #

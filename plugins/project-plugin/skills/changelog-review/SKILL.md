@@ -256,7 +256,7 @@ onward. Before that change the triage agent filed the issue itself with
 | Triage filter — code-compliance candidates only | `… analyze-changelog.sh … \| grep -E '^(ACTIONABLE_DEPRECATION\|DEPRECATED_TOKENS)='` |
 | List the surfaced candidate files | `… analyze-changelog.sh … \| sed -n '/^CANDIDATES:/,/^=== END/p'` |
 | Roll-up status only | `… analyze-changelog.sh … \| grep -E '^(STATUS\|ISSUE_COUNT)='` |
-| Run the analyzer regression tests | `bash project-plugin/skills/changelog-review/scripts/tests/test-analyze-changelog.sh` |
+| Run the analyzer regression tests | `bash plugins/project-plugin/skills/changelog-review/scripts/tests/test-analyze-changelog.sh` |
 
 ## Quick Reference
 

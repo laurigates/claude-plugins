@@ -40,8 +40,8 @@ Parse these from `$ARGUMENTS`:
 ### Step 1: Resolve target
 
 Determine if `$ARGUMENTS` refers to a skill or plugin:
-- Contains `/`: treat as `plugin-name/skill-name`, look for `<plugin>/skills/<skill>/eval-results/benchmark.json`
-- No `/`: treat as `plugin-name`, look for `<plugin>/eval-results/plugin-benchmark.json`
+- Contains `/`: treat as `plugin-name/skill-name`, look for `plugins/<plugin>/skills/<skill>/eval-results/benchmark.json`
+- No `/`: treat as `plugin-name`, look for `plugins/<plugin>/eval-results/plugin-benchmark.json`
 
 If the target file does not exist, report that no evaluation results are available and suggest running `/evaluate:skill` or `/evaluate:plugin-batch`.
 
@@ -116,9 +116,9 @@ Read `plugin-benchmark.json` and display:
 
 | Context | Command |
 |---------|---------|
-| Find skill benchmark | `cat <plugin>/skills/<skill>/eval-results/benchmark.json \| jq .summary` |
-| Find plugin benchmark | `cat <plugin>/eval-results/plugin-benchmark.json \| jq .summary` |
-| Check for history | `cat <plugin>/skills/<skill>/eval-results/history.json \| jq '.iterations \| length'` |
+| Find skill benchmark | `cat plugins/<plugin>/skills/<skill>/eval-results/benchmark.json \| jq .summary` |
+| Find plugin benchmark | `cat plugins/<plugin>/eval-results/plugin-benchmark.json \| jq .summary` |
+| Check for history | `cat plugins/<plugin>/skills/<skill>/eval-results/history.json \| jq '.iterations \| length'` |
 | List available results | `find <plugin> -name benchmark.json -o -name plugin-benchmark.json` |
 
 ## Quick Reference

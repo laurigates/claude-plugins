@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate a formatted markdown report from benchmark data.
 #
-# Usage: ./evaluate-plugin/scripts/eval_report.sh <benchmark.json>
+# Usage: ./plugins/evaluate-plugin/scripts/eval_report.sh <benchmark.json>
 # Output: Formatted markdown report to stdout
 
 # shellcheck disable=SC2016  # jq expressions use $ for variable references, not shell expansion

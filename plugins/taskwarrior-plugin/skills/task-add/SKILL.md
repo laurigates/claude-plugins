@@ -228,4 +228,4 @@ Agent-friendly command forms and the full flag / field / tag table are in
 - `.claude/rules/parallel-safe-queries.md` — why `export | jq`, never `list`
 - `.claude/rules/task-id-stability.md` — why the captured UUID must be used for later annotate/modify/done
 - `blueprint-plugin:feature-tracking` — FR/WO IDs that `bpid` points at
-- `taskwarrior-plugin/docs/task-tracking.md` — full lifecycle including `depends:` + auto-unblock pattern
+- `plugins/taskwarrior-plugin/docs/task-tracking.md` — full lifecycle including `depends:` + auto-unblock pattern

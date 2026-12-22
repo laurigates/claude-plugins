@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # fixtures are the LITERAL, unexpanded command text a hook receives
 # Regression tests for check-pr-metadata-on-push.sh
 #
-# Run: bash git-plugin/hooks/test-check-pr-metadata-on-push.sh
+# Run: bash plugins/git-plugin/hooks/test-check-pr-metadata-on-push.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Note: Tests that require gh CLI or an actual PR are guarded
@@ -628,7 +628,7 @@ echo ""
 echo "parsed trigger: quoted/heredoc mentions of git push do not fire (#2737):"
 
 PREFIX_SHA=716345bf213793134a30bec2ff68761946aee38d
-HOOK_REL=git-plugin/hooks/check-pr-metadata-on-push.sh
+HOOK_REL=plugins/git-plugin/hooks/check-pr-metadata-on-push.sh
 
 have_parser() {
     [ "${CLAUDE_HOOKS_PARSED_TRIGGER_NO_ASTGREP:-}" = 1 ] && return 1

@@ -131,7 +131,7 @@ pass "clean tree yields STATUS=OK and exit 0"
 
 # The structured-output validator lives at the repo root; a plugin installed on
 # its own does not ship it, so the contract assertion runs only when present.
-contract="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 validate_contract() { # <label> <output>
   [ -f "$contract" ] || return 0
   printf '%s\n' "$2" | bash "$contract" --validate - >/dev/null 2>&1 \
@@ -409,7 +409,7 @@ if [ -f "$adr_numbers" ]; then
 fi
 
 # This repo's HEAD tree still audits STATUS=OK (only when run from a checkout).
-repo_root="${script_dir}/../../../../.."
+repo_root="${script_dir}/../../../../../.."
 if [ -f "${repo_root}/docs/blueprint/manifest.json" ] && [ -d "${repo_root}/blueprint-plugin" ]; then
   out9="$(bash "$audit_script" --home-dir "$home" --project-dir "$repo_root" 2>&1)"
   grep -q "^STATUS=OK$" <<<"$out9" || fail "this repo's tree no longer audits STATUS=OK:\n$out9"

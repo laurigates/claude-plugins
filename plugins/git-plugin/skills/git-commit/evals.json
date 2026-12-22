@@ -1,6 +1,6 @@
 {
   "skill_name": "git-commit",
-  "skill_path": "git-plugin/skills/git-commit/SKILL.md",
+  "skill_path": "plugins/git-plugin/skills/git-commit/SKILL.md",
   "evals": [
     {
       "id": "gc-001",

@@ -116,7 +116,7 @@ consolidated report under a dedicated **Error Swallowing** section.
 
 Rationale: a single source of truth prevents drift between severity
 models, app-context surfacing recommendations, and privacy redaction
-policies. See `code-quality-plugin/skills/code-hidden-failures/SKILL.md`.
+policies. See `plugins/code-quality-plugin/skills/code-hidden-failures/SKILL.md`.
 
 ### What the rule project does *not* cover (agent judgment)
 

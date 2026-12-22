@@ -2,7 +2,7 @@
 # Tests for subagent-count-tripwire.sh — feeds synthetic SubagentStart / Stop
 # payloads and asserts the counter and the once-per-threshold reporting.
 #
-# Run: bash hooks-plugin/hooks/test-subagent-count-tripwire.sh
+# Run: bash plugins/hooks-plugin/hooks/test-subagent-count-tripwire.sh
 # Exit 0 = all pass, 1 = failures
 set -uo pipefail
 

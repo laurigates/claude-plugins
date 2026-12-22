@@ -7,9 +7,9 @@ Workflow-tool scripts and workflow friction into issues, and a
 **session-end orchestrator** that runs the reversible passes at once and asks
 once for anything outward-facing.
 
-Design background: [`docs/archive/session-plugin-workflow.md`](../docs/archive/session-plugin-workflow.md)
+Design background: [`docs/archive/session-plugin-workflow.md`](../../docs/archive/session-plugin-workflow.md)
 (two-speed feedback architecture, decisions D1–D5) and the flow diagram
-[`docs/diagrams/two-speed-feedback.d2`](../docs/diagrams/two-speed-feedback.d2).
+[`docs/diagrams/two-speed-feedback.d2`](../../docs/diagrams/two-speed-feedback.d2).
 
 ## Skills
 
@@ -35,8 +35,8 @@ adapters that honour that marker list them.
 | Harness | Status |
 |---|---|
 | Claude Code | Full: skills, both hooks, `${CLAUDE_SKILL_DIR}`, the session transcript |
-| pi, with the claude-plugins adapter | Skills work. The adapter resolves `${CLAUDE_SKILL_DIR}` and exports `PI_SESSION_FILE`, which `distill-survey.sh` reads as a second transcript format. Where `AskUserQuestion` or the Skill tool is absent, the skills ask in plain text and read sibling `SKILL.md` files directly. The adapter runs both nudges: the spinup hook unchanged on `session_start`, and the end nudge's gates over pi's session on `agent_settled` ([`docs/pi-export.md`](../docs/pi-export.md#session-nudges)) |
-| OpenCode, with the claude-plugins adapter | Skills work as in pi: the adapter resolves `${CLAUDE_SKILL_DIR}` and `${CLAUDE_SESSION_ID}` ([#2662](https://github.com/laurigates/claude-plugins/issues/2662)), and the plain-text fallbacks apply where `AskUserQuestion` or the Skill tool is absent. The adapter sets `OPENCODE_SESSION_ID` on every `bash` call, and `distill-survey.sh` reads the session through `opencode export` as a third transcript format ([#2725](https://github.com/laurigates/claude-plugins/issues/2725)). The adapter runs both nudges: the spinup hook unchanged on `session.created`, and the end nudge's gates over the session's messages on idle ([`docs/opencode-export.md`](../docs/opencode-export.md#session-nudges), [#2802](https://github.com/laurigates/claude-plugins/issues/2802)) |
+| pi, with the claude-plugins adapter | Skills work. The adapter resolves `${CLAUDE_SKILL_DIR}` and exports `PI_SESSION_FILE`, which `distill-survey.sh` reads as a second transcript format. Where `AskUserQuestion` or the Skill tool is absent, the skills ask in plain text and read sibling `SKILL.md` files directly. The adapter runs both nudges: the spinup hook unchanged on `session_start`, and the end nudge's gates over pi's session on `agent_settled` ([`docs/pi-export.md`](../../docs/pi-export.md#session-nudges)) |
+| OpenCode, with the claude-plugins adapter | Skills work as in pi: the adapter resolves `${CLAUDE_SKILL_DIR}` and `${CLAUDE_SESSION_ID}` ([#2662](https://github.com/laurigates/claude-plugins/issues/2662)), and the plain-text fallbacks apply where `AskUserQuestion` or the Skill tool is absent. The adapter sets `OPENCODE_SESSION_ID` on every `bash` call, and `distill-survey.sh` reads the session through `opencode export` as a third transcript format ([#2725](https://github.com/laurigates/claude-plugins/issues/2725)). The adapter runs both nudges: the spinup hook unchanged on `session.created`, and the end nudge's gates over the session's messages on idle ([`docs/opencode-export.md`](../../docs/opencode-export.md#session-nudges), [#2802](https://github.com/laurigates/claude-plugins/issues/2802)) |
 
 ## Configuration (`session-plugin.local.md`)
 
@@ -116,9 +116,9 @@ therefore writes early and clears late:
    sessions in the same repo with their resume command and counts the rest.
 
 ```
-bash session-plugin/scripts/unfinished-sessions.sh --list            # all, most recent first
-bash session-plugin/scripts/unfinished-sessions.sh --dismiss <id>    # nothing left to capture
-bash session-plugin/scripts/unfinished-sessions.sh --prune           # transcript deleted
+bash plugins/session-plugin/scripts/unfinished-sessions.sh --list            # all, most recent first
+bash plugins/session-plugin/scripts/unfinished-sessions.sh --dismiss <id>    # nothing left to capture
+bash plugins/session-plugin/scripts/unfinished-sessions.sh --prune           # transcript deleted
 ```
 
 `CLAUDE_HOOKS_DISABLE_SESSION_LEDGER=1` turns the hook off. The ledger is

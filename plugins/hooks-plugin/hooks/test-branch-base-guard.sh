@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for branch-base-guard.sh
 #
-# Run: bash hooks-plugin/hooks/test-branch-base-guard.sh
+# Run: bash plugins/hooks-plugin/hooks/test-branch-base-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook always exits 0 and signals a nudge by emitting a PreToolUse

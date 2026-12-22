@@ -134,7 +134,7 @@ agent could write inline.
 > `audit-skill-descriptions.py --strict-all` as its last step and looped
 > on failures, the regression would have been caught per-agent.
 
-**Canonical example: PR #1314** (`agents-plugin/agents/refactor.md`). That
+**Canonical example: PR #1314** (`plugins/agents-plugin/agents/refactor.md`). That
 PR bakes this exact pattern into the repository's refactor agent: it
 broadens the agent's bash permissions to cover the audit script and
 mandates an audit post-pass before the agent reports done. New bulk-edit

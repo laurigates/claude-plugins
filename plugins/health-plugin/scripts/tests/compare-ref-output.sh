@@ -98,7 +98,7 @@
 #     report green assertions having compared nothing (state 2 above). Identity
 #     is asserted against right after the extraction, below.
 #
-# Usage: bash health-plugin/scripts/tests/compare-ref-output.sh [BASE_REF]
+# Usage: bash plugins/health-plugin/scripts/tests/compare-ref-output.sh [BASE_REF]
 #        BASE_REF defaults to $BASE_REF, then origin/main.
 #
 # Exit: 0 identical, 1 a real content difference, 2 the harness itself failed.
@@ -106,10 +106,10 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-AFTER="${REPO_ROOT}/health-plugin/scripts/config-drift.py"
-REL="health-plugin/scripts/config-drift.py"
-LIB_REL="health-plugin/scripts/lib/probe.py"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+AFTER="${REPO_ROOT}/plugins/health-plugin/scripts/config-drift.py"
+REL="plugins/health-plugin/scripts/config-drift.py"
+LIB_REL="plugins/health-plugin/scripts/lib/probe.py"
 BASE_REF="${1:-${BASE_REF:-origin/main}}"
 
 if ! command -v python3 >/dev/null 2>&1; then

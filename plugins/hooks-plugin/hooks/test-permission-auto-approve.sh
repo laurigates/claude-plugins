@@ -4,7 +4,7 @@
 # would test the harness, not the hook.
 # Regression tests for permission-auto-approve.sh (#2733)
 #
-# Run: bash hooks-plugin/hooks/test-permission-auto-approve.sh
+# Run: bash plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Every case pipes PermissionRequest JSON into the SHIPPED hook. It is an ALLOW

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for list-actionable-prs.sh
 #
-# Run: bash git-plugin/skills/git-pr-feedback/scripts/tests/test-list-actionable-prs.sh
+# Run: bash plugins/git-plugin/skills/git-pr-feedback/scripts/tests/test-list-actionable-prs.sh
 # Exit 0 = all pass, 1 = failures
 #
 # Uses PR_FEEDBACK_FIXTURE to feed a captured GraphQL response so the jq

@@ -21,7 +21,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-REPO_DIR="$(cd "${PLUGIN_DIR}/.." && pwd)"
+REPO_DIR="$(cd "${PLUGIN_DIR}/../.." && pwd)"
 AUTORUN="${PLUGIN_DIR}/scripts/blueprint-autorun.sh"
 CHECKER="${PLUGIN_DIR}/scripts/check-schema.py"
 REFERENCE="${SCRIPT_DIR}/frontmatter_rows_reference.py"

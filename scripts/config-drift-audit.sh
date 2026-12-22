@@ -3,8 +3,8 @@
 # configuration corpus, report ONLY what is new since the last run, and write the
 # comment the workflow posts to the rolling `drift:config` issue.
 #
-# The analyzer is health-plugin/scripts/config-drift.py (semantic tier:
-# embeddings + promotion candidates); the delta is health-plugin/scripts/
+# The analyzer is plugins/health-plugin/scripts/config-drift.py (semantic tier:
+# embeddings + promotion candidates); the delta is plugins/health-plugin/scripts/
 # probe-delta.py. This script owns the decisions around them, so they can be
 # exercised locally (scripts/tests/test-config-drift-audit.sh) rather than only
 # on a scheduled runner:
@@ -48,7 +48,7 @@
 #   --state-dir      the cached state: baseline.json, embeddings.json, gitdates-v2.json
 #   --prior-success  whether a previous run of the audit completed (see above)
 #   --root           corpus root (default: this script's repo)
-#   --waivers        waiver file (default: <root>/health-plugin/config-drift-waivers.json)
+#   --waivers        waiver file (default: <root>/plugins/health-plugin/config-drift-waivers.json)
 #   --plant-control  run the planted-duplicate control after the audit
 #   --run-url        link to the workflow run, quoted in the comment
 #
@@ -73,8 +73,8 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-ANALYZER="${CONFIG_DRIFT_AUDIT_ANALYZER:-$REPO_DIR/health-plugin/scripts/config-drift.py}"
-PROBE_DELTA="${CONFIG_DRIFT_AUDIT_PROBE_DELTA:-$REPO_DIR/health-plugin/scripts/probe-delta.py}"
+ANALYZER="${CONFIG_DRIFT_AUDIT_ANALYZER:-$REPO_DIR/plugins/health-plugin/scripts/config-drift.py}"
+PROBE_DELTA="${CONFIG_DRIFT_AUDIT_PROBE_DELTA:-$REPO_DIR/plugins/health-plugin/scripts/probe-delta.py}"
 
 usage() {
   echo "Usage: config-drift-audit.sh --out-dir DIR --state-dir DIR --prior-success true|false [--root DIR] [--waivers FILE] [--plant-control] [--run-url URL]" >&2
@@ -108,7 +108,7 @@ case "$prior" in
 esac
 
 root_abs="$(cd "$root" && pwd -P)"
-waivers="${waivers:-$root_abs/health-plugin/config-drift-waivers.json}"
+waivers="${waivers:-$root_abs/plugins/health-plugin/config-drift-waivers.json}"
 mkdir -p "$out_dir" "$state_dir"
 out_dir="$(cd "$out_dir" && pwd -P)"
 state_dir="$(cd "$state_dir" && pwd -P)"
@@ -317,7 +317,7 @@ elif [ "$new" -gt 0 ] || [ "$baseline_lost" = "true" ]; then
     echo
     render_rows "$delta" "$findings"
     echo
-    echo "Totals: ${total} finding(s) now, reported once each. Waive a finding judged not to be a defect in \`health-plugin/config-drift-waivers.json\`."
+    echo "Totals: ${total} finding(s) now, reported once each. Waive a finding judged not to be a defect in \`plugins/health-plugin/config-drift-waivers.json\`."
     if [ "$analyzer_rc" -eq 2 ]; then
       echo
       echo "**${error_count} error-severity finding(s) present.** The job fails on every run while any error-severity finding remains; warn and info findings never fail it."

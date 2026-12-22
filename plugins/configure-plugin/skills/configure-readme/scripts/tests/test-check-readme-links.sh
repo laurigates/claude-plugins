@@ -12,7 +12,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check_script="${script_dir}/../check-readme-links.sh"
-repo_root="$(cd "${script_dir}/../../../../.." && pwd)"
+repo_root="$(cd "${script_dir}/../../../../../.." && pwd)"
 contract="${repo_root}/scripts/check-structured-output-contract.sh"
 
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }

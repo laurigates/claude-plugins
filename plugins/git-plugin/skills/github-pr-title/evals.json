@@ -1,6 +1,6 @@
 {
   "skill_name": "github-pr-title",
-  "skill_path": "git-plugin/skills/github-pr-title/SKILL.md",
+  "skill_path": "plugins/git-plugin/skills/github-pr-title/SKILL.md",
   "evals": [
     {
       "id": "gpt-001",

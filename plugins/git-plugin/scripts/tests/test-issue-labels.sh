@@ -3,11 +3,11 @@
 # SC2015: `cond && ok … || notok …` is this repo's assertion idiom.
 # SC2016: the single-quoted fixtures hold Markdown backticks, not expansions.
 #
-# Regression tests for git-plugin/scripts/issue-labels.py — the label taxonomy
+# Regression tests for plugins/git-plugin/scripts/issue-labels.py — the label taxonomy
 # script behind the github-labels skill and the issue-labels reusable workflow.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Fixtures (fixtures/issue-labels/):
 #   issues.json       25 open issues of laurigates/mcu-tinkering-lab, fetched

@@ -1,33 +1,38 @@
 #!/usr/bin/env bash
 # Aggregate benchmark results across all skills in a plugin.
 #
-# Usage: ./evaluate-plugin/scripts/aggregate_benchmark.sh <plugin-name>
-# Reads:  <plugin-name>/skills/*/eval-results/benchmark.json
-# Writes: <plugin-name>/eval-results/plugin-benchmark.json
+# Usage: ./plugins/evaluate-plugin/scripts/aggregate_benchmark.sh <plugin-name>
+# Reads:  plugins/<plugin-name>/skills/*/eval-results/benchmark.json
+# Writes: plugins/<plugin-name>/eval-results/plugin-benchmark.json
 
 # shellcheck disable=SC2016  # jq expressions use $ for variable references, not shell expansion
 set -euo pipefail
 
 plugin_name="${1:?Usage: aggregate_benchmark.sh <plugin-name>}"
+plugin_name="${plugin_name#plugins/}"
+# A plugin is named, not located: its directory is plugins/<name> in a
+# marketplace that keeps them there, else <name> at the root.
+plugin_path="$plugin_name"
+[ ! -d "plugins/$plugin_name" ] || plugin_path="plugins/$plugin_name"
 
-if [ ! -d "$plugin_name/skills" ]; then
-  echo "Error: $plugin_name/skills directory not found" >&2
+if [ ! -d "$plugin_path/skills" ]; then
+  echo "Error: $plugin_path/skills directory not found" >&2
   exit 1
 fi
 
 # Count total skills
-total_skills=$(find "$plugin_name/skills" -name "SKILL.md" -maxdepth 3 | wc -l)
+total_skills=$(find "$plugin_path/skills" -name "SKILL.md" -maxdepth 3 | wc -l)
 
 # Find all benchmark files
 benchmark_files=()
 while IFS= read -r -d '' f; do
   benchmark_files+=("$f")
-done < <(find "$plugin_name/skills" -path "*/eval-results/benchmark.json" -print0 2>/dev/null)
+done < <(find "$plugin_path/skills" -path "*/eval-results/benchmark.json" -print0 2>/dev/null)
 
 evaluated_count=${#benchmark_files[@]}
 
 if [ "$evaluated_count" -eq 0 ]; then
-  echo "No benchmark results found in $plugin_name/skills/*/eval-results/"
+  echo "No benchmark results found in $plugin_path/skills/*/eval-results/"
   exit 0
 fi
 
@@ -85,7 +90,7 @@ else
 fi
 
 # Write plugin benchmark
-mkdir -p "$plugin_name/eval-results"
+mkdir -p "$plugin_path/eval-results"
 timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 jq -n \
@@ -112,8 +117,8 @@ jq -n \
       skills_partial: $spt,
       skills_failing: $sf
     }
-  }' > "$plugin_name/eval-results/plugin-benchmark.json"
+  }' > "$plugin_path/eval-results/plugin-benchmark.json"
 
-echo "Plugin benchmark written to $plugin_name/eval-results/plugin-benchmark.json"
+echo "Plugin benchmark written to $plugin_path/eval-results/plugin-benchmark.json"
 echo "Skills evaluated: $evaluated_count / $total_skills"
 echo "Overall pass rate: $(printf '%.0f' "$(echo "$overall_pass_rate * 100" | bc -l 2>/dev/null || echo 0)")%"

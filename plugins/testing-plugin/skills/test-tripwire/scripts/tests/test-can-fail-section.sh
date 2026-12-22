@@ -17,7 +17,7 @@
 # SKILL_MD overrides the file under test, so a broken copy can prove the pins
 # have teeth.
 #
-# Run: bash testing-plugin/skills/test-tripwire/scripts/tests/test-can-fail-section.sh
+# Run: bash plugins/testing-plugin/skills/test-tripwire/scripts/tests/test-can-fail-section.sh
 
 set -uo pipefail
 
@@ -55,7 +55,7 @@ if has 'Report the control'; then ok "S7 keeps the reported control"; else bad "
 if has_re '(^|[^[:alnum:]_-])cp[[:space:]]'; then bad "S8 a cp snapshot/restore step remains"; else ok "S8 no cp step"; fi
 if has_re 'sed[[:space:]]+-i'; then bad "S9 a sed -i instruction remains"; else ok "S9 no sed -i"; fi
 if has 'git checkout --'; then bad "S10 a git checkout -- instruction remains"; else ok "S10 no git checkout --"; fi
-if has_re '(\.\./|/)?agent-patterns-plugin/'; then bad "S11 filesystem path into agent-patterns-plugin"; else ok "S11 cross-plugin reference is by name only"; fi
+if has_re '(\.\./|/)?plugins/agent-patterns-plugin/'; then bad "S11 filesystem path into agent-patterns-plugin"; else ok "S11 cross-plugin reference is by name only"; fi
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -81,7 +81,7 @@ while IFS= read -r -d '' f; do
 #   scripts/tests/  — a guard's fixtures must contain the very string it
 #                     detects, or the test proves nothing.
 # Same discrimination check-branch-containment-guidance.sh makes by scanning
-# only git-plugin/**/*.md, and check-agent-tool-selection.sh by allowlisting
+# only plugins/git-plugin/**/*.md, and check-agent-tool-selection.sh by allowlisting
 # its trap-fixture directory: teaching a hazard is not instructing it.
 done < <(cd "$PROJ_DIR" && find . \
     -path '*/.claude/worktrees/*' -prune -o \
@@ -96,7 +96,7 @@ done < <(cd "$PROJ_DIR" && find . \
 scanned=${#files[@]}
 echo "FILES_SCANNED=${scanned}"
 
-plugin_dirs=$(cd "$PROJ_DIR" && find . -maxdepth 1 -type d -name '*-plugin' | wc -l | tr -d ' ')
+plugin_dirs=$(cd "$PROJ_DIR" && find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' | wc -l | tr -d ' ')
 if [ "$scanned" -eq 0 ]; then
     if [ "${plugin_dirs:-0}" -gt 0 ]; then
         # Plugin dirs present but nothing discovered = the walk misfired. A

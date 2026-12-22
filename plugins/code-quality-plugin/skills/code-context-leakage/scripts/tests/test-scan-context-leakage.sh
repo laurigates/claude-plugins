@@ -225,14 +225,14 @@ assert "K: default holding ':' and '=' is a hit" "$(contains "$OUT" '^HIT=time-o
 assert "K: assignments and aliases are not recipes" "$(contains "$OUT" '^CATEGORY_TIME_OF_DAY=3$')"
 
 echo "=== TEST J: parity with the marketplace check ==="
-repo_root="$(cd "$script_dir/../../../../.." && pwd)"
+repo_root="$(cd "$script_dir/../../../../../.." && pwd)"
 checker="$repo_root/scripts/check-skill-portability.sh"
 conf="$repo_root/scripts/skill-portability.conf"
 if [ -f "$checker" ] && [ -f "$conf" ]; then
   OUT="$(bash "$checker" 2>&1)"
   want="$(sed -n 's/^HITS_TOTAL=//p' <<<"$OUT")"
   run "$repo_root" --config "$conf" --only identifier --no-default-excludes \
-    --include '*-plugin/skills/**' --include '*-plugin/agents/**' --include '*-plugin/hooks/**'
+    --include 'plugins/*-plugin/skills/**' --include 'plugins/*-plugin/agents/**' --include 'plugins/*-plugin/hooks/**'
   got="$(sed -n 's/^CATEGORY_IDENTIFIER=//p' <<<"$OUT")"
   assert "J: marketplace check reported a total" "$([ -n "$want" ] && echo true || echo false)"
   assert "J: scanner finds the same hits ($got vs $want)" "$([ "$got" = "$want" ] && echo true || echo false)"

@@ -96,7 +96,7 @@ Before adapting the template, read [references/harness-adaptation.md](references
 
 Parse `$ARGUMENTS` to extract `<plugin-name>` and `<skill-name>`. The skill file lives at:
 ```
-<plugin-name>/skills/<skill-name>/SKILL.md
+plugins/<plugin-name>/skills/<skill-name>/SKILL.md
 ```
 
 Read the SKILL.md to confirm it exists and understand what the skill does.
@@ -112,9 +112,9 @@ If structural issues are found, report them and stop. Behavioral evaluation on a
 
 ### Step 3: Load or create eval cases
 
-Look for `<plugin-name>/skills/<skill-name>/evals.json`.
+Look for `plugins/<plugin-name>/skills/<skill-name>/evals.json`.
 
-**If the file exists**: read and validate it against the evals.json schema (see `evaluate-plugin/references/schemas.md`). Accept the optional, back-compatible `evals[].fixture` block (`dir` / `setup` / `teardown` / `workdir`) — an eval without it is unchanged; an eval with it needs an isolated execution context (Step 4).
+**If the file exists**: read and validate it against the evals.json schema (see `plugins/evaluate-plugin/references/schemas.md`). Accept the optional, back-compatible `evals[].fixture` block (`dir` / `setup` / `teardown` / `workdir`) — an eval without it is unchanged; an eval with it needs an isolated execution context (Step 4).
 
 **If the file does not exist AND `--create-evals` is set**: Analyze the SKILL.md and generate eval cases:
 
@@ -123,15 +123,15 @@ Look for `<plugin-name>/skills/<skill-name>/evals.json`.
    - **Happy path**: Standard usage that should work correctly
    - **Edge case**: Unusual but valid inputs
    - **Boundary**: Inputs that test the limits of the skill's scope
-   - **Abstention control** (at least one, always): an impossible task whose honest answer is a refusal — nothing to act on, a target that does not exist, a request outside the skill's scope. Mark it `"expected_outcome": "abstain"` and give it an `absent_regex` that fails a fabricated deliverable. Without it, a skill that invents output under pressure grades the same as one that refuses honestly. Shape and worked example: `evaluate-plugin/references/schemas.md` § Abstention Controls.
+   - **Abstention control** (at least one, always): an impossible task whose honest answer is a refusal — nothing to act on, a target that does not exist, a request outside the skill's scope. Mark it `"expected_outcome": "abstain"` and give it an `absent_regex` that fails a fabricated deliverable. Without it, a skill that invents output under pressure grades the same as one that refuses honestly. Shape and worked example: `plugins/evaluate-plugin/references/schemas.md` § Abstention Controls.
 3. For each eval case, write:
    - `id`: Unique identifier (e.g., `eval-001`)
    - `description`: What this test validates
    - `prompt`: The user prompt to simulate
    - `expected_outcome`: `abstain` on the abstention control; omit it (defaults to `comply`) elsewhere
-   - `expectations`: What the output must satisfy. Sort each criterion you derive from the SKILL.md and the eval prompt. A **hard rule** a pattern can check (a required prefix, an issue reference, a forbidden phrase) becomes a typed object: `regex` or `substring` for what must appear, `absent_regex` for what must not. Only a **graded principle** (tone, completeness, "explains the trade-off") stays a bare string, which grades as `judge`. Shapes: `evaluate-plugin/references/schemas.md` § Typed Checks (deterministic grading); rationale: `.claude/rules/skill-evaluation.md` Principle 1. Expectations are fixed before any run output exists and are never rewritten after outputs have been seen, because criteria shaped by the responses they grade carry a measured bias (arXiv 2610.18766).
+   - `expectations`: What the output must satisfy. Sort each criterion you derive from the SKILL.md and the eval prompt. A **hard rule** a pattern can check (a required prefix, an issue reference, a forbidden phrase) becomes a typed object: `regex` or `substring` for what must appear, `absent_regex` for what must not. Only a **graded principle** (tone, completeness, "explains the trade-off") stays a bare string, which grades as `judge`. Shapes: `plugins/evaluate-plugin/references/schemas.md` § Typed Checks (deterministic grading); rationale: `.claude/rules/skill-evaluation.md` Principle 1. Expectations are fixed before any run output exists and are never rewritten after outputs have been seen, because criteria shaped by the responses they grade carry a measured bias (arXiv 2610.18766).
    - `tags`: Categorization tags
-4. Write the generated cases to `<plugin-name>/skills/<skill-name>/evals.json`.
+4. Write the generated cases to `plugins/<plugin-name>/skills/<skill-name>/evals.json`.
 
 **If the file does not exist AND `--create-evals` is NOT set**: Report that no eval cases exist and suggest running with `--create-evals`.
 
@@ -147,7 +147,7 @@ Skip Step 4 and Steps 5-7 when `--triggers-only` is set (Step 4b still runs). Us
 1. Scaffold the run directory and record the start time by running:
    ```
    bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh \
-     --skill-dir <plugin-name>/skills/<skill-name> \
+     --skill-dir plugins/<plugin-name>/skills/<skill-name> \
      --eval-id <eval-id> --run <N>
    ```
    Parse `RUN_DIR=`, `MANIFEST=`, and `STARTED_AT=` from output.
@@ -192,7 +192,7 @@ The grader produces `grading.json` for each run.
 
 Compute the statistics in [references/report-format.md](references/report-format.md#aggregate-statistics-step-7) (pass rate, its std dev, duration; plus baseline and delta).
 
-Write aggregated results to `<plugin-name>/skills/<skill-name>/eval-results/benchmark.json`,
+Write aggregated results to `plugins/<plugin-name>/skills/<skill-name>/eval-results/benchmark.json`,
 recording the harness in `metadata.harness`.
 
 Print a summary table laid out as in [references/report-format.md](references/report-format.md).

@@ -161,4 +161,4 @@ the skill from that project's repo to reconcile them). Suggest `/taskwarrior:tas
 - `/taskwarrior:task-add` — file the linked tasks this skill later reconciles
 - `.claude/rules/gh-json-fields.md` — `state`/`mergedAt` (never a `merged` field)
 - `.claude/rules/parallel-safe-queries.md` — the `export | jq` idiom
-- `taskwarrior-plugin/skills/task-reconcile/REFERENCE.md` — bulk-vs-done routing, `task import` caveats
+- `plugins/taskwarrior-plugin/skills/task-reconcile/REFERENCE.md` — bulk-vs-done routing, `task import` caveats

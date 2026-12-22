@@ -8,7 +8,7 @@
 # (issue #2136).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # The SEMANTIC invariant this pins (per .claude/rules/regression-testing.md): a
 # plausible TYPO in a closed block must be REJECTED. A syntactic "is it valid
@@ -35,7 +35,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR G
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECKER="${SCRIPT_DIR}/../check-manifest-schema.py"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
 LIVE_MANIFEST="${REPO_ROOT}/docs/blueprint/manifest.json"
 
 pass=0

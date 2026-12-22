@@ -18,7 +18,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check_script="${script_dir}/../check-settings.sh"
-contract_script="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract_script="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 
 fail() {
   echo "FAIL: $1" >&2

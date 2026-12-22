@@ -1,7 +1,7 @@
 # Blueprint Autonomy Level 3 — Reference
 
 Detailed reference for `/blueprint:autonomy-level3`. Design source:
-[`docs/adrs/0020-blueprint-autonomy-levels.md`](../../../docs/adrs/0020-blueprint-autonomy-levels.md)
+[`docs/adrs/0020-blueprint-autonomy-levels.md`](../../../../docs/adrs/0020-blueprint-autonomy-levels.md)
 (Options Considered #3). Tracking issue: laurigates/claude-plugins#2005.
 
 ## The level model (recap)

@@ -9,7 +9,7 @@ clean one produce the same-looking fixture (see
 
 Run from the repo root after the hook's prose changes:
 
-    python3 feedback-plugin/scripts/tests/fixtures/hook_detector_split/generate.py
+    python3 plugins/feedback-plugin/scripts/tests/fixtures/hook_detector_split/generate.py
 
 `test_friction_parse.py::test_detector_fixture_matches_deployed_hook` fails
 when the checked-in fixture has drifted from the hook.
@@ -21,13 +21,13 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[4]
+REPO_ROOT = HERE.parents[5]
 # #2788 split the safety blocks (broad git staging, network-to-shell pipes,
 # ...) out of bash-antipatterns.sh into bash-safety.sh. A detector's message is
 # wrapped with the script that actually emits it, so the fixture carries the
 # real `[bash .../bash-safety.sh]` prefix the parser has to recognise.
 HOOK_SCRIPTS = {
-    name: REPO_ROOT / "hooks-plugin" / "hooks" / f"{name}.sh"
+    name: REPO_ROOT / "plugins" / "hooks-plugin" / "hooks" / f"{name}.sh"
     for name in ("bash-antipatterns", "bash-safety")
 }
 

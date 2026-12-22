@@ -2,7 +2,7 @@
 # Regression tests for playctl.py: config loading, listing validation,
 # CHANGELOG -> release notes, repo/console drift, push idempotency, upload and
 # promote request bodies. Auto-discovered by scripts/run-skill-script-tests.sh
-# via *-plugin/scripts/tests/test-*.sh.
+# via plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Semantic, not syntactic: the unit tests drive playctl's CLI against an
 # in-memory Play API (FakePlay) and assert on what reached it. The cases that

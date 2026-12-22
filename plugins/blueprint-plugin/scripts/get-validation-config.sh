@@ -24,7 +24,7 @@
 #
 # ── BOUNDARY: `status_vocabulary` does NOT redefine the FEATURE status enum ────
 #
-# blueprint-plugin/schemas/feature-tracker.schema.json owns the canonical
+# plugins/blueprint-plugin/schemas/feature-tracker.schema.json owns the canonical
 # feature-record status enum, and it is exactly:
 #
 #     not_started  in_progress  partial  complete  blocked

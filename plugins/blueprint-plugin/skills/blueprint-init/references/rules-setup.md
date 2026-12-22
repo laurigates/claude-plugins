@@ -31,7 +31,7 @@ how the hash is computed. It resolves `$RULES_DIR` from
 `structure.generated_rules_path` itself and writes, per rule, a
 `generatedRecord` (`source`, `generated_at`, `plugin_version`,
 `content_hash`, `status`) into the `generated.rules` **object map** defined by
-`blueprint-plugin/schemas/manifest.schema.json`.
+`plugins/blueprint-plugin/schemas/manifest.schema.json`.
 
 **Key form** — the manifest key is the rule's **bare filename relative to
 `$RULES_DIR`, including the `.md` extension** (`development.md`, never

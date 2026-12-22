@@ -14,9 +14,9 @@ This document captures design decisions for implementing validation hooks in the
 
 ### Hook Location
 
-**Decision**: Self-contained in `blueprint-plugin/hooks/`
+**Decision**: Self-contained in `plugins/blueprint-plugin/hooks/`
 
-- All hook scripts live in `blueprint-plugin/hooks/`
+- All hook scripts live in `plugins/blueprint-plugin/hooks/`
 - Keeps plugin portable and self-contained
 - No dependency on hooks-plugin
 
@@ -188,7 +188,7 @@ feed the hook the harness's **real** event JSON on stdin, assert on the emitted
 JSON with `jq`, and run each case against a scratch `HOME`/cache dir.
 
 ```bash
-bash blueprint-plugin/hooks/test-blueprint-structural-cue.sh   # one suite
+bash plugins/blueprint-plugin/hooks/test-blueprint-structural-cue.sh   # one suite
 ./scripts/run-skill-script-tests.sh                            # every suite
 ```
 

@@ -20,7 +20,7 @@ Usage::
         --target-repo laurigates/rulesync \
         --dry-run
 
-Guardrails (mirrors ``feedback-plugin/agents/friction-learner.md``):
+Guardrails (mirrors ``plugins/feedback-plugin/agents/friction-learner.md``):
 
 - Quiet-window check: if the clusters file reports fewer than
   ``--min-total-events`` (default 5) events, print a summary and do nothing.

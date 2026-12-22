@@ -3,7 +3,7 @@
 # § Opening Responses ("Lead with the specific answer").
 extends: existence
 message: "Throat-clearing '%s' — lead with the fact instead."
-link: https://github.com/laurigates/claude-plugins/blob/main/prose-plugin/skills/prose-distill/SKILL.md
+link: https://github.com/laurigates/claude-plugins/blob/main/plugins/prose-plugin/skills/prose-distill/SKILL.md
 level: warning
 scope: sentence
 ignorecase: true

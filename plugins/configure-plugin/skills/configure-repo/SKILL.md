@@ -145,16 +145,16 @@ This skill orchestrates these dependencies. If any dependency's `modified:` date
 
 | Dependency | File |
 |------------|------|
-| `/configure:claude-plugins` | `configure-plugin/skills/configure-claude-plugins/SKILL.md` |
-| `/configure:web-session` | `configure-plugin/skills/configure-web-session/SKILL.md` |
-| `/configure:gitattributes` | `configure-plugin/skills/configure-gitattributes/SKILL.md` |
-| `/configure:worktreeinclude` | `configure-plugin/skills/configure-worktreeinclude/SKILL.md` |
-| `/hooks:session-start-hook` | `hooks-plugin/skills/hooks-session-start-hook/SKILL.md` |
-| `/health:check` | `health-plugin/skills/health-check/SKILL.md` |
-| `/migration-patterns:mypy-to-ty` | `migration-patterns-plugin/skills/mypy-to-ty/SKILL.md` |
-| `/migration-patterns:black-to-ruff-format` | `migration-patterns-plugin/skills/black-to-ruff-format/SKILL.md` |
-| `/migration-patterns:flake8-to-ruff` | `migration-patterns-plugin/skills/flake8-to-ruff/SKILL.md` |
-| `/migration-patterns:eslint-to-biome` | `migration-patterns-plugin/skills/eslint-to-biome/SKILL.md` |
+| `/configure:claude-plugins` | `plugins/configure-plugin/skills/configure-claude-plugins/SKILL.md` |
+| `/configure:web-session` | `plugins/configure-plugin/skills/configure-web-session/SKILL.md` |
+| `/configure:gitattributes` | `plugins/configure-plugin/skills/configure-gitattributes/SKILL.md` |
+| `/configure:worktreeinclude` | `plugins/configure-plugin/skills/configure-worktreeinclude/SKILL.md` |
+| `/hooks:session-start-hook` | `plugins/hooks-plugin/skills/hooks-session-start-hook/SKILL.md` |
+| `/health:check` | `plugins/health-plugin/skills/health-check/SKILL.md` |
+| `/migration-patterns:mypy-to-ty` | `plugins/migration-patterns-plugin/skills/mypy-to-ty/SKILL.md` |
+| `/migration-patterns:black-to-ruff-format` | `plugins/migration-patterns-plugin/skills/black-to-ruff-format/SKILL.md` |
+| `/migration-patterns:flake8-to-ruff` | `plugins/migration-patterns-plugin/skills/flake8-to-ruff/SKILL.md` |
+| `/migration-patterns:eslint-to-biome` | `plugins/migration-patterns-plugin/skills/eslint-to-biome/SKILL.md` |
 
 ## See Also
 

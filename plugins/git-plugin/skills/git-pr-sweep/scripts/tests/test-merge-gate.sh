@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for merge-gate.sh — pure jq, no network.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-merge-gate.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-merge-gate.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # Every roster row starts from one row that passes all eight gates; each case
@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATE="$SCRIPT_DIR/../merge-gate.sh"
 LISTER="$SCRIPT_DIR/../list-sweep-prs.sh"
 FIX="$SCRIPT_DIR/fixtures"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

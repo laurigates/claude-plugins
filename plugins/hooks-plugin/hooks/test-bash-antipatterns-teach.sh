@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for bash-antipatterns-teach.sh
 #
-# Run: bash hooks-plugin/hooks/test-bash-antipatterns-teach.sh
+# Run: bash plugins/hooks-plugin/hooks/test-bash-antipatterns-teach.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Unlike test-bash-antipatterns.sh (which asserts on exit codes), this hook

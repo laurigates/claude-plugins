@@ -553,7 +553,7 @@ stash and every unpushed branch in one stroke. There is no reflog, no
 `git fsck --lost-found`, no PR and no coworker's clone to recover from. This is
 the one deletion shape with a strictly empty recovery path, which is why it is a
 hard block (exit 2) rather than a nudge — see
-[`.claude/rules/hook-block-vs-nudge.md`](../../.claude/rules/hook-block-vs-nudge.md)
+[`.claude/rules/hook-block-vs-nudge.md`](../../../.claude/rules/hook-block-vs-nudge.md)
 and the source skill `git-plugin:git-repo-delete-check`.
 
 The block message reports what the preflight **found** in that repo (commits,
@@ -648,18 +648,18 @@ Accepted over-blocks, the one direction where the hook errs toward blocking: sub
 # DEFAULT — CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT=0 is what makes it a real test.
 T=$(mktemp -d) && git init -q "$T/lonely" && git -C "$T/lonely" commit -q --allow-empty -m init
 echo "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm -rf $T/lonely\"},\"cwd\":\"$T\"}" \
-  | CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT=0 bash hooks-plugin/hooks/repo-deletion-safety.sh; echo $?   # 2
+  | CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT=0 bash plugins/hooks-plugin/hooks/repo-deletion-safety.sh; echo $?   # 2
 
 # Same command with the default tmp exemption: allowed.
 echo "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm -rf $T/lonely\"},\"cwd\":\"$T\"}" \
-  | bash hooks-plugin/hooks/repo-deletion-safety.sh; echo $?                                          # 0
+  | bash plugins/hooks-plugin/hooks/repo-deletion-safety.sh; echo $?                                          # 0
 rm -rf "$T"
 
 # A path inside a repo is never a repo root: allowed.
 echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf node_modules"},"cwd":"'"$PWD"'"}' \
-  | bash hooks-plugin/hooks/repo-deletion-safety.sh; echo $?                                          # 0
+  | bash plugins/hooks-plugin/hooks/repo-deletion-safety.sh; echo $?                                          # 0
 
-bash hooks-plugin/hooks/test-repo-deletion-safety.sh   # 110 passed, 0 failed
+bash plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh   # 110 passed, 0 failed
 ```
 
 ### Exit Codes
@@ -685,7 +685,7 @@ file list.
 Nothing here is irreversible — the worst case is a PR whose file list is wider
 than its title, fixable with a single `git rebase --onto`. So this is a **nudge**
 (`permissionDecision: "ask"`), never a deny, matching the tier of its sibling
-`git-plugin/hooks/check-branch-sync-on-push.sh`. It fires at most once per
+`plugins/git-plugin/hooks/check-branch-sync-on-push.sh`. It fires at most once per
 session+repo+default per TTL, stays completely silent when the ahead-count is 0,
 and self-extinguishes once `main` is pushed or the branch is cut from
 `origin/<default>`.
@@ -747,14 +747,14 @@ T=$(mktemp -d) && git init -q --bare "$T/origin.git" && git init -q -b main "$T/
 
 # Nudges (prints the `ask` envelope) — local main is ahead of origin/main:
 echo "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git switch -c feat/x\"},\"cwd\":\"$T/repo\",\"session_id\":\"t1\"}" \
-  | bash hooks-plugin/hooks/branch-base-guard.sh; echo $?   # envelope on stdout, exit 0
+  | bash plugins/hooks-plugin/hooks/branch-base-guard.sh; echo $?   # envelope on stdout, exit 0
 
 # Silent — the suggested fix must never re-trigger the nudge:
 echo "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git switch -c feat/x origin/main\"},\"cwd\":\"$T/repo\",\"session_id\":\"t2\"}" \
-  | bash hooks-plugin/hooks/branch-base-guard.sh; echo $?   # no output, exit 0
+  | bash plugins/hooks-plugin/hooks/branch-base-guard.sh; echo $?   # no output, exit 0
 rm -rf "$T"
 
-bash hooks-plugin/hooks/test-branch-base-guard.sh   # 59 passed, 0 failed
+bash plugins/hooks-plugin/hooks/test-branch-base-guard.sh   # 59 passed, 0 failed
 ```
 
 Use a distinct `session_id` per invocation, or the TTL dedup silences the second
@@ -835,7 +835,7 @@ correctly.
 ### Testing
 
 ```bash
-bash hooks-plugin/hooks/test-worktree-location-guard.sh   # 72 passed, 0 failed
+bash plugins/hooks-plugin/hooks/test-worktree-location-guard.sh   # 72 passed, 0 failed
 ```
 
 The suite builds its fixture repos under `$HOME/.cache`, not `mktemp -d`: the

@@ -125,7 +125,7 @@ grep -q '^REASON=scope_lag: .* (+1 more)$' <<<"$out_e" || fail "case E expected 
 pass "each lagging project gets its own line"
 
 # --- Structured-output contract (.claude/rules/structured-script-output.md)
-contract="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 if [ -f "$contract" ]; then
   for fixture_out in "$out_a" "$out_b" "$out_e"; do
     bash "$contract" --validate - <<<"$fixture_out" >/dev/null \

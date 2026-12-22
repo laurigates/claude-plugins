@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for check-pr-sync.sh
 #
-# Run: bash git-plugin/skills/git-pr-sync-check/scripts/tests/test-check-pr-sync.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sync-check/scripts/tests/test-check-pr-sync.sh
 # Exit 0 = all pass, Exit 1 = failures. gh is mocked.
 set -uo pipefail
 

@@ -21,7 +21,7 @@
 # abort before any git op runs.
 #
 # A second rule covers the other route into the real repo (issues #1745, #3080):
-# an inherited GIT_DIR overrides `git -C`. Every `*-plugin/hooks/test-*.sh` suite
+# an inherited GIT_DIR overrides `git -C`. Every `plugins/*-plugin/hooks/test-*.sh` suite
 # that runs git must `unset GIT_DIR …` before its first git command. See
 # "Rule 2" in the loop below.
 #
@@ -86,7 +86,7 @@ for script in "${scripts[@]}"; do
     # script whose name happens to start with `test-` (test-verification.sh) is
     # registered in its plugin's manifest and is not a suite, so it is skipped.
     case "$rel" in
-        *-plugin/hooks/test-*.sh)
+        plugins/*-plugin/hooks/test-*.sh)
             plugin_dir="${rel%%/hooks/*}"
             base="$(basename "$script")"
             registered=0

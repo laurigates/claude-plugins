@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # fixtures are the LITERAL, unexpanded command text a hook receives
 # Regression tests for validate-pr-issue-links.sh
 #
-# Run: bash git-plugin/hooks/test-validate-pr-issue-links.sh
+# Run: bash plugins/git-plugin/hooks/test-validate-pr-issue-links.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 
@@ -333,7 +333,7 @@ done
 echo ""
 echo "parsed trigger: quoted/heredoc mentions of gh pr create do not fire (#2737):"
 PREFIX_SHA=716345bf213793134a30bec2ff68761946aee38d
-HOOK_REL=git-plugin/hooks/validate-pr-issue-links.sh
+HOOK_REL=plugins/git-plugin/hooks/validate-pr-issue-links.sh
 
 have_parser() {
     [ "${CLAUDE_HOOKS_PARSED_TRIGGER_NO_ASTGREP:-}" = 1 ] && return 1

@@ -90,9 +90,9 @@ apps use.
 
 ## Tests
 
-`bash android-play-plugin/scripts/tests/test-playctl.sh` drives the CLI against an
+`bash plugins/android-play-plugin/scripts/tests/test-playctl.sh` drives the CLI against an
 in-memory Play API: push idempotency, dry runs never committing, notes filtering and
 the 500-character cap, upload and promote request bodies, tester groups, grants.
-`bash android-play-plugin/scripts/tests/test-play-shell.sh` runs the lifecycle scripts
+`bash plugins/android-play-plugin/scripts/tests/test-play-shell.sh` runs the lifecycle scripts
 against stubbed gh, gcloud, keytool and security: no password in any argv, rotate
 stores a key only after it read Play, prune never deletes a key in use.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015 # `cond && ok || bad` is safe: ok always succeeds
-# Regression tests for configure-plugin/hooks/configure-drift-probe.sh.
+# Regression tests for plugins/configure-plugin/hooks/configure-drift-probe.sh.
 #
 # Runs the real probe (resolving hooks-plugin's drift-protocol.sh from this
 # checkout) against fixture repos and asserts on the signal file it writes.

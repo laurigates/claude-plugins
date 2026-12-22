@@ -30,8 +30,8 @@
 
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SKILL_DIR="${HEALTH_AUDIT_SKILL_DIR:-${REPO_ROOT}/health-plugin/skills/health-audit}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+SKILL_DIR="${HEALTH_AUDIT_SKILL_DIR:-${REPO_ROOT}/plugins/health-plugin/skills/health-audit}"
 SCRIPT="${SKILL_DIR}/scripts/enabled-plugins.sh"
 VALIDATOR="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
 

@@ -38,7 +38,7 @@ CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
 if [ -z "$COMMAND" ]; then exit 0; fi
 if ! grep -q 'gh' <<<"$COMMAND" || ! grep -q 'create' <<<"$COMMAND"; then exit 0; fi
 PC_LIB_MISSING=0
-# shellcheck source=git-plugin/hooks/lib/parsed-commands.sh
+# shellcheck source=plugins/git-plugin/hooks/lib/parsed-commands.sh
 . "$(dirname "$0")/lib/parsed-commands.sh" 2>/dev/null || PC_LIB_MISSING=1
 if [ "$PC_LIB_MISSING" = 0 ] && pc_scan "$COMMAND"; then
     if ! pc_find_gh_pr_create; then exit 0; fi

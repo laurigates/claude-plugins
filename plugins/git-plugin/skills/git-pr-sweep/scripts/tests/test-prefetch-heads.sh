@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for prefetch-heads.sh against a throwaway local origin — no network.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-prefetch-heads.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-prefetch-heads.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # Pins: a PR head that exists only under refs/pull/<n>/head on origin becomes
@@ -14,7 +14,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PRE="$SCRIPT_DIR/../prefetch-heads.sh"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

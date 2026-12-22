@@ -15,6 +15,10 @@ import json
 import sys
 from pathlib import Path
 
+# Every plugin lives in this directory. release-please keys its packages by
+# path (`plugins/git-plugin`); marketplace.json and tags use the bare name.
+PLUGINS_DIR = "plugins"
+
 # Default config for new plugins in release-please-config.json
 DEFAULT_CHANGELOG_SECTIONS = [
     {"type": "feat", "section": "Features"},
@@ -66,19 +70,19 @@ def get_repo_root() -> Path:
     return Path(__file__).parent.parent
 
 
+def package_path(plugin_name: str) -> str:
+    """The release-please package key of a plugin: its repo-relative path."""
+    return f"{PLUGINS_DIR}/{plugin_name}"
+
+
 def discover_plugins(repo_root: Path) -> dict[str, dict]:
     """
     Discover all plugins by finding directories with .claude-plugin/plugin.json.
     Returns a dict mapping plugin name to plugin.json contents.
     """
     plugins = {}
-    for plugin_json in repo_root.glob("*/.claude-plugin/plugin.json"):
-        # Skip the root .claude-plugin directory
-        plugin_dir = plugin_json.parent.parent
-        if plugin_dir == repo_root:
-            continue
-
-        plugin_name = plugin_dir.name
+    for plugin_json in repo_root.glob(f"{PLUGINS_DIR}/*/.claude-plugin/plugin.json"):
+        plugin_name = plugin_json.parent.parent.name
         try:
             with open(plugin_json) as f:
                 plugins[plugin_name] = json.load(f)
@@ -183,7 +187,7 @@ def create_marketplace_entry(plugin_name: str, plugin_data: dict, version: str) 
     keywords = plugin_data.get("keywords", [])
     return {
         "name": plugin_name,
-        "source": f"./{plugin_name}",
+        "source": f"./{PLUGINS_DIR}/{plugin_name}",
         "description": plugin_data.get("description", f"{plugin_name} plugin"),
         "version": version,
         "author": plugin_data.get("author", dict(DEFAULT_AUTHOR)),
@@ -222,14 +226,17 @@ def check_sync(repo_root: Path) -> tuple[list[str], dict]:
     manifest_plugins = set(manifest.keys())
     marketplace_plugins = {p["name"] for p in marketplace.get("plugins", [])}
 
+    package_paths = {package_path(name) for name in plugin_names}
+
     # Check for plugins missing from release-please-config.json
-    missing_from_config = plugin_names - release_config_packages
-    for name in sorted(missing_from_config):
+    for name in sorted(plugin_names):
+        if package_path(name) in release_config_packages:
+            continue
         issues.append(f"Plugin '{name}' missing from release-please-config.json")
         fixes["add_to_release_config"].append(name)
 
     # Check for orphaned entries in release-please-config.json
-    orphaned_in_config = release_config_packages - plugin_names
+    orphaned_in_config = release_config_packages - package_paths
     for name in sorted(orphaned_in_config):
         issues.append(
             f"Orphaned entry '{name}' in release-please-config.json (plugin directory not found)"
@@ -239,8 +246,10 @@ def check_sync(repo_root: Path) -> tuple[list[str], dict]:
     # Check every package's extra-files still bump plugin.json and its own
     # marketplace.json entry
     packages = release_config.get("packages", {})
-    for name in sorted(plugin_names & release_config_packages):
-        present = packages[name].get("extra-files", [])
+    for name in sorted(plugin_names):
+        if package_path(name) not in release_config_packages:
+            continue
+        present = packages[package_path(name)].get("extra-files", [])
         missing = [e for e in expected_extra_files(name) if e not in present]
         for entry in missing:
             issues.append(
@@ -250,13 +259,14 @@ def check_sync(repo_root: Path) -> tuple[list[str], dict]:
             fixes["missing_extra_files"].append(name)
 
     # Check for plugins missing from .release-please-manifest.json
-    missing_from_manifest = plugin_names - manifest_plugins
-    for name in sorted(missing_from_manifest):
+    for name in sorted(plugin_names):
+        if package_path(name) in manifest_plugins:
+            continue
         issues.append(f"Plugin '{name}' missing from .release-please-manifest.json")
         fixes["add_to_manifest"].append(name)
 
     # Check for orphaned entries in .release-please-manifest.json
-    orphaned_in_manifest = manifest_plugins - plugin_names
+    orphaned_in_manifest = manifest_plugins - package_paths
     for name in sorted(orphaned_in_manifest):
         issues.append(
             f"Orphaned entry '{name}' in .release-please-manifest.json (plugin directory not found)"
@@ -281,8 +291,10 @@ def check_sync(repo_root: Path) -> tuple[list[str], dict]:
     marketplace_versions = {
         p["name"]: p["version"] for p in marketplace.get("plugins", [])
     }
-    for name in plugin_names & manifest_plugins & marketplace_plugins:
-        manifest_version = manifest[name]
+    for name in plugin_names & marketplace_plugins:
+        if package_path(name) not in manifest_plugins:
+            continue
+        manifest_version = manifest[package_path(name)]
         marketplace_version = marketplace_versions.get(name)
         if manifest_version != marketplace_version:
             issues.append(
@@ -325,7 +337,7 @@ def apply_fixes(repo_root: Path, fixes: dict) -> None:
         packages = release_config.get("packages", {})
 
         for name in fixes["missing_extra_files"]:
-            extra_files = packages[name].setdefault("extra-files", [])
+            extra_files = packages[package_path(name)].setdefault("extra-files", [])
             for entry in expected_extra_files(name):
                 if entry not in extra_files:
                     extra_files.append(entry)
@@ -335,7 +347,9 @@ def apply_fixes(repo_root: Path, fixes: dict) -> None:
 
         for name in fixes["add_to_release_config"]:
             packages = insert_preserving_order(
-                packages, name, create_release_please_package_config(name)
+                packages,
+                package_path(name),
+                create_release_please_package_config(name),
             )
             print(f"  Added '{name}' to release-please-config.json")
 
@@ -354,7 +368,7 @@ def apply_fixes(repo_root: Path, fixes: dict) -> None:
         for name in fixes["add_to_manifest"]:
             # Get version from plugin.json, default to 1.0.0
             version = plugins[name].get("version", "1.0.0")
-            manifest = insert_preserving_order(manifest, name, version)
+            manifest = insert_preserving_order(manifest, package_path(name), version)
             print(f"  Added '{name}' (v{version}) to .release-please-manifest.json")
 
         for name in fixes["remove_from_manifest"]:
@@ -372,7 +386,9 @@ def apply_fixes(repo_root: Path, fixes: dict) -> None:
     marketplace_by_name = {p["name"]: p for p in marketplace_plugins_list}
 
     for name in fixes["add_to_marketplace"]:
-        version = manifest.get(name, plugins[name].get("version", "1.0.0"))
+        version = manifest.get(
+            package_path(name), plugins[name].get("version", "1.0.0")
+        )
         entry = create_marketplace_entry(name, plugins[name], version)
         marketplace_by_name[name] = entry
         marketplace_modified = True

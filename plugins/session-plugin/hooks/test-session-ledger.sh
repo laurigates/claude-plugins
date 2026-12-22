@@ -17,7 +17,7 @@
 #   - the hook prints nothing and always exits 0 (Stop output would inject
 #     context into the conversation; SessionEnd output is discarded).
 #
-# Run: bash session-plugin/hooks/test-session-ledger.sh
+# Run: bash plugins/session-plugin/hooks/test-session-ledger.sh
 set -euo pipefail
 
 # Neutralize any inherited git context before building sandbox repos (issues #1745, #3080).

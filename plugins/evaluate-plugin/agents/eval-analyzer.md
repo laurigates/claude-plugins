@@ -88,7 +88,7 @@ Write `analysis.json` with this structure:
 ```json
 {
   "mode": "comparison",
-  "skill_path": "git-plugin/skills/git-commit/SKILL.md",
+  "skill_path": "plugins/git-plugin/skills/git-commit/SKILL.md",
   "comparison": {
     "winner": "with_skill",
     "instruction_following_score": 8,

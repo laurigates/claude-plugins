@@ -53,7 +53,7 @@ The `[force-push-ok]` escape hatch is keyed on the commit message rather than
 the command, so the model cannot self-serve it
 (`.claude/rules/handling-blocked-hooks.md`).
 
-Regression suite: `feedback-plugin/hooks/test-check-open-pr.sh`.
+Regression suite: `plugins/feedback-plugin/hooks/test-check-open-pr.sh`.
 
 ### Skill-usage log (opt-in)
 
@@ -86,7 +86,7 @@ into the model's context — and rotates at 16 MB.
 ### Skill usage report
 
 ```bash
-python3 feedback-plugin/scripts/skill_usage_report.py --since 30d --include-transcripts
+python3 plugins/feedback-plugin/scripts/skill_usage_report.py --since 30d --include-transcripts
 ```
 
 Merges the durable log with the (expiring) transcripts and buckets the installed
@@ -109,10 +109,10 @@ Agent({
 Dry-run the pipeline manually:
 
 ```bash
-python3 feedback-plugin/scripts/friction_parse.py --since 7d --out /tmp/frictions.jsonl
-python3 feedback-plugin/scripts/friction_cluster.py --in /tmp/frictions.jsonl --min-count 3 \
+python3 plugins/feedback-plugin/scripts/friction_parse.py --since 7d --out /tmp/frictions.jsonl
+python3 plugins/feedback-plugin/scripts/friction_cluster.py --in /tmp/frictions.jsonl --min-count 3 \
   --render-pr-body /tmp/pr-body.md --out /tmp/clusters.json
-python3 feedback-plugin/scripts/friction_open_prs.py \
+python3 plugins/feedback-plugin/scripts/friction_open_prs.py \
   --clusters /tmp/clusters.json --pr-body /tmp/pr-body.md \
   --target-repo laurigates/claude-plugins --dry-run
 ```

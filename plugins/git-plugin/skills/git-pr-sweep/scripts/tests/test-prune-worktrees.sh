@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for prune-worktrees.sh against a throwaway repository — no network.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-prune-worktrees.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-prune-worktrees.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # Pins: a worktree whose directory is gone is pruned; a live worktree under the
@@ -17,7 +17,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PRUNE="$SCRIPT_DIR/../prune-worktrees.sh"
 SKILL_MD="$SCRIPT_DIR/../../SKILL.md"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for repo-deletion-safety.sh
 #
-# Run: bash hooks-plugin/hooks/test-repo-deletion-safety.sh
+# Run: bash plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers:
@@ -485,7 +485,7 @@ assert_exempt "an ordinary checkout is NOT exempt" no \
 # pointing through the symlink. The base must sit OUTSIDE every hardcoded temp
 # prefix, or /tmp/* would exempt the fixture on Linux and the assertion would
 # pass for the wrong reason.
-for sim_cand in "${HOME:-}" "$(cd "$(dirname "$HOOK")/../.." && pwd -P)"; do
+for sim_cand in "${HOME:-}" "$(cd "$(dirname "$HOOK")/../../.." && pwd -P)"; do
     if [ -z "$sim_cand" ] || [ ! -d "$sim_cand" ] || [ ! -w "$sim_cand" ]; then continue; fi
     sim_real=$(cd "$sim_cand" 2>/dev/null && pwd -P) || continue
     case "$sim_real" in /tmp|/tmp/*|/private/tmp/*|/var/folders/*|/private/var/folders/*) continue ;; esac

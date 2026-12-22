@@ -158,7 +158,7 @@ ls -la skills/
 
 Expected structure:
 ```
-kubernetes-plugin/
+plugins/kubernetes-plugin/
 ├── .claude-plugin/
 │   └── plugin.json
 ├── skills/

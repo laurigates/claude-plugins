@@ -90,6 +90,6 @@ proposal tag) lives in [references/routing.md](references/routing.md).
 [NEW] `.claude/skills/canary-rollout/SKILL.md` - multi-step-with-judgment process named from COMMIT_INTERVALS (project-local)
 [NEW] `scripts/regen-fixtures.sh` + `just regen-fixtures` - deterministic multi-step workflow
 [REDUNDANT] `old-recipe` - Superseded by new approach
-[PROMOTE] -> rust-plugin/skills/cargo-worktree-builds (new) - shared CARGO_TARGET_DIR across worktree agents; reusable beyond this repo, no home skill -> PR
-[PROMOTE] -> git-plugin/skills/git-pr (edit) - stacked-PR --onto squash cleanup the skill is missing -> PR
+[PROMOTE] -> plugins/rust-plugin/skills/cargo-worktree-builds (new) - shared CARGO_TARGET_DIR across worktree agents; reusable beyond this repo, no home skill -> PR
+[PROMOTE] -> plugins/git-plugin/skills/git-pr (edit) - stacked-PR --onto squash cleanup the skill is missing -> PR
 ```

@@ -19,7 +19,7 @@
 # the fix, the suite's `git config user.email …` writes land in the shared config
 # and this test fails.
 #
-# Run: bash hooks-plugin/hooks/test-bash-antipatterns-git-env-isolation.sh
+# Run: bash plugins/hooks-plugin/hooks/test-bash-antipatterns-git-env-isolation.sh
 # Exit 0 = pass, Exit 1 = fail
 set -euo pipefail
 

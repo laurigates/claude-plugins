@@ -75,7 +75,7 @@ view --json` — read it from `gh api repos/O/R/pulls/N --jq .author_association
 | Actor | Mechanism | Behavior |
 |---|---|---|
 | **The human**, in the shell | `_gh_trust_gate` / `_gh_confirm_external` in the dotfiles `dot_zshrc.tmpl`, used by the `ghsq` / `ghrb` / `ghrp` pickers | External PRs are **hidden from the picker** (a stderr banner counts them; `ghsq -x` includes them, marked `⚠` white-on-red). Merging one prints author + association + which touched paths execute, is **never** swept up by `a`=all, and requires typing `merge` — not a keypress. |
-| **Claude**, in any repo | `hooks-plugin/hooks/external-pr-merge-guard.sh` (PreToolUse) | **Denies** `gh pr merge`, `gh api .../pulls/N/merge`, and MCP `merge_pull_request` for a non-self, non-bot author. Also denies when authorship can't be established. |
+| **Claude**, in any repo | `plugins/hooks-plugin/hooks/external-pr-merge-guard.sh` (PreToolUse) | **Denies** `gh pr merge`, `gh api .../pulls/N/merge`, and MCP `merge_pull_request` for a non-self, non-bot author. Also denies when authorship can't be established. |
 
 Both fail **closed**: if the author cannot be read, the merge is refused rather
 than allowed. "Cannot verify" is not "safe."
@@ -162,4 +162,4 @@ noticed at merge time. That is the failure mode both guards exist to stop.
 
 - `git-plugin:git-merge-hazards` — the *mechanics* of merging (squash-merge detection, stacked-PR auto-close, `UNSTABLE` vs `BLOCKED`). This skill is the *trust* axis: that one asks "did the merge do what I think?", this one asks "should I be merging this at all?"
 - `git-plugin:upstream-pr-contribution` — the mirror image: the gates *others* impose on PRs you send them
-- `hooks-plugin/README.md` § external-pr-merge-guard.sh — the hook's own documentation
+- `plugins/hooks-plugin/README.md` § external-pr-merge-guard.sh — the hook's own documentation

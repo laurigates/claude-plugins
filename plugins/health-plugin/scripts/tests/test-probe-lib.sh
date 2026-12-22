@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-probe-lib.sh — regression suite for health-plugin/scripts/lib/probe.py
+# test-probe-lib.sh — regression suite for plugins/health-plugin/scripts/lib/probe.py
 #
 # SEMANTIC, not syntactic: every case EXECUTES the shipped module (or a script
 # that imports it) and asserts on real behaviour. A grep for `sys.path` or for a
@@ -984,11 +984,11 @@ assert_eq "FIXTURE: the current document carries none" "$(singular_of "$AFT")" "
 # Where the genuine pre-N1 analyzer is still reachable, prove the reconstruction
 # IS that analyzer's output rather than a plausible model of it.
 GENUINE="$FIXROOT/genuine"
-CHECKOUT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
+CHECKOUT="$(cd "${SCRIPTS_DIR}/../../.." && pwd)"
 mkdir -p "$GENUINE/lib"
-if git -C "$CHECKOUT" show "origin/main:health-plugin/scripts/config-drift.py" \
+if git -C "$CHECKOUT" show "origin/main:plugins/health-plugin/scripts/config-drift.py" \
         > "$GENUINE/config-drift.py" 2>/dev/null \
-   && git -C "$CHECKOUT" show "origin/main:health-plugin/scripts/lib/probe.py" \
+   && git -C "$CHECKOUT" show "origin/main:plugins/health-plugin/scripts/lib/probe.py" \
         > "$GENUINE/lib/probe.py" 2>/dev/null \
    && grep -q 'path=r\["path"\]' "$GENUINE/config-drift.py"; then
     python3 "$GENUINE/config-drift.py" --root "$FIXROOT/proj" --no-embed --fast \
@@ -1040,9 +1040,9 @@ assert_contains "GUARD INTEGRITY: ...and the stale record resolves"       "$out"
 # form of each of these.
 # =====================================================================
 
-REPO_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
-PROTO_SRC="${REPO_ROOT}/hooks-plugin/hooks/lib/drift-protocol.sh"
-HOOK_SRC="${REPO_ROOT}/health-plugin/hooks/config-drift-probe.sh"
+REPO_ROOT="$(cd "${SCRIPTS_DIR}/../../.." && pwd)"
+PROTO_SRC="${REPO_ROOT}/plugins/hooks-plugin/hooks/lib/drift-protocol.sh"
+HOOK_SRC="${REPO_ROOT}/plugins/health-plugin/hooks/config-drift-probe.sh"
 
 if ! command -v jq >/dev/null 2>&1 || [ ! -f "$PROTO_SRC" ] || [ ! -f "$HOOK_SRC" ]; then
     echo "  note  skipping hook/gate regressions (need jq + drift-protocol.sh + the hook)"
@@ -1052,21 +1052,21 @@ else
     # shipped hook file is copied byte-for-byte -- never retyped -- so the thing
     # under test is the thing that ships.
     HK="$FIXROOT/hookfix"
-    mkdir -p "$HK/health-plugin/hooks" "$HK/health-plugin/scripts" \
+    mkdir -p "$HK/plugins/health-plugin/hooks" "$HK/plugins/health-plugin/scripts" \
              "$HK/hooks-plugin/hooks/lib" "$HK/sig" "$HK/cwd"
-    cp "$HOOK_SRC" "$HK/health-plugin/hooks/config-drift-probe.sh"
+    cp "$HOOK_SRC" "$HK/plugins/health-plugin/hooks/config-drift-probe.sh"
     cp "$PROTO_SRC" "$HK/hooks-plugin/hooks/lib/drift-protocol.sh"
     # The shipped hook runs config_compute through hooks/lib/drift-probe-cache.sh
     # (#3822). Without the helper in the fixture, the hook takes its uncached
     # fallback branch and the D-series never exercises probe_cache_run. run_hook
     # sets CLAUDE_DRIFT_PROBE_CACHE_TTL=0 so each run still computes afresh.
-    mkdir -p "$HK/health-plugin/hooks/lib"
-    cp "${REPO_ROOT}/health-plugin/hooks/lib/drift-probe-cache.sh" \
-        "$HK/health-plugin/hooks/lib/drift-probe-cache.sh"
+    mkdir -p "$HK/plugins/health-plugin/hooks/lib"
+    cp "${REPO_ROOT}/plugins/health-plugin/hooks/lib/drift-probe-cache.sh" \
+        "$HK/plugins/health-plugin/hooks/lib/drift-probe-cache.sh"
     assert_eq "hook fixture carries the shipped drift-probe-cache.sh" \
-        "$(cmp -s "${REPO_ROOT}/health-plugin/hooks/lib/drift-probe-cache.sh" \
-            "$HK/health-plugin/hooks/lib/drift-probe-cache.sh" && echo same || echo missing)" "same"
-    STUB="$HK/health-plugin/scripts/config-drift.py"
+        "$(cmp -s "${REPO_ROOT}/plugins/health-plugin/hooks/lib/drift-probe-cache.sh" \
+            "$HK/plugins/health-plugin/hooks/lib/drift-probe-cache.sh" && echo same || echo missing)" "same"
+    STUB="$HK/plugins/health-plugin/scripts/config-drift.py"
 
     # run_hook <session-tag> -> sets HOOK_RC and HOOK_FINDINGS (compact JSON
     # array, or the literal "NO-SIGNAL-FILE" when the probe wrote nothing).
@@ -1075,7 +1075,7 @@ else
         rm -rf "$HK/sig/$tag"
         printf '{"session_id":"%s","cwd":"%s"}' "$tag" "$HK/cwd" \
             | CLAUDE_DRIFT_SIGNALS_DIR="$HK/sig" CLAUDE_DRIFT_PROBE_CACHE_TTL=0 \
-              bash "$HK/health-plugin/hooks/config-drift-probe.sh" >/dev/null 2>&1
+              bash "$HK/plugins/health-plugin/hooks/config-drift-probe.sh" >/dev/null 2>&1
         HOOK_RC=$?
         if [ -f "$HK/sig/$tag/config-drift.json" ]; then
             HOOK_FINDINGS=$(jq -c '.findings' "$HK/sig/$tag/config-drift.json" 2>/dev/null || echo BAD-JSON)
@@ -1088,7 +1088,7 @@ else
     # --format=json prints unconditionally, so empty output IS the proof the
     # analyzer did not run. Pre-repair both of these fell through to a bare
     # drift_emit, whose empty findings array IS the "checked, no drift" verdict
-    # (hooks-plugin/hooks/lib/drift-protocol.sh) -- a false all-clear signed by a
+    # (plugins/hooks-plugin/hooks/lib/drift-protocol.sh) -- a false all-clear signed by a
     # dead analyzer. Reproduces a truncated / 0-byte analyzer: an interrupted
     # plugin install, a partial write.
     : > "$STUB"
@@ -1219,11 +1219,11 @@ PY
         "$HOOK_FINDINGS" '"severity":"error"'
 
     # ---------------------------------------------------------------- the gate
-    # compare-ref-output.sh resolves REPO_ROOT as SCRIPT_DIR/../../.. and reads
+    # compare-ref-output.sh resolves REPO_ROOT as SCRIPT_DIR/../../../.. and reads
     # the baseline out of git, so the fixture reproduces that layout exactly.
     # HOME is already redirected to $FIXROOT/home, so $HOME/repos/laurigates does
     # not exist and only the fixture root is compared.
-    GATE_SRC="${REPO_ROOT}/health-plugin/scripts/tests/compare-ref-output.sh"
+    GATE_SRC="${REPO_ROOT}/plugins/health-plugin/scripts/tests/compare-ref-output.sh"
     if [ ! -f "$GATE_SRC" ]; then
         echo "  note  skipping D2/D3 (compare-ref-output.sh absent)"
     else
@@ -1238,18 +1238,18 @@ PY
             local before="$1" after="$2"
             GATE_DIR=$(mktemp -d) || return 1
             [ -n "$GATE_DIR" ] && [ -d "$GATE_DIR" ] || return 1
-            mkdir -p "$GATE_DIR/health-plugin/scripts/tests"
-            cp "$GATE_SRC" "$GATE_DIR/health-plugin/scripts/tests/compare-ref-output.sh"
-            cp "$before" "$GATE_DIR/health-plugin/scripts/config-drift.py"
+            mkdir -p "$GATE_DIR/plugins/health-plugin/scripts/tests"
+            cp "$GATE_SRC" "$GATE_DIR/plugins/health-plugin/scripts/tests/compare-ref-output.sh"
+            cp "$before" "$GATE_DIR/plugins/health-plugin/scripts/config-drift.py"
             git -C "$GATE_DIR" init -q
             git -C "$GATE_DIR" -c user.email=t@t -c user.name=t add -A >/dev/null 2>&1
             git -C "$GATE_DIR" -c user.email=t@t -c user.name=t \
                 -c commit.gpgsign=false -c core.hooksPath=/dev/null \
                 commit -q -m baseline >/dev/null 2>&1
-            cp "$after" "$GATE_DIR/health-plugin/scripts/config-drift.py"
+            cp "$after" "$GATE_DIR/plugins/health-plugin/scripts/config-drift.py"
         }
         run_gate() {
-            GATE_OUT=$(bash "$GATE_DIR/health-plugin/scripts/tests/compare-ref-output.sh" HEAD 2>&1)
+            GATE_OUT=$(bash "$GATE_DIR/plugins/health-plugin/scripts/tests/compare-ref-output.sh" HEAD 2>&1)
             GATE_RC=$?
         }
 
@@ -1531,7 +1531,7 @@ echo "TEST N4: every remediation row names a skill that can SEE its finding's co
 # `/agent-patterns:meta-promote` by copying the `duplicate_rule_lexical` row.
 # meta-promote builds its inventory from `<scope>/.claude/{rules,skills,commands,
 # agents}/` and `<scope>/*/.claude/{...}/`. A repo-root CLAUDE.md is in NEITHER
-# layer, and a plugin agent at `*-plugin/agents/*.md` is not under
+# layer, and a plugin agent at `plugins/*-plugin/agents/*.md` is not under
 # `.claude/agents/` either -- so both rows named a skill that structurally cannot
 # open the file the finding is about. The rule row IS correct, which is exactly
 # why copying it read as safe.
@@ -1540,7 +1540,7 @@ echo "TEST N4: every remediation row names a skill that can SEE its finding's co
 # target is RESOLVED to a real SKILL.md on disk, and that skill's own inventory
 # text is what is asserted on. A grep for the string "meta-context-diet" would
 # pass against a row naming a skill that does not exist.
-MARKETPLACE_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
+MARKETPLACE_ROOT="$(cd "${SCRIPTS_DIR}/../../.." && pwd)"
 cat > "$FIXROOT/routing.py" <<'ROUTING'
 import re
 import sys
@@ -1552,7 +1552,7 @@ rows = dict(re.findall(r'"([a-z0-9_]+)"\s*:\s*"([^"]+)"', m.group(1))) if m else
 
 # Inventory probes, spelled once. Each is a literal a skill's own Context block
 # or discovery step uses to NAME the corpus it opens -- not a description.
-AGENT_GLOBS = ("agents/*", "agents-plugin/agents", "-plugin/agents", "*/agents/")
+AGENT_GLOBS = ("agents/*", "plugins/agents-plugin/agents", "-plugin/agents", "*/agents/")
 DOT_CLAUDE_INVENTORY = ".claude/{rules,skills,commands,agents}/"
 
 
@@ -1572,7 +1572,7 @@ def resolve(cmd):
     """
     ns, _, name = cmd.lstrip("/").partition(":")
     for candidate in (name, ns + "-" + name):
-        for skill in marketplace.glob("*-plugin/skills/" + candidate + "/SKILL.md"):
+        for skill in marketplace.glob("plugins/*-plugin/skills/" + candidate + "/SKILL.md"):
             return skill
     return None
 

@@ -32,7 +32,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# scripts/ -> prose-check/ -> skills/ -> prose-plugin/
+# scripts/ -> prose-check/ -> skills/ -> plugins/prose-plugin/
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 STYLES_DIR="$PLUGIN_ROOT/styles"
 

@@ -3,7 +3,7 @@
 # /blueprint:init Step 8a and /blueprint:generate-rules Step 5 invoke (#2331).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # SEMANTIC, not syntactic: every case EXECUTES the script against a real
 # sandbox manifest and asserts on what actually lands in the JSON. The defect

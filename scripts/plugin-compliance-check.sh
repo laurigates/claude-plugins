@@ -4,7 +4,7 @@ set -euo pipefail
 
 # Plugin compliance checker - validates plugin structure and metadata
 # Usage: ./scripts/plugin-compliance-check.sh [--license-only] [plugin1 plugin2 ...]
-# If no plugins are named, auto-detects all *-plugin directories
+# If no plugins are named, auto-detects all plugins/*-plugin directories
 #
 # --license-only (#2699): run ONLY the license/author/repository (#2772) metadata predicates over
 # each plugin.json and its marketplace.json entry, print the structured
@@ -26,15 +26,29 @@ if [ $# -eq 0 ]; then
   PLUGINS=()
   while IFS= read -r -d '' dir; do
     PLUGINS+=("$(basename "$dir")")
-  done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
+  done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
 else
-  PLUGINS=("$@")
+  # A bare name (`git-plugin`) or its repo path (`plugins/git-plugin/`).
+  PLUGINS=()
+  for arg in "$@"; do
+    arg="${arg%/}"
+    PLUGINS+=("${arg#plugins/}")
+  done
 fi
 
 if [ ${#PLUGINS[@]} -eq 0 ]; then
   echo "No plugins found"
   exit 0
 fi
+
+# plugin_dir <name> -> its directory. A value with a slash is a path already
+# (the self-tests pass fixture directories).
+plugin_dir() {
+  case "$1" in
+    */*) printf '%s\n' "$1" ;;
+    *) printf 'plugins/%s\n' "$1" ;;
+  esac
+}
 
 # Status tracking
 issues=()
@@ -171,7 +185,8 @@ emit_license_report() {
 # Check 1: plugin.json required fields
 check_plugin_json() {
   local plugin="$1"
-  local json_file="${plugin}/.claude-plugin/plugin.json"
+  local json_file
+  json_file="$(plugin_dir "$plugin")/.claude-plugin/plugin.json"
 
   if [ ! -f "$json_file" ]; then
     issues+=("❌ ${plugin}: Missing .claude-plugin/plugin.json")
@@ -226,7 +241,8 @@ check_plugin_json() {
 # Check 2: Skill frontmatter completeness
 check_skill_frontmatter() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -539,7 +555,8 @@ PY
 
 check_skill_body() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -849,7 +866,7 @@ check_skill_body() {
     # .claude/rules/task-id-stability.md). This is a cheap syntactic pin only
     # — the executable regression check that actually proves each mutating
     # call (not just some of them) uses $TASK_UUID lives in
-    # taskwarrior-plugin/scripts/tests/test-task-id-stability.sh (see
+    # plugins/taskwarrior-plugin/scripts/tests/test-task-id-stability.sh (see
     # .claude/rules/regression-testing.md's syntactic-vs-semantic gate).
     if [ "$skill_name" = "task-claim" ] || [ "$skill_name" = "task-release" ] || [ "$skill_name" = "task-done" ]; then
       if ! grep -q '\$TASK_UUID' "$skill_file"; then
@@ -863,7 +880,7 @@ check_skill_body() {
     # body must keep calling the bundled resolver (remote-name fallback +
     # NEAREST_SLUGS) and keep the zero-task lead that turns an empty result
     # into a slug question. The resolver's behaviour is pinned by
-    # taskwarrior-plugin/skills/task-status/scripts/tests/test-project-slug-check.sh.
+    # plugins/taskwarrior-plugin/skills/task-status/scripts/tests/test-project-slug-check.sh.
     if [ "$skill_name" = "task-status" ] && [ "$plugin" = "taskwarrior-plugin" ]; then
       for ts_token in 'scripts/project-slug-check.sh' 'Remote-name fallback' 'NEAREST_SLUGS' 'matched no pending tasks'; do
         if ! grep -qF "$ts_token" "$skill_file"; then
@@ -1796,7 +1813,8 @@ check_skill_body() {
         issues+=("❌ ${plugin}/${skill_name}: SKILL.md or a sidecar must not use 'direct_prompt' outside a blockquote (deprecated — see claude-code-github-workflows)")
         has_errors=true
       fi
-      local ref_file="${plugin}/skills/${skill_name}/REFERENCE.md"
+      local ref_file
+      ref_file="$(plugin_dir "$plugin")/skills/${skill_name}/REFERENCE.md"
       if [ -f "$ref_file" ] && ! grep -qF -- '--effort ${{ inputs.effort }}' "$ref_file"; then
         issues+=("❌ ${plugin}/${skill_name}: REFERENCE.md must retain '--effort \${{ inputs.effort }}' in the reusable workflow_call template")
         has_errors=true
@@ -1820,7 +1838,8 @@ check_skill_body() {
     fi
     if [ "$plugin" = "rust-plugin" ]; then
       if [ "$skill_name" = "clippy-advanced" ]; then
-        local clippy_ref="${plugin}/skills/${skill_name}/REFERENCE.md"
+        local clippy_ref
+        clippy_ref="$(plugin_dir "$plugin")/skills/${skill_name}/REFERENCE.md"
         for token in '### Pin the toolchain' 'rustup toolchain install --no-self-update' '"matchManagers": ["rust-toolchain"]' '"groupSlug": "rust-toolchain"'; do
           if ! grep -qF -- "$token" "$clippy_ref"; then
             issues+=("❌ ${plugin}/${skill_name}: REFERENCE.md must retain '${token}' (toolchain pin guidance)")
@@ -2675,7 +2694,7 @@ check_marketplace() {
   [ -z "$mp_description" ] && missing_fields+=("description")
   [ -z "$mp_version" ] && missing_fields+=("version")
 
-  local expected_source="./${plugin}"
+  local expected_source="./plugins/${plugin}"
   if [ -n "$mp_source" ] && [ "$mp_source" != "$expected_source" ]; then
     missing_fields+=("source (expected '${expected_source}', got '${mp_source}')")
   fi
@@ -2707,7 +2726,7 @@ check_release_config() {
     has_errors=true
   else
     local config_entry
-    config_entry=$(jq --arg plugin "$plugin" '.packages[$plugin]' "$config_file" 2>/dev/null)
+    config_entry=$(jq --arg plugin "plugins/$plugin" '.packages[$plugin]' "$config_file" 2>/dev/null)
     if [ "$config_entry" = "null" ] || [ -z "$config_entry" ]; then
       issues+=("❌ ${plugin}: Not in release-please-config.json packages")
       has_errors=true
@@ -2719,7 +2738,7 @@ check_release_config() {
     has_errors=true
   else
     local manifest_entry
-    manifest_entry=$(jq --arg plugin "$plugin" '.[$plugin]' "$manifest_file" 2>/dev/null)
+    manifest_entry=$(jq --arg plugin "plugins/$plugin" '.[$plugin]' "$manifest_file" 2>/dev/null)
     if [ "$manifest_entry" = "null" ] || [ -z "$manifest_entry" ]; then
       issues+=("❌ ${plugin}: Not in .release-please-manifest.json")
       has_errors=true
@@ -2738,7 +2757,8 @@ check_release_config() {
 # approval prompts. Skills with shell utility patterns should use standalone scripts.
 check_bash_patterns() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -2808,7 +2828,8 @@ check_bash_patterns() {
 # block scalars correctly.
 check_skill_descriptions() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -2894,7 +2915,8 @@ check_skill_descriptions() {
 # Regression guard: scripts/tests/test-plugin-compliance-check.sh.
 check_skill_when_to_use() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -2983,7 +3005,8 @@ SKILL_SIZE_ERROR_CHARS=26000
 SKILL_SIZE_EXCEPTION_RE='<!--[ \t]*skill-size-exception:[ \t]*([^\n]*?)[ \t]*-->'
 check_skill_size() {
   local plugin="$1"
-  local skills_dir="${plugin}/skills"
+  local skills_dir
+  skills_dir="$(plugin_dir "$plugin")/skills"
 
   if [ ! -d "$skills_dir" ]; then
     return 0
@@ -3038,8 +3061,8 @@ print(len(text), "none" if m is None else ("valid" if m.group(1).strip() else "e
 if $LICENSE_ONLY; then
   for plugin in "${PLUGINS[@]}"; do
     manifest_json='{}'
-    if [ -f "${plugin}/.claude-plugin/plugin.json" ]; then
-      manifest_json=$(jq -c . "${plugin}/.claude-plugin/plugin.json" 2>/dev/null || echo '{}')
+    if [ -f "$(plugin_dir "$plugin")/.claude-plugin/plugin.json" ]; then
+      manifest_json=$(jq -c . "$(plugin_dir "$plugin")/.claude-plugin/plugin.json" 2>/dev/null || echo '{}')
     fi
     check_license_fields "$plugin" "plugin.json" "plugin.json" "$manifest_json" || true
 
@@ -3061,7 +3084,7 @@ fi
 for i in "${!PLUGINS[@]}"; do
   plugin="${PLUGINS[$i]}"
 
-  if [ ! -d "$plugin" ]; then
+  if [ ! -d "$(plugin_dir "$plugin")" ]; then
     issues+=("❌ ${plugin}: Directory not found")
     results_json+=("❌")
     results_frontmatter+=("❌")

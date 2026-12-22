@@ -232,7 +232,7 @@ jobs:
 
 ### `.github/workflows/merge-method.yml`
 
-Recommends rebase or squash per PR (rule table: `git-plugin/skills/github-pr-title/merge-strategies.md`
+Recommends rebase or squash per PR (rule table: `plugins/git-plugin/skills/github-pr-title/merge-strategies.md`
 in claude-plugins). The check is never required. Writes made with `GITHUB_TOKEN`
 do not trigger new workflow runs, so the label the job sets cannot retrigger it.
 

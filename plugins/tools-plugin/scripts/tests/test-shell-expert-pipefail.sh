@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for tools-plugin/skills/shell-expert: `producer | grep -q`
+# Regression test for plugins/tools-plugin/skills/shell-expert: `producer | grep -q`
 # under pipefail, and the capture form the skill prescribes instead (#3590).
 #
 # The defect: a membership test written as `cmd | grep -Fxq "$x"` under

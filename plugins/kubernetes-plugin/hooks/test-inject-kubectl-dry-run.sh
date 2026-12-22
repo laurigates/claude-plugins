@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016   # single quotes are the point: each fixture is the literal command text the hook receives
 # Regression tests for inject-kubectl-dry-run.sh (#2734)
 #
-# Run: bash kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
+# Run: bash plugins/kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The pre-fix hook matched `kubectl apply|delete|patch` anywhere in the raw

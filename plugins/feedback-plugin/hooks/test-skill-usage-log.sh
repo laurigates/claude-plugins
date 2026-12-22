@@ -14,7 +14,7 @@
 # `{"skill": "...", "args": "..."}` is the observed Skill tool_input in
 # ~/.claude/projects/**/*.jsonl (170 occurrences, 108 of them with args).
 #
-# Run: bash hooks-plugin/hooks/test-skill-usage-log.sh
+# Run: bash plugins/hooks-plugin/hooks/test-skill-usage-log.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -uo pipefail
 

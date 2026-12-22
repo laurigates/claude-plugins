@@ -24,7 +24,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 fixtures="$script_dir/fixtures"
 smoke="$script_dir/live/smoke-headless.sh"
 fake="$fixtures/fake-claude.sh"
-repo_root="$(cd "$script_dir/../../.." && pwd -P)"
+repo_root="$(cd "$script_dir/../../../.." && pwd -P)"
 contract="$repo_root/scripts/check-structured-output-contract.sh"
 
 fail_count=0
@@ -67,7 +67,7 @@ bin="$sandbox/bin"
 mkdir -p "$bin"
 
 # (e) fingerprint the real skill's trigger-result copy before any smoke run.
-real_copy="$repo_root/git-plugin/skills/git-commit/eval-results/triggers.json"
+real_copy="$repo_root/plugins/git-plugin/skills/git-commit/eval-results/triggers.json"
 fingerprint() {
   if [ -e "$real_copy" ]; then
     { cksum <"$real_copy"; stat -c '%Y' "$real_copy" 2>/dev/null || stat -f '%m' "$real_copy"; } | tr '\n' ' '

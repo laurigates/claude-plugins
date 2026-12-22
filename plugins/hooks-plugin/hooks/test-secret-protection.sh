@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016,SC1003  # fixtures are the LITERAL, unexpanded command text a hook receives (incl. a trailing `\` continuation)
 # Regression tests for secret-protection.sh
 #
-# Run: bash hooks-plugin/hooks/test-secret-protection.sh
+# Run: bash plugins/hooks-plugin/hooks/test-secret-protection.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers:
@@ -894,7 +894,7 @@ rm -rf "$AWK_STUB"
 echo ""
 echo "parsed exemption: mentions in commit/PR text are allowed, real reads blocked (#2737):"
 PREFIX_SHA=716345bf213793134a30bec2ff68761946aee38d
-HOOK_REL=hooks-plugin/hooks/secret-protection.sh
+HOOK_REL=plugins/hooks-plugin/hooks/secret-protection.sh
 
 have_parser() {
     [ "${CLAUDE_HOOKS_SECRET_PROTECTION_NO_ASTGREP:-}" = 1 ] && return 1

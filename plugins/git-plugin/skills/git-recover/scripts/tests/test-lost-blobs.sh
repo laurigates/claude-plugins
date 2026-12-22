@@ -30,7 +30,7 @@ unset GIT_NAMESPACE GIT_PREFIX
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 sut="${script_dir}/../lost_blobs.py"
-contract="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 
 fail() {
     echo "FAIL: $1" >&2

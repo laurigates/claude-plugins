@@ -2,7 +2,7 @@
 # shellcheck disable=SC2015,SC2016   # file-level (must precede first command): SC2015 is the intentional `cmd && pass++ || fail` test idiom; SC2016 single-quoted `$x`/`$(...)` are deliberate literal command strings fed to the hook
 # Regression tests for bash-antipatterns.sh
 #
-# Run: bash hooks-plugin/hooks/test-bash-antipatterns.sh
+# Run: bash plugins/hooks-plugin/hooks/test-bash-antipatterns.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 
@@ -1826,7 +1826,7 @@ assert_exit_complex \
 
 assert_exit_complex \
     "GUARD INTEGRITY (negative control): sed -i on a tracked repo file still blocks (#3525)" 2 \
-    "sed -i 's/x/y/' hooks-plugin/hooks/bash-antipatterns.sh"
+    "sed -i 's/x/y/' plugins/hooks-plugin/hooks/bash-antipatterns.sh"
 
 # ── a git-ignored project tmp/ is scratch, a tracked one is not (#2837) ───────
 # Regression: the user-global rules send scratch output to the project's tmp/

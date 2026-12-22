@@ -16,7 +16,7 @@
 # dropping out of the reader prompt. Each is asserted here.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 set -u
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX

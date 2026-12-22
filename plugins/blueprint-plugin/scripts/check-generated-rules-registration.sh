@@ -40,7 +40,7 @@ USAGE
 }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-project_dir="$(cd "${script_dir}/../.." && pwd)"
+project_dir="$(cd "${script_dir}/../../.." && pwd)"
 strict=0
 
 while [ $# -gt 0 ]; do
@@ -57,7 +57,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-PLUGIN="${project_dir%/}/blueprint-plugin"
+PLUGIN="${project_dir%/}/plugins/blueprint-plugin"
 INIT="${PLUGIN}/skills/blueprint-init/SKILL.md"
 GENERATE="${PLUGIN}/skills/blueprint-generate-rules/SKILL.md"
 SYNC="${PLUGIN}/skills/blueprint-sync/SKILL.md"
@@ -106,7 +106,7 @@ if [ -f "$INIT" ]; then
     if printf '%s\n' "$init_body" | grep -qE 'register-generated-rules\.sh|generated\.rules|generatedRecord'; then
         :
     else
-        add_issue ERROR init_missing_registration "blueprint-plugin/skills/blueprint-init/SKILL.md" \
+        add_issue ERROR init_missing_registration "plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" \
             "Step 8 writes rules but nothing registers them in generated.rules — /blueprint:sync is blind to them (#2331)"
     fi
 
@@ -121,11 +121,11 @@ if [ -f "$INIT" ]; then
         hash_ok=1
     fi
     if [ "$hash_ok" -eq 0 ]; then
-        add_issue ERROR registration_omits_hash "blueprint-plugin/skills/blueprint-init/SKILL.md" \
+        add_issue ERROR registration_omits_hash "plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" \
             "registration does not produce content_hash — a record without it can never be compared (#2331)"
     fi
 else
-    add_issue ERROR init_missing_registration "blueprint-plugin/skills/blueprint-init/SKILL.md" \
+    add_issue ERROR init_missing_registration "plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" \
         "expected skill file not found"
 fi
 
@@ -152,7 +152,7 @@ while IFS= read -r f; do
     fi
 done < <(
     cd "$project_dir" 2>/dev/null &&
-    find blueprint-plugin \
+    find plugins/blueprint-plugin \
         -path '*/.claude/worktrees/*' -prune -o \
         \( -name 'SKILL.md' -o -name 'blueprint-drift-probe.sh' \) -print 2>/dev/null |
     while IFS= read -r rel; do printf '%s/%s\n' "${project_dir%/}" "$rel"; done
@@ -162,7 +162,7 @@ done < <(
 if [ -f "$SYNC" ]; then
     sync_body="$(body_of "$SYNC")"
     if ! printf '%s\n' "$sync_body" | grep -qF 'generated_rules_path'; then
-        add_issue ERROR sync_hardcodes_rules_dir "blueprint-plugin/skills/blueprint-sync/SKILL.md" \
+        add_issue ERROR sync_hardcodes_rules_dir "plugins/blueprint-plugin/skills/blueprint-sync/SKILL.md" \
             "does not resolve structure.generated_rules_path — looks in the wrong directory in any repo that configured one (#2331)"
     fi
 fi
@@ -171,11 +171,11 @@ fi
 if [ -f "$PROBE" ]; then
     probe_body="$(grep -v '^[[:space:]]*#' "$PROBE" 2>/dev/null)"
     if printf '%s\n' "$probe_body" | grep -qE '\.generated\.rules[^)]*\)\[\]'; then
-        add_issue ERROR drift_probe_array_form "blueprint-plugin/hooks/blueprint-drift-probe.sh" \
+        add_issue ERROR drift_probe_array_form "plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" \
             "iterates generated.rules as an array — the schema defines an object map, so this matches nothing (#2331)"
     fi
     if ! printf '%s\n' "$probe_body" | grep -qF 'to_entries'; then
-        add_issue ERROR drift_probe_array_form "blueprint-plugin/hooks/blueprint-drift-probe.sh" \
+        add_issue ERROR drift_probe_array_form "plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" \
             "does not iterate generated.rules with to_entries[] (#2331)"
     fi
 fi

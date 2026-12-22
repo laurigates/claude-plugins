@@ -11,7 +11,7 @@ the runner's `--only` flags. It over-selects on purpose: a test is picked when
              after comments are stripped; a `$DIR/test_*.py` glob and a
              Python pathlib join (`REPO_ROOT / "x" / "y"`) count as names;
   corpus     it, or a root scripts/ guard it names directly, scans the repo (globs
-             over `*-plugin`, `find .`, `git ls-files`, the runner's own
+             over `plugins/*-plugin`, `find .`, `git ls-files`, the runner's own
              `--list`) and the diff touches any plugin;
   self       it is itself in the diff.
 
@@ -52,7 +52,7 @@ FORCE_ALL = {
 }
 CODE_EXT = (".sh", ".bash", ".zsh", ".py")
 CORPUS_RE = re.compile(
-    r"\*-plugin|\*/skills|\*/hooks|for [A-Za-z_]+ in \*/|glob\(['\"]\*"
+    r"\*-plugin|\*/skills|\*/hooks|for [A-Za-z_]+ in \*/|glob\(['\"](?:plugins/)?\*"
     r"|find \. "
     r"|run-skill-script-tests\.sh[^\n]*--list|git ls-files"
 )
@@ -115,6 +115,12 @@ class Index:
         self._refs: dict[str, set[str]] = {}
         self._text: dict[str, str] = {}
 
+    def is_prefix(self, p: str) -> bool:
+        """A bare top-level directory, or a bare plugin directory."""
+        return p in self.dirs and (
+            "/" not in p or (p.startswith("plugins/") and p.count("/") == 1)
+        )
+
     def exists(self, p: str) -> bool:
         return p in self.files or p in self.dirs
 
@@ -162,7 +168,7 @@ class Index:
                 continue
             p = resolve(base, attrs, joins)
             # A bare top-level directory is a prefix, as in refs().
-            if p and "/" in p and self.exists(p):
+            if p and not self.is_prefix(p) and self.exists(p):
                 out.add(p)
         return out
 
@@ -182,10 +188,11 @@ class Index:
         body = self.text(f)
         for m in self.path_re.findall(body):
             p = os.path.normpath(m.rstrip("/."))
-            # A bare top-level directory (`docs`, `scripts`) is a prefix for
+            # A bare top-level or plugin directory (`docs`, `scripts`,
+            # `plugins/git-plugin`) is a prefix for
             # building paths, not a dependency; taken literally it would tie
             # every test that names it to every file under it.
-            if p and p != "." and "/" not in p and p in self.dirs:
+            if self.is_prefix(p):
                 continue
             if p and p != "." and self.exists(p):
                 out.add(p)
@@ -195,7 +202,7 @@ class Index:
             d = "" if start == "." else start
             while True:
                 p = os.path.normpath(os.path.join(d, tail))
-                if p in (".", "..") or ("/" not in p and p in self.dirs):
+                if p in (".", "..") or self.is_prefix(p):
                     break  # a bare top-level directory: a prefix, as above
                 hits = self.glob(p)
                 if hits:
@@ -225,9 +232,10 @@ class Index:
 
 
 def plugin_of(path: str) -> str | None:
-    top = path.split("/")[0]
-    # `.claude-plugin/` (the marketplace dir) ends in -plugin but is not one.
-    return top if top.endswith("-plugin") and not top.startswith(".") else None
+    parts = path.split("/")
+    if len(parts) < 3 or parts[0] != "plugins" or not parts[1].endswith("-plugin"):
+        return None
+    return parts[1]
 
 
 def covers(ref: str, path: str) -> bool:

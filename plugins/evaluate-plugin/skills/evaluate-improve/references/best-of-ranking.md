@@ -9,7 +9,7 @@ Instead of drafting the approved edits once, generate N alternative drafts and
 let evaluation pick the winner.
 
 1. **Generate candidates.** Write N complete candidate revisions of the
-   SKILL.md to `<plugin>/skills/<skill>/eval-results/candidates/candidate-<i>.md`
+   SKILL.md to `plugins/<plugin>/skills/<skill>/eval-results/candidates/candidate-<i>.md`
    (the `eval-results/` tree is gitignored). Each candidate implements the
    approved suggestions with a genuinely different strategy — different
    instruction placement, phrasing, or example choice — not paraphrases of one
@@ -21,7 +21,7 @@ let evaluation pick the winner.
      content as the skill context and executes the eval prompt (mirrors
      `/evaluate:skill` Step 4; use `prepare_run.sh` for the run directories).
    - Grade each transcript with
-     `python3 evaluate-plugin/scripts/grade_deterministic.py` — typed checks
+     `python3 plugins/evaluate-plugin/scripts/grade_deterministic.py` — typed checks
      grade for zero judge tokens; defer fuzzy assertions to the `eval-grader`
      agent.
    - Rank candidates by **source-failure delta first** (how many of the Step 1
@@ -52,7 +52,7 @@ is the fallback.
 
 After applying changes, update (or create) the history file at:
 ```
-<plugin-name>/skills/<skill-name>/eval-results/history.json
+plugins/<plugin-name>/skills/<skill-name>/eval-results/history.json
 ```
 
 Add a new iteration entry recording:

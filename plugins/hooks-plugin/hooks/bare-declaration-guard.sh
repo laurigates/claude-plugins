@@ -16,7 +16,7 @@
 # with an exported canary variable: `typeset`, `declare` and `export` print it
 # in both shells, `local` prints it in zsh (bash's bare `local` prints
 # nothing). A .sh file can be sourced by zsh, so `local` is checked in every
-# shell file. hooks-plugin/hooks/test-bare-declaration-guard.sh runs each
+# shell file. plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh runs each
 # fixture in the real shells, so the pattern below cannot drift from them.
 #
 # What is checked: the text an Edit or Write ADDS (new_string, or content). A

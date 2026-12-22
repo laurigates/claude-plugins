@@ -7,25 +7,25 @@
 #
 # Files in the CONSUMER project that the skill tells the reader to write or
 # that a generated repo contains:
-component-patterns-plugin/skills/components-version-badge/SKILL.md	scripts/parse-changelog.mjs
-configure-plugin/skills/configure-cache-busting/REFERENCE.md	scripts/verify-cache-busting.mjs
-configure-plugin/skills/configure-security/REFERENCE.md	scripts/audit-dependencies.sh
-foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	templates/app.hbs
-foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	templates/app.hbs
-foundryvtt-plugin/skills/foundryvtt-module-scaffold/references/generated-repo.md	templates/app.hbs
-hooks-plugin/skills/hooks-permission-request-hook/SKILL.md	scripts/permission-request.sh
-hooks-plugin/skills/hooks-permission-request-hook/SKILL.md	scripts/test-permission-hook.sh
-hooks-plugin/skills/hooks-session-start-hook/SKILL.md	scripts/claude-session-start.sh
+plugins/component-patterns-plugin/skills/components-version-badge/SKILL.md	scripts/parse-changelog.mjs
+plugins/configure-plugin/skills/configure-cache-busting/REFERENCE.md	scripts/verify-cache-busting.mjs
+plugins/configure-plugin/skills/configure-security/REFERENCE.md	scripts/audit-dependencies.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	templates/app.hbs
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	templates/app.hbs
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/references/generated-repo.md	templates/app.hbs
+plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md	scripts/permission-request.sh
+plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md	scripts/test-permission-hook.sh
+plugins/hooks-plugin/skills/hooks-session-start-hook/SKILL.md	scripts/claude-session-start.sh
 #
 # Illustrative paths (an example layout, a glob demo, a hypothetical claim):
-agent-patterns-plugin/skills/verify-before-plan/SKILL.md	agents/git-repo-agent/SKILL.md
-documentation-plugin/skills/docs-sync/SKILL.md	skills/git-commit/SKILL.md
-documentation-plugin/skills/docs-sync/SKILL.md	skills/handoffs/SKILL.md
-tools-plugin/skills/rg-code-search/SKILL.md	skills/name/SKILL.md
+plugins/agent-patterns-plugin/skills/verify-before-plan/SKILL.md	agents/git-repo-agent/SKILL.md
+plugins/documentation-plugin/skills/docs-sync/SKILL.md	skills/git-commit/SKILL.md
+plugins/documentation-plugin/skills/docs-sync/SKILL.md	skills/handoffs/SKILL.md
+plugins/tools-plugin/skills/rg-code-search/SKILL.md	skills/name/SKILL.md
 #
 # Scripts from the external ComfyUI toolkit these skills were ported from. The
 # plugin does not ship them, so a plugin user cannot run them -- the same class
 # as the `scripts/rename_outputs.py` mention #2942 removed. Needs a maintainer
 # decision (port the scripts or reword the skills); listed so the guard lands.
-comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_check.py
-comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_probe.py
+plugins/comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_check.py
+plugins/comfyui-plugin/skills/comfy-corpus-validation/SKILL.md	scripts/corpus_probe.py

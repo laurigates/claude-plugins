@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for branch-protection.sh
 #
-# Run: bash hooks-plugin/hooks/test-branch-protection.sh
+# Run: bash plugins/hooks-plugin/hooks/test-branch-protection.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers:

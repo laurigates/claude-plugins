@@ -7,7 +7,7 @@
 # "arguably" as padding does not.
 extends: existence
 message: "Hedge '%s' — keep it only if it carries real uncertainty."
-link: https://github.com/laurigates/claude-plugins/blob/main/prose-plugin/skills/prose-distill/SKILL.md
+link: https://github.com/laurigates/claude-plugins/blob/main/plugins/prose-plugin/skills/prose-distill/SKILL.md
 level: suggestion
 scope: sentence
 ignorecase: true

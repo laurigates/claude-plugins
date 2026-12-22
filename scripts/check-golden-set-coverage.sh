@@ -2,7 +2,7 @@
 # Assert the golden-set sweep cannot report green on a fraction of its canaries
 # without saying so.
 #
-# The defect: `evaluate-plugin/golden-set.json` lists 16 canaries and exactly ONE
+# The defect: `plugins/evaluate-plugin/golden-set.json` lists 16 canaries and exactly ONE
 # carries an evals.json (measured 2026-09-03). The sweep gate is
 # `eval_ready_count != '0'`, and the hard-fail fires only on ZERO enumerated
 # canaries -- so a 6% sweep ran, passed, and filed an issue. The ratio existed
@@ -43,7 +43,7 @@ done
 cd "$ROOT_DIR" || exit 2
 
 WF=".github/workflows/golden-set-evaluation.yml"
-GS="evaluate-plugin/golden-set.json"
+GS="plugins/evaluate-plugin/golden-set.json"
 
 issue_count=0
 findings=""
@@ -66,7 +66,7 @@ if [ "$gs_present" = true ]; then
   while IFS= read -r ref; do
     [ -n "$ref" ] || continue
     total=$((total + 1))
-    [ -f "${ref%%/*}/skills/${ref##*/}/evals.json" ] && ready=$((ready + 1))
+    [ -f "plugins/${ref%%/*}/skills/${ref##*/}/evals.json" ] && ready=$((ready + 1))
   done < <(jq -r '.canaries[].skill' "$GS" 2>/dev/null || true)
 
   [ "$floor" = "absent" ] && note "floor_not_declared" \

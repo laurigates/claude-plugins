@@ -87,7 +87,7 @@ inline_codes=$(grep -oE 'FR-?[0-9]+(\.[0-9]+)*' "$FILE_PATH" 2>/dev/null | sort 
 all_codes=$(printf '%s\n%s\n' "$frontmatter_codes" "$inline_codes" | grep -E '^FR-?[0-9]' | sort -u || true)
 [ -n "$all_codes" ] || exit 0
 
-# Shared jq definitions, mirroring blueprint-plugin/scripts/blueprint-tracker-check.sh
+# Shared jq definitions, mirroring plugins/blueprint-plugin/scripts/blueprint-tracker-check.sh
 # so the hook and the integrity check agree on what a feature is:
 #   norm - canonical FR key (`FR-001` -> `FR1`, `FR-1.2` -> `FR1.2`), the
 #          checker's norm_fr; empty for a non-FR token.

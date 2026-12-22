@@ -168,7 +168,7 @@ This skill works alongside:
 
 ## Skill Configuration
 
-Ships in `git-plugin` as `git-plugin/skills/release-please-protection/`:
+Ships in `git-plugin` as `plugins/git-plugin/skills/release-please-protection/`:
 
 - `SKILL.md` - This file (skill definition)
 - [`patterns.md`](patterns.md) - Protected file pattern reference

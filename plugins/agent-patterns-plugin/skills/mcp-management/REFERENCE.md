@@ -262,7 +262,7 @@ git source. Once the server is on PyPI, register it as `uvx <pkg>` (or
 cached-head-went-stale failure at all. Prefer the `git+` form only as an interim
 before the first publish. PAL now ships on PyPI, and the repo baseline policy
 registers it as `uvx palaver-mcp-server@latest`
-([`configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/configure-plugin/policy/repo-baseline.json),
+([`plugins/configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/plugins/configure-plugin/policy/repo-baseline.json),
 `mcpServers`).
 
 ## Configuration patterns
@@ -274,7 +274,7 @@ or track for team configs.
 
 The baseline server set, and the exact form of each entry, lives in the
 `mcpServers` key of the repo baseline policy,
-[`configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/configure-plugin/policy/repo-baseline.json).
+[`plugins/configure-plugin/policy/repo-baseline.json`](https://github.com/laurigates/claude-plugins/blob/main/plugins/configure-plugin/policy/repo-baseline.json).
 `configure-plugin:configure-mcp` writes those entries into a project's
 `.mcp.json`; copy from the policy rather than from an example here.
 

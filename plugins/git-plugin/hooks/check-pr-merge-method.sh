@@ -41,7 +41,7 @@ if ! grep -q 'gh' <<<"$COMMAND" || ! grep -q 'merge' <<<"$COMMAND"; then exit 0;
 SEP=$'\001'
 HITS=()  # one SOH-terminated argument list per `gh pr merge`, -R first when given
 PC_LIB_MISSING=0
-# shellcheck source=git-plugin/hooks/lib/parsed-commands.sh
+# shellcheck source=plugins/git-plugin/hooks/lib/parsed-commands.sh
 . "$(dirname "$0")/lib/parsed-commands.sh" 2>/dev/null || PC_LIB_MISSING=1
 if [ "$PC_LIB_MISSING" = 0 ] && pc_scan "$COMMAND"; then
     pc_find_gh_pr_merge || exit 0
@@ -130,6 +130,6 @@ Run instead:
   $fixed
 $note
 $escape
-Rule table: git-plugin/skills/github-pr-title/merge-strategies.md"
+Rule table: plugins/git-plugin/skills/github-pr-title/merge-strategies.md"
 done
 exit 0

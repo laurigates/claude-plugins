@@ -97,7 +97,7 @@ winner. The ranking is recorded in `history.json`.
 ## Data Layout
 
 ```
-<plugin-name>/skills/<skill-name>/
+plugins/<plugin-name>/skills/<skill-name>/
 ├── SKILL.md
 ├── evals.json              # Committed: test case definitions
 └── eval-results/           # Gitignored: aggregated outputs
@@ -157,7 +157,7 @@ Runs on `SessionStart`.
 
 ## Registered workflow
 
-`plugin.json` registers the bundled `evaluate-skill` harness through its `workflows` field, so it resolves as `evaluate-plugin:evaluate-skill`; `evaluate-plugin-batch` calls it by that name. See [`docs/dynamic-workflow-registration.md`](../docs/dynamic-workflow-registration.md).
+`plugin.json` registers the bundled `evaluate-skill` harness through its `workflows` field, so it resolves as `evaluate-plugin:evaluate-skill`; `evaluate-plugin-batch` calls it by that name. See [`docs/dynamic-workflow-registration.md`](../../docs/dynamic-workflow-registration.md).
 
 ## Context Engineering
 
@@ -171,7 +171,7 @@ It runs the same two-channel design as the marketplace benchmark — a free
 deterministic scan (Channel M) and an anchored blind rubric (Channel J) — which
 are reported separately and never blended. The frozen rubric and the 2026-07
 findings live in
-[`docs/benchmarks/2026-07-context-engineering/`](../docs/benchmarks/2026-07-context-engineering/).
+[`docs/benchmarks/2026-07-context-engineering/`](../../docs/benchmarks/2026-07-context-engineering/).
 
 ## Cross-Model Evaluation
 
@@ -179,11 +179,11 @@ Measuring skill effectiveness reproducibly across opus / sonnet / haiku — to
 catch when a skill needs adjusting after a new model ships — is designed in
 [`docs/cross-model-evaluation.md`](docs/cross-model-evaluation.md) and driven by
 **`/evaluate:matrix`** (the executability gate). The token-frugal grader and
-report format run against `git-plugin/skills/git-commit/evals.json` today.
+report format run against `plugins/git-plugin/skills/git-commit/evals.json` today.
 
 Live smoke for the headless harness (real `claude -p` calls on haiku, asserted
 ≤ $1.50; never run by CI because it lacks the `test-` prefix):
-`EVAL_LIVE=1 bash evaluate-plugin/scripts/tests/live/smoke-headless.sh`. It asserts
+`EVAL_LIVE=1 bash plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh`. It asserts
 the plumbing. Routing is reported as `STATUS=WARN` (`WITH_SKILL_ROUTED=false`,
 trigger thresholds missed), not as a failure; haiku at n=1 did not route to
 `git-commit` on 2026-10-05.
@@ -191,7 +191,7 @@ trigger thresholds missed), not as a failure; haiku at n=1 did not route to
 To compare **models** rather than skills (which model to delegate a piece of
 work to, at what cost), use `scripts/model-compare/`. The 2026-10 run on Haiku,
 Sonnet and Opus 5.5 is written up in
-[`docs/benchmarks/2026-10-model-comparison/`](../docs/benchmarks/2026-10-model-comparison/).
+[`docs/benchmarks/2026-10-model-comparison/`](../../docs/benchmarks/2026-10-model-comparison/).
 
 The two weak-model gates are complementary: `/evaluate:legibility` reads a
 SKILL.md cold (comprehension), while `/evaluate:matrix` runs it on a weak model

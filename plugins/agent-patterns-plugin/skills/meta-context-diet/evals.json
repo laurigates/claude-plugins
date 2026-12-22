@@ -1,6 +1,6 @@
 {
   "skill_name": "meta-context-diet",
-  "skill_path": "agent-patterns-plugin/skills/meta-context-diet/SKILL.md",
+  "skill_path": "plugins/agent-patterns-plugin/skills/meta-context-diet/SKILL.md",
   "evals": [
     {
       "id": "mcd-001",

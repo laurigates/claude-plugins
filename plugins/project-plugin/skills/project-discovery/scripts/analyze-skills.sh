@@ -67,7 +67,7 @@ else
   # unpruned walk enumerates the skill tree N+1 times (slow + inflated counts).
   # Mirrors the #1492 fix in scripts/check-version-pin-coverage.sh (issue #1548).
   skill_dirs=$(find "$REPO_ROOT" -path '*/.claude/worktrees/*' -prune -o \
-    \( -path "*-plugin/skills/*/SKILL.md" -o -path "*-plugin/skills/*/skill.md" \) -print 2>/dev/null | sort)
+    \( -path "*/*-plugin/skills/*/SKILL.md" -o -path "*/*-plugin/skills/*/skill.md" \) -print 2>/dev/null | sort)
 fi
 
 # --- per-skill metric + funnel-signal computation -----------------------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for testing-plugin/skills/test-pyramid-audit/scripts/tier_census.py
+# Regression test for plugins/testing-plugin/skills/test-pyramid-audit/scripts/tier_census.py
 #
 # Pins:
 #   A. classification by path segment, filename and import (e2e, contract,
@@ -13,12 +13,12 @@
 #   F. a Rust tests/ helper with no #[test] is not counted as a test file
 #   G. an unknown flag or a second path is a usage error, exit 2
 #
-# Run: bash testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh
+# Run: bash plugins/testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 census="$here/../tier_census.py"
-repo_root="$(cd "$here/../../../../.." && pwd)"
+repo_root="$(cd "$here/../../../../../.." && pwd)"
 contract="$repo_root/scripts/check-structured-output-contract.sh"
 
 PASS=0

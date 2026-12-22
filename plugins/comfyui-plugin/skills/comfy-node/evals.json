@@ -1,6 +1,6 @@
 {
   "skill_name": "comfy-node",
-  "skill_path": "comfyui-plugin/skills/comfy-node/SKILL.md",
+  "skill_path": "plugins/comfyui-plugin/skills/comfy-node/SKILL.md",
   "evals": [
     {
       "id": "cn-001",

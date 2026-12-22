@@ -26,7 +26,7 @@ Closed after the Layer-2 documentation audit (#2841, finding D-7). What landed a
 | Phase | Outcome |
 |-------|---------|
 | 1. Remove redundant orchestration | **Landed.** The orchestration skills and `orchestrator-enforcement.sh` are gone; `agent-patterns-plugin:agent-teams` documents the native feature |
-| 2. Convert agent definitions | **Landed in part.** `agents-plugin/README.md` records teammate-vs-subagent fit per agent. The per-agent haiku/sonnet model column in the Phase 2 table was **not** adopted: the ten agents it lists all run on `opus` (`.claude/rules/agent-development.md` § Model Selection for Agents), so that table is superseded |
+| 2. Convert agent definitions | **Landed in part.** `plugins/agents-plugin/README.md` records teammate-vs-subagent fit per agent. The per-agent haiku/sonnet model column in the Phase 2 table was **not** adopted: the ten agents it lists all run on `opus` (`.claude/rules/agent-development.md` § Model Selection for Agents), so that table is superseded |
 | 3. Remove `/handoffs` | **Landed.** The `handoffs` skill is gone from `tools-plugin` |
 | 4. Optional team patterns | **Landed for 4 of 6 skills** (`code-review`, `test-full`, `project-continue`, `docs-generate`). `configure-all` got a bundled workflow harness instead of a teammate split; `blueprint-prp-execute` got neither |
 | 5. Extend analytics | **Dropped.** `command-analytics-plugin` was removed, so there is no `track-usage.sh` to extend |
@@ -145,7 +145,7 @@ Convert the 10 agent definitions to teammate-compatible templates:
 
 | Component | Action | Rationale |
 |-----------|--------|-----------|
-| `tools-plugin/skills/handoffs/SKILL.md` | **Remove** | @AGENT-HANDOFF-MARKER convention replaced by native messaging |
+| `plugins/tools-plugin/skills/handoffs/SKILL.md` | **Remove** | @AGENT-HANDOFF-MARKER convention replaced by native messaging |
 
 Update `tools-plugin/plugin.json` and marketplace entry.
 

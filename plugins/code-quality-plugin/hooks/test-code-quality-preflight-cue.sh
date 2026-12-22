@@ -2,7 +2,7 @@
 # shellcheck disable=SC2317,SC2329   # file-level: cq_invoke/cq_invoke_sid helpers are defined for reuse but not all called;
 # cq_n_cleanup is invoked indirectly via `trap ... EXIT`. SC2329 is the newer shellcheck code for the same finding SC2317 covered.
 # Regression tests for code-quality-preflight-cue.sh
-# Run: bash code-quality-plugin/hooks/test-code-quality-preflight-cue.sh
+# Run: bash plugins/code-quality-plugin/hooks/test-code-quality-preflight-cue.sh
 set -uo pipefail
 
 CQ_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

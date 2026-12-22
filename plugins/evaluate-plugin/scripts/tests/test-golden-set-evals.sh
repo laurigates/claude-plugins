@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for evaluate-plugin/scripts/check_golden_set_evals.py (#2144).
+# Regression test for plugins/evaluate-plugin/scripts/check_golden_set_evals.py (#2144).
 #
 # The golden set's evalCoverageFloor counts that an evals.json EXISTS. This test
 # pins the two things existence cannot: that every eval-ready canary's suite is
@@ -16,8 +16,8 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/../../.." && pwd)"
-CHECK="$repo_root/evaluate-plugin/scripts/check_golden_set_evals.py"
+repo_root="$(cd "$script_dir/../../../.." && pwd)"
+CHECK="$repo_root/plugins/evaluate-plugin/scripts/check_golden_set_evals.py"
 
 pass=0; fail=0
 assert() { if [ "$2" = "true" ]; then pass=$((pass+1)); else echo "FAIL: $1" >&2; fail=$((fail+1)); fi; }
@@ -62,20 +62,20 @@ src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 def cp(rel):
     (dst / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src / rel, dst / rel)
-cp("evaluate-plugin/golden-set.json")
+cp("plugins/evaluate-plugin/golden-set.json")
 # Every probe output / trace fixture the probes file may reference.
-fixtures = "evaluate-plugin/scripts/tests/fixtures"
+fixtures = "plugins/evaluate-plugin/scripts/tests/fixtures"
 for f in sorted((src / fixtures).iterdir()):
     if f.is_file():
         cp(f"{fixtures}/{f.name}")
-for c in json.loads((src / "evaluate-plugin/golden-set.json").read_text())["canaries"]:
+for c in json.loads((src / "plugins/evaluate-plugin/golden-set.json").read_text())["canaries"]:
     plugin, skill = c["skill"].split("/", 1)
-    base = f"{plugin}/skills/{skill}"
+    base = f"plugins/{plugin}/skills/{skill}"
     if (src / base / "evals.json").is_file():
         cp(f"{base}/evals.json")
         cp(f"{base}/SKILL.md")
         # The triggers block is validated against the owning plugin's name.
-        cp(f"{plugin}/.claude-plugin/plugin.json")
+        cp(f"plugins/{plugin}/.claude-plugin/plugin.json")
 PY
 }
 
@@ -91,9 +91,9 @@ PY
 }
 
 run() { python3 "$CHECK" --project-dir "$fx/$1" 2>&1; }
-RG=tools-plugin/skills/rg-code-search/evals.json
-GC=git-plugin/skills/git-commit/evals.json
-PROBES=evaluate-plugin/scripts/tests/fixtures/golden-set-probes.json
+RG=plugins/tools-plugin/skills/rg-code-search/evals.json
+GC=plugins/git-plugin/skills/git-commit/evals.json
+PROBES=plugins/evaluate-plugin/scripts/tests/fixtures/golden-set-probes.json
 
 echo "=== B0: the unmutated copy passes ==="
 stage b0; out="$(run b0)"; rc=$?
@@ -176,7 +176,7 @@ assert "J2 names fail_probe_passed" "$(has "$out" 'fail_probe_passed')"
 
 echo "=== K: nothing eval-ready is an error, not a clean pass ==="
 stage k
-edit k evaluate-plugin/golden-set.json 'd["canaries"]=[{"skill":"nope-plugin/nope","pattern":"x"}]; d["evalCoverageFloor"]=0'
+edit k plugins/evaluate-plugin/golden-set.json 'd["canaries"]=[{"skill":"nope-plugin/nope","pattern":"x"}]; d["evalCoverageFloor"]=0'
 out="$(run k)"; rc=$?
 assert "K exits 1" "$([ $rc -eq 1 ] && echo true || echo false)"
 assert "K names nothing_scanned" "$(has "$out" 'nothing_scanned')"
@@ -255,7 +255,7 @@ stage u
 edit u "$PROBES" 'd["probes"]=[x for x in d["probes"] if not (x["case"]=="gc-006" and x.get("fails_on")=="absent_regex")]'
 out="$(run u)"; rc=$?
 assert "U exits 1" "$([ $rc -eq 1 ] && echo true || echo false)"
-assert "U names abstention_unprobed for git-commit" "$(has "$out" 'TYPE=abstention_unprobed FILE=git-plugin/skills/git-commit/evals.json')"
+assert "U names abstention_unprobed for git-commit" "$(has "$out" 'TYPE=abstention_unprobed FILE=plugins/git-plugin/skills/git-commit/evals.json')"
 
 echo "=== V: a fixture with a single quote breaks --fixture '<JSON>' ==="
 # Regression: gc-007's setup used printf '...'; filled into the documented

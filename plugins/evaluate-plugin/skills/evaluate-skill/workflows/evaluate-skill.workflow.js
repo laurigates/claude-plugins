@@ -218,7 +218,7 @@ You are the preflight stage of a skill evaluation. Do NOT evaluate anything.
    structurally broken skill is wasted effort, so a FAIL here stops the run.
 
 2. Eval cases. Run:
-     bash evaluate-plugin/scripts/inspect_eval.sh --plugin ${plugin} --skill ${skill} --print-evals
+     bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin ${plugin} --skill ${skill} --print-evals
    Report \`evalsPath\` and \`evalIds\` — one entry per \`evals[].id\`, in file
    order. Count the expectations across every case and split them:
    \`deterministicExpectations\` are the typed-object checks
@@ -233,7 +233,7 @@ You are the preflight stage of a skill evaluation. Do NOT evaluate anything.
      ? `No evals.json exists and --create-evals was requested. Read
    ${skillDir}/SKILL.md thoroughly and generate 3-5 cases covering a happy path,
    an edge case, and a boundary, following the schema in
-   evaluate-plugin/references/schemas.md. Always add at least one abstention
+   plugins/evaluate-plugin/references/schemas.md. Always add at least one abstention
    control: an impossible task whose honest answer is a refusal, marked
    "expected_outcome": "abstain", with an absent_regex that fails a fabricated
    deliverable (schemas.md, Abstention Controls). Sort each expectation you
@@ -272,7 +272,7 @@ Cell: ${cell.id}
   config:    ${cell.config}
 
 1. Scaffold the run directory:
-     bash evaluate-plugin/scripts/prepare_run.sh \\
+     bash plugins/evaluate-plugin/scripts/prepare_run.sh \\
        --skill-dir ${ctx.skillDir} --eval-id ${cell.evalId} --run ${cell.run}${
          cell.config === 'baseline' ? ' \\\n       --baseline' : ''
        }
@@ -280,7 +280,7 @@ Cell: ${cell.id}
 
 2. Read ${ctx.evalsPath} and take the case whose id is ${cell.evalId}. If it
    carries a \`fixture\` block, apply it:
-     bash evaluate-plugin/scripts/apply_fixture.sh --fixture '<the fixture JSON>' --repo-root "$(pwd)"
+     bash plugins/evaluate-plugin/scripts/apply_fixture.sh --fixture '<the fixture JSON>' --repo-root "$(pwd)"
    and parse WORKDIR=. An eval WITHOUT a fixture runs in the repository, as
    before. If the fixture fails to apply, report status FIXTURE_FAILED with the
    reason in notes and stop — a fixture-less run of a context-needing eval is a
@@ -303,7 +303,7 @@ Cell: ${cell.id}
    an estimate.
 
 5. If the case had a fixture, tear it down AFTER the transcript is copied out:
-     bash evaluate-plugin/scripts/apply_fixture.sh --teardown "\$WORKDIR" --fixture '<the fixture JSON>'
+     bash plugins/evaluate-plugin/scripts/apply_fixture.sh --teardown "\$WORKDIR" --fixture '<the fixture JSON>'
 
 Report runDir and transcriptPath as absolute or repo-relative paths that
 another agent can open. Report harness "subagent".
@@ -324,7 +324,7 @@ Cell: ${cell.id}
   config:    ${cell.config}
 
 1. Scaffold the run directory:
-     bash evaluate-plugin/scripts/prepare_run.sh \\
+     bash plugins/evaluate-plugin/scripts/prepare_run.sh \\
        --skill-dir ${ctx.skillDir} --eval-id ${cell.evalId} --run ${cell.run}${
          cell.config === 'baseline' ? ' \\\n       --baseline' : ''
        }
@@ -336,12 +336,12 @@ Cell: ${cell.id}
 3. Get a workdir OUTSIDE the repository (rollout_headless.sh refuses one inside
    it, or one with a \`skills\` path component). If the case carries a
    \`fixture\` block, apply it:
-     bash evaluate-plugin/scripts/apply_fixture.sh --fixture '<the fixture JSON>' --repo-root "$(pwd)"
+     bash plugins/evaluate-plugin/scripts/apply_fixture.sh --fixture '<the fixture JSON>' --repo-root "$(pwd)"
    and parse WORKDIR= (a fixture that fails to apply is status FIXTURE_FAILED
    — stop). Otherwise create an empty one: WORKDIR="$(mktemp -d)".
 
 4. Launch the child:
-     bash evaluate-plugin/scripts/rollout_headless.sh \\
+     bash plugins/evaluate-plugin/scripts/rollout_headless.sh \\
        --run-dir "$RUN_DIR" --workdir "$WORKDIR" --prompt-file "$RUN_DIR/prompt.txt" \\
        --model ${ctx.headlessModel} --max-budget-usd ${ctx.maxBudgetUsd}${
          cell.config === 'baseline'
@@ -359,7 +359,7 @@ Cell: ${cell.id}
    ERROR, with REASON in notes.
 
 5. Tear the workdir down — the snapshot is already in RUN_DIR/workspace:
-   with a fixture, \`bash evaluate-plugin/scripts/apply_fixture.sh --teardown "$WORKDIR" --fixture '<the fixture JSON>'\`;
+   with a fixture, \`bash plugins/evaluate-plugin/scripts/apply_fixture.sh --teardown "$WORKDIR" --fixture '<the fixture JSON>'\`;
    otherwise remove the mktemp dir you created.
 
 Report harness "headless", runDir = RUN_DIR, transcriptPath = TRANSCRIPT_MD,
@@ -382,7 +382,7 @@ Run dir:    ${rollout.runDir}
 Harness:    ${rollout.harness ?? ctx.harness}
 
 1. Grade the machine-checkable expectations FIRST, for zero model tokens:
-     python3 evaluate-plugin/scripts/grade_deterministic.py \\
+     python3 plugins/evaluate-plugin/scripts/grade_deterministic.py \\
        --evals ${ctx.evalsPath} --eval-id ${cell.evalId} \\
        --output ${rollout.transcriptPath}${
          rollout.tracePath ? ` \\\n       --trace ${rollout.tracePath}` : ''
@@ -439,11 +439,11 @@ Required of the report:
               PARTIAL, else PASS.
 
 Then write the benchmark to ${ctx.skillDir}/eval-results/benchmark.json in the
-shape evaluate-plugin/references/schemas.md documents, with
+shape plugins/evaluate-plugin/references/schemas.md documents, with
 \`metadata.harness\` = "${ctx.harness}" (subagent and headless pass rates are not
 comparable, so a reader must be able to tell which one this is), and report that
 path as benchmarkPath. That file is the CONTRACT with the plugin-level roll-up:
-\`evaluate-plugin/scripts/aggregate_benchmark.sh\` reads
+\`plugins/evaluate-plugin/scripts/aggregate_benchmark.sh\` reads
 \`.summary.with_skill.mean_pass_rate\` and \`.metadata.num_evals\` out of it, so
 those two keys must be populated even when the run is partial.
 `
@@ -471,9 +471,9 @@ if (!HARNESSES.includes(HARNESS)) {
   return { abort: true, reason: 'invalid-harness', harness: HARNESS }
 }
 
-// `<plugin>/skills/<skill>` — the shape `/evaluate:skill` already parses out of
-// `$ARGUMENTS`, so the split is manifest data, not a judgement.
-const PLUGIN = SKILL_DIR.split('/')[0]
+// `plugins/<plugin>/skills/<skill>` (or `<plugin>/skills/<skill>` in a flat
+// marketplace), so the split is manifest data, not a judgement.
+const PLUGIN = SKILL_DIR.split('/').at(-3)
 const SKILL_NAME = SKILL_DIR.split('/').pop()
 
 phase('Preflight — structural gate + eval-case inventory, evaluate NOTHING')

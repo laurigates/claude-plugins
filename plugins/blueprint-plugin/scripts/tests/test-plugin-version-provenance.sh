@@ -6,12 +6,12 @@
 #
 # Regression test for issue #2950: `created_by.blueprint_plugin` (and the
 # `--plugin-version` blueprint-init passes to register-generated-rules.sh) is
-# the PLUGIN version, read from blueprint-plugin/.claude-plugin/plugin.json at
+# the PLUGIN version, read from plugins/blueprint-plugin/.claude-plugin/plugin.json at
 # run time. blueprint-init wrote "3.3.0" / "3.4.0" and blueprint-upgrade wrote
 # "3.0.0": the blueprint FORMAT version in a field named for the plugin.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Semantic invariant (per .claude/rules/regression-testing.md): a literal semver
 # at any of these sites is the bug, whatever its value, so the test rejects the

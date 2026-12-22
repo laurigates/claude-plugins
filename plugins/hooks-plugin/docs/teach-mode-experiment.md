@@ -86,9 +86,9 @@ too late — the damage is done by the time the hook fires.
 
 | Path | Purpose |
 |---|---|
-| `hooks-plugin/hooks/bash-antipatterns-teach.sh` | New PostToolUse hook (added) |
-| `hooks-plugin/hooks/bash-antipatterns.sh` | **Unchanged** during phase 1 |
-| `hooks-plugin/docs/teach-mode-experiment.md` | This doc |
+| `plugins/hooks-plugin/hooks/bash-antipatterns-teach.sh` | New PostToolUse hook (added) |
+| `plugins/hooks-plugin/hooks/bash-antipatterns.sh` | **Unchanged** during phase 1 |
+| `plugins/hooks-plugin/docs/teach-mode-experiment.md` | This doc |
 
 Phase 1 deliberately leaves the existing hook intact. The teach hook is
 purely additive and produces no output for commands it doesn't recognise,
@@ -115,7 +115,7 @@ Opt in for a session by exporting the env var before launching:
 CLAUDE_HOOKS_ENABLE_BASH_ANTIPATTERNS_TEACH=1 claude
 ```
 
-Or set it durably via the env-var table in `hooks-plugin/README.md` —
+Or set it durably via the env-var table in `plugins/hooks-plugin/README.md` —
 `.claude/settings.json` `env` block, shell profile, or `mise` env file.
 
 **Important caveat** — the teach hook only fires when the PreToolUse
@@ -220,7 +220,7 @@ exit-2-blocking to model and reader).
 > Write/Edit is *not* fixable this way — its output shape
 > (`{content, filePath, originalFile, structuredPatch, type,
 > userModified}`) has no free-text field, and `content` is the file's
-> actual content. See `blueprint-plugin/hooks/blueprint-structural-cue.sh`,
+> actual content. See `plugins/blueprint-plugin/hooks/blueprint-structural-cue.sh`,
 > which moved to the `decision:block` + `continueOnBlock` channel instead.
 
 ### Session-scoped dedup (transcript replay cost)
@@ -298,4 +298,4 @@ delivering the correction the first time the agent reaches for each idiom.
 
 - `.claude/rules/hooks-reference.md` — `PostToolUse` / `updatedToolOutput` reference
 - `.claude/rules/bash-tool-replacements.md` — current rule prose (no edits in phase 1)
-- `hooks-plugin/hooks/bash-antipatterns.sh` — existing PreToolUse hook
+- `plugins/hooks-plugin/hooks/bash-antipatterns.sh` — existing PreToolUse hook

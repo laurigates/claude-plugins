@@ -10,7 +10,7 @@
  * Shape: fan-out-and-aggregate.
  *   Fan-out unit — one `evaluate-skill` workflow run per eval-ready skill.
  *   Loop bound   — the inventory agent's `skills[]`, derived from
- *                  `evaluate-plugin/scripts/inspect_eval.sh --plugin-dir
+ *                  `plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin-dir
  *                  <plugin>`. Never a prose "for each skill".
  *   Barrier      — Aggregate. `aggregate_benchmark.sh` walks the filesystem for
  *                  every skill's `eval-results/benchmark.json`, so its
@@ -158,7 +158,7 @@ const INVENTORY_PROMPT = (plugin) => `
 Inventory the skills of the plugin at directory "${plugin}".
 
 Run exactly:
-  bash evaluate-plugin/scripts/inspect_eval.sh --plugin-dir ${plugin}
+  bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin-dir ${plugin}
 
 READ-ONLY. Evaluate NOTHING. Do not run /evaluate:skill, do not create or edit
 an evals.json, do not write any file.
@@ -188,12 +188,12 @@ evaluation has already finished writing its own eval-results/benchmark.json.
 Produce ONE plugin report.
 
 Run exactly:
-  bash evaluate-plugin/scripts/aggregate_benchmark.sh ${plugin}
+  bash plugins/evaluate-plugin/scripts/aggregate_benchmark.sh ${plugin}
 
 THE DENOMINATORS ARE THE SCRIPT'S, NOT YOURS. Do not count skills yourself, do
 not recompute a pass rate, and do not "correct" the script's numbers against the
 cell results below. On success the script writes
-${plugin}/eval-results/plugin-benchmark.json — read it and take:
+plugins/${plugin}/eval-results/plugin-benchmark.json — read it and take:
   skillsEvaluated  <- .metadata.skills_evaluated
   skillsTotal      <- .metadata.skills_total
   overallPassRate  <- .summary.overall_pass_rate

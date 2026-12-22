@@ -11,7 +11,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="$SCRIPT_DIR/../check-doc-references.py"
-CONTRACT="$SCRIPT_DIR/../../../../../scripts/check-structured-output-contract.sh"
+CONTRACT="$SCRIPT_DIR/../../../../../../scripts/check-structured-output-contract.sh"
 
 # Keep an inherited GIT_DIR/GIT_WORK_TREE from pointing git at the real repo.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR

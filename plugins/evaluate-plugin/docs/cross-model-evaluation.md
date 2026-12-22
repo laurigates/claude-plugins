@@ -6,7 +6,7 @@ especially when a new Claude model ships.
 
 This is a design + prototype. The prototype lands the token-frugality lever (the
 deterministic grader) and the report format against the one existing eval set
-(`git-plugin/skills/git-commit/evals.json`). Populating a golden set and the
+(`plugins/git-plugin/skills/git-commit/evals.json`). Populating a golden set and the
 `/evaluate:matrix` orchestration skill are follow-ups.
 
 ## The problem
@@ -195,7 +195,7 @@ them. On a subagent run, trace and workspace checks are `HARNESS_DEFERRED`: they
 are excluded from the pass rate and never judged, so a subagent run never
 false-fails on them.
 
-**Live smoke.** `EVAL_LIVE=1 bash evaluate-plugin/scripts/tests/live/smoke-headless.sh`
+**Live smoke.** `EVAL_LIVE=1 bash plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh`
 runs gc-007 with and without the skill, grades both, runs git-commit's trigger
 evals (capped at $0.60), and asserts the env-leak invariants and a total spend of
 at most $1.50. It runs haiku only. Its name lacks the `test-` prefix, so CI never

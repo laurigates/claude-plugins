@@ -35,7 +35,7 @@ set -euo pipefail
 
 # Phase 1 opt-in: this hook is wired into plugin.json by default but no-ops
 # unless the user explicitly enables it. Matches event-logger.sh convention.
-# See hooks-plugin/docs/teach-mode-experiment.md for rationale.
+# See plugins/hooks-plugin/docs/teach-mode-experiment.md for rationale.
 if [ "${CLAUDE_HOOKS_ENABLE_BASH_ANTIPATTERNS_TEACH:-}" != "1" ]; then
     exit 0
 fi
@@ -75,7 +75,7 @@ fi
 #
 # Fails open: if the library is missing from a partial deployment, the hook exits
 # 0 rather than erroring, because a teach nudge is never worth a broken hook.
-# shellcheck source=hooks-plugin/hooks/lib/command-views.sh
+# shellcheck source=plugins/hooks-plugin/hooks/lib/command-views.sh
 # shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
 . "$(dirname "$0")/lib/command-views.sh" 2>/dev/null || exit 0
 

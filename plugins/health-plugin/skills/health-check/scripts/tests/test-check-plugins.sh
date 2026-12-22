@@ -14,7 +14,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check_script="${CHECK_PLUGINS_SCRIPT:-${script_dir}/../check-plugins.sh}"
-contract_script="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract_script="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 
 pass_count=0
 fail_count=0

@@ -32,7 +32,7 @@
 # subcommand: Bash(npx playwright *), Bash(bun test *).
 #
 # WHAT IT SCANS
-# <plugin>/skills/**/SKILL.md under every top-level `*-plugin` directory, the
+# <plugin>/skills/**/SKILL.md under every top-level `plugins/*-plugin` directory, the
 # frontmatter `allowed-tools` field in the one-line form (plain, quoted, or a
 # [flow, list]), either continued over indented lines, and the YAML block-list
 # form. Discovery runs from INSIDE the
@@ -47,8 +47,8 @@
 #   file does not exist it seeds it from the current hits, once.
 #
 # MODES FOR THE MIGRATION
-#   --plugin <dir>  (repeatable) scan only those plugins and IGNORE the
-#                   baseline: every hit is an ERROR row and the exit is 1 if
+#   --plugin <dir>  (repeatable; `x-plugin` means `plugins/x-plugin`) scan
+#                   only those plugins and IGNORE the baseline: every hit is an ERROR row and the exit is 1 if
 #                   any. An editor gates its own plugins at zero without editing
 #                   the shared baseline file.
 #   --list          print `path<TAB>type` rows only (one per distinct pair), no
@@ -115,6 +115,7 @@ case "$baseline" in /*) ;; *) baseline="$PWD/$baseline" ;; esac
 # `read -d ''` rather than a heredoc-fed `python3 -`: stdin stays free, and bash
 # 3.2 misparses a heredoc inside `$(...)`.
 IFS= read -r -d '' PY_SRC <<'PY' || true
+import glob
 import os
 import sys
 
@@ -145,13 +146,14 @@ if scoped:
     for arg in plugin_args:
         rel = os.path.normpath(os.path.relpath(os.path.abspath(arg), proj_dir)
                                if os.path.isabs(arg) else arg)
+        if not os.path.isdir(rel) and os.path.isdir(os.path.join("plugins", rel)):
+            rel = os.path.join("plugins", rel)
         if not os.path.isdir(rel):
             usage_error("--plugin %s: not a directory under %s" % (arg, proj_dir))
         plugin_dirs.append(rel)
 else:
-    plugin_dirs = sorted(d for d in os.listdir(".")
-                         if d.endswith("-plugin") and d != ".claude-plugin"
-                         and os.path.isdir(d))
+    plugin_dirs = sorted(d for d in glob.glob("plugins/*-plugin")
+                         if os.path.isdir(d))
 
 skill_files = []
 for pdir in plugin_dirs:

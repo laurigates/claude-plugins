@@ -139,7 +139,7 @@ assert "C SHAPE=chain" "$(contains "$out" 'SHAPE=chain')"
 
 # --- TEST D: a leading VAR=$(...) assignment ---------------------------------
 echo "=== TEST D: leading VAR=\$(...) assignment is flagged ==="
-d="$(mkwf d "$DEFAULT_TOOLS" 'RUN_DIR=$(bash evaluate-plugin/scripts/prepare_run.sh gc-001 opus)')"
+d="$(mkwf d "$DEFAULT_TOOLS" 'RUN_DIR=$(bash plugins/evaluate-plugin/scripts/prepare_run.sh gc-001 opus)')"
 out="$(run_fixture "$d")"; rc=$?
 assert "D exits 1" "$(is_true "$([ $rc -eq 1 ] && echo true)")"
 assert "D SHAPE=assignment" "$(contains "$out" 'SHAPE=assignment')"
@@ -170,7 +170,7 @@ assert "G SHAPE=loop" "$(contains "$out" 'SHAPE=loop')"
 
 # --- TEST H: an && chain (run 34981573686, denial 4) -------------------------
 echo "=== TEST H: an '&&' chain is flagged as a shape problem ==="
-d="$(mkwf h "$DEFAULT_TOOLS" 'mkdir -p /tmp/gsweep && cp git-plugin/skills/git-commit/SKILL.md /tmp/gsweep/guidance.md && wc -c /tmp/gsweep/guidance.md')"
+d="$(mkwf h "$DEFAULT_TOOLS" 'mkdir -p /tmp/gsweep && cp plugins/git-plugin/skills/git-commit/SKILL.md /tmp/gsweep/guidance.md && wc -c /tmp/gsweep/guidance.md')"
 out="$(run_fixture "$d")"; rc=$?
 assert "H exits 1" "$(is_true "$([ $rc -eq 1 ] && echo true)")"
 assert "H SHAPE=chain" "$(contains "$out" 'SHAPE=chain')"

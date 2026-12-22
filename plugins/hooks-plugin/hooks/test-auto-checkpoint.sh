@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for auto-checkpoint.sh (issues #2610, #2652)
 #
-# Run: bash hooks-plugin/hooks/test-auto-checkpoint.sh
+# Run: bash plugins/hooks-plugin/hooks/test-auto-checkpoint.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers:

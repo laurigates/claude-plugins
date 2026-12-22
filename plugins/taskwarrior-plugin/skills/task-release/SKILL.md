@@ -112,7 +112,7 @@ Use SlashCommand to invoke `/git:coworker-check --release`.
 Fallback if SlashCommand is unavailable:
 
 ```bash
-bash "$(git rev-parse --show-toplevel)/git-plugin/skills/git-coworker-check/scripts/release-session.sh" --project-dir "$(pwd)"
+bash "$(git rev-parse --show-toplevel)/plugins/git-plugin/skills/git-coworker-check/scripts/release-session.sh" --project-dir "$(pwd)"
 ```
 
 ### Step 7: Report

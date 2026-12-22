@@ -2,7 +2,7 @@
 # Regression tests for check-generated-rules-registration.sh (#2331).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # The defect the guard exists for is a MISSING WRITE. A syntactic pin would
 # cement whatever spelling happened to ship (the #1417 -> #1819 lesson), so the
@@ -20,7 +20,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR G
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GUARD="${SCRIPT_DIR}/../check-generated-rules-registration.sh"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
 
 pass=0
 fail=0
@@ -38,13 +38,13 @@ make_fixture() {
     f="$(mktemp -d)" || { echo "FATAL: mktemp failed" >&2; exit 1; }
     [ -n "$f" ] || { echo "FATAL: empty mktemp dir" >&2; exit 1; }
     [ -d "$f" ] || { echo "FATAL: mktemp dir missing" >&2; exit 1; }
-    mkdir -p "$f/blueprint-plugin/skills/blueprint-init" \
-             "$f/blueprint-plugin/skills/blueprint-sync" \
-             "$f/blueprint-plugin/skills/blueprint-promote" \
-             "$f/blueprint-plugin/hooks" \
-             "$f/blueprint-plugin/scripts"
+    mkdir -p "$f/plugins/blueprint-plugin/skills/blueprint-init" \
+             "$f/plugins/blueprint-plugin/skills/blueprint-sync" \
+             "$f/plugins/blueprint-plugin/skills/blueprint-promote" \
+             "$f/plugins/blueprint-plugin/hooks" \
+             "$f/plugins/blueprint-plugin/scripts"
 
-    cat >"$f/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
+    cat >"$f/plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
 # blueprint-init
 
 8. Create initial rules under $RULES_DIR.
@@ -59,7 +59,7 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh" \
 The keys are bare filenames including `.md`; each record carries a content_hash.
 EOF
 
-    cat >"$f/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
+    cat >"$f/plugins/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
 # blueprint-sync
 
 RULES_DIR=$(jq -r '.structure.generated_rules_path // ".claude/rules/"' docs/blueprint/manifest.json)
@@ -67,14 +67,14 @@ RULES_DIR=$(jq -r '.structure.generated_rules_path // ".claude/rules/"' docs/blu
 For each entry of `generated.rules | to_entries[]`, check `test -f "$RULES_DIR/{key}"`.
 EOF
 
-    cat >"$f/blueprint-plugin/skills/blueprint-promote/SKILL.md" <<'EOF'
+    cat >"$f/plugins/blueprint-plugin/skills/blueprint-promote/SKILL.md" <<'EOF'
 # blueprint-promote
 
 RULES_DIR=$(jq -r '.structure.generated_rules_path // ".claude/rules/"' docs/blueprint/manifest.json)
 test -f "$RULES_DIR/$KEY"
 EOF
 
-    cat >"$f/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
+    cat >"$f/plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
 #!/usr/bin/env bash
 jq -r --arg dir "$rules_dir" '
   (.generated.rules // {}) | to_entries[]
@@ -82,7 +82,7 @@ jq -r --arg dir "$rules_dir" '
 ' "$MANIFEST"
 EOF
 
-    printf 'content_hash\n' >"$f/blueprint-plugin/scripts/register-generated-rules.sh"
+    printf 'content_hash\n' >"$f/plugins/blueprint-plugin/scripts/register-generated-rules.sh"
     printf '%s' "$f"
 }
 
@@ -113,7 +113,7 @@ rm -rf "$fix"
 
 # ── CASE C: registration substep REMOVED -> ERROR ───────────────────────────
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
 # blueprint-init
 
 8. Create initial rules under $RULES_DIR.
@@ -131,7 +131,7 @@ rm -rf "$fix"
 # Different words, different ordering, no `content_hash` in the prose at all —
 # the behaviour is carried entirely by the script invocation.
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
 # blueprint-init
 
 8. Write the starter rules.
@@ -149,14 +149,14 @@ assert_contains "D: reword is STATUS=OK" "STATUS=OK" "$out"
 
 # The same reword, but the script it delegates to no longer emits content_hash:
 # the concept check must follow the behaviour, not the prose.
-printf 'no hashing here\n' >"$fix/blueprint-plugin/scripts/register-generated-rules.sh"
+printf 'no hashing here\n' >"$fix/plugins/blueprint-plugin/scripts/register-generated-rules.sh"
 out="$(run_guard "$fix")"
 assert_contains "D: delegation to a hash-less writer is caught" "TYPE=registration_omits_hash" "$out"
 rm -rf "$fix"
 
 # ── CASE E: an alternative registration spelling (raw jq) is accepted ────────
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/skills/blueprint-init/SKILL.md" <<'EOF'
 # blueprint-init
 
 8. Write the starter rules.
@@ -170,7 +170,7 @@ rm -rf "$fix"
 
 # ── CASE F: double-suffix in sync -> ERROR ──────────────────────────────────
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
 # blueprint-sync
 
 RULES_DIR=$(jq -r '.structure.generated_rules_path // ".claude/rules/"' docs/blueprint/manifest.json)
@@ -185,7 +185,7 @@ rm -rf "$fix"
 
 # ── CASE G: the historical hardcoded form -> ERROR ──────────────────────────
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
 # blueprint-sync
 
 For each rule in manifest.generated.rules:
@@ -200,7 +200,7 @@ rm -rf "$fix"
 
 # ── CASE H: the array-form drift probe -> ERROR ─────────────────────────────
 fix="$(make_fixture)"
-cat >"$fix/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
+cat >"$fix/plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
 #!/usr/bin/env bash
 jq -r '(.generated.rules // [])[] | [.path, .content_hash] | @tsv' "$MANIFEST"
 EOF
@@ -213,11 +213,11 @@ rm -rf "$fix"
 # ── CASE I: teaching the broken form is not using it ────────────────────────
 # A blockquote in markdown and a comment in shell may cite the hazard.
 fix="$(make_fixture)"
-cat >>"$fix/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
+cat >>"$fix/plugins/blueprint-plugin/skills/blueprint-sync/SKILL.md" <<'EOF'
 
 > Do NOT write `test -f "$RULES_DIR/{key}.md"` — the key already carries `.md`.
 EOF
-cat >>"$fix/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
+cat >>"$fix/plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" <<'EOF'
 # Never iterate as (.generated.rules // [])[] — the schema defines an object.
 EOF
 out="$(run_guard "$fix")"

@@ -105,7 +105,7 @@ The git-side marker (`<git-dir>/.claude-session-<pid>`) and the taskwarrior `+AC
 If the SlashCommand tool is unavailable in the current session, fall back to running the script directly:
 
 ```bash
-bash "$(git rev-parse --show-toplevel)/git-plugin/skills/git-coworker-check/scripts/claim-session.sh" --project-dir "$(pwd)"
+bash "$(git rev-parse --show-toplevel)/plugins/git-plugin/skills/git-coworker-check/scripts/claim-session.sh" --project-dir "$(pwd)"
 ```
 
 ### Step 4: Resolve identity values

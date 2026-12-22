@@ -9,7 +9,7 @@
 # allow the stop. The legacy assertions that expected exit 2 were a bug
 # in the tests themselves, not the hook.
 #
-# Run: bash hooks-plugin/hooks/test-task-completeness.sh
+# Run: bash plugins/hooks-plugin/hooks/test-task-completeness.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 

@@ -12,7 +12,7 @@
 #     repo's plugin content (skills/hooks/agents/rules) and surfaces the files
 #     that reference it as triage candidates — the missing "changelog → plugin
 #     code" bridge. A rule-doc-only candidate map would never have routed the
-#     TaskOutput deprecation to hooks-plugin/hooks/bash-antipatterns.sh.
+#     TaskOutput deprecation to plugins/hooks-plugin/hooks/bash-antipatterns.sh.
 #   - Extends that bridge to BREAKING *tool removals* phrased verb-after with a
 #     `/`-separated pair ("BREAKING: `TeamCreate`/`TeamDelete` tools removed",
 #     2.1.178) — the shape the deprecation-grammar forms missed, which left the

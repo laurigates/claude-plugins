@@ -161,7 +161,7 @@ fi
 # entry by #2947), both of which cite the stale filename deliberately as
 # historical record, not as a live reference.
 
-repo_root="$(cd "${PLUGIN_DIR}/.." && pwd)"
+repo_root="$(cd "${PLUGIN_DIR}/../.." && pwd)"
 self_path="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 regression_log="${repo_root}/docs/regression-ledger/"
 # Prune generated/cloned COPIES of the repo, not just .git/ — otherwise this

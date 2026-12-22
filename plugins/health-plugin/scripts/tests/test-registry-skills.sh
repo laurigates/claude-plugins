@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2016  # SC2016: literal ${CLAUDE_SKILL_DIR} and backticks are the text under test
 # test-registry-skills.sh -- semantic guard for the two plugin-registry skills:
-#   health-plugin/skills/health-plugins/SKILL.md
-#   health-plugin/skills/plugin-registry/SKILL.md (+ REFERENCE.md)
+#   plugins/health-plugin/skills/health-plugins/SKILL.md
+#   plugins/health-plugin/skills/plugin-registry/SKILL.md (+ REFERENCE.md)
 #
 # Invariants (each one was broken before the 2026-11-10 fix):
 #   1. NARROW GRANTS. allowed-tools carries no bare `Bash` and no
@@ -39,11 +39,11 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "${script_dir}/../../.." && pwd)"
+repo_root="$(cd "${script_dir}/../../../.." && pwd)"
 
-HP_REL="health-plugin/skills/health-plugins/SKILL.md"
-PR_REL="health-plugin/skills/plugin-registry/SKILL.md"
-PRREF_REL="health-plugin/skills/plugin-registry/REFERENCE.md"
+HP_REL="plugins/health-plugin/skills/health-plugins/SKILL.md"
+PR_REL="plugins/health-plugin/skills/plugin-registry/SKILL.md"
+PRREF_REL="plugins/health-plugin/skills/plugin-registry/REFERENCE.md"
 VALID_SCOPES="user project local managed"
 
 frontmatter() { awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f {print}' "$1"; }
@@ -92,8 +92,8 @@ check_tree() {
       [ -n "$name" ] || continue
       target=""
       for cand in "health-${name}" "${name}"; do
-        if [ -f "${root}/health-plugin/skills/${cand}/SKILL.md" ]; then
-          target="${root}/health-plugin/skills/${cand}/SKILL.md"; break
+        if [ -f "${root}/plugins/health-plugin/skills/${cand}/SKILL.md" ]; then
+          target="${root}/plugins/health-plugin/skills/${cand}/SKILL.md"; break
         fi
       done
       if [ -z "$target" ]; then
@@ -212,8 +212,8 @@ trap 'rm -rf "$sandbox"' EXIT
 # Fresh copy of the health-plugin skills tree for one mutation case.
 fresh_tree() {
   local dest="${sandbox}/$1"
-  mkdir -p "${dest}/health-plugin"
-  cp -R "${repo_root}/health-plugin/skills" "${dest}/health-plugin/skills"
+  mkdir -p "${dest}/plugins/health-plugin"
+  cp -R "${repo_root}/plugins/health-plugin/skills" "${dest}/plugins/health-plugin/skills"
   printf '%s' "$dest"
 }
 

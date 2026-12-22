@@ -4,7 +4,7 @@
 # contract (untouched fixture fails, fixture + reference scores 1.0), and the
 # runners refuse bad arguments before spending anything. Makes no model calls.
 #
-# Run: bash evaluate-plugin/scripts/tests/test-model-compare.sh
+# Run: bash plugins/evaluate-plugin/scripts/tests/test-model-compare.sh
 # Exit 0 = all pass, 1 = failures
 set -uo pipefail
 

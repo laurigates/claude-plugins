@@ -16,7 +16,7 @@
 # hook fires, the emitted JSON must mention session-plugin:session-end
 # literally so prose edits cannot silently break the nudge contract.
 #
-# Run: bash session-plugin/hooks/test-session-end-nudge.sh
+# Run: bash plugins/session-plugin/hooks/test-session-end-nudge.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 

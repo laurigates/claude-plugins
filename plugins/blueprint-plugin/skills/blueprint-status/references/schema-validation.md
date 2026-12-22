@@ -13,7 +13,7 @@ that already parses the whole manifest, so the schema check belongs here:
 ## Step 2a — what the schema closes
 
 It validates against
-[`blueprint-plugin/schemas/manifest.schema.json`](../../../schemas/manifest.schema.json)
+[`plugins/blueprint-plugin/schemas/manifest.schema.json`](../../../schemas/manifest.schema.json)
 and emits the structured `STATUS=` / `ISSUE_COUNT=` convention. Blocks with a
 fixed key set (`automation`, `validation`, `structure`, `project`,
 `workspaces`, `id_registry`, and the root) are closed, so an unknown key is an

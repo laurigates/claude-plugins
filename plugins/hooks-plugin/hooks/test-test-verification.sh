@@ -10,7 +10,7 @@
 # tests fail; emit {"decision":"approve","reason":"..."} on timeout; exit 0
 # silently in every other case (including all "skip" paths).
 #
-# Run: bash hooks-plugin/hooks/test-test-verification.sh
+# Run: bash plugins/hooks-plugin/hooks/test-test-verification.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 

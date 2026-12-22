@@ -68,14 +68,14 @@ trap 'rm -rf "$tmp_root"' EXIT
 # listing two identifiers and an empty allowlist, and an empty baseline.
 new_tree() {
   local root="$tmp_root/$1"
-  mkdir -p "$root/demo-plugin/skills/demo"
+  mkdir -p "$root/plugins/demo-plugin/skills/demo"
   printf -- '---\nname: demo\ndescription: Fixture.\n---\n\n# Demo\n\nNothing specific here.\n' \
-    >"$root/demo-plugin/skills/demo/SKILL.md"
+    >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
   printf '%s\n' '# fixture identifiers' '[identifiers]' 'example-owner/infra' '~/repos/' '' '[allow]' \
     >"$root/portability.conf"
   : >"$root/baseline.txt"
   git -C "$root" init -q
-  git -C "$root" add -- demo-plugin
+  git -C "$root" add -- plugins/demo-plugin
   echo "$root"
 }
 
@@ -105,19 +105,19 @@ assert "A: real repo output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST B: a new hit is ERROR ==="
 t="$(new_tree b)"
-track "$t" demo-plugin/skills/demo/references/setup.md 'Clone example-owner/infra and run the apply.'
+track "$t" plugins/demo-plugin/skills/demo/references/setup.md 'Clone example-owner/infra and run the apply.'
 run "$t"
 assert "B: exits 1" "$(rc_is 1)"
 assert "B: STATUS=ERROR" "$(contains "$OUT" '^STATUS=ERROR$')"
 assert "B: TYPE=new_hit" "$(contains "$OUT" 'TYPE=new_hit')"
-assert "B: HIT names path:line" "$(contains "$OUT" '^HIT=demo-plugin/skills/demo/references/setup.md:1:')"
+assert "B: HIT names path:line" "$(contains "$OUT" '^HIT=plugins/demo-plugin/skills/demo/references/setup.md:1:')"
 assert "B: NEW_HITS=1" "$(contains "$OUT" '^NEW_HITS=1$')"
 assert "B: output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST C: a baseline hit warns ==="
 t="$(new_tree c)"
-track "$t" demo-plugin/skills/demo/SKILL.md 'See ~/repos/ for the checkout.'
-printf 'demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md 'See ~/repos/ for the checkout.'
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
 run "$t"
 assert "C: exits 0" "$(rc_is 0)"
 assert "C: STATUS=WARN" "$(contains "$OUT" '^STATUS=WARN$')"
@@ -127,8 +127,8 @@ assert "C: output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST D: an allowlisted hit passes ==="
 t="$(new_tree d)"
-track "$t" demo-plugin/skills/demo/SKILL.md 'Found while fixing example-owner/infra (provenance).'
-printf 'demo-plugin/skills/demo/SKILL.md%sexample-owner/infra%sprovenance line, not an instruction\n' "$tab" "$tab" \
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md 'Found while fixing example-owner/infra (provenance).'
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%sexample-owner/infra%sprovenance line, not an instruction\n' "$tab" "$tab" \
   >>"$t/portability.conf"
 run "$t"
 assert "D: exits 0" "$(rc_is 0)"
@@ -139,8 +139,8 @@ assert "D: output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST E: above the baseline count is ERROR ==="
 t="$(new_tree e)"
-track "$t" demo-plugin/skills/demo/SKILL.md "$(printf 'cd ~/repos/a\ncd ~/repos/b')"
-printf 'demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf 'cd ~/repos/a\ncd ~/repos/b')"
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
 run "$t"
 assert "E: exits 1" "$(rc_is 1)"
 assert "E: TYPE=new_hit" "$(contains "$OUT" 'TYPE=new_hit')"
@@ -148,23 +148,23 @@ assert "E: NEW_HITS=1" "$(contains "$OUT" '^NEW_HITS=1$')"
 
 echo "=== TEST F: below the baseline count is ERROR; --update-baseline only lowers ==="
 t="$(new_tree f)"
-track "$t" demo-plugin/skills/demo/SKILL.md 'cd ~/repos/a'
-printf 'demo-plugin/skills/demo/SKILL.md%s~/repos/%s3\n' "$tab" "$tab" >"$t/baseline.txt"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md 'cd ~/repos/a'
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%s~/repos/%s3\n' "$tab" "$tab" >"$t/baseline.txt"
 run "$t"
 assert "F: stale baseline exits 1" "$(rc_is 1)"
 assert "F: TYPE=stale_baseline" "$(contains "$OUT" 'TYPE=stale_baseline')"
 assert "F: output satisfies the contract" "$(validates "$OUT")"
 run "$t" --update-baseline
 assert "F: --update-baseline then reports WARN" "$(contains "$OUT" '^STATUS=WARN$')"
-assert "F: baseline lowered to 1" "$(contains "$(cat "$t/baseline.txt")" "^demo-plugin/skills/demo/SKILL.md${tab}~/repos/${tab}1$")"
-track "$t" demo-plugin/skills/demo/SKILL.md "$(printf 'cd ~/repos/a\ncd ~/repos/b')"
+assert "F: baseline lowered to 1" "$(contains "$(cat "$t/baseline.txt")" "^plugins/demo-plugin/skills/demo/SKILL.md${tab}~/repos/${tab}1$")"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf 'cd ~/repos/a\ncd ~/repos/b')"
 run "$t" --update-baseline
 assert "F: --update-baseline never raises (still ERROR)" "$(rc_is 1)"
-assert "F: baseline still 1" "$(contains "$(cat "$t/baseline.txt")" "^demo-plugin/skills/demo/SKILL.md${tab}~/repos/${tab}1$")"
+assert "F: baseline still 1" "$(contains "$(cat "$t/baseline.txt")" "^plugins/demo-plugin/skills/demo/SKILL.md${tab}~/repos/${tab}1$")"
 
 echo "=== TEST G: a stale allowlist entry is ERROR ==="
 t="$(new_tree g)"
-printf 'demo-plugin/skills/demo/SKILL.md%sexample-owner/infra%sgone\n' "$tab" "$tab" >>"$t/portability.conf"
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%sexample-owner/infra%sgone\n' "$tab" "$tab" >>"$t/portability.conf"
 run "$t"
 assert "G: exits 1" "$(rc_is 1)"
 assert "G: TYPE=stale_allowlist" "$(contains "$OUT" 'TYPE=stale_allowlist')"
@@ -183,9 +183,9 @@ assert "H: TYPE=nothing_scanned" "$(contains "$OUT" 'TYPE=nothing_scanned')"
 
 echo "=== TEST I: out-of-scope and untracked files are not scanned ==="
 t="$(new_tree i)"
-track "$t" demo-plugin/README.md 'cd ~/repos/x'
+track "$t" plugins/demo-plugin/README.md 'cd ~/repos/x'
 track "$t" scripts/tool.sh 'cd ~/repos/x'
-printf 'cd ~/repos/x\n' >"$t/demo-plugin/skills/demo/untracked.md"
+printf 'cd ~/repos/x\n' >"$t/plugins/demo-plugin/skills/demo/untracked.md"
 run "$t"
 assert "I: exits 0" "$(rc_is 0)"
 assert "I: STATUS=OK" "$(contains "$OUT" '^STATUS=OK$')"
@@ -193,28 +193,28 @@ assert "I: HITS_TOTAL=0" "$(contains "$OUT" '^HITS_TOTAL=0$')"
 
 echo "=== TEST J: agents/ and hooks/ are scanned ==="
 t="$(new_tree j)"
-track "$t" demo-plugin/agents/runner.md 'Push to example-owner/infra.'
-track "$t" demo-plugin/hooks/guard.sh 'cd ~/repos/infra'
+track "$t" plugins/demo-plugin/agents/runner.md 'Push to example-owner/infra.'
+track "$t" plugins/demo-plugin/hooks/guard.sh 'cd ~/repos/infra'
 run "$t"
 assert "J: exits 1" "$(rc_is 1)"
-assert "J: agent hit reported" "$(contains "$OUT" '^HIT=demo-plugin/agents/runner.md:1:')"
-assert "J: hook hit reported" "$(contains "$OUT" '^HIT=demo-plugin/hooks/guard.sh:1:')"
+assert "J: agent hit reported" "$(contains "$OUT" '^HIT=plugins/demo-plugin/agents/runner.md:1:')"
+assert "J: hook hit reported" "$(contains "$OUT" '^HIT=plugins/demo-plugin/hooks/guard.sh:1:')"
 assert "J: NEW_HITS=2" "$(contains "$OUT" '^NEW_HITS=2$')"
 
 echo "=== TEST K: a fork's config replaces the identifier list ==="
 t="$(new_tree k)"
-track "$t" demo-plugin/skills/demo/SKILL.md "$(printf 'Run in acme/platform.\nSee laurigates/gitops.')"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf 'Run in acme/platform.\nSee laurigates/gitops.')"
 printf '%s\n' '[identifiers]' 'acme/platform' >"$t/portability.conf"
 run "$t"
-assert "K: the fork's identifier is flagged" "$(contains "$OUT" '^HIT=demo-plugin/skills/demo/SKILL.md:1:')"
-assert "K: identifiers not in the config are not flagged" "$(lacks "$OUT" '^HIT=demo-plugin/skills/demo/SKILL.md:2:')"
+assert "K: the fork's identifier is flagged" "$(contains "$OUT" '^HIT=plugins/demo-plugin/skills/demo/SKILL.md:1:')"
+assert "K: identifiers not in the config are not flagged" "$(lacks "$OUT" '^HIT=plugins/demo-plugin/skills/demo/SKILL.md:2:')"
 assert "K: IDENTIFIER_PATTERNS=1" "$(contains "$OUT" '^IDENTIFIER_PATTERNS=1$')"
 
 echo "=== TEST L: mixed WARN + ERROR names the ERROR row ==="
 t="$(new_tree l)"
-track "$t" demo-plugin/skills/demo/SKILL.md 'See ~/repos/ for the checkout.'
-track "$t" demo-plugin/skills/demo/zz.md 'Clone example-owner/infra.'
-printf 'demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md 'See ~/repos/ for the checkout.'
+track "$t" plugins/demo-plugin/skills/demo/zz.md 'Clone example-owner/infra.'
+printf 'plugins/demo-plugin/skills/demo/SKILL.md%s~/repos/%s1\n' "$tab" "$tab" >"$t/baseline.txt"
 run "$t"
 assert "L: exits 1" "$(rc_is 1)"
 assert "L: REASON names the new hit" "$(contains "$OUT" '^REASON=new_hit:')"

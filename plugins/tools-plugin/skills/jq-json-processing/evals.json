@@ -1,6 +1,6 @@
 {
   "skill_name": "jq-json-processing",
-  "skill_path": "tools-plugin/skills/jq-json-processing/SKILL.md",
+  "skill_path": "plugins/tools-plugin/skills/jq-json-processing/SKILL.md",
   "evals": [
     {
       "id": "jq-001",

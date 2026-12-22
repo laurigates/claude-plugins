@@ -2387,7 +2387,7 @@ PNGs are missing or the placeholder marker survives. The last two are advisory.
 This list is not the source of truth; ask the generator instead:
 
 ```
-python3 <claude-plugins>/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py --verify .
+python3 <claude-plugins>/plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py --verify .
 ```
 
 ## Per release

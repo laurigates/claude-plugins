@@ -1,6 +1,6 @@
 {
   "skill_name": "session-wrap",
-  "skill_path": "session-plugin/skills/session-wrap/SKILL.md",
+  "skill_path": "plugins/session-plugin/skills/session-wrap/SKILL.md",
   "evals": [
     {
       "id": "sw-001",

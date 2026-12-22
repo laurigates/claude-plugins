@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for analyze-changelog.sh
 #
-# Run: bash project-plugin/skills/changelog-review/scripts/tests/test-analyze-changelog.sh
+# Run: bash plugins/project-plugin/skills/changelog-review/scripts/tests/test-analyze-changelog.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Covers issue #1638 (changelog-review blind to tool deprecations):

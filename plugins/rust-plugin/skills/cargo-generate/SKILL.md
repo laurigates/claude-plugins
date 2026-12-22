@@ -189,7 +189,7 @@ emitted as `x.rs`. To ship a literal `.liquid` file, double the extension.
 
 ## Templates in this marketplace
 
-`foundryvtt-plugin/templates/foundryvtt-module/` is a worked example — three
+`plugins/foundryvtt-plugin/templates/foundryvtt-module/` is a worked example — three
 variants via `[conditional]`, a derived id via a Rhai pre-hook, both brace
 collisions above, and a parity test against the generator it ports. See
-[`foundryvtt-plugin/templates/README.md`](../../../foundryvtt-plugin/templates/README.md).
+[`plugins/foundryvtt-plugin/templates/README.md`](../../../foundryvtt-plugin/templates/README.md).

@@ -8,7 +8,7 @@ Build the full `enabledPlugins` map by reading every plugin name from the two re
 
 **Deriving each plugin's boolean.** Start from the Step 2 recommended set (those become `true`), then refine from repo context using the signals in this section's table. A plugin a value already exists for in the project's current `enabledPlugins` **wins over the suggestion** — only fill in *missing* entries from this logic, so a deliberate prior choice is never silently flipped.
 
-**Stack plugins come from the policy.** Every entry in the `stacks` array of [`configure-plugin/policy/repo-baseline.json`](../../../policy/repo-baseline.json) whose `detect` matches the repo root adds its `plugins` as `true` (the policy's detection rules are in [settings-json.md](settings-json.md#applying-the-repo-baseline-policy)). This section's signal table adds only what the policy does not cover:
+**Stack plugins come from the policy.** Every entry in the `stacks` array of [`plugins/configure-plugin/policy/repo-baseline.json`](../../../policy/repo-baseline.json) whose `detect` matches the repo root adds its `plugins` as `true` (the policy's detection rules are in [settings-json.md](settings-json.md#applying-the-repo-baseline-policy)). This section's signal table adds only what the policy does not cover:
 
 | Signal in repo | Suggest enabling |
 |---|---|

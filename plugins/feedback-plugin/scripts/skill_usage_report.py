@@ -38,8 +38,11 @@ from pathlib import Path
 HOME = Path(os.path.expanduser("~"))
 DEFAULT_LOG = HOME / ".claude" / "skill-usage.jsonl"
 DEFAULT_TRANSCRIPTS = HOME / ".claude" / "projects"
-# The marketplace checkout this script ships inside: <repo>/feedback-plugin/scripts/
-DEFAULT_CATALOG = Path(__file__).resolve().parents[2]
+# The marketplace checkout this script ships inside: <repo>/plugins/feedback-plugin/scripts/
+_PLUGINS_DIR = Path(__file__).resolve().parents[2]
+DEFAULT_CATALOG = (
+    _PLUGINS_DIR.parent if _PLUGINS_DIR.name == "plugins" else _PLUGINS_DIR
+)
 
 # Whitespace-tolerant: live transcripts are compact ("k":"v"), but any producer
 # using json.dumps defaults emits ("k": "v") and would silently never match.
@@ -151,7 +154,11 @@ def read_catalog(roots: list[Path]) -> set[str]:
     for root in roots:
         if not root.is_dir():
             continue
-        for skill_md in root.glob("*/skills/*/SKILL.md"):
+        # Plugins sit at the marketplace root or in its plugins/ directory.
+        for skill_md in [
+            *root.glob("*/skills/*/SKILL.md"),
+            *root.glob("plugins/*/skills/*/SKILL.md"),
+        ]:
             plugin = skill_md.parents[2].name
             # Project-scoped skills under .claude/skills/ are invoked by bare
             # name — namespacing them as ".claude:x" would never match a record.

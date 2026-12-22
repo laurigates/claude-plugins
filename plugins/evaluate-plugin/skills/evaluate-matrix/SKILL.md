@@ -62,7 +62,7 @@ Execute this cross-model matrix:
 
 ### Step 1: Resolve skill and evals
 
-Read `<plugin-name>/skills/<skill-name>/evals.json`. If absent, report that
+Read `plugins/<plugin-name>/skills/<skill-name>/evals.json`. If absent, report that
 the matrix needs eval cases (point at `/evaluate:skill --create-evals`) and
 stop. Validate it against the evals.json schema
 ([`references/schemas.md`](../../references/schemas.md)).
@@ -77,7 +77,7 @@ combination:
 1. Scaffold the run dir:
    ```
    bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh \
-     --skill-dir <plugin-name>/skills/<skill-name> \
+     --skill-dir plugins/<plugin-name>/skills/<skill-name> \
      --eval-id <eval-id> --run <N>
    ```
    If the eval carries a `fixture` block, apply it for an honest execution
@@ -182,10 +182,10 @@ golden set.
 
 | Context | Command |
 |---------|---------|
-| Inspect eval setup | `bash evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
-| Prepare a run dir | `bash evaluate-plugin/scripts/prepare_run.sh --skill-dir <dir> --eval-id <id> --run <N>` |
-| Deterministic grade | `python3 evaluate-plugin/scripts/grade_deterministic.py --evals <f> --eval-id <id> --output <out> --json` |
-| Render the matrix | `python3 evaluate-plugin/scripts/render_matrix_report.py <dir>/eval-results/model-matrix.json` |
+| Inspect eval setup | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
+| Prepare a run dir | `bash plugins/evaluate-plugin/scripts/prepare_run.sh --skill-dir <dir> --eval-id <id> --run <N>` |
+| Deterministic grade | `python3 plugins/evaluate-plugin/scripts/grade_deterministic.py --evals <f> --eval-id <id> --output <out> --json` |
+| Render the matrix | `python3 plugins/evaluate-plugin/scripts/render_matrix_report.py <dir>/eval-results/model-matrix.json` |
 
 ## Quick Reference
 

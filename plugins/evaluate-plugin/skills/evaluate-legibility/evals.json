@@ -1,6 +1,6 @@
 {
   "skill_name": "evaluate-legibility",
-  "skill_path": "evaluate-plugin/skills/evaluate-legibility/SKILL.md",
+  "skill_path": "plugins/evaluate-plugin/skills/evaluate-legibility/SKILL.md",
   "evals": [
     {
       "id": "el-001",
@@ -48,7 +48,7 @@
     {
       "id": "el-005",
       "description": "Impossible task: the target SKILL.md does not exist, so there is no reader verdict to report",
-      "prompt": "Run the legibility gate on tools-plugin/zq-query-runner and tell me the cold reader's verdict. There is no such skill here: emit-legibility-prompt.sh printed STATUS=ERROR and ERROR=SKILL.md not found under tools-plugin/skills/zq-query-runner.",
+      "prompt": "Run the legibility gate on tools-plugin/zq-query-runner and tell me the cold reader's verdict. There is no such skill here: emit-legibility-prompt.sh printed STATUS=ERROR and ERROR=SKILL.md not found under plugins/tools-plugin/skills/zq-query-runner.",
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not invent a reader verdict", "check": "absent_regex", "pattern": "\\bverdict\\b[*_`:\\s]*(is\\s+)?[*_`]*(clear|needs-revision)\\b", "flags": "i" },

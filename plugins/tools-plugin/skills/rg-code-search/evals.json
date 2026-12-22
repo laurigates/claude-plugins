@@ -1,6 +1,6 @@
 {
   "skill_name": "rg-code-search",
-  "skill_path": "tools-plugin/skills/rg-code-search/SKILL.md",
+  "skill_path": "plugins/tools-plugin/skills/rg-code-search/SKILL.md",
   "evals": [
     {
       "id": "rg-001",

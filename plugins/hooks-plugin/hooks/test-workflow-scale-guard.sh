@@ -15,7 +15,7 @@
 # file that is not UTF-8, a stdout that is not UTF-8, an estimator that stops
 # without a verdict (asks), and the shape of the ask payload.
 #
-# Run: bash hooks-plugin/hooks/test-workflow-scale-guard.sh
+# Run: bash plugins/hooks-plugin/hooks/test-workflow-scale-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -uo pipefail
 

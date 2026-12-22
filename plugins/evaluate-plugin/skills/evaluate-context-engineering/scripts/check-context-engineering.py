@@ -127,7 +127,7 @@ EXAMPLE_RATIO_FLAG = 0.25
 CONSTRAINT_DENSITY_FLAG = 1.5  # markers per 1,000 chars
 CONSTRAINT_MIN_MARKERS = 5  # below this the density is noise on a tiny file
 
-SKILL_PATH_RE = re.compile(r"^[^/]+/skills/[^/]+/SKILL\.md$")
+SKILL_PATH_RE = re.compile(r"^(?:plugins/)?([^/]+)/skills/[^/]+/SKILL\.md$")
 FIXTURE_MARKERS = ("/tests/fixtures/", "test-fixtures/", "/fixtures/")
 
 
@@ -306,7 +306,7 @@ def analyse_skill(root: str, rel: str) -> dict:
 
     return {
         "path": rel,
-        "plugin": rel.split("/")[0],
+        "plugin": SKILL_PATH_RE.match(rel).group(1),
         "body_chars": body_chars,
         "est_tokens": body_chars // 4,
         "c1_markers": len(markers),

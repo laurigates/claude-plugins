@@ -12,7 +12,7 @@
 # MUTATION_CHECK_SCRIPT overrides the script under test, so a deliberately
 # broken copy can prove each assertion has teeth.
 #
-# Run: bash agent-patterns-plugin/skills/parallel-agent-dispatch/scripts/tests/test-mutation-check.sh
+# Run: bash plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/scripts/tests/test-mutation-check.sh
 
 set -uo pipefail
 

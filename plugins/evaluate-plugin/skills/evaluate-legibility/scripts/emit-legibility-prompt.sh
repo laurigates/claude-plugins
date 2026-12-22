@@ -63,7 +63,11 @@ if [ -z "$plugin_name" ] || [ -z "$skill_name" ] || [ "$plugin_name" = "$plugin_
 fi
 
 # Resolve the SKILL.md path. Accept either SKILL.md or skill.md.
-skill_dir="${repo_root}/${plugin_name}/skills/${skill_name}"
+# A plugin is named, not located: its directory is plugins/<name> in a
+# marketplace that keeps them there, else <name> at the root of the marketplace.
+plugin_path="${repo_root}/${plugin_name}"
+[ ! -d "${repo_root}/plugins/${plugin_name}" ] || plugin_path="${repo_root}/plugins/${plugin_name}"
+skill_dir="${plugin_path}/skills/${skill_name}"
 skill_path=""
 for candidate in "${skill_dir}/SKILL.md" "${skill_dir}/skill.md"; do
   if [ -f "$candidate" ]; then

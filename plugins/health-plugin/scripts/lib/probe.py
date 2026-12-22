@@ -43,7 +43,7 @@ analyzer output as "no findings" — which is why this file must never grow an
 import that a bare interpreter cannot satisfy.
 
 Import it as `from lib.probe import ...`: `sys.path[0]` is the SCRIPT's
-directory (`health-plugin/scripts`), not `lib/`, and PEP 420 implicit
+directory (`plugins/health-plugin/scripts`), not `lib/`, and PEP 420 implicit
 namespace packages resolve `lib.probe` from there. There is no `__init__.py`
 and there must not be one — nothing under `*-plugin/scripts/` is a package.
 """

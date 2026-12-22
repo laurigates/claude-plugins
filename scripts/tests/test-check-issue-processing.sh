@@ -55,7 +55,7 @@ run() { # <project-dir> -- sets OUT, RC
 make_project() { # <dir>
   local d="$1"
   mkdir -p "$d/.github/workflows" "$d/scripts" "$d/docs" \
-    "$d/feedback-plugin/skills/feedback-session/references"
+    "$d/plugins/feedback-plugin/skills/feedback-session/references"
   cat > "$d/scripts/issue-grouping-exempt.txt" <<'EOF'
 # comment
 label epic
@@ -66,7 +66,7 @@ EOF
 | `weekly-report` | x | x | x | x |
 | Dependency Dashboard (title) | Renovate | x | x | x |
 EOF
-  cat > "$d/feedback-plugin/skills/feedback-session/references/issue-format.md" <<'EOF'
+  cat > "$d/plugins/feedback-plugin/skills/feedback-session/references/issue-format.md" <<'EOF'
 **Body template**:
 ```markdown
 ## Skill
@@ -192,19 +192,19 @@ assert "E names the label" "$(contains "$OUT" 'TYPE=undocumented_type.*monthly-r
 
 # --- F: feedback template without the section ---------------------------------
 make_project "$tmp/f"
-printf '## Skill\n' > "$tmp/f/feedback-plugin/skills/feedback-session/references/issue-format.md"
+printf '## Skill\n' > "$tmp/f/plugins/feedback-plugin/skills/feedback-session/references/issue-format.md"
 run "$tmp/f"
 assert "F feedback template without section exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "F names the feedback template" "$(contains "$OUT" 'TYPE=missing_processing.*issue-format.md')"
 
 # --- K: workflow-capture template without the section ------------------------
 make_project "$tmp/k"
-mkdir -p "$tmp/k/session-plugin/skills/session-workflow-capture/references"
-printf '## What\n## Processing\n- x\n' > "$tmp/k/session-plugin/skills/session-workflow-capture/references/issue-format.md"
+mkdir -p "$tmp/k/plugins/session-plugin/skills/session-workflow-capture/references"
+printf '## What\n## Processing\n- x\n' > "$tmp/k/plugins/session-plugin/skills/session-workflow-capture/references/issue-format.md"
 run "$tmp/k"
 assert "K workflow-capture template with section exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 assert "K counts both templates" "$(contains "$OUT" 'ISSUE_TEMPLATES_CHECKED=2')"
-printf '## What\n## Workflow\n' > "$tmp/k/session-plugin/skills/session-workflow-capture/references/issue-format.md"
+printf '## What\n## Workflow\n' > "$tmp/k/plugins/session-plugin/skills/session-workflow-capture/references/issue-format.md"
 run "$tmp/k"
 assert "K workflow-capture template without section exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "K names the workflow-capture template" "$(contains "$OUT" 'TYPE=missing_processing.*session-workflow-capture/references/issue-format.md')"

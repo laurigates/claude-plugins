@@ -61,7 +61,7 @@ Parse `$ARGUMENTS`:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `plugin` | whole repo | Scope to one plugin directory, e.g. `git-plugin` |
-| `plugin/skill` | — | Scope to one skill, e.g. `git-plugin/skills/git-commit` |
+| `plugin/skill` | — | Scope to one skill, e.g. `plugins/git-plugin/skills/git-commit` |
 | `--always-loaded` | off | Score only `CLAUDE.md` and the unscoped rules |
 | `--judge` | off | Also run Channel J on the target (one subagent per unit, max 3 units) |
 | `--budget N` | 100000 | Always-loaded char budget for the C5 ratchet |

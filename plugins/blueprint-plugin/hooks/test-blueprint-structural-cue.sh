@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression tests for blueprint-structural-cue.sh (ADR-0017 behavioral cue).
-# Run: bash blueprint-plugin/hooks/test-blueprint-structural-cue.sh
+# Run: bash plugins/blueprint-plugin/hooks/test-blueprint-structural-cue.sh
 #
 # Replaces hooks/spec/blueprint_structural_cue_spec.sh: that ShellSpec suite was
 # never executed anywhere (shellspec is not installed, not in CI, not in any

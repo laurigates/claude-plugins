@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for plan-review-runs.sh and merge-review.sh — pure jq, no network.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-plan-review-runs.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-plan-review-runs.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # plan-review-runs: small PRs share a group up to 3 PRs / 300 diff lines, a
@@ -18,7 +18,7 @@ PLAN="$SCRIPT_DIR/../plan-review-runs.sh"
 MERGE="$SCRIPT_DIR/../merge-review.sh"
 LISTER="$SCRIPT_DIR/../list-sweep-prs.sh"
 FIX="$SCRIPT_DIR/fixtures"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

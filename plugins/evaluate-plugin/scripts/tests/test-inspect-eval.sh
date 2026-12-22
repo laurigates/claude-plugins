@@ -14,7 +14,7 @@
 #      The single-skill form is `--plugin <plugin> --skill <skill>`.
 #
 # What this pins:
-#   (a) NUM_CASES for git-plugin/skills/git-commit equals jq '.evals|length'
+#   (a) NUM_CASES for plugins/git-plugin/skills/git-commit equals jq '.evals|length'
 #       (computed at run time, so adding a case does not break the test)
 #   (b) a fixture carrying a decoy `cases` key is counted from `.evals`
 #   (c) a skill with no evals.json reports EVALS_JSON_EXISTS=false, NUM_CASES=0
@@ -26,14 +26,14 @@
 # Showing it red: INSPECT_EVAL overrides the script under test and
 # EVAL_MATRIX_SKILL the SKILL.md, so the pre-fix versions can be run through
 # this suite without touching the working tree:
-#   git show origin/main:evaluate-plugin/scripts/inspect_eval.sh > /tmp/old.sh  # any pre-fix ref
-#   INSPECT_EVAL=/tmp/old.sh bash evaluate-plugin/scripts/tests/test-inspect-eval.sh
+#   git show <pre-fix ref>:evaluate-plugin/scripts/inspect_eval.sh > /tmp/old.sh  # root path before #3087
+#   INSPECT_EVAL=/tmp/old.sh bash plugins/evaluate-plugin/scripts/tests/test-inspect-eval.sh
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scripts_dir="$(dirname "$script_dir")"
 plugin_root="$(dirname "$scripts_dir")"
-repo_root="$(dirname "$plugin_root")"
+repo_root="$(dirname "$(dirname "$plugin_root")")"
 inspect="${INSPECT_EVAL:-$scripts_dir/inspect_eval.sh}"
 matrix_skill="${EVAL_MATRIX_SKILL:-$plugin_root/skills/evaluate-matrix/SKILL.md}"
 
@@ -68,7 +68,7 @@ fi
 trap 'rm -rf "$sandbox"' EXIT
 
 echo "=== TEST: git-commit NUM_CASES matches .evals length ==="
-gc_evals="$repo_root/git-plugin/skills/git-commit/evals.json"
+gc_evals="$repo_root/plugins/git-plugin/skills/git-commit/evals.json"
 expected_gc="$(jq '.evals | length' "$gc_evals")"
 gc_out="$(cd "$repo_root" && bash "$inspect" --plugin git-plugin --skill git-commit)"
 check "(a) EVALS_JSON_EXISTS for git-commit" "true" "$(field "$gc_out" EVALS_JSON_EXISTS)"
@@ -105,10 +105,10 @@ check "(c) EVALS_JSON_EXISTS=false" "false" "$(field "$ne_out" EVALS_JSON_EXISTS
 check "(c) NUM_CASES=0" "0" "$(field "$ne_out" NUM_CASES)"
 
 echo "=== TEST: mode 1 (--plugin-dir) still lists a plugin ==="
-m1_out="$(cd "$repo_root" && bash "$inspect" --plugin-dir git-plugin)"
+m1_out="$(cd "$repo_root" && bash "$inspect" --plugin-dir plugins/git-plugin)"
 m1_rc=$?
-expected_skills="$(find "$repo_root/git-plugin/skills" -maxdepth 3 -name SKILL.md | wc -l | tr -d ' ')"
-expected_evals="$(find "$repo_root/git-plugin/skills" -maxdepth 3 -name evals.json | wc -l | tr -d ' ')"
+expected_skills="$(find "$repo_root/plugins/git-plugin/skills" -maxdepth 3 -name SKILL.md | wc -l | tr -d ' ')"
+expected_evals="$(find "$repo_root/plugins/git-plugin/skills" -maxdepth 3 -name evals.json | wc -l | tr -d ' ')"
 check "(d) mode 1 exits 0" "0" "$m1_rc"
 check "(d) SKILLS_DIR_EXISTS=true" "true" "$(field "$m1_out" SKILLS_DIR_EXISTS)"
 check "(d) SKILL_COUNT matches the SKILL.md glob" "$expected_skills" "$(field "$m1_out" SKILL_COUNT)"
@@ -117,7 +117,7 @@ check "(d) git-commit/evals.json is listed under === EVALS ===" "yes" \
   "$(grep -q 'git-commit/evals.json$' <<<"$m1_out" && echo yes || echo no)"
 
 echo "=== TEST: mode 1 on a skill dir fails (the old matrix invocation) ==="
-bad_out="$(cd "$repo_root" && bash "$inspect" --plugin-dir git-plugin/skills/git-commit)"
+bad_out="$(cd "$repo_root" && bash "$inspect" --plugin-dir plugins/git-plugin/skills/git-commit)"
 bad_rc=$?
 check "(e) --plugin-dir <plugin>/skills/<skill> exits 1" "1" "$bad_rc"
 check "(e) and reports STATUS=ERROR" "ERROR" "$(field "$bad_out" STATUS)"

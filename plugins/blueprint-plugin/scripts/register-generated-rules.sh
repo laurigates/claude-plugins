@@ -20,7 +20,7 @@
 # ── THE CONTRACT (all four sites must agree; see #2331) ───────────────────────
 #
 #   SHAPE      `generated.rules` is an OBJECT map, per
-#              blueprint-plugin/schemas/manifest.schema.json
+#              plugins/blueprint-plugin/schemas/manifest.schema.json
 #              (`generatedBucket`: filename -> `generatedRecord`). It is not an
 #              array. Consumers iterate it with `to_entries[]`.
 #
@@ -44,7 +44,7 @@
 #
 #   HASH FORM  `content_hash` is a BARE lowercase hex sha256 digest, with no
 #              `sha256:` prefix. Both readers (`blueprint-sync` Step 2b and
-#              `blueprint-plugin/hooks/blueprint-drift-probe.sh`) compare the
+#              `plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh`) compare the
 #              raw output of `sha256sum`/`shasum -a 256` against this field, so
 #              a prefixed value can never match and every rule reads as
 #              perpetually modified.

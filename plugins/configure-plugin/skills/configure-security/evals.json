@@ -1,6 +1,6 @@
 {
   "skill_name": "configure-security",
-  "skill_path": "configure-plugin/skills/configure-security/SKILL.md",
+  "skill_path": "plugins/configure-plugin/skills/configure-security/SKILL.md",
   "evals": [
     {
       "id": "sec-001",

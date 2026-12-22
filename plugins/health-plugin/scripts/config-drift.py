@@ -787,7 +787,7 @@ def _is_generator_template(dirpath: Path, root: Path) -> bool:
     the template repo's own front matter, not the payload. Flat layouts
     (cargo-generate, copier without `_subdirectory`) do make the manifest's own
     directory the payload -- which is why C excludes when corroborated by D, the
-    shape the real instance here has (`foundryvtt-plugin/templates/
+    shape the real instance here has (`plugins/foundryvtt-plugin/templates/
     foundryvtt-module/` carries `cargo-generate.toml` beside its CLAUDE.md).
 
     D alone is the false positive that motivated the redesign. It excludes only
@@ -809,7 +809,7 @@ def _is_generator_template(dirpath: Path, root: Path) -> bool:
 
     Note this is COLLECTOR-LOCAL and `templates` is deliberately NOT added to
     SKIP_PARTS. Executed: a global skip drops
-    `obsidian-plugin/skills/templates/SKILL.md`, a genuine frontmattered skill,
+    `plugins/obsidian-plugin/skills/templates/SKILL.md`, a genuine frontmattered skill,
     which in turn silently breaks `check_stub_integrity` for any pointer stub
     that delegates to it -- a broken-stub ERROR manufactured by the exclusion.
     """
@@ -1846,7 +1846,7 @@ def fixture_sim_fn(fixture_path: Path):
     """A `sim(a, b)` callable reading precomputed scores from a JSON fixture.
 
     THE TEST SEAM, and the reason `check_promotion_candidates` takes a callable
-    at all. `health-plugin/scripts/tests/test-config-drift.sh` is listed in
+    at all. `plugins/health-plugin/scripts/tests/test-config-drift.sh` is listed in
     `scripts/required-to-run-tests.txt`, where a SKIP is an ERROR; numpy and
     fastembed are absent from the system `python3` that both real callers
     invoke. Injecting the scores is what keeps the whole verdict -- the

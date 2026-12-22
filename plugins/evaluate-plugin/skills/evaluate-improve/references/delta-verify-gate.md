@@ -22,7 +22,7 @@ first), never the live SKILL.md:
    Task subagent (`subagent_type: general-purpose`) per case with the candidate
    content as the skill context (the same rollout machinery as Step 5a; use
    `prepare_run.sh`), and grade each transcript with
-   `python3 evaluate-plugin/scripts/grade_deterministic.py`.
+   `python3 plugins/evaluate-plugin/scripts/grade_deterministic.py`.
 2. Compute `delta = (source failures before) − (source failures after)`.
 3. **Gate:** apply only when `delta > 0` (the candidate fixes at least one
    motivating failure and regresses none of the others). When `delta <= 0`, do

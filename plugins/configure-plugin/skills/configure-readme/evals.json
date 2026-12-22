@@ -1,6 +1,6 @@
 {
   "skill_name": "configure-readme",
-  "skill_path": "configure-plugin/skills/configure-readme/SKILL.md",
+  "skill_path": "plugins/configure-plugin/skills/configure-readme/SKILL.md",
   "evals": [
     {
       "id": "rdm-001",

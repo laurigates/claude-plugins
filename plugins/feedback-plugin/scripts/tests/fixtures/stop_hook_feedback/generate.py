@@ -18,7 +18,7 @@ sits in the transcripts a 7-day window reads.
 
 Run from the repo root after any Stop hook's prose changes:
 
-    python3 feedback-plugin/scripts/tests/fixtures/stop_hook_feedback/generate.py
+    python3 plugins/feedback-plugin/scripts/tests/fixtures/stop_hook_feedback/generate.py
 
 `test_friction_parse.py::test_stop_fixture_matches_deployed_hooks` fails when
 the checked-in fixture has drifted from the hooks.
@@ -31,13 +31,17 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[4]
-HOOKS = REPO_ROOT / "hooks-plugin" / "hooks"
+REPO_ROOT = HERE.parents[5]
+HOOKS = REPO_ROOT / "plugins" / "hooks-plugin" / "hooks"
 TASK_COMPLETENESS = HOOKS / "task-completeness.sh"
 CALENDAR = HOOKS / "no-calendar-estimates.sh"
 STASH_REMINDER = HOOKS / "git-stash-reminder.sh"
-SESSION_END_NUDGE = REPO_ROOT / "session-plugin" / "hooks" / "session-end-nudge.sh"
-HOOKS_MANIFEST = REPO_ROOT / "hooks-plugin" / ".claude-plugin" / "plugin.json"
+SESSION_END_NUDGE = (
+    REPO_ROOT / "plugins" / "session-plugin" / "hooks" / "session-end-nudge.sh"
+)
+HOOKS_MANIFEST = (
+    REPO_ROOT / "plugins" / "hooks-plugin" / ".claude-plugin" / "plugin.json"
+)
 
 PREFIX = "Stop hook feedback:\n"
 

@@ -31,7 +31,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # CHECK_PERMISSIONS_COVERAGE_SCRIPT runs the suite against another copy.
 check_script="${CHECK_PERMISSIONS_COVERAGE_SCRIPT:-${script_dir}/../check-permissions-coverage.sh}"
-repo_root="$(cd "${script_dir}/../../../../.." && pwd)"
+repo_root="$(cd "${script_dir}/../../../../../.." && pwd)"
 contract_script="${repo_root}/scripts/check-structured-output-contract.sh"
 
 pass_count=0

@@ -5,7 +5,7 @@
 #
 # A summary that says "two or more independent conventional commits rebase"
 # reads a PR with two commits sharing one type(scope) as rebase-eligible, but
-# git-plugin/scripts/pr-merge-method.py classifies it single_concern and
+# plugins/git-plugin/scripts/pr-merge-method.py classifies it single_concern and
 # squashes it. The section must name that case, point at the decision's source,
 # and fit SKILL.md inside the 10,000-character band test-no-force-stack.sh pins.
 #

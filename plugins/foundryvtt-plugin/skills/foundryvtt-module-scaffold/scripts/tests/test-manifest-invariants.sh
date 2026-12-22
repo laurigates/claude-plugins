@@ -176,7 +176,7 @@ echo "=== RENOVATE SEES EVERY SCAFFOLD PIN ==="
 # stops matching the path, would let the next bump break parity again. So this
 # applies renovate.json's own patterns to scaffold.py and requires every
 # constant to be extracted, under the depName and value package.json uses.
-RENOVATE_JSON="${SCRIPT_DIR}/../../../../../renovate.json"
+RENOVATE_JSON="${SCRIPT_DIR}/../../../../../../renovate.json"
 TEMPLATE_PKG="${SCRIPT_DIR}/../../../../templates/foundryvtt-module/package.json"
 renovate_view="$(python3 - "$RENOVATE_JSON" "$SCAFFOLD" "$TEMPLATE_PKG" <<'PY'
 import json, re, sys

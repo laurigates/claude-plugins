@@ -103,7 +103,7 @@ config_compute() {
     # The analyzer's stderr is CAPTURED, not discarded. Discarding it made a dead
     # analyzer indistinguishable from a clean corpus: on empty output this block
     # fell through to a bare `drift_emit`, whose empty `findings` array IS the
-    # "checked, no drift" verdict per hooks-plugin/hooks/lib/drift-protocol.sh, and
+    # "checked, no drift" verdict per plugins/hooks-plugin/hooks/lib/drift-protocol.sh, and
     # the hook exited 0. The analyzer now imports `lib.probe`, so it CAN die before
     # printing anything (ModuleNotFoundError, a syntax error in the module) — a
     # failure class the import-free version could not have. This hook introduced the
@@ -134,7 +134,7 @@ config_compute() {
         #
         # Gating on `[ "$ANALYZER_RC" -ne 0 ]` here therefore let exit-0 emptiness
         # fall through to a bare `drift_emit`, whose empty `findings` array IS the
-        # "checked, no drift" verdict per hooks-plugin/hooks/lib/drift-protocol.sh —
+        # "checked, no drift" verdict per plugins/hooks-plugin/hooks/lib/drift-protocol.sh —
         # a false all-clear written by a dead analyzer. So: always report. The exit
         # code and stderr only choose the wording and the severity.
 
@@ -248,7 +248,7 @@ config_compute() {
     #   carries "Consolidation opportunities: Multiple agents that could be merged"
     #   -- the literal action a near-identical agent pair calls for -- and its
     #   inventory is agent FILES rather than `.claude/agents/`. Caveat worth naming:
-    #   its Context block globs `agents-plugin/agents/*` specifically, which is 12 of
+    #   its Context block globs `plugins/agents-plugin/agents/*` specifically, which is 12 of
     #   this marketplace's 21 agents, so the finding's own `paths` do the locating
     #   for the other 9. Widening that glob to `*/agents/*.md` belongs in
     #   agents-plugin, not here.

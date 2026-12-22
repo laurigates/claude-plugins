@@ -209,7 +209,7 @@ which `/configure:claude-plugins`, `/configure:mcp` and the portfolio reconciler
 all read. `scripts/check-repo-baseline-policy.sh` in the repo root validates it.
 Its `blueprint` block is report-only: the reconciler flags a repo whose blueprint
 manifest is elsewhere or below `formatVersion`, which must equal the `target=` in
-`blueprint-plugin/skills/blueprint-upgrade/SKILL.md` (bump both together).
+`plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md` (bump both together).
 
 ### Set Up Claude Code on the Web
 

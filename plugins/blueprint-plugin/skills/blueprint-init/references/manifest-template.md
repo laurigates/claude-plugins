@@ -128,7 +128,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
 ## Notes
 
 `created_by.blueprint_plugin` is the **plugin** version from
-`blueprint-plugin/.claude-plugin/plugin.json`, read at run time (SKILL.md Step 7
+`plugins/blueprint-plugin/.claude-plugin/plugin.json`, read at run time (SKILL.md Step 7
 gives the `jq` command). It is not `format_version`, and it changes on every
 plugin release, so it is never written as a literal (issue #2950).
 

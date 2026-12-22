@@ -17,7 +17,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 guard="${script_dir}/../check-configure-components.sh"
 contract="${script_dir}/../check-structured-output-contract.sh"
-real_lister="${script_dir}/../../configure-plugin/skills/configure-all/scripts/list-components.sh"
+real_lister="${script_dir}/../../plugins/configure-plugin/skills/configure-all/scripts/list-components.sh"
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 pass() { echo "PASS: $1"; }
@@ -30,9 +30,9 @@ sandbox="$(mktemp -d)"
 trap 'rm -rf "$sandbox"' EXIT
 
 build_fixture() {
-  rm -rf "${sandbox:?}/configure-plugin"
-  local skills="${sandbox}/configure-plugin/skills"
-  mkdir -p "${skills}/configure-all/scripts" "${sandbox}/configure-plugin/docs"
+  rm -rf "${sandbox:?}/plugins/configure-plugin"
+  local skills="${sandbox}/plugins/configure-plugin/skills"
+  mkdir -p "${skills}/configure-all/scripts" "${sandbox}/plugins/configure-plugin/docs"
   cp "$real_lister" "${skills}/configure-all/scripts/list-components.sh"
 
   for s in configure-all configure-foo configure-bar foo-standards; do
@@ -74,7 +74,7 @@ name: configure-all
 Run `/configure:foo --check-only` and `/configure:bar --check-only`.
 MD
 
-  cat > "${sandbox}/configure-plugin/docs/flow.md" <<'MD'
+  cat > "${sandbox}/plugins/configure-plugin/docs/flow.md" <<'MD'
 # Flow
 
 | Domain | Component skills | Reference skills |
@@ -83,7 +83,7 @@ MD
 | Orchestration | `configure-all` | |
 MD
 
-  cat > "${sandbox}/configure-plugin/README.md" <<'MD'
+  cat > "${sandbox}/plugins/configure-plugin/README.md" <<'MD'
 # Configure Plugin
 
 | Skill | Description |
@@ -111,7 +111,7 @@ pass "clean fixture output carries no REASON= and satisfies the contract"
 # Case B: hardcoded /configure:X not in manifest → skill_ref_unresolved
 # -----------------------------------------------------------------------------
 build_fixture
-printf 'Also run `/configure:ghost --check-only`.\n' >> "${sandbox}/configure-plugin/skills/configure-all/SKILL.md"
+printf 'Also run `/configure:ghost --check-only`.\n' >> "${sandbox}/plugins/configure-plugin/skills/configure-all/SKILL.md"
 outB="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for unresolved /configure:ghost"
 grep -q "TYPE=skill_ref_unresolved" <<<"$outB" || fail "expected skill_ref_unresolved issue:\n$outB"
 pass "unresolved /configure: literal in configure-all/SKILL.md fails"
@@ -122,8 +122,8 @@ pass "unresolved /configure: literal in configure-all/SKILL.md fails"
 # hardcoded list; reading SKILL.md alone could not see it.
 # -----------------------------------------------------------------------------
 build_fixture
-mkdir -p "${sandbox}/configure-plugin/skills/configure-all/references"
-printf 'Also run `/configure:ghost --check-only`.\n' > "${sandbox}/configure-plugin/skills/configure-all/references/flags.md"
+mkdir -p "${sandbox}/plugins/configure-plugin/skills/configure-all/references"
+printf 'Also run `/configure:ghost --check-only`.\n' > "${sandbox}/plugins/configure-plugin/skills/configure-all/references/flags.md"
 outB2="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for unresolved /configure:ghost in references/"
 grep -q "TYPE=skill_ref_unresolved" <<<"$outB2" || fail "expected skill_ref_unresolved issue from references/:\n$outB2"
 grep -q "^SKILL_FILES_READ=2$" <<<"$outB2" || fail "expected SKILL.md + 1 sidecar read:\n$outB2"
@@ -133,7 +133,7 @@ pass "unresolved /configure: literal in a configure-all references/*.md sidecar 
 # Case C: component missing from flow.md → flow_missing_component
 # -----------------------------------------------------------------------------
 build_fixture
-sed -i.bak 's/`configure-bar`//' "${sandbox}/configure-plugin/docs/flow.md" && rm -f "${sandbox}/configure-plugin/docs/flow.md.bak"
+sed -i.bak 's/`configure-bar`//' "${sandbox}/plugins/configure-plugin/docs/flow.md" && rm -f "${sandbox}/plugins/configure-plugin/docs/flow.md.bak"
 outC="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure when flow.md omits configure-bar"
 grep -q "TYPE=flow_missing_component" <<<"$outC" || fail "expected flow_missing_component issue:\n$outC"
 pass "flow.md missing a component fails"
@@ -147,7 +147,7 @@ pass "failing output carries REASON= and satisfies the contract"
 # Case D: flow.md names a skill not in the manifest → flow_dangling_skill
 # -----------------------------------------------------------------------------
 build_fixture
-printf '| Ghost | `configure-ghost` | |\n' >> "${sandbox}/configure-plugin/docs/flow.md"
+printf '| Ghost | `configure-ghost` | |\n' >> "${sandbox}/plugins/configure-plugin/docs/flow.md"
 outD="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for dangling configure-ghost in flow.md"
 grep -q "TYPE=flow_dangling_skill" <<<"$outD" || fail "expected flow_dangling_skill issue:\n$outD"
 pass "flow.md dangling skill fails"
@@ -156,7 +156,7 @@ pass "flow.md dangling skill fails"
 # Case E: README missing a manifest skill → readme_missing_skill
 # -----------------------------------------------------------------------------
 build_fixture
-sed -i.bak '/configure-bar/d' "${sandbox}/configure-plugin/README.md" && rm -f "${sandbox}/configure-plugin/README.md.bak"
+sed -i.bak '/configure-bar/d' "${sandbox}/plugins/configure-plugin/README.md" && rm -f "${sandbox}/plugins/configure-plugin/README.md.bak"
 outE="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure when README omits configure-bar"
 grep -q "TYPE=readme_missing_skill" <<<"$outE" || fail "expected readme_missing_skill issue:\n$outE"
 pass "README missing a skill fails"
@@ -165,8 +165,8 @@ pass "README missing a skill fails"
 # Case F: on-disk skill absent from manifest → manifest_disk_drift
 # -----------------------------------------------------------------------------
 build_fixture
-mkdir -p "${sandbox}/configure-plugin/skills/configure-orphan"
-printf -- '---\nname: configure-orphan\n---\n' > "${sandbox}/configure-plugin/skills/configure-orphan/SKILL.md"
+mkdir -p "${sandbox}/plugins/configure-plugin/skills/configure-orphan"
+printf -- '---\nname: configure-orphan\n---\n' > "${sandbox}/plugins/configure-plugin/skills/configure-orphan/SKILL.md"
 outF="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for on-disk skill missing from manifest"
 grep -q "TYPE=manifest_disk_drift" <<<"$outF" || fail "expected manifest_disk_drift issue:\n$outF"
 pass "on-disk skill absent from manifest fails"
@@ -177,12 +177,12 @@ pass "on-disk skill absent from manifest fails"
 # fanout_gate_on_ok. A gate on "did not return `STATUS=ERROR`" passes.
 # -----------------------------------------------------------------------------
 build_fixture
-printf '| The detector returned `STATUS=OK` | An empty roster has no fan-out width |\n' >> "${sandbox}/configure-plugin/skills/configure-all/SKILL.md"
+printf '| The detector returned `STATUS=OK` | An empty roster has no fan-out width |\n' >> "${sandbox}/plugins/configure-plugin/skills/configure-all/SKILL.md"
 outG="$(bash "$guard" --strict --root "$sandbox")" && fail "expected failure for a fan-out gate on STATUS=OK"
 grep -q "TYPE=fanout_gate_on_ok" <<<"$outG" || fail "expected fanout_gate_on_ok issue:\n$outG"
 pass "fan-out gate on STATUS=OK fails"
 build_fixture
-printf '| The detector did not return `STATUS=ERROR` | An empty roster has no fan-out width |\n' >> "${sandbox}/configure-plugin/skills/configure-all/SKILL.md"
+printf '| The detector did not return `STATUS=ERROR` | An empty roster has no fan-out width |\n' >> "${sandbox}/plugins/configure-plugin/skills/configure-all/SKILL.md"
 outG2="$(bash "$guard" --strict --root "$sandbox")" || fail "expected exit 0 for a fan-out gate on not-ERROR:\n$outG2"
 pass "fan-out gate on not-ERROR passes"
 

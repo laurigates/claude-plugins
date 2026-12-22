@@ -78,7 +78,7 @@ fi
 
 # ---- check 2: generated rule content_hash drift ----
 # generated.rules is an OBJECT map, filename -> generatedRecord, per
-# blueprint-plugin/schemas/manifest.schema.json — NOT an array. Iterating it as
+# plugins/blueprint-plugin/schemas/manifest.schema.json — NOT an array. Iterating it as
 # an array (`(.generated.rules // [])[]`) yields nothing on every real manifest,
 # so this check silently passed over every registered rule (issue #2331).
 #

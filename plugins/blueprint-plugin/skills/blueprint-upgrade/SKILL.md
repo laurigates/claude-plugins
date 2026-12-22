@@ -46,7 +46,7 @@ Run the snippet in Step 2. It resolves `$MANIFEST` (if no manifest exists, sugge
 
 ```bash
 # Resolve manifest path once — use $MANIFEST in all subsequent jq commands.
-# Same order as blueprint-plugin/scripts/get-validation-config.sh.
+# Same order as plugins/blueprint-plugin/scripts/get-validation-config.sh.
 if [[ -f docs/blueprint/manifest.json ]]; then
   MANIFEST=docs/blueprint/manifest.json        # v3.0+ canonical (what /blueprint:init writes)
 elif [[ -f docs/blueprint/.manifest.json ]]; then

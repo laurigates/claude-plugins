@@ -319,7 +319,7 @@ subsumes the old `-BLOCKED` filter and automatically respects `wait:` /
 
 ## Shared scripts
 
-Logic shared across skills lives in `taskwarrior-plugin/scripts/` and is invoked
+Logic shared across skills lives in `plugins/taskwarrior-plugin/scripts/` and is invoked
 from skill bodies as `${CLAUDE_SKILL_DIR}/../../scripts/<name>.sh`:
 
 | Script | Used by | Purpose |

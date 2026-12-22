@@ -9,7 +9,7 @@
 # the schema/hook reconciliation.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # THE THREE DEFECTS THIS PINS (each one shipped, each one silent):
 #
@@ -301,7 +301,7 @@ fi
 # The published pre-commit hook must call that same entry point in --strict
 # mode, and select documents (not their README index) — a typo here passes
 # every consumer commit silently.
-REPO_ROOT="$(cd "${PLUGIN_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${PLUGIN_DIR}/../.." && pwd)"
 manifest_check="$(uv run --quiet --with pyyaml python3 - "$REPO_ROOT/.pre-commit-hooks.yaml" <<'PY' 2>&1
 import os, re, sys, yaml
 hooks = {h["id"]: h for h in yaml.safe_load(open(sys.argv[1]))}

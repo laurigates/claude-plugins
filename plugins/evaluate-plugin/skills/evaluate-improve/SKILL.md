@@ -45,7 +45,7 @@ Parse these from `$ARGUMENTS`:
 
 Read the most recent benchmark from:
 ```
-<plugin-name>/skills/<skill-name>/eval-results/benchmark.json
+plugins/<plugin-name>/skills/<skill-name>/eval-results/benchmark.json
 ```
 
 If no results exist, suggest running `/evaluate:skill` first and stop.
@@ -59,11 +59,11 @@ gate below:
 
 ```bash
 jq -r '[.results[] | select(.config == "with_skill") | select(any(.runs[]; (.grading.summary.pass_rate // 0) < 1)) | .eval_id] | unique' \
-  <plugin>/skills/<skill>/eval-results/benchmark.json
+  plugins/<plugin>/skills/<skill>/eval-results/benchmark.json
 ```
 
 A case counts as failed when any of its runs missed an assertion or has no grade.
-The shape is `benchmark.json` in `evaluate-plugin/references/schemas.md`.
+The shape is `benchmark.json` in `plugins/evaluate-plugin/references/schemas.md`.
 
 This set is distinct from the golden `evals.json` suite as a whole: the golden
 set measures overall pass rate, the source-failure set measures whether the
@@ -190,9 +190,9 @@ Changes applied. Run `/evaluate:skill <plugin/skill-name>` to measure improvemen
 
 | Context | Command |
 |---------|---------|
-| Read benchmark | `jq .summary <plugin>/skills/<skill>/eval-results/benchmark.json` |
-| Read history | `jq '.iterations[-1]' <plugin>/skills/<skill>/eval-results/history.json` |
-| Check pass rate | `jq '.summary.with_skill.mean_pass_rate' <plugin>/skills/<skill>/eval-results/benchmark.json` |
+| Read benchmark | `jq .summary plugins/<plugin>/skills/<skill>/eval-results/benchmark.json` |
+| Read history | `jq '.iterations[-1]' plugins/<plugin>/skills/<skill>/eval-results/history.json` |
+| Check pass rate | `jq '.summary.with_skill.mean_pass_rate' plugins/<plugin>/skills/<skill>/eval-results/benchmark.json` |
 | Source-failure set | The `jq` command in [Step 1](#step-1-load-eval-results) |
 
 ## Quick Reference

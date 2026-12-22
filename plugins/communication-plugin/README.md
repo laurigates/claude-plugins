@@ -99,7 +99,7 @@ Structured guidelines for drafting GitHub issues and technical tickets using Wha
 ## Plugin Structure
 
 ```
-communication-plugin/
+plugins/communication-plugin/
 ├── .claude-plugin/
 │   └── plugin.json          # Plugin metadata
 ├── skills/

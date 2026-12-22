@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for list-sweep-prs.sh — offline, from fixtures/graphql-pages.json.
 #
-# Run: bash git-plugin/skills/git-pr-sweep/scripts/tests/test-list-sweep-prs.sh
+# Run: bash plugins/git-plugin/skills/git-pr-sweep/scripts/tests/test-list-sweep-prs.sh
 # Exit 0 = all pass, 1 = failures.
 #
 # A `gh` shim that records every call sits first on PATH, so a fixture seam that
@@ -11,7 +11,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LISTER="$SCRIPT_DIR/../list-sweep-prs.sh"
 FIX="$SCRIPT_DIR/fixtures"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../../../.." && pwd)"
 VALIDATOR="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 PASS=0
 FAIL=0

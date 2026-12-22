@@ -19,7 +19,7 @@
 #                                     `<rule>.md`                  (rule_backref)
 #   anything else                  -> unmapped (counted, not swept)
 #
-# A plugin dir is a top-level dir named `*-plugin` or carrying
+# A plugin dir is a dir at the root or in plugins/, named `*-plugin` or carrying
 # `.claude-plugin/plugin.json`. The skill/plugin rung mirrors the staged-path
 # derivation of the repo-root scripts/check-plugin-readme-currency.sh (dot-dirs
 # skipped, set-vs-unset seam), which is not shipped with this plugin and so
@@ -185,7 +185,12 @@ add_candidate() {
 mapped=0
 unmapped=0
 for staged_path in "${staged_list[@]}"; do
+  # Plugins sit at the repo root or in plugins/.
   top="${staged_path%%/*}"
+  if [[ "$staged_path" == plugins/*/* ]]; then
+    top="${staged_path#plugins/}"
+    top="plugins/${top%%/*}"
+  fi
   if [ "$staged_path" != "$top" ] && [[ "$top" != .* ]] &&
     { [[ "$top" == *-plugin ]] || [ -f "${root}/${top}/.claude-plugin/plugin.json" ]; }; then
     rest="${staged_path#"$top"/}"
@@ -197,7 +202,8 @@ for staged_path in "${staged_list[@]}"; do
         ;;
     esac
     sub="${rest%%/*}"
-    short="${top%-plugin}"
+    plugin_name="${top##*/}"
+    short="${plugin_name%-plugin}"
     keys=()
     advertised=false
     case "$sub" in
@@ -225,7 +231,7 @@ for staged_path in "${staged_list[@]}"; do
     add_candidate "${top}/.claude-plugin/plugin.json" plugin_manifest "$staged_path" ${keys[@]+"${keys[@]}"}
     if [ "$advertised" = true ]; then
       for catalog in "${CATALOG_FILES[@]}"; do
-        add_candidate "$catalog" catalog "$staged_path" "$(ere_escape "$top")" ${keys[@]+"${keys[@]}"}
+        add_candidate "$catalog" catalog "$staged_path" "$(ere_escape "$plugin_name")" ${keys[@]+"${keys[@]}"}
       done
     fi
     mapped=$((mapped + 1))

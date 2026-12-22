@@ -15,7 +15,7 @@ Four consequences:
   `meta.name` must be exactly `evaluate-skill`. Both
   children have to agree on that literal. Registration, the one-level nesting limit,
   and what to do when the name does not resolve are in
-  [`docs/dynamic-workflow-registration.md`](../../../../docs/dynamic-workflow-registration.md).
+  [`docs/dynamic-workflow-registration.md`](../../../../../docs/dynamic-workflow-registration.md).
   Register this one and nothing else.
 
 - **No agent in this harness is worktree-isolated, and that is deliberate.** Every

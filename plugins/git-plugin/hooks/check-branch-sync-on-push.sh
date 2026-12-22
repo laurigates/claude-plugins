@@ -68,7 +68,7 @@ if ! grep -q 'git' <<<"$COMMAND" || ! grep -qE 'commit|push' <<<"$COMMAND"; then
 PARSED=0
 IS_PUSH=0
 PC_LIB_MISSING=0
-# shellcheck source=git-plugin/hooks/lib/parsed-commands.sh
+# shellcheck source=plugins/git-plugin/hooks/lib/parsed-commands.sh
 . "$(dirname "$0")/lib/parsed-commands.sh" 2>/dev/null || PC_LIB_MISSING=1
 if [ "$PC_LIB_MISSING" = 0 ] && pc_scan "$COMMAND"; then
     PARSED=1

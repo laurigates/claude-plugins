@@ -98,7 +98,7 @@ if [ -n "$schema_errors" ]; then
     [ -n "$msg" ] && msg="${msg}
 
 "
-    msg="${msg}Blueprint schema check: a document you just changed violates its schema (blueprint-plugin/schemas/). The edit was kept; fix these before committing, because the blueprint-doc-schemas pre-commit hook fails on ERROR.
+    msg="${msg}Blueprint schema check: a document you just changed violates its schema (plugins/blueprint-plugin/schemas/). The edit was kept; fix these before committing, because the blueprint-doc-schemas pre-commit hook fails on ERROR.
 ${detail}"
 fi
 if [ -n "$msg" ]; then

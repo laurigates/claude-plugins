@@ -20,7 +20,7 @@ reports an issue with no type label.
   otherwise no label, and omit the `--label` flag
 
 **The label is the routing key.** The weekly `friction-learner` agent
-(`feedback-plugin/agents/friction-learner.md`, Step 0) fetches open
+(`plugins/feedback-plugin/agents/friction-learner.md`, Step 0) fetches open
 `session-feedback` issues as friction hypotheses and `positive-feedback` issues
 as stability markers, in two separate queries. A positive finding therefore
 carries `positive-feedback` alone; it does not need `session-feedback` to be

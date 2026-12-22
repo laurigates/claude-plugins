@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for friction_cluster.py.
 
-Run: python3 feedback-plugin/scripts/tests/test_friction_cluster.py
+Run: python3 plugins/feedback-plugin/scripts/tests/test_friction_cluster.py
 """
 
 from __future__ import annotations

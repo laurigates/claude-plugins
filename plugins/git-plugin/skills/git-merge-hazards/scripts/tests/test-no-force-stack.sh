@@ -102,14 +102,14 @@ export GIT_TERMINAL_PROMPT=0
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-ROOT_DIR="$(cd "${SKILL_DIR}/../../.." && pwd)"
+ROOT_DIR="$(cd "${SKILL_DIR}/../../../.." && pwd)"
 SKILL_FILE="${SKILL_DIR}/SKILL.md"
 REF_DIR="${SKILL_DIR}/references"
 NOFORCE_FILE="${REF_DIR}/no-force-push-stack.md"
 GATE_FILE="${REF_DIR}/stacked-chain-push.md"
 SYNC_FILE="${REF_DIR}/sync-notes.md"
 FIELDS_FILE="${ROOT_DIR}/.claude/rules/gh-json-fields.md"
-README_FILE="${ROOT_DIR}/git-plugin/README.md"
+README_FILE="${ROOT_DIR}/plugins/git-plugin/README.md"
 MANIFEST_FILE="${ROOT_DIR}/scripts/required-to-run-tests.txt"
 WORKFLOW_FILE="${ROOT_DIR}/.github/workflows/test-skill-scripts.yml"
 
@@ -1949,19 +1949,19 @@ check "gh-json-fields: two-read stability guidance kept" yes \
 check "README: the git-merge-hazards row names the no-force route" yes \
     "$(has "$README_FILE" 'no-force merge-main route')"
 check "test is registered as a required test" yes \
-    "$(has "$MANIFEST_FILE" 'git-plugin/skills/git-merge-hazards/scripts/tests/test-no-force-stack.sh')"
+    "$(has "$MANIFEST_FILE" 'plugins/git-plugin/skills/git-merge-hazards/scripts/tests/test-no-force-stack.sh')"
 
 # A PR that edits only the reference recipe, or only the field rule, must still run this suite.
 check "workflow: the pull_request paths run the suite on an edit to the no-force reference" yes \
-    "$(yn workflow_has "$WORKFLOW_FILE" pull_request 'git-plugin/skills/git-merge-hazards/**')"
+    "$(yn workflow_has "$WORKFLOW_FILE" pull_request 'plugins/git-plugin/skills/git-merge-hazards/**')"
 check "workflow: the push paths run the suite on an edit to the no-force reference" yes \
-    "$(yn workflow_has "$WORKFLOW_FILE" push 'git-plugin/skills/git-merge-hazards/**')"
+    "$(yn workflow_has "$WORKFLOW_FILE" push 'plugins/git-plugin/skills/git-merge-hazards/**')"
 check "workflow: the pull_request paths run the suite on an edit to gh-json-fields.md" yes \
     "$(yn workflow_has "$WORKFLOW_FILE" pull_request '.claude/rules/gh-json-fields.md')"
 check "workflow: the push paths run the suite on an edit to gh-json-fields.md" yes \
     "$(yn workflow_has "$WORKFLOW_FILE" push '.claude/rules/gh-json-fields.md')"
 check "control: a trigger whose paths omit the reference fails the pin" no \
-    "$(yn workflow_has "$sandbox/wf-no-ref.yml" pull_request 'git-plugin/skills/git-merge-hazards/**')"
+    "$(yn workflow_has "$sandbox/wf-no-ref.yml" pull_request 'plugins/git-plugin/skills/git-merge-hazards/**')"
 
 check "sync-notes: §3's pointer names its target instead of a direction" yes \
     "$(has "$SNF" "(see **Diverged, not yet mirrored: §3's registration race**)")"

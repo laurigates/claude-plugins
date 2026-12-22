@@ -222,7 +222,7 @@ exit 0
         "hooks": [
           {
             "type": "command",
-            "command": "bash $CLAUDE_PROJECT_DIR/hooks-plugin/hooks/bash-antipatterns.sh",
+            "command": "bash $CLAUDE_PROJECT_DIR/plugins/hooks-plugin/hooks/bash-antipatterns.sh",
             "timeout": 5
           }
         ]

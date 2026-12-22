@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for friction_parse.py.
 
-Run: python3 feedback-plugin/scripts/tests/test_friction_parse.py
+Run: python3 plugins/feedback-plugin/scripts/tests/test_friction_parse.py
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PARSER = HERE.parent / "friction_parse.py"
 FIXTURES = HERE / "fixtures"
-REPO_ROOT = HERE.parent.parent.parent
-HOOK_SCRIPT = REPO_ROOT / "hooks-plugin" / "hooks" / "bash-antipatterns.sh"
+REPO_ROOT = HERE.parents[3]
+HOOK_SCRIPT = REPO_ROOT / "plugins" / "hooks-plugin" / "hooks" / "bash-antipatterns.sh"
 
 
 def deployed_head_tail_block_message() -> str:
@@ -241,7 +241,7 @@ def test_evidence_budget_reaches_hook_message_tail():
     # The fixture must carry the message the hook actually ships, byte for byte.
     deployed = deployed_head_tail_block_message()
     assert deployed in source, (
-        "fixture drifted from hooks-plugin/hooks/bash-antipatterns.sh; "
+        "fixture drifted from plugins/hooks-plugin/hooks/bash-antipatterns.sh; "
         "regenerate it from the deployed block message"
     )
 
@@ -661,7 +661,7 @@ def test_detector_fixture_matches_deployed_hook():
     A retyped message reads identically in a diff while matching a needle the
     real hook never emits, so a broken split and a clean one would produce the
     same-looking fixture. Regenerate with
-    `python3 feedback-plugin/scripts/tests/fixtures/hook_detector_split/generate.py`.
+    `python3 plugins/feedback-plugin/scripts/tests/fixtures/hook_detector_split/generate.py`.
     """
     gen = _detector_generator()
     messages = [msg for _script, msg in gen.deployed()]
@@ -680,7 +680,7 @@ def test_detector_fixture_matches_deployed_hook():
     for needle, _command, expected_sig in gen.DETECTORS:
         deployed = gen.select(messages, needle)
         assert deployed in fixture_text, (
-            f"fixture drifted from hooks-plugin/hooks/bash-{{antipatterns,safety}}.sh for "
+            f"fixture drifted from plugins/hooks-plugin/hooks/bash-{{antipatterns,safety}}.sh for "
             f"{expected_sig}; regenerate it from the deployed block message"
         )
         assert expected_sig in DETECTOR_SIGNATURES, (
@@ -1008,88 +1008,88 @@ def test_harness_worktree_edit_guard_has_own_signature():
 # the needle reads, so the tripwire below checks that it is still in the hook.
 UNSTAMPED_MESSAGE_KEYS = (
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Command accesses a sensitive file matching '\\.env\\b' (matched: 'x').",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Command may expose secret environment variables.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Dumping the full environment may expose secrets.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Access to .env file 'a/.env' denied. These files contain secrets.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Access to SSH key/config '~/.ssh/id' denied.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Access to cloud credentials '~/.aws/credentials' denied.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Access to credential file '~/.netrc' denied.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/secret-protection.sh",
+        "plugins/hooks-plugin/hooks/secret-protection.sh",
         "BLOCKED: Access to private key file 'k.pem' denied.",
         "hook:secret-protection",
     ),
     (
-        "hooks-plugin/hooks/worktree-location-guard.sh",
+        "plugins/hooks-plugin/hooks/worktree-location-guard.sh",
         "WORKTREE LOCATION: '../wt' resolves to /x, outside /repo/.claude/worktrees.",
         "hook:worktree-location-guard",
     ),
     (
-        "git-plugin/hooks/validate-pr-issue-links.sh",
+        "plugins/git-plugin/hooks/validate-pr-issue-links.sh",
         "PR ISSUE LINKING: PR body is missing issue closing keywords.",
         "hook:pr-issue-linking",
     ),
     (
-        "hooks-plugin/hooks/external-pr-merge-guard.sh",
+        "plugins/hooks-plugin/hooks/external-pr-merge-guard.sh",
         "Refusing this GraphQL call: its query is a shell variable or command substitution.",
         "hook:external-pr-merge-guard",
     ),
     (
         # 2026-W52: 1 of the 4 unclassified hook blocks.
-        "hooks-plugin/hooks/external-pr-merge-guard.sh",
+        "plugins/hooks-plugin/hooks/external-pr-merge-guard.sh",
         "Refusing this command: a shell reads its script from a pipe (… | bash), so this hook cannot see whether — or what — it merges.",
         "hook:external-pr-merge-guard",
     ),
     (
-        "terraform-plugin/hooks/validate-terraform-apply.sh",
+        "plugins/terraform-plugin/hooks/validate-terraform-apply.sh",
         "TERRAFORM SAFETY: Run 'terraform plan' before 'terraform apply'.",
         "hook:terraform-apply",
     ),
     (
-        "terraform-plugin/hooks/terraform-lock-pipe-guard.sh",
+        "plugins/terraform-plugin/hooks/terraform-lock-pipe-guard.sh",
         "TERRAFORM STATE LOCK: 'terraform plan' piped into an early-closing reader (head).",
         "hook:terraform-state-lock",
     ),
     (
-        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "plugins/kubernetes-plugin/hooks/validate-kubectl-context.sh",
         "KUBECTL SAFETY: Missing --context flag.",
         "hook:kube-context",
     ),
     (
-        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "plugins/kubernetes-plugin/hooks/validate-kubectl-context.sh",
         "HELM SAFETY: Missing --kube-context flag.",
         "hook:kube-context",
     ),
     (
-        "kubernetes-plugin/hooks/validate-kubectl-context.sh",
+        "plugins/kubernetes-plugin/hooks/validate-kubectl-context.sh",
         "SKAFFOLD SAFETY: Missing --kube-context flag.",
         "hook:kube-context",
     ),
@@ -1176,7 +1176,7 @@ def test_stop_fixture_matches_deployed_hooks():
     """The fixture must carry the reasons the hooks actually ship.
 
     Regenerate with
-    `python3 feedback-plugin/scripts/tests/fixtures/stop_hook_feedback/generate.py`.
+    `python3 plugins/feedback-plugin/scripts/tests/fixtures/stop_hook_feedback/generate.py`.
     """
     regenerated = [json.loads(line) for line in _stop_generator().build_lines()]
     committed = [

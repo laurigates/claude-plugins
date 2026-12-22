@@ -1,6 +1,6 @@
 {
   "skill_name": "test-tier-selection",
-  "skill_path": "testing-plugin/skills/test-tier-selection/SKILL.md",
+  "skill_path": "plugins/testing-plugin/skills/test-tier-selection/SKILL.md",
   "evals": [
     {
       "id": "tts-001",

@@ -39,12 +39,12 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-TW_HELPER="${REPO_ROOT}/taskwarrior-plugin/hooks/lib/drift-probe-cache.sh"
-HP_HELPER="${REPO_ROOT}/health-plugin/hooks/lib/drift-probe-cache.sh"
-PROTO="${REPO_ROOT}/hooks-plugin/hooks/lib/drift-protocol.sh"
-TW_PROBE="${REPO_ROOT}/taskwarrior-plugin/hooks/taskwarrior-drift-probe.sh"
-HP_PROBE="${REPO_ROOT}/health-plugin/hooks/config-drift-probe.sh"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+TW_HELPER="${REPO_ROOT}/plugins/taskwarrior-plugin/hooks/lib/drift-probe-cache.sh"
+HP_HELPER="${REPO_ROOT}/plugins/health-plugin/hooks/lib/drift-probe-cache.sh"
+PROTO="${REPO_ROOT}/plugins/hooks-plugin/hooks/lib/drift-protocol.sh"
+TW_PROBE="${REPO_ROOT}/plugins/taskwarrior-plugin/hooks/taskwarrior-drift-probe.sh"
+HP_PROBE="${REPO_ROOT}/plugins/health-plugin/hooks/config-drift-probe.sh"
 
 pass=0
 fail=0

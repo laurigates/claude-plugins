@@ -5,7 +5,7 @@ reviewed: 2026-11-02
 paths:
   - "**/biome.json"
   - "**/biome.jsonc"
-  - "foundryvtt-plugin/skills/foundryvtt-module-scaffold/scaffold.py"
+  - "plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scaffold.py"
 ---
 
 # Biome ≥ 2.6 Formats Markdown — Keep It Off Here
@@ -43,4 +43,4 @@ running `biome migrate` alone doesn't fix it either: it only updates the
 | Config | Status |
 |---|---|
 | `adapters/biome.json` | off since #3352 |
-| `foundryvtt-plugin/templates/foundryvtt-module/biome.json` + `scaffold.py` `BIOME_JSON` | off since #3374 |
+| `plugins/foundryvtt-plugin/templates/foundryvtt-module/biome.json` + `scaffold.py` `BIOME_JSON` | off since #3374 |

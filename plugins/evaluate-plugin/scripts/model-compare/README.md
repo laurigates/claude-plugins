@@ -18,8 +18,8 @@ Findings from the first run: `docs/benchmarks/2026-10-model-comparison/`.
 ## Validate the sets (free, no model calls)
 
 ```bash
-bash evaluate-plugin/scripts/model-compare/basic/validate.sh
-bash evaluate-plugin/scripts/model-compare/hard/validate.sh
+bash plugins/evaluate-plugin/scripts/model-compare/basic/validate.sh
+bash plugins/evaluate-plugin/scripts/model-compare/hard/validate.sh
 ```
 
 Each builds `tasks/` (and `hard/oracle/`) from source and checks every task's
@@ -31,7 +31,7 @@ reference cannot pass, or that a no-op passes, measures nothing.
 ## Run synthetic cells
 
 ```bash
-cd evaluate-plugin/scripts/model-compare
+cd plugins/evaluate-plugin/scripts/model-compare
 bash hard/validate.sh >/dev/null            # builds hard/tasks/
 for m in claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5; do
   echo "b2-subtle-bugs $m 1"
@@ -52,7 +52,7 @@ Caps: `MC_MAX_BUDGET_USD` per cell (default 1.00), `MC_TIMEOUT` (1200 s).
 ## Run real issues
 
 ```bash
-bash evaluate-plugin/scripts/model-compare/run_issue.sh 3091 claude-haiku-5-5
+bash plugins/evaluate-plugin/scripts/model-compare/run_issue.sh 3091 claude-haiku-5-5
 ```
 
 `run_issue.sh <issue> <model> [effort]` creates `eval/<issue>-<model>` in a

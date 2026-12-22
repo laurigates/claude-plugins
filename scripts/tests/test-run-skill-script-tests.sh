@@ -89,7 +89,7 @@ write_test() { # write_test <abs-path> <body...>
 # Fixture: one tree carrying every classification the runner must distinguish.
 # ---------------------------------------------------------------------------
 ROOT="${WORK}/tree"
-RELDIR="demo-plugin/skills/alpha/scripts/tests"
+RELDIR="plugins/demo-plugin/skills/alpha/scripts/tests"
 TDIR="${ROOT}/${RELDIR}"
 
 # Discovery runs from inside --root against relative paths (#2219), so the
@@ -111,7 +111,7 @@ write_test "${TDIR}/test-ccc-skips-dash.sh" \
     'printf "SKIP - uv unavailable; needs it\n"' 'exit 0'
 
 # Whole-suite skip followed by an INDENTED continuation line — the exact shape
-# hooks-plugin/hooks/test-bash-antipatterns.sh emits. A naive "every line must
+# plugins/hooks-plugin/hooks/test-bash-antipatterns.sh emits. A naive "every line must
 # start with SKIP" rule reports this as a pass.
 write_test "${TDIR}/test-ddd-skips-continuation.sh" \
     'echo "SKIP: ast-grep not installed; structural assertions require it."' \
@@ -130,7 +130,7 @@ write_test "${TDIR}/test-fff-skips-stderr.sh" \
     'echo "SKIP: cargo-generate not available" >&2' 'exit 0'
 
 # A .claude/worktrees/ clone must be pruned, not double-counted (#1492/#1548).
-write_test "${ROOT}/.claude/worktrees/agent-deadbeef/demo-plugin/skills/alpha/scripts/tests/test-aaa-passes.sh" \
+write_test "${ROOT}/.claude/worktrees/agent-deadbeef/plugins/demo-plugin/skills/alpha/scripts/tests/test-aaa-passes.sh" \
     'echo "STATUS=OK"' 'exit 0'
 
 # ---------------------------------------------------------------------------
@@ -185,7 +185,7 @@ REQ="${WORK}/required-skipping.txt"
 {
     echo "# comment lines and blanks are ignored"
     echo ""
-    echo "demo-plugin/skills/alpha/scripts/tests/test-bbb-skips.sh"
+    echo "plugins/demo-plugin/skills/alpha/scripts/tests/test-bbb-skips.sh"
 } > "$REQ"
 
 out="$(bash "$RUNNER" --root "$ROOT" --required-file "$REQ" 2>&1)"
@@ -197,14 +197,14 @@ check "case 2: STATUS escalates to ERROR" "STATUS=ERROR" \
 check "case 2: one violation counted" "REQUIRED_VIOLATIONS=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^REQUIRED_VIOLATIONS=')"
 check_contains "case 2: violation names the test and its type" \
-    "TYPE=required_test_skipped TEST=demo-plugin/skills/alpha/scripts/tests/test-bbb-skips.sh" "$out"
+    "TYPE=required_test_skipped TEST=plugins/demo-plugin/skills/alpha/scripts/tests/test-bbb-skips.sh" "$out"
 check_contains "case 2: manifest size reported" "REQUIRED_DECLARED=1" "$out"
 
 # ---------------------------------------------------------------------------
 # CASE 3 — a required test that PASSES raises nothing (guard integrity)
 # ---------------------------------------------------------------------------
 REQ_OK="${WORK}/required-passing.txt"
-echo "demo-plugin/skills/alpha/scripts/tests/test-aaa-passes.sh" > "$REQ_OK"
+echo "plugins/demo-plugin/skills/alpha/scripts/tests/test-aaa-passes.sh" > "$REQ_OK"
 
 out="$(bash "$RUNNER" --root "$ROOT" --required-file "$REQ_OK" 2>&1)"
 rc=$?
@@ -218,20 +218,20 @@ check_absent "case 3: no required_test_skipped issue" "required_test_skipped" "$
 # CASE 4 — manifest drift: a listed path that matches no discovered test
 # ---------------------------------------------------------------------------
 REQ_DRIFT="${WORK}/required-drift.txt"
-echo "demo-plugin/skills/alpha/scripts/tests/test-renamed-away.sh" > "$REQ_DRIFT"
+echo "plugins/demo-plugin/skills/alpha/scripts/tests/test-renamed-away.sh" > "$REQ_DRIFT"
 
 out="$(bash "$RUNNER" --root "$ROOT" --required-file "$REQ_DRIFT" 2>&1)"
 rc=$?
 
 check "case 4: a stale manifest entry fails the run" "1" "$rc"
 check_contains "case 4: drift reported by type and path" \
-    "TYPE=required_test_missing TEST=demo-plugin/skills/alpha/scripts/tests/test-renamed-away.sh" "$out"
+    "TYPE=required_test_missing TEST=plugins/demo-plugin/skills/alpha/scripts/tests/test-renamed-away.sh" "$out"
 
 # ---------------------------------------------------------------------------
 # CASE 5 — a genuine failure still fails, and outranks the skip WARN
 # ---------------------------------------------------------------------------
 FAILROOT="${WORK}/failtree"
-FTDIR="${FAILROOT}/demo-plugin/skills/alpha/scripts/tests"
+FTDIR="${FAILROOT}/plugins/demo-plugin/skills/alpha/scripts/tests"
 write_test "${FTDIR}/test-aaa-passes.sh" 'echo "STATUS=OK"' 'exit 0'
 write_test "${FTDIR}/test-bbb-skips.sh" 'echo "SKIP: nope"' 'exit 0'
 write_test "${FTDIR}/test-ccc-fails.sh" 'echo "assertion blew up"' 'exit 1'
@@ -386,7 +386,7 @@ check_absent "case 10: it is not reported as an empty scan" "SCANNED_EMPTY=true"
 # ---------------------------------------------------------------------------
 # CASE 11 — repo-root `scripts/tests/test-*.sh` is discovered (#2333)
 #
-# The three original globs (`*/skills/*/scripts/tests/`, `*-plugin/scripts/tests/`,
+# The three original globs (`*/skills/*/scripts/tests/`, `plugins/*-plugin/scripts/tests/`,
 # `*/hooks/`) all missed repo-root `scripts/tests/`, where the self-tests of the
 # whole-repo `check-*.sh` guards live. A guard there therefore had no CI signal
 # unless somebody hand-wired a step into plugin-pr-checks.yml — which is how the
@@ -408,12 +408,12 @@ write_test "${ROOTSCRIPTS}/scripts/tests/test-check-gadget.sh" \
     'echo "SKIP: gadget CLI not available"' 'exit 0'
 # Anchor guard: a `scripts/tests/` nested somewhere else in the tree is NOT the
 # repo-root one and must stay undiscovered. `tools/` is deliberately not a
-# `*-plugin` dir, so no other glob can claim it either.
+# `plugins/*-plugin` dir, so no other glob can claim it either.
 write_test "${ROOTSCRIPTS}/tools/scripts/tests/test-nested-widget.sh" \
     'echo "PASSED=1"' 'exit 0'
 # Guard integrity: the pre-existing globs must keep working alongside the new
 # one, so a discovery count is attributable rather than a coincidence.
-write_test "${ROOTSCRIPTS}/demo-plugin/skills/alpha/scripts/tests/test-skill-local.sh" \
+write_test "${ROOTSCRIPTS}/plugins/demo-plugin/skills/alpha/scripts/tests/test-skill-local.sh" \
     'echo "PASSED=1"' 'exit 0'
 
 out="$(bash "$RUNNER" --root "$ROOTSCRIPTS" 2>&1)"
@@ -462,13 +462,13 @@ check_contains "case 11: and actually runs them" \
 # ---------------------------------------------------------------------------
 SCOPEROOT="${WORK}/scope-tree"
 
-write_test "${SCOPEROOT}/alpha-plugin/skills/one/scripts/tests/test-alpha.sh" \
+write_test "${SCOPEROOT}/plugins/alpha-plugin/skills/one/scripts/tests/test-alpha.sh" \
     'echo "PASSED=1"' 'exit 0'
-write_test "${SCOPEROOT}/beta-plugin/skills/two/scripts/tests/test-beta.sh" \
+write_test "${SCOPEROOT}/plugins/beta-plugin/skills/two/scripts/tests/test-beta.sh" \
     'echo "PASSED=1"' 'exit 0'
-write_test "${SCOPEROOT}/beta-plugin/hooks/test-beta-hook.sh" \
+write_test "${SCOPEROOT}/plugins/beta-plugin/hooks/test-beta-hook.sh" \
     'echo "PASSED=1"' 'exit 0'
-write_test "${SCOPEROOT}/gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh" \
+write_test "${SCOPEROOT}/plugins/gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh" \
     'echo "SKIP: heavy toolchain not installed"' 'exit 0'
 write_test "${SCOPEROOT}/scripts/tests/test-root-guard.sh" \
     'echo "PASSED=1"' 'exit 0'
@@ -484,7 +484,7 @@ write_test "${SCOPEROOT}/scripts/tests/test-root-guard.sh" \
 # pushed the globs into the `find` would pass the subset assertions while
 # destroying the misfire-vs-collapse distinction CASE 13 depends on.
 # ---------------------------------------------------------------------------
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'alpha-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'plugins/alpha-plugin/*' 2>&1)"
 rc=$?
 
 check "case 12: a scoped run is otherwise clean" "0" "$rc"
@@ -501,10 +501,10 @@ check "case 12: the excluded tests are accounted for, not lost" "OUT_OF_SCOPE=4"
     "$(printf '%s\n' "$out" | grep -m1 '^OUT_OF_SCOPE=')"
 check "case 12: the run states that it was scoped" "SCOPED=true" \
     "$(printf '%s\n' "$out" | grep -m1 '^SCOPED=')"
-check "case 12: the scope is echoed back" "SCOPE_PATTERN_1=alpha-plugin/*" \
+check "case 12: the scope is echoed back" "SCOPE_PATTERN_1=plugins/alpha-plugin/*" \
     "$(printf '%s\n' "$out" | grep -m1 '^SCOPE_PATTERN_1=')"
 check_contains "case 12: the in-scope test ran" \
-    "PASS=./alpha-plugin/skills/one/scripts/tests/test-alpha.sh" "$out"
+    "PASS=./plugins/alpha-plugin/skills/one/scripts/tests/test-alpha.sh" "$out"
 # The negative half — without these a no-op filter passes everything above.
 check_absent "case 12: an out-of-scope sibling did NOT run" \
     "test-beta.sh" "$out"
@@ -520,7 +520,7 @@ check_absent "case 12: the deferred test is not reported as SKIP=" \
     "test-gamma-skips.sh" "$out"
 
 # Repeatable: any glob matching wins.
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'alpha-plugin/*' --only '*/hooks/test-*.sh' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'plugins/alpha-plugin/*' --only '*/hooks/test-*.sh' 2>&1)"
 rc=$?
 
 check "case 12: two globs select the union" "TOTAL=2" \
@@ -530,20 +530,20 @@ check "case 12: both globs are reported" "SCOPE_PATTERN_COUNT=2" \
 check "case 12: the second glob is echoed back" "SCOPE_PATTERN_2=*/hooks/test-*.sh" \
     "$(printf '%s\n' "$out" | grep -m1 '^SCOPE_PATTERN_2=')"
 check_contains "case 12: glob 1 selected its test" \
-    "PASS=./alpha-plugin/skills/one/scripts/tests/test-alpha.sh" "$out"
+    "PASS=./plugins/alpha-plugin/skills/one/scripts/tests/test-alpha.sh" "$out"
 check_contains "case 12: glob 2 selected its test" \
-    "PASS=./beta-plugin/hooks/test-beta-hook.sh" "$out"
+    "PASS=./plugins/beta-plugin/hooks/test-beta-hook.sh" "$out"
 check_absent "case 12: a sibling of glob 2's plugin is still excluded" \
     "test-beta.sh" "$out"
 check "case 12: the union run is clean" "0" "$rc"
 
 # `*` crosses `/` (plain `case` glob) — the documented semantics the
 # plugin-pr-checks consumer relies on to name a whole class of suite.
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --only '*-plugin/hooks/test-*.sh' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'plugins/*-plugin/hooks/test-*.sh' 2>&1)"
 check "case 12: a cross-directory glob selects the hook suites" "TOTAL=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^TOTAL=')"
 check_contains "case 12: and it is the hook suite" \
-    "PASS=./beta-plugin/hooks/test-beta-hook.sh" "$out"
+    "PASS=./plugins/beta-plugin/hooks/test-beta-hook.sh" "$out"
 
 # ---------------------------------------------------------------------------
 # CASE 13 — a scope that matches NOTHING is loud, never a bare pass
@@ -553,7 +553,7 @@ check_contains "case 12: and it is the hook suite" \
 # condition than the greenfield empty corpus of CASE 6 — the caller named the
 # scope explicitly. It must not be reachable as exit 0 by any reading.
 # ---------------------------------------------------------------------------
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'no-such-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --only 'plugins/no-such-plugin/*' 2>&1)"
 rc=$?
 
 check "case 13: a scope matching nothing fails the run" "1" "$rc"
@@ -668,12 +668,12 @@ check "case 13: with discovery reported as genuinely empty" "DISCOVERED=0" \
 # ---------------------------------------------------------------------------
 REQ_SCOPE="${WORK}/required-scope.txt"
 {
-    echo "alpha-plugin/skills/one/scripts/tests/test-alpha.sh"
-    echo "gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh"
+    echo "plugins/alpha-plugin/skills/one/scripts/tests/test-alpha.sh"
+    echo "plugins/gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh"
 } > "$REQ_SCOPE"
 
 # (a) The required test that SKIPs is OUT of scope → deferred, not a violation.
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE" --only 'alpha-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE" --only 'plugins/alpha-plugin/*' 2>&1)"
 rc=$?
 
 check "case 14a: an out-of-scope required test does not fail the run" "0" "$rc"
@@ -689,7 +689,7 @@ check "case 14a: and how much was deferred" "REQUIRED_OUT_OF_SCOPE=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^REQUIRED_OUT_OF_SCOPE=')"
 
 # (b) TEETH: the same required test, now IN scope, still fails the run.
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE" --only 'gamma-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE" --only 'plugins/gamma-plugin/*' 2>&1)"
 rc=$?
 
 check "case 14b: an in-scope required test that skips still fails" "1" "$rc"
@@ -698,25 +698,25 @@ check "case 14b: STATUS still escalates to ERROR" "STATUS=ERROR" \
 check "case 14b: the violation is counted" "REQUIRED_VIOLATIONS=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^REQUIRED_VIOLATIONS=')"
 check_contains "case 14b: and names the test" \
-    "TYPE=required_test_skipped TEST=gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh" "$out"
+    "TYPE=required_test_skipped TEST=plugins/gamma-plugin/skills/three/scripts/tests/test-gamma-skips.sh" "$out"
 check "case 14b: the deferred sibling is still accounted for" "REQUIRED_OUT_OF_SCOPE=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^REQUIRED_OUT_OF_SCOPE=')"
 
 # (c) TEETH: manifest drift INSIDE the scope is still drift.
 REQ_SCOPE_DRIFT="${WORK}/required-scope-drift.txt"
-echo "alpha-plugin/skills/one/scripts/tests/test-renamed-away.sh" > "$REQ_SCOPE_DRIFT"
+echo "plugins/alpha-plugin/skills/one/scripts/tests/test-renamed-away.sh" > "$REQ_SCOPE_DRIFT"
 
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE_DRIFT" --only 'alpha-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE_DRIFT" --only 'plugins/alpha-plugin/*' 2>&1)"
 rc=$?
 check "case 14c: an in-scope stale manifest entry still fails" "1" "$rc"
 check_contains "case 14c: reported as drift" \
-    "TYPE=required_test_missing TEST=alpha-plugin/skills/one/scripts/tests/test-renamed-away.sh" "$out"
+    "TYPE=required_test_missing TEST=plugins/alpha-plugin/skills/one/scripts/tests/test-renamed-away.sh" "$out"
 check "case 14c: it counted as in scope" "REQUIRED_IN_SCOPE=1" \
     "$(printf '%s\n' "$out" | grep -m1 '^REQUIRED_IN_SCOPE=')"
 
 # (d) The same stale entry OUTSIDE the scope is deferred, not drift — otherwise
 #     every scoped run would be a false ERROR over paths it never looked at.
-out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE_DRIFT" --only 'beta-plugin/*' 2>&1)"
+out="$(bash "$RUNNER" --root "$SCOPEROOT" --required-file "$REQ_SCOPE_DRIFT" --only 'plugins/beta-plugin/*' 2>&1)"
 rc=$?
 check "case 14d: an out-of-scope stale entry does not fail the run" "0" "$rc"
 check_absent "case 14d: and is not reported as drift" "required_test_missing" "$out"
@@ -799,11 +799,11 @@ EXPROOT="${WORK}/exp-tree"
 
 write_test "${EXPROOT}/experiments/x/tests/test-ok.sh" 'echo "PASSED=1"' 'exit 0'
 write_test "${EXPROOT}/experiments/y/scripts/tests/test-ok.sh" 'echo "PASSED=1"' 'exit 0'
-# Anchor guard. `tools/` is not a `*-plugin` dir and holds no `skills/` or
+# Anchor guard. `tools/` is not a `plugins/*-plugin` dir and holds no `skills/` or
 # `hooks/`, so no other glob can claim the decoy either.
 write_test "${EXPROOT}/tools/experiments/x/tests/test-decoy.sh" 'echo "PASSED=1"' 'exit 0'
 # Positive control: the pre-existing globs keep working beside the new ones.
-write_test "${EXPROOT}/demo-plugin/skills/alpha/scripts/tests/test-skill-local.sh" \
+write_test "${EXPROOT}/plugins/demo-plugin/skills/alpha/scripts/tests/test-skill-local.sh" \
     'echo "PASSED=1"' 'exit 0'
 
 out="$(bash "$RUNNER" --root "$EXPROOT" 2>&1)"
@@ -839,13 +839,13 @@ check "case 17: run is clean" "0" "$rc"
 # ---------------------------------------------------------------------------
 UNDISCOVERED_ALLOWLIST=(
     # Paid live run: drives an authenticated `claude` CLI against the real API.
-    "evaluate-plugin/scripts/tests/live/smoke-headless.sh"
+    "plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh"
     # Fixture helper: a stub `claude` binary the evaluate-plugin suites put on PATH.
-    "evaluate-plugin/scripts/tests/fixtures/fake-claude.sh"
+    "plugins/evaluate-plugin/scripts/tests/fixtures/fake-claude.sh"
     # Comparison helper sourced by the health-plugin suites, not a test itself.
-    "health-plugin/scripts/tests/compare-ref-output.sh"
+    "plugins/health-plugin/scripts/tests/compare-ref-output.sh"
     # Fixture helper: the stub-tool sandbox the network-health-check suites source.
-    "networking-plugin/skills/network-health-check/scripts/tests/stubs.sh"
+    "plugins/networking-plugin/skills/network-health-check/scripts/tests/stubs.sh"
 )
 
 is_allowlisted() {
@@ -890,26 +890,26 @@ fi
 git -C "$GUARDROOT" init -q
 
 # Discovered → not reported.
-write_test "${GUARDROOT}/demo-plugin/skills/alpha/scripts/tests/test-good.sh" 'exit 0'
-write_test "${GUARDROOT}/demo-plugin/hooks/test-good-hook.sh" 'exit 0'
+write_test "${GUARDROOT}/plugins/demo-plugin/skills/alpha/scripts/tests/test-good.sh" 'exit 0'
+write_test "${GUARDROOT}/plugins/demo-plugin/hooks/test-good-hook.sh" 'exit 0'
 # The two experiments layouts → discovered only while the #2816 globs exist.
 write_test "${GUARDROOT}/experiments/x/tests/test-exp.sh" 'exit 0'
 write_test "${GUARDROOT}/experiments/y/scripts/tests/test-exp.sh" 'exit 0'
 # Underscore-named suites → reported, in a skill dir and in a hooks dir.
-write_test "${GUARDROOT}/demo-plugin/skills/alpha/scripts/tests/test_under.sh" 'exit 0'
-write_test "${GUARDROOT}/demo-plugin/hooks/test_under_hook.sh" 'exit 0'
+write_test "${GUARDROOT}/plugins/demo-plugin/skills/alpha/scripts/tests/test_under.sh" 'exit 0'
+write_test "${GUARDROOT}/plugins/demo-plugin/hooks/test_under_hook.sh" 'exit 0'
 # Allowlisted helper → not reported.
-write_test "${GUARDROOT}/evaluate-plugin/scripts/tests/fixtures/fake-claude.sh" 'exit 0'
-git -C "$GUARDROOT" add -- demo-plugin experiments evaluate-plugin
+write_test "${GUARDROOT}/plugins/evaluate-plugin/scripts/tests/fixtures/fake-claude.sh" 'exit 0'
+git -C "$GUARDROOT" add -- plugins experiments
 # Untracked → not reported: the guard audits the committed corpus only.
-write_test "${GUARDROOT}/demo-plugin/skills/alpha/scripts/tests/test_untracked.sh" 'exit 0'
+write_test "${GUARDROOT}/plugins/demo-plugin/skills/alpha/scripts/tests/test_untracked.sh" 'exit 0'
 
 guard_out="$(undiscovered_tests "$GUARDROOT")"
 guard_rc=$?
 
 check "case 18: the guard lists the fixture tree" "0" "$guard_rc"
 check "case 18: exactly the underscore-named suites are reported" \
-    "demo-plugin/hooks/test_under_hook.sh demo-plugin/skills/alpha/scripts/tests/test_under.sh" \
+    "plugins/demo-plugin/hooks/test_under_hook.sh plugins/demo-plugin/skills/alpha/scripts/tests/test_under.sh" \
     "$(printf '%s\n' "$guard_out" | sort | tr '\n' ' ' | sed 's/ $//')"
 check_absent "case 18: an experiments/<name>/tests suite is discovered, not reported" \
     "experiments/x/tests/test-exp.sh" "$guard_out"
@@ -939,11 +939,11 @@ if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     # Coverage the issue named explicitly: the grader suite whose inputs now
     # trigger the workflow, and the renamed coworker-check suites.
     check_contains "case 18: the grader suite is discovered" \
-        "evaluate-plugin/scripts/tests/test-grade-deterministic.sh" "$repo_discovered"
+        "plugins/evaluate-plugin/scripts/tests/test-grade-deterministic.sh" "$repo_discovered"
     check_contains "case 18: the bare-flip suite is discovered" \
-        "git-plugin/skills/git-coworker-check/scripts/tests/test-bare-flip.sh" "$repo_discovered"
+        "plugins/git-plugin/skills/git-coworker-check/scripts/tests/test-bare-flip.sh" "$repo_discovered"
     check_contains "case 18: the worktree-leak suite is discovered" \
-        "git-plugin/skills/git-coworker-check/scripts/tests/test-worktree-leak.sh" "$repo_discovered"
+        "plugins/git-plugin/skills/git-coworker-check/scripts/tests/test-worktree-leak.sh" "$repo_discovered"
 else
     echo "SKIP: case 18 repository half — ${REPO_ROOT} is not a git work tree"
 fi
@@ -996,7 +996,7 @@ check "case 19: the run is clean" "0" "$rc"
 # four tests that each sleep 1s cannot finish in under 3s one after another.
 # ---------------------------------------------------------------------------
 JROOT="${WORK}/jobs"
-JREL="demo-plugin/skills/beta/scripts/tests"
+JREL="plugins/demo-plugin/skills/beta/scripts/tests"
 write_test "${JROOT}/${JREL}/test-a-pass.sh" 'sleep 1' 'echo "STATUS=OK"' 'exit 0'
 write_test "${JROOT}/${JREL}/test-b-skip.sh" 'sleep 1' 'echo "SKIP: tool absent"' 'exit 0'
 write_test "${JROOT}/${JREL}/test-c-fail.sh" 'sleep 1' 'echo "boom"' 'exit 3'

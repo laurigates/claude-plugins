@@ -104,8 +104,8 @@ the deliverable; fixing them is a separate, human-confirmed step.
 
 | Context | Command |
 |---------|---------|
-| Resolve path + emit prompt | `bash evaluate-plugin/skills/evaluate-legibility/scripts/emit-legibility-prompt.sh --plugin-skill <plugin/skill>` |
-| Run the script test | `bash evaluate-plugin/scripts/tests/test-emit-legibility-prompt.sh` |
+| Resolve path + emit prompt | `bash plugins/evaluate-plugin/skills/evaluate-legibility/scripts/emit-legibility-prompt.sh --plugin-skill <plugin/skill>` |
+| Run the script test | `bash plugins/evaluate-plugin/scripts/tests/test-emit-legibility-prompt.sh` |
 
 ## Quick Reference
 

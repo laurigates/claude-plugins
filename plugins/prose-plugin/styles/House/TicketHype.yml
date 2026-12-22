@@ -10,7 +10,7 @@
 # fact matters; this one catches inflating the fact itself.
 extends: existence
 message: "Hype word '%s' — state the capability, not a claim about it."
-link: https://github.com/laurigates/claude-plugins/blob/main/communication-plugin/skills/ticket-drafting-guidelines/SKILL.md
+link: https://github.com/laurigates/claude-plugins/blob/main/plugins/communication-plugin/skills/ticket-drafting-guidelines/SKILL.md
 level: warning
 scope: sentence
 ignorecase: true

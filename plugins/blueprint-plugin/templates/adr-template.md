@@ -12,7 +12,7 @@ github-issues: []
 # ADR-0000: {Decision Title}
 
 <!--
-Five-section ADR template (blueprint-plugin/templates/adr-template.md).
+Five-section ADR template (plugins/blueprint-plugin/templates/adr-template.md).
 schemas/adr.schema.json requires Context, Decision and Consequences; it
 leaves Options Considered and Related ADRs optional (ADR-0023). This
 template carries all five so a new ADR records them when it is written.

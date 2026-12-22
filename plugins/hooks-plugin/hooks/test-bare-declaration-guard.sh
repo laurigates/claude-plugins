@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016   # fixtures are shell source: their $names must stay unexpanded
 # Regression tests for bare-declaration-guard.sh
 #
-# Run: bash hooks-plugin/hooks/test-bare-declaration-guard.sh
+# Run: bash plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook blocks with exit 2 and a message on stderr, and allows with exit 0

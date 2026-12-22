@@ -90,7 +90,7 @@ silent permanent data loss, with no way to recover.
   options above; the only thing it restates is option 2's tar command, because
   writing that tarball is what clears the block. Change option 2's archive name
   or its backup directory and that hook has to change with it, or the command it
-  prints stops clearing its own block (`hooks-plugin/hooks/test-repo-deletion-safety.sh`
+  prints stops clearing its own block (`plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh`
   runs the printed command end to end).
 - `git-plugin:git-coworker-check` — is another agent writing here? (different
   question, same safety-diagnostic shape)

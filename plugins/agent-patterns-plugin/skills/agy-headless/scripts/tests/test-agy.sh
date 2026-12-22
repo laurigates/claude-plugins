@@ -13,7 +13,7 @@
 #   - tmux-send types nothing into a busy TUI, presses no Enter when the text
 #     did not land, and returns the answer when it did
 #
-# Run: bash agent-patterns-plugin/skills/agy-headless/scripts/tests/test-agy.sh
+# Run: bash plugins/agent-patterns-plugin/skills/agy-headless/scripts/tests/test-agy.sh
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -3,7 +3,7 @@
 # pre-contract `generated.rules` keys (issue #2868).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Manifests written by blueprint 3.0.0 (format 3.2.0) key `generated.rules`
 # WITHOUT `.md` (`architecture-patterns`) and carry no `content_hash`.
@@ -342,7 +342,7 @@ assert_eq "case11: no bash-4+ constructs (macOS /bin/bash is 3.2)" "" "$bash4"
 # version upgrade step (this script) must delete it. SEMANTIC: the fixture must
 # FAIL the real schema checker before the apply and PASS after it.
 CHECKER="${SCRIPT_DIR}/../check-manifest-schema.py"
-LIVE_MANIFEST="${SCRIPT_DIR}/../../../docs/blueprint/manifest.json"
+LIVE_MANIFEST="${SCRIPT_DIR}/../../../../docs/blueprint/manifest.json"
 proj="$(make_project)"
 proj="$(cd -P -- "$proj" && pwd -P)" || { echo "FATAL: cannot resolve $proj" >&2; exit 1; }
 man="$proj/docs/blueprint/manifest.json"

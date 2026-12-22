@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # Single-quoted JSON test data contains $() intentionally
 # Regression tests for validate-kubectl-context.sh
 #
-# Run: bash kubernetes-plugin/hooks/test-validate-kubectl-context.sh
+# Run: bash plugins/kubernetes-plugin/hooks/test-validate-kubectl-context.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 

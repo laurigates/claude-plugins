@@ -5,7 +5,7 @@
 # test-bash-antipatterns.sh together with their detectors; each keeps the issue
 # number it was written for.
 #
-# Run: bash hooks-plugin/hooks/test-bash-safety.sh
+# Run: bash plugins/hooks-plugin/hooks/test-bash-safety.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -euo pipefail
 
@@ -628,7 +628,7 @@ echo "quoted data-sink heredoc bodies are data to the safety regexes (#3363):"
 
 issue_3363_repro=$(cat <<'OUTER'
 cat > d2788.txt <<'EOF'
-**Option A: split the safety blocks into `hooks-plugin/hooks/bash-safety.sh`** (`chmod 777`, `curl | bash`, `git add -A` ...)
+**Option A: split the safety blocks into `plugins/hooks-plugin/hooks/bash-safety.sh`** (`chmod 777`, `curl | bash`, `git add -A` ...)
 EOF
 OUTER
 )

@@ -145,7 +145,7 @@ grep -q '^MARKETPLACE_KEY=good$' <<<"$out_g" || fail "case G expected MARKETPLAC
 pass "non-object extraKnownMarketplaces entries are skipped"
 
 # --- Structured-output contract (.claude/rules/structured-script-output.md)
-contract="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 if [ -f "$contract" ]; then
   for fixture_out in "$out_a" "$out_b" "$out_c" "$out_e"; do
     bash "$contract" --validate - <<<"$fixture_out" >/dev/null \

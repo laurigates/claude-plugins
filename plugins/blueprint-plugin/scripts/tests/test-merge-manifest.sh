@@ -7,7 +7,7 @@
 # docs/blueprint/manifest.json) and hooks/register-merge-driver.sh.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # The SEMANTIC invariants pinned (per .claude/rules/regression-testing.md):
 #   - two branches that each ran a task merge cleanly, and the run-state

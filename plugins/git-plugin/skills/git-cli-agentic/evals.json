@@ -1,6 +1,6 @@
 {
   "skill_name": "git-cli-agentic",
-  "skill_path": "git-plugin/skills/git-cli-agentic/SKILL.md",
+  "skill_path": "plugins/git-plugin/skills/git-cli-agentic/SKILL.md",
   "evals": [
     {
       "id": "gca-001",

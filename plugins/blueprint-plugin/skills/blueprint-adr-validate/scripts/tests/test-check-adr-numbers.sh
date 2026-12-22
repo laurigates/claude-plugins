@@ -360,7 +360,7 @@ rm -rf "$M_SANDBOX"
 
 # The structured-output validator lives at the repo root; a plugin installed on
 # its own does not ship it, so the contract assertion runs only when present.
-CONTRACT="$SCRIPT_DIR/../../../../../scripts/check-structured-output-contract.sh"
+CONTRACT="$SCRIPT_DIR/../../../../../../scripts/check-structured-output-contract.sh"
 validate_contract() { # <label> <output>
   [ -f "$CONTRACT" ] || return 0
   if printf '%s\n' "$2" | bash "$CONTRACT" --validate - >/dev/null 2>&1; then

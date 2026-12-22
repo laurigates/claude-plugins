@@ -3,10 +3,10 @@
 # shellcheck disable=SC2015  # `cond && pass || fail` is this repo's assertion idiom
 # Regression tests for check-pr-merge-method.sh
 #
-# Run: bash git-plugin/hooks/test-check-pr-merge-method.sh
+# Run: bash plugins/git-plugin/hooks/test-check-pr-merge-method.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
-# The decision itself is pinned by git-plugin/scripts/tests/test-pr-merge-method.sh.
+# The decision itself is pinned by plugins/git-plugin/scripts/tests/test-pr-merge-method.sh.
 # Here PR_MERGE_METHOD_CMD points at a stub that prints a fixed KEY=VALUE
 # result, so these cases test only what the hook adds: finding each
 # `gh pr merge`, reading its method flag, -R and selector, and blocking on a

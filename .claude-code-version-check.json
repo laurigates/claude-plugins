@@ -167,7 +167,7 @@
         "Sandbox: no writes to some sensitive home folders by default, allowWrite to re-open (2.1.326); unexpected .git entries set aside after commands, state kept until /sandbox or /cd, claude mcp serve ignores excludedCommands (2.1.326); unstartable sandbox refuses next sandboxed command (2.1.328); allowUnixSockets not honoured on Linux (2.1.329)",
         "Auto mode: on for Opus/Sonnet 4.6 on Bedrock/Agent Platform/Foundry/apps gateway (2.1.328); default when org policy hasn't loaded and for HIPAA orgs (2.1.326); fewer git status checks, discard-changes git may wait (2.1.329); billed-classifier fallback to be removed in an upcoming release (2.1.327)",
         "MCP: claude mcp add-json <name> - reads stdin (2.1.327); project-scope add/remove preserve other .mcp.json keys and refuse top-level server lists (2.1.327); managed-mcp.json added mid-session needs restart (2.1.326); /mcp groups plugin servers under Plugin MCPs (2.1.330); built-in easel chart server (2.1.330)",
-        "Removals/reversals: IDE-connection tools openFile/saveDocument/getOpenEditors removed (2.1.327, unreferenced); 2.1.329 removal of the max_tokens auto-retry reverted in 2.1.330 - document neither. Self-hosted runner Bash diffs now need bashEditDiffEnabled (2.1.330), which reinforces the caveat at blueprint-plugin/README.md:665. Bulk of the window is VS Code, Code Mode, self-hosted runner, Remote Control, auth and TUI fixes"
+        "Removals/reversals: IDE-connection tools openFile/saveDocument/getOpenEditors removed (2.1.327, unreferenced); 2.1.329 removal of the max_tokens auto-retry reverted in 2.1.330 - document neither. Self-hosted runner Bash diffs now need bashEditDiffEnabled (2.1.330), which reinforces the caveat at plugins/blueprint-plugin/README.md:665. Bulk of the window is VS Code, Code Mode, self-hosted runner, Remote Control, auth and TUI fixes"
       ],
       "actionsRequired": [
         "See issue #3781 for the rule update plan",
@@ -292,7 +292,7 @@
       "windowed": false,
       "relevantChanges": [
         "HIGH/REVERSAL: claude -p and Agent SDK sessions with no permission mode start in default (not auto) on third-party providers, telemetry off or a fresh install; --permission-mode auto keeps auto (2.1.302) - reverses the 2.1.285 -p/SDK auto default; CLAUDE_CODE_AUTO_MODE_MODEL picks the client-side classifier model (2.1.302)",
-        "HIGH/STALE: fork subagents on by default in -p, Agent SDK, desktop and VS Code (CLAUDE_CODE_FORK_SUBAGENT=0 disables; claude mcp serve never offers them); desktop/VS Code main-conversation subagents always background, a subagent's own Agent calls foreground in -p/SDK/desktop/VS Code (2.1.302). agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md:61 still says fork is off under -p unless =1",
+        "HIGH/STALE: fork subagents on by default in -p, Agent SDK, desktop and VS Code (CLAUDE_CODE_FORK_SUBAGENT=0 disables; claude mcp serve never offers them); desktop/VS Code main-conversation subagents always background, a subagent's own Agent calls foreground in -p/SDK/desktop/VS Code (2.1.302). plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md:61 still says fork is off under -p unless =1",
         "HIGH: MCP allow rules reach only the named server (mcp__a no longer allows a__b or a_; use mcp__<whole name>__*), agent tools: lists likewise, and deny/ask for __-containing server names now apply (2.1.299)",
         "HIGH: PreToolUse/PermissionRequest updatedInput validated like Claude's input - unknown keys dropped, rejected input denies (2.1.300); plugin hooks fail closed when they cannot be handed the action or answer, 28,000-level nesting cap (2.1.299); Windows shell-less guard hooks no longer fail open (2.1.299); plan mode no longer runs hook-allowed writes (2.1.299)",
         "HIGH: UserPromptSubmit hooks run before skill/command expansion, so blocking also stops embedded shell; a skill's own frontmatter UserPromptSubmit first runs on the next prompt (2.1.299)",
@@ -410,7 +410,7 @@
       "windowed": false,
       "coveredRange": "2.1.274-2.1.278",
       "relevantChanges": [
-        "HIGH/REMOVAL: the deprecated TaskOutput tool was removed (2.1.278); Claude reads a background task's output file with Read, and the taskOutputMaxChars setting plus TASK_MAX_OUTPUT_LENGTH no longer have any effect. The automated deprecated-identifier detector handed this run an EMPTY list even though TaskOutput is still named in agent-development.md, agent-patterns-plugin:agent-teams, hooks-plugin/hooks/bash-antipatterns.sh (+ its test), agents-plugin/agents/debug.md and test.md, scripts/export-pi-agents.py (+ its test) and docs/pi-export.md - the claude-plugins#1638 miss class recurring",
+        "HIGH/REMOVAL: the deprecated TaskOutput tool was removed (2.1.278); Claude reads a background task's output file with Read, and the taskOutputMaxChars setting plus TASK_MAX_OUTPUT_LENGTH no longer have any effect. The automated deprecated-identifier detector handed this run an EMPTY list even though TaskOutput is still named in agent-development.md, agent-patterns-plugin:agent-teams, plugins/hooks-plugin/hooks/bash-antipatterns.sh (+ its test), plugins/agents-plugin/agents/debug.md and test.md, scripts/export-pi-agents.py (+ its test) and docs/pi-export.md - the claude-plugins#1638 miss class recurring",
         "HIGH: auto mode for Claude API and Enterprise users, and on Bedrock, Vertex, Foundry and gateways, now defaults to the server-side classifier, which does not charge for classifier overhead; CLAUDE_CODE_AUTO_MODE_SERVER=0 opts out on Bedrock/Vertex/Foundry/gateways, a billed fallback warns, and /status gained an 'Auto mode server' row (2.1.278)",
         "HIGH: AGENTS.md support - in a project with no CLAUDE.md, Claude Code reads AGENTS.md instead; switchable under 'Project instructions' in /config (not yet on Bedrock, Vertex or Foundry) (2.1.277)",
         "HIGH: a sandbox.excludedCommands glob no longer exempts an entire compound Bash command when only one part matched - every part must now match (2.1.278)",
@@ -811,9 +811,9 @@
           "Plugin.json schema: No new fields required; mcpServers field supports both inline and external file; url+headers fields for remote OAuth servers"
         ],
         "actionsRequired": [
-          "Updated agent-patterns-plugin/skills/mcp-management/SKILL.md: was stub (19 lines), now full skill with OAuth, enable/disable, list_changed documentation",
-          "Updated configure-plugin/skills/configure-mcp/SKILL.md: added Runtime Server Management section with /mcp enable/disable command reference",
-          "Updated configure-plugin/skills/configure-mcp/REFERENCE.md: added Remote MCP Servers section with HTTP+SSE OAuth configuration patterns"
+          "Updated plugins/agent-patterns-plugin/skills/mcp-management/SKILL.md: was stub (19 lines), now full skill with OAuth, enable/disable, list_changed documentation",
+          "Updated plugins/configure-plugin/skills/configure-mcp/SKILL.md: added Runtime Server Management section with /mcp enable/disable command reference",
+          "Updated plugins/configure-plugin/skills/configure-mcp/REFERENCE.md: added Remote MCP Servers section with HTTP+SSE OAuth configuration patterns"
         ]
       }
     },

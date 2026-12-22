@@ -9,7 +9,7 @@
 #     secret-shaped string, and --no-notify suppresses the PR comment
 #   - archive moves only decided probes past the age limit
 #
-# Run: bash agent-patterns-plugin/skills/local-run-handoff/scripts/tests/test-new-probe.sh
+# Run: bash plugins/agent-patterns-plugin/skills/local-run-handoff/scripts/tests/test-new-probe.sh
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

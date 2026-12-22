@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # fixtures are the LITERAL, unexpanded command text a hook receives
 # Regression tests for check-branch-sync-on-push.sh
 #
-# Run: bash git-plugin/hooks/test-check-branch-sync-on-push.sh
+# Run: bash plugins/git-plugin/hooks/test-check-branch-sync-on-push.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook always exits 0 and signals a nudge by emitting a PreToolUse
@@ -319,7 +319,7 @@ fi
 echo ""
 echo "parsed trigger: quoted/heredoc mentions do not nudge (#2737):"
 PREFIX_SHA=716345bf213793134a30bec2ff68761946aee38d
-HOOK_REL=git-plugin/hooks/check-branch-sync-on-push.sh
+HOOK_REL=plugins/git-plugin/hooks/check-branch-sync-on-push.sh
 MOCK_PR_JSON=$(jq -n '{number:7,state:"MERGED",mergedAt:"2026-01-01T00:00:00Z",url:"https://x/7"}')
 
 have_parser() {

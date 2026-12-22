@@ -16,7 +16,7 @@
 #  - Names the external-event case (event count + trigger, not a calendar span)
 #    for waits on outside events with no measured rate (#2901).
 #
-# Run: bash hooks-plugin/hooks/test-no-calendar-estimates.sh
+# Run: bash plugins/hooks-plugin/hooks/test-no-calendar-estimates.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 set -uo pipefail
 
@@ -295,7 +295,7 @@ done
 
 # Regression: the reason must NOT ask the model to compute or state a
 # remaining-context figure — that is exactly the countdown signal that
-# invites context anxiety (see hooks-plugin/README.md's "Behavior Fit"
+# invites context anxiety (see plugins/hooks-plugin/README.md's "Behavior Fit"
 # section for this hook).
 if grep -q "context-window" <<<"$out"; then
     printf "  FAIL: reason still asks for a remaining-context figure\n"

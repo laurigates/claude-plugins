@@ -3,7 +3,7 @@
 # feature-tracker integrity check (issue #2128).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Pins the SEMANTIC invariants, not the presence of strings:
 #

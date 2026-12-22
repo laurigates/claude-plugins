@@ -5,7 +5,7 @@
 # (UNFINISHED_COUNT / UNFINISHED_HERE / HERE_IDS) and the --list rows a
 # person or skill reads to resume a session.
 #
-# Run: bash session-plugin/scripts/tests/test-unfinished-sessions.sh
+# Run: bash plugins/session-plugin/scripts/tests/test-unfinished-sessions.sh
 set -euo pipefail
 
 # Neutralize any inherited git context before building sandbox repos (issues #1745, #3080).

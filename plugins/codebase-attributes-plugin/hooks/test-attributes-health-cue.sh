@@ -14,7 +14,7 @@
 #   - No .claude/attributes.json → always silent
 #   - Empty session_id → always silent
 #
-# Run: bash codebase-attributes-plugin/hooks/test-attributes-health-cue.sh
+# Run: bash plugins/codebase-attributes-plugin/hooks/test-attributes-health-cue.sh
 set -euo pipefail
 
 # Neutralize any inherited git context before building sandbox repos (issues #1745, #3080).

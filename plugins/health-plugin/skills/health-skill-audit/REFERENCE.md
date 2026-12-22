@@ -111,7 +111,7 @@ check checks checking
     {
       "plugin": "configure-plugin",
       "skill": "configure-tests",
-      "path": "configure-plugin/skills/configure-tests/SKILL.md",
+      "path": "plugins/configure-plugin/skills/configure-tests/SKILL.md",
       "lines": 184,
       "fenced_lines": 42,
       "table_lines": 28,
@@ -128,26 +128,26 @@ check checks checking
     {
       "cluster": "*-test*",
       "basis": "suffix",
-      "members": ["configure-plugin/skills/configure-tests/SKILL.md", "..."],
+      "members": ["plugins/configure-plugin/skills/configure-tests/SKILL.md", "..."],
       "pairs": [
         {
-          "a": "configure-plugin/skills/configure-tests/SKILL.md",
-          "b": "configure-plugin/skills/configure-api-tests/SKILL.md",
+          "a": "plugins/configure-plugin/skills/configure-tests/SKILL.md",
+          "b": "plugins/configure-plugin/skills/configure-api-tests/SKILL.md",
           "similarity": 0.42,
           "identical_first_sentence": false
         }
       ],
       "ambiguous": [
         {
-          "skill": "configure-plugin/skills/configure-tests/SKILL.md",
-          "dominated_by": "configure-plugin/skills/configure-api-tests/SKILL.md"
+          "skill": "plugins/configure-plugin/skills/configure-tests/SKILL.md",
+          "dominated_by": "plugins/configure-plugin/skills/configure-api-tests/SKILL.md"
         }
       ]
     }
   ],
   "split_candidates": [
     {
-      "skill": "blueprint-plugin/skills/blueprint-upgrade/SKILL.md",
+      "skill": "plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md",
       "lines": 523,
       "reason": "523 lines and no sibling REFERENCE.md",
       "severity": "error"

@@ -77,23 +77,23 @@ fx_e="$(mktemp -d)"
 trap 'rm -rf "$fx_b" "$fx_c" "$fx_d" "$fx_e"' EXIT
 
 echo "=== TEST B: fork skill ending on a confirmation question exits 1 ==="
-make_skill "$fx_b/demo-plugin/skills/bad-fork/SKILL.md" "context: fork" \
+make_skill "$fx_b/plugins/demo-plugin/skills/bad-fork/SKILL.md" "context: fork" \
   "Do you want me to proceed with the analysis and planning, or would you like to review the plan first?"
 run "$fx_b"
 assert "bad-fork fixture exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "bad-fork fixture names the offending file" "$(contains "$OUT" 'bad-fork/SKILL.md')"
 assert "bad-fork fixture STATUS=ERROR" "$(contains "$OUT" '^STATUS=ERROR$')"
 assert "bad-fork REASON names the file" \
-  "$(contains "$OUT" '^REASON=fork_trailing_question: demo-plugin/skills/bad-fork/SKILL.md ')"
+  "$(contains "$OUT" '^REASON=fork_trailing_question: plugins/demo-plugin/skills/bad-fork/SKILL.md ')"
 assert "bad-fork output satisfies the contract" "$(validates "$OUT")"
-make_skill "$fx_b/demo-plugin/skills/bad-fork-2/SKILL.md" "context: fork" "Shall I proceed?"
+make_skill "$fx_b/plugins/demo-plugin/skills/bad-fork-2/SKILL.md" "context: fork" "Shall I proceed?"
 run "$fx_b"
 assert "two offenders are counted" "$(contains "$OUT" '^ISSUE_COUNT=2$')"
 assert "two offenders: REASON counts the rest" "$(contains "$OUT" '^REASON=.* (+1 more)$')"
 assert "two offenders: output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST C: fork skill NOT ending on a question exits 0 ==="
-make_skill "$fx_c/demo-plugin/skills/good-fork/SKILL.md" "context: fork" \
+make_skill "$fx_c/plugins/demo-plugin/skills/good-fork/SKILL.md" "context: fork" \
   "Proceed with the analysis and planning now."
 run "$fx_c"
 assert "good-fork fixture exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
@@ -101,16 +101,16 @@ assert "good-fork carries no REASON on OK" "$([ "$(contains "$OUT" '^REASON=')" 
 assert "good-fork output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST D: non-fork skill ending on a question is out of scope ==="
-make_skill "$fx_d/demo-plugin/skills/no-fork/SKILL.md" "" \
+make_skill "$fx_d/plugins/demo-plugin/skills/no-fork/SKILL.md" "" \
   "Do you want me to proceed, or would you like to review the plan first?"
 run "$fx_d"
 assert "non-fork fixture exits 0 (out of scope)" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 assert "non-fork fixture checked 0 fork skills" "$(contains "$OUT" 'SKILLS_SCANNED=0')"
 
 echo "=== TEST E: .claude/worktrees/ copies are pruned, not scanned ==="
-make_skill "$fx_e/demo-plugin/skills/good-fork/SKILL.md" "context: fork" \
+make_skill "$fx_e/plugins/demo-plugin/skills/good-fork/SKILL.md" "context: fork" \
   "Proceed now."
-make_skill "$fx_e/demo-plugin/.claude/worktrees/agent-deadbeef/skills/bad-fork/SKILL.md" "context: fork" \
+make_skill "$fx_e/plugins/demo-plugin/.claude/worktrees/agent-deadbeef/skills/bad-fork/SKILL.md" "context: fork" \
   "Do you want me to proceed, or would you like to review the plan first?"
 run "$fx_e"
 assert "worktree fixture exits 0 (leaked copy pruned)" "$([ "$RC" -eq 0 ] && echo true || echo false)"

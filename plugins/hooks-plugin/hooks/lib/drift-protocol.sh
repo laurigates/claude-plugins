@@ -4,7 +4,7 @@
 # Source this from a SessionStart probe to write a per-plugin signal file under
 # ${CLAUDE_DRIFT_SIGNALS_DIR:-/tmp/claude-drift-signals}/<sanitized-session-id>/.
 #
-# The aggregator (hooks-plugin/hooks/drift-aggregator.sh) reads every JSON file
+# The aggregator (plugins/hooks-plugin/hooks/drift-aggregator.sh) reads every JSON file
 # in that directory and emits one consolidated SessionStart additionalContext
 # nudge per session.
 #
@@ -32,7 +32,7 @@
 #   set -uo pipefail
 #   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #   # Copy the "drift-protocol resolver" block from an existing probe
-#   # (e.g. git-plugin/hooks/git-drift-probe.sh). A plain
+#   # (e.g. plugins/git-plugin/hooks/git-drift-probe.sh). A plain
 #   # ${SCRIPT_DIR}/../../hooks-plugin path only exists in a checkout; installed
 #   # plugins sit under cache/<mkt>/<plugin>/<version>/, where it finds nothing.
 #   # scripts/tests/test-drift-probe-lib-resolution.sh checks every copy.

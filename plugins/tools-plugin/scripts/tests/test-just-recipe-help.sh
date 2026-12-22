@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for tools-plugin/scripts/just-recipe-help.py
+# Regression test for plugins/tools-plugin/scripts/just-recipe-help.py
 #
 # The defect this guards: `just --list` shows ONE line per recipe, and with no
 # `[doc()]` attribute that line is the LAST line of the comment block above the

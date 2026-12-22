@@ -48,13 +48,13 @@ The companion advice in `git-plugin:git-merge-hazards` used to gate on "nothing
 pending **and** at least N checks". That guards a real race (zero-pending is
 trivially true before jobs register), but a hardcoded `N` breaks on
 **path-filtered** workflows: the same repo yields 7 checks for a PR touching
-`*-plugin/**` and 5 for one touching only `.claude/rules/**`, so `-ge 6` waits
+`plugins/*-plugin/**` and 5 for one touching only `.claude/rules/**`, so `-ge 6` waits
 forever on a perfectly green PR. The skill now waits and merges through its
 `scripts/merge-chain.sh` instead of a hand-written poll: every check completed,
 no failing conclusion (`SKIPPED` and `NEUTRAL` pass), and only the latest run of
 each check counted, so a run cancelled by a newer one is not a failure (#3380).
 See
-[stacked-chain-push.md](../../git-plugin/skills/git-merge-hazards/references/stacked-chain-push.md).
+[stacked-chain-push.md](../../plugins/git-plugin/skills/git-merge-hazards/references/stacked-chain-push.md).
 
 Derive the expectation instead of hardcoding it — poll until the check count is
 **stable across two consecutive reads** with nothing pending, and bound the

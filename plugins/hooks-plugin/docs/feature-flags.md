@@ -30,7 +30,7 @@ Three shapes:
 | `CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES` | Stop hook nudging the agent to restate estimates in tokens / effort tiers instead of calendar time | hooks · `hooks/no-calendar-estimates.sh` |
 | `CLAUDE_HOOKS_ENABLE_EVENT_LOGGER` | Dev/debug hook logging every hook event to a file | hooks · `hooks/event-logger.sh` |
 | `CLAUDE_HOOKS_ENABLE_PROSE_CHECK` | PostToolUse nudge running the house prose rubric over a `.md` file just written, and over a `gh pr create` / `gh issue create` `--body-file`. Augments tool output with the candidate sentences it found; never blocks. Needs the sibling `prose-plugin` for `skills/prose-check/scripts/prose-check.sh` | hooks · `hooks/prose-house-style-nudge.sh` |
-| `CLAUDE_HOOKS_ENABLE_SKILL_USAGE_LOG` | Appends one JSONL record per skill invocation to `~/.claude/skill-usage.jsonl` (`PreToolUse: Skill\|SlashCommand` + `UserPromptSubmit`), so usage outlives transcript retention. Read by `feedback-plugin/scripts/skill_usage_report.py` | feedback · `hooks/skill-usage-log.sh` |
+| `CLAUDE_HOOKS_ENABLE_SKILL_USAGE_LOG` | Appends one JSONL record per skill invocation to `~/.claude/skill-usage.jsonl` (`PreToolUse: Skill\|SlashCommand` + `UserPromptSubmit`), so usage outlives transcript retention. Read by `plugins/feedback-plugin/scripts/skill_usage_report.py` | feedback · `hooks/skill-usage-log.sh` |
 | `CLAUDE_HOOKS_BASH_ANTIPATTERNS_NO_ASTGREP` | Forces the bash-antipatterns read/write detectors' no-op (ast-grep-absent) path even when ast-grep is installed — the structural cat/head/tail-read, echo/printf/cat-write, sed -i, and task-output detectors are skipped; safety/regex blocks still fire. Used by the regression suite to exercise fail-open (#2008) | hooks · `hooks/bash-antipatterns.sh` |
 | `CLAUDE_HOOKS_TERRAFORM_APPLY_NO_ASTGREP` | Forces the terraform apply gate's no-op (ast-grep-absent) path even when ast-grep is installed, so the hook exits 0 on every command. Its regression suite sets it to pin the fail-open half, and asserts the same command blocks without it — the pair is what keeps the suite from passing over a hook that no-ops (#2506) | terraform · `hooks/validate-terraform-apply.sh` |
 | `CLAUDE_HOOKS_TERRAFORM_LOCK_PIPE_NO_ASTGREP` | Forces the terraform state-lock pipe guard's no-op (ast-grep-absent) path even when ast-grep is installed, so the hook exits 0 on every command. Its regression suite sets it to pin the fail-open half and asserts that `tofu plan \| head` blocks without it (#3849) | terraform · `hooks/terraform-lock-pipe-guard.sh` |
@@ -69,14 +69,14 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 
 | Flag | Disables | Source |
 |---|---|---|
-| `CLAUDE_HOOKS_DISABLE_BRANCH_SYNC` | PreToolUse nudge when a PR branch is behind / merged before commit/push | `git-plugin/hooks/check-branch-sync-on-push.sh` |
-| `CLAUDE_HOOKS_DISABLE_WORKTREES_IGNORE_NUDGE` | The `worktrees_not_ignored` SessionStart drift signal alone (main checkout's `.claude/worktrees/` not git-ignored; `CLAUDE_HOOKS_DISABLE_DRIFT_NUDGE` also silences it, via the aggregator) | `git-plugin/hooks/git-drift-probe.sh` |
+| `CLAUDE_HOOKS_DISABLE_BRANCH_SYNC` | PreToolUse nudge when a PR branch is behind / merged before commit/push | `plugins/git-plugin/hooks/check-branch-sync-on-push.sh` |
+| `CLAUDE_HOOKS_DISABLE_WORKTREES_IGNORE_NUDGE` | The `worktrees_not_ignored` SessionStart drift signal alone (main checkout's `.claude/worktrees/` not git-ignored; `CLAUDE_HOOKS_DISABLE_DRIFT_NUDGE` also silences it, via the aggregator) | `plugins/git-plugin/hooks/git-drift-probe.sh` |
 
 ### session-plugin
 
 | Flag | Disables | Source |
 |---|---|---|
-| `CLAUDE_HOOKS_DISABLE_SESSION_LEDGER` | The Stop/SessionEnd ledger of sessions closed without an end-of-session skill (and so the spinup nudge's report of them) | `session-plugin/hooks/session-ledger.sh` |
+| `CLAUDE_HOOKS_DISABLE_SESSION_LEDGER` | The Stop/SessionEnd ledger of sessions closed without an end-of-session skill (and so the spinup nudge's report of them) | `plugins/session-plugin/hooks/session-ledger.sh` |
 
 ### taskwarrior-plugin
 
@@ -95,13 +95,13 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 
 | Flag | Disables | Source |
 |---|---|---|
-| `CLAUDE_HOOKS_DISABLE_CONFIG_DRIFT` | The rules/skills config-drift SessionStart probe alone (`CLAUDE_HOOKS_DISABLE_DRIFT_NUDGE` also silences it, via the aggregator) | `health-plugin/hooks/config-drift-probe.sh` |
+| `CLAUDE_HOOKS_DISABLE_CONFIG_DRIFT` | The rules/skills config-drift SessionStart probe alone (`CLAUDE_HOOKS_DISABLE_DRIFT_NUDGE` also silences it, via the aggregator) | `plugins/health-plugin/hooks/config-drift-probe.sh` |
 
 ### documentation-plugin
 
 | Flag | Disables | Source |
 |---|---|---|
-| `CLAUDE_HOOKS_DISABLE_PUBLIC_LEAK_GATE` | The PreToolUse ask before a commit, `gh pr`/`gh issue` write or GitHub MCP write to a public repo whose text matches an internal-identifier pattern | `documentation-plugin/hooks/public-repo-leak-gate.sh` |
+| `CLAUDE_HOOKS_DISABLE_PUBLIC_LEAK_GATE` | The PreToolUse ask before a commit, `gh pr`/`gh issue` write or GitHub MCP write to a public repo whose text matches an internal-identifier pattern | `plugins/documentation-plugin/hooks/public-repo-leak-gate.sh` |
 
 ## Tunables (a value, not on/off)
 
@@ -109,9 +109,9 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 |---|---|---|---|
 | `CLAUDE_HOOKS_EVENT_LOG` | `~/.claude/hook-events.log` | Event-logger output path | `hooks/event-logger.sh` |
 | `CLAUDE_HOOKS_EVENT_LOGGER_VERBOSE` | off | Log full JSON input (vs one-line summary) | `hooks/event-logger.sh` |
-| `CLAUDE_SKILL_USAGE_LOG` | `~/.claude/skill-usage.jsonl` | Skill-usage log path (rotates to `<path>.1` at 16 MB) | `feedback-plugin/hooks/skill-usage-log.sh` |
+| `CLAUDE_SKILL_USAGE_LOG` | `~/.claude/skill-usage.jsonl` | Skill-usage log path (rotates to `<path>.1` at 16 MB) | `plugins/feedback-plugin/hooks/skill-usage-log.sh` |
 | `CLAUDE_HOOKS_TEST_TIMEOUT` | `45` (s) | Test-verification timeout | `hooks/test-verification.sh` |
-| `CLAUDE_HOOKS_BRANCH_SYNC_TTL` | `300` (s) | Per-session+branch sync-check cache TTL | `git-plugin/hooks/check-branch-sync-on-push.sh` |
+| `CLAUDE_HOOKS_BRANCH_SYNC_TTL` | `300` (s) | Per-session+branch sync-check cache TTL | `plugins/git-plugin/hooks/check-branch-sync-on-push.sh` |
 | `CLAUDE_HOOKS_BRANCH_BASE_TTL` | `300` (s) | Per-session+repo+default branch-base nudge dedup window | `hooks/branch-base-guard.sh` |
 | `CLAUDE_HOOKS_BRANCH_BASE_FETCH` | `0` | `1` runs `git fetch --quiet origin <default>` on a cache miss for a fresher ahead-count | `hooks/branch-base-guard.sh` |
 | `CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT` | `1` | `0` also guards repos under `/tmp`, `/private/tmp`, `/var/folders`, `$TMPDIR` | `hooks/repo-deletion-safety.sh` |
@@ -122,8 +122,8 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 | `CLAUDE_HOOKS_SUBAGENT_COUNT_DIR` | `$TMPDIR/claude-subagent-count-<uid>` | Per-session subagent-count state directory (the test suite points it at a scratch dir). Ignored unless owned by the current user and not a symlink; stale-file cleanup runs only in a directory the hook created | `hooks/subagent-count-tripwire.sh` |
 | `CLAUDE_HOOKS_CONTEXT_THRESHOLDS` | unset (`80000,95000` on Claude Haiku 5.5 only) | Comma-separated prompt-token thresholds; with at least one all-digit entry they apply to every model. Other entries are dropped | `hooks/context-threshold-nudge.sh` |
 | `CLAUDE_HOOKS_CONTEXT_THRESHOLD_DIR` | `$TMPDIR/claude-context-threshold-<uid>` | Per-session (and per-subagent) reported-threshold state (the test suite points it at a scratch dir). Ignored unless owned by the current user and not a symlink | `hooks/context-threshold-nudge.sh` |
-| `SESSION_LEDGER_MIN_TURNS` | `3` | Genuine user turns before a session gets a ledger entry | `session-plugin/hooks/session-ledger.sh` |
-| `SESSION_LEDGER_DIR` | `${XDG_STATE_HOME:-~/.local/state}/claude-session-plugin/unfinished` | Ledger directory, read by `scripts/unfinished-sessions.sh` too | `session-plugin/hooks/session-ledger.sh` |
+| `SESSION_LEDGER_MIN_TURNS` | `3` | Genuine user turns before a session gets a ledger entry | `plugins/session-plugin/hooks/session-ledger.sh` |
+| `SESSION_LEDGER_DIR` | `${XDG_STATE_HOME:-~/.local/state}/claude-session-plugin/unfinished` | Ledger directory, read by `scripts/unfinished-sessions.sh` too | `plugins/session-plugin/hooks/session-ledger.sh` |
 | `CLAUDE_REPO_BACKUP_DIR` | `$HOME/Backups` | Where an existing `<basename>-*.tar.*` clears the repo-deletion block; also the dir named in the block message | `hooks/repo-deletion-safety.sh` |
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_TTL` | `14400` (s) | Age before a `+ACTIVE` claim counts as stale | `hooks/taskwarrior-drift-probe.sh` |
 | `CLAUDE_TASKWARRIOR_DRIFT_STALE_LIMIT` | `50` | Max stale claims reported | `hooks/taskwarrior-drift-probe.sh` |
@@ -153,8 +153,8 @@ rg -oN --no-filename 'CLAUDE_HOOKS_[A-Z_]+|CLAUDE_TASKWARRIOR_[A-Z_]+' -g '*.sh'
 
 ## Related
 
-- `hooks-plugin/README.md` — per-hook behavior tables (the deep detail each row here points at)
-- `hooks-plugin/docs/teach-mode-experiment.md` — rationale for the opt-in teach hook
+- `plugins/hooks-plugin/README.md` — per-hook behavior tables (the deep detail each row here points at)
+- `plugins/hooks-plugin/docs/teach-mode-experiment.md` — rationale for the opt-in teach hook
 - `.claude/rules/bash-tool-replacements.md` — what the teach hook nudges toward
 - `.claude/rules/pr-branch-sync.md` — the branch-sync guard family
 - `.claude/rules/drift-detection-triggering.md` — the taskwarrior drift-probe design

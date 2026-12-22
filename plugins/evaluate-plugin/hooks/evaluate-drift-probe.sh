@@ -2,7 +2,7 @@
 # evaluate-drift-probe.sh — SessionStart probe for evaluate-plugin drift.
 #
 # Detects eval-results that are older than the SKILL.md they evaluate.
-# Layout (per evaluate-plugin/skills/evaluate-skill/SKILL.md):
+# Layout (per plugins/evaluate-plugin/skills/evaluate-skill/SKILL.md):
 #
 #   <plugin>/skills/<skill>/SKILL.md
 #   <plugin>/skills/<skill>/eval-results/*.json

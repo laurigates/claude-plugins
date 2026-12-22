@@ -4,7 +4,7 @@
 # expand `$(…)` or `$PLAN` would test this shell, not the hook.
 # Regression tests for validate-terraform-apply.sh (#2506)
 #
-# Run: bash terraform-plugin/hooks/test-validate-terraform-apply.sh
+# Run: bash plugins/terraform-plugin/hooks/test-validate-terraform-apply.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Every case pipes JSON into the SHIPPED hook — none of its logic is retyped

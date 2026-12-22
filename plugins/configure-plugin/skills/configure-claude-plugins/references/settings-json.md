@@ -49,7 +49,7 @@ Use narrow subcommand patterns only. Auto mode drops broad and interpreter allow
 
 ## Applying the repo baseline policy
 
-The required settings keys live in one file, [`configure-plugin/policy/repo-baseline.json`](../../../policy/repo-baseline.json): the `$schema`, the marketplace stanza, the `enabledMcpjsonServers` approval floor, the legacy marketplace aliases, and the stack → plugin mapping. Read them from there; this file only says how to apply them. The policy is a **floor**: it names required keys, and everything else in a repo's settings passes through untouched.
+The required settings keys live in one file, [`plugins/configure-plugin/policy/repo-baseline.json`](../../../policy/repo-baseline.json): the `$schema`, the marketplace stanza, the `enabledMcpjsonServers` approval floor, the legacy marketplace aliases, and the stack → plugin mapping. Read them from there; this file only says how to apply them. The policy is a **floor**: it names required keys, and everything else in a repo's settings passes through untouched.
 
 Rename legacy aliases first, then deep-merge `settings.floor`, then add `stacks[].plugins`. The order matters: a stack plugin added before the rename lands as `<plugin>@laurigates-claude-plugins: true` beside a legacy `<plugin>@<alias>: false`, and the rename then collides and loses the repo's explicit `false`.
 

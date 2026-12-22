@@ -6,8 +6,8 @@ several pinned models (opus / sonnet / haiku). This renderer turns it into the
 delta table that is the actual signal: does the skill beat the model's baseline,
 does that hold on cheaper models, and did the picture move since the last run.
 
-See ``evaluate-plugin/references/schemas.md`` (model-matrix.json) for the input
-schema, and ``evaluate-plugin/docs/cross-model-evaluation.md`` for how the
+See ``plugins/evaluate-plugin/references/schemas.md`` (model-matrix.json) for the input
+schema, and ``plugins/evaluate-plugin/docs/cross-model-evaluation.md`` for how the
 verdicts are interpreted.
 
 Harness: each ``metadata.models[]`` entry (or ``metadata`` itself) may record

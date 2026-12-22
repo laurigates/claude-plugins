@@ -9,7 +9,7 @@
 # `hooks/tests/test_check_open_pr.sh`, matching neither the directory nor the
 # hyphen, and so never ran in CI.
 #
-# Run: bash feedback-plugin/hooks/test-check-open-pr.sh
+# Run: bash plugins/feedback-plugin/hooks/test-check-open-pr.sh
 
 set -uo pipefail
 

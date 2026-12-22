@@ -511,7 +511,7 @@ assert "N27 the stale section satisfies the contract" "$(validates "$last_sectio
 OUT="$(python3 "$HELPER" ungranted-skill --emit-baseline --baseline "$BL2" 2>/dev/null)"; RC=$?
 assert "N28 --emit-baseline never reports a gone skill (exit 0)" "$(is "$RC" 0)"
 cd "$repo_root" || exit 1
-OUT="$(python3 "$HELPER" --check --baseline scripts/skill-grant-check-baseline.txt feedback-plugin/skills/feedback-session 2>/dev/null)"; RC=$?
+OUT="$(python3 "$HELPER" --check --baseline scripts/skill-grant-check-baseline.txt plugins/feedback-plugin/skills/feedback-session 2>/dev/null)"; RC=$?
 assert "N23 feedback-session shows no ungranted git restore (#3755)" \
   "$( [ "$RC" = 0 ] && [ "$(lacks 'git restore')" = true ] && echo true || echo false)"
 
@@ -570,7 +570,7 @@ done
 #    resolves only in this checkout (#3669)
 ##########
 echo "=== P: generate-image bundled script ==="
-gi="$repo_root/tools-plugin/skills/generate-image"
+gi="$repo_root/plugins/tools-plugin/skills/generate-image"
 run "$gi"
 assert "P1 the body runs the bundled script via uv run, anchored" \
   "$(has 'SCRIPT=${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py INTERP=uv run QUOTED=0 COUNT=1 SOURCES=SKILL.md')"

@@ -312,7 +312,7 @@ def emit_issue_body(
         "ahead on `RELEASE-CHECKLIST.md`, and Renovate independently pushes packs "
         "ahead on pinned versions. Classify each row's direction before fixing. "
         "Per-file authority is declared in "
-        "`comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml`.\n"
+        "`plugins/comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml`.\n"
     )
 
     if unclassified:
@@ -372,7 +372,7 @@ def emit_issue_body(
     print(
         "Reproduce locally from the directory holding your pack clones (or pass "
         f"`--fleet-root`, or set `{FLEET_ROOT_ENV}`):\n\n```\n"
-        "python3 comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py\n"
+        "python3 plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py\n"
         "```\n"
     )
 

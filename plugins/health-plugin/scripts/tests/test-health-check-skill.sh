@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2016 # `a && pass || fail` assertions; literal ${CLAUDE_*} text is matched on purpose
-# Semantic guard for health-plugin/skills/health-check (SKILL.md + sidecars).
+# Semantic guard for plugins/health-plugin/skills/health-check (SKILL.md + sidecars).
 #
 # Pins four invariants a bulk edit can silently break:
 #   1. allowed-tools carries no near-full shell grant: no bare `Bash`,

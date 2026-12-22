@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for testing-plugin/skills/contract-fixture-mirror/scripts/contract-mirrors.sh
+# Regression test for plugins/testing-plugin/skills/contract-fixture-mirror/scripts/contract-mirrors.sh
 #
 # A stub `gh` (GH_BIN) serves remote files from a fixture tree, so the test
 # needs no network. Pins:
@@ -13,12 +13,12 @@
 #   H. CRLF line endings and an inline comment after the last field still match
 #   I. a flag missing its value is a usage error, exit 2
 #
-# Run: bash testing-plugin/skills/contract-fixture-mirror/scripts/tests/test-contract-mirrors.sh
+# Run: bash plugins/testing-plugin/skills/contract-fixture-mirror/scripts/tests/test-contract-mirrors.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/../contract-mirrors.sh"
-repo_root="$(cd "$here/../../../../.." && pwd)"
+repo_root="$(cd "$here/../../../../../.." && pwd)"
 contract="$repo_root/scripts/check-structured-output-contract.sh"
 
 PASS=0

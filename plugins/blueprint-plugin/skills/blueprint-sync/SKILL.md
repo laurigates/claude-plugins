@@ -91,7 +91,7 @@ RULES_DIR="${RULES_DIR%/}"
 ```
 
 `generated.rules` is an **object map** keyed by filename (see
-`blueprint-plugin/schemas/manifest.schema.json`), so iterate it with
+`plugins/blueprint-plugin/schemas/manifest.schema.json`), so iterate it with
 `to_entries[]`:
 
 ```bash

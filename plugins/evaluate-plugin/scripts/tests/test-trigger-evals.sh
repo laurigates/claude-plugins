@@ -32,7 +32,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 scripts_dir="$(dirname "$script_dir")"
 runner="$scripts_dir/run_trigger_evals.py"
-repo_root="$(cd "$scripts_dir/../.." && pwd -P)"
+repo_root="$(cd "$scripts_dir/../../.." && pwd -P)"
 
 fail_count=0
 pass_count=0
@@ -482,8 +482,8 @@ echo "=== TEST: Step 4b is not silently covered by the workflow template ==="
 # agent trusting the claim on the harness path dropped --triggers silently.
 # While the template never calls the trigger runner, SKILL.md must say Step 4b
 # runs outside it.
-skill_md="$repo_root/evaluate-plugin/skills/evaluate-skill/SKILL.md"
-wf_js="$repo_root/evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js"
+skill_md="$repo_root/plugins/evaluate-plugin/skills/evaluate-skill/SKILL.md"
+wf_js="$repo_root/plugins/evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js"
 if grep -q 'run_trigger_evals' "$wf_js"; then
   pass_count=$((pass_count + 1))
 else

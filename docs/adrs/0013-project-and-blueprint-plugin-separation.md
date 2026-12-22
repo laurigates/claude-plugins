@@ -171,5 +171,5 @@ The Option 3 (shared namespace) or Option 4 (meta-plugin) approaches remain viab
 - Related: [ADR-0002: Domain-Driven Plugin Organization](0002-domain-driven-plugin-organization.md)
 - Related: [ADR-0005: Blueprint Development Methodology](0005-blueprint-development-methodology.md)
 - Related: [ADR-0007: Namespace-Based Command Organization](0007-namespace-based-command-organization.md)
-- Plugin: [project-plugin/README.md](../../project-plugin/README.md)
-- Plugin: [blueprint-plugin/README.md](../../blueprint-plugin/README.md)
+- Plugin: [plugins/project-plugin/README.md](../../plugins/project-plugin/README.md)
+- Plugin: [plugins/blueprint-plugin/README.md](../../plugins/blueprint-plugin/README.md)

@@ -2,10 +2,10 @@
 # drift-probe-cache.sh — TTL cache with background recompute for SessionStart
 # drift probes (issue #3822).
 #
-# PARITY: this file is shipped byte-identical in taskwarrior-plugin/hooks/lib/
-# and health-plugin/hooks/lib/, because the two plugins install independently
+# PARITY: this file is shipped byte-identical in plugins/taskwarrior-plugin/hooks/lib/
+# and plugins/health-plugin/hooks/lib/, because the two plugins install independently
 # and a relative path into another plugin is dead when only one is installed.
-# taskwarrior-plugin/hooks/test-drift-probe-cache.sh fails when the copies
+# plugins/taskwarrior-plugin/hooks/test-drift-probe-cache.sh fails when the copies
 # differ. Edit both together.
 #
 # Both probes hit their 5 s hook timeout on some sessions, which cost ~5 s of

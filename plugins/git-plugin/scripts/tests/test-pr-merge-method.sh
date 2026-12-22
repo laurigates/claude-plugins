@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015   # `cond && ok … || notok …` is this repo's assertion idiom
 #
-# Regression tests for git-plugin/scripts/pr-merge-method.py — the rebase-vs-squash
+# Regression tests for plugins/git-plugin/scripts/pr-merge-method.py — the rebase-vs-squash
 # decision behind the check-pr-merge-method.sh hook and the merge-method check run.
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # pr-*.json are real claude-plugins PRs captured with --emit-fixture; the
 # expected method for each is the hand label from the calibration over the last

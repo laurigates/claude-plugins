@@ -58,7 +58,7 @@
 # permission flow as written. Deferring beats guessing.
 #
 # Self-contained on purpose: plugins ship independently, so nothing here is
-# sourced from hooks-plugin/hooks/lib.
+# sourced from plugins/hooks-plugin/hooks/lib.
 
 set -euo pipefail
 

@@ -13,7 +13,7 @@
 # silently drop the entry (co-located per the collision-avoidance rule — the
 # guard lives here, not in the shared plugin-compliance-check.sh).
 #
-# Run: bash git-plugin/skills/release-please-configuration/scripts/tests/test-grouped-pr-tagging-wedge.sh
+# Run: bash plugins/git-plugin/skills/release-please-configuration/scripts/tests/test-grouped-pr-tagging-wedge.sh
 # Exit 0 = all pass, Exit 1 = a required token is missing.
 set -uo pipefail
 

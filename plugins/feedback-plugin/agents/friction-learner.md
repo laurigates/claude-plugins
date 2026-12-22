@@ -75,7 +75,7 @@ a JSON record. Friction signals come from these record shapes:
 
 This agent is the **slow loop** of a two-speed feedback architecture (see
 `docs/archive/session-plugin-workflow.md`). The **fast loop** is
-`feedback-plugin/skills/feedback-session` (`/feedback:session`), which files
+`plugins/feedback-plugin/skills/feedback-session` (`/feedback:session`), which files
 per-session, qualitative, human-authored issues — including positive ones —
 under the shared `session-feedback` / `positive-feedback` labels. Those issues
 are **pre-registered hypotheses** about where friction lives: a human already

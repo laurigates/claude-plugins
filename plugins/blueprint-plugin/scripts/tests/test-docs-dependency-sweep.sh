@@ -7,7 +7,7 @@
 # sweep behind blueprint-docs-currency's pre-commit checklist (issue #2692).
 #
 # Auto-discovered by scripts/run-skill-script-tests.sh via
-# *-plugin/scripts/tests/test-*.sh.
+# plugins/*-plugin/scripts/tests/test-*.sh.
 #
 # Pins the issue's acceptance criteria as behaviour, against a throwaway git
 # repo so the result never depends on the developer's real index:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-config-drift.sh — regression suite for health-plugin/scripts/config-drift.py
+# test-config-drift.sh — regression suite for plugins/health-plugin/scripts/config-drift.py
 #
 # SEMANTIC, not syntactic: every case EXECUTES the analyzer against a planted
 # fixture corpus and asserts on its structured output. A grep for a threshold
@@ -462,8 +462,8 @@ assert_eq "a block-scalar body line is not a top-level key" "$(fm_get "$FM_BODY"
 # D4. `raw.strip("\"'")` strips a character CLASS from both ends, not a matched
 # pair, so a value that merely ENDS in a quote character loses it. Both bodies
 # below are the verbatim frontmatter lines of live skills:
-# agent-patterns-plugin/skills/adversarial-review (trailing ') and
-# git-plugin/skills/git-api-pr (a matched '...' pair whose last inner character
+# plugins/agent-patterns-plugin/skills/adversarial-review (trailing ') and
+# plugins/git-plugin/skills/git-api-pr (a matched '...' pair whose last inner character
 # is a " that the class strip then eats as well).
 FM_TRAILING_QUOTE='---
 name: adversarial-review
@@ -484,7 +484,7 @@ assert_eq "only the matched outer pair is stripped, not the quote beneath it" \
     "$(fm_get "$FM_NESTED_QUOTE" argument-hint)" '<files...> --title "type(scope): description"'
 
 # D5. A plain scalar continued over indented lines. Verbatim from
-# git-plugin/skills/git-derive-docs/SKILL.md:5-7 -- the widened key regex turned
+# plugins/git-plugin/skills/git-derive-docs/SKILL.md:5-7 -- the widened key regex turned
 # "key absent" into "key present but truncated, with a dangling comma", which is
 # worse, because the fragment reads as a complete value.
 FM_CONTINUATION='---
@@ -1124,7 +1124,7 @@ assert_eq "so the exclusion count stays at two" "$(count_key "$out" claude_md_te
 
 # THE ASSERTION THAT KILLS THE SKIP_PARTS IMPLEMENTATION: a real skill whose
 # directory is literally named `templates`. Reproduces the shape of the live
-# obsidian-plugin/skills/templates/SKILL.md. Adding `templates` to SKIP_PARTS
+# plugins/obsidian-plugin/skills/templates/SKILL.md. Adding `templates` to SKIP_PARTS
 # passes every exclusion assertion above and silently drops this skill -- which
 # also breaks check_stub_integrity for any stub that delegates to it.
 mkdir -p "$FIXROOT/proj/other-plugin/skills/templates"
@@ -1604,7 +1604,7 @@ assert_eq "RESIDUAL: documents below a declaring root manifest are still exclude
     "$(count_key "$o" claude_md_templates_excluded)" "2"
 
 # 20e. GUARD INTEGRITY: the real shape in this repo must STILL be excluded.
-# `foundryvtt-plugin/templates/foundryvtt-module/` carries cargo-generate.toml
+# `plugins/foundryvtt-plugin/templates/foundryvtt-module/` carries cargo-generate.toml
 # BESIDE its CLAUDE.md -- a flat layout where the manifest's own directory is the
 # payload. Manifest-beside-the-document is corroboration, not a declaration, so
 # it is the `templates` component that tips it.
@@ -2493,8 +2493,8 @@ assert_eq "no entry is drafted for a declared-exempt kind" \
 # The committed file itself. Structure only -- NOT "every waiver still matches":
 # an edit to a waived file is supposed to revive its finding, and failing CI on
 # that would turn a report into a gate nobody decided on.
-REPO_ROOT=$(cd "${SCRIPT_DIR}/../../.." && pwd -P)
-COMMITTED="$REPO_ROOT/health-plugin/config-drift-waivers.json"
+REPO_ROOT=$(cd "${SCRIPT_DIR}/../../../.." && pwd -P)
+COMMITTED="$REPO_ROOT/plugins/health-plugin/config-drift-waivers.json"
 out=$(PYTHONPATH="$LIB_PARENT" python3 - "$COMMITTED" "$REPO_ROOT" "$ANALYZER" <<'PYCOMMIT' 2>&1
 import ast
 import json

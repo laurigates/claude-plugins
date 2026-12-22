@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # fixtures are the LITERAL, unexpanded command text a hook receives
 # Regression tests for public-repo-leak-gate.sh and repo-visibility.sh
 #
-# Run: bash documentation-plugin/hooks/test-public-repo-leak-gate.sh
+# Run: bash plugins/documentation-plugin/hooks/test-public-repo-leak-gate.sh
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # The hook always exits 0 and signals a nudge with a PreToolUse

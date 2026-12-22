@@ -3,7 +3,7 @@
 # directly (`./path/to/script`) is recorded in git as executable (issue #3695).
 #
 # Background: `just lint-fleet-drift` ran
-# `./comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py`
+# `./plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py`
 # directly, but git recorded the file as mode 100644, so the recipe exited 126
 # ("Permission denied") on every fresh checkout. A local `chmod +x` hides the
 # bug on the author's machine because the working-tree mode is not what a

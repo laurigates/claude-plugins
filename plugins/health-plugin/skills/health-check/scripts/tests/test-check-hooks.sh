@@ -33,7 +33,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check_script="${CHECK_HOOKS_SCRIPT:-${script_dir}/../check-hooks.sh}"
-contract_script="${script_dir}/../../../../../scripts/check-structured-output-contract.sh"
+contract_script="${script_dir}/../../../../../../scripts/check-structured-output-contract.sh"
 
 fail() {
   printf 'FAIL: %b\n' "$1" >&2

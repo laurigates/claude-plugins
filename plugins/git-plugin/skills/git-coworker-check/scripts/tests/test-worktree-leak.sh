@@ -10,7 +10,7 @@
 # branch. With the fifth signal, the detect script flags the leak so the
 # orchestrator leaves the working tree alone.
 #
-# Run: bash git-plugin/skills/git-coworker-check/scripts/tests/test-worktree-leak.sh
+# Run: bash plugins/git-plugin/skills/git-coworker-check/scripts/tests/test-worktree-leak.sh
 
 set -uo pipefail
 
@@ -62,12 +62,12 @@ init_test_repo() {
 setup_parent_with_worktree_leak() {
   local tmp leaked_path
   tmp=$(mktemp -d) || { echo "mktemp -d failed" >&2; exit 1; }
-  leaked_path="health-plugin/skills/health-check/scripts/check-runtime.sh"
+  leaked_path="plugins/health-plugin/skills/health-check/scripts/check-runtime.sh"
 
   # Parent repo with an initial commit so the worktree has a valid HEAD to branch from.
   (
     init_test_repo "$tmp"
-    mkdir -p health-plugin/skills/health-check/scripts
+    mkdir -p plugins/health-plugin/skills/health-check/scripts
     : > .gitignore
     git add .gitignore
     git commit -q -m "init"
@@ -81,7 +81,7 @@ setup_parent_with_worktree_leak() {
     git config user.email "test@example.com"
     git config user.name "Test"
     git config commit.gpgsign false
-    mkdir -p health-plugin/skills/health-check/scripts
+    mkdir -p plugins/health-plugin/skills/health-check/scripts
     printf '#!/usr/bin/env bash\necho hi\n' > "$leaked_path"
     git add "$leaked_path"
     git commit -q -m "feat: add $leaked_path"
@@ -101,7 +101,7 @@ parent_dir=$(setup_parent_with_worktree_leak)
 out=$(bash "$script" --project-dir "$parent_dir")
 
 assert_contains "leak section is emitted" "$out" "=== WORKTREE_LEAK_CHECK ==="
-assert_contains "leaked path is reported" "$out" "WORKTREE_LEAK_PATH=health-plugin/skills/health-check/scripts/check-runtime.sh"
+assert_contains "leaked path is reported" "$out" "WORKTREE_LEAK_PATH=plugins/health-plugin/skills/health-check/scripts/check-runtime.sh"
 assert_contains "child worktree is named in the leak entry" "$out" "WORKTREE_LEAK_WORKTREE="
 assert_contains "leak count is non-zero" "$out" "WORKTREE_LEAK_COUNT=1"
 # Verdict must not silently swallow the leak — orchestrator needs visibility.
