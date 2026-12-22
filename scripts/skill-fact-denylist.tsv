@@ -102,3 +102,8 @@ rustdoc-warn-as-gate	missing_docs	cargo clippy -- -W missing_docs	-W never fails
 vscode-crates-extension	vscode|VS Code	serayuzgur\.crates|ms-azuretools\.vscode-docker	Superseded: fill-labs.dependi and ms-azuretools.vscode-containers
 make-p-runs-default	\bmake\b	`make -p \\?\|	make -p runs the default target; use make -np
 cargo-watch-archived	\bcargo\b	^ *cargo watch -x	cargo-watch is archived; use bacon
+memray-invented-options	memray	--memray-leak-detection|pytest-memray\[native\]	Neither exists: use @pytest.mark.limit_leaks and the --native flag (pytest-memray 1.11)
+kubeval-abandoned	kube	^\s*(- )?(command: )?kubeval 	kubeval is unmaintained; use kubeconform
+next-images-domains	next	^\s*domains: \[	images.domains is deprecated; use images.remotePatterns (Next.js 16)
+vite-manualchunks	\bvite\b	manualChunks: \(id\)	Vite 8 (Rolldown): build.rolldownOptions.output.codeSplitting
+numpy-needs-libgomp	numpy	libgomp1 .*numpy|numpy.*\blibgomp1\b	The numpy wheel bundles its libraries
