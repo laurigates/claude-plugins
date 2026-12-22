@@ -2,11 +2,11 @@
 name: workflow-checkpoint-refactor
 description: Multi-phase refactoring with checkpoint files that survive context limits. Use when refactoring spans 10+ files, needs phased rollout, or risks running out of context mid-session.
 args: "[--init|--continue|--status|--phase=N]"
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(npm run *), Bash(npx *), Bash(uv run *), Bash(cargo *), Read, Write, Edit, Grep, Glob, Task, TodoWrite
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(npm run *), Bash(npm test *), Bash(grep *), Bash(npx *), Bash(uv run *), Bash(cargo *), Read, Write, Edit, Grep, Glob, Task, TodoWrite
 argument-hint: "--init to create plan, --continue to resume, --status to check progress"
 created: 2026-02-08
-modified: 2026-09-23
-reviewed: 2026-02-14
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # /workflow:checkpoint-refactor
@@ -106,11 +106,13 @@ If `--init` flag provided:
 If `--continue` flag provided:
 
 1. Read `REFACTOR_PLAN.md`
-2. Take the plan's **Next target**; if it is empty, fall back to the first
-   pending phase (status `pending` or `needs-review`)
-3. Verify the phase's **Ordering / preconditions** hold (prior phases it names are
+2. If a phase is `in-progress`, the last session stopped inside it: take that phase, and
+   compare `git status` and `git diff` with its **Files** to see what is already done
+3. Otherwise take the plan's **Next target**; if it is empty, take the first phase that
+   is `pending` or `needs-review`
+4. Verify the phase's **Ordering / preconditions** hold (prior phases it names are
    `done`); if one does not, work the unmet precondition instead
-4. Execute phase (go to Step 4)
+5. Execute phase (go to Step 4)
 
 ### Step 3: Check progress (--status mode)
 
@@ -125,14 +127,15 @@ If `--status` flag provided:
 For each phase:
 
 1. Read context from plan file (current phase's details)
-2. Read only the files listed for this phase
-3. Implement changes according to phase description
-4. Validate with appropriate tool (tsc, ty check, cargo check, or npm/pytest test)
-5. If validation fails:
+2. Set the phase to `in-progress` in the plan file, so an interrupted run is visible
+3. Read only the files listed for this phase
+4. Implement changes according to phase description
+5. Validate with appropriate tool (tsc, ty check, cargo check, or npm/pytest test)
+6. If validation fails:
    - Fix errors if straightforward
    - If complex, mark phase as `needs-review` with error details
    - Commit partial work with `WIP:` prefix
-6. If validation passes, **gate `done` on an independent verifier** when the
+7. If validation passes, **gate `done` on an independent verifier** when the
    acceptance criteria are a judgement (e.g. "the class is now single-purpose"),
    not a purely mechanical check (a green suite / clean `tsc` is already
    independent — a failing test does not care how hard you worked):
@@ -149,15 +152,19 @@ For each phase:
      the criterion judged).
    - If the verifier returns FAIL, leave status `in-progress`/`needs-review`
      and address the gap before marking `done`.
-7. Once verified, update the plan file: set status to `done`, fill **Verifier
+8. Once verified, update the plan file: set status to `done`, fill **Verifier
    result**, **Changed since last run**, and **Result**, set the plan's
    **Next target**, then commit:
-   `git add -u && git commit -m "refactor phase N: {description}"`
-8. If more phases remain, proceed to next phase or suggest `--continue`
+   `git add <the phase's files> REFACTOR_PLAN.md && git commit -m "refactor: phase N, {description}"`.
+   Name the paths: `git add -u` leaves out the files the phase created, and takes in
+   unrelated edits
+9. If more phases remain, proceed to next phase or suggest `--continue`
+10. After the last phase, run the plan's **Exit condition** on the whole repository, and
+    delete `REFACTOR_PLAN.md` in the final commit
 
 ### Step 5: Sub-agent delegation (for large phases)
 
-For phases with 7+ files, delegate to Task sub-agent with:
+For a phase at the upper end of the 3-7 files, or one that has to be larger, delegate to Task sub-agent with:
 - File list to modify
 - Phase description and acceptance criteria
 - Instructions: run validation, update plan file, stage/commit changes
@@ -169,18 +176,17 @@ For phases with 7+ files, delegate to Task sub-agent with:
 |-----------|--------|
 | Context limit hit mid-phase | Start new session, run `--continue` |
 | Phase marked needs-review | Read plan for details, fix issues, run `--phase=N` |
-| Tests broken after a phase | Revert phase commit, investigate, re-execute |
+| Tests broken after a phase | Revert the phase commit, set the phase to `pending`, investigate, re-execute |
 | Plan needs adjustment | Edit REFACTOR_PLAN.md directly, update phases |
-| Base branch moved | Rebase onto new base, re-validate completed phases |
+| Base branch moved | Rebase onto new base, update **Base commit**, re-validate completed phases |
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Check plan exists | `test -f REFACTOR_PLAN.md && echo "exists"` |
-| Quick typecheck | `npx tsc --noEmit --pretty 2>&1 \| head -20` |
-| Quick test | `npm test -- --bail=1 2>&1 \| tail -20` |
-| Phase commit | `git commit -m "refactor phase N: description"` |
+| Quick typecheck | `npx tsc --noEmit --pretty false` |
+| Quick test | `npm test -- --bail=1` (a pipe to `tail` would hide the exit status) |
+| Phase commit | `git commit -m "refactor: phase N, description"` |
 | Verify working state | `npx tsc --noEmit && npm test -- --bail=1` |
 | Show plan phases | `grep "^## Phase" REFACTOR_PLAN.md` |
 | Show phase status | `grep -A1 "^## Phase" REFACTOR_PLAN.md \| grep Status` |
