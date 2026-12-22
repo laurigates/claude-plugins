@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.10](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.9...hooks-plugin-v2.23.10) (2026-12-22)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** skip the SubagentStop completeness check when stop_hook_active is set ([#4139](https://github.com/laurigates/claude-plugins/issues/4139)) ([4ee4854](https://github.com/laurigates/claude-plugins/commit/4ee48547ef5519501d53491217934121faed1af4))
+
 ## [2.23.9](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.8...hooks-plugin-v2.23.9) (2026-12-16)
 
 
