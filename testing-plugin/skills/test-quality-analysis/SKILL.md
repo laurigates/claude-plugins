@@ -1,16 +1,14 @@
 ---
 created: 2025-12-16
-modified: 2026-12-13
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 name: test-quality-analysis
 description: "Detect test smells, overmocking, flaky tests, coverage gaps, and tests that touch the real HOME or git config. Use when reviewing tests or analyzing test effectiveness and reliability."
 user-invocable: false
-allowed-tools: Bash(vitest *), Bash(uv run pytest *), Bash(npx playwright test *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx vitest *), Bash(uv run pytest *), Bash(npx playwright test *), Read, Edit, Write, Grep, Glob, TodoWrite
 ---
 
 # Test Quality Analysis
-
-Expert knowledge for analyzing and improving test quality - detecting test smells, overmocking, insufficient coverage, and other testing anti-patterns.
 
 ## When to Use This Skill
 
@@ -65,9 +63,9 @@ Solitary tests (all collaborators doubled) break on refactors: default to sociab
 ### TypeScript/JavaScript
 
 ```bash
-vitest --coverage                              # Coverage report
-vitest --coverage --coverage.thresholds.lines=80  # Threshold check
-vitest --reporter=verbose                      # Find slow tests
+npx vitest run --coverage                      # Coverage report
+npx vitest run --coverage --coverage.thresholds.lines=80  # Threshold check
+npx vitest run --reporter=verbose              # Find slow tests
 ```
 
 ### Python
@@ -188,9 +186,9 @@ test('user registration flow', async () => {
 
 | Context | Command |
 |---------|---------|
-| Coverage check (TS) | `vitest --coverage --reporter=dot` |
+| Coverage check (TS) | `npx vitest run --coverage --reporter=dot` |
 | Coverage check (Python) | `uv run pytest --cov --cov-fail-under=80 -q` |
-| Find slow tests (TS) | `vitest --reporter=verbose` |
+| Find slow tests (TS) | `npx vitest run --reporter=verbose` |
 | Find slow tests (Python) | `uv run pytest --durations=10 -q` |
 | Missing lines (Python) | `uv run pytest --cov --cov-report=term-missing` |
 
