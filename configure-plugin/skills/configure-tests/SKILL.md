@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Test frameworks: Vitest, Jest, pytest, cargo-nextest. Use when setting up test infrastructure, migrating to a modern framework, or validating coverage config."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(npm install *), Bash(npm uninstall *), Bash(uv add *), Bash(grep *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--framework <vitest|jest|pytest|nextest>]"
@@ -28,7 +28,8 @@ Check and configure testing frameworks against best practices (Vitest, Jest, pyt
 - Package.json: !`find . -maxdepth 1 -name 'package.json'`
 - Pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml'`
 - Cargo.toml: !`find . -maxdepth 1 -name 'Cargo.toml'`
-- Test config files: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'jest.config.*' -o -name 'pytest.ini' -o -name '.nextest.toml' \)`
+- Test config files: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'jest.config.*' -o -name 'pytest.ini' \)`
+- Nextest config: !`find . -maxdepth 2 -path './.config/nextest.toml'`
 - Pytest in pyproject: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -c 'tool.pytest' {} +`
 - Test directories: !`find . -maxdepth 2 -type d \( -name 'tests' -o -name '__tests__' -o -name 'test' \)`
 - Test scripts in package.json: !`find . -maxdepth 1 -name 'package.json' -exec grep -m5 -o '"test[^"]*"' {} +`
@@ -73,10 +74,10 @@ Identify the project language and existing test framework:
 |-----------|----------|-------------------|
 | `vitest.config.*` | JavaScript/TypeScript | Vitest |
 | `jest.config.*` | JavaScript/TypeScript | Jest |
-| `pyproject.toml` [tool.pytest] | Python | pytest |
+| `pyproject.toml` `[tool.pytest.ini_options]` or `[tool.pytest]` | Python | pytest |
 | `pytest.ini` | Python | pytest |
 | `Cargo.toml` | Rust | cargo test |
-| `.nextest.toml` | Rust | cargo-nextest |
+| `.config/nextest.toml` | Rust | cargo-nextest |
 
 If `--framework` flag is provided, use that value instead.
 
@@ -86,27 +87,27 @@ Read the detected framework's configuration and check completeness. For each fra
 
 **Vitest:**
 - Config file exists (`vitest.config.ts` or `.js`)
-- `globals: true` configured for compatibility
+- `globals: true` only when migrating Jest tests that use globals
 - `environment` set appropriately (jsdom, happy-dom, node)
 - Coverage configured with `@vitest/coverage-v8` or `@vitest/coverage-istanbul`
-- Watch mode exclusions configured
+- `coverage.include` set, so untested files count
 
 **Jest:**
 - Config file exists (`jest.config.js` or `.ts`)
 - `testEnvironment` configured
-- Coverage configuration present
+- `coverageThreshold` (singular) and `collectCoverageFrom` present
 - Transform configured for TypeScript/JSX
 - Module path aliases configured
 
 **pytest:**
-- `pyproject.toml` has `[tool.pytest.ini_options]` section
+- `pyproject.toml` has `[tool.pytest.ini_options]`, or `[tool.pytest]` with pytest 9+
 - `testpaths` configured
 - `addopts` includes useful flags (`-v`, `--strict-markers`)
 - `markers` defined for test categorization
 - `pytest-cov` installed
 
 **cargo-nextest:**
-- `.nextest.toml` exists
+- `.config/nextest.toml` exists (nextest does not read a `.nextest.toml` in the root)
 - Profile configurations (default, ci)
 - Retry policy configured
 - Test groups defined if needed

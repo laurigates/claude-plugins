@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2025-12-16
+modified: 2026-12-22
+reviewed: 2026-12-22
 description: "Code coverage: thresholds and reporters for Vitest, Jest, pytest, Rust. Use when setting thresholds, adding Codecov/Coveralls, or wiring lcov/HTML reports."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--threshold <percentage>]"
@@ -62,7 +62,7 @@ Check for framework indicators:
 | `vitest.config.*` with coverage | Vitest | @vitest/coverage-v8 |
 | `jest.config.*` with coverage | Jest | Built-in |
 | `pyproject.toml` [tool.coverage] | pytest | pytest-cov |
-| `.cargo/config.toml` with coverage | Rust | cargo-llvm-cov |
+| `Cargo.toml`, and `llvm-cov` in CI or `.cargo/config.toml` | Rust | cargo-llvm-cov |
 
 Use WebSearch or WebFetch to verify latest versions of coverage tools before configuring.
 
@@ -74,14 +74,14 @@ For the detected framework, check configuration completeness:
 - [ ] Coverage provider configured (`v8` or `istanbul`)
 - [ ] Coverage reporters configured (`text`, `json`, `html`, `lcov`)
 - [ ] Thresholds set for lines, functions, branches, statements
-- [ ] Exclusions configured (node_modules, dist, tests, config files)
+- [ ] `include` set to the source files
 - [ ] Output directory specified
 
 **Jest:**
 - [ ] `collectCoverage` enabled
 - [ ] `coverageProvider` set (`v8` or `babel`)
 - [ ] `collectCoverageFrom` patterns configured
-- [ ] `coverageThresholds` configured
+- [ ] `coverageThreshold` configured (singular; the plural is ignored with a warning)
 - [ ] `coverageReporters` configured
 
 **pytest:**
@@ -92,7 +92,7 @@ For the detected framework, check configuration completeness:
 
 **Rust (cargo-llvm-cov):**
 - [ ] `cargo-llvm-cov` installed
-- [ ] Coverage configuration in workspace
+- [ ] Threshold enforced (`--fail-under-lines`)
 - [ ] HTML/LCOV output configured
 
 ### Step 3: Generate compliance report
@@ -103,13 +103,13 @@ Print a formatted compliance report:
 Code Coverage Compliance Report
 ================================
 Project: [name]
-Framework: [Vitest 2.x | pytest 8.x | cargo-llvm-cov 0.6.x]
+Framework: [Vitest 5.x | pytest 9.x | cargo-llvm-cov 0.x]
 
 Coverage Configuration:
   Provider                @vitest/coverage-v8        [CONFIGURED | MISSING]
   Reporters               text, json, html, lcov     [ALL | PARTIAL]
   Output directory        coverage/                  [CONFIGURED | DEFAULT]
-  Exclusions              node_modules, dist, tests  [CONFIGURED | INCOMPLETE]
+  Include                 src/**                     [CONFIGURED | MISSING]
 
 Thresholds:
   Lines                   80%                        [PASS | LOW | NOT SET]

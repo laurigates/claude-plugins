@@ -41,20 +41,8 @@ export default defineConfig({
       // Load-bearing: pins the denominator to source files (see below)
       include: ['src/**/*.{js,ts,jsx,tsx}'],
 
-      exclude: [
-        'node_modules/',
-        'dist/',
-        'tests/',
-        '**/*.config.*',
-        '**/*.d.ts',
-        '**/*.test.*',
-        '**/*.spec.*',
-        '**/types/',
-        '**/__tests__/',
-      ],
-
-      clean: true,
-      skipFull: false,
+      // Test files are left out by themselves
+      exclude: ['**/*.d.ts', '**/types/**'],
     },
   },
 });
@@ -70,11 +58,12 @@ Without `include`, the denominator is the test suite's import graph, not the cod
 {
   "scripts": {
     "test:coverage": "vitest run --coverage",
-    "coverage:report": "open coverage/index.html",
-    "coverage:check": "vitest run --coverage --reporter=json"
+    "coverage:report": "open coverage/index.html"
   }
 }
 ```
+
+`test:coverage` exits non-zero below a threshold, so CI needs no separate check.
 
 ## Jest Coverage Configuration
 
@@ -105,7 +94,8 @@ const config: Config = {
     'lcov',
   ],
 
-  coverageThresholds: {
+  // Singular: `coverageThresholds` only prints a warning and enforces nothing
+  coverageThreshold: {
     global: {
       lines: 80,
       functions: 80,
@@ -170,8 +160,8 @@ precision = 2
 show_missing = true
 fail_under = 80
 
-exclude_lines = [
-    "pragma: no cover",
+# Added to the defaults; `exclude_lines` would replace them
+exclude_also = [
     "def __repr__",
     "def __str__",
     "if __name__ == .__main__.:",
@@ -208,18 +198,11 @@ cargo install cargo-llvm-cov --locked
 [alias]
 coverage = "llvm-cov --html --open"
 coverage-lcov = "llvm-cov --lcov --output-path lcov.info"
+coverage-check = "llvm-cov --fail-under-lines 80 --ignore-filename-regex generated/"
 ```
 
-### `Cargo.toml` Coverage Metadata
-
-```toml
-[package.metadata.coverage]
-exclude = [
-    "tests/*",
-    "benches/*",
-    "examples/*",
-]
-```
+cargo-llvm-cov reads no exclusions from `Cargo.toml`. It leaves out `tests/`,
+`examples/` and `benches/` by itself; name others with `--ignore-filename-regex`.
 
 ### Run Coverage
 
@@ -240,7 +223,7 @@ cargo coverage-lcov
   run: npm run test:coverage
 
 - name: Upload coverage to Codecov
-  uses: codecov/codecov-action@v4.6.0
+  uses: codecov/codecov-action@v7.1.1
   with:
     token: ${{ secrets.CODECOV_TOKEN }}
     files: ./coverage/lcov.info
@@ -249,7 +232,7 @@ cargo coverage-lcov
     fail_ci_if_error: true
 
 - name: Upload coverage artifacts
-  uses: actions/upload-artifact@v4.6.2
+  uses: actions/upload-artifact@v7.0.2
   if: always()
   with:
     name: coverage-report
@@ -263,7 +246,7 @@ cargo coverage-lcov
   run: uv run pytest --cov --cov-report=xml --cov-report=html
 
 - name: Upload coverage to Codecov
-  uses: codecov/codecov-action@v4.6.0
+  uses: codecov/codecov-action@v7.1.1
   with:
     token: ${{ secrets.CODECOV_TOKEN }}
     files: ./coverage/coverage.xml
@@ -272,7 +255,7 @@ cargo coverage-lcov
     fail_ci_if_error: true
 
 - name: Upload coverage artifacts
-  uses: actions/upload-artifact@v4.6.2
+  uses: actions/upload-artifact@v7.0.2
   if: always()
   with:
     name: coverage-report
@@ -289,7 +272,7 @@ cargo coverage-lcov
   run: cargo llvm-cov --all-features --lcov --output-path lcov.info
 
 - name: Upload coverage to Codecov
-  uses: codecov/codecov-action@v4.6.0
+  uses: codecov/codecov-action@v7.1.1
   with:
     token: ${{ secrets.CODECOV_TOKEN }}
     files: ./lcov.info
