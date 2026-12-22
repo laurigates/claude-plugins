@@ -6,7 +6,7 @@ Detailed reference material for Skaffold testing and verification stages.
 
 ### Command Tests
 
-Verify binaries work and produce expected output:
+These need the `docker` driver; with `--driver=tar` they all fail. Verify binaries work and produce expected output:
 
 ```yaml
 schemaVersion: '2.0.0'
@@ -14,7 +14,7 @@ commandTests:
   - name: "Python version"
     command: "python"
     args: ["--version"]
-    expectedOutput: ["Python 3.12"]
+    expectedOutput: ["Python 3.14"]
     exitCode: 0
 
   - name: "App starts without error"
@@ -174,7 +174,7 @@ test:
             - "Dockerfile"
 
       # Kubernetes manifest validation
-      - command: kubeval k8s/*.yaml
+      - command: kubeconform -strict -summary k8s/
         dependencies:
           paths:
             - "k8s/*.yaml"
@@ -312,8 +312,12 @@ schemaVersion: '2.0.0'
 metadataTest:
   user: "appuser"  # or numeric UID like "1000"
 
-# 2. No sensitive files shipped
+# 2. No sensitive files shipped, correct permissions
 fileExistenceTests:
+  - name: "Config not world-writable"
+    path: /app/config.yaml
+    shouldExist: true
+    permissions: "-rw-r--r--"
   - name: "No .env file"
     path: /app/.env
     shouldExist: false
@@ -338,35 +342,14 @@ fileContentTests:
       - "BEGIN RSA PRIVATE KEY"
       - "BEGIN OPENSSH PRIVATE KEY"
 
-# 4. Correct file permissions
-fileExistenceTests:
-  - name: "Config not world-writable"
-    path: /app/config.yaml
-    shouldExist: true
-    permissions: "-rw-r--r--"
-
-# 5. Shell access removed (distroless)
-commandTests:
-  - name: "No shell available"
-    command: "/bin/sh"
-    exitCode: 127  # Command not found
 ```
+
+Each top-level key may appear once; a second `fileExistenceTests` is a parse error.
+For a distroless image, add `path: /bin/sh` with `shouldExist: false` to the list. A
+command test cannot assert a missing shell, because the container does not start.
+This file has no command tests, so it also works with `--driver=tar`.
 
 ## Common Patterns
-
-### Fail Fast in CI
-
-```yaml
-test:
-  - image: my-app
-    custom:
-      # Security gate first - fastest to fail
-      - command: grype $IMAGE --fail-on critical -q
-        timeoutSeconds: 60
-    structureTests:
-      # Then structure tests
-      - ./tests/structure/security.yaml
-```
 
 ### Multi-Architecture Testing
 
@@ -431,16 +414,17 @@ project/
 brew install container-structure-test
 
 # Install on Linux
-curl -LO https://storage.googleapis.com/container-structure-test/latest/container-structure-test-linux-amd64
-chmod +x container-structure-test-linux-amd64
-sudo mv container-structure-test-linux-amd64 /usr/local/bin/container-structure-test
+curl -LO https://github.com/GoogleContainerTools/container-structure-test/releases/latest/download/container-structure-test-linux-amd64
+sudo install container-structure-test-linux-amd64 /usr/local/bin/container-structure-test
 ```
+
+The `storage.googleapis.com/container-structure-test/latest` address still serves 1.16.
 
 ### Tests Pass Locally, Fail in CI
 
 Check:
 1. Docker daemon running in CI
-2. Use `--driver=tar` if no daemon available
+2. Use `--driver=tar` if no daemon is available, and drop the command tests
 3. Image exists (not just built, but accessible)
 
 ### Verify Tests Can't Reach Services

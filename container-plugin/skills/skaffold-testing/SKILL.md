@@ -2,10 +2,10 @@
 name: skaffold-testing
 description: "Container image validation with Skaffold test/verify stages — container-structure-tests, security scans. Use when configuring pre-deploy tests or integration tests in Skaffold."
 user-invocable: false
-allowed-tools: Bash(skaffold test *), Bash(skaffold verify *), Bash(skaffold dev *), Bash(container-structure-test test *), Bash(grype *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(skaffold build *), Bash(skaffold test *), Bash(skaffold verify *), Bash(skaffold dev *), Bash(container-structure-test test *), Bash(grype *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2025-12-23
-modified: 2026-11-14
-reviewed: 2025-12-23
+modified: 2026-12-22
+reviewed: 2026-12-22
 ---
 
 # Skaffold Testing
@@ -30,7 +30,7 @@ Build -> Test -> Deploy -> Verify
 | Stage | Purpose | Runs During |
 |-------|---------|-------------|
 | **test** | Validate images before deployment | `dev`, `run`, `test` |
-| **verify** | Validate deployment works correctly | `dev`, `run`, `verify` |
+| **verify** | Validate deployment works correctly | `verify` only: run it after a deployment |
 
 Failed tests block deployment. Use `--skip-tests` to bypass.
 
@@ -45,19 +45,19 @@ Two mechanisms for pre-deploy validation:
 
 ## Container Structure Tests
 
-Validate image contents without running the container.
+Validate image contents and metadata. Command tests start a container; the other types only read the image.
 
 ### Configuration
 
 ```yaml
-apiVersion: skaffold/v4beta11
+apiVersion: skaffold/v4beta14
 kind: Config
 test:
   - image: my-app
     structureTests:
       - ./tests/structure/*.yaml
     structureTestsArgs:
-      - --driver=tar      # Faster, no Docker daemon needed
+      - --driver=tar      # No Docker daemon needed; every commandTests entry fails with it
       - -q                # Quiet output
 ```
 
@@ -111,6 +111,9 @@ Run integration tests after deployment succeeds.
 | `local` (default) | Docker on host | Quick tests, local dev |
 | `kubernetesCluster` | K8s Job | Integration tests needing cluster access |
 
+A `local` container is not in the cluster: service DNS names such as
+`my-app.default.svc` resolve only in `kubernetesCluster` mode.
+
 ### Basic Configuration
 
 ```yaml
@@ -132,9 +135,9 @@ verify:
 | Quick structure test | `container-structure-test test --driver=tar -q --image $IMAGE --config tests/structure/security.yaml` |
 | Security scan (critical only) | `grype $IMAGE --fail-on critical -q` |
 | Skip tests in dev | `skaffold dev --skip-tests` |
-| Run only tests | `skaffold test` |
-| Run only verify | `skaffold verify` |
-| CI with JUnit output | `container-structure-test test --image $IMAGE --config test.yaml --test-report junit.xml` |
+| Run only tests, on built images | `skaffold test --build-artifacts=tags.json` (from `skaffold build --file-output=tags.json`) |
+| Verify a deployment | `skaffold verify --build-artifacts=tags.json` |
+| CI with JUnit output | `container-structure-test test --image $IMAGE --config test.yaml --output junit --test-report junit.xml` |
 
 ## Quick Reference
 
@@ -142,10 +145,10 @@ verify:
 
 | Flag | Description |
 |------|-------------|
-| `--driver=tar` | Use tar driver (faster, no Docker daemon) |
+| `--driver=tar` | Read the image without a Docker daemon; no command tests |
 | `--driver=docker` | Use Docker driver (default) |
 | `-q` | Quiet output |
-| `--test-report FILE` | Generate test report |
+| `--test-report FILE` | Write a report: JSON, or JUnit with `--output junit` |
 | `--output json` | JSON output format |
 
 ### Skaffold Test Flags
