@@ -5,6 +5,11 @@
 Curated entries live in the project's rules directory (`structure.generated_rules_path`, default `.claude/rules/`) — `lib-[library-name].md` for libraries, `[pattern-name].md` for project patterns.
 
 ```markdown
+---
+paths:
+  - "src/cache/**/*.ts"
+---
+
 # [Library/Pattern Name]
 
 **Version:** X.Y.Z
@@ -25,7 +30,7 @@ Curated entries live in the project's rules directory (`structure.generated_rule
 
 \`\`\`language
 # Full example as used in this project
-# Reference: src/path/file.ts:15-25
+# Reference: src/path/file.ts, functionName()
 \`\`\`
 
 ## Configuration
@@ -60,7 +65,7 @@ VAR_NAME=value
 | Section | Guidelines | Lines |
 |---------|---|---|
 | Quick Reference | Most common operations, copy-paste ready | 20-30 |
-| Patterns We Use | Project-specific implementations with line refs | 30-50 |
+| Patterns We Use | Project-specific implementations with file refs | 30-50 |
 | Configuration | Environment variables and project config | 10-20 |
 | Gotchas | Known issues with solutions | 40-60 |
 | Testing | Mocking and test patterns | 20-30 |
@@ -71,9 +76,9 @@ VAR_NAME=value
 
 ## Code Example Format
 
-Include file/line references:
+Name the file and the function:
 ```typescript
-// Reference: src/auth/handlers.ts:42-55
+// Reference: src/auth/handlers.ts, login()
 function login(req, res) {
   // Implementation
 }
