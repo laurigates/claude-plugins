@@ -243,6 +243,54 @@ const units = (ids) =>
   check('verify prompt checks pr_body and reports a stale one with where "pr_body"',
     /pr_body[^\n]*where "pr_body"/.test(v), v)
 }
+// 13. A defect located only in the author's report is reported, never a reason
+// to repair, even when the verifier says fix-needed (#4123).
+{
+  const rep = (where) => ({ severity: 'major', where, problem: 'stale entry', fix: 'drop it' })
+  const code = { severity: 'major', where: 'a.js:1', problem: 'CODE-DEFECT', fix: 'f' }
+  const go = (v) => run({ ...units(['a', 'b']), land: 'local' }, (k, u) =>
+    k === first ? fix(u) : k === 'verify' ? (u === 'a' ? { ...verdict(u, 'fix-needed'), ...v } : verdict(u, 'pass'))
+      : k === 'repair' ? fix(u, { head_sha: 'def5678' }) : verdict(u, 'pass'))
+  for (const where of ['author_report', 'followups[2]', 'decisions_for_user', "author's report: followups", 'author_report.followups[0]', 'decisions_for_user[1].question']) {
+    const r = await go({ new_defects: [rep(where)] })
+    const row = r.result.rows.find((x) => x.unit === 'a')
+    check(`report-only defect (${where}) → PASS, no repair`, row.status === 'PASS' && !r.calls.includes('repair:a'), r.calls)
+    check(`report-only defect (${where}) stays in the row`, row.verdicts[0].new_defects.length === 1 && Boolean(row.verdicts[0].overruled), row.verdicts)
+  }
+  const keeps = {
+    'a file named like the report': { new_defects: [rep('followups.js:3')] },
+    'a claim that did not reproduce': { new_defects: [rep('followups')], claims_not_reproduced: ['gate x'] },
+    'an open item': { new_defects: [rep('followups')], items_not_closed: ['F1'] },
+    'a sweep gap': { new_defects: [rep('followups')], sweep_gaps: ['b.js'] },
+    'an unmatched gate': { new_defects: [rep('followups')], gates_reproduced: [{ command: 'x', exit_code: 1, matches_claim: false }] },
+    'a surviving mutant': { new_defects: [rep('followups')], mutant_replays: [{ mutant: 'm', killed: false }] },
+    'no defect listed': { new_defects: [] },
+  }
+  for (const where of ['author_report and src/a.js:12', 'author_report, pr_body', 'followups.js', 'followups.md', 'followups.test.js:3', 'followups/a.js']) {
+    keeps[`where "${where}"`] = { new_defects: [rep(where)] }
+  }
+  for (const [name, v] of Object.entries(keeps)) {
+    const r = await go(v)
+    check(`fix-needed stands with ${name}`, r.calls.includes('repair:a'), r.calls)
+  }
+  const mixed = await go({ new_defects: [rep('followups'), code] })
+  const brief = mixed.sent['repair:a']?.prompt ?? ''
+  check('the repair brief gets the code defect, not the report-only one', /CODE-DEFECT/.test(brief) && !/stale entry/.test(brief), brief)
+}
+// 14. pr.followupsTracker reaches the verifier (and the author), and a value
+// that is not owner/repo#N aborts (#4123).
+{
+  const go = (pr) => run({ ...units(['a', 'b']), land: 'local', pr }, (k, u) => (k === first ? fix(u) : verdict(u, 'pass')))
+  const on = await go({ followupsTracker: 'own/repo#7' })
+  const off = await go({})
+  check('tracker reaches the verify prompt', /tracked in own\/repo#7/.test(on.sent['verify:a']?.prompt ?? ''), on.sent['verify:a'])
+  check('no tracker → no tracker text', !/post-merge/i.test(off.sent['verify:a']?.prompt + off.sent[`${first}:a`]?.prompt), off.calls)
+  if (isImpl) check('the author brief ends pr_body with the tracker', /^Post-merge checks: own\/repo#7$/m.test(on.sent['implement:a']?.prompt ?? ''), on.sent['implement:a'])
+  for (const bad of ['#7', 'repo#7', 'https://github.com/own/repo/issues/7']) {
+    const r = await go({ followupsTracker: bad })
+    check(`tracker "${bad}" aborts`, r.result.reason === 'bad-followups-tracker' && r.calls.length === 0, r.result)
+  }
+}
 if (isImpl) {
   // 12. Finalise holds a unit whose clearing verdict flags the PR body (#3650,
   // decision option 3): the rewrite in the repair brief catches most stale
