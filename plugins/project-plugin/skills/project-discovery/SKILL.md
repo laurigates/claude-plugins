@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-06-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: project-discovery
 description: Project orientation for unfamiliar codebases. Use when entering a new project, exploring unknown repos, or working on shaky assumptions about build, test, lint, or CI setup.
 user-invocable: false
-allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/discover.sh *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/discover.sh *), Bash(git branch --show-current), Bash(git status *), Bash(git log *), Bash(git rev-list *), Read, Grep, Glob, TodoWrite
 ---
 
 # Project Discovery
@@ -38,7 +38,6 @@ Systematic project orientation to understand codebase state before making change
 - Structured summary of project state
 - Critical risk flags highlighted
 - Actionable next-step recommendations
-- 2-3 minute discovery timeframe
 
 ## When This Skill Activates
 
@@ -91,7 +90,6 @@ For the full manual workflow (5 steps with all commands, risk flags, the summary
 
 ### Related Skills
 - **git-commit-workflow**: Use after discovering conventional commit patterns
-- **chezmoi-expert**: If project is a dotfiles repo (detects chezmoi.toml)
 - **git-security-checks**: Run if pre-commit hooks detected
 - **Explore agent**: Delegate to this agent if deeper codebase exploration needed beyond initial orientation
 
@@ -110,7 +108,7 @@ Project discovery establishes **baseline context**; specialized skills handle **
 git branch --show-current                     # Current branch
 git status --short --branch                   # Git state summary
 git log --oneline -n 10                       # Recent commits
-git rev-list --count HEAD...@{u}              # Commits ahead/behind remote
+git rev-list --left-right --count 'HEAD...@{u}'  # Commits ahead, behind the upstream
 ```
 
 ### Project type, tooling, and docs
@@ -120,19 +118,3 @@ git rev-list --count HEAD...@{u}              # Commits ahead/behind remote
 from the script's structured output, or use the `Glob`/`Grep`/`Read` tools
 directly rather than hand-coding `ls`/`find`/`head` shells — see
 [REFERENCE.md](REFERENCE.md) for the full manual command set.
-
----
-
-## Example Output
-
-See `examples.md` for complete discovery outputs for:
-- Python project with pytest + ruff + GitHub Actions
-- JavaScript/TypeScript project with npm + ESLint + Vitest
-- Rust project with cargo + clippy + no CI
-- Monorepo with multiple sub-projects
-- Project with uncommitted changes (risk flags)
-- Clean project ready for work
-
----
-
-*For detailed command reference and more examples, see `discovery-commands.md` and `examples.md`.*

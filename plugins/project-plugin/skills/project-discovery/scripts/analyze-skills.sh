@@ -61,7 +61,14 @@ FUNNEL_STRONG_SCORE=24
 
 # Find all skills
 if [ -n "$SPECIFIC_PLUGIN" ]; then
-  skill_dirs=$(find "$REPO_ROOT/$SPECIFIC_PLUGIN/skills" -name "SKILL.md" -o -name "skill.md" 2>/dev/null)
+  # Plugins sit in plugins/ or at the repo root.
+  plugin_dir="$REPO_ROOT/plugins/$SPECIFIC_PLUGIN"
+  [ -d "$plugin_dir" ] || plugin_dir="$REPO_ROOT/$SPECIFIC_PLUGIN"
+  if [ ! -d "$plugin_dir/skills" ]; then
+    echo "ERROR: no plugin named $SPECIFIC_PLUGIN with a skills/ directory under $REPO_ROOT" >&2
+    exit 2
+  fi
+  skill_dirs=$(find "$plugin_dir/skills" -name "SKILL.md" -o -name "skill.md" 2>/dev/null)
 else
   # Prune .claude/worktrees/ — each linked worktree is a full repo clone, so an
   # unpruned walk enumerates the skill tree N+1 times (slow + inflated counts).
