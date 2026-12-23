@@ -181,6 +181,7 @@ Analyzes issues for conflicts and dependencies, implements fixes with TDD workfl
 /git:issue-hierarchy 42 --block 50        # Mark #50 as blocked by #42
 /git:issue-hierarchy 42 --blocking        # List what #42 currently blocks
 /git:issue-hierarchy 42 --unblock 40      # Remove the dependency between #42 and #40
+/git:issue-hierarchy file these findings as an epic with sub-issues  # Show the plan, create it once you agree
 ```
 
 Manages parent-child issue relationships and dependency tracking using GitHub's

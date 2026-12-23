@@ -22,7 +22,9 @@ body, labels and type stay as they are, only missing links are added.
 
 Each number is saved to the map file (default: MANIFEST.issues.json) right
 after its creation. Run the same command again to resume: mapped issues are
-not created again, and links that exist are not added again.
+not created again, and links that exist are not added again. A map whose slugs
+or titles do not fit the manifest, or that names a closed issue, stops the run
+unless --accept-map is given.
 
 Writes are paced and retried like workflow-verify-before-filing's file-wave.sh.
 A retry first checks whether the previous attempt landed after all.
@@ -40,8 +42,9 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, NoReturn
+from typing import Any, NoReturn
 
 FIELDS = {"slug", "title", "body_file", "labels", "type", "parent", "blocked_by"}
 SLUG = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
@@ -231,11 +234,14 @@ def match_title(title: str, issues: list[dict]) -> dict | None:
 class Tree:
     """The repository side: numbers and ids by slug, and paced writes."""
 
-    def __init__(self, repo: str, map_file: Path, opts: argparse.Namespace) -> None:
+    def __init__(
+        self, repo: str, map_file: Path, slugs: list[str], opts: argparse.Namespace
+    ) -> None:
         self.repo = repo
         self.map_file = map_file
+        self.slugs = slugs  # identifies the manifest in the map
         self.opts = opts
-        self.issues: dict[str, dict] = {}  # slug -> {"number", "id"}
+        self.issues: dict[str, dict] = {}  # slug -> {"number", "id", "title"}
         self.linked: dict[str, set[int]] = {}  # endpoint -> ids already there
         self.wrote = False
 
@@ -243,12 +249,23 @@ class Tree:
         issue = self.issues.get(slug)
         return f"{slug}(#{issue['number']})" if issue else slug
 
+    def add(self, slug: str, issue: dict) -> None:
+        title = " ".join(issue["title"].split())
+        self.issues[slug] = {**{k: issue[k] for k in ("number", "id")}, "title": title}
+
     def save_map(self) -> None:
-        numbers = {slug: issue["number"] for slug, issue in self.issues.items()}
-        text = json.dumps({"repo": self.repo, "issues": numbers}, indent=2) + "\n"
+        issues = {
+            slug: {"number": issue["number"], "title": issue["title"]}
+            for slug, issue in self.issues.items()
+        }
+        saved = {"repo": self.repo, "manifest_slugs": self.slugs, "issues": issues}
+        text = json.dumps(saved, indent=2) + "\n"
         partial = self.map_file.with_name(self.map_file.name + ".partial")
         partial.write_text(text, encoding="utf-8")
         os.replace(partial, self.map_file)
+
+    def map_severity(self) -> str:
+        return "WARN" if self.opts.accept_map else "ERROR"
 
     def open_issues(self, recent_only: bool = False) -> list[dict]:
         path = f"repos/{self.repo}/issues?state=open&per_page=100"
@@ -288,7 +305,7 @@ class Tree:
         payload = {"title": entry["title"], "body": body, **optional}
         path = f"repos/{self.repo}/issues"
         issue = self.write(path, payload, self.opts.pace_seconds, landed)
-        self.issues[entry["slug"]] = {"number": issue["number"], "id": issue["id"]}
+        self.add(entry["slug"], issue)
         self.save_map()
         return issue
 
@@ -315,35 +332,68 @@ class Tree:
         return True
 
 
-def read_map(path: Path, repo: str) -> tuple[dict[str, int], list[Finding]]:
+def read_map(tree: Tree) -> tuple[dict[str, dict], list[Finding]]:
+    """Number and title by slug; empty when the map cannot be used at all."""
+    path = tree.map_file
     if not path.exists():
         return {}, []
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
-        saved_repo, numbers = saved["repo"], dict(saved["issues"])
-    except (OSError, ValueError, KeyError, TypeError) as err:
-        return {}, [("ERROR", "bad_map", f"{path}: {one_line(str(err))}")]
-    if saved_repo.casefold() != repo.casefold():
-        message = f"{path} was written for {saved_repo}, not {repo}"
+        saved_repo, saved_slugs = str(saved["repo"]), set(saved["manifest_slugs"])
+        mapped = {
+            slug: {"number": int(row["number"]), "title": str(row["title"])}
+            for slug, row in saved["issues"].items()
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        message = f"{path}: {type(err).__name__} {one_line(str(err))}"
+        return {}, [("ERROR", "bad_map", message)]
+    if saved_repo.casefold() != tree.repo.casefold():
+        message = f"{path} was written for {saved_repo}, not {tree.repo}"
         return {}, [("ERROR", "map_repo_mismatch", message)]
-    return numbers, []
+    other = sorted(saved_slugs ^ set(tree.slugs))
+    if mapped and other:
+        message = f"{path} was written for other slugs ({', '.join(other)})"
+        return mapped, [(tree.map_severity(), "map_manifest_mismatch", message)]
+    return mapped, []
+
+
+def mapped_problems(tree: Tree, entry: dict, saved: dict, issue: dict) -> list[Finding]:
+    """Where the manifest, the map and GitHub disagree about one mapped issue."""
+    slug, number, title = entry["slug"], saved["number"], one_line(issue["title"])
+    if issue["number"] != number:
+        message = f"{slug}: #{number} is no longer in {tree.repo}"
+        return [("ERROR", "map_issue_moved", message)]
+    findings: list[Finding] = []
+    titles = (entry["title"], saved["title"], issue["title"])
+    if len({title_key(text) for text in titles}) > 1:
+        message = (
+            f"{slug}: the manifest says '{entry['title']}', but #{number} is "
+            f"'{title}' on GitHub and '{saved['title']}' in the map"
+        )
+        findings.append((tree.map_severity(), "map_title_mismatch", message))
+    if issue["state"] != "open":
+        message = f"{slug}: #{number} '{title}' is {issue['state']}"
+        findings.append((tree.map_severity(), "map_issue_closed", message))
+    return findings
 
 
 def resolve_existing(
     tree: Tree, entries: list[dict]
 ) -> tuple[dict[str, str], list[Finding]]:
     """Find the issues that exist already; returns slug -> resume or reuse."""
-    numbers, findings = read_map(tree.map_file, tree.repo)
-    if findings:
+    mapped, findings = read_map(tree)
+    if findings and not mapped:
         return {}, findings
     open_issues = tree.open_issues()
     by_number = {row["number"]: row for row in open_issues}
     known: dict[str, str] = {}
     for entry in entries:
         slug = entry["slug"]
-        if slug in numbers:
-            path = f"repos/{tree.repo}/issues/{numbers[slug]}"
-            issue = by_number.get(numbers[slug]) or gh("api", path)[0]
+        if slug in mapped:
+            number = mapped[slug]["number"]
+            path = f"repos/{tree.repo}/issues/{number}"
+            issue = by_number.get(number) or gh("api", path)[0]
+            findings += mapped_problems(tree, entry, mapped[slug], issue)
             known[slug] = "resume"
         else:
             issue = match_title(entry["title"], open_issues)
@@ -353,7 +403,7 @@ def resolve_existing(
                     findings.append(("ERROR", "no_match", message))
                 continue
             known[slug] = "reuse"
-        tree.issues[slug] = {"number": issue["number"], "id": issue["id"]}
+        tree.add(slug, issue)
 
     new = [entry for entry in entries if entry["slug"] not in known]
     wanted = {label for entry in new for label in entry.get("labels", [])}
@@ -392,6 +442,7 @@ def file_tree(
     findings: list[Finding] = []
     for done, entry in enumerate(entries):
         slug, detail = entry["slug"], ""
+        title = tree.issues.get(slug, entry)["title"]
         action = known.get(slug, "create")
         if action == "create":
             wanted_type = entry.get("type", "")
@@ -409,7 +460,7 @@ def file_tree(
             detail = f" TYPE={wanted_type} LABELS={labels} BODY={entry['body_path']}"
         counts[f"{action.upper()}_COUNT"] += 1
         step = f"ACTION={action} SLUG={tree.label(slug)}{detail}"
-        print(f"  - {step} TITLE={entry['title']}", flush=True)
+        print(f"  - {step} TITLE={title}", flush=True)
 
         for row, link in links_of(tree, entry):
             try:
@@ -432,6 +483,7 @@ def parse_args() -> argparse.Namespace:
     add("--apply", action="store_true", help="create and link (default: dry run)")
     add("--repo", help="owner/name (default: the current repository)")
     add("--map", type=Path, help="slug-to-number file to write and resume from")
+    add("--accept-map", action="store_true", help="resume from a map that differs")
     add("--pace-seconds", type=float, default=70, help="wait between creates")
     add("--link-pace-seconds", type=float, default=2, help="wait before a link")
     add("--backoff-seconds", type=float, default=130, help="wait before a retry")
@@ -457,21 +509,23 @@ def main() -> NoReturn:
             repo = gh("repo", "view", "--json", "nameWithOwner")[0]["nameWithOwner"]
         print(f"REPO={repo}")
         print(f"MAP={map_file}")
-        tree = Tree(repo, map_file, opts)
+        slugs = sorted(entry["slug"] for entry in entries)
+        tree = Tree(repo, map_file, slugs, opts)
         known, findings = resolve_existing(tree, entries)
-        if opts.apply and not findings:
+        stop = any(severity == "ERROR" for severity, _, _ in findings)
+        if opts.apply and not stop:
             tree.save_map()  # an unwritable map fails before the first create
     except GhError as err:
-        findings = [("ERROR", "read_failed", str(err))]
+        stop, findings = True, [("ERROR", "read_failed", str(err))]
     except OSError as err:
-        findings = [("ERROR", "map_not_writable", one_line(str(err)))]
-    if findings:
+        stop, findings = True, [("ERROR", "map_not_writable", one_line(str(err)))]
+    if stop:
         finish({}, findings)
 
     counts = {f"{action}_COUNT": 0 for action in ("CREATE", "REUSE", "RESUME")}
     counts.update(LINK_COUNT=0, EXISTING_LINK_COUNT=0)
     print("STEPS:", flush=True)
-    findings = file_tree(tree, entries, known, counts)
+    findings += file_tree(tree, entries, known, counts)
     finish(counts, findings)
 
 

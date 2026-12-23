@@ -37,10 +37,29 @@ sub-issues: that is a cycle. GitHub shows the list on the epic already.
   taken as is and only gets the missing links. Similar titles are not matched;
   search for near-duplicates before writing the manifest.
 - **Resumes.** `tree.issues.json` next to `tree.json` (or `--map <file>`) holds
-  each number from the moment the issue exists. Keep it until the tree is done.
+  each number and title from the moment the issue exists. Keep it until the
+  tree is done. A new tree needs a new manifest name or `--map` file.
+- **Checks the map.** It must fit the manifest and the issues on GitHub, or the
+  run stops before any write. See the next section.
 - **Paces.** The defaults of `file-wave.sh` in `workflow-verify-before-filing`:
   70 s between creates, 130 s before a retry, 4 attempts. Links wait 2 s. A
   retry first looks for the issue the failed attempt may have created.
+
+## Errors about the map
+
+| `TYPE=` | Meaning |
+|---|---|
+| `map_manifest_mismatch` | The manifest has other slugs than the one the map was written for |
+| `map_title_mismatch` | The titles in the manifest, in the map and on GitHub differ |
+| `map_issue_closed` | A mapped issue is closed |
+| `map_repo_mismatch`, `map_issue_moved` | The numbers belong to another repository |
+| `bad_map` | The file is not a map this script wrote |
+
+If the map is from another tree, pass a new `--map` file. If it is the same
+tree and the difference is intended (an entry added, an issue renamed or already
+done), show the user the rows and add `--accept-map` once they agree. The rows
+then become warnings, and `--apply` rewrites the map for the current manifest.
+The flag does not apply to the last two rows of the table.
 
 ## Errors after filing started
 

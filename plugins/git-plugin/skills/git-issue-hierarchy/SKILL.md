@@ -67,7 +67,7 @@ Files an epic and its sub-issues without the [Execution](#execution) steps.
 4. Once the user agrees, add `--apply`. Creates are 70 s apart; run it in the
    background.
 5. On `STATUS=ERROR`, fix the `REASON=` and run the same command again. It
-   resumes and files nothing twice.
+   resumes. Add `--accept-map` only if the user agrees.
 
 ## Execution
 

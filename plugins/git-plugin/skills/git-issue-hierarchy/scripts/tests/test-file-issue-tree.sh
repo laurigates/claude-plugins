@@ -7,14 +7,19 @@
 #   B. --apply creates in dependency order, fills {{issue:slug}}, sets labels
 #      and type, and links sub-issues and blocked_by with integer ids.
 #   C. The map is written after each creation, so a re-run after a failure
-#      creates only the rest; a re-run of a finished tree writes nothing.
+#      creates only the rest; a re-run of a finished tree writes nothing. A map
+#      that cannot be written fails before the first create.
 #   D. An open issue with the same title is reused; a closed issue or a pull
 #      request with that title is not.
 #   E. A bad manifest fails before any gh call; an unknown label before any write.
 #   F. A rate limit is retried; a create whose response was lost is not repeated;
-#      a validation error is not retried.
+#      a validation error is not retried and stops the run. The same holds for
+#      a link whose response was lost.
 #   G. A failed link is reported and the rest of the tree is still filed.
 #   H. Creates are 70 s apart by default, links 2 s, a retry waits 130 s.
+#   J. A map that does not fit the manifest or the issue on GitHub (other slugs,
+#      other title, closed, moved) stops the run before any write; --accept-map
+#      turns all but a moved issue into warnings.
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,7 +41,9 @@ trap 'rm -rf "$fx"' EXIT
 mkdir -p "$fx/bin"
 
 # GH_FAIL_TITLE + GH_FAIL_MODE (429 | lost | 422) break the create of one title,
-# GH_FAIL_TIMES times; GH_FAIL_LINK=<number> refuses links onto that issue.
+# GH_FAIL_TIMES times; GH_FAIL_LINK=<number> refuses links onto that issue;
+# GH_LOST_LINK=<number> loses the response of the first link onto it. An issue
+# with "moved" answers under that number, as after a transfer.
 cat >"$fx/bin/gh" <<'STUB'
 #!/usr/bin/env python3
 import json, os, sys
@@ -62,12 +69,13 @@ if "POST" not in argv:
         print(json.dumps([{"name": n} for n in db["labels"]]))
     elif parts == ["issues"]:
         assert "state=open" in query, query
-        rows = [i for i in db["issues"] if i["state"] == "open"][::-1]
+        rows = [i for i in db["issues"] if i["state"] == "open" and "moved" not in i][::-1]
         # Two concatenated pages, as an older `gh api --paginate` prints them.
         print(json.dumps(rows[:1]) + json.dumps(rows[1:]))
     elif len(parts) == 2:
         row = get(parts[1])
-        print(json.dumps(row)) if row else die(404, "Not Found")
+        if not row: die(404, "Not Found")
+        print(json.dumps(dict(row, number=row.get("moved", row["number"]))))
     else:
         ids = db["links"].get("/".join(parts[1:]), [])
         print(json.dumps([i for i in db["issues"] if i["id"] in ids]))
@@ -92,7 +100,10 @@ if parts == ["issues"]:
 value = data["sub_issue_id" if parts[-1] == "sub_issues" else "issue_id"]
 assert isinstance(value, int), "ids must be integers"
 if parts[1] == os.environ.get("GH_FAIL_LINK"): die(422, "Validation Failed")
-db["links"].setdefault("/".join(parts[1:]), []).append(value); save()
+db["links"].setdefault("/".join(parts[1:]), []).append(value)
+lost = parts[1] == os.environ.get("GH_LOST_LINK") and not db["failed"]
+db["failed"] += lost; save()
+if lost: die(502, "Bad Gateway")
 print("{}")
 STUB
 chmod +x "$fx/bin/gh"
@@ -120,6 +131,8 @@ fresh() {
 JSON
 }
 run() { python3 "$sut" "$dir/tree.json" --pace-seconds 0 --link-pace-seconds 0 --backoff-seconds 0 "$@" 2>&1; }
+# edit <json-file> <statement on d> — change the tracker or the manifest.
+edit() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(d, open(sys.argv[1], "w"))' "$1" "$2"; }
 query() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 writes() { grep -c "^$1 " "$GH_WRITES"; }
 validate() { bash "$contract" --validate <<<"$1" >/dev/null || fail "$2: output breaks the KEY=VALUE contract: $1"; }
@@ -153,7 +166,7 @@ eq "$(query "$GH_STORE" 'd["issues"][1]["body"].strip()')" 'Part of #1. Keep ${{
 eq "$(query "$GH_STORE" 'd["issues"][2]["body"].strip()')" "Needs #2." "B later body"
 eq "$(query "$GH_STORE" '(d["issues"][1]["labels"], d["issues"][1]["type"]["name"])')" "(['bug'], 'Task')" "B labels and type"
 eq "$(query "$GH_STORE" 'sorted(d["links"].items())')" "[('1/sub_issues', [9002, 9003]), ('3/dependencies/blocked_by', [9002])]" "B links"
-eq "$(query "$dir/tree.issues.json" '(d["repo"], sorted(d["issues"].items()))')" "('acme/widget', [('api', 3), ('epic', 1), ('schema', 2)])" "B map"
+eq "$(query "$dir/tree.issues.json" '(d["repo"], sorted(d["issues"].items()))')" "('acme/widget', [('api', {'number': 3, 'title': 'Add the API'}), ('epic', {'number': 1, 'title': 'Storage rework'}), ('schema', {'number': 2, 'title': 'Add the schema'})])" "B map"
 has "$out" "ACTION=create SLUG=epic(#1)" B
 validate "$out" B
 pass "B: creates in dependency order, fills references, labels, types and links"
@@ -172,13 +185,18 @@ has "$out" "STATUS=ERROR" C
 has "$out" "REASON=create_failed: " C
 validate "$out" C
 eq "$(query "$dir/tree.issues.json" 'sorted(d["issues"])')" "['epic', 'schema']" "C: map after a failed create"
-# Close one filed issue: the map, not the open-issue search, must resume it.
-python3 - "$GH_STORE" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1])); d["issues"][1]["state"] = "closed"; json.dump(d, open(sys.argv[1], "w"))
-PY
+# Close one filed issue: the map, not the open-issue search, must resume it,
+# and only when asked to.
+edit "$GH_STORE" 'd["issues"][1]["state"] = "closed"'
+: >"$GH_WRITES"
 out="$(run --apply)"; rc=$?
+eq "$rc" 1 "C closed issue exit"
+has "$out" "TYPE=map_issue_closed MSG=schema: #2" C
+eq "$(cat "$GH_WRITES")" "" "C: wrote although a mapped issue is closed"
+out="$(run --apply --accept-map)"; rc=$?
 eq "$rc" 0 "C resume exit ($out)"
+has "$out" "STATUS=WARN" C
+validate "$out" "C accepted"
 eq "$(query "$GH_STORE" '[i["title"] for i in d["issues"]]')" "['Storage rework', 'Add the schema', 'Add the API']" "C: resume duplicated an issue"
 eq "$(query "$GH_STORE" 'sorted(d["links"].items())')" "[('1/sub_issues', [9002, 9003]), ('3/dependencies/blocked_by', [9002])]" "C links after resume"
 pass "C: a re-run creates and links only what is missing"
@@ -186,7 +204,16 @@ pass "C: a re-run creates and links only what is missing"
 out="$(run --apply --repo acme/other)"; rc=$?
 eq "$rc" 1 "C: map of another repo"
 has "$out" "TYPE=map_repo_mismatch" C
+out="$(run --apply --repo acme/other --accept-map)"; rc=$?
+eq "$rc" 1 "C: --accept-map let a map of another repo through"
 pass "C: a map written for another repository is refused"
+
+fresh c2
+out="$(run --apply --map "$dir/nowhere/map.json")"; rc=$?
+eq "$rc" 1 "C2 exit"
+has "$out" "TYPE=map_not_writable " C2
+eq "$(cat "$GH_WRITES")" "" "C2: created an issue it could not record"
+pass "C: an unwritable map fails before any create"
 
 # --- D. Reuse --------------------------------------------------------------
 fresh d '[{"number": 4, "id": 9004, "title": "storage  Rework", "state": "open"},
@@ -198,7 +225,7 @@ import json, sys
 d = json.load(open(sys.argv[1])); del d[2]["body_file"]; json.dump(d, open(sys.argv[1], "w"))
 PY
 out="$(run)"
-has "$out" "ACTION=reuse SLUG=epic(#4) TITLE=Storage rework" D
+has "$out" "ACTION=reuse SLUG=epic(#4) TITLE=storage Rework" D
 has "$out" "ACTION=sub_issue PARENT=epic(#4) CHILD=schema" D
 out="$(run --apply)"; rc=$?
 eq "$rc" 0 "D exit ($out)"
@@ -206,6 +233,14 @@ eq "$(writes issues)" 2 "D: only the closed issue and the PR title are created"
 eq "$(query "$GH_STORE" 'd["issues"][3]["body"].strip()[:11]')" "Part of #4." "D: reused number reaches later bodies"
 has "$out" "REUSE_COUNT=1" D
 pass "D: an open issue with the same title is reused, closed ones and PRs are not"
+
+fresh d1 '[{"number": 4, "id": 9004, "title": "Storage rework", "state": "open"},
+          {"number": 5, "id": 9005, "title": "Add the schema", "state": "open"},
+          {"number": 6, "id": 9006, "title": "Add the API", "state": "open"}]'
+out="$(run)"
+has "$out" "LINK_COUNT=3" D1
+eq "$(cat "$GH_WRITES")" "" "D1: a dry run linked two open issues"
+pass "D: a dry run over open issues lists the missing links and writes none"
 
 fresh d2
 sed 's/, "body_file": "bodies\/epic.md"//' "$dir/tree.json" >"$dir/t" && mv "$dir/t" "$dir/tree.json"
@@ -262,9 +297,20 @@ out="$(GH_FAIL_TITLE='Storage rework' GH_FAIL_MODE=lost GH_FAIL_TIMES=1 run --ap
 eq "$rc" 0 "F lost response exit ($out)"
 eq "$(writes issues)" 3 "F: a lost response filed the issue twice"
 fresh f3
+edit "$dir/tree.json" 'd.append({"slug": "notes", "title": "Notes", "body_file": "bodies/epic.md"})'
 out="$(GH_FAIL_TITLE='Storage rework' run --apply)"; rc=$?
 eq "$rc" 1 "F validation exit"
+has "$out" "REASON=create_failed: " "F validation"
+has "$out" "PENDING_COUNT=4" "F validation"
 eq "$(writes issues)" 1 "F: a validation error was retried, or filing went on past it"
+fresh f4
+out="$(GH_FAIL_TITLE='Storage rework' GH_FAIL_MODE=429 run --apply --max-attempts 2)"; rc=$?
+eq "$rc" 1 "F attempts exit"
+eq "$(writes issues)" 2 "F: --max-attempts 2 is two attempts"
+fresh f5
+out="$(GH_LOST_LINK=3 run --apply)"; rc=$?
+eq "$rc" 0 "F lost link exit ($out)"
+eq "$(writes issues/3/dependencies/blocked_by)" 1 "F: a lost response sent the link twice"
 pass "F: rate limits retry, a lost response does not duplicate, a 422 stops"
 
 # --- G. Link failure, dropped type -----------------------------------------
@@ -319,5 +365,77 @@ out="$(run)"; rc=$?
 eq "$rc" 0 "I empty manifest"
 has "$out" "CREATE_COUNT=0" I
 pass "I: usage errors exit 2, an empty manifest is OK"
+
+# --- J. A map that does not fit --------------------------------------------
+# refused <type> <case> — the plan and --apply both stop, and nothing changes.
+refused() {
+    local before flag
+    before="$(cat "$dir/tree.issues.json")"
+    : >"$GH_WRITES"
+    for flag in "" --apply; do
+        out="$(run ${flag:+"$flag"})"; rc=$?
+        eq "$rc" 1 "$2 $flag exit ($out)"
+        has "$out" "TYPE=$1 " "$2 $flag"
+        validate "$out" "$2 $flag"
+    done
+    eq "$(cat "$GH_WRITES")" "" "$2: wrote to GitHub"
+    eq "$(cat "$dir/tree.issues.json")" "$before" "$2: changed the map"
+}
+# A second tree under the same manifest name and slugs, after the first closed.
+fresh j1
+run --apply >/dev/null || fail "J1 first tree"
+edit "$GH_STORE" 'd["issues"][0]["state"] = "closed"'
+edit "$dir/tree.json" 'd[2]["title"] = "Second rework"'
+refused map_title_mismatch J1
+has "$out" "TYPE=map_issue_closed MSG=epic: #1 'Storage rework'" J1
+has "$out" "the manifest says 'Second rework'" J1
+
+# Same titles for the shared slugs, but another set of issues.
+fresh j2
+run --apply >/dev/null || fail "J2 first tree"
+edit "$dir/tree.json" 'd[0].update(slug="cli", title="Add the CLI")'
+refused map_manifest_mismatch J2
+has "$out" "(api, cli)" "J2 names the slugs"
+out="$(run --apply --accept-map)"; rc=$?
+eq "$rc" 0 "J2 accepted exit ($out)"
+has "$out" "TYPE=map_manifest_mismatch " "J2 accepted"
+eq "$(writes issues)" 1 "J2: only the new entry is created"
+out="$(run --apply)"
+has "$out" "STATUS=OK" "J2: the accepted map fits from then on"
+
+# Renamed on GitHub; the plan shows the title GitHub has.
+fresh j3
+run --apply >/dev/null || fail "J3 first tree"
+edit "$GH_STORE" 'd["issues"][1]["title"] = "Something else"'
+refused map_title_mismatch J3
+out="$(run --accept-map)"; rc=$?
+eq "$rc" 0 "J3 accepted exit ($out)"
+has "$out" "ACTION=resume SLUG=schema(#2) TITLE=Something else" J3
+
+# The map's own title differs from a manifest and an issue that agree.
+fresh j4
+run --apply >/dev/null || fail "J4 first tree"
+edit "$dir/tree.issues.json" 'd["issues"]["api"]["title"] = "Older"'
+refused map_title_mismatch J4
+
+# A moved issue answers with a number of the other repository.
+fresh j5
+run --apply >/dev/null || fail "J5 first tree"
+edit "$GH_STORE" 'd["issues"][1]["moved"] = 77'
+refused map_issue_moved J5
+out="$(run --apply --accept-map)"; rc=$?
+eq "$rc" 1 "J5: --accept-map used the number of another repository"
+eq "$(cat "$GH_WRITES")" "" "J5: wrote to GitHub"
+
+fresh j6
+echo '{"repo": "acme/widget", "issues": {"epic": 1}}' >"$dir/tree.issues.json"
+refused bad_map J6
+# A map without issues binds nothing: the manifest may change after a failed start.
+fresh j7
+GH_FAIL_TITLE='Storage rework' run --apply >/dev/null && fail "J7 first run"
+edit "$dir/tree.json" 'd[0]["slug"] = "cli"'
+out="$(run --apply)"; rc=$?
+eq "$rc" 0 "J7 exit ($out)"
+pass "J: a map that does not fit stops the run before any write"
 
 echo "ALL TESTS PASSED"
