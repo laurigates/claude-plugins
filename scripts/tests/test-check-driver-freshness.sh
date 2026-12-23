@@ -221,10 +221,12 @@ assert_has "uncommitted-change run reports the dependency" "$out_f" "$DEP_REL"
 # --- TEST G: dependency created after the review → stale ----------------------
 g="$tmp_root/new-dep"
 build_fixture "$g" "2026-01-01" "2026-01-15"
+rm -f "$g/$DEP_REL"
 git_fixture "$g" init -q
 commit_at "$g" "2026-01-01" "initial without dep"
-git_fixture "$g" rm -q "$DEP_REL"
-commit_at "$g" "2026-01-02" "drop dep"
+if [ -n "$(git_fixture "$g" log --format=%H -- "$DEP_REL")" ]; then
+  ko "TEST G fixture: dependency must have no commit before the review"
+fi
 write_dep "$g" "2026-02-01" "Original body."
 commit_at "$g" "2026-02-01" "add dep after review"
 out_g="$(run_fixture "$g")"; rc_g=$?
