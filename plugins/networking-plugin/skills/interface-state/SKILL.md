@@ -1,7 +1,7 @@
 ---
 created: 2026-07-12
-modified: 2026-07-12
-reviewed: 2026-07-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: interface-state
 description: Local interface, address, route, and neighbor state with iproute2. Use when viewing or configuring a host's own IPs, links, routes, or ARP/NDP cache — the ifconfig/route/arp replacement.
 user-invocable: false
@@ -95,7 +95,7 @@ ip -br a                    # addresses, one line per interface
 ip -br a show up            # only interfaces that are UP (filters noise)
 ip -4 -br a                 # IPv4 only
 ip a show eth0              # full detail for one interface
-ip -br link                 # L2 view: state, MAC, MTU — no IPs
+ip -br link                 # L2 view: state, MAC, flags — no IPs, no MTU
 ip link show eth0           # one interface's link details
 ```
 
@@ -104,7 +104,7 @@ ip link show eth0           # one interface's link details
 ```bash
 ip route                            # full routing table
 ip route get 1.1.1.1                # WHICH route/interface a destination uses
-ip route get 1.1.1.1 from 10.0.0.5  # source-based route selection
+ip route get 1.1.1.1 from 10.0.0.5  # source-based selection; the source must be a local address
 ip -6 route                         # IPv6 routing table
 ip route show table all             # every routing table (policy routing)
 ```
@@ -213,7 +213,7 @@ watch -n 1 'ip -s link show <dev> | grep -A1 RX'   # watch them climb
 
 ```bash
 for ns in $(ip netns list | awk '{print $1}'); do
-  echo "== $ns =="; ip netns exec "$ns" ip -br a
+  echo "== $ns =="; sudo ip netns exec "$ns" ip -br a
 done
 ```
 

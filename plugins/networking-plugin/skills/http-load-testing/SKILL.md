@@ -1,7 +1,7 @@
 ---
 created: 2026-01-01
-modified: 2026-12-17
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: http-load-testing
 description: HTTP load testing with oha. Use when measuring latency percentiles, finding a server's breaking point, or validating SLA targets under coordinated-omission correction.
 user-invocable: false
@@ -55,13 +55,13 @@ oha corrects for it with `--latency-correction`, which is off by default and tak
 
 | Feature | oha | wrk | vegeta | hey |
 |---------|-----|-----|--------|-----|
-| Latency correction | Yes (`--latency-correction`) | No | No | No |
+| Handles coordinated omission | Yes (`--latency-correction`) | No (wrk2 does) | Yes (constant-rate attack) | No |
 | Real-time TUI | Yes | No | No | No |
 | HTTP/2 | Yes | No | Yes | Yes |
-| HTTP/3 (experimental) | Yes | No | No | No |
+| HTTP/3 | Opt-in build feature (experimental) | No | No | No |
 | Scripting | No | Lua | No | No |
 | CI-friendly output | Yes (JSON) | Limited | Yes | Yes |
-| Active maintenance | Yes | Limited | Yes | No |
+| Active maintenance | Yes | Limited | Yes | Limited |
 
 ## Installation
 
@@ -195,7 +195,7 @@ oha --no-tui --output-format json -n 1000 https://api.example.com/health | jq '.
 ```
 
 Key fields:
-- `.summary.successRate` - Success ratio, 0.0-1.0 (not a percentage)
+- `.summary.successRate` - Share of requests that got a response, 0.0-1.0. A 404 or 500 counts as success, so check `.statusCodeDistribution` too
 - `.summary.total` - Elapsed run time in seconds
 - `.summary.requestsPerSec` - Achieved request rate
 - `.summary.slowest` / `.fastest` / `.average` - Latency in seconds
@@ -247,7 +247,7 @@ echo "GET https://api.example.com/health" | vegeta attack -rate=100/s -duration=
 
 **Use when**: Need CI-friendly pipeline workflow or latency plots.
 
-**Limitation**: Does not correct for coordinated omission.
+**Coordinated omission**: avoided by design, because the attack sends at a constant rate whatever the server does.
 
 ### hey
 
@@ -257,13 +257,13 @@ Simple HTTP load generator (successor to ab).
 # 10000 requests, 100 concurrent
 hey -n 10000 -c 100 https://api.example.com/health
 
-# Rate limited
+# Rate limited: -q is per worker, so this allows up to 100 x 50 = 5000 requests/s
 hey -n 10000 -c 100 -q 50 https://api.example.com/health
 ```
 
 **Use when**: Quick ad-hoc testing, familiar with ab.
 
-**Limitation**: Unmaintained, no coordinated omission handling.
+**Limitation**: No coordinated omission handling; releases are rare.
 
 ## Agentic Optimizations
 
@@ -274,7 +274,7 @@ hey -n 10000 -c 100 -q 50 https://api.example.com/health
 | JSON parsing | `oha --no-tui --output-format json $URL \| jq '.summary'` |
 | Success rate | `oha --no-tui --output-format json $URL \| jq '.summary.successRate'` |
 | Latency p99 | `oha --no-tui --output-format json $URL \| jq '.latencyPercentiles.p99'` |
-| Fail on errors | `oha --no-tui --output-format json $URL \| jq -e '.summary.successRate > 0.99'` |
+| Fail on errors | `oha --no-tui --output-format json $URL \| jq -e '.summary.successRate > 0.99 and ([.statusCodeDistribution \| keys[] \| select(. >= "400")] == [])'` |
 
 ## Quick Reference
 
@@ -317,4 +317,4 @@ hey -n 10000 -c 100 -q 50 https://api.example.com/health
 
 - **oha repository**: https://github.com/hatoo/oha
 - **Coordinated Omission explained**: https://www.scylladb.com/2021/04/22/on-coordinated-omission/
-- **wrk2 paper**: https://github.com/giltene/wrk2 (discusses latency measurement)
+- **wrk2**: https://github.com/giltene/wrk2

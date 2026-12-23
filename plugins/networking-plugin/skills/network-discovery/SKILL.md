@@ -4,8 +4,8 @@ description: Network host and port discovery with nmap. Use when scanning TCP po
 user-invocable: false
 allowed-tools: Bash(rustscan *), Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-12-18
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Network Discovery
@@ -137,11 +137,11 @@ sudo nmap -O -p 22,80,443 192.168.1.100
 # Aggressive scan (version, scripts, OS, traceroute)
 sudo nmap -A -p 22,80,443 192.168.1.100
 
-# Vulnerability scripts
-nmap --script vuln -p 80,443 192.168.1.100
+# Vulnerability scripts (can run for many minutes; bound them)
+nmap --script vuln --script-timeout 60s -p 80,443 192.168.1.100
 
-# Specific service scripts
-nmap --script http-* -p 80,443 192.168.1.100
+# Specific service scripts (-sV so they also run on nonstandard ports)
+nmap -sV --script "http-* and safe" -p 80,443 192.168.1.100
 
 # UDP scan (slower, requires root)
 sudo nmap -sU -p 53,161 192.168.1.100
@@ -188,15 +188,17 @@ nmap -T1 -sV -p 22,80 192.168.1.100
 
 ### Service-Specific Deep Dives
 
+Quote the expression: unquoted, zsh stops with `no matches found`. Keep `and safe`: the bare globs also select brute-force, denial-of-service and exploit scripts (`ssh-brute`, `http-slowloris`, `smb-flood`, `smb-psexec`).
+
 ```bash
 # SSH enumeration
-nmap --script ssh-* -p 22 192.168.1.100
+nmap --script "ssh-* and safe" -p 22 192.168.1.100
 
 # SMB enumeration
-nmap --script smb-* -p 445 192.168.1.100
+nmap --script "smb-* and safe" -p 445 192.168.1.100
 
 # DNS enumeration
-nmap --script dns-* -p 53 192.168.1.100
+nmap --script "dns-* and safe" -p 53 192.168.1.100
 ```
 
 ## Agentic Optimizations
