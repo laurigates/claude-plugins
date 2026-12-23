@@ -4,12 +4,9 @@ modified: 2026-12-23
 reviewed: 2026-12-23
 description: "Image generation via Gemini 3 Pro Image: aspect ratio, resolution, reference images. Use when creating artwork, product photos, or mockups with AI."
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py *), Bash(echo *), Read, WebFetch
-model: haiku
 args: <prompt> [--aspect <ratio>] [--resolution <size>] [--reference <path>] [--output <path>]
 argument-hint: "<prompt> [--aspect <ratio>] [--resolution <size>] [--reference <path>] [--output <path>]"
-disable-model-invocation: true
 name: generate-image
-effort: low
 ---
 
 Generate images using Google's Nano Banana Pro (Gemini 3 Pro Image) model.
