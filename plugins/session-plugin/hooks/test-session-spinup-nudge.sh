@@ -14,6 +14,8 @@ set -euo pipefail
 # Neutralize any inherited git context before building sandbox repos (issues #1745, #3080).
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
   GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
+# HOME is a sandbox below; these would still point the ledger at the real one.
+unset XDG_STATE_HOME SESSION_LEDGER_DIR
 
 HOOK="$(dirname "$0")/session-spinup-nudge.sh"
 PASS=0
