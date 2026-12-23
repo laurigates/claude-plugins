@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: helm-release-management
 description: "Manage Helm releases — install, upgrade, uninstall, list, inspect, history. Use when the user mentions deploying Helm charts, upgrading releases, or managing Kubernetes deployments."
 user-invocable: false
-allowed-tools: Bash(helm install *), Bash(helm upgrade *), Bash(helm list *), Bash(helm status *), Bash(helm history *), Bash(helm get *), Bash(helm show *), Bash(helm template *), Bash(helm lint *), Bash(helm repo add *), Bash(helm repo update *), Bash(helm search *), Bash(kubectl get *), Bash(kubectl describe *), Read, Grep, Glob
+allowed-tools: Bash(helm install *), Bash(helm upgrade *), Bash(helm list *), Bash(helm status *), Bash(helm history *), Bash(helm get *), Bash(helm show *), Bash(helm template *), Bash(helm lint *), Bash(helm repo add *), Bash(helm repo update *), Bash(helm search *), Bash(kubectl get *), Bash(kubectl describe *), Bash(kubectl rollout status *), Bash(helm version *), Read, Grep, Glob
 ---
 
 # Helm Release Management
@@ -20,16 +20,9 @@ Comprehensive guidance for day-to-day Helm release operations including installa
 | Checking release status, history, or rolling out a new chart version | Use helm-values-management when the focus is configuring values across environments |
 | Promoting an existing chart from staging to production | Use helm-chart-development when authoring the chart that will be installed |
 
-## When to Use
-
-Use this skill automatically when:
-- User requests deploying or installing Helm charts
-- User mentions upgrading or updating Helm releases
-- User wants to list or manage releases across namespaces
-- User needs to check release history or status
-- User requests uninstalling or removing releases
-
 ## Core Release Operations
+
+Examples leave out `--kube-context` for readability. Add `--kube-context <name>` to every `helm` command that reaches a cluster (and `--context` to `kubectl`); this plugin's hook blocks the ones without it.
 
 ### Install New Release
 
@@ -38,29 +31,29 @@ Use this skill automatically when:
 helm install <release-name> <chart> --namespace <namespace> --create-namespace
 
 # Install with custom values
-helm install myapp bitnami/nginx \
+helm install myapp podinfo/podinfo \
   --namespace production \
   --create-namespace \
   --values values.yaml \
   --set replicaCount=3
 
-# Install with atomic rollback on failure
+# Uninstall again automatically if the install fails
 helm install myapp ./mychart \
   --namespace staging \
-  --atomic \
+  --rollback-on-failure \
   --timeout 5m \
   --wait
 
 # Install from repository with specific version
-helm install mydb bitnami/postgresql \
-  --namespace database \
-  --version 12.1.9 \
-  --values db-values.yaml
+helm install myapp podinfo/podinfo \
+  --namespace staging \
+  --version 7.0.0 \
+  --values values.yaml
 
 # Dry-run before actual install
 helm install myapp ./chart \
   --namespace prod \
-  --dry-run \
+  --dry-run=server \
   --debug
 ```
 
@@ -69,10 +62,10 @@ helm install myapp ./chart \
 - `--create-namespace` - Create namespace if it doesn't exist
 - `--values` / `-f` - Specify values file(s)
 - `--set` - Override individual values
-- `--atomic` - Rollback automatically on failure (RECOMMENDED)
+- `--rollback-on-failure` - Undo automatically on failure: a failed install is uninstalled, a failed upgrade is rolled back (RECOMMENDED). Turns `--wait` on
 - `--wait` - Wait for resources to be ready
 - `--timeout` - Maximum time to wait (default 5m)
-- `--dry-run --debug` - Preview without installing
+- `--dry-run=server --debug` - Preview without installing; `=server` also checks against the live API, `=client` does not contact the cluster. A bare `--dry-run` is deprecated in Helm 4
 
 ### Upgrade Existing Release
 
@@ -83,16 +76,16 @@ helm upgrade myapp ./mychart \
   --values values.yaml
 
 # Upgrade with value overrides
-helm upgrade myapp bitnami/nginx \
+helm upgrade myapp podinfo/podinfo \
   --namespace prod \
   --reuse-values \
-  --set image.tag=1.21.0
+  --set replicaCount=5
 
 # Upgrade with new chart version
-helm upgrade mydb bitnami/postgresql \
-  --namespace database \
-  --version 12.2.0 \
-  --atomic \
+helm upgrade myapp podinfo/podinfo \
+  --namespace staging \
+  --version 7.1.0 \
+  --rollback-on-failure \
   --wait
 
 # Install if not exists, upgrade if exists
@@ -101,27 +94,26 @@ helm upgrade --install myapp ./chart \
   --create-namespace \
   --values values.yaml
 
-# Force upgrade (recreate resources)
+# Replace resources instead of patching them (last resort; can cause downtime)
 helm upgrade myapp ./chart \
   --namespace prod \
-  --force \
-  --recreate-pods
+  --force-replace \
+  --server-side=false
+
+# Restart pods without changing the release
+kubectl rollout restart deployment/<name> -n prod
 ```
 
 **Key Flags:**
-- `--reuse-values` - Reuse existing values, merge with new
+- `--reuse-values` - Reuse the last release's values, merge with new. An upgrade with no value flags reuses them anyway; one with any `-f` or `--set` drops them unless you pass this
 - `--reset-values` - Reset to chart defaults, ignore existing
 - `--install` - Install if release doesn't exist
-- `--force` - Force resource updates (use cautiously)
-- `--recreate-pods` - Recreate pods even if no changes
+- `--force-replace` - Replace resources instead of patching. Needs `--server-side=false` when the release uses server-side apply (the default for releases created by Helm 4); without it the upgrade fails with `cannot use server-side apply and force replace together`
+- `--force-conflicts` - Take over fields that another manager owns, under server-side apply
+- `--reset-then-reuse-values` - Take the new chart's defaults, then re-apply the last release's values
 - `--cleanup-on-fail` - Delete new resources on failed upgrade
 
-**Value Override Precedence** (lowest to highest):
-1. Chart default values (`values.yaml` in chart)
-2. Previous release values (with `--reuse-values`)
-3. Parent chart values
-4. User-specified values files (`-f values.yaml`)
-5. Individual value overrides (`--set key=value`)
+For which value wins when several sources set it, see `helm-values-management`.
 
 ### Uninstall Release
 
@@ -156,7 +148,7 @@ helm list \
   --output yaml \
   --max 50
 
-# List including uninstalled releases
+# List only uninstalled releases (kept with --keep-history)
 helm list --namespace staging --uninstalled
 
 # Filter releases by name pattern
@@ -165,10 +157,10 @@ helm list --filter '^my.*' --namespace prod
 
 **Key Flags:**
 - `--all-namespaces` / `-A` - List releases across all namespaces
-- `--all` - Show all releases including failed
 - `--uninstalled` - Show uninstalled releases
 - `--failed` - Show only failed releases
 - `--pending` - Show pending releases
+- With no status flag, Helm 4 lists every status. Helm 3 lists only deployed and failed ones; add `--all` there (Helm 4 removed the flag)
 - `--filter` - Filter by release name (regex)
 
 ## Release Information & History
@@ -179,10 +171,7 @@ helm list --filter '^my.*' --namespace prod
 # Get release status
 helm status myapp --namespace production
 
-# Show deployed resources
-helm status myapp \
-  --namespace prod \
-  --show-resources
+# The output includes the deployed resources (Helm 3 needs --show-resources)
 ```
 
 ### View Release History
