@@ -50,12 +50,6 @@ Comprehensive Python development support with modern Astral tooling: uv for pack
 | `typer-cli-completion` | Ship shell completion from a Typer/Click CLI that works outside an interactive shell |
 | `vulture-dead-code` | Detect dead Python code |
 
-## Agent
-
-| Agent | Description |
-|-------|-------------|
-| `python-development` | Python-specific development tasks |
-
 ## Usage Examples
 
 ### Project Setup with uv
@@ -63,7 +57,8 @@ Comprehensive Python development support with modern Astral tooling: uv for pack
 ```bash
 uv init my-project
 cd my-project
-uv add requests pytest
+uv add requests
+uv add --dev pytest
 ```
 
 ### Linting and Formatting

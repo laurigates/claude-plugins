@@ -1,7 +1,7 @@
 ---
 created: 2026-09-02
-modified: 2026-11-14
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: typer-cli-completion
 description: Generate Typer/Click shell completions from a non-shell parent, bypassing shellingham. Use when `--install-completion` prints "Shell None is not supported", or when generating them in CI or Docker.
 user-invocable: false
@@ -13,95 +13,92 @@ allowed-tools: Glob, Grep, Read, Edit, Write
 Python CLIs built on [Typer] (and [Click] under it) ship `--install-completion`
 and `--show-completion`, which rely on
 [`shellingham`](https://github.com/sarugaku/shellingham) to detect the parent
-shell. `shellingham` walks the **parent process tree** (`/proc/$PPID/comm`-style),
-not `$SHELL`. When the parent is anything other than a known shell, detection
-raises `ShellDetectionFailure` and Typer prints:
+shell. `shellingham` walks up the **process tree** (at most 10 ancestors) and
+returns the nearest one whose name is a known shell. When there is none, Typer
+exits 1:
 
 ```
-Shell None is not supported.
+Shell None is not supported.      # --install-completion
+Shell  not supported.             # --show-completion
 ```
 
-Setting `$SHELL=/bin/zsh` does **not** help. `shellingham` ignores the env var
-by design — the point is to detect the real running shell, not to trust what
-the environment claims.
+Setting `SHELL=/bin/zsh` does **not** help: `shellingham` reads it only when the
+ancestor is a login shell.
 
 ## When the failure mode bites
 
-| Parent process | Outcome |
+| Nearest shell ancestor | Outcome |
 |---|---|
-| Your interactive zsh / bash | Works — shellingham detects the shell |
-| An agent runtime (Claude Code, a `node` host) | Fails — `node` isn't a shell |
-| GitHub Actions runner | Fails — `bash -e` from `Runner.Worker` doesn't always classify |
-| Docker entrypoint (`sh -c …`) | Often fails — depends on the entrypoint chain |
-| A uv-installed tool invoked as a subprocess from Python | Fails — parent is `python` |
-| A dotfiles manager running a completion generator (`chezmoi apply`) | Fails — parent is `chezmoi` |
+| zsh, bash or fish (typed in a terminal, also through `python`, `node` or `chezmoi` started from one) | Works, for *that* shell — an install run from bash never produces the zsh script |
+| `sh` (`sh -c` in a Docker `RUN` or entrypoint, a Makefile recipe) | Fails — `Shell sh not supported.` |
+| None (a service, an agent runtime or container entrypoint that execs the CLI directly) | Fails — `Shell None is not supported.` |
 
-The common shape: **anything that generates completions non-interactively**.
-That is precisely when you want to generate them — at install time, in a
-container build, from a dotfiles apply — so the happy path is the one case that
-does not need the feature.
+The common shape: **anything that generates completions non-interactively**. The
+result depends on who launched the process, which is why it works when tried by
+hand and fails in the container build.
 
-## The fix: an explicit `completion <shell>` subcommand
+## The fix: name the shell yourself
 
-Take the shell name as an argument and call Click's completion machinery
-directly:
+Typer answers `--show-completion` itself, but the same script is available
+through the completion environment variable, which takes the shell name and never
+calls `shellingham`. It needs no code in the CLI:
+
+```bash
+_MY_CLI_COMPLETE=source_zsh my-cli > ~/.zfunc/_my-cli   # also source_bash, source_fish
+```
+
+The variable is `_<PROG_NAME>_COMPLETE`: the installed command name, uppercased,
+with `-` replaced by `_`.
+
+| CLI built on | Instruction | Example |
+|---|---|---|
+| Typer | `source_<shell>` | `_MY_CLI_COMPLETE=source_zsh my-cli` |
+| Click alone | `<shell>_source` | `_MY_CLI_COMPLETE=zsh_source my-cli` |
+
+The two orders are not interchangeable, and that is the trap in calling Click's
+`get_completion_class(...).source()` from a Typer app. The script it prints calls
+back with `bash_complete`, Typer answers `Shell complete not supported.`, and the
+installed completion offers nothing. Since Typer 0.26, which bundles its own copy
+of Click, `import click` also fails unless the project depends on Click itself.
+
+### An explicit `completion <shell>` subcommand
+
+Add one when users should find it in `--help`. Use Typer's own generator, so the
+script and the callback agree:
 
 ```python
 import typer
-from rich.console import Console
+from typer._completion_shared import get_completion_script
 
 app = typer.Typer(name="my-cli")
-console = Console()
-EXIT_CONFIG_ERROR = 2  # or whatever your CLI uses
 
 
 @app.command()
 def completion(
-    shell: str = typer.Argument(
-        ...,
-        help="Shell type: bash, zsh, or fish.",
-    ),
+    shell: str = typer.Argument(..., help="Shell type: bash, zsh, or fish."),
 ) -> None:
-    """Print a shell completion script to stdout.
-
-    Bypasses ``shellingham`` so it works from non-shell parents
-    (agent runtimes, CI, Docker, chezmoi).
-    """
-    from click.shell_completion import get_completion_class
-
-    cls = get_completion_class(shell)
-    if cls is None:
-        console.print(
-            f"[red]Shell '{shell}' is not supported.[/red] "
-            "Choose one of: bash, zsh, fish."
+    """Print a shell completion script to stdout."""
+    # Exits 1 with "Shell <name> not supported." for an unknown shell.
+    typer.echo(
+        get_completion_script(
+            prog_name="my-cli",
+            complete_var="_MY_CLI_COMPLETE",
+            shell=shell,
         )
-        raise typer.Exit(code=EXIT_CONFIG_ERROR)
-
-    click_cmd = typer.main.get_command(app)
-    comp = cls(
-        cli=click_cmd,
-        ctx_args={},
-        prog_name="my-cli",
-        complete_var="_MY_CLI_COMPLETE",
     )
-    print(comp.source())
 ```
 
-After this lands, generation works from any parent process:
+Typer runs an app's only command without its name, so `my-cli completion zsh`
+works once the app has a second command or an `@app.callback()`.
 
-```bash
-my-cli completion zsh > ~/.zfunc/_my-cli
-```
-
-`complete_var` is the env var Click reads at completion time to dispatch the
-runtime callback. Use the conventional Click form: `_<PROG_NAME>_COMPLETE`,
-with `-` replaced by `_`, uppercased. Getting it wrong fails silently — the
-script installs and simply never completes.
+`get_completion_script` lives in a private module, so ship the regression
+test from this skill with it. A wrong `complete_var` fails silently: the script installs and
+never completes.
 
 ## Wiring to a completion registry
 
 A dotfiles-style registry that iterates a `tool → command` table and writes
-`~/.zfunc/_<tool>` needs one line per CLI once the subcommand exists. The
+`~/.zfunc/_<tool>` needs one line per CLI. The
 chezmoi form (`.chezmoidata/completions.toml`):
 
 ```toml
@@ -114,50 +111,49 @@ exposes.
 
 ## Required regression test
 
-Assert the subcommand emits a usable script for each supported shell and exits
-non-zero for unsupported ones:
+Checking that a script is printed is not enough: a script whose callback does not
+match prints just as well. Run the callback the script will use:
 
 ```python
+import pytest
 from typer.testing import CliRunner
 from my_cli.main import app
 
 runner = CliRunner()
 
 
-def test_completion_zsh_emits_script() -> None:
-    result = runner.invoke(app, ["completion", "zsh"])
+@pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
+def test_completion_emits_script(shell: str) -> None:
+    result = runner.invoke(app, ["completion", shell])
     assert result.exit_code == 0, result.output
-    assert "compdef" in result.output
+    assert f"_MY_CLI_COMPLETE=complete_{shell}" in result.output
 
 
-def test_completion_bash_emits_script() -> None:
-    result = runner.invoke(app, ["completion", "bash"])
-    assert result.exit_code == 0, result.output
-    assert "complete" in result.output
+def test_completion_callback_offers_commands() -> None:
+    result = runner.invoke(
+        app,
+        [],
+        prog_name="my-cli",
+        env={
+            "_MY_CLI_COMPLETE": "complete_bash",
+            "COMP_WORDS": "my-cli comp",
+            "COMP_CWORD": "1",
+        },
+    )
+    assert "completion" in result.output.split()
 
 
 def test_completion_unsupported_shell_exits_nonzero() -> None:
     result = runner.invoke(app, ["completion", "tcsh"])
     assert result.exit_code != 0
-    assert "not supported" in result.output.lower()
+    assert "not supported" in result.output
 ```
-
-Per-shell markers to assert on: zsh emits `#compdef` / `compdef`, bash emits
-`complete -o nosort -F`, fish emits `complete -c …`.
 
 ## Why not patch Typer's `--install-completion`?
 
-Typer's callbacks are wired tightly to `shellingham` and expose no fallback
-hook, so overriding that path means monkey-patching a private API. The explicit
-subcommand is one Click call in your own code. It is also why the fix belongs
-downstream rather than upstream: Typer's maintainers have repeatedly declined
-this, on the grounds that `shellingham` *should* work — which it does, in the
-one case where you do not need it.
-
-## Canonical implementation
-
-- [`git-repo-agent/src/git_repo_agent/main.py`](https://github.com/laurigates/git-repo-agent/blob/main/src/git_repo_agent/main.py) — the `completion` command
-- [`git-repo-agent/tests/test_completion.py`](https://github.com/laurigates/git-repo-agent/blob/main/tests/test_completion.py) — four regression tests
+`--install-completion` calls `shellingham` directly and has no argument for the
+shell, so overriding that path means monkey-patching. The `_MY_CLI_COMPLETE`
+variable already covers the non-interactive case.
 
 ## Related
 

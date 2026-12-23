@@ -33,7 +33,7 @@ integration material (formerly the standalone `ruff-integration` skill).
     },
     "editor.defaultFormatter": "charliermarsh.ruff"
   },
-  "ruff.lint.args": ["--select=E,F,B,I"],
+  "ruff.lint.select": ["E", "F", "B", "I"],
   "ruff.importStrategy": "fromEnvironment"
 }
 ```
@@ -46,32 +46,24 @@ code --install-extension charliermarsh.ruff
 ### Neovim (nvim-lspconfig)
 
 ```lua
-require('lspconfig').ruff.setup {
+-- Neovim 0.11+
+vim.lsp.config('ruff', {
   init_options = {
     settings = {
+      lineLength = 88,
       lint = {
         select = {"E", "F", "B", "I"},
         ignore = {"E501"}
-      },
-      format = {
-        lineLength = 88,
-        quoteStyle = "double"
       }
     }
   }
-}
+})
+vim.lsp.enable('ruff')
 ```
 
-**Using none-ls.nvim:**
-```lua
-local null_ls = require("null-ls")
-null_ls.setup {
-  sources = {
-    null_ls.builtins.formatting.ruff,
-    null_ls.builtins.diagnostics.ruff,
-  }
-}
-```
+none-ls.nvim has no ruff builtins. Without the language server, use
+[conform.nvim](https://github.com/stevearc/conform.nvim) (`ruff_fix`,
+`ruff_format`, `ruff_organize_imports`) and nvim-lint (`ruff`).
 
 ### Zed
 
@@ -81,7 +73,7 @@ null_ls.setup {
   "languages": {
     "Python": {
       "language_servers": ["ruff"],
-      "formatter": "language_server",
+      "formatter": { "language_server": { "name": "ruff" } },
       "format_on_save": "on"
     }
   },
@@ -118,7 +110,7 @@ args = ["server"]
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.0
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -129,7 +121,7 @@ repos:
 ```yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.0
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         name: Ruff linter
@@ -167,7 +159,7 @@ jobs:
       - uses: astral-sh/ruff-action@v3.6.1
         with:
           args: 'check --output-format github'
-          changed-files: 'true'   # lint only changed files
+          src: './src'            # default: the whole workspace
 ```
 
 **Separate lint + format checks:**
@@ -194,12 +186,12 @@ jobs:
 .base_ruff:
   stage: build
   image:
-    name: ghcr.io/astral-sh/ruff:0.14.0-alpine
+    name: ghcr.io/astral-sh/ruff:0.17.8-alpine
 
 Ruff Check:
   extends: .base_ruff
   script:
-    - ruff check --output-format=gitlab > code-quality-report.json
+    - ruff check --output-format=gitlab --output-file=code-quality-report.json
   artifacts:
     reports:
       codequality: $CI_PROJECT_DIR/code-quality-report.json
@@ -327,13 +319,13 @@ commands = ruff format
 ### Dockerfile
 
 ```dockerfile
-FROM python:3.11-slim as development
+FROM python:3.11-slim AS development
 RUN pip install --no-cache-dir ruff
 COPY . /app
 WORKDIR /app
 RUN ruff check && ruff format --check
 
-FROM python:3.11-slim as production
+FROM python:3.11-slim AS production
 # ... production setup
 ```
 
@@ -342,13 +334,13 @@ FROM python:3.11-slim as production
 ```yaml
 services:
   lint:
-    image: ghcr.io/astral-sh/ruff:0.14.0-alpine
+    image: ghcr.io/astral-sh/ruff:0.17.8-alpine
     volumes: [".:/app"]
     working_dir: /app
     command: ruff check
 
   format:
-    image: ghcr.io/astral-sh/ruff:0.14.0-alpine
+    image: ghcr.io/astral-sh/ruff:0.17.8-alpine
     volumes: [".:/app"]
     working_dir: /app
     command: ruff format --check
@@ -357,12 +349,11 @@ services:
 ## Configuration Hierarchy
 
 1. Command-line arguments (highest priority)
-2. Editor LSP settings
-3. `ruff.toml` in current directory
-4. `pyproject.toml` in current directory
-5. Parent directory configs (recursive)
-6. User config: `~/.config/ruff/ruff.toml`
-7. Ruff defaults (lowest priority)
+2. Editor LSP settings (`configurationPreference: "editorFirst"`, the default)
+3. The closest `.ruff.toml`, `ruff.toml` or `pyproject.toml` with `[tool.ruff]`;
+   parent configs are not merged in
+4. User config `~/.config/ruff/ruff.toml`, when no project config exists
+5. Ruff defaults (lowest priority)
 
 ## LSP Server Configuration
 
@@ -378,13 +369,15 @@ services:
       "preview": false
     },
     "format": {
-      "preview": false,
-      "quote-style": "double"
+      "preview": false
     },
     "configuration": "~/path/to/ruff.toml"
   }
 }
 ```
+
+Options without a server setting of their own, such as `quote-style`, go inline
+in `configuration`: `"configuration": {"format": {"quote-style": "single"}}`.
 
 ### Code Actions
 

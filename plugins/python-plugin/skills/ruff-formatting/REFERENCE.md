@@ -119,7 +119,7 @@ items = ["apple", "banana", "cherry"]
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.0
+    rev: v0.17.8
     hooks:
       # Lint fixes first, then the formatter
       - id: ruff-check

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-01-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: pytest-advanced
 description: "Advanced pytest: fixtures, markers, parametrization, parallel execution. Use when implementing test infrastructure, writing fixtures, or running with coverage."
 user-invocable: false
@@ -26,7 +26,7 @@ Advanced pytest features for robust, maintainable test suites.
 
 ```bash
 # Core + common plugins
-uv add --dev pytest pytest-cov pytest-asyncio pytest-xdist pytest-mock
+uv add --dev pytest pytest-cov pytest-asyncio pytest-xdist pytest-mock pytest-timeout
 ```
 
 ## Configuration (pyproject.toml)
@@ -39,23 +39,26 @@ addopts = [
     "--strict-markers",
     "--tb=short",
     "-ra",
-    "--cov=src",
-    "--cov-report=term-missing",
-    "--cov-fail-under=80",
 ]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "integration: marks tests as integration tests",
 ]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"  # unset, pytest-asyncio warns on every run
 
 [tool.coverage.run]
 branch = true
 source = ["src"]
 
 [tool.coverage.report]
-exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "@abstractmethod"]
+exclude_also = ["if TYPE_CHECKING:", "@abstractmethod"]  # added to the defaults
 ```
+
+Keep `--cov` and `--cov-fail-under` out of `addopts` and pass them in the CI
+command. In `addopts` they also apply to a single test or a `-k` selection, which
+then exits 1 on coverage although the test passed (`--no-cov` turns them off for
+one run).
 
 ## Fixtures
 
@@ -63,7 +66,7 @@ exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "@abstractmethod"]
 
 ```python
 import pytest
-from typing import Generator
+from collections.abc import Generator
 
 # function (default) - fresh per test
 @pytest.fixture
@@ -116,7 +119,7 @@ def test_user_validation(user: User):
 
 ```python
 @pytest.fixture
-def user_factory() -> Callable[[str], User]:
+def user_factory() -> Generator[Callable[..., User]]:
     created: list[User] = []
     def _create(name: str, **kwargs) -> User:
         user = User(name=name, **kwargs)
@@ -134,6 +137,8 @@ def user_factory() -> Callable[[str], User]:
 @pytest.mark.skip(reason="Not implemented")
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="Requires 3.12+")
 @pytest.mark.xfail(reason="Known bug #123")
+
+# From pytest-timeout; without it --strict-markers rejects the mark
 @pytest.mark.timeout(10)
 
 # Parametrize
@@ -147,8 +152,8 @@ def test_square(input: int, expected: int):
 ```
 
 ```bash
-# Run by marker
-pytest -m unit                    # Only unit tests
+# Run by marker (under --strict-markers an unregistered name exits 4)
+pytest -m integration             # Only integration tests
 pytest -m "not slow"              # Skip slow tests
 pytest -m "integration and not slow"  # Combine markers
 ```
@@ -164,6 +169,10 @@ pytest -m "integration and not slow"  # Combine markers
 | pytest-timeout | Timeouts | `@pytest.mark.timeout(10)` |
 
 ### Async Testing (pytest-asyncio)
+
+With `asyncio_mode = "auto"` the mark is optional and `@pytest.fixture` works on
+`async def`. In the default strict mode, mark each test and declare async
+fixtures with `@pytest_asyncio.fixture`; a plain `@pytest.fixture` there is an error.
 
 ```python
 @pytest.mark.asyncio
@@ -223,6 +232,7 @@ pytest --collect-only            # Dry run
   run: |
     uv run pytest \
       --cov=src \
+      --cov-fail-under=80 \
       --cov-report=xml \
       --cov-report=term-missing \
       --junitxml=test-results.xml
@@ -233,12 +243,12 @@ pytest --collect-only            # Dry run
 | Context | Command |
 |---------|---------|
 | Quick check | `pytest -x --tb=short -q` |
-| Fail fast | `pytest -x --maxfail=1 --tb=short` |
+| Fail fast | `pytest -x --tb=short` |
 | Parallel fast | `pytest -n auto -x --tb=short -q` |
 | Specific test | `pytest tests/test_foo.py::test_bar -v` |
 | By marker | `pytest -m "not slow" -x --tb=short` |
 | Coverage check | `pytest --cov=src --cov-fail-under=80 -q` |
-| CI mode | `pytest --junitxml=results.xml --cov-report=xml -q` |
+| CI mode | `pytest --junitxml=results.xml --cov=src --cov-report=xml --cov-fail-under=80 -q` |
 | Last failed | `pytest --lf --tb=short` |
 | Debug | `pytest -x --pdb -s` |
 

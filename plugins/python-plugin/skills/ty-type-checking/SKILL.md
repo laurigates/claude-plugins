@@ -1,7 +1,7 @@
 ---
 created: 2026-01-29
-modified: 2026-12-03
-reviewed: 2026-01-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ty-type-checking
 description: "ty: Astral's extremely fast Python type checker (mypy/Pyright alternative). Use when checking Python types or setting up type checking. Triggers: ty, mypy alternative."
 user-invocable: false
@@ -17,7 +17,7 @@ Expert knowledge for using `ty` as an extremely fast Python type checker from As
 | Use this skill when... | Use basedpyright instead when... | Use mypy instead when... |
 |------------------------|----------------------------------|--------------------------|
 | Want fastest type checking (10-100x faster) | Need strictest defaults out of box | Need extensive plugin ecosystem |
-| Using Astral toolchain (uv, ruff) | Want Microsoft-backed alternative | Have legacy mypy configuration |
+| Using Astral toolchain (uv, ruff) | Want a pyright fork with extra checks | Have legacy mypy configuration |
 | Need excellent diagnostics | Need Pylance compatibility | Require mypy-specific plugins |
 | Want incremental/watch mode | Team prefers Pyright conventions | Need Django/Pydantic mypy plugins |
 | Setting up new Python project | Already using basedpyright | Existing mypy expertise |
@@ -71,74 +71,87 @@ ty check
 ty check src/
 ty check src/ tests/
 ty check path/to/file.py
-
-# Verbose output
-ty check --verbose
-
-# Hide progress indicators
-ty check --hide-progress
 ```
 
 ### Output Control
 
 ```bash
-# Default output with diagnostics
-ty check
-
-# Hide progress spinners (useful for CI)
-ty check --hide-progress
-
-# Verbose mode for debugging
-ty check --verbose
+ty check --output-format concise   # one line per diagnostic (also: github, gitlab, junit, sarif)
+ty check --no-progress             # no progress bars (CI logs)
+ty check --verbose                 # debug: which files, environment and config are used
+ty check --watch                   # recheck on change
 ```
+
+### Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No diagnostics |
+| 1 | Any error **or warning** (`--exit-zero-on-warning` makes warnings pass) |
+| 2 | Bad arguments or invalid configuration |
 
 ## Configuration
 
 ### pyproject.toml
 
 ```toml
-[tool.ty]
-# Python version targeting
+[tool.ty.environment]
+# Defaults to the lower bound of project.requires-python
 python-version = "3.12"
 
-# Files to exclude
-exclude = [
-    "**/__pycache__",
-    "**/.venv",
-    "**/node_modules",
-    "tests/fixtures/**",
-]
+[tool.ty.src]
+# .gitignore'd files and directories such as .venv are excluded already
+exclude = ["tests/fixtures/**"]
 
 [tool.ty.rules]
-# Configure rule severity: "error", "warn", or "ignore"
+# Severity: "error", "warn", or "ignore"; "all" sets every rule
 index-out-of-bounds = "error"
-possibly-unbound = "warn"
-unknown-type = "ignore"
+possibly-unresolved-reference = "warn"
+division-by-zero = "ignore"
+
+# Different severities for some files
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "warn"
 ```
+
+A key directly under `[tool.ty]` such as `python-version` or `exclude` is an
+unknown field and stops ty with exit code 2; a misspelled rule only warns
+(`unknown-rule`). Rule names:
+`ty explain rule <name>`, or <https://docs.astral.sh/ty/reference/rules/>.
 
 ### ty.toml (standalone)
 
 ```toml
-# ty.toml takes precedence over pyproject.toml
+# Same tables without the tool.ty prefix; takes precedence over pyproject.toml
+[environment]
 python-version = "3.12"
 
-exclude = [
-    "**/__pycache__",
-    "**/.venv",
-]
+[src]
+exclude = ["tests/fixtures/**"]
 
 [rules]
-index-out-of-bounds = "error"
-possibly-unbound = "warn"
+possibly-unresolved-reference = "warn"
 ```
 
 ### Configuration Hierarchy
 
 1. Command-line arguments (highest priority)
-2. `ty.toml` in current directory
-3. `pyproject.toml` `[tool.ty]` section
-4. User config: `~/.config/ty/ty.toml` (Linux) or `%APPDATA%\ty\ty.toml` (Windows)
+2. `ty.toml` in the project
+3. `[tool.ty]` in `pyproject.toml` (ignored when a `ty.toml` sits beside it)
+4. User config: `~/.config/ty/ty.toml`, or `%APPDATA%\ty\ty.toml` on Windows
 5. ty defaults (lowest priority)
+
+### Suppressing One Diagnostic
+
+```python
+value = legacy_call()  # ty: ignore[invalid-assignment]
+```
+
+`ty check --add-ignore` adds these comments for every current diagnostic, which
+gives an existing codebase a clean start. `# type: ignore` comments are respected too.
 
 ## CLI Options
 
@@ -146,11 +159,14 @@ possibly-unbound = "warn"
 
 | Flag | Description |
 |------|-------------|
-| `--python <VERSION>` | Python environment/version to use |
+| `--python-version <X.Y>` | Python version to check against |
+| `--python <PATH>` | Interpreter or virtual environment to resolve third-party imports from |
 | `--project <PATH>` | Run within given project directory |
-| `--config <PATH>` | Path to ty.toml configuration file |
-| `--verbose` | Enable verbose output |
-| `--hide-progress` | Hide progress spinners/bars |
+| `--config <KEY=VALUE>` | Override one TOML setting |
+| `--config-file <PATH>` | Use this `ty.toml` |
+| `--output-format <FORMAT>` | `full`, `concise`, `github`, `gitlab`, `junit`, `sarif` |
+| `--fix` | Apply available fixes |
+| `--no-progress` | Hide progress bars |
 
 ### Rule Configuration
 
@@ -185,19 +201,14 @@ possibly-unbound = "warn"
 ### Neovim
 
 ```lua
--- Using nvim-lspconfig
-require("lspconfig").ty.setup({
-  settings = {
-    ty = {
-      -- Configuration options
-    }
-  }
-})
+-- Neovim 0.11+ with nvim-lspconfig installed
+vim.lsp.enable('ty')
 ```
 
 ### PyCharm
 
-ty provides a PyCharm plugin for IDE integration.
+Built in since 2025.3: **Settings → Python → Tools → External Tools** (2026.2+), or
+**Settings → Python → Tools → ty** before that.
 
 ## CI Integration
 
@@ -220,19 +231,27 @@ jobs:
           enable-cache: true
 
       - name: Run ty
-        run: uvx ty check --hide-progress
+        run: |
+          uv sync --locked
+          uv run ty check --no-progress --output-format github
 ```
+
+Run ty inside the project environment. `uvx ty check` in a job that has not
+synced the project reports every third-party import as unresolved.
 
 ### Pre-commit Hook
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: https://github.com/astral-sh/ty
-    rev: 0.0.115
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
     hooks:
       - id: ty
 ```
+
+The hook is in `ty-pre-commit`; the `ty` repository has no hook file. It checks
+the whole project on every commit, not only the staged files.
 
 ### GitLab CI
 
@@ -241,9 +260,13 @@ ty-check:
   stage: test
   image: python:3.12
   before_script:
-    - pip install ty
+    - pip install ty -e .
   script:
-    - ty check --hide-progress
+    - ty check --no-progress --output-format gitlab > ty-report.json
+  artifacts:
+    when: always
+    reports:
+      codequality: ty-report.json
 ```
 
 ## Common Patterns
@@ -257,21 +280,21 @@ ty check
 # Check specific module
 ty check src/api/
 
-# Check with custom Python version
-ty check --python 3.11
+# Check against another Python version
+ty check --python-version 3.11
 ```
 
 ### Configuring Rule Severity
 
 ```bash
 # Make specific rules errors
-ty check --error index-out-of-bounds --error possibly-unbound
+ty check --error index-out-of-bounds --error possibly-unresolved-reference
 
 # Ignore noisy rules
-ty check --ignore unknown-type
+ty check --ignore possibly-missing-import
 
-# Mix severities
-ty check --error division-by-zero --warn possibly-unbound --ignore unknown-type
+# Everything off except one rule (audit a single problem)
+ty check --ignore all --error import-not-found
 ```
 
 ### Excluding Files
@@ -311,42 +334,40 @@ In editor (after file edit):
 | Diagnostics | Excellent | Good | Basic |
 | Plugin system | Limited | Limited | Extensive |
 | Intersection types | First-class | Partial | Limited |
-| Ecosystem | Astral (uv, ruff) | Microsoft | Standalone |
+| Ecosystem | Astral (uv, ruff) | Community fork of Microsoft's Pyright | Standalone |
 
 ## Migration
 
 ### From mypy
 
 ```toml
-# mypy.ini / [tool.mypy]
-[mypy]
-python_version = 3.12
-strict = true
+# Before
+[tool.mypy]
+python_version = "3.12"
 warn_unused_ignores = true
+exclude = ["tests/fixtures/"]
 
-# Equivalent ty configuration
-[tool.ty]
+# After
+[tool.ty.environment]
 python-version = "3.12"
 
+[tool.ty.src]
+exclude = ["tests/fixtures/**"]
+
 [tool.ty.rules]
-# Configure equivalent strictness via rules
+unused-ignore-comment = "warn"
+unused-type-ignore-comment = "warn"
 ```
+
+ty has no `strict` switch; raise individual rules, or start from `all = "warn"`
+and lower the noisy ones. The full migration, including the pre-commit and CI
+cutover, is `migration-patterns-plugin:mypy-to-ty`.
 
 ### From Pyright/basedpyright
 
-```toml
-# [tool.pyright] or [tool.basedpyright]
-[tool.basedpyright]
-pythonVersion = "3.12"
-typeCheckingMode = "strict"
-
-# Equivalent ty configuration
-[tool.ty]
-python-version = "3.12"
-
-[tool.ty.rules]
-# Configure strictness via rules
-```
+`pythonVersion` maps to `[tool.ty.environment] python-version`, `exclude` to
+`[tool.ty.src] exclude`, and the `report*` settings to `[tool.ty.rules]` entries.
+`typeCheckingMode` has no equivalent.
 
 ## Best Practices
 
@@ -360,31 +381,7 @@ uv run ty check
 uv run ruff check --fix
 ```
 
-### 2. Configure Project-Level Settings
-
-```toml
-# pyproject.toml - recommended setup
-[tool.ty]
-python-version = "3.12"
-exclude = [
-    "**/__pycache__",
-    "**/.venv",
-    "**/build",
-    "**/dist",
-]
-
-[tool.ty.rules]
-# Start with defaults, adjust as needed
-```
-
-### 3. CI with Hide Progress
-
-```bash
-# Always use --hide-progress in CI for cleaner logs
-ty check --hide-progress
-```
-
-### 4. Incremental Adoption
+### 2. Incremental Adoption
 
 ```bash
 # Start by checking new code only
@@ -399,47 +396,12 @@ ty check src/
 | Context | Command |
 |---------|---------|
 | Quick check | `ty check` |
-| CI check | `ty check --hide-progress` |
-| Verbose debug | `ty check --verbose` |
+| Short output for an agent | `ty check --output-format concise` |
+| CI check | `ty check --no-progress --output-format github` |
 | Check module | `ty check src/module/` |
-| Strict errors | `ty check --error possibly-unbound` |
-| Ignore rule | `ty check --ignore unknown-type` |
-
-## Quick Reference
-
-### Essential Commands
-
-```bash
-# Basic type checking
-ty check                          # Check current directory
-ty check src/                     # Check specific directory
-ty check file.py                  # Check specific file
-
-# Configuration
-ty check --config ty.toml         # Use custom config
-ty check --python 3.12            # Specify Python version
-
-# Output control
-ty check --verbose                # Verbose output
-ty check --hide-progress          # No progress indicators
-
-# Rule control
-ty check --error RULE             # Treat as error
-ty check --warn RULE              # Treat as warning
-ty check --ignore RULE            # Ignore rule
-
-# File selection
-ty check --exclude "pattern"      # Exclude files
-```
-
-### Minimal Configuration
-
-```toml
-# pyproject.toml
-[tool.ty]
-python-version = "3.12"
-exclude = ["**/__pycache__", "**/.venv"]
-```
+| Rule meaning | `ty explain rule invalid-assignment` |
+| Another Python version | `ty check --python-version 3.11` |
+| Exclude files | `ty check --exclude "tests/fixtures/**"` |
 
 ## See Also
 
