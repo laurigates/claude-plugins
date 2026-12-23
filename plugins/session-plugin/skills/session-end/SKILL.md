@@ -1,7 +1,7 @@
 ---
 name: session-end
 description: End-of-session orchestrator. Runs reversible wrap/distill/taskwarrior work at once, asks once for outward filings. Use when winding down a session.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Skill, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(just --list), Bash(just -g --list), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Skill, AskUserQuestion, TodoWrite
 created: 2026-06-10
 modified: 2026-12-23
 reviewed: 2026-12-23
@@ -87,6 +87,17 @@ counts the Workflow-tool runs this session persisted and degrades to
 bash "${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh" --session-id "${CLAUDE_SESSION_ID}" --summary
 ```
 
+**Coverage-gap check, every run.** List the multi-step operations this session
+did by hand, starting from the distill summary's `HAND_ROLLED_COUNT` and then
+from the conversation. For each one, look for cover in the session's skill
+list, the recipes (`just --list`, `just -g --list`) and the rules, and sort it:
+
+| Finding | Goes to |
+|---|---|
+| Nothing covers it, or the nearest skill stopped short of the step done by hand, and another repo could need it | Distill as a `[GAP]`; it needs no existing plugin or skill to attach to |
+| Nothing covers it, and it is specific to this repo | Distill as a `[NEW]` script, recipe or project skill |
+| A skill, recipe or rule covers it but was not loaded | The Step 5 line, by name; no other action |
+
 ### Step 2: Qualify each pass and sort its items into two lanes
 
 Apply each skill's own signal filter strictly; **silently skip passes
@@ -96,7 +107,7 @@ failure mode.
 | Pass | Qualifies when |
 |---|---|
 | Wrap | ≥1 genuine loose thread per session-wrap's LOG IT filter |
-| Distill | A durable, generalizable learning emerged AND the repo has a distillable surface (`.claude/rules/` or a justfile). Corroborate the mechanical half with the distill collector's `--summary` (Step 1): `RECIPE_CANDIDATE_COUNT` / `HOT_FILE_COUNT` / `PROCESS_SIGNAL` > 0 means recipes/hot-files/process are worth a pass even if no conceptual rule emerged |
+| Distill | A durable, generalizable learning emerged AND the repo has a distillable surface (`.claude/rules/` or a justfile). Corroborate the mechanical half with the distill collector's `--summary` (Step 1): `RECIPE_CANDIDATE_COUNT` / `HOT_FILE_COUNT` / `PROCESS_SIGNAL` > 0 means recipes/hot-files/process are worth a pass even if no conceptual rule emerged. ≥1 item the coverage-gap check sent it also qualifies it, with or without a distillable surface |
 | Workflow capture | `CAPTURE_CANDIDATE_COUNT` or `FRICTION_SIGNAL_COUNT` ≥ 1 in the workflow-capture summary, or the conversation shows a saved or plugin-bundled workflow costing the session (reruns, a resume, a schema rejection); and either a pattern candidate passes `session-workflow-capture`'s reusability questions or a friction finding has a cause in the conversation. Under `STATUS=SKIP`, or `STATUS=WARN` with `REASON=layout_unrecognized` (the harness moved the files the collector reads, so its zero counts mean nothing), judge from the conversation alone |
 | Feedback | A plugin/skill behaved notably well or badly — bug, enhancement, or positive worth filing |
 | Taskwarrior sync | `TASK_AVAILABLE=true`, `TASK_STORE_REACHABLE=true`, AND ≥1 **session-linked task**: one this session worked on, created, or made closeable (its `TASK_n_GHID` PR/issue merged or closed, or the conversation shows it done). Open tasks the session never touched — the project backlog, `RECENT_TASK_*` rows from other projects — never qualify the pass; see [Backlog is reported, never walked](#backlog-is-reported-never-walked) |
@@ -119,8 +130,8 @@ whether it runs now or waits for the one question in Step 4:
 
 | Lane | Items | Why |
 |---|---|---|
-| **Act** — run in Step 3, no question | Feedback issues; Workflow capture issues that passed their gates (a calling-repo draft past the scripted scan; a plugins-repo draft past the scan and the cold-read gate); taskwarrior annotate / modify / add on session-linked tasks; close a task **with evidence** (merged PR, closed issue, commit on the default branch); Wrap's taskwarrior writes; Distill `[UPDATE]` / `[NEW]` edits in the current repo; Blueprint tracker-sync drain | Undoable (`task undo`, `task <uuid> modify status:pending`, `git restore`), or — for feedback and gated workflow-capture issues — triaged and acted on separately, so filing one decides nothing |
-| **Ask** — confirmed once in Step 4 | Wrap's GitHub follow-up issues, journal writes and upstream candidates; Distill `[PROMOTE]` PRs and `[REDUNDANT]` removals; Workflow capture drafts whose cold-read gate failed or could not run; a task add whose project slug is in doubt; closing a task without evidence | Outward-facing, destructive, or a guess — not `git restore`-able |
+| **Act** — run in Step 3, no question | Feedback issues; Workflow capture issues that passed their gates (a calling-repo draft past the scripted scan; a plugins-repo draft past the scan and the cold-read gate); taskwarrior annotate / modify / add on session-linked tasks; close a task **with evidence** (merged PR, closed issue, commit on the default branch); Wrap's taskwarrior writes; Distill `[UPDATE]` / `[NEW]` edits in the current repo; Distill `[GAP]` records that `coverage-gap-register.sh` accepts without a question; Blueprint tracker-sync drain | Undoable (`task undo`, `task <uuid> modify status:pending`, `git restore`), or — for feedback, gated workflow-capture issues and `[GAP]` comments — triaged and acted on separately, so filing one decides nothing |
+| **Ask** — confirmed once in Step 4 | Wrap's GitHub follow-up issues, journal writes and upstream candidates; Distill `[PROMOTE]` PRs, `[REDUNDANT]` removals and `[GAP]` records returned as `DEFERRED:` (always so when the calling repo belongs to another owner); Workflow capture drafts whose cold-read gate failed or could not run; a task add whose project slug is in doubt; closing a task without evidence | Outward-facing, destructive, or a guess — not `git restore`-able |
 
 A task close without evidence is a guess, so it goes in the Ask lane or
 becomes an annotation.
@@ -139,6 +150,7 @@ For why all three are required and the safe default for a missing `enabled`
 key, see [REFERENCE.md](REFERENCE.md).
 
 If **nothing** qualifies, say so in one line and skip to Step 6 — no question.
+The two coverage-gap lines of Step 5 are printed all the same.
 
 #### Backlog is reported, never walked
 
@@ -180,7 +192,8 @@ taskwarrior sync), passing the Step 1 survey so it doesn't re-survey:
    drained". If `blueprint-plugin` isn't installed, note it and skip.
 4. `session-plugin:session-distill` with `--orchestrated` — applies
    `[UPDATE]` / `[NEW]` in the current repo and returns `[PROMOTE]` and
-   `[REDUNDANT]` proposals as `DEFERRED:` lines.
+   `[REDUNDANT]` proposals as `DEFERRED:` lines. Pass it the gaps from Step 1:
+   it posts the `[GAP]` records it may and returns the rest as `DEFERRED:`.
 5. `session-plugin:session-workflow-capture` with `--orchestrated` — after
    Distill, so a pattern Distill already proposed is not filed again. Files
    each draft that passed its gates (friction in plugin-shipped workflows in
@@ -223,6 +236,9 @@ Then run the approved items:
   `agent-patterns-plugin:cold-read-gate` → file; never blind. *Track for
   later* is a `+upstream` taskwarrior task.
 - **Distill `[PROMOTE]`** — the throwaway-clone PR hand-off in session-distill.
+- **Distill `[GAP]` deferrals** — print each record's text with the pending
+  items, then post a selected one from the paths its `DEFERRED:` line names:
+  `bash "${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh" --record <record> --session-id "${CLAUDE_SESSION_ID}" --deny-file <deny file> --approved`.
 - **Workflow capture deferrals** — file each selected draft from the path its
   `DEFERRED:` line names (`gh issue create -R <tracker> --body-file <path>`);
   its scripted scan already passed.
@@ -239,7 +255,11 @@ turn.
 
 One short block: what each pass wrote (tasks touched / closed with UUIDs,
 files edited, issues and PRs filed), which passes were skipped as not
-qualifying, the backlog line, and any `not queried` line.
+qualifying, the backlog line, and any `not queried` line. Always print the
+coverage-gap check's result, also when it found nothing:
+
+- `coverage gaps: N operations checked, R recorded, W waiting, D dropped (<reason each>)`
+- `covered but not loaded: <names>`, or `none`
 
 ### Step 6: Handoff prompt
 
@@ -261,6 +281,8 @@ unanswered), and next steps. The template and rules are in
 pattern, rule, or recipe" → **distill** (artifact in this repo). "A
 Workflow-tool script worth reusing, or a saved or bundled workflow that
 misbehaved" → **workflow capture** (issue in this repo or the plugins repo).
+"An operation done by hand that no skill covers" → **distill** (`[GAP]`, a
+comment on the coverage-gap register).
 When several apply, each runs — they write to different places.
 
 ## Auto-surfacing

@@ -376,6 +376,9 @@ make_session_end_skill() {
 
 SESSION_END_LANES_OK='| Taskwarrior sync | at least one session-linked task |
 
+**Coverage-gap check, every run.** An operation done by hand that no skill
+covers needs no existing plugin or skill to attach to.
+
 #### Backlog is reported, never walked
 
 ### Step 3: Run the Act lane now
@@ -396,7 +399,8 @@ If nothing qualifies, say so in one line and skip to Step 6.
 
 ### Step 5: Report
 
-One short block.
+One short block. Always print these two lines:
+`coverage gaps: N operations checked` and `covered but not loaded: <names>`.
 
 ### Step 6: Handoff prompt
 
@@ -514,6 +518,24 @@ run_check; out_hon="$OUT"; rc_hon="$RC"
 assert_eq "session-end: nothing-qualifies exit skipping handoff exits 1" "$rc_hon" "1"
 assert_contains "session-end: nothing-qualifies exit is named" \
   "$out_hon" "the nothing-qualifies exit must skip to Step 6"
+# --- Coverage-gap check: each part of the contract is pinned ----------------
+# A pass that does not qualify is skipped silently, so an operation no skill
+# covers was never looked for. The check runs before any pass qualifies, needs
+# no skill to attach to, and reports even when it found nothing.
+for gap_token in "Coverage-gap check, every run" "needs no existing plugin or skill" \
+  "coverage gaps:" "covered but not loaded:"; do
+  rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
+  make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/$gap_token/x}"
+  run_check
+  assert_eq "session-end: without '$gap_token' exits 1" "$RC" "1"
+  assert_contains "session-end: missing '$gap_token' is named" "$OUT" "must retain '$gap_token'"
+done
+# The report line named outside Step 5 is not a report.
+rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
+make_session_end_skill "$GATE3" "Print coverage gaps: somewhere.
+${SESSION_END_LANES_OK/coverage gaps:/x}"
+run_check
+assert_eq "session-end: 'coverage gaps:' outside Step 5 exits 1" "$RC" "1"
 rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
 make_session_end_skill "$GATE3"
 
@@ -931,6 +953,50 @@ make_named_skill() {
     printf '%s\n' "$3" > "$dir/REFERENCE.md"
   fi
 }
+
+# ---------------------------------------------------------------------------
+# session-distill: an uncovered operation goes on the coverage-gap register.
+#
+# THE SEMANTIC INVARIANT UNDER TEST: the skill keeps the [GAP] category, the
+# register script and the page that says what qualifies; that page keeps the two
+# gates (deny file, cold read) and never files an issue per finding.
+DISTILL_OK='Run distill-survey.sh. --process routes to .claude/skills/. Under
+--orchestrated return DEFERRED: lines. Promote through
+git clone --depth 1 --single-branch, see shared-checkout-branch-isolation and
+git-plugin:git-coworker-check. Record a [GAP] with coverage-gap-register.sh,
+per references/coverage-gaps.md.'
+GAPS_OK='Write the deny file, then run agent-patterns-plugin:cold-read-gate.'
+distill_dir="$root/plugins/$PLUGIN/skills/session-distill"
+make_distill_skill() { # body [coverage-gaps.md text; empty = no file]
+  make_named_skill session-distill "$1"
+  rm -rf "$distill_dir/references"
+  [ -n "${2:-}" ] || return 0
+  mkdir -p "$distill_dir/references"
+  printf '%s\n' "$2" > "$distill_dir/references/coverage-gaps.md"
+}
+make_distill_skill "$DISTILL_OK" "$GAPS_OK"
+run_check
+assert_eq "session-distill: compliant body exits 0" "$RC" "0"
+for gap_token in "[GAP]" "coverage-gap-register.sh" "references/coverage-gaps.md"; do
+  make_distill_skill "${DISTILL_OK/"$gap_token"/x}" "$GAPS_OK"
+  run_check
+  assert_eq "session-distill: without $gap_token exits 1" "$RC" "1"
+  assert_contains "session-distill: missing $gap_token is named" "$OUT" "must retain '$gap_token'"
+done
+for gap_token in "cold-read-gate" "deny file"; do
+  make_distill_skill "$DISTILL_OK" "${GAPS_OK/"$gap_token"/x}"
+  run_check
+  assert_eq "session-distill: coverage-gaps.md without $gap_token exits 1" "$RC" "1"
+  assert_contains "session-distill: coverage-gaps.md missing $gap_token is named" "$OUT" "coverage-gaps.md must retain '$gap_token'"
+done
+make_distill_skill "$DISTILL_OK" "$GAPS_OK Then run gh issue create."
+run_check
+assert_eq "session-distill: one issue per gap exits 1" "$RC" "1"
+assert_contains "session-distill: one issue per gap is named" "$OUT" "coverage-gaps.md must not run 'gh issue create'"
+make_distill_skill "$DISTILL_OK"
+run_check
+assert_eq "session-distill: no coverage-gaps.md exits 1" "$RC" "1"
+rm -rf "$distill_dir"
 
 # ---------------------------------------------------------------------------
 # session-workflow-capture: gated filing contract (new session-end pass).
