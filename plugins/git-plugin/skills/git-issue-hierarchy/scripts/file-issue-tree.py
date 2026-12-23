@@ -360,7 +360,9 @@ def read_map(tree: Tree) -> tuple[dict[str, dict], list[Finding]]:
 def mapped_problems(tree: Tree, entry: dict, saved: dict, issue: dict) -> list[Finding]:
     """Where the manifest, the map and GitHub disagree about one mapped issue."""
     slug, number, title = entry["slug"], saved["number"], one_line(issue["title"])
-    if issue["number"] != number:
+    # A transferred issue answers from its new repository, and can have the same number there.
+    home = str(issue.get("repository_url") or "").rpartition("/repos/")[2]
+    if issue["number"] != number or (home and home.casefold() != tree.repo.casefold()):
         message = f"{slug}: #{number} is no longer in {tree.repo}"
         return [("ERROR", "map_issue_moved", message)]
     findings: list[Finding] = []
@@ -387,6 +389,7 @@ def resolve_existing(
     open_issues = tree.open_issues()
     by_number = {row["number"]: row for row in open_issues}
     known: dict[str, str] = {}
+    slug_of: dict[int, str] = {}
     for entry in entries:
         slug = entry["slug"]
         if slug in mapped:
@@ -403,6 +406,10 @@ def resolve_existing(
                     findings.append(("ERROR", "no_match", message))
                 continue
             known[slug] = "reuse"
+        first = slug_of.setdefault(issue["number"], slug)
+        if first != slug:
+            message = f"{first} and {slug} are both #{issue['number']}"
+            findings.append(("ERROR", "duplicate_issue", message))
         tree.add(slug, issue)
 
     new = [entry for entry in entries if entry["slug"] not in known]

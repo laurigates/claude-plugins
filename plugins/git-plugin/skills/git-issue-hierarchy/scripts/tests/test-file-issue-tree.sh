@@ -75,7 +75,8 @@ if "POST" not in argv:
     elif len(parts) == 2:
         row = get(parts[1])
         if not row: die(404, "Not Found")
-        print(json.dumps(dict(row, number=row.get("moved", row["number"]))))
+        home = row.get("home", "acme/widget")
+        print(json.dumps(dict(row, number=row.get("moved", row["number"]), repository_url="https://api.github.com/repos/" + home)))
     else:
         ids = db["links"].get("/".join(parts[1:]), [])
         print(json.dumps([i for i in db["issues"] if i["id"] in ids]))
@@ -185,6 +186,13 @@ has "$out" "STATUS=ERROR" C
 has "$out" "REASON=create_failed: " C
 validate "$out" C
 eq "$(query "$dir/tree.issues.json" 'sorted(d["issues"])')" "['epic', 'schema']" "C: map after a failed create"
+cp "$GH_STORE" "$dir/store.partial"; cp "$dir/tree.issues.json" "$dir/map.partial"
+out="$(run --apply)"; rc=$?
+eq "$rc" 0 "C plain resume exit ($out)"
+has "$out" "STATUS=OK" "C plain resume"
+eq "$(query "$GH_STORE" '[i["title"] for i in d["issues"]]')" "['Storage rework', 'Add the schema', 'Add the API']" "C: plain resume duplicated an issue"
+cp "$dir/store.partial" "$GH_STORE"; cp "$dir/map.partial" "$dir/tree.issues.json"
+: >"$GH_WRITES"
 # Close one filed issue: the map, not the open-issue search, must resume it,
 # and only when asked to.
 edit "$GH_STORE" 'd["issues"][1]["state"] = "closed"'
@@ -206,7 +214,28 @@ eq "$rc" 1 "C: map of another repo"
 has "$out" "TYPE=map_repo_mismatch" C
 out="$(run --apply --repo acme/other --accept-map)"; rc=$?
 eq "$rc" 1 "C: --accept-map let a map of another repo through"
+has "$out" "SEVERITY=ERROR TYPE=map_repo_mismatch" "C accepted"
 pass "C: a map written for another repository is refused"
+
+fresh c1
+GH_FAIL_TITLE='Add the API' run --apply >/dev/null
+# Transferred, but with the same number in the other repository.
+edit "$GH_STORE" 'd["issues"][1].update(state="closed", home="acme/other")'
+: >"$GH_WRITES"
+out="$(run --apply --accept-map)"; rc=$?
+eq "$rc" 1 "C1 moved with the same number"
+has "$out" "TYPE=map_issue_moved" C1
+eq "$(cat "$GH_WRITES")" "" "C1: linked an issue of another repository"
+# A mapped issue renamed to the title of an entry that is not filed yet.
+fresh c1b
+GH_FAIL_TITLE='Add the API' run --apply >/dev/null
+edit "$GH_STORE" 'd["issues"][1]["title"] = "Add the API"'
+: >"$GH_WRITES"
+out="$(run --apply --accept-map)"; rc=$?
+eq "$rc" 1 "C1b two slugs on one issue"
+has "$out" "TYPE=duplicate_issue" C1b
+eq "$(cat "$GH_WRITES")" "" "C1b: linked an issue to itself"
+pass "C: a transferred issue and two slugs on one issue stop the run"
 
 fresh c2
 out="$(run --apply --map "$dir/nowhere/map.json")"; rc=$?
