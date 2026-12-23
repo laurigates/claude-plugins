@@ -2,11 +2,11 @@
 name: workflow-preflight
 description: Pre-work validation before implementation. Use when starting an issue or fix, or before fanning out agents, to check remote state, existing PRs, branch conflicts, gh auth, and merge gates.
 args: "[issue-number|branch-name]"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/preflight.sh *), Bash(git fetch *), Bash(git status *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git stash *), Bash(gh pr *), Bash(gh issue *), Bash(git diff *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/preflight.sh *), Bash(git fetch *), Bash(git status *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git stash *), Bash(gh pr *), Bash(gh issue *), Bash(git merge-tree *), Bash(git rev-list *), Read, Grep, Glob, TodoWrite
 argument-hint: optional issue number or branch name to check
 created: 2026-02-08
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /workflow:preflight
@@ -58,6 +58,9 @@ Read `EXISTING_PRS` (`#N:STATE:headRef` entries) and `RECOMMENDATION`:
 
 - **`RECOMMENDATION=already-addressed`** (a `:MERGED:` PR exists): report that
   the issue is already addressed and **stop** — do not duplicate the work.
+  When `ISSUE_STATE=OPEN`, read the PR first (`gh pr view <n>`): the lookup is a
+  text search, so the PR may only mention the number or fix part of the issue.
+  With `--branch`, a merged PR means the branch is spent: start a new one.
 - **`RECOMMENDATION=existing-pr`** (an `:OPEN:` PR exists): report the PR and
   **ask the user** whether to continue on that branch or start fresh
   (`AskUserQuestion`). Do not pick for them.
@@ -99,7 +102,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/preflight.sh" --recon [--need-secret NAME]...
 
 | Key | Act on it |
 |-----|-----------|
-| `GH_AUTH` | Not `ok`: ask the user to run `! gh auth login` before dispatch. Re-run `--recon --no-fetch` before the merge or release step, since a token can expire mid-run |
+| `GH_AUTH` | Not `ok`: ask the user to log in to `gh` again in their own terminal before dispatch. Re-run `--recon --no-fetch` before the merge or release step, since a token can expire mid-run |
 | `PERMISSION_MODE` / `PERMISSION_MODE_SOURCE` | `permissions.defaultMode` from the user, project and local settings files, and which file set it. `unset` means no file sets it. This is not the session's effective mode: `--permission-mode` and a mid-session toggle override it, managed settings are not read, and `auto`/`bypassPermissions` take effect only from the user file. Under auto mode the classifier can refuse merges it reads as unreviewed, so plan for the user to approve or perform merges |
 | `PERMISSION_GATES` | `deny:`/`ask:` rules matching merge/push/worktree/release. Each `ask:` prompts once per agent |
 | `PRETOOLUSE_HOOKS` | Hook scripts from settings files. Plugin-provided hooks are not listed |
@@ -139,3 +142,4 @@ lookups behind one structured-output call. See
 | `gh issue view --json` | Structured issue data |
 | `git merge-tree` | Dry-run merge conflict detection |
 | `git log A..B` | Commits in B but not A |
+| `git rev-list --left-right --count A...B` | Commits only in A, then only in B |

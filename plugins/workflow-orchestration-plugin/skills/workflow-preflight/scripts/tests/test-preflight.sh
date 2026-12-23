@@ -113,6 +113,7 @@ git -C "$r4" checkout -q feature
 out4="$(run "$r4")"
 grep -q "^CONFLICTS=detected$" <<<"$out4"                || fail "expected CONFLICTS=detected:\n$out4"
 grep -q "^CONFLICT_FILES=.*file.txt" <<<"$out4"          || fail "expected file.txt in CONFLICT_FILES:\n$out4"
+grep -q "^CONFLICT_FILES=file.txt$" <<<"$out4"           || fail "CONFLICT_FILES must hold paths only, no merge messages:\n$out4"
 grep -q "^RECOMMENDATION=resolve-conflicts$" <<<"$out4"  || fail "expected resolve-conflicts (precedence):\n$out4"
 grep -q "^STATUS=WARN$" <<<"$out4"                       || fail "expected STATUS=WARN on conflict:\n$out4"
 rm -rf "$r4"
@@ -288,6 +289,29 @@ grep -q "^STASH_COUNT=1$" <<<"$out13"                  || fail "expected STASH_C
 grep -q "^RECOMMENDATION=commit-or-stash$" <<<"$out13" || fail "expected commit-or-stash:\n$out13"
 rm -rf "$r13"
 pass "uncommitted + stash -> commit-or-stash"
+
+# Case 14: branch matches end at the issue number, and carry no marker for a
+# branch checked out in another worktree ("+ fix/42-x").
+r14="$(make_repo)"
+git -C "$r14" branch fix/421
+git -C "$r14" branch fix/42-x
+git -C "$r14" branch feat/42
+git -C "$r14" worktree add -q "$r14/wt" fix/42-x 2>/dev/null
+out14="$(issue_run "$r14" --issue 42)"
+grep -q "^BRANCH_MATCHES=feat/42,fix/42-x$" <<<"$out14" || fail "expected only issue 42's branches:\n$out14"
+rm -rf "$r14"
+pass "--issue matches whole issue numbers only"
+
+# Case 15: --branch looks up that branch's PRs. It used to be echoed and ignored.
+r15="$(make_repo)"
+git -C "$r15" branch feat/new
+out15="$(STUB_GH_PRS="#77:OPEN:feat/new" issue_run "$r15" --branch feat/new)"
+grep -q "^TARGET_BRANCH=feat/new$" <<<"$out15"            || fail "expected TARGET_BRANCH:\n$out15"
+grep -q "^EXISTING_PRS=#77:OPEN:feat/new$" <<<"$out15"    || fail "expected the branch's PR:\n$out15"
+grep -q "^BRANCH_MATCHES=feat/new$" <<<"$out15"           || fail "expected the branch itself:\n$out15"
+grep -q "^RECOMMENDATION=existing-pr$" <<<"$out15"        || fail "expected existing-pr:\n$out15"
+rm -rf "$r15"
+pass "--branch with open PR -> existing-pr"
 
 rm -rf "$stub_bin" "$fake_home" "$elsewhere"
 

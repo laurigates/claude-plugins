@@ -2,10 +2,10 @@
 name: workflow-interrupted-run-recovery
 description: "Recover a Workflow run killed mid-flight: salvage killed agents' worktrees, resume without duplicating PRs already opened. Use when a run reports agents_error after a session limit, kill, or crash."
 user-invocable: false
-allowed-tools: Bash(gh pr list *), Bash(gh issue list *), Bash(git fetch *), Bash(git branch -r *), Bash(git worktree list *), Bash(git worktree prune *), Bash(grep *), Read, Glob, Grep
+allowed-tools: Bash(gh pr list *), Bash(gh issue list *), Bash(git fetch *), Bash(git branch -r *), Bash(git worktree list *), Bash(git worktree prune *), Bash(find *), Bash(jq *), Read, Glob, Grep
 created: 2026-09-08
-modified: 2026-11-14
-reviewed: 2026-09-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Recovering an Interrupted Workflow Run
@@ -36,27 +36,23 @@ The run's summarized return value truncates. The journal has one line per agent
 with its full return:
 
 ```bash
-cd <transcriptDir>
-python3 -c "
-import json
-for l in open('journal.jsonl'):
-    d = json.loads(l)
-    print(d.get('type'), d.get('key', '')[:24])
-"
+J="$(find ~/.claude/projects -path '*/subagents/workflows/<run-id>/journal.jsonl')"
+jq -r '[.type, .agentId // .key] | @tsv' "$J"          # launched / started / result per agent
+jq -c 'select(.type == "result")' "$J"                # the full returns
 ```
 
-Then dump each `result` to a file and read them — a completed agent's return
-usually names the PR it opened and the contract later stages depend on. Do not
-assume a cached result is non-empty; check.
+An agent with `started` and no `result` was killed. Read every result: a
+completed agent's return usually names the PR it opened and the contract later
+stages depend on. Do not assume a cached result is non-empty; check.
 
 ## 2. Inventory the real-world side effects
 
 Everything below is state the workflow cannot roll back:
 
 ```bash
-gh pr list --state open --json number,title,headRefName,isDraft
-gh issue list --state open --limit 20 --json number,title
 git fetch origin && git branch -r --list 'origin/<your-prefix>/*'
+gh pr list --state all --head <branch> --json number,title,state,isDraft   # once per branch the run used; it may already be merged
+gh issue list --state all --limit 100 --json number,title,state,createdAt
 ```
 
 Anything already here must **not** be produced again.
@@ -81,8 +77,13 @@ corrections discovered after it died will be missing.
 
 `resumeFromRunId` replays the longest **unchanged prefix** of `agent()` calls.
 That is the trap: editing one prompt invalidates that call *and everything after
-it*, so agents that already opened PRs re-run and open them again. Sibling calls
-inside the same `parallel()` are not individually addressable either.
+it*, so agents that already opened PRs re-run and open them again. An unedited
+script is not safe either: a failed agent re-runs, and completed agents that
+started after it can re-run too. Sibling calls inside the same `parallel()` are
+not individually addressable.
+
+Resume also needs the run's own session: from a fresh one it reports nothing to
+resume, so reopen the old session with `claude --resume` first.
 
 Resume is right when the script is genuinely unchanged and no completed agent
 had an external side effect. Otherwise write a **new script containing only the
@@ -118,7 +119,7 @@ Git refuses to check out a branch that is live in another worktree, so a fresh
 `isolation: "worktree"` agent cannot take a branch a stale worktree still holds:
 
 ```
-fatal: 'feat/x' is already checked out at '.../worktrees/agent-...'
+fatal: 'feat/x' is already used by worktree at '.../worktrees/agent-...'
 ```
 
 Remove the stale worktrees first — after salvaging anything in them:
@@ -126,7 +127,7 @@ Remove the stale worktrees first — after salvaging anything in them:
 ```bash
 git worktree remove --force <repo>/.claude/worktrees/wf_<runid>-N
 git worktree prune
-git worktree list | grep -E '<your-branch-pattern>' || echo "branches free"
+git worktree list                                  # no line may still show your branches
 ```
 
 `--force` is correct **here** only because step 3 already salvaged the killed

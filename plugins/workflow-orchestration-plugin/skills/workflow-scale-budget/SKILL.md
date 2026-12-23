@@ -3,8 +3,8 @@ name: workflow-scale-budget
 description: Size a Workflow script's agent count before running it, or tally a finished run's agents and tokens. Use when authoring or proposing a Workflow fan-out, or asking what a run used.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh *), Bash(gh api rate_limit *), Read, Grep, Glob, TodoWrite
 created: 2026-09-29
-modified: 2026-11-14
-reviewed: 2026-09-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # A Workflow's Cost Is Its Agent Count
@@ -27,8 +27,10 @@ workflow again, at any scale.
 
 ## Execution
 
-1. **Count agents, not tokens.** Every fresh agent builds its own prompt cache
-   at 1.25x input price and a short-lived one never reads it back. 2026-09-15:
+1. **Count agents, not tokens.** Every fresh agent writes its own prompt cache
+   at 1.25x input price, and a short-lived one hardly reads it back. Agents with
+   the same model, effort, agent type, tools, schema and directory share only the
+   tools-and-system prefix, so keep those equal across a fan-out. 2026-09-15:
    55.2M cache *writes* cost $345 while 252.5M cache *reads* cost $126 —
    trimming prompts optimises the cheaper half.
 2. **Find the per-item multiplier.** One reviewer per changed file is fine.
@@ -43,10 +45,13 @@ workflow again, at any scale.
    gates — an eighth of the cost. Replace the reviewer half with one
    deterministic gate (pre-commit, a scripted link check, reading the diff)
    rather than N agents.
-4. **Design for re-driving, not resuming.** When the usage limit lands mid-run
-   the session id changes, and `resumeFromRunId` looks for the journal under the
-   *new* session directory and reports nothing to resume (observed 2026-09-16 on
-   two runs whose journals sat intact under the old id). Have agents write
+4. **Design for re-driving, not resuming.** At a usage limit, Claude Code 2.1.271
+   and later pauses a run and continues it after the reset, but only in an
+   interactive claude.ai-subscription session, for a limit that resets within 24
+   hours, and at most twice per run; otherwise the agents fail. `resumeFromRunId`
+   finds the journal only from the run's own session: a new session reports
+   nothing to resume (observed 2026-09-16 on two runs whose journals sat intact
+   under the old id), so reopen the old one with `claude --resume`. Have agents write
    output to disk as they go, keep each phase independently runnable, and record
    what completed so a replacement run can skip it. The 66 edits that survived
    that limit did so because they were already on disk.
@@ -67,8 +72,8 @@ workflow again, at any scale.
 8. **Agents share one GitHub REST rate limit.** Every agent and the
    orchestrating session draw on the same token's 5,000 REST calls an hour, so
    the limit is a cost of agent count beside tokens. 2026-11-10, a 26-agent
-   run exhausted it: for about 20 minutes `gh run list`, `gh run view --log`
-   and `gh api` returned HTTP 403, while `gh pr` and `gh issue` (GraphQL, a
+   run exhausted it: for about 20 minutes every REST call (workflow runs, logs, raw API
+   reads) returned HTTP 403, while PR and issue reads (GraphQL, a
    separate budget) kept working. The orchestrator could not read CI logs, or
    merge through a hook that does a REST lookup. One line in the next
    run's agent briefs, "use git for anything git can answer, read each issue
