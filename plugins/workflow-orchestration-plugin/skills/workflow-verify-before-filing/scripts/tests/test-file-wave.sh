@@ -59,6 +59,7 @@ if [ "${FORGE_FAIL:-0}" = "1" ]; then
 fi
 echo "note: creating issue"
 echo "https://github.com/acme/widget/issues/$RANDOM"
+[ -z "${FORGE_NOTICE:-}" ] || echo "$FORGE_NOTICE"
 STUB
 
 cat >"$fx/bin/glab" <<'STUB'
@@ -211,6 +212,17 @@ grep -q 'TYPE=create_failed .*ATTEMPTS=3' <<<"$out" || fail "F: failure row miss
 [ "$(grep -c ' -> FAILED' "$fx/f-manifest.txt")" -eq 2 ] \
     || fail "G: failures were not recorded in the manifest"
 pass "F: retries up to --max-attempts, records FAILED, continues the batch, exits 1"
+
+# --- F2. A notice after the URL is not a failure, so nothing is filed twice --
+out="$(FORGE_NOTICE="A new release is available: https://example.org/releases/9" \
+    run_wave "$fx/f2.log" "$fx/f2-manifest.txt" --max-attempts 3)"
+rc=$?
+[ "$rc" -eq 0 ] || fail "F2: a trailing notice made a successful create fail (rc $rc)"
+[ "$(grep -c '^gh issue create ' "$fx/f2.log")" -eq 2 ] \
+    || fail "F2: expected one create per draft, got $(grep -c '^gh issue create ' "$fx/f2.log")"
+[ "$(grep -cE ' -> https://github.com/acme/widget/issues/[0-9]+$' "$fx/f2-manifest.txt")" -eq 2 ] \
+    || fail "F2: manifest does not hold the issue URLs"
+pass "F2: a notice after the URL does not trigger a duplicate create"
 
 # --- H. Dry run creates nothing -------------------------------------------
 out="$(run_wave "$fx/h.log" "$fx/h-manifest.txt" --dry-run)"
