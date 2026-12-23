@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
 modified: 2026-09-05
-reviewed: 2026-04-25
+reviewed: 2026-12-23
 allowed-tools: Task, TodoWrite
 args: "[--coverage] [--parallel] [--report]"
 argument-hint: "[--coverage] [--parallel] [--report]"

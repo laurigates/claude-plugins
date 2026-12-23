@@ -12,6 +12,9 @@ Classification is by convention, first match wins:
                @pytest.mark.integration, a Testcontainers import, or a
                browser library import (Python playwright, selenium)
   unit         everything else that is a test file
+Rust follows Cargo's own layout: a file under tests/ links the crate from
+outside and counts as integration (unless e2e or contract matched first), and
+a source file with inline #[test] functions counts as unit.
 
 Output follows the repo's structured-output contract: KEY=VALUE lines between
 === TIER CENSUS === and === END TIER CENSUS ===. --json prints one object.
@@ -55,7 +58,9 @@ TEST_FILE = re.compile(
     r"(^test_.+\.py$|.+_test\.py$|.+\.(test|spec|cy)\.[cm]?[jt]sx?$|.+_test\.go$"
     r"|.+\.bats$|^test[-_].+\.sh$|.+_spec\.rb$|.+Test\.(java|kt)$)"
 )
-RUST_TESTS_DIR = re.compile(r"(^|/)tests/[^/]+\.rs$")
+RUST_TESTS_DIR = re.compile(r"(^|/)tests/(?:[^/]+/)*[^/]+\.rs$")
+RUST_SRC_DIR = re.compile(r"(^|/)src/")
+RUST_CASE = re.compile(r"#\[(?:\w+::)*(?:test|rstest|test_case)(?:\([^\]]*\))?\]")
 
 E2E_SEG = re.compile(r"(^|/)(e2e|end-to-end|end2end|acceptance|journeys)(/|$)", re.I)
 E2E_NAME = re.compile(r"\.e2e\.|[-_]e2e[-_.]", re.I)
@@ -79,10 +84,12 @@ INTEG_MARK = re.compile(
 CASE_PATTERNS = [
     re.compile(r"^\s*(async\s+)?def\s+test_\w*\s*\(", re.M),  # pytest
     re.compile(
-        r"^\s*(it|test)(\.(only|skip|each\([^)]*\)))?\s*\(", re.M
-    ),  # jest/vitest/mocha/playwright
+        r"^\s*(it|test)(\.(only|skip|fixme|fails|failing|concurrent|sequential))*"
+        r"(\s*\(|\.(each|for)\s*[(`])",
+        re.M,
+    ),  # jest/vitest/mocha/playwright; an each/for table counts once
     re.compile(r"^\s*func\s+Test\w*\s*\(", re.M),  # go
-    re.compile(r"#\[(tokio::)?test\]", re.M),  # rust
+    RUST_CASE,  # rust
     re.compile(r"^\s*@test\s+", re.M),  # bats
     re.compile(r"^\s*@Test\b", re.M),  # junit
 ]
@@ -95,7 +102,7 @@ def is_test_file(rel: str) -> bool:
     name = os.path.basename(rel)
     if TEST_FILE.match(name):
         return True
-    return bool(RUST_TESTS_DIR.search(rel))
+    return rel.endswith(".rs")  # kept only when it holds a #[test]
 
 
 def classify(rel: str, text: str) -> str:
@@ -104,6 +111,9 @@ def classify(rel: str, text: str) -> str:
     if CONTRACT_SEG.search(rel) or CONTRACT_IMPORT.search(text):
         return "contract"
     if INTEG_SEG.search(rel) or INTEG_NAME.search(rel) or INTEG_MARK.search(text):
+        return "integration"
+    # A tests/ module inside src/ is part of the crate: unit tests.
+    if RUST_TESTS_DIR.search(rel) and not RUST_SRC_DIR.search(rel):
         return "integration"
     return "unit"
 
@@ -159,12 +169,8 @@ def main(argv: list[str]) -> int:
                     text = fh.read()
             except OSError:
                 continue
-            # tests/common.rs and other shared helpers hold no #[test]
-            if (
-                rel.endswith(".rs")
-                and "#[test]" not in text
-                and "#[tokio::test]" not in text
-            ):
+            # plain sources and shared helpers (tests/common.rs) hold no #[test]
+            if rel.endswith(".rs") and not RUST_CASE.search(text):
                 continue
             tier = classify(rel, text)
             files[tier] += 1

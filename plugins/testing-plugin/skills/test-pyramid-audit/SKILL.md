@@ -1,7 +1,7 @@
 ---
 created: 2026-12-13
-modified: 2026-12-13
-reviewed: 2026-12-13
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: test-pyramid-audit
 description: "Test pyramid audit: tier shape (pyramid, ice-cream cone, hourglass), behaviour tested twice, what to push down. Use when auditing pyramid balance or an E2E-heavy suite."
 args: "[path] [--list-e2e]"
@@ -42,8 +42,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/tier_census.py . --list-e2e
 
 It prints `UNIT_*`, `INTEGRATION_*`, `CONTRACT_*`, `E2E_*` file and case counts,
 `SHAPE=pyramid|cone|hourglass|flat|none` and `STATUS=OK|WARN`. Classification
-is by convention (path segment, filename, imports); the docstring lists the
-rules. `--json` gives one object.
+is by convention (path segment, filename, imports; for Rust, `tests/` against
+inline `#[test]`); the docstring lists the rules. `--json` gives one object.
 
 ### Step 2: Calibrate
 

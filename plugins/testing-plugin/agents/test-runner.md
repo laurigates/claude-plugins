@@ -1,15 +1,15 @@
 ---
 name: test-runner
 model: opus
-color: "#4CAF50"
+color: green
 description: |
   Run tests and report results. Detects the project's test framework, executes tests with
   agentic-optimized flags, and returns a concise summary to the orchestrator.
-tools: Glob, Grep, Read, Bash(npm test *), Bash(npm run test *), Bash(npx vitest *), Bash(npx jest *), Bash(yarn test *), Bash(bun test *), Bash(bun run test *), Bash(pytest *), Bash(python -m pytest *), Bash(cargo test *), Bash(go test *), Bash(just *), TodoWrite
+tools: Glob, Grep, Read, Bash(npm test *), Bash(npm run test *), Bash(npm run test:unit *), Bash(npm run test:integration *), Bash(npm run test:e2e *), Bash(npx vitest *), Bash(npx jest *), Bash(npx playwright test *), Bash(yarn test *), Bash(bun test *), Bash(bun run test *), Bash(pytest *), Bash(python -m pytest *), Bash(python -m unittest *), Bash(cargo test *), Bash(go test *), Bash(just *), TodoWrite
 maxTurns: 12
 created: 2026-02-12
-modified: 2026-10-22
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Test Runner Agent
@@ -59,12 +59,13 @@ Check these files to determine the test framework:
 
 | File | Framework | Language |
 |------|-----------|----------|
-| `pyproject.toml` with `[tool.pytest]` | pytest | Python |
+| `pyproject.toml` with `[tool.pytest]` or `[tool.pytest.ini_options]`, `pytest.ini` | pytest | Python |
 | `pyproject.toml` or `tests/` directory | unittest | Python |
 | `package.json` with `vitest` dep | vitest | JS/TS |
 | `package.json` with `jest` dep | jest | JS/TS |
 | `vitest.config.*` | vitest | JS/TS |
 | `jest.config.*` | jest | JS/TS |
+| `playwright.config.*` | playwright (E2E tier) | JS/TS |
 | `Cargo.toml` | cargo test | Rust |
 | `go.mod` | go test | Go |
 | `justfile` with `test` recipe | just test | Any |
@@ -87,6 +88,7 @@ Use compact output flags to minimize context usage:
 | pytest | `pytest -x -q --tb=short` | Fail fast, quiet, short tracebacks |
 | vitest | `npx vitest run --reporter=dot --bail=1` | Dot output, stop on first failure |
 | jest | `npx jest --bail --silent` | Stop on failure, silent output |
+| playwright | `npx playwright test --reporter=line --max-failures=1` | One status line, stop on first failure |
 | bun (project script) | `bun run test` | Runs `package.json`'s `test` script — the project's own runner |
 | bun (native runner) | `bun test --bail=1` | Only when there is no `test` script; stop on first failure |
 | cargo test | `cargo test -- --format=terse` | Terse output |
