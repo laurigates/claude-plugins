@@ -20,6 +20,9 @@ mod skill-catalog-routing 'experiments/skill-catalog-routing'
 # Subagent compaction experiment (`just subagent-compaction::<recipe>`)
 mod subagent-compaction 'experiments/subagent-compaction'
 
+# git add && git commit lock experiment (`just git-chain-index-lock::<recipe>`)
+mod git-chain-index-lock 'experiments/git-chain-index-lock'
+
 # Show available recipes
 default:
     @just --list
