@@ -3,7 +3,7 @@ name: upstream-pr-contribution
 description: "Opening or updating a pull request against a repository you do not own. Use when opening or pushing to one: read CONTRIBUTING.md in full, run the branch preflight, meet the gates bots enforce."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh *), Bash(gh api *), Bash(base64 *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh pr create *), Bash(git diff *), Bash(git log *), Agent, Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-12-14
+modified: 2026-12-23
 reviewed: 2026-09-12
 ---
 
@@ -72,7 +72,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh" --base upstream/<bra
 | `EOL` | files whose diff shrinks under `--ignore-cr-at-eol` | Restore the original line endings |
 | `LAYER` / `NAMES` | platform `#ifdef`s, HAL calls, board or product names in shared directories | Move the code behind the platform layer; drop the name |
 | `COMMENTS` | added comments with "best-effort", "mirrors", "assumption", "TODO tune" | Rewrite to what the code does now; plans go in the PR text |
-| `CLAIMS` | `` `names` `` in the body that the diff never mentions | Check each claim against the diff; rewrite the body |
+| `CLAIMS` | `` `names` `` in the body that the diff never mentions (`NOT_IN_DIFF`, counted); the base branch and names from `.github/workflows/*` are listed as `CONTEXT_NAME` and not counted | Check each `NOT_IN_DIFF` claim against the diff; rewrite the body |
 | `OPEN_PRS` | more than `--max-open` (2) of your PRs already open in the repo | Wait for a reply, or combine |
 
 Every finding is a candidate. A hit in `COMMENTS` may be a true statement worth

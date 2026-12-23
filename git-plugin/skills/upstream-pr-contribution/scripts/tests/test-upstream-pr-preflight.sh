@@ -15,7 +15,9 @@
 #   LAYER       `#ifndef N32L40X` and a HAL_ call in Core/Drivers
 #   NAMES       "T90" (from a BSP directory name) in Core/Drivers
 #   COMMENTS    "best-effort", "Structurally mirrors", "TODO tune on hardware"
-#   CLAIMS      body names `I2CBB2::start()`, which the diff never touches
+#   CLAIMS      body names `I2CBB2::start()`, which the diff never touches;
+#               it also names the base branch and a CI job and image from
+#               .github/workflows, which go to CONTEXT_NAME, not NOT_IN_DIFF
 # OPEN_PRS needs the network and is run with --offline (reported SKIPPED).
 
 set -uo pipefail
@@ -28,8 +30,10 @@ fail=0
 ok() { pass=$((pass + 1)); echo "ok: $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL: $1"; }
 
-work="$(mktemp -d)"
+work="$(mktemp -d)" && [ -n "$work" ] && [ -d "$work" ] || { echo "FAIL: mktemp -d"; exit 1; }
 trap 'rm -rf "$work"' EXIT
+# A leaked GIT_DIR or GIT_WORK_TREE would point git at another repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 repo="$work/repo"
 mkdir -p "$repo"
 cd "$repo" || exit 1
@@ -41,6 +45,8 @@ git config core.autocrlf false
 mkdir -p Core/Drivers Core/BSP/Pinecil Core/BSP/T90 Core/BSP/MHP30
 printf 'int i2c(void) { return 0; }\r\nint x;\r\n' > Core/Drivers/I2CBB2.cpp
 printf 'void accel(void) {}\n' > Core/Drivers/Accel.cpp
+mkdir -p .github/workflows
+printf 'jobs:\n  build_multi-lang:\n    container: alpine:3.21\n' > .github/workflows/push.yml
 printf 'Send pull requests against `develop`.\n\n## Issue First Policy\nAll PRs must reference an existing issue.\n' > CONTRIBUTING.md
 g add -A && g commit -qm base
 base_sha="$(git rev-parse HEAD)"
@@ -74,9 +80,11 @@ cp "$SCRIPT_DIR/../../fixtures/ironos.ini" "$work/preflight.ini"
 
 cat > "$work/body-bad.md" <<'EOF'
 Adds a QMA6100P driver and a clock-stretch wait in `I2CBB2::start()`.
+Measured on `main` with `build_multi-lang` in `alpine:3.21`.
 EOF
 cat > "$work/body-clean.md" <<'EOF'
 Adds a QMA6100P driver (`qma6100p_orientation`). Fixes #12
+Built against `develop` in `alpine:3.21`.
 EOF
 
 run() { # run BRANCH BASE BODY
@@ -125,6 +133,17 @@ section COMMENTS "$clean" | grep -q '^HITS=0$' && ok "COMMENTS clean" || ko "COM
 
 section CLAIMS "$bad" | grep -q 'NOT_IN_DIFF=I2CBB2::start()' && ok "CLAIMS flags I2CBB2::start()" || ko "CLAIMS flags I2CBB2::start()"
 section CLAIMS "$clean" | grep -q '^MISSING=0$' && ok "CLAIMS clean" || ko "CLAIMS clean"
+# Context names (#4058): the base branch and names from .github/workflows are
+# reported apart and do not count; a genuine missing name still does.
+claims_bad="$(section CLAIMS "$bad")"
+claims_clean="$(section CLAIMS "$clean")"
+grep -q 'CONTEXT_NAME=main SOURCE=base' <<<"$claims_bad" && ok "CLAIMS base branch is context" || ko "CLAIMS base branch is context"
+grep -q 'CONTEXT_NAME=build_multi-lang SOURCE=workflow' <<<"$claims_bad" && ok "CLAIMS workflow job is context" || ko "CLAIMS workflow job is context"
+grep -q 'CONTEXT_NAME=alpine:3.21 SOURCE=workflow' <<<"$claims_bad" && ok "CLAIMS workflow image is context" || ko "CLAIMS workflow image is context"
+grep -qE 'NOT_IN_DIFF=(main|build_multi-lang|alpine:3.21)$' <<<"$claims_bad" && ko "CLAIMS context not in NOT_IN_DIFF" || ok "CLAIMS context not in NOT_IN_DIFF"
+grep -q '^MISSING=1$' <<<"$claims_bad" && ok "CLAIMS counts only the genuine miss" || ko "CLAIMS counts only the genuine miss"
+grep -q '^CONTEXT=3$' <<<"$claims_bad" && ok "CLAIMS context count" || ko "CLAIMS context count"
+grep -q 'CONTEXT_NAME=develop SOURCE=base' <<<"$claims_clean" && ok "CLAIMS clean base branch is context" || ko "CLAIMS clean base branch is context"
 
 section OPEN_PRS "$bad" | grep -q '^RESULT=SKIPPED$' && ok "OPEN_PRS skipped offline" || ko "OPEN_PRS skipped offline"
 

@@ -16,7 +16,10 @@
 #   LAYER       added lines in shared directories matching platform patterns
 #   NAMES       added lines in shared directories naming products or boards
 #   COMMENTS    added comment lines carrying speculative or meta phrasing
-#   CLAIMS      `backticked` names in the PR body that the diff never mentions
+#   CLAIMS      `backticked` names in the PR body that the diff never mentions;
+#               names that are the base branch or occur in the branch's
+#               .github/workflows/*.yml|yaml are listed as CONTEXT_NAME and
+#               do not count
 #   OPEN_PRS    (online) your open PRs in the repo, and how many have no reply
 #
 # Config (--config, optional): an INI-style file, one value per line.
@@ -246,19 +249,31 @@ if [ -z "$BODY" ]; then
     echo "RESULT=SKIPPED"
 else
     diff_text="$(git diff --no-color "$RANGE")"
+    base_name="${BASE##*/}"
     nmiss=0
+    nctx=0
     while read -r tok; do
         [ -n "$tok" ] || continue
         # Strip call parens and a trailing line number: `foo()` -> foo, `a.c:12` -> a.c.
         core="${tok%%(*}"
         [[ "$core" =~ ^(.*):[0-9]+$ ]] && core="${BASH_REMATCH[1]}"
         [ "${#core}" -ge 3 ] || continue
-        if ! grep -qF -- "$core" <<<"$diff_text"; then
+        grep -qF -- "$core" <<<"$diff_text" && continue
+        # Context, not a claim: the base branch, or a name the CI config uses
+        # (job, image, tool). Read from HEAD, the branch as submitted.
+        if [ "$core" = "$base_name" ]; then
+            nctx=$((nctx + 1))
+            echo "  - CONTEXT_NAME=$tok SOURCE=base"
+        elif git grep -qF -- "$core" HEAD -- ':(top).github/workflows/*.yml' ':(top).github/workflows/*.yaml' 2>/dev/null; then
+            nctx=$((nctx + 1))
+            echo "  - CONTEXT_NAME=$tok SOURCE=workflow"
+        else
             nmiss=$((nmiss + 1))
             echo "  - NOT_IN_DIFF=$tok"
         fi
     done < <(grep -v '^```' "$BODY" | grep -oE '`[^` ]{1,80}`' | tr -d '`' | sort -u)
     echo "MISSING=$nmiss"
+    echo "CONTEXT=$nctx"
     [ "$nmiss" -eq 0 ] || warn "$nmiss name(s) in the body do not appear in the diff; check each claim"
 fi
 echo "=== END CLAIMS ==="
