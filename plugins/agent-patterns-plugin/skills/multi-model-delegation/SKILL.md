@@ -1,8 +1,8 @@
 ---
 name: multi-model-delegation
-description: Multi-model design consults via PAL (kimi, glm, gemini, gpt). Use when asking other models to brainstorm a design or reconciling their split answers.
+description: Ask external models via PAL (gemini, gpt, kimi, glm). Use when told to have PAL or a named model review the PRs or a diff, brainstorm a design, or reconcile their split answers.
 user-invocable: false
-allowed-tools: Read, Glob, Grep, TodoWrite, mcp__pal__listmodels, mcp__pal__version, mcp__pal__chat, mcp__pal__consensus, mcp__pal__thinkdeep
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/export-pr-bundle.sh *), Bash(claude mcp list), Bash(claude mcp get *), Read, Glob, Grep, TodoWrite, mcp__pal__listmodels, mcp__pal__version, mcp__pal__chat, mcp__pal__consensus, mcp__pal__thinkdeep
 model: opus
 created: 2026-07-17
 modified: 2026-12-23
@@ -64,6 +64,7 @@ If a lookup under the correct prefix still finds nothing, see
 |---|---|
 | Brainstorming an open design decision with foreign models (PAL `chat`/`consensus`) | Fanning out **Claude subagents** that do work → `parallel-agent-dispatch`, `agent-teams` |
 | Reconciling two models' conflicting design proposals | Red-teaming a *finished* artifact → `adversarial-review` |
+| "Have <model> review the PR" → [Reviewing a PR with One External Model](#reviewing-a-pr-with-one-external-model) | Reviewing PRs with no external model named → `git-plugin:git-pr-sweep` for a repo's queue, `code-quality-plugin:code-review` for one |
 | Deciding whether a multi-model consult is worth the tokens | A lookup answers the question → PAL `apilookup`, official docs |
 
 ## The Protocol
@@ -157,7 +158,7 @@ When Step 5 refutes a claim, ask why the test suite could not answer it, then ad
 |---|---|---|
 | Kimi models fix the temperature and 400 when one is sent (OpenCode Go) | Opaque `Error from provider (Console Go): Upstream request failed` — names neither parameter nor constraint, so it reads as flakiness or "prompt too long" | PAL 10.4.1+ drops the parameter for models its registry marks as fixed. On an older PAL, or calling the gateway directly, omit `temperature` for kimi; prompt length, attachments and `thinking_mode` are innocent. [pal#67](https://github.com/laurigates/palaver-mcp-server/issues/67) |
 | `absolute_file_paths` has a per-model token budget: 18% of the context window below 300K, 32% from 300K up (30% and 40% of the content share) | The attachment set is rejected for exceeding the budget: a 262K-context model takes about 47K tokens, a 1M one about 320K. PAL before 10.4.2 refused earlier (28K on the same 262K model) | Size attachments to the **smallest** target model's budget. Because the identical-briefs invariant is load-bearing, one model's ceiling trims the set for *all* of them — build a curated excerpt bundle instead |
-| `working_directory_absolute_path` must live inside `PAL_WORKSPACE_ROOT` | A scratchpad path outside the repo is rejected: `must reside within the PAL workspace root` | Work in `<repo>/tmp/<consult>/`, never a system temp dir. Diffs and files from another repository (PRs under review elsewhere) are exported there first, e.g. `gh pr diff <n> -R <owner>/<repo> > <repo>/tmp/<consult>/pr-<n>.diff` |
+| `working_directory_absolute_path` must live inside `PAL_WORKSPACE_ROOT` | A scratchpad path outside the repo is rejected: `must reside within the PAL workspace root` | Work in `<repo>/tmp/<consult>/`, never a system temp dir. Diffs and files from another repository (PRs under review elsewhere) are exported there first: [Reviewing a PR with One External Model](#reviewing-a-pr-with-one-external-model) has the script for a PR |
 | External models are third-party services | Sending a **private** repo's diff or files is denied by auto mode as data exfiltration; a public repo's content goes through | Consult external models only on content that is already public; review private code with a Claude agent instead |
 | `model_used` is **untrustworthy under concurrency** before PAL 10.4.4 | Three *concurrent* `chat` calls returned `model_used` values rotated across each other while `provider_used` stayed request-consistent | Check `mcp__pal__version`; on an older server verify independence via `provider_used`. On any version pick models on **different providers** — a silently same-model pair breaks the disagreement-is-the-payload logic. [pal#68](https://github.com/laurigates/palaver-mcp-server/issues/68) |
 | Registry models get retired upstream mid-consult | A `listmodels`-listed id 404s ("no longer available") | Pick a same-provider fallback *before* dispatching, and re-send the **identical** brief — a reworded one breaks the invariant |
@@ -165,7 +166,7 @@ When Step 5 refutes a claim, ask why the test suite could not answer it, then ad
 | OpenCode Go enforces a **5-hour usage window** and a **monthly** one | `429 GoUsageLimitError: Go usage limit exceeded`, with `limitName: '5 hour'` (retried 4× then failed; hit after ~10 high-thinking review calls, one alone used ~123K tokens) or `limitName: 'monthly'` (every model, every call, until the monthly reset) | Budget the fan-out before dispatching. Either limit applies to the whole workspace, so every OpenCode Go model and every session sharing the key is out until it resets: finish the round on another provider or stop |
 | `listmodels` shows a provider ✅ whenever its key is non-empty, including an **unexpanded `${VAR}` placeholder** from `.mcp.json` | OpenAI listed "Configured and available", then every `chat` failed with `401 Incorrect API key provided: ${OPENAI*****KEY}`. This happens in a session started without the variable, such as a launchd-started Desktop task | Prove a provider works with a one-line `chat` (`Reply with OK`) before routing work to it. Never pick a model just because `listmodels` lists it |
 | PAL reads provider keys from the **inherited Claude Code environment**, not only from the `.mcp.json` `env` block | OpenCode Go was ✅ in an interactive session while `.mcp.json` named no `OPENCODE_API_KEY`, and ❌ in a session started without it | Whether a provider is available depends on the session's environment as well as the config, so test in the environment that will run the work (scheduled task, cloud session) |
-| Models end a review by asking you to run web searches or send more files | A response of findings plus "please search for X and reply with the continuation_id"; one `kimi-k2.7-code` reply held no findings at all, only requests | Add "Do not ask for searches or more files; state uncertainty inline" to the brief. Verify the facts they asked about yourself (`gh api`, the pinned action source) rather than relaying them |
+| Models end a review by asking you to run web searches or send more files | A response of findings plus "please search for X and reply with the continuation_id"; one `kimi-k2.7-code` reply held no findings at all, only requests | Add "Do not ask for searches or more files; state uncertainty inline" to the brief. Verify the facts they asked about yourself (the GitHub API, the pinned action source) rather than relaying them |
 
 When PAL's MCP server is not connected, the same models are reachable directly
 over the OpenCode Go gateway — see [REFERENCE.md](REFERENCE.md) for that route's
@@ -174,6 +175,38 @@ three failure modes.
 Scripting the `opencode run` CLI unattended has its own traps (permission
 prompts nobody answers, a shared SQLite lock, a free tier gated to OpenCode's own
 agent): [references/opencode-cli.md](references/opencode-cli.md).
+
+## Reviewing a PR with One External Model
+
+One model gives no disagreement to read, so its findings are leads to check. For
+each PR:
+
+1. **Visibility.** The code goes to a third party, so it must be public. The
+   script in step 3 refuses any other repository. Add `--allow-private` only when
+   the user has said this code may go to this model, for example one that runs
+   locally.
+2. **Probe** the named model ([Step 1](#step-1-resolve-model-ids-then-probe-each-provider)).
+   If it does not answer, tell the user and let them pick another; do not
+   substitute one silently.
+3. **Bundle.** Export the diff and the changed files at the PR head into the
+   workspace:
+
+   ```bash
+   bash "${CLAUDE_SKILL_DIR}/scripts/export-pr-bundle.sh" --repo <owner>/<repo> --pr <n>
+   ```
+
+   Compare `EST_TOKENS` with the model's attachment budget. Over it, attach
+   `pr.diff` alone, or `pr.diff` with a [curated excerpt](#the-curated-excerpt-bundle).
+   Files under `ISSUES:` were not exported; say so in the report.
+4. **Ask a neutral question** with `mcp__pal__chat`, the exported files in
+   `absolute_file_paths` and `BUNDLE_DIR` as the working directory: "Review this
+   diff for defects. Give file, line, failure scenario and severity for each. Do
+   not ask for searches or more files; state uncertainty inline." Leave out your
+   own opinion of the PR.
+5. **Reproduce each finding** against the code at `HEAD_SHA`, with a failing test
+   where one is possible. Report the ones that did not hold and why.
+6. **Fix** confirmed findings on the PR's branch, each with a regression test,
+   when the user asked for fixes. Otherwise report them.
 
 ## The Curated Excerpt Bundle
 

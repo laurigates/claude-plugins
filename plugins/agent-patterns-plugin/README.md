@@ -165,6 +165,7 @@ Protocol for consulting *other* models (kimi, glm, gemini, gpt via the PAL MCP g
 **When to use:**
 - Brainstorming an open design decision with foreign models (PAL `chat`/`consensus`)
 - Reconciling two models' conflicting design proposals
+- Having one named external model review a PR: `scripts/export-pr-bundle.sh` writes the diff and head files for it, public repositories only by default
 - Deciding whether a multi-model consult is worth the tokens
 
 **Features:**
