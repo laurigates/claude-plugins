@@ -6,7 +6,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(chmod *), TodoW
 argument-hint: "--remote-only to only run in web sessions, --no-verify to skip test verification"
 disable-model-invocation: true
 created: 2026-02-07
-modified: 2026-06-18
+modified: 2026-12-22
 compatibility: claude-code
 reviewed: 2026-03-30
 ---
@@ -75,7 +75,7 @@ Identify all languages and tooling from the values in [Context](#context).
 
 | Config File | Linter | Command |
 |---|---|---|
-| `biome.json` / `biome.jsonc` | Biome | `npx biome check .` |
+| `biome.json` / `biome.jsonc` | Biome | `npx @biomejs/biome check .` |
 | `.eslintrc*` / `eslint.config.*` | ESLint | `npx eslint .` |
 | `[tool.ruff]` in pyproject.toml | Ruff | `ruff check .` |
 | `Cargo.toml` | Clippy | `cargo clippy` |

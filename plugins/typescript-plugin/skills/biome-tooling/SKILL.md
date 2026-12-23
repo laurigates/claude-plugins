@@ -11,8 +11,10 @@ allowed-tools: Glob, Grep, Read, Bash(bunx biome *), Bash(bun remove *), Bash(bi
 # Biome Tooling
 
 Biome formats, lints and sorts imports with one binary and one config. It
-handles JS, TS, JSX, JSON, CSS, GraphQL, HTML, Markdown and YAML. Checked
-against Biome 2.6.
+handles JS, TS, JSX, JSON, CSS, GraphQL, Markdown and YAML. HTML formatting and
+full Vue, Svelte and Astro support are off by default and experimental
+([REFERENCE.md](REFERENCE.md#html-vue-svelte-and-astro)). Checked against Biome
+2.6.
 
 **A Biome 1.x config fails on 2.x.** `files.ignore`, `overrides[].include`,
 top-level `organizeImports` and the `noConsoleLog` rule no longer exist, and an
@@ -35,8 +37,13 @@ bun add --dev --exact @biomejs/biome
 bunx biome init                 # writes biome.json for the installed version
 ```
 
-Pin the exact version: a minor release can change formatting and which rules
-are recommended.
+Pin the exact version: even a patch release can change formatting or lint
+results. To upgrade, install `@biomejs/biome@latest` the same way, then run
+`bunx biome migrate --write` and read its output for manual steps.
+
+`bunx biome` (or the npx form) needs the package installed in the project. Without
+it, the runner fetches `biome` from npm, an unrelated environment-variable tool. For a
+one-off run use `bunx @biomejs/biome@<version> check`.
 
 ## Essential Commands
 
@@ -82,7 +89,13 @@ bunx biome explain noUnusedVariables     # one rule's docs, category and severit
 
 - The local `$schema` path always matches the installed version.
 - `includes` starts with `**`; each `!` entry removes files. With only `!`
-  entries nothing is included.
+  entries nothing is included. The last match wins, so a `**` after a `!` entry
+  brings the files back. Write folders without a trailing slash: `!gen/` excludes
+  nothing inside `gen`.
+- `!` files are still indexed for project and type-aware rules. `!!**/dist` keeps
+  Biome from reading them at all; use it for large build output.
+- Biome also reads `biome.jsonc`, `.biome.json` and `.biome.jsonc`. Look for all
+  four before creating a config.
 - `useIgnoreFile` applies `.gitignore`, so build output listed there needs no
   second entry.
 - Import sorting is an assist action and is on by default. To turn it off:
@@ -93,7 +106,12 @@ bunx biome explain noUnusedVariables     # one rule's docs, category and severit
 
 Many recommended rules, `noUnusedVariables` and `noExplicitAny` among them,
 report at `warn`. `check`, `lint` and `ci` exit 0 when only warnings remain. To
-block on them, raise the rule to `"error"` or pass `--error-on-warnings`.
+block on them, raise the rule to `"error"` or pass `--error-on-warnings`. Rules
+at `info`, `useFlatMap` for example, never fail the run, even with that flag.
+
+`--write` applies safe fixes only. The fixes for `noUnusedImports` and
+`noUnusedVariables` are unsafe, so unused imports stay until `--unsafe`, or until
+the rule sets `"fix": "safe"` beside its `level`.
 
 ## Rule Groups
 
@@ -108,8 +126,29 @@ block on them, raise the rule to `"error"` or pass `--error-on-warnings`.
 | `security` | Vulnerabilities | `noDangerouslySetInnerHtml` |
 
 `noForEach`, `noConsole` and `noVar` are not in the recommended preset; name
-them to enable them. React rules belong to a domain that Biome turns on when it
-finds the dependency in `package.json`.
+them to enable them. `nursery` rules are always opt-in and can change in any
+release.
+
+Framework rules (React, Next, Vue, Vitest, Playwright and others) belong to
+domains. Biome turns on a domain's recommended rules when it finds the dependency
+in `package.json`; `linter.domains` sets one to `"recommended"`, `"all"` or
+`"none"`. The `project` and `types` domains scan the whole project and are never
+turned on by a dependency. `noFloatingPromises` is still in `nursery`, so
+`"types": "recommended"` does not enable it; name it under `rules.nursery`.
+
+## Suppressions
+
+```ts
+// biome-ignore lint/suspicious/noExplicitAny: third-party callback type
+```
+
+The reason after the colon is required. `biome-ignore-all` at the top of a file
+covers the file; `biome-ignore-start` and `biome-ignore-end` cover a range. To
+adopt a rule in existing code, suppress what is there and fix it over time:
+
+```bash
+bunx biome lint --suppress --reason="TODO: fix after adopting Biome" src/
+```
 
 ## Scope a Run to Changed Files
 
@@ -118,7 +157,7 @@ Both scopes need the `vcs` block from [Configuration](#configuration-biomejson).
 | Scope | Command | Notes |
 |-------|---------|-------|
 | Staged files only (pre-commit) | `bunx biome check --staged --reporter=concise` | Not available on `biome ci` |
-| Committed changes vs a base | `bunx biome check --changed --since=main --reporter=concise` | `--since` overrides `vcs.defaultBranch`; without it, set `defaultBranch` |
+| Committed changes vs a base | `bunx biome check --changed --since=main --reporter=concise` | `--since` overrides `vcs.defaultBranch`; without it, set `defaultBranch`. In CI, check out with `fetch-depth: 0` |
 
 `--changed` compares committed changes only (staged and unstaged edits are
 excluded), and it does not follow imports: a changed exported type can break a
@@ -134,16 +173,17 @@ exports change.
 | Errors only | `bunx biome check --diagnostic-level=error --reporter=concise src/` |
 | Limited output | `bunx biome check --max-diagnostics=10 src/` |
 | One rule | `bunx biome lint --only=suspicious/noExplicitAny src/` |
-| GitHub annotations | `bunx biome ci --reporter=github src/` |
+| GitHub annotations | `bunx biome ci src/` (automatic on GitHub Actions) |
 | JSON output | `bunx biome check --reporter=json src/` |
 | No matching files is fine | `bunx biome check --no-errors-on-unmatched src/` |
 | Which config and version ran | `bunx biome rage` |
 
-Production config, overrides, editors, hooks, CI and troubleshooting:
+Production config, monorepos, overrides, editors, hooks, CI and troubleshooting:
 [REFERENCE.md](REFERENCE.md).
 
 ## References
 
 - Configuration: https://biomejs.dev/reference/configuration/
 - Rules: https://biomejs.dev/linter/
-- Upgrade guide: https://biomejs.dev/guides/upgrade-to-biome-v2/
+- Suppressions: https://biomejs.dev/guides/suppressions/
+- Upgrade: https://biomejs.dev/installation/upgrade-biome/

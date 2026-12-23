@@ -76,7 +76,7 @@ a scratch file (this is the **execution evidence** the verifier grades against):
 
 | Stack | Suite | Typecheck | Lint |
 |---|---|---|---|
-| Node/TS | `npm test` (or `npx vitest run`) | `npx tsc --noEmit` | `npx biome check` |
+| Node/TS | `npm test` (or `npx vitest run`) | `npx tsc --noEmit` | `npx @biomejs/biome check` |
 | Python | `uv run pytest -q` | `uv run ty check` | `uv run ruff check` |
 | Rust | `cargo test` | `cargo check` | `cargo clippy` |
 | Go | `go test ./...` | `go vet ./...` | — |

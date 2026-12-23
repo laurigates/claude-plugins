@@ -30,7 +30,7 @@ Migrate from [ESLint](https://eslint.org/) (and optionally [Prettier](https://pr
 
 - ESLint configs: !`find . -maxdepth 2 \( -name '.eslintrc' -o -name '.eslintrc.js' -o -name '.eslintrc.cjs' -o -name '.eslintrc.json' -o -name '.eslintrc.yaml' -o -name '.eslintrc.yml' -o -name 'eslint.config.js' -o -name 'eslint.config.mjs' -o -name 'eslint.config.ts' \)`
 - Prettier configs: !`find . -maxdepth 2 \( -name '.prettierrc' -o -name '.prettierrc.js' -o -name '.prettierrc.json' -o -name 'prettier.config.js' \)`
-- Biome config: !`find . -maxdepth 2 \( -name 'biome.json' -o -name 'biome.jsonc' \)`
+- Biome config: !`find . -maxdepth 2 \( -name 'biome.json' -o -name 'biome.jsonc' -o -name '.biome.json' -o -name '.biome.jsonc' \)`
 - package.json: !`find . -maxdepth 1 -name 'package.json'`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
 
@@ -72,7 +72,7 @@ The migration output names the unsupported rules. As orientation per plugin:
 
 | ESLint plugin | Biome equivalent |
 |---------------|-----------------|
-| `@typescript-eslint` | Most syntactic rules. For type-aware ones (`no-floating-promises`, …) check the output: several exist only in `nursery` |
+| `@typescript-eslint` | Most syntactic rules. Type-aware ones (`no-floating-promises`, …) are mostly in `nursery` and migrate only with `--include-nursery` |
 | `eslint-plugin-import` | `correctness/noUndeclaredDependencies`, `correctness/noUnusedImports`, `suspicious/noImportCycles`; ordering is the `organizeImports` assist |
 | `eslint-plugin-unicorn` | Biome has partial coverage via `style/` rules |
 | `eslint-plugin-jsx-a11y` | The `a11y/` group |
@@ -90,14 +90,20 @@ npm install --save-dev --save-exact @biomejs/biome
 npx @biomejs/biome init
 npx @biomejs/biome migrate eslint --write     # add --include-inspired for close matches
 npx @biomejs/biome migrate prettier --write
+npx @biomejs/biome migrate stylelint --write  # only with a Stylelint config; JSON or JS, not YAML
 ```
+
+The output lists the rules that need `--include-inspired` or `--include-nursery`, and the ones with no counterpart. Nursery rules can change in any release, so add them only when the project depends on them.
 
 Read the result before going on:
 
-- Ignore patterns must be negated in `includes` (`"!**/dist"`). Biome 2.6.11 wrote an `ignorePatterns` entry as a plain `"**/dist"`, which ignores nothing.
+- Ignore patterns must be negated in `includes` (`"!**/dist"`). Biome 2.6.11 wrote an `ignorePatterns` entry from `.eslintrc.json` as a plain `"**/dist"`, which ignores nothing.
+- `includes` must have one `"**"`, first. A second one, written when two sources are merged (`.eslintignore` or Stylelint on top of the ESLint config), re-includes every file that an earlier `!` entry removed: `["**", "!gen/**", "**", "!dist/**"]` lints `gen/`. Delete it.
+- A folder pattern has no trailing slash: `"!gen/"` excludes nothing inside `gen`.
+- `vcs.enabled` and `vcs.useIgnoreFile` must be `true` to keep skipping `.gitignore`d files, as Prettier did.
 - `"preset": "none"` means only the migrated rules run. Set `"recommended"` to also get Biome's defaults.
 
-If the ESLint config cannot be loaded, start from this and carry the rules over by hand:
+If loading fails on a cyclic reference, comment out the plugins and shared configs, migrate, and restore them one at a time to find the one responsible. If the ESLint config cannot be loaded at all, start from this and carry the rules over by hand:
 
 ```json
 {
@@ -157,12 +163,17 @@ In that case adjust these defaults to match the Prettier config found in Step 1:
 Remove any ESLint/Prettier pre-commit hooks. Add Biome:
 
 ```yaml
-- repo: https://github.com/biomejs/pre-commit
-  rev: v2.6.11
+- repo: local
   hooks:
     - id: biome-check
-      additional_dependencies: ["@biomejs/biome@2.6.11"]  # same version as package.json
+      name: biome check
+      entry: npx --no-install @biomejs/biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+      language: system
+      types: [text]
+      files: "\\.(jsx?|tsx?|[cm][jt]s|jsonc?|css)$"
 ```
+
+It runs the version pinned in `package.json`, so there is no second pin to bump.
 
 ### Step 6: Delete old config files
 
@@ -170,7 +181,7 @@ Remove ESLint and Prettier config files (unless keeping ESLint for unsupported p
 - `.eslintrc*` → delete (if full migration)
 - `eslint.config.*` → delete (if full migration)
 - `.prettierrc*` → delete
-- `.eslintignore` → add its patterns to `files.includes` in `biome.json` as `"!…"` entries
+- `.eslintignore`, `.prettierignore` → delete; `migrate` moved their patterns to `linter.includes` and `formatter.includes`. For a hand-written config, add them to `files.includes` as `"!…"` entries
 
 ### Step 7: Verify migration
 
@@ -182,7 +193,7 @@ npx @biomejs/biome check .
 bunx @biomejs/biome check .
 ```
 
-Address any errors that weren't caught by ESLint (Biome may surface additional issues). Errors on first run are expected — fix them, or turn the rule off in `biome.json`. Warnings do not fail the run; use `"error"` for rules that must block.
+Address any errors that weren't caught by ESLint (Biome may surface additional issues). Errors on first run are expected — fix them, turn the rule off in `biome.json`, or suppress the existing ones and fix them later with `npx @biomejs/biome lint --suppress --reason="TODO: fix after adopting Biome"`. Warnings do not fail the run; use `"error"` for rules that must block.
 
 ### Step 8: Report
 
@@ -219,7 +230,8 @@ Files to stage:
 | Item | Value |
 |------|-------|
 | Biome docs | https://biomejs.dev/ |
-| ESLint migration guide | https://biomejs.dev/guides/migrate-eslint-prettier/ |
+| ESLint migration guide | https://biomejs.dev/installation/migrate-from-other-tools/ |
+| Suppressions | https://biomejs.dev/guides/suppressions/ |
 | Rule sources (ESLint rule → Biome rule) | https://biomejs.dev/linter/rules-sources/ |
 | Pre-commit hook | `biomejs/pre-commit` |
 

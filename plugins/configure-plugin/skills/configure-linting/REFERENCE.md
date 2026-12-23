@@ -228,9 +228,10 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 1. Install Biome: `bun add --dev --exact @biomejs/biome`
 2. Import the rules while ESLint is still installed: `bunx biome init`, then `bunx biome migrate eslint --write` and `bunx biome migrate prettier --write`
-3. Remove ESLint: `bun remove eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin`
-4. Remove its config files (`.eslintrc*`, `eslint.config.*`, `.eslintignore`)
-5. Update npm scripts and pre-commit hooks
+3. Check `linter.includes`: one `"**"`, first, then only `!` entries (a second `"**"` re-includes excluded files)
+4. Remove ESLint: `bun remove eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin`
+5. Remove its config files (`.eslintrc*`, `eslint.config.*`, `.eslintignore`)
+6. Update npm scripts and pre-commit hooks
 
 Plugin coverage and the full procedure: `migration-patterns-plugin:eslint-to-biome`.
 
@@ -240,12 +241,19 @@ Plugin coverage and the full procedure: `migration-patterns-plugin:eslint-to-bio
 
 ```yaml
 repos:
-  - repo: https://github.com/biomejs/pre-commit
-    rev: v2.6.11
+  - repo: local
     hooks:
       - id: biome-check
-        additional_dependencies: ["@biomejs/biome@2.6.11"] # same version as package.json
+        name: biome check
+        entry: npx --no-install @biomejs/biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+        language: system
+        types: [text]
+        files: "\\.(jsx?|tsx?|[cm][jt]s|jsonc?|css)$"
 ```
+
+It runs the version pinned in `package.json`. In a repo without one, use the
+`biomejs/pre-commit` mirror with `rev` alone: each tag installs the Biome of the
+same number.
 
 ### Ruff
 

@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
+modified: 2026-12-22
 reviewed: 2026-11-25
 description: "Set up formatters (Biome, Ruff format, rustfmt) with pre-commit and CI format checks. Use when a repo has no formatter, replacing Prettier or Black, or unifying monorepo style."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-formatting.sh *), Bash(find *), Bash(npm install *), Bash(npm uninstall *), Bash(bun add *), Bash(uv add *), Bash(uv remove *), Bash(uv run ruff *), Bash(biome format *), Bash(ruff format *), Bash(cargo fmt *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -25,7 +25,7 @@ Check and configure code formatting tools against modern best practices.
 
 ## Context
 
-- Biome config: !`find . -maxdepth 1 -name 'biome.json'`
+- Biome config: !`find . -maxdepth 1 \( -name 'biome.json' -o -name 'biome.jsonc' -o -name '.biome.json' -o -name '.biome.jsonc' \)`
 - Prettier config: !`find . -maxdepth 1 \( -name '.prettierrc*' -o -name 'prettier.config.*' \)`
 - Rustfmt config: !`find . -maxdepth 1 \( -name 'rustfmt.toml' -o -name '.rustfmt.toml' \)`
 - EditorConfig: !`find . -maxdepth 1 -name '.editorconfig'`
@@ -146,7 +146,7 @@ Use migration guides from [REFERENCE.md](REFERENCE.md).
 
 ### Step 6: Configure pre-commit hooks
 
-Add formatter to `.pre-commit-config.yaml`. For Biome, prefer a local hook that runs the version pinned in `package.json`, so the hook, CI and the editor share one version; the mirror hook takes its version from a second pin (`additional_dependencies`) that drifts. Templates: [REFERENCE.md](REFERENCE.md#pre-commit-hooks).
+Add formatter to `.pre-commit-config.yaml`. For Biome, prefer a local hook that runs the version pinned in `package.json`, so the hook, CI and the editor share one version; the mirror hook takes its version from its own `rev`, a second pin that drifts. Templates: [REFERENCE.md](REFERENCE.md#pre-commit-hooks).
 
 ### Step 7: Configure CI/CD integration
 
@@ -182,7 +182,7 @@ For detailed configuration templates, migration guides, and pre-commit configura
 |---------|---------|
 | Quick compliance check | `/configure:formatting --check-only` |
 | Auto-fix all issues | `/configure:formatting --fix` |
-| Check Biome formatting | `biome format --check --reporter=github` |
+| Check Biome formatting | `biome format --reporter=concise .` (no `--check` flag; it only reports without `--write`) |
 | Check Ruff formatting | `ruff format --check --output-format=github` |
 | Check rustfmt formatting | `cargo fmt --check 2>&1 | head -20` |
 

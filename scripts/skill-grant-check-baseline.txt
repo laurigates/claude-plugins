@@ -1156,7 +1156,6 @@ plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(grad
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(jq *)
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(mvn *)
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(npm test *)
-plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(npx biome *)
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(npx eslint *)
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(pip install *)
 plugins/hooks-plugin/skills/hooks-session-start-hook	ungranted_command	Bash(printf *)

@@ -79,6 +79,10 @@ just-choose-items	\bjust(file)?\b	choose\('a', ?'b'	just's choose(n, alphabet) r
 # 2026-12-22 (#2738 document reviews, batch 2; checked by running biome 2.6.11, vitest 5.1.2, playwright 1.66.1, fast-check 5.0.1, hypothesis 6.177.2, mutmut 3.10.0 and @sentry/node 11).
 biome-1x-config	\bbiome\b	biomejs\.dev/schemas/1\.|^ *\"noConsoleLog\"|^ *\"organizeImports\": \{ *$	Biome 2 rejects the 1.x keys: use the local $schema path, suspicious/noConsole, files.includes and the assist action organizeImports; `biome migrate --write` converts (biome 2.6.11)
 biome-no-a11y-hooks	\bbiome\b	\*\*Not covered by Biome\*\*|jsx-a11y.*No Biome equivalent	Biome covers jsx-a11y (a11y/) and react-hooks (useHookAtTopLevel, useExhaustiveDependencies); `biome migrate eslint` lists what it cannot move
+biome-format-check-flag	\bbiome\b	biome format --check	biome format has no --check flag (exit 1); without --write it only reports (biome 2.6.11)
+biome-report-over-config	\bbiome\b	--reporter-file=\.?biome\.jsonc?	The report overwrites the Biome config; write code-quality.json (biomejs.dev/configuration/continuous-integration)
+biome-mirror-second-pin	\bbiome\b	additional_dependencies: \[.?@biomejs/biome	Each biomejs/pre-commit tag installs the Biome of the same number; a second pin drifts from rev (biomejs.dev/configuration/integrate-with-vcs)
+biome-pinned-1x	\bbiome\b	"@biomejs/biome": "[\^~]?1\.	Biome 1.x; pin an exact 2.x version
 sentry-js-removed-options	@sentry/	^ *(sendDefaultPii|enableLogs|hideSourceMaps): 	Removed in the Sentry JavaScript SDK v11: use dataCollection, plain Sentry.logger calls, and sourcemaps.delete
 vitest-invented-flags	\bvitest\b	\bvitest ([^#|`]* )?--(dots|grep|threads)\b|^ *watchExclude:	vitest 5 has --reporter=dot, -t/--testNamePattern and --pool/--maxWorkers; watchExclude became server.watch.ignored (vitest --help)
 vitest-coverage-watches	\bvitest\b	^vitest --coverage\b	Without `run` vitest stays in watch mode in a terminal: `vitest run --coverage`

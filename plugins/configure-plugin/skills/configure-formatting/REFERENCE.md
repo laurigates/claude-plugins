@@ -53,7 +53,7 @@ Biome 2.x syntax (`files.includes` with `!` negations; the 1.x keys `include` an
 ```
 
 - **Scope.** `"includes": ["**"]` also formats Markdown and JSON: it rewrote README and CLAUDE.md tables and `.claude/settings.json` in a run on a repo that wanted JavaScript only. List the language globs instead. A fixture with one `.js` file, `README.md` and a file under `.claude/worktrees/` was checked as 2 files with the language globs and 4 with `["**"]`. The `biome.json` itself is always checked.
-- **`vcs.useIgnoreFile`** needs a `.gitignore` at the project root; without one Biome stops with `couldn't find an ignore file`.
+- **`vcs.useIgnoreFile`** needs a `.gitignore` at the project root; without one Biome can stop with `couldn't find an ignore file`.
 - **`linter` and `assist` off** when ESLint stays the linter. Set `linter.enabled` to `true` (and add rules) only when the repo is dropping ESLint.
 
 ### package.json Scripts
@@ -205,12 +205,14 @@ indent_style = tab
 
 ```bash
 # Step 1: Install Biome
-npm install --save-dev @biomejs/biome
+npm install --save-dev --save-exact @biomejs/biome
+npx @biomejs/biome init
 
 # Step 2: Import Prettier config
 npx @biomejs/biome migrate prettier --write
 
-# Step 3: Review and adjust biome.json
+# Step 3: Review biome.json. Prettier skips .gitignore'd files; Biome does so only
+# with vcs.enabled and vcs.useIgnoreFile set to true
 
 # Step 4: Remove Prettier
 npm uninstall prettier
@@ -248,10 +250,13 @@ repos:
         name: Biome format
         entry: npx --no-install biome format --write --no-errors-on-unmatched
         language: system
-        types: [javascript]
+        types: [text]
+        files: "\\.(jsx?|tsx?|[cm][jt]s)$"
 ```
 
-The mirror hook (`https://github.com/biomejs/pre-commit`) installs its own Biome from `additional_dependencies`, a second pin that has to be bumped with `package.json` and with the hook's `rev`. Its `biome-check` id also runs the linter and, on 2.6+, the Markdown formatter. Use the mirror only for a repo with no `package.json`, pin `additional_dependencies` to the same version, and pick `biome-format` rather than `biome-check` when ESLint stays the linter.
+`types: [javascript]` would skip every `.ts`, `.tsx` and `.jsx` file: pre-commit gives those their own tags. The `files` pattern follows the languages listed in `files.includes`.
+
+The mirror hook (`https://github.com/biomejs/pre-commit`) installs the Biome whose version equals its `rev`, a second pin that has to be bumped with `package.json`. Its `biome-check` id also runs the linter and, on 2.6+, the Markdown formatter. Use the mirror only for a repo with no `package.json`, leave `additional_dependencies` out, and pick `biome-format` rather than `biome-check` when ESLint stays the linter.
 
 ### Ruff Format
 

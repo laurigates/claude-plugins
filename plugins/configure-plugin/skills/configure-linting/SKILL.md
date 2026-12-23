@@ -26,7 +26,7 @@ Check and configure linting tools against modern best practices.
 ## Context
 
 - Project root: !`pwd`
-- Biome config: !`find . -maxdepth 1 -name 'biome.json' -o -name 'biome.jsonc'`
+- Biome config: !`find . -maxdepth 1 \( -name 'biome.json' -o -name 'biome.jsonc' -o -name '.biome.json' -o -name '.biome.jsonc' \)`
 - Ruff config: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -l 'tool.ruff' {} +`
 - Clippy config: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -l 'lints.clippy' {} +`
 - Legacy linters: !`find . -maxdepth 1 \( -name '.eslintrc*' -o -name 'eslint.config.*' -o -name '.flake8' -o -name '.pylintrc' \)`

@@ -53,10 +53,10 @@ echo "CARGO=${cargo}"
 # -----------------------------------------------------------------------------
 # Formatter config-file detection
 # -----------------------------------------------------------------------------
-biome=$(exists_file "${project_dir}/biome.json")
-if [ "$biome" = "false" ] && [ -f "${project_dir}/biome.jsonc" ]; then
-  biome="true"
-fi
+biome=false
+for biome_config in biome.json biome.jsonc .biome.json .biome.jsonc; do
+  [ -f "${project_dir}/${biome_config}" ] && biome=true
+done
 echo "BIOME=${biome}"
 
 prettier=false

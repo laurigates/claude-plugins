@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-08-07
 allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/code-lint/scripts/detect-and-fix.sh *), Bash(find *), Bash(uv run ruff check *), Bash(uv run ruff format *), Bash(npx eslint *), Bash(npx prettier *), Bash(npx tsc *), Bash(cargo clippy *), Bash(cargo fmt *), Bash(cargo check *), Bash(go vet *), Bash(gofmt *), Bash(pre-commit run *), Bash(npm run lint *), Bash(just lint *), Read, SlashCommand
 model: sonnet
@@ -137,7 +137,7 @@ If the `Pre-commit config` line in Context is non-empty:
 
 ### Common Fix Patterns
 
-**JavaScript/TypeScript (Biome)**: unused imports, prefer-const (`let x = 5` → `const x = 5`).
+**JavaScript/TypeScript (Biome)**: import sorting, prefer-const (`let x = 5` → `const x = 5`). Removing unused imports is an unsafe fix and needs `--write --unsafe`.
 
 **Python (Ruff)**: import sorting (I001), unused imports (F401), long lines auto-wrapped.
 
