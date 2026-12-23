@@ -38,6 +38,12 @@
 #   - in a fork, a PR whose base branch is the head of an open PR against the
 #     parent is SKIPPED (merging it would push into that PR), and a failed
 #     lookup is ERROR; a same-repo stacked base is not checked (#3445).
+#   - --include bot-deps merges Renovate PRs one at a time and carries on past a
+#     conflicting, red or late-commit bot PR; it never carries on past a PR of
+#     the user's, a denial or a refused job, and never admits a stranger (#4113).
+#   - a failed check whose job ran zero steps is REFUSED, not CI_RED; a job that
+#     cannot be read is red; --rerun-refused re-runs only such jobs (#4113).
+#   - the merge guard accepts exactly the flags this script accepts.
 #
 # Needs bash and jq.
 
@@ -91,6 +97,20 @@ case "$1 $2" in
     [ -n "${STUB_UPSTREAM_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
     head=$(sed -n 's/.*[?&]head=\([^&]*\).*/\1/p' <<<"$2")
     jq --arg h "$head" '[.[] | select((.head.label | @uri) == $h)]' "$STUB_STATE/upstream-pulls.json" 2>/dev/null || echo '[]'
+    exit 0 ;;
+  "api repos/"*/actions/jobs/*)
+    # One Actions job ($STUB_STATE/job-<id>.json); a missing file is a failed read.
+    cat "$STUB_STATE/job-${2##*/}.json" 2>/dev/null || { echo "HTTP 404: Not Found" >&2; exit 1; }
+    exit 0 ;;
+  "api repos/"*/annotations)
+    echo '[{"message": "The job was not started because an Actions budget is preventing further use."}]'
+    exit 0 ;;
+  "run rerun")
+    # $STUB_STATE/rerun-<run>.json: {pr, rollups}, the check rollups that PR
+    # serves after the re-run. A missing file is a refused re-run.
+    r="$STUB_STATE/rerun-$3.json"
+    [ -f "$r" ] || { echo "run $3 cannot be rerun; its workflow file may be broken" >&2; exit 1; }
+    save "$(jq -r .pr "$r")" "._rollup_seq = $(jq -c .rollups "$r")"
     exit 0 ;;
   "api repos/"*)
     # The repo itself: default branch and fork parent ($STUB_STATE/repo.json).
@@ -696,6 +716,136 @@ for want in 'mcp__github__update_pull_request_branch' 'expectedHeadSha' 'mcp__gi
 done
 if grep -qF '#no-gh-cloud-session' "$CHAIN"; then ok "merge-chain.sh carries the anchor"; else bad "merge-chain.sh does not point at #no-gh-cloud-session"; fi
 
+# ---- 7b. REFUSED: a failed check whose job never ran (#4113) ----------------
+echo "REFUSED"
+# acheck <name> <run> <job> [conclusion] [status]: an Actions CheckRun.
+acheck() {
+  jq -nc --arg n "$1" --arg u "https://github.com/o/r/actions/runs/$2/job/$3" --arg c "${4:-FAILURE}" --arg s "${5:-COMPLETED}" \
+    '{__typename: "CheckRun", workflowName: "CI", name: $n, status: $s, conclusion: (if $c == "null" then null else $c end), detailsUrl: $u}'
+}
+job() { # job <id> <number of steps>
+  jq -n --argjson s "$2" '{status: "completed", conclusion: "failure", steps: [range($s) | {name: "s\(.)"}]}' >"$STUB_STATE/job-$1.json"
+}
+job 9001 0; job 9002 0; job 9003 4
+mkpr 1001 ".statusCheckRollup = [$(acheck build 81 9001), $(acheck lint 81 9002)]"
+mkpr 1002
+run_chain 1001,1002
+expect_line "every failed job has zero steps -> REFUSED, not CI_RED" "$(section 1001)" "STATUS=REFUSED"
+expect_has "REASON names the checks" "$(section 1001)" "^REASON=job_never_ran: build, lint "
+expect_has "REASON carries the annotation" "$(section 1001)" "budget is preventing further use"
+expect_line "it stops the chain: the cause is usually account-wide" "$(summary)" "REMAINING=1001,1002"
+expect_no "nothing merged over a refused job" "$LOG" "pr merge"
+expect_no "no re-run without --rerun-refused" "$LOG" "run rerun"
+validate_summary "REFUSED summary passes the validator"
+
+mkpr 1003 ".statusCheckRollup = [$(acheck build 81 9001), $(acheck unit 82 9003)]"
+run_chain 1003 --rerun-refused 1
+expect_line "one job that ran and failed makes it CI_RED" "$(section 1003)" "STATUS=CI_RED"
+expect_has "REASON names only the real failure as failed" "$(section 1003)" "^REASON=check_failed: unit \\(never ran: build\\)$"
+expect_no "a red PR gets no re-run" "$LOG" "run rerun"
+
+mkpr 1004 ".statusCheckRollup = [$(acheck build 81 9999)]"
+run_chain 1004
+expect_line "an unreadable job is red, not REFUSED" "$(section 1004)" "STATUS=CI_RED"
+echo '{"status": "completed"}' >"$STUB_STATE/job-9004.json"
+mkpr 1005 ".statusCheckRollup = [$(acheck build 81 9004)]"
+run_chain 1005
+expect_line "a job without a steps list is red, not REFUSED" "$(section 1005)" "STATUS=CI_RED"
+mkpr 1006 '.statusCheckRollup = [{__typename: "StatusContext", context: "ci/legacy", state: "FAILURE", targetUrl: "https://github.com/o/r/actions/runs/81/job/9001"}]'
+run_chain 1006
+expect_line "a failed status context is red" "$(section 1006)" "STATUS=CI_RED"
+
+# --rerun-refused: two jobs of one run take one `gh run rerun --failed`. The
+# first read afterwards still shows the old failed entries; they are not judged.
+jq -n --argjson old "[$(acheck build 83 9001), $(acheck lint 83 9002)]" \
+  --argjson new "[$(acheck build 83 9101 SUCCESS), $(acheck lint 83 9102 SUCCESS)]" '{pr: 1007, rollups: [$old, $new]}' >"$STUB_STATE/rerun-83.json"
+mkpr 1007 ".statusCheckRollup = [$(acheck build 83 9001), $(acheck lint 83 9002)]"
+run_chain 1007 --rerun-refused 1
+expect_line "re-run, then green -> MERGED" "$(section 1007)" "STATUS=MERGED"
+expect_line "the re-run is reported" "$(section 1007)" "RERUNS=1"
+expect_line "one re-run call for the two jobs" "$(grep -c '^STUB_GH run rerun 83 -R o/r --failed$' <<<"$LOG")" "1"
+
+job 9201 0
+jq -n --argjson new "[$(acheck build 84 9201)]" '{pr: 1008, rollups: [$new]}' >"$STUB_STATE/rerun-84.json"
+mkpr 1008 ".statusCheckRollup = [$(acheck build 84 9001)]"
+run_chain 1008 --rerun-refused 1
+expect_line "refused again after the last re-run -> REFUSED" "$(section 1008)" "STATUS=REFUSED"
+expect_line "no more re-runs than asked for" "$(grep -c 'run rerun' <<<"$LOG")" "1"
+
+mkpr 1009 ".statusCheckRollup = [$(acheck build 85 9001)]"
+run_chain 1009 --rerun-refused 2
+expect_has "a re-run gh refuses -> REFUSED rerun_failed" "$(section 1009)" "^REASON=rerun_failed: "
+expect_line "and is not retried" "$(grep -c 'run rerun' <<<"$LOG")" "1"
+
+jq -n --argjson old "[$(acheck build 86 9001)]" '{pr: 1010, rollups: [$old]}' >"$STUB_STATE/rerun-86.json"
+mkpr 1010 ".statusCheckRollup = [$(acheck build 86 9001)]"
+run_chain 1010 --rerun-refused 1 --timeout 0
+expect_has "a re-run that never replaces the old entry times out as REFUSED" "$(section 1010)" "^REASON=rerun_not_started: "
+
+# GitHub refuses to re-run a run that is still going, so wait for it to finish.
+jq -n --argjson new "[$(acheck build 87 9101 SUCCESS), $(acheck slow 87 9103 SUCCESS)]" '{pr: 1011, rollups: [$new]}' >"$STUB_STATE/rerun-87.json"
+mkpr 1011 "._rollup_seq = [[$(acheck build 87 9001), $(acheck slow 87 9103 null IN_PROGRESS)], [$(acheck build 87 9001), $(acheck slow 87 9103 SUCCESS)]]"
+run_chain 1011 --rerun-refused 1
+expect_line "re-run after the rest of the run finished -> MERGED" "$(section 1011)" "STATUS=MERGED"
+expect_line "two checks reads come before the re-run" \
+  "$(sed '/run rerun/,$d' <<<"$LOG" | grep -c 'pr view 1011 .*statusCheckRollup')" "2"
+
+# ---- 7c. --include bot-deps (#4113) -----------------------------------------
+echo "--include bot-deps"
+REN='.author = {login: "app/renovate", is_bot: true} | .headRefName = "renovate/x"'
+mkpr 1101 "$REN"
+mkpr 1102 "$REN | ._update = \"conflict\""
+mkpr 1103 "$REN | .statusCheckRollup = [{__typename: \"CheckRun\", name: \"lint\", status: \"COMPLETED\", conclusion: \"FAILURE\"}]"
+mkpr 1104 "$REN | ._late = true"
+mkpr 1105 '.author = {login: "app/some-bot", is_bot: true} | .headRefName = "config-sync/x"'
+run_chain 1101,1102,1103,1104,1105 --include bot-deps
+expect_line "a Renovate PR merges" "$(section 1101)" "STATUS=MERGED"
+expect_has "pinned to its updated head" "$LOG" "^STUB_GH pr merge 1101 -R o/r --squash --delete-branch --match-head-commit a000000000000000000000000000000000001101$"
+expect_line "a conflicting bot PR is reported" "$(section 1102)" "STATUS=CONFLICT"
+expect_line "a red bot PR is reported" "$(section 1103)" "STATUS=CI_RED"
+expect_line "a bot PR with a late commit is reported" "$(section 1104)" "STATUS=GUARD_LATE_COMMIT"
+expect_no "none of the three is merged" "$LOG" "pr merge 110[234]"
+expect_line "the PRs after them still merge" "$(section 1105)" "STATUS=MERGED"
+expect_line "MERGED list" "$(summary)" "MERGED=1101,1105"
+expect_line "REMAINING lists what was left" "$(summary)" "REMAINING=1102,1103,1104"
+expect_line "nothing stopped the run" "$(summary)" "STOPPED_AT="
+expect_line "PRs left behind are WARN" "$(summary)" "STATUS=WARN"
+expect_line "exit 0" "$RC" "0"
+expect_has "each left PR has its row" "$(summary)" "SEVERITY=WARN TYPE=CI_RED PR=1103 MSG=check_failed: lint"
+validate_summary "bot-deps summary passes the validator"
+expect_line "one branch is updated at a time, each merged before the next update" \
+  "$(grep -oE 'pr (update-branch|merge) 110[15]' <<<"$LOG" | tr '\n' '|')" \
+  "pr update-branch 1101|pr merge 1101|pr update-branch 1105|pr merge 1105|"
+
+# Still a stop: a PR of the user's own, a stacked bot PR, a denial, a refused job.
+mkpr 1111 '._update = "conflict"'
+mkpr 1112 "$REN"
+run_chain 1111,1112 --include bot-deps
+expect_line "the user's own conflicting PR stops the chain" "$(summary)" "STOPPED_AT=1111"
+expect_no "the next PR is not touched" "$LOG" "1112"
+mkpr 1113 "$REN | .baseRefName = \"feat/base\" | ._update = \"conflict\""
+run_chain 1113,1112 --include bot-deps
+expect_line "a bot PR on a non-default base stops the chain" "$(summary)" "STOPPED_AT=1113"
+mkpr 1114 "$REN | ._merge = \"denied\""
+run_chain 1114,1112 --include bot-deps
+expect_line "a denial stops the chain" "$(summary)" "STOPPED_AT=1114"
+mkpr 1115 "$REN | .statusCheckRollup = [$(acheck build 81 9001)]"
+run_chain 1102,1115,1112 --include bot-deps
+expect_line "a refused job stops the chain" "$(summary)" "STOPPED_AT=1115"
+expect_line "REMAINING: the stopped PR, the rest, then the PRs left earlier" "$(summary)" "REMAINING=1115,1112,1102"
+expect_has "REASON names the stop, not the PR left earlier" "$(summary)" "^REASON=REFUSED: #1115 "
+
+# The flag widens nothing else: a stranger on a renovate/ branch, release PRs.
+mkpr 1121 '.author = {login: "stranger", is_bot: false} | .headRefName = "renovate/x"'
+mkpr 1122 '.author = {login: "app/example-release-please", is_bot: true} | .headRefName = "release-please--branches--main"'
+run_chain 1121,1122 --include bot-deps
+expect_has "a stranger on a renovate/ branch is still refused" "$(section 1121)" "^REASON=non_self_author: "
+expect_has "release PRs still go their own way" "$(section 1122)" "^REASON=release_please:"
+expect_no "neither is touched" "$LOG" "pr (update-branch|merge)"
+mkpr 1123 "$REN"
+run_chain 1123
+expect_has "without the flag the skip names it" "$(section 1123)" "^REASON=renovate: .*--include bot-deps"
+
 # ---- 8. usage ---------------------------------------------------------------
 echo "usage"
 : >"$STUB_LOG"
@@ -709,6 +859,11 @@ OUT=$(bash "$CHAIN" --repo o/r --prs '#1,x' --review-ts "$TS" 2>&1); RC=$?
 expect_line "non-numeric PR exits 2" "$RC" "2"
 OUT=$(MERGE_CHAIN_METHOD_CMD="$T/no-such-method-cmd" bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" 2>&1); RC=$?
 expect_line "no --method and no method command exits 2" "$RC" "2"
+
+OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --include everything 2>&1); RC=$?
+expect_line "an unknown --include class exits 2" "$RC" "2"
+OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --rerun-refused yes 2>&1); RC=$?
+expect_line "a non-numeric --rerun-refused exits 2" "$RC" "2"
 
 # A future --review-ts marks commits pushed after the run starts as reviewed,
 # switching the §6 guard off (#3400). It is refused before any gh call; up to
@@ -744,6 +899,22 @@ if grep -q 'scripts/merge-chain.sh' "$TRUST"; then ok "external-pr-trust explain
 # The guard, not this script, is the authority: the hook must recognise the script.
 GUARD="$SKILL_DIR/../../../hooks-plugin/hooks/external-pr-merge-guard.sh"
 if [ ! -f "$GUARD" ] || grep -q 'merge-chain' "$GUARD"; then ok "external-pr-merge-guard recognises merge-chain.sh (or is absent in this tree)"; else bad "external-pr-merge-guard does not recognise merge-chain.sh"; fi
+
+# The guard denies an argument it does not know, and must read each value-taking
+# flag's value as a value, or it would misread --prs. Both lists stay equal.
+if [ -f "$GUARD" ]; then
+  # shellcheck disable=SC2016
+  chain_flags=$(grep -oE '^    --[a-z-]+(\|--[a-z-]+)+\)$' "$CHAIN" | head -n 1 | tr -d ' )' | tr '|' '\n' | sort)
+  guard_flags=$(sed -n 's/.*split("\([^"]*\)", cv, " ").*/\1/p' "$GUARD" | tr ' ' '\n' | sort)
+  if [ -n "$chain_flags" ] && [ "$chain_flags" = "$guard_flags" ]; then ok "the merge guard knows exactly the script's flags"; else bad "merge-chain.sh and external-pr-merge-guard.sh disagree on the flags" "script: $chain_flags
+guard: $guard_flags"; fi
+fi
+# #4113: the triage reference asked for the same *check* red on main, SKILL.md §4
+# for the same *tests*. A check can be red on both for different reasons.
+TRIAGE="$SKILL_DIR/references/merge-over-red-triage.md"
+if grep -qF 'the same check already fails' "$TRIAGE"; then bad "merge-over-red-triage.md §4 still accepts the same check"; else ok "merge-over-red-triage.md §4 does not accept the same check"; fi
+# shellcheck disable=SC2016 # the backticks are literal markdown
+if tr '\n' ' ' <"$TRIAGE" | grep -qF 'the same tests already fail on `main`'; then ok "merge-over-red-triage.md §4 asks for the same failing tests"; else bad "merge-over-red-triage.md §4 does not ask for the same failing tests"; fi
 
 # ---- 10. the docs state the script's exemption (#3254) ----------------------
 # The docs once exempted any commit whose subject starts with "Merge" and told

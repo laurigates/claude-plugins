@@ -705,7 +705,7 @@ case "$TOOL_NAME" in
         SQ = sprintf("%c", 39); DQ = "\""; BT = sprintf("%c", 96)
         SAFEHOME = ENVIRON["SAFEHOME"]
         QCH = "[" DQ SQ "\\\\]"
-        split("--repo --prs --review-ts --method --timeout --fetch-dir", cv, " ")
+        split("--repo --prs --review-ts --method --timeout --fetch-dir --include --rerun-refused", cv, " ")
         for (k in cv) CVAL[cv[k]] = 1
         split("bash sh zsh ksh dash source .", rn, " ")
         for (k in rn) RUNNER[rn[k]] = 1

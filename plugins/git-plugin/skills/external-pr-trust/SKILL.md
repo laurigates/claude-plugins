@@ -129,7 +129,9 @@ The constraint is a feature, not friction to route around: it is what stops a
 stranger's PR from riding the same reflex. Do not build a helper that hides the
 number from the hook — that is the bypass the guard exists to prevent.
 
-`git-merge-hazards`' `scripts/merge-chain.sh` is not such a helper. It merges an
+**The bulk path** is `git-plugin:git-merge-hazards`' `scripts/merge-chain.sh`: one
+call per repository, `--include bot-deps` for Renovate PRs, which updates each branch
+that fell behind, waits for CI and merges. It is not such a helper. It merges an
 ordered list of already-verified PRs, and its `--repo` and `--prs` are literal
 text in the command, so the guard reads them and checks every listed PR like a
 literal `gh pr merge` before the script runs (an unreadable list is denied). The
