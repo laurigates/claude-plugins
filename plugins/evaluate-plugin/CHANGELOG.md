@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.4...evaluate-plugin-v1.23.0) (2026-12-23)
+
+
+### Features
+
+* **evaluate-plugin:** hold out a slice of evals from best-of revision ranking ([#4169](https://github.com/laurigates/claude-plugins/issues/4169)) ([6436b82](https://github.com/laurigates/claude-plugins/commit/6436b82869a778c0e9680e26ace6ac2af88d0093))
+
 ## [1.22.4](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.3...evaluate-plugin-v1.22.4) (2026-12-23)
 
 

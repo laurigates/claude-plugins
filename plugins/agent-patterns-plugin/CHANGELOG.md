@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.66.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.66.1...agent-patterns-plugin-v2.66.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** correct the Biome skills against the 2.6 docs ([#4159](https://github.com/laurigates/claude-plugins/issues/4159)) ([1225da7](https://github.com/laurigates/claude-plugins/commit/1225da7b1055b8939a9f4ca8aeaa9b0b2d30f6f0))
+
+
+### Code Refactoring
+
+* **agent-patterns-plugin:** replace mutation-check.sh with teeth-check.py ([fd87df7](https://github.com/laurigates/claude-plugins/commit/fd87df70d8ea20361734229f6862aebb80b0a8f8)), closes [#3043](https://github.com/laurigates/claude-plugins/issues/3043)
+
+
+### Documentation
+
+* **agent-patterns-plugin:** treat a multi-candidate premise as unverified in verify-before-plan ([#4168](https://github.com/laurigates/claude-plugins/issues/4168)) ([d42acb5](https://github.com/laurigates/claude-plugins/commit/d42acb5d920c39d08074dece0f4246e3af67a4b2)), closes [#3837](https://github.com/laurigates/claude-plugins/issues/3837)
+
 ## [2.66.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.66.0...agent-patterns-plugin-v2.66.1) (2026-12-23)
 
 

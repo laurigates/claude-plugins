@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.1...prose-plugin-v1.7.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **prose-plugin:** skip capitalization hits on label-led list items ([#4167](https://github.com/laurigates/claude-plugins/issues/4167)) ([2eafcc9](https://github.com/laurigates/claude-plugins/commit/2eafcc9ee5b5c21577e31293a729e4fd07a77349))
+
 ## [1.7.1](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.0...prose-plugin-v1.7.1) (2026-12-23)
 
 
