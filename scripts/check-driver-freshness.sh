@@ -4,11 +4,20 @@
 #
 # Checks:
 #   1. For each dependency SKILL.md, compare its `modified:` date to the driver's `reviewed:` date.
-#      Exits non-zero if any dependency is newer than the driver's last review.
+#      Exits non-zero if any dependency is newer than the driver's last review,
+#      unless its body is unchanged since then (see below).
 #   2. Exits non-zero if the driver's `reviewed:` date is older than 90 days (staleness check).
 #
 # Usage:
 #   ./scripts/check-driver-freshness.sh [--driver <path>] [--max-age-days <N>]
+#
+# Content-aware dependency check (#4005): a dependency whose `modified:` is newer
+# than the driver's `reviewed:` is not stale when its body (everything after the
+# YAML frontmatter, the block between the first two `---` lines) is identical to
+# the body at the last commit touching it on or before the reviewed date. The
+# current working-tree file is compared, so uncommitted body edits count. When
+# that baseline cannot be found (not a git repo, untracked file, no commit that
+# old, or history cut off by a shallow clone) the dependency is reported.
 #
 # Exit codes:
 #   0 - Driver is fresh
@@ -85,6 +94,32 @@ today_epoch() {
   fi
 }
 
+# Print stdin without its leading YAML frontmatter block (first line `---`
+# through the next `---`). Input with no frontmatter is printed whole.
+strip_frontmatter() {
+  awk '
+    NR == 1 && /^---\r?$/ { in_fm = 1; next }
+    in_fm && /^---\r?$/   { in_fm = 0; next }
+    !in_fm                { print }
+  '
+}
+
+# body_unchanged_since <file> <cutoff-epoch>
+# Exit 0 when the file's body equals its body at the newest commit touching it
+# with a committer date before <cutoff-epoch>. Exit 1 when it differs or when
+# no such baseline exists, so a missing history reports the dependency.
+body_unchanged_since() {
+  local dep="$1" cutoff="$2" base_sha base_body cur_body
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 1
+  git ls-files --error-unmatch -- "$dep" >/dev/null 2>&1 || return 1
+  base_sha=$(git log --format='%H %ct' -- "$dep" 2>/dev/null \
+    | awk -v c="$cutoff" '$2 < c { print $1; exit }')
+  [ -n "$base_sha" ] || return 1
+  base_body=$(git show "${base_sha}:./${dep}" 2>/dev/null | strip_frontmatter) || return 1
+  cur_body=$(strip_frontmatter < "$dep") || return 1
+  [ "$base_body" = "$cur_body" ]
+}
+
 log() {
   echo "$@"
 }
@@ -138,6 +173,9 @@ done < <(grep -oE 'plugins/[a-z][a-z0-9-]+/skills/[a-z0-9-]+/SKILL\.md' "$DRIVER
 
 failed=false
 stale_deps=()
+# Commits made on the reviewed day count as reviewed, matching the equal-date
+# rule above: the baseline is the last commit before the following midnight.
+review_cutoff_epoch=$(( driver_epoch + 86400 ))
 
 for dep_file in "${dependency_paths[@]}"; do
   dep_modified=$(extract_date_field "$dep_file" "modified")
@@ -155,6 +193,11 @@ for dep_file in "${dependency_paths[@]}"; do
   fi
 
   verbose "Checking: $dep_file  modified=$dep_modified  driver-reviewed=$driver_reviewed"
+
+  if [ "$dep_epoch" -gt "$driver_epoch" ] && body_unchanged_since "$dep_file" "$review_cutoff_epoch"; then
+    verbose "OK: $dep_file changed only frontmatter since $driver_reviewed"
+    continue
+  fi
 
   if [ "$dep_epoch" -gt "$driver_epoch" ]; then
     # Surface the raw epochs compared (issue #1704): equal dates were once
