@@ -31,10 +31,11 @@ awk '
         }
     }
     function resolve(f,    b) {
-        if (f in given) return f
         b = f; sub(/.*\//, "", b)
-        if ((b in by_base) && !(b in ambiguous)) return by_base[b]
-        return f
+        if (b in ambiguous) return ""
+        if (f in given) return f
+        if (b in by_base) return by_base[b]
+        return ""
     }
     function load(f,    line, n) {
         if (f in loaded) return
@@ -51,6 +52,7 @@ awk '
         split(loc, parts, ":")
         lineno = parts[1] + 0
         if (rule !~ /^([A-Za-z]+::)?SentenceCapitalization:/) { print; next }
+        if (file == "") { print; next }
         load(file)
         if (!((file, lineno) in src)) { print; next }
         if (src[file, lineno] ~ /^[ \t]*([-*+]|[0-9]+\.)[ \t]+(\*\*|`)/) next

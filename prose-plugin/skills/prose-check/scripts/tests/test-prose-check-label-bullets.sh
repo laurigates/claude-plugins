@@ -71,6 +71,27 @@ if has "$amb" "$BASE:3:3:"; then
 else
     ko "filter: hit on an ambiguous basename should be kept"
 fi
+
+# An ambiguous basename must not be read from the current directory instead.
+# Here ./$BASE has a label-led line 3, but the two scanned files of that name
+# do not, so reading ./$BASE would wrongly drop the hit.
+mkdir -p "$TMP/cwd/a" "$TMP/cwd/b"
+cp "$FIXTURE" "$TMP/cwd/$BASE"
+printf 'one\ntwo\nplain lowercase prose\n' > "$TMP/cwd/a/$BASE"
+printf 'one\ntwo\nplain lowercase prose\n' > "$TMP/cwd/b/$BASE"
+amb_cwd="$(cd "$TMP/cwd" && printf '%s\n' "$BASE:3:3: $SC" | bash "$FILTER" "a/$BASE" "b/$BASE")"
+if has "$amb_cwd" "$BASE:3:3:"; then
+    ok "filter: ambiguous basename not resolved against the current directory"
+else
+    ko "filter: ambiguous basename was resolved against the current directory"
+fi
+# Same, when one of the scanned paths is the bare basename itself.
+amb_bare="$(cd "$TMP/cwd" && printf '%s\n' "$BASE:3:3: $SC" | bash "$FILTER" "$BASE" "b/$BASE")"
+if has "$amb_bare" "$BASE:3:3:"; then
+    ok "filter: ambiguous bare-name path kept"
+else
+    ko "filter: ambiguous bare-name path should be kept"
+fi
 for n in 9 11; do
     if has "$filtered" "$BASE:$n:3: Capitalization::SentenceCapitalization"; then
         ok "filter: SentenceCapitalization on line $n kept"
