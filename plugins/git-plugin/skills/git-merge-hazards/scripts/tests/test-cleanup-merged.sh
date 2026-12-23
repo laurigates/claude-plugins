@@ -338,6 +338,15 @@ mv "$C/.env" "$C/.env.real"
 ln -s "$WT/wt-57/.env" "$C/.env"
 rm "$C/.env.real"
 keeps "the main checkout's file is a link into the worktree" 57 "$WT/wt-57/.env" "ignored: .*\.env"
+
+# The same through a linked directory: both names are one file.
+mkpr 74
+mkdir "$WT/wt-74/data"
+echo "only copy" >"$WT/wt-74/data/notes.env"
+echo "data" >>"$C/.git/info/exclude"
+ln -s "$WT/wt-74/data" "$C/data"
+keeps "the main checkout's directory is a link into the worktree" 74 "$WT/wt-74/data/notes.env" "ignored: .*data/notes\.env"
+rm "$C/data"
 rm "$C/.env"
 mkpr 67
 echo shared >"$T/shared.env"

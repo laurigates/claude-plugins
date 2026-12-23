@@ -46,8 +46,9 @@
 #                          (amended away, or made on a detached HEAD). The reflog
 #                          goes; `git branch <name> <sha>` keeps one.
 #   BRANCH_STASHES=        stashes made on the branch. They stay in the clone.
-# Not looked at: refs/worktree/*, config.worktree, and a process that holds a file
-# open while working elsewhere.
+# Not looked at: refs/worktree/*, config.worktree, a process that holds a file
+# open while working elsewhere, and content that a clean filter strips on git add
+# (notebook outputs), which git status does not show.
 #
 # Output: one `=== PR <n> ===` section per PR. WORKTREE= opens each worktree's
 # lines, followed by WORKTREE_ACTION=REMOVED|WOULD_REMOVE|KEPT; the branch has
@@ -194,11 +195,14 @@ hidden_edits() {
 # ignored_only_here <dir>: ignored files that would be lost with dir. A link is
 # not followed, so only the link goes.
 ignored_only_here() {
-  local f
+  local f dir here
+  here=$(cd -P -- "$1" && pwd -P)
   git -C "$1" -c core.quotePath=false ls-files -o -i --exclude-standard | grep -vE "$CM_BUILD_OUTPUT" |
     while IFS= read -r f; do
       if [ -L "$1/$f" ]; then continue; fi
-      if [ ! -L "$cm_main/$f" ] && cmp -s "$1/$f" "$cm_main/$f"; then continue; fi
+      # A linked directory in the main checkout can make both names one file.
+      dir=$(cd -P -- "$(dirname -- "$cm_main/$f")" 2>/dev/null && pwd -P) || dir=""
+      if [ -n "$dir" ] && ! under "$here" "$dir" && [ ! -L "$cm_main/$f" ] && cmp -s "$1/$f" "$cm_main/$f"; then continue; fi
       echo "$f"
     done
 }
