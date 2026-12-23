@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.10](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.9...blueprint-plugin-v3.52.10) (2026-12-23)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** align the manifest and tracker schemas with real files ([#4158](https://github.com/laurigates/claude-plugins/issues/4158)) ([0bd809c](https://github.com/laurigates/claude-plugins/commit/0bd809c6096491ef05b99bcbda81ee75eb7273bf))
+
 ## [3.52.9](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.8...blueprint-plugin-v3.52.9) (2026-12-22)
 
 
