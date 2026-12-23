@@ -27,7 +27,9 @@ removed, use `migration-patterns-plugin:tool-migration-cutover`.
 | `TIER_…=not_searched` | You gave no `--owner` or `--root`, or no config file exists. Say so when you report the list |
 | `TYPE=control_missing` | That owner, root or config tier shows no control term, so its lack of matches proves nothing. Add a `--control` known to be used there (the flag repeats), or fix the access |
 | `TYPE=tier_failed` | `gh` failed, often on the limit of 10 code searches a minute. Run it again later |
-| `TYPE=truncated` | The list has only the first 100 matches, or GitHub stopped early. Use a longer term, or run it again |
+| `TYPE=truncated` | GitHub counted more matches than it listed (100 at most), or stopped early. Use a longer term, or run it again |
+| `TYPE=unreadable` | Files or directories that could not be read. Fix the access and run it again, or name them when you report the list |
+| `TYPE=not_followed` | Links that lead out of every `--root`, one `NOT_FOLLOWED=<link>\|<target>` line each. Give a target that could hold a consumer as another `--root` |
 | `CLONES_EXCLUDED=`, `CONFIG_EXCLUDED=` | Paths left out on purpose. Each is a claim to check, like any other exclusion |
 
 More than 10 owner and term combinations are spaced 7 seconds apart, so run a
@@ -37,6 +39,9 @@ large inventory in the background.
 
 - Code search covers default branches only, skips large files and most forks, and
   ignores punctuation: `foo-bar` also matches `foo bar`.
-- It reads file contents, not file or directory names.
+- It reads file contents, not file or directory names, and leaves out files that
+  `grep` takes for binary, UTF-16 text among them.
+- In the home directory it reads only the entries in `CONFIG_SEARCHED=`. Others,
+  such as `~/.npmrc`, `~/.ssh/config` or `~/.kube/config`, are not searched.
 - Other machines, CI secrets and variables, registries and deployed services are
   not searched. Check those by hand when the name could be there.

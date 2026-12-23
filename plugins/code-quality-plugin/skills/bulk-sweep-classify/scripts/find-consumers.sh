@@ -12,7 +12,8 @@
 #   code-search  GitHub code search, one call per owner and term. Default
 #                branches only, no line number (`-`), no case distinction.
 #   clone        every file under each --root, ignore files not consulted, so a
-#                checkout nested in an ignored directory is read too.
+#                checkout nested in an ignored directory is read too. Links out
+#                of the roots are not followed (NOT_FOLLOWED=<link>|<target>).
 #   config       user-level config under the home directory (CONFIG_SEARCHED=).
 # The clone and config tiers match a literal, case-sensitive string in text
 # files. A matching line is never printed: it can hold a secret.
@@ -23,9 +24,10 @@
 # STATUS  exit  TYPE
 #   OK      0
 #   WARN    0   tier_not_searched  no --owner, no --root, or no config found
-#               truncated          an owner has over 100 matches for a term, or
-#                                  GitHub reports an incomplete search
+#               truncated          GitHub counts more matches for a term than it
+#                                  lists (100 at most), or an incomplete search
 #               unreadable         files or directories that could not be read
+#               not_followed       links that lead out of every --root
 #   ERROR   1   control_missing    a scope where no control was found
 #               tier_failed        gh failed; the remaining owners were skipped
 #   ERROR   2   usage
@@ -91,7 +93,7 @@ while [ $# -gt 0 ]; do
     --root)
       root=$(cd "$2" 2>/dev/null && pwd -P) || usage_error "--root is not a readable directory: $2"
       roots+=("$root") ;;
-    --home-dir) home_dir="$2" ;;
+    --home-dir) home_dir=$(cd "$2" 2>/dev/null && pwd -P) || usage_error "--home-dir is not a readable directory: $2" ;;
   esac
   shift 2
 done
@@ -130,9 +132,41 @@ repo_of() {
   : "${last_repo:=${dir##*/}}"
 }
 
+# A path as one field of an output row.
+cell() { tr '\t\n|' '???' <<<"$1" | sed 's/?$//'; }
+
+# Prints why a path that does not resolve cannot be read, and nothing when there
+# is nothing to read. BSD `ls -L` and `find -L` do not report the reason.
+unresolved() {
+  local reason
+  reason=$( { : < "$1"; } 2>&1 )
+  case "$reason" in
+    *": No such file or directory"|*": Not a directory") ;;
+    *) printf '%s\n' "$1: ${reason##*: }" ;;
+  esac
+}
+
+# Links are not followed below a --root: one can lead to / or to a home
+# directory. $1 name for messages; reads the NUL-separated list $work/links.
+check_links() {
+  local link target dir count=0 first=""
+  while IFS= read -r -d '' link; do
+    if [ ! -e "$link" ]; then unresolved "$link" >> "$work/err"; continue; fi
+    [ -f "$link" ] || [ -d "$link" ] || continue
+    target=$(readlink -f "$link" 2>/dev/null)
+    for dir in "${roots[@]}"; do
+      case "$target" in "${dir%/}"/*|"$dir") continue 2 ;; esac
+    done
+    count=$((count + 1))
+    : "${first:=$link}"
+    field NOT_FOLLOWED "$(cell "$link")|$(cell "$target")"
+  done < "$work/links"
+  [ "$count" = 0 ] || issue WARN not_followed "$count links in $1 lead out of every --root, first: $first"
+}
+
 # Reads the NUL-separated file list $work/files. $1 tier, $2 name for messages.
 search_files() {
-  local tier="$1" scope="$2" file match unreadable found=false
+  local tier="$1" scope="$2" file match found=false
   : > "$work/candidates"
   if [ -s "$work/files" ]; then
     # One pass over everything for any term; rg only makes that pass faster. An
@@ -143,9 +177,6 @@ search_files() {
       xargs -0 grep -lIF --null "${patterns[@]}" -- < "$work/files"
     fi > "$work/candidates" 2>>"$work/err"
   fi
-  # A symlink loop leads to files already listed.
-  unreadable=$(grep -vciE 'loop|cycle' "$work/err")
-  [ "$unreadable" = 0 ] || issue WARN unreadable "$unreadable files or directories in $scope, first: $(grep -viE -m1 'loop|cycle' "$work/err")"
   if [ -s "$work/candidates" ]; then
     for control in "${controls[@]}"; do
       if [ -n "$(xargs -0 grep -lIF -e "$control" -- < "$work/candidates" 2>/dev/null | head -1)" ]; then found=true; break; fi
@@ -154,10 +185,14 @@ search_files() {
       # -o keeps the rest of the line out of the pipe.
       while IFS= read -r -d '' file && IFS= read -r match; do
         repo_of "$file"
-        printf '%s\t%s\t%s\t%s\t%s\n' "$last_repo" "$(tr '\t\n|' '???' <<<"$file" | sed 's/?$//')" "${match%%:*}" "$tier" "$term"
-      done < <(xargs -0 grep -onHIF --null -e "$term" -- < "$work/candidates" 2>/dev/null) >> "$work/rows"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$last_repo" "$(cell "$file")" "${match%%:*}" "$tier" "$term"
+      done < <(xargs -0 grep -onHIF --null -e "$term" -- < "$work/candidates" 2>>"$work/err") >> "$work/rows"
     done
   fi
+  # GNU find names a symlink loop, which leads to files already listed. Anchored:
+  # an unreadable path can have "loop" in its name.
+  grep -v '^find: File system loop detected; ' "$work/err" | sort -u > "$work/unread"
+  [ ! -s "$work/unread" ] || issue WARN unreadable "$(grep -c '' "$work/unread") files or directories in $scope, first: $(head -1 "$work/unread")"
   [ "$found" = true ] || issue ERROR control_missing "$scope: no --control term found, so a missing match proves nothing"
 }
 
@@ -169,7 +204,14 @@ if [ "${#roots[@]}" -gt 0 ]; then
     case "$name" in */*) ;; *) prune+=(-o -name "$name") ;; esac
   done
   for root in "${roots[@]}"; do
-    find "$root" \( "${prune[@]}" \) -prune -o -type f -print0 > "$work/files" 2>"$work/err"
+    : > "$work/links"
+    # BSD find skips, without a message, what is in a directory it may list but
+    # not search.
+    # shellcheck disable=SC2016  # expanded by the inner sh
+    find "$root" \( "${prune[@]}" \) -prune -o -type f -print0 \
+      -o -type d -exec sh -c 'for d; do [ ! -r "$d" ] || [ -x "$d" ] || echo "$d: no search permission" >&2; done' sh {} + \
+      -o -type l -exec sh -c 'printf "%s\0" "$@" >> "$0"' "$work/links" {} + > "$work/files" 2>"$work/err"
+    check_links "root $root"
     search_files clone "root $root"
   done
 else
@@ -178,8 +220,10 @@ else
 fi
 
 config_paths=() config_names=""
+: > "$work/err"
 for name in $CONFIG_ENTRIES; do
-  if [ -e "$home_dir/$name" ]; then config_paths+=("$home_dir/$name"); config_names="$config_names $name"; fi
+  if [ -e "$home_dir/$name" ]; then config_paths+=("$home_dir/$name"); config_names="$config_names $name"
+  else unresolved "$home_dir/$name" >> "$work/err"; fi
 done
 if [ "${#config_paths[@]}" -gt 0 ]; then
   field TIER_CONFIG searched
@@ -187,8 +231,13 @@ if [ "${#config_paths[@]}" -gt 0 ]; then
   field CONFIG_EXCLUDED "$CONFIG_EXCLUDED .git node_modules"
   prune=(-name .git -o -name node_modules)
   for name in $CONFIG_EXCLUDED; do prune+=(-o -path "$home_dir/$name"); done
-  # -L: dotfile managers link config directories into place.
-  find -L "${config_paths[@]}" \( "${prune[@]}" \) -prune -o -type f -print0 > "$work/files" 2>"$work/err"
+  # -L: dotfile managers link config directories into place. What is still a link
+  # then does not resolve.
+  : > "$work/links"
+  # shellcheck disable=SC2016  # expanded by the inner sh
+  find -L "${config_paths[@]}" \( "${prune[@]}" \) -prune -o -type f -print0 \
+    -o -type l -exec sh -c 'printf "%s\0" "$@" >> "$0"' "$work/links" {} + > "$work/files" 2>>"$work/err"
+  while IFS= read -r -d '' link; do unresolved "$link"; done < "$work/links" >> "$work/err"
   search_files config "user-level config"
 else
   field TIER_CONFIG not_searched
@@ -210,7 +259,7 @@ code_search() { # owner term limit; sets $hits, $total and $partial
   read -r total partial <<<"$(head -1 <<<"$reply")"
 }
 search_owner() {
-  local owner="$1" found=false
+  local owner="$1" found=false listed
   for control in "${controls[@]}"; do
     code_search "$owner" "$control" 1 || return 1
     if [ -n "$hits" ]; then found=true; break; fi
@@ -219,8 +268,9 @@ search_owner() {
   for term in "${terms[@]}"; do
     code_search "$owner" "$term" 100 || return 1
     [ "$partial" = false ] || issue WARN truncated "owner $owner, $term: GitHub reports an incomplete search"
+    listed=$(grep -c . <<<"$hits")
+    [ "$total" -le "$listed" ] || issue WARN truncated "owner $owner, $term: the first $listed of $total matches are listed"
     [ -n "$hits" ] || continue
-    [ "$total" -le 100 ] || issue WARN truncated "owner $owner, $term: the first 100 of $total matches are listed"
     while IFS="$TAB" read -r repo file; do
       printf '%s\t%s\t-\tcode-search\t%s\n' "$repo" "$file" "$term"
     done <<<"$hits" >> "$work/rows"
