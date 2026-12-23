@@ -1,6 +1,6 @@
 ---
 created: 2025-12-17
-modified: 2026-12-03
+modified: 2026-12-22
 reviewed: 2026-07-27
 description: Show blueprint version, config, PRD/ADR/PRP counts, and feature tracker progress. Use when auditing traceability, orphan docs, or stale generated content.
 args: "[--report-only]"
@@ -111,7 +111,7 @@ minted. Run both; neither subsumes the other.
 ### Step 3: Check for upgrade availability
 
 - Compare `format_version` in manifest with current plugin version
-- Current format version: **3.4.0**
+- Current format version: **3.5.0**
 - If manifest version < current → upgrade available
 
 ### Step 3a: Monorepo portfolio refresh (v3.3.0+)

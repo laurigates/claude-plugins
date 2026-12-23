@@ -148,10 +148,26 @@ def collect_sections(body: str) -> dict[str, int]:
 # --------------------------------------------------------------------------
 
 
+def resolve_local(root: dict, ref: str) -> dict:
+    """The definition a `#/...` reference names."""
+    node = root
+    for part in ref[2:].split("/"):
+        node = node[part]
+    return node
+
+
 def schema_chain(root: dict, path) -> list[dict]:
-    """Every subschema from the root down to the one that failed."""
+    """Every subschema from the root down to the one that failed.
+
+    A local `$ref` is followed. jsonschema leaves the reference itself out of the
+    failing path, so without this the walk stops there and drops any severity or
+    wording set inside the definition.
+    """
     node, chain = root, [root]
     for key in path:
+        while isinstance(node, dict) and str(node.get("$ref", "")).startswith("#/"):
+            node = resolve_local(root, node["$ref"])
+            chain.append(node)
         if isinstance(node, dict) and key in node:
             node = node[key]
         elif isinstance(node, list) and isinstance(key, int) and key < len(node):

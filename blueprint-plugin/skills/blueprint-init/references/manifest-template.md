@@ -2,7 +2,7 @@
 
 The `docs/blueprint/manifest.json` that Step 7 writes.
 
-## manifest.json (v3.4.0 schema)
+## manifest.json (v3.5.0 schema)
 
 ```json
 {

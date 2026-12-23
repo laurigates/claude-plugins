@@ -1,6 +1,6 @@
 ---
 created: 2026-01-15
-modified: 2026-11-14
+modified: 2026-12-22
 reviewed: 2026-05-29
 description: Derive PRDs, ADRs, PRPs from git history, docs, and codebase. Use when onboarding a project to blueprint, generating a PRD or ADRs retroactively, or extracting features from conventional commits.
 args: "[--quick] [--since DATE]"
@@ -158,7 +158,7 @@ For each document type, use templates and patterns from [REFERENCE.md](REFERENCE
 
 ### Step 8: Update manifest and report results
 
-1. Update `docs/blueprint/manifest.json` with import metadata: timestamp, commits analyzed, confidence scores, generated artifacts
+1. Update `docs/blueprint/manifest.json` as in [REFERENCE.md](REFERENCE.md#manifest-update-format): `updated_at` and the `structure` flags only. Counts go to the task registry in Step 9
 
 ### Step 8.5: Offer GitHub issues for generated docs (optional)
 

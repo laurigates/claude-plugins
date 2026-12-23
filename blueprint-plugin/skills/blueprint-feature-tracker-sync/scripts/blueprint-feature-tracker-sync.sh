@@ -16,10 +16,9 @@
 # The script WRITES the backfilled tracker back in place (mirrors the
 # skill's Step 3b/Step 7 behaviour); pass --dry-run to skip the write.
 #
-# Both shapes of `features` are handled (#2867): the OBJECT keyed by FR id that
-# schemas/feature-tracker.schema.json declares (FR category -> nested
-# `features` object of FR sub-features), and the flat ARRAY of records that
-# reporting repos use. The resolved shape is reported as
+# Both shapes of `features` that schemas/feature-tracker.schema.json accepts are
+# handled (#2867): the OBJECT keyed by FR id (FR category -> nested `features`
+# object of FR sub-features, or flat records), and the flat ARRAY of records. The resolved shape is reported as
 # FEATURES_SHAPE=object|array|absent and is written back unchanged.
 #
 # Exit 0 on OK/WARN, 1 on ERROR. Any failed jq step is an ERROR: the script

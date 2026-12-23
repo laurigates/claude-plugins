@@ -152,33 +152,10 @@ Rate confidence based on:
 
 ## Manifest Format
 
-```json
-{
-  "derived_rules": {
-    "last_derived_at": "ISO-8601-timestamp",
-    "commits_analyzed": N,
-    "conventional_commits_percentage": 85,
-    "rules_generated": N,
-    "rules_by_category": {
-      "code-style": N,
-      "testing-standards": N,
-      "api-conventions": N,
-      "error-handling": N,
-      "dependencies": N,
-      "security-practices": N
-    },
-    "source_commits": [
-      {
-        "sha": "{sha}",
-        "date": "ISO-8601",
-        "type": "refactor|fix|feat|chore",
-        "message": "commit message",
-        "rule_generated": "code-style.md"
-      }
-    ]
-  }
-}
-```
+Commit and rule counts go to `task_registry["derive-rules"]`, written by Step 7 of
+the skill, and source commits to each rule file. The manifest schema is closed: a
+`derived_rules` block, or statistics keys inside `generated.rules` (a map keyed by
+rule filename), make the manifest invalid.
 
 ## Tips
 

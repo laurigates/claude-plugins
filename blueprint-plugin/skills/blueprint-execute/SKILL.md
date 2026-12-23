@@ -109,12 +109,12 @@ For each other enabled auto_run task, check if due based on schedule:
 git rev-list --count HEAD 2>/dev/null || echo 0
 find docs/prds -name "*.md" 2>/dev/null | wc -l
 find docs/adrs -name "*.md" 2>/dev/null | wc -l
-cat docs/blueprint/manifest.json | jq -r '.derived_rules.last_derived_at // empty'
+cat docs/blueprint/manifest.json | jq -r '.task_registry["derive-rules"].last_completed_at // empty'
 ```
 
 **If git history (>10 commits) but NO PRDs and NO ADRs**: Prompt for derivation method (derive all, PRD only, ADRs only, or skip). Execute selected action, then **Exit**.
 
-**If git history but NO derived rules**: Prompt to derive rules from git. If yes, run `/blueprint:derive-rules`, then **Exit**.
+**If git history but NO derived rules** (the last command printed nothing): Prompt to derive rules from git. If yes, run `/blueprint:derive-rules`, then **Exit**.
 
 ### 4. Check for Stale/Modified Generated Content
 

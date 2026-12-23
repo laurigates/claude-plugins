@@ -1,6 +1,6 @@
 ---
 created: 2026-01-02
-modified: 2026-11-14
+modified: 2026-12-22
 reviewed: 2026-04-25
 name: feature-tracking
 description: Track feature implementation against requirements with hierarchical FR codes and TODO.md sync. Use when linking features to PRDs or recalculating completion stats.
@@ -93,7 +93,7 @@ jq '.statistics' docs/blueprint/feature-tracker.json
 
 ### List incomplete features
 ```bash
-jq -r '.. | objects | select(.status == "not_started") | .name' docs/blueprint/feature-tracker.json
+jq -r '.. | objects | select(.status == "not_started") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
 ```
 
 ### Show PRD completion
@@ -103,7 +103,7 @@ jq '.prds | to_entries | .[] | "\(.key): \(.value.status)"' docs/blueprint/featu
 
 ### List features by phase
 ```bash
-jq -r '.. | objects | select(.phase == "phase-1") | .name' docs/blueprint/feature-tracker.json
+jq -r '.. | objects | select(.phase == "phase-1") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
 ```
 
 ### Count features by status
@@ -119,10 +119,30 @@ schemas/feature-tracker.schema.json
 ```
 
 Key schema features:
-- Strict FR code validation: `^FR\d+(\.\d+)*$`
+- `features` as a flat list or as an object keyed by FR code; see [Shapes of `features`](#shapes-of-features)
+- FR code validation: `FR1`, `FR1.2`, `FR-001`, `NFR-1`, `FR-GL-001`
 - Phase pattern validation: `^phase-\d+$`
 - Recursive feature definitions for nesting
+- One status vocabulary in every shape: `not_started`, `in_progress`, `partial`, `complete`, `blocked`
 - PRD naming pattern: `^PRD_[A-Z_]+$`
+
+### Shapes of `features`
+
+Keep the shape a tracker already has. Use the flat list for a PRD whose
+requirements have no hierarchy, nested groups when the FR codes are
+hierarchical. A flat record needs `status` and one of `name`, `title` or
+`description`; a list entry also needs `id` (or `code`). Other keys are free.
+
+```json
+{"features": [{"id": "FR-001", "title": "Login", "status": "complete"}]}
+```
+
+```json
+{"features": {"FR1": {"name": "Accounts", "features": {
+  "FR1.1": {"name": "Login", "status": "complete", "phase": "phase-1"}}}}}
+```
+
+An object keyed by FR code may also hold flat records directly.
 
 ### Validate tracker
 
