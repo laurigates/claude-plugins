@@ -143,6 +143,28 @@ turns both off. The end nudge's phrase list, turn threshold, window and offer
 text are copies of the shell hook's, and `adapters/tests/pi-session-nudges.test.ts`
 reads the hook and fails when they diverge.
 
+## Asking the user
+
+pi has no `AskUserQuestion`, so a skill that asks follows its fallback sentence:
+plain text, then the end of the turn (#4006; the convention is
+`.claude/rules/skill-execution-structure.md` § Confirmation Gates).
+
+An extension can provide the tool. A throwaway extension on pi 1.11.0
+(2026-12-23, scripted model, tmux) showed:
+
+| Question | Result |
+|---|---|
+| Can a registered tool open a dialog mid-turn? | Yes. `ctx.ui.select()` waited for the answer, and the same turn streamed on after it |
+| Does an open dialog disturb a parallel tool? | No. A `bash` call from the same message kept updating behind it and finished |
+| Do the end-of-turn nudges race the question? | No. `agent_settled` fired only after the answer and the rest of the turn |
+| Is Claude Code's name accepted? | Yes. A tool registered as `AskUserQuestion` reaches the model under that name, so skills would need no rewording |
+| What happens without a UI (`-p`)? | `ctx.hasUI` is false, so the tool can return `{ "status": "no-ui", "questions": [...] }` at once and the model goes on |
+
+`ctx.ui.select()` picks one option; `multiSelect` and several questions at once
+need `ctx.ui.custom()`, which works in the TUI only. pi's bundled
+`examples/extensions/questionnaire.ts` does several questions that way. The
+adapter ships no such tool yet.
+
 ## Extension surfaces
 
 pi ships without subagents and without an MCP client by design, so running the
