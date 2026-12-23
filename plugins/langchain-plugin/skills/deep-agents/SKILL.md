@@ -2,10 +2,10 @@
 name: deep-agents
 description: Build hierarchical AI agents with the deepagents npm package. Use when creating orchestrators that plan multi-step tasks, delegate to child agents, or maintain persistent memory.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-08
-modified: 2026-12-22
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Deep Agents
@@ -40,28 +40,28 @@ npm install deepagents
 npm install @langchain/openai  # or @langchain/anthropic, @langchain/google-genai
 ```
 
-`deepagents` declares `langsmith` as a peer dependency (for tracing) and builds on
-`@langchain/langgraph` + `@langchain/core`, which are pulled in transitively.
+`deepagents` declares `langchain`, `@langchain/core`, `@langchain/langgraph` and
+`langsmith` as peer dependencies. npm 7+ and pnpm 8+ install them; with Yarn, add
+them yourself. The examples are for `deepagents` 1.18.
 
 ## Basic Agent Setup
 
 `createDeepAgent()` returns a compiled LangGraph graph. The model can be a
-provider-prefixed string (e.g. `"openai:gpt-5"`) or a model instance.
+provider-prefixed string (`"openai:<current-model-id>"`) or a model instance.
 
 ```typescript
 import { createDeepAgent } from "deepagents";
 import { ChatOpenAI } from "@langchain/openai";
+import { todoListMiddleware } from "langchain";
 
-const model = new ChatOpenAI({
-  model: "gpt-5",
-  temperature: 0,
-});
+const model = new ChatOpenAI({ model: "<current-model-id>" });
 
 const agent = createDeepAgent({
   model,
   systemPrompt: `You are a research assistant.
     Break complex questions into steps using write_todos.
     Use read_file and write_file to manage context.`,
+  middleware: [todoListMiddleware()], // adds write_todos
 });
 
 const result = await agent.invoke({
@@ -69,29 +69,26 @@ const result = await agent.invoke({
 });
 ```
 
-For browser or Node-explicit builds, import the backend-scoped entrypoints:
-
-```typescript
-import { createDeepAgent, StateBackend } from "deepagents/browser";
-import { createDeepAgent, FilesystemBackend } from "deepagents/node";
-```
+In a browser build, import from `deepagents/browser`, which leaves out the
+Node-only backends such as `FilesystemBackend`.
 
 ## Built-in Tools
 
-Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
-`write_file`, `edit_file`, `glob`, `grep`, and `task`.
+Every agent gets `ls`, `read_file`, `write_file`, `edit_file`, `delete`, `glob`,
+`grep`, and `task`. `write_todos` is opt-in: pass `todoListMiddleware()` in
+`middleware`. `execute` appears only with a sandbox or local-shell backend.
 
 ### Planning Tools
 
 ```typescript
-// write_todos - Task decomposition (available automatically)
+// write_todos - Task decomposition (needs todoListMiddleware)
 
 // The agent uses it to plan:
-// write_todos([
-//   { task: "Search for X", status: "pending" },
-//   { task: "Analyze results", status: "pending" },
-//   { task: "Write summary", status: "pending" },
-// ])
+// write_todos({ todos: [
+//   { content: "Search for X", status: "in_progress" },
+//   { content: "Analyze results", status: "pending" },
+//   { content: "Write summary", status: "pending" },
+// ] })
 ```
 
 ### File System Tools
@@ -103,11 +100,13 @@ Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
 // read_file - Read file content
 // write_file - Write/create files
 // edit_file - Modify existing files
+// delete    - Remove files
 // glob      - Match files by pattern
 // grep      - Search file contents
 
 // The agent stores intermediate results in files
-// to prevent context overflow.
+// to prevent context overflow. The default StateBackend keeps
+// them in the thread's state, not on disk.
 ```
 
 ### Subagent Delegation
@@ -129,10 +128,10 @@ Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
 | Context | Pattern |
 |---------|---------|
 | Large docs | Write to file, read sections as needed |
-| Multi-step | Use `write_todos` to track progress |
+| Multi-step | Add `todoListMiddleware()` for `write_todos` |
 | Focused work | Delegate via the `task` tool |
 | Long sessions | Enable checkpointing |
-| Learned patterns | Store via LangGraph `store` |
+| Learned patterns | Route `/memories/` to a `StoreBackend` |
 | Debug | Enable `LANGSMITH_TRACING` |
 
 ## Quick Reference
@@ -149,11 +148,12 @@ Deep Agents ships these tools automatically: `write_todos`, `ls`, `read_file`,
 
 | Tool | Purpose |
 |------|---------|
-| `write_todos` | Plan and track tasks |
+| `write_todos` | Plan and track tasks (opt-in) |
 | `ls` | List directory |
 | `read_file` | Read file contents |
 | `write_file` | Create/overwrite file |
 | `edit_file` | Modify file section |
+| `delete` | Remove a file |
 | `glob` | Match files by pattern |
 | `grep` | Search file contents |
 | `task` | Delegate to a subagent |
