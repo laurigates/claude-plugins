@@ -10,8 +10,10 @@
 # SKILLS ARE NOT INSTALLED VIA COPYING. They reach Antigravity CLI in place
 # via configure-antigravity.sh, which registers skills.json.
 #
-# Usage: ./scripts/install-antigravity.sh [target] [--agents-only] [--hooks-only] [--plugin NAME ...]
+# Usage: ./scripts/install-antigravity.sh [target] [--agents-only] [--hooks-only] [--replace-hooks] [--plugin NAME ...]
 #   target defaults to ~/.gemini/config (global)
+#   --replace-hooks makes the active hook list exactly the selected plugins',
+#   where a scoped install otherwise keeps the hooks of other plugins.
 #   Each --plugin limits the install to that plugin's subagents and safety
 #   hooks; when the selected plugins ship no safety hooks, none are installed.
 set -euo pipefail
@@ -20,10 +22,13 @@ install_script_dir="$(cd "$(dirname "$0")" && pwd)"
 install_repo_root="$(cd "$install_script_dir/.." && pwd)"
 # shellcheck source=/dev/null  # lib/plugin-args.sh, linted on its own
 . "$install_script_dir/lib/plugin-args.sh"
+# shellcheck source=/dev/null  # lib/agy-scope.sh, linted on its own
+. "$install_script_dir/lib/agy-scope.sh"
 
 install_target=""
 install_agents=1
 install_hooks=1
+install_replace_hooks=0
 install_plugin_args=()
 install_plugins=()
 
@@ -31,6 +36,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --agents-only) install_hooks=0; shift ;;
         --hooks-only)  install_agents=0; shift ;;
+        --replace-hooks) install_replace_hooks=1; shift ;;
         --plugin)
             [ "$#" -ge 2 ] || { echo "--plugin needs a plugin name" >&2; exit 2; }
             require_plugin "$install_repo_root" "$2"
@@ -134,6 +140,10 @@ for groups in ours.values():
         for hook in group.get("hooks", []):
             hook["command"] = f"python3 -u {shlex.quote(runner)} pre-tool-use"
 
+# `enabled: false` is how a user switches a hook off without removing it.
+previous = target_data.get(KEY)
+if isinstance(previous, dict) and "enabled" in previous:
+    ours["enabled"] = previous["enabled"]
 target_data[KEY] = ours
 target_path.write_text(json.dumps(target_data, indent=2) + "\n", encoding="utf-8")
 PY
@@ -145,8 +155,12 @@ PY
     # keeps every other plugin's, so installing kubernetes-plugin after
     # git-plugin leaves git-plugin's hooks active. An unscoped install exports
     # every hook and replaces the manifest outright.
+    manifest_selection=()
+    if [ "$install_replace_hooks" -eq 0 ]; then
+        manifest_selection=(${install_plugins[@]+"${install_plugins[@]}"})
+    fi
     python3 - "$install_target/hooks_manifest.json" "$install_tmp/hooks_manifest.json" \
-        ${install_plugins[@]+"${install_plugins[@]}"} <<'PY'
+        ${manifest_selection[@]+"${manifest_selection[@]}"} <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -177,22 +191,7 @@ PY
 fi
 
 receipt="$install_target/.claude-plugins-antigravity-receipt"
-# Record the plugin scope so `just harness-sync` refreshes a scoped install
-# without widening it. A scoped install adds to what is there, so its names join
-# an earlier scope, and an unscoped install (or a receipt from before scopes were
-# recorded) stays "all".
-receipt_scope="all"
-if [ "${#install_plugins[@]}" -gt 0 ]; then
-    if [ -f "$receipt" ]; then
-        receipt_previous="$(sed -n 's/^plugins=//p' "$receipt")"
-        receipt_previous="${receipt_previous:-all}"
-    else
-        receipt_previous=""
-    fi
-    if [ "$receipt_previous" != "all" ]; then
-        receipt_scope="$(printf '%s\n' "$receipt_previous" "${install_plugins[@]}" | tr ' ' '\n' | sed '/^$/d' | sort -u | paste -sd ' ' -)"
-    fi
-fi
+receipt_scope="$(agy_scope_after "$install_target" "$install_repo_root" add ${install_plugins[@]+"${install_plugins[@]}"})"
 printf 'installed_at=%s\nagents=%s\nhook_scripts=%s\nplugins=%s\n' \
     "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$installed_agents_count" "$installed_hooks_count" "$receipt_scope" > "$receipt"
 

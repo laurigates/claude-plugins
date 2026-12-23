@@ -4,8 +4,8 @@
 #
 # Non-destructive: if <target>/skills.json exists, existing user entries are preserved
 # and this marketplace's plugin skill directories are merged. With --remove, this
-# marketplace's entries are cleanly removed. An add also drops entries that point
-# into this checkout at a directory that no longer exists.
+# marketplace's entries are cleanly removed. An add also drops plugin
+# paths that no longer exist. Both record the plugin scope (lib/agy-scope.sh).
 #
 # Usage: ./scripts/configure-antigravity.sh [target] [--remove] [--plugin NAME ...]
 #   target defaults to ~/.gemini/config (global)
@@ -17,6 +17,8 @@ config_script_dir="$(cd "$(dirname "$0")" && pwd)"
 config_repo_root="$(cd "$config_script_dir/.." && pwd)"
 # shellcheck source=/dev/null  # lib/plugin-args.sh, linted on its own
 . "$config_script_dir/lib/plugin-args.sh"
+# shellcheck source=/dev/null  # lib/agy-scope.sh, linted on its own
+. "$config_script_dir/lib/agy-scope.sh"
 
 config_target=""
 config_action="add"
@@ -62,6 +64,7 @@ echo "PLUGINS=${config_plugins[*]:-all}"
 # Run Python helper to cleanly inspect, merge, or remove JSON entries
 python3 - "$config_repo_root" "$skills_json" "$config_action" ${config_plugins[@]+"${config_plugins[@]}"} <<'PY'
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -97,6 +100,16 @@ if not isinstance(existing_entries, list):
 
 mp_set = set(marketplace_paths)
 
+
+def is_dead(entry, current):
+    path = entry.get("path") if isinstance(entry, dict) else None
+    if not isinstance(path, str) or path in current:
+        return False
+    if not re.search(r"/[^/]+-plugin/skills/?$", path):
+        return False
+    return path.startswith(f"{repo_root}/") or not Path(path).is_dir()
+
+
 if action == "remove":
     # Keep only entries that are NOT part of this marketplace
     new_entries = [e for e in existing_entries if isinstance(e, dict) and e.get("path") not in mp_set]
@@ -113,17 +126,10 @@ else:
         if mp_path not in existing_paths:
             new_entries.append({"path": mp_path})
             added += 1
-    # A path inside this checkout that is no longer a directory is a plugin that
-    # was renamed, moved or deleted; only this script writes such entries.
-    kept_entries = [
-        e
-        for e in new_entries
-        if not (
-            isinstance(e, dict)
-            and str(e.get("path", "")).startswith(f"{repo_root}/")
-            and not Path(e["path"]).is_dir()
-        )
-    ]
+    # Drop a plugin path that is gone: one inside this checkout that is not a
+    # current plugin (it was renamed or moved), or one of a removed checkout.
+    current = {str(d.resolve()) for d in repo_root.glob("plugins/*-plugin/skills")}
+    kept_entries = [e for e in new_entries if not is_dead(e, current)]
     pruned = len(new_entries) - len(kept_entries)
     new_entries = kept_entries
     current_data["entries"] = new_entries
@@ -134,5 +140,8 @@ else:
 
 PY
 
+config_scope="$(agy_scope_after "$config_target" "$config_repo_root" "$config_action" ${config_plugins[@]+"${config_plugins[@]}"})"
+agy_scope_write "$config_target" "$config_scope"
+echo "SCOPE=${config_scope:-none}"
 echo "STATUS=OK"
 echo "=== END ANTIGRAVITY CONFIGURE ==="

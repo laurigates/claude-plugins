@@ -15,7 +15,7 @@ just harness-check               # report only
 |---|---|---|
 | `✓` | `OK` | matches this checkout |
 | `↻` | `FIXED` | was wrong; fixed, and a second probe passed |
-| `!` | `WARN` | works, but outdated or degraded (a newer CLI, no ollama) |
+| `!` | `WARN` | works, but outdated or degraded (a newer CLI, no ollama), or switched off by you |
 | `✗` | `ERROR` | missing or outdated content, or a fix that did not take |
 | `·` `–` | `INFO` `SKIP` | context, or a harness that is not installed |
 
@@ -28,33 +28,47 @@ Subagents and safety hooks are generated from the checkout into a temporary
 directory and compared file by file with the installed copies, so an install that
 exists but predates the current plugins is reported.
 
-| Surface | pi | agy | OpenCode |
+| Surface | pi | agy | OpenCode 1.x |
 |---|---|---|---|
 | CLI version | `mise upgrade`, when mise provides it | `agy update` | `mise upgrade`, when mise provides it |
 | Skills | adapter in `settings.json` | every plugin in `skills.json`, no dead paths | adapter and `permission.skill: deny` in `opencode.json` |
 | Subagents | file contents | file contents | file contents |
 | Safety hooks | `plugin-hooks` extension | registration, hook list, scripts | hook plugins and scripts |
-| Packages | pi-subagents, an MCP client, and newer versions of unpinned packages | | |
+| Packages | pi-subagents, an MCP client, and newer versions of unpinned npm packages | | |
 
 `agy update` has no dry run, so `harness-check` only prints agy's version.
+
+**OpenCode 2.x** loads neither the adapter (it wants a plugin directory) nor the
+generated hook plugins (they have no v2 default export). `harness-sync` reports
+that and writes nothing for it.
 
 The checkout itself is reported when it is behind `origin/main` or on another
 branch, but not changed.
 
 ## What it keeps
 
+- **Files this repo did not install.** Sync records what it writes in
+  `.claude-plugins-files.json` beside each harness's files. An agent that has one
+  of our names but is neither recorded nor recognisable by its title or
+  description is yours: it is named in the row and left alone. A file from before
+  the record existed is copied to `claude-plugins-backup/` before it is replaced.
+  A recorded file that this repo no longer ships is removed, unless you edited it.
 - **Plugin scope.** It reads the names a scoped setup recorded: `plugins` in
   `skill-discovery.json` (pi), the adapter's `plugins` option (OpenCode), and
-  `plugins=` in `.claude-plugins-antigravity-receipt` (agy). An agy receipt from
-  before scopes were recorded reads as every plugin; run
-  `just setup-antigravity <plugin>...` on a fresh config to record one.
+  `plugins=` in `.claude-plugins-antigravity-receipt` (agy), which the
+  `configure-`, `unconfigure-` and `install-antigravity` recipes maintain. A
+  malformed scope is an error and installs nothing. An agy receipt from before
+  scopes were recorded reads as every plugin; `just unconfigure-antigravity`
+  followed by `just setup-antigravity <plugin>...` records one.
+- **What you switched off**: a `-path` entry or `-builtin:mcp` in pi's
+  `extensions`, `enabled: false` on agy's `claude-safety-hooks`, and your own
+  `permission.skill` rules in OpenCode.
 - **pi agent models.** An installed agent whose `model:` is not a Claude tier, or
   that has no `model:` line, keeps that choice. A new agent takes the model most
   installed agents of its tier use.
 - **Version pins**, in mise and in pi's `packages`.
-- **Everything this repo did not write**: other agents, hooks, extensions, skills
-  paths and settings keys. A config that does not parse is reported and left as
-  it is.
+- **Configs it cannot rewrite safely.** One that does not parse, or an
+  `opencode.json(c)` with comments, is reported and left as it is.
 
 It refuses to write from a linked worktree, whose content may be unmerged and
 whose path disappears when the branch lands.

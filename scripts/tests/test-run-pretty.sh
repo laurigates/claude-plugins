@@ -7,6 +7,7 @@
 #   B. FORCE_COLOR alone does not style a pipe (tmux sets it in every pane)
 #   C. the human view keeps the exit code and ends in a verdict naming the cause
 #   D. a status table shows the flagged rows and counts the rest
+#      and a finding column, a 🔴 row and an unlisted ISSUE_COUNT all count
 #   E. colour: NO_COLOR beats FORCE_COLOR, in both run-pretty.py and ui.sh
 #   F. a missing or non-executable command exits 127 / 126
 set -uo pipefail
@@ -101,6 +102,24 @@ check "D: a failed row names its column" yes "$(has '✗ three  JSON' "$out")"
 check "D: good rows are counted, not listed" yes "$(has '✓ 1 of 3 rows ok' "$out")"
 check "D: a table without verdicts keeps its rows" yes "$(has 'Total   3' "$out")"
 check "D: verdict counts the flagged rows" "! review 2 warnings" "$(tail -n 1 <<<"$out")"
+
+cat >"$tmp/findings.sh" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  issues) printf '| Plugin | README | Issues |\n|---|---|---|\n| a | ✓ | OK |\n| b | ✓ | Missing keywords |\n' ;;
+  leak) printf '| Severity | File | Issue |\n|---|---|---|\n| 🔴 | x.yml | Token pattern detected |\n' ;;
+  capped) printf '=== X ===\nSTATUS=WARN\nISSUE_COUNT=144\nISSUES:\n  - SEVERITY=WARN TYPE=t MSG=one\n=== END X ===\n' ;;
+  skip) printf 'STATUS=SKIP\nISSUE_COUNT=0\n' ;;
+esac
+SH
+chmod +x "$tmp/findings.sh"
+finding() { REPORT_VIEW=human "$pretty" x -- "$tmp/findings.sh" "$1"; }
+check "D: text in an Issues column is a finding" yes "$(has '! b  Missing keywords' "$(finding issues)")"
+check "D: and is counted" "! x 1 warning" "$(finding issues | tail -n 1)"
+check "D: a 🔴 row leads with its subject" yes "$(has '✗ x.yml  Token pattern detected' "$(finding leak)")"
+check "D: and is counted" "! x 1 warning" "$(finding leak | tail -n 1)"
+check "D: ISSUE_COUNT wins over a capped list" "! x 144 warnings" "$(finding capped | tail -n 1)"
+check "D: STATUS=SKIP is not ok" "– x skipped" "$(finding skip | tail -n 1)"
 
 echo "=== TEST E: colour ==="
 view() { env "$@" REPORT_VIEW=human "$pretty" demo -- "$tmp/report.sh"; }

@@ -37,19 +37,23 @@ TABLE_RULE = re.compile(r"^\|[\s:|-]+\|$")
 PLAIN_LEVEL = re.compile(r"^\s*(?:- )?(WARN(?:ING)?|ERROR|FAIL(?:ED)?)\b[:=]?\s*(.*)$")
 
 GOOD_CELLS = {"✅", "✓", "OK", "PASS"}
-WARN_CELLS = {"⚠️", "⚠", "WARN", "STALE"}
-BAD_CELLS = {"❌", "✗", "ERROR", "FAIL", "MISSING"}
+WARN_CELLS = {"⚠️", "⚠", "🟡", "🟠", "WARN", "STALE"}
+BAD_CELLS = {"❌", "✗", "🔴", "ERROR", "FAIL", "MISSING"}
+# Columns that hold findings as text; any other value there is a finding.
+FINDING_COLUMNS = {"Issues", "Missing Fields"}
+NO_FINDING = GOOD_CELLS | {"", "-", "0", "none", "None"}
 SEVERITY_LEVEL = {"ERROR": "error", "WARN": "warn", "WARNING": "warn"}
 # Keys whose whole value is a verdict on the row's subject: PASS=./test-a.sh
 ROW_KEYS = {"PASS": "ok", "SKIP": "skip", "FAIL": "error"}
 STATUS_LEVEL = {
+    "SKIP": "skip",
     "OK": "ok",
     "PASS": "ok",
     "WARN": "warn",
     "ERROR": "error",
     "FAIL": "error",
 }
-RANK = {"ok": 0, "warn": 1, "error": 2}
+RANK = {"skip": 0, "ok": 1, "warn": 2, "error": 3}
 LABEL_WIDTH = 24
 
 
@@ -57,10 +61,20 @@ def split_row(line):
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
-def row_level(cells):
+def row_findings(header, cells):
+    """The text of the finding columns that say something."""
+    named = zip(header, cells, strict=False)
+    return [
+        cell
+        for name, cell in named
+        if name in FINDING_COLUMNS and cell not in NO_FINDING
+    ]
+
+
+def row_level(header, cells):
     if any(cell in BAD_CELLS for cell in cells):
         return "error"
-    if any(cell in WARN_CELLS for cell in cells):
+    if any(cell in WARN_CELLS for cell in cells) or row_findings(header, cells):
         return "warn"
     if any(cell in GOOD_CELLS for cell in cells):
         return "ok"
@@ -76,6 +90,7 @@ class Renderer:
         self.reason = ""
         self.flagged_lines = 0
         self.flagged_rows = 0
+        self.issue_count = 0
 
     def emit(self, text=""):
         self.write(text + "\n")
@@ -121,6 +136,7 @@ class Renderer:
             self.reason = self.reason or value
             return
         if key == "ISSUE_COUNT":
+            self.issue_count += int(value) if value.isdigit() else 0
             return
         if key in ROW_KEYS:
             self.emit(f"  {self.style.mark(ROW_KEYS[key])} {value}")
@@ -162,7 +178,7 @@ class Renderer:
             return
         header = split_row(lines[0])
         rows = [split_row(line) for line in lines[2:]]
-        levels = [row_level(row) for row in rows]
+        levels = [row_level(header, row) for row in rows]
         if any(levels):
             self.status_table(header, rows, levels)
         else:
@@ -170,6 +186,9 @@ class Renderer:
 
     def status_table(self, header, rows, levels):
         """Name each row that is not all-good and the columns that made it so."""
+        # A leading status column is the marker, not the subject.
+        if all(row[0] in GOOD_CELLS | WARN_CELLS | BAD_CELLS for row in rows):
+            header, rows = header[1:], [row[1:] for row in rows]
         width = max(len(row[0]) for row in rows)
         for row, level in zip(rows, levels, strict=True):
             if level == "ok":
@@ -185,6 +204,7 @@ class Renderer:
                 for name, cell in zip(names, cells, strict=False)
                 if cell in BAD_CELLS | WARN_CELLS and name not in ("Overall", "Status")
             ]
+            flagged += row_findings(header, row)
             detail = ", ".join(flagged) or ", ".join(
                 c for c in cells if c not in GOOD_CELLS
             )
@@ -208,7 +228,8 @@ class Renderer:
         took = self.style.paint(f"{seconds:.0f}s", "dim") if seconds >= 1 else ""
         reason = f" — {self.reason}" if self.reason else ""
         # A flagged table row is usually itemised again below the table.
-        flagged = self.flagged_lines or self.flagged_rows
+        # A report may also list fewer issues than it counts.
+        flagged = max(self.flagged_lines or self.flagged_rows, self.issue_count)
         if code != 0:
             level, text = "error", f"failed (exit {code}){reason}"
         elif self.status == "error":
@@ -218,6 +239,8 @@ class Renderer:
                 "warn",
                 f"{flagged} warning{'s' if flagged != 1 else ''}{reason}",
             )
+        elif self.status == "skip":
+            level, text = "skip", f"skipped{reason}"
         elif self.status == "warn":
             level, text = "warn", f"warning{reason}"
         else:

@@ -235,15 +235,28 @@ assert "a dead path outside this checkout is the user's and stays" \
 
 echo "=== TEST M: the receipt records the plugin scope ==="
 receipt_scope() { sed -n 's/^plugins=//p' "$1/.claude-plugins-antigravity-receipt"; }
+scope_is() { # scope_is <description> <expected>
+  assert "$1 (got '$(receipt_scope "$target_m")')" "$([ "$(receipt_scope "$target_m")" = "$2" ] && echo true || echo false)"
+}
 target_m="$fixture/target_m"
-bash "$install" "$target_m" --plugin macos-plugin >/dev/null
+bash "$configure" "$target_m" --plugin macos-plugin >/dev/null
+scope_is "configure records a scope before anything is installed" "macos-plugin"
 bash "$install" "$target_m" --plugin git-plugin >/dev/null
-assert "scoped installs accumulate their names (got $(receipt_scope "$target_m"))" \
-  "$([ "$(receipt_scope "$target_m")" = "git-plugin macos-plugin" ] && echo true || echo false)"
+scope_is "a scoped install joins it" "git-plugin macos-plugin"
+bash "$configure" "$target_m" --remove --plugin macos-plugin >/dev/null
+scope_is "a scoped remove leaves the rest" "git-plugin"
+bash "$configure" "$target_m" --remove >/dev/null
+scope_is "a full remove empties it" ""
+assert "the receipt's other lines are kept" \
+  "$(grep -q '^agents=' "$target_m/.claude-plugins-antigravity-receipt" && echo true || echo false)"
+bash "$configure" "$target_m" --plugin git-plugin >/dev/null
+scope_is "a scoped setup after a full remove starts fresh" "git-plugin"
 printf 'installed_at=x\nagents=1\n' >"$target_m/.claude-plugins-antigravity-receipt"
-bash "$install" "$target_m" --plugin git-plugin >/dev/null
-assert "a receipt from before scopes were recorded reads as all" \
-  "$([ "$(receipt_scope "$target_m")" = "all" ] && echo true || echo false)"
+bash "$configure" "$target_m" --plugin git-plugin >/dev/null
+scope_is "a receipt from before scopes were recorded reads as all" "all"
+bash "$configure" "$target_m" --remove --plugin git-plugin >/dev/null
+assert "removing one plugin from all names the others" \
+  "$(case " $(receipt_scope "$target_m") " in *" git-plugin "*) echo false ;; *" macos-plugin "*) echo true ;; *) echo false ;; esac)"
 
 echo ""
 echo "=== SUMMARY ==="

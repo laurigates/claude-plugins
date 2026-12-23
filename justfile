@@ -8,9 +8,10 @@ set positional-arguments
 #     closing ✓/!/✗ verdict on a terminal, the script's own bytes through a pipe
 #   - a recipe that prints its own status lines sources {{ui}} for ui_ok & co.
 #   - a tool with its own colours (bun, tsc, biome, uv, pi) runs directly
-pretty := "python3 '" + justfile_directory() + "/scripts/run-pretty.py'"
-ui := justfile_directory() + "/scripts/lib/ui.sh"
-harness := "python3 '" + justfile_directory() + "/scripts/harness.py'"
+pretty := "python3 '" + module_directory() + "/scripts/run-pretty.py'"
+ui := module_directory() + "/scripts/lib/ui.sh"
+# module_directory(), because a parent justfile mounts this one with `mod`.
+harness := "python3 '" + module_directory() + "/scripts/harness.py'"
 
 # System-prompt override A/B testing harness (`just claude-probe::<recipe>`)
 mod claude-probe 'experiments/claude-probe'
@@ -95,7 +96,7 @@ lint-all:
     checks=(lint-context-commands lint-taskwarrior-tags lint-context-engineering lint-infra lint-health lint-shell lint-compliance)
     pids=() failed=()
     for check in "${checks[@]}"; do
-        REPORT_VIEW=human "{{just_executable()}}" --justfile "{{justfile()}}" "$check" >"$logs/$check" 2>&1 &
+        REPORT_VIEW=human "{{just_executable()}}" --justfile "{{module_directory()}}/justfile" "$check" >"$logs/$check" 2>&1 &
         pids+=("$!")
     done
     for i in "${!checks[@]}"; do
@@ -329,7 +330,7 @@ pi-adapter-check *args:
 # Report what the adapter indexes for a directory, and how a query ranks there
 [group: "adapters"]
 pi-adapter-status dir=invocation_directory() query="":
-    @{{pretty}} pi-adapter-status -- bun "{{justfile_directory()}}/adapters/pi/status.ts" "{{dir}}" "{{query}}"
+    @{{pretty}} pi-adapter-status -- bun "{{module_directory()}}/adapters/pi/status.ts" "{{dir}}" "{{query}}"
 
 # Set the `plugins` key of ONE skill-discovery config file, validating every name
 # against the marketplace first (scripts/set-adapter-plugins.sh, tested by
@@ -350,7 +351,7 @@ pi-adapter-scope config=pi_skill_discovery *plugins: (_require-plugins plugins)
 # Trial the pi adapter with ZERO config changes (interactive unless -p is passed)
 [group: "adapters"]
 pi-adapter *args:
-    pi -e "{{justfile_directory()}}/adapters/pi/index.ts" "$@"
+    pi -e "{{module_directory()}}/adapters/pi/index.ts" "$@"
 
 # Persist the adapter into pi's `extensions` array (global ~/.pi/agent/settings.json
 # by default; override target with PI_SETTINGS=<path>, e.g. a project .pi/settings.json).
@@ -429,7 +430,7 @@ configure-opencode *plugins:
 # Install + configure, then print the serve + run next steps; optional plugin names limit all three
 [group: "opencode"]
 [no-exit-message]
-setup-opencode *plugins: (install-opencode plugins) (configure-opencode plugins) && _opencode-next-steps (oc-adapter-check opencode_config "--offline")
+setup-opencode *plugins: (install-opencode plugins) (configure-opencode plugins) && _opencode-next-steps (oc-adapter-check "--offline")
     @{{pretty}} opencode-scope -- ./scripts/set-adapter-plugins.sh opencode "{{opencode_config}}/opencode.json" {{plugins}}
 
 [private]
@@ -459,8 +460,8 @@ install-opencode-ocx target=opencode_config:
 # Check OpenCode's setup against this checkout (no model call, no changes)
 [group: "adapters"]
 [no-exit-message]
-oc-adapter-check target=opencode_config *args:
-    @shift; OPENCODE_CONFIG="{{target}}" {{harness}} check opencode "$@"
+oc-adapter-check *args:
+    @OPENCODE_CONFIG="{{opencode_config}}" {{harness}} check opencode "$@"
 
 # `just configure-opencode` already wires the adapter into a config it generates;
 # this is the path for a hand-tuned config the generator refuses to clobber.
@@ -484,15 +485,17 @@ oc-adapter-unregister target=opencode_config:
 # Local-model defaults (overridable via environment or `just pi_model=… <recipe>`).
 pi_model := env_var_or_default("PI_MODEL", "mlx-community/Qwen3.6-35B-A3B-4bit")
 pi_port := env_var_or_default("PI_PORT", "8080")
+pi_home := env_var_or_default("PI_CODING_AGENT_DIR", "~/.pi/agent")
 # Where `install-pi-agents` writes projected subagents. Global by default; a
 # project that keeps its own agents in .pi/agents/ overrides the global ones
 # (pi resolves project > workspace > global).
-pi_agents_dir := env_var_or_default("PI_AGENTS_DIR", "~/.pi/agent/agents")
+pi_agents_dir := env_var_or_default("PI_AGENTS_DIR", pi_home / "agents")
 # Where `install-pi-hooks` writes the safety-hook extension. Global by default;
 # a project .pi/extensions/ dir loads only once the project is trusted.
-pi_extensions_dir := env_var_or_default("PI_EXTENSIONS_DIR", "~/.pi/agent/extensions")
+pi_extensions_dir := env_var_or_default("PI_EXTENSIONS_DIR", pi_home / "extensions")
 # The pi adapter's config file, where `setup-pi <plugin>...` writes "plugins".
 # Global by default; a project .pi/skill-discovery.json overrides it key by key.
+# The adapter reads this path whatever PI_CODING_AGENT_DIR says.
 pi_skill_discovery := env_var_or_default("PI_SKILL_DISCOVERY", "~/.pi/agent/skill-discovery.json")
 
 # Fail with exit 2 on a name that is not a plugin directory, before a setup
@@ -501,8 +504,8 @@ pi_skill_discovery := env_var_or_default("PI_SKILL_DISCOVERY", "~/.pi/agent/skil
 _require-plugins *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
-    . "{{justfile_directory()}}/scripts/lib/plugin-args.sh"
-    for p in {{plugins}}; do require_plugin "{{justfile_directory()}}" "$p"; done
+    . "{{module_directory()}}/scripts/lib/plugin-args.sh"
+    for p in {{plugins}}; do require_plugin "{{module_directory()}}" "$p"; done
 
 # Serve the local model via mlx-lm (OpenAI-compatible /v1 on the configured port)
 [group: "pi"]
@@ -526,13 +529,13 @@ export-pi-agents out="dist/pi" model="preserve" model_map="" *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
     out="{{out}}"
-    case "$out" in /*) ;; *) out="{{justfile_directory()}}/$out" ;; esac
+    case "$out" in /*) ;; *) out="{{module_directory()}}/$out" ;; esac
     map_args=()
     if [ -n {{quote(model_map)}} ]; then map_args=(--model-map={{quote(model_map)}}); fi
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
-    {{pretty}} export-pi-agents -- python3 "{{justfile_directory()}}/scripts/export-pi-agents.py" \
+    {{pretty}} export-pi-agents -- python3 "{{module_directory()}}/scripts/export-pi-agents.py" \
         --model={{quote(model)}} ${map_args[@]+"${map_args[@]}"} ${flags[@]+"${flags[@]}"} \
-        "{{justfile_directory()}}" "$out"
+        "{{module_directory()}}" "$out"
 
 # Additive: agents you wrote yourself under <target> are preserved — never an
 # rm -rf of a shared directory. No-op with a hint when @tintinweb/pi-subagents is
@@ -563,9 +566,9 @@ install-pi-agents target=pi_agents_dir model="preserve" model_map="" *plugins: (
     map_args=()
     if [ -n {{quote(model_map)}} ]; then map_args=(--model-map={{quote(model_map)}}); fi
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
-    python3 "{{justfile_directory()}}/scripts/export-pi-agents.py" \
+    python3 "{{module_directory()}}/scripts/export-pi-agents.py" \
         --model={{quote(model)}} ${map_args[@]+"${map_args[@]}"} ${flags[@]+"${flags[@]}"} \
-        "{{justfile_directory()}}" "$tmp" >/dev/null
+        "{{module_directory()}}" "$tmp" >/dev/null
     shopt -s nullglob
     exported=("$tmp"/agents/*.md)
     if [ "${#exported[@]}" -eq 0 ]; then
@@ -588,10 +591,10 @@ export-pi-hooks out="dist/pi" *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
     out="{{out}}"
-    case "$out" in /*) ;; *) out="{{justfile_directory()}}/$out" ;; esac
+    case "$out" in /*) ;; *) out="{{module_directory()}}/$out" ;; esac
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
-    {{pretty}} export-pi-hooks -- python3 "{{justfile_directory()}}/scripts/generate-pi-hook-extension.py" \
-        "{{justfile_directory()}}" "$out" ${flags[@]+"${flags[@]}"}
+    {{pretty}} export-pi-hooks -- python3 "{{module_directory()}}/scripts/generate-pi-hook-extension.py" \
+        "{{module_directory()}}" "$out" ${flags[@]+"${flags[@]}"}
 
 # pi auto-discovers <extensions>/*/index.ts, so no settings.json edit is needed.
 # Replaces only a previous install of this extension (its index.ts carries the
@@ -617,8 +620,8 @@ install-pi-hooks target=pi_extensions_dir *plugins:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
-    python3 "{{justfile_directory()}}/scripts/generate-pi-hook-extension.py" \
-        "{{justfile_directory()}}" "$tmp" ${flags[@]+"${flags[@]}"} >/dev/null
+    python3 "{{module_directory()}}/scripts/generate-pi-hook-extension.py" \
+        "{{module_directory()}}" "$tmp" ${flags[@]+"${flags[@]}"} >/dev/null
     if [ ! -d "$tmp/extensions/plugin-hooks" ]; then
         ui_skip "no safety hooks in {{plugins}} — nothing installed in $target"
         [ -e "$dest" ] && ui_note "the existing $dest is unchanged; remove it to drop its hooks"
@@ -672,7 +675,7 @@ export-antigravity out="dist/antigravity":
     #!/usr/bin/env bash
     set -euo pipefail
     out="{{out}}"
-    case "$out" in /*) ;; *) out="{{justfile_directory()}}/$out" ;; esac
+    case "$out" in /*) ;; *) out="{{module_directory()}}/$out" ;; esac
     {{pretty}} export-antigravity -- ./scripts/export-antigravity.sh "$out"
 
 # Install exported subagents into Antigravity agents dir (target: AGY_CONFIG, default ~/.gemini/config); optional plugin names limit it
@@ -715,13 +718,13 @@ unconfigure-antigravity *plugins:
 # Check Antigravity CLI's setup against this checkout (no model call, no changes)
 [group: "antigravity"]
 [no-exit-message]
-agy-check target=agy_config *args:
-    @shift; AGY_CONFIG="{{target}}" {{harness}} check agy "$@"
+agy-check *args:
+    @AGY_CONFIG="{{agy_config}}" {{harness}} check agy "$@"
 
 # End-to-end setup: register skills, install subagents + safety hooks, check; optional plugin names limit all three
 [group: "antigravity"]
 [no-exit-message]
-setup-antigravity *plugins: (configure-antigravity plugins) && _agy-next-steps (agy-check agy_config "--offline")
+setup-antigravity *plugins: (configure-antigravity plugins) && _agy-next-steps (agy-check "--offline")
     #!/usr/bin/env bash
     set -euo pipefail
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done

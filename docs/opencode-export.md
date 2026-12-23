@@ -3,6 +3,10 @@
 This repo's Claude Code skills, subagents, and hooks can run inside
 [OpenCode](https://opencode.ai) against a **local** model served with MLX.
 
+> **OpenCode 1.x only.** OpenCode 2 loads neither the adapter nor the generated
+> hook plugins (checked with 2.1.4 and 2.4.3; 1.19.3 loads the adapter). Install
+> the 1.x line with `mise use -g npm:opencode-ai`.
+
 Three surfaces, three mechanisms — they are not interchangeable:
 
 | Surface | How it reaches OpenCode | Why |
