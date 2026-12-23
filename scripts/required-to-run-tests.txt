@@ -141,10 +141,11 @@ scripts/tests/test-fetch-arxiv-window.sh
 scripts/tests/test-check-dead-tool-grants.sh
 
 # Its only skip is a missing PyYAML, which the workflow provides for the export
-# suites too, so a skip here means the suite stopped running. It is the only test
-# that runs `harness.py sync`, which writes to the user's pi, agy and OpenCode
-# config.
+# suites too, so a skip here means the suite stopped running. These two are the only
+# tests that run `harness.py sync`, which writes to the user's pi, agy and
+# OpenCode config.
 scripts/tests/test-harness.sh
+scripts/tests/test-harness-ownership.sh
 
 # Pure filesystem fixtures -- no network, and nothing beyond POSIX grep/find/awk
 # -- so a skip is never legitimate. Its CASE H reads this repo's own

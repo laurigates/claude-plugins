@@ -23,7 +23,7 @@ Three surfaces, three mechanisms — they are not interchangeable:
 > free, and touches neither skills nor npm.
 
 `just setup-opencode` runs install + configure in one shot, prints the serve/run
-next steps and ends with the OpenCode check. `just setup-opencode git-plugin macos-plugin` limits it to
+next steps. `just setup-opencode git-plugin macos-plugin` limits it to
 those plugins (§ 6).
 
 ## Pipeline overview
@@ -429,11 +429,11 @@ With plugin names, all three surfaces are limited to those plugins:
 `setup-opencode` then runs `scripts/set-adapter-plugins.sh`, which edits only
 the adapter entry's `plugins` key in the live file (through a symlink, keeping
 the file's mode). A bare-string adapter entry becomes a `[path, {plugins}]`
-tuple. With names and no adapter entry it fails with `STATUS=ERROR` and names
-`just oc-adapter-register`, rather than leaving setup unscoped. Run with no
-names, it removes that key, so an unscoped re-run indexes every plugin again. The install
-is additive: agents and hook plugins from an earlier, wider install stay in
-place until you remove them. A name that is not a plugin directory exits 2
+tuple. `setup-opencode` registers the adapter first when the file has no entry for it. Run with no
+names, it removes that key, so an unscoped re-run indexes every plugin again. It
+then runs `just harness-sync opencode` ([`harness-sync.md`](harness-sync.md)),
+which removes agents and hook plugins it installed for a wider scope and keeps
+yours. A name that is not a plugin directory exits 2
 before anything is written; a selected plugin with no agents or hooks is not an
 error.
 

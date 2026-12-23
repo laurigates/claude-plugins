@@ -424,14 +424,30 @@ configure-opencode *plugins:
 
 # Plugin names limit all three surfaces: the adapter indexes only their skills
 # ("plugins" in its opencode.json options), and only their subagents and hook
-# plugins are installed. configure-opencode keeps an existing opencode.json, so
-# set-adapter-plugins.sh then edits the adapter entry there in place; with no
-# names it removes "plugins", so re-running unscoped is really unscoped.
-# Install + configure, then print the serve + run next steps; optional plugin names limit all three
+# plugins are installed. With no names "plugins" is removed, so re-running
+# unscoped is really unscoped. configure-opencode keeps an existing opencode.json;
+# the adapter entry is then added to it.
+# Install + configure for OpenCode 1.x, then print the serve + run next steps; optional plugin names limit all three
 [group: "opencode"]
 [no-exit-message]
-setup-opencode *plugins: (install-opencode plugins) (configure-opencode plugins) && _opencode-next-steps (oc-adapter-check "--offline")
+setup-opencode *plugins: _opencode-1 (_require-plugins plugins) (configure-opencode plugins) && _opencode-next-steps
+    @OPENCODE_CONFIG="{{opencode_config}}" {{harness}} register opencode
     @{{pretty}} opencode-scope -- ./scripts/set-adapter-plugins.sh opencode "{{opencode_config}}/opencode.json" {{plugins}}
+    @OPENCODE_CONFIG="{{opencode_config}}" {{harness}} sync opencode --offline
+
+# OpenCode 2 loads neither the adapter nor the hook plugins (docs/harness-sync.md).
+[private]
+[no-exit-message]
+_opencode-1:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    . "{{ui}}"
+    version="$(opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' || true)"
+    if [ "${version%%.*}" -ge 2 ] 2>/dev/null; then
+        ui_fail "OpenCode $version loads neither our skill adapter nor our hook plugins; nothing was installed"
+        ui_note "OpenCode 1: mise use -g npm:opencode-ai"
+        exit 1
+    fi
 
 [private]
 _opencode-next-steps:
@@ -633,19 +649,19 @@ install-pi-hooks target=pi_extensions_dir *plugins:
     ui_ok "installed $(find "$dest/hook-scripts" -name '*.sh' -not -path '*/lib/*' | wc -l | tr -d ' ') safety hook script(s) in $dest"
     ui_note "pi loads it on the next session; remove $dest to undo"
 
-# Registers the ADR-0022 skill-discovery adapter, installs the subagents and
-# safety hooks, prints the local-provider models.json block + run next steps, and
-# ends with the pi check. `install-pi-agents` self-skips (with a hint) when
-# @tintinweb/pi-subagents is absent, so wiring it in needs no conditional here.
+# Records the plugin scope, then lets harness-sync register the ADR-0022
+# skill-discovery adapter and install pi-subagents, the subagents and the safety
+# hooks, and prints the local-provider models.json block + run next steps.
 # Plugin names limit all three surfaces: the adapter indexes only their skills
 # ("plugins" in PI_SKILL_DISCOVERY, default ~/.pi/agent/skill-discovery.json),
 # and only their subagents and safety hooks are installed. With no names the
 # "plugins" key is removed, so re-running unscoped is really unscoped.
-# Wire pi up end to end: register the adapter, install the subagents and safety hooks, print next steps, check
+# Wire pi up end to end: adapter, subagents, safety hooks, then print next steps; optional plugin names limit all three
 [group: "pi"]
 [no-exit-message]
-setup-pi *plugins: (_require-plugins plugins) pi-adapter-register (install-pi-agents pi_agents_dir "preserve" "" plugins) (install-pi-hooks pi_extensions_dir plugins) && _pi-next-steps (pi-adapter-check "--offline")
+setup-pi *plugins: (_require-plugins plugins) && _pi-next-steps
     @{{pretty}} pi-scope -- ./scripts/set-adapter-plugins.sh pi "{{pi_skill_discovery}}" {{plugins}}
+    @PI_AGENTS_DIR="{{pi_agents_dir}}" PI_EXTENSIONS_DIR="{{pi_extensions_dir}}" PI_SKILL_DISCOVERY="{{pi_skill_discovery}}" {{harness}} sync pi --offline
 
 [private]
 _pi-next-steps:
@@ -721,14 +737,16 @@ unconfigure-antigravity *plugins:
 agy-check *args:
     @AGY_CONFIG="{{agy_config}}" {{harness}} check agy "$@"
 
-# End-to-end setup: register skills, install subagents + safety hooks, check; optional plugin names limit all three
+# Names add to an earlier scoped setup; `just unconfigure-antigravity` first starts over.
+# End-to-end setup: register skills, install subagents + safety hooks; optional plugin names limit all three
 [group: "antigravity"]
 [no-exit-message]
-setup-antigravity *plugins: (configure-antigravity plugins) && _agy-next-steps (agy-check "--offline")
+setup-antigravity *plugins: && _agy-next-steps
     #!/usr/bin/env bash
     set -euo pipefail
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
-    {{pretty}} install-antigravity -- ./scripts/install-antigravity.sh "{{agy_config}}" ${flags[@]+"${flags[@]}"}
+    {{pretty}} configure-antigravity -- ./scripts/configure-antigravity.sh "{{agy_config}}" --all-surfaces ${flags[@]+"${flags[@]}"}
+    AGY_CONFIG="{{agy_config}}" {{harness}} sync agy --offline
 
 [private]
 _agy-next-steps:

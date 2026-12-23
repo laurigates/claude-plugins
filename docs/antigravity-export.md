@@ -223,4 +223,5 @@ differs. The per-harness pages carry the detail:
 
 In all three, an unknown plugin name exits 2 before anything is written, a
 selected plugin with no subagents or safety hooks is not an error, and running
-setup with no names covers every plugin.
+setup with no names covers every plugin. Setup records the scope and runs
+[`harness-sync`](harness-sync.md), which keeps it.

@@ -55,13 +55,13 @@ branch, but not changed.
   A recorded file that this repo no longer ships is removed, unless you edited it.
 - **Plugin scope.** It reads the names a scoped setup recorded: `plugins` in
   `skill-discovery.json` (pi), the adapter's `plugins` option (OpenCode), and
-  `plugins=` in `.claude-plugins-antigravity-receipt` (agy), which the
-  `configure-`, `unconfigure-` and `install-antigravity` recipes maintain. A
-  malformed scope is an error and installs nothing. An agy receipt from before
-  scopes were recorded reads as every plugin; `just unconfigure-antigravity`
-  followed by `just setup-antigravity <plugin>...` records one.
+  `skills_scope=`, `agents_scope=` and `hooks_scope=` in
+  `.claude-plugins-antigravity-receipt` (agy, `scripts/lib/agy-scope.sh`). A
+  malformed scope is an error and installs nothing. An agy setup from before
+  scopes were recorded is read off `skills.json`: fewer than half of the plugins
+  registered is a chosen subset, more is an old full setup.
 - **What you switched off**: a `-path` entry or `-builtin:mcp` in pi's
-  `extensions`, `enabled: false` on agy's `claude-safety-hooks`, and your own
+  `extensions` (also as `pi config` writes it), `enabled: false` on agy's `claude-safety-hooks`, and your own
   `permission.skill` rules in OpenCode.
 - **pi agent models.** An installed agent whose `model:` is not a Claude tier, or
   that has no `model:` line, keeps that choice. A new agent takes the model most
@@ -69,6 +69,19 @@ branch, but not changed.
 - **Version pins**, in mise and in pi's `packages`.
 - **Configs it cannot rewrite safely.** One that does not parse, or an
   `opencode.json(c)` with comments, is reported and left as it is.
+
+- **Skills paths that are not ours.** Only a path inside this checkout, or a
+  missing one of a plugin this repo ships, is removed from agy's `skills.json`,
+  and the row names it.
+
+`just unconfigure-antigravity` removes the skills only. Installed subagents and
+safety hooks stay in use, so sync keeps them current.
+
+`setup-pi`, `setup-antigravity` and `setup-opencode` record the scope and then run
+this sync, so they follow the same rules. The single-surface `install-*` recipes
+copy without the record and replace an agent of the same name.
+
+An OpenCode 1.x CLI is not upgraded to 2.x.
 
 It refuses to write from a linked worktree, whose content may be unmerged and
 whose path disappears when the branch lands.

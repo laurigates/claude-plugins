@@ -223,7 +223,7 @@ assert "an unknown --plugin exits 2 naming it, and writes nothing" \
 justfile="$repo_root/justfile"
 assert "setup-opencode passes its plugin names to configure-opencode and set-adapter-plugins.sh" \
   "$(grep -qE '^setup-opencode \*plugins:.*\(configure-opencode plugins\)' "$justfile" \
-     && grep -A 3 '^setup-opencode' "$justfile" | grep -q 'set-adapter-plugins.sh opencode .*{{plugins}}' && echo true || echo false)"
+     && grep -A 4 '^setup-opencode' "$justfile" | grep -q 'set-adapter-plugins.sh opencode .*{{plugins}}' && echo true || echo false)"
 rm -rf "$scopefix"
 
 echo ""

@@ -981,7 +981,13 @@ repos:
         language: system
         # The exporters and installers are in scope because sync runs them and
         # judges the result by comparing their output with what they installed.
-        files: '^(scripts/(harness\.py|lib/termstyle\.py|(configure|install|export)-(antigravity|opencode)\.sh|export-pi-agents\.py|generate-pi-hook-extension\.py|tests/test-harness\.sh)|justfile)$'
+        files: '^(scripts/(harness\.py|lib/(termstyle\.py|agy-scope\.sh)|set-adapter-plugins\.sh|(configure|install|export)-(antigravity|opencode)\.sh|export-pi-agents\.py|generate-pi-hook-extension\.py|tests/(harness-fixture|test-harness(-ownership)?)\.sh)|justfile)$'
+        pass_filenames: false
+      - id: test-harness-ownership
+        name: harness sync keeps user files, scopes and switches; setup recipes
+        entry: bash ./scripts/tests/test-harness-ownership.sh
+        language: system
+        files: '^(scripts/(harness\.py|lib/(termstyle\.py|agy-scope\.sh)|set-adapter-plugins\.sh|(configure|install|export)-(antigravity|opencode)\.sh|export-pi-agents\.py|generate-pi-hook-extension\.py|tests/(harness-fixture|test-harness(-ownership)?)\.sh)|justfile)$'
         pass_filenames: false
       - id: test-run-pretty
         name: recipe output styling regression (run-pretty.py, ui.sh)

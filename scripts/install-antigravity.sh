@@ -191,13 +191,22 @@ PY
 fi
 
 receipt="$install_target/.claude-plugins-antigravity-receipt"
-receipt_scope="$(agy_scope_after "$install_target" "$install_repo_root" add ${install_plugins[@]+"${install_plugins[@]}"})"
-printf 'installed_at=%s\nagents=%s\nhook_scripts=%s\nplugins=%s\n' \
-    "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$installed_agents_count" "$installed_hooks_count" "$receipt_scope" > "$receipt"
+receipt_scopes="$(grep '_scope=' "$receipt" 2>/dev/null || true)"
+agents_scope="$(agy_scope_after "$install_target" "$install_repo_root" agents add ${install_plugins[@]+"${install_plugins[@]}"})"
+hooks_scope="$(agy_scope_after "$install_target" "$install_repo_root" hooks add ${install_plugins[@]+"${install_plugins[@]}"})"
+{
+    printf 'installed_at=%s\nagents=%s\nhook_scripts=%s\n' \
+        "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$installed_agents_count" "$installed_hooks_count"
+    if [ -n "$receipt_scopes" ]; then printf '%s\n' "$receipt_scopes"; fi
+} > "$receipt"
+if [ "$install_agents" -eq 1 ]; then agy_scope_write "$install_target" agents "$agents_scope"; fi
+# --replace-hooks is sync applying the recorded scope, not a new choice.
+if [ "$install_hooks" -eq 1 ] && [ "$install_replace_hooks" -eq 0 ]; then
+    agy_scope_write "$install_target" hooks "$hooks_scope"
+fi
 
 echo "INSTALLED_AGENTS=$installed_agents_count"
 echo "INSTALLED_HOOK_SCRIPTS=$installed_hooks_count"
 echo "RECEIPT=$receipt"
-echo "RECEIPT_SCOPE=$receipt_scope"
 echo "STATUS=OK"
 echo "=== END ANTIGRAVITY INSTALL ==="
