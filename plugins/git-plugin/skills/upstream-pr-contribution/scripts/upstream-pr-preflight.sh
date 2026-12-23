@@ -17,8 +17,8 @@
 #   NAMES       added lines in shared directories naming products or boards
 #   COMMENTS    added comment lines carrying speculative or meta phrasing
 #   CLAIMS      `backticked` names in the PR body that the diff never mentions;
-#               names that are the base branch or occur in the branch's
-#               .github/workflows/*.yml|yaml are listed as CONTEXT_NAME and
+#               names that are the base branch or occur in the branch's or
+#               the base's .github/workflows/*.yml|yaml are listed as CONTEXT_NAME and
 #               do not count
 #   OPEN_PRS    (online) your open PRs in the repo, and how many have no reply
 #
@@ -260,11 +260,12 @@ else
         [ "${#core}" -ge 3 ] || continue
         grep -qF -- "$core" <<<"$diff_text" && continue
         # Context, not a claim: the base branch, or a name the CI config uses
-        # (job, image, tool). Read from HEAD, the branch as submitted.
+        # (job, image, tool). Read from HEAD, the branch as submitted, and from
+        # the base, which may have gained workflows since the branch was cut.
         if [ "$core" = "$base_name" ]; then
             nctx=$((nctx + 1))
             echo "  - CONTEXT_NAME=$tok SOURCE=base"
-        elif git grep -qF -- "$core" HEAD -- ':(top).github/workflows/*.yml' ':(top).github/workflows/*.yaml' 2>/dev/null; then
+        elif git grep -qF -- "$core" HEAD "$BASE" -- ':(top).github/workflows/*.yml' ':(top).github/workflows/*.yaml' 2>/dev/null; then
             nctx=$((nctx + 1))
             echo "  - CONTEXT_NAME=$tok SOURCE=workflow"
         else

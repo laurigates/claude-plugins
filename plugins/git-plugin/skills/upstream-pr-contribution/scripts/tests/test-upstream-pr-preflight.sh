@@ -74,13 +74,14 @@ printf 'unrelated\n' > Core/BSP/Pinecil/extra.c
 g add -A && g commit -qm 'feat(pinecil): unrelated stray commit'
 
 # Base moves on after both branches were cut.
-g switch -q main && printf 'x\n' > README && g add -A && g commit -qm 'docs: readme'
+# The newer base also adds a workflow job the branches never saw.
+g switch -q main && printf 'x\n' > README && printf 'jobs:\n  lint_newjob:\n' > .github/workflows/lint.yml && g add -A && g commit -qm 'docs: readme'
 
 cp "$SCRIPT_DIR/../../fixtures/ironos.ini" "$work/preflight.ini"
 
 cat > "$work/body-bad.md" <<'EOF'
 Adds a QMA6100P driver and a clock-stretch wait in `I2CBB2::start()`.
-Measured on `main` with `build_multi-lang` in `alpine:3.21`.
+Measured on `main` with `build_multi-lang` in `alpine:3.21`, as `lint_newjob` does.
 EOF
 cat > "$work/body-clean.md" <<'EOF'
 Adds a QMA6100P driver (`qma6100p_orientation`). Fixes #12
@@ -142,7 +143,8 @@ grep -q 'CONTEXT_NAME=build_multi-lang SOURCE=workflow' <<<"$claims_bad" && ok "
 grep -q 'CONTEXT_NAME=alpine:3.21 SOURCE=workflow' <<<"$claims_bad" && ok "CLAIMS workflow image is context" || ko "CLAIMS workflow image is context"
 grep -qE 'NOT_IN_DIFF=(main|build_multi-lang|alpine:3.21)$' <<<"$claims_bad" && ko "CLAIMS context not in NOT_IN_DIFF" || ok "CLAIMS context not in NOT_IN_DIFF"
 grep -q '^MISSING=1$' <<<"$claims_bad" && ok "CLAIMS counts only the genuine miss" || ko "CLAIMS counts only the genuine miss"
-grep -q '^CONTEXT=3$' <<<"$claims_bad" && ok "CLAIMS context count" || ko "CLAIMS context count"
+grep -q 'CONTEXT_NAME=lint_newjob SOURCE=workflow' <<<"$claims_bad" && ok "CLAIMS workflow job only on the newer base is context" || ko "CLAIMS workflow job only on the newer base is context"
+grep -q '^CONTEXT=4$' <<<"$claims_bad" && ok "CLAIMS context count" || ko "CLAIMS context count"
 grep -q 'CONTEXT_NAME=develop SOURCE=base' <<<"$claims_clean" && ok "CLAIMS clean base branch is context" || ko "CLAIMS clean base branch is context"
 
 section OPEN_PRS "$bad" | grep -q '^RESULT=SKIPPED$' && ok "OPEN_PRS skipped offline" || ko "OPEN_PRS skipped offline"
