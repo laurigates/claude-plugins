@@ -6,7 +6,7 @@ args: "[--markdown]"
 argument-hint: --markdown for a report; default JSON
 created: 2026-12-08
 modified: 2026-12-08
-reviewed: 2026-12-08
+reviewed: 2026-12-23
 ---
 
 # Google Play check-up
