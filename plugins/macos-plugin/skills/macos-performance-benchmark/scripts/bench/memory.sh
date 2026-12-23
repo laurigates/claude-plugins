@@ -47,22 +47,18 @@ fi
 section "Memory Copy via dd (1 GB)"
 if require_tool dd; then
   info "Writing 1 GB via /dev/urandom…"
-  WRITE_START="$(date +%s)"
   dd if=/dev/urandom of="$TMPFILE" bs=1m count=1024 2>&1
-  WRITE_END="$(date +%s)"
-  write_s=$(( WRITE_END - WRITE_START ))
-  write_s=$(( write_s < 1 ? 1 : write_s ))
 
   info "Reading 1 GB back…"
-  READ_START="$(date +%s)"
+  READ_START="$(now_ms)"
   dd if="$TMPFILE" of=/dev/null bs=1m 2>&1
-  READ_END="$(date +%s)"
-  read_s=$(( READ_END - READ_START ))
-  read_s=$(( read_s < 1 ? 1 : read_s ))
+  READ_END="$(now_ms)"
+  read_ms=$(( READ_END - READ_START ))
+  read_ms=$(( read_ms < 1 ? 1 : read_ms ))
 
-  read_gbs=$(( 1024 / read_s ))
-  info "Read back: ${read_s}s for 1 GB"
-  score_hib bench_dd_read_gbs "dd read-back" "$read_gbs" " GB/s"
+  read_mbs=$(( 1024 * 1000 / read_ms ))
+  info "Read back: ${read_ms}ms for 1 GB"
+  score_hib bench_dd_read_mbs "dd read-back (cached)" "$read_mbs" " MB/s"
 fi
 
 # ── 16 GB allocation pressure test ────────────────────────────────────────────

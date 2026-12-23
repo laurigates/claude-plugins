@@ -105,7 +105,7 @@ if require_sudo; then
       fi
     fi
     pressure="$(echo "$pm_out" | grep -i "thermal pressure" | head -1 | awk -F: '{print $2}' | xargs)"
-    case "${pressure,,}" in
+    case "$(echo "$pressure" | tr '[:upper:]' '[:lower:]')" in
       nominal)  pass "Thermal pressure: Nominal" ;;
       moderate) warn "Thermal pressure: Moderate" ;;
       heavy|*)  [[ -n "$pressure" ]] && fail "Thermal pressure: $pressure" ;;

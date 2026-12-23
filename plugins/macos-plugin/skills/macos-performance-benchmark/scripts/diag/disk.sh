@@ -35,18 +35,23 @@ fi
 
 # ── Disk space ────────────────────────────────────────────────────────────────
 section "Disk Space"
-df_out="$(df -H / 2>/dev/null)"
+# `/` is the sealed system volume: its Capacity is that small volume's use over
+# itself plus free space, so a full disk still reads as mostly free. User data
+# is on the data volume.
+data_volume="${MACOS_PERF_DATA_VOLUME:-/System/Volumes/Data}"
+[[ -d "$data_volume" ]] || data_volume=/
+df_out="$(df -H "$data_volume" 2>/dev/null)"
 info "$df_out"
 use_pct="$(echo "$df_out" | awk 'NR==2{gsub(/%/,"",$5); print $5}')"
 avail="$(echo "$df_out" | awk 'NR==2{print $4}')"
 if [[ -n "$use_pct" ]]; then
   free_pct=$(( 100 - use_pct ))
   if (( free_pct < DISK_FREE_FAIL_PCT )); then
-    fail "Disk / free: ${free_pct}% (${avail} available) — critical"
+    fail "Disk free: ${free_pct}% (${avail} available) — critical"
   elif (( free_pct < DISK_FREE_WARN_PCT )); then
-    warn "Disk / free: ${free_pct}% (${avail} available)"
+    warn "Disk free: ${free_pct}% (${avail} available)"
   else
-    pass "Disk / free: ${free_pct}% (${avail} available)"
+    pass "Disk free: ${free_pct}% (${avail} available)"
   fi
 fi
 

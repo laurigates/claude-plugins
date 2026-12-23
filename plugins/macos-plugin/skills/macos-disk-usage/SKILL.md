@@ -4,8 +4,8 @@ description: macOS disk-usage forensics and space recovery on APFS. Use when df 
 user-invocable: false
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Bash(grep *), Bash(head *), Bash(ls *), Bash(jq *), Read, Grep, Glob, TodoWrite
 created: 2026-06-21
-modified: 2026-12-22
-reviewed: 2026-08-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # macOS Disk Usage & Space Recovery
@@ -32,7 +32,7 @@ This skill **cross-references, does not duplicate**, `linux-plugin:linux-disk-us
 
 ## Core Expertise
 
-The single most-important macOS fact: **APFS shares free space across every volume in a container.** A per-volume `Capacity %` is therefore misleading — the sealed system snapshot volume routinely reads **99%** while the container has tens of GB free. Trust the `Avail` column (or `diskutil apfs list`), never the `Capacity %`, or the investigation goes down the wrong path before it starts.
+The single most-important macOS fact: **APFS shares free space across every volume in a container.** A per-volume `Capacity %` is therefore misleading: it is that volume's own use over itself plus the shared free space, so the small sealed system volume at `/` can read low on a nearly full disk, and a volume can read **99%** while the container has tens of GB free. Trust the `Avail` column (or `diskutil apfs list`), never the `Capacity %`, or the investigation goes down the wrong path before it starts.
 
 The second fact: **`du` lies about reclaimable space.** `tmutil` local snapshots hold purgeable space that `du` never counts, so `du` totals and reported free space can disagree by tens of GB. Check snapshots first when the numbers don't reconcile.
 
@@ -117,7 +117,7 @@ A real session reclaimed **85 GB** this way (159 images / 57 GB reclaimable, 42 
 
 ### Never blind-prune named volumes
 
-`docker volume ls -f dangling=true` lists named volumes (`olmap_postgres_data`, `docker_neo4j_data`, …) that are "unused" **only because no container is currently running** — they hold live project databases. A blind `docker volume prune` would wipe them.
+`docker volume ls -f dangling=true` lists named volumes (`olmap_postgres_data`, `docker_neo4j_data`, …) that are "unused" **only because no container is currently running** — they hold live project databases. `docker volume prune -a` wipes them. Without `-a`, Docker 23 and later remove only anonymous volumes; older versions remove the named ones too.
 
 ```bash
 # Inspect first — named volumes are project data, anonymous-hash ones are scratch
@@ -128,7 +128,7 @@ Prune **only anonymous-hash volumes** (long hex names), never the human-named on
 
 ## Step 3: Third-party tooling
 
-For a faster or interactive scan (`dust`, `dua`, `gdu`/`ncdu`, `diskonaut`) and their mise `aqua:` installs, open [references/third-party-tools.md](references/third-party-tools.md).
+For a faster or interactive scan (`dust`, `dua`, `gdu`/`ncdu`) and their mise `aqua:` installs, open [references/third-party-tools.md](references/third-party-tools.md).
 
 ## Step 4: Tiered cleanup
 
