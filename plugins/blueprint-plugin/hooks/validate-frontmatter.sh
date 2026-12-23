@@ -33,9 +33,9 @@
 #
 # Tooling: uv resolves check-schema.py's PEP-723 dependencies. Without uv, the
 # default mode falls back to python3 and fails OPEN (an environment gap is not
-# a document defect). --strict refuses to fall back: a bare python3 without
-# jsonschema reports STATUS=OK for every document, which would turn the commit
-# gate into a silent pass.
+# a document defect), so a no_validator report is dropped rather than repeated
+# on every edit. --strict refuses to fall back, and fails when a document was
+# not validated: anything else would turn the commit gate into a silent pass.
 #
 # Output: check-schema.py's structured block for each document that is not OK.
 # Exit:   0 when every document is OK or WARN; 1 on any ERROR, or in --strict
@@ -85,6 +85,10 @@ for doc in "$@"; do
 
     out=$(run_checker --kind "$kind" --file "$doc" 2>&1)
     doc_rc=$?
+    if grep -q '^SOURCE=.*:no_validator$' <<<"$out"; then
+        [ "$STRICT" = "1" ] || continue
+        doc_rc=1
+    fi
     if ! grep -q '^STATUS=OK$' <<<"$out"; then
         printf '%s\n' "$out"
     fi
