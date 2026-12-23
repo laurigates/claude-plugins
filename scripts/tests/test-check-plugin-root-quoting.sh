@@ -67,56 +67,56 @@ write_hooks() {
 
 # --- (a) the verbatim pre-fix shape is an ERROR; its quoted repair is OK ------
 T="$TMP_ROOT/a-unquoted"
-write_hooks "$T" "x-plugin/hooks.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh"'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh"'
 expect "(a) unquoted \${CLAUDE_PLUGIN_ROOT} in hooks.json" "$T" ERROR 1 "TYPE=unquoted_plugin_root"
 
 T="$TMP_ROOT/a-quoted"
-write_hooks "$T" "x-plugin/hooks.json" '"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh\""'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"bash \"${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh\""'
 expect "(a) quoted form passes" "$T" OK 0 "QUOTED_COMMANDS=1"
 
 # --- (b) bare $CLAUDE_PLUGIN_ROOT is caught too; a longer name is not --------
 T="$TMP_ROOT/b-bare"
-write_hooks "$T" "x-plugin/hooks/hooks.json" '"bash $CLAUDE_PLUGIN_ROOT/hooks/foo.sh"'
-expect "(b) bare \$CLAUDE_PLUGIN_ROOT in hooks/hooks.json" "$T" ERROR 1 "x-plugin/hooks/hooks.json"
+write_hooks "$T" "plugins/x-plugin/hooks/hooks.json" '"bash $CLAUDE_PLUGIN_ROOT/hooks/foo.sh"'
+expect "(b) bare \$CLAUDE_PLUGIN_ROOT in hooks/hooks.json" "$T" ERROR 1 "plugins/x-plugin/hooks/hooks.json"
 
 T="$TMP_ROOT/b-other-var"
-write_hooks "$T" "x-plugin/hooks.json" '"bash $CLAUDE_PLUGIN_ROOT_EXTRA/hooks/foo.sh"'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"bash $CLAUDE_PLUGIN_ROOT_EXTRA/hooks/foo.sh"'
 expect "(b) a different variable sharing the prefix is not flagged" "$T" OK 0 "ROOT_COMMANDS=0"
 
 # --- (c) inline plugin.json hooks are scanned; quoting mid-argument counts ----
 T="$TMP_ROOT/c-inline"
-write_hooks "$T" "x-plugin/.claude-plugin/plugin.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh --flag"'
-expect "(c) unquoted root in inline plugin.json hooks" "$T" ERROR 1 "x-plugin/.claude-plugin/plugin.json"
+write_hooks "$T" "plugins/x-plugin/.claude-plugin/plugin.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh --flag"'
+expect "(c) unquoted root in inline plugin.json hooks" "$T" ERROR 1 "plugins/x-plugin/.claude-plugin/plugin.json"
 
 T="$TMP_ROOT/c-inline-ok"
-write_hooks "$T" "x-plugin/.claude-plugin/plugin.json" '"python3 --x=\"${CLAUDE_PLUGIN_ROOT}\"/hooks/foo.py"'
+write_hooks "$T" "plugins/x-plugin/.claude-plugin/plugin.json" '"python3 --x=\"${CLAUDE_PLUGIN_ROOT}\"/hooks/foo.py"'
 expect "(c) root quoted mid-argument passes" "$T" OK 0
 
 # --- (d) single quotes never expand: flagged as a different bug -------------
 T="$TMP_ROOT/d-single"
-write_hooks "$T" "x-plugin/hooks.json" "\"bash '\${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh'\""
+write_hooks "$T" "plugins/x-plugin/hooks.json" "\"bash '\${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh'\""
 expect "(d) single-quoted root is flagged" "$T" ERROR 1 "TYPE=single_quoted_plugin_root"
 
 # --- (e) a backslash-escaped \$ is literal, not an expansion -----------------
 T="$TMP_ROOT/e-escaped"
-write_hooks "$T" "x-plugin/hooks.json" '"echo \\${CLAUDE_PLUGIN_ROOT} is set"'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"echo \\${CLAUDE_PLUGIN_ROOT} is set"'
 expect "(e) escaped \\\$ is not flagged" "$T" OK 0
 
 # --- (f) exec-form (args array) and prompt hooks are not shell-parsed --------
 T="$TMP_ROOT/f-exec"
-write_hooks "$T" "x-plugin/hooks.json" '"${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh"' ', "args": []'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"${CLAUDE_PLUGIN_ROOT}/hooks/foo.sh"' ', "args": []'
 expect "(f) exec-form handler is skipped" "$T" OK 0 "ROOT_COMMANDS=0"
 
 T="$TMP_ROOT/f-prompt"
-mkdir -p "$T/x-plugin"
+mkdir -p "$T/plugins/x-plugin"
 printf '%s\n' '{"hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "prompt", "prompt": "read ${CLAUDE_PLUGIN_ROOT}/x"}]}]}}' \
-  > "$T/x-plugin/hooks.json"
+  > "$T/plugins/x-plugin/hooks.json"
 expect "(f) prompt hook text is not a command" "$T" OK 0 "ROOT_COMMANDS=0"
 
 # --- (g) several findings: count, REASON suffix -------------------------------
 T="$TMP_ROOT/g-many"
-write_hooks "$T" "x-plugin/hooks.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/a.sh"'
-write_hooks "$T" "y-plugin/.claude-plugin/plugin.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/b.sh"'
+write_hooks "$T" "plugins/x-plugin/hooks.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/a.sh"'
+write_hooks "$T" "plugins/y-plugin/.claude-plugin/plugin.json" '"bash ${CLAUDE_PLUGIN_ROOT}/hooks/b.sh"'
 expect "(g) two files, two findings" "$T" ERROR 2 "(+1 more)"
 
 # --- (h) zero-scan is an ERROR, not a silent OK ------------------------------

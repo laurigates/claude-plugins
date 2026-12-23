@@ -36,15 +36,15 @@ assert "--check passes on the repo (run \`just catalog\` if this fails)" \
 
 # Fixture repo: the generator resolves its repo root from its own location.
 mkdir -p "$fixture/scripts" "$fixture/.claude-plugin" "$fixture/docs" \
-  "$fixture/a-plugin/skills/one" "$fixture/a-plugin/skills/nested/two" \
-  "$fixture/a-plugin/agents" "$fixture/b-plugin/skills/three"
+  "$fixture/plugins/a-plugin/skills/one" "$fixture/plugins/a-plugin/skills/nested/two" \
+  "$fixture/plugins/a-plugin/agents" "$fixture/plugins/b-plugin/skills/three"
 cp "$generator" "$fixture/scripts/generate-catalog.py"
-touch "$fixture/a-plugin/skills/one/SKILL.md" "$fixture/a-plugin/skills/nested/two/skill.md" \
-  "$fixture/a-plugin/agents/helper.md" "$fixture/b-plugin/skills/three/SKILL.md"
+touch "$fixture/plugins/a-plugin/skills/one/SKILL.md" "$fixture/plugins/a-plugin/skills/nested/two/skill.md" \
+  "$fixture/plugins/a-plugin/agents/helper.md" "$fixture/plugins/b-plugin/skills/three/SKILL.md"
 cat > "$fixture/.claude-plugin/marketplace.json" <<'JSON'
 {"plugins": [
-  {"name": "b-plugin", "source": "./b-plugin", "category": "ai", "description": "Bee | with a pipe"},
-  {"name": "a-plugin", "source": "./a-plugin", "category": "development", "description": "Aye"}
+  {"name": "b-plugin", "source": "./plugins/b-plugin", "category": "ai", "description": "Bee | with a pipe"},
+  {"name": "a-plugin", "source": "./plugins/a-plugin", "category": "development", "description": "Aye"}
 ]}
 JSON
 gen="$fixture/scripts/generate-catalog.py"
@@ -53,9 +53,9 @@ catalog="$fixture/docs/CATALOG.md"
 echo "=== TEST B/E: counts, categories, escaping ==="
 python3 "$gen" >/dev/null
 assert "a-plugin row has 2 skills (nested, lowercase skill.md) and 1 agent" \
-  "$(grep -qF '| [a-plugin](../a-plugin/) | 2 | 1 | Aye |' "$catalog" && echo true || echo false)"
+  "$(grep -qF '| [a-plugin](../plugins/a-plugin/) | 2 | 1 | Aye |' "$catalog" && echo true || echo false)"
 assert "b-plugin row has 1 skill, 0 agents, escaped pipe" \
-  "$(grep -qF '| [b-plugin](../b-plugin/) | 1 | 0 | Bee \| with a pipe |' "$catalog" && echo true || echo false)"
+  "$(grep -qF '| [b-plugin](../plugins/b-plugin/) | 1 | 0 | Bee \| with a pipe |' "$catalog" && echo true || echo false)"
 assert "totals line counts every plugin, skill and agent" \
   "$(grep -qF '2 plugins, 3 skills, 1 agents.' "$catalog" && echo true || echo false)"
 assert "AI & Agents heading precedes Development (CATEGORIES order)" \
@@ -64,7 +64,7 @@ assert "categories with no plugins get no heading" \
   "$(grep -q '^## Languages' "$catalog" && echo false || echo true)"
 
 echo "=== TEST C: --check detects drift and writes nothing ==="
-mkdir -p "$fixture/b-plugin/skills/four" && touch "$fixture/b-plugin/skills/four/SKILL.md"
+mkdir -p "$fixture/plugins/b-plugin/skills/four" && touch "$fixture/plugins/b-plugin/skills/four/SKILL.md"
 cp "$catalog" "$fixture/catalog.before"
 python3 "$gen" --check >/dev/null 2>&1 && drift_rc=0 || drift_rc=$?
 assert "--check exits 1 on a stale catalog" "$([ "$drift_rc" -eq 1 ] && echo true || echo false)"

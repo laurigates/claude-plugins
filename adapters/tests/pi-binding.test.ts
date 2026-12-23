@@ -568,10 +568,10 @@ function claudeEnvFixture() {
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, "x");
   };
-  touch("session-plugin/scripts/session-survey.sh");
-  touch("session-plugin/skills/session-end/SKILL.md");
-  touch("session-plugin/skills/session-wrap/SKILL.md");
-  touch("session-plugin/skills/session-wrap/scripts/wrap-only.sh");
+  touch("plugins/session-plugin/scripts/session-survey.sh");
+  touch("plugins/session-plugin/skills/session-end/SKILL.md");
+  touch("plugins/session-plugin/skills/session-wrap/SKILL.md");
+  touch("plugins/session-plugin/skills/session-wrap/scripts/wrap-only.sh");
   touch("alpha-plugin/skills/one/SKILL.md");
   touch("alpha-plugin/skills/one/scripts/run.sh");
   touch("beta-plugin/skills/two/SKILL.md");
@@ -579,8 +579,8 @@ function claudeEnvFixture() {
   const dir = (rel: string) => join(root, rel);
   return {
     root,
-    sessionEnd: dir("session-plugin/skills/session-end"),
-    sessionWrap: dir("session-plugin/skills/session-wrap"),
+    sessionEnd: dir("plugins/session-plugin/skills/session-end"),
+    sessionWrap: dir("plugins/session-plugin/skills/session-wrap"),
     one: dir("alpha-plugin/skills/one"),
     two: dir("beta-plugin/skills/two"),
   };
@@ -791,10 +791,10 @@ describe("extension factory", () => {
   test("tool_call: bash after reading a SKILL.md gets CLAUDE_SKILL_DIR exported", async () => {
     const { pi, handlers } = createMockPi();
     await skillDiscovery(pi);
-    const skillDir = join(DEFAULT_REPO_ROOT, "taskwarrior-plugin", "skills", "task-add");
+    const skillDir = join(DEFAULT_REPO_ROOT, "plugins", "taskwarrior-plugin", "skills", "task-add");
     await dispatchToolCall(handlers, {
       toolName: "read",
-      input: { path: "taskwarrior-plugin/skills/task-add/SKILL.md" },
+      input: { path: "plugins/taskwarrior-plugin/skills/task-add/SKILL.md" },
     });
     const command = 'bash "${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh" --check';
     const bash = { toolName: "bash", input: { command } };
@@ -810,14 +810,14 @@ describe("extension factory", () => {
     await skillDiscovery(pi);
     await dispatchToolCall(handlers, {
       toolName: "read",
-      input: { path: "git-plugin/skills/git-commit-workflow/SKILL.md" },
+      input: { path: "plugins/git-plugin/skills/git-commit-workflow/SKILL.md" },
     });
     const command =
       'bash "${CLAUDE_PLUGIN_ROOT}/skills/git-commit-workflow/scripts/commit-context.sh"';
     const bash = { toolName: "bash", input: { command } };
     expect(await dispatchToolCall(handlers, bash)).toBeUndefined();
     expect(bash.input.command).toBe(
-      `export CLAUDE_PLUGIN_ROOT='${join(DEFAULT_REPO_ROOT, "git-plugin")}' CLAUDE_SESSION_ID='${deriveSessionId(PI_SESSION)}' PI_SESSION_FILE='/sessions/s.jsonl'\n${command}`,
+      `export CLAUDE_PLUGIN_ROOT='${join(DEFAULT_REPO_ROOT, "plugins", "git-plugin")}' CLAUDE_SESSION_ID='${deriveSessionId(PI_SESSION)}' PI_SESSION_FILE='/sessions/s.jsonl'\n${command}`,
     );
   });
 

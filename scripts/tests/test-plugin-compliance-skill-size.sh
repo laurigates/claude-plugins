@@ -89,7 +89,7 @@ char_count() { python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf
 # Build a fixture plugin with three skills at controlled char counts.
 make_skill() {
   # make_skill <skill-name> <body-char-count>
-  local dir="$tmp/sizetest-plugin/skills/$1"
+  local dir="$tmp/plugins/sizetest-plugin/skills/$1"
   mkdir -p "$dir"
   printf -- '---\nname: %s\ndescription: x\nallowed-tools: Read\n---\n' "$1" > "$dir/SKILL.md"
   head -c "$2" /dev/zero | tr '\0' 'a' >> "$dir/SKILL.md"
@@ -104,7 +104,7 @@ make_skill toobig 30000   # ~30k chars → ERROR (>26000), genuinely over in CHA
 # a character-counting gate does not.
 make_straddle_skill() {
   # make_straddle_skill <skill-name> <ascii-filler-chars> <em-dash-count>
-  local dir="$tmp/sizetest-plugin/skills/$1"
+  local dir="$tmp/plugins/sizetest-plugin/skills/$1"
   mkdir -p "$dir"
   printf -- '---\nname: %s\ndescription: x\nallowed-tools: Read\n---\n' "$1" > "$dir/SKILL.md"
   head -c "$2" /dev/zero | tr '\0' 'a' >> "$dir/SKILL.md"
@@ -119,21 +119,21 @@ make_straddle_skill straddle 25600 200
 make_marked_skill() {
   # make_marked_skill <skill-name> <body-char-count> <marker-line>
   make_skill "$1" "$2"
-  printf '\n%s\n' "$3" >> "$tmp/sizetest-plugin/skills/$1/SKILL.md"
+  printf '\n%s\n' "$3" >> "$tmp/plugins/sizetest-plugin/skills/$1/SKILL.md"
 }
 make_marked_skill marked 15000 '<!-- skill-size-exception: scripts/check-loop-integrity.sh -->'
 make_marked_skill emptymark 15000 '<!-- skill-size-exception: -->'
 make_marked_skill blankmark 15000 '<!-- skill-size-exception:    -->'
 make_marked_skill markedtoobig 30000 '<!-- skill-size-exception: scripts/check-loop-integrity.sh -->'
 
-straddle_file="$tmp/sizetest-plugin/skills/straddle/SKILL.md"
+straddle_file="$tmp/plugins/sizetest-plugin/skills/straddle/SKILL.md"
 straddle_bytes=$(wc -c < "$straddle_file" | tr -d ' ')
 straddle_chars=$(char_count "$straddle_file")
 
 # check_skill_size returns non-zero on ERROR, and the fixture trips unrelated
 # checks (no plugin.json, no When-to-Use heading) — the script exits non-zero
 # regardless. We only assert on the size lines, so ignore the exit code.
-out="$(bash "$CHECK" "$tmp/sizetest-plugin" 2>&1 || true)"
+out="$(bash "$CHECK" "$tmp/plugins/sizetest-plugin" 2>&1 || true)"
 
 echo "test-plugin-compliance-skill-size:"
 assert_matches "ERROR fires above 26000 chars (toobig)" "$out" \

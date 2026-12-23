@@ -102,7 +102,7 @@ def extract_rel_paths(command: str, pattern: re.Pattern) -> list[str]:
 
 
 def plugin_skill_dirs(repo_root: Path):
-    for p_dir in sorted(repo_root.glob("*-plugin")):
+    for p_dir in sorted(repo_root.glob("plugins/*-plugin")):
         skills_base = p_dir / "skills"
         if skills_base.is_dir():
             for s_dir in sorted(skills_base.iterdir()):
@@ -157,7 +157,7 @@ def resolve_claude_vars(command: str, repo_root: Path, conversation_id: str) -> 
     elif has_plugin_root:
         candidates = [
             p_dir
-            for p_dir in sorted(repo_root.glob("*-plugin"))
+            for p_dir in sorted(repo_root.glob("plugins/*-plugin"))
             if plugin_rels and all((p_dir / rel).exists() for rel in plugin_rels)
         ]
         if len(candidates) != 1:

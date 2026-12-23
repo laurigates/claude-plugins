@@ -19,7 +19,7 @@
 #
 # --all and --plugin enumerate files the way check_skill_size() does:
 # `<plugin>/skills/**/SKILL.md` (case-insensitive) under each top-level
-# `*-plugin` directory of the current working directory. Explicit and --stdin
+# `plugins/*-plugin` directory of the current working directory. Explicit and --stdin
 # paths that do not exist are skipped, so a PR diff that deletes a skill is
 # harmless. A skill carrying a `<!-- skill-size-exception: <pinning check> -->`
 # marker is skipped, as the gate skips its WARN (#2954).
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
     --all) mode="all"; shift ;;
     --plugin)
       [ $# -ge 2 ] || usage
-      mode="plugin"; plugin="$2"; shift 2 ;;
+      mode="plugin"; plugin="plugins/${2#plugins/}"; shift 2 ;;
     --stdin) mode="stdin"; shift ;;
     --limit)
       [ $# -ge 2 ] || usage
@@ -98,7 +98,7 @@ list_candidates() {
       while IFS= read -r -d '' p; do
         [ -d "${p}/skills" ] || continue
         find "${p}/skills" -type f -iname 'SKILL.md' -print0
-      done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
+      done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
       ;;
     plugin)
       if [ ! -d "${plugin}/skills" ]; then

@@ -16,7 +16,7 @@
 # by scripts/check-docs-index.sh (Check 3); this nudge covers the residual
 # content-currency gap. See .claude/rules/docs-currency.md.
 #
-# See also blueprint-plugin/scripts/docs-dependency-sweep.sh (#2692): the
+# See also plugins/blueprint-plugin/scripts/docs-dependency-sweep.sh (#2692): the
 # on-demand sweep mirrors this staged-path derivation and extends it to
 # plugin.json, catalog rows, and rule back-references. Change one, check both.
 #
@@ -79,15 +79,10 @@ declare -A plugin_readme_staged=() # plugin -> 1 if its README.md is staged
 while IFS= read -r staged_path; do
   [ -n "$staged_path" ] || continue
 
-  top="${staged_path%%/*}"
-  # Skip dot-dirs (e.g. .claude-plugin, the repo-level marketplace dir, which
-  # also matches the *-plugin glob) and anything not shaped like a plugin dir.
-  case "$top" in
-    .*) continue ;;
-  esac
-  [[ "$top" == *-plugin ]] || continue
-
-  rest="${staged_path#"$top"/}"
+  # Only plugins/<name>-plugin/<something> belongs to a plugin.
+  [[ "$staged_path" =~ ^plugins/([^/]+-plugin)/(.+)$ ]] || continue
+  top="${BASH_REMATCH[1]}"
+  rest="${BASH_REMATCH[2]}"
   if [ "$rest" = "README.md" ]; then
     plugin_readme_staged["$top"]=1
     continue
@@ -122,7 +117,7 @@ if [ "$issue_count" -gt 0 ]; then
   echo "       same commit (advisory only — your commit will proceed; see"
   echo "       .claude/rules/docs-currency.md)."
   while IFS='|' read -r plugin_name first_path; do
-    echo "  - $plugin_name (e.g. staged: $first_path; $plugin_name/README.md not staged)"
+    echo "  - $plugin_name (e.g. staged: $first_path; plugins/$plugin_name/README.md not staged)"
   done < <(printf '%s\n' "${nudges[@]}" | sort)
 fi
 

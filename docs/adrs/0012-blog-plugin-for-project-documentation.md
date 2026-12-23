@@ -94,7 +94,7 @@ A separate plugin provides the clearest mental model and allows for ADHD-specifi
 ### Plugin Structure
 
 ```
-blog-plugin/
+plugins/blog-plugin/
 ├── .claude-plugin/plugin.json
 ├── README.md
 ├── skills/
@@ -202,5 +202,5 @@ The command asks only essential questions:
 ## Links
 
 - Related: [ADR-0002: Domain-Driven Plugin Organization](0002-domain-driven-plugin-organization.md)
-- Related: [communication-plugin/skills/ticket-drafting-guidelines](../../communication-plugin/skills/ticket-drafting-guidelines/)
-- Plugin: [blog-plugin/README.md](../../blog-plugin/README.md)
+- Related: [plugins/communication-plugin/skills/ticket-drafting-guidelines](../../plugins/communication-plugin/skills/ticket-drafting-guidelines/)
+- Plugin: [plugins/blog-plugin/README.md](../../plugins/blog-plugin/README.md)

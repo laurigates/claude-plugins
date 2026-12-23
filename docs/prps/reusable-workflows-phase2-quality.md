@@ -56,7 +56,7 @@ After security (Phase 1), code quality provides:
 
 ### Key Patterns to Use
 
-From `code-quality-plugin/skills/code-antipatterns-analysis/`:
+From `plugins/code-quality-plugin/skills/code-antipatterns-analysis/`:
 - Long function detection (50+ lines)
 - Deep nesting (4+ levels)
 - Large parameter lists (5+ params)

@@ -154,13 +154,13 @@ else
   # The audit's `description` is a 120-char preview; this phrase sits beyond
   # it in both skills, so only a sweep reading `description_full` can see it.
   fx="$fixture/e2e"
-  mkdir -p "$fx/scripts" "$fx/alpha-plugin/skills/one" "$fx/beta-plugin/skills/two"
+  mkdir -p "$fx/scripts" "$fx/plugins/alpha-plugin/skills/one" "$fx/plugins/beta-plugin/skills/two"
   cp "$audit_script" "$fx/scripts/audit-skill-descriptions.py"
   long_head="Coordinates a long fleet of rotating machinery for the night operator and records every reading in the shared ledger."
   printf -- '---\nname: one\ndescription: %s Use when reticulating quantum splines nightly.\n---\n# one\n' "$long_head" \
-    >"$fx/alpha-plugin/skills/one/SKILL.md"
+    >"$fx/plugins/alpha-plugin/skills/one/SKILL.md"
   printf -- '---\nname: two\ndescription: %s Use when reticulating quantum splines on demand.\n---\n# two\n' "$long_head" \
-    >"$fx/beta-plugin/skills/two/SKILL.md"
+    >"$fx/plugins/beta-plugin/skills/two/SKILL.md"
   preview="$(python3 "$fx/scripts/audit-skill-descriptions.py" --auto-invokable --json --all --list \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["description"])')"
   has_text "$preview" "splines" && fail "J: fixture validity — the phrase must lie past the 120-char preview" || pass

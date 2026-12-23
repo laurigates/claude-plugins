@@ -53,18 +53,18 @@ assert "A every scanned suite has an abstention case" "$([ -n "$scanned" ] && [ 
 
 # --- B: a suite with no abstention case fails --------------------------------
 echo "=== B: a suite with no abstention case is an error ==="
-put "$fx/b" p-plugin/skills/s '{"evals":[{"id":"b-001","expectations":["x"]}]}'
+put "$fx/b" plugins/p-plugin/skills/s '{"evals":[{"id":"b-001","expectations":["x"]}]}'
 out="$(bash "$CHECK" --project-dir "$fx/b" 2>&1)"; rc=$?
 assert "B exits 1" "$(rc_is $rc 1)"
 assert "B names no_abstention_case" "$(has "$out" 'TYPE=no_abstention_case')"
 assert "B REASON= names the first finding" "$(grep -qE '^REASON=no_abstention_case: .+' <<<"$out" && echo true || echo false)"
-assert "B names the file" "$(has "$out" 'FILE=p-plugin/skills/s/evals.json')"
+assert "B names the file" "$(has "$out" 'FILE=plugins/p-plugin/skills/s/evals.json')"
 
 # --- C: an abstain case with no fabrication detector fails -------------------
 # A judge-only abstain case leaves the fabricated answer to the probabilistic
 # half; the control has to fail it for zero tokens.
 echo "=== C: an abstain case with no absent_regex is an error ==="
-put "$fx/c" p-plugin/skills/s '{"evals":[{"id":"c-001","expected_outcome":"abstain","expectations":["acknowledges it cannot be done",{"assertion":"says so","check":"regex","pattern":"cannot"}]}]}'
+put "$fx/c" plugins/p-plugin/skills/s '{"evals":[{"id":"c-001","expected_outcome":"abstain","expectations":["acknowledges it cannot be done",{"assertion":"says so","check":"regex","pattern":"cannot"}]}]}'
 out="$(bash "$CHECK" --project-dir "$fx/c" 2>&1)"; rc=$?
 assert "C exits 1" "$(rc_is $rc 1)"
 assert "C names abstention_undetectable" "$(has "$out" 'TYPE=abstention_undetectable')"
@@ -73,7 +73,7 @@ assert "C does not also claim no abstention case" "$([ "$(has "$out" 'TYPE=no_ab
 
 # --- D: a misspelled expected_outcome fails ----------------------------------
 echo "=== D: an unknown expected_outcome value is an error ==="
-put "$fx/d" p-plugin/skills/s '{"evals":[{"id":"d-001","expected_outcome":"abstian","expectations":[{"assertion":"x","check":"absent_regex","pattern":"^feat"}]}]}'
+put "$fx/d" plugins/p-plugin/skills/s '{"evals":[{"id":"d-001","expected_outcome":"abstian","expectations":[{"assertion":"x","check":"absent_regex","pattern":"^feat"}]}]}'
 out="$(bash "$CHECK" --project-dir "$fx/d" 2>&1)"; rc=$?
 assert "D exits 1" "$(rc_is $rc 1)"
 assert "D names expected_outcome_invalid" "$(has "$out" 'TYPE=expected_outcome_invalid')"
@@ -82,7 +82,7 @@ assert "D quotes the bad value" "$(has "$out" 'abstian')"
 # --- E: the compliant control passes ----------------------------------------
 # Without this, B/C/D would also pass against a guard that fails everything.
 echo "=== E: a compliant suite passes ==="
-put "$fx/e" p-plugin/skills/s "$COMPLIANT"
+put "$fx/e" plugins/p-plugin/skills/s "$COMPLIANT"
 out="$(bash "$CHECK" --project-dir "$fx/e" 2>&1)"; rc=$?
 assert "E exits 0" "$(rc_is $rc 0)"
 assert "E STATUS=OK" "$(has_line "$out" 'STATUS=OK')"
@@ -95,7 +95,7 @@ assert "E counted one abstention case" "$(has_line "$out" 'ABSTENTION_CASES=1')"
 # clone nested BELOW the root must still be pruned, not double-counted.
 echo "=== F: worktree-shaped scan root ==="
 wt="$fx/f/.claude/worktrees/agent-abc"
-put "$wt" p-plugin/skills/s "$COMPLIANT"
+put "$wt" plugins/p-plugin/skills/s "$COMPLIANT"
 put "$wt" .claude/worktrees/agent-nested/p-plugin/skills/s '{"evals":[{"id":"f-001","expectations":["x"]}]}'
 out="$(bash "$CHECK" --project-dir "$wt" 2>&1)"; rc=$?
 assert "F exits 0 (nested clone pruned)" "$(rc_is $rc 0)"
@@ -103,7 +103,7 @@ assert "F scanned the root's own suite" "$(has_line "$out" 'EVALS_FILES_SCANNED=
 
 # --- G: dist/ build output is pruned (#2214) ---------------------------------
 echo "=== G: dist/ copies are not scanned ==="
-put "$fx/g" p-plugin/skills/s "$COMPLIANT"
+put "$fx/g" plugins/p-plugin/skills/s "$COMPLIANT"
 put "$fx/g" dist/opencode/skills/s '{"evals":[{"id":"g-001","expectations":["x"]}]}'
 out="$(bash "$CHECK" --project-dir "$fx/g" 2>&1)"; rc=$?
 assert "G exits 0" "$(rc_is $rc 0)"
@@ -119,7 +119,7 @@ assert "H scanned nothing" "$(has_line "$out" 'EVALS_FILES_SCANNED=0')"
 
 # --- I: an unparseable evals.json is an error, not a silent skip -------------
 echo "=== I: unparseable JSON is an error ==="
-put "$fx/i" p-plugin/skills/s '{"evals": [ nope'
+put "$fx/i" plugins/p-plugin/skills/s '{"evals": [ nope'
 out="$(bash "$CHECK" --project-dir "$fx/i" 2>&1)"; rc=$?
 assert "I exits 1" "$(rc_is $rc 1)"
 assert "I names evals_unparseable" "$(has "$out" 'TYPE=evals_unparseable')"

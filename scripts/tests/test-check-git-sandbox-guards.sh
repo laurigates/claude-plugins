@@ -118,13 +118,13 @@ git -C "$SBX" init -q
 EOF
 assert_count "dist/ build output is pruned (only the non-dist script is flagged)" 1 "$d8"
 
-# Rule 2 (issues #1745, #3080; PR #3077): a *-plugin/hooks/test-*.sh suite running
+# Rule 2 (issues #1745, #3080; PR #3077): a plugins/*-plugin/hooks/test-*.sh suite running
 # git must unset GIT_DIR first. Every fixture here guards its mktemp, so only
 # rule 2 can fire.
 mk_suite() { # mk_suite <root> <name> <body> [plugin]
   local plugin="${4:-hooks-plugin}"
-  mkdir -p "$1/$plugin/hooks"
-  printf '#!/usr/bin/env bash\nset -euo pipefail\n%s\n' "$3" > "$1/$plugin/hooks/$2"
+  mkdir -p "$1/plugins/$plugin/hooks"
+  printf '#!/usr/bin/env bash\nset -euo pipefail\n%s\n' "$3" > "$1/plugins/$plugin/hooks/$2"
 }
 # shellcheck disable=SC2016  # fixture text: the $ is literal script source
 SBX_LINES='SBX=$(mktemp -d) || exit 1
@@ -151,11 +151,11 @@ assert_count "git quoted in a test-case string is not flagged" 0 "$d12"
 # 13. A hook script named test-*.sh that the manifest registers → NOT flagged;
 #     the same file outside a plugin's hooks/ dir → NOT flagged (rule 2 is scoped).
 d13="$WORK/r2-registered"; mk_suite "$d13" test-verification.sh "$SBX_LINES"
-mkdir -p "$d13/hooks-plugin/.claude-plugin"
+mkdir -p "$d13/plugins/hooks-plugin/.claude-plugin"
 printf '{"hooks":{"TaskCompleted":[{"hooks":[{"type":"command","command":"bash hooks/test-verification.sh"}]}]}}\n' \
-  > "$d13/hooks-plugin/.claude-plugin/plugin.json"
-mkdir -p "$d13/other-plugin/scripts"
-printf '#!/usr/bin/env bash\n%s\n' "$SBX_LINES" > "$d13/other-plugin/scripts/test-y.sh"
+  > "$d13/plugins/hooks-plugin/.claude-plugin/plugin.json"
+mkdir -p "$d13/plugins/other-plugin/scripts"
+printf '#!/usr/bin/env bash\n%s\n' "$SBX_LINES" > "$d13/plugins/other-plugin/scripts/test-y.sh"
 assert_count "registered hook script and out-of-scope suite are not flagged" 0 "$d13"
 
 # 14. A suite in a plugin other than hooks-plugin, no unset → FLAGGED (#3080).
@@ -170,7 +170,7 @@ assert_count "non-hooks-plugin suite with unset first is not flagged" 0 "$d15"
 # 16. A test-*.sh registered as a hook in its plugin's hooks/hooks.json → NOT flagged.
 d16="$WORK/r2-other-registered"; mk_suite "$d16" test-hook.sh "$SBX_LINES" git-plugin
 printf '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"bash hooks/test-hook.sh"}]}]}}\n' \
-  > "$d16/git-plugin/hooks/hooks.json"
+  > "$d16/plugins/git-plugin/hooks/hooks.json"
 assert_count "test-*.sh registered in another plugin's hooks.json is not flagged" 0 "$d16"
 
 # 17. REASON= on ERROR names the first finding; absent on OK; both outputs satisfy
@@ -189,9 +189,9 @@ assert_true "REASON= opens with the first row's TYPE= (#3165)" "$r"
 grep -q '^  - SEVERITY=ERROR TYPE=unguarded_mktemp_dir FILE=test-indirect.sh LINE=2 ' <<<"$out_bad" && r=true || r=false
 assert_true "rule-1 ISSUES rows carry TYPE=unguarded_mktemp_dir (#3165)" "$r"
 out_r2="$(bash "$LINTER" "$d9" 2>&1)"
-grep -q '^REASON=missing_git_dir_unset: hooks-plugin/hooks/test-x.sh:' <<<"$out_r2" && r=true || r=false
+grep -q '^REASON=missing_git_dir_unset: plugins/hooks-plugin/hooks/test-x.sh:' <<<"$out_r2" && r=true || r=false
 assert_true "rule-2 REASON= opens with TYPE=missing_git_dir_unset (#3165)" "$r"
-grep -q '^  - SEVERITY=ERROR TYPE=missing_git_dir_unset FILE=hooks-plugin/hooks/test-x.sh LINE=' <<<"$out_r2" && r=true || r=false
+grep -q '^  - SEVERITY=ERROR TYPE=missing_git_dir_unset FILE=plugins/hooks-plugin/hooks/test-x.sh LINE=' <<<"$out_r2" && r=true || r=false
 assert_true "rule-2 ISSUES rows carry TYPE=missing_git_dir_unset (#3165)" "$r"
 printf '%s\n' "$out_r2" | bash "$CONTRACT" --validate - >/dev/null 2>&1 && r=true || r=false
 assert_true "rule-2 ERROR output satisfies the structured-output contract" "$r"

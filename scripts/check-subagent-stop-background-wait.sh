@@ -32,7 +32,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN_JSON="$ROOT_DIR/hooks-plugin/.claude-plugin/plugin.json"
+PLUGIN_JSON="$ROOT_DIR/plugins/hooks-plugin/.claude-plugin/plugin.json"
 STRICT=0
 
 while [ $# -gt 0 ]; do

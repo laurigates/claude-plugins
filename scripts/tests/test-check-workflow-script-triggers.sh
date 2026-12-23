@@ -53,7 +53,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
-      - '*-plugin/**'
+      - 'plugins/*-plugin/**'
       - '.claude-plugin/marketplace.json'
       - '**/skills/**'
       - '.github/workflows/**'
@@ -108,7 +108,7 @@ cat > "$d/.github/workflows/ok.yml" <<'EOF'
 on:
   pull_request:
     paths:
-      - '*-plugin/**'
+      - 'plugins/*-plugin/**'
       - 'scripts/**'
 jobs:
   j:
@@ -148,7 +148,7 @@ cat > "$f/.github/workflows/pushonly.yml" <<'EOF'
 on:
   push:
     paths:
-      - '*-plugin/**'
+      - 'plugins/*-plugin/**'
 jobs:
   j:
     runs-on: ubuntu-latest

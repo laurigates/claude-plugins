@@ -5,7 +5,7 @@ set -euo pipefail
 #
 # Regression check: ensure blueprint-upgrade/SKILL.md advertises the latest
 # format version implied by the migration documents in
-# blueprint-plugin/skills/blueprint-migration/migrations/.
+# plugins/blueprint-plugin/skills/blueprint-migration/migrations/.
 #
 # Bug fixed: PR #1026 added monorepo support via migrations/v3.2-to-v3.3.md,
 # but blueprint-upgrade/SKILL.md still said v3.2.0 was the latest. Users
@@ -22,8 +22,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-migrations_dir="blueprint-plugin/skills/blueprint-migration/migrations"
-upgrade_skill="blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+migrations_dir="plugins/blueprint-plugin/skills/blueprint-migration/migrations"
+upgrade_skill="plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 
 if [ ! -d "$migrations_dir" ]; then
   echo "ERROR: migrations directory not found: $migrations_dir" >&2

@@ -108,7 +108,7 @@ if [ ${#explicit_files[@]} -gt 0 ]; then
 else
   while IFS= read -r -d '' d; do
     plugin_dirs+=("$d")
-  done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 2>/dev/null)
+  done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 2>/dev/null)
   if [ ${#plugin_dirs[@]} -gt 0 ]; then
     while IFS= read -r -d '' f; do
       md_files+=("$f")

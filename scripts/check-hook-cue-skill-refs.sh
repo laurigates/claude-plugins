@@ -8,7 +8,7 @@
 #
 # as a `{"decision":"block","reason":…}` payload. The agent pasted that string
 # into the `Skill` tool and got `Unknown skill: code-quality:code-lint`. The
-# skill EXISTS (`code-quality-plugin/skills/code-lint/SKILL.md`) — the cue just
+# skill EXISTS (`plugins/code-quality-plugin/skills/code-lint/SKILL.md`) — the cue just
 # named it with an ID that cannot resolve. Claude Code namespaces plugin skills
 # as `<plugin-name>:<skill-name>`, and no plugin is called `code-quality`.
 #
@@ -30,7 +30,7 @@
 #   * `<plugin>/skills/<name>/SKILL.md`  -> `<plugin>:<name>`
 #   * `<plugin>/agents/<name>.md`        -> `<plugin>:<name>`
 #
-# ENFORCED SCOPE (fails the build) — `code-quality-plugin/hooks/*.sh`, excluding
+# ENFORCED SCOPE (fails the build) — `plugins/code-quality-plugin/hooks/*.sh`, excluding
 # `hooks/test-*.sh`. This is deliberately NARROWER than the live instances of
 # the defect, and the narrowness is reported rather than hidden: the same short
 # form is still emitted by hooks in ~12 other plugins. Sweeping them is a
@@ -41,7 +41,7 @@
 # gets disabled, which is worse than a guard with an honest, reported scope.
 #
 # ADVISORY SCOPE (never fails, always reported) — every other
-# `*-plugin/hooks/*.sh`. Unresolvable IDs there are counted and listed under
+# `plugins/*-plugin/hooks/*.sh`. Unresolvable IDs there are counted and listed under
 # `ADVISORY_*` so the remaining sweep is visible and SELF-UPDATING: when the
 # follow-up lands, `ADVISORY_ISSUE_COUNT` drops to 0 on its own and the enforced
 # scope can be widened by editing `ENFORCED_SCOPE_DIRS` below. Nothing here is a
@@ -62,7 +62,7 @@ cd "$repo_root"
 
 # Directories whose emitted hook cues are ENFORCED. Widen this list (and the
 # pre-commit `files:` trigger) when the repo-wide sweep lands.
-ENFORCED_SCOPE_DIRS="code-quality-plugin/hooks"
+ENFORCED_SCOPE_DIRS="plugins/code-quality-plugin/hooks"
 
 # Citation shape inside an emitted line: `/<ns>:<name>`.
 #
@@ -79,11 +79,11 @@ trap 'rm -f "$truth"' EXIT
   find . -type f -name 'SKILL.md' \
     -not -path './.claude/worktrees/*' -not -path './dist/*' \
     -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1:\2#p'
+    sed -n 's#^\./plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1:\2#p'
   find . -type f -name '*.md' -path '*/agents/*' \
     -not -path './.claude/worktrees/*' -not -path './dist/*' \
     -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
+    sed -n 's#^\./plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
 } | sort -u >"$truth"
 
 truth_count="$(wc -l <"$truth" | tr -d ' ')"
@@ -163,7 +163,7 @@ scan_file() {
         if fix="$(suggest "$id")"; then
           issues+=("  - SEVERITY=ERROR TYPE=unresolvable_cue_skill_id FILE=${file#./} LINE=${line_no} ID=${id} FIX=${fix}")
         else
-          issues+=("  - SEVERITY=ERROR TYPE=unresolvable_cue_skill_id FILE=${file#./} LINE=${line_no} ID=${id} FIX=<no skill or agent matches; check ${id%%:*}-plugin/skills/>")
+          issues+=("  - SEVERITY=ERROR TYPE=unresolvable_cue_skill_id FILE=${file#./} LINE=${line_no} ID=${id} FIX=<no skill or agent matches; check plugins/${id%%:*}-plugin/skills/>")
         fi
         issue_count=$((issue_count + 1))
       else
@@ -193,7 +193,7 @@ while IFS= read -r -d '' file; do
     advisory_files_scanned=$((advisory_files_scanned + 1))
   fi
   scan_file "$file" "$enforced"
-done < <(find . -type f -name '*.sh' -path '*-plugin/hooks/*' \
+done < <(find . -type f -name '*.sh' -path '*/plugins/*-plugin/hooks/*' \
   -not -path './.claude/worktrees/*' -not -path './dist/*' \
   -not -path '*/node_modules/*' -print0 | sort -z)
 

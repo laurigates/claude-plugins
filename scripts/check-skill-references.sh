@@ -144,13 +144,13 @@ allowlist=(
   # the v3.0->v3.1 migration exist to DETECT and DELETE its leftover output, so
   # they must name it. Anywhere else, naming it is an instruction to run a
   # command that does not exist.
-  'blueprint-plugin/skills/blueprint-upgrade/*|/blueprint:generate-commands'
-  'blueprint-plugin/skills/blueprint-migration/migrations/*|/blueprint:generate-commands'
+  'plugins/blueprint-plugin/skills/blueprint-upgrade/*|/blueprint:generate-commands'
+  'plugins/blueprint-plugin/skills/blueprint-migration/migrations/*|/blueprint:generate-commands'
 
   # bulk-sweep-classify's category-3 example: a foreign project's
   # `/sync:daily` PRD whose colon is part of a designed filename. It is the
   # example of a match a sweep must LEAVE, so it cannot resolve here.
-  'code-quality-plugin/skills/bulk-sweep-classify/SKILL.md|/sync:daily'
+  'plugins/code-quality-plugin/skills/bulk-sweep-classify/SKILL.md|/sync:daily'
 )
 
 allowed() {
@@ -178,7 +178,7 @@ trap 'rm -f "$truth" "$slash_truth" "$skill_dirs"' EXIT
 find . -type f -name 'SKILL.md' \
   -not -path './.claude/worktrees/*' -not -path './dist/*' \
   -not -path '*/node_modules/*' -print |
-  sed -n 's#^\./\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1 \2#p' |
+  sed -n 's#^\./plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1 \2#p' |
   sort -u >"$skill_dirs"
 
 {
@@ -186,7 +186,7 @@ find . -type f -name 'SKILL.md' \
   find . -type f -name '*.md' -path '*/agents/*' \
     -not -path './.claude/worktrees/*' -not -path './dist/*' \
     -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
+    sed -n 's#^\./plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
 } | sort -u >"$truth"
 
 # Short-form slash truth, as `<ns>:<name>` lines. For each plugin, its candidate

@@ -11,4 +11,4 @@
 # planted bugs, and grader bodies that only run once make_tasks.py prepends
 # their shared header (so they reference names ruff cannot see). b8's grader
 # also pins line numbers inside its fixture.
-exclude = ["test-fixtures", "evaluate-plugin/scripts/model-compare/hard/src"]
+exclude = ["test-fixtures", "plugins/evaluate-plugin/scripts/model-compare/hard/src"]

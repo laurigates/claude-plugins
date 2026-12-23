@@ -14,7 +14,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
-tool="$repo_root/git-plugin/scripts/issue-labels.py"
+tool="$repo_root/plugins/git-plugin/scripts/issue-labels.py"
 taxonomy="$repo_root/.github/issue-labels.json"
 
 pass_count=0
@@ -23,7 +23,7 @@ ok() { pass_count=$((pass_count + 1)); echo "PASS: $1"; }
 notok() { fail_count=$((fail_count + 1)); echo "FAIL: $1" >&2; }
 
 # problems <taxonomy> — one line per plugin dir without an entry, entry without
-# a dir, entry whose paths are not exactly "<dir>/**", and provision problem.
+# a dir, entry whose paths are not exactly "plugins/<dir>/**", and provision problem.
 problems() {
   python3 - "$repo_root" "$1" "$tool" <<'PY'
 import importlib.util, json, pathlib, sys
@@ -35,15 +35,15 @@ spec.loader.exec_module(mod)
 tax = json.load(open(tax_path))
 for p in mod.check_taxonomy(tax, for_provision=True):
     print(f"taxonomy: {p}")
-dirs = {d.name for d in root.glob("*-plugin") if (d / ".claude-plugin/plugin.json").is_file()}
+dirs = {d.name for d in root.glob("plugins/*-plugin") if (d / ".claude-plugin/plugin.json").is_file()}
 build = tax.get("build") or {}
 for d in sorted(dirs - set(build)):
     print(f"missing: {d} has no build entry")
 for k in sorted(set(build) - dirs):
     print(f"orphan: build.{k} names no plugin directory")
 for k in sorted(set(build) & dirs):
-    if build[k].get("paths") != [f"{k}/**"]:
-        print(f"paths: build.{k}.paths must be [\"{k}/**\"]")
+    if build[k].get("paths") != [f"plugins/{k}/**"]:
+        print(f"paths: build.{k}.paths must be [\"plugins/{k}/**\"]")
 PY
 }
 

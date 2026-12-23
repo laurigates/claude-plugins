@@ -63,7 +63,7 @@ Do not gate on a hardcoded check count: path-filtered workflows give the same
 repo 7 checks on one PR and 5 on another. Poll until the count is
 stable across two consecutive reads, with nothing pending. `git-plugin:git-merge-hazards`
 waits and merges through its `scripts/merge-chain.sh`, which applies that rule
-([stacked-chain-push.md](../../git-plugin/skills/git-merge-hazards/references/stacked-chain-push.md)).
+([stacked-chain-push.md](../../plugins/git-plugin/skills/git-merge-hazards/references/stacked-chain-push.md)).
 
 ## Default list cap: pass `--limit` when counting or verifying state
 

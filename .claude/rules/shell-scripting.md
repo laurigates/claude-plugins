@@ -390,10 +390,10 @@ These features are safe to use in all project scripts:
 
 ### Plugin Directory Discovery
 
-Exclude `.claude-plugin` (hidden metadata directory) from `*-plugin` globs:
+Exclude `.claude-plugin` (hidden metadata directory) from `plugins/*-plugin` globs:
 
 ```bash
-find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0
+find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0
 ```
 
 ### zsh Eats `:x` After an Unbraced Parameter — Brace SHAs in Refspecs

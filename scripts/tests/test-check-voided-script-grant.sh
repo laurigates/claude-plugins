@@ -85,7 +85,7 @@ assert "B6 --project-dir with no value says so" "$(grep -q 'requires a path' <<<
 echo "=== C: detection matrix ==="
 c="$sandbox/c"
 # Line numbers below are the 1-based lines of each body.
-write_md "$c" "x-plugin/skills/fenced/SKILL.md" '# Fenced
+write_md "$c" "plugins/x-plugin/skills/fenced/SKILL.md" '# Fenced
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/a.sh" --project-dir "$(pwd)"
 bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --project-dir `pwd`
@@ -99,7 +99,7 @@ echo "$(pwd)"
 uv run --script "${CLAUDE_SKILL_DIR}/../../scripts/e.py" --project-dir "$(pwd)"
 bash "${CLAUDE_SKILL_DIR}/../<name>/scripts/<name>.sh" --project-dir "$(pwd)"
 ```'
-write_md "$c" "x-plugin/skills/inline/SKILL.md" '# Inline
+write_md "$c" "plugins/x-plugin/skills/inline/SKILL.md" '# Inline
 
 | Use | Command |
 |-----|---------|
@@ -108,21 +108,21 @@ write_md "$c" "x-plugin/skills/inline/SKILL.md" '# Inline
 | second span | `bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --ok` and `bash ${CLAUDE_SKILL_DIR}/scripts/d.sh --x "$(pwd)"` |
 | double-delimited | `` bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --project-dir `pwd` `` |
 | prose | Run `pwd` first, then `bash ${CLAUDE_SKILL_DIR}/scripts/a.sh`. |'
-write_md "$c" "x-plugin/skills/inline/references/sidecar.md" '# Sidecar
+write_md "$c" "plugins/x-plugin/skills/inline/references/sidecar.md" '# Sidecar
 ```
 bash "${CLAUDE_SKILL_DIR}/scripts/a.sh" --project-dir "$(pwd)"
 ```'
-write_md "$c" "x-plugin/skills/inline/REFERENCE.md" '# Reference
+write_md "$c" "plugins/x-plugin/skills/inline/REFERENCE.md" '# Reference
 `bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --project-dir "$(pwd)"`'
-write_md "$c" "x-plugin/agents/an-agent.md" '# Agent
+write_md "$c" "plugins/x-plugin/agents/an-agent.md" '# Agent
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/b.sh" --project-dir "$(pwd)"
 ```'
 # Prose outside any code element is not an invocation.
-write_md "$c" "x-plugin/skills/prose/SKILL.md" '# Prose
+write_md "$c" "plugins/x-plugin/skills/prose/SKILL.md" '# Prose
 The old form was bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --project-dir "$(pwd)" in plain text.'
 # Test fixtures are excluded: they hold the broken text on purpose.
-write_md "$c" "x-plugin/skills/inline/scripts/tests/fixture.md" '```
+write_md "$c" "plugins/x-plugin/skills/inline/scripts/tests/fixture.md" '```
 bash "${CLAUDE_SKILL_DIR}/scripts/a.sh" --project-dir "$(pwd)"
 ```'
 run_check "$c"
@@ -158,7 +158,7 @@ assert "C25 failing output passes the structured-output contract" \
 ##########
 echo "=== D: clean corpus ==="
 d="$sandbox/d"
-write_md "$d" "y-plugin/skills/clean/SKILL.md" '# Clean
+write_md "$d" "plugins/y-plugin/skills/clean/SKILL.md" '# Clean
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/a.sh" --home-dir "$HOME"
 ```'
@@ -174,7 +174,7 @@ assert "D5 passing output passes the structured-output contract" \
 # E. Explicit file arguments (pre-commit style) skip discovery
 ##########
 echo "=== E: explicit files ==="
-OUT="$(cd "$c" && bash "$CHECK" --project-dir "$c" x-plugin/skills/inline/SKILL.md 2>/dev/null)"; RC=$?
+OUT="$(cd "$c" && bash "$CHECK" --project-dir "$c" plugins/x-plugin/skills/inline/SKILL.md 2>/dev/null)"; RC=$?
 assert "E1 explicit file is scanned alone" "$(is "$(field FILES_SCANNED)" 1)"
 assert "E2 explicit file findings" "$(is "$(field ISSUE_COUNT)" 3)"
 
@@ -183,7 +183,7 @@ assert "E2 explicit file findings" "$(is "$(field ISSUE_COUNT)" 3)"
 ##########
 echo "=== F: worktree-rooted discovery ==="
 f="$sandbox/repo/.claude/worktrees/wf_x"
-write_md "$f" "z-plugin/skills/s/SKILL.md" '```
+write_md "$f" "plugins/z-plugin/skills/s/SKILL.md" '```
 bash "${CLAUDE_SKILL_DIR}/scripts/a.sh" --project-dir "$(pwd)"
 ```'
 write_md "$f" "z-plugin/.claude/worktrees/copy/z-plugin/skills/s/SKILL.md" '```
@@ -197,7 +197,7 @@ assert "F2 nested worktree copies are pruned" "$(is "$(field ISSUE_COUNT)" 1)"
 # G. Plugin dirs with no skill markdown -> nothing_scanned ERROR
 ##########
 echo "=== G: nothing scanned ==="
-g="$sandbox/g"; mkdir -p "$g/w-plugin/.claude-plugin"
+g="$sandbox/g"; mkdir -p "$g/plugins/w-plugin/.claude-plugin"
 run_check "$g"
 assert "G1 plugin dirs but zero files is ERROR" "$(is "$(field STATUS)" ERROR)"
 assert "G2 REASON is nothing_scanned" "$(grep -q '^REASON=nothing_scanned' <<<"$OUT" && echo true || echo false)"
@@ -212,7 +212,7 @@ assert "G4 output passes the structured-output contract" \
 ##########
 echo "=== H: quoted anchor, extensionless script, markdown fence ==="
 h="$sandbox/h"
-write_md "$h" "v-plugin/skills/shapes/SKILL.md" '# Shapes
+write_md "$h" "plugins/v-plugin/skills/shapes/SKILL.md" '# Shapes
 ```bash
 bash "${CLAUDE_SKILL_DIR}"/scripts/a.sh --project-dir "$(pwd)"
 bash "$CLAUDE_PLUGIN_ROOT"/scripts/b.sh --x `pwd`
@@ -222,7 +222,7 @@ grep -c "$(whoami)" "${CLAUDE_SKILL_DIR}/references/notes.md"
 bash "${CLAUDE_SKILL_DIR}"/scripts/a.sh --home-dir "$HOME"
 ```
 | inline quoted anchor | `bash "${CLAUDE_SKILL_DIR}"/scripts/a.sh --x "$(pwd)"` |'
-write_md "$h" "v-plugin/skills/embedded/SKILL.md" '# Embedded
+write_md "$h" "plugins/v-plugin/skills/embedded/SKILL.md" '# Embedded
 ```markdown
 ## Execution
 
@@ -272,7 +272,7 @@ assert "H16 output passes the structured-output contract" \
 ##########
 echo "=== I: extension boundary, SCRIPT field, deep nesting, dedent, counting, fail-closed ==="
 i="$sandbox/i"
-write_md "$i" "u-plugin/skills/ext/SKILL.md" '# Ext
+write_md "$i" "plugins/u-plugin/skills/ext/SKILL.md" '# Ext
 ```bash
 jq . "${CLAUDE_SKILL_DIR}/references/config.json" > "$(mktemp)"
 plutil -p "${CLAUDE_SKILL_DIR}/assets/x.plist" "$(pwd)"
@@ -280,7 +280,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/a.sh.bak" "$(pwd)"
 bash "${CLAUDE_SKILL_DIR}"/scripts/a.sh --project-dir "$(pwd)"
 bash ${CLAUDE_SKILL_DIR}/scripts/a.sh>"$(mktemp)"
 ```'
-write_md "$i" "u-plugin/skills/deep/SKILL.md" '# Deep
+write_md "$i" "plugins/u-plugin/skills/deep/SKILL.md" '# Deep
 ``````markdown
 `````markdown
 ````markdown
@@ -290,7 +290,7 @@ Then `bash ${CLAUDE_SKILL_DIR}/scripts/a.sh --x "$(pwd)"` by hand.
 ````
 `````
 ``````'
-write_md "$i" "u-plugin/skills/listfence/SKILL.md" '# List fence
+write_md "$i" "plugins/u-plugin/skills/listfence/SKILL.md" '# List fence
 
 - outer
   - inner
@@ -319,7 +319,7 @@ assert "I11 ISSUE_COUNT is the 4 flagged elements" "$(is "$(field ISSUE_COUNT)" 
 assert "I12 INVOCATIONS counts 6 script elements (no .json, .plist or .bak)" "$(is "$(field INVOCATIONS)" 6)"
 
 i_count="$sandbox/i_count"
-write_md "$i_count" "u-plugin/skills/count/SKILL.md" '# Count
+write_md "$i_count" "plugins/u-plugin/skills/count/SKILL.md" '# Count
 ```bash
 bash ${CLAUDE_SKILL_DIR}/scripts/a.sh && bash ${CLAUDE_SKILL_DIR}/scripts/b.sh && bash ${CLAUDE_SKILL_DIR}/scripts/c.sh
 cat ${CLAUDE_SKILL_DIR}/references/x.md; bash "${CLAUDE_SKILL_DIR}"/scripts/a.sh; bash ${CLAUDE_SKILL_DIR}/scripts/b
@@ -337,7 +337,7 @@ assert "I14 clean count corpus STATUS=OK" "$(is "$(field STATUS)" OK)"
 # The corpus has a markdown fence and no findings, so STATUS=ERROR and exit 1
 # can only come from the fail-closed path (corpus $i has findings of its own).
 i_fail="$sandbox/i_fail"
-write_md "$i_fail" "u-plugin/skills/fence/SKILL.md" '# Fence
+write_md "$i_fail" "plugins/u-plugin/skills/fence/SKILL.md" '# Fence
 ```markdown
 Run: !`bash ${CLAUDE_SKILL_DIR}/scripts/h.sh`
 ```'

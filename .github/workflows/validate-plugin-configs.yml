@@ -14,7 +14,7 @@ on:
     branches:
       - main
     paths:
-      - '*-plugin/**'
+      - 'plugins/*-plugin/**'
       - 'release-please-config.json'
       - '.release-please-manifest.json'
       - '.claude-plugin/marketplace.json'
@@ -91,7 +91,7 @@ jobs:
             exit 0
           fi
           CHANGED="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" || true)"
-          if printf '%s\n' "$CHANGED" | grep -qE '^([^/]+-plugin/|release-please-config\.json$|\.release-please-manifest\.json$|\.claude-plugin/marketplace\.json$|docs/PLUGIN-MAP\.md$|scripts/sync-plugin-configs\.py$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(plugins/[^/]+-plugin/|release-please-config\.json$|\.release-please-manifest\.json$|\.claude-plugin/marketplace\.json$|docs/PLUGIN-MAP\.md$|scripts/sync-plugin-configs\.py$)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"

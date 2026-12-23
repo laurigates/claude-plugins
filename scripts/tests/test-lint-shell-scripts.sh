@@ -236,14 +236,14 @@ assert_lint "a test-*.sh with unquoted multibyte text is scanned, not aborted" "
 
 # 12. Positive: the exact line-77 shape from test-lint-package-references.sh,
 #     plus an `echo | grep -qx` in a hook suite -> one ERROR each, exit 1.
-d12="$WORK/pipe-grep-q"; mkdir -p "$d12/scripts/tests" "$d12/demo-plugin/hooks"
+d12="$WORK/pipe-grep-q"; mkdir -p "$d12/scripts/tests" "$d12/plugins/demo-plugin/hooks"
 cat > "$d12/scripts/tests/test-demo.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 out="$(./linter 2>&1)"; status=$?
 if [ "$status" -ne 0 ] && printf '%s' "$out" | grep -qF "$rel"; then echo ok; fi
 EOF
-cat > "$d12/demo-plugin/hooks/test-demo-hook.sh" <<'EOF'
+cat > "$d12/plugins/demo-plugin/hooks/test-demo-hook.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 out="$(./hook)"
@@ -267,8 +267,8 @@ assert_lint "here-string, real-command producer, and comments pass clean" "0 0 0
 
 # 14. Negative: the shape inside a heredoc body is fixture DATA written to
 #     another file, not a command of this suite.
-d14="$WORK/heredoc-body"; mkdir -p "$d14/demo-plugin/hooks"
-cat > "$d14/demo-plugin/hooks/test-demo-hook.sh" <<'OUTER'
+d14="$WORK/heredoc-body"; mkdir -p "$d14/plugins/demo-plugin/hooks"
+cat > "$d14/plugins/demo-plugin/hooks/test-demo-hook.sh" <<'OUTER'
 #!/usr/bin/env bash
 set -euo pipefail
 cat > "$WORK/fixture-hook.sh" <<'EOF'
@@ -306,15 +306,15 @@ assert_lint "empty tree passes clean" "0 0 0" "$d17"
 #     experiment suite adds a -q placed after a pattern holding a balanced
 #     `(...)` group, which must still read as -q (4 errors in all).
 d18="$WORK/wide-scope"
-mkdir -p "$d18/demo-plugin/skills/demo-skill/scripts/tests" \
-  "$d18/demo-plugin/scripts/tests" "$d18/experiments/demo/tests"
-cat > "$d18/demo-plugin/skills/demo-skill/scripts/tests/test-demo-skill.sh" <<'EOF'
+mkdir -p "$d18/plugins/demo-plugin/skills/demo-skill/scripts/tests" \
+  "$d18/plugins/demo-plugin/scripts/tests" "$d18/experiments/demo/tests"
+cat > "$d18/plugins/demo-plugin/skills/demo-skill/scripts/tests/test-demo-skill.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 out=$(bash ../demo.sh)
 echo "$out" | grep -q "^STATUS=OK$" || echo "FAIL"
 EOF
-cat > "$d18/demo-plugin/scripts/tests/test-demo-plugin.sh" <<'EOF'
+cat > "$d18/plugins/demo-plugin/scripts/tests/test-demo-plugin.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 out=$(bash ../demo.sh)
@@ -334,20 +334,20 @@ assert_lint "printf/echo | grep -q in skill, plugin and experiment suites is an 
 #     -eq is not read as -q), and a non-suite script beside the suites (a
 #     tests/fixtures/ file, a skill's own scripts/) is out of scope.
 d19="$WORK/wide-scope-clean"
-mkdir -p "$d19/demo-plugin/skills/demo-skill/scripts/tests/fixtures"
-cat > "$d19/demo-plugin/skills/demo-skill/scripts/tests/test-demo-skill.sh" <<'EOF'
+mkdir -p "$d19/plugins/demo-plugin/skills/demo-skill/scripts/tests/fixtures"
+cat > "$d19/plugins/demo-plugin/skills/demo-skill/scripts/tests/test-demo-skill.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 out=$(bash ../demo.sh)
 grep -q "^STATUS=OK$" <<<"$out" || echo "FAIL"
 [ "$(echo "$out" | grep -c '^LINE=')" -eq 1 ] || echo "FAIL"
 EOF
-cat > "$d19/demo-plugin/skills/demo-skill/scripts/tests/fixtures/bad.sh" <<'EOF'
+cat > "$d19/plugins/demo-plugin/skills/demo-skill/scripts/tests/fixtures/bad.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$1" | grep -q "x" && echo hit
 EOF
-cat > "$d19/demo-plugin/skills/demo-skill/scripts/demo.sh" <<'EOF'
+cat > "$d19/plugins/demo-plugin/skills/demo-skill/scripts/demo.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$1" | grep -q "x" && echo hit

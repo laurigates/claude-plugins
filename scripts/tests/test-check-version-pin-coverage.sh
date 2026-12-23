@@ -64,9 +64,9 @@ assert "--strict should exit 0 on the real repo" \
 fixture="$(mktemp -d)" || exit 1
 [ -n "$fixture" ] || { echo "FAIL: mktemp -d returned empty" >&2; exit 1; }
 trap 'rm -rf "$fixture"' EXIT
-mkdir -p "$fixture/demo-plugin/skills/demo"
+mkdir -p "$fixture/plugins/demo-plugin/skills/demo"
 
-cat > "$fixture/demo-plugin/skills/demo/SKILL.md" <<'EOF'
+cat > "$fixture/plugins/demo-plugin/skills/demo/SKILL.md" <<'EOF'
 # Demo
 
 Managed tag form:
@@ -131,7 +131,7 @@ echo "=== TEST F: .claude/worktrees/ copies are pruned, not scanned (#1492) ==="
 before_scanned="$(field "$fx_out" FILES_SCANNED)"
 before_errors="$(printf '%s\n' "$fx_out" | grep -c 'SEVERITY=ERROR' || true)"
 mkdir -p "$fixture/.claude/worktrees/agent-deadbeef/demo-plugin/skills/demo"
-cp "$fixture/demo-plugin/skills/demo/SKILL.md" \
+cp "$fixture/plugins/demo-plugin/skills/demo/SKILL.md" \
    "$fixture/.claude/worktrees/agent-deadbeef/demo-plugin/skills/demo/SKILL.md"
 wt_out="$(bash "$checker" --project-dir "$fixture")"
 assert "FILES_SCANNED unchanged after adding a worktree copy" \
@@ -154,8 +154,8 @@ fixture_good="$(mktemp -d)"
 [ -n "$fixture_good" ] || { echo "FAIL: mktemp -d returned empty" >&2; exit 1; }
 trap 'rm -rf "$fixture" "$fixture_bad" "$fixture_good"' EXIT
 
-mkdir -p "$fixture_bad/demo-plugin/skills/demo"
-cat > "$fixture_bad/demo-plugin/skills/demo/SKILL.md" <<'EOF'
+mkdir -p "$fixture_bad/plugins/demo-plugin/skills/demo"
+cat > "$fixture_bad/plugins/demo-plugin/skills/demo/SKILL.md" <<'EOF'
 # Demo
 
 Absent version input — the defect shape reported in #2175:
@@ -176,8 +176,8 @@ Present but floating — same outcome, stated out loud:
 ```
 EOF
 
-mkdir -p "$fixture_good/demo-plugin/skills/demo"
-cat > "$fixture_good/demo-plugin/skills/demo/SKILL.md" <<'EOF'
+mkdir -p "$fixture_good/plugins/demo-plugin/skills/demo"
+cat > "$fixture_good/plugins/demo-plugin/skills/demo/SKILL.md" <<'EOF'
 # Demo
 
 Both pins present — the corrected shape:
@@ -246,7 +246,7 @@ echo "=== TEST H: dist/ build output is pruned, not scanned (#2214) ==="
 before_scanned_h="$(field "$wt_out" FILES_SCANNED)"
 before_errors_h="$(printf '%s\n' "$wt_out" | grep -c 'SEVERITY=ERROR' || true)"
 mkdir -p "$fixture/dist/opencode/skills/demo"
-cp "$fixture/demo-plugin/skills/demo/SKILL.md" \
+cp "$fixture/plugins/demo-plugin/skills/demo/SKILL.md" \
    "$fixture/dist/opencode/skills/demo/SKILL.md"
 dist_out="$(bash "$checker" --project-dir "$fixture")"
 assert "FILES_SCANNED unchanged after adding a dist/ export copy" \
@@ -259,8 +259,8 @@ assert "no issue references a dist/ path" \
 # Guard integrity: without this half the three assertions above would ALSO pass
 # with the whole check disabled. Plant one distinct defective pin at BOTH a real
 # path and a dist/ path — the real one must still be flagged, exactly once.
-mkdir -p "$fixture/real-plugin/skills/real"
-cat > "$fixture/real-plugin/skills/real/SKILL.md" <<'EOF'
+mkdir -p "$fixture/plugins/real-plugin/skills/real"
+cat > "$fixture/plugins/real-plugin/skills/real/SKILL.md" <<'EOF'
 # Real source skill
 
 ```yaml
@@ -268,11 +268,11 @@ cat > "$fixture/real-plugin/skills/real/SKILL.md" <<'EOF'
 ```
 EOF
 mkdir -p "$fixture/dist/opencode/skills/real"
-cp "$fixture/real-plugin/skills/real/SKILL.md" \
+cp "$fixture/plugins/real-plugin/skills/real/SKILL.md" \
    "$fixture/dist/opencode/skills/real/SKILL.md"
 guard_out="$(bash "$checker" --project-dir "$fixture")"
 assert "the same defective pin at a REAL path is still flagged" \
-  "$(contains "$guard_out" 'real-plugin/skills/real/SKILL.md')"
+  "$(contains "$guard_out" 'plugins/real-plugin/skills/real/SKILL.md')"
 assert "the defective pin is reported exactly once (dist/ twin not counted)" \
   "$([ "$(printf '%s\n' "$guard_out" | grep '^  - SEVERITY=' | grep -c 'guard/integrity' || true)" -eq 1 ] && echo true || echo false)"
 assert "FILES_SCANNED grew by exactly 1 (only the real source file)" \
@@ -286,7 +286,7 @@ echo "=== TEST I: plugin scaffold template pins are path-checked (#2222) ==="
 # tag-form pin that silently never updates when no manager's file pattern matches
 # the file it sits in. Renovate's built-in patterns are '(^|/)'-prefixed, so a
 # template's own .github/workflows/ subtree and package.json are ALREADY covered
-# — only a flat layout (blueprint-plugin/templates/*.workflow.yml) is not. The
+# — only a flat layout (plugins/blueprint-plugin/templates/*.workflow.yml) is not. The
 # assertions below weight that distinction hardest, because a guard that flagged
 # every pin under templates/ would be wrong in the common case.
 tpl="$(mktemp -d)" || exit 1
@@ -302,8 +302,8 @@ cat > "$tpl/renovate.json" <<'EOF'
 EOF
 
 # (a) the defect: a flat workflow template, matched by no manager pattern.
-mkdir -p "$tpl/demo-plugin/templates"
-cat > "$tpl/demo-plugin/templates/scaffold.workflow.yml" <<'EOF'
+mkdir -p "$tpl/plugins/demo-plugin/templates"
+cat > "$tpl/plugins/demo-plugin/templates/scaffold.workflow.yml" <<'EOF'
 name: Scaffolded
 jobs:
   build:
@@ -314,8 +314,8 @@ EOF
 
 # (b) the same template tree's OWN .github/workflows/ subtree — already covered
 #     by the built-in github-actions patterns, so it must NOT be flagged.
-mkdir -p "$tpl/demo-plugin/templates/demo-module/.github/workflows"
-cat > "$tpl/demo-plugin/templates/demo-module/.github/workflows/ci.yml" <<'EOF'
+mkdir -p "$tpl/plugins/demo-plugin/templates/demo-module/.github/workflows"
+cat > "$tpl/plugins/demo-plugin/templates/demo-module/.github/workflows/ci.yml" <<'EOF'
 name: CI
 jobs:
   test:
@@ -326,7 +326,7 @@ jobs:
 EOF
 
 # (c) a template package.json — covered by the built-in npm pattern.
-cat > "$tpl/demo-plugin/templates/demo-module/package.json" <<'EOF'
+cat > "$tpl/plugins/demo-plugin/templates/demo-module/package.json" <<'EOF'
 {
   "name": "{{ project-name }}",
   "devDependencies": { "typescript": "^5.7.0" }
@@ -334,7 +334,7 @@ cat > "$tpl/demo-plugin/templates/demo-module/package.json" <<'EOF'
 EOF
 
 # (d) a template whose only ref is floating — not a pin, so not a finding.
-cat > "$tpl/demo-plugin/templates/floating.workflow.yml" <<'EOF'
+cat > "$tpl/plugins/demo-plugin/templates/floating.workflow.yml" <<'EOF'
 name: Floating
 jobs:
   call:
@@ -430,9 +430,9 @@ PY
 }
 
 assert "pre-commit selects a flat plugin scaffold template" \
-  "$(precommit_match 'blueprint-plugin/templates/x.workflow.yml')"
+  "$(precommit_match 'plugins/blueprint-plugin/templates/x.workflow.yml')"
 assert "pre-commit selects a nested plugin scaffold template" \
-  "$(precommit_match 'foundryvtt-plugin/templates/mod/.github/workflows/ci.yml')"
+  "$(precommit_match 'plugins/foundryvtt-plugin/templates/mod/.github/workflows/ci.yml')"
 # The guard scans EVERY non-.md file under a plugin's templates/ tree, not just
 # YAML — so the trigger must too. Without these two rows the regex could be
 # narrowed to `-plugin/templates/.*\.ya?ml` (or any `\.<ext>$` form) and every
@@ -441,14 +441,14 @@ assert "pre-commit selects a nested plugin scaffold template" \
 # guard already reads pins out of; `Dockerfile` has no extension at all, so an
 # extension-anchored narrowing cannot slip past it either.
 assert "pre-commit selects a non-YAML plugin scaffold template (package.json)" \
-  "$(precommit_match 'foundryvtt-plugin/templates/foundryvtt-module/package.json')"
+  "$(precommit_match 'plugins/foundryvtt-plugin/templates/foundryvtt-module/package.json')"
 assert "pre-commit selects an extensionless plugin scaffold template (Dockerfile)" \
-  "$(precommit_match 'demo-plugin/templates/Dockerfile')"
+  "$(precommit_match 'plugins/demo-plugin/templates/Dockerfile')"
 assert "pre-commit selects the root renovate.json (its patterns are the verdict)" \
   "$(precommit_match 'renovate.json')"
 # Guard integrity: without these the regex could be widened to `.` and pass.
 assert "pre-commit still selects skill markdown (today's behaviour preserved)" \
-  "$(precommit_match 'some-plugin/skills/foo/SKILL.md')"
+  "$(precommit_match 'plugins/some-plugin/skills/foo/SKILL.md')"
 assert "pre-commit ignores an unrelated markdown file" \
   "$([ "$(precommit_match 'docs/notes.md')" = "false" ] && echo true || echo false)"
 assert "pre-commit ignores a nested renovate.json (not the root config)" \
@@ -580,7 +580,7 @@ trigger_verdict() {
   git -C "$repo" init -q -b main >/dev/null 2>&1 || return 1
   git -C "$repo" config user.email "test@example.com"
   git -C "$repo" config user.name "Trigger Test"
-  mkdir -p "$repo/demo-plugin/templates"
+  mkdir -p "$repo/plugins/demo-plugin/templates"
   printf 'seed\n' > "$repo/README.md"
   printf '{\n  "extends": ["config:recommended"]\n}\n' > "$repo/renovate.json"
   git -C "$repo" add -A >/dev/null 2>&1
@@ -620,7 +620,7 @@ MD
   eval_if "$out"
 }
 
-tpl_verdict="$(trigger_verdict template-only demo-plugin/templates/x.workflow.yml)"
+tpl_verdict="$(trigger_verdict template-only plugins/demo-plugin/templates/x.workflow.yml)"
 assert "template-only change: the version-pin step's if: is TRUE" \
   "$(contains "$tpl_verdict" 'RESULT=true')"
 assert "template-only change: the if: references only outputs the step sets" \
@@ -628,10 +628,10 @@ assert "template-only change: the if: references only outputs the step sets" \
 
 # Same hole as J1's, on the CI side: the step's diff pathspec must reach every
 # non-.md file under templates/, not just YAML. Narrowing it to
-# `'*-plugin/templates/**.yml'` leaves template_count=0 for this change, the
+# `'plugins/*-plugin/templates/**.yml'` leaves template_count=0 for this change, the
 # `if:` evaluates FALSE, and the guard never runs in CI — while the .yml
 # scenario above still passes.
-tpl_nonyaml_verdict="$(trigger_verdict template-nonyaml demo-plugin/templates/stack.toml)"
+tpl_nonyaml_verdict="$(trigger_verdict template-nonyaml plugins/demo-plugin/templates/stack.toml)"
 assert "non-YAML template-only change: the version-pin step's if: is TRUE" \
   "$(contains "$tpl_nonyaml_verdict" 'RESULT=true')"
 
@@ -640,7 +640,7 @@ assert "renovate.json-only change: the version-pin step's if: is TRUE" \
   "$(contains "$rnv_verdict" 'RESULT=true')"
 
 # Guard integrity #1: today's behaviour must survive the widening.
-skill_verdict="$(trigger_verdict skill-only demo-plugin/skills/demo/SKILL.md)"
+skill_verdict="$(trigger_verdict skill-only plugins/demo-plugin/skills/demo/SKILL.md)"
 assert "skill-markdown-only change: the if: is still TRUE (unchanged behaviour)" \
   "$(contains "$skill_verdict" 'RESULT=true')"
 
@@ -692,8 +692,8 @@ echo "=== TEST R: REASON= on the ERROR path, absent on OK, contract-valid (#2760
 contract="$repo_root/scripts/check-structured-output-contract.sh"
 r_ok="$(mktemp -d)" || exit 1
 [ -n "$r_ok" ] || { echo "FAIL: mktemp -d returned empty" >&2; exit 1; }
-mkdir -p "$r_ok/demo-plugin/skills/demo"
-cat > "$r_ok/demo-plugin/skills/demo/SKILL.md" <<'EOF'
+mkdir -p "$r_ok/plugins/demo-plugin/skills/demo"
+cat > "$r_ok/plugins/demo-plugin/skills/demo/SKILL.md" <<'EOF'
 # Demo
 
 ```yaml
@@ -714,8 +714,8 @@ assert "passing output satisfies the structured-output contract" \
 # BEFORE an ERROR still names the ERROR (the reported severity), not the first row.
 r_warn="$(mktemp -d)" || exit 1
 [ -n "$r_warn" ] || { echo "FAIL: mktemp -d returned empty" >&2; exit 1; }
-mkdir -p "$r_warn/demo-plugin/skills/demo"
-cat > "$r_warn/demo-plugin/skills/demo/SKILL.md" <<'MD'
+mkdir -p "$r_warn/plugins/demo-plugin/skills/demo"
+cat > "$r_warn/plugins/demo-plugin/skills/demo/SKILL.md" <<'MD'
 # Demo
 
 ```yaml
@@ -725,7 +725,7 @@ MD
 r_warn_out="$(bash "$checker" --project-dir "$r_warn")"
 # The scan reports rows bottom-block first, so the uses: block goes ABOVE the
 # node-version block to make the WARN row precede the ERROR row in ISSUES:.
-cat > "$r_warn/demo-plugin/skills/demo/SKILL.md" <<'MD'
+cat > "$r_warn/plugins/demo-plugin/skills/demo/SKILL.md" <<'MD'
 # Demo
 
 ```yaml

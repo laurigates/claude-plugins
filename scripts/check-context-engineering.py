@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shim → evaluate-plugin/skills/evaluate-context-engineering/scripts/check-context-engineering.py
+"""Shim → plugins/evaluate-plugin/skills/evaluate-context-engineering/scripts/check-context-engineering.py
 
 The scanner is owned by the skill, not by this directory. Keeping the
 implementation in the skill makes it portable (a consumer repo installs
@@ -19,6 +19,7 @@ import sys
 REAL = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..",
+    "plugins",
     "evaluate-plugin",
     "skills",
     "evaluate-context-engineering",

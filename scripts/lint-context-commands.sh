@@ -258,7 +258,7 @@ check_pattern ERROR \
 # blocked in Context commands, so there is no fallback form that survives the
 # no-git case.
 #
-# Scoped to taskwarrior-plugin/ — the canonical no-git-cwd use case (offline /
+# Scoped to plugins/taskwarrior-plugin/ — the canonical no-git-cwd use case (offline /
 # local-only queues). Other plugins (git-plugin, container-plugin, etc.) are
 # inherently git-scoped and Context probes are reasonable there.
 #
@@ -296,7 +296,7 @@ check_taskwarrior_context_probe \
 # The probe should start from '.' (always present) and match the .claude/ path:
 #   find . -maxdepth 2 -path '*/.claude/settings.json'
 #
-# Scoped to health-plugin/ — the health-check/health-audit skills exist precisely
+# Scoped to plugins/health-plugin/ — the health-check/health-audit skills exist precisely
 # to run in projects that may lack a .claude/ dir, so absence is the common case.
 # Other plugins probe .claude/ where its presence is a reasonable precondition.
 #

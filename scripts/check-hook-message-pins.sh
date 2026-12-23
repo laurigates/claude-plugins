@@ -308,7 +308,7 @@ while IFS= read -r -d '' suite; do
     messages_unchecked=$((messages_unchecked + suite_unchecked))
     unchecked+=("  - SUITE=${suite_rel} HOOK=${hook_rel} MESSAGES=${suite_unchecked} REASON=headline_tag_shared_or_absent")
   fi
-done < <(find . -mindepth 3 -maxdepth 3 -type f -path './*-plugin/hooks/test-*.sh' -print0 | sort -z)
+done < <(find . -mindepth 4 -maxdepth 4 -type f -path './plugins/*-plugin/hooks/test-*.sh' -print0 | sort -z)
 
 echo "=== HOOK MESSAGE PINS ==="
 echo "SUITES_SCANNED=$suites_scanned"

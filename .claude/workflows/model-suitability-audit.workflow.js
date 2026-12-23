@@ -20,7 +20,7 @@
 //   repo            absolute path the relative entries in `files` resolve against
 //   files           paths to classify, relative to `repo` or absolute. The script
 //                   has no filesystem, so the caller expands its globs, e.g.
-//                   `git ls-files '*/skills/*/SKILL.md' '*-plugin/agents/*.md'
+//                   `git ls-files '*/skills/*/SKILL.md' 'plugins/*-plugin/agents/*.md'
 //                   '*/skills/*/workflows/*.workflow.js' '.github/workflows/*.yml'`.
 //                   Kind comes from the path: SKILL.md, agents/*.md, *.workflow.js,
 //                   .github/workflows/*.yml|yaml. Anything else aborts.

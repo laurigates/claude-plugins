@@ -60,7 +60,7 @@ Consolidate 23 role-based agents into 5 task-focused agents that complete bounde
 ### Target Architecture
 
 ```
-agents-plugin/agents/
+plugins/agents-plugin/agents/
 ├── test.md             # Write and run tests (haiku)
 ├── review.md           # Code/commit/PR review (opus)
 ├── debug.md            # Diagnose and fix bugs (opus)

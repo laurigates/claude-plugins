@@ -59,11 +59,11 @@ expect() {
 # Every hook script is a stub whose body is <stub-body> (default: exit 0).
 make_tree() {
   local dir="$1" mutation="$2" body="${3:-exit 0}" s
-  mkdir -p "$dir/hooks-plugin/.claude-plugin" "$dir/hooks-plugin/hooks"
+  mkdir -p "$dir/plugins/hooks-plugin/.claude-plugin" "$dir/plugins/hooks-plugin/hooks"
   for s in branch-protection repo-deletion-safety external-pr-merge-guard secret-protection bash-antipatterns; do
-    printf '#!/usr/bin/env bash\ncat >/dev/null\n%s\n' "$body" > "$dir/hooks-plugin/hooks/$s.sh"
+    printf '#!/usr/bin/env bash\ncat >/dev/null\n%s\n' "$body" > "$dir/plugins/hooks-plugin/hooks/$s.sh"
   done
-  MUTATION="$mutation" OUT="$dir/hooks-plugin/.claude-plugin/plugin.json" python3 - <<'PY'
+  MUTATION="$mutation" OUT="$dir/plugins/hooks-plugin/.claude-plugin/plugin.json" python3 - <<'PY'
 import json, os
 def h(name, fc=True):
     e = {"type": "command", "command": f'bash "${{CLAUDE_PLUGIN_ROOT}}/hooks/{name}.sh"', "timeout": 5}
@@ -106,10 +106,10 @@ expect "an onFailure value outside continue|block" "$TMP_ROOT/badval" ERROR inva
 make_tree "$TMP_ROOT/unreg" "d['hooks']['PreToolUse'][0]['hooks'].pop(2)"
 expect "repo-deletion-safety not registered" "$TMP_ROOT/unreg" ERROR safety_hook_not_registered
 
-mkdir -p "$TMP_ROOT/other/x-plugin/hooks"
+mkdir -p "$TMP_ROOT/other/plugins/x-plugin/hooks"
 make_tree "$TMP_ROOT/other" "pass"
 printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"bash x/hooks/branch-protection.sh","onFailure":"block"}]}]}}\n' \
-  > "$TMP_ROOT/other/x-plugin/hooks/hooks.json"
+  > "$TMP_ROOT/other/plugins/x-plugin/hooks/hooks.json"
 expect "same script name in another plugin is not a safety hook" "$TMP_ROOT/other" ERROR unexpected_fail_closed
 
 mkdir -p "$TMP_ROOT/empty"

@@ -49,7 +49,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN_JSON="$ROOT_DIR/hooks-plugin/.claude-plugin/plugin.json"
+PLUGIN_JSON="$ROOT_DIR/plugins/hooks-plugin/.claude-plugin/plugin.json"
 STRICT=0
 
 # The explicit verifier marker: a TaskCompleted agent hook whose `statusMessage`
@@ -63,7 +63,7 @@ usage() {
     cat <<'EOF'
 Usage: check-taskcompleted-verification.sh [--plugin-json PATH] [--strict]
 
-  --plugin-json PATH  plugin.json to inspect (default: hooks-plugin/.claude-plugin/plugin.json)
+  --plugin-json PATH  plugin.json to inspect (default: plugins/hooks-plugin/.claude-plugin/plugin.json)
   --strict            exit 1 when ISSUE_COUNT > 0
 EOF
 }

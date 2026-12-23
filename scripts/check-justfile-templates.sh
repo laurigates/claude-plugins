@@ -33,8 +33,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ROOT_DIR" ] || ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-CJ="$ROOT_DIR/configure-plugin/skills/configure-justfile"
-JE="$ROOT_DIR/tools-plugin/skills/justfile-expert"
+CJ="$ROOT_DIR/plugins/configure-plugin/skills/configure-justfile"
+JE="$ROOT_DIR/plugins/tools-plugin/skills/justfile-expert"
 TEMPLATES=(
   "$CJ/REFERENCE.md"
   "$JE/REFERENCE.md"

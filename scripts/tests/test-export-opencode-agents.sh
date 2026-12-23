@@ -60,8 +60,8 @@ fixture="$(cd -P -- "$fixture" && pwd -P)" || { echo "cannot resolve" >&2; exit 
 trap 'rm -rf "$fixture"' EXIT
 
 # --- fixture marketplace -----------------------------------------------------
-mkdir -p "$fixture/src/demo-plugin/agents"
-cat > "$fixture/src/demo-plugin/agents/reviewer.md" <<'MD'
+mkdir -p "$fixture/src/plugins/demo-plugin/agents"
+cat > "$fixture/src/plugins/demo-plugin/agents/reviewer.md" <<'MD'
 ---
 name: reviewer
 model: opus
@@ -84,7 +84,7 @@ MD
 
 # No description — OpenCode routes subagents by description, so emitting this
 # bare would produce an agent the model can never select.
-cat > "$fixture/src/demo-plugin/agents/nameless.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/nameless.md" <<'MD'
 ---
 name: nameless
 model: opus
@@ -167,8 +167,8 @@ assert "install-opencode.sh no longer copies a skills tree" \
   "$(grep -qE '\$install_tmp/skills' "$install_sh" && echo false || echo true)"
 
 echo "=== TEST H: plugin filter ==="
-mkdir -p "$fixture/src/other-plugin/agents"
-printf -- '---\nname: helper\ndescription: Helps.\n---\n\n# Helper\n' > "$fixture/src/other-plugin/agents/helper.md"
+mkdir -p "$fixture/src/plugins/other-plugin/agents"
+printf -- '---\nname: helper\ndescription: Helps.\n---\n\n# Helper\n' > "$fixture/src/plugins/other-plugin/agents/helper.md"
 pf_out="$(python3 "$exporter" "$fixture/src" "$fixture/out-pf" other-plugin 2>&1)"; pf_rc=$?
 assert "exporter: a trailing plugin name exports only that plugin's agents" \
   "$([ "$pf_rc" -eq 0 ] && [ -f "$fixture/out-pf/agents/helper.md" ] && [ ! -e "$fixture/out-pf/agents/reviewer.md" ] \
@@ -179,7 +179,7 @@ assert "exporter: a selection with no agents exports zero and exits 0" \
 
 pf_git="$(bash "$export_sh" "$fixture/pf-git" --plugin git-plugin 2>&1)"; pf_rc=$?
 pf_git_agents="$(find "$fixture/pf-git/agents" -name '*.md' | wc -l | tr -d ' ')"
-pf_src_agents="$(find "$repo_root/git-plugin/agents" -name '*.md' | wc -l | tr -d ' ')"
+pf_src_agents="$(find "$repo_root/plugins/git-plugin/agents" -name '*.md' | wc -l | tr -d ' ')"
 assert "export-opencode.sh --plugin git-plugin exports exactly git-plugin's agents" \
   "$([ "$pf_rc" -eq 0 ] && [ "$pf_git_agents" -gt 0 ] && [ "$pf_git_agents" = "$pf_src_agents" ] && echo true || echo false)"
 assert "export-opencode.sh --plugin git-plugin emits only git-plugin's hook plugin" \

@@ -27,7 +27,7 @@ the wrong task — 282 now points to a gitops task").
 
 Single-task skills (`task-claim`, `task-release`, `task-done`) load the task
 once, capture `$TASK_UUID`, and address every later mutating call by it;
-`taskwarrior-plugin/scripts/tests/test-task-id-stability.sh` pins that. Bulk
+`plugins/taskwarrior-plugin/scripts/tests/test-task-id-stability.sh` pins that. Bulk
 loops: `taskwarrior-plugin:task-bulk-ops`. The incident history, the skill
 pattern in full, and why a visible UUID column is not the defense:
 [`docs/rules/task-id-stability.md`](../../docs/rules/task-id-stability.md).
