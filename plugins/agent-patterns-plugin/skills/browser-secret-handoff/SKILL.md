@@ -1,10 +1,10 @@
 ---
 name: browser-secret-handoff
 description: Move a token a web UI shows once into the secret store via the page's Copy button and the clipboard, never through the transcript. Use when creating an API token in a browser.
-allowed-tools: Read, Bash(pbpaste *), Bash(pbcopy *), Bash(rg *), Bash(fnox set *), Bash(fnox exec --redact *), TodoWrite
+allowed-tools: Read, Bash(pbpaste *), Bash(pbcopy *), Bash(rg *), Bash(fnox set *), Bash(fnox exec --redact *)
 created: 2026-12-08
-modified: 2026-12-08
-reviewed: 2026-12-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Browser Secret Handoff — Token From a Web UI Into the Secret Store
@@ -62,7 +62,8 @@ invariant ("never read the reveal dialog") and points here.
    tab. This replaces the current pasteboard entry only: a clipboard-history
    app keeps the token, and Universal Clipboard may already have synced it.
 7. **Verify against the vendor** through the store's exec wrapper with output
-   redaction (fnox: `fnox exec --redact --only NAME -- <cmd>`), calling an
+   redaction (fnox: `fnox exec --redact --only NAME -- sh -c '<cmd using "$NAME">'`;
+   the single quotes keep your own shell from expanding it), calling an
    endpoint that reports the token's status (Cloudflare:
    `/accounts/<id>/tokens/verify` for an account-owned token).
 
@@ -86,4 +87,4 @@ The bounding-rect locator in step 3 was not exercised in that session.
 | Clipboard shape check, no value printed | `pbpaste \| rg -q --multiline '\A<prefix>[A-Za-z0-9_-]{30,}\n?\z' && echo ok` |
 | Store from stdin into the user's config | `pbpaste \| fnox set -c <config> NAME` |
 | Clear the clipboard | `pbcopy < /dev/null` |
-| Verify with redaction | `fnox exec --redact --only NAME -- curl -s <verify-endpoint>` |
+| Verify with redaction | `fnox exec --redact --only NAME -- sh -c 'curl -s -H "Authorization: Bearer $NAME" <verify-endpoint>'` |

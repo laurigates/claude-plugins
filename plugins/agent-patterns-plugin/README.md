@@ -11,7 +11,7 @@ This plugin provides utilities for configuring and managing Claude Code agents, 
 ### Hooks
 
 #### `pre-compact-primer.sh`
-PreCompact hook that preserves context during long single-session work. Fires before context compaction to inject a continuation primer with current state, active files, and remaining tasks.
+PreCompact hook that preserves context during long single-session work. Fires before context compaction and tells the summary what to keep: the recently edited files by path, plus task-list, git and test state when the transcript shows them.
 
 ### Skills
 
@@ -126,7 +126,7 @@ Design and scaffold the MCP code execution pattern for agent systems.
 - Security checklist for sandboxed execution environments
 
 #### `mcp-server-authoring`
-Producer-side patterns for **building** a Python MCP server with FastMCP — an ordered, reasoned build path (scaffold → tools → resources → tests → release) for any server you own.
+Producer-side patterns for **building** a Python MCP server with the official SDK (`MCPServer`) or FastMCP — an ordered, reasoned build path (scaffold → tools → resources → tests → release) for any server you own.
 
 **When to use:**
 - Building or scaffolding a new MCP server
@@ -135,7 +135,7 @@ Producer-side patterns for **building** a Python MCP server with FastMCP — an 
 - Choosing transport (stdio vs HTTP) for a server you own
 
 **Features:**
-- FastMCP server skeleton (SDK-bundled and standalone `fastmcp`)
+- Server skeleton (official SDK `MCPServer` and standalone `fastmcp`)
 - Tool / resource / prompt decorators with type-hint-driven schemas
 - Toolchain wiring (uv, ruff, pytest, release-please) with the reasoning at each step
 - TDD pattern testing the underlying function, not the decorator
@@ -234,7 +234,7 @@ Claude Code harness tool errors that the loud hooks do not catch: `Read` on a mi
 - About to rewrite a whole file (or round-trip JSON) to change one span
 
 **Features:**
-- Glob-before-Read, `EISDIR`, and Grep-then-page for files over 25,000 tokens
+- List-before-Read, `EISDIR`, the `PARTIAL view` first page, and search-then-page for files over 25,000 tokens
 - The re-Read triggers table (pre-commit, formatter, commit hooks, coworker, background Bash)
 - Surgical `Edit` over `Write`, including the `json.load` → `json.dumps` reformatting trap
 - Permission denials are final: switch tools or hand the command over with `! <cmd>`
@@ -366,10 +366,10 @@ The following skills have been removed in favor of native agent teams:
 
 | Removed Skill | Native Replacement |
 |---------------|-------------------|
-| `delegate` | Native delegate mode |
-| `delegation-first` | Native delegate mode |
+| `delegate` | Teammates and named subagents |
+| `delegation-first` | Teammates and named subagents |
 | `agent-coordination-patterns` | Shared task list + messaging |
-| `agent-file-coordination` | Native file-locking |
+| `agent-file-coordination` | A separate set of files per teammate |
 | `agent-handoff-markers` | Native inter-agent messaging |
 | `workflow-primer` | Per-teammate context windows |
 | `multi-agent-workflows` | Agent teams configuration |
@@ -377,20 +377,16 @@ The following skills have been removed in favor of native agent teams:
 | `command-context-patterns` | Agent teams context handling |
 | `check-negative-examples` | Plan approval gates |
 | `wip-todo` | Shared task list |
-| `orchestrator-enforcement` hook | Native delegate mode |
+| `orchestrator-enforcement` hook | None; brief the lead to delegate |
 
 See [ADR-0015](../../docs/adrs/0015-agent-teams-adoption.md) for the decision rationale.
 
 ## Installation
 
-### Via Plugin System
-
-1. Clone or copy this plugin to your Claude plugins directory:
 ```bash
-cp -r agent-patterns-plugin ~/.claude/plugins/
+/plugin marketplace add laurigates/claude-plugins
+/plugin install agent-patterns-plugin@laurigates-claude-plugins
 ```
-
-2. The plugin will be automatically loaded by Claude Code.
 
 ## License
 

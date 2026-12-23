@@ -25,7 +25,7 @@ interface GetDocumentResponse {
 export async function getDocument(
   input: GetDocumentInput
 ): Promise<GetDocumentResponse> {
-  return callMCPTool<GetDocumentResponse>("google_drive__get_document", input);
+  return callMCPTool<GetDocumentResponse>("google-drive__get_document", { ...input });
 }
 ```
 
@@ -122,6 +122,8 @@ The actual PII flows between external systems without entering model context.
 Save intermediate results to the workspace for cross-execution continuity:
 
 ```typescript
+import * as fs from "fs/promises";
+
 // Execution 1: fetch and save
 const leads = await salesforce.query({
   query: "SELECT Id, Email FROM Lead LIMIT 1000",
@@ -143,7 +145,7 @@ import * as fs from "fs/promises";
 
 export async function saveSheetAsCsv(sheetId: string): Promise<string> {
   const data = await gdrive.getSheet({ sheetId });
-  const csv = data.map((row) => row.join(",")).join("\n");
+  const csv = data.map((row) => Object.values(row).join(",")).join("\n");
   const path = `./workspace/sheet-${sheetId}.csv`;
   await fs.writeFile(path, csv);
   return path;
@@ -175,26 +177,65 @@ function wrapping `callMCPTool`.
 
 ### Step 3: Create the MCP client
 
-The client routes `callMCPTool` calls to the appropriate MCP server:
+The client connects each server in `.mcp.json` on first use and routes
+`callMCPTool` calls to it. The `server__` prefix is this pattern's own routing
+key, so strip it before calling the server. `result.content` is a list of content
+blocks, not the tool's return value; prefer `structuredContent` and fall back to
+parsing the text block:
 
 ```typescript
-// client.ts
+// client.ts — for @modelcontextprotocol/sdk 1.x
+import { readFile } from "node:fs/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-const clients = new Map<string, Client>();
+const clients = new Map<string, Promise<Client>>();
+
+async function connect(serverName: string): Promise<Client> {
+  const { mcpServers } = JSON.parse(await readFile(".mcp.json", "utf-8"));
+  const config = mcpServers[serverName];
+  if (!config?.command) throw new Error(`No stdio MCP server: ${serverName}`);
+  const client = new Client({ name: "code-execution", version: "1.0.0" });
+  await client.connect(
+    new StdioClientTransport({ command: config.command, args: config.args, env: config.env })
+  );
+  return client;
+}
 
 export async function callMCPTool<T>(
   toolName: string,
   input: Record<string, unknown>
 ): Promise<T> {
-  const serverName = toolName.split("__")[0];
-  const client = clients.get(serverName);
-  if (!client) throw new Error(`No MCP client for server: ${serverName}`);
+  const split = toolName.indexOf("__");
+  const serverName = toolName.slice(0, split);
+  if (!clients.has(serverName)) {
+    const pending = connect(serverName);
+    clients.set(serverName, pending);
+    pending.catch(() => clients.delete(serverName)); // let the next call retry
+  }
+  const client = await clients.get(serverName)!;
 
-  const result = await client.callTool({ name: toolName, arguments: input });
-  return result.content as T;
+  const result = await client.callTool({ name: toolName.slice(split + 2), arguments: input });
+  const [first] = result.content as { type: string; text?: string }[];
+  if (result.isError) throw new Error(first?.text ?? `${toolName} failed`);
+  if (result.structuredContent) return result.structuredContent as T;
+  try {
+    return JSON.parse(first?.text ?? "null") as T;
+  } catch {
+    return first?.text as T; // a tool that returns plain text
+  }
+}
+
+/** Call once when the run is done; open stdio servers keep the process alive. */
+export async function closeClients(): Promise<void> {
+  for (const client of clients.values()) await (await client).close();
+  clients.clear();
 }
 ```
+
+Type each wrapper's response from the tool's `outputSchema`. A Python SDK server
+wraps a tool that returns a bare list or string as `{ "result": … }`, so there the
+wrapper returns `.result`.
 
 ### Step 4: Configure the sandbox
 

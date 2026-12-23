@@ -3,8 +3,8 @@ name: in-app-feedback-loop
 description: In-app dev feedback loop - a hotkey queues screenshot, note and repro state for an agent to fix. Use when manually testing an app the agent is changing and bug reports are slow.
 allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 created: 2026-12-17
-modified: 2026-12-20
-reviewed: 2026-12-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # In-App Feedback Loop
@@ -86,7 +86,7 @@ These hold for every engine, framework and platform:
    uncommitted changes, and reverts only its own hunks on failure.
 9. **Headless processors get a tool allowlist.** A watcher that runs
    `claude -p` per note passes `--allowedTools` with what one note needs and
-   no more: Read, Edit, Write for the queue files, the project's test command,
+   no more: Read, Edit, Write for the fix and the note, the project's test command,
    and `Bash(git status *)`, `Bash(git diff *)`, `Bash(git add *)`,
    `Bash(git commit *)` (without the git grants it cannot commit). Never push
    rights, never an open permission mode.

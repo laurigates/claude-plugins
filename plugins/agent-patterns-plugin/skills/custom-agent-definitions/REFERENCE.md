@@ -48,6 +48,11 @@ disallowedTools: Write, Edit, NotebookEdit
 Explore and analyze code. Do not make any modifications.
 ```
 
+Bash is there for read commands such as the git log and `rg`. It can also write files, so drop it
+from `tools` when the agent must be strictly read-only. On macOS, Linux and WSL the
+`Grep` and `Glob` tools reach an agent only when its `tools` list names them and
+leaves out `Bash`; with `Bash` listed, the agent searches through the shell.
+
 **When to use `disallowedTools`:** read-only agents that explore but don't modify,
 restricting dangerous capabilities (Bash execution), sandboxing agents for
 specific tasks, security-sensitive contexts.
@@ -59,7 +64,7 @@ specific tasks, security-sensitive contexts.
 name: security-auditor
 description: Security-focused code review agent
 model: opus
-tools: Read, Grep, Glob, WebSearch, TodoWrite
+tools: Read, Grep, Glob, WebSearch
 disallowedTools: Bash, Write, Edit
 created: 2026-01-20
 modified: 2026-01-20
@@ -74,7 +79,6 @@ You are a security auditor. Analyze code for vulnerabilities.
 - Read and analyze source code
 - Search for security patterns
 - Research known vulnerabilities
-- Track findings in todo list
 
 ## Restrictions
 - Cannot execute code (no Bash)
@@ -108,19 +112,29 @@ my-plugin/
 
 ## Using custom agents
 
-### Via Task tool
+### Via the Agent tool
 
 ```
 Agent tool with subagent_type="security-auditor" for security analysis.
 ```
 
-### Via delegation
+### By asking
 
-```bash
-/delegate Audit auth module for security issues
+Name the agent in the prompt, or @-mention it to make sure it runs:
+
+```text
+Use the security-auditor subagent to audit the auth module
+@agent-security-auditor audit the auth module
 ```
 
-The delegation system matches tasks to appropriate custom agents.
+A plugin's agent takes its scoped name: `@agent-<plugin>:<agent>`.
+Without a name, Claude picks an agent by matching the task to its `description`.
+
+### As the whole session
+
+```text
+claude --agent security-auditor
+```
 
 ## Common patterns
 
@@ -131,7 +145,7 @@ tools: Read, Grep, Glob, WebSearch, WebFetch
 disallowedTools: Bash, Write, Edit
 ```
 
-### Safe code executor
+### Command runner (no edit tools; Bash can still write)
 
 ```yaml
 tools: Bash, Read
@@ -148,7 +162,7 @@ disallowedTools: Bash
 ### Full-power developer
 
 ```yaml
-tools: Bash, Read, Write, Edit, Grep, Glob, TodoWrite
+# omit `tools` and `disallowedTools`: the agent inherits everything
 ```
 
 ## Best-practice snippets

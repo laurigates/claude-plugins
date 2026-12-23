@@ -95,7 +95,7 @@ It moves findings in both directions, and both are wins:
 | Acting on every objection the reviewer raises | Triage first (Step 4); the inverted objective guarantees noise |
 | Using a weak model "to be tougher" | Opus — subtle faults are a reasoning task (inverse of cold-read-gate) |
 | Restating each lens's checklist inline | Delegate to the owning skill; this is a posture, not a checklist |
-| Looping until the reviewer goes silent | One revise round; persistent faults = structural problem |
+| Looping until the reviewer goes silent | One revise round, one re-read; still failing = structural problem |
 
 
 ## Workflow harnesses: adapting and finalising

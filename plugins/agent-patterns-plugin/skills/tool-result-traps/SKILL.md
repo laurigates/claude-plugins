@@ -1,12 +1,12 @@
 ---
 name: tool-result-traps
 description: "Tool results that mean other than they look: an uncompiled pattern, a glob that cannot match, one tier searched, a rejected flag read as empty. Use when an empty result gates an action or a report."
-allowed-tools: Read, Glob, Grep, Bash(rg *), Bash(git grep *), Bash(git log *), Bash(git worktree *), Bash(gh api *), Bash(gh pr view *), Bash(git status *), TodoWrite
+allowed-tools: Read, Glob, Grep, Bash(rg *), Bash(git grep *), Bash(git log *), Bash(git worktree *), Bash(gh api *), Bash(gh pr view *), Bash(gh pr list *), Bash(gh run list *), Bash(git rev-parse *), Bash(pgrep *), Bash(git status *), TodoWrite
 model: opus
 created: 2026-08-21
-modified: 2026-12-20
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-08-21
+reviewed: 2026-12-23
 ---
 
 # Tool Result Traps
@@ -40,7 +40,7 @@ non-finding.
 | Deduping before filing an issue, or concluding nobody reported something | Reading a single known file whose path you just listed |
 | Declaring a bulk rename, migration, or sweep finished | Mid-sweep, still transforming matches |
 | A verification loop's input set is built from a relative path | The path was resolved absolutely in the same command that used it |
-| Batching parallel tool calls whose siblings may exit non-zero | A single call, or a batch of confirmed-present paths |
+| Reading a non-zero exit in a parallel batch as a failure or a cancelled sibling | A single call, or a batch of confirmed-present paths |
 | A `Workflow` script's agents report thin or generic findings on rich material | Agents are returning specific, grounded detail |
 | An `rg`/`git grep` result contradicts something you read directly | Output matches an independent read of the same file |
 | Concluding a skill, command, recipe, or binary "does not exist" | You enumerated every tier it could be defined in |

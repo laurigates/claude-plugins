@@ -87,7 +87,7 @@ note that in the `context` field rather than leaving it silently empty.
 | Processor | Fits | Notes |
 |---|---|---|
 | Slash command / skill in the open session ("process new notes") | Default | The user watches each fix land and can stop it |
-| Folder watcher running `claude -p` per note | Hands-off batches | Pass `--allowedTools "Read,Edit,Write,Bash(<test command>),Bash(git status *),Bash(git diff *),Bash(git add *),Bash(git commit *)"`, scoping Write to the queue directory where the client supports path rules; no push rights. Serialize runs, one note at a time, so commits stay one-per-note |
+| Folder watcher running `claude -p` per note | Hands-off batches | Pass `--allowedTools "Read,Edit,Write,Bash(<test command>),Bash(git status *),Bash(git diff *),Bash(git add *),Bash(git commit *)"`, narrowing file writes with path rules spelled `Edit(<path>/**)` if the fix area is known (an `Edit` path rule covers Write too; a `Write(<path>)` rule matches nothing) and then including the queue directory; no push rights. Serialize runs, one note at a time, so commits stay one-per-note |
 | Scheduled batch | Overnight playtest notes | Same constraints as the watcher; report a summary per run |
 
 ## Processor prompt template
