@@ -56,33 +56,28 @@ Before filing tasks, pre-allocate WO/PRP IDs in the manifest (e.g., WO-058/059/0
 
 ### 2. File tasks with `depends:` for sequential ordering
 
-For work orders that must land in sequence, set `depends:` on each downstream task pointing to its predecessor's taskwarrior ID (not its bpid — taskwarrior uses internal numeric IDs for dependency):
+For work orders that must land in sequence, set `depends:` on each downstream task to its predecessor's UUID (not its bpid), read with `task +LATEST uuids` right after each add:
 
 ```bash
 # File WO-058 first — no depends (it's first in the chain)
 task add "WO-058: implement sprite_blit_frame" bpid:WO-058 +wo project:myrepo
-# → taskwarrior assigns ID 51
+task +LATEST uuids
 
 # WO-059 waits for WO-058
-task add "WO-059: add CLI subcommand" bpid:WO-059 +wo project:myrepo depends:51
-# → taskwarrior assigns ID 52
+task add "WO-059: add CLI subcommand" bpid:WO-059 +wo project:myrepo depends:<uuid-058>
+task +LATEST uuids
 
 # WO-060 waits for both
-task add "WO-060: document format spec" bpid:WO-060 +wo project:myrepo depends:51,52
-# → taskwarrior assigns ID 53
+task add "WO-060: document format spec" bpid:WO-060 +wo project:myrepo depends:<uuid-058>,<uuid-059>
 ```
 
 The native `+READY` virtual tag in `task-coordinate` and `task-status`
 automatically hides depends-blocked tasks (and `wait:`-deferred / future-`scheduled:`
 tasks) from dispatch candidates — no manual filtering needed.
 
-`depends:` accepts a UUID in place of a numeric ID. The numeric form above is
-fine when the whole chain is filed in one sitting (same-session risk is low),
-but across a longer session — or once other tasks may have closed in
-between — prefer the UUID captured via `task +LATEST uuids`
-(`.claude/rules/task-id-stability.md`): a numeric ID can renumber underneath a
-`depends:` reference set minutes or turns earlier, silently pointing the
-chain at the wrong predecessor.
+`depends:` also accepts numeric IDs, but one can renumber between reading it and
+using it (`.claude/rules/task-id-stability.md`), silently pointing the chain at
+the wrong predecessor.
 
 ### 3. ★ KEY: `depends:` + `task done` auto-unblocks the chain
 
@@ -91,7 +86,7 @@ chain at the wrong predecessor.
 When you close a task with `task done`, taskwarrior immediately unblocks every task that listed it in `depends:` and prints a confirmation:
 
 ```
-$ task 51 done
+$ task <uuid-058> done
 Completed task 51 'WO-058: implement sprite_blit_frame'.
 Unblocked 52 'WO-059: add CLI subcommand'.
 ```
@@ -99,7 +94,7 @@ Unblocked 52 'WO-059: add CLI subcommand'.
 No manual intervention. After `task done` on WO-058:
 
 - `task next` surfaces WO-059 as the top dispatch candidate
-- `task-coordinate` (`task ... -BLOCKED export | jq`) shows WO-059 as ready
+- `task-coordinate` (`task ... +READY export | jq`) shows WO-059 as ready
 - A three-WO chain (058 → 059 → 060) manages itself: each `task done` fires the correct unblock automatically
 
 The agent only needs to call `task done` on the completed task; the queue re-sorts instantly.
@@ -109,8 +104,8 @@ The agent only needs to call `task done` on the completed task; the queue re-sor
 Always annotate before calling `done` — if close fails (e.g., remaining unresolved depends), the annotation is still captured:
 
 ```bash
-task "$TASKID" annotate "landed: $COMMIT_SHORT $COMMIT_SUBJECT"
-task "$TASKID" done
+task "$TASK_UUID" annotate "landed: $COMMIT_SHORT $COMMIT_SUBJECT"
+task "$TASK_UUID" done
 ```
 
 ### 5. Report unblocked siblings after close
@@ -118,7 +113,7 @@ task "$TASKID" done
 After `task done`, query which tasks were unblocked (parallel-safe):
 
 ```bash
-task depends:"$TASKID" export | jq '.[] | {id, description, urgency}'
+task depends:"$TASK_UUID" export | jq '.[] | {id, description, urgency}'
 ```
 
 Include these in the close-out report so the orchestrator knows the next ready task immediately.
@@ -129,19 +124,18 @@ Tasks that mirror a GitHub issue (`ghid`) or PR (`ghpr`) go stale when the
 upstream item closes or merges — and nothing closes them automatically.
 `/taskwarrior:task-reconcile` retires that drift: it batch-checks upstream state
 and closes the stale set (leaf tasks via a bulk `task export | jq | task import`
-round-trip; tasks that block others via per-task `task done` so the auto-unblock
-in step 3 still fires). It defaults to a dry-run preview and never closes a task
+round-trip; tasks that block others via per-task `task done`). It defaults to a dry-run preview and never closes a task
 whose upstream state could not be read. Run it after a batch of PRs merge, or
 when `task-status` flags `drift: stale-open`.
 
 ## Parallel-Safe Queries
 
-All taskwarrior queries use `export | jq` — never bare `list`, `next`, or similar commands — because these exit 1 on an empty result and cancel sibling Bash calls in parallel batches.
+All taskwarrior queries use `export | jq` — never bare `list`, `next`, or similar commands — because these exit 1 on an empty result, which reads as a failure.
 
 | Use | Never use |
 |-----|-----------|
 | `task project:X status:pending export \| jq` | `task project:X status:pending list` |
-| `task status:pending -BLOCKED export \| jq` | `task next` |
+| `task status:pending +READY export \| jq` | `task next` |
 | `task depends:"$ID" export \| jq` | `task depends:"$ID" list` |
 | `task bpid:WO-012 export \| jq` | `task bpid:WO-012 list` |
 

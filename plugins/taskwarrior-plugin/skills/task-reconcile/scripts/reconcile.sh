@@ -49,8 +49,8 @@
 #   * Leaf stale tasks (no dependents)  → bulk `task import` round-trip
 #     (one pass; set status=completed + end + reconcile annotation).
 #   * Stale tasks that BLOCK others     → per-task `task done`
-#     (fires taskwarrior's dependency auto-unblock, which `task import` does
-#     NOT — import bypasses native hooks and the unblock pass).
+#     (each close that releases dependents succeeds or fails on its own; both
+#     paths unblock dependents and fire native hooks).
 #
 # Default is DRY-RUN: classify and print, mutate nothing. Pass --apply to close.
 #
@@ -168,7 +168,7 @@ if [ "$rc_all" = true ]; then
   rc_resolve="${RC_SCRIPT_DIR}/../../../scripts/resolve-project.sh"
   if [ -f "$rc_resolve" ]; then
     cwd_project=$(bash "$rc_resolve" --project-dir "$PWD" 2>/dev/null \
-      | grep -m1 '^PROJECT=' | cut -d= -f2- || true)
+      | sed -n 's/^PROJECT=//p' || true)
   fi
 fi
 
@@ -239,8 +239,8 @@ if [ "$linked_count" -eq 0 ]; then
   exit 0
 fi
 
-# Tasks that block others — closing these via bulk import would skip the
-# dependency auto-unblock, so they route to per-task `task done`.
+# Tasks that block others route to per-task `task done`, so each close that
+# releases dependents succeeds or fails on its own.
 blocking_uuids=$(task "${proj_filter[@]}" status:pending +BLOCKING export 2>/dev/null \
   | jq -r '.[].uuid' 2>/dev/null || true)
 
@@ -431,7 +431,7 @@ now_tw=$(date -u +%Y%m%dT%H%M%SZ)
 closed=0
 apply_failures=0
 
-# Per-task `task done` for blocking tasks (fires dependency auto-unblock).
+# Per-task `task done` for blocking tasks.
 for u in "${done_uuids[@]}"; do
   task "$u" annotate "reconcile: ${reason_for[$u]}" </dev/null >/dev/null 2>&1 || true
   # "done" is quoted so shellcheck does not read it as a loop terminator (SC1010).
@@ -443,9 +443,8 @@ for u in "${done_uuids[@]}"; do
 done
 
 # Bulk JSON round-trip for leaf tasks (no dependents). Preserves uuid/entry;
-# sets status/end and appends the reconcile annotation in one import. NOTE:
-# `task import` does NOT fire native (~/.task/hooks) on-modify hooks — that is
-# acceptable for a close, and is why blocking tasks above use `task done`.
+# sets status/end and appends the reconcile annotation in one import. Native
+# on-modify / on-exit hooks fire on import too.
 if [ "${#bulk_uuids[@]}" -gt 0 ]; then
   reasons_json="{}"
   for u in "${bulk_uuids[@]}"; do

@@ -2,11 +2,11 @@
 name: task-add
 description: File a taskwarrior task with a verified project slug and blueprint/GitHub linkage. Use when logging cross-session follow-ups, confirming a project slug, or mirroring a GitHub issue.
 args: "[description] [project:<name>] [--no-project] [due:<date>] [scheduled:<date>] [wait:<date>] [recur:<freq>] [until:<date>]"
-allowed-tools: Bash(task *), Bash(jq *), Bash(git config *), Bash(git rev-parse *), Bash(gh auth *), Bash(gh issue *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Bash(gh api *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(git rev-parse *), Bash(gh issue *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh *), AskUserQuestion, Read, TodoWrite
 argument-hint: short task description
 created: 2026-04-24
-modified: 2026-12-03
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-add
@@ -25,14 +25,10 @@ File a coordination task. When a GitHub remote is present, offer optional linkag
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- GH auth: !`gh auth status`
-- Existing UDAs: !`task _udas`
-- Known projects: !`task _projects`
 
-Git probes (`git rev-parse --show-toplevel`, `git remote`) write to stderr
-in a no-git cwd, and stderr from a Context backtick aborts the skill
-before its body runs. Project / remote resolution is done in the body
-(Step 2 below), where `2>/dev/null` and exit-code handling are available.
+A Context command that exits non-zero aborts the skill before its body runs
+(the `gh` login check when not logged in, `task _udas` without an rc file, git
+probes outside a repo), so those run in the body.
 
 ## Parameters
 
@@ -51,7 +47,8 @@ Parse `$ARGUMENTS`:
   - Dates accept taskwarrior synonyms (`today`, `eow`, `eom`, `monday`, `due-4d`, ISO `2026-07-01`).
 - Optional tags: `+wo`, `+prp`, `+fr`, `+re`, `+gh`, `+pr_ready`, `+needs_review`, `+blocked_on_merge`, `+blocked`.
 
-Tag names use underscores or camelCase, never hyphens — read the gotcha in
+Tag names use underscores or camelCase, not hyphens (broken before Taskwarrior
+3.5) — read the gotcha in
 [references/quick-reference.md](references/quick-reference.md) before naming a new tag.
 
 ### Project resolution
@@ -65,9 +62,9 @@ this order:
 2. `--no-project` → file with no project (rare; cross-cutting work).
 3. Basename of `git rev-parse --show-toplevel 2>/dev/null`, run via the
    Bash tool (where stderr suppression and non-zero exits are tolerated).
-4. If no git repo (Step 3 returned empty), basename of cwd.
+4. If no git repo (the previous item returned nothing), basename of cwd.
 
-Cross-check the resolved name against `Known projects` and reuse the
+Cross-check the resolved name against `task _projects` and reuse the
 exact spelling when it matches (case-insensitive) — taskwarrior treats
 `MyRepo` and `myrepo` as different projects.
 
@@ -103,21 +100,23 @@ SessionStart drift-probe, so the install logic is single-sourced.
 
 #### Bootstrap — no rc file
 
-If `task` errors with "Cannot proceed without rc file":
+If the script reports `UDAS_INSTALLED=none` with `STATUS=ERROR`, or `task` errors
+with "Cannot proceed without rc file", this host has no rc file. Confirm with the
+user, create one without touching an existing file, then rerun the script:
 
 ```sh
 mkdir -p ~/.local/share/task
-echo "data.location=~/.local/share/task" > ~/.taskrc
+[ -e ~/.taskrc ] || echo "data.location=~/.local/share/task" > ~/.taskrc
 ```
 
 ### Step 2: Detect GitHub mode
 
-GitHub mode is active when all of:
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh"
+```
 
-1. `git config --get remote.origin.url` is non-empty
-2. `gh auth status` exits 0
-
-If either fails, skip GitHub-related branches in later steps.
+`GH_MODE=on` means an `origin` remote and an authenticated `gh`. When it is
+`off`, skip GitHub-related branches in later steps.
 
 ### Step 3: Duplicate check by bpid
 
@@ -195,7 +194,7 @@ task +LATEST uuids
 
 > **Numeric IDs shift; UUIDs do not.** A numeric ID is a display index over
 > *pending* tasks — completing any other task (often in a parallel session)
-> shifts every higher ID down by one, so `task 141 annotate ...` run minutes
+> shifts every higher ID down at the next report, so `task 141 annotate ...` run minutes
 > after the add can silently hit a *different* task. Capture the immutable
 > UUID at create time and address the task by UUID for later annotate /
 > modify / done. See `.claude/rules/task-id-stability.md`.

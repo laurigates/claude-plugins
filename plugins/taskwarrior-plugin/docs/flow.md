@@ -74,7 +74,7 @@ flowchart TD
 | `task-status` | Read queue state, including in-flight + stale claims and `+OVERDUE` |
 | `task-coordinate` | Query `+READY` + unclaimed candidates for a dispatch wave |
 | `task-reconcile` | Close tasks whose linked GitHub issue/PR closed or merged (dry-run by default) |
-| `install-native-hooks` | Opt-in installer for taskwarrior native on-add/on-modify hooks (not in the diagram — a one-off setup action, not part of the task lifecycle) |
+| `install-native-hooks` | Opt-in installer for taskwarrior native on-add/on-modify/on-exit hooks (not in the diagram — a one-off setup action, not part of the task lifecycle) |
 
 ## Claim lifecycle
 
