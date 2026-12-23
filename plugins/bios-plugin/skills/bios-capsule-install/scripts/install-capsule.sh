@@ -42,6 +42,8 @@ for p in /sys/class/power_supply/*/; do
     Battery) cap=$(cat "${p}capacity") ;;
   esac
 done
+# A desktop reports neither a battery nor an adapter: it runs on mains.
+[ -n "$ac$cap" ] || ac=1
 if [ "$ac" != 1 ]; then
   red "The charger is not connected. Connect it, wait a few seconds, and run this again."
   exit 1
@@ -51,7 +53,7 @@ if [ -n "$cap" ] && [ "$cap" -lt "$min_battery" ]; then
   red "Battery is at ${cap}%; the vendor requires at least ${min_battery}%. Let it charge, then run this again."
   exit 1
 fi
-green "Battery: ${cap:-no battery}%"
+if [ -n "$cap" ]; then green "Battery: ${cap}%"; else green "Battery: none"; fi
 
 [ -f "$cab" ] || die "$cab not found"
 echo "$sha  $cab" | sha256sum -c --quiet - || die "$cab checksum does not match"
@@ -70,7 +72,7 @@ echo "Target firmware:  $(ver "$target") (ESRT $target)"
 # The update can wipe the NVRAM boot entries. Keep a record of them, and make
 # sure the removable-media fallback loader exists, because that is what boots
 # the OS if the entries are gone.
-esp=$(findmnt -n -o TARGET -t vfat | grep -m1 -E '/boot/efi|/efi|/boot' || true)
+esp=$(grep -m1 -E '/boot/efi|/efi|/boot' <<<"$(findmnt -n -o TARGET -t vfat)" || true)
 [ -n "$esp" ] || die "could not find the mounted EFI system partition"
 fallback=$(sudo find "$esp/EFI" -maxdepth 2 -ipath '*/boot/bootx64.efi' | head -1)
 [ -n "$fallback" ] || die "no \\EFI\\BOOT\\BOOTX64.EFI on $esp: if the update wipes the boot entries, nothing would boot. Install a fallback loader first"

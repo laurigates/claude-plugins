@@ -4,7 +4,7 @@ description: "Read or write a laptop's SPI flash in-circuit with flashrom, using
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/build-xiao-serprog.sh *), Bash(flashrom --version), Bash(ls /dev/cu.usbmodem*), Bash(ls /dev/ttyACM*), Bash(sha256sum *), Bash(shasum -a 256 *), Bash(cmp *), Read, Grep, Glob, AskUserQuestion
 created: 2026-11-16
 modified: 2026-11-16
-reviewed: 2026-11-16
+reviewed: 2026-12-23
 ---
 
 # BIOS External Programmer (in-circuit SPI flash)

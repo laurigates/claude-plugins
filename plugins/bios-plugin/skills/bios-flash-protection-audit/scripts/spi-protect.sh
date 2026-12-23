@@ -19,10 +19,16 @@ dev=""
 [ "${1:-}" = --dev ] && dev=$2
 
 if [ -z "$dev" ]; then
-  # Intel SPI flash controller: vendor 8086, class 0c80 (serial bus, other).
-  dev=$(lspci -Dn -d 8086::0c80 | awk '{print $1}' | while read -r d; do
-          lspci -s "$d" | grep -qi 'SPI' && echo "$d"; done | head -1)
-  [ -n "$dev" ] || { echo "no Intel SPI controller found (try --dev)"; exit 1; }
+  # The flash controller is function 1f.5 on these PCHs. Class 0c80 alone is not
+  # enough: the Serial IO I2C and SPI controllers share it, and "Serial IO SPI"
+  # is a peripheral bus, not the flash.
+  serial_bus=$(lspci -Dnn -d 8086::0c80)
+  dev=$(awk '$1 ~ /:00:1f\.5$/ {print $1; exit}' <<<"$serial_bus")
+  if [ -z "$dev" ]; then
+    echo "no Intel SPI flash controller at 00:1f.5; the firmware may hide it. Pass --dev after checking these:" >&2
+    printf '%s\n' "${serial_bus:-(no class 0c80 device)}" >&2
+    exit 1
+  fi
 fi
 echo "=== DEVICE ==="
 lspci -nn -s "$dev"

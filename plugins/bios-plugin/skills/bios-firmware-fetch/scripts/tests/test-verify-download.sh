@@ -68,5 +68,7 @@ check "different size" 1 ERROR "$work/filelist.xml" "$work/longer.zip" update.zi
 
 check "entry not in manifest" 1 ERROR "$work/filelist.xml" "$work/update.zip" missing.bin
 
+check "a manifest over plain http is refused" 1 ERROR "http://127.0.0.1:9/filelist.xml" "$work/update.zip"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]

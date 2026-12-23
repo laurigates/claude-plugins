@@ -3,8 +3,8 @@ name: bios-setup-variables
 description: "Read or change hidden UEFI setup options from Linux via efivarfs, using offsets from the setup form (IFR). Use when a BIOS option is hidden from the setup menu."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/setup-var.sh * show), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/setup-var.sh * backup *), Bash(ls /sys/firmware/efi/efivars*), Bash(sha256sum *), Bash(cmp *), Read, Grep, Glob, AskUserQuestion
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # BIOS Setup Variables (hidden options via efivarfs)
@@ -59,11 +59,9 @@ OneOf Prompt: "DeepSx Power Policies", ..., VarStoreId: 0x5, VarOffset: 0x4, ...
 - An option inside `SuppressIf`/`GrayOutIf` is hidden or greyed out under that
   condition. Hiding it does not stop the firmware reading it.
 
-A parser that turns a whole dump into one table with live values is being
-written and is not part of this skill yet. Until then, work from the dump by
-hand: `grep -n 'Prompt: "<option>"'` finds the question, and the nearest
-preceding `VarStoreEfi` line with the same `VarStoreId` in that `FormSet`
-names the variable.
+To read the dump by hand, `grep -n 'Prompt: "<option>"'` finds the question. The
+nearest preceding `VarStoreEfi` line with the same `VarStoreId` in that
+`FormSet` names the variable.
 
 ## Step 2: Read the current value
 

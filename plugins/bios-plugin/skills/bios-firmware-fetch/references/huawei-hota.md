@@ -41,6 +41,10 @@ same answer for MachC.
   "reserveUrl":"updatessl.dbankcdn.com","componentID":23}]}
 ```
 
+The `url` comes back as `http://`. The CDN serves the same path over `https://`;
+use that for the manifest, because its hash is what the download is checked
+against (the query script prints it that way).
+
 An unknown DeviceName returns `{"status":"1"}` with no components.
 
 Under the returned `url`:

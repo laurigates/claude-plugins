@@ -29,7 +29,15 @@ done
 
 packager=/usr/share/fwupd/firmware_packager.py
 [ -f "$packager" ] || { echo "fwupd's $packager not found" >&2; exit 1; }
-command -v gcab >/dev/null || { echo "gcab not installed (firmware_packager.py calls it)" >&2; exit 1; }
+# fwupd 1.9's packager calls gcab; fwupd 2.x's calls fwupdtool and needs jinja2.
+if grep -q '"gcab"' "$packager"; then
+  command -v gcab >/dev/null || { echo "gcab not installed ($packager calls it)" >&2; exit 1; }
+else
+  command -v fwupdtool >/dev/null || { echo "fwupdtool not found ($packager calls it)" >&2; exit 1; }
+fi
+if grep -q 'jinja2' "$packager"; then
+  python3 -c 'import jinja2' 2>/dev/null || { echo "Python's jinja2 is not installed ($packager imports it)" >&2; exit 1; }
+fi
 
 echo "$sha  $bin" | sha256sum -c -
 

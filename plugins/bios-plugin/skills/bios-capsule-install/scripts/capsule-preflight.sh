@@ -92,10 +92,13 @@ if [ -f /usr/share/fwupd/firmware_packager.py ]; then
 else
   echo "PACKAGER=missing"; add WARN no_packager "fwupd's firmware_packager.py not found (needed only to build a cab)"
 fi
+# fwupd 1.9's packager calls gcab; fwupd 2.x's calls fwupdtool instead.
 if command -v gcab >/dev/null; then
   echo "GCAB=true"
+elif [ -f /usr/share/fwupd/firmware_packager.py ] && ! grep -q '"gcab"' /usr/share/fwupd/firmware_packager.py; then
+  echo "GCAB=not_needed"
 else
-  echo "GCAB=false"; add WARN no_gcab "gcab is not installed (needed only to build a cab)"
+  echo "GCAB=false"; add WARN no_gcab "gcab is not installed (fwupd 1.9 needs it to build a cab)"
 fi
 
 # fwupd trust setting (fwupd >= 1.9 reads fwupd.conf; older releases daemon.conf)
@@ -108,13 +111,15 @@ echo "ONLY_TRUSTED=${trusted:-default}"
 # Power
 ac=""; for a in /sys/class/power_supply/*/; do [ "$(cat "${a}type" 2>/dev/null)" = Mains ] && ac=$(cat "${a}online" 2>/dev/null); done
 cap=""; for b in /sys/class/power_supply/*/; do [ "$(cat "${b}type" 2>/dev/null)" = Battery ] && cap=$(cat "${b}capacity" 2>/dev/null); done
+# A desktop reports neither a battery nor an adapter: it runs on mains.
+[ -n "$ac$cap" ] || ac=mains
 echo "AC_ONLINE=${ac:-unknown}"
 echo "BATTERY_PERCENT=${cap:-none}"
-[ "${ac:-}" = 1 ] || add ERROR no_ac "the charger is not connected"
+[ "${ac:-}" = 1 ] || [ "${ac:-}" = mains ] || add ERROR no_ac "the charger is not connected"
 if [ -n "$cap" ] && [ "$cap" -lt "$min_battery" ]; then add ERROR low_battery "battery at ${cap}%, below the vendor minimum of ${min_battery}%"; fi
 
 # ESP free space (fwupd stages the capsule there)
-esp=$(findmnt -n -o TARGET -t vfat 2>/dev/null | grep -m1 -E '/boot/efi|/efi|/boot' || true)
+esp=$(grep -m1 -E '/boot/efi|/efi|/boot' <<<"$(findmnt -n -o TARGET -t vfat 2>/dev/null)" || true)
 echo "ESP=${esp:-unknown}"
 [ -n "$esp" ] && echo "ESP_FREE_MB=$(df -Pm "$esp" | awk 'NR==2{print $4}')"
 
