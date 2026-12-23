@@ -1,10 +1,12 @@
 # story-audit — Step 7 Task-Registry Update
 
+Replace `success` and the two `0`s with the run's values: stories in the inventory, then Tier-1 gaps.
+
 ```bash
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-   --arg result "${AUDIT_RESULT:-success}" \
-   --argjson stories "${STORY_COUNT:-0}" \
-   --argjson gaps "${TIER1_GAP_COUNT:-0}" \
+   --arg result "success" \
+   --argjson stories 0 \
+   --argjson gaps 0 \
    '.task_registry["story-audit"].last_completed_at = $now |
     .task_registry["story-audit"].last_result = $result |
     .task_registry["story-audit"].stats.items_processed = $stories |
@@ -13,4 +15,4 @@ jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
    && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
-Where `AUDIT_RESULT` is `"success"`, `"{N} drift entries"`, or `"failed: {reason}"`.
+The result is `"success"`, `"{N} drift entries"`, or `"failed: {reason}"`.

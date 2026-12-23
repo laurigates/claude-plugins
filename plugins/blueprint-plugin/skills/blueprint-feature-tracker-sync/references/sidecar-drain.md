@@ -20,8 +20,8 @@ worse than no drain.
 ### Step 2: Source evidence from taskwarrior
 
 For each WO in the wave, fetch the latest annotation. Use the parallel-safe
-`export | jq` idiom — never `task list` — so a missing-task case returns
-exit 0 instead of cancelling sibling tool calls (see
+`export | jq` idiom — never the `list` report — so a missing-task case returns
+exit 0 instead of reading as a failed command (see
 `.claude/rules/parallel-safe-queries.md`):
 
 ```bash
@@ -57,7 +57,7 @@ jq --arg id "$WO" \
     [ .tasks.pending[]
       | select(.id == $id)
       | . + {"completed": $today, "evidence": $ev}
-    ] + .tasks.completed
+    ] + (.tasks.completed // [])
   )
   | .tasks.pending = [.tasks.pending[] | select(.id != $id)]
 ' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp
@@ -77,11 +77,8 @@ recompute its `status`. The flip is the second hand-jq pattern users
 repeat per wave; do it once here. For the `jq` recipe, see
 [REFERENCE.md](../REFERENCE.md#fr-status-flip-jq-recipe---drain-wave-step-4).
 
-If the tracker schema stores features in a flat `features` array but with a
-different shape (e.g., nested under `phases[].features[]`), adapt the path
-prefix while preserving the same logic: a feature flips to `complete` only
-when **every** WO ID listed in `implementing_wos` appears in
-`tasks.completed`.
+A feature flips to `complete` only when **every** WO ID listed in
+`implementing_wos` appears in `tasks.completed`.
 
 Record each flip in the run report (Step 6). Never silently downgrade an
 already-`complete` FR.
@@ -125,5 +122,5 @@ the linked taskwarrior task; this skill only edits the tracker.
   drain happens at the session bookend instead of drifting until someone
   remembers to run this sync by hand.
 - `.claude/rules/parallel-safe-queries.md` — the `task ... export | jq`
-  idiom is mandatory whenever this skill queries taskwarrior. `task list`
-  exits 1 on empty results and silently cancels sibling parallel tool calls.
+  idiom is mandatory whenever this skill queries taskwarrior. The `list` report
+  exits 1 on empty results, which reads as a failure.

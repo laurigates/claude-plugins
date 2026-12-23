@@ -115,7 +115,7 @@ Confidence column legend: `✓` explicit story-id reference, `~` keyword/path ov
 | `tests/image/detect.test.ts:42` (test.todo) | "detector returns full frame for every input" | Image detector never actually segments — every call returns one region equal to the whole frame. |
 | `client/store.ts:88` (xit) | "ignores photos:detected event" | Store handler missing for three server-emitted events. |
 
-> File issues for any of these via `gh issue create` — the audit deliberately does **not** auto-file.
+> File issues for any of these by hand — the audit deliberately does **not** auto-file.
 ```
 
 ## Implicit-Story Heuristics by Stack
@@ -128,8 +128,8 @@ When Agent 1 maps capabilities, use these patterns to decide whether a code cons
 |-----------|---------------|-----------------|
 | Express/Fastify/Hono routes | `app.{get,post,put,patch,delete}(` | Yes — every route is a story candidate |
 | Next.js App Router | `app/**/page.tsx`, `app/**/route.ts` | Yes — pages are stories, route handlers are stories |
-| React components exported from `pages/` or `app/` | `export default function …Page` | Yes |
-| React components exported from `components/` | `export …` | Only if no parent page wraps them — internal components don't earn a story |
+| React components exported from `pages/` or `app/` | A default-exported `…Page` function | Yes |
+| React components exported from `components/` | Named exports | Only if no parent page wraps them — internal components don't earn a story |
 | Socket.IO event handlers | `socket.on('<event>'` | Yes — each event name is a story |
 | BullMQ / Sidekiq workers | `new Worker(`, `Queue.add(` | Yes |
 | Cron entries | `cron.schedule(`, `node-cron` | Yes |
@@ -195,7 +195,7 @@ When in doubt, lean toward Tier 1. The cost of an over-eager tier-1 entry is a l
 
 ## Why this artifact, not many
 
-ScanSift's pre-skill version produced a half-dozen sub-reports that each made sense individually but no one read in sequence. The forced single-artifact constraint — one file, top-to-bottom, every section — is what made it act-on-able. Resist the urge to split this into sub-files.
+A set of sub-reports can each make sense individually and still go unread in sequence. One file, top-to-bottom, every section, is what a team acts on. Resist the urge to split this into sub-files.
 
 ## Related Skills
 

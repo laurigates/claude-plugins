@@ -3,10 +3,10 @@ name: blueprint-workspace-scan
 description: Discover child blueprint workspaces and refresh the manifest. Use when adding/removing a child blueprint or when status shows stale portfolio data.
 args: "[--max-depth N] [--dry-run]"
 argument-hint: "--dry-run to preview without writing; --max-depth sets search depth (default 4)"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workspace-scan.sh *), Read, Glob
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workspace-scan.sh *), Bash(find *), Bash(date *), Read, Glob
 created: 2026-04-12
-modified: 2026-12-03
-reviewed: 2026-04-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /blueprint:workspace-scan
@@ -27,7 +27,7 @@ root manifest.
 ## Context
 
 - Root manifest: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name manifest.json`
-- Candidate child manifests: !`find . -maxdepth 6 -type d \( -name node_modules -o -name .git -o -name dist -o -name build \) -prune -o -type f -path '*/docs/blueprint/manifest.json' -print`
+- Candidate child manifests: !`find . -maxdepth 6 -type d \( -name node_modules -o -name .git -o -name dist -o -name build -o -name target -o -name .venv \) -prune -o -type f -path '*/docs/blueprint/manifest.json' -print`
 - Current scan time: !`date -u +%Y-%m-%dT%H:%M:%SZ`
 
 ## Parameters
@@ -52,8 +52,7 @@ Invoke the bundled script; it walks the tree, writes the updated manifest, and
 emits a structured summary:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/workspace-scan.sh" \
-  --max-depth 4 $ARGUMENTS
+bash "${CLAUDE_SKILL_DIR}/scripts/workspace-scan.sh" $ARGUMENTS
 ```
 
 The script:
@@ -100,4 +99,4 @@ recompute derived statuses for any portfolio FRs that use `implemented_by`.
   script replaces `children[]` wholesale — verify expected workspaces still
   appear.
 - Commit the updated manifest with a conventional commit:
-  `chore(blueprint-plugin): refresh workspaces registry`.
+  `chore(blueprint): refresh workspaces registry`.

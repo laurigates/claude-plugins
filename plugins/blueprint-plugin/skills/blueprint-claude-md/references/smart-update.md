@@ -11,7 +11,7 @@ The paths that edit a CLAUDE.md already on disk. Entry point:
   ```
   question: "Found outdated sections. Which would you like to update?"
   options: [list of sections]
-  allowMultiSelect: true
+  multiSelect: true
   ```
 
 ## Add @imports

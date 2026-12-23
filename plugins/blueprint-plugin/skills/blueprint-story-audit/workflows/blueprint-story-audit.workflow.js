@@ -42,6 +42,10 @@ export const meta = {
 const PRDS = args.prds ?? [];
 const TEST_ROOTS = args.testRoots ?? [];
 const SCOPE = args.scope ?? null;
+// Absolute path of the skill's REFERENCE.md. The compose agent runs in the
+// audited project, where a bare "REFERENCE.md" does not exist.
+const TEMPLATE = args.templatePath;
+if (!TEMPLATE) throw new Error('args.templatePath is required: the absolute path of blueprint-story-audit/REFERENCE.md');
 
 // The capability lane's row cap, verbatim from SKILL.md Step 1 Agent 1
 // ("Cap output at 200 rows"). It is NOT divided across lanes:
@@ -407,7 +411,7 @@ ${JSON.stringify(skips)}`,
 phase('Steps 6/7 — compose one artifact');
 
 return await agent(
-  `Fill the audit-artifact template at REFERENCE.md#audit-template using the
+  `Read ${TEMPLATE} and fill the template in its "Audit Template" section using the
 data below. Fill all sections: Summary, Capability map (grouped by area, about
 ${AREA_ROW_LIMIT} rows per area with the long tail collapsed to "+ N more"),
 Story inventory (explicit + candidate), Drift report, Coverage matrix, Tiered
@@ -420,8 +424,7 @@ filled template.
 
 Return storyCount, tier1GapCount, auditResult and summaryLine as well —
 auditResult / storyCount / tier1GapCount are exactly the values the skill's
-Step 7 manifest jq block interpolates as AUDIT_RESULT / STORY_COUNT /
-TIER1_GAP_COUNT.
+Step 7 manifest jq block records.
 
 Join: ${JSON.stringify(join)}
 Bugs: ${JSON.stringify(bugs)}`,

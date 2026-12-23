@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Create a work-order for isolated subagent execution, optionally linked to a GitHub issue. Use when breaking a PRP into delegatable tasks or spawning from an issue.
-args: "[--no-publish] [--from-issue N]"
-argument-hint: "--no-publish for local-only, --from-issue 123 to create from existing issue"
-allowed-tools: Read, Write, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cat *), Bash(gh issue view *), Bash(gh issue edit *), Bash(gh issue comment *), Bash(gh issue create *), Bash(gh issue list *), Bash(gh label create *), Bash(gh label list *), Bash(git status *), Bash(git log *), Bash(jq *), Bash(mv *), Bash(grep *), Bash(head *), AskUserQuestion
+args: "[--no-publish] [--from-issue N] [--from-prp NAME]"
+argument-hint: "--no-publish for local-only, --from-issue 123 or --from-prp NAME for the source"
+allowed-tools: Read, Write, Edit, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cat *), Bash(gh issue view *), Bash(gh issue edit *), Bash(gh issue comment *), Bash(gh issue create *), Bash(gh issue list *), Bash(gh label create *), Bash(gh label list *), Bash(git status *), Bash(git log *), Bash(jq *), Bash(mv *), Bash(find *), Bash(sort *), Bash(tail *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(echo *), AskUserQuestion
 name: blueprint-work-order
 ---
 
@@ -60,14 +60,14 @@ When `--from-prp NAME` is provided:
 
 1. **Read PRP**:
    ```bash
-   cat docs/prps/$NAME.md
+   cat docs/prps/NAME.md
    ```
 
 2. **Extract PRP content**:
    - Parse frontmatter for id, confidence score, implements references
-   - Extract Objective section
+   - Extract the Goal from Context Framing
    - Extract Implementation Blueprint tasks
-   - Extract TDD Requirements
+   - Extract Test Strategy (test levels, critical test cases)
    - Extract Success Criteria
    - Note curated-rule references (`.claude/rules/` entries)
 
@@ -78,8 +78,8 @@ When `--from-prp NAME` is provided:
 4. **Generate work-order**:
    - Pre-populate from PRP content
    - Include relevant curated rules as inline context (not references)
-   - Copy TDD requirements verbatim
-   - Include file list from PRP's Codebase Intelligence section
+   - Copy the critical test cases into TDD Requirements verbatim
+   - Include file list from the PRP's Codebase Intelligence subsection (under AI Documentation)
 
 5. **Continue to Step 6** (save and optionally publish)
 
@@ -138,13 +138,12 @@ When `--from-issue N` is provided:
 - Read `docs/blueprint/feature-tracker.json` for current phase and tasks
 - Run `git status` to check uncommitted work
 - Run `git log -5 --oneline` to see recent work
-- Find existing work-orders (count them for numbering)
 
 ### Step 2: Read Relevant PRDs
 
 - Read PRD files to understand requirements
 - Identify next logical work unit based on:
-  * Work-overview progress
+  * Feature-tracker progress (`current_phase`, `tasks`)
   * PRD phase/section ordering
   * Git history (what's been done)
 
@@ -174,7 +173,11 @@ Should be:
 
 ### Step 5: Generate Work-Order
 
-- Number: Find highest existing work-order number + 1 (001, 002, etc.)
+- Number: the highest existing number + 1, zero-padded to three digits. Completed and archived work-orders keep their numbers, so count those too:
+
+  ```bash
+  find docs/blueprint/work-orders -name '[0-9]*.md' | sed -E 's|.*/0*([0-9]+)-.*|\1|' | sort -n | tail -1
+  ```
 - Name: `NNN-brief-task-description.md`
 
 **Work-order structure**:
@@ -188,25 +191,26 @@ Ensure zero-padded numbering (001, 002, 010, 100)
 
 ### Step 7: Create GitHub Issue (unless `--no-publish`)
 
-Create the issue (title `[WO-NNN] [Task Name]`, label `work-order`) and capture its number with the commands in [references/github-publishing.md](references/github-publishing.md).
+Create the issue (title `[WO-NNN] [Task Name]`, label `work-order`) and take its number from the URL it prints, with the commands in [references/github-publishing.md](references/github-publishing.md).
 
-Update the `**GitHub Issue**:` line in the work-order file with the issue number.
+Set `github-issues:` in the work-order frontmatter and the `**GitHub Issue**:` line to the issue number.
 
 ### Step 8: Update `docs/blueprint/feature-tracker.json`
 
-Add new work-order to pending tasks:
+When the tracker exists, add the new work-order to pending tasks:
 ```bash
 jq '.tasks.pending += [{"id": "WO-NNN", "description": "[Task name]", "source": "PRP-NNN", "added": "YYYY-MM-DD"}]' \
-  docs/blueprint/feature-tracker.json > tmp.json && mv tmp.json docs/blueprint/feature-tracker.json
+  docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
+  mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 
 ### Step 8.5: Update Manifest
 
-Update `docs/blueprint/manifest.json` ID registry:
+The ID registry is derived from the work-order's frontmatter (`implements`, `relates-to`, `github-issues`). Reconcile it once the issue number is in the file:
 
-Add the `documents.WO-NNN` and `github_issues` entries shown in [references/id-registry-entry.md](references/id-registry-entry.md).
-
-Also update the source PRP/PRD to add this work-order to its tracking.
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile
+```
 
 ### Step 9: Report
 

@@ -18,19 +18,17 @@ Reference material for git analysis patterns, rule templates, and conflict resol
 
 ### Extraction Commands
 
+Add the range arguments from the skill's Step 2 (for example `--since=2024-01-01`) to
+each command. `--grep` searches the whole message, body included.
+
 **Extract decision-bearing commits:**
 ```bash
-git log --format="%H|%s|%b" {scope} | grep -E "(always|never|must|should|prefer|avoid|instead of|replaced|switched|adopted|dropped)"
+git log -E -i --grep='\b(always|never|must|should|prefer|avoid|instead of|replaced|switched|adopted|dropped)\b' --format="%h %cs %s"
 ```
 
 **Group by domain:**
 ```bash
-git log --oneline --format="%s" {scope} | sed 's/^[a-z]*(\([^)]*\)).*/\1/' | sort | uniq -c | sort -rn
-```
-
-**Detect conflicts (same topic):**
-```bash
-git log --format="%H|%ai|%s" | grep -i "{topic}" | sort -t'|' -k2 -r
+git log --format="%s" | sed -nE 's/^[a-z]+\(([^)]*)\).*/\1/p' | sort | uniq -c | sort -rn
 ```
 
 ## Rule Template
@@ -113,7 +111,7 @@ Generate separate rule files by category. Every category has a default `paths:` 
 ### Detection
 Find commits addressing same topic:
 ```bash
-git log --format="%H|%ai|%s" | grep -i "{topic}" | sort -t'|' -k2 -r
+git log -i --grep="{topic}" --format="%h %cs %s"
 ```
 
 ### Resolution Rules

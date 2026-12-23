@@ -1,9 +1,9 @@
 ---
 created: 2025-12-17
-modified: 2026-12-22
-reviewed: 2026-02-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Rule files in .claude/rules/: add, edit, list, or validate paths: frontmatter. Use when adding a path-scoped rule file, listing which rules load, or fixing rule globs."
-allowed-tools: Read, Write, Edit, Glob, AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, AskUserQuestion, Skill
 name: blueprint-rules
 ---
 
@@ -18,7 +18,7 @@ Manage modular rules for the project. Rules are markdown files in `.claude/rules
 | Need to add path-specific rules for certain file types | Just need to view CLAUDE.md structure |
 | Managing user-level rules (~/.claude/rules/) | Need to sync rules with existing CLAUDE.md |
 
-## Rules Hierarchy (precedence low → high)
+## Rule Levels (in load order)
 
 | Level | Location | Scope |
 |-------|----------|-------|
@@ -26,7 +26,7 @@ Manage modular rules for the project. Rules are markdown files in `.claude/rules
 | Project rules | `.claude/rules/*.md` (no `paths`) | All files in this project |
 | Path-specific rules | `.claude/rules/*.md` (with `paths`) | Only matched files |
 
-Project rules override user-level rules. Path-specific rules load conditionally when working on matching files.
+User-level rules load before project rules, but neither set overrides the other: when two rules conflict, Claude may follow either, so keep them consistent. Path-specific rules load only when Claude works with a matching file.
 
 ## Execution
 
@@ -46,6 +46,8 @@ Execute this rule-management workflow. Steps 1 and 2 always run; Step 2 picks on
   ```
 
 ### Step 2: Determine action (use AskUserQuestion)
+
+AskUserQuestion takes 2-4 options per question, so offer the four that fit the project's state and name the others in the question text; the user can type one under "Other". Skip the question when the request already names the action.
 
 ```
 question: "What would you like to do with modular rules?"
@@ -67,6 +69,8 @@ options:
 - Display the rules grouped by level, in the layout in [references/list-display.md](references/list-display.md)
 
 ### Step 4: Add a new rule (use AskUserQuestion)
+
+Offer the four types that fit the project best:
 
 ```
 question: "What type of rule would you like to create?"
@@ -94,13 +98,7 @@ Write the rule from the global or the scoped (`paths` frontmatter) template in [
 
 ### Step 6: Generate rules from PRDs
 
-- Read all PRDs in `docs/prds/`
-- Extract key requirements and constraints
-- Group by domain (testing, architecture, coding standards)
-- Generate rule files:
-  - `rules/from-prd-testing.md` - Test requirements from PRDs
-  - `rules/from-prd-architecture.md` - Architecture decisions
-  - `rules/from-prd-conventions.md` - Coding conventions
+Run `/blueprint:generate-rules` with the Skill tool. It extracts the domain rules from `docs/prds/`, writes them to `structure.generated_rules_path` and registers them in the manifest, so `/blueprint:sync` can track them.
 
 ### Step 7: Sync rules with CLAUDE.md
 

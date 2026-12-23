@@ -406,16 +406,16 @@ man="$proj/docs/blueprint/manifest.json"
 base="$proj/base.json"
 if [ -f "$LIVE_MANIFEST" ]; then jq '.generated.rules = {}' "$LIVE_MANIFEST" >"$base"; else jq '.generated.rules = {}' "$man" >"$base"; fi
 jq '.generated_artifacts = [{"type": "prd"}] | .import_metadata = {"commits_analyzed": 3}
-    | .derived_rules = {"rules_generated": 4} | .structure.has_ai_docs = true
+    | .derived_rules = {"rules_generated": 4} | .structure.has_ai_docs = true | .structure.has_templates = false
     | .id_registry.last_adr = 7
     | .generated.rules += {"last_derived_at": "x", "commits_analyzed": 3,
         "conventional_commits_percentage": 100, "rules_generated": 4,
         "rules_by_category": {"code-style": 1}, "source_commits": []}' "$base" >"$man"
 out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
-assert_contains "case13: dry-run counts all eleven" "RETIRED_KEYS=11" "$out"
+assert_contains "case13: dry-run counts all twelve" "RETIRED_KEYS=12" "$out"
 assert_contains "case13: a retired stat is not also an unresolved rule" "UNRESOLVED=0" "$out"
 out="$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
-assert_contains "case13: apply removes all eleven" "RETIRED_REMOVED=11" "$out"
+assert_contains "case13: apply removes all twelve" "RETIRED_REMOVED=12" "$out"
 assert_eq "case13: the rest of the manifest is unchanged" \
     "$(jq -S 'del(.updated_at)' "$base")" "$(jq -S 'del(.updated_at)' "$man")"
 if $have_uv; then
@@ -465,6 +465,29 @@ assert_eq "case15: an existing date is not overwritten" "2026-06-01T00:00:00Z" "
 jq 'del(.task_registry) | .derived_rules.last_derived_at = "2026-01-02T03:04:05Z"' "$base" >"$man"
 bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
 assert_eq "case15: no task_registry entry is invented" "false" "$(jq 'has("task_registry")' "$man")"
+rm -rf "$proj"
+
+# ── CASE 16: a promoted rule stays protected ─────────────────────────────────
+# The old promote example wrote the bare name; the key it protects gets `.md`.
+proj="$(make_project)"
+man="$proj/docs/blueprint/manifest.json"
+base="$proj/base.json"
+cp "$man" "$base"
+echo "# t" >"$proj/.claude/rules/hand-edited.md"
+jq '.generated.rules = {"hand-edited": {"content_hash": "abc", "status": "modified"}}
+    | .custom_overrides.rules = ["gone", "hand-edited", "hand-edited.md"]' "$base" >"$man"
+cp "$man" "$proj/before.json"
+out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
+assert_contains "case16: dry-run reports the bare override" "TYPE=override_missing_extension KEY=hand-edited" "$out"
+assert_contains "case16: dry-run counts it" "ISSUE_COUNT=2" "$out"
+assert_eq "case16: dry-run writes nothing" "$(cat "$proj/before.json")" "$(cat "$man")"
+out="$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
+assert_contains "case16: apply reports the fix" "OVERRIDES_FIXED=1" "$out"
+assert_eq "case16: the override is the rule key, once; an unknown name stays" '["gone","hand-edited.md"]' "$(jq -c .custom_overrides.rules "$man")"
+assert_contains "case16: a second run is a no-op" "OVERRIDES_FIXED=0" "$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
+jq 'del(.generated.rules) | .custom_overrides.rules = ["hand-edited"]' "$base" >"$man"
+bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+assert_eq "case16: fixed without generated.rules too" '["hand-edited.md"]' "$(jq -c .custom_overrides.rules "$man")"
 rm -rf "$proj"
 
 # ── CASE 14: no skill tells the model to write a retired key ─────────────────

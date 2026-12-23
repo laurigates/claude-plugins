@@ -2,11 +2,11 @@
 description: Create a PRP (Product Requirement Prompt) with research, context, and validation gates. Use when planning a feature packet for subagent execution with TDD and confidence scoring.
 args: "[feature-name]"
 argument-hint: "Feature name for the PRP (e.g., auth-oauth2, api-rate-limiting)"
-allowed-tools: Read, Write, Glob, Bash(find *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(ls *), Bash(wc *), WebFetch, WebSearch, Task, AskUserQuestion
+allowed-tools: Read, Write, Glob, Bash(find *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(ls *), Bash(wc *), Bash(echo *), Bash(test *), WebFetch, WebSearch, Task, AskUserQuestion
 model: opus
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-02-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: blueprint-prp-create
 ---
 
@@ -93,19 +93,21 @@ Create `docs/prps/[feature-name].md` with frontmatter and sections (see [REFEREN
 
 Fill all required sections (see [REFERENCE.md](REFERENCE.md#prp-structure)):
 
-1. **Goal & Why**: One-sentence goal, business justification, target users, priority
-2. **Success Criteria**: Specific, testable acceptance criteria with metrics
-3. **Context**:
+1. **Context Framing**: One-sentence goal, business justification, target users, priority
+2. **AI Documentation**:
    - Documentation references (URLs with specific sections)
    - Curated rule references (links to `.claude/rules/` library/pattern entries)
    - **Codebase Intelligence**: File paths, code snippets with line numbers, patterns to follow
    - **Known Gotchas**: Critical warnings with mitigations
-4. **Implementation Blueprint**:
+3. **Implementation Blueprint**:
    - Architecture decision with rationale
    - Task breakdown (Required / Deferred / Nice-to-Have categories)
    - Order of implementation
-5. **TDD Requirements**: Test strategy and critical test cases
-6. **Validation Gates**: Executable commands (linting, type-checking, tests, coverage)
+4. **Test Strategy**: Test levels and critical test cases
+5. **Validation Gates**: Executable commands (linting, type-checking, tests, coverage)
+6. **Success Criteria**: Specific, testable acceptance criteria with metrics
+
+Keep these six headings as written: `/blueprint:prp-execute` is blocked when one is missing.
 
 **Critical**: All tasks must be explicitly categorized (see [REFERENCE.md](REFERENCE.md#task-categorization)).
 
@@ -120,7 +122,7 @@ Rate each dimension 1-10:
 | **Gotchas Documented** | Are all known pitfalls documented with mitigations? |
 | **Validation Coverage** | Are all validation gates with executable commands? |
 
-Calculate overall score as average of dimensions. Target: 7+ for execution, 9+ for subagent delegation.
+The overall score is the average of the dimensions, rounded down to a whole number (`8/10`, never `8.5/10`: the schema and the readiness hook reject a decimal). Target: 7+ for execution, 9+ for subagent delegation.
 
 If score < 7 → Return to Steps 2-3 to fill gaps.
 
@@ -135,7 +137,11 @@ Verify checklist (see [REFERENCE.md](REFERENCE.md#review-checklist)):
 - [ ] Validation commands are copy-pasteable
 - [ ] Confidence score is honest
 
-Update `docs/blueprint/manifest.json` ID registry with new PRP entry.
+The PostToolUse hook registers the new PRP in the manifest's `id_registry` when the file is written. To register it without the hook, run the same engine (`id_registry` is derived from frontmatter, so never edit it by hand):
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile
+```
 
 ### Step 8: Report PRP and prompt for next action
 

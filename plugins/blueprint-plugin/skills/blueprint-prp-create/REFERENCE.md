@@ -4,22 +4,31 @@ Reference material for PRP document structure, section templates, task categoriz
 
 ## PRP Structure
 
-```markdown
+The frontmatter follows `schemas/prp.schema.json`. The six `## ` headings
+`Context Framing`, `AI Documentation`, `Implementation Blueprint`,
+`Test Strategy`, `Validation Gates` and `Success Criteria` are fixed:
+`hooks/check-prp-readiness.sh` blocks `/blueprint:prp-execute` when one is
+missing or renamed.
+
+````markdown
 ---
 id: PRP-NNN
 created: YYYY-MM-DD
 modified: YYYY-MM-DD
-status: Draft | Ready | Executed
-implements: [PRD-NNN] or []
-relates-to: [ADR-NNNN] or []
-github-issues: []
-confidence: X/10
+reviewed: YYYY-MM-DD
+status: draft
+confidence: N/10
+domain: [kebab-case area, e.g. authentication]
+implements: []      # e.g. [PRD-001]
+relates-to: []      # e.g. [ADR-0003]
+github-issues: []   # e.g. [42]
 ---
 
 # Feature Name
 
-## Goal & Why
+## Context Framing
 
+### Goal
 [One sentence goal]
 
 ### Problem Statement
@@ -31,14 +40,7 @@ confidence: X/10
 ### Priority
 [P0/P1/P2 - impact and urgency]
 
-## Success Criteria
-
-- [ ] Criterion 1: [Specific, testable condition]
-- [ ] Criterion 2: [Specific, testable condition]
-- [ ] Criterion 3: [Performance baseline with metric]
-- [ ] Criterion 4: [Security requirement]
-
-## Context
+## AI Documentation
 
 ### Documentation References
 - [Library Name](https://docs.example.com/section) - Specific section explaining [what]
@@ -105,9 +107,9 @@ confidence: X/10
 6. Add OpenAPI docs generation
 7. Add request logging middleware
 
-## TDD Requirements
+## Test Strategy
 
-### Test Strategy
+### Test Levels
 - **Unit tests**: Logic and error handling
 - **Integration tests**: API endpoints with database
 - **E2E tests**: User flows (if applicable)
@@ -166,6 +168,23 @@ npm run test:coverage  # Expected: >= 80% line coverage
 ```bash
 npm audit  # Expected: No vulnerabilities
 ```
+
+## Success Criteria
+
+- [ ] Criterion 1: [Specific, testable condition]
+- [ ] Criterion 2: [Specific, testable condition]
+- [ ] Criterion 3: [Performance baseline with metric]
+- [ ] Criterion 4: [Security requirement]
+````
+
+### Field Values
+
+| Field | Value |
+|-------|-------|
+| `status` | `draft` while the score is under 7, `ready` from 7 up; `/blueprint:prp-execute` sets `in-progress` and `complete` |
+| `confidence` | A whole number, as `8/10` or `8`. Both the schema and the readiness hook reject a decimal |
+| `domain` | Lowercase kebab-case, the vocabulary ADRs use |
+| `.claude/rules/*.md` references | Name only files that exist: the readiness hook blocks on a missing one |
 
 ## Task Categorization
 
@@ -252,7 +271,7 @@ Rate each dimension 1-10:
 - **4**: Incomplete validation gates, unclear expectations
 
 ### Overall Score Calculation
-Average of all 4 dimensions.
+Average of all 4 dimensions, rounded down to a whole number (8.5 → `8/10`).
 
 **Decision Rules**:
 - **9-10**: Ready for AI subagent execution (full autonomy)
@@ -265,8 +284,13 @@ If you discover new patterns during research, create curated rule entries (via `
 
 **Location**: `$RULES_DIR/lib-[library-name].md` or `$RULES_DIR/[pattern-name].md`, where `$RULES_DIR` is `structure.generated_rules_path` from the manifest (default `.claude/rules/`)
 
-**Format**:
+**Format** ([/blueprint:curate-docs](../blueprint-curate-docs/REFERENCE.md#template) has the full template):
 ```markdown
+---
+paths:
+  - "[glob of the files that use it]"
+---
+
 # [Library Name] - [Pattern Name]
 
 ## What

@@ -1,11 +1,11 @@
 ---
 created: 2026-04-25
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Reconcile PRD requirements with a story-audit drift report. Use when marking PRD entries implemented/partial/missing, or promoting code-only stories into the PRD.
 args: "[--audit <path>] [--prd <path>] [--apply-all] [--dry-run]"
 argument-hint: "--audit docs/blueprint/audits/2026-04-25-story-audit.md (defaults to latest)"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(git branch --show-current *), Bash(git status *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(jq *), Bash(date *), Bash(mv *), Bash(grep *), AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(git branch --show-current *), Bash(git status *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(jq *), Bash(date *), Bash(mv *), Bash(grep *), Bash(sort *), Bash(tail *), AskUserQuestion, Skill
 model: opus
 name: blueprint-story-reconcile
 ---
@@ -28,7 +28,7 @@ This skill **only edits PRDs**. Code changes belong to `/blueprint:work-order`. 
 
 ## Context
 
-- Latest audit: !`find . -path '*/docs/blueprint/audits/*' -maxdepth 4 -name '*-story-audit.md'`
+- Latest audit: !`find . -path '*/docs/blueprint/audits/*' -maxdepth 4 -name '*-story-audit*.md'`
 - PRD directory: !`find . -path '*/docs/prds' -maxdepth 2 -type d`
 - PRD files: !`find . -path '*/docs/prds/*' -maxdepth 3 -name '*.md'`
 - Manifest: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name 'manifest.json'`
@@ -39,7 +39,7 @@ This skill **only edits PRDs**. Code changes belong to `/blueprint:work-order`. 
 
 Parse `$ARGUMENTS`:
 
-- `--audit <path>`: Path to the audit artifact. Default: most-recent file matching `docs/blueprint/audits/*-story-audit.md` (sort lexically — date-stamped names sort correctly).
+- `--audit <path>`: Path to the audit artifact. Default: the most recent one in `docs/blueprint/audits/` (Step 1).
 - `--prd <path>`: Limit edits to a single PRD. Default: every PRD referenced by the audit's drift table.
 - `--apply-all`: Skip per-row prompts and apply every drift entry as an edit. Use only when the audit was reviewed elsewhere.
 - `--dry-run`: Show the planned edits as unified diffs without writing.
@@ -67,7 +67,13 @@ Execute this PRD-reconciliation workflow.
 ### Step 1: Locate the audit artifact
 
 1. If `--audit <path>` provided, read that file.
-2. Otherwise, list `docs/blueprint/audits/*-story-audit.md`, pick the lexicographically last one (date-stamped names sort correctly).
+2. Otherwise, pick the newest. A second audit on one day is named `<date>-story-audit-2.md`, which sorts before `<date>-story-audit.md` until the extension is removed:
+
+   ```bash
+   find docs/blueprint/audits -maxdepth 1 -name '*-story-audit*.md' | sed 's/\.md$//' | LC_ALL=C sort | tail -1
+   ```
+
+   Add `.md` back to the printed path.
 3. If none found → abort with: "No audit artifact found. Run `/blueprint:story-audit` first."
 
 ### Step 2: Parse the drift report
@@ -125,8 +131,9 @@ becomes
 For `🆕` candidate entries (Step 3 mapped them to a PRD): append a new requirement row at the end of the relevant FR section, with explicit text:
 
 ```
-- FR-N.M (candidate, promoted from audit <YYYY-MM-DD>): <verbatim capability name>
+- 🆕 FR-N.M (candidate, promoted from audit <YYYY-MM-DD>): <verbatim capability name>
   Evidence: <entry-point file:line>
+  Status: not started
 ```
 
 Do **not** renumber existing FRs — append at the end.
@@ -151,20 +158,20 @@ For each accepted edit, use the Edit tool to modify the PRD. Keep edits **idempo
 After all PRD edits land:
 
 ```bash
-git status --porcelain=v2 docs/prds/
+git status --porcelain=v2
 ```
 
-If any non-PRD file shows up as modified → abort and report. This skill must only touch PRDs.
+Compare with "Repo status" from Context. If a file outside `docs/prds/` is newly modified → stop and report it. This skill must only touch PRDs (and, in Step 7, the manifest).
 
 ### Step 7: Update the manifest
 
-Update the task registry entry:
+Update the task registry entry. Replace the two `0`s with the edits applied and the PRDs touched:
 
 ```bash
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-   --arg result "${RECONCILE_RESULT:-success}" \
-   --argjson edits "${EDITS_APPLIED:-0}" \
-   --argjson prds "${PRDS_TOUCHED:-0}" \
+   --arg result "success" \
+   --argjson edits 0 \
+   --argjson prds 0 \
    '.task_registry["story-reconcile"].last_completed_at = $now |
     .task_registry["story-reconcile"].last_result = $result |
     .task_registry["story-reconcile"].stats.items_processed = $edits |
@@ -182,7 +189,7 @@ docs(<scope>): reconcile PRD with story-audit <YYYY-MM-DD>
 
 Refs docs/blueprint/audits/<YYYY-MM-DD>-story-audit.md
 
-- Marked <N> drift entries (✅ <a> ⚠️ <b> ❌ <c>)
+- Marked <N> drift entries (⚠️ <a> ❌ <b>)
 - Promoted <N> candidate stories
 - Touched: <list of PRD paths>
 ```
@@ -205,12 +212,11 @@ The off-limits table (source code, deleting requirements, issue filing, FR renum
 
 | Context | Command |
 |---------|---------|
-| Find latest audit | `find docs/blueprint/audits -maxdepth 1 -name '*-story-audit.md'` |
 | Show audit drift section | `awk '/^## 4\. Drift Report/,/^## 5\. /' <audit-path>` |
 | Detect existing Known Drift | `grep -c '^## Known Drift' docs/prds/*.md` |
 | Locate FR by id | `grep -n 'FR-2\.3' docs/prds/*.md` |
 | Count PRD files | `find docs/prds -maxdepth 1 -name '*.md'` |
-| Verify only-PRDs touched | `git status --porcelain=v2 docs/prds/` |
+| Verify only PRDs touched | `git status --porcelain=v2` |
 
 ---
 

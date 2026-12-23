@@ -3,10 +3,10 @@ name: blueprint-autonomy-level3
 description: "Install blueprint autonomy level 3 (ADR-0020): scheduled-autorun + approved-work-order-execution GitHub workflows. Use when enabling out-of-band blueprint automation in a repo."
 args: "[--check]"
 argument-hint: "--check to audit an already-scaffolded repo for drift"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cp *), Bash(mkdir *), Bash(diff *), Bash(gh label *), Read, Write, Glob, Grep, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cp *), Bash(mkdir *), Bash(diff *), Bash(gh label create *), Bash(echo *), Bash(find *), Read, Write, Glob, Grep, TodoWrite
 created: 2026-07-18
-modified: 2026-12-03
-reviewed: 2026-07-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /blueprint:autonomy-level3
@@ -94,8 +94,8 @@ cp "${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh" .github/blueprin
 
 The workflows call the deterministic scripts from `.github/blueprint/` (they are
 blueprint-plugin scripts, not present on a bare CI runner otherwise). The
-agent-judgment halves invoke `anthropics/claude-code-action` with the
-claude-plugins marketplace + `blueprint-plugin` enabled.
+agent-judgment halves invoke `anthropics/claude-code-action`; the autorun one
+installs `blueprint-plugin` from its marketplace.
 
 ### Step 4: Report activation requirements (do not perform them)
 
@@ -106,11 +106,12 @@ alone leaves everything dormant:
    - `automation.autonomy_level: 3` (both workflows), and
    - `automation.work_orders.auto_execute: true` (executor only).
    Report the *current* values (from Context) and whether the gate is met.
-   Optional budget caps default to `max_per_run 1` / `max_per_day 3` /
-   `max_cycles 3` — see [REFERENCE.md](REFERENCE.md).
+   Optional budget caps default to `max_per_day 3` / `max_cycles 3` — see [REFERENCE.md](REFERENCE.md).
 2. **Secret** — `CLAUDE_CODE_OAUTH_TOKEN` in the repo's Actions secrets.
 3. **Labels** — `work-order-draft` (proposals) and `work-order-approved` (the
-   human relabel that triggers execution). Offer to create the approval label:
+   human relabel that triggers execution). Filing an issue with a
+   label that does not exist fails, so offer to create both:
+   `gh label create work-order-draft --description "Auto-drafted work-order proposal (ADR-0020)" --color FBCA04` and
    `gh label create work-order-approved --description "Blueprint level-3: execute this approved work order (ADR-0020)" --color 0E8A16`.
 4. **Branch protection (REQUIRED — load-bearing).** The executor job runs with
    broad `Bash` + `contents: write` (it must, to run the consumer's arbitrary
@@ -122,8 +123,15 @@ alone leaves everything dormant:
    self-merge into the default branch.** Report whether the default branch is
    protected (`gh api repos/{owner}/{repo}/branches/{branch}/protection` returns
    200) and refuse to call the setup "done" until it is.
-5. **Enable the plugin in CI** — the caller repo needs `blueprint-plugin`
-   available to `claude-code-action` (marketplace + `.claude/settings.json`).
+5. **Pull requests from Actions** — enable *Settings → Actions → General →
+   Allow GitHub Actions to create and approve pull requests*; without it the
+   workflows push their branch and then fail to open the PR. CI runs on a PR that
+   `GITHUB_TOKEN` opened wait in an approval-required state: a user with write
+   access selects **Approve workflows to run** in the PR's merge box. To start
+   them without that click, change the workflows to use a GitHub App token.
+
+The autorun workflow installs `blueprint-plugin` itself (`plugin_marketplaces` and
+`plugins` inputs), so the repo needs no plugin settings for it.
 
 ### Step 5: Summarize the safety model
 

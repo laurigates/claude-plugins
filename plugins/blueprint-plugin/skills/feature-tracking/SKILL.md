@@ -1,7 +1,7 @@
 ---
 created: 2026-01-02
-modified: 2026-12-22
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: feature-tracking
 description: Track feature implementation against requirements with hierarchical FR codes and TODO.md sync. Use when linking features to PRDs or recalculating completion stats.
 user-invocable: false
@@ -91,9 +91,9 @@ The project's `TODO.md` is a sync target for checkbox states.
 jq '.statistics' docs/blueprint/feature-tracker.json
 ```
 
-### List incomplete features
+### List features not started
 ```bash
-jq -r '.. | objects | select(.status == "not_started") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
+jq -r '.features | .. | objects | select(.status? == "not_started") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
 ```
 
 ### Show PRD completion
@@ -103,12 +103,12 @@ jq '.prds | to_entries | .[] | "\(.key): \(.value.status)"' docs/blueprint/featu
 
 ### List features by phase
 ```bash
-jq -r '.. | objects | select(.phase == "phase-1") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
+jq -r '.features | .. | objects | select(.phase? == "phase-1") | (.name // .title // .description)' docs/blueprint/feature-tracker.json
 ```
 
 ### Count features by status
 ```bash
-jq '[.. | objects | select(.status?) | .status] | group_by(.) | map({(.[0]): length}) | add' docs/blueprint/feature-tracker.json
+jq '[.features | .. | objects | .status // empty] | group_by(.) | map({(.[0]): length}) | add' docs/blueprint/feature-tracker.json
 ```
 
 ## Schema

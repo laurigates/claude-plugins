@@ -8,7 +8,7 @@
 
 Run the helper. It owns the mechanical core: taskwarrior-sidecar marker
 detection (`SIDECAR=`), tracker existence/validity, the implementation-evidence
-backfill (file-existence + `git log` commit dedupe), status inference via the
+backfill (file-existence + git-history commit dedupe), status inference via the
 fixed decision table WITH the never-downgrade guard (`EVIDENCE_FLIPPED=`,
 `status_inferred` issues), and the statistics rollup (`STAT_*`,
 `COMPLETION_PERCENTAGE=`). It writes the backfilled tracker in place:

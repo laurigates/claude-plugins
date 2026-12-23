@@ -1,9 +1,9 @@
 ---
 created: 2026-01-14
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Blueprint meta command: determine and execute the next logical action. Use when asked 'what's next?', 'continue blueprint', or 'run blueprint' without a subcommand."
-allowed-tools: Read, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(cat *), Bash(grep *), Bash(jq *), Bash(git rev-list *), Bash(find *), Bash(wc *), Bash(date *), Bash(mv *), AskUserQuestion, SlashCommand, Task
+allowed-tools: Read, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(jq *), Bash(git rev-list *), Bash(find *), Bash(wc *), Bash(date *), Bash(mv *), Bash(test *), AskUserQuestion, Skill, Task
 name: blueprint-execute
 ---
 
@@ -74,12 +74,12 @@ test -f docs/blueprint/manifest.json
 ### 2. Check for Upgrades
 
 ```bash
-cat docs/blueprint/manifest.json | grep '"format_version"'
+jq -r '.format_version // "1.0.0"' docs/blueprint/manifest.json
 ```
 
-**Current format version**: 3.0.0
+**Current format version**: 3.5.0
 
-**If manifest version < 3.0.0**: Run `/blueprint:upgrade`, then **Exit**.
+**If manifest version < 3.5.0**: Run `/blueprint:upgrade`, then **Exit**.
 
 ### 2.5. Check Task Registry for Due Tasks
 
@@ -106,10 +106,10 @@ For each other enabled auto_run task, check if due based on schedule:
 ### 3. Check for Missing Documentation (Derive Phase)
 
 ```bash
-git rev-list --count HEAD 2>/dev/null || echo 0
-find docs/prds -name "*.md" 2>/dev/null | wc -l
-find docs/adrs -name "*.md" 2>/dev/null | wc -l
-cat docs/blueprint/manifest.json | jq -r '.task_registry["derive-rules"].last_completed_at // empty'
+git rev-list --count HEAD 2>/dev/null
+find docs/prds -name "*.md" ! -name README.md 2>/dev/null | wc -l
+find docs/adrs -name "*.md" ! -name README.md 2>/dev/null | wc -l
+jq -r '.task_registry["derive-rules"].last_completed_at // empty' docs/blueprint/manifest.json
 ```
 
 **If git history (>10 commits) but NO PRDs and NO ADRs**: Prompt for derivation method (derive all, PRD only, ADRs only, or skip). Execute selected action, then **Exit**.
@@ -118,25 +118,27 @@ cat docs/blueprint/manifest.json | jq -r '.task_registry["derive-rules"].last_co
 
 ### 4. Check for Stale/Modified Generated Content
 
-Check each generated rule hash against manifest:
+Check each generated rule as `/blueprint:sync` Step 2 does, skipping rules listed in `custom_overrides.rules`:
 
 **If stale** (PRDs changed since generation): Prompt to regenerate or skip. If regenerate, run `/blueprint:generate-rules`, then **Exit**.
 
-**If modified** (user edited generated files): Prompt to review, promote to custom layer, or skip. Execute selected action, then **Exit**.
+**If modified** (user edited generated files): Prompt to review, promote (mark as user-maintained), or skip. Execute selected action, then **Exit**.
 
 ### 5. Check for PRDs Without Generated Rules
 
 ```bash
-prd_count=$(find docs/prds -name "*.md" 2>/dev/null | wc -l)
-generated_count=$(cat docs/blueprint/manifest.json | jq '.generated.rules | length')
+find docs/prds -name "*.md" ! -name README.md 2>/dev/null | wc -l
+jq '[(.generated.rules // {})[] | select((.source // "") | startswith("docs/prds"))] | length' docs/blueprint/manifest.json
 ```
 
-**If PRDs exist but no generated rules**: Run `/blueprint:generate-rules`, then **Exit**.
+`/blueprint:init` registers its own rules, so only records whose `source` is a PRD count.
+
+**If PRDs exist but no rule was generated from them**: Run `/blueprint:generate-rules`, then **Exit**.
 
 ### 6. Check for Ready PRPs
 
 ```bash
-find docs/prps -name "*.md" -type f 2>/dev/null
+find docs/prps -name "*.md" ! -name README.md -type f 2>/dev/null
 ```
 
 **If multiple high-confidence PRPs (>= 2 with score >= 9)**: Prompt for parallel work-order creation or single PRP execution.
@@ -154,11 +156,7 @@ find docs/blueprint/work-orders -maxdepth 1 -name "*.md" -type f 2>/dev/null
 ### 8. Check Feature Tracker for Active Tasks
 
 ```bash
-cat docs/blueprint/feature-tracker.json | jq '{
-  in_progress: .tasks.in_progress,
-  pending: .tasks.pending,
-  current_phase: .current_phase
-}'
+jq '{in_progress: .tasks.in_progress, pending: .tasks.pending, current_phase}' docs/blueprint/feature-tracker.json
 ```
 
 **If in-progress tasks**: Prompt to continue, create work-order, or skip. Execute selection, then **Exit**.
@@ -190,7 +188,7 @@ After executing an agent-judgment task, update the corresponding `task_registry`
 ```bash
 jq --arg task "$TASK_NAME" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg result "$RESULT" \
   '.task_registry[$task].last_completed_at = $now | .task_registry[$task].last_result = $result' \
-  docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+  docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
 This ensures every execute run updates operational metadata for tracking and future scheduling decisions.

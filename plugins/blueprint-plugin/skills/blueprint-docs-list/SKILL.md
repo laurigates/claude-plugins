@@ -1,10 +1,10 @@
 ---
 created: 2026-02-06
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: List blueprint documents (ADRs, PRDs, PRPs) with frontmatter metadata. Use when listing docs, auditing statuses, or generating an index for project documentation.
 args: "<type>"
-allowed-tools: Bash(printf *), Bash(basename *), Bash(head *), Bash(grep *), Bash(sed *), Bash(ls *), Bash(wc *), Bash(tr *), Glob
+allowed-tools: Bash(printf *), Bash(echo *), Bash(find *), Bash(basename *), Bash(head *), Bash(grep *), Bash(sed *), Bash(sort *), Bash(uniq *), Bash(wc *), Bash(tr *), Bash(read *), Skill
 model: haiku
 argument-hint: "adrs | prds | prps | all"
 name: blueprint-docs-list
@@ -41,14 +41,12 @@ Run `/blueprint:adr-list` — it handles ADR-specific extraction with both heade
 ### If arg is `prds`
 
 ```bash
-printf "| PRD | Title | Status | Date |\n|-----|-------|--------|------|\n" && \
-for f in docs/prds/*.md; do
-  [ -f "$f" ] || continue
+printf "| PRD | Title | Status | Date |\n|-----|-------|--------|------|\n"
+find docs/prds -maxdepth 1 -name '*.md' ! -name README.md | sort | while IFS= read -r f; do
   fname=$(basename "$f")
-  [ "$fname" = "README.md" ] && continue
   doc_title=$(head -50 "$f" | grep -m1 "^title:" | sed 's/^title:[[:space:]]*//' || true)
   doc_status=$(head -50 "$f" | grep -m1 "^status:" | sed 's/^status:[[:space:]]*//' || true)
-  doc_date=$(head -50 "$f" | grep -m1 "^date:\|^created:" | sed 's/^[^:]*:[[:space:]]*//' || true)
+  doc_date=$(head -50 "$f" | grep -m1 -E "^(created|date):" | sed 's/^[^:]*:[[:space:]]*//' || true)
   # Fallback: extract title from H1
   if [ -z "$doc_title" ]; then
     doc_title=$(head -20 "$f" | grep -m1 "^# " | sed 's/^# //')
@@ -61,11 +59,9 @@ done
 ### If arg is `prps`
 
 ```bash
-printf "| PRP | Title | Status | Confidence |\n|-----|-------|--------|------------|\n" && \
-for f in docs/prps/*.md; do
-  [ -f "$f" ] || continue
+printf "| PRP | Title | Status | Confidence |\n|-----|-------|--------|------------|\n"
+find docs/prps -maxdepth 1 -name '*.md' ! -name README.md | sort | while IFS= read -r f; do
   fname=$(basename "$f")
-  [ "$fname" = "README.md" ] && continue
   doc_title=$(head -50 "$f" | grep -m1 "^title:" | sed 's/^title:[[:space:]]*//' || true)
   doc_status=$(head -50 "$f" | grep -m1 "^status:" | sed 's/^status:[[:space:]]*//' || true)
   doc_confidence=$(head -50 "$f" | grep -m1 "^confidence:" | sed 's/^confidence:[[:space:]]*//' || true)
@@ -85,15 +81,14 @@ Show counts and status breakdown for each document type:
 echo "## Blueprint Documents Summary"
 echo ""
 for doc_type in adrs prds prps; do
-  doc_count=$(ls docs/$doc_type/*.md 2>/dev/null | grep -cv 'README.md' || echo 0)
+  doc_count=$(find "docs/$doc_type" -maxdepth 1 -name '*.md' ! -name README.md 2>/dev/null | wc -l | tr -d ' ')
   doc_label=$(printf '%s' "$doc_type" | tr '[:lower:]' '[:upper:]')
   echo "### ${doc_label}: $doc_count documents"
-  if [ "$doc_count" -gt 0 ]; then
-    for s in Accepted Proposed Deprecated Superseded draft ready approved; do
-      sc=$(grep -ril "^status:.*$s\|^$s$" docs/$doc_type/*.md 2>/dev/null | wc -l | tr -d ' ')
-      [ "$sc" -gt 0 ] && echo "- $s: $sc"
-    done
-  fi
+  # First status line per file: frontmatter, or the bare word under "## Status"
+  find "docs/$doc_type" -maxdepth 1 -name '*.md' ! -name README.md \
+    -exec grep -m1 -hE '^(status:|(Proposed|Accepted|Deprecated)$|Superseded)' {} \; 2>/dev/null |
+    sed 's/^status:[[:space:]]*//' | sort | uniq -c |
+    while read -r n doc_status; do echo "- $doc_status: $n"; done
   echo ""
 done
 ```
@@ -102,4 +97,4 @@ done
 
 After listing, suggest:
 - For empty directories: "Run `/blueprint:derive-plans` to generate documents"
-- For stale documents: "Review documents with status 'draft' or 'Proposed'"
+- For stale documents: "Review documents with status 'Draft', 'draft' or 'Proposed'"
