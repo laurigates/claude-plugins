@@ -177,11 +177,28 @@ PY
 fi
 
 receipt="$install_target/.claude-plugins-antigravity-receipt"
-printf 'installed_at=%s\nagents=%s\nhook_scripts=%s\n' \
-    "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$installed_agents_count" "$installed_hooks_count" > "$receipt"
+# Record the plugin scope so `just harness-sync` refreshes a scoped install
+# without widening it. A scoped install adds to what is there, so its names join
+# an earlier scope, and an unscoped install (or a receipt from before scopes were
+# recorded) stays "all".
+receipt_scope="all"
+if [ "${#install_plugins[@]}" -gt 0 ]; then
+    if [ -f "$receipt" ]; then
+        receipt_previous="$(sed -n 's/^plugins=//p' "$receipt")"
+        receipt_previous="${receipt_previous:-all}"
+    else
+        receipt_previous=""
+    fi
+    if [ "$receipt_previous" != "all" ]; then
+        receipt_scope="$(printf '%s\n' "$receipt_previous" "${install_plugins[@]}" | tr ' ' '\n' | sed '/^$/d' | sort -u | paste -sd ' ' -)"
+    fi
+fi
+printf 'installed_at=%s\nagents=%s\nhook_scripts=%s\nplugins=%s\n' \
+    "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$installed_agents_count" "$installed_hooks_count" "$receipt_scope" > "$receipt"
 
 echo "INSTALLED_AGENTS=$installed_agents_count"
 echo "INSTALLED_HOOK_SCRIPTS=$installed_hooks_count"
 echo "RECEIPT=$receipt"
+echo "RECEIPT_SCOPE=$receipt_scope"
 echo "STATUS=OK"
 echo "=== END ANTIGRAVITY INSTALL ==="

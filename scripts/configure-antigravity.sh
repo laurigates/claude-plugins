@@ -4,7 +4,8 @@
 #
 # Non-destructive: if <target>/skills.json exists, existing user entries are preserved
 # and this marketplace's plugin skill directories are merged. With --remove, this
-# marketplace's entries are cleanly removed.
+# marketplace's entries are cleanly removed. An add also drops entries that point
+# into this checkout at a directory that no longer exists.
 #
 # Usage: ./scripts/configure-antigravity.sh [target] [--remove] [--plugin NAME ...]
 #   target defaults to ~/.gemini/config (global)
@@ -112,9 +113,23 @@ else:
         if mp_path not in existing_paths:
             new_entries.append({"path": mp_path})
             added += 1
+    # A path inside this checkout that is no longer a directory is a plugin that
+    # was renamed, moved or deleted; only this script writes such entries.
+    kept_entries = [
+        e
+        for e in new_entries
+        if not (
+            isinstance(e, dict)
+            and str(e.get("path", "")).startswith(f"{repo_root}/")
+            and not Path(e["path"]).is_dir()
+        )
+    ]
+    pruned = len(new_entries) - len(kept_entries)
+    new_entries = kept_entries
     current_data["entries"] = new_entries
     skills_json_path.write_text(json.dumps(current_data, indent=2) + "\n", encoding="utf-8")
     print(f"ADDED_ENTRIES={added}")
+    print(f"PRUNED_ENTRIES={pruned}")
     print(f"TOTAL_ENTRIES={len(new_entries)}")
 
 PY

@@ -72,7 +72,8 @@ eval harness — is [`../adapters/README.md`](../adapters/README.md) § pi. Read
 there rather than restating it here.
 
 ```
-just pi-adapter-check        # prereqs: pi, bun deps, embed model, the packages + hooks in § Extension surfaces
+just harness-sync pi         # fix whatever is missing or outdated, and report it
+just pi-adapter-check        # the same checks without changing anything (§ Extension surfaces)
 just pi-adapter-status       # what it resolves for THIS directory: scope, mode, counts, top hits
 just pi-adapter              # trial it, ZERO config changes (pi -e <path>)
 just pi-adapter-register     # persist into ~/.pi/agent/settings.json extensions[]
@@ -155,16 +156,12 @@ takes four extensions:
 | MCP servers | `pi-mcp-adapter` | `pi install npm:pi-mcp-adapter` | § MCP servers, below |
 | Safety hooks | `dist/pi/extensions/plugin-hooks/` | `just install-pi-hooks` | § Safety hooks |
 
-`just pi-adapter-check` reports all four as `SUBAGENTS=`, `MCP_ADAPTER=`,
-`HOOKS=` and `SKILL_SCOPE=` (the global config's plugin filter). `just setup-pi`
-installs all four; when the hooks surface was added later the check was not
-extended with it, which is why a missing `plugin-hooks` used to be invisible
-outside a `ls` of the extensions directory. It reads the `packages` array of `~/.pi/agent/settings.json`
-(or `$PI_CODING_AGENT_DIR/settings.json`), where an npm, git or local-path
-source counts, and the `npm/node_modules/` tree that `pi install` fills. It
-prints the install command for a package found in neither. The adapter is not a package (it is registered through `extensions`),
-so the check covers it through its file and dependencies instead (`EXTENSION=`,
-`NODE_MODULES=`).
+`just pi-adapter-check` reports each of them, and `just harness-sync pi` installs
+or updates what is missing or outdated ([`harness-sync.md`](harness-sync.md)).
+Packages are looked up in the `packages` array of `~/.pi/agent/settings.json` (or
+`$PI_CODING_AGENT_DIR/settings.json`), where an npm, git or local-path source
+counts, and in the `npm/node_modules/` tree that `pi install` fills. The adapter
+is not a package: it is registered through `extensions`.
 
 ### MCP servers (`pi-mcp-adapter`)
 
@@ -213,7 +210,7 @@ mlx_lm.server ──▶ models.json ──▶ pi --model mlx-local/<id>
 ### 1. Wire up skill discovery
 
 ```
-just pi-adapter-check            # verify prereqs first
+just pi-adapter-check            # what is set up, missing or outdated
 just pi-adapter-register         # persistent; or `just pi-adapter` to trial it
 ```
 
@@ -264,9 +261,9 @@ don't understand the `developer` role reasoning-capable models use
 (`supportsDeveloperRole: false` sends the system prompt as a plain system
 message), nor `reasoning_effort` (`supportsReasoningEffort: false`).
 
-`just setup-pi` runs the adapter prereq check, registers the adapter, installs
-the subagents (§ Subagents) and safety hooks (§ Safety hooks), then prints this
-block (with your `pi_model` / `pi_port` interpolated) plus the run command.
+`just setup-pi` registers the adapter, installs the subagents (§ Subagents) and
+safety hooks (§ Safety hooks), prints this block (with your `pi_model` /
+`pi_port` interpolated) plus the run command, and ends with the pi check.
 
 #### Limiting setup to named plugins
 

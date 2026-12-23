@@ -19,6 +19,8 @@
 #      removes only that one; an unknown plugin exits 2 and writes nothing
 #   I. install --plugin installs only the named plugins' safety hooks: none for
 #      a plugin that ships none (macos-plugin), git-plugin's alone for git-plugin
+#   L. configure drops entries for this checkout's plugins that no longer exist
+#   M. install records the plugin scope in its receipt, for `just harness-sync`
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -220,6 +222,28 @@ assert "generate-antigravity-hooks.py exits 2 on an unknown flag" \
   "$([ "$rc_k" -eq 2 ] && echo true || echo false)"
 assert "install-antigravity-hooks takes plugin names like its siblings" \
   "$(grep -q '^install-antigravity-hooks \*plugins:' "$repo_root/justfile" && echo true || echo false)"
+
+echo "=== TEST L: configure drops entries for plugins that no longer exist ==="
+target_l="$fixture/target_l"
+mkdir -p "$target_l"
+printf '{"entries":[{"path":"%s/gone-plugin/skills"},{"path":"/elsewhere/gone/skills"}]}\n' "$repo_root" >"$target_l/skills.json"
+out_l="$(bash "$configure" "$target_l")"
+assert "a dead path inside this checkout is pruned" \
+  "$(grep -qx 'PRUNED_ENTRIES=1' <<<"$out_l" && ! grep -q 'gone-plugin' "$target_l/skills.json" && echo true || echo false)"
+assert "a dead path outside this checkout is the user's and stays" \
+  "$(grep -q '/elsewhere/gone/skills' "$target_l/skills.json" && echo true || echo false)"
+
+echo "=== TEST M: the receipt records the plugin scope ==="
+receipt_scope() { sed -n 's/^plugins=//p' "$1/.claude-plugins-antigravity-receipt"; }
+target_m="$fixture/target_m"
+bash "$install" "$target_m" --plugin macos-plugin >/dev/null
+bash "$install" "$target_m" --plugin git-plugin >/dev/null
+assert "scoped installs accumulate their names (got $(receipt_scope "$target_m"))" \
+  "$([ "$(receipt_scope "$target_m")" = "git-plugin macos-plugin" ] && echo true || echo false)"
+printf 'installed_at=x\nagents=1\n' >"$target_m/.claude-plugins-antigravity-receipt"
+bash "$install" "$target_m" --plugin git-plugin >/dev/null
+assert "a receipt from before scopes were recorded reads as all" \
+  "$([ "$(receipt_scope "$target_m")" = "all" ] && echo true || echo false)"
 
 echo ""
 echo "=== SUMMARY ==="

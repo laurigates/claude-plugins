@@ -18,8 +18,8 @@ Three surfaces, three mechanisms — they are not interchangeable:
 > — and the *flattening* was never free. The export is now offline, dependency-
 > free, and touches neither skills nor npm.
 
-`just setup-opencode` runs install + configure in one shot and prints the
-serve/run next steps. `just setup-opencode git-plugin macos-plugin` limits it to
+`just setup-opencode` runs install + configure in one shot, prints the serve/run
+next steps and ends with the OpenCode check. `just setup-opencode git-plugin macos-plugin` limits it to
 those plugins (§ 6).
 
 ## Pipeline overview
@@ -70,7 +70,8 @@ Prerequisite: `cd adapters && bun install` (the binding resolves
 background-install does not cover a checkout-resident plugin).
 
 ```
-just oc-adapter-check                 # prereqs, registration, listing suppression
+just harness-sync opencode            # fix whatever is missing or outdated, and report it
+just oc-adapter-check                 # the same checks without changing anything
 just oc-adapter-register              # wire into an EXISTING hand-tuned opencode.json
 just oc-adapter-unregister            # reverse it
 just eval-adapter                     # retrieval eval (BM25-only smoke)
