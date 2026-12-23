@@ -1,11 +1,11 @@
 ---
 created: 2026-01-30
-modified: 2026-12-22
-reviewed: 2026-05-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Derive Claude rules from git commit history. Use when extracting implicit decisions from commits or codifying code-style, testing, and API-design rules.
 args: "[--since DATE] [--scope SCOPE]"
 argument-hint: "--since 2024-01-01 for date range, --scope api for specific area"
-allowed-tools: Read, Write, Glob, Grep, Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(find *), Bash(grep *), Bash(sed *), Bash(sort *), Bash(uniq *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), AskUserQuestion, Task
+allowed-tools: Read, Write, Glob, Grep, Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git show *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh *), Bash(find *), Bash(sed *), Bash(sort *), Bash(uniq *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), AskUserQuestion, Task
 model: opus
 name: blueprint-derive-rules
 ---
@@ -31,7 +31,7 @@ Extract project decisions from git commit history and codify them as Claude rule
 - Git repository: !`git rev-parse --git-dir`
 - Blueprint initialized: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name 'manifest.json' -type f`
 - Total commits: !`git rev-list --count HEAD`
-- Conventional commits %: !`git log --format="%s"`
+- Commit subjects sample: !`git log --format="%s" --max-count=20`
 - Existing rules in default location: !`find . -path '*/.claude/rules/*' -maxdepth 3 -name "*.md" -type f`
 - Existing rules in blueprint subdir: !`find . -path '*/.claude/rules/blueprint/*' -maxdepth 4 -name "*.md" -type f`
 
@@ -65,10 +65,15 @@ Use `$RULES_DIR` for all subsequent reads/writes and conflict checks. Hand-writt
 
 ### Step 2: Analyze git history quality
 
-1. Calculate total commits in scope
-2. Calculate conventional commits percentage
-3. Report quality: Higher % = higher confidence in extracted rules
-4. Parse `--since` and `--scope` flags to determine analysis range
+1. Turn the flags into `git log` arguments: `--since DATE` → `--since=DATE`; `--scope SCOPE` → keep subjects with `(SCOPE)` and commits touching a directory of that name
+2. Count the commits in range, and the conventional ones among them:
+
+   ```bash
+   git rev-list --count HEAD
+   git rev-list --count -E --grep='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: ' HEAD
+   ```
+
+3. Report the percentage: a higher one means higher confidence in extracted rules
 
 ### Step 3: Extract decision-bearing commits
 
@@ -85,7 +90,7 @@ Consolidate findings by domain (code-style, testing, api-design, etc.), chronolo
 
 When multiple commits address the same topic:
 
-1. Detect conflicts using pattern matching: `git log --format="%H|%ai|%s" | grep "{topic}"`
+1. Detect conflicts using pattern matching: `git log -i --grep="{topic}" --format="%h %cs %s"` (newest first)
 2. Apply resolution strategy:
    - **Newer overrides older**: Latest decision wins
    - **Higher frequency wins**: If 5 commits say X and 1 says Y, X wins
@@ -100,7 +105,7 @@ For each decision, generate rule file using template from [REFERENCE.md](REFEREN
 1. Extract source commit, date, type
 2. Determine confidence level (High/Medium/Low based on commit frequency and clarity)
 3. Generate actionable rule statement
-4. Include code examples from commit diffs
+4. Include code examples from commit diffs (`git show {sha}`)
 5. Reference any superseded earlier decisions
 6. **REQUIRED: scope every generated rule via `paths:` frontmatter unless the rule genuinely applies everywhere.** Rules without `paths:` load on every session and pollute context for unrelated work. Pick `paths:` from the source signal:
 
@@ -128,21 +133,28 @@ Check for conflicts with existing rules **only under `$RULES_DIR`** (never the p
 2. Apply user choice: Update, merge, or keep separate
 3. Document conflict resolution in rule file
 
-### Step 7: Update task registry
+### Step 7: Register the rules and update the task registry
 
-Update the task registry entry in `docs/blueprint/manifest.json`:
+Register the files written in this run, so `/blueprint:sync` can detect edits to them. `git-history` marks them as not derived from PRDs:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh" --source git-history \
+  code-style.md testing-standards.md
+```
+
+Then update the task registry entry in `docs/blueprint/manifest.json`, replacing the two `0`s with the commits analyzed and the rules derived:
 
 ```bash
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg sha "$(git rev-parse HEAD 2>/dev/null)" \
-  --argjson processed "${COMMITS_ANALYZED:-0}" \
-  --argjson created "${RULES_DERIVED:-0}" \
+  --argjson processed 0 \
+  --argjson created 0 \
   '.task_registry["derive-rules"].last_completed_at = $now |
    .task_registry["derive-rules"].last_result = "success" |
    .task_registry["derive-rules"].context.commits_analyzed_up_to = $sha |
    .task_registry["derive-rules"].stats.items_processed = $processed |
    .task_registry["derive-rules"].stats.items_created = $created' \
-  docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+  docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
 ### Step 8: Update timestamp and report
@@ -160,10 +172,8 @@ jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
 
 | Context | Command |
 |---------|---------|
-| Check git status | `git rev-parse --git-dir 2>/dev/null && echo "YES" \|\| echo "NO"` |
-| Count total commits | `git rev-list --count HEAD 2>/dev/null \|\| echo "0"` |
-| Conventional commits % | `git log --format="%s" \| grep -c "^(feat\|fix\|refactor)" \|\| echo 0` |
-| Extract decision commits | `git log --format="%H\|%s\|%b" \| grep -E "(always\|never\|must\|prefer)"` |
+| Count total commits | `git rev-list --count HEAD` |
+| Extract decision commits | `git log -E -i --grep='\b(always\|never\|must\|prefer\|instead of)\b' --format="%h %cs %s"` |
 | Fast derivation | Use parallel agents (Explore) for multi-domain analysis |
 
 ---

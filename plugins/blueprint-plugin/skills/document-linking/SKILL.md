@@ -1,11 +1,11 @@
 ---
 created: 2026-01-20
-modified: 2026-11-13
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: document-linking
 description: Unified ID system for PRDs, ADRs, PRPs, and GitHub issues with bidirectional links. Use when linking docs, finding orphans, auto-assigning IDs, or validating cross-doc references.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(jq *), Bash(gh issue list *), Bash(gh issue view *), Bash(grep *), Bash(printf *), TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(jq *), Bash(gh issue list *), Bash(gh issue view *), Bash(grep *), Bash(head *), Bash(basename *), Bash(find *), Bash(command -v gh), Bash(echo *), Bash(read *), TodoWrite
 ---
 
 # Document Linking
@@ -26,7 +26,7 @@ Provides a unified ID system connecting PRDs, ADRs, PRPs, work-orders, GitHub is
 | Document Type | Format | Example | Notes |
 |---------------|--------|---------|-------|
 | PRD | `PRD-NNN` | `PRD-001` | 3-digit, zero-padded |
-| ADR | `ADR-NNNN` | `ADR-0003` | 4-digit (matches existing convention) |
+| ADR | `ADR-NNNN` | `ADR-0003` | The filename's digits; 4 by convention, 3 accepted |
 | PRP | `PRP-NNN` | `PRP-007` | 3-digit, zero-padded |
 | Work-Order | `WO-NNN` | `WO-042` | 3-digit, matches work-order number |
 
@@ -108,11 +108,10 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind PRD
 bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind PRP
 bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind TRP
 
-# ADR IDs use existing 4-digit number from filename
+# ADR ids keep the number of the filename: 0003-title.md -> ADR-0003, ADR-003-title.md -> ADR-003
 get_adr_id() {
   local filename="$1"
-  local num=$(basename "$filename" | grep -oE '^[0-9]{4}')
-  printf "ADR-%s" "$num"
+  basename "$filename" | sed -nE 's/^([Aa][Dd][Rr]-)?([0-9]{3,})-.*/ADR-\2/p'
 }
 ```
 
@@ -123,7 +122,7 @@ When reading a document without an ID:
 1. **Check frontmatter** for existing `id` field
 2. **If missing**: Generate next available ID
 3. **Update document** frontmatter with new ID
-4. **Update manifest** ID registry
+4. **Update the manifest** registry: `blueprint-autorun.sh --registry-reconcile` (the PostToolUse hook runs it after the write)
 5. **Continue** with original operation
 
 ```bash
@@ -145,9 +144,7 @@ ensure_document_id() {
       ADR) new_id=$(get_adr_id "$file") ;;
     esac
 
-    # Insert ID into frontmatter (after first ---)
-    # Update manifest registry
-    # Return new ID
+    # Insert the ID into frontmatter (after the first ---), then reconcile the registry
   fi
 
   echo "${existing_id:-$new_id}"
@@ -217,16 +214,21 @@ Implements user authentication as specified in PRD-001.
 1. **Document → GitHub Issue**
    - Add issue number to document's `github-issues` array
    - Add document ID to issue body (comment or edit)
-   - Update manifest registry
 
 2. **Document → Document**
    - Add target ID to source's `relates-to` array
    - Add source ID to target's `relates-to` array (bidirectional)
-   - Update manifest registry
 
 3. **PRP → PRD (implements)**
    - Add PRD ID to PRP's `implements` field
-   - Add PRP ID to PRD's `implemented-by` tracking in manifest
+   - The reverse direction is a query, not a stored field: `get_implementation_chain`
+
+The registry follows from the frontmatter. The PostToolUse hook reconciles it after
+each document write; without the hook, run:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile
+```
 
 ### Link Validation
 
@@ -239,18 +241,18 @@ validate_links() {
 
   # Check each document exists
   jq -r '.id_registry.documents | to_entries[] | "\(.key) \(.value.path)"' "$manifest" | \
-  while read id path; do
-    if [ ! -f "$path" ]; then
-      echo "BROKEN: $id -> $path (file missing)"
+  while read -r id doc_path; do    # not `path`: zsh ties that name to PATH
+    if [ ! -f "$doc_path" ]; then
+      echo "BROKEN: $id -> $doc_path (file missing)"
     fi
   done
 
   # Check GitHub issues exist (if gh available)
   if command -v gh &>/dev/null; then
     jq -r '.id_registry.github_issues | keys[]' "$manifest" | \
-    while read issue; do
-      if ! gh issue view "$issue" &>/dev/null; then
-        echo "BROKEN: GitHub issue #$issue (not found or closed)"
+    while read -r issue; do
+      if ! gh issue view "$issue" --json number &>/dev/null; then
+        echo "BROKEN: GitHub issue #$issue (not found)"
       fi
     done
   fi
@@ -293,7 +295,7 @@ After creating PRP:
 1. Generate `PRP-NNN` ID
 2. Prompt: "Which PRD does this implement?"
 3. Add `implements` field
-4. Update manifest registry with bidirectional link
+4. Update manifest registry
 
 ### /blueprint:work-order
 

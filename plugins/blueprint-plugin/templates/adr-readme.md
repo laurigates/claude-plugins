@@ -20,23 +20,37 @@ An ADR captures the context, options considered, and rationale behind a signific
 Generate a table of all ADRs programmatically:
 
 ```bash
-printf "| ADR | Title | Status | Date |\n|-----|-------|--------|------|\n" && \
-fd '^[0-9]{4}-.*\.md$' docs/adrs -x awk '
-  /^# ADR-/ {gsub(/^# ADR-[0-9]+: /, ""); title=$0}
-  /^## Status/ {p_status=1; next}
-  p_status && NF {status=$0; p_status=0}
-  /^## Date/ {p_date=1; next}
-  p_date && NF {date=$0; p_date=0}
-  /^status:/ && !status {gsub(/^status:[[:space:]]*/, ""); status=$0}
-  /^date:/ && !date {gsub(/^date:[[:space:]]*/, ""); date=$0}
+printf "| ADR | Title | Status | Date | Domain |\n|-----|-------|--------|------|--------|\n"
+find docs/adrs -maxdepth 1 -name '*.md' ! -name README.md -exec awk '
+  # YAML frontmatter: status, domain, and created (older ADRs: date)
+  NR == 1 && /^---/ { fm = 1; next }
+  fm && /^---/      { fm = 0; next }
+  fm && /^status:/  { sub(/^status:[ \t]*/, "");  status = $(0) }
+  fm && /^domain:/  { sub(/^domain:[ \t]*/, "");  domain = $(0) }
+  fm && /^created:/ { sub(/^created:[ \t]*/, ""); created = $(0) }
+  fm && /^date:/    { sub(/^date:[ \t]*/, "");    dated = $(0) }
+  fm { next }
+
+  # Title from the first H1, without its "ADR-NNNN:" prefix
+  /^# / && title == "" { sub(/^# +/, ""); sub(/^ADR-[0-9]+[: ]+/, ""); title = $(0); next }
+
+  # Fallback: the first non-empty line under "## Status" and "## Date"
+  /^## /       { want = ($(0) ~ /^## Status/) ? "s" : ($(0) ~ /^## Date/) ? "d" : ""; next }
+  want && NF   { if (want == "s" && status == "") status = $(0)
+                 if (want == "d" && dated == "") dated = $(0)
+                 want = "" }
+
   END {
-    fname = FILENAME; sub(/.*\//, "", fname); num = substr(fname, 1, 4)
-    if (title == "") title = "(untitled)"
-    if (status == "") status = "-"
-    if (date == "") date = "-"
-    printf "| [%s](%s) | %s | %s | %s |\n", num, FILENAME, title, status, date
+    file = FILENAME; sub(/.*\//, "", file)
+    num = file; sub(/^[Aa][Dd][Rr][-_]?/, "", num)
+    if (num !~ /^[0-9]+[-_]/) exit    # not an ADR
+    sub(/[-_].*/, "", num)
+    if (created == "") created = dated
+    printf "| [%s](%s) | %s | %s | %s | %s |\n", num, FILENAME, \
+      (title == "" ? "(untitled)" : title), (status == "" ? "-" : status), \
+      (created == "" ? "-" : created), (domain == "" ? "-" : domain)
   }
-' {} | sort
+' {} \; | sort
 ```
 
 Or use `/blueprint:adr-list` for formatted output with summary statistics.

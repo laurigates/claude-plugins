@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-12-22
-reviewed: 2026-05-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Derive PRDs, ADRs, PRPs from git history, docs, and codebase. Use when onboarding a project to blueprint, generating a PRD or ADRs retroactively, or extracting features from conventional commits.
 args: "[--quick] [--since DATE]"
 argument-hint: "--quick for fast scan, --since 2024-01-01 for date range"
-allowed-tools: Read, Write, Glob, Grep, Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(find *), Bash(grep *), Bash(sed *), Bash(sort *), Bash(uniq *), Bash(head *), Bash(wc *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), Bash(gh issue create *), AskUserQuestion, Task
+allowed-tools: Read, Write, Glob, Grep, Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(find *), Bash(grep *), Bash(sed *), Bash(sort *), Bash(uniq *), Bash(head *), Bash(wc *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), Bash(gh issue create *), Bash(gh label list *), Bash(git tag -l), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(cp ${CLAUDE_SKILL_DIR}/../../templates/adr-readme.md docs/adrs/README.md), AskUserQuestion, Task, Skill
 model: opus
 name: blueprint-derive-plans
 ---
@@ -30,7 +30,7 @@ Retroactively generate Blueprint documentation (PRDs, ADRs, PRPs) from an existi
 - Git repository: !`git rev-parse --git-dir`
 - Blueprint initialized: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name 'manifest.json' -type f`
 - Total commits: !`git rev-list --count HEAD`
-- First commit: !`git log --reverse --format=%ai --max-count=1`
+- First commit: !`git log --max-parents=0 --format=%ai`
 - Latest commit: !`git log --max-count=1 --format=%ai`
 - Project type: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'pom.xml' \) -type f -print -quit`
 - Documentation files: !`find . -maxdepth 2 \( -name "README.md" -o -name "ARCHITECTURE.md" -o -name "DESIGN.md" \)`
@@ -54,32 +54,32 @@ Execute this retroactive documentation generation workflow:
 
 Check the values in [Context](#context):
 
-1. If git repository = "NO" → Error: "This directory is not a git repository. Run from project root."
-2. If total commits = "0" → Error: "Repository has no commit history"
-3. If Blueprint initialized = "NO" → Ask user: "Blueprint not initialized. Initialize now (Recommended) or minimal import only?"
-   - If "Initialize now" → Use Task tool to invoke `/blueprint:init`, then continue with this step 1
+1. If "Git repository" is empty → Error: "This directory is not a git repository. Run from project root."
+2. If "Total commits" is empty or 0 → Error: "Repository has no commit history"
+3. If "Blueprint initialized" is empty → Ask user: "Blueprint not initialized. Initialize now (Recommended) or minimal import only?"
+   - If "Initialize now" → Run `/blueprint:init` with the Skill tool, then continue with this step 1
    - If "Minimal import only" → Create minimal directory structure: `mkdir -p docs/prds docs/adrs docs/prps`
 
 ### Step 2: Determine analysis scope
 
 Parse `$ARGUMENTS` for `--quick` or `--since`:
 
-1. If `--quick` flag present → scope = last 50 commits
-2. If `--since DATE` present → scope = commits from DATE to now
+1. If `--quick` flag present → scope = last 50 commits (`-n 50`)
+2. If `--since DATE` present → scope = commits from DATE to now (`--since=DATE`)
 3. Otherwise → Present options to user:
    - Quick scan (last 50 commits)
    - Standard analysis (last 200 commits)
    - Full history analysis (all commits)
    - Custom date range
 
-Use selected scope for all subsequent git analysis.
+Use the selected scope for all subsequent git analysis: `{scope}` in a command stands for its `git log` arguments (`-n 50`, `-n 200`, `--since=DATE`), and is left out for the full history.
 
 ### Step 3: Analyze git history quality
 
 For commits in scope, calculate:
 
 1. Count total commits: `git log --oneline {scope} | wc -l`
-2. Count conventional commits: `git log --format="%s" {scope} | grep -cE "^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)\(?.*\)?:" || echo 0`
+2. Count conventional commits: `git log --format="%s" {scope} | grep -cE "^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?:"` (prints `0` when none match)
 3. Calculate percentage and assign quality score (see [REFERENCE.md](REFERENCE.md#git-quality-scoring))
 
 Report: "Git history quality: {score}/10 ({percentage}% conventional commits)"
@@ -129,6 +129,12 @@ Create directory structure: `mkdir -p docs/prds docs/adrs docs/prps`
 
 For each document type, use templates and patterns from [REFERENCE.md](REFERENCE.md):
 
+Every document starts with YAML frontmatter on line 1, as its template shows: a
+file without it fails the schema check. Take PRD and PRP ids from
+`bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind PRD` (or
+`PRP`), one call per document, after the previous one is written. An ADR takes
+the next free `NNNN` in `docs/adrs/`.
+
 1. **Generate PRD** as `docs/prds/project-overview.md`
    - Use sections and structure from REFERENCE.md
    - Include extracted features with priorities and sources
@@ -136,18 +142,19 @@ For each document type, use templates and patterns from [REFERENCE.md](REFERENCE
 
 2. **Generate ADRs** as `docs/adrs/{NNNN}-{title}.md` (one per decision)
    - Start from the five-section template
-     `${CLAUDE_SKILL_DIR}/../../templates/adr-template.md` (Context, Decision,
+     [templates/adr-template.md](../../templates/adr-template.md) (Context, Decision,
      Consequences, Options Considered, Related ADRs), filled as described in
      REFERENCE.md § ADR Template
    - Include git evidence (commit SHA, date, files changed)
    - Mark with confidence score
-   - **Conflict & supersede check**: after writing the ADRs, run
-     `/blueprint:adr-relationships` to detect same-domain conflicts and
+   - **Conflict & supersede check**: after writing the ADRs, load the
+     `adr-relationships` skill (not a slash command) to detect same-domain conflicts and
      `/blueprint:adr-validate` to enforce bidirectional supersede consistency.
      Do not re-implement conflict scoring here — those skills own it.
 
 3. **Create ADR index** at `docs/adrs/README.md`
-   - Table of all ADRs with status and dates
+   - `cp "${CLAUDE_SKILL_DIR}/../../templates/adr-readme.md" docs/adrs/README.md`
+     when there is none; the index table comes from `/blueprint:adr-validate` Step 2c, which adds it between markers
    - Point new ADRs at blueprint-plugin's `templates/adr-template.md`
      (the five-section template), not MADR
 
@@ -156,9 +163,9 @@ For each document type, use templates and patterns from [REFERENCE.md](REFERENCE
    - Include source reference and confidence score
    - Suggest implementation based on codebase patterns
 
-### Step 8: Update manifest and report results
+### Step 8: Update manifest
 
-1. Update `docs/blueprint/manifest.json` as in [REFERENCE.md](REFERENCE.md#manifest-update-format): `updated_at` and the `structure` flags only. Counts go to the task registry in Step 9
+Update `docs/blueprint/manifest.json` as in [REFERENCE.md](REFERENCE.md#manifest-update-format): `updated_at` and the `structure` flags only. Counts go to the task registry in Step 9. Skip Steps 8 and 9's manifest writes for a minimal import, which has no manifest.
 
 ### Step 8.5: Offer GitHub issues for generated docs (optional)
 
@@ -169,13 +176,13 @@ the `gh issue create` command. When the user accepts:
 
 1. Create the issue with title `[{PRD-NNN}] {Project Name}`.
 2. Add the issue number to the doc's `github-issues` frontmatter.
-3. Record it in the manifest `id_registry` (`documents[ID].github_issues` and the `github_issues` map).
+3. Register it: `bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile` derives the manifest `id_registry` from frontmatter, so never edit it by hand.
 
 Skip silently when no `gh` remote is configured or the user declines.
 
-### Step 9: Update task registry
+### Step 9: Update task registry and report
 
-Run the `jq` update in [REFERENCE.md](REFERENCE.md#task-registry-update) on `docs/blueprint/manifest.json`.
+1. Run the `jq` update in [REFERENCE.md](REFERENCE.md#task-registry-update) on `docs/blueprint/manifest.json`.
 
 2. Create summary report: [REFERENCE.md](REFERENCE.md#summary-report-format).
 
@@ -185,10 +192,10 @@ Run the `jq` update in [REFERENCE.md](REFERENCE.md#task-registry-update) on `doc
 
 | Context | Command |
 |---------|---------|
-| Check git status | `git rev-parse --git-dir 2>/dev/null && echo "YES" \|\| echo "NO"` |
-| Count commits | `git rev-list --count HEAD 2>/dev/null \|\| echo "0"` |
-| Conventional commits count | `git log --format="%s" \| grep -cE "^(feat\|fix\|docs)" \|\| echo 0` |
-| Extract scopes | `git log --format="%s" \| grep -oE '\([^)]+\)' \| sort \| uniq -c` |
+| Check git status | `git rev-parse --git-dir` |
+| Count commits | `git rev-list --count HEAD ` |
+| Conventional commits count | `git log --format="%s" \| grep -cE "^(feat\|fix\|docs)(\([^)]*\))?!?:"` |
+| Extract scopes | `git log --format="%s" \| sed -nE 's/^[a-z]+\(([^)]+)\)!?:.*/\1/p' \| sort \| uniq -c` |
 | Fast analysis | Use `--quick` flag for last 50 commits only |
 
 ---

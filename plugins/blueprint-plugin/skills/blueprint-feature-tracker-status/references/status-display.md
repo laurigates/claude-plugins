@@ -1,6 +1,6 @@
-# blueprint-feature-tracker-status — Status Display (Step 4)
+# blueprint-feature-tracker-status — Status Display (Step 4a)
 
-The display Step 4 renders, a filled-in example, and the quick commands shown
+The display Step 4a renders, a filled-in example, and the quick commands shown
 at the end of it.
 
 ## Template
@@ -43,7 +43,7 @@ Blocked Features:
 - {FR code}: {name}
   Reason: {implementation.notes or "No reason documented"}
 
-{If not_started features exist and count <= 10:}
+{If not_started features exist:}
 Ready to Start:
 ===============
 {List first 10 not_started features by phase order}
@@ -135,6 +135,6 @@ Note: 14 features ready to start. Run `/blueprint:feature-tracker-sync` before b
 ```
 Quick commands for feature tracker:
 - jq '.statistics' docs/blueprint/feature-tracker.json
-- jq '.. | objects | select(.status == "not_started") | .name' docs/blueprint/feature-tracker.json
+- jq -r '.features | .. | objects | select(.status? == "not_started") | (.name // .title)' docs/blueprint/feature-tracker.json
 - jq '.prds | to_entries | .[] | "\(.key): \(.value.status)"' docs/blueprint/feature-tracker.json
 ```

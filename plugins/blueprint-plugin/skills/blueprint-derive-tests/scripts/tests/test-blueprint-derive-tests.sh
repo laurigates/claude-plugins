@@ -96,4 +96,57 @@ grep -q "^STATUS=OK$" <<<"$out2" \
 rm -rf "$proj2"
 pass "fully-tested repo yields no gaps, STATUS=OK, exit 0"
 
+# Names that merely contain "test"/"spec" are not test files; real test paths are.
+proj3="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+trap 'rm -rf "$proj" "$home" "$proj3"' EXIT
+git -C "$proj3" init -q
+git -C "$proj3" config user.email "test@example.com"
+git -C "$proj3" config user.name "Test"
+git -C "$proj3" config commit.gpgsign false
+plant() { # plant <date> <subject> <path>...
+  local when="$1" subject="$2"; shift 2
+  local path_arg
+  for path_arg in "$@"; do
+    mkdir -p "$proj3/$(dirname "$path_arg")"
+    echo "$subject" >> "$proj3/$path_arg"
+    git -C "$proj3" add "$path_arg"
+  done
+  GIT_AUTHOR_DATE="$when" GIT_COMMITTER_DATE="$when" git -C "$proj3" commit -q -m "$subject"
+}
+plant 2020-01-01T00:00:00Z "fix(api): old untested" api/server.py
+plant 2024-06-01T00:00:00Z "fix(ui): latest" src/latest.js
+plant 2024-06-02T00:00:00Z "fix: inspector" src/inspector.ts
+plant 2024-06-03T00:00:00Z "fix: go" pkg/a.go pkg/a_test.go
+plant 2024-06-04T00:00:00Z "fix: py" src/b.py tests/unit/check_b.py
+plant 2024-06-05T00:00:00Z "fix: java" src/C.java src/CTest.java
+plant 2024-06-06T00:00:00Z "feat: touch api" api/client.py
+run3() { bash "$analyze_script" --home-dir "$home" --project-dir "$proj3" "$@"; }
+
+out3="$(run3)"
+grep -q "^GAPS_CRITICAL=3$" <<<"$out3" || fail "latest.js / inspector.ts counted as tests: $out3"
+grep -q "^COVERED_COMMITS=3$" <<<"$out3" || fail "expected _test.go, tests/ and CTest.java covered: $out3"
+pass "test paths are matched by convention, not by substring"
+
+out3="$(run3 --since 2024-01-01)"
+grep -q "^COMMITS_SCANNED=6$" <<<"$out3" || fail "--since not applied: $out3"
+grep -q "^GAPS_CRITICAL=2$" <<<"$out3" || fail "--since not applied to gaps: $out3"
+grep -q "^DATE_RANGE=2024-06-01 to 2024-06-06$" <<<"$out3" || fail "wrong DATE_RANGE: $out3"
+pass "--since narrows the scan"
+
+out3="$(run3 --scope api)"
+grep -q "^FIX_COMMITS=1$" <<<"$out3" || fail "--scope missed the fix(api) commit: $out3"
+grep -q "^FEAT_COMMITS=1$" <<<"$out3" || fail "--scope missed the commit touching api/: $out3"
+pass "--scope matches the conventional scope and the directory"
+
+run3 --bogus >/dev/null 2>&1
+[ $? -eq 2 ] || fail "an unknown argument must exit 2"
+pass "unknown arguments are rejected"
+
+for flag in --home-dir --project-dir --limit --since --scope; do
+  timeout 10 bash "$analyze_script" "$flag" >/dev/null 2>&1
+  rc=$?
+  [ "$rc" -eq 2 ] || fail "$flag without a value must exit 2, got $rc (124 is an endless loop)"
+done
+pass "a flag without a value exits 2 instead of looping"
+
 echo "ALL TESTS PASSED"

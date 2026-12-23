@@ -28,7 +28,6 @@ The section is **replaced wholesale** on every reconcile run. Match start with `
 ## Known Drift
 
 > Tracked by audit: `docs/blueprint/audits/<YYYY-MM-DD>-story-audit.md`
-> Last reconciled: <YYYY-MM-DD>
 
 | Status | Requirement | Evidence | Action |
 |--------|-------------|----------|--------|
@@ -75,7 +74,7 @@ If a re-run produces changes, that is a bug — file it.
 | User re-runs reconcile with same audit | Inline markers already present → skip. Known Drift section already correct → no-op replace. Result: zero file mutations. |
 | User re-runs with a newer audit | Markers may flip (e.g. `❌ → ✅` because the gap was closed). The skill **removes** stale `❌`/`⚠️` markers when the new audit reports `✅` for the same FR. |
 | User edited the Known Drift table by hand | The wholesale replacement overwrites the user edits. Surface this in Step 5's diff so the user sees what they'd lose. |
-| Two audits exist for the same day (`-2` suffix) | `--audit` defaults pick the lexicographic last (`-2` > base name). Pass `--audit` explicitly to disambiguate. |
+| Two audits exist for the same day (`-2` suffix) | The default is the highest suffix of the newest date, because `-2` is the later run. Pass `--audit` to use another. |
 | Audit references a PRD that no longer exists | Skip the row, report it in the summary as "PRD missing — drift not reconciled". |
 | Audit row's `prd_ref` is null but capability matches an existing FR | Use substring matching to locate the FR; if ambiguous (multiple matches), prompt the user to pick one. |
 
@@ -91,7 +90,7 @@ If `<FR>` appears as `✅` in the new audit but the line still carries `⚠️`/
 
 ## What Counts as "PRD Drift" vs "Source Bug"
 
-The audit may surface entries that look like drift but are really code bugs (e.g. tesseract is imported but the OCR call is commented out). Reconcile treats both as `❌ missing` from the PRD's perspective — the line stays in the PRD as a roadmap entry. The bug filing happens through `gh issue create`, not through this skill.
+The audit may surface entries that look like drift but are really code bugs (e.g. tesseract is imported but the OCR call is commented out). Reconcile treats both as `❌ missing` from the PRD's perspective — the line stays in the PRD as a roadmap entry. Filing the bug is a separate step, outside this skill.
 
 If the user wants to track the bug separately, the audit's "Bugs surfaced by audit" section is the place. Reconcile does not duplicate that into the PRD.
 
@@ -104,7 +103,7 @@ docs(prd-001): reconcile PRD with story-audit 2026-04-25
 
 Refs docs/blueprint/audits/2026-04-25-story-audit.md
 
-- Marked 8 drift entries (✅ 4 ⚠️ 2 ❌ 2)
+- Marked 4 drift entries (⚠️ 2 ❌ 2)
 - Promoted 1 candidate story (FR-3.7)
 - Touched: docs/prds/PRD-001.md
 ```

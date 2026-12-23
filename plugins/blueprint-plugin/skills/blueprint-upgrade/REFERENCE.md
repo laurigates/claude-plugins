@@ -1,114 +1,64 @@
 # Blueprint Upgrade — Reference
 
-Reference templates for `/blueprint:upgrade`: the v3.0.0 manifest schema produced by step 9, the standard upgrade report template emitted by step 10, the post-migration assertion, and the rollback procedure.
-
-## v3.0.0 Manifest Schema
-
-```json
-{
-  "format_version": "3.0.0",
-  "created_at": "[preserved]",
-  "updated_at": "[now]",
-  "created_by": {
-    "blueprint_plugin": "[plugin version, read from plugin.json]"
-  },
-  "project": {
-    "name": "[preserved]",
-    "type": "[preserved]",
-    "detected_stack": []
-  },
-  "structure": {
-    "has_prds": true,
-    "has_adrs": "[detected]",
-    "has_prps": "[detected]",
-    "has_work_orders": true,
-    "has_modular_rules": "[preserved]",
-    "has_document_detection": "[based on user choice]",
-    "claude_md_mode": "[preserved]"
-  },
-  "generated": {
-    "rules": {
-      "[rule-name]": {
-        "source": "docs/prds/...",
-        "source_hash": "sha256:...",
-        "generated_at": "[now]",
-        "plugin_version": "3.0.0",
-        "content_hash": "sha256:...",
-        "status": "current"
-      }
-    },
-    "commands": {}
-  },
-  "task_registry": {
-    "// note": "Added by v3.1 → v3.2 migration step above"
-  },
-  "custom_overrides": {
-    "rules": ["[any promoted rules]"],
-    "commands": []
-  },
-  "upgrade_history": [
-    {
-      "from": "{previous}",
-      "to": "3.0.0",
-      "date": "[now]",
-      "changes": ["Moved state to docs/blueprint/", "Converted skills to rules", "..."]
-    }
-  ]
-}
-```
+Reference templates for `/blueprint:upgrade`: the standard upgrade report template emitted by step 10, the post-migration assertion, and the rollback procedure.
 
 ## Step 10 Report Template
+
+Include a section only when its migration ran:
 
 ```
 Blueprint upgraded successfully!
 
-v{previous} → v3.0.0
+v{previous} → v{format_version now in the manifest}
 
-State files moved to docs/blueprint/:
-- .manifest.json
-- feature-tracker.json
-- work-orders/ directory
-- ai_docs/ directory
+Migrations run: {list, e.g. 3.3 → 3.4, 3.4 → 3.5}
 
-Generated rules (.claude/rules/):
-- {n} rules (converted from skills)
+{v1.x → v2.0:}
+Documents moved to docs/: {n} PRDs, {n} ADRs, {n} PRPs
 
-Custom layer (.claude/skills/):
-- {n} promoted rules (preserved modifications)
-- {n} promoted skills
+{v2.x → v3.0:}
+State files moved to docs/blueprint/: {list}
+Generated rules (.claude/rules/): {n} converted from skills, {n} with kept modifications
+Removed: .claude/blueprints/
 
-[Document detection: enabled (if selected)]
+{v3.1 → v3.2:}
+Task registry: {n} tasks, scheduling: {user choice}
 
-Task registry:
-- {n} tasks registered with scheduling metadata
-- Auto-run mode: {user choice from migration step}
-- Run /blueprint:status to see task health dashboard
+{v3.2 → v3.3:}
+Workspace role: {root|child|standalone}
 
-New v3.0 architecture:
-- Blueprint state: docs/blueprint/ (version-controlled with project)
-- Generated rules: .claude/rules/ (project-specific context)
-- Custom layer: Your overrides, never auto-modified
-- Removed: .claude/blueprints/generated/ (no longer needed)
+{v3.3 → v3.4:}
+Autonomy level: {0|1}
+
+{v3.4 → v3.5:}
+id_registry reconciled: {n} updated, {n} pruned
+
+{Step 3d applied:}
+Re-keyed or re-hashed rules: {MIGRATED}   Retired keys removed: {RETIRED_REMOVED}
+{ISSUES: lines left for the user}
+
+Manifest schema: {STATUS from the check}{, remaining AT= pointers}
 ```
 
 ## Post-Migration Assertion
 
-After any version bump, verify `format_version` actually changed to the target. This catches silent failures where `jq` operated on the wrong path and exited 0 with empty output:
+After any version bump, verify `format_version` actually changed to the target (`3.5.0` at the end of the upgrade). This catches silent failures where `jq` operated on the wrong path and exited 0 with empty output:
 
 ```bash
 actual=$(jq -r '.format_version' "$MANIFEST")
 if [[ "$actual" != "$target" ]]; then
   echo "ERROR: Migration failed — format_version is '$actual', expected '$target'"
   echo "Check that $MANIFEST was written correctly and rerun the migration step."
-  exit 1
+else
+  echo "Migration verified: format_version = $actual in $MANIFEST"
 fi
-echo "Migration verified: format_version = $actual in $MANIFEST"
 ```
 
 ## Rollback
 
 If upgrade fails:
 - Check git status for changes made
-- Use `git checkout -- .claude/` and `git checkout -- docs/blueprint/` to restore original structure
+- With git, restore the tracked files under `.claude/` and `docs/blueprint/` from `HEAD`, in the index and the working tree both (restoring from the index alone brings back a staged migration). This also discards every other uncommitted edit there, so ask the user first
+- Files the migration created are untracked: remove only those
 - Manually move content back if needed
 - Report specific failure point for debugging

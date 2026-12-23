@@ -6,7 +6,7 @@ The report layout for the "Validate rules" action: rules checked, valid count, w
 ✅ Rule Validation
 
 Checked: 4 rules
-Valid: 4
+Valid: 3
 Warnings: 1
   - frontend/react.md: paths pattern may be too broad
 

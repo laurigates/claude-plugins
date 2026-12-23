@@ -1,11 +1,11 @@
 ---
 created: 2026-02-22
-modified: 2026-11-13
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Derive test regression plans from git history by finding commits lacking tests. Use when finding untested bug fixes, coverage gaps, or generating a test backlog.
 args: "[--since DATE] [--quick] [--scope AREA]"
 argument-hint: "--since 2024-06-01 for date range, --quick for last 50, --scope auth for specific area"
-allowed-tools: Read, Write, Glob, Grep, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-derive-tests.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git diff-tree *), Bash(find *), Bash(grep *), Bash(sed *), Bash(basename *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), AskUserQuestion, Task
+allowed-tools: Read, Write, Glob, Grep, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-derive-tests.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git show *), Bash(find *), Bash(grep *), Bash(sed *), Bash(basename *), Bash(head *), Bash(read *), Bash(echo *), Bash(tr *), Bash(mkdir *), Bash(jq *), Bash(date *), Bash(mv *), AskUserQuestion, Skill
 model: opus
 name: blueprint-derive-tests
 ---
@@ -57,19 +57,19 @@ Check the values in [Context](#context):
 1. If git repository is empty → Error: "This directory is not a git repository. Run from project root."
 2. If total commits = "0" → Error: "Repository has no commit history."
 3. If Blueprint initialized is empty → Ask user: "Blueprint not initialized. Initialize now (Recommended) or continue without manifest tracking?"
-   - If "Initialize now" → Use Task tool to invoke `/blueprint:init`, then continue
-   - If "Continue without" → Skip manifest updates in Step 7
+   - If "Initialize now" → Use the Skill tool to run `/blueprint:init`, then continue
+   - If "Continue without" → Skip manifest updates in Step 6
 
 ### Step 2: Determine analysis scope
 
 Parse `$ARGUMENTS` for `--quick`, `--since`, and `--scope`:
 
-1. If `--quick` → scope = last 50 commits
-2. If `--since DATE` → scope = commits from DATE to now
-3. If `--scope AREA` → filter commits to those with scope matching AREA or touching files in AREA directory
-4. Otherwise → scope = last 200 commits
-
-Store scope parameters for git log commands in subsequent steps.
+| Argument | Helper flag (Step 4) | Commits analyzed |
+|---|---|---|
+| `--quick` | `--limit 50` | Last 50 |
+| `--since DATE` | `--since DATE` | From DATE to now, no cap |
+| `--scope AREA` | `--scope AREA` | Of those, the ones whose conventional scope is AREA or that touch a file under a directory named AREA |
+| none | none | Last 200 |
 
 ### Step 3: Detect test infrastructure
 
@@ -82,38 +82,34 @@ Scan for test framework and conventions:
    - `*_test.rs`, `tests/` directory (Rust)
    - `*_test.go` (Go)
 3. Map source directories to test directories (e.g., `src/` → `tests/`, `src/` → `src/__tests__/`)
-4. Record framework, naming pattern, and directory mapping for Step 5
+4. Record framework, naming pattern, and directory mapping for the TRP (Step 5)
 
 If no test framework detected → Warn user, continue with file-based detection only.
 
 ### Step 4: Classify commits and detect coverage gaps
 
-Run the helper. It owns the deterministic core: classifying `fix:`/`feat:`
-commits from `git log`, detecting whether each commit carried an inline
-test-file change (`git show --name-only`), and assigning a severity via the
-fixed matrix (`fix:` + no inline test → CRITICAL; `feat:` + no inline test →
-MEDIUM; any commit shipping a test → COVERED). Pass `--limit` to cap the scan
-(default 200; pass `--limit 50` for `--quick`):
+Run the helper with the flags from Step 2. It owns the deterministic core:
+classifying `fix:`/`feat:` commits, detecting whether each commit changed a test
+file, and assigning a severity via the fixed matrix (`fix:` + no test file →
+CRITICAL; `feat:` + no test file → MEDIUM; any commit shipping a test → COVERED).
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/blueprint-derive-tests.sh" --home-dir "$HOME"
+bash "${CLAUDE_SKILL_DIR}/scripts/blueprint-derive-tests.sh"
 ```
 
 Parse `STATUS=` and `ISSUES:` from the output. `FIX_COMMITS`/`FEAT_COMMITS` are
 the classification counts; `GAPS_CRITICAL`/`GAPS_MEDIUM`/`GAPS_TOTAL` are the
 coverage gaps; each `coverage_gap` issue carries `SHA=`, `TYPE=`, `SEVERITY=`,
-and `SUBJECT=` for the TRP table. `STATUS=ERROR` means at least one CRITICAL
-(untested fix) gap.
+and `SUBJECT=` for the TRP table. `COMMITS_SCANNED`/`DATE_RANGE` fill the TRP
+header. `STATUS=ERROR` (exit 1) means at least one CRITICAL (untested fix) gap.
 
 The script's inline-test detection and base severity (CRITICAL/MEDIUM) are the
 deterministic floor. When you need the finer High/Low tiers, nearby-test-commit
 softening, or the per-language source-to-test mapping, apply the modifiers from
 [REFERENCE.md](REFERENCE.md#severity-classification) and the mapping rules in
-[REFERENCE.md](REFERENCE.md#test-to-source-mapping). For `--since`/`--scope`
-filtering, narrow the git scope with the commands in
-[REFERENCE.md](REFERENCE.md#scope-filtered-analysis) before reading the gap set.
+[REFERENCE.md](REFERENCE.md#test-to-source-mapping).
 
-### Step 6: Generate TRP document
+### Step 5: Generate TRP document
 
 TRPs live at the **top level** under `docs/trps/` — not `docs/blueprint/trps/`. This matches the sibling derive-* skills' top-level layout. Never write TRPs under `docs/blueprint/`; that path is reserved for blueprint machinery.
 
@@ -132,23 +128,17 @@ Include in the document:
 - Recommended test creation order (Critical first, then High, etc.)
 - Suggested test type per gap (see [REFERENCE.md](REFERENCE.md#suggested-test-types))
 
-### Step 7: Update manifest
+### Step 6: Update manifest
 
 If Blueprint is initialized:
 
-1. Update `id_registry.last_trp` with the new TRP number
-2. Register the document in `id_registry.documents`:
-   ```json
-   {
-     "TRP-NNN": {
-       "path": "docs/trps/{slug}.md",
-       "title": "{TRP title}",
-       "status": "Active",
-       "created": "{date}"
-     }
-   }
+1. The PostToolUse hook registers the new TRP in `id_registry` when the file is
+   written. To register it without the hook, run the same engine (`id_registry`
+   is derived from frontmatter, so never edit it by hand):
+   ```bash
+   bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile
    ```
-3. Update task registry:
+2. Update task registry:
    ```bash
    jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
      --arg sha "$(git rev-parse HEAD 2>/dev/null)" \
@@ -159,10 +149,10 @@ If Blueprint is initialized:
       .task_registry["derive-tests"].stats.items_processed = $analyzed |
       .task_registry["derive-tests"].stats.items_created = $gaps |
       .task_registry["derive-tests"].context.commits_analyzed_up_to = $sha' \
-     docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+     docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
    ```
 
-### Step 8: Report results and suggest next actions
+### Step 7: Report results and suggest next actions
 
 Print summary:
 
@@ -200,8 +190,7 @@ Prompt user for next action:
 | Context | Command |
 |---------|---------|
 | Fix commits only | `git log --format="%H %s" \| grep -E "^[a-f0-9]+ fix"` |
-| Check test in commit | `git diff-tree --no-commit-id --name-only -r {SHA} \| grep -E "test\|spec"` |
-| Files changed | `git diff-tree --no-commit-id --name-only -r {SHA}` |
+| Files changed | `git show --name-only --format= {SHA}` |
 | Fast scan | Use `--quick` for last 50 commits |
 | Scope filter | Use `--scope auth` to limit to specific area |
 

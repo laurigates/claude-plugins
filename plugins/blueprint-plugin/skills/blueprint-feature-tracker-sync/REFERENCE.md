@@ -12,7 +12,8 @@ When starting work on a feature:
 
 ```bash
 jq '.tasks.in_progress += [{"id": "FR2.3", "description": "Implement OAuth integration", "source": "PRP-002", "added": "2026-02-04"}]' \
-  docs/blueprint/feature-tracker.json > tmp.json && mv tmp.json docs/blueprint/feature-tracker.json
+  docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
+  mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 
 ### Completing a task
@@ -20,11 +21,13 @@ jq '.tasks.in_progress += [{"id": "FR2.3", "description": "Implement OAuth integ
 When finishing work:
 
 ```bash
-# Move from in_progress to completed (keep last 10)
+# Move from in_progress to completed (keep last 10; keep more while an unfinished
+# feature still lists an older id in implementing_wos)
 jq '
   .tasks.completed = ([.tasks.in_progress[] | select(.id == "FR2.3") | . + {"completed": "2026-02-04"}] + .tasks.completed)[:10] |
   .tasks.in_progress = [.tasks.in_progress[] | select(.id != "FR2.3")]
-' docs/blueprint/feature-tracker.json > tmp.json && mv tmp.json docs/blueprint/feature-tracker.json
+' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
+  mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 
 ### Adding pending tasks
@@ -33,88 +36,57 @@ When planning future work:
 
 ```bash
 jq '.tasks.pending += [{"id": "FR4.1", "description": "Webhook support", "source": "PRD-001", "added": "2026-02-04"}]' \
-  docs/blueprint/feature-tracker.json > tmp.json && mv tmp.json docs/blueprint/feature-tracker.json
+  docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
+  mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 
 ## Evidence Backfill jq Recipe
 
-After Step 0 scans the working tree and git history, merge results into the tracker. For each feature `$FR_ID` with scanned `$NEW_COMMITS` (newline-separated SHAs in `/tmp/scan-commits.txt`), `$NEW_TESTS` (newline-separated paths in `/tmp/scan-tests.txt`), and an `$INFERRED_STATUS` of `complete` / `partial` / `null`:
+`blueprint-feature-tracker-sync.sh` (Step 0) already merges commits and infers the
+status. It does not look for tests, so add a test path by hand. This works for both
+shapes of `features` and stops when the id does not exist:
 
 ```bash
-jq --arg id "$FR_ID" \
-   --rawfile commits /tmp/scan-commits.txt \
-   --rawfile tests /tmp/scan-tests.txt \
-   --arg status "$INFERRED_STATUS" \
-   --arg today "$(date -u +%Y-%m-%d)" '
-  (.features // []) |= map(
-    if .id == $id then
-      . as $fr
-      | .implementation.commits = (
-          ((.implementation.commits // []) +
-           ($commits | split("\n") | map(select(length > 0))))
-          | unique
-        )
-      | .implementation.tests = (
-          ((.implementation.tests // []) +
-           ($tests | split("\n") | map(select(length > 0))))
-          | unique
-        )
-      | if ($fr.status // "not_started") == "not_started" and $status != "null"
-        then .status = $status
-             | (if $status == "complete" then .completed_at = $today else . end)
-        else .
-        end
-    else .
-    end
-  )
-' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp
+jq --arg id "FR2.3" --arg test "tests/test_login.py" '
+  ([paths(type == "object") as $p
+    | select($p[0] == "features" and ($p[-1] == $id or getpath($p).id? == $id)) | $p] | first) as $p
+  | if $p == null then error("no feature \($id)") else . end
+  | setpath($p + ["implementation", "tests"];
+      (getpath($p + ["implementation", "tests"]) // []) + [$test] | unique)
+' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
 mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 
-Run sequentially per feature so concurrent writes don't collide. The recipe preserves any existing commit/test entries (deduped via `unique`) and only flips `status` upward from `not_started` — already-`complete`/`in_progress`/`partial` features are left alone.
-
 ## Task Registry Update jq Recipe
 
-Full Sync Step 10 updates the task registry entry in `docs/blueprint/manifest.json`:
+Full Sync Step 10 updates the task registry entry in `docs/blueprint/manifest.json`. Replace the `0` with `FEATURES_TOTAL=` from the Step 0 output:
 
 ```bash
+todo_hash=$(sha256sum TODO.md 2>/dev/null || shasum -a 256 TODO.md 2>/dev/null)
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --arg todo_hash "$(sha256sum TODO.md 2>/dev/null | cut -d' ' -f1)" \
-  --argjson processed "${FEATURES_SYNCED:-0}" \
+  --arg todo_hash "${todo_hash%% *}" \
+  --argjson processed 0 \
   '.task_registry["feature-tracker-sync"].last_completed_at = $now |
    .task_registry["feature-tracker-sync"].last_result = "success" |
    .task_registry["feature-tracker-sync"].context.last_todo_hash = $todo_hash |
    .task_registry["feature-tracker-sync"].stats.items_processed = $processed' \
-  docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+  docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
 ## FR Status Flip jq Recipe (`--drain-wave` Step 4)
 
-For each feature whose `implementing_wos` array overlaps the drained wave, recompute its `status`:
+A feature becomes `complete` when every work-order in its `implementing_wos` is in
+`tasks.completed`. `walk` reaches nested features and keeps the shape of `features`:
 
 ```bash
-jq --arg today "$today" '
-  (.features // [])
-  |= map(
-    if (.implementing_wos // []) | length > 0 then
-      . as $fr
-      | (.implementing_wos
-         | map(. as $woid
-               | (($fr | .. | objects | select(has("id")) | select(.id == $woid))
-                  // null)
-               | . != null)) as $resolved
-      | (((.implementing_wos | length) > 0)
-         and ([.implementing_wos[] as $wo
-                | any(($fr.parent_tracker.tasks.completed // [])[]; .id == $wo)]
-              | all)) as $all_done
-      | if $all_done and (.status // "") != "complete"
-        then . + {"status": "complete", "completed_at": $today}
-        else .
-        end
-    else .
-    end
-  )
-' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp
+jq --arg today "$(date -u +%Y-%m-%d)" '
+  [.tasks.completed[]?.id] as $done
+  | .features |= walk(
+      if type == "object" and .status != "complete"
+         and ((.implementing_wos // []) | length > 0 and (. - $done == []))
+      then .status = "complete" | .completed_at = $today
+      else . end)
+' docs/blueprint/feature-tracker.json > docs/blueprint/feature-tracker.json.tmp && \
 mv docs/blueprint/feature-tracker.json.tmp docs/blueprint/feature-tracker.json
 ```
 

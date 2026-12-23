@@ -1,7 +1,7 @@
 ---
 created: 2025-12-17
-modified: 2026-12-22
-reviewed: 2026-07-27
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Show blueprint version, config, PRD/ADR/PRP counts, and feature tracker progress. Use when auditing traceability, orphan docs, or stale generated content.
 args: "[--report-only]"
 argument-hint: "--report-only to display status without interactive prompts"
@@ -60,7 +60,7 @@ Execute this status workflow. Step numbers are stable: the reference files cite 
 - Check for `.claude/rules/` directory
 - Check for `CLAUDE.md` file
 - Check for `docs/blueprint/feature-tracker.json`
-- If feature tracker exists, read statistics and last_updated
+- If feature tracker exists, read `statistics` and `last_updated`
 - Read `task_registry` from manifest (if present)
 - For each task, calculate schedule status:
   - `ok`: Not yet due based on schedule
@@ -132,9 +132,8 @@ minted. Run both; neither subsumes the other.
   issue as a warning (not as missing rules) and recommend `/blueprint:sync`
   or `/blueprint:upgrade`, which apply the fix.
 - For each generated rule in manifest:
-  - Hash current file content
-  - Compare with stored `content_hash`
-  - Status: `current` (unchanged), `modified` (user edited), `stale` (source PRDs changed)
+  - Hash current file content and compare with stored `content_hash`
+  - Status: `current` (unchanged), `modified` (user edited), `acknowledged` (listed in `custom_overrides.rules`), `stale` (source PRDs changed). The commands are in `/blueprint:sync` Step 2
 
 ### Step 5: Display status report
 
@@ -147,7 +146,6 @@ Render the report from the template in [references/report-template.md](reference
   the only place it surfaces
 - Warn if Step 2a reported `format_version_below_schema` (recommend `/blueprint:upgrade`)
 - Warn if any tasks are overdue (e.g., "3 maintenance tasks overdue - run `/blueprint:execute` to catch up")
-- Warn if feature-tracker.json is stale (> 1 day since last update)
 - Warn if PRDs exist but no generated rules
 - Warn if modular rules enabled but `.claude/rules/` is empty
 - Warn if generated content is modified or stale

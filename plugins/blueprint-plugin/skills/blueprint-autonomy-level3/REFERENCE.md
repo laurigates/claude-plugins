@@ -84,16 +84,17 @@ load-bearing control.
 |--------|----------------------|
 | **Independent stop condition** | The executing agent never certifies "done". Two independent judges: the PR's **CI suite** (mechanical) and the `verify` job — a **fresh** `claude-code-action` invocation that did not write the code and is briefed to ground each success criterion in execution evidence. |
 | **Compact state packet each iteration** | The executor posts an issue comment per iteration carrying: **objective / ref (branch+base) / files in scope / exit condition / verifier result (last test run) / changed-since**. A context-free successor (or human) can resume from it. |
-| **Bounded runaway** | `max_per_run` / `max_per_day` caps + the `max_cycles` stuck ceiling ("same order attempted N× → surface to human"). |
+| **Bounded runaway** | The `max_per_day` cap + the `max_cycles` stuck ceiling ("same order attempted N× → surface to human"). |
 
 ## Security baseline (`.claude/rules/github-actions-security.md`)
 
 | Item | How |
 |------|-----|
-| Least-privilege `GITHUB_TOKEN` | Top-level `permissions: contents: read`; each job escalates only what it needs (`issues: write`, `pull-requests: write`, `contents: write`). No `id-token: write` — auth is the static `CLAUDE_CODE_OAUTH_TOKEN` (no OIDC), so it is not granted. |
+| Least-privilege `GITHUB_TOKEN` | Top-level `permissions: contents: read`; each job escalates only what it needs (`issues: write`, `pull-requests: write`, `contents: write`). In the autorun workflow the model's job has `contents: read`: `claude-code-action` writes its token into the checkout's git config, so whatever that token can do, the agent can do. A separate job without a model holds the write token and opens the PR. No `id-token: write` — auth is the static `CLAUDE_CODE_OAUTH_TOKEN` (no OIDC), so it is not granted. |
 | Script-injection indirection | The **untrusted** issue body is bound to `env: WO_ISSUE_BODY`, written to `wo-body.md`, and parsed by `blueprint-wo-packet.sh` — never interpolated `${{ … }}` into a `run:` line. |
 | Prompt-injection defense | `blueprint-wo-packet.sh` emits only booleans/counts/a sanitized `WO-NNN` id — never raw body text — so a body cannot inject `KEY=VALUE`/`PROCEED=` lines a downstream shell would misparse. The executing agent reads `wo-packet.md` as **task data** and is told not to merge/push-to-default-branch. Because it still holds broad write, the real containment is the **provenance gate** (non-pipeline issues refused) + **human approval** + **default-branch protection** (see [§ Required: default-branch protection](#required-default-branch-protection)), not the "task data" instruction alone. |
-| Pinned actions | `actions/checkout@v6`, `anthropics/claude-code-action@v1` — the same pins this repo's own workflows use. |
+| Pinned actions | `actions/checkout@v6`, `anthropics/claude-code-action@v1` — the same pins this repo's own workflows use — plus `actions/upload-artifact@v7` and `actions/download-artifact@v8`. |
+| Tool grants | `--allowedTools` in `claude_args`. The action's `additional_permissions` input takes a GitHub permissions map (`actions: read`), so a tool list there grants nothing. The autorun and verify agents get read-only `gh` commands plus the few writes they need; only the executor gets broad `Bash`. `Skill` also brings each invoked skill's own `allowed-tools`, including unscoped `Write` and `Bash(mv *)`, so `Edit(docs/blueprint/**)` does not limit where the autorun agent writes. The limit is the next job: it applies only the changes under `docs/blueprint/`, to a fresh checkout. |
 | Model / effort | Every `claude-code-action` invocation pins `--model opus` + explicit `--effort` (`medium` for autorun/verify, `high` for execution) per `.claude/rules/workflow-model-effort.md`. |
 
 ## The two workflows at a glance
@@ -102,9 +103,12 @@ load-bearing control.
 level 3) → `deterministic` (run `blueprint-autorun.sh`, open a PR for the
 manifest writeback — never push to the default branch) + `agent-tasks` (a fresh
 `claude-code-action` runs due agent-judgment tasks and drafts `work-order-draft`
-proposal issues, deduped and capped. It never promotes a draft: promotion is a
+proposal issues, deduped and capped) → `agent-tasks-pr` (no model; puts the
+agent's edits under `docs/blueprint/` into a second PR). While such a PR is open,
+`agent-tasks` skips the model: the completion dates are on the PR branch, so the
+same tasks would still be due. The pass never promotes a draft: promotion is a
 reviewed `/blueprint:work-order --from-issue N` run, or the
-`work-order-approved` label that starts the executor).
+`work-order-approved` label that starts the executor.
 
 **`Blueprint: Execute approved work order`** (`issues: labeled`,
 `work-order-approved`): `gate` (label + level-3 + `auto_execute` + budget +

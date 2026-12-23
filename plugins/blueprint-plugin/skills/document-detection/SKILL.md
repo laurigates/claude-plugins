@@ -1,11 +1,11 @@
 ---
 created: 2026-01-09
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: document-detection
 description: Detect PRD/ADR/PRP opportunities in conversations and prompt for document creation. Use when the user discusses feature requirements, tech trade-offs, or implementation plans.
 user-invocable: false
-allowed-tools: Read, Grep, Glob, Bash(jq *)
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(jq *), AskUserQuestion, Skill
 ---
 
 # Document Detection
@@ -141,7 +141,7 @@ options:
 
 For ADR opportunities, append the decision topic to the Proposed ADRs section in `docs/adrs/README.md`:
 
-1. Check that `docs/adrs/README.md` exists (create from template if missing)
+1. Check that `docs/adrs/README.md` exists (if missing, create it from [the ADR README template](../../templates/adr-readme.md))
 2. Append a bullet to the **Proposed ADRs** section:
    ```markdown
    - [ ] {Decision topic} — {brief context from conversation} (identified {YYYY-MM-DD})
@@ -246,7 +246,7 @@ Document detection is controlled by manifest flag:
 }
 ```
 
-Enable during `/blueprint:init` or `/blueprint:upgrade`.
+`/blueprint:init` asks for it. In an initialized project, set the field in `docs/blueprint/manifest.json`.
 
 ## False Positive Prevention
 

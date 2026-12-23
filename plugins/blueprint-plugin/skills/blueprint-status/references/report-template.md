@@ -33,9 +33,7 @@ Work Orders (docs/blueprint/work-orders/):
 Three-Layer Architecture:
 
 Layer 1: Plugin (blueprint-plugin)
-- Commands: /blueprint:* (auto-updated with plugin)
-- Skills: blueprint-development, blueprint-migration, confidence-scoring
-- Agents: requirements-documentation, architecture-decisions, prp-preparation
+- Skills: /blueprint:* (auto-updated with the plugin)
 
 Layer 2: Generated ({structure.generated_rules_path or .claude/rules/})
 - Path: {structure.generated_rules_path} (default: .claude/rules/)
@@ -71,7 +69,7 @@ Task Health:
 - generate-rules      last: {age}  schedule: {schedule}  status: {status}
 - adr-validate        last: {age}  schedule: {schedule}  status: {status}
 - feature-tracker-sync last: {age}  schedule: {schedule}  status: {status}
-- sync-ids            last: {age}  schedule: {schedule}  status: {status}
+- sync-ids            schedule: {schedule}  status: {reconciled each session | disabled}
 - claude-md           last: {age}  schedule: {schedule}  status: {status}
 - curate-docs         disabled
 
@@ -123,7 +121,7 @@ Modified content detected: {count} files
 Stale content detected: {count} files (PRDs changed since generation)
    Run `/blueprint:sync` to regenerate.
 
-{If up to date:}
+{If no upgrade is available and nothing is modified or stale:}
 Blueprint is up to date.
 ```
 
@@ -158,9 +156,7 @@ Work Orders (docs/blueprint/work-orders/):
 Three-Layer Architecture:
 
 Layer 1: Plugin (blueprint-plugin)
-- Commands: 13 /blueprint:* commands (auto-updated)
-- Skills: 3 (blueprint-development, blueprint-migration, confidence-scoring)
-- Agents: 3 (requirements-documentation, architecture-decisions, prp-preparation)
+- Skills: /blueprint:* (auto-updated with the plugin)
 
 Layer 2: Generated (.claude/rules/blueprint/)
 - Path: .claude/rules/blueprint/ (configured; default is .claude/rules/)
@@ -183,12 +179,12 @@ Feature Tracker:
 - Phases: 1 active, 2 complete
 
 Task Health:
-  derive-plans        last: 5d ago   schedule: weekly      status: due
+  derive-plans        last: 8d ago   schedule: weekly      status: due
   derive-rules        last: 3d ago   schedule: weekly      status: ok
   generate-rules      last: 1d ago   schedule: on-change   status: ok
   adr-validate        last: 4d ago   schedule: weekly      status: ok
   feature-tracker-sync last: 3d ago  schedule: daily       status: overdue
-  sync-ids            last: 3d ago   schedule: on-change   status: ok
+  sync-ids            schedule: on-change   status: reconciled each session
   claude-md           last: 2d ago   schedule: on-change   status: ok
   curate-docs         disabled
 
@@ -212,6 +208,4 @@ Structure:
 
 Modified content detected: 1 file
    Run `/blueprint:sync` to review or `/blueprint:promote testing-strategies` to preserve.
-
-Blueprint is up to date.
 ```

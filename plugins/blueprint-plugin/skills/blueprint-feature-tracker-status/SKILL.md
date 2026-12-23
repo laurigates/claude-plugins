@@ -1,7 +1,7 @@
 ---
 created: 2026-01-02
-modified: 2026-12-03
-reviewed: 2026-07-26
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Display feature tracker stats, phase progress, and completion summary. Use when checking feature status, viewing blocked features, or seeing ready-to-start work.
 allowed-tools: Read, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-tracker-check.sh *), Bash(grep *), Bash(jq *), AskUserQuestion
 model: sonnet
@@ -64,19 +64,19 @@ Execute this status workflow:
    heading. This skill never writes, so it reports and defers the fix to
    `/blueprint:feature-tracker-sync` (its Step 7a).
 
-### Step 4: Display status report
-
-   Render the display from the template in
-   [references/status-display.md](references/status-display.md), which also
-   holds a filled-in example and the quick commands to show at the end of the
-   display. Use the Step 5 progress bar for `{progress_bar}`.
-
-### Step 4a: Resolve portfolio links (v3.3.0+)
+### Step 4: Resolve portfolio links (v3.3.0+)
 
    For each feature with non-empty `implemented_by`, open each referenced child
    `<workspace>/docs/blueprint/feature-tracker.json` and look up the `ref` FR to
    obtain its current status. Warn (do not fail) on missing workspaces or
    refs; suggest `/blueprint:workspace-scan` + `/blueprint:feature-tracker-sync`.
+
+### Step 4a: Display status report
+
+   Render the display from the template in
+   [references/status-display.md](references/status-display.md), which also
+   holds a filled-in example and the quick commands to show at the end of the
+   display. Use the Step 5 progress bar for `{progress_bar}`.
 
 ### Step 5: Display visual progress bar
 
@@ -102,7 +102,8 @@ Execute this status workflow:
    - If stale → Include "Sync feature tracker"
    - If not_started features exist → Include "Start next feature"
    - If in_progress features exist → Include "Continue current work"
-   - Always include "View detailed breakdown" and "Exit"
+   - Always include "View features by status" and "Exit"
+   - AskUserQuestion takes 2-4 options per question: when all three conditions hold, leave out "Start next feature"
 
    ```
    question: "What would you like to do?"
@@ -134,4 +135,4 @@ Execute this status workflow:
 | Cached stats only | `jq -c '.statistics' docs/blueprint/feature-tracker.json` |
 | Is the cache trustworthy? | `bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-tracker-check.sh" \| grep -E '^(STATUS\|ISSUE_COUNT)='` |
 | Recomputed vs cached figures | `bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-tracker-check.sh" \| grep -E '^(EXPECTED\|ACTUAL)_'` |
-| Blocked features only | `jq -r '.. \| objects \| select(.status? == "blocked") \| .name' docs/blueprint/feature-tracker.json` |
+| Blocked features only | `jq -r '.features \| .. \| objects \| select(.status? == "blocked") \| (.name // .title)' docs/blueprint/feature-tracker.json` |

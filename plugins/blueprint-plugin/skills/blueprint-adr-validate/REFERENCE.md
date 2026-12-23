@@ -13,7 +13,7 @@
 - Warn if target status is "Superseded"
 - Cannot extend self
 
-### Related Validation
+### Relates-To Validation
 - All referenced ADRs must exist (error if missing)
 - Warn if link is one-way (target doesn't reference back)
 - Cannot relate to self
@@ -36,15 +36,17 @@ emits the `=== ADR NUMBER AUDIT ===` / `STATUS=` / `ISSUE_COUNT=` convention.
 |------|----------|---------|
 | `duplicate_adr_number` | ERROR | Two files in the working tree lead with the same `NNNN-` or `ADR-NNN-` number (`ADR-001-x.md` and `0001-y.md` collide). |
 | `adr_number_collision` | ERROR | A working-tree ADR's number is already held by a **different** filename on the base ref (`origin/main`) — the pre-merge parallel-PR case. |
+| `adr_registry_mismatch` | ERROR | A file claims `ADR-NNNN`, but the manifest `id_registry` maps that id to a different path. Silent without a manifest or an `id_registry`. |
 | `adr_missing_index_row` | WARN | An ADR file is not referenced from the ADR directory's `README.md` index. |
 | `adr_dir_unrecognized_naming` | WARN | An ADR directory holds markdown files besides `README.md` / `index.md`, but none yields an ADR number (issue #2822). |
 
-It resolves the ADR directory as `docs/adrs/` (blueprint canonical) or
-`docs/adr/`, degrades to `STATUS=OK` when neither exists, and skips the base-ref
+It scans every resolved ADR directory: the `--adr-dir` flags, else
+`validation.adr_dirs` from the manifest, else `docs/adrs` and `docs/adr`. It degrades to `STATUS=OK` when neither exists, and skips the base-ref
 comparison (still checking duplicates + index) when `origin/main` is
 unavailable. Flags:
 
 - `--project-dir <path>` — repo root (default: cwd).
+- `--adr-dir <dir>` — ADR directory to scan; repeatable.
 - `--base-ref <ref>` — collision comparison ref (default: `origin/main`).
 
 Remediation for an ERROR: renumber the newer ADR to the next free sequential
@@ -68,7 +70,7 @@ Summary:
 Reference Integrity:
 ✅ Supersedes: Valid
 ⚠️ Extends: N warnings
-❌ Related: N errors
+❌ Relates-to: N errors
 
 Errors Found:
 - ADR-0005: supersedes ADR-0003 but ADR-0003 not marked "Superseded"
@@ -90,7 +92,7 @@ Untagged ADRs (consider adding domain):
 ### Fix All Automatically
 For each error:
 1. If supersession mismatch → Update target status to "Superseded", add `superseded-by`
-2. If one-way link → Add reciprocal `related:` entry to target
+2. If one-way link → Add a reciprocal `relates-to:` entry to the target
 
 ### Review Each Issue
 1. Show issue context: ADR-X says Y, but Z
@@ -98,7 +100,9 @@ For each error:
 3. Apply fixes selected by user
 
 ### Export Report
-Write full validation report to `docs/adrs/validation-report.md` with timestamp
+Write the full validation report, with a timestamp, to
+`docs/blueprint/adr-validation-report.md`. Not under `docs/adrs/`: every file there
+except `README.md` is validated as an ADR, so a report fails the schema check.
 
 ## Frontmatter Extraction
 

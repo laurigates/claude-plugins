@@ -37,7 +37,7 @@ jobs:
         run: |
           OUT=$(bash .github/blueprint/blueprint-wo-guard.sh --mode autorun)
           echo "$OUT"
-          PROCEED=$(printf '%s\n' "$OUT" | grep -m1 '^PROCEED=' | cut -d= -f2)
+          PROCEED=$(sed -n 's/^PROCEED=//p' <<< "$OUT")
           echo "proceed=${PROCEED:-false}" >> "$GITHUB_OUTPUT"
 
   # --- Deterministic due tasks: apply + PR the writeback (never push to main) ---
@@ -80,17 +80,29 @@ jobs:
     if: needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      issues: write
-      pull-requests: write
+      contents: read # claude-code-action writes its token into .git/config, where the model can read it
+      issues: write # work-order-draft proposals
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.writeback.outputs.changed }}
     steps:
       - uses: actions/checkout@v6
       - name: Pre-compute due agent tasks (deterministic, no model)
         id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # A task's last_completed_at reaches the default branch only when its PR
+          # merges, so until then the same task would be due again on every run.
+          OPEN=$(gh pr list --state open --limit 500 --json headRefName,isCrossRepository \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | startswith("blueprint/agent-tasks-")))] | length')
+          if [ "$OPEN" -gt 0 ]; then
+            echo "an agent-task PR is still open — skipping until it is merged or closed"
+            exit 0
+          fi
           OUT=$(bash .github/blueprint/blueprint-autorun.sh --report)
           echo "$OUT"
-          DUE=$(printf '%s\n' "$OUT" | grep -m1 '^DUE_AGENT_TASKS=' | cut -d= -f2)
+          DUE=$(sed -n 's/^DUE_AGENT_TASKS=//p' <<< "$OUT")
           echo "due=${DUE:-}" >> "$GITHUB_OUTPUT"
       - name: Run due agent-judgment tasks + draft work orders
         if: steps.due.outputs.due != ''
@@ -98,14 +110,14 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          claude_args: "--model opus --effort medium --max-turns 25"
-          additional_permissions: |
-            Read
-            Grep
-            Glob
-            TodoWrite
-            Bash(gh issue *)
-            Bash(gh pr *)
+          plugin_marketplaces: |
+            https://github.com/laurigates/claude-plugins.git
+          plugins: |
+            blueprint-plugin@laurigates-claude-plugins
+          # Tools are granted by --allowedTools. The action's additional_permissions
+          # input is a GitHub permissions map (e.g. `actions: read`), so a tool list
+          # written there grants nothing and the run still ends green.
+          claude_args: '--model opus --effort medium --max-turns 25 --allowedTools "Read,Grep,Glob,TodoWrite,Skill,Edit(docs/blueprint/**),Bash(gh issue list *),Bash(gh issue view *),Bash(gh issue create *),Bash(gh label create *),Bash(gh pr list *),Bash(gh pr view *)"'
           # This is the level-2 /blueprint:autopilot pass, run out-of-band. Due
           # tasks come pre-computed above (${{ steps.due.outputs.due }}). Draft
           # work-order proposals are labeled work-order-draft and deduped —
@@ -122,6 +134,9 @@ jobs:
             - adr-validate     -> report findings only
             - feature-tracker-sync -> apply only drain-evidence-backed completions
             - story-audit      -> write only its dated artifact under docs/blueprint/audits/
+            After a task succeeds, set its task_registry last_completed_at in
+            docs/blueprint/manifest.json. Edit only files under docs/blueprint/;
+            a later job opens the PR for them.
             Never AskUserQuestion; never invoke /blueprint:work-order or
             /blueprint:prp-execute (this pass only drafts; committing a work
             order or executing a PRP is a reviewed step outside it).
@@ -131,5 +146,60 @@ jobs:
             "[work-order-draft] <PRP-id>: <title>" labeled work-order-draft, body =
             the full WO packet (Objective, Required Files, TDD Requirements,
             Success Criteria) + "Promote with /blueprint:work-order --from-issue <N>".
+            Create the label first if it is missing (gh label create work-order-draft).
             Dedupe by label + PRP id (check --state all); draft at most 2 per run;
             file nothing if >= 5 open work-order-draft issues already exist.
+      - name: Collect the changes under docs/blueprint
+        id: writeback
+        if: steps.due.outputs.due != ''
+        run: |
+          git add -- docs/blueprint
+          git diff --cached --binary -- docs/blueprint > "$RUNNER_TEMP/agent-tasks.patch"
+          if [ -s "$RUNNER_TEMP/agent-tasks.patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no agent-task writeback — nothing to PR"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: steps.writeback.outputs.changed == 'true'
+        with:
+          name: agent-tasks-patch
+          path: ${{ runner.temp }}/agent-tasks.patch
+          retention-days: 1
+
+  # --- Open the PR for the agent tasks: write token, fresh checkout, no model ---
+  agent-tasks-pr:
+    needs: agent-tasks
+    if: needs.agent-tasks.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-tasks-patch
+          path: ${{ runner.temp }}
+      - name: Open a PR for the agent tasks' blueprint changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # --include drops anything in the patch outside docs/blueprint/.
+          git apply --index --include='docs/blueprint/*' "$RUNNER_TEMP/agent-tasks.patch"
+          if git diff --cached --quiet; then
+            echo "the patch changes nothing under docs/blueprint — nothing to PR"
+            exit 0
+          fi
+          DATE=$(date -u +%Y-%m-%d)
+          BRANCH="blueprint/agent-tasks-${DATE}-${GITHUB_RUN_ID}"
+          git config user.name "blueprint-autorun[bot]"
+          git config user.email "blueprint-autorun@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "chore(blueprint): agent-task writeback ${DATE}"
+          git push origin "$BRANCH"
+          gh pr create \
+            --base "${GITHUB_REF_NAME}" \
+            --head "$BRANCH" \
+            --title "chore(blueprint): agent-task writeback ${DATE}" \
+            --body "Blueprint agent-judgment tasks (ADR-0020 level 3). Review and merge."

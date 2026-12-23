@@ -50,5 +50,13 @@ assert_eq "explicit --project-dir sets ROOT" "$root" "$(grep -m1 '^ROOT=' <<<"$o
 out="$(cd "$root/apps" && bash "$SCRIPT" --dry-run 2>&1)"; rc=$?
 assert_eq "no root manifest in the working directory exits 2" "2" "$rc"
 
+# Case 4: a root manifest that is not valid JSON is reported, never emptied.
+broken="$root/broken"
+mkdir -p "$broken/docs/blueprint"
+printf '{"format_version": \n' > "$broken/docs/blueprint/manifest.json"
+(cd "$broken" && bash "$SCRIPT" >/dev/null 2>&1); rc=$?
+assert_eq "an invalid root manifest exits 1" "1" "$rc"
+assert_eq "an invalid root manifest keeps its content" '{"format_version": ' "$(cat "$broken/docs/blueprint/manifest.json")"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -89,6 +89,14 @@ Deferred items track work not completed during this execution.
 
 ### Creating GitHub Issues for Deferred Items
 
+`gh issue create` fails when a label does not exist, so check once with
+`gh label list --search deferred-from-prp --json name` and create it when the
+result is `[]`:
+
+```bash
+gh label create deferred-from-prp --description "Deferred during PRP execution" --color FBCA04
+```
+
 For each Phase 2 or Blocked item:
 
 ```bash
@@ -184,8 +192,9 @@ Task 3 (FR2.1.1): Add logout endpoint
 ```json
 {
   "FR2.1": {
-    "title": "Add login endpoint",
+    "name": "Add login endpoint",
     "status": "complete",
+    "phase": "phase-1",
     "implementation": {
       "files": ["src/auth/routes.ts", "src/auth/handlers.ts"],
       "tests": ["test/auth/login.test.ts"],
@@ -202,12 +211,13 @@ After updating features, recalculate:
 
 ```json
 {
-  "summary": {
+  "statistics": {
+    "total_features": 11,
     "complete": 5,
     "partial": 2,
     "in_progress": 1,
     "not_started": 3,
-    "total": 11,
+    "blocked": 0,
     "completion_percentage": 45.5
   }
 }
@@ -351,7 +361,8 @@ Use agent teams when:
 
 ### Shared Task List Pattern
 
-Create shared task list in `docs/blueprint/feature-tracker.json`:
+Give the team one shared task list, in the session's task tools when they are
+available and otherwise in a scratch file outside `docs/blueprint/`:
 
 ```json
 {
@@ -424,10 +435,11 @@ If parallel execution is not suitable:
 
 ## PRP Status After Execution
 
-Mark PRP as executed:
+Mark the PRP as executed: set `status: complete` and today's `modified:` date in its
+frontmatter, and append:
 
 ```markdown
-## Status: EXECUTED
+## Execution Record
 
 **Executed on**: 2026-02-14T14:30:00Z
 **Branch**: feature/auth-oauth2
@@ -444,7 +456,8 @@ Mark PRP as executed:
 
 ## Next Action Prompt
 
-After completion, prompt with AskUserQuestion:
+After completion, prompt with AskUserQuestion. It takes 2-4 options per question: leave out
+"Continue to next PRP" when no other PRP is ready, otherwise "Update curated rules":
 
 ```
 question: "PRP execution complete. What would you like to do next?"

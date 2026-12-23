@@ -105,7 +105,7 @@ Configure in `docs/blueprint/manifest.json`:
 }
 ```
 
-To enable: Run `/blueprint:init` or `/blueprint:upgrade` and select the document detection option.
+To enable: select the document detection option in `/blueprint:init`, or set `has_document_detection: true` in the manifest of an initialized project.
 
 To disable: Set `has_document_detection: false` in manifest.
 
@@ -121,7 +121,8 @@ ADRs use sequential numbering with zero-padded 4-digit prefixes:
 
 To find next ADR number:
 ```bash
-ls docs/adrs/ | grep -E '^[0-9]{4}-' | sort -r | head -1 | cut -d'-' -f1
+last=$(find docs/adrs -maxdepth 1 -name '*.md' | sed -nE 's#.*/(ADR-)?0*([0-9]+)-.*#\2#p' | sort -n | tail -1)
+printf '%04d\n' "$(( ${last:-0} + 1 ))"
 ```
 
 ## Cross-Referencing
