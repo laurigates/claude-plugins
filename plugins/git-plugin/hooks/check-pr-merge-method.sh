@@ -10,11 +10,12 @@
 # writes the default branch, and the method cannot be changed afterwards —
 # squashing a multi-concern PR, or rebasing one full of fixups, is permanent.
 # The block is never a dead end: the corrected command is in the message, and a
-# human-applied `merge:squash` / `merge:rebase` label overrides the rule (the
-# script reports it as METHOD with OVERRIDE=<label>).
+# human-applied `merge:squash` / `merge:rebase` label overrides the rule, and so
+# does a versioned .github/merge-method file on the default branch (the script
+# reports either as METHOD with OVERRIDE=<label or file>).
 #
 # Fail-open: no python3, no gh, an unreadable PR, or STATUS=ERROR from the
-# script all exit 0. This hook enforces a convention on top of a merge the user
+# script all exit 0 (with a warning when .github/merge-method is invalid). This hook enforces a convention on top of a merge the user
 # already asked for; it must not stop that merge because GitHub is unreachable.
 #
 # Not covered: `gh api -X PUT …/pulls/N/merge` and the MCP merge tool. Both are
@@ -67,6 +68,7 @@ fi
 command -v python3 >/dev/null 2>&1 || exit 0
 DECIDE=${PR_MERGE_METHOD_CMD:-"$(dirname "$0")/../scripts/pr-merge-method.py"}
 
+WARNING=""
 for hit in "${HITS[@]}"; do
     repo="" sel="" flag=""
     args=()
@@ -94,7 +96,13 @@ for hit in "${HITS[@]}"; do
     dargs=()
     [ -z "$repo" ] || dargs+=(--repo "$repo")
     [ -z "$sel" ] || dargs+=(--pr "$sel")
-    out=$(cd "${CWD:-.}" 2>/dev/null && "$DECIDE" ${dargs[@]+"${dargs[@]}"} 2>/dev/null) || continue
+    out=$(cd "${CWD:-.}" 2>/dev/null && "$DECIDE" ${dargs[@]+"${dargs[@]}"} 2>/dev/null) || {
+        # Fail-open, but not silently: a typo in the override file would switch
+        # the rule off for the whole repo.
+        bad_file=$(sed -n 's/^REASON=.*\(\.github\/merge-method must hold.*\)/\1/p' <<<"$out")
+        [ -z "$bad_file" ] || WARNING="The merge method was not checked: $bad_file."
+        continue
+    }
     method=$(sed -n 's/^METHOD=//p' <<<"$out")
     case $method in rebase | squash) ;; *) continue ;; esac
     [ "$flag" != "$method" ] || continue
@@ -113,14 +121,18 @@ The squash body is the PR body (squash_merge_commit_message=PR_BODY), and it has
 $lint lint finding(s): $(grep '^LINT_' <<<"$out" | tr '\n' ' ' || true)
 Fix it with gh pr edit $number --body-file <file> before merging."
     fi
-    if [ "$override" != none ]; then
+    if [ "$override" = .github/merge-method ]; then
+        why="$detail; it overrides the rule table"
+    elif [ "$override" != none ]; then
         why="the $override label on $pr overrides the rule table"
     else
         why="rule: $reason — $detail"
     fi
     escape="If the user explicitly asked for --$flag, label the PR to record that choice,
 then re-run the original command:
-  gh pr edit $number${repo:+ -R $repo} --add-label merge:$flag"
+  gh pr edit $number${repo:+ -R $repo} --add-label merge:$flag
+If the repo has no merge:* labels, a .github/merge-method file on its default
+branch (one line: rebase or squash) sets the method for every PR."
     # Merge commits have no override label: the rollout disables them per repo.
     [ "$flag" != merge ] || escape="Merge commits are not one of the two methods; there is no label for them."
     block "MERGE METHOD: $pr should be merged with --$method, not --$flag.
@@ -132,4 +144,6 @@ $note
 $escape
 Rule table: plugins/git-plugin/skills/github-pr-title/merge-strategies.md"
 done
+[ -z "$WARNING" ] || jq -nc --arg w "$WARNING" \
+    '{systemMessage: $w, hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $w}}'
 exit 0

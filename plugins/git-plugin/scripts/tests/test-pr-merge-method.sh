@@ -45,7 +45,7 @@ expect pr-3132 rebase independent_commits
 expect pr-3117 squash fixup_or_review_churn  # "close review gaps"
 expect pr-2996 squash merge_commit       # synced main by merge
 expect pr-2940 rebase independent_commits
-expect pr-3108 rebase independent_commits # a docs polish commit does not force squash
+expect pr-3108 squash in_pr_correction   # a docs commit that rewrites text the PR added (#4127)
 expect pr-2537 squash bot_or_release     # release-please
 expect pr-2538 squash single_commit
 
@@ -82,6 +82,49 @@ PY
 echo "=== OVERRIDE names the label ==="
 out=$(python3 "$TOOL" --fixture "$FX/synthetic-human-label.json")
 grep -qx 'OVERRIDE=merge:squash' <<<"$out" && ok "OVERRIDE=merge:squash" || notok "OVERRIDE missing: $out"
+
+echo "=== .github/merge-method overrides the rule table (#4127) ==="
+# file_case <fixture> <file text> — METHOD/REASON/OVERRIDE/STATUS on one line.
+file_case() {
+    local tmp out
+    tmp=$(mktemp) || return 1
+    jq --arg t "$2" '.methodFile = $t' "$FX/$1.json" >"$tmp"
+    out=$(python3 "$TOOL" --fixture "$tmp")
+    rm -f "$tmp"
+    grep -E '^(METHOD|REASON|OVERRIDE|STATUS)=' <<<"$out" | cut -d= -f2 | tr '\n' ' '
+}
+got=$(file_case pr-2940 $'# house rule\n\nsquash\n')
+[ "$got" = "squash override_file .github/merge-method OK " ] && ok "file: squash wins over rule 9" || notok "file squash: $got"
+got=$(file_case pr-2538 rebase)
+[ "$got" = "rebase override_file .github/merge-method OK " ] && ok "file: rebase wins over rule 3" || notok "file rebase: $got"
+got=$(file_case synthetic-human-label rebase)
+[ "$got" = "squash override_label merge:squash OK " ] && ok "a human label wins over the file" || notok "label vs file: $got"
+got=$(file_case pr-2940 $'\xef\xbb\xbfSquash  # house rule\r\n')
+[ "$got" = "squash override_file .github/merge-method OK " ] && ok "file: case, a trailing comment, CRLF and a BOM are accepted" || notok "file spelling: $got"
+
+# The live read: a stub gh answers with the file, a 404 or an outage.
+stub=$(mktemp -d)
+cat >"$stub/gh" <<'EOF'
+#!/usr/bin/env bash
+[ "$2" = repos/o/r/contents/.github/merge-method ] || { echo "unexpected: $*" >&2; exit 1; }
+case $GH_CASE in
+    file) echo squash ;;
+    none) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    *) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$stub/gh"
+live() { GH_CASE=$1 PATH="$stub:$PATH" python3 -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pmm", sys.argv[1])
+pmm = sys.modules["pmm"] = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pmm)
+print(repr(pmm.fetch_method_file("o/r")))' "$TOOL" 2>&1 | tail -1; }
+[ "$(live file)" = "'squash\\n'" ] && ok "live: the file is read" || notok "live file: $(live file)"
+[ "$(live none)" = None ] && ok "live: 404 means no file" || notok "live 404: $(live none)"
+[[ "$(live outage)" == RuntimeError:*502* ]] && ok "live: an outage is an error, not \"no file\"" || notok "live outage: $(live outage)"
+rm -rf "$stub"
+got=$(file_case pr-2940 fast-forward)
+[[ "$got" == "unknown "*ERROR* || "$got" == *"ERROR "* ]] && ok "an unknown value is an ERROR" || notok "bad value: $got"
 
 echo "=== control: no commits is an ERROR, not a decision ==="
 rc=0
@@ -170,6 +213,18 @@ if r=$(new_repo single); then
     commit_file "$r" a.py "feat(a): add a"
     local_expect "$r" squash single_commit "single commit"
 else notok "could not build single repo"; fi
+
+if r=$(new_repo method-file); then
+    mkdir -p "$r/.github"
+    commit_file "$r" .github/merge-method squash
+    commit_file "$r" a.py "feat(a): add a"
+    commit_file "$r" b.py "fix(b): repair b"
+    # On the branch only: the PR cannot set its own method.
+    out=$(cd "$r" && python3 "$TOOL" --local)
+    grep -qx 'OVERRIDE=none' <<<"$out" && ok "a file added by the branch itself is not read" || notok "branch file read: $out"
+    g -C "$r" update-ref refs/remotes/origin/main HEAD~2
+    local_expect "$r" squash override_file "file on the base branch"
+else notok "could not build method-file repo"; fi
 
 if r=$(new_repo range); then
     commit_file "$r" a.py "feat(a): add a"
