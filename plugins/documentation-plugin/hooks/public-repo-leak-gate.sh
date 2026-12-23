@@ -57,7 +57,7 @@ CWD=$(jq -r '.cwd // empty' <<<"$INPUT")
 [ -n "$CWD" ] || CWD="$PWD"
 
 WORK=$(mktemp -d) || exit 0
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK" "$WORK.adds" "$WORK.new"' EXIT
 CONTENT="$WORK/outbound.txt"
 : >"$CONTENT"
 
@@ -65,24 +65,183 @@ DEST_REPO=""   # owner/repo when known up front (gh -R, URL, MCP params)
 REPO_DIR=""    # checkout whose origin names the destination
 ACTION=""
 
-# The paths each `git add` in a command names, one per line, quotes removed
-# without running anything. `.` (the whole tree) when an add names no path
-# (`-u`), or names one this hook cannot read: a variable, a substitution or an
-# unbalanced quote. Reading too much only adds text to scan.
-chained_add_paths() {
-    local seg words w found
-    while IFS= read -r seg; do
-        [ -n "$seg" ] || continue
-        seg=$(sed -E 's/^.*[[:space:]]add([[:space:]]|$)//' <<<"$seg")
-        case "$seg" in *'$'*|*'`'*) echo .; continue ;; esac
-        words=$(xargs -n1 printf '%s\n' <<<"$seg" 2>/dev/null) || { echo .; continue; }
-        found=0
-        while IFS= read -r w; do
-            case "$w" in ''|-*) continue ;; esac
-            found=1; printf '%s\n' "$w"
-        done <<<"$words"
-        [ "$found" = 1 ] || echo .
-    done < <(grep -oE '(^|[;&|([:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add([[:space:]][^;&|]*|$)' <<<"$1")
+# git_add_args COMMAND — what every `git add` (or `git stage`) in a command
+# names, one line per argument: DIR<0x1f>FLAGS<0x1f>ARG. DIR is the directory
+# the add runs in, relative to the start ("." when unchanged), after `cd` and
+# `git -C`. FLAGS holds `f` for -f/--force and `n` for -n/--dry-run. ARG has its
+# quotes removed; an argument only the shell can resolve (a variable, a
+# substitution, a brace list) is a lone `$`. An add without arguments prints an
+# empty ARG. Quoted text, comments and heredoc bodies are data, never commands.
+# Kept identical in hooks-plugin/hooks/bash-safety.sh and
+# documentation-plugin/hooks/public-repo-leak-gate.sh (no shared file: each hook
+# must work when only its own plugin is installed);
+# test-public-repo-leak-gate.sh compares the two.
+git_add_args() {
+    printf '%s\n' "$1" | LC_ALL=C awk -v SQ="'" '
+    function endword() {
+        if (!inw) return
+        if (skip) skip = 0
+        else { nw++; W[nw] = dyn ? "$" : w; Q[nw] = quoted }
+        w = ""; inw = 0; dyn = 0; quoted = 0
+    }
+    function join(d, x) {
+        if (x ~ /^[\/~]/) return x
+        return (d == ".") ? x : d "/" x
+    }
+    function endstmt(   i, k, d, fl, n, b, opts) {
+        endword(); skip = 0; n = nw; nw = 0
+        i = 1
+        while (i <= n) {
+            if (W[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { i++; continue }
+            if (!Q[i] && W[i] ~ /^(\{|!|if|then|elif|else|while|until|do|time)$/) { i++; continue }
+            b = W[i]; sub(/^.*\//, "", b)
+            if (b ~ /^(sudo|command|env|nice|nohup|exec|builtin|time)$/) {
+                i++
+                while (i <= n && W[i] ~ /^-/) i += (W[i] ~ /^-[ugn]$/) ? 2 : 1
+                continue
+            }
+            break
+        }
+        if (i > n) return
+        if (W[i] == "cd") {
+            i++; while (i <= n && W[i] ~ /^-[LPe-]/) i++
+            cwd = (i <= n) ? join(cwd, W[i]) : "~"
+            return
+        }
+        b = W[i]; sub(/^.*\//, "", b)
+        if (b != "git") return
+        d = cwd; i++
+        while (i <= n && W[i] ~ /^-/) {
+            if (W[i] == "-C") { d = join(d, W[i + 1]); i += 2 }
+            else if (W[i] ~ /^(-c|--git-dir|--work-tree|--namespace|--config-env)$/) i += 2
+            else i++
+        }
+        if (i > n || (W[i] != "add" && W[i] != "stage")) return
+        fl = ""; opts = 1
+        for (k = i + 1; k <= n; k++) {
+            if (W[k] == "--") break
+            if (W[k] == "--force" || W[k] ~ /^-[A-Za-z]*f/) fl = fl "f"
+            if (W[k] == "--dry-run" || W[k] ~ /^-[A-Za-z]*n/) fl = fl "n"
+        }
+        if (i == n) print d US fl US
+        for (k = i + 1; k <= n; k++) {
+            if (opts && W[k] == "--") { opts = 0; continue }
+            print d US fl US (!opts && W[k] ~ /^-/ ? "./" W[k] : W[k])
+        }
+    }
+    # p is on the first `<` of `<<`; leaves it on the last delimiter character.
+    function heredoc_open(   c) {
+        p += 2; nh++; HD[nh] = 0; H[nh] = ""
+        if (substr(text, p, 1) == "-") { HD[nh] = 1; p++ }
+        while (substr(text, p, 1) ~ /[ \t]/) p++
+        while (p <= n && (c = substr(text, p, 1)) !~ /[ \t\n;&|()<>]/) {
+            if (c != SQ && c != "\"" && c != "\\") H[nh] = H[nh] c
+            p++
+        }
+        p--
+    }
+    # p is on the newline that ends the line with the `<<`.
+    function heredoc_skip(   h, rest, e, line) {
+        for (h = 1; h <= nh; h++) {
+            while (p < n) {
+                rest = substr(text, p + 1); e = index(rest, "\n")
+                line = substr(rest, 1, e - 1); p += e
+                if (HD[h]) sub(/^\t+/, "", line)
+                if (line == H[h]) break
+            }
+        }
+        nh = 0
+    }
+    { text = text $0 "\n" }
+    END {
+        US = sprintf("%c", 31); cwd = "."; n = length(text); st = 0; depth = 0; nh = 0
+        for (p = 1; p <= n; p++) {
+            c = substr(text, p, 1)
+            if (st == 1) { if (c == SQ) st = 0; else w = w c; continue }
+            if (st == 2) {
+                if (c == "\\") {
+                    p++; c = substr(text, p, 1)
+                    if (c != "\n") w = w (c ~ /["\\$`]/ ? "" : "\\") c
+                } else if (c == "\"") st = 0
+                # "$(cat <<EOF … )": the body may hold quotes of its own.
+                else if (dyn && c == "<" && substr(text, p, 3) ~ /^<<[^<]/) heredoc_open()
+                else if (c == "\n" && nh) heredoc_skip()
+                else { if (c == "$" || c == "`") dyn = 1; w = w c }
+                continue
+            }
+            if (c == "\\") {
+                p++; c = substr(text, p, 1)
+                if (c != "\n") { w = w c; inw = 1; quoted = 1 }
+            } else if (c == SQ) { st = 1; inw = 1; quoted = 1 }
+            else if (c == "\"") { st = 2; inw = 1; quoted = 1 }
+            else if (c == " " || c == "\t") endword()
+            else if (c == "#" && !inw) {
+                while (p < n && substr(text, p + 1, 1) != "\n") p++
+            } else if (c == "\n") {
+                endstmt()
+                heredoc_skip()
+            } else if (c == "<" && substr(text, p, 3) == "<<<") { endword(); skip = 1; p += 2 }
+            else if (c == "<" && substr(text, p + 1, 1) == "<") {
+                endword(); heredoc_open()
+            } else if (c == "<" || c == ">" || (c == "&" && substr(text, p + 1, 1) == ">")) {
+                if (inw && !quoted && w ~ /^[0-9]+$/) { w = ""; inw = 0 }
+                endword(); skip = 1
+                while (substr(text, p + 1, 1) ~ /[>&|]/) p++
+            } else if (c == "(") { endstmt(); depth++; D[depth] = cwd }
+            else if (c == ")") { endstmt(); if (depth > 0) { cwd = D[depth]; depth-- } }
+            else if (c == ";" || c == "&" || c == "|" || c == "`") endstmt()
+            else {
+                if (c == "$" || (c == "{" && inw) || (c == "{" && substr(text, p + 1, 1) !~ /[ \t\n]/)) dyn = 1
+                w = w c; inw = 1
+            }
+        }
+        endstmt()
+    }' 2>/dev/null
+}
+
+US=$(printf '\037')
+# Most bytes of not-yet-staged text one command is scanned for. The hook has 15
+# seconds; past this it asks instead of scanning, and says why.
+MAX_ADD_BYTES=${CLAUDE_PUBLIC_LEAK_GATE_MAX_BYTES:-5000000}
+TRUNCATED=0
+
+# The added lines of a unified diff, without their `+`. Reads hunks only, so an
+# added line that itself starts with `++ ` is not taken for a file header.
+added_lines() {
+    awk '/^diff --git /{h = 0; next} /^@@ /{h = 1; next} h && /^\+/{print substr($0, 2)}'
+}
+
+# Append what the adds of one DIR<US>FLAGS group in $WORK.adds will stage:
+# added lines of tracked files, whole untracked files. Reading too much only
+# adds text to scan, so an argument that cannot be read means the whole tree.
+read_adds() {
+    local dir=${1%%"$US"*} flags=${1#*"$US"} base p size
+    local others=(--others --exclude-standard) paths=()
+    case "$flags" in *n*) return 0 ;; *f*) others=(--others) ;; esac
+    base=$(abspath "$dir" "$CWD")
+    # The directory is only known to the shell, or the command creates it.
+    case "$dir" in *'$'*) base=$REPO_DIR; paths=(:/) ;; esac
+    git -C "$base" rev-parse --git-dir >/dev/null 2>&1 || { base=$REPO_DIR; paths=(:/); }
+    while IFS= read -r p; do
+        case "$p" in
+            '$' | --pathspec-from-file*) paths=(:/); break ;;
+            '' | -*) ;;
+            "~"/*) paths+=("$HOME/${p#\~/}") ;;
+            *) paths+=("$p") ;;
+        esac
+    done < <(awk -F "$US" -v g="$1" '$1 FS $2 == g { print substr($0, length(g) + 2) }' "$WORK.adds")
+    [ "${#paths[@]}" -gt 0 ] || paths=(:/)
+    {
+        git -C "$base" diff -U0 --no-color -- "${paths[@]}" 2>/dev/null | added_lines
+        # One grep over all files, not one per file: 4,000 took 10 s.
+        (cd "$base" 2>/dev/null && git ls-files -z "${others[@]}" -- "${paths[@]}" 2>/dev/null |
+            xargs -0 grep -Ihs '' /dev/null 2>/dev/null)
+    } | head -c "$((MAX_ADD_BYTES + 1))" >"$WORK.new"
+    size=$(wc -c <"$WORK.new")
+    [ "$size" -gt "$MAX_ADD_BYTES" ] && TRUNCATED=1
+    cat "$WORK.new" >>"$CONTENT"
+    echo >>"$CONTENT"
+    rm -f "$WORK.new"
 }
 
 # Resolve a possibly-relative path against a base directory.
@@ -219,26 +378,19 @@ if [ "$TOOL_NAME" = "Bash" ]; then
         ACTION="git commit"
         git -C "$target_dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
         REPO_DIR="$target_dir"
-        add_paths=()
-        while IFS= read -r p; do [ -n "$p" ] && add_paths+=("$p"); done < <(chained_add_paths "$COMMAND")
         {
             git -C "$REPO_DIR" diff --cached -U0 --no-color 2>/dev/null
             if grep -qE 'commit([[:space:]]+[^;&|]*)?[[:space:]](-a|--all|-[a-zA-Z]*a[a-zA-Z]*)([[:space:]]|$)' <<<"$COMMAND"; then
                 git -C "$REPO_DIR" diff -U0 --no-color 2>/dev/null
             fi
-            # `git add f && git commit`: nothing is staged yet when this hook
-            # runs, so read what the add will stage from the working tree.
-            if [ "${#add_paths[@]}" -gt 0 ]; then
-                git -C "$REPO_DIR" diff -U0 --no-color -- "${add_paths[@]}" 2>/dev/null
-                # `add -f` stages ignored files too (a .env), so list those as well.
-                others=(--others --exclude-standard)
-                grep -qE '[[:space:]]add([[:space:]]+[^;&|]*)?[[:space:]](--force|-[a-zA-Z]*f[a-zA-Z]*)([[:space:];&|]|$)' <<<"$COMMAND" && others=(--others)
-                git -C "$REPO_DIR" ls-files -z "${others[@]}" -- "${add_paths[@]}" 2>/dev/null |
-                    while IFS= read -r -d '' p; do
-                        [ -f "$REPO_DIR/$p" ] && grep -I '' "$REPO_DIR/$p" 2>/dev/null | sed 's/^/+/'
-                    done
-            fi
-        } | grep -E '^\+' | grep -vE '^\+\+\+ ' | sed 's/^+//' >>"$CONTENT"
+        } | added_lines >>"$CONTENT"
+        # `git add f && git commit`: nothing is staged yet when this hook runs,
+        # so read what the add will stage from the working tree.
+        git_add_args "$COMMAND" >"$WORK.adds"
+        while IFS= read -r add_group; do
+            [ -n "$add_group" ] && read_adds "$add_group"
+        done < <(cut -d "$US" -f 1,2 "$WORK.adds" | sort -u)
+        rm -f "$WORK.adds"
     elif gh_sub=$(grep -oE '(^|[;&|([:space:]])gh[[:space:]]+(pr|issue)[[:space:]]+(create|comment|edit|review)' <<<"$COMMAND" | head -1) && [ -n "$gh_sub" ]; then
         ACTION="gh $(sed -E 's/^.*gh[[:space:]]+//; s/[[:space:]]+/ /g' <<<"$gh_sub")"
         r_flag=$(grep -oE -- '(-R|--repo)([[:space:]]+|=)[^[:space:];&|]+' <<<"$COMMAND" | head -1 | sed -E 's/^(-R|--repo)([[:space:]]+|=)//')
@@ -334,7 +486,9 @@ if [ "$scan_rc" -eq 2 ] && [ -n "$PATTERNS_FILE" ]; then
 
 $PATTERNS_FILE has an invalid line, so only the built-in patterns were checked."
 fi
-[ "$scan_rc" -eq 1 ] || exit 0   # 0 = clean; 2 = scanner usage error → fail open
+# 0 = clean; 2 = scanner usage error → fail open. Clean over a cut-off text is
+# not clean, so that asks too.
+[ "$scan_rc" -eq 1 ] || [ "$TRUNCATED" = 1 ] || exit 0
 
 # Keep the per-class headers and hit lines; drop the scanner's trailing summary
 # (it names the temp dir and addresses a human running the scan by hand).
@@ -348,8 +502,16 @@ else
     vis_text="the visibility of ${SLUG:-the destination} could not be determined (treated as public)"
 fi
 
-reason="Public-repo leak gate: $vis_text, and this $ACTION would publish text matching internal-identifier patterns:
-$findings$patterns_note
+headline="this $ACTION would publish text matching internal-identifier patterns:
+$findings"
+[ "$scan_rc" -eq 1 ] || headline="this $ACTION could only be checked in part. Nothing was found in the part that was read."
+if [ "$TRUNCATED" = 1 ]; then
+    patterns_note="$patterns_note
+
+The files this command adds hold more than $MAX_ADD_BYTES bytes of new text, and only the first part was checked. Run \`git add\` as its own command first: the commit is then checked against exactly what is staged."
+fi
+
+reason="Public-repo leak gate: $vis_text, and $headline$patterns_note
 
 Genericize them first (/documentation-plugin:public-export-sanitization has the placeholder checklist), or approve if they are meant to be public."
 
