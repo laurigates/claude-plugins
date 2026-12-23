@@ -1,7 +1,7 @@
 ---
 created: 2025-02-01
-modified: 2026-02-14
-reviewed: 2026-02-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ha-automations
 description: Home Assistant automation creation and management. Use when working with HA triggers, conditions, actions, scripts, scenes, or blueprints.
 user-invocable: false
@@ -29,43 +29,47 @@ automation:
     description: "What this automation does"
     mode: single  # single, restart, queued, parallel
 
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.motion
         to: "on"
 
-    condition:
+    conditions:
       - condition: time
         after: "08:00:00"
         before: "22:00:00"
 
-    action:
-      - service: light.turn_on
+    actions:
+      - action: light.turn_on
         target:
           entity_id: light.living_room
 ```
+
+Automations written before 2024.10 use `trigger:`/`condition:`/`action:` with
+`platform:` and `service:`. Home Assistant still accepts them, so leave working
+ones alone and do not mix both spellings in one automation.
 
 ## Trigger Types
 
 ### State Triggers
 
 ```yaml
-trigger:
+triggers:
   # Basic state change
-  - platform: state
+  - trigger: state
     entity_id: binary_sensor.door
     to: "on"
     from: "off"
 
   # With duration
-  - platform: state
+  - trigger: state
     entity_id: binary_sensor.motion
     to: "off"
     for:
       minutes: 5
 
   # Attribute change
-  - platform: state
+  - trigger: state
     entity_id: climate.thermostat
     attribute: current_temperature
 ```
@@ -73,23 +77,23 @@ trigger:
 ### Time Triggers
 
 ```yaml
-trigger:
+triggers:
   # Specific time
-  - platform: time
+  - trigger: time
     at: "07:00:00"
 
   # Input datetime
-  - platform: time
+  - trigger: time
     at: input_datetime.alarm_time
 
   # Time pattern (every hour)
-  - platform: time_pattern
+  - trigger: time_pattern
     hours: "*"
     minutes: 0
     seconds: 0
 
   # Every 15 minutes
-  - platform: time_pattern
+  - trigger: time_pattern
     minutes: "/15"
 ```
 
@@ -100,7 +104,7 @@ Other trigger types (numeric state, sun, device, event, webhook, template, zone)
 ### State Conditions
 
 ```yaml
-condition:
+conditions:
   # Single entity
   - condition: state
     entity_id: binary_sensor.door
@@ -124,7 +128,7 @@ condition:
 ### Time Conditions
 
 ```yaml
-condition:
+conditions:
   # Time range
   - condition: time
     after: "08:00:00"
@@ -155,20 +159,20 @@ Other condition types (numeric state, sun, template, zone, logical, shorthand) a
 
 ## Action Types
 
-### Service Calls
+### Performing Actions
 
 ```yaml
-action:
-  # Basic service call
-  - service: light.turn_on
+actions:
+  # One target
+  - action: light.turn_on
     target:
       entity_id: light.living_room
     data:
       brightness_pct: 80
-      color_temp: 350
+      color_temp_kelvin: 2850
 
   # Multiple targets
-  - service: light.turn_off
+  - action: light.turn_off
     target:
       entity_id:
         - light.bedroom
@@ -179,8 +183,8 @@ action:
 ### Delays and Waits
 
 ```yaml
-action:
-  - service: light.turn_on
+actions:
+  - action: light.turn_on
     target:
       entity_id: light.living_room
 
@@ -190,7 +194,7 @@ action:
 
   # Wait for trigger
   - wait_for_trigger:
-      - platform: state
+      - trigger: state
         entity_id: binary_sensor.motion
         to: "off"
     timeout:
@@ -205,17 +209,17 @@ action:
 ### If/Then/Else (Modern)
 
 ```yaml
-action:
+actions:
   - if:
       - condition: state
         entity_id: binary_sensor.motion
         state: "on"
     then:
-      - service: light.turn_on
+      - action: light.turn_on
         target:
           entity_id: light.hallway
     else:
-      - service: light.turn_off
+      - action: light.turn_off
         target:
           entity_id: light.hallway
 ```
@@ -234,17 +238,17 @@ For advanced action patterns (choose, repeat, variables, parallel execution), sc
 ```yaml
 automation:
   - alias: "Motion Light"
-    mode: restart
-    max: 10  # For queued/parallel
-    max_exceeded: silent  # silent, warning, error
+    mode: queued
+    max: 10  # queued and parallel only; minimum 2
+    max_exceeded: silent  # or a log level; default warning
 ```
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Find automation | `grep -r "alias:" config/automations.yaml` |
-| Find triggers | `grep -r "platform: state" config/ --include="*.yaml"` |
-| List scripts | `grep -r "^  [a-z_]*:" config/scripts.yaml` |
-| Find scenes | `grep -r "^  - name:" config/scenes.yaml` |
-| Check automation IDs | `grep -r "^  - id:" config/automations.yaml` |
+| Find automation | `grep -n "alias:" config/automations.yaml` |
+| Find triggers | `grep -rnE "(trigger\|platform): state" config/ --include="*.yaml"` |
+| List scripts | `grep -nE "^[a-z0-9_]+:" config/scripts.yaml` |
+| Find scenes | `grep -nE "^( *- \|  )name:" config/scenes.yaml` |
+| Check automation IDs | `grep -nE "^ *- id:" config/automations.yaml` |

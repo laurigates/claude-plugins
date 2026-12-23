@@ -7,25 +7,25 @@ Detailed reference material for Home Assistant automations, triggers, conditions
 ### Numeric State Triggers
 
 ```yaml
-trigger:
+triggers:
   # Above threshold
-  - platform: numeric_state
+  - trigger: numeric_state
     entity_id: sensor.temperature
     above: 25
 
   # Below threshold
-  - platform: numeric_state
+  - trigger: numeric_state
     entity_id: sensor.battery
     below: 20
 
   # Between range
-  - platform: numeric_state
+  - trigger: numeric_state
     entity_id: sensor.humidity
     above: 30
     below: 60
 
   # With duration
-  - platform: numeric_state
+  - trigger: numeric_state
     entity_id: sensor.power
     above: 1000
     for:
@@ -34,20 +34,24 @@ trigger:
 
 ### Sun Triggers
 
+The automation editor writes the newer `sun.sunset` and `sun.sunrise` triggers
+(and `zone.entered` / `zone.left` for zones); the `sun` and `zone` forms shown
+here still work.
+
 ```yaml
-trigger:
+triggers:
   # Sunset
-  - platform: sun
+  - trigger: sun
     event: sunset
     offset: "-00:30:00"  # 30 min before
 
   # Sunrise
-  - platform: sun
+  - trigger: sun
     event: sunrise
     offset: "00:15:00"  # 15 min after
 
   # Sun elevation
-  - platform: numeric_state
+  - trigger: numeric_state
     entity_id: sun.sun
     attribute: elevation
     below: -6  # Civil twilight
@@ -56,16 +60,16 @@ trigger:
 ### Device Triggers
 
 ```yaml
-trigger:
+triggers:
   # Button press
-  - platform: device
+  - trigger: device
     domain: mqtt
     device_id: abc123
     type: action
     subtype: single
 
   # Zigbee button
-  - platform: device
+  - trigger: device
     device_id: def456
     domain: zha
     type: remote_button_short_press
@@ -75,27 +79,27 @@ trigger:
 ### Event Triggers
 
 ```yaml
-trigger:
+triggers:
   # HA start
-  - platform: homeassistant
+  - trigger: homeassistant
     event: start
 
   # Custom event
-  - platform: event
+  - trigger: event
     event_type: custom_event
     event_data:
       action: button_press
 
   # Tag scanned
-  - platform: tag
+  - trigger: tag
     tag_id: my-tag-id
 ```
 
 ### Webhook Triggers
 
 ```yaml
-trigger:
-  - platform: webhook
+triggers:
+  - trigger: webhook
     webhook_id: my_webhook_id
     allowed_methods:
       - POST
@@ -105,8 +109,8 @@ trigger:
 ### Template Triggers
 
 ```yaml
-trigger:
-  - platform: template
+triggers:
+  - trigger: template
     value_template: >-
       {{ states('sensor.temp') | float > 25 and
          is_state('binary_sensor.window', 'off') }}
@@ -117,14 +121,14 @@ trigger:
 ### Zone Triggers
 
 ```yaml
-trigger:
-  - platform: zone
+triggers:
+  - trigger: zone
     entity_id: person.user
     zone: zone.home
     event: enter  # or leave
 
   # Multiple people
-  - platform: zone
+  - trigger: zone
     entity_id:
       - person.user1
       - person.user2
@@ -137,7 +141,7 @@ trigger:
 ### Numeric State Conditions
 
 ```yaml
-condition:
+conditions:
   - condition: numeric_state
     entity_id: sensor.temperature
     above: 18
@@ -147,7 +151,7 @@ condition:
 ### Sun Conditions
 
 ```yaml
-condition:
+conditions:
   - condition: sun
     after: sunset
     after_offset: "-01:00:00"
@@ -158,7 +162,7 @@ condition:
 ### Template Conditions
 
 ```yaml
-condition:
+conditions:
   - condition: template
     value_template: >-
       {{ states('sensor.power') | float < 100 and
@@ -168,7 +172,7 @@ condition:
 ### Zone Conditions
 
 ```yaml
-condition:
+conditions:
   - condition: zone
     entity_id: person.user
     zone: zone.home
@@ -177,7 +181,7 @@ condition:
 ### Logical Conditions
 
 ```yaml
-condition:
+conditions:
   # AND (default)
   - condition: and
     conditions:
@@ -209,8 +213,8 @@ condition:
 ### Shorthand Conditions
 
 ```yaml
-condition:
-  # Simple state check (shorthand)
+conditions:
+  # A template string is a complete condition
   - "{{ is_state('binary_sensor.door', 'off') }}"
 
   # Multiple checks
@@ -223,7 +227,7 @@ condition:
 ### Choose (If/Else)
 
 ```yaml
-action:
+actions:
   - choose:
       # First condition
       - conditions:
@@ -231,7 +235,7 @@ action:
             entity_id: input_select.mode
             state: "Movie"
         sequence:
-          - service: light.turn_on
+          - action: light.turn_on
             target:
               entity_id: light.living_room
             data:
@@ -243,7 +247,7 @@ action:
             entity_id: input_select.mode
             state: "Party"
         sequence:
-          - service: light.turn_on
+          - action: light.turn_on
             target:
               entity_id: light.living_room
             data:
@@ -251,7 +255,7 @@ action:
 
     # Default (else)
     default:
-      - service: light.turn_on
+      - action: light.turn_on
         target:
           entity_id: light.living_room
         data:
@@ -261,12 +265,12 @@ action:
 ### Repeat
 
 ```yaml
-action:
+actions:
   # Count-based
   - repeat:
       count: 3
       sequence:
-        - service: light.toggle
+        - action: light.toggle
           target:
             entity_id: light.notification
         - delay:
@@ -279,7 +283,7 @@ action:
           entity_id: binary_sensor.motion
           state: "on"
       sequence:
-        - service: light.turn_on
+        - action: light.turn_on
           target:
             entity_id: light.hallway
         - delay:
@@ -292,7 +296,7 @@ action:
         - light.bedroom
         - light.kitchen
       sequence:
-        - service: light.turn_off
+        - action: light.turn_off
           target:
             entity_id: "{{ repeat.item }}"
         - delay:
@@ -302,12 +306,12 @@ action:
 ### Variables
 
 ```yaml
-action:
+actions:
   - variables:
       current_brightness: "{{ state_attr('light.living_room', 'brightness') | int }}"
       new_brightness: "{{ [current_brightness + 25, 255] | min }}"
 
-  - service: light.turn_on
+  - action: light.turn_on
     target:
       entity_id: light.living_room
     data:
@@ -317,18 +321,18 @@ action:
 ### Parallel Execution
 
 ```yaml
-action:
+actions:
   - parallel:
-      - service: light.turn_on
+      - action: light.turn_on
         target:
           entity_id: light.living_room
-      - service: media_player.play_media
+      - action: media_player.play_media
         target:
           entity_id: media_player.speaker
         data:
           media_content_id: "http://example.com/sound.mp3"
           media_content_type: music
-      - service: notify.mobile_app
+      - action: notify.mobile_app_phone
         data:
           message: "Welcome home!"
 ```
@@ -350,7 +354,7 @@ script:
             min: 0
             max: 100
     sequence:
-      - service: light.turn_on
+      - action: light.turn_on
         target:
           area_id: bedroom
         data:
@@ -358,7 +362,7 @@ script:
           transition: 30
       - delay:
           minutes: 5
-      - service: media_player.play_media
+      - action: media_player.play_media
         target:
           entity_id: media_player.bedroom_speaker
         data:
@@ -372,7 +376,7 @@ script:
       - repeat:
           count: 5
           sequence:
-            - service: light.toggle
+            - action: light.toggle
               target:
                 entity_id: "{{ target_light }}"
             - delay:
@@ -387,22 +391,22 @@ scene:
     icon: mdi:movie
     entities:
       light.living_room:
-        state: on
+        state: "on"
         brightness: 50
-        color_temp: 400
+        color_temp_kelvin: 2500
       light.ceiling:
-        state: off
+        state: "off"
       media_player.tv:
-        state: on
+        state: "on"
       cover.blinds:
         state: closed
 
   - name: "Good Morning"
     entities:
       light.bedroom:
-        state: on
+        state: "on"
         brightness: 200
-        color_temp: 300
+        color_temp_kelvin: 3300
       cover.bedroom_blinds:
         state: open
 ```
@@ -415,25 +419,25 @@ scene:
 automation:
   - alias: "Motion Light"
     mode: restart
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.motion
         to: "on"
-    condition:
+    conditions:
       - condition: numeric_state
         entity_id: sensor.lux
         below: 50
-    action:
-      - service: light.turn_on
+    actions:
+      - action: light.turn_on
         target:
           entity_id: light.hallway
       - wait_for_trigger:
-          - platform: state
+          - trigger: state
             entity_id: binary_sensor.motion
             to: "off"
             for:
               minutes: 2
-      - service: light.turn_off
+      - action: light.turn_off
         target:
           entity_id: light.hallway
 ```
@@ -443,26 +447,26 @@ automation:
 ```yaml
 automation:
   - alias: "Away Mode Thermostat"
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.anyone_home
         to: "off"
         for:
           minutes: 30
-    action:
-      - service: climate.set_preset_mode
+    actions:
+      - action: climate.set_preset_mode
         target:
           entity_id: climate.thermostat
         data:
           preset_mode: away
 
   - alias: "Home Mode Thermostat"
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.anyone_home
         to: "on"
-    action:
-      - service: climate.set_preset_mode
+    actions:
+      - action: climate.set_preset_mode
         target:
           entity_id: climate.thermostat
         data:
@@ -474,14 +478,14 @@ automation:
 ```yaml
 automation:
   - alias: "Door Left Open"
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.front_door
         to: "on"
         for:
           minutes: 5
-    action:
-      - service: notify.mobile_app_phone
+    actions:
+      - action: notify.mobile_app_phone
         data:
           title: "Door Alert"
           message: "Front door has been open for 5 minutes"
@@ -493,13 +497,13 @@ automation:
                 title: "Lock Door"
 
   - alias: "Handle Door Notification Response"
-    trigger:
-      - platform: event
+    triggers:
+      - trigger: event
         event_type: mobile_app_notification_action
         event_data:
           action: "LOCK_DOOR"
-    action:
-      - service: lock.lock
+    actions:
+      - action: lock.lock
         target:
           entity_id: lock.front_door
 ```

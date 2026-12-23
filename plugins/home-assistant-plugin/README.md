@@ -90,16 +90,16 @@ config/
 ```yaml
 automation:
   - alias: "Example"
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.motion
         to: "on"
-    condition:
+    conditions:
       - condition: time
         after: "08:00:00"
         before: "22:00:00"
-    action:
-      - service: light.turn_on
+    actions:
+      - action: light.turn_on
         target:
           entity_id: light.living_room
 ```
