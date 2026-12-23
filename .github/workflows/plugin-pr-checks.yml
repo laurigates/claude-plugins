@@ -333,6 +333,13 @@ jobs:
         # bare and 66 broad grants; the self-tests run under `Test: Skill scripts`.
         run: bash scripts/check-bare-bash-grant.sh
 
+      - name: Check that skills that ask name a fallback
+        # pi, OpenCode and Antigravity have no tool named AskUserQuestion, so a
+        # skill that asks through it says what to do there (#4006,
+        # .claude/rules/skill-execution-structure.md). Baseline-held skills are
+        # WARN (exit 0); a new one or a stale baseline entry is ERROR (exit 1).
+        run: bash scripts/check-ask-user-fallback.sh
+
       - name: Check changed skills' grants match their commands
         # The pre-commit hook skill-grant-check (#3755) never runs for a commit
         # that skips hooks, a claude.yml push or a cloud session, so the same
