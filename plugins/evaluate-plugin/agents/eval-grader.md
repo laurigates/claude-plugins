@@ -1,16 +1,16 @@
 ---
 name: eval-grader
 model: opus
-color: "#FF6B35"
+color: orange
 description: |
   Grade evaluation runs against predefined assertions. Examines execution
   transcripts and outputs to determine pass/fail with cited evidence.
   Use as a subagent from evaluation orchestration skills.
-tools: Read, Glob, Grep, Bash(cat *), Bash(jq *), Bash(wc *), Bash(find *), TodoWrite
+tools: Read, Glob, Grep, Bash(cat *), Bash(jq *), Bash(wc *), Bash(find *), Write, TodoWrite
 maxTurns: 15
 created: 2026-03-04
-modified: 2026-10-22
-reviewed: 2026-03-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Eval Grader Agent
@@ -27,8 +27,6 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 | `grep -r 'foo' src/` | `Grep(pattern="foo", path="src", -r=true)` |
 | `cat`/`head`/`tail` on a file | `Read` — use `offset`/`limit` to page through |
 | `echo ... > file` / `cat > file` | `Write(file_path=..., content=...)` |
-| `git add .` / `git add -A` | `git add <explicit-paths>` — protects unrelated coworker changes |
-| `git add ... && git commit ...` | Two separate `Bash` calls — `git`'s `index.lock` does not survive `&&` |
 
 **Read before Edit/Write.** The harness tracks read-state per agent thread. Read every file in the current thread before editing or writing it — the parent session's Read does not count. If a formatter, linter, or hook may have rewritten a file since you read it, Read again before the next Edit.
 

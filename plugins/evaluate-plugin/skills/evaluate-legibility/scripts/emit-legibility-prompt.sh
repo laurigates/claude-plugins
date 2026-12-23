@@ -5,7 +5,7 @@
 # The body of evaluate-legibility/SKILL.md stays declarative: it invokes this
 # script to get the haiku dispatch prompt, then hands the PROMPT block to a
 # Task subagent. Keeping the prompt assembly here collapses the skill's
-# permission surface to `Bash(bash *)` (see .claude/rules/agentic-permissions.md).
+# permission surface to this one script (see .claude/rules/agentic-permissions.md).
 #
 # Reuses the cold-read-gate dispatch contract by name reference — see
 # agent-patterns-plugin:cold-read-gate. The reader persona and output schema

@@ -2,14 +2,14 @@
 name: evaluate-legibility
 description: Cold-read a SKILL.md with a zero-context agent reader to check its intent is legible. Use when validating whether a skill says clearly when to invoke it and how to start.
 args: <plugin/skill-name>
-allowed-tools: Task, Read, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/emit-legibility-prompt.sh *), Bash(find *), Task, Read, Glob, TodoWrite
 argument-hint: "git-plugin/git-commit"
 model: opus
 agent: general-purpose
 created: 2026-06-13
-modified: 2026-12-03
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-06-13
+reviewed: 2026-12-23
 ---
 
 # /evaluate:legibility
@@ -57,9 +57,14 @@ Execute this legibility gate:
 
 ### Step 1: Resolve the prompt
 
-The [Context](#context) block ran `emit-legibility-prompt.sh`, which resolved the
-target `SKILL.md` absolute path and emitted the cold-reader dispatch prompt
-between `=== PROMPT ===` and `=== END PROMPT ===`.
+Run the emitter from the repo root, with the target from `$ARGUMENTS`:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/emit-legibility-prompt.sh --plugin-skill <plugin/skill>
+```
+
+It resolves the target `SKILL.md` to an absolute path and prints the cold-reader
+dispatch prompt between `=== PROMPT ===` and `=== END PROMPT ===`.
 
 If `STATUS=ERROR`, report the `ERROR=` line and stop (bad argument or missing
 SKILL.md). Otherwise read `SKILL_PATH=` and the `=== PROMPT ===` block.
@@ -104,8 +109,7 @@ the deliverable; fixing them is a separate, human-confirmed step.
 
 | Context | Command |
 |---------|---------|
-| Resolve path + emit prompt | `bash plugins/evaluate-plugin/skills/evaluate-legibility/scripts/emit-legibility-prompt.sh --plugin-skill <plugin/skill>` |
-| Run the script test | `bash plugins/evaluate-plugin/scripts/tests/test-emit-legibility-prompt.sh` |
+| Resolve path + emit prompt | `bash ${CLAUDE_SKILL_DIR}/scripts/emit-legibility-prompt.sh --plugin-skill <plugin/skill>` |
 
 ## Quick Reference
 

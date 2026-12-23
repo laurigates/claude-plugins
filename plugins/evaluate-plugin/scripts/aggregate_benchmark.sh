@@ -53,19 +53,20 @@ for bf in "${benchmark_files[@]}"; do
 
   # Determine status
   status="FAIL"
-  pct=$(echo "$mean_pass_rate * 100" | bc -l 2>/dev/null || echo "0")
-  pct_int=${pct%.*}
-  if [ "${pct_int:-0}" -ge 80 ]; then
+  # jq, not bc: bc is missing from many images, and its fallback scored 0.
+  # The epsilon keeps 0.58 * 100 (57.99… in floating point) at 58.
+  pct_int=$(jq -n --argjson r "$mean_pass_rate" '$r * 100 + 1e-9 | floor')
+  if [ "$pct_int" -ge 80 ]; then
     status="PASS"
     passing=$((passing + 1))
-  elif [ "${pct_int:-0}" -ge 50 ]; then
+  elif [ "$pct_int" -ge 50 ]; then
     status="PARTIAL"
     partial=$((partial + 1))
   else
     failing=$((failing + 1))
   fi
 
-  total_pass_rate=$(echo "$total_pass_rate + $mean_pass_rate" | bc -l 2>/dev/null || echo "$total_pass_rate")
+  total_pass_rate=$(jq -n --argjson t "$total_pass_rate" --argjson r "$mean_pass_rate" '$t + $r')
 
   entry=$(jq -n \
     --arg sn "$skill_name" \
@@ -84,7 +85,7 @@ done
 
 # Compute overall pass rate
 if [ "$evaluated_count" -gt 0 ]; then
-  overall_pass_rate=$(echo "$total_pass_rate / $evaluated_count" | bc -l 2>/dev/null || echo "0")
+  overall_pass_rate=$(jq -n --argjson t "$total_pass_rate" --argjson n "$evaluated_count" '$t / $n')
 else
   overall_pass_rate=0
 fi
@@ -121,4 +122,4 @@ jq -n \
 
 echo "Plugin benchmark written to $plugin_path/eval-results/plugin-benchmark.json"
 echo "Skills evaluated: $evaluated_count / $total_skills"
-echo "Overall pass rate: $(printf '%.0f' "$(echo "$overall_pass_rate * 100" | bc -l 2>/dev/null || echo 0)")%"
+echo "Overall pass rate: $(jq -n --argjson r "$overall_pass_rate" '$r * 100 | round')%"
