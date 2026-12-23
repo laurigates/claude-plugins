@@ -36,7 +36,10 @@ The block was removed on this evidence (decided 2026-12-23, #4072).
 Limits: one git version, one platform, one run. The second process loops without
 a pause, so the failure rates of the last three arms are far above what an
 editor or a parallel tool call would cause. Only the comparison between them
-carries over. fsmonitor was not tested.
+carries over. fsmonitor was not tested. The script commits with a pathspec
+(`git commit … -- file`), which builds a temporary index beside the real one. The
+plain form behaves alike: with `-- file` removed, 300 commits per arm gave 0, 0,
+33, 35 and 42 failures in the order of the table, and no other failure.
 
 ## Run
 
