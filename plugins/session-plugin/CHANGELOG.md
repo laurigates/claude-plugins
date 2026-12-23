@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.6...session-plugin-v1.22.0) (2026-12-23)
+
+
+### Features
+
+* **session-plugin:** check every session-end for operations no skill covers ([#4177](https://github.com/laurigates/claude-plugins/issues/4177)) ([f098692](https://github.com/laurigates/claude-plugins/commit/f098692be4b315886ae4e953323f3229a49cd763))
+
 ## [1.21.6](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.5...session-plugin-v1.21.6) (2026-12-23)
 
 
