@@ -35,6 +35,7 @@
 # Exit:  0 every suite carries a detectable control, 1 one does not, 2 usage.
 set -uo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -50,16 +51,17 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ROOT_DIR" ] || ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT_DIR" || exit 2
+command -v python3 >/dev/null 2>&1 || { echo "check-evals-abstention.sh: python3 is required to list the files to scan" >&2; exit 2; }
 
 # Counted in the loop, not via ${#files[@]}: expanding an empty array is an
 # unbound-variable error under set -u on bash < 4.4 (#2333).
 files=()
 scanned=0
 while IFS= read -r -d '' f; do
-  files+=("${f#./}")
+  [ "${f##*/}" = evals.json ] || continue
+  files+=("$f")
   scanned=$((scanned + 1))
-done < <(find . \( -path '*/.claude/worktrees' -o -path './dist' -o -name node_modules -o -name .git \) -prune \
-           -o -type f -name evals.json -print0 | LC_ALL=C sort -z)
+done < <(python3 "$SCRIPT_DIR/lib/repo_files.py" "$ROOT_DIR")
 
 # One python pass over every file: JSON is parsed, not grepped, so a pattern or
 # assertion text that merely mentions "abstain" cannot satisfy the guard.

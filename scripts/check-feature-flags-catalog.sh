@@ -37,6 +37,7 @@ set -uo pipefail
 
 PROJECT_DIR=""
 STRICT=0
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while [ $# -gt 0 ]; do
     case "$1" in
         --project-dir) PROJECT_DIR="$2"; shift 2 ;;
@@ -84,9 +85,8 @@ fi
 # whole tree whenever the root is ITSELF an agent worktree, and the scan
 # collapses to zero — the same false-clean this comment is about.
 #
-# The prunes replace what rg previously got for free from .gitignore
-# (`.claude/worktrees/` agent clones, `dist/` OpenCode export build output — #1492,
-# #2214) plus its explicit `!**/tests/**` glob: test fixtures construct FAKE
+# lib/repo_files.py leaves out ignored files (#4162), agent clones and build
+# output (#1492, #2214). `tests/` is skipped here: test fixtures construct FAKE
 # flags to prove the gate fires, which would read as undocumented.
 #
 # Collected with a `while read -r -d ''` loop rather than `mapfile -d ''`:
@@ -97,17 +97,14 @@ fi
 source_files=()
 files_scanned=0
 while IFS= read -r -d '' f; do
+    case "/$f" in
+        */tests/*|/scripts/check-feature-flags-catalog.sh) continue ;;
+        *.sh|*/templates/*) ;;
+        *) continue ;;
+    esac
     source_files+=("$f")
     files_scanned=$((files_scanned + 1))
-done < <(cd "$PROJECT_DIR" && find . \
-    -path '*/.claude/worktrees/*' -prune -o \
-    -path '*/dist/*' -prune -o \
-    -path '*/node_modules/*' -prune -o \
-    -path '*/.git/*' -prune -o \
-    -path '*/tests/*' -prune -o \
-    -path './scripts/check-feature-flags-catalog.sh' -prune -o \
-    \( -name '*.sh' -o -path '*/templates/*' \) \
-    -type f -print0 2>/dev/null | sort -z)
+done < <(python3 "$SCRIPT_DIR/lib/repo_files.py" "$PROJECT_DIR")
 
 # `files_scanned` is counted in the loop rather than read as `${#array[@]}`:
 # expanding an EMPTY array is itself an unbound-variable error under `set -u`

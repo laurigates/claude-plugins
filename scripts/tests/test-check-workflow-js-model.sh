@@ -71,6 +71,16 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
+# Without python3 no file is listed, and an empty scan must not read as clean.
+no_python="$(mktemp -d)" || exit 1
+for tool in bash awk sed grep tr cut head cat dirname git; do
+    ln -s "$(command -v "$tool")" "$no_python/$tool"
+done
+out="$(PATH="$no_python" bash "$CHECK" --strict 2>/dev/null)"
+check "no python3: --strict fails" 1 "$?"
+check "no python3: the finding names it" 1 "$(grep -c 'TYPE=no_python' <<<"$out")"
+rm -rf "$no_python"
+
 [ -f "$CHECK" ] || { echo "missing script: $CHECK" >&2; exit 1; }
 
 WORK="$(mktemp -d)"

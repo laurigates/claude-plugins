@@ -45,6 +45,7 @@ KillShell|TaskStop|background work is stopped through the task tools
 MultiEdit|Edit|Edit gained replace_all; MultiEdit was removed
 TaskOutput|Read|removed in 2.1.277; read the background task output file with Read'
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -61,9 +62,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ROOT_DIR" ] || ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
-# Discovery runs from INSIDE the root against RELATIVE paths, so a scan root
-# that is itself an agent worktree cannot match its own prune (#2219/#2290).
+# lib/repo_files.py lists root-relative paths, so read them from the root.
 cd "$ROOT_DIR" || exit 2
+command -v python3 >/dev/null 2>&1 || { echo "check-dead-tool-grants.sh: python3 is required to list the files to scan" >&2; exit 2; }
 
 files_scanned=0
 grants_seen=0
@@ -71,7 +72,8 @@ issue_count=0
 findings=""
 first_reason=""
 
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+  case "$f" in *.md) ;; *) continue ;; esac
   files_scanned=$((files_scanned + 1))
   # Only frontmatter-style grant lines, and the authoring-rule tables that seed
   # them. Prose naming a retired tool is documentation, not a grant.
@@ -90,20 +92,15 @@ while IFS= read -r f; do
       # a grant entry is delimited by list punctuation or a backtick.
       if grep -qE "(^|[,\` ])${name}([,\` ]|$)" <<<"$line"; then
         issue_count=$((issue_count + 1))
-        [ -n "$first_reason" ] || first_reason="dead_tool_grant: ${f#./} grants ${name}: ${why}"
-        findings="${findings}  - SEVERITY=ERROR TYPE=dead_tool_grant FILE=${f#./} TOOL=${name} FIX=${succ} MSG=${why}
+        [ -n "$first_reason" ] || first_reason="dead_tool_grant: $f grants ${name}: ${why}"
+        findings="${findings}  - SEVERITY=ERROR TYPE=dead_tool_grant FILE=$f TOOL=${name} FIX=${succ} MSG=${why}
 "
       fi
     done <<EOF
 $DENYLIST
 EOF
   done < <(grep -hE '^(allowed-tools|tools):|^\| *[A-Za-z ]+ *\| *`[A-Za-z, ()*]+` *\|' "$f" 2>/dev/null || true)
-done < <(find . \
-  -path '*/.git/*' -prune -o \
-  -path '*/.claude/worktrees/*' -prune -o \
-  -path './dist/*' -prune -o \
-  -path '*/node_modules/*' -prune -o \
-  -name '*.md' -print 2>/dev/null || true)
+done < <(python3 "$SCRIPT_DIR/lib/repo_files.py" "$ROOT_DIR")
 
 echo "=== DEAD TOOL GRANTS ==="
 echo "FILES_SCANNED=$files_scanned"

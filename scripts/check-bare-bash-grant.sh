@@ -123,11 +123,10 @@ lib_dir, proj_dir, baseline, update, list_only = sys.argv[1:6]
 plugin_args = sys.argv[6:]
 sys.path.insert(0, lib_dir)
 from allowed_tools import classify, read_allowed_tools  # noqa: E402
+from repo_files import repo_files  # noqa: E402
 update = update == "1"
 list_only = list_only == "1"
 scoped = bool(plugin_args)
-
-PRUNE = {".claude", "dist"}  # .claude/worktrees copies, the dist/ export
 
 
 def one_line(text):
@@ -155,16 +154,11 @@ else:
     plugin_dirs = sorted(d for d in glob.glob("plugins/*-plugin")
                          if os.path.isdir(d))
 
-skill_files = []
-for pdir in plugin_dirs:
-    # Walking from <plugin>/skills/ never reaches <plugin>/.claude/worktrees/ or
-    # <plugin>/dist/; the prune covers a copy nested below skills/ itself.
-    for root, dirs, files in os.walk(os.path.join(pdir, "skills")):
-        dirs[:] = sorted(d for d in dirs if d not in PRUNE)
-        for name in files:
-            if name in ("SKILL.md", "skill.md"):
-                skill_files.append(os.path.normpath(os.path.join(root, name)))
-skill_files.sort()
+skill_roots = tuple(os.path.normpath(pdir) + "/skills/" for pdir in plugin_dirs)
+skill_files = [
+    rel for rel in repo_files(".")
+    if rel.startswith(skill_roots) and os.path.basename(rel) in ("SKILL.md", "skill.md")
+]
 
 
 # --- allowed-tools parsing: scripts/lib/allowed_tools.py (shared with

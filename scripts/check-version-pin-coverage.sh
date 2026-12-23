@@ -229,9 +229,9 @@ cd "$proj_dir" || { echo "check-version-pin-coverage.sh: cannot cd to $proj_dir"
 declare -a scan_files=()
 while IFS= read -r -d '' file; do
   scan_files+=("$file")
-done < <(find . -path '*/.claude/worktrees/*' -prune -o \
-           -path '*/dist/*' -prune -o \
-           -path '*/skills/*' -name '*.md' -type f -print0 2>/dev/null)
+done < <(python3 "$script_dir/lib/repo_files.py" . | while IFS= read -r -d '' rel; do
+  case "/$rel" in (*/skills/*.md) printf './%s\0' "$rel" ;; esac
+done)
 files_scanned=${#scan_files[@]}
 
 # Zero files scanned is two different states and they must be distinguishable.
@@ -386,8 +386,11 @@ fi
 # (the built-in defaults below are Renovate's own, which do not change often).
 if command -v python3 >/dev/null 2>&1; then
   template_report="$(
-    python3 - "$proj_dir" <<'PY'
+    python3 - "$proj_dir" "$script_dir/lib" <<'PY'
 import json, os, re, sys
+
+sys.path.insert(0, sys.argv[2])
+from repo_files import repo_files  # noqa: E402
 
 proj = sys.argv[1]
 
@@ -442,12 +445,12 @@ files = 0
 covered = 0
 issues = []
 
-for dirpath, dirnames, filenames in os.walk(proj):
-    dirnames[:] = [
-        d for d in dirnames
-        if d not in (".git", "node_modules", "dist") and d != "worktrees"
-    ]
-    parts = os.path.relpath(dirpath, proj).split(os.sep)
+by_dir = {}
+for rel in repo_files(proj):
+    by_dir.setdefault(os.path.dirname(rel), []).append(os.path.basename(rel))
+for rel_dir, filenames in sorted(by_dir.items()):
+    dirpath = os.path.join(proj, rel_dir)
+    parts = rel_dir.split("/")
     # Only a `templates/` tree that lives directly inside a plugins/*-plugin directory.
     if not any(
         parts[i].endswith("-plugin") and parts[i + 1] == "templates"

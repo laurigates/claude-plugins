@@ -175,6 +175,8 @@ set -uo pipefail
 # rewriting exactly this line.
 DELEGATION_ALLOWLIST_DEFAULT=""
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 proj_dir=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -202,17 +204,17 @@ cd "$proj_dir" 2>/dev/null || {
   exit 2
 }
 
-# The default corpus is DISCOVERED, never listed. `.claude/worktrees/` holds
-# full clones of this repo and `dist/` holds generated copies; both would be
-# double-counted (issues #1492 / #2214). The walk starts at `.` because the cd
-# above already put us inside the root (#2219 / #2290).
+# The default corpus is DISCOVERED, never listed. lib/repo_files.py leaves out
+# the copies that would be double-counted: agent clones, generated output
+# (issues #1492 / #2214) and ignored files (#4162). Paths are root-relative.
+command -v python3 >/dev/null 2>&1 || {
+  echo "check-delegation-reachability.sh: python3 is required to list the files to scan" >&2
+  exit 2
+}
+skill_docs="$(python3 "$SCRIPT_DIR/lib/repo_files.py" . | tr '\0' '\n' |
+  grep -E '(^|/)plugins/.*-plugin/skills/.*\.md$' || true)"
 discover_scope() {
-  find . \
-    -path './.claude/worktrees/*' -prune -o \
-    -path './dist/*' -prune -o \
-    -path '*/plugins/*-plugin/skills/*/SKILL.md' -print |
-    sed 's|^\./||' |
-    sort
+  grep '/SKILL\.md$' <<<"$skill_docs" || true
 }
 
 scope_is_repo_wide=true
@@ -400,15 +402,11 @@ done
 # so the per-skill cost is a lookup rather than a `find` fork.
 declare -A SIDECARS=()
 while IFS= read -r sidecar; do
+  [ -n "$sidecar" ] || continue
   sidecar_rest="${sidecar#*/skills/}"
   sidecar_owner="${sidecar%%/skills/*}/skills/${sidecar_rest%%/*}"
   SIDECARS[$sidecar_owner]="${SIDECARS[$sidecar_owner]:-} $sidecar"
-done < <(find . \
-  -path './.claude/worktrees/*' -prune -o \
-  -path './dist/*' -prune -o \
-  -path '*/plugins/*-plugin/skills/*' -name '*.md' ! -name 'SKILL.md' -type f -print |
-  sed 's|^\./||' |
-  sort)
+done < <(grep -v '/SKILL\.md$' <<<"$skill_docs" || true)
 
 # Each scan unit is `<owning SKILL.md>|<file to scan>`. The owner is what
 # Class A compares against (a sidecar naming its own skill's command documents
