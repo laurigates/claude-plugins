@@ -2,10 +2,10 @@
 name: firmware-dump-region-map
 description: Enumerate every region of a firmware/BIOS/SPI-flash dump before reverse-engineering one. Use when handed a flash image and about to carve out the EC, a DXE driver or the ME region. Covers the flash descriptor, extracting compressed UEFI volumes (raw grep misses strings), and host-vs-device split.
 user-invocable: false
-allowed-tools: Bash(uefi-firmware-parser *), Bash(binwalk *), Bash(ifdtool *), Bash(UEFIExtract *), Bash(grep *), Bash(rg *), Bash(python3 -I *), Read, Grep, Glob
+allowed-tools: Bash(uefi-firmware-parser *), Bash(binwalk *), Bash(ifdtool *), Bash(UEFIExtract *), Bash(grep *), Bash(rg *), Bash(wc -l), Bash(python3 -I *), Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Firmware-Dump Region Map
@@ -34,7 +34,9 @@ Map them before carving one:
 # Region/descriptor + ME layout:
 UEFIExtract <dump>.bin            # or: ifdtool -d <dump>.bin   (coreboot)
 # UEFI volume + module tree (extracts and DECOMPRESSES):
-uefi-firmware-parser -e <dump>.bin -O <outdir>
+# -b searches the whole image; without it a dump whose first volume is not at a
+# known offset exits 2. (-O is a flag, not an output path.)
+uefi-firmware-parser -b -e -q -o <outdir> <dump>.bin
 # Quick triage of boundaries / embedded blobs:
 binwalk <dump>.bin
 ```
@@ -46,11 +48,12 @@ for anything inside a compressed firmware volume, even when it's there. That's a
 absence-looks-like-an-answer trap, not evidence the content is missing.
 
 ```sh
-grep -c -a _FVH <dump>.bin        # N firmware volumes present (compressed)
+grep -a -o _FVH <dump>.bin | wc -l   # firmware volumes visible (grep -c counts lines)
 # -> then EXTRACT, and search the decompressed modules:
 rg -a 'MyAcpiDevice|FPKY' <outdir>
+rg -a -E utf-16le 'Boot Manager' <outdir>   # UEFI UI strings are UTF-16
 # a GUID is bytes, little-endian mixed-endian: search after extraction
-python3 -c "import sys;d=open('<module>','rb').read();print(d.count(bytes.fromhex('<le-guid-hex>')))"
+python3 -I -c "d=open('<module>','rb').read();print(d.count(bytes.fromhex('<le-guid-hex>')))"
 ```
 
 Only strings in uncompressed regions (often the EC/MCU image, or the descriptor)
