@@ -169,6 +169,9 @@ for chain in \
     "cd r && git remote add . x" \
     "git add ./a.ts .env.example && git commit -m x" \
     "git add -n . && git status" \
+    "git add -N . && git diff" \
+    'git commit -m "$(printf "fix: x; git add . is blocked")"' \
+    $'cat <<\'E F\'\ngit add .\nE F' \
     $'git commit -m "stage first\n\ncd x && git add -A"' \
     $'git commit -m "stage; git add . is bad\n"' \
     $'git commit -m "$(cat <<\'EOF\'\nsay "hi"\ngit add -A\nEOF\n)"'; do
@@ -199,9 +202,24 @@ for chain in \
     "time git add -A" \
     "true & git add -A && git commit -m x" \
     "git stage -A" \
+    $'N=$((1 << 2))\ngit add -A' \
+    $'((x<<=1))\ngit add -A' \
+    $'V="$(jq -r .v <<<"$J")"\ngit add -A' \
+    "git status && timeout 60 git add . && git commit -m x" \
+    "git add ./* && git commit -m x" \
+    $'git commit -m $\'don\\\'t\' && git add -A' \
+    "echo \"\$(echo \"it's\")\"; git add -A" \
+    "bash -c 'git add -A'" \
+    'x="$(git add -A)"' \
     $'git add \\\n  . && git commit -m x'; do
     assert_exit_complex "GUARD: '${chain//$'\n'/ }' still blocks (broad staging)" 2 "$chain"
 done
+
+# A long quoted body must stay well inside the hook's 5 s timeout.
+SECONDS=0
+assert_exit_complex "GUARD: broad staging after a 100 KB message blocks" 2 \
+    "git commit -m '$(yes 'some words here' | head -c 100000)' && git add -A"
+[ "$SECONDS" -le 3 ] || { echo "  FAIL: 100 KB message took ${SECONDS}s"; FAIL=$((FAIL + 1)); }
 
 # A chain written in a heredoc body or a quoted argument is data (#1587).
 heredoc_body_cmd=$(cat <<'OUTER'
