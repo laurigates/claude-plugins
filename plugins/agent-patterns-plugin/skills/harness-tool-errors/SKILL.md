@@ -169,7 +169,8 @@ variations (different quoting, prepended `env`, etc.) — it will be
 denied again. Either:
 
 1. Use the alternative tool suggested in the denial message.
-2. Hand the exact command to the user with `! <cmd>` for them to run.
+2. Hand the exact command to the user with `! <cmd>` for them to run; several
+   commands go in one `&&` chain (`agent-patterns-plugin:user-command-handoff`).
 
 See `handling-blocked-hooks.md` (in claude-plugins) for the user-handoff
 template.

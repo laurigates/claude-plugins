@@ -252,6 +252,13 @@ Never fabricate an identifier you are about to test against: take it from the sy
 - `sed -n` extraction of the shipped text, and borrowing a control set when yours is empty
 - `chmod +x` + `command -v` + an unmistakable sentinel for stubbed CLIs
 
+#### `user-command-handoff`
+Print commands the user has to run as one pasteable line, chained with `&&`: checks first, destructive steps after the step they depend on.
+
+**When to use:**
+- Telling the user to run two or more commands themselves: a blocked hook, `sudo`, a sign-in, a force push
+- A skill or script prints next steps as commands
+
 #### `local-run-handoff`
 Hand a probe, test or bug repro to the user's own machine as a one-command bundle (`just run <slug>`), and read the verdict back from `results/summary.txt` instead of asking for pasted output.
 

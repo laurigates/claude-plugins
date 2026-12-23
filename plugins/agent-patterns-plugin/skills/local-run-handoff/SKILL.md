@@ -65,7 +65,7 @@ Where the bundle is written depends on where the agent runs:
 |---|---|
 | On the user's machine | Straight into the probe root |
 | In the cloud, with the user's probe folder attached | Scaffold with `--root` pointing at the attached folder, or scaffold locally and copy the directory through the folder tools |
-| In the cloud, no folder access | Push the bundle to a scratch branch and hand over a `git fetch` + run line |
+| In the cloud, no folder access | Push the bundle to a scratch branch and hand over one line that fetches it, checks it out in a new worktree and runs the probe, chained with `&&` |
 
 ### Step 3: Write the probe logic
 
@@ -95,7 +95,8 @@ channels).
 ### Step 5: Hand over one line
 
 Give the user exactly the `RUN=` line the scaffolder printed, plus what the
-codes mean in one sentence. Do not ask them to paste output when a channel
+codes mean in one sentence. When the user must run something else as well, chain
+it in the same line (`agent-patterns-plugin:user-command-handoff`). Do not ask them to paste output when a channel
 returns it.
 
 ### Step 6: Collect and act

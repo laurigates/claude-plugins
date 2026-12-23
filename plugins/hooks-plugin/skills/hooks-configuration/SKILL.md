@@ -158,7 +158,7 @@ When a PreToolUse hook blocks a command:
 
 1. Explain why the command is required
 2. Describe alternatives considered and why they won't work
-3. Provide exact command for user to run manually
+3. Provide exact command for user to run manually; several commands go on one line joined with `&&` (`agent-patterns-plugin:user-command-handoff`)
 4. Let user decide
 
 ## Timeout Guidelines

@@ -46,7 +46,6 @@ plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash($L
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(bash -n run.sh *)
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(darwin *)
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(gh pr comment *)
-plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(git fetch *)
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(just archive *)
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(just list *)
 plugins/agent-patterns-plugin/skills/local-run-handoff	ungranted_command	Bash(just run *)

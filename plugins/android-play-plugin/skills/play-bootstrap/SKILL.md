@@ -60,11 +60,13 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/play-doctor.sh
    (`play`, `keystore`, `sa-key`, `play-doctor`), resolving the plugin the way the
    existing `play` recipe does. Copy them from a repo already on the pipeline.
 5. **Keys and secrets: the user runs these** (they touch the Keychain, Google
-   Cloud and GitHub secrets):
+   Cloud and GitHub secrets). Fill in the values and give them as two lines, each
+   stopping at its first failure. Skip the first when the app already has an
+   upload keystore. In the second, access comes first: `rotate` tests the new
+   key against the app.
    ```
    keystore.sh generate --app <name> && keystore.sh secrets && keystore.sh backup --to <dir>
-   sa-key.sh rotate --sa <deploy SA> --repo <owner/repo>
-   playctl access --apply
+   playctl access --apply && sa-key.sh rotate --sa <deploy SA> --repo <owner/repo>
    ```
    Check the result with `gh secret list` and
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/sa-key.sh list --sa <deploy SA> --repo <owner/repo>`.
