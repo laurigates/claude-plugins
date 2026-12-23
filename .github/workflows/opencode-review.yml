@@ -15,5 +15,8 @@ jobs:
       # The default ruleset requires conversation resolution, so each inline
       # comment would block merging until resolved (laurigates/.github#100).
       inline-comments: false
+      # The run stops 3 minutes earlier. The free model needs more than the
+      # default 12 minutes on a large PR, and a stopped run reviews nothing.
+      timeout-minutes: 28
     secrets:
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
