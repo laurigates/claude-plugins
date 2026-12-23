@@ -64,6 +64,7 @@ Comprehensive reference for Claude Code hook events, schemas, and patterns. This
 |-------|--------------|-----------------|
 | `Stop` | **Main agent** finishes responding | none |
 | `StopFailure` | The turn ends due to an API error (rate limit, auth failure, etc.) (2.1.78+) | none |
+| `Interrupt` | An interrupt ends the main conversation's turn, where `Stop` does not fire (2.1.335+) | source: `user`, `session`, `system` |
 | `SubagentStart` | A subagent (Task tool) is about to start | subagent type |
 | `SubagentStop` | A **subagent** finishes | none |
 
@@ -304,6 +305,12 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 
 `background_tasks` and `session_crons` were added in 2.1.145 — they let a `Stop` or `SubagentStop` hook see still-running background tasks and scheduled crons before deciding whether to block the turn (e.g. don't nag about "unfinished work" while a background build is mid-flight).
 
+Since 2.1.339 `last_assistant_message` no longer carries an earlier turn's reply when the turn ended with no text; treat it as possibly missing or empty.
+
+### Interrupt (2.1.335+)
+
+`source` is `user` (also when the request does not say who sent it), `session` (Claude in another session) or `system` (a hook, plugin, permission check or service). `reason` is `stop`, `permission_denied`, `rewind` or `other`; optional `via` is `terminal` or `client`. The hook cannot block: its output (except `terminalSequence`), its exit code, `async` and `asyncRewake` are ignored. Default timeout 30 s. It does not run while Claude Code exits, or when queued messages are sent with `Ctrl+Enter`.
+
 ### WorktreeCreate (2.1.50+)
 
 ```json
@@ -520,6 +527,8 @@ Optionally modify the tool input before execution:
 > **Note (2.1.85)**: The same `updatedInput` + `permissionDecision: "allow"` shape can satisfy an `AskUserQuestion` call — a headless integration collects the answer through its own UI and hands it back as `updatedInput`, instead of the question reaching a terminal.
 
 > **Note (2.1.300)**: `updatedInput` from `PreToolUse` and `PermissionRequest` hooks is validated like Claude's own tool input: unknown keys are dropped, and input the tool rejects denies the call. A hook that rewrites input must emit a shape the tool accepts, or its rewrite becomes a denial.
+
+> **Note (2.1.339)**: Direct-API and gateway sessions may warn that hooks which edit tool input will behave differently once auto mode's built-in safety check ends. The changelog does not say what changes. Until it does, do not make a safety property depend on an `updatedInput` rewrite being accepted unreviewed: deny with a reason that names the safe form instead.
 
 ### PostToolUse -- Replace Tool Output (2.1.121+)
 
@@ -817,6 +826,10 @@ HTTP hooks send hook data to a URL endpoint instead of executing a shell command
 
 The HTTP endpoint returns the same JSON schema as command hooks for the given event. Non-2xx responses are treated as hook failures.
 
+### Hosts under the Bash sandbox (2.1.339+)
+
+With the Bash sandbox on, list each hook URL's host in `sandbox.network.allowedDomains`. 2.1.339 changed how HTTP hooks are sent behind a company proxy, and on self-hosted runners with `--proxy-authorization-*`, so a hook whose host is missing there can stop working on upgrade.
+
 ---
 
 ## Async Hooks
@@ -1045,6 +1058,7 @@ Exit code 2 blocks even when the hook's stdout JSON fails schema validation (2.1
 | `PermissionRequest` | Tool | 2.1.50 |
 | `Stop` | Agent | |
 | `StopFailure` | Agent | 2.1.78 |
+| `Interrupt` | Agent | 2.1.335 |
 | `SubagentStart` | Agent | |
 | `SubagentStop` | Agent | |
 | `WorktreeCreate` | Worktree | 2.1.50 |

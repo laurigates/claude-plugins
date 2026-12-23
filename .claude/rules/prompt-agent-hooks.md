@@ -1,6 +1,6 @@
 ---
 created: 2026-02-27
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -78,7 +78,7 @@ Not all events support prompt/agent hooks.
 | `Notification` | Notification routing is mechanical |
 | `DirectoryAdded` (2.1.219+) | Directory registration is mechanical, similar to WorktreeCreate/Remove — placed here by analogy; the changelog does not state its supported hook types explicitly, confirm against code.claude.com/docs |
 
-> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). Upstream does not say whether `prompt` or `agent` hooks run on it, so it is in neither table: use a `command` hook, whose check of a known command string is mechanical, until the docs confirm the other types. A settings file naming the event on 2.1.331 or older opens a dialog at start.
+> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). It and `Interrupt` (2.1.335) take `command`, `http` and `mcp_tool` hooks, not `prompt` or `agent` ones.
 
 > **Note (2.1.142)**: Attempting to register a prompt- or agent-type hook for `SessionStart`, `Setup`, or `SubagentStart` now fails fast with a clear "use a command-type hook instead" error. Previously these registrations were silently dropped, making misconfiguration hard to diagnose. If you need LLM judgment at session start, run a command hook that shells out to `claude --print` or another deterministic invocation.
 

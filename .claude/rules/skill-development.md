@@ -138,6 +138,7 @@ language: <python|typescript|go|rust|etc>  # Specify primary language (optional)
 agent: <agent-name>                         # Specify custom agent to execute skill (optional)
 disallowed-tools: <Comma-separated list>    # Remove tools while skill is active (optional, 2.1.152+)
 disable-model-invocation: true              # User-only: Claude cannot invoke the skill (optional)
+background: false                            # Keep the skill in the conversation (optional)
 effort: low                                  # Override session effort while skill is active (optional): low|medium|high|xhigh|max, default inherits
 when_to_use: <short trigger guidance>        # Optional: additional triggering guidance beyond description
 paths:                                       # Optional: glob-scoped auto-activation
@@ -157,6 +158,7 @@ hooks:                                       # Skill-scoped hooks (optional)
 - **`disallowed-tools`** (2.1.152+): Comma-separated list of tools to remove from the model while this skill is active. Complements `allowed-tools` (which grants tools) by subtracting tools — useful for keeping a focused skill from reaching for capabilities it shouldn't use. Also supported on slash commands.
 - **`disable-model-invocation`**: When `true`, the skill is reserved for the user: its description leaves Claude's context, and the model cannot invoke it through the Skill tool. It also keeps the skill from being preloaded into subagents. Use it for workflows with side effects whose timing the user should control. It says nothing about how the body is processed once the user runs `/name` (`scripts/check-delegation-reachability.sh` guards prose that tells it to). A `/name` the **user** types mid-message is announced to Claude as a skill even when gated (2.1.287); before 2.1.292, a compaction summary repeating `/name` let Claude invoke a gated skill.
 - **`effort`**: Overrides the session effort level (`low|medium|high|xhigh|max`) while this skill is active; default inherits the session. Before 2.1.295, a skill's `allowed-tools` and `effort` were dropped when the Skill tool finished before the response stream ended, which denied the skill's Bash commands in `-p` runs — intermittent CI denials on older clients can have this cause. Set it `low` only on genuinely mechanical wrappers — see Model Selection below.
+- **`background`**: `false` keeps the skill in the conversation. For a `context: fork` skill that means waiting for the result (`skill-fork-context.md`). Since 2.1.337 Desktop, cloud and Remote Control sessions also offer "Run in background" for any running skill, except on third-party providers, and `false` turns that off. Set it on a skill whose next step needs the user or the skill's own output.
 - **`when_to_use`**: Additional triggering guidance beyond `description`, for a skill whose activation conditions need more than one or two sentences to disambiguate from siblings.
 - **`paths`**: Glob-scoped auto-activation — the skill's guidance is treated as relevant only when a matching file is in scope (see `.claude/rules/context-engineering.md`). Keep brace groups (`{a,b,c}`) modest — a `paths:` value with many brace groups could OOM-kill or stall the CLI at startup before 2.1.217 added a budget bound; the bound caps the blast radius today, but an enormous glob is still wasted startup cost.
 - **`hooks`**: Define hooks that are only active when this skill is loaded. Uses the same schema as settings.json hooks. Agent `Stop` hooks are converted to `SubagentStop` when the agent runs as a subagent. The skills of one source (a repo, the user's folder or a plugin) share a cap of 1,024 hooks and 16,384 matcher characters per session (2.1.304; `hooks-reference.md`). When policy allows hooks from plugins only, a main-conversation skill whose hooks are kept out also loses its `allowed-tools` (2.1.304).
@@ -204,6 +206,15 @@ Since 2.1.290, a `!` shell command containing raw control characters other than 
 Since 2.1.301, substitution fills only the first 64 argument names, each up to 64 characters; a skill with more or longer names stalled before. Keep `args:` well inside both. Since 2.1.299, `UserPromptSubmit` hooks run before a skill expands, so they gate its `!` shell lines (detail and the frontmatter-hook caveat: `hooks-reference.md`). A `!` line no longer runs twice when a newer message interrupts it (2.1.299).
 
 > **Escaping a literal `$` (2.1.163+)**: a `$` immediately before a digit is treated as a positional substitution (`$0`, `$1`, …). To emit a **literal** `$` before a digit in a skill/command body, escape it as `\$` — e.g. write `\$5.00` to render `$5.00` instead of substituting argument 5. Only `$` followed by a digit needs escaping; a `$` before a letter or space is left alone.
+
+Since 2.1.334 `${user_config.KEY}` in a plugin skill or agent falls back to the option's declared default.
+
+### Loading Fixes (2.1.334–2.1.339)
+
+- Nested braces in a rule's or skill's `paths:` (`src/{a,b/{c,d}}/*.ts`) expand correctly (2.1.334). Before, some of the named files never matched, so write separate globs if older clients matter. No `paths:` in this repo nests braces.
+- A skill with `disable-model-invocation: true` is no longer refused when the user asks for it in a message sent while Claude works (2.1.336).
+- Several Skill calls in one reply no longer re-send the agent list and MCP instructions each time (2.1.334). MCP-server skills (beta) no longer disappear when the server rate-limits a second start-up request (2.1.337).
+- `CLAUDE.md` `@`-imports of Markdown files load when a comma or period follows (2.1.339).
 
 ### Model Selection
 
