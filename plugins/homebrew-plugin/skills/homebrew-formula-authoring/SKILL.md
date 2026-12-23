@@ -1,7 +1,7 @@
 ---
 created: 2026-12-04
-modified: 2026-12-04
-reviewed: 2026-12-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: homebrew-formula-authoring
 description: "Homebrew formula Ruby: binary and source formulas, depends_on, test do, livecheck. Use when writing, fixing or reviewing a formula for a tap."
 user-invocable: false
@@ -36,7 +36,6 @@ top (`homebrew-plugin:homebrew-core-eligibility`).
 class Mytool < Formula
   desc "One-line description, no leading article"
   homepage "https://github.com/<owner>/mytool"
-  version "1.4.0"
   license "MIT"
 
   on_macos do
@@ -65,6 +64,11 @@ class Mytool < Formula
   end
 end
 ```
+
+`brew` reads the version from the URL, and `brew audit` rejects a `version` line
+that repeats it ("redundant with version scanned from URL"). dist writes that
+line into its generated formulas, so for those run
+`brew audit --except=version` or expect the finding.
 
 Compute each checksum from the published asset, never from a local build:
 `curl -fsSL <url> | shasum -a 256`, or `brew fetch --formula <formula>` after
@@ -176,6 +180,14 @@ the wrong thing:
 homebrew-core requires a working `livecheck` that does not `skip`.
 
 ## Verify
+
+`brew` refuses to load a formula from an untrusted tap, including one you just
+generated yourself, so `audit`, `livecheck` and `test` fail until it is
+trusted:
+
+```bash
+brew trust --formula <tap>/<formula>
+```
 
 | Check | Command |
 |-------|---------|
