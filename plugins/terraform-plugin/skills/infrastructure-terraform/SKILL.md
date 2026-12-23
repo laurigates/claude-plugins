@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: infrastructure-terraform
 description: "Terraform IaC: HCL, state management, modules, plan-apply workflows. Use when the user mentions Terraform, HCL, terraform plan/apply, tfstate, or IaC provisioning."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(terraform init *), Bash(terraform plan *), Bash(terraform validate *), Bash(terraform fmt *), Bash(terraform show *), Bash(terraform graph *), Bash(terraform state list *), Bash(terraform state show *), Bash(terraform state pull *), Bash(tflint *), Bash(tfsec *), Bash(checkov *), Bash(dot *), Edit, Write, TodoWrite
+allowed-tools: Glob, Grep, Read, Bash(terraform init *), Bash(terraform plan *), Bash(terraform validate *), Bash(terraform fmt *), Bash(terraform show *), Bash(terraform graph *), Bash(terraform state list *), Bash(terraform state show *), Bash(terraform state pull *), Bash(tflint *), Bash(trivy config *), Bash(checkov *), Bash(opa eval --data policy.rego --input tfplan.json *), Bash(dot *), Edit, Write, TodoWrite
 ---
 
 # Infrastructure Terraform
@@ -72,11 +72,12 @@ because it cannot see the recipe body.
 ```bash
 # Core workflow
 terraform init                   # Initialize working directory
-terraform plan                   # Generate execution plan
-terraform apply                  # Apply changes
-terraform destroy               # Destroy infrastructure
+terraform plan -out=tfplan       # Save the execution plan
+terraform show tfplan            # Review it
+terraform apply tfplan           # Apply exactly that plan
+terraform plan -destroy -out=tfplan  # Plan a teardown, then show and apply it
 
-# State management
+# State inspection
 terraform state list            # List all resources
 terraform state show <resource> # Show specific resource
 terraform state pull > backup.tfstate  # Backup state
@@ -93,21 +94,22 @@ terraform -chdir=gcp validate   # Validate gcp/ configuration
 terraform -chdir=gcp plan       # Plan from specific directory
 terraform -chdir=modules/vpc init  # Init module directory
 
-# Debugging
-export TF_LOG=DEBUG             # Enable debug logging
-terraform plan -out=tfplan      # Save plan for review
-terraform show tfplan           # View saved plan
+# Debugging (set TF_LOG on the command: an export does not reach the next Bash call)
+mkdir -p tmp && TF_LOG=DEBUG TF_LOG_PATH=tmp/tf.log terraform plan
 ```
+
+terraform-plugin's `validate-terraform-apply.sh` hook blocks an apply that does
+not name a saved plan file, and `-auto-approve` in every form. A plan file and
+`terraform state pull` output hold secrets in plain text: keep both out of git.
 
 ## Best Practices
 
 **Module Structure**
 ```hcl
 module "vpc" {
-  source  = "./modules/vpc"
-  version = "1.0.0"
+  source = "./modules/vpc" # "version" is valid only with a registry source
 
-  vpc_cidr = var.vpc_cidr
+  vpc_cidr    = var.vpc_cidr
   environment = var.environment
 }
 
@@ -132,14 +134,16 @@ variable "environment" {
 ```hcl
 terraform {
   backend "s3" {
-    bucket         = "my-terraform-state"
-    key            = "prod/terraform.tfstate"
-    region         = "us-east-1"
-    encrypt        = true
-    dynamodb_table = "terraform-locks"
+    bucket       = "my-terraform-state"
+    key          = "prod/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true # S3-native locking, Terraform 1.10+
   }
 }
 ```
+
+`dynamodb_table` is deprecated in favour of `use_lockfile`.
 
 **Provider Configuration**
 ```hcl
@@ -147,10 +151,10 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 6.0"
     }
   }
-  required_version = ">= 1.5"
+  required_version = ">= 1.10"
 }
 ```
 
@@ -162,11 +166,18 @@ terraform {
 terraform state list
 terraform state show aws_instance.web
 
-# State recovery
-terraform refresh
-terraform plan -refresh-only
+# Drift: show it, then record it in state without changing infrastructure
+terraform plan -refresh-only -out=refresh.tfplan
+terraform apply refresh.tfplan
+
+# Adopt an existing resource (its resource block must already exist)
 terraform import aws_instance.existing i-1234567890
 ```
+
+An `import` block (Terraform 1.5+) does the same through a reviewable plan, and
+`terraform plan -generate-config-out=generated.tf` writes the missing resource
+block. `terraform refresh` is deprecated: it writes state without showing the
+changes first.
 
 **Error Resolution**
 ```bash
@@ -174,9 +185,11 @@ terraform import aws_instance.existing i-1234567890
 terraform init -upgrade
 terraform init -reconfigure
 
-# Resource conflicts
-terraform taint aws_instance.broken
-terraform apply -target=aws_instance.web
+# Recreate one broken resource (replaces the deprecated `terraform taint`)
+terraform plan -replace=aws_instance.broken -out=tfplan
+
+# Recover from a partial failure by limiting the plan to one resource
+terraform plan -target=aws_instance.web -out=tfplan
 ```
 
 ## Agentic Optimizations
@@ -187,7 +200,7 @@ terraform apply -target=aws_instance.web
 | Check format (CI) | `terraform fmt -check -recursive` |
 | Validate config | `terraform -chdir=path/to/dir validate` |
 | Compact plan | `terraform plan -compact-warnings` |
-| JSON plan output | `terraform plan -out=plan.tfplan && terraform show -json plan.tfplan` |
+| JSON plan output | `terraform plan -out=tfplan >/dev/null && terraform show -json tfplan` |
 | List resources | `terraform state list` |
 
 ## Quick Reference
@@ -202,5 +215,6 @@ terraform apply -target=aws_instance.web
 | `-out=FILE` | Save plan to file |
 | `-target=RESOURCE` | Target specific resource |
 | `-refresh-only` | Only refresh state, no changes |
+| `-replace=RESOURCE` | Destroy and recreate one resource |
 
-For detailed debugging patterns, advanced module design, CI/CD integration, and troubleshooting strategies, see REFERENCE.md.
+For state migration, module design, cloud provider patterns, testing, policy as code and CI/CD pipelines, see [REFERENCE.md](REFERENCE.md).

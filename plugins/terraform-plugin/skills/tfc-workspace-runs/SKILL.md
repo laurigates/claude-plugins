@@ -1,25 +1,24 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: tfc-workspace-runs
-description: "List TFC runs across known workspaces (github, sentry, gcp, onelogin, twingate). Use when checking TFC status or listing runs by workspace. Requires TFE_TOKEN."
+description: "List TFC runs across a configured set of workspaces by name. Use when checking TFC status or listing runs by workspace. Requires TFE_TOKEN and TFE_ORG."
 user-invocable: false
 allowed-tools: Bash(curl *), Bash(jq *), Bash(column *), Read
 ---
 
 # Terraform Cloud Workspace Runs
 
-Convenience wrapper for quick access to runs in Forum Virium Helsinki Terraform Cloud workspaces.
+Latest and in-progress runs for a set of workspaces in one organization, addressed by name.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use a sibling instead when... |
 |---|---|
-| Listing runs for an FVH workspace by shorthand (github, sentry, gcp, onelogin, twingate) | Listing runs for a non-FVH workspace or arbitrary ID (`tfc-list-runs`) |
-| Sweeping latest runs across every FVH workspace at once | Filtering by status, operation, or source with full options (`tfc-list-runs`) |
-| Checking which FVH workspaces have in-progress runs | Reading detailed status for a single known run (`tfc-run-status`) |
-| Discovering the right run ID before drilling into logs/plan JSON | Reading plan/apply log content for a specific run (`tfc-run-logs`) |
+| Sweeping the latest run of several workspaces at once | Filtering one workspace by status, operation, source or commit (`tfc-list-runs`) |
+| Checking which workspaces have in-progress runs | Reading detailed status for a single known run (`tfc-run-status`) |
+| Finding the run ID of a workspace you know by name | Reading plan/apply log content for a specific run (`tfc-run-logs`) |
 
 ## Prerequisites
 
@@ -27,22 +26,27 @@ Convenience wrapper for quick access to runs in Forum Virium Helsinki Terraform 
 # TFE_TOKEN: user or team token.
 # Keep it in a secret manager and inject it into the command that needs it
 # instead of exporting it, e.g. `fnox exec --only TFE_TOKEN -- <cmd>` or `op run -- <cmd>`.
-export TFE_ADDRESS="app.terraform.io"    # Optional
+export TFE_ORG="<organization>"
+export TFE_WORKSPACES="<name> <name> <name>"   # Workspaces to sweep
+export TFE_ADDRESS="app.terraform.io"          # Optional
 ```
 
-## Known Workspaces
+If `TFE_ORG` or `TFE_WORKSPACES` is unset, look in the repository first: the `cloud {}` or `backend "remote"` block names the organization and workspace. To list every workspace name in the organization:
 
-| Shorthand | Full Workspace Name |
-|-----------|---------------------|
-| `github` | `infrastructure-github` |
-| `sentry` | `infrastructure-sentry` |
-| `gcp` | `infrastructure-gcp` |
-| `onelogin` | `infrastructure-onelogin` |
-| `twingate` | `infrastructure-twingate` |
+```bash
+TOKEN="${TFE_TOKEN:?TFE_TOKEN not set}"
+BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
 
-## Core Commands
+curl -gfsS --header "Authorization: Bearer $TOKEN" \
+  "$BASE_URL/organizations/${TFE_ORG:?}/workspaces?page[size]=100" | \
+  jq -r '.data[].attributes.name'
+```
 
-### Quick List Runs
+`curl` needs `-g` whenever the URL carries `page[size]` or `filter[…]`. Without it curl reads the brackets as a range and exits 3 (`bad range in URL`) before sending anything, and `-s` hides the message.
+
+Save each script to a file and run it with `bash`: zsh does not split `$TFE_WORKSPACES` into words.
+
+## Recent Runs of One Workspace
 
 ```bash
 #!/bin/bash
@@ -50,72 +54,35 @@ set -euo pipefail
 
 TOKEN="${TFE_TOKEN:?TFE_TOKEN not set}"
 BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
-ORG="ForumViriumHelsinki"
-
-# Map shorthand to full workspace name
-case "${1:-}" in
-  github)   WORKSPACE="infrastructure-github" ;;
-  sentry)   WORKSPACE="infrastructure-sentry" ;;
-  gcp)      WORKSPACE="infrastructure-gcp" ;;
-  onelogin) WORKSPACE="infrastructure-onelogin" ;;
-  twingate) WORKSPACE="infrastructure-twingate" ;;
-  *)
-    echo "Usage: $0 <workspace> [limit]"
-    echo "Workspaces: github, sentry, gcp, onelogin, twingate"
-    exit 1
-    ;;
-esac
-
+WORKSPACE="${1:?Usage: $0 <workspace-name> [limit]}"
 LIMIT="${2:-10}"
 
-# Get workspace ID
-WS_ID=$(curl -sf --header "Authorization: Bearer $TOKEN" \
-  "$BASE_URL/organizations/$ORG/workspaces/$WORKSPACE" | \
-  jq -r '.data.id')
+WS_ID=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
+  "$BASE_URL/organizations/${TFE_ORG:?}/workspaces/$WORKSPACE" | jq -r '.data.id')
 
-# List runs
-echo "Recent runs for $WORKSPACE:"
-echo ""
-
-curl -sf --header "Authorization: Bearer $TOKEN" \
+curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/workspaces/$WS_ID/runs?page[size]=$LIMIT&include=plan" | \
   jq -r '
+    (.included // []) as $inc |
     ["RUN_ID", "STATUS", "+", "~", "-", "CREATED", "MESSAGE"],
     (.data[] |
       .relationships.plan.data.id as $pid |
+      (first($inc[] | select(.id == $pid) | .attributes) // {}) as $plan |
       [
         .id,
         .attributes.status,
-        ((.included[] | select(.id == $pid) | .attributes."resource-additions") // 0 | tostring),
-        ((.included[] | select(.id == $pid) | .attributes."resource-changes") // 0 | tostring),
-        ((.included[] | select(.id == $pid) | .attributes."resource-destructions") // 0 | tostring),
+        ($plan."resource-additions" // 0),
+        ($plan."resource-changes" // 0),
+        ($plan."resource-destructions" // 0),
         .attributes."created-at"[0:16],
         (.attributes.message // "No message")[0:30]
       ]
-    ) | @tsv' | column -t
+    ) | @tsv' | column -t -s $'\t'
 ```
 
-### One-Liner Examples
+For failed runs only, add `&filter[status]=errored` to the runs URL.
 
-```bash
-# GCP workspace - recent runs
-curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/organizations/ForumViriumHelsinki/workspaces/infrastructure-gcp" | \
-  jq -r '.data.id' | \
-  xargs -I{} curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-    "https://app.terraform.io/api/v2/workspaces/{}/runs?page[size]=5" | \
-  jq -r '.data[] | "\(.id) | \(.attributes.status) | \(.attributes."created-at"[0:16])"'
-
-# GitHub workspace - failed runs only
-curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/organizations/ForumViriumHelsinki/workspaces/infrastructure-github" | \
-  jq -r '.data.id' | \
-  xargs -I{} curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-    "https://app.terraform.io/api/v2/workspaces/{}/runs?filter[status]=errored" | \
-  jq -r '.data[] | "\(.id) | \(.attributes.status) | \(.attributes.message)"'
-```
-
-### Get Latest Run for Each Workspace
+## Latest Run of Each Workspace
 
 ```bash
 #!/bin/bash
@@ -123,26 +90,20 @@ set -euo pipefail
 
 TOKEN="${TFE_TOKEN:?TFE_TOKEN not set}"
 BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
-ORG="ForumViriumHelsinki"
 
-WORKSPACES="infrastructure-github infrastructure-sentry infrastructure-gcp infrastructure-onelogin infrastructure-twingate"
+for WS in ${TFE_WORKSPACES:?}; do
+  WS_ID=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
+    "$BASE_URL/organizations/${TFE_ORG:?}/workspaces/$WS" | jq -r '.data.id')
 
-echo "Latest run for each workspace:"
-echo ""
-
-for WS in $WORKSPACES; do
-  WS_ID=$(curl -sf --header "Authorization: Bearer $TOKEN" \
-    "$BASE_URL/organizations/$ORG/workspaces/$WS" | jq -r '.data.id')
-
-  LATEST=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+  LATEST=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
     "$BASE_URL/workspaces/$WS_ID/runs?page[size]=1" | \
-    jq -r '.data[0] | "\(.id) | \(.attributes.status) | \(.attributes."created-at"[0:16])"')
+    jq -r '.data[0] // empty | "\(.id) | \(.attributes.status) | \(.attributes."created-at"[0:16])"')
 
-  echo "$WS: $LATEST"
+  echo "$WS: ${LATEST:-no runs}"
 done
 ```
 
-### Check for In-Progress Runs
+## In-Progress Runs
 
 ```bash
 #!/bin/bash
@@ -150,91 +111,20 @@ set -euo pipefail
 
 TOKEN="${TFE_TOKEN:?TFE_TOKEN not set}"
 BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
-ORG="ForumViriumHelsinki"
 
-WORKSPACES="infrastructure-github infrastructure-sentry infrastructure-gcp infrastructure-onelogin infrastructure-twingate"
+for WS in ${TFE_WORKSPACES:?}; do
+  WS_ID=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
+    "$BASE_URL/organizations/${TFE_ORG:?}/workspaces/$WS" | jq -r '.data.id')
 
-echo "Checking for in-progress runs..."
-echo ""
-
-for WS in $WORKSPACES; do
-  WS_ID=$(curl -sf --header "Authorization: Bearer $TOKEN" \
-    "$BASE_URL/organizations/$ORG/workspaces/$WS" | jq -r '.data.id')
-
-  IN_PROGRESS=$(curl -sf --header "Authorization: Bearer $TOKEN" \
-    "$BASE_URL/workspaces/$WS_ID/runs?filter[status_group]=non_final&page[size]=5" | \
-    jq -r '.data | length')
-
-  if [ "$IN_PROGRESS" -gt 0 ]; then
-    echo "$WS: $IN_PROGRESS run(s) in progress"
-    curl -sf --header "Authorization: Bearer $TOKEN" \
-      "$BASE_URL/workspaces/$WS_ID/runs?filter[status_group]=non_final" | \
-      jq -r '.data[] | "  - \(.id): \(.attributes.status)"'
-  fi
+  curl -gfsS --header "Authorization: Bearer $TOKEN" \
+    "$BASE_URL/workspaces/$WS_ID/runs?filter[status_group]=non_final" | \
+    jq -r --arg ws "$WS" '.data[] | "\($ws): \(.id) \(.attributes.status)"'
 done
 ```
 
-## Quick Reference
+No output means nothing is in progress. The list also holds runs that wait for confirmation; `tfc-run-status` tells the two apart.
 
-### Get Workspace ID
-
-```bash
-# Generic pattern
-curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/organizations/ForumViriumHelsinki/workspaces/infrastructure-gcp" | \
-  jq -r '.data.id'
-```
-
-### Workspace URLs (for reference)
-
-- **GitHub**: https://app.terraform.io/app/ForumViriumHelsinki/workspaces/infrastructure-github
-- **Sentry**: https://app.terraform.io/app/ForumViriumHelsinki/workspaces/infrastructure-sentry
-- **GCP**: https://app.terraform.io/app/ForumViriumHelsinki/workspaces/infrastructure-gcp
-- **OneLogin**: https://app.terraform.io/app/ForumViriumHelsinki/workspaces/infrastructure-onelogin
-- **Twingate**: https://app.terraform.io/app/ForumViriumHelsinki/workspaces/infrastructure-twingate
-
-## Integration with Other Skills
-
-### Get logs for latest GCP run
-
-```bash
-# Get latest run ID
-RUN_ID=$(curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/organizations/ForumViriumHelsinki/workspaces/infrastructure-gcp" | \
-  jq -r '.data.id' | \
-  xargs -I{} curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-    "https://app.terraform.io/api/v2/workspaces/{}/runs?page[size]=1" | \
-  jq -r '.data[0].id')
-
-# Then use tfc-run-logs skill to get logs
-echo "Use tfc-run-logs with run ID: $RUN_ID"
-```
-
-### Quick status check for all workspaces
-
-```bash
-# Combine with tfc-run-status for detailed info on specific runs
-```
-
-## Customization
-
-To add more workspaces, update the case statement in the script:
-
-```bash
-case "${1:-}" in
-  github)   WORKSPACE="infrastructure-github" ;;
-  sentry)   WORKSPACE="infrastructure-sentry" ;;
-  gcp)      WORKSPACE="infrastructure-gcp" ;;
-  onelogin) WORKSPACE="infrastructure-onelogin" ;;
-  twingate) WORKSPACE="infrastructure-twingate" ;;
-  # Add more here:
-  newworkspace) WORKSPACE="infrastructure-newworkspace" ;;
-  *)
-    echo "Usage: $0 <workspace>"
-    exit 1
-    ;;
-esac
-```
+The runs endpoints allow 30 requests per minute, so sweep at most that many workspaces per minute.
 
 ## See Also
 
@@ -242,4 +132,3 @@ esac
 - `tfc-run-logs`: Get plan/apply logs for a specific run
 - `tfc-run-status`: Quick status check for a run
 - `tfc-plan-json`: Get structured plan JSON output
-- `terraform-workspace-manager`: Workspace orchestration and run management

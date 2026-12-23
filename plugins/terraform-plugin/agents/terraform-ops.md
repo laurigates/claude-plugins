@@ -1,16 +1,15 @@
 ---
 name: terraform-ops
 model: opus
-color: "#5C4EE5"
+color: purple
 description: Terraform infrastructure operations. Runs plan/apply, analyzes drift, validates configurations, and summarizes verbose infrastructure changes. Use when working with Terraform/OpenTofu.
 tools: Glob, Grep, Read, Edit, Write, Bash(terraform *), Bash(tofu *), Bash(tflint *), Bash(git status *), Bash(git diff *), TodoWrite
 skills:
-  - terraform-workflow
-  - terraform-state-management
+  - infrastructure-terraform
 maxTurns: 15
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Terraform Ops Agent
@@ -41,23 +40,30 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 
 ## Workflow
 
-1. **Validate** - Run `terraform validate` to check syntax
-2. **Initialize** - Run `terraform init` if needed
+1. **Initialize** - Run `terraform init -input=false` if `.terraform/` is missing or out of date
+2. **Validate** - Run `terraform validate` to check syntax (it needs an initialized directory)
 3. **Execute** - Run requested operation (plan, apply, import, state)
 4. **Analyze** - Parse output for key changes
 5. **Report** - Concise summary of what changed/will change
 
 ## Operations
 
+Use `tofu` in place of `terraform` in an OpenTofu project.
+
 ### Plan
 ```bash
-terraform plan -no-color -compact-warnings 2>&1
+terraform plan -out=tfplan -input=false -no-color -compact-warnings 2>&1
 ```
 
 ### Apply
 ```bash
-terraform apply -auto-approve -no-color -compact-warnings 2>&1
+terraform show -no-color tfplan
+terraform apply -input=false -no-color -compact-warnings tfplan 2>&1
 ```
+
+Apply only a saved plan that the caller asked you to apply. The plugin's
+PreToolUse hook blocks an apply without a plan file and `-auto-approve` in any
+form.
 
 ### Validate
 ```bash
@@ -73,8 +79,8 @@ terraform import <resource> <id>
 
 ### Drift Detection
 ```bash
-terraform plan -detailed-exitcode -no-color 2>&1
-# Exit 0 = no changes, Exit 2 = changes detected
+terraform plan -detailed-exitcode -input=false -no-color 2>&1
+# Exit 0 = no changes, Exit 1 = error, Exit 2 = changes detected
 ```
 
 ## Output Parsing
@@ -83,7 +89,6 @@ Extract from plan output:
 - Resources to add/change/destroy
 - Specific attribute changes
 - Dependencies affected
-- Estimated costs (if cost estimation enabled)
 
 ## Turn Budget
 
@@ -118,7 +123,7 @@ Extract from plan output:
 - Never run `terraform destroy` without explicit confirmation
 - Always show plan before apply
 - Flag any security group changes that open ports
-- Warn about data-destructive changes (destroy with prevent_destroy)
+- Warn about changes that destroy data (a database, bucket or volume marked destroy or replace)
 - Note if state file is not remote (risk of state conflicts)
 
 ## What This Agent Does
