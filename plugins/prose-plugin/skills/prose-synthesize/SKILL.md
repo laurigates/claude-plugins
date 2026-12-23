@@ -5,8 +5,8 @@ args: "[prose to synthesize]"
 allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 argument-hint: <unstructured thoughts or file path>
 created: 2026-02-16
-modified: 2026-02-16
-reviewed: 2026-02-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /prose:synthesize
@@ -19,8 +19,8 @@ Synthesize unstructured thinking into a structured, actionable plan — impose o
 |------------------------|---------------------------|
 | User dumps stream-of-consciousness thoughts | Text is already structured but verbose → `/prose:distill` |
 | Scattered notes need organizing into a plan | Need to capture session learnings → `/session:distill` |
-| Brain dump needs goals, actions, priorities extracted | Need to write a plan from scratch with no input → `/blueprint:init` |
-| User says "make sense of this", "organize this" | Document needs style/tone adjustment → `prose-tone` (planned) |
+| Brain dump needs goals, actions, priorities extracted | A coding task needs a researched implementation plan → `/blueprint:prp-create` |
+| User says "make sense of this", "organize this" | A finished draft needs a style check → `/prose:check` |
 
 ## Core Principles
 
