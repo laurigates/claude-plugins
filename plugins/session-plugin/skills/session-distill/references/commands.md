@@ -10,6 +10,7 @@ commands SKILL.md shows.
 |---------|---------|
 | Distill collector (recipe candidates + hot files + process groupings) | `bash "${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh" --session-id "${CLAUDE_SESSION_ID}"` |
 | Distill qualify signal (counts only) | `bash "${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh" --session-id "${CLAUDE_SESSION_ID}" --summary` |
+| Coverage-gap register (what is already recorded) | `bash "${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh" --list` |
 | Session diff summary | `git log --stat --oneline --max-count=10` |
 | Recent commits | `git log --oneline --max-count=20` |
 | List justfile recipes | `just --list` |

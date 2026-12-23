@@ -9,7 +9,7 @@
 | Does an existing one already cover this? | Skip it |
 | Is this genuinely new and reusable? | Add it |
 | Is this reusable **beyond this repo** / would other repos benefit? | `[PROMOTE]` it to the owning plugin (PR), don't bury it in one repo's `.claude/` |
-| Is this a one-off that won't be needed again? | Skip it |
+| Is this a one-off? | Skip it when a skill already covers it. Specific to this repo and not needed again: skip it. Otherwise record a `[GAP]`: one session cannot see that it recurred elsewhere |
 
 ## Evaluation Criteria
 
@@ -92,4 +92,5 @@ proposal tag) lives in [references/routing.md](references/routing.md).
 [REDUNDANT] `old-recipe` - Superseded by new approach
 [PROMOTE] -> plugins/rust-plugin/skills/cargo-worktree-builds (new) - one seeded CARGO_TARGET_DIR per worktree agent; reusable beyond this repo, no home skill -> PR
 [PROMOTE] -> plugins/git-plugin/skills/git-pr (edit) - stacked-PR --onto squash cleanup the skill is missing -> PR
+[GAP] wait-for-remote-job - polled and parsed by hand; no skill waits for that job type -> comment on the register
 ```

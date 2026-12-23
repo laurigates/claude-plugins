@@ -1,7 +1,8 @@
 # Issue lifecycle: machine-filed and feedback issues
 
 Workflows and the `feedback-session` and `session-workflow-capture` skills
-file issues on a schedule or at session end. Each one
+file issues on a schedule or at session end, and `session-distill` comments on
+a standing one. Each one
 needs a consumer and a close rule, or it stays open and the daily
 issue-resolving Routine either skips it or asks about it (#3346). This page is
 the single statement of who processes each type, what "completed" means, and
@@ -37,6 +38,7 @@ extra candidates.
 | `fleet-drift`, `config-drift` | The same audits, before 2026-11-28 | As the `drift:` rows above | As above | Still exempt so reports filed under the old names are not grouped. `fleet-drift` stays a routing label for related work; the audits read only `drift:<surface>` |
 | Dependency Dashboard (title) | Renovate | Renovate | Not applicable | Never; Renovate owns it |
 | `Verification queue:` (title prefix) | By hand, from the 2026-11-26 convergence pass (#3868) | Lauri, or a session with the needed machine or account | Each line is ticked with a comment giving its evidence | When every line is ticked; new verification-only checks are added as lines, not filed as issues |
+| `Coverage gaps:` (title prefix, label `epic`) | Opened once by hand from the [register body](../plugins/session-plugin/skills/session-distill/references/coverage-gaps.md#register-body); `session-distill` adds one comment per gap and run, and never opens it | `session-distill` proposes a `[PROMOTE]` PR once a gap has two distinct runs; Lauri approves or declines it | Each gap has a `resolved:` comment naming the merged PR or the reason it was declined | Never: it is a rolling issue |
 
 "Monthly report" means a dated report from a monthly schedule. The supersede
 rule is Lauri's decision on #3346 (2026-11-01, decision 2, option A); the

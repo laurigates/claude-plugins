@@ -15,6 +15,10 @@ Consume the digest:
   sorted, or `literal`). A low count is the honest answer, not a broken collector.
 - `HOT_FILES` — the files this session edited/wrote most (exact paths) — where
   rule/doc updates likely land.
+- `HAND_ROLLED` — scripts this session created under a `scratchpad`, `tmp` or
+  `T` directory (`SCRIPT_n`, names only) and Bash commands that wait in a loop
+  with `sleep` (`WAIT_LOOP_COUNT`). Starting points for the coverage-gap check,
+  not findings: a gap can leave neither, and a scratch script can be a one-off.
 - `COMMIT_INTERVALS` + `COMMAND_DIGEST` — the mechanical grouping you use to
   *name* a process or sequence. The script never infers a sequence itself
   (sequence-naming is judgment); it hands you completed-work intervals.

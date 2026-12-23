@@ -1129,6 +1129,29 @@ check_skill_body() {
         issues+=("❌ ${plugin}/${skill_name}: the nothing-qualifies exit must skip to Step 6, not end before the handoff prompt")
         has_errors=true
       fi
+      # Regression: no step looked for operations done by hand that no skill
+      # covers, and a pass that does not qualify is skipped silently, so those
+      # operations were never mentioned. The check runs on every run, needs no
+      # skill to attach a finding to, and Step 5 always prints its result.
+      # PROMOTE_READY: a record approved in Step 4 can be a gap's second run,
+      # and nothing else would tell the user it is ready.
+      report_section=$(awk '/^### Step 5: Report/{f=1; next} /^### /{f=0} f' "$skill_file")
+      if ! grep -qF -- "PROMOTE_READY=true" <<<"$ask_section"; then
+        issues+=("❌ ${plugin}/${skill_name}: Step 4 must retain 'PROMOTE_READY=true' (an approved second sighting is reported as ready to promote)")
+        has_errors=true
+      fi
+      for token in "Coverage-gap check, every run" "needs no existing plugin or skill"; do
+        if ! grep -qF -- "$token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (uncovered operations are looked for before any pass qualifies)")
+          has_errors=true
+        fi
+      done
+      for token in "coverage gaps:" "covered but not loaded:"; do
+        if ! grep -qF -- "$token" <<<"$report_section"; then
+          issues+=("❌ ${plugin}/${skill_name}: Step 5 must retain '${token}' (the coverage-gap check always prints its result)")
+          has_errors=true
+        fi
+      done
     fi
     if [ "$skill_name" = "session-wrap" ] || [ "$skill_name" = "session-distill" ] || [ "$skill_name" = "session-workflow-capture" ]; then
       for token in "--orchestrated" "DEFERRED:"; do
@@ -1252,6 +1275,29 @@ check_skill_body() {
       done
       if grep -q -- 'PLUGINS_REPO" switch' <<<"$skill_corpus_text"; then
         issues+=("❌ ${plugin}/${skill_name}: SKILL.md or a sidecar must not branch the shared PLUGINS_REPO checkout — promote via a throwaway clone (issue #2113)")
+        has_errors=true
+      fi
+
+      # Regression: an operation no skill covers was judged on one sighting and
+      # left no record, so a second session could not see it had recurred. It
+      # is one comment on a standing register, behind the scan (deny file) and
+      # the cold read; an issue per gap would flood the tracker.
+      for token in "[GAP]" "coverage-gap-register.sh" "references/coverage-gaps.md"; do
+        if ! grep -qF -- "$token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (uncovered operations are recorded on the coverage-gap register)")
+          has_errors=true
+        fi
+      done
+      local gaps_file
+      gaps_file="$(dirname "$skill_file")/references/coverage-gaps.md"
+      for token in "cold-read-gate" "deny file"; do
+        if ! grep -qF -- "$token" "$gaps_file" 2>/dev/null; then
+          issues+=("❌ ${plugin}/${skill_name}: references/coverage-gaps.md must retain '${token}' (a gap record is public)")
+          has_errors=true
+        fi
+      done
+      if grep -qF -- "gh issue create" "$gaps_file" 2>/dev/null; then
+        issues+=("❌ ${plugin}/${skill_name}: references/coverage-gaps.md must not run 'gh issue create' (a gap is a comment on the register, never its own issue)")
         has_errors=true
       fi
     fi
