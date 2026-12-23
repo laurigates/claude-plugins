@@ -3,10 +3,10 @@ name: design-pseudocode
 description: Design a routine by stepwise refinement — pseudocode the intent before coding, then promote it to comments. Use when designing a complex function or non-trivial algorithm.
 args: "[target or description]"
 argument-hint: "a routine to design (free text), or a stub file|diff; omit for current change"
-allowed-tools: Read, Grep, Glob, Bash(git diff *), TodoWrite
+allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git status *), TodoWrite
 created: 2026-06-23
-modified: 2026-06-23
-reviewed: 2026-06-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design by Pseudocode
@@ -51,8 +51,8 @@ Parse `$ARGUMENTS`:
 
 - **Target or description** (optional) — a free-text description of the routine to
   design, **or** a stub file/diff whose intended logic to work out. If absent,
-  default to the current change (`git diff HEAD`) and design the routine it
-  stubs.
+  default to the current change (`git diff HEAD`, plus new files that
+  `git status --short` lists as `??`) and design the routine it stubs.
 
 ## Execution
 

@@ -40,10 +40,9 @@ which plugins are installed.
 
 ## Installation
 
-This plugin is published via the repository's marketplace. Enable it with:
-
 ```bash
-claude plugin enable software-design-plugin
+claude plugin marketplace add laurigates/claude-plugins
+claude plugin install software-design-plugin@laurigates-claude-plugins
 ```
 
 ## License
