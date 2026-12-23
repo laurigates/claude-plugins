@@ -1,13 +1,13 @@
 ---
 name: ci
 model: opus
-color: "#20BF6B"
+color: green
 description: Scaffold a complete CI/CD setup for a repo — multiple GitHub Actions workflows (test, build, release, deploy) in one isolated pass. Use when delegating a full from-scratch pipeline buildout; edit single workflows inline instead.
-tools: Glob, Grep, Read, Edit, Write, Bash(gh pr *), Bash(gh run *), Bash(gh workflow *), Bash(npm *), Bash(yarn *), Bash(bun *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), TodoWrite
+tools: Glob, Grep, Read, Edit, Write, Bash(gh pr *), Bash(gh run *), Bash(gh workflow *), Bash(npm *), Bash(yarn *), Bash(bun *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(actionlint *), TodoWrite
 maxTurns: 15
 created: 2025-12-27
-modified: 2026-10-25
-reviewed: 2026-06-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # CI Agent
@@ -44,12 +44,12 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 1. **Understand** - What needs to happen and when (triggers)
 2. **Analyze** - Check existing CI setup, project structure
 3. **Configure** - Write workflow files
-4. **Validate** - Syntax check the configuration
+4. **Validate** - Run `actionlint` on the workflow files; when it is not installed, mark validation **Not verified**
 5. **Report** - List created/updated files
 
 ## Display name convention
 
-Every workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator). When generating workflows, mirror the example snippets below. See `.claude/rules/workflow-naming.md` for the canonical rule and active domains.
+Every workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator). When generating workflows, mirror the example snippets below. When the repo has its own workflow-naming rule, that rule wins.
 
 When a workflow lists another by display name (`on.workflow_run.workflows`), the listed string must match the target's `name:` exactly — update both sides whenever a target's `name:` changes.
 
@@ -63,7 +63,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run tests
         run: npm test
 ```
@@ -78,7 +78,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy
         run: ./deploy.sh
 ```
@@ -91,16 +91,16 @@ jobs:
 | Cache deps | `actions/cache` |
 | Parallel jobs | Matrix builds |
 | Minimal permissions | `permissions:` block |
-| Pin versions | `@v4` not `@latest` |
+| Pin versions | `actions/*` by current major tag; third-party actions by full commit SHA with a `# vX.Y.Z` comment. Look the version up, the examples here age |
 | Display name convention | `name: "<Domain>: <Action>"` (quoted) |
 
 ## Language-Specific Patterns
 
 **Node.js**
 ```yaml
-- uses: actions/setup-node@v4
+- uses: actions/setup-node@v7
   with:
-    node-version: '20'
+    node-version: '24'
     cache: 'npm'
 - run: npm ci
 - run: npm test
@@ -108,7 +108,7 @@ jobs:
 
 **Python**
 ```yaml
-- uses: actions/setup-python@v5
+- uses: actions/setup-python@v7
   with:
     python-version: '3.12'
     cache: 'pip'
@@ -152,7 +152,7 @@ on the pinned toolchain. `rust-plugin:clippy-advanced` has the full pattern.
 - deploy.yml: On push to main
 
 **Validation:**
-- Syntax check passed
+- `actionlint`: passed
 ```
 
 ## What This Agent Does
@@ -164,13 +164,13 @@ on the pinned toolchain. `rust-plugin:clippy-advanced` has the full pattern.
 
 ## Team Configuration
 
-**Recommended role**: Either Teammate or Subagent
+**Recommended role**: Subagent
 
-CI configuration works in both modes. As a subagent, it handles focused pipeline setup. As a teammate, it can configure workflows in parallel with code changes.
+A from-scratch pipeline is one isolated buildout. As a teammate, it can configure workflows in parallel with code changes.
 
 | Mode | When to Use |
 |------|-------------|
-| Subagent | Single workflow configuration — create or update a specific pipeline |
+| Subagent | Full pipeline scaffold for one repo; edit a single workflow inline instead |
 | Teammate | Setting up multiple pipelines while code is being written in parallel |
 
 ## What This Agent Does NOT Do
