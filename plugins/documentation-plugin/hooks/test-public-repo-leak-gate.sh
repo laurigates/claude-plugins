@@ -156,6 +156,14 @@ expect_silent "chained add of another file does not read this one" \
     "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")"
 expect_silent "commit without an add ignores the untracked file" \
     "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")"
+mkdir -p "$PUB/.git/info"; echo new.txt >"$PUB/.git/info/exclude"
+expect_ask "chained add -f of an ignored file → ask" \
+    "$(run_hook "$(bash_json 'git add -f new.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add --force after the path → ask" \
+    "$(run_hook "$(bash_json 'git add new.txt --force && git commit -m x' "$PUB")")" "Acme project id"
+expect_silent "chained add of an ignored file without -f stages nothing" \
+    "$(run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")"
+: >"$PUB/.git/info/exclude"
 rm -f "$PUB/new.txt"; printf 'db: acme-prod-db\n' >>"$PUB/tracked.txt"
 expect_ask "chained add of a modified tracked file → ask" \
     "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")" "Acme project id"

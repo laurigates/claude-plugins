@@ -230,7 +230,10 @@ if [ "$TOOL_NAME" = "Bash" ]; then
             # runs, so read what the add will stage from the working tree.
             if [ "${#add_paths[@]}" -gt 0 ]; then
                 git -C "$REPO_DIR" diff -U0 --no-color -- "${add_paths[@]}" 2>/dev/null
-                git -C "$REPO_DIR" ls-files -z --others --exclude-standard -- "${add_paths[@]}" 2>/dev/null |
+                # `add -f` stages ignored files too (a .env), so list those as well.
+                others=(--others --exclude-standard)
+                grep -qE '[[:space:]]add([[:space:]]+[^;&|]*)?[[:space:]](--force|-[a-zA-Z]*f[a-zA-Z]*)([[:space:];&|]|$)' <<<"$COMMAND" && others=(--others)
+                git -C "$REPO_DIR" ls-files -z "${others[@]}" -- "${add_paths[@]}" 2>/dev/null |
                     while IFS= read -r -d '' p; do
                         [ -f "$REPO_DIR/$p" ] && grep -I '' "$REPO_DIR/$p" 2>/dev/null | sed 's/^/+/'
                     done
