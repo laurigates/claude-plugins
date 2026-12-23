@@ -440,6 +440,16 @@ session	DENY	ALLOW	NEWDENY	eval gh pr merge >|x 5 -R acme/ext
 session	DENY	ALLOW	NEWDENY	gh api>x -X PUT repos/acme/ext/pulls/5/merge
 session	DENY	ALLOW	NEWDENY	gh api 2>&1 -X PUT repos/acme/ext/pulls/5/merge
 session	DENY	DENY	-	true &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	sh -c 'true gh &>x gh pr merge 5 -R acme/ext'
+session	DENY	DENY	-	sh -c "true merge &>x gh pr merge 5 -R acme/ext"
+session	DENY	DENY	-	echo gh &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	gh pr view 5 &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	echo gh &>x gh pr merge 5 -b "a; b" -R acme/ext
+session	DENY	DENY	-	echo gh &>>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	echo gh &>x true &>y gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	sh <<EOF@NL@echo gh &>x gh pr merge 5 -R acme/ext@NL@EOF
+own	ALLOW	ALLOW	-	gh pr merge 5 &>x
+session	ALLOW	ALLOW	-	echo gh &>x
 session	DENY	DENY	-	echo \>& gh pr merge 5 -R acme/ext
 session	DENY	DENY	-	gh pr merge 5 2>&1&&gh pr merge 6 -R acme/ext
 own	ALLOW	ALLOW	-	gh pr merge 5 2>&1

@@ -269,12 +269,33 @@ case "$TOOL_NAME" in
       }
       # in_redir(i): the & or | at buf[i] belongs to a redirection (`2>&1`,
       # `>|x`, `&>x`) and does not end the statement: `gh pr merge 2>&1 5`
-      # merges 5. A POSIX sh reads `true &>x gh …` as two commands, so `&>` is
-      # joined only behind a statement that already names gh or merge.
+      # merges 5. A POSIX sh reads `true &>x gh …` as two commands instead;
+      # sh_reading() covers that.
       function in_redir(i,   c, p) {
         c = substr(buf, i, 1); p = (i > 1) ? substr(buf, i - 1, 1) : ""
         if ((p == ">" || (p == "<" && c == "&")) && (c == "&" || c == "|")) return (i < 3 || substr(buf, i - 2, 1) != "\\")
-        return (c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">" && substr(buf, st[ns], i - st[ns]) ~ /gh|merge/)
+        return (c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">")
+      }
+      # sh_reading(i): buf[i] starts a `&>` that in_redir joined, the bash and
+      # zsh reading. A POSIX sh ends the command at the `&`, so the rest of the
+      # statement (`>x gh pr merge 5`) is a command of its own there. Which
+      # shell runs the text is unknown, so hand that rest back to the caller
+      # to scan as well. It ends at the next operator outside quotes, or at
+      # the closing quote of the `sh -c "…"` argument it stands in.
+      function sh_reading(i,   j, qq, ch, rest) {
+        qq = 0
+        for (j = i + 1; j <= n; j++) {
+          ch = substr(buf, j, 1)
+          if (ch == "\\" && qq != 1) { j++; continue }
+          if (!in_hd && ((q == 1 && ch == SQ) || (q == 2 && ch == DQ))) break
+          if (qq) { if (ch == (qq == 1 ? SQ : DQ)) qq = 0; continue }
+          if (ch == SQ) qq = 1
+          else if (ch == DQ) qq = 2
+          else if ((index(";&|()\n", ch) || ch == BT) && !in_redir(j)) break
+        }
+        rest = substr(buf, i + 1, j - i - 1)
+        if (dequote(rest) !~ /gh|merge|[$]/ && index(rest, BT) == 0) return
+        nsub++; subt[nsub] = rest; subp[nsub] = substr(buf, 1, i)
       }
       # word_end(mm, i, n): the position after the word that starts at i. An
       # unquoted < or > ends a word without a blank, so `merge>/dev/null 5` is
@@ -772,6 +793,7 @@ case "$TOOL_NAME" in
         i = 1
         while (i <= n) {
           c = substr(buf, i, 1)
+          if (c == "&" && substr(buf, i + 1, 1) == ">" && (in_hd ? hd_nomask : (q == 0 || nomask)) && in_redir(i)) sh_reading(i)
           if (in_hd) {                                   # inside a heredoc body
             if (c == "\n") {
               t = curline; if (hd_strip) sub(/^\t+/, "", t)
