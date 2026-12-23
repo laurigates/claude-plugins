@@ -2,7 +2,7 @@
 
 **1b. Check whether labels are IaC-managed**
 
-Run: `gh label list -R $TARGET_REPO --json name,description --jq '.[].description'` (omit `-R` if no explicit target).
+Run: `gh label list -R $TARGET_REPO --limit 500 --json name,description --jq '.[].description'` (omit `-R` if no explicit target). Without `--limit`, `gh` lists 30 labels and the rest read as missing.
 
 Scan the output for IaC indicators in any label description:
 - Keywords: `terraform`, `pulumi`, `cdk`, `managed by`, `do not create`, `iac`, `infrastructure`
@@ -36,7 +36,7 @@ If IaC indicators are found **or** `labels.tf` / `labels.yaml` exist in the work
 
 Runs in Step 5, immediately before the first `gh issue create`, and only when at least one finding is approved. Skip this step if `$SKIP_SESSION_LABELS=true`. It never runs under `--dry-run` (Step 4 stops first), and Step 3 dedup does not need the labels to exist: `gh issue list --label <missing>` matches no issue, which is correct, since no issue can carry a label that does not exist.
 
-1. Check if `session-feedback` exists: `gh label list --json name --jq '.[].name' | grep -q session-feedback`
+1. Check if `session-feedback` exists: `gh label list --limit 500 --json name --jq '.[].name' | grep -qx session-feedback`
 2. If missing: `gh label create session-feedback --description "Feedback from session analysis" --color "d876e3"`
 3. Check if `positive-feedback` exists similarly.
 4. If missing: `gh label create positive-feedback --description "Skills that worked well" --color "0e8a16"`

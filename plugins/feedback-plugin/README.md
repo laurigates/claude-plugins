@@ -2,6 +2,12 @@
 
 Session feedback analysis — capture per-session skill bugs as GitHub issues, and learn recurring friction across a week of sessions via the `friction-learner` agent.
 
+## Installation
+
+```bash
+/plugin install feedback-plugin@laurigates-claude-plugins
+```
+
 ## Skills
 
 | Skill | Description |
@@ -85,6 +91,8 @@ into the model's context — and rotates at 16 MB.
 
 ### Skill usage report
 
+From a clone of this repository:
+
 ```bash
 python3 plugins/feedback-plugin/scripts/skill_usage_report.py --since 30d --include-transcripts
 ```
@@ -106,7 +114,7 @@ Agent({
 })
 ```
 
-Dry-run the pipeline manually:
+Dry-run the pipeline manually, from a clone of this repository:
 
 ```bash
 python3 plugins/feedback-plugin/scripts/friction_parse.py --since 7d --out /tmp/frictions.jsonl
@@ -160,12 +168,6 @@ A `positive-feedback` issue's lifecycle:
 either label, if the positive fetch stops covering closed issues and a date
 window, or if Step 6 stops closing cited issues. See
 `docs/archive/session-plugin-workflow.md` for the full architecture.
-
-## Hooks
-
-| Hook | Event | Purpose |
-|------|-------|---------|
-| `check-open-pr.sh` | `PreToolUse` (Bash) | Deny an *unconditional* force push (`--force` / `-f` / `+refspec`) to a branch with an open PR, steering the model to `--force-with-lease`. Include `[force-push-ok]` in the last commit message to bypass. |
 
 ## Usage
 
