@@ -32,6 +32,16 @@ and reports the binary it settled on as `VALE_BIN=` / `HARPER_BIN=`. Without
 that, a hook run on a machine with vale installed would silently drop the layer
 that encodes the rubric.
 
+harper's hits pass through `scripts/filter-harper-hits.sh` before they are
+counted. It drops `SentenceCapitalization` on a Markdown list item (`-`, `*`,
+`+` or `N.`, any indent) whose first token starts with `**` or a backtick, such
+as `- **pre-commit:** adds …`, for every `--kind` (#3990). harper reads the
+label as a lowercase sentence start, so a ticket body of label-led bullets
+otherwise yields one hit per bullet. Other rules on those lines, and the rule
+on any other line, are still reported. harper-cli prints each file's basename,
+so the filter is given the scanned paths to find the source line; a hit it
+cannot tie to exactly one file is kept.
+
 ## Three Mechanics That Bite
 
 **A vale rule can fire on nothing and look exactly like a clean document.**
