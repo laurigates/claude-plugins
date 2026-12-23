@@ -21,7 +21,8 @@
  *      linting both write `.pre-commit-config.yaml`); parallel fixers race.
  *      The `fixPlan` is returned for the SKILL to apply sequentially, outside.
  *   3. No exit code. A workflow returns a value, not a process status — the
- *      skill maps `report.overall` onto the documented 0/1/2 exit codes.
+ *      skill takes the worst of `report.overall`, the scripted rows and the
+ *      `read` rows as the documented 0/1/2 exit code.
  */
 
 export const meta = {
@@ -235,5 +236,5 @@ if (!report) {
 }
 
 // `--fix` is applied OUTSIDE, sequentially, by the skill. A workflow also
-// cannot set a process exit code — the skill maps report.overall onto one.
+// cannot set a process exit code — the skill combines report.overall with the other rows.
 return { report, fixPlan: report.fixPlan, checks, skipped }

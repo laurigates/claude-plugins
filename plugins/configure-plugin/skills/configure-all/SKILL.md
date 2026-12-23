@@ -158,9 +158,9 @@ dates. Template and probe findings:
 | 1 | Warnings found (non-blocking) |
 | 2 | Failures found (blocking) |
 
-A workflow returns a value, not a process status, so `exitCode` cannot come from
-the harness. When the Step 3 path is taken, this skill maps the returned
-`report.overall` onto the table above: `PASS` → 0, `WARN` → 1, `FAIL` → 2.
+The code is the worst of every row: `quick-check.sh`'s, the `COST=read` skills'
+and, on the Step 3 path, the workflow's `report.overall`, which covers only the
+`COST=run` rows (`PASS` → 0, `WARN` → 1, `FAIL` → 2).
 
 ## Workflow harness (template)
 

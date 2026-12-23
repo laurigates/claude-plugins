@@ -63,7 +63,7 @@ components:
   - name: configure-release-please
     domain: ci-cd
     has_script: false
-    cost: read
+    cost: run
     types: all
   - name: configure-pre-commit
     domain: ci-cd
