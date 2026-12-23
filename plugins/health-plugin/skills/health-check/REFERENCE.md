@@ -27,13 +27,13 @@ Status: [OK|WARN|ERROR]
 
 Hooks
 -----
-Status: [OK|WARN|ERROR|N/A]
+Status: [OK|WARN|ERROR], or "not configured"
 - Configured hooks: N
 - Issues: <details if any>
 
 MCP Servers
 -----------
-Status: [OK|WARN|ERROR|N/A]
+Status: [OK|WARN|ERROR], or "not configured"
 - Configured servers: N (scanned M .mcp.json locations)
 - <server-name>: <path/to/.mcp.json>
 - Shadowed: <server-name> in <outer .mcp.json> (overridden by <nearer .mcp.json>)
@@ -56,7 +56,7 @@ Recommended Actions:
 2. <action if needed>
 
 Run `/health:check --scope=registry --fix` to fix plugin registry issues.
-Run `/health:check --fix` to fix settings issues.
+Settings, hook, MCP and permission findings have no `--fix` path: fix them by hand.
 ```
 
 ## Summary Table
@@ -83,7 +83,7 @@ Include a summary table in the Step 3 report, one row per check:
 
 | Issue | Symptoms | Solution |
 |-------|----------|----------|
-| #14202 | Plugin shows "installed" but not active in project | Run `/health:check --scope=registry --fix` |
+| #14202 | Plugin shows "installed" but not active in project | Install it from this project with `claude plugin install <plugin>@<marketplace> --scope project` (or `--scope local`); `--fix` only removes orphaned entries |
 | Orphaned projectPath | Plugin was installed for deleted project | Run `/health:check --scope=registry --fix` |
 | Invalid JSON | Settings file won't load | Validate and fix JSON syntax |
 | Hook timeout | Commands hang or fail silently | Hook `timeout` is in **seconds**. `check-hooks.sh` reports `ms_timeout` at 1000 or more (a millisecond figure written as seconds; divide by 1000) and `high_timeout` above the event's limit, shown as `LIMIT=`: 300 s for `SessionStart`/`Setup` install hooks, 60 s for every other event |

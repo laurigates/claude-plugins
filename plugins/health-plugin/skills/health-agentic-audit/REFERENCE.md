@@ -7,7 +7,7 @@
 | Pattern | Issue | Suggested Fix | `--fix` applies |
 |---------|-------|---------------|-----------------|
 | `kubectl get` without `-o` flag | Verbose default table output | Add `-o wide` or `-o json` | report only |
-| `kubectl describe` without `-o` | Verbose narrative output | Consider `-o json` or targeted `get` | report only |
+| `kubectl describe` | Verbose narrative output, and it has no `-o` flag | `kubectl get <kind> <name> -o json` or a `jsonpath`, unless the events are what is needed | report only |
 | `helm list` without `-o json` | Text table output | Add `-o json` or `--output json` | `-o json` |
 | `helm history` without `-o json` | Text table output | Add `-o json` | `-o json` |
 | `helm status` without `-o json` | Text output | Add `-o json` | `-o json` |
