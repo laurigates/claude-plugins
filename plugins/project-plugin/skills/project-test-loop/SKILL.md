@@ -2,10 +2,10 @@
 description: "Test-fix-refactor loop that edits code between runs until the suite is green, bounded by --max-cycles. Use when asked to make failing tests pass or drive a TDD RED/GREEN/REFACTOR cycle."
 args: "[test-pattern] [--max-cycles <N>]"
 argument-hint: "Optional test pattern to focus on; --max-cycles <N> to cap iterations (default 10)"
-allowed-tools: Read, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh *), Bash(find *), Bash(grep *)
+allowed-tools: Read, Edit, Write, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh *), Bash(find *), Bash(grep *)
 created: 2025-12-16
-modified: 2026-11-16
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: project-test-loop
 ---
 
@@ -16,7 +16,7 @@ name: project-test-loop
 | Use this skill when... | Use project-continue instead when... |
 |---|---|
 | Driving a RED -> GREEN -> REFACTOR loop until tests pass | Resuming general project work where tests are not the bottleneck |
-| Iterating on failing tests with auto fix-and-retry behavior | Use project-distill instead when capturing patterns from a finished session |
+| Iterating on failing tests with auto fix-and-retry behavior | Use `session-plugin:session-distill` instead when capturing patterns from a finished session |
 | Bounding TDD iterations with `--max-cycles` to avoid runaway loops | Use project-discovery instead when the test command itself is unknown |
 
 Run an automated TDD cycle — test -> fix -> refactor — where a deterministic
@@ -41,7 +41,9 @@ the project's test command is configured in `CLAUDE.md` / `.claude/rules/` and
 not one of the auto-detected shapes.
 
 The test pattern is passed to the test command as one argument and is never
-interpreted by a shell. `--test-cmd` runs an arbitrary shell command by design
+interpreted by a shell. For `go test` it becomes the `-run` value, and for
+`pytest` a pattern that is not a path becomes the `-k` value. A Makefile
+`test` target takes no pattern: use `--test-cmd`. `--test-cmd` runs an arbitrary shell command by design
 (decided in #3676): it is the project's own test command, so pass only a command
 you would run yourself.
 
@@ -57,8 +59,13 @@ Invoke the driver (auto-detects the test command from the project markers in [Co
 or a `Makefile` `test:` target):
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --pattern "$0" --max-cycles 10
+bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --reset --pattern "<test-pattern>" --max-cycles 10
 ```
+
+Pass `--reset` on the **first** cycle only. The counter is stored in the git
+directory and only a green run clears it, so without `--reset` a new loop
+continues the count of an earlier one that was stopped, and can report
+`CAP_REACHED` at once. Drop it on every later cycle, or the ceiling never applies.
 
 Substitute the parsed `test-pattern` for `--pattern` (omit it if none) and the
 parsed `--max-cycles` value. Read the `VERDICT=` line from the structured output
@@ -72,7 +79,7 @@ and the bounded `=== TEST OUTPUT ===` tail.
 | `CONTINUE` | Suite failing, ceiling not reached | Make a minimal fix (Step 2a), then repeat Step 1 |
 | `STUCK` | Same failing signature 3 cycles running — no progress | Stop; report the blocker and ask for input |
 | `CAP_REACHED` | Cycle count hit `--max-cycles` | Stop; report remaining failures |
-| `SETUP_ERROR` | No test command could be detected/run | Stop; ask how to run tests, or re-invoke with `--test-cmd` |
+| `SETUP_ERROR` | No test command could be detected, or it is not installed | Stop; ask how to run tests, or re-invoke with `--test-cmd` |
 
 ### Step 2a: Make the minimal fix (on `CONTINUE`)
 
@@ -83,7 +90,7 @@ Read the `=== TEST OUTPUT ===` tail and identify the failure:
    integration issue.
 3. Apply the **minimal** fix to the code — fix only what the failing test needs.
    Do **not** edit the tests to make them pass; that converts the suite's
-   independent judge into a self-judged loop (see Loop integrity below).
+   independent judge into a self-judged loop (see [Loop integrity](#loop-integrity)).
 
 Then repeat Step 1. The driver increments the cycle counter and re-checks.
 
@@ -136,7 +143,7 @@ the fix is unclear (NEEDS USER INPUT).
 | Context | Command |
 |---------|---------|
 | One cycle, auto-detect | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --max-cycles 10` |
-| Focus a pattern | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --pattern "$0"` |
+| Focus a pattern | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --pattern "<test-pattern>"` |
 | Override the test command | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --test-cmd "pytest -x -q"` |
 | Start a fresh loop (reset cycle state) | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --reset` |
 | Read the verdict | `bash "${CLAUDE_SKILL_DIR}/scripts/run-test-cycle.sh" --max-cycles 10 \| grep -E '^VERDICT='` |

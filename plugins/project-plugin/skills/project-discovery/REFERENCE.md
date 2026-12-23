@@ -25,7 +25,7 @@ git diff --stat
 git diff --staged --stat
 
 # Remote sync status
-git rev-list --left-right --count HEAD...@{u} 2>/dev/null || echo "No tracking branch"
+git rev-list --left-right --count 'HEAD...@{u}' 2>/dev/null || echo "No tracking branch"
 
 # Recent commit history (last 10 commits)
 git log --oneline --decorate -n 10
@@ -64,7 +64,7 @@ ls -la | grep -E "(package\.json|Cargo\.toml|pyproject\.toml|go\.mod|Gemfile|pom
 find . -maxdepth 3 -name "package.json" -o -name "Cargo.toml" -o -name "pyproject.toml" | head -20
 
 # Check directory structure
-ls -d */ 2>/dev/null | head -20
+find . -mindepth 1 -maxdepth 1 -type d | head -20
 
 # Find entry points (main files)
 find . -maxdepth 2 -name "main.*" -o -name "index.*" -o -name "app.*" -o -name "__init__.py" 2>/dev/null | head -10
@@ -230,7 +230,7 @@ ls -la docs/ 2>/dev/null | head -20
 - **Commit Style**: [Conventional commits detected] OR [Free-form commits]
 
 ### ⚠️ Risk Flags
-[List any risk flags found in Phase 1, or state "None - safe to proceed"]
+[List any risk flags found in Step 1, or state "None - safe to proceed"]
 
 ## 🛠️ Development Tooling
 
@@ -268,7 +268,6 @@ ls -la docs/ 2>/dev/null | head -20
 
 ---
 
-**Discovery completed in [time]. Ready to work with clear context.**
 ```
 
 **Risk Flag Priority:**
@@ -346,7 +345,7 @@ No README.md found or content is minimal.
 1. **Complete all 5 steps** even if early steps reveal issues (comprehensive context prevents follow-up questions)
 2. **Highlight risk flags** prominently in summary
 3. **Provide actionable recommendations** specific to the project state
-4. **Keep discovery focused** (2-3 minutes; defer deep investigation to specialized skills)
+4. **Keep discovery focused** (defer deep investigation to specialized skills)
 
 ### Integration with Workflow
 1. **Discovery first, then action** - Establish context before editing files

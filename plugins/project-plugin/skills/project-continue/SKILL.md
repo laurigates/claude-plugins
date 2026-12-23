@@ -2,10 +2,10 @@
 description: "Next task from the feature tracker and PRDs, then implement it. Use when resuming coding in a blueprint project, picking the next tracker task, or resuming a TDD cycle after a break."
 args: "[--task <id>] [--skip-status]"
 argument-hint: "--task to resume specific task, --skip-status to skip state analysis"
-allowed-tools: Read, Bash(git status *), Bash(git log *), Bash(git branch *), Grep, Glob, Edit, Write, Skill
+allowed-tools: Read, Bash(git status *), Bash(git log *), Bash(git branch *), Bash(git add *), Bash(git commit *), Grep, Glob, Edit, Write, Skill
 created: 2025-12-16
-modified: 2026-10-12
-reviewed: 2026-06-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: project-continue
 ---
 
@@ -24,6 +24,11 @@ name: project-continue
 Continue project development by analyzing current state and resuming work.
 
 **Note**: Configure project-specific test/build commands in `CLAUDE.md` or `.claude/rules/` for automatic detection.
+
+**Parameters** (parse from `$ARGUMENTS`):
+
+- `--task <id>`: work on that tracker task or work-order instead of choosing one in Step 3
+- `--skip-status`: skip the report in Step 2's blueprint branch and Step 4, and go from git state to the task
 
 **Steps**:
 
@@ -113,7 +118,7 @@ Continue project development by analyzing current state and resuming work.
      * Refactor while keeping tests green
    - Commit incrementally:
      * Use conventional commits
-     * Commit after each RED → GREEN → REFACTOR cycle
+     * Commit after each RED → GREEN → REFACTOR cycle: `git add <paths>`, then `git commit -m "<message>"`
      * Reference PRD or issue in commit message
 
 6. **Update feature tracker as you go** (blueprint repos only):
