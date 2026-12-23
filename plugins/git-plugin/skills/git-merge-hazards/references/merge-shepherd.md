@@ -55,7 +55,8 @@ updates the next, so no update is wasted. Run one invocation per repository,
 in the background; the repositories do not wait for each other.
 
 With the flag, a Renovate or Dependabot PR that ends `CONFLICT`, `CI_RED` or
-`GUARD_LATE_COMMIT` is listed in `LEFT_OPEN=` and the chain goes on. `DENIED`
+`GUARD_LATE_COMMIT` is listed in `LEFT_OPEN=` and the chain goes on. A listed PR whose
+base is that branch is `SKIPPED` with `REASON=base_left_open`. `DENIED`
 and `ERROR` still stop it, and so does any status of an ordinary PR. Renovate
 rebases its own conflicting PRs, so re-run the list later instead of
 dispatching an agent. A `GUARD_LATE_COMMIT` here usually means Renovate
@@ -124,9 +125,9 @@ carries `REMAINING=`, the PRs still to merge, with the stopped PR first.
 |---|---|---|
 | `MERGED` | continues | Nothing. `REASON=auto-merge: …` means the PR had auto-merge enabled and GitHub merged it during the CI wait, so the §6 guard never ran on it; read its commits if a branch-writing bot could have pushed after your review. A PR merged during the wait **without** auto-merge is `SKIPPED` (`already_merged`). |
 | `SKIPPED` | continues | Already merged or closed, a draft, release-please, Renovate without `--include-bot-deps`, or a non-self non-bot author. A release-please PR merges via `git-plugin:release-please-pr-workflow`. A stranger's PR is a review, not a merge: `git-plugin:external-pr-trust`. `REASON=base_is_upstream_pr_head` means `--repo` is a fork and the PR's base is the head of the open upstream PR it names, so merging would push into that PR: [fork-upstream-base.md](fork-upstream-base.md). |
-| `CONFLICT` | stops | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
-| `CI_RED` | stops | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
-| `GUARD_LATE_COMMIT` | stops | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
+| `CONFLICT` | stops (continues for a dependency PR with `--include-bot-deps`) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
+| `CI_RED` | stops (same exception) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
+| `GUARD_LATE_COMMIT` | stops (same exception) | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
 | `DENIED` | stops | A 403 or branch protection refused the update or merge. Report it and stop: [Denials](#denials). |
 | `ERROR` | stops | Fail-closed: a read failed, a state was unexpected, or a merge error was unclassified. Fix the cause named in `REASON=`. Never treat it as clean. `head_not_updated` means `update-branch` reported an update but the head never moved within `--timeout`; check the PR's head on GitHub before re-running. |
 

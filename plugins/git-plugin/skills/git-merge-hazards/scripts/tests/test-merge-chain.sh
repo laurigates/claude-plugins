@@ -352,6 +352,16 @@ mkpr 1312 "$REN"
 run_chain 1311,1312 --include-bot-deps
 expect_line "an ordinary red PR still stops the chain" "$(summary)" "STOPPED_AT=1311"
 expect_line "the renovate PR after it remains" "$(summary)" "REMAINING=1311,1312"
+# A PR stacked on a left-open branch would merge into that branch.
+mkpr 1321 "$REN | $RED_CHECK"
+mkpr 1322 '.baseRefName = "renovate/dep-1321" | .headRefName = "feat/on-dep"'
+mkpr 1323 '.baseRefName = "feat/on-dep"'
+mkpr 1324
+run_chain 1321,1322,1323,1324 --include-bot-deps
+expect_has "a PR based on a left-open branch is skipped" "$(section 1322)" "^REASON=base_left_open:"
+expect_has "so is one stacked on that PR" "$(section 1323)" "^REASON=base_left_open:"
+expect_no "neither is updated or merged" "$LOG" "pr (update-branch|merge) 132[23] "
+expect_line "an unrelated PR after them still merges" "$(section 1324)" "STATUS=MERGED"
 mkpr 1313 "$REN | ._ms_after = \"BLOCKED\""
 mkpr 1314 "$REN"
 run_chain 1313,1314 --include-bot-deps

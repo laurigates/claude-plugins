@@ -30,7 +30,9 @@
 #                Merge listed Renovate PRs too, which are skipped otherwise. One
 #                dependency PR (Renovate or Dependabot) that ends CONFLICT, CI_RED
 #                or GUARD_LATE_COMMIT is then left open and the chain goes on,
-#                because no later PR depends on it. Every other check stays.
+#                because no later PR depends on it. A listed PR stacked on its
+#                branch is skipped (base_left_open): merging would push into the
+#                branch left open. Every other check stays.
 #   MERGE_CHAIN_POLL_SECONDS  CI poll interval (default 20).
 #   MERGE_CHAIN_METHOD_CMD    Replaces pr-merge-method.py (tests use a stub).
 #
@@ -312,7 +314,7 @@ process_pr() {
   draft=$(jq -r '.isDraft // false' <<<"$j")
   login=$(jq -r '.author.login // ""' <<<"$j")
   is_bot=$(jq -r '.author.is_bot // false' <<<"$j")
-  head_ref=$(jq -r '.headRefName // ""' <<<"$j")
+  head_ref=$(jq -r '.headRefName // ""' <<<"$j"); MC_HEAD_REF="$head_ref"
   base_ref=$(jq -r '.baseRefName // ""' <<<"$j")
   PR_HEAD=$(jq -r '.headRefOid // ""' <<<"$j")
   case "$state" in
@@ -336,6 +338,14 @@ process_pr() {
   if ! { [ -n "$login" ] && { [ "$login" = "$MC_SELF" ] || [ "$is_bot" = "true" ] ||
         [[ "$login" == *"[bot]" || "$login" == app/* ]]; }; }; then
     result SKIPPED "non_self_author: author '${login:-unknown}' is neither $MC_SELF nor a bot; review it, do not chain-merge it"
+    return
+  fi
+
+  # 1a. Stacked on a dependency PR this run left open (or on a PR skipped for
+  #     that reason): the merge would go into that PR's branch, not main.
+  if [ -n "$base_ref" ] && grep -qxF -- "$base_ref" <<<"$MC_LEFT_HEADS"; then
+    MC_LEFT_HEADS+=$'\n'"$head_ref"
+    result SKIPPED "base_left_open: base '$base_ref' is the branch of a PR this run left open; merge that one first"
     return
   fi
 
@@ -473,6 +483,7 @@ MC_CLOUD_MSG="gh cannot use GitHub GraphQL here (Claude Code cloud session); mer
 MC_MERGED=()
 MC_SKIPPED=()
 MC_LEFT_OPEN=()
+MC_LEFT_HEADS=""
 MC_ROWS=()
 MC_STOPPED_AT=""
 MC_REMAINING=""
@@ -506,7 +517,7 @@ else
       SKIPPED) MC_SKIPPED+=("$n"); MC_ROWS+=("WARN|SKIPPED|$n|$PR_REASON") ;;
       *)
         if [ "$MC_IS_DEP" = true ] && [[ "$PR_STATUS" =~ ^(CONFLICT|CI_RED|GUARD_LATE_COMMIT)$ ]]; then
-          MC_LEFT_OPEN+=("$n"); MC_ROWS+=("WARN|$PR_STATUS|$n|$PR_REASON"); continue
+          MC_LEFT_OPEN+=("$n"); MC_LEFT_HEADS+=$'\n'"$MC_HEAD_REF"; MC_ROWS+=("WARN|$PR_STATUS|$n|$PR_REASON"); continue
         fi
         MC_ROWS+=("ERROR|$PR_STATUS|$n|$PR_REASON")
         MC_STOPPED_AT="$n"
