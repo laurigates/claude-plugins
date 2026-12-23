@@ -9,7 +9,7 @@ kitty sessions recoverable across crashes on macOS.
 
 | Skill | Description |
 |-------|-------------|
-| [kitty-remote-control](skills/kitty-remote-control/SKILL.md) | Read-only `kitty @` commands (`ls`, `get-text`, `get-colors`), notifications, and the commands an agent must never run unasked |
+| [kitty-remote-control](skills/kitty-remote-control/SKILL.md) | Read-only `kitty @` commands (`ls`, `get-text`, `get-colors`), what to use where a kitten needs a TTY, and the commands an agent must never run unasked |
 | [kitty-show-image](skills/kitty-show-image/SKILL.md) | Show an image with a note on what to judge, by a file-send tool or a labelled kitty tab (`show-image.sh`) |
 | [kitty-session-persistence](skills/kitty-session-persistence/SKILL.md) | Snapshot and restore kitty sessions across WindowServer hangs and force-reboots via `kitten @ ls` and a LaunchAgent (macOS) |
 
