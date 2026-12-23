@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.5](https://github.com/laurigates/claude-plugins/compare/agents-plugin-v1.16.4...agents-plugin-v1.16.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [1.16.4](https://github.com/laurigates/claude-plugins/compare/agents-plugin-v1.16.3...agents-plugin-v1.16.4) (2026-12-23)
 
 

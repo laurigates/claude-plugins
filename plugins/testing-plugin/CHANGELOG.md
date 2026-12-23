@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.2...testing-plugin-v3.30.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [3.30.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.1...testing-plugin-v3.30.2) (2026-12-23)
 
 

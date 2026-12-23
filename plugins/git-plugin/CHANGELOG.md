@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.5.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.4.0...git-plugin-v3.5.0) (2026-12-23)
+
+
+### Features
+
+* **git-plugin:** merge Renovate PRs in merge-chain with --include-bot-deps ([6a58906](https://github.com/laurigates/claude-plugins/commit/6a58906f6711bec5133c59890cc93733f9cee2bc)), closes [#4113](https://github.com/laurigates/claude-plugins/issues/4113)
+
+
+### Bug Fixes
+
+* **git-plugin:** skip PRs stacked on a dependency PR merge-chain left open ([5a11e30](https://github.com/laurigates/claude-plugins/commit/5a11e30e8c2db80eb3e6397cd939bc4f7c333a9b)), closes [#4113](https://github.com/laurigates/claude-plugins/issues/4113) [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [3.4.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.2...git-plugin-v3.4.0) (2026-12-23)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.16.8](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.7...documentation-plugin-v1.16.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **documentation-plugin:** close gaps in the chained-add leak check ([97a9c5a](https://github.com/laurigates/claude-plugins/commit/97a9c5a83cde9fd5b36f676edc78e1c7a2874398)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **documentation-plugin:** leak gate reads files a chained add -f stages ([b6b3e99](https://github.com/laurigates/claude-plugins/commit/b6b3e991a789949fb0bb4b005c69911fea6c873d)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **documentation-plugin:** read what a chained git add stages in one pass ([44a4130](https://github.com/laurigates/claude-plugins/commit/44a4130df401ead9e045b9c6b64e82f12bab5063)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** keep reading after a case pattern in a substitution ([6985043](https://github.com/laurigates/claude-plugins/commit/698504358060d49ea2df5e2f2c277b5fe85e1c83)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** see git add behind a dynamic assignment and backticks ([13f4417](https://github.com/laurigates/claude-plugins/commit/13f4417be930a5dd1a517610733d3b8ffb73d29f)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [1.16.7](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.6...documentation-plugin-v1.16.7) (2026-12-23)
 
 
