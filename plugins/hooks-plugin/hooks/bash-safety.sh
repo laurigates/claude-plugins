@@ -246,6 +246,8 @@ git_add_args() {
             if (b == "timeout") i++
         }
         if (i > last) return
+        if (!Q[i] && W[i] == "case") { CASES[depth]++; return }
+        if (!Q[i] && W[i] == "esac") { CASES[depth]--; return }
         if (W[i] == "cd") {
             i++; while (i <= last && W[i] ~ /^-[LPe-]/) i++
             cwd = (i <= last) ? join(cwd, W[i]) : "~"
@@ -287,7 +289,7 @@ git_add_args() {
     # the word and the quoting it interrupted. how: 0 subshell, 1 `$(`, 2 `$(` in
     # quotes, 3 backtick, 4 backtick in quotes.
     function open_paren(how) {
-        depth++; HOW[depth] = how; CWD[depth] = cwd; BASE[depth] = base
+        depth++; CASES[depth] = 0; HOW[depth] = how; CWD[depth] = cwd; BASE[depth] = base
         PW[depth] = w; PL[depth] = wl; PQ[depth] = quoted; PS[depth] = skip
         clearword(); skip = 0; base = nw; st = 0
     }
@@ -328,7 +330,7 @@ git_add_args() {
         nh = 0
     }
     function scan(text, dir,   c) {
-        n = split(text "\n", C, ""); cwd = dir; base = 0; nw = 0; depth = 0; nh = 0; st = 0; skip = 0
+        n = split(text "\n", C, ""); cwd = dir; base = 0; nw = 0; depth = 0; CASES[0] = 0; nh = 0; st = 0; skip = 0
         clearword()
         for (p = 1; p <= n; p++) {
             c = C[p]
@@ -366,7 +368,10 @@ git_add_args() {
                 endword(); skip = 1
                 while (C[p + 1] ~ /^[>&|]$/) p++
             } else if (c == "(") { endstmt(); open_paren(0) }
-            else if (c == ")") close_paren()
+            else if (c == ")") {
+                endstmt()                                   # `case x in a)` closes nothing
+                if (CASES[depth] <= 0 && !(depth && HOW[depth] >= 3)) close_paren()
+            }
             else if (c == "`") { if (depth && HOW[depth] >= 3) close_paren(); else open_paren(3) }
             else if (c == ";" || c == "&" || c == "|") endstmt()
             else {
