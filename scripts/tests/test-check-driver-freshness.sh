@@ -224,7 +224,7 @@ build_fixture "$g" "2026-01-01" "2026-01-15"
 rm -f "$g/$DEP_REL"
 git_fixture "$g" init -q
 commit_at "$g" "2026-01-01" "initial without dep"
-if [ -n "$(git_fixture "$g" log --format=%H -- "$DEP_REL")" ]; then
+if [ -n "$(git -C "$g" log --format=%H -- "$DEP_REL" 2>/dev/null)" ]; then
   ko "TEST G fixture: dependency must have no commit before the review"
 fi
 write_dep "$g" "2026-02-01" "Original body."
