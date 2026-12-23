@@ -532,7 +532,7 @@ fails open.
 
 **What is exported.** Only hooks named in the generator's `PI_SAFETY_ALLOWLIST`:
 branch protection, the Bash safety blocks (`bash-safety.sh`: broad staging,
-index-lock git chains, `git reset --hard`, the `push -u` footgun, network
+`git reset --hard`, the `push -u` footgun, network
 content piped to a shell, fork bombs, `chmod 777`, block-device writes), secret
 protection, repo-deletion safety, the external-PR
 merge guard, the branch-base guard, the three git-plugin PR/branch guards named

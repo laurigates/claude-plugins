@@ -79,7 +79,6 @@ fires in every context (sandboxes and subagents included, with or without
 | Pattern | Reminder |
 |---------|----------|
 | `git add -A` / `git add --all` / `git add .` | Stage specific files by name instead |
-| Two index-modifying git commands chained with `&&` (`git add a && git commit`) | One `git add -- A B C`, then `git commit` as a separate call (index.lock races) |
 | `git reset --hard` | Use `git pull`, `git restore`, or `git reset --soft` instead |
 | `git push -u origin main:feat/x` from `main` | Push without `-u` |
 | `curl \| sh` / `wget \| bash` | Download first, review, then execute |

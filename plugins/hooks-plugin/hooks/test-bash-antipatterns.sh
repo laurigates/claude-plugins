@@ -249,7 +249,7 @@ done
 HAVE_WORKING_ASTGREP=false
 if command -v ast-grep >/dev/null 2>&1; then
     HAVE_WORKING_ASTGREP=true
-elif command -v sg >/dev/null 2>&1 && sg --version 2>/dev/null | grep -qi '^ast-grep'; then
+elif command -v sg >/dev/null 2>&1 && grep -qi '^ast-grep' <<<"$(sg --version 2>/dev/null)"; then
     HAVE_WORKING_ASTGREP=true
 fi
 if [ "$HAVE_WORKING_ASTGREP" = false ]; then
@@ -470,9 +470,9 @@ assert_exit \
 # ── heredoc body false-positive regression ───────────────────────────────────
 # Regression: `gh pr create --body "$(cat <<EOF ... EOF)"` bodies containing
 # example shell commands (e.g. "git add && git commit" shown as documentation
-# in a PR description) triggered the git-chain index.lock detector. The hook
-# must strip heredoc bodies before scanning for antipatterns. The git-chain rows
-# moved to test-bash-safety.sh with the detector (#2788); the helper below is
+# in a PR description) triggered a block. The hook must strip heredoc
+# bodies before scanning for antipatterns. The git rows are in
+# test-bash-safety.sh (#2788); the helper below is
 # shared by every later section of this suite.
 #
 # These cases have embedded quotes and newlines, so they use jq to build the

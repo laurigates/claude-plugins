@@ -142,6 +142,27 @@ stage "$PUB" "nothing internal here"
 expect_ask "commit message carrying an org id → ask" \
     "$(run_hook "$(bash_json 'git commit -m "migrate acme-prod-db"' "$PUB")")" "Acme project id"
 
+# `git add f && git commit` runs as one command (#4072), so at PreToolUse time
+# the index is still empty and the text is only in the working tree.
+unstage() { stage "$1" "$2"; git -C "$1" reset -q; }
+unstage "$PUB" "db: acme-prod-db"
+expect_ask "chained add of an untracked file → ask" \
+    "$(run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add with a quoted path, via cd → ask" \
+    "$(run_hook "$(bash_json "cd \"$PUB\" && git add -- \"new.txt\" && git commit -m x" "$ROOT")")" "Acme project id"
+expect_ask "chained add of a path in a variable reads the whole tree" \
+    "$(run_hook "$(bash_json 'git add "$F" && git commit -m x' "$PUB")")" "Acme project id"
+expect_silent "chained add of another file does not read this one" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")"
+expect_silent "commit without an add ignores the untracked file" \
+    "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")"
+rm -f "$PUB/new.txt"; printf 'db: acme-prod-db\n' >>"$PUB/tracked.txt"
+expect_ask "chained add of a modified tracked file → ask" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add -u → ask" \
+    "$(run_hook "$(bash_json 'git add -u && git commit -m x' "$PUB")")" "Acme project id"
+stage "$PUB" "nothing internal here"
+
 # The cd / -C operands are paths, not published text: a home path there must not flag.
 expect_silent "cd/-C path operands are not scanned" \
     "$(run_hook "$(bash_json "cd /Users/nobody/x && git -C \"$PUB\" commit -m ok" "$ROOT")")"

@@ -25,7 +25,6 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 | `cat`/`head`/`tail` on a file | `Read` — use `offset`/`limit` to page through |
 | `echo ... > file` / `cat > file` | `Write(file_path=..., content=...)` |
 | `git add .` / `git add -A` | `git add <explicit-paths>` — protects unrelated coworker changes |
-| `git add ... && git commit ...` | Two separate `Bash` calls — `git`'s `index.lock` does not survive `&&` |
 
 **Read before Edit/Write.** The harness tracks read-state per agent thread. Read every file in the current thread before editing or writing it — the parent session's Read does not count. If a formatter, linter, or hook may have rewritten a file since you read it, Read again before the next Edit.
 
@@ -50,7 +49,7 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 Multi-file refactors can exhaust context mid-task (issue #1390). If you sense the response is getting long — many tool uses, large reads, complex edits across more than one file — commit work-in-progress before continuing:
 
 1. Stage what's done with explicit paths: `git add <path1> <path2>` (never `-A` or `.`)
-2. Commit as a separate Bash call: `git commit -m "wip: <description> — checkpoint"` (do not chain with `&&`)
+2. Commit: `git commit -m "wip: <description> — checkpoint"`
 3. Continue with the next step
 
 A checkpoint commit makes partial work auditable and recoverable if context exhausts. The orchestrator can rebase or squash checkpoints into the final commit; better to land a series of small commits than abort with a dirty worktree.

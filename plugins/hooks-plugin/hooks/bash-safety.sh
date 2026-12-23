@@ -2,8 +2,7 @@
 # PreToolUse hook for Bash tool - blocks dangerous shell commands.
 #
 # The SAFETY / CORRECTNESS tier split out of bash-antipatterns.sh (issue #2788):
-# broad staging (git add -A / --all / .), chained index-modifying git commands
-# (index.lock races), git reset --hard, the git push -u colon-refspec footgun,
+# broad staging (git add -A / --all / .), git reset --hard, the git push -u colon-refspec footgun,
 # network content piped to a shell (curl|bash), fork bombs, chmod 777 and writes
 # to block devices.
 #
@@ -156,7 +155,7 @@ mask_quoted_content() {
 # body. The main offender is `gh pr create --body "$(cat <<'EOF' ... EOF)"` whose
 # body may contain example shell commands that are documentation, not executable
 # code. (Consumed here by the three `^`-anchored blocks — git add -A, git reset
-# --hard, git push -u — and, via COMMAND_NO_STRINGS, the git-chain block.)
+# --hard, git push -u — and, via COMMAND_NO_STRINGS, broad staging in a chain.)
 #
 # `^`-ANCHORED DETECTORS MUST SCAN THIS VIEW (issue #2431).
 #
@@ -201,14 +200,13 @@ COMMAND_NO_HEREDOC=$(echo "$COMMAND" | LC_ALL=C awk '
 # executable command text that survives heredoc stripping — never a heredoc body
 # line (already gone) or its closing delimiter. Because COMMAND_NO_STRINGS
 # derives from COMMAND_SHELL_ONLY, every detector keyed off those views (the
-# `^`-anchored git blocks and the git chains) becomes comment-immune in one place.
+# `^`-anchored git blocks and broad staging in a chain) becomes comment-immune in one place.
 COMMAND_SHELL_ONLY=$(strip_trailing_comments "$COMMAND_NO_HEREDOC")
 
 # A further-stripped view with quoted-string literals removed (on top of the
-# heredoc stripping above). The git index-lock chain detector keys off *content
-# tokens* that must survive as real operands, not literal text inside a quoted
-# `--body`/`--title` argument — e.g. a `gh issue create --body "... git add &&
-# git commit ..."` that merely documents a chain (issue #1587).
+# heredoc stripping above). The broad-staging check inside a chain needs real
+# operands, not literal text inside a quoted `--body`/`--title` argument — e.g. a
+# `gh issue create --body "... && git add . ..."` that only documents one (#1587).
 # shellcheck disable=SC2001  # bash pattern substitution can't do `[^']*` char class
 COMMAND_NO_STRINGS=$(echo "$COMMAND_SHELL_ONLY" | sed "s/'[^']*'//g; s/\"[^\"]*\"//g")
 
@@ -226,7 +224,14 @@ block() {
 # a heredoc-body line reading "git add -A is discouraged because…" — prose in a
 # commit message or issue body — was blocked as if it staged anything. A genuine
 # `git add -A` on its own line of a multi-line command is still caught.
-if grep -Eq '^\s*git\s+(.+\s+)?add\s+(-A|--all|\.(\s|$))' <<<"$COMMAND_SHELL_ONLY"; then
+#
+# After `&&`, `||` or `;` the same command is matched on COMMAND_NO_STRINGS, so
+# a quoted mention stays data. `cd repo && git add -A && git commit` was held
+# only by the git-chain block, which #4072 removed: `&&` starts a command after
+# the previous one exited and released index.lock, so a chain cannot race itself
+# (experiments/git-chain-index-lock).
+if grep -Eq '^\s*git\s+(.+\s+)?add\s+(-A|--all|\.(\s|$))' <<<"$COMMAND_SHELL_ONLY" ||
+    grep -Eq '(&&|\|\||;)\s*git\s+([^;&|]+\s+)?add\s+(-A|--all|\.(\s|;|&|$))' <<<"$COMMAND_NO_STRINGS"; then
     block "REMINDER: Avoid broad staging commands like 'git add -A', 'git add --all', or 'git add .'.
 These can accidentally include sensitive files (.env, credentials) or large binaries.
 
@@ -235,50 +240,6 @@ Instead, stage specific files by name:
 
 Or review what would be staged first:
   git status --porcelain"
-fi
-
-# Check for chained git commands where BOTH sides modify the index (git X && git Y)
-# index.lock contention needs two writers: a single index-modifying command chained
-# to a read-only one (git add file && git status) cannot race, because git status
-# takes no lock that git add has not already released.
-# Index-modifying commands: add, commit, rm, mv, reset (not read-only commands like status/diff/log).
-# So the detector requires an index-modifying subcommand on BOTH sides of the &&;
-# `git add … && git status --short` (the stage-then-verify idiom) is not a target.
-# The fix is to run the two index-modifying git commands as separate Bash calls.
-#
-# Uses COMMAND_NO_STRINGS (heredoc body AND quoted-string literals stripped) so
-# that example shell snippets inside a `gh` body/title do not trigger a false
-# positive. A heredoc body (`gh pr create --body "$(cat <<EOF ... EOF)"`) OR a
-# plain quoted argument (`gh issue create --body "...git add && git commit..."`)
-# that merely *documents* a git chain is data, not an executed command, and must
-# pass — issue #1587's "patterns matched inside quoted strings" false positive.
-# This is a reminder about index.lock races, not a security control, so stripping
-# quoted strings cannot create a dangerous bypass.
-#
-# A chain whose only index writers are `git add` passes (issue #3042, R1): `&&`
-# runs each add after the previous one exited and released index.lock, and the
-# blocked shape was over half of all git-chain blocks for weeks after the
-# message prescribed one `git add --`. Any other writer in the chain (commit,
-# rm, mv, reset) keeps the block. The writers are captured into a variable
-# rather than piped into `grep -q`, whose early exit could SIGPIPE the producer
-# and, under pipefail, read as "no other writer" (a fail-open).
-INDEX_MODIFYING='(add|commit|rm|mv|reset)'
-INDEX_WRITERS=$(grep -Eo "git\\s+${INDEX_MODIFYING}\\b" <<<"$COMMAND_NO_STRINGS" || true)
-if grep -Eq "git\\s+${INDEX_MODIFYING}\\b.*&&.*git\\s+${INDEX_MODIFYING}\\b" <<<"$COMMAND_NO_STRINGS" &&
-    grep -Evq '[[:space:]]add$' <<<"$INDEX_WRITERS"; then
-    block "REMINDER: Chaining git commands with '&&' can cause index.lock race conditions.
-The lock file from an index-modifying command (add, commit, rm, mv, reset) may not be
-released before the next command tries to acquire it.
-Instead of: git add A && git commit -m 'msg'   (or: git add A && git rm B)
-Use this sequence, one Bash tool call per step:
-1. git status --short            (confirm which paths are present and changed)
-2. git add -- A B C              (ONE git add for all the confirmed-present paths)
-3. git commit -m 'msg'           (a separate call, never chained to the add)
-This avoids race conditions and is more reliable.
-This fires only when the chain holds two index writers (add, commit, rm, mv,
-reset) and at least one of them is not 'git add'. A chain of 'git add' calls
-alone ('git add A && git add B'), or one writer chained to a read-only git
-command ('git add f && git status --short'), is allowed."
 fi
 
 # Check for git reset --hard (destructive operation, usually unnecessary)
