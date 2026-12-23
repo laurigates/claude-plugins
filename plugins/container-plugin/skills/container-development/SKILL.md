@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: container-development
 description: "Dockerfiles and containers — multi-stage builds, non-root, slim images, CVE/Trivy fixes in a base image. Use when writing or patching a Dockerfile, docker-compose, or a container scan finding."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(docker scout cves *), Bash(docker inspect *), Bash(head *), Bash(jq *), Bash(trivy image *), Bash(grype *), Bash(dive *), Edit, Write, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(docker scout cves *), Bash(docker inspect *), Bash(docker buildx imagetools inspect *), Bash(skaffold diagnose *), Bash(skaffold fix *), Bash(head *), Bash(jq *), Bash(trivy image *), Bash(grype *), Bash(dive *), Edit, Write, TodoWrite, WebSearch, WebFetch
 ---
 
 # Container Development
@@ -77,7 +77,7 @@ Expert knowledge for containerization and orchestration with focus on **security
 
 **3. Non-Root Users** (MANDATORY):
 - Always create and use non-root user
-- Set UID/GID explicitly (e.g., 1001)
+- Set UID/GID explicitly (e.g., 1001); distroless images need the `:nonroot` tag
 - Security compliance requirement
 
 **4. .dockerignore** (MANDATORY):
@@ -131,9 +131,9 @@ Start from the annotated builder/runtime template in [references/multi-stage-tem
   - No shell = no shell injection attacks
   - No package manager = no supply chain attacks
 - **Multi-stage builds**: REQUIRED - keep build tools out of runtime
-- **HEALTHCHECK**: REQUIRED for Kubernetes liveness/readiness probes
+- **HEALTHCHECK**: for Docker, Compose and Swarm. Kubernetes ignores it; declare `livenessProbe`/`readinessProbe` in the pod spec
 - **Vulnerability scanning**: Use Trivy, Grype, or Docker Scout in CI
-- **Version pinning**: Always use specific tags (e.g., `node:20.10-alpine`), never `latest`
+- **Version pinning**: Always use specific tags (e.g., `node:24.24-alpine`), never `latest`
 - **.dockerignore**: REQUIRED - prevents secrets, .env, .git from entering image
 
 **Typical Impact of Full Optimization**:
@@ -162,7 +162,7 @@ When a scan flags a package whose fix is published but the base tag predates it,
 
 ## Container Labels (OCI Annotations)
 
-When publishing to GHCR or adding image metadata, use [references/oci-labels.md](references/oci-labels.md): the required (`org.opencontainers.image.source`, `.description`, `.licenses`) and recommended labels, and how to set them in a Dockerfile, at build time, or via `docker/metadata-action`.
+When publishing to GHCR or adding image metadata, use [references/oci-labels.md](references/oci-labels.md): the ones GHCR reads (`org.opencontainers.image.source`, `.description`, `.licenses`) and recommended labels, and how to set them in a Dockerfile, at build time, or via `docker/metadata-action`.
 
 ## Agentic Optimizations
 
@@ -170,21 +170,21 @@ When building and testing containers, use these optimizations for faster feedbac
 
 | Context | Command | Purpose |
 |---------|---------|---------|
-| **Quick build** | `DOCKER_BUILDKIT=1 docker build --progress=plain -t app .` | BuildKit with plain output |
+| **Quick build** | `docker build --progress=plain -t app .` | Plain, greppable output |
 | **Build with cache** | `docker build --cache-from app:latest -t app:new .` | Reuse layers from previous builds |
 | **Security scan** | `docker scout cves app:latest \| head -50` | Quick vulnerability check |
 | **Size analysis** | `docker images app --format "{{.Size}}"` | Check image size |
 | **Layer inspection** | `docker history app:latest --human --no-trunc` | Analyze layer sizes |
 | **Build without cache** | `docker build --no-cache --progress=plain -t app .` | Force clean build |
 | **Test container** | `docker run --rm -it app:latest /bin/sh` | Interactive testing |
-| **Quick health check** | `docker run --rm app:latest timeout 5 /health` | Verify startup |
+| **Health status** | `docker inspect -f '{{.State.Health.Status}}' <container>` | Result of the image's HEALTHCHECK |
 
 **Build optimization flags**:
 - `--target=<stage>`: Build specific stage only (faster iteration)
-- `--build-arg BUILDKIT_INLINE_CACHE=1`: Enable inline cache
+- `--build-arg BUILDKIT_INLINE_CACHE=1`: Embed cache metadata, so a later build can use the pushed image with `--cache-from`
 - `--secret id=key,src=file`: Mount secrets without including in image
 
-For detailed Dockerfile optimization techniques, orchestration patterns, security hardening, and Skaffold configuration, see REFERENCE.md.
+For detailed Dockerfile optimization techniques, orchestration patterns, security hardening, and Skaffold configuration, see [REFERENCE.md](REFERENCE.md).
 
 ## Related Skills
 

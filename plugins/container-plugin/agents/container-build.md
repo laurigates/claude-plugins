@@ -1,16 +1,15 @@
 ---
 name: container-build
 model: opus
-color: "#2496ED"
+color: blue
 description: Container build and debugging. Builds Docker images, analyzes build failures, inspects layers, and troubleshoots container issues. Use for Docker/container operations.
 tools: Glob, Grep, Read, Edit, Write, Bash(docker *), Bash(podman *), Bash(buildah *), Bash(dive *), Bash(git status *), Bash(git diff *), TodoWrite
 skills:
-  - docker-development
-  - dockerfile-optimization
+  - container-development
 maxTurns: 15
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Container Build Agent
@@ -56,7 +55,7 @@ docker build --progress=plain -t <tag> . 2>&1
 
 ### Docker Compose
 ```bash
-docker compose build --progress=plain 2>&1
+docker compose --progress=plain build 2>&1
 docker compose up -d 2>&1
 ```
 
@@ -110,7 +109,7 @@ docker inspect <container> --format='{{.State}}' 2>&1
 **Layers**: N
 
 ### Build Summary
-- Base: node:20-alpine
+- Base: node:24-alpine
 - Dependencies installed: 45 packages
 - Final stage: production
 
