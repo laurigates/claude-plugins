@@ -76,7 +76,7 @@ All skills are located in the `skills/` directory:
   - Fetch-first before diagnosing a failure (a stale checkout hides the workflow CI is running)
   - Read through the API, not local clones — a portfolio-wide grep answers a question about what each clone last fetched
   - IaC feature flags as the source of truth for a repo class
-  - Why a re-run replays the stale `@main` reusable workflow, and how to force a fresh event instead
+  - Why re-running failed jobs replays the stale `@main` reusable workflow, and how to force a fresh event instead
 
 - **ai-review-max-turns** - Triaging a red Claude-powered review check
   - Five causes with opposite responses: budget exhaustion, turn-ceiling overrun, an unpublishable real finding, a completed run flagged `is_error: true`, and a bot-actor refusal before Claude starts
@@ -147,8 +147,8 @@ name: Claude Code
 on:
   issue_comment:
     types: [created]
-  pull_request:
-    types: [opened, synchronize]
+  pull_request_review_comment:
+    types: [created]
 
 jobs:
   claude:
@@ -158,6 +158,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
       - uses: anthropics/claude-code-action@v1
@@ -167,7 +168,9 @@ jobs:
 
 2. Add repository secret: `ANTHROPIC_API_KEY`
 
-3. Test by creating an issue and commenting `@claude`
+3. Install the [Claude GitHub App](https://github.com/apps/claude) on the repository
+
+4. Test by creating an issue and commenting `@claude`
 
 ### Inspecting Workflows
 
@@ -200,99 +203,25 @@ Use workflow commands for automated development:
 
 ## Examples
 
-### CI Failure Auto-Fix
-
-```yaml
-name: Auto-Fix CI Failures
-
-on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-
-jobs:
-  auto-fix:
-    if: github.event.workflow_run.conclusion == 'failure'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            Analyze the CI failure, identify root cause,
-            implement fix, and create PR
-```
-
-### Path-Filtered Reviews
-
-```yaml
-name: Review Backend Changes
-
-on:
-  pull_request:
-    paths:
-      - 'backend/**'
-      - 'api/**'
-
-jobs:
-  review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            Review backend changes focusing on:
-            - API design
-            - Database optimization
-            - Security vulnerabilities
-```
+Complete templates, each with the permissions and tools it needs, are in the
+`claude-code-github-workflows` skill,
+[references/automation-patterns.md](skills/claude-code-github-workflows/references/automation-patterns.md):
+PR review, CI failure auto-fix, issue triage, path-filtered review, custom
+trigger phrase, and external contributors.
 
 ## Configuration
 
-### Tool Permissions
-
-Configure allowed tools in workflows:
-
-```yaml
-claude_args: |
-  --allowedTools 'Bash(npm *)' 'Bash(pytest *)' 'Bash(git *)'
-  --disallowedTools 'Bash(rm -rf *)' 'Bash(curl *)'
-```
-
-### MCP Server Setup
-
-Configure MCP servers with secrets:
-
-```yaml
-claude_args: |
-  --mcp-config '{
-    "mcpServers": {
-      "github": {
-        "command": "node",
-        "args": ["./github-mcp/dist/index.js"],
-        "env": {"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}
-      }
-    }
-  }'
-```
-
-### Security Best Practices
-
-- Always use `${{ secrets.SECRET_NAME }}` for credentials
-- Implement minimal required permissions
-- Validate external inputs
-- Enable commit signing (automatic with `contents: write`)
-- Use OIDC for cloud provider authentication
+- **Tools and MCP servers**: `claude_args` with `--allowedTools`,
+  `--disallowedTools` and `--mcp-config` — see the `github-actions-mcp-config` skill
+- **Authentication and hardening**: see the `github-actions-auth-security` skill.
+  Claude's commits are unsigned unless `use_commit_signing` or `ssh_signing_key`
+  is set
 
 ## Troubleshooting
 
 ### Workflow Not Triggering
 
 - Check trigger conditions in `if:` clause
-- Verify permissions (contents, pull-requests, issues)
 - Check GitHub App installation
 
 ### Authentication Failures
@@ -302,7 +231,7 @@ claude_args: |
 gh secret list
 
 # Test API key
-curl https://api.anthropic.com/v1/messages \
+curl https://api.anthropic.com/v1/models \
   -H "x-api-key: $ANTHROPIC_API_KEY" \
   -H "anthropic-version: 2023-06-01"
 ```
@@ -323,8 +252,8 @@ gh run view <run-id> --log-failed | grep -E "FAIL|Error" -A 5
 ### Tool Access Issues
 
 - Enable specific tools with `--allowedTools`
-- Check tool syntax: `'Bash(npm *)'` not `'Bash(npm *)'`
-- Verify permissions include `actions: read` for CI/CD tools
+- Quote each rule: `'Bash(npm test *)'`; unquoted, it splits at the space
+- For `gh run` in the session, set the job's `actions: read` and `additional_permissions`
 
 ## Moved skills
 

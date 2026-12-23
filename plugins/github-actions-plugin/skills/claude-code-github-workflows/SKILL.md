@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: claude-code-github-workflows
 description: "Claude Code GitHub Actions workflow patterns — PR reviews, issue triage, CI/CD integration. Use when creating or modifying workflows that integrate Claude Code."
 user-invocable: false
@@ -21,23 +21,9 @@ allowed-tools: Bash(gh pr view *), Read, Write, Edit, Grep, Glob, WebFetch, mcp_
 
 Expert knowledge for designing GitHub Actions workflows that integrate Claude Code for automated code assistance, PR reviews, and issue triage.
 
-## Core Expertise
-
-**Workflow Design Patterns**
-- Automated pull request reviews with inline comments
-- Issue triage and automated responses
-- CI failure auto-fix workflows
-- Custom trigger configurations and event handling
-
-**Trigger Configurations**
-- Issue comment triggers (`@claude` mentions)
-- Pull request events (opened, synchronize, ready_for_review)
-- Workflow run triggers (CI failure handling)
-- Path-filtered reviews for specific directories
-
 ## Display name convention
 
-Every workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator). Use the `Claude:` domain for Claude Code-driven workflows; use `Auto-fix:` for `workflow_run`-triggered remediation. See `.claude/rules/workflow-naming.md` for the canonical rule and active domains. The example snippets below dogfood the convention.
+Every workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator). Use the `Claude:` domain for Claude Code-driven workflows; use `Auto-fix:` for `workflow_run`-triggered remediation.
 
 When a workflow's `on.workflow_run.workflows` lists another workflow's display name, the listed string must match the target workflow's `name:` exactly — update both sides in the same change.
 
@@ -51,6 +37,8 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  pull_request_review:
+    types: [submitted]
   issues:
     types: [opened, assigned]
 
@@ -58,7 +46,9 @@ jobs:
   claude:
     if: |
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,7 +73,7 @@ jobs:
 
 ## Automation Patterns
 
-When you need a complete template beyond the essential one above, open [references/automation-patterns.md](references/automation-patterns.md): comprehensive PR review, CI failure auto-fix (`workflow_run`), issue triage and labeling, path-filtered review, custom trigger phrase, and external-contributor handling. Read the `pull_request_target` security caveat there before using the external-contributor template.
+When you need a complete template beyond the essential one above, open [references/automation-patterns.md](references/automation-patterns.md): comprehensive PR review, CI failure auto-fix (`workflow_run`), issue triage and labeling, path-filtered review, custom trigger phrase, and external-contributor handling. Its opening table lists what a template must carry to work at all (`id-token: write`, a posting tool, fork and non-write-user inputs). Read the `pull_request_target` security caveat there before using the external-contributor template.
 
 ## claude-code-action v1 Gotchas
 
@@ -92,8 +82,8 @@ debugging in production; see laurigates/.github#17–#19):
 
 ### Outputs are fixed — counts need `--json-schema`
 
-The action exposes **only** `execution_file`, `branch_name`, `github_token`,
-`structured_output`, and `session_id`. Referencing anything else
+The action exposes **only** `conclusion`, `execution_file`, `branch_name`,
+`github_token`, `structured_output`, and `session_id`. Referencing anything else
 (`steps.scan.outputs.total`) evaluates to empty with no error — and prompting
 Claude to print `TOTAL: <n>` in a comment does **not** create a step output.
 Any metric a workflow needs out of a Claude step goes through structured
@@ -138,15 +128,21 @@ dispatched from a branch that skips the agent yet reports success, and denials
 reported only as a count are detailed in [REFERENCE.md](REFERENCE.md) § More
 claude-code-action v1 gotchas.
 
-### Deprecated inputs (removed in a future version)
+### Removed inputs
 
 `direct_prompt`, `override_prompt`, `custom_instructions`, `max_turns`,
 `model`, `fallback_model`, `allowed_tools`, `disallowed_tools`, `mcp_config`,
-`claude_env`, `mode` are all deprecated. Use `prompt` plus `claude_args`
+`claude_env` and `mode` are no longer declared by the action. GitHub logs an
+"Unexpected input(s)" warning and drops them, so a workflow using
+`direct_prompt` runs with no prompt at all. Use `prompt` plus `claude_args`
 (`--model`, `--max-turns`, `--allowedTools`, `--disallowedTools`,
-`--mcp-config`, `--system-prompt`) and `settings` (env). A deprecated input
-may be silently ignored — a workflow using `direct_prompt` can run with no
-prompt at all.
+`--mcp-config`, `--system-prompt`) and `settings` (env).
+
+### An inline `#` in `claude_args` drops every later argument
+
+Lines that start with `#` are stripped. A `#` after an argument is not: the
+parser stops there, so `--max-turns 10  # limit` followed by `--model opus`
+passes only `--max-turns`. Put comments on their own line.
 
 ### Budget levers
 
@@ -160,10 +156,11 @@ set of failing AI jobs across re-runs of the same commit.
 `--model` and `--effort` are the cost levers, not `--max-turns`. `--model`
 takes an alias (`opus`, `sonnet`, `fable`, `best`) or a full id; aliases move
 with each model generation, so record the alias you chose next to the effort.
-`--effort low|medium|high|xhigh|max` overrides the harness default (`high`);
-effort names do not map across model generations, so re-check the level when
-the alias's target changes. `haiku` supports no `--effort` at all, so `opus
---effort low` is the cheap tier, not haiku. Every template — the Essential
+`--effort low|medium|high|xhigh|max` overrides the default, which differs per
+model (`medium` on the current generation, `high` or `xhigh` on some older
+models); effort names do not map across model generations, so re-check the level
+when the alias's target changes. Haiku supports `--effort` from Haiku 5.5 on.
+Every template — the Essential
 Workflow Template and those in
 [references/automation-patterns.md](references/automation-patterns.md) —
 carries both, with effort picked by job shape, e.g.
@@ -190,9 +187,9 @@ claude_args: |
 
 ### Conversation Limits
 ```yaml
-# Control execution time and cost
 claude_args: |
-  --max-turns 10  # Limit back-and-forth exchanges
+  # Limit back-and-forth exchanges
+  --max-turns 10
 ```
 
 ### Conditional Execution
@@ -225,12 +222,12 @@ covering code standards, workflow, commit messages, testing and security is in
 
 ### Workflow Not Triggering
 - Check trigger conditions in `if:` clause
-- Verify permissions (contents, pull-requests, issues)
 - Check GitHub App installation
+- A step that succeeds in seconds without outputs was skipped: a fork PR without `allow_fork_prs: "true"`, or a workflow file that differs from the default branch's copy
 
 ### Permission Denied
-- Ensure proper permissions in workflow
-- Check branch protection rules
-- Verify repository access
+- "Could not fetch an OIDC token": add `id-token: write`
+- The actor does not have write access: see `allowed_non_write_users` in the automation patterns
+- Check the job's `permissions:` (contents, pull-requests, issues) and branch protection rules
 
-For advanced configuration including MCP servers, tool permissions, and authentication methods, see the github-actions-mcp-config and github-actions-auth-security skills. For the secure-use baseline these templates follow (least-privilege permissions, script-injection indirection, `pull_request_target` hazards), see `.claude/rules/github-actions-security.md`.
+For advanced configuration including MCP servers, tool permissions, and authentication methods, see the github-actions-mcp-config and github-actions-auth-security skills.

@@ -60,9 +60,10 @@ stop it.** Fix the watching and the stopping; do not reach first for a cap.
 
 ## Where the cost number actually lives
 
-Not in a step output. `anthropics/claude-code-action`'s only documented output is
-`structured_output`; `total_cost_usd` and `num_turns` appear in the **run log**,
-as part of the SDK's final JSON. Reading them means parsing logs:
+Not in a step output of its own. `total_cost_usd` and `num_turns` are in the
+`result` record of the file that `anthropics/claude-code-action`'s
+`execution_file` output names, readable by a later step in the same job, and in
+the **run log**. After the run, that means parsing the log:
 
 ```
 gh run view <id> -R <o>/<r> --log | grep -oE '"(num_turns|total_cost_usd)": ?[^,]*'
@@ -99,6 +100,4 @@ orthogonal to capping rounds, and `claude_args`' default
 - `github-actions-plugin:claude-code-github-workflows` REFERENCE.md — why a
   "no code change" commit message is not a skip signal CI may parse (agent-emitted
   markers)
-- `~/.claude/rules/front-load-executive-decisions.md` — an unattended loop is
-  precisely where a mid-run decision should have been a `telegram-ask`
 - A nightly detector for this shape runs from the portfolio's private routines

@@ -3,8 +3,8 @@ name: actions-billing-usage
 description: Measure GitHub Actions cost with the billing-usage API — per repo, month and SKU; net vs gross; per-job rounding; budgets and their hard stop. Use when optimizing CI cost or speed, before removing a workflow as expensive, or when jobs fail with zero steps because a budget ran out.
 allowed-tools: Bash(gh api *), Bash(gh run list *), Bash(jq *), Read, TodoWrite
 created: 2026-09-24
-modified: 2026-12-20
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Before Optimizing CI Cost, Read the Billing-Usage API
@@ -40,7 +40,9 @@ gh api "/users/<user>/settings/billing/usage"
 > That 410 is easy to misread as "no billing data available on this plan" and
 > skip the measurement entirely.
 
-Org equivalent of the working endpoint: `/orgs/<org>/settings/billing/usage`.
+Org equivalent of the working endpoint: `/orgs/<org>/settings/billing/usage`
+(GitHub documents it as `/organizations/<org>/settings/billing/usage`; use that
+form if the short one returns 404).
 
 Aggregate before reading, one month per call; the raw response is one row per repo × month × SKU:
 
