@@ -30,6 +30,15 @@ journalctl --list-boots --no-pager 2>/dev/null | awk -v b="$old" '$1 == b'
 echo "=== boot $new ==="
 journalctl --list-boots --no-pager 2>/dev/null | awk -v b="$new" '$1 == b'
 echo "=== DIFF (- boot $old, + boot $new) ==="
+old_lines=$(summarize "$old" | sort -u || true)
+new_lines=$(summarize "$new" | sort -u || true)
+# No firmware line at all means the log was not readable, not that nothing changed.
+for pair in "$old:$old_lines" "$new:$new_lines"; do
+  if [ -z "${pair#*:}" ]; then
+    echo "ERROR: no firmware lines for boot ${pair%%:*}: no such boot, or no access to kernel messages (run with sudo)" >&2
+    exit 1
+  fi
+done
 # diff exits 1 when inputs differ; capture first so pipefail does not misreport.
-d=$(diff <(summarize "$old" | sort -u) <(summarize "$new" | sort -u) || true)
+d=$(diff <(echo "$old_lines") <(echo "$new_lines") || true)
 if [ -n "$d" ]; then grep -E '^[<>]' <<<"$d" | sed 's/^</-/; s/^>/+/'; else echo "no differences"; fi

@@ -4,7 +4,7 @@ description: "Locate, verify and reverse-engineer laptop EC firmware from a BIOS
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/mec-image-check.py *), Bash(strings *), Bash(sha256sum *), Bash(xxd *), Read, Grep, Glob
 created: 2026-11-16
 modified: 2026-11-16
-reviewed: 2026-11-16
+reviewed: 2026-12-23
 ---
 
 # EC Firmware Analysis

@@ -13,7 +13,7 @@ printf '\x07\x00\x00\x00' > "$tmp/efi/$var"; head -c 16 /dev/zero >> "$tmp/efi/$
 # chattr does not exist on macOS or in a fake tree; stub it.
 mkdir -p "$tmp/bin"; printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/chattr"; chmod +x "$tmp/bin/chattr"
 export PATH="$tmp/bin:$PATH" EFIVARS="$tmp/efi" DMI="$tmp/dmi" SUDO=
-command -v chattr | grep -q "$tmp/bin" || { echo "FAIL: chattr stub not first on PATH"; exit 1; }
+[[ "$(command -v chattr)" == "$tmp/bin/"* ]] || { echo "FAIL: chattr stub not first on PATH"; exit 1; }
 
 pass=0 fail=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else echo "FAIL: $1: got '$2' want '$3'"; fail=$((fail+1)); fi; }
