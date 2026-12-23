@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.0.2...video-plugin-v2.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **video-plugin:** correct the plugin content against current docs ([9d819b1](https://github.com/laurigates/claude-plugins/commit/9d819b16acc7d2743bb4cc3f97849650e17ed029))
+
 ## [2.0.2](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.0.1...video-plugin-v2.0.2) (2026-11-17)
 
 

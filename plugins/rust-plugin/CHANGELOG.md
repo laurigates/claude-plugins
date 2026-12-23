@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.2](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.10.1...rust-plugin-v1.10.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **rust-plugin:** correct the plugin content against current docs ([e4a63fe](https://github.com/laurigates/claude-plugins/commit/e4a63fe3d8f6342a2555cf7cfac1d1068781f4e3))
+
 ## [1.10.1](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.10.0...rust-plugin-v1.10.1) (2026-12-22)
 
 

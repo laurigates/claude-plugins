@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.1...testing-plugin-v3.30.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **testing-plugin:** correct the plugin content against current docs ([d9b9862](https://github.com/laurigates/claude-plugins/commit/d9b986221b11fd92cffa9cf24a9ae7207b8aa725))
+
 ## [3.30.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.0...testing-plugin-v3.30.1) (2026-12-22)
 
 

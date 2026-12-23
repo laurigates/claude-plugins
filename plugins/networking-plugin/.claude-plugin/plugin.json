@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "networking-plugin",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Network diagnostics, reconnaissance, monitoring, local interface state, HTTP load testing, and a one-run local network health and safety check - trippy, gping, ss, RustScan, nmap, bandwhich, sniffnet, iproute2, oha, fping, networkQuality",
   "author": {
     "name": "Lauri Gates",

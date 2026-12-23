@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.5](https://github.com/laurigates/claude-plugins/compare/prompt-engineering-plugin-v1.1.4...prompt-engineering-plugin-v1.1.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **prompt-engineering-plugin:** correct the plugin content against current docs ([299a5f8](https://github.com/laurigates/claude-plugins/commit/299a5f8cab45967088aa9c1cb749199c24c7ce28))
+
 ## [1.1.4](https://github.com/laurigates/claude-plugins/compare/prompt-engineering-plugin-v1.1.3...prompt-engineering-plugin-v1.1.4) (2026-10-22)
 
 

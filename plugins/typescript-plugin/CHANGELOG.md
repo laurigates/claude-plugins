@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.6](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.5...typescript-plugin-v1.10.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** correct the plugin content against current docs ([edf9fbe](https://github.com/laurigates/claude-plugins/commit/edf9fbe4a3040fed877231a7cfb9d70db8baf9ea))
+
 ## [1.10.5](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.4...typescript-plugin-v1.10.5) (2026-12-22)
 
 

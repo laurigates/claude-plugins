@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5](https://github.com/laurigates/claude-plugins/compare/codebase-attributes-plugin-v1.3.4...codebase-attributes-plugin-v1.3.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **codebase-attributes-plugin:** correct the plugin content against current docs ([aa2205a](https://github.com/laurigates/claude-plugins/commit/aa2205afb1dfd474b1a3b85f24e88995ddfa23d6))
+
 ## [1.3.4](https://github.com/laurigates/claude-plugins/compare/codebase-attributes-plugin-v1.3.3...codebase-attributes-plugin-v1.3.4) (2026-10-10)
 
 

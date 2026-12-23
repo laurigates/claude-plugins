@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/laurigates/claude-plugins/compare/embedded-plugin-v1.1.0...embedded-plugin-v1.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **embedded-plugin:** correct the plugin content against current docs ([2680c74](https://github.com/laurigates/claude-plugins/commit/2680c7409cd1b6aa33da387485207a640df8ec02))
+
 ## [1.1.0](https://github.com/laurigates/claude-plugins/compare/embedded-plugin-v1.0.0...embedded-plugin-v1.1.0) (2026-12-08)
 
 

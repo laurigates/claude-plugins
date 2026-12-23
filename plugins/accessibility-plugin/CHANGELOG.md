@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.9](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.8...accessibility-plugin-v2.3.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* **accessibility-plugin:** correct the plugin content against current docs ([816b7e8](https://github.com/laurigates/claude-plugins/commit/816b7e8d0d3623a988b44e6bdf8a4e140f9499ff))
+
 ## [2.3.8](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.7...accessibility-plugin-v2.3.8) (2026-12-22)
 
 

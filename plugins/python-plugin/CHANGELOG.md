@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.15](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.14...python-plugin-v1.5.15) (2026-12-23)
+
+
+### Bug Fixes
+
+* **python-plugin:** correct the plugin content against current docs ([8a22b5f](https://github.com/laurigates/claude-plugins/commit/8a22b5f79e57b386c8c325a70bba73fede95961f))
+
 ## [1.5.14](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.13...python-plugin-v1.5.14) (2026-12-22)
 
 

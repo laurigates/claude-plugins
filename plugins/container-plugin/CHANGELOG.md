@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.2](https://github.com/laurigates/claude-plugins/compare/container-plugin-v2.12.1...container-plugin-v2.12.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **container-plugin:** correct the plugin content against current docs ([b5ee9b5](https://github.com/laurigates/claude-plugins/commit/b5ee9b5082c02d80921977bf2281aceb8e5fc961))
+
 ## [2.12.1](https://github.com/laurigates/claude-plugins/compare/container-plugin-v2.12.0...container-plugin-v2.12.1) (2026-12-22)
 
 

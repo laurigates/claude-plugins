@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.7](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.6...documentation-plugin-v1.16.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **documentation-plugin:** correct the plugin content against current docs ([72300ac](https://github.com/laurigates/claude-plugins/commit/72300acc10a9696aad497b3cd4555f590491dc1c))
+
 ## [1.16.6](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.5...documentation-plugin-v1.16.6) (2026-12-22)
 
 

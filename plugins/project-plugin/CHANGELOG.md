@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.20](https://github.com/laurigates/claude-plugins/compare/project-plugin-v1.21.19...project-plugin-v1.21.20) (2026-12-23)
+
+
+### Bug Fixes
+
+* **project-plugin:** correct the plugin content against current docs ([666aa98](https://github.com/laurigates/claude-plugins/commit/666aa98a6d128e444a9a3c0d2956e49d20d5eaa6))
+
 ## [1.21.19](https://github.com/laurigates/claude-plugins/compare/project-plugin-v1.21.18...project-plugin-v1.21.19) (2026-12-14)
 
 

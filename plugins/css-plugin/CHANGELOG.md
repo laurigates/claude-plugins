@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.5](https://github.com/laurigates/claude-plugins/compare/css-plugin-v1.2.4...css-plugin-v1.2.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **css-plugin:** correct the plugin content against current docs ([1e07f37](https://github.com/laurigates/claude-plugins/commit/1e07f37cf1260972ebc2fcb6cbc9d95bbc75d2f3))
+
 ## [1.2.4](https://github.com/laurigates/claude-plugins/compare/css-plugin-v1.2.3...css-plugin-v1.2.4) (2026-11-16)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.4](https://github.com/laurigates/claude-plugins/compare/bevy-plugin-v1.4.3...bevy-plugin-v1.4.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bevy-plugin:** correct the plugin content against current docs ([4ca57f3](https://github.com/laurigates/claude-plugins/commit/4ca57f35b5ff97056c53c75c9153598b87b9a51d))
+
 ## [1.4.3](https://github.com/laurigates/claude-plugins/compare/bevy-plugin-v1.4.2...bevy-plugin-v1.4.3) (2026-12-22)
 
 

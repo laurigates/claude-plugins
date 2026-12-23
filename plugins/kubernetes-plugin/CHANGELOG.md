@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.6](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.5...kubernetes-plugin-v1.10.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **kubernetes-plugin:** correct the plugin content against current docs ([58594b7](https://github.com/laurigates/claude-plugins/commit/58594b7261400c348dc4f09f0cf1e7e0117c6ec1))
+
 ## [1.10.5](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.4...kubernetes-plugin-v1.10.5) (2026-12-13)
 
 

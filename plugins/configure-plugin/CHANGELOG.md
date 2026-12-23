@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.53.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.1...configure-plugin-v1.53.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **configure-plugin:** correct the plugin content against current docs ([2b44cf6](https://github.com/laurigates/claude-plugins/commit/2b44cf6a7e1f64cf844ee5567be99b14cc5f80ae))
+
 ## [1.53.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.0...configure-plugin-v1.53.1) (2026-12-22)
 
 

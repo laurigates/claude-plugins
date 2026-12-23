@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.4](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.3...code-quality-plugin-v1.31.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **code-quality-plugin:** correct the plugin content against current docs ([4f7455b](https://github.com/laurigates/claude-plugins/commit/4f7455b4c74a2ee50bd003a4d79c5bfc28eea9d6))
+
 ## [1.31.3](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.2...code-quality-plugin-v1.31.3) (2026-12-19)
 
 

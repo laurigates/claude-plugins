@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.15](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.14...health-plugin-v1.24.15) (2026-12-23)
+
+
+### Bug Fixes
+
+* **health-plugin:** correct the plugin content against current docs ([9ea1b56](https://github.com/laurigates/claude-plugins/commit/9ea1b56a6bfca3d4df981b9d7cfd1e679893262f))
+
 ## [1.24.14](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.13...health-plugin-v1.24.14) (2026-12-05)
 
 

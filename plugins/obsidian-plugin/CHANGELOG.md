@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.9](https://github.com/laurigates/claude-plugins/compare/obsidian-plugin-v1.3.8...obsidian-plugin-v1.3.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* **obsidian-plugin:** correct the plugin content against current docs ([a67dff3](https://github.com/laurigates/claude-plugins/commit/a67dff300fb107c7b84ba623c69e4b69a148c51b))
+
 ## [1.3.8](https://github.com/laurigates/claude-plugins/compare/obsidian-plugin-v1.3.7...obsidian-plugin-v1.3.8) (2026-11-16)
 
 

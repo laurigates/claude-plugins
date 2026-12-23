@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.2.0...reverse-engineering-plugin-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **reverse-engineering-plugin:** correct the plugin content against current docs ([ef8d73b](https://github.com/laurigates/claude-plugins/commit/ef8d73bc6fbad10ad8cb18301a895f163beb16ba))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.1.0...reverse-engineering-plugin-v1.2.0) (2026-12-15)
 
 

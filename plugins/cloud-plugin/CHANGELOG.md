@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/laurigates/claude-plugins/compare/cloud-plugin-v1.1.1...cloud-plugin-v1.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **cloud-plugin:** correct the plugin content against current docs ([0c9fc44](https://github.com/laurigates/claude-plugins/commit/0c9fc445330efecd4428355d868f0cb0333ec8d9))
+
 ## [1.1.1](https://github.com/laurigates/claude-plugins/compare/cloud-plugin-v1.1.0...cloud-plugin-v1.1.1) (2026-11-16)
 
 

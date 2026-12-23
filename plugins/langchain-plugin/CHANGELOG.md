@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.13](https://github.com/laurigates/claude-plugins/compare/langchain-plugin-v1.5.12...langchain-plugin-v1.5.13) (2026-12-23)
+
+
+### Bug Fixes
+
+* **langchain-plugin:** correct the plugin content against current docs ([066f0a9](https://github.com/laurigates/claude-plugins/commit/066f0a9581a33bcfa8d93d8589af62e6e5abbf78))
+
 ## [1.5.12](https://github.com/laurigates/claude-plugins/compare/langchain-plugin-v1.5.11...langchain-plugin-v1.5.12) (2026-12-22)
 
 

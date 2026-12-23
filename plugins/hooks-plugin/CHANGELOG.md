@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.23.12](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.11...hooks-plugin-v2.23.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** correct the plugin content against current docs ([636faeb](https://github.com/laurigates/claude-plugins/commit/636faebfd0467091c51cff4d5282d7754fe40167))
+* **hooks-plugin:** delete the permission-auto-approve hook ([e2550ca](https://github.com/laurigates/claude-plugins/commit/e2550ca82612ae88f1dbe2c5723463dbe2dce38a))
+
 ## [2.23.11](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.10...hooks-plugin-v2.23.11) (2026-12-22)
 
 

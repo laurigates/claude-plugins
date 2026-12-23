@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.16](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.15...comfyui-plugin-v1.15.16) (2026-12-23)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** correct the plugin content against current docs ([20aee4c](https://github.com/laurigates/claude-plugins/commit/20aee4cade31a3ae52219429b83cc3034111d9fc))
+
 ## [1.15.15](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.14...comfyui-plugin-v1.15.15) (2026-12-11)
 
 

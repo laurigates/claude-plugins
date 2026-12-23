@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.2.0...android-play-plugin-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **android-play-plugin:** correct the plugin content against current docs ([f23e860](https://github.com/laurigates/claude-plugins/commit/f23e860a1aa2d384573c0542f74744900c54d33f))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.1.0...android-play-plugin-v1.2.0) (2026-12-11)
 
 

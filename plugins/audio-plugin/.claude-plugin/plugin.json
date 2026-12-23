@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "audio-plugin",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio",
   "author": {
     "name": "Lauri Gates"

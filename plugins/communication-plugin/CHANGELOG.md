@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.8](https://github.com/laurigates/claude-plugins/compare/communication-plugin-v1.2.7...communication-plugin-v1.2.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **communication-plugin:** correct the plugin content against current docs ([96ea35e](https://github.com/laurigates/claude-plugins/commit/96ea35eca757cff6808a2e6c59a1893eca1d5dd6))
+
 ## [1.2.7](https://github.com/laurigates/claude-plugins/compare/communication-plugin-v1.2.6...communication-plugin-v1.2.7) (2026-11-16)
 
 

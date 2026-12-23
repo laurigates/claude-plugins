@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.4](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.3...evaluate-plugin-v1.22.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the plugin content against current docs ([2f7479c](https://github.com/laurigates/claude-plugins/commit/2f7479c44ef3327ba345e85c59bde8444e220bdd))
+
 ## [1.22.3](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.2...evaluate-plugin-v1.22.3) (2026-12-22)
 
 
