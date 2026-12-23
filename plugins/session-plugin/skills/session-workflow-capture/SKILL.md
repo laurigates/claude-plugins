@@ -1,7 +1,7 @@
 ---
 name: session-workflow-capture
 description: "Workflow-tool scripts and workflow friction from this session, filed as issues here or in the plugins repo. Use when a session ran Workflow scripts."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Bash(mktemp *), Bash(gh issue list *), Bash(gh issue create *), Bash(gh label list *), Bash(gh label create *), Bash(gh repo list *), mcp__github__list_issues, mcp__github__get_label, mcp__github__issue_write, Read, Write, Skill, AskUserQuestion
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Bash(mktemp *), Bash(jq *), Bash(gh issue list *), Bash(gh issue create *), Bash(gh label list *), Bash(gh label create *), Bash(gh repo list *), mcp__github__list_issues, mcp__github__get_label, mcp__github__issue_write, Read, Write, Skill, AskUserQuestion
 argument-hint: "--dry-run | --orchestrated | --plugins-repo owner/name | --usage"
 args: "[--dry-run] [--orchestrated] [--plugins-repo <owner/name>] [--usage [--all-projects]]"
 created: 2026-11-14

@@ -63,19 +63,41 @@ for the window scanned, not a verdict on all time.
 
 ## Other harnesses
 
-pi and OpenCode keep no `~/.claude/projects` transcript for the session, so
-the collector reports `STATUS=SKIP` there and the pass is judged from the
-conversation.
+OpenCode keeps no transcript the collector reads, so it reports `STATUS=SKIP`
+there and the pass is judged from the conversation.
 
 Under pi, when the Claude lookup finds nothing and `PI_SESSION_FILE` names a
 file whose first line is a `{"type":"session",…}` header (the probe
-`distill-survey.sh` uses), the transcript resolves: `TRANSCRIPT_AVAILABLE=true`,
-`TRANSCRIPT_FORMAT=pi`, `TRANSCRIPT=<path>`. Where pi persists Workflow
-artefacts is not known, so nothing is counted and the collector reports
-`STATUS=SKIP` with `SKIP_REASON=layout_unrecognized: ...`, which separates "no
-readable layout" from "no session" (`SKIP_REASON=session not found under
-projects dir (tried: ...)`). A `PI_SESSION_FILE` that is missing or not a pi
-header keeps the not-found skip. When neither format resolves, the reason ends
+`distill-survey.sh` uses), the collector reads that session file:
+`TRANSCRIPT_FORMAT=pi`, `TRANSCRIPT=<path>`. Observed with pi 1.10.0 and
+`@tintinweb/pi-subagents` 0.26.3:
+
+| Source | Holds |
+|---|---|
+| `toolCall` named `SubagentWorkflow` | `scriptPath`, `script` or `name` (that precedence), `resumeFromRunId` |
+| its `toolResult` | The run id in `details.taskId`; none when the call was rejected at launch |
+| `custom_message` with `customType: "subagent-notification"` | `details.id`, `details.status`, further runs in `details.others`, and `<done>/<total> agents` in the text |
+| `$TMPDIR/pi-subagents-<uid>/<cwd>/<session id>/tasks/<run id>.workflow.js` and `.jsonl` | The script as run and one journal line per settled agent. Temp storage, gone after a reboot |
+
+What differs from a Claude Code session:
+
+| Key | Under pi |
+|---|---|
+| `RUN_n_STATUS` | `completed`, `stopped` or `error` from the notification, `unknown` without one. `error` adds the signal `failed` |
+| `RUN_n_AGENTS_SOURCE` | `notification`, else `journal`, else `none` with both agent counts `unknown`. The journal lists settled agents only, so an agent that never settled is missing from a `journal` count |
+| `RUN_n_SCRIPT` | The persisted copy, or `<session file>#<tool call id>` when only the call's own `script` argument is left, or `-` |
+| `SAVED_PROJECT_COUNT`, `SAVED_USER_COUNT` | Also count `.pi/workflows/`, `.agents/workflows/` and `~/.pi/agent/workflows/` |
+| `CALLS_WITHOUT_RUN` | Calls that returned no run id. `STATUS=WARN` with `REASON=layout_unrecognized: ...` when every call did; a session with no call is `RUN_COUNT=0`, `STATUS=OK` |
+
+To read a script addressed as `<session file>#<tool call id>`:
+
+```sh
+jq -jR --arg id "<tool call id>" 'fromjson? | .message.content? | arrays | .[]
+  | select(.type == "toolCall" and .id == $id) | .arguments.script' "<session file>"
+```
+
+A `PI_SESSION_FILE` that is missing or not a pi header keeps the not-found
+skip. When neither format resolves, the reason ends
 `(tried: claude-code projects dir; pi: <state>)`, where `<state>` is
 `PI_SESSION_FILE unset`, `PI_SESSION_FILE not a readable file` or
 `PI_SESSION_FILE has no pi session header`.
