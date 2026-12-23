@@ -36,8 +36,8 @@ identify -format '%wx%h / %@\n' icon.png    # MUST be: 400x400 / 346x346+27+27
 A `512x512 / 512x512+0+0` result is the classic drift: a full-bleed tile on
 the wrong canvas, which renders visibly larger and off-palette on the
 registry grid. This is exactly how `comfyui-touch-shim` shipped the raw
-512×512 green-letter scaffold placeholder while the other 10 packs matched —
-the trim box is the one-line audit that catches it across the fleet:
+512×512 green-letter scaffold placeholder while its sibling packs matched. The
+trim box is the one-line audit that catches it across a set of packs:
 
 ```sh
 for d in comfyui-*/; do printf '%-28s %s\n' "$d" "$(identify -format '%wx%h/%@' "$d/icon.png" 2>/dev/null)"; done
@@ -73,7 +73,9 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_bg.py \
 ```
 
 Generates a 1344×576 (exact 21:9) abstract on-brand texture with **no
-text/letters/logo/symbols** requested in the prompt.
+text/letters/logo/symbols** requested in the prompt. `--model`, `--clip` and
+`--vae` name the Flux2 files as your ComfyUI lists them; when one is not
+installed, the script exits with the server's message naming it.
 
 ```sh
 python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_compose.py \
@@ -81,7 +83,9 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_compose.py \
   --tagline "Short tagline" --accent '#ffb02e' --out banner.png
 ```
 
-Composites the icon + name wordmark + tagline with ImageMagick. Text stays
+Composites the icon + name wordmark + tagline with ImageMagick (6 or 7). The
+default fonts are DejaVu at its Debian/Ubuntu path; pass `--bold-font` and
+`--reg-font` elsewhere. Text stays
 sharp and correctly spelled this way — never trust a diffusion model to
 render pack names.
 

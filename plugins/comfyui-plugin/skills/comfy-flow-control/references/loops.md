@@ -1,29 +1,67 @@
 # ComfyUI flow control — Loops
 
-easy-use `forLoop` / `whileLoop` setup and best practice. Entry point: [`../SKILL.md`](../SKILL.md).
+Core `StartLoop` / `EndLoop` and easy-use `forLoop` / `whileLoop`. Entry point: [`../SKILL.md`](../SKILL.md).
 
-## Loops
+For a batch of independent images, a loop is rarely needed: samplers take a
+batch, and a node that receives a **list** already runs once per item. Use a
+loop when an iteration needs the previous one's result, or when a batch does
+not fit in memory.
 
-Easy-use ships the only general-purpose loop primitives in this
-install. Use sparingly — ComfyUI's execution model wasn't designed for
-iteration, and loops expand at prompt-queue time to a sequence of
-copied subgraph nodes (so an N=50 loop is N=50 sampler instances in
-the graph, not one node looping).
+## Core: `StartLoop` and `EndLoop`
+
+| `StartLoop.mode` | Settings | Iterates over |
+|---|---|---|
+| `simple` | `num_iterations` | 0 to n-1 |
+| `For` | `start_iteration_index`, `max_iteration` (exclusive), `step` (at least 1) | the range |
+| `List` | `list` | the items, on the `list_item` output |
+
+- `StartLoop` outputs: `iteration_index`, `is_first`, `is_last`, `list_item`,
+  `current_iteration_value`.
+- Carry a value: set `initial_iteration_value`, read `current_iteration_value`
+  in the body, and wire the new value to `EndLoop.next_iteration_value`.
+- `EndLoop.output_value` with `accumulate` on returns one value per iteration as
+  a list; off, only the last.
+- Every path out of the body has to end at `EndLoop`. A dangling preview or save
+  rejects the prompt ("Loop body is not closed"); wire its output to
+  `EndLoop.terminations`, and it runs on every iteration.
+- Nest a loop by wiring the outer `iteration_index` to the inner
+  `parent_iteration`.
+- `cache_iterations` is off by default, so every iteration runs again on each
+  queue.
+
+There is no condition input. To stop early, use the while loop in easy-use.
+
+In API JSON the mode settings are prefixed, and `cache_iterations` and
+`accumulate` are required. This sums 0+1+2 and returns `0, 1, 3`:
+
+```json
+{
+  "1": {"class_type": "StartLoop", "inputs": {"mode": "simple", "mode.num_iterations": 3, "cache_iterations": false, "initial_iteration_value": 0}},
+  "2": {"class_type": "ComfyMathExpression", "inputs": {"expression": "a + b", "values.a": ["1", 0], "values.b": ["1", 4]}},
+  "3": {"class_type": "EndLoop", "inputs": {"accumulate": true, "output_value": ["2", 1], "next_iteration_value": ["2", 1]}},
+  "4": {"class_type": "PreviewAny", "inputs": {"source": ["3", 0]}}
+}
+```
+
+## easy-use
 
 | Loop | Setup |
 |---|---|
-| `easy forLoopStart` → body → `easy forLoopEnd` | `total` count (INT), `values_1..N` carry state through iterations |
-| `easy whileLoopStart` → body → `easy whileLoopEnd` | `condition` (BOOLEAN) checked after each iteration; emits FLOW_CONTROL token + state |
+| `easy forLoopStart` → body → `easy forLoopEnd` | `total` iterations; `index` output; carried slots `initial_value1` to `19` in, `value1` to `19` out |
+| `easy whileLoopStart` → body → `easy whileLoopEnd` | `condition` on the end node is checked after each iteration; carried slots `initial_value0` to `19` |
+| `easy loadImagesForLoop` → body → `easy forLoopEnd` | One image of `directory` per iteration, with its `name` |
 
-Best practice:
+- Wire `flow` from the start node to the end node.
+- Write the new value of a carried slot to the same-numbered input on the end
+  node.
+- A while loop whose `condition` never turns False runs until it is
+  interrupted. Carry a counter and AND a maximum into the condition.
+- `total` of 0 skips the body and returns the initial values.
 
-- Keep loop bodies short. Each iteration replicates the entire subgraph
-  in the queue, so 30 iterations × 50 nodes ≈ 1500-node queue.
-- Always have an exit predicate. `whileLoopEnd` with no terminating
-  condition will hang the queue forever.
-- The state-carry slots (`values_*`) are how you accumulate — write to
-  them at the end, read at the start.
-- For per-image batch iteration, prefer ComfyUI's native batch
-  semantics (let the sampler process a batch) over a loop. Loops are
-  for iteration where each round depends on the previous round's
-  output.
+## How loops run
+
+Loops expand on the server while the prompt runs. Core expands all iterations
+when `StartLoop` executes. easy-use adds the next copy of the body each time
+`easy whileLoopEnd` finds its condition True. The browser only sends the small
+original graph, so a high count costs server memory and time, not browser
+memory.

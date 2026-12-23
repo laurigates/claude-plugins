@@ -45,6 +45,12 @@ owner), `--workflows-repo` (`owner/repo` whose published
 `scaffold.py`), `--dir`
 (parent dir, default cwd).
 
+`--name` must be lowercase kebab-case. The free-text flags (`--display`,
+`--desc`, `--tagline`, `--publisher`, `--author`) are written into quoted
+strings in the generated files, so they may not contain a double quote, a
+backslash, a backtick, `${`, `@@` or a newline; an apostrophe or `&` is fine. The
+generator exits 2 and names the flag.
+
 It refuses to overwrite an existing directory.
 
 ## The banner tagline is not the description

@@ -1,91 +1,57 @@
 # ComfyUI math & strings — Recipes
 
-Worked compute / string-assembly graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
+Worked compute and string graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
 
-## Recipes
+## Resolution from megapixels and aspect ratio
 
-### Resolution math from megapixels + aspect ratio
-
-You want a target image size of "≈1 MP, 16:9 aspect, both dimensions
-divisible by 8".
+`ResolutionSelector` (core) does this for its preset ratios. For a ratio that is
+not in its list, use two `ComfyMathExpression` nodes and take the INT output:
 
 ```
-PrimitiveFloat (mp = 1.0) ──┐
-                            ▼
-PrimitiveFloat (ar = 16/9) ─►  MathExpression (pysssss)
-                            ▲     expression: int(math.sqrt(a * 1e6 * b) / 8) * 8
-                            │     a = mp, b = ar
-                            ▼
-                          width = 1336 (for ar=1.78)
-                          (compute height by 1e6/width or as another expression)
+width:   int(sqrt(a * 1e6 * b) / 8) * 8      a = megapixels, b = width / height
+height:  int(sqrt(a * 1e6 / b) / 8) * 8
 ```
 
-Two `MathExpression` nodes: one for width, one for height = `int((a * 1e6) / b / 8) * 8`
-with the same `mp` input and width as `b`. The 8-snapping handles
-SD/Flux/Wan latent alignment automatically.
+For 1.0 MP and 16:9 the width is 1328 and the height 744. Replace 8 with 16 or
+32 for models that need a larger multiple.
 
-### Filename templating
+## Filename from the source image's name
 
-`SaveImage.filename_prefix` accepts `%date:yyyy-MM-dd%` / `%date:hhmmss%`
-substitution plus `%NodeName.widget%`. A run-signature shape
-(sampler/scheduler/seed) keeps runs distinguishable, but the exact
-convention is per-install — see "Naming conventions are per-install" in
-`comfy-workflow-json`. When the native substitution isn't enough (e.g. you
-need to strip an extension from a source filename), assemble the prefix via:
+Use this when the browser's `%LoadImage.image%` token is not enough, for example
+because the extension has to go or the prompt is queued through the API.
 
 ```
-LoadAndResizeImage ──► image_path (STRING, kjnodes)
-                            │
-                            ▼
-                StringFunction (pysssss)
-                   action: replace, regex: ON
-                   find:    "\.(png|jpg|jpeg|webp)$"
-                   replace: ""
-                            │
-                            ▼ (basename without ext, STRING)
-              JoinStringMulti (kjnodes)
-                 in_1: "<bucket>/%date:yyyy-MM-dd%/%date:hhmmss%_%ksampler.sampler_name%_%ksampler.scheduler%_s%ksampler.seed%_"
-                 in_2: <stripped basename>   # the <descriptor> segment
-                            │
-                            ▼
-              easy imageSave (filename_prefix STRING input)
+LoadAndResizeImage (kjnodes) ─ image_path ─► RegexReplace
+                                              regex_pattern: ^.*[/\\]|\.[^.]+$
+                                              replace:       (empty)
+                                                  │ values.a
+SeedNode ─ values.b ─────────────────────────► StringFormat
+                                              f_string: %year%-%month%-%day%/{a}_s{b}
+                                                  │
+                                              SaveImage.filename_prefix
 ```
 
-The `%date:...%` tokens are passed through verbatim; SaveImage's
-internal substitution resolves them at save time. The
-`%LoadImage.image%` widget-substitution is bypassed entirely — we
-build the final string in the graph.
+`/data/in/michael.v2.jpg` with seed 42 is saved as
+`2026-12-23/michael.v2_s42_00001_.png`. The date tokens in this string are the
+ones that the server replaces; `%date:...%` would stay literal here.
 
-### Build a comma-separated tag list from individual triggers
-
-Three LoRA trigger words plus a manual prompt, combined:
+## Trigger words joined into one prompt
 
 ```
-LoraLoaderVanilla (lora_1) ──► civitai_tags_list (STRING)  ──┐
-LoraLoaderVanilla (lora_2) ──► civitai_tags_list (STRING)  ──┤
-LoraLoaderVanilla (lora_3) ──► civitai_tags_list (STRING)  ──┤
-PrimitiveStringMultiline ("a portrait of a woman") ───────────┤
-                                                              ▼
-                                              JoinStringMulti (delimiter = ", ")
-                                                              │
-                                                              ▼
-                                                       CLIPTextEncode
+PrimitiveString (trigger 1) ─┐
+PrimitiveString (trigger 2) ─┼─► JoinStringMulti (delimiter ", ") ─► StringFunction|pysssss (tidy_tags yes) ─► CLIPTextEncode
+PrimitiveStringMultiline ────┘
 ```
 
-Empty trigger strings produce an extra `, ` — pipe through
-`StringFunction` (action: tidy tags) to collapse redundant separators.
+`tidy_tags` removes doubled separators that come from the inputs themselves.
 
-### Range-driven batch
-
-Generate 10 images at incrementing CFG values:
+## CFG sweep
 
 ```
-easy rangeInt
-   start: 3,  end: 12,  num_steps: 10
-        │
-        ▼ (emits 10 INTs at execution)
-   (route into a forLoopStart, each iteration sets KSampler.cfg)
+easy rangeFloat (step mode, start 3, stop 12, step 1, Inclusive) ─► KSampler.cfg ─► VAEDecode ─► SaveImage
 ```
 
-Pair with `easy forLoopStart` / `forLoopEnd` (see `comfy-flow-control`)
-for actual iteration.
+The node returns a list, so the sampler and everything after it run once per
+value and no loop is needed. `easy rangeInt` does not fit here: ComfyUI rejects
+an INT link into a FLOAT input. To convert one, use the FLOAT output of a
+`ComfyMathExpression` with the expression `a`.

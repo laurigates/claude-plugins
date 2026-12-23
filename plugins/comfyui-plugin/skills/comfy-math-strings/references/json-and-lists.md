@@ -1,17 +1,17 @@
-# ComfyUI math & strings — JSON and Lists (Crystools)
+# ComfyUI math & strings — JSON and Lists
 
-Loading and extracting JSON, and building lists, with Crystools nodes. Entry point: [`../SKILL.md`](../SKILL.md).
+Reading JSON, building lists, and saving text. Entry point: [`../SKILL.md`](../SKILL.md).
 
-## JSON & lists (Crystools)
+| Need | Core node | Crystools |
+|---|---|---|
+| Load a JSON file from disk | none | `Read JSON file [Crystools]` |
+| One value by key | `JsonExtractString`: top-level key, always a STRING | `JSON extractor [Crystools]`: dotted path through objects, with typed outputs |
+| Build a list | `CreateList` (typed, grows as inputs are connected) | `List of any [Crystools]`, `List of strings [Crystools]` (8 inputs) |
+| One item of a list | `GetItemFromList` | none |
+| An ARRAY value to one JSON string | `ConvertArrayToString`: takes one array; on a ComfyUI list it runs once per item and does not join them | none |
+| Save text or JSON | `SaveText`: txt, md, csv or json, in the output directory | none |
 
-| Node | Use |
-|---|---|
-| `CJsonFile` | Load a JSON file from disk; emits the parsed structure as a JSON object |
-| `CJsonExtractor` | Extract values from a JSON object via dot-path / JSONPath syntax |
-| `CListAny` | Build / pass a list of any type |
-| `CListString` | Build a list of strings (sometimes more convenient than concatenation) |
-
-Typical use: load a config JSON, extract one value, feed into a
-downstream node. The Crystools JSON nodes don't do JSON-write; for
-that, save text via bjornulf `SaveText` or use the `MathExpression`
-escape hatch.
+- The Crystools extractor does not support JSONPath or list indexes. A missing
+  key returns the `default` input.
+- A ComfyUI **list** output makes each following node run once per item, unless
+  that node takes lists. That is often enough to avoid a loop.

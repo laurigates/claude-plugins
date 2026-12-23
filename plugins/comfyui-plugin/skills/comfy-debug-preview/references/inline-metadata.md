@@ -1,26 +1,18 @@
-# ComfyUI debug & preview — Inline Metadata Extraction
+# ComfyUI debug & preview — Inline Metadata
 
-Crystools / bjornulf nodes that read PNG-embedded metadata during a workflow run, and where offline analysis belongs instead. Entry point: [`../SKILL.md`](../SKILL.md).
-
-## Metadata extraction
-
-For lightweight in-graph metadata reads (read PNG-embedded workflow
-JSON during a workflow run):
+Reading the metadata of an input image during a run. Entry point: [`../SKILL.md`](../SKILL.md).
 
 | Node | Use |
 |---|---|
-| Crystools `CImageLoadWithMetadata` | Load image + emit its `image.info` PNG metadata as JSON |
-| Crystools `CMetadataExtractor` | Pull a specific key from a metadata blob |
-| Crystools `CMetadataCompare` | Diff two metadata blobs and report differences |
-| bjornulf `ImageDetails` | Read width/height/format from any image — doesn't surface workflow JSON |
+| `Load image with metadata [Crystools]` | Loads an image from `input/`; outputs image, mask, the stored prompt as JSON, and the raw metadata |
+| `Metadata extractor [Crystools]` | Splits raw metadata into prompt, workflow, file info, and the whole as JSON, properties or CSV |
+| `Metadata comparator [Crystools]` | Differences between two raw metadata inputs, for prompt, workflow or file info |
 
-For batch / cross-output-directory analysis ("which prompt produced
-all these images?", "scan output/ and find runs that used model X"),
-use the dedicated **`comfy-metadata`** skill — it covers the full
-range of metadata sources (PNG tEXt, WebP EXIF Make/Model, MP4
-container, kijai WanVideoWrapper's `comment` blob, VHS metadata,
-`.latent` safetensors) and the scripts/scanners for batch
-inspection.
+They read PNG text chunks and the EXIF data of JPEG and WebP files. Video, audio
+and latent files are not supported.
 
-The Crystools nodes here are for **inline** metadata reads as part
-of a workflow's logic; `comfy-metadata` is for **offline** analysis.
+To take one value out of the prompt, use `JSON extractor [Crystools]` with a
+dotted path such as `3.inputs.seed`, where `3` is the node id.
+
+For directories of outputs, video containers, or "which settings made this
+file?", use `comfy-metadata`.

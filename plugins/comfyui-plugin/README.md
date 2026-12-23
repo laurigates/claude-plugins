@@ -7,7 +7,7 @@ on the Comfy Registry.
 ## Overview
 
 This plugin packages the skills that build and ship ComfyUI node packs:
-scaffolding a CI-green repository, orchestrating the full path from idea to a
+scaffolding a repository with CI, orchestrating the full path from idea to a
 live-on-registry pipeline (repo creation, seeding, and the gitops adoption PR
 that wires branch protection + release-please credentials + the registry token
 via the gitops repo's tofu GitHub Actions workflows), adding a reproducible
@@ -91,7 +91,7 @@ Scaffold a new ComfyUI custom-node repository ready for implementation, in the
 - `src/index.ts` + `src/comfyui-shims.d.ts`, `__init__.py`
   (`WEB_DIRECTORY = "./web/dist"`), `CLAUDE.md`, and a migration ADR
 - Four variants: `frontend` (per-widget modal), `backend` (adds a node +
-  aiohttp endpoints), `gesture` (canvas pointer layer — pinch/drag), `shim`
+  aiohttp endpoints), `gesture` (canvas pointer layer — grab-handles/drag), `shim`
   (scoped CSS injection + commands — no modal, for papering over upstream
   frontend bugs)
 - registry art (`icon.svg` / `banner.svg` + a `just assets` rasterizer) that
@@ -148,7 +148,7 @@ primitives via an `import` (inlined by `bun build`) — they no longer copy
 no kit dependency.
 
 The generated `CLAUDE.md` teaches the pack to **verify the LiteGraph/canvas API
-against the frontend sourcemap** (the `api-*.js.map` chunk) before coding against
+against the frontend sourcemap** (find the chunk by content) before coding against
 the minified frontend — names are renamed in the bundle, so `instanceof` and
 guessed property names are unreliable. Static types from
 `@comfyorg/comfyui-frontend-types` cover the seam `ComfyApp`; the un-exported
@@ -210,7 +210,7 @@ how to verify a publish actually shipped the frontend, version status states
 via `?include_status_reason=true`, `python_network_operations` /
 `vendored_unknown` issue classes, and the `.comfyignore` +
 publish-hygiene-test surface trimming), phantom versions,
-`Release-As` footers stripped by squash-merge, the `registry-health` workflow,
+`Release-As` footers lost in squash-merges, the `registry-health` workflow,
 and generating a registry icon/banner (with `scripts/registry_banner_bg.py` +
 `registry_banner_compose.py`).
 
@@ -276,8 +276,8 @@ whether to believe a source that says "model M wants sampler S".
 skills covering the `comfy` CLI and the wider node ecosystem (predicates and
 branching, debug/preview/telemetry nodes, flow-control/routing, image
 processing, math/string utilities, output-metadata extraction, and
-auto-layout). Each documents which installed custom-node pack owns a given
-primitive and the gotchas around it (type coercion, `ExecutionBlocker`
+auto-layout). Each says which ComfyUI core node does a job, which
+custom-node pack to use when core has none, and the gotchas around it (type coercion, `ExecutionBlocker`
 propagation, save-node widget shapes, and so on).
 
 **Use when** building or debugging a workflow graph and unsure which node

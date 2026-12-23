@@ -5,11 +5,13 @@ Recovering undocumented frontend behaviour from the shipped bundle and its sourc
 ## Frontend-bundle reverse-engineering
 
 When a frontend behavior isn't documented (e.g. "how do I hide this
-widget"), grep the minified frontend bundle for property tokens:
+widget"), grep the minified frontend bundle for property tokens. `<venv>` is the
+environment ComfyUI runs in; a scaffolded pack's own `.venv` also has a copy,
+possibly of another version:
 
 ```sh
-grep -oE ".{60}<token>.{30}" \
-  <venv>/lib/python*/site-packages/comfyui_frontend_package/static/assets/core-*.js \
+grep -ohE ".{60}<token>.{30}" \
+  <venv>/lib/python*/site-packages/comfyui_frontend_package/static/assets/*.js \
   | head -10
 ```
 
@@ -21,14 +23,15 @@ hide toggles.
 ### Verify against the sourcemap for anything non-trivial
 
 For a LiteGraph / canvas API whose shape you need precisely, don't trust a
-guessed property name or an old tutorial — the shipped bundle renames
-properties under minification and forks rename further. The frontend ships
-`.js.map` files with `sourcesContent` (the original TypeScript). LiteGraph is
-bundled in the **`api-*.js.map`** chunk:
+guessed property name or an old tutorial: the API moves between releases, and
+forks rename it further. The frontend ships
+`.js.map` files with `sourcesContent` (the original TypeScript). Chunk names change between
+releases (LiteGraph was in `api-*.js.map`, and is in `litegraph-*.js.map` in
+1.62.3), so find the chunk by content:
 
 ```sh
-cd <pack>/.venv/lib/python*/site-packages/comfyui_frontend_package/static/assets
-grep -l 'LGraphGroup' *.js.map        # find the chunk (usually api-*.js.map)
+cd <venv>/lib/python*/site-packages/comfyui_frontend_package/static/assets
+grep -l 'class LGraphGroup' *.js.map
 ```
 
 This recovers **full Vue component source too**, not just LiteGraph
@@ -47,7 +50,7 @@ To extract a class/value cleanly, load the map as JSON and slice
 ```sh
 python3 - <<'PY'
 import json
-m = json.load(open("api-<hash>.js.map"))
+m = json.load(open("litegraph-<hash>.js.map"))
 for name, src in zip(m["sources"], m["sourcesContent"] or []):
     if src and "class LGraphGroup" in src:
         i = src.index("class LGraphGroup"); print(name); print(src[i:i+2000]); break
@@ -64,17 +67,18 @@ after a bump.
 |---|---|
 | `LiteGraph.NODE_TITLE_HEIGHT` | `= 30`. A node's `pos` is the body top-left; the title bar sits *above* it. A group's `pos` is the whole-box top-left (title drawn inside) — **no** title offset. |
 | `canvas.selectedItems` | `Set<Positionable>` = all selected nodes, groups, and reroutes. Groups and reroutes are individually selectable here. |
-| `canvas.selected_nodes` | `Dictionary<LGraphNode>` (nodes only). |
+| `canvas.selected_nodes` | `Dictionary<LGraphNode>` (nodes only). Deprecated: reading or assigning it logs a warning, so use `selectedItems`. |
 | `LGraphGroup.pos` / `.size` | getters/setters over `_pos`/`_size`; the **`size` setter self-clamps** to `minWidth=140`/`minHeight=80`. |
 | `LGraphGroup.recomputeInsideNodes()` | present — call it after mutating a group's size/pos so membership stays correct. |
-| `LGraphGroup.id` | defaults to `-1`, not guaranteed unique → use a selection-index fallback when keying. |
-| Canvas zoom | **wheel-driven** (`processMouseWheel → ds.changeScale`; browsers send pinch-zoom as ctrl+wheel). |
+| `LGraphGroup.id` | `-1` until the group is added to a graph, then assigned. |
+| Canvas zoom | **wheel-driven** (`processMouseWheel`; browsers send pinch-zoom as ctrl+wheel). The wheel zooms by default; with the mouse-wheel setting on panning, only ctrl/meta+wheel zooms. |
 
 Two implementation gotchas that follow:
 
-- **Discriminate items by shape, not `instanceof`.** The class is renamed
-  under minification (and forks rename further), so `x instanceof
-  LGraphGroup` is fragile. Filter by structure instead: a node has a
+- **Discriminate items by shape, not by class name.** Minification renames the
+  class, so `x.constructor.name === "LGraphGroup"` never matches.
+  `x instanceof LiteGraph.LGraphGroup` works where that global exists; a shape
+  test works everywhere. Filter by structure instead: a node has a
   `computeSize()` method; a group has `pos`+`size`+a string `title` but no
   `computeSize`; a reroute has no `size`.
 - **Suppress native zoom via a `wheel` interceptor, not just pointer

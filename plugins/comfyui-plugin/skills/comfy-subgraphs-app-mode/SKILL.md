@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-subgraphs-app-mode
 description: >-
   ComfyUI Subgraphs, Subgraph Blueprints, and App Mode: creating/publishing subgraphs, why Blueprint instances are snapshots not live refs, turning a workflow into a form UI. Use when deciding how to package a workflow stage.
@@ -13,12 +13,12 @@ allowed-tools: Read, Grep, Glob
 Three frontend features for reusing and simplifying workflows, each
 **version-gated**:
 
-| Feature | Frontend gate |
+| Feature | Minimum version |
 |---|---|
-| Subgraphs (group → super-node) | 1.24.3+ |
-| Subgraph **Parameters Panel** ("Edit Subgraph Widgets") | 0.3.66+ |
-| Subgraph **Blueprints** (publish to node library) | 1.27.7+ |
-| **App Mode** (a.k.a. "linear mode") | 1.41.13+ |
+| Subgraphs (group → super-node) | frontend 1.24.3 |
+| Subgraph **Parameters Panel** ("Edit Subgraph Widgets") | ComfyUI core 0.3.66 |
+| Subgraph **Blueprints** (publish to node library) | frontend 1.27.7 |
+| **App Mode** (a.k.a. "linear mode") | frontend 1.41.13 |
 
 Check the running frontend if any of these ever appear missing:
 
@@ -49,7 +49,7 @@ with exposed input/output slots. Authoring is interactive:
   level; **Esc** or the nav bar exits. Right-click a slot to
   rename/delete/disconnect; the slot labeled **1** is the spare for adding
   a new connection.
-- **Parameters Panel** (0.3.66+): select the subgraph and click **Edit
+- **Parameters Panel** (ComfyUI 0.3.66+): select the subgraph and click **Edit
   Subgraph Widgets** to reorder/hide its surfaced widgets *without*
   entering it.
 - **Nesting**: subgraphs can contain subgraphs; the nav bar tracks depth.
@@ -75,7 +75,8 @@ dragged or searched into any workflow like a built-in node.
 - **Reuse**: drag or search the blueprint into any workflow. Add as many
   instances as you like.
 - **Manage**: edit/delete blueprints from the dedicated button in the node
-  library (panel section labeled "Comfy Blueprints").
+  library. Your own are listed under **My Blueprints**; the **Comfy
+  Blueprints** section holds the ones ComfyUI ships, which cannot be deleted.
 
 ### The one caveat that changes how you use them
 
@@ -102,12 +103,11 @@ Practical consequences:
 
 ### Where blueprints live on disk
 
-Publishing goes through the **userdata API** (`POST
-/userdata/<file>/publish`), so blueprints are stored **server-side**
-(under `user/default/` on a self-hosted install) — shared across every
-browser and workflow hitting that install, not trapped in one browser's
-local storage. They survive a service restart; they do **not** live in any
-individual workflow's JSON.
+Publishing saves a file through the userdata API, so a blueprint is stored
+**server-side** as `user/default/subgraphs/<name>.json` on a self-hosted
+install (`user/<user-id>/…` with `--multi-user`). It is shared by every browser
+that uses that install, survives a restart, and can be copied to another
+install as a file. It does **not** live in any individual workflow's JSON.
 
 ## App Mode — workflow → simple app UI
 

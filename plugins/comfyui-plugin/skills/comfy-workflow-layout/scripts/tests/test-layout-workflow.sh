@@ -4,7 +4,10 @@
 #   - the script ships with the skill, so ${CLAUDE_SKILL_DIR}/scripts/... resolves;
 #   - a small grouped workflow whose nodes all sit on top of each other comes
 #     out with no overlaps (--verify passes, and an independent check agrees),
-#     with links, node ids and sizes unchanged and the group re-fitted;
+#     title bars included (LiteGraph draws them above pos[1]), with links, node
+#     ids and sizes unchanged and the group re-fitted;
+#   - schema 1 dict links, {"0": x, "1": y} positions and link reroute points
+#     are handled, and a reroute moves with the nodes it connects;
 #   - --in-place and -o are mutually exclusive (argparse exit 2);
 #   - SKILL.md runs the script through ${CLAUDE_SKILL_DIR} and no longer names
 #     the project-relative `.venv/bin/python scripts/layout_workflow.py` path.
@@ -86,7 +89,8 @@ if [n["size"] for n in out["nodes"]] != [n["size"] for n in src["nodes"]]:
     problems.append("node sizes changed")
 if out.get("extra") != src.get("extra"):
     problems.append("extra block changed")
-boxes = [(n["id"], n["pos"][0], n["pos"][1], n["size"][0], n["size"][1]) for n in out["nodes"]]
+TITLE = 30
+boxes = [(n["id"], n["pos"][0], n["pos"][1] - TITLE, n["size"][0], n["size"][1] + TITLE) for n in out["nodes"]]
 for i, a in enumerate(boxes):
     for b in boxes[i + 1:]:
         if a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4]:
@@ -124,6 +128,25 @@ rc=$?
 set -e
 check "L9 --in-place --verify on an overlapping result exits 1 and leaves the file unchanged (rc=$rc)" \
   "$([[ $rc -eq 1 && "$err" == *"Overlap detected"* ]] && cmp -s "$work/overlap.json" "$work/overlap.orig.json" && echo true || echo false)"
+
+# Older position dicts, schema 1 links and a link reroute point.
+cat >"$work/v1.json" <<'JSON'
+{"version": 1, "nodes": [
+ {"id": 1, "type": "A", "pos": {"0": 1000, "1": 1000}, "size": {"0": 300, "1": 100}, "inputs": [], "outputs": []},
+ {"id": 2, "type": "B", "pos": [1400, 1000], "size": [300, 100], "inputs": [], "outputs": []}
+], "links": [{"id": 7, "origin_id": 1, "origin_slot": 0, "target_id": 2, "target_slot": 0, "type": "X"}],
+ "groups": [], "extra": {"reroutes": [{"id": 1, "pos": [1350, 1020], "linkIds": [7]}]}}
+JSON
+set +e
+verdict="$(python3 "$script" --quiet --verify -o "$work/v1out.json" "$work/v1.json" 2>&1 \
+  && python3 -c 'import json, sys
+w = json.load(open(sys.argv[1]))
+a, b = (n["pos"] for n in w["nodes"])
+r = w["extra"]["reroutes"][0]["pos"]
+print("OK" if a[0] < r[0] < b[0] and abs(r[1] - a[1]) < 100 else (a, b, r))' "$work/v1out.json" 2>&1)"
+set -e
+check "L10 schema 1 links, dict positions and reroute points ($verdict)" \
+  "$([[ "$verdict" == OK ]] && echo true || echo false)"
 
 grants="$(grep -E '^allowed-tools:' "$skill_md" || true)"
 check "L6 SKILL.md runs the bundled script through \${CLAUDE_SKILL_DIR}" \

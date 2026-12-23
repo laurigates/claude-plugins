@@ -1,6 +1,6 @@
 # comfy-corpus-validation — worked examples
 
-Three real misses, each worked end to end with the numbers that settled it.
+Four real misses, each worked end to end with the numbers that settled it.
 All values in this file were verified against a live RES4LYF-equipped ComfyUI
 install and the shipped workflow templates on 2026-07-14.
 
@@ -244,13 +244,13 @@ KSampler `widgets_values` are **positional**, in this order:
 | 5 | `scheduler` |
 | 6 | `denoise` |
 
-So the vector in [§ The actual widget vector](#the-actual-widget-vector) reads: 8 steps, CFG 1, `euler`, `simple`, denoise 1 —
+So that vector reads: 8 steps, CFG 1, `euler`, `simple`, denoise 1 —
 which is exactly the row in the table in §1.
 
 ### The sibling trap
 
-The Comfy Registry API's `latest_version` is **not** the newest version. Same
-class of mistake: a field whose *name* looks like the answer, trusted without
+The Comfy Registry API's `latest_version` leaves out Pending and Banned
+versions, so it is **not** always the newest version. Same class of mistake: a field whose *name* looks like the answer, trusted without
 checking what it actually contains. Both traps share one rule — **confirm
 what a field means before you believe what it says.**
 
@@ -258,7 +258,7 @@ what a field means before you believe what it says.**
 
 ## 5. Provenance straight from Tier 1: which pack ships which scheduler
 
-A live `/object_info/KSampler` on a RES4LYF-equipped install offers:
+A live `/api/object_info/KSampler` on a RES4LYF-equipped install offers:
 
 ```
 ['simple', 'sgm_uniform', 'karras', 'exponential', 'ddim_uniform',
@@ -281,8 +281,9 @@ automatically as core adds schedulers or the install's pack set changes. This
 is what Tier 1 buys: a fact that re-derives itself instead of going stale.
 
 `corpus_probe.py` emits exactly this as its `tokens` section, tagging each
-token with its provider via the node's `python_module`, so `corpus_check.py`
-can flag a corpus entry that attributes a token to the wrong provider.
+token `core` or `custom` and listing the node modules that offer it.
+`corpus_check.py` prints that provider beside each undescribed token. It does
+not check the provider an existing entry names, so compare that by eye.
 
 ---
 

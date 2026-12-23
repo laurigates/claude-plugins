@@ -1,7 +1,7 @@
 ---
 created: 2026-07-14
-modified: 2026-11-14
-reviewed: 2026-07-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-corpus-validation
 description: >-
   Verify ComfyUI sampler/scheduler facts: source-of-truth ladder, measured sigma curves, coverage gaps. Use when writing or auditing sampler corpus metadata.
@@ -110,7 +110,8 @@ sampler" — exactly backwards, since the template is the authoritative answer.
 Always walk `definitions.subgraphs[]` too.
 
 **A field that looks like the answer isn't.** The Comfy Registry API's
-`latest_version` is *not* the newest version. Same class of error: a
+`latest_version` leaves out Pending and Banned versions, so it is not always
+the newest one. Same class of error: a
 plausibly-named field is not evidence. Check what the field means before
 trusting what it says.
 
@@ -119,16 +120,19 @@ trusting what it says.
 Ground truth is **regenerated on demand, never committed** — a committed
 snapshot is just another stale secondary source.
 
+```sh
+just corpus-check <ssh-host> <comfyui-root>
 ```
-COMFY_SSH_HOST=<your-comfyui-host> just corpus-check
-```
+
+Pass both arguments: the recipe's own defaults (`COMFY_SSH_HOST` and
+`COMFY_ROOT`, when unset) are its author's machine.
 
 Two halves, split because only one of them needs a GPU box:
 
 - **`scripts/corpus_probe.py`** runs *on a ComfyUI host* (needs torch +
   ComfyUI importable). It emits ground truth as JSON on stdout:
   - `tokens` — sampler/scheduler tokens the live install offers, each tagged
-    with its provider (core vs which custom-node pack).
+    `provider: core` or `provider: custom`; `offered_by[].module` names the pack.
   - `schedulers` — the **measured** sigma curve per scheduler plus the step
     allocation across low/mid/high noise bands.
   - `templates` — `{template, sampler, scheduler, steps, cfg}` rows from the

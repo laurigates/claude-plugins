@@ -1,13 +1,13 @@
 ---
 created: 2026-06-05
-modified: 2026-11-13
-reviewed: 2026-06-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfyui-screenshot-pipeline
 description: >-
   Containerized README-screenshot pipeline (Docker + Playwright) for ComfyUI
   custom-node packs. Use when generating pack screenshots, adding `just
   screenshots`, or capturing modal/gesture node UI.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/add_screenshots.py *), Bash(docker build *), Bash(just screenshots *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/add_screenshots.py *), Bash(docker build *), Bash(bun run build *), Bash(just screenshots *), Read, Write, Edit, Grep, Glob, TodoWrite
 ---
 
 # comfyui-screenshot-pipeline
@@ -74,7 +74,7 @@ the `EXPECTED_OUTPUTS` the entrypoint asserts), `--node`/`--widget`/`--flag`/
 `--ready` (modal capture placeholders — the node type, the widget name the pack
 patches, the pack's per-widget patch-guard property, and an inner dialog
 selector that proves the body rendered), `--seed-models`, `--dir`, `--comfy-ref`
-(default `v0.22.0`), `--playwright` (default `1.49.1`). It refuses to overwrite
+(default `v0.49.2`), `--playwright` (default `1.63.0`). It refuses to overwrite
 an existing `screenshots/` unless `--force`.
 
 It writes `screenshots/{Dockerfile,Dockerfile.dockerignore,entrypoint.sh,package.json,capture.mjs,workflow.json,README.md}`
@@ -99,8 +99,10 @@ recipe to the pack's `justfile` if one isn't already there.
    docker run --rm -v "$(pwd)/docs:/out" -v "$(pwd)/screenshots/capture.mjs:/opt/screenshots/capture.mjs" -v "$(pwd)/screenshots/workflow.json:/opt/screenshots/workflow.json" <pack>-screenshots
    ```
 
-   For a gesture pack iterating on the extension itself, also mount the pack JS:
-   `-v "$(pwd)/web/js/<ext>.js:/opt/ComfyUI/custom_nodes/<pack>/web/js/<ext>.js"`.
+   To iterate on the extension itself, run `bun run build` and also mount the
+   served bundle:
+   `-v "$(pwd)/web/dist:/opt/ComfyUI/custom_nodes/<pack>/web/dist"` (a
+   hand-authored pack mounts its `web/js/<ext>.js` the same way).
 
 3. **Final run + embed.** `just screenshots` produces the committed `docs/<out>.png`.
    Embed it as a README hero with an italic caption (see the reference packs).
@@ -110,8 +112,8 @@ recipe to the pack's `justfile` if one isn't already there.
 
 ## Gotchas (all encountered building the family)
 
-- **`biome` ignores `screenshots/`** in these packs, so CI's `biome check .`
-  won't lint `capture.mjs` — but keep it clean anyway (2-space indent, double
+- **`screenshots/` is outside `biome.json`'s `includes`** in scaffolded packs,
+  so CI's `biome check` won't lint `capture.mjs` — but keep it clean anyway (2-space indent, double
   quotes) to match the family.
 - **`ruff` DOES lint `seed_models.py`** via `ruff check .` / `ruff format --check .`.
   The generator's output is already ruff-clean and formatted.
@@ -120,7 +122,13 @@ recipe to the pack's `justfile` if one isn't already there.
   directive so a pre-commit shellcheck hook doesn't fail.
 - **Dismiss the first-run dialog.** A fresh ComfyUI profile opens a PrimeVue
   "Workflow Templates" dialog (`.p-dialog-mask`) over the canvas; the drivers
-  press Escape and remove the mask before shooting.
+  press Escape and remove the mask before shooting. They also hide the "What's
+  new" popup, which arrives later over the network, and the selection toolbox
+  that follows a selected node.
+- **`connecting_links` is legacy canvas state.** The `gesture-overlay` driver
+  forces it because touch-connect reads it. If the pack reads the newer link
+  connector instead, force that state, or the overlay never appears and the
+  driver times out.
 - **`deviceScaleFactor: 2`** gives crisp 2× PNGs; the modal shell is `.cmp-dialog`.
 - **`widget.onPointerDown` may be the pack's own wrapper** that chains the
   original first and only opens the modal if the original didn't consume the

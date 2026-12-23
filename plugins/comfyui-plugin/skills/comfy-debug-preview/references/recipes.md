@@ -2,71 +2,40 @@
 
 Worked inspection graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
 
-## Recipes
-
-### "Why is my prompt different from what I typed?"
-
-After all wildcard expansion, LoRA trigger autoload, and string
-manipulation, you want to see the literal STRING that hits the text
-encoder:
+## What prompt reaches the encoder?
 
 ```
-(your full prompt-assembly chain)
-                │
-                ▼
-       (output STRING)
-                │
-       ┌────────┴────────┐
-       │                 │
-       ▼                 ▼
-  CLIPTextEncode    ShowText (pysssss)
+(wildcards, triggers, string nodes) ─► PreviewAny ─► CLIPTextEncode
 ```
 
-The `ShowText` widget will display the resolved prompt — visible in
-the editor after queue. Useful for catching wildcards that didn't
-resolve (`__styles__` remained literal because the file was
-missing), or LoRA tags that came back empty.
+`PreviewAny` shows the final string and passes it on. Unresolved wildcards
+(`__styles__`) and empty trigger words are visible at once.
 
-### Per-step time budget
-
-You want to know how long each sampler in a 3-sampler chain takes:
+## Time each sampler
 
 ```
-LoadImage ─► TimerNodeKJ(start, id=t1) ─► Sampler#1 ─► TimerNodeKJ(end, id=t1) ─► dt1
-                                              │              │
-                                              │              ▼ DreamFloatToLog
-                                              │
-                                              └► TimerNodeKJ(start, id=t2) ─► Sampler#2 ─► …
+latent ─► TimerNodeKJ (start) ─ any_output ─► KSampler ─► TimerNodeKJ (stop) ─ any_output ─► (next stage)
+                  └──────────── timer ─────────────────────► timer    └─ time (ms) ─► PreviewAny
 ```
 
-Three Timer pairs, three durations logged. After the run, check
-the server log or the `DreamLogFile` output for a per-sampler
-breakdown.
+Use one pair per sampler. The time includes everything that runs between the two
+nodes, model loading included, so ignore the first run after a model change.
 
-### VRAM watch during a long batch
-
-```
-LoadImage ──► CUtilsStatSystem ──► (continues to KSampler)
-                    │
-                    ▼ (writes a line per-poll to log)
-              DreamStringToLog
-```
-
-`CUtilsStatSystem` polls VRAM on each evaluation. Wire its output
-through a logger so each queue tick records GPU state — easy to
-correlate OOMs with workflow position.
-
-### Surface batch counts before sampling
+## VRAM around a step
 
 ```
-LoadImageBatchFromDir ──► IMAGE ───────► (downstream sampler)
-                            │
-                            ▼
-                  GetImageSizeAndCount ──► width / height / batch_count
-                                                          │
-                                                          ▼
-                                                   ShowInt
+latent ─► VRAM_Debug ─► KSampler ─► VRAM_Debug ─► VAEDecode
+             └─ freemem_before ─► PreviewAny   └─ freemem_before ─► PreviewAny
 ```
 
-Before queuing a big batch, glance at the count to confirm you
-didn't accidentally load a directory of 500 images when you meant 5.
+Use the `any_input` and `any_output` sockets, with `empty_cache` and `gc_collect`
+off.
+
+## Check a batch before sampling
+
+```
+images ─► GetImageSize ─ batch_size ─► PreviewAny
+```
+
+Select `PreviewAny` and queue only that output node, so that the sampler does not
+run. If the count is right, queue the whole graph.

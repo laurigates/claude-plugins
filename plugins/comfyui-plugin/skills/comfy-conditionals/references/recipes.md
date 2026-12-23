@@ -2,64 +2,37 @@
 
 Worked predicate → branch graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
 
-## Recipes
-
-### Skip face-detailer when no face detected
+## Skip a face detailer when no face is detected
 
 ```
-LoadImage ──► BBoxDetector ──► IMAGE/MASK output
-                                    │
-                                    ▼
-                            easy isMaskEmpty ──► (BOOLEAN)
-                                                    │
-                                                    ▼ (invert: empty → skip)
-                                              ImpactNeg
-                                                    │
-                                                    ▼
-                            ┌───────► easy blocker ◄────── (the image+mask payload)
-                            │           continue
-                            ▼
-                  (downstream FaceDetailer chain, silently skipped on empty)
+LoadImage ─┬─► detector ─► MASK ─► ImpactIsNotEmptyMask ─ BOOLEAN ─┐
+           │                                                       ▼ continue
+           └──────────────────────────────────────► easy blocker (in) ─► detailer ─► SaveImage
 ```
 
-`isMaskEmpty` → True when no face found → ImpactNeg flips it → False
-→ blocker fires → FaceDetailer + SaveImage chain is skipped without
-error.
+An empty mask gives False, the blocker fires, and the detailer and `SaveImage`
+are skipped without an error. If the undetailed image should still be saved,
+replace the blocker with `ComfySwitchNode`: detailer output on `on_true`, the
+original image on `on_false`.
 
-### Multi-criteria gate
+## Gate on several criteria
 
-"Run the high-quality upscale path only if **the image is large AND
-the reference exists AND we're not in SDXL mode**":
-
-```
-GetImageSize&Count(image) ──► width  ──► easy compare (> 1024) ──┐ (BOOL)
-                                                                  │
-easy isFileExist(ref_path) ──► (BOOL) ───────────────────────────┤
-                                                                  │
-easy isSDXL(pipe) ──► ImpactNeg (NOT SDXL) ──► (BOOL) ───────────┤
-                                                                  ▼
-                                              ImpactLogicalOperators (AND of 3)
-                                                                  │
-                                                                  ▼
-                                                  ImpactConditionalBranch
-                                                  tt = upscale chain
-                                                  ff = passthrough
-```
-
-Three independent predicates combined with AND. The downstream branch
-is fully lazy: when any predicate is False, none of the upscale chain
-runs.
-
-### Distinguish "first run" from "rerun" via file existence
-
-Useful for caching: if an output file already exists, skip
-regeneration.
+Run the upscale chain only when the image is wide, the optional reference mask
+is not empty, and the encoder is not SDXL:
 
 ```
-easy isFileExist("output/cached_step1.png") ──► (BOOL)
-                                                  │
-                                                  ▼
-                                  ImpactConditionalBranch
-                                  tt = LoadImage from cache
-                                  ff = run full pipeline + SaveImage
+GetImageSize ─ width ─► ComfyMathExpression "a > 1024" ─ BOOL ─┐
+ImpactIsNotEmptyMask ─ BOOLEAN ────────────────────────────────┼─► ComfyAndNode ─► ComfySwitchNode.switch
+easy isSDXL ─ BOOLEAN ─► ComfyNotNode ─────────────────────────┘                     on_true  = upscale chain
+                                                                                     on_false = original image
 ```
+
+`ComfySwitchNode` is lazy, so the upscale chain does not run when any criterion
+is False. The probes themselves always run.
+
+## Reuse a result between runs
+
+ComfyUI already skips a node whose inputs did not change since the last run, so
+a graph does not need a "does the cached file exist" branch for that. Such a
+branch does not work with `LoadImage` either: the first run is rejected because
+the file is missing, even though the branch is not selected.

@@ -1,35 +1,23 @@
 # ComfyUI debug & preview — Gotchas
 
-Why a display, timer, or logger shows nothing, the wrong value, or slows the run. Entry point: [`../SKILL.md`](../SKILL.md) § Gotchas.
+Why a display, timer or logger shows nothing or changes the run. Entry point: [`../SKILL.md`](../SKILL.md) § Gotchas.
 
-## Gotchas
-
-- **`ShowText` updates AFTER queue completion**, not live during the
-  run. For mid-run display you need a console log
-  (`DebugTensorShape`, `CConsoleAny`) plus tailing the server log.
-- **`Preview Bridge` swallows `ExecutionBlocker`** — see
-  [SKILL.md § Preview Bridge and the ExecutionBlocker pitfall](../SKILL.md#preview-bridge-and-the-executionblocker-pitfall).
-  Mitigations: tee off the path BEFORE any potential blocker, or use
-  `FastPreview` downstream.
-- **`CUtilsStatSystem` only polls when its output is consumed**.
-  Wiring it to nothing means it never runs. Wire the output to a
-  console logger or a `ShowFloat` to make it actually poll.
-- **`DisplayAny` truncates large strings** to ~10 lines / ~1000 chars.
-  For longer values use `ShowStringText` (bjornulf) which scrolls,
-  or `DreamStringToLog` which writes to the server log without
-  truncation.
-- **`TimerNodeKJ` start/end pairing**: the `id` parameter must
-  match between the start and end instances. Multiple Timer pairs
-  with the same id cross-pollute their start times.
-- **`Sleep` is on the *graph* execution thread**, not GPU. It blocks
-  the entire queue, including unrelated parallel branches. Use only
-  when intentionally throttling.
-- **`FloatsVisualizer` renders to image at fixed resolution** — the
-  output is an IMAGE, not a graph object. Wire it through
-  `PreviewImage` to display.
-- **`DreamLogFile` opens the file in append mode each call** — for
-  high-frequency logging in a loop, file IO becomes the bottleneck.
-  Use a console logger instead and tail the server log offline.
-- **Crystools metadata nodes operate on PNG `image.info` only** —
-  they don't read MP4/WebP/EXIF. For those, the offline
-  `comfy-metadata` skill covers the full range.
+- **`TimerNodeKJ` pairs by wire, not by name.** Connect the `timer` output of the
+  start node to the `timer` input of the stop node. A stop node without it fails.
+  `name` is only a label.
+- **`TimerNodeKJ.time` is an INT in milliseconds.**
+- **`VRAM_Debug` frees memory as well.** `empty_cache` and `gc_collect` are on by
+  default. Turn both off to measure without changing the run.
+- **`Dream*ToLog` nodes only build a log entry.** Nothing is written until the
+  entry reaches `DreamLogFile`, which also needs a `frame_counter`.
+- **`Show any [Crystools]` logs only when `console` is on**, and displays only
+  when `display` is on.
+- **`Stats system [Crystools]` takes and returns a LATENT**, so it only fits on a
+  latent wire.
+- **`DisplayAny` may be missing although essentials is installed.** The registry
+  build of the pack is older than the GitHub version that has it. `PreviewAny`
+  is always there.
+- **`Sleep` (kjnodes) holds up the whole queue**, because ComfyUI runs one prompt
+  at a time.
+- **Text appears when its node finishes**, not at the end of the run. A preview
+  early in the graph is readable while the sampler is still working.

@@ -10,7 +10,11 @@ Reusing ComfyUI's core endpoints and helpers, and keeping a listing endpoint che
   own endpoint.
 - `folder_paths.annotated_filepath()` parses `name [input|output|temp]`.
 - `PromptServer.instance.routes.get("/your_pack/something")` registers an
-  HTTP endpoint. Call from JS via `fetch("/your_pack/...")`.
+  HTTP endpoint, served both there and under `/api/your_pack/something`. Call it
+  from JS with `api.fetchApi("/your_pack/something")` (`api` from
+  `/scripts/api.js`), which adds the `/api` prefix and any base path. A bare
+  `fetch("/your_pack/...")` breaks when ComfyUI is served under a sub-path, and
+  current core logs that unprefixed routes are deprecated and will be removed.
 
 ## Cheap metadata in listing endpoints
 

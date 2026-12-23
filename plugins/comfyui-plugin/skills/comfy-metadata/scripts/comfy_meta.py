@@ -16,8 +16,8 @@ Subcommands:
     diff     <file_a> <file_b>  unified diff of summarized settings
 
 The summarizer recognizes the common loader / sampler / lora / latent /
-text-encode node classes used in this install (core + WanVideoWrapper +
-Qwen-Image-Edit + Flux + SDXL + HiDream). Unknown nodes are preserved
+text-encode node classes of core ComfyUI, WanVideoWrapper and rgthree's
+Power Lora Loader. Unknown nodes are preserved
 in the raw `prompt` half of `extract` but ignored by `summary`.
 """
 
@@ -29,6 +29,7 @@ import difflib
 import io
 import json
 import os
+import struct
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -38,12 +39,61 @@ from typing import Any
 # Raw extraction per file format
 # ---------------------------------------------------------------------------
 
+_KEYS = ("prompt", "workflow")
+
 PNG_EXTS = {".png", ".apng"}
 WEBP_EXTS = {".webp"}
-PIL_EXTS = PNG_EXTS | WEBP_EXTS | {".jpg", ".jpeg", ".tiff", ".gif"}
+PIL_EXTS = PNG_EXTS | WEBP_EXTS | {".jpg", ".jpeg", ".tiff", ".gif", ".avif"}
+EXR_EXTS = {".exr"}
 VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv", ".avi"}
 AUDIO_EXTS = {".flac", ".ogg", ".mp3", ".wav", ".m4a", ".opus"}
 LATENT_EXTS = {".latent"}
+
+
+def _read_png_comf(path: Path) -> dict[str, str]:
+    """Return the `key\\0json` pairs from a PNG's private `comf` chunks.
+
+    SaveAnimatedPNG writes these instead of tEXt, and PIL does not surface
+    them through Image.info.
+    """
+    out: dict[str, str] = {}
+    with open(path, "rb") as f:
+        if f.read(8) != b"\x89PNG\r\n\x1a\n":
+            return out
+        while len(head := f.read(8)) == 8:
+            size, kind = struct.unpack(">I4s", head)
+            if kind == b"comf":
+                key, _, val = f.read(size).partition(b"\0")
+                out[key.decode("latin-1")] = val.decode("latin-1")
+                f.seek(4, os.SEEK_CUR)
+            else:
+                f.seek(size + 4, os.SEEK_CUR)
+    return {k: v for k, v in out.items() if k in _KEYS}
+
+
+def _read_exr(path: Path) -> dict[str, str]:
+    """Return `prompt`/`workflow` string attributes from an OpenEXR header."""
+
+    def cstring(f: Any) -> bytes:
+        out = b""
+        while (c := f.read(1)) not in (b"", b"\0"):
+            out += c
+        return out
+
+    found: dict[str, str] = {}
+    with open(path, "rb") as f:
+        if f.read(4) != b"\x76\x2f\x31\x01":
+            return found
+        f.read(4)  # version + flags
+        while name := cstring(f):  # an empty name ends the header
+            kind = cstring(f)
+            size_raw = f.read(4)
+            if len(size_raw) < 4:
+                break
+            data = f.read(struct.unpack("<i", size_raw)[0])
+            if kind == b"string" and name.decode("latin-1") in _KEYS:
+                found[name.decode("latin-1")] = data.decode("utf-8", "replace")
+    return found
 
 
 def _read_pil(path: Path) -> dict[str, str]:
@@ -61,8 +111,8 @@ def _read_pil(path: Path) -> dict[str, str]:
                 k2, _, val = v.partition(":")
                 out[k2] = val
 
-        # WebP: metadata lives in EXIF tags, encoded as "key:json"
-        if "exif" in img.info or img.format == "WEBP":
+        # WebP/AVIF: metadata lives in EXIF tags, encoded as "key:json"
+        if "exif" in img.info or img.format in {"WEBP", "AVIF"}:
             try:
                 exif = img.getexif()
                 for _, raw in exif.items():
@@ -81,6 +131,9 @@ def _read_pil(path: Path) -> dict[str, str]:
                         out.setdefault(k2, val)
             except Exception:
                 pass
+    if "prompt" not in out and path.suffix.lower() in PNG_EXTS:
+        for k, v in _read_png_comf(path).items():
+            out.setdefault(k, v)
     return out
 
 
@@ -89,7 +142,7 @@ def _read_container(path: Path) -> dict[str, str]:
 
     Handles both ComfyUI dialects:
         - native SaveVideo / SaveAudio: per-key tags (`prompt`, `workflow`, …)
-        - kijai WanVideoWrapper / VHS: single `comment` (or uppercase `COMMENT`)
+        - older VideoHelperSuite: single `comment` (or uppercase `COMMENT`)
           holding a JSON object `{"prompt": <str>, "workflow": <str>}`
     """
     import av  # lazy
@@ -97,6 +150,10 @@ def _read_container(path: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     with av.open(str(path)) as c:
         meta = dict(c.metadata)
+        # Ogg/Opus keeps its tags on the audio stream, not on the container
+        for stream in c.streams:
+            for k, v in stream.metadata.items():
+                meta.setdefault(k, v)
 
     # Lowercase the keys we care about for the per-key path
     for k, v in meta.items():
@@ -104,7 +161,7 @@ def _read_container(path: Path) -> dict[str, str]:
             out[k.lower()] = v
 
     if "prompt" not in out:
-        # kijai / VHS dialect
+        # older VideoHelperSuite dialect
         blob = meta.get("comment") or meta.get("COMMENT")
         if isinstance(blob, str) and blob.lstrip().startswith("{"):
             try:
@@ -145,6 +202,8 @@ def read_raw_metadata(path: str | os.PathLike[str]) -> dict[str, str]:
     ext = p.suffix.lower()
     if ext in PIL_EXTS:
         return _read_pil(p)
+    if ext in EXR_EXTS:
+        return _read_exr(p)
     if ext in VIDEO_EXTS or ext in AUDIO_EXTS:
         return _read_container(p)
     if ext in LATENT_EXTS:
@@ -271,6 +330,8 @@ _VAE_LOADERS = {
 _LORA_LOADERS = {
     "LoraLoader": ("lora_name", "strength_model", "strength_clip"),
     "LoraLoaderModelOnly": ("lora_name", "strength_model", None),
+    "LoraLoaderBypass": ("lora_name", "strength_model", "strength_clip"),
+    "LoraLoaderBypassModelOnly": ("lora_name", "strength_model", None),
     "LoraLoaderAdvanced": ("lora_name", "strength_model", "strength_clip"),
     "WanVideoLoraSelect": ("lora", "strength", None),
     "LoRALoader|pysssss": ("lora_name", "strength_model", "strength_clip"),
@@ -283,7 +344,6 @@ _SAMPLERS = {
     "SamplerCustomAdvanced",
     "WanVideoSampler",
     "WanVideoSamplerv2",
-    "WanVideoSamplerV2",
     "Kontext_KSampler",
 }
 
@@ -298,13 +358,20 @@ _AUX_SAMPLER_FIELDS = {
         "steps": "steps",
         "denoise": "denoise",
     },
-    "AlignYourStepsScheduler": {
-        "scheduler": "scheduler",
-        "steps": "steps",
-        "denoise": "denoise",
-    },
+    "AlignYourStepsScheduler": {"steps": "steps", "denoise": "denoise"},
     "SDTurboScheduler": {"steps": "steps", "denoise": "denoise"},
     "BetaSamplingScheduler": {"steps": "steps", "denoise": "denoise"},
+    "KarrasScheduler": {"steps": "steps"},
+    "ExponentialScheduler": {"steps": "steps"},
+    "PolyexponentialScheduler": {"steps": "steps"},
+    "LaplaceScheduler": {"steps": "steps"},
+    "VPScheduler": {"steps": "steps"},
+    "LTXVScheduler": {"steps": "steps"},
+    "GITSScheduler": {"steps": "steps", "denoise": "denoise"},
+    "OptimalStepsScheduler": {"steps": "steps", "denoise": "denoise"},
+    "Flux2Scheduler": {"steps": "steps"},
+    "WanVideoScheduler": {"scheduler": "scheduler", "steps": "steps"},
+    "WanVideoSchedulerv2": {"scheduler": "scheduler", "steps": "steps"},
     "RandomNoise": {"seed": "noise_seed"},
     "CFGGuider": {"cfg": "cfg"},
     "BasicGuider": {},  # no cfg widget, just signals "CFG=1 (uncond skipped)"
@@ -314,10 +381,14 @@ _AUX_SAMPLER_FIELDS = {
 _LATENT_DIM_NODES = {
     "EmptyLatentImage",
     "EmptySD3LatentImage",
-    "ModelSamplingSD3",
+    "EmptyFlux2LatentImage",
+    "EmptyHunyuanImageLatent",
+    "EmptyChromaRadianceLatentImage",
     "EmptyMochiLatentVideo",
     "EmptyLTXVLatentVideo",
     "EmptyHunyuanLatentVideo",
+    "EmptyHunyuanVideo15Latent",
+    "EmptyCosmosLatentVideo",
     "WanVideoEmptyEmbeds",
     "WanVideoImageToVideoEncode",
     "WanVideoImageToVideoEncodev2",
@@ -326,7 +397,13 @@ _LATENT_DIM_NODES = {
     "FluxKontextImageScale",
 }
 
-_SHIFT_NODES = {"ModelSamplingAuraFlow", "ModelSamplingSD3", "ModelSamplingFlux"}
+_SHIFT_NODES = {
+    "ModelSamplingAuraFlow",
+    "ModelSamplingSD3",
+    "WanVideoSampler",
+    "WanVideoScheduler",
+    "WanVideoSchedulerv2",
+}
 
 _TEXT_ENCODE_NODES = {
     "CLIPTextEncode",
@@ -335,6 +412,8 @@ _TEXT_ENCODE_NODES = {
     "CLIPTextEncodeSD3",
     "TextEncodeQwenImageEdit",
     "TextEncodeQwenImageEditPlus",
+    "TextEncodeQwenImage21",
+    "CLIPTextEncodeHiDream",
     "WanVideoTextEncode",
     "WanVideoTextEncodeCached",
 }
@@ -363,6 +442,31 @@ def _scalar_or_none(v: Any) -> Any:
     if isinstance(v, list):
         return None
     return v
+
+
+def _upstream_of(api_prompt: dict[str, Any], input_name: str) -> set[str]:
+    """Node ids that feed any input called `input_name`, at any distance."""
+
+    def links(value: Any) -> list[str]:
+        ok = isinstance(value, list) and len(value) == 2 and str(value[0]) in api_prompt
+        return [str(value[0])] if ok else []
+
+    nodes = [n for n in api_prompt.values() if isinstance(n, dict)]
+    todo = [x for n in nodes for x in links((n.get("inputs") or {}).get(input_name))]
+    seen: set[str] = set()
+    while todo:
+        nid = todo.pop()
+        if nid in seen:
+            continue
+        seen.add(nid)
+        node = api_prompt[nid]
+        inputs = (node.get("inputs") or {}) if isinstance(node, dict) else {}
+        # A node with its own positive/negative inputs (ControlNetApply…) passes
+        # both through; its input names already say which side is which.
+        if "positive" in inputs and "negative" in inputs:
+            continue
+        todo.extend(x for v in inputs.values() for x in links(v))
+    return seen
 
 
 def summarize(api_prompt: dict[str, Any]) -> Summary:
@@ -401,6 +505,11 @@ def summarize(api_prompt: dict[str, Any]) -> Summary:
             if cls == "BasicGuider":
                 has_basic_guider = True
 
+    # Encoders wired only into a `negative` input are negative, whatever their title
+    negative_ids = _upstream_of(api_prompt, "negative") - _upstream_of(
+        api_prompt, "positive"
+    )
+
     for nid, node in api_prompt.items():
         if not isinstance(node, dict):
             continue
@@ -435,11 +544,27 @@ def summarize(api_prompt: dict[str, Any]) -> Summary:
                     )
                 )
 
+        # rgthree Power Lora Loader: one dict per row under lora_1, lora_2, …
+        if cls == "Power Lora Loader (rgthree)":
+            for row in inputs.values():
+                if isinstance(row, dict) and row.get("lora") and row.get("on"):
+                    s.loras.append(
+                        LoraEntry(
+                            name=row["lora"],
+                            model_strength=row.get("strength"),
+                            clip_strength=row.get("strengthTwo"),
+                        )
+                    )
+
         if cls in _SAMPLERS:
             g = lambda k: _scalar_or_none(inputs.get(k))  # noqa: E731
-            # For SamplerCustomAdvanced the widget fields are all None on
-            # the sampler node itself; merge in the harvested aux_fields.
-            use_aux = cls == "SamplerCustomAdvanced"
+            # SamplerCustom(Advanced) take sampler/sigmas (and, for Advanced,
+            # guider/noise) as links; merge in the harvested aux_fields.
+            use_aux = cls in {
+                "SamplerCustom",
+                "SamplerCustomAdvanced",
+                "WanVideoSamplerv2",
+            }
             cfg_default = (
                 1.0
                 if (use_aux and has_basic_guider and "cfg" not in aux_fields)
@@ -461,11 +586,14 @@ def summarize(api_prompt: dict[str, Any]) -> Summary:
                     denoise=g("denoise")
                     if g("denoise") is not None
                     else (aux_fields.get("denoise") if use_aux else None),
-                    seed=g("seed")
-                    or g("noise_seed")
-                    or (aux_fields.get("seed") if use_aux else None),
-                    start_step=g("start_step") or g("start_at_step"),
-                    end_step=g("end_step") or g("end_at_step"),
+                    # _coalesce, not `or`: 0 is a real seed and a real step
+                    seed=_coalesce(
+                        g("seed"),
+                        g("noise_seed"),
+                        aux_fields.get("seed") if use_aux else None,
+                    ),
+                    start_step=_coalesce(g("start_step"), g("start_at_step")),
+                    end_step=_coalesce(g("end_step"), g("end_at_step")),
                     add_noise=g("add_noise"),
                 )
             )
@@ -485,11 +613,23 @@ def summarize(api_prompt: dict[str, Any]) -> Summary:
 
         if cls in _TEXT_ENCODE_NODES:
             title = title_for.get(nid, "").lower()
-            for key in ("text", "positive_prompt", "negative_prompt", "prompt"):
+            for key in (
+                "text",
+                "positive_prompt",
+                "negative_prompt",
+                "prompt",
+                "clip_l",
+                "clip_g",
+                "t5xxl",
+                "llama",
+                "text_g",
+                "text_l",
+            ):
                 val = inputs.get(key)
                 if isinstance(val, str) and val.strip():
                     if (
-                        "negative" in title
+                        nid in negative_ids
+                        or "negative" in title
                         or "negative" in key
                         or (key == "prompt" and "neg" in title)
                     ):
@@ -501,8 +641,14 @@ def summarize(api_prompt: dict[str, Any]) -> Summary:
 
         if cls in {
             "SaveImage",
+            "SaveImageAdvanced",
+            "SaveWEBM",
+            "SaveLatent",
             "SaveVideo",
             "SaveAudio",
+            "SaveAudioMP3",
+            "SaveAudioOpus",
+            "SaveAudioAdvanced",
             "SaveAnimatedWEBP",
             "SaveAnimatedPNG",
             "imageSaveSimple",
@@ -597,7 +743,7 @@ def _iter_files(root: Path, recursive: bool) -> Iterable[Path]:
     pattern = "**/*" if recursive else "*"
     for p in root.glob(pattern):
         if p.is_file() and p.suffix.lower() in (
-            PIL_EXTS | VIDEO_EXTS | AUDIO_EXTS | LATENT_EXTS
+            PIL_EXTS | EXR_EXTS | VIDEO_EXTS | AUDIO_EXTS | LATENT_EXTS
         ):
             yield p
 

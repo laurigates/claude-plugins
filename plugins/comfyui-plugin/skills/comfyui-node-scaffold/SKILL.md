@@ -1,13 +1,13 @@
 ---
 created: 2026-06-04
-modified: 2026-12-04
-reviewed: 2026-07-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfyui-node-scaffold
 description: >-
   Local files only: a new ComfyUI node pack tree (TypeScript + bun build,
   CI, release-please, vitest+pytest) on @laurigates/comfy-modal-kit; no GitHub
   repo. Use when generating a new pack's files.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scaffold.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(uv sync *), Bash(just check *), Bash(just assets *), Bash(bun run build *), Bash(npm view *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scaffold.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(git add *), Bash(uv sync *), Bash(bun install), Bash(pre-commit install), Bash(just check *), Bash(just assets *), Bash(bun run build *), Bash(bun run test *), Bash(npm view *), Read, Write, Edit, Grep, Glob, TodoWrite
 ---
 
 # comfyui-node-scaffold
@@ -24,7 +24,7 @@ see [REFERENCE.md](REFERENCE.md) for the index.
 
 | Use this skill when... | Use the alternative when... |
 |---|---|
-| Starting a new ComfyUI usability pack repo — CI-green TS toolchain, Comfy Registry publish, and the widget-intercept/gesture skeleton before writing pack logic | You want the full pipeline (repo created + seeded + gitops-adopted) → `comfy-node` |
+| Starting a new ComfyUI usability pack repo — TS toolchain and CI, Comfy Registry publish, and the widget-intercept/gesture skeleton before writing pack logic | You want the full pipeline (repo created + seeded + gitops-adopted) → `comfy-node` |
 | Spinning up a `project:comfyui-nodes` backlog idea (touch-numeric, prompt-editor, model-gallery…) | Adding a node to an *existing* pack — this creates a **new** repo |
 
 ## The architecture it scaffolds
@@ -97,8 +97,8 @@ and `shim` skeletons contain, see
 
 ## How to run
 
-`scaffold.py` is stdlib-only. Run from the workspace root (`repos/laurigates/`)
-so the new repo lands as a sibling of the reference packs.
+`scaffold.py` is stdlib-only. Run it from the directory that holds your packs
+(or pass `--dir`), so the new repo lands beside them.
 
 Frontend-only pack:
 
@@ -120,8 +120,15 @@ git init -b main
 uv sync --group dev
 bun install
 pre-commit install
+git add -A
 just check
 ```
+
+`just check` runs typecheck, build, lint and pytest, then vitest. On a fresh pack
+exactly one test fails, `test_registry_display_assets_present`, because the
+artwork is still a placeholder, and vitest is not reached. Check the rest with
+`bun run test`. The full gate goes green after the glyph is drawn, `just assets`
+has run and the PNGs are staged ([references/registry-readiness.md](references/registry-readiness.md)).
 
 Seed `main` directly (the repo is unprotected until gitops adopts it) — pushing
 a feature branch first would leave `main` missing on origin and force a rename
@@ -168,7 +175,7 @@ deliberately does not generate are in
 | Scaffold a frontend pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant frontend --widgets a,b` |
 | Scaffold a gesture pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant gesture` |
 | Scaffold a CSS/shim pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant shim` |
-| Verify a generated pack | `cd comfyui-X && bun install && just check` |
+| Verify a generated pack | `cd comfyui-X && bun install && just check` (one expected failure until the artwork is drawn) |
 | Grade one pack's finishing pass | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --verify path/to/comfyui-X` |
 | Sweep the whole fleet for drift | `python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py` |
 | Sweep one pack only | `python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py --pack comfyui-X` |
