@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Land named units of a finished implement-verify run that its finalise stage left
-# out: push each branch by SHA and open its PR. Dry run unless --apply is given.
+# Land named units of a finished implement-verify or repair-round run that have no
+# PR: push each branch by SHA and open its PR. Dry run unless --apply is given.
 #
 # Usage:
 #   land-held.sh <wf_run_id | output file | result.json> --units a,b
 #       [--bodies DIR] [--label NAME]... [--assignee LOGIN] [--projects-dir DIR]
 #       [--apply]
 #
-# The rows are the template's: unit, repo, root, base, branch, labels, status,
-# verdicts, and fix.{head_sha, pr_title, pr_body, fixes_issues, refs_issues}.
+# The rows are the templates': unit, repo, root, base, branch, labels, status,
+# verdicts, and fix.{head_sha, pr_title, pr_body, fixes_issues, refs_issues}. A
+# repair-round row has a pr_title only when its unit was given the held row's `fix`.
 #
 # Per unit, in the order given:
 #   1. refused unless its status is PASS, REPAIRED_PASS, HELD_PR_BODY or FIX_NEEDED
@@ -18,12 +19,14 @@
 #      is by name, so a reused branch name is skipped too. A failed lookup is
 #      `failed`, never "no PR".
 #   3. refused when the branch tip is not fix.head_sha, or the last verdict was
-#      given on another commit.
+#      given on another commit or names none.
 #   4. PR body: DIR/<unit>.md exactly as written, else the drafted pr_body plus the
 #      "Fixes #n" / "Refs #n" lines it lacks. With --bodies, a dry run writes that
-#      draft to DIR/<unit>.md when the file is missing, ready to edit, and never
-#      overwrites one. A unit whose last verdict lists a PR body defect is refused
-#      until its file differs from the draft.
+#      draft to DIR/<unit>.md, ready to edit, and a copy to DIR/<unit>.md.draft. An
+#      edited file is never overwritten; one that still equals its copy is not
+#      edited, so a later run's draft replaces it. An edit of another run's draft is
+#      refused. A unit whose last verdict lists a PR body defect is refused until its
+#      file is edited.
 #   5. --apply: `git push origin <sha>:refs/heads/<branch>` from the unit's own
 #      clone (root), never forced, then `gh pr create` in its repo. A second run
 #      finishes a unit whose push worked and whose PR did not open.
@@ -72,7 +75,7 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-if [ -z "$target" ] || [ -z "$units" ]; then usage; fi
+if [ -z "$target" ] || [ -z "${units//[[:space:],]/}" ]; then usage; fi
 for tool in git jq gh; do
   command -v "$tool" >/dev/null 2>&1 || { echo "land-held: $tool is required" >&2; exit 1; }
 done
@@ -178,8 +181,14 @@ BODY_DEFECT_JQ='
   or any((last_verdict | .new_defects // [])[]; .where // "" | tostring
          | test("^\\s*(pr[ _-]?body|pr description|pull request (body|description))\\b"; "i"))'
 
+# commit_of ROOT SHA — the full id. A branch name is not a SHA: it would always
+# match the branch's own tip.
+commit_of() {
+  [[ $2 =~ ^[0-9a-fA-F]{7,64}$ ]] && git -C "$1" rev-parse --verify --quiet "$2^{commit}"
+}
+
 land_unit() { # UNIT
-  local unit="$1" row n root base title sha want verified prs pr draft_file body_file held out label
+  local unit="$1" row n root base title sha want verified prs pr draft_file body_file held out label lacks edited
   repo=""; branch=""; head=""; row_status=""; verdict=""; body=""; pr_url=""
 
   row=$(jq -c --arg u "$unit" "$WORKFLOW_RESULT_JQ"' [result_rows[] | select(. != null and (.unit // .id // .key | tostring) == $u)]' "$result_json")
@@ -207,8 +216,10 @@ land_unit() { # UNIT
     "") say "$unit" refused "no verdict: nobody verified it"; return ;;
     reject) say "$unit" refused "its verdict is reject"; return ;;
   esac
-  if [ -z "$repo" ] || [ -z "$root" ] || [ -z "$sha" ] || [ -z "$title" ]; then
-    say "$unit" refused "the row lacks repo, root, fix.head_sha or fix.pr_title"; return
+  lacks=$(get "$row" '[(select(.repo // "" | . == "") | "repo"), (select(.root // "" | . == "") | "root"),
+    (select(.fix.head_sha // "" | . == "") | "fix.head_sha"), (select(.fix.pr_title // "" | . == "") | "fix.pr_title")] | join(", ")')
+  if [ -n "$lacks" ]; then
+    say "$unit" refused "the row lacks $lacks"; return
   fi
   if ! git check-ref-format --branch "$branch" >/dev/null 2>&1; then
     say "$unit" refused "not a branch name"; return
@@ -223,7 +234,7 @@ land_unit() { # UNIT
     say "$unit" skipped "the branch already has PR ${pr#* }"; return
   fi
 
-  if ! want=$(git -C "$root" rev-parse --verify --quiet "$sha^{commit}"); then
+  if ! want=$(commit_of "$root" "$sha"); then
     say "$unit" refused "$sha is not a commit in $root"; return
   fi
   head="$want"
@@ -232,11 +243,11 @@ land_unit() { # UNIT
     say "$unit" refused "head moved: $branch is at ${out:-no commit}, the run left it at $want"; return
   fi
   verified=$(get "$row" "$WORKFLOW_RESULT_JQ"' last_verdict.head_sha // ""')
-  if [ -n "$verified" ]; then
-    out=$(git -C "$root" rev-parse --verify --quiet "$verified^{commit}")
-    if [ "$out" != "$want" ]; then
-      say "$unit" refused "its verifier verified ${out:-$verified}, not this head"; return
-    fi
+  if ! out=$(commit_of "$root" "$verified"); then
+    say "$unit" refused "its verdict names no commit in $root (head_sha: ${verified:-missing}), so nothing shows this head was checked"; return
+  fi
+  if [ "$out" != "$want" ]; then
+    say "$unit" refused "its verifier verified $out, not this head"; return
   fi
 
   held=$(get "$row" "$WORKFLOW_RESULT_JQ $BODY_DEFECT_JQ")
@@ -244,19 +255,24 @@ land_unit() { # UNIT
   get "$row" "$DRAFT_JQ" > "$draft_file"
   body_file="$draft_file"
   body=drafted
+  edited=false
   if [ -n "$bodies_dir" ]; then
     out="$bodies_dir/$(printf '%s' "$unit" | tr -c 'A-Za-z0-9._-' '-').md"
-    if [ ! -e "$out" ] && [ "$apply" = false ]; then
-      if ! { mkdir -p "$bodies_dir" && cp "$draft_file" "$out"; }; then
-        say "$unit" failed "could not write $out"; return
-      fi
+    if [ -e "$out" ] && ! cmp -s "$out" "$draft_file" && ! cmp -s "$out" "$out.draft"; then
+      edited=true
+    elif [ "$apply" = false ] && ! { mkdir -p "$bodies_dir" && cp "$draft_file" "$out" && cp "$draft_file" "$out.draft"; }; then
+      say "$unit" failed "could not write $out"; return
     fi
-    if [ -e "$out" ]; then body_file="$out"; body="$out"; fi
+    if [ "$edited" = true ] || [ "$apply" = false ]; then body_file="$out"; body="$out"; fi
+    if [ "$edited" = true ] && [ -e "$out.draft" ] && ! cmp -s "$out.draft" "$draft_file"; then
+      say "$unit" "$([ "$apply" = true ] && echo refused || echo needs-body)" "it was edited from another draft: delete $out to start from this run's draft, or $out.draft to use the edit as it is"
+      return
+    fi
   fi
   if ! grep -q '[^[:space:]]' "$body_file"; then
     say "$unit" refused "its PR body is empty"; return
   fi
-  if [ "$held" = true ] && cmp -s "$body_file" "$draft_file"; then
+  if [ "$held" = true ] && [ "$edited" = false ]; then
     if [ "$apply" = true ]; then
       say "$unit" refused "held over its PR body, and the body is not edited"
     else

@@ -22,7 +22,7 @@ write it has checked it.
 
 Both share one Verify/Repair stage, byte-identical between the two files. A
 `FIX_NEEDED` row from `implement-verify` is a valid `repair-round` unit
-(`{ id, branch, findings: verdict.new_defects }`), so a second round is a second
+(`{ ...row, findings: verdict.new_defects }`), so a second round is a second
 run, not a bigger loop.
 
 The measurements behind the design are in [references/provenance.md](references/provenance.md).
@@ -60,11 +60,11 @@ or `issues: [n, …]` as shorthand for one unit per issue. `pr: { assignee, labe
 A `sonnet` or `haiku` implementer is acceptable only because an opus verifier follows it.
 
 A unit may name its own repository with `repo` (`owner/name`) and `root` (absolute clone path),
-both or neither, so one run can span several repositories. Which run-level values such a unit
-inherits, where its worktrees go, and the `repair-round` limit:
-[references/multi-repo.md](references/multi-repo.md).
+both or neither, so one run can span several repositories. Inheritance, worktrees and the
+`repair-round` limit: [references/multi-repo.md](references/multi-repo.md).
 
-`repair-round` units: `{ id, branch, base?, findings: [{ id?, severity, where?, text | problem, fix? }], brief?, gates? }`.
+`repair-round` units: `{ id, branch, base?, findings: [{ id?, severity, where?, text | problem, fix? }], brief?, issues?, gates?, labels?, fix? }`.
+`fix` is a held row's report; with it `findings` may be empty: [Refused units](references/landing.md#refused-units).
 
 Without the `gh` CLI (a cloud session), pass the GitHub MCP wording, such as
 `issueRead: 'mcp__github__issue_read, methods get and get_comments'`, and `land: 'local'`; the main
@@ -119,8 +119,7 @@ unit's defects, then run `bash "${CLAUDE_SKILL_DIR}/scripts/land-held.sh" <run-i
 ## Workflow harness (template)
 
 `workflows/implement-verify.workflow.js` and `workflows/repair-round.workflow.js` ship beside
-this skill. **Each is a TEMPLATE to adapt, not a script to run verbatim.** Read it, then rewrite
-it for the work in front of you.
+this skill. **Each is a TEMPLATE to adapt, not a script to run verbatim.**
 
 **Adapt freely:** the agent prompts, the per-project gates and bootstrap, the implementer tier,
 `MAX_UNITS` and `FLOOR`, the PR metadata, and which repositories the units target.
@@ -145,7 +144,7 @@ Push, PR creation, and GitHub mutations happen **only** in the single sequential
 never inside a fanned-out agent.
 
 **Skip the harness when:** there is one unit, or the work is a docs-only edit with no gate to
-re-run. That is a linear pass, and the harness is pure overhead.
+re-run.
 
 ## Related
 

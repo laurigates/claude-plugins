@@ -10,7 +10,9 @@
 #   - a unit held over its PR body needs an edited body file;
 #   - the push names the SHA, never forces, and goes to the unit's own clone and
 #     repository;
-#   - a second run skips what the first one opened.
+#   - a second run skips what the first one opened;
+#   - a unit refused here lands after a repair-round run on its row, with both
+#     results produced by the real templates.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_PREFIX
 
@@ -122,13 +124,21 @@ row() { # UNIT STATUS REPO BRANCH SHA VERDICT WHERE
   row other PASS two feat/a "$E" pass scripts/pr-body.sh:12
   row stale PASS one feat/d "$D" pass "" | jq -c --arg c "$C" '.verdicts[0].head_sha = $c'
   row norepo PASS one feat/d "$D" pass "" | jq -c 'del(.repo, .root)'
+  row notitle PASS one feat/d "$D" pass "" | jq -c 'del(.fix.pr_title)'
+  row nocommit PASS one feat/d "$D" pass "" | jq -c 'del(.verdicts[0].head_sha)'
+  row byname PASS one feat/d "$D" pass "" | jq -c '.verdicts[0].head_sha = "feat/d"'
+  row headname PASS one feat/d feat/d pass "" | jq -c --arg d "$D" '.verdicts[0].head_sha = $d'
+  row nobody PASS one feat/d "$D" pass "" | jq -c '.fix |= (.pr_body = " " | .fixes_issues = [] | .refs_issues = [])'
+  row badname PASS one "feat/d..x" "$D" pass ""
+  row fixbody FIX_NEEDED one feat/b "$B" fix-needed pr_body
 } | jq -s '{summary:"s", agentCount:10, logs:[], result:({rows:., finalisePlan:[], prs:[]} | tojson)}' > "$T/run.output"
 
 echo "--- 1: dry run is the default"
-land "$T/run.output" --units held,plain,other --bodies "$T/bodies"
+land "$T/run.output" --units held,plain,other,fixbody --bodies "$T/bodies"
 expect_match "1: mode" "^MODE=dry-run$"
 expect_match "1: one line per unit, a plain unit would open" "^UNIT=plain ACTION=would-open .*REPO=own/one BRANCH=feat/b HEAD=${B:0:12} "
 expect_match "1: the held unit needs an edited body" "^UNIT=held ACTION=needs-body "
+expect_match "1: a PR body defect holds a unit of any status" "^UNIT=fixbody ACTION=needs-body "
 expect_match "1: a code path named pr-body does not hold the unit" "^UNIT=other ACTION=would-open .*REPO=own/two "
 expect_eq "1: exit 0" 0 "$RC"
 log_none "1: opens nothing" "pr create"
@@ -138,7 +148,7 @@ expect_eq "1: writes the draft to edit, with the references it lacks" \
 contract 1
 
 echo "--- 2: refusals"
-land "$T/run.output" --units rejected,rejverdict,dead,noverdict,moved,stale,norepo,ghost,held --bodies "$T/bodies" --apply
+land "$T/run.output" --units rejected,rejverdict,dead,noverdict,moved,stale,norepo,notitle,nocommit,byname,headname,nobody,badname,ghost,held --bodies "$T/bodies" --apply
 expect_eq "2: exit 1" 1 "$RC"
 expect_match "2: reject" "^UNIT=rejected ACTION=refused .*reject"
 expect_match "2: a reject verdict under another status" "^UNIT=rejverdict ACTION=refused .*verdict is reject"
@@ -147,6 +157,12 @@ expect_match "2: no verdict is not approval" "^UNIT=noverdict ACTION=refused .*n
 expect_match "2: head moved" "^UNIT=moved ACTION=refused .*head moved"
 expect_match "2: the verdict was given on another commit" "^UNIT=stale ACTION=refused .*verified ${C:0:12}"
 expect_match "2: a row without repo and root" "^UNIT=norepo ACTION=refused .*repo"
+expect_match "2: a row without a title says so" "^UNIT=notitle ACTION=refused .*lacks fix.pr_title$"
+expect_match "2: a verdict that names no commit is not a check" "^UNIT=nocommit ACTION=refused .*verdict names no commit"
+expect_match "2: a verdict that names a branch is not one either" "^UNIT=byname ACTION=refused .*verdict names no commit"
+expect_match "2: nor is a branch name a head" "^UNIT=headname ACTION=refused .*not a commit"
+expect_match "2: an empty PR body" "^UNIT=nobody ACTION=refused .*body is empty"
+expect_match "2: an invalid branch name" "^UNIT=badname ACTION=refused .*not a branch name"
 expect_match "2: a name not in the result" "^UNIT=ghost ACTION=refused .*not in the result"
 expect_match "2: the held body is still the draft" "^UNIT=held ACTION=refused .*not edited"
 log_none "2: opens nothing" "pr create"
@@ -211,12 +227,89 @@ expect_match "6: a second run opens the PR" "^UNIT=late ACTION=opened "
 echo "--- 7: usage"
 land "$T/late.json"; expect_eq "7: --units is required" 2 "$RC"
 land --units late; expect_eq "7: a result is required" 2 "$RC"
+land "$T/late.json" --units " , "; expect_eq "7: --units without a name" 2 "$RC"
 land "$T/late.json" --units late --force; expect_eq "7: unknown flag" 2 "$RC"
 : > "$T/empty.output"
 land "$T/empty.output" --units late
 expect_eq "7: an unreadable result exits 1" 1 "$RC"
 expect_match "7: and says why" "^REASON=output_empty: "
 contract 7
+
+echo "--- 8: a body file written from another draft"
+K=$(mk_branch one feat/k)
+J=$(mk_branch one feat/j)
+git -C "$T/one" switch -q --detach origin/main
+for n in 1 2; do
+  { row k HELD_PR_BODY one feat/k "$K" pass pr_body; row j PASS one feat/j "$J" pass ""; } \
+    | jq -c --arg n "$n" '.fix.pr_body = "Draft \($n).\n\nFixes #1, #12, refs #3" | .fix.fixes_issues = []' | jq -s '{rows:.}' > "$T/draft$n.json"
+done
+land "$T/draft1.json" --units k,j --bodies "$T/b8"
+land "$T/draft2.json" --units k,j --bodies "$T/b8"
+expect_match "8: an untouched older draft is not an edited body" "^UNIT=k ACTION=needs-body "
+expect_eq "8: it is replaced by the new draft" "Draft 2." "$(head -n 1 "$T/b8/k.md")"
+expect_eq "8: for a unit that is not held too" "Draft 2." "$(head -n 1 "$T/b8/j.md")"
+echo "Edited." > "$T/b8/j.md"
+land "$T/draft1.json" --units j,k --bodies "$T/b8" --apply
+expect_match "8: an edit of another draft is refused" "^UNIT=j ACTION=refused .*another draft"
+expect_eq "8: and kept" "Edited." "$(cat "$T/b8/j.md")"
+expect_match "8: an untouched draft of another run is not an edit under --apply" "^UNIT=k ACTION=refused .*not edited"
+land "$T/draft1.json" --units j --bodies "$T/b8"
+expect_match "8: the dry run says so first" "^UNIT=j ACTION=needs-body .*another draft"
+rm "$T/b8/j.md.draft"
+land "$T/draft1.json" --units j --bodies "$T/b8"
+expect_match "8: without its draft copy the file is taken as written" "^UNIT=j ACTION=would-open .*BODY=$T/b8/j.md "
+printf 'Draft 1.\n' | tee "$T/b8/j.md" > "$T/b8/j.md.draft"
+land "$T/draft2.json" --units j --bodies "$T/b8" --apply
+expect_eq "8: --apply never opens a PR with another run's untouched draft" "Draft 2." "$(head -n 1 "$T/state/own_one__feat_j.json.body")"
+
+echo "--- 9: refused unit, repair-round, landed"
+# The recipe in references/landing.md: the refused row is the repair-round unit.
+if ! command -v node >/dev/null 2>&1; then
+  echo "SKIP: node not installed"
+else
+  template() { # NAME SCENARIO_FILE
+    node "$SCRIPT_DIR/run-template.mjs" "$SCRIPT_DIR/../../workflows/$1.workflow.js" --print "$2"
+  }
+  F=$(mk_branch one feat/f)
+  M=$(mk_branch one feat/m)
+  jq -n --arg root "$T/one" --arg f "$F" --arg m "$M" '
+    def report($u; $h): {unit:$u, branch:("feat/" + $u), status:"done", head_sha:$h, commits:[], items:[], gates:[],
+      fixes_issues:[5], pr_title:("fix: " + $u), pr_body:("Draft of " + $u + ", 10 tests.")};
+    def verdict($u; $h; $v; $d): {unit:$u, verdict:$v, head_sha:$h, gates_reproduced:[], claims_not_reproduced:[],
+      mutant_replays:[], new_defects:$d, summary:""};
+    {args:{repo:"own/one", root:$root, repairRounds:0, land:"local",
+           units:[{id:"f", branch:"feat/f", labels:["bug"]}, {id:"m", branch:"feat/m"}]},
+     agents:{"implement:f":report("f"; $f), "implement:m":report("m"; $m),
+             "verify:f":verdict("f"; $f; "fix-needed"; [{severity:"major", where:"x.sh:1", problem:"p", fix:"q"}]),
+             "verify:m":verdict("m"; $m; "pass"; [])}}' > "$T/s1.json"
+  template implement-verify "$T/s1.json" > "$T/r1.json"
+  # Both branches get a commit the first run did not see.
+  for b in f m; do
+    git -C "$T/one" switch -q "feat/$b"
+    git -C "$T/one" commit -q --allow-empty -m "later $b"
+  done
+  git -C "$T/one" switch -q --detach origin/main
+  F2=$(git -C "$T/one" rev-parse feat/f)
+  M2=$(git -C "$T/one" rev-parse feat/m)
+  land "$T/r1.json" --units f,m --bodies "$T/b9"
+  expect_match "9: the first run's rows are refused" "^UNIT=f ACTION=refused .*head moved"
+  expect_match "9: a passed unit that moved too" "^UNIT=m ACTION=refused .*head moved"
+  jq --arg f "$F2" --arg m "$M2" '
+    def verdict($u; $h): {unit:$u, verdict:"pass", head_sha:$h, gates_reproduced:[], claims_not_reproduced:[],
+      mutant_replays:[], new_defects:[], summary:""};
+    {args:{repo:.rows[0].repo, root:.rows[0].root, land:"local",
+           units:[(.rows[0] | . + {findings: .verdicts[-1].new_defects}), .rows[1]]},
+     agents:{"fix:f":{unit:"f", branch:"feat/f", status:"done", head_sha:$f, commits:[], items:[], gates:[], pr_body:"Draft of f, 11 tests."},
+             "verify:f":verdict("f"; $f), "verify:m":verdict("m"; $m)}}' "$T/r1.json" > "$T/s2.json"
+  template repair-round "$T/s2.json" > "$T/r2.json"
+  land "$T/r2.json" --units f,m --bodies "$T/b9" --apply
+  expect_eq "9: exit 0" 0 "$RC"
+  expect_match "9: the repaired unit lands" "^UNIT=f ACTION=opened .*HEAD=${F2:0:12} "
+  expect_match "9: the re-verified unit lands" "^UNIT=m ACTION=opened .*HEAD=${M2:0:12} "
+  expect_eq "9: at the verified commits" "$F2 $M2" "$(remote_sha one feat/f) $(remote_sha one feat/m)"
+  expect_eq "9: with the rewritten body and the issue link" "$(printf 'Draft of f, 11 tests.\n\nFixes #5')" "$(cat "$T/state/own_one__feat_f.json.body")"
+  log_match "9: with the first run's title and labels" "pr create -R own/one --base main --head feat/f --title fix: f .* -l bug"
+fi
 
 echo
 echo "passed=$pass failed=$fail"

@@ -60,10 +60,15 @@ const REPAIR_ROUNDS = INPUT.repairRounds === 0 ? 0 : 1
 
 // Each unit: an existing branch and the findings to close. `findings` rows
 // accept a verifier's new_defects shape ({severity, where, problem, fix}) or a
-// review's ({id, severity, text}); an implement-verify FIX_NEEDED row can be
-// passed through as { id, branch, findings: verdict.new_defects }.
+// review's ({id, severity, text}). A row that implement-verify did not land can be
+// passed whole, as { ...row, findings: <last verdict>.new_defects }: its `fix`
+// carries the PR draft into this run's row, for land-held.sh. With `fix` and no
+// findings the branch is only verified (a branch that moved, a dead verifier).
 const UNITS = (INPUT.units ?? []).map((u, i) => ({
   id: String(u.id ?? u.unit ?? `unit-${i + 1}`),
+  repo: u.repo,
+  labels: u.labels ?? [],
+  fix: u.fix ?? null,
   branch: u.branch,
   base: u.base ?? CTX.base,
   issues: u.issues ?? [],
@@ -388,10 +393,15 @@ if (dupBranches.length) {
   log(`two units share a branch (${dupBranches.join(', ')}) — merge their findings into one unit; abort`)
   return { abort: true, reason: 'shared-branch', branches: dupBranches }
 }
-const bad = UNITS.filter((u) => !u.branch || !u.findings.length)
+const bad = UNITS.filter((u) => !u.branch || !(u.findings.length || u.fix?.head_sha))
 if (bad.length) {
-  log(`units without a branch or findings: ${bad.map((u) => u.id).join(', ')} — abort`)
+  log(`units without a branch, or without findings and a fix to verify: ${bad.map((u) => u.id).join(', ')} — abort`)
   return { abort: true, reason: 'incomplete-units', units: bad.map((u) => u.id) }
+}
+const foreign = UNITS.filter((u) => u.repo && u.repo !== CTX.repo)
+if (foreign.length) {
+  log(`units of another repository than ${CTX.repo}: ${foreign.map((u) => u.id).join(', ')} — run them with that repo and root; abort`)
+  return { abort: true, reason: 'other-repository', units: foreign.map((u) => u.id) }
 }
 
 // ---------------------------------------------------------------------------
@@ -405,8 +415,8 @@ const ctxFor = (u) => ({ ...CTX, base: u.base })
 // `blocked` (the branch's PR already merged or closed) reports the unchanged tip;
 // there is nothing for a verifier to check.
 const hasCommitsOrRejections = (fix) => Boolean(fix && fix.head_sha && fix.status !== 'blocked')
-const fixStage = (u) =>
-  agent(FIX_PROMPT(ctxFor(u), u, u.findings), {
+const fixAgent = (u) =>
+  agent(FIX_PROMPT(ctxFor(u), u, u.findings, u.fix?.pr_body), {
     label: `fix:${u.id}`,
     phase: 'Fix',
     schema: FIX_SCHEMA,
@@ -414,6 +424,24 @@ const fixStage = (u) =>
     effort: 'high',
     isolation: 'worktree',
   })
+const verifyOnly = (u) => !u.findings.length
+const fixStage = async (u) => {
+  if (verifyOnly(u)) return { ...u.fix, status: 'done' }
+  const fix = await fixAgent(u)
+  if (!fix || !u.fix) return fix
+  const { pr_title, pr_body, fixes_issues, refs_issues } = u.fix
+  return mergeRepair({ pr_title, pr_body, fixes_issues, refs_issues }, fix)
+}
+// Verify only: the head is the commit the verifier names, because the report's
+// head may be older than the branch. A pass that names no commit clears nothing.
+const verifyHead = async (u, fix) => {
+  const verdict = await verifyStage(ctxFor(u), 'Verify')(u, { ...fix, head_sha: undefined }, `verify:${u.id}`)
+  if (verdict?.verdict === 'pass' && !verdict.head_sha) {
+    log(`${u.id}: the verifier passed it without naming a commit — UNVERIFIED`)
+    return { u, fix, verdict: null }
+  }
+  return { u, fix: { ...fix, head_sha: verdict?.head_sha || fix.head_sha }, verdict }
+}
 
 const got = await pipeline(
   // PRESERVE the literal bound in the fan-out: the scale guard counts it.
@@ -421,6 +449,7 @@ const got = await pipeline(
   (u) => fixStage(u),
   async (fix, u) => {
     if (!hasCommitsOrRejections(fix)) return { u, fix, verdict: null }
+    if (verifyOnly(u)) return verifyHead(u, fix)
     return { u, fix, verdict: await verifyStage(ctxFor(u), 'Verify')(u, fix, `verify:${u.id}`) }
   },
   repairThenReverify(ctxFor, REPAIR_ROUNDS),
@@ -428,10 +457,10 @@ const got = await pipeline(
 
 const rows = got.map((r, j) => {
   const u = UNITS[j]
-  if (!r) return { unit: u.id, branch: u.branch, status: 'FAILED', fix: null, verdicts: [] }
+  const unit = { unit: u.id, repo: CTX.repo, root: CTX.root, base: u.base, branch: u.branch, labels: u.labels }
+  if (!r) return { ...unit, status: 'FAILED', fix: null, verdicts: [] }
   return {
-    unit: u.id,
-    branch: u.branch,
+    ...unit,
     status: rowStatus(r.merged, r.final, r.repaired),
     fix: r.merged,
     verdicts: [r.verdict, r.repaired ? r.final : null].filter(Boolean),
@@ -439,7 +468,14 @@ const rows = got.map((r, j) => {
 })
 
 const landable = rows.filter((r) => r.status === 'PASS' || r.status === 'REPAIRED_PASS')
-const finalisePlan = landable.map((r) => ({ unit: r.unit, branch: r.branch, head_sha: r.fix.head_sha, pr_body_note: r.fix.pr_body ?? '' }))
+// A unit that brought its `fix` has a whole PR body for a PR still to be opened, not a note.
+const drafted = new Set(UNITS.filter((u) => u.fix).map((u) => u.id))
+const finalisePlan = landable.map((r) => ({
+  unit: r.unit,
+  branch: r.branch,
+  head_sha: r.fix.head_sha,
+  pr_body_note: drafted.has(r.unit) ? '' : (r.fix.pr_body ?? ''),
+}))
 const notLanded = rows.filter((r) => !landable.includes(r))
 if (notLanded.length) log(`not landable: ${notLanded.map((r) => `${r.unit}=${r.status}`).join(', ')}`)
 

@@ -7,13 +7,14 @@ Neither template merges; land from the main session.
 
 ## Held units
 
-Finalise opens PRs for `PASS` and `REPAIRED_PASS` rows only. `scripts/land-held.sh` opens the rest
-once a person has settled them, from the run id, the run's task output file, or the `result.json`
+`implement-verify`'s finalise opens PRs for `PASS` and `REPAIRED_PASS` rows only, and `repair-round`'s opens
+none. `scripts/land-held.sh` opens the rest once a person has settled them, from the run id, the run's task output file, or the `result.json`
 that `workflow-scale-budget`'s `workflow-run-report.sh` writes:
 
 1. `land-held.sh <run-id> --units a,b --bodies <dir>` is a dry run (`SKILL.md` has the full path).
    It pushes nothing, prints one line per unit, and writes each unit's drafted PR body to
-   `<dir>/<unit>.md` when that file does not exist.
+   `<dir>/<unit>.md`, with a copy in `<unit>.md.draft` that shows whether you edited it. It never
+   overwrites an edited file.
 2. Read the row's last `new_defects`, and correct the body file. The file is used exactly as written,
    so keep its `Fixes #n` lines, or remove one the defect says is wrong. Add the run's `pr.footer` here.
 3. Repeat the command with `--apply`, plus `--label <name>` for each run-level `pr.labels` entry; the
@@ -22,13 +23,28 @@ that `workflow-scale-budget`'s `workflow-run-report.sh` writes:
 | `ACTION` | Meaning |
 |---|---|
 | `would-open` / `opened` | ready in a dry run / pushed by SHA and opened in the unit's `repo` |
-| `needs-body` | a PR body defect, and the body file still equals the draft; `--apply` refuses it |
+| `needs-body` | a PR body defect, and the body file is not edited; or the file was edited from another run's draft. `--apply` refuses both |
 | `skipped` | a PR in any state already has this branch as head, so a second run is safe. A reused branch name is skipped too: push it and open its PR yourself after the ancestry test in [pr-state-check.md](pr-state-check.md) |
-| `refused` | the verdict is `reject` or missing, the status is one that never lands, the branch moved, or the verdict was given on another commit. Verify the new head with `repair-round` or a fresh verifier; do not edit the result to get past it |
+| `refused` | the verdict is `reject` or missing, the status is one that never lands, the branch moved, or the verdict was given on another commit or names none: see [Refused units](#refused-units). Or the row lacks a field, which `DETAIL` names |
 | `failed` | the PR lookup, the push (never forced) or `gh pr create` failed; fix the cause and run it again |
 
 A `FIX_NEEDED` unit lands only because it was named: ask the user first, and put the defects that
 remain in its PR body.
+
+### Refused units
+
+Do not edit the result to get past a refusal. Pass the whole row to a `repair-round` run whose `repo`
+and `root` are the row's, then run `land-held.sh` on that run's id:
+
+- To close its defects, the unit is `{ ...row, findings: <last verdict>.new_defects }`.
+- When only the check is missing (the branch moved, no verdict, no commit in the verdict), the unit is
+  the row itself. Without `findings` the branch is verified, and repaired only on `fix-needed`.
+
+Add `brief` or `issues`, which a row does not carry, so the verifier knows what the change must achieve.
+The row's `fix` holds the PR title, body and issue links; the fixer rewrites the body, and the new row
+keeps the rest. Leave `fix` out when the branch already has a PR: its body is then a note to append.
+A `repair-round` row whose unit had no `fix` has no title, so `land-held.sh` refuses it: open that PR with
+`gh pr create`. A `reject` is a person's decision, not a repair.
 
 ## Trial integration and merge order
 
@@ -87,6 +103,6 @@ implementer read its issues; the `gh` wording was not run in a cloud session.
 
 ## `pr_body` in `repair-round`
 
-In `repair-round` the value passed in is the first fixer's `pr_body`, which its brief never asks for, and finalise appends the rewrite to the existing PR as `pr_body_note`, so treat it as a note to append, not a whole PR body; `repair-round` does not hold a unit over it.
+For a `repair-round` unit without `fix`, the value passed in is the first fixer's `pr_body`, which its brief never asks for, and finalise appends the rewrite to the existing PR as `pr_body_note`, so treat it as a note to append, not a whole PR body. With `fix` it is the whole body of a PR still to be opened, and nothing is appended. `repair-round` does not hold a unit over it; `land-held.sh` does.
 
 Observed 2026-11-11: two repaired units' bodies kept pre-repair test counts (#3650), which is why a verifier holds a unit over a contradicted body claim.
