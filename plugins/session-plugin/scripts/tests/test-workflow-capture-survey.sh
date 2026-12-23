@@ -544,6 +544,18 @@ case "$(value_of "$OUT" REASON)" in
   layout_unrecognized:*) pass=$((pass + 1)) ;;
   *) fail=$((fail + 1)); echo "FAIL: I calls without a run id name layout_unrecognized" ;;
 esac
+# A malformed argument value must not hide the runs after it.
+PI_BAD="$PIDIR/bad-args.jsonl"
+{
+  pi_head
+  pi_call c1 '{"scriptPath":{"path":"x.js"}}'; pi_started c1 wf_bad1 bad-args
+  pi_call c2 "$(wf after-bad | jq -Rs '{script:.}')"; pi_started c2 wf_good1 after-bad
+} > "$PI_BAD"
+OUT=$(runpi2 "$PI_BAD")
+check "I object scriptPath keeps its own run" "$OUT" "WORKFLOW_1_NAME=bad-args"
+check "I object scriptPath keeps the later run" "$OUT" "WORKFLOW_2_NAME=after-bad"
+check "I no agent counts: unfinished is unknown, not 0" "$OUT" "WORKFLOW_2_UNFINISHED_AGENTS=unknown"
+check "I no agent counts: no friction signal from it" "$OUT" "WORKFLOW_2_SIGNALS=none"
 
 echo ""
 echo "workflow-capture-survey: $pass passed, $fail failed"
