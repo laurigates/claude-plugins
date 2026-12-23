@@ -3,8 +3,8 @@ name: kernel-repro-harness
 description: "Standalone kernel reproducer maintainers can rerun: syscall loop, controls, loop images, OrbStack then GCP. Use when reducing an app's kernel bug."
 allowed-tools: Bash(gcc *), Bash(shellcheck *), Bash(orb create *), Read, Write, Edit, Grep, Glob
 created: 2026-11-02
-modified: 2026-11-14
-reviewed: 2026-11-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Kernel Reproducer Harness
@@ -18,7 +18,7 @@ behaviour switch off.
 
 | Use this skill when... | Use something else when... |
 |---|---|
-| An application exposes kernel slowness or a bug and you need a dust-free (app-free) repro | Finding where threads block in the first place: `code-quality-plugin:debugging-methodology` |
+| An application exposes kernel slowness or a bug and you need a repro without the application | Finding where threads block in the first place: `code-quality-plugin:debugging-methodology` |
 | Choosing where to run kernel tests from a Mac | Renting and tearing down the cloud VM: `cloud-plugin:gcp-throwaway-vm` |
 | Turning measurements into a report table | Writing and sending the report: `/kernel:list-report` |
 
