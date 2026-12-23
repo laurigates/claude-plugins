@@ -91,7 +91,7 @@ Delegate analysis to the `eval-analyzer` agent via Task:
 Task subagent_type: evaluate-plugin:eval-analyzer
 Prompt: Analyze these evaluation results and identify improvement opportunities.
   Skill: <path to SKILL.md>
-  Benchmark: <benchmark.json contents, held-out case entries removed>
+  Benchmark: <benchmark.json contents> with the held-out case entries removed
   Run directories: <runs-root>/<plugin>/<skill>/runs/ (one <eval-id>-run-<N>/
     per run, each holding transcript.md; baseline runs under .../baseline/)
   Excluded eval IDs (held-out slice, do not read): <held-out IDs>
