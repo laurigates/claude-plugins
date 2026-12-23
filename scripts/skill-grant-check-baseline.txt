@@ -713,7 +713,6 @@ plugins/git-plugin/skills/git-commit-workflow	ungranted_command	Bash(gh --body-f
 plugins/git-plugin/skills/git-commit-workflow	ungranted_command	Bash(git restore *)
 plugins/git-plugin/skills/git-commit-workflow	ungranted_command	Bash(pre-commit run *)
 plugins/git-plugin/skills/git-conflicts	grant_not_in_body	Bash(git log *)
-plugins/git-plugin/skills/git-conflicts	grant_not_in_body	Bash(git show *)
 plugins/git-plugin/skills/git-conflicts	ungranted_command	Bash(git branch *)
 plugins/git-plugin/skills/git-conflicts	ungranted_command	Bash(git switch *)
 plugins/git-plugin/skills/git-conflicts	ungranted_command	Bash(git version *)

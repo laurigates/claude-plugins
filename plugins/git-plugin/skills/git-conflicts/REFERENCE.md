@@ -1,6 +1,62 @@
 # git-conflicts - Reference
 
-Detail moved verbatim from [SKILL.md](SKILL.md): read when conflicts keep recurring after squash merges, when landing several branches together, or for the Step 5 PR comment example.
+Detail moved verbatim from [SKILL.md](SKILL.md): read when conflicts keep recurring after squash merges, when landing several branches together, or for the Step 5 PR comment example. [Autostash Conflicts](#autostash-conflicts) is the path for a pull that could not reapply local edits.
+
+## Autostash Conflicts
+
+A pull with `--autostash` (or with `rebase.autoStash` or `merge.autoStash` set)
+stashes the user's uncommitted edits, finishes the pull, then reapplies them. When
+that last step conflicts, the pull is already done and the stash entry is still
+there.
+A merge or rebase started with `--autostash` can end the same way after its last
+conflict is resolved.
+
+The state is all three of:
+
+- unmerged paths in `git status`;
+- no "rebase in progress" and no "still merging" in `git status`. A leftover
+  `REBASE_HEAD` file is not a rebase in progress; only a `rebase-merge` or
+  `rebase-apply` directory is, and `git status` checks those;
+- an entry named `autostash` on top of the stash list. Note its hash:
+
+```bash
+git stash list -1 --format='%H %gs'
+```
+
+The unmerged files hold the pulled version as *ours* and the user's edits as
+*theirs*. `--ours` therefore discards the user's edits in that file.
+
+1. Resolve each unmerged file so both intents survive (Steps 2 and 3 of
+   [SKILL.md](SKILL.md)), and `git add` it. Edits to files that did not conflict
+   are already staged.
+2. Compare the user's edits before the pull with the edits in the tree now:
+
+   ```bash
+   diff <(git diff -U0 'stash@{0}^1' 'stash@{0}' | grep '^[-+]') <(git diff -U0 HEAD | grep '^[-+]')
+   ```
+
+   No output means every edit is there. Otherwise each line must belong to a
+   conflict you resolved, or to an edit the pull already contained. A `<` line
+   you cannot place is a lost edit: put it back and compare again. Binary files
+   do not show here; compare those with `git show 'stash@{0}:<file>' | cmp - <file>`.
+3. Unstage without committing. The edits were uncommitted before the pull and
+   stay that way; do not run `git commit` or `rebase --continue`. A file that was
+   newly added becomes untracked, so do this after the comparison.
+
+   ```bash
+   git restore --staged :/
+   ```
+
+4. Report the comparison and how each conflict was resolved, then drop that one
+   entry. Check first that the top entry still has the hash you noted, because
+   every worktree of the repository shares one stash list:
+
+   ```bash
+   git stash drop 'stash@{0}'
+   ```
+
+   Give the user the hash: `git stash store -m autostash <hash>` brings the entry
+   back until git prunes it. Keep the entry if any difference is unexplained.
 
 ## Squash Merge Pitfall
 
