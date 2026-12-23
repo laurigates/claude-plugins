@@ -29,6 +29,8 @@
 # The release PR is merged only when a release bot opened it from a branch of
 # this repository, it changes nothing but release files, and its checks are
 # green. It is updated when BEHIND, and squash-merged pinned to the checked head.
+# With --merge a release PR that does not list the change of --pr is not merged:
+# the script stops before it, and NEXT= merges it by its own number.
 # The external-pr-merge-guard hook cannot see a merge made inside this script, so
 # the author check here is the one that keeps other people's PRs out.
 #
@@ -42,8 +44,10 @@
 #   FAILED            a run or check failed, the release PR conflicts, or the
 #                     release runs are green and there is no release
 #   REFUSED           the release PR must not be merged by this script
-#   UNREADABLE        GitHub or a registry could not be read
-# STATUS= is OK for the first two, WARN for RELEASED and STILL_RUNNING, else ERROR.
+#   UNREADABLE        GitHub or a registry could not be read, or a list is longer
+#                     than the pages read (window_exceeded)
+# STATUS= is OK for the first two (WARN when an issue is listed), WARN for RELEASED
+# and STILL_RUNNING, else ERROR.
 #
 # Exit: 0 when STATUS is OK or WARN, 1 on ERROR, 2 on a usage error.
 #
@@ -58,6 +62,8 @@ RF_PASS=()              # options repeated in NEXT=
 RF_POLL="${RELEASE_FOLLOW_POLL_SECONDS:-15}"
 RF_MIN_POLLS=3          # reads before "there is none", and before a deadline counts
 RF_MAX_UPDATES=3        # update-branch attempts while the base keeps moving
+RF_MAX_PAGES=30         # pages of 100 read from one list; a PR lists at most 3000 files
+RF_MAX_TAGS=30          # tags looked up for releases that target a branch
 
 ISSUES="" ISSUE_COUNT=0 NEXT=""
 
@@ -158,6 +164,34 @@ api() {
 }
 unreadable() { stop UNREADABLE ERROR read_failed "$1: $(oneline <"$RF_TMP/err")"; }
 
+# read_list <what> <path> <map> [<reached> <since>]: sets LIST to the entries of a
+# GitHub list, each through the jq filter <map>. Reads until a short page, or
+# until <reached> is true of a page ($since is <since>). Without either in
+# RF_MAX_PAGES it stops as UNREADABLE, so a cut list never reads as "there is
+# none". Not `gh api --paginate`: a session proxy rejects its Link-header URLs.
+LIST='[]'
+read_list() {
+  local page=0 max="$RF_MAX_PAGES" sep='?' j count reached kind
+  case "$2" in *\?*) sep='&' ;; esac
+  : >"$RF_TMP/list"
+  while :; do
+    page=$((page + 1))
+    j=$(api "$2${sep}per_page=100&page=$page") || unreadable "$1"
+    jq -r --arg since "${5:-}" '
+      (if type == "array" then . else .workflow_runs // .check_runs // .statuses // [] end) as $all
+      | "\($all | length) \($all | '"${4:-false}"') \(type)", ($all | map('"$3"') | tojson)' \
+      <<<"$j" >"$RF_TMP/page" 2>"$RF_TMP/err" || unreadable "$1"
+    read -r count reached kind <"$RF_TMP/page"
+    sed 1d "$RF_TMP/page" >>"$RF_TMP/list"
+    if [ "$count" -lt 100 ] || [ "$reached" = true ]; then break; fi
+    # GitHub serves at most 1000 workflow runs of a commit; checks get the same cap.
+    [ "$kind" = object ] && max=10
+    [ "$page" -lt "$max" ] ||
+      stop UNREADABLE ERROR window_exceeded "$1: read the first $((page * 100)) and there are more${5:+, not back to $5}"
+  done
+  LIST=$(jq -cs 'add // []' "$RF_TMP/list")
+}
+
 # read_pr <n>: sets P (trimmed PR JSON) and its fields.
 P="" P_STATE="" P_HEAD="" P_REF="" P_BASE="" P_MS="" P_SHA="" P_MERGED_AT="" P_LOGIN="" P_TYPE="" P_HEAD_REPO="" P_PRIVATE=""
 read_pr() {
@@ -166,7 +200,7 @@ read_pr() {
   P_HEAD=$(jq -r '.head.sha // ""' <<<"$P")
   P_REF=$(jq -r '.head.ref // ""' <<<"$P")
   P_BASE=$(jq -r '.base.ref // ""' <<<"$P")
-  P_MS=$(jq -r '.mergeable_state // "unknown"' <<<"$P")
+  P_MS=$(jq -r 'if .draft then "draft" else .mergeable_state // "unknown" end' <<<"$P")
   P_SHA=$(jq -r '.merge_commit_sha // ""' <<<"$P")
   P_MERGED_AT=$(jq -r '.merged_at // ""' <<<"$P")
   P_LOGIN=$(jq -r '.user.login // ""' <<<"$P")
@@ -181,10 +215,11 @@ read_pr() {
 # workflow on that commit was left to finish; skipped runs do not count.
 RUN_STATE=none RUN_COUNT=0 RUN_URL=-
 read_runs() {
-  local j line
-  j=$(api "repos/$RF_REPO/actions/runs?head_sha=$1&per_page=100") || unreadable "workflow runs of $1"
+  local line
+  read_list "workflow runs of $1" "repos/$RF_REPO/actions/runs?head_sha=$1" \
+    '{name, path, event, status, conclusion, workflow_id, head_branch, html_url}'
   line=$(jq -r --arg re "$RF_WORKFLOW" --argjson tags "$2" '
-    [.workflow_runs // [] | .[]
+    [.[]
       | select(.event == "release" or (((.name // "") + " " + (.path // "")) | test($re; "i"))
                or ((.head_branch // "") as $b | $tags | index($b)))
       | select(.conclusion != "skipped")] as $all
@@ -200,7 +235,7 @@ read_runs() {
        elif ($cancelled | length) > 0 then ["cancelled", $cancelled[0]]
        elif ($runs | length) > 0 then ["success", $runs[0]]
        else ["none", {}] end)
-    | "\(.[0]) \($runs | length) \(.[1].html_url // "-")"' <<<"$j") || unreadable "workflow runs of $1 are not JSON"
+    | "\(.[0]) \($runs | length) \(.[1].html_url // "-")"' <<<"$LIST") || unreadable "workflow runs of $1 are not JSON"
   read -r RUN_STATE RUN_COUNT RUN_URL <<<"$line"
 }
 
@@ -214,53 +249,55 @@ run_fields() { # run_fields <KEY>
 # listed | unlisted | merged | several | none, and RP (its number, or the list).
 RP="" RP_FOUND=none
 find_release_pr() {
-  local filter j line
+  local filter line map='{number, base: {ref: .base.ref}, merged_at, body, labels: [.labels[]? | {name}], head: {ref: .head.ref, repo: {full_name: .head.repo.full_name}}}'
   # A changelog line links the commit, or the PR number a squash merge adds.
   # shellcheck disable=SC2016  # jq variables, not shell
   filter='
     def release_pr: ((.head.ref // "") | startswith("release-please--")) and .base.ref == $base
       and ((.head.repo.full_name // "" | ascii_downcase) == ($repo | ascii_downcase));
-    def lists: (.body // "") as $b | ($b | contains($sha)) or ($b | test("/(issues|pull)/" + $n + "\\)"));'
-  j=$(api "repos/$RF_REPO/pulls?state=open&per_page=100") || unreadable "open PRs"
+    def lists: (.body // "") as $b | ($b | contains($sha)) or ($b | test("/" + $repo + "/(issues|pull)/" + $n + "\\)"; "i"));'
+  read_list "open PRs" "repos/$RF_REPO/pulls?state=open" "$map"
   line=$(jq -r --arg base "$3" --arg repo "$RF_REPO" --arg sha "$2" --arg n "$1" "$filter"'
     [.[] | select(release_pr and any(.labels[]?; .name == "autorelease: pending"))] as $open
     | [$open[] | select(lists)] as $l
     | if ($l | length) == 1 then "listed \($l[0].number)"
       elif ($l | length) == 0 and ($open | length) == 1 then "unlisted \($open[0].number)"
       elif ($open | length) > 1 then "several " + ([(if ($l | length) > 0 then $l else $open end)[] | "#\(.number)"] | join(","))
-      else "none" end' <<<"$j") || unreadable "open PRs are not JSON"
+      else "none" end' <<<"$LIST") || unreadable "open PRs are not JSON"
   read -r RP_FOUND RP <<<"$line"
   [ "$RP_FOUND" = listed ] && return
   # Merged in the meantime, by a person or by auto-merge.
-  j=$(api "repos/$RF_REPO/pulls?state=closed&sort=updated&direction=desc&per_page=50") || unreadable "closed PRs"
+  # shellcheck disable=SC2016
+  read_list "closed PRs" "repos/$RF_REPO/pulls?state=closed&sort=updated&direction=desc" "$map" '.[-1].updated_at < $since' "$4"
   line=$(jq -r --arg base "$3" --arg repo "$RF_REPO" --arg sha "$2" --arg n "$1" --arg since "$4" "$filter"'
-    [.[] | select(release_pr and .merged_at != null and .merged_at >= $since and lists)][0].number // ""' <<<"$j") ||
+    [.[] | select(release_pr and .merged_at != null and .merged_at >= $since and lists)]
+    | min_by(.merged_at).number // ""' <<<"$LIST") ||
     unreadable "closed PRs are not JSON"
   if [ -n "$line" ]; then RP_FOUND=merged RP="$line"; fi
 }
 
 wait_for_release_pr() { # <change pr> <merge sha> <base> <merged_at>
-  local deadline=$((SECONDS + RF_TIMEOUT)) polls=0 green_empty=0 detail
+  local deadline=$((SECONDS + RF_TIMEOUT)) polls=0 green=0 detail
   while :; do
     polls=$((polls + 1))
     read_runs "$2" '[]'
     find_release_pr "$@"
     case "$RP_FOUND" in listed|merged) break ;; esac
-    if [ "$RUN_STATE" = success ]; then
+    # Two reads, so a list that lags the run by a moment decides nothing.
+    [ "$RUN_STATE" = success ] && green=$((green + 1))
+    if [ "$RUN_STATE" = success ] && [ "$green" -ge 2 ]; then
       case "$RP_FOUND" in
         unlisted)
-          issue WARN change_not_listed "release PR #$RP does not list #$1; a docs, chore or test change is left out of the changelog"
+          issue WARN change_not_listed "release PR #$RP does not list #$1; a docs, chore or test change is left out of the changelog. It is merged only by its own number: --pr $RP"
+          # Never merge, or update, a release that may not contain the change.
+          RF_MERGE=""
           break ;;
         several)
           run_fields RELEASE_RUN
           stop REFUSED ERROR several_release_prs "$RP are open; run again with --pr set to the one to release" ;;
       esac
-      # Two reads, so a list that lags the run by a moment is not "no release PR".
-      green_empty=$((green_empty + 1))
-      if [ "$green_empty" -ge 2 ]; then
-        run_fields RELEASE_RUN
-        stop MISSING ERROR release_pr_missing "the release run finished and there is no open release-please PR labelled 'autorelease: pending'; are the commits releasable (feat, fix)?"
-      fi
+      run_fields RELEASE_RUN
+      stop MISSING ERROR release_pr_missing "the release run finished, no release PR (autorelease: pending) is open, and no merged one lists #$1 or ${2:0:8}; are the commits releasable?"
     elif [ "$RUN_STATE" = failed ]; then
       run_fields RELEASE_RUN
       stop FAILED ERROR release_run_failed "the release run of the merge failed: $RUN_URL"
@@ -284,7 +321,7 @@ wait_for_release_pr() { # <change pr> <merge sha> <base> <merged_at>
 # check_release_pr <n>: refuse a PR this script must not merge. Reads P_*.
 RF_CONFIG=""
 check_release_pr() {
-  local login="${P_LOGIN%\[bot\]}" files bad ok=""
+  local login="${P_LOGIN%\[bot\]}" bad ok=""
   if [ "$P_TYPE" = Bot ]; then
     if [ -n "$RF_BOT" ]; then [ "$login" = "$RF_BOT" ] && ok=1
     else case "$login" in github-actions|*release-please*) ok=1 ;; esac; fi
@@ -300,8 +337,8 @@ check_release_pr() {
       RF_CONFIG='{}'
     fi
   fi
-  files=$(api "repos/$RF_REPO/pulls/$1/files?per_page=100" --paginate) || unreadable "files of #$1"
-  bad=$(jq -rs --argjson cfg "$RF_CONFIG" '
+  read_list "files of #$1" "repos/$RF_REPO/pulls/$1/files" '{filename, status, additions, deletions}'
+  bad=$(jq -r --argjson cfg "$RF_CONFIG" '
     def names: ["CHANGELOG.md", ".release-please-manifest.json", "version.txt", "version.py", "version.rb",
       "package.json", "package-lock.json", "npm-shrinkwrap.json", "bun.lock", "pyproject.toml", "setup.py",
       "setup.cfg", "uv.lock", "poetry.lock", "Cargo.toml", "Cargo.lock", "Chart.yaml", "pubspec.yaml", "mix.exs",
@@ -316,7 +353,7 @@ check_release_pr() {
       | select(.path != "")
       | .path |= (if startswith("/") then ltrimstr("/")
                   elif $dir == "." then ltrimstr("./") else ($dir | rtrimstr("/")) + "/" + ltrimstr("./") end)] as $extra
-    | (add // []) as $files
+    | . as $files
     | if ($files | length) == 0 then "(no changed files)" else
       [$files[] | .filename as $f | ($f | split("/") | last) as $base
         | select((.status != "removed" and .status != "renamed"
@@ -324,26 +361,26 @@ check_release_pr() {
                  # release-type python bumps one version line in the package.
                  or ($base == "__init__.py" and .additions == 1 and .deletions == 1)
                  or any($extra[]; if .glob then (.path | glob_re) as $re | $f | test($re) else .path == $f end))) | not)
-        | $f] | join(", ") end' <<<"$files") || unreadable "files of #$1 or the release-please config are not JSON"
+        | $f] | join(", ") end' <<<"$LIST") || unreadable "files of #$1 or the release-please config are not JSON"
   [ -z "$bad" ] || stop REFUSED ERROR unexpected_files "#$1 changes more than release files: $bad"
 }
 
 # read_ci <sha>: sets CI_TOTAL, CI_PENDING (counts) and CI_FAILED (names).
 CI_TOTAL=0 CI_PENDING=0 CI_FAILED=""
 read_ci() {
-  local runs statuses line
-  runs=$(api "repos/$RF_REPO/commits/$1/check-runs?per_page=100" --paginate) || unreadable "checks of $1"
-  statuses=$(api "repos/$RF_REPO/commits/$1/status?per_page=100") || unreadable "statuses of $1"
+  local runs line
+  read_list "checks of $1" "repos/$RF_REPO/commits/$1/check-runs" '{name, status, conclusion, app: {id: .app.id}}'
+  runs="$LIST"
+  read_list "statuses of $1" "repos/$RF_REPO/commits/$1/status" '{context, state}'
   # A cancelled run beside another run of the same check was superseded. Only
   # success, neutral and skipped pass, so an unknown conclusion reads red.
-  line=$(jq -rs --argjson st "$statuses" '
-    [.[].check_runs[]?] as $all
+  line=$(jq -rs '
+    .[0] as $all | .[1] as $s
     | [$all[] | . as $c | select((.conclusion == "cancelled"
           and any($all[]; .name == $c.name and .app.id == $c.app.id and .conclusion != "cancelled")) | not)] as $runs
-    | ($st.statuses // []) as $s
     | "\(($runs | length) + ($s | length)) \(([$runs[] | select(.status != "completed")] | length) + ([$s[] | select(.state == "pending")] | length)) "
       + ([($runs[] | select(.status == "completed" and (.conclusion as $c | ["success", "neutral", "skipped"] | index($c) | not)) | .name),
-          ($s[] | select(.state == "failure" or .state == "error") | .context)] | join(", "))' <<<"$runs") ||
+          ($s[] | select(.state == "failure" or .state == "error") | .context)] | join(", "))' <<<"$runs$LIST") ||
     unreadable "checks of $1 are not JSON"
   read -r CI_TOTAL CI_PENDING CI_FAILED <<<"$line"
 }
@@ -428,18 +465,32 @@ merge_release_pr() {
 # releases cut at that commit, DRAFTS the tags that exist only as drafts.
 RELEASES='[]' DRAFTS=""
 read_releases() {
-  local j tag tags sha
-  j=$(api "repos/$RF_REPO/releases?per_page=100") || unreadable "releases"
-  j=$(jq -c '[.[] | {tag: .tag_name, target: .target_commitish, draft, published_at,
-        assets: [.assets[]? | {name, url: .browser_download_url}]}]' <<<"$j") || unreadable "releases are not JSON"
+  local j tag tags sha looked=0
+  # GitHub sorts releases by day only, so a page has to be a day older than the merge.
+  # shellcheck disable=SC2016
+  read_list "releases" "repos/$RF_REPO/releases" \
+    '{tag: .tag_name, target: .target_commitish, draft, published_at, assets: [.assets[]? | {name, url: .browser_download_url}]}' \
+    '(($since | fromdateiso8601) - 86400 | todateiso8601) as $day | all(.[]; (.published_at // .created_at) < $day)' "$2"
+  j="$LIST"
   RELEASES=$(jq -c --arg s "$1" '[.[] | select(.target == $s and (.draft | not))]' <<<"$j")
   DRAFTS=$(jq -r --arg s "$1" '[.[] | select(.target == $s and .draft) | .tag] | join(",")' <<<"$j")
   [ "$RELEASES" = '[]' ] || return 0
-  # A release that names a branch as its target: ask which commit its tag is on.
-  tags=$(jq -r --arg t "$2" '[.[] | select((.draft | not) and (.published_at // "") >= $t) | .tag][0:5][]' <<<"$j")
+  # A release that names a branch as its target: ask which commit its tag is on,
+  # beginning with the first one after the merge.
+  tags=$(jq -r --arg t "$2" '[.[] | select((.draft | not) and (.published_at // "") >= $t
+      and (.target // "" | test("^[0-9a-f]{40}$") | not))] | sort_by(.published_at)[].tag' <<<"$j")
   while IFS= read -r tag; do
     [ -n "$tag" ] || continue
-    sha=$(api "repos/$RF_REPO/commits/$(jq -rn --arg t "$tag" '$t | @uri')") || continue
+    if [ "$looked" -ge "$RF_MAX_TAGS" ]; then
+      [ "$RELEASES" != '[]' ] ||
+        stop UNREADABLE ERROR window_exceeded "tags: none of the first $looked releases after $2 is at ${1:0:8} and there are more"
+      return
+    fi
+    looked=$((looked + 1))
+    if ! sha=$(api "repos/$RF_REPO/commits/$(jq -rn --arg t "$tag" '$t | @uri')"); then
+      grep -q 'HTTP 404' "$RF_TMP/err" || unreadable "the commit of $tag"
+      continue
+    fi
     sha=$(jq -r '.sha // ""' <<<"$sha")
     [ "$sha" = "$1" ] && RELEASES=$(jq -c --arg t "$tag" --argjson got "$RELEASES" '$got + [.[] | select(.tag == $t)]' <<<"$j")
   done <<<"$tags"
@@ -586,11 +637,11 @@ verify_artifacts() { # <sha>: one shared deadline; sets ART_BAD to missing | run
     if [ -z "$tag" ]; then
       IFS=$'\t' read -r tag line <<<"$(artifact_release "$name")"
       version="${version:-$line}"
-      if [ -z "$tag" ] && { [ -z "$version" ] || [[ "$spec" == asset:* ]]; }; then
+      if [ -z "$tag" ] && { [ -z "$version" ] || [[ "$spec" == asset:* || "$name $version" == *'{tag}'* || "$version" == *'{version}'* ]]; }; then
         issue ERROR version_ambiguous "$spec matches none or several of the releases; add @VERSION"
         ART_BAD=missing; continue
       fi
-      if [ -z "$version" ]; then
+      if [ -z "$version" ] || { [ -z "$line" ] && [[ "$version" == *'{version}'* ]]; }; then
         issue ERROR version_unreadable "tag $tag has no x.y.z version; add @VERSION to $spec"
         ART_BAD=missing; continue
       fi

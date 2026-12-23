@@ -11,6 +11,8 @@
 #     NEXT= is a command that, executed as printed, merges and verifies.
 #   - the merge is a squash pinned to the full SHA of the head whose checks were
 #     read, also after update-branch moved it.
+#   - with --merge a release PR that does not list the change is not merged.
+#   - a list longer than the pages read is UNREADABLE, never MISSING or FAILED.
 #   - only the release bot's PR, from this repository, with only release files
 #     is merged; the external-pr-merge-guard hook cannot see this merge.
 #   - a deadline that passes over a running run is STILL_RUNNING, never MISSING.
@@ -54,7 +56,8 @@ export STUB_STATE="$T/state" STUB_LOG="$T/log"
 
 # ---- stub gh ------------------------------------------------------------------
 # Serves $STUB_STATE/<key>.json. While <key>.1.json, .2.json … exist, each read
-# takes the lowest one instead, so a fixture can change between polls.
+# takes the lowest one instead, so a fixture can change between polls. A list is
+# cut to the requested page; STUB_ENDLESS answers page 1 to every page number.
 cat >"$T/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "gh $*" >>"$STUB_LOG"
@@ -62,23 +65,40 @@ S="$STUB_STATE"
 serve() { # serve <key>
   local n
   for n in 1 2 3 4 5; do
-    if [ -f "$S/$1.$n.json" ]; then cat "$S/$1.$n.json"; rm -f "$S/$1.$n.json"; exit 0; fi
+    if [ -f "$S/$1.$n.json" ]; then page <"$S/$1.$n.json"; rm -f "$S/$1.$n.json"; exit 0; fi
   done
-  [ -f "$S/$1.json" ] && { cat "$S/$1.json"; exit 0; }
+  [ -f "$S/$1.json" ] && { page <"$S/$1.json"; exit 0; }
   echo "gh: Not Found (HTTP 404)" >&2; exit 1
 }
+q() { local v; v=$(sed -nE "s/.*[?&]$1=([0-9]+).*/\\1/p" <<<"$URL"); echo "${v:-$2}"; }
+page() { # page: the page of the list on stdin that the URL asks for
+  local n; n=$(q page 1); [ -n "${STUB_ENDLESS:-}" ] && n=1
+  jq --argjson n "$n" --argjson per "$(q per_page 30)" '
+    def cut: .[($n - 1) * $per : $n * $per];
+    if type == "array" then cut
+    elif has("workflow_runs") then .workflow_runs |= cut
+    elif has("check_runs") then .check_runs |= cut
+    elif has("statuses") then .statuses |= cut else . end'
+}
+URL="$2"
 edit() { local t; t=$(mktemp); jq "${@:2}" "$S/$1.json" >"$t" && mv "$t" "$S/$1.json"; }
+case "$2" in *"${STUB_502:-(none)}"*) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;; esac
 [ -n "${STUB_GH_DOWN:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
 case "$1 $2" in
   "api user") echo "me"; exit 0 ;;
-  "api repos/o/r/pulls?state=open"*) jq -s '[.[] | select(.state == "open")]' "$S"/pr-?.json "$S"/pr-??.json 2>/dev/null; exit 0 ;;
-  "api repos/o/r/pulls?state=closed"*) jq -s '[.[] | select(.state == "closed")]' "$S"/pr-?.json "$S"/pr-??.json 2>/dev/null; exit 0 ;;
+  "api repos/o/r/pulls?state=open"*)
+    [ -f "$S/open.1" ] && { jq -s . "$S/open.1"; rm "$S/open.1"; exit 0; }
+    jq -s '[.[] | select(.state == "open")]' "$S"/pr-?.json 2>/dev/null | page; exit 0 ;;
+  "api repos/o/r/pulls?state=closed"*) jq -s 'flatten | [.[] | select(.state == "closed")] | sort_by(.updated_at) | reverse' "$S"/pr-?.json "$S"/closed-more.json 2>/dev/null | page; exit 0 ;;
   "api repos/o/r/pulls/"*/files*) p="${2#*/pulls/}"; serve "files-${p%%/*}" ;;
   "api repos/o/r/pulls/"*) serve "pr-${2##*/}" ;;
   "api repos/o/r/actions/runs"*) p="${2#*head_sha=}"; serve "runs-${p%%&*}" ;;
-  "api repos/o/r/contents/release-please-config.json"*) serve config ;;
+  "api repos/o/r/contents/release-please-config.json?ref=main") serve config ;;
+  "api repos/o/r/contents/release-please-config.json"*) serve config-elsewhere ;;
   "api repos/o/r/commits/"*/check-runs*) p="${2#*/commits/}"; serve "checks-${p%%/*}" ;;
-  "api repos/o/r/commits/"*/status*) echo '{"state":"pending","statuses":[]}'; exit 0 ;;
+  "api repos/o/r/commits/"*/status*)
+    [ -f "$S/statuses.json" ] && serve statuses
+    echo '{"state":"pending","statuses":[]}'; exit 0 ;;
   "api repos/o/r/commits/"*) serve "commit-${2##*/}" ;;
   "api repos/o/r/releases"*) serve releases ;;
   "pr view") jq -n '{author: {login: "stranger", is_bot: false}, authorAssociation: "NONE", number: 5, title: "x", url: "u", files: []}'; exit 0 ;;
@@ -86,7 +106,11 @@ case "$1 $2" in
     [ -n "${STUB_UPDATE_FAIL:-}" ] && { echo "Cannot update PR branch due to conflicts" >&2; exit 1; }
     # The next read still shows the old head, with its state being recomputed.
     jq '.mergeable_state = "unknown"' "$S/pr-$3.json" >"$S/pr-$3.1.json"
-    edit "pr-$3" --arg h "$STUB_NEW_HEAD" '.head.sha = $h | .mergeable_state = "clean"'
+    if [ -n "${STUB_STAYS_BEHIND:-}" ]; then
+      edit "pr-$3" --arg h "$(printf 'e%039d' "$(grep -c 'pr update-branch' "$STUB_LOG")")" '.head.sha = $h'
+    else
+      edit "pr-$3" --arg h "$STUB_NEW_HEAD" '.head.sha = $h | .mergeable_state = "clean"'
+    fi
     echo "PR branch updated"; exit 0 ;;
   "pr merge")
     n="$3" pin="" prev=""
@@ -95,6 +119,7 @@ case "$1 $2" in
     if [ "$pin" != "$(jq -r .head.sha "$S/pr-$n.json")" ]; then
       echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1
     fi
+    [ -n "${STUB_MERGE_QUEUE:-}" ] && exit 0
     edit "pr-$n" --arg s "$STUB_REL_SHA" '.state = "closed" | .merged = true | .merged_at = "2026-01-02T00:00:00Z" | .merge_commit_sha = $s'
     exit 0 ;;
 esac
@@ -103,12 +128,13 @@ STUB
 
 # ---- stub curl ------------------------------------------------------------------
 # $STUB_STATE/http holds `URL|CODE|BODY` lines; http.once lines are used first,
-# once each. Any other URL is a 404.
+# once each. Any other URL is a 404. GHCR manifests need the token `t`.
 cat >"$T/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-out="" url="" prev=""
+out="" url="" prev="" auth=""
 for a in "$@"; do
   [ "$prev" = -o ] && out="$a"
+  [ "$a" = "Authorization: Bearer t" ] && auth=1
   case "$a" in https://*) url="$a" ;; esac
   prev="$a"
 done
@@ -123,6 +149,7 @@ else
 fi
 rest="${hit#"$url"|}"
 [ -n "$hit" ] || rest="404|"
+case "$url" in https://ghcr.io/v2/*) [ -n "$auth" ] || rest="401|" ;; esac
 [ "${rest%%|*}" = 000 ] && { printf 000; exit 6; }
 printf '%s' "${rest#*|}" >"$out"
 printf '%s' "${rest%%|*}"
@@ -151,7 +178,7 @@ run_json() { # run_json <status> <conclusion> [name] [event]
 # clean; once merged, the release v1.2.0 with one asset exists and is public.
 reset() {
   rm -rf "$STUB_STATE"; mkdir -p "$STUB_STATE"; : >"$STUB_LOG"
-  unset STUB_GH_DOWN STUB_UPDATE_FAIL STUB_MOVE_ON_MERGE
+  unset STUB_GH_DOWN STUB_UPDATE_FAIL STUB_MOVE_ON_MERGE STUB_502 STUB_ENDLESS STUB_STAYS_BEHIND STUB_MERGE_QUEUE
   put pr-7 <<J
 {"number":7,"title":"feat: x","state":"closed","merged":true,"merged_at":"2026-01-01T00:00:00Z","merge_commit_sha":"$CHANGE_SHA","mergeable_state":"unknown","user":{"login":"me","type":"User"},"head":{"sha":"$HEAD_SHA","ref":"feat/x","repo":{"full_name":"o/r"}},"base":{"ref":"main","repo":{"private":false}},"labels":[],"body":""}
 J
@@ -230,6 +257,32 @@ reset; export STUB_MOVE_ON_MERGE=1; follow --pr 7 --merge
 line "a head that moves before the merge is not merged" "RESULT=FAILED"
 has "the reason is GitHub's" "^REASON=merge_failed: .*Head branch was modified"
 
+reset; edit pr-8 '.mergeable_state="behind"'; export STUB_STAYS_BEHIND=1; LIMIT=30; follow --pr 7 --merge; LIMIT=0
+has "a base that keeps moving is given up on" "^REASON=still_behind"
+[ "$(grep -c 'pr update-branch' "$STUB_LOG")" -eq 3 ] && ok "after three updates" || bad "after three updates" "$(cat "$STUB_LOG")"
+unlogged "and not merged" '^gh pr merge'
+
+reset; export STUB_MERGE_QUEUE=1; follow --pr 7 --merge
+line "an accepted merge that is not done is STILL_RUNNING" "RESULT=STILL_RUNNING"
+has "and named" "^REASON=merge_pending"
+has "NEXT resumes without a second merge" "^NEXT=.* --pr 8 --timeout 0$"
+
+reset; edit pr-8 '.body="nothing"|.mergeable_state="behind"'; follow --pr 7 --merge
+line "--merge stops before a release PR that does not list the change" "RESULT=RELEASE_PR_READY"
+has "with the reason" "^REASON=change_not_listed"
+unlogged "nothing merged or updated" '^gh pr (merge|update-branch)'
+has "NEXT merges it by its own number" "^NEXT=.* --pr 8 --merge"
+reset; jq '.body="nothing"' "$STUB_STATE/pr-8.json" >"$STUB_STATE/open.1"; follow --pr 7 --merge
+line "a release PR body that lags the run by one read still counts" "RESULT=SHIPPED"
+reset; edit pr-8 '.body="* y ([#7](https://github.com/x/y/pull/7))"'; follow --pr 7 --merge
+has "another repository's #7 does not list the change" "^REASON=change_not_listed"
+unlogged "and is not merged" '^gh pr merge'
+reset; edit pr-8 '.body="* x ([#7](https://github.com/o/r/issues/7))"'; follow --pr 7 --merge
+line "a changelog line that links #7 lists the change" "RESULT=SHIPPED"
+
+reset; edit pr-8 '.draft=true'; follow --pr 7 --merge
+has "a draft is refused" "^REASON=release_pr_draft"
+
 reset; edit pr-8 '.mergeable_state="dirty"'; follow --pr 7 --merge
 has "a conflicting release PR" "^REASON=release_pr_conflict"
 reset; edit pr-8 '.mergeable_state="blocked"'; follow --pr 7 --merge
@@ -239,6 +292,14 @@ unlogged "and not merged" '^gh pr merge'
 reset; put "checks-$HEAD_SHA" <<<'{"check_runs":[{"name":"test","status":"completed","conclusion":"failure","app":{"id":1}}]}'
 follow --pr 7 --merge
 has "a red release PR is not merged" "^REASON=release_pr_ci_red: checks of #8 failed: test"
+unlogged "no merge call" '^gh pr merge'
+
+reset; edit "checks-$HEAD_SHA" '.check_runs = [range(100) | {name: "c\(.)", status: "completed", conclusion: "success", app: {id: 1}}] + [{name: "last", status: "completed", conclusion: "failure", app: {id: 1}}]'
+follow --pr 7 --merge
+has "a red check on the second page is not merged" "^REASON=release_pr_ci_red: checks of #8 failed: last"
+reset; jq -n '{statuses: ([range(100) | {context: "s\(.)", state: "success"}] + [{context: "last", state: "failure"}])}' | put statuses
+follow --pr 7 --merge
+has "nor is a red status" "^REASON=release_pr_ci_red: checks of #8 failed: last"
 unlogged "no merge call" '^gh pr merge'
 
 reset; put "checks-$HEAD_SHA" <<<'{"check_runs":[{"name":"test","status":"completed","conclusion":"cancelled","app":{"id":1}},{"name":"test","status":"completed","conclusion":"success","app":{"id":1}}]}'
@@ -272,6 +333,16 @@ has "a fork's branch is refused" "^REASON=unexpected_head"
 reset; edit files-8 '. + [{"filename":"src/main.js","status":"modified","additions":1,"deletions":1}]'; follow --pr 7 --merge
 has "a source file is refused" "^REASON=unexpected_files: .*src/main.js"
 unlogged "none of these merged" '^gh pr merge'
+reset; edit files-8 '[range(100) | {filename: "p\(.)/CHANGELOG.md", status: "modified"}] + [{filename: "src/main.js", status: "modified"}]'; follow --pr 7 --merge
+has "also on the second page" "^REASON=unexpected_files: .*src/main.js"
+reset; edit files-8 '. + [{"filename":"src/main.js","status":"modified"}]'; put config-elsewhere <<<'{"packages":{".":{"extra-files":["src/main.js"]}}}'; follow --pr 7 --merge
+has "only the base branch's config names release files" "^REASON=unexpected_files: .*src/main.js"
+for ms in clean behind; do
+  reset; edit pr-8 --arg m "$ms" '.mergeable_state=$m'; cp "$STUB_STATE/files-8.json" "$STUB_STATE/files-8.1.json"
+  edit files-8 '. + [{"filename":"src/main.js","status":"modified"}]'; follow --pr 7 --merge
+  has "a file added after the first look is refused ($ms)" "^REASON=unexpected_files: .*src/main.js"
+  unlogged "and not merged ($ms)" '^gh pr merge'
+done
 reset; put config <<<'{"packages":{"pkg":{"extra-files":[{"type":"generic","path":"src/v.js"},"/docs/v.md",{"type":"generic","path":"k8s/*.yaml","glob":true}]}}}'
 edit files-8 '. + [{"filename":"pkg/src/v.js","status":"modified"},{"filename":"docs/v.md","status":"modified"},{"filename":"pkg/k8s/a.yaml","status":"modified"}]'; follow --pr 7 --merge
 line "configured extra-files are release files" "RESULT=SHIPPED"
@@ -311,6 +382,16 @@ line "the one that lists the change wins" "RELEASE_PR=8"
 reset; released; follow --pr 7
 line "a release PR merged in the meantime is verified" "RESULT=SHIPPED"
 unlogged "without a second merge" '^gh pr merge'
+reset; released; edit pr-8 '.updated_at="2026-01-02T00:00:00Z"'
+jq -n '[range(150) | {number: (1000 + .), state: "closed", updated_at: "2026-02-01T00:00:00Z", merged_at: null, head: {ref: "x"}, base: {ref: "main"}, body: ""}]' | put closed-more; follow --pr 7
+line "it is found behind 150 newer closed PRs" "RESULT=SHIPPED"
+export STUB_ENDLESS=1; follow --pr 7
+line "closed PRs that never reach the merge are UNREADABLE, not MISSING" "RESULT=UNREADABLE"
+has "and say so" "^REASON=window_exceeded: closed PRs"
+reset; released; jq '.number=9|.merged_at="2026-01-05T00:00:00Z"|.updated_at="2026-01-05T00:00:00Z"|.body="reverts https://github.com/o/r/pull/7)"' "$STUB_STATE/pr-8.json" | put pr-9; follow --pr 7
+line "the first release that lists the change wins" "RELEASE_PR=8"
+reset; edit pr-8 '.state="closed"'; run_json in_progress "" | jq '.workflow_runs = [range(100) | {id: ., name: "Cron", event: "schedule", status: "completed", conclusion: "success", workflow_id: 1}] + .workflow_runs' >"$STUB_STATE/runs-$CHANGE_SHA.json"; follow --pr 7
+line "a release run behind 100 scheduled runs is found" "RESULT=STILL_RUNNING"
 reset; edit pr-7 '.merged=false|.state="open"'; follow --pr 7
 has "an unmerged change" "^REASON=pr_not_merged"
 
@@ -332,6 +413,23 @@ reset; released; edit releases '.[0].target_commitish="main"'; put commit-v1.2.0
 line "a release that targets a branch is matched by its tag's commit" "RESULT=SHIPPED"
 put commit-v1.2.0 <<<"{\"sha\":\"$CHANGE_SHA\"}"; follow --pr 8
 has "another commit's release is not this one" "^REASON=green_without_release"
+export STUB_502=commits/v1.2.0; follow --pr 8
+line "a tag that cannot be read is UNREADABLE, not FAILED" "RESULT=UNREADABLE"
+# newer <count> <published_at> <target>: releases listed before the real ones
+newer() { edit releases --argjson n "$1" --arg p "$2" --arg t "$3" '[range($n) | {tag_name: "n\(.)-v9.0.0", target_commitish: $t, draft: false, published_at: $p, created_at: $p, assets: []}] + .'; }
+reset; released; newer 150 2026-02-01T00:00:00Z "$CHANGE_SHA"; follow --pr 8
+line "a release behind 150 newer ones is found" "RESULT=SHIPPED"
+export STUB_ENDLESS=1; follow --pr 8
+line "releases that never reach the merge are UNREADABLE, not FAILED" "RESULT=UNREADABLE"
+has "and say so" "^REASON=window_exceeded: releases"
+reset; released; newer 100 2026-01-01T23:59:00Z "$CHANGE_SHA"; follow --pr 8
+line "also behind a page from just before the merge (the list is sorted by day)" "RESULT=SHIPPED"
+reset; released; newer 101 2026-02-01T00:00:00Z "$CHANGE_SHA"; edit releases 'map(select(.tag_name != "v1.2.0"))'; follow --pr 8
+has "a list read past the merge still proves there is none" "^REASON=green_without_release"
+reset; released; edit releases '.[0].target_commitish="main"'; put commit-v1.2.0 <<<"{\"sha\":\"$STUB_REL_SHA\"}"; newer 40 2026-02-01T00:00:00Z main; follow --pr 8
+line "a branch-target release is found behind 40 newer ones" "RESULT=SHIPPED"
+reset; released; edit releases '.[0].target_commitish="main"'; newer 40 2026-01-02T00:00:30Z main; follow --pr 8
+has "too many tags to look up is not a failed release" "^REASON=window_exceeded: tags"
 reset; released; run_json completed failure >"$STUB_STATE/runs-$STUB_REL_SHA.json"; follow --pr 8
 line "a red run whose artifacts are public still shipped" "RESULT=SHIPPED"
 line "with a warning" "STATUS=WARN"
@@ -392,6 +490,10 @@ http_ok https://registry.npmjs.org/@acme%2Ftool/1.2.0; follow --pr 8 --artifact 
 line "with several releases the component picks the version" "RESULT=SHIPPED"
 follow --pr 8 --artifact npm:third
 has "no match is an error" "^REASON=version_ambiguous"
+for spec in 'ghcr:acme/third@{tag}' 'ghcr:acme/third@{version}' 'ghcr:acme/{tag}@1.0.0'; do
+  follow --pr 8 --artifact "$spec"
+  has "a placeholder without a release is an error: $spec" "^REASON=version_ambiguous"
+done
 http_ok https://registry.npmjs.org/third/9.0.0; follow --pr 8 --artifact npm:third@9.0.0
 line "@VERSION settles it" "RESULT=SHIPPED"
 
@@ -405,6 +507,9 @@ for args in "" "--pr x" "--pr 7 --artifact cargo:x" "--pr 7 --artifact npm:a/b" 
   follow $args; rc "usage error: '$args'" 2
 done
 unlogged "a usage error calls nothing" .
+
+echo "=== paging ==="
+if grep -vE '^ *#' "$FOLLOW" | grep -q -- --paginate; then bad "no gh api --paginate: a session proxy rejects its Link header"; else ok "no gh api --paginate"; fi
 
 echo "=== external-pr-merge-guard ==="
 if [ -f "$GUARD" ]; then
