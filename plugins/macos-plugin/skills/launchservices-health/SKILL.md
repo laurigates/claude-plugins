@@ -4,8 +4,8 @@ description: Diagnose macOS LaunchServices DB bloat and launchservicesd CPU spik
 user-invocable: false
 allowed-tools: Bash(uname *), Bash(ps *), Bash(pgrep *), Bash(uptime *), Bash(awk *), Bash(grep *), Bash(wc *), Bash(ls *), Bash(stat *), Bash(mktemp *), Bash(rm *), Read, Write, Edit, Grep, Glob
 created: 2026-05-03
-modified: 2026-11-09
-reviewed: 2026-05-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # LaunchServices Health (macOS)
@@ -34,7 +34,7 @@ LaunchServices is the macOS subsystem that maps documents and URL schemes to app
 1. **DB bloat** — over months of uptime and app churn (Homebrew updates, Xcode reinstalls, Wine/CrossOver bottle creation, Electron app upgrades), the DB accumulates stale bundle records and duplicate claims. The bigger the DB, the slower `lsregister -dump` runs and the more memory `launchservicesd` holds.
 2. **Daemon wedge** — `launchservicesd` can spin at high CPU when a misbehaving process repeatedly registers/unregisters bundles. WindowServer makes synchronous XPC calls into `launchservicesd` for icon and document-handler lookups; a wedged daemon manifests as a frozen GUI.
 
-The diagnostic answer is always: **measure first, rebuild only if warranted**. Rebuild (`lsregister -kill -r ...`) takes minutes, makes every app's "open with" disappear briefly, and rebuilds the DB from scratch — only do it when the metrics justify it.
+The diagnostic answer is always: **measure first, rebuild only if warranted**. A rebuild takes minutes, makes every app's "open with" disappear briefly, and rebuilds the DB from scratch — only do it when the metrics justify it.
 
 ### Where the bits live
 
@@ -134,13 +134,19 @@ find /Library/Logs/DiagnosticReports -name 'launchservicesd*.cpu_resource.diag' 
 
 Rebuild **only** when the snapshot shows multiple red flags. The rebuild takes 1–10 minutes depending on app count.
 
+The command depends on the macOS version (`sw_vers -productVersion`). Apple [removed `-kill` from `lsregister` in macOS 26](https://eclecticlight.co/2026/08/04/fix-launchservices-problems-with-command-tools/); check with `lsregister -h`.
+
+**macOS 26 and later:** `lsregister -delete` deletes the database file, and the Mac must be restarted right after, when macOS recreates it as on first setup. This is the user's decision: ask before running it.
+
+**macOS 15 and earlier:**
+
 ```bash
 # Rebuild the LaunchServices database
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
   -kill -r -domain local -domain system -domain user
 ```
 
-What the flags do:
+What the macOS 15 flags do:
 
 | Flag | Effect |
 |------|--------|
@@ -156,6 +162,7 @@ Side effects:
 - Default-app preferences are preserved (stored separately)
 - The Dock badge and icon caches are NOT affected
 - A new `launchservicesd` process is spawned; PID changes
+- `-domain system` also resets the first-launch security prompts
 
 ### After rebuild
 
@@ -163,9 +170,12 @@ Re-run `ls-stats` to confirm RSS, DB size, and counts dropped.
 
 ## Common Patterns
 
-### Snapshot before/after a rebuild
+Each snippet sets `LSREG` itself, because variables do not carry over between separate Bash calls.
+
+### Snapshot before/after a rebuild (macOS 15 and earlier)
 
 ```bash
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 ls-stats > /tmp/ls-before.txt
 "$LSREG" -kill -r -domain local -domain system -domain user
 ls-stats > /tmp/ls-after.txt
@@ -197,6 +207,7 @@ Look for repeated `bundle id` or `path` strings — that's the offender.
 Wine/CrossOver bottle creation registers hundreds of `.exe`-as-bundle entries. Count them:
 
 ```bash
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREG" -dump 2>/dev/null | grep -c -i 'wineprefix\|bottle'
 ```
 
@@ -211,15 +222,15 @@ ls-stats:
     @~/.local/bin/ls-stats
 ```
 
-The `[macos]` attribute (just 1.34+) skips the recipe on non-Darwin. On older just versions, drop the attribute and let the script's `uname -s` check do the gating.
+The `[macos]` attribute (just 1.8+) enables the recipe on macOS only; `[doc]` needs just 1.27+.
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| One-line size | `$LSREG -dump 2>/dev/null \| wc -c \| awk '{printf "%.1f MB\n", $1/1048576}'` |
+| One-line size (set `LSREG` first) | `$LSREG -dump 2>/dev/null \| wc -c \| awk '{printf "%.1f MB\n", $1/1048576}'` |
 | RSS only | `ps -o rss= -p "$(pgrep -x launchservicesd)"` |
-| Bundle count | `$LSREG -dump 2>/dev/null \| grep -c '^bundle id:'` |
+| Bundle count (set `LSREG` first) | `$LSREG -dump 2>/dev/null \| grep -c '^bundle id:'` |
 | Recent CPU events | `find /Library/Logs/DiagnosticReports -name 'launchservicesd*.cpu_resource.diag' -mtime -7 \| wc -l` |
 | Daemon uptime vs system uptime | `ps -o etime= -p "$(pgrep -x launchservicesd)"; uptime` |
 
@@ -238,7 +249,8 @@ The `[macos]` attribute (just 1.34+) skips the recipe on non-Darwin. On older ju
 | Flag | Description |
 |------|-------------|
 | `-dump` | Print the entire DB to stdout |
-| `-kill -r -domain ...` | Rebuild |
+| `-kill -r -domain ...` | Rebuild (macOS 15 and earlier; `-kill` is gone in 26) |
+| `-delete` | Delete the database file; restart right after |
 | `-h` | List all flags (undocumented elsewhere) |
 | `-f <bundle>` | Force-register a single bundle |
 | `-u <bundle>` | Unregister a bundle |
@@ -258,7 +270,7 @@ The `[macos]` attribute (just 1.34+) skips the recipe on non-Darwin. On older ju
 |---------|-------|-----|
 | `lsregister: command not found` | Not on `$PATH` by design | Use the full `/System/.../Support/lsregister` path |
 | `lsregister -dump` exits non-zero with stderr | Permissions or DB corruption | Capture stderr separately; rebuild may resolve it |
-| `pgrep -x launchservicesd` returns nothing | Daemon crashed and not yet relaunched | Check Diagnostic Reports; force a relaunch with `lsregister -kill -r ...` |
+| `pgrep -x launchservicesd` returns nothing | Daemon crashed and not yet relaunched | Check Diagnostic Reports; restart the Mac if it does not come back |
 | Rebuild appears to hang | Indexing many app bundles is genuinely slow | Wait — typical 1–10 min depending on app count |
 | Sudden RSS jump after Homebrew upgrade | Many bundles re-registered at once | Expected; will settle within minutes |
 

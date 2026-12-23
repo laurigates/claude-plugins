@@ -15,8 +15,8 @@ if require_tool sfltool; then
   if [[ -n "$btm_out" ]]; then
     info "BTM items:"
     echo "$btm_out" | head -60
-    btm_count="$(echo "$btm_out" | grep -c "enabled" 2>/dev/null || echo 0)"
-    apple_count="$(echo "$btm_out" | grep "enabled" | grep -c "com\.apple\." 2>/dev/null || echo 0)"
+    btm_count="$(echo "$btm_out" | grep -c "enabled" 2>/dev/null || true)"
+    apple_count="$(echo "$btm_out" | grep "enabled" | grep -c "com\.apple\." 2>/dev/null || true)"
     third_party=$(( btm_count - apple_count ))
     info "Estimated third-party BTM items (enabled): $third_party"
     if (( third_party > BTM_THIRD_PARTY_WARN )); then

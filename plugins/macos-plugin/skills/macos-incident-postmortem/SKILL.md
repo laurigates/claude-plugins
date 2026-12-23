@@ -4,8 +4,8 @@ description: Reconstruct macOS freeze, panic, or reboot from DiagnosticReports a
 user-invocable: false
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/macos-incident-postmortem.sh *), Bash(uname *), Bash(last *), Bash(log *), Bash(pmset *), Bash(sysctl *), Bash(uptime *), Read, Grep, Glob, TodoWrite
 created: 2026-05-03
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # macOS Incident Postmortem
@@ -54,29 +54,31 @@ bash "${CLAUDE_SKILL_DIR}/scripts/macos-incident-postmortem.sh" --home-dir "$HOM
 ```
 
 Parse `STATUS=` and `ISSUES:` from the output. The script emits
-`CLASSIFICATION=` (REBOOT_PANIC / REBOOT_CLEAN / HANG_UI / HANG_CPU /
-HANG_JETSAM / HANG_OR_POWERCYCLE / UNKNOWN) with a `CLASSIFICATION_REASON=`,
+`CLASSIFICATION=` (REBOOT_PANIC / REBOOT_NO_PANIC / HANG_UI / HANG_CPU /
+HANG_JETSAM / HANG_UNEXPLAINED / UNKNOWN) with a `CLASSIFICATION_REASON=`,
 plus `PANIC_COUNT=` / `HANG_COUNT=` / `JETSAM_COUNT=` / `CPU_RESOURCE_COUNT=`
 etc., `LATEST_PANIC=` / `LATEST_HANG=` paths, and `CPU_OFFENDERS:` /
 `JETSAM_VICTIMS:` histograms.
 
 Pass the incident time T as an epoch to enable the classifier
 (`MACOS_PM_INCIDENT_EPOCH=<epoch> bash …`), or supply an alternate report
-source with `--reports-dir <path>`. With no incident time the classifier
+source with `--reports-dir <path>`. Only reports written
+within 24 hours of T count as evidence; change that with
+`MACOS_PM_WINDOW_HOURS`. With no incident time the classifier
 reports `UNKNOWN` rather than guessing — feed it T once you know it.
 
 The reboot/hang decision tree the script encodes:
 
 | Pattern | Interpretation |
 |---------|----------------|
-| Boot at/after T with a `.panic` report | True reboot from a kernel panic |
-| Boot at/after T, no panic | Clean restart (user-initiated or watchdog) |
+| Boot at/after T with a `.panic` or `panic-*.ips` report | True reboot from a kernel panic |
+| Boot at/after T, no panic | Restart, watchdog, forced power-off or power loss — ask the user which |
 | Boot before T with a `.hang`/`.spindump.txt` | GUI hang — machine did not reboot |
 | Boot before T with a `.cpu_resource.diag` | Daemon CPU storm |
 | Boot before T with a `JetsamEvent-*` | Memory-pressure kill |
-| Boot before T, none of the above | Power loss or hard power-cycle |
+| Boot before T, none of the above | Unexplained hang; the machine did not reset, so read the unified log around T |
 
-When a report filename or category is unfamiliar, or `last reboot` comes back empty because `wtmp` rotated past T, open [references/diagnostic-reports.md](references/diagnostic-reports.md) for the suffix → category → severity table and the unified-log boot/shutdown query.
+When a report filename or category is unfamiliar, or `last reboot` comes back empty because its records do not reach back to T, open [references/diagnostic-reports.md](references/diagnostic-reports.md) for the suffix → category → severity table and the unified-log boot/shutdown query.
 
 ## Timeline Reconstruction (judgment)
 
@@ -122,10 +124,7 @@ Hang reports are spindump-style: one column per thread of the hung process (typi
 ### Step 3: Correlate with shell activity
 
 ```bash
-# Most recent zsh history entries (assumes default zsh)
-fc -l -t '%Y-%m-%d %H:%M:%S' -100
-
-# Or directly:
+# `fc -l` shows nothing here: a non-interactive shell loads no history
 tail -50 ~/.zsh_history
 ```
 
@@ -190,13 +189,13 @@ Key paths, useful `log show` predicates, and time selectors for building the tim
 ```
 Did `last reboot` advance near time T?
 ├─ YES → Kernel-level event
-│   ├─ *.panic file present? → Panic; read backtrace
-│   └─ No panic file → Clean restart (user-initiated or watchdog)
+│   ├─ *.panic or panic-*.ips near T? → Panic; read backtrace
+│   └─ No panic file → Restart, watchdog, forced power-off or power loss
 └─ NO → Userspace event
     ├─ *.hang or *.spindump.txt near T? → UI thread hang
     ├─ *.cpu_resource.diag spike near T? → Daemon CPU storm
     ├─ JetsamEvent-* near T? → Memory-pressure kill
-    └─ None of the above → Power loss or hard power-cycle
+    └─ None of the above → Unexplained hang; read the unified log around T
 ```
 
 ## Error Handling

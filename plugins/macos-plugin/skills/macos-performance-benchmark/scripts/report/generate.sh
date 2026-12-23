@@ -28,16 +28,12 @@ if [[ ! -f "$TSV" ]]; then
 fi
 
 # ── Count results ─────────────────────────────────────────────────────────────
-total_pass=0; total_warn=0; total_fail=0
-declare -A sect_pass sect_warn sect_fail
-
-while IFS=$'\t' read -r status section message; do
-  case "$status" in
-    PASS) (( total_pass++ )) || true; sect_pass["$section"]=$(( ${sect_pass["$section"]:-0} + 1 )) ;;
-    WARN) (( total_warn++ )) || true; sect_warn["$section"]=$(( ${sect_warn["$section"]:-0} + 1 )) ;;
-    FAIL) (( total_fail++ )) || true; sect_fail["$section"]=$(( ${sect_fail["$section"]:-0} + 1 )) ;;
-  esac
-done < "$TSV"
+# awk, not associative arrays: macOS ships bash 3.2 as /bin/bash.
+count() {  # status [section]
+  awk -F'\t' -v st="$1" -v sec="${2:-}" \
+    '$1 == st && (sec == "" || $2 == sec) { n++ } END { print n + 0 }' "$TSV"
+}
+total_pass="$(count PASS)"; total_warn="$(count WARN)"; total_fail="$(count FAIL)"
 
 if (( total_fail > 0 )); then overall="FAIL"; overall_icon="🔴"
 elif (( total_warn > 0 )); then overall="WARN"; overall_icon="🟡"
@@ -64,7 +60,7 @@ printf "| Section | PASS | WARN | FAIL | Status |\n|---------|------|------|----
 all_sections="$(awk -F'\t' '{print $2}' "$TSV" | sort -u)"
 while IFS= read -r s; do
   [[ -z "$s" ]] && continue
-  p=${sect_pass["$s"]:-0}; w=${sect_warn["$s"]:-0}; f=${sect_fail["$s"]:-0}
+  p="$(count PASS "$s")"; w="$(count WARN "$s")"; f="$(count FAIL "$s")"
   if (( f > 0 )); then icon="🔴"; elif (( w > 0 )); then icon="🟡"; else icon="🟢"; fi
   printf "| %s | %d | %d | %d | %s |\n" "$s" "$p" "$w" "$f" "$icon"
 done <<< "$all_sections"

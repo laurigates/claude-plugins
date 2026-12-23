@@ -15,4 +15,4 @@ Symptom table for [SKILL.md](../SKILL.md).
 | `idf_tools.py uninstall` would remove tools another ESP-IDF checkout needs | It considers only the checkout it runs from | Collect the `recommended` versions from each checkout's `tools/tools.json` (`jq '.tools[] \| {name, v: [.versions[] \| select(.status=="recommended") \| .name]}'`) and delete only versions in none of them. `~/.espressif/dist` (downloads) is always safe; `python_env/idf<X.Y>_*` goes when no checkout is on that IDF version |
 | `data.img.raw` far larger than `docker system df` | OrbStack Linux machines share the image | `orb list`; see SKILL.md Step 2 |
 | Docker image still huge after prune | Reclaim ran inside VM; host image not yet shrunk | OrbStack auto-shrinks shortly; Docker Desktop needs manual reclaim |
-| `volume prune` wiped a database | Named volume pruned while no container ran | Restore from backup; only prune anonymous-hash volumes |
+| `volume prune` wiped a database | Named volume pruned while no container ran (`-a`, or Docker before 23) | Restore from backup; only prune anonymous-hash volumes |

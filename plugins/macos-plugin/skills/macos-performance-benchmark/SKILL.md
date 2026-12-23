@@ -5,8 +5,8 @@ args: "[mode]"
 argument-hint: mode — diagnose | bench | full | report (default full)
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Bash(uname *), Bash(sudo bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Read, Grep, Glob
 created: 2026-07-03
-modified: 2026-12-03
-reviewed: 2026-08-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 model: haiku
 effort: low
 ---
