@@ -4,9 +4,9 @@ modified: 2026-12-16
 reviewed: 2026-08-27
 name: prose-check
 description: "Self-evaluate outward-bound prose against the house rubric — the three tics, end-on-the-fact, TL;DR footer. Use when drafting a PR body, issue body, doc, rule, or commit body before it ships."
-args: "[path to the draft] [--kind doc|answer|ticket|email]"
+args: "[path to the draft] [--kind doc|answer|ticket|email|letter]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/install-prose-tools.sh *), Read, Edit, Grep, Glob
-argument-hint: <path to the draft> [--kind doc|answer|ticket|email]
+argument-hint: <path to the draft> [--kind doc|answer|ticket|email|letter]
 ---
 
 # /prose:check
@@ -45,6 +45,32 @@ to the rule that owns its criterion. A maintainer check in the marketplace's
 source repository, `check-prose-house-style.sh` (it does not ship with the
 plugin), pins the derived copy against drift.
 
+## The Rubric Is Register-Blind
+
+`communication.md` governs "everything written in Lauri's voice or on his
+behalf", and its fix is **end on the fact**. That is right for a PR body and
+wrong for a letter, where the same discipline reads as cold. The checker has no
+notion of a target register, so `STATUS=OK` does not mean "good" — it means
+"no flourish".
+
+For a letter the default config inverts the signal. Measured 2026-12-22 on three
+cold-contact drafts to DNA matches:
+
+| Draft | `--kind doc` | `--kind letter` |
+|---|---|---|
+| clinical version, which the reader found cold | `ISSUE_COUNT=0` | — |
+| warmed version, which the reader accepted | `ISSUE_COUNT=6` | `ISSUE_COUNT=0` |
+
+All six hits were the warmth itself: `write-good.So`, `TooWordy` on "it was" and
+"it is", `House.Filler` on "rather" in "I'd rather know than assume". Cutting
+them is how the draft gets back to the version that was rejected. `--kind letter`
+exists for that case; the three tics still fire under it (fixture:
+`fixtures/letter-tic-control.txt`).
+
+The general rule, which holds for every kind: **a clean run is not evidence the
+prose achieves its purpose.** It is evidence of the absence of one specific
+failure. Judge the draft against who will read it, then read the findings.
+
 ## Execution
 
 ```bash
@@ -56,6 +82,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh --kind doc path/to/draft.md
 | `--kind doc` | default; the three tics plus token and grammar layers |
 | `--kind answer` | adds the TL;DR (ELI5) footer check for a complex answer |
 | `--kind ticket` | same checks; ticket rules (`TicketHype`, `TicketPlaceholder`) carry their own weight |
+| `--kind letter` | prose written TO A PERSON — cold contact, a note to a stranger, condolence, apology. Keeps the three tics, `ThroatClearing` and the defect rules; drops the terseness rules (`House.Filler`, `House.Hedge`, `write-good.So`, `TooWordy`, `Weasel`, `proselint.Hedging`, `Very`, `Apologizing`). Explicit only |
 | `--kind email` | scores only the author's text in a plain-text mail draft: skips the leading header block (to the first blank line, folded lines included), the `On <date>, X wrote:` attribution, lines starting with `>`, and everything after a `-- ` signature line. Line numbers still match the draft. Explicit only, never auto-detected |
 | `--long-words N` | paragraph-final sentence word threshold (default 40) |
 | `--strict` | exit 1 when any candidate is found |

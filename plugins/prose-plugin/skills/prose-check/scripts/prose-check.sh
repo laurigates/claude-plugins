@@ -39,6 +39,7 @@ STYLES_DIR="$PLUGIN_ROOT/styles"
 KIND="doc"
 STRICT=0
 VALE_CONFIG=""
+VALE_FALLBACK=""
 LONG_WORDS=40
 declare -a FILES=()
 
@@ -46,12 +47,16 @@ usage() {
     cat <<'USAGE'
 Usage: prose-check.sh [OPTIONS] FILE...
 
-  --kind doc|answer|ticket|email
+  --kind doc|answer|ticket|email|letter
                              what the draft is (default: doc)
                              `answer` adds the TL;DR (ELI5) footer check
                              `email` scores only the author's own text: skips
                              the leading header block, the "On ... wrote:"
                              attribution, `>` lines, and the `-- ` signature
+                             `letter` scores prose written TO A PERSON: keeps
+                             the three tics and the defect rules, drops the
+                             terseness rules (Filler, Hedge, So, TooWordy),
+                             which in that register flag the warmth
   --config PATH              vale config (default: <plugin>/styles/.vale.ini)
   --long-words N             paragraph-final sentence word threshold (default: 40)
   --strict                   exit 1 when any candidate is found
@@ -229,16 +234,29 @@ else
     [ -n "$VALE_INSTALL" ] && echo "VALE_INSTALL=$VALE_INSTALL"
     echo "VALE_VERSION=$("$VALE_BIN" --version 2>/dev/null | head -1 | tr -d '\n')"
 
+    # `letter` selects a config that drops the terseness rules; every other kind
+    # shares the default one. Each has its own offline fallback, because falling
+    # a letter back to house-only.vale.ini would re-enable the two House rules
+    # letter.vale.ini exists to switch off.
     if [ -z "$VALE_CONFIG" ]; then
-        VALE_CONFIG="$STYLES_DIR/.vale.ini"
+        if [ "$KIND" = "letter" ]; then
+            VALE_CONFIG="$STYLES_DIR/letter.vale.ini"
+            VALE_FALLBACK="$STYLES_DIR/letter-house-only.vale.ini"
+        else
+            VALE_CONFIG="$STYLES_DIR/.vale.ini"
+            VALE_FALLBACK="$STYLES_DIR/house-only.vale.ini"
+        fi
         if [ ! -d "$STYLES_DIR/write-good" ] || [ ! -d "$STYLES_DIR/proselint" ]; then
             if ! "$VALE_BIN" --config "$VALE_CONFIG" sync >/dev/null 2>&1; then
-                VALE_CONFIG="$STYLES_DIR/house-only.vale.ini"
+                VALE_CONFIG="$VALE_FALLBACK"
             fi
         fi
     fi
     echo "VALE_CONFIG=$VALE_CONFIG"
-    echo "VALE_PACKAGES=$([ "$(basename "$VALE_CONFIG")" = ".vale.ini" ] && echo "house+write-good+proselint" || echo "house-only")"
+    case "$(basename "$VALE_CONFIG")" in
+        .vale.ini|letter.vale.ini) echo "VALE_PACKAGES=house+write-good+proselint" ;;
+        *) echo "VALE_PACKAGES=house-only" ;;
+    esac
 
     # --no-exit keeps an error-level alert from ending the run; severity is
     # carried by STATUS= and the issue rows, not by vale's exit code.
