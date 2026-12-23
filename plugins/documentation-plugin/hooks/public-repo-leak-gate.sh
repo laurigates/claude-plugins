@@ -18,7 +18,8 @@
 #      unknown (offline, no auth, non-GitHub remote) → scan, and say so: a leak
 #      gate fails closed on uncertainty, but states it rather than guessing.
 #   3. Collect the text that would be published: staged added lines (plus the
-#      unstaged diff for `commit -a`), the command text itself (commit message,
+#      unstaged diff for `commit -a`, and what an earlier `git add` in the same
+#      command will stage, #4072), the command text itself (commit message,
 #      --body), any --body-file / -F file, or the MCP tool's string inputs.
 #   4. Scan it with the public-export-sanitization skill's own scanner and
 #      portfolio patterns. Clean → silent. Findings → permissionDecision "ask"
@@ -63,6 +64,26 @@ CONTENT="$WORK/outbound.txt"
 DEST_REPO=""   # owner/repo when known up front (gh -R, URL, MCP params)
 REPO_DIR=""    # checkout whose origin names the destination
 ACTION=""
+
+# The paths each `git add` in a command names, one per line, quotes removed
+# without running anything. `.` (the whole tree) when an add names no path
+# (`-u`), or names one this hook cannot read: a variable, a substitution or an
+# unbalanced quote. Reading too much only adds text to scan.
+chained_add_paths() {
+    local seg words w found
+    while IFS= read -r seg; do
+        [ -n "$seg" ] || continue
+        seg=$(sed -E 's/^.*[[:space:]]add([[:space:]]|$)//' <<<"$seg")
+        case "$seg" in *'$'*|*'`'*) echo .; continue ;; esac
+        words=$(xargs -n1 printf '%s\n' <<<"$seg" 2>/dev/null) || { echo .; continue; }
+        found=0
+        while IFS= read -r w; do
+            case "$w" in ''|-*) continue ;; esac
+            found=1; printf '%s\n' "$w"
+        done <<<"$words"
+        [ "$found" = 1 ] || echo .
+    done < <(grep -oE '(^|[;&|([:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add([[:space:]][^;&|]*|$)' <<<"$1")
+}
 
 # Resolve a possibly-relative path against a base directory.
 abspath() {
@@ -198,10 +219,21 @@ if [ "$TOOL_NAME" = "Bash" ]; then
         ACTION="git commit"
         git -C "$target_dir" rev-parse --git-dir >/dev/null 2>&1 || exit 0
         REPO_DIR="$target_dir"
+        add_paths=()
+        while IFS= read -r p; do [ -n "$p" ] && add_paths+=("$p"); done < <(chained_add_paths "$COMMAND")
         {
             git -C "$REPO_DIR" diff --cached -U0 --no-color 2>/dev/null
             if grep -qE 'commit([[:space:]]+[^;&|]*)?[[:space:]](-a|--all|-[a-zA-Z]*a[a-zA-Z]*)([[:space:]]|$)' <<<"$COMMAND"; then
                 git -C "$REPO_DIR" diff -U0 --no-color 2>/dev/null
+            fi
+            # `git add f && git commit`: nothing is staged yet when this hook
+            # runs, so read what the add will stage from the working tree.
+            if [ "${#add_paths[@]}" -gt 0 ]; then
+                git -C "$REPO_DIR" diff -U0 --no-color -- "${add_paths[@]}" 2>/dev/null
+                git -C "$REPO_DIR" ls-files -z --others --exclude-standard -- "${add_paths[@]}" 2>/dev/null |
+                    while IFS= read -r -d '' p; do
+                        [ -f "$REPO_DIR/$p" ] && grep -I '' "$REPO_DIR/$p" 2>/dev/null | sed 's/^/+/'
+                    done
             fi
         } | grep -E '^\+' | grep -vE '^\+\+\+ ' | sed 's/^+//' >>"$CONTENT"
     elif gh_sub=$(grep -oE '(^|[;&|([:space:]])gh[[:space:]]+(pr|issue)[[:space:]]+(create|comment|edit|review)' <<<"$COMMAND" | head -1) && [ -n "$gh_sub" ]; then

@@ -149,117 +149,48 @@ else
     pass "bash-safety.sh: all $walker_count substr walker awks run under LC_ALL=C"
 fi
 
-# ── chained index-modifying git commands (moved from test-bash-antipatterns.sh) ─
+# ── git command chains run (issue #4072) ──────────────────────────────────────
+# Chaining two index writers with `&&` used to be blocked as an index.lock race
+# and stopped 44% of sessions. `&&` starts the second command after the first
+# has exited and released the lock: 0 failures in 1,000 commits
+# (experiments/git-chain-index-lock). Broad staging inside a chain still blocks.
 echo ""
-echo "heredoc and quoted bodies documenting a git chain are data:"
+echo "chained git index writers are allowed, broad staging in a chain is not (#4072):"
 
+for chain in \
+    "git add file.txt && git commit -m msg" \
+    "git add a.ts && git status --short && git commit -q -F -" \
+    "git add a.ts && git add b.ts && git commit -m 'fix: thing'" \
+    "git add a.ts && git rm b.ts" \
+    "git rm a.ts && git add b.ts" \
+    "git reset HEAD~1 && git add a.ts" \
+    "git add .github/x.yml && git commit -m msg" \
+    "git add -- a.ts b.ts c.ts"; do
+    assert_exit "'$chain' is allowed" 0 "$chain"
+done
+
+for chain in \
+    "git add . && git commit -m 'fix: thing'" \
+    "cd repo && git add -A && git commit -m msg" \
+    "git status; git add --all" \
+    "cd repo && git -C sub add . && git commit -m msg"; do
+    assert_exit "GUARD: '$chain' still blocks (broad staging)" 2 "$chain"
+done
+
+# A chain written in a heredoc body or a quoted argument is data (#1587).
 heredoc_body_cmd=$(cat <<'OUTER'
 gh pr create --title "fix: something" --body "$(cat <<'EOF'
-## Workflow
-
-Run git add && git commit to stage and commit.
-
-Then git push origin HEAD to publish.
+Run cd repo && git add -A && git commit to stage and commit.
 EOF
 )"
 OUTER
 )
-
 assert_exit_complex \
-    "gh pr create with heredoc body mentioning 'git add && git commit' is allowed" 0 \
+    "gh pr create with a heredoc body naming 'git add -A' in a chain is allowed" 0 \
     "$heredoc_body_cmd"
-
 assert_exit_complex \
-    "plain git add && git commit (outside heredoc) is still blocked" 2 \
-    "git add file.txt && git commit -m msg"
-
-# ── quoted-string body false-positive regression (issue #1587) ────────────────
-# Regression: a git chain documented inside a plain quoted argument (no heredoc)
-# — e.g. a gh issue/PR body that *mentions* `git add && git commit` as prose —
-# falsely fired the index.lock detector. The detector now scans the
-# quoted-string-stripped view, so literal data in --body/--title passes while a
-# real chained command still blocks.
-assert_exit_complex \
-    "gh issue body mentioning 'git add && git commit' (quoted, no heredoc) is allowed" 0 \
-    'gh issue create -R o/r --title "bug" --body "the hook blocked git add . && git commit -m x"'
-
-assert_exit_complex \
-    "git chain with single-quoted commit message is still blocked" 2 \
-    "git add . && git commit -m 'fix: thing'"
-
-# ── git-chain scope narrowing (2026-W33 friction analysis) ────────────────────
-# The detector's comment always said index.lock races need an index-modifying
-# command on BOTH sides, but the regex's second element was `git\s+\S+` — ANY
-# git subcommand. 88.6% of its firings (39/44 events) were the benign
-# stage-then-verify idiom `git add <paths> && git status --short`, which cannot
-# race: git status takes no lock git add has not already released. The condition
-# now requires (add|commit|rm|mv|reset) on both sides of the &&.
-echo ""
-echo "git-chain fires only when BOTH chained commands modify the index:"
-
-assert_exit \
-    "git add && git status --short (stage-then-verify) is allowed" 0 \
-    "git add src/a.ts && git status --short"
-
-assert_exit \
-    "git fetch && git switch && git add (one index writer) is allowed" 0 \
-    "git fetch -q && git switch -c f origin/main && git add R.md"
-
-assert_exit \
-    "GUARD: git add && git status && git commit (two index writers) still blocks" 2 \
-    "git add a.ts && git status --short && git commit -q -F -"
-
-assert_exit \
-    "GUARD: git reset && git add (two index writers, neither is commit) still blocks" 2 \
-    "git reset HEAD~1 && git add a.ts"
-
-# ── git-chain: add-only chains pass, the message prescribes one add (#3042) ──
-# `git add A && git add B` was 214 events in W41 and still over 50% of git-chain
-# blocks in W48/W49 after the message (#3089) prescribed one `git add --`. `&&`
-# runs the adds one after another, so each releases index.lock before the next
-# starts: Lauri decided (2026-12-03, R1) to let a chain made only of `git add`
-# through. A chain that mixes an add with another index writer still blocks,
-# and its message keeps prescribing `git status --short` -> ONE `git add --`.
-echo ""
-echo "git-chain: add-only chains allowed, mixed chains block (#3042):"
-
-assert_exit \
-    "git add a && git add b (add-only chain) is allowed (#3042 R1)" 0 \
-    "git add a.ts && git add b.ts"
-
-assert_exit \
-    "git add a && git add b && git add c (add-only chain) is allowed (#3042 R1)" 0 \
-    "git add a.ts && git add b.ts && git add c.ts"
-
-assert_exit \
-    "git add a && git status --short && git add b (add-only writers) is allowed (#3042 R1)" 0 \
-    "git add a.ts && git status --short && git add b.ts"
-
-assert_exit \
-    "GUARD: git add a && git add b && git commit still blocks (#3042)" 2 \
-    "git add a.ts && git add b.ts && git commit -m msg"
-
-assert_exit \
-    "GUARD: git add a && git rm b still blocks (#3042)" 2 \
-    "git add a.ts && git rm b.ts"
-
-assert_exit \
-    "GUARD: git rm a && git add b still blocks (#3042)" 2 \
-    "git rm a.ts && git add b.ts"
-
-CHAIN_JSON=$(jq -nc --arg cmd "git add a.ts && git add b.ts && git commit -m msg" '{tool_name:"Bash",tool_input:{command:$cmd}}')
-chain_msg=$(printf '%s' "$CHAIN_JSON" | bash "$HOOK" 2>&1) || true
-for needle in 'git add -- ' 'git status --short'; do
-    if grep -qF -- "$needle" <<<"$chain_msg"; then
-        printf "  PASS: block message contains '%s'\n" "$needle"; PASS=$((PASS + 1))
-    else
-        printf "  FAIL: block message lacks '%s'\n" "$needle"; FAIL=$((FAIL + 1))
-    fi
-done
-
-assert_exit \
-    "single 'git add -- a b c' (the prescribed form) is allowed" 0 \
-    "git add -- a.ts b.ts c.ts"
+    "gh issue body naming 'git add .' in a chain (quoted, no heredoc) is allowed" 0 \
+    'gh issue create -R o/r --title "bug" --body "the hook blocked cd x && git add . && git commit -m x"'
 
 # ── git push -u colon-refspec footgun, no-colon form allowed (issue #1600) ────
 # Regression: the push -u detector blocked the legitimate no-colon form
@@ -821,7 +752,7 @@ assert_exit \
     "git add -A"
 
 assert_exit \
-    "GUARD INTEGRITY (K): git add && git commit still blocked (#2349)" 2 \
+    "(K): git add && git commit is allowed since #4072 (#2349)" 0 \
     "git add src/f.ts && git commit -m 'fix: x'"
 
 assert_exit \
@@ -847,12 +778,6 @@ assert_stderr_contains \
     "broad staging block prescribes explicit paths (#2727)" \
     "stage specific files by name" \
     "git add -A"
-
-# hook-message-pin: one Bash tool call per step
-assert_stderr_contains \
-    "chained index-modifying git block prescribes separate calls (#2727)" \
-    "one Bash tool call per step" \
-    "git add src/a.ts && git commit -m msg"
 
 # hook-message-pin: use 'git reset --soft HEAD~1' (keeps changes staged)
 assert_stderr_contains \

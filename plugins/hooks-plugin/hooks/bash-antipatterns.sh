@@ -17,7 +17,7 @@
 #      depend on a binary that may be missing.
 #
 # The SAFETY blocks (curl|bash, chmod 777, git add -A, reset --hard, push -u
-# footgun, block-device writes, fork bombs, git index-lock chains) live in
+# footgun, block-device writes, fork bombs) live in
 # bash-safety.sh (issue #2788). Their remedies name no Claude Code tool, so the
 # pi safety-hook bridge can export that script on its own; this one stays
 # Claude-Code-only because its remedies name Read, Edit and Write.
@@ -210,8 +210,7 @@ COMMAND_SHELL_ONLY=$(strip_trailing_comments "$COMMAND_NO_HEREDOC")
 # heredoc stripping above). The source-file-grep exemption keys off *content
 # tokens* that must survive as real operands, not literal text inside a quoted
 # argument — e.g. a `grep -n 'app-id|fail-fast' file.yml` whose file operand must
-# be seen past the quoted pattern's own `|` (issue #1914). (The git index-lock
-# chain detector, which used this view for #1587, moved to bash-safety.sh.)
+# be seen past the quoted pattern's own `|` (issue #1914).
 # shellcheck disable=SC2001  # bash pattern substitution can't do `[^']*` char class
 COMMAND_NO_STRINGS=$(echo "$COMMAND_SHELL_ONLY" | sed "s/'[^']*'//g; s/\"[^\"]*\"//g")
 
@@ -253,7 +252,7 @@ ASTGREP=""
 if [ "${CLAUDE_HOOKS_BASH_ANTIPATTERNS_NO_ASTGREP:-}" != "1" ]; then
     if command -v ast-grep >/dev/null 2>&1; then
         ASTGREP="ast-grep"
-    elif command -v sg >/dev/null 2>&1 && sg --version 2>/dev/null | grep -qi '^ast-grep'; then
+    elif command -v sg >/dev/null 2>&1 && grep -qi '^ast-grep' <<<"$(sg --version 2>/dev/null)"; then
         ASTGREP="sg"
     fi
 fi

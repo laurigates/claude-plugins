@@ -106,7 +106,7 @@ CLAUDE_TO_PI_TOOL = {
 #   session-plugin's spinup/end nudges — tracked in #2661.
 PI_SAFETY_ALLOWLIST = {
     "hooks-plugin/branch-protection.sh": "blocks commits and pushes on the default branch",
-    "hooks-plugin/bash-safety.sh": "blocks broad git staging, index-lock git chains, reset --hard, network-to-shell pipes and other destructive shell commands",
+    "hooks-plugin/bash-safety.sh": "blocks broad git staging, reset --hard, network-to-shell pipes and other destructive shell commands",
     "hooks-plugin/secret-protection.sh": "blocks reads/writes of credential files and env dumps",
     "hooks-plugin/repo-deletion-safety.sh": "blocks rm -rf of a repo with unpushed work",
     "hooks-plugin/external-pr-merge-guard.sh": "blocks merging a PR authored outside the owner/bots",

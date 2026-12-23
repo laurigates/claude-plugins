@@ -194,8 +194,8 @@ gh repo create <owner>/comfyui-touch-resize --public --source . --remote origin 
 > cd <repo> && git add -A && git commit -m "feat: scaffold <name> (gesture pack)" && gh repo create <owner>/<name> --public --source . --remote origin --push
 > ```
 >
-> (`git add -A` and `&&`-chaining are fine in the *user's* shell — those hooks
-> are agent-side.) Do **not** work around it by seeding a feature branch — that
+> (`git add -A` is fine in the *user's* shell — the hook that blocks it is
+> agent-side.) Do **not** work around it by seeding a feature branch — that
 > reintroduces the missing-`main`/rename juggling this phase exists to avoid.
 > Don't fight the hook with quoting tricks either.
 

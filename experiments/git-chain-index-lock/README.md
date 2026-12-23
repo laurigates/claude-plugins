@@ -7,7 +7,7 @@ Not a plugin: not in the marketplace, not versioned by release-please.
 
 ## Why
 
-`bash-safety.sh` blocks a sequential `git add … && git commit` (exit 2) and asks
+`bash-safety.sh` blocked a sequential `git add … && git commit` (exit 2) and asked
 for two separate calls. The weekly friction report of 2026-12-14 found the block
 in 44% of sessions (#4072). A block is for safety, a nudge for style
 (`.claude/rules/hook-block-vs-nudge.md`), so the question is whether the chain
@@ -30,6 +30,8 @@ No arm had any other failure.
 1. The chain does not collide with itself.
 2. With a second index writer, separate calls failed about as often as chained
    ones, so splitting the chain did not protect against that writer.
+
+The block was removed on this evidence (decided 2026-12-23, #4072).
 
 Limits: one git version, one platform, one run. The second process loops without
 a pause, so the failure rates of the last three arms are far above what an
