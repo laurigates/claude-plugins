@@ -64,7 +64,7 @@ arithmetic repairs them:
 ### Step 3: Light content pass
 
 1. `git log --oneline <README-last-touched-sha>..HEAD -- '*/.claude-plugin/plugin.json'`
-   — if any **new** `*-plugin` directory landed, it must be added to
+   — if any **new** `plugins/*-plugin` directory landed, it must be added to
    PLUGIN-MAP, marketplace.json (which `just catalog` reads), and release config (see
    `/marketplace-authoring` § Plugin Lifecycle). Surface this rather than guessing a category.
 2. Update the rounded total in README's intro line (`NNN+ skills`) to the next
@@ -131,7 +131,7 @@ sh /tmp/d2-install.sh
 ```
 
 Not `curl … | sh`: the piped form is blocked by this repo's own
-`hooks-plugin/hooks/bash-antipatterns.sh` safety rule, so a skill that
+`plugins/hooks-plugin/hooks/bash-antipatterns.sh` safety rule, so a skill that
 prescribed it would dead-end the agent it was guiding.
 
 ### Step 5: Verify and commit

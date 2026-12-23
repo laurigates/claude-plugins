@@ -81,7 +81,7 @@ describe("5. schema checks", () => {
     for (const task of taskSet.tasks) {
       for (const id of [...task.expected_skills, ...task.acceptable_skills]) {
         const [plugin, skill] = id.split(":", 2) as [string, string];
-        const p = join(REPO_ROOT, plugin, "skills", skill, "SKILL.md");
+        const p = join(REPO_ROOT, "plugins", plugin, "skills", skill, "SKILL.md");
         if (!existsSync(p)) missing.push(`${task.id}: ${id}`);
       }
     }
@@ -106,13 +106,13 @@ describe("5. schema checks", () => {
 
   test("derived OC baseline equals a live count of the export glob (dist-independent)", () => {
     // Independent recount of the exact glob export-opencode.sh iterates
-    // (`*-plugin/skills/*/SKILL.md`), so the assertion holds in CI where the
+    // (`plugins/*-plugin/skills/*/SKILL.md`), so the assertion holds in CI where the
     // gitignored dist/ never exists.
     const derived = deriveOcBaseline(REPO_ROOT).ids.size;
     let live = 0;
-    for (const top of readdirSync(REPO_ROOT, { withFileTypes: true })) {
+    for (const top of readdirSync(join(REPO_ROOT, "plugins"), { withFileTypes: true })) {
       if (!top.isDirectory() || !top.name.endsWith("-plugin")) continue;
-      const skillsDir = join(REPO_ROOT, top.name, "skills");
+      const skillsDir = join(REPO_ROOT, "plugins", top.name, "skills");
       if (!existsSync(skillsDir)) continue;
       for (const sub of readdirSync(skillsDir, { withFileTypes: true })) {
         if (sub.isDirectory() && existsSync(join(skillsDir, sub.name, "SKILL.md"))) live++;
@@ -217,7 +217,7 @@ describe("4. leakage lint (deterministic)", () => {
       const promptTrigrams = trigrams(tokenize(task.prompt));
       for (const id of [...task.expected_skills, ...task.acceptable_skills]) {
         const [plugin, skill] = id.split(":", 2) as [string, string];
-        const skillPath = join(REPO_ROOT, plugin, "skills", skill, "SKILL.md");
+        const skillPath = join(REPO_ROOT, "plugins", plugin, "skills", skill, "SKILL.md");
         if (!existsSync(skillPath)) continue; // covered by the schema check
         const fm = parseFrontmatter(readFileSync(skillPath, "utf8")) ?? {};
         const doc = `${fm.name ?? skill} ${fm.description ?? ""}`;

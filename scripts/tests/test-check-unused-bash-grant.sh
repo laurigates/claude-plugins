@@ -104,48 +104,48 @@ assert "B4 unknown arg prints usage on stderr"   "$(grep -q 'Usage:' <<<"$b_err"
 c="$sandbox/c"
 # C1 unlabeled fence carrying a real command -> NOT flagged (30 real skills
 #    carry their only commands this way)
-make_skill "$c" "x-plugin/skills/unlabeled-fence" "Bash, Read" '```
+make_skill "$c" "plugins/x-plugin/skills/unlabeled-fence" "Bash, Read" '```
 git status --porcelain
 ```'
 # C2 .venv/-prefixed interpreter in an unlabeled fence -> NOT flagged
-make_skill "$c" "x-plugin/skills/venv-path" "Bash, Read" '```
+make_skill "$c" "plugins/x-plugin/skills/venv-path" "Bash, Read" '```
 .venv/bin/python scripts/layout_workflow.py in.json
 ```'
 # C3 PLACEHOLDER-prefixed interpreter -> NOT flagged. This is a real false
 #    positive the first implementation produced against
-#    comfyui-plugin/skills/comfy-subgraphs-app-mode.
-make_skill "$c" "x-plugin/skills/placeholder-path" "Bash, Read" '```sh
+#    plugins/comfyui-plugin/skills/comfy-subgraphs-app-mode.
+make_skill "$c" "plugins/x-plugin/skills/placeholder-path" "Bash, Read" '```sh
 <venv>/bin/python -c "import x; print(x.__version__)"
 ```'
 # C4 a fence of ONLY /slash:commands and comments -> FLAGGED (the real
-#    testing-plugin/skills/test-tier-selection shape)
-make_skill "$c" "x-plugin/skills/slash-only" "Bash, Read" '```bash
+#    plugins/testing-plugin/skills/test-tier-selection shape)
+make_skill "$c" "plugins/x-plugin/skills/slash-only" "Bash, Read" '```bash
 # Tier 1
 /test:quick
 /test:full --coverage
 ```'
 # C5 an ASCII DIAGRAM in an unlabeled fence -> FLAGGED (4 real comfyui skills)
-make_skill "$c" "x-plugin/skills/diagram-only" "Bash, Read" '```
+make_skill "$c" "plugins/x-plugin/skills/diagram-only" "Bash, Read" '```
 Router ──► Shadow
    │
    ▼
 ```'
 # C6 a skill with a sibling scripts/ dir -> NOT flagged even with no fences
-make_skill "$c" "x-plugin/skills/has-scripts" "Bash, Read" 'Prose only, no fences.'
-mkdir -p "$c/x-plugin/skills/has-scripts/scripts"
-printf '#!/usr/bin/env bash\necho hi\n' > "$c/x-plugin/skills/has-scripts/scripts/run.sh"
+make_skill "$c" "plugins/x-plugin/skills/has-scripts" "Bash, Read" 'Prose only, no fences.'
+mkdir -p "$c/plugins/x-plugin/skills/has-scripts/scripts"
+printf '#!/usr/bin/env bash\necho hi\n' > "$c/plugins/x-plugin/skills/has-scripts/scripts/run.sh"
 # C7 a !`…` Context command -> NOT flagged
-make_skill "$c" "x-plugin/skills/context-cmd" "Bash, Read" '## Context
+make_skill "$c" "plugins/x-plugin/skills/context-cmd" "Bash, Read" '## Context
 
 - Status: !`git status --porcelain`'
 # C8 shell only in a BUNDLED SIDECAR -> NOT flagged (progressive disclosure;
 #    measuring SKILL.md alone makes agent-patterns:mcp-code-execution look inert)
-make_skill "$c" "x-plugin/skills/sidecar-only" "Bash, Read" 'See REFERENCE.md.'
-printf '# Reference\n\n```bash\nuv run scaffold.py --init\n```\n' > "$c/x-plugin/skills/sidecar-only/REFERENCE.md"
+make_skill "$c" "plugins/x-plugin/skills/sidecar-only" "Bash, Read" 'See REFERENCE.md.'
+printf '# Reference\n\n```bash\nuv run scaffold.py --init\n```\n' > "$c/plugins/x-plugin/skills/sidecar-only/REFERENCE.md"
 # C9 NO Bash grant at all + no shell -> never a finding (only grantees matter)
-make_skill "$c" "x-plugin/skills/no-grant" "Read, Grep" 'Prose only.'
+make_skill "$c" "plugins/x-plugin/skills/no-grant" "Read, Grep" 'Prose only.'
 # C10 a scoped Bash(...) grant is not a BARE grant -> out of scope
-make_skill "$c" "x-plugin/skills/scoped-grant" "Bash(git status *), Read" 'Prose only.'
+make_skill "$c" "plugins/x-plugin/skills/scoped-grant" "Bash(git status *), Read" 'Prose only.'
 
 run_check "$c"
 echo "=== C: detection matrix (ISSUE_COUNT=$(field ISSUE_COUNT)) ==="
@@ -194,7 +194,7 @@ assert "D2 findings exit 1 under --strict"             "$([ "$RC" -eq 1 ] && ech
 # E. Allowlist seam
 ##########
 echo "=== E: allowlist ==="
-OUT="$(CHECK_UNUSED_BASH_GRANT_ALLOWLIST="x-plugin/skills/diagram-only" bash "$CHECK" --project-dir "$c" 2>/dev/null)"; RC=$?
+OUT="$(CHECK_UNUSED_BASH_GRANT_ALLOWLIST="plugins/x-plugin/skills/diagram-only" bash "$CHECK" --project-dir "$c" 2>/dev/null)"; RC=$?
 assert "E1 an allowlisted skill drops out of the findings" \
   "$([ "$(field ISSUE_COUNT)" -eq 1 ] 2>/dev/null && echo true || echo false)"
 assert "E2 the exemption is counted, not silent" \
@@ -216,10 +216,10 @@ assert "E3 a NON-allowlisted sibling is still reported" \
 echo "=== F: prune ==="
 run_check "$c"
 base_scanned="$(field SKILLS_SCANNED)"; base_issues="$(field ISSUE_COUNT)"
-mkdir -p "$c/x-plugin/.claude/worktrees/agent-dead/skills/diagram-only"
-cp "$c/x-plugin/skills/diagram-only/SKILL.md" "$c/x-plugin/.claude/worktrees/agent-dead/skills/diagram-only/SKILL.md"
-mkdir -p "$c/x-plugin/dist/opencode/skills/diagram-only"
-cp "$c/x-plugin/skills/diagram-only/SKILL.md" "$c/x-plugin/dist/opencode/skills/diagram-only/SKILL.md"
+mkdir -p "$c/plugins/x-plugin/.claude/worktrees/agent-dead/skills/diagram-only"
+cp "$c/plugins/x-plugin/skills/diagram-only/SKILL.md" "$c/plugins/x-plugin/.claude/worktrees/agent-dead/skills/diagram-only/SKILL.md"
+mkdir -p "$c/plugins/x-plugin/dist/opencode/skills/diagram-only"
+cp "$c/plugins/x-plugin/skills/diagram-only/SKILL.md" "$c/plugins/x-plugin/dist/opencode/skills/diagram-only/SKILL.md"
 run_check "$c"
 assert "F1 a .claude/worktrees/ + dist/ copy does not change SKILLS_SCANNED" \
   "$([ "$(field SKILLS_SCANNED)" = "$base_scanned" ] && echo true || echo false)"

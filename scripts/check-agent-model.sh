@@ -86,7 +86,7 @@ if [ -z "$proj_dir" ]; then
 fi
 
 # Collect agent files. Explicit args win (pre-commit passes changed files);
-# otherwise discover every `*-plugin/agents/*.md` under proj_dir (excluding
+# otherwise discover every `plugins/*-plugin/agents/*.md` under proj_dir (excluding
 # .claude-plugin). The second-stage find prunes `.claude/worktrees/*` — agent
 # worktree copies are full repo checkouts created by concurrently-running
 # isolated agents, so descending into them would re-scan and mis-report sibling
@@ -111,7 +111,7 @@ else
 
   while IFS= read -r -d '' plugin_dir; do
     plugin_dirs+=("$plugin_dir")
-  done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0)
+  done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0)
 
   if [ ${#plugin_dirs[@]} -gt 0 ]; then
     while IFS= read -r -d '' agent_file; do

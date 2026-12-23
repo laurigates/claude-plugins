@@ -34,7 +34,7 @@
 #   5. Any of the above in a BUNDLED SIDECAR (`REFERENCE.md`, `references/**`,
 #      or any other `.md` in the skill dir). Measuring SKILL.md in isolation makes
 #      every progressive-disclosure skill look inert —
-#      `agent-patterns-plugin/skills/mcp-code-execution` reads as unused from
+#      `plugins/agent-patterns-plugin/skills/mcp-code-execution` reads as unused from
 #      SKILL.md alone while its REFERENCE.md carries the scaffolding steps.
 #
 # Markdown structure comes from `scripts/lib/extract-md-elements.py` (tree-sitter),
@@ -128,7 +128,7 @@ else
 
   while IFS= read -r -d '' d; do
     plugin_dirs+=("$d")
-  done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 2>/dev/null)
+  done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 2>/dev/null)
 
   if [ ${#plugin_dirs[@]} -gt 0 ]; then
     while IFS= read -r -d '' f; do

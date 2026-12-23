@@ -26,14 +26,14 @@ on:
       # pr-fix against workflow-implement-verify's repair-round template. A PR
       # editing only a template must run those suites.
       - '**/skills/**/workflows/**'
-      - '*-plugin/scripts/**'
-      - '*-plugin/schemas/**'
-      - '*-plugin/hooks/**'
-      # Generator templates live OUTSIDE skills/ (foundryvtt-plugin/templates/
+      - 'plugins/*-plugin/scripts/**'
+      - 'plugins/*-plugin/schemas/**'
+      - 'plugins/*-plugin/hooks/**'
+      # Generator templates live OUTSIDE skills/ (plugins/foundryvtt-plugin/templates/
       # foundryvtt-module/), so a PR editing only the template — precisely what
       # the parity gate exists to catch — matched no trigger (#2221). Kept
       # generic: other plugins will grow template directories too.
-      - '*-plugin/templates/**'
+      - 'plugins/*-plugin/templates/**'
       # `scripts/**`, not the former per-file list: the runner now discovers
       # repo-root `scripts/tests/test-*.sh` too (#2333), so a PR changing only
       # `scripts/check-foo.sh` + its self-test must fire this workflow or the
@@ -57,12 +57,12 @@ on:
       # test-grade-deterministic.sh reads the grader agent prompt and the skills'
       # evals.json files, which no other entry here matches. Without these, a PR
       # editing only eval-grader.md ran the suite in pre-commit but not in CI (#2890).
-      - 'evaluate-plugin/agents/**'
+      - 'plugins/evaluate-plugin/agents/**'
       # test-evaluate-workflow-registration.sh reads the manifest's `workflows`
       # field, which no other entry here matches (#3684).
-      - 'evaluate-plugin/.claude-plugin/plugin.json'
+      - 'plugins/evaluate-plugin/.claude-plugin/plugin.json'
       - '**/evals.json'
-      - '*-plugin/hooks.json'
+      - 'plugins/*-plugin/hooks.json'
       - 'justfile'
       # scripts/tests/test-auto-resolve-workflow-gate.sh extracts and runs the
       # merge step of this workflow.
@@ -88,78 +88,78 @@ on:
       # install-fallback sentences in these three docs (#2994 follow-up). Without
       # these entries a PR that only reverts one of them never runs the pin, and
       # the failure surfaces on the next unrelated PR that touches a scripts/** path.
-      - 'comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
-      - 'comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
-      - 'comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
+      - 'plugins/comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
+      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
+      - 'plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
       # Cases 1-6 extract REGISTRY_HEALTH_YML from scaffold.py, so a change to that
       # file alone must run them too.
-      - 'comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
+      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
       # The no-force stacked-merge suite reads the recipe in references/ and the field rule
       # in .claude/rules/. Neither matches an entry above, so a PR editing only the recipe
       # would skip the suite (#2826).
-      - 'git-plugin/skills/git-merge-hazards/**'
+      - 'plugins/git-plugin/skills/git-merge-hazards/**'
       - '.claude/rules/gh-json-fields.md'
       # test-tripwire's test-can-fail-section.sh pins the SKILL.md body (#3094),
       # which no entry above matches.
-      - 'testing-plugin/skills/test-tripwire/SKILL.md'
-      # health-plugin/scripts/tests/test-{settings-configuration,health-agentic-audit,
+      - 'plugins/testing-plugin/skills/test-tripwire/SKILL.md'
+      # plugins/health-plugin/scripts/tests/test-{settings-configuration,health-agentic-audit,
       # health-audit,health-check,registry}-skill(s).sh pin the skills' markdown
       # (SKILL.md, REFERENCE.md, references/), the plugin README and docs/flow.md,
       # which no entry above matches. test-health-check-skill.sh also scans every
       # plugin's markdown for hidden /health: commands; that cross-plugin half runs
       # in pre-commit (test-health-command-references) rather than firing this
       # whole workflow on every markdown edit.
-      - 'health-plugin/skills/**/*.md'
-      - 'health-plugin/README.md'
-      - 'health-plugin/docs/**'
+      - 'plugins/health-plugin/skills/**/*.md'
+      - 'plugins/health-plugin/README.md'
+      - 'plugins/health-plugin/docs/**'
       # Plugin-level suites under <plugin>/scripts/tests/ pin SKILL.md content
       # (size caps, required phrases), and moving text into REFERENCE.md or
       # references/ moves the same pins. #3804 changed only a SKILL.md, skipped
       # this workflow and left main red (#3833). Pinned by
       # scripts/tests/test-skill-scripts-skill-doc-triggers.sh.
-      - '*-plugin/skills/**/SKILL.md'
-      - '*-plugin/skills/**/REFERENCE.md'
-      - '*-plugin/skills/**/references/**'
+      - 'plugins/*-plugin/skills/**/SKILL.md'
+      - 'plugins/*-plugin/skills/**/REFERENCE.md'
+      - 'plugins/*-plugin/skills/**/references/**'
   push:
     branches: [main]
     paths:
       - '**/skills/**/scripts/**'
       - '**/skills/**/workflows/**'
-      - '*-plugin/scripts/**'
-      - '*-plugin/schemas/**'
-      - '*-plugin/hooks/**'
-      - '*-plugin/templates/**'
+      - 'plugins/*-plugin/scripts/**'
+      - 'plugins/*-plugin/schemas/**'
+      - 'plugins/*-plugin/hooks/**'
+      - 'plugins/*-plugin/templates/**'
       - 'scripts/**'
       - '.github/ISSUE_TEMPLATE/**'
       - 'experiments/**'
       - '.github/workflows/golden-set-evaluation.yml'
-      - 'evaluate-plugin/agents/**'
+      - 'plugins/evaluate-plugin/agents/**'
       # test-evaluate-workflow-registration.sh reads the manifest's `workflows`
       # field, which no other entry here matches (#3684).
-      - 'evaluate-plugin/.claude-plugin/plugin.json'
+      - 'plugins/evaluate-plugin/.claude-plugin/plugin.json'
       - '**/evals.json'
       - '.github/workflows/workflow-model-audit.yml'
       - '.github/workflows/auto-resolve-conflicts.yml'
       - '.github/workflows/obsidian-cli-changelog.yml'
       - '.claude/workflows/**'
       # Mirrors the pull_request list above (see the #2994 note there).
-      - 'comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
-      - 'comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
-      - 'comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
+      - 'plugins/comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
+      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
+      - 'plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
       # Mirrors the pull_request list above (cases 1-6 read scaffold.py).
-      - 'comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
-      - 'git-plugin/skills/git-merge-hazards/**'
+      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
+      - 'plugins/git-plugin/skills/git-merge-hazards/**'
       - '.claude/rules/gh-json-fields.md'
-      - 'testing-plugin/skills/test-tripwire/SKILL.md'
-      - 'health-plugin/skills/**/*.md'
-      - 'health-plugin/README.md'
-      - 'health-plugin/docs/**'
+      - 'plugins/testing-plugin/skills/test-tripwire/SKILL.md'
+      - 'plugins/health-plugin/skills/**/*.md'
+      - 'plugins/health-plugin/README.md'
+      - 'plugins/health-plugin/docs/**'
       - '.github/workflows/github-workflow-auto-fix.yml'
       - '.github/workflows/plugin-pr-checks.yml'
       # Mirrors the pull_request list above (#3833).
-      - '*-plugin/skills/**/SKILL.md'
-      - '*-plugin/skills/**/REFERENCE.md'
-      - '*-plugin/skills/**/references/**'
+      - 'plugins/*-plugin/skills/**/SKILL.md'
+      - 'plugins/*-plugin/skills/**/REFERENCE.md'
+      - 'plugins/*-plugin/skills/**/references/**'
   # Pull requests run only the tests their diff can affect
   # (scripts/select-skill-tests.py). These two runs are the full-suite safety
   # net for anything that textual dependency scan misses.
@@ -212,7 +212,7 @@ jobs:
       - name: Install ripgrep, original-awk and zsh
         run: sudo apt-get install -y -qq ripgrep original-awk zsh
 
-      # blueprint-plugin/scripts/check-manifest-schema.py is a self-contained
+      # plugins/blueprint-plugin/scripts/check-manifest-schema.py is a self-contained
       # `uv run` PEP723 script (jsonschema). Absent uv, its regression suite
       # SKIPs; installed, the manifest-schema gate actually runs in CI (#2136).
       - name: Set up uv
@@ -250,8 +250,8 @@ jobs:
           rm -rf "$tmp_dir"
 
       # taskwarrior powers two EXECUTABLE semantic gates that had never run here:
-      # taskwarrior-plugin/skills/task-add/.../test-uuid-capture.sh and
-      # taskwarrior-plugin/scripts/tests/test-task-id-stability.sh. The first one
+      # plugins/taskwarrior-plugin/skills/task-add/.../test-uuid-capture.sh and
+      # plugins/taskwarrior-plugin/scripts/tests/test-task-id-stability.sh. The first one
       # exists specifically because a SYNTACTIC guard — a grep for the literal
       # `task +LATEST _get uuid` — let a non-working command ship (#1417/#1819):
       # `_get` is a DOM accessor that returns empty when handed a tag filter. The

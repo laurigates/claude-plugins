@@ -21,7 +21,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-REAL_LIB="$REPO_ROOT/hooks-plugin/hooks/lib/drift-protocol.sh"
+REAL_LIB="$REPO_ROOT/plugins/hooks-plugin/hooks/lib/drift-protocol.sh"
 MIN_PROBES=8
 
 PASS=0
@@ -39,7 +39,7 @@ mkdir -p "$EMPTY_HOME"
 PROBES=()
 while IFS= read -r f; do
     PROBES+=("$f")
-done < <(cd "$REPO_ROOT" && grep -l '^drift_init ' -- *-plugin/hooks/*.sh 2>/dev/null | sort)
+done < <(cd "$REPO_ROOT" && grep -l '^drift_init ' -- plugins/*-plugin/hooks/*.sh 2>/dev/null | sort)
 
 echo "--- denominator ---"
 if [ "${#PROBES[@]}" -ge "$MIN_PROBES" ]; then
@@ -88,7 +88,7 @@ run_probe() {
 }
 
 for probe in "${PROBES[@]}"; do
-    plugin="${probe%%/*}"
+    plugin="$(basename "$(dirname "$(dirname "$probe")")")"
     name="$(basename "$probe")"
 
     echo "--- $probe ---"
@@ -135,11 +135,11 @@ for probe in "${PROBES[@]}"; do
 
     # (c) flat checkout layout still wins first.
     flat="$TMP_ROOT/flat-$plugin-$name"
-    mkdir -p "$flat/$plugin/hooks"
-    cp "$REPO_ROOT/$probe" "$flat/$plugin/hooks/$name"
-    plant_sentinel_lib "$flat/hooks-plugin/hooks/lib" "flat"
+    mkdir -p "$flat/plugins/$plugin/hooks"
+    cp "$REPO_ROOT/$probe" "$flat/plugins/$plugin/hooks/$name"
+    plant_sentinel_lib "$flat/plugins/hooks-plugin/hooks/lib" "flat"
     sentinel="$TMP_ROOT/sentinel-flat-$plugin-$name"
-    run_probe "$flat/$plugin/hooks/$name" "$flat/$plugin" "$sentinel"
+    run_probe "$flat/plugins/$plugin/hooks/$name" "$flat/plugins/$plugin" "$sentinel"
     got="$(cat "$sentinel" 2>/dev/null || echo none)"
     if [ "$got" = "flat" ]; then
         pass "flat layout: sourced the sibling hooks-plugin"
@@ -154,7 +154,7 @@ echo "--- end to end: real drift-protocol.sh in the cache layout ---"
 e2e="$TMP_ROOT/e2e/mkt"
 mkdir -p "$e2e/blueprint-plugin/9.9.9/hooks" "$e2e/hooks-plugin/2.12.4/hooks/lib" \
          "$TMP_ROOT/e2e-project/docs/blueprint"
-cp "$REPO_ROOT/blueprint-plugin/hooks/blueprint-drift-probe.sh" "$e2e/blueprint-plugin/9.9.9/hooks/"
+cp "$REPO_ROOT/plugins/blueprint-plugin/hooks/blueprint-drift-probe.sh" "$e2e/blueprint-plugin/9.9.9/hooks/"
 cp "$REAL_LIB" "$e2e/hooks-plugin/2.12.4/hooks/lib/drift-protocol.sh"
 printf '{"format_version":"3.4.0"}\n' > "$TMP_ROOT/e2e-project/docs/blueprint/manifest.json"
 signals="$TMP_ROOT/e2e-signals"

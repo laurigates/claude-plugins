@@ -54,8 +54,8 @@ fixture="$(mktemp -d)"
 }
 trap 'rm -rf "$fixture"' EXIT
 
-own="$fixture/demo-plugin/skills/owner-skill"
-mkdir -p "$own/references" "$fixture/demo-plugin/skills/user-skill" \
+own="$fixture/plugins/demo-plugin/skills/owner-skill"
+mkdir -p "$own/references" "$fixture/plugins/demo-plugin/skills/user-skill" \
   "$fixture/.claude/rules" "$fixture/docs"
 cat >"$own/SKILL.md" <<'EOF'
 ---
@@ -85,9 +85,9 @@ EOF
 printf -- '# Recovery\n\n## Recovering from a bare flip\n\nEntry point: [`../SKILL.md`](../SKILL.md) § Usage.\n' \
   >"$own/references/recovery.md"
 printf -- '# Rule\n\n## Authoring rules\n\nBody.\n' >"$fixture/.claude/rules/demo-rule.md"
-printf -- '---\nname: user-skill\n---\n\n# User\n\nBody.\n' >"$fixture/demo-plugin/skills/user-skill/SKILL.md"
+printf -- '---\nname: user-skill\n---\n\n# User\n\nBody.\n' >"$fixture/plugins/demo-plugin/skills/user-skill/SKILL.md"
 
-user="demo-plugin/skills/user-skill"
+user="plugins/demo-plugin/skills/user-skill"
 
 # run_case <label> <expect: flag:<TYPE>|clean> <relative-path> <file-body>
 # Plants one file, runs the checker, asserts the verdict, then removes the file
@@ -205,7 +205,7 @@ run_case "detects a relative link to a missing file" flag:dead-relative-link \
 # skill's link to a references/ file that no longer exists, from either entry
 # point, is this checker's finding and no one else's.
 run_case "detects a SKILL.md link to a missing references/ file" flag:dead-relative-link \
-  "demo-plugin/skills/split-skill/SKILL.md" 'See [recipes](references/x.md#step-3) for the moved step.'
+  "plugins/demo-plugin/skills/split-skill/SKILL.md" 'See [recipes](references/x.md#step-3) for the moved step.'
 
 run_case "detects a REFERENCE.md index link to a missing references/ file" flag:dead-relative-link \
   "$user/REFERENCE.md" '| Path | File |
@@ -231,7 +231,7 @@ See [below](#nowhere).'
 
 # --- links: resolution ------------------------------------------------------
 run_case "a correct depth link with a valid anchor resolves" clean \
-  "$user/REFERENCE.md" 'See [rule](../../../.claude/rules/demo-rule.md#authoring-rules).'
+  "$user/REFERENCE.md" 'See [rule](../../../../.claude/rules/demo-rule.md#authoring-rules).'
 
 run_case "GitHub slug rules: em-dash double hyphen and duplicate -1 suffix" clean \
   "$user/REFERENCE.md" 'See [a](../owner-skill/SKILL.md#stale-tool-copies--a-tool-keeps-coming-back) and [b](../owner-skill/SKILL.md#usage-1).'
@@ -262,16 +262,16 @@ run_case "a link whose case differs from the file on disk is dead" flag:dead-rel
   "$user/REFERENCE.md" 'See [owner](../owner-skill/skill.md).'
 
 run_case "a plugin README link with the wrong filename case is dead" flag:dead-relative-link \
-  "demo-plugin/README.md" '| [owner-skill](skills/owner-skill/skill.md) | demo |'
+  "plugins/demo-plugin/README.md" '| [owner-skill](skills/owner-skill/skill.md) | demo |'
 
 run_case "a plugin README link to a missing file is dead" flag:dead-relative-link \
-  "demo-plugin/README.md" 'See [ADR](docs/adrs/0015-missing.md).'
+  "plugins/demo-plugin/README.md" 'See [ADR](docs/adrs/0015-missing.md).'
 
 run_case "a plugin README link with the exact case resolves" clean \
-  "demo-plugin/README.md" '| [owner-skill](skills/owner-skill/SKILL.md) | demo |'
+  "plugins/demo-plugin/README.md" '| [owner-skill](skills/owner-skill/SKILL.md) | demo |'
 
 run_case "plugin README § prose is not checked as a heading citation" clean \
-  "demo-plugin/README.md" 'Exempt via a literal path (W34 §Signal C).'
+  "plugins/demo-plugin/README.md" 'Exempt via a literal path (W34 §Signal C).'
 
 # --- links: docs/ and the root README (#3791) -------------------------------
 # docs/adrs/0010 linked two absolute `/Users/<maintainer>/...` paths that 404
@@ -306,15 +306,15 @@ mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
 root = Path(sys.argv[2]).resolve()
-for rel in ("demo-plugin/skills/owner-skill/skill.md",
-            "Demo-plugin/skills/owner-skill/SKILL.md",
-            "demo-plugin/skills/owner-skill/SKILL.md"):
+for rel in ("plugins/demo-plugin/skills/owner-skill/skill.md",
+            "plugins/Demo-plugin/skills/owner-skill/SKILL.md",
+            "plugins/demo-plugin/skills/owner-skill/SKILL.md"):
     print(f"{rel} -> {mod.case_mismatch(root, root / rel)}")
 PY
 )"
-if grep -qxF "demo-plugin/skills/owner-skill/skill.md -> demo-plugin/skills/owner-skill/SKILL.md" <<<"$case_out" \
-  && grep -qxF "Demo-plugin/skills/owner-skill/SKILL.md -> demo-plugin" <<<"$case_out" \
-  && grep -qxF "demo-plugin/skills/owner-skill/SKILL.md -> None" <<<"$case_out"; then
+if grep -qxF "plugins/demo-plugin/skills/owner-skill/skill.md -> plugins/demo-plugin/skills/owner-skill/SKILL.md" <<<"$case_out" \
+  && grep -qxF "plugins/Demo-plugin/skills/owner-skill/SKILL.md -> plugins/demo-plugin" <<<"$case_out" \
+  && grep -qxF "plugins/demo-plugin/skills/owner-skill/SKILL.md -> None" <<<"$case_out"; then
   ok "case_mismatch names the on-disk spelling of a wrong-case leaf or directory, None when exact"
 else
   bad "case_mismatch direct calls" "$case_out"
@@ -324,9 +324,9 @@ files_scanned() {
   python3 "$checker" --project-dir "$fixture" --only links 2>&1 | grep -m1 '^FILES_SCANNED=' | cut -d= -f2
 }
 before_count="$(files_scanned)"
-printf '%s\n' '# demo' >"$fixture/demo-plugin/README.md"
+printf '%s\n' '# demo' >"$fixture/plugins/demo-plugin/README.md"
 after_count="$(files_scanned)"
-rm -f "$fixture/demo-plugin/README.md"
+rm -f "$fixture/plugins/demo-plugin/README.md"
 if [ -n "$before_count" ] && [ "$after_count" = "$((before_count + 1))" ]; then
   ok "RELATIVE LINKS FILES_SCANNED counts plugin READMEs ($before_count -> $after_count)"
 else
@@ -344,7 +344,7 @@ run_case "detects a dead skill-relative references/ path" flag:dead-backtick-pat
   "$user/REFERENCE.md" 'The recipes live in `references/gone.md`.'
 
 run_case "detects a dead plugin-rooted path" flag:dead-backtick-path \
-  "$user/REFERENCE.md" 'Read `demo-plugin/skills/no-such-skill/SKILL.md` first.'
+  "$user/REFERENCE.md" 'Read `plugins/demo-plugin/skills/no-such-skill/SKILL.md` first.'
 
 run_case "detects a dead ../ hop to a sibling skill file" flag:dead-backtick-path \
   "$user/REFERENCE.md" 'See `../owner-skill/references/gone.md`.'
@@ -361,7 +361,7 @@ Per `.claude/rules/comfy-registry-publishing.md`, publish with care.'
 
 # --- backticked paths: resolution -------------------------------------------
 run_case "a live plugin-rooted path resolves" clean \
-  "$user/REFERENCE.md" 'Read `demo-plugin/skills/owner-skill/references/recovery.md`.'
+  "$user/REFERENCE.md" 'Read `plugins/demo-plugin/skills/owner-skill/references/recovery.md`.'
 
 run_case "a references/ path resolves inside a skill named earlier in the section" clean \
   "$user/REFERENCE.md" 'See `owner-skill` and its `references/recovery.md`.'

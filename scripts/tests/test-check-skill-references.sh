@@ -64,25 +64,25 @@ make_fixture() {
     exit 1
   }
   mkdir -p "$dir/scripts" \
-    "$dir/demo-plugin/skills/real-skill" \
-    "$dir/demo-plugin/agents" \
+    "$dir/plugins/demo-plugin/skills/real-skill" \
+    "$dir/plugins/demo-plugin/agents" \
     "$dir/.claude/rules" \
     "$dir/docs/adrs"
   cp "$linter" "$dir/scripts/check-skill-references.sh"
   chmod +x "$dir/scripts/check-skill-references.sh"
   printf -- '---\nname: real-skill\n---\n\nBody.\n' \
-    >"$dir/demo-plugin/skills/real-skill/SKILL.md"
+    >"$dir/plugins/demo-plugin/skills/real-skill/SKILL.md"
   printf -- '---\nname: real-agent\n---\n\nBody.\n' \
-    >"$dir/demo-plugin/agents/real-agent.md"
+    >"$dir/plugins/demo-plugin/agents/real-agent.md"
   # Slash-command fixtures. `demo-thing/` is the `<ns>-<name>` shape
   # (`/demo:thing`); `widget-make/` puts a SECOND namespace (`widget`) inside
   # demo-plugin, the shape check-docs-index.sh Check 7 resolves through
-  # directory-prefix ownership (`/code:lint` -> code-quality-plugin/skills/code-lint).
-  mkdir -p "$dir/demo-plugin/skills/demo-thing" "$dir/demo-plugin/skills/widget-make"
+  # directory-prefix ownership (`/code:lint` -> plugins/code-quality-plugin/skills/code-lint).
+  mkdir -p "$dir/plugins/demo-plugin/skills/demo-thing" "$dir/plugins/demo-plugin/skills/widget-make"
   printf -- '---\nname: demo-thing\n---\n\nBody.\n' \
-    >"$dir/demo-plugin/skills/demo-thing/SKILL.md"
+    >"$dir/plugins/demo-plugin/skills/demo-thing/SKILL.md"
   printf -- '---\nname: widget-make\n---\n\nBody.\n' \
-    >"$dir/demo-plugin/skills/widget-make/SKILL.md"
+    >"$dir/plugins/demo-plugin/skills/widget-make/SKILL.md"
   printf '%s' "$dir"
 }
 
@@ -129,7 +129,7 @@ fi
 
 # --- detection --------------------------------------------------------------
 run_case "detects a dead skill ID in a SKILL.md" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'See `demo-plugin:no-such-skill` for details.'
 
 run_case "detects a dead ID in an always-loaded rule (.claude/rules IS scanned)" flag \
@@ -137,16 +137,16 @@ run_case "detects a dead ID in an always-loaded rule (.claude/rules IS scanned)"
   'Invoke `demo-plugin:no-such-skill` before editing.'
 
 run_case "detects a dead ID in a REFERENCE.md" flag \
-  "demo-plugin/skills/real-skill/REFERENCE.md" \
+  "plugins/demo-plugin/skills/real-skill/REFERENCE.md" \
   'Related: `demo-plugin:no-such-skill`.'
 
 # --- resolution: real artifacts must not be flagged -------------------------
 run_case "a citation resolving to a real SKILL.md is clean" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'See `demo-plugin:real-skill` for details.'
 
 run_case "a citation resolving to a real agent is clean" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Dispatch `demo-plugin:real-agent` for this.'
 
 # --- narrowness: the 9 false positives from the first real run --------------
@@ -158,24 +158,24 @@ run_case "a citation resolving to a real agent is clean" clean \
 # boundary class is dropped or narrowed to `[^a-z0-9_-]`, which still admits
 # the uppercase `C`.
 run_case "prose 'Cross-plugin:<word>' does not yield a phantom ross-plugin ID" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Cross-plugin:real-skill coordination is out of scope here.'
 
 run_case "a bare '<plugin>:' prefix with no name is not a citation" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'The changelog carries `**testing-plugin:**` as a heading.'
 
 run_case "a shell line echoing '<plugin>: message' is not a citation" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'test "$(uname -s)" = "Darwin" || { echo "macos-plugin: not Darwin"; exit 1; }'
 
 # --- allowlist --------------------------------------------------------------
 run_case "the my-plugin: authoring placeholder is allowed" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Cite a skill as `my-plugin:code-reviewer` in your own plugin.'
 
 run_case "a glob family form (bun-*) is allowed" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'The `typescript-plugin:bun-*` skills cover this.'
 
 # --- coverage boundaries ----------------------------------------------------
@@ -184,7 +184,7 @@ run_case "docs/ is deliberately out of scope (ADRs cite pre-rename IDs)" clean \
   'The command was `demo-plugin:no-such-skill` at the time of this decision.'
 
 run_case "a blockquote callout may cite a dead ID as an example" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   '> Formerly `demo-plugin:no-such-skill`, now renamed.'
 
 # --- references/ coverage (the 2026-10 split) -------------------------------
@@ -192,20 +192,20 @@ run_case "a blockquote callout may cite a dead ID as an example" clean \
 # original walk, which read only SKILL.md / REFERENCE.md. A sidecar is read out
 # of context, so a dead pointer there costs the most.
 run_case "detects a dead skill ID in a references/*.md sidecar" flag \
-  "demo-plugin/skills/real-skill/references/usage.md" \
+  "plugins/demo-plugin/skills/real-skill/references/usage.md" \
   'Chain with `demo-plugin:no-such-skill` afterwards.'
 
 run_case "detects a dead slash command in a references/*.md sidecar" flag \
-  "demo-plugin/skills/real-skill/references/usage.md" \
+  "plugins/demo-plugin/skills/real-skill/references/usage.md" \
   '- `/demo:smartcommit` - Commit fixes with conventional messages'
 
 run_case "detects a dead slash command in a REFERENCE-<topic>.md sidecar" flag \
-  "demo-plugin/skills/real-skill/REFERENCE-shell.md" \
+  "plugins/demo-plugin/skills/real-skill/REFERENCE-shell.md" \
   'Then run `/demo:no-such-thing`.'
 
 # --- slash commands: detection --------------------------------------------
 run_case "detects a dead slash command in a SKILL.md" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'If all clean, ready for `/demo:smartcommit`.'
 
 run_case "detects a dead slash command in an always-loaded rule" flag \
@@ -213,89 +213,89 @@ run_case "detects a dead slash command in an always-loaded rule" flag \
   '| PRD workflow | `/demo:prd` |'
 
 run_case "slash resolution is EXACT: a prefix of a real directory is dead" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/demo:real` first.'
 
 run_case "an unknown namespace is dead even when the name exists elsewhere" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/nosuch:real-skill` first.'
 
 # --- slash commands: resolution -------------------------------------------
 run_case "the <ns>-<name> short form resolves (/demo:thing -> demo-thing/)" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/demo:thing` first.'
 
 run_case "the <name> short form resolves (/demo:real-skill -> real-skill/)" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/demo:real-skill` first.'
 
 run_case "a namespace owned by directory prefix resolves (/widget:make)" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/widget:make` first.'
 
 run_case "the full plugin-qualified form resolves (/demo-plugin:real-skill)" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/demo-plugin:real-skill` first.'
 
 # --- slash commands: narrowness (the classes seen on the real tree) --------
 run_case "a URL with a port is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   "url: 'http://localhost:3000', base: https://example.com:8443/x"
 
 # Pins the `/` in the boundary class: the `/user:token` after `//` is the only
 # shape above that a letter-or-digit boundary alone would admit.
 run_case "a URL carrying credentials is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'git clone https://user:token@example.com/repo.git'
 
 # Pins the `.` in the boundary class (observed: a bpftrace probe spec).
 run_case "a relative path with a colon is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   "sudo bpftrace -e 'uprobe:./myapp:main.handleReq { }'"
 
 run_case "a container image reference is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'FROM ghcr.io/astral-sh/uv:python3.12-alpine and oven/bun:debian'
 
 run_case "a ref path or refspec is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'show origin/main:openapi.yaml; push origin HEAD:refs/heads/x'
 
 run_case "a volume mount is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'docker run -v ./data:/data:ro -v $HOME/cfg:/etc/cfg image'
 
 # Pins the `}` in the boundary class (#2956): a PR fetch refspec written with a
 # braced variable, inside a fenced block. Fences are NOT skipped, so the class
 # is what keeps this clean; dropping `}` re-flags `/head:refs`.
 run_case "a refspec after a braced variable is not a slash command (fenced)" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   "$(printf '%s\n' '```bash' 'git fetch origin "pull/${n}/head:refs/remotes/pr/${n}"' '```')"
 
 # Pins the `>` in the boundary class (#2956): a placeholder segment in prose.
 run_case "a refspec after a <placeholder> segment is not a slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Fetch the PR head as `pull/<n>/head:refs/remotes/pr/<n>` first.'
 
 # The counter-case: fences stay scanned, so a dead command inside one is found.
 run_case "a dead slash command inside a fenced block is still detected" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   "$(printf '%s\n' '```text' '/demo:smartcommit' '```')"
 
 run_case "colon-free built-ins (/help, /clear, /loop, /goal) are never matched" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Use `/help`, `/clear`, `/loop 5m /demo:thing` or `/goal` as needed.'
 
 run_case "a placeholder namespace (/ns:cmd, /plugin-name:skill-name) is allowed" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'A rename (`/ns:cmd` to `/ns-cmd`); the shape is `/plugin-name:skill-name`.'
 
 run_case "a glob family form (/demo:derive-*) is allowed" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Created on demand by the `/demo:derive-*` skills.'
 
 run_case "a blockquote callout may name a dead slash command" clean \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   '> Formerly `/demo:smartcommit`, since merged into `/demo:thing`.'
 
 run_case "docs/ is out of scope for slash commands too" clean \
@@ -307,11 +307,11 @@ run_case "docs/ is out of scope for slash commands too" clean \
 # (it deletes that command's leftovers); any other file naming it is told to
 # run something that does not exist.
 run_case "a file-scoped exemption applies inside its file" clean \
-  "blueprint-plugin/skills/blueprint-upgrade/references/deprecated-commands.md" \
+  "plugins/blueprint-plugin/skills/blueprint-upgrade/references/deprecated-commands.md" \
   'Detection of output from the deprecated `/blueprint:generate-commands`.'
 
 run_case "a file-scoped exemption does not leak to other files" flag \
-  "demo-plugin/skills/other/SKILL.md" \
+  "plugins/demo-plugin/skills/other/SKILL.md" \
   'Run `/blueprint:generate-commands` for workflow automation.'
 
 # --- non-vacuity ------------------------------------------------------------
@@ -334,10 +334,10 @@ rm -rf "$empty"
 
 # --- cwd independence (the silent no-scan class of #2219/#2290) -------------
 printf 'See `demo-plugin:no-such-skill`.\n' \
-  >"$fixture/demo-plugin/skills/real-skill/REFERENCE.md"
+  >"$fixture/plugins/demo-plugin/skills/real-skill/REFERENCE.md"
 out="$(cd / && "$fixture/scripts/check-skill-references.sh" 2>&1)"
 status=$?
-rm -f "$fixture/demo-plugin/skills/real-skill/REFERENCE.md"
+rm -f "$fixture/plugins/demo-plugin/skills/real-skill/REFERENCE.md"
 if [ "$status" -ne 0 ]; then
   ok "scans correctly when invoked from an unrelated cwd"
 else

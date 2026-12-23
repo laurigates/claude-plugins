@@ -16,7 +16,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CHECK="${REPO_ROOT}/scripts/check-blueprint-level3-templates.sh"
-REAL_TDIR="${REPO_ROOT}/blueprint-plugin/templates"
+REAL_TDIR="${REPO_ROOT}/plugins/blueprint-plugin/templates"
 
 pass=0
 fail=0
@@ -38,9 +38,9 @@ trap 'rm -rf "$WORK"' EXIT
 # Build a fixture project-dir with copies of the real templates, then mutate.
 mk_fixture() { # mk_fixture <name>  -> echoes the fixture project dir
   local d="$WORK/$1"
-  mkdir -p "$d/blueprint-plugin/templates"
-  cp "$REAL_TDIR/blueprint-autorun.workflow.yml"     "$d/blueprint-plugin/templates/"
-  cp "$REAL_TDIR/blueprint-wo-execute.workflow.yml"  "$d/blueprint-plugin/templates/"
+  mkdir -p "$d/plugins/blueprint-plugin/templates"
+  cp "$REAL_TDIR/blueprint-autorun.workflow.yml"     "$d/plugins/blueprint-plugin/templates/"
+  cp "$REAL_TDIR/blueprint-wo-execute.workflow.yml"  "$d/plugins/blueprint-plugin/templates/"
   echo "$d"
 }
 
@@ -59,7 +59,7 @@ check "A: OK output satisfies the contract" "true" "$(valid "$out")"
 # B. strip --model opus from one autorun invocation
 d=$(mk_fixture B)
 sed -i.bak 's/--model opus --effort medium --max-turns 25/--effort medium --max-turns 25/' \
-  "$d/blueprint-plugin/templates/blueprint-autorun.workflow.yml" && rm -f "$d"/blueprint-plugin/templates/*.bak
+  "$d/plugins/blueprint-plugin/templates/blueprint-autorun.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
 check "B: missing --model opus exit 1" "1" "$(run "$d")"
 out=$(bash "$CHECK" --project-dir "$d" 2>&1)
 check "B: REASON= names the first finding" "true" "$(has "$out" "REASON=autorun: a claude_args line lacks '--model opus'")"
@@ -68,12 +68,12 @@ check "B: ERROR output satisfies the contract" "true" "$(valid "$out")"
 # C. strip the work-order-approved trigger
 d=$(mk_fixture C)
 sed -i.bak "s/work-order-approved/some-other-label/g" \
-  "$d/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml" && rm -f "$d"/blueprint-plugin/templates/*.bak
+  "$d/plugins/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
 check "C: missing work-order-approved exit 1" "1" "$(run "$d")"
 
 # D. inline the untrusted body a second time (script-injection regression)
 d=$(mk_fixture D)
-wo="$d/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml"
+wo="$d/plugins/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml"
 # Deliberate literal ${{ }} — a second inlined body reference (the injection regression).
 # shellcheck disable=SC2016
 printf '          echo "%s"\n' '${{ github.event.issue.body }}' >> "$wo"
@@ -82,13 +82,13 @@ check "D: second body reference exit 1 (injection)" "1" "$(run "$d")"
 # E. remove the state-packet field
 d=$(mk_fixture E)
 sed -i.bak "s/state-packet/status/g" \
-  "$d/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml" && rm -f "$d"/blueprint-plugin/templates/*.bak
+  "$d/plugins/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
 check "E: missing state-packet exit 1" "1" "$(run "$d")"
 
 # F. drop the top-level permissions block from autorun
 d=$(mk_fixture F)
 sed -i.bak "s/^permissions:/x_permissions:/" \
-  "$d/blueprint-plugin/templates/blueprint-autorun.workflow.yml" && rm -f "$d"/blueprint-plugin/templates/*.bak
+  "$d/plugins/blueprint-plugin/templates/blueprint-autorun.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
 check "F: missing permissions exit 1" "1" "$(run "$d")"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"

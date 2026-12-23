@@ -40,7 +40,7 @@ tmp="$(mktemp -d)" || { echo "FAIL: mktemp" >&2; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
 
 FENCE='```'
-skill() { mkdir -p "$1/x-plugin/skills/s"; printf '%s\n' "$2" >"$1/x-plugin/skills/s/SKILL.md"; }
+skill() { mkdir -p "$1/plugins/x-plugin/skills/s"; printf '%s\n' "$2" >"$1/plugins/x-plugin/skills/s/SKILL.md"; }
 
 echo "=== TEST A: real repo is clean ==="
 run "$repo_root"
@@ -56,7 +56,7 @@ Fixes #123"
 '"$FENCE"
 run "$d"
 assert "B1: -m commit with Fixes exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
-assert "B1: names file and line" "$(contains "$OUT" 'FILE=x-plugin/skills/s/SKILL.md LINE=4')"
+assert "B1: names file and line" "$(contains "$OUT" 'FILE=plugins/x-plugin/skills/s/SKILL.md LINE=4')"
 
 d="$tmp/b2"; skill "$d" "$FENCE"'bash
 git commit -m "$(cat <<'"'"'EOF'"'"'
@@ -77,8 +77,8 @@ Fixes org/shared-lib#42"
 run "$d"
 assert "B3: cross-repo Fixes exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 
-d="$tmp/b4"; mkdir -p "$d/x-plugin/hooks"
-cat >"$d/x-plugin/hooks/nudge.sh" <<'HOOK'
+d="$tmp/b4"; mkdir -p "$d/plugins/x-plugin/hooks"
+cat >"$d/plugins/x-plugin/hooks/nudge.sh" <<'HOOK'
 block "REMINDER: Use HEREDOC directly in git commit:
 
 git commit -m \"\$(cat <<'EOF'
@@ -90,7 +90,7 @@ EOF
 HOOK
 run "$d"
 assert "B4: hook nudge with Fixes exits 1: $OUT" "$([ "$RC" -eq 1 ] && echo true || echo false)"
-assert "B4: names the hook script" "$(contains "$OUT" 'FILE=x-plugin/hooks/nudge.sh')"
+assert "B4: names the hook script" "$(contains "$OUT" 'FILE=plugins/x-plugin/hooks/nudge.sh')"
 
 echo "=== TEST C: the fixed shape passes ==="
 d="$tmp/c"; skill "$d" "$FENCE"'bash
@@ -123,8 +123,8 @@ run "$d"
 assert "E: prose and PR-body fence pass: $OUT" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 
 echo "=== TEST F: hook test scripts are not scanned ==="
-d="$tmp/f"; mkdir -p "$d/x-plugin/hooks"; skill "$d" "clean"
-printf '%s\n' 'git commit -F - <<EOF' 'fix: x' '' 'Fixes #1' 'EOF' >"$d/x-plugin/hooks/test-nudge.sh"
+d="$tmp/f"; mkdir -p "$d/plugins/x-plugin/hooks"; skill "$d" "clean"
+printf '%s\n' 'git commit -F - <<EOF' 'fix: x' '' 'Fixes #1' 'EOF' >"$d/plugins/x-plugin/hooks/test-nudge.sh"
 run "$d"
 assert "F: test-*.sh ignored: $OUT" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 

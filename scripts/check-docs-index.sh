@@ -10,7 +10,7 @@
 #      another heading, or a prose mention, does not count — #2838 A-5),
 #      and every table entry exists on disk (bidirectional).
 #   2. PLUGIN MAPS  — the plugin set agrees across marketplace.json,
-#      release-please-config.json, .release-please-manifest.json, the *-plugin
+#      release-please-config.json, .release-please-manifest.json, the plugins/*-plugin
 #      directories on disk, and docs/PLUGIN-MAP.md.
 #   3. DOC COUNTS   — per-plugin skill/agent counts stated in README.md and
 #      docs/PLUGIN-MAP.md match the files on disk, plus the headline totals in
@@ -163,12 +163,12 @@ rules_table_count="$(printf '%s\n' "$rules_in_table" | grep -c . || true)"
 
 # --- Check 2: plugin maps agree -----------------------------------------------
 mkt_set="$(jq -r '.plugins[].name' "$marketplace" 2>/dev/null | sort)"
-rp_set="$(jq -r '.packages | keys[]' "$rp_config" 2>/dev/null | grep -v '^\.$' | sort)"
-manifest_set="$(jq -r 'keys[]' "$rp_manifest" 2>/dev/null | grep -v '^\.$' | sort)"
-# -mindepth 1: a checkout whose own basename matches *-plugin (a worktree named
-# x-plugin) must not count itself as a plugin dir (#3724).
-disk_set="$(find "$proj_dir" -mindepth 1 -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' 2>/dev/null \
-  | sed "s#$proj_dir/##" | sort)"
+rp_set="$(jq -r '.packages | keys[]' "$rp_config" 2>/dev/null | grep -v '^\.$' | sed 's#^plugins/##' | sort)"
+manifest_set="$(jq -r 'keys[]' "$rp_manifest" 2>/dev/null | grep -v '^\.$' | sed 's#^plugins/##' | sort)"
+# The plugin names in the sets above are bare; the directories sit in plugins/.
+plugins_dir="$proj_dir/plugins"
+disk_set="$(find "$plugins_dir" -mindepth 1 -maxdepth 1 -type d -name '*-plugin' 2>/dev/null \
+  | sed "s#$plugins_dir/##" | sort)"
 
 compare_sets() {
   # compare_sets <label-a> <set-a> <label-b> <set-b>
@@ -205,8 +205,8 @@ mkt_count="$(printf '%s\n' "$mkt_set" | grep -c . || true)"
 # skipped, not flagged.
 readme_md="$proj_dir/README.md"
 
-skill_count() { find "$proj_dir/$1/skills" -iname 'skill.md' 2>/dev/null | grep -c . || true; }
-agent_count() { find "$proj_dir/$1/agents" -name '*.md' -type f 2>/dev/null | grep -c . || true; }
+skill_count() { find "$plugins_dir/$1/skills" -iname 'skill.md' 2>/dev/null | grep -c . || true; }
+agent_count() { find "$plugins_dir/$1/agents" -name '*.md' -type f 2>/dev/null | grep -c . || true; }
 
 # stated_rows <file> <plugin-name> -> emits "<lineno> <skills> <agents|-1>" per
 # matching first-cell row (agents=-1 when the cell states no agent count).
@@ -300,7 +300,7 @@ if [ -f "$diagram_d2" ]; then
     [ -n "$dn_name" ] || continue
     diagram_nodes=$((diagram_nodes + 1))
     dn_dir="${dn_name}-plugin"
-    if [ ! -d "$proj_dir/$dn_dir" ]; then
+    if [ ! -d "$plugins_dir/$dn_dir" ]; then
       add_issue ERROR diagram_node_dangling "plugin-relationships.d2 has a '$dn_name' node but $dn_dir does not exist on disk"
       continue
     fi
@@ -426,7 +426,7 @@ readme_row_plugins=0
 declare -A ns_owner=()
 while IFS= read -r p; do
   [ -n "$p" ] || continue
-  [ -d "$proj_dir/$p/skills" ] || continue
+  [ -d "$plugins_dir/$p/skills" ] || continue
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     ns="${d%%-*}"
@@ -434,13 +434,13 @@ while IFS= read -r p; do
       *" $p "*) ;;
       *) ns_owner[$ns]="${ns_owner[$ns]:-} $p" ;;
     esac
-  done < <(find "$proj_dir/$p/skills" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sed 's#.*/##')
+  done < <(find "$plugins_dir/$p/skills" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sed 's#.*/##')
 done <<< "$disk_set"
 
 while IFS= read -r p; do
   [ -n "$p" ] || continue
-  p_readme="$proj_dir/$p/README.md"
-  if [ ! -f "$p_readme" ] || [ ! -d "$proj_dir/$p/skills" ]; then continue; fi
+  p_readme="$plugins_dir/$p/README.md"
+  if [ ! -f "$p_readme" ] || [ ! -d "$plugins_dir/$p/skills" ]; then continue; fi
 
   rows="$(grep -oE '^\| *`?/[a-z0-9-]+:[a-z0-9-]+`? *\|' "$p_readme" 2>/dev/null \
     | sed -E 's#^\| *`?/([a-z0-9-]+):([a-z0-9-]+)`? *\|$#\1|\2#' | sort -u)"
@@ -453,7 +453,7 @@ while IFS= read -r p; do
     # Candidate plugins for this row's namespace, own plugin first, deduped.
     cand_plugins=""
     for cp in "$p" "${row_ns}-plugin" ${ns_owner[$row_ns]:-}; do
-      [ -d "$proj_dir/$cp/skills" ] || continue
+      [ -d "$plugins_dir/$cp/skills" ] || continue
       case " $cand_plugins " in *" $cp "*) continue ;; esac
       cand_plugins="$cand_plugins $cp"
     done
@@ -461,7 +461,7 @@ while IFS= read -r p; do
     resolved=false
     for cp in $cand_plugins; do
       for cand in "${row_ns}-${row_name}" "$row_name"; do
-        if [ -d "$proj_dir/$cp/skills/$cand" ]; then
+        if [ -d "$plugins_dir/$cp/skills/$cand" ]; then
           resolved=true
           break 2
         fi
@@ -480,12 +480,12 @@ done <<< "$disk_set"
 readme_table_rows=0
 while IFS= read -r p; do
   [ -n "$p" ] || continue
-  p_readme="$proj_dir/$p/README.md"
-  if [ ! -f "$p_readme" ] || [ ! -d "$proj_dir/$p/skills" ]; then continue; fi
+  p_readme="$plugins_dir/$p/README.md"
+  if [ ! -f "$p_readme" ] || [ ! -d "$plugins_dir/$p/skills" ]; then continue; fi
   while IFS= read -r t_name; do
     [ -n "$t_name" ] || continue
     readme_table_rows=$((readme_table_rows + 1))
-    if [ ! -d "$proj_dir/$p/skills/$t_name" ]; then
+    if [ ! -d "$plugins_dir/$p/skills/$t_name" ]; then
       add_issue ERROR readme_table_row_dangling \
         "$p/README.md skill table lists $t_name but $p/skills/$t_name/ does not exist"
     fi
@@ -564,9 +564,9 @@ readme_mentions() {
 
 while IFS= read -r p; do
   [ -n "$p" ] || continue
-  p_readme="$proj_dir/$p/README.md"
-  if [ ! -f "$p_readme" ] || [ ! -d "$proj_dir/$p/skills" ]; then continue; fi
-  for rs_dir in "$proj_dir/$p/skills"/*/; do
+  p_readme="$plugins_dir/$p/README.md"
+  if [ ! -f "$p_readme" ] || [ ! -d "$plugins_dir/$p/skills" ]; then continue; fi
+  for rs_dir in "$plugins_dir/$p/skills"/*/; do
     [ -f "${rs_dir}SKILL.md" ] || continue
     rs_name="$(basename "$rs_dir")"
     readme_skills_checked=$((readme_skills_checked + 1))
@@ -576,7 +576,7 @@ while IFS= read -r p; do
       continue
     fi
     add_issue WARN readme_skill_missing \
-      "$p/skills/$rs_name/ is named nowhere in $p/README.md; add it to the README's skill list"
+      "plugins/$p/skills/$rs_name/ is named nowhere in plugins/$p/README.md; add it to the README's skill list"
   done
 done <<< "$disk_set"
 
@@ -584,8 +584,8 @@ done <<< "$disk_set"
 for bl_entry in "${!readme_baseline_set[@]}"; do
   bl_plugin="${bl_entry%%/*}"
   bl_skill="${bl_entry#*/}"
-  if [ ! -f "$proj_dir/$bl_plugin/skills/$bl_skill/SKILL.md" ] \
-    || readme_mentions "$proj_dir/$bl_plugin/README.md" "$bl_plugin" "$bl_skill" 2>/dev/null; then
+  if [ ! -f "$plugins_dir/$bl_plugin/skills/$bl_skill/SKILL.md" ] \
+    || readme_mentions "$plugins_dir/$bl_plugin/README.md" "$bl_plugin" "$bl_skill" 2>/dev/null; then
     add_issue WARN readme_baseline_stale \
       "$bl_entry is in scripts/docs-index-readme-baseline.txt but is now named in its README or no longer exists; delete the entry"
   fi

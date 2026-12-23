@@ -26,5 +26,5 @@ If the term is plugin-specific (e.g. blueprint's `ADR`, `PRD`, `PRP`), keep it i
 - `.claude/rules/agent-development.md` — formal definitions of subagent, worktree isolation, team
 - `agent-patterns-plugin:adversarial-review` — defines adversarial review and red-teaming
 - `agent-patterns-plugin:parallel-agent-dispatch` — the fan-out / gather orchestration pattern
-- `blueprint-plugin/README.md` — ADR / PRD / PRP vocabulary specific to that workflow
+- `plugins/blueprint-plugin/README.md` — ADR / PRD / PRP vocabulary specific to that workflow
 - `docs/PRINCIPLES.md` §7 — why every entry is a positive definition

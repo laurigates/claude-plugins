@@ -28,8 +28,8 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 audit="$repo_root/scripts/config-drift-audit.sh"
-real_analyzer="$repo_root/health-plugin/scripts/config-drift.py"
-real_delta="$repo_root/health-plugin/scripts/probe-delta.py"
+real_analyzer="$repo_root/plugins/health-plugin/scripts/config-drift.py"
+real_delta="$repo_root/plugins/health-plugin/scripts/probe-delta.py"
 
 pass_count=0
 fail_count=0

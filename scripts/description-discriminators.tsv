@@ -12,18 +12,18 @@
 # surface. Each of git-commit / git-push / git-pr leads with its scope limit,
 # the convention references say they make nothing, and no sibling carries
 # another's trigger phrase.
-git-plugin/skills/git-commit/SKILL.md	require	^Local commits only	git-commit leads with its scope limit
-git-plugin/skills/git-push/SKILL.md	require	^Existing commits only	git-push leads with its scope limit
-git-plugin/skills/git-pr/SKILL.md	require	^From an already-pushed branch	git-pr leads with its scope limit
-git-plugin/skills/git-cli-agentic/SKILL.md	require	^Machine-readable git output	lead with the artifact, not "Git commands", which matched every git request
-git-plugin/skills/git-cli-agentic/SKILL.md	require	not to make a commit	routed "stage it and make a commit" away from git-commit (#2244, 2026-10-06)
-git-plugin/skills/git-commit-workflow/SKILL.md	require	makes no commit	convention reference; making the commit is git-commit
-git-plugin/skills/git-commit-workflow/SKILL.md	forbid	linked issues	issue linkage is github-issue-autodetect's trigger
-git-plugin/skills/git-commit-trailers/SKILL.md	require	^Commit trailer lines	lead with the artifact the skill owns
-git-plugin/skills/github-pr-title/SKILL.md	require	^PR title only	title, not PR creation
-git-plugin/skills/github-pr-title/SKILL.md	forbid	creating PRs	PR creation is git-pr's trigger
-git-plugin/skills/git-branch-naming/SKILL.md	forbid	creating branches	shared with git-branch-pr-workflow (check-description-collisions.py)
-git-plugin/skills/github-issue-autodetect/SKILL.md	forbid	use when committing	committing is git-commit's trigger
+plugins/git-plugin/skills/git-commit/SKILL.md	require	^Local commits only	git-commit leads with its scope limit
+plugins/git-plugin/skills/git-push/SKILL.md	require	^Existing commits only	git-push leads with its scope limit
+plugins/git-plugin/skills/git-pr/SKILL.md	require	^From an already-pushed branch	git-pr leads with its scope limit
+plugins/git-plugin/skills/git-cli-agentic/SKILL.md	require	^Machine-readable git output	lead with the artifact, not "Git commands", which matched every git request
+plugins/git-plugin/skills/git-cli-agentic/SKILL.md	require	not to make a commit	routed "stage it and make a commit" away from git-commit (#2244, 2026-10-06)
+plugins/git-plugin/skills/git-commit-workflow/SKILL.md	require	makes no commit	convention reference; making the commit is git-commit
+plugins/git-plugin/skills/git-commit-workflow/SKILL.md	forbid	linked issues	issue linkage is github-issue-autodetect's trigger
+plugins/git-plugin/skills/git-commit-trailers/SKILL.md	require	^Commit trailer lines	lead with the artifact the skill owns
+plugins/git-plugin/skills/github-pr-title/SKILL.md	require	^PR title only	title, not PR creation
+plugins/git-plugin/skills/github-pr-title/SKILL.md	forbid	creating PRs	PR creation is git-pr's trigger
+plugins/git-plugin/skills/git-branch-naming/SKILL.md	forbid	creating branches	shared with git-branch-pr-workflow (check-description-collisions.py)
+plugins/git-plugin/skills/github-issue-autodetect/SKILL.md	forbid	use when committing	committing is git-commit's trigger
 #
 # Pack/module creation (comfyui-plugin, foundryvtt-plugin), found by the
 # block-scalar-aware re-inventory the issue asked for before touching these
@@ -32,16 +32,16 @@ git-plugin/skills/github-issue-autodetect/SKILL.md	forbid	use when committing	co
 # leads with that scope limit, and the orchestrators drop "releasing": their
 # bodies say they do not publish a release, and the release pipeline is
 # comfy-registry-lifecycle's trigger.
-comfyui-plugin/skills/comfyui-node-scaffold/SKILL.md	require	^Local files only	scaffold leads with its scope limit; repo creation is comfy-node
-comfyui-plugin/skills/comfyui-node-scaffold/SKILL.md	forbid	spinning up	standing a pack up end to end is comfy-node's trigger
-comfyui-plugin/skills/comfy-node/SKILL.md	require	gitops-adopted	the gitops adoption is what the scaffold does not do
-comfyui-plugin/skills/comfy-node/SKILL.md	forbid	releas	the body says not to use it to publish a release (comfy-registry-lifecycle)
-foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	require	^Local files only	scaffold leads with its scope limit; repo creation is foundryvtt-module
-foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	forbid	spinning up	standing a module up end to end is foundryvtt-module's trigger
-foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	require	gitops-adopted	the gitops adoption is what the scaffold does not do
-foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	forbid	releas	the body says a due release belongs to release-please, not this skill
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/SKILL.md	require	^Local files only	scaffold leads with its scope limit; repo creation is comfy-node
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/SKILL.md	forbid	spinning up	standing a pack up end to end is comfy-node's trigger
+plugins/comfyui-plugin/skills/comfy-node/SKILL.md	require	gitops-adopted	the gitops adoption is what the scaffold does not do
+plugins/comfyui-plugin/skills/comfy-node/SKILL.md	forbid	releas	the body says not to use it to publish a release (comfy-registry-lifecycle)
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	require	^Local files only	scaffold leads with its scope limit; repo creation is foundryvtt-module
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/SKILL.md	forbid	spinning up	standing a module up end to end is foundryvtt-module's trigger
+plugins/foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	require	gitops-adopted	the gitops adoption is what the scaffold does not do
+plugins/foundryvtt-plugin/skills/foundryvtt-module/SKILL.md	forbid	releas	the body says a due release belongs to release-please, not this skill
 #
 # container-plugin: the CVE/Trivy patching trigger (#3824). Container work in real
 # sessions was patching scan findings in existing Dockerfiles, not authoring new ones.
-container-plugin/skills/container-development/SKILL.md	require	CVE/Trivy	scan-finding fixes in an existing Dockerfile route here (#3824)
-container-plugin/skills/container-development/SKILL.md	require	patching a Dockerfile	the edit-an-existing-Dockerfile intent, not only authoring (#3824)
+plugins/container-plugin/skills/container-development/SKILL.md	require	CVE/Trivy	scan-finding fixes in an existing Dockerfile route here (#3824)
+plugins/container-plugin/skills/container-development/SKILL.md	require	patching a Dockerfile	the edit-an-existing-Dockerfile intent, not only authoring (#3824)

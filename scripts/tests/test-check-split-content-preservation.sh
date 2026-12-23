@@ -75,7 +75,7 @@ assert_eq() { if [ "$2" = "$3" ]; then ok "$1"; else ko "$1" "expected: $3 / act
 assert_has() { if grep -qF -- "$3" <<<"$2"; then ok "$1"; else ko "$1" "missing: $3"; fi; }
 val() { grep -m1 "^$2=" <<<"$1" | cut -d= -f2-; }
 
-SKILL=a-plugin/skills/demo
+SKILL=plugins/a-plugin/skills/demo
 
 # new_repo <name>: a repo holding the base skill, committed once.
 new_repo() {
@@ -242,7 +242,7 @@ lines_checked=$(val "$out" LINES_CHECKED)
 if [ -n "$lines_checked" ] && [ "$lines_checked" -gt 10 ] 2>/dev/null; then ok "I lines were checked ($lines_checked)"; else ko "I lines were checked" "LINES_CHECKED=$lines_checked"; fi
 
 # --- J: unknown skill dir -----------------------------------------------------
-out=$(run "$r" --base "$base" "a-plugin/skills/nope"); rc=$?
+out=$(run "$r" --base "$base" "plugins/a-plugin/skills/nope"); rc=$?
 assert_eq "J unknown skill exits 1" "$rc" "1"
 assert_has "J names skill_not_found" "$out" "TYPE=skill_not_found"
 

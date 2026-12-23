@@ -18,10 +18,10 @@ trap 'rm -rf "$WORK"' EXIT
 seed_clean() {
   local root="$1"
   mkdir -p "$root/.claude/rules"
-  mkdir -p "$root/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor"
-  mkdir -p "$root/project-plugin/skills/project-test-loop"
-  mkdir -p "$root/agent-patterns-plugin/skills/adversarial-review"
-  mkdir -p "$root/agent-patterns-plugin/skills/execution-grounded-review"
+  mkdir -p "$root/plugins/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor"
+  mkdir -p "$root/plugins/project-plugin/skills/project-test-loop"
+  mkdir -p "$root/plugins/agent-patterns-plugin/skills/adversarial-review"
+  mkdir -p "$root/plugins/agent-patterns-plugin/skills/execution-grounded-review"
 
   cat > "$root/.claude/rules/loop-integrity.md" <<'EOF'
 The stop condition is judged independently.
@@ -33,7 +33,7 @@ A reciprocal pair (A verifies B, B verifies A) is not this independence.
 "same tool or source returns nothing useful N times in a row = stop querying it"
 EOF
 
-  cat > "$root/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md" <<'EOF'
+  cat > "$root/plugins/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md" <<'EOF'
 Exit condition: all phases done.
 Next target: Phase 2
 - Ordering / preconditions: after Phase 1
@@ -43,15 +43,15 @@ gate done on an independent verifier.
 See .claude/rules/loop-integrity.md
 EOF
 
-  cat > "$root/project-plugin/skills/project-test-loop/SKILL.md" <<'EOF'
+  cat > "$root/plugins/project-plugin/skills/project-test-loop/SKILL.md" <<'EOF'
 See .claude/rules/loop-integrity.md
 EOF
 
-  cat > "$root/agent-patterns-plugin/skills/adversarial-review/SKILL.md" <<'EOF'
+  cat > "$root/plugins/agent-patterns-plugin/skills/adversarial-review/SKILL.md" <<'EOF'
 See .claude/rules/loop-integrity.md
 EOF
 
-  cat > "$root/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md" <<'EOF'
+  cat > "$root/plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md" <<'EOF'
 See .claude/rules/loop-integrity.md
 "evidenceSpan": { "type": "string" }
 **Attribution bound:** at most 3 search rounds
@@ -88,7 +88,7 @@ assert_count "clean fixture (all tokens present)" 0 "$clean"
 
 # 2. Checkpoint skill loses the Verifier-result field → flagged (self-judged revert).
 no_verifier="$WORK/no_verifier"; seed_clean "$no_verifier"
-ck="$no_verifier/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
+ck="$no_verifier/plugins/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
 # Strip the Verifier-result line.
 grep -v 'Verifier result' "$ck" > "$ck.tmp" && mv "$ck.tmp" "$ck"
 assert_count "checkpoint missing Verifier-result is flagged" 1 "$no_verifier"
@@ -101,13 +101,13 @@ assert_count "rule missing Pillar 1 is flagged" 1 "$no_pillar1"
 
 # 4. Sibling skill loses its cross-reference → flagged.
 no_xref="$WORK/no_xref"; seed_clean "$no_xref"
-tl="$no_xref/project-plugin/skills/project-test-loop/SKILL.md"
+tl="$no_xref/plugins/project-plugin/skills/project-test-loop/SKILL.md"
 : > "$tl"   # empty out the cross-reference
 assert_count "test-loop missing cross-reference is flagged" 1 "$no_xref"
 
 # 4b. execution-grounded-review (behaviour verifier sibling) loses its xref → flagged.
 no_egr="$WORK/no_egr"; seed_clean "$no_egr"
-egr="$no_egr/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
+egr="$no_egr/plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
 grep -v 'loop-integrity.md' "$egr" > "$egr.tmp" && mv "$egr.tmp" "$egr"   # strip only the cross-reference
 assert_count "execution-grounded-review missing cross-reference is flagged" 1 "$no_egr"
 
@@ -122,8 +122,8 @@ strip_mutant() {
 }
 
 RULE_REL=".claude/rules/loop-integrity.md"
-CK_REL="workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
-EGR_REL="agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
+CK_REL="plugins/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
+EGR_REL="plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
 
 # 4c-4f. Pillar 2 ordering / next-target fields (#2693): the rule names them and
 # the checkpoint plan template (the loop's state packet) carries them.

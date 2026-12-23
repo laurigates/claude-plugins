@@ -267,7 +267,7 @@ grep -q 'All context commands OK' <<<"$g_out" && g_ok=true || g_ok=false
 assert "G: plain single-quoted Context find commands are NOT flagged" "$g_ok"
 
 # H. no configure-plugin file carries the escaped-quote shape (pins #3207 part 1)
-h_hits="$(grep -A0 '\[escaped-single-quote\]' <<<"$e_out" | grep -c 'configure-plugin/' || true)"
+h_hits="$(grep -A0 '\[escaped-single-quote\]' <<<"$e_out" | grep -c 'plugins/configure-plugin/' || true)"
 [ "$h_hits" -eq 0 ] && h_ok=true || h_ok=false
 assert "H: no configure-plugin Context command carries escaped single quotes (found $h_hits)" "$h_ok"
 

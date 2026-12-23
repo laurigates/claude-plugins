@@ -125,8 +125,8 @@ signals="$test_tmp/signals"
 mkdir -p "$fx" "$work" "$signals"
 
 # hooks-plugin: hooks declared ONLY inline in plugin.json (no hooks.json).
-mkdir -p "$fx/hooks-plugin/.claude-plugin" "$fx/hooks-plugin/hooks/lib"
-cat > "$fx/hooks-plugin/.claude-plugin/plugin.json" <<'JSON'
+mkdir -p "$fx/plugins/hooks-plugin/.claude-plugin" "$fx/plugins/hooks-plugin/hooks/lib"
+cat > "$fx/plugins/hooks-plugin/.claude-plugin/plugin.json" <<'JSON'
 {
   "name": "hooks-plugin",
   "hooks": {
@@ -163,19 +163,19 @@ cat > "$fx/hooks-plugin/.claude-plugin/plugin.json" <<'JSON'
   }
 }
 JSON
-cat > "$fx/hooks-plugin/hooks/branch-protection.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/branch-protection.sh" <<'SH'
 #!/usr/bin/env bash
 cmd=$(jq -r '.tool_input.command // empty')
 case "$cmd" in *DANGER*) echo "BLOCKED-BY-FIXTURE: $cmd" >&2; exit 2 ;; esac
 exit 0
 SH
-cat > "$fx/hooks-plugin/hooks/repo-deletion-safety.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/repo-deletion-safety.sh" <<'SH'
 #!/usr/bin/env bash
 cmd=$(jq -r '.tool_input.command // empty')
 case "$cmd" in *FAILOPEN*) echo "should never run once deleted" >&2; exit 2 ;; esac
 exit 0
 SH
-cat > "$fx/hooks-plugin/hooks/secret-protection.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/secret-protection.sh" <<'SH'
 #!/usr/bin/env bash
 input=$(cat)
 fp=$(jq -r '.tool_input.file_path // empty' <<<"$input")
@@ -187,20 +187,20 @@ new=$(jq -r '.tool_input.new_string // empty' <<<"$input")
 case "$new" in *SECRET-TOKEN*) echo "edit carries a secret" >&2; exit 2 ;; esac
 exit 0
 SH
-cat > "$fx/hooks-plugin/hooks/external-pr-merge-guard.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/external-pr-merge-guard.sh" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-cat > "$fx/hooks-plugin/hooks/prose-house-style-nudge.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/prose-house-style-nudge.sh" <<'SH'
 #!/usr/bin/env bash
 echo "style nudge" >&2
 exit 2
 SH
-cat > "$fx/hooks-plugin/hooks/lib/drift-protocol.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/lib/drift-protocol.sh" <<'SH'
 #!/usr/bin/env bash
 drift_write() { mkdir -p "$1"; printf '%s' "$2" > "$1/git.txt"; }
 SH
-cat > "$fx/hooks-plugin/hooks/drift-aggregator.sh" <<'SH'
+cat > "$fx/plugins/hooks-plugin/hooks/drift-aggregator.sh" <<'SH'
 #!/usr/bin/env bash
 sid=$(jq -r '.session_id')
 got=$(cat "$DRIFT_TEST_SIGNALS/$sid/git.txt" 2>/dev/null || echo MISSING)
@@ -208,10 +208,10 @@ jq -nc --arg c "AGG:$got" '{hookSpecificOutput:{hookEventName:"SessionStart",add
 SH
 
 # git-plugin: hooks.json, plus a plugin.json POINTER that must not double-read.
-mkdir -p "$fx/git-plugin/.claude-plugin" "$fx/git-plugin/hooks"
+mkdir -p "$fx/plugins/git-plugin/.claude-plugin" "$fx/plugins/git-plugin/hooks"
 printf '%s\n' '{"name": "git-plugin", "hooks": "./hooks.json"}' \
-    > "$fx/git-plugin/.claude-plugin/plugin.json"
-cat > "$fx/git-plugin/hooks.json" <<'JSON'
+    > "$fx/plugins/git-plugin/.claude-plugin/plugin.json"
+cat > "$fx/plugins/git-plugin/hooks.json" <<'JSON'
 {
   "hooks": {
     "PreToolUse": [
@@ -230,7 +230,7 @@ cat > "$fx/git-plugin/hooks.json" <<'JSON'
   }
 }
 JSON
-cat > "$fx/git-plugin/hooks/check-branch-sync-on-push.sh" <<'SH'
+cat > "$fx/plugins/git-plugin/hooks/check-branch-sync-on-push.sh" <<'SH'
 #!/usr/bin/env bash
 cmd=$(jq -r '.tool_input.command // empty')
 case "$cmd" in *"git push"*)
@@ -240,7 +240,7 @@ exit 0
 SH
 # The probe sleeps before writing, so an aggregator that ran concurrently with
 # it (rather than after it) would read MISSING.
-cat > "$fx/git-plugin/hooks/git-drift-probe.sh" <<'SH'
+cat > "$fx/plugins/git-plugin/hooks/git-drift-probe.sh" <<'SH'
 #!/usr/bin/env bash
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/../../hooks-plugin/hooks/lib/drift-protocol.sh"
@@ -253,13 +253,13 @@ SH
 # Its command deliberately keeps the legacy UNQUOTED `bash ${CLAUDE_PLUGIN_ROOT}/...`
 # form (every other fixture uses the quoted form `claude plugin validate`
 # requires since 2.1.281) to prove the shared COMMAND_RE stays back-compatible.
-mkdir -p "$fx/kubernetes-plugin/.claude-plugin" "$fx/kubernetes-plugin/hooks"
-cat > "$fx/kubernetes-plugin/.claude-plugin/plugin.json" <<'JSON'
+mkdir -p "$fx/plugins/kubernetes-plugin/.claude-plugin" "$fx/plugins/kubernetes-plugin/hooks"
+cat > "$fx/plugins/kubernetes-plugin/.claude-plugin/plugin.json" <<'JSON'
 {"name": "kubernetes-plugin", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
   {"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/inject-kubectl-dry-run.sh"}
 ]}]}}
 JSON
-cat > "$fx/kubernetes-plugin/hooks/inject-kubectl-dry-run.sh" <<'SH'
+cat > "$fx/plugins/kubernetes-plugin/hooks/inject-kubectl-dry-run.sh" <<'SH'
 #!/usr/bin/env bash
 cmd=$(jq -r '.tool_input.command // empty')
 case "$cmd" in "kubectl apply"*)
@@ -270,8 +270,8 @@ SH
 
 # extra-plugin: a PostToolUse note hook, admitted only through --allow, plus the
 # skip classes a manifest can carry.
-mkdir -p "$fx/extra-plugin/hooks"
-cat > "$fx/extra-plugin/hooks.json" <<'JSON'
+mkdir -p "$fx/plugins/extra-plugin/hooks"
+cat > "$fx/plugins/extra-plugin/hooks.json" <<'JSON'
 {
   "hooks": {
     "PostToolUse": [
@@ -290,7 +290,7 @@ cat > "$fx/extra-plugin/hooks.json" <<'JSON'
   }
 }
 JSON
-cat > "$fx/extra-plugin/hooks/note.sh" <<'SH'
+cat > "$fx/plugins/extra-plugin/hooks/note.sh" <<'SH'
 #!/usr/bin/env bash
 echo "NOTE-FROM-POST-HOOK" >&2
 exit 2
@@ -432,7 +432,7 @@ check "cli: refuses to overwrite a non-generated extension dir" \
     grep -q 'TYPE=foreign_output_dir' <<<"$foreign"
 check "cli: foreign dir left intact" \
     grep -q "someone else's extension" "$test_tmp/foreign/extensions/plugin-hooks/index.ts"
-mkdir -p "$test_tmp/bare/lonely-plugin"
+mkdir -p "$test_tmp/bare/plugins/lonely-plugin"
 bare="$(python3 "$test_generator" "$test_tmp/bare" "$test_tmp/bare-out")"
 check "cli: plugin dirs with no manifest is nothing_scanned" \
     grep -q 'TYPE=nothing_scanned' <<<"$bare"

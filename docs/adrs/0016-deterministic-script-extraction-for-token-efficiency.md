@@ -65,7 +65,7 @@ Extraction targets the procedural end only.
 This is not a new pattern — it is the fleet-scale application of one we already
 practice:
 
-- `health-plugin/skills/health-check/scripts/check-*.sh` — the reference
+- `plugins/health-plugin/skills/health-check/scripts/check-*.sh` — the reference
   implementation of structured-output diagnostic scripts.
 - `.claude/rules/structured-script-output.md` — the target output contract
   (`=== SECTION ===` / `STATUS=` / `ISSUE_COUNT=`).
@@ -219,6 +219,6 @@ savings warrant the token cost.
 - `.claude/rules/agentic-optimization.md` — machine-readable output principle
 - `.claude/rules/skill-evaluation.md` — before/after effectiveness measurement
 - `.claude/rules/regression-testing.md` — test-per-fix requirement
-- `health-plugin/skills/health-check/scripts/` — reference implementation
+- `plugins/health-plugin/skills/health-check/scripts/` — reference implementation
 - `project-plugin:project-skill-scripts` — per-skill extraction skill
 - [ADR-0003: Auto-Discovery Component Pattern](0003-auto-discovery-component-pattern.md)

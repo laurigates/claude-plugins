@@ -57,7 +57,7 @@ Each plugin should:
 Rather than separate plugins for `ruff-plugin`, `pytest-plugin`, `uv-plugin`:
 
 ```
-python-plugin/
+plugins/python-plugin/
 ├── skills/
 │   ├── python-development/
 │   ├── ruff-linting/

@@ -209,7 +209,7 @@
       "acceptable_skills": ["python-plugin:uv-project-management"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
-      "provenance": "SKILL.md description of python-plugin/skills/uv-run, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/python-plugin/skills/uv-run, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-002",
@@ -218,7 +218,7 @@
       "acceptable_skills": ["code-quality-plugin:code-dead-code"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
-      "provenance": "SKILL.md description of python-plugin/skills/vulture-dead-code, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/python-plugin/skills/vulture-dead-code, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-003",
@@ -230,7 +230,7 @@
       ],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
-      "provenance": "SKILL.md description of typescript-plugin/skills/knip-dead-code, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/typescript-plugin/skills/knip-dead-code, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-004",
@@ -239,7 +239,7 @@
       "acceptable_skills": ["testing-plugin:test-run", "rust-plugin:rust-development"],
       "negative": false,
       "tags": ["stratum:terse", "domain:lang"],
-      "provenance": "SKILL.md description of rust-plugin/skills/cargo-nextest, read 2026-07-19; prompt hand-paraphrased (terse variant)"
+      "provenance": "SKILL.md description of plugins/rust-plugin/skills/cargo-nextest, read 2026-07-19; prompt hand-paraphrased (terse variant)"
     },
     {
       "id": "t-dom-005",
@@ -248,7 +248,7 @@
       "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
-      "provenance": "SKILL.md description of rust-plugin/skills/mockito-http-mocking, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/rust-plugin/skills/mockito-http-mocking, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-006",
@@ -257,7 +257,7 @@
       "acceptable_skills": ["bevy-plugin:bevy-game-engine"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:gamedev"],
-      "provenance": "SKILL.md description of bevy-plugin/skills/bevy-ecs-patterns, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/bevy-plugin/skills/bevy-ecs-patterns, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-007",
@@ -266,7 +266,7 @@
       "acceptable_skills": ["css-plugin:lightning-css"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:frontend"],
-      "provenance": "SKILL.md description of css-plugin/skills/unocss, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/css-plugin/skills/unocss, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-008",
@@ -275,7 +275,7 @@
       "acceptable_skills": ["configure-plugin:configure-ux-testing"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:frontend"],
-      "provenance": "SKILL.md description of accessibility-plugin/skills/accessibility-implementation, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/accessibility-plugin/skills/accessibility-implementation, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-009",
@@ -287,7 +287,7 @@
       ],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:backend"],
-      "provenance": "SKILL.md description of api-plugin/skills/api-testing, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/api-plugin/skills/api-testing, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-010",
@@ -299,7 +299,7 @@
       ],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:ai"],
-      "provenance": "SKILL.md description of langchain-plugin/skills/langgraph-agents, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/langchain-plugin/skills/langgraph-agents, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-011",
@@ -311,7 +311,7 @@
       ],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:infra"],
-      "provenance": "SKILL.md description of kubernetes-plugin/skills/helm-release-recovery, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/kubernetes-plugin/skills/helm-release-recovery, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-012",
@@ -320,7 +320,7 @@
       "acceptable_skills": ["terraform-plugin:tfc-run-status", "terraform-plugin:tfc-list-runs"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:infra"],
-      "provenance": "SKILL.md description of terraform-plugin/skills/tfc-run-logs, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/terraform-plugin/skills/tfc-run-logs, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-013",
@@ -332,7 +332,7 @@
       ],
       "negative": false,
       "tags": ["stratum:terse", "domain:infra"],
-      "provenance": "SKILL.md description of container-plugin/skills/python-containers, read 2026-07-19; prompt hand-paraphrased (terse variant)"
+      "provenance": "SKILL.md description of plugins/container-plugin/skills/python-containers, read 2026-07-19; prompt hand-paraphrased (terse variant)"
     },
     {
       "id": "t-dom-014",
@@ -341,7 +341,7 @@
       "acceptable_skills": ["networking-plugin:network-diagnostics"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:infra"],
-      "provenance": "SKILL.md description of networking-plugin/skills/dns-tools, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/networking-plugin/skills/dns-tools, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-015",
@@ -353,7 +353,7 @@
       ],
       "negative": false,
       "tags": ["stratum:terse", "domain:ci"],
-      "provenance": "SKILL.md description of github-actions-plugin/skills/github-actions-inspection, read 2026-07-19; prompt hand-paraphrased (terse variant)"
+      "provenance": "SKILL.md description of plugins/github-actions-plugin/skills/github-actions-inspection, read 2026-07-19; prompt hand-paraphrased (terse variant)"
     },
     {
       "id": "t-dom-016",
@@ -366,7 +366,7 @@
       ],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:ci"],
-      "provenance": "SKILL.md description of finops-plugin/skills/finops-waste, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/finops-plugin/skills/finops-waste, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-017",
@@ -375,7 +375,7 @@
       "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:comfyui"],
-      "provenance": "SKILL.md description of comfyui-plugin/skills/comfy-metadata, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/comfyui-plugin/skills/comfy-metadata, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-018",
@@ -384,7 +384,7 @@
       "acceptable_skills": ["macos-plugin:macos-performance-triage"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:host"],
-      "provenance": "SKILL.md description of macos-plugin/skills/macos-disk-usage, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/macos-plugin/skills/macos-disk-usage, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-dom-019",
@@ -393,7 +393,7 @@
       "acceptable_skills": ["home-assistant-plugin:ha-configuration"],
       "negative": false,
       "tags": ["stratum:terse", "domain:homeassistant"],
-      "provenance": "SKILL.md description of home-assistant-plugin/skills/ha-validate, read 2026-07-19; prompt hand-paraphrased (terse variant)"
+      "provenance": "SKILL.md description of plugins/home-assistant-plugin/skills/ha-validate, read 2026-07-19; prompt hand-paraphrased (terse variant)"
     },
     {
       "id": "t-dom-020",
@@ -402,7 +402,7 @@
       "acceptable_skills": ["obsidian-plugin:vault-mocs", "obsidian-plugin:search-discovery"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:obsidian"],
-      "provenance": "SKILL.md description of obsidian-plugin/skills/vault-orphans, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of plugins/obsidian-plugin/skills/vault-orphans, read 2026-07-19; prompt hand-paraphrased"
     },
     {
       "id": "t-amb-001",

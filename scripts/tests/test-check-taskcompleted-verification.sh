@@ -30,7 +30,7 @@ set -uo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPTS_DIR/.." && pwd)"
 GUARD="$SCRIPTS_DIR/check-taskcompleted-verification.sh"
-REAL_JSON="$REPO_ROOT/hooks-plugin/.claude-plugin/plugin.json"
+REAL_JSON="$REPO_ROOT/plugins/hooks-plugin/.claude-plugin/plugin.json"
 
 PASS=0
 FAIL=0

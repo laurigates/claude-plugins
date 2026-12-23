@@ -53,7 +53,7 @@ assert_absent() {
 
 make_skill() {
   # make_skill <skill-name> <frontmatter-body>
-  local dir="$tmp/dupkey-plugin/skills/$1"
+  local dir="$tmp/plugins/dupkey-plugin/skills/$1"
   mkdir -p "$dir"
   printf -- '---\n%s\n---\nbody\n' "$2" > "$dir/SKILL.md"
 }
@@ -79,7 +79,7 @@ reviewed: 2026-04-25'
 # check_skill_frontmatter returns non-zero on ERROR, and the fixture trips
 # unrelated checks (no plugin.json, no When-to-Use heading) — the script exits
 # non-zero regardless. We only assert on the frontmatter lines, so ignore exit.
-out="$(bash "$CHECK" "$tmp/dupkey-plugin" 2>&1 || true)"
+out="$(bash "$CHECK" "$tmp/plugins/dupkey-plugin" 2>&1 || true)"
 
 echo "test-plugin-compliance-frontmatter-dupkey:"
 assert_contains "duplicate modified: key is flagged as a parse error" "$out" \

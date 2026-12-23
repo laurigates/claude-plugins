@@ -29,13 +29,13 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 # Returns the tree path on stdout.
 make_tree() {
   local skills="$2" tree="$TMP_ROOT/$1"
-  mkdir -p "$tree/scripts" "$tree/code-quality-plugin/hooks" "$tree/other-plugin/hooks"
+  mkdir -p "$tree/scripts" "$tree/plugins/code-quality-plugin/hooks" "$tree/plugins/other-plugin/hooks"
   cp "$GUARD" "$tree/scripts/check-hook-cue-skill-refs.sh"
   if [ "$skills" = "with-skills" ]; then
-    mkdir -p "$tree/code-quality-plugin/skills/code-lint" \
-             "$tree/evaluate-plugin/skills/evaluate-skill"
-    echo "# code-lint" > "$tree/code-quality-plugin/skills/code-lint/SKILL.md"
-    echo "# evaluate-skill" > "$tree/evaluate-plugin/skills/evaluate-skill/SKILL.md"
+    mkdir -p "$tree/plugins/code-quality-plugin/skills/code-lint" \
+             "$tree/plugins/evaluate-plugin/skills/evaluate-skill"
+    echo "# code-lint" > "$tree/plugins/code-quality-plugin/skills/code-lint/SKILL.md"
+    echo "# evaluate-skill" > "$tree/plugins/evaluate-plugin/skills/evaluate-skill/SKILL.md"
   fi
   printf '%s' "$tree"
 }
@@ -46,7 +46,7 @@ field() { printf '%s\n' "$1" | grep -E "^$2=" | head -1 | cut -d= -f2-; }
 # --- (a) the verbatim PRE-FIX cue line is reported, with the resolvable fix ---
 echo "--- Test (a): pre-fix cue line ERRORs and names the resolvable ID ---"
 TREE_A="$(make_tree a with-skills)"
-cat > "$TREE_A/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_A/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 cq_cue="[code-quality] Large/structural edit detected. Run /code-quality:code-lint as a pre-flight, and /evaluate:evaluate-skill since a skill changed, once this edit sequence is complete."
 echo "$cq_cue"
@@ -74,7 +74,7 @@ else
 fi
 CONTRACT="$REPO_ROOT/scripts/check-structured-output-contract.sh"
 valid() { printf '%s\n' "$1" | bash "$CONTRACT" --validate - >/dev/null 2>&1; }
-if grep -qxF 'REASON=unresolvable_cue_skill_id: code-quality-plugin/hooks/cue.sh:2 code-quality:code-lint (+1 more)' <<<"$OUT_A"; then
+if grep -qxF 'REASON=unresolvable_cue_skill_id: plugins/code-quality-plugin/hooks/cue.sh:2 code-quality:code-lint (+1 more)' <<<"$OUT_A"; then
   pass "(a) REASON= names the first finding with the (+N more) suffix (#2760)"
 else
   fail "(a) expected a REASON= naming cue.sh:2 code-quality:code-lint (+1 more); got: $OUT_A"
@@ -85,7 +85,7 @@ else fail "(a) ERROR output violates the structured-output contract: $OUT_A"; fi
 # --- (b) the FIXED line is clean, and the scan demonstrably ran ---
 echo "--- Test (b): plugin-qualified cue passes, with a non-vacuous scan ---"
 TREE_B="$(make_tree b with-skills)"
-cat > "$TREE_B/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_B/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 cq_cue="[code-quality] Run /code-quality-plugin:code-lint, and /evaluate-plugin:evaluate-skill since a skill changed."
 echo "$cq_cue"
@@ -111,7 +111,7 @@ fi
 # --- (c) comment lines are skipped and counted ---
 echo "--- Test (c): a short-form ID inside a comment is skipped, not flagged ---"
 TREE_C="$(make_tree c with-skills)"
-cat > "$TREE_C/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_C/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 # The short form /code-quality:code-lint does not resolve; use the qualified ID.
    # Indented comments count too: /evaluate:evaluate-skill is the bad form.
@@ -132,11 +132,11 @@ fi
 # --- (d) hooks/test-*.sh is out of scope ---
 echo "--- Test (d): a hook TEST file carrying a bad ID is not scanned ---"
 TREE_D="$(make_tree d with-skills)"
-cat > "$TREE_D/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_D/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "[code-quality] Run /code-quality-plugin:code-lint."
 EOF
-cat > "$TREE_D/code-quality-plugin/hooks/test-cue.sh" <<'EOF'
+cat > "$TREE_D/plugins/code-quality-plugin/hooks/test-cue.sh" <<'EOF'
 #!/usr/bin/env bash
 expected="Run /code-quality:code-lint as a pre-flight"
 echo "$expected"
@@ -156,11 +156,11 @@ fi
 # --- (e) out-of-scope hooks are ADVISORY: reported, never fatal ---
 echo "--- Test (e): an unfixed hook outside the enforced scope is advisory only ---"
 TREE_E="$(make_tree e with-skills)"
-cat > "$TREE_E/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_E/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "[code-quality] Run /code-quality-plugin:code-lint."
 EOF
-cat > "$TREE_E/other-plugin/hooks/probe.sh" <<'EOF'
+cat > "$TREE_E/plugins/other-plugin/hooks/probe.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "Run /other:thing to reconcile."
 EOF
@@ -171,10 +171,10 @@ else
   fail "(e) expected rc=0 / STATUS=OK; got rc=$RC_E: $OUT_E"
 fi
 if [ "$(field "$OUT_E" ADVISORY_ISSUE_COUNT)" = "1" ] &&
-   grep -q 'FILE=other-plugin/hooks/probe.sh UNRESOLVABLE=1' <<<"$OUT_E"; then
+   grep -q 'FILE=plugins/other-plugin/hooks/probe.sh UNRESOLVABLE=1' <<<"$OUT_E"; then
   pass "(e) the out-of-scope instance is reported under ADVISORY, not hidden"
 else
-  fail "(e) expected ADVISORY_ISSUE_COUNT=1 naming other-plugin/hooks/probe.sh; got: $OUT_E"
+  fail "(e) expected ADVISORY_ISSUE_COUNT=1 naming plugins/other-plugin/hooks/probe.sh; got: $OUT_E"
 fi
 if [ "$(field "$OUT_E" SCOPE_IS_REPO_WIDE)" = "false" ]; then
   pass "(e) the guard declares its scope honestly (SCOPE_IS_REPO_WIDE=false)"
@@ -185,7 +185,7 @@ fi
 # --- (f) an empty ground truth aborts instead of passing vacuously ---
 echo "--- Test (f): zero skills on disk is a broken walk, not a clean tree ---"
 TREE_F="$(make_tree f no-skills)"
-cat > "$TREE_F/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_F/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "[code-quality] Run /code-quality:code-lint."
 EOF
@@ -204,7 +204,7 @@ fi
 # --- (g) a path-like `a/b:c` is not mistaken for a slash command ---
 echo "--- Test (g): git refspecs and paths are not read as skill IDs ---"
 TREE_G="$(make_tree g with-skills)"
-cat > "$TREE_G/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_G/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "push origin refs/heads/feat/x:refs/heads/feat/x"
 echo "[code-quality] Run /code-quality-plugin:code-lint."
@@ -224,7 +224,7 @@ fi
 # the hole sat directly over the line the guard exists to protect.
 echo "--- Test (i): an indented cue citing an issue number is still checked ---"
 TREE_I="$(make_tree i with-skills)"
-cat > "$TREE_I/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_I/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 case "$f" in
     *) cue="[code-quality] Run /code-quality:code-lint as a pre-flight (issue #2682)." ;;
@@ -257,7 +257,7 @@ fi
 # difference (its comments carry no issue citation).
 echo "--- Test (i2): an indented comment citing an issue number is still exempt ---"
 TREE_I2="$(make_tree i2 with-skills)"
-cat > "$TREE_I2/code-quality-plugin/hooks/cue.sh" <<'EOF'
+cat > "$TREE_I2/plugins/code-quality-plugin/hooks/cue.sh" <<'EOF'
 #!/usr/bin/env bash
 case "$f" in
     # The short form /code-quality:code-lint does not resolve (issue #2682).

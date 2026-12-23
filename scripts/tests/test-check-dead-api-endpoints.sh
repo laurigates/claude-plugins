@@ -53,10 +53,10 @@ if [ -z "$FIX" ] || [ ! -d "$FIX" ]; then
 fi
 trap 'rm -rf "$FIX"' EXIT
 
-mkdir -p "$FIX/demo-plugin/skills/thing/scripts"
+mkdir -p "$FIX/plugins/demo-plugin/skills/thing/scripts"
 
 echo "TEST 1: a live call to a retired endpoint is caught"
-cat > "$FIX/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
+cat > "$FIX/plugins/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
 #!/usr/bin/env bash
 gh api "/orgs/$ORG/settings/billing/actions" --jq '.total_minutes_used' 2>/dev/null
 SH
@@ -72,19 +72,19 @@ assert_exit "non-strict exits 0" 0 bash "$GUARD" --project-dir "$FIX"
 # REASON= (#2760): first finding as `<TYPE>: <MSG>`, no REASON= on OK, contract-valid.
 CONTRACT="${SCRIPT_DIR}/../check-structured-output-contract.sh"
 valid() { printf '%s\n' "$1" | bash "$CONTRACT" --validate - >/dev/null 2>&1 && echo true || echo false; }
-assert_contains "REASON= names the first finding" "$out" "REASON=dead_endpoint: ./demo-plugin/skills/thing/scripts/run.sh:2 uses settings/billing/actions"
+assert_contains "REASON= names the first finding" "$out" "REASON=dead_endpoint: ./plugins/demo-plugin/skills/thing/scripts/run.sh:2 uses settings/billing/actions"
 assert_eq_flag "ERROR output satisfies the contract" "$(valid "$out")"
 
 echo "TEST 3: teaching the hazard is NOT a finding"
 # Without this, the guard would flag the fix's own explanatory comments, the
 # rule that documents the 410, and its own denylist.
-rm "$FIX/demo-plugin/skills/thing/scripts/run.sh"
-cat > "$FIX/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
+rm "$FIX/plugins/demo-plugin/skills/thing/scripts/run.sh"
+cat > "$FIX/plugins/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
 #!/usr/bin/env bash
 # /settings/billing/actions returns HTTP 410; use /settings/billing/usage.
 gh api "/orgs/$ORG/settings/billing/usage" --jq '.usageItems'
 SH
-cat > "$FIX/demo-plugin/skills/thing/SKILL.md" <<'MD'
+cat > "$FIX/plugins/demo-plugin/skills/thing/SKILL.md" <<'MD'
 # thing
 
 > Historical note: `/orgs/{org}/settings/billing/actions` was retired and now
@@ -106,7 +106,7 @@ assert_ge "fixture files were scanned" "$scanned" 2
 echo "TEST 5: the comment skip is narrow, not a blanket mute"
 # A real call must still be caught in a file that ALSO carries an explanatory
 # comment — otherwise TEST 3 could pass by muting whole files.
-cat >> "$FIX/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
+cat >> "$FIX/plugins/demo-plugin/skills/thing/scripts/run.sh" <<'SH'
 gh api "/orgs/$ORG/settings/billing/packages" --jq '.'
 SH
 out=$(bash "$GUARD" --project-dir "$FIX" 2>&1)
@@ -142,7 +142,7 @@ rm -rf "$EMPTY"
 
 echo "TEST 7: a misfired walk is distinguishable from a clean one"
 MISFIRE=$(mktemp -d)
-mkdir -p "$MISFIRE/demo-plugin"
+mkdir -p "$MISFIRE/plugins/demo-plugin"
 out=$(bash "$GUARD" --project-dir "$MISFIRE" 2>&1)
 assert_contains "nothing_scanned carries REASON=" "$out" "REASON=nothing_scanned: "
 assert_eq_flag "nothing_scanned output satisfies the contract" "$(valid "$out")"
