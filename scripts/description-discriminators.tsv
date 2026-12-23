@@ -49,3 +49,4 @@ plugins/container-plugin/skills/container-development/SKILL.md	require	patching 
 # Words users typed in sessions where the matching skill did not load (2026-12).
 plugins/agent-patterns-plugin/skills/multi-model-delegation/SKILL.md	require	named model review the PRs	'have <model> review the PRs' routes here, not only design consults
 plugins/git-plugin/skills/git-conflicts/SKILL.md	require	pull or autostash has conflicts	'resolve the pull conflicts', autostash included, routes here
+plugins/git-plugin/skills/github-issue-writing/SKILL.md	require	upstream issue	a single fresh report to a repo the user does not own routes here
