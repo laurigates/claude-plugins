@@ -6,8 +6,8 @@ CSS tooling skills for Lightning CSS transpilation/minification and UnoCSS atomi
 
 | Skill | Description |
 |-------|-------------|
-| Lightning CSS | CSS transpilation, bundling, minification, and browser targeting via Lightning CSS |
-| UnoCSS | On-demand atomic CSS engine with presets, custom rules, and framework integrations |
+| `lightning-css` | CSS transpilation, bundling, minification, and browser targeting via Lightning CSS |
+| `unocss` | On-demand atomic CSS engine with presets, custom rules, and framework integrations |
 
 ## Use Cases
 
@@ -23,6 +23,7 @@ Lightning CSS and UnoCSS work together in a Vite pipeline:
 
 ```typescript
 // vite.config.ts
+import { defineConfig } from 'vite'
 import UnoCSS from 'unocss/vite'
 import browserslist from 'browserslist'
 import { browserslistToTargets } from 'lightningcss'
