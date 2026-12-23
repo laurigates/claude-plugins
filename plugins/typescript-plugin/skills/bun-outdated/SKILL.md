@@ -4,8 +4,8 @@ args: "[package]"
 argument-hint: "Optional package name to check specific dependency"
 allowed-tools: Bash(bun outdated *), Read
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-outdated
 model: haiku
 effort: low
@@ -19,23 +19,27 @@ Check which dependencies have newer versions available.
 
 | Use this skill when... | Use bun-lockfile-update instead when... |
 |---|---|
-| Auditing dependency freshness without making changes | Actually updating dependencies and regenerating bun.lockb |
+| Auditing dependency freshness without making changes | Actually updating dependencies and regenerating bun.lock |
 | Spotting major version updates before deciding to upgrade | Running `bun update` / `bun update --latest` workflows |
 | Reviewing a single package's available versions | Resolving lockfile conflicts or security patch updates |
 
 ## Execution
 
 ```bash
-bun outdated
+bun outdated                 # the package in the current directory
+bun outdated <package>       # one package, or a pattern such as '@types/*'
+bun outdated --recursive     # every workspace of a monorepo
 ```
+
+No table means everything is up to date.
 
 ## Output Format
 
 Shows table with:
 - Package name
-- Current version
-- Wanted version (within semver range)
-- Latest version
+- Current: installed version
+- Update: newest version the range in `package.json` allows
+- Latest: newest version on the registry
 
 ## Follow-up Actions
 

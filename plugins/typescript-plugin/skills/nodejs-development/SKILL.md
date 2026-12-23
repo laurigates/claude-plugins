@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2025-12-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: nodejs-development
 description: "Node.js development with Bun, Vite, Vue 3, Pinia, TypeScript. Use when the user mentions Node.js, Bun, Vite, Vue, Pinia, npm, pnpm, or modern JS/TS frameworks."
 user-invocable: false
-allowed-tools: Glob, Grep, Read, Bash(bun install *), Bash(bun dev *), Bash(bun build *), Bash(bun run check *), Bash(bun run test *), Edit, Write, TodoWrite, WebFetch, WebSearch, NotebookEdit
+allowed-tools: Glob, Grep, Read, Bash(bun install *), Bash(bun dev *), Bash(bun run build *), Bash(bun run check *), Bash(bun run test *), Bash(node --cpu-prof app.js), Edit, Write, TodoWrite, WebFetch, WebSearch, NotebookEdit
 ---
 
 # Node.js Development
@@ -29,7 +29,7 @@ Expert knowledge for modern JavaScript/TypeScript development with focus on high
 ## Core Expertise
 
 **Modern JavaScript Tooling**
-- **Bun**: Primary JavaScript runtime and package manager (25x faster than npm)
+- **Bun**: Primary JavaScript runtime and package manager
 - **Vite**: Lightning-fast build tool with HMR and optimized production builds
 - **TypeScript**: Type-safe development with modern configurations
 - **ESM**: Modern module syntax and tree-shaking optimization
@@ -38,7 +38,7 @@ Expert knowledge for modern JavaScript/TypeScript development with focus on high
 
 **Bun Runtime & Package Management**
 - Use `bun install` for dependency installation and `bun.lock` for reproducible builds
-- Implement `bun run` for script execution and `bun dev`/`bun build` patterns
+- Implement `bun run` for script execution and `bun run build` for the project's build script (without `run` you get Bun's own bundler)
 - Configure `bunfig.toml` for project-specific Bun settings
 - Leverage Bun's native TypeScript support and built-in bundler
 
@@ -75,14 +75,14 @@ cd my-app && bun install                  # Install dependencies
 
 # Development
 bun dev                          # Start dev server
-bun build                        # Build for production
+bun run build                    # Build for production (needs "run")
 bun run check                    # Run Biome lint + format
 bun run test                     # Run tests
 
 # Debugging
 node --inspect script.js         # Node.js debugging
 bun --inspect script.ts          # Bun debugging
-node --prof script.js            # CPU profiling
+node --cpu-prof app.js           # CPU profile for Chrome DevTools
 ```
 
 ## Best Practices
@@ -90,7 +90,7 @@ node --prof script.js            # CPU profiling
 **Project Structure**
 - Organize Vue 3 projects with clear component, store, and router separation
 - Configure `vite.config.ts` with optimizations
-- Implement proper error boundaries and loading states
+- Handle errors with `onErrorCaptured` or `app.config.errorHandler`, and show loading states
 - Use Vue 3's Teleport and Suspense for advanced UI patterns
 
 **Performance & Security**
@@ -111,4 +111,4 @@ function processData(
 }
 ```
 
-For detailed debugging patterns, Vue 3 component structure, Vite configuration, production debugging, and framework integration, see REFERENCE.md.
+For detailed debugging patterns, Vue 3 component structure, Vite configuration, production debugging, and framework integration, see [REFERENCE.md](REFERENCE.md).

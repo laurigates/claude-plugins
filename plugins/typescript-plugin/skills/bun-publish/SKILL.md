@@ -5,8 +5,8 @@ allowed-tools: Bash(cat package.json *), Bash(jq *), Bash(bun run tsc *), Bash(h
 argument-hint: "[--dry-run] [--access public]"
 disable-model-invocation: true
 created: 2025-12-21
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-publish
 ---
 
@@ -53,25 +53,30 @@ npm pack --dry-run
 
 ### Publish
 
-**Dry run (default for first attempt):**
+Run the dry run first, and publish only after the user has seen its file list:
+
 ```bash
-npm publish --dry-run {{ "--access " + ACCESS if ACCESS }}
+npm publish --dry-run
+npm publish
 ```
 
-**Actual publish:**
-```bash
-# Standard package
-npm publish {{ "--access " + ACCESS if ACCESS }} {{ "--provenance" if PROVENANCE }}
+Add to both commands the flags that apply:
 
-# Scoped package (auto-detect from name starting with @)
-npm publish --access public {{ "--provenance" if PROVENANCE }}
-```
+| Flag | When |
+|---|---|
+| `--access public` or `--access restricted` | The caller passed `--access`, or see [Scoped Package Detection](#scoped-package-detection) |
+| `--provenance` | The caller passed it, and this runs in GitHub Actions or GitLab CI. It fails on a local machine |
+| `--tag next` | The version is a prerelease such as `2.0.0-beta.1` |
+
+`npm publish` does not rewrite `workspace:` or `catalog:` versions, so a package
+that uses them breaks for its users. Publish that one with `bun publish`, which
+resolves them but cannot create provenance.
 
 ## Scoped Package Detection
 
-If `package.json` name starts with `@`:
-- Automatically add `--access public` unless explicitly restricted
-- Warn if `publishConfig.access` is not set in package.json
+A new package whose name starts with `@` is restricted unless told otherwise. If
+neither `--access` nor `publishConfig.access` says which, ask the user before the
+first publish: `public` makes the code readable by anyone.
 
 ## Post-publish
 
@@ -82,9 +87,9 @@ If `package.json` name starts with `@`:
 ## Error Handling
 
 **402 Payment Required:**
-- Scoped packages require `--access public` for public registry
-- Add `publishConfig.access: "public"` to package.json
+- npm tried to publish a scoped package as private, which needs a paid plan
+- If it is meant to be public, add `publishConfig.access: "public"` to package.json
 
 **Missing authentication:**
-- Run `npm login` to authenticate
-- Or set `NPM_TOKEN` environment variable
+- Ask the user to run `npm login`; publishing also asks them for a second factor
+- In CI use trusted publishing: `bun-publishing` has the workflow
