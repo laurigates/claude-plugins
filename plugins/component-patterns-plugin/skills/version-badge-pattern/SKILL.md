@@ -2,10 +2,10 @@
 name: version-badge-pattern
 description: Version badge UI showing build version, git commit, and changelog in a tooltip. Use when adding version visibility for support or debugging. Works with React, Vue, Svelte, and JS.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(node scripts/parse-changelog.mjs *), TodoWrite
 created: 2025-02-03
-modified: 2026-11-14
-reviewed: 2026-02-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Version Badge Pattern
@@ -27,107 +27,21 @@ A trigger (`v1.43.0|004ddd9`) stays visible in the header; hover or focus opens 
 
 ## Data Flow
 
-```
+```text
 CHANGELOG.md → parse-changelog.mjs → ENV_VAR → Component
 package.json version ─────────────────────┘
-git commit SHA ───────────────────────────┘
+commit SHA from git ──────────────────────┘
 ```
 
 ## Build Script
 
-Create `scripts/parse-changelog.mjs`:
+Copy [scripts/parse-changelog.mjs](scripts/parse-changelog.mjs) into the project's `scripts/` directory. It reads a release-please / conventional-changelog `CHANGELOG.md` and prints a JSON array of the last two versions:
 
-```javascript
-#!/usr/bin/env node
-/**
- * parse-changelog.mjs
- * Parses CHANGELOG.md for version badge tooltip
- *
- * Output: JSON array of versions with their changes
- * Usage: node scripts/parse-changelog.mjs
- */
-
-import { readFileSync, existsSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const CHANGELOG_PATH = join(__dirname, '..', 'CHANGELOG.md');
-
-const MAX_VERSIONS = 2;
-const MAX_FEATURES = 3;
-const MAX_OTHER = 2;
-
-const CHANGE_TYPES = {
-  feat: { icon: 'sparkles', label: 'Feature' },
-  fix: { icon: 'bug', label: 'Bug Fix' },
-  perf: { icon: 'zap', label: 'Performance' },
-  breaking: { icon: 'warning', label: 'Breaking' },
-  refactor: { icon: 'recycle', label: 'Refactor' },
-  docs: { icon: 'book', label: 'Documentation' },
-};
-
-function parseChangelog() {
-  if (!existsSync(CHANGELOG_PATH)) {
-    console.log(JSON.stringify([]));
-    return;
-  }
-
-  const content = readFileSync(CHANGELOG_PATH, 'utf-8');
-  const lines = content.split('\n');
-
-  const versions = [];
-  let currentVersion = null;
-
-  for (const line of lines) {
-    const versionMatch = line.match(/^## \[?(\d+\.\d+\.\d+)\]?/);
-    if (versionMatch) {
-      if (currentVersion) {
-        versions.push(currentVersion);
-      }
-      if (versions.length >= MAX_VERSIONS) break;
-
-      currentVersion = {
-        version: versionMatch[1],
-        features: [],
-        fixes: [],
-        other: [],
-      };
-      continue;
-    }
-
-    if (!currentVersion) continue;
-
-    const changeMatch = line.match(/^\* \*\*(\w+):\*?\*? (.+)$/);
-    if (changeMatch) {
-      const [, type, description] = changeMatch;
-      const changeType = CHANGE_TYPES[type.toLowerCase()] || CHANGE_TYPES.refactor;
-
-      const entry = {
-        type: type.toLowerCase(),
-        icon: changeType.icon,
-        description: description.trim(),
-      };
-
-      if (type.toLowerCase() === 'feat' && currentVersion.features.length < MAX_FEATURES) {
-        currentVersion.features.push(entry);
-      } else if (type.toLowerCase() === 'fix' && currentVersion.fixes.length < MAX_OTHER) {
-        currentVersion.fixes.push(entry);
-      } else if (currentVersion.other.length < MAX_OTHER) {
-        currentVersion.other.push(entry);
-      }
-    }
-  }
-
-  if (currentVersion) {
-    versions.push(currentVersion);
-  }
-
-  console.log(JSON.stringify(versions.slice(0, MAX_VERSIONS)));
-}
-
-parseChangelog();
+```json
+[{"version":"1.43.0","features":[{"type":"feat","icon":"sparkles","description":"api: add search"}],"fixes":[],"other":[]}]
 ```
+
+The change type comes from the section heading (`### Features`); the bold text in `* **api:** …` is the commit scope. For another changelog format, adapt `SECTIONS` and the two heading patterns, then compare the output of `node scripts/parse-changelog.mjs CHANGELOG.md` with the file.
 
 ## React + Tailwind + shadcn/ui Implementation
 
@@ -218,9 +132,10 @@ export function VersionBadge() {
       <Tooltip delayDuration={300}>
         <TooltipTrigger asChild>
           <button
+            type="button"
             className={cn(
-              'text-[10px] text-muted-foreground/60',
-              'hover:text-muted-foreground/80 transition-colors',
+              'text-[10px] text-muted-foreground',
+              'hover:text-foreground transition-colors',
               'focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1',
               'rounded px-1'
             )}
@@ -232,7 +147,7 @@ export function VersionBadge() {
         <TooltipContent
           side="bottom"
           align="end"
-          className="w-72 p-0"
+          className="w-72 border bg-popover p-0 text-popover-foreground"
         >
           <div className="p-3 space-y-3">
             {/* Build Information */}
@@ -289,6 +204,8 @@ export function VersionBadge() {
 }
 ```
 
+`bg-popover` replaces shadcn's inverted default (`bg-foreground`), against which the muted labels are hard to read. In a shadcn project built on Base UI (`@base-ui/react` in dependencies), drop `delayDuration` and write the trigger as `<TooltipTrigger render={<button … />}>` instead of `asChild`.
+
 ### Next.js Config
 
 Inject `NEXT_PUBLIC_BUILD_INFO` and `NEXT_PUBLIC_CHANGELOG` at build time from `next.config.mjs`: [REFERENCE.md](REFERENCE.md#nextjs-config-nextconfigmjs).
@@ -305,10 +222,9 @@ For Vue 3, Svelte, and plain CSS implementations, as well as accessibility check
 
 ## Quick Reference
 
-| Framework | Env Prefix | Config File |
-|-----------|------------|-------------|
-| Next.js | `NEXT_PUBLIC_` | `next.config.mjs` |
-| Nuxt | `NUXT_PUBLIC_` | `nuxt.config.ts` |
-| Vite | `VITE_` | `vite.config.ts` |
-| SvelteKit | `PUBLIC_` | `svelte.config.js` |
-| CRA | `REACT_APP_` | N/A (eject or craco) |
+| Framework | Where the values are set | How the component reads them |
+|-----------|-------------------------|------------------------------|
+| Next.js | `env` in `next.config.mjs` | `process.env.NEXT_PUBLIC_*` |
+| Vite (React, Vue, Svelte) and SvelteKit | `define` in `vite.config.ts` | `import.meta.env.VITE_*` |
+| Nuxt | `runtimeConfig.public` in `nuxt.config.ts` | `useRuntimeConfig().public` |
+| Create React App | `REACT_APP_*` variables in the shell that runs the build | `process.env.REACT_APP_*` |
