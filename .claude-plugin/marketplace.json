@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.65.2",
+      "version": "2.66.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -71,7 +71,7 @@
       "name": "android-play-plugin",
       "source": "./plugins/android-play-plugin",
       "description": "Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -152,7 +152,7 @@
       "name": "bios-plugin",
       "source": "./plugins/bios-plugin",
       "description": "BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.11",
+      "version": "3.52.12",
       "author": {
         "name": "Lauri Gates"
       },
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.3.2",
+      "version": "3.4.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.23.12",
+      "version": "2.24.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -764,7 +764,7 @@
       "name": "linux-plugin",
       "source": "./plugins/linux-plugin",
       "description": "Linux workstation operations - disk-usage forensics and space recovery across root and data drives, with a usual-suspects scanner for caches, build dirs, runner workspaces and model stores, and laptop battery drain measurement while off, suspended or idle",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -793,7 +793,7 @@
       "name": "macos-plugin",
       "source": "./plugins/macos-plugin",
       "description": "macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.22.0",
+      "version": "1.22.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1124,7 +1124,7 @@
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.18.3",
+      "version": "2.19.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1186,7 +1186,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.20.5",
+      "version": "1.21.0",
       "author": {
         "name": "Lauri Gates"
       },

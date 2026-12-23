@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.22.0...session-plugin-v1.22.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **session-plugin:** drop heredoc bodies from the distill digest, name the main checkout ([770a537](https://github.com/laurigates/claude-plugins/commit/770a537f038011d33773487f042c2701b40c3e94)), closes [#4160](https://github.com/laurigates/claude-plugins/issues/4160)
+
 ## [1.22.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.6...session-plugin-v1.22.0) (2026-12-23)
 
 

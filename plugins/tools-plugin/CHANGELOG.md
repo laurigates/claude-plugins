@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.19.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.3...tools-plugin-v2.19.0) (2026-12-23)
+
+
+### Features
+
+* **tools-plugin:** Claude can start generate-image, social preview uses it ([088e84a](https://github.com/laurigates/claude-plugins/commit/088e84ab66466f8dc17d00c28b7b138cc80daacb)), closes [#3800](https://github.com/laurigates/claude-plugins/issues/3800)
+
+
+### Bug Fixes
+
+* **tools-plugin:** FORCE_COLOR=0 no longer turns colour on in the styling snippet ([f5d0933](https://github.com/laurigates/claude-plugins/commit/f5d0933b2c5a17939d6972488a282a1457ede7fb)), closes [#4175](https://github.com/laurigates/claude-plugins/issues/4175)
+
 ## [2.18.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.2...tools-plugin-v2.18.3) (2026-12-23)
 
 

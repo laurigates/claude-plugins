@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.2.1...android-play-plugin-v1.3.0) (2026-12-23)
+
+
+### Features
+
+* **agent-patterns-plugin:** add user-command-handoff for commands the user runs ([7ab859e](https://github.com/laurigates/claude-plugins/commit/7ab859e5aae7fc1bb9fb62c4380e8b0c797a1714)), closes [#4061](https://github.com/laurigates/claude-plugins/issues/4061)
+
 ## [1.2.1](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.2.0...android-play-plugin-v1.2.1) (2026-12-23)
 
 

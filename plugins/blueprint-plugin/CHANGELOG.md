@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.12](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.11...blueprint-plugin-v3.52.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** name missing sections, skip templates, never pass an unchecked document ([ea554d0](https://github.com/laurigates/claude-plugins/commit/ea554d09ef855b2e417a5382e3c645ba4bedd5b5)), closes [#4141](https://github.com/laurigates/claude-plugins/issues/4141)
+
 ## [3.52.11](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.10...blueprint-plugin-v3.52.11) (2026-12-23)
 
 

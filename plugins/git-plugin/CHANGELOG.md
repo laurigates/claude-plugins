@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.2...git-plugin-v3.4.0) (2026-12-23)
+
+
+### Features
+
+* **git-plugin:** .github/merge-method overrides the merge rule, docs commits count as corrections ([ce57fc9](https://github.com/laurigates/claude-plugins/commit/ce57fc9285fe6580159f5a256babcbd5d54b9aff)), closes [#4127](https://github.com/laurigates/claude-plugins/issues/4127)
+* **tools-plugin:** Claude can start generate-image, social preview uses it ([088e84a](https://github.com/laurigates/claude-plugins/commit/088e84ab66466f8dc17d00c28b7b138cc80daacb)), closes [#3800](https://github.com/laurigates/claude-plugins/issues/3800)
+* **workflow-orchestration-plugin:** report-only defects no longer hold a correct unit ([25d2680](https://github.com/laurigates/claude-plugins/commit/25d2680993568c7e094c94a2157f8b7088fd9591)), closes [#4123](https://github.com/laurigates/claude-plugins/issues/4123)
+
 ## [3.3.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.1...git-plugin-v3.3.2) (2026-12-23)
 
 
