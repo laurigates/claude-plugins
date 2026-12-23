@@ -3,7 +3,8 @@
 # Covers: churn exclusion, cross-session recurrence, commit-bracketing,
 # just-coverage exclusion, exact HOT_FILES, .claude/worktrees prune, SKIP on
 # empty/missing, --summary shape, the RULE_HINTS_FROM_TOOLING denial signal,
-# and (TEST N, #2683) argument stability + compound-line exclusion.
+# (TEST N, #2683) argument stability + compound-line exclusion, and (TEST Q)
+# the HAND_ROLLED signal.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -522,6 +523,92 @@ check "P6: Claude lookup stays authoritative" "$out" "TRANSCRIPT_FORMAT=claude-c
 out=$(PI_SESSION_FILE="$PI_FILE" run_oc)
 check "P7: pi fallback is tried before OpenCode" "$out" "TRANSCRIPT_FORMAT=pi"
 unset OC_ARGV_LOG
+
+# --- TEST Q: hand-rolled operations (HAND_ROLLED) ------------------------------
+# The shapes RECIPE_CANDIDATES drops on purpose (scripts written to a scratch
+# directory, wait loops) are the ones a session writes when no skill covers the
+# operation. Each positive is paired with a negative.
+Q_PROJECTS="$SANDBOX/q-projects"
+mkdir -p "$Q_PROJECTS/-q-slug" "$Q_PROJECTS/-q-neg"
+Q_SID="66666666-6666-6666-6666-666666666666"
+Q_NEG_SID="77777777-7777-7777-7777-777777777777"
+created() { jq -cn --arg p "$1" '{toolUseResult:{type:"create",filePath:$p}}'; }
+Q_HEREDOC=$'cat > /tmp/x/land.sh <<\'EOF\'\nuntil gh run list; do sleep 5; done\necho HEREDOC_BODY_SENTINEL\nEOF'
+Q_LOOP='until gh run list --json status | grep -q completed; do sleep 15; done'
+{
+  created /private/tmp/claude-1/s/scratchpad/probe.py
+  created /private/tmp/claude-1/s/scratchpad/probe.py   # same file again: one script
+  bash_line "$Q_HEREDOC"                                # its body's loop is not a second hit
+  bash_line "$Q_LOOP"
+} > "$Q_PROJECTS/-q-slug/$Q_SID.jsonl"
+{
+  created /repo/src/app.py                              # in the repo, not a scratch dir
+  created /repo/mytmp/tool.sh                           # a directory only ending in "tmp"
+  created /tmp/x/notes.md                               # not a script
+  jq -cn '{toolUseResult:{type:"update",filePath:"/tmp/x/old.sh"}}'
+  bash_line 'until test -f ready; do :; done'           # a loop that does not wait
+  bash_line 'sleep 5'                                   # a wait without a loop
+  bash_line 'cat > src/gen.sh <<EOF
+echo hi
+EOF'
+} > "$Q_PROJECTS/-q-neg/$Q_NEG_SID.jsonl"
+run_q() {
+  local sid="$1"; shift
+  DISTILL_SURVEY_PROJECTS_DIR="$Q_PROJECTS" DISTILL_SURVEY_JUST_BIN="$STUB/just" \
+    bash "$COLLECTOR" --session-id "$sid" --project-dir "$PROJ" "$@"
+}
+hand_rolled() { sed -n '/=== HAND_ROLLED ===/,/=== END HAND_ROLLED ===/p' <<<"$1"; }
+sm=$(run_q "$Q_SID" --summary)
+check "Q: summary counts two scripts and one wait loop" "$sm" "HAND_ROLLED_COUNT=3"
+check "Q: the shapes stay out of the recipe candidates" "$sm" "RECIPE_CANDIDATE_COUNT=0"
+out=$(run_q "$Q_SID")
+hr=$(hand_rolled "$out")
+check "Q: section count" "$hr" "COUNT=3"
+check "Q: created script named by basename" "$hr" "SCRIPT_1=probe.py"
+check "Q: heredoc script named by basename" "$hr" "SCRIPT_2=land.sh"
+check "Q: wait loops counted" "$hr" "WAIT_LOOP_COUNT=1"
+check_absent "Q: no directory is printed" "$hr" "/tmp"
+check_absent "Q: no heredoc body in the section" "$hr" "HEREDOC_BODY_SENTINEL"
+check "Q: none of the negatives count" "$(run_q "$Q_NEG_SID" --summary)" "HAND_ROLLED_COUNT=0"
+# `for … sleep`, `cat <<EOF > file` and `tee file <<EOF` are the same shapes.
+{
+  bash_line 'for i in 1 2 3; do gh run view 1 && break; sleep 20; done'
+  bash_line $'cat <<\'EOF\' > "/tmp/y/a.sh"\necho a\nEOF'
+  bash_line $'tee /tmp/y/b.py <<EOF\nprint(1)\nEOF'
+} > "$Q_PROJECTS/-q-slug/88888888-8888-8888-8888-888888888888.jsonl"
+hr=$(hand_rolled "$(run_q 88888888-8888-8888-8888-888888888888)")
+check "Q: for loop with sleep counted" "$hr" "WAIT_LOOP_COUNT=1"
+check "Q: cat with the redirect last" "$hr" "SCRIPT_1=a.sh"
+check "Q: tee with a heredoc" "$hr" "SCRIPT_2=b.py"
+# The listing is capped, and says so.
+for i in $(seq 1 25); do created "/tmp/many/s$i.sh"; done > "$Q_PROJECTS/-q-slug/99999999-9999-9999-9999-999999999999.jsonl"
+hr=$(hand_rolled "$(run_q 99999999-9999-9999-9999-999999999999)")
+check "Q: the count is not capped" "$hr" "COUNT=25"
+check "Q: the listing is capped with a TRUNCATED line" "$hr" "TRUNCATED=25 scripts, showing 20"
+check_absent "Q: nothing listed past the cap" "$hr" "SCRIPT_21="
+# SKIP path.
+skip_out=$(DISTILL_SURVEY_PROJECTS_DIR="$EMPTY" bash "$COLLECTOR" --session-id "$SID" --project-dir "$PROJ" --summary)
+check "Q: SKIP summary carries a zero" "$skip_out" "HAND_ROLLED_COUNT=0"
+skip_out=$(DISTILL_SURVEY_PROJECTS_DIR="$EMPTY" bash "$COLLECTOR" --session-id "$SID" --project-dir "$PROJ")
+check "Q: SKIP digest carries the section" "$(hand_rolled "$skip_out")" "COUNT=0"
+# pi and OpenCode reach the same extraction through their translations.
+Q_PI="$SANDBOX/pi-q/2026-01-02T00-00-00-000Z_q.jsonl"
+mkdir -p "${Q_PI%/*}"
+{
+  pi_header_line "01a0aaaa-0000-7000-8000-00000000000q"
+  pi_call w1 write "$(jq -cn '{path:"/tmp/x/probe.py",content:"x"}')"; pi_result w1 write false
+  pi_bash c1 "$Q_HEREDOC"
+  pi_bash c2 "$Q_LOOP"
+} > "$Q_PI"
+sm=$(DISTILL_SURVEY_PROJECTS_DIR="$NO_CLAUDE" DISTILL_SURVEY_JUST_BIN="$STUB/just" PI_SESSION_FILE="$Q_PI" \
+  bash "$COLLECTOR" --project-dir "$PROJ" --summary)
+check "Q: pi parity" "$sm" "HAND_ROLLED_COUNT=3"
+{
+  oc_tool w1 write completed "$(jq -cn '{filePath:"/tmp/x/probe.py",content:"x"}')"
+  oc_bash c1 "$Q_HEREDOC"
+  oc_bash c2 "$Q_LOOP"
+} | oc_session ses_handrolled "" > "$OC_FIX/ses_handrolled.json"
+check "Q: OpenCode parity" "$(OC_SID=ses_handrolled run_oc --summary)" "HAND_ROLLED_COUNT=3"
 
 echo "---"
 echo "PASS=$pass FAIL=$fail"

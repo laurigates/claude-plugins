@@ -1,7 +1,7 @@
 ---
 name: session-distill
 description: "This session's durable learnings, each routed to one home: a rule, recipe, local skill, or plugin PR. Use when a session taught something worth keeping, or asked to distill or codify it."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(mktemp *), Bash(echo *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(gh pr *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(git push *), Bash(gh label *), Read, Grep, Glob, Edit, Write, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(mktemp *), Bash(echo *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(gh pr *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(git push *), Bash(gh label *), Bash(gh repo list *), Bash(gh issue list *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, TodoWrite
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
@@ -26,6 +26,7 @@ Distill session insights into reusable project knowledge.
 | Asked to "codify the workflow" or "analyze and promote session patterns to rules" | Need a one-off implementation, not a reusable rule -> implement directly |
 | A pattern is reusable **beyond this repo** and belongs in a shared plugin/skill | The learning is project-specific -> keep it in this repo's `.claude/rules` |
 | The session **invented a technique** with no home skill yet, or one a named plugin's skill is missing | Reporting friction/errors for triage -> `feedback-plugin:feedback-session` (the error loop) |
+| The session did a multi-step operation **by hand that no skill covers**, not worked out enough to promote | A skill covered it but was not loaded -> nothing to record |
 
 Reached via the end-of-session flow: [references/auto-surfacing.md](references/auto-surfacing.md).
 
@@ -52,7 +53,7 @@ text; in that case run the three `find` commands yourself before Step 1.
 | `--process` | Only analyze potential process/methodology captures (script+recipe or project-local `.claude/skills/` skill) |
 | `--all` | Analyze all categories (default) |
 | `--dry-run` | Show proposals without applying changes |
-| `--orchestrated` | Set by `session-plugin:session-end`. Apply `[UPDATE]` / `[NEW]` without any `AskUserQuestion`, whatever the permission mode; return each `[PROMOTE]` and `[REDUNDANT]` proposal as a `DEFERRED: <proposal>` line in the Step 5 report instead of asking — session-end confirms them in its single question |
+| `--orchestrated` | Set by `session-plugin:session-end`. Apply `[UPDATE]` / `[NEW]` without any `AskUserQuestion`, whatever the permission mode; return each `[PROMOTE]` and `[REDUNDANT]` proposal as a `DEFERRED: <proposal>` line in the Step 5 report instead of asking — session-end confirms them in its single question. A `[GAP]` record is posted when its gates pass, and otherwise returned the same way |
 
 ## Tool Call Efficiency
 
@@ -74,7 +75,7 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh" \
   --session-id "${CLAUDE_SESSION_ID}" --window-sessions 10
 ```
 
-Consume the digest (`RECIPE_CANDIDATES`, `HOT_FILES`, `COMMIT_INTERVALS` +
+Consume the digest (`RECIPE_CANDIDATES`, `HOT_FILES`, `HAND_ROLLED`, `COMMIT_INTERVALS` +
 `COMMAND_DIGEST`, `RULE_HINTS_FROM_TOOLING`); field meanings and the pi fallback:
 [references/collector-digest.md](references/collector-digest.md).
 
@@ -106,9 +107,17 @@ Read in one response, evaluate in one pass.
 command → a `just` recipe; a multi-step workflow → a script or a project-local
 skill (see `--process`).
 
+**Coverage gaps** (`--all` and `--orchestrated`): take the list session-end
+passed, or build it from `HAND_ROLLED` and the conversation. When only gaps
+qualified, skip the rule, skill and recipe reading.
+
 ### Step 3: Present proposals
 
-Categorize as: `[UPDATE]`, `[SKIP]`, `[NEW]`, `[REDUNDANT]`, or `[PROMOTE]` with file paths and reasons.
+Categorize as: `[UPDATE]`, `[SKIP]`, `[NEW]`, `[REDUNDANT]`, `[PROMOTE]` or `[GAP]` with file paths and reasons.
+
+`[GAP]` is an operation done by hand that no skill covers and another repo could
+need. What qualifies, the record and its gates are in
+[references/coverage-gaps.md](references/coverage-gaps.md).
 
 `[PROMOTE]` is the additive, cross-repo category: it targets a marketplace
 plugin and is applied as a PR, never an edit to the current repo. When it
@@ -119,6 +128,12 @@ applies is in [references/promote.md](references/promote.md#when-to-promote).
 If `--dry-run`: skip this step. If `--orchestrated`: apply `[UPDATE]` / `[NEW]`
 directly and defer `[PROMOTE]` / `[REDUNDANT]` as `DEFERRED:` lines — no
 `AskUserQuestion` in this step.
+
+Record each `[GAP]` with `coverage-gap-register.sh`, as
+[references/coverage-gaps.md](references/coverage-gaps.md#recording-it) says.
+The script decides whether it may be posted without a question; anything it did
+not post is a `DEFERRED:` line, or a question when this skill runs on its own.
+A gap seen in two runs is also proposed as a `[PROMOTE]`.
 
 Apply per the active permission mode — auto mode applies directly but **retains
 `AskUserQuestion` for destructive `[REDUNDANT]` removals**; manual mode confirms
@@ -134,12 +149,13 @@ repo's default branch.
 ### Step 5: Report summary
 
 Output concise summary of changes made, including any `[PROMOTE]` PRs opened
-(with their URLs) so the promotion is traceable.
+(with their URLs) so the promotion is traceable. List each `[GAP]` as recorded
+(comment URL), deferred or dropped, with the reason.
 
 ## Routing a learning to a destination
 
 Each surviving insight goes to exactly one home (rule, `just` recipe, script +
-recipe, project-local `.claude/skills/` skill, or `[PROMOTE]` PR); table and
+recipe, project-local `.claude/skills/` skill, `[PROMOTE]` PR, or `[GAP]` record); table and
 `--process` split: [references/routing.md](references/routing.md).
 
 ## Cross-Repo Promotion ([PROMOTE])

@@ -29,6 +29,9 @@
 #     no placeholders at all is stable by construction
 #   - compound/control-flow lines (`;`, `&&`, `||`, loop keywords) are
 #     workflows, not recipes — they belong to --process if anywhere
+#   - hand-rolled operations: a script created under a scratch directory, or a
+#     loop that waits with `sleep`, marks an operation no skill or recipe did.
+#     Names and counts only; whether it is a coverage gap is the skill's call
 #
 # Graceful degradation (mirrors health-plugin's check-usage.sh): projects dir
 # missing / this session's transcript not found / fewer than --min-sessions
@@ -72,6 +75,7 @@ MAX_DIGEST=50
 MAX_INTERVALS=25
 MAX_INTERVAL_CMDS=20
 MAX_HOTFILES=30
+MAX_SCRIPTS=20
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -359,6 +363,7 @@ emit_skip() {
     echo "RECIPE_CANDIDATE_COUNT=0"
     echo "HOT_FILE_COUNT=0"
     echo "PROCESS_SIGNAL=0"
+    echo "HAND_ROLLED_COUNT=0"
     echo "STATUS=SKIP"
     echo "ISSUE_COUNT=0"
     echo "=== END DISTILL SURVEY SUMMARY ==="
@@ -374,7 +379,7 @@ emit_skip() {
   echo "STATUS=SKIP"
   echo "ISSUE_COUNT=0"
   echo "=== END SESSION_META ==="
-  for sec in RECIPE_CANDIDATES HOT_FILES COMMIT_INTERVALS COMMAND_DIGEST; do
+  for sec in RECIPE_CANDIDATES HOT_FILES HAND_ROLLED COMMIT_INTERVALS COMMAND_DIGEST; do
     echo "=== ${sec} ==="
     echo "COUNT=0"
     echo "STATUS=SKIP"
@@ -712,6 +717,43 @@ for kind in "${denial_order[@]:-}"; do
   [ "${denial_count[$kind]}" -gt "$max_denial" ] && max_denial=${denial_count[$kind]}
 done
 
+# ---------------------------------------------------------------------------
+# HAND_ROLLED — "S<TAB><path>" per script created under a scratch directory
+# (Write tool, or a cat/tee heredoc in a Bash command), "L" per Bash command
+# whose loop waits with `sleep`. A command that writes a script is not also read
+# as a loop: the loop is usually in the heredoc body.
+# ---------------------------------------------------------------------------
+# shellcheck disable=SC2016  # a jq program: $written is a jq variable, not shell
+HAND_ROLLED_JQ='
+  def scratch_script: test("(^|/)(scratchpad|tmp|T)/")
+    and test("\\.(sh|bash|zsh|py|mjs|cjs|js|ts|jq|awk)$");
+  if (.toolUseResult | type) == "object" then
+    .toolUseResult | select(.type == "create") | .filePath
+    | select(type == "string" and scratch_script) | "S\t" + .
+  elif .type == "assistant" then
+    .message.content[]? | select(type == "object" and .type == "tool_use" and .name == "Bash")
+    | .input.command | select(type == "string")
+    | [ split("\n")[] | select(test("\\b(cat|tee)\\b.*<<"))
+        | scan("(?:>{1,2}|\\btee(?:\\s+-a)?\\s)\\s*[\"\u0027]?([^\\s\"\u0027<>;|&]+)") | .[0]
+        | select(scratch_script) ] as $written
+    | if ($written | length) > 0 then $written[] | "S\t" + .
+      elif test("\\b(until|while|for)\\b[\\s\\S]*\\bdo\\b[\\s\\S]*\\bsleep\\s") then "L"
+      else empty end
+  else empty end
+'
+declare -A script_seen=()
+declare -a script_names=()
+wait_loops=0
+while IFS=$'\t' read -r kind fpath; do
+  case "$kind" in
+    L) wait_loops=$((wait_loops + 1)) ;;
+    S) [ -n "${script_seen[$fpath]+x}" ] && continue
+       script_seen["$fpath"]=1
+       script_names+=("${fpath##*/}") ;;
+  esac
+done < <(jq -r "$HAND_ROLLED_JQ" "$session_file" 2>/dev/null)
+hand_rolled_count=$(( ${#script_names[@]} + wait_loops ))
+
 # process signal = commit-terminated intervals with ≥3 distinct non-churn cmds
 process_signal=0
 
@@ -740,6 +782,7 @@ if [ "$summary_mode" = true ]; then
   echo "RECIPE_CANDIDATE_COUNT=${#cand_lines[@]}"
   echo "HOT_FILE_COUNT=${hot_count}"
   echo "PROCESS_SIGNAL=${process_signal}"
+  echo "HAND_ROLLED_COUNT=${hand_rolled_count}"
   echo "STATUS=OK"
   echo "ISSUE_COUNT=0"
   echo "=== END DISTILL SURVEY SUMMARY ==="
@@ -804,6 +847,19 @@ if [ "${#hot_emit[@]}" -gt 0 ]; then
 fi
 echo "STATUS=OK"
 echo "=== END HOT_FILES ==="
+
+echo "=== HAND_ROLLED ==="
+echo "COUNT=${hand_rolled_count}"
+idx=0
+for script_name in "${script_names[@]:-}"; do
+  [ -n "$script_name" ] || continue
+  idx=$((idx + 1))
+  [ "$idx" -gt "$MAX_SCRIPTS" ] && { echo "TRUNCATED=${#script_names[@]} scripts, showing ${MAX_SCRIPTS}"; break; }
+  echo "SCRIPT_${idx}=${script_name}"
+done
+echo "WAIT_LOOP_COUNT=${wait_loops}"
+echo "STATUS=OK"
+echo "=== END HAND_ROLLED ==="
 
 echo "=== COMMIT_INTERVALS ==="
 interval=0

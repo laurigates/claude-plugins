@@ -17,9 +17,9 @@ Design background: [`docs/archive/session-plugin-workflow.md`](../../docs/archiv
 |---|---|
 | `session-spinup` | Read-only session-start briefing: open taskwarrior tasks, git state (uncommitted / unpushed / open PRs), optional journal todos |
 | `session-wrap` | End-of-session capture of loose threads to taskwarrior, an optional journal, GitHub follow-up issues, and upstream issue/PR candidates (track-for-later or verify-then-file, never blind). Skips anything an open PR/issue already tracks — those resurface via `session-spinup` |
-| `session-end` | Orchestrator: one survey; runs the reversible part of wrap / distill / taskwarrior-sync / blueprint tracker-sync at once, files gated workflow-capture issues and feedback issues, then asks **one** question for the rest of the outward-facing items (journal, GitHub filings, `[PROMOTE]` PRs). Never walks the untouched taskwarrior backlog. Ends every run with a copyable handoff prompt for continuing in a new session |
+| `session-end` | Orchestrator: one survey; runs the reversible part of wrap / distill / taskwarrior-sync / blueprint tracker-sync at once, files gated workflow-capture issues and feedback issues, then asks **one** question for the rest of the outward-facing items (journal, GitHub filings, `[PROMOTE]` PRs). Never walks the untouched taskwarrior backlog. Every run checks for operations done by hand that no skill covers and prints the result. Ends every run with a copyable handoff prompt for continuing in a new session |
 | `session-workflow-capture` | Turns the Workflow-tool scripts this session ran into issues: a reusable pattern becomes a proposal to save or template it (calling repo when repo-specific, the plugins repo when generic), and friction in a workflow becomes a fix request. Generic drafts pass the `check-issue-draft.sh` leak scan and `agent-patterns-plugin:cold-read-gate` before filing; friction in plugin-shipped workflows is filed in `feedback-plugin:feedback-session`'s `session-feedback` shape so its weekly friction review reads it. `--usage` reports how often saved workflows actually run, from the read-only `workflow-capture-survey.sh` collector |
-| `session-distill` | Routes each durable learning from this session to one home — a `.claude/rules/` entry, a justfile recipe, a process capture (project-local `.claude/skills/` or `scripts/`+recipe), or a marketplace plugin PR; driven by the read-only `distill-survey.sh` collector |
+| `session-distill` | Routes each durable learning from this session to one home — a `.claude/rules/` entry, a justfile recipe, a process capture (project-local `.claude/skills/` or `scripts/`+recipe), a marketplace plugin PR, or a comment on the [coverage-gap register](#coverage-gap-register-scriptscoverage-gap-registersh); driven by the read-only `distill-survey.sh` collector |
 
 `session-end` also references `feedback-plugin:feedback-session` (the
 plugin-feedback pass) and `blueprint-plugin:blueprint-feature-tracker-sync`
@@ -484,12 +484,14 @@ by argument stability instead.
 | `--window-days N` | window by age instead of count |
 | `--min-sessions N` | SKIP below this many transcripts (default 1) |
 | `--project-dir <path>` / `--home-dir <path>` | project root / home (transcripts live under `<home>/.claude/projects`) |
-| `--summary` | coarse counts only (`RECIPE_CANDIDATE_COUNT`, `HOT_FILE_COUNT`, `PROCESS_SIGNAL`, `TRANSCRIPT_AVAILABLE`) — used by session-end's Distill qualify gate |
+| `--summary` | coarse counts only (`RECIPE_CANDIDATE_COUNT`, `HOT_FILE_COUNT`, `PROCESS_SIGNAL`, `HAND_ROLLED_COUNT`, `TRANSCRIPT_AVAILABLE`) — used by session-end's Distill qualify gate and coverage-gap check |
 
 Sections: `SESSION_META`, `RECIPE_CANDIDATES` (novel + recurring/bracketed
 commands with `_FIRST`/`_SESSIONS`/`_NOVEL_TOKENS`/`_STABLE_ARGS`, the last
 naming the repeated concrete argument — or `literal` — that let the shape
 through), `HOT_FILES` (files edited ≥3× this session, exact paths),
+`HAND_ROLLED` (names of scripts created under a scratch directory, and the
+number of commands that wait in a `sleep` loop),
 `COMMIT_INTERVALS`, `COMMAND_DIGEST`,
 and `RULE_HINTS_FROM_TOOLING` (repeated permission/auth denials — the only
 mechanical rule signal). Degrades to `TRANSCRIPT_AVAILABLE=false` +
@@ -528,6 +530,30 @@ without `--session-id` the OpenCode id is reported.
 Test seams: `DISTILL_SURVEY_PROJECTS_DIR`, `DISTILL_SURVEY_JUST_BIN`, `DISTILL_SURVEY_OPENCODE_BIN`, `PI_SESSION_FILE`, `OPENCODE_SESSION_ID`.
 Regression test: `scripts/tests/test-distill-survey.sh` (run directly with
 bash).
+
+## Coverage-gap register (`scripts/coverage-gap-register.sh`)
+
+`session-end` checks on every run for operations done by hand that no skill
+covers. `session-distill` records each one as a comment on a single standing
+issue, the open `epic` whose title starts with `Coverage gaps:` in the
+repository `plugin.json` names. The same `gap:` slug from two distinct runs
+prints `PROMOTE_READY=true`. The script never creates an issue.
+
+| Call | Does |
+|---|---|
+| `--list` | Prints `GAP_n=<slug>\|<runs>\|<open or resolved>\|<operation>` |
+| `--record <file> --session-id <id> --deny-file <file>` | Scans the record with `check-issue-draft.sh --audience public`, checks the owner, then posts one comment per run |
+| `--approved` | With `--record`: the user selected this record, so the owner rule and scan warnings no longer hold it back. A scan error still blocks |
+
+The owner rule is read from the calling repository's remotes: unless every one
+is on github.com under the register's owner, the record comes back as
+`OUTCOME=DEFERRED` and nothing is sent. If you use this plugin outside its
+author's repositories, that is every record, so nothing is posted unasked. The
+posted run key is a hash of the session id. Outcomes and exit codes are in the
+script's header.
+
+Test seam: `COVERAGE_GAP_GH_BIN`. Regression test:
+`scripts/tests/test-coverage-gap-register.sh` (run directly with bash).
 
 ## Confirmation-gate convention
 

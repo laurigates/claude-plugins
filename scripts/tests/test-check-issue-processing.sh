@@ -209,6 +209,19 @@ run "$tmp/k"
 assert "K workflow-capture template without section exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "K names the workflow-capture template" "$(contains "$OUT" 'TYPE=missing_processing.*session-workflow-capture/references/issue-format.md')"
 
+# --- M: coverage-gap register body without the section ----------------------
+make_project "$tmp/m"
+gaps_doc="$tmp/m/plugins/session-plugin/skills/session-distill/references/coverage-gaps.md"
+mkdir -p "${gaps_doc%/*}"
+printf '## Register\n## Processing\n- x\n' > "$gaps_doc"
+run "$tmp/m"
+assert "M register template with section exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
+assert "M counts the register template" "$(contains "$OUT" 'ISSUE_TEMPLATES_CHECKED=2')"
+printf '## Register\n' > "$gaps_doc"
+run "$tmp/m"
+assert "M register template without section exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
+assert "M names the register template" "$(contains "$OUT" 'TYPE=missing_processing.*session-distill/references/coverage-gaps.md')"
+
 # --- G: nothing scanned -------------------------------------------------------
 make_project "$tmp/g"
 rm "$tmp/g/.github/workflows/report.yml"

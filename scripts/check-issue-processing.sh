@@ -20,8 +20,8 @@
 #     `## Processing` in its script or env, where its `--processing` value lives
 # plus:
 #   - each skill-shipped issue body template in ISSUE_TEMPLATES (the
-#     feedback-session template, the session-workflow-capture template) must
-#     contain `## Processing`; a template absent from the tree is skipped
+#     feedback-session template, the session-workflow-capture template, the
+#     session-distill coverage-gap register) must contain `## Processing`; a template absent from the tree is skipped
 #   - every label (and title) on scripts/issue-grouping-exempt.txt, the list of
 #     recurring machine-filed and feedback issues, except `epic`, must be named
 #     in docs/issue-lifecycle.md
@@ -76,10 +76,12 @@ EXEMPT_SITES = {
 SCRIPT_TO_ISSUE = re.compile(r"^(\./\.github/actions/script-to-issue|laurigates/\.github/\.github/actions/script-to-issue@\S+)$")
 FEEDBACK_TEMPLATE = "plugins/feedback-plugin/skills/feedback-session/references/issue-format.md"
 # Skill-shipped issue body templates. The workflow-capture one files pattern and
-# friction issues into the calling repo or the plugins repo.
+# friction issues into the calling repo or the plugins repo; the coverage-gaps
+# one is the body of the single standing register issue.
 ISSUE_TEMPLATES = [
     FEEDBACK_TEMPLATE,
     "plugins/session-plugin/skills/session-workflow-capture/references/issue-format.md",
+    "plugins/session-plugin/skills/session-distill/references/coverage-gaps.md",
 ]
 LIFECYCLE_DOC = "docs/issue-lifecycle.md"
 EXEMPT_LIST = "scripts/issue-grouping-exempt.txt"
