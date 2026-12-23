@@ -1,10 +1,10 @@
 ---
 created: 2026-04-24
-modified: 2026-12-03
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-04-24
+reviewed: 2026-12-23
 description: "Skill-overlap report for a plugin repo — confusable siblings, split-pressure, merge candidates. Use when two skills seem to answer one request, or a long SKILL.md may need a REFERENCE.md split."
-allowed-tools: Read, TodoWrite
+allowed-tools: Bash(python3 scripts/audit-skill-structure.py *), Bash(python3 scripts/audit-skill-descriptions.py *), Bash(bash scripts/plugin-compliance-check.sh *), Bash(jq *), Bash(find *), Read, AskUserQuestion, TodoWrite
 args: "[--plugin <name>] [--strict]"
 argument-hint: "[--plugin <name>] [--strict]"
 name: health-skill-audit
@@ -27,10 +27,10 @@ Complements the other skill audits — this skill assumes frontmatter hygiene is
 
 ## Context
 
-- Analyzer: !`find . -path '*/scripts/*' -maxdepth 3 -name audit-skill-structure.py -type f`
-- Prior output: !`find . -path '*/tmp/skill-audit/*' -maxdepth 3 -type f`
-- Compliance pre-check: !`find . -path '*/scripts/*' -maxdepth 3 -name plugin-compliance-check.sh -type f`
-- Description pre-check: !`find . -path '*/scripts/*' -maxdepth 3 -name audit-skill-descriptions.py -type f`
+- Analyzer: !`find . -maxdepth 3 -path '*/scripts/*' -name audit-skill-structure.py -type f`
+- Prior output: !`find . -maxdepth 3 -path '*/tmp/skill-audit/*' -type f`
+- Compliance pre-check: !`find . -maxdepth 3 -path '*/scripts/*' -name plugin-compliance-check.sh -type f`
+- Description pre-check: !`find . -maxdepth 3 -path '*/scripts/*' -name audit-skill-descriptions.py -type f`
 
 ## Parameters
 
@@ -49,7 +49,7 @@ Execute this skill-structure audit:
 
 These audits own orthogonal concerns. Run them first and resolve their findings before triaging this skill's output:
 
-1. `scripts/plugin-compliance-check.sh` — frontmatter, size budget, body corruption
+1. `bash scripts/plugin-compliance-check.sh` — frontmatter, size budget, body corruption
 2. `python3 scripts/audit-skill-descriptions.py --strict` — `description` fields have trigger phrases
 
 If either reports errors, pause and ask the user whether to continue — a messy frontmatter baseline makes the overlap heuristics noisier.
@@ -77,7 +77,7 @@ The schema for `report.json` and the rationale for every threshold live in [REFE
 Open `tmp/skill-audit/summary.md`. It lists:
 
 1. Top error-tier split candidates (SKILL.md bodies that exceed the hard line limit without a `REFERENCE.md`)
-2. Largest overlap clusters (by number of flagged pairs)
+2. Largest overlap clusters (members, and how many pairs were flagged)
 3. Pointers to the three detail reports
 
 ### Step 4: For each overlap cluster, decide the disposition
@@ -120,7 +120,7 @@ File a GitHub issue per consolidation decision rather than bundling them.
 
 - `report.json` is the source of truth for any follow-up PRs — cite the relevant JSON entries in PR descriptions
 - Each cluster or split candidate acted upon lands as its own PR
-- Add a regression fixture under `tmp/fixtures/` if a fix should be prevented from recurring (see `.claude/rules/regression-testing.md`)
+- Add a regression check when a fixed problem must not come back (see `.claude/rules/regression-testing.md`); `tmp/` is git-ignored, so nothing kept there protects anything
 
 ## Agentic Optimizations
 
@@ -130,7 +130,7 @@ File a GitHub issue per consolidation decision rather than bundling them.
 | Single-plugin scan | `python3 scripts/audit-skill-structure.py --plugin configure-plugin` |
 | CI-gating run | `python3 scripts/audit-skill-structure.py --strict` |
 | Top splits only | `jq '.split_candidates \| sort_by(-.lines) \| .[:10]' tmp/skill-audit/report.json` |
-| Top clusters only | `jq '.overlap_clusters \| sort_by(-(.pairs \| length)) \| .[:10]' tmp/skill-audit/report.json` |
+| Top clusters only | `jq '.overlap_clusters \| sort_by(-(.members \| length)) \| .[:10]' tmp/skill-audit/report.json` |
 
 ## See Also
 

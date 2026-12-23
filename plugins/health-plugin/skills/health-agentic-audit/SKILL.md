@@ -1,11 +1,11 @@
 ---
 created: 2026-02-05
-modified: 2026-11-10
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-11-10
+reviewed: 2026-12-23
 user-invocable: false
 description: "Audit skills, commands, and agents for bare CLI commands lacking compact, fail-fast, or JSON flags, and stale reviews. Use when batch-checking skill documentation quality."
-allowed-tools: Bash(find *), Bash(head *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(find *), Bash(head *), Read, Grep, Glob, AskUserQuestion, TodoWrite
 args: "[--fix] [--verbose]"
 argument-hint: "[--fix] [--verbose]"
 name: health-agentic-audit

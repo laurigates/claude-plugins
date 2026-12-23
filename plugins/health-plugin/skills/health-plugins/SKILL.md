@@ -2,7 +2,7 @@
 created: 2026-02-04
 modified: 2026-11-10
 compatibility: claude-code
-reviewed: 2026-11-10
+reviewed: 2026-12-23
 user-invocable: false
 description: "Run check-registry.sh and fix-registry.sh: find orphaned projectPath rows and stale enabledPlugins keys, back up, remove. Use when seeing plugin-already-installed errors or registry drift."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-registry.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/fix-registry.sh *), Bash(claude plugin list *), Bash(claude plugin install *), Read, Glob, Grep, TodoWrite, AskUserQuestion
