@@ -1,11 +1,11 @@
 ---
 created: 2026-12-04
-modified: 2026-12-04
-reviewed: 2026-12-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: homebrew-tap
 description: "Homebrew tap repo: create and maintain homebrew-<name> with Formula/, README, CI. Use when starting a tap, auditing one, or writing its install steps."
 user-invocable: false
-allowed-tools: Bash(brew tap-new *), Bash(brew tap *), Bash(brew trust *), Bash(brew audit *), Bash(brew style *), Bash(brew install *), Bash(brew test *), Bash(gh repo create *), Bash(gh repo view *), Bash(git remote get-url *), Read, Write, Edit, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(brew tap-new *), Bash(brew tap *), Bash(brew trust *), Bash(brew untrust), Bash(brew --repository *), Bash(brew audit *), Bash(brew style *), Bash(brew install *), Bash(brew test *), Bash(gh repo create *), Bash(gh repo view *), Bash(git remote get-url *), Read, Write, Edit, Grep, Glob, AskUserQuestion
 ---
 
 # Homebrew Tap
@@ -45,7 +45,8 @@ homebrew-tap/
 │   └── <name>.rb
 ├── .github/workflows/
 │   ├── tests.yml        # brew test-bot on pull requests
-│   └── publish.yml      # brew pr-pull, when the tap ships bottles
+│   ├── publish.yml      # brew pr-pull, when the tap ships bottles
+│   └── autobump.yml     # scheduled version bumps
 └── README.md
 ```
 
@@ -111,11 +112,14 @@ jobs:
       - run: brew test <owner>/tap/<formula>
 ```
 
-`Homebrew/actions` publishes no release tags, so `@main` is the documented
-ref; pin it to a commit SHA if the repo pins actions. Add an
+`Homebrew/actions` has dated tags (`2026.12.16.1`). Its README and `brew tap-new`
+both pin a commit SHA with the tag in a comment; do the same if the repo pins
+actions. Add an
 `ubuntu-latest` leg when the formula supports Linux.
 
-Before pushing a formula change locally:
+Before pushing a formula change, trust the tap on your own machine once
+(`brew trust <owner>/tap`; a tap you made with `tap-new` is not trusted either),
+then:
 
 | Check | Command |
 |-------|---------|
