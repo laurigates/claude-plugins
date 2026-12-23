@@ -6,10 +6,9 @@
  * what must survive any adaptation.
  *
  * Shape: fan-out-and-synthesize.
- *   Fan-out unit  — one READ-ONLY check agent per applicable roster row.
- *   Loop bound    — `scripts/detect-relevance.sh`'s `RELEVANCE=` rows (or
- *                   `list-components.sh`'s `COMPONENT=` rows), passed in as
- *                   `args.roster`. Never a prose "for each component".
+ *   Fan-out unit  — one READ-ONLY check agent per applicable `cost: run` row.
+ *   Loop bound    — `scripts/quick-check.sh`'s `SKILL=` rows with `COST=run`,
+ *                   passed in as `args.roster`. Never a prose "for each component".
  *   Barrier       — Synthesize. The fix plan has to see every component at once
  *                   to group the ones contending for the same file.
  *
@@ -31,9 +30,10 @@ export const meta = {
   phases: [{ title: 'Check' }, { title: 'Synthesize' }],
 }
 
-// Below this many applicable components the sequential Step 2 pass is cheaper
-// than paying an agent preamble per component. A ceiling AND a floor.
-const FLOOR = 15
+// Below this many `cost: run` components the sequential Step 2 pass is cheaper
+// than paying an agent preamble per component. The caller passes only those
+// rows: a check that just reads files never repays an agent (#3829).
+const FLOOR = 8
 
 // Concurrency ceiling. Each agent invokes a skill that reads files;
 // wider waves buy little and risk the burst rate-limit.
@@ -163,7 +163,7 @@ Required of the report:
 const { roster, projectType, ambiguous = [] } = (typeof args === 'string') ? JSON.parse(args) : args
 
 if (!roster?.length) {
-  log('empty roster — list-components.sh returned STATUS=ERROR; abort')
+  log('empty roster — quick-check.sh printed no COST=run row or STATUS=ERROR; abort')
   return { abort: true, reason: 'empty-roster' }
 }
 
@@ -176,8 +176,8 @@ const skipped = roster
   .filter((r) => !applicable.includes(r))
   .map((r) => ({ ...r, reason: r.tier ? `TIER=SKIP ${r.reason ?? ''}`.trim() : `TYPES=${r.types}` }))
 
-// The floor is as load-bearing as the ceiling: a harness that fires 8 agent
-// preambles to replace 8 skill calls is pure overhead.
+// The floor is as load-bearing as the ceiling: a harness that fires 3 agent
+// preambles to replace 3 skill calls is pure overhead.
 if (applicable.length < FLOOR) {
   log(`${applicable.length} applicable components (< ${FLOOR}) — sequential path is cheaper; abort`)
   return { abort: true, reason: 'below-floor', applicable: applicable.length }
