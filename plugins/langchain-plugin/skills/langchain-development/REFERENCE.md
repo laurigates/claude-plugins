@@ -59,17 +59,20 @@ const response = await modelWithTools.invoke("What is 25 * 4?");
 // Check for tool calls
 if (response.tool_calls?.length) {
   const toolCall = response.tool_calls[0];
-  const result = await calculatorTool.invoke(toolCall.args);
+  // Passing the whole tool call returns a ToolMessage to append to the history
+  const result = await calculatorTool.invoke(toolCall);
 }
 ```
 
 ## RAG (Retrieval-Augmented Generation)
 
+The loaders, the in-memory vector store and the retrieval chains live in
+`@langchain/classic`; `langchain` 1.x no longer exports them.
+
 ### Document Loading
 
 ```typescript
-import { TextLoader } from "langchain/document_loaders/fs/text";
-import { PDFLoader } from "@langchain/community/document_loaders/fs/pdf";
+import { TextLoader } from "@langchain/classic/document_loaders/fs/text";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 
 // Load documents
@@ -87,10 +90,10 @@ const splitDocs = await splitter.splitDocuments(docs);
 ### Vector Store
 
 ```typescript
-import { MemoryVectorStore } from "langchain/vectorstores/memory";
+import { MemoryVectorStore } from "@langchain/classic/vectorstores/memory";
 import { OpenAIEmbeddings } from "@langchain/openai";
 
-const embeddings = new OpenAIEmbeddings();
+const embeddings = new OpenAIEmbeddings({ model: "text-embedding-3-small" });
 const vectorStore = await MemoryVectorStore.fromDocuments(
   splitDocs,
   embeddings,
@@ -103,8 +106,8 @@ const results = await vectorStore.similaritySearch("query", 4);
 ### RAG Chain
 
 ```typescript
-import { createRetrievalChain } from "langchain/chains/retrieval";
-import { createStuffDocumentsChain } from "langchain/chains/combine_documents";
+import { createRetrievalChain } from "@langchain/classic/chains/retrieval";
+import { createStuffDocumentsChain } from "@langchain/classic/chains/combine_documents";
 
 const retriever = vectorStore.asRetriever({ k: 4 });
 

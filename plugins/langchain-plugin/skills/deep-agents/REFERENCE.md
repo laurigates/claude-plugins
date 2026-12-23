@@ -34,28 +34,37 @@ const agent = createDeepAgent({
 
 ## Persistent Memory
 
-Deep Agents inherits LangGraph's `store` for cross-thread memory. Pass a store
-instance to `createDeepAgent` and address conversations by `thread_id`.
+Files live in the thread's state by default, so another thread does not see
+them, and passing `store` alone does not change that. Route a path prefix to a
+`StoreBackend` to keep the files under it across threads.
 
 ```typescript
-import { createDeepAgent } from "deepagents";
+import {
+  CompositeBackend,
+  createDeepAgent,
+  StateBackend,
+  StoreBackend,
+} from "deepagents";
 import { InMemoryStore } from "@langchain/langgraph";
-
-const store = new InMemoryStore();
 
 const agent = createDeepAgent({
   model,
-  store,
+  store: new InMemoryStore(), // use a database-backed store in production
+  backend: new CompositeBackend(new StateBackend(), {
+    // The namespace decides who shares the files: here, every caller
+    "/memories/": new StoreBackend({ namespace: () => ["my-agent"] }),
+  }),
 });
 
-// One thread writes memories...
-const config = { configurable: { thread_id: "session-1" } };
-await agent.invoke(input, config);
+// One thread writes /memories/preferences.md...
+await agent.invoke(input, { configurable: { thread_id: "session-1" } });
 
-// ...a later thread can retrieve them.
-const config2 = { configurable: { thread_id: "session-2" } };
-await agent.invoke(input2, config2);
+// ...and a later thread can read it.
+await agent.invoke(input2, { configurable: { thread_id: "session-2" } });
 ```
+
+To load a memory file into the system prompt at start, also pass
+`memory: ["/memories/AGENTS.md"]`.
 
 ## Checkpointing
 
@@ -84,7 +93,7 @@ await agent.invoke(null, config);
 
 ```typescript
 const agent = createDeepAgent({
-  // Model — provider-prefixed string ("openai:gpt-5") or a model instance
+  // Model — provider-prefixed string ("openai:<current-model-id>") or a model instance
   model,
 
   // Behaviour
@@ -95,6 +104,12 @@ const agent = createDeepAgent({
 
   // Delegation — typed SubAgent definitions (see Multi-Agent Patterns)
   subagents: [researchSubagent, writerSubagent],
+
+  // Optional behaviour, e.g. write_todos
+  middleware: [todoListMiddleware()],
+
+  // Where files live; default StateBackend (thread state)
+  backend,
 
   // Persistence (LangGraph)
   checkpointer,
@@ -150,7 +165,7 @@ const searchSubagent: SubAgent = {
   description: "Searches and synthesizes information",
   systemPrompt: "You search and synthesize information...",
   tools: [webSearchTool],
-  model: "openai:gpt-5-mini",
+  model: "openai:<smaller-model-id>",
 };
 ```
 
@@ -160,20 +175,20 @@ const searchSubagent: SubAgent = {
 // Deep Agents pattern: Use files to manage context
 
 // 1. Read source material
-// read_file({ path: "docs/requirements.md" })
+// read_file({ file_path: "/docs/requirements.md" })
 
 // 2. Write intermediate results
 // write_file({
-//   path: "scratch/analysis.md",
+//   file_path: "/scratch/analysis.md",
 //   content: "## Analysis\n..."
 // })
 
 // 3. Read back when needed
-// read_file({ path: "scratch/analysis.md" })
+// read_file({ file_path: "/scratch/analysis.md" })
 
 // 4. Write final output
 // write_file({
-//   path: "output/report.md",
+//   file_path: "/output/report.md",
 //   content: "# Final Report\n..."
 // })
 ```
@@ -189,8 +204,8 @@ const stream = await agent.stream(
 );
 
 for await (const [message, metadata] of stream) {
-  if (message.content) {
-    process.stdout.write(message.content);
+  if (message.text) {
+    process.stdout.write(message.text);
   }
   if (metadata.langgraph_node === "tools") {
     console.log("\n[Tool executed]");
@@ -202,8 +217,8 @@ for await (const [message, metadata] of stream) {
 
 | Feature | Deep Agents | Claude Code |
 |---------|-------------|-------------|
-| Planning | `write_todos` | `TodoWrite` (off by default on Opus 4.8+/Sonnet 5/Fable; enable with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) |
-| Subagents | `task` | `Task` |
+| Planning | `write_todos` (opt-in) | `TodoWrite` (off by default on Opus 4.8+/Sonnet 5/Fable; enable with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) |
+| Subagents | `task` | `Agent` |
 | File ops | `read/write/edit_file` | `Read/Write/Edit` |
-| Memory | LangGraph Store | Conversation context |
+| Memory | `StoreBackend`, `memory` files | `CLAUDE.md`, auto memory |
 | Model | Configurable | Claude |
