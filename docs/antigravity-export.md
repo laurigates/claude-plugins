@@ -107,7 +107,7 @@ the repo and copying that plugin into `~/.gemini/config/plugins/<name>` (verifie
 with agy 1.5.10):
 
 ```bash
-agy plugin install https://github.com/laurigates/claude-plugins/tree/main/macos-plugin
+agy plugin install https://github.com/laurigates/claude-plugins/tree/main/plugins/macos-plugin
 ```
 
 That is a copy, so it does not track the repo; re-run it to update. A URL to a

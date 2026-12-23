@@ -1,6 +1,6 @@
 # Blueprint (constrained dogfooding)
 
-This directory contains [Blueprint Development](https://github.com/laurigates/claude-plugins/tree/main/blueprint-plugin) state for `claude-plugins` — the **source repo** for `blueprint-plugin` itself. Blueprint is initialised here in a deliberately constrained mode so the maintainer can dogfood the read-leaning workflows without the destructive automations colliding with this repo's hand-written governance content.
+This directory contains [Blueprint Development](https://github.com/laurigates/claude-plugins/tree/main/plugins/blueprint-plugin) state for `claude-plugins` — the **source repo** for `blueprint-plugin` itself. Blueprint is initialised here in a deliberately constrained mode so the maintainer can dogfood the read-leaning workflows without the destructive automations colliding with this repo's hand-written governance content.
 
 ## Why constrained?
 
@@ -85,6 +85,6 @@ Before flipping any disabled task to `enabled: true`:
 
 ## Learn more
 
-- [Blueprint Plugin Documentation](https://github.com/laurigates/claude-plugins/tree/main/blueprint-plugin)
+- [Blueprint Plugin Documentation](https://github.com/laurigates/claude-plugins/tree/main/plugins/blueprint-plugin)
 - [ADR-0005: Blueprint Development Methodology](../adrs/0005-blueprint-development-methodology.md)
 - [ADR-0011: Blueprint State in docs/ Directory](../adrs/0011-blueprint-state-in-docs-directory.md)

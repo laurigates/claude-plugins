@@ -1,6 +1,6 @@
 # Blueprint
 
-This directory contains [Blueprint Development](https://github.com/laurigates/claude-plugins/tree/main/blueprint-plugin) system state for this project.
+This directory contains [Blueprint Development](https://github.com/laurigates/claude-plugins/tree/main/plugins/blueprint-plugin) system state for this project.
 
 ## What is Blueprint?
 
@@ -74,6 +74,6 @@ Project layer takes precedence, allowing you to override any plugin behavior.
 
 ## Learn More
 
-- [Blueprint Plugin Documentation](https://github.com/laurigates/claude-plugins/tree/main/blueprint-plugin)
+- [Blueprint Plugin Documentation](https://github.com/laurigates/claude-plugins/tree/main/plugins/blueprint-plugin)
 - [ADR-0005: Blueprint Development Methodology](../adrs/0005-blueprint-development-methodology.md)
 - [ADR-0011: Blueprint State in docs/ Directory](../adrs/0011-blueprint-state-in-docs-directory.md)
