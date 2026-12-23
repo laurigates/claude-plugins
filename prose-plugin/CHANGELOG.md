@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.6.0...prose-plugin-v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **prose-check:** add --kind letter for prose written to a person ([#4161](https://github.com/laurigates/claude-plugins/issues/4161)) ([accdb2b](https://github.com/laurigates/claude-plugins/commit/accdb2b88e3a31482f0eb8c40cdc82f1cdde6f0c))
+
 ## [1.6.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.5.0...prose-plugin-v1.6.0) (2026-12-16)
 
 
