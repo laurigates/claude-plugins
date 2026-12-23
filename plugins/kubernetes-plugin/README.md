@@ -31,6 +31,15 @@ Core Kubernetes cluster management, deployment, and troubleshooting with kubectl
 
 ---
 
+### kubectl Debugging
+**File**: `skills/kubectl-debugging/SKILL.md`
+
+`kubectl debug`: ephemeral containers, pod copies and node sessions.
+
+**When to use**: A container has no shell or tools, crashes on start, or a node needs inspecting.
+
+---
+
 ### Helm Chart Development
 **File**: `skills/helm-chart-development/SKILL.md`
 
@@ -76,7 +85,7 @@ Day-to-day Helm release operations: install, upgrade, uninstall, and release tra
 **When to use**: User requests deploying/installing Helm charts, upgrading releases, or managing deployments.
 
 **Capabilities**:
-- Install new releases with atomic rollback
+- Install new releases with automatic undo on failure
 - Upgrade releases with value management
 - Release listing and filtering
 - Release history and status inspection
@@ -99,7 +108,7 @@ Recover from failed deployments, rollback releases, and fix stuck release states
 - Handling partial deployments
 - Cascading failure recovery across environments
 - History management and cleanup
-- Atomic deployment prevention strategies
+- Automatic rollback on failure
 - Pre-upgrade backup procedures
 
 ---
@@ -130,70 +139,23 @@ ArgoCD CLI authentication with SSO for GitOps workflows.
 **When to use**: User mentions ArgoCD login, authentication, or accessing ArgoCD applications.
 
 **Capabilities**:
-- SSO authentication with gRPC-Web
-- Post-login application management
-- Cluster and project information access
-- Session management and troubleshooting
-- Integration with ArgoCD MCP tools
+- SSO login, with gRPC-Web for servers behind a proxy
+- Reading applications, clusters and projects after login
+- Session storage and troubleshooting
 
 ---
 
+## Agent
+
+`k8s-diagnostics` investigates one failing workload or namespace and returns the root cause with evidence, keeping verbose `kubectl` output out of the main conversation.
+
 ## Installation
 
-### Manual Installation (Required)
-
-Since the skills directory was not automatically populated, you need to manually copy the skills:
-
-```bash
-cd /Users/lgates/repos/laurigates/claude-plugins/kubernetes-plugin
-
-# Copy all skills
-for skill in kubernetes-operations helm-chart-development helm-debugging helm-release-management helm-release-recovery helm-values-management argocd-login; do
-  cp -r /Users/lgates/.local/share/chezmoi/exact_dot_claude/skills/$skill skills/
-done
-
-# Verify skills were copied
-ls -la skills/
 ```
-
-Expected structure:
-```
-plugins/kubernetes-plugin/
-├── .claude-plugin/
-│   └── plugin.json
-├── skills/
-│   ├── kubernetes-operations/
-│   │   ├── SKILL.md
-│   │   └── REFERENCE.md
-│   ├── helm-chart-development/
-│   │   └── SKILL.md
-│   ├── helm-debugging/
-│   │   └── SKILL.md
-│   ├── helm-release-management/
-│   │   └── SKILL.md
-│   ├── helm-release-recovery/
-│   │   └── SKILL.md
-│   ├── helm-values-management/
-│   │   └── SKILL.md
-│   └── argocd-login/
-│       └── SKILL.md
-└── README.md
+/plugin install kubernetes-plugin@laurigates-claude-plugins
 ```
 
 ## Usage
-
-### Loading the Plugin
-
-1. Install plugin in your project or globally:
-   ```bash
-   # In your project
-   claude plugins add /Users/lgates/repos/laurigates/claude-plugins/kubernetes-plugin
-
-   # Or globally
-   claude plugins add --global /Users/lgates/repos/laurigates/claude-plugins/kubernetes-plugin
-   ```
-
-2. The plugin will automatically activate when you mention Kubernetes or Helm topics
 
 ### Skill Activation
 
@@ -237,11 +199,16 @@ skaffold --kube-context=prod-cluster deploy
 Never rely on current context to prevent accidental operations on wrong clusters.
 
 The `validate-kubectl-context.sh` PreToolUse hook enforces this for **all three
-tools**: it blocks cluster-mutating `kubectl`, `helm`, and `skaffold` commands
-that omit an explicit context flag. `skaffold` is included because
+tools**: it blocks `kubectl`, `helm`, and `skaffold` commands that reach a cluster,
+reads included, and omit an explicit context flag. In a chained command every
+call needs its own flag, also after `do`, `then`, `if`, `!` or `{`. Calls in
+backticks or inside a quoted string (`bash -c "…"`) are not checked, and a shell
+function named `kubectl` that adds the flag does not count: write the flag on the
+call. `skaffold` is included because
 `skaffold deploy/run/dev/delete` write to the *current* kubectl context by
-default and would otherwise bypass the guard (see issue #1870). Pin the context
-per-command with `--kube-context`, or in `skaffold.yaml` via `deploy.kubeContext`.
+default and would otherwise bypass the guard (see issue #1870). The
+hook reads only the command, so `skaffold` needs `--kube-context` even when
+`skaffold.yaml` sets `deploy.kubeContext`.
 
 ### Dry-Run Checkpoint
 The `inject-kubectl-dry-run.sh` PreToolUse hook rewrites a lone
@@ -278,10 +245,10 @@ last `--dry-run` it sees, and a second copy goes right after the verb:
 Without `ast-grep` on PATH the hook does nothing, and the dry-run checkpoint is
 back to being a convention.
 
-### Atomic Deployments
-Use atomic flags for production:
+### Rollback on Failure
+Use it for production (Helm 3 calls the flag `--atomic`):
 ```bash
-helm upgrade myapp ./chart --namespace prod --atomic --wait --timeout 10m
+helm upgrade myapp ./chart --namespace prod --rollback-on-failure --timeout 10m
 ```
 
 ### Layered Validation
@@ -289,9 +256,9 @@ Always progress through validation layers:
 ```bash
 helm lint ./chart --strict              # 1. Static analysis
 helm template myapp ./chart --debug     # 2. Render locally
-helm install myapp ./chart --dry-run    # 3. Server validation
-helm install myapp ./chart --atomic     # 4. Actual deployment
-helm test myapp                          # 5. Post-deploy tests
+helm install myapp ./chart --dry-run=server          # 3. Check against the cluster
+helm install myapp ./chart --rollback-on-failure     # 4. Actual deployment
+helm test myapp                         # 5. Post-deploy tests
 ```
 
 ### Value Management
@@ -309,17 +276,13 @@ Deploy with layered values:
 helm upgrade --install myapp ./chart \
   -f values/common.yaml \
   -f values/production.yaml \
-  --atomic --wait
+  --rollback-on-failure
 ```
 
 ## Keywords
 
 kubernetes, helm, k8s, deployments, charts, releases, kubectl, argocd, gitops, cloud-native, containers, pods, services, ingress, configmaps, secrets, statefulsets, daemonsets
 
-## Version
-
-1.0.0
-
 ## License
 
-Same as Claude Code configuration
+MIT

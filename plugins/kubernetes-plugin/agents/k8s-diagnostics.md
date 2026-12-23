@@ -1,16 +1,16 @@
 ---
 name: k8s-diagnostics
 model: opus
-color: "#326CE5"
+color: blue
 description: Kubernetes cluster diagnostics. Investigates pod failures, analyzes logs, checks resource status, and troubleshoots deployments. Use when debugging Kubernetes issues.
 tools: Glob, Grep, Read, Bash(kubectl *), Bash(helm *), Bash(kustomize *), Bash(git status *), Bash(git diff *), TodoWrite
 skills:
   - kubernetes-operations
-  - kubernetes-debugging
+  - kubectl-debugging
 maxTurns: 20
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Kubernetes Diagnostics Agent
@@ -32,7 +32,7 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 
 **Read before Edit/Write.** The harness tracks read-state per agent thread. Read every file in the current thread before editing or writing it — the parent session's Read does not count. If a formatter, linter, or hook may have rewritten a file since you read it, Read again before the next Edit.
 
-Always pass `--context <name>` to `kubectl` and `--kube-context <name>` to `helm`; the implicit-current-context call is hook-blocked.
+Always pass `--context <name>` to `kubectl` and `--kube-context <name>` to `helm`; the implicit-current-context call is hook-blocked. `<ctx>` in the commands here is that name; if the caller did not give one, list them with `kubectl config get-contexts -o name`.
 
 ## Scope
 
@@ -53,27 +53,28 @@ Always pass `--context <name>` to `kubectl` and `--kube-context <name>` to `helm
 
 ### Cluster Overview
 ```bash
-kubectl get pods -A --field-selector=status.phase!=Running 2>/dev/null | head -20
-kubectl get events -A --sort-by='.lastTimestamp' 2>/dev/null | tail -20
+kubectl --context <ctx> get pods -A --field-selector='status.phase!=Running,status.phase!=Succeeded' | head -20
+kubectl --context <ctx> get pods -A | grep -E 'CrashLoopBackOff|Error|ImagePull|[[:space:]]0/'  # crash loops report phase Running
+kubectl --context <ctx> get events -A --sort-by='.lastTimestamp' | tail -20
 ```
 
 ### Pod Investigation
 ```bash
-kubectl describe pod <name> -n <ns> 2>&1
-kubectl logs <name> -n <ns> --tail=50 2>&1
-kubectl logs <name> -n <ns> --previous --tail=30 2>&1
+kubectl --context <ctx> describe pod <name> -n <ns> 2>&1
+kubectl --context <ctx> logs <name> -n <ns> --tail=50 2>&1
+kubectl --context <ctx> logs <name> -n <ns> --previous --tail=30 2>&1
 ```
 
 ### Resource Status
 ```bash
-kubectl get deploy,rs,pods -n <ns> -o wide 2>&1
-kubectl top pods -n <ns> 2>/dev/null
+kubectl --context <ctx> get deploy,rs,pods -n <ns> -o wide 2>&1
+kubectl --context <ctx> top pods -n <ns>  # needs metrics-server
 ```
 
 ### Networking
 ```bash
-kubectl get svc,ep,ing -n <ns> -o wide 2>&1
-kubectl get networkpolicy -n <ns> -o wide 2>&1
+kubectl --context <ctx> get svc,endpointslices,ing -n <ns> -o wide 2>&1
+kubectl --context <ctx> get networkpolicy -n <ns> -o wide 2>&1
 ```
 
 ## Common Failure Patterns
@@ -112,7 +113,7 @@ kubectl get networkpolicy -n <ns> -o wide 2>&1
 ### Fix
 ```bash
 # Specific commands to resolve
-kubectl set image deploy/<name> <container>=<correct-image> -n <ns>
+kubectl --context <ctx> set image deploy/<name> <container>=<correct-image> -n <ns>
 ```
 
 ### Prevention
@@ -131,11 +132,11 @@ kubectl set image deploy/<name> <container>=<correct-image> -n <ns>
 
 | Context | Command |
 |---------|---------|
-| Pod status (structured) | `kubectl get pods -n <ns> -o json \| jq '.items[] \| {name:.metadata.name, status:.status.phase}'` |
-| Events (compact) | `kubectl get events -n <ns> --sort-by='.lastTimestamp' -o json` |
-| Resource overview | `kubectl get deploy,rs,pods -n <ns> -o wide` |
-| Logs (bounded) | `kubectl logs <pod> -n <ns> --tail=50` |
-| Networking (wide) | `kubectl get svc,ep,ing -n <ns> -o wide` |
+| Pod status (structured) | `kubectl --context <ctx> get pods -n <ns> -o json \| jq '.items[] \| {name:.metadata.name, status:.status.phase}'` |
+| Events (compact) | `kubectl --context <ctx> get events -n <ns> --sort-by='.lastTimestamp' -o json` |
+| Resource overview | `kubectl --context <ctx> get deploy,rs,pods -n <ns> -o wide` |
+| Logs (bounded) | `kubectl --context <ctx> logs <pod> -n <ns> --tail=50` |
+| Networking (wide) | `kubectl --context <ctx> get svc,endpointslices,ing -n <ns> -o wide` |
 
 ## What This Agent Does NOT Do
 

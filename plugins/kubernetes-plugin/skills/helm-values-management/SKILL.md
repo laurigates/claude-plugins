@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: helm-values-management
 description: "Manage Helm values — override precedence, multi-env configs, --set, schema validation, secrets. Use when the user mentions Helm values, env-specific configs, or values.yaml."
 user-invocable: false
-allowed-tools: Bash(helm show *), Bash(helm get *), Bash(helm template *), Bash(grep *), Bash(diff *), Read, Write, Edit, Grep, Glob
+allowed-tools: Bash(helm show *), Bash(helm get *), Bash(helm template *), Bash(helm lint *), Bash(grep *), Bash(diff *), Read, Write, Edit, Grep, Glob
 ---
 
 # Helm Values Management
@@ -20,26 +20,16 @@ Comprehensive guidance for managing Helm values across environments, understandi
 | Reasoning about `--set`, `--set-string`, `--values`, and `--reuse-values` behaviour | Use helm-debugging when values rendering produces wrong YAML or value type errors |
 | Adding values schema validation or secret-injection patterns | Use helm-chart-development when the values schema lives inside a chart you are authoring |
 
-## When to Use
-
-Use this skill automatically when:
-- User needs to configure Helm deployments with custom values
-- User mentions environment-specific configurations (dev/staging/prod)
-- User asks about value override precedence or merging
-- User needs to manage secrets or sensitive configuration
-- User wants to understand what values were deployed
-- User needs to validate or inspect values
-
 ## Value Override Precedence
 
-Values are merged with **right-most precedence** (last wins):
+Values are merged with **right-most precedence** (last wins). Maps are merged key by key; lists are replaced whole. Setting a key to `null` removes the chart default:
 
 ```
 1. Chart defaults (values.yaml in chart)
    ↓
 2. Parent chart values (if subchart)
    ↓
-3. Previous release values (--reuse-values)
+3. Previous release values (--reuse-values, or an upgrade with no value flags)
    ↓
 4. Values files in order (-f values1.yaml -f values2.yaml)
    ↓
@@ -72,6 +62,10 @@ image:
 
 ## Core Value Commands
 
+Examples leave out `--kube-context` for readability. Add `--kube-context <name>` to every `helm` command that reaches a cluster (and `--context` to `kubectl`); this plugin's hook blocks the ones without it.
+
+Flags are the Helm 4 names. On Helm 3, write `--atomic` for `--rollback-on-failure` and `--force` for `--force-replace --server-side=false`; the full list is in `helm-release-management` REFERENCE.md, "Helm 3 and Helm 4 flags".
+
 ### View Default Values
 
 ```bash
@@ -82,7 +76,7 @@ helm show values <chart>
 helm show values <chart> --version 1.2.3
 
 # Save defaults to file
-helm show values bitnami/nginx > default-values.yaml
+helm show values <chart> > default-values.yaml
 ```
 
 ### View Deployed Values
@@ -140,10 +134,19 @@ helm install myapp ./chart \
 ### Value Reuse Strategies
 
 ```bash
-# Reuse existing values, merge with new
+# Reuse the last release's values, merge with new. Without this flag, an
+# upgrade with any -f or --set starts again from the chart defaults
 helm upgrade myapp ./chart \
   --namespace prod \
   --reuse-values \
+  --set image.tag=v2.0.0
+
+# As above, but take the defaults of the NEW chart version first. Prefer this
+# when the chart version changes: --reuse-values also keeps the old chart's
+# defaults, so values added by the new chart are missing
+helm upgrade myapp ./chart \
+  --namespace prod \
+  --reset-then-reuse-values \
   --set image.tag=v2.0.0
 
 # Reset to chart defaults, ignore existing values
@@ -219,7 +222,7 @@ helm upgrade --install myapp ./charts/myapp \
   -f values/common.yaml \
   -f values/staging.yaml \
   -f values/secrets/staging.yaml \
-  --atomic --wait
+  --rollback-on-failure --wait
 
 # Deploy to production
 helm upgrade --install myapp ./charts/myapp \
@@ -228,7 +231,7 @@ helm upgrade --install myapp ./charts/myapp \
   -f values/common.yaml \
   -f values/production.yaml \
   -f values/secrets/production.yaml \
-  --atomic --wait --timeout 10m
+  --rollback-on-failure --wait --timeout 10m
 ```
 
 ## Value Syntax & Types
@@ -292,7 +295,7 @@ env:
 --set ingress.annotations."cert-manager\.io/cluster-issuer"=letsencrypt
 
 # List values (use array index or {})
---set tags={api,web,prod}
+--set 'tags={api,web,prod}'   # quote it: bash and zsh expand bare {a,b}
 
 # Complex JSON structures
 --set-json 'nodeSelector={"disk":"ssd","region":"us-west"}'
@@ -315,16 +318,17 @@ helm template myapp ./chart --values values.yaml
 # Validate against Kubernetes API
 helm install myapp ./chart \
   --values values.yaml \
-  --dry-run --validate
+  --dry-run=server
 ```
 
 ### Check Computed Values
 
 ```bash
 # See what values will be used (before install)
-helm template myapp ./chart \
+# (helm template --debug does not print them)
+helm install myapp ./chart \
   --values values.yaml \
-  --debug 2>&1 | grep -A 100 "COMPUTED VALUES"
+  --dry-run=client --debug | grep -A 100 "COMPUTED VALUES"
 
 # See what values were used (after install)
 helm get values myapp --namespace prod --all
@@ -350,8 +354,8 @@ For detailed environment value examples, schema validation JSON, secret manageme
 |---------|---------|
 | View values (JSON) | `helm get values <release> -n <ns> -o json` |
 | All values (JSON) | `helm get values <release> -n <ns> --all -o json` |
-| Computed values | `helm template myapp ./chart -f values.yaml --debug 2>&1 \| grep -A 50 "COMPUTED VALUES"` |
-| Validate schema | `helm install myapp ./chart -f values.yaml --dry-run 2>&1 \| head -50` |
+| Computed values | `helm install myapp ./chart -f values.yaml --dry-run=client --debug \| grep -A 50 "COMPUTED VALUES"` |
+| Validate schema | `helm lint ./chart -f values.yaml` |
 
 ## Related Skills
 
