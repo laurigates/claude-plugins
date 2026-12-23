@@ -27,7 +27,7 @@ command -v node >/dev/null || { echo "SKIP: node not installed"; exit 0; }
 
 status=0
 if command -v python3 >/dev/null; then
-  est="$(python3 "$root/hooks-plugin/hooks/workflow-scale-estimate.py" < "$wf")"
+  est="$(python3 "$root/plugins/hooks-plugin/hooks/workflow-scale-estimate.py" < "$wf")"
   if grep -qx 'UNBOUNDED=0' <<<"$est" && grep -qx 'ESTIMATE=26' <<<"$est"; then
     echo "PASS scale estimator counts both fan-outs (ESTIMATE=26, UNBOUNDED=0)"
   else

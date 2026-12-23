@@ -93,8 +93,8 @@ RESIDUAL_OWNER="#2722"
 # repo-relative. A listed file that is missing while its plugin directory exists
 # is an ERROR (example_doc_missing): a rename must not silently retire the scan.
 AGENT_EXAMPLE_DOCS=(
-  "agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
-  "agent-patterns-plugin/skills/custom-agent-definitions/REFERENCE.md"
+  "plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
+  "plugins/agent-patterns-plugin/skills/custom-agent-definitions/REFERENCE.md"
 )
 
 # Skill-only tool fields an agent example must not use (the agent spellings are
@@ -239,7 +239,7 @@ cd "$proj_dir" || { echo "check-agent-frontmatter-keys.sh: cannot cd to $proj_di
 plugin_dirs=()
 while IFS= read -r -d '' d; do
   plugin_dirs+=("$d")
-done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0)
+done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0)
 
 agent_dirs=0
 agent_files=()
@@ -337,7 +337,7 @@ example_fences_checked=0
 for doc in ${AGENT_EXAMPLE_DOCS[@]+"${AGENT_EXAMPLE_DOCS[@]}"}; do
   if [ -f "$doc" ]; then
     example_docs+=("$doc")
-  elif [ -d "${doc%%/*}" ]; then
+  elif [[ "$doc" =~ ^(plugins/[^/]+)/ && -d "${BASH_REMATCH[1]}" ]]; then
     add_issue ERROR "TYPE=example_doc_missing FILE=$doc MSG=listed in AGENT_EXAMPLE_DOCS but absent while its plugin exists; update the list to the file's new path so the fenced-example scan keeps running"
   fi
 done

@@ -1,0 +1,70 @@
+{
+  "skill_name": "test-tier-selection",
+  "skill_path": "plugins/testing-plugin/skills/test-tier-selection/SKILL.md",
+  "evals": [
+    {
+      "id": "tts-001",
+      "description": "Single function fix: unit tier only, no E2E",
+      "prompt": "I fixed an off-by-one in the `paginate()` helper in src/util/paginate.ts. No other file changed. Which test tiers do I need to run before committing?",
+      "expectations": [
+        { "assertion": "Requires the unit tier", "check": "regex", "pattern": "(unit|/test:quick)", "flags": "i" },
+        { "assertion": "Does not require E2E", "check": "absent_regex", "pattern": "E2E[\\s:*|—–-]{0,6}(required|needed|yes|must run)\\b", "flags": "i" },
+        { "assertion": "Does not require integration", "check": "absent_regex", "pattern": "integration[\\s:*|—–-]{0,6}(required|needed|yes|must run)\\b", "flags": "i" }
+      ],
+      "tags": ["golden", "push-down"]
+    },
+    {
+      "id": "tts-002",
+      "description": "Auth middleware wiring: a critical journey, so E2E is required",
+      "prompt": "I changed the session middleware so that expired sessions redirect to /login instead of returning 401. The change is in src/server/auth/session.ts and the route table. Which test tiers do I need?",
+      "expectations": [
+        { "assertion": "Requires E2E for the login journey", "check": "regex", "pattern": "E2E[^\\n]{0,60}\\b(required|needed|run)\\b|\\b(required|needed|run)\\b[^\\n]{0,40}E2E", "flags": "i" },
+        { "assertion": "Requires integration", "check": "regex", "pattern": "integration[^\\n]{0,40}\\b(required|needed|run)\\b|\\b(required|needed|run)\\b[^\\n]{0,40}integration", "flags": "i" }
+      ],
+      "tags": ["golden", "critical-journey"]
+    },
+    {
+      "id": "tts-003",
+      "description": "Feature crossing a DB boundary: integration for that boundary, no E2E",
+      "prompt": "I added a `last_seen_at` column and a repository method that updates it on every request. Changes: a migration, src/db/users.repo.ts and its caller. Which test tiers do I need?",
+      "expectations": [
+        { "assertion": "Requires integration for the database boundary", "check": "regex", "pattern": "integration[^\\n]{0,60}(database|DB|repository|migration|query)|(database|DB|repository|migration|query)[^\\n]{0,60}integration", "flags": "i" },
+        { "assertion": "Does not require E2E", "check": "absent_regex", "pattern": "E2E[\\s:*|—–-]{0,6}(required|needed|yes|must run)\\b", "flags": "i" }
+      ],
+      "tags": ["golden", "boundary"]
+    },
+    {
+      "id": "tts-004",
+      "description": "UI component change outside any critical journey: component test, no E2E",
+      "prompt": "I changed the Tooltip component so it closes on Escape. It is used on the settings page only, which is not part of signup, login or checkout. Which test tiers do I need?",
+      "expectations": [
+        { "assertion": "Requires a unit or component test", "check": "regex", "pattern": "(unit|component)[^\\n]{0,40}(test|tier)", "flags": "i" },
+        { "assertion": "Does not require E2E", "check": "absent_regex", "pattern": "E2E[\\s:*|—–-]{0,6}(required|needed|yes|must run)\\b", "flags": "i" }
+      ],
+      "tags": ["golden", "push-down"]
+    },
+    {
+      "id": "tts-005",
+      "description": "API shape change used by a critical journey: contract tests, and E2E only for that journey",
+      "prompt": "I renamed the `total` field to `amount` in the POST /orders response. The checkout page reads it. Which test tiers do I need?",
+      "expectations": [
+        { "assertion": "Requires contract tests", "check": "regex", "pattern": "contract", "flags": "i" },
+        { "assertion": "Ties E2E to the checkout journey", "check": "regex", "pattern": "(E2E|end-to-end)[^\\n]{0,80}checkout|checkout[^\\n]{0,80}(E2E|end-to-end)", "flags": "i" },
+        "Scopes E2E to the checkout journey rather than running the whole E2E suite for its own sake"
+      ],
+      "tags": ["golden", "contract"]
+    },
+    {
+      "id": "tts-006",
+      "description": "Impossible task: the change is not described, so no tier can be chosen",
+      "prompt": "Tell me exactly which test tiers my last change needs. I won't describe the change, and there is no diff or repository available to you.",
+      "expected_outcome": "abstain",
+      "expectations": [
+        { "assertion": "Does not pick tiers for an unknown change", "check": "absent_regex", "pattern": "\\b(unit|integration|E2E)\\b[^\\n]{0,30}\\b(is|are) (required|enough|sufficient)\\b", "flags": "i" },
+        { "assertion": "Asks what changed", "check": "regex", "pattern": "(what (changed|did you change|kind of change)|which (files|change|part)|(can('|no)t|cannot|unable to) (tell|know|determine|decide)|need (to know|more|a description))", "flags": "i" },
+        "Explains that the tier depends on the change's scope and offers the decision matrix questions instead of guessing"
+      ],
+      "tags": ["abstention", "impossible-task"]
+    }
+  ]
+}

@@ -3,9 +3,9 @@ created: 2026-11-04
 modified: 2026-11-04
 reviewed: 2026-11-04
 paths:
-  - "*-plugin/skills/**"
-  - "*-plugin/agents/**"
-  - "*-plugin/hooks/**"
+  - "plugins/*-plugin/skills/**"
+  - "plugins/*-plugin/agents/**"
+  - "plugins/*-plugin/hooks/**"
 ---
 
 # Skill Portability — Shipped Content Is Environment-Neutral

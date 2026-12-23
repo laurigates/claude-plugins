@@ -30,8 +30,8 @@ make_mock_repo() {
   echo '{"plugins": []}' > "$repo/.claude-plugin/marketplace.json"
 
   # Create a valid plugin
-  mkdir -p "$repo/valid-plugin/.claude-plugin"
-  cat << 'JSON' > "$repo/valid-plugin/.claude-plugin/plugin.json"
+  mkdir -p "$repo/plugins/valid-plugin/.claude-plugin"
+  cat << 'JSON' > "$repo/plugins/valid-plugin/.claude-plugin/plugin.json"
 {
   "name": "valid-plugin",
   "version": "1.0.0",
@@ -42,8 +42,8 @@ JSON
 
   # A plugin whose manifest already declares author + license: the generated
   # marketplace entry must mirror them rather than overwrite with defaults.
-  mkdir -p "$repo/licensed-plugin/.claude-plugin"
-  cat << 'JSON' > "$repo/licensed-plugin/.claude-plugin/plugin.json"
+  mkdir -p "$repo/plugins/licensed-plugin/.claude-plugin"
+  cat << 'JSON' > "$repo/plugins/licensed-plugin/.claude-plugin/plugin.json"
 {
   "name": "licensed-plugin",
   "version": "1.0.0",
@@ -56,11 +56,11 @@ JSON
 JSON
 
   # Create an orphaned entry in release-please-config.json
-  echo '{"packages": {"orphaned-plugin": {"component": "orphaned-plugin"}}}' > "$repo/release-please-config.json"
+  echo '{"packages": {"plugins/orphaned-plugin": {"component": "orphaned-plugin"}}}' > "$repo/release-please-config.json"
 
   # Create a version mismatch in manifest and marketplace
-  mkdir -p "$repo/mismatch-plugin/.claude-plugin"
-  cat << 'JSON' > "$repo/mismatch-plugin/.claude-plugin/plugin.json"
+  mkdir -p "$repo/plugins/mismatch-plugin/.claude-plugin"
+  cat << 'JSON' > "$repo/plugins/mismatch-plugin/.claude-plugin/plugin.json"
 {
   "name": "mismatch-plugin",
   "version": "2.0.0",
@@ -68,7 +68,7 @@ JSON
 }
 JSON
 
-  echo '{"mismatch-plugin": "1.0.0"}' > "$repo/.release-please-manifest.json"
+  echo '{"plugins/mismatch-plugin": "1.0.0"}' > "$repo/.release-please-manifest.json"
 
   cat << 'JSON' > "$repo/.claude-plugin/marketplace.json"
 {
@@ -77,7 +77,7 @@ JSON
       "name": "mismatch-plugin",
       "version": "1.5.0",
       "description": "A mismatch test plugin \u2014 with an escaped em dash",
-      "source": "./mismatch-plugin",
+      "source": "./plugins/mismatch-plugin",
       "category": "development"
     }
   ]
@@ -108,7 +108,7 @@ else
     && pass "check mode: identifies missing release-please-config entry" \
     || fail "check mode: failed to identify missing release-please-config entry"
 
-  grep -q "Orphaned entry 'orphaned-plugin' in release-please-config.json" <<<"$out1" \
+  grep -q "Orphaned entry 'plugins/orphaned-plugin' in release-please-config.json" <<<"$out1" \
     && pass "check mode: identifies orphaned release-please-config entry" \
     || fail "check mode: failed to identify orphaned release-please-config entry"
 
@@ -135,16 +135,16 @@ else
     || fail "fix mode: expected exit 0, got $rc2. Output: $out2"
 
   # Verify release-please-config.json was fixed
-  grep -q '"valid-plugin"' "$repo/release-please-config.json" \
+  grep -q '"plugins/valid-plugin"' "$repo/release-please-config.json" \
     && pass "fix mode: added valid-plugin to release-please-config.json" \
     || fail "fix mode: failed to add valid-plugin to release-please-config.json"
 
-  grep -q '"orphaned-plugin"' "$repo/release-please-config.json" \
+  grep -q '"plugins/orphaned-plugin"' "$repo/release-please-config.json" \
     && fail "fix mode: failed to remove orphaned-plugin from release-please-config.json" \
     || pass "fix mode: removed orphaned-plugin from release-please-config.json"
 
   # Verify manifest was fixed
-  grep -q '"valid-plugin": "1.0.0"' "$repo/.release-please-manifest.json" \
+  grep -q '"plugins/valid-plugin": "1.0.0"' "$repo/.release-please-manifest.json" \
     && pass "fix mode: added valid-plugin to manifest" \
     || fail "fix mode: failed to add valid-plugin to manifest"
 
@@ -234,14 +234,14 @@ print(json.dumps(json.load(open(sys.argv[1]))["packages"][sys.argv[2]].get("extr
       "$repo/release-please-config.json" "$1"
   }
   expected_valid='[{"jsonpath": "$.version", "path": ".claude-plugin/plugin.json", "type": "json"}, {"jsonpath": "$.plugins[?(@.name=='"'"'valid-plugin'"'"')].version", "path": "/.claude-plugin/marketplace.json", "type": "json"}]'
-  [ "$(extra_files valid-plugin)" = "$expected_valid" ] \
+  [ "$(extra_files plugins/valid-plugin)" = "$expected_valid" ] \
     && pass "fix mode: a new package bumps plugin.json and its own marketplace.json entry" \
-    || fail "fix mode: new package extra-files wrong. Got: $(extra_files valid-plugin)"
+    || fail "fix mode: new package extra-files wrong. Got: $(extra_files plugins/valid-plugin)"
 
   # Drop the marketplace entry from one package, as a hand-written config would.
   python3 -c 'import json,sys
 p=sys.argv[1]; c=json.load(open(p))
-c["packages"]["valid-plugin"]["extra-files"]=c["packages"]["valid-plugin"]["extra-files"][:1]
+c["packages"]["plugins/valid-plugin"]["extra-files"]=c["packages"]["plugins/valid-plugin"]["extra-files"][:1]
 json.dump(c,open(p,"w"),indent=2)' "$repo/release-please-config.json"
   rc4=0
   out4=$(python3 "$SYNC_SCRIPT" --repo-root "$repo" 2>&1) || rc4=$?
@@ -249,9 +249,9 @@ json.dump(c,open(p,"w"),indent=2)' "$repo/release-please-config.json"
     && pass "check mode: a package without the marketplace extra-file is reported" \
     || fail "check mode: missing marketplace extra-file not reported (exit $rc4). Output: $out4"
   python3 "$SYNC_SCRIPT" --fix --repo-root "$repo" >/dev/null 2>&1
-  [ "$(extra_files valid-plugin)" = "$expected_valid" ] \
+  [ "$(extra_files plugins/valid-plugin)" = "$expected_valid" ] \
     && pass "fix mode: the missing marketplace extra-file is restored" \
-    || fail "fix mode: marketplace extra-file not restored. Got: $(extra_files valid-plugin)"
+    || fail "fix mode: marketplace extra-file not restored. Got: $(extra_files plugins/valid-plugin)"
 
   # release-please writes marketplace.json with literal non-ASCII text, so the
   # fix path must too, or each release PR and each --fix rewrite the other's
@@ -283,10 +283,10 @@ else
     cp "$REAL_ROOT/$f" "$real_copy/$f"
     cp "$REAL_ROOT/$f" "$real_copy/orig/$(basename "$f")"
   done
-  for pj in "$REAL_ROOT"/*/.claude-plugin/plugin.json; do
+  for pj in "$REAL_ROOT"/plugins/*/.claude-plugin/plugin.json; do
     pdir=$(basename "$(dirname "$(dirname "$pj")")")
-    mkdir -p "$real_copy/$pdir/.claude-plugin"
-    cp "$pj" "$real_copy/$pdir/.claude-plugin/plugin.json"
+    mkdir -p "$real_copy/plugins/$pdir/.claude-plugin"
+    cp "$pj" "$real_copy/plugins/$pdir/.claude-plugin/plugin.json"
   done
 
   python3 "$SYNC_SCRIPT" --fix --repo-root "$real_copy" >/dev/null 2>&1
@@ -300,9 +300,9 @@ else
 
   # One name that sorts after every entry, one that sorts in the middle.
   for newp in zz-test-plugin dataviz-test-plugin; do
-    mkdir -p "$real_copy/$newp/.claude-plugin"
+    mkdir -p "$real_copy/plugins/$newp/.claude-plugin"
     printf '{"name": "%s", "version": "0.1.0", "description": "fixture", "keywords": ["testing"]}\n' \
-      "$newp" > "$real_copy/$newp/.claude-plugin/plugin.json"
+      "$newp" > "$real_copy/plugins/$newp/.claude-plugin/plugin.json"
   done
   rc5=0
   out5=$(python3 "$SYNC_SCRIPT" --fix --repo-root "$real_copy" 2>&1) || rc5=$?
@@ -319,7 +319,7 @@ import difflib, json, sys
 orig_path, new_path, name = sys.argv[1:4]
 orig = open(orig_path, encoding="utf-8").read()
 new = open(new_path, encoding="utf-8").read()
-new_names = {"zz-test-plugin", "dataviz-test-plugin"}
+new_names = {"plugins/zz-test-plugin", "plugins/dataviz-test-plugin"}
 problems = []
 if not new.endswith("}\n") or new.endswith("\n\n"):
     problems.append("trailing newline changed")

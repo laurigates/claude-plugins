@@ -61,7 +61,7 @@ use a type that does not bump.
 ## Merge method decides which text is parsed
 
 Rebase is the default; a PR squashes when the decision rule in
-`git-plugin/skills/github-pr-title/merge-strategies.md` gives a reason
+`plugins/git-plugin/skills/github-pr-title/merge-strategies.md` gives a reason
 (one commit, merge commits, fixups or churn, a single concern, an in-PR
 correction, a bot or release PR).
 

@@ -40,7 +40,7 @@
 # PAL's tools with a prefix that did not match the registration. The callable
 # prefix is derived from the name the server is REGISTERED under, so every
 # documented lookup missed. #3318 made `pal` the portfolio registration
-# (configure-plugin/policy/repo-baseline.json `mcpServers.pal`), so the entry
+# (plugins/configure-plugin/policy/repo-baseline.json `mcpServers.pal`), so the entry
 # now denies the old `mcp__pal-mcp-server__` prefix. Because the prefix is
 # registration-dependent rather than universally wrong, its denylist entry is
 # PATH-SCOPED to the artifacts that document PAL — see the `scope` field below.
@@ -94,7 +94,7 @@ denylist=(
   # claim otherwise.
   "mcp__pal-mcp-server__"
   "*/multi-model-delegation/*|*/test-analyze/*|*/prompts/generated/*"
-  "PAL is registered as \"pal\" -- see configure-plugin/policy/repo-baseline.json -- so use mcp__pal__<tool>; the tool prefix is derived from the name the server is registered under, confirm it with: claude mcp list"
+  "PAL is registered as \"pal\" -- see plugins/configure-plugin/policy/repo-baseline.json -- so use mcp__pal__<tool>; the tool prefix is derived from the name the server is registered under, confirm it with: claude mcp list"
 )
 
 # `case` alternation is SYNTACTIC — a `|` arriving inside a variable is a

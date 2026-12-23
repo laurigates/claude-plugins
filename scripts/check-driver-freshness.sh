@@ -20,7 +20,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 # Defaults
-DRIVER_PATH="configure-plugin/skills/configure-repo/SKILL.md"
+DRIVER_PATH="plugins/configure-plugin/skills/configure-repo/SKILL.md"
 MAX_AGE_DAYS=90
 VERBOSE=false
 
@@ -124,7 +124,7 @@ fi
 # ── Parse dependency skill paths from driver ──────────────────────────────────
 
 # Extract paths from the Dependencies table in the SKILL.md
-# Looks for lines like: | `/configure:claude-plugins` | `configure-plugin/skills/configure-claude-plugins/SKILL.md` |
+# Looks for lines like: | `/configure:claude-plugins` | `plugins/configure-plugin/skills/configure-claude-plugins/SKILL.md` |
 dependency_paths=()
 while IFS= read -r dep_path; do
   if [ -n "$dep_path" ] && [ -f "$dep_path" ]; then
@@ -132,7 +132,7 @@ while IFS= read -r dep_path; do
   elif [ -n "$dep_path" ]; then
     verbose "WARNING: Dependency not found: $dep_path"
   fi
-done < <(grep -oE '[a-z][a-z0-9-]+/skills/[a-z0-9-]+/SKILL\.md' "$DRIVER_PATH" | sort -u)
+done < <(grep -oE 'plugins/[a-z][a-z0-9-]+/skills/[a-z0-9-]+/SKILL\.md' "$DRIVER_PATH" | sort -u)
 
 # ── Check each dependency ────────────────────────────────────────────────────
 

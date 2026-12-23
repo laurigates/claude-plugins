@@ -105,7 +105,7 @@ file_list="$(mktemp)"
 fence_list="$(mktemp)"
 trap 'rm -f "$file_list" "$fence_list"' EXIT
 
-find . -mindepth 1 -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 |
+find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 |
   while IFS= read -r -d '' plugin_dir; do
     [ -d "$plugin_dir/skills" ] || continue
     find "$plugin_dir/skills" -path '*/.claude/worktrees/*' -prune -o \

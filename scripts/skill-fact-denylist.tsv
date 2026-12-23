@@ -117,5 +117,5 @@ bevy-delta-seconds	[Bb]evy	(delta|elapsed)_seconds\(\)	Renamed delta_secs()/elap
 bevy-event-writer	[Bb]evy	add_event::|EventWriter<|EventReader<	Buffered events are messages since Bevy 0.17: Message, MessageWriter, add_message
 gitleaks-staged-before-add	gitleaks	^gitleaks (detect --source|protect --staged)	Old command names; use gitleaks git, git --staged or dir, and stage before a --staged scan (8.19)
 langgraph-create-react-agent	langgraph|langchain	^import \{ createReactAgent|stateModifier:|LANGCHAIN_TRACING_V2	Deprecated or removed: createAgent from langchain, systemPrompt, LANGSMITH_TRACING
-evaluate-benchmark-cases	benchmark\.json	\.cases\[\]	benchmark.json has results[], not cases[] (evaluate-plugin/references/schemas.md)
+evaluate-benchmark-cases	benchmark\.json	\.cases\[\]	benchmark.json has results[], not cases[] (plugins/evaluate-plugin/references/schemas.md)
 git-add-u-phase-commit	REFACTOR_PLAN	git add -u &&	git add -u leaves out new files; name the paths

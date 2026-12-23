@@ -41,7 +41,7 @@ jobs:
     with:
       # inputs context is absent on schedule runs; coerce to false
       force-full-review: ${{ inputs.force_full_review || false }}
-      analyzer-script: project-plugin/skills/changelog-review/scripts/analyze-changelog.sh
+      analyzer-script: plugins/project-plugin/skills/changelog-review/scripts/analyze-changelog.sh
       commit-type-scope: chore(project-plugin)
       # The ratchet PR changes only .claude-code-version-check.json; the
       # reusable workflow enables squash auto-merge only after verifying that,

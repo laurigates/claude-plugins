@@ -12,7 +12,7 @@ name: "Plugin: Fleet drift audit"
 # template on release-please.yml; the template is ahead on RELEASE-CHECKLIST.md),
 # so an automatic apply would be a silent-revert bug across 13 repos. A human
 # classifies each row's direction. Per-file authority lives in
-# comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml.
+# plugins/comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml.
 
 on:
   schedule:
@@ -131,7 +131,7 @@ jobs:
           # exit here can only be a crash, and must fail the step rather than
           # become a third silent-green path.
           AUDIT_RC=0
-          python3 comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py \
+          python3 plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py \
             --fleet-root "${RUNNER_TEMP}/fleet" --issue-body \
             > "${RUNNER_TEMP}/audit-body.md" 2> "${RUNNER_TEMP}/audit.err" || AUDIT_RC=$?
           cat "${RUNNER_TEMP}/audit.err" >&2 || true

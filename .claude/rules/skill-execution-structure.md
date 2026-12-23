@@ -191,8 +191,8 @@ ask — observed live on 2026-06-10 when a distill nudge split
 is structurally impossible. The user can still adjust via the built-in
 "Other" option.
 
-Canonical examples: `session-plugin/skills/session-wrap` (Step 3) and
-`session-plugin/skills/session-end` (Step 3). Hook-side counterpart:
+Canonical examples: `plugins/session-plugin/skills/session-wrap` (Step 3) and
+`plugins/session-plugin/skills/session-end` (Step 3). Hook-side counterpart:
 `hooks-reference.md` § "Stop-Hook Nudges".
 
 ## Checklist

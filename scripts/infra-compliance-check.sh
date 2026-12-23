@@ -70,13 +70,13 @@ total_skills_count=0
 plugin_dirs=()
 while IFS= read -r -d '' dir; do
   plugin_dirs+=("$(basename "$dir")")
-done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
+done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 | sort -z)
 
 for plugin in "${plugin_dirs[@]}"; do
   has_json="❌"; has_market="❌"; has_config="❌"; has_manifest="❌"
 
-  if [ -f "${plugin}/.claude-plugin/plugin.json" ]; then
-    pj_name=$(jq -r '.name // ""' "${plugin}/.claude-plugin/plugin.json" 2>/dev/null)
+  if [ -f "plugins/${plugin}/.claude-plugin/plugin.json" ]; then
+    pj_name=$(jq -r '.name // ""' "plugins/${plugin}/.claude-plugin/plugin.json" 2>/dev/null)
     [ -n "$pj_name" ] && has_json="✅"
   fi
 
@@ -86,12 +86,12 @@ for plugin in "${plugin_dirs[@]}"; do
   fi
 
   if [ -f "release-please-config.json" ]; then
-    rp_entry=$(jq --arg p "$plugin" '.packages[$p]' release-please-config.json 2>/dev/null)
+    rp_entry=$(jq --arg p "plugins/$plugin" '.packages[$p]' release-please-config.json 2>/dev/null)
     [ "$rp_entry" != "null" ] && [ -n "$rp_entry" ] && has_config="✅"
   fi
 
   if [ -f ".release-please-manifest.json" ]; then
-    rm_entry=$(jq --arg p "$plugin" '.[$p]' .release-please-manifest.json 2>/dev/null)
+    rm_entry=$(jq --arg p "plugins/$plugin" '.[$p]' .release-please-manifest.json 2>/dev/null)
     [ "$rm_entry" != "null" ] && [ -n "$rm_entry" ] && has_manifest="✅"
   fi
 
@@ -112,7 +112,7 @@ done
 # Orphaned entries
 if [ -f ".claude-plugin/marketplace.json" ]; then
   while IFS= read -r mp_name; do
-    [ ! -d "$mp_name" ] && orphan_entries+=("marketplace.json: '$mp_name' (no directory)")
+    [ ! -d "plugins/$mp_name" ] && orphan_entries+=("marketplace.json: '$mp_name' (no directory)")
   done < <(jq -r '.plugins[].name' .claude-plugin/marketplace.json 2>/dev/null)
 fi
 
@@ -326,10 +326,10 @@ for plugin in "${plugin_dirs[@]}"; do
 
   pj_ver="N/A"; mf_ver="N/A"; mp_ver="N/A"
 
-  [ -f "${plugin}/.claude-plugin/plugin.json" ] && \
-    pj_ver=$(jq -r '.version // "N/A"' "${plugin}/.claude-plugin/plugin.json" 2>/dev/null)
+  [ -f "plugins/${plugin}/.claude-plugin/plugin.json" ] && \
+    pj_ver=$(jq -r '.version // "N/A"' "plugins/${plugin}/.claude-plugin/plugin.json" 2>/dev/null)
   [ -f ".release-please-manifest.json" ] && \
-    mf_ver=$(jq -r --arg p "$plugin" '.[$p] // "N/A"' .release-please-manifest.json 2>/dev/null)
+    mf_ver=$(jq -r --arg p "plugins/$plugin" '.[$p] // "N/A"' .release-please-manifest.json 2>/dev/null)
   [ -f ".claude-plugin/marketplace.json" ] && \
     mp_ver=$(jq -r --arg p "$plugin" '(.plugins[] | select(.name == $p) | .version) // "N/A"' .claude-plugin/marketplace.json 2>/dev/null)
 
@@ -358,8 +358,8 @@ for plugin in "${plugin_dirs[@]}"; do
   skill_total=$((skill_total+1))
 
   sc=0
-  [ -d "${plugin}/skills" ] && \
-    sc=$(find "${plugin}/skills" -type f \( -iname "SKILL.md" -o -iname "skill.md" \) 2>/dev/null | wc -l | tr -d ' ')
+  [ -d "plugins/${plugin}/skills" ] && \
+    sc=$(find "plugins/${plugin}/skills" -type f \( -iname "SKILL.md" -o -iname "skill.md" \) 2>/dev/null | wc -l | tr -d ' ')
 
   total_skills_count=$((total_skills_count + sc))
   has_skills="✅"

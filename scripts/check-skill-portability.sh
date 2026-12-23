@@ -11,8 +11,8 @@
 # .claude/rules/skill-portability.md; this script is its mechanical half.
 #
 # WHAT IT SCANS
-# Tracked files (`git ls-files`) under `*-plugin/skills/**`, `*-plugin/agents/**`
-# and `*-plugin/hooks/**`, read from the working tree. Untracked files and
+# Tracked files (`git ls-files`) under `plugins/*-plugin/skills/**`, `plugins/*-plugin/agents/**`
+# and `plugins/*-plugin/hooks/**`, read from the working tree. Untracked files and
 # everything outside those three trees are out of scope. Binary files (any NUL
 # byte) are skipped.
 #
@@ -84,7 +84,7 @@ proj_dir, config, baseline, update, verbose = sys.argv[1:6]
 update = update == "1"
 verbose = verbose == "1"
 
-SCOPE = ["*-plugin/skills/**", "*-plugin/agents/**", "*-plugin/hooks/**"]
+SCOPE = ["plugins/*-plugin/skills/**", "plugins/*-plugin/agents/**", "plugins/*-plugin/hooks/**"]
 
 
 def usage_error(msg):

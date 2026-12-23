@@ -12,12 +12,13 @@ name: "Sync: agent prompts"
 # repo whenever an upstream skill changes.
 #
 # LAYOUT (load-bearing): both compilers resolve the plugin sources as
-# `Path(__file__).../<repo root>/..` — i.e. the plugins checkout must be the
-# PARENT of the agent checkout. That constraint is directory-name agnostic: it
+# `Path(__file__).../<repo root>/..` — i.e. the directory holding the plugins must
+# be the PARENT of the agent checkout. That constraint is directory-name agnostic: it
 # needs *some* direct child, not one named after the agent. This workflow
 # satisfies it by leaving claude-plugins at $GITHUB_WORKSPACE and checking the
-# agent out at $GITHUB_WORKSPACE/_standalone. Do not add a `path:` to the first
-# checkout, and keep the second one a direct child of the workspace root.
+# agent out at $GITHUB_WORKSPACE/plugins/_standalone, next to the plugin
+# directories. Do not add a `path:` to the first checkout, and keep the second
+# one a direct child of `plugins/`.
 #
 # Cross-repo push authenticates as the laurigates-prompt-sync GitHub App, whose
 # credentials gitops pushes here (PROMPT_SYNC_CLIENT_ID variable +
@@ -33,7 +34,7 @@ name: "Sync: agent prompts"
 # no-op run never requests App credentials. Use the `force` dispatch input to
 # re-exercise the token path when there is no drift — without it a no-drift run
 # skips every push step and exits green, which is indistinguishable from a broken
-# token. That matters because the `*/skills/*/SKILL.md` filter is repo-wide:
+# token. That matters because the `plugins/*/skills/*/SKILL.md` filter is repo-wide:
 # most triggering pushes touch a skill neither compiler bundles, so no-drift runs
 # are the common case and a broken token is correspondingly less obvious.
 
@@ -46,16 +47,16 @@ on:
         default: false
   push:
     branches: [main]
-    # `*` does not match `/` in an Actions path filter, so `*/skills/*/SKILL.md`
-    # matches exactly one leading path segment — every plugin's skills, and
-    # nothing deeper. Both agents' bundles are subsets of that.
+    # `*` does not match `/` in an Actions path filter, so
+    # `plugins/*/skills/*/SKILL.md` matches every plugin's skills, and nothing
+    # deeper. Both agents' bundles are subsets of that.
     #
     # The compilers themselves used to be listed here too. They moved into the
     # standalone repos with the rest of the CLIs (#1017, #1973), so a compiler
     # change is now the standalone repo's own CI concern; re-run this workflow by
     # dispatch after one lands if the output shape changed.
     paths:
-      - '*/skills/*/SKILL.md'
+      - 'plugins/*/skills/*/SKILL.md'
 
 permissions:
   contents: read
@@ -85,8 +86,8 @@ jobs:
       group: sync-agent-prompts-${{ matrix.agent }}
       cancel-in-progress: false
     steps:
-      # No `path:` — the compilers require this checkout to be the PARENT of the
-      # agent checkout below. See the LAYOUT note in the header.
+      # No `path:` — the compilers require this checkout's plugins/ to be the
+      # PARENT of the agent checkout below. See the LAYOUT note in the header.
       - name: Checkout claude-plugins
         uses: actions/checkout@v6
 
@@ -98,7 +99,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: laurigates/${{ matrix.agent }}
-          path: _standalone
+          path: plugins/_standalone
           persist-credentials: false
 
       - name: Install uv
@@ -108,9 +109,9 @@ jobs:
 
       # Runs the STANDALONE repo's compiler against this repo's skills, writing
       # into the standalone checkout. Its own PLUGINS_ROOT = <repo>/.. resolves
-      # to $GITHUB_WORKSPACE, where claude-plugins sits.
+      # to $GITHUB_WORKSPACE/plugins, where the plugins sit.
       - name: Regenerate compiled prompts
-        run: uv run --project _standalone python _standalone/scripts/compile_prompts.py
+        run: uv run --project plugins/_standalone python plugins/_standalone/scripts/compile_prompts.py
 
       - name: Detect changes
         id: diff
@@ -124,7 +125,7 @@ jobs:
           if [ "$FORCE" = "true" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "Forced: exercising the token path for $GENERATED_DIR regardless of drift." >> "$GITHUB_STEP_SUMMARY"
-          elif [ -z "$(git -C _standalone status --porcelain -- "$GENERATED_DIR")" ]; then
+          elif [ -z "$(git -C plugins/_standalone status --porcelain -- "$GENERATED_DIR")" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -154,7 +155,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
-          path: _standalone
+          path: plugins/_standalone
           token: ${{ steps.app-token.outputs.token }}
           branch: sync/generated-prompts
           delete-branch: true

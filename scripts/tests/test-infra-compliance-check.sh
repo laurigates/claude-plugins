@@ -155,7 +155,7 @@ cat > "$sec_neg/.github/workflows/taskwarrior-refs.yml" <<'YAML'
 name: "Task: refs"
 # Reproduces the three real hits: every one is a YAML comment, and this file
 # references no secret at all.
-#   taskwarrior-plugin/skills/task-add/
+#   plugins/taskwarrior-plugin/skills/task-add/
 #   scripts/tests/test-task-id-stability.sh
 #   task-3.4.2.tar.gz
 on:

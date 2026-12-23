@@ -98,7 +98,7 @@ See also `agent-patterns-plugin:parallel-agent-dispatch` and `.claude/rules/para
 | Failure path | The flow when an error occurs and the system must respond | Designing recovery, retries, or user-facing errors |
 | Invariants | Conditions that must always hold across all states | Reasoning about correctness, especially in concurrent code |
 
-`blueprint-plugin` owns the house artifact forms (ADR / PRD / PRP) — see `blueprint-plugin/README.md`.
+`blueprint-plugin` owns the house artifact forms (ADR / PRD / PRP) — see `plugins/blueprint-plugin/README.md`.
 
 ## Extending the glossary
 
@@ -115,4 +115,4 @@ When a new term earns its place in the team's vocabulary:
 - `.claude/rules/conventional-commits.md` — type vocabulary (`feat`, `fix`, `refactor`, etc.) overlaps with the *Code operations* section
 - `.claude/rules/agent-development.md` — formal definitions of subagent, worktree isolation, team
 - `agent-patterns-plugin:parallel-agent-dispatch`, `agent-patterns-plugin:adversarial-review` — the multi-agent orchestration and adversarial-review patterns
-- `blueprint-plugin/README.md` — ADR / PRD / PRP vocabulary specific to that workflow
+- `plugins/blueprint-plugin/README.md` — ADR / PRD / PRP vocabulary specific to that workflow

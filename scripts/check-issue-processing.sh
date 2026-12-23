@@ -74,12 +74,12 @@ EXEMPT_SITES = {
 
 # The shared action at any ref, or a local copy (the pre-2026-11 location).
 SCRIPT_TO_ISSUE = re.compile(r"^(\./\.github/actions/script-to-issue|laurigates/\.github/\.github/actions/script-to-issue@\S+)$")
-FEEDBACK_TEMPLATE = "feedback-plugin/skills/feedback-session/references/issue-format.md"
+FEEDBACK_TEMPLATE = "plugins/feedback-plugin/skills/feedback-session/references/issue-format.md"
 # Skill-shipped issue body templates. The workflow-capture one files pattern and
 # friction issues into the calling repo or the plugins repo.
 ISSUE_TEMPLATES = [
     FEEDBACK_TEMPLATE,
-    "session-plugin/skills/session-workflow-capture/references/issue-format.md",
+    "plugins/session-plugin/skills/session-workflow-capture/references/issue-format.md",
 ]
 LIFECYCLE_DOC = "docs/issue-lifecycle.md"
 EXEMPT_LIST = "scripts/issue-grouping-exempt.txt"

@@ -8,9 +8,9 @@
 # #1819 lesson).
 #
 # The fixtures reproduce the two verbatim pre-fix defects:
-#   - `git-plugin/agents/git-ops.md` recommending "Prefer the encoded recipe"
+#   - `plugins/git-plugin/agents/git-ops.md` recommending "Prefer the encoded recipe"
 #     (`just -g branch-audit`) ABOVE the correct authority ladder, uncaveated.
-#   - `git-plugin/skills/deadbranch/SKILL.md` listing `merge-tree` as signal 1
+#   - `plugins/git-plugin/skills/deadbranch/SKILL.md` listing `merge-tree` as signal 1
 #     and the MERGED-PR check as signal 2.
 # Plus the pagination defect the recipe's second bug came from:
 #   - `gh pr list --limit 500 --json …state,mergedAt` with no `--head`.
@@ -94,8 +94,8 @@ echo "TEST B: the pre-fix git-ops.md routing is caught"
 # ---------------------------------------------------------------------------
 fx_b="$(mktemp -d)"
 [ -n "$fx_b" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_b/git-plugin/agents"
-cat > "$fx_b/git-plugin/agents/git-ops.md" <<'EOF'
+mkdir -p "$fx_b/plugins/git-plugin/agents"
+cat > "$fx_b/plugins/git-plugin/agents/git-ops.md" <<'EOF'
 ---
 name: git-ops
 model: opus
@@ -133,8 +133,8 @@ echo "TEST C: the pre-fix deadbranch merge-tree-first ordering is caught"
 # ---------------------------------------------------------------------------
 fx_c="$(mktemp -d)"
 [ -n "$fx_c" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_c/git-plugin/skills/deadbranch"
-cat > "$fx_c/git-plugin/skills/deadbranch/SKILL.md" <<'EOF'
+mkdir -p "$fx_c/plugins/git-plugin/skills/deadbranch"
+cat > "$fx_c/plugins/git-plugin/skills/deadbranch/SKILL.md" <<'EOF'
 ---
 name: deadbranch
 ---
@@ -167,8 +167,8 @@ echo "TEST D: guard integrity — a correctly-ordered, caveated file is clean"
 # guard hardwired to report an issue for any file it sees.
 fx_d="$(mktemp -d)"
 [ -n "$fx_d" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_d/git-plugin/agents"
-cat > "$fx_d/git-plugin/agents/git-ops.md" <<'EOF'
+mkdir -p "$fx_d/plugins/git-plugin/agents"
+cat > "$fx_d/plugins/git-plugin/agents/git-ops.md" <<'EOF'
 ---
 name: git-ops
 ---
@@ -202,8 +202,8 @@ echo "TEST E: paginated containment determination, and its exemptions"
 # ---------------------------------------------------------------------------
 fx_e="$(mktemp -d)"
 [ -n "$fx_e" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_e/demo-plugin/skills/audit"
-cat > "$fx_e/demo-plugin/skills/audit/SKILL.md" <<'EOF'
+mkdir -p "$fx_e/plugins/demo-plugin/skills/audit"
+cat > "$fx_e/plugins/demo-plugin/skills/audit/SKILL.md" <<'EOF'
 ---
 name: audit
 ---
@@ -247,8 +247,8 @@ echo "TEST F: a containment doc with no ladder at all is caught"
 # line must not be a way to satisfy "merge-tree is not listed first".
 fx_f="$(mktemp -d)"
 [ -n "$fx_f" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_f/git-plugin/skills/cleanup"
-cat > "$fx_f/git-plugin/skills/cleanup/SKILL.md" <<'EOF'
+mkdir -p "$fx_f/plugins/git-plugin/skills/cleanup"
+cat > "$fx_f/plugins/git-plugin/skills/cleanup/SKILL.md" <<'EOF'
 ---
 name: cleanup
 ---
@@ -287,7 +287,7 @@ echo "TEST H: zero-scan discriminator (#2219/#2290)"
 # corpus gets disabled, which would make the loud case worthless.
 fx_i="$(mktemp -d)"
 [ -n "$fx_i" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_i/git-plugin/skills/demo"      # plugin dir, deliberately no .md
+mkdir -p "$fx_i/plugins/git-plugin/skills/demo"      # plugin dir, deliberately no .md
 out_i="$(run_guard "$fx_i")"
 exit_i=$?
 assert_contains "$out_i" "TYPE=nothing_scanned" "H1 plugin dirs but zero markdown is a misfire, not a clean scan"
@@ -314,8 +314,8 @@ echo "TEST I: discovery works from a worktree-shaped scan root (#2219)"
 fx_k="$(mktemp -d)"
 [ -n "$fx_k" ] || { echo "mktemp failed"; exit 1; }
 wt="$fx_k/repo/.claude/worktrees/agent-f00dcafe"
-mkdir -p "$wt/git-plugin/agents"
-cat > "$wt/git-plugin/agents/git-ops.md" <<'EOF'
+mkdir -p "$wt/plugins/git-plugin/agents"
+cat > "$wt/plugins/git-plugin/agents/git-ops.md" <<'EOF'
 ---
 name: git-ops
 ---
@@ -345,8 +345,8 @@ assert_eq "$exit_k" "1" "I4 exits 1 on the planted defect"
 
 # A worktree clone nested BELOW the scan root must still be pruned — the fix
 # must not degrade into "never prune anything".
-mkdir -p "$wt/git-plugin/.claude/worktrees/agent-cafebabe/agents"
-cp "$wt/git-plugin/agents/git-ops.md" "$wt/git-plugin/.claude/worktrees/agent-cafebabe/agents/git-ops.md"
+mkdir -p "$wt/plugins/git-plugin/.claude/worktrees/agent-cafebabe/agents"
+cp "$wt/plugins/git-plugin/agents/git-ops.md" "$wt/plugins/git-plugin/.claude/worktrees/agent-cafebabe/agents/git-ops.md"
 out_l="$(run_guard "$wt")"
 assert_contains "$out_l" "GIT_PLUGIN_FILES_SCANNED=1" "I5 a nested worktree clone is still pruned, not double-counted"
 # Scoped to the FILE= rows: the ROOT= line legitimately echoes the scan root,
@@ -366,8 +366,8 @@ echo "TEST J: a release-please-generated changelog is skipped"
 # hard-blocked every commit in the repo and three agents bypassed pre-commit.
 fx_m="$(mktemp -d)"
 [ -n "$fx_m" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_m/git-plugin/agents"
-cat > "$fx_m/git-plugin/CHANGELOG.md" <<'EOF'
+mkdir -p "$fx_m/plugins/git-plugin/agents"
+cat > "$fx_m/plugins/git-plugin/CHANGELOG.md" <<'EOF'
 # Changelog
 
 ## [2.50.5](https://github.com/laurigates/claude-plugins/compare/git-plugin-v2.50.4...git-plugin-v2.50.5) (2026-08-07)
@@ -379,7 +379,7 @@ cat > "$fx_m/git-plugin/CHANGELOG.md" <<'EOF'
 EOF
 # A compliant real guidance file beside it, so "STATUS=OK" cannot be satisfied
 # by a guard that simply stopped scanning git-plugin altogether.
-cat > "$fx_m/git-plugin/agents/git-ops.md" <<'EOF'
+cat > "$fx_m/plugins/git-plugin/agents/git-ops.md" <<'EOF'
 ---
 name: git-ops
 ---
@@ -397,7 +397,7 @@ out_m="$(run_guard "$fx_m")"
 exit_m=$?
 assert_contains "$out_m" "STATUS=OK" "J1 generated changelog does not trip the guard"
 assert_eq "$exit_m" "0" "J2 exits 0"
-assert_not_contains "$out_m" "git-plugin/CHANGELOG.md" "J3 the changelog is named in no finding"
+assert_not_contains "$out_m" "plugins/git-plugin/CHANGELOG.md" "J3 the changelog is named in no finding"
 assert_eq "$(grep -m1 '^GIT_PLUGIN_GENERATED_CHANGELOGS_EXCLUDED=' <<<"$out_m" | cut -d= -f2)" "1" \
   "J4 the exclusion is REPORTED, so 'scanned nothing' stays distinguishable from 'found nothing'"
 # Guard integrity: the exclusion must be surgical. If the whole walk had been
@@ -414,8 +414,8 @@ echo "TEST K: hand-written files carrying the same text are still caught"
 # every file named CHANGELOG.md — would pass J and assert nothing.
 fx_n="$(mktemp -d)"
 [ -n "$fx_n" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_n/git-plugin/skills/notes"
-cat > "$fx_n/git-plugin/skills/notes/SKILL.md" <<'EOF'
+mkdir -p "$fx_n/plugins/git-plugin/skills/notes"
+cat > "$fx_n/plugins/git-plugin/skills/notes/SKILL.md" <<'EOF'
 ---
 name: notes
 ---
@@ -435,8 +435,8 @@ rm -rf "$fx_n"
 # release-please output and must stay in scope.
 fx_o="$(mktemp -d)"
 [ -n "$fx_o" ] || { echo "mktemp failed"; exit 1; }
-mkdir -p "$fx_o/git-plugin"
-cat > "$fx_o/git-plugin/CHANGELOG.md" <<'EOF'
+mkdir -p "$fx_o/plugins/git-plugin"
+cat > "$fx_o/plugins/git-plugin/CHANGELOG.md" <<'EOF'
 # Changelog
 
 All notable changes are recorded here by hand.

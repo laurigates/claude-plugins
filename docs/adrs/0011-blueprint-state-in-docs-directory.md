@@ -252,5 +252,5 @@ The existing `blueprint-migration` skill handles version-specific migrations and
 
 - [ADR-0005: Blueprint Development Methodology](0005-blueprint-development-methodology.md)
 - [ADR-0010: Proactive Document Detection](0010-proactive-document-detection.md)
-- Blueprint Plugin Documentation: `blueprint-plugin/README.md`
-- Migration Skill: `blueprint-plugin/skills/blueprint-migration/`
+- Blueprint Plugin Documentation: `plugins/blueprint-plugin/README.md`
+- Migration Skill: `plugins/blueprint-plugin/skills/blueprint-migration/`

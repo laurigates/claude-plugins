@@ -9,119 +9,119 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [agent-patterns-plugin](../agent-patterns-plugin/) | 28 | 0 | Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns |
-| [agents-plugin](../agents-plugin/) | 1 | 13 | Task-focused agents with teammate and subagent role guidance for test, review, debug, docs, CI, security, refactoring, research, and performance |
-| [langchain-plugin](../langchain-plugin/) | 4 | 0 | LangChain JS/TS development - agents, chains, LangGraph workflows, and Deep Agents patterns |
-| [prompt-engineering-plugin](../prompt-engineering-plugin/) | 1 | 0 | Prompt engineering techniques for accurate, grounded Claude responses — anti-hallucination workflow with citation-backed analysis |
+| [agent-patterns-plugin](../plugins/agent-patterns-plugin/) | 28 | 0 | Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns |
+| [agents-plugin](../plugins/agents-plugin/) | 1 | 13 | Task-focused agents with teammate and subagent role guidance for test, review, debug, docs, CI, security, refactoring, research, and performance |
+| [langchain-plugin](../plugins/langchain-plugin/) | 4 | 0 | LangChain JS/TS development - agents, chains, LangGraph workflows, and Deep Agents patterns |
+| [prompt-engineering-plugin](../plugins/prompt-engineering-plugin/) | 1 | 0 | Prompt engineering techniques for accurate, grounded Claude responses — anti-hallucination workflow with citation-backed analysis |
 
 ## Development
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [android-play-plugin](../android-play-plugin/) | 5 | 0 | Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines |
-| [api-plugin](../api-plugin/) | 2 | 0 | API integration and testing - REST endpoints, client generation |
-| [audio-plugin](../audio-plugin/) | 2 | 0 | Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio |
-| [bios-plugin](../bios-plugin/) | 7 | 0 | BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware |
-| [blueprint-plugin](../blueprint-plugin/) | 35 | 0 | Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking |
-| [comfyui-plugin](../comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
-| [embedded-plugin](../embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
-| [foundryvtt-plugin](../foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
-| [git-plugin](../git-plugin/) | 55 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
-| [home-assistant-plugin](../home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
-| [homebrew-plugin](../homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
-| [kernel-plugin](../kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |
-| [kitty-plugin](../kitty-plugin/) | 3 | 0 | kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore |
-| [linux-plugin](../linux-plugin/) | 2 | 0 | Linux workstation operations - disk-usage forensics and space recovery across root and data drives, with a usual-suspects scanner for caches, build dirs, runner workspaces and model stores, and laptop battery drain measurement while off, suspended or idle |
-| [obsidian-plugin](../obsidian-plugin/) | 21 | 0 | Obsidian CLI operations - vault files, search, properties, tasks, plugins/themes, publish/sync, bases, command palette, file history, dev tools, workspaces, multi-vault, templates, and bookmarks |
-| [project-plugin](../project-plugin/) | 7 | 0 | Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows |
-| [reverse-engineering-plugin](../reverse-engineering-plugin/) | 10 | 0 | Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility |
-| [session-plugin](../session-plugin/) | 5 | 0 | Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture |
-| [software-design-plugin](../software-design-plugin/) | 6 | 0 | Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode |
+| [android-play-plugin](../plugins/android-play-plugin/) | 5 | 0 | Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines |
+| [api-plugin](../plugins/api-plugin/) | 2 | 0 | API integration and testing - REST endpoints, client generation |
+| [audio-plugin](../plugins/audio-plugin/) | 2 | 0 | Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio |
+| [bios-plugin](../plugins/bios-plugin/) | 7 | 0 | BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware |
+| [blueprint-plugin](../plugins/blueprint-plugin/) | 35 | 0 | Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking |
+| [comfyui-plugin](../plugins/comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
+| [embedded-plugin](../plugins/embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
+| [foundryvtt-plugin](../plugins/foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
+| [git-plugin](../plugins/git-plugin/) | 55 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
+| [home-assistant-plugin](../plugins/home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
+| [homebrew-plugin](../plugins/homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
+| [kernel-plugin](../plugins/kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |
+| [kitty-plugin](../plugins/kitty-plugin/) | 3 | 0 | kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore |
+| [linux-plugin](../plugins/linux-plugin/) | 2 | 0 | Linux workstation operations - disk-usage forensics and space recovery across root and data drives, with a usual-suspects scanner for caches, build dirs, runner workspaces and model stores, and laptop battery drain measurement while off, suspended or idle |
+| [obsidian-plugin](../plugins/obsidian-plugin/) | 21 | 0 | Obsidian CLI operations - vault files, search, properties, tasks, plugins/themes, publish/sync, bases, command palette, file history, dev tools, workspaces, multi-vault, templates, and bookmarks |
+| [project-plugin](../plugins/project-plugin/) | 7 | 0 | Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows |
+| [reverse-engineering-plugin](../plugins/reverse-engineering-plugin/) | 10 | 0 | Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility |
+| [session-plugin](../plugins/session-plugin/) | 5 | 0 | Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture |
+| [software-design-plugin](../plugins/software-design-plugin/) | 6 | 0 | Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode |
 
 ## Languages
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [css-plugin](../css-plugin/) | 2 | 0 | CSS tooling - Lightning CSS transpilation/minification, UnoCSS atomic utility generation |
-| [python-plugin](../python-plugin/) | 17 | 0 | Python development ecosystem - uv, ruff, pytest, packaging |
-| [rust-plugin](../rust-plugin/) | 10 | 0 | Rust development - cargo, clippy, testing, memory safety |
-| [typescript-plugin](../typescript-plugin/) | 18 | 0 | TypeScript development - strict types, ESLint, Biome |
+| [css-plugin](../plugins/css-plugin/) | 2 | 0 | CSS tooling - Lightning CSS transpilation/minification, UnoCSS atomic utility generation |
+| [python-plugin](../plugins/python-plugin/) | 17 | 0 | Python development ecosystem - uv, ruff, pytest, packaging |
+| [rust-plugin](../plugins/rust-plugin/) | 10 | 0 | Rust development - cargo, clippy, testing, memory safety |
+| [typescript-plugin](../plugins/typescript-plugin/) | 18 | 0 | TypeScript development - strict types, ESLint, Biome |
 
 ## Quality
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [code-quality-plugin](../code-quality-plugin/) | 20 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
-| [codebase-attributes-plugin](../codebase-attributes-plugin/) | 3 | 0 | Structured codebase health attributes with severity-based agent routing and dashboard |
-| [evaluate-plugin](../evaluate-plugin/) | 7 | 3 | Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements |
-| [feedback-plugin](../feedback-plugin/) | 1 | 1 | Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions |
+| [code-quality-plugin](../plugins/code-quality-plugin/) | 20 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
+| [codebase-attributes-plugin](../plugins/codebase-attributes-plugin/) | 3 | 0 | Structured codebase health attributes with severity-based agent routing and dashboard |
+| [evaluate-plugin](../plugins/evaluate-plugin/) | 7 | 3 | Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements |
+| [feedback-plugin](../plugins/feedback-plugin/) | 1 | 1 | Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions |
 
 ## Testing
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [testing-plugin](../testing-plugin/) | 23 | 1 | Test execution, TDD workflow, and testing strategies |
+| [testing-plugin](../plugins/testing-plugin/) | 23 | 1 | Test execution, TDD workflow, and testing strategies |
 
 ## CI/CD
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [finops-plugin](../finops-plugin/) | 8 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
-| [github-actions-plugin](../github-actions-plugin/) | 11 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
+| [finops-plugin](../plugins/finops-plugin/) | 8 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
+| [github-actions-plugin](../plugins/github-actions-plugin/) | 11 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
 
 ## Infrastructure
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [cloud-plugin](../cloud-plugin/) | 1 | 0 | Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-) |
-| [configure-plugin](../configure-plugin/) | 49 | 0 | Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration |
-| [container-plugin](../container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
-| [kubernetes-plugin](../kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
-| [migration-patterns-plugin](../migration-patterns-plugin/) | 7 | 0 | Safe database and system migration patterns - dual write, shadow mode, strangler fig |
-| [networking-plugin](../networking-plugin/) | 8 | 0 | Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check |
-| [terraform-plugin](../terraform-plugin/) | 6 | 1 | Terraform and Terraform Cloud - infrastructure as code |
+| [cloud-plugin](../plugins/cloud-plugin/) | 1 | 0 | Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-) |
+| [configure-plugin](../plugins/configure-plugin/) | 49 | 0 | Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration |
+| [container-plugin](../plugins/container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
+| [kubernetes-plugin](../plugins/kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
+| [migration-patterns-plugin](../plugins/migration-patterns-plugin/) | 7 | 0 | Safe database and system migration patterns - dual write, shadow mode, strangler fig |
+| [networking-plugin](../plugins/networking-plugin/) | 8 | 0 | Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check |
+| [terraform-plugin](../plugins/terraform-plugin/) | 6 | 1 | Terraform and Terraform Cloud - infrastructure as code |
 
 ## Documentation
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [blog-plugin](../blog-plugin/) | 2 | 0 | Blog post creation - project logs, technical write-ups, personal documentation |
-| [documentation-plugin](../documentation-plugin/) | 11 | 0 | Documentation generation - API docs, README, LaTeX PDF conversion |
+| [blog-plugin](../plugins/blog-plugin/) | 2 | 0 | Blog post creation - project logs, technical write-ups, personal documentation |
+| [documentation-plugin](../plugins/documentation-plugin/) | 11 | 0 | Documentation generation - API docs, README, LaTeX PDF conversion |
 
 ## Communication
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [communication-plugin](../communication-plugin/) | 2 | 0 | External communication formatting - Google Chat, ticket drafting |
-| [prose-plugin](../prose-plugin/) | 3 | 0 | Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text |
-| [youtube-plugin](../youtube-plugin/) | 2 | 0 | YouTube publishing - Data API v3 upload, metadata edits and thumbnails, plus YouTube Studio browser scripting for org-only sharing |
+| [communication-plugin](../plugins/communication-plugin/) | 2 | 0 | External communication formatting - Google Chat, ticket drafting |
+| [prose-plugin](../plugins/prose-plugin/) | 3 | 0 | Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text |
+| [youtube-plugin](../plugins/youtube-plugin/) | 2 | 0 | YouTube publishing - Data API v3 upload, metadata edits and thumbnails, plus YouTube Studio browser scripting for org-only sharing |
 
 ## UX & Components
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [accessibility-plugin](../accessibility-plugin/) | 2 | 0 | Accessibility and UX implementation - WCAG, ARIA, design tokens |
-| [component-patterns-plugin](../component-patterns-plugin/) | 2 | 0 | Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte |
+| [accessibility-plugin](../plugins/accessibility-plugin/) | 2 | 0 | Accessibility and UX implementation - WCAG, ARIA, design tokens |
+| [component-patterns-plugin](../plugins/component-patterns-plugin/) | 2 | 0 | Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte |
 
 ## Automation
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [hooks-plugin](../hooks-plugin/) | 4 | 0 | Claude Code hooks for enforcing best practices and workflow automation |
-| [taskwarrior-plugin](../taskwarrior-plugin/) | 10 | 0 | Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs |
-| [workflow-orchestration-plugin](../workflow-orchestration-plugin/) | 8 | 0 | Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting |
+| [hooks-plugin](../plugins/hooks-plugin/) | 4 | 0 | Claude Code hooks for enforcing best practices and workflow automation |
+| [taskwarrior-plugin](../plugins/taskwarrior-plugin/) | 10 | 0 | Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs |
+| [workflow-orchestration-plugin](../plugins/workflow-orchestration-plugin/) | 8 | 0 | Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting |
 
 ## Utilities
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [health-plugin](../health-plugin/) | 7 | 0 | Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers |
-| [macos-plugin](../macos-plugin/) | 7 | 0 | macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift |
-| [tools-plugin](../tools-plugin/) | 18 | 0 | General utilities - fd, rg, jq, shell, imagemagick |
-| [video-plugin](../video-plugin/) | 7 | 0 | Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics |
+| [health-plugin](../plugins/health-plugin/) | 7 | 0 | Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers |
+| [macos-plugin](../plugins/macos-plugin/) | 7 | 0 | macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift |
+| [tools-plugin](../plugins/tools-plugin/) | 18 | 0 | General utilities - fd, rg, jq, shell, imagemagick |
+| [video-plugin](../plugins/video-plugin/) | 7 | 0 | Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics |
 
 ## Game Development
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [bevy-plugin](../bevy-plugin/) | 2 | 0 | Bevy game engine development - ECS, rendering, game architecture |
+| [bevy-plugin](../plugins/bevy-plugin/) | 2 | 0 | Bevy game engine development - ECS, rendering, game architecture |

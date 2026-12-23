@@ -86,8 +86,8 @@ trap 'rm -rf "$tmp_root"' EXIT
 # ---------------------------------------------------------------------------
 build_fixture() {
   local root="$1" gated="$2" section="$3" ref_line="$4"
-  local watch_dir="$root/demo-plugin/skills/demo-watch"
-  local fb_dir="$root/demo-plugin/skills/demo-feedback"
+  local watch_dir="$root/plugins/demo-plugin/skills/demo-watch"
+  local fb_dir="$root/plugins/demo-plugin/skills/demo-feedback"
   mkdir -p "$watch_dir" "$fb_dir"
 
   {
@@ -114,7 +114,7 @@ build_fixture() {
 
 run_checker() {
   local root="$1"
-  CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
+  CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
     bash "$checker" --project-dir "$root" 2>&1
 }
 
@@ -128,7 +128,7 @@ run_checker() {
 # ---------------------------------------------------------------------------
 mk_sibling() {
   local root="$1" nm="$2" gated="$3"
-  local d="$root/demo-plugin/skills/$nm"
+  local d="$root/plugins/demo-plugin/skills/$nm"
   mkdir -p "$d"
   {
     printf -- '---\n'
@@ -144,7 +144,7 @@ mk_sibling() {
 
 mk_watch() {
   local root="$1" gated="$2"
-  local d="$root/demo-plugin/skills/demo-watch"
+  local d="$root/plugins/demo-plugin/skills/demo-watch"
   mkdir -p "$d"
   {
     printf -- '---\n'
@@ -183,7 +183,7 @@ scope_line="$(key_of "$out" SCOPE)"
 corpus_count="$(find "$repo_root" \
   -path "$repo_root/.claude/worktrees/*" -prune -o \
   -path "$repo_root/dist/*" -prune -o \
-  -path '*-plugin/skills/*/SKILL.md' -print | grep -c . || true)"
+  -path '*/plugins/*-plugin/skills/*/SKILL.md' -print | grep -c . || true)"
 if [ "${corpus_count:-0}" -ge 100 ] 2>/dev/null; then
   ok "A3 the marketplace corpus is non-trivial (got $corpus_count skills)"
 else
@@ -246,8 +246,8 @@ out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=OK" "D1 open sibling STATUS=OK"
 assert_eq "$rc" "0" "D2 open sibling exit 0"
 # Flip ONLY the sibling's frontmatter: the verdict must follow the flag.
-printf '%s\n' "$(sed 's/^name: demo-feedback$/name: demo-feedback\ndisable-model-invocation: true/' "$fx/demo-plugin/skills/demo-feedback/SKILL.md")" \
-  > "$fx/demo-plugin/skills/demo-feedback/SKILL.md"
+printf '%s\n' "$(sed 's/^name: demo-feedback$/name: demo-feedback\ndisable-model-invocation: true/' "$fx/plugins/demo-plugin/skills/demo-feedback/SKILL.md")" \
+  > "$fx/plugins/demo-plugin/skills/demo-feedback/SKILL.md"
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "D3 flag flip alone turns it ERROR"
 assert_eq "$rc" "1" "D4 flag flip exit 1"
@@ -269,7 +269,7 @@ assert_eq "$rc" "1" "E4 same bare pointer under Execution exit 1"
 
 echo "TEST F: a scoped skill that does not exist is loud, not clean"
 fx="$tmp_root/f"; mkdir -p "$fx"
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/nope/SKILL.md" bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/nope/SKILL.md" bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "TYPE=scoped_skill_missing" "F1 missing scoped skill reported"
 assert_contains "$out" "FILES_SCANNED=0" "F2 zero files scanned"
 assert_contains "$out" "SCANNED_EMPTY=true" "F3 empty scan is marked"
@@ -332,7 +332,7 @@ fx="$tmp_root/j-wrapped"
 build_fixture "$fx" gated "Execution" 'When a review lands, summarise the thread and recommend the user'
 {
   printf 'run `/demo:feedback` for the reply pass, rather than replying here.\n'
-} >> "$fx/demo-plugin/skills/demo-watch/SKILL.md"
+} >> "$fx/plugins/demo-plugin/skills/demo-watch/SKILL.md"
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=OK" "J1 hedge one line above the ref stays clean"
 assert_eq "$rc" "0" "J1b exit 0"
@@ -345,7 +345,7 @@ build_fixture "$fx" gated "Execution" 'Earlier we recommend the user run somethi
 {
   printf '\n'
   printf 'Address it via **`/demo:feedback`** (the canonical engine).\n'
-} >> "$fx/demo-plugin/skills/demo-watch/SKILL.md"
+} >> "$fx/plugins/demo-plugin/skills/demo-watch/SKILL.md"
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "J2 hedge across a blank line does NOT exempt"
 assert_eq "$rc" "1" "J2b exit 1"
@@ -355,7 +355,7 @@ assert_eq "$rc" "1" "J2b exit 1"
 fx="$tmp_root/j-rows"
 build_fixture "$fx" gated "Execution" '| Review comment | Summarise it and recommend the user run `/demo:feedback` |'
 printf '| CI failure | Address it via **`/demo:feedback`** and re-push |\n' \
-  >> "$fx/demo-plugin/skills/demo-watch/SKILL.md"
+  >> "$fx/plugins/demo-plugin/skills/demo-watch/SKILL.md"
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "J3 a sibling row's hedge does NOT exempt the next row"
 assert_contains "$out" "ISSUE_COUNT=1" "J3b exactly the unhedged row fires"
@@ -517,11 +517,11 @@ echo "TEST N: memoized sibling resolution matches both spellings"
 # The index registers each sibling under its own `name` AND under the name with
 # the plugin prefix stripped, reproducing the pre-memoization match rule. A
 # broken index would silently resolve nothing, which reads as STATUS=OK.
-fx="$tmp_root/n-plain"; mkdir -p "$fx/demo-plugin/skills/plain-feedback"
+fx="$tmp_root/n-plain"; mkdir -p "$fx/plugins/demo-plugin/skills/plain-feedback"
 {
   printf -- '---\nname: plain-feedback\ndisable-model-invocation: true\n'
   printf 'description: "A thing. Use when doing it."\n---\n\n# /demo:plain-feedback\n'
-} > "$fx/demo-plugin/skills/plain-feedback/SKILL.md"
+} > "$fx/plugins/demo-plugin/skills/plain-feedback/SKILL.md"
 mk_watch "$fx" open <<'EOF'
 # /demo:watch
 
@@ -531,7 +531,7 @@ Address it via `/demo:plain-feedback` (the canonical engine).
 EOF
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "N1 unprefixed sibling name still resolves"
-assert_contains "$out" "TARGET=demo-plugin/skills/plain-feedback/SKILL.md" "N1b resolves to the right file"
+assert_contains "$out" "TARGET=plugins/demo-plugin/skills/plain-feedback/SKILL.md" "N1b resolves to the right file"
 assert_eq "$rc" "1" "N1c exit 1"
 
 echo "TEST O: Class D — a heading is a label, not an instruction (#2483)"
@@ -616,8 +616,8 @@ mk_watch "$fx" open <<'EOF'
 
 Address it via `/demo:feedback` (the canonical engine).
 EOF
-allow_key='demo-plugin/skills/demo-watch/SKILL.md|/demo:feedback'
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
+allow_key='plugins/demo-plugin/skills/demo-watch/SKILL.md|/demo:feedback'
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
   CHECK_DELEGATION_ALLOWLIST="$allow_key" bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "STATUS=OK" "P1 a declared residual is suppressed"
 assert_eq "$rc" "0" "P1b exit 0"
@@ -643,7 +643,7 @@ mk_watch "$fx" open <<'EOF'
 
 Address it via `/demo:issue` (the canonical engine).
 EOF
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
   CHECK_DELEGATION_ALLOWLIST="$allow_key" bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "P3 an undeclared ref in a declared file still ERRORs"
 assert_contains "$out" "REF=/demo:issue" "P3b names the undeclared reference"
@@ -660,7 +660,7 @@ mk_watch "$fx" open <<'EOF'
 
 Nothing to see here.
 EOF
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
   CHECK_DELEGATION_ALLOWLIST="$allow_key" bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "P4 a stale allowlist entry is an ERROR"
 assert_contains "$out" "TYPE=stale_allowlist_entry" "P4b names the finding type"
@@ -670,8 +670,8 @@ assert_eq "$rc" "1" "P4d exit 1"
 # ...but only for files IN scope. A narrowing seam puts the rest out of view,
 # not out of date; without this every fixture run above would drown in stale
 # findings for the real repo's declared residuals.
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
-  CHECK_DELEGATION_ALLOWLIST="other-plugin/skills/x/SKILL.md|/demo:feedback" \
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
+  CHECK_DELEGATION_ALLOWLIST="plugins/other-plugin/skills/x/SKILL.md|/demo:feedback" \
   bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "STATUS=OK" "P5 an out-of-scope key is not judged stale"
 assert_eq "$rc" "0" "P5b exit 0"
@@ -683,17 +683,17 @@ assert_eq "$rc" "0" "P5b exit 0"
 # all of them: a skill at a real blueprint path delegating to a GATED fixture
 # `blueprint-work-order`, which is exactly the shape the old default declared.
 fx="$tmp_root/p-seam"
-declared_file="blueprint-plugin/skills/confidence-scoring/SKILL.md"
+declared_file="plugins/blueprint-plugin/skills/confidence-scoring/SKILL.md"
 declared_key="$declared_file|/blueprint:work-order"
-mkdir -p "$fx/blueprint-plugin/skills/confidence-scoring" \
-         "$fx/blueprint-plugin/skills/blueprint-work-order"
+mkdir -p "$fx/plugins/blueprint-plugin/skills/confidence-scoring" \
+         "$fx/plugins/blueprint-plugin/skills/blueprint-work-order"
 write_work_order() {
   {
     printf -- '---\nname: blueprint-work-order\n'
     [ "$1" = "gated" ] && printf 'disable-model-invocation: true\n'
     printf 'description: "Create a work-order. Use when delegating a task."\n---\n\n'
     printf '# /blueprint:work-order\n'
-  } > "$fx/blueprint-plugin/skills/blueprint-work-order/SKILL.md"
+  } > "$fx/plugins/blueprint-plugin/skills/blueprint-work-order/SKILL.md"
 }
 write_work_order gated
 {
@@ -772,8 +772,8 @@ echo "TEST Q: sidecars (references/*.md, REFERENCE.md) are judged with their ski
 # with its owning skill: same exemption classes, same skill-keyed allowlist.
 mk_sidecar() {
   local root="$1" rel="$2"
-  mkdir -p "$(dirname "$root/demo-plugin/skills/demo-watch/$rel")"
-  cat > "$root/demo-plugin/skills/demo-watch/$rel"
+  mkdir -p "$(dirname "$root/plugins/demo-plugin/skills/demo-watch/$rel")"
+  cat > "$root/plugins/demo-plugin/skills/demo-watch/$rel"
 }
 clean_watch() {
   mk_watch "$1" open <<'EOF'
@@ -795,7 +795,7 @@ Address it via `/demo:feedback` (the canonical engine).
 EOF
 out="$(run_checker "$fx")"; rc=$?
 assert_contains "$out" "STATUS=ERROR" "Q1 an imperative in references/*.md ERRORs"
-assert_contains "$out" "FILE=demo-plugin/skills/demo-watch/references/reactions.md" "Q1b the finding names the sidecar"
+assert_contains "$out" "FILE=plugins/demo-plugin/skills/demo-watch/references/reactions.md" "Q1b the finding names the sidecar"
 assert_eq "$(key_of "$out" SIDECARS_SCANNED)" "SIDECARS_SCANNED=1" "Q1c the sidecar is counted"
 assert_eq "$(key_of "$out" FILES_SCANNED)" "FILES_SCANNED=1" "Q1d FILES_SCANNED still counts skills"
 assert_eq "$rc" "1" "Q1e exit 1"
@@ -807,7 +807,7 @@ mk_sidecar "$fx" REFERENCE.md <<'EOF'
 Address it via `/demo:feedback` (the canonical engine).
 EOF
 out="$(run_checker "$fx")"; rc=$?
-assert_contains "$out" "FILE=demo-plugin/skills/demo-watch/REFERENCE.md" "Q2 an imperative in REFERENCE.md ERRORs"
+assert_contains "$out" "FILE=plugins/demo-plugin/skills/demo-watch/REFERENCE.md" "Q2 an imperative in REFERENCE.md ERRORs"
 assert_eq "$rc" "1" "Q2b exit 1"
 
 # Narrowness carries over: the hedge, the navigational section, and a sidecar
@@ -850,12 +850,12 @@ mk_sidecar "$fx" references/reactions.md <<'EOF'
 
 Address it via `/demo:feedback` (the canonical engine).
 EOF
-out="$(CHECK_DELEGATION_SCOPE="demo-plugin/skills/demo-watch/SKILL.md" \
-  CHECK_DELEGATION_ALLOWLIST="demo-plugin/skills/demo-watch/SKILL.md|/demo:feedback" \
+out="$(CHECK_DELEGATION_SCOPE="plugins/demo-plugin/skills/demo-watch/SKILL.md" \
+  CHECK_DELEGATION_ALLOWLIST="plugins/demo-plugin/skills/demo-watch/SKILL.md|/demo:feedback" \
   bash "$checker" --project-dir "$fx" 2>&1)"; rc=$?
 assert_contains "$out" "STATUS=OK" "Q5 a skill-level declaration covers its sidecar"
 assert_eq "$(key_of "$out" ALLOWLISTED)" "ALLOWLISTED=1" "Q5b the suppression is counted"
-assert_contains "$out" "FILE=demo-plugin/skills/demo-watch/references/reactions.md" "Q5c the row names the sidecar"
+assert_contains "$out" "FILE=plugins/demo-plugin/skills/demo-watch/references/reactions.md" "Q5c the row names the sidecar"
 
 # Class C words added with the widening: the human as the only actor.
 fx="$tmp_root/q-human"; mk_sibling "$fx" demo-feedback gated; clean_watch "$fx"

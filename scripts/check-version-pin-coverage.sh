@@ -16,7 +16,7 @@
 # a fresh binary on every run. See INSTALLER_ACTIONS below.
 #
 # It also catches the *path* gap (#2222): a plugin scaffold template
-# (*-plugin/templates/**) ships REAL workflow/manifest files that a generated
+# (plugins/*-plugin/templates/**) ships REAL workflow/manifest files that a generated
 # repo inherits verbatim. Such a pin can be perfectly well shaped and still be
 # invisible, because no manager's file pattern matches its path. See the
 # "Plugin scaffold templates" section below.
@@ -126,7 +126,7 @@ is_version_shaped_ref() {
 # would turn a correctness guard into a style opinion on files the reporting PR
 # never touched. Add an action here when its floating default is a real gate-
 # stability hazard — a candidate observed while writing this check is
-# `astral-sh/setup-uv` (python-plugin/skills/python-development/REFERENCE.md
+# `astral-sh/setup-uv` (plugins/python-plugin/skills/python-development/REFERENCE.md
 # pins the ref but leaves `version: "latest"`), left out pending a decision.
 declare -a INSTALLER_ACTIONS=(
   "Connorrmcd6/surface"
@@ -225,7 +225,7 @@ files_scanned=${#scan_files[@]}
 # legitimate zero-markdown corpus, and counting it made a template-only tree
 # report a misfire it had not suffered. A prune that swallows the scan root
 # still fires: every real plugin dir has skills/, so the count stays > 0.
-plugin_dir_count=$(find . -maxdepth 2 -type d -name 'skills' -not -path '*/.claude/worktrees/*' -not -path '*/dist/*' 2>/dev/null | wc -l | tr -d ' ')
+plugin_dir_count=$(find . -maxdepth 3 -type d -path './plugins/*/skills' -not -path '*/.claude/worktrees/*' -not -path '*/dist/*' 2>/dev/null | wc -l | tr -d ' ')
 # Recorded as a normal ERROR issue rather than an early exit. The misfire is a
 # verdict about the MARKDOWN corpus only, and the scaffold-template scan below
 # (#2222) is independent of it — reading its own file set and emitting its own
@@ -350,7 +350,7 @@ fi
 
 # --- Plugin scaffold templates (#2222) ----------------------------------------
 # The scan above covers pins written as EXAMPLES in skill markdown. A plugin
-# scaffold template (*-plugin/templates/**) is the other shape: real workflow /
+# scaffold template (plugins/*-plugin/templates/**) is the other shape: real workflow /
 # manifest files that a generated repo inherits verbatim, so whatever pin the
 # template carries at generation time is what every new repo starts on.
 #
@@ -358,7 +358,7 @@ fi
 # perfectly good tag-form pin) — it is the pin's PATH. Renovate's built-in
 # managers are '(^|/)'-prefixed rather than root-anchored, so they already reach
 # a template's own .github/workflows/ subtree and its package.json; a FLAT
-# scaffold layout (blueprint-plugin/templates/*.workflow.yml) matches nothing.
+# scaffold layout (plugins/blueprint-plugin/templates/*.workflow.yml) matches nothing.
 # Such a pin looks managed, is shaped correctly, and silently never updates.
 #
 # So this check asks the coverage question directly: is the FILE matched by any
@@ -429,7 +429,7 @@ for dirpath, dirnames, filenames in os.walk(proj):
         if d not in (".git", "node_modules", "dist") and d != "worktrees"
     ]
     parts = os.path.relpath(dirpath, proj).split(os.sep)
-    # Only a `templates/` tree that lives directly inside a *-plugin directory.
+    # Only a `templates/` tree that lives directly inside a plugins/*-plugin directory.
     if not any(
         parts[i].endswith("-plugin") and parts[i + 1] == "templates"
         for i in range(len(parts) - 1)

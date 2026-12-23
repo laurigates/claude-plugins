@@ -31,7 +31,7 @@ The relevant visibility is that of each write's destination.
 
 ## Decision
 
-Add a PreToolUse hook, `documentation-plugin/hooks/public-repo-leak-gate.sh`,
+Add a PreToolUse hook, `plugins/documentation-plugin/hooks/public-repo-leak-gate.sh`,
 that fires on outbound writes only: `git commit`, `gh pr|issue
 create|comment|edit|review`, and the GitHub MCP write tools.
 

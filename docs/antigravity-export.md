@@ -22,8 +22,8 @@ Following the architecture established in [ADR-0022](adrs/0022-adapter-over-expo
 ```mermaid
 flowchart LR
     subgraph Repo["claude-plugins (Canonical Source)"]
-        skills["~400 Skills<br/>(*-plugin/skills/)"]
-        agents["21 Subagents<br/>(*-plugin/agents/)"]
+        skills["~400 Skills<br/>(plugins/*-plugin/skills/)"]
+        agents["21 Subagents<br/>(plugins/*-plugin/agents/)"]
         hooks["Hooks & Scripts<br/>(hooks-plugin, etc.)"]
     end
 
@@ -111,14 +111,14 @@ agy plugin install https://github.com/laurigates/claude-plugins/tree/main/macos-
 ```
 
 That is a copy, so it does not track the repo; re-run it to update. A URL to a
-single skill directory (`.../macos-plugin/skills/<skill>`) is rejected with
+single skill directory (`.../plugins/macos-plugin/skills/<skill>`) is rejected with
 `could not detect plugin structure`: the smallest unit agy installs is a plugin.
 
 ---
 
 ## 2. Subagents: Markdown `agent.md`
 
-Claude Code defines subagents in `*-plugin/agents/<name>.md`. Antigravity CLI discovers custom agents in Markdown format (`agent.md`) located in:
+Claude Code defines subagents in `plugins/*-plugin/agents/<name>.md`. Antigravity CLI discovers custom agents in Markdown format (`agent.md`) located in:
 - Global: `~/.gemini/config/agents/<name>/agent.md`
 - Workspace: `<workspace>/.agents/agents/<name>/agent.md`
 

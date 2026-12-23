@@ -232,7 +232,7 @@ harness is pure overhead. The steps below remain the authoritative description o
 ```
 
 `scripts/check-workflow-js-model.sh` checks the budget line against
-`hooks-plugin/hooks/workflow-scale-estimate.py`, the estimator the runtime scale
+`plugins/hooks-plugin/hooks/workflow-scale-estimate.py`, the estimator the runtime scale
 guard uses: a bare integer equal to its count when every `agent()` site is
 counted, otherwise a per-item formula whose integer terms equal the counted
 part. A template whose list comes from the caller has uncounted sites, so the

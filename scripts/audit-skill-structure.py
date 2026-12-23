@@ -210,7 +210,7 @@ def analyze_body(text: str) -> dict:
 
 def find_skills(root: Path, plugin_filter: str | None) -> list[Path]:
     skills: list[Path] = []
-    for plugin_dir in sorted(root.glob("*-plugin")):
+    for plugin_dir in sorted(root.glob("plugins/*-plugin")):
         if not plugin_dir.is_dir():
             continue
         if plugin_filter and plugin_dir.name != plugin_filter:
@@ -233,7 +233,7 @@ def load_skill(path: Path, root: Path) -> Skill:
     trigger_tokens = tokenize(description)
     parent = path.parent
     rel_path = str(path.relative_to(root))
-    plugin = path.relative_to(root).parts[0]
+    plugin = path.relative_to(root).parts[1]
     scripts_dir = parent / "scripts"
     examples_dir = parent / "examples"
     return Skill(

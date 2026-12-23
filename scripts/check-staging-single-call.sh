@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guard the `git add` staging guidance this marketplace hands to agents.
 #
-# Background (issue #3042): `git-plugin/skills/git-local-hazards/SKILL.md`
+# Background (issue #3042): `plugins/git-plugin/skills/git-local-hazards/SKILL.md`
 # taught "one pathspec per `git add`". An agent following it literally writes
 # `git add A && git add B` — the chained index-writer shape the git-chain
 # block in `bash-safety.sh` refused until #3042's R1 exemption let add-only
@@ -18,7 +18,7 @@
 # Rules (all ERROR):
 #   (1) one_pathspec_per  — a plugin markdown file or a `.claude/rules/*.md`
 #       rule says "one pathspec per" (case-insensitive).
-#   (2) single_call_form_missing — `git-plugin/skills/git-local-hazards/SKILL.md`
+#   (2) single_call_form_missing — `plugins/git-plugin/skills/git-local-hazards/SKILL.md`
 #       no longer carries BOTH `git status --short` and `git add -- ` (the
 #       prescribed form), so a reword that drops the replacement also fails.
 #   (3) nothing_scanned   — plugin dirs exist but zero markdown was discovered
@@ -56,7 +56,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-SKILL_REL="git-plugin/skills/git-local-hazards/SKILL.md"
+SKILL_REL="plugins/git-plugin/skills/git-local-hazards/SKILL.md"
 issues=()
 discovered=0
 scanned=0
@@ -66,7 +66,7 @@ scanned=0
 collect_md() {
   (
     cd "$ROOT_DIR" || exit 0
-    for plugin_dir in *-plugin; do
+    for plugin_dir in plugins/*-plugin; do
       [ -d "$plugin_dir" ] || continue
       find "$plugin_dir" \
         -path '*/.claude/worktrees/*' -prune -o \
@@ -95,7 +95,7 @@ if [ -f "$ROOT_DIR/$SKILL_REL" ]; then
 fi
 
 plugin_dirs=0
-for d in "$ROOT_DIR"/*-plugin; do
+for d in "$ROOT_DIR"/plugins/*-plugin; do
   [ -d "$d" ] && plugin_dirs=$((plugin_dirs + 1))
 done
 if [ "$plugin_dirs" -gt 0 ] && [ "$discovered" -eq 0 ]; then

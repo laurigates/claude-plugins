@@ -158,7 +158,8 @@ run_one() {
   # what Claude Code sets at invocation time.
   local skill_dir plugin_root
   skill_dir="$repo_root/$(dirname "$file")"
-  plugin_root="$repo_root/${file%%/*}"
+  # plugins/<plugin>/skills/... -> plugins/<plugin>
+  plugin_root="$repo_root/${file%%/skills/*}"
   local out err rc errfile
   errfile="$(mktemp)"
   out="$(cd "$sandbox" && env -i PATH="$harness_path" HOME="$sandbox" TERM=dumb \

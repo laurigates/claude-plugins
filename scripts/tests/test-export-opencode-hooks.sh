@@ -51,12 +51,12 @@ trap 'rm -rf "$test_tmp"' EXIT
 
 # --- Fixture suite: synthetic plugin covering every skip class ------------
 fixture_root="$test_tmp/fixture-root"
-mkdir -p "$fixture_root/synthetic-plugin/hooks"
-cat > "$fixture_root/synthetic-plugin/hooks/guard.sh" <<'SH'
+mkdir -p "$fixture_root/plugins/synthetic-plugin/hooks"
+cat > "$fixture_root/plugins/synthetic-plugin/hooks/guard.sh" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-cat > "$fixture_root/synthetic-plugin/hooks/cue.sh" <<'SH'
+cat > "$fixture_root/plugins/synthetic-plugin/hooks/cue.sh" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
@@ -64,7 +64,7 @@ SH
 # `claude plugin validate` requires (2.1.281+); the Write(docs/adrs/**) entry
 # deliberately keeps the legacy unquoted form to prove back-compat, and one
 # unbalanced-quote command must be skipped as unparseable.
-cat > "$fixture_root/synthetic-plugin/hooks.json" <<'JSON'
+cat > "$fixture_root/plugins/synthetic-plugin/hooks.json" <<'JSON'
 {
   "hooks": {
     "PreToolUse": [
@@ -112,14 +112,14 @@ JSON
 
 # Issue #2724: hooks declared INLINE in .claude-plugin/plugin.json (an object
 # under "hooks", events directly beneath it) with no hooks.json at all. The old
-# `*-plugin/hooks.json` glob never saw these plugins, so they were absent from
+# `plugins/*-plugin/hooks.json` glob never saw these plugins, so they were absent from
 # HOOK_PLUGINS_SCANNED rather than reported.
-mkdir -p "$fixture_root/inline-plugin/.claude-plugin" "$fixture_root/inline-plugin/hooks"
-cat > "$fixture_root/inline-plugin/hooks/inline-guard.sh" <<'SH'
+mkdir -p "$fixture_root/plugins/inline-plugin/.claude-plugin" "$fixture_root/plugins/inline-plugin/hooks"
+cat > "$fixture_root/plugins/inline-plugin/hooks/inline-guard.sh" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-cat > "$fixture_root/inline-plugin/.claude-plugin/plugin.json" <<'JSON'
+cat > "$fixture_root/plugins/inline-plugin/.claude-plugin/plugin.json" <<'JSON'
 {
   "name": "inline-plugin",
   "hooks": {
@@ -144,47 +144,47 @@ cat > "$fixture_root/inline-plugin/.claude-plugin/plugin.json" <<'JSON'
 JSON
 # A "./hooks.json" pointer must be read exactly once (not once as the bare
 # hooks.json and again through the pointer).
-mkdir -p "$fixture_root/pointer-plugin/.claude-plugin" "$fixture_root/pointer-plugin/hooks"
-cat > "$fixture_root/pointer-plugin/hooks/pointed.sh" <<'SH'
+mkdir -p "$fixture_root/plugins/pointer-plugin/.claude-plugin" "$fixture_root/plugins/pointer-plugin/hooks"
+cat > "$fixture_root/plugins/pointer-plugin/hooks/pointed.sh" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-cat > "$fixture_root/pointer-plugin/.claude-plugin/plugin.json" <<'JSON'
+cat > "$fixture_root/plugins/pointer-plugin/.claude-plugin/plugin.json" <<'JSON'
 {"name": "pointer-plugin", "hooks": "./hooks.json"}
 JSON
-cat > "$fixture_root/pointer-plugin/hooks.json" <<'JSON'
+cat > "$fixture_root/plugins/pointer-plugin/hooks.json" <<'JSON'
 {"hooks": {"PostToolUse": [{"matcher": "Write", "hooks": [
   {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pointed.sh\""}
 ]}]}}
 JSON
 # A plugin.json with no hooks key is not a hook plugin and is not scanned.
-mkdir -p "$fixture_root/nohooks-plugin/.claude-plugin"
-echo '{"name": "nohooks-plugin"}' > "$fixture_root/nohooks-plugin/.claude-plugin/plugin.json"
+mkdir -p "$fixture_root/plugins/nohooks-plugin/.claude-plugin"
+echo '{"name": "nohooks-plugin"}' > "$fixture_root/plugins/nohooks-plugin/.claude-plugin/plugin.json"
 
 # PR #3046 review: a hook script's transitive dependencies — a `lib/` it
 # sources and a sibling helper it runs from its own hooks dir — must ship with
 # it, or the hook silently no-ops under OpenCode (both fail open).
-mkdir -p "$fixture_root/libuser-plugin/hooks/lib"
-cat > "$fixture_root/libuser-plugin/hooks/uses-lib.sh" <<'SH'
+mkdir -p "$fixture_root/plugins/libuser-plugin/hooks/lib"
+cat > "$fixture_root/plugins/libuser-plugin/hooks/uses-lib.sh" <<'SH'
 #!/usr/bin/env bash
 . "$(dirname "$0")/lib/x.sh" 2>/dev/null || exit 0
 python3 "$(dirname "$0")/helper.py"
 SH
-echo 'x_fn() { :; }' > "$fixture_root/libuser-plugin/hooks/lib/x.sh"
-echo 'print("ok")' > "$fixture_root/libuser-plugin/hooks/helper.py"
-echo 'unreferenced' > "$fixture_root/libuser-plugin/hooks/unrelated.py"
-cat > "$fixture_root/libuser-plugin/hooks.json" <<'JSON'
+echo 'x_fn() { :; }' > "$fixture_root/plugins/libuser-plugin/hooks/lib/x.sh"
+echo 'print("ok")' > "$fixture_root/plugins/libuser-plugin/hooks/helper.py"
+echo 'unreferenced' > "$fixture_root/plugins/libuser-plugin/hooks/unrelated.py"
+cat > "$fixture_root/plugins/libuser-plugin/hooks.json" <<'JSON'
 {"hooks": {"PreToolUse": [{"matcher": "Bash|SlashCommand", "hooks": [
   {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/uses-lib.sh\""}
 ]}]}}
 JSON
 # A malformed plugin.json must be reported, not abort the whole export.
-mkdir -p "$fixture_root/broken-plugin/.claude-plugin"
-echo '{"name": "broken-plugin", "hooks": ' > "$fixture_root/broken-plugin/.claude-plugin/plugin.json"
+mkdir -p "$fixture_root/plugins/broken-plugin/.claude-plugin"
+echo '{"name": "broken-plugin", "hooks": ' > "$fixture_root/plugins/broken-plugin/.claude-plugin/plugin.json"
 # A hooks pointer escaping the plugin dir is skipped with a reason; a pointer
 # to a missing file is reported rather than dropped silently.
-mkdir -p "$fixture_root/escape-plugin/.claude-plugin"
-cat > "$fixture_root/escape-plugin/.claude-plugin/plugin.json" <<'JSON'
+mkdir -p "$fixture_root/plugins/escape-plugin/.claude-plugin"
+cat > "$fixture_root/plugins/escape-plugin/.claude-plugin/plugin.json" <<'JSON'
 {"name": "escape-plugin", "hooks": ["../synthetic-plugin/hooks.json", "./gone.json"]}
 JSON
 
@@ -238,7 +238,7 @@ check "inline: source reported as plugin.json" \
 check "inline: referenced script copied" \
     test -f "$fixture_out/hook-scripts/inline-plugin/hooks/inline-guard.sh"
 check "inline: JS header cites plugin.json as source" \
-    grep -q "Source: inline-plugin/.claude-plugin/plugin.json" "$inline_js"
+    grep -q "Source: plugins/inline-plugin/.claude-plugin/plugin.json" "$inline_js"
 check "pointer: ./hooks.json pointer read exactly once" \
     grep -q "PLUGIN=pointer-plugin JS=plugins/pointer-plugin-hooks.js EXPORTED=1 SKIPPED=0 SOURCE=hooks.json$" <<<"$fixture_report"
 check_not "nohooks: plugin.json without hooks is not scanned" \

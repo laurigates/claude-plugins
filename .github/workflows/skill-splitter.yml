@@ -18,7 +18,7 @@ on:
         options: [all, plugin, skill]
         default: all
       target:
-        description: 'Plugin name (scope=plugin) or skill path (scope=skill), e.g. hooks-plugin or hooks-plugin/skills/hooks-configuration'
+        description: 'Plugin name (scope=plugin) or skill path (scope=skill), e.g. hooks-plugin or plugins/hooks-plugin/skills/hooks-configuration'
         type: string
         required: false
 
@@ -108,6 +108,7 @@ jobs:
           elif [ "$INPUT_SCOPE" = "plugin" ]; then
             # Plugin: the specified plugin's skills that are over the gate
             PLUGIN="$INPUT_TARGET"
+            [ -d "$PLUGIN" ] || PLUGIN="plugins/$PLUGIN"
             if [ ! -d "${PLUGIN}/skills" ]; then
               echo "::error::Plugin skills directory not found: ${PLUGIN}/skills"
               exit 1
@@ -227,7 +228,7 @@ jobs:
 
             Split by the situation that needs the detail — one file per topic, not
             one catch-all sidecar — so a scoped run loads only its own material.
-            `agent-patterns-plugin/skills/parallel-agent-dispatch/` is the reference
+            `plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/` is the reference
             layout.
 
             ## Skills to Process

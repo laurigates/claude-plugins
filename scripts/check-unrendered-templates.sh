@@ -88,7 +88,7 @@ is_exception() {
 plugin_dirs=()
 while IFS= read -r -d '' plugin_dir; do
   plugin_dirs+=("$plugin_dir")
-done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0)
+done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0)
 
 # `.claude/worktrees/` copies are full repo checkouts made by concurrently
 # running isolated agents; `dist/` is gitignored OpenCode export build output
@@ -226,12 +226,12 @@ if [ $errors -gt 0 ]; then
   echo "Claude Code renders nothing in a skill body — every branch reaches the" >&2
   echo "agent verbatim, and the condition variable is never bound. Replace the" >&2
   echo "conditionals with an explicit detection step plus a lookup table the" >&2
-  echo "agent reads (see code-quality-plugin/skills/code-lint/SKILL.md)." >&2
+  echo "agent reads (see plugins/code-quality-plugin/skills/code-lint/SKILL.md)." >&2
   echo "" >&2
   echo "If the markers ARE a generator template the skill tells the agent to" >&2
   echo "render, say so in the file — a line containing \"$RENDER_DIRECTIVE\"" >&2
   echo "declares that intent and exempts the file (see" >&2
-  echo "hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md)." >&2
+  echo "plugins/hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md)." >&2
   echo "See issue #2265 and .claude/rules/agentic-optimization.md." >&2
   exit 1
 fi

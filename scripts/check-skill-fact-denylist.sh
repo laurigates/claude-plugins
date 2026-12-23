@@ -70,9 +70,9 @@ fi
 # the directory is not a git work tree (test fixtures).
 git_top="$(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -n "$git_top" ] && [ "$(cd "$git_top" && pwd -P)" = "$(pwd -P)" ]; then
-  mapfile -t skill_files < <(git -C "$project_dir" ls-files -- '*-plugin/skills/*.md' '*-plugin/skills/**/*.md' | sort -u)
+  mapfile -t skill_files < <(git -C "$project_dir" ls-files -- 'plugins/*-plugin/skills/*.md' 'plugins/*-plugin/skills/**/*.md' | sort -u)
 else
-  mapfile -t skill_files < <(find . -path '*-plugin/skills/*' -name '*.md' -not -path '*/.claude/worktrees/*' | sed 's#^\./##' | sort)
+  mapfile -t skill_files < <(find . -path '*/plugins/*-plugin/skills/*' -name '*.md' -not -path '*/.claude/worktrees/*' | sed 's#^\./##' | sort)
 fi
 scanned=${#skill_files[@]}
 

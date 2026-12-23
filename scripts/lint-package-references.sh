@@ -26,7 +26,7 @@
 # Lines starting with `>` (markdown blockquote) are skipped so documented
 # gotcha callouts can still cite the broken form as an example.
 #
-# Regression: langchain-plugin/skills/deep-agents referenced the npm package
+# Regression: plugins/langchain-plugin/skills/deep-agents referenced the npm package
 # `@langchain/deep-agents` in its install command and eight import
 # statements. That name returns 404 on the npm registry — the real package
 # is `deepagents` (https://github.com/langchain-ai/deepagentsjs). A security

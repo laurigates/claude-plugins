@@ -23,7 +23,7 @@
 #
 # SCOPE
 # <plugin>/hooks.json, <plugin>/hooks/hooks.json and the inline `hooks` of
-# <plugin>/.claude-plugin/plugin.json, for every top-level *-plugin directory.
+# <plugin>/.claude-plugin/plugin.json, for every top-level plugins/*-plugin directory.
 # Discovery runs from inside the project dir against relative paths, so a scan
 # root that is itself an agent worktree still finds files (#2219); a scan that
 # finds none is STATUS=ERROR TYPE=nothing_scanned, never a silent OK.
@@ -100,9 +100,9 @@ def handlers(hooks):
 
 
 files = sorted(
-    set(glob.glob("*-plugin/hooks.json"))
-    | set(glob.glob("*-plugin/hooks/hooks.json"))
-    | set(glob.glob("*-plugin/.claude-plugin/plugin.json"))
+    set(glob.glob("plugins/*-plugin/hooks.json"))
+    | set(glob.glob("plugins/*-plugin/hooks/hooks.json"))
+    | set(glob.glob("plugins/*-plugin/.claude-plugin/plugin.json"))
 )
 
 issues = []
@@ -138,7 +138,7 @@ for path in files:
         )
 
 if scanned == 0:
-    issues.append(("nothing_scanned", "found no *-plugin hook JSON under the project dir"))
+    issues.append(("nothing_scanned", "found no plugins/*-plugin hook JSON under the project dir"))
 
 print("=== PLUGIN ROOT QUOTING ===")
 print(f"FILES_SCANNED={scanned}")

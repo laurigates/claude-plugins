@@ -496,7 +496,7 @@ Reserve `ask` for a decision that genuinely needs a human — an irreversible
 mutation with no mechanical remedy. When the remedy *is* mechanical (a safer
 flag, a different command), `deny` hands the decision to the agent and costs no
 interruption. See `.claude/rules/hook-block-vs-nudge.md` for whether to gate at
-all, and `feedback-plugin/hooks/check-open-pr.sh` for a worked example of the
+all, and `plugins/feedback-plugin/hooks/check-open-pr.sh` for a worked example of the
 `ask` → `deny` reclassification.
 
 > **Security Note (2.1.72+)**: A hook `"allow"` never overrides a `deny` rule, managed ones included. The bypasses fixed in 2.1.72, 2.1.290 and 2.1.292 are in the version-history sidecar.
@@ -808,8 +808,7 @@ must re-stitch the pending question. Two defences, use both:
    `skill-execution-structure.md` § Confirmation gates).
 
 Canonical implementation with regression tests:
-`session-plugin/hooks/session-end-nudge.sh` +
-`session-plugin/hooks/test-session-end-nudge.sh`.
+`plugins/session-plugin/hooks/session-end-nudge.sh` and its test.
 
 ---
 
@@ -1071,7 +1070,7 @@ in the script; and a Write/Edit `if` never sees an edit made through Bash. For
 "this file changed, whatever changed it", read the Bash payload's
 `tool_response.bashEditDiff.changedFiles` (2.1.269+, best-effort; recorded by
 default in auto and bypassPermissions modes, elsewhere only with the user- or
-managed-scope `bashEditDiffEnabled`) — `blueprint-plugin/hooks/lib/doc-paths.sh`
+managed-scope `bashEditDiffEnabled`) — `plugins/blueprint-plugin/hooks/lib/doc-paths.sh`
 reads both payload shapes.
 
 Hooks that match `Bash` also run on shell commands the Monitor tool starts

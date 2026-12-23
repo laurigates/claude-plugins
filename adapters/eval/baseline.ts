@@ -6,7 +6,7 @@
  *
  * - pi baseline: `pi/tiers.yaml` general tier + cherry-picks. Degrades
  *   gracefully (returns null) when the file is absent (post-#2093).
- * - OpenCode baseline: the whole-corpus `*-plugin/skills/<skill>/SKILL.md`
+ * - OpenCode baseline: the whole-corpus `plugins/*-plugin/skills/<skill>/SKILL.md`
  *   glob the retired rulesync export used, computed offline from the checkout
  *   — no network, no `dist/`. It is a COUNTERFACTUAL cost baseline, not a
  *   description of current behaviour: since #2094 nothing copies skills into
@@ -44,7 +44,7 @@ interface TiersYaml {
 }
 
 function skillDirsOf(repoRoot: string, plugin: string): string[] {
-  const skillsDir = join(repoRoot, plugin, "skills");
+  const skillsDir = join(repoRoot, "plugins", plugin, "skills");
   if (!existsSync(skillsDir)) return [];
   return readdirSync(skillsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(join(skillsDir, d.name, "SKILL.md")))
@@ -53,7 +53,7 @@ function skillDirsOf(repoRoot: string, plugin: string): string[] {
 }
 
 function toBaselineSkill(repoRoot: string, plugin: string, skillDir: string): BaselineSkill {
-  const path = join(repoRoot, plugin, "skills", skillDir, "SKILL.md");
+  const path = join(repoRoot, "plugins", plugin, "skills", skillDir, "SKILL.md");
   const frontmatter = parseFrontmatter(readFileSync(path, "utf8"));
   return {
     id: `${plugin}:${skillDir}`,
@@ -79,7 +79,7 @@ export function derivePiBaseline(repoRoot: string): BaselineSet | null {
     if (entry.tier !== "general") continue;
     const dirs = entry.skills ?? skillDirsOf(repoRoot, plugin);
     for (const dir of dirs) {
-      if (!existsSync(join(repoRoot, plugin, "skills", dir, "SKILL.md"))) continue;
+      if (!existsSync(join(repoRoot, "plugins", plugin, "skills", dir, "SKILL.md"))) continue;
       skills.push(toBaselineSkill(repoRoot, plugin, dir));
     }
   }
@@ -88,13 +88,15 @@ export function derivePiBaseline(repoRoot: string): BaselineSet | null {
 
 /**
  * The counterfactual OpenCode flat-install set:
- * `<repoRoot>/*-plugin/skills/<skill>/SKILL.md`. Retained after #2094 as the
+ * `<repoRoot>/plugins/*-plugin/skills/<skill>/SKILL.md`. Retained after #2094 as the
  * denominator for "what the native listing would have cost", not as a
  * description of anything the export still produces.
  */
 export function deriveOcBaseline(repoRoot: string): BaselineSet {
   const skills: BaselineSkill[] = [];
-  const topDirs = readdirSync(repoRoot, { withFileTypes: true })
+  const pluginsDir = join(repoRoot, "plugins");
+  if (!existsSync(pluginsDir)) return { ids: new Set(), skills };
+  const topDirs = readdirSync(pluginsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name.endsWith("-plugin"))
     .map((d) => d.name)
     .sort();

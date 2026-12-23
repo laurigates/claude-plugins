@@ -65,7 +65,7 @@
 # hardcoded list, so re-flagging (or unflagging) a skill re-decides every
 # reference to it automatically.
 #
-# Scope: every `*-plugin/skills/*/SKILL.md` in the marketplace, discovered at
+# Scope: every `plugins/*-plugin/skills/*/SKILL.md` in the marketplace, discovered at
 # run time rather than listed (a hand-maintained list drifts from the corpus it
 # mirrors — the #2164 lesson). The audit set is COUNTED in the output (`SCOPE=`
 # / `AUDITED=` / `SCOPE_IS_REPO_WIDE=`) so `STATUS=OK` can never be read as more
@@ -210,7 +210,7 @@ discover_scope() {
   find . \
     -path './.claude/worktrees/*' -prune -o \
     -path './dist/*' -prune -o \
-    -path '*-plugin/skills/*/SKILL.md' -print |
+    -path '*/plugins/*-plugin/skills/*/SKILL.md' -print |
     sed 's|^\./||' |
     sort
 }
@@ -295,7 +295,8 @@ index_plugin() {
   [ -z "${PLUGIN_INDEXED[$plugin_dir]+set}" ] || return 0
   PLUGIN_INDEXED[$plugin_dir]=1
 
-  local short="${plugin_dir%-plugin}"
+  local short="${plugin_dir##*/}"
+  short="${short%-plugin}"
   local sibling sibling_name key dir
   for sibling in "$plugin_dir"/skills/*/SKILL.md; do
     [ -f "$sibling" ] || continue
@@ -405,7 +406,7 @@ while IFS= read -r sidecar; do
 done < <(find . \
   -path './.claude/worktrees/*' -prune -o \
   -path './dist/*' -prune -o \
-  -path '*-plugin/skills/*' -name '*.md' ! -name 'SKILL.md' -type f -print |
+  -path '*/plugins/*-plugin/skills/*' -name '*.md' ! -name 'SKILL.md' -type f -print |
   sed 's|^\./||' |
   sort)
 
@@ -625,7 +626,7 @@ done
 # #2290). A tree with no plugin directories at all stays OK — a guard that
 # errors on a legitimately empty corpus gets disabled.
 if [ "$scope_is_repo_wide" = "true" ] && [ "$scope_size" -eq 0 ]; then
-  if compgen -G '*-plugin/skills' >/dev/null 2>&1; then
+  if compgen -G 'plugins/*-plugin/skills' >/dev/null 2>&1; then
     issues+=("  - SEVERITY=ERROR TYPE=nothing_scanned MSG=plugin skill directories exist but discovery found no SKILL.md; the walk misfired")
     issue_count=$((issue_count + 1))
   fi
@@ -650,7 +651,7 @@ echo "=== DELEGATION REACHABILITY ==="
 # 400+ paths, which would bury every other line of the report.
 echo "SCOPE=$scope_size"
 if [ "$scope_is_repo_wide" = "true" ]; then
-  echo "AUDITED=<discovered> *-plugin/skills/*/SKILL.md + sidecar *.md"
+  echo "AUDITED=<discovered> plugins/*-plugin/skills/*/SKILL.md + sidecar *.md"
 else
   echo "AUDITED=$audited"
 fi

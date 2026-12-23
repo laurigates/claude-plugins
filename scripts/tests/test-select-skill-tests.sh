@@ -37,14 +37,14 @@ mkdir -p "$ROOT/scripts"
 cp "$RUNNER" "$ROOT/scripts/run-skill-script-tests.sh"
 
 # alpha's test uses only its own plugin.
-plant alpha-plugin/skills/a/scripts/a.sh 'echo a'
-plant alpha-plugin/skills/a/scripts/tests/test-a.sh \
-    '# beta-plugin/skills/b/scripts/b.sh is named in a comment only' \
+plant plugins/alpha-plugin/skills/a/scripts/a.sh 'echo a'
+plant plugins/alpha-plugin/skills/a/scripts/tests/test-a.sh \
+    '# plugins/beta-plugin/skills/b/scripts/b.sh is named in a comment only' \
     'bash "$(dirname "$0")/../a.sh"'
 # gamma's test reaches beta through a sourced helper (two hops).
-plant beta-plugin/skills/b/scripts/b.sh 'echo b'
-plant gamma-plugin/scripts/helper.sh 'source "$REPO_ROOT/beta-plugin/skills/b/scripts/b.sh"'
-plant gamma-plugin/scripts/tests/test-g.sh 'source "$REPO_ROOT/gamma-plugin/scripts/helper.sh"'
+plant plugins/beta-plugin/skills/b/scripts/b.sh 'echo b'
+plant plugins/gamma-plugin/scripts/helper.sh 'source "$REPO_ROOT/plugins/beta-plugin/skills/b/scripts/b.sh"'
+plant plugins/gamma-plugin/scripts/tests/test-g.sh 'source "$REPO_ROOT/plugins/gamma-plugin/scripts/helper.sh"'
 # A root guard that scans every plugin.
 plant scripts/check-all.sh 'for f in */skills/*/SKILL.md; do :; done'
 plant scripts/tests/test-check-all.sh 'bash "$REPO_ROOT/scripts/check-all.sh"'
@@ -62,37 +62,37 @@ plant docs/other.md '# other'
 plant scripts/tests/test-prefix.sh 'DOCS="$REPO_ROOT/docs"; echo "$DOCS/generated.md"'
 # delta's shim globs its Python suites; the suite loads a fixture generator
 # that builds hook paths from pathlib joins (#4149). Three hops, no full path.
-plant delta-plugin/scripts/tests/test-delta.sh \
+plant plugins/delta-plugin/scripts/tests/test-delta.sh \
     'TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"' \
     'for suite in "$TESTS_DIR"/test_*.py; do python3 "$suite"; done'
-plant delta-plugin/scripts/tests/test_delta.py \
+plant plugins/delta-plugin/scripts/tests/test_delta.py \
     'HERE = Path(__file__).resolve().parent' \
     'FIXTURES = HERE / "fixtures"' \
     'GEN_DIR = FIXTURES / "gen"' \
     'load(GEN_DIR / "generate.py")'
-plant delta-plugin/scripts/tests/fixtures/gen/generate.py \
+plant plugins/delta-plugin/scripts/tests/fixtures/gen/generate.py \
     'HERE = Path(__file__).resolve().parent' \
     'REPO_ROOT = HERE.parents[4]' \
     'HOOKS = REPO_ROOT / "epsilon-plugin" / "hooks"' \
     'NUDGE = HOOKS / "nudge.sh"' \
     'MANIFEST = REPO_ROOT / "epsilon-plugin" / ".claude-plugin" / "plugin.json"'
-plant epsilon-plugin/hooks/nudge.sh 'echo nudge'
-plant epsilon-plugin/.claude-plugin/plugin.json '{}'
-plant epsilon-plugin/README.md 'epsilon'
+plant plugins/epsilon-plugin/hooks/nudge.sh 'echo nudge'
+plant plugins/epsilon-plugin/.claude-plugin/plugin.json '{}'
+plant plugins/epsilon-plugin/README.md 'epsilon'
 
 # CASE 1: a change inside beta reaches gamma's test through the helper, and the
 # corpus-wide guard; alpha's comment-only mention does not count.
-out="$(select_for beta-plugin/skills/b/scripts/b.sh)"
+out="$(select_for plugins/beta-plugin/skills/b/scripts/b.sh)"
 check "case 1: scoped" "scoped" "$(mode "$out")"
-check "case 1: two-hop reference selects gamma" "yes" "$(has gamma-plugin/scripts/tests/test-g.sh "$out")"
+check "case 1: two-hop reference selects gamma" "yes" "$(has plugins/gamma-plugin/scripts/tests/test-g.sh "$out")"
 check "case 1: corpus-wide guard selected" "yes" "$(has scripts/tests/test-check-all.sh "$out")"
-check "case 1: comment-only mention ignored" "no" "$(has alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
+check "case 1: comment-only mention ignored" "no" "$(has plugins/alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
 check "case 1: unrelated doc guard not selected" "no" "$(has scripts/tests/test-map.sh "$out")"
 
 # CASE 2: any file in a plugin selects that plugin's tests (owner rule).
-out="$(select_for alpha-plugin/skills/a/SKILL.md)"
-check "case 2: owner rule selects alpha" "yes" "$(has alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
-check "case 2: gamma not selected" "no" "$(has gamma-plugin/scripts/tests/test-g.sh "$out")"
+out="$(select_for plugins/alpha-plugin/skills/a/SKILL.md)"
+check "case 2: owner rule selects alpha" "yes" "$(has plugins/alpha-plugin/skills/a/scripts/tests/test-a.sh "$out")"
+check "case 2: gamma not selected" "no" "$(has plugins/gamma-plugin/scripts/tests/test-g.sh "$out")"
 
 # CASE 3: a root doc selects only the guard naming it; no plugin is touched, so
 # the corpus-wide guard stays out.
@@ -139,12 +139,12 @@ check "case 10: control: unrelated test not selected" "no" "$(has scripts/tests/
 
 # CASE 11: a hook source read by a fixture generator selects the shim that
 # globs the suite loading that generator (#4149).
-for f in epsilon-plugin/hooks/nudge.sh epsilon-plugin/.claude-plugin/plugin.json; do
+for f in plugins/epsilon-plugin/hooks/nudge.sh plugins/epsilon-plugin/.claude-plugin/plugin.json; do
     out="$(select_for "$f")"
-    check "case 11: $f selects the delta shim" "yes" "$(has delta-plugin/scripts/tests/test-delta.sh "$out")"
+    check "case 11: $f selects the delta shim" "yes" "$(has plugins/delta-plugin/scripts/tests/test-delta.sh "$out")"
 done
-out="$(select_for epsilon-plugin/README.md)"
-check "case 11: control: unread epsilon file does not select the delta shim" "no" "$(has delta-plugin/scripts/tests/test-delta.sh "$out")"
+out="$(select_for plugins/epsilon-plugin/README.md)"
+check "case 11: control: unread epsilon file does not select the delta shim" "no" "$(has plugins/delta-plugin/scripts/tests/test-delta.sh "$out")"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"

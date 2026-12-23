@@ -330,7 +330,9 @@ class Repo:
 
     def _discover(self) -> None:
         root = self.root
-        for child in sorted(root.iterdir()) if root.is_dir() else []:
+        plugins = root / "plugins"
+        plugin_dirs = sorted(plugins.iterdir()) if plugins.is_dir() else []
+        for child in plugin_dirs:
             skills = child / "skills"
             if not child.name.endswith("-plugin") or not skills.is_dir():
                 continue
@@ -356,7 +358,7 @@ class Repo:
                 for fn in filenames:
                     if fn.endswith(".md") and fn != "CHANGELOG.md":
                         files.append(dirpath / fn)
-        for child in sorted(root.iterdir()) if root.is_dir() else []:
+        for child in plugin_dirs:
             agents = child / "agents"
             if child.name.endswith("-plugin") and agents.is_dir():
                 files.extend(sorted(agents.glob("*.md")))
@@ -438,7 +440,7 @@ def resolve_path_token(repo: Repo, src: Path, token: str) -> Target:
     if (
         "/" not in token
         and token in GENERIC_DOCS
-        and repo.rel(src).split("/")[0].endswith("-plugin")
+        and repo.rel(src).startswith("plugins/")
     ):
         return Target("external", label=token)
     for base in (repo.root, repo.root / ".claude" / "rules"):
@@ -864,9 +866,12 @@ def path_candidate(repo: Repo, src: Path, raw: str) -> str | None:
         return tok
     if first == ".." and tok.endswith(".md"):
         return tok  # a hop between skills: `../other-skill/SKILL.md`
+    # `plugins/git-plugin/...`, or a path or skill ID that starts at the plugin
+    # name (`git-plugin/git-commit`).
+    plugin = parts[1] if first == "plugins" else first
     if (
-        re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*-plugin", first)
-        and (repo.root / first).is_dir()
+        re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*-plugin", plugin)
+        and (repo.root / "plugins" / plugin).is_dir()
     ):
         return tok
     # `.claude/rules/x.md` in a PLUGIN skill is as likely the consumer's or the
@@ -941,7 +946,12 @@ def check_paths(
                     len(parts) == 2
                     and parts[0].endswith("-plugin")
                     and (
-                        repo.root / parts[0] / "skills" / parts[1] / "SKILL.md"
+                        repo.root
+                        / "plugins"
+                        / parts[0]
+                        / "skills"
+                        / parts[1]
+                        / "SKILL.md"
                     ).is_file()
                 ):
                     continue  # `git-plugin/git-commit`: the evaluate-* skill ID form

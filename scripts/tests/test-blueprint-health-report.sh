@@ -97,10 +97,10 @@ done
 new_root() {
   # new_root <name> -> echoes the fixture root path
   local root="$work_dir/$1"
-  mkdir -p "$root/scripts" "$root/demo-plugin/.claude-plugin" "$root/demo-plugin/skills"
+  mkdir -p "$root/scripts" "$root/plugins/demo-plugin/.claude-plugin" "$root/plugins/demo-plugin/skills"
   cp "$subject" "$root/scripts/blueprint-health-check.sh"
-  printf '# demo-plugin\n' > "$root/demo-plugin/README.md"
-  cat > "$root/demo-plugin/.claude-plugin/plugin.json" <<'JSON'
+  printf '# demo-plugin\n' > "$root/plugins/demo-plugin/README.md"
+  cat > "$root/plugins/demo-plugin/.claude-plugin/plugin.json" <<'JSON'
 {
   "name": "demo-plugin",
   "version": "1.0.0",
@@ -114,8 +114,8 @@ JSON
 mk_skill() {
   # mk_skill <root> <skill-name> <modified-date>
   local root="$1" name="$2" modified="$3"
-  mkdir -p "$root/demo-plugin/skills/$name"
-  cat > "$root/demo-plugin/skills/$name/SKILL.md" <<EOF
+  mkdir -p "$root/plugins/demo-plugin/skills/$name"
+  cat > "$root/plugins/demo-plugin/skills/$name/SKILL.md" <<EOF
 ---
 name: $name
 description: Fixture skill. Use when exercising the stale-skill report.

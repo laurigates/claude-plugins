@@ -94,7 +94,7 @@ mk_root() {
 # Callers mutate the SKILL.md afterwards to build the negative cases.
 mk_skill() {
     local root="$1" plugin="$2" skill="$3"
-    local dir="$root/$plugin/skills/$skill"
+    local dir="$root/plugins/$plugin/skills/$skill"
     mkdir -p "$dir/workflows"
     cat > "$dir/SKILL.md" <<'MD'
 ---
@@ -248,8 +248,8 @@ d=$(mk_skill "$root" demo-plugin demo-skill)
 mk_js "$d" audit.workflow.js opus low
 before=$(field "$(out "$root")" FILES_SCANNED)
 wt="$root/.claude/worktrees/agent-deadbeef"
-mkdir -p "$wt"
-cp -R "$root/demo-plugin" "$wt/demo-plugin"
+mkdir -p "$wt/plugins"
+cp -R "$root/plugins/demo-plugin" "$wt/plugins/demo-plugin"
 o=$(out "$root")
 check "F: worktree clone not counted"  "$before" "$(field "$o" FILES_SCANNED)"
 check "F: worktree path never leaks"   "0"       "$(printf '%s\n' "$o" | grep -c '\.claude/worktrees/')"
@@ -532,7 +532,7 @@ check "M4: orphan budget not double-reported"  "0" "$(printf '%s\n' "$o" | grep 
 
 # ---------------------------------------------------------------------------
 # N. The declared agent budget. The check runs the runtime scale estimator
-#    (hooks-plugin/hooks/workflow-scale-estimate.py) on each harness: a file
+#    (plugins/hooks-plugin/hooks/workflow-scale-estimate.py) on each harness: a file
 #    whose every agent() site is counted declares that integer; a file with an
 #    unbounded site declares a per-item formula whose integer terms equal the
 #    counted part.
@@ -784,7 +784,7 @@ root=$(mk_root S-nometa)
 d=$(mk_skill "$root" demo-plugin demo-skill)
 mk_js "$d" audit.workflow.js opus low
 o=$(out "$root")
-check "S1: no meta literal → ERROR missing_meta" "1" "$(grep -c 'TYPE=missing_meta FILE=demo-plugin/skills/demo-skill/workflows/audit.workflow.js' <<<"$o")"
+check "S1: no meta literal → ERROR missing_meta" "1" "$(grep -c 'TYPE=missing_meta FILE=plugins/demo-plugin/skills/demo-skill/workflows/audit.workflow.js' <<<"$o")"
 check "S1: no meta → --strict exit 1" "1" "$(run "$root" --strict)"
 
 printf "\nexport const meta = {\n  name: 'audit',\n  phases: [{ title: 'A' }],\n}\n" >> "$d/workflows/audit.workflow.js"
@@ -795,7 +795,7 @@ mk_js "$d" audit.workflow.js opus low
 printf "\nexport const meta = {\n  name: 'audit-sweep',\n  description:\n    'Multi-line value on the next line',\n}\n" >> "$d/workflows/audit.workflow.js"
 o=$(out "$root")
 check "S3: description on the next line is read (no missing_meta)" "0" "$(grep -c 'TYPE=missing_meta' <<<"$o")"
-check "S3: meta.name differs from the stem → ERROR meta_name_mismatch" "1" "$(grep -c 'TYPE=meta_name_mismatch FILE=demo-plugin/skills/demo-skill/workflows/audit.workflow.js META_NAME=audit-sweep' <<<"$o")"
+check "S3: meta.name differs from the stem → ERROR meta_name_mismatch" "1" "$(grep -c 'TYPE=meta_name_mismatch FILE=plugins/demo-plugin/skills/demo-skill/workflows/audit.workflow.js META_NAME=audit-sweep' <<<"$o")"
 
 mk_js "$d" audit.workflow.js opus low
 printf "\nexport const meta = { name: \"audit\", description: \"Don't panic\" }\n" >> "$d/workflows/audit.workflow.js"

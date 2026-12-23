@@ -243,7 +243,7 @@ jobs:
             Using this data plus your own judgment, evaluate:
 
             ### 1. Bare CLI Commands Without Compact Flags
-            - This is the primary finding. Scan skills' fenced shell blocks and `!` context commands for CLI commands that lack the compact, fail-fast, or machine-readable flag named in the Bare CLI Command Patterns table of `health-plugin/skills/health-agentic-audit/REFERENCE.md`
+            - This is the primary finding. Scan skills' fenced shell blocks and `!` context commands for CLI commands that lack the compact, fail-fast, or machine-readable flag named in the Bare CLI Command Patterns table of `plugins/health-plugin/skills/health-agentic-audit/REFERENCE.md`
             - Suggest compact/agentic-optimized flags where applicable
             - The "Agentic Optimizations" table is optional (`.claude/rules/context-engineering.md` § Supersedes). Never report a missing table as a finding; the CLI-wrapper list above is INFO only and does not count towards concerns
 

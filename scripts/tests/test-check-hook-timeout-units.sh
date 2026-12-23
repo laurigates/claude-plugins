@@ -55,27 +55,27 @@ expect() {
 
 tree() { mktemp -d "$TMP_ROOT/t.XXXXXX"; }
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" 5000
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" 5000
 expect "5000 in hooks.json is flagged" "$T" ERROR ms_timeout
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks/hooks.json" 60000
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks/hooks.json" 60000
 expect "60000 in hooks/hooks.json is flagged" "$T" ERROR ms_timeout
 
-T=$(tree); mkdir -p "$T/x-plugin/.claude-plugin"
+T=$(tree); mkdir -p "$T/plugins/x-plugin/.claude-plugin"
 jq -n '{name: "x", hooks: {SessionStart: [{hooks: [{type: "command", command: "true", timeout: 15000}]}]}}' \
-    > "$T/x-plugin/.claude-plugin/plugin.json"
+    > "$T/plugins/x-plugin/.claude-plugin/plugin.json"
 expect "15000 in inline plugin.json hooks is flagged" "$T" ERROR ms_timeout
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" 1000
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" 1000
 expect "1000 (the threshold) is flagged" "$T" ERROR ms_timeout
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" 5
-write_hooks "$T" "y-plugin/hooks.json" 15
-write_hooks "$T" "z-plugin/hooks.json" 600
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" 5
+write_hooks "$T" "plugins/y-plugin/hooks.json" 15
+write_hooks "$T" "plugins/z-plugin/hooks.json" 600
 expect "second-scale timeouts pass" "$T" OK
 
-T=$(tree); mkdir -p "$T/x-plugin"
-jq -n '{hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: "true"}]}]}}' > "$T/x-plugin/hooks.json"
+T=$(tree); mkdir -p "$T/plugins/x-plugin"
+jq -n '{hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: "true"}]}]}}' > "$T/plugins/x-plugin/hooks.json"
 expect "an entry with no timeout passes" "$T" OK
 
 T=$(tree)

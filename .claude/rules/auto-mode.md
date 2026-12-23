@@ -220,7 +220,7 @@ The auto-mode classifier handles approve/deny logic for most cases that previous
 - Project-specific policies beyond the default trust set
 - Cases where a 0% false-positive guarantee on a specific command matters
 
-`PermissionRequest` hooks coexist with auto mode. See [`hooks-plugin/skills/hooks-permission-request-hook`](../../hooks-plugin/skills/hooks-permission-request-hook/SKILL.md) for the generator and [`.claude/rules/hooks-reference.md`](hooks-reference.md) for hook event reference.
+`PermissionRequest` hooks coexist with auto mode. See [`plugins/hooks-plugin/skills/hooks-permission-request-hook`](../../plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md) for the generator and [`.claude/rules/hooks-reference.md`](hooks-reference.md) for hook event reference.
 
 ## Mode Interaction Summary
 
