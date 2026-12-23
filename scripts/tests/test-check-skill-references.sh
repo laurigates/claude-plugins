@@ -63,12 +63,13 @@ make_fixture() {
     printf 'mktemp -d failed\n' >&2
     exit 1
   }
-  mkdir -p "$dir/scripts" \
+  mkdir -p "$dir/scripts/lib" \
     "$dir/plugins/demo-plugin/skills/real-skill" \
     "$dir/plugins/demo-plugin/agents" \
     "$dir/.claude/rules" \
     "$dir/docs/adrs"
   cp "$linter" "$dir/scripts/check-skill-references.sh"
+  cp "$(dirname "$linter")/lib/repo_files.py" "$dir/scripts/lib/"
   chmod +x "$dir/scripts/check-skill-references.sh"
   printf -- '---\nname: real-skill\n---\n\nBody.\n' \
     >"$dir/plugins/demo-plugin/skills/real-skill/SKILL.md"
@@ -320,8 +321,9 @@ if [ -z "$empty" ] || [ ! -d "$empty" ]; then
   printf 'bad sandbox dir\n' >&2
   exit 1
 fi
-mkdir -p "$empty/scripts"
+mkdir -p "$empty/scripts/lib"
 cp "$linter" "$empty/scripts/check-skill-references.sh"
+cp "$(dirname "$linter")/lib/repo_files.py" "$empty/scripts/lib/"
 chmod +x "$empty/scripts/check-skill-references.sh"
 out="$("$empty/scripts/check-skill-references.sh" 2>&1)"
 status=$?

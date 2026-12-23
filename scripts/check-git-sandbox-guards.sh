@@ -53,24 +53,20 @@ declare -a issues=()
 GIT_EXEC_RE='^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=\$\(|\(|\$\(|if|!|then|&&|\|\|)[[:space:]]*)*git[[:space:]]+(-C|init|commit|config|clone|worktree|checkout|switch|branch|add|remote|update-ref|symbolic-ref)([[:space:]]|$)'
 GIT_UNSET_RE='^[[:space:]]*unset[[:space:]].*GIT_DIR([[:space:]]|$)'
 
-# Collect candidate shell scripts (skip vendored / .git / nested agent worktree
-# clones / the gitignored dist/ OpenCode export build output — the worktrees + dist
-# prune mirrors #1492/#1548 so we scan only the real tree, not N copies of it
-# nor generated exports). The worktrees/dist prunes are anchored to "$ROOT_DIR/…"
-# rather than a bare `*/.claude/worktrees/*`: when the linter itself runs from
-# inside a worktree (ROOT_DIR is under .claude/worktrees/), the bare glob would
-# prune the entire scan root and find nothing. Anchoring matches only worktrees
-# nested *below* the scanned root.
+# Collect the shell scripts the repository owns: lib/repo_files.py leaves out
+# ignored files, nested agent worktree clones and generated exports (#4162).
 # This linter's own regression test embeds deliberately-unguarded `mktemp -d`
 # fixtures inside `cat <<EOF` heredoc bodies; scanning it would flag its own
 # fixtures. Exclude it (a linter does not lint its own fixtures).
-SELF_TEST="$ROOT_DIR/scripts/tests/test-check-git-sandbox-guards.sh"
+command -v python3 >/dev/null 2>&1 || { echo "check-git-sandbox-guards.sh: python3 is required to list the files to scan" >&2; exit 1; }
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
 mapfile -d '' scripts < <(
-    find "$ROOT_DIR" \
-        \( -path '*/.git/*' -o -path '*/node_modules/*' \
-           -o -path "$ROOT_DIR/.claude/worktrees/*" -o -path "$ROOT_DIR/dist/*" \
-           -o -path "$SELF_TEST" \) -prune \
-        -o -type f -name '*.sh' -print0 2>/dev/null
+    python3 "$LIB_DIR/repo_files.py" "$ROOT_DIR" | while IFS= read -r -d '' rel; do
+        case "$rel" in
+            (scripts/tests/test-check-git-sandbox-guards.sh) ;;
+            (*.sh) printf '%s/%s\0' "$ROOT_DIR" "$rel" ;;
+        esac
+    done
 )
 
 for script in "${scripts[@]}"; do

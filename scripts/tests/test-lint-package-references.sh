@@ -51,6 +51,8 @@ make_fixture() {
   }
   mkdir -p "$dir/scripts" "$dir/plugins/demo-plugin/skills/demo" "$dir/docs"
   cp "$linter" "$dir/scripts/lint-package-references.sh"
+  mkdir -p "$dir/scripts/lib"
+  cp "$(dirname "$linter")/lib/repo_files.py" "$dir/scripts/lib/"
   chmod +x "$dir/scripts/lint-package-references.sh"
   printf -- '---\nname: demo\n---\n\nClean body.\n' \
     >"$dir/plugins/demo-plugin/skills/demo/SKILL.md"

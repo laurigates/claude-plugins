@@ -1170,6 +1170,12 @@ repos:
         language: system
         files: '^scripts/(check-mktemp-canonical\.sh|tests/test-check-mktemp-canonical\.sh)$'
         pass_filenames: false
+      - id: test-repo-files
+        name: whole-tree checks skip ignored files and still see new ones (#4162)
+        entry: bash ./scripts/tests/test-repo-files.sh
+        language: system
+        files: '^scripts/(lib/repo_files\.py|tests/test-repo-files\.sh|lint-(shell-scripts|mcp-tool-references|package-references)\.sh|check-(git-sandbox-guards|mktemp-canonical|module-registration|dead-api-endpoints|dead-tool-grants|evals-abstention|feature-flags-catalog|delegation-reachability)\.sh)$'
+        pass_filenames: false
       - id: check-module-registration
         name: path-loaded Python modules are registered in sys.modules before exec_module (#3805)
         entry: bash ./scripts/check-module-registration.sh --strict

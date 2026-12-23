@@ -74,36 +74,29 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 
-python3 - "$ROOT_DIR" "$STRICT" <<'PY'
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
+python3 - "$ROOT_DIR" "$STRICT" "$LIB_DIR" <<'PY'
 import os
 import re
 import sys
 
+sys.path.insert(0, sys.argv[3])
+from repo_files import repo_files  # noqa: E402
+
 root, strict = sys.argv[1], sys.argv[2] == "1"
 SELF_TEST = "scripts/tests/test-check-mktemp-canonical.sh"
 
-# Discovery runs against root-RELATIVE paths, so a `.claude/worktrees` prune
-# can never swallow the scan root when the root IS an agent worktree (#2219).
-PRUNE = {".git", "node_modules"}
 tests, sources = [], {}
-for dirpath, dirnames, filenames in os.walk(root):
-    rel_dir = os.path.relpath(dirpath, root)
-    rel_dir = "" if rel_dir == "." else rel_dir
-    dirnames[:] = sorted(
-        d for d in dirnames
-        if d not in PRUNE
-        and os.path.join(rel_dir, d) not in (".claude/worktrees", "dist")
-    )
-    for fn in filenames:
-        rel = os.path.join(rel_dir, fn)
-        if fn.endswith((".sh", ".py")):
-            sources.setdefault(fn, []).append(rel)
-        if not (fn.startswith("test-") and fn.endswith(".sh")) or rel == SELF_TEST:
-            continue
-        parts = rel.split(os.sep)
-        if ("/scripts/tests/" in "/" + rel or "/hooks/" in "/" + rel
-                or (parts[0] == "experiments" and "tests" in parts)):
-            tests.append(rel)
+for rel in repo_files(root):
+    fn = os.path.basename(rel)
+    if fn.endswith((".sh", ".py")):
+        sources.setdefault(fn, []).append(rel)
+    if not (fn.startswith("test-") and fn.endswith(".sh")) or rel == SELF_TEST:
+        continue
+    parts = rel.split("/")
+    if ("/scripts/tests/" in "/" + rel or "/hooks/" in "/" + rel
+            or (parts[0] == "experiments" and "tests" in parts)):
+        tests.append(rel)
 tests.sort()
 
 CANON = re.compile(r"pwd -P|\brealpath\b|readlink -f|--show-toplevel|os\.path\.realpath|\.resolve\(\)")

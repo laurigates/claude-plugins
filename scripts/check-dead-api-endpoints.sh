@@ -83,15 +83,13 @@ while IFS= read -r -d '' f; do
 # Same discrimination check-branch-containment-guidance.sh makes by scanning
 # only plugins/git-plugin/**/*.md, and check-agent-tool-selection.sh by allowlisting
 # its trap-fixture directory: teaching a hazard is not instructing it.
-done < <(cd "$PROJ_DIR" && find . \
-    -path '*/.claude/worktrees/*' -prune -o \
-    -path '*/.claude/rules/*' -prune -o \
-    -path './docs/regression-ledger' -prune -o \
-    -path './scripts/tests/*' -prune -o \
-    -path '*/dist/*' -prune -o \
-    -path '*/node_modules/*' -prune -o \
-    \( -name '*.md' -o -name '*.sh' \) \
-    -type f -print0 | sort -z)
+# lib/repo_files.py leaves out ignored files and worktree clones (#4162).
+done < <(python3 "$(dirname "${BASH_SOURCE[0]}")/lib/repo_files.py" "$PROJ_DIR" | while IFS= read -r -d '' rel; do
+    case "/$rel" in
+        (*/.claude/rules/*|/docs/regression-ledger/*|/scripts/tests/*) ;;
+        (*.md|*.sh) printf './%s\0' "$rel" ;;
+    esac
+done)
 
 scanned=${#files[@]}
 echo "FILES_SCANNED=${scanned}"

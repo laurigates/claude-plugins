@@ -294,18 +294,15 @@ framing_section() {
 # emptiness is now reported explicitly as SCANNED_EMPTY= rather than left to be
 # inferred from FILES_SCANNED=0, which cannot distinguish the two.
 js_files=()
-while IFS= read -r f; do
-    [ -n "$f" ] && js_files+=("$ROOT_DIR/${f#./}")
-done < <(
-    cd "$ROOT_DIR" && find . \
-        \( -path '*/.claude/worktrees/*' -o -path '*/node_modules/*' \
-           -o -path './dist/*' -o -path '*/.git/*' \) -prune \
-        -o -path '*/skills/*/workflows/*.js' -print \
-        -o -path './.claude/workflows/*.js' -print 2>/dev/null | sort
-)
+while IFS= read -r -d '' f; do
+    case "/$f" in
+        */skills/*/workflows/*.js|/.claude/workflows/*.js) js_files+=("$ROOT_DIR/$f") ;;
+    esac
+done < <(python3 "$SCRIPT_DIR/lib/repo_files.py" "$ROOT_DIR")
 
+# Without python3 the list above is empty, which must not read as clean.
 python_ok=1
-command -v python3 >/dev/null 2>&1 || python_ok=0
+command -v python3 >/dev/null 2>&1 || { python_ok=0; add_error "TYPE=no_python MSG=python3 is required to list the files to scan"; }
 
 # The estimator is resolved from THIS script's location, not --project-dir, so a
 # fixture tree is judged by the real estimator.

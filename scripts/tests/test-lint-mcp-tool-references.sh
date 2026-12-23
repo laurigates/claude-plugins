@@ -65,6 +65,8 @@ make_fixture() {
            "$dir/plugins/demo-plugin/skills/multi-model-delegation" \
            "$dir/plugins/demo-plugin/skills/other-demo"
   cp "$linter" "$dir/scripts/lint-mcp-tool-references.sh"
+  mkdir -p "$dir/scripts/lib"
+  cp "$(dirname "$linter")/lib/repo_files.py" "$dir/scripts/lib/"
   printf '%s' "$dir"
 }
 

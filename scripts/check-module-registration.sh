@@ -58,10 +58,14 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 
-python3 - "$ROOT_DIR" "$STRICT" <<'PY'
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
+python3 - "$ROOT_DIR" "$STRICT" "$LIB_DIR" <<'PY'
 import os
 import re
 import sys
+
+sys.path.insert(0, sys.argv[3])
+from repo_files import repo_files  # noqa: E402
 
 root, strict = sys.argv[1], sys.argv[2] == "1"
 # This guard and its self-test name the pattern in prose and fixtures.
@@ -73,22 +77,7 @@ SPEC = re.compile(r"spec_from_file_location\(")
 EXEC = re.compile(r"\b(\w+)\.loader\.exec_module\(")
 REGISTER = re.compile(r"sys\.modules\s*\[[^\]]+\]\s*=(?!=)|sys\.modules\.setdefault\(")
 
-# Discovery runs against root-RELATIVE paths, so a `.claude/worktrees` prune
-# can never swallow the scan root when the root IS an agent worktree (#2219).
-PRUNE = {".git", "node_modules", ".venv", "__pycache__"}
-files = []
-for dirpath, dirnames, filenames in os.walk(root):
-    rel_dir = os.path.relpath(dirpath, root)
-    rel_dir = "" if rel_dir == "." else rel_dir
-    dirnames[:] = sorted(
-        d for d in dirnames
-        if d not in PRUNE and os.path.join(rel_dir, d) not in (".claude/worktrees", "dist")
-    )
-    for fn in filenames:
-        rel = os.path.join(rel_dir, fn)
-        if fn.endswith(EXTS) and rel not in SELF:
-            files.append(rel)
-files.sort()
+files = [rel for rel in repo_files(root) if rel.endswith(EXTS) and rel not in SELF]
 
 
 def strip_comments(text):

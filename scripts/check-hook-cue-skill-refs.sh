@@ -75,15 +75,12 @@ id_re='(^|[^A-Za-z0-9_/-])/[a-z][a-z0-9-]*:[a-z][a-z0-9-]*'
 truth="$(mktemp)"
 trap 'rm -f "$truth"' EXIT
 
+# What the repository owns: no ignored files, worktree clones or output (#4162).
+repo_paths="$(python3 scripts/lib/repo_files.py . | tr '\0' '\n')"
+
 {
-  find . -type f -name 'SKILL.md' \
-    -not -path './.claude/worktrees/*' -not -path './dist/*' \
-    -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1:\2#p'
-  find . -type f -name '*.md' -path '*/agents/*' \
-    -not -path './.claude/worktrees/*' -not -path './dist/*' \
-    -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
+  sed -n -e 's#^plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1:\2#p' \
+    -e 's#^plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p' <<<"$repo_paths"
 } | sort -u >"$truth"
 
 truth_count="$(wc -l <"$truth" | tr -d ' ')"
@@ -193,9 +190,11 @@ while IFS= read -r -d '' file; do
     advisory_files_scanned=$((advisory_files_scanned + 1))
   fi
   scan_file "$file" "$enforced"
-done < <(find . -type f -name '*.sh' -path '*/plugins/*-plugin/hooks/*' \
-  -not -path './.claude/worktrees/*' -not -path './dist/*' \
-  -not -path '*/node_modules/*' -print0 | sort -z)
+done < <(while IFS= read -r f; do
+  case "/$f" in
+    (*/plugins/*-plugin/hooks/*.sh) printf './%s\0' "$f" ;;
+  esac
+done <<<"$repo_paths")
 
 echo "=== HOOK CUE SKILL REFS ==="
 echo "TRUTH_COUNT=$truth_count"

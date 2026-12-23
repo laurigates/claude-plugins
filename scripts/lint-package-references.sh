@@ -69,6 +69,16 @@ denylist=(
   "not on PyPI (404). The GO Feature Flag Python provider is gofeatureflag-python-provider: uv add gofeatureflag-python-provider / from gofeatureflag_python_provider.provider import GoFeatureFlagProvider"
 )
 
+# The markdown of every skill, without ignored files, nested
+# clones and generated copies (lib/repo_files.py, #4162).
+command -v python3 >/dev/null 2>&1 || { echo "lint-package-references.sh: python3 is required to list the files to scan" >&2; exit 1; }
+files=()
+while IFS= read -r -d '' file; do
+  case "/$file" in
+    */SKILL.md|*/skill.md|*/REFERENCE.md|*/skills/*.md) files+=("./$file") ;;
+  esac
+done < <(python3 "$repo_root/scripts/lib/repo_files.py" "$repo_root")
+
 # Iterate over the denylist in triples.
 i=0
 while [ $i -lt ${#denylist[@]} ]; do
@@ -76,7 +86,7 @@ while [ $i -lt ${#denylist[@]} ]; do
   pkg="${denylist[$((i + 1))]}"
   fix="${denylist[$((i + 2))]}"
 
-  while IFS= read -r -d '' file; do
+  for file in ${files[@]+"${files[@]}"}; do
     while IFS=: read -r line_no content; do
       # Skip blockquote lines (gotcha callouts cite the broken form on purpose).
       # A blockquote's first non-space character is '>'. The old glob,
@@ -92,12 +102,7 @@ while [ $i -lt ${#denylist[@]} ]; do
       printf "  Fix:       %s\n\n" "$fix"
       errors=$((errors + 1))
     done < <(grep -nF "$pkg" "$file" || true)
-  done < <(find . -type f \
-              \( -name 'SKILL.md' -o -name 'skill.md' -o -name 'REFERENCE.md' \
-                 -o \( -path '*/skills/*' -name '*.md' \) \) \
-              -not -path './.claude/worktrees/*' \
-              -not -path '*/node_modules/*' \
-              -print0)
+  done
 
   i=$((i + 3))
 done

@@ -143,24 +143,19 @@ sed_command_view() {
     '
 }
 
-# Find all .sh files. Prune (don't descend into) .git, node_modules, vendor,
-# the gitignored dist/ OpenCode export build output, and .claude/worktrees/ agent
-# clones — scanning those re-lints generated output and sibling checkouts
-# (the #1492/#1548 worktrees-prune lesson) and bloats a repo-wide gate. The
-# dist/worktrees prunes are anchored to "$ROOT_DIR/…" (not a bare glob) so the
-# linter still works when run from inside a worktree, mirroring
-# check-git-sandbox-guards.sh.
+# Find all .sh files the repository owns: lib/repo_files.py leaves out ignored
+# files, nested worktrees and generated output (#4162). vendor/ is not ours to lint.
 #
 # This linter's own regression test embeds deliberately-bad fixtures (a #!/bin/bash
 # shebang, a TOOL= line) inside `cat <<EOF` heredoc bodies; scanning it would flag
 # its own fixtures. Exclude it — a linter does not lint its own fixtures.
-SELF_TEST="$ROOT_DIR/scripts/tests/test-lint-shell-scripts.sh"
-SCRIPTS=$(find "$ROOT_DIR" \
-    \( -path "*/.git/*" -o -path "*/node_modules/*" -o -path "*/vendor/*" \
-       -o -path "$ROOT_DIR/dist/*" -o -path "$ROOT_DIR/.claude/worktrees/*" \
-       -o -path "$SELF_TEST" \) -prune \
-    -o -name "*.sh" -print \
-    | sort)
+command -v python3 >/dev/null 2>&1 || { echo "lint-shell-scripts.sh: python3 is required to list the files to scan" >&2; exit 1; }
+SCRIPTS=$(python3 "$SCRIPT_DIR/lib/repo_files.py" "$ROOT_DIR" | while IFS= read -r -d '' rel; do
+    case "/$rel" in
+        (*/vendor/*|/scripts/tests/test-lint-shell-scripts.sh) ;;
+        (*.sh) printf '%s/%s\n' "$ROOT_DIR" "$rel" ;;
+    esac
+done)
 
 for script in $SCRIPTS; do
     REL_PATH="${script#"$ROOT_DIR"/}"

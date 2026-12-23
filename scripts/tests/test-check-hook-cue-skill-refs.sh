@@ -29,8 +29,9 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 # Returns the tree path on stdout.
 make_tree() {
   local skills="$2" tree="$TMP_ROOT/$1"
-  mkdir -p "$tree/scripts" "$tree/plugins/code-quality-plugin/hooks" "$tree/plugins/other-plugin/hooks"
+  mkdir -p "$tree/scripts/lib" "$tree/plugins/code-quality-plugin/hooks" "$tree/plugins/other-plugin/hooks"
   cp "$GUARD" "$tree/scripts/check-hook-cue-skill-refs.sh"
+  cp "$(dirname "$GUARD")/lib/repo_files.py" "$tree/scripts/lib/"
   if [ "$skills" = "with-skills" ]; then
     mkdir -p "$tree/plugins/code-quality-plugin/skills/code-lint" \
              "$tree/plugins/evaluate-plugin/skills/evaluate-skill"

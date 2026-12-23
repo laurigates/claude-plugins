@@ -175,18 +175,13 @@ slash_truth="$(mktemp)"
 skill_dirs="$(mktemp)"
 trap 'rm -f "$truth" "$slash_truth" "$skill_dirs"' EXIT
 
-find . -type f -name 'SKILL.md' \
-  -not -path './.claude/worktrees/*' -not -path './dist/*' \
-  -not -path '*/node_modules/*' -print |
-  sed -n 's#^\./plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1 \2#p' |
+repo_paths="$(python3 scripts/lib/repo_files.py . | tr '\0' '\n')"
+sed -n 's#^plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1 \2#p' <<<"$repo_paths" |
   sort -u >"$skill_dirs"
 
 {
   sed 's/ /:/' "$skill_dirs"
-  find . -type f -name '*.md' -path '*/agents/*' \
-    -not -path './.claude/worktrees/*' -not -path './dist/*' \
-    -not -path '*/node_modules/*' -print |
-    sed -n 's#^\./plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p'
+  sed -n 's#^plugins/\([^/]*\)/agents/\([^/]*\)\.md$#\1:\2#p' <<<"$repo_paths"
 } | sort -u >"$truth"
 
 # Short-form slash truth, as `<ns>:<name>` lines. For each plugin, its candidate
@@ -223,20 +218,15 @@ if [ "$truth_count" -eq 0 ]; then
   exit 1
 fi
 
-# dist/ is gitignored OpenCode export output and worktree clones are copies of
-# sources already scanned — findings there have no fix site. Same pruning as
-# lint-mcp-tool-references.sh.
+# lib/repo_files.py leaves out ignored files, worktree clones and generated
+# output: a finding there has no fix site (#4162).
 files=()
-while IFS= read -r -d '' f; do
-  files+=("$f")
-done < <(find . -type f \
-  \( -name 'SKILL.md' -o -name 'skill.md' -o -name 'REFERENCE.md' \
-  -o \( -path '*/skills/*' -name '*.md' \) \
-  -o -name '*.workflow.js' -o -path './.claude/rules/*.md' \) \
-  -not -path './.claude/worktrees/*' \
-  -not -path './dist/*' \
-  -not -path '*/node_modules/*' \
-  -print0)
+while IFS= read -r f; do
+  case "/$f" in
+    */SKILL.md|*/skill.md|*/REFERENCE.md|*/skills/*.md|*.workflow.js|/.claude/rules/*.md)
+      files+=("./$f") ;;
+  esac
+done <<<"$repo_paths"
 
 # One awk pass over every file: extract both citation shapes, resolve each
 # against the truth files, and print only what does not resolve. The former

@@ -119,6 +119,16 @@ scope_match() {
   return "$matched"
 }
 
+# The markdown of every skill and the bundled workflow templates, without ignored files, nested
+# clones and generated copies (lib/repo_files.py, #4162).
+command -v python3 >/dev/null 2>&1 || { echo "lint-mcp-tool-references.sh: python3 is required to list the files to scan" >&2; exit 1; }
+files=()
+while IFS= read -r -d '' file; do
+  case "/$file" in
+    */SKILL.md|*/skill.md|*/REFERENCE.md|*/skills/*.md|*.workflow.js) files+=("./$file") ;;
+  esac
+done < <(python3 "$repo_root/scripts/lib/repo_files.py" "$repo_root")
+
 # Iterate over the denylist in triples.
 i=0
 while [ $i -lt ${#denylist[@]} ]; do
@@ -126,7 +136,7 @@ while [ $i -lt ${#denylist[@]} ]; do
   scope="${denylist[$((i + 1))]}"
   fix="${denylist[$((i + 2))]}"
 
-  while IFS= read -r -d '' file; do
+  for file in ${files[@]+"${files[@]}"}; do
     # A path-scoped entry only fires inside its own artifact family.
     scope_match "$file" "$scope" || continue
     while IFS=: read -r line_no content; do
@@ -140,20 +150,7 @@ while [ $i -lt ${#denylist[@]} ]; do
       printf "  Fix:   %s\n\n" "$fix"
       errors=$((errors + 1))
     done < <(grep -nF "$tool" "$file" || true)
-  # dist/ is the gitignored OpenCode export build output. Since #2094 it no
-  # longer contains skills at all, so any SKILL.md still sitting there is a
-  # stale copy of a source already fixed — an unactionable finding whose fix
-  # site does not exist, and one nothing will ever overwrite. Local-only by
-  # construction (dist/ is never committed, so CI is green either way), the
-  # same shape as #2214. Worktree clones are pruned for the sibling reason.
-  done < <(find . -type f \
-              \( -name 'SKILL.md' -o -name 'skill.md' -o -name 'REFERENCE.md' \
-                 -o \( -path '*/skills/*' -name '*.md' \) \
-                 -o -name '*.workflow.js' \) \
-              -not -path './.claude/worktrees/*' \
-              -not -path './dist/*' \
-              -not -path '*/node_modules/*' \
-              -print0)
+  done
 
   i=$((i + 3))
 done
