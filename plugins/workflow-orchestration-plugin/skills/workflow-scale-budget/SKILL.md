@@ -1,7 +1,7 @@
 ---
 name: workflow-scale-budget
-description: Size a Workflow script's agent count before running it, or tally a finished run's agents and tokens. Use when authoring or proposing a Workflow fan-out, or asking what a run used.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh *), Bash(gh api rate_limit *), Read, Grep, Glob, TodoWrite
+description: Size a Workflow run's agents, tally its tokens, or report its progress and result. Use when proposing a fan-out, or asked 'is the workflow stuck' or 'what did the workflow return'.
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-run-report.sh *), Bash(gh api rate_limit *), Read, Grep, Glob, TodoWrite
 created: 2026-09-29
 modified: 2026-12-23
 reviewed: 2026-12-23
@@ -17,6 +17,7 @@ reviewed: 2026-12-23
 | The `plugins/hooks-plugin/hooks/workflow-scale-guard.sh` hook asked before a run | Recovering a run already killed mid-flight — use `workflow-orchestration-plugin:workflow-interrupted-run-recovery` |
 | Choosing between per-item and grouped fan-out | Ordering dependent waves — use `workflow-orchestration-plugin:workflow-wave-dispatch` |
 | A Workflow run has finished and you want its realised agent count or tokens | The tally WARNs `agents_without_result` (the run ended, whether killed, failed or completed, with agents unfinished) — use `workflow-orchestration-plugin:workflow-interrupted-run-recovery` |
+| A run seems stuck, or you want what it returned as a table | Its held units need PRs — use `workflow-orchestration-plugin:workflow-implement-verify` (`land-held.sh`) |
 
 The hook enforces the bound (PreToolUse on `Workflow`, `ask` when the estimated
 agent count exceeds `CLAUDE_HOOKS_WORKFLOW_MAX_AGENTS`, default 10). The two
@@ -87,12 +88,24 @@ workflow again, at any scale.
    `workflow-orchestration-plugin:workflow-interrupted-run-recovery`. Summing the raw
    usage lines overstates cache tokens, because one API message is written as several
    lines, so the script keeps only the last line per message id.
+10. **"Is it stuck?" and "what did it return?":**
+    `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-report.sh" <run-id>`. For a live run it
+    prints agents started and finished, the newest label and phase, and minutes since the
+    last transcript write, for the run and per unfinished agent. Report the numbers, not
+    "stuck": a long-running command inside an agent (a build, a test suite) writes nothing
+    until it returns. For a finished run it writes the returned value to `result.json` and
+    prints a table of unit, status, verdict, defects by severity and decisions, or the
+    top-level keys when there are no rows. It also takes the task output file, which wraps
+    the value in `.result` as an object, an array or a JSON string, and is empty until the
+    run ends. The table counts defects; read them in `result.json` before acting on a row.
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
 | Tally one finished run | `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh" <wf_run_id>` |
+| Progress of a live run, or a finished run's result | `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-report.sh" <wf_run_id or output file>` |
+| Choose where the result goes | `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-report.sh" <wf_run_id> --out <file>` |
 | Tally every run in a session | `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh" <session_id>` |
 | Remaining shared GitHub REST budget | `gh api rate_limit --jq .resources.core` |
 | Transcripts outside `~/.claude/projects` | `bash "${CLAUDE_SKILL_DIR}/scripts/workflow-run-tally.sh" <id> --projects-dir <dir>` |
