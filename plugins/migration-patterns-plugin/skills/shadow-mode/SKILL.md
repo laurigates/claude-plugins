@@ -4,8 +4,8 @@ description: Shadow mode / dark-launch for validating new systems under producti
 user-invocable: false
 allowed-tools: Read, Grep, Glob, Edit, Write, TodoWrite
 created: 2026-02-18
-modified: 2026-07-31
-reviewed: 2026-02-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Shadow Mode Migration Pattern
@@ -79,7 +79,7 @@ Client │      │
 |----------|-------------|------------|
 | Proxy-based | Load balancer or API gateway mirrors requests | Simple setup, adds proxy hop |
 | Application-level | Application code sends async copy of request | Fine-grained control, code coupling |
-| Infrastructure-level | Service mesh (Istio, Linkerd) mirrors traffic | No code changes, requires mesh |
+| Infrastructure-level | A service mesh or Gateway API implementation with request mirroring (Istio `mirror`, `HTTPRoute` `RequestMirror` filter) copies traffic; Linkerd does not support it | No code changes, requires mesh; responses are dropped, so compare from logs |
 | Log replay | Capture request logs, replay against shadow | No live infrastructure needed, not real-time |
 
 ## Implementation Patterns
@@ -165,7 +165,7 @@ Shadow mode and dual write are complementary migration techniques:
 | Migration phase | Technique | Purpose |
 |----------------|-----------|---------|
 | Early validation | Shadow mode (reads) | Verify the new system returns correct responses |
-| Data sync | Dual write | Keep both stores authoritative during transition |
+| Data sync | Dual write | Keep both stores in sync during transition |
 | Pre-cutover | Both simultaneously | Shadow validates reads, dual write maintains data |
 | Cutover | Dual write reversal | New system becomes primary, old becomes secondary |
 | Post-cutover | Shadow mode (reversed) | Mirror to old system to verify nothing broke |
