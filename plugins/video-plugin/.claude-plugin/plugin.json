@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "video-plugin",
   "version": "2.0.3",
-  "description": "Video post-production with ffmpeg — YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics",
+  "description": "Video post-production with ffmpeg — YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings",
   "author": {
     "name": "Lauri Gates",
     "url": "https://github.com/laurigates"
@@ -24,6 +24,8 @@
     "glow",
     "karaoke",
     "av1",
-    "imagemagick"
+    "imagemagick",
+    "trailer",
+    "demo-video"
   ]
 }
