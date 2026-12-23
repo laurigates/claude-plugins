@@ -1,17 +1,18 @@
 ---
 name: mcp-server-authoring
-description: FastMCP authoring for Python MCP servers — tools, resources, prompts, TDD, release-please. Use when building or extending an MCP server, adding a tool/resource, or scaffolding a new server.
+description: MCPServer/FastMCP authoring for Python MCP servers — tools, resources, prompts, TDD, release-please. Use when building or extending an MCP server, adding a tool/resource, or scaffolding a new server.
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(uv *), Bash(pytest *)
 created: 2026-06-17
-modified: 2026-10-07
-reviewed: 2026-07-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # MCP Server Authoring
 
 Producer-side patterns for **building** a Python Model Context Protocol server
-with the official SDK's `FastMCP` (or the standalone `fastmcp` package). Applies
+with the official SDK's `MCPServer` (named `FastMCP` before SDK 2.0) or the
+standalone `fastmcp` package. Applies
 to any Python MCP server you own — the guidance is portfolio-independent.
 
 For *consuming* / installing servers into a project, this is the wrong skill —
@@ -35,7 +36,7 @@ what lets you generalize past the example.
 
 ```bash
 uv init --package my-server && cd my-server
-uv add "mcp[cli]"          # bundled SDK; or `uv add fastmcp` for the standalone package
+uv add "mcp[cli]>=2,<3"    # official SDK; or `uv add fastmcp` for the standalone package
 uv add --group dev pytest ruff ty
 ```
 
@@ -44,26 +45,31 @@ with a console-script entrypoint, so the server installs as a real command
 (`uvx my-server`) rather than a loose script. That is what a consumer's
 `.mcp.json` will invoke.
 
-**Why one dependency choice up front**: `FastMCP` ships two ways — bundled in the
-official `mcp` SDK (`from mcp.server.fastmcp import FastMCP`) and as the
-standalone `fastmcp` package (`from fastmcp import FastMCP`). They expose the
-same high-level decorator API; pick one and pin it in `pyproject.toml` so the
-import path is stable. Prefer the bundled SDK unless you need a standalone-only
-feature.
+**Why one dependency choice up front**: the high-level API ships two ways — in the
+official `mcp` SDK (`from mcp.server.mcpserver import MCPServer`) and as the
+standalone `fastmcp` package (`from fastmcp import FastMCP`). They share the
+decorators this skill uses; pick one and pin its major version, because the import
+path moves between majors. Prefer the official SDK unless you need a
+standalone-only feature.
+
+**An existing server on SDK 1.x** imports `FastMCP` from `mcp.server.fastmcp`.
+That module is gone in 2.x (`ModuleNotFoundError`), so an unpinned `mcp`
+dependency breaks at the next lock. Keep it on `mcp[cli]>=1,<2`, or port it with
+the [migration guide](https://py.sdk.modelcontextprotocol.io/v2/migration/).
 
 ### Step 2 — Write the entrypoint as a thin shim
 
 ```python
 # src/my_server/__init__.py
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("my-server")  # the name surfaced to the client
+mcp = MCPServer("my-server")  # the name surfaced to the client
 
 def main() -> None:
     mcp.run()  # defaults to stdio transport
 ```
 
-**Why a thin shim**: the `FastMCP` instance + `mcp.run()` is the MCP *boundary*,
+**Why a thin shim**: the `MCPServer` instance + `mcp.run()` is the MCP *boundary*,
 not where logic lives. Keep business logic in plain, separately-tested modules
 the tools call. Decorators that accrete logic become untestable — you end up
 needing a live MCP client to exercise a pure computation.
@@ -78,22 +84,31 @@ from my_server.catalog import list_items  # plain, tested module
 
 @mcp.tool()
 def list_catalog(active_only: bool = True) -> list[dict]:
-    """List catalog items. The first docstring line becomes the tool description."""
+    """List catalog items, only the active ones by default."""
     return list_items(active_only=active_only)
 ```
 
 **Why type hints are the contract**: the SDK derives the tool's JSON input schema
 from the annotations. Precise types (`Literal`, enums, `pydantic` models) give the
 model a schema it can fill correctly; a bare `dict`/`Any` gives it nothing to
-validate against.
+validate against, and an unannotated parameter is published as a string.
 
-**Why the docstring is user-facing**: the first line becomes the description the
-model reads when *selecting* the tool. Write it as intent ("List catalog items"),
-not implementation.
+**Why the docstring is user-facing**: the whole docstring becomes the description
+the model reads when *selecting* the tool. Open with the intent ("List catalog
+items") and keep implementation notes in comments.
 
-**Why you fail loudly**: raise on bad input and let the SDK surface the error.
+**Why you fail loudly**: raise `ToolError` with a message the model can act on.
 Returning a sentinel (`None`, `{"error": ...}`) forces the model to interpret an
 ad-hoc convention instead of seeing a clean error.
+
+```python
+from mcp.server.mcpserver.exceptions import ToolError  # standalone: fastmcp.exceptions
+
+raise ToolError(f"unknown category {name!r}; use one of {sorted(CATEGORIES)}")
+```
+
+SDK 2.x hides the text of an unexpected exception: the model sees only
+`Error executing tool <name>`, so a `ValueError` message never reaches it.
 
 ### Step 4 — Add resources and prompts (when they fit)
 
@@ -120,8 +135,12 @@ RED → GREEN → REFACTOR against the underlying function:
 
 ```python
 # tests/test_catalog.py
-def test_list_catalog_filters_inactive(fake_store):
-    fake_store.seed([{"id": 1, "active": True}, {"id": 2, "active": False}])
+from my_server import catalog
+from my_server.catalog import list_items
+
+def test_list_catalog_filters_inactive(monkeypatch):
+    rows = [{"id": 1, "active": True}, {"id": 2, "active": False}]
+    monkeypatch.setattr(catalog, "load_rows", lambda: rows)  # the module's data source
     assert [i["id"] for i in list_items(active_only=True)] == [1]
 ```
 
@@ -130,10 +149,16 @@ def test_list_catalog_filters_inactive(fake_store):
 3. Refactor while green.
 
 **Why test the plain function**: the decorator is a thin registration wrapper —
-exercising it needs a live MCP session and tests the SDK, not your logic. Testing
+exercising it needs an MCP client session and tests the SDK, not your logic. Testing
 the underlying function is fast and deterministic. Reserve a single
 `integration`-marked end-to-end test for the live-backend path (a real API,
-Ollama, a database), and exclude it from the fast quality gate.
+Ollama, a database), and exclude it from the fast quality gate. Register the
+marker in `pyproject.toml`, or pytest warns about it on every run:
+
+```toml
+[tool.pytest.ini_options]
+markers = ["integration: needs a live backend"]
+```
 
 ### Step 6 — Wire lint, types, and release
 
@@ -174,9 +199,9 @@ Before a server is done, confirm each — the failure mode after each is what it
 guards against:
 
 - [ ] Entrypoint is a console script (`uvx <server>` runs it) — else a consumer's `.mcp.json` can't launch it.
-- [ ] Every tool parameter and return is type-annotated — else the model gets an empty input schema.
-- [ ] Every tool's first docstring line reads as intent — else tool selection degrades.
-- [ ] Tools raise on bad input (no sentinel returns) — else errors reach the model as ambiguous data.
+- [ ] Every tool parameter and return is type-annotated — else the published schema calls every parameter a string.
+- [ ] Every tool's docstring opens with intent — else tool selection degrades.
+- [ ] Tools raise `ToolError` on bad input (no sentinel returns, no bare `ValueError`) — else the model gets ambiguous data or a masked error.
 - [ ] Unit tests cover the plain functions; the live-backend path is a single `integration`-marked test — else the fast gate is slow and flaky.
 - [ ] `uv run ruff check . && uv run pytest -m "not integration"` is green — the fast quality gate.
 - [ ] Any tool that can run long calls `ctx.report_progress` — else the client shows a silent spinner and may abort the call on its idle timeout.
@@ -193,7 +218,7 @@ For the full primitive/transport reference, packaging, and the SDK inspector, se
 | Fast quality gate | `uv run ruff check . && uv run pytest -m "not integration" -q` |
 | Single tool's tests | `uv run pytest tests/test_<tool>.py -q` |
 | Fail fast | `uv run pytest -x -q -m "not integration"` |
-| Inspect a server's tools | `uv run mcp dev server.py` (SDK inspector) |
+| Inspect a server's tools | `uv run mcp dev src/my_server/__init__.py` (needs Node: runs the inspector through `npx`) |
 
 ## Quick Reference
 
@@ -205,7 +230,8 @@ For the full primitive/transport reference, packaging, and the SDK inspector, se
 | Local launch | `mcp.run()` (stdio default) |
 | Remote launch | `mcp.run(transport="streamable-http")` |
 | Input schema | Type hints on every parameter |
-| Tool description | First line of the docstring |
+| Tool description | The docstring |
+| Error the model can read | `raise ToolError("…")` |
 
 ## Related
 

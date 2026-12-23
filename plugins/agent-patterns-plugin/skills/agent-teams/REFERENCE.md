@@ -15,7 +15,7 @@ worktree path-resolution recovery routine, and common dispatch patterns.
 
 ```
 Lead Agent (orchestrator)        [implicit team — CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1]
-    ├── Agent tool — spawns teammate agents (give each a `name`)
+    ├── Agent tool — a call with a `name` (and no `isolation`) spawns a teammate
     ├── SendMessage — communicates with teammates
     ├── TaskCreate/TaskUpdate — creates and assigns shared tasks
     └── Teammates (run in parallel)
@@ -37,11 +37,12 @@ The team is implicit — start by creating work, not a team:
 
 ```
 TaskCreate({
-  title: "Implement security review",
-  description: "Audit auth module for vulnerabilities",
-  status: "pending"
+  subject: "Implement security review",
+  description: "Audit auth module for vulnerabilities"
 })
 ```
+
+A new task starts as `pending`; the result gives its ID.
 
 ### 2. Spawn teammates
 
@@ -58,16 +59,16 @@ Agent tool with:
 
 ```
 TaskUpdate({
-  task_id: "task-1",
-  owner: "security-reviewer",
-  status: "in_progress"
+  taskId: "1",
+  owner: "security-reviewer"
 })
 ```
 
 ### 4. Receive results
 
-Teammates send messages automatically — delivered to the lead's inbox between
-turns. No polling needed.
+Messages arrive in the lead's inbox between turns. When a teammate finishes and
+goes idle, the lead also gets a notification with the teammate's final answer. No
+polling needed.
 
 ## TaskList usage
 
@@ -76,41 +77,35 @@ claiming tasks in **ID order** (lowest first — earlier tasks set up context):
 
 ```
 TaskList()
-TaskUpdate({ task_id: "N", owner: "my-name" })
+TaskUpdate({ taskId: "N", owner: "my-name", status: "in_progress" })
 ```
 
 ## Communication (SendMessage)
 
-### DM example
+### Direct message
 
 ```
 SendMessage({
-  type: "message",
-  recipient: "security-reviewer",  // Use NAME, not agent ID
-  content: "Please also check the payment module",
-  summary: "Adding payment module to scope"
+  to: "security-reviewer",  // Use NAME, not agent ID
+  summary: "Adding payment module to scope",
+  message: "Please also check the payment module"
 })
 ```
 
-### Broadcast (use sparingly)
+`to` and `message` are required. The tool has no `type`, `recipient` or `content`
+parameter; a call that uses them is rejected.
 
-```
-SendMessage({
-  type: "broadcast",
-  content: "Stop all work — critical blocker found in auth module",
-  summary: "Critical blocker: halt work"
-})
-```
+### Reaching the whole team
 
-Broadcasting sends a separate delivery to every teammate — N teammates = N API
-round-trips. Reserve for genuine team-wide blockers.
+There is no broadcast. Send the same message once per teammate, in one batch of
+parallel calls, and only for a genuine team-wide blocker.
 
 ### Discovering team members
 
 The reliable handle is the `name` you assign each teammate at spawn — use it
-directly as the `recipient`. Implicit-team membership state lives under
-`~/.claude/teams/` (members carry name, agentId, agentType) if you need to
-enumerate peers, but you should rarely need to read it: spawn with a known
+directly as `to`. Membership state lives in
+`~/.claude/teams/session-<id>/config.json` while the session runs (members carry
+name, agentId, agentType) if you need to enumerate peers, but you should rarely need to read it: spawn with a known
 `name` and address by that `name`.
 
 `ListAgents` discovers the sessions and teammates reachable via `SendMessage`:
@@ -118,7 +113,8 @@ it reports the session's own name and lists live teammates (2.1.239), and marks
 disconnected Remote Control sessions `offline` and cloud sessions `cloud`
 (2.1.229).
 
-Always use the **name** field (not agentId) for `recipient` in SendMessage.
+`ListAgents` is present only where cross-session messaging is available, and not
+for background subagents. Without it, keep the names you assigned.
 
 ### Authority, reach, and inheritance
 
@@ -134,12 +130,14 @@ Always use the **name** field (not agentId) for `recipient` in SendMessage.
   session by its unique per-machine name (2.1.232); `notify_when_idle` asks a
   session for a one-shot idle notice (2.1.236). This is the native counterpart of
   the session-marker signal in `.claude/rules/agent-coworker-detection.md`.
-- **Permission mode is inherited (2.1.98).** Teammates inherit the lead's
-  permission mode, including `--dangerously-skip-permissions`; do not assume a
-  teammate needs its own explicit permission grant.
+- **Permission mode is inherited (2.1.98).** Teammates start in the lead's
+  permission mode, including `--dangerously-skip-permissions`; a lead in
+  `dontAsk` gets teammates in Manual mode. The mode cannot be set per teammate at
+  spawn, and their permission prompts appear in the lead session.
 - **Model is inherited (2.1.234).** The "Default teammate model" `/config`
-  setting was removed; teammates use the lead session's model unless the spawn
-  names one explicitly.
+  setting was removed. The first of these that is set wins: the model named in the
+  spawn, the agent definition's `model`, `CLAUDE_CODE_SUBAGENT_MODEL`, the lead's
+  model.
 
 ## Shutdown procedures
 
@@ -147,9 +145,8 @@ Always use the **name** field (not agentId) for `recipient` in SendMessage.
 
 ```
 SendMessage({
-  type: "shutdown_request",
-  recipient: "security-reviewer",
-  content: "All tasks complete, wrapping up"
+  to: "security-reviewer",
+  message: { type: "shutdown_request", reason: "All tasks complete, wrapping up" }
 })
 ```
 
@@ -157,9 +154,12 @@ SendMessage({
 
 ```
 SendMessage({
-  type: "shutdown_response",
-  request_id: "<id from shutdown_request JSON>",
-  approve: true
+  to: "<lead's name from the request>",
+  message: {
+    type: "shutdown_response",
+    request_id: "<id from shutdown_request JSON>",
+    approve: true
+  }
 })
 ```
 
@@ -197,19 +197,21 @@ or assigns a follow-up issue.
 
 ## Worktree-isolated Edit/Write path resolution (#1091)
 
-> **Known failure mode (worktree isolation):** Agents launched with
-> `isolation: "worktree"` may have `Edit`/`Write` tool calls silently resolve
-> relative paths against the **parent repo** rather than the agent's worktree,
-> even though `Bash` commands and `git status` correctly operate inside the
-> worktree. The agent gets no immediate signal — commits can land on a sibling
-> agent's branch or on the parent repo's working tree. Cleanup requires
-> cherry-pick + rebase drop-if-upstream after the fact.
+> **Known failure mode (worktree isolation):** agents launched with
+> `isolation: "worktree"` had `Edit`/`Write` calls silently resolve relative paths
+> against the **parent repo** rather than the agent's worktree, so commits landed
+> on a sibling agent's branch or in the parent repo's working tree.
 >
 > Tracking: laurigates/claude-plugins#1091
 
-The bug lives in Claude Code's worktree path-resolution layer (upstream). Until
-fixed, harden every worktree-isolated agent prompt with the [preamble](#recommended-agent-prompt-preamble) and
-run the [post-flight check](#lead-post-flight-check) before merging.
+Claude Code now
+[blocks](https://code.claude.com/docs/en/worktrees.md) an isolated agent's
+`Edit`, `Write` and `NotebookEdit` on a path in the main checkout, a command whose
+working directory is there, and a git redirect it can read from the command text
+(`git -C`, `--git-dir`, `GIT_DIR`, `cd` then git). A script, `cp` or a shell
+redirect can still write there. Keep the
+[preamble](#recommended-agent-prompt-preamble) in every worktree-isolated agent
+prompt and run the [post-flight check](#lead-post-flight-check) before merging.
 
 ### Recommended agent-prompt preamble
 
@@ -224,30 +226,30 @@ any other instructions:
   ls -la
 
 **All file edits must use absolute paths rooted at your worktree.**
-**If `Edit` or `Write` appears to target anything outside your worktree,
-stop and report — do not retry.**
+**If an edit or command is blocked for, or appears to target, anything outside
+your worktree, stop and report — do not retry it another way.**
 ```
 
-Absolute paths bypass the relative-resolution bug entirely; the "stop and
-report" clause prevents the recovery-by-retry loop that compounds the damage.
+Absolute paths leave nothing to resolve; the "stop and report" clause prevents the
+recovery-by-retry loop that compounds the damage.
 
 ### Lead post-flight check
 
 After agents return, run from the **parent repo** before merging:
 
 ```bash
-git diff origin/main..HEAD     # parent's intended branch should be clean
-git status --porcelain         # no straggler edits in parent worktree
+git log --oneline origin/main..HEAD   # only commits you made on this branch
+git status --porcelain                # no straggler edits in parent worktree
 ```
 
-If either is non-empty, an agent's `Edit`/`Write` leaked into the parent.
+A commit or a changed file that the lead did not make leaked from an agent.
 
 ### Recovery pattern
 
 1. **Cherry-pick** the commit onto the intended branch: `git cherry-pick <stray-sha>`.
 2. **Rewrite the wrong branch** to drop the duplicate:
-   `git rebase --onto <new-base> <old-base> <wrong-branch>` (with
-   `git config rebase.dropOnUpstream true`, or `git rebase -i` and delete the line).
+   `git rebase --onto <stray-sha>^ <stray-sha> <wrong-branch>` removes that one
+   commit and keeps the commits made after it.
 3. **Verify** with `git log --oneline <wrong-branch> ^<intended-branch>` that
    only the wrong-branch's own commits remain.
 
@@ -263,13 +265,17 @@ Teammates: security-agent, performance-agent, correctness-agent (Agent, all para
 Lead: collects results, synthesizes findings
 ```
 
-### Parallel implementation with worktrees
+### Parallel implementation
 
 ```
 Tasks: backend-api, frontend-ui, tests (TaskCreate)
-Teammates: each spawned via Agent with isolation: "worktree"
-Lead: delegates git push (sub-agents must not push independently in sandbox)
+Teammates: one per task, each owning a separate set of files (shared checkout)
+Lead: commits and pushes
 ```
+
+When the work items need a checkout of their own, dispatch them as subagents
+instead: `Agent` with `isolation: "worktree"` returns its result to the lead and
+is not a teammate, even when the call has a `name`.
 
 ### Multi-phase architecture refactor
 
@@ -292,8 +298,9 @@ agents, tests exposed a bug on first build.
 
 ### Blocked task resolution
 
-Set the `blocked_by` field in TaskCreate. Teammates check TaskList and skip
-blocked tasks until the blocking task is completed.
+Create both tasks, then `TaskUpdate({ taskId: "2", addBlockedBy: ["1"] })`.
+Teammates check `TaskList` and skip a task whose `blockedBy` is not empty; it
+clears when the blocking task is completed.
 
 ## Team roles
 

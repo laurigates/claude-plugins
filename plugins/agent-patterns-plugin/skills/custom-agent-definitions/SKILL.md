@@ -2,11 +2,11 @@
 name: custom-agent-definitions
 description: Write and configure custom agent definitions in Claude Code agents/ directory. Use when creating an agent .md file, defining a specialized agent, or configuring agent tools.
 user-invocable: false
-allowed-tools: Bash(cat *), Read, Write, Edit, Glob, Grep, TodoWrite
+allowed-tools: Bash(claude plugin validate *), Read, Write, Edit, Glob, Grep
 created: 2026-01-20
-modified: 2026-10-22
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-23
+reviewed: 2026-12-23
 ---
 
 # Custom Agent Definitions
@@ -29,7 +29,7 @@ complete security auditor, plugin layout, common patterns), see
 ## Core Concepts
 
 **Custom agents** let you define specialized agent types beyond the built-in
-ones (Explore, Plan, Bash, etc.). Each can have its own model, tools, and
+ones (Explore, Plan, general-purpose, etc.). Each can have its own model, tools, and
 isolation settings. They are defined in `.claude/agents/` or via plugin
 `agents/` directories, with YAML frontmatter + a markdown system prompt:
 
@@ -72,18 +72,26 @@ and `.claude/rules/agent-development.md` § Context Isolation.
 | `tools` | Whitelist of permitted tools | Agent can ONLY use these tools |
 | `disallowedTools` | Blacklist of forbidden tools | Agent can use all tools EXCEPT these |
 
-Use `disallowedTools` for read-only agents, restricting dangerous capabilities,
-and sandboxing. The two combine — an explicit whitelist plus a safety blacklist.
+Omit both and the agent inherits every tool available to subagents. Both take tool
+names and whole MCP servers (`mcp__github__*`). A `disallowedTools` entry with a
+specifier, such as `Bash(git push *)`, removes the whole tool; to block single
+commands, use a `permissions.deny` rule in settings.
+
+Use `disallowedTools` for read-only agents and restricting dangerous capabilities.
+An agent that keeps `Bash` can still change files through it, so a strictly
+read-only agent leaves Bash out. A tool named in both fields is removed.
 `allowed-tools` is the **skill** spelling of the whitelist: on an agent Claude
 Code ignores it without an error, so the agent keeps every tool.
 See [REFERENCE.md → Read-only explorer](REFERENCE.md#read-only-explorer-disallowedtools).
 
-### Agent Field for Delegation
+### Running a Skill in a Custom Agent
 
-The `agent` field specifies which agent type to use when delegating via the Agent
-tool, letting commands and skills name a preferred agent type:
+`agent` is a **skill** frontmatter field, not an agent one: with `context: fork` it
+names the agent type that runs the skill body.
 
 ```yaml
+# in a SKILL.md
+context: fork
 agent: security-auditor
 ```
 
@@ -91,24 +99,35 @@ agent: security-auditor
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `name` | string | Agent identifier |
-| `description` | string | What the agent does |
+| `name` | string | Required. Agent identifier; no `:`. The filename need not match |
+| `description` | string | Required. When to delegate to this agent |
 | `model` | string | `opus`, `sonnet`, `haiku`, `fable`, `inherit`, or a full model ID |
 | `effort` | string | `low`, `medium`, `high`, `xhigh`, `max` — overrides the session effort while this agent runs; default inherits. The cost lever for mechanical delegates |
-| `permissionMode` | string | `default`, `acceptEdits`, `dontAsk`, `bypassPermissions`, or `plan` |
+| `permissionMode` | string | `default` (alias `manual`), `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, or `plan`. Ignored on plugin agents |
+| `isolation` | string | `worktree` runs the agent in a temporary git worktree branched from the default branch |
 | `maxTurns` | number | Maximum agentic turns before agent stops |
 | `background` | bool | Set `true` to always run as a background task |
 | `memory` | string | Persistent memory scope: `user`, `project`, or `local` |
 | `skills` | list | Skill names to preload into agent context at startup |
-| `mcpServers` | list | MCP server names available to this agent |
+| `mcpServers` | list | MCP servers added to the inherited ones: names, or inline definitions. Ignored on plugin agents |
+| `hooks` | map | Lifecycle hooks scoped to this agent. Ignored on plugin agents |
+| `omitClaudeMd` | bool | `true` starts the agent without the user, project and local CLAUDE.md files |
+| `autoCompactWindow` | number | Lower auto-compact window, 100000 tokens or more |
+| `color` | string | `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink`, or `cyan` |
+| `initialPrompt` | string | First user turn when the agent runs as the main session (`claude --agent`). Ignored on plugin agents |
 | `tools` | list | Tools the agent can use (in agents/ dir; use `allowed-tools` in skills) |
 | `disallowedTools` | list | Tools the agent cannot use |
-| `created` / `modified` / `reviewed` | date | Lifecycle dates |
+| `created` / `modified` / `reviewed` | date | Lifecycle dates for maintainers; Claude Code does not read them |
+
+Full list: [sub-agents.md § Frontmatter reference](https://code.claude.com/docs/en/sub-agents.md#frontmatter-reference).
+To check a file, run `claude plugin validate .claude/agents` (unparseable YAML,
+missing description; not subdirectories), and search the `claude --debug` log for
+`does not recognize or apply` to find misspelled fields.
 
 ## Best Practices
 
 1. **Principle of least privilege** — grant only the tools the agent needs.
-2. **Rely on default isolation** — a named agent never sees the caller's conversation, so exploratory work stays out of the main context without any field. Only documented agent fields take effect; an unrecognized key, such as a skill's `context:`, is ignored without an error.
+2. **Rely on default isolation** — a named agent never sees the caller's conversation, so exploratory work stays out of the main context without any field. Only documented agent fields take effect; an unrecognized key, such as a skill's `context:`, is ignored without an error in the session.
 3. **Combine `tools` + `disallowedTools`** — explicit whitelist with a safety blacklist.
 4. **Clear descriptions** — describe what the agent does and its boundaries.
 5. **Model and effort** — pick the model by task shape. `opus` is the default

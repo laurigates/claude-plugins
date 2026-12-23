@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015,SC2016  # `test && ok || bad` is deliberate here; literal $ in single quotes is deliberate
 # Regression suite for local-run-handoff: the scaffolder (new-probe.sh) and the
 # shipped probe-root helpers (templates/lib/report.sh, templates/lib/probes.sh).
 #
@@ -125,16 +126,35 @@ rc=$(run_probe notool)
 assert_eq "missing tool exits 1" "$rc" "1"
 assert_has "missing tool is ERROR" "$(cat "$root/20260104-notool/results/summary.txt")" "STATUS=ERROR missing tool(s): definitely-not-a-real-tool-xyz"
 
+# A slug that is the tail of another slug must not run the longer one.
+bash "$scaffold" --root "$root" --slug load --date 20260105 >/dev/null
+bash "$scaffold" --root "$root" --slug plugin-load --date 20260105 >/dev/null
+run_probe load >/dev/null
+[ -f "$root/20260105-load/results/summary.txt" ] && ok "slug runs its own probe" || bad "slug runs its own probe"
+[ ! -f "$root/20260105-plugin-load/results/summary.txt" ] && ok "slug does not match a longer slug" || bad "slug does not match a longer slug"
+
+# A run killed before its verdict (summary without STATUS) is still pending.
+printf '=== PROBE ===\nNAME=x\n' >"$root/20260105-load/results/summary.txt"
+
+# The RUN= line survives a root with a space in it.
+spaced="$sandbox/probe root"
+run_line=$(bash "$scaffold" --root "$spaced" --slug sp --date 20260106 | sed -n 's/^RUN=//p')
+eval "set -- $run_line"
+assert_eq "RUN= line quotes the justfile path" "$3" "$spaced/justfile"
+
 # --- list and archive -----------------------------------------------------
 listing=$(bash "$root/lib/probes.sh" list)
 assert_has "list shows alpha status" "$listing" "20260101-alpha"
 assert_has "list shows pending probe" "$(grep 20260102-bug <<<"$listing")" "pending"
+assert_has "list shows an interrupted run as pending" "$(grep 20260105-load <<<"$listing")" "pending"
+touch -t 202601010000 "$root/20260105-load/results/summary.txt"
 
 touch -d '20 days ago' "$pdir/results/summary.txt" "$root/20260103-wrongos/results/summary.txt" 2>/dev/null ||
   touch -t "$(date -v-20d +%Y%m%d%H%M 2>/dev/null)" "$pdir/results/summary.txt" "$root/20260103-wrongos/results/summary.txt"
 out=$(bash "$root/lib/probes.sh" archive 14)
 [ -d "$root/archive/20260101-alpha" ] && ok "archive moves old decided probe" || bad "archive moves old decided probe"
 [ -d "$root/20260102-bug" ] && ok "archive keeps pending probe" || bad "archive keeps pending probe"
+[ -d "$root/20260105-load" ] && ok "archive keeps an interrupted run" || bad "archive keeps an interrupted run"
 [ -d "$root/20260104-notool" ] && ok "archive keeps ERROR probe" || bad "archive keeps ERROR probe"
 
 echo "PASSED=$pass FAILED=$fail"

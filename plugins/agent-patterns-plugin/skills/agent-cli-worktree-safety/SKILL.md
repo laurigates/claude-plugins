@@ -1,7 +1,7 @@
 ---
 created: 2026-09-02
-modified: 2026-11-14
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: agent-cli-worktree-safety
 description: Data-loss invariants for a CLI that runs an agent SDK in a git worktree then force-removes it. Use when building or reviewing such a CLI, or when an agent run reports "no changes" after writing files.
 allowed-tools: Glob, Grep, Read, Edit, Write
@@ -49,14 +49,17 @@ def worktree_has_changes(worktree_path, base_branch):
         ["git", "log", "--oneline", f"{base_branch}..HEAD"],
         cwd=worktree_path, capture_output=True, text=True,
     )
-    if commits.stdout.strip():
-        return True
     dirty = subprocess.run(
         ["git", "status", "--porcelain"],
         cwd=worktree_path, capture_output=True, text=True,
     )
-    return bool(dirty.stdout.strip())
+    if commits.returncode != 0 or dirty.returncode != 0:
+        return True  # a failed check is not "no changes": keep the worktree
+    return bool(commits.stdout.strip() or dirty.stdout.strip())
 ```
+
+A git error (a renamed or misspelled `base_branch`) prints nothing on stdout, so a
+check that ignores the exit code reads it as "nothing to preserve".
 
 A commits-only check is a data-loss bug. `--porcelain` (not `git diff`) is
 load-bearing: a brand-new file the agent created is **untracked**, and
@@ -133,10 +136,10 @@ if worktree_path.exists():
         ["git", "status", "--porcelain"],
         cwd=worktree_path, capture_output=True, text=True,
     )
-    if dirty.returncode == 0 and dirty.stdout.strip():
+    if dirty.returncode != 0 or dirty.stdout.strip():
         raise RuntimeError(
-            f"Refusing to overwrite worktree at {worktree_path}: has "
-            f"uncommitted changes from a concurrent or prior run."
+            f"Refusing to overwrite {worktree_path}: it has uncommitted "
+            f"changes from a concurrent or prior run, or is not a worktree."
         )
 ```
 
@@ -146,13 +149,14 @@ interactive or concurrent invocations. Those need the in-tree probe.
 ## Interactive tools in SDK subprocess mode
 
 When the SDK runs the CLI as a subprocess, stdin/stdout carry the SDK's JSON
-protocol. An interactive tool call such as `AskUserQuestion` has no terminal to
+protocol. Unless the host passes a `can_use_tool` callback that answers it, an
+interactive tool call such as `AskUserQuestion` has no terminal to
 reach: the call fires, nothing renders, and the model wraps up as if the user
 declined. This is failure mode 2 above, and it is silent.
 
-- **Do not rely on mid-pipeline interactive tool calls** in any driver flow.
+- **Do not rely on mid-pipeline interactive tool calls** in a driver flow without that callback ([handling clarifying questions](https://code.claude.com/docs/en/agent-sdk/user-input.md)).
 - Use a two-phase pattern instead: the agent emits findings and stops → the host collects input (`console.input()`) → a second `client.query()` executes the selection.
-- Remove the interactive tool from `allowed_tools` on paths that must not fail silently, so the attempt is an error rather than a shrug.
+- Put the interactive tool in `disallowed_tools` on paths that must not fail silently; that removes it from the model's tools. Leaving it out of `allowed_tools` does not: that list only pre-approves.
 
 Worked example: [git-repo-agent ADR-003](https://github.com/laurigates/git-repo-agent/blob/main/docs/adr/003-switch-to-claude-sdk-client-for-interactive-workflows.md).
 

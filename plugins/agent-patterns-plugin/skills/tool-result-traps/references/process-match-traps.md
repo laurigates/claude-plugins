@@ -40,6 +40,7 @@ satisfy it:
 pgrep -f 'myjob.py'
 
 # Right: real processes only, wrappers excluded
+# (Linux ps; on macOS drop --no-headers, and comm is a full path: match /python/)
 ps -eo pid,comm,args --no-headers | awk '$2 ~ /^python/ && /myjob\.py/ {print}'
 ```
 

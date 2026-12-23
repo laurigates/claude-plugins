@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015  # `test && ok || bad` is deliberate here
 # Probe-root housekeeping, called by the root justfile.
 #   probes.sh run <slug> [--clip] [--no-notify]
 #   probes.sh list
@@ -9,12 +10,10 @@ set -uo pipefail
 ROOT="${PROBES_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 probe_status() { # $1 probe dir -> STATUS code or "pending"
-  local s="$1/results/summary.txt"
-  if [ -f "$s" ]; then
-    grep -m1 '^STATUS=' "$s" | sed 's/^STATUS=//; s/ .*//'
-  else
-    echo pending
-  fi
+  local s="$1/results/summary.txt" code=""
+  [ -f "$s" ] && code=$(sed -n 's/^STATUS=\([^ ]*\).*/\1/p' "$s" | head -n 1)
+  # A run killed before its verdict leaves a summary with no STATUS line.
+  echo "${code:-pending}"
 }
 
 probe_dirs() {
@@ -26,7 +25,10 @@ cmd_run() {
   [ -n "$slug" ] || { echo "usage: probes.sh run <slug> [--clip] [--no-notify]" >&2; exit 1; }
   shift
   local dir
-  dir=$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d \( -name "$slug" -o -name "*-$slug" \) | sort | tail -1)
+  # Match the whole slug after the 8-digit date: "*-load" would also pick
+  # "<date>-plugin-load".
+  dir=$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name "$slug" -o -name "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-$slug" \) | sort | tail -1)
   [ -n "$dir" ] && [ -x "$dir/run.sh" ] || { echo "STATUS=ERROR no runnable probe matching '$slug' in $ROOT" >&2; exit 1; }
   local flag
   for flag in "$@"; do

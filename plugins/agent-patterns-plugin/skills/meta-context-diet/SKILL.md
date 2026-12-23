@@ -1,8 +1,8 @@
 ---
 created: 2026-06-16
-modified: 2026-11-13
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-07-08
+reviewed: 2026-12-23
 allowed-tools: Glob, Grep, Read, Edit, Write, Bash(git status *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git switch *), Bash(wc *), Bash(ls *), AskUserQuestion, TodoWrite
 model: opus
 description: Audit CLAUDE.md and .claude/rules for always-loaded content that should become an on-demand skill. Use when CLAUDE.md feels bloated, trimming context, or promoting a rule into a skill.
@@ -17,7 +17,7 @@ name: meta-context-diet
 
 Audit always-loaded context — `CLAUDE.md` files and `.claude/rules/*.md` — for material that would be cheaper and clearer as an **on-demand skill**, then migrate approved candidates — per-candidate confirmation for lossy edits, batched approval for the safe ones.
 
-The premise: `CLAUDE.md` and unscoped rules are paid for on **every** turn. A skill costs only its `name` + `description` in the listing budget until its intent fires, then loads its body on demand. Anything that is *not* a hard, always-respected invariant is a candidate to move off the always-loaded surface.
+The premise: the root `CLAUDE.md` and unscoped rules are paid for on **every** turn. A skill costs only its `name` + `description` in the listing budget until its intent fires, then loads its body on demand. Anything that is *not* a hard, always-respected invariant is a candidate to move off the always-loaded surface.
 
 ## When to Use This Skill
 
@@ -51,11 +51,11 @@ Build the candidate list from three sources:
 
 | Source | Path | Loaded |
 |---|---|---|
-| Root memory | `<scope>/CLAUDE.md` (+ nested `CLAUDE.md`) | Every turn, in full |
-| Unscoped rules | `<scope>/.claude/rules/*.md` **without** a `paths:` frontmatter glob | Every turn, in full |
-| Path-scoped rules | `<scope>/.claude/rules/*.md` **with** a `paths:` glob | Only when editing matching files |
+| Root memory | `<scope>/CLAUDE.md`, `CLAUDE.local.md`, and those of parent directories | Every turn, in full |
+| Unscoped rules | `<scope>/.claude/rules/**/*.md` **without** a `paths:` frontmatter glob | Every turn, in full |
+| On-demand | Rules **with** a `paths:` glob; a subdirectory's own `CLAUDE.md` and `.claude/rules/` | Once Claude reads or edits a matching file |
 
-When `scope-path` is `.` (or names the user-global tree), also `Glob(pattern="$HOME/.claude/rules/**/*.md")` and the root `$HOME/.claude/CLAUDE.md` during execution — that surface is the heaviest every-turn cost. The plugin-skill list already loaded for this session is in the session prompt; scan it by name when checking the **Consolidate** disposition.
+When `scope-path` is `.` (or names the user-global tree), also list `~/.claude/rules/**/*.md` (home directory written out: Glob does not expand `$HOME`) and `~/.claude/CLAUDE.md` during execution — that surface is the heaviest every-turn cost. The plugin-skill list already loaded for this session is in the session prompt; scan it by name when checking the **Consolidate** disposition.
 
 For each file, record its size in bytes (`wc -c`, est. tokens ≈ bytes/4, slightly high on multi-byte text — [report-format.md](references/report-format.md#6-report)) and, for `CLAUDE.md`, treat each `##` section as a separately-classifiable unit. Path-scoped rules already pay only on matching turns — flag them only if they are *also* intent-shaped (a better skill) or duplicate a loaded plugin skill.
 

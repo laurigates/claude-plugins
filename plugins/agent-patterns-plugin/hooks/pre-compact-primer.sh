@@ -1,87 +1,53 @@
 #!/usr/bin/env bash
 # Pre-compact primer hook
-# Generates customInstructions for the compaction process to preserve key context.
-# This extracts active work state from the transcript and tells the compaction
-# what information to prioritize in the summary.
+# Prints instructions for the compaction summary, so it keeps the active work
+# state. Claude Code takes the plain stdout of a PreCompact hook that exits 0 as
+# those instructions and discards a JSON `systemMessage`, so print text, not JSON.
 
 set -euo pipefail
 
-# Read hook input from stdin
-input=$(cat)
+transcript_path=$(jq -r '.transcript_path // empty')
 
-transcript_path=$(echo "$input" | jq -r '.transcript_path // empty')
-
-if [ -z "$transcript_path" ] || [ ! -f "$transcript_path" ]; then
-  # No transcript available, output minimal instructions
-  echo '{"systemMessage":"When compacting this conversation, prioritize preserving: current task objectives, files being modified, decisions made, blockers encountered."}'
-  exit 0
+# One line per tool call: name, then the file path, the Bash command or nothing.
+# Transcript entries nest tool calls in .message.content[]; `fromjson?` skips a
+# half-written last line.
+tool_calls=""
+if [ -n "$transcript_path" ] && [ -f "$transcript_path" ]; then
+  tool_calls=$(jq -Rr '
+    fromjson? | select(.type == "assistant") | .message.content
+    | if type == "array" then .[] else empty end
+    | select(.type == "tool_use")
+    | [.name, ((.input.file_path // .input.command // "") | tostring | split("\n")[0])]
+    | @tsv
+  ' "$transcript_path" 2>/dev/null || true)
 fi
 
-# Extract context from transcript
-primer_parts=()
+echo "When compacting this conversation, prioritize preserving:"
 
-# 1. Extract the most recent todo state (last TodoWrite result)
-recent_todos=$(tac "$transcript_path" | jq -r '
-  select(.type == "tool_result" or .type == "tool_use")
-  | select(.tool_name == "TodoWrite" or .name == "TodoWrite")
-' 2>/dev/null | head -1)
-
-if [ -n "$recent_todos" ]; then
-  primer_parts+=("the current todo/task list state and progress on each item")
+if grep -qE '^(TodoWrite|TaskCreate|TaskUpdate)'$'\t' <<<"$tool_calls"; then
+  echo "- the current todo/task list state and progress on each item"
 fi
 
-# 2. Extract recently modified files (from Write/Edit tool uses)
-modified_files=$(jq -r '
-  select(.type == "tool_use")
-  | select(.name == "Write" or .name == "Edit")
-  | .input.file_path // empty
-' "$transcript_path" 2>/dev/null | sort -u | tail -20)
-
+# The 20 most recently edited files, oldest first, each once.
+modified_files=$(awk -F'\t' '
+  $1 ~ /^(Write|Edit|NotebookEdit)$/ && $2 != "" { last[$2] = NR }
+  END { for (f in last) print last[f] "\t" f }
+' <<<"$tool_calls" | sort -n | tail -20 | cut -f2-)
 if [ -n "$modified_files" ]; then
-  file_list=$(echo "$modified_files" | tr '\n' ', ')
-  file_list=${file_list%,}
-  primer_parts+=("files actively being modified: ${file_list}")
+  echo "- files actively being modified:"
+  while IFS= read -r file; do echo "  - $file"; done <<<"$modified_files"
 fi
 
-# 3. Check for git operations (indicates commit/branch context)
-git_context=$(jq -r '
-  select(.type == "tool_use")
-  | select(.name == "Bash")
-  | .input.command // empty
-  | select(startswith("git "))
-' "$transcript_path" 2>/dev/null | tail -5)
-
-if [ -n "$git_context" ]; then
-  primer_parts+=("git workflow state (branch, uncommitted changes, recent commits)")
+if grep -qE '^Bash'$'\t''git ' <<<"$tool_calls"; then
+  echo "- git workflow state (branch, uncommitted changes, recent commits)"
 fi
 
-# 4. Check for test/build commands (indicates development cycle state)
-dev_commands=$(jq -r '
-  select(.type == "tool_use")
-  | select(.name == "Bash")
-  | .input.command // empty
-  | select(test("(npm|bun|yarn|pnpm|pytest|cargo|go) (test|build|run|check)"))
-' "$transcript_path" 2>/dev/null | tail -3)
-
-if [ -n "$dev_commands" ]; then
-  primer_parts+=("test/build results and any failures that need fixing")
+if grep -qE '^Bash'$'\t''(.*[ ;&|])?(pytest|(npm|bun|yarn|pnpm|cargo|go|just|make) (test|build|run|check))' <<<"$tool_calls"; then
+  echo "- test/build results and any failures that need fixing"
 fi
 
-# Build the custom instructions
-base_instruction="When compacting this conversation, prioritize preserving:"
-instructions="$base_instruction"
-
-if [ ${#primer_parts[@]} -gt 0 ]; then
-  for part in "${primer_parts[@]}"; do
-    instructions="$instructions\n- $part"
-  done
-else
-  instructions="$base_instruction\n- current task objectives and progress\n- files being modified and their purpose\n- key decisions and constraints discovered\n- any blockers or errors encountered"
-fi
-
-instructions="$instructions\n- the overall goal the user is working toward\n- any architectural decisions or constraints discovered\n- error messages or issues that still need resolution"
-
-# Output as systemMessage JSON
-escaped_instructions=$(echo -e "$instructions" | jq -Rs .)
-echo "{\"systemMessage\":${escaped_instructions}}"
-exit 0
+cat <<'EOF'
+- the overall goal the user is working toward and the current task's progress
+- any architectural decisions or constraints discovered
+- error messages, blockers or issues that still need resolution
+EOF

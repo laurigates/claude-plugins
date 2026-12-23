@@ -4,9 +4,9 @@ description: Gate outward-bound text (upstream issues, docs, PR bodies) through 
 allowed-tools: Agent, Read, Write, Edit, TodoWrite
 model: opus
 created: 2026-06-11
-modified: 2026-10-07
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (cold-read-gate block) -->
@@ -48,25 +48,33 @@ maintainers *and* future teammates reading internal docs cold both qualify.
 The artifact must be a file. The reader gets a path, not pasted text — paste
 invites the orchestrator to "helpfully" add context, which defeats the test.
 
-### Step 2: Dispatch the cold reader — synchronously
+### Step 2: Dispatch the cold reader and wait for it
 
-One `Agent` per artifact, all in a single message when batching. Run each
-reader **synchronously** (`run_in_background: false` — set it explicitly; as
-of Claude Code 2.1.232 non-teammate spawns run in the background by default)
-— the reader's entire job is a one-shot critique, and a synchronous run
-returns that critique directly as the `Agent` tool result. There is nothing to
-gain from backgrounding it.
+One `Agent` per artifact, all in a single message when batching. Ask for a
+**synchronous** run (`run_in_background: false`, set explicitly, because
+subagents start in the background by default): the critique then comes back
+directly as the `Agent` tool result. The parameter is not always honoured or
+offered. Under `claude -p` and the Agent SDK it is; in an interactive terminal,
+VS Code or desktop session a spawn stays in the background unless fork mode is
+off (`CLAUDE_CODE_FORK_SUBAGENT=0`).
 
-If a reader *was* spawned with `run_in_background: true`, read its critique
-from the **task-completion result** the harness returns when the task ends —
-never by `SendMessage`. A completed background agent only emits
+When the reader runs in the background, end the turn or do other work, then read
+its critique from the **task-completion result** the harness delivers in a later
+turn. Do not publish before it arrives, and never ask for it by `SendMessage`. A
+completed background agent only emits
 `idle_notification`s on the message channel, so asking it there for its
 output loops forever without ever returning the analysis (issue #2063).
+
+**Pick an agent type that starts without the project's instructions.**
+`general-purpose` loads the `CLAUDE.md` files, rules and git status, so its
+reader already knows the codenames the test is looking for. The built-in
+`Explore` skips them; so does a custom agent with `omitClaudeMd: true`, such as
+`agents-plugin:lean-reader`.
 
 Template:
 
 ```
-subagent_type: general-purpose
+subagent_type: Explore
 model: haiku
 run_in_background: false
 prompt: |
@@ -137,7 +145,7 @@ them inflates the artifact with duplication.
   clarity, not merge-readiness, or it converts your honesty into a `needs-revision`.
 
 For the GitHub-specific inventory of what the page renders, see
-`repos-claude-config` `.claude/rules/pr-comment-vs-ui-affordances.md`.
+`git-plugin:github-comment-content`.
 
 **When one artifact serves two channels, give each reader its real audience.**
 An issue-triage persona and a busy-chat-skimmer persona on the same argument
@@ -173,8 +181,8 @@ a rewrite, whenever a bounded run can produce the number.
 Apply the genuine gaps with a revise pass (the orchestrator or a revise
 agent). Re-dispatch a fresh cold reader **only if the first verdict was
 `needs-revision`**; a `clear` verdict with minor notes means apply the
-genuine ones and publish without a second opinion. Do not loop more than twice — a third round means the artifact has a
-structural problem the gate can't fix.
+genuine ones and publish without a second opinion. Stop after that second read:
+an artifact that still fails has a structural problem the gate can't fix.
 
 **Fallback when the reader can't deliver.** If the critique cannot be
 retrieved (reader died, harness hiccup, background-spawn confusion), do not

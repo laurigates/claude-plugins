@@ -2,12 +2,12 @@
 name: exclusive-lock-dispatch
 description: Pre-dump-then-dispatch for tools holding an exclusive lock (Ghidra, migrations, single-writer caches). Use when fanning out parallel agents needing a non-concurrent resource.
 user-invocable: false
-allowed-tools: Read, Glob, Grep, TodoWrite
+allowed-tools: Read, Glob, Grep
 model: opus
 created: 2026-04-24
-modified: 2026-07-18
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-05-09
+reviewed: 2026-12-23
 ---
 
 # Exclusive-Lock Dispatch
@@ -41,9 +41,9 @@ the right shape.
 
 ```
 Wave plan:
-  Agent A: ghidra -process BIN --script ExtractStrings.java
-  Agent B: ghidra -process BIN --script ExtractXrefs.java
-  Agent C: ghidra -process BIN --script ExtractStructs.java
+  Agent A: analyzeHeadless … -process BIN -postScript ExtractStrings.java
+  Agent B: analyzeHeadless … -process BIN -postScript ExtractXrefs.java
+  Agent C: analyzeHeadless … -process BIN -postScript ExtractStructs.java
   Dispatched in parallel.
 ```
 
@@ -83,7 +83,7 @@ Briefs must reference artefacts by path:
 ### Step 3 — Wave boundaries enforce exclusivity
 
 The orchestrator never places two lock-contenders in the same wave.
-`workflow-wave-dispatch` handles the scheduling; this skill is the
+`workflow-orchestration-plugin:workflow-wave-dispatch` handles the scheduling; this skill is the
 pre-work that makes wide parallelism possible afterwards.
 
 ## When to Pre-Dump vs Dispatch Directly
@@ -105,7 +105,8 @@ scripting:
 
 | Concern | Current-as-of-2026 Answer |
 |---------|---------------------------|
-| Scripting language | `.java` post-scripts (Jython removed in 12.x) |
+| Scripting language | `.java` post-scripts run everywhere. A `.py` script runs under PyGhidra by default since 12.0; Jython needs the `# @runtime Jython` header and, since 12.1, the Jython extension |
+| Script location | `-scriptPath <dir>`, unless the script is in `~/ghidra_scripts` or shipped with Ghidra |
 | First-time vs re-run | `-import` on first run; `-process` once the binary is in the project |
 | Skip analyzers on re-run | `-noanalysis` |
 | Headless wrapper | `analyzeHeadless <project_dir> <project_name>` |
@@ -114,13 +115,15 @@ scripting:
 A typical pre-dump recipe:
 
 ```bash
+mkdir -p tmp/ghidra tmp/decomp
+
 # First run: import and analyse once
-analyzeHeadless tmp/ghidra/ myproj -import path/to/bin \
-  -postScript ExtractEverything.java tmp/decomp/
+analyzeHeadless tmp/ghidra myproj -import path/to/bin \
+  -scriptPath scripts/ghidra -postScript ExtractEverything.java tmp/decomp/
 
 # Later runs: re-use analysis
-analyzeHeadless tmp/ghidra/ myproj -process bin -noanalysis \
-  -postScript RefreshStrings.java tmp/decomp/
+analyzeHeadless tmp/ghidra myproj -process bin -noanalysis \
+  -scriptPath scripts/ghidra -postScript RefreshStrings.java tmp/decomp/
 ```
 
 ## Taskwarrior Specifics
@@ -158,7 +161,7 @@ parallel wave reads from scratch.
 ## Related
 
 - `parallel-agent-dispatch` — overall dispatch contract; its § Scope Budget ("Wave splits for exclusive locks") cites this skill
-- `workflow-wave-dispatch` — wave scheduling between lock-holder and parallel waves
+- `workflow-orchestration-plugin:workflow-wave-dispatch` — wave scheduling between lock-holder and parallel waves
 - `.claude/rules/parallel-safe-queries.md` — commands that exit 1 on empty, a different form of parallel foot-gun
 
 > Evidence: six-wave renderer landing shipped with zero lock-contention

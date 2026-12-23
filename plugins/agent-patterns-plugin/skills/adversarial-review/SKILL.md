@@ -3,12 +3,12 @@ name: adversarial-review
 description: Adversarial second-pass review that tries to break code, designs, plans, or ADRs. Use when stakes are high and a normal review already ran.
 args: "[target] [focus directive]"
 argument-hint: "path|PR|file|plan description; optional 'focus on X'"
-allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(gh pr view *), TodoWrite
+allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(gh pr view *), Bash(gh pr diff *)
 model: opus
 created: 2026-06-21
-modified: 2026-12-20
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 # Adversarial Review
@@ -46,7 +46,7 @@ an agent told to find faults will invent them.
 | **Isolation** | The reviewer gets the artifact with no author context — bias can't leak in | `cold-read-gate` |
 | **Inverted objective** | Brief says "enumerate failure modes," never "confirm it works" | this skill |
 | **Triage gate** | Separate genuine faults from manufactured objections **before** acting | `cold-read-gate` Step 3 |
-| **Bounded loop** | One revise round; a third means a structural problem the gate can't fix | `cold-read-gate` Step 4 |
+| **Bounded loop** | One revise round, one re-read; a second failure means a structural problem the gate can't fix | `cold-read-gate` Step 4 |
 
 Use **opus** for the reviewer: finding subtle faults is a reasoning task (the inverse of
 `cold-read-gate`, whose haiku reader is the instrument).
@@ -56,7 +56,8 @@ Use **opus** for the reviewer: finding subtle faults is a reasoning task (the in
 Parse `$ARGUMENTS`:
 
 - **Target** (first positional): a path, a PR ref (`#123` or URL), a file, or a free-text
-  plan/decision. If absent, default to the current diff (`git diff` + staged) and say so.
+  plan/decision. If absent, default to the current diff (`git diff HEAD`: staged and unstaged) and say so. Read a
+  PR with `gh pr diff <n>`.
 - **Focus directive** (optional, e.g. `focus on the failure path`) biases the lens. It
   **steers, never overrides**: it must not cancel a user boundary the session already set
   (`auto-mode.md`).
@@ -86,10 +87,10 @@ checklist rather than restating it**:
 |---|---|---|
 | Code, diff, PR | Logic errors, edge cases, race conditions, error-swallowing | `code-quality-plugin:code-review`, `code-review-checklist` |
 | Security surface | Injection, authz gaps, secret exposure, trust boundaries | `agents-plugin` security-audit, `/security-review` |
-| Architecture / ADR | Coupling, failure domains, blast radius, reversibility | blueprint `adr-validate`, `adr-relationships` |
+| Architecture / ADR | Coupling, failure domains, blast radius, reversibility | `blueprint-plugin:blueprint-adr-validate`, `blueprint-plugin:adr-relationships` |
 | Plan / wave premise | Premise truth, stale facts, name≠behaviour | `agent-patterns-plugin:verify-before-plan` |
 | Outward text / docs | Legibility under zero context | `agent-patterns-plugin:cold-read-gate` |
-| Research claims | Unverified or single-sourced claims | `.claude/skills/deep-research` |
+| Research claims | Unverified or single-sourced claims | None: have the reviewer open each cited source |
 
 ### Step 3: Dispatch the isolated reviewer
 
@@ -140,7 +141,7 @@ adversarial review sends you down the wrong path):
 
 Report the target, the verdict, the surviving faults (by severity, with evidence and a
 suggested fix) and the objections dropped in triage, with why. Re-dispatch a fresh reviewer
-**only if the verdict was `flawed`**, at most twice: a third round means a structural problem. Apply or hand off the fixes.
+**only if the verdict was `flawed`**, once: a second `flawed` means a structural problem. Apply or hand off the fixes.
 
 ## Workflow harness (template)
 

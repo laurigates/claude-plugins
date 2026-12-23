@@ -30,6 +30,12 @@ trap cleanup EXIT
 pass=0
 fail=0
 
+# A killed child whose parent is gone stays a zombie where PID 1 does not reap
+# (some containers), and `kill -0` succeeds on a zombie.
+alive() {
+  [ -n "$1" ] && kill -0 "$1" 2>/dev/null \
+    && [ "$(ps -o stat= -p "$1" 2>/dev/null | cut -c1)" != Z ]
+}
 ok() { printf 'PASS %s\n' "$1"; pass=$((pass + 1)); }
 bad() { printf 'FAIL %s\n' "$1"; fail=$((fail + 1)); }
 
@@ -212,7 +218,7 @@ helper_pid=$!
 waited=0
 while [ ! -s "$n_pids" ] && [ "$waited" -lt 100 ]; do sleep 0.1; waited=$((waited + 1)); done
 grandchild=$(cat "$n_pids" 2>/dev/null)
-if [ -n "$grandchild" ] && kill -0 "$grandchild" 2>/dev/null; then
+if alive "$grandchild"; then
   ok "N0 precondition: grandchild running while the gate runs"
 else
   bad "N0 precondition: grandchild running while the gate runs"
@@ -220,7 +226,7 @@ fi
 kill -TERM "$helper_pid" 2>/dev/null
 wait "$helper_pid" 2>/dev/null
 sleep 0.3
-if [ -n "$grandchild" ] && kill -0 "$grandchild" 2>/dev/null; then
+if alive "$grandchild"; then
   bad "N1 gate's child is gone after the helper is terminated"
   kill -KILL "$grandchild" 2>/dev/null
 else
