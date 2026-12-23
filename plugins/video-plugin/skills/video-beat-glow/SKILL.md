@@ -3,8 +3,8 @@ name: video-beat-glow
 description: Beat-synced edge glow for a video — beat tracking from a song, glow render, and a browser tuner page for the look. Use when making a video's edges pulse to music.
 allowed-tools: Bash(uv run -q --no-project --with numpy==2.5.4 python -I ${CLAUDE_SKILL_DIR}/scripts/beats.py *), Bash(uv run -q --no-project --with numpy==2.5.4 python -I ${CLAUDE_SKILL_DIR}/scripts/glow_tuner.py *), Bash(uv run -q --no-project --with numpy==2.5.4 python -I ${CLAUDE_SKILL_DIR}/scripts/beat_glow.py *), Read
 created: 2026-10-29
-modified: 2026-11-16
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Beat-Synced Edge Glow
@@ -78,7 +78,7 @@ full command.
 | `--accent KEY=COLOUR`, `--default-colour`, `--sep` | none, `#6366f1`, `" · "` | Chapter colours, the same rules as `video-timeline-bar` |
 | `--with-song` | off | Mux the song as AAC; otherwise the input's audio is copied |
 
-The defaults are the values Lauri picked in the tuner for the shoreline-recon
+The defaults were picked by eye in the tuner for the shoreline-recon
 demo (2026-10-28): a narrow glow on every second beat that lingers, over a faint
 floor.
 
