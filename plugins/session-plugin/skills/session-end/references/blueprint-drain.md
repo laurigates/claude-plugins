@@ -1,6 +1,6 @@
 # session-end — Blueprint Drain Wave
 
-## Re-derive the drain wave (Step 4.3)
+## Re-derive the drain wave (Step 3, item 3)
 
 ```sh
 open=$(task '(status:pending or +ACTIVE)' export 2>/dev/null | jq -c '[.[] | .bpid // empty] | unique')

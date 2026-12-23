@@ -1,10 +1,10 @@
 ---
 name: session-end
 description: End-of-session orchestrator. Runs reversible wrap/distill/taskwarrior work at once, asks once for outward filings. Use when winding down a session.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(task *), Bash(gh issue create *), Read, Skill, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Skill, AskUserQuestion, TodoWrite
 created: 2026-06-10
-modified: 2026-12-03
-reviewed: 2026-06-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (session-end blocks) -->
@@ -173,7 +173,7 @@ taskwarrior sync), passing the Step 1 survey so it doesn't re-survey:
    both mutate the queue. Re-derive the wave inline right before delegating
    (never reuse the survey's `UNDRAINED_WOS` as the drain list); the
    command is in [references/blueprint-drain.md](references/blueprint-drain.md).
-   Then invoke `/blueprint:blueprint-feature-tracker-sync --drain-wave <list>`
+   Then invoke `blueprint-plugin:blueprint-feature-tracker-sync --drain-wave <list>`
    with **no** evidence flags — the sync skill sources evidence from
    taskwarrior annotations itself (its priority order: files → inline →
    annotation → ask). If the re-derived list is empty, report "already
