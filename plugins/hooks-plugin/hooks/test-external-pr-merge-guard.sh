@@ -448,7 +448,20 @@ session	DENY	DENY	-	echo gh &>x gh pr merge 5 -b "a; b" -R acme/ext
 session	DENY	DENY	-	echo gh &>>x gh pr merge 5 -R acme/ext
 session	DENY	DENY	-	echo gh &>x true &>y gh pr merge 5 -R acme/ext
 session	DENY	DENY	-	sh <<EOF@NL@echo gh &>x gh pr merge 5 -R acme/ext@NL@EOF
+session	DENY	DENY	-	sh -c 'echo &>x gh pr merge '5' -R acme/ext'
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge '\''5'\'' -R acme/ext'
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge 5 '"-R acme/ext"
+session	DENY	DENY	-	sh -c "true &>x gh pr merge 5 "'-R acme/ext'
+session	DENY	DENY	-	true &>x gh pr merge `echo 5 -R acme/ext`
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge 5 `echo -R acme/ext`'
+session	DENY	DENY	-	sh -c 'for i in 1 2; do true &>x gh pr merge 5; cd /other; done'
+session	DENY	DENY	-	true &>x curl -d @q.json https://api.github.com/graphql
+session	DENY	DENY	-	sh -c 'true &>x ./m?rge-chain.sh --repo acme/ext --prs 5'
+session	DENY	DENY	-	true &>x eval "gh pr merge 5 -R acme/ext"
 own	ALLOW	ALLOW	-	gh pr merge 5 &>x
+own	ALLOW	ALLOW	-	npm test &>log; gh pr merge 5
+own	ALLOW	ALLOW	-	gh pr merge 5 &>/tmp/log && echo merged
+session	ALLOW	ALLOW	-	echo gh &>f1 gh &>f2 gh &>f3 gh &>f4 gh &>f5 gh &>f6 gh &>f7 gh merge
 session	ALLOW	ALLOW	-	echo gh &>x
 session	DENY	DENY	-	echo \>& gh pr merge 5 -R acme/ext
 session	DENY	DENY	-	gh pr merge 5 2>&1&&gh pr merge 6 -R acme/ext
