@@ -5,8 +5,8 @@ args: "[PATH] [--focus <smells|coverage|flaky|all>]"
 argument-hint: path to test directory or specific test file
 allowed-tools: Bash(npx vitest *), Bash(npx jest *), Bash(pytest *), Bash(cargo test *), Read, Grep, Glob, TodoWrite
 created: 2026-04-10
-modified: 2026-05-09
-reviewed: 2026-04-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /code:test-quality
@@ -29,7 +29,7 @@ Analyze test suite for quality issues and reliability.
 
 ## Parameters
 
-- `$1`: Path to analyze (defaults to current directory)
+- `$0`: Path to analyze (defaults to current directory)
 - `--focus`: Analysis focus — `smells` (default), `coverage`, `flaky`, or `all`
 
 ## Execution
@@ -135,8 +135,8 @@ For each finding, provide specific fix guidance:
 
 | Context | Command |
 |---|---|
-| Find empty tests (JS) | `grep -rn "it\|test" --include="*.test.*" -l` then check for assertions |
-| Find sleeps in tests | `grep -rn "setTimeout\|sleep\|time.sleep" --include="*.test.*"` |
-| Coverage report (Vitest) | `npx vitest run --coverage --reporter=json` |
+| Test files with no assertion at all | Grep tool: list the test files, then the ones matching `expect\(|assert`; read the difference |
+| Find sleeps in tests | Grep tool: `setTimeout|sleep\(` with a glob for the project's test files (`*.{test,spec}.*`, `*test*.py`, `*_test.go`) |
+| Coverage report (Vitest) | `npx vitest run --coverage --coverage.reporter=json-summary` (totals per file in `coverage/coverage-summary.json`; `--reporter` sets the test reporter, not the coverage one) |
 | Coverage report (pytest) | `pytest --cov --cov-report=json` |
 | Quick smell scan | Grep for assertion-free test bodies |

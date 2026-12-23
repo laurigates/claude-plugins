@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression fixture for /code:error-swallowing scan-shell.sh.
+# Regression fixture for the code-hidden-failures scan-shell.sh.
 # Each line is annotated with its expected (severity, rule).
 
 set -euo pipefail
@@ -7,6 +7,7 @@ set -euo pipefail
 # --- Low: allowlisted frontmatter extraction idiom ----------------------------
 extract_status() {
   # Expected: Low | sh-or-true  (allowlisted: function name prefix "extract_")
+  # shellcheck disable=SC2337  # the idiom under test
   head -50 "$1" | grep -m1 "^status:" | sed 's/^[^:]*:[[:space:]]*//' || true
 }
 

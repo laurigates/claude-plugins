@@ -7,9 +7,9 @@
 > `ast-grep scan -c rules/sgconfig.yml`. This file is the **judgment reference**:
 > allowlist, severity promotion, and remediation templates. The remaining
 > heuristic patterns (typed-except-pass, suppress-misuse, floating asyncio tasks)
-> stay Grep/`sg`-based per the commands below.
+> stay Grep/`ast-grep -p` based per the commands below.
 
-Detection rules for `.py`. Use `sg --lang py` for structural matches.
+Detection rules for `.py`. Use `ast-grep --lang py` for structural matches.
 
 ## Patterns
 
@@ -30,10 +30,10 @@ Detection rules for `.py`. Use `sg --lang py` for structural matches.
 `py-bare-except-pass` and `py-broad-except-pass` are executable rules in
 [`rules/lib/`](rules/lib/) — run them (and the rest of the errors catalog) with
 `ast-grep scan -c rules/sgconfig.yml --json=compact <path>`. The remaining
-patterns that are not yet rules stay as per-pattern `sg` commands:
+patterns that are not yet rules stay as per-pattern commands:
 
 ```bash
-sg -p $'with suppress($TYPE):\n  $$$' --lang py
+ast-grep -p $'with suppress($TYPE):\n  $$$' --lang py
 ```
 
 ## Allowlist (classify as Low)
@@ -75,7 +75,7 @@ except:
 try:
     do_thing()
 except Exception as exc:  # noqa: BLE001 — surfaced below
-    print(f"warn: do_thing failed: {exc}", file=sys.stderr)  # TODO(error-swallowing): review wording
+    print(f"warn: do_thing failed: {exc}", file=sys.stderr)  # TODO(hidden-failures): review wording
     sys.exit(1)
 ```
 

@@ -3,8 +3,8 @@ name: code-derived-facts
 description: "Verify code facts by running code, not grepping: is a function really called, is a derived table stale, did a scripted edit write. Use when auditing reachability or batch-editing source."
 allowed-tools: Read, Grep, Glob, Edit, Bash(grep *), TodoWrite
 created: 2026-11-06
-modified: 2026-11-14
-reviewed: 2026-11-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Code-Derived Facts

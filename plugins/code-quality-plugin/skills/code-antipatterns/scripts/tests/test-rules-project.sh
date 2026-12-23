@@ -26,7 +26,7 @@ pass() { echo "PASS: $1"; }
 # trusting it — otherwise SKIP cleanly rather than running the wrong binary.
 astgrep=""
 for cand in ast-grep sg; do
-  if command -v "$cand" >/dev/null 2>&1 && "$cand" --version 2>/dev/null | grep -qiE '^ast[_-]?grep'; then
+  if command -v "$cand" >/dev/null 2>&1 && grep -qiE '^ast[_-]?grep' <<<"$("$cand" --version 2>/dev/null)"; then
     astgrep="$cand"
     break
   fi
@@ -90,6 +90,13 @@ else
     *) fail "scan did not flag no-var on the sample" ;;
   esac
 fi
+
+# Invariant: the <script> block of a .vue file is scanned (languageInjections).
+printf '<script setup lang="ts">\nprops.count = 1\n</script>\n' > "${smoke_dir}/Sample.vue"
+case "$("$astgrep" scan -c "$sgconfig" --json=compact "${smoke_dir}/Sample.vue" 2>/dev/null)" in
+  *vue-props-mutation*) pass "scan reads the script block of a .vue file" ;;
+  *) fail "scan found nothing in a .vue file" ;;
+esac
 
 echo "OK: code-antipatterns rule project ($rule_count rules) verified"
 exit 0

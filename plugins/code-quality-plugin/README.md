@@ -24,22 +24,18 @@ This plugin provides comprehensive code quality tools including automated code r
 | `code-license-position` | Check a vendor's licence FAQ, discussion threads, and commit authors before calling a `LICENSE` restriction a blocker |
 | `/code:test-quality` | Analyze test suite quality — detect test smells, empty assertions, flaky patterns |
 | `/code:complexity` | Analyze code complexity metrics — cyclomatic, cognitive, function length, coupling |
-| `/code-quality:code-context-leakage` | Audit a repo for names and defaults tied to one person's setup — home paths, personal channels, dated run tags, time-of-day recipe names, OS-only commands, stale self-references — classify each, then rename the approved ones behind a `--name … --strict` gate |
-| `/code-quality:bulk-sweep-classify` | Route a bulk sweep by target: code renames go through `ast-grep-search` structurally; prose/docs sweeps use the four-category classify-then-transform discipline with allowlist-aware verification; parallel sweeps resolve a central rename map before dispatch and brief auditors with the artifact's purpose |
-| `/code-quality:code-vibe-check` | Score how AI-generated a repo looks (provenance) and how well it is engineered (control) on two separate axes, with a fixed rubric in `rubric.json`, script-computed metrics, a fixed judgment checklist over script-chosen samples, and a calibration set of pinned public repos |
+| `/code-quality-plugin:code-context-leakage` | Audit a repo for names and defaults tied to one person's setup — home paths, personal channels, dated run tags, time-of-day recipe names, OS-only commands, stale self-references — classify each, then rename the approved ones behind a `--name … --strict` gate |
+| `/code-quality-plugin:bulk-sweep-classify` | Route a bulk sweep by target: code renames go through `ast-grep-search` structurally; prose/docs sweeps use the four-category classify-then-transform discipline with allowlist-aware verification; parallel sweeps resolve a central rename map before dispatch and brief auditors with the artifact's purpose |
+| `/code-quality-plugin:code-vibe-check` | Score how AI-generated a repo looks (provenance) and how well it is engineered (control) on two separate axes, with a fixed rubric in `rubric.json`, script-computed metrics, a fixed judgment checklist over script-chosen samples, and a calibration set of pinned public repos |
 | `ast-grep-search` | AST-based code search for structural pattern matching, and the LSP → `ast-grep` → `rg` ladder for finding references before a change |
 | `code-review-checklist` | Checklist for security, correctness, and performance review — secrets/injection, error handling, N+1 queries |
 | `debugging-methodology` | Systematic debugging for memory, performance, and system-level issues — leaks, strace/eBPF, profiling, races; diagnosing at the failure point (sentinel ids in errors, reading the resource for exhaustion symptoms); finding where threads block (off-CPU waits, kernel lock queues) |
 
 ## Agents
 
-| Agent | Description |
-|-------|-------------|
-| `code-review` | Code quality, architecture, and performance analysis |
-| `code-refactoring` | Functional refactoring - pure functions, immutability, and composition |
-| `code-analysis` | Structural code analysis and pattern detection |
-| `linter-fixer` | Automatic linting and code formatting |
-| `security-audit` | Security analysis and vulnerability assessment |
+This plugin ships no agents. `/code:review` and `/code:refactor` delegate to
+`agents-plugin:review` and `agents-plugin:refactor`, so install `agents-plugin`
+to use them.
 
 ## Usage Examples
 
@@ -169,6 +165,9 @@ Audits dependencies for:
 - Outdated packages
 - License compliance issues
 
+It says when an audit did not run (tool missing, no lockfile) instead of
+reporting zero findings.
+
 ### Test Quality Analysis
 
 ```bash
@@ -202,10 +201,8 @@ The plugin includes ast-grep patterns for common issues:
 ast-grep -p 'console.log($$$)'
 
 # Find empty catch blocks
-ast-grep -p 'catch ($ERR) { }'
-
-# Find TODO comments
-ast-grep -p '// TODO: $MSG'
+ast-grep -p 'try { $$$ } catch ($ERR) { }'
+ast-grep -p 'try { $$$ } catch { }'
 ```
 
 ## Configure Plugin Pairing
@@ -224,6 +221,7 @@ This plugin works reactively (analyze and fix). The **configure-plugin** works p
 ## Companion Plugins
 
 Works well with:
+- **agents-plugin** - Provides the agents `/code:review` and `/code:refactor` delegate to
 - **configure-plugin** - Proactive tool setup (see pairing table above)
 - **testing-plugin** - For test coverage analysis
 - **git-plugin** - For pre-commit quality checks

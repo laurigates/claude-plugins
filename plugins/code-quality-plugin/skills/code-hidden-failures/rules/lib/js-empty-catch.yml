@@ -3,4 +3,8 @@ language: tsx
 severity: warning
 message: Empty catch block silently swallows the error
 rule:
-  pattern: "try { $$$ } catch ($E) { }"
+  # A single pattern cannot cover both shapes: `catch ($E) { }` does not match
+  # the optional-binding form `catch { }`.
+  any:
+    - pattern: "try { $$$ } catch ($E) { }"
+    - pattern: "try { $$$ } catch { }"

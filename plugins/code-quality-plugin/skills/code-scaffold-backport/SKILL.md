@@ -3,8 +3,8 @@ name: code-scaffold-backport
 description: Back-port an instance fix into the generator that produced it — cookiecutter, scaffold, `new-*` recipe. Use when fixing, reviewing, or auditing a generated file.
 allowed-tools: Read, Grep, Glob, Edit, Bash(diff *), TodoWrite
 created: 2026-08-19
-modified: 2026-11-14
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Back-Port Instance Fixes Into Their Scaffold/Generator
@@ -15,7 +15,7 @@ reviewed: 2026-08-19
 |-----------|-------|
 | Fixing, reviewing, or auditing a file a generator emitted — cookiecutter/copier template, justfile `new-*` recipe, a `*-scaffold` skill, a "copy the example app" doc | **This skill** — patch the generator in the same sweep |
 | Repeated code inside one codebase, with no generator behind it | `code-quality-plugin:dry-consolidation` |
-| Auditing a whole fleet of generated instances against their template | The inverse direction — `.claude/rules/generated-fleet-drift.md`; an instance may legitimately be *ahead* of the template, so never auto-apply template → instance |
+| Auditing a whole fleet of generated instances against their template | The inverse direction, not covered here: an instance may legitimately be *ahead* of the template, so never auto-apply template → instance |
 
 When fixing something that was *generated* — a site scaffolded by a
 justfile recipe, a repo from a cookiecutter template, a config from a
@@ -26,14 +26,14 @@ way, and the gap is invisible until the next person scaffolds.
 
 ## The failure mode
 
-Canonical case (FVH `sites` monorepo, 2026-06): two PRs fixed the
+Canonical case (a monorepo of static sites): two PRs fixed the
 deployed `example-static` site — `service.targetPort: 8080` for the
 non-root nginx image, numeric `runAsUser` for Kyverno — but the
 `just new-site` template that had produced those broken values was
 never touched. Every subsequently scaffolded site would have shipped
 with chart-default port-80 probes against an 8080 listener: pod never
 Ready, stuck `Progressing`, no error anywhere. Found and back-ported
-only weeks later during a readiness audit (sites#11).
+only weeks later during a readiness audit.
 
 The shape is always the same:
 
@@ -70,7 +70,7 @@ the fixed real instance — the relevant blocks should match:
 
 ```
 just new-site zz-smoke-test
-diff <(yq ... sites/zz-smoke-test/deploy/values.yaml) <(yq ... sites/example-static/deploy/values.yaml)
+diff sites/zz-smoke-test/deploy/values.yaml sites/example-static/deploy/values.yaml
 ```
 
 Clean up the throwaway (including any registry/config files the recipe

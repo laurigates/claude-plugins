@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-07-06
-reviewed: 2026-07-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Analyze a codebase for anti-patterns using ast-grep. Use when finding magic numbers, console.logs, var usage, excessive any, eval/innerHTML security issues, or deep nesting.
-allowed-tools: Read, Bash(ast-grep *), Bash(sg *), Bash(rg *), Glob, Grep, TodoWrite, Task, SlashCommand
+allowed-tools: Read, Bash(ast-grep *), Bash(sg *), Bash(rg *), Glob, Grep, TodoWrite, Agent, Skill
 args: "[PATH] [--focus <category>] [--severity <level>]"
 argument-hint: "[PATH] [--focus <category>] [--severity <level>]"
 name: code-antipatterns
@@ -20,7 +20,7 @@ name: code-antipatterns
 
 ## Context
 
-- Analysis path: `$1` (defaults to current directory if not specified)
+- Analysis path: `$0` (defaults to current directory if not specified)
 - JS/TS files: !`find . -type f \( -name "*.js" -o -name "*.ts" -o -name "*.jsx" -o -name "*.tsx" \)`
 - Vue files: !`find . -name "*.vue"`
 - Python files: !`find . -name "*.py"`
@@ -46,15 +46,14 @@ ast-grep scan -c ${CLAUDE_SKILL_DIR}/rules/sgconfig.yml --json=compact <path>
 Each JSON finding carries `ruleId`, `file`, `range` (line/column), `message`, and
 the matched `text`. Parse this — it is the raw finding set for every category
 below. The rules cover: empty catch, `console.log`, `var`, `eval`/`new Function`,
-`innerHTML`/`outerHTML`, `as any` / `: any` annotations, magic-number timers, Vue
+`innerHTML`/`outerHTML`, `as any`, `any` inside type annotations, magic-number timers, Vue
 props mutation, Python mutable defaults, bare `except`, `global`, and
-`type() ==`.
+`type() ==`. The `<script>` block of `.vue` files is scanned too.
 
-**Graceful degradation** — if `ast-grep` (packaged as `ast-grep` or `sg`) is not
-installed, fall back to the per-pattern flow: read [REFERENCE.md](REFERENCE.md),
-which links each rule to its source `.yml`, and run the individual
-`ast-grep -p '<pattern>' --lang <lang>` commands by hand. The rule project is the
-fast path; the reference is the fallback.
+If `ast-grep` is not installed, run the same scan through
+`npx --yes --package @ast-grep/cli ast-grep scan …`. If that is not possible
+either, search for the patterns in [REFERENCE.md](REFERENCE.md) with `rg` and say
+in the report that the scan was textual.
 
 ### Step 2: Judgment (the agent's actual work)
 
@@ -70,7 +69,7 @@ spawning agents to re-run patterns:
 - **Recommendations & fix planning** — group systemic issues, note which findings
   ast-grep can auto-`fix`, and recommend process changes (lint rules, pre-commit).
 
-Reserve any parallel `Task` fan-out for **genuinely independent reasoning** (e.g.
+Reserve any parallel `Agent` fan-out for **genuinely independent reasoning** (e.g.
 a deep security review or a framework-specific architecture pass) — never for
 running the patterns, which Step 1 already did once, deterministically.
 
@@ -110,13 +109,13 @@ Based on the detected languages, analyze for these categories:
 ### Delegated Category: Error Swallowing
 
 Do NOT re-implement empty-catch / bare-except / floating-promise detection
-here. Invoke `/code:hidden-failures --track errors` via the SlashCommand tool with the
-same `PATH` and severity filter, then fold its findings into the
+here. Invoke the `code-quality-plugin:code-hidden-failures` skill with the Skill
+tool, args `<PATH> --track errors`, using the same `PATH` and severity filter, then fold its findings into the
 consolidated report under a dedicated **Error Swallowing** section.
 
 Rationale: a single source of truth prevents drift between severity
 models, app-context surfacing recommendations, and privacy redaction
-policies. See `plugins/code-quality-plugin/skills/code-hidden-failures/SKILL.md`.
+policies.
 
 ### What the rule project does *not* cover (agent judgment)
 
@@ -126,7 +125,7 @@ Two catalog concerns are not structural single-node matches and stay as
 - **Deep nesting / long functions / cyclomatic complexity** — a metric over a
   function body, not a pattern. Use `/code:complexity` or read the flagged files.
 - **Floating promises** — the repo's own toolchain is authoritative; defer to
-  `tsc` + the `no-floating-promises` ESLint rule, or `/code:hidden-failures
+  the type-aware `@typescript-eslint/no-floating-promises` rule, or `/code:hidden-failures
   --track errors`, rather than a broad structural rule that would flag every call.
 
 ### Output Format
@@ -188,8 +187,8 @@ After consolidating findings:
 - **Reference**: [REFERENCE.md](REFERENCE.md) - narrative catalog linking each pattern to its rule file
 - **Skill**: `ast-grep-search` - ast-grep usage reference
 - **Command**: `/code:review` - Comprehensive code review
-- **Agent**: `security-audit` - Deep security analysis
-- **Agent**: `code-refactoring` - Automated refactoring
+- **Agent**: `agents-plugin:security-audit` - Deep security analysis
+- **Agent**: `agents-plugin:refactor` - Automated refactoring
 
 ## Related Configure Skills
 

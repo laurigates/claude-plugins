@@ -1,7 +1,7 @@
 ---
 created: 2026-12-01
-modified: 2026-12-01
-reviewed: 2026-12-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/vibe_metrics.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/vibe_score.py *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/calibrate.sh *), Bash(git show *), Bash(git log *), Read, Grep, Glob
 args: "[PATH] [--lang <rust,python,ts>]"
 argument-hint: "[PATH] [--lang LANG]"

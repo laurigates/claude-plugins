@@ -3,8 +3,8 @@ name: bulk-sweep-classify
 description: "Classify every regex match before a bulk find-replace/syntax-modernization sweep — four match categories, scoped transform, allowlist-aware verification. Use when bulk-renaming commands/tools/paths or migrating syntax across many files."
 allowed-tools: Bash(git grep *), Bash(sort *), Bash(ast-grep *), Read, Grep, Edit
 created: 2026-07-05
-modified: 2026-11-14
-reviewed: 2026-07-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Bulk Sweep — Classify Every Match First
@@ -82,11 +82,12 @@ Run this classify-then-transform sweep:
 ### Step 1: Enumerate every match, deduped, before touching anything
 
 ```
-git grep -nhoE '/[a-z][a-z0-9-]*:[a-z][a-z0-9-]*' -- <scope> | sort -u
+git grep -hoE '/[a-z][a-z0-9-]*:[a-z][a-z0-9-]*' -- <scope> | sort -u
 ```
 
 Adjust the pattern to your migration. The point is a complete, deduped inventory
-in hand *before* any edit.
+in hand *before* any edit. Leave `-n` out here: a line number on each hit makes
+every line unique, so `sort -u` removes nothing.
 
 #### Derive the term set from what the mechanism *claims*, not just what it is *named*
 
@@ -109,8 +110,7 @@ families:
 left behind is dead code, but
 a claim left behind is documentation that is now false.
 
-The incident behind this step (`podio-mcp` PRs #160 / #163, issue #2479 — a claim that
-survived an identifier-only sweep) is in [references/evidence.md](references/evidence.md);
+The incident behind this step (a claim that survived an identifier-only sweep) is in [references/evidence.md](references/evidence.md);
 open it when you need a concrete example of a surviving claim.
 
 ### Step 2: Tighten the pattern to drop false positives at the source
@@ -139,7 +139,7 @@ body left intact.
 
 ### Step 5: Verify against the preserved set, not literal zero
 
-Re-run the enumeration from Step 1. The correct success test is **NOT** "zero
+Re-run the pattern from Step 1 with `git grep -nE`, so each hit has its file and line. The correct success test is **NOT** "zero
 matches remain":
 
 > **Zero matches remain *outside the intentionally-preserved set*.**
@@ -166,7 +166,7 @@ The adjacent trap sits one level up, in the scope the verification runs over:
 **every exclusion in a verification scope is a claim about the world, and needs
 the same treatment as a negative result.** "Generated, so it doesn't count"
 assumes the generator runs — check that it does. Cheap test: for each excluded
-path, state why in one line, then verify that line. The #2479 case where an
+path, state why in one line, then verify that line. The case where an
 excluded `docs/api/` turned out to be the only rendered copy is in
 [references/evidence.md](references/evidence.md).
 

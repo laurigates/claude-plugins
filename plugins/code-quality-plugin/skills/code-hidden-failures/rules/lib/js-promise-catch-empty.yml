@@ -6,4 +6,8 @@ rule:
   any:
     - pattern: $EXPR.catch(() => {})
     - pattern: $EXPR.catch(($E) => {})
+    - pattern: $EXPR.catch(async () => {})
+    - pattern: $EXPR.catch(function () {})
+    - pattern: $EXPR.catch(function ($E) {})
     - pattern: $EXPR.catch(() => null)
+    - pattern: $EXPR.catch(() => undefined)

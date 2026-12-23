@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-05-09
-reviewed: 2026-03-09
-allowed-tools: Task, TodoWrite
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Agent, TodoWrite
 args: <file-path|directory>
 argument-hint: <file-path|directory>
 description: Refactor toward pure functions, immutability, composition. Use when extracting pure functions, removing side effects, replacing loops with map/filter/reduce, or separating I/O.
@@ -21,11 +21,11 @@ name: code-refactor
 
 ## Context
 
-- Target path: !`echo "$1"`
+- Target path: `$0`
 
 ## Parameters
 
-- `$1`: Required file path or directory to refactor
+- `$0`: Required file path or directory to refactor
 
 ## Your task
 
