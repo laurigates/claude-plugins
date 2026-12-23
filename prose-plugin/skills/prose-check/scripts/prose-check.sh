@@ -283,6 +283,11 @@ echo "=== END VALE ==="
 # spell-check and word-splitting flag every identifier and coined term, heading
 # title-case is not a house convention, and ExplainLikeImFive fires on the
 # literal string "ELI5" -- which the rubric mandates.
+#
+# filter-harper-hits.sh then drops SentenceCapitalization on list items that
+# open with a bold or code label (`- **pre-commit:** ...`), for every --kind
+# (#3990). It runs before unmap, so in email mode it reads the stripped copy,
+# whose line numbers match the draft's.
 echo "=== HARPER ==="
 if [ -z "$HARPER_BIN" ]; then
     echo "HARPER_AVAILABLE=false"
@@ -301,7 +306,8 @@ else
         --ignore SplitWords \
         --ignore UseTitleCase \
         --ignore ExplainLikeImFive \
-        "${SCAN_FILES[@]}" 2>/dev/null | grep -v '^Note: ' )
+        "${SCAN_FILES[@]}" 2>/dev/null | grep -v '^Note: ' \
+        | bash "$SCRIPT_DIR/filter-harper-hits.sh" "${SCAN_FILES[@]}" )
     harper_out=$(unmap "$harper_out")
     harper_count=$(printf '%s' "$harper_out" | grep -c . )
     echo "STATUS=$([ "$harper_count" -gt 0 ] && echo WARN || echo OK)"
