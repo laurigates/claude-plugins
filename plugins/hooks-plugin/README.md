@@ -592,51 +592,6 @@ A development hook that logs all hook events to `~/.claude/hook-events.log`.
 
 Custom log path: `CLAUDE_HOOKS_EVENT_LOG=/path/to/log`
 
-### permission-auto-approve.sh
-
-A PermissionRequest hook that auto-denies dangerous operations and, only when you opt in with `CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1`, auto-approves safe ones. It answers through `hookSpecificOutput.decision`, the only form Claude Code reads on this event. In auto mode Claude Code can ignore the approval and leave the call to its classifier; a denial holds in every mode.
-
-| Decision | Patterns |
-|----------|----------|
-| Auto-deny (checked first) | Recursive `rm` when its target literally spells the filesystem root or home directory (`rm -rf /`, `rm -r -f /`, `rm -rf -- /`, `rm -Rf "$HOME"`); alias spellings (`~+`, `$PWD/..`) fall to the normal prompt; force push to main/master (`--force`, `-f`, `--force-with-lease`, a `+main` refspec) — anywhere in the command |
-| Auto-approve (opt-in) | Read-only git, test runners, linters, gh CLI reads — only when **every** command in the line is one of them **and** its arguments pass that rule's argv check |
-| Pass through | Everything else (user decides) |
-
-Approval is decided on an `ast-grep --lang bash` parse, not the raw string
-([#2733](https://github.com/laurigates/claude-plugins/issues/2733)): `git status && touch x`,
-`npm test; chmod -R 777 .` and a multi-line command with an unreviewed second line all pass
-through. Only plain commands joined by `&&`, `||`, `;`, `|`, `&` or newlines can be approved —
-a substitution, process substitution, `$VAR`, subshell, group, loop, conditional, function,
-redirection, heredoc, assignment prefix or comment means no decision. Without ast-grep (or if
-the parse errors or takes over 5 s) the hook never approves; the deny rules still fire.
-
-Each approved command's words are de-quoted the way bash would and checked against its rule
-([#2885](https://github.com/laurigates/claude-plugins/issues/2885),
-[#2886](https://github.com/laurigates/claude-plugins/issues/2886)). The program and subcommand
-must match exactly, so `pytest=1 touch x`, `pytestx`, `npx jest-evil`, `make test-and-deploy` and
-`git statusfoo` get no decision. A command containing `{ } * ? [ ]` gets no decision, since bash
-would expand it into words the hook never saw.
-
-Where a rule takes an allowlist of flags, a flag outside it gets no decision however it is
-spelled (`git remote show --eh origin`), and a value flag's value (`-p v` or `-p=v`) passes the
-same path gates as a positional argument: no absolute, `~`, `..` or `@file` value
-(`tsc --noEmit -p /tmp/x`, `mypy -p /tmp/x`, `pytest --durations /tmp/x`). That includes
-pattern flags such as `-t` and `-k`, whose value is a test name rather than a path; one spelled
-like an absolute path goes to the prompt.
-
-| Rule | Approved | No decision (examples) |
-|------|----------|------------------------|
-| git `status` `log` `diff` `show` `blame` `shortlog` `describe` `ls-files` `rev-parse` `rev-list` | Any arguments but the refused ones | `--output`, `--ext-diff`, `--textconv` |
-| git `branch` | Listing: no arguments, `-a`, `-r`, `-v`, `--list`, `--show-current`, `--contains`, `--merged`, `--format`, … | `-d` `-D` `-m` `-f` `-c` `-u`, `--set-upstream-to`, a bare name (creates a branch) |
-| git `remote` | No arguments, `-v`, `show <name>`, `get-url <name>` | `add`, `set-url`, `remove`, `rename`, `prune`, … |
-| Test runners (`npm test`, `npx vitest`/`jest`, `bun test`, `pytest`, `cargo test`, `go test`, `make test`) | An allowlist of common flags (`-x`, `-k`, `-v`, `--workspace`, `-run`, `-race`, `--nocapture`, …) and paths inside the tree | `-u`/`--updateSnapshot`, `pytest -p`/`-c`/`--basetemp`/`@file`, `go test -exec`/`-o`/`-toolexec`, `cargo test --config`/`-Z`/`--manifest-path`, `npm test --script-shell`, `make test <target>`/`VAR=…`/`-f`, an absolute, `~` or `..` path |
-| Linters (`npx eslint`/`prettier`/`biome`, `bun run lint`/`check`, `ruff check`, `mypy`, `tsc --noEmit`) | Check-mode flags only | `--fix`, `--write`/`-w`, `--apply`, `--unsafe`, `--install-types`, `--config`/`--config-file`, `--outDir`, `bun run format`, `bun run lint:fix` |
-| gh `pr view/checks/list/diff`, `issue view/list`, `run view/list` | Any arguments | Any other verb (`gh pr listx`) |
-
-**Toggles:** `CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1` turns approving on (only the literal `1`; off by default, because an approved call runs with no prompt). `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1` turns the whole hook off, denials included.
-
-**Tests:** `bash plugins/hooks-plugin/hooks/test-permission-auto-approve.sh` (needs ast-grep for the parser sections; SKIPs them otherwise).
-
 ### task-completeness.sh
 
 A Stop hook that checks for obvious signs of incomplete work using deterministic heuristics. Replaces the former `type: "prompt"` task-completeness hook to avoid leaking the full LLM prompt in error output (see [#1009](https://github.com/laurigates/claude-plugins/issues/1009)).
@@ -887,8 +842,6 @@ Every hook can be individually enabled or disabled via environment variables. Se
 | worktree-location-guard.sh | `CLAUDE_HOOKS_DISABLE_WORKTREE_LOCATION_GUARD=1` | Enabled |
 | bare-declaration-guard.sh | `CLAUDE_HOOKS_DISABLE_BARE_DECLARATION_GUARD=1` | Enabled |
 | external-pr-merge-guard.sh | `CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE=1` | Enabled |
-| permission-auto-approve.sh (deny) | `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1` | Enabled |
-| permission-auto-approve.sh (approve) | `CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1` | **Disabled** (opt-in) |
 | task-completeness.sh | `CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1` | Enabled |
 | test-verification.sh | `CLAUDE_HOOKS_DISABLE_TEST_VERIFICATION=1` | Enabled |
 | git-stash-reminder.sh | `CLAUDE_HOOKS_DISABLE_GIT_STASH_REMINDER=1` | Enabled |
