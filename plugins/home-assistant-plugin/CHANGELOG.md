@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.4](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.3...home-assistant-plugin-v1.4.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **home-assistant-plugin:** correct the plugin content against current docs ([217c142](https://github.com/laurigates/claude-plugins/commit/217c1428ebfe5217d476c1d5bb612e0fe2be548d))
+
 ## [1.4.3](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.2...home-assistant-plugin-v1.4.3) (2026-12-22)
 
 

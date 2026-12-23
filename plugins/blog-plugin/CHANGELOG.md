@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5](https://github.com/laurigates/claude-plugins/compare/blog-plugin-v1.3.4...blog-plugin-v1.3.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **blog-plugin:** correct the plugin content against current docs ([145a3b2](https://github.com/laurigates/claude-plugins/commit/145a3b292c85b56b10743c6f071960b74e4b10ff))
+
 ## [1.3.4](https://github.com/laurigates/claude-plugins/compare/blog-plugin-v1.3.3...blog-plugin-v1.3.4) (2026-06-13)
 
 

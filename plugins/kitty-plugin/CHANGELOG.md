@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/laurigates/claude-plugins/compare/kitty-plugin-v2.0.2...kitty-plugin-v2.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **kitty-plugin:** correct the plugin content against current docs ([f3bec28](https://github.com/laurigates/claude-plugins/commit/f3bec28171be71c487302a1f5ef42f2705f00dbb))
+
 ## [2.0.2](https://github.com/laurigates/claude-plugins/compare/kitty-plugin-v2.0.1...kitty-plugin-v2.0.2) (2026-12-05)
 
 

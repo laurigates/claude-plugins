@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.2.0...kernel-plugin-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **kernel-plugin:** correct the plugin content against current docs ([f6c92aa](https://github.com/laurigates/claude-plugins/commit/f6c92aa55e63c5124d0e635ccfce37a31bf7ea00))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.1.2...kernel-plugin-v1.2.0) (2026-12-08)
 
 

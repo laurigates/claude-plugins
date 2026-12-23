@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.8.1...terraform-plugin-v1.8.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **terraform-plugin:** correct the plugin content against current docs ([86c02eb](https://github.com/laurigates/claude-plugins/commit/86c02eb5d7dd6989c823831f31a49509a2503214))
+
 ## [1.8.1](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.8.0...terraform-plugin-v1.8.1) (2026-12-05)
 
 

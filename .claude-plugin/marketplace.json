@@ -10,7 +10,7 @@
       "name": "accessibility-plugin",
       "source": "./plugins/accessibility-plugin",
       "description": "Accessibility and UX implementation - WCAG, ARIA, design tokens",
-      "version": "2.3.8",
+      "version": "2.3.9",
       "author": {
         "name": "Lauri Gates"
       },
@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.65.1",
+      "version": "2.65.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -49,7 +49,7 @@
       "name": "agents-plugin",
       "source": "./plugins/agents-plugin",
       "description": "Task-focused agents with teammate and subagent role guidance for test, review, debug, docs, CI, security, refactoring, research, and performance",
-      "version": "1.16.3",
+      "version": "1.16.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -71,7 +71,7 @@
       "name": "android-play-plugin",
       "source": "./plugins/android-play-plugin",
       "description": "Android app lifecycle on Google Play as code - playctl keeps the store listing, graphics and contact details in git, uploads release-please releases with CHANGELOG notes, promotes tracks, reports drift and policy deadlines",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -91,7 +91,7 @@
       "name": "api-plugin",
       "source": "./plugins/api-plugin",
       "description": "API integration and testing - REST endpoints, client generation",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -109,7 +109,7 @@
       "name": "audio-plugin",
       "source": "./plugins/audio-plugin",
       "description": "Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -133,7 +133,7 @@
       "name": "bevy-plugin",
       "source": "./plugins/bevy-plugin",
       "description": "Bevy game engine development - ECS, rendering, game architecture",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -152,7 +152,7 @@
       "name": "bios-plugin",
       "source": "./plugins/bios-plugin",
       "description": "BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -181,7 +181,7 @@
       "name": "blog-plugin",
       "source": "./plugins/blog-plugin",
       "description": "Blog post creation - project logs, technical write-ups, personal documentation",
-      "version": "1.3.4",
+      "version": "1.3.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.10",
+      "version": "3.52.11",
       "author": {
         "name": "Lauri Gates"
       },
@@ -225,7 +225,7 @@
       "name": "cloud-plugin",
       "source": "./plugins/cloud-plugin",
       "description": "Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-)",
-      "version": "1.1.1",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -246,7 +246,7 @@
       "name": "code-quality-plugin",
       "source": "./plugins/code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.31.3",
+      "version": "1.31.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -268,7 +268,7 @@
       "name": "codebase-attributes-plugin",
       "source": "./plugins/codebase-attributes-plugin",
       "description": "Structured codebase health attributes with severity-based agent routing and dashboard",
-      "version": "1.3.4",
+      "version": "1.3.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -288,7 +288,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.15",
+      "version": "1.15.16",
       "author": {
         "name": "Lauri Gates"
       },
@@ -310,7 +310,7 @@
       "name": "communication-plugin",
       "source": "./plugins/communication-plugin",
       "description": "External communication formatting - Google Chat, ticket drafting",
-      "version": "1.2.7",
+      "version": "1.2.8",
       "author": {
         "name": "Lauri Gates"
       },
@@ -328,7 +328,7 @@
       "name": "component-patterns-plugin",
       "source": "./plugins/component-patterns-plugin",
       "description": "Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.53.1",
+      "version": "1.53.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -366,7 +366,7 @@
       "name": "container-plugin",
       "source": "./plugins/container-plugin",
       "description": "Container development and deployment - Docker, registry, Skaffold",
-      "version": "2.12.1",
+      "version": "2.12.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -384,7 +384,7 @@
       "name": "css-plugin",
       "source": "./plugins/css-plugin",
       "description": "CSS tooling - Lightning CSS transpilation/minification, UnoCSS atomic utility generation",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -405,7 +405,7 @@
       "name": "documentation-plugin",
       "source": "./plugins/documentation-plugin",
       "description": "Documentation generation - API docs, README, LaTeX PDF conversion",
-      "version": "1.16.6",
+      "version": "1.16.7",
       "author": {
         "name": "Lauri Gates"
       },
@@ -423,7 +423,7 @@
       "name": "embedded-plugin",
       "source": "./plugins/embedded-plugin",
       "description": "Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -447,7 +447,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.22.3",
+      "version": "1.22.4",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -467,7 +467,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.20.2",
+      "version": "1.20.3",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -487,7 +487,7 @@
       "name": "finops-plugin",
       "source": "./plugins/finops-plugin",
       "description": "GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -508,7 +508,7 @@
       "name": "foundryvtt-plugin",
       "source": "./plugins/foundryvtt-plugin",
       "description": "FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR",
-      "version": "1.6.4",
+      "version": "1.6.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.3.1",
+      "version": "3.3.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -564,7 +564,7 @@
       "name": "github-actions-plugin",
       "source": "./plugins/github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +585,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.14",
+      "version": "1.24.15",
       "author": {
         "name": "Lauri Gates"
       },
@@ -609,7 +609,7 @@
       "name": "home-assistant-plugin",
       "source": "./plugins/home-assistant-plugin",
       "description": "Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -633,7 +633,7 @@
       "name": "homebrew-plugin",
       "source": "./plugins/homebrew-plugin",
       "description": "Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.23.11",
+      "version": "2.23.12",
       "author": {
         "name": "Lauri Gates"
       },
@@ -678,7 +678,7 @@
       "name": "kernel-plugin",
       "source": "./plugins/kernel-plugin",
       "description": "Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -700,7 +700,7 @@
       "name": "kitty-plugin",
       "source": "./plugins/kitty-plugin",
       "description": "kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -723,7 +723,7 @@
       "name": "kubernetes-plugin",
       "source": "./plugins/kubernetes-plugin",
       "description": "Kubernetes and Helm operations - deployments, charts, releases",
-      "version": "1.10.5",
+      "version": "1.10.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -741,7 +741,7 @@
       "name": "langchain-plugin",
       "source": "./plugins/langchain-plugin",
       "description": "LangChain JS/TS development - agents, chains, LangGraph workflows, and Deep Agents patterns",
-      "version": "1.5.12",
+      "version": "1.5.13",
       "author": {
         "name": "Lauri Gates"
       },
@@ -764,7 +764,7 @@
       "name": "linux-plugin",
       "source": "./plugins/linux-plugin",
       "description": "Linux workstation operations - disk-usage forensics and space recovery across root and data drives, with a usual-suspects scanner for caches, build dirs, runner workspaces and model stores, and laptop battery drain measurement while off, suspended or idle",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -793,7 +793,7 @@
       "name": "macos-plugin",
       "source": "./plugins/macos-plugin",
       "description": "macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -816,7 +816,7 @@
       "name": "migration-patterns-plugin",
       "source": "./plugins/migration-patterns-plugin",
       "description": "Safe database and system migration patterns - dual write, shadow mode, strangler fig",
-      "version": "1.7.3",
+      "version": "1.7.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -837,7 +837,7 @@
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
       "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -858,7 +858,7 @@
       "name": "obsidian-plugin",
       "source": "./plugins/obsidian-plugin",
       "description": "Obsidian CLI operations - vault files, search, properties, tasks, plugins/themes, publish/sync, bases, command palette, file history, dev tools, workspaces, multi-vault, templates, and bookmarks",
-      "version": "1.3.8",
+      "version": "1.3.9",
       "author": {
         "name": "Lauri Gates"
       },
@@ -887,7 +887,7 @@
       "name": "project-plugin",
       "source": "./plugins/project-plugin",
       "description": "Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows",
-      "version": "1.21.19",
+      "version": "1.21.20",
       "author": {
         "name": "Lauri Gates"
       },
@@ -908,7 +908,7 @@
       "name": "prompt-engineering-plugin",
       "source": "./plugins/prompt-engineering-plugin",
       "description": "Prompt engineering techniques for accurate, grounded Claude responses — anti-hallucination workflow with citation-backed analysis",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -927,7 +927,7 @@
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
       "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -958,7 +958,7 @@
       "name": "python-plugin",
       "source": "./plugins/python-plugin",
       "description": "Python development ecosystem - uv, ruff, pytest, packaging",
-      "version": "1.5.14",
+      "version": "1.5.15",
       "author": {
         "name": "Lauri Gates"
       },
@@ -977,7 +977,7 @@
       "name": "reverse-engineering-plugin",
       "source": "./plugins/reverse-engineering-plugin",
       "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1001,7 +1001,7 @@
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.10.1",
+      "version": "1.10.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.21.5",
+      "version": "1.21.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1041,7 +1041,7 @@
       "name": "software-design-plugin",
       "source": "./plugins/software-design-plugin",
       "description": "Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1063,7 +1063,7 @@
       "name": "taskwarrior-plugin",
       "source": "./plugins/taskwarrior-plugin",
       "description": "Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs",
-      "version": "1.17.1",
+      "version": "1.17.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1084,7 +1084,7 @@
       "name": "terraform-plugin",
       "source": "./plugins/terraform-plugin",
       "description": "Terraform and Terraform Cloud - infrastructure as code",
-      "version": "1.8.1",
+      "version": "1.8.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1102,7 +1102,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.30.1",
+      "version": "3.30.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1124,7 +1124,7 @@
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.18.2",
+      "version": "2.18.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1144,7 +1144,7 @@
       "name": "typescript-plugin",
       "source": "./plugins/typescript-plugin",
       "description": "TypeScript development - strict types, Biome, Bun",
-      "version": "1.10.5",
+      "version": "1.10.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1161,7 +1161,7 @@
       "name": "video-plugin",
       "source": "./plugins/video-plugin",
       "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -1186,7 +1186,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.20.4",
+      "version": "1.20.5",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1208,7 +1208,7 @@
       "name": "youtube-plugin",
       "source": "./plugins/youtube-plugin",
       "description": "YouTube publishing - Data API v3 upload, metadata edits and thumbnails, plus YouTube Studio browser scripting for org-only sharing",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "author": {
         "name": "Lauri Gates"
       },

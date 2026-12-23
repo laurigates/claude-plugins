@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.5.1...finops-plugin-v1.5.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **finops-plugin:** correct the plugin content against current docs ([824b201](https://github.com/laurigates/claude-plugins/commit/824b201953362bfabf88bf4314716fe27dc8a206))
+
 ## [1.5.1](https://github.com/laurigates/claude-plugins/compare/finops-plugin-v1.5.0...finops-plugin-v1.5.1) (2026-12-22)
 
 

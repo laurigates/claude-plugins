@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.2...tools-plugin-v2.18.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tools-plugin:** correct the plugin content against current docs ([b35b92c](https://github.com/laurigates/claude-plugins/commit/b35b92c3bea548abebd42ba28db6d40b2af1c8ed))
+
 ## [2.18.2](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.18.1...tools-plugin-v2.18.2) (2026-12-22)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/laurigates/claude-plugins/compare/bios-plugin-v1.2.0...bios-plugin-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bios-plugin:** correct the plugin content against current docs ([523c115](https://github.com/laurigates/claude-plugins/commit/523c1152ec9010561bbeb5962a8512cbf15717f6))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/bios-plugin-v1.1.0...bios-plugin-v1.2.0) (2026-11-17)
 
 

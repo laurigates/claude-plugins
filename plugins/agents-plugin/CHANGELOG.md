@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.4](https://github.com/laurigates/claude-plugins/compare/agents-plugin-v1.16.3...agents-plugin-v1.16.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **agents-plugin:** correct the plugin content against current docs ([a117993](https://github.com/laurigates/claude-plugins/commit/a117993875f09af31c53bdda9fd340ec1b54ad04))
+
 ## [1.16.3](https://github.com/laurigates/claude-plugins/compare/agents-plugin-v1.16.2...agents-plugin-v1.16.3) (2026-10-29)
 
 

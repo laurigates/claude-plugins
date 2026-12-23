@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.4](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.3...migration-patterns-plugin-v1.7.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **migration-patterns-plugin:** correct the plugin content against current docs ([7527ec3](https://github.com/laurigates/claude-plugins/commit/7527ec3a89f725316a988ddcbe2cd001de361842))
+
 ## [1.7.3](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.2...migration-patterns-plugin-v1.7.3) (2026-12-22)
 
 

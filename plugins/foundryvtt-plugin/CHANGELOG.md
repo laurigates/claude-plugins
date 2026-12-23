@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.5](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.4...foundryvtt-plugin-v1.6.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **foundryvtt-plugin:** correct the plugin content against current docs ([9189a9a](https://github.com/laurigates/claude-plugins/commit/9189a9a4819c74f4bc1524fed3d71679c8d33595))
+
 ## [1.6.4](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.3...foundryvtt-plugin-v1.6.4) (2026-11-16)
 
 

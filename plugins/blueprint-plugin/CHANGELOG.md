@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.52.11](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.10...blueprint-plugin-v3.52.11) (2026-12-23)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** correct the plugin content against current docs ([e1c0d58](https://github.com/laurigates/claude-plugins/commit/e1c0d58c96b9a7b5dfff73f9d7cc74a50f8c6ee5))
+
 ## [3.52.10](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.9...blueprint-plugin-v3.52.10) (2026-12-23)
 
 

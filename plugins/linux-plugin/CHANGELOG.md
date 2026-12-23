@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.3.0...linux-plugin-v1.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **linux-plugin:** correct the plugin content against current docs ([ceb726e](https://github.com/laurigates/claude-plugins/commit/ceb726e1f291782e53f1d9971969c3db94b9785f))
+
 ## [1.3.0](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.2.0...linux-plugin-v1.3.0) (2026-12-22)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.2](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.17.1...taskwarrior-plugin-v1.17.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **taskwarrior-plugin:** correct the plugin content against current docs ([350dfa7](https://github.com/laurigates/claude-plugins/commit/350dfa7337b0dd04243b8bd802cdbd48b914bd25))
+
 ## [1.17.1](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.17.0...taskwarrior-plugin-v1.17.1) (2026-12-05)
 
 

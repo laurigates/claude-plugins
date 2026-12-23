@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.1...github-actions-plugin-v2.0.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **github-actions-plugin:** correct the plugin content against current docs ([1b7ed16](https://github.com/laurigates/claude-plugins/commit/1b7ed161edd0d3fb6f4af06031c93028cccdac21))
+
 ## [2.0.1](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.0...github-actions-plugin-v2.0.1) (2026-12-20)
 
 

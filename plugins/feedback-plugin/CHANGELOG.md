@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.3](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.2...feedback-plugin-v1.20.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** correct the plugin content against current docs ([978e560](https://github.com/laurigates/claude-plugins/commit/978e560a9cbdf1ba6278818c1385a5b642ec2466))
+
 ## [1.20.2](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.1...feedback-plugin-v1.20.2) (2026-12-22)
 
 

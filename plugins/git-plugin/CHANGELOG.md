@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.1...git-plugin-v3.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **git-plugin:** correct the plugin content against current docs ([c9cac79](https://github.com/laurigates/claude-plugins/commit/c9cac79cae1741ac398844e24f2e13fa32dbc28e))
+
 ## [3.3.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.3.0...git-plugin-v3.3.1) (2026-12-22)
 
 

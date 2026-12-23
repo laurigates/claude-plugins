@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.0...networking-plugin-v1.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **networking-plugin:** correct the plugin content against current docs ([e05b6f0](https://github.com/laurigates/claude-plugins/commit/e05b6f0679e1a1983b5bab9a52672a4b4f026ebd))
+
 ## [1.5.0](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.4.5...networking-plugin-v1.5.0) (2026-12-18)
 
 

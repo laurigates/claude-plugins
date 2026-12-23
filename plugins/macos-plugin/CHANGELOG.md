@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.1.0...macos-plugin-v2.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **macos-plugin:** correct the plugin content against current docs ([964715a](https://github.com/laurigates/claude-plugins/commit/964715a80e0750d6eb6c5204d0e110116e172d3b))
+
 ## [2.1.0](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.0.4...macos-plugin-v2.1.0) (2026-12-22)
 
 

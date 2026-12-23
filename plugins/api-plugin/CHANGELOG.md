@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.1.1...api-plugin-v2.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **api-plugin:** correct the plugin content against current docs ([d07a603](https://github.com/laurigates/claude-plugins/commit/d07a603eb739a5c077ad5639af5999359acb5117))
+
 ## [2.1.1](https://github.com/laurigates/claude-plugins/compare/api-plugin-v2.1.0...api-plugin-v2.1.1) (2026-12-22)
 
 

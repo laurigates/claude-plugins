@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.0...prose-plugin-v1.7.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **prose-plugin:** correct the plugin content against current docs ([8e9a28a](https://github.com/laurigates/claude-plugins/commit/8e9a28ae935675d49acd01bac6ffee91aa404e2f))
+
 ## [1.7.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.6.0...prose-plugin-v1.7.0) (2026-12-23)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.65.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.65.1...agent-patterns-plugin-v2.65.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **agent-patterns-plugin:** correct the plugin content against current docs ([d967772](https://github.com/laurigates/claude-plugins/commit/d967772e2f78b3c9f5db97aa6c01a376c506d0f6))
+
 ## [2.65.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.65.0...agent-patterns-plugin-v2.65.1) (2026-12-22)
 
 

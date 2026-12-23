@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.5](https://github.com/laurigates/claude-plugins/compare/component-patterns-plugin-v1.5.4...component-patterns-plugin-v1.5.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **component-patterns-plugin:** correct the plugin content against current docs ([e77d274](https://github.com/laurigates/claude-plugins/commit/e77d274e44a55aac565d089b87725bec7318e645))
+
 ## [1.5.4](https://github.com/laurigates/claude-plugins/compare/component-patterns-plugin-v1.5.3...component-patterns-plugin-v1.5.4) (2026-11-16)
 
 
