@@ -12,9 +12,9 @@ account never accepted the gate.
 
 ```sh
 python -c "
-import urllib.request
-from huggingface_hub import HfFolder
-token = HfFolder.get_token()
+import urllib.error, urllib.request
+from huggingface_hub import get_token   # HfFolder was removed in 1.0
+token = get_token()
 url = 'https://huggingface.co/<repo>/resolve/main/<file>'
 req = urllib.request.Request(url, method='HEAD')
 req.add_header('Authorization', f'Bearer {token}')
@@ -29,35 +29,27 @@ except urllib.error.HTTPError as e:
 If the <https://huggingface.co/settings/gated-repos> page shows `Accepted` but
 this HEAD returns `401`/`403`, regenerate the token at
 <https://huggingface.co/settings/tokens>, `hf auth login` with the new token, and
-copy it to `$HF_HOME/token` if `HF_HOME` is set (per the token-location
-divergence in the skill body).
+make sure the login ran with the same `HF_HOME` as the download.
 
-## Pre-Download Size Check
+## Exact Size Before a Download
 
-HEAD the download URL before committing to a very large transfer, then confirm
-the destination disk has at least **2×** that free (staging + final), or **1×**
-if `HF_HOME` is on the destination disk itself.
+`hf download <repo> <file> --dry-run` prints a rounded size. For the byte count
+to compare with `stat` afterwards:
 
 ```sh
-.venv/bin/python -c "
-from huggingface_hub import hf_hub_url
-import urllib.request
-url = hf_hub_url('<repo>', '<file>')
-with urllib.request.urlopen(urllib.request.Request(url, method='HEAD')) as r:
-    print(f'{int(r.headers.get(\"Content-Length\", 0))/1e9:.2f} GB')
+python3 -c "
+from huggingface_hub import get_hf_file_metadata, hf_hub_url
+print(get_hf_file_metadata(hf_hub_url('<repo>', '<file>')).size)
 "
 ```
 
-Check the destination disk with `df -h /big/disk` and compare against the printed
-size.
-
 ## Post-Download Size Verification
 
-After a background download completes, verify each file's on-disk size against the
-HEAD-reported `Content-Length` before trusting the transfer:
+After a background download completes, verify each file's on-disk size against
+that byte count before trusting the transfer:
 
 ```sh
-stat -c '%s' /destination/<file>
+stat -c '%s' /destination/<file>   # macOS: stat -f '%z'
 ```
 
 A `hf download` exit code of 1 with the `.safetensors` files present at full size

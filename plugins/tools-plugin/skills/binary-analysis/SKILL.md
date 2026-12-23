@@ -2,10 +2,10 @@
 name: binary-analysis
 description: "Binary analysis: strings, binwalk, hexdump, xxd, file, objdump. Use when identifying unknown files, extracting strings, hunting credentials, or entropy analysis."
 user-invocable: false
-allowed-tools: Bash(file *), Bash(xxd *), Bash(hexdump *), Bash(strings *), Bash(objdump *), Bash(readelf *), Bash(nm *), Read, Grep, Glob
+allowed-tools: Bash(file *), Bash(xxd *), Bash(hexdump *), Bash(strings *), Bash(objdump *), Bash(readelf *), Bash(nm *), Bash(cut *), Bash(tail *), Read, Grep, Glob
 created: 2025-12-27
-modified: 2026-05-09
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Binary Analysis
@@ -29,8 +29,8 @@ Tools for exploring and reverse engineering binary files, firmware, and unknown 
 
 | Tool | Purpose | Install |
 |------|---------|---------|
-| `strings` | Extract printable text from binaries | Built-in (binutils) |
-| `binwalk` | Firmware analysis, file extraction | `pip install binwalk` or `cargo install binwalk` |
+| `strings` | Extract printable text from binaries | binutils; Xcode CLT on macOS |
+| `binwalk` | Firmware analysis, file extraction | Homebrew or crates.io package `binwalk` (v3; PyPI only has the old v2) |
 | `hexdump` | Hex/ASCII dump | Built-in |
 | `xxd` | Hex dump with reverse capability | Built-in (vim) |
 | `file` | Identify file type | Built-in |
@@ -55,7 +55,7 @@ strings binary_file | grep -i password
 strings binary_file | grep -E 'https?://'
 strings binary_file | grep -i api_key
 
-# Wide character strings (UTF-16)
+# Wide character strings (UTF-16), GNU strings only
 strings -e l binary_file           # Little-endian 16-bit
 strings -e b binary_file           # Big-endian 16-bit
 strings -e L binary_file           # Little-endian 32-bit
@@ -81,27 +81,32 @@ Identify and extract embedded files, analyze entropy, find hidden data.
 binwalk firmware.bin
 
 # Extract all identified files
-binwalk -e firmware.bin            # Extract to _firmware.bin.extracted/
-binwalk --extract firmware.bin     # Same as -e
+binwalk -e firmware.bin            # Extract to extractions/firmware.bin.extracted/
+binwalk -e -C out firmware.bin     # Extract under out/ instead
 
 # Recursive extraction (extract files within extracted files)
 binwalk -Me firmware.bin
 
 # Entropy analysis - find compressed/encrypted regions
-binwalk -E firmware.bin            # Generate entropy graph
-binwalk --entropy firmware.bin
+binwalk -E firmware.bin            # Writes the graph to firmware.bin.png
 
-# Opcode analysis - identify CPU architecture
-binwalk -A firmware.bin
-binwalk --opcodes firmware.bin
+# Only look for, or skip, named signatures (names from `binwalk --list`).
+# The file goes first: -y and -x take every word after them as a signature name
+binwalk firmware.bin -y squashfs
+binwalk firmware.bin -x lzma
 
-# Raw byte extraction at offset
-binwalk --dd='type:extension' firmware.bin
+# Every signature at every offset (slow; more false positives)
+binwalk -a firmware.bin
 
-# Specific signature types
-binwalk --signature firmware.bin   # File signatures only
-binwalk --raw='\\x1f\\x8b' firmware.bin  # Search for gzip magic bytes
+# Machine-readable results
+binwalk -q -l scan.json firmware.bin
 ```
+
+These are the v3 (Rust) options. The Python v2 that some distributions still
+package extracts to `_firmware.bin.extracted/`, and v3 has no counterpart for its
+`-A`/`--opcodes`, `--dd` and `--raw`. Check with `binwalk --version` (v2 has no
+such flag). `-e` calls external tools (`7z`, `unsquashfs`, …); a missing one is
+logged as an error and that file stays unextracted.
 
 **binwalk output interpretation:**
 ```
@@ -129,8 +134,9 @@ hexdump -v -e '/1 "%02x "' binary_file
 xxd binary_file > hex.txt
 xxd -r hex.txt > reconstructed_binary
 
-# Find specific bytes
-xxd binary_file | grep "504b"      # Look for PK (ZIP signature)
+# Find specific bytes, with offsets. Grepping xxd output misses a match that
+# starts at an odd offset or crosses a line
+rg -a -o -b '(?-u)PK\x03\x04' binary_file | cut -d: -f1
 ```
 
 ## file - Identify File Types
@@ -138,7 +144,7 @@ xxd binary_file | grep "504b"      # Look for PK (ZIP signature)
 ```bash
 # Basic identification
 file unknown_file
-file -i unknown_file               # MIME type
+file --mime unknown_file           # MIME type (-i on Linux, -I on macOS)
 
 # Check multiple files
 file *
@@ -176,11 +182,11 @@ binwalk firmware.bin
 binwalk -Me firmware.bin
 
 # 3. Explore extracted filesystem
-find _firmware.bin.extracted -type f -name "*.conf"
-find _firmware.bin.extracted -type f -name "passwd"
+find extractions -type f -name "*.conf"
+find extractions -type f -name "passwd"
 
 # 4. Search for secrets
-grep -r "password" _firmware.bin.extracted/
+grep -r "password" extractions/
 strings -n 10 firmware.bin | grep -i -E "(pass|key|secret|token)"
 ```
 
@@ -190,10 +196,10 @@ strings -n 10 firmware.bin | grep -i -E "(pass|key|secret|token)"
 binwalk -E file.jpg               # Entropy spike at end = appended data
 
 # Look for embedded archives
-binwalk file.jpg | grep -E "(Zip|RAR|7z|gzip)"
+binwalk file.jpg | grep -iE "(zip|rar|7-zip|gzip)"
 
-# Extract with offset
-dd if=file.jpg of=hidden.zip bs=1 skip=12345
+# Extract from decimal offset 12345 to the end (tail counts from 1)
+tail -c +$((12345 + 1)) file.jpg > hidden.zip
 ```
 
 ## File Signatures (Magic Bytes)
@@ -206,8 +212,8 @@ dd if=file.jpg of=hidden.zip bs=1 skip=12345
 | `ELF` | `7F 45 4C 46` | Linux executable |
 | `MZ` | `4D 5A` | Windows executable |
 | `PNG` | `89 50 4E 47` | PNG image |
-| `JFIF` | `FF D8 FF E0` | JPEG image |
-| `sqsh` | `73 71 73 68` | SquashFS |
+| (none) | `FF D8 FF` | JPEG image (`E0` next for JFIF, `E1` for Exif) |
+| `sqsh` | `73 71 73 68` | SquashFS (BE) |
 | `hsqs` | `68 73 71 73` | SquashFS (LE) |
 
 ## Tips

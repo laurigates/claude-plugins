@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: fd-file-finding
 description: "fd fast file finding: smart defaults, gitignore-aware, parallel. Use when searching for files by name, extension, or pattern across directories."
 user-invocable: false
-allowed-tools: Bash(fd *), Read, Grep, Glob
+allowed-tools: Bash(fd *), Bash(sort), Bash(sort -u), Read, Grep, Glob
 model: sonnet
 ---
 
@@ -32,7 +32,7 @@ Expert knowledge for using `fd` as a fast, user-friendly alternative to `find` w
 - Fast parallel execution (written in Rust)
 - Colorized output by default
 - Respects `.gitignore` automatically
-- Smart case-insensitive search
+- Smart case: case-insensitive until the pattern contains an uppercase letter
 - Simpler syntax than `find`
 - Regular expression support
 
@@ -40,7 +40,7 @@ Expert knowledge for using `fd` as a fast, user-friendly alternative to `find` w
 
 ### Simple File Search
 ```bash
-# Find all files named config
+# Find entries whose name contains "config" (the pattern is an unanchored regex)
 fd config
 
 # Find files with extension
@@ -59,9 +59,10 @@ fd '^test_.*\.py$'          # Python test files
 fd '\.config$'              # Files ending in .config
 fd '^[A-Z]'                 # Files starting with uppercase
 
-# Glob patterns
-fd '*.lua'                  # All Lua files
-fd 'test-*.js'              # test-*.js files
+# Glob patterns need -g; without it the pattern is a regex, so '*.lua' is a
+# parse error and 'test-*.js' silently matches other names (a.test.js)
+fd -g '*.lua'               # All Lua files
+fd -g 'test-*.js'           # test-*.js files
 ```
 
 ## Advanced Filtering
@@ -115,7 +116,7 @@ fd --size +100k --size -10m # Between 100 KB and 10 MB
 # Files modified recently
 fd --changed-within 1d      # Last 24 hours
 fd --changed-within 2w      # Last 2 weeks
-fd --changed-within 3m      # Last 3 months
+fd --changed-within 3months # Last 3 months (3m is 3 minutes)
 
 # Files modified before
 fd --changed-before 1y      # Older than 1 year
@@ -126,7 +127,7 @@ fd --changed-before 1y      # Older than 1 year
 ### Execute Commands
 ```bash
 # Execute command for each result
-fd -e jpg -x convert {} {.}.png     # Convert all JPG to PNG
+fd -e jpg -x magick {} {.}.png      # Convert all JPG to PNG
 
 # Parallel execution
 fd -e rs -x rustfmt                 # Format all Rust files
@@ -153,7 +154,7 @@ fd -e md --format '{.}'             # Path without extension
 ### Integration with Other Tools
 ```bash
 # Prefer fd's native execution over xargs when possible:
-fd -e log -x rm                     # Delete all log files (native)
+fd -I -e log -X rm                  # Delete all log files (-I: logs are usually gitignored)
 fd -e rs -X wc -l                   # Count lines in Rust files (batch)
 
 # Use with rg for powerful search
@@ -177,21 +178,26 @@ fd '_test\.go$'                     # Go tests
 
 # Find configuration files
 fd -g '*.config.js'                 # Config files
-fd -g '.env*'                       # Environment files
+fd -H -g '.env*'                    # Environment files (dotfiles need -H)
 fd -g '*rc' -H                      # RC files (include hidden)
 
 # Find source files
 fd -e rs -e toml -t f               # Rust project files
 fd -e py --exclude __pycache__      # Python excluding cache
-fd -e ts -e tsx src/                # TypeScript in src/
+fd -e ts -e tsx . src/              # TypeScript in src/ (a path needs a pattern before it)
 ```
 
 ### Cleanup Operations
+
+Build artefacts are normally gitignored, and fd skips ignored files without
+saying so: a cleanup command without `-I` exits 0 having removed nothing. List
+first, then append the `-X`.
+
 ```bash
 # Find and remove
-fd -e pyc -x rm                     # Remove Python bytecode
-fd node_modules -t d -x rm -rf      # Remove node_modules
-fd -g '*.log' --changed-before 30d -X rm  # Remove old logs
+fd -I -e pyc -X rm                              # Remove Python bytecode
+fd -I --prune -t d '^node_modules$' -X rm -rf   # Remove node_modules (--prune: do not descend)
+fd -I -g '*.log' --changed-before 30d -X rm     # Remove old logs
 
 # Find large files
 fd --size +100m -t f                # Files over 100 MB
@@ -209,7 +215,7 @@ fd -e rs -E target/                 # Exclude target directory
 fd -e js -E node_modules -E dist    # Exclude multiple paths
 
 # Full path matching
-fd -p src/components/.*\.tsx$       # Match full path
+fd -p 'src/components/.*\.tsx$'     # Match full path (quote it: * and $ are shell syntax)
 ```
 
 ### Find Directories Containing Specific Files
@@ -230,7 +236,7 @@ fd -t f '^pyproject\.toml$' --format '{//}'
 fd -t f '^Cargo\.toml$' --format '{//}'
 ```
 
-**Note:** Use `--format '{//}'` instead of piping to xargs - it's faster and simpler.
+**Note:** Use `--format '{//}'` instead of piping to xargs - it's faster and simpler. It prints one line per match, so pipe through `sort -u` when a directory can match more than once.
 
 ## Best Practices
 
@@ -248,25 +254,10 @@ fd -t f '^Cargo\.toml$' --format '{//}'
 - Non-standard file attributes
 
 **Performance Tips**
-- Use `-j 1` for sequential search if order matters
+- Pipe through `sort` if order matters; use `-j 1` to run `-x` commands one at a time
 - Combine with `--max-depth` to limit scope
 - Use `-t f` to skip directory processing
 - Leverage gitignore for faster searches in repos
-
-**Integration with rg**
-```bash
-# Prefer native execution over xargs
-fd -e py -x rg "class.*Test" {}     # Find test classes in Python
-fd -e rs -x rg "TODO" {}            # Find TODOs in Rust files
-fd -e md -x rg "# " {}              # Find headers in Markdown
-```
-
-**Use fd's Built-in Execution**
-```bash
-# fd can execute directly — no need for xargs
-fd -t f 'main\.tf$' --format '{//}'    # Find dirs containing main.tf
-fd -e log -x rm                         # Delete all .log files
-```
 
 ## Quick Reference
 
@@ -279,9 +270,9 @@ fd -e log -x rm                         # Delete all .log files
 | `-d DEPTH` | Max search depth | `fd -d 3` |
 | `-H` | Include hidden files | `fd -H .env` |
 | `-I` | Include ignored files | `fd -I build` |
-| `-u` | Unrestricted (no ignore) | `fd -u pattern` |
+| `-u` | Unrestricted (`-H -I`) | `fd -u pattern` |
 | `-E PATH` | Exclude path | `fd -E node_modules` |
-| `-x CMD` | Execute command | `fd -e log -x rm` |
+| `-x CMD` | Execute per result, in parallel | `fd -e sh -x shellcheck` |
 | `-X CMD` | Batch execute | `fd -e md -X cat` |
 | `-s` | Case-sensitive | `fd -s Config` |
 | `-g GLOB` | Glob pattern | `fd -g '*.json'` |
@@ -289,18 +280,17 @@ fd -e log -x rm                         # Delete all .log files
 
 ### Time Units
 - `s` = seconds
-- `m` = minutes
+- `m` / `min` = minutes
 - `h` = hours
 - `d` = days
 - `w` = weeks
+- `mo` / `months` = months
 - `y` = years
 
 ### Size Units
 - `b` = bytes
-- `k` = kilobytes
-- `m` = megabytes
-- `g` = gigabytes
-- `t` = terabytes
+- `k`, `m`, `g`, `t` = powers of 1000
+- `ki`, `mi`, `gi`, `ti` = powers of 1024
 
 ## Common Command Patterns
 
@@ -322,12 +312,4 @@ fd -e py -X wc -l
 
 # Find files excluding build artifacts
 fd -e js -E dist -E node_modules -E build
-
-# Find all Terraform/IaC project directories
-fd -t f 'main\.tf$' --format '{//}'
-
-# Find all Node.js project roots
-fd -t f '^package\.json$' --format '{//}'
 ```
-
-This makes fd the preferred tool for fast, intuitive file finding in development workflows.

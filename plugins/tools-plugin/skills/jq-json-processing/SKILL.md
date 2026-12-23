@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: jq-json-processing
 description: "jq JSON processing: query, filter, transform JSON. Use when parsing JSON files, filtering arrays/objects, transforming structures, or extracting fields from JSON."
 user-invocable: false
@@ -91,7 +91,10 @@ jq '.tags | unique' file.json
 jq 'keys' file.json
 jq '.config | keys' file.json
 
-# Get all values
+# Get all values as an array
+jq '[.[]]' file.json
+
+# Drop nulls while iterating (`values` is a filter: select(. != null))
 jq '.[] | values' file.json
 
 # Select specific fields
@@ -139,8 +142,8 @@ jq '"Hello, \(.name)"' file.json
 # Convert to string
 jq '.id | tostring' file.json
 
-# String contains
-jq '.[] | select(.email | contains("@gmail.com"))' file.json
+# String contains (a null or missing field is an error, so give it a default)
+jq '.[] | select(.email // "" | contains("@gmail.com"))' file.json
 
 # String starts/ends with
 jq '.[] | select(.name | startswith("A"))' file.json
@@ -161,7 +164,7 @@ jq '.name | ascii_upcase' file.json
 
 ```bash
 # Chain operations
-jq '.items | map(.name) | sort | unique' file.json
+jq '.items | map(.name) | unique' file.json      # unique also sorts
 
 # Multiple filters
 jq '.users[] | select(.active) | select(.age > 18) | .email' file.json
@@ -274,7 +277,6 @@ jq 'group_by(.level) | map({level: .[0].level, count: length, samples: [.[].mess
 - Use `select()` early in pipeline to reduce data
 - Use targeted queries with specific paths for large files
 - Stream large JSON with `--stream` flag
-- Consider `jq -c` for faster processing
 
 **Error Handling**
 - Use `?` operator for optional access: `.field?`
@@ -308,8 +310,8 @@ gh api repos/owner/repo/issues | jq '.[] | {number, title, state}'
 # With find (batch processing)
 find . -name "package.json" -exec jq '.version' {} \;
 
-# With xargs (parallel processing)
-cat urls.txt | xargs -I {} curl -s {} | jq '.data'
+# With xargs (four requests at a time)
+xargs -P 4 -I {} curl -s {} < urls.txt | jq '.data'
 
 # With yq (YAML to JSON conversion)
 yq eval -o=json file.yaml | jq '.specific.field'
@@ -326,7 +328,8 @@ yq eval -o=json file.yaml | jq '.specific.field'
 - `//` - Alternative operator (default value)
 
 ### Functions
-- `keys`, `values` - Object keys/values
+- `keys` - Object keys, sorted; `.[]` iterates the values
+- `values` - Passes non-null inputs, drops nulls
 - `length` - Array/object/string length
 - `map()`, `select()` - Array operations
 - `sort`, `sort_by()` - Sorting
@@ -356,6 +359,6 @@ jq --version
 
 ## Resources
 
-- **Official Manual**: https://stedolan.github.io/jq/manual/
-- **jq Playground**: https://jqplay.org/
-- **Tutorial**: https://stedolan.github.io/jq/tutorial/
+- **Official Manual**: https://jqlang.org/manual/
+- **jq Playground**: https://play.jqlang.org/
+- **Tutorial**: https://jqlang.org/tutorial/

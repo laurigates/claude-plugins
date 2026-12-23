@@ -50,19 +50,21 @@ layers: {
 
 ### Reserved board keywords cannot be node names
 
-`layers`, `scenarios`, and **`steps`** are reserved D2 **board keywords**. Naming
-a node any of these — even nested inside a container — fails to compile:
+`layers`, `scenarios`, and **`steps`** are reserved D2 **board keywords**. At the
+diagram root they declare boards, so a node of that name never appears, and an
+edge to one fails to compile:
 
 ```d2
-slow: {
-  steps: |md ... |   # ERROR: a node literally named `steps`
-}
+api -> steps   # ERROR
 ```
 
 ```
-err: steps must be declared at a board root scope
 err: edge with board keyword alone doesn't make sense
 ```
+
+Nested inside a container, the name works on current releases (checked on 0.12);
+the 0.7 line rejects it there too, with
+`steps must be declared at a board root scope`.
 
 The fix is to rename the node (`steps` → `pipeline`/`stages`, `layers` →
 `tiers`, etc.). The error is misleading — it points at board-scope rules, not
@@ -129,9 +131,9 @@ cluster: Kubernetes Cluster {
 
 | Range | Category |
 |-------|----------|
-| 0-99 | Light themes |
-| 100-199 | Special themes |
-| 200-299 | Dark themes |
+| 0-8, 100-105 | Light themes |
+| 200-201 | Dark themes |
+| 300-303 | Special (Terminal, Terminal Grayscale, Origami, C4) |
 
 Popular themes:
 - `0` - Default (Neutral)
@@ -139,19 +141,19 @@ Popular themes:
 - `3` - Flagship Terrastruct
 - `4` - Cool Classics
 - `8` - Colorblind Clear
-- `100` - Earth Tones
-- `101` - Everglade Green
+- `103` - Earth Tones
+- `104` - Everglade Green
 - `200` - Dark Mauve
 
 ## D2 vs Mermaid
 
 | Feature | D2 | Mermaid |
 |---------|----|---------|
-| Layout engines | Multiple (dagre, elk, tala) | Single |
-| Theming | 100+ themes | 4 themes |
+| Layout engines | Multiple (dagre, elk, tala) | dagre by default |
+| Theming | About 20 themes | About 10 themes (listed by the `mmdc` help) |
 | Watch mode | Built-in | Requires external tools |
 | SQL tables | Native | Limited |
-| Sketch mode | Yes | No |
+| Sketch mode | Yes | Yes (`look: handDrawn`) |
 | Icons | Any URL | Limited |
 | Containers | Deep nesting | Subgraphs only |
 | Markdown embedding | Growing | Excellent |

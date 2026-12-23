@@ -4,7 +4,7 @@ description: "Apptainer: run OCI images as rootless batch jobs with --nv GPU pas
 allowed-tools: Bash(apptainer pull *), Bash(mkdir *), Bash(curl *), Bash(jq *), Bash(ls *), Read
 created: 2026-10-23
 modified: 2026-11-14
-reviewed: 2026-10-23
+reviewed: 2026-12-23
 ---
 
 # Apptainer

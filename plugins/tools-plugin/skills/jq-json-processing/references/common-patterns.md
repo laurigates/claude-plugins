@@ -28,6 +28,9 @@ jq -s '.[0] * .[1]' base-config.json prod-config.json
 ```
 
 ### Log Analysis
+
+These expect JSON Lines (one object per line). For a file holding one array, start the filter with `.[] |`.
+
 ```bash
 # Count errors by type
 jq 'select(.level == "error") | .type' logs.json | sort | uniq -c
@@ -41,9 +44,10 @@ jq -r '.timestamp | split("T")[1] | split(":")[0]' logs.json | sort | uniq -c
 
 ### Data Transformation
 ```bash
-# CSV to JSON (with headers)
-jq -R -s 'split("\n") | .[1:] | map(split(",")) |
-  map({name: .[0], age: .[1], email: .[2]})' data.csv
+# CSV to JSON (skips the header line; no quoted fields; dropping empty
+# lines keeps the trailing newline from becoming an all-null record)
+jq -R -s 'split("\n") | map(select(length > 0)) | .[1:] |
+  map(split(",") | {name: .[0], age: .[1], email: .[2]})' data.csv
 
 # JSON to CSV
 jq -r '.[] | [.name, .age, .email] | @csv' data.json
