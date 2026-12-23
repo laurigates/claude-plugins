@@ -2134,7 +2134,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
       - uses: googleapis/release-please-action@v5
         id: release
@@ -2381,7 +2381,7 @@ RELEASE_CHECKLIST = """\
 - [ ] Add the repo to `gitops/repositories.tf` with `comfy_registry = true` and
       `release_please = true` (do not configure via the GitHub UI). On the gitops
       apply (the `tofu-apply.yml` workflow, triggered by the gitops release),
-      gitops pushes `REGISTRY_ACCESS_TOKEN`, `RELEASE_PLEASE_APP_ID` (var),
+      gitops pushes `REGISTRY_ACCESS_TOKEN`, `RELEASE_PLEASE_CLIENT_ID` (var),
       and `RELEASE_PLEASE_PRIVATE_KEY` (secret) automatically — no manual secret
       creation. The `/comfy-node` orchestrator does this wiring for you.
 - [ ] Verify the secrets landed: `gh secret list -R laurigates/<name>`.

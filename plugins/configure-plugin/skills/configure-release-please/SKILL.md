@@ -75,7 +75,7 @@ Determine appropriate release-type from detected package files:
   upgrades without input changes)
 - Token: Uses a non-`GITHUB_TOKEN` release token. Accept **either** pattern:
   - **GitHub App token (preferred)** — `actions/create-github-app-token` mints
-    a token from `app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}` /
+    a token from `client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}` /
     `private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}`, passed as
     `token: ${{ steps.app-token.outputs.token }}`. Treat this as compliant —
     do **not** flag it to switch to `MY_RELEASE_PLEASE_TOKEN`.
@@ -159,7 +159,7 @@ checked:
 - **Release token (not `GITHUB_TOKEN`)** — a release PR needs a token that can
   trigger other workflows. Two patterns, App-token preferred:
   - **GitHub App token (preferred)** — `actions/create-github-app-token` reads
-    `RELEASE_PLEASE_APP_ID` (a repo/org **variable**) and
+    `RELEASE_PLEASE_CLIENT_ID` (a repo/org **variable**) and
     `RELEASE_PLEASE_PRIVATE_KEY` (a **secret**). For the laurigates org these
     credentials are pushed by gitops to repos flagged `release_please = true`,
     so this is the standard that matches every other repo.
