@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-10-12
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Read, Glob, Bash(git *)
 args: "[--history] [--coverage] [--flaky]"
 argument-hint: "[--history] [--coverage] [--flaky]"
@@ -35,14 +35,16 @@ Quick status check without re-running tests. Reads cached results from last test
 
 ## Cached Result Locations
 
-| Framework | Cache Location |
-|-----------|----------------|
-| pytest | `.pytest_cache/`, `htmlcov/` |
-| Vitest | `node_modules/.vitest/` |
-| Jest | `coverage/`, `.jest-cache/` |
-| Playwright | `test-results/`, `playwright-report/` |
-| Go | `coverage.out` |
-| Cargo | `target/debug/` |
+| Framework | Location | Holds |
+|-----------|----------|-------|
+| pytest | `.pytest_cache/v/cache/lastfailed`, `nodeids` | Failed test ids and all known ids; no pass or skip counts |
+| Vitest | `node_modules/.vite/vitest/*/results.json` | Per file: failed or not, duration, names of failed tests |
+| Playwright | `test-results/.last-run.json`, `playwright-report/` | Status and ids of failed tests; HTML report if that reporter is on |
+| Any runner | JUnit XML or JSON file the project's config or CI writes | Full counts, durations, messages |
+| Coverage | `coverage/`, `htmlcov/`, `coverage.xml`, `coverage.out`, `lcov.info` | Coverage only, not test results |
+
+Jest, Cargo and Go keep no results in the project; for them only
+a report file counts. The timestamp is the file's modification time.
 
 ## Behavior
 
@@ -58,12 +60,12 @@ Quick status check without re-running tests. Reads cached results from last test
    - List uncovered files
 
 3. **Flaky Detection** (if --flaky):
-   - Compare recent runs
+   - Compare recent runs, when more than one report file exists: the caches keep the last run only
    - Identify tests with inconsistent results
    - Flag suspected flaky tests
 
 4. **History** (if --history):
-   - Show last 5 runs
+   - Show up to the last 5 runs from dated report files; with one run on disk, report `no data`
    - Track pass rate trend
    - Identify regression patterns
 

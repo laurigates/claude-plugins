@@ -45,7 +45,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | Tier | When to Run | Command | Duration |
 |------|-------------|---------|----------|
 | Unit | After every change | `/test:quick` | < 30s |
-| Integration | After feature completion | `/test:full` | < 5min |
+| Integration | When a change touches a boundary | `/test:run tests/integration` | < 5min |
 | E2E | Before commit/PR | `/test:full` | < 30min |
 
 ## TDD Workflow

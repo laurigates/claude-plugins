@@ -10,8 +10,10 @@
 #   D. pruned dirs (node_modules, .venv) are not scanned
 #   E. an empty tree is STATUS=WARN SHAPE=none, and every output satisfies the
 #      structured-output contract
-#   F. a Rust tests/ helper with no #[test] is not counted as a test file
+#   F. a Rust tests/ helper with no #[test] is not counted as a test file;
+#      tests/ is integration, inline #[test] functions and src/**/tests/ are unit
 #   G. an unknown flag or a second path is a usage error, exit 2
+#   H. chained modifiers (.concurrent, .fixme) and .each tables count as cases
 #
 # Run: bash plugins/testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh
 set -uo pipefail
@@ -102,8 +104,27 @@ echo "=== F: Rust tests/ helper ==="
 put rs/tests/common.rs $'pub fn setup() {}'
 put rs/tests/api.rs $'mod common;\n#[test]\nfn a() {}\n#[tokio::test]\nasync fn b() {}'
 run "$tmp/rs"
-check "helper is not a test file" "$(has "$OUT" UNIT_FILES=1)"
-check "only real cases are counted" "$(has "$OUT" UNIT_CASES=2)"
+check "helper is not a test file" "$(has "$OUT" INTEGRATION_FILES=1)"
+check "only real cases are counted" "$(has "$OUT" INTEGRATION_CASES=2)"
+put rs/src/lib.rs $'pub fn a() {}\n#[cfg(test)]\nmod t {\n  #[test]\n  fn a() {}\n  #[tokio::test(flavor = "multi_thread")]\n  async fn b() {}\n  #[rstest]\n  fn c() {}\n}'
+put rs/src/main.rs $'fn main() {}'
+run "$tmp/rs"
+check "inline Rust tests are unit" "$(has "$OUT" UNIT_FILES=1)"
+check "attributed Rust test macros are counted" "$(has "$OUT" UNIT_CASES=3)"
+check "tests/ stays integration next to inline tests" "$(has "$OUT" INTEGRATION_CASES=2)"
+
+put rsmod/src/tests/a.rs $'#[test]\nfn a() {}'
+put rsmod/src/foo/tests/mod.rs $'#[test]\nfn b() {}'
+put rsmod/crates/x/tests/api/main.rs $'#[test]\nfn c() {}'
+run "$tmp/rsmod"
+check "a tests/ module under src/ is unit" "$(has "$OUT" UNIT_FILES=2)"
+check "a nested crate's tests/ is integration" "$(has "$OUT" INTEGRATION_FILES=1)"
+
+# --- H: JS/TS case modifiers --------------------------------------------------------
+echo "=== H: JS/TS case modifiers ==="
+put js/a.test.ts $'it.concurrent("a", () => {})\ntest.fixme("b", () => {})\nit.each`x`("c", () => {})\ntest.each([\n  [f(1)],\n])("d", () => {})\nit.skip.each([1])("e", () => {})\ntest.describe("group", () => {})'
+run "$tmp/js"
+check "modifiers and tables count once each, describe never" "$(has "$OUT" UNIT_CASES=5)"
 
 # --- G: usage errors ----------------------------------------------------------------
 echo "=== G: usage errors ==="
