@@ -1,11 +1,11 @@
 ---
 created: 2026-03-04
-modified: 2026-11-03
-reviewed: 2026-11-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: publish-sync
 description: "Obsidian Publish and Sync operations. Use when publishing notes, managing change sets, pausing/resuming sync, or recovering sync-deleted files."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(date *), Read, Grep, Glob
 ---
 
 # Obsidian Publish & Sync
@@ -26,6 +26,8 @@ Manage Obsidian Publish and Obsidian Sync services from the CLI.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
+- Core **Publish** plugin enabled for `publish:*`; without it the commands are "not found" (`obsidian plugin:enable id=publish filter=core`)
 - Active Obsidian Publish and/or Sync subscription for the respective commands
 
 ## Obsidian Publish

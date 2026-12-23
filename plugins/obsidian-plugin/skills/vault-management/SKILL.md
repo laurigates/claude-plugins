@@ -1,11 +1,11 @@
 ---
 created: 2026-04-30
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: vault-management
 description: "Obsidian vault inspection and cross-vault routing via `vault=` prefix. Use when checking vault info (path, size, file count) or targeting a non-active vault."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(cd *), Bash(echo *), Bash(read *), Read, Grep, Glob
 ---
 
 # Obsidian Vault Management
@@ -27,6 +27,7 @@ both, scoped to a single command invocation.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## Vault Info
 
@@ -65,7 +66,7 @@ a normal parameter:
 obsidian vault=Notes daily
 obsidian vault="My Vault" search query="meeting"
 
-# By vault ID (from `obsidian vaults verbose` or settings)
+# By vault ID (the keys under "vaults" in the app's obsidian.json)
 obsidian vault=abc123def files
 ```
 
@@ -79,7 +80,7 @@ no `vault=` needed:
 
 ```bash
 cd ~/vaults/Work
-obsidian search query="status::active"   # runs against ~/vaults/Work
+obsidian search query="[status:active]"   # runs against ~/vaults/Work
 ```
 
 This is convenient for shell scripts that live alongside a specific vault.
@@ -89,13 +90,17 @@ This is convenient for shell scripts that live alongside a specific vault.
 ### "Diagnostic snapshot of every vault"
 
 ```bash
-obsidian vaults verbose | while read -r line; do
-  name=$(echo "$line" | awk '{print $1}')
-  echo "=== $name ==="
-  obsidian vault="$name" vault info=files
-  obsidian vault="$name" vault info=size
+# Tab-separated: name, path. </dev/null keeps the CLI from eating the loop's input
+obsidian vaults verbose | while IFS=$'\t' read -r vault_name vault_path; do
+  echo "=== $vault_name ($vault_path) ==="
+  obsidian vault="$vault_name" vault info=files </dev/null
+  obsidian vault="$vault_name" vault info=size </dev/null
 done
 ```
+
+Targeting a vault that is not open opens its window, and commands sent while it
+loads can answer `Command "…" not found`; retry after a few seconds. An unknown
+name prints `Vault not found.` and exits 0.
 
 ### "Search across one vault while a different one is active"
 

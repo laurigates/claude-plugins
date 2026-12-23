@@ -1,7 +1,7 @@
 ---
 created: 2026-03-04
-modified: 2026-11-14
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: tasks
 description: "Obsidian tasks via CLI: list open tasks, filter by file/status, toggle or complete checklist items. Use when user mentions Obsidian tasks, todos, or checklists."
 user-invocable: false
@@ -24,6 +24,7 @@ List, filter, and update tasks across the Obsidian vault using the official CLI.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## The Two Commands
 
