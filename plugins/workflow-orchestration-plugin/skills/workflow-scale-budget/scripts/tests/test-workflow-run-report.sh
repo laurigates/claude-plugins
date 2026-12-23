@@ -67,9 +67,10 @@ RUN=$(mk_run S-A wf_live-0001)
   printf '{"type":"star' # a journal caught mid-write
 } > "$RUN/journal.jsonl"
 for a in a1 a2 a3; do echo '{}' > "$RUN/agent-$a.jsonl"; done
+# The newest file is neither the first nor the last in glob order.
 age "$RUN/agent-a1.jsonl" 90
-age "$RUN/agent-a2.jsonl" 42
-age "$RUN/agent-a3.jsonl" 7
+age "$RUN/agent-a2.jsonl" 7
+age "$RUN/agent-a3.jsonl" 42
 report wf_live-0001
 expect_eq "A: exit 0" 0 "$RC"
 expect_line "A: state" "STATE=running"
@@ -78,7 +79,7 @@ expect_line "A: finished" "AGENTS_FINISHED=1"
 expect_line "A: newest label" "NEWEST_LABEL=verify:alpha"
 expect_line "A: newest phase" "NEWEST_PHASE=Verify"
 expect_line "A: minutes since the newest transcript write" "MINUTES_SINCE_WRITE=7"
-expect_match "A: the quiet agent shows its own age" "LABEL=implement:beta PHASE=Implement MINUTES_SINCE_WRITE=42$"
+expect_match "A: the quiet agent shows its own age" "LABEL=verify:alpha PHASE=Verify MINUTES_SINCE_WRITE=42$"
 expect_no "A: a finished agent is not listed as unfinished" "LABEL=implement:alpha"
 expect_match "A: says a long-running command also looks quiet" "^NOTE=.*long-running command"
 expect_line "A: a live run is OK" "STATUS=OK"
