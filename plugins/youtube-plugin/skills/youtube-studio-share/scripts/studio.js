@@ -122,7 +122,7 @@
   // share)" and save() commits it. The domain is checked against the label,
   // so a tab signed in to the wrong Workspace fails here instead of sharing.
   const shareWithOrg = async ({ domain, timeout = 8000 } = {}) => {
-    if (!domain) throw new Error('shareWithOrg needs { domain }, e.g. { domain: "forumvirium.fi" }');
+    if (!domain) throw new Error('shareWithOrg needs { domain }, e.g. { domain: "example.com" }');
     const errorsBefore = visibleErrors();
     if (errorsBefore.length) throw new Error(`page shows an error before starting: ${errorsBefore[0]}`);
 

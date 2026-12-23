@@ -5,8 +5,8 @@ allowed-tools: Bash(uv run *), Read, AskUserQuestion
 args: "[video-file | video-id]"
 argument-hint: path to a video to upload, or the id of an uploaded video to edit
 created: 2026-10-29
-modified: 2026-12-03
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # YouTube upload and edit (Data API v3)
@@ -40,7 +40,7 @@ libraries.
 ## Workflow: upload
 
 1. **Collect the metadata.** Title (100 characters max, no `<` or `>`),
-   description file (5000 bytes max), tags, category id (`categories --region FI`
+   description file (5000 bytes max), tags, category id (`categories --region <country code>`
    lists valid ids; the default is 22), privacy (default `private`).
    Chapter lines in the description come from `video-plugin`; the script checks
    YouTube's chapter rules (first at 0:00, at least 3, each at least 10 s) and
@@ -72,7 +72,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/youtube_api.py update <id> --title "New title
 uv run ${CLAUDE_SKILL_DIR}/scripts/youtube_api.py update <id> --description-file desc.txt
 ```
 
-`videos.update` deletes every mutable property of a named part that the request
+`videos.update` clears or resets most properties of a named part that the request
 omits, so a body carrying only a new title would wipe the description and tags.
 `update` therefore reads the current `snippet` and `status` first and resends
 them merged with the change. The dry run cannot read the live video; pass
@@ -81,7 +81,8 @@ them merged with the change. The dry run cannot read the live video; pass
 ## Verify
 
 Run `status <id>` after any write and compare `TITLE`, `PRIVACY` and
-`CHAPTER_COUNT` against what was sent. Processing is staged: SD is ready first,
+`CHAPTER_COUNT` against what was sent. The synthetic-media disclosure is not
+readable: `videos.list` never returns `containsSyntheticMedia`. Processing is staged: SD is ready first,
 HD a few minutes later. `PROCESSING_STATUS=processing` corresponds to Studio
 showing visibility as "Pending" (`Odottaa`).
 
@@ -95,7 +96,7 @@ showing visibility as "Pending" (`Odottaa`).
 | `videos.list`, `channels.list`, `videoCategories.list` | 1 unit | shared |
 
 Source: [Quota costs for API requests](https://developers.google.com/youtube/v3/determine_quota_cost)
-(page last updated 2026-10-15, read 2026-10-29). The separate upload bucket dates
+(page last updated 2026-12-03, read 2026-12-23). The separate upload bucket dates
 from 2026-06-01; before 2025-12-04 an upload cost about 1600 units
 ([revision history](https://developers.google.com/youtube/v3/revision_history)).
 
@@ -108,6 +109,7 @@ from 2026-06-01; before 2025-12-04 an upload cost about 1600 units
 | `http_403: forbidden` on `thumbnails.set` | Custom thumbnails need a verified YouTube account | Verify the account in YouTube, then retry `thumbnail` |
 | `http_403: quotaExceeded` | Daily quota spent | Wait for the reset at midnight Pacific Time |
 | `http_400: uploadLimitExceeded` | The channel has hit its own upload limit | Wait; this is a channel limit, not API quota |
+| Upload stops with a connection error | More than 8 retries in a row failed | Check the network and start the upload again |
 | `video_not_found` | Wrong id, or the token's channel does not own it | Run `whoami` |
 
 API facts, field limits and the OAuth setup steps: [REFERENCE.md](REFERENCE.md).
