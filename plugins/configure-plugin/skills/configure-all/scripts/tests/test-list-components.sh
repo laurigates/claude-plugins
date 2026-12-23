@@ -38,6 +38,7 @@ components:
   - name: configure-foo
     domain: alpha
     has_script: true
+    cost: probe
     types: all
   - name: configure-bar
     domain: beta
@@ -66,8 +67,8 @@ make_skill foo-standards
 write_manifest
 
 out1="$(bash "$lister" --manifest "${sandbox}/components.yaml" --skills-dir "${sandbox}/skills")"
-grep -q "^COMPONENT=configure-foo DOMAIN=alpha HAS_SCRIPT=true TYPES=all$" <<<"$out1" || fail "expected configure-foo row with script+domain:\n$out1"
-grep -q "^COMPONENT=configure-bar DOMAIN=beta HAS_SCRIPT=false TYPES=python$" <<<"$out1" || fail "expected configure-bar row:\n$out1"
+grep -q "^COMPONENT=configure-foo DOMAIN=alpha HAS_SCRIPT=true COST=probe TYPES=all$" <<<"$out1" || fail "expected configure-foo row with script+domain:\n$out1"
+grep -q "^COMPONENT=configure-bar DOMAIN=beta HAS_SCRIPT=false COST=read TYPES=python$" <<<"$out1" || fail "expected configure-bar row:\n$out1"
 grep -q "^COMPONENT_COUNT=2$" <<<"$out1" || fail "expected COMPONENT_COUNT=2:\n$out1"
 grep -q "^STATUS=OK$" <<<"$out1" || fail "expected STATUS=OK for clean fixture:\n$out1"
 pass "clean manifest lists components with STATUS=OK"
@@ -102,5 +103,16 @@ if grep -q "^COMPONENT=configure-bar " <<<"$out4"; then
   fail "did not expect configure-bar under --domain alpha:\n$out4"
 fi
 pass "--domain filters component rows"
+
+# -----------------------------------------------------------------------------
+# cost: outside probe|read|run is an ERROR; a row without it defaults to read
+# (configure-bar in the first case) (#3829)
+# -----------------------------------------------------------------------------
+sed 's/cost: probe/cost: cheap/' "${sandbox}/components.yaml" > "${sandbox}/cost.yaml"
+if out_cost="$(bash "$lister" --manifest "${sandbox}/cost.yaml" --skills-dir "${sandbox}/skills")"; then
+  fail "expected a non-zero exit on an unknown cost:\n$out_cost"
+fi
+grep -q 'TYPE=unknown_cost' <<<"$out_cost" || fail "expected an unknown_cost issue:\n$out_cost"
+pass "an unknown cost is an ERROR"
 
 echo "ALL TESTS PASSED"

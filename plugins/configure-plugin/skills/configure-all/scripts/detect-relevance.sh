@@ -276,18 +276,20 @@ type_allows() { # <types> : does the component's TYPES list include this project
   return 1
 }
 
-apply_n=0; review_n=0; skip_n=0
+apply_n=0; review_n=0; skip_n=0; run_n=0
 
 while IFS= read -r row; do
   case "$row" in COMPONENT=*) ;; *) continue ;; esac
   cname="${row#COMPONENT=}"; cname="${cname%% *}"
   ctypes="${row##* TYPES=}"
+  ccost="${row##* COST=}"; ccost="${ccost%% *}"
   if ! type_allows "$ctypes"; then
     tier="SKIP"; reason="type ${project_type} not in ${ctypes}"
   else
     read -r tier reason <<<"$(tier_for "$cname")"
   fi
-  echo "RELEVANCE=${cname} TIER=${tier} REASON=${reason// /_}"
+  echo "RELEVANCE=${cname} TIER=${tier} COST=${ccost} REASON=${reason// /_}"
+  if [ "$tier" != SKIP ] && [ "$ccost" = run ]; then run_n=$((run_n + 1)); fi
   case "$tier" in
     APPLY) apply_n=$((apply_n + 1)) ;;
     REVIEW) review_n=$((review_n + 1)) ;;
@@ -298,4 +300,5 @@ done <<<"$lister_out"
 echo "APPLY_COUNT=${apply_n}"
 echo "REVIEW_COUNT=${review_n}"
 echo "SKIP_COUNT=${skip_n}"
+echo "RUN_COUNT=${run_n}"
 finish

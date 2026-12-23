@@ -55,7 +55,7 @@ echo "STANDARDS_VERSION=${standards_version:-unknown}"
 
 # ---------------------------------------------------------------------------
 # Parse the flat manifest with awk (no yq dependency).
-# Emits: component <name> <domain> <has_script> <types>
+# Emits: component <name> <domain> <has_script> <types> <cost>
 #        domain <key> <title...>
 #        orchestrator/advisory/reference <name>
 # ---------------------------------------------------------------------------
@@ -72,12 +72,13 @@ parsed="$(awk '
     print "domain", key, title
     next
   }
-  section=="components" && /^  - name:/       { cname=$3; cdomain=""; cscript="false"; ctypes="all"; next }
+  section=="components" && /^  - name:/       { cname=$3; cdomain=""; cscript="false"; ctypes="all"; ccost="read"; next }
   section=="components" && /^    domain:/     { cdomain=$2; next }
   section=="components" && /^    has_script:/ { cscript=$2; next }
+  section=="components" && /^    cost:/       { ccost=$2; next }
   section=="components" && /^    types:/      {
     ctypes=$2
-    print "component", cname, cdomain, cscript, ctypes
+    print "component", cname, cdomain, cscript, ctypes, ccost
     next
   }
   (section=="orchestrators" || section=="advisory" || section=="reference") && /^  - / {
@@ -97,7 +98,7 @@ while read -r kind key title; do
 done <<< "$parsed"
 
 # Components (manifest → disk check)
-while read -r kind cname cdomain cscript ctypes; do
+while read -r kind cname cdomain cscript ctypes ccost; do
   [ "$kind" = "component" ] || continue
   if [ -n "$filter_domain" ] && [ "$cdomain" != "$filter_domain" ]; then
     continue
@@ -110,7 +111,11 @@ while read -r kind cname cdomain cscript ctypes; do
     add_issue "WARN" "script_missing" "${cname} has has_script=true but scripts/${cname}.sh is absent"
     cscript="false"
   fi
-  echo "COMPONENT=${cname} DOMAIN=${cdomain} HAS_SCRIPT=${cscript} TYPES=${ctypes}"
+  case "$ccost" in
+    probe|read|run) ;;
+    *) add_issue "ERROR" "unknown_cost" "${cname} has cost: ${ccost}; use probe, read or run" ;;
+  esac
+  echo "COMPONENT=${cname} DOMAIN=${cdomain} HAS_SCRIPT=${cscript} COST=${ccost} TYPES=${ctypes}"
   component_count=$((component_count + 1))
 done <<< "$parsed"
 
