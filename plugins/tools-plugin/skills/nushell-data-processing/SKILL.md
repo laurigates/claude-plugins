@@ -1,7 +1,7 @@
 ---
 created: 2025-12-25
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: nushell-data-processing
 description: Structured data processing with nushell — native tables, multi-format parsing (JSON/YAML/TOML/CSV/XML), pipelines, group-by. Use when running multi-step cross-format transforms awkward in jq.
 user-invocable: false
@@ -59,7 +59,8 @@ open report.csv
 # Convert between formats
 open data.json | to yaml
 open config.yaml | to json
-open data.csv | to json
+open data.csv | to json                             # every CSV field is a string
+open data.csv --raw | from csv --infer | to json    # numbers become ints/floats
 
 # Compact JSON output (for piping)
 open data.json | to json -r
@@ -95,7 +96,8 @@ open data.json | update name {|row| $row.name | str upcase}
 open data.json | upsert status "active"
 
 # Rename columns
-open data.json | rename old_name new_name
+open data.json | rename --column {old_name: new_name}   # by name
+open data.json | rename id label                        # by position: 1st and 2nd column
 
 # Remove columns
 open data.json | reject password secret_key
@@ -228,14 +230,16 @@ glob "**/package.json"
 ### CSV Processing
 
 ```nushell
-# Read CSV with headers
+# Read CSV with headers. `open` keeps every field a string, so
+# `where amount > 100` fails until the column is converted
 open data.csv
+| into int amount
 | where amount > 100
 | select date description amount
 | sort-by date
 
-# Write CSV
-open data.json | to csv | save output.csv
+# Write CSV (without --force, save refuses to overwrite)
+open data.json | to csv | save --force output.csv
 ```
 
 ## Agentic Optimizations
@@ -255,7 +259,7 @@ open data.json | to csv | save output.csv
 | Flag | Description |
 |------|-------------|
 | `-c` | Execute command string |
-| `-r` | Raw output (no formatting) |
+| `to json -r` | Compact JSON, no whitespace |
 | `--reverse` | Reverse sort order |
 | `--to-table` | Output as table (group-by) |
 
@@ -266,7 +270,8 @@ open data.json | to csv | save output.csv
 | String | Int | `"42" \| into int` |
 | String | Float | `"3.14" \| into float` |
 | Int | String | `42 \| into string` |
-| List | Table | `[[a b]; [1 2] [3 4]]` |
+| CSV column | Int | `$table \| into int amount` |
+| (literal) | Table | `[[a b]; [1 2] [3 4]]` |
 
 ### String Operations
 
@@ -277,7 +282,8 @@ open data.json | to csv | save output.csv
 "hello world" | split row " "  # [hello, world]
 ["a" "b"] | str join ","       # a,b
 "hello" | str contains "ell"   # true
-"hello" | str replace "l" "L"  # heLLo
+"hello" | str replace "l" "L"        # heLlo (first match only)
+"hello" | str replace --all "l" "L"  # heLLo
 ```
 
 ### Path Operations
@@ -285,7 +291,7 @@ open data.json | to csv | save output.csv
 ```nushell
 "/path/to/file.txt" | path basename    # file.txt
 "/path/to/file.txt" | path dirname     # /path/to
-"/path/to/file.txt" | path extension   # txt
+"/path/to/file.txt" | path parse | get extension   # txt
 "relative/path" | path expand          # /absolute/path
 "/some/path" | path exists             # true/false
 ```

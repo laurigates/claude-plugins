@@ -311,7 +311,6 @@ Examples:
     else:
         # Default to current directory with generated subdirectory
         output_dir = Path.cwd() / "generated"
-        output_dir.mkdir(parents=True, exist_ok=True)
         output_path = generate_output_path(output_dir)
 
     # Collect reference images
@@ -319,6 +318,10 @@ Examples:
     if len(reference_images) > MAX_REFERENCE_IMAGES:
         print(f"Warning: Using only first {MAX_REFERENCE_IMAGES} reference images")
         reference_images = reference_images[:MAX_REFERENCE_IMAGES]
+    # A render that silently ignores a mistyped reference still costs money
+    missing = [str(p) for p in reference_images if not p.is_file()]
+    if missing:
+        parser.error(f"Reference image not found: {', '.join(missing)}")
 
     # Initialize client
     client = create_client()
@@ -338,8 +341,9 @@ Examples:
         reference_images=reference_images if reference_images else None,
     )
 
-    if result:
-        print(f"\nSuccess! Image saved to: {result}")
+    if not result:
+        sys.exit(1)
+    print(f"\nSuccess! Image saved to: {result}")
 
 
 if __name__ == "__main__":

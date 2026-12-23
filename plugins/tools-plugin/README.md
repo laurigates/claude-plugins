@@ -41,7 +41,7 @@ Collection of general-purpose development utilities for file finding, text searc
 | `terminal-output-styling` | Human-facing terminal output — colour only on a TTY, `NO_COLOR`/`FORCE_COLOR`, one meaning per colour, aligned blocks and a closing tally, tests with a teeth check |
 | `cli-smoke-recipes` | Advisory pattern for exposing transforming modules via CLI plus a bulk-smoke justfile recipe — decoders, codecs, parsers, formatters |
 | `imagemagick-conversion` | Image conversion and manipulation |
-| `hf-downloads` | Disk-safe Hugging Face model downloads — HF_HOME/xet cache redirection, gated-repo auth, staging pattern |
+| `hf-downloads` | Disk-safe Hugging Face model downloads — HF_HOME cache redirection, gated-repo auth, staging pattern |
 | `apptainer` | Run OCI images as rootless batch jobs on a Linux GPU box — `--nv` passthrough, digest-pinned SIF files, cache off the root disk |
 
 ### Diagrams
@@ -118,7 +118,7 @@ mmdc -i diagram.mmd -o out.svg -t dark # Dark theme
 
 ```bash
 d2 diagram.d2 diagram.svg             # Convert to SVG
-d2 --watch --browser diagram.d2       # Live preview
+d2 --watch diagram.d2                 # Live preview
 d2 -t 101 diagram.d2 out.svg          # Themed output
 d2 --sketch diagram.d2 out.svg        # Hand-drawn style
 ```
@@ -133,7 +133,7 @@ d2 --sketch diagram.d2 out.svg        # Hand-drawn style
 ### Disk-Safe Hugging Face Downloads
 
 ```bash
-# Redirect hub + xet cache to the same disk as the destination (avoids ENOSPC on root)
+# Redirect the cache to the same disk as the destination (avoids ENOSPC on root)
 HF_HOME=/big/disk/hf-cache hf download <repo> <file> --local-dir /big/disk/staging
 
 # Fix gated-repo 401s under HF_HOME (token read from $HF_HOME/token, not ~/.cache)

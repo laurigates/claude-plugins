@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2025-12-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: imagemagick-conversion
 description: "ImageMagick image manipulation: format conversion, resizing, batch processing, quality. Use when converting, resizing, batch-processing, or generating thumbnails."
 user-invocable: false
@@ -10,9 +10,6 @@ model: sonnet
 ---
 
 # ImageMagick Image Conversion
-
-**Project:** Project-independent
-**Gitignored:** Yes
 
 ## Trigger
 
@@ -43,7 +40,7 @@ magick image.jpg image.png
 magick photo.png photo.webp
 ```
 
-**Batch convert all JPEGs to PNG:**
+**Batch convert all JPEGs to PNG** (overwrites an existing `name.png` without asking):
 ```bash
 magick mogrify -format png *.jpg
 ```
@@ -78,7 +75,7 @@ magick image.jpg -resize 800x600 output.jpg
 
 **Resize to exact dimensions (ignore aspect ratio):**
 ```bash
-magick image.jpg -resize 800x600! output.jpg
+magick image.jpg -resize '800x600!' output.jpg
 ```
 
 **Resize only if larger:**
@@ -122,19 +119,22 @@ magick image.jpg -thumbnail 200x200 -background white -gravity center -extent 20
 
 ### Batch Operations
 
-**Resize all images in directory:**
+**Resize all images in directory** (`-path` must exist; `mogrify` does not create it):
 ```bash
+mkdir -p resized
 magick mogrify -resize 800x600 -path resized/ *.jpg
 ```
 
 **Convert and resize in one operation:**
 ```bash
+mkdir -p output
 magick mogrify -resize 1200x -format webp -quality 85 -path output/ *.jpg
 ```
 
-**Process specific file types:**
+**Process specific file types** (quoted, so ImageMagick expands them; in zsh an unquoted `*.gif` with no match aborts the whole command):
 ```bash
-magick mogrify -resize 50% -path smaller/ *.{jpg,png,gif}
+mkdir -p smaller
+magick mogrify -resize 50% -path smaller/ '*.jpg' '*.png'
 ```
 
 ### Image Information
@@ -166,9 +166,9 @@ magick image.jpg -flop flipped.jpg
 magick image.jpg -flip flipped.jpg
 ```
 
-**Crop to specific region:**
+**Crop to specific region** (`+repage` drops the old canvas offset, which PNG and GIF otherwise keep):
 ```bash
-magick image.jpg -crop 800x600+100+100 cropped.jpg
+magick image.jpg -crop 800x600+100+100 +repage cropped.jpg
 ```
 
 **Auto-orient based on EXIF:**
@@ -183,13 +183,13 @@ magick image.jpg -strip output.jpg
 
 ## Important Notes
 
-### mogrify vs convert
+### mogrify vs magick
 
 - **`magick mogrify`**: Modifies files in-place or writes to specified path
   - Use `-path` option to preserve originals
   - Efficient for batch operations
 
-- **`magick convert`** (or just `magick`): Creates new files
+- **`magick input … output`**: Creates new files. The old `convert` name is deprecated in ImageMagick 7 and prints a warning
   - Always preserves original
   - Better for single-file operations
 
@@ -224,12 +224,14 @@ magick original.jpg -resize 50% test-output/test.jpg
 **Use `-path` with mogrify to preserve originals:**
 ```bash
 # This preserves originals in current directory
+mkdir -p resized
 magick mogrify -resize 800x -path resized/ *.jpg
 ```
 
 **Quote wildcards in shell:**
 ```bash
 # Prevents premature shell expansion
+mkdir -p output
 magick mogrify -resize '800x600>' -path output/ '*.jpg'
 ```
 
@@ -241,11 +243,10 @@ magick mogrify -resize '800x600>' -path output/ '*.jpg'
 # Create optimized versions for web
 mkdir -p web-optimized
 
-# Convert to WebP with quality 85, resize to max 1920px width
-magick mogrify -resize 1920x -quality 85 -format webp -path web-optimized/ *.jpg
-
-# Strip metadata to reduce size
-magick mogrify -strip web-optimized/*.webp
+# Rotate per EXIF, strip metadata, shrink to at most 1920px wide, write WebP.
+# One pass: a second mogrify over the .webp files would re-compress them.
+# '1920x>' only shrinks; a plain 1920x also enlarges smaller images
+magick mogrify -auto-orient -strip -resize '1920x>' -quality 85 -format webp -path web-optimized/ *.jpg
 ```
 
 ### Thumbnail Generation
@@ -283,7 +284,7 @@ magick -version
 
 **Verify supported formats:**
 ```bash
-magick identify -list format
+magick -list format
 ```
 
 **Test command on single file first:**

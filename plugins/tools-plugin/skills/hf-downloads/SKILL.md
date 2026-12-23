@@ -1,10 +1,10 @@
 ---
 name: hf-downloads
-description: "Hugging Face model downloads without filling root disk — HF_HOME/xet cache redirection, token/gated-repo auth, staging pattern. Use when downloading HF models, hf download errors, ENOSPC during downloads, or GatedRepoError/401s."
-allowed-tools: Bash(hf download *), Bash(mkdir *), Bash(mv *), Bash(cp *), Bash(stat *), Read
+description: "Hugging Face model downloads without filling root disk — HF_HOME cache redirection, token/gated-repo auth, staging pattern. Use when downloading HF models, hf download errors, ENOSPC during downloads, or GatedRepoError/401s."
+allowed-tools: Bash(hf download *), Bash(hf models *), Bash(df *), Bash(mkdir *), Bash(mv *), Bash(cp *), Bash(stat *), Read
 created: 2026-07-05
-modified: 2026-11-26
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Hugging Face Downloads
@@ -13,49 +13,53 @@ Download Hugging Face models to a big disk without filling root, authenticate ag
 
 Scoped to `huggingface_hub` / `hf`. For disk-full recovery in general — reclaiming space, hunting what filled the disk — use `macos-plugin:macos-disk-usage` instead.
 
-## The Core Trap: `--local-dir` Does Not Cover Transfer State
+## The Core Trap: Without `--local-dir` Everything Lands in `~/.cache`
 
-`--local-dir` only controls where the **final** file lands. HF still writes intermediate transfer state — the hub manifest and, critically, **xet transfer chunks** — to `~/.cache/huggingface/{hub,xet}` regardless.
-
-```sh
-hf download <repo> <file> --local-dir /big/disk/staging
-```
-
-The `<file>` argument is **required in practice**, not optional: `hf download <repo>` with no file downloads the **entire repo**, including any `demo/`, `examples/`, or `obsolete/` directories it carries — there is no listing or confirmation step first. To see what's in a repo before downloading, use the listing recipe below rather than dropping the file argument.
-
-The final file lands on `/big/disk/`, but the xet chunks stage under `~/.cache/huggingface/xet/`. Xet is HF's newer transfer protocol: it stages compressed blocks under `~/.cache` while reconstructing the file, and those staged blocks are **roughly file-sized**. On a small root disk the symptom is:
+`hf download <repo> <file>` stores the file under `$HF_HOME/hub`, by default
+`~/.cache/huggingface/hub`. On a small root disk a multi-GB model ends in:
 
 ```
 OSError: I/O error: IO Error: No space left on device (os error 28)
 ```
 
-## Listing a Repo's Files Before Downloading
+Two settings redirect it:
 
-Reaching for a bare `hf download <repo>` to see what a repo contains fetches the whole thing instead — there is no listing subcommand. Use one of these instead:
+| Setting | What moves |
+|---|---|
+| `--local-dir /big/disk/staging` | The file, its `.incomplete` partial and its metadata (under `<local-dir>/.cache/huggingface/`) |
+| `HF_HOME=/big/disk/hf-cache` | The hub cache (`$HF_HOME/hub`), the xet directory (`$HF_HOME/xet`) and the token file (see [Auth](#auth-the-token-file-moves-with-hf_home)) |
 
-```sh
-# List files without downloading anything
-python3 -c "from huggingface_hub import HfApi; print('\n'.join(HfApi().list_repo_files('<repo>')))"
-
-# Download only a subset by glob, skipping demo/examples/obsolete directories
-hf download <repo> --include 'model.safetensors' --include '*.json' --local-dir /big/disk/staging
-```
-
-`--include` / `--exclude` accept glob patterns and compose (`--exclude 'demo/*' --exclude 'obsolete/*'` to keep everything else). Prefer naming the files you want over excluding the ones you don't — the file argument stays load-bearing either way.
-
-## Fix: `HF_HOME` Is the Umbrella
-
-Setting `HF_HOME` relocates both `HF_HUB_CACHE` (`$HF_HOME/hub`) and `HF_XET_CACHE` (`$HF_HOME/xet`) onto the same disk as the destination:
+Set both. Older `hf_xet` releases also kept a chunk cache in `~/.cache/huggingface/xet`
+during downloads, even with `--local-dir`; current ones use that directory for
+uploads and logs only (`huggingface_hub` 2.8: 64 KB there after a 523 MB
+download). `HF_HOME` covers the old behaviour too.
 
 ```sh
 HF_HOME=/big/disk/hf-cache hf download <repo> <file> --local-dir /big/disk/staging
 ```
 
-`HF_HOME` is a path, not a secret, so persist it by exporting in `.zshenv`/`.zshrc`, a mise `[env]` block, or a per-project `.envrc` (direnv). On a machine whose root is small:
+`HF_HOME` is a path, not a secret, so persist it by exporting in `.zshenv`/`.zshrc`, a mise `[env]` block, or a per-project `.envrc` (direnv).
+
+## Listing a Repo's Files Before Downloading
+
+The `<file>` argument is **required in practice**: `hf download <repo>` without it
+fetches the **entire repo**, including any `demo/`, `examples/` or `obsolete/`
+directories, without asking. Look first:
 
 ```sh
-export HF_HOME=/mnt/big-disk/hf-cache
+# Files in the repo (-R: every subdirectory)
+hf models ls -R <repo>
+# ...or from Python, where the installed CLI predates `hf models ls <repo>`
+python3 -c "from huggingface_hub import HfApi; print('\n'.join(HfApi().list_repo_files('<repo>')))"
+
+# What a given download would fetch, with sizes
+hf download <repo> --include '*.safetensors' --dry-run
+
+# Download only a subset by glob
+hf download <repo> --include 'model.safetensors' --include '*.json' --local-dir /big/disk/staging
 ```
+
+`--include` / `--exclude` accept glob patterns and compose (`--exclude 'demo/*' --exclude 'obsolete/*'` to keep everything else). Prefer naming the files you want over excluding the ones you don't.
 
 ## Two-Stage Staging Pattern
 
@@ -70,21 +74,25 @@ rm -rf /big/disk/staging
 
 **Never stage on `/tmp`.** `/tmp` is sometimes tmpfs (RAM-backed), and on installs that put `/` on a small SSD it fills root fast. Always stage on a disk you've verified with `df -h`. The Claude Code harness also writes Bash output files to `/tmp/claude-<uid>/`, so a full `/tmp` stops Bash entirely.
 
-## Auth: Token Location Diverges Under `HF_HOME`
+## Auth: The Token File Moves With `HF_HOME`
 
-`hf auth login` writes the token to the **fixed path** `~/.cache/huggingface/token`. But when `HF_HOME` is set, the SDK and CLI read their token from `$HF_HOME/token` instead. The two paths diverge silently: every gated download under `HF_HOME=…` 401s with `GatedRepoError`, even though `hf auth whoami` works fine (it reads `~/.cache/huggingface/token`).
+`hf auth login` and every read of the token use `$HF_HOME/token`, or
+`~/.cache/huggingface/token` when `HF_HOME` is unset. Log in **without**
+`HF_HOME` and download **with** it, and the download finds no token: gated files
+fail with `GatedRepoError` (401) although `hf auth whoami` works in a shell that
+does not set `HF_HOME`.
 
-**Signature of this mismatch:** `model_info()` calls succeed (metadata is public), `LICENSE.md` fetches return 200, but `*.safetensors` fetches under the same auth return 401.
+**Signature of this mismatch:** `model_info()` calls succeed (metadata is public), `LICENSE.md` fetches return 200, but `*.safetensors` fetches return 401.
 
 Two fixes — prefer `HF_TOKEN` scoped to one command for ephemeral use, copy the file for persistent setups:
 
 ```sh
-# Ephemeral: HF_TOKEN is read directly, bypassing the file-location lookup.
+# Ephemeral: HF_TOKEN is read directly, bypassing the file lookup.
 # Set it on the one command rather than exporting it into the shell.
 export HF_HOME=/big/disk/hf-cache
 HF_TOKEN="$(cat ~/.cache/huggingface/token)" hf download <repo> <file> --local-dir /big/disk/staging
 
-# Persistent: copy the token into the HF_HOME location after login
+# Persistent: copy the token into the HF_HOME location (or log in again with HF_HOME set)
 cp ~/.cache/huggingface/token "$HF_HOME/token"
 ```
 
@@ -102,14 +110,14 @@ Diagnostic page: <https://huggingface.co/settings/gated-repos> lists every gated
 
 ## Pre-Download Size Check
 
-For very large files, HEAD-check the download URL before committing (see REFERENCE.md for the script). Then confirm the destination disk's free space is at least **2× that** (staging + final), or **1×** if `HF_HOME` is on the destination disk itself.
+`hf download <repo> <file> --dry-run` prints the size. The staging disk needs that much free. A `mv` to another filesystem needs it again at the destination; a `mv` within one filesystem is a rename and needs nothing extra.
 
 ## Background Downloads
 
-Multi-GB downloads should run via Bash `run_in_background: true`. The harness notifies on completion — do not poll. After completion, move staged files into place, remove the staging dir, and **verify sizes** against the HEAD-reported `Content-Length`:
+Multi-GB downloads should run via Bash `run_in_background: true`. The harness notifies on completion — do not poll. After completion, move staged files into place, remove the staging dir, and **verify sizes** against the size the dry run or the HEAD probe in REFERENCE.md reports:
 
 ```sh
-stat -c '%s' /destination/<file>
+stat -c '%s' /destination/<file>   # macOS: stat -f '%z'
 ```
 
 `hf download` exiting with code 1 **while the `.safetensors` files are on disk at full size** usually means the **post-download cache cleanup** ran out of root disk, not that the transfer failed. Verify file sizes before re-downloading.
@@ -119,11 +127,13 @@ stat -c '%s' /destination/<file>
 | Context | Command |
 |---------|---------|
 | Redirect all cache to the big disk | `HF_HOME=/big/disk/hf-cache hf download <repo> <file> --local-dir /big/disk/staging` |
+| List repo files | `hf models ls -R <repo>` |
+| Size before downloading | `hf download <repo> <file> --dry-run` |
 | Bypass token-location lookup | `HF_TOKEN="$(cat ~/.cache/huggingface/token)" hf download <repo> <file> ...` |
 | Verify final size vs Content-Length | `stat -c '%s' /destination/<file>` |
 | Confirm staging disk has room | `df -h /big/disk` |
 
-For the gated-access HEAD probe and the pre-download size-check scripts, see [REFERENCE.md](REFERENCE.md).
+For the gated-access HEAD probe and an exact byte count, see [REFERENCE.md](REFERENCE.md).
 
 ## Related
 

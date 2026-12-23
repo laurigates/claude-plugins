@@ -2,10 +2,10 @@
 name: mermaid-diagrams
 description: Render Mermaid diagrams (mmdc) to SVG/PNG/PDF — flowcharts, sequence, ERDs, class, state, Gantt, pie, gitGraph. Use when rendering .mmd or embedding diagrams in GitHub Markdown.
 user-invocable: false
-allowed-tools: Bash(mmdc *), Bash(npx @mermaid-js/mermaid-cli *), Read, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(mmdc *), Bash(npx @mermaid-js/mermaid-cli *), Bash(id *), Read, Write, Grep, Glob, TodoWrite
 created: 2025-12-26
-modified: 2026-12-03
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Mermaid Diagrams
@@ -37,6 +37,10 @@ npm install -g @mermaid-js/mermaid-cli
 # npx (no install)
 npx @mermaid-js/mermaid-cli -i input.mmd -o output.svg
 ```
+
+`mmdc` renders in a headless Chrome that Puppeteer downloads at install time.
+If that download was skipped or blocked, point it at an installed browser with
+`"executablePath"` in the [Puppeteer config](#linux-sandbox-issues).
 
 ## Essential Commands
 
@@ -75,11 +79,12 @@ mmdc -i diagram.mmd -o diagram.png -b '#ffffff'
 ### Image Settings
 
 ```bash
-# Set dimensions (PNG)
-mmdc -i diagram.mmd -o diagram.png -w 1920 -H 1080
-
-# Scale factor
+# Scale factor (a sharper PNG of the natural size)
 mmdc -i diagram.mmd -o diagram.png -s 2
+
+# Target size: the longer side, before --scale. v12 replaced
+# the older -w/--width and -H/--height, which are now unknown options
+mmdc -i diagram.mmd -o diagram.png --size 1920
 ```
 
 ### Batch Rendering
@@ -225,8 +230,8 @@ graph TD
 # Using Docker
 docker run --rm -v "$(pwd)":/data minlag/mermaid-cli -i /data/diagram.mmd -o /data/output.svg
 
-# With UID for correct permissions
-docker run -u $UID --rm -v "$(pwd)":/data minlag/mermaid-cli -i /data/diagram.mmd
+# As your own user, so the output file is not owned by the image's user
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli -i /data/diagram.mmd
 ```
 
 ## Quick Reference
@@ -235,12 +240,12 @@ docker run -u $UID --rm -v "$(pwd)":/data minlag/mermaid-cli -i /data/diagram.mm
 |------|-------------|
 | `-i, --input` | Input file (use `-` for stdin) |
 | `-o, --output` | Output file (determines format) |
-| `-t, --theme` | Theme: default, dark, forest, neutral |
+| `-t, --theme` | Theme: default, dark, forest, neutral, base, neo, redux and variants |
 | `-b, --backgroundColor` | Background color |
 | `-C, --cssFile` | Custom CSS file |
 | `-c, --configFile` | Mermaid config JSON |
-| `-w, --width` | Output width (PNG) |
-| `-H, --height` | Output height (PNG) |
+| `--size` | Target size in px, longer side (v12+) |
+| `-e, --outputFormat` | svg, png or pdf, for stdout or an odd extension |
 | `-s, --scale` | Scale factor |
 | `-p, --puppeteerConfigFile` | Puppeteer config |
 | `-h, --help` | Show help |
@@ -304,7 +309,10 @@ mmdc -p puppeteer-config.json -i diagram.mmd -o diagram.svg
 
 ### Large Diagrams
 
+`mmdc` has no timeout flag. Mermaid itself refuses oversized input
+("Maximum text size in diagram exceeded"); raise its limits in a config file:
+
 ```bash
-# Increase timeout
-mmdc -i large.mmd -o large.svg --timeout 60000
+echo '{"maxTextSize": 200000, "maxEdges": 2000}' > mermaid.json
+mmdc -c mermaid.json -i large.mmd -o large.svg
 ```
