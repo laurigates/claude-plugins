@@ -1,10 +1,10 @@
 ---
 name: gcp-throwaway-vm
 description: "Throwaway GCE VMs for benchmarks: project per run, budget and teardown order, zone fallback, older GCP kernels. Use when renting a GCP VM to run a test, then deleting it."
-allowed-tools: Bash(gcloud projects create *), Bash(gcloud projects describe *), Bash(gcloud projects delete *), Bash(gcloud billing projects describe *), Bash(gcloud billing projects link *), Bash(gcloud billing budgets create *), Bash(gcloud billing budgets list *), Bash(gcloud billing budgets delete *), Bash(gcloud services enable *), Bash(gcloud compute instances create *), Bash(gcloud compute instances list *), Bash(gcloud compute instances get-serial-port-output *), Bash(gcloud compute instances delete *), Bash(gcloud compute project-info describe *), Bash(gcloud compute regions describe *), Bash(gcloud config list *), Bash(jq *), Bash(grep *), Read
+allowed-tools: Bash(gcloud projects create *), Bash(gcloud projects describe *), Bash(gcloud projects delete *), Bash(gcloud billing projects describe *), Bash(gcloud billing projects link *), Bash(gcloud billing budgets create *), Bash(gcloud billing budgets list *), Bash(gcloud billing budgets delete *), Bash(gcloud services enable *), Bash(gcloud compute instances create *), Bash(gcloud compute instances list *), Bash(gcloud compute instances get-serial-port-output *), Bash(gcloud compute instances delete *), Bash(gcloud compute images list *), Bash(gcloud compute machine-types list *), Bash(gcloud compute disks list *), Bash(gcloud compute addresses list *), Bash(gcloud compute snapshots list *), Bash(gcloud compute project-info describe *), Bash(gcloud compute regions describe *), Bash(gcloud config list *), Bash(jq *), Bash(grep *), Read
 created: 2026-10-29
-modified: 2026-11-14
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Throwaway GCP VMs for Controlled Tests
@@ -26,6 +26,11 @@ BA=$(gcloud billing projects describe <existing-project> "$A" --format='value(bi
 gcloud billing projects link "$P" --billing-account="${BA#billingAccounts/}" "$A"
 gcloud services enable compute.googleapis.com --project="$P" "$A"
 ```
+
+`$A` and `$P` stand for these values throughout this skill. Shell variables do
+not survive between Bash tool calls: write the literal values into each command,
+or keep the steps in one script. An empty `"$A"` makes gcloud fail or, with
+`--account` missing, use the active account.
 
 Pass `--account` (and `--project`) on **every** command instead of
 `gcloud config set account` or switching configurations. The active
@@ -80,7 +85,7 @@ appears in the guest as `/dev/disk/by-id/google-data`, a stable path for
 | `debian-11`, `ubuntu-2004` | retired, "not found" |
 
 Check what exists before scripting:
-`gcloud compute images list --filter='family~ubuntu' --format='value(family)' | sort -u`.
+`gcloud compute images list --project="$P" "$A" --filter='family~ubuntu' --format='value(family)' | sort -u`.
 
 ### Booting an Older Kernel: Use the GCP Flavour
 
@@ -128,7 +133,8 @@ key propagates. Retry in an `until` loop with a bound rather than a fixed
 
 Distribution packages can be too old for the test: Ubuntu 22.04's apt
 `hyperfine` is 1.12 and has no `-N`. Install a current one with
-`cargo install --locked hyperfine` when the flag is needed.
+`cargo install --locked hyperfine` when the flag is needed (2.0 runs commands
+without a shell by default; `-S` restores it).
 
 Observed 2026-10 (filesystem benchmarks on two `n2-standard-8` VMs with a
 100 GB `pd-ssd` data disk each, ~1.5 h, personal account): the traps in this
@@ -140,7 +146,9 @@ skill come from that run. Cost was not measured.
 |---|---|
 | Machine types in a zone | `gcloud compute machine-types list --zones=<z> --filter='name=n2-standard-8' --project="$P" "$A" --format='value(name)'` |
 | VM state | `gcloud compute instances list --project="$P" "$A" --format='value(name,zone.basename(),status)'` |
-| Leftover resources | `gcloud compute disks list --project="$P" "$A" --format='value(name)'` (also `addresses`, `snapshots`) |
+| Leftover disks | `gcloud compute disks list --project="$P" "$A" --format='value(name)'` |
+| Leftover addresses | `gcloud compute addresses list --project="$P" "$A" --format='value(name)'` |
+| Leftover snapshots | `gcloud compute snapshots list --project="$P" "$A" --format='value(name)'` |
 | Booted kernel | `gcloud compute ssh <vm> --zone=<z> --project="$P" "$A" --command='uname -r; uptime -s'` |
 | Project state | `gcloud projects describe "$P" "$A" --format='value(lifecycleState)'` |
 
