@@ -1,6 +1,6 @@
 ---
 created: 2026-04-29
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -175,6 +175,13 @@ If blocking happens **3 times in a row** or **20 times total** in a session, aut
 In `-p` (non-interactive) mode there is no user to prompt — repeated blocks abort the session.
 
 When a safety check declines to review an action or gives no answer, the action is denied once instead of retried in a loop; retries back off, and the turn stops after ten denials in a row (2.1.280). Since 2.1.296 such a call shows as a dim "Not run" row instead of a red error, and since 2.1.314 it is no longer reported as blocked. Blocked-call messages name the command and point to `/permissions`, and its recently-blocked list refuses to approve a call it cannot show in full (2.1.314). In Cowork cloud, a hook's allow of an MCP tool call counts as no answer (2.1.314).
+
+### When the Safety Check Cannot Run (2.1.336–2.1.339)
+
+- **Headless runs fail.** `claude -p` and SDK runs end with `is_error: true` and exit 1 when auto mode could not check an action (2.1.337). `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` opts out. In CI, grant what the job needs with `--allowedTools` instead of relying on the check.
+- **Interactive sessions ask** in more cases instead of refusing, about actions and about new hosts that sandboxed commands try to reach (2.1.339).
+- **The built-in check is ending** in direct-API and gateway sessions that do not get the server-side check; a warning says so (2.1.339). It also warns about hooks that edit tool input (`hooks-reference.md` § PreToolUse).
+- Auto mode reviews more Bash and PowerShell commands (2.1.336). Its one-time question before the first read outside the working directories is gone; `permissions.blockReadsOutsideWorkingDirectories` still blocks those reads (2.1.339).
 
 ## Cost and Latency
 

@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -279,6 +279,15 @@ Admins can set `pluginSuggestionMarketplaces` in managed settings to allowlist t
 A plugin MCP server with an unset config variable (e.g. `"args": ["--api-key", "${MY_API_KEY}"]` where `MY_API_KEY` is missing) now surfaces a "config issue" message with a copy-pasteable fix-it hint, instead of the generic "connection failed" error that obscured the root cause.
 
 Under reftable repositories, plugin marketplaces re-cloned on every refresh and git plugins showed version "unknown"; both were fixed in 2.1.302. The PowerShell tool finds commands in a plugin's `bin/` since 2.1.302.
+
+### Install, List and Cloud Loading (2.1.333–2.1.339)
+
+- `/plugin install` takes a `git@`, `https://` or `owner/repo` address (2.1.337), and `<name>@<marketplace>` installs at user scope right away (2.1.339). Open sessions load plugins installed elsewhere without `/reload-plugins`.
+- **`bin/`:** `claude plugin validate` warns about files there, because claude.ai refuses such a plugin, and `--strict` fails (2.1.336). No plugin here ships `bin/`; keep helpers in `scripts/`.
+- `claude plugin validate` prints a `Runs` list of the commands and servers a plugin's files name (2.1.333).
+- **Cloud sessions load plugins and mods from a repository's `.claude/skills`** (2.1.335). There, a hook that reaches outside its plugin's folder with `../` fails and can block shell commands. `hooks/../scripts/` stays inside. The drift probes in blueprint, configure, evaluate and git-plugin also look for a sibling plugin above their own folder, so they do not work vendored that way.
+- Plugins fetched during a headless first start (`-p`, Agent SDK) may not load until a later start or an SDK reload (2.1.335). A CI job installs its plugins in a step before `claude -p`.
+- `claude plugin list --json` has `requiredByOrganization` (2.1.335). `claude plugin update` falls back to HTTPS without SSH (2.1.336). The `/plugin` usage page counts a plugin's skills and their context cost (2.1.337).
 
 ## Plugin Dependency Enforcement (2.1.143+)
 
