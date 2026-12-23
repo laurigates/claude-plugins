@@ -4,9 +4,9 @@ description: Claude Code hooks configuration and development. Use when the user 
 user-invocable: false
 allowed-tools: Bash(cat *), Read, Write, Edit, Glob, Grep, TodoWrite
 created: 2025-12-16
-modified: 2026-12-03
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 # Claude Code Hooks Configuration
@@ -27,7 +27,7 @@ Expert knowledge for configuring and developing Claude Code hooks to automate wo
 ## Core Concepts
 
 **What Are Hooks?**
-Hooks are user-defined shell commands that execute at specific points in Claude Code's lifecycle. Unlike relying on Claude to "decide" to run something, hooks provide **deterministic, guaranteed execution**.
+Hooks are user-defined handlers (shell commands, HTTP calls, MCP tools or LLM prompts) that execute at specific points in Claude Code's lifecycle. Unlike relying on Claude to "decide" to run something, hooks provide **deterministic, guaranteed execution**.
 
 **Why Use Hooks?**
 
@@ -39,34 +39,36 @@ Hooks are user-defined shell commands that execute at specific points in Claude 
 
 ## Hook Lifecycle Events
 
-| Event                  | When It Fires                              | Key Use Cases                              |
-| ---------------------- | ------------------------------------------ | ------------------------------------------ |
-| **SessionStart**       | Session begins/resumes                     | Environment setup, context loading         |
-| **SessionEnd**         | Session terminates                         | Cleanup, state persistence                 |
-| **UserPromptSubmit**   | User submits prompt                        | Input validation, context injection        |
-| **UserPromptExpansion** | A typed skill/command/MCP prompt expands, before it reaches Claude | Block a command, inject skill-specific context, log invocations |
-| **PreToolUse**         | Before tool execution                      | Permission control, blocking dangerous ops |
-| **PostToolUse**        | After tool completes                       | Auto-formatting, logging, validation       |
-| **PostToolUseFailure** | After tool execution fails                 | Retry decisions, error handling            |
-| **PermissionRequest**  | Claude requests permission for a tool      | Auto approve/deny without user prompt      |
-| **PermissionDenied**   | Auto mode denies a tool call               | Audit denials, tell the model it may retry (`retry: true`) |
-| **PostToolBatch**      | A batch of parallel tool calls has resolved, before the next model call | Inject context once per batch, stop the loop |
-| **Stop**               | **Main agent** finishes responding         | Notifications, git reminders               |
-| **SubagentStart**      | Subagent (Task tool) is about to start     | Input modification, context injection      |
-| **SubagentStop**       | **Subagent** finishes                      | Per-task completion evaluation             |
-| **WorktreeCreate**     | New git worktree created via EnterWorktree | Worktree setup, dependency install         |
-| **WorktreeRemove**     | Worktree removed after session exits       | Cleanup, uncommitted changes alert         |
-| **TeammateIdle**       | Teammate in agent team goes idle           | Assign additional tasks to teammate        |
-| **TaskCompleted**      | Task in shared task list marked complete   | Validation gates before task acceptance    |
-| **PreCompact**         | Before context compaction                  | Transcript backup                          |
-| **Notification**       | Claude sends notification                  | Custom alerts                              |
-| **ConfigChange**       | Claude Code settings change at runtime     | Audit config changes, validation           |
-| **PreModelSwitch**     | Before the session model changes (`/model`, `fallbackModel`, safety-classifier fallback) | Audit or record the outgoing model |
-| **PostModelSwitch**    | After the session model has changed        | Re-apply per-model settings, log the new model |
+| Event | When It Fires | Key Use Cases |
+|---|---|---|
+| **SessionStart** | Session begins, resumes, or restarts after `/clear` or compaction | Environment setup, context loading |
+| **SessionEnd** | Session terminates | Cleanup, state persistence |
+| **UserPromptSubmit** | User submits prompt | Input validation, context injection |
+| **UserPromptExpansion** | A typed skill/command/MCP prompt expands, before it reaches Claude | Block a command, inject skill-specific context |
+| **PreToolUse** | Before tool execution | Permission control, blocking dangerous ops |
+| **PostToolUse** | After a tool succeeds | Auto-formatting, logging, validation |
+| **PostToolUseFailure** | After a tool fails | Error handling, guidance for the retry |
+| **PostToolBatch** | A batch of parallel tool calls has resolved, before the next model call | Inject context once per batch, stop the loop |
+| **PermissionRequest** | A tool call needs a permission decision | Allow or deny without a user prompt |
+| **PermissionDenied** | Auto mode denies a tool call | Audit denials, tell the model it may retry (`retry: true`) |
+| **Stop** | **Main agent** finishes responding | Notifications, git reminders |
+| **SubagentStart** | Subagent (Agent tool) is spawned | Context injection; it cannot block or change the prompt |
+| **SubagentStop** | **Subagent** finishes | Per-task completion evaluation |
+| **TaskCreated** / **TaskCompleted** | A task is being created / marked complete | Validation gates (exit 2 rejects) |
+| **TeammateIdle** | Agent-team teammate is about to go idle | Keep it working (exit 2) |
+| **WorktreeCreate** | A worktree is being created | **Replaces** git's default creation; must print the new path |
+| **WorktreeRemove** | A worktree made by a WorktreeCreate hook is being removed | Matching cleanup |
+| **PreCompact** / **PostCompact** | Before / after context compaction | Add summary instructions, transcript backup |
+| **Notification** | Claude Code sends a notification | Custom alerts |
+| **ConfigChange** | A configuration file changes during a session | Audit or block the reload |
+| **PreModelSwitch** | A user or client requests a model switch (not automatic fallbacks) | Block or record the switch |
+| **PostModelSwitch** | After the session model has changed, for any reason | Log the new model, add context |
 
-> **Stop vs SubagentStop**: `Stop` fires at the session level when the main agent finishes a response turn. `SubagentStop` fires when an individual subagent (spawned via the Task tool) completes. Use `Stop` for session-level notifications; use `SubagentStop` for per-task quality gates.
+Less common events: `Setup`, `InstructionsLoaded`, `PreSkillShellCommand`, `MessageDisplay`, `StopFailure`, `Interrupt`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `Elicitation`, `ElicitationResult`.
 
-For full schemas, examples, and timeout recommendations for each event, see [.claude/rules/hooks-reference.md](../../../../.claude/rules/hooks-reference.md).
+> **Stop vs SubagentStop**: `Stop` fires at the session level when the main agent finishes a response turn. `SubagentStop` fires when an individual subagent (spawned via the Agent tool) completes. Use `Stop` for session-level notifications; use `SubagentStop` for per-task quality gates.
+
+For each event's full input schema and decision fields, read the [official hooks reference](https://code.claude.com/docs/en/hooks.md). Event names and fields change between releases, so check it before relying on a field.
 
 ## Configuration
 
@@ -77,12 +79,13 @@ Hooks are configured in settings files:
 - **`~/.claude/settings.json`** - User-level (applies everywhere)
 - **`.claude/settings.json`** - Project-level (committed to repo)
 - **`.claude/settings.local.json`** - Local project (not committed)
+- **A plugin's `hooks` directory (`hooks.json`)**, or `hooks` in its `plugin.json` - active while the plugin is enabled. Only these can use `${CLAUDE_PLUGIN_ROOT}`; a settings file uses `$CLAUDE_PROJECT_DIR`
 
-Claude Code merges all matching hooks from all files.
+Claude Code merges all matching hooks from all files and runs them in parallel, so one hook cannot rely on another having finished.
 
-### Frontmatter Hooks (Skills and Commands)
+### Frontmatter Hooks (Skills and Subagents)
 
-Hooks can also be defined directly in skill and command frontmatter using the `hooks` field:
+Hooks can also be defined in skill and subagent frontmatter using the `hooks` field. They run once the skill is invoked, or while the subagent runs:
 
 Example frontmatter: [references/frontmatter-hooks.md](references/frontmatter-hooks.md).
 
@@ -109,35 +112,35 @@ Example frontmatter: [references/frontmatter-hooks.md](references/frontmatter-ho
 
 ### Matcher Patterns
 
-- **Exact match**: `"Bash"` - matches exactly "Bash" tool
-- **Regex patterns**: `"Edit|Write"` - matches either tool
-- **Wildcards**: `"Notebook.*"` - matches tools starting with "Notebook"
-- **All tools**: `"*"` - matches everything
-- **MCP tools**: `"mcp__server__tool"` - targets MCP server tools
+| Matcher | Read as |
+|---|---|
+| Only letters, digits, `_`, `-`, spaces, `,` and `\|` (`"Bash"`, `"Edit\|Write"`) | Exact names, `\|` or `,` separated |
+| Anything else (`"Notebook.*"`, `"mcp__github__.*"`) | Unanchored JavaScript regex; anchor with `^…$` when needed |
+| `"*"`, `""` or omitted | Everything |
+
+A matcher filters the tool name on tool events, and another field elsewhere (the start source on `SessionStart`, the agent type on `SubagentStart`). `Stop`, `UserPromptSubmit`, `PostToolBatch`, `TaskCreated`, `TaskCompleted`, `TeammateIdle`, `WorktreeCreate` and `WorktreeRemove` ignore it. It is never a permission rule: to filter on arguments, set `"if": "Bash(git *)"` on the handler. `if` is best-effort, so the script still has to check the command.
 
 ## Input/Output Schema Summary
 
-Hooks receive JSON via stdin with common fields (`session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`). Event-specific fields include `tool_name` and `tool_input` for PreToolUse, plus `tool_response` for PostToolUse, and `subagent_type`/`subagent_prompt` for SubagentStart.
+Hooks receive JSON via stdin with common fields (`session_id`, `transcript_path`, `cwd`, `hook_event_name`, and on most events `permission_mode`). Event-specific fields include `tool_name` and `tool_input` for PreToolUse, plus `tool_response` for PostToolUse, and `agent_id`/`agent_type` for SubagentStart.
 
-**Exit codes**: 0 = allow, 2 = block (stderr shown to Claude), other = non-blocking error.
+**Exit codes**: 0 = no objection, 2 = block on events that can block (stderr shown to Claude), other = non-blocking error: the action goes ahead. A guard that must hold when it crashes or times out needs `"onFailure": "block"` (Claude Code 2.1.295+). Exit 2 is not a decision on PermissionRequest.
 
-**JSON responses** vary by event: PreToolUse uses `hookSpecificOutput` with `permissionDecision`; Stop/SubagentStop use `decision`/`reason`; SubagentStart uses `updatedPrompt`; SessionStart uses `hookSpecificOutput` with `additionalContext`.
+**JSON responses** (exit 0) vary by event: PreToolUse uses `hookSpecificOutput` with `permissionDecision`; PermissionRequest uses `hookSpecificOutput.decision.behavior`; Stop/SubagentStop use `decision`/`reason`; SessionStart and SubagentStart use `hookSpecificOutput` with `additionalContext`. A field that belongs to another event is ignored without an error.
 
-For detailed hook schemas and examples, see [REFERENCE.md](REFERENCE.md).
+For schemas and examples, see [REFERENCE.md](REFERENCE.md).
 
 ## Common Hook Patterns
 
 Worked scripts (block dangerous commands, auto-format after edits, tool reminders, SessionStart context): [references/hook-patterns.md](references/hook-patterns.md).
 
-For additional patterns (subagent injection, desktop notifications, audit logging, auto-approve, worktree setup, task gating), see [REFERENCE.md](REFERENCE.md).
+For additional patterns (subagent context, desktop notifications, audit logging, auto-approve, worktree creation, task gating), see [REFERENCE.md](REFERENCE.md).
 
-## Prompt-Based and Agent-Based Hooks
+## Hook Types
 
-Four hook types: `command` (shell script, exit code), `http` (HTTPS endpoint), `prompt` (single-turn LLM call), and `agent` (multi-turn with tool access). Use `command` for deterministic rules; `prompt`/`agent` for judgment-based decisions. Add `async: true` for fire-and-forget; `once: true` to run only once per session.
+Five hook types: `command` (shell script), `http` (POST to an endpoint), `mcp_tool` (a tool on a connected MCP server), `prompt` (single-turn LLM call), and `agent` (multi-turn with tool access, experimental). Use `command` for deterministic rules; `prompt`/`agent` for judgment-based decisions. `async: true` runs a command hook in the background, where it cannot block. `once: true` works only in skill frontmatter.
 
-Prompt and agent hooks work on `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `SubagentStop`, `TaskCompleted`, `UserPromptSubmit`. All other events support `command` hooks only.
-
-For hook type details, `CLAUDE_ENV_FILE`, and configuration examples, see [REFERENCE.md](REFERENCE.md) and [.claude/rules/prompt-agent-hooks.md](../../../../.claude/rules/prompt-agent-hooks.md).
+Which events accept `prompt` and `agent` hooks, `CLAUDE_ENV_FILE`, and configuration examples: [REFERENCE.md](REFERENCE.md).
 
 ## Handling Blocked Commands
 
@@ -160,16 +163,18 @@ When a PreToolUse hook blocks a command:
 
 ## Timeout Guidelines
 
-The default hook timeout is 600s (10 minutes) since Claude Code 2.1.50. Set explicit timeouts to document intent and prevent "Hook cancelled" errors:
+`timeout` is in **seconds**. Defaults: 600 for `command`, `http` and `mcp_tool` hooks, 30 for `prompt`, 60 for `agent`; `UserPromptSubmit` hooks get 30. Set explicit timeouts to document intent:
 
 | Hook Type | Recommended Timeout | Use Case |
 |-----------|---------------------|----------|
 | SessionStart | 120–300s | Tests, linters, dependency checks |
-| SessionEnd | 60–120s | Logging, cleanup, state saving |
+| SessionEnd | see the note | Logging, cleanup, state saving |
 | Stop / SubagentStop | 30–60s | Git status checks, quick validations |
 | PreToolUse | 10–30s | Quick validations |
 | PostToolUse | 30–120s | Logging, notifications |
 | PermissionRequest | 5–15s | Keep fast for good UX |
+
+All `SessionEnd` hooks share a 1.5 s budget. A `timeout` in a settings file raises it, up to 60 s; a `timeout` in a plugin does not. `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` sets it directly.
 
 For slow work, run it in a background subshell: [references/hook-patterns.md](references/hook-patterns.md#background-subshell-pattern-recommended-for-slow-hooks).
 

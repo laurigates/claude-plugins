@@ -29,6 +29,7 @@ Three shapes:
 | `CLAUDE_HOOKS_ENABLE_BASH_ANTIPATTERNS_TEACH` | PostToolUse "teach" hook — augments tool output with a non-blocking nudge instead of blocking (carries the `find→Glob` and other soft nudges) | hooks · `hooks/bash-antipatterns-teach.sh` |
 | `CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES` | Stop hook nudging the agent to restate estimates in tokens / effort tiers instead of calendar time | hooks · `hooks/no-calendar-estimates.sh` |
 | `CLAUDE_HOOKS_ENABLE_EVENT_LOGGER` | Dev/debug hook logging every hook event to a file | hooks · `hooks/event-logger.sh` |
+| `CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE` | Auto-approve of read-only git, test, lint and gh read commands at PermissionRequest; the same hook's auto-deny is on without it | hooks · `hooks/permission-auto-approve.sh` |
 | `CLAUDE_HOOKS_ENABLE_PROSE_CHECK` | PostToolUse nudge running the house prose rubric over a `.md` file just written, and over a `gh pr create` / `gh issue create` `--body-file`. Augments tool output with the candidate sentences it found; never blocks. Needs the sibling `prose-plugin` for `skills/prose-check/scripts/prose-check.sh` | hooks · `hooks/prose-house-style-nudge.sh` |
 | `CLAUDE_HOOKS_ENABLE_SKILL_USAGE_LOG` | Appends one JSONL record per skill invocation to `~/.claude/skill-usage.jsonl` (`PreToolUse: Skill\|SlashCommand` + `UserPromptSubmit`), so usage outlives transcript retention. Read by `plugins/feedback-plugin/scripts/skill_usage_report.py` | feedback · `hooks/skill-usage-log.sh` |
 | `CLAUDE_HOOKS_BASH_ANTIPATTERNS_NO_ASTGREP` | Forces the bash-antipatterns read/write detectors' no-op (ast-grep-absent) path even when ast-grep is installed — the structural cat/head/tail-read, echo/printf/cat-write, sed -i, and task-output detectors are skipped; safety/regex blocks still fire. Used by the regression suite to exercise fail-open (#2008) | hooks · `hooks/bash-antipatterns.sh` |
@@ -55,10 +56,10 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 | `CLAUDE_HOOKS_DISABLE_WORKTREE_LOCATION_GUARD` | The deny on a `git worktree add` path outside the target repo's `.claude/worktrees/` (**human-operator only**) | `hooks/worktree-location-guard.sh` |
 | `CLAUDE_HOOKS_DISABLE_BARE_DECLARATION_GUARD` | Blocking an Edit or Write that adds, to a shell file or the shell lines of a Makefile, justfile or workflow YAML, a `local`/`typeset`/`declare`/`export` whose arguments are all expansions, and the matching note on a Bash command (**human-operator only** — a hook runs as its own process, so no inline prefix reaches it; the per-line `# allow-bare-decl` comment is the agent-side escape) | `hooks/bare-declaration-guard.sh` |
 | `CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE` | Blocking merges of PRs authored by someone other than you or a bot (**human-operator only** — inline prefixes are ignored so agents can't self-serve) | `hooks/external-pr-merge-guard.sh` |
-| `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO` | Auto-approve/deny of safe/dangerous ops at PermissionRequest | `hooks/permission-auto-approve.sh` |
+| `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO` | The whole PermissionRequest hook: auto-deny of dangerous ops, and auto-approve where opted in | `hooks/permission-auto-approve.sh` |
 | `CLAUDE_HOOKS_DISABLE_PERMISSION_REQUEST` | The permission-request hook | `skills/hooks-permission-request-hook/` |
 | `CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS` | Stop-hook heuristics for incomplete work (TODO/conflict markers/debug artifacts) | `hooks/task-completeness.sh` |
-| `CLAUDE_HOOKS_DISABLE_TEST_VERIFICATION` | Stop-hook reminder to run tests when code changed | `hooks/test-verification.sh` |
+| `CLAUDE_HOOKS_DISABLE_TEST_VERIFICATION` | TaskCompleted hook that runs the project's fast test recipe | `hooks/test-verification.sh` |
 | `CLAUDE_HOOKS_DISABLE_GIT_STASH_REMINDER` | Stop-hook reminder about stashes created during the session (#2686) | `hooks/git-stash-reminder.sh` |
 | `CLAUDE_HOOKS_DISABLE_SUBAGENT_COUNT` | Counting subagents at SubagentStart and the Stop `systemMessage` when the session's count crosses the limit or a doubling of it | `hooks/subagent-count-tripwire.sh` |
 | `CLAUDE_HOOKS_DISABLE_CONTEXT_THRESHOLD` | The PostToolUse `additionalContext` telling the agent its prompt has passed a size threshold (80K/95K on Claude Haiku 5.5 by default) | `hooks/context-threshold-nudge.sh` |
@@ -117,7 +118,7 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 | `CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT` | `1` | `0` also guards repos under `/tmp`, `/private/tmp`, `/var/folders`, `$TMPDIR` | `hooks/repo-deletion-safety.sh` |
 | `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY` | `0` | `1` enables the tier-2 `ask` on a remote-backed repo carrying uncommitted/unpushed/stashed work | `hooks/repo-deletion-safety.sh` |
 | `CLAUDE_HOOKS_WORKFLOW_MAX_AGENTS` | `10` | Read by two hooks, differently; the default matches the `medium` `workflowSizeGuideline`. **Guard:** asks when a Workflow script's counted agents exceed it, so a total equal to it is silent; `0` asks on any counted agent; a value that is not all digits means `10`. **Tripwire:** the first threshold, reported at the `Stop` after the session's distinct subagents reach it (a count equal to it reports), then at each doubling; `0`, or a value that is not all digits, means `10` | `hooks/workflow-scale-guard.sh`, `hooks/subagent-count-tripwire.sh` |
-| `CLAUDE_HOOKS_WORKFLOW_PARSE_TIMEOUT` | `4` (s) | Seconds per acorn parser attempt in the Workflow estimator (two attempts before `ANALYSIS_ERROR`); a value that is not a positive finite number means `4`. `scripts/check-workflow-js-model.sh` runs the estimator with `30` unless the variable is already set, since a CI guard has no interactive latency budget (#3005, #2975) | `hooks/workflow-scale-estimate.py`, `scripts/check-workflow-js-model.sh` |
+| `CLAUDE_HOOKS_WORKFLOW_PARSE_TIMEOUT` | `2` (s) | Seconds per acorn parser attempt in the Workflow estimator (two attempts before `ANALYSIS_ERROR`); a value that is not a positive finite number means `2`. `scripts/check-workflow-js-model.sh` runs the estimator with `30` unless the variable is already set, since a CI guard has no interactive latency budget (#3005, #2975) | `hooks/workflow-scale-estimate.py`, `scripts/check-workflow-js-model.sh` |
 | `CLAUDE_HOOKS_WORKFLOW_ASSUMED_WIDTH` | `8` | Items each runtime-length fan-out is costed at by the no-`node` fallback estimator; with `node` such a fan-out is unbounded and the guard asks | `hooks/workflow-scale-guard.sh` |
 | `CLAUDE_HOOKS_SUBAGENT_COUNT_DIR` | `$TMPDIR/claude-subagent-count-<uid>` | Per-session subagent-count state directory (the test suite points it at a scratch dir). Ignored unless owned by the current user and not a symlink; stale-file cleanup runs only in a directory the hook created | `hooks/subagent-count-tripwire.sh` |
 | `CLAUDE_HOOKS_CONTEXT_THRESHOLDS` | unset (`80000,95000` on Claude Haiku 5.5 only) | Comma-separated prompt-token thresholds; with at least one all-digit entry they apply to every model. Other entries are dropped | `hooks/context-threshold-nudge.sh` |
@@ -148,7 +149,7 @@ a hook without documenting it here is a red commit, not a silent gap. To re-deri
 the raw flag set by hand:
 
 ```
-rg -oN --no-filename 'CLAUDE_HOOKS_[A-Z_]+|CLAUDE_TASKWARRIOR_[A-Z_]+' -g '*.sh' -g '**/templates/*' -g '!**/tests/**' */ | sort -u
+rg -oN --no-filename 'CLAUDE_HOOKS_[A-Z_]+|CLAUDE_TASKWARRIOR_[A-Z_]+' -g '*.sh' -g '**/templates/*' -g '!**/tests/**' plugins/*/ | sort -u
 ```
 
 ## Related

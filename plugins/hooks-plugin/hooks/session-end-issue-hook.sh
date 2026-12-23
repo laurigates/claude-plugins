@@ -1,90 +1,63 @@
 #!/usr/bin/env bash
-# Stop hook - surfaces pending todos before Claude exits and suggests GitHub issue creation
-# Fires when the main agent finishes a response; blocks if unfinished todos exist so Claude
-# can offer to create GitHub issues before the user ends the session.
+# Stop hook - surfaces unfinished todos before Claude stops and suggests GitHub issues
+# Fires when the main agent finishes a response; blocks once if unfinished todos
+# exist, so Claude can offer to create GitHub issues before the user leaves.
 #
-# Install via /hooks:session-end-issue-hook or manually add to .claude/settings.json:
-#   "Stop": [{"matcher":"*","hooks":[{"type":"command","command":"bash <path>/session-end-issue-hook.sh","timeout":15}]}]
+# Not registered in plugin.json. /hooks:session-end-issue-hook copies this file
+# into a project's .claude/hooks/ and registers it in .claude/settings.json.
 #
-# PREREQUISITE: reads TodoWrite tool_use blocks. TodoWrite/Task* are gated behind
-# CLAUDE_CODE_ENABLE_TODO_TOOLS=1 on Opus 4.8+/Sonnet 5/Fable (Claude Code 2.1.233) —
-# see /hooks:session-end-issue-hook Step 1. Without the flag this hook is silent on
-# every response, which is NOT "all todos completed".
+# Reads both todo tool families from the transcript, whose entries carry the
+# tool calls under .message.content:
+#   TodoWrite                   the last call holds the whole list
+#   TaskCreate / TaskUpdate     the list is replayed: the id of a new task is in
+#                               the result entry's .toolUseResult.task.id
+#
+# PREREQUISITE: the todo tools are off by default on models newer than
+# Opus 4.7 / Sonnet 4.6 / Haiku 4.5 unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1 (Claude
+# Code 2.1.233+). Without them this hook is silent on every response, which is
+# NOT "all todos completed".
 set -euo pipefail
 
-# Read JSON input from stdin
+command -v jq >/dev/null 2>&1 || exit 0
+
 INPUT=$(cat)
-TRANSCRIPT_PATH=$(echo "$INPUT" | jq -r '.transcript_path // empty')
-# shellcheck disable=SC2034  # CWD reserved for future use by hook consumers
-CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
 
-# Guard: no transcript path provided
-if [ -z "$TRANSCRIPT_PATH" ]; then
-    exit 0
-fi
+# Claude is already acting on an earlier block: blocking again would loop until
+# the harness's continuation cap.
+[ "$(jq -r '.stop_hook_active // false' <<<"$INPUT")" = "true" ] && exit 0
 
-# Guard: transcript file does not exist
-if [ ! -f "$TRANSCRIPT_PATH" ]; then
-    exit 0
-fi
+TRANSCRIPT_PATH=$(jq -r '.transcript_path // empty' <<<"$INPUT")
+[ -n "$TRANSCRIPT_PATH" ] && [ -f "$TRANSCRIPT_PATH" ] || exit 0
 
-# Guard: jq not available (required for transcript parsing)
-if ! command -v jq >/dev/null 2>&1; then
-    exit 0
-fi
-
-# Parse the transcript (JSONL format: one JSON object per line).
-# Find the LAST TodoWrite call and extract any todos with status pending or in_progress.
-# Using jq -Rs to read the whole file as a single string, split on newlines, parse each
-# line as JSON, then filter for TodoWrite tool_use blocks.
-PENDING_TODOS=$(jq -Rs '
-    split("\n")
-    | map(select(length > 0))
-    | map(try fromjson catch null)
-    | map(select(. != null))
-    | [
-        .[].content[]?
-        | select(type == "object")
-        | select(.type == "tool_use")
-        | select(.name == "TodoWrite")
-      ]
-    | last
-    | if . == null then [] else (.input.todos // []) end
-    | .[]?
-    | select(.status == "pending" or .status == "in_progress")
-    | .content
-' "$TRANSCRIPT_PATH" 2>/dev/null || true)
-
-# Guard: no pending todos
-if [ -z "$PENDING_TODOS" ]; then
-    exit 0
-fi
-
-# Count pending todos
-TODO_COUNT=$(echo "$PENDING_TODOS" | jq -Rs 'split("\n") | map(select(length > 0)) | length')
-
-# Build the gh issue create suggestion lines
-GH_COMMANDS=""
-while IFS= read -r todo; do
-    [ -z "$todo" ] && continue
-    # Strip surrounding quotes that jq adds to string values
-    CLEAN=$(echo "$todo" | jq -r '.')
-    GH_COMMANDS="${GH_COMMANDS}  gh issue create --title $(printf '%q' "$CLEAN") --label claude-deferred\n"
-done <<< "$PENDING_TODOS"
-
-# Build the block reason
-REASON="Found ${TODO_COUNT} unfinished todo(s) at session end. Before finishing, consider creating GitHub issues for deferred work:\n"
-REASON="${REASON}\nPending todos:\n"
-while IFS= read -r todo; do
-    [ -z "$todo" ] && continue
-    CLEAN=$(echo "$todo" | jq -r '.')
-    REASON="${REASON}  • ${CLEAN}\n"
-done <<< "$PENDING_TODOS"
-
-REASON="${REASON}\nSuggested commands (run or offer to run):\n${GH_COMMANDS}"
-REASON="${REASON}\nAlternatively, mark todos as completed or cancelled if they are no longer relevant."
-
-# Output block decision with proper JSON escaping via jq
-FORMATTED_REASON=$(printf '%b' "$REASON")
-# shellcheck disable=SC2016  # jq expression, not shell expansion
-jq -n --arg reason "$FORMATTED_REASON" '{"decision": "block", "reason": $reason}'
+# JSONL: fromjson? skips a line that is still being written. Subagent entries
+# (isSidechain) keep their own lists.
+# shellcheck disable=SC2016  # jq program, not shell expansion
+jq -nR '
+    reduce (inputs | fromjson? | select(type == "object" and .isSidechain != true)) as $e
+      ({todos: [], tasks: {}};
+        if ($e.toolUseResult | type) == "object" and ($e.toolUseResult.task | type) == "object"
+           and $e.toolUseResult.task.id != null
+           and (.tasks[$e.toolUseResult.task.id | tostring] == null) then
+          .tasks[$e.toolUseResult.task.id | tostring] =
+            {content: ($e.toolUseResult.task.subject // "untitled task"), status: ($e.toolUseResult.task.status // "pending")}
+        else . end
+        | reduce (($e.message.content // empty) | arrays[] | objects | select(.type == "tool_use")) as $c (.;
+            if $c.name == "TodoWrite" then .todos = ($c.input.todos // [])
+            elif $c.name == "TaskUpdate" and .tasks[$c.input.taskId // "" | tostring] != null then
+              ($c.input.taskId | tostring) as $id
+              | if $c.input.status == "deleted" then del(.tasks[$id])
+                else .tasks[$id].status = ($c.input.status // .tasks[$id].status)
+                     | .tasks[$id].content = ($c.input.subject // .tasks[$id].content)
+                end
+            else . end))
+    | [(.todos[], .tasks[]) | select(.status == "pending" or .status == "in_progress") | .content]
+    | select(length > 0)
+    | {decision: "block", reason: (
+        ["Found \(length) unfinished todo(s). Before finishing, consider creating GitHub issues for deferred work.",
+         "", "Pending todos:"]
+        + map("  • " + .)
+        + ["", "Suggested commands (run or offer to run):"]
+        + map("  gh issue create --title \(@sh) --body \("Deferred from a Claude Code session." | @sh)")
+        + ["", "Alternatively, complete or remove the todos that are no longer relevant."]
+        | join("\n"))}
+' "$TRANSCRIPT_PATH" 2>/dev/null || true

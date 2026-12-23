@@ -228,8 +228,8 @@ echo $?  # Should be 2 (blocked)
 echo '{"tool_input": {"command": "git status"}}' | bash .claude/hooks/bash-antipatterns.sh
 echo $?  # Should be 0 (allowed)
 
-echo '{"tool_input": {"command": "git stash && git checkout -b branch"}}' | bash .claude/hooks/bash-antipatterns.sh
-echo $?  # Should be 2 (blocked - chained git commands cause lock race conditions)
+echo '{"tool_input": {"command": "git add a.txt && git commit -m x"}}' | bash .claude/hooks/bash-safety.sh
+echo $?  # Should be 2 (blocked - chained index writers cause lock race conditions)
 ```
 
 ### Customization
@@ -290,7 +290,7 @@ Some commands are safe without context specification:
 
 ### Configuration
 
-**Automatic (via plugin):** This hook is automatically enabled when the hooks-plugin is installed. The configuration is included in `plugin.json`.
+**Automatic (via plugin):** This hook ships in the kubernetes-plugin (`hooks/validate-kubectl-context.sh`) and is enabled when that plugin is installed.
 
 **Manual (standalone):** To use this hook without the full plugin, add to your `.claude/settings.json`:
 
@@ -304,7 +304,7 @@ Some commands are safe without context specification:
           {
             "type": "command",
             "command": "bash /path/to/validate-kubectl-context.sh",
-            "timeout": 3000
+            "timeout": 5
           }
         ]
       }
@@ -450,7 +450,7 @@ survived everything else (the Stop timeout is 10s).
 - **Pre-existing stashes only**: All filtered out by baseline comparison, silent exit
 - **Unwritable `.reported` file**: Falls back to re-reporting on the next Stop — never to silence about a stash the user has not seen
 - **`git diff` errors** (odd repo state, missing object): Treated as "not redundant", so the stash stays in the report
-- **`git stash create` vs `git stash push -u`**: only `push -u` produces the 3rd parent that marks an untracked payload; `create --include-untracked` does not (verified on git 2.43), which is why `auto-checkpoint.sh` stashes are exactly comparable with `git diff`
+- **`git stash create` vs `git stash push -u`**: only `push -u` produces the 3rd parent that marks an untracked payload; `create` takes no options and never does (verified on git 2.43), which is why `auto-checkpoint.sh` stashes are exactly comparable with `git diff`
 - **A stash that becomes non-redundant later**: Redundancy is re-evaluated every Stop and is never remembered, so a checkpoint the working tree later diverges from is reported at that point
 
 ### Configuration
@@ -466,7 +466,7 @@ The hook is configured in `.claude-plugin/plugin.json` as a Stop event:
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/git-stash-reminder.sh\"",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }

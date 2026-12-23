@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# PermissionRequest hook — auto-approve safe operations, auto-deny dangerous ones
+# PermissionRequest hook — auto-deny dangerous operations, optionally auto-approve safe ones
 #
-# Toggle: set CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1 to skip this hook
+# Denying is on by default. Approving is opt-in: an approved call runs with no
+# prompt, so it happens only with CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1
+# (only the literal 1).
+#
+# Toggle: set CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1 to skip this hook entirely
 #
 # Matches: Bash (and optionally all tools)
 # Approves: read-only git, test runners, linters — only when EVERY command in
@@ -161,10 +165,17 @@ deny_reason() {
   return 1
 }
 
+# PermissionRequest reads its decision from hookSpecificOutput.decision only. A
+# top-level {"decision": "approve"} is parsed and ignored, and "deny" there fails
+# schema validation, so either one leaves the prompt as it was.
 if reason=$(deny_reason "$COMMAND"); then
-  printf '{"decision": "deny", "reason": "%s"}\n' "$reason"
+  printf '{"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "deny", "message": "%s"}}}\n' "$reason"
   exit 0
 fi
+
+# Approving is opt-in; without it every command the deny rules let through goes
+# to the normal prompt.
+[ "${CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE:-}" = "1" ] || exit 0
 
 # --- AUTO-APPROVE: Safe, read-only operations ---
 #
@@ -487,7 +498,7 @@ approve_reason() {
 ASTGREP=""
 if command -v ast-grep >/dev/null 2>&1; then
   ASTGREP="ast-grep"
-elif command -v sg >/dev/null 2>&1 && sg --version 2>/dev/null | grep -qi '^ast-grep'; then
+elif command -v sg >/dev/null 2>&1 && grep -qi '^ast-grep' <<<"$(sg --version 2>/dev/null)"; then
   ASTGREP="sg"
 fi
 [ -n "$ASTGREP" ] || exit 0
@@ -547,5 +558,5 @@ done <<<"$NODES"
 [[ ${COMMAND:pos} =~ $SEPARATORS ]] || exit 0
 [ -n "$reason" ] || exit 0
 
-printf '{"decision": "approve", "reason": "%s"}\n' "$reason"
+printf '{"reason": "%s", "hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}\n' "$reason"
 exit 0
