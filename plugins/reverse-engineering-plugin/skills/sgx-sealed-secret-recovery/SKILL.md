@@ -4,8 +4,8 @@ description: Reason about whether an SGX/TEE-sealed secret is recoverable. Use w
 user-invocable: false
 allowed-tools: Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # SGX / TEE Sealed-Secret Recovery
@@ -47,8 +47,9 @@ Consequences:
 
 ## The created-on-device inference (the useful lever)
 
-SGX cannot seal data off-device — `EGETKEY` is local. So a sealed blob that
-exists on this machine was **necessarily created here**, which means the
+SGX cannot seal data off-device — `EGETKEY` is local. So a sealed blob that the
+enclave **unseals on this machine** was necessarily created on this CPU (a blob
+copied over with a disk image exists here but does not unseal), which means the
 plaintext secret passed through the enclave on this box at least once (factory
 provisioning, first boot). Find that delivery path: the secret came from
 somewhere the enclave could read — a provisioning server, the platform's CSME/ME

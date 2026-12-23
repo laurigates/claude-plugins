@@ -1,7 +1,7 @@
 ---
 created: 2026-02-02
-modified: 2026-11-13
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Pre-built Claude PR scans as claude-*.yml callers of the reusable security, quality and a11y workflows. Use when adding OWASP, secret, code-smell or WCAG review to pull requests."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(mkdir *), Bash(ls *), AskUserQuestion, TodoWrite
 args: "[--all] [--security] [--quality] [--a11y] [--merge-method] [--list]"
@@ -50,7 +50,7 @@ Parse from command arguments:
 |----------|-------------|------|
 | secrets | Detect leaked secrets and credentials | `reusable-security-secrets.yml` |
 | owasp | OWASP Top 10 vulnerability scanning | `reusable-security-owasp.yml` |
-| deps | Dependency vulnerability audit | `reusable-security-deps.yml` |
+| deps | Dependency vulnerability audit with osv-scanner; no Claude call, no secret | `reusable-security-deps.yml` |
 
 ### Quality
 
@@ -108,9 +108,9 @@ For each selected workflow, create a caller file in `.github/workflows/`.
 
 Example: `claude-security-secrets.yml`
 
-Exception: the merge-method caller is `merge-method.yml` with `name: "PR: Merge method"`, since it calls no Claude model. Copy it from [REFERENCE.md](REFERENCE.md) rather than the generic caller template; it needs no secret, so skip Step 4 for it.
+Exception: the merge-method caller is `merge-method.yml` with `name: "PR: Merge method"`, since it calls no Claude model. Copy it from [REFERENCE.md](REFERENCE.md) rather than the generic caller template; it needs no secret, so skip Step 4 for it. The deps caller needs no secret either and only `contents: read`.
 
-**Display name convention**: The workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted because YAML treats `:` as a key separator). For these reusable callers, `Claude:` is the right domain. See `.claude/rules/workflow-naming.md` for the canonical rule and active domains. Example: `name: "Claude: Security secrets"`.
+**Display name convention**: The workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted because YAML treats `:` as a key separator). For these reusable callers, `Claude:` is the right domain. Example: `name: "Claude: Security secrets"`.
 
 **Workflow source**: the reusable workflows are published in `laurigates/.github`
 for any repository to call, and the templates use that repo by default. When
@@ -121,7 +121,7 @@ every `uses:` line.
 Use the caller workflow template:
 
 ```yaml
-name: "Claude: <Action> <target>"
+name: "Claude: <Category> <name>"
 
 on:
   pull_request:
@@ -136,9 +136,7 @@ permissions:
 jobs:
   check:
     uses: laurigates/.github/.github/workflows/reusable-<category>-<name>.yml@main
-    with:
-      # Default inputs - customize as needed
-      max-turns: 5
+    # with:  # only to change a default, see Customization
     secrets: inherit
 ```
 
@@ -154,10 +152,10 @@ Required secret: CLAUDE_CODE_OAUTH_TOKEN
 To configure:
 1. Go to repository Settings > Secrets and variables > Actions
 2. Add secret: CLAUDE_CODE_OAUTH_TOKEN
-3. Value: Your Claude Code OAuth token
-
-Get token from: https://console.anthropic.com/
+3. Value: the token `claude setup-token` prints (needs a Claude subscription)
 ```
+
+Or have the user set it with the `gh` CLI (`secret set`, secret name `CLAUDE_CODE_OAUTH_TOKEN`), pasting the token at its prompt so it never enters this session.
 
 ## Customization
 
@@ -165,9 +163,10 @@ After installation, users can customize:
 
 | Input | Purpose | Example |
 |-------|---------|---------|
-| `file-patterns` | Files to scan | `'src/**/*.ts'` |
-| `max-turns` | Claude analysis depth | `3` (quick) to `10` (thorough) |
-| `fail-on-*` | Block merges on findings | `true` / `false` |
+| `file-patterns` | Files to scan: space-separated git globs, no `{a,b}` braces (they match nothing and the check passes) | `'src/**/*.ts src/**/*.tsx'` |
+| `model`, `effort` | Claude model and effort level | `effort: medium` |
+| `max-turns` | Ceiling on agent turns (default 50); a scan that reaches it fails, so lowering it does not make a quick scan | `80` |
+| `fail-on-critical` (owasp), `fail-on-high` (deps) | Fail the check on findings | `true` / `false` |
 | `wcag-level` | Accessibility standard | `'A'`, `'AA'`, `'AAA'` |
 
 ## Post-Installation
@@ -175,7 +174,7 @@ After installation, users can customize:
 1. **Configure secret**: Add `CLAUDE_CODE_OAUTH_TOKEN` to repository secrets
 2. **Customize patterns**: Edit `file-patterns` to match project structure
 3. **Adjust triggers**: Modify `paths` filters for relevant file types
-4. **Test manually**: Use `workflow_dispatch` to test before PR triggers
+4. **Test on a pull request**: a `workflow_dispatch` run scans only the files of the last commit
 
 ## Agentic Optimizations
 
@@ -196,6 +195,7 @@ After installation, users can customize:
 | `--security` | Install security workflows only |
 | `--quality` | Install quality workflows only |
 | `--a11y` | Install accessibility workflows only |
+| `--merge-method` | Install the merge-method PR check only |
 | `--list` | List available workflows without installing |
 
 ## See Also

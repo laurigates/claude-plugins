@@ -119,3 +119,101 @@ gitleaks-staged-before-add	gitleaks	^gitleaks (detect --source|protect --staged)
 langgraph-create-react-agent	langgraph|langchain	^import \{ createReactAgent|stateModifier:|LANGCHAIN_TRACING_V2	Deprecated or removed: createAgent from langchain, systemPrompt, LANGSMITH_TRACING
 evaluate-benchmark-cases	benchmark\.json	\.cases\[\]	benchmark.json has results[], not cases[] (plugins/evaluate-plugin/references/schemas.md)
 git-add-u-phase-commit	REFACTOR_PLAN	git add -u &&	git add -u leaves out new files; name the paths
+# 2026-12-23 (cli/cli v2.108.0 source, GitHub REST docs, release-please 17.13.1).
+gh-subissue-string-id	sub_issue|dependencies/blocked_by	-f (sub_issue_id|issue_id)=	Send the integer id with -F (typed field); -f sends a string, which the sub-issue and dependency endpoints reject with 422 (docs.github.com REST issues/sub-issues, issues/issue-dependencies)
+gh-subissue-delete-path	sub_issue	sub_issues/[^ `|]+ -X DELETE|-X DELETE [^ `|]*/sub_issues/	Remove a sub-issue with gh api -X DELETE repos/O/R/issues/N/sub_issue -F sub_issue_id=ID (singular path, id in the body)
+gh-issue-create-json	gh issue create	gh issue create [^|]*--json	gh issue create has no --json; it prints the URL: URL=$(gh issue create ...); N=${URL##*/}
+gh-pr-merge-update-branch	gh pr	gh pr merge[^|`]*--update-branch	No such flag; use gh pr update-branch N
+gh-repo-parent-namewithowner	gh repo view	\.parent\.nameWithOwner	gh repo view --json parent has owner.login and name only; use gh api repos/O/R --jq .parent.full_name
+gh-lock-reason-spelling	gh issue lock|gh pr lock	--reason ["']?(off-topic|too[ -]heated)|`(off-topic|too heated)`	gh takes off_topic and too_heated (pkg/cmd/issue/lock/lock.go)
+git-repo-sed-requires-dot-git	git remote get-url	s/\.\*[^ ]*\\\.git[/$]	A pattern that needs a literal .git returns the whole URL when the remote has no suffix; strip it optionally: s,(\.git)?/?$,,
+release-please-config-dotfile	release-please	\.release-please-config\.json	The config file is release-please-config.json (no leading dot); only the manifest is .release-please-manifest.json
+twitter-card-validator	twitter|social preview	cards-dev\.twitter\.com	The card validator preview is retired; use LinkedIn Post Inspector or Facebook Sharing Debugger to refetch a link
+# 2026-12-23, from the review of every plugin: each fact was checked against the
+# upstream docs, source or --help output when the skill that stated it was fixed.
+claude-code-bedrock-region-flag	bedrock|vertex	--(bedrock-region|vertex-project-id|vertex-region)	Set AWS_REGION / CLOUD_ML_REGION in env; the CLI has no such flags
+gh-run-list-conclusion	gh run list	gh run list [^|]*--conclusion	gh run list has no --conclusion; use --status failure
+gh-api-colon-placeholders	repos/:owner	repos/:owner/:repo	Use the {owner}/{repo} placeholders of gh api
+mcp-github-old-names	mcp__github__	mcp__github__(get_issue|create_issue)\b	The GitHub MCP tools are issue_read and issue_write
+kubectl-state	kubectl state	kubectl state\b	No such kubectl command
+eso-v1beta1	external-secrets	external-secrets\.io/v1beta1	Use external-secrets.io/v1; v1beta1 is no longer served
+tfsec	tfsec	^tfsec\b	tfsec is retired; use trivy config --exit-code 1
+gh-review-reviewer	gh pr review	gh pr review .*--reviewer	gh pr review has no --reviewer; use gh pr edit N --add-reviewer
+sendmessage-recipient	SendMessage	recipient:|type: "broadcast"	SendMessage takes to and message (code.claude.com/docs/en/tools-reference)
+taskcreate-title	TaskCreate	TaskCreate.*title:	The TaskCreate field is subject
+agent-hex-color	^color:	^color: *"?#[0-9A-Fa-f]{6}	Agent color takes red, blue, green, yellow, purple, orange, pink or cyan (code.claude.com/docs/en/sub-agents)
+rebase-droponupstream	rebase	rebase\.dropOnUpstream	No such git setting
+gh-issue-create-hash-number	gh issue create	gh issue create.*grep -oE? '#\[0-9\]	gh issue create prints the issue URL; use ${url##*/}
+ask-user-allow-multi-select	allowMultiSelect	allowMultiSelect	The AskUserQuestion field is multiSelect
+comfy-pending-older	comfy	Pending, installs still serve an older	The registry's /install serves the newest non-banned version, Pending included
+comfy-kjnodes-concat	kjnodes	ImageConcatenate\b	The registered node id is ImageConcanate (sic)
+comfy-userdata-publish	userdata	/userdata/[^ ]*/publish	No such route; a published blueprint is a file in user/default/subgraphs
+otel-node-metric-reader	sdk-node	metricReader:	NodeSDK takes metricReaders: [ ... ]
+npm-ci-only-production	npm	npm ci --only=production	Use npm ci --omit=dev
+permission-scripts-space	permissions	Bash\(\./scripts/ \*\)	Write Bash(./scripts/*); the space form does not match ./scripts/x.sh
+pages-cname-file	deploy-pages	[Cc]reate (a )?CNAME file	Actions deployments ignore a CNAME file; set the domain in Settings > Pages
+healthcheck-k8s	HEALTHCHECK	HEALTHCHECK.*(critical for|required for) (Kubernetes|K8s)	Kubernetes ignores HEALTHCHECK; use liveness and readiness probes
+axe-single-tag	withTags	withTags\(\[level	axe tags are not cumulative; pass every lower level too
+goff-jsonlogic-endswith	jsonlogic|query:	"endsWith": *\[	The JsonLogic engine has no endsWith; use substr with ==
+gitleaks-go-path	gitleaks	go install github\.com/gitleaks/gitleaks	The Go module is github.com/zricethezav/gitleaks/v8
+k6-npm	k6	@grafana/k6	k6 is not an npm package; install the k6 binary
+setup-uv-major	setup-uv	astral-sh/setup-uv@v(8|9|10)$	setup-uv has no moving major tag after v7; pin a full version
+mise-legacy-version-file	mise	legacy_version_file *= *true	Use idiomatic_version_file_enable_tools
+argocd-mcp-env	argocd-mcp	ARGOCD_(AUTH_TOKEN|SERVER)\b	argocd-mcp reads ARGOCD_API_TOKEN and ARGOCD_BASE_URL
+bun-pm-ls-json	bun	bun pm ls --json	bun pm ls has no --json
+file-patterns-brace	file-patterns	file-patterns:.*\{[a-z]+,	List each glob; braces match nothing in file-patterns
+uefi-parser-O	uefi-firmware-parser	uefi-firmware-parser .*-O +[^ -]	-O is a flag without a value; use -o <dir>
+air-moved	cosmtrek	cosmtrek/air	The module is github.com/air-verse/air
+trivy-master	trivy-action	aquasecurity/trivy-action@master	Pin a release, not a branch
+claude-chat-file	claude chat	claude chat --file	No such command
+ingress-nginx-manifest	ingress-nginx	ingress-nginx/controller-v.*/provider/cloud	ingress-nginx is retired; use a maintained controller
+turbo-scope	turbo prune	turbo prune --scope	turbo prune takes the package as an argument: turbo prune web
+langchain-classic	langchain	langchain/(vectorstores|chains|document_loaders)/	These modules moved to @langchain/classic
+ha-color-temp	light\.turn_on	^ *color_temp:	Use color_temp_kelvin
+md5-macos	md5	\| md5\b	md5 is macOS only; use git hash-object --stdin
+play-action-path	android-play-plugin	claude-plugins/android-play-plugin@	The action is at claude-plugins/plugins/android-play-plugin@<sha>
+ty-pre-commit-exists	ty-pre-commit	ty-pre-commit.{0,40}does not yet exist	Use the official astral-sh/ty-pre-commit hook (id: ty)
+uv-remove-or-true	uv remove	uv remove .*\|\| *true	uv remove exits 2 and removes nothing when one package is missing; do not swallow it
+gchat-4096	Google Chat	4,?096[ -]char	The limit is 32,000 bytes per message
+linkerd-mirroring	mirror	Linkerd\).{0,20}mirrors? traffic	Linkerd does not support HTTPRoute RequestMirror
+claude-plugins-add	claude plugins? 	claude plugins add	Use claude plugin marketplace add, then claude plugin install
+pydantic-v1-validator	pydantic	from pydantic import .*\bvalidator\b	Pydantic v2: field_validator
+plugin-cache-owner-repo	plugins/cache	plugins/cache/<owner>/<repo>	The layout is cache/<marketplace>/<plugin>/<version>
+obsidian-rg-L	rg -L	rg -L[a-z ]*-l|rg -L 	rg -L is --follow; use --files-without-match
+zsh-read-path	read -r path	read -r path( |;|$)	path is tied to PATH in zsh; use another variable name
+vitest-basic-reporter	reporter=basic	--reporter=basic	The basic reporter was removed; use dot or default
+pip-audit-space	pip audit	(^|[^-])pip audit	The tool is pip-audit
+claude-docs-configuration	docs/en/configuration	docs/en/configuration	The page is docs/en/settings
+session-id-slice	CLAUDE_SESSION_ID	CLAUDE_SESSION_ID:0:8	Only ${CLAUDE_SESSION_ID} is substituted, and a Bash call sees CLAUDE_CODE_SESSION_ID; slice in a script
+task-import-hooks	import	import.*does not fire native hooks	task import fires on-add and on-modify
+kubectl-describe-o	kubectl describe	kubectl describe .*-o 	describe has no -o; use kubectl get -o
+hook-updated-prompt	updatedPrompt	updatedPrompt	No such hook output field; SubagentStart takes hookSpecificOutput.additionalContext
+skip-perms-camel	dangerouslySkip	--dangerouslySkipPermissions	The flag is --dangerously-skip-permissions
+stash-create-untracked	stash create	git stash create.*--include-untracked	git stash create takes no such flag
+project-distill	project-distill	project-distill	The skill is session-plugin:session-distill
+ty-hook-repo	ty-pre-commit|id: ty\b|astral-sh/ty	repo: https://github\.com/astral-sh/ty$	The hook repo is https://github.com/astral-sh/ty-pre-commit
+uv-version-provider	\[tool\.uv\]	^version-provider	No such key; use uv version --bump or hatch-vcs
+uv-publish-package	uv publish	uv publish --package	Pass files: uv publish dist/<name>-*
+uv-lock-no-install	uv lock	uv lock --no-install	uv lock never installs; drop the flag
+uv-unknown-keys	\[tool\.uv\]	^(prefer-binary|require-hashes) *=	Not a [tool.uv] key; uv warns and ignores it
+uv-index-env-expansion	extra-index-url|tool\.uv\.index	(index-url|url) *=.*\$\{	uv does not expand variables in index URLs; use UV_INDEX_<NAME>_USERNAME and _PASSWORD
+pytest-bail-dots	pytest	pytest [^|`]*--(bail|dots)	Not a pytest flag; use -x -q
+msw-unhandled-request	msw	server\.listen\(\{ *onUnhandledRequest	MSW 3 renamed it to onUnhandledFrame
+playwright-cli-npx	playwright-cli	npx playwright-cli	That npm name is another package; use npx --no-install playwright-cli
+odiff-threshold	odiff	Raise from default .0\.1. to be stricter	A lower odiff threshold is stricter
+mmdc-removed-flags	mmdc	mmdc .* (-w|-H|--timeout) 	mermaid-cli 12 removed -w, -H and --timeout
+binwalk-v2-flags	binwalk	binwalk (--dd|-A|--opcodes|--raw)	binwalk v3 has no counterpart of this v2 flag
+jq-old-site	stedolan	stedolan\.github\.io/jq	The site is https://jqlang.org
+kitty-at-clipboard	kitty @	kitty @ (get|set)-clipboard	No such remote-control command; use the system clipboard tool
+macos-log-event-key	log show	log show.*event == "boot"	log(1) predicates have no event key
+gnome-lid-close-key	lid-close-battery-action	gsettings get .*lid-close-battery-action	Read HandleLidSwitch from logind
+diskonaut-aqua	diskonaut	aqua:imsnif/diskonaut	Not in the aqua registry; brew install diskonaut
+bun-remove-dev	bun remove	bun remove (-d|--dev)	bun remove takes no dev flag
+bun-backend-npm	bun install	--backend[= ]npm	No such backend
+web-vitals-getfid	web-vitals	getFID	FID is gone; use onINP
+sentry-browsertracing	Sentry	new Sentry\.BrowserTracing	Use Sentry.browserTracingIntegration()
+llvm-cov-fail-under-branches	llvm-cov	--fail-under-branches	No such flag
+wasm32-wasi	wasm32	wasm32-wasi\b	The target is wasm32-wasip1
+embedded-hal-v2	embedded_hal	embedded_hal::digital::v2	embedded-hal 1.0: embedded_hal::digital
+license-checker	license-checker	npx (--yes )?license-checker( |`|$)	Use the maintained license-checker-rseidelsohn
+git-grep-n-sort-u	git grep	git grep -[a-zA-Z]*n[a-zA-Z]* .*sort -u	Drop -n, or every line stays unique

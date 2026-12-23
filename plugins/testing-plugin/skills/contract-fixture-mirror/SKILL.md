@@ -1,7 +1,7 @@
 ---
 created: 2026-12-13
-modified: 2026-12-13
-reviewed: 2026-12-13
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: contract-fixture-mirror
 description: "Cross-repo contract fixtures kept byte-identical by a CI drift check, a broker-free consumer-driven contract. Use when two repos mirror a payload fixture or 'change both together' needs enforcing."
 args: "[--project-dir <dir>] [--manifest <file>]"
@@ -105,7 +105,7 @@ jobs:
       - id: token
         uses: actions/create-github-app-token@v3.4.0
         with:
-          app-id: ${{ vars.APP_ID }}
+          client-id: ${{ vars.APP_CLIENT_ID }}  # app-id is deprecated
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: acme
           repositories: fetcher,archive

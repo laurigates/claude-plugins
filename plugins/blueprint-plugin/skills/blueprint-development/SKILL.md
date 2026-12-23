@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-02-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: blueprint-development
 description: Full Blueprint Development setup in one pass - PRD-derived rules, workflow commands, manifest mapping. Use when bootstrapping rules and commands together; for rules alone use blueprint-generate-rules.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(find *), Bash(mkdir *), Bash(ls *), Bash(wc *), TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(find *), Bash(wc *), Skill, TodoWrite
 ---
 
 # /blueprint:development
@@ -40,9 +40,8 @@ Execute the complete Blueprint Development setup and rule generation workflow:
 
 Check the values in [Context](#context):
 
-1. If Blueprint initialized = "NO" → Error: "Blueprint not initialized. Run `/blueprint:init` first"
-2. If PRDs present = "0" → Error: "No PRDs found. Create at least one PRD in `docs/prds/` before generating rules"
-3. If Rules directory = "NO" → Create: `mkdir -p .claude/rules`
+1. If Blueprint initialized is empty → Error: "Blueprint not initialized. Run `/blueprint:init` first"
+2. If PRDs present is empty → Error: "No PRDs found. Create at least one PRD in `docs/prds/` before generating rules"
 
 ### Step 2: Analyze PRDs and extract patterns
 
@@ -55,22 +54,17 @@ Read all PRD files in `docs/prds/` and extract:
 
 See [REFERENCE.md](REFERENCE.md#extraction-patterns) for specific extraction patterns for each category.
 
-### Step 3: Generate four behavioral rules in `.claude/rules/`
+### Step 3: Generate the domain rules
 
-Create project-specific rules that guide Claude's behavior during development:
-
-**Three required core rules:**
+Run `/blueprint:generate-rules` with the Skill tool. It writes the rules to `structure.generated_rules_path` (default `.claude/rules/`) and registers each one in the manifest, so `/blueprint:sync` can track it:
 
 1. **`architecture-patterns.md`** - Project structure, design patterns, dependency management, error handling, integration patterns
 2. **`testing-strategies.md`** - TDD workflow, test structure, test types, mocking patterns, coverage requirements
 3. **`quality-standards.md`** - Code review checklist, performance baselines, security standards, style, documentation
-
-**One optional advanced rule (if applicable):**
-
 4. **`implementation-guides.md`** - Step-by-step patterns for implementing specific feature types from PRDs
 
-For each rule file:
-- Use templates from [REFERENCE.md](REFERENCE.md#rule-templates)
+Fill each rule from the patterns of Step 2:
+- Use the section layouts in [REFERENCE.md](REFERENCE.md#rule-templates)
 - Extract content directly from PRDs
 - Include code examples and specific references
 - Document rationale for architectural choices
@@ -78,50 +72,21 @@ For each rule file:
 
 See [REFERENCE.md](REFERENCE.md#rule-generation-guidelines) for detailed guidelines on creating effective rules.
 
-### Step 4: Generate workflow commands
+### Step 4: Generate project-specific workflow commands
 
-Create project-specific workflow commands in `.claude/skills/` or `docs/blueprint/`:
+The plugins ship the generic commands: `/blueprint:init`, `/blueprint:generate-rules`, `/blueprint:work-order`, `/blueprint:execute`, and, from `project-plugin`, `/project:continue` and `/project:test-loop`. Do not generate copies of them; `/blueprint:upgrade` removes generated `project-continue` and `project-test-loop` commands as deprecated.
 
-**Five core commands:**
+Generate a command only for a workflow this project has and no plugin covers (for example: seed a database, run a device build, publish a dataset):
 
-1. **`/blueprint:init`** - Initialize Blueprint Development structure
-2. **`/blueprint:generate-rules`** - Generate project rules from PRDs (main entry point)
-3. **`/blueprint:work-order`** - Create isolated work-order for subagent execution
-4. **`/project:continue`** - Analyze state and resume development
-5. **`/project:test-loop`** - Run automated TDD cycle
+- Determine project type and language, and find the exact commands in `package.json`, `justfile`, `Makefile` or CI workflows
+- Write each one to `.claude/skills/<command-name>/SKILL.md` from the template in [REFERENCE.md](REFERENCE.md#workflow-command-template)
+- Grant in `allowed-tools` only the commands the skill runs
 
-For each command:
-- Determine project type and language
-- Extract test runners, build commands, development workflows
-- Customize command implementations using [REFERENCE.md](REFERENCE.md#command-templates)
-- Verify with expected `allowed-tools` permissions
+Skip this step when there is no such workflow.
 
-### Step 5: Create mapping in manifest
+### Step 5: Check the manifest mapping
 
-Update `docs/blueprint/manifest.json` with:
-
-```json
-{
-  "generated": {
-    "rules": [
-      "architecture-patterns.md",
-      "testing-strategies.md",
-      "quality-standards.md",
-      "implementation-guides.md"
-    ],
-    "commands": [
-      "blueprint-init.md",
-      "blueprint-generate-rules.md",
-      "blueprint-generate-commands.md",
-      "blueprint-work-order.md",
-      "project-continue.md",
-      "project-test-loop.md"
-    ]
-  },
-  "source_prds": ["project-overview.md"],
-  "last_generated": "ISO-8601-timestamp"
-}
-```
+Confirm that `generated.rules` in `docs/blueprint/manifest.json` has one record per rule from Step 3. It is a map from rule filename to provenance record (`source`, `source_hash`, `content_hash`, …), written by `/blueprint:generate-rules`. The manifest schema is closed: do not add keys such as `source_prds` or `last_generated`.
 
 This enables regeneration without losing track of what was auto-generated vs. manually created.
 
@@ -138,8 +103,8 @@ Verify rules and commands work correctly:
 
 Create summary report:
 
-- Rules generated: {count} in `.claude/rules/`
-- Commands created: {count} (use `/project:continue` to start development)
+- Rules generated: {count} in {generated_rules_path}
+- Project-specific commands created: {count, or "none needed"}
 - Manifest updated with tracking metadata
 - **Next steps**:
   1. Review generated rules for accuracy
@@ -163,15 +128,10 @@ Work orders can be linked to GitHub issues for transparency and cooperative deve
 
 | Context | Action |
 |---------|--------|
-| Check if rules exist | `find .claude/rules -maxdepth 1 -name "*.md" \| wc -l` |
-| List existing rules | `ls -1 .claude/rules/*.md 2>/dev/null` |
-| Count PRDs | `ls docs/prds/*.md 2>/dev/null \| wc -l` |
+| Count rules | `find .claude/rules -name "*.md" \| wc -l` |
+| Count PRDs | `find docs/prds -maxdepth 1 -name "*.md" \| wc -l` |
 | Extract PRD sections | Use Grep to find specific sections by heading pattern |
 | Fast generation | Skip manual review step, proceed with standard templates |
-
-## Examples
-
-See `.claude/docs/blueprint-development/` for complete workflow documentation and examples.
 
 ---
 

@@ -39,6 +39,7 @@ Tool mapping (`pi` 0.84.1: `BUILTIN_TOOL_NAMES` = `createCodingTools` +
     Read  -> read      Write -> write    Edit -> edit
     Glob  -> find      Grep  -> grep     Bash(...) -> bash
     Agent(a, b) -> allowed_subagents: a, b   (nesting, not a built-in grant)
+    Agent       -> allowed_subagents: all
     skills: [a, b] -> skills: a, b           (both preload into the agent's prompt)
     "*" / all -> "*"   none / "" -> none
 
@@ -100,6 +101,7 @@ except ImportError:  # pragma: no cover - PyYAML is a hard dependency of the rep
 # in @earendil-works/pi-coding-agent (dist/core/tools/index.js). A `tools:`
 # entry outside this set is an error in pi ("tools-error:…"), so the exporter
 # validates against it rather than trusting the map.
+PI_ALL_SUBAGENTS = "all"
 PI_BUILTIN_TOOLS = ("read", "bash", "edit", "write", "grep", "find", "ls")
 
 # Claude Code tool name -> pi built-in. Absent names are handled explicitly
@@ -212,12 +214,12 @@ def translate_tools(raw: object) -> tuple[list[str], list[str], list[str], int]:
                 widened += 1
             if "bash" not in builtins:
                 builtins.append("bash")
-        elif name == "Agent":
-            nested.extend(a.strip() for a in args.split(",") if a.strip())
-        elif name == "Task":
-            # Claude Code's pre-rename spelling of a subagent dispatch; the
-            # allowlist semantics are the same as Agent(...).
-            nested.extend(a.strip() for a in args.split(",") if a.strip())
+        elif name in ("Agent", "Task"):
+            # `Task` is Claude Code's pre-rename spelling. A bare name allows
+            # every agent type, which pi spells `all`; an empty list would
+            # leave the exported agent unable to delegate.
+            types = [a.strip() for a in args.split(",") if a.strip()]
+            nested.extend(types or [PI_ALL_SUBAGENTS])
         elif name in TOOL_MAP:
             mapped = TOOL_MAP[name]
             if mapped not in builtins:
@@ -342,7 +344,11 @@ def render(
         out["tools"] = "none"
     if nested:
         # Dedupe, preserving declaration order.
-        out["allowed_subagents"] = ", ".join(dict.fromkeys(nested))
+        out["allowed_subagents"] = (
+            PI_ALL_SUBAGENTS
+            if PI_ALL_SUBAGENTS in nested
+            else ", ".join(dict.fromkeys(nested))
+        )
     skills = front.get("skills")
     if isinstance(skills, (list, tuple)) and skills:
         # Claude Code: "skill names to preload into agent context at startup"

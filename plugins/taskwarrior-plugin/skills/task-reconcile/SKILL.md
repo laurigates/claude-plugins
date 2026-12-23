@@ -2,11 +2,11 @@
 name: task-reconcile
 description: Close taskwarrior tasks whose linked GitHub issue/PR closed or merged. Use when stale trackers pile up, after a PR-merge sweep, or auditing queue drift.
 args: "[--apply] [--project=<name>] [--all]"
-allowed-tools: Bash(task *), Bash(gh issue *), Bash(gh pr *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reconcile.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), Bash(git rev-parse *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(gh issue *), Bash(gh pr *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reconcile.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), AskUserQuestion, Read, TodoWrite
 argument-hint: optional --apply to close (default dry-run preview)
 created: 2026-06-20
-modified: 2026-12-03
-reviewed: 2026-07-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-reconcile
@@ -37,11 +37,10 @@ merged PR as context for work that is still open (#3126).
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- GH auth: !`gh auth status`
 
-GitHub-mode and project resolution run in the body (Step 1) via the bundled
-scripts, where stderr suppression and exit-code handling are available — git /
-gh probes in a Context backtick abort the skill in a no-git/no-remote cwd.
+GitHub-mode and project resolution run in the body via the bundled scripts: a
+Context command that exits non-zero (`gh auth status` when not logged in) aborts
+the skill.
 
 ## Parameters
 
@@ -112,8 +111,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/reconcile.sh" --apply --project=PROJECT
 
 Each closed task is annotated with the reason (`reconcile: PR #45 merged`).
 Leaf tasks close via a bulk `task import` round-trip; tasks that block others
-close via per-task `task done` so taskwarrior's dependency auto-unblock fires
-(see [REFERENCE.md](REFERENCE.md) for why the two paths differ).
+close via per-task `task done` (see [REFERENCE.md](REFERENCE.md) for why the two
+paths differ).
 
 ### Step 4: Report
 

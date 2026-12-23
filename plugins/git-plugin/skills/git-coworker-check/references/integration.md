@@ -4,11 +4,11 @@ Moved verbatim from `SKILL.md`. Read when wiring this check into another skill o
 
 ## Integration
 
-Other git-plugin skills should invoke this via SlashCommand before destructive operations or fan-out:
+Other git-plugin skills should invoke this through the Skill tool before destructive operations or fan-out:
 
 ```markdown
 Before staging (or before starting a per-plugin commit loop):
-Use SlashCommand to invoke `/git:coworker-check`.
+Use the Skill tool to invoke `git-plugin:git-coworker-check`.
 If the verdict is not `clear`, stop and ask the user how to proceed.
 ```
 

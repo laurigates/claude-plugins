@@ -9,12 +9,13 @@
 | **Suggestions** | Style preferences, optional enhancements | Consider |
 | **Questions** | Clarification requests | Respond inline |
 | **Nitpicks** | Minor style/formatting | Low priority |
-| **Resolved** | Already addressed or outdated | Skip |
+| **Resolved** | `isResolved: true` | Skip |
+| **Outdated** | The commented lines changed since | Check whether the concern still holds, then reply and resolve |
 
 ## Decision Tree: Handling Different Feedback Types
 
 ```
-Is the thread isResolved or isOutdated?
+Is the thread isResolved?
 ├─ Yes → Skip
 └─ No → Is it a "Request Changes" review?
          ├─ Yes → Must address all blocking concerns before resolving any thread
@@ -39,7 +40,7 @@ another new line
 ```
 ````
 
-**To accept**: Replace the targeted lines (`comment.line` through `comment.originalLine` if multi-line) in `comment.path` with the exact contents between the suggestion fences. Use `Edit` with the original lines (visible in `comment.diffHunk`) as `old_string` and the suggestion body as `new_string`.
+**To accept**: Replace the targeted lines (`comment.startLine` through `comment.line`; `startLine` is null for a single line. On an outdated thread `line` is null: use `originalStartLine` and `originalLine` against the old revision) in `comment.path` with the exact contents between the suggestion fences. Use `Edit` with the original lines (visible in `comment.diffHunk`) as `old_string` and the suggestion body as `new_string`.
 
 **Rules**:
 - Preserve indentation **as written in the suggestion block** — GitHub renders the block with absolute indentation.
@@ -109,7 +110,7 @@ Run pre-commit hooks if configured:
 
 ```bash
 pre-commit run --all-files
-git add -u  # Stage any formatter changes
+git add <paths>  # Re-stage the files the formatter changed
 ```
 
 ## Co-author Attribution

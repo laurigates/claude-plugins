@@ -4,8 +4,8 @@ args: <entry> [--compile] [--minify]
 allowed-tools: Bash(bun build *), Read
 argument-hint: ./src/index.ts [--compile] [--minify]
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2025-12-20
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-build
 ---
 
@@ -29,34 +29,42 @@ Bundle JavaScript/TypeScript or compile to standalone executable.
 - `--compile`: Create standalone executable
 - `--minify`: Minify output
 
+- `--outfile=<name>` (optional, with `--compile`): Name of the executable. Default: the entry file's name without its extension
+
 ## Execution
+
+Replace `ENTRY` with the entry file. Add `--minify` only when the caller passed
+it, except in the production bundle, which always has it.
 
 **Production bundle:**
 ```bash
-bun build $ENTRY --outdir=dist --minify --sourcemap=external
+bun build ENTRY --outdir=dist --minify --sourcemap=external
 ```
 
 **Standalone executable:**
 ```bash
-bun build --compile --minify $ENTRY --outfile={{ OUTFILE | default: "app" }}
+bun build --compile ENTRY --outfile=app
 ```
 
 **Development bundle:**
 ```bash
-bun build $ENTRY --outdir=dist --sourcemap=inline
+bun build ENTRY --outdir=dist --sourcemap=inline
 ```
+
+`external` writes the `.map` file without a `sourceMappingURL` comment, so
+browsers do not load it. Use `linked` to add the comment.
 
 ## Build Targets
 
 ```bash
 # Browser (default)
-bun build $ENTRY --target=browser --outdir=dist
+bun build ENTRY --target=browser --outdir=dist
 
 # Bun runtime
-bun build $ENTRY --target=bun --outdir=dist
+bun build ENTRY --target=bun --outdir=dist
 
 # Node.js
-bun build $ENTRY --target=node --outdir=dist
+bun build ENTRY --target=node --outdir=dist
 ```
 
 ## Post-build

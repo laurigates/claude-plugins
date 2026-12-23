@@ -1,11 +1,11 @@
 ---
 created: 2026-03-04
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: plugins-themes
 description: "Obsidian community plugins/themes/CSS snippets management. Use when installing, enabling, switching theme, or toggling restricted mode."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(date *), Bash(echo *), Bash(grep *), Read, Grep, Glob
 ---
 
 # Obsidian Plugins, Themes & Snippets
@@ -27,6 +27,7 @@ the dedicated `dev-tools` skill.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 - Restricted mode **off** (community plugins disabled while restricted mode is on)
 
 ## Plugins
@@ -83,6 +84,11 @@ obsidian plugin:disable id=dataview
 # Specify type if the same id exists in both core and community
 obsidian plugin:enable id=daily-notes filter=core
 ```
+
+A core plugin adds its CLI commands only while it is enabled: `random*`
+(`random-note`), `unique` (`zk-prefixer`), `web` (`webviewer`), `workspaces` and
+`workspace:save|load|delete` (`workspaces`), `publish:*` (`publish`). A disabled
+one answers `Command "…" not found`.
 
 ### Reload (developer hot-reload)
 
@@ -162,6 +168,9 @@ obsidian plugins:restrict on
 # … work in restricted mode …
 obsidian plugins:restrict off
 ```
+
+Each switch reloads the app window; commands sent before the reload finishes
+fail with "not found", so wait a few seconds.
 
 ## Agentic Optimizations
 

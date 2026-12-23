@@ -22,9 +22,11 @@ PRD (Product Requirements) → PRP (Product Requirement Prompt) → Work-Order �
 
 | Skill | Description |
 |-------|-------------|
-| `blueprint-development` | Core methodology for generating project-specific skills and commands from PRDs |
+| `blueprint-development` | Core methodology for generating project-specific rules and commands from PRDs |
 | `confidence-scoring` | Assess quality of PRPs and work-orders for execution readiness |
 | `feature-tracking` | Track implementation status against requirements with hierarchical FR codes |
+| `document-detection` | Suggest a PRD, ADR or PRP when a conversation calls for one |
+| `adr-relationships` | Domain analysis, conflict detection and relationship checks for ADRs |
 | `document-linking` | Unified ID system connecting PRDs, ADRs, PRPs, work-orders, and GitHub issues |
 
 ### Derive Skills
@@ -46,8 +48,8 @@ PRD (Product Requirements) → PRP (Product Requirement Prompt) → Work-Order �
 | `blueprint-prp-execute` | Execute a PRP with validation loop, TDD workflow, and quality gates |
 | `blueprint-curate-docs` | Research a library's gotchas from its official docs into a `.claude/rules/lib-<name>.md` entry (or a codebase pattern into its own rule) for PRP reuse |
 | `blueprint-adr-validate` | Validate ADR cross-references, detect domain conflicts, and update superseded ADRs |
-| `blueprint-promote` | Promote a child workspace's status into the root monorepo's portfolio tracker |
-| `blueprint-sync` | Sync generated rules / CLAUDE.md back from PRDs after edits |
+| `blueprint-promote` | Move a generated rule or command to the custom layer, so sync stops overwriting manual edits |
+| `blueprint-sync` | Check for stale or edited generated rules and offer regeneration or promotion |
 | `blueprint-story-audit` | Read-only audit fusing capability map ↔ PRD stories ↔ tests into a tier-ranked gap report. Writes `docs/blueprint/audits/<date>-story-audit.md` |
 | `blueprint-story-reconcile` | PRD-only reconciliation pass against the latest story-audit. Adds `⚠️`/`❌`/`🆕` markers and a wholesale `## Known Drift` section; confirms each PRD interactively |
 
@@ -67,6 +69,7 @@ PRD (Product Requirements) → PRP (Product Requirement Prompt) → Work-Order �
 | `blueprint-autonomy-level3` | **Level-3 scaffold** (ADR-0020) - Installs the out-of-band pipeline into a consumer repo: scheduled `blueprint-autorun` + label-triggered `blueprint-wo-execute` workflows (gated, budgeted, independently verified, injection-safe) |
 | `blueprint-status` | Show blueprint version, configuration, and traceability report |
 | `blueprint-upgrade` | Upgrade to latest blueprint format |
+| `blueprint-migration` | Versioned migration procedures that `blueprint-upgrade` follows |
 | `blueprint-rules` | Add, edit, list, or validate rule files in `.claude/rules/` and their `paths:` glob frontmatter |
 | `blueprint-claude-md` | Generate or update `CLAUDE.md` and `CLAUDE.local.md` from blueprint artifacts, moving inline content to `@imports` |
 | `blueprint-sync-ids` | Assign IDs to all documents, build traceability registry |
@@ -320,7 +323,7 @@ the manifest `automation` block (format 3.4.0, ADR-0020 in claude-plugins):
 | 0 | manual | Nothing — today's fully interactive behavior (default; a missing block ≡ 0) |
 | 1 | ambient bookkeeping | `scripts/blueprint-autorun.sh` executes **deterministic** due tasks (the `sync-ids` id-registry sweep) via the SessionStart probe; due agent-judgment tasks surface as drift-aggregator findings |
 | 2 | quiet autopilot | + due agent-judgment tasks run in-session; `interaction_mode` defaults to `quiet`; work-order **drafts** may be filed when `work_orders.auto_draft` is true |
-| 3 | scheduled pipeline | Reserved (out-of-band scheduled runs + approved work-order execution; not yet implemented) |
+| 3 | scheduled pipeline | + scheduled runs and approved work-order execution in GitHub Actions, once `/blueprint:autonomy-level3` has installed the workflows; execution also needs `work_orders.auto_execute: true` |
 
 The runner implements the `task_registry` `auto_run`/`schedule` contract:
 an agent-judgment task is due only when `enabled: true` **and** `auto_run:
@@ -458,15 +461,16 @@ given positionally as well as with `--manifest`.
 
 ## Generated-Rules Registry
 
-Two skills write into the generated-rules directory: `/blueprint:init` (Step 8 —
-`development.md`, `testing.md`, `document-management.md`) and
-`/blueprint:generate-rules` (Step 5 — the four PRD-derived domain rules).
+Three skills write into the generated-rules directory: `/blueprint:init` (Step 8 —
+`development.md`, `testing.md`, `document-management.md`),
+`/blueprint:generate-rules` (Step 5 — the four PRD-derived domain rules) and
+`/blueprint:derive-rules` (Step 7 — rules from git history).
 `/blueprint:sync` and the SessionStart drift probe detect staleness by comparing
 a **registered** record's `content_hash` against the file on disk, so a rule
 written but never registered is invisible to both — the failure is silent, and
 sync reports clean over a set it cannot see (issue #2331).
 
-Both producers therefore call one writer:
+All three therefore call one writer:
 
 ```bash
 bash <plugin-root>/scripts/register-generated-rules.sh \
@@ -552,7 +556,7 @@ Use `--summary` flag to generate a human-readable progress report:
 jq '.statistics' docs/blueprint/feature-tracker.json
 
 # List incomplete features
-jq '.. | objects | select(.status == "not_started") | .name' docs/blueprint/feature-tracker.json
+jq -r '.features | .. | objects | select(.status? == "not_started") | (.name // .title)' docs/blueprint/feature-tracker.json
 
 # Show PRD status
 jq '.prds | to_entries | .[] | "\(.key): \(.value.status)"' docs/blueprint/feature-tracker.json

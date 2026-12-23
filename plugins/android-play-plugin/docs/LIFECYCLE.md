@@ -33,6 +33,9 @@ script, the Play Console driven in the browser (`play-console` skill).
 
 - The Play API can create a draft release on a never-published app, so the
   first upload goes through CI (step 11). Play App Signing enrols at that upload.
+  Google's [edits page](https://developers.google.com/android-publisher/edits)
+  still says the first artifact has to be uploaded in the Console: if the API
+  refuses the first upload, build with `publish=false` and upload that AAB there.
 - Internal testing opt-in link: `https://play.google.com/apps/internaltest/<id>`
   from the Testers tab. `https://play.google.com/apps/testing/<package>` is for
   closed and open tracks only. `playctl validate` enforces both shapes.

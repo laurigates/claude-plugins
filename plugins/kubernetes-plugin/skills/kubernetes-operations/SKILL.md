@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-10
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: kubernetes-operations
 description: "Kubernetes operations — deployment, management, troubleshooting, kubectl mastery. Use when the user mentions K8s, kubectl, pods, deployments, services, ingress, or cluster stability."
 user-invocable: false
@@ -31,12 +31,14 @@ Expert knowledge for Kubernetes cluster management, deployment, and troubleshoot
 ## Cluster Operations Process
 
 1. **Manifest First**: Always prefer declarative YAML manifests for resource management
-2. **Validate & Dry-Run**: Use `kubectl apply --dry-run=client` to validate changes
+2. **Validate & Dry-Run**: Use `kubectl apply --dry-run=server` to validate changes against the live API (admission, immutable fields); `--dry-run=client` only checks that the manifest parses against known types
 3. **Inspect & Verify**: After applying changes, verify with `kubectl get`, `kubectl describe`, `kubectl logs`
 4. **Monitor Health**: Continuously check status of nodes, pods, and services
 5. **Clean Up**: Ensure old or unused resources are properly garbage collected. Before removing an on-demand component (debug relay, port-forwarded dashboard), check the audit log for exec/port-forward use — see REFERENCE.md "Before Removing a Component"
 
 ## Essential Commands
+
+The blocks here leave out `--context` for readability. Add it to every command you run (see "Context Safety"); this plugin's hook blocks a `kubectl` call without it.
 
 ```bash
 # Resource management
@@ -82,7 +84,7 @@ kubectl port-forward <pod-name> 8080:80
 ```bash
 # Service debugging
 kubectl get svc -o wide
-kubectl get endpoints
+kubectl get endpointslices -l kubernetes.io/service-name=<service>
 kubectl describe svc <service>
 
 # Network connectivity
@@ -101,9 +103,9 @@ kubectl get events --field-selector involvedObject.name=<pod>
 kubectl top pod <pod>
 kubectl describe pod <pod> | grep -A 5 Limits
 
-# State management
-kubectl state list
-kubectl state show <resource>
+# Rollout stuck: which ReplicaSet is failing, and why
+kubectl rollout status deployment/<name> --timeout=30s
+kubectl get rs -l app=<name>
 ```
 
 ## Best Practices

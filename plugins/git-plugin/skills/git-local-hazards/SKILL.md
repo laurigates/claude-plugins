@@ -3,8 +3,8 @@ name: git-local-hazards
 description: Local git traps where a green command is wrong. Use when branching after a squash-merge, cutting a PR branch, after a clean merge or rebase, when a staged file vanishes, or before reset --hard.
 allowed-tools: Read, Grep, Glob, Bash(git *), Bash(gh pr list *), Bash(grep *), TodoWrite
 created: 2026-09-24
-modified: 2026-12-03
-reviewed: 2026-12-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Local Hazards — Verify the Content, Not the Exit Code
@@ -148,18 +148,22 @@ calls with no warning. Field case: [REFERENCE.md](REFERENCE.md#vanished-staged-f
   switches) until the flapping stops; re-read state fresh in the same command
   that acts on it (same instinct as push-by-SHA).
 
-## 6. Work destroyed by `reset --hard` is often still in a pre-commit stash
+## 6. Work destroyed by `reset --hard` is often still in a pre-commit patch
 
 Unstaged content has no reflog entry, so this looks unrecoverable — but
-`pre-commit` stashes unstaged changes around every run, and those stash
-**commits** go dangling and survive until `gc`.
+`pre-commit` saves the unstaged diff around every commit that has one, as a
+**patch file** in `~/.cache/pre-commit/`, and leaves the file there. Content
+that was staged or stashed at some point also survives as a dangling object
+until `gc`.
 
 - **Prevent**: `git status` before `reset --hard`/`checkout`/`restore`/`clean`;
   `git stash -u` anything present.
-- **Recover**: `git fsck --lost-found`, then per dangling *commit* (not blob)
+- **Recover**: the newest matching patch file first (next bullet). For stashed
+  work, `git fsck --lost-found`, then per dangling commit
   `git show <c>:<path>`; rank by `git diff --numstat HEAD <c> -- <path>`
-  against the diff shape you remember.
-- **An interrupted commit strands them in a patch file.** pre-commit saves the
+  against the diff shape you remember. Searching blobs by content:
+  `git-plugin:git-recover`.
+- **An interrupted commit strands the edits there.** pre-commit saves the
   unstaged diff to `~/.cache/pre-commit/patch<epoch>-<pid>`, checks the files
   out clean, and reapplies the patch when the hooks finish. A commit that is
   killed mid-run (a stopped tool call, a timeout) never reapplies it, so the

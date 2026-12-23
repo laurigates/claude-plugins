@@ -1,26 +1,26 @@
 ---
 name: hooks-permission-request-hook
-description: Generate a PermissionRequest hook with auto-approve/deny rules. Use when needing a safer alternative to --dangerouslySkipPermissions tailored to your project stack.
+description: Generate a PermissionRequest hook with auto-approve/deny rules. Use when needing a safer alternative to --dangerously-skip-permissions tailored to your project stack.
 args: "[--strict] [--category <name>...]"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(jq *), Bash(chmod *), TodoWrite
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(jq *), Bash(chmod *), Bash(bash scripts/test-permission-hook.sh), Bash(bash .claude/hooks/test-permission-hook.sh), AskUserQuestion, TodoWrite
 argument-hint: "--strict to deny unknown commands, --category git|test|lint|build|gh|deny"
 disable-model-invocation: true
 created: 2026-03-13
-modified: 2026-11-14
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-04-29
+reviewed: 2026-12-23
 ---
 
 # /hooks:permission-request-hook
 
-Generate a `PermissionRequest` hook that auto-approves safe operations, auto-denies dangerous ones, and passes everything else through for user decision. A safer, project-aware alternative to `--dangerouslySkipPermissions`.
+Generate a `PermissionRequest` hook that auto-approves safe operations, auto-denies dangerous ones, and passes everything else through for user decision. A safer, project-aware alternative to `--dangerously-skip-permissions`.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use `/hooks:hooks-configuration` instead when... |
 |---|---|
 | You want auto-approve/deny rules for Claude Code permissions | Configuring other hook types (PreToolUse, Stop, SessionStart) |
-| Replacing `--dangerouslySkipPermissions` with targeted rules | Need general hooks knowledge or debugging |
+| Replacing `--dangerously-skip-permissions` with targeted rules | Need general hooks knowledge or debugging |
 | Setting up project-specific permission automation | Writing entirely custom hook logic from scratch |
 | You need a test harness to validate approve/deny behavior | Understanding hook lifecycle events |
 
@@ -31,20 +31,20 @@ Auto mode (Claude Code 2.1.83+) routes most approve/deny decisions through a cla
 - **Deterministic, auditable rules** — the classifier's probabilistic answer is unsuitable for compliance contexts
 - **Project-specific deny lists** that go beyond the default trust set
 - **Hard 0% false-positive guarantees** for specific commands (the hook is exact, the classifier is not)
-- **Pre-approve narrow patterns** so they skip the classifier round-trip and avoid latency/token cost
+- **Answers in unattended runs** — in `claude -p` a call that would prompt is denied unless something such as this hook allows it
 
-Hooks coexist with auto mode — they fire alongside the classifier. See `.claude/rules/auto-mode.md` for the full auto-mode model and how it interacts with allow rules and subagents.
+In auto mode the hook's denials hold, but Claude Code can ignore its `allow` when no `ask` rule matches the call; the classifier decides then. Never expect the hook to widen auto mode. Details: [permission modes](https://code.claude.com/docs/en/permission-modes.md).
 
 ## Context
 
 Detect project stack:
 
-- Lockfiles: !`find . -maxdepth 1 \( -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'bun.lockb' -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Cargo.lock' -o -name 'go.sum' -o -name 'Gemfile.lock' \)`
+- Lockfiles: !`find . -maxdepth 1 \( -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'bun.lock' -o -name 'bun.lockb' -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Cargo.lock' -o -name 'go.sum' -o -name 'Gemfile.lock' \)`
 - Project files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'requirements.txt' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'Gemfile' \)`
-- Existing settings: !`find . -path '*/.claude/settings.json' -maxdepth 3 -type f`
+- Existing settings: !`find . -maxdepth 3 -path '*/.claude/settings.json' -type f`
 - Existing hooks dir: !`find . -maxdepth 2 -type d -name 'scripts'`
 - jq available: !`jq --version`
-- Existing PermissionRequest hooks: !`find . -path '*/.claude/settings.json' -maxdepth 3 -exec jq -r '.hooks.PermissionRequest // empty' {} +`
+- Existing PermissionRequest hooks: !`find . -maxdepth 3 -path '*/.claude/settings.json' -exec jq -r '.hooks.PermissionRequest // empty' {} +`
 
 ## Parameters
 
@@ -67,7 +67,7 @@ Identify languages and tooling from the values in [Context](#context).
 
 | File Present | Language | Package Manager (from lockfile) |
 |---|---|---|
-| `package.json` | Node.js | npm (`package-lock.json`), yarn (`yarn.lock`), pnpm (`pnpm-lock.yaml`), bun (`bun.lockb`) |
+| `package.json` | Node.js | npm (`package-lock.json`), yarn (`yarn.lock`), pnpm (`pnpm-lock.yaml`), bun (`bun.lock`, `bun.lockb`) |
 | `pyproject.toml` / `requirements.txt` | Python | poetry (`poetry.lock`), uv (`uv.lock`), pip (fallback) |
 | `Cargo.toml` | Rust | cargo |
 | `go.mod` | Go | go modules |
@@ -83,7 +83,7 @@ Use the **Script Template** from [REFERENCE.md](REFERENCE.md). Adapt it by:
 1. Including only sections for detected languages (remove `{{ if ... }}` markers)
 2. Including only selected categories if `--category` flags were provided
 3. Removing all template comments (`{{ ... }}`)
-4. If `--strict` is set, include the strict mode catch-all deny at the end
+4. Keeping the final `deny` line only if `--strict` is set
 
 ### Step 3: Generate the test script
 
@@ -107,7 +107,7 @@ Configuration to merge:
   "hooks": {
     "PermissionRequest": [
       {
-        "matcher": "",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
@@ -121,13 +121,13 @@ Configuration to merge:
 }
 ```
 
-Use `timeout: 10` (10 seconds). Use empty matcher `""` to match all tools. Adjust path if script is in `.claude/hooks/` instead of `scripts/`.
+Use `timeout: 10` (10 seconds). The script decides Bash commands only, so the matcher is `"Bash"`. Claude Code asks about a `Read` or `Edit` only when it falls outside the working directories or matches an `ask` rule, which is a reason to let the user answer. Adjust path if script is in `.claude/hooks/` instead of `scripts/`.
 
 ### Step 5: Finalize
 
 1. Make both scripts executable: `chmod +x <hook-path> <test-path>`
 2. Create `.claude/` directory if needed for settings.json
-3. Run the test script to verify all test cases pass
+3. Run the test script and fix the hook until every case passes: `bash scripts/test-permission-hook.sh` or `bash .claude/hooks/test-permission-hook.sh`
 4. Report summary:
    - List files created/modified
    - Show number of approve rules, deny rules
@@ -146,7 +146,6 @@ After generating the hook:
 2. If `--strict` was NOT used, mention the flag for environments where unknown commands should be denied
 3. Explain how to add custom rules — edit the APPROVE/DENY sections of the generated script
 4. Remind about `CLAUDE_HOOKS_DISABLE_PERMISSION_REQUEST=1` to toggle the hook off temporarily
-5. Note that empty matcher `""` catches all tools; suggest narrowing to `"Bash"` if only Bash commands need filtering
 
 ## PermissionRequest Schema
 
@@ -155,18 +154,19 @@ After generating the hook:
 | Field | Type | Description |
 |---|---|---|
 | `session_id` | string | Current session ID |
-| `tool_name` | string | Tool being invoked (`Bash`, `Write`, `Edit`, `Read`, etc.) |
+| `tool_name` | string | Tool being invoked (`Bash` with this matcher) |
 | `tool_input` | object | Tool-specific input (`.command` for Bash, `.file_path` for Write/Edit) |
-| `permission_type` | string | Always `"tool_use"` |
-| `description` | string | Human-readable description of the operation |
+| `permission_suggestions` | array, optional | Permission updates Claude Code suggests for the request |
 
 ### Output (via stdout)
 
 | Decision | JSON | Effect |
 |---|---|---|
-| Approve | `{"decision":"approve","reason":"..."}` | Tool runs without user prompt |
-| Deny | `{"decision":"deny","reason":"..."}` | Tool blocked, reason shown to Claude |
+| Allow | `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}` | Tool runs without user prompt |
+| Deny | `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"..."}}}` | Tool blocked, message shown to Claude |
 | Passthrough | Exit 0 with no output | User prompted as normal |
+
+A top-level `{"decision":"approve"}` is ignored, a top-level `"deny"` fails validation, and exit code 2 is not a decision on this event.
 
 ## Agentic Optimizations
 
@@ -188,7 +188,7 @@ After generating the hook:
 | Test script | `scripts/test-permission-hook.sh` |
 | Settings location | `.claude/settings.json` |
 | Timeout | 10 seconds |
-| Matcher | `""` (all tools) |
+| Matcher | `"Bash"` |
 | Toggle | `CLAUDE_HOOKS_DISABLE_PERMISSION_REQUEST=1` |
-| Decisions | approve, deny, passthrough (no output) |
+| Decisions | allow, deny, passthrough (no output) |
 | Categories | `git`, `test`, `lint`, `build`, `gh`, `deny` |

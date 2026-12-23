@@ -9,7 +9,7 @@
 
 Add dark mode support to the web interface. This provides an alternative
 color scheme that reduces eye strain in low-light conditions. Related to
-[#789](https://github.com/owner/repo/issues/789).
+#789.
 
 Reference: [CSS color-scheme](https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme)
 
@@ -27,7 +27,7 @@ is standard in modern web applications.
 - Store user preference in localStorage
 - Update documentation with theme customization guide
 
-Example implementation: [theme-switcher](https://web.dev/prefers-color-scheme/)
+Example implementation: [prefers-color-scheme](https://web.dev/articles/prefers-color-scheme)
 ```
 
 ### Bug Report
@@ -36,9 +36,9 @@ Example implementation: [theme-switcher](https://web.dev/prefers-color-scheme/)
 ## What
 
 Authentication token expires before refresh occurs. Users see login prompt
-during active sessions. Occurs in [#234](https://github.com/owner/repo/issues/234).
+during active sessions. Occurs in #234.
 
-See [JWT best practices](https://tools.ietf.org/html/rfc8725) for reference.
+See [JWT best practices](https://www.rfc-editor.org/rfc/rfc8725) for reference.
 
 ## Why
 
@@ -63,9 +63,9 @@ Reference: [Auth0 token refresh](https://auth0.com/docs/secure/tokens/refresh-to
 ## What
 
 Migrate build system from webpack to Vite. This updates the development
-tooling and build configuration. Related to [PR #567](https://github.com/owner/repo/pull/567).
+tooling and build configuration. Related to #567.
 
-See [Vite guide](https://vitejs.dev/guide/) for migration details.
+See [Vite guide](https://vite.dev/guide/) for its project structure and commands.
 
 ## Why
 
@@ -82,5 +82,5 @@ tooling modernization in the Q4 planning discussion.
 - Update CI/CD pipeline build commands
 - Document new development workflow
 
-Migration guide: [webpack to Vite](https://vitejs.dev/guide/migration.html)
+Reference: [Vite config](https://vite.dev/config/)
 ```

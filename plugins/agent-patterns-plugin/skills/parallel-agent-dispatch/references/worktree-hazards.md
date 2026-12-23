@@ -25,12 +25,20 @@ stray branch. The orchestrator believed the work was sandboxed, so the
 corruption was invisible. This is **distinct** from the #1319 *transient*
 leak (see `agent-coworker-detection.md`).
 
+Claude Code now
+[checks each call](https://code.claude.com/docs/en/worktrees.md) of an agent in its
+own worktree: it blocks a command whose cwd resolves to the main checkout and a git
+redirect it can read there. It cannot see git run inside a script, a path computed
+at run time, or a file written with `cp` or a redirect, and it covers only the
+repository the session was launched from. The brief and the integrity check cover
+those cases.
+
 ### Agent brief — absolute-path git
 
 | Rule | Why |
 |------|-----|
 | **Never assume `cwd == worktree`.** Capture the worktree root once and reference it absolutely: prefix every git call with `git -C "$WORKTREE" …`, or `cd "$WORKTREE"` and verify with `pwd` at the top of **each** bash call. | The cwd does not persist between agent bash calls; a reset can land on the main repo root. |
-| **Pin the worktree path.** Run `git rev-parse --show-toplevel` on the first call, store it as `$WORKTREE`, and use that value thereafter. | Trusting the persisted cwd is the root cause. |
+| **Pin the worktree path.** Run `git rev-parse --show-toplevel` on the first call and write the printed path out in every later call; a shell variable does not survive between Bash calls. | Trusting the persisted cwd is the root cause. |
 | **Forbid bare branch-switching / autostash.** Confirm the agent is inside its isolated worktree before any `git checkout -B` / `git rebase --autostash`. | In the main repo these swallow the user's uncommitted work. |
 
 ### Orchestrator post-run integrity check

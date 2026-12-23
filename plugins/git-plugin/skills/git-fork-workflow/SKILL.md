@@ -1,7 +1,7 @@
 ---
 created: 2026-03-02
-modified: 2026-12-03
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-fork-workflow
 description: "Fork management and upstream sync. Use when working with forks, syncing with upstream, detecting divergence, or preparing commits for contribution."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-fork-workflow.sh *), Bash(git remote *), Bash(git fetch *), Bash(git log *), Bash(git rev-list *), Bash(gh repo *), Bash(git status *), Bash(git diff *), Read, Grep, Glob

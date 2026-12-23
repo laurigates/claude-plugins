@@ -1,11 +1,11 @@
 ---
 created: 2026-04-30
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: templates
 description: "Obsidian Templates plugin: list, read, insert templates with {{date}}/{{time}}/{{title}} variables. Use when inserting or applying a template."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(date *), Read, Grep, Glob
 ---
 
 # Obsidian Templates
@@ -26,6 +26,7 @@ plugin uses a different command surface — invoke it via `command-palette`
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 - Core **Templates** plugin enabled, with a templates folder configured
 
 ## List Templates
@@ -77,10 +78,13 @@ obsidian template:read name="Daily" resolve
 
 ```bash
 for offset in 0 1 2 3 4; do
-  date=$(date -v+${offset}d +%F)   # macOS; use date -d "+$offset days" +%F on Linux
-  obsidian create path="Daily/$date.md" template="Daily"
+  day=$(date -v+${offset}d +%F 2>/dev/null || date -d "+$offset days" +%F)   # BSD || GNU
+  obsidian create path="Daily/$day.md" template="Daily"
 done
 ```
+
+`{{date}}` in the template resolves to **today** in every one of these notes;
+`{{title}}` is the file name, so use that for the note's own date.
 
 ### "Open today's daily template raw vs resolved (debugging)"
 
@@ -95,7 +99,7 @@ The core Templates plugin understands:
 
 | Variable | Resolves to |
 |----------|-------------|
-| `{{date}}` | Current date (format from Templates settings) |
+| `{{date}}` | Current date (format from Templates settings, or inline: `{{date:YYYY-MM-DD}}`) |
 | `{{time}}` | Current time (format from Templates settings) |
 | `{{title}}` | The new note's title (or `title=` parameter) |
 

@@ -2,10 +2,10 @@
 description: Execute a PRP with validation loop, TDD, and quality gates. Use when asked to execute a PRP, run a planned feature from docs/prps/, or delegate a PRP to subagents.
 args: "[prp-name]"
 argument-hint: "Name of PRP to execute (e.g., feature-auth-oauth2)"
-allowed-tools: Read, Write, Edit, Glob, Bash(find *), Bash(git rev-parse *), Bash(git status *), Bash(head *), Bash(grep *), Bash(sed *), Bash(ls *), Bash(gh issue create *), Task, AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Bash(find *), Bash(git rev-parse *), Bash(git status *), Bash(head *), Bash(grep *), Bash(sed *), Bash(ls *), Bash(gh issue create *), Bash(gh label list *), Bash(echo *), Bash(test *), Task, AskUserQuestion
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: blueprint-prp-execute
 ---
 
@@ -32,8 +32,8 @@ For detailed report templates, deferred items workflow, feature tracker sync, an
 
 ## Context
 
-- PRP file path: !`find . -maxdepth 3 -path "./docs/prps/${1:-unknown}.md"`
-- PRP confidence score: !`find . -path '*/docs/prps/*' -maxdepth 3 -name "${1:-unknown}.md" -exec grep -m1 "^confidence:" {} +`
+- PRP file path: !`find . -maxdepth 3 -path "./docs/prps/$0.md"`
+- PRP confidence score: !`find . -path '*/docs/prps/*' -maxdepth 3 -name "$0.md" -exec grep -m1 "^confidence:" {} +`
 - Feature tracker enabled: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name 'feature-tracker.json' -type f`
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Uncommitted changes: !`git status --porcelain`
@@ -52,7 +52,7 @@ Execute the complete PRP implementation workflow:
 ### Step 1: Load and validate PRP
 
 1. Read PRP file: `docs/prps/{prp-name}.md`
-2. Extract confidence score from frontmatter
+2. Extract confidence score from frontmatter, then set `status: in-progress`
 3. If confidence < 7 → Error: "PRP confidence too low. Run `/blueprint:prp-create {prp-name}` to refine"
 4. **Check content quality with a fresh reader** (issue #3002). The confidence score and the structural hook (`check-prp-readiness.sh`) do not judge whether the content can be implemented, and the agent about to execute the PRP has a stake in calling it ready (`.claude/rules/loop-integrity.md` Pillar 1). Dispatch one `Task` agent (`subagent_type: general-purpose`) and give it only the PRP file path and the reader prompt in [REFERENCE.md](REFERENCE.md#prp-content-quality-check): no session context, no plan. It judges specific requirements, testable acceptance criteria, edge cases, and bounded scope, and returns a JSON verdict.
    - `{"ok": true}` → continue
@@ -80,7 +80,7 @@ If gates fail:
 
 For each task in Implementation Blueprint:
 
-1. **RED phase**: Write failing test matching PRP TDD Requirements
+1. **RED phase**: Write failing test matching the PRP Test Strategy
    - Create test file if needed
    - Run tests → Confirm FAILURE (test is meaningful)
 
@@ -147,7 +147,7 @@ If feature tracker exists (`docs/blueprint/feature-tracker.json`):
 
 ### Step 7: Report results and next steps
 
-Generate comprehensive execution summary report:
+Set the PRP frontmatter to `status: complete` and add the execution record (see [REFERENCE.md](REFERENCE.md#prp-status-after-execution)). Then generate a comprehensive execution summary report:
 
 - **Tasks completed**: X/Y
 - **Tests added**: N
@@ -170,8 +170,8 @@ Prompt user for next action:
 
 | Context | Command |
 |---------|---------|
-| Check PRP exists | `test -f docs/prps/${1}.md && echo "EXISTS" \|\| echo "MISSING"` |
-| Extract confidence | `head -50 docs/prps/${1}.md \| grep -m1 "^confidence:" \| sed 's/^[^:]*:[[:space:]]*//'` |
+| Check PRP exists | `test -f docs/prps/{prp-name}.md && echo "EXISTS" \|\| echo "MISSING"` |
+| Extract confidence | `head -50 docs/prps/{prp-name}.md \| grep -m1 "^confidence:" \| sed 's/^[^:]*:[[:space:]]*//'` |
 | List all PRPs | `ls docs/prps/*.md 2>/dev/null \| xargs basename -s .md` |
 | Check feature tracker | `test -f docs/blueprint/feature-tracker.json && echo "YES" \|\| echo "NO"` |
 | Fast validation | Run validation gates in parallel when possible |

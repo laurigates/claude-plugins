@@ -80,15 +80,23 @@ echo "SERVICE=$ks_service"
 case "$ks_cmd" in
     generate)
         [[ -e "$ks_file" ]] && out_fail exists "$ks_file already exists; refusing to overwrite an upload key"
+        # A stored password belongs to an existing keystore (another clone, a
+        # backup); replacing it would make that key unusable.
+        if KEYSTORE_PASSWORD="" store_get >/dev/null 2>&1; then
+            out_fail password_exists "$ks_service already has a password; restore its keystore from backup, or pass another --service"
+        fi
         name="${ks_app:-$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")}"
         KS_PASS=$(openssl rand -base64 24 | tr -d '\n/+=' | cut -c1-28)
         export KS_PASS
-        store_put "$KS_PASS" || out_fail no_password_store "neither security nor secret-tool found"
         keytool -genkeypair -keystore "$ks_file" -alias "$ks_alias" \
             -keyalg RSA -keysize 4096 -validity 10000 \
             -storepass:env KS_PASS -keypass:env KS_PASS \
             -dname "CN=$name Upload, O=$name" >/dev/null 2>&1 \
             || out_fail keytool "keytool -genkeypair failed"
+        if ! store_put "$KS_PASS"; then
+            rm -f "$ks_file"
+            out_fail no_password_store "could not store the password (needs security or secret-tool); removed $ks_file"
+        fi
         echo "CREATED=$ks_file"
         echo "NEXT=keystore.sh secrets; keystore.sh backup --to <dir>"
         git check-ignore -q "$ks_file" 2>/dev/null || out_issue WARN not_ignored "$ks_file is not gitignored"

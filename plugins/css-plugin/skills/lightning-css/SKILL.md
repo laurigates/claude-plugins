@@ -4,13 +4,13 @@ description: Lightning CSS transpilation, bundling, and minification. Use when c
 user-invocable: false
 allowed-tools: Bash(lightningcss *), Read, Edit, Write, Grep, Glob, TodoWrite
 created: 2026-02-13
-modified: 2026-11-14
-reviewed: 2026-02-13
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Lightning CSS
 
-Lightning CSS is an extremely fast CSS parser, transformer, bundler, and minifier written in Rust. It replaces PostCSS + autoprefixer + postcss-preset-env in a single tool.
+Lightning CSS is a CSS parser, transformer, bundler, and minifier written in Rust. It can replace PostCSS with autoprefixer and postcss-preset-env.
 
 ## When to Use This Skill
 
@@ -25,12 +25,11 @@ Lightning CSS is an extremely fast CSS parser, transformer, bundler, and minifie
 
 ## Core Expertise
 
-- **Rust-native**: 100x+ faster than PostCSS for transforms
 - **All-in-one**: Replaces autoprefixer, postcss-preset-env, postcss-import, cssnano
 - **Syntax lowering**: Modern CSS to browser-compatible CSS based on targets
 - **Vendor prefixing**: Automatic addition and removal based on targets
 - **CSS modules**: Built-in scoped class names
-- **Minification**: Smaller output than esbuild's CSS minifier
+- **Minification**: Vite's default CSS minifier in production builds
 - **Bundling**: Inlines `@import` rules with dependency resolution
 
 ## Installation
@@ -47,6 +46,11 @@ bun add -d lightningcss browserslist
 ```
 
 ## Vite Integration
+
+Vite ships Lightning CSS and minifies with it by default, while PostCSS still
+does the other CSS processing. `css.transformer: 'lightningcss'` (experimental)
+moves all processing to Lightning CSS. Importing `browserslistToTargets` still
+needs `lightningcss` in your own dependencies.
 
 ### Basic Setup
 
@@ -72,22 +76,12 @@ export default defineConfig({
 ### With UnoCSS (Recommended Combo)
 
 ```typescript
-// vite.config.ts
+// vite.config.ts: the basic setup plus one plugin
 import UnoCSS from 'unocss/vite'
-import browserslist from 'browserslist'
-import { browserslistToTargets } from 'lightningcss'
 
 export default defineConfig({
   plugins: [UnoCSS()],
-  css: {
-    transformer: 'lightningcss',
-    lightningcss: {
-      targets: browserslistToTargets(browserslist('>= 0.25%'))
-    }
-  },
-  build: {
-    cssMinify: 'lightningcss'
-  }
+  // css and build as in the basic setup
 })
 ```
 
@@ -132,9 +126,19 @@ lightningcss --minify --bundle --targets '>= 0.25%' input.css -o output.css
 # With source maps
 lightningcss --minify --bundle --sourcemap input.css -o output.css
 
-# Error recovery (skip invalid rules)
+# Error recovery (warn about invalid rules and skip them)
 lightningcss --error-recovery input.css -o output.css
+
+# @custom-media, off by default
+lightningcss --custom-media --targets '>= 0.25%' input.css -o output.css
+
+# Targets from .browserslistrc or package.json
+lightningcss --browserslist input.css -o output.css
 ```
+
+`--sourcemap` needs `-o`. Without `--error-recovery`, a syntax error makes the
+CLI panic (a Rust backtrace hint and exit code 134); the message names the file,
+line and column.
 
 ## Transformation Features
 
@@ -145,13 +149,13 @@ Lightning CSS automatically transpiles based on browser targets:
 | Nesting | `.parent { .child { } }` | `.parent .child { }` |
 | Color functions | `oklch(0.7 0.15 180)` | `rgb(...)` fallback |
 | `color-mix()` | `color-mix(in srgb, red, blue)` | Computed color value |
-| `light-dark()` | `light-dark(white, black)` | Media query fallbacks |
-| Logical properties | `margin-inline` | `margin-left`/`margin-right` |
+| `light-dark()` | `light-dark(white, black)` | `var(--lightningcss-light, …) var(--lightningcss-dark, …)`; needs `color-scheme` set on an ancestor |
+| Logical properties | `margin-inline` | `margin-left`/`margin-right` (older targets only) |
 | Media range syntax | `(480px <= width <= 768px)` | `(min-width: 480px) and (max-width: 768px)` |
 | Vendor prefixes | `user-select: none` | `-webkit-user-select: none` + unprefixed |
 | Math functions | `clamp()`, `round()` | Static values where possible |
-| Custom media | `@custom-media --mobile (max-width: 768px)` | Inlined media queries |
-| `:is()` / `:not()` | Complex selectors | Expanded fallbacks |
+| Custom media (`--custom-media` / `drafts.customMedia`) | `@custom-media --mobile (max-width: 768px)` | Inlined media queries |
+| `:is()` | `:is(.x, .y) z` | Extra `:-webkit-any()` rule for old Safari/Chrome |
 | `system-ui` font | `font-family: system-ui` | Cross-platform font stack |
 
 ## CSS Modules
@@ -194,12 +198,12 @@ element.className = styles.container
 2. Add `lightningcss` and `browserslist` as dev dependencies
 3. Set `css.transformer: 'lightningcss'` in Vite config
 4. Set `build.cssMinify: 'lightningcss'`
-5. Configure targets via browserslist (`.browserslistrc` or `package.json`)
+5. Put the targets in `.browserslistrc` or `package.json` and call `browserslist()` with no argument in the Vite config; `browserslist('>= 0.25%')` ignores both files
 6. Move CSS modules config from `css.modules` to `css.lightningcss.cssModules`
 
 ## Browser Targets
 
-```bash
+```text
 # .browserslistrc
 >= 0.25%
 not dead
@@ -222,6 +226,7 @@ not op_mini all
 | With targets | `lightningcss --minify --targets '>= 0.25%' input.css -o output.css` |
 | Error recovery | `lightningcss --error-recovery input.css -o output.css` |
 | Check Vite config | Read `vite.config.ts` for `css.transformer` and `css.lightningcss` |
+| Targets from config file | `lightningcss --minify --browserslist input.css -o output.css` |
 | Check browserslist | Read `.browserslistrc` or `browserslist` in `package.json` |
 
 ## Quick Reference
@@ -231,8 +236,10 @@ not op_mini all
 | `--minify` | Minify output CSS |
 | `--bundle` | Inline `@import` rules |
 | `--targets` | Browser targets (browserslist query) |
-| `--sourcemap` | Generate source maps |
-| `--error-recovery` | Skip invalid rules instead of erroring |
+| `--browserslist` | Read targets from the project's browserslist config |
+| `--custom-media` | Parse and inline `@custom-media` |
+| `--sourcemap` | Write `<output>.map` (needs `-o`) |
+| `--error-recovery` | Warn about and skip invalid rules instead of aborting |
 | `-o <file>` | Output file path |
 
 ## References

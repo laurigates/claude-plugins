@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-16
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-metadata
 description: >-
   Extract/analyze ComfyUI metadata embedded in output files - PNG tEXt, WebP EXIF, MP4/WebM container, .latent safetensors. Use when figuring out what prompt/settings produced a file, or comparing runs.
@@ -10,12 +10,11 @@ allowed-tools: Bash(.venv/bin/python ${CLAUDE_SKILL_DIR}/scripts/comfy_meta.py *
 
 # ComfyUI output metadata
 
-Every image/video/audio file ComfyUI emits embeds the **API-form prompt**
-and the **UI-form workflow** that produced it. The encoding varies by
-file format and by which save-node wrote it (core vs. kijai vs. VHS).
-This skill is the canonical reference for *where* the data lives, *how*
-to read it back, and a small Python toolkit to do it reliably across
-every format on disk in this install.
+ComfyUI's save nodes embed the **API-form prompt** and, for runs queued
+from the UI, the **UI-form workflow** that produced the file. The encoding
+varies by file format and by which save node wrote it. This skill says
+*where* the data lives, *how* to read it back, and ships a small Python
+toolkit that reads every format in the table.
 
 ## When to Use This Skill
 
@@ -28,25 +27,32 @@ every format on disk in this install.
 
 | Format | Saved by | Where the JSON lives | Encoding |
 |---|---|---|---|
-| **PNG** still | core `SaveImage`, kijai PNG path | `tEXt` chunks (PIL `Image.info["prompt"]` and `["workflow"]`) | each value is a JSON string |
-| **Animated PNG** | core `SaveAnimatedPNG` | `iTXt` chunks (same keys) | each value is a JSON string |
+| **PNG** still | core `SaveImage`, `SaveImageAdvanced`; VideoHelperSuite's first-frame PNG | `tEXt` chunks (PIL `Image.info["prompt"]` and `["workflow"]`) | each value is a JSON string |
+| **Animated PNG** | core `SaveAnimatedPNG` | private `comf` chunks after the image data; PIL does **not** surface them | `key\0json` per chunk |
 | **WebP** still + animated | core `SaveAnimatedWEBP` | EXIF tags: `0x0110` (Model) holds `"prompt:<json>"`, `0x010F` (Make) holds `"workflow:<json>"`, lower tags hold further `extra_pnginfo` keys | one EXIF string per key, `"key:json"` prefix |
-| **MP4** native | core `SaveVideo` | Container metadata, separate keys: `prompt`, `workflow`, plus any extra | each value is a JSON string |
-| **MP4** kijai (`WanVideoWrapper_*.mp4`) | `WanVideoWrapper.save_video` | Container metadata, single key `comment` | one JSON object: `{"prompt": "<json>", "workflow": "<json>"}` (double-encoded) |
-| **WebM / Matroska** | core `SaveVideo`; kijai/MMAudio | Container metadata: per-key (native) or single `COMMENT` (kijai) | same patterns as MP4 |
-| **FLAC / OGG / MP3 / WAV** | core `SaveAudio` | Container metadata: `prompt`, `extra_pnginfo`* keys | each value is a JSON string |
+| **AVIF** | core `SaveImageAdvanced` | same EXIF tags as WebP | same as WebP |
+| **EXR** | core `SaveImageAdvanced` | `string` attributes in the OpenEXR header | each value is a JSON string |
+| **MP4 / MOV** | core `SaveVideo`, current VideoHelperSuite | Container metadata, separate keys: `prompt`, `workflow`, plus any extra | each value is a JSON string |
+| **MP4 / WebM**, older files | older VideoHelperSuite | Container metadata, single key `comment` (`COMMENT` in WebM) | one JSON object: `{"prompt": "<json>", "workflow": "<json>"}` (double-encoded) |
+| **WebM** | core `SaveVideo` (AV1), `SaveWEBM` | Container metadata, upper-cased: `PROMPT`, `WORKFLOW` | each value is a JSON string |
+| **FLAC / MP3** | core `SaveAudio`, `SaveAudioMP3`, `SaveAudioAdvanced` | Container metadata: `prompt`, `workflow`, … | each value is a JSON string |
+| **Opus** | core `SaveAudioOpus`, `SaveAudioAdvanced` | the same keys, on the **audio stream**, not the container | each value is a JSON string |
 | **`.latent`** | core `SaveLatent` | safetensors header metadata: `prompt`, `workflow` | each value is a JSON string |
 
-The library handles all of these uniformly. See `REFERENCE.md` for code
-anchors, exact byte-level details, and edge cases (the `_create_webp_metadata`
-EXIF tag walk, `extra_pnginfo` keys beyond `workflow`, the kijai
-double-encoded `comment` format, fp8-scaled safetensors metadata, etc.).
+Kijai's WanVideoWrapper and MMAudio packs have no save node; a file named
+`WanVideoWrapper_*.mp4` was written by VideoHelperSuite or `SaveVideo`.
+
+The library handles all of these uniformly. See [REFERENCE.md](REFERENCE.md)
+for code anchors, exact byte-level details, and edge cases (the
+`_create_webp_metadata` EXIF tag walk, `extra_pnginfo` keys beyond
+`workflow`, the double-encoded `comment` format, SVG and GLB files, which
+the toolkit does not read).
 
 ## Toolkit
 
 `scripts/comfy_meta.py` is a single self-contained Python file. It works
 as both a library and a CLI with four subcommands. It uses **PIL** (for
-PNG/WebP), **PyAV** (for MP4/WebM/audio), and **safetensors** (for
+PNG/WebP/AVIF), **PyAV** (for video and audio), and **safetensors** (for
 `.latent`), each imported only when a file of that format is read. A
 ComfyUI install's `.venv/` already has all three, so run the script with
 that interpreter from the ComfyUI root:
@@ -73,11 +79,11 @@ For batch work over many files (renaming, indexing, clustering), import `comfy_m
 .venv/bin/python ${CLAUDE_SKILL_DIR}/scripts/comfy_meta.py extract -k prompt   path/to.png | jq .
 .venv/bin/python ${CLAUDE_SKILL_DIR}/scripts/comfy_meta.py extract -k workflow path/to.mp4  | jq '.nodes | length'
 
-# Re-import a downloaded JPEG/MP4 back into ComfyUI by saving its workflow:
-.venv/bin/python ${CLAUDE_SKILL_DIR}/scripts/comfy_meta.py extract -k workflow some.mp4 > user/default/workflows/2026-05/recovered.json
+# Recover the workflow of a downloaded file as a workflow JSON for the UI:
+.venv/bin/python ${CLAUDE_SKILL_DIR}/scripts/comfy_meta.py extract -k workflow some.mp4 > user/default/workflows/recovered.json
 ```
 
-### `summary` — one-line, analysis-friendly settings
+### `summary` — analysis-friendly settings
 
 The summarizer walks the API-form prompt and pulls out the fields that
 actually matter for "what was different between run A and run B": model,
@@ -108,9 +114,9 @@ jq -s 'group_by(.summary.sampler+"|"+(.summary.steps|tostring)+"|"+(.summary.cfg
   /tmp/runs.jsonl
 ```
 
-Files without embedded metadata (e.g. phone photos in the same tree)
-get `{"path": "...", "error": "no metadata"}` so the index still
-covers everything.
+Files of a known type without embedded metadata (e.g. photos in the same
+tree) get `{"path": "...", "error": "no metadata"}`; other file types are
+left out.
 
 ### `diff` — what changed between two runs
 
@@ -125,29 +131,32 @@ which knob actually moved.
 ## What the summary captures
 
 ```text
-model:        UNETLoader.unet_name / CheckpointLoaderSimple.ckpt_name
-              / WanVideoModelLoader.model / Image-Edit's diffusion path
+models [list]: UNETLoader.unet_name / CheckpointLoaderSimple.ckpt_name
+              / WanVideoModelLoader.model
 text_encoders [list]: CLIPLoader / DualCLIPLoader / TripleCLIPLoader
               / LoadWanVideoT5TextEncoder / TextEncoderLoaderHiDream …
-vae:          VAELoader.vae_name / WanVideoVAELoader.model_name
+vaes [list]:  VAELoader.vae_name / WanVideoVAELoader.model_name
 samplers [list]: every KSampler / KSamplerAdvanced / WanVideoSampler /
-              WanVideoSamplerv2 / SamplerCustomAdvanced — each with
+              WanVideoSamplerv2 / SamplerCustom(Advanced) — each with
               {sampler, scheduler, steps, cfg, denoise, seed, start_step,
                end_step, add_noise} as found
-latent_dims:  width × height from EmptyLatentImage / EmptySD3LatentImage /
+width, height: from EmptyLatentImage / EmptySD3LatentImage /
               EmptyMochiLatentVideo / WanVideoEmptyEmbeds / etc.
 num_frames:   from WanVideoEmptyEmbeds.num_frames / Empty*Video.length
-loras [list]: every LoraLoader / LoraLoaderModelOnly / Power Lora Loader
-              entry — {name, model_strength, clip_strength}
-shift:        ModelSamplingAuraFlow / ModelSamplingSD3 shift values
-positive [list], negative [list]: CLIPTextEncode-style text inputs, with
-              the upstream node's title as a hint when present
+loras [list]: every LoraLoader / LoraLoaderModelOnly / WanVideoLoraSelect
+              entry and each enabled Power Lora Loader (rgthree) row — {name, model_strength, clip_strength}
+shift:        ModelSamplingAuraFlow / ModelSamplingSD3 / WanVideoSampler
+positive [list], negative [list]: text typed into CLIPTextEncode-style
+              nodes; negative when the node feeds only `negative` inputs or
+              its title says so
 ```
 
-Heuristic, not exhaustive — but covers ~95% of the workflows on this
-install. New node-types missing from the summarizer are still preserved
-in the raw `prompt` half of `extract`; add them to `comfy_meta.py`'s
-`SUMMARIZERS` registry when a class becomes worth pulling out.
+Heuristic, not exhaustive. A value that arrives through a link (a prompt
+from a string node, a width from a math node) is reported as null or left
+out. Node types the summarizer does not know are still in the raw `prompt`
+half of `extract`; to support one, add it to the class tables at the top of
+the summarizer section in `comfy_meta.py` (`_MODEL_LOADERS`,
+`_LORA_LOADERS`, `_AUX_SAMPLER_FIELDS`, …).
 
 ## When the toolkit returns "no metadata"
 
@@ -155,42 +164,43 @@ A few cases that look like ComfyUI outputs but lack the JSON:
 
 - **ComfyUI launched with `--disable-metadata`** — the save nodes
   short-circuit before adding tEXt/EXIF/container tags.
-- **Re-encoded with ffmpeg** — `ffmpeg -i in.mp4 -c copy out.mp4` *does*
-  preserve container metadata; `-c:v libx264 …` (re-encode) typically
-  drops it unless `-map_metadata 0` is passed.
+- **Passed through ffmpeg into MP4 or MOV** — the muxer writes only the
+  tag names it knows, so `prompt`/`workflow` are dropped even with
+  `-c copy` or `-map_metadata 0`. Add `-movflags use_metadata_tags` to keep
+  them. A `comment` tag, and any tag in WebM, survives without the flag,
+  re-encoded or not.
 - **Re-saved through an image editor** (Affinity, Photoshop, GIMP) —
   most strip tEXt chunks and rewrite EXIF.
 - **Output from a frontend that bypasses save nodes** (custom HTTP
   pipelines, Hugging Face Spaces wrapping ComfyUI, …).
 
-For the second case, when you `mv` or `cp` files between dirs the
-metadata is fine — the OS-level operations preserve byte content. Only
-re-encoding strips it.
+`mv` and `cp` keep the metadata; only a tool that rewrites the file can
+drop it.
 
 ## Privacy note
 
 The embedded `prompt` JSON contains **the full positive and negative
 text prompts**, the exact `seed`, file paths to LoRAs/checkpoints/VAEs
-(which can leak local directory structure like
-`models/loras/lgates/private_face_v1.safetensors`), and sometimes
+(which can leak local directory structure and names, as in
+`loras/<client>/<person>_v1.safetensors`), and sometimes
 authoring metadata in `extra_pnginfo`. Before sharing a ComfyUI output
 file publicly, decide whether you want to ship the metadata with it.
 
-To strip metadata in-place (lossless):
+To strip metadata:
 
-- **PNG**: `oxipng --strip safe file.png` (keeps colorspace, strips text)
-- **WebP**: re-encode with `cwebp -metadata none` or `magick convert in.webp -strip out.webp`
-- **MP4/WebM**: `ffmpeg -i in.mp4 -c copy -map_metadata -1 out.mp4`
+- **PNG**: `oxipng --strip safe file.png` (in place, lossless; keeps colorspace, strips text)
+- **WebP**: `webpmux -strip exif in.webp -o out.webp` (lossless), or `magick in.webp -strip out.webp` (re-encodes)
+- **MP4/WebM/audio**: `ffmpeg -i in.mp4 -c copy -map_metadata -1 out.mp4`; for Opus use `-map_metadata:s:a -1`
 
-Or set `--disable-metadata` on the ComfyUI server (in `comfyui.service`)
-if you want all future outputs to be metadata-free — but the toolkit
-becomes useless then.
+Run `extract` on the result to confirm it is empty. To write no metadata at
+all, start the ComfyUI server with `--disable-metadata`; the toolkit then has
+nothing to read.
 
 ## Related skills
 
 - `comfy-workflow-layout` — once you've extracted a workflow with
   `extract -k workflow`, run it through that skill's bundled script to
   tidy node positions before importing.
-- `comfy-cli` — `comfy node install-deps <workflow.json>` consumes a
-  workflow JSON file; pipe `extract -k workflow` straight into a temp
-  file to install the missing custom nodes for an imported workflow.
+- `comfy-cli` — `comfy node install-deps --workflow <file.json>` installs
+  the missing custom nodes of a workflow; write `extract -k workflow` to a
+  file and pass that.

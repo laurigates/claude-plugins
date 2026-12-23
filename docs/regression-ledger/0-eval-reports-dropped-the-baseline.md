@@ -1,0 +1,1 @@
+| `eval_report.sh` never printed the Baseline and Delta columns and showed only the first run; without `bc`, it and `aggregate_benchmark.sh` scored 0% | `has_baseline` also captured jq's own `true`, so its comparison never held; the arithmetic needed `bc` | `plugins/evaluate-plugin/scripts/tests/test-benchmark-reports.sh` | PR #TBD |

@@ -1,199 +1,81 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: google-chat-formatting
 description: Convert Markdown to Google Chat formatting. Use when formatting messages for Google Chat or converting Markdown documents to Google Chat syntax.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Bash(sed *), Bash(grep *), Bash(cat *), Bash(pbpaste *), Bash(pbcopy *)
+allowed-tools: Read, Write, Edit, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/md_to_gchat.py *), Bash(jq *), Bash(grep *), Bash(pbpaste *), Bash(pbcopy *)
 ---
 
 # Google Chat Formatting
 
-Expert knowledge for converting Markdown and plain text to Google Chat's limited formatting syntax. Google Chat supports a subset of formatting that differs from standard Markdown.
+Google Chat has two text syntaxes. Which one a message needs depends on how it is sent.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use ticket-drafting-guidelines instead when... |
 |---|---|
-| Converting Markdown to Google Chat's single-asterisk bold and bullet syntax | Drafting a GitHub issue, PR description, or technical ticket |
+| Converting Markdown to Google Chat's single-asterisk bold | Drafting a GitHub issue, PR description, or technical ticket |
 | Formatting status updates, meeting notes, or release notes for posting in Google Chat | Writing a structured What/Why/How bug report or feature request |
 | Stripping headers and tables for a chat-channel announcement | Producing prose intended for a GitHub or docs surface (keep standard Markdown) |
 
-## Core Expertise
+## Pick the Syntax First
 
-**Format Conversion**
-- Transform Markdown headers to bold text
-- Convert list markers to bullet symbols
-- Adapt bold/emphasis syntax to Google Chat format
-- Preserve code blocks and inline code
-- Ensure mobile-friendly spacing and readability
+| How the message is sent | Syntax | What to do |
+|---|---|---|
+| A person types or pastes it into Chat | Chat markup | Convert |
+| Incoming webhook | Chat markup by default | Convert |
+| Chat API, app configured before Markdown became the default | Chat markup by default | Convert, or set `markupSyntax` |
+| Chat API with `"markupSyntax": "MARKUP_SYNTAX_MARKDOWN"`, or a newly created app | Markdown (CommonMark plus tables) | Send the Markdown as it is; do not convert |
 
-**Google Chat Limitations**
-- No native header support (use bold instead)
-- Limited text formatting (bold, italic, strikethrough, code)
-- Bullet symbols (U+2022) instead of hyphen lists
-- No nested formatting (bold inside italic, etc.)
-- No tables, images, or advanced Markdown features
+In Markdown mode, escape literal tildes (`\~30`): a pair of single tildes in one paragraph strikes out the text between them. Headings work for levels 1 to 3.
+
+## Convert
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/md_to_gchat.py input.md > output.txt
+```
+
+It reads stdin when no file is given, so on macOS the clipboard converts in place:
+
+```bash
+pbpaste | python3 ${CLAUDE_SKILL_DIR}/scripts/md_to_gchat.py | pbcopy
+```
+
+For a webhook, let `jq` build the payload. It escapes the newlines and quotes that a hand-built JSON string would break on:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/md_to_gchat.py notes.md | jq -Rs '{text: .}' > payload.json
+```
+
+Use the script instead of a `sed` chain. `sed` rewrites `# comment` lines inside code blocks, and after `**bold**` has become `*bold*` it cannot tell it from Markdown's `*italic*`.
+
+For a short message written by hand, apply the table directly.
 
 ## Conversion Rules
 
-### Headers to Bold Text
-
-Google Chat has no header support. Convert all headers to bold text:
-
-```markdown
-# Header           → *Header*
-## Subheader       → *Subheader*
-### Section        → *Section*
-```
-
-**Pattern**: Remove all `#` symbols and wrap text in single asterisks.
-
-### Text Formatting
-
-Google Chat uses single asterisks for bold (not double):
-
-```markdown
-**bold**          → *bold*
-__bold__          → *bold*
-*italic*          → _italic_
-_italic_          → _italic_
-~~strikethrough~~ → ~strikethrough~
-```
-
-**Key differences**:
-- Bold: Single asterisks `*text*` (not `**text**`)
-- Italic: Single underscores `_text_` (not `*text*`)
-- Strikethrough: Single tildes `~text~`
-- No nested formatting support
-
-### Code Formatting
-
-Preserve code blocks and inline code unchanged:
-
-```markdown
-`inline code`     → `inline code` (unchanged)
-```code block```  → ```code block``` (unchanged)
-```
-
-### Lists
-
-Replace Markdown list markers with bullet symbols:
-
-```markdown
-- item            → • item
-* item            → • item
-+ item            → • item
-1. numbered       → 1. numbered (keep numbered lists)
-```
-
-**Pattern**: Replace `-`, `*`, `+` at line start with bullet symbol.
-
-### Special Patterns
-
-**Label formatting** (common in structured messages):
-
-```markdown
-**Label:**        → *Label:*
-**Status:** text  → *Status:* text
-```
-
-### Whitespace
-
-Normalize spacing for readability:
-- Collapse multiple blank lines to single blank line
-- Strip trailing whitespace
-
-## Essential Commands
-
-### Convert Markdown File
-
-```bash
-# Read file, convert, write output
-cat input.md | sed -E 's/^#{1,6} (.+)$/*\1*/g' | \
-  sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g' | \
-  sed -E 's/^[*+-] /• /g' > output.txt
-```
-
-### Convert Inline Text
-
-```bash
-# Quick conversion of text string
-echo "## Header\n**bold** text\n- item" | \
-  sed -E 's/^#{1,6} (.+)$/*\1*/g' | \
-  sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g' | \
-  sed -E 's/^[*+-] /• /g'
-```
-
-### Process Clipboard (macOS)
-
-```bash
-# Convert clipboard content
-pbpaste | sed -E 's/^#{1,6} (.+)$/*\1*/g' | \
-  sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g' | \
-  sed -E 's/^[*+-] /• /g' | pbcopy
-```
-
-### Batch Processing
-
-```bash
-# Convert all .md files in directory
-for file in *.md; do
-  sed -E 's/^#{1,6} (.+)$/*\1*/g' "$file" | \
-    sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g' | \
-    sed -E 's/^[*+-] /• /g' > "${file%.md}.gchat.txt"
-done
-```
-
-For common conversion patterns (meeting notes, status updates, release notes), best practices, troubleshooting, integration examples, limitations, and advanced patterns, see [REFERENCE.md](REFERENCE.md).
-
-## Quick Reference
-
-### Conversion Patterns
-
-| Markdown | Google Chat | Notes |
+| Markdown | Chat markup | Notes |
 |----------|-------------|-------|
-| `# Header` | `*Header*` | All header levels |
-| `**bold**` | `*bold*` | Single asterisks |
-| `__bold__` | `*bold*` | Underscores to asterisks |
-| `*italic*` | `_italic_` | Single underscores |
-| `- item` | `• item` | Bullet symbol |
+| `# Header` (any level) | `*Header*` | No headings in Chat markup |
+| `**bold**`, `__bold__` | `*bold*` | |
+| `*italic*`, `_italic_` | `_italic_` | |
+| `~~strike~~` | `~strike~` | |
+| `[text](url)` | `<url\|text>` | A bare URL links itself |
 | `` `code` `` | `` `code` `` | Unchanged |
+| Fenced block | Fenced block | Drop the language tag |
+| `- item`, `* item` | `- item` | Chat renders these as bullets |
+| Nested item | Four spaces per level | Two spaces do not nest |
+| `1. item` | `1. item` | Shown as plain text |
+| `> quote` | `> quote` | Supported |
+| Table | Monospace block, or `*Label:* value` lines | No tables in Chat markup |
+| Image | `<url\|alt text>` | |
 
-### Sed Commands
+One message holds at most 32,000 bytes, text and cards together. The script warns on stderr above that; split the text into several messages.
 
-```bash
-# Headers
-sed -E 's/^#{1,6} (.+)$/*\1*/g'
-
-# Bold (asterisks)
-sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g'
-
-# Bold (underscores)
-sed -E 's/__([^_]+)__/\*\1\*/g'
-
-# Lists
-sed -E 's/^[*+-] /• /g'
-
-# Collapse blank lines
-sed -E '/^$/N;/^\n$/D'
-
-# Strip trailing whitespace
-sed -E 's/[ \t]+$//'
-```
-
-## Agentic Optimizations
-
-| Context | Command |
-|---------|---------|
-| Quick convert file | `sed -E 's/^#{1,6} (.+)$/*\1*/g' file.md \| sed -E 's/\*\*([^*]+)\*\*/\*\1\*/g'` |
-| Check for unconverted | `grep -E '^\#\|^\*\*' output.txt` |
-| Clipboard convert | `pbpaste \| sed -E 's/^#{1,6} (.+)$/*\1*/g' \| pbcopy` |
+For worked examples (meeting notes, status updates, release notes) and layout advice, see [REFERENCE.md](REFERENCE.md).
 
 ## Resources
 
-- **Google Chat Formatting**: https://support.google.com/chat/answer/7649118
-- **Markdown Guide**: https://www.markdownguide.org/basic-syntax/
-- **Sed Reference**: https://www.gnu.org/software/sed/manual/sed.html
-- **Unicode Bullet**: U+2022
+- **Message formatting (both syntaxes)**: https://developers.google.com/workspace/chat/format-messages
+- **Formatting for people typing in Chat**: https://support.google.com/chat/answer/7649118

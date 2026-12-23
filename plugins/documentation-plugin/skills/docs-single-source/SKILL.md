@@ -3,8 +3,8 @@ name: docs-single-source
 description: Link docs to the single source of truth instead of restating it. Use when writing or restructuring docs, editing a README/CLAUDE.md, or copying a list that lives in code.
 allowed-tools: Read, Grep, Glob, Edit, TodoWrite
 created: 2026-08-19
-modified: 2026-08-19
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Documentation: Link, Don't Duplicate
@@ -27,7 +27,7 @@ DRY applied to prose.
   kept in sync by hand.
 - **Reference the authoritative source, not a hand-copy.** When you must
   enumerate (repos, packages, endpoints, flags), point at the source that's
-  already maintained — e.g. "the `comfy_registry = true` entries in
+  already maintained — e.g. "the `publish = true` entries in
   `repositories.tf`" — rather than transcribing a list that silently falls out of
   date.
 
@@ -61,9 +61,7 @@ Duplicated documentation doesn't just waste effort — it actively misleads,
 because a stale copy still reads as authoritative. Linking from entry points
 keeps docs discoverable without creating mirror copies that diverge. Referencing
 the source-of-truth means the docs can't go stale relative to it, because there's
-only one truth. This is the prose analogue of DRY (`~/.claude/rules/code-quality.md`) and the
-docs-side complement of `~/.claude/rules/local-ci-parity.md` (one definition, consumed in many
-places).
+only one truth.
 
 ## Related
 

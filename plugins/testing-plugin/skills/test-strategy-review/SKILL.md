@@ -1,7 +1,7 @@
 ---
 created: 2026-07-12
 modified: 2026-07-12
-reviewed: 2026-07-12
+reviewed: 2026-12-23
 allowed-tools: Task, Read, Glob, Grep, Bash(git log *), Bash(git diff *), Bash(rg *), TodoWrite
 args: "[path|crate] [--models <a,b>]"
 argument-hint: "[path or crate to review] [--models glm-5.2,gemini-2.5-pro]"

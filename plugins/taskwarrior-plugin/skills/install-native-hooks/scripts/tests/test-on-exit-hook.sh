@@ -97,6 +97,15 @@ printf '%s\n' "{\"uuid\":\"$U1\",\"ghid\":7}" \
     CLAUDE_TASKWARRIOR_NO_GHSYNC_QUEUE=1 bash "$HOOK" >/dev/null 2>&1
 check "5: opt-out env queues nothing" "0" "$(queue_count)"
 
+# --- #4.6: queue follows the `data:` argument taskwarrior passes ------------
+# With hooks.location set, the hook's parent directory is not the store.
+STORE="${WORK}/store"
+mkdir -p "$STORE"
+printf '%s\n' "{\"uuid\":\"$U1\",\"ghid\":7}" \
+  | env -u CLAUDE_TASKWARRIOR_GHSYNC_QUEUE bash "$HOOK" api:2 "data:${STORE}" >/dev/null 2>&1
+check "5b: queue written to the data: store" "$U1" \
+  "$(cat "${STORE}/claude-plugin-ghsync.queue" 2>/dev/null)"
+
 # --- #5.6: now-+ACTIVE task → marker written --------------------------------
 : > "$QUEUE"
 rm -f "${GITDIR}/.claude-session-"*

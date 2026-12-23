@@ -1,75 +1,83 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-cli
 description: >-
   The `comfy` CLI for ComfyUI: install/update/bisect custom nodes, snapshot/restore state, publish to the registry, run workflows headlessly. Use when the user runs `comfy`, `comfy node`, or `comfy run`.
-allowed-tools: Bash(comfy node *), Bash(comfy run *), Bash(comfy model *), Bash(comfy which *), Bash(comfy env *), Bash(journalctl *), Bash(diff *), Bash(mkdir *), Read, Grep, Glob
+allowed-tools: Bash(comfy node *), Bash(comfy run *), Bash(comfy model *), Bash(comfy which *), Bash(comfy env *), Bash(comfy outdated *), Bash(comfy jobs watch *), Bash(pipx upgrade comfy-cli), Bash(journalctl *), Bash(diff *), Bash(mkdir *), Read, Grep, Glob
 ---
 
-# comfy CLI on this install
+# comfy CLI on an existing ComfyUI install
 
-`comfy` (comfy-cli) is the upstream Comfy Org Python CLI. Installed here via
-`uv tool` at `~/.local/share/uv/tools/comfy-cli/` (binary symlink at
-`~/.local/bin/comfy`). The default workspace is already pinned to
-your ComfyUI install's root — never pass `--workspace`, never run `set-default` once it's pinned.
+`comfy` (comfy-cli) is the upstream Comfy Org Python CLI. This skill covers
+using it beside a ComfyUI that something else already runs, such as a systemd
+unit. Facts here were checked against comfy-cli 1.33.0 with ComfyUI-Manager 4.7
+(ComfyUI 0.50.0); `comfy <command> --help` settles any difference.
 
-The service runs via systemd on `0.0.0.0:8188` (see project `CLAUDE.md`). The
-CLI's lifecycle commands assume *it* owns the process. Most don't apply here.
-The useful surface is **custom-node management**, **headless API execution**,
-and **snapshots**. Almost everything else is either a no-op or actively
-conflicts with the systemd unit.
+Run `comfy env` first. It prints the workspace, the Python the CLI found, the
+Manager state and whether a server answers. If the workspace is wrong, pin it
+once with `comfy set-default <comfyui-root>`, or pass
+`comfy --workspace <comfyui-root> …` per call.
+
+The CLI's lifecycle commands assume *it* owns the server process. With a
+service manager in charge, the useful surface is **custom-node management**,
+**headless workflow execution** and **snapshots**.
+
+`comfy node …` needs the Manager as a pip package in the ComfyUI venv:
+`<venv>/bin/python -m pip install -r manager_requirements.txt`. A legacy git
+clone in `custom_nodes/` gives "ComfyUI-Manager not found"; run
+`comfy manager migrate-legacy`.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use instead when... |
 |---|---|
 | The user asks to use the `comfy` CLI - install/update/bisect nodes, snapshot/restore, publish, run workflows headlessly | Managing custom nodes via the ComfyUI-Manager UI directly |
-| Running a workflow via `comfy run --workflow ... --port ...` | Running headlessly over the raw HTTP API -> `comfyui-pack-live-smoke` |
+| Running a workflow via `comfy run --workflow ... --wait` | Smoke-testing a pack's routes and UI, or running without comfy-cli -> `comfyui-pack-live-smoke` |
 
 ## What to use
 
 | Task | Command |
 |---|---|
 | List installed custom nodes | `comfy node simple-show installed` |
-| Install a custom node by registry name | `comfy node install <name>` |
-| Install a node directly from the comfy registry by ID (use when Manager's curated list lags or the node was just published) | `comfy node registry-install <node-id>` |
+| See what is behind upstream (read-only) | `comfy outdated` |
+| Install a custom node by registry id or git URL | `comfy node install <id-or-url> --exit-on-fail` |
+| Install a version straight from the registry API (hidden command; use when the node is new and the Manager does not list it yet) | `comfy node registry-install <node-id>` |
 | Install all custom nodes referenced by an imported workflow | `comfy node install-deps --workflow path/to/workflow.json` |
 | Update one or more nodes | `comfy node update <name> [<name> ...]` |
-| Update every custom node + Comfy core | `comfy node update all` |
-| Reinstall a node's `requirements.txt` (after a venv rebuild or import error) | `comfy node fix <name>` |
+| Update every custom node | `comfy node update all` |
+| Reinstall a node's Python requirements (after a venv rebuild or import error) | `comfy node fix <name>` |
 | Snapshot current node state to JSON | `comfy node save-snapshot --output snapshots/$(date -I).json` |
-| Restore a snapshot | `comfy node restore-snapshot snapshots/<file>.json` |
+| Restore the nodes from a snapshot | `comfy node restore-snapshot snapshots/<file>.json` |
+| Restore the pip packages too | the same, plus `--pip-non-url --pip-non-local-url --pip-local-url` |
 | Bisect which custom node is breaking startup | `comfy node bisect start` then `good`/`bad` |
 | Generate a dep manifest for a workflow you're sharing | `comfy node deps-in-workflow --workflow X.json --output X.deps.json` |
-| Run an API-format workflow against the running server | `comfy run --workflow path.json --port 8188 --timeout 600 --verbose` |
+| Run a workflow against the running server and wait for it | `comfy run --workflow path.json --wait --timeout 600` |
 | Show installed models in a table | `comfy model list` |
 | Inspect workspace / running-server state | `comfy which`, `comfy env` |
 
-## What NOT to use here
+## What NOT to use when a service manager runs ComfyUI
 
 | Command | Why not |
 |---|---|
-| `comfy launch [--background]` | Spawns a second ComfyUI process competing for port 8188 and the GPU against the systemd unit. Use `sudo systemctl start/stop comfyui.service` instead — the project `CLAUDE.md` covers this. |
-| `comfy stop` | Only stops a `comfy launch --background` process — has no effect on the systemd-managed instance. |
-| `comfy install` | Already installed. The directory is the install. |
-| `comfy update comfy` / `comfy update all` | These do `git pull` + `pip install -r requirements.txt` inside `.venv/`. Functionally identical to the manual recipe in project `CLAUDE.md`, but `update all` ALSO mass-updates every custom node (often breaks pinned workflows). Prefer the manual `git pull` + `.venv/bin/python -m pip install -r requirements.txt`, then `comfy node update <specific>` only when needed. |
-| `comfy standalone` | Builds a portable Python interpreter — irrelevant; we have `.venv/`. |
-| `comfy set-default` | Already pinned to your install root — re-running it is a no-op at best. |
-| `comfy manager enable-gui / disable-gui / clear` | Operates on ComfyUI-Manager's reserved-startup-action state. The Manager web UI handles this fine; the CLI flags are rarely needed. |
+| `comfy launch [--background]` | Starts a second ComfyUI that competes for the port and the GPU. Use the service manager. |
+| `comfy stop --port <N>` | Stops **any** local ComfyUI listening on that port, including one the CLI did not start; a `Restart=always` unit then brings it back. `--dry-run` shows the target. |
+| `comfy install` | Creates a new install. |
+| `comfy update comfy` / `comfy update all` | Runs `git pull` and an unconstrained `pip install -r requirements.txt`; `all` also mass-updates every custom node. Prefer the recipe with a constraints file. |
+| `comfy standalone` | Builds a portable Python interpreter. |
 
 ## Recipes
 
-Before a multi-step task — importing a workflow with unknown nodes, a headless `comfy run`, a mass `comfy node update` (its post-install pip targets the wrong venv), bisecting a startup `IMPORT FAILED`, or `comfy node fix` after a venv rebuild — follow the matching recipe in [references/recipes.md](references/recipes.md).
+Before a multi-step task — importing a workflow with unknown nodes, a headless `comfy run`, a mass node update, bisecting a startup `IMPORT FAILED`, or `comfy node fix` after a venv rebuild — follow the matching recipe in [references/recipes.md](references/recipes.md).
 
 ## Pitfalls
 
-Read [references/pitfalls.md](references/pitfalls.md) before running `comfy run`, `comfy node install/update/fix`, `comfy model download/remove`, or upgrading comfy-cli itself, and whenever a command fails or a node won't load. It covers the API-format and `--port` requirements for `comfy run`, registry-only installs and `registry-install` for Pending versions, Pending vs Flagged status, the wrong-venv pip step, the transformers 5.x break, tarball-snapshot packs, CamelCase dir names, and reading the right service boot in `journalctl`.
+Read [references/pitfalls.md](references/pitfalls.md) before running `comfy run`, `comfy node install/update/fix`, `comfy model download/remove`, or upgrading comfy-cli itself, and whenever a command fails or a node won't load. It covers `comfy run` returning before the workflow ends, `registry-install` for Pending versions, Pending vs Flagged status, which Python the Manager installs into, old diffusers/peft against transformers 5.x, tarball-snapshot packs, CamelCase dir names, and reading the right service boot in `journalctl`.
 
 ## References
 
 - comfy-cli source: <https://github.com/Comfy-Org/comfy-cli>
-- API workflow format: <https://docs.comfy.org/development/comfyui-server/comms_overview>
-- ComfyUI-Manager registry: <https://github.com/ltdrdata/ComfyUI-Manager>
-- Snapshot format: <https://github.com/Comfy-Org/comfy-cli/blob/main/comfy_cli/command/custom_nodes/cm_cli_util.py>
+- Command reference: <https://docs.comfy.org/comfy-cli/reference>
+- ComfyUI's HTTP and websocket API: <https://docs.comfy.org/development/comfyui-server/comms_overview>
+- ComfyUI-Manager (the `comfyui_manager` pip package): <https://github.com/Comfy-Org/ComfyUI-Manager>

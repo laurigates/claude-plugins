@@ -175,8 +175,8 @@ mmdc -i chart.mmd -o chart.pdf
 # Set background color
 mmdc -i diagram.mmd -o diagram.png -b transparent
 
-# Set width
-mmdc -i diagram.mmd -o diagram.png -w 1920
+# Set size (longer side; mermaid-cli v12+)
+mmdc -i diagram.mmd -o diagram.png --size 1920
 ```
 
 ## Advanced Automation Examples
@@ -218,7 +218,8 @@ detect_distro() {
 detect_architecture() {
     case "$(uname -m)" in
         x86_64)  ARCH="amd64" ;;
-        aarch64) ARCH="arm64" ;;
+        aarch64) ARCH="arm64" ;;   # Linux
+        arm64)   ARCH="arm64" ;;   # macOS
         armv7l)  ARCH="armv7" ;;
         *)       ARCH="unknown" ;;
     esac
@@ -267,15 +268,15 @@ parse_args() {
 ### File Locking
 
 ```bash
-# Using flock
+# Using flock (util-linux; macOS does not ship it)
 (
     flock -x 200  # Exclusive lock
     # Critical section
     echo "Processing..."
-) 200>/var/lock/myapp.lock
+) 200>"${TMPDIR:-/tmp}/myapp.lock"
 
-# Using mkdir (atomic operation)
-lock_dir="/var/lock/myapp.lock"
+# Using mkdir (atomic operation, works everywhere)
+lock_dir="${TMPDIR:-/tmp}/myapp.lock.d"
 if mkdir "$lock_dir" 2>/dev/null; then
     trap 'rmdir "$lock_dir"' EXIT
     # Critical section
@@ -291,17 +292,18 @@ fi
 retry() {
     local max_attempts="$1"
     local delay="$2"
-    local command="${@:3}"
     local attempt=1
+    shift 2
 
-    until $command; do
+    # "$@" keeps each argument intact; a command held in a string is re-split
+    until "$@"; do
         if (( attempt >= max_attempts )); then
             echo "Command failed after $max_attempts attempts" >&2
             return 1
         fi
         echo "Attempt $attempt failed. Retrying in ${delay}s..." >&2
         sleep "$delay"
-        ((attempt++))
+        attempt=$((attempt + 1))
     done
 }
 
@@ -325,7 +327,8 @@ log_error() {
 }
 
 log_debug() {
-    [[ -n "${DEBUG:-}" ]] && log "DEBUG: $*"
+    # `if`, not `[[ … ]] &&`: that returns 1 when DEBUG is unset and ends a set -e script
+    if [[ -n "${DEBUG:-}" ]]; then log "DEBUG: $*"; fi
 }
 ```
 
@@ -334,15 +337,18 @@ log_debug() {
 ```bash
 # Parse simple KEY=VALUE config
 parse_config() {
-    local config_file="$1"
-    while IFS='=' read -r key value; do
+    local config_file="$1" key value
+    # `|| [[ -n "$key" ]]` keeps a last line that has no newline
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
         # Skip comments and empty lines
         [[ "$key" =~ ^[[:space:]]*# ]] && continue
         [[ -z "$key" ]] && continue
 
-        # Remove leading/trailing whitespace
-        key=$(echo "$key" | xargs)
-        value=$(echo "$value" | xargs)
+        # Trim surrounding whitespace, then one pair of double quotes.
+        # Not `echo "$value" | xargs`: that fails on an apostrophe and eats backslashes
+        key="${key#"${key%%[![:space:]]*}"}";     key="${key%"${key##*[![:space:]]}"}"
+        value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}"
+        [[ "$value" == \"*\" ]] && value="${value:1:${#value}-2}"
 
         # Export as environment variable
         export "$key"="$value"
@@ -408,9 +414,9 @@ echo "data" > "$file" || {
 cleanup() {
     local exit_code=$?
     # Cleanup resources
-    rm -f "$TEMP_FILE"
-    kill "${CHILD_PID:-}" 2>/dev/null
-    exit $exit_code
+    [[ -z "${TEMP_FILE:-}" ]] || rm -f "$TEMP_FILE"
+    [[ -z "${CHILD_PID:-}" ]] || kill "$CHILD_PID" 2>/dev/null || true
+    exit "$exit_code"
 }
 
 trap cleanup EXIT
@@ -435,7 +441,7 @@ time {
 }
 
 # Profile with strace
-strace -c script.sh
+strace -f -c bash script.sh   # -f follows the commands the script starts
 ```
 
 **Portability problems**

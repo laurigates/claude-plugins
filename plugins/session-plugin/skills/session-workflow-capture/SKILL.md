@@ -5,8 +5,8 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-surv
 argument-hint: "--dry-run | --orchestrated | --plugins-repo owner/name | --usage"
 args: "[--dry-run] [--orchestrated] [--plugins-repo <owner/name>] [--usage [--all-projects]]"
 created: 2026-11-14
-modified: 2026-11-28
-reviewed: 2026-11-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # session-workflow-capture

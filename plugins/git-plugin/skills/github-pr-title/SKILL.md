@@ -1,11 +1,11 @@
 ---
 created: 2026-01-30
-modified: 2026-11-07
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-pr-title
 description: "PR title only: the type(scope): subject line that squash-merge lands on main and release-please parses. Use when writing, fixing, or validating the title of a PR."
 user-invocable: false
-allowed-tools: Bash(git log *), Bash(git diff *), Bash(gh pr *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(git log *), Bash(git diff *), Bash(gh pr *), Bash(jq *), Read, Grep, Glob, TodoWrite
 ---
 
 # GitHub PR Title
@@ -60,12 +60,12 @@ refactor(core): simplify error handling
 
 **Discover repo scopes:**
 ```bash
-gh pr list --state merged -L 30 --json title | jq -r '.[].title' | grep -oE '\([^)]+\)' | sort | uniq -c | sort -rn
+gh pr list --state merged -L 30 --json title | jq -r '.[].title' | sed -nE 's/^[a-z]+\(([^)]+)\)!?:.*/\1/p' | sort | uniq -c | sort -rn
 ```
 
 Or from commits:
 ```bash
-git log --format='%s' -n 50 | grep -oE '\([^)]+\)' | sort | uniq -c | sort -rn
+git log --format='%s' -n 50 | sed -nE 's/^[a-z]+\(([^)]+)\)!?:.*/\1/p' | sort | uniq -c | sort -rn
 ```
 
 ### Subject
@@ -90,7 +90,7 @@ Append `!` before colon:
 
 ```
 feat(api)!: remove deprecated endpoints
-fix!: require Node.js 18+
+fix(runtime)!: require Node.js 22+
 refactor(db)!: change schema format
 ```
 
@@ -147,7 +147,7 @@ Decision rule, method table, body shape, and post-merge repair
 | Changed dirs | `git diff origin/main..HEAD --name-only \| xargs dirname \| sort -u` |
 | Update title | `gh pr edit N --title "new title"` |
 | Repo merge settings | `gh api repos/{owner}/{repo} --jq '{squash: .allow_squash_merge, rebase: .allow_rebase_merge, title: .squash_merge_commit_title, message: .squash_merge_commit_message}'` |
-| Discover scopes | `gh pr list --state merged -L 30 --json title \| jq -r '.[].title' \| grep -oE '\([^)]+\)' \| sort \| uniq` |
+| Discover scopes | `gh pr list --state merged -L 30 --json title \| jq -r '.[].title' \| sed -nE 's/^[a-z]+\(([^)]+)\)!?:.*/\1/p' \| sort \| uniq` |
 
 ## Reference
 

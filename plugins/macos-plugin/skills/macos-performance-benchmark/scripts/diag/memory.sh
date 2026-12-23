@@ -69,7 +69,7 @@ fi
 
 # ── Top RSS consumers ─────────────────────────────────────────────────────────
 section "Top RSS Consumers"
-ps_out="$(ps -eo pid,rss,comm -r 2>/dev/null | head -21)"
+ps_out="$(ps -eo pid,rss,comm -m 2>/dev/null | head -21)"
 info "Top 20 processes by RSS:"
 echo "$ps_out"
 while IFS= read -r line; do

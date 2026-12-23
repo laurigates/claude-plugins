@@ -4,8 +4,8 @@ description: Verify accumulated bug claims at upstream HEAD and dedup against tr
 allowed-tools: Agent, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/file-wave.sh *), Bash(glab *), Bash(gh pr list *), TodoWrite
 model: opus
 created: 2026-06-11
-modified: 2026-12-03
-reviewed: 2026-08-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Verify Before Filing
@@ -26,7 +26,7 @@ already-fixed reports — exactly the noise that makes maintainers stop reading
 your issues. **Verify every claim at upstream HEAD, dedup against the
 trackers (including your own earlier reports), and only file what survives.**
 
-Measured base rate (FVH → SIMPL-Open, 2026-06-11): of 24 accumulated
+Measured base rate (one GitLab-hosted upstream, 2026-06-11): of 24 accumulated
 candidates, **only 12 were real-and-current** — 7 claims were invalid on
 inspection, 3 were already fixed upstream, 1 was obsolete, 1 duplicated our
 own earlier report's by-catch. Half the backlog would have been noise.

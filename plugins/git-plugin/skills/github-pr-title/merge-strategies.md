@@ -110,9 +110,10 @@ The squash body follows `squash_merge_commit_message`. `COMMIT_MESSAGES` is the
 safer value on release-please repos: release-please's parser threw on
 parentheses inside a fenced block in a `PR_BODY` squash body and silently
 dropped every commit in the range (found in laurigates/.github#40). The upstream fix,
-googleapis/release-please#2936 (merged 2026-10-16), is not in a release yet,
-and release-please-action v4.4.1 bundles `^17.3.0`. `PR_BODY` is safe on
-release-please repos once the action in use bundles release-please ≥ 17.11.3.
+googleapis/release-please#2936, shipped in release-please 17.12.0, which
+release-please-action bundles from v5.0.2. The v4 action does not guarantee it
+(v4.4.1 bundles `^17.3.0`). `PR_BODY` is safe on release-please repos once they
+run the v5.0.2 action or later.
 
 Check a repo rather than assuming:
 

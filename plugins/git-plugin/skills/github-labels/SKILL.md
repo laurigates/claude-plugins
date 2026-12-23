@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-15
-reviewed: 2026-11-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-labels
 description: "GitHub labels via gh CLI and the build:/area:/needs: taxonomy. Use when labeling a PR or issue, checking which labels a repo has, or creating a label."
 user-invocable: false

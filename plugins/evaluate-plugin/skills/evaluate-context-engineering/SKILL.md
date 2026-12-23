@@ -2,12 +2,12 @@
 name: evaluate-context-engineering
 description: Context-engineering audit (C1-C6) of skills and always-loaded rules. Use when trimming context bloat, auditing a plugin, or after a new Claude model ships.
 args: "[plugin | plugin/skill | --always-loaded] [--judge]"
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-context-engineering.py *), Read, Glob, Grep, Task, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-context-engineering.py *), Bash(find *), Bash(git rev-parse *), Read, Glob, Grep, Task, TodoWrite
 argument-hint: "git-plugin/git-commit --judge"
 model: opus
 created: 2026-07-26
-modified: 2026-12-03
-reviewed: 2026-09-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /evaluate:context-engineering
@@ -51,8 +51,8 @@ questions, and averaging them hides which one is driving a recommendation.
 ## Context
 
 - Repo root: !`git rev-parse --show-toplevel`
-- Plugins present: !`find . -maxdepth 2 -name plugin.json -path '*/.claude-plugin/*'`
-- Always-loaded rules: !`find . -maxdepth 3 -path '*/.claude/rules/*.md'`
+- Plugins present: !`find . -maxdepth 4 -name plugin.json -path '*/.claude-plugin/*'`
+- Rules (Channel M reports which are unscoped): !`find . -maxdepth 3 -path '*/.claude/rules/*.md'`
 
 ## Parameters
 
@@ -61,7 +61,7 @@ Parse `$ARGUMENTS`:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `plugin` | whole repo | Scope to one plugin directory, e.g. `git-plugin` |
-| `plugin/skill` | — | Scope to one skill, e.g. `plugins/git-plugin/skills/git-commit` |
+| `plugin/skill` | — | Scope to one skill, e.g. `git-plugin/git-commit` |
 | `--always-loaded` | off | Score only `CLAUDE.md` and the unscoped rules |
 | `--judge` | off | Also run Channel J on the target (one subagent per unit, max 3 units) |
 | `--budget N` | 100000 | Always-loaded char budget for the C5 ratchet |
@@ -76,8 +76,11 @@ Execute this audit:
 python3 "${CLAUDE_SKILL_DIR}/scripts/check-context-engineering.py" --top 10
 ```
 
-Add `--target <plugin-or-skill-path>` when the user scoped the run, and
-`--always-loaded-budget <N>` when they passed `--budget`.
+Add `--target <plugin>` or `--target <plugin>/<skill>` when the user scoped the
+run (a path works too), and `--always-loaded-budget <N>` when they passed
+`--budget`. A target that matches no skill exits 2. `--always-loaded` has no
+scanner flag: run unscoped and report only the `C5_*` lines. A `--target` run
+drops the rules and `CLAUDE.md`, so its C5 values are 0, not a measurement.
 
 When the user asks about the cost of a **session that loads several repos**
 (a portfolio checkout, sibling repos open together), add one `--also <repo>`

@@ -1,10 +1,10 @@
 ---
 created: 2026-01-23
-modified: 2026-12-18
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-11-25
+reviewed: 2026-12-23
 description: "Claude plugins marketplace setup: .claude/settings.json, GitHub Actions, plugin pinning. Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins, or overriding global plugins."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(ls *), Bash(git remote *), Bash(gh api *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(ls *), Bash(git remote *), Bash(gh api *), Bash(jq *), Bash(base64 *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--exhaustive] [--plugins <plugin1,plugin2,...>] [--workflows] [--no-workflows]"
 argument-hint: "[--check-only] [--fix] [--exhaustive] [--plugins <plugin1,plugin2,...>] [--workflows] [--no-workflows]"
 name: configure-claude-plugins

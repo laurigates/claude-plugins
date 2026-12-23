@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-tool-management
 description: Install and manage global Python CLI tools with uv (pipx alternative). Use when the user mentions uv tool, uvx, installing CLI tools globally, or pipx replacement.
 user-invocable: false
-allowed-tools: Bash(uv tool install *), Bash(uv tool list *), Bash(uv tool upgrade *), Bash(uv tool uninstall *), Bash(uvx ruff *), Bash(uvx black *), Read, Grep, Glob
+allowed-tools: Bash(uv tool install *), Bash(uv tool list *), Bash(uv tool upgrade *), Bash(uv tool uninstall *), Bash(uv tool dir *), Bash(uvx ruff *), Bash(uvx black *), Read, Grep, Glob
 ---
 
 # UV Tool Management
@@ -38,9 +38,9 @@ uv tool install ruff
 uv tool install black
 uv tool install pytest
 
-# Install specific version
-uv tool install ruff@0.1.0
-uv tool install 'pytest>=7.0'
+# Pin one version (upgrade then leaves it alone) or set a range
+uv tool install ruff@0.17.8
+uv tool install 'ruff>=0.17,<0.18'
 
 # Install from Git
 uv tool install git+https://github.com/astral-sh/ruff
@@ -48,6 +48,9 @@ uv tool install git+https://github.com/astral-sh/ruff
 # Install with extras
 uv tool install 'mkdocs[i18n]'
 uv tool install 'fastapi[all]'
+
+# Add a plugin to the tool's environment (pipx inject)
+uv tool install mkdocs --with mkdocs-material
 ```
 
 ### Running Tools
@@ -62,10 +65,13 @@ uvx black --check .
 uv tool run pycowsay "hello world"
 
 # Run with specific version
-uvx ruff@0.1.0 check .
+uvx ruff@0.17.8 check .
+
+# Command name differs from the package name
+uvx --from build pyproject-build
 
 # Run from Git
-uvx git+https://github.com/user/tool script.py
+uvx --from git+https://github.com/user/project tool script.py
 ```
 
 ### Managing Tools
@@ -74,9 +80,12 @@ uvx git+https://github.com/user/tool script.py
 # List installed tools
 uv tool list
 
-# Update tool
-uv tool install ruff --reinstall
+# Update within the version range given at install time
 uv tool upgrade ruff
+uv tool upgrade --all
+
+# Drop a pin and move to the newest release
+uv tool install ruff@latest
 
 # Remove tool
 uv tool uninstall ruff
@@ -91,13 +100,11 @@ uv tool uninstall --all
 # Check tool version
 ruff --version
 
-# List tool binaries
-uv tool list --verbose
+# Where each tool and its executables live
+uv tool list --show-paths
 
-# Show tool location
-which ruff
-# ~/.local/bin/ruff (Linux)
-# ~/Library/Application Support/uv/bin/ruff (macOS)
+# Tools with a newer release
+uv tool list --outdated
 ```
 
 ## uvx vs uv tool run
@@ -113,37 +120,13 @@ uv tool run ruff check .
 
 ## Installation Locations
 
-### Tools Directory
+| | Linux and macOS | Show | Override |
+|---|---|---|---|
+| Tool environments | `~/.local/share/uv/tools/` | `uv tool dir` | `UV_TOOL_DIR` |
+| Executables | `~/.local/bin/` | `uv tool dir --bin` | `UV_TOOL_BIN_DIR` |
 
-```bash
-# Linux
-~/.local/share/uv/tools/
-
-# macOS
-~/Library/Application Support/uv/tools/
-
-# Windows
-%LOCALAPPDATA%\uv\tools\
-```
-
-### Binaries (Executables)
-
-```bash
-# Linux
-~/.local/bin/
-
-# macOS
-~/Library/Application Support/uv/bin/
-
-# Windows
-%LOCALAPPDATA%\uv\bin\
-```
-
-**Add to PATH:**
-```bash
-# Add to ~/.bashrc or ~/.zshrc
-export PATH="$HOME/.local/bin:$PATH"
-```
+macOS uses the same XDG paths, not `~/Library`. `uv tool update-shell` puts the
+executables directory on `PATH`.
 
 ## Common Tools
 
@@ -158,11 +141,9 @@ uv tool install mkdocs
 uv tool install sphinx
 
 # Testing
-uv tool install pytest
 uv tool install tox
 
-# Build tools
-uv tool install build
+# Publishing (uv build and uv publish cover most cases)
 uv tool install twine
 
 # Utilities
@@ -181,7 +162,8 @@ uv tool install cookiecutter
 **Use `uv add` for:**
 - Project-specific dependencies
 - Libraries imported in code
-- Development dependencies in specific projects
+- Tools that import the project: pytest, mypy, ty, sphinx, ipython. Installed as
+  a tool they run in their own environment and cannot see the project's packages
 
 ```bash
 # Global tool (any project)
@@ -199,8 +181,7 @@ Each tool gets its own virtual environment:
 # Each tool is isolated
 ~/.local/share/uv/tools/
 ├── ruff/           # Isolated environment for ruff
-├── black/          # Isolated environment for black
-└── pytest/         # Isolated environment for pytest
+└── black/          # Isolated environment for black
 
 # No dependency conflicts between tools
 ```
@@ -212,15 +193,11 @@ Each tool gets its own virtual environment:
 ```bash
 # Install common development tools globally
 uv tool install ruff
-uv tool install ty
-uv tool install pytest
-uv tool install ipython
+uv tool install pre-commit
+uv tool install httpie
 
-# Now available in any project
+# ruff, pre-commit and http are now available in any project
 ruff check .
-ty check src/
-pytest
-ipython
 ```
 
 ### One-Off Tool Usage
@@ -262,5 +239,4 @@ uvx pycowsay "hello"
 ## References
 
 - Official docs: https://docs.astral.sh/uv/guides/tools/
-- Tool directory: Use `uv cache dir` to find cache location
 - Detailed guide: See REFERENCE.md in this skill directory

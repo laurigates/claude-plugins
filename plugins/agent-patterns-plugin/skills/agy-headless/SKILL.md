@@ -3,8 +3,8 @@ name: agy-headless
 description: Drive Antigravity CLI (agy) from Claude Code — headless prompts with JSON results, or a tmux-hosted TUI. Use when delegating a task to agy or reading an open agy session.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/agy.sh *), Bash(agy models), Read
 created: 2026-11-29
-modified: 2026-11-29
-reviewed: 2026-11-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # agy-headless
@@ -20,7 +20,7 @@ process has open, and can host an interactive agy in tmux for live use.
 | Use this skill when... | Use instead when... |
 |---|---|
 | Handing a bounded task to agy and reading back its answer | Asking several models for a design opinion: `agent-patterns-plugin:multi-model-delegation` |
-| Checking which agy conversation is live and what it last ran | Running this marketplace's skills inside agy: the Antigravity export doc in this repo |
+| Checking which agy conversation is live and what it last ran | Making this marketplace's skills available inside agy: its own export recipe, not this skill |
 
 ## Execution
 
@@ -42,7 +42,12 @@ bash "${CLAUDE_SKILL_DIR}/scripts/agy.sh" run --dir <workdir> --timeout 600s -- 
 
 Options: `--model <id>` (ids from `agy models`), `--resume <conversation-id>`,
 `--schema '<json-schema>'` for structured output, `--out <file>` to keep the
-raw JSON, `--yolo` for `--dangerously-skip-permissions`.
+raw JSON, `--yolo` for `--dangerously-skip-permissions` (since agy 1.5.2,
+commands on the system denylist stay blocked under it).
+
+The Bash tool stops a command after 2 minutes by default and 10 at most, so set
+its `timeout` above `--timeout`, or use `run_in_background: true` for a turn of
+10 minutes or more. The same goes for `tmux-send`.
 
 Read the result:
 

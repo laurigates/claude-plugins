@@ -3,8 +3,8 @@ name: git-issue-scoping
 description: "Read an issue's full comment thread and re-verify its cited evidence at HEAD. Use when scoping a PR or plan from a GitHub issue, or before filing or reversing one in your own tracker."
 allowed-tools: Read, Grep, Glob, Bash(gh issue *), Bash(gh pr *), Bash(gh api *), Bash(git log *), TodoWrite
 created: 2026-08-19
-modified: 2026-11-06
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Issue Scoping
@@ -138,7 +138,7 @@ Incident: thelma #1055, whose central claim a later PR had already fixed
 
 - **Re-read every file:line the issue cites, at HEAD, before writing anything
   from it.** The issue is a *claim about the code*, and the code is the
-  authority — same instinct as `diagnose-at-the-failure-point.md`.
+  authority.
 - **Date the gap.** `gh issue view <n> --json createdAt` against
   `git log -S'<symbol>' -- <path>` finds the PR that moved it. An issue older
   than a few weeks on an active file should be assumed stale until checked.
@@ -161,7 +161,7 @@ Incident: thelma #1055, whose central claim a later PR had already fixed
 
 - [REFERENCE.md](REFERENCE.md) — the incident behind each rule in this skill.
 
-- `~/.claude/rules/verify-upstream-before-patching.md` — same instinct (check
+- `git-plugin:git-upstream-fix-check` — same instinct (check
   the authoritative source before acting) for vendored code; this is the
   issue-thread analogue.
 - `agent-patterns-plugin:harness-tool-errors` (WebFetch) — a summary is lossy;

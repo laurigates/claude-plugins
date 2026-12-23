@@ -11,13 +11,16 @@ Read when composing a `permissions.allow` list for a typical workflow (read-only
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
-      "Bash(git branch *)",
+      "Bash(git branch --list *)",
+      "Bash(git branch --show-current)",
       "Bash(npm list *)",
       "Bash(bun pm ls *)"
     ]
   }
 }
 ```
+
+`Bash(git branch *)` does not belong here: it also approves branch deletion (`-D`).
 
 ## Full Git Workflow
 

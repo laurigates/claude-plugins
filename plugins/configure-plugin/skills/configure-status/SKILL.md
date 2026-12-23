@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Infrastructure compliance status (read-only). Use when checking overall compliance, generating a report, or reviewing project health without making changes."
-allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *)
+allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-formatting/scripts/configure-formatting.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-instrumentation/scripts/configure-instrumentation.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-security/scripts/configure-security.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-ux-testing/scripts/configure-ux-testing.sh *)
 args: "[--verbose]"
 argument-hint: "[--verbose]"
 name: configure-status
@@ -32,12 +32,12 @@ Display infrastructure standards compliance status without making changes.
 - Standards version: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^standards_version:" {} +`
 - Last configured: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^last_configured:" {} +`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
-- Workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml'`
+- Workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' \( -name '*.yml' -o -name '*.yaml' \)`
 - Has Dockerfile: !`find . -maxdepth 1 -name 'Dockerfile*' -print -quit`
 - Has skaffold: !`find . -maxdepth 1 -name 'skaffold.yaml'`
 - Has helm: !`find . -maxdepth 2 -type d -name 'helm' -print -quit`
 - Test configs: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'jest.config.*' -o -name 'pytest.ini' \)`
-- Linting config: !`find . -maxdepth 1 \( -name 'biome.json' -o -name '.eslintrc*' \)`
+- Linting config: !`find . -maxdepth 1 \( -name 'biome.json*' -o -name 'eslint.config.*' -o -name '.eslintrc*' -o -name 'ruff.toml' \)`
 - Editor config: !`find . -maxdepth 1 -name '.editorconfig'`
 - Gitleaks config: !`find . -maxdepth 1 -name '.gitleaks.toml'`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' \)`
@@ -72,13 +72,18 @@ detection script (read-only) and collect only its `STATUS=` and `ISSUE_COUNT=`
 lines for the roll-up:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/../<name>/scripts/<name>.sh"
+bash "${CLAUDE_SKILL_DIR}/../configure-formatting/scripts/configure-formatting.sh"
+bash "${CLAUDE_SKILL_DIR}/../configure-instrumentation/scripts/configure-instrumentation.sh"
+bash "${CLAUDE_SKILL_DIR}/../configure-security/scripts/configure-security.sh"
+bash "${CLAUDE_SKILL_DIR}/../configure-ux-testing/scripts/configure-ux-testing.sh"
 ```
+
+A component the roster marks `HAS_SCRIPT=true` that is missing here follows the
+same path shape, `../<name>/scripts/<name>.sh`.
 
 For `HAS_SCRIPT=false` components, assess presence from the file-presence
 table in [REFERENCE.md](REFERENCE.md) using the probes in [Context](#context). Never
-re-derive the component list by hand — new detection scripts automatically
-improve this skill via the manifest.
+re-derive the component list by hand.
 
 ### Step 3: Determine compliance status
 
@@ -149,7 +154,7 @@ If `--verbose` flag is set:
 ## Notes
 
 - This command is **read-only** - no files are modified
-- Use for CI/CD compliance checks (exit code reflects status)
+- In CI, read the printed summary: a skill run returns text, not an exit code that reflects compliance
 - Run before `/configure:all` to preview what will be fixed
 
 ## See Also

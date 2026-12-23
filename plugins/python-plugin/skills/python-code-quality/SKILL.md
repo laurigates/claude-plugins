@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-05-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: python-code-quality
 description: Python code quality with ruff and ty. Use when the user mentions ruff, ty, linting, formatting, type checking, or Python code style.
 user-invocable: false
@@ -47,13 +47,13 @@ For each tool's flags and config, follow the routing table above.
 # .pre-commit-config.yaml — ruff (lint + format) and ty together
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.0
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
-  - repo: https://github.com/astral-sh/ty
-    rev: 0.0.115
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
     hooks:
       - id: ty
 ```

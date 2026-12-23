@@ -9,7 +9,7 @@ Used by Step 2 (Select plugins) of `/configure:claude-plugins` when `--plugins` 
 |-------------------|---------------------|
 | Any policy stack matched in step 1 | `git-plugin`, `testing-plugin`, `code-quality-plugin` |
 | `.github/workflows/` | Above + `github-actions-plugin` |
-| `idf_component.yml` / `sdkconfig` | `git-plugin`, `code-quality-plugin`, `testing-plugin`, `container-plugin` |
+| `idf_component.yml` / `sdkconfig` | `git-plugin`, `code-quality-plugin`, `testing-plugin`, `container-plugin`, `embedded-plugin` |
 | ESPHome yaml | `git-plugin`, `python-plugin`, `code-quality-plugin` |
 | `CMakeLists.txt` (without Dockerfile / ESP-IDF / ESPHome indicators) | `git-plugin`, `code-quality-plugin`, `testing-plugin`, `tools-plugin` + `clangd-lsp@claude-plugins-official` (LSP) |
 | Default (none of the above) | `git-plugin`, `code-quality-plugin`, `testing-plugin`, `tools-plugin` |

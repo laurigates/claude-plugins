@@ -22,7 +22,7 @@ The tree Step 6 produces.
    `structure.generated_rules_path` (default `.claude/rules/`; an isolated
    subdirectory like `.claude/rules/blueprint/` when Step 4a detected existing
    content), shown at the default location:
-   ```
+   ```text
    .claude/
    ├── rules/                       # $RULES_DIR — generated_rules_path (default .claude/rules/)
    │   ├── development.md           # Development workflow rules

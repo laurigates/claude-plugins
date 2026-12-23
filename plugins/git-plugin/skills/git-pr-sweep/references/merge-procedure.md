@@ -13,7 +13,7 @@ guards `gh pr ready`, so the author gate (G2) has already decided who may be rea
 | M3 | script | `merge-gate.sh roster.json review.json fix-<i>.json...` into `gate.json` |
 | M4 | pr-merge | only when `gate.json` has `ready` drafts: one reader per draft, then the rebuilt `plan.json` |
 | M5 | main session | `gh pr ready <n> -R <owner>/<repo>` for each `plan.ready`, one literal number per call, then `gh pr view <n> -R <owner>/<repo> --json isDraft` to confirm (readying makes no commit) |
-| M6 | main session | per `plan.merge` chunk: before every chunk after the first, repeat M2–M3 and drop any PR that no longer passes; then, before every chunk, including the first, run `gh pr view <n> -R <owner>/<repo> --json headRefOid` for each PR in it and drop every PR whose `headRefOid` differs from its `head_sha` in the roster M3 gated (for a passing PR, the head G5 cleared), reporting it for Lauri as head moved; then one background `merge-chain.sh` call with the M1 timestamp and the remaining PRs |
+| M6 | main session | per `plan.merge` chunk: before every chunk after the first, repeat M2–M3 and drop any PR that no longer passes; then, before every chunk, including the first, run `gh pr view <n> -R <owner>/<repo> --json headRefOid` for each PR in it and drop every PR whose `headRefOid` differs from its `head_sha` in the roster M3 gated (for a passing PR, the head G5 cleared), reporting it for the user as head moved; then one background `merge-chain.sh` call with the M1 timestamp and the remaining PRs |
 | M7 | main session | read the `=== MERGE CHAIN ===` block |
 | M8 | conditional | one repair on CONFLICT or CI_RED, then resume the chunk |
 
@@ -53,8 +53,8 @@ The block reports `STATUS`, `MERGED`, `SKIPPED`, `STOPPED_AT`, `REASON` and `REM
 | none | next chunk |
 | `CONFLICT` | one pr-fix run with a single unit (M8) |
 | `CI_RED` | one pr-fix run with a single unit (M8) |
-| `DENIED` | no agent; report for Lauri (the guard refused an author) |
-| `GUARD_LATE_COMMIT` | no agent; report for Lauri (a commit newer than the review timestamp) |
+| `DENIED` | no agent; report for the user (the guard refused an author) |
+| `GUARD_LATE_COMMIT` | no agent; report for the user (a commit newer than the review timestamp) |
 
 Chunks after a stop that is not repaired stay unrun; report their PRs as `not_attempted`.
 
@@ -64,7 +64,7 @@ First fix the unit's `head_sha` to the head the sweep expects, the same `$expect
 G5 computes: the `head_sha` of that PR's latest pushed fix row (`finalisePlan`), else its
 `review.json` `head_sha`. Then read the live head, `gh pr view <n> -R <owner>/<repo> --json
 headRefOid`. When the two differ, a commit nobody reviewed reached the branch after the gate (pushed
-after the last re-list, or after merge-chain.sh stopped): do not repair, report the PR for Lauri as
+after the last re-list, or after merge-chain.sh stopped): do not repair, report the PR for the user as
 head moved. Only when they match, run pr-fix with one unit:
 
 ```

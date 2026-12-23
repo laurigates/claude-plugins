@@ -16,21 +16,28 @@ Design rules that apply to every primitive:
 - **Type hints are the contract.** Annotate every parameter and the return — the
   SDK derives the JSON schema from them. Prefer precise types (`Literal`, enums,
   `pydantic` models) over bare `dict`/`Any`.
-- **Docstrings are user-facing.** The first line becomes the description the model
-  selects on; write it as intent, not implementation.
-- **Fail loudly.** Raise on bad input; let the SDK surface the error rather than
-  returning a sentinel the model has to interpret.
+- **Docstrings are user-facing.** The whole docstring becomes the description the
+  model selects on; open it with intent, not implementation.
+- **Fail loudly.** Raise `ToolError` on bad input rather than returning a sentinel
+  the model has to interpret. SDK 2.x reports an unexpected exception as
+  `Error executing tool <name>` with its message removed; standalone `fastmcp`
+  passes the message through.
 
-## Standalone vs bundled FastMCP
+## Official SDK vs standalone FastMCP
 
 | Package | Import | When |
 |---------|--------|------|
-| Official SDK (`mcp[cli]`) | `from mcp.server.fastmcp import FastMCP` | Default — bundled inspector (`mcp dev`), one dependency |
-| Standalone (`fastmcp`) | `from fastmcp import FastMCP` | When you need a standalone-only feature |
+| Official SDK 2.x (`mcp[cli]>=2,<3`) | `from mcp.server.mcpserver import Context, MCPServer` | Default — inspector launcher (`mcp dev`), one dependency |
+| Official SDK 1.x (`mcp[cli]>=1,<2`) | `from mcp.server.fastmcp import Context, FastMCP` | An existing server that has not been ported |
+| Standalone (`fastmcp`) | `from fastmcp import Context, FastMCP` | When you need a standalone-only feature |
 
-Both expose the same high-level decorator API (`@mcp.tool()`, `@mcp.resource()`,
-`@mcp.prompt()`, `mcp.run()`). Pin one in `pyproject.toml` so the import path is
-stable; mixing them in one project is a source of confusing import errors.
+All three share the decorators (`@mcp.tool()`, `@mcp.resource()`,
+`@mcp.prompt()`) and `mcp.run()`. SDK 2.0 renamed `FastMCP` to `MCPServer` and
+`mcp.server.fastmcp.*` to `mcp.server.mcpserver.*`; constructor arguments and
+transport settings moved too, so port with the
+[migration guide](https://py.sdk.modelcontextprotocol.io/v2/migration/). Pin one
+package and its major in `pyproject.toml`; mixing them in one project is a source
+of confusing import errors.
 
 ## Transport & registration
 
@@ -85,8 +92,9 @@ uv run mcp dev src/my_server/__init__.py   # launch the SDK inspector UI
 
 The inspector lists every registered tool/resource/prompt with its derived
 schema, so you can confirm the model sees what you intended before wiring the
-server into a client. A tool that shows an empty input schema in the inspector is
-the signature of a missing type annotation.
+server into a client. It runs through `npx`, so it needs Node. A parameter that
+shows as a plain string although the tool expects something else is the signature
+of a missing type annotation.
 
 ## Packaging & distribution
 

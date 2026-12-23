@@ -59,7 +59,7 @@ OUT_DIR="${OUT_DIR:-/out}"
 COMFY_DIR="${COMFY_DIR:-/opt/ComfyUI}"
 CAPTURE="${CAPTURE_SCRIPT:-/opt/screenshots/capture.mjs}"
 EXPECTED_OUTPUTS="${EXPECTED_OUTPUTS:-picker.png}"
-READY_URL="http://127.0.0.1:${PORT}/system_stats"
+READY_URL="http://127.0.0.1:${PORT}/api/system_stats"
 READY_TIMEOUT="${READY_TIMEOUT:-120}"
 
 mkdir -p "${OUT_DIR}"
@@ -128,14 +128,14 @@ PACKAGE_JSON = """{
 DOCKERFILE = """# syntax=docker/dockerfile:1.7
 #
 # Single-stage build for the README screenshot generator. Base image: the
-# official Playwright image (Node 22 + Chromium pre-installed). On top we
+# official Playwright image (Node + Chromium pre-installed). On top we
 # install Python + clone a pinned ComfyUI release + CPU-only torch + ComfyUI's
 # requirements. The entrypoint boots ComfyUI headless on :8188, waits for
 # /system_stats, then runs the Playwright driver which writes /out/@@OUT@@.
 
 # Pin to a real ComfyUI release. Bumping is deliberate - the render is sensitive
-# to the frontend bundle that ships with this release. @@COMFY_REF@@ ships
-# comfyui-frontend-package==1.43.18, clearing the pack's >=1.40 floor.
+# to the frontend bundle that ships with this release. Check that release's
+# requirements.txt: its comfyui-frontend-package must meet the pack's floor.
 ARG COMFYUI_REF=@@COMFY_REF@@
 
 # Pinning the Playwright image version pins the Chromium revision too, the
@@ -444,6 +444,12 @@ const FLAG = "@@FLAG@@";
 const READY = "@@READY@@";
 
 async function dismissStartupDialog(page) {
+  // The release popup arrives later, over the network, and the selection
+  // toolbox follows any selected node. Hide both by rule, not by removal.
+  await page.addStyleTag({
+    content:
+      ".whats-new-popup-container, .release-toast-popup, .selection-toolbox { display: none !important; }",
+  });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   await page.evaluate(() => {
@@ -555,6 +561,12 @@ const BASE_URL = process.env.COMFYUI_URL || "http://127.0.0.1:8188/";
 const ACCENT = "#ffb02e"; // keep in sync with the pack's affordance colour
 
 async function dismissStartupDialog(page) {
+  // The release popup arrives later, over the network, and the selection
+  // toolbox follows any selected node. Hide both by rule, not by removal.
+  await page.addStyleTag({
+    content:
+      ".whats-new-popup-container, .release-toast-popup, .selection-toolbox { display: none !important; }",
+  });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   await page.evaluate(() => {
@@ -600,7 +612,8 @@ async function main() {
     ds.offset[1] = 190 - node.pos[1];
     // Select directly (no selectNode -> no Vue selection toolbox).
     node.selected = true;
-    canvas.selected_nodes = { [node.id]: node };
+    if (canvas.selectedItems) canvas.selectedItems.add(node);
+    else canvas.selected_nodes = { [node.id]: node }; // older frontends
     canvas.setDirty(true, true);
     canvas.draw(true, true);
     return {
@@ -709,6 +722,12 @@ const FINGER_Y = 380;
 const SCALE = 1.4;
 
 async function dismissStartupDialog(page) {
+  // The release popup arrives later, over the network, and the selection
+  // toolbox follows any selected node. Hide both by rule, not by removal.
+  await page.addStyleTag({
+    content:
+      ".whats-new-popup-container, .release-toast-popup, .selection-toolbox { display: none !important; }",
+  });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   await page.evaluate(() => {
@@ -972,10 +991,10 @@ def main() -> int:
         action="store_true",
         help="emit seed_models.py + Dockerfile seeding (backend model packs)",
     )
-    p.add_argument("--comfy-ref", default="v0.22.0", help="ComfyUI release to pin")
+    p.add_argument("--comfy-ref", default="v0.49.2", help="ComfyUI release to pin")
     p.add_argument(
         "--playwright",
-        default="1.49.1",
+        default="1.63.0",
         help="Playwright version (Dockerfile FROM + package.json)",
     )
     p.add_argument("--dir", default=".", help="pack repo root (default: cwd)")

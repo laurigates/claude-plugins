@@ -1,7 +1,7 @@
 ---
 created: 2026-01-21
-modified: 2026-11-06
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-push
 description: "Existing commits only: push them to the remote with upstream tracking and --force-with-lease. Use when the user says \"push\", \"send to remote\", or \"update remote\". Commits nothing."
 user-invocable: false
@@ -102,11 +102,19 @@ When on main with commits to push for a PR, push directly to a remote feature br
 # Push main commits to a new remote branch
 git push origin main:<remote-branch-name>
 
-# Push specific commit range to a remote branch
-git push origin <start>^..<end>:<remote-branch-name>
+# Push up to an earlier commit (a refspec names one commit, not a range:
+# everything below <end> that the remote lacks goes along)
+git push origin <end>:refs/heads/<remote-branch-name>
 ```
 
-This avoids local branch juggling. After the PR merges, a `git pull` on main syncs cleanly.
+Everything on local main that origin lacks is in the push. To push only some of
+the commits, cherry-pick them onto a branch cut from `origin/main` (see
+`git-branch-pr-workflow` § Multi-PR Workflow).
+
+After the PR merges, run `git pull --rebase origin main`. A squash or rebase
+merge creates new commits, so a plain `git pull` stops with "Need to specify how
+to reconcile divergent branches"; the rebase drops the local copies whose
+content is already upstream.
 
 ### First Push (New Branch)
 
@@ -222,7 +230,7 @@ Create a feature branch and submit a pull request instead.
 |----------|---------|
 | Standard push | `git push` |
 | Main to remote feature branch | `git push origin main:<branch-name>` |
-| Commit range to remote branch | `git push origin <start>^..<end>:<branch>` |
+| Up to an earlier commit | `git push origin <end>:refs/heads/<branch>` |
 | New branch (same local/remote name) | `git push -u origin $(git branch --show-current)` |
 | With tags | `git push --follow-tags` |
 | After rebase | `git push --force-with-lease` |

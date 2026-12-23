@@ -75,5 +75,5 @@ Project layer takes precedence, allowing you to override any plugin behavior.
 ## Learn More
 
 - [Blueprint Plugin Documentation](https://github.com/laurigates/claude-plugins/tree/main/plugins/blueprint-plugin)
-- [ADR-0005: Blueprint Development Methodology](../adrs/0005-blueprint-development-methodology.md)
-- [ADR-0011: Blueprint State in docs/ Directory](../adrs/0011-blueprint-state-in-docs-directory.md)
+- [ADR-0005: Blueprint Development Methodology](https://github.com/laurigates/claude-plugins/blob/main/docs/adrs/0005-blueprint-development-methodology.md)
+- [ADR-0011: Blueprint State in docs/ Directory](https://github.com/laurigates/claude-plugins/blob/main/docs/adrs/0011-blueprint-state-in-docs-directory.md)

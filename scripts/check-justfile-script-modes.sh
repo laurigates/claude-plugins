@@ -14,7 +14,8 @@
 #     (paths in a module recipe resolve against the module directory)
 #   - recipe lines (indented) where a `./path` token sits in command position:
 #     line start (after optional `@`/`-`), or after `;`, `&&`, `||`, `|`, `(`
-#     or `exec`. A `./path` passed as an argument is not an invocation.
+#     or `exec`, or after `{{pretty}} <name> --`, where run-pretty.py executes
+#     it. A `./path` passed as any other argument is not an invocation.
 #   - the token must name a file tracked by git; its index mode must be 100755.
 #     Untracked paths (build output, templated `./{{x}}` paths) are skipped.
 #
@@ -49,6 +50,7 @@ invoked_paths() {
     /^[ \t]+/ {
       line = $0
       sub(/^[ \t]+[@-]*/, "", line)
+      sub(/^\{\{ *pretty *\}\}[ \t]+[^ \t]+[ \t]+--[ \t]+/, "", line)
       # Mark command positions with a newline, then take tokens at line start.
       gsub(/(&&|\|\||[;|(]|(^|[ \t])exec[ \t])[ \t]*/, "\n", line)
       n = split(line, parts, "\n")

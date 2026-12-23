@@ -6,7 +6,7 @@ allowed-tools: Read, Grep, Glob, TodoWrite
 argument-hint: <question about a document or codebase>
 created: 2026-03-22
 modified: 2026-05-09
-reviewed: 2026-03-22
+reviewed: 2026-12-23
 ---
 
 # /prompt-engineering:ground-response

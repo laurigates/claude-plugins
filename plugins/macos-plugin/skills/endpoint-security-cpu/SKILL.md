@@ -2,10 +2,10 @@
 name: endpoint-security-cpu
 description: macOS EndpointSecurity/EDR high CPU & battery drain. Use when Kandji ESF / XProtect pegs a core; trace the exec storm via powermetrics + eslogger.
 user-invocable: false
-allowed-tools: Bash(uname *), Bash(ps *), Bash(pgrep *), Bash(uptime *), Bash(systemextensionsctl list*), Bash(sudo powermetrics *), Bash(sudo eslogger *), Bash(sudo killall *), Read, Grep, Glob
+allowed-tools: Bash(uname *), Bash(ps *), Bash(pgrep *), Bash(uptime *), Bash(systemextensionsctl list*), Bash(sudo powermetrics *), Bash(sudo eslogger *), Bash(sudo killall *), Bash(head *), Bash(jq *), Bash(sort), Bash(sort -rn), Bash(uniq -c), Read, Grep, Glob
 created: 2026-06-03
-modified: 2026-06-03
-reviewed: 2026-06-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # EndpointSecurity / EDR CPU (macOS)
@@ -64,8 +64,10 @@ Read three things:
 `eslogger` subscribes to the *same* stream the EDR consumes, and reports the initiating process. Rank the offenders over a short sample:
 
 ```bash
-sudo eslogger exec 2>/dev/null | head -400 | jq -r '.process.executable.path' | sort | uniq -c | sort -rn | head -15
+sudo eslogger exec | head -400 | jq -r '.process.executable.path' | sort | uniq -c | sort -rn | head -15
 ```
+
+`eslogger` needs root **and** Full Disk Access for the terminal app that launched it (System Settings → Privacy & Security). Without either it exits with an error on stderr and no events. Fix that first; silence from a failed `eslogger` is not a quiet event stream.
 
 Whatever path dominates is the storm's source. If the stream scrolls instantly to 400 lines, the event rate itself is the problem. If it only trickles while the ESF stays hot, the extension is wedged internally — restart it.
 
@@ -93,7 +95,7 @@ macOS rewards not rebooting — both the EDR and the inventory are inspectable a
 | Context | Command |
 |---------|---------|
 | ESF extension CPU now | `ps -Ao pcpu,comm \| grep -i ESF-Extension` |
-| Storm source (top initiators) | `sudo eslogger exec 2>/dev/null \| head -400 \| jq -r '.process.executable.path' \| sort \| uniq -c \| sort -rn \| head` |
+| Storm source (top initiators) | `sudo eslogger exec \| head -400 \| jq -r '.process.executable.path' \| sort \| uniq -c \| sort -rn \| head` |
 | Security-stack energy snapshot | `sudo powermetrics --samplers tasks --show-process-energy -n 1 \| head -45` |
 | Stale sysext versions (reboot-gated cruft) | `systemextensionsctl list \| grep -c 'waiting to uninstall'` |
 | Restart wedged ESF (sysextd relaunches) | `sudo killall -9 <esf-process-name>` |

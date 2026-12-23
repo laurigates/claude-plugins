@@ -6,16 +6,7 @@
 agent-patterns-plugin/exclusive-lock-dispatch
 agent-patterns-plugin/wave-based-dispatch
 agents-plugin/agents-analyze
-blueprint-plugin/adr-relationships
-blueprint-plugin/blueprint-migration
-blueprint-plugin/document-detection
 container-plugin/go-containers
 container-plugin/nodejs-containers
 container-plugin/python-containers
-css-plugin/lightning-css
-hooks-plugin/hooks-permission-request-hook
-kubernetes-plugin/kubectl-debugging
-project-plugin/project-skill-scripts
 tools-plugin/binary-analysis
-typescript-plugin/bun-lockfile-update
-typescript-plugin/nodejs-development

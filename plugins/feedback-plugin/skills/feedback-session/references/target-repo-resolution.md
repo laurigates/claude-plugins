@@ -13,19 +13,21 @@ The thresholds and prompt order in [SKILL.md § Step 1](../SKILL.md#step-1-resol
 
 Evidence: issue #1207 (positive feedback) reported the first end-to-end exercise of this fallback in a no-remote cwd. The 3/3 100%-dominant case auto-suggested `laurigates/claude-plugins`, the user accepted on the first prompt, and the free-text tier never fired — confirming the "Recommended" affordance lands the suggestion cleanly when the heuristic is well-tuned. Issue #1425 extended the dominant-source scan to the cwd-with-remote branch so the mismatch is surfaced rather than silently dropped.
 
-> **Bonus / future work**: when `$SUGGESTED_REPO` is also cloned at `~/.claude/plugins/cache/<owner>/<repo>/<version>/`, that path could be used by Step 1b's `labels.tf`/`labels.yaml` Glob detection instead of cwd, so IaC-managed labels are detected correctly even when the skill runs outside the plugin checkout. This Step 1b plumbing is intentionally out of scope for this PR — track as a separate issue. For now, Step 1b continues to scan the cwd.
+**Limit:** Step 1b looks for `labels.tf` / `labels.yaml` in the cwd only. When the target is another repo, only the label descriptions can reveal IaC management.
 
-## The four-combination decision table (summary of Steps A–D)
+## The decision table (summary of Steps A–D)
 
-Use this four-combination decision table to resolve `$TARGET_REPO`:
+Use this decision table to resolve `$TARGET_REPO`:
 
 | `--target-repo` set? | cwd has remote? | Dominant source found? | Action |
 |----------------------|-----------------|------------------------|--------|
 | Yes | any | any | Use `--target-repo` value. Done. |
-| No | No | Yes (≥70%, ≥3 refs) | Prompt: accept dominant source or enter free-text. |
+| No | No | Yes (>70%, ≥3 refs) | Prompt: accept dominant source or enter free-text. |
 | No | No | No | Prompt: free-text entry or abort. |
+| No | Yes | No | Use cwd remote silently. |
 | No | Yes | Agrees with cwd remote | Use cwd remote silently. |
 | No | Yes | Differs from cwd remote | Prompt: offer dominant source AND cwd remote as named choices. |
+| No | Yes, but it shares no history with the checkout | any | Prompt as described under "When origin shares no history with the checkout". |
 
 Steps A–D in [SKILL.md § Step 1](../SKILL.md#step-1-resolve-target-repo-and-check-label-policy) implement this table.
 

@@ -89,10 +89,10 @@ case "$mode" in
     echo "Saved runs in ${RESULTS_BASE}/"
     find "${RESULTS_BASE}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | while read -r d; do
       ts="$(basename "$d")"
-      pass="$(grep -c '^PASS' "$d/summary.tsv" 2>/dev/null || echo 0)"
-      warn="$(grep -c '^WARN' "$d/summary.tsv" 2>/dev/null || echo 0)"
-      fail="$(grep -c '^FAIL' "$d/summary.tsv" 2>/dev/null || echo 0)"
-      printf "  %-20s  PASS:%-3s WARN:%-3s FAIL:%-3s\n" "$ts" "$pass" "$warn" "$fail"
+      pass="$(grep -c '^PASS' "$d/summary.tsv" 2>/dev/null || true)"
+      warn="$(grep -c '^WARN' "$d/summary.tsv" 2>/dev/null || true)"
+      fail="$(grep -c '^FAIL' "$d/summary.tsv" 2>/dev/null || true)"
+      printf "  %-20s  PASS:%-3s WARN:%-3s FAIL:%-3s\n" "$ts" "${pass:-0}" "${warn:-0}" "${fail:-0}"
     done
     ;;
   *)

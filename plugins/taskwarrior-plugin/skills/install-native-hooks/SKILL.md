@@ -2,17 +2,17 @@
 name: install-native-hooks
 description: "Install opt-in taskwarrior native on-add/on-modify/on-exit hooks: auto-stamp project, enforce claims, batch GitHub sync, maintain coworker markers. Use when hardening a local taskwarrior store."
 args: "[--check] [--uninstall]"
-allowed-tools: Bash(task *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/install-hooks.sh *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/install-hooks.sh *), Bash(mktemp *), Bash(export *), AskUserQuestion, Read, TodoWrite
 argument-hint: optional --check (preview) or --uninstall
 created: 2026-06-20
-modified: 2026-12-03
-reviewed: 2026-06-28
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:install-native-hooks
 
 Install the plugin's **opt-in** taskwarrior native hooks into the user's
-taskwarrior hooks directory (`<data.location>/hooks/`). These are taskwarrior's
+taskwarrior hooks directory (`hooks.location`, else `<data.location>/hooks/`). These are taskwarrior's
 own `on-add` / `on-modify` / `on-exit` hooks — distinct from Claude Code hooks —
 and run on every local `task add` / `task modify` / `task` exit, regardless of
 whether the change came from a plugin skill.
@@ -32,8 +32,7 @@ plugin (no SessionStart hook, no `chezmoi apply`) installs these.
 
 | Hook | Fires on | Behaviour |
 | ---- | -------- | --------- |
-
-| `on-add-taskwarrior-plugin` | `task add` | Auto-stamps `project` from the git toplevel / cwd basename when unset; auto-links the `ghid` UDA from a trailing `#N` in the description when unset (pure text, no network); warns (never rejects) on a hyphenated `+tag` in the description (the form taskwarrior mis-parses) |
+| `on-add-taskwarrior-plugin` | `task add` | Auto-stamps `project` from the git toplevel / cwd basename when unset; auto-links the `ghid` UDA from a trailing `#N` in the description when unset (pure text, no network); warns (never rejects) on a hyphenated `+tag` in the description (which Taskwarrior before 3.5 does not accept as a tag) |
 | `on-modify-taskwarrior-plugin` | `modify` / `annotate` / `done` / `start` / `stop` | Stamps claim identity (`agent`/`host`/`branch`/`worktree`) when a task goes `+ACTIVE` without it (so a bare `task start` still carries the UDAs `/git:coworker-check` reads); warns on a claim takeover (`agent` change); expires a stale claim (drops `+ACTIVE` + drains identity when `start` exceeds the TTL); warns on a hyphenated tag in the modified description |
 | `on-exit-taskwarrior-plugin` | every `task` exit (sees the whole changeset) | **Batches GitHub sync** — queues the UUID of each touched task carrying a `ghid`/`ghpr` linkage UDA to `<data>/claude-plugin-ghsync.queue`; a SessionStart drain (`scripts/drain-ghsync-queue.sh`, run by the drift probe) resolves them in one batched `task export`, busts the drift-probe TTL cache for the affected projects so the next stale-check re-polls in one batched `gh` pass, and clears the queue. **Maintains the coworker marker** — for a touched task carrying `pid`+`worktree`, writes `<git-dir>/.claude-session-<pid>` when it goes `+ACTIVE` without one (skip-if-exists, so the skill marker is never clobbered) and removes a now-stale marker after a raw stop/done |
 
@@ -69,10 +68,10 @@ The on-exit hook is likewise tunable from the environment:
 > live agent PID of its own). A pure raw `task start` on a never-claimed task
 > carries no `pid`, so its marker is left to `/taskwarrior:task-claim`.
 
-> **`task import` bypasses native hooks.** Taskwarrior does **not** run
-> `on-add`/`on-modify` hooks during `task import`. So `/taskwarrior:task-reconcile`'s
-> bulk close path (which uses `task import`) is unaffected by these hooks — they
-> complement reconciliation, they do not gate it.
+> **`task import` runs the hooks too.** Imported tasks pass through `on-add` or
+> `on-modify`, and `on-exit` sees them. So `/taskwarrior:task-reconcile`'s bulk close
+> (which uses `task import`) queues the tasks it closes; the next drain re-polls
+> that project once and finds nothing stale.
 
 ## Context
 
@@ -124,17 +123,19 @@ bash "${CLAUDE_SKILL_DIR}/scripts/install-hooks.sh" --uninstall --templates-dir 
 
 ### Step 4: Verify and report
 
-Confirm the hooks are executable and exercise them safely in a scratch store —
-add a throwaway task with no project and a hyphenated tag, confirm the project is
-stamped and the warning prints, then delete it.
+Taskwarrior reads hooks from the store it opens, so a scratch store has none of
+its own. Install into one and exercise the hooks there, not in the user's queue:
 
-> Smoke test (blockquoted so the tag-lint skips the intentionally-broken tag):
-> `TASKDATA="$(mktemp -d)" task add "smoke +bad-tag test"` — the on-add hook
-> stamps `project` and prints the hyphenated-tag warning. Remove the scratch dir
-> afterwards.
+> Smoke test (blockquoted so the tag-lint skips the intentionally-broken tag).
+> Create the store with `mktemp -d`, then use the path it prints in one Bash call:
+> `export TASKDATA=<printed path>; bash "${CLAUDE_SKILL_DIR}/scripts/install-hooks.sh" --templates-dir "${CLAUDE_SKILL_DIR}/templates"; task add "smoke +bad-tag test"; task export`
+> `HOOKS_DIR=` must be inside the scratch directory (when the user sets
+> `hooks.location` it is not: skip the smoke test). The add prints the
+> hyphenated-tag warning and the export shows a stamped `project`. Remove the
+> scratch directory afterwards.
 
 Report `INSTALLED=` / `REMOVED=`, the hooks dir, and a reminder that the hooks
-fail open and are bypassed by `task import`.
+fail open.
 
 ## Agentic Optimizations
 
@@ -143,7 +144,7 @@ fail open and are bypassed by `task import`.
 | Preview           | `bash scripts/install-hooks.sh --check --templates-dir templates`     |
 | Install           | `bash scripts/install-hooks.sh --templates-dir templates`             |
 | Uninstall         | `bash scripts/install-hooks.sh --uninstall --templates-dir templates` |
-| Resolve hooks dir | `task _get rc.data.location` → `<that>/hooks`                         |
+| Resolve hooks dir | `HOOKS_DIR=` in the `--check` output                                  |
 
 ## Quick Reference
 
@@ -155,7 +156,7 @@ fail open and are bypassed by `task import`.
 
 ## Related
 
-- `/taskwarrior:task-reconcile` — bulk close uses `task import`, which bypasses these native hooks (by design)
+- `/taskwarrior:task-reconcile` — bulk close uses `task import`, which these hooks also see
 - `/taskwarrior:task-add` — the skill that already stamps project + warns on hyphenated tags; these hooks extend that to ad-hoc `task add`
 - `scripts/lint-taskwarrior-tags.sh` — the docs-side guard for the same hyphenated-tag class
 - `.claude/rules/skill-execution-structure.md` — AskUserQuestion confirmation gate

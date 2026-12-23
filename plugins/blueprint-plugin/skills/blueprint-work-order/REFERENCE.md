@@ -6,7 +6,6 @@ Principles a work-order must meet and the error-handling table for `/blueprint:w
 |------|-----------|
 | [references/work-order-template.md](references/work-order-template.md) | Step 5 — generating the work-order body |
 | [references/github-publishing.md](references/github-publishing.md) | Step 7 — publishing the issue (skipped with `--no-publish`) |
-| [references/id-registry-entry.md](references/id-registry-entry.md) | Step 8.5 — updating the manifest ID registry |
 | [references/report-template.md](references/report-template.md) | Step 9 — printing the report |
 | [references/next-action-prompt.md](references/next-action-prompt.md) | Step 10 — the next-action prompt and its selection mapping |
 

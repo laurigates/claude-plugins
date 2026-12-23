@@ -4,8 +4,8 @@ description: Snapshot and restore kitty terminal sessions on macOS. Use when sur
 user-invocable: false
 allowed-tools: Bash(kitty *), Bash(kitten *), Bash(launchctl *), Bash(uname *), Bash(plutil *), Bash(test *), Read, Write, Edit, Grep, Glob
 created: 2026-05-03
-modified: 2026-11-09
-reviewed: 2026-05-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Kitty Session Persistence (macOS)
@@ -34,15 +34,16 @@ Kitty exposes a remote control protocol via a Unix socket. With `listen_on` conf
 
 The pattern this skill installs:
 
-1. **Always-listen socket** — `listen_on unix:/tmp/kitty-$USER` in `kitty.conf` so the snapshot script can always reach the running instance.
-2. **Snapshot script** — captures `kitten @ ls` output to a timestamped JSON file under `~/.local/state/kitty-sessions/`, with a `latest.json` symlink.
+1. **Known socket** — `listen_on unix:/tmp/kitty-USER` in `kitty.conf`. Kitty appends its pid (`/tmp/kitty-USER-1234`), so scripts match `/tmp/kitty-USER-*`.
+2. **Snapshot script** — writes each kitty's layout to `~/.local/state/kitty-sessions/` twice: a `.kitty-session` file to restore from (needs kitty 0.43+) and a `.json` file to inspect, with a `latest.json` symlink.
 3. **LaunchAgent** — runs the snapshot script every 5 minutes (default) so the worst-case loss is one window of work.
-4. **Restore command** — reads `latest.json` and re-launches tabs with the recorded `cwd` and command.
+4. **Restore command** — `kitty --session <snapshot>.kitty-session` reopens the tabs, splits and working directories.
 
 ### Architectural notes
 
 - Kitty's remote control requires `allow_remote_control yes` in `kitty.conf` **or** `--allow-remote-control yes` at launch.
-- The socket path must match between `listen_on` and the `kitten @ --to` flag the snapshot script uses.
+- The socket name the snapshot script globs must match the `listen_on` value plus the pid suffix. A mismatch looks the same as "kitty not running": no snapshot and no error.
+- launchd does not have kitty on its `PATH`, so the script names the app-bundle binary in full.
 - LaunchAgent `StandardOutPath` and `StandardErrorPath` are essential — failing snapshots are otherwise silent.
 - Use `RunAtLoad: false` and rely on `StartInterval` so a kitty restart doesn't spawn a backlog of immediate snapshots.
 
@@ -54,22 +55,15 @@ Add to `~/.config/kitty/kitty.conf`:
 
 ```conf
 allow_remote_control yes
-listen_on unix:/tmp/kitty-{kitty_pid}
-```
-
-Using `{kitty_pid}` makes each kitty instance addressable on its own socket. For the persistent-socket pattern this skill needs, use the user-stable form instead:
-
-```conf
-allow_remote_control yes
 listen_on unix:/tmp/kitty-USER
 ```
 
-Replace `USER` with the actual username. The snapshot LaunchAgent points at this exact path.
+Replace `USER` with the actual username. Kitty appends `-<pid>` to the path unless it already contains `{kitty_pid}`, so each instance gets its own socket.
 
-Reload kitty after editing:
+`listen_on` is read only at startup: quit and reopen kitty after editing. A config reload does not open the socket. Then check it:
 
 ```bash
-kitty @ --to unix:/tmp/kitty-USER load-config
+ls /tmp/kitty-USER-*
 ```
 
 ### 2. Install the snapshot script
@@ -82,25 +76,30 @@ set -uo pipefail
 
 [ "$(uname -s)" = "Darwin" ] || exit 0
 
-SOCKET="unix:/tmp/kitty-${USER}"
+# launchd's PATH does not include kitty, so name the binary in full
+KITTEN="/Applications/kitty.app/Contents/MacOS/kitten"
 STATE_DIR="${HOME}/.local/state/kitty-sessions"
-mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR" && chmod 700 "$STATE_DIR"   # the JSON holds every pane's environment
+[ -x "$KITTEN" ] || { echo "no kitten at $KITTEN" >&2; exit 1; }
 
 ts="$(date -u +%Y%m%dT%H%M%SZ)"
-out="${STATE_DIR}/${ts}.json"
+for sock in "/tmp/kitty-${USER}"-*; do
+  [ -S "$sock" ] || continue   # no match: kitty is not running
+  out="${STATE_DIR}/${ts}-${sock##*-}"
+  # A socket left by a dead kitty fails here and is skipped
+  if "$KITTEN" @ --to "unix:$sock" ls >"$out.json" 2>>"${STATE_DIR}/snapshot.err" &&
+     "$KITTEN" @ --to "unix:$sock" ls --output-format=session >"$out.kitty-session"; then
+    ln -sfn "$out.json" "${STATE_DIR}/latest.json"
+  else
+    rm -f "$out.json" "$out.kitty-session"
+  fi
+done
 
-if ! kitten @ --to "$SOCKET" ls >"$out" 2>>"${STATE_DIR}/snapshot.err"; then
-  rm -f "$out"
-  exit 0   # kitty not running — silent success
-fi
-
-ln -sfn "$out" "${STATE_DIR}/latest.json"
-
-# Keep ~7 days of 5-min snapshots = 2016 files; cap at 4032 (14 days)
-ls -1t "$STATE_DIR"/*.json 2>/dev/null | tail -n +4033 | xargs -r rm -f
+# Two files per 5-minute snapshot: 14 days = 8064
+ls -1t "$STATE_DIR"/2*.* 2>/dev/null | tail -n +8065 | xargs rm -f
 ```
 
-The `exit 0` on `kitten @ ls` failure is intentional — the LaunchAgent fires every 5 minutes regardless of whether kitty is running.
+With no socket the script does nothing and exits 0: the LaunchAgent fires every 5 minutes whether or not kitty is running.
 
 ### 3. Install the LaunchAgent
 
@@ -150,32 +149,23 @@ After ~5 minutes:
 ls -lt ~/.local/state/kitty-sessions/*.json | head -3
 ```
 
-There should be JSON files newer than the LaunchAgent install time. The newest file's content should match what kitty has open right now.
+There should be JSON files newer than the LaunchAgent install time. The newest file's content should match what kitty has open right now. If nothing appears, compare `ls /tmp/kitty-$USER-*` with the socket glob in the script, then read `snapshot.err` and `launchd.err`.
 
 ## Restore
 
-Read `latest.json` and re-launch each window/tab. A minimal restore script:
+Pick a snapshot from **before** the incident. Once kitty is open again, the LaunchAgent snapshots the new, empty layout within 5 minutes, so `latest.json` soon describes the wrong one. The names are UTC timestamps:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-[ "$(uname -s)" = "Darwin" ] || exit 1
-
-LATEST="${HOME}/.local/state/kitty-sessions/latest.json"
-SOCKET="unix:/tmp/kitty-${USER}"
-
-[ -L "$LATEST" ] || { echo "no snapshot found"; exit 1; }
-
-jq -c '.[] | .tabs[] | .windows[] | {cwd, foreground_processes}' "$LATEST" |
-while IFS= read -r win; do
-  cwd=$(printf '%s' "$win" | jq -r '.cwd')
-  cmd=$(printf '%s' "$win" | jq -r '.foreground_processes[0].cmdline | join(" ")')
-  kitten @ --to "$SOCKET" launch --type=tab --cwd="$cwd" "$cmd"
-done
+ls -1t ~/.local/state/kitty-sessions/*.kitty-session | head -20
 ```
 
-The shape of `kitten @ ls` output is `[{tabs:[{windows:[{cwd, foreground_processes:[{cmdline}]}]}]}]`. Adjust the `jq` query if a future kitty release changes it.
+Open it in a new kitty:
+
+```bash
+/Applications/kitty.app/Contents/MacOS/kitty --session ~/.local/state/kitty-sessions/<timestamp>-<pid>.kitty-session
+```
+
+Only panes launched with an explicit command run it again. A pane started as a shell gets a fresh shell in its directory, whatever was running in it; scrollback and shell state are not restored. Read the session file first (it is plain text) and delete `launch` lines for commands that must not run twice.
 
 ## Common Patterns
 
@@ -183,8 +173,8 @@ The shape of `kitten @ ls` output is `[{tabs:[{windows:[{cwd, foreground_process
 
 ```bash
 ls -1t ~/.local/state/kitty-sessions/*.json | head -10
-jq '. | length, [.[].tabs | length] | add' ~/.local/state/kitty-sessions/latest.json
-# → window count, tab count
+jq 'length, ([.[].tabs | length] | add)' ~/.local/state/kitty-sessions/latest.json
+# → OS window count, tab count
 ```
 
 ### Confirm LaunchAgent is healthy
@@ -223,11 +213,11 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.example.kitty-snap
 
 | Context | Command |
 |---------|---------|
-| Snapshot count last hour | `find ~/.local/state/kitty-sessions -name '*.json' -newermt '1 hour ago' \| wc -l` |
+| Snapshot count last hour | `find ~/.local/state/kitty-sessions -name '*.json' -mmin -60 \| wc -l` |
 | Most recent snapshot age | `stat -f '%Sm %N' ~/.local/state/kitty-sessions/latest.json` |
 | Validate a plist | `plutil -lint ~/Library/LaunchAgents/com.example.kitty-snapshot.plist` |
 | Last exit code | `launchctl print "gui/$(id -u)/com.example.kitty-snapshot" \| awk '/last exit code/{print $NF}'` |
-| Live socket reachable | `kitten @ --to unix:/tmp/kitty-$USER ls \| jq '. \| length'` |
+| Live socket reachable | `for s in /tmp/kitty-$USER-*; do kitten @ --to "unix:$s" ls \| jq length; done` |
 
 ## Quick Reference
 
@@ -239,25 +229,23 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.example.kitty-snap
 | Unload (modern) | `launchctl bootout "gui/$(id -u)/<label>"` |
 | Inspect | `launchctl print "gui/$(id -u)/<label>"` |
 | Run now | `launchctl kickstart -k "gui/$(id -u)/<label>"` |
-| List user agents | `launchctl print-disabled "gui/$(id -u)"` |
+| List user agents | `launchctl list` |
 
 ### Kitty remote control
 
 | Operation | Command |
 |-----------|---------|
 | List sessions | `kitten @ --to <socket> ls` |
-| Launch tab | `kitten @ --to <socket> launch --type=tab --cwd=<path> <cmd>` |
-| Reload config | `kitten @ --to <socket> load-config` |
-| Send text | `kitten @ --to <socket> send-text --match "title:foo" "ls\n"` |
+| Layout as a session file | `kitten @ --to <socket> ls --output-format=session` |
 
 ### Snapshot file structure
 
 ```
 ~/.local/state/kitty-sessions/
-├── 20260503T120000Z.json
-├── 20260503T120500Z.json
+├── 20260503T120000Z-1234.json
+├── 20260503T120000Z-1234.kitty-session
 ├── ...
-├── latest.json -> 20260503T143000Z.json
+├── latest.json -> 20260503T143000Z-1234.json
 ├── snapshot.err
 ├── launchd.out
 └── launchd.err
@@ -267,9 +255,9 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.example.kitty-snap
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `kitten @ ls` fails with "remote control not allowed" | `allow_remote_control no` in `kitty.conf` | Set to `yes`, reload config |
+| `kitten @ ls` fails with "remote control not allowed" | `allow_remote_control no` in `kitty.conf` | Set to `yes`, restart kitty |
 | LaunchAgent loads but `last exit code = 78` | Script not executable | `chmod +x ~/.local/bin/kitty-snapshot` |
 | LaunchAgent loads but never fires | `StartInterval` missing or zero | Set to a positive integer (seconds) |
-| All snapshots empty `[]` | No kitty windows running, or wrong socket path | Check `listen_on` path matches `--to` |
+| No snapshots, no errors | Kitty is not running, was not restarted after adding `listen_on`, or the socket glob does not match | `ls /tmp/kitty-$USER-*` and compare with `listen_on` |
 | `bootstrap` fails with "already loaded" | Old `load` form still active | `launchctl bootout` first, then bootstrap |
-| Restore opens windows with wrong shell | `cmdline[0]` is the shell, not the user command | Use `cwd` only and let the user re-run |
+| `unknown option --output-format` in `snapshot.err` | kitty older than 0.43 | Upgrade kitty |

@@ -1,11 +1,11 @@
 ---
 created: 2025-12-17
-modified: 2026-12-22
-reviewed: 2026-05-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Upgrade blueprint structure to the latest format version. Use when migrating between format versions, enabling monorepo workspaces, or batch upgrading repos.
 args: "[--non-interactive|-y]"
 argument-hint: "[--non-interactive|-y]"
-allowed-tools: Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/migrate-generated-rules-keys.sh *), Bash(uv run --quiet --script ${CLAUDE_SKILL_DIR}/../../scripts/check-manifest-schema.py *), Bash(jq *), Bash(ls *), Glob, AskUserQuestion
+allowed-tools: Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/migrate-generated-rules-keys.sh *), Bash(uv run --quiet --script ${CLAUDE_SKILL_DIR}/../../scripts/check-manifest-schema.py *), Bash(jq *), Bash(ls *), Bash(echo *), Glob, AskUserQuestion, Skill
 name: blueprint-upgrade
 ---
 
@@ -15,7 +15,7 @@ Upgrade the blueprint structure to the latest format version.
 
 | Use this skill when... | Use blueprint-init instead when... |
 |---|---|
-| The project has a manifest at v1.x, v2.x, v3.0, v3.1, or v3.2 | The project has no `docs/blueprint/manifest.json` at all |
+| The project has a manifest older than the current format version | The project has no `docs/blueprint/manifest.json` at all |
 | You want the user-facing upgrade entry point with prompts | Use blueprint-migration instead when implementing version-specific logic |
 | You're adding the v3.2 task registry or v3.3 monorepo workspaces | Use blueprint-execute instead when you want auto-detection of next step |
 | You're running batch upgrades across repos with `--non-interactive`/`-y` | Use blueprint-status instead to first audit current version |
@@ -61,7 +61,7 @@ current=$(jq -r '.format_version // "1.0.0"' "$MANIFEST")
 target="3.5.0"
 ```
 
-**Important**: Use the resolved `$MANIFEST` in every `jq` call here and in delegated migration steps — a hard-coded filename fails silently.
+**Important**: Use the resolved path in every `jq` call here and in delegated migration steps — a hard-coded filename fails silently. Shell variables do not carry over between Bash calls, so set `MANIFEST=` again at the start of each call. The v2.x → v3.0 migration moves the manifest: from then on the path is `docs/blueprint/manifest.json`.
 
 **Version compatibility matrix**:
 
@@ -122,13 +122,13 @@ question: "Ready to upgrade blueprint from v{current} to v3.5.0?"
 options:
   - "Yes, upgrade now" → proceed
   - "Show detailed migration steps" → display migration document
-  - "Create backup first" → run git stash or backup then proceed
+  - "Create backup first" → copy `docs/blueprint/`, `.claude/` and the manifest to a directory outside the repo, report its path, then proceed (never `git stash`: it removes the uncommitted files the upgrade is about to migrate)
   - "Cancel" → exit
 ```
 
 ### Step 6: Load and execute migration document
 
-- Read the appropriate migration document from `blueprint-migration` skill
+- Invoke the `blueprint-migration` skill with the Skill tool (its `allowed-tools` cover the commands the migrations run), then read the migration documents from it, one per version step in order
 - For v1.x → v2.0: Load `migrations/v1.x-to-v2.0.md` (overview: Step 7)
 - For v2.x → v3.0: Load `migrations/v2.x-to-v3.0.md` (overview: Step 8)
 - For v3.0 → v3.1: Load `migrations/v3.0-to-v3.1.md`
@@ -138,6 +138,7 @@ options:
 - For v3.4 → v3.5: Load `migrations/v3.4-to-v3.5.md` (see Step 3e)
 - Once every version migration has run, if Step 3d reported findings or the manifest started at v1.x: re-run its command without `--dry-run`; report `MIGRATED=`, `RETIRED_REMOVED=` and `ISSUES:` in Step 10
 - Execute each step with user confirmation for destructive operations
+- If the manifest is still `docs/blueprint/.manifest.json`, rename it to `docs/blueprint/manifest.json` once the last migration has run; most blueprint skills read only that name
 
 ### Step 7: v1.x → v2.0 migration overview (from migration document)
 
@@ -147,9 +148,9 @@ Sub-steps a–g, including the 7f/7g prompts and their `$NONINTERACTIVE` default
 
 Sub-steps a–f are in [references/v2.x-to-v3.0-overview.md](references/v2.x-to-v3.0-overview.md).
 
-### Step 9: Update manifest (v3.0.0 schema)
+### Step 9: Record the plugin version
 
-Write the manifest using the v3.0.0 schema template in [REFERENCE.md](REFERENCE.md). Preserve `created_at`, `project.name`, `project.type`, `structure.has_modular_rules`, and `structure.claude_md_mode` from the previous manifest. Set `updated_at` to now, `created_by.blueprint_plugin` to the plugin version (`jq -r .version "${CLAUDE_SKILL_DIR}/../../.claude-plugin/plugin.json"`, never the format version, issue #2950), and `generated.rules` from the migrated skills→rules conversion.
+Set `created_by.blueprint_plugin` to the plugin version (`jq -r .version "${CLAUDE_SKILL_DIR}/../../.claude-plugin/plugin.json"`, never the format version, issue #2950) and `updated_at` to now. Each migration document has already bumped `format_version` and appended its `upgrade_history` entry; change neither here, and leave every other key as it is.
 
 ### Step 10: Report
 

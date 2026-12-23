@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: helm-chart-development
 description: "Create, test, and package Helm charts — Chart.yaml, templates, dependencies, repo publishing. Use when the user mentions Helm charts, helm lint/template/package, or Kubernetes packaging."
 user-invocable: false
@@ -19,16 +19,6 @@ Comprehensive guidance for creating, testing, and packaging custom Helm charts w
 | Authoring a new chart with `helm create`, Chart.yaml, templates, dependencies | Use helm-release-management when installing or upgrading an existing chart |
 | Linting, packaging, or publishing your own chart | Use helm-values-management when overriding values across environments |
 | Adding chart tests or refining template structure | Use helm-debugging when an existing deployment is failing or templates render incorrectly |
-
-## When to Use
-
-Use this skill automatically when:
-- User wants to create a new Helm chart
-- User needs to validate chart structure or templates
-- User mentions testing charts locally
-- User wants to package or publish charts
-- User needs to manage chart dependencies
-- User asks about chart best practices
 
 ## Chart Creation & Structure
 
@@ -48,7 +38,7 @@ helm create mychart
 # │   ├── _helpers.tpl    # Template helpers
 # │   ├── deployment.yaml
 # │   ├── service.yaml
-# │   ├── ingress.yaml
+# │   ├── ingress.yaml, httproute.yaml, hpa.yaml, serviceaccount.yaml
 # │   └── tests/
 # │       └── test-connection.yaml
 # └── .helmignore         # Files to ignore
@@ -58,7 +48,7 @@ helm create mychart
 
 ```yaml
 # Chart.yaml - Chart metadata
-apiVersion: v2                  # Helm 3 uses v2
+apiVersion: v2                  # v2 for Helm 3 and Helm 4
 name: mychart                   # Chart name
 version: 0.1.0                  # Chart version (SemVer)
 appVersion: "1.0.0"            # Application version
@@ -73,13 +63,7 @@ sources:
 maintainers:
   - name: John Doe
     email: john@example.com
-dependencies:                   # Chart dependencies
-  - name: postgresql
-    version: "12.1.9"
-    repository: https://charts.bitnami.com/bitnami
-    condition: postgresql.enabled  # Optional: enable/disable
-    tags:                          # Optional: group dependencies
-      - database
+# dependencies: see "Chart Dependencies"
 ```
 
 ## Chart Validation & Testing
@@ -119,25 +103,26 @@ helm template myrelease ./mychart --values values.yaml
 helm template myrelease ./mychart \
   --show-only templates/deployment.yaml
 
-# Validate against Kubernetes API
-helm template myrelease ./mychart --validate
+# Validate against the Kubernetes API (needs a cluster; Helm 3: --validate).
+# Catches unknown kinds and missing API versions, not wrong field types
+helm template myrelease ./mychart --dry-run=server
 ```
 
 ### Dry-Run Installation
 
 ```bash
-# Dry-run with server-side validation
+# Dry-run against the cluster
 helm install myrelease ./mychart \
   --namespace production \
-  --dry-run \
+  --dry-run=server \
   --debug
 ```
 
 ### Run Chart Tests
 
 ```bash
-# Install chart, run tests, cleanup
-helm install myrelease ./mychart --namespace test
+# Install chart, run tests, cleanup (add --kube-context <name> to each)
+helm install myrelease ./mychart --namespace test --create-namespace --wait
 helm test myrelease --namespace test --logs
 helm uninstall myrelease --namespace test
 ```
@@ -224,7 +209,7 @@ dependencies:
   condition: postgresql.enabled
 
 - name: redis
-  version: "17.0.0"
+  version: "17.0.11"
   repository: https://charts.bitnami.com/bitnami
   condition: redis.enabled
 
@@ -232,6 +217,8 @@ dependencies:
   version: "1.0.0"
   repository: file://../common-library
 ```
+
+Before depending on a third-party chart, check that its images can still be pulled. Versioned images of the Bitnami charts moved from `docker.io/bitnami` to the unmaintained `docker.io/bitnamilegacy`, so older chart versions install but end in `ImagePullBackOff`.
 
 ### Manage Dependencies
 
@@ -249,7 +236,7 @@ helm dependency list ./mychart
 ### Configure Subchart Values
 
 ```yaml
-# values.yaml - Parent chart
+# values.yaml - Parent chart: values under the dependency's name go to it
 postgresql:
   enabled: true
   auth:
@@ -283,7 +270,7 @@ helm package ./mychart --destination ./dist/
 # Package and update dependencies
 helm package ./mychart --dependency-update
 
-# Sign package (requires GPG key)
+# Sign package (requires a GPG key exported in the legacy keyring format)
 helm package ./mychart --sign --key mykey --keyring ~/.gnupg/secring.gpg
 ```
 
@@ -293,7 +280,7 @@ helm package ./mychart --sign --key mykey --keyring ~/.gnupg/secring.gpg
 # Create repository index
 helm repo index ./repo/
 
-# Push to OCI registry (Helm 3.8+)
+# Push to OCI registry (log in first: helm registry login registry.example.com)
 helm push mychart-0.1.0.tgz oci://registry.example.com/charts
 ```
 
@@ -305,7 +292,7 @@ For detailed examples of values.yaml design, schema validation, chart documentat
 |---------|---------|
 | Lint (strict) | `helm lint ./mychart --strict` |
 | Render specific template | `helm template myapp ./mychart --show-only templates/deployment.yaml` |
-| Dry-run validation | `helm install myapp ./mychart --dry-run --debug 2>&1 \| head -100` |
+| Dry-run validation | `helm install myapp ./mychart --dry-run=server --debug 2>&1 \| head -100` |
 | Package chart | `helm package ./mychart --dependency-update` |
 
 ## Related Skills

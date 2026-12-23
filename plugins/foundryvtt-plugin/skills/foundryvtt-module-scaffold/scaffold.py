@@ -234,7 +234,7 @@ PACKAGE_JSON = """\
 """
 
 VITE_CONFIG = """\
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const MODULE_ID = '@@MODULE_ID@@';
@@ -243,8 +243,26 @@ const MODULE_ID = '@@MODULE_ID@@';
 // module.json's `esmodules` references), plus static-copied manifest + assets.
 // Foundry serves dist/ as the module root, so output paths must byte-match the
 // manifest. The dev server proxies everything to Foundry on :30000 except this
-// module's own files, which Vite serves with HMR.
+// module's own files under /modules/<id>/, which Vite serves from source.
+const BASE = `/modules/${MODULE_ID}/`;
+
+// Foundry requests the built entry, dist/<id>.mjs. In dev that file does not
+// exist, so answer with a stub that loads Vite's client (which reloads the page
+// when a source file changes) and the TypeScript entry.
+const serveEntry: Plugin = {
+  name: 'serve-module-entry',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.url?.split('?')[0] !== `${BASE}${MODULE_ID}.mjs`) return next();
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(`import '${BASE}@vite/client';\\nimport '${BASE}src/module.ts';\\n`);
+    });
+  },
+};
+
 export default defineConfig(({ mode }) => ({
+  base: BASE,
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -258,6 +276,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    serveEntry,
     viteStaticCopy({
       targets: [
         { src: 'module.json', dest: '.' },
@@ -269,7 +288,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 30001,
     proxy: {
-      [`^(?!/modules/${MODULE_ID}/)`]: 'http://localhost:30000/',
+      [`^(?!${BASE})`]: 'http://localhost:30000/',
       '/socket.io': { target: 'ws://localhost:30000', ws: true },
     },
   },
@@ -560,7 +579,7 @@ JUSTFILE = """\
 default:
     @just --list
 
-# Run the Vite dev server (proxies to Foundry on :30000 with HMR).
+# Run the Vite dev server (proxies to Foundry on :30000, reloads on change).
 dev:
     bun run dev
 
@@ -619,15 +638,14 @@ SOFTWARE.
 FOUNDRY_SHIMS = """\
 // Ambient declarations for the FoundryVTT client globals this module uses.
 //
-// These keep `tsc` green and self-contained without depending on the (beta,
-// git-only) `fvtt-types` package. They are intentionally loose: their job is to
+// These keep `tsc` green and self-contained without depending on the (beta)
+// `fvtt-types` package. They are intentionally loose: their job is to
 // type *our* call sites, not to model the whole Foundry API. ALWAYS verify the
 // real API against https://foundryvtt.com/api/ or the live console before
 // relying on a shape — do not treat these declarations as authoritative.
 //
-// To opt into the full community types instead, add
-//   fvtt-types: "github:League-of-Foundry-Developers/foundry-vtt-types#main"
-// as a devDependency, set tsconfig `compilerOptions.types` to ["fvtt-types"],
+// To opt into the full community types instead, run `bun add -d fvtt-types`
+// (choose the npm version matching your Foundry major), set tsconfig `compilerOptions.types` to ["fvtt-types"],
 // and delete this file.
 
 export {};
@@ -658,7 +676,7 @@ CONSTANTS_TS = """\
 export const MODULE_ID = '@@MODULE_ID@@';
 
 /** Human-readable title, used as a console log prefix. */
-export const MODULE_TITLE = '@@DISPLAY@@';
+export const MODULE_TITLE = @@TITLE_LITERAL@@;
 """
 
 MODULE_TS = """\
@@ -1029,7 +1047,7 @@ Requires [bun](https://bun.sh/). The local [foundryvtt-harness](https://github.c
 ```
 bun install
 just check        # typecheck + build + lint + test (the CI gate)
-just dev          # Vite dev server with HMR, proxying to Foundry on :30000
+just dev          # Vite dev server on :30001: proxies to Foundry on :30000, reloads on change
 ```
 
 To run inside Foundry, build and symlink `dist/` into your Foundry data:
@@ -1112,11 +1130,12 @@ and static assets, type-checks our code, and distributes via GitHub releases.
 
 - **Vite library build** (`build.lib`, ESM) → `dist/@@MODULE_ID@@.mjs`, with
   `vite-plugin-static-copy` placing `module.json`, `lang/`, `styles/`@@ADR_TEMPLATES@@
-  into `dist/`. The dev server proxies to Foundry on `:30000` with HMR.
+  into `dist/`. The dev server (`:30001`) proxies to Foundry on `:30000` and
+  reloads the page when a source file changes.
 - **bun** as the package manager/runner; **biome** for lint + format; **Vitest**
   for unit tests (Foundry globals stubbed in `tests/setup.ts`).
 - **TypeScript with local ambient shims** (`src/foundry-shims.d.ts`) rather than
-  the `fvtt-types` package, which is git-only and still beta for v13. The shims
+  the `fvtt-types` package, whose v13 and v14 releases are still betas. The shims
   keep the build self-contained and CI-green; richer types can be opted into
   later by switching `tsconfig` `types` to `fvtt-types`.
 - **Distribution via GitHub release manifest URL**: `manifest` →
@@ -1561,6 +1580,12 @@ def main() -> int:
             + ", ".join(f"--{flag}" for flag in missing)
         )
 
+    # These values land inside JSON strings (module.json, package.json, lang/), and
+    # the template has no JSON escaping, so refuse what would need it.
+    for flag in ("display", "desc", "author", "publisher"):
+        if re.search(r'["\\\x00-\x1f]', getattr(args, flag)):
+            p.error(f"--{flag} must not contain double quotes, backslashes or newlines")
+
     ctx = derive(args.name, args.id)
     # UTC, not the local date: the cargo-generate port reads `system::date()`
     # (hooks/derive-module-id.rhai), which is UTC. A local date makes the two
@@ -1569,6 +1594,10 @@ def main() -> int:
     today = datetime.datetime.now(datetime.timezone.utc).date()
     ctx.update(
         DISPLAY=args.display,
+        # biome's single-quote style still wants double quotes around an apostrophe.
+        TITLE_LITERAL=f'"{args.display}"'
+        if "'" in args.display
+        else f"'{args.display}'",
         DESC=args.desc,
         PUBLISHER=args.publisher,
         AUTHOR=args.author,

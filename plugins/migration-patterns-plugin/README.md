@@ -60,17 +60,15 @@ All four skills are invoked by `/configure:repo` via `AskUserQuestion` when the 
 
 ### mypy → ty
 
-Replaces the `mirrors-mypy` pre-commit hook with a `repo: local` hook running `uvx ty check`. Converts `[tool.mypy]` config to `[tool.ty]`.
-
-**Note:** `astral-sh/ty-pre-commit` does not yet exist; `repo: local` with `entry: uvx ty check` is the correct pattern.
+Replaces the `mirrors-mypy` pre-commit hook with the official `astral-sh/ty-pre-commit` hook. Translates `[tool.mypy]` config to `[tool.ty.*]`.
 
 ### black → ruff-format
 
-Replaces `psf/black` pre-commit hook with `ruff-format`. Migrates `[tool.black]` config to `[tool.ruff.format]`. Drop-in compatible output.
+Replaces `psf/black` pre-commit hook with `ruff-format`. Migrates `[tool.black]` config to `[tool.ruff.format]`. Near-identical output.
 
 ### flake8/isort → ruff
 
-Replaces `pycqa/flake8` and `PyCQA/isort` hooks with a single `ruff` hook. Migrates rule configuration and import-sort settings.
+Replaces `pycqa/flake8` and `PyCQA/isort` hooks with a single `ruff-check` hook. Migrates rule configuration and import-sort settings.
 
 ### ESLint → Biome
 
@@ -90,4 +88,7 @@ The end-to-end driver `/configure:repo` detects migratable patterns and offers e
 
 ## Installation
 
-Add to your Claude Code plugin registry or install from the marketplace.
+```bash
+claude plugin marketplace add laurigates/claude-plugins
+claude plugin install migration-patterns-plugin@laurigates-claude-plugins
+```

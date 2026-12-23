@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Detect UX-testing posture for a project.
 # Scans --project-dir for Playwright / axe-core signals (package.json deps +
-# config globs), e2e/__snapshots__/e2e-workflow presence, and the playwright
+# config globs), e2e dir/visual-snapshot/e2e-workflow presence, and the playwright
 # MCP-server entry in .mcp.json. Generative config-writing stays with the model.
 # Usage: bash configure-ux-testing.sh --home-dir <path> --project-dir <path>
 #
@@ -110,10 +110,12 @@ done
 echo "E2E_DIR=${e2e_dir}"
 
 snapshots=false
-# __snapshots__ can live a few levels deep under tests/
+# Playwright's default is a `<spec file>-snapshots` dir next to the spec;
+# `__snapshots__` appears only with a custom snapshotPathTemplate.
 while IFS= read -r snap; do
   [ -n "$snap" ] && { snapshots=true; break; }
-done < <(find "$project_dir" -maxdepth 5 -type d -name '__snapshots__' 2>/dev/null)
+done < <(find "$project_dir" -maxdepth 5 -name node_modules -prune -o \
+  -type d \( -name '__snapshots__' -o -name '*.[jt]s-snapshots' -o -name '*.[jt]sx-snapshots' \) -print 2>/dev/null)
 echo "VISUAL_SNAPSHOTS=${snapshots}"
 
 e2e_workflow=false

@@ -8,7 +8,7 @@
 #   --created Date range filter for gh api (e.g., ">=2026-03-01", "2026-02-01..2026-03-01")
 #
 # Output: Active workflows, run summary, duration analysis, triggers, failures,
-#         and high-frequency detection.
+#         and high-frequency detection, all from the newest 100 runs in the range.
 
 # shellcheck disable=SC2016  # jq expressions use $ for variable references, not shell expansion
 set -euo pipefail
@@ -41,7 +41,7 @@ fi
 
 echo ""
 echo "=== Active Workflows ==="
-gh workflow list --repo "$REPO" --json id,name,state \
+gh workflow list --repo "$REPO" --limit 500 --json id,name,state \
   --jq '.[] | select(.state == "active") | "  \(.name) (id: \(.id))"'
 
 echo ""
@@ -105,7 +105,9 @@ echo ""
 echo "=== High Frequency Workflows ==="
 gh api "/repos/$REPO/actions/runs?${QUERY}" \
   --jq '.workflow_runs | group_by(.name) |
-        map(select(length > 60)) |
-        map({name: .[0].name, runs: length, per_day: (length / 30 | . * 10 | floor / 10)}) |
+        map(select(length > 30)) |
+        map((map(.created_at | fromdateiso8601) | max - min) as $span |
+            {name: .[0].name, runs: length,
+             per_day: (length / ([$span / 86400, 1] | max) | . * 10 | floor / 10)}) |
         sort_by(-.runs)[] |
-        "  \(.name): \(.runs) runs (~\(.per_day)/day) - consider path filters"'
+        "  \(.name): \(.runs) of the newest 100 runs (~\(.per_day)/day) - consider path filters"'

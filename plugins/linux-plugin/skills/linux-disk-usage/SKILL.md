@@ -2,10 +2,10 @@
 name: linux-disk-usage
 description: Linux disk-usage forensics and space recovery. Use when a Linux disk is near-full, finding what eats space, or clearing caches, build dirs and model stores.
 user-invocable: false
-allowed-tools: Bash(df *), Bash(lsblk *), Bash(findmnt *), Bash(swapon --show), Bash(mise exec aqua:bootandy/dust@latest -- dust *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(journalctl --disk-usage), Bash(brew cleanup *), Bash(npm cache clean *), Bash(uv cache clean *), Bash(mise prune *), Bash(go clean *), Bash(cargo clean *), Bash(rsync *), Bash(sha256sum *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(df *), Bash(lsblk *), Bash(findmnt *), Bash(swapon --show), Bash(mise exec aqua:bootandy/dust@latest -- dust *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(journalctl --disk-usage), Bash(brew cleanup *), Bash(npm cache clean *), Bash(uv cache clean *), Bash(mise prune *), Bash(go clean *), Bash(cargo clean *), Bash(rsync *), Bash(sha256sum *), Bash(uname *), Bash(grep *), Bash(sort), Bash(uniq -c), Bash(stat *), Bash(filefrag *), Bash(xfs_info *), Bash(systemctl list-units *), Bash(systemctl list-unit-files *), Bash(git log *), Bash(gh pr list *), Read, Grep, Glob, TodoWrite
 created: 2026-10-30
-modified: 2026-12-21
-reviewed: 2026-10-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Linux Disk Usage & Space Recovery
@@ -68,7 +68,7 @@ Exhaust `safe` before `decision`; `userdata` needs the user's explicit yes per i
 |--------|-----|----------|-----|
 | Homebrew cache | `brew cleanup --prune=all -s` | `brew cleanup -s` | Plain `-s` left 2.5 GB in `downloads/` |
 | npm | `npm cache clean --force` **and** `rm -rf ~/.npm/_npx` | the clean alone | The clean leaves the npx cache (437 MB measured) |
-| uv cache on another drive | `uv cache clean --cache-dir <dir>` | `uv cache clean` | The default only clears `~/.cache/uv` |
+| uv cache on another drive | `uv cache clean --cache-dir <dir>` | `uv cache clean` | Without `UV_CACHE_DIR` set in this shell, the default only clears `~/.cache/uv` |
 | Rust build output | `cargo clean` in each project | deleting `target/` by hand | Same result, and it respects a custom `target-dir` |
 | mise tool versions | `mise prune --dry-run`, then `mise prune` | deleting install dirs | Prune keeps every version a tracked config asks for |
 | Go temp build dirs | `rm -rf $TMPDIR/go-build<digits>` older than an hour | `rm -rf ~/.cache/go-build` | That one is the live cache; use `go clean -cache` |

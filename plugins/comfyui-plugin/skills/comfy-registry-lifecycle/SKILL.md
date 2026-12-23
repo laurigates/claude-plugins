@@ -1,11 +1,11 @@
 ---
 created: 2026-07-07
-modified: 2026-12-04
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-registry-lifecycle
 description: >-
   Comfy Registry release pipeline: release-please + lockfile drift traps, the empty-web/dist publish bug, version status states, phantom versions, icon/banner generation. Use when debugging a pack's publish pipeline.
-allowed-tools: Bash(curl *), Bash(jq *), Bash(gh run list *), Bash(identify *), Bash(uvx --from cairosvg cairosvg *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_bg.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_compose.py *), Bash(uv lock *), Bash(bun run build *), Bash(git add *), Read, Grep, Glob, Write, Edit
+allowed-tools: Bash(curl *), Bash(jq *), Bash(gh run list *), Bash(identify *), Bash(uvx --from cairosvg cairosvg *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_bg.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/registry_banner_compose.py *), Bash(uv lock *), Bash(bun install), Bash(bun run build *), Bash(git add *), Bash(unzip -l *), Read, Grep, Glob, Write, Edit
 ---
 
 # comfy-registry-lifecycle
@@ -47,8 +47,10 @@ published tarball can contain `web/dist/` as an **empty directory** — no
 Root cause is the publish action, not the include:
 
 - `Comfy-Org/publish-node-action@v1` (and tags `1.0.0` / `1.0.1`) run an
-  **unconditional `actions/checkout@v4`** that wipes the git-ignored
-  `web/dist` a prior `bun run build` step produced. **None of the tagged
+  **unconditional `actions/checkout@v4`** that wipes a git-ignored
+  `web/dist` a prior `bun run build` step produced. A pack that commits
+  `web/dist` (the scaffold's layout) ships the committed copy instead, so there
+  the same bug publishes a stale bundle rather than an empty one. **None of the tagged
   releases have a `skip_checkout` input.**
 - `skip_checkout` exists **only on the action's `main` branch** (added
   2025-05-03, commit `c742414d`; no tagged release carries it).
@@ -80,18 +82,12 @@ Never trust a green `publish.yml` run — it succeeds even when the tarball
 is empty. Download the real artifact and inspect it:
 
 ```sh
-python3 - <<'PY'
-import json, urllib.request, zipfile, io
-nid, ver = "<node-id>", "<version>"
-d = json.load(urllib.request.urlopen(f"https://api.comfy.org/nodes/{nid}/versions"))
-v = next(x for x in d if x["version"] == ver)
-z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(v["downloadUrl"]).read()))
-print([n for n in z.namelist() if n.startswith("web/dist/") and n.endswith((".js",".css"))])
-PY
+curl -s https://api.comfy.org/nodes/<node-id>/versions | jq -r '.[] | select(.version == "<version>") | .downloadUrl'
+curl -sL "<downloadUrl>" -o /tmp/node.zip
+unzip -l /tmp/node.zip 'web/dist/*'
 ```
 
-Empty list ⇒ broken tarball. The `downloadUrl`
-(`cdn.comfy.org/<owner>/<id>/<ver>/node.zip`) is in each version object.
+No `index.js` in the listing ⇒ broken tarball.
 
 ## Version status: Pending vs Flagged vs Active
 
@@ -99,19 +95,19 @@ Empty list ⇒ broken tarball. The `downloadUrl`
 
 | Status | Meaning | Action |
 |---|---|---|
-| `NodeVersionStatusPending` | held while the automated security scan runs | **auto-transitions** to Active, usually < a few hours — just wait |
+| `NodeVersionStatusPending` | the automated security scan has not finished. **Already installable**: `/install` serves it, though the listing does not show it yet | **auto-transitions** to Active, usually < a few hours — just wait |
 | `NodeVersionStatusActive` | scan passed; installable | none |
-| `NodeVersionStatusFlagged` | scan flagged it | **stuck** — does NOT auto-clear. Still installable. The listing (`/nodes/<id>` `latest_version`) does not count only Active versions: on 2026-11-14 it showed a Flagged 0.1.33 for comfyui-gallery-loader. Full reasons: `GET /nodes/<id>/versions?include_status_reason=true` (undocumented public param — see the security-scan section below). Republishing re-runs the scan; appeal via Comfy-Org if a false positive |
+| `NodeVersionStatusFlagged` | scan flagged it | **stuck** — does NOT auto-clear. Still installable. The listing (`/nodes/<id>` `latest_version`) shows it too: that field is the newest version that is neither Pending nor Banned. Full reasons: `GET /nodes/<id>/versions?include_status_reason=true` (undocumented public param — see the security-scan section below). Republishing re-runs the scan; appeal via Comfy-Org if a false positive |
 | `NodeVersionStatusBanned` | moderation banned it | **not installable** — `/install` skips it and falls back to the newest non-banned version, which can be old and itself `deprecated` |
 | `NodeVersionStatusDeleted` | removed from the registry | **presumed not installable** — installs are *expected* to fall back like Banned, but that is unverified: no Deleted version is publicly listed to test `/install` against (`GET /versions?statuses=NodeVersionStatusDeleted` returned 0 on 2026-10-12, vs 1,254 Banned). Publish a newer version to supersede it |
 
 ComfyUI-Manager (and so `comfy node install`) resolves through
 `GET /nodes/<id>/install`, which returns the newest **non-Banned** version —
-Flagged included (a Deleted version is expected to be skipped too, not yet verified
+Flagged and Pending included (a Deleted version is expected to be skipped too, not yet verified
 against `/install`). Measured 2026-08-27 (laurigates/comfyui-image-browser#111):
-a Flagged 0.1.32 resolved to 0.1.32, a Banned 0.1.30 resolved to 0.1.7. While
-a fixed version is Pending, installs still serve an older one. `comfy node registry-install` can fetch a Pending
-version directly.
+a Flagged 0.1.32 resolved to 0.1.32, a Banned 0.1.30 resolved to 0.1.7.
+Measured 2026-12-23: 12 of 12 nodes whose newest version was Pending resolved
+to that Pending version, so a fix reaches installs before its scan ends.
 
 Flag false-positives are real: an identical commit can flag one pack but
 not a structurally-identical sibling. Don't assume your code is the
@@ -136,20 +132,26 @@ out:
 2. **Remove the phantom** from the registry dashboard — then the next
    Active version wins.
 
-## `Release-As` is stripped by squash-merge
+## `Release-As` can be lost in a squash-merge
 
 To force release-please to a specific version (e.g. to leapfrog a
-phantom), a commit needs a `Release-As: X.Y.Z` **trailer**. The trap:
-**GitHub squash-merge rebuilds the commit body from the PR description**,
-so the trailer only survives if it's a clean line in the *PR description*
-— a trailer that lives only in the branch commit, or sits inside backticks
-or mid-sentence, is dropped and release-please falls back to a plain patch
-bump. Reliable options:
+phantom), the commit that lands on the default branch needs a
+`Release-As: X.Y.Z` **trailer**. What a squash-merge puts in that commit's body
+depends on the repo setting:
 
-- **"Rebase and merge"** the trigger PR — preserves the commit message
-  verbatim, trailer intact.
-- Or put `Release-As: X.Y.Z` as a plain last line of the **PR description**
-  (no backticks) for squash.
+```sh
+gh api repos/<owner>/<repo> --jq .squash_merge_commit_message
+```
+
+| Value | Squash body | Where the trailer must be |
+|---|---|---|
+| `PR_BODY` | the PR description | a plain last line of the description |
+| `COMMIT_MESSAGES` | the branch commit messages | a trailer in a branch commit; confirm it in the squash message box before merging |
+| `BLANK` | nothing | squash cannot carry it |
+
+A trailer inside backticks or mid-sentence is dropped in every case, and
+release-please then falls back to a plain patch bump. **"Rebase and merge"**
+keeps the commit message verbatim whatever the setting.
 
 Do **not** hand-edit `.release-please-manifest.json` / `CHANGELOG.md` to
 force a version — it conflicts with the automation.
@@ -197,6 +199,8 @@ diff is one line), but the changelog path is only exercised at real
 publish time. Definitive proof = the **next release's publish job goes
 green with a populated Updates section**.
 
-**publish action pin**: the pack-set consistency check above returning
-`range == locked` for every consumer, plus a downloaded-tarball inspection
-showing a non-empty `web/dist/`.
+**Shared-kit bump**: the pack-set consistency loop in
+[references/shared-kit-bump.md](references/shared-kit-bump.md) shows
+`range == locked` for every consumer.
+
+**publish action pin**: the downloaded tarball lists a non-empty `web/dist/`.

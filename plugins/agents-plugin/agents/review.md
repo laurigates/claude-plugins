@@ -1,13 +1,13 @@
 ---
 name: review
 model: opus
-color: "#E53E3E"
+color: red
 description: Comprehensive code review including quality, security, performance, and commit/PR analysis. Provides actionable findings with specific recommendations.
 tools: Glob, Grep, Read, Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(gh pr *), Bash(npm test *), Bash(yarn test *), Bash(bun test *), TodoWrite
 maxTurns: 25
 created: 2025-12-27
-modified: 2026-10-22
-reviewed: 2026-03-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Review Agent
@@ -136,4 +136,4 @@ This agent is well-suited as a teammate because code review benefits from parall
 
 - Fix the issues it finds (use debug agent)
 - Refactor code (that's implementation)
-- Run tests (use test agent)
+- Write tests (use test agent); it runs the existing suite only to confirm a finding

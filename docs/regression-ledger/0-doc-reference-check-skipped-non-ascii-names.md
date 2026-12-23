@@ -1,0 +1,1 @@
+| `check-doc-references.py` skipped docs with non-ASCII names and flagged links inside code spans and longer fences | `git ls-files` quotes such names unless told not to, and fences were toggled on three backticks | `plugins/documentation-plugin/skills/docs-reference-check/scripts/tests/test-check-doc-references.sh` | PR #TBD |

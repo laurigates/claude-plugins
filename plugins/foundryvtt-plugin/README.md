@@ -29,7 +29,7 @@ Scaffold a new FoundryVTT v13 module repository ready for implementation, in the
   for assets + a dev-server proxy to Foundry on `:30000`)
 - strict `tsconfig.json` with **local Foundry ambient shims**
   (`src/foundry-shims.d.ts`) — keeps the build self-contained and CI-green
-  without the beta, git-only `fvtt-types`
+  without the beta `fvtt-types`
 - `biome.json`, a green Vitest smoke test (Foundry globals stubbed), a justfile
 - `tests/manifest.test.ts` — a **gate in the generated repo**, run by its own
   `test` CI job, asserting the manifest still matches the build and the release:

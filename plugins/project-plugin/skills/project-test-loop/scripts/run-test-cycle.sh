@@ -155,11 +155,28 @@ if [ -n "$test_cmd_override" ]; then
 else
   detect_test_command "$project_dir" \
     || emit_setup_error "no test command detected (checked package.json, pytest/pyproject, Cargo.toml, go.mod, Makefile) — pass --test-cmd or configure it in CLAUDE.md"
-  run_argv=("${test_argv[@]}" "${pattern_args[@]}")
+  # Each runner takes a name filter its own way.
+  if [ -n "$pattern" ]; then
+    case "${test_argv[0]}" in
+      go)
+        case "$pattern" in
+          ./*) test_argv=(go test) ;;
+          *) pattern_args=(-run "$pattern") ;;
+        esac ;;
+      pytest)
+        case "$pattern" in
+          */* | *.py | *::*) ;;
+          *) [ -e "$project_dir/$pattern" ] || pattern_args=(-k "$pattern") ;;
+        esac ;;
+      make) emit_setup_error "make test takes no pattern (it would be read as another target) — pass --test-cmd with the runner's own filter" ;;
+    esac
+  fi
+  # ${a[@]+…}: bash 3.2 (macOS) treats an empty array as unset under set -u.
+  run_argv=("${test_argv[@]}" ${pattern_args[@]+"${pattern_args[@]}"})
   cmd_display="${test_argv[*]}"
 fi
 # Report the pattern shell-quoted so the printed command is unambiguous.
-[ -n "$pattern" ] && cmd_display="$cmd_display $(printf '%q' "$pattern")"
+[ -n "$pattern" ] && cmd_display="$cmd_display$(printf ' %q' "${pattern_args[@]}")"
 
 # --- Run the suite ------------------------------------------------------------
 output_log="$(mktemp)"
@@ -167,6 +184,11 @@ trap 'rm -f "$output_log"' EXIT
 
 ( cd "$project_dir" && "${run_argv[@]}" ) >"$output_log" 2>&1
 test_exit=$?
+
+# 126/127: the command itself could not start, so there is no failure to fix.
+case "$test_exit" in
+  126 | 127) emit_setup_error "test command could not run (exit $test_exit): $(tail -n1 "$output_log" | tr -d '\r')" ;;
+esac
 
 # --- Compute a stable failure signature ---------------------------------------
 # Normalize volatile parts (durations, timestamps, memory addresses, tmp paths)

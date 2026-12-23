@@ -6,7 +6,7 @@
 |-----------|------------|-----------------|
 | `package.json` + `tsconfig.json` | TypeScript | typescript-plugin |
 | `package.json` (no tsconfig) | JavaScript | typescript-plugin (JS support) |
-| `bun.lockb` or bun in package.json | Bun runtime | typescript-plugin |
+| `bun.lock` (text, Bun 1.2+), `bun.lockb` or bun in package.json | Bun runtime | typescript-plugin |
 | `Cargo.toml` | Rust | rust-plugin |
 | `pyproject.toml`, `requirements.txt`, `setup.py` | Python | python-plugin |
 | `go.mod` | Go | (no plugin yet) |
@@ -19,7 +19,7 @@
 | `docs/` with markdown | Documentation | documentation-plugin |
 | `langchain` in dependencies | LangChain | langchain-plugin |
 | OpenAPI/Swagger specs | API development | api-plugin |
-| `biome.json`, `.eslintrc*` | Code quality | code-quality-plugin |
+| `biome.json`, `eslint.config.*`, `.eslintrc*` | Code quality | code-quality-plugin |
 | `vitest.config.*`, `jest.config.*` | Testing | testing-plugin |
 | Home Assistant configs | Home Assistant | home-assistant-plugin |
 

@@ -1,23 +1,30 @@
 # ComfyUI math & strings — Primitives and Sliders
 
-Constant, slider, seed and range source nodes, plus the seed strategy. Entry point: [`../SKILL.md`](../SKILL.md).
+Constant, slider, seed and range nodes. Entry point: [`../SKILL.md`](../SKILL.md).
 
-## Primitives & sliders
-
-| Source | What it gives you |
+| Source | What it gives |
 |---|---|
-| kjnodes `INTConstant` / `FloatConstant` / `StringConstant` / `BOOLConstant` / `StringConstantMultiline` | Plain widget-input constants |
-| Crystools `CInteger` / `CFloat` / `CText` / `CTextML` / `CBoolean` | Same, plus some have widget toggle for live update |
-| mxtoolkit `mxSlider` | Single tunable INT or FLOAT slider with live drag |
-| mxtoolkit `mxSlider2D` | 2D drag-pad emitting two independent values |
-| mxtoolkit `mxSeed` | INT pass-through with a seed-control widget (random / fixed / increment) |
-| `easy rangeInt` | Emit a range of INTs — `start`, `end`, plus `step` mode or `num_steps` mode |
-| `RepeatImageToCount` is image-specific (covered in `comfy-image-utils`); for value-list repetition use Python via JoinString | |
+| `PrimitiveInt`, `PrimitiveFloat`, `PrimitiveBoolean`, `PrimitiveString`, `PrimitiveStringMultiline` (core) | One constant each |
+| `CustomCombo` (core) | A dropdown with your own choices; outputs the STRING and its index |
+| `ResolutionSelector` (core) | Width and height from an aspect ratio, megapixels and a multiple |
+| `INTConstant`, `FloatConstant`, `StringConstant`, `StringConstantMultiline`, `BOOLConstant` (kjnodes) | The same as the core primitives |
+| `Primitive integer [Crystools]` and its `float`, `string`, `string multiline`, `boolean` variants | The same again |
+| `mxSlider`, `mxSlider2D` (mxtoolkit) | A draggable slider for one value, or a 2D pad for two |
+| `easy rangeInt`, `easy rangeFloat` | A list of INTs or FLOATs |
 
-### Seed strategy
+## Seeds
 
-ComfyUI core's `Seed` node and the `seed` widget on `KSampler` both
-support fixed/random/increment. `mxSeed` adds a slider-style UI and a
-pass-through value (useful when one seed feeds multiple samplers and
-you want it visible). `Seed Everywhere` (cg-use-everywhere) is
-deprecated in favor of `Anything Everywhere` connected to an INT.
+Use the core `SeedNode` ("Seed") when several samplers share a seed. Its
+"control after generate" setting offers fixed, increment, decrement and
+randomize, like the seed widget on `KSampler`. The control runs in the browser:
+a prompt sent to the API keeps the seed that it contains.
+
+`Seed Everywhere` (cg-use-everywhere) is deprecated. Wire `SeedNode` into
+`Anything Everywhere` instead.
+
+## `easy rangeInt`
+
+- `range_mode` = `step`: counts from `start` by `step`. `end_mode` decides
+  whether `stop` itself is included.
+- `range_mode` = `num_steps`: spreads `num_steps` values between `start` and
+  `stop` and **rounds each to an INT**, so the spacing can be uneven.

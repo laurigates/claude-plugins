@@ -5,9 +5,9 @@ a Node bridge-server repo.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| A context line prints `[output of command ...]` and asks to be run first | The harness does not auto-approve `find ... -exec` (`.claude/rules/agentic-permissions.md`), so the `!` command is deferred | Use `find ... -name`, `grep -s` or a script instead of `-exec` in `## Context` lines |
+| A context line prints `[output of command ...]` and asks to be run first | The harness does not auto-approve `find ... -exec`, so the `!` command is deferred | Use `find ... -name`, `grep -s` or a script instead of `-exec` in `## Context` lines |
 | `gitleaks` blocks a docs commit | Its `curl-auth-header` rule matches an API-key header placeholder in a docs `curl` example | Add a `.gitleaks.toml` with `[extend] useDefault = true` and an `[allowlist] regexes` entry for the placeholder string; do not allowlist the file path |
-| `biome` rewrites `README.md` and `CLAUDE.md` tables and `.claude/settings.json` | Biome 2.6 formats Markdown and JSON by default (`.claude/rules/biome-markdown.md`) | Scope `files.includes` to the JS globs (`*.js`, `scripts/**/*.js`, ...), exclude `node_modules` and `coverage`; keep `linter` and `assist` off when ESLint stays the linter |
+| `biome` rewrites `README.md` and `CLAUDE.md` tables and `.claude/settings.json` | Biome 2.6 formats Markdown and JSON by default | Scope `files.includes` to the JS globs (`*.js`, `scripts/**/*.js`, ...), exclude `node_modules` and `coverage`; keep `linter` and `assist` off when ESLint stays the linter |
 | Formatter or Jest touches 40 extra files | `.claude/worktrees/<agent>/` holds full checkouts | Add `.claude/worktrees` to `.gitignore` before running the formatter; set `!.claude/worktrees` in Biome and add `<rootDir>/.claude/` to Jest's ignore list |
 | Phantom failing suites after a CLI `--testPathIgnorePatterns` | A CLI value replaces the config's list, so the bridge tests ran under the root config | Repeat every ignore: `--testPathIgnorePatterns '/node_modules/' '<rootDir>/bridge-server/' '<rootDir>/.claude/'` |
 | `docs/architecture.md` and `docs/ARCHITECTURE.md` collide | macOS is case-insensitive | Check `ls docs` before creating a page; pick a distinct name (`overview.md`) |

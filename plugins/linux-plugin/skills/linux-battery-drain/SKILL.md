@@ -1,10 +1,10 @@
 ---
 name: linux-battery-drain
 description: "Measure and diagnose laptop battery drain on Linux while off, suspended or idle, with gauge-aware tests. Use when a laptop's battery empties while off or in suspend, or runs down fast at idle."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/off-test.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/s3-test.sh *), Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/drain-calc.py *), Bash(journalctl --list-boots *), Bash(journalctl -b *), Bash(upower -d), Bash(cat /sys/class/power_supply/*), Bash(cat /sys/power/mem_sleep), Bash(cat /proc/acpi/wakeup), Bash(ps *), Read, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/off-test.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/s3-test.sh *), Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/drain-calc.py *), Bash(upower -d), Bash(cat /sys/class/power_supply/*), Bash(cat /sys/power/mem_sleep), Bash(cat /proc/acpi/wakeup), Bash(cat /sys/bus/pci/devices/*), Bash(journalctl --list-boots), Bash(journalctl -b *), Bash(journalctl -k), Bash(journalctl --no-pager -q), Bash(busctl get-property *), Bash(grep *), Bash(sort), Bash(uniq -c), Bash(head *), Bash(ps *), Read, Grep, Glob, AskUserQuestion
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Linux Battery Drain
@@ -41,9 +41,9 @@ journalctl --no-pager -q | grep -E 'PM: suspend (entry|exit)|System is powering 
 - A boot that ends mid-log with no shutdown sequence ended with an empty
   battery or a forced power-off.
 - Long boots full of `PM: suspend entry/exit` pairs mean the machine was
-  **suspended**, not off. Lid close usually defaults to suspend; check
-  `gsettings get org.gnome.settings-daemon.plugins.power lid-close-battery-action`
-  and `logind.conf`.
+  **suspended**, not off. Lid close usually defaults to suspend; logind decides,
+  so ask it (GNOME has no lid-close key of its own any more):
+  `busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HandleLidSwitch`
 
 If it was really suspend, the fix may be a setting (hibernate, or
 suspend-then-hibernate) rather than a firmware problem.
@@ -54,7 +54,7 @@ High idle draw also empties a battery left on, and it confounds every other
 test:
 
 ```bash
-cat /sys/class/power_supply/BAT*/power_now          # µW, on battery
+cat /sys/class/power_supply/BAT*/power_now          # µW, on battery; if absent, current_now (µA) × voltage_now (µV) / 10^6
 ps -eo pcpu,etime,time,comm --sort=-pcpu | head
 cat /sys/bus/pci/devices/*/power_state 2>/dev/null | sort | uniq -c
 ```
@@ -73,7 +73,8 @@ Two causes observed in practice:
 ## Step 3: Measure, with the gauge's limits in mind
 
 The only instrument most laptops offer is the battery's fuel gauge
-(`energy_now`, µWh). Four things make it lie:
+(`energy_now`, µWh; batteries that report `charge_now` in µAh are converted
+with `voltage_min_design`). Four things make it lie:
 
 1. **It recalibrates near full.** At the end of a charge, gauges update their
    full-charge capacity (`energy_full`) and rescale `energy_now`. A test

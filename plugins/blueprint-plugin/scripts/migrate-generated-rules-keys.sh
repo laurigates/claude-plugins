@@ -40,6 +40,12 @@
 #                          may be a typo of a real one, which
 #                          check-manifest-schema.py reports.
 #
+#   override_missing_extension
+#                          a `custom_overrides.rules` name lacks `.md` and names
+#                          a registered or existing rule -> add `.md`. Sync and
+#                          generate-rules look the full key up in that list, so
+#                          a bare name no longer protects a hand-edited rule.
+#
 # An existing `content_hash` is never overwritten; rule files are never touched.
 #
 # ── OUTPUT ────────────────────────────────────────────────────────────────────
@@ -48,7 +54,9 @@
 #
 #   MANIFEST, RULES_DIR, MODE=dry-run|apply, ENTRIES,
 #   KEY_MISSING_EXTENSION, RECORD_MISSING_HASH, RETIRED_KEYS,
-#   RETIRED_REMOVED (keys deleted; always 0 under --dry-run), UNRESOLVED, CONFLICTS,
+#   RETIRED_REMOVED (keys deleted; always 0 under --dry-run),
+#   OVERRIDE_MISSING_EXTENSION, OVERRIDES_FIXED (always 0 under --dry-run),
+#   UNRESOLVED, CONFLICTS,
 #   MIGRATED (records rewritten; always 0 under --dry-run),
 #   STATUS=OK|WARN|ERROR, REASON (non-OK only), ISSUE_COUNT, ISSUES:
 #
@@ -171,6 +179,7 @@ sha256_of() { # <file>
 #   id_registry.last_adr    ADR numbers come from the files on disk
 RETIRED_KEYS=(
     structure.has_ai_docs
+    structure.has_templates
     generated_artifacts
     import_metadata
     derived_rules
@@ -228,6 +237,37 @@ rules_dir="$(jq -r '.structure.generated_rules_path // ".claude/rules/"' "$manif
 rules_dir="${rules_dir%/}"
 rules_abs="${project_dir%/}/${rules_dir}"
 
+# ── Override names without .md ───────────────────────────────────────────────
+n_override=0
+override_findings=()
+override_names=()
+while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if [ -f "${rules_abs}/${name}.md" ] || jq -e --arg k "$name" \
+        '.generated.rules | objects | has($k) or has($k + ".md")' "$manifest" >/dev/null 2>&1; then
+        n_override=$((n_override + 1))
+        override_names+=("$name")
+        override_findings+=("SEVERITY=WARN TYPE=override_missing_extension KEY=$name MSG=custom_overrides.rules names no .md, so the rule is not protected; rename to ${name}.md")
+    fi
+done < <(jq -r '.custom_overrides | objects | .rules | arrays | .[] | strings | select(endswith(".md") | not)' "$manifest")
+overrides_fixed=0
+if ! $dry_run && [ "$n_override" -gt 0 ]; then
+    tmp="${manifest}.tmp.$$"
+    at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    names_json="$(printf '%s\n' ${override_names[@]+"${override_names[@]}"} | jq -R . | jq -sc .)"
+    if jq --argjson names "$names_json" --arg at "$at" '
+        .custom_overrides.rules |= (map(. as $n | if ($names | index([$n])) then $n + ".md" else $n end)
+            | reduce .[] as $n ([]; if index([$n]) then . else . + [$n] end))
+        | .updated_at = $at
+        ' "$manifest" >"$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        mv "$tmp" "$manifest"
+        overrides_fixed=$n_override
+    else
+        rm -f "$tmp"
+        emit_fatal manifest_write_failed "jq update failed for $manifest"
+    fi
+fi
+
 rules_type="$(jq -r '.generated.rules | type' "$manifest")"
 if [ "$rules_type" != "object" ]; then
     # null (absent) is the common, clean case; any other shape is not ours to fix.
@@ -238,9 +278,11 @@ if [ "$rules_type" != "object" ]; then
     printf 'ENTRIES=0\n'
     printf 'RETIRED_KEYS=%d\n' "$($dry_run && echo "$n_retired" || echo 0)"
     printf 'RETIRED_REMOVED=%d\n' "$retired_removed"
+    printf 'OVERRIDE_MISSING_EXTENSION=%d\n' "$($dry_run && echo "$n_override" || echo 0)"
+    printf 'OVERRIDES_FIXED=%d\n' "$overrides_fixed"
     printf 'MIGRATED=0\n'
     early=()
-    $dry_run && early=(${retired_findings[@]+"${retired_findings[@]}"})
+    $dry_run && early=(${retired_findings[@]+"${retired_findings[@]}"} ${override_findings[@]+"${override_findings[@]}"})
     if [ "$rules_type" != "null" ]; then
         early+=("SEVERITY=WARN TYPE=generated_rules_not_object MSG=generated.rules is a $rules_type, expected an object map")
     fi
@@ -273,7 +315,7 @@ n_hash=0
 n_unresolved=0
 n_conflict=0
 plan='{}'          # { "<old key>": {"to": "<new key>", "hash": "<hex or empty>"} }
-findings=(${retired_findings[@]+"${retired_findings[@]}"})  # dry-run issues (every finding)
+findings=(${retired_findings[@]+"${retired_findings[@]}"} ${override_findings[@]+"${override_findings[@]}"})  # dry-run issues (every finding)
 residual=()        # apply-mode issues (what is left behind)
 
 while IFS=$'\t' read -r key has_hash; do
@@ -349,7 +391,7 @@ $dry_run && migrated=0
 # empty case never touches an empty array at all.
 if $dry_run; then
     issues=(${findings[@]+"${findings[@]}"})
-    issue_count=$((n_retired + n_ext + n_hash + n_unresolved + n_conflict))
+    issue_count=$((n_retired + n_override + n_ext + n_hash + n_unresolved + n_conflict))
 else
     issues=(${residual[@]+"${residual[@]}"})
     issue_count=$((n_unresolved + n_conflict))
@@ -374,6 +416,8 @@ else
     printf 'RETIRED_KEYS=0\n'
 fi
 printf 'RETIRED_REMOVED=%d\n' "$retired_removed"
+printf 'OVERRIDE_MISSING_EXTENSION=%d\n' "$($dry_run && echo "$n_override" || echo 0)"
+printf 'OVERRIDES_FIXED=%d\n' "$overrides_fixed"
 printf 'UNRESOLVED=%d\n' "$n_unresolved"
 printf 'CONFLICTS=%d\n' "$n_conflict"
 printf 'MIGRATED=%d\n' "$migrated"

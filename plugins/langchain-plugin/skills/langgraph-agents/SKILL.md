@@ -2,9 +2,9 @@
 name: langgraph-agents
 description: LangGraph stateful AI agents with graph-based workflows. Use when creating state-machine agents with checkpoints, human-in-the-loop, streaming execution, or subgraph composition.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-08
-modified: 2026-12-22
+modified: 2026-12-23
 reviewed: 2026-12-22
 ---
 

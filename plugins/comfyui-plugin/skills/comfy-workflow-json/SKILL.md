@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-workflow-json
 description: >-
   Programmatically edit ComfyUI workflow JSON: edge-list link rebuilds, link-encoding schemas, preserving the extra block (App Mode config). Use when a workflow JSON is too large to hand-edit or a transform drops state.
@@ -29,22 +29,35 @@ In-place link surgery (patching the flat `links` array *and* every node's
 silent-failure mode is a link id present in one place but not the other.
 The robust alternative:
 
-1. **Extract** edges to plain dicts: `[{src, src_slot, dst, dst_slot,
+1. **Extract** edges to plain dicts: `[{id, src, src_slot, dst, dst_slot,
    type}]` from `wf['links']`.
 2. **Mutate** that edge list (redirect an edge's `dst` to a new node, drop
    edges touching a deleted node, append new edges) and add/remove nodes
    from `wf['nodes']`.
 3. **Rebuild** authoritatively: clear every node's `inputs[].link` → `None`
-   and `outputs[].links` → `[]`, then re-number all edges 1..N into
-   `wf['links']` and re-populate both endpoints' link refs from the edge
-   list. Set `last_link_id` / `last_node_id`.
+   and `outputs[].links` → `[]`, write the edges back to `wf['links']`, and
+   re-populate both endpoints' link refs from the edge list. **Keep each
+   surviving edge's link id** and give new edges `last_link_id + 1` onwards:
+   `extra.reroutes[].linkIds`, `extra.linkExtensions[].id` and
+   `extra.linkPresentation` refer to links by id, so re-numbering detaches
+   reroutes from their links. Set `last_link_id` / `last_node_id`.
 
 `dst_slot` indexes the node's `inputs` array (widget entries included);
 `src_slot` indexes `outputs`. New nodes get `id = max(existing)+1`. To
 insert node X between src and `Target.model`: find the edge with
 `dst==Target, dst_slot==0`, repoint its `dst` to X, then append
 `X→Target.model`. This keeps the socket-array / links-table invariant
-correct by construction.
+correct by construction. When an edge is dropped, drop its id from those
+`extra` entries too.
+
+## Widget values are stored twice: edit both
+
+Current frontends (seen in 1.62.3) write `widgets_values` (positional) **and**
+`widgets_values_named` (`{widget name: value}`), and with the default setting
+"Restore widget values by name" they load the **named** copy. A script that
+changes only `widgets_values[i]` appears to succeed and changes nothing in the
+editor. Set the value in both, or delete `widgets_values_named` from the node
+so that the positional array is used.
 
 ## Don't template off a live working JSON
 
@@ -73,9 +86,21 @@ extract the schema from the frontend's own sourcemap rather than guessing
 (see `comfyui-node-authoring`'s sourcemap-verification recipe):
 
 ```sh
-FE=<comfyui-root>/.venv/lib/python3.10/site-packages/comfyui_frontend_package/static/assets
-python3 -c "import json,glob; m=json.load(open(glob.glob('$FE/api-*.js.map')[0])); i=m['sources'].index('../../src/platform/workflow/validation/schemas/workflowSchema.ts'); print(m['sourcesContent'][i])" > workflowSchema.ts
+ASSETS=$(echo <comfyui-root>/.venv/lib/python3.*/site-packages/comfyui_frontend_package/static/assets)
+python3 - "$ASSETS" > workflowSchema.ts <<'PY'
+import glob, json, sys
+for path in glob.glob(sys.argv[1] + "/*.js.map"):
+    m = json.load(open(path))
+    for name, src in zip(m["sources"], m.get("sourcesContent") or []):
+        if src and name.endswith("/workflowSchema.ts"):
+            print(src)
+            sys.exit()
+sys.exit("workflowSchema.ts not found in any sourcemap")
+PY
 ```
+
+The search is over every chunk because both the chunk name and the source path
+change between frontend releases.
 
 Re-extract after a frontend bump (the bundle hash changes) and keep the
 extracted file checked in with a provenance note, so uncertain transforms
@@ -117,13 +142,14 @@ also replaces `last_node_id`/`last_link_id` with a `state` object
 
 Newer workflows wrap part of the graph in **subgraphs**
 (`wf['definitions']['subgraphs'][i]`). Each subgraph has its own `nodes`,
-`inputs`, `outputs`, **and an internal `links` table whose format differs
-from the top-level**:
+`inputs`, `outputs`, and an internal `links` table in the **dict** encoding
+(see "Link encoding by version").
 
-| Where | Link format |
-|---|---|
-| Top-level `wf['links']` | flat array `[id, src, src_slot, dst, dst_slot, type]` |
-| Subgraph `sg['links']` | array of dicts `{id, origin_id, origin_slot, target_id, target_slot, type}` |
+The subgraph's own input and output slots appear in that table as pseudo-nodes:
+a link from an outer input has `origin_id: -10` and `origin_slot` = the index in
+`sg['inputs']`; a link to an outer output has `target_id: -20`. Those links are
+also listed in `sg['inputs'][i].linkIds` / `sg['outputs'][i].linkIds`, which an
+edit must keep in step.
 
 When splicing a node into a subgraph, **both** the new node's input/output
 `links` arrays **and** the subgraph's internal `links` table must
@@ -132,8 +158,8 @@ missing from the links table is the silent-failure mode — the workflow
 loads but the splice is invisible.
 
 A subgraph **published as a Blueprint** (node-library reuse) is a separate
-concern from this on-disk shape: the blueprint itself lives server-side via
-the userdata API, while each *placed instance* is a plain embedded
+concern from this on-disk shape: the blueprint itself is a file on the server
+(`user/default/subgraphs/<name>.json`), while each *placed instance* is a plain embedded
 `definitions.subgraphs[]` copy like any other. Editing the JSON never
 touches the blueprint, and there is no live link back to it (instances are
 snapshots). See `comfy-subgraphs-app-mode`.
@@ -148,6 +174,7 @@ holds editor and feature state, not just cosmetics:
 | `extra.ds` | canvas pan/zoom |
 | `extra.frontendVersion` | authoring frontend version |
 | `extra.favoritedWidgets` | pinned widgets |
+| `extra.reroutes` / `extra.linkExtensions` | reroute points and the links that run through them (0.4 files) |
 | `extra.linearMode` / `extra.linearData` | **App Mode** input/output bindings + layout |
 
 `json.load` → mutate nodes → `json.dump` preserves `extra` for free. The

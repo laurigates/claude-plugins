@@ -20,42 +20,7 @@ Multi-stage builds separate build-time dependencies from runtime, dramatically r
 
 ### Generic Multi-Stage Template
 
-```dockerfile
-# Build stage - includes all build tools and dependencies
-FROM <build-image>:<version> AS builder
-WORKDIR /app
-
-# Copy dependency manifests first (better layer caching)
-COPY <dependency-files> ./
-
-# Install dependencies
-RUN <install-dependencies-command>
-
-# Copy source code
-COPY . .
-
-# Build application
-RUN <build-command>
-
-# Runtime stage - minimal base image
-FROM <runtime-image>:<version>
-WORKDIR /app
-
-# Create non-root user
-RUN <create-user-command>
-
-# Copy only compiled/built artifacts from builder
-COPY --from=builder --chown=<user>:<group> /app/<artifacts> ./
-
-# Set user
-USER <user>
-
-# Health check
-HEALTHCHECK --interval=30s CMD <health-check-command>
-
-# Start application
-CMD [<start-command>]
-```
+The annotated builder/runtime template is [references/multi-stage-template.md](references/multi-stage-template.md).
 
 ### Language-Specific Examples
 
@@ -68,17 +33,17 @@ For detailed multi-stage build patterns optimized for specific languages:
 
 ```dockerfile
 # Bad: Invalidates cache on any file change
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY . .
 RUN npm install
 
 # Good: Cache dependencies separately
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 # Copy only dependency files first
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 # Copy application code last
 COPY . .
 CMD ["node", "index.js"]
@@ -87,7 +52,7 @@ CMD ["node", "index.js"]
 ### Build-Time Variables
 
 ```dockerfile
-FROM alpine:latest AS builder
+FROM alpine:3.24 AS builder
 
 # Build arguments
 ARG VERSION=latest
@@ -117,249 +82,8 @@ RUN if [ "$BUILD_ENV" = "development" ]; then \
 
 ## OCI Container Labels
 
-OCI (Open Container Initiative) annotations provide standardized metadata for container images. These labels are essential for **GitHub Container Registry (GHCR)** integration and image discovery.
-
-### Complete OCI Label Reference
-
-| Label | Description | Required | Example |
-|-------|-------------|----------|---------|
-| `org.opencontainers.image.source` | Repository URL | **Required for GHCR** | `https://github.com/owner/repo` |
-| `org.opencontainers.image.description` | Short description (max 512 chars) | **Required for GHCR** | `Production API server` |
-| `org.opencontainers.image.licenses` | SPDX license identifier (max 256 chars) | **Required for GHCR** | `MIT`, `Apache-2.0` |
-| `org.opencontainers.image.version` | Semantic version | Recommended | `1.2.3` |
-| `org.opencontainers.image.revision` | VCS commit hash | Recommended | `abc123def456` |
-| `org.opencontainers.image.created` | Build timestamp (RFC 3339) | Recommended | `2025-01-19T12:00:00Z` |
-| `org.opencontainers.image.title` | Human-readable name | Optional | `My Application` |
-| `org.opencontainers.image.vendor` | Organization/company name | Optional | `Forum Virium Helsinki` |
-| `org.opencontainers.image.authors` | Contact details | Optional | `team@example.com` |
-| `org.opencontainers.image.url` | Project homepage | Optional | `https://myapp.example.com` |
-| `org.opencontainers.image.documentation` | Documentation URL | Optional | `https://docs.example.com` |
-| `org.opencontainers.image.ref.name` | Reference name (tag/digest) | Optional | `v1.2.3` |
-| `org.opencontainers.image.base.name` | Base image reference | Optional | `docker.io/library/alpine:3.19` |
-
-### GHCR-Specific Labels
-
-GitHub Container Registry uses these labels for special features:
-
-| Label | GHCR Feature |
-|-------|--------------|
-| `org.opencontainers.image.source` | **Links package to repository** (enables repo permissions inheritance) |
-| `org.opencontainers.image.description` | Displayed on package page |
-| `org.opencontainers.image.licenses` | Displayed on package page |
-
-**Important**: Without `org.opencontainers.image.source`, your container image won't be linked to your repository, and you'll need to manually manage package permissions.
-
-### Dockerfile Label Patterns
-
-#### Static Labels (for stable metadata)
-
-```dockerfile
-# Place early in Dockerfile for caching (rarely changes)
-LABEL org.opencontainers.image.source="https://github.com/owner/repo" \
-      org.opencontainers.image.description="Production API server for MyApp" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Forum Virium Helsinki" \
-      org.opencontainers.image.title="MyApp API" \
-      org.opencontainers.image.documentation="https://docs.myapp.example.com"
-```
-
-#### Dynamic Labels (for build-time metadata)
-
-```dockerfile
-# Build arguments for dynamic values
-ARG VERSION=dev
-ARG BUILD_DATE
-ARG VCS_REF
-
-# Dynamic labels (place late in Dockerfile)
-LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.revision="${VCS_REF}"
-```
-
-#### Complete Example
-
-```dockerfile
-# syntax=docker/dockerfile:1
-FROM node:22-alpine AS builder
-
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-FROM node:22-alpine
-
-# Static labels (GHCR integration)
-LABEL org.opencontainers.image.source="https://github.com/owner/myapp" \
-      org.opencontainers.image.description="Production Node.js API server" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Forum Virium Helsinki" \
-      org.opencontainers.image.title="MyApp API"
-
-# Dynamic labels (build-time metadata)
-ARG VERSION=dev
-ARG BUILD_DATE
-ARG VCS_REF
-
-LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.revision="${VCS_REF}"
-
-# Create non-root user
-RUN addgroup -g 1001 appgroup && adduser -D -u 1001 -G appgroup appuser
-
-WORKDIR /app
-COPY --from=builder --chown=appuser:appuser /app/dist ./dist
-COPY --from=builder --chown=appuser:appuser /app/node_modules ./node_modules
-
-USER appuser
-EXPOSE 8080
-HEALTHCHECK --interval=30s CMD wget -q --spider http://localhost:8080/health || exit 1
-CMD ["node", "dist/server.js"]
-```
-
-### Build Commands with Labels
-
-```bash
-# Build with all labels
-docker build \
-  --build-arg VERSION=$(git describe --tags --always) \
-  --build-arg BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-  --build-arg VCS_REF=$(git rev-parse HEAD) \
-  --label "org.opencontainers.image.source=https://github.com/owner/repo" \
-  --label "org.opencontainers.image.description=My container image" \
-  --label "org.opencontainers.image.licenses=MIT" \
-  -t ghcr.io/owner/myapp:1.2.3 .
-
-# Override labels at build time (useful for CI)
-docker build \
-  --label "org.opencontainers.image.version=${GITHUB_REF_NAME}" \
-  --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-  -t ghcr.io/${{ github.repository }}:${{ github.sha }} .
-```
-
-### GitHub Actions Integration
-
-#### Using docker/metadata-action (Recommended)
-
-The `docker/metadata-action` automatically generates OCI-compliant labels:
-
-```yaml
-name: Build and Push
-
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v4.4.0
-
-      - uses: docker/setup-buildx-action@v3.12.0
-
-      - uses: docker/login-action@v3.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5.10.0
-        with:
-          images: ghcr.io/${{ github.repository }}
-          # Add custom labels to auto-generated ones
-          labels: |
-            org.opencontainers.image.title=My Application
-            org.opencontainers.image.description=Production API server for MyApp
-            org.opencontainers.image.vendor=Forum Virium Helsinki
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha
-
-      - uses: docker/build-push-action@v6.19.2
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-```
-
-**Labels auto-generated by metadata-action:**
-- `org.opencontainers.image.source` - From `$GITHUB_SERVER_URL/$GITHUB_REPOSITORY`
-- `org.opencontainers.image.revision` - From `$GITHUB_SHA`
-- `org.opencontainers.image.created` - Build timestamp
-- `org.opencontainers.image.version` - From tag/ref
-- `org.opencontainers.image.licenses` - From repository license (if detectable)
-
-#### Manual Labels in GitHub Actions
-
-```yaml
-- uses: docker/build-push-action@v6.19.2
-  with:
-    context: .
-    push: true
-    tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
-    labels: |
-      org.opencontainers.image.source=https://github.com/${{ github.repository }}
-      org.opencontainers.image.description=My container image
-      org.opencontainers.image.licenses=MIT
-      org.opencontainers.image.version=${{ github.ref_name }}
-      org.opencontainers.image.revision=${{ github.sha }}
-      org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
-```
-
-### Inspecting Labels
-
-```bash
-# View labels of local image
-docker inspect --format='{{json .Config.Labels}}' myapp:latest | jq
-
-# View labels of remote image (skopeo)
-skopeo inspect docker://ghcr.io/owner/myapp:latest | jq '.Labels'
-
-# View labels with crane
-crane config ghcr.io/owner/myapp:latest | jq '.config.Labels'
-```
-
-### Multi-Architecture Label Considerations
-
-For multi-arch images, labels in the Dockerfile apply to each architecture. The manifest-level annotations require the `--provenance` flag or explicit annotation:
-
-```yaml
-- uses: docker/build-push-action@v6.19.2
-  with:
-    context: .
-    platforms: linux/amd64,linux/arm64
-    push: true
-    tags: ${{ steps.meta.outputs.tags }}
-    labels: ${{ steps.meta.outputs.labels }}
-    # Enable provenance for manifest annotations
-    provenance: true
-```
-
----
-
-## Language-Specific Optimization
-
-For detailed language-specific optimization patterns and step-by-step guides, see the dedicated skills:
-
-- **`go-containers`**: Go static binaries, scratch/distroless, ldflags optimization (846MB → 2.5MB, 99.7% reduction)
-- **`nodejs-containers`**: Node.js Alpine patterns, npm/yarn/pnpm, BuildKit cache (900MB → 100MB, 89% reduction)
-- **`python-containers`**: Python slim (NOT Alpine), uv/poetry, virtual environments (1GB → 100MB, 90% reduction)
+Label tables, Dockerfile and build-time forms, `docker/metadata-action`, inspection and
+multi-arch annotations: [references/oci-labels.md](references/oci-labels.md).
 
 ---
 
@@ -369,7 +93,7 @@ For detailed language-specific optimization patterns and step-by-step guides, se
 
 ```dockerfile
 # Single codebase tracked in version control
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Include git metadata for tracking
 ARG VCS_REF
@@ -383,13 +107,13 @@ COPY . .
 
 ```dockerfile
 # Explicitly declare dependencies
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 # Use lock files for reproducible builds
 COPY requirements.txt requirements-lock.txt ./
 RUN pip install --no-cache-dir -r requirements-lock.txt
 
-# Never rely on system packages
+# Install the system libraries the app needs explicitly; never assume the base has them
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
@@ -399,7 +123,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ```dockerfile
 # Store config in environment variables
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Never hardcode config
 # Bad: ENV DATABASE_URL=postgres://localhost/db
@@ -426,7 +150,7 @@ services:
 
 ```dockerfile
 # Treat backing services as attached resources
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Connect via environment variables
@@ -460,20 +184,20 @@ services:
 ```dockerfile
 # Strict separation of stages
 # Build stage
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY . .
 RUN npm ci && npm run build
 
 # Release stage (immutable)
-FROM node:20-alpine AS release
+FROM node:24-alpine AS release
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Run stage
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY --from=release /app ./
 USER node
@@ -484,7 +208,7 @@ CMD ["node", "dist/server.js"]
 
 ```dockerfile
 # Execute as stateless processes
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 # Don't store state in the container
 # Use external services for sessions, cache, etc.
@@ -500,7 +224,7 @@ CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app:app"]
 
 ```dockerfile
 # Export services via port binding
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Expose port for binding
@@ -515,7 +239,7 @@ CMD ["node", "server.js"]
 
 ```dockerfile
 # Scale out via the process model
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Single process per container
@@ -536,15 +260,13 @@ services:
 
 ```dockerfile
 # Fast startup and graceful shutdown
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
+COPY . .
 
-# Minimal image for fast startup
-COPY --from=builder /app/dist ./dist
-
-# Handle SIGTERM gracefully
+# SIGTERM is the default stop signal. `docker stop` sends SIGKILL 10 seconds later,
+# Kubernetes after terminationGracePeriodSeconds (30 by default)
 STOPSIGNAL SIGTERM
-# Give 10 seconds to shut down gracefully
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
   CMD node healthcheck.js
 
@@ -566,7 +288,7 @@ process.on('SIGTERM', () => {
 
 ```dockerfile
 # Use same image for dev and prod
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -574,7 +296,6 @@ RUN npm ci
 # Development
 FROM base AS development
 ENV NODE_ENV=development
-RUN npm install
 COPY . .
 CMD ["npm", "run", "dev"]
 
@@ -608,7 +329,7 @@ services:
 
 ```dockerfile
 # Treat logs as event streams
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Write to stdout/stderr, not files
@@ -630,7 +351,7 @@ logger.info({ userId: 123 }, 'User logged in');
 
 ```dockerfile
 # Run admin tasks as one-off processes
-FROM python:3.11-slim
+FROM python:3.14-slim
 WORKDIR /app
 
 # Same image for app and admin tasks
@@ -650,29 +371,29 @@ CMD ["gunicorn", "app:app"]
 
 ### Minimal Base Images
 
-```dockerfile
-# Use minimal base images
-FROM alpine:latest          # ~5MB
-FROM debian:bookworm-slim  # ~70MB
-FROM distroless/static     # ~2MB (no shell)
+| Base | Unpacked size | Shell |
+|------|---------------|-------|
+| `gcr.io/distroless/static-debian13` | about 7 MB | no |
+| `alpine:3` | about 13 MB | yes |
+| `debian:13-slim` | about 120 MB | yes |
 
-# Distroless for Go
-FROM gcr.io/distroless/static-debian12
+Distroless images run as **root** unless the tag says otherwise: `:latest` has user 0,
+`:nonroot` has user 65532.
+
+```dockerfile
+# Distroless for a static Go binary
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=builder /app/main /
 CMD ["/main"]
-
-# Distroless for Python
-FROM gcr.io/distroless/python3-debian12
-COPY --from=builder /app /app
-WORKDIR /app
-CMD ["main.py"]
 ```
+
+Node.js and Python on distroless: see the `nodejs-containers` and `python-containers` skills.
 
 ### Non-Root User
 
 ```dockerfile
 # Always run as non-root user
-FROM alpine:latest
+FROM alpine:3.24
 
 # Create non-root user
 RUN addgroup -g 1000 appuser && \
@@ -698,7 +419,7 @@ CMD ["./app"]
 # Good: Use build secrets (BuildKit)
 # docker build --secret id=npmrc,src=$HOME/.npmrc .
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Mount secret during build
@@ -732,23 +453,19 @@ trivy image --exit-code 1 --severity HIGH,CRITICAL myapp:$VERSION
 
 ```dockerfile
 # Keep base images updated
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Update packages
-RUN apk update && apk upgrade
+RUN apk upgrade --no-cache
 
-# Remove unnecessary packages
-RUN apk add --no-cache ca-certificates && \
-    rm -rf /var/cache/apk/*
-
-# Use specific versions
-FROM node:20.10.0-alpine3.19
+# Or pin a full version and let a bot bump it
+FROM node:24.24.0-alpine3.24
 ```
 
 ### Read-Only Filesystem
 
 ```dockerfile
-FROM alpine:latest
+FROM alpine:3.24
 RUN adduser -D appuser
 USER appuser
 WORKDIR /app
@@ -781,6 +498,9 @@ on: [push]
 jobs:
   scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write  # upload-sarif
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -788,7 +508,7 @@ jobs:
         run: docker build -t myapp:${{ github.sha }} .
 
       - name: Run Trivy scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: myapp:${{ github.sha }}
           format: 'sarif'
@@ -805,10 +525,14 @@ jobs:
 
 ## Skaffold Workflows
 
+In the v4 schemas the manifest list is the top-level `manifests.rawYaml`. The older
+`deploy.kubectl.manifests` is rejected with `field manifests not found`. Check a file with
+`skaffold diagnose --yaml-only`; `skaffold fix` converts a file that still has a v2 `apiVersion`.
+
 ### Basic skaffold.yaml
 
 ```yaml
-apiVersion: skaffold/v4beta6
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: myapp
@@ -821,10 +545,9 @@ build:
         buildArgs:
           VERSION: "{{.VERSION}}"
 
-deploy:
-  kubectl:
-    manifests:
-      - k8s/*.yaml
+manifests:
+  rawYaml:
+    - k8s/*.yaml
 
 portForward:
   - resourceType: service
@@ -837,7 +560,7 @@ portForward:
 
 ```yaml
 # skaffold.yaml
-apiVersion: skaffold/v4beta6
+apiVersion: skaffold/v4beta14
 kind: Config
 
 build:
@@ -846,14 +569,13 @@ build:
       sync:
         manual:
           - src: "src/**/*.js"
-            dest: /app/src
+            dest: /app   # the whole relative path is kept: /app/src/...
       docker:
         dockerfile: Dockerfile.dev
 
-deploy:
-  kubectl:
-    manifests:
-      - k8s/dev/*.yaml
+manifests:
+  rawYaml:
+    - k8s/dev/*.yaml
 
 profiles:
   - name: dev
@@ -882,7 +604,7 @@ skaffold delete
 ### Multi-Service Setup
 
 ```yaml
-apiVersion: skaffold/v4beta6
+apiVersion: skaffold/v4beta14
 kind: Config
 
 build:
@@ -902,28 +624,26 @@ build:
       docker:
         dockerfile: Dockerfile
 
-deploy:
-  kubectl:
-    manifests:
-      - k8s/frontend/*.yaml
-      - k8s/backend/*.yaml
-      - k8s/worker/*.yaml
+manifests:
+  rawYaml:
+    - k8s/frontend/*.yaml
+    - k8s/backend/*.yaml
+    - k8s/worker/*.yaml
 ```
 
 ### Profiles for Different Environments
 
 ```yaml
-apiVersion: skaffold/v4beta6
+apiVersion: skaffold/v4beta14
 kind: Config
 
 build:
   artifacts:
     - image: myapp
 
-deploy:
-  kubectl:
-    manifests:
-      - k8s/base/*.yaml
+manifests:
+  rawYaml:
+    - k8s/base/*.yaml
 
 profiles:
   - name: dev
@@ -932,29 +652,26 @@ profiles:
         - image: myapp
           docker:
             target: development
-    deploy:
-      kubectl:
-        manifests:
-          - k8s/base/*.yaml
-          - k8s/dev/*.yaml
+    manifests:
+      rawYaml:
+        - k8s/base/*.yaml
+        - k8s/dev/*.yaml
 
   - name: staging
     build:
       googleCloudBuild: {}
-    deploy:
-      kubectl:
-        manifests:
-          - k8s/base/*.yaml
-          - k8s/staging/*.yaml
+    manifests:
+      rawYaml:
+        - k8s/base/*.yaml
+        - k8s/staging/*.yaml
 
   - name: prod
     build:
       googleCloudBuild: {}
-    deploy:
-      kubectl:
-        manifests:
-          - k8s/base/*.yaml
-          - k8s/prod/*.yaml
+    manifests:
+      rawYaml:
+        - k8s/base/*.yaml
+        - k8s/prod/*.yaml
 ```
 
 ```bash
@@ -971,8 +688,6 @@ skaffold run -p prod
 ### Multi-Service Application
 
 ```yaml
-version: '3.9'
-
 services:
   frontend:
     build:
@@ -1042,8 +757,6 @@ networks:
 
 ```yaml
 # docker-compose.yml (base)
-version: '3.9'
-
 services:
   app:
     build:
@@ -1053,8 +766,6 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
 
 # docker-compose.dev.yml (development overrides)
-version: '3.9'
-
 services:
   app:
     build:
@@ -1068,8 +779,6 @@ services:
     command: npm run dev
 
 # docker-compose.prod.yml (production overrides)
-version: '3.9'
-
 services:
   app:
     build:
@@ -1137,7 +846,7 @@ services:
 
 ```dockerfile
 # Optimize layer order for caching
-FROM node:20-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
@@ -1147,8 +856,9 @@ RUN apk add --no-cache python3 make g++
 # 2. Copy dependency manifests (changes occasionally)
 COPY package*.json ./
 
-# 3. Install dependencies (cached unless manifests change)
-RUN npm ci --only=production
+# 3. Install dependencies, including the devDependencies the build needs
+#    (cached unless manifests change)
+RUN npm ci
 
 # 4. Copy source code (changes frequently)
 COPY . .
@@ -1237,105 +947,13 @@ coverage/
 htmlcov/
 ```
 
-#### Node.js Specific
+#### Language-Specific Additions
 
-```
-# Dependencies
-node_modules/
-npm-debug.log
-yarn-error.log
-package-lock.json  # Only if using yarn
-yarn.lock          # Only if using npm
+The `nodejs-containers`, `python-containers` and `go-containers` skills each carry a complete
+`.dockerignore` in their REFERENCE.md.
 
-# Testing
-coverage/
-.nyc_output/
-*.test.js
-*.spec.js
-__tests__/
-test/
-tests/
-
-# Build
-dist/
-build/
-.cache/
-.parcel-cache/
-.next/
-.nuxt/
-.output/
-```
-
-#### Python Specific
-
-```
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual environments
-venv/
-env/
-ENV/
-.venv/
-
-# Testing
-.pytest_cache/
-.tox/
-.coverage
-htmlcov/
-*.cover
-
-# Type checking
-.mypy_cache/
-.pytype/
-.pyre/
-```
-
-#### Go Specific
-
-```
-# Binaries
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-
-# Go workspace
-go.work
-go.work.sum
-
-# Vendor (if using modules)
-vendor/
-
-# Testing
-*_test.go
-testdata/
-coverage.out
-```
+A `#` starts a comment only at the beginning of a line. `yarn.lock  # only if using npm` is
+read as one pattern and ignores nothing.
 
 #### Impact on Build Performance
 
@@ -1354,7 +972,7 @@ coverage.out
 ```dockerfile
 # syntax=docker/dockerfile:1
 
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Enable BuildKit cache mounts
 RUN --mount=type=cache,target=/root/.npm \
@@ -1366,33 +984,28 @@ WORKDIR /app
 RUN --mount=type=bind,source=package.json,target=package.json \
     --mount=type=bind,source=package-lock.json,target=package-lock.json \
     --mount=type=cache,target=/root/.npm \
-    npm ci --only=production
+    npm ci --omit=dev
 
 COPY . .
 CMD ["node", "server.js"]
 ```
 
-```bash
-# Build with BuildKit
-DOCKER_BUILDKIT=1 docker build -t myapp .
-
-# Or set as default
-export DOCKER_BUILDKIT=1
-```
+BuildKit has been the default builder since Docker Engine 23; `DOCKER_BUILDKIT=1` is only
+needed on older engines.
 
 ### Image Size Reduction
 
 ```dockerfile
 # Use multi-stage to remove build dependencies
-FROM node:20 AS builder
+FROM node:24 AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 # Minimal runtime image
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
@@ -1419,7 +1032,7 @@ dive myapp:latest
 ### Health Checks
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY . .
 
@@ -1452,7 +1065,7 @@ req.end();
 ### Signal Handling
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Use tini as init system
@@ -1466,7 +1079,7 @@ CMD ["node", "server.js"]
 ### Logging Configuration
 
 ```dockerfile
-FROM python:3.11-slim
+FROM python:3.14-slim
 WORKDIR /app
 
 # Log to stdout/stderr
@@ -1484,13 +1097,12 @@ CMD ["python", "app.py"]
 
 ```dockerfile
 # Multi-target for dev tools
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
 FROM base AS development
-RUN npm install
 # Development tools
 RUN npm install -g nodemon
 COPY . .
@@ -1507,7 +1119,7 @@ CMD ["node", "server.js"]
 ## Additional Resources
 
 - **Docker Documentation**: https://docs.docker.com/
-- **Dockerfile Best Practices**: https://docs.docker.com/develop/develop-images/dockerfile_best-practices/
+- **Dockerfile Best Practices**: https://docs.docker.com/build/building/best-practices/
 - **12-Factor App**: https://12factor.net/
 - **Skaffold Documentation**: https://skaffold.dev/docs/
 - **Docker Compose Documentation**: https://docs.docker.com/compose/

@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-12-13
-reviewed: 2026-04-25
-allowed-tools: Read, Write, Edit, Bash(pip install *), Bash(npm install *), Bash(pre-commit *), Bash(pytest *), Bash(npm test *), Bash(git *), TodoWrite, SlashCommand
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Read, Write, Edit, Bash(pip install *), Bash(npm install *), Bash(pre-commit *), Bash(pytest *), Bash(npm test *), Bash(git *), TodoWrite, Skill
 description: "Configure testing infrastructure with CI/CD. Use when setting up tests, scaffolding test dirs, adding pre-commit hooks, GitHub Actions workflows, Codecov, or coverage badges."
 args: "[--coverage] [--ci <github|gitlab|circleci>]"
 argument-hint: "[--coverage] [--ci <github|gitlab|circleci>]"
@@ -23,7 +23,7 @@ name: test-setup
 - Package files: !`find . -maxdepth 1 \( -name "package.json" -o -name "pyproject.toml" -o -name "setup.py" -o -name "go.mod" -o -name "Cargo.toml" \) -type f`
 - Test config: !`find . -maxdepth 1 \( -name "pytest.ini" -o -name "jest.config.*" -o -name "vitest.config.*" -o -name ".mocharc.*" \) -type f`
 - Pre-commit config: !`find . -maxdepth 1 -name ".pre-commit-config.yaml" -type f`
-- GitHub Actions: !`find . -path '*/.github/workflows/*' -maxdepth 3 -type f -name "*.yml" -o -name "*.yaml"`
+- GitHub Actions: !`find . -maxdepth 3 -path '*/.github/workflows/*' -type f \( -name "*.yml" -o -name "*.yaml" \)`
 
 ## Your task
 
@@ -39,8 +39,8 @@ name: test-setup
   (one boundary each), a few E2E tests for critical journeys only. Edge cases
   and error handling go in the lowest tier that can see them
   (`testing-plugin:test-tier-selection`)
-- Use SlashCommand: `/test:run` to verify test execution
-- Use SlashCommand: `/code:lint` to ensure test code quality
+- Use the Skill tool: `/test:run` to verify test execution
+- Use the Skill tool: `/code:lint` to ensure test code quality
 
 ### 3. GitHub Actions
 - Create `.github/workflows/test.yml` as a staged pipeline: `unit` on every

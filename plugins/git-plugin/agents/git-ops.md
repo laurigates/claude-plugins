@@ -1,7 +1,7 @@
 ---
 name: git-ops
 model: opus
-color: "#F05032"
+color: orange
 description: |
   Specialized agent for complex git write operations. Handles merge conflicts, rebases, cherry-picks,
   bisect, and multi-step git workflows. Use when git operations are verbose or multi-step (conflict
@@ -12,7 +12,7 @@ skills:
   - git-commit
 maxTurns: 20
 created: 2026-01-24
-modified: 2026-10-26
+modified: 2026-12-23
 reviewed: 2026-08-07
 ---
 

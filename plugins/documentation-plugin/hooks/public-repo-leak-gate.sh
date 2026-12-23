@@ -284,7 +284,21 @@ done
 scan_args=(--no-links)
 [ -n "$PATTERNS_FILE" ] && scan_args+=(--patterns "$PATTERNS_FILE")
 scan_rc=0
+patterns_note=""
 scan_out=$(bash "$SCANNER" "${scan_args[@]}" "$WORK" 2>/dev/null) || scan_rc=$?
+# 2 = the scanner refused an input. The patterns file is the user's, so a bad
+# line there must not switch the built-in shapes off too, or go unmentioned.
+if [ "$scan_rc" -eq 2 ] && [ -n "$PATTERNS_FILE" ]; then
+    scan_rc=0
+    scan_out=$(bash "$SCANNER" --no-links "$WORK" 2>/dev/null) || scan_rc=$?
+    if [ "$scan_rc" -ne 1 ]; then
+        jq -n --arg f "$PATTERNS_FILE" '{systemMessage: ("Public-repo leak gate: " + $f + " has an invalid line, so only the built-in patterns were checked.")}'
+        exit 0
+    fi
+    patterns_note="
+
+$PATTERNS_FILE has an invalid line, so only the built-in patterns were checked."
+fi
 [ "$scan_rc" -eq 1 ] || exit 0   # 0 = clean; 2 = scanner usage error → fail open
 
 # Keep the per-class headers and hit lines; drop the scanner's trailing summary
@@ -300,7 +314,7 @@ else
 fi
 
 reason="Public-repo leak gate: $vis_text, and this $ACTION would publish text matching internal-identifier patterns:
-$findings
+$findings$patterns_note
 
 Genericize them first (/documentation-plugin:public-export-sanitization has the placeholder checklist), or approve if they are meant to be public."
 

@@ -82,7 +82,7 @@ Tokens are extracted from `description` using the lowercase regex
 filler verbs, auxiliaries, and pronouns that would otherwise inflate
 Jaccard scores. Tokens shorter than three characters are dropped.
 
-```
+```text
 a an and or the of to for with in on at by from as is are be use used using
 when user users asks want wants ask asking need needs requires requirement
 this that these those it its skill use-when such skills command commands

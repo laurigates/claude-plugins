@@ -145,17 +145,27 @@ declared_type=$(grep -m1 '^project_type:' "$STANDARDS" 2>/dev/null | strip_value
 if [ -n "$declared_type" ]; then
     declared_lc=$(printf '%s' "$declared_type" | tr '[:upper:]' '[:lower:]')
 
+    # A repo can hold several stacks (a TypeScript app with a Python helper), and
+    # declaring any one of them is right, so collect every match.
     detected=""
     accepted=""
     if [ -f "${DRIFT_CWD}/pyproject.toml" ] || [ -f "${DRIFT_CWD}/requirements.txt" ]; then
         detected="python"; accepted="python"
-    elif [ -f "${DRIFT_CWD}/package.json" ]; then
+    fi
+    if [ -f "${DRIFT_CWD}/package.json" ]; then
         # "node" is the pre-#3830 name; typescript and frontend are its successors.
-        detected="node"; accepted="node typescript frontend"
-    elif [ -f "${DRIFT_CWD}/Cargo.toml" ]; then
-        detected="rust"; accepted="rust"
-    elif [ -f "${DRIFT_CWD}/go.mod" ]; then
-        detected="go"; accepted="go"
+        detected="${detected:+${detected}, }node"; accepted="${accepted} node typescript frontend"
+    fi
+    if [ -f "${DRIFT_CWD}/Cargo.toml" ]; then
+        detected="${detected:+${detected}, }rust"; accepted="${accepted} rust"
+    fi
+    if [ -f "${DRIFT_CWD}/go.mod" ]; then
+        detected="${detected:+${detected}, }go"; accepted="${accepted} go"
+    fi
+    # Infrastructure repos often carry a package.json or pyproject.toml for tooling.
+    if [ -d "${DRIFT_CWD}/terraform" ] || [ -d "${DRIFT_CWD}/helm" ] \
+        || [ -d "${DRIFT_CWD}/argocd" ] || compgen -G "${DRIFT_CWD}/*.tf" >/dev/null 2>&1; then
+        accepted="${accepted} infrastructure"
     fi
 
     if [ -n "$detected" ]; then

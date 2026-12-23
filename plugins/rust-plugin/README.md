@@ -14,17 +14,6 @@ This plugin provides expert knowledge for Rust development with a focus on:
 
 ## Contents
 
-### Agent
-
-**rust-development** - Expert Rust development agent
-- Modern Rust language features (2024 edition, const generics, GATs)
-- Ownership, borrowing, and lifetime management
-- Async programming patterns with Tokio
-- Error handling with thiserror and anyhow
-- Performance optimization and profiling
-- FFI, WebAssembly, and embedded systems
-- Unsafe code guidelines with safety documentation
-
 ### Skills
 
 **rust-development** - Core Rust development
@@ -32,7 +21,7 @@ This plugin provides expert knowledge for Rust development with a focus on:
 - Rustc compiler optimization and cross-compilation
 - Clippy linting and rustfmt formatting
 - Ownership patterns and memory safety
-- Async programming with Tokio and async-std
+- Async programming with Tokio
 - Error handling and type safety
 - Testing and benchmarking
 
@@ -54,7 +43,7 @@ This plugin provides expert knowledge for Rust development with a focus on:
 
 **mockito-http-mocking** - HTTP API mocking in integration tests
 - Expectation semantics (`matched()` equals-count trap, `expect_at_least`)
-- Mock matching order (first created wins; specific before catch-all)
+- Mock matching order (first mock that still expects hits, then the last created)
 - Taming polling clients against instant mock servers (error backoff, `task.abort()`)
 - teloxide long-poll specifics and a diagnosis checklist
 
@@ -81,12 +70,10 @@ This plugin provides expert knowledge for Rust development with a focus on:
 - Liquid brace collisions with GitHub Actions / Handlebars, and the fixes
 - Works for non-Rust projects — a template needs no `Cargo.toml`
 
-**cargo-worktree-builds** - Shared target dir for parallel worktree agents
-- One pre-warmed `CARGO_TARGET_DIR` across N git worktrees
+**cargo-worktree-builds** - Dependency builds for parallel worktree agents
+- One seed dir built once, copied into a private `CARGO_TARGET_DIR` per worktree
 - Dependencies compile once instead of N times
-- Disk stays ≈ 1× instead of N× copies of `target/`
-- Cargo build-lock serialization (safety + thrash cap)
-- The transient stale-rlib "method not found" gotcha and its fix
+- Why one shared target dir gives false passes: cargo runs another worktree's binary
 - Companion to agent-patterns-plugin worktree fan-out
 
 **cargo-dist** - Release binaries with dist (cargo-dist)
@@ -106,21 +93,6 @@ This plugin provides expert knowledge for Rust development with a focus on:
 - Copy-out from a cache (copy, temp name then rename, plain names only) and stable cache keys
 
 ## Quick Start
-
-### Using the Agent
-
-```bash
-# Invoke the rust-development agent for Rust projects
-claude agent rust-development
-```
-
-The agent will automatically assist with:
-- Rust 2024 language features
-- Ownership and borrowing patterns
-- Async programming
-- Error handling
-- Performance optimization
-- Testing and documentation
 
 ### Using the Skills
 
@@ -182,7 +154,7 @@ cargo audit
 ## Key Features
 
 ### Modern Rust Development
-- Rust 2024 edition features (RPITIT, async fn in traits)
+- Rust 2024 edition, async fn and `impl Trait` in traits
 - Const generics and compile-time computation
 - Generic associated types (GATs)
 - Advanced lifetime management
@@ -365,7 +337,9 @@ unwrap_used = "warn"
 
 ## Installation
 
-This plugin is part of the claude-plugins repository. Install by copying the rust-plugin directory to your Claude plugins location.
+```bash
+claude plugin install rust-plugin@laurigates-claude-plugins
+```
 
 ## License
 

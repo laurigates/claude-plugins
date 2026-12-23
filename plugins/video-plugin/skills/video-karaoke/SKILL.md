@@ -1,10 +1,10 @@
 ---
 name: video-karaoke
 description: Burn word-timed karaoke lyrics into a video with the standalone karaoke CLI, from Suno's aligned lyrics. Use when adding sung lyrics with a hopping marker to a video.
-allowed-tools: Bash(ffprobe *), Read
+allowed-tools: Bash(ffprobe *), Bash(karaoke *), Read
 created: 2026-10-29
-modified: 2026-11-14
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Karaoke Lyrics on a Video
@@ -49,17 +49,18 @@ copies do not.
 
 ## Running the CLI
 
-Until the repository is published, run it from its local checkout with
-`uv run --project`:
+Run it from a local checkout with `uv run --project`; `<karaoke-checkout>` is
+that directory (ask the user when it is not known):
 
 ```bash
-uv run --project /Users/lgates/repos/laurigates/karaoke karaoke lines aligned_lyrics.json
-uv run --project /Users/lgates/repos/laurigates/karaoke karaoke render in.mp4 aligned_lyrics.json song.m4a preview.mp4 --start 45 --duration 20 --preset 10 --crf 40
-uv run --project /Users/lgates/repos/laurigates/karaoke karaoke render in.mp4 aligned_lyrics.json song.m4a out.mp4 --margin-bottom 80 --marker drone
+uv run --project <karaoke-checkout> karaoke lines aligned_lyrics.json
+uv run --project <karaoke-checkout> karaoke render in.mp4 aligned_lyrics.json song.m4a preview.mp4 --start 45 --duration 20 --preset 10 --crf 40
+uv run --project <karaoke-checkout> karaoke render in.mp4 aligned_lyrics.json song.m4a out.mp4 --margin-bottom 80 --marker drone
 ```
 
-Once it is on GitHub, `uv tool install git+https://github.com/laurigates/karaoke`
-installs a `karaoke` command and the prefix drops away.
+With access to the repository,
+`uv tool install git+https://github.com/laurigates/karaoke` installs a `karaoke`
+command and the prefix drops away.
 
 1. **`karaoke lines`** prints each line's span, the gap to the next line, and
    long pauses inside it, with the repairs listed first. Read it before

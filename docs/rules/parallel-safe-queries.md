@@ -1,21 +1,20 @@
 # Parallel-Safe Queries: verification and scope
 
 The always-loaded rule [`.claude/rules/parallel-safe-queries.md`](../../.claude/rules/parallel-safe-queries.md)
-states the rule and the prefer/over table. This page holds the full 2.1.128
-scope note, the verification recipe for skill authors, and why the rule lives
+states the rule and the prefer/over table. This page holds the version
+history, the verification recipe for skill authors, and why the rule lives
 in this repo, moved here verbatim on 2026-12-01 so they no longer load on
 every turn.
 
-## What 2.1.128 narrowed
+## What changed, by version
 
-> **Narrowed by 2.1.128.** A failing **read-only** command — the changelog
-> names `grep`, `git diff`, and `ls` — no longer cancels sibling calls in a
-> parallel batch. The strongest form of this rule's premise, below, now
-> applies mainly to *application-level* exit-1-on-empty results (`task list`,
-> `gh pr list`) rather than to a plain read command's failure in general. The
-> changelog does not spell out the harness's exact scope of "read-only"
-> detection beyond those three examples, so treat any other command as
-> unverified and keep using the machine-readable variant as the safe default.
+| Version | Changelog |
+|---------|-----------|
+| 2.1.128 | A failing read-only command (`grep`, `git diff`, `ls`) no longer cancels sibling calls |
+| 2.1.161 | A failed Bash command no longer cancels other calls in the same batch; each tool returns its own result |
+
+So on a current version the cost of a non-zero exit is a result that reads as
+an error, not a lost batch.
 
 ## Verification
 
@@ -28,7 +27,7 @@ task status:pending export | jq '.[]'
 echo "exit: $?"
 ```
 
-If the exit code is non-zero, the command will cancel siblings. Switch
+If the exit code is non-zero, an empty result reads as a failure. Switch
 to the machine-readable variant.
 
 ## Why This Lives Here (for now)

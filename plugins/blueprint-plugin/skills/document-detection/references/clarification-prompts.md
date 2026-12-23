@@ -19,6 +19,7 @@ options:
 **For ADR**:
 ```
 question: "What constraints should I consider for this decision?"
+multiSelect: true
 options:
   - label: "Performance requirements"
     description: "Speed, latency, throughput constraints"
@@ -28,8 +29,6 @@ options:
     description: "Financial or resource constraints"
   - label: "Timeline"
     description: "Delivery deadline constraints"
-  - label: "All of the above"
-    description: "Consider all constraint types"
 ```
 
 **For PRP**:

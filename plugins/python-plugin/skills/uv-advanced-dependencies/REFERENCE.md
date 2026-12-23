@@ -44,28 +44,24 @@ uv add git+https://github.com/user/repo@v1.0.0
 
 # Commit SHA
 uv add git+https://github.com/user/repo@abc1234567890
+
+# @ref is stored as `rev`; these record the kind of ref
+uv add git+https://github.com/user/repo --branch main
+uv add git+https://github.com/user/repo --tag v1.0.0
 ```
 
 ### pyproject.toml Configuration
 
 ```toml
 [project]
-dependencies = ["my-package"]
+dependencies = ["default-branch", "by-branch", "by-tag", "by-commit", "in-subdir"]
 
 [tool.uv.sources]
-my-package = { git = "https://github.com/user/my-package" }
-
-# Branch
-my-package = { git = "https://github.com/user/my-package", branch = "main" }
-
-# Tag
-my-package = { git = "https://github.com/user/my-package", tag = "v2.0.0" }
-
-# Commit
-my-package = { git = "https://github.com/user/my-package", rev = "abc1234" }
-
-# Subdirectory
-my-package = { git = "https://github.com/user/mono", subdirectory = "packages/lib" }
+default-branch = { git = "https://github.com/user/default-branch" }
+by-branch = { git = "https://github.com/user/by-branch", branch = "main" }
+by-tag = { git = "https://github.com/user/by-tag", tag = "v2.0.0" }
+by-commit = { git = "https://github.com/user/by-commit", rev = "abc1234" }
+in-subdir = { git = "https://github.com/user/mono", subdirectory = "packages/lib" }
 ```
 
 ### Authentication
@@ -77,10 +73,10 @@ uv add git+ssh://git@github.com/user/private-repo.git
 # HTTPS with token
 export GIT_TOKEN="ghp_..."
 uv add git+https://${GIT_TOKEN}@github.com/user/private-repo.git
-
-# Git credentials helper
-git config --global credential.helper store
 ```
+
+uv strips the token before it writes `pyproject.toml` and `uv.lock`. Every other machine, CI included,
+therefore needs its own Git credentials: an SSH key, the GitHub CLI as credential helper, or a credential helper.
 
 ---
 
@@ -89,18 +85,18 @@ git config --global credential.helper store
 ### Adding Path Dependencies
 
 ```bash
-# Relative path (editable by default)
-uv add ../my-local-package
-uv add ./local-lib
+# Editable: source changes apply without reinstalling
+uv add --editable ../my-local-package
 
-# Absolute path
+# Not editable (the default outside a workspace)
+uv add ../my-local-package
 uv add /home/user/projects/my-package
 
-# Explicit editable
-uv add --editable ./local-package
+# Inside the project tree: becomes a workspace member (editable)
+uv add ./local-lib
 
-# Non-editable
-uv add --no-editable ./local-package
+# Inside the project tree, but a plain path dependency
+uv add --no-workspace ./local-lib
 ```
 
 ### pyproject.toml Configuration
@@ -110,14 +106,10 @@ uv add --no-editable ./local-package
 dependencies = ["my-local"]
 
 [tool.uv.sources]
-my-local = { path = "../my-local" }
-
-# Editable (default for local paths)
 my-local = { path = "../my-local", editable = true }
-
-# Non-editable
-my-local = { path = "../my-local", editable = false }
 ```
+
+`editable` defaults to `false` for a path source: uv installs a built copy.
 
 ### Use Cases
 
@@ -135,8 +127,8 @@ uv add --editable ../lib
 **Monorepo:**
 ```toml
 [tool.uv.sources]
-my-core = { path = "packages/core" }
-my-utils = { path = "packages/utils" }
+my-core = { path = "packages/core", editable = true }
+my-utils = { path = "packages/utils", editable = true }
 ```
 
 ---
@@ -213,19 +205,10 @@ uv sync --all-groups
 uv sync --no-dev
 ```
 
-### Legacy Optional Dependencies
+### Groups Compared With Extras
 
-```toml
-[project.optional-dependencies]
-dev = ["pytest", "ruff"]
-docs = ["mkdocs"]
-```
-
-```bash
-# Install extras
-uv pip install -e .[dev]
-uv sync --extra dev
-```
+`[dependency-groups]` stays in the repository. `[project.optional-dependencies]` is published
+metadata: users install it as `my-project[extra]`.
 
 ---
 
@@ -246,7 +229,11 @@ all = [
 ### Installing with Extras
 
 ```bash
-# Single extra
+# This project's own extras
+uv sync --extra postgresql
+uv sync --all-extras
+
+# Single extra of a dependency
 uv add 'sqlalchemy[postgresql]'
 
 # Multiple extras
@@ -299,31 +286,34 @@ uv pip compile pyproject.toml --build-constraint build-constraints.txt
 ### Configuration
 
 ```toml
-[tool.uv]
-# Primary index
-index-url = "https://pypi.org/simple"
+# Searched in order, before the default index
+[[tool.uv.index]]
+name = "internal"
+url = "https://pypi.internal.example.com/simple"
 
-# Additional indexes (searched in order)
-extra-index-url = [
-    "https://custom.pypi.org/simple",
-    "https://corporate.packages.com/simple",
-]
+# Optional: replaces PyPI as the last index searched
+[[tool.uv.index]]
+name = "mirror"
+url = "https://mirror.example.com/simple"
+default = true
 ```
+
+uv takes a package from the **first** index that has it and does not compare versions across
+indexes (`index-strategy = "first-index"`), which prevents dependency confusion.
+`index-url` and `extra-index-url` are the older pip-style keys; uv still reads them.
 
 ### Private Indexes with Authentication
 
-```toml
-[tool.uv]
-extra-index-url = [
-    "https://${PRIVATE_TOKEN}@private.pypi.org/simple",
-]
-```
+Credentials come from variables named after the index, in upper case with `_` for other characters:
 
 ```bash
-# Set token
-export PRIVATE_TOKEN="secret-token"
+export UV_INDEX_INTERNAL_USERNAME="__token__"
+export UV_INDEX_INTERNAL_PASSWORD="secret-token"
 uv sync
 ```
+
+uv does not expand `${PRIVATE_TOKEN}` inside a URL in `pyproject.toml`; the server receives the
+literal text.
 
 ### Per-Package Index
 
@@ -333,7 +323,8 @@ my-package = { index = "custom-index" }
 
 [[tool.uv.index]]
 name = "custom-index"
-url = "https://custom.pypi.org/simple"
+url = "https://pypi.internal.example.com/simple"
+explicit = true  # Ignored for every package that does not name it
 ```
 
 ---
@@ -370,13 +361,7 @@ requires = [
 
 ```toml
 [tool.uv]
-# Highest compatible versions (default)
-resolution = "highest"
-
-# Lowest compatible versions
-resolution = "lowest"
-
-# Lowest direct, highest transitive
+# "highest" (default) | "lowest" | "lowest-direct" (lowest direct, highest transitive)
 resolution = "lowest-direct"
 ```
 
@@ -391,8 +376,8 @@ resolution = "lowest-direct"
 - Ensure compatibility
 
 **Lowest-direct:**
-- Conservative updates
-- Stable dependencies
+- Test that the lower bounds of your own requirements are honest
+- Avoids failures caused by very old transitive packages
 
 ---
 
@@ -416,6 +401,7 @@ my-package = { git = "https://github.com/user/pkg", branch = "main" }
 
 # ✅ Good - stable
 my-package = { git = "https://github.com/user/pkg", tag = "v1.0.0" }
+# or
 my-package = { git = "https://github.com/user/pkg", rev = "abc1234" }
 ```
 
@@ -443,10 +429,9 @@ docs = ["mkdocs"]
 
 ```bash
 # Use environment variables
-export PRIVATE_TOKEN="..."
+export UV_INDEX_INTERNAL_PASSWORD="..."
 
-# Never commit tokens
-echo "PRIVATE_TOKEN=secret" >> .env
+# Never commit tokens. uv does not load .env for sync or lock; source it or use direnv.
 echo ".env" >> .gitignore
 ```
 
@@ -462,6 +447,6 @@ echo ".env" >> .gitignore
 
 ## References
 
-- **Official Docs**: https://docs.astral.sh/uv/concepts/dependencies/
+- **Official Docs**: https://docs.astral.sh/uv/concepts/projects/dependencies/
 - **Git URLs**: https://pip.pypa.io/en/stable/topics/vcs-support/
 - **PEP 508**: https://peps.python.org/pep-0508/ (dependency specification)

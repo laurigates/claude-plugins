@@ -3,8 +3,8 @@ name: local-run-handoff
 description: Hand a probe, test or repro to the user's own machine as a one-command bundle and read the verdict back. Use when a check needs the user's workstation, OS, account or hardware.
 allowed-tools: Read, Write, Edit, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/new-probe.sh *), TodoWrite
 created: 2026-11-26
-modified: 2026-11-26
-reviewed: 2026-11-26
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Local-Run Handoff

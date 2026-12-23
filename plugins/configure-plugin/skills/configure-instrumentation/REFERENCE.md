@@ -39,7 +39,7 @@ source maps, sampling). This skill only reports presence/absence.
 
 | Stack | Command |
 |-------|---------|
-| Node (traces+metrics) | `npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/exporter-metrics-otlp-http` |
+| Node (traces+metrics) | `npm install @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/sdk-metrics @opentelemetry/instrumentation @opentelemetry/auto-instrumentations-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/exporter-metrics-otlp-http` |
 | Node (logging) | `npm install pino` (add `pino-pretty` as a dev dependency for local output) |
 | Python (traces+metrics) | `uv add opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumentation` plus framework instrumentors (e.g. `opentelemetry-instrumentation-fastapi`) |
 | Python (logging) | `uv add structlog` |
@@ -59,9 +59,9 @@ const sdk = new NodeSDK({
   // Service name and OTLP endpoint come from OTEL_SERVICE_NAME /
   // OTEL_EXPORTER_OTLP_ENDPOINT — never hardcode them here.
   traceExporter: new OTLPTraceExporter(),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter(),
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() }),
+  ],
   instrumentations: [getNodeAutoInstrumentations()],
 });
 
@@ -72,8 +72,17 @@ process.on("SIGTERM", () => {
 });
 ```
 
-Load it **before** application code: `node --import ./instrumentation.js app.js`
-(or `--require` for CJS). In Next.js, use the framework's `instrumentation.ts`
+Load it **before** application code. The module format decides the flags
+passed to `node` ahead of the app's entry file:
+
+| App | Node flags |
+|-----|---------|
+| CommonJS | `--require ./instrumentation.js` |
+| ESM | `--experimental-loader=@opentelemetry/instrumentation/hook.mjs --import ./instrumentation.js` |
+
+In an ESM app `--import` alone starts the SDK, but libraries loaded with
+`import` (Express, for one) are not patched and produce no spans; the loader
+hook does that. In Next.js, use the framework's `instrumentation.ts`
 `register()` hook instead.
 
 ### Python — `telemetry.py`
@@ -119,7 +128,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 # Production sampling: keep 10% of root traces, honor parent decisions
 OTEL_TRACES_SAMPLER=parentbased_traceidratio
 OTEL_TRACES_SAMPLER_ARG=0.1
-OTEL_RESOURCE_ATTRIBUTES=deployment.environment=development
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=development
 ```
 
 | Guidance | Detail |
@@ -165,6 +174,7 @@ def add_trace_context(logger, method_name, event_dict):
 structlog.configure(
     processors=[
         add_trace_context,
+        structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.JSONRenderer(),
     ]

@@ -4,8 +4,8 @@ description: Decide whether hardware or a physical address range can be forwarde
 user-invocable: false
 allowed-tools: Bash(cat /proc/iomem), Bash(sudo cat /proc/iomem), Bash(sudo dmesg *), Bash(lspci *), Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Device & Physical-Memory Passthrough Feasibility
@@ -41,6 +41,8 @@ there). Whether it's safe depends on how firmware classified it:
 sudo cat /proc/iomem | grep -iE '<addr prefix>|reserved|System RAM'
 sudo dmesg | grep -iE 'BIOS-e820'
 ```
+
+Without root every address in `/proc/iomem` reads as zeros.
 
 - **`System RAM`** — the host kernel allocates from it; you cannot hand it to a
   guest.

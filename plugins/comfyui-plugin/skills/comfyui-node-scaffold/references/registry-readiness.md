@@ -1,6 +1,6 @@
 # comfyui-node-scaffold — Registry Readiness
 
-The path from a CI-green pack to a published, registry-ready one: the artwork
+The path from a freshly scaffolded pack to a published, registry-ready one: the artwork
 gate, the finishing-pass audit that grades it, and the registry facts that
 decide what the published tarball may contain. Entry point:
 [`../SKILL.md`](../SKILL.md) § "After scaffolding".
@@ -16,7 +16,7 @@ on the dark tile), delete the marker, then run it.
 
 ## The finishing pass
 
-A CI-green pack is not yet a registry-ready, fleet-consistent one. The scaffold
+A pack whose code is green is not yet a registry-ready, fleet-consistent one. The scaffold
 **emits** the deterministic finishing-pass pieces and **audits + warns** (at the
 end of every run) for the two it can't do from stdlib alone (issue #1877):
 
@@ -53,16 +53,13 @@ its own audit flagged the rasterize, both caught only when a human looked.
 The generated `publish.yml` builds `web/dist/` then publishes via
 `Comfy-Org/publish-node-action`. Three registry facts worth knowing:
 
-- **Active vs Flagged is a pointer.** The registry serves one *Active* version
-  per node; publishing moves that pointer to the new version. A version that gets
-  **Flagged** (review) stays in the registry and stays installable — `/install`
-  returns the newest non-Banned version (measured for Flagged and Banned; a
-  Deleted version is expected to be skipped too). The listing's `latest_version`
-  can still show the Flagged version: comfyui-gallery-loader's listed 0.1.33
-  with `status: NodeVersionStatusFlagged` on 2026-11-14. A **Banned** version makes installs
-  fall back to an older one; a **Deleted** version is expected to do the same,
-  not yet verified against `/install`. Publishing a fresh good version re-points
-  Active forward.
+- **Only a Banned version stops being installed.** `/install` returns the newest
+  non-Banned version, including one that is **Flagged** (review) or still
+  **Pending** its scan. A **Banned** version makes installs fall back to an older
+  one; a **Deleted** version is expected to do the same, not yet verified. The
+  listing's `latest_version` leaves out Pending and Banned, so
+  it can show a Flagged version. Publishing a fresh good version supersedes
+  either.
 - **Flags fire on ANY finding, even info severity.** Full reasons are on the
   public API via `GET /nodes/<id>/versions?include_status_reason=true`
   (notifications otherwise post to the Comfy Org Discord

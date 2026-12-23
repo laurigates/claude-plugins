@@ -85,14 +85,9 @@ App Header                              v1.43.0 | 004ddd9
 
 ## Installation
 
-Add this plugin to your Claude Code configuration:
-
-```json
-{
-  "plugins": [
-    "laurigates/claude-plugins/component-patterns-plugin"
-  ]
-}
+```bash
+claude plugin marketplace add laurigates/claude-plugins
+claude plugin install component-patterns-plugin@laurigates-claude-plugins
 ```
 
 ## License

@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-11-14
-reviewed: 2026-01-15
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: nodejs-containers
 description: "Node.js container optimization — Alpine, multi-stage builds, node_modules caching, BuildKit mounts (900MB to ~100MB). Use when working with Node.js containers or optimizing image sizes."
 user-invocable: false
-allowed-tools: Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(head *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
+allowed-tools: Bash(docker build *), Bash(docker images *), Bash(docker history *), Bash(npm audit --omit=dev), Bash(head *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
 ---
 
 # Node.js Container Optimization
@@ -43,13 +43,13 @@ The recommended pattern achieves ~100-150MB images:
 
 ```dockerfile
 # Dependencies stage - production only
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Build stage - includes devDependencies
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -57,22 +57,19 @@ COPY . .
 RUN npm run build
 
 # Runtime stage - minimal
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
+ENV NODE_ENV=production
 
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -u 1001 -S nodejs -G nodejs
+# Copy dependencies and built app. The official image already has a `node` user (uid 1000)
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node package.json ./
 
-# Copy dependencies and built app
-COPY --from=deps --chown=nodejs:nodejs /app/node_modules ./node_modules
-COPY --from=build --chown=nodejs:nodejs /app/dist ./dist
-COPY --chown=nodejs:nodejs package.json ./
-
-USER nodejs
+USER node
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s CMD node healthcheck.js || exit 1
+HEALTHCHECK --interval=30s CMD node -e "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
 CMD ["node", "dist/server.js"]
 ```
@@ -82,7 +79,7 @@ CMD ["node", "dist/server.js"]
 ```dockerfile
 # syntax=docker/dockerfile:1
 
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 # Cache mount for npm cache
@@ -92,11 +89,13 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci
 
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY package.json ./
 USER node
 CMD ["node", "dist/server.js"]
 ```
@@ -112,16 +111,25 @@ CMD ["node", "dist/server.js"]
 
 ```dockerfile
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 RUN npm cache clean --force
 ```
 
-### yarn
+### yarn (Classic, 1.x)
 
 ```dockerfile
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --production
 RUN yarn cache clean
+```
+
+Yarn 2 and later has neither flag:
+
+```dockerfile
+# Build stage
+RUN yarn install --immutable
+# Runtime dependencies
+RUN yarn workspaces focus --production
 ```
 
 ### pnpm
@@ -135,17 +143,19 @@ RUN pnpm install --frozen-lockfile --prod
 
 ## Next.js on Bun: build with Bun, run with Node
 
-Bun works for the dependency and build stages of a Next.js image, but the
-runtime stage that serves `.next/standalone` must be **Node.js**. The standalone
-output targets Node, and Bun does not resolve the React Server Components SSR
-modules it loads (`react-dom/server.edge`, `react-dom/server-rendering-stub`,
-`react-server-dom-webpack/client.edge`), so it fails at runtime with
-"Could not resolve" errors.
+Bun works for the dependency and build stages of a Next.js image. Run
+`.next/standalone` with **Node.js**, the runtime Next.js targets. On older versions Bun fails
+at runtime with "Could not resolve" errors for the React Server Components modules
+(`react-dom/server.edge`, `react-dom/server-rendering-stub`,
+`react-server-dom-webpack/client.edge`). A one-page App Router app does run on Bun 1.4 with
+Next.js 16.5; test your own app before you switch the runtime stage.
 
 ```dockerfile
-FROM oven/bun:1-debian AS deps        # install
-FROM oven/bun:1-debian AS builder     # next build
-FROM gcr.io/distroless/nodejs22-debian12 AS runner
+# install
+FROM oven/bun:1-debian AS deps
+# next build
+FROM oven/bun:1-debian AS builder
+FROM gcr.io/distroless/nodejs24-debian13:nonroot AS runner
 CMD ["server.js"]
 ```
 
@@ -182,8 +192,8 @@ the mistake before review, ban the import with a lint rule (for example Biome
 
 | Image Type | Vulnerabilities | Size | Risk |
 |------------|-----------------|------|------|
-| **node:20 (Debian)** | 45-60 CVEs | 900MB | High |
-| **node:20-alpine** | 8-12 CVEs | 350MB | Medium |
+| **node:24 (Debian)** | 45-60 CVEs | 900MB | High |
+| **node:24-alpine** | 8-12 CVEs | 350MB | Medium |
 | **Multi-stage Alpine** | 4-8 CVEs | 100MB | Low |
 | **Distroless Node** | 2-4 CVEs | 120MB | Very Low |
 
@@ -191,10 +201,10 @@ the mistake before review, ban the import with a lint rule (for example Biome
 
 | Context | Command | Purpose |
 |---------|---------|---------|
-| **Fast rebuild** | `DOCKER_BUILDKIT=1 docker build --target build .` | Build only build stage |
+| **Fast rebuild** | `docker build --target build .` | Build only build stage |
 | **Size check** | `docker images app --format "table {{.Repository}}\t{{.Size}}"` | Compare sizes |
 | **Layer analysis** | `docker history app:latest --human --no-trunc \| head -20` | Find large layers |
-| **Dependency audit** | `docker run --rm app npm audit --production` | Check vulnerabilities |
+| **Dependency audit** | `npm audit --omit=dev` in the project | It needs the lock file, which the image does not have |
 | **Cache clear** | `docker builder prune --filter type=exec.cachemount` | Clear BuildKit cache |
 | **Test locally** | `docker run --rm -p 3000:3000 app` | Quick local test |
 

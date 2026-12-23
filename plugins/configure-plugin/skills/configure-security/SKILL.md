@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-11-13
-reviewed: 2026-09-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Security scanning: dependency automation, SAST, secrets detection. Use when setting up Renovate/Dependabot, CodeQL, or TruffleHog in CI, or creating a SECURITY.md policy."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-security.sh *), Bash(find *), Bash(uv add *), Bash(uv run pip-audit *), Bash(uv run bandit *), Bash(gitleaks *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-security.sh *), Bash(find *), Bash(uv add *), Bash(uv run pip-audit *), Bash(uv run bandit *), Bash(uv lock *), Bash(bun audit *), Bash(gitleaks *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <dependencies|sast|secrets|all>]"
 argument-hint: "[--check-only] [--fix] [--type <dependencies|sast|secrets|all>]"
 name: configure-security
@@ -17,7 +17,7 @@ Check and configure security scanning tools for dependency audits, SAST, and sec
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Setting up dependency auditing, SAST, or secret detection for a project | Running a one-off security scan (use `gitleaks detect` or `npm audit` directly) |
+| Setting up dependency auditing, SAST, or secret detection for a project | Running a one-off security scan (use `gitleaks git .` or `npm audit` directly) |
 | Checking project compliance with security scanning standards | Reviewing code for application-level vulnerabilities (use security-audit agent) |
 | Configuring Renovate/Dependabot, CodeQL, or TruffleHog in CI/CD | Managing GitHub repository security settings via the web UI |
 | Creating or updating a SECURITY.md policy | Writing security documentation beyond the policy template |
@@ -134,13 +134,13 @@ Otherwise:
 
 1. Create CodeQL workflow `.github/workflows/codeql.yml` with detected languages
 2. For Python projects, install and configure Bandit
-3. Run Bandit: `uv run bandit -r src/ -f json -o bandit-report.json`
+3. Run Bandit: `uv run bandit -c pyproject.toml -r src/ -f json -o bandit-report.json` (exit 1 means it found issues)
 
 For CodeQL workflow and Bandit configuration templates, see [REFERENCE.md](REFERENCE.md).
 
 ### Step 6: Configure secret detection (if --fix or user confirms)
 
-1. Install gitleaks: `brew install gitleaks` (or `go install github.com/gitleaks/gitleaks/v8@latest`)
+1. Install gitleaks: `brew install gitleaks` (or `go install github.com/zricethezav/gitleaks/v8@latest`: the module kept its old path, and the `gitleaks/gitleaks` one fails)
 2. Create `.gitleaks.toml` that starts with `[extend] useDefault = true`, then add project-specific allowlists. On `GITLEAKS_RULES=none`, add that block to the existing file
 3. Run initial scan: `gitleaks git .`
 4. Add pre-commit hook to `.pre-commit-config.yaml`
@@ -156,7 +156,7 @@ reporting process, report contents, best practices, automated-tools list) in
 
 ### Step 8: Configure CI/CD integration
 
-Create comprehensive security workflow `.github/workflows/security.yml` with jobs for:
+Create the security workflow `.github/workflows/security.yml` with a job for each scan that has no workflow of its own from Steps 5 and 6:
 - Dependency audit
 - Secret scanning (TruffleHog)
 - SAST scan (CodeQL)

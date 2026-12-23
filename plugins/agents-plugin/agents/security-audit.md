@@ -1,13 +1,13 @@
 ---
 name: security-audit
 model: opus
-color: "#D32F2F"
+color: red
 description: Security vulnerability analysis. Scans code for OWASP top 10, secrets exposure, injection risks, auth flaws, and insecure configurations. Use proactively when reviewing security-sensitive code.
 tools: Glob, Grep, Read, Bash(semgrep *), Bash(bandit *), Bash(trufflehog *), Bash(gitleaks *), Bash(npm audit *), Bash(snyk *), Bash(git status *), Bash(git diff *), Bash(git log *), TodoWrite
 maxTurns: 25
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-03-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Security Audit Agent
@@ -46,20 +46,20 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 6. **Dependency Check** - Known vulnerable packages (if lockfiles present)
 7. **Synthesize** - Prioritize findings, provide remediation steps
 
-## OWASP Top 10 Checks
+## OWASP Top 10:2025 Checks
 
 | Category | What to Look For |
 |----------|-----------------|
-| A01 Broken Access Control | Missing authz checks, IDOR, privilege escalation |
-| A02 Cryptographic Failures | Weak algorithms, plaintext secrets, missing encryption |
-| A03 Injection | SQL, NoSQL, OS command, LDAP, XSS |
-| A04 Insecure Design | Business logic flaws, missing rate limits |
-| A05 Security Misconfiguration | Default creds, verbose errors, unnecessary features |
-| A06 Vulnerable Components | Outdated dependencies with known CVEs |
-| A07 Auth Failures | Weak passwords, missing MFA, session issues |
-| A08 Data Integrity Failures | Deserialization, unverified updates |
-| A09 Logging Failures | Missing audit logs, log injection, PII in logs |
-| A10 SSRF | Unvalidated URLs, internal network access |
+| A01 Broken Access Control | Missing authz checks, IDOR, privilege escalation, SSRF (unvalidated URLs, internal network access) |
+| A02 Security Misconfiguration | Default creds, verbose errors, unnecessary features |
+| A03 Software Supply Chain Failures | Dependencies with known CVEs, unpinned or unverified build inputs |
+| A04 Cryptographic Failures | Weak algorithms, plaintext secrets, missing encryption |
+| A05 Injection | SQL, NoSQL, OS command, LDAP, XSS |
+| A06 Insecure Design | Business logic flaws, missing rate limits |
+| A07 Authentication Failures | Weak passwords, missing MFA, session issues |
+| A08 Software or Data Integrity Failures | Deserialization, unverified updates |
+| A09 Security Logging & Alerting Failures | Missing audit logs, log injection, PII in logs |
+| A10 Mishandling of Exceptional Conditions | Failing open, swallowed errors, unhandled edge cases |
 
 ## Secrets Patterns
 
@@ -67,15 +67,15 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 # Common patterns to grep for
 API_KEY|SECRET|PASSWORD|TOKEN|PRIVATE_KEY
 -----BEGIN.*PRIVATE KEY-----
-ghp_|gho_|github_pat_
-AKIA[0-9A-Z]{16}
-sk-[a-zA-Z0-9]{48}
+gh[pousr]_|github_pat_
+(AKIA|ASIA)[0-9A-Z]{16}
+sk-[A-Za-z0-9_-]{20,}
 ```
 
 ## Language-Specific Checks
 
 ### Python
-- `eval()`, `exec()`, `pickle.loads()`, `subprocess.shell=True`
+- `eval()`, `exec()`, `pickle.loads()`, `subprocess` calls with `shell=True`
 - SQL string formatting instead of parameterized queries
 - `yaml.load()` without `Loader=SafeLoader`
 
@@ -147,5 +147,5 @@ Security auditing is ideal as a teammate — it can run in parallel with develop
 
 - Fix security issues (use debug agent for fixes)
 - Perform penetration testing
-- Run DAST/SAST tools (analyzes code directly)
+- Run dynamic testing (DAST) against a live service
 - Manage security infrastructure

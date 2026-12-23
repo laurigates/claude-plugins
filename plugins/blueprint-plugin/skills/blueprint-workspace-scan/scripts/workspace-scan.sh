@@ -147,8 +147,14 @@ updated=$(jq \
     .workspaces.last_scanned_at = $ts |
     .workspaces.children = $children |
     .updated_at = $ts
-  ' "$root_manifest")
+  ' "$root_manifest") || updated=""
 
-echo "$updated" > "$root_manifest"
+# A failed jq run leaves no text; writing it would empty the manifest.
+if [[ -z "$updated" ]]; then
+  echo "=== ERROR ==="
+  echo "ROOT_MANIFEST_INVALID=$root_manifest"
+  exit 1
+fi
+printf '%s\n' "$updated" > "$root_manifest"
 echo "WROTE=$root_manifest"
 exit 0

@@ -10,8 +10,9 @@ Comfy-Org/ComfyUI-Manager#2927):
 
 - **Any finding flags the version — severity is irrelevant.** A single
   `info`-severity yara match (e.g. `os.environ.get(...)` or a
-  `requests.get` in an API client) produces `Flagged`, which blocks
-  distribution. There is no self-service resolution path.
+  `requests.get` in an API client) produces `Flagged`. A Flagged
+  version stays installable, but its listing shows the flag, and there is no
+  self-service way to clear it.
 - **Reasons are on the public API — behind an undocumented param.**
   `GET api.comfy.org/nodes/<id>/versions?include_status_reason=true`
   returns per-version `status_reason` JSON (issue_type, scanner,
@@ -27,7 +28,8 @@ Comfy-Org/ComfyUI-Manager#2927):
     `urllib`/`requests`/socket use in shipped `.py`, including dev
     scripts that should never have shipped. Siblings:
     `python_environment_manipulation` (`os.environ`),
-    `python_command_injection_risk` (`subprocess`).
+    `python_command_injection_risk` (`subprocess`),
+    `python_database_connections`.
   - `vendored_unknown` (`provenance_scan`) — "Vendored file detected
     but upstream origin could not be identified". Fires on **any
     bundler-built `web/dist` file**, including bundles of the repo's

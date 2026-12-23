@@ -130,10 +130,13 @@ securityContext:
 # Schema is validated during:
 helm install myapp ./chart --values values.yaml
 helm upgrade myapp ./chart --values values.yaml
-helm template myapp ./chart --values values.yaml --validate
+helm template myapp ./chart --values values.yaml
+helm lint ./chart --values values.yaml
 
 # Errors will show:
-# Error: values don't meet the specifications of the schema(s)
+# Error: values don't meet the specifications of the schema(s) in the following chart(s):
+# mychart:
+# - at '/replicaCount': got string, want integer
 ```
 
 ## Secret Management Options
@@ -171,21 +174,28 @@ helm upgrade myapp ./chart \
 helm upgrade myapp ./chart \
   --namespace prod \
   -f values.yaml \
-  --set database.password=$DB_PASSWORD \
-  --set api.key=$API_KEY
+  --set-string database.password="$DB_PASSWORD" \
+  --set-string api.key="$API_KEY"
 ```
+
+`--set` still splits a value on commas, so a password containing `,` breaks; `--set-literal database.password="$DB_PASSWORD"` takes it verbatim. The value is visible in the process list, and every option that passes a secret as a chart value stores it in the release: anyone who can read the release secret gets it from `helm get values`. Option 4 avoids that.
 
 ### Option 3: Helm Secrets Plugin
 
 ```bash
-# Install helm-secrets plugin
-helm plugin install https://github.com/jkroepke/helm-secrets
+# Helm 4: separate plugins for the command and for secrets:// (signature
+# checked by default; import https://github.com/jkroepke.gpg first)
+helm plugin install oci://ghcr.io/jkroepke/helm-secrets/secrets:latest
+helm plugin install oci://ghcr.io/jkroepke/helm-secrets/secrets-getter:latest
 
-# Encrypt secrets file with sops
-helm secrets enc values/secrets/production.yaml
+# Helm 3
+helm plugin install https://github.com/jkroepke/helm-secrets --version <tag>
+
+# Encrypt secrets file in place with sops
+helm secrets encrypt -i values/secrets/production.yaml
 
 # Deploy with encrypted secrets (decrypted on-the-fly)
-helm secrets upgrade myapp ./chart \
+helm upgrade myapp ./chart \
   --namespace prod \
   -f values/production.yaml \
   -f secrets://values/secrets/production.yaml
@@ -195,7 +205,7 @@ helm secrets upgrade myapp ./chart \
 
 ```yaml
 # Use ExternalSecret CRD to fetch from vault/AWS Secrets Manager
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: myapp-secrets
@@ -298,12 +308,13 @@ Understand and document precedence:
 ```bash
 # Explicit precedence (right-most wins):
 helm install myapp ./chart \
-  -f base.yaml \      # Lowest
-  -f prod.yaml \      # Overrides base
-  --set replicas=5    # Highest
+  -f base.yaml \
+  -f prod.yaml \
+  --set replicas=5
+# base.yaml < prod.yaml < --set
 ```
 
-Avoid mixing `--reuse-values` with other value sources (confusing precedence).
+In CI, pass every values file on every upgrade and leave `--reuse-values` out, so the result does not depend on what was deployed before.
 
 ### Value Naming
 
@@ -384,14 +395,14 @@ helm install myapp ./chart \
   -f values1.yaml \
   -f values2.yaml \
   --set key=value \
-  --debug --dry-run 2>&1 | grep -A 50 "COMPUTED VALUES"
+  --debug --dry-run=server 2>&1 | grep -A 50 "COMPUTED VALUES"
 ```
 
 ### Compare Values
 
 ```bash
 # Compare deployed vs expected
-diff <(helm get values myapp -n prod --all) expected-values.yaml
+diff <(helm get values myapp -n prod -o yaml) expected-values.yaml
 
 # Compare environments
 diff values/staging.yaml values/production.yaml
@@ -401,8 +412,9 @@ diff values/staging.yaml values/production.yaml
 
 ```bash
 # Check for required values
-helm template myapp ./chart -f values.yaml 2>&1 | grep "required"
+# (rendering stops at the first one: "Error: execution error at (...): <message>")
+helm template myapp ./chart -f values.yaml > /dev/null
 
 # Validate schema
-helm install myapp ./chart -f values.yaml --dry-run
+helm lint ./chart -f values.yaml
 ```

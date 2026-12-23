@@ -1,5 +1,7 @@
 # blueprint-upgrade — Upgrade Plan Display (Step 4)
 
+Show only the versions after the current one.
+
 ```
 Blueprint Upgrade
 

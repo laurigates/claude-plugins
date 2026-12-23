@@ -5,8 +5,8 @@ args: "<owner/repo> [--stage review|fix|merge|all] [--root PATH] [--review FILE]
 argument-hint: "owner/repo [--stage all] [--root /abs/clone] [--dry-run]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-sweep-prs.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/plan-review-runs.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prefetch-heads.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-review.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/review-to-units.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-gate.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prune-worktrees.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../git-merge-hazards/scripts/merge-chain.sh *), Bash(gh pr ready *), Bash(gh pr view *), Bash(gh pr list *), Bash(date -u *), Read, Write, Workflow, Skill
 created: 2026-11-20
-modified: 2026-11-27
-reviewed: 2026-11-20
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:pr-sweep
@@ -96,7 +96,7 @@ Execute this PR sweep one stage at a time, reading each script's summary before 
 2. For each `runs[i]`, in order (the next run must see this one's push), adapt
    `workflows/pr-fix.workflow.js` and run it with args `{repo, root, base: "origin/<default>",
    units: runs[i], gates, setup, skills: ["git-plugin:git-commit-workflow"], decisions, trailer}`.
-   `gates` are the repo's test and lint commands; `decisions` relay Lauri's choices as given.
+   `gates` are the repo's test and lint commands; `decisions` relay the user's choices as given.
    Write each return to `<work>/fix-<i>.json`.
 3. Before re-dispatching a FAILED or UNVERIFIED unit fresh, clear what it left
    ([references/fix-redispatch.md](references/fix-redispatch.md)), then
@@ -130,7 +130,7 @@ A red check on a PR you mean to merge goes through `git-plugin:git-merge-hazards
    ```
 
 7. Read the `=== MERGE CHAIN ===` block. A CONFLICT or CI_RED stop gets one pr-fix run for that PR,
-   then steps 1–6 for `REMAINING`; DENIED and GUARD_LATE_COMMIT are reported for Lauri.
+   then steps 1–6 for `REMAINING`; DENIED and GUARD_LATE_COMMIT are reported for the user.
 
 ## Draft handling
 

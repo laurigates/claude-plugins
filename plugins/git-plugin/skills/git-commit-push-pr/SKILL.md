@@ -1,11 +1,11 @@
 ---
 name: git-commit-push-pr
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-04-29
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git push *), Bash(git branch *), Bash(git remote *), Bash(gh pr *), Bash(gh issue *), Bash(pre-commit *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py *), Bash(find *), Bash(git commit *), Bash(gh label *), Bash(gh repo *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__create_pull_request, mcp__github__list_issues, mcp__github__get_issue
-args: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--skip-issue-detection]"
-argument-hint: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--skip-issue-detection]"
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git push *), Bash(git branch *), Bash(git remote *), Bash(gh pr *), Bash(gh issue *), Bash(pre-commit *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py *), Bash(find *), Bash(git commit *), Bash(git switch -c *), Bash(git cherry-pick *), Bash(gh label *), Bash(gh repo *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__create_pull_request, mcp__github__list_issues, mcp__github__issue_read
+args: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--labels <l1,l2>] [--skip-issue-detection]"
+argument-hint: "[remote-branch] [--push] [--direct] [--pr] [--draft] [--issue <num>] [--no-commit] [--range <start>..<end>] [--labels <l1,l2>] [--skip-issue-detection]"
 disable-model-invocation: true
 description: "End-to-end commit-to-PR workflow. Use when the user says \"create pr\", \"commit and pr\", \"push and pr\", or wants to go from uncommitted changes to an open PR."
 ---
@@ -34,14 +34,14 @@ Available labels and open issues are fetched during execution (requires a config
 
 Parse these parameters from the command (all optional):
 
-- `$1`: Remote branch name to push to (e.g., `feat/auth-oauth2`). If not provided, auto-generate from first commit type. Ignored with `--direct`.
+- `$0`: Remote branch name to push to (e.g., `feat/auth-oauth2`). If not provided, auto-generate from first commit type. Ignored with `--direct`.
 - `--push`: Automatically push after commits
 - `--direct`: Push current branch directly to same-named remote (e.g., `git push origin main`). Mutually exclusive with `--pr`.
 - `--pr` / `--pull-request`: Create pull request after pushing (implies --push, uses feature branch pattern)
 - `--draft`: Create as draft PR (requires --pr)
 - `--issue <num>`: Link to specific issue number (requires --pr)
 - `--no-commit`: Skip commit creation (assume commits already exist)
-- `--range <start>..<end>`: Push specific commit range instead of all commits
+- `--range <start>..<end>`: Push only this commit range, on a new branch (Step 1)
 - `--labels <label1,label2>`: Apply labels to the created PR (requires --pr)
 - `--skip-issue-detection`: Skip automatic issue detection (use when --issue is provided or for trivial changes)
 
@@ -54,8 +54,9 @@ Parse these parameters from the command (all optional):
 1. **Check for changes**: Confirm there are staged or unstaged changes to commit (unless --no-commit)
 2. **Prepare branch**:
    - If `--direct`: any branch is valid, stay on current branch
-   - If on main/master: create a local feature branch before committing. Auto-generate the name from the changes (e.g., `fix/handle-timeout-edge-case`, `feat/add-oauth-support`). Use `git checkout -b <branch-name>`.
+   - If on main/master: create a local feature branch before committing. Auto-generate the name from the changes (e.g., `fix/handle-timeout-edge-case`, `feat/add-oauth-support`). Use `git switch -c <branch-name>`.
    - If already on a feature branch: stay on it
+   - If `--range`: `git switch -c <branch-name> origin/<default-branch>`, `git cherry-pick <start>..<end>` (excludes `<start>` itself), then go to Step 4
 
 ### Step 2: Auto-Detect Related Issues (unless --skip-issue-detection or --issue provided)
 
@@ -65,9 +66,9 @@ Follow [references/issue-detection.md](references/issue-detection.md) to match t
 
 1. **Analyze changes** and detect if splitting into multiple PRs is appropriate
 2. **Group related changes** into logical commits
-3. **Stage changes**: Use `git add -u` for modified files, `git add <file>` for new files
+3. **Stage changes**: `git add <path>` for each file that belongs to the commit
 4. **Run pre-commit hooks** if configured: `pre-commit run`
-5. **Handle pre-commit modifications**: Stage any files modified by hooks with `git add -u`
+5. **Handle pre-commit modifications**: Re-add the same paths the hooks modified
 6. **Create commit** with conventional commit message format
 7. **Include detected issue references** from Step 2 in the commit message footer as `Refs #N`:
    - Add high-confidence matches automatically

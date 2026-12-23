@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "release-please workflow file, manifest, and config for a single-package repo — setup and compliance audit. Use when adding release-please or upgrading release-please-action."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(curl *), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix]"
@@ -62,6 +62,8 @@ Determine appropriate release-type from detected package files:
 
 - **node**: Has `package.json` (default for frontend/backend apps)
 - **python**: Has `pyproject.toml` without `package.json`
+- **rust**: Has `Cargo.toml` with a `[package]` version (a `[workspace.package]` version needs `simple`, see [REFERENCE.md](REFERENCE.md) § Rust Workspaces)
+- **go**: Has `go.mod`
 - **helm**: Infrastructure with Helm charts
 - **simple**: Generic projects
 
@@ -89,7 +91,7 @@ Determine appropriate release-type from detected package files:
 **Config file checks**:
 - Valid release-type for project
 - changelog-sections includes `feat` and `fix`
-- Appropriate plugins (e.g., `node-workspace` for Node projects)
+- Appropriate plugins (`node-workspace` for a repo with npm workspaces; a single package needs none)
 - `python` with a committed `uv.lock`: a `toml` extra-file on `uv.lock` that
   selects the project's own `[[package]]` entry. Without it every release PR
   fails `uv sync --locked` / `uv lock --check`. A `release-lock.yml` (or any
@@ -170,7 +172,7 @@ checked:
 - **First release version** — with no release tag the manifest is ignored;
   set `initial-version` in the config or the first release is `1.0.0`
 - **Rust workspaces** — the `# x-release-please-version` marker and the
-  `Cargo.lock` sync step are in [REFERENCE.md](REFERENCE.md) § Rust Workspaces
+  `Cargo.lock` extra-file are in [REFERENCE.md](REFERENCE.md) § Rust Workspaces
 - CHANGELOG.md is managed by release-please - never edit manually
 - Version fields in package.json/pyproject.toml are managed automatically
 - Works with `conventional-pre-commit` hook for commit validation

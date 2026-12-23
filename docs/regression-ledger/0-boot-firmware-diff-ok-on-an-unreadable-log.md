@@ -1,0 +1,1 @@
+| `boot-firmware-diff.sh` reported no differences when it could not read the log | A failed read gave two empty inputs, which compare equal | `plugins/bios-plugin/skills/bios-update-diff/scripts/tests/test-boot-firmware-diff.sh` | PR #TBD |

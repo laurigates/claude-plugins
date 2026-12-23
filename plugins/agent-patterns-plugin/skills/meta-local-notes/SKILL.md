@@ -5,7 +5,7 @@ allowed-tools: Read, Edit, Write, Grep, Glob, Bash(ssh *), Bash(gh api *), Bash(
 model: opus
 created: 2026-08-13
 modified: 2026-12-20
-reviewed: 2026-08-13
+reviewed: 2026-12-23
 ---
 
 # Machine-Local Notes: Verify, Then Trim

@@ -1,12 +1,12 @@
 ---
 name: attributes-collect
 description: Collect codebase health attributes as structured JSON. Use when assessing project health before routing to specialized agents via attributes-route.
-allowed-tools: Bash(test *), Bash(wc *), Read, Glob, Grep, TodoWrite
+allowed-tools: Bash(test *), Bash(wc *), Bash(git ls-files *), Read, Write, Glob, Grep, TodoWrite
 args: "[--output <path>] [--categories <list>]"
-argument-hint: "[--output .claude/attributes.json]"
+argument-hint: "[--output .claude/attributes.json] [--categories docs,tests]"
 created: 2026-03-15
-modified: 2026-03-15
-reviewed: 2026-03-15
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /attributes:collect
@@ -26,12 +26,12 @@ Collect structured codebase health attributes with severity and remediation acti
 
 | Parameter | Description |
 |-----------|-------------|
-| `--output <path>` | Write JSON to file (default: stdout) |
+| `--output <path>` | Write JSON to file (default: stdout). `/attributes:route`, `/attributes:dashboard` and the session-start cue read `.claude/attributes.json`, so use that path to feed them |
 | `--categories <list>` | Comma-separated categories to check: docs,tests,security,quality,ci |
 
 ## Execution
 
-Perform these checks and output structured JSON.
+Perform these checks and output structured JSON. Emit an attribute only when its check fails. With `--categories`, run only the steps for the named categories.
 
 ### Step 1: Documentation Attributes
 
@@ -40,12 +40,11 @@ Check for these files and emit attributes:
 | Check | Attribute ID | Severity |
 |-------|-------------|----------|
 | README.md exists | `missing-readme` | high |
-| README.md > 200 chars | `short-readme` | low |
+| README.md > 200 chars (only when it exists) | `short-readme` | low |
 | CLAUDE.md exists | `missing-claude-md` | medium |
 | docs/ directory exists | `no-docs-directory` | low |
 | LICENSE file exists | `missing-license` | low |
 
-Score: Start at 0, add points per check (max 20).
 
 ### Step 2: Testing Attributes
 
@@ -55,17 +54,19 @@ Score: Start at 0, add points per check (max 20).
 | Test config file exists (vitest, jest, pytest, etc.) | `no-test-config` | medium |
 | CI workflow runs tests | `no-ci-tests` | high |
 
-Test configs to look for: `vitest.config.{ts,js}`, `jest.config.{js,ts}`, `pytest.ini`, `conftest.py`, `playwright.config.ts`
+Test configs to look for: `vitest.config.*`, `jest.config.*`, `playwright.config.*`, `pytest.ini`, `conftest.py`, a `[tool.pytest]` or `[tool.pytest.ini_options]` table in `pyproject.toml`, a `jest` key in `package.json`. Rust and Go need no config file: treat a `Cargo.toml` or `go.mod` as passing this check, and inline tests (`#[cfg(test)]`, `*_test.go`) as passing the directory check.
 
 ### Step 3: Security Attributes
 
 | Check | Attribute ID | Severity |
 |-------|-------------|----------|
 | .gitignore exists | `missing-gitignore` | high |
-| .env file NOT committed | `env-file-committed` | critical |
+| .env file NOT tracked by git | `env-file-committed` | critical |
 | Pre-commit hooks configured | `no-pre-commit-hooks` | medium |
 | Security scanning in CI | `no-security-scanning` | high |
-| Dependabot configured | `no-dependabot` | low |
+| Dependabot or Renovate configured | `no-dependabot` | low |
+
+An untracked local `.env` is normal. Only a tracked one is a finding, so ask git, not the filesystem: `git ls-files '.env' '*/.env'` prints the tracked files and nothing when there are none.
 
 ### Step 4: Code Quality Attributes
 
@@ -80,11 +81,35 @@ Test configs to look for: `vitest.config.{ts,js}`, `jest.config.{js,ts}`, `pytes
 | Check | Attribute ID | Severity |
 |-------|-------------|----------|
 | CI workflows exist | `no-ci-workflows` | high |
-| Workflows dir has files | `empty-workflows-dir` | medium |
+| Workflows dir has files (only when the directory exists) | `empty-workflows-dir` | medium |
 
-### Step 6: Output
+An existing but empty workflows directory is `empty-workflows-dir` alone, not also `no-ci-workflows`.
 
-Output JSON matching this schema:
+### Step 6: Score
+
+Each checked category starts at 20. Subtract per finding, with a floor of 0:
+
+| Severity | Points |
+|----------|--------|
+| critical | 10 |
+| high | 6 |
+| medium | 4 |
+| low | 2 |
+
+`overall` is the sum of the checked categories and `max_score` is 20 × their number. Grade on `overall / max_score`: A ≥ 90%, B ≥ 80%, C ≥ 70%, D ≥ 60%, otherwise F. The `git-repo-agent` collector weighs its checks differently, so compare scores only between runs of the same collector.
+
+### Step 7: Output
+
+Give each attribute one action. `target` is a routing name that `/attributes:route` maps to an agent:
+
+| Category | `target` | `auto_fixable` |
+|----------|----------|----------------|
+| docs | `docs` | true, except `missing-license` (the owner picks the license) |
+| tests | `test_runner` | true |
+| security | `security` | true, except `env-file-committed` (the secrets need rotating by a person) |
+| quality, ci | `configure` | true |
+
+Output JSON matching this schema (here a repo whose only finding is the README):
 
 ```json
 {
@@ -104,10 +129,10 @@ Output JSON matching this schema:
     }
   ],
   "scores": {
-    "overall": 72,
-    "grade": "C",
+    "overall": 94,
+    "grade": "A",
     "max_score": 100,
-    "categories": {"docs": 15, "tests": 12, "security": 8, "quality": 17, "ci": 20}
+    "categories": {"docs": 14, "tests": 20, "security": 20, "quality": 20, "ci": 20}
   }
 }
 ```
@@ -121,6 +146,7 @@ If `--output` is specified, write the JSON to that file.
 | Full attribute collection | `/attributes:collect` |
 | Save to file | `/attributes:collect --output .claude/attributes.json` |
 | Specific categories | `/attributes:collect --categories security,tests` |
-| Check README exists | `test -f README.md && echo exists \|\| echo missing` |
-| Check test dir | `test -d tests \|\| test -d test && echo exists \|\| echo missing` |
-| Count README chars | `wc -c < README.md 2>/dev/null \|\| echo 0` |
+| Check README exists (exit 0 = yes) | `test -f README.md` |
+| Check test dir (exit 0 = yes) | `test -d tests \|\| test -d test` |
+| Tracked .env files | `git ls-files '.env' '*/.env'` |
+| Count README bytes | `wc -c < README.md` |

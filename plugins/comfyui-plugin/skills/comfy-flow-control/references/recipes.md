@@ -2,61 +2,37 @@
 
 Worked routing graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
 
-## Recipes
-
-### Toggleable LoRA stack with bypass
-
-You have 3–8 LoRAs stacked into a chain. You want each one individually
-toggleable, with a master "all off" too.
+## Toggleable LoRA stack
 
 ```
-UNETLoader ─┐
-            │
-            ▼
-rgthree Power Lora Loader  ← per-row: enabled (bool), name, strength
-            │
-            ▼
-ModelSamplingAuraFlow (or whatever)
+UNETLoader ─► Power Lora Loader (rgthree) ─► sampler chain
+              (one row per LoRA: on/off, name, strength)
 ```
 
-- One node holds the stack. UI per-row toggle + strength.
-- Group the loader + downstream sampler nodes; right-click → Mute
-  Group to bypass the whole branch when prototyping.
-- To make a *single* LoRA toggleable as a separate node, wrap with
-  Crystools `CSwitchBooleanAny`: bool=on → goes through `LoraLoaderModelOnly`,
-  bool=off → bypasses straight to the next stage.
+- "Toggle All" on the node switches every row at once.
+- A disabled row is not loaded, so leaving it in the stack costs nothing.
+- To drive one LoRA from a BOOLEAN in the graph, use `ComfySwitchNode`:
+  `on_true` = the output of `LoraLoaderModelOnly`, `on_false` = the model that
+  feeds that loader.
 
-### Optional upscale pass with lazy switch
-
-User sometimes wants a 2× upscale, sometimes doesn't. Without lazy
-evaluation, the upscale chain (model loader + KSampler + VAEDecode)
-runs even when discarded.
+## Optional upscale pass
 
 ```
-                              ┌── on_true: UpscaleModelLoader → Sampler → VAEDecode ──┐
-SaveImage upstream ────────── ┤                                                       ├── SaveImage
-                              └── on_false: passthrough ─────────────────────────────┘
-                                 ▲
-                                 │
-                              Crystools CSwitchBooleanImage (lazy)
+image ─┬─► upscale chain ─► on_true  ┐
+       └──────────────────► on_false ┴─► ComfySwitchNode ─► SaveImage
+                    PrimitiveBoolean ─► switch
 ```
 
-- The Crystools switch is lazy → when bool=False, the entire upscale
-  chain is skipped, not just discarded.
-- Bool can come from a `PrimitiveBoolean`, a `RgthreeContext` field, or
-  an `easy compare` predicate.
+The switch is lazy, so with the boolean off no node of the upscale chain runs,
+its model loader included. The files that the chain names must still exist,
+because the unselected branch is validated.
 
-### Migrating a workflow off broadcast wires for review
+## Turn broadcast wires into real links
 
-When sharing a workflow that uses `Anything Everywhere`, the rest of
-the graph has unconnected input sockets that "look" wrong but work
-fine because of the broadcaster. For readability when sending the
-workflow to someone:
+Before sharing a workflow that uses `Anything Everywhere`, or running it
+through a script:
 
-1. Right-click `Anything Everywhere` → "Show connections" (frontend
-   flag in the rgthree side panel) — renders dashed lines.
-2. Manually wire what the broadcaster was implicitly doing.
-3. Delete the broadcaster node.
-
-Reverse the process when receiving a wired workflow you want to
-clean up.
+1. Right-click the canvas to show the broadcast links and check them.
+2. Right-click the canvas and choose **Convert all UEs to real links**, or
+   **Convert to real links** on a single node.
+3. Delete the broadcasters that no longer send anything.

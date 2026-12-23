@@ -153,6 +153,22 @@ print("true" if ok and "agent" not in str(fm.get("tools", "")).lower() else "fal
 PY
 )"
 
+# A bare `Agent` allows every type; pi needs `all`, since an omitted key means
+# the agent cannot delegate at all.
+mkdir -p "$fixture/src-router/plugins/demo-plugin/agents"
+cat > "$fixture/src-router/plugins/demo-plugin/agents/router.md" <<'MD'
+---
+name: router
+description: Delegates to any agent.
+tools: Read, Agent
+---
+
+# Router Agent
+MD
+python3 "$exporter" "$fixture/src-router" "$fixture/out-router" >/dev/null 2>&1
+assert "a bare Agent becomes allowed_subagents: all" \
+  "$(grep -qx 'allowed_subagents: all' "$fixture/out-router/agents/router.md" && echo true || echo false)"
+
 assert "maxTurns -> max_turns; skills list preserved; unreviewed keys dropped" \
   "$(python3 - "$out_agent" <<'PY'
 import sys, yaml
@@ -263,7 +279,7 @@ echo "=== TEST I: recipes exist, install is additive, no network step ==="
 assert "justfile carries export-pi-agents and install-pi-agents" \
   "$(grep -q '^export-pi-agents' "$justfile" && grep -q '^install-pi-agents' "$justfile" && echo true || echo false)"
 assert "setup-pi wires the export in" \
-  "$(grep -qE '^setup-pi( \*plugins)?:.*install-pi-agents' "$justfile" && grep -A 25 '^install-pi-agents' "$justfile" | grep -q 'export-pi-agents.py' && echo true || echo false)"
+  "$(grep -A 4 '^setup-pi \*plugins:' "$justfile" | grep -q '{{harness}} sync pi' && grep -A 25 '^install-pi-agents' "$justfile" | grep -q 'export-pi-agents.py' && echo true || echo false)"
 # The install must never rm -rf the target: ~/.pi/agent/agents/ is shared with
 # agents the user wrote, and a clobbering install is unrecoverable.
 # shellcheck disable=SC2016  # $target is a literal to match in the justfile, not an expansion
@@ -484,8 +500,6 @@ if command -v just >/dev/null 2>&1; then
 else
   echo "SKIP: just not available — install-pi-agents name-check case not run"
 fi
-assert "setup-pi passes its plugin names to install-pi-agents" \
-  "$(grep -qE '^setup-pi \*plugins:.*\(install-pi-agents [^)]*plugins\)' "$justfile" && echo true || echo false)"
 
 echo ""
 echo "=== SUMMARY ==="

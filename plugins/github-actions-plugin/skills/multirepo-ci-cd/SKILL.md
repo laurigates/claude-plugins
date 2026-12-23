@@ -3,15 +3,15 @@ name: multirepo-ci-cd
 description: "Diagnose a CI failure or roll a workflow out across many repos. Use when debugging a red check in a multi-repo org, promoting a shared reusable-*.yml, or re-triggering a PR after a @main fix."
 allowed-tools: Bash(git fetch *), Bash(git log *), Bash(git pull *), Bash(gh repo list *), Bash(gh api *), Bash(base64 *), Bash(awk *), Bash(gh pr create *), Bash(gh pr update-branch *), Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-11-14
-reviewed: 2026-09-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Multi-Repo CI/CD Discipline
 
 Org-agnostic lessons for working across a portfolio of repos that share
-reusable workflows. The org-specific workflow catalogs live in the child rules
-(`*/.claude/rules/ci-cd-workflows.md`).
+reusable workflows. An organization's own workflow
+catalog belongs in its rules, not here.
 
 ## When to Use This Skill
 
@@ -58,11 +58,12 @@ adding a thin caller to every repo of a class, three things bite if missed:
    ```
    sha=$(gh api repos/<owner>/$r/git/ref/heads/main --jq .object.sha)
    gh api -X POST repos/<owner>/$r/git/refs -f ref=refs/heads/$BRANCH -f sha=$sha
-   gh api -X PUT repos/<owner>/$r/contents/$PATH -f message=$MSG -f content=$B64 -f branch=$BRANCH
-   gh pr create -R <owner>/$r --base main --head $BRANCH -a laurigates --title "$MSG" --body "$BODY"
+   gh api -X PUT "repos/<owner>/$r/contents/$FILE" -f message="$MSG" -f content="$B64" -f branch="$BRANCH"
+   gh pr create -R <owner>/$r --base main --head $BRANCH -a @me --title "$MSG" --body "$BODY"
    ```
-   Loop sequentially (not a parallel batch — siblings cancel on the first
-   non-zero exit), and skip a repo if the file already exists on `main`. Title
+   Name the variable `FILE`, never `PATH`: assigning `PATH` breaks every later
+   command. `B64` is the file in base64 without line breaks (GNU `base64 -w0`).
+   Loop sequentially, and skip a repo if the file already exists on `main`. Title
    the caller PR `ci:` so release-please does not cut a version bump for a
    CI-only change. When the running gh user is the repo owner, omit
    `--add-reviewer` (self-review is rejected 422).
@@ -100,21 +101,25 @@ isn't used anywhere," because a checkout predating an adoption simply lacks it.
   (`gh repo list <owner> --json name,isArchived,isFork`) — a local directory
   can be a fork, an archived repo, or have no remote at all.
 
-## Landing a `@main` Reusable-Workflow Fix on an Existing PR — Re-Trigger, Don't Re-Run
+## Landing a `@main` Reusable-Workflow Fix on an Existing PR — Re-Trigger, Don't Re-Run Failed Jobs
 
 After you merge a fix to a `reusable-*.yml` on the `.github` repo's `main`,
 the open PRs whose callers pin `@main` do **not** pick it up by re-running the
-failed check. **A GitHub re-run replays the original run against the workflow
-resolution it was first dispatched with** — including the exact commit the
-`@main` reusable workflow resolved to at that time. So `gh run rerun` /
-"Re-run failed jobs" / the `rerun-failed-jobs` API all replay the *stale*
-reusable workflow and fail identically, even though `main` is now fixed.
+failed jobs. [GitHub's rule](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#behavior-of-reusable-workflows-when-re-running-jobs):
+
+| Re-run | Reusable workflow it uses |
+|---|---|
+| Failed jobs or one job (`gh run rerun --failed`, `--job`, "Re-run failed jobs") | The commit the first attempt resolved to: the *stale* one, so it fails identically |
+| All jobs (`gh run rerun <id>`, "Re-run all jobs") | The reference as it is now, so it picks up the fix |
+
+Either way the **caller's** workflow file and the checkout stay at the original
+commit, so a fix in the caller, or in the code on `main`, needs a new event.
 
 The tell: you read the re-run's log and it shows the *old* behaviour (the
 command you just replaced still running), not your fix.
 
-**Fix: force a fresh `pull_request` event**, which re-resolves `@main` at
-dispatch time and picks up the merged fix. Cheapest first:
+**Fix: force a fresh `pull_request` event**, which re-resolves `@main` and
+checks out the current merge result. Cheapest first:
 
 ```
 gh pr update-branch <n> -R <owner>/<repo>   # fires `synchronize`; no-op-safe if already current

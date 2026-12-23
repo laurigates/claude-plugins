@@ -7,8 +7,9 @@ filling in `src/index.ts` (and `<module>.py` on the `backend` variant), after
 
 ## What you get
 
-A repo where `just check` (typecheck + build + lint + test) passes from the
-first commit: `pyproject.toml` (`[tool.comfy]` metadata with `includes =
+A repo where `just check` (typecheck + build + lint + test) has one failure left,
+the artwork gate `test_registry_display_assets_present`, until the glyph is drawn
+and `just assets` has run: `pyproject.toml` (`[tool.comfy]` metadata with `includes =
 ["web/dist"]` and `Icon`/`Banner` wired to the raw-GitHub PNG URLs, ruff config,
 dev deps), `.github/workflows/` (`ci.yml`, `publish.yml`, `release-please.yml`,
 `registry-health.yml`, `clear-autorelease-labels.yml`),
@@ -21,7 +22,7 @@ would be a second runner opening its own Dependency Dashboard issue), strict
 `vitest.config.js`, `package.json`
 (bun scripts; modal variants add `@laurigates/comfy-modal-kit`; the build
 carries a `--banner` provenance comment naming what the bundle inlines),
-`tests/` (a green pytest + vitest smoke test, plus
+`tests/` (a pytest + vitest smoke test, plus
 `test_publish_hygiene.py` — simulates the comfy-cli tarball and pins the
 registry scan surface; kept byte-identical across all pack repos),
 `src/index.ts` + `src/comfyui-shims.d.ts`,
@@ -78,7 +79,7 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   left `comfyui-touch-shim` shipping the raw 512×512 full-bleed placeholder).
   Edit the SVG and re-run `just assets` to keep the PNG in sync.
 - Action/tool versions in the generated workflows mirror the reference packs as
-  of scaffolding; Dependabot/Renovate will bump them. The biome pin is
+  of scaffolding; Renovate bumps them. The biome pin is
   single-sourced in `scaffold.py`'s `BIOME_VERSION` constant so biome.json,
   pre-commit, CI, and the justfile never drift (a guard in
   `scripts/plugin-compliance-check.sh` enforces this).

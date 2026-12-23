@@ -1,43 +1,34 @@
-# ComfyUI conditionals — Probes, Logicutils, Iterator Stop
+# ComfyUI conditionals — Probes, Logicutils, Auto-Queue Stop
 
-Per-node detail behind the "Which compare node?" table: the null / empty / type probes with their use cases, the `comfyui-logicutils` string / bitwise / invert gates, and the Impact iterator stop. Entry point: [`../SKILL.md`](../SKILL.md).
+Null / empty / type probes, the `comfyui-logicutils` gates, and stopping repeated queueing from a predicate. Entry point: [`../SKILL.md`](../SKILL.md).
 
 ## Null / empty / type probes
 
-| Probe | Returns BOOLEAN when |
+| Type | Inputs | BOOLEAN is True when |
+|---|---|---|
+| `easy isNone` | `any` (required) | the value is None, `""`, `0` or `False` |
+| `ImpactIfNone` | `signal`, `any_input` (both optional) | `any_input` is present; `signal` passes through |
+| `easy isMaskEmpty` | `mask` | every mask pixel is 0 |
+| `ImpactIsNotEmptyMask` | `mask` | any mask pixel is not 0 |
+| `ImpactIsNotEmptySEGS` | `segs` | the detector returned at least one segment |
+| `easy isFileExist` | `file_path`, `file_name`, `file_extension` | the joined path is a file |
+| `easy isSDXL` | `optional_pipe` or `optional_clip` | the text encoder is an SDXL one; it does not take a MODEL |
+
+`ImpactIsNotEmptyMask` and `ImpactIsNotEmptySEGS` feed `easy blocker` directly,
+without a NOT in between.
+
+## Logicutils
+
+| Type | Behaviour |
 |---|---|
-| `easy isNone` | Input is None / unwired / a placeholder |
-| `ImpactIfNone` | Same, plus passes the non-None value through (combines probe + pass-through) |
-| `easy isMaskEmpty` | All mask pixels are zero (no positive area) |
-| `easy isFileExist` | Filesystem path resolves to a real file |
-| `easy isSDXL` | The CLIP / pipe / model identifies as SDXL architecture |
+| `LogicGateCompareString` (title "AContainsB(String)") | `re.search(regex, input2)`; the pattern goes in `regex`, the text in `input2` |
+| `LogicGateCompare` (title "ABiggerThanB") | `input1 > input2` only |
+| `LogicGateAnd`, `LogicGateOr`, `LogicGateInvertBasic` | Python truthiness on any type; the invert output is untyped |
+| `LogicGateBitwiseAnd` / `Or` / `Xor` / `Not` / `Shift` | integer bit operations |
 
-Use cases:
+## Stopping auto-queue
 
-- Detector pipelines: `isMaskEmpty(face_mask)` → blocker to skip
-  detailer when no face is found.
-- Optional reference image: `isFileExist(ref_path)` → switch between
-  "use reference" and "no reference" branches.
-- Multi-architecture workflows that need different sampler defaults:
-  `isSDXL(pipe)` → switch sampler configuration.
-
-## Logicutils — strings, bits, regex
-
-`comfyui-logicutils` is the sole source for:
-
-- **Regex / substring on strings** — `LogicGateCompareString` (also
-  registered as `AContainsB`). Pass a regex pattern in `b`, a string
-  in `a`, get BOOLEAN.
-- **Bitwise integer ops** — for flags packed into a single INT.
-  Niche; mostly useful when interfacing with external systems that
-  send flag bitmasks.
-- **`LogicGateInvertBasic`** — generic invert that handles any
-  truthy/falsy input (more lenient than `ImpactNeg`, which expects
-  strict BOOLEAN).
-
-## Iterator stop
-
-`ImpactConditionalStopIteration` — only useful inside an Impact
-detector→detailer iterator loop. Takes a BOOLEAN; when True, halts
-the iterator's next round. The iterator must support stop signals
-(detector-pipeline variants do; non-iterating Impact paths ignore it).
+`ImpactConditionalStopIteration` takes a BOOLEAN `cond`. When it is True the
+node tells the browser tab to stop re-queueing, i.e. it turns off Run (Instant)
+or Run (On Change). It does not end a detector loop, a loop node or the
+current run, and it has no effect on a prompt queued through the API.

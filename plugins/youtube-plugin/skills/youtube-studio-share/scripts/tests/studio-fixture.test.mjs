@@ -26,7 +26,7 @@ const UI = {
         shared: d => `Jaettu yksityisesti kaikille osoitteessa ${d} (tallenna jakaaksesi)`, oops: 'Hups, jotain meni pieleen' },
 };
 
-const page = (t, { labelDomain = 'forumvirium.fi', notifyChecked = true } = {}) => `<!doctype html><html lang="x"><body>
+const page = (t, { labelDomain = 'example.com', notifyChecked = true } = {}) => `<!doctype html><html lang="x"><body>
   <div id="textbox" contenteditable="true">Old title</div>
   <div><div id="textbox" contenteditable="true">0:00 Intro</div></div>
   <ytcp-error-section hidden><span>${t.oops}</span></ytcp-error-section>
@@ -62,7 +62,7 @@ function load(t, opts) {
   $('#notify').addEventListener('click', e => toggle(e.currentTarget));
   $('#dlg-done').addEventListener('click', () => {
     $('#share-dlg').setAttribute('hidden', '');
-    if ($('#org').getAttribute('aria-checked') === 'true') $('#vis-value').textContent = t.shared(opts?.labelDomain || 'forumvirium.fi');
+    if ($('#org').getAttribute('aria-checked') === 'true') $('#vis-value').textContent = t.shared(opts?.labelDomain || 'example.com');
   });
   $('#vis-done').addEventListener('click', () => $('#vis-popup').setAttribute('hidden', ''));
   $('#save').addEventListener('click', () => { $('#vis-value').textContent = $('#vis-value').textContent.replace(/ \(.*\)$/, ''); });
@@ -81,11 +81,11 @@ function load(t, opts) {
 for (const lang of ['en', 'fi']) {
   test(`${lang}: shareWithOrg ticks org access, unticks notify, leaves it unsaved`, async () => {
     const { w, $ } = load(UI[lang]);
-    const r = await w.ytStudio.shareWithOrg({ domain: 'forumvirium.fi', timeout: 1500 });
+    const r = await w.ytStudio.shareWithOrg({ domain: 'example.com', timeout: 1500 });
     assert.equal($('#org').getAttribute('aria-checked'), 'true');
     assert.equal($('#notify').getAttribute('aria-checked'), 'false', 'Notify via email must end unchecked');
     assert.equal(r.unsaved, true);
-    assert.match(r.visibility, /forumvirium\.fi/);
+    assert.match(r.visibility, /example\.com/);
     const s = await w.ytStudio.save();
     assert.equal(s.saved, true);
     assert.doesNotMatch($('#vis-value').textContent, /\(/);
@@ -93,7 +93,7 @@ for (const lang of ['en', 'fi']) {
 
   test(`${lang}: probe resolves the textboxes and ignores hidden error templates`, () => {
     const { w } = load(UI[lang]);
-    const p = w.ytStudioProbe({ domain: 'forumvirium.fi' });
+    const p = w.ytStudioProbe({ domain: 'example.com' });
     assert.equal(p.verdict, 'ok');
     assert.equal(p.videoId, 'abc123');
     assert.equal(p.hiddenErrorTemplates, 1);
@@ -102,15 +102,15 @@ for (const lang of ['en', 'fi']) {
 }
 
 test('a tab signed in to another Workspace fails at the org checkbox', async () => {
-  const { w, $ } = load(UI.en, { labelDomain: 'example.com' });
-  await assert.rejects(w.ytStudio.shareWithOrg({ domain: 'forumvirium.fi', timeout: 600 }), /grant org view access/);
+  const { w, $ } = load(UI.en, { labelDomain: 'other.example' });
+  await assert.rejects(w.ytStudio.shareWithOrg({ domain: 'example.com', timeout: 600 }), /grant org view access/);
   assert.equal($('#org').getAttribute('aria-checked'), 'false');
 });
 
 test('a visible error section stops shareWithOrg before any click', async () => {
   const { w, $ } = load(UI.en);
   $('ytcp-error-section').removeAttribute('hidden');
-  await assert.rejects(w.ytStudio.shareWithOrg({ domain: 'forumvirium.fi', timeout: 600 }), /error before starting/);
+  await assert.rejects(w.ytStudio.shareWithOrg({ domain: 'example.com', timeout: 600 }), /error before starting/);
   assert.ok($('#vis-popup').hasAttribute('hidden'));
 });
 

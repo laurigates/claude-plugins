@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-11-13
-reviewed: 2026-07-26
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Validate ADR relationships, domain consistency, and duplicate ADR numbers. Use when auditing ADRs before release, finding broken supersedes/extends links, cycles, or number collisions.
 args: "[--report-only]"
 argument-hint: "--report-only to validate without prompting for fixes"
-allowed-tools: Read, Bash(find *), Bash(ls *), Bash(wc *), Bash(grep *), Bash(head *), Bash(sed *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-adr-numbers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/generate-adr-index.sh *), Bash(jq *), Bash(date *), Bash(mv *), Glob, Grep, Edit, AskUserQuestion
+allowed-tools: Read, Bash(find *), Bash(ls *), Bash(wc *), Bash(grep *), Bash(head *), Bash(sed *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-adr-numbers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/generate-adr-index.sh *), Bash(jq *), Bash(date *), Bash(mv *), Bash(echo *), Bash(test *), Glob, Grep, Edit, AskUserQuestion
 name: blueprint-adr-validate
 ---
 
@@ -28,7 +28,6 @@ Validate Architecture Decision Records for relationship consistency, reference i
 - ADR directory exists: !`find . -path '*/docs/adrs' -maxdepth 2 -type d`
 - ADR count: !`find . -path '*/docs/adrs/*' -name "*.md" -type f`
 - Domain-tagged ADRs: !`find . -path '*/docs/adrs/*' -maxdepth 3 -name '*.md' -exec grep -l "^domain:" {} +`
-- Flag: !`echo "${1:---}"`
 
 ## Parameters
 
@@ -45,7 +44,7 @@ Execute complete ADR validation and remediation workflow:
 
 1. Check for ADR directory at `docs/adrs/`
 2. If missing → Error: "No ADRs found in docs/adrs/"
-3. Parse all ADR files: `ls docs/adrs/*.md`
+3. Parse all ADR files except `README.md`: `ls docs/adrs/*.md`
 4. Extract frontmatter for each ADR: number, id, created, modified, status, domain, supersedes, superseded-by, extends, relates-to
 
 ### Step 2: Validate reference integrity
@@ -54,11 +53,11 @@ For each ADR, validate:
 
 1. **supersedes references**: Verify target exists, target status = "Superseded", target has reciprocal superseded-by
 2. **extends references**: Verify target exists, warn if target is "Superseded"
-3. **related references**: Verify all targets exist, warn if one-way links
+3. **relates-to references**: Verify all targets exist, warn if one-way links
 4. **self-references**: Flag if ADR references itself
 5. **circular chains**: Detect cycles in supersession graph
 6. **Cross-workspace references** (v3.3.0+, manifests with `workspaces.role`):
-   Recognise these reference forms in supersedes/extends/related fields:
+   Recognise these reference forms in supersedes/extends/relates-to fields:
    - `ADR-NNN` — local to the current workspace (existing behaviour).
    - `<workspace-path>/ADR-NNN` — points into a sibling/child workspace. Resolve
      by reading `<workspace-path>/docs/adrs/` from the monorepo root. Warn if
@@ -155,7 +154,7 @@ table, delete that table — the generated block is authoritative.
 
 Compile comprehensive report showing:
 - Summary: Total ADRs, domain-tagged %, relationship counts, status breakdown
-- Reference integrity: Supersedes, extends, related status (✅/⚠️/❌)
+- Reference integrity: Supersedes, extends, relates-to status (✅/⚠️/❌)
 - Errors found: Broken references, self-references, cycles
 - Warnings: Outdated extensions, one-way links
 - Domain analysis: Conflicts and untagged ADRs
@@ -171,26 +170,26 @@ If `--report-only` flag present:
 Ask user action via AskUserQuestion:
 - Fix all automatically (update status, add reciprocal links)
 - Review each issue individually
-- Export report to `docs/adrs/validation-report.md`
+- Export report to `docs/blueprint/adr-validation-report.md`
 - Skip for now
 
 Execute based on selection (see [REFERENCE.md](REFERENCE.md#remediation-procedures)).
 
 ### Step 7: Update task registry
 
-Update the task registry entry in `docs/blueprint/manifest.json`:
+Update the task registry entry in `docs/blueprint/manifest.json`. Replace `success` with the result and `0` with the number of ADRs validated:
 
 ```bash
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --arg result "${VALIDATION_RESULT:-success}" \
-  --argjson processed "${ADRS_VALIDATED:-0}" \
+  --arg result "success" \
+  --argjson processed 0 \
   '.task_registry["adr-validate"].last_completed_at = $now |
    .task_registry["adr-validate"].last_result = $result |
    .task_registry["adr-validate"].stats.items_processed = $processed' \
-  docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+  docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
-Where `VALIDATION_RESULT` is "success", "{N} warnings", or "failed: {reason}".
+The result is "success", "{N} warnings", or "failed: {reason}".
 
 ### Step 8: Report changes and summary
 

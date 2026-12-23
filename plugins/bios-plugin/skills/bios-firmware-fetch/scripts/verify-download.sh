@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify a downloaded file against a vendor manifest that lists sha256 and size,
 # such as Huawei's dbankcdn filelist.xml. The manifest is fetched fresh from the
-# vendor host, independently of whatever pointed at the download.
+# vendor host over https, independently of whatever pointed at the download.
 #
 # Usage: verify-download.sh <manifest-url-or-path> <file> [entry-name]
 #   entry-name   the <spath> of the entry to check (default: the file's basename)
@@ -16,8 +16,13 @@ entry=${3:-$(basename "$file")}
 
 if [ -f "$manifest" ]; then
   xml=$(cat "$manifest")
+elif [[ "$manifest" == https://* ]]; then
+  xml=$(curl -fsSL --proto '=https' --proto-redir '=https' -m 30 "$manifest")
 else
-  xml=$(curl -fsSL -m 30 "$manifest")
+  # Anyone on the path can rewrite a manifest fetched over http, hash included.
+  echo "STATUS=ERROR"
+  echo "REASON=insecure_manifest: $manifest is neither a file nor an https:// URL"
+  exit 1
 fi
 
 # Pull the <file> or <remotefile> block whose <spath> is the entry, then its

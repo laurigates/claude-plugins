@@ -1,9 +1,9 @@
 ---
 created: 2025-12-22
-modified: 2026-11-14
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Pick-a-component menu for infrastructure standards — configures only the selected ones. Use when setting up one or a few named components (linting, CI, containers, tests)."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(find *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, SlashCommand
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(find *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, Skill
 args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 name: configure-select
@@ -49,6 +49,7 @@ Execute this interactive component selection workflow:
 2. Auto-detect from file structure:
    - **infrastructure**: Has `terraform/`, `helm/`, `argocd/`, or `*.tf` files
    - **frontend**: Has `package.json` with vue/react dependencies
+   - **typescript**: Has any other `package.json` (`node` in an older standards file means the same)
    - **python**: Has `pyproject.toml` or `requirements.txt`
    - **rust**: Has `Cargo.toml`
 3. Report detected type to user
@@ -82,8 +83,9 @@ output:
 3. Selecting a domain selects all of its components. Skip components whose
    `TYPES` excludes the detected project type.
 
-Map each selected domain to its components' `/configure:X` commands (a
-`COMPONENT=configure-tests` row runs `/configure:tests`).
+Map each selected domain to its components' skills (a `COMPONENT=configure-tests`
+row runs `/configure:tests`, called through the `Skill` tool as
+`configure-plugin:configure-tests`).
 
 ### Step 4: Execute selected checks
 

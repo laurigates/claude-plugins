@@ -2,30 +2,22 @@
 
 Routing traps that silently pick the wrong input, run an unwanted branch, or drop a value. Entry point: [`../SKILL.md`](../SKILL.md) § Gotchas.
 
-## Gotchas
-
-- **`ComfySwitchNode` (core)** is widget-overridden by an input.
-  When you wire a BOOLEAN into the `switch` slot of `ComfySwitchNode`,
-  the node's own widget value is ignored — the connected input wins.
-  This bites you when the widget shows False but a connected
-  PrimitiveBoolean(True) is in effect.
-- **`Any Switch` (rgthree)** is eager — it evaluates *all* upstream
-  inputs before picking the first non-None. Don't use it as a
-  performance optimizer; use a typed `CSwitchBoolean*` for laziness.
-- **`Preview Bridge` swallows `ExecutionBlocker`**: if you tee a path
-  through Preview Bridge to inspect it, and the path is blocked, the
-  Preview shows nothing and the downstream abort doesn't propagate
-  through the bridge. Use `FastPreview` (`comfyui-kjnodes`) downstream
-  of a Preview Bridge when blockers may appear, or wire previews off
-  branches that can't be blocked.
-- **`ImpactConditionalBranch.cond` is BOOLEAN, not INT/FLOAT**.
-  `SimpleMathCondition` (essentials) returns FLOAT — convert with a
-  comparator before feeding the branch.
-- **Context Big silently drops mismatched slots**. If you wire an
-  `IMAGE` to a `Context Big.latent` slot the wire is ignored at
-  evaluation. Hover the Context outputs to check what's actually
-  populated.
-- **Easy-use loops expand at queue-time, not runtime**. A loop of 50
-  iterations becomes 50 copies of the body inside the queue's prompt
-  graph. Very large loops can OOM the *frontend* (browser) before
-  even reaching the backend.
+- **A linked input hides its widget.** With a link on `ComfySwitchNode.switch`,
+  the widget value is ignored, whatever it shows.
+- **An unwired side of `ComfySwitchNode` gives None**, without an error at the
+  switch. The next node fails instead.
+- **Selectors are typed.** A FLOAT or INT link into a BOOLEAN selector rejects
+  the prompt with `return_type_mismatch`. `SimpleMathCondition+` returns INT and
+  FLOAT, so it cannot drive a switch; the `BOOL` output of
+  `ComfyMathExpression` can.
+- **A blocked path blocks whatever it joins.** Every node with a blocker on an
+  executed input is skipped, output nodes and `PreviewBridge` included. Rejoin
+  with a lazy switch that selects the live side.
+- **`Context Switch` picks the first non-empty context, `Context Merge` the last
+  value.** Swapping one for the other reverses the precedence.
+- **Broadcasts do not exist in the API.** The server never sees
+  `Anything Everywhere` links, so an API prompt built from workflow JSON by a
+  script lacks them. Export from the browser, or convert to real links first.
+- **Large loops are large prompts.** Every iteration is a copy of the body with
+  its own outputs in memory, so a long loop over images costs RAM on the
+  server.

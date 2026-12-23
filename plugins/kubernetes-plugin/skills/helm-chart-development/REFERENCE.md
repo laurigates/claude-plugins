@@ -135,8 +135,8 @@ spec:
         },
         "tag": {
           "type": "string",
-          "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$",
-          "description": "Image tag (SemVer)"
+          "pattern": "^(v?[0-9]+\\.[0-9]+\\.[0-9]+)?$",
+          "description": "Image tag (SemVer); empty means appVersion"
         },
         "pullPolicy": {
           "type": "string",
@@ -193,13 +193,16 @@ spec:
 Schema validation runs automatically during:
 - `helm install`
 - `helm upgrade`
-- `helm template --validate`
+- `helm template`
 - `helm lint`
+
+`--skip-schema-validation` turns it off.
 
 ```bash
 # Validation errors will show:
-Error: values don't meet the specifications of the schema(s)
-- replicaCount: Invalid type. Expected: integer, given: string
+Error: values don't meet the specifications of the schema(s) in the following chart(s):
+mychart:
+- at '/replicaCount': got string, want integer
 ```
 
 ## Chart Documentation Templates
@@ -239,8 +242,8 @@ A Helm chart for deploying MyApp to Kubernetes.
 
 ## Prerequisites
 
-- Kubernetes 1.19+
-- Helm 3.0+
+- Kubernetes 1.25+
+- Helm 3.8+ (OCI registries)
 
 ## Installation
 
@@ -287,14 +290,14 @@ helm template testapp ./testchart \
 helm install testapp ./testchart \
   --namespace test \
   --create-namespace \
-  --dry-run \
+  --dry-run=server \
   --debug
 
 # 6. Install to test cluster
 helm install testapp ./testchart \
   --namespace test \
   --create-namespace \
-  --atomic \
+  --rollback-on-failure \
   --wait
 
 # 7. Run tests
@@ -321,11 +324,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3.7.0
+        with:
+          fetch-depth: 0  # ct compares with the target branch
 
       - name: Set up Helm
         uses: azure/setup-helm@v3.5
         with:
-          version: '3.12.0'
+          version: 'v4.3.3'
 
       - name: Lint Chart
         run: helm lint ./charts/mychart --strict
@@ -333,11 +338,13 @@ jobs:
       - name: Template Chart
         run: |
           helm template test ./charts/mychart \
-            --values ./charts/mychart/ci/test-values.yaml \
-            --validate
+            --values ./charts/mychart/ci/test-values.yaml
 
       - name: Install Chart Testing
         uses: helm/chart-testing-action@v2.9.0
+
+      - name: Create kind cluster  # ct install needs a cluster
+        uses: helm/kind-action@v1.15.2
 
       - name: Run Chart Tests
         run: ct lint-and-install --charts ./charts/mychart

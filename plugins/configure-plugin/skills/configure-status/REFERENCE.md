@@ -16,6 +16,7 @@ output), assess presence and validity from these files:
 | ArgoCD Automerge | `.github/workflows/argocd-automerge.yml` |
 | GitHub Pages | `.github/workflows/docs.yml`, `.github/workflows/*pages*.yml` |
 | Claude Plugins | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) |
+| Completions | a `completion`/`completions` subcommand in a CLI's source, `completions/` |
 | Gitattributes | `.gitattributes` |
 | Gitignore | `.gitignore` (managed Claude Code block) |
 | Worktreeinclude | `.worktreeinclude` |
@@ -25,17 +26,17 @@ output), assess presence and validity from these files:
 | README | `README.md` |
 | Surface | `surf.toml` |
 | Cache Busting | `next.config.*`, `vite.config.*`, `vercel.json`, `_headers` |
-| Tests | `vitest.config.*`, `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `.cargo/config.toml` |
+| Tests | `vitest.config.*`, `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest.ini_options]`, `.config/nextest.toml` |
 | Coverage | `vitest.config.* [coverage]`, `pyproject.toml [tool.coverage]`, `.coveragerc` |
 | API Tests | `**/pacts/`, `**/*.pact.json`, OpenAPI validation configs |
 | Integration Tests | `docker-compose.test.yml`, `tests/integration/` |
-| Load Tests | `k6/`, `artillery.yml`, `locustfile.py` |
-| Memory Profiling | `pyproject.toml [tool.pytest]` with `pytest-memray` |
-| Linting | `biome.json`, `pyproject.toml [tool.ruff]`, `clippy.toml` |
+| Load Tests | `tests/load/`, `**/*.k6.js`, `artillery.yml`, `locustfile.py` |
+| Memory Profiling | `pyproject.toml` with `pytest-memray` in its dependencies |
+| Linting | `biome.json`, `biome.jsonc`, `eslint.config.*`, `pyproject.toml [tool.ruff]`, `ruff.toml`, `clippy.toml` |
 | Dead Code | `knip.json`, `knip.ts`, `pyproject.toml [tool.vulture]` |
 | Feature Flags | OpenFeature SDK in deps, `flags.goff.yaml` |
 | Package Management | `uv.lock`, `bun.lock`, `bun.lockb` |
-| Mise | `mise.toml`, `.tool-versions` |
+| Mise | `mise.toml`, `.mise.toml`, `.config/mise.toml`, `.tool-versions` |
 | Editor | `.editorconfig`, `.vscode/settings.json`, `.vscode/extensions.json` |
 | MCP | `.mcp.json` |
 | Makefile | `Makefile` |

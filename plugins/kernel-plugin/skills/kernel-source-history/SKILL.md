@@ -1,10 +1,10 @@
 ---
 name: kernel-source-history
 description: "Kernel source at a tag: diff functions across releases and for-next. Use when citing kernel line numbers or checking a path changed upstream."
-allowed-tools: Bash(curl *), Bash(awk *), Bash(md5 *), Bash(gh api *), Read, Grep, Glob
+allowed-tools: Bash(curl *), Bash(awk *), Bash(git hash-object *), Bash(gh api *), Read, Grep, Glob
 created: 2026-11-02
-modified: 2026-11-14
-reviewed: 2026-11-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Kernel Source History
@@ -50,11 +50,12 @@ range extracts one body:
 ```bash
 for v in v7.0 v7.2 v7.3 v7.4-rc1; do
   printf '%s ' "$v"
-  awk '/^xfs_reflink_find_shared\(/,/^}/' "xfs_reflink.c-$v" | md5
+  awk '/^xfs_reflink_find_shared\(/,/^}/' "xfs_reflink.c-$v" | git hash-object --stdin
 done
 ```
 
-Equal hashes mean the body is byte-identical. When they differ, `diff` the
+Equal hashes mean the body is byte-identical; `e69de29b…` is the hash of nothing,
+so the pattern did not match. When they differ, `diff` the
 extracted bodies, not the whole files: most churn in a release is elsewhere.
 Check every function on the path you care about (a traced stack is the list),
 because the locking can move into a callee while the caller stays identical.
@@ -109,7 +110,7 @@ with its kernel version and arch:
 | Context | Command |
 |---|---|
 | One file at a tag | `curl -fsSL "$B/<path>?h=<tag>" -o <file>-<tag>` |
-| Function identical across tags? | `awk '/^<fn>\(/,/^}/' <file> \| md5` per tag |
+| Function identical across tags? | `awk '/^<fn>\(/,/^}/' <file> \| git hash-object --stdin` per tag |
 | Commit in a release? | `gh api repos/torvalds/linux/compare/<tag>...<sha> --jq .status` |
 | Subject of a commit | `gh api repos/torvalds/linux/commits/<sha> --jq '.commit.message \| split("\n")[0]'` |
 | Find a commit by subject | `gh api 'search/commits?q=repo:torvalds/linux+"<subject words>"' --jq '.items[].sha'` |

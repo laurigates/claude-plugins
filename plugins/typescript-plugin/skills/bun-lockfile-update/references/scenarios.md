@@ -13,7 +13,7 @@ merge conflict, or a dependency audit and cleanup.
 # Weekly/monthly routine
 bun update
 bun test
-git add bun.lock
+git add bun.lock package.json
 git commit -m "chore(deps): update dependencies"
 ```
 
@@ -24,8 +24,12 @@ git commit -m "chore(deps): update dependencies"
 # Check vulnerability report
 bun audit
 
-# Update vulnerable package to latest (may require --latest)
-bun update --latest <vulnerable-package>
+# Lowest safe versions within the declared ranges
+bun audit fix --dry-run
+bun audit fix
+
+# Still listed because a range in package.json excludes the fix
+bun audit fix --latest
 
 # Verify fix
 bun audit
@@ -33,9 +37,7 @@ bun audit
 # Test and commit
 bun test
 git add bun.lock package.json
-git commit -m "fix(deps): patch security vulnerability in <package>
-
-Fixes: CVE-XXXX-XXXXX"
+git commit -m "fix(deps): patch <package> for CVE-XXXX-XXXXX"
 ```
 
 ### Scenario 3: Major Version Upgrade
@@ -43,7 +45,7 @@ Fixes: CVE-XXXX-XXXXX"
 
 ```bash
 # 1. Create feature branch
-git checkout -b chore/upgrade-react-18
+git checkout -b chore/upgrade-react
 
 # 2. Update target package
 bun update --latest react react-dom
@@ -65,36 +67,34 @@ bun run lint
 # 7. Manual testing
 # (Test all critical flows)
 
-# 8. Commit and create PR
-git add .
-git commit -m "chore(deps): upgrade React 17 → 18
-
-BREAKING CHANGES:
-- Automatic batching changes render behavior
-- Updated ReactDOM.render to createRoot
-- Removed IE 11 support
-
-See docs/migration/react-18.md for details."
+# 8. Commit and create PR; explain the code changes in the body
+git add bun.lock package.json <changed-files>
+git commit -m "chore(deps): upgrade React 18 → 19"
 ```
 
 ### Scenario 4: Lockfile Conflict Resolution
 **Goal:** Resolve merge conflict in `bun.lock`
 
-```bash
-# 1. Accept either version (doesn't matter which)
-git checkout --theirs bun.lock  # Or --ours
+Resolve `package.json` first, then let Bun add what the kept lockfile lacks:
 
-# 2. Regenerate lockfile from package.json
-rm bun.lock
+```bash
+# 1. Resolve package.json by hand: usually both sides' dependencies
+
+# 2. Take one side of the lockfile whole. Its locked versions stay as they are
+git checkout --ours bun.lock
+
+# 3. Add the entries only the other side had
 bun install
 
-# 3. Verify installation
+# 4. Verify, then commit the resolution
+bun install --frozen-lockfile
 bun test
-
-# 4. Commit resolution
-git add bun.lock
-git commit -m "chore: resolve lockfile merge conflict"
+git add bun.lock package.json
+git commit --no-edit
 ```
+
+Do not run `bun install` while `bun.lock` still has conflict markers: Bun ignores
+the file and moves every package to the newest version in range.
 
 ### Scenario 5: Dependency Audit & Cleanup
 **Goal:** Remove unused dependencies and update remaining
@@ -104,7 +104,7 @@ git commit -m "chore: resolve lockfile merge conflict"
 bun pm ls  # List installed packages
 
 # 2. Check for unused dependencies
-npx depcheck  # Or manual review of package.json
+bunx knip --dependencies  # See the knip-dead-code skill
 
 # 3. Remove unused packages
 bun remove <unused-package>

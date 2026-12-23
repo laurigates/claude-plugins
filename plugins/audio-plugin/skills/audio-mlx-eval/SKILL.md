@@ -3,8 +3,8 @@ name: audio-mlx-eval
 description: Evaluate a TTS or audio model on Apple Silicon with mlx-audio — peak memory, real-time factor, Whisper check of tags, licence. Use when trying a big speech model on a Mac.
 allowed-tools: Bash(uv venv *), Bash(uv pip install *), Bash(hf download *), Bash(df -h *), Read, Write, Grep, Glob
 created: 2026-12-11
-modified: 2026-12-11
-reviewed: 2026-12-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Evaluate an Audio Model on Apple Silicon (MLX)
@@ -41,7 +41,7 @@ hf download <repo> --revision <sha>        # pin by commit
 ```
 
 - **Load offline by snapshot path**, not repo id. Downloading by sha leaves no
-  `refs/main`, so `load_model("<repo>")` with `HF_HUB_OFFLINE=1` raises
+  `refs/main`, so `load("<repo>")` with `HF_HUB_OFFLINE=1` raises
   `LocalEntryNotFoundError`. Pass
   `~/.cache/huggingface/hub/models--<org>--<name>/snapshots/<sha>`.
 - Record versions: `mlx-audio`, `mlx`, Python, model revision.
@@ -53,12 +53,18 @@ One process, model loaded once, a fixed prompt set covering what you need
 target language). Per clip:
 
 ```python
+from mlx_audio.tts.utils import load
+model = load(snapshot_path)              # once, outside the timing
+
 mx.random.seed(1)
 mx.reset_peak_memory()
 t0 = time.perf_counter()
-audio = model.generate(text=text)        # write WAV at the model's rate
+results = list(model.generate(text=text))   # a generator: no work until consumed
+audio = mx.concatenate([r.audio for r in results])
+mx.eval(audio)                           # MLX is lazy: force it inside the timing
 wall = time.perf_counter() - t0
 peak_gb = mx.get_peak_memory() / 1e9
+audio_s = audio.size / results[0].sample_rate   # write the WAV at this rate
 ```
 
 - Real-time factor = audio seconds / wall seconds. **Exclude the first clip**

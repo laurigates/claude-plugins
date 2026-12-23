@@ -3,3 +3,4 @@ valid:
   - "try { risky(); } catch (e) { console.error(e); throw e; }"
 invalid:
   - "try { risky(); } catch (e) { }"
+  - "try { risky(); } catch { }"

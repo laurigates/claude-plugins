@@ -8,10 +8,19 @@
 #   --created Date range filter (e.g., ">=2026-03-01", "2026-02-01..2026-03-01")
 #   --limit   Max repos to scan (default: 100)
 #
+# Counts come from the newest 100 runs of each repository in the range.
+#
 # Output: Per-repo run counts, org-wide totals, top consumers, failure hotspots.
 
 # shellcheck disable=SC2016  # jq expressions use $ for variable references, not shell expansion
 set -euo pipefail
+
+# On an HTTP error `gh api` prints the error body on stdout. Print only successes.
+api() {
+  local out
+  out=$(gh api "$@" 2>/dev/null) || return 1
+  printf '%s\n' "$out"
+}
 
 ORG=""
 CREATED=""
@@ -46,6 +55,10 @@ echo ""
 
 # Collect repos
 REPOS=$(gh repo list "$ORG" --json nameWithOwner --limit "$LIMIT" --jq '.[].nameWithOwner')
+if [[ -z "$REPOS" ]]; then
+  echo "No repositories found for $ORG"
+  exit 1
+fi
 REPO_COUNT=$(echo "$REPOS" | wc -l | tr -d ' ')
 echo "Scanning $REPO_COUNT repositories..."
 echo ""
@@ -65,7 +78,7 @@ printf "%-45s %6s %6s %6s %6s %6s\n" "Repository" "Total" "OK" "Fail" "Skip" "Ca
 printf "%-45s %6s %6s %6s %6s %6s\n" "---------" "-----" "----" "----" "----" "------"
 
 while IFS= read -r repo; do
-  result=$(gh api "/repos/$repo/actions/runs?${QUERY}" 2>/dev/null || echo '{"workflow_runs":[]}')
+  result=$(api "/repos/$repo/actions/runs?${QUERY}" || echo '{"workflow_runs":[]}')
   stats=$(echo "$result" | jq -r '
     .workflow_runs |
     {

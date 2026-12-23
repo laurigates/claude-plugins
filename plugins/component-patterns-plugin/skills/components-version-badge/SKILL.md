@@ -1,9 +1,9 @@
 ---
 created: 2025-02-03
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Version badge with build-info tooltip (version, commit, changelog). Use when adding version display to app header/footer for Next.js, Nuxt, SvelteKit, Vite, React, Vue, or Svelte.
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(node scripts/parse-changelog.mjs *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--location <header|footer|custom>]"
 argument-hint: "[--check-only] [--location <header|footer|custom>]"
 name: components-version-badge
@@ -24,11 +24,11 @@ Implement a version badge component that displays version number, git commit, an
 ## Context
 
 - Framework config: !`find . -maxdepth 1 \( -name "next.config.*" -o -name "nuxt.config.*" -o -name "svelte.config.*" -o -name "vite.config.*" \)`
-- Package manager: !`find . -maxdepth 1 \( -name "package.json" -o -name "bun.lockb" -o -name "pnpm-lock.yaml" \)`
+- Package manager: !`find . -maxdepth 1 \( -name "package.json" -o -name "bun.lock" -o -name "bun.lockb" -o -name "pnpm-lock.yaml" \)`
 - Styling: !`find . -maxdepth 1 \( -name "tailwind.config.*" -o -name "postcss.config.*" \)`
 - UI library: !`find . -maxdepth 1 -name "components.json"`
 - Changelog: !`find . -maxdepth 1 -name 'CHANGELOG.md'`
-- Version: !`find . -path '*/package.json' -maxdepth 2 -exec jq -r '.version // "unknown"' {} +`
+- Version: !`find . -maxdepth 1 -name package.json -exec jq -r '.version // "unknown"' {} +`
 
 ## Parameters
 
@@ -57,7 +57,7 @@ Detect the project's tech stack from the values in [Context](#context):
    - Plain React: React in dependencies without specific framework
 
 2. **Styling**:
-   - Tailwind CSS: `tailwind.config.*` or `@tailwind` in CSS
+   - Tailwind CSS: `tailwind.config.*` or `@tailwind` in CSS (v3); `@import "tailwindcss"` in CSS (v4, usually with no config file)
    - CSS Modules: `.module.css` files
    - styled-components: In dependencies
    - Emotion: `@emotion/*` in dependencies
@@ -79,17 +79,7 @@ Read `package.json` to identify dependencies. Check for framework config files, 
 
 ### Step 2: Create changelog parser script
 
-Create a build-time script that parses `CHANGELOG.md`:
-
-**Location**: `scripts/parse-changelog.mjs` (or appropriate location)
-
-```javascript
-// Script should:
-// 1. Read CHANGELOG.md
-// 2. Extract last 2 versions with their changes
-// 3. Categorize changes (feat, fix, perf, breaking)
-// 4. Output as JSON for NEXT_PUBLIC_CHANGELOG (or equivalent)
-```
+Copy [parse-changelog.mjs](../version-badge-pattern/scripts/parse-changelog.mjs) to `scripts/parse-changelog.mjs` in the project. It prints the last two versions of `CHANGELOG.md` as JSON. Run `node scripts/parse-changelog.mjs CHANGELOG.md` and compare the output with the file; an empty `features` list for a version that has features means the changelog uses another format, so adapt the patterns.
 
 **Change type icons**:
 | Type | Icon | Description |
@@ -101,38 +91,18 @@ Create a build-time script that parses `CHANGELOG.md`:
 
 **Limits**:
 - Max 3 features per version
-- Max 2 other changes per version
+- Max 2 fixes and 2 other changes per version
 - Last 2 versions only
 
 ### Step 3: Configure build pipeline
 
-Based on framework, add build-time environment variables:
+Inject two build-time values, `BUILD_INFO` (`version`, `commit`, `branch`, `buildTime`) and `CHANGELOG` (the script's output), both as JSON strings. Take the complete config from version-badge-pattern:
 
-**Next.js** (`next.config.mjs`):
-```javascript
-const buildInfo = {
-  version: process.env.npm_package_version || 'dev',
-  commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'local',
-  branch: process.env.VERCEL_GIT_COMMIT_REF || process.env.GITHUB_REF_NAME || 'local',
-  buildTime: new Date().toISOString(),
-};
-
-export default {
-  env: {
-    NEXT_PUBLIC_BUILD_INFO: JSON.stringify(buildInfo),
-    // NEXT_PUBLIC_CHANGELOG set by parse-changelog.mjs
-  },
-};
-```
-
-**Vite** (`vite.config.ts`):
-```typescript
-export default defineConfig({
-  define: {
-    'import.meta.env.VITE_BUILD_INFO': JSON.stringify(buildInfo),
-  },
-});
-```
+| Framework | Config |
+|-----------|--------|
+| Next.js | [next.config.mjs](../version-badge-pattern/REFERENCE.md#nextjs-config-nextconfigmjs) |
+| Vite, SvelteKit | [vite.config.ts](../version-badge-pattern/REFERENCE.md#vite-config-viteconfigts). Keep the double `JSON.stringify`: with one, the component receives an object and its `JSON.parse` fails |
+| Nuxt, Create React App | [Quick Reference](../version-badge-pattern/SKILL.md#quick-reference) |
 
 ### Step 4: Create component
 
@@ -152,7 +122,7 @@ src/components/
 1. **Trigger display**:
    - Version number from build info
    - Abbreviated commit SHA (7 chars)
-   - Subtle styling: `text-[10px] text-muted-foreground/60`
+   - Subtle styling: `text-[10px] text-muted-foreground` (no opacity modifier; it fails WCAG AA contrast)
    - Hover brightening for affordance
    - Hidden when no build info (local dev)
 
@@ -165,7 +135,7 @@ src/components/
    - Focusable button trigger
    - `aria-label` with version info
    - Focus ring styling
-   - Both hover and focus trigger tooltip
+   - Both hover and focus trigger tooltip; Escape closes it
    - Screen reader friendly content
 
 ### Step 5: Integrate component
@@ -182,62 +152,13 @@ Add the component to the appropriate location:
 
 ## Component Variants
 
-### React + Tailwind + shadcn/ui
-
-Uses Tooltip from shadcn/ui, cn utility for class merging.
-
-### React + Tailwind (no UI library)
-
-Native implementation with Radix Tooltip or custom tooltip.
-
-### Vue 3 + Tailwind
-
-Vue component with Teleport for tooltip positioning.
-
-### Svelte + Tailwind
-
-Svelte component with actions for tooltip behavior.
-
-### Plain CSS
-
-Generates CSS with custom properties for theming.
-
-## Build Script Template
-
-```javascript
-#!/usr/bin/env node
-/**
- * parse-changelog.mjs
- * Parses CHANGELOG.md and outputs JSON for the version badge tooltip
- */
-
-import { readFileSync, existsSync } from 'fs';
-
-const CHANGELOG_PATH = './CHANGELOG.md';
-const MAX_VERSIONS = 2;
-const MAX_FEATURES_PER_VERSION = 3;
-const MAX_OTHER_PER_VERSION = 2;
-
-function parseChangelog() {
-  if (!existsSync(CHANGELOG_PATH)) {
-    return JSON.stringify([]);
-  }
-
-  const content = readFileSync(CHANGELOG_PATH, 'utf-8');
-  const versions = [];
-
-  // Parse version headers and their changes
-  const versionRegex = /^## \[?(\d+\.\d+\.\d+)\]?/gm;
-  const changeRegex = /^\* \*\*(\w+):\*\* (.+)$/gm;
-
-  // ... parsing logic ...
-
-  return JSON.stringify(versions.slice(0, MAX_VERSIONS));
-}
-
-// Output for environment variable
-console.log(parseChangelog());
-```
+| Detected stack | Start from |
+|----------------|------------|
+| React + Tailwind + shadcn/ui | [version-badge-pattern](../version-badge-pattern/SKILL.md#react--tailwind--shadcnui-implementation) |
+| React + Tailwind, no UI library | The same component on `radix-ui`'s Tooltip, or a wrapper with the hover, focus and Escape handlers of the Vue variant |
+| Vue 3 + Tailwind | [VersionBadge.vue](../version-badge-pattern/REFERENCE.md#vue-3--tailwind-implementation) |
+| Svelte 5 + Tailwind | [VersionBadge.svelte](../version-badge-pattern/REFERENCE.md#svelte-5-implementation) |
+| No Tailwind | [Plain CSS](../version-badge-pattern/REFERENCE.md#plain-css-implementation) classes on any variant |
 
 ## Flags
 

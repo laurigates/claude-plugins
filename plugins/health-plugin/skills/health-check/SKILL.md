@@ -1,10 +1,10 @@
 ---
 created: 2026-02-04
-modified: 2026-11-12
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-11-12
+reviewed: 2026-12-23
 description: "Claude Code health check — every environment check in one pass, names the broken layer, `--fix` repairs. Use when asked for a health check, or the install misbehaves and the cause is unknown."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-plugins.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-plugin-scope-lag.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-settings.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-hooks.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-mcp.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-permissions-coverage.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-runtime.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-usage.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-marketplace-enrollment.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/health-plugins/scripts/check-registry.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/health-plugins/scripts/fix-registry.sh *), Bash(pre-commit validate-config *), Read, Glob, Grep, TodoWrite, AskUserQuestion
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-plugins.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-plugin-scope-lag.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-settings.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-hooks.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-mcp.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-permissions-coverage.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-runtime.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-usage.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-marketplace-enrollment.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/health-plugins/scripts/check-registry.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/health-plugins/scripts/fix-registry.sh *), Bash(pre-commit validate-config *), Bash(jq *), Skill(health-plugin:health-audit *), Skill(health-plugin:health-agentic-audit *), Read, Glob, Grep, TodoWrite, AskUserQuestion
 args: "[--scope=all|registry|stack|agentic|runtime|usage] [--fix] [--dry-run] [--verbose]"
 argument-hint: "[--scope=all|registry|stack|agentic|runtime|usage] [--fix] [--dry-run] [--verbose]"
 name: health-check
@@ -21,7 +21,6 @@ Single entry point for Claude Code health diagnostics. Runs environment checks (
 | Running Claude Code diagnostics | Viewing raw settings (use Read on settings.json) |
 | Troubleshooting plugin registry issues | Inspecting marketplace metadata manually |
 | Auditing plugins for project fit | Installing a specific plugin (use `/plugin install`) |
-| Checking skill agentic-optimisation quality | Editing a single known skill |
 | One-stop `--fix` across registry/stack/agentic | Precise surgical edits to a single file |
 
 ## Context

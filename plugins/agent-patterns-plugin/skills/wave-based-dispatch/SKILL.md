@@ -5,9 +5,9 @@ user-invocable: false
 allowed-tools: Read, Glob, Grep, TodoWrite
 model: opus
 created: 2026-04-25
-modified: 2026-10-07
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-06-06
+reviewed: 2026-12-23
 ---
 
 # Wave-Based Dispatch
@@ -147,7 +147,7 @@ See [references/plan-review.md](references/plan-review.md) when reviewing a wave
 - `agent-patterns-plugin:exclusive-lock-dispatch` — pre-dump mechanics for lock-contending waves; this skill cites it as the right shape for the research wave's brief
 - `workflow-orchestration-plugin:workflow-wave-dispatch` — workflow-side scheduling view: enumerating waves, gate-failure rollback, scheduling heuristics
 - `git-plugin:git-pr` / `git-plugin:git-conflicts` — stacked-PR merge order (retarget children before deleting the base, `--onto` squash cleanup) and pre-merge trial integration for landing a wave's PRs
-- `rust-plugin:cargo-worktree-builds` — when the waves are Rust worktrees, share one pre-warmed `CARGO_TARGET_DIR` so deps compile once across all worktrees
+- `rust-plugin:cargo-worktree-builds` — when the waves are Rust worktrees, compile deps once into a seed dir and copy it to a separate `CARGO_TARGET_DIR` per worktree (one shared dir gives false results)
 - `taskwarrior-plugin:task-coordinate` — where wave candidates come from: surfaces the next N unblocked tasks while excluding lock-contenders
 - `.claude/rules/parallel-safe-queries.md` — empty-result exit codes that bite inside automated gate checks
 

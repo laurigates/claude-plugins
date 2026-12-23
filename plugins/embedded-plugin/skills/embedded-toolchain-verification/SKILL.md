@@ -1,7 +1,7 @@
 ---
 created: 2026-12-04
-modified: 2026-12-08
-reviewed: 2026-12-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: embedded-toolchain-verification
 description: "Verify cross-compiled firmware with the real cross-toolchain, not host clangd. Use when LSP diagnostics flag embedded code (ESP32, ARM) the build accepts."
 user-invocable: false
@@ -53,7 +53,7 @@ each file. Re-run that command with `-fsyntax-only` in place of its output.
 | ESP-IDF | Written to the build directory by every `idf.py build` |
 | Zephyr | `build/compile_commands.json` after `west build` |
 | Plain CMake | Configure with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` |
-| PlatformIO | `pio run -t compiledb` |
+| PlatformIO | `pio run -t compiledb` (written to the project root, not `build/`) |
 | Make | `bear -- make` |
 
 Projects with several build directories (debug, release, per-board) have one
@@ -62,7 +62,7 @@ database each; use the one for the configuration being changed.
 ### 2. Extract the entry and re-run it
 
 ```bash
-jq -r --arg f "main/app.c" '.[] | select(.file | endswith($f)) | .command // (.arguments | join(" "))' build/compile_commands.json
+jq -r --arg f "main/app.c" '.[] | select(.file | endswith($f)) | .command // (.arguments | @sh)' build/compile_commands.json
 ```
 
 `.file` is not always absolute: bear and PlatformIO databases can store it
@@ -71,7 +71,8 @@ prints nothing for a file that is in the database. Match on the path suffix
 instead, and make the suffix long enough to pick one entry when two
 components share a file name.
 
-In the printed command, delete the `-o <object>` pair, put `-fsyntax-only`
+`@sh` quotes the elements of an `arguments` array, so a define or path with
+spaces survives the re-run. In the printed command, delete the `-o <object>` pair, put `-fsyntax-only`
 before `-c`, and run it from the entry's `directory`. Run it inside the
 toolchain's environment, which puts the cross-compiler on `PATH`. For
 ESP-IDF that means sourcing `export.sh` from the IDF checkout (`$IDF_PATH`);

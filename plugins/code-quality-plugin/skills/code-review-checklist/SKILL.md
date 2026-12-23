@@ -5,8 +5,8 @@ user-invocable: false
 allowed-tools: Read, Grep, Glob
 model: opus
 created: 2025-12-27
-modified: 2026-05-09
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Code Review Checklist

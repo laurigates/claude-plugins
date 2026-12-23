@@ -111,7 +111,7 @@ PY
 echo "=== NEW PROBE ==="
 echo "PROBE_DIR=$np_dir"
 echo "ROOT=$np_root"
-echo "RUN=just -f $np_root/justfile run $np_slug"
+printf 'RUN=just -f %q run %s\n' "$np_root/justfile" "$np_slug"
 echo "STATUS=OK"
 echo "ISSUE_COUNT=0"
 echo "=== END NEW PROBE ==="

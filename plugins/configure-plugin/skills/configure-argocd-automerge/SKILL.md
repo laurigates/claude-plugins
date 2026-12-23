@@ -1,7 +1,7 @@
 ---
 created: 2026-02-03
-modified: 2026-11-03
-reviewed: 2026-06-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "argocd-automerge.yml: auto-create and merge PRs from ArgoCD Image Updater's image-updater-** branches. Use when setting up that workflow or checking its PAT permissions."
 allowed-tools: Glob, Grep, Read, Write, Edit, TodoWrite
 args: "[--check-only] [--fix]"
@@ -12,6 +12,12 @@ name: configure-argocd-automerge
 # /configure:argocd-automerge
 
 Configure GitHub Actions workflow to automatically create and merge PRs from ArgoCD Image Updater branches.
+
+**What this gives away:** anyone who can push a branch named `image-updater-**`
+gets their change merged into `main` without a human looking at it. The workflow
+opens the PR, approves it as `github-actions[bot]` and turns on auto-merge,
+whoever pushed the branch and whatever files it changes. Only the required
+checks stand in between.
 
 ## When to Use This Skill
 
@@ -54,7 +60,7 @@ Validate the workflow against these standards:
 | Check | Standard | Severity |
 |-------|----------|----------|
 | Workflow exists | argocd-automerge.yml | FAIL if missing |
-| checkout action | v6 | WARN if older |
+| checkout action | v7 | WARN if older |
 | Permissions | contents: write, pull-requests: write | FAIL if missing |
 | Branch pattern | `image-updater-**` | WARN if different |
 | Auto-merge | squash merge | INFO |
@@ -82,10 +88,15 @@ If `--check-only`, stop here.
 
 ### Step 4: Configure workflow (if requested)
 
+First tell the user, in the report and before writing the file: "Anyone who can
+push an `image-updater-**` branch to this repository will get it merged into
+`main` without human review." Name the ruleset under
+[Who can push the branches](#who-can-push-the-branches) as the way to limit it.
+
 If `--fix` flag is set or user confirms, create or update `.github/workflows/argocd-automerge.yml` with the standard template:
 
 ```yaml
-name: Auto-merge ArgoCD Image Updater branches
+name: "Image Updater: Auto-merge"
 
 on:
   push:
@@ -99,55 +110,74 @@ permissions:
 jobs:
   create-and-merge:
     runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
 
       - name: Create Pull Request
-        id: create-pr
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PR_URL=$(gh pr create \
-            --base main \
-            --head "${{ github.ref_name }}" \
-            --title "chore(deps): update container image" \
-            --body "Automated image update by argocd-image-updater.
-
-          Branch: \`${{ github.ref_name }}\`" \
-            2>&1) || true
-
-          # Check if PR already exists
-          if echo "$PR_URL" | grep -q "already exists"; then
-            PR_URL=$(gh pr view "${{ github.ref_name }}" --json url -q .url)
-          fi
-
-          echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
-          echo "Created/found PR: $PR_URL"
-
-      - name: Approve PR
         env:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT || secrets.GITHUB_TOKEN }}
-        run: gh pr review --approve "${{ github.ref_name }}"
+        run: |
+          url=$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')
+          if [ -z "$url" ]; then
+            url=$(gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(deps): update container image" \
+              --body "Automated image update by argocd-image-updater. Branch: $BRANCH")
+          fi
+          echo "PR: $url"
+
+      - name: Approve PR
+        # GITHUB_TOKEN approves the PR that AUTO_MERGE_PAT opened
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr review --approve "$BRANCH"
         continue-on-error: true
 
       - name: Enable auto-merge
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "${{ github.ref_name }}"
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT || secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --squash "$BRANCH"
 ```
 
 ## Configuration Notes
 
-### Self-Approval
+### Tokens
 
-GitHub prevents workflows from approving their own PRs with `GITHUB_TOKEN`. Options:
+Two identities are needed: one opens the PR, the other approves it, because
+GitHub rejects a self-approval.
 
-| Approach | Setup | Notes |
-|----------|-------|-------|
-| `AUTO_MERGE_PAT` | Create PAT with `repo` scope, add as secret | Recommended for full automation |
-| Skip approval | Remove approve step | Requires manual approval or CODEOWNERS bypass |
-| Bot account | Use separate bot user's PAT | Enterprise approach |
+| Step | Token | Why |
+|------|-------|-----|
+| Create | `AUTO_MERGE_PAT` (or a GitHub App token) | Workflow runs on a PR opened by `GITHUB_TOKEN` wait for a maintainer's approval, so required checks never start and auto-merge never fires |
+| Approve | `GITHUB_TOKEN` | A different identity from the author |
+| Merge | `AUTO_MERGE_PAT` (or a GitHub App token) | A merge made by `GITHUB_TOKEN` starts no `push` workflows on `main` |
+
+Without `AUTO_MERGE_PAT` the template falls back to `GITHUB_TOKEN` for every
+step. It then works unattended only where `main` requires neither checks nor an
+approval.
+
+`AUTO_MERGE_PAT` is a fine-grained PAT with contents and pull-requests write on
+the repository (or a classic one with `repo`).
+
+### Who can push the branches
+
+Every account, app and deploy key with write access can push an
+`image-updater-**` branch, and so can a workflow with `contents: write`. To limit
+the unreviewed merge to Image Updater, add a branch ruleset for
+`image-updater-**` that restricts creations and updates, with Image Updater's
+identity as the only bypass actor. Without that ruleset, use this workflow only
+where everyone with write access may change `main` unreviewed.
+
+### Repository Settings
+
+- General → Pull Requests → **Allow auto-merge**
+- Actions → General → **Allow GitHub Actions to create and approve pull requests**
+  (the approve step needs it, and so does the `GITHUB_TOKEN` fallback)
 
 ### Branch Protection
 

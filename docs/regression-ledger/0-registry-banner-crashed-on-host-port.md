@@ -1,0 +1,1 @@
+| `registry_banner_bg.py --host 127.0.0.1:8188` crashed | The value was used as a URL without a scheme | `plugins/comfyui-plugin/skills/comfy-registry-lifecycle/scripts/tests/test-banner-bg.sh` | PR #TBD |

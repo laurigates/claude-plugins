@@ -1,11 +1,11 @@
 ---
 created: 2026-04-17
-modified: 2026-06-28
-reviewed: 2026-06-28
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: vault-stubs
 description: "Work-namespace redirect-stub classification in an Obsidian vault. Use when cleaning stubs, converting duplicates to redirects, or merging content into Zettelkasten."
 user-invocable: false
-allowed-tools: Read, Edit, Write, Grep, Glob
+allowed-tools: Bash(rg *), Bash(sort *), Bash(wc *), Read, Edit, Write, Grep, Glob
 ---
 
 # Work-namespace Stub Management
@@ -96,12 +96,14 @@ Don't promote aggressively — the work namespace exists for a reason.
 # All work-namespace files ordered by size
 fd -e md . work/z -x wc -c {} | sort -n
 
-# Ones with `redirect` tag
+# Ones with an inline `redirect` tag (the canonical form)
 rg -l '^tags:.*\bredirect\b' work/z/ --glob '*.md'
 
 # Large ones without `redirect` tag (candidates for conversion)
-rg -L -l '^tags:.*\bredirect\b' work/z/ --glob '*.md'
+rg --files-without-match '^tags:.*\bredirect\b' work/z/ --glob '*.md'
 ```
+
+In `rg`, `-L` means `--follow`, not grep's files-without-match.
 
 Vault-agent's `analyze_stubs` gives the full classification.
 
@@ -112,7 +114,7 @@ The detection methodology above is unchanged — only the **data source** change
 Parse the corpus directly:
 
 - **Frontmatter** — read each note's YAML block between the leading `---` fences; extract `tags`, `aliases`, `context`. See `vault-frontmatter` for YAML-block mechanics.
-- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, then **alias** (from frontmatter), all **case-insensitive**. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
+- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, both **case-insensitive**. Obsidian does not resolve `[[Alias]]` through frontmatter `aliases` (it writes `[[Note|Alias]]`), so an alias-only match is still unresolved: report it as a broken link with a known fix. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
 
 Classify each stub from parsed inputs only: file size (`wc -c`), the `redirect` frontmatter tag, and a **basename** match against `Zettelkasten/` — the same inputs `analyze_stubs` uses. The redirect body's `[[Zettelkasten/Foo|Foo]]` target is verified with the resolution cascade above.
 

@@ -45,20 +45,21 @@ free classification signal:
 ```python
 BUCKET = "<bucket>/"          # whatever prefix your install sorts into
 
-ex = comfy_meta.extract(p)
-workflow = ex.get("workflow") or {}
-for n in workflow.get("nodes", []) or []:
-    wv = n.get("widgets_values")
-    # SaveImage / SaveWEBM: list[0] is the filename_prefix
-    if isinstance(wv, list) and wv and isinstance(wv[0], str) and wv[0].startswith(BUCKET):
-        return BUCKET.rstrip("/")
-    # VHS_VideoCombine: dict["filename_prefix"]
-    if isinstance(wv, dict) and str(wv.get("filename_prefix", "")).startswith(BUCKET):
-        return BUCKET.rstrip("/")
+
+def in_bucket(path) -> bool:
+    workflow = comfy_meta.extract(path).get("workflow") or {}
+    for n in workflow.get("nodes") or []:
+        wv = n.get("widgets_values")
+        # SaveImage / SaveWEBM: list[0] is the filename_prefix
+        if isinstance(wv, list) and wv and str(wv[0]).startswith(BUCKET):
+            return True
+        # VHS_VideoCombine: dict["filename_prefix"]
+        if isinstance(wv, dict) and str(wv.get("filename_prefix", "")).startswith(BUCKET):
+            return True
+    return False
 ```
 
-An NSFW classifier can combine this self-label signal
-with API-prompt asset-name token matching (model / text-encoder / LoRA
-names). The same approach works for any other categorisation the UI
+A classifier can combine this self-label signal with API-prompt asset-name
+token matching (model / text-encoder / LoRA names). The same approach works for any other categorisation the UI
 workflow encodes that the API prompt strips out: node titles, custom
 properties, group names, etc.

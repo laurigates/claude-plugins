@@ -9,7 +9,7 @@ keeping; the script classifies each by filename suffix:
 
 | Pattern | Category | Severity |
 |---------|----------|----------|
-| `*.panic` | Kernel panic | Critical |
+| `*.panic`, `panic-*.ips` | Kernel panic | Critical |
 | `*.ips` (process-specific) | Userspace crash report (Apple's modern format) | Per-process |
 | `*.crash` | Legacy userspace crash | Per-process |
 | `*.cpu_resource.diag` | Process exceeded CPU threshold (typ. 80% / 90s) | Hot daemon |
@@ -23,10 +23,12 @@ Note: Apple migrated most categories to the `.ips` extension circa Monterey.
 Older systems and some categories still produce legacy extensions. The script
 matches by suffix, not by exact filename.
 
-`last reboot` reads `/var/log/wtmp.X` rotated logs. On modern macOS, also check
-the unified log when `wtmp` has rotated past the incident:
+`last reboot` reads the login accounting database (`utmpx`). When it does not
+reach back to the incident, ask the unified log. It has no `event` key; search
+the message text:
 
 ```bash
-log show --predicate 'eventType == "stateEvent" AND (event == "boot" OR event == "shutdown")' \
-  --last 7d --style syslog
+# Boot markers, and why the previous session ended
+log show --last 7d --style syslog \
+  --predicate 'eventMessage CONTAINS "=== system boot:" OR eventMessage CONTAINS "Previous shutdown cause"'
 ```

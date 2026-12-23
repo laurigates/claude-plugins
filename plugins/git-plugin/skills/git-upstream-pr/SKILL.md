@@ -2,12 +2,12 @@
 name: git-upstream-pr
 description: "Submit PRs to upstream repos from a fork — commit selection, squashing, cross-fork creation. Use when contributing changes upstream or cherry-picking fork commits."
 args: "[--commits sha1,sha2] [--branch name] [--upstream owner/repo] [--draft] [--dry-run]"
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git remote *), Bash(git fetch *), Bash(git switch *), Bash(git cherry-pick *), Bash(git reset *), Bash(git commit *), Bash(git push *), Bash(git stash *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git branch *), Bash(gh pr *), Bash(gh repo *), Bash(gh auth *), AskUserQuestion, Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git remote *), Bash(git fetch *), Bash(git switch *), Bash(git cherry-pick *), Bash(git reset *), Bash(git commit *), Bash(git push *), Bash(git stash *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git branch *), Bash(gh pr *), Bash(gh api 'repos/{owner}/{repo}' --jq .parent.full_name), Bash(gh auth *), AskUserQuestion, Read, Grep, Glob, TodoWrite
 argument-hint: --commits abc123,def456 or --branch feat/my-upstream-pr
 disable-model-invocation: true
 created: 2026-03-02
-modified: 2026-06-18
-reviewed: 2026-03-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:upstream-pr
@@ -55,7 +55,7 @@ Execute this fork-to-upstream PR workflow:
 1. Verify this is a git repository: `git rev-parse --git-dir`
 2. Check if `upstream` remote exists (from context)
 3. If no `upstream` remote:
-   - Try to detect via `gh repo view --json parent -q '.parent.nameWithOwner'`
+   - Try to detect via `gh api 'repos/{owner}/{repo}' --jq .parent.full_name`
    - If found, add it: `git remote add upstream https://github.com/<owner/repo>.git`
    - If not found, ask user with AskUserQuestion for the upstream repo URL
 4. Fetch upstream: `git fetch upstream`
@@ -168,7 +168,7 @@ If `--dry-run`, show the command without executing.
 |-------|----------|
 | Cherry-pick conflict | Show conflicted files, reference git-conflicts skill |
 | Push rejected | Check if branch already exists on fork; suggest `--branch` override |
-| No upstream remote | Auto-detect from `gh repo view --json parent` or ask user |
+| No upstream remote | Auto-detect from the API `parent` field (Step 1) or ask user |
 | Upstream/main not found | Try `upstream/master`; ask user for correct branch name |
 | No commits ahead of upstream | Report "Nothing to contribute" and exit |
 

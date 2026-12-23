@@ -4,9 +4,6 @@ Supporting material for [SKILL.md](SKILL.md), loaded on demand.
 
 ## A marker the model has to emit is not a machine-readable marker
 
-Promoted from the always-loaded `agent-emitted-markers-are-not-machine-readable.md`
-portfolio rule, whose stub keeps the gate line.
-
 When a CI job parses an agent's output — greps for a sentinel, reads a fenced
 JSON block, counts a marked comment — the parseable part is usually specified in
 the prompt and produced by the model. That arrangement has no mechanism. The
@@ -118,8 +115,6 @@ runaway-loop notes in `ai-review-max-turns` REFERENCE.md).
 
 ### Related
 
-- `offload-to-deterministic-substrate.md` (in `~/.claude/rules/`) — the parent
-  principle; this is its CI-parsing instance
 - `github-actions-plugin:release-artifact-verification` — same law after the
   fact: go look at the artifact rather than trusting the pipeline's account of it
 

@@ -1,13 +1,13 @@
 ---
 name: search-replace
 model: opus
-color: "#F59E0B"
+color: yellow
 description: Cross-platform search and replace across codebases using built-in tools. No sed, no shell commands, no permission prompts. Use when replacing text patterns across multiple files.
-tools: Glob, Grep, Read, Edit, Write, TodoWrite
+tools: Glob, Grep, Read, Edit, TodoWrite
 maxTurns: 15
 created: 2026-03-11
-modified: 2026-10-22
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Search & Replace Agent

@@ -23,8 +23,10 @@ git config rerere.autoupdate true
 
 git switch -c trial/integration origin/main
 for b in <branch-1> <branch-2> <branch-3>; do
-  git merge --no-ff --no-edit "origin/$b" || git commit --no-edit   # resolve, then commit
+  git merge --no-ff --no-edit "origin/$b" || git commit --no-edit || break
 done
+# Stops at a conflict rerere has not seen: resolve, `git add`, `git commit --no-edit`,
+# then run the loop again; branches already merged are skipped.
 
 <build + test command>          # e.g. just check / cargo test / npm test — the real gate
 ```

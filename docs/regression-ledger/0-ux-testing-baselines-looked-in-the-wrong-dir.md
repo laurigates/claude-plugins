@@ -1,0 +1,1 @@
+| `configure-ux-testing.sh` reported Playwright visual baselines as missing | Playwright keeps them in `<spec>-snapshots`, not in one shared directory | `plugins/configure-plugin/skills/configure-ux-testing/scripts/tests/test-configure-ux-testing.sh` | PR #TBD |

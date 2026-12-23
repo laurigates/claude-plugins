@@ -4,7 +4,7 @@
 roster, so this page describes their rules rather than restating their code. Their headers and
 tests are authoritative.
 
-## Policy per PR kind (Lauri's decisions D3–D6)
+## Policy per PR kind (decisions D3–D6)
 
 | PR kind | Reviewed | Fixed | Merged by the sweep | Reported as |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ Labels spelled `do not merge` or `work in progress` do not count; a test pins th
 | `not_draft` | the PR is not a draft | yes | — |
 | `wip` | a WIP marker | no | no |
 | `no_section` | no `## Draft status` heading in the body | no | no |
-| `no_blocker_urls` | the section names no PR URL; readiness is Lauri's call | no | no |
+| `no_blocker_urls` | the section names no PR URL; readiness is the user's call | no | no |
 | `blockers_unresolved` | listed without `--resolve-blockers` | yes | no ("re-list with --resolve-blockers") |
 | `blocked` | some blocker PR is not MERGED | yes | no; each one not MERGED is reported |
 | `ready_candidate` | every blocker PR has MERGED | yes | when every gate passes and pr-merge holds nothing |

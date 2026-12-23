@@ -3,8 +3,8 @@ name: release-artifact-verification
 description: Confirm a release shipped by fetching the artifact at its public address — split publish jobs, source-tree shadowing, unsmoked images. Use when announcing a release or wiring a publish job.
 allowed-tools: Bash(curl *), Bash(gh api *), Bash(gh run *), Bash(npm view *), Bash(docker *), Bash(jq *), Read, TodoWrite
 created: 2026-09-24
-modified: 2026-11-27
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # A Green Release Pipeline Is Not a Shipped Artifact — Go Look For the Artifact
@@ -164,8 +164,8 @@ a GitHub release page, you have verified the mechanics and not the outcome.
 
 ## Related
 
-- `github-actions-plugin:multirepo-ci-cd` — a re-run replays the *stale* workflow,
-  so re-running a failed publish after merging its fix does not test the fix
+- `github-actions-plugin:multirepo-ci-cd` — a re-run replays the original
+  commit, so re-running a failed publish after merging its fix does not test the fix
 - `github-actions-plugin:ai-review-max-turns` — the skipped-check-reports-pass
   trap in full
 - `migration-patterns-plugin:tool-migration-cutover` — the same law before the

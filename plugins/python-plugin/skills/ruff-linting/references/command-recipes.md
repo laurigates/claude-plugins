@@ -31,16 +31,14 @@ ruff check --select D
 
 ### Integration Patterns
 ```bash
-# Check only changed files (git)
-git diff --name-only --diff-filter=d | grep '\.py$' | xargs ruff check
+# Check only changed files (-r: with no changed file, plain xargs would lint everything)
+git diff --name-only --diff-filter=d -- '*.py' | xargs -r ruff check --force-exclude
 
 # Check files modified in branch
-git diff --name-only main...HEAD | grep '\.py$' | xargs ruff check
+git diff --name-only --diff-filter=d main...HEAD -- '*.py' | xargs -r ruff check --force-exclude
 
-# Parallel checking of multiple directories
-ruff check src/ &
-ruff check tests/ &
-wait
+# Several directories (ruff already runs files in parallel)
+ruff check src/ tests/
 
 # Combine with other tools
 ruff check && pytest && ty check
@@ -65,7 +63,7 @@ ruff check --select S
 # Code complexity
 ruff check --select C901
 
-# Find all TODOs
+# Find TODO, FIXME, XXX and HACK comments
 ruff check --select FIX  # flake8-fixme
 ```
 
@@ -83,8 +81,8 @@ ruff check --select E,F,B,I --fix
 # Add pyupgrade
 ruff check --select E,F,B,I,UP --fix
 
-# Generate baseline configuration
-ruff check --select ALL --ignore <violations> > ruff-baseline.toml
+# Baseline: mark every existing violation, then fail only on new ones
+ruff check --select E,F,B,I,UP --add-noqa
 ```
 
 ### Refactoring Support

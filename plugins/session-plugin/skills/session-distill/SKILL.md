@@ -1,12 +1,12 @@
 ---
 name: session-distill
 description: "This session's durable learnings, each routed to one home: a rule, recipe, local skill, or plugin PR. Use when a session taught something worth keeping, or asked to distill or codify it."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(mktemp *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(gh pr *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(git push *), Bash(gh label *), Read, Grep, Glob, Edit, Write, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(mktemp *), Bash(echo *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(gh pr *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(git push *), Bash(gh label *), Read, Grep, Glob, Edit, Write, AskUserQuestion, TodoWrite
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
-modified: 2026-12-03
-reviewed: 2026-07-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # session-distill
@@ -35,7 +35,7 @@ Before proposing any artifact, evaluate: Does it update an existing one? Does an
 
 ## Context
 
-- Git repo detected: !`find . -maxdepth 1 -name '.git' -type d`
+- Git repo detected: !`find . -maxdepth 1 -name '.git'`
 - Justfile: !`find . -maxdepth 1 \( -name 'justfile' -o -name 'Justfile' \) -print -quit`
 - Rules directory: !`find . -path '*/.claude/rules/*' -name '*.md' -type f -not -path '*/.claude/worktrees/*'`
 
@@ -161,20 +161,26 @@ checkout and silently drop the edit (issue #2113 — see
 registers in the shared checkout's `.git` and was itself observed failing
 (`already used by worktree`) once `HEAD` had moved.
 
+Clone first and note the printed directory. Shell variables do not survive to
+the next Bash call, so write that literal path wherever `<work>` appears:
+
 ```bash
-WORK=$(mktemp -d); test -n "$WORK" || exit 1
-git clone --depth 1 --single-branch --branch main https://github.com/laurigates/claude-plugins.git "$WORK/claude-plugins"
-git -C "$WORK/claude-plugins" switch -c <type>/<short-slug>
-# ... Write/Edit the SKILL.md + README under "$WORK/claude-plugins" (absolute paths) ...
-git -C "$WORK/claude-plugins" add <paths>
-git -C "$WORK/claude-plugins" commit -m "<conventional message>"
-git -C "$WORK/claude-plugins" log --oneline origin/main..HEAD
-git -C "$WORK/claude-plugins" push -u origin <branch>
-gh pr create -R laurigates/claude-plugins --base main --head <branch> --title "<conventional title>" --body-file /tmp/promote-body.md -l <plugin>
-rm -rf "$WORK"
+WORK=$(mktemp -d) && git clone --depth 1 --single-branch --branch main https://github.com/laurigates/claude-plugins.git "$WORK/claude-plugins" && echo "$WORK"
+git -C <work>/claude-plugins switch -c <type>/<short-slug>
 ```
 
-Remove the throwaway (`rm -rf "$WORK"`) only after the PR URL is in hand — it is
+Write/Edit the SKILL.md and README under `<work>/claude-plugins` (absolute
+paths) and the PR body in `<work>/pr-body.md`, then:
+
+```bash
+git -C <work>/claude-plugins add <paths>
+git -C <work>/claude-plugins commit -m "<conventional message>"
+git -C <work>/claude-plugins log --oneline origin/main..HEAD
+git -C <work>/claude-plugins push -u origin <branch>
+gh pr create -R laurigates/claude-plugins --base main --head <branch> --title "<conventional title>" --body-file <work>/pr-body.md -l <plugin>
+```
+
+Remove the throwaway (`rm -rf <work>`) only after the PR URL is in hand: it is
 the only copy of the work until the push lands.
 
 Cross-references for the shared-checkout hazard this avoids:

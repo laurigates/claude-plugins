@@ -5,8 +5,8 @@ allowed-tools: Read, Grep, Glob, TodoWrite
 model: sonnet
 effort: medium
 created: 2026-04-24
-modified: 2026-12-03
-reviewed: 2026-04-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # CLI Smoke Recipes
@@ -70,12 +70,10 @@ dependency that belongs somewhere else. Prune the import.
 One recipe per subcommand, names: `<module>-<subcmd>`:
 
 ```just
-codec-info path:
-    @just build
+codec-info path: build
     ./build/mytool codec info {{path}}
 
-codec-decode path:
-    @just build
+codec-decode path: build
     ./build/mytool codec decode {{path}}
 ```
 
@@ -87,16 +85,29 @@ and in CI.
 ### 5. Bulk smoke recipe
 
 Per module, one `<module>-smoke` recipe that iterates every shipped
-instance of the input format and prints a one-line summary per input:
+instance of the input format, prints a one-line summary per input, and fails
+if any input failed or if there were no inputs:
 
 ```just
-codec-smoke:
-    @just build
-    for f in $(fd -e bin . "$DATA_DIR/codec"); do \
-        printf "%-40s " "$(basename $f)"; \
-        ./build/mytool codec info "$f" | head -1; \
-    done
+codec-smoke: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    n=0 failed=0
+    while IFS= read -r -d '' f; do
+        n=$((n + 1))
+        if out=$(./build/mytool codec info "$f"); then
+            printf '%-40s %s\n' "$(basename "$f")" "${out%%$'\n'*}"
+        else
+            printf '%-40s FAILED\n' "$(basename "$f")"
+            failed=$((failed + 1))
+        fi
+    done < <(find "$DATA_DIR/codec" -name '*.bin' -print0)
+    echo "$n inputs, $failed failed"
+    [ "$n" -gt 0 ] && [ "$failed" -eq 0 ]
 ```
+
+A loop over `mytool … | head -1` looks equivalent but takes its status from
+`head`, so a crash on every input still exits 0.
 
 The bulk recipe catches correctness properties that per-file runs miss:
 

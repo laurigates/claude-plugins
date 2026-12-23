@@ -14,29 +14,22 @@ bun install
 ```
 
 ### Peer Dependency Conflicts
-```bash
-# Symptoms: Peer dependency warnings during install
-# Solution: Update peer dependencies or use --force
-bun install --force
-
-# Or resolve conflicts manually in package.json
-```
+Bun installs conflicting peers without an error, so the symptom is a failure at
+build or run time. `bun why <package>` shows which version each dependent asks
+for. Change the version in `package.json`, or force one with `overrides`.
 
 ### Cache Issues
 ```bash
-# Clear Bun cache
-rm -rf ~/.bun/install/cache
-
-# Reinstall
-rm -rf node_modules bun.lock
+# Clear Bun cache, then reinstall the locked versions
+bun pm cache rm
+rm -rf node_modules
 bun install
 ```
 
 ### Version Mismatch Errors
 ```bash
 # Symptoms: Package version doesn't match expectations
-# Solution: Verify package.json and regenerate lockfile
-cat package.json  # Check version ranges
-rm bun.lock
-bun install
+bun pm ls <package>    # Installed versions
+bun why <package>      # The range each dependent declares
+bun update <package>   # Move only this package within its range
 ```

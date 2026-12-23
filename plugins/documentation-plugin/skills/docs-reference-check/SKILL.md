@@ -1,12 +1,12 @@
 ---
 name: docs-reference-check
 description: "Dangling doc-reference gate: flag markdown naming repo paths or relative links that no longer exist. Use when docs cite moved/deleted files, or wiring a doc-drift lint."
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-doc-references.py *), Bash(cp *), Read, Grep, Glob, Edit, Write, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-doc-references.py *), Bash(cp *), Bash(git log *), Bash(grep *), Read, Grep, Glob, Edit, Write, TodoWrite
 args: "[--strict] [--chezmoi auto|on|off] [--allow-file <path>] [files...]"
 argument-hint: "[--strict] [--chezmoi auto|on|off] [--allow-file <path>] [files...]"
 created: 2026-11-09
-modified: 2026-11-09
-reviewed: 2026-11-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Dangling Doc-Reference Check
@@ -79,8 +79,10 @@ reads as a clean one.
 
 For every `ISSUES:` row, decide one of:
 
-1. **The file moved**: find its new path (`git log --follow --diff-filter=R`
-   or Glob on the basename) and update the reference.
+1. **The file moved**: find its new path (Glob on the basename, or
+   `git log -M --diff-filter=R --name-status --format=%h | grep -F <old-path>`,
+   which prints old and new path) and update the reference. `git log --follow`
+   on the old path shows no rename.
 2. **The file is gone for good**: reword or remove the reference.
 3. **The doc describes another repo's layout** (a template, a plugin skill
    telling consumers to create `.github/workflows/x.yml`): allowlist the doc.

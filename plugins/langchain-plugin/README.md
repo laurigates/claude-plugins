@@ -76,6 +76,7 @@ await agent.invoke(input, config);
 
 ## Resources
 
-- [LangChain JS Docs](https://js.langchain.com)
-- [LangGraph Docs](https://langchain-ai.github.io/langgraphjs/)
+- [LangChain JS Docs](https://docs.langchain.com/oss/javascript/langchain/overview)
+- [LangGraph Docs](https://docs.langchain.com/oss/javascript/langgraph/overview)
+- [Deep Agents Docs](https://docs.langchain.com/oss/javascript/deepagents/overview)
 - [LangSmith](https://smith.langchain.com) - Observability and debugging

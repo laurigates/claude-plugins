@@ -4,8 +4,8 @@ description: Modern TypeScript/JavaScript debugging with Bun — inspector flags
 user-invocable: false
 allowed-tools: Bash(bun --inspect test *), Bash(bun --inspect-brk test *), Bash(bun build *), Bash(lsof *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-22
-modified: 2026-11-14
-reviewed: 2026-01-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # TypeScript Debugging
@@ -28,7 +28,7 @@ reviewed: 2026-01-22
 Modern debugging for TypeScript/JavaScript with Bun runtime:
 - WebKit Inspector Protocol (debug.bun.sh)
 - VSCode integration with Bun extension
-- Memory profiling with V8 heap snapshots
+- Memory profiling with heap snapshots in Chrome's format
 - Automatic sourcemap generation for TypeScript
 - Chrome DevTools for heap analysis
 
@@ -43,8 +43,8 @@ bun --inspect script.ts
 # Custom port
 bun --inspect=4000 script.ts
 
-# Custom host:port
-bun --inspect=localhost:4000 script.ts
+# Custom host, port and path, so the URL is the same on every run
+bun --inspect=localhost:4000/debug script.ts
 ```
 
 ### Break on Start
@@ -56,6 +56,9 @@ bun --inspect-brk script.ts
 # Wait for debugger before running
 bun --inspect-wait script.ts
 ```
+
+Both block until a debugger attaches, so an agent starts them as a background
+command and reads the URL from the output.
 
 ### Debugging Tests
 
@@ -74,11 +77,15 @@ Bun's built-in web debugger is a modified WebKit Web Inspector:
 ```bash
 # Start debugging - outputs debug URL
 bun --inspect script.ts
-# ------------------- Bun Inspector -------------------
-# Listening: ws://localhost:6499/
-# Open: debug.bun.sh/#localhost:6499
-# -----------------------------------------------------
+# --------------------- Bun Inspector ---------------------
+# Listening:
+#   ws://localhost:6499/e4c3cc05-2de5-4945-8d7a-f6399f74be08
+# Inspect in browser:
+#   https://debug.bun.sh/#localhost:6499/e4c3cc05-2de5-4945-8d7a-f6399f74be08
 ```
+
+The last path segment is random for each run, and the debugger does not connect
+without it.
 
 ### Features
 
@@ -104,7 +111,8 @@ bun --inspect script.ts
 
 ### Extension Setup
 
-Install [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=oven.bun-vscode).
+Install [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=oven.bun-vscode). Bun's docs
+call the extension buggy and recommend the web debugger.
 
 ### launch.json Configuration
 
@@ -141,11 +149,14 @@ Install [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?
       "type": "bun",
       "request": "attach",
       "name": "Attach to Bun",
-      "url": "ws://localhost:6499/"
+      "url": "ws://localhost:6499/debug"
     }
   ]
 }
 ```
+
+Start the process for "Attach to Bun" with
+`bun --inspect=localhost:6499/debug script.ts`, so that its URL matches.
 
 ### Configuration Options
 
@@ -156,7 +167,7 @@ Install [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?
 | `args` | string[] | Arguments to script |
 | `env` | object | Environment variables |
 | `stopOnEntry` | boolean | Break at first line |
-| `watchMode` | boolean | Enable --watch/--hot |
+| `watchMode` | boolean or `"hot"` | `true` for --watch, `"hot"` for --hot |
 | `noDebug` | boolean | Run without debugger |
 | `strictEnv` | boolean | Only use specified env |
 
@@ -205,11 +216,19 @@ console.log(process.memoryUsage());
 // { rss, heapTotal, heapUsed, external, arrayBuffers }
 ```
 
-### Non-JS Memory (mimalloc)
+### Heap Profile on Exit
 
 ```bash
-# Show native memory stats
-MIMALLOC_SHOW_STATS=1 bun script.ts
+# Markdown report, readable without DevTools
+bun --heap-prof-md script.ts
+```
+
+### Non-JS Memory (mimalloc)
+
+```typescript
+// Print native allocator stats. MIMALLOC_SHOW_STATS=1 prints nothing in
+// current release builds
+Bun.unsafe.mimallocDump();
 ```
 
 ## Performance Profiling
@@ -221,6 +240,9 @@ MIMALLOC_SHOW_STATS=1 bun script.ts
 bun --cpu-prof script.ts
 
 # Produces .cpuprofile file for Chrome DevTools
+
+# Markdown report with a hot-function table, readable without DevTools
+bun --cpu-prof-md script.ts
 ```
 
 ### Network Request Debugging
@@ -245,7 +267,11 @@ Bun automatically generates sourcemaps for transpiled files:
 ### Build with Sourcemaps
 
 ```bash
-# External sourcemaps (recommended for debugging)
+# Separate .map file that debuggers and stack traces find
+bun build ./src/index.ts --outdir=dist --sourcemap=linked
+
+# Separate .map file with no sourceMappingURL comment, for upload to an error
+# tracker; nothing loads it by itself
 bun build ./src/index.ts --outdir=dist --sourcemap=external
 
 # Inline sourcemaps
@@ -329,12 +355,14 @@ emitter.removeListener("data", handler);
 ### AbortSignal/AbortController
 
 ```typescript
-// For long-running operations
-const controller = new AbortController();
-const response = await fetch(url, { signal: controller.signal });
+// Give up after 30 seconds
+const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
 
-// Cleanup on timeout
-setTimeout(() => controller.abort(), 30000);
+// Cancel by hand, or on whichever comes first
+const controller = new AbortController();
+const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+const pending = fetch(url, { signal });
+controller.abort(); // for example when the user navigates away
 ```
 
 ### Module-Level Variables
@@ -380,8 +408,8 @@ const cache = new LRUCache<string, Data>({ max: 1000 });
 | Debug tests | `bun --inspect-brk test` |
 | Memory check | `bun -e "import{heapStats}from'bun:jsc';console.log(heapStats())"` |
 | Network debug | `BUN_CONFIG_VERBOSE_FETCH=curl bun script.ts` |
-| CPU profile | `bun --cpu-prof script.ts` |
-| Native memory | `MIMALLOC_SHOW_STATS=1 bun script.ts` |
+| CPU profile as text | `bun --cpu-prof-md script.ts` |
+| Heap profile as text | `bun --heap-prof-md script.ts` |
 
 ## Quick Reference
 
@@ -393,21 +421,20 @@ const cache = new LRUCache<string, Data>({ max: 1000 });
 | `--inspect=<port>` | Enable debugger on specific port |
 | `--inspect-brk` | Break at first line |
 | `--inspect-wait` | Wait for debugger attachment |
-| `--cpu-prof` | Generate CPU profile |
+| `--cpu-prof`, `--cpu-prof-md` | CPU profile for DevTools, or as Markdown |
+| `--heap-prof`, `--heap-prof-md` | Heap profile for DevTools, or as Markdown |
 
 ### Debug URLs
 
 | URL | Purpose |
 |-----|---------|
 | `debug.bun.sh` | Bun's web debugger |
-| `chrome://inspect` | Chrome DevTools (for heap analysis) |
 
 ### Environment Variables
 
 | Variable | Description |
 |----------|-------------|
 | `BUN_CONFIG_VERBOSE_FETCH` | `1` or `curl` for request logging |
-| `MIMALLOC_SHOW_STATS` | `1` to show native memory stats |
 
 ### Memory APIs
 
@@ -432,7 +459,7 @@ bun --inspect=9229 script.ts
 
 ### Breakpoints Not Hit
 
-- Ensure sourcemaps are enabled
+- For bundled output, build with `--sourcemap=linked` or `inline`
 - Use `--inspect-brk` for fast-exiting scripts
 - Check file paths match in debugger
 

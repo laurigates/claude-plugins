@@ -3,10 +3,10 @@ name: design-patterns
 description: Select a design pattern from a symptom — strategy, observer, factory, adapter, decorator. Use when a structure resists change, or choosing between Gang-of-Four patterns.
 args: "[symptom or target]"
 argument-hint: "a code smell/requirement, or a file|diff to assess; omit for current change"
-allowed-tools: Read, Grep, Glob, Bash(git diff *), TodoWrite
+allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git status *), TodoWrite
 created: 2026-06-23
-modified: 2026-06-23
-reviewed: 2026-06-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design Patterns: Symptom → Pattern
@@ -59,7 +59,8 @@ Parse `$ARGUMENTS`:
 
 - **Symptom or target** (optional) — a free-text symptom/requirement, **or** a
   file/diff to assess for latent patterns. If absent, default to the current
-  change (`git diff HEAD`) and scan it for the symptoms above.
+  change (`git diff HEAD`, plus new files that
+  `git status --short` lists as `??`) and scan it for the symptoms above.
 
 ## Execution
 

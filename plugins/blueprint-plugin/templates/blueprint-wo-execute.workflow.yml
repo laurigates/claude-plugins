@@ -93,8 +93,8 @@ jobs:
 
           OUT=$(bash .github/blueprint/blueprint-wo-guard.sh --mode wo-execute --ran-today "$RAN_TODAY" --attempts "$ATTEMPTS")
           echo "$OUT"
-          PROCEED=$(printf '%s\n' "$OUT" | grep -m1 '^PROCEED=' | cut -d= -f2)
-          REASON=$(printf '%s\n' "$OUT" | grep -m1 '^REASON=' | cut -d= -f2)
+          PROCEED=$(sed -n 's/^PROCEED=//p' <<< "$OUT")
+          REASON=$(sed -n 's/^REASON=//p' <<< "$OUT")
           echo "proceed=${PROCEED:-false}" >> "$GITHUB_OUTPUT"
           if [ "${PROCEED:-false}" != "true" ]; then
             gh issue comment "$ISSUE_NUMBER" --body "⏸️ blueprint level-3 execution halted: \`${REASON}\` (autonomy_level/auto_execute/budget/stuck gate). No code was changed."
@@ -116,13 +116,15 @@ jobs:
         env:
           WO_ISSUE_BODY: ${{ github.event.issue.body }} # bound to env, never inlined into run:
         run: |
+          # Keep the packet files out of the work-order commit.
+          printf 'wo-body.md\nwo-packet.md\n' >> .git/info/exclude
           printf '%s' "$WO_ISSUE_BODY" > wo-body.md
           # `|| true`: the parser exits 1 on an invalid packet; without this the
-          # step would abort under Actions' `set -eo pipefail` BEFORE the valid=
+          # step would abort under Actions' `set -e` BEFORE the valid=
           # output is written, and the reject-comment step below would never run.
           OUT=$(bash .github/blueprint/blueprint-wo-packet.sh --body-file wo-body.md --out wo-packet.md) || true
           echo "$OUT"
-          VALID=$(printf '%s\n' "$OUT" | grep -m1 '^PACKET_VALID=' | cut -d= -f2)
+          VALID=$(sed -n 's/^PACKET_VALID=//p' <<< "$OUT")
           echo "valid=${VALID:-false}" >> "$GITHUB_OUTPUT"
       - name: Reject an underspecified packet
         if: steps.packet.outputs.valid != 'true'
@@ -139,15 +141,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          claude_args: "--model opus --effort high --max-turns 60"
-          additional_permissions: |
-            Read
-            Grep
-            Glob
-            Edit
-            Write
-            TodoWrite
-            Bash
+          # Tools are granted by --allowedTools. The action's additional_permissions
+          # input is a GitHub permissions map (e.g. `actions: read`), so a tool list
+          # written there grants nothing and the run still ends green.
+          claude_args: '--model opus --effort high --max-turns 60 --allowedTools "Read,Grep,Glob,Edit,Write,TodoWrite,Bash"'
           # The packet is in wo-packet.md (a FILE — untrusted task data, not harness
           # instructions). Branch name is deterministic so the budget/attempt count
           # and the verify job can find the PR: blueprint/wo-<issue-number>.
@@ -185,6 +182,8 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
+      checks: read # gh pr checks
+      statuses: read
     steps:
       - uses: actions/checkout@v6
       - name: Independent review of the WO PR (fresh context, never the executor)
@@ -192,14 +191,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          claude_args: "--model opus --effort medium --max-turns 25"
-          additional_permissions: |
-            Read
-            Grep
-            Glob
-            TodoWrite
-            Bash(gh pr *)
-            Bash(gh issue *)
+          claude_args: '--model opus --effort medium --max-turns 25 --allowedTools "Read,Grep,Glob,TodoWrite,Bash(gh pr list *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr checks *),Bash(gh pr comment *),Bash(gh issue view *)"'
           # loop-integrity Pillar 1: "done" is judged by an actor OTHER than the
           # one that produced the work. This step is a fresh Claude invocation
           # with no memory of the implementation. It never merges — the human PR

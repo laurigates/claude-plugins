@@ -1,12 +1,12 @@
 ---
 name: git-conflicts
 description: "Resolve merge conflicts file-by-file. Use when a merge/rebase has conflicts, a PR can't merge, \"fix conflicts\" is requested, or branches have diverged."
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git -c core.editor=true rebase --continue), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
 args: "[file-or-pr] [--ours] [--theirs] [--push]"
 argument-hint: file path, PR number, --ours, --theirs, or --push
 created: 2026-03-01
-modified: 2026-10-26
-reviewed: 2026-05-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:conflicts
@@ -26,7 +26,7 @@ Resolve merge conflicts using modern git features.
 
 - Current branch: !`git branch --show-current`
 - Git status: !`git status --porcelain=v2 --branch`
-- Merge state: !`find .git -maxdepth 1 -name 'MERGE_HEAD' -o -name 'REBASE_HEAD' -o -name 'rebase-merge' -o -name 'rebase-apply'`
+- Merge state: !`git status`
 - Conflicted files: !`git diff --name-only --diff-filter=U`
 - Conflict style: !`git config --default '' merge.conflictStyle`
 - Rerere enabled: !`git config --default '' rerere.enabled`
@@ -36,7 +36,7 @@ Resolve merge conflicts using modern git features.
 
 Parse these from `$ARGUMENTS`:
 
-- `$1`: File path (resolve single file) OR PR number (fetch and merge base branch)
+- `$0`: File path (resolve single file) OR PR number (fetch and merge base branch)
 - `--ours`: Accept current branch version for all conflicts
 - `--theirs`: Accept incoming branch version for all conflicts
 - `--push`: Push after resolution is committed
@@ -47,7 +47,7 @@ Execute this conflict resolution workflow:
 
 ### Step 1: Assess the situation
 
-1. Check context for existing merge/rebase state (`MERGE_HEAD`, `REBASE_HEAD`, `rebase-merge`, `rebase-apply`)
+1. Check the merge state in context: `git status` says "You have unmerged paths", "All conflicts fixed but you are still merging", or "rebase in progress"
 2. If PR number provided and no active merge state:
    - Get PR details: `gh pr view <number> --json headRefName,baseRefName,mergeable`
    - Fetch base: `git fetch origin <base-branch>`
@@ -63,8 +63,8 @@ Execute this conflict resolution workflow:
 3. If no PR number and no active merge state, detect from current branch:
    - `gh pr list --head $(git branch --show-current) --json number,baseRefName,mergeable`
    - Use the detected PR number and base branch; proceed as above
-3. List conflicted files: `git diff --name-only --diff-filter=U`
-4. If no conflicted files found, report current status and exit
+4. List conflicted files: `git diff --name-only --diff-filter=U`
+5. If no conflicted files found, report current status and exit
 
 ### Step 2: Configure zdiff3 (if not set)
 
@@ -115,7 +115,7 @@ For each file from `git diff --name-only --diff-filter=U`:
 | `CHANGELOG.md` | Include entries from both sides in chronological order |
 | `README.md`, docs | Include content from both sides |
 | Source code | Integrate both changes preserving logic of each |
-| Lock files (`bun.lock`, `package-lock.json`) | Delete and regenerate after resolving other files |
+| Lock files (`bun.lock`, `package-lock.json`) | Resolve the manifest first, take the base side of the lock file, then run the package manager's install so it adds only what is missing. Deleting the file re-resolves every dependency |
 | `.release-please-manifest.json` | Take higher version numbers |
 
 4. Edit the file to remove ALL conflict markers (`<<<<<<<`, `|||||||`, `=======`, `>>>>>>>`) and combine changes
@@ -130,7 +130,7 @@ For each file from `git diff --name-only --diff-filter=U`:
 3. Check if rerere recorded anything: `git rerere status`
 4. Complete the operation:
    - If merging: `git commit --no-edit`
-   - If rebasing: `git rebase --continue`; a rebase stops once per conflicting commit, so repeat Steps 3–4 until it finishes
+   - If rebasing: `git -c core.editor=true rebase --continue` (no editor opens); a rebase stops once per conflicting commit, so repeat Steps 3–4 until it finishes
 5. If `--push` flag: `git push origin $(git branch --show-current)` after a
    merge, or `git push --force-with-lease origin $(git branch --show-current)`
    after a rebase
@@ -173,7 +173,6 @@ Same conflicts recurring after squash merges: cause, rerere mitigation and `--on
 Abort with `git merge --abort` or `git rebase --abort` if:
 - Conflicts span many files with incompatible architectural changes
 - Resolution requires understanding business requirements you don't have context for
-- Lock files are the only conflicts (delete, regenerate, commit)
 
 ## Pre-Merge Trial Integration (landing a wave of PRs)
 
@@ -193,7 +192,7 @@ When several branches will land together, resolve their conflicts once on a thro
 | Forget bad resolution | `git rerere forget <file>` |
 | Abort merge | `git merge --abort` |
 | Abort rebase | `git rebase --abort` |
-| Continue rebase | `git rebase --continue` |
+| Continue rebase | `git -c core.editor=true rebase --continue` |
 
 ## Agentic Optimizations
 
@@ -205,4 +204,4 @@ When several branches will land together, resolve their conflicts once on a thro
 | PR mergeable state | `gh pr view N --json mergeable` |
 | Check markers remain | `grep -rn '<<<<<<<' <files>` |
 | Porcelain status | `git status --porcelain=v2` |
-| Detect merge/rebase state | `test -f .git/MERGE_HEAD && echo merge \|\| test -d .git/rebase-merge && echo rebase` |
+| Detect merge/rebase state | `git status` (works in a worktree, where `.git` is a file) |

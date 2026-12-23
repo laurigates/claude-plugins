@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-02-06
-reviewed: 2025-12-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: confidence-scoring
 description: "Assess quality of PRPs and work-orders using systematic confidence scoring. Use when evaluating readiness for execution or subagent delegation."
 user-invocable: false
@@ -130,6 +130,8 @@ Overall = (Context + Implementation + Gotchas + Validation) / 4
 ```
 Overall = (Context + Gotchas + TestCoverage + Validation) / 4
 ```
+
+Report the average as it is. In a PRP's `confidence:` frontmatter write it rounded down to a whole number (8.5 → `8/10`): the schema and the readiness hook reject a decimal.
 
 ## Score Thresholds
 

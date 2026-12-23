@@ -4,8 +4,8 @@ description: Build a deterministic examiner for a binary format instead of guess
 user-invocable: false
 allowed-tools: Read, Write, Grep, Glob, TodoWrite
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Deterministic Examiner Before Binding
@@ -19,7 +19,7 @@ propagates; a wrong provisional mapping ships and is only caught much later at a
 visual/behavioural gate. The examiner is cheap, reproducible, and turns a
 multi-session guessing loop into a one-command answer.
 
-This is the RE-specific face of `offload-to-deterministic-substrate`: the agent
+The division of labour: the agent
 decides *what the structure means*; the substrate *measures and remembers* what
 the bytes are.
 
@@ -64,6 +64,5 @@ inference until the sliced unit is looked at.
 
 ## Related
 
-- `offload-to-deterministic-substrate` (user rule) — the parent principle.
 - `tools-plugin:cli-smoke-recipes` — expose the examiner as a CLI + smoke recipe.
 - `ghidra-headless-decompile` — for the code side; this skill is the data side.

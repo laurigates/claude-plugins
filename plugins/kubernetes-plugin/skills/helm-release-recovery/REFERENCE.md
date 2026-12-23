@@ -15,45 +15,50 @@ Detailed reference material for Helm release recovery.
 
 ```bash
 # 1. Assess current state
-helm status myapp --namespace production --show-resources
+helm status myapp --namespace production
 kubectl get pods -n production -l app.kubernetes.io/instance=myapp
 
 # 2. Check recent history
 helm history myapp --namespace production
 
 # 3. Identify last successful revision
-# Look for STATUS=deployed (not superseded or failed)
+# After a failed upgrade it still shows STATUS=deployed; older good ones are
+# "superseded". Skip "failed"
 
-# 4. Rollback with force to ensure consistency
+# 4. Roll back
 helm rollback myapp <good-revision> \
   --namespace production \
-  --force \
-  --recreate-pods \
+  --cleanup-on-fail \
   --wait \
   --timeout 10m
 
-# 5. If rollback fails, try cleanup and retry
-kubectl delete pod -n production -l app.kubernetes.io/instance=myapp --grace-period=0 --force
+# 5. If patching fails (for example an immutable field), replace the resources.
+#    This deletes and recreates them, so expect downtime
 helm rollback myapp <good-revision> \
   --namespace production \
-  --force \
+  --force-replace \
+  --server-side=false \
   --wait
+
+# If pods still run the old spec, restart the workload
+kubectl rollout restart deployment/<name> -n production
 
 # 6. Verify all pods are consistent
 kubectl get pods -n production -l app.kubernetes.io/instance=myapp -o wide
 ```
 
-### Scenario 4: Can't Rollback - "No Revision for Release"
+### Scenario 4: Can't Rollback - Revision or Release Not Found
 
 **Symptoms:**
 ```
-Error: no revision for release "myapp"
+Error: release has no 7 version
+Error: release: not found
 ```
 
 **Causes:**
-- Release history corrupted or deleted
-- Helm storage backend issues
-- Namespace issues
+- The revision was pruned by `--history-max` (default 10), or its secret was deleted
+- Wrong namespace or context
+- The release uses another storage backend (`HELM_DRIVER`)
 
 **Recovery Steps:**
 
@@ -71,8 +76,13 @@ kubectl get secret sh.helm.release.v1.myapp.v1 -n production -o yaml
 helm uninstall myapp --namespace production
 helm install myapp ./chart --namespace production
 
-# Option B: Adopt existing resources (advanced)
-# Manually annotate resources to be managed by new Helm release
+# Option B: Adopt the existing resources into a new release (no downtime)
+helm install myapp ./chart --namespace production --take-ownership
+```
+
+`--take-ownership` (Helm 3.17 and later) skips the ownership check that otherwise fails with `invalid ownership metadata`. On older versions, set the metadata by hand on each resource first:
+
+```bash
 kubectl annotate <resource-type> <name> \
   meta.helm.sh/release-name=myapp \
   meta.helm.sh/release-namespace=production \
@@ -80,17 +90,12 @@ kubectl annotate <resource-type> <name> \
 kubectl label <resource-type> <name> \
   app.kubernetes.io/managed-by=Helm \
   -n production
-
-# Then install new release
-helm install myapp ./chart --namespace production
 ```
 
 ### Scenario 5: Rollback Itself Failed
 
 **Symptoms:**
-```
-Error: UPGRADE FAILED: <reason>
-```
+`helm rollback` exits non-zero and `helm history` shows a new `failed` revision described as a rollback.
 
 **Recovery Steps:**
 
@@ -106,21 +111,21 @@ helm rollback myapp <revision> \
   --no-hooks \
   --wait
 
-# Option B: Rollback with force recreation
+# Option B: Replace resources instead of patching (causes downtime)
 helm rollback myapp <revision> \
   --namespace production \
-  --force \
-  --recreate-pods \
+  --force-replace \
+  --server-side=false \
   --cleanup-on-fail
 
 # Option C: Manual resource cleanup then rollback
-kubectl delete pod -n production -l app.kubernetes.io/instance=myapp --force --grace-period=0
 kubectl delete job -n production -l app.kubernetes.io/instance=myapp
 helm rollback myapp <revision> --namespace production --wait
 
 # Option D: Nuclear option - uninstall and reinstall
 # Get current values first
-helm get values myapp -n production --all > backup-values.yaml
+# (-o yaml: the default output starts with a header line that is not a value)
+helm get values myapp -n production -o yaml > backup-values.yaml
 
 # Uninstall
 helm uninstall myapp --namespace production
@@ -129,7 +134,7 @@ helm uninstall myapp --namespace production
 helm install myapp ./chart \
   --namespace production \
   -f backup-values.yaml \
-  --atomic --wait
+  --rollback-on-failure --wait
 ```
 
 ### Scenario 6: Cascading Failures Across Environments
@@ -141,13 +146,15 @@ helm install myapp ./chart \
 **Recovery Workflow:**
 
 ```bash
-# 1. Identify last known good revision (check one environment)
+# 1. Identify the last known good revision in EACH environment; revision
+#    numbers are counted per release, so they differ between namespaces
 helm history myapp --namespace production
+helm history myapp --namespace staging
 
 # 2. Stop any ongoing deployments
 # Cancel CI/CD pipelines, ArgoCD syncs, etc.
 
-# 3. Rollback in reverse order (prod -> staging -> dev)
+# 3. Roll back production first, then staging and dev
 # Production (highest priority)
 helm rollback myapp <good-revision> \
   --namespace production \
@@ -185,7 +192,7 @@ helm rollback myapp <good-revision> \
 # Set max revisions during upgrade/install
 helm upgrade myapp ./chart \
   --namespace production \
-  --history-max 10  # Keep only last 10 revisions
+  --history-max 5  # Keep only the last 5 revisions
 
 # Default is 10 revisions
 # Set to 0 for unlimited (not recommended)
@@ -221,15 +228,15 @@ helm list --namespace production --uninstalled
 helm rollback myapp <revision> --namespace production
 ```
 
-## Atomic Deployments (Prevention)
+## Automatic Rollback (Prevention)
 
-### Use Atomic Flag
+### Roll Back on Failure
 
 ```bash
 # Automatically rollback on failure
 helm upgrade myapp ./chart \
   --namespace production \
-  --atomic \
+  --rollback-on-failure \
   --wait \
   --timeout 5m
 
@@ -238,37 +245,38 @@ helm upgrade myapp ./chart \
 # 2. If fails, automatically: helm rollback myapp
 ```
 
-**When Atomic Helps:**
+**What it gives you:**
 - Prevents partial deployments
 - Automatic recovery from failed upgrades
 - No manual intervention needed
 - Maintains release in known-good state
 
-**Atomic Behavior:**
+**Behavior:**
 - On success: Release marked as deployed
 - On failure: Automatic rollback to previous revision
 - On timeout: Automatic rollback
-- Cleanup: Failed resources deleted with `--cleanup-on-fail`
+- First install: there is no revision to return to, so the release is uninstalled
+- Resources the failed upgrade created are deleted with `--cleanup-on-fail`
 
-### Atomic Best Practices
+### Best Practices for Automatic Rollback
 
-Use atomic for production deployments:
+Use it for production deployments:
 ```bash
-helm upgrade myapp ./chart -n prod --atomic --wait --timeout 10m
+helm upgrade myapp ./chart -n prod --rollback-on-failure --wait --timeout 10m
 ```
 
 Set appropriate timeout for your application:
 ```bash
 # Large database: longer timeout
-helm upgrade db ./chart -n prod --atomic --wait --timeout 30m
+helm upgrade db ./chart -n prod --rollback-on-failure --wait --timeout 30m
 
 # Simple API: shorter timeout
-helm upgrade api ./chart -n prod --atomic --wait --timeout 5m
+helm upgrade api ./chart -n prod --rollback-on-failure --wait --timeout 5m
 ```
 
-For debugging, use dry-run instead of atomic (easier to inspect failures):
+To debug a failing release, leave the flag out (or dry-run), so the failed resources stay for inspection:
 ```bash
-helm upgrade myapp ./chart -n dev --dry-run --debug
+helm upgrade myapp ./chart -n dev --dry-run=server --debug
 ```
 
 ## Recovery Best Practices
@@ -278,12 +286,12 @@ helm upgrade myapp ./chart -n dev --dry-run --debug
 Capture state before upgrades:
 ```bash
 # Before upgrade
-helm get values myapp -n prod --all > backup-values.yaml
+helm get values myapp -n prod -o yaml > backup-values.yaml
 helm get manifest myapp -n prod > backup-manifest.yaml
 kubectl get all -n prod -l app.kubernetes.io/instance=myapp -o yaml > backup-resources.yaml
 
 # Upgrade
-helm upgrade myapp ./chart -n prod --atomic
+helm upgrade myapp ./chart -n prod --rollback-on-failure
 
 # If needed, restore from backups
 ```
@@ -293,15 +301,15 @@ helm upgrade myapp ./chart -n prod --atomic
 Deploy to lower environments first:
 ```bash
 # 1. Dev
-helm upgrade myapp ./chart -n dev --atomic
+helm upgrade myapp ./chart -n dev --rollback-on-failure
 # Test thoroughly
 
 # 2. Staging
-helm upgrade myapp ./chart -n staging --atomic
+helm upgrade myapp ./chart -n staging --rollback-on-failure
 # More testing
 
 # 3. Production (with caution)
-helm upgrade myapp ./chart -n prod --atomic --timeout 10m
+helm upgrade myapp ./chart -n prod --rollback-on-failure --timeout 10m
 ```
 
 ### Monitor During Deployment
@@ -309,7 +317,7 @@ helm upgrade myapp ./chart -n prod --atomic --timeout 10m
 Watch deployment progress:
 ```bash
 # Terminal 1: Upgrade
-helm upgrade myapp ./chart -n prod --atomic --wait --timeout 10m
+helm upgrade myapp ./chart -n prod --rollback-on-failure --wait --timeout 10m
 
 # Terminal 2: Watch pods
 watch -n 2 kubectl get pods -n prod -l app.kubernetes.io/instance=myapp
@@ -327,7 +335,7 @@ Practice rollback in non-prod:
 ```bash
 # In dev/staging:
 # 1. Deploy known-good version
-helm upgrade myapp ./chart -n dev --atomic
+helm upgrade myapp ./chart -n dev --rollback-on-failure
 
 # 2. Deploy bad version intentionally
 helm upgrade myapp ./bad-chart -n dev --set breakApp=true
@@ -347,7 +355,7 @@ Tag stable releases:
 helm history myapp -n prod
 
 # Document revision in runbook:
-# "Last known good: Revision 5 (v1.2.3) deployed 2025-01-15"
+# "Last known good: Revision 5 (v1.2.3) deployed <date>"
 
 # Use git tags for chart versions
 git tag -a v1.2.3 -m "Stable release, Helm revision 5 in prod"
@@ -361,11 +369,8 @@ git tag -a v1.2.3 -m "Stable release, Helm revision 5 in prod"
 # Increase timeout
 helm rollback myapp <revision> -n prod --wait --timeout 15m
 
-# Skip waiting
+# Do not wait: leave out --wait and, if a hook is what hangs, skip hooks
 helm rollback myapp <revision> -n prod --no-hooks
-
-# Force recreation
-helm rollback myapp <revision> -n prod --force --recreate-pods
 ```
 
 ### Issue: Resources Not Reverting
@@ -374,19 +379,19 @@ helm rollback myapp <revision> -n prod --force --recreate-pods
 # Check what's actually deployed
 helm get manifest myapp -n prod | kubectl diff -f -
 
-# Force delete stuck resources
-kubectl delete pod <pod> -n prod --force --grace-period=0
+# (kubectl diff exits 1 when there are differences)
 
-# Then retry rollback
-helm rollback myapp <revision> -n prod --force
+# Then retry, replacing resources instead of patching them
+helm rollback myapp <revision> -n prod --force-replace --server-side=false
 ```
 
 ### Issue: Hook Failures Blocking Rollback
 
 ```bash
-# Check hook status
-kubectl get jobs -n prod -l helm.sh/hook
-kubectl get pods -n prod -l helm.sh/hook
+# Which hooks the release has (helm.sh/hook is an annotation, so
+# `kubectl get -l helm.sh/hook` never matches)
+helm get hooks myapp -n prod
+kubectl get jobs -n prod
 
 # Delete failed hooks
 kubectl delete job <hook-job> -n prod
@@ -426,7 +431,7 @@ git log --oneline charts/myapp/
   run: |
     helm upgrade myapp ./chart \
       --namespace production \
-      --atomic \
+      --rollback-on-failure \
       --wait \
       --timeout 10m
   continue-on-error: true
@@ -445,10 +450,13 @@ git log --oneline charts/myapp/
     helm rollback myapp --namespace production --wait
 ```
 
-### ArgoCD Auto-Sync with Rollback
+### ArgoCD Auto-Sync with Retry
 
 ```yaml
-# ArgoCD Application with auto-rollback
+# Retries a failed sync and reverts manual drift. ArgoCD does not roll back a
+# bad revision by itself, and `argocd app rollback` is refused while automated
+# sync is on (unless rollback-aware automated sync is enabled): revert the
+# commit in Git instead
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

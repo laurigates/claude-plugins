@@ -120,6 +120,23 @@ grep -qE "^BODY_CLOSING=#1,#2$" <<<"$out4" \
   || fail "expected BODY_CLOSING=#1,#2, got:\n$(echo "$out4" | grep '^BODY_CLOSING')"
 pass "closing-keyword audit: #1/#2 auto-close, #3 (Related) flagged not-auto-closing"
 
+# -----------------------------------------------------------------------------
+# Case 5: every keyword form GitHub closes on, with and without a colon.
+# -----------------------------------------------------------------------------
+cat > "${work}/body5.md" <<'MD'
+Close #11, closed #12, fix #13
+Fixed: #14
+resolve #15
+RESOLVED #16
+prefix #17
+MD
+out5="$(bash "$pr_script" --project-dir "$repo" --base origin/main --body-file "${work}/body5.md")"
+grep -q "^BODY_CLOSING=#11,#12,#13,#14,#15,#16$" <<<"$out5" \
+  || fail "expected all nine keyword forms to close, got:\n$(echo "$out5" | grep '^BODY_CLOSING')"
+grep -q "^BODY_NOT_AUTOCLOSING=#17$" <<<"$out5" \
+  || fail "expected 'prefix #17' not to close, got:\n$(echo "$out5" | grep '^BODY_NOT_AUTOCLOSING')"
+pass "closing-keyword audit: close/closed/fix/fixed/resolve/resolved and a colon count"
+
 # Trailer invariants.
 grep -q "^=== GIT PR ===$" <<<"$out4" || fail "missing section header"
 grep -q "^=== END GIT PR ===$" <<<"$out4" || fail "missing section footer"

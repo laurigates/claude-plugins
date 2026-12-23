@@ -5,8 +5,8 @@ args: "[--repo owner/name] [--days N] [--label-cap N] [--label-pattern ERE] [--p
 argument-hint: "--days 28 --label-cap 20 --label-pattern '^(build|area):' (defaults: current repo, --phase all)"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/issue-flow.sh *), Bash(gh issue *), Bash(gh pr *), Read, Write, Grep, Glob, Skill, Workflow, AskUserQuestion
 created: 2026-11-26
-modified: 2026-12-03
-reviewed: 2026-11-26
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:issue-converge

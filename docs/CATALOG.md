@@ -45,7 +45,7 @@
 | [css-plugin](../plugins/css-plugin/) | 2 | 0 | CSS tooling - Lightning CSS transpilation/minification, UnoCSS atomic utility generation |
 | [python-plugin](../plugins/python-plugin/) | 17 | 0 | Python development ecosystem - uv, ruff, pytest, packaging |
 | [rust-plugin](../plugins/rust-plugin/) | 10 | 0 | Rust development - cargo, clippy, testing, memory safety |
-| [typescript-plugin](../plugins/typescript-plugin/) | 18 | 0 | TypeScript development - strict types, ESLint, Biome |
+| [typescript-plugin](../plugins/typescript-plugin/) | 18 | 0 | TypeScript development - strict types, Biome, Bun |
 
 ## Quality
 

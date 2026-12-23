@@ -5,8 +5,8 @@ allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Bash(bas
 args: "[package-name]"
 argument-hint: applicationId of the app, e.g. dev.example.app
 created: 2026-12-08
-modified: 2026-12-10
-reviewed: 2026-12-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Onboard a repo to the Play pipeline
@@ -50,7 +50,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/play-doctor.sh
    `docs/privacy-policy.html`. In the release bundle workflow, upload with the
    plugin action, pinned to the same SHA as the other two:
    ```yaml
-   - uses: laurigates/claude-plugins/android-play-plugin@<sha> # android-play-plugin
+   - uses: laurigates/claude-plugins/plugins/android-play-plugin@<sha> # android-play-plugin
      with:
        service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
        args: upload <aab> --mapping <mapping.txt> --version <release version>

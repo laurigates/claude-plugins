@@ -2,44 +2,58 @@
 
 Detailed reference material for Helm release management.
 
+## Helm 3 and Helm 4 flags
+
+Check with `helm version --short`. Helm 4 is the current major version; Helm 3 is the maintenance line.
+
+| Purpose | Helm 4 | Helm 3 |
+|---------|--------|--------|
+| Undo on failure | `--rollback-on-failure` (`--atomic` still works, deprecated) | `--atomic` |
+| Replace instead of patch | `--force-replace --server-side=false` (`--force` deprecated) | `--force` |
+| Take over conflicting fields | `--force-conflicts` | not available |
+| Restart pods | removed; `kubectl rollout restart` | `--recreate-pods` (deprecated) |
+| Dry run | `--dry-run=client` or `--dry-run=server`; bare form deprecated | same, from 3.13 |
+| Render and check against the API | `helm template --dry-run=server` (`--validate` deprecated) | `helm template --validate` |
+| Resources in `helm status` | always shown | `--show-resources` |
+| Releases in every status | default for `helm list` | `helm list --all` |
+| Apply method | server-side for new releases; an existing release keeps its method (`helm get metadata` shows `APPLY_METHOD`) | client-side |
+
 ## Common Workflows
 
 ### Workflow 1: Deploy New Application
 
 ```bash
 # 1. Add chart repository (if needed)
-helm repo add bitnami https://charts.bitnami.com/bitnami
+helm repo add podinfo https://stefanprodan.github.io/podinfo
 helm repo update
 
 # 2. Search for chart
-helm search repo nginx
+helm search repo podinfo
 
 # 3. View default values
-helm show values bitnami/nginx > default-values.yaml
+helm show values podinfo/podinfo > default-values.yaml
 
 # 4. Create custom values file
 cat > my-values.yaml <<EOF
 replicaCount: 3
+logLevel: warn
 service:
   type: LoadBalancer
-ingress:
-  enabled: true
-  hostname: myapp.example.com
 EOF
 
 # 5. Dry-run to validate
-helm install myapp bitnami/nginx \
+helm install myapp podinfo/podinfo \
   --namespace production \
   --create-namespace \
   --values my-values.yaml \
-  --dry-run --debug
+  --dry-run=server --debug
 
-# 6. Install with atomic rollback
-helm install myapp bitnami/nginx \
+# 6. Install; uninstall again automatically if it fails
+helm install myapp podinfo/podinfo \
   --namespace production \
   --create-namespace \
   --values my-values.yaml \
-  --atomic \
+  --rollback-on-failure \
   --wait \
   --timeout 5m
 
@@ -52,17 +66,16 @@ kubectl get pods -n production -l app.kubernetes.io/instance=myapp
 
 ```bash
 # 1. Check current values
-helm get values myapp --namespace production > current-values.yaml
+# (-o yaml leaves out the "USER-SUPPLIED VALUES:" header line)
+helm get values myapp --namespace production -o yaml > current-values.yaml
 
-# 2. Edit values
-vim current-values.yaml
-# (change replicaCount: 3 -> 5)
+# 2. Edit current-values.yaml (for example replicaCount: 3 -> 5)
 
 # 3. Upgrade with new values
-helm upgrade myapp bitnami/nginx \
+helm upgrade myapp podinfo/podinfo \
   --namespace production \
   --values current-values.yaml \
-  --atomic \
+  --rollback-on-failure \
   --wait
 
 # 4. Verify upgrade
@@ -74,25 +87,26 @@ helm status myapp --namespace production
 
 ```bash
 # 1. Check available versions
-helm search repo bitnami/nginx --versions | head -10
+helm search repo podinfo/podinfo --versions | head -10
 
 # 2. Review changelog for breaking changes
-helm show readme bitnami/nginx --version 15.0.0
+helm show readme podinfo/podinfo --version 7.1.0
 
-# 3. Compare values schemas
-helm show values bitnami/nginx --version 15.0.0 > new-values.yaml
-diff <(helm get values myapp -n prod --all) new-values.yaml
+# 3. Compare the chart defaults of the deployed and the new version
+diff <(helm show values podinfo/podinfo --version 7.0.0) \
+     <(helm show values podinfo/podinfo --version 7.1.0)
 
-# 4. Upgrade to new version
-helm upgrade myapp bitnami/nginx \
+# 4. Upgrade to new version. --reuse-values would also keep the OLD chart's
+#    defaults, so values the new chart added are missing
+helm upgrade myapp podinfo/podinfo \
   --namespace production \
-  --version 15.0.0 \
-  --reuse-values \
-  --atomic \
+  --version 7.1.0 \
+  --reset-then-reuse-values \
+  --rollback-on-failure \
   --wait
 
 # 5. Monitor upgrade
-watch kubectl get pods -n production
+kubectl rollout status deployment -n production -l app.kubernetes.io/instance=myapp
 
 # 6. Verify new version
 helm list --namespace production
@@ -129,7 +143,7 @@ helm upgrade --install myapp ./charts/myapp \
   --create-namespace \
   -f values/common.yaml \
   -f values/production.yaml \
-  --atomic \
+  --rollback-on-failure \
   --wait \
   --timeout 10m
 ```
@@ -142,12 +156,12 @@ Always specify `--namespace` explicitly:
 helm install myapp ./chart --namespace production
 ```
 
-### Atomic Deployments
-Use `--atomic` for production deployments:
+### Roll Back on Failure
+Use `--rollback-on-failure` for production deployments:
 ```bash
-helm upgrade myapp ./chart --namespace prod --atomic --wait
+helm upgrade myapp ./chart --namespace prod --rollback-on-failure --wait
 ```
-Automatically rolls back on failure, prevents partial deployments.
+Rolls back on failure, which prevents partial deployments.
 
 ### Value Management
 Use multiple values files for layering:
@@ -170,7 +184,7 @@ helm install myapp ./chart --set a=1 --set b=2 --set c=3
 ### Version Pinning
 Pin chart versions in production:
 ```bash
-helm install myapp bitnami/nginx --version 15.0.2 --namespace prod
+helm install myapp podinfo/podinfo --version 7.1.0 --namespace prod
 ```
 
 ### Pre-Deployment Validation
@@ -186,13 +200,13 @@ helm template myapp ./mychart -f values.yaml
 helm install myapp ./mychart \
   --namespace prod \
   -f values.yaml \
-  --dry-run --debug
+  --dry-run=server --debug
 
 # 4. Actual install
 helm install myapp ./mychart \
   --namespace prod \
   -f values.yaml \
-  --atomic --wait
+  --rollback-on-failure --wait
 ```
 
 ### History Management
@@ -200,7 +214,7 @@ Limit revision history:
 ```bash
 helm upgrade myapp ./chart \
   --namespace prod \
-  --history-max 10  # Keep only last 10 revisions
+  --history-max 5  # Keep only the last 5 revisions (default 10)
 ```
 
 ### Resource Waiting
@@ -234,7 +248,11 @@ helm list --all-namespaces | grep myapp
 # If in different namespace, specify correct namespace
 helm upgrade myapp ./chart --namespace <correct-namespace>
 
-# If stuck in failed state, uninstall and reinstall
+# "cannot reuse a name that is still in use" also comes from a release
+# uninstalled with --keep-history: uninstall it once more, or roll it back
+helm list --namespace <namespace> --uninstalled
+
+# If the first install failed, uninstall and reinstall
 helm uninstall myapp --namespace <namespace>
 helm install myapp ./chart --namespace <namespace>
 ```
@@ -251,11 +269,9 @@ helm upgrade myapp ./chart \
 kubectl get pods -n prod -l app.kubernetes.io/instance=myapp
 kubectl describe pod <pod-name> -n prod
 
-# If stuck, consider force upgrade
-helm upgrade myapp ./chart \
-  --namespace prod \
-  --force \
-  --cleanup-on-fail
+# "another operation (install/upgrade/rollback) is in progress" means the
+# release is stuck in pending-*; no upgrade flag clears it. Roll back instead
+# (see the helm-release-recovery skill)
 ```
 
 ### Issue: Can't find release
@@ -276,7 +292,7 @@ helm list --namespace <namespace> --failed
 helm get values myapp --namespace prod --all
 
 # Compare with expected values
-diff <(helm get values myapp -n prod --all) values.yaml
+diff <(helm get values myapp -n prod -o yaml) values.yaml
 
 # Upgrade with correct values
 helm upgrade myapp ./chart \
@@ -304,22 +320,17 @@ When using ArgoCD for GitOps:
       --create-namespace \
       -f values/common.yaml \
       -f values/${{ env.ENVIRONMENT }}.yaml \
-      --atomic \
+      --rollback-on-failure \
       --wait \
       --timeout 10m
 ```
 
 ### Kubernetes Context
-Always ensure correct context:
+Name the context on every command instead of switching the current one:
 ```bash
-# Check current context
-kubectl config current-context
+kubectl config get-contexts -o name
 
-# Switch context if needed
-kubectl config use-context <context-name>
-
-# Or specify kubeconfig
 helm install myapp ./chart \
-  --kubeconfig=/path/to/kubeconfig \
+  --kube-context <context-name> \
   --namespace prod
 ```

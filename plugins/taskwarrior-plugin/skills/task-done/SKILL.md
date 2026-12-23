@@ -2,11 +2,11 @@
 name: task-done
 description: Close a taskwarrior task with landing commit annotation and optional GitHub issue/PR close. Use when finishing a coordination task or marking a work order complete.
 args: "<task-id> [commit-hash]"
-allowed-tools: Bash(task *), Bash(git config *), Bash(git log *), Bash(git rev-parse *), Bash(gh auth *), Bash(gh issue *), Bash(gh pr *), Read, Edit, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(git log *), Bash(read *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh *), Bash(gh issue *), Bash(gh pr *), Skill(git-plugin:git-coworker-check *), AskUserQuestion, Read, Edit, TodoWrite
 argument-hint: task id (required), commit sha (optional — defaults to HEAD)
 created: 2026-04-24
-modified: 2026-05-22
-reviewed: 2026-05-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-done
@@ -20,20 +20,16 @@ Close a task with full coordination hygiene: annotate with the landing commit, d
 | Closing a task whose work has landed in a commit | Filing a brand-new task — use `task-add` |
 | Draining a linked blueprint tracker entry to `done` | Reading current queue state without mutating it — use `task-status` |
 | Closing a `ghid`-linked GitHub issue or commenting on a `ghpr` PR | Picking the next dispatch candidate from the queue — use `task-coordinate` |
-| Closing many tasks in one pass (queue cleanup, triage sweep) | See [Bulk-close patterns](REFERENCE.md#bulk-close-patterns) — the naive `for id in 1 2 3; do task $id done; done` loop silently closes the wrong tasks |
+| Closing many tasks in one pass (queue cleanup, triage sweep) | See [Bulk-close patterns](REFERENCE.md#bulk-close-patterns) — a loop over numeric IDs closes the wrong tasks once anything renumbers them |
 
 ## Context
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- GH auth: !`gh auth status`
 
-Git probes (`git remote`, `git rev-parse --short HEAD`,
-`git branch --show-current`) write to stderr in a no-git cwd, and stderr
-from a Context backtick aborts the skill before its body runs. HEAD
-commit, current branch, and remote-presence checks happen in the body
-(Steps 2 and 5) via the Bash tool where `2>/dev/null` and exit-code
-handling are tolerated.
+A Context command that exits non-zero aborts the skill before its body runs
+(the `gh` login check when not logged in, git probes outside a repo), so the HEAD
+commit and GitHub mode are read in Steps 2 and 5.
 
 ## Parameters
 
@@ -56,8 +52,8 @@ Execute this workflow:
 task "$TASKID" export | jq '.[0]'
 ```
 
-Never use `task $TASKID info` or `task $TASKID list` — both can exit 1 and
-cancel parallel siblings. `export | jq` returns valid JSON even when the
+Never use `task $TASKID info` or `task $TASKID list` — both can exit 1 on
+an empty result. `export | jq` returns valid JSON even when the
 task is already closed (treat empty as "no such open task" and abort).
 
 Capture: `uuid`, `bpid`, `bpdoc`, `ghid`, `ghpr`, `tags`, `description`, plus
@@ -70,11 +66,14 @@ never `$TASKID` (see `.claude/rules/task-id-stability.md`).
 
 ### Step 2: Resolve commit hash
 
-If `$1` is unset, read `git rev-parse --short HEAD`. Confirm the HEAD commit
+If `$1` is unset, read `git log -1 --format='%h %s'`. Confirm the HEAD commit
 actually touches work this task covers before annotating — a stale HEAD is
 a common footgun.
 
 ### Step 3: Annotate and close
+
+Shell variables do not survive between Bash calls: write the UUID, commit and
+subject into each command in place of the `$` names.
 
 ```bash
 task "$TASK_UUID" annotate "landed: $COMMIT_SHORT $COMMIT_SUBJECT"
@@ -88,22 +87,7 @@ Taskwarrior auto-stops a `+ACTIVE` task on `done`, so an explicit
 `task stop` is not needed. The task transition removes `+ACTIVE` and
 records the duration. If you want to drain the identity UDAs (so the
 closed task does not retain the stamp), do so separately after the
-close — see Step 4b below.
-
-### Step 4b: Drain identity UDAs (optional)
-
-After the task is closed, optionally clear the identity stamp left by
-the original claim:
-
-```bash
-task "$TASK_UUID" modify agent: pid: host: branch: worktree:
-```
-
-Default behaviour is to **leave** these set on closed tasks — the audit
-trail of "who claimed and landed this" is useful in `task-status`
-recently-completed reports. Drain them only when the user explicitly
-asks (e.g. compliance / privacy hygiene), or when handing the queue
-file off to another team.
+close, in Step 4b.
 
 ### Step 4: Drain the blueprint tracker
 
@@ -120,9 +104,30 @@ the file. When `bpdoc` references a shared tracker (manifest.json, global
 feature-tracker), fall back to reporting "manual tracker update required"
 rather than concurrent-write the shared file.
 
+### Step 4b: Drain identity UDAs (optional)
+
+After the task is closed, optionally clear the identity stamp left by
+the original claim:
+
+```bash
+task "$TASK_UUID" modify agent: pid: host: branch: worktree:
+```
+
+Default behaviour is to **leave** these set on closed tasks — the audit
+trail of "who claimed and landed this" is useful in `task-status`
+recently-completed reports. Drain them only when the user explicitly
+asks (e.g. compliance / privacy hygiene), or when handing the queue
+file off to another team.
+
 ### Step 5: Close linked GitHub items (optional)
 
 When GitHub mode is active and `--no-gh` was not passed:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh"
+```
+
+`GH_MODE=on` means a remote and an authenticated `gh`; when `off`, skip this step.
 
 - `ghid` set → offer `gh issue close "$GHID" --comment "Closed by $COMMIT_SHORT (branch $BRANCH)"`
 - `ghpr` set → offer `gh pr comment "$GHPR" --body "Linked task closed: $COMMIT_SHORT"`
@@ -136,9 +141,8 @@ If the task was `+ACTIVE` (claimed via `/taskwarrior:task-claim`), the
 matching git-side session marker should be released so destructive ops
 in this clone are no longer guarded:
 
-```
-Use SlashCommand to invoke `/git:coworker-check --release`.
-```
+Invoke the `git-plugin:git-coworker-check` skill with the Skill tool, args
+`--release` (skip and say so if git-plugin is not installed).
 
 Skip when the user has more work in flight on this branch — releasing
 the marker lifts the cross-agent guard.
@@ -180,7 +184,7 @@ Print:
 
 ## Bulk-close patterns
 
-When closing many tasks in one pass, capture UUIDs before the first close, redirect stdin per `task done` (or use `xargs`), and pass `rc.confirmation=no`. The two silent foot-guns, the task-finding queries and the canonical pattern: [REFERENCE.md](REFERENCE.md#bulk-close-patterns).
+When closing many tasks in one pass, capture UUIDs before the first close, feed them through `while read` or `xargs`, and pass `rc.confirmation=no </dev/null`. The silent foot-guns, the task-finding queries and the canonical pattern: [REFERENCE.md](REFERENCE.md#bulk-close-patterns).
 
 ## Related
 

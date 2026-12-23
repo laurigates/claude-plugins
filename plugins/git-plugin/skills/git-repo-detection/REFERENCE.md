@@ -8,7 +8,7 @@ Extended examples, integration patterns, and scripts for repository detection.
 
 ```bash
 # Extract for API calls
-REPO=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+REPO=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
 OWNER=$(echo "$REPO" | cut -d'/' -f1)
 REPO_NAME=$(echo "$REPO" | cut -d'/' -f2)
 
@@ -26,7 +26,7 @@ curl -H "Authorization: token $(gh auth token)" \
 # List all remotes with parsed names
 git remote | while read remote; do
   url=$(git remote get-url "$remote")
-  repo=$(echo "$url" | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+  repo=$(echo "$url" | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
   echo "$remote: $repo"
 done
 ```
@@ -34,7 +34,7 @@ done
 ### Validate Repository Exists
 
 ```bash
-REPO=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+REPO=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
 
 if gh repo view "$REPO" &>/dev/null; then
   echo "Repository exists: $REPO"
@@ -69,7 +69,7 @@ get_repo_info() {
     return 1
   fi
 
-  local repo=$(echo "$origin_url" | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+  local repo=$(echo "$origin_url" | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
   local owner=$(echo "$repo" | cut -d'/' -f1)
   local name=$(echo "$repo" | cut -d'/' -f2)
 
@@ -84,7 +84,7 @@ get_repo_info
 ### Environment Variables
 
 ```bash
-export REPO_FULL=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+export REPO_FULL=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
 export REPO_OWNER=$(echo "$REPO_FULL" | cut -d'/' -f1)
 export REPO_NAME=$(echo "$REPO_FULL" | cut -d'/' -f2)
 
@@ -95,10 +95,10 @@ gh issue create --repo "$REPO_FULL" --title "Bug Report"
 
 ```bash
 # Git alias
-git config --global alias.repo-name "!git remote get-url origin | sed 's/.*[\\/:]\\([^\\/]*\\/[^\\/]*\\)\\.git/\\1/'"
+git config --global alias.repo-name '!gh repo view --json nameWithOwner --jq .nameWithOwner'
 
 # Shell alias
-alias repo='git remote get-url origin | sed "s/.*[:/]\([^/]*\/[^/]*\)\.git/\1/"'
+alias repo='gh repo view --json nameWithOwner --jq .nameWithOwner'
 ```
 
 ## Integration Examples
@@ -106,7 +106,7 @@ alias repo='git remote get-url origin | sed "s/.*[:/]\([^/]*\/[^/]*\)\.git/\1/"'
 ### With Makefile
 
 ```makefile
-REPO := $(shell git remote get-url origin | sed 's/.*[:/]\([^\/]*\/[^\/]*\)\.git/\1/')
+REPO := $(shell git remote get-url origin | sed -E 's,(\.git)?/?$$,,; s,.*[:/]([^/:]+/[^/]+)$$,\1,')
 OWNER := $(shell echo $(REPO) | cut -d'/' -f1)
 NAME := $(shell echo $(REPO) | cut -d'/' -f2)
 
@@ -127,7 +127,7 @@ open:
 #!/bin/bash
 set -e
 
-REPO=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+REPO=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
 
 if [[ -z "$REPO" ]]; then
   echo "Error: Could not determine repository" >&2

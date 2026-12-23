@@ -4,8 +4,8 @@ description: gh CLI commands with JSON output for agents. Use when querying PRs,
 user-invocable: false
 allowed-tools: Bash(gh pr *), Bash(gh run *), Bash(gh issue *), Bash(gh repo *), Bash(gh workflow *), Bash(gh api *), Read
 created: 2025-01-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # GitHub CLI Agentic Patterns
@@ -30,10 +30,10 @@ Always use `--json <fields>` for machine-readable output. The `--jq` filter is b
 `-f key=value` types the value as a **string**, so an endpoint expecting a
 number rejects it:
 
-```
-gh api -X POST repos/O/R/issues/2380/sub_issues -f sub_issue_id=5471095685
-Invalid property /sub_issue_id: "5471095685" is not of type `integer`. (HTTP 422)
-```
+> ```
+> gh api -X POST repos/O/R/issues/2380/sub_issues -f sub_issue_id=5471095685
+> Invalid property /sub_issue_id: "5471095685" is not of type `integer`. (HTTP 422)
+> ```
 
 `-F key=value` reads the value as a typed literal (number, boolean, null, or
 `@file`) and the identical call succeeds. Observed 2026-09-16: six sub-issue
@@ -48,13 +48,15 @@ free text.
 
 ```bash
 # Get all check statuses
-gh pr checks $PR_NUMBER --json name,state,conclusion,detailsUrl
+gh pr checks $PR_NUMBER --json name,state,bucket,link
 
 # Filter to failed only
-gh pr checks $PR_NUMBER --json name,state,conclusion --jq '.[] | select(.conclusion == "FAILURE")'
+gh pr checks $PR_NUMBER --json name,state,link --jq '.[] | select(.state == "FAILURE")'
 ```
 
-**Fields**: `name`, `state`, `conclusion`, `detailsUrl`, `startedAt`, `completedAt`
+**Fields**: `name`, `state` (`SUCCESS`, `FAILURE`, `SKIPPED`, `IN_PROGRESS`, …), `bucket` (`pass`, `fail`, `pending`, `skipping`, `cancel`), `link`, `workflow`, `event`, `description`, `startedAt`, `completedAt`
+
+`conclusion` and `detailsUrl` belong to the `statusCheckRollup` entries of `gh pr view`, not to `gh pr checks`, which rejects them. Without `--json`, exit code 1 means a failed check and 8 a pending one. With `--json` the exit code is 0 either way, so read `bucket`; `--json` cannot be combined with `--watch`.
 
 ### PR Details
 
@@ -173,10 +175,8 @@ Bot-opened issues: jq on `.author.login`, not `--author` or `--app` ([§ Bot Aut
 ### Issue Types
 
 ```bash
-# Create issue with type (requires repo/org with issue types configured)
+# Bug, Feature, Task, ... (needs issue types configured in the org)
 gh issue create --title "..." --body "..." --type "Bug"
-gh issue create --title "..." --body "..." --type "Feature"
-gh issue create --title "..." --body "..." --type "Task"
 ```
 
 ### Sub-Issues
@@ -189,10 +189,10 @@ gh api repos/{owner}/{repo}/issues/{parent}/sub_issues --jq '.[].number'
 gh api repos/{owner}/{repo}/issues/{parent}/sub_issues -F sub_issue_id={child_id}
 
 # Remove sub-issue
-gh api repos/{owner}/{repo}/issues/{parent}/sub_issues/{sub_issue_id} -X DELETE
+gh api -X DELETE repos/{owner}/{repo}/issues/{parent}/sub_issue -F sub_issue_id={child_id}
 
 # Reprioritize sub-issue (move after another sub-issue)
-gh api repos/{owner}/{repo}/issues/{parent}/sub_issues -X PATCH \
+gh api -X PATCH repos/{owner}/{repo}/issues/{parent}/sub_issues/priority \
   -F sub_issue_id={id} -F after_id={after_id}
 
 # Get sub-issue summary via issue view
@@ -203,11 +203,7 @@ gh issue view {N} --json title,subIssuesSummary
 ## Repository Operations
 
 ```bash
-# Get repo info
 gh repo view --json nameWithOwner,defaultBranchRef,description
-
-# Just owner/name
-gh repo view --json nameWithOwner --jq '.nameWithOwner'
 ```
 
 ## API Direct Access
@@ -226,17 +222,14 @@ gh api repos/{owner}/{repo}/issues --paginate --jq '.[].number'
 
 | Context | Command |
 |---------|---------|
-| CI diagnosis | `gh pr checks $N --json name,state,conclusion,detailsUrl` |
+| CI diagnosis | `gh pr checks $N --json name,state,bucket,link` |
 | Get failure logs | `gh run view $ID --log-failed` |
 | PR merge status | `gh pr view $N --json mergeable,reviewDecision,statusCheckRollup` |
 | Quick issue list | `gh issue list --json number,title,labels -L 10` |
 | Full issue thread | `gh issue view $N --json title,body,comments` (non-TTY `--comments` omits the body) |
 | Sub-issue progress | `gh issue view $N --json title,subIssuesSummary` |
-| List sub-issues | `gh api repos/{o}/{r}/issues/{N}/sub_issues --jq '.[].number'` |
-| Add sub-issue | `gh api repos/{o}/{r}/issues/{N}/sub_issues -F sub_issue_id=M` |
 | Transfer issue | `gh issue transfer N target-repo` |
 | Create dev branch | `gh issue develop N --checkout` |
-| Workflow trigger | `gh workflow run $NAME` |
 
 ## Failed Calls: Exit Code First, Output Second
 
@@ -287,7 +280,7 @@ gh pr list --head "$BRANCH" --state all --json number,url
 Use `2>/dev/null` to suppress errors in context expressions (do NOT use `||` fallbacks - blocked by Claude Code 2.1.7+):
 
 ```markdown
-- PR checks: !`gh pr checks $PR --json name,state,conclusion`
+- PR checks: !`gh pr checks $PR --json name,state,bucket`
 - Run status: !`gh run view $ID --json status,conclusion`
 ```
 

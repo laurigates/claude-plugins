@@ -7,9 +7,9 @@ Used by Step 2b (detect spec drift in an already-onboarded repo) and Step 7 (por
 | Spec item | Drift signal to check |
 |-----------|----------------------|
 | Renovate-managed pins | Each `<TOOL>_VERSION="x.y.z"` line carries a `# renovate: datasource=... depName=...` annotation (Step 3). A bare pin is DRIFT. |
-| Pinned versions current | Each pinned version matches the Step 3 reference. A pin behind reference (e.g. `gitleaks 8.30.0` vs `8.30.1`, `just 1.40.0` vs `1.52.0`) is DRIFT. |
-| `scripts/path-bootstrap.sh` wired first | `path-bootstrap.sh` exists **and** runs as the first `SessionStart` hook before `install_pkgs.sh` (Step 5). Missing or out-of-order is DRIFT. |
-| Allowlist-safe downloads | No runtime `api.github.com/.../releases/latest` lookups — `api.github.com` is outside the web "Limited" allowlist and breaks the install. A `latest` lookup is DRIFT; replace with a pinned `github.com/.../releases/download/<tag>` URL. |
+| Pinned versions current | Each pinned version matches its version source in the Step 3 table: the tool's `.pre-commit-config.yaml` rev, or the latest release (`git ls-remote --tags https://github.com/<owner>/<repo>`). A pin behind it is DRIFT. |
+| `scripts/path-bootstrap.sh` wired | `path-bootstrap.sh` exists **and** is a `SessionStart` hook (Step 5). Missing is DRIFT. Order is not a signal: matching hooks run in parallel. |
+| Allowlist-safe downloads | No runtime `api.github.com/.../releases/latest` lookups: a cloud session's GitHub proxy answers API requests only for the repositories attached to the session, and returns 403 for any other. A `latest` lookup is DRIFT; replace with a pinned `github.com/.../releases/download/<tag>` URL. |
 | Remote + idempotency guards | The `CLAUDE_CODE_REMOTE` guard and per-tool `command -v` guards are present (Step 4). |
 
 Report drift as a positive signal:
@@ -18,13 +18,13 @@ Report drift as a positive signal:
 |-----------|--------|
 | Renovate pin annotations | PRESENT / DRIFT / ABSENT |
 | Pinned versions vs reference | CURRENT / STALE (list each stale tool) |
-| `path-bootstrap.sh` wired first | PRESENT / DRIFT / ABSENT |
+| `path-bootstrap.sh` wired | PRESENT / DRIFT / ABSENT |
 | Allowlist-safe downloads | OK / USES api.github.com |
 
 ## Portfolio sweep (Step 7)
 
-When the canonical spec itself changes (new pinned tool, a wired-first
-`path-bootstrap.sh`, a download-source fix), every previously-onboarded repo
+When the canonical spec itself changes (new pinned tool, a
+`path-bootstrap.sh` hook, a download-source fix), every previously-onboarded repo
 silently falls out of spec — `install_pkgs.sh` still "exists", so nothing flags
 the drift (issue #1670). Make drift a positive signal: re-audit the whole
 portfolio rather than waiting for a manual cross-repo check.

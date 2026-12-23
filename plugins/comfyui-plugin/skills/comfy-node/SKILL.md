@@ -1,14 +1,14 @@
 ---
 created: 2026-06-04
-modified: 2026-12-03
-reviewed: 2026-07-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 model: opus
 name: comfy-node
 description: >-
   New ComfyUI node pack to a gitops-adopted repo: scaffold, create + seed the
   GitHub repo, open the gitops adoption PR. Use when standing up a new comfyui
   node pack end to end.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git config user.name), Bash(git add *), Bash(git commit *), Bash(uv sync *), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git config user.name), Bash(git add *), Bash(git commit *), Bash(gh auth status), Bash(test *), Bash(grep *), Bash(uv sync *), Bash(bun install), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (comfy-node gitops-owner block, #2142) -->
@@ -50,7 +50,7 @@ idea → `scaffold.py` → `gh repo create` + seed `main` → gitops PR → **hu
 ## Preconditions
 
 - Run from the directory that holds your pack clones (the new repo lands as a
-  sibling of the reference packs; modal-variant primitive copy resolves there).
+  sibling of your other packs, which `--verify` compares it with).
 - `gh auth status` is a **personal** account that can create repos. The gitops
   GitHub App *cannot* create repos on user accounts — that is exactly why the
   repo is created out-of-band here and then imported into Terraform state.
@@ -85,7 +85,7 @@ From the idea, derive and **show the user** before creating anything external:
 |-------|---------------|---------|
 | `--name` | `comfyui-<kebab>`; reuse the family prefix (`touch-…` for touch UX). | `comfyui-touch-resize` |
 | `--display` | Title-case. | `Touch Resize` |
-| `--desc` | One line, registry-facing. | `Selection-gated pinch-to-resize for ComfyUI nodes and groups on touch devices.` |
+| `--desc` | One line, registry-facing. | `Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch.` |
 | `--variant` | `gesture` for canvas interactions (resize/move/region); `frontend` for a per-widget modal; `backend` only if it reads disk / serves data. | `gesture` |
 | `--widgets` | CSV of target widget names (modal variants only; omit for `gesture`). | — |
 | topics | `["comfyui","comfyui-nodes",…]` + facet tags. | `…,"mobile","touch","resize"` |
@@ -117,10 +117,10 @@ All three must report free. Stop and surface any collision.
 ## Phase 2 — Scaffold + local green check
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated pinch-to-resize for ComfyUI nodes and groups on touch devices." --variant gesture --publisher <owner> --author "<author>"
+python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch." --variant gesture --publisher <owner> --author "<author>"
 ```
 
-Then bring the pack to green locally (the scaffold prints these too):
+Then install and check it locally (the scaffold prints these too):
 
 ```sh
 cd comfyui-touch-resize
@@ -131,15 +131,19 @@ uv sync --group dev
 ```
 
 ```sh
-npm install --no-audit --no-fund
+bun install
 ```
 
 ```sh
 just check
 ```
 
-`just check` must pass before anything is pushed. If it fails, fix locally and
-re-run — do not create the remote repo on a red pack.
+On a fresh pack exactly one test may fail: `test_registry_display_assets_present`,
+the artwork gate. Fix any other failure locally before creating the remote repo.
+Clear the artwork gate now if you can: replace the placeholder glyph in `icon.svg`
+and `banner.svg`, delete the `PLACEHOLDER-GLYPH` markers, run `just assets`,
+`git add` the PNGs and re-run `just check` until it passes. Otherwise CI on `main`
+stays red until Phase 6 does it, so tell the user.
 
 The scaffold prints a **finishing-pass audit** (issue #1877): it emits the
 registry icon/banner SVGs + `Icon`/`Banner` wiring and the renovate /
@@ -206,7 +210,7 @@ next to the other `comfyui-*` entries (mirror `comfyui-touch-connect`):
 
 ```hcl
     "comfyui-touch-resize" = {
-      description    = "Selection-gated pinch-to-resize for ComfyUI nodes and groups on touch devices"
+      description    = "Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch"
       visibility     = "public"
       release_please = true
       comfy_registry = true
@@ -348,7 +352,7 @@ The pipeline is now live: conventional-commit feature PRs → merge → release-
 PR → merge → tag → `publish.yml` publishes to registry.comfy.org. Tell the user
 what's left:
 
-- Implement the pack logic (for `gesture`: tune `web/js/<short>.js` — groups
+- Implement the pack logic (for `gesture`: tune `src/index.ts` — groups
   support, affordance hint, the anisotropic-scale TODO).
 - First merged `feat:`/`fix:` commits drive the first release-please PR.
 

@@ -36,7 +36,7 @@ Overall: <status>
 ## Standard Skaffold Template
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: project-name-local
@@ -47,11 +47,6 @@ build:
     useDockerCLI: true
     useBuildkit: true
     concurrency: 0
-  # Generate secrets before building
-  hooks:
-    before:
-      - command: ['sh', '-c', 'dotenvx run -- sh scripts/generate-secrets.sh']
-        os: [darwin, linux]
   artifacts:
     - image: app
       context: .
@@ -70,9 +65,15 @@ manifests:
     - k8s/postgresql-configmap.yaml
     - k8s/postgresql-service.yaml
     - k8s/postgresql-statefulset.yaml
-    - k8s/app-secrets.yaml
-    - k8s/app-deployment.yaml
-    - k8s/app-service.yaml
+    # Deployment, service and the generated app-secrets.yaml. A path or glob
+    # that matches no file fails validation, which runs before the hook below
+    - k8s/app-*.yaml
+  # Generate secrets before the manifests are read
+  hooks:
+    before:
+      - host:
+          command: ['sh', '-c', 'dotenvx run -- bash scripts/generate-secrets.sh']
+          os: [darwin, linux]
 
 deploy:
   kubeContext: orbstack  # OrbStack for local development
@@ -111,8 +112,10 @@ portForward:
 profiles:
   # Database only - for running app dev server locally
   - name: db-only
-    build:
-      artifacts: []
+    # `build: {artifacts: []}` is an empty value and leaves the base list in place
+    patches:
+      - op: remove
+        path: /build/artifacts
     manifests:
       rawYaml:
         - k8s/namespace.yaml
@@ -154,7 +157,7 @@ Create `scripts/generate-secrets.sh`:
 ```bash
 #!/bin/bash
 # Generate Kubernetes secrets from .env using dotenvx
-# Run with: dotenvx run -- sh scripts/generate-secrets.sh
+# Run with: dotenvx run -- bash scripts/generate-secrets.sh
 
 set -euo pipefail
 
@@ -162,7 +165,10 @@ set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL must be set}"
 : "${SECRET_KEY:?SECRET_KEY must be set}"
 
-# Generate app secrets manifest
+# base64, so quotes, backslashes and newlines in a value cannot break the YAML
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+
+# Generate app secrets manifest (keep k8s/app-secrets.yaml in .gitignore)
 cat > k8s/app-secrets.yaml << EOF
 apiVersion: v1
 kind: Secret
@@ -170,9 +176,9 @@ metadata:
   name: app-secrets
   namespace: project-name
 type: Opaque
-stringData:
-  DATABASE_URL: "${DATABASE_URL}"
-  SECRET_KEY: "${SECRET_KEY}"
+data:
+  DATABASE_URL: $(b64 "$DATABASE_URL")
+  SECRET_KEY: $(b64 "$SECRET_KEY")
 EOF
 
 echo "Generated k8s/app-secrets.yaml"
@@ -184,7 +190,8 @@ echo "Generated k8s/app-secrets.yaml"
 # Install dotenvx
 curl -sfS https://dotenvx.sh | sh
 
-# Create encrypted .env (first time)
+# Create encrypted .env (first time); the private key lands in .env.keys
+echo '.env.keys' >> .gitignore
 dotenvx set DATABASE_URL "postgresql://..."
 dotenvx set SECRET_KEY "..."
 
@@ -198,24 +205,25 @@ fnox exec --only DOTENV_PRIVATE_KEY -- skaffold dev   # or: op run -- skaffold d
 
 ### Hook Placement Patterns
 
-**Build hook** (runs before building images):
+| Hook | Runs | Use for |
+|------|------|---------|
+| `manifests.hooks.before` | Before every render, with or without artifacts | Generating manifests, secrets included |
+| `build.artifacts[].hooks.before` | Only when that artifact is built; an image cache hit skips it | Per-image checks |
+| `deploy.kubectl.hooks.before` | After render, so a manifest it writes misses this deploy | Checks against the cluster |
+
 ```yaml
-build:
+manifests:
   hooks:
     before:
-      - command: ['sh', '-c', 'dotenvx run -- sh scripts/generate-secrets.sh']
-        os: [darwin, linux]
+      - host:
+          command: ['sh', '-c', 'dotenvx run -- bash scripts/generate-secrets.sh']
+          os: [darwin, linux]
 ```
 
-**Deploy hook** (runs before applying manifests):
-```yaml
-deploy:
-  kubectl:
-    hooks:
-      before:
-        - host:
-            command: ["sh", "-c", "dotenvx run -- sh scripts/generate-secrets.sh"]
-```
+Skaffold validates `rawYaml` before any hook runs: an entry that matches no file
+fails with "Manifest file … could not be found". On a fresh clone the generated
+file does not exist yet, so cover it with a glob that also matches a committed
+manifest (`k8s/app-*.yaml`).
 
 ## Compliance Requirements
 
@@ -230,10 +238,10 @@ Skaffold commands (`skaffold dev --kube-context=orbstack`, `skaffold run …`,
 
 | Element | Requirement |
 |---------|-------------|
-| API version | `skaffold/v4beta13` (latest stable) |
+| API version | The newest one `skaffold schema list` prints (`skaffold/v4beta14` in v2.26.0) |
 | deploy.kubeContext | `orbstack` (default) |
 | local.push | `false` |
-| portForward.address | `127.0.0.1` — never `0.0.0.0` or omitted |
+| portForward.address | `127.0.0.1`, written out (also the default when omitted) — never `0.0.0.0` |
 | statusCheck | `true` recommended |
 | dotenvx hooks | Recommended for secrets |
 
@@ -242,14 +250,14 @@ Skaffold commands (`skaffold dev --kube-context=orbstack`, `skaffold run …`,
 | Profile | Purpose | Required |
 |---------|---------|----------|
 | `db-only` | Database only + local app dev with hot-reload (`skaffold dev -p db-only` + `bun run dev`) | Recommended |
-| `services-only` | Backend services (db + APIs, `artifacts: []`) + local frontend dev | Recommended |
+| `services-only` | Backend services (db + APIs), frontend artifact removed with a patch + local frontend dev | Recommended |
 | `minimal` | Without optional features | Optional |
 | `e2e` | Full stack (`k8s/*.yaml`) for end-to-end testing | Optional |
 | `migration-test` | Database manifests + a `test:` stage running the migration script | Optional |
 
 ### Build Validation Hooks
 
-Per-artifact pre-build validation (in addition to the dotenvx secrets hook):
+Per-artifact pre-build validation (in addition to the dotenvx render hook):
 
 ```yaml
 build:
@@ -265,7 +273,7 @@ build:
 
 | Project type | Shape |
 |--------------|-------|
-| Frontend with backend services | Default full-stack manifests; a `services-only` profile with `artifacts: []` for local frontend dev |
+| Frontend with backend services | Default full-stack manifests; a `services-only` profile that patches the frontend artifact out for local frontend dev |
 | API service only | Flat `k8s/*.yaml` manifests; usually no profiles needed |
 | Pure infrastructure repo | Skaffold usually not applicable — use Terraform/Helm directly (report SKIP) |
 
@@ -275,7 +283,7 @@ build:
 |--------|-----------|
 | PASS | Compliant configuration |
 | WARN | Present but missing recommended elements |
-| FAIL | Security issue (e.g., portForward without localhost binding) |
+| FAIL | Security issue (e.g., portForward bound to `0.0.0.0`) |
 | SKIP | Not applicable (e.g., infrastructure repo) |
 
 ## Troubleshooting

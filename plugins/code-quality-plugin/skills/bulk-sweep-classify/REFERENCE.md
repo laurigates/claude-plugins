@@ -31,8 +31,8 @@ category-2/3 corruption this skill exists to prevent, and a parallel agent
 commits it out of your sight.
 
 **The success signal is an agent *refusing* a rename.** In a 112-file
-`Trends → Foresight` sweep (ForumViriumHelsinki/thelma PR #1263, which also
-renamed a Postgres enum `TrendType → ForesightType`), agents correctly left
+`Trends → Foresight` sweep (which also renamed a Postgres enum
+`TrendType → ForesightType`), agents correctly left
 `LinkableEntityType` alone — it contains the target word but was not in the map.
 A run where no agent declines anything usually means the map was never actually
 constraining them.
@@ -55,7 +55,7 @@ Every auditor prompt needs **both**:
 | The transform contract (rename map + do-NOT-rename list) | It cannot check the sweep did what was agreed |
 | What the artifact is **for**, and what is deliberately in scope | It reports the PR's central purpose as unjustified scope creep |
 
-In the thelma sweep ([§ Parallelizing a Sweep](#parallelizing-a-sweep--resolve-the-rename-map-before-dispatch)), all three auditors flagged the PR's central purpose
+In that sweep ([§ Parallelizing a Sweep](#parallelizing-a-sweep--resolve-the-rename-map-before-dispatch)), all three auditors flagged the PR's central purpose
 that way, and **10 of 25 findings were false positives** traceable to that one
 omission — expensive to triage precisely because each read as a legitimate
 concern.

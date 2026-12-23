@@ -1,7 +1,7 @@
 ---
 created: 2026-01-01
-modified: 2026-12-18
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: network-diagnostics
 description: Network connectivity and latency diagnostics. Use when tracing routes, comparing ping latency across endpoints, or inspecting local socket/port usage.
 user-invocable: false
@@ -244,7 +244,7 @@ ss -t 'sport = :443 and dst 10.0.0.0/8'
 # Socket summary statistics
 ss -s
 
-# Extended info (memory, congestion)
+# Extended info (uid, inode, cookie, timers)
 ss -e
 
 # Timer info (retransmits, keepalives)
@@ -253,7 +253,7 @@ ss -o
 # Memory usage
 ss -m
 
-# Full detail
+# TCP internals (congestion control, RTT, cwnd)
 ss -i
 ```
 
@@ -264,14 +264,14 @@ ss -i
 ss -tlnp | grep :8080
 ss -tlnp 'sport = :8080'
 
-# Count connections by state
-ss -t state established | wc -l
+# Count connections by state (-H drops the header line from the count)
+ss -tH state established | wc -l
 
 # Find connections to specific host
 ss -tn dst 192.168.1.100
 
 # Monitor established connections to a service
-watch -n 1 'ss -tn state established dport = :443 | wc -l'
+watch -n 1 'ss -tnH state established dport = :443 | wc -l'
 ```
 
 ## Common Patterns
@@ -280,16 +280,16 @@ watch -n 1 'ss -tn state established dport = :443 | wc -l'
 
 ```bash
 # Step 1: Check if host responds
-gping target.example.com
+ping -c 5 target.example.com
 
-# Step 2: Analyze network path
-trip target.example.com
+# Step 2: Analyze network path (report mode; the bare `trip` TUI never exits)
+trip -m pretty -C 10 target.example.com
 
 # Step 3: Check local listening services
 ss -tlnp
 
 # Step 4: Verify outbound connectivity
-ss -tn state established | grep target.example.com
+ss -tn state established dst target.example.com
 ```
 
 ### Latency Comparison
@@ -319,9 +319,9 @@ ss -tlnp 'sport >= :8000 and sport <= :9000'
 
 ```bash
 # Compare paths to different regions
-trip us-east.example.com &
-trip eu-west.example.com &
-trip ap-southeast.example.com
+for host in us-east.example.com eu-west.example.com ap-southeast.example.com; do
+  trip -m pretty -C 10 "$host"
+done
 
 # Analyze with ASN information
 trip --tui-as-mode asn cdn.example.com
@@ -334,7 +334,7 @@ trip --tui-as-mode asn cdn.example.com
 | Quick latency check | `ping -c 5 HOST` |
 | Path analysis (JSON) | `trip -u -m json -C 5 HOST` |
 | Listening ports | `ss -tlnp` |
-| Connection count | `ss -tn state established \| wc -l` |
+| Connection count | `ss -tnH state established \| wc -l` |
 | Port in use | `ss -tlnp 'sport = :PORT'` |
 | Latency summary only | `ping -c 10 -q HOST` |
 | TCP path check | `trip -u --tcp -P 443 -m pretty -C 3 HOST` |

@@ -3,8 +3,8 @@ name: bios-update-diff
 description: "Find what a BIOS update changed (microcode, EC, ACPI, ME) from boot logs and the new image. Use when a BIOS changelog says nothing useful."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/boot-firmware-diff.sh *), Bash(sudo bash ${CLAUDE_SKILL_DIR}/scripts/boot-firmware-diff.sh *), Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/find-microcode.py *), Bash(journalctl --list-boots *), Bash(strings *), Bash(sha256sum *), Read, Grep, Glob
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # BIOS Update Diff

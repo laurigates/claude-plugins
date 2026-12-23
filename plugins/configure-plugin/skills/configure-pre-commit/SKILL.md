@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-11-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Set up .pre-commit-config.yaml: hooks for the project type at current revs. Use when installing pre-commit in a repo, auditing stale hook revs, or migrating to pre-commit."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(pre-commit install *), Bash(pre-commit autoupdate *), Bash(pre-commit validate-config *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
-args: "[--check-only] [--fix] [--type <frontend|infrastructure|python>]"
-argument-hint: "[--check-only] [--fix] [--type <frontend|infrastructure|python>]"
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(pre-commit install *), Bash(pre-commit autoupdate *), Bash(pre-commit validate-config *), Bash(cp .pre-commit-config.yaml /tmp/pc.yaml), Bash(diff *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+args: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python>]"
+argument-hint: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python>]"
 name: configure-pre-commit
 ---
 
@@ -38,7 +38,7 @@ Parse from `$ARGUMENTS`:
 
 - `--check-only`: Report status without offering fixes
 - `--fix`: Apply all fixes automatically without prompting
-- `--type <type>`: Override project type detection (`frontend`, `infrastructure`, `python`)
+- `--type <type>`: Override project type detection (`frontend`, `typescript`, `infrastructure`, `python`)
 
 ## Execution
 
@@ -50,7 +50,7 @@ Execute this pre-commit compliance check:
 2. If not found, auto-detect:
    - **infrastructure**: Has `terraform/`, `helm/`, `argocd/`, or `*.tf` files
    - **frontend**: Has `package.json` with vue/react dependencies
-   - **node**: Has any other `package.json`
+   - **typescript**: Has any other `package.json` (`node` in an older standards file means the same). Use the frontend template without `helmlint`
    - **python**: Has `pyproject.toml` or `requirements.txt`
 3. Apply `--type` flag override if provided
 
@@ -63,9 +63,9 @@ Execute this pre-commit compliance check:
 
 **CRITICAL**: Take the latest revs from the tool, not from a pinned list or memory. After writing or auditing the config, run `pre-commit autoupdate`, then `pre-commit validate-config .pre-commit-config.yaml`. A new config written from a template with older revs moved `pre-commit-hooks` v5.0.0 to v6.0.0, `conventional-pre-commit` v4.3.0 to v4.5.0 and `actionlint` v1.7.7 to v1.7.12 in one run.
 
-`autoupdate` takes the newest tag **reachable from the hook repo's default branch** (git describe on its HEAD), not the newest release. A release tagged off a side branch is invisible to it, so it can propose a *downgrade*: gitleaks v8.30.1 is not on gitleaks' `master`, and autoupdate turns a current `v8.30.1` into `v8.30.0`. Reject every proposed rev older than the one in the config, and keep the current rev.
+`autoupdate` takes the newest tag **reachable from the hook repo's default branch** (git describe on its HEAD), not the newest release. A release tagged off a side branch is invisible to it, so it can propose a *downgrade*: gitleaks v8.30.1 is not on gitleaks' `master`, and autoupdate turns a current `v8.30.1` into `v8.30.0`. It also proposes pre-releases (helm-docs v1.16.1 → v1.17.0-rc1). Reject every proposed rev that is older than the one in the config or a pre-release, and keep the current rev.
 
-`autoupdate` cannot resolve a `repo: local` hook; read a local hook's version from where it is pinned (for a Biome hook, `package.json`). Use WebSearch or WebFetch on a hook repo's releases page only when `autoupdate` fails for it. For `--check-only`, run it on a copy (`cp .pre-commit-config.yaml tmp/pc.yaml && pre-commit autoupdate --config tmp/pc.yaml`) and diff, so the audit writes nothing.
+`autoupdate` cannot resolve a `repo: local` hook; read a local hook's version from where it is pinned (for a Biome hook, `package.json`). Use WebSearch or WebFetch on a hook repo's releases page only when `autoupdate` fails for it. For `--check-only`, run it on a copy (`cp .pre-commit-config.yaml /tmp/pc.yaml && pre-commit autoupdate --config /tmp/pc.yaml`, then `diff .pre-commit-config.yaml /tmp/pc.yaml`), so the audit writes nothing.
 
 ### Step 4: Analyze compliance
 
@@ -87,7 +87,7 @@ Compare existing configuration against the project standards in [REFERENCE.md](R
 - `gitleaks` v8.22.1+
 
 **Python-specific:**
-- `ruff-pre-commit` v0.8.4+ (ruff, ruff-format)
+- `ruff-pre-commit` v0.11.10+ (ruff-check, ruff-format; the `ruff` id is a legacy alias of `ruff-check`)
 - `gitleaks` v8.22.1+
 
 ### Step 5: Generate compliance report
@@ -145,7 +145,7 @@ checked:
 | Check if pre-commit installed | `command -v pre-commit >/dev/null 2>&1 && echo "installed" \|\| echo "missing"` |
 | Validate config syntax | `pre-commit validate-config .pre-commit-config.yaml 2>&1` |
 | List configured hooks | `grep -E '^\s+- id:' .pre-commit-config.yaml 2>/dev/null \| sed 's/.*id:[[:space:]]*//'` |
-| Check hook versions | `pre-commit autoupdate --freeze 2>&1` |
+| Check hook versions without editing the config | `cp .pre-commit-config.yaml /tmp/pc.yaml && pre-commit autoupdate --config /tmp/pc.yaml 2>&1` |
 | Quick compliance check | `/configure:pre-commit --check-only` |
 | Auto-fix configuration | `/configure:pre-commit --fix` |
 
@@ -155,11 +155,11 @@ checked:
 |------|-------------|
 | `--check-only` | Report status without offering fixes |
 | `--fix` | Apply all fixes automatically without prompting |
-| `--type <type>` | Override project type detection (frontend, infrastructure, python) |
+| `--type <type>` | Override project type detection (frontend, typescript, infrastructure, python) |
 
 ## Error Handling
 
-- **No git repository**: Warn but continue (pre-commit still useful)
+- **No git repository**: Write the config, but `pre-commit install` and `pre-commit run` fail outside a git repository; tell the user to initialise one first
 - **Invalid YAML**: Report parse error, offer to replace with template
 - **Unknown hook repos**: Skip (do not remove custom hooks)
 - **Permission errors**: Report and suggest manual fix

@@ -3,8 +3,8 @@ name: benchmark-controls
 description: "Benchmark control hazards: mutated controls, disagreeing harnesses, VM lock scaling, hyperfine 2.0 exports. Use when benchmarking, comparing timings, A/B runs, hyperfine."
 allowed-tools: Read, Grep, Glob, Bash(hyperfine *)
 created: 2026-10-29
-modified: 2026-11-06
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Benchmark Controls
@@ -21,7 +21,7 @@ the wrong column.
 |---|---|
 | Timing a code change against a baseline (A/B, before/after, branch vs `main`) | Baselining a Mac's hardware health → `macos-plugin:macos-performance-benchmark` |
 | Building benchmark fixtures from an existing data set | Load-testing an HTTP service → `networking-plugin:http-load-testing` |
-| Two timing tools (`hyperfine`, a shell loop, `/usr/bin/time`) report different numbers for one command | The comparison is a correctness harness pinned to a moving baseline → the sibling rule cited under Related |
+| Two timing tools (`hyperfine`, a shell loop, `/usr/bin/time`) report different numbers for one command | The comparison is a correctness harness pinned to a moving baseline → pin the baseline first (see [Related](#related)) |
 
 ## Deriving Test Data Can Mutate the Control
 
@@ -92,7 +92,7 @@ gets wrong numbers. Both export formats changed in 2.0.0:
 | Export | 1.x | 2.0 |
 |---|---|---|
 | `--export-csv` header | `command,mean,stddev,median,user,system,min,max` | `command,time_wall_clock_unit,time_wall_clock_mean,…_stddev,…_median,…_min,…_max`, then the same six columns for each further metric (`memory_peak_resident_*` by default) |
-| User/system time in CSV | `user`, `system` columns | Absent unless selected: `--metrics time` adds `time_cpu_*`, `time_user_*`, `time_system_*` |
+| User/system time in CSV | `user`, `system` columns | Absent unless selected: `--metrics time` exports `time_wall_clock_*`, `time_cpu_*`, `time_user_*` and `time_system_*`, and drops the default memory columns |
 | `--export-json` mean | `results[i].mean` | `results[i].summary.time_wall_clock.mean` (`schema_version: 2`) |
 | Per-run times in JSON | `results[i].times` | `results[i].measurements[j].time_wall_clock.value` |
 
@@ -112,7 +112,7 @@ gets wrong numbers. Both export formats changed in 2.0.0:
 
 ## Related
 
-- `~/.claude/rules/validate-adversarial-constructions.md` § "A comparison
-  harness pinned to a moving baseline stops discriminating" covers the case
-  where the baseline itself moves between runs (a regenerated golden file, a
-  drift check against `main`).
+- A baseline that itself moves between runs (a regenerated golden file, a drift
+  check against `main`) stops discriminating in the same way: pin it to a commit
+  or a stored copy before comparing.
+- `measurement-controls`: controls, oracles and metrics beyond timing

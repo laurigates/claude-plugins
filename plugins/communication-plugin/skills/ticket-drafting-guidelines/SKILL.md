@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-08-15
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ticket-drafting-guidelines
 description: "What/Why/How prose structure and neutral, positive register for issues, PR descriptions, and tickets. Use when wording a ticket body, tightening prose, or applying house tone."
 user-invocable: false
-allowed-tools: Read, Grep, WebFetch
+allowed-tools: Read, Grep, WebFetch, Bash(gh issue list *), Bash(gh issue view *), Bash(gh search issues *)
 ---
 
 # Ticket Drafting Guidelines
@@ -57,14 +57,14 @@ Every ticket uses three primary sections:
 **Guidelines:**
 - State what the ticket addresses in 1-3 sentences
 - Include relevant technical terms
-- Link to related issues or PRs using `[#123](URL)` format
+- Link to related issues or PRs: plain `#123` or `owner/repo#123` on GitHub, `[#123](URL)` elsewhere
 - Reference official documentation where applicable
 
 **Example:**
 ```markdown
 ## What
 
-Add support for TypeScript configuration in the build pipeline. This enables type checking during CI/CD runs and improves code quality. Related to [#456](https://github.com/owner/repo/issues/456).
+Add support for TypeScript configuration in the build pipeline. This enables type checking during CI/CD runs and improves code quality. Related to #456.
 
 See [TypeScript compiler options](https://www.typescriptlang.org/tsconfig) for configuration reference.
 ```
@@ -85,7 +85,7 @@ See [TypeScript compiler options](https://www.typescriptlang.org/tsconfig) for c
 
 Current build pipeline only validates JavaScript syntax. TypeScript type checking catches errors earlier in development and provides better IDE support. This reduces runtime errors and improves developer experience.
 
-The team adopted TypeScript in [#234](https://github.com/owner/repo/pull/234) but hasn't enabled type checking in CI yet.
+The team adopted TypeScript in #234 but hasn't enabled type checking in CI yet.
 ```
 
 ### How Section
@@ -122,8 +122,9 @@ Reference implementation: [GitHub Actions TypeScript](https://github.com/actions
 
 **Links:**
 ```markdown
-[#123](https://github.com/owner/repo/issues/123)
-[PR #456](https://github.com/owner/repo/pull/456)
+#123                                              (GitHub links it; same repo)
+owner/repo#123                                    (another repo)
+[#123](https://github.com/owner/repo/issues/123)  (outside GitHub)
 [Official docs](https://example.com/docs)
 ```
 
@@ -158,7 +159,7 @@ Include links to:
 **Format:**
 ```markdown
 See [TypeScript Configuration](https://www.typescriptlang.org/tsconfig) for details.
-Related: [#123](https://github.com/owner/repo/issues/123)
+Related: #123
 Example: [typescript-action](https://github.com/actions/typescript-action)
 ```
 
@@ -220,16 +221,11 @@ for architecture details.
 
 ### Progress and Estimates
 
-**What to include:**
+**Keep scope factual and concrete:**
 ```markdown
 ✅ Concrete steps or tasks
 ✅ Components to implement
 ✅ Dependencies between tasks
-```
-
-**Keep scope factual and concrete:**
-```markdown
-✅ Concrete steps or tasks
 ✅ Measurable acceptance criteria
 ✅ Observable behavior changes
 ✅ Verifiable outcomes
@@ -251,12 +247,11 @@ Full What/Why/How tickets for a feature request, a bug report, and a refactoring
 
 ## Integration with Other Skills
 
-This skill works alongside:
+This skill words the body; these own the steps around it:
 
-- **Git Commit Workflow** - Consistent commit messages for ticket work
-- **Git Branch PR Workflow** - PR descriptions match ticket structure
-- **Release Please Protection** - References to automated changelog updates
-- **GitHub Actions** - CI/CD workflow integration in tickets
+- `git-plugin:github-issue-writing` - issue title, templates, `gh issue create`
+- `git-plugin:git-pr` - opening the pull request
+- `git-plugin:git-commit-workflow` - commit messages for the ticket's work
 
 ## Best Practices
 
@@ -287,11 +282,12 @@ This skill works alongside:
 ### Linking Issues and PRs
 
 ```markdown
-Related to [#123](https://github.com/owner/repo/issues/123)
-Fixes [#456](https://github.com/owner/repo/issues/456)
-Implements [#789](https://github.com/owner/repo/issues/789)
-See [PR #234](https://github.com/owner/repo/pull/234)
+Related to #123
+Fixes #456
+See #234
 ```
+
+In a pull request body, `Fixes #456` closes the issue on merge into the default branch. Write the bare reference after the keyword, and use a keyword GitHub knows (`close`, `fix`, `resolve` and their forms): "Implements #789" links the issue and leaves it open.
 
 ### Linking Documentation
 
@@ -324,24 +320,6 @@ Add tests in `auth.test.ts`
 |---------|---------|
 | List open issues for context | `gh issue list --state open --json number,title,labels --limit 10` |
 | View existing issue for reference | `gh issue view N --json number,title,body` |
-| Create issue from drafted content | `gh issue create --title "title" --body "body"` |
+| Create issue from drafted content | `gh issue create --title "title" --body-file draft.md` |
 | Find related issues | `gh search issues "keyword" --repo owner/repo --json number,title --limit 5` |
-| View PR template | `cat .github/PULL_REQUEST_TEMPLATE.md` |
-
-## Skill Configuration
-
-Located in `exact_dot_claude/skills/ticket-drafting-guidelines/` which becomes
-`~/.claude/skills/ticket-drafting-guidelines/` after `chezmoi apply`:
-
-- `SKILL.md` - This file (skill definition and guidelines)
-
-## Success Indicators
-
-This skill is working properly when:
-
-✅ Tickets follow What/Why/How structure consistently
-✅ Descriptions remain concise with reference links
-✅ Language uses positive framing throughout
-✅ Tone stays neutral without claims or estimates
-✅ Markdown formatting renders correctly
-✅ All links point to valid resources
+| View PR template | Read `.github/PULL_REQUEST_TEMPLATE.md` |

@@ -4,8 +4,8 @@ description: Generate diagrams from text using D2 with automatic layouts and the
 user-invocable: false
 allowed-tools: Bash(d2 *), Read, Write, Grep, Glob, TodoWrite
 created: 2025-12-26
-modified: 2026-12-03
-reviewed: 2026-07-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # D2 Diagrams
@@ -27,9 +27,9 @@ For a detailed feature comparison, see [REFERENCE.md](REFERENCE.md).
 ## Core Expertise
 
 - **Declarative syntax**: Describe what to diagram, D2 handles the layout
-- **Multiple layout engines**: dagre (default), elk, tala (premium)
-- **Rich theming**: 100+ built-in themes with dark mode support
-- **Multiple outputs**: SVG, PNG, PDF, GIF (animated)
+- **Multiple layout engines**: dagre (default), elk, tala (built in on current releases; `d2 layout` lists what your version has)
+- **Rich theming**: about 20 built-in themes (`d2 themes`) with dark mode support
+- **Multiple outputs**: SVG, PNG, PDF, PPTX, GIF, plain text; MP4/WebM through FFmpeg
 - **Watch mode**: Auto-regenerate on file changes
 
 ## Installation
@@ -45,7 +45,7 @@ brew install d2
 curl -fsSL https://d2lang.com/install.sh | sh -s --
 
 # Go install
-go install oss.terrastruct.com/d2@latest
+go install github.com/d2lang/d2@latest
 ```
 
 ## Essential Commands
@@ -67,9 +67,12 @@ d2 diagram.d2 diagram.pdf
 
 # Output to stdout
 d2 diagram.d2 -
+
+# Check for errors without rendering
+d2 validate diagram.d2
 ```
 
-> **PNG prerequisite**: The first PNG render downloads a bundled Chromium (~140 MB). Expect ~1 min delay on the initial run; subsequent renders are fast.
+> **PNG needs no browser** on current releases (checked on 0.12). The old 0.7 line downloads a bundled Chromium (~140 MB) on its first PNG render; `d2 --version` tells you which you have.
 
 ### Watch Mode
 
@@ -77,8 +80,8 @@ d2 diagram.d2 -
 # Watch and auto-regenerate
 d2 --watch diagram.d2 diagram.svg
 
-# Watch with browser preview
-d2 --watch --browser diagram.d2
+# Watch without opening a browser (--browser takes an executable name, 0 = none)
+d2 --watch --browser 0 diagram.d2 diagram.svg
 ```
 
 ### Theming
@@ -90,7 +93,7 @@ d2 themes
 # Use specific theme (by ID)
 d2 -t 101 diagram.d2 output.svg
 
-# Dark theme (respects system preference)
+# Theme used when the viewer's system is in dark mode
 d2 --dark-theme 200 diagram.d2 output.svg
 
 # Combine light and dark themes
@@ -176,9 +179,10 @@ client -> server.app
 a: "My Label"
 a -> b: "connection label"
 
-# Icons (from icon packs)
+# Icons: copy the URL from https://icons.d2lang.com (a guessed name returns
+# 403 and fails the render)
 server: {
-  icon: https://icons.terrastruct.com/essentials/004-server.svg
+  icon: https://icons.d2lang.com/tech/022-server.svg
 }
 
 # Tooltip
@@ -227,8 +231,9 @@ a -> b: {
   style.fill: lightblue
 }
 
-# Style all connections
-* -> *: {
+# Style all existing connections. A bare `* -> *: {...}` instead CREATES an
+# edge between every pair of shapes
+(* -> *)[*]: {
   style.stroke: gray
 }
 ```
@@ -311,11 +316,11 @@ a -> b -> c
 direction: right
 
 client: Client {
-  icon: https://icons.terrastruct.com/essentials/user.svg
+  icon: https://icons.d2lang.com/essentials/359-users.svg
 }
 
 lb: Load Balancer {
-  icon: https://icons.terrastruct.com/aws/Networking%20&%20Content%20Delivery/Elastic%20Load%20Balancing.svg
+  icon: https://icons.d2lang.com/aws/Networking%20&%20Content%20Delivery/Elastic-Load-Balancing.svg
 }
 
 services: Services {
@@ -355,6 +360,10 @@ db -> api: 4. OK
 api -> frontend: 5. 200 OK
 frontend -> user: 6. Show success
 ```
+
+For a real sequence diagram with lifelines, put `shape: sequence_diagram` in place of
+`direction: right`. Current releases accept it with a deprecation warning and
+prefer `layout: sequence`, which older ones reject.
 
 ### Decision Tree / Flowchart
 
@@ -422,7 +431,7 @@ For additional patterns (Database ERD, Kubernetes Deployment), special shapes (s
 | Flag | Description |
 |------|-------------|
 | `-w, --watch` | Watch and regenerate on changes |
-| `--browser` | Open browser preview (with --watch) |
+| `--browser` | Browser executable `--watch` opens; `0` opens none |
 | `-t, --theme` | Theme ID (run `d2 themes` for list) |
 | `--dark-theme` | Dark mode theme ID |
 | `-l, --layout` | Layout engine: dagre, elk, tala |

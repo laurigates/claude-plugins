@@ -41,7 +41,7 @@ The `kubectl debug` command provides automation for common debugging tasks:
 | `--copy-to` | string | Create a copy of target Pod with this name |
 | `--custom` | string | Path to JSON/YAML file with partial container spec |
 | `--env` | stringToString | Environment variables to set (e.g., `--env FOO=bar`) |
-| `-f, --filename` | strings | File identifying the resource to debug |
+| `-f, --filename` | strings | File naming an existing resource to debug |
 | `--image` | string | Container image for debug container |
 | `--image-pull-policy` | string | Image pull policy (empty = server default) |
 | `--keep-annotations` | bool | Keep original pod annotations (with `--copy-to`) |
@@ -50,7 +50,7 @@ The `kubectl debug` command provides automation for common debugging tasks:
 | `--keep-liveness` | bool | Keep liveness probes (with `--copy-to`) |
 | `--keep-readiness` | bool | Keep readiness probes (with `--copy-to`) |
 | `--keep-startup` | bool | Keep startup probes (with `--copy-to`) |
-| `--profile` | string | Debug profile: legacy, general, baseline, netadmin, restricted, sysadmin |
+| `--profile` | string | Debug profile: general (default), baseline, restricted, netadmin, sysadmin; `legacy` is deprecated |
 | `-q, --quiet` | bool | Suppress informational messages |
 | `--replace` | bool | Delete original Pod (with `--copy-to`) |
 | `--same-node` | bool | Schedule copy on same node (with `--copy-to`) |
@@ -137,7 +137,8 @@ kubectl --context=my-context get pod mypod -o yaml | grep -A 20 ephemeralContain
 - Cannot be removed (pod must be deleted/recreated)
 - Cannot modify existing containers
 - Non-root users in target may have limited capabilities
-- Requires EphemeralContainers feature (stable in 1.23+)
+- Cannot set `resources`, ports or probes
+- Stable since Kubernetes 1.25
 
 ---
 
@@ -246,10 +247,14 @@ kubectl --context=my-context debug node/mynode -it --image=ubuntu
 
 ### What You Get
 
+With the `general` (default), `netadmin` and `sysadmin` profiles:
+
 - **Host Network Namespace**: See host network interfaces
 - **Host PID Namespace**: See host processes
 - **Host IPC Namespace**: Access host IPC
-- **Host Filesystem**: Mounted at `/host`
+- **Host Filesystem**: Mounted at `/host` (not with `netadmin`)
+
+`baseline` and `restricted` give none of these.
 
 ### Common Node Debugging Tasks
 
@@ -261,7 +266,7 @@ ls /host
 cat /host/etc/os-release
 cat /host/var/log/syslog
 
-# Full host access with chroot
+# Full host access with chroot (needs --profile=sysadmin)
 chroot /host
 
 # View host processes
@@ -283,11 +288,11 @@ systemctl status containerd
 ### Node Debug Pod Cleanup
 
 ```bash
-# List node debug pods
-kubectl --context=my-context get pods -A | grep node-debugger
+# Every node debug pod carries this label
+kubectl --context=my-context get pods -A -l app.kubernetes.io/managed-by=kubectl-debug
 
-# Delete node debug pod
-kubectl --context=my-context delete pod node-debugger-mynode-xxxxx -n default
+# Delete those in one namespace (the namespace the session ran in)
+kubectl --context=my-context delete pods -n default -l app.kubernetes.io/managed-by=kubectl-debug
 ```
 
 ---
@@ -298,14 +303,14 @@ Debug profiles control security settings for debug containers.
 
 ### Profile Comparison
 
-| Profile | securityContext | Capabilities |
-|---------|-----------------|--------------|
-| `legacy` | None (unrestricted) | None added |
-| `general` | runAsNonRoot possible | None added |
-| `baseline` | Follows baseline PSS | None added |
-| `netadmin` | CAP_NET_ADMIN | NET_RAW, NET_ADMIN |
-| `restricted` | Follows restricted PSS | None added |
-| `sysadmin` | Privileged-like | SYS_PTRACE, SYS_ADMIN |
+| Profile | On a container (ephemeral or copy) | On a node pod |
+|---------|------------------------------------|---------------|
+| `general` | Adds `SYS_PTRACE` | Host network, PID and IPC, `/host` |
+| `baseline` | No security context | No host access |
+| `restricted` | `runAsNonRoot`, drops `ALL`, no privilege escalation, `RuntimeDefault` seccomp | Same, no host access |
+| `netadmin` | Adds `NET_ADMIN`, `NET_RAW` | The same capabilities and host namespaces, no `/host` |
+| `sysadmin` | `privileged: true` | `privileged: true`, host namespaces, `/host` |
+| `legacy` | Default before kubectl 1.36, deprecated | Host namespaces, `/host` |
 
 ### Profile Use Cases
 
@@ -329,23 +334,30 @@ kubectl --context=my-context debug mypod -it \
   --image=ubuntu \
   --profile=sysadmin
 
-# Enabled capabilities:
-# - strace, ptrace operations
-# - system administration
-# - full process inspection
+# Runs privileged: strace, mounts, sysctls, full process inspection.
+# Rejected in namespaces that enforce the baseline or restricted Pod Security level
 ```
 
 #### restricted - High Security
 
+The profile requires a non-root user, and alpine runs as root, so name one in a file:
+
+```yaml
+# nonroot.yaml
+securityContext:
+  runAsUser: 1000
+```
+
 ```bash
 kubectl --context=my-context debug mypod -it \
   --image=alpine \
-  --profile=restricted
+  --profile=restricted \
+  --custom=nonroot.yaml
 
 # Enforces:
 # - Non-root user
-# - Read-only root filesystem
-# - Dropped capabilities
+# - Dropped capabilities, no privilege escalation
+# - RuntimeDefault seccomp profile
 ```
 
 ### Custom Profile (--custom)
@@ -360,11 +372,8 @@ securityContext:
     - SYS_PTRACE
   runAsUser: 0
   runAsGroup: 0
-resources:
-  limits:
-    memory: "256Mi"
-    cpu: "500m"
 EOF
+# `resources` is accepted with --copy-to only; an ephemeral container rejects it
 
 # Use custom spec
 kubectl --context=my-context debug mypod -it \
@@ -382,7 +391,6 @@ kubectl --context=my-context debug mypod -it \
 |-------|------|-----------------|----------|
 | `busybox` | ~1MB | None | Basic shell, minimal utilities |
 | `alpine` | ~5MB | apk | Shell with package manager |
-| `gcr.io/distroless/base-debian12` | ~20MB | None | Minimal runtime |
 
 ### Full-Featured Images
 
@@ -398,7 +406,6 @@ kubectl --context=my-context debug mypod -it \
 |-------|------|-------|-----------|
 | `nicolaka/netshoot` | ~350MB | Network | tcpdump, dig, curl, nmap, iperf |
 | `wbitt/network-multitool` | ~40MB | Network | curl, ping, dig, nslookup |
-| `gcr.io/k8s-debug/debug` | Varies | General | Kubernetes-focused debugging |
 
 ### Building Custom Debug Image
 
@@ -463,13 +470,8 @@ echo "Cleanup with: kubectl --context=$CONTEXT delete pod ${POD}-debug -n $NAMES
 ### Debug from File
 
 ```bash
-# Debug pod defined in file
+# Names the pod by its manifest. The pod must already exist in the cluster
 kubectl --context=my-context debug -f pod.yaml -it --image=busybox
-
-# Useful for:
-# - Debugging manifests before applying
-# - Testing configurations
-# - CI/CD pipeline debugging
 ```
 
 ### Debug with Specific User
@@ -521,18 +523,17 @@ strace -p 1  # Trace main process
 
 ## Troubleshooting
 
-### Error: Unable to Create Ephemeral Container
+### Error: Forbidden by Pod Security
 
 **Symptom:**
 ```
-error: ephemeralcontainers are disabled for this cluster
+Error from server (Forbidden): ... violates PodSecurity "restricted:latest"
 ```
 
-**Cause:** EphemeralContainers feature not enabled or old Kubernetes version.
+**Cause:** The debug container has to meet the namespace's Pod Security level.
 
-**Solution:**
-- Upgrade to Kubernetes 1.23+ (ephemeral containers stable)
-- Use `--copy-to` instead for pod copying approach
+**Solution:** Use `--profile=baseline` or `--profile=restricted` to match the
+level, with a non-root image or user for `restricted`.
 
 ### Error: Debug Container Does Not Have Required Permissions
 
@@ -555,7 +556,7 @@ kubectl --context=my-context debug mypod -it \
 
 **Symptom:**
 ```
-error: container "xyz" not found in pod
+spec.ephemeralContainers[0].targetContainerName: Not found: "xyz"
 ```
 
 **Solution:**
@@ -611,20 +612,6 @@ kubectl --context=my-context debug mypod -it \
   --copy-to=mypod-debug \
   --share-processes=true \
   --image=busybox
-```
-
-### Node Debug Pod Cleanup
-
-**Symptom:** Node debug pods accumulate.
-
-**Solution:**
-```bash
-# Find and delete all node debug pods
-kubectl --context=my-context get pods -A -o name | grep node-debugger | \
-  xargs -I {} kubectl --context=my-context delete {} -n default
-
-# Or by label
-kubectl --context=my-context delete pods -l app=node-debugger
 ```
 
 ---

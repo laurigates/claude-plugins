@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-29
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git switch *), Bash(git fetch *), Bash(git pull *), Bash(git stash *), Bash(gh issue *), Bash(gh pr *), Bash(gh repo *), Bash(gh label *), Bash(gh api *), Bash(gh workflow *), Bash(gh run *), Bash(pre-commit *), Read, Edit, Write, Grep, Glob, TodoWrite, AskUserQuestion, Task, mcp__github__create_pull_request, mcp__github__issue_read, mcp__github__list_issues
 description: "GitHub issue to PR end-to-end — branch, TDD implementation, PR — one issue or several in parallel. Use when asked to work on an issue, fix issue #N, or batch-process several."
 args: "[issues... (number | #N | URL)] [--auto] [--filter <label>] [--limit <n>] [--parallel] [--labels <l1,l2>]"
@@ -151,7 +151,7 @@ unpushed commits that would ride into this issue's PR (see
 
 #### Commit and Push
 
-1. **Stage changes**: `git add -u` and `git add <new-files>`
+1. **Stage changes**: `git add <path>` for each file of this issue
 2. **Run pre-commit** if configured
 3. **Commit on the issue branch** with message format:
 

@@ -1,112 +1,50 @@
 # ComfyUI image utilities — Recipes
 
-Worked image-utility graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes.
+Worked image graphs. Entry point: [`../SKILL.md`](../SKILL.md) § Recipes. A filename built from the source image's name is in the recipes of `comfy-math-strings`.
 
-## Recipes
-
-### Sortable per-day output filename with source basename
-
-User wants outputs at `output/2026-05-13/143055_michael.png` where
-`michael` is stripped from the source filename `michael.jpg`. Project
-CLAUDE.md covers the native `%date:%`/`%NodeName.widget%` syntax;
-when the native approach fails (e.g. extension stripping), use:
+## Caption a folder of images
 
 ```
-LoadAndResizeImage (kjnodes) ─► image_path (STRING, full path)
-                                       │
-                                       ▼
-                          StringFunction (pysssss, regex)
-                          find:    "^.*/|\.(png|jpg|jpeg|webp)$"
-                          replace: ""
-                                       │
-                                       ▼ (bare basename, no path, no ext)
-                          JoinStringMulti (kjnodes)
-                          in_1: "<bucket>/%date:yyyy-MM-dd%/%date:hhmmss%_%ksampler.sampler_name%_%ksampler.scheduler%_s%ksampler.seed%_"
-                          in_2: <bare basename>   # the <descriptor> segment
-                                       │
-                                       ▼
-                          easy imageSave (filename_prefix STRING input)
+LoadImageDataSetFromFolder ─ images (list) ─┬─► Florence2Run ─ caption ─► texts ┐
+   folder: a subfolder of input/            │                                   ▼
+                                            └─────────────────► images ─► SaveImageTextDataSetToFolder
 ```
 
-`%date:%` tokens pass through verbatim into the SaveImage prefix
-substitution (resolved at save time). String manipulation chain lives
-in `comfy-math-strings`; the save node lives in easy-use. The prefix
-convention itself is per-install — see "Naming conventions are
-per-install" in `comfy-workflow-json`.
+The loader returns a list, so `Florence2Run` runs once per image, and no loop is
+needed. The save node writes `image_00000.png` and `image_00000.txt` pairs into
+its folder. The original filenames are not kept.
 
-### Caption a folder of images for batch dataset prep
+## Crop, process, paste back
 
-You have 100 photos in `input/dataset/` and want a `.txt` next to
-each with a Florence-2 caption:
+With kjnodes:
 
 ```
-easy imagesCountInDirectory ──► count
-                                  │
-                                  ▼ (drives forLoopStart iteration count)
-                          easy forLoopStart (total = count)
-                                  │
-                                  ▼ (per-iteration)
-                  LoadImage (path = `input/dataset/{index}.jpg`)
-                                  │
-                                  ▼
-                          Florence-2 PromptGen ──► caption STRING
-                                                       │
-                                                       ▼
-                                                  SaveText (bjornulf)
-                                                  path: `input/dataset/{index}.txt`
-                                  │
-                                  ▼
-                          easy forLoopEnd
+image ─┬─► ImageCropByMaskAndResize ─ images ─► (process) ─► source ┐
+mask ──┤        ├─ masks ─────────────────────────────────► mask    ├─► ImageUncropByMask
+       │        └─ bbox ──────────────────────────────────► bbox    │
+       └──────────────────────────────────────────────────► destination
 ```
 
-Pattern hits two skills: this one for Florence-2; `comfy-flow-control`
-for the for-loop primitives.
-
-### Mask-driven crop + paste workflow
-
-You have a portrait, a face mask, want to upscale only the face:
+With core and essentials:
 
 ```
-LoadImage ──► IMAGE
-   │
-   ▼
-GenerateFaceMask (whatever)
-   │
-   ▼ MASK
-   │
-   ▼
-ImageCropByMask (kjnodes) ──► cropped IMAGE (face region only)
-   │                       └─► crop coords (for paste-back)
-   ▼
-(upscale chain: sampler, etc.)
-   │
-   ▼ upscaled face
-   │
-   ▼
-ImageComposite (essentials, alpha-paste using mask) ──► final image
+mask ─► MaskBoundingBox+ ─ x, y, width, height ─► PrimitiveBoundingBox ─► ImageCropV2 ─► (process)
+                                                                                            │ source
+image ─ destination ─────────────────────────────────────────► ImageCompositeMasked ◄───────┘
+                                                               x, y from MaskBoundingBox+
 ```
 
-`ImageCropByMask` returns both the cropped image and the bbox; the
-bbox is needed to paste the result back to the right location.
+`ImageCompositeMasked` pastes at the size of `source`. If the processing step
+enlarges the crop, resize it back to the box's width and height first. Give it a
+blurred mask of the crop to hide the seam.
 
-### Tile-based large-image processing
+## Process a large image in tiles
 
 ```
-LoadImage (4096×4096) ──► IMAGE
-                            │
-                            ▼
-                  ExtractImageTile (tooling-nodes, 2×2 grid)
-                            │
-                            ▼ 4 IMAGE tiles
-                            │
-                            ▼ (process each through a sampler)
-                            │
-                            ▼ 4 processed tiles
-                            │
-                            ▼
-                  MergeImageTile (tooling-nodes) ──► final 4096×4096
+LoadImage ─► SplitImageToTileList (1024 × 1024, overlap 128) ─► (process) ─► ImageMergeTileList
+                                                                             final_width, final_height, same overlap
 ```
 
-For sampler-aware tiled diffusion (overlap, blending across tile
-seams), reach for `comfyui-tiled-diffusion` instead — these
-tooling-node tile ops are pure image-level.
+A 2048 × 2048 image gives 9 tiles. The middle part runs once per tile. If it
+scales the tiles, multiply `final_width`, `final_height` and `overlap` by the
+same factor.

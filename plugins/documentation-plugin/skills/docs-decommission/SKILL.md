@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-05-09
-reviewed: 2026-04-25
-allowed-tools: Read, Write, Edit, Bash(find *), Bash(ls *), Grep, TodoWrite
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
 args: <service-name>
 argument-hint: <service-name>
 disable-model-invocation: true
@@ -20,7 +20,9 @@ name: docs-decommission
 | Capturing infrastructure, DNS, secrets, and billing cleanup steps at deployment time while context is fresh | Drafting general project documentation that will be maintained alongside development |
 | Generating a service-specific `DECOMMISSION-<service>.md` with environments, stakeholders, and rollback steps | Synchronising existing documentation with the current codebase (use docs-sync) |
 
-Generate a comprehensive decommission checklist for ${1:-[SERVICE_NAME]} to be created at deployment time when all context is fresh.
+Generate a comprehensive decommission checklist for the service `$ARGUMENTS`, to be created at deployment time when all context is fresh. If no service name was given, ask for one.
+
+Search the repository for the service name first (infrastructure code, manifests, CI workflows, DNS and monitoring config) and take the resource identifiers from what you find. Mark anything you could not find as `TODO: confirm`.
 
 ## Your Task
 
@@ -107,7 +109,7 @@ Create a checklist covering:
 
 ## Output Format
 
-Create a markdown file named `DECOMMISSION-${1:-[SERVICE_NAME]}.md` with:
+Create a markdown file named `DECOMMISSION-<service-name>.md` with:
 - Clear section headers
 - Checkboxes for each action item
 - Specific resource identifiers (not generic placeholders)

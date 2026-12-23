@@ -65,11 +65,11 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-commit-workflow` | Commit-message and staging conventions (type/scope/subject, logical grouping, explicit-path staging); makes no commit |
 | `git-commit-trailers` | Commit trailer conventions — release-please trailers (BREAKING CHANGE, Release-As), attribution (Co-authored-by, Signed-off-by), git interpret-trailers |
 | `git-branch-pr-workflow` | Git branching and PR workflow patterns |
-| `git-rebase-patterns` | Advanced rebase techniques (--reapply-cherry-picks, --update-refs, --onto, stacked PRs) |
+| `git-rebase-patterns` | Advanced rebase techniques (--update-refs, --onto, --reapply-cherry-picks, stacked PRs) |
 | `git-stacked-prs` | GitHub native stacked PRs via the `gh stack` extension — lifecycle, sync/rebase cascade, exit codes, and how a registered stack differs from an ad-hoc PR chain |
 | `git-merge-hazards` | Traps in GitHub's merge machinery — squash-merge detection authority order, stacked-base auto-close and the no-force merge-main route, push-by-SHA races and the `refs/heads/` refspec form, merging over red CI, negated closing keywords, and `merge-chain.sh`, which waits for CI, merges an ordered PR list and stops on a conflict or red CI |
 | `git-merge-driver` | Custom git merge drivers — the `.gitattributes`/git-config split, the `%O %A %B` exit-code contract, design rules for a structural JSON merge, per-clone registration, and testing through a real merge with an unregistered control |
-| `git-local-hazards` | Local git traps where exit 0 lies — commits orphaned after a squash-merge, stray local-`main` commits, duplicate additions from a clean merge, atomic `git add`, a "vanished" staged file, recovering `reset --hard` from a pre-commit stash |
+| `git-local-hazards` | Local git traps where exit 0 lies — commits orphaned after a squash-merge, stray local-`main` commits, duplicate additions from a clean merge, atomic `git add`, a "vanished" staged file, recovering `reset --hard` from a pre-commit patch |
 | `external-pr-trust` | Authorship as a precondition of merging — bot vs stranger classification across `gh` subcommands, what a merge executes, the merge-guard hook, one literal PR number per `gh pr merge` |
 | `github-comment-content` | What a PR or issue comment should say — cut every fact the GitHub page already renders; replying to review: draft, check, approve, then post or hand over the post command |
 | `github-review-suggestions` | Post review change requests on someone else's PR as GitHub suggested changes — one review via `gh api`, `suggestion` blocks, ranges, diff-line limits, draft unless asked to post |
@@ -83,7 +83,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `github-issue-autodetect` | Fixes/Closes/Refs keywords for a change — match the staged diff against open issues by path, label and title |
 | `github-issue-writing` | Create well-structured GitHub issues with clear titles and acceptance criteria |
 | `github-issue-search` | Search GitHub issues for solutions and workarounds to errors in open-source libraries |
-| `github-social-preview` | Generate 1280x640 social preview (Open Graph) images for a repository with nano-banana-pro |
+| `github-social-preview` | Generate 1280x640 social preview (Open Graph) images for a repository: prompts, exact crop, upload |
 | `github-labels` | Discover and apply labels to GitHub PRs and issues; the type / `build:` / `area:` / `core:` / `needs:` taxonomy, who sets and clears `needs:` and `blocked`, and `scripts/issue-labels.py` (`provision`, `classify`, `validate`, `unblock`, `audit`, `apply-audit`, `backfill`) |
 | `github-pr-title` | PR title only — the `type(scope): subject` line that squash-merge lands and release-please parses |
 | `git-derive-docs` | Derive undocumented rules, PRDs, ADRs, PRPs from git commit history |
@@ -326,7 +326,7 @@ Commands use machine-readable output formats:
 | Git status | Porcelain v2 | `git status --porcelain=v2 --branch` |
 | Git diff | Numstat | `git diff --numstat` |
 | Git log | Custom format | `git log --format='%h %s' -n 10` |
-| GH CLI | JSON + jq | `gh pr checks $N --json name,state,conclusion` |
+| GH CLI | JSON + jq | `gh pr checks $N --json name,state,bucket` |
 
 See the `git-cli-agentic` and `gh-cli-agentic` skills for complete reference.
 

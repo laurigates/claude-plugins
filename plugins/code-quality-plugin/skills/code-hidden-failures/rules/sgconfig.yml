@@ -9,7 +9,8 @@
 #   ast-grep test -c ${CLAUDE_SKILL_DIR}/rules/sgconfig.yml --skip-snapshot-tests
 #
 # JS/TS rules use `language: tsx` — the Tsx grammar parses plain TS/JS *and*
-# JSX, so one rule per pattern covers .ts/.tsx/.js/.jsx/.mjs/.cjs.
+# JSX, so one rule per pattern covers .ts/.tsx/.js/.jsx/.mjs/.cjs, and the
+# <script> block of .vue files through the injection below.
 ruleDirs:
   - lib
 testConfigs:
@@ -22,3 +23,10 @@ languageGlobs:
     - "*.jsx"
     - "*.mjs"
     - "*.cjs"
+  html:
+    - "*.vue"
+languageInjections:
+  - hostLanguage: html
+    rule:
+      pattern: <script $$$ATTRS>$CONTENT</script>
+    injected: tsx

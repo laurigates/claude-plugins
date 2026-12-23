@@ -29,10 +29,12 @@ Detailed reference material for the version badge pattern across multiple framew
 ### Next.js Config: `next.config.mjs`
 
 ```javascript
-import { execSync } from 'child_process';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 function getBuildInfo() {
-  const version = process.env.npm_package_version || 'dev';
+  // not npm_package_version: it is unset when the build runs through npx or directly
+  const version = JSON.parse(readFileSync('package.json', 'utf-8')).version || 'dev';
   const commit = process.env.VERCEL_GIT_COMMIT_SHA
     || process.env.GITHUB_SHA
     || execSyncSafe('git rev-parse HEAD')
@@ -129,7 +131,9 @@ const changelog = computed<VersionEntry[]>(() => {
   }
 });
 
-const shortCommit = computed(() => buildInfo.value?.commit?.slice(0, 7) || 'unknown');
+const shortCommit = computed(
+  () => buildInfo.value?.commit?.slice(0, 7) || 'unknown',
+);
 
 const formattedDate = computed(() => {
   if (!buildInfo.value?.buildTime) return 'Unknown';
@@ -153,27 +157,34 @@ const getIcon = (iconName: string) => ICON_MAP[iconName] || '•';
 </script>
 
 <template>
-  <div v-if="buildInfo?.version && buildInfo.version !== 'dev'" class="relative">
+  <div
+    v-if="buildInfo?.version && buildInfo.version !== 'dev'"
+    class="relative inline-block"
+    @mouseenter="isOpen = true"
+    @mouseleave="isOpen = false"
+    @focusin="isOpen = true"
+    @focusout="isOpen = false"
+    @keydown.esc="isOpen = false"
+  >
     <button
-      class="text-[10px] text-muted-foreground/60 hover:text-muted-foreground/80
-             transition-colors focus:outline-none focus:ring-1 focus:ring-ring
-             focus:ring-offset-1 rounded px-1"
+      type="button"
+      class="text-[10px] text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 rounded px-1"
       :aria-label="`Version ${buildInfo.version}, commit ${shortCommit}`"
-      @mouseenter="isOpen = true"
-      @mouseleave="isOpen = false"
-      @focus="isOpen = true"
-      @blur="isOpen = false"
+      :aria-describedby="isOpen ? 'version-badge-tooltip' : undefined"
     >
       v{{ buildInfo.version }} | {{ shortCommit }}
     </button>
 
-    <Teleport to="body">
-      <Transition name="fade">
+    <Transition name="fade">
+      <!-- pt-1, not mt-1: a margin gap would close the tooltip on the way to it -->
+      <div
+        v-if="isOpen"
+        id="version-badge-tooltip"
+        role="tooltip"
+        class="absolute right-0 top-full z-50 w-72 pt-1"
+      >
         <div
-          v-if="isOpen"
-          class="fixed z-50 w-72 bg-popover text-popover-foreground rounded-md
-                 border shadow-md p-3 space-y-3"
-          :style="tooltipPosition"
+          class="bg-popover text-popover-foreground rounded-md border shadow-md p-3 space-y-3"
         >
           <!-- Build Information -->
           <div>
@@ -216,8 +227,8 @@ const getIcon = (iconName: string) => ICON_MAP[iconName] || '•';
             </div>
           </div>
         </div>
-      </Transition>
-    </Teleport>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -238,7 +249,8 @@ const getIcon = (iconName: string) => ICON_MAP[iconName] || '•';
 ```typescript
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { execSync } from 'child_process';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 function execSyncSafe(cmd: string): string | null {
   try {
@@ -250,7 +262,7 @@ function execSyncSafe(cmd: string): string | null {
 
 function getBuildInfo() {
   return {
-    version: process.env.npm_package_version || 'dev',
+    version: JSON.parse(readFileSync('package.json', 'utf-8')).version || 'dev',
     commit: process.env.GITHUB_SHA || execSyncSafe('git rev-parse HEAD') || 'local',
     branch: process.env.GITHUB_REF_NAME || execSyncSafe('git branch --show-current') || 'local',
     buildTime: new Date().toISOString(),
@@ -267,6 +279,8 @@ function getChangelog(): string {
 
 export default defineConfig({
   plugins: [vue()],
+  // `define` inserts source text: the inner stringify makes the JSON, the outer
+  // one makes it a string literal that the component can JSON.parse.
   define: {
     'import.meta.env.VITE_BUILD_INFO': JSON.stringify(JSON.stringify(getBuildInfo())),
     'import.meta.env.VITE_CHANGELOG': JSON.stringify(getChangelog()),
@@ -274,14 +288,14 @@ export default defineConfig({
 });
 ```
 
-## Svelte Implementation
+## Svelte 5 Implementation
+
+Uses runes, so it needs Svelte 5. The build values come from the same `define` block as [Vite Config](#vite-config-viteconfigts), with the `svelte()` or `sveltekit()` plugin in place of `vue()`.
 
 ### Component: `lib/components/VersionBadge.svelte`
 
 ```svelte
 <script lang="ts">
-  import { onMount } from 'svelte';
-
   interface BuildInfo {
     version: string;
     commit: string;
@@ -311,8 +325,7 @@ export default defineConfig({
     book: '📖',
   };
 
-  let isOpen = false;
-  let triggerEl: HTMLButtonElement;
+  let isOpen = $state(false);
 
   const buildInfo: BuildInfo | null = (() => {
     try {
@@ -334,9 +347,9 @@ export default defineConfig({
     }
   })();
 
-  $: shortCommit = buildInfo?.commit?.slice(0, 7) || 'unknown';
+  const shortCommit = buildInfo?.commit?.slice(0, 7) || 'unknown';
 
-  $: formattedDate = buildInfo?.buildTime
+  const formattedDate = buildInfo?.buildTime
     ? new Date(buildInfo.buildTime).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -357,69 +370,79 @@ export default defineConfig({
 </script>
 
 {#if buildInfo?.version && buildInfo.version !== 'dev'}
-  <div class="relative">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="relative inline-block"
+    onmouseenter={() => (isOpen = true)}
+    onmouseleave={() => (isOpen = false)}
+    onfocusin={() => (isOpen = true)}
+    onfocusout={() => (isOpen = false)}
+    onkeydown={(e) => e.key === 'Escape' && (isOpen = false)}
+  >
     <button
-      bind:this={triggerEl}
-      class="text-[10px] text-muted-foreground/60 hover:text-muted-foreground/80
+      type="button"
+      class="text-[10px] text-muted-foreground hover:text-foreground
              transition-colors focus:outline-none focus:ring-1 focus:ring-ring
              focus:ring-offset-1 rounded px-1"
       aria-label={`Version ${buildInfo.version}, commit ${shortCommit}`}
-      on:mouseenter={() => (isOpen = true)}
-      on:mouseleave={() => (isOpen = false)}
-      on:focus={() => (isOpen = true)}
-      on:blur={() => (isOpen = false)}
+      aria-describedby={isOpen ? 'version-badge-tooltip' : undefined}
     >
       v{buildInfo.version} | {shortCommit}
     </button>
 
     {#if isOpen}
+      <!-- pt-1, not mt-1: a margin gap would close the tooltip on the way to it -->
       <div
-        class="absolute right-0 top-full mt-1 z-50 w-72 bg-popover
-               text-popover-foreground rounded-md border shadow-md p-3 space-y-3"
+        id="version-badge-tooltip"
         role="tooltip"
+        class="absolute right-0 top-full z-50 w-72 pt-1"
       >
-        <!-- Build Information -->
-        <div>
-          <h4 class="text-xs font-semibold mb-2">Build Information</h4>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-            <dt class="text-muted-foreground">Version</dt>
-            <dd class="font-mono">{buildInfo.version}</dd>
-            <dt class="text-muted-foreground">Commit</dt>
-            <dd class="font-mono truncate" title={buildInfo.commit}>
-              {buildInfo.commit}
-            </dd>
-            <dt class="text-muted-foreground">Built</dt>
-            <dd>{formattedDate}</dd>
-            {#if buildInfo.branch}
-              <dt class="text-muted-foreground">Branch</dt>
-              <dd class="font-mono">{buildInfo.branch}</dd>
-            {/if}
-          </dl>
-        </div>
-
-        <!-- Recent Changes -->
-        {#if changelog.length > 0}
-          <div class="border-t pt-3">
-            <h4 class="text-xs font-semibold mb-2">Recent Changes</h4>
-            <div class="space-y-2">
-              {#each changelog as version}
-                <div>
-                  <div class="text-xs font-medium text-muted-foreground mb-1">
-                    v{version.version}
-                  </div>
-                  <ul class="space-y-0.5 text-xs">
-                    {#each allChanges(version) as change, idx}
-                      <li class="flex gap-1.5">
-                        <span>{getIcon(change.icon)}</span>
-                        <span class="line-clamp-1">{change.description}</span>
-                      </li>
-                    {/each}
-                  </ul>
-                </div>
-              {/each}
-            </div>
+        <div
+          class="bg-popover text-popover-foreground rounded-md border shadow-md p-3 space-y-3"
+        >
+          <!-- Build Information -->
+          <div>
+            <h4 class="text-xs font-semibold mb-2">Build Information</h4>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+              <dt class="text-muted-foreground">Version</dt>
+              <dd class="font-mono">{buildInfo.version}</dd>
+              <dt class="text-muted-foreground">Commit</dt>
+              <dd class="font-mono truncate" title={buildInfo.commit}>
+                {buildInfo.commit}
+              </dd>
+              <dt class="text-muted-foreground">Built</dt>
+              <dd>{formattedDate}</dd>
+              {#if buildInfo.branch}
+                <dt class="text-muted-foreground">Branch</dt>
+                <dd class="font-mono">{buildInfo.branch}</dd>
+              {/if}
+            </dl>
           </div>
-        {/if}
+
+          <!-- Recent Changes -->
+          {#if changelog.length > 0}
+            <div class="border-t pt-3">
+              <h4 class="text-xs font-semibold mb-2">Recent Changes</h4>
+              <div class="space-y-2">
+                {#each changelog as version}
+                  <div>
+                    <div class="text-xs font-medium text-muted-foreground mb-1">
+                      v{version.version}
+                    </div>
+                    <ul class="space-y-0.5 text-xs">
+                      {#each allChanges(version) as change, idx}
+                        <li class="flex gap-1.5">
+                          <span>{getIcon(change.icon)}</span>
+                          <span class="line-clamp-1">{change.description}</span>
+                        </li>
+                      {/each}
+                    </ul>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
       </div>
     {/if}
   </div>
@@ -428,14 +451,16 @@ export default defineConfig({
 
 ## Plain CSS Implementation
 
-For projects without Tailwind, use CSS custom properties:
+For projects without Tailwind, use CSS custom properties. Set `--foreground`, `--background`, `--border` and `--ring` to complete colour values, or replace the references:
 
 ```css
 /* version-badge.css */
 .version-badge {
+  position: relative;
+  display: inline-block;
   --vb-font-size: 10px;
-  --vb-color: rgba(var(--foreground-rgb), 0.6);
-  --vb-color-hover: rgba(var(--foreground-rgb), 0.8);
+  --vb-color: color-mix(in srgb, var(--foreground) 70%, var(--background));
+  --vb-color-hover: var(--foreground);
   --vb-tooltip-bg: var(--background);
   --vb-tooltip-border: var(--border);
   --vb-tooltip-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
@@ -513,9 +538,10 @@ For projects without Tailwind, use CSS custom properties:
 
 ## Accessibility Checklist
 
-- [x] Keyboard accessible (focusable button)
-- [x] `aria-label` with version and commit info
-- [x] Focus ring visible
-- [x] Tooltip triggered by both hover and focus
-- [x] Proper color contrast (WCAG AA)
-- [x] Screen reader announces version info
+- [ ] Keyboard accessible (focusable button)
+- [ ] `aria-label` with version and commit info
+- [ ] Focus ring visible
+- [ ] Tooltip opens on both hover and focus
+- [ ] Tooltip stays open while the pointer is over it, and Escape closes it (WCAG 1.4.13)
+- [ ] Badge text has at least 4.5:1 contrast. Opacity modifiers break this: shadcn's default `text-muted-foreground` is 4.7:1 on white, `text-muted-foreground/60` is 2.3:1
+- [ ] Screen reader announces version info

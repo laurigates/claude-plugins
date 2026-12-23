@@ -45,20 +45,20 @@ jobs:
         run: echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; validating only."
 
       - name: Validate
-        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        uses: laurigates/claude-plugins/plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
         with:
           args: validate
 
       - name: Plan (dry run)
         if: github.event_name == 'pull_request' && env.HAS_KEY == 'true'
-        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        uses: laurigates/claude-plugins/plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: push --dry-run
 
       - name: Push to Play Console
         if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
-        uses: laurigates/claude-plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
+        uses: laurigates/claude-plugins/plugins/android-play-plugin@PLAYCTL_SHA # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: push

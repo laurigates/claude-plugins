@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-debug-preview
 description: >-
   ComfyUI debug/preview nodes: show text/numbers/JSON/tensor shapes, image previews, counts, VRAM/CPU telemetry, timing. Use when inspecting a value mid-graph without changing it.
@@ -10,24 +10,7 @@ allowed-tools: Read, Grep, Glob
 
 # ComfyUI debug & preview
 
-Inspect values mid-graph without changing them. Read / log /
-visualize / time / report. Nothing in this skill mutates the data
-flow — these nodes either pass through unchanged (Preview Bridge,
-TimerNodeKJ) or are pure sinks (ShowText, CConsoleAny).
-
-The split:
-
-| Pack | Niche |
-|---|---|
-| `comfyui-custom-scripts` (pysssss) | `ShowText` — display text in node widget UI |
-| `comfyui_essentials` | `DisplayAny`, `ConsoleDebug`, `DebugTensorShape`, `BatchCount` |
-| `comfyui-kjnodes` | `PreviewImageOrMask`, `FastPreview`, `VRAM_Debug`, `TimerNodeKJ`, `Sleep`, `Get(Image\|Mask\|Latent)SizeAndCount` |
-| `ComfyUI-Crystools` | `CConsoleAny`, `CConsoleAnyToJson`, `CUtilsStatSystem` (CPU/GPU/RAM monitor), `CImageLoadWithMetadata`, `CMetadataExtractor`, `CMetadataCompare` |
-| `bjornulf_custom_nodes` | `ShowFloat`, `ShowInt`, `ShowStringText`, `ShowJson`, `ImageDetails`, `VideoDetails` |
-| `comfyui-dream-project` | `DreamStringToLog`, `DreamIntToLog`, `DreamFloatToLog`, `DreamJoinLog`, `DreamLogFile` |
-| `comfyui_yvann-nodes` | `FloatsVisualizer` (render a float array as a histogram image) |
-| `comfyui-impact-pack` | `Preview Bridge (Image)` / `Preview Bridge (Latent)` — tee inspection while passing through |
-| `comfyui-easy-use` | `easy showAnything`, `easy showLoaderSettingsNames`, `imageCount`, `imagesCountInDirectory` |
+Inspect values mid-graph without changing them: show, log, count, time.
 
 ## When to Use This Skill
 
@@ -36,128 +19,95 @@ The split:
 | Inspecting a value mid-graph without changing it (show/log/preview nodes) | Extracting metadata from a finished output file -> `comfy-metadata` |
 | Checking VRAM/CPU/timing during a run | Computing the value being displayed -> `comfy-math-strings` |
 
-## Sources of truth
+## Node names
 
-- `custom_nodes/comfyui-custom-scripts/py/show_text.py` — pysssss ShowText
-- `custom_nodes/comfyui_essentials/misc.py` — DisplayAny, ConsoleDebug, DebugTensorShape
-- `custom_nodes/comfyui-kjnodes/nodes/nodes.py` — VRAM_Debug, TimerNodeKJ, Sleep, Get*SizeAndCount, FastPreview, PreviewImageOrMask
-- `custom_nodes/ComfyUI-Crystools/crystools/nodes_*.py` — CConsoleAny*, CUtilsStatSystem, metadata nodes
+Tables give the **registered type**. pysssss types end in `|pysssss`, Crystools
+types in ` [Crystools]`, essentials types in `+` (except `DisplayAny`); bjornulf
+types start with `Bjornulf_` and easy-use types with `easy `.
 
-## Show-this-value decision
+## Show this value
 
-| Value type | Best node | Why |
+| Value | Core node | Pack alternative |
 |---|---|---|
-| STRING (short) | pysssss `ShowText` | Renders in the node widget; auto-resizes; persists in workflow JSON |
-| STRING (long / multiline) | bjornulf `ShowStringText` or pysssss `ShowText` | Both wrap text; `ShowText` truncates after ~10 lines but expands on hover |
-| ANY (don't know the type) | essentials `DisplayAny` or `easy showAnything` | Coerces to STRING and renders |
-| FLOAT / INT | bjornulf `ShowFloat` / `ShowInt` | Specific formatters; cleaner display than `DisplayAny` |
-| JSON / dict / list | bjornulf `ShowJson` or Crystools `CConsoleAnyToJson` | Pretty-prints with indentation |
-| Tensor (latent / image) shape | essentials `DebugTensorShape` | Logs (B, C, H, W) to console; doesn't display in node UI |
-| Float curve over a batch | yvann `FloatsVisualizer` | Renders the array as a histogram image |
-| Console log (no widget) | essentials `ConsoleDebug`, Crystools `CConsoleAny`, dream `DreamStringToLog` | Output to server stdout/log only — invisible in editor; useful for batch jobs |
-| Image (tee with passthrough) | impact `Preview Bridge` | Pass-through + preview in one node — see the data, keep the chain |
-| Image (just preview, no passthrough) | ComfyUI core `PreviewImage` or kjnodes `PreviewImageOrMask` | The kjnodes variant auto-detects whether the input is image or mask |
+| Anything, as text | `PreviewAny` ("Preview as Text") | `easy showAnything`, `Show any [Crystools]` |
+| STRING | `PreviewAny` | `ShowText\|pysssss` |
+| JSON | `PreviewAny` | `Bjornulf_ShowJson` (takes a STRING), `Show any to JSON [Crystools]` |
+| Shape of an image, mask or latent tensor | none | `easy showTensorShape`, `DisplayAny` in "tensor shape" mode |
+| Image | `PreviewImage` | `PreviewImageOrMask`, `FastPreview` (kjnodes) |
+| Mask | `MaskPreview` | `PreviewImageOrMask` |
+| Two images against each other | `ImageCompare` | |
+| Image, with a mask editor and a stop switch | none | `PreviewBridge` (Impact Pack) |
+| A list of FLOATs as a line graph | none | `Floats Visualizer` (yvann): returns an IMAGE |
 
-### Where the display goes
+Core `PreviewImage`, `MaskPreview`, `PreviewAny` and `SaveImage` also pass their
+value on through an output, so a preview can sit **in** the wire. On older
+ComfyUI versions they are end points; branch off the wire there.
 
-- **Node-widget UI** (visible in the workflow editor): `ShowText`,
-  `ShowFloat`, `ShowInt`, `ShowStringText`, `ShowJson`, `DisplayAny`,
-  `easy showAnything`. These render INSIDE the node's body, expanding
-  the node to fit the value.
-- **Server log / console** (`journalctl -u comfyui.service` on this
-  install): `ConsoleDebug`, `DebugTensorShape`, `CConsoleAny`,
-  `DreamStringToLog`. No editor display — use these for batch jobs
-  running headless via `comfy run`.
-- **On-disk log file**: `DreamLogFile` appends to a configurable
-  file path; useful for cross-queue tracking.
-- **Visible as image preview**: `PreviewImageOrMask`, `FastPreview`,
-  `FloatsVisualizer`. The preview shows in the standard preview pane.
+`PreviewAny` prints a tensor's raw values. For the shape, use one of the nodes in
+the table.
+
+### Where the output goes
+
+| Destination | Nodes |
+|---|---|
+| In the node | everything in the table |
+| Server log | `ConsoleDebug+`, `DebugTensorShape+`, `Show any [Crystools]` with `console` on |
+| API: `/history/<prompt_id>`, under `outputs` | `PreviewAny`, `ShowText\|pysssss` and other nodes that return UI text |
+| A text file | `SaveText` (core), `DreamLogFile` (dream-project, appends) |
+
+For a run through the API, `PreviewAny` is the simplest probe: its text is in
+the history entry, so there is no log to read.
 
 ## Counts and sizes
 
 | Need | Node | Outputs |
 |---|---|---|
-| Image batch (B, H, W) | kjnodes `GetImageSizeAndCount` | width, height, batch_count |
-| Mask (B, H, W) | kjnodes `GetMaskSizeAndCount` | width, height, batch_count |
-| Latent (B, C, H, W) | kjnodes `GetLatentSizeAndCount` | width, height, batch_count |
-| Just N (batch size) | essentials `BatchCount` | int |
-| Image batch count (easy-use variant) | `easy imageCount` | int |
-| Count image files in a directory | `easy imagesCountInDirectory` | int (with offset/limit) |
-| Image file's metadata | bjornulf `ImageDetails` | width, height, channels, format, mode |
-| Video file's metadata | bjornulf `VideoDetails` | width, height, fps, duration, codec |
+| Image | `GetImageSize` (core) | width, height, batch_size |
+| Image, inline | `GetImageSizeAndCount` (kjnodes) | image, width, height, count |
+| Mask | `GetMaskSizeAndCount` (kjnodes) | mask, width, height, count |
+| Latent | `GetLatentSizeAndCount` (kjnodes) | latent, batch_size, channels, frames, height, width |
+| Only the batch size, any type | `BatchCount+` | INT |
+| Image files in a directory | `easy imagesCountInDirectory` | count |
+| Size, orientation, transparency | `Bjornulf_ImageDetails` | from an IMAGE |
+| Video file | `Bjornulf_VideoDetails` | from a path; needs ffprobe |
 
-`Get*SizeAndCount` is the canonical choice — it emits w/h/batch as
-separate INTs that you can wire to math nodes or display.
+## System telemetry and timing
 
-## System telemetry
+`VRAM_Debug`, `TimerNodeKJ`, `Stats system [Crystools]`, and how to find the
+slow node: [references/telemetry-and-profiling.md](references/telemetry-and-profiling.md).
 
-For VRAM / CPU / RAM monitoring (`CUtilsStatSystem`, `VRAM_Debug`) and per-section wall-clock timing (`TimerNodeKJ` start/end pairs), see [references/telemetry-and-profiling.md](references/telemetry-and-profiling.md).
+## When a preview stays empty
 
-## Preview Bridge and the ExecutionBlocker pitfall
+- **An `ExecutionBlocker` upstream.** The executor skips every node that
+  receives one, previews and `PreviewBridge` included, and passes it on. The run
+  still succeeds. Put the preview before the blocker, or show the BOOLEAN that
+  drives it. Semantics: `comfy-conditionals`.
+- **The branch was not selected.** Nodes that feed only the unselected side of a
+  lazy switch do not run.
+- **Nothing changed.** Cached nodes are not run again. The editor keeps showing
+  their previous output.
+- **`PreviewBridge.block`** is set, so it stops the path on purpose
+  (`if_empty_mask`).
 
-Impact's `Preview Bridge (Image)` / `Preview Bridge (Latent)` are the
-workhorse "see this *and* pass it through" nodes. Wire an image in,
-get the same image out, plus a preview in the editor.
+## Metadata inside a workflow
 
-**Critical pitfall**: Preview Bridge **silently consumes
-`ExecutionBlocker` sentinels**. If a path through the bridge gets
-blocked upstream, the bridge:
-
-1. Shows nothing in the preview (no error, no indicator).
-2. Does NOT propagate the blocker downstream — it converts the
-   blocked path into a "no-op pass-through" of nothing.
-
-Consequence: if you tee `Preview Bridge` off a path that may be
-blocked (e.g. behind an `easy blocker`), the downstream consumer of
-the bridge's output silently sees a None — not a blocker — and
-either errors with a type mismatch or proceeds with garbage.
-
-**Workaround**: when blockers may appear in the path, use kjnodes
-`FastPreview` downstream of the bridge — `FastPreview` passes
-sentinels through correctly. Or branch the preview off BEFORE the
-blocker, not after.
-
-## Metadata extraction
-
-Reading the *current* image's PNG metadata inside a workflow (`CImageLoadWithMetadata`, `CMetadataExtractor`, `CMetadataCompare`): see [references/inline-metadata.md](references/inline-metadata.md). Offline / cross-directory analysis is `comfy-metadata`.
-
-## Counter-pattern: timing/profiling vs the wrong layer
-
-Hunting a slow node? [references/telemetry-and-profiling.md](references/telemetry-and-profiling.md) lists what helps (timers, VRAM logging, the server log's per-node times), what doesn't (`Sleep`), and when to go to the model-family skill instead.
+Reading the prompt stored in an input image: [references/inline-metadata.md](references/inline-metadata.md).
+For finished files and whole directories use `comfy-metadata`.
 
 ## Recipes
 
-Worked graphs — show the resolved prompt string, a per-sampler time budget, a VRAM watch during a long batch, and surfacing batch counts before sampling — are in [references/recipes.md](references/recipes.md).
+[references/recipes.md](references/recipes.md): the prompt that really reaches
+the encoder, timing each sampler, VRAM around a step, checking a batch's size.
 
 ## Gotchas
 
-When a display node shows nothing, a stale or truncated value, or a timer/logger misbehaves, check [references/gotchas.md](references/gotchas.md) (ShowText updates after queue, `CUtilsStatSystem` polls only when consumed, `DisplayAny` truncation, Timer id pairing, `Sleep` blocks the queue, PNG-only Crystools metadata).
+[references/gotchas.md](references/gotchas.md): timers, `VRAM_Debug` side
+effects, log nodes that log nothing.
 
 ## Cross-refs
 
-- `comfy-math-strings` — formatting numeric / string values before
-  display (the math is in math-strings; the show is here).
-- `comfy-flow-control` — Preview Bridge as a routing tee
-  (flow-control's gotcha list also covers the blocker pitfall).
-- `comfy-metadata` — deep metadata extraction across output
-  directories: PNG tEXt / iTXt, WebP EXIF, MP4 container, kijai
-  WanVideoWrapper / VHS `comment` blobs, `.latent` safetensors.
-  When the question is "what produced this output file?" (offline /
-  retrospective), reach for `comfy-metadata`. When the question is
-  "what is this *current* image's PNG metadata?" (inline / live),
-  use the Crystools nodes documented here.
-- `comfy-conditionals` — `easy showAnything` on a BOOLEAN to
-  confirm a predicate at queue time before trusting the branch
-  decision.
-
-## Things this skill does NOT cover
-
-- **Offline / batch metadata analysis** — → `comfy-metadata`.
-- **Performance profiling at the model layer** (sageattn vs flash,
-  KV cache, attention slicing) — → model-family skills (`wan`,
-  `z-image`).
-- **Workflow-level reorganization to make a graph more debuggable**
-  (auto-layout, group cohesion) — → `comfy-workflow-layout`.
-- **Computing the values being displayed** — → `comfy-math-strings`.
-- **The `simplify` user-level skill** (review changed code) — that's
-  a Claude Code agent skill, not a ComfyUI workflow skill.
+- `comfy-math-strings`: formatting a value before showing it.
+- `comfy-flow-control`: where a preview sits on a routed path or in a loop.
+- `comfy-conditionals`: predicates and blockers.
+- `comfy-workflow-layout`: making a tangled graph readable.
+- `comfyui-pack-live-smoke`: checking a node pack in a running instance.

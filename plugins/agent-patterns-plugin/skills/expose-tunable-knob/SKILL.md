@@ -5,7 +5,7 @@ allowed-tools: Read, Edit, Write, Grep, Glob, Bash(cargo test *), Bash(npm test 
 model: opus
 created: 2026-07-08
 modified: 2026-12-20
-reviewed: 2026-07-08
+reviewed: 2026-12-23
 ---
 
 # Expose Tunable Knob

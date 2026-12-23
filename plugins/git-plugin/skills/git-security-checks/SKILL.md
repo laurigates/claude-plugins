@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-23
 reviewed: 2026-12-22
 name: git-security-checks
 description: "Pre-commit security validation and secret detection via gitleaks. Use when scanning for secrets, setting up gitleaks, or configuring .gitleaks.toml pre-commit security."
@@ -51,7 +51,7 @@ The script checks: gitleaks scan (`STATUS=inert_config` when `.gitleaks.toml` lo
 brew install gitleaks
 
 # Install gitleaks (Go)
-go install github.com/gitleaks/gitleaks/v8@latest
+go install github.com/zricethezav/gitleaks/v8@latest
 
 # Install gitleaks (binary download)
 # See https://github.com/gitleaks/gitleaks/releases

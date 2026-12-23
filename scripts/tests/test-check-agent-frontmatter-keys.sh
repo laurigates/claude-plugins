@@ -43,6 +43,7 @@
 #      or unlabeled fence is an ERROR naming file and line; `tools:`, a skill
 #      frontmatter fence, a non-YAML fence, prose, and an indented line are not;
 #      a listed doc missing while its plugin exists is an ERROR
+#   Q. a hex or unknown `color` → ERROR invalid_color; a quoted name is accepted
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -103,7 +104,7 @@ description: Does work.
 model: opus
 effort: low
 tools: Read, Grep, Glob
-color: "#123456"
+color: blue
 maxTurns: 20
 skills:
   - some-skill
@@ -435,6 +436,19 @@ assert "P: a missing example doc fails (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "P: it is named example_doc_missing" \
   "$(has_text "$out" "TYPE=example_doc_missing FILE=$cad/REFERENCE.md ")"
+
+# --- Q: color values -------------------------------------------------------------
+for value in '"#E53E3E"' teal ''; do
+  t="$(new_tree "q-bad-${value//[^a-zA-Z0-9]/_}")"
+  write_agent "$t" demo-plugin worker "${CLEAN_FM/color: blue/color: $value}"
+  out="$(run "$t")"; rc=$?
+  assert "Q: color [$value] fails (exit 1)" "$([ "$rc" -eq 1 ] && echo true || echo false)"
+  assert "Q: color [$value] is reported as invalid_color" \
+    "$(has_text "$out" "TYPE=invalid_color FILE=plugins/demo-plugin/agents/worker.md ")"
+done
+t="$(new_tree q-ok)"; write_agent "$t" demo-plugin worker "${CLEAN_FM/color: blue/color: \"cyan\"  # badge}"
+out="$(run "$t")"; rc=$?
+assert "Q: a quoted name with a comment passes" "$([ "$rc" -eq 0 ] && echo true || echo false)"
 
 echo "check-agent-frontmatter-keys (#2646/#2723): ${pass_count} passed, ${fail_count} failed"
 [ "$fail_count" -eq 0 ]

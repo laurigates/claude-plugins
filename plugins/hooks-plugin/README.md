@@ -155,24 +155,19 @@ comparison costs a repeated nag rather than silent information loss.
 
 ### session-end-issue-hook.sh
 
-A Stop hook that fires when the main agent finishes a response. If the session transcript contains any `TodoWrite` todos with `status: "pending"` or `status: "in_progress"`, it blocks and surfaces the list to Claude with suggested `gh issue create` commands. Silent when all todos are completed. Depends on the `TodoWrite` tool, which is off by default on Opus 4.8, Sonnet 5, Fable 5/5.1 and newer unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set — without it the hook is silent on every response, which is not the same as "all todos completed" (see `/hooks:session-end-issue-hook` Step 1).
+A Stop hook that fires when the main agent finishes a response. If the session's todo list (`TaskCreate`/`TaskUpdate` or `TodoWrite` calls in the transcript) still has `pending` or `in_progress` entries, it blocks once and gives Claude the list with suggested `gh issue create` commands. The plugin does not register it: `/hooks:session-end-issue-hook` copies it into a project. The todo tools are off by default on models newer than Opus 4.7, Sonnet 4.6 and Haiku 4.5 unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set. Without them the hook is silent on every response, which is not the same as "all todos completed" (see `/hooks:session-end-issue-hook` Step 1).
 
 | Condition | Behaviour |
 |-----------|-----------|
 | No pending todos | Exits 0 silently — no interruption |
+| `stop_hook_active` is true | Exits 0: Claude is already answering an earlier block |
 | Pending / in-progress todos | Blocks with list and `gh issue create` suggestions |
 
 Configure via `/hooks:session-end-issue-hook` or see [Session End Issue Hook](#session-end-issue-hook) below.
 
 ### git-session-cleanup.sh
 
-A SessionEnd hook that runs cleanup operations when the session terminates: commits any staged changes, switches to the main/master branch, and pulls the latest changes.
-
-| Step | Behaviour |
-|------|-----------|
-| Commit | Commits staged files with `chore: auto-commit staged changes` (skipped if nothing staged) |
-| Switch | Switches to `main` (or `master` if `main` doesn't exist); no-op if already on main |
-| Pull | Runs `git pull --ff-only` to fast-forward the branch |
+A SessionEnd hook that deletes the session's hint-dedup file of `bash-antipatterns-teach.sh`. It runs no git command. The stash and HEAD baselines written by `git-stash-session-init.sh` stay, because a resumed session keeps its id and must compare against its original start.
 
 ### secret-protection.sh
 
@@ -227,7 +222,7 @@ A PreToolUse hook that blocks `rm -rf` on a git repository whose history exists 
 | Repos under `/tmp`, `/private/tmp`, `/var/folders`, `$TMPDIR` | Allowed by default |
 | A repo with an existing `<basename>-*.tar.*` in the backup dir | Allowed — this is what makes the block self-extinguishing |
 
-The block message reports what the preflight **found** in that repo (commits, uncommitted changes, stashes, local branches — every probe capped so the hook finishes inside its timeout; on Claude Code 2.1.295+ a timeout blocks the deletion through `onFailure: "block"`, but the configured `timeout` of 5000 is read as seconds, so it does not fire in practice — the units are tracked separately) and points at `git-plugin:git-repo-delete-check` for the remediation options; that skill is their single authority, so the message does not restate them (#2454). The one option it keeps verbatim is the tar backup to `$CLAUDE_REPO_BACKUP_DIR`, because writing that tarball is what changes the world state the hook reads, so the retried `rm -rf` succeeds with no override. An operand naming a variable assigned to a literal path earlier in the same command (`B=/abs/path; rm -rf "$B"`) is substituted and checked like a literal one (#3801). Fails **open** on every other unresolvable operand (`$VAR` with no such assignment, `$(…)`, globs, `{}`) and on remote-exec commands; sibling verbs (`git clean -xdff`, `trash`, `mv`, `rmdir`, `shred`, `find … -delete`) are out of scope. Full enumerated gap list in [`hooks/README.md`](hooks/README.md#repo-deletion-safetysh).
+The block message reports what the preflight **found** in that repo (commits, uncommitted changes, stashes, local branches — every probe capped so the hook finishes inside its timeout; on Claude Code 2.1.295+ running past the 15 s `timeout` blocks the deletion through `onFailure: "block"`) and points at `git-plugin:git-repo-delete-check` for the remediation options; that skill is their single authority, so the message does not restate them (#2454). The one option it keeps verbatim is the tar backup to `$CLAUDE_REPO_BACKUP_DIR`, because writing that tarball is what changes the world state the hook reads, so the retried `rm -rf` succeeds with no override. An operand naming a variable assigned to a literal path earlier in the same command (`B=/abs/path; rm -rf "$B"`) is substituted and checked like a literal one (#3801). Fails **open** on every other unresolvable operand (`$VAR` with no such assignment, `$(…)`, globs, `{}`) and on remote-exec commands; sibling verbs (`git clean -xdff`, `trash`, `mv`, `rmdir`, `shred`, `find … -delete`) are out of scope. Full enumerated gap list in [`hooks/README.md`](hooks/README.md#repo-deletion-safetysh).
 
 **Toggle:** `export CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY=1` in your shell environment. Like branch protection, a **human-operator** opt-in — an inline `VAR=1 rm -rf …` prefix is intentionally not honored (the statement parser strips leading assignments), so agents cannot self-serve the bypass. Tuning: `CLAUDE_REPO_BACKUP_DIR` (default `$HOME/Backups`), `CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT` (default `1`), `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY` (default `0`).
 
@@ -575,6 +570,8 @@ A PreToolUse hook that creates a git stash checkpoint before destructive operati
 | `git clean -f` | Named stash with timestamp |
 | Destructive command whose tree matches `stash@{0}` (an `auto-checkpoint before …` entry) | Skipped — the protecting checkpoint already holds this content (#2736) |
 
+The checkpoint holds tracked changes only. Untracked files are not in it, so what `git clean -f`, or an `rm -rf` of files git never tracked, deletes cannot be recovered from it, and a tree whose only changes are untracked files gets no checkpoint.
+
 Skips checkpointing for build artifact removal (node_modules, dist, build, .next, etc.).
 
 Each message ends with `[worktree: <toplevel>]` naming the checkout that took it (#3055). `refs/stash` is shared by every worktree of a repo, so `git-stash-reminder.sh` uses the tag to judge a worktree subagent's checkpoint against that worktree instead of the parent's checkout.
@@ -594,51 +591,6 @@ A development hook that logs all hook events to `~/.claude/hook-events.log`.
 | Verbose | Above + `CLAUDE_HOOKS_EVENT_LOGGER_VERBOSE=1` | Full JSON input logged |
 
 Custom log path: `CLAUDE_HOOKS_EVENT_LOG=/path/to/log`
-
-### permission-auto-approve.sh
-
-A PermissionRequest hook that auto-approves safe operations and auto-denies dangerous ones.
-
-| Decision | Patterns |
-|----------|----------|
-| Auto-deny (checked first) | Recursive `rm` when its target literally spells the filesystem root or home directory (`rm -rf /`, `rm -r -f /`, `rm -rf -- /`, `rm -Rf "$HOME"`); alias spellings (`~+`, `$PWD/..`) fall to the normal prompt; force push to main/master (`--force`, `-f`, `--force-with-lease`, a `+main` refspec) — anywhere in the command |
-| Auto-approve | Read-only git, test runners, linters, gh CLI reads — only when **every** command in the line is one of them **and** its arguments pass that rule's argv check |
-| Pass through | Everything else (user decides) |
-
-Approval is decided on an `ast-grep --lang bash` parse, not the raw string
-([#2733](https://github.com/laurigates/claude-plugins/issues/2733)): `git status && touch x`,
-`npm test; chmod -R 777 .` and a multi-line command with an unreviewed second line all pass
-through. Only plain commands joined by `&&`, `||`, `;`, `|`, `&` or newlines can be approved —
-a substitution, process substitution, `$VAR`, subshell, group, loop, conditional, function,
-redirection, heredoc, assignment prefix or comment means no decision. Without ast-grep (or if
-the parse errors or takes over 5 s) the hook never approves; the deny rules still fire.
-
-Each approved command's words are de-quoted the way bash would and checked against its rule
-([#2885](https://github.com/laurigates/claude-plugins/issues/2885),
-[#2886](https://github.com/laurigates/claude-plugins/issues/2886)). The program and subcommand
-must match exactly, so `pytest=1 touch x`, `pytestx`, `npx jest-evil`, `make test-and-deploy` and
-`git statusfoo` get no decision. A command containing `{ } * ? [ ]` gets no decision, since bash
-would expand it into words the hook never saw.
-
-Where a rule takes an allowlist of flags, a flag outside it gets no decision however it is
-spelled (`git remote show --eh origin`), and a value flag's value (`-p v` or `-p=v`) passes the
-same path gates as a positional argument: no absolute, `~`, `..` or `@file` value
-(`tsc --noEmit -p /tmp/x`, `mypy -p /tmp/x`, `pytest --durations /tmp/x`). That includes
-pattern flags such as `-t` and `-k`, whose value is a test name rather than a path; one spelled
-like an absolute path goes to the prompt.
-
-| Rule | Approved | No decision (examples) |
-|------|----------|------------------------|
-| git `status` `log` `diff` `show` `blame` `shortlog` `describe` `ls-files` `rev-parse` `rev-list` | Any arguments but the refused ones | `--output`, `--ext-diff`, `--textconv` |
-| git `branch` | Listing: no arguments, `-a`, `-r`, `-v`, `--list`, `--show-current`, `--contains`, `--merged`, `--format`, … | `-d` `-D` `-m` `-f` `-c` `-u`, `--set-upstream-to`, a bare name (creates a branch) |
-| git `remote` | No arguments, `-v`, `show <name>`, `get-url <name>` | `add`, `set-url`, `remove`, `rename`, `prune`, … |
-| Test runners (`npm test`, `npx vitest`/`jest`, `bun test`, `pytest`, `cargo test`, `go test`, `make test`) | An allowlist of common flags (`-x`, `-k`, `-v`, `--workspace`, `-run`, `-race`, `--nocapture`, …) and paths inside the tree | `-u`/`--updateSnapshot`, `pytest -p`/`-c`/`--basetemp`/`@file`, `go test -exec`/`-o`/`-toolexec`, `cargo test --config`/`-Z`/`--manifest-path`, `npm test --script-shell`, `make test <target>`/`VAR=…`/`-f`, an absolute, `~` or `..` path |
-| Linters (`npx eslint`/`prettier`/`biome`, `bun run lint`/`check`, `ruff check`, `mypy`, `tsc --noEmit`) | Check-mode flags only | `--fix`, `--write`/`-w`, `--apply`, `--unsafe`, `--install-types`, `--config`/`--config-file`, `--outDir`, `bun run format`, `bun run lint:fix` |
-| gh `pr view/checks/list/diff`, `issue view/list`, `run view/list` | Any arguments | Any other verb (`gh pr listx`) |
-
-**Toggle:** `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1`
-
-**Tests:** `bash plugins/hooks-plugin/hooks/test-permission-auto-approve.sh` (needs ast-grep for the parser sections; SKIPs them otherwise).
 
 ### task-completeness.sh
 
@@ -696,9 +648,9 @@ A **TaskCompleted** hook (previously a Stop hook) that runs an explicitly-fast t
 | Timeout | 60s framework / 45s hard internal (configurable via `CLAUDE_HOOKS_TEST_TIMEOUT`) |
 | Recipe priority | `test-quick` → `test-unit` → `test-fast` (first match wins) |
 | Runners | `just`, `make`, `bun run` (when `bun.lockb` / `bun.lock` is present), `npm run` |
-| Source-file gate | Skipped if only docs / config / build-recipe files changed (`*.md`, `*.json`, `justfile`, `Makefile`, `Dockerfile`, …) |
+| Source-file gate | Looks at uncommitted files and at files committed since the baseline HEAD. Skipped if only docs / config / build-recipe files changed (`*.md`, `*.json`, `justfile`, `Makefile`, `Dockerfile`, …) |
 | Failure | Block via `{"decision":"block","reason":"..."}` with the last 20 lines of test output |
-| Timeout | Approves with a warning instead of blocking — a "fast" recipe over 45s is itself a project-hygiene signal |
+| Timeout | Lets the task complete and shows the user a warning instead of blocking — a "fast" recipe over 45s is itself a project-hygiene signal |
 
 **Toggle:** `CLAUDE_HOOKS_DISABLE_TEST_VERIFICATION=1`
 
@@ -725,7 +677,7 @@ A `type: "prompt"` hook that evaluates subagent output completeness. Blocks vagu
 
 ### TaskCompleted — Implementation Verification (agent)
 
-A `type: "agent"` hook that verifies task implementation quality when a team task is marked complete. Runs alongside `test-verification.sh` (command-type) on the same event: the deterministic test run goes first, then the LLM-driven quality check fires only if tests pass.
+A `type: "agent"` hook that verifies task implementation quality when a team task is marked complete. Runs alongside `test-verification.sh` (command-type) on the same event. Claude Code runs matching hooks in parallel, so neither waits for the other, and either one can withhold completion.
 
 | Aspect | Detail |
 |--------|--------|
@@ -752,7 +704,7 @@ Copy the hooks to your project's `.claude/hooks/` directory:
 
 ```bash
 mkdir -p .claude/hooks
-cp plugins/hooks-plugin/hooks/*.sh .claude/hooks/
+cp -R plugins/hooks-plugin/hooks/*.sh plugins/hooks-plugin/hooks/*.py plugins/hooks-plugin/hooks/lib .claude/hooks/
 chmod +x .claude/hooks/*.sh
 ```
 
@@ -826,6 +778,7 @@ If using this plugin repository, reference the hooks directly:
 |-------|-----------|---------|
 | hooks-configuration | `/hooks:hooks-configuration` | Guide for setting up and customizing hooks |
 | hooks-session-start-hook | `/hooks:session-start-hook` | Generate SessionStart hooks for Claude Code on the web |
+| hooks-permission-request-hook | `/hooks:permission-request-hook` | Generate a PermissionRequest hook with approve/deny rules for the project's stack |
 | hooks-session-end-issue-hook | `/hooks:session-end-issue-hook` | Configure Stop hook that defers unfinished todos to GitHub issues |
 
 ## Session Start Hooks
@@ -853,9 +806,9 @@ Configure a Stop hook that surfaces unfinished todos at session end and suggests
 /hooks:session-end-issue-hook
 ```
 
-This configures a `Stop` hook in `.claude/settings.json` that:
+This copies the script to `.claude/hooks/` and configures a `Stop` hook in `.claude/settings.json` that:
 - Reads the session transcript after each Claude response
-- Finds any todos with `status: "pending"` or `status: "in_progress"` from the last `TodoWrite` call
+- Finds any todos still `pending` or `in_progress`, from `TaskCreate`/`TaskUpdate` or `TodoWrite` calls
 - If any exist: blocks with the list and suggested `gh issue create` commands so Claude can defer them
 - If all completed — or if the todo tools are disabled (`CLAUDE_CODE_ENABLE_TODO_TOOLS`, see above): exits silently
 
@@ -889,7 +842,6 @@ Every hook can be individually enabled or disabled via environment variables. Se
 | worktree-location-guard.sh | `CLAUDE_HOOKS_DISABLE_WORKTREE_LOCATION_GUARD=1` | Enabled |
 | bare-declaration-guard.sh | `CLAUDE_HOOKS_DISABLE_BARE_DECLARATION_GUARD=1` | Enabled |
 | external-pr-merge-guard.sh | `CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE=1` | Enabled |
-| permission-auto-approve.sh | `CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1` | Enabled |
 | task-completeness.sh | `CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS=1` | Enabled |
 | test-verification.sh | `CLAUDE_HOOKS_DISABLE_TEST_VERIFICATION=1` | Enabled |
 | git-stash-reminder.sh | `CLAUDE_HOOKS_DISABLE_GIT_STASH_REMINDER=1` | Enabled |
@@ -899,6 +851,7 @@ Every hook can be individually enabled or disabled via environment variables. Se
 | bash-antipatterns-teach.sh | `CLAUDE_HOOKS_ENABLE_BASH_ANTIPATTERNS_TEACH=1` | **Disabled** (opt-in) |
 | no-calendar-estimates.sh | `CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES=1` | **Disabled** (opt-in) |
 | auto-checkpoint.sh | `CLAUDE_HOOKS_ENABLE_AUTO_CHECKPOINT=1` | **Disabled** (opt-in, #2652) |
+| prose-house-style-nudge.sh | `CLAUDE_HOOKS_ENABLE_PROSE_CHECK=1` | **Disabled** (opt-in) |
 
 Example — disable branch protection for a session:
 
@@ -931,11 +884,11 @@ hypothesis, rollout plan, and W21 evaluation criteria.
 
 ### prose-house-style-nudge.sh
 
-A second opt-in PostToolUse nudge, sharing the `updatedToolOutput` mechanism
-described above. It runs the house prose rubric over a `.md` file the agent just
+A second opt-in PostToolUse nudge. It runs the house prose rubric over a `.md` file the agent just
 wrote via `Write`/`Edit`, and over the `--body-file` of a `gh pr create` /
-`gh issue create`, then appends the candidate sentences it found to the tool
-result. An inline `--body` is already sent by the time PostToolUse fires and a
+`gh issue create`, then passes the candidate sentences it found to the agent: as
+`additionalContext` after a `Write`/`Edit`, and appended to the command's output
+(`updatedToolOutput`) after a Bash call. An inline `--body` is already sent by the time PostToolUse fires and a
 heredoc body has no path, so only the `--body-file` form is checkable.
 
 It **never blocks**: style is a nudge, per

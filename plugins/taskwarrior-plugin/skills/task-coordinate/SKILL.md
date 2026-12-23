@@ -5,8 +5,8 @@ args: "[--n=N] [--lock=<resource>] [--wave] [--project=<name>] [--all]"
 allowed-tools: Bash(task *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/resolve-project.sh *), Bash(jq *), Read, TodoWrite
 argument-hint: optional count (default 3) and lock filter
 created: 2026-04-24
-modified: 2026-12-03
-reviewed: 2026-05-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-coordinate
@@ -25,12 +25,9 @@ Next-candidate-agent surfacing for parallel / wave dispatch. Pairs with `agent-p
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- Known projects: !`task _projects`
 
-`git rev-parse --show-toplevel` writes to stderr in a no-git cwd, and
-stderr from a Context backtick aborts the skill before its body runs.
-Project resolution is done in the body (Step 1 below) via the Bash tool
-where `2>/dev/null` and exit-code handling are tolerated.
+A Context command that exits non-zero aborts the skill before its body runs, so
+the project is resolved in the body.
 
 ## Parameters
 

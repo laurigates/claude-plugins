@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-02
-reviewed: 2026-12-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: openfeature
 description: "OpenFeature vendor-agnostic feature flag SDK: installation, evaluation, providers. Use when implementing feature flags, A/B testing, or progressive rollouts."
 user-invocable: false
@@ -82,7 +82,7 @@ if (details.errorCode) {
 ```typescript
 import type { Hook } from '@openfeature/server-sdk';
 
-OpenFeature.setContext({ service: 'checkout-api', region: process.env.REGION }); // merged into every evaluation
+OpenFeature.setContext({ service: 'checkout-api', region: process.env.REGION ?? 'unknown' }); // merged into every evaluation
 
 const loggingHook: Hook = {
   before: (hookContext) => { logger.debug('evaluating', hookContext.flagKey); },

@@ -2,11 +2,11 @@
 name: task-release
 description: Release a taskwarrior task without closing it — stops +ACTIVE clock and annotates state for handoff. Use when pausing mid-task, handing off to another agent, or aborting cleanly.
 args: "<task-id> [<state-message>] [--clear-identity] [--no-coworker-marker]"
-allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(jq *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh *), Skill(git-plugin:git-coworker-check *), AskUserQuestion, Read, TodoWrite
 argument-hint: task id (required) and optional state message
 created: 2026-05-09
-modified: 2026-12-03
-reviewed: 2026-05-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-release
@@ -25,12 +25,6 @@ Release an active claim without closing the task. Pairs with `/taskwarrior:task-
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-
-Git probes (`git rev-parse --show-toplevel`, `git branch --show-current`)
-write to stderr in a no-git cwd, and stderr from a Context backtick
-aborts the skill before its body runs. Git toplevel and current-branch
-resolution are done in the body via the Bash tool (where `2>/dev/null`
-and exit-code handling are tolerated).
 
 ## Parameters
 
@@ -75,7 +69,14 @@ Annotate **before** stopping — if the stop fails (e.g. concurrent modify), the
 task "$TASK_UUID" annotate "released by $AGENT — state: $MESSAGE"
 ```
 
-`$AGENT` is read from the task's existing `agent` UDA (the claim stamped it); fall back to `claude-${CLAUDE_SESSION_ID:0:8}` if unset.
+`$AGENT` is read from the task's existing `agent` UDA (the claim stamped it); if it is unset, use the `AGENT=` value printed by:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh"
+```
+
+Shell variables do not survive between Bash calls: write the agent, message and
+UUID into each command in place of `$AGENT`, `$MESSAGE` and `$TASK_UUID`.
 
 ### Step 4: Stop the active state
 
@@ -105,15 +106,9 @@ The empty-value `field:` syntax removes a UDA in taskwarrior. Default behaviour 
 
 Unless `--no-coworker-marker` was passed:
 
-```
-Use SlashCommand to invoke `/git:coworker-check --release`.
-```
-
-Fallback if SlashCommand is unavailable:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/plugins/git-plugin/skills/git-coworker-check/scripts/release-session.sh" --project-dir "$(pwd)"
-```
+Invoke the `git-plugin:git-coworker-check` skill with the Skill tool, args
+`--release`. If git-plugin is not installed, skip this step and say so in the
+report.
 
 ### Step 7: Report
 
@@ -134,7 +129,7 @@ Print:
 |---|---|
 | Read existing claim before release | `task _get "$TASKID".agent` (single-field, exit 0 even when unset) |
 | Time-spent computation | `task "$TASKID" export \| jq '.[0].start'` then compute against `now` |
-| Bulk release of stale claims | Pair with `task +ACTIVE start.before:now-4h export \| jq '.[].id'` |
+| Bulk release of stale claims | Pair with `task +ACTIVE start.before:now-4h export \| jq -r '.[].uuid'` |
 | Skip empty-result failures | Always `export \| jq`, never `task active list` |
 
 ## Quick Reference

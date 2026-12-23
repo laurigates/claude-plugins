@@ -3,8 +3,8 @@ name: test-tripwire
 description: "Tripwire test for an unenforced code assumption. Use when deferring a fix until a list, limit or version changes — a failing test instead of an issue."
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git diff *), Bash(git log *), TodoWrite
 created: 2026-10-06
-modified: 2026-10-19
-reviewed: 2026-10-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Tripwire Tests
@@ -121,5 +121,5 @@ can drift. Link the test from the closing comment or the PR body.
 |---|---|
 | Run only the tripwire (Vitest) | `bunx vitest run <file> -t "<test name fragment>"` |
 | Run only the tripwire (pytest) | `pytest <file> -k "<name fragment>" -q` |
-| Find where the assumed size is used | `rg -n '\.slice\(0, LIST_LIMIT\)\|LIST_LIMIT' src` |
+| Find where the assumed size is used | `rg -n 'LIST_LIMIT' src` |
 | Check the issue thread before replacing it | `gh issue view <n> --json title,body,comments` |

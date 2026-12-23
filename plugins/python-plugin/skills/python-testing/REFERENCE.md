@@ -86,6 +86,8 @@ Run: `pytest -m slow`
 
 ## Coverage
 
+Needs `pytest-cov` (`uv add --dev pytest-cov`).
+
 ```bash
 pytest --cov=src --cov-report=html
 pytest --cov --cov-report=term-missing

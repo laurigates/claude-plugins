@@ -7,9 +7,9 @@ Moved from `SKILL.md`; the Recovery section opens with a new two-line pointer to
 ### One Package's PR Not Created (others fine)
 
 Check:
-1. Are there releasable commits scoped to that package path since its last
-   component tag?
-2. Does the commit scope match the package path?
+1. Are there releasable commits since the package's last component tag?
+2. Did a releasable commit touch a file under the package path? Files decide;
+   the commit scope does not.
 3. Is the package's `component` set and unique?
 
 ### Wrong Version in a Package's Extra File

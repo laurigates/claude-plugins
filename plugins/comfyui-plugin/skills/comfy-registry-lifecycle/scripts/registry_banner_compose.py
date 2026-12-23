@@ -18,6 +18,7 @@ See also: references/icons-and-banners.md in the same skill directory.
 """
 
 import argparse
+import shutil
 import subprocess
 import sys
 
@@ -45,8 +46,12 @@ def main():
     ap.add_argument("--reg-font", default=REG)
     a = ap.parse_args()
 
+    # ImageMagick 7 installs `magick`; version 6 only has `convert`.
+    magick = shutil.which("magick") or shutil.which("convert")
+    if not magick:
+        sys.exit("ImageMagick not found (need `magick` or `convert`)")
     cmd = [
-        "magick",
+        magick,
         a.bg,
         "-brightness-contrast",
         "-12x4",
@@ -91,7 +96,7 @@ def main():
     ]
     r = subprocess.run(cmd)
     if r.returncode != 0:
-        sys.exit(f"magick failed ({r.returncode})")
+        sys.exit(f"ImageMagick failed ({r.returncode})")
     print(f"-> {a.out}")
 
 

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-actions-inspection
 description: "Failing step, stack trace, and test output from a completed GitHub Actions run; rerun failed jobs. Use when a CI check finished red and you need the error extracted from its log."
 user-invocable: false
@@ -21,26 +21,6 @@ allowed-tools: Bash(gh run view *), Bash(gh run list *), Bash(gh run rerun *), B
 Expert knowledge for inspecting, debugging, and troubleshooting GitHub Actions workflow runs using gh CLI and GitHub API.
 
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
-
-## Core Expertise
-
-**Workflow Run Inspection**
-- Check workflow run status and conclusions
-- List recent workflow runs with filtering
-- View detailed run information
-- Monitor in-progress workflows
-
-**Log Analysis**
-- Fetch workflow run logs
-- Identify failing steps and jobs
-- Extract error messages and stack traces
-- Parse test failure output
-
-**Debugging Workflows**
-- Diagnose common failure patterns
-- Correlate errors with code changes
-- Identify flaky tests and race conditions
-- Analyze timing and performance issues
 
 ## Essential Commands
 
@@ -86,15 +66,25 @@ gh run view <run-id> --json status,conclusion,jobs,startedAt,updatedAt
 ### Download and Analyze Logs
 
 ```bash
-# Download logs for run
-gh run download <run-id>
+# Full log, saved once and searched locally
+gh run view <run-id> --log > run.log
 
-# View failed step logs only
+# Failed steps only
 gh run view <run-id> --log-failed
 
-# Extract specific job logs
-gh api repos/:owner/:repo/actions/runs/<run-id>/logs | less
+# One job's log: the job id comes from `gh run view <run-id> --json jobs`
+gh run view --job <job-id> --log
+
+# One job's log through the API, which works while other jobs still run
+gh api 'repos/{owner}/{repo}/actions/jobs/<job-id>/logs'
+
+# Artifacts the run uploaded. This does not download logs.
+gh run download <run-id>
 ```
+
+`gh run view --log` answers "run <id> is still in progress; logs will be
+available when it is complete" until the whole run ends. The run-level API
+endpoint (`actions/runs/<run-id>/logs`) returns a zip file, not text.
 
 ### Watch Running Workflows
 
@@ -151,7 +141,7 @@ gh run list --workflow=ci.yml --status=failure --limit 5 \
 # Get runs for specific commit
 gh run list --commit=<sha>
 
-# Find tests that sometimes pass
+# Split of conclusions over recent runs: a mix on one commit points to a flaky test
 gh run list --workflow=test.yml --limit 20 --json conclusion \
   | jq 'group_by(.conclusion) | map({conclusion: .[0].conclusion, count: length})'
 ```
@@ -166,7 +156,7 @@ gh run view <run-id> --log-failed
 gh run view <run-id> --log-failed | grep -i "error\|failed\|exception"
 
 # Parse JSON for errors
-gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
+gh api 'repos/{owner}/{repo}/actions/runs/<run-id>/jobs' \
   | jq '.jobs[] | select(.conclusion == "failure") | {name, steps: [.steps[] | select(.conclusion == "failure")]}'
 ```
 
@@ -193,12 +183,13 @@ gh run view <run-id> --json jobs --jq '.jobs[] | {name, conclusion}'
 
 ```bash
 # Get run duration
-gh run view <run-id> --json startedAt,completedAt,durationMs
+gh run view <run-id> --json startedAt,updatedAt \
+  --jq '((.updatedAt | fromdate) - (.startedAt | fromdate)) / 60 | "\(.) min"'
 
 # Compare run times
 gh run list --workflow=ci.yml --limit 10 \
-  --json databaseId,createdAt,updatedAt,durationMs \
-  | jq '.[] | {id: .databaseId, duration_min: (.durationMs / 60000)}'
+  --json databaseId,startedAt,updatedAt \
+  --jq '.[] | {id: .databaseId, duration_min: (((.updatedAt | fromdate) - (.startedAt | fromdate)) / 60)}'
 ```
 
 ### Monitor Workflow Status
@@ -243,14 +234,13 @@ gh run list --limit 50 --json conclusion \
 - `gh run list` - List workflow runs
 - `gh run view <id>` - View run details
 - `gh run watch <id>` - Watch run progress
-- `gh run download <id>` - Download logs/artifacts
+- `gh run download <id>` - Download artifacts
 - `gh run rerun <id>` - Rerun workflow
 - `gh run cancel <id>` - Cancel running workflow
 
 ### Useful Filters
 - `--workflow=<name>` - Specific workflow
-- `--status=<status>` - Filter by status (in_progress, completed, queued, waiting)
-- `--conclusion=<conclusion>` - Filter by conclusion (success, failure, cancelled, skipped)
+- `--status=<value>` - Filter by status or conclusion (in_progress, queued, waiting, success, failure, cancelled, skipped, …); there is no `--conclusion` flag
 - `--branch=<branch>` - Specific branch
 - `--event=<event>` - Specific trigger event
 - `--limit=<n>` - Limit results
@@ -265,16 +255,9 @@ gh run list --limit 50 --json conclusion \
 ### Conclusion Values
 - `success` - All jobs succeeded
 - `failure` - At least one job failed
-- `cancelled` - Manually cancelled
+- `cancelled` - Cancelled by a person, or by a newer run in its `concurrency` group
 - `skipped` - Skipped (conditional)
 - `timed_out` - Exceeded time limit
-
-## Integration with Other Skills
-
-This skill complements:
-- **claude-code-github-workflows** - Creating workflows
-- **github-actions-mcp-config** - MCP configuration
-- **github-actions-auth-security** - Authentication setup
 
 ## Resources
 

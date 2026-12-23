@@ -1,7 +1,7 @@
 ---
 created: 2026-03-19
-modified: 2026-08-15
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-issue-hierarchy
 description: "GitHub sub-issues and blocked_by/blocking links. Use when breaking an issue into sub-tasks, checking parent progress, or viewing a dependency graph."
 args: "<parent-issue (number | #N | URL)> [--add <N...>] [--remove <N...>] [--create \"title\"] [--status] [--deps] [--blocking] [--block <N>] [--blocked-by <N>] [--unblock <N>]"
@@ -77,9 +77,9 @@ Rules:
 3. For a URL whose `<owner>/<repo>` differs from the current remote (Step 1
    `REPO`), record it as **cross-repo** and carry `-R <owner>/<repo>` on every
    `gh issue` call and target `repos/<owner>/<repo>/…` on every `gh api` call
-   for that issue. Sub-issue and dependency links require both endpoints to live
-   in the **same** repo — if a normalized ref points at a different repo than
-   the parent, surface that rather than issuing a mismatched cross-repo link.
+   for that issue. A sub-issue may live in another repo of the **same owner**;
+   if the owners differ, surface that instead of issuing the link. A parent
+   takes up to 100 sub-issues, nested up to eight levels.
 
 Downstream steps use the normalized `$PARENT`, `$N`, and `$CHILD` **numbers**;
 where a ref was cross-repo, substitute its `<owner>/<repo>` for `$OWNER`/`$REPO_NAME`
@@ -128,6 +128,10 @@ Manage native GitHub issue dependencies via the `dependencies/blocked_by` and
 
 ### Step 3: Execute API Calls
 
+Send ids with `-F`: `-f` sends a string, which these endpoints reject. Newer `gh`
+releases have native flags for the same links; see
+[references/commands.md](references/commands.md#native-gh-flags).
+
 #### Sub-Issue Status
 
 ```bash
@@ -156,12 +160,12 @@ Sub-issues: 3/5 completed (60%)
 For each issue number in `--add`:
 
 ```bash
-# Get the issue's node ID (required for sub_issue_id)
+# Get the issue's integer database id (required for sub_issue_id)
 CHILD_ID=$(gh api repos/$OWNER/$REPO_NAME/issues/$CHILD --jq '.id')
 
 # Add as sub-issue
 gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/sub_issues \
-  -f sub_issue_id=$CHILD_ID
+  -F sub_issue_id=$CHILD_ID
 ```
 
 Verify each was added successfully. Report any errors (e.g., issue not found, already a sub-issue, sub-issues not enabled).
@@ -170,14 +174,16 @@ Verify each was added successfully. Report any errors (e.g., issue not found, al
 
 ```bash
 # Create the new issue
-NEW_ISSUE=$(gh issue create --title "$TITLE" --body "Parent: #$PARENT" --json number --jq '.number')
+# (`gh issue create` has no --json; it prints the URL)
+URL=$(gh issue create --title "$TITLE" --body "Parent: #$PARENT")
+NEW_ISSUE=${URL##*/}
 
 # Get its ID
 NEW_ID=$(gh api repos/$OWNER/$REPO_NAME/issues/$NEW_ISSUE --jq '.id')
 
 # Add as sub-issue
 gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/sub_issues \
-  -f sub_issue_id=$NEW_ID
+  -F sub_issue_id=$NEW_ID
 ```
 
 #### Remove Sub-Issues
@@ -190,12 +196,13 @@ SUB_ISSUE_ID=$(gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/sub_issues \
   --jq ".[] | select(.number == $CHILD) | .id")
 
 # Remove it
-gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/sub_issues/$SUB_ISSUE_ID -X DELETE
+gh api -X DELETE repos/$OWNER/$REPO_NAME/issues/$PARENT/sub_issue \
+  -F sub_issue_id=$SUB_ISSUE_ID
 ```
 
 #### Dependency Management
 
-For `--blocked-by`, `--block`, `--unblock`, `--blocking`, and `--deps`, run the calls in [references/dependencies.md](references/dependencies.md). Both dependency endpoints take the target issue's node id (`.id`), not its number, and the `--deps` view reads the native API rather than issue bodies.
+For `--blocked-by`, `--block`, `--unblock`, `--blocking`, and `--deps`, run the calls in [references/dependencies.md](references/dependencies.md). Both dependency endpoints take the target issue's integer id (`.id`), not its number or `node_id`, and the `--deps` view reads the native API rather than issue bodies.
 
 ### Step 4: Report Results
 

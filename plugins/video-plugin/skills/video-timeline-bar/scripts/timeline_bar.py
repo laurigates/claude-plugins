@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 BG = (10, 12, 16)
 DEFAULT = "#6366f1"
+MENLO = "/System/Library/Fonts/Menlo.ttc"
 
 
 def die(msg):
@@ -76,7 +77,7 @@ def probe(path):
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=width,height,r_frame_rate:format=duration",
+            "stream=width,height,r_frame_rate,duration:format=duration",
             "-show_chapters",
             "-of",
             "json",
@@ -90,7 +91,8 @@ def probe(path):
     info = json.loads(out.stdout)
     s = info["streams"][0]
     num, den = map(int, s["r_frame_rate"].split("/"))
-    duration = float(info["format"]["duration"])
+    # The picture's own length: a longer song makes the container longer than the last frame.
+    duration = float(s.get("duration") or info["format"]["duration"])
     # A trimmed file (ffmpeg -t) keeps every chapter of its source: drop the ones past its end.
     chapters = [
         (
@@ -128,7 +130,11 @@ def main(argv=None):
     ap.add_argument(
         "--sep", default=" · ", help='group separator in chapter titles (default " · ")'
     )
-    ap.add_argument("--font", default="/System/Library/Fonts/Helvetica.ttc")
+    ap.add_argument(
+        "--font",
+        default=os.environ.get("VIDEO_FONT", "/System/Library/Fonts/Helvetica.ttc"),
+        help="regular font (default: $VIDEO_FONT, else macOS Helvetica)",
+    )
     ap.add_argument(
         "--font-index",
         type=int,
@@ -139,10 +145,11 @@ def main(argv=None):
     ap.add_argument(
         "--font-bold-index",
         type=int,
-        default=1,
-        help="face index in a .ttc (Helvetica: 1 = bold)",
+        help="face index for bold (default: 1 in a .ttc, as in Helvetica, else 0)",
     )
-    ap.add_argument("--mono", default="/System/Library/Fonts/Menlo.ttc")
+    ap.add_argument(
+        "--mono", help="font for the clock (default: macOS Menlo, else --font)"
+    )
     ap.add_argument("--crf", default="30")
     ap.add_argument(
         "--preset", default="4", help="SVT-AV1 preset (8-10 for quick previews)"
@@ -173,9 +180,14 @@ def main(argv=None):
     # Layout, top to bottom: group labels over their spans; a slim track with one unlabelled
     # block per chapter (no text, so any number of chapters fits); a caption with the current
     # chapter in full, the next one, and the time. Text never has to fit inside a block.
-    bold, bold_index = (
-        (a.font_bold, a.font_bold_index) if a.font_bold else (a.font, a.font_bold_index)
-    )
+    bold = a.font_bold or a.font
+    bold_index = a.font_bold_index
+    if bold_index is None:  # a plain .ttf/.otf holds one face, so index 1 is an error
+        bold_index = 1 if bold.lower().endswith((".ttc", ".otc")) else 0
+    mono = a.mono or (MENLO if Path(MENLO).exists() else a.font)
+    for path in (a.font, bold, mono):
+        if not Path(path).is_file():
+            die(f"font not found: {path} (pass --font, or set VIDEO_FONT)")
 
     def size(px):
         return max(6, round(px * k))
@@ -184,7 +196,7 @@ def main(argv=None):
     f_cap = ImageFont.truetype(a.font, size(17), index=a.font_index)
     f_cap_b = ImageFont.truetype(bold, size(17), index=bold_index)
     f_next = ImageFont.truetype(a.font, size(14), index=a.font_index)
-    f_time = ImageFont.truetype(a.mono, size(16))
+    f_time = ImageFont.truetype(mono, size(16))
     M = round(24 * k)
     X0, X1 = M, W - M
     gy = round(6 * k)  # group label row

@@ -115,8 +115,8 @@ You may run read-only gh api calls (branch protection, rulesets, run logs) for e
 Account context (relayed verbatim from the orchestrator): ${CONTEXT}
 Decisions made by the user for this run (relayed verbatim): ${DECISIONS}
 
-Runner facts (verified 2026-12 against GitHub docs and this account's billing rows):
-- ubuntu-slim: 1 vCPU, 5 GB RAM, 14 GB disk, runs in an unprivileged container: no Docker daemon (no docker build/run, no service containers, no job container:), no mounting/kernel features. Meant for short automation jobs (labelling, PR bots, release-please, small lint). Billed $0.002/min vs $0.006/min standard Linux. A reported 15-minute job limit is unconfirmed — treat jobs with p90 > 10 min as ineligible.
+Runner facts (verified 2026-12 against GitHub docs):
+- ubuntu-slim: 1 vCPU, 5 GB RAM, 14 GB disk, runs in an unprivileged container: no Docker daemon (no docker build/run, no service containers, no job container:), no mounting/kernel features. Meant for short automation jobs (labelling, PR bots, release-please, small lint). Billed $0.002/min vs $0.006/min standard Linux. GitHub ends a job after 15 minutes — treat jobs with p90 > 10 min as ineligible.
 - Billing rounds each job up to a whole minute: three 10-second jobs bill 3 minutes. Folding tiny jobs into one, or skipping a job with a job-level if:, saves whole minutes; a job that starts and exits early still bills a minute.
 - Self-hosted runners bill 0 minutes. On a personal account there are no account-level runners: each repo needs its own registered runner (or a runner set up per repo). Never propose self-hosted for a public repo (fork PRs can run code on the host). Weigh availability (a home machine may be off), the host's role (GPU box), and secrets exposure.
 - A paths filter on a workflow whose check is REQUIRED by branch protection or a ruleset leaves PRs waiting on a check that never reports. Check required checks before proposing a paths filter on a PR workflow, and say how to handle it (job-level if: with a changes job, or drop it from required).`
@@ -134,7 +134,7 @@ Goal: for every workflow in this unit, decide whether it spends minutes without 
 - speed: missing dependency caches, redundant setup, serial jobs that could merge,
 - many tiny jobs that each bill a rounded minute and could fold into one,
 - workflows that mostly fail or get cancelled (outcomes say whether the minutes buy anything),
-- workflows that duplicate a reusable workflow in reusable.json — name the reusable_target even when no cost saving follows (the user wants the migration noted).
+- workflows that duplicate a reusable workflow in reusable.json — name the reusable_target even when no cost saving follows.
 Every workflow key of this unit with est_billed_min_month >= 30 must appear in findings or in reviewed_no_change. Quantify savings from the data, never by guess; when a number is an estimate, say from what.
 
 Write your result as JSON to ${SCRATCH}/findings/${u.key}.json (exactly the object you return), then return it.`

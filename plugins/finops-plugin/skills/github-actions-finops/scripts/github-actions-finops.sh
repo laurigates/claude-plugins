@@ -139,9 +139,14 @@ else
   # Pass explicit ?year=&month= when a specific period is needed.
   : "${finops_org:=${finops_repo%%/*}}"
   echo "ORG=${finops_org}"
-  billing_json=$(gh api "/orgs/${finops_org}/settings/billing/usage" \
-    --jq '{usageItems: [.usageItems[] | select(.product == "actions" and .unitType == "Minutes")]}' \
-    2>/dev/null) || billing_json=""
+  # A personal account has the same endpoint under /users.
+  billing_json=""
+  for owner_kind in orgs users; do
+    billing_json=$(gh api "/${owner_kind}/${finops_org}/settings/billing/usage" \
+      --jq '{usageItems: [.usageItems[] | select(.product == "actions" and .unitType == "Minutes")]}' \
+      2>/dev/null) && break
+    billing_json=""
+  done
 
   runs_json=$(gh api "/repos/${finops_repo}/actions/runs?per_page=100" \
     --jq '{workflow_runs: (.workflow_runs // [])}' 2>/dev/null) || runs_json=""

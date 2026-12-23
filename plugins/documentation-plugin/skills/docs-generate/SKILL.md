@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-07-04
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Task, TodoWrite
 args: "[--api] [--readme] [--changelog]"
 argument-hint: "[--api] [--readme] [--changelog]"
@@ -24,8 +24,7 @@ context: fork
 
 - Project files: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'package.json' -o -name 'Cargo.toml' -o -name 'go.mod' \)`
 - Existing docs: !`find . -maxdepth 1 \( -name 'README.md' -o -type d -name 'docs' \)`
-- Source files: !`find . -type f \( -name "*.py" -o -name "*.ts" -o -name "*.js" \)`
-- Python files: !`find . -type f -name "*.py" -not -path '*/node_modules/*' -not -path '*/.claude/worktrees/*'`
+- Source files: !`find . -type f \( -name '*.py' -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.rs' -o -name '*.go' \) -not -path '*/node_modules/*' -not -path '*/.venv/*' -not -path '*/target/*' -not -path '*/dist/*' -not -path '*/.claude/worktrees/*'`
 
 ## Parameters
 

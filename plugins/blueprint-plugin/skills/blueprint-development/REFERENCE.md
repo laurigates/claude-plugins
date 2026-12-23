@@ -212,186 +212,26 @@ Follow strict RED → GREEN → REFACTOR:
 [Any other common implementation patterns in the project]
 ```
 
-## Command Templates
+## Workflow Command Template
 
-### Blueprint Init Command
+For a workflow the project has and no plugin covers. Path: `.claude/skills/<command-name>/SKILL.md`.
 
 ```markdown
 ---
-description: "Initialize Blueprint Development in this project"
-allowed-tools: Bash, Write
+name: <command-name>
+description: "<What it does>. Use when <trigger>."
+allowed-tools: Read, Bash(<project command> *)
 ---
 
-Initialize Blueprint Development structure:
+<One sentence: the goal of the workflow>
 
-1. Create `docs/blueprint/` directory
-2. Create `docs/prds/` for requirements
-3. Create `docs/adrs/` for architecture decisions
-4. Create `docs/prps/` for proposed work
-5. Create `docs/blueprint/manifest.json` with initial structure
-6. Add `docs/blueprint/work-orders/` directory (for task tracking)
-7. Add `docs/blueprint/work-orders/completed/` directory
+1. Run `<exact project command>`
+2. If it fails: <what to read, what to fix, when to stop>
+3. <Next step>
 
 Report:
-- Directories created
-- Next steps: Write PRDs, then run `/blueprint:generate-rules`
-```
-
-### Generate Rules Command
-
-```markdown
----
-description: "Generate project-specific behavioral rules from PRDs in docs/prds/"
-allowed-tools: Read, Write, Glob
----
-
-Generate project-specific rules:
-
-1. Read all PRD files in `docs/prds/`
-2. Analyze PRDs to extract:
-   - Architecture patterns and decisions
-   - Testing strategies and requirements
-   - Implementation guides and patterns
-   - Quality standards and baselines
-3. Generate four behavioral rules in `.claude/rules/`:
-   - `architecture-patterns.md`
-   - `testing-strategies.md`
-   - `implementation-guides.md`
-   - `quality-standards.md`
-4. Update manifest tracking in `docs/blueprint/manifest.json`
-
-Report:
-- Rules generated
-- Key patterns extracted
-- Next steps: Review rules, run `/project:continue` to start development
-```
-
-### Generate Commands Command
-
-```markdown
----
-description: "Generate workflow commands based on project structure and PRDs"
-allowed-tools: Read, Write, Bash, Glob
----
-
-Generate workflow commands:
-
-1. Analyze project structure (package.json, Makefile, etc.)
-2. Detect test runner and commands
-3. Detect build and development commands
-4. Generate workflow commands:
-   - `/project:continue` - Resume development
-   - `/project:test-loop` - Run TDD cycle
-   - [Project-specific commands based on stack]
-
-Report:
-- Commands generated
-- Detected commands and tools
-- Next steps: Review rules, then use `/project:continue` to start work
-```
-
-### Work Order Command
-
-```markdown
----
-description: "Create work-order with minimal context for isolated subagent execution"
-args: "[--no-publish] [--from-issue N]"
-allowed-tools: Read, Write, Glob, Bash
----
-
-Generate work-order:
-
-1. Analyze current project state:
-   - Read feature-tracker.json if exists
-   - Check git status
-   - Read relevant PRDs
-2. Identify next logical work unit
-3. Determine minimal required context:
-   - Only files that need modification
-   - Only relevant code excerpts
-   - Only relevant PRD sections
-4. Generate work-order document:
-   - Sequential number (find highest + 1)
-   - Clear objective
-   - Minimal context
-   - TDD requirements
-   - Implementation steps
-   - Success criteria
-5. Save to `docs/blueprint/work-orders/NNN-task-name.md`
-6. Create GitHub issue (unless --no-publish):
-   - Title: "Work-Order NNN: [Task Name]"
-   - Label: `work-order`
-   - Body: Summary with link to local file
-7. Update work-order with issue number
-
-Report:
-- Work-order created
-- Work-order number and objective
-- GitHub issue number (if created)
-```
-
-### Continue Development Command
-
-```markdown
----
-description: "Analyze project state and continue development where left off"
-allowed-tools: Read, Bash, Grep, Glob, Edit, Write
----
-
-Continue project development:
-
-1. Check current state:
-   - Run `git status` (branch, uncommitted changes)
-   - Run `git log -5 --oneline` (recent commits)
-2. Read context:
-   - All PRDs in `docs/prds/`
-   - `feature-tracker.json` (current phase, tasks, progress)
-   - Recent work-orders (completed and pending)
-3. Identify next task:
-   - Based on PRD requirements
-   - Based on feature tracker progress
-   - Based on git status
-4. Begin work following TDD:
-   - Apply project-specific rules
-   - Follow RED → GREEN → REFACTOR workflow
-   - Commit incrementally
-
-Report before starting:
-- Current project status summary
-- Next task identified
-- Approach and plan
-```
-
-### Test Loop Command
-
-```markdown
----
-description: "Run test → fix → refactor loop with TDD workflow"
-allowed-tools: Read, Edit, Bash
----
-
-Run TDD cycle:
-
-1. Run test suite: [project-specific test command]
-2. If tests fail:
-   - Analyze failure output
-   - Identify root cause
-   - Make minimal fix to pass test
-   - Re-run tests to confirm
-3. If tests pass:
-   - Check for refactoring opportunities
-   - Refactor while keeping tests green
-   - Re-run tests to confirm still passing
-4. Repeat until:
-   - All tests pass
-   - No obvious refactoring needed
-   - User intervention required
-
-Report:
-- Test results summary
-- Fixes applied
-- Refactorings performed
-- Current status (all pass / needs work / blocked)
+- <Result>
+- <Next steps>
 ```
 
 ## Rule Generation Guidelines
@@ -462,38 +302,6 @@ Commands should detect common issues:
 
 Report errors clearly and suggest fixes.
 
-## Manifest Structure
-
-```json
-{
-  "format_version": "3.0.0",
-  "updated_at": "ISO-8601-timestamp",
-  "structure": {
-    "has_prds": true,
-    "has_adrs": true,
-    "has_prps": true
-  },
-  "generated": {
-    "rules": [
-      "architecture-patterns.md",
-      "testing-strategies.md",
-      "quality-standards.md",
-      "implementation-guides.md"
-    ],
-    "commands": [
-      "blueprint-init.md",
-      "blueprint-generate-rules.md",
-      "blueprint-generate-commands.md",
-      "blueprint-work-order.md",
-      "project-continue.md",
-      "project-test-loop.md"
-    ]
-  },
-  "source_prds": ["project-overview.md"],
-  "last_generated": "ISO-8601-timestamp"
-}
-```
-
 ## GitHub Work Order Integration
 
 Work orders can be linked to GitHub issues for transparency and cooperative development.
@@ -542,30 +350,13 @@ gh label create work-order --description "AI-assisted work order" --color "0E8A1
 ### Completion Workflow
 
 1. **Execute work-order** following TDD workflow
-2. **Create PR** with `Fixes #N` in title/body (where N = issue number)
+2. **Create PR** with `Fixes #N` in the body (where N = issue number)
 3. **Merge PR** - Issue auto-closes
 4. **Move work-order** to `completed/` directory
 
 ### Work Order File Format
 
-```markdown
-# Work-Order 003: [Task Name]
-
-**GitHub Issue**: #42
-**Status**: pending | in-progress | completed
-
-## Objective
-[One sentence]
-
-## Context
-[Minimal context for isolated execution]
-
-## TDD Requirements
-[Specific tests]
-
-## Success Criteria
-[Checkboxes]
-```
+The template is in [the blueprint-work-order skill](../blueprint-work-order/SKILL.md).
 
 ### When to Use Each Mode
 
@@ -588,14 +379,7 @@ Test that Claude applies rules in relevant contexts:
 
 ### 2. Verify Commands Work
 
-Test each command:
-```bash
-/blueprint:init              # Should create directory structure
-/blueprint:generate-rules    # Should create four rules in .claude/rules/
-/project:continue            # Should analyze state and resume work
-/blueprint:work-order        # Should create work-order document
-/project:test-loop           # Should run tests and report
-```
+Run each generated command once and check that its steps and its report match what happened.
 
 ### 3. Verify Rules Guide Correctly
 

@@ -94,14 +94,16 @@ async def test_concurrent_operations():
 ### Async Fixtures
 
 ```python
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
+# asyncio_mode = "auto"; in strict mode use @pytest_asyncio.fixture
 @pytest.fixture
 async def async_client() -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient() as client:
         yield client
 
-@pytest.fixture(scope="module")
+# Tests that use it need the same loop: @pytest.mark.asyncio(loop_scope="module")
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def async_db() -> AsyncGenerator[AsyncDatabase, None]:
     db = AsyncDatabase("test.db")
     await db.connect()
@@ -122,7 +124,8 @@ class TestPool: ...
 async def pool(): ...
 ```
 
-A fixture and the tests that use it must share the loop scope. For the whole
+A fixture and the tests that use it must share the loop scope; otherwise the
+test runs on a different loop from the one the fixture's connection is bound to. For the whole
 suite set `asyncio_default_fixture_loop_scope` and `asyncio_default_test_loop_scope`.
 
 ### Testing Async Context Managers
@@ -301,8 +304,7 @@ source = ["src"]
 omit = ["*/tests/*", "*/__pycache__/*"]
 
 [tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
+exclude_also = [
     "if TYPE_CHECKING:",
     "@abstractmethod",
     "raise NotImplementedError",
@@ -314,9 +316,12 @@ exclude_lines = [
 ```bash
 pytest -n auto          # All CPUs
 pytest -n 4             # 4 workers
-pytest --dist loadfile  # Distribute by file
-pytest --dist loadscope # Distribute by scope
+pytest -n auto --dist loadfile   # Keep each file on one worker
+pytest -n auto --dist loadscope  # Keep each module or class on one worker
 ```
+
+`--dist` without `-n` runs everything in one process. Each worker is its own
+session, so a `scope="session"` fixture runs once per worker.
 
 ### pytest-timeout
 
@@ -343,6 +348,8 @@ def test_performance(benchmark):
 ```
 
 ```bash
-pytest --benchmark-compare=0001  # Compare to baseline
-pytest --benchmark-save=baseline  # Save as baseline
+pytest --benchmark-save=baseline  # Writes .benchmarks/<platform>/0001_baseline.json
+pytest --benchmark-compare=0001   # Compare to that run
 ```
+
+Benchmarks are disabled under `-n` (xdist).

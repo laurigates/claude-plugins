@@ -2,12 +2,12 @@
 name: evaluate-report
 description: View evaluation results and benchmark reports for a skill or plugin. Use when reviewing past eval results, comparing benchmark runs, or tracking quality trends.
 args: <plugin/skill-name | plugin-name> [--latest] [--history] [--compare]
-allowed-tools: Read, Glob, Grep, Bash(cat *), Bash(jq *), Bash(find *), Bash(ls *), TodoWrite
+allowed-tools: Read, Glob, Grep, Bash(jq *), Bash(find *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/eval_report.sh *), TodoWrite
 argument-hint: "git-plugin/git-commit [--latest] | git-plugin [--history]"
 created: 2026-03-04
-modified: 2026-10-10
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-03-04
+reviewed: 2026-12-23
 model: haiku
 effort: low
 ---
@@ -48,7 +48,15 @@ If the target file does not exist, report that no evaluation results are availab
 ### Step 2: Load results
 
 **Skill-level report** (`--latest` or default):
-Read `benchmark.json` and display:
+Render `benchmark.json` with the bundled script:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/eval_report.sh <path-to-benchmark.json>
+```
+
+It prints the summary table (with Baseline and Delta columns when the benchmark
+has a baseline) and one row per eval and config. Add a Description and Failures
+column from `evals.json` and the failed `expectations` in each run's `grading`:
 
 ```
 ## Evaluation Report: <plugin/skill-name>
@@ -83,22 +91,23 @@ Read `history.json` and display improvement iterations:
 ```
 
 **Skill-level comparison** (`--compare`):
-Read current and previous benchmarks, show delta:
+`benchmark.json` holds the latest run only: each run overwrites it, and
+`eval-results/` is gitignored, so no earlier copy exists. The previous figure is
+the newest `history.json` iteration recorded before that run. Iterations carry a
+pass rate and no duration or per-eval results; write `n/a` for those rather than
+inventing them. With no `history.json`, say there is nothing to compare against.
 
 ```
 ## Comparison: <plugin/skill-name>
 
-| Metric | Previous | Current | Delta |
-|--------|----------|---------|-------|
+| Metric | Previous (v2) | Current | Delta |
+|--------|---------------|---------|-------|
 | Pass Rate | 72% | 85% | +13% |
-| Duration | 16s | 14s | -2s |
-
-Improved evals: eval-002, eval-004
-Regressed evals: none
+| Duration | n/a | 14s | n/a |
 ```
 
 **Plugin-level report**:
-Read `plugin-benchmark.json` and display:
+Run the same `eval_report.sh` on `plugin-benchmark.json`:
 
 ```
 ## Plugin Report: <plugin-name>
@@ -106,7 +115,7 @@ Read `plugin-benchmark.json` and display:
 | Skill | Evals | Pass Rate | Status |
 |-------|-------|-----------|--------|
 | skill-a | 4 | 100% | PASS |
-| skill-b | 3 | 67% | NEEDS WORK |
+| skill-b | 3 | 67% | PARTIAL |
 
 **Overall**: 82% pass rate
 **Skills evaluated**: N / M total
@@ -116,10 +125,10 @@ Read `plugin-benchmark.json` and display:
 
 | Context | Command |
 |---------|---------|
-| Find skill benchmark | `cat plugins/<plugin>/skills/<skill>/eval-results/benchmark.json \| jq .summary` |
-| Find plugin benchmark | `cat plugins/<plugin>/eval-results/plugin-benchmark.json \| jq .summary` |
-| Check for history | `cat plugins/<plugin>/skills/<skill>/eval-results/history.json \| jq '.iterations \| length'` |
-| List available results | `find <plugin> -name benchmark.json -o -name plugin-benchmark.json` |
+| Find skill benchmark | `jq .summary plugins/<plugin>/skills/<skill>/eval-results/benchmark.json` |
+| Find plugin benchmark | `jq .summary plugins/<plugin>/eval-results/plugin-benchmark.json` |
+| Check for history | `jq '.iterations \| length' plugins/<plugin>/skills/<skill>/eval-results/history.json` |
+| List available results | `find plugins/<plugin> -name benchmark.json -o -name plugin-benchmark.json` |
 
 ## Quick Reference
 

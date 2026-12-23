@@ -7,7 +7,7 @@ Debugging recipes for [SKILL.md](../SKILL.md).
 ### Invalid JSON
 ```bash
 # Validate JSON syntax
-jq empty file.json  # Returns exit code 0 if valid
+jq empty file.json  # Exit 0 if valid, 5 on a parse error (an empty file also exits 0)
 
 # Find syntax errors
 jq '.' file.json 2>&1 | grep "parse error"
@@ -41,11 +41,9 @@ jq '.items[] | if type == "array" then .[] else . end' file.json
 
 ### Performance Issues
 ```bash
-# Stream large files
-jq --stream '.' large-file.json
+# Extract one field from a large top-level array in a single jq process
+jq -c '.[].field' large.json
 
-# Process line by line
-cat large.json | jq -c '.[]' | while read -r line; do
-  echo "$line" | jq '.field'
-done
+# File too large for memory: stream the elements of the top-level array
+jq -cn --stream 'fromstream(1 | truncate_stream(inputs)) | .field' large.json
 ```

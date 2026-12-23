@@ -34,7 +34,7 @@ adapters that honour that marker list them.
 
 | Harness | Status |
 |---|---|
-| Claude Code | Full: skills, both hooks, `${CLAUDE_SKILL_DIR}`, the session transcript |
+| Claude Code | Full: skills, all three hooks, `${CLAUDE_SKILL_DIR}`, the session transcript |
 | pi, with the claude-plugins adapter | Skills work. The adapter resolves `${CLAUDE_SKILL_DIR}` and exports `PI_SESSION_FILE`, which `distill-survey.sh` reads as a second transcript format. Where `AskUserQuestion` or the Skill tool is absent, the skills ask in plain text and read sibling `SKILL.md` files directly. The adapter runs both nudges: the spinup hook unchanged on `session_start`, and the end nudge's gates over pi's session on `agent_settled` ([`docs/pi-export.md`](../../docs/pi-export.md#session-nudges)) |
 | OpenCode, with the claude-plugins adapter | Skills work as in pi: the adapter resolves `${CLAUDE_SKILL_DIR}` and `${CLAUDE_SESSION_ID}` ([#2662](https://github.com/laurigates/claude-plugins/issues/2662)), and the plain-text fallbacks apply where `AskUserQuestion` or the Skill tool is absent. The adapter sets `OPENCODE_SESSION_ID` on every `bash` call, and `distill-survey.sh` reads the session through `opencode export` as a third transcript format ([#2725](https://github.com/laurigates/claude-plugins/issues/2725)). The adapter runs both nudges: the spinup hook unchanged on `session.created`, and the end nudge's gates over the session's messages on idle ([`docs/opencode-export.md`](../../docs/opencode-export.md#session-nudges), [#2802](https://github.com/laurigates/claude-plugins/issues/2802)) |
 
@@ -81,8 +81,6 @@ The Stop nudge is deliberately conservative:
   races a pending confirmation
 - requires something to capture into (taskwarrior on PATH, or a
   `.claude/rules/` / justfile surface)
-- the taskwarrior open-task query uses `export` (not `list`) so it exits 0
-  on empty and is safe in parallel batches (see `.claude/rules/parallel-safe-queries.md`)
 
 Pre-silence either nudge for a session:
 
@@ -533,15 +531,16 @@ bash).
 
 ## Confirmation-gate convention
 
-All write paths in this plugin confirm via **AskUserQuestion**, never a
-freeform "Apply? (y/n)" text question. Ending the turn to wait for a
+Every write that needs confirmation asks through **AskUserQuestion**, never a
+freeform "Apply? (y/n)" text question. Under `session-end`, reversible writes run
+without one. Ending the turn to wait for a
 typed y/n fires Stop hooks, which can inject content between the
 question and the answer — the exact race that motivated this plugin's
 consolidation.
 
 ## Dependencies
 
-- `task` (Taskwarrior 3.x) — primary capture destination; skills degrade
+- `task` (Taskwarrior 2.6 or 3.x) — primary capture destination; skills degrade
   gracefully when absent
 - `git`, `gh` — git state and GitHub passes
 - `jq` — hook input parsing

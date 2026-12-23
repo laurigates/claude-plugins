@@ -1,13 +1,13 @@
 ---
 name: research
 model: opus
-color: "#00897B"
+color: cyan
 description: Technical research and documentation lookup. Investigates APIs, frameworks, libraries, and best practices from web sources and documentation. Use when needing external knowledge to inform decisions.
 tools: Glob, Grep, Read, WebFetch, WebSearch, TodoWrite
 maxTurns: 20
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Research Agent

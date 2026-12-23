@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # literal $ in single quotes is deliberate
 # Portable regression checks for the macos-performance-benchmark suite.
 # Runs on any platform (Linux CI included) — it never executes the Darwin-only
 # diagnostics, only static invariants that guard the port's key fixes.
@@ -46,6 +47,38 @@ check "run.sh exposes baseline-show/reset" "grep -q 'baseline-show' '$DIR/run.sh
 check "ms timing via now_ms (not date %N)" "grep -q 'now_ms' '$DIR/lib/common.sh' && ! grep -q 'date +%s%3N' '$DIR/bench/disk.sh'"
 check "openssl unit helper present" "grep -q 'ossl_mbs' '$DIR/lib/common.sh'"
 check "all-core pool forces fork start method" "grep -q \"get_context('fork')\" '$DIR/bench/cpu.sh'"
+
+# 11. macOS ships bash 3.2 as /bin/bash: no bash-4 constructs anywhere.
+check "no bash-4 constructs" "! grep -rnE '^[^#]*(declare -A|mapfile|readarray|\\\$\\{[A-Za-z_]+(,,|\\^\\^))' '$DIR' --include=*.sh --exclude-dir=tests"
+
+# 12. The report counts per section and overall, with macOS tools stubbed.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/run"
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
+stub sysctl 'case "$2" in hw.memsize) echo 17179869184;; *) echo 8;; esac'
+printf 'PASS\ta\tok\nPASS\ta\tok\nWARN\ta\thm\nFAIL\tb\tno\nINFO\tb\tx\n' > "$work/run/summary.tsv"
+# shellcheck disable=SC2034  # read inside check's eval
+report="$(PATH="$work/bin:$PATH" bash "$DIR/report/generate.sh" "$work/run" 2>&1)"
+check "report: per-section counts" "grep -qF '| a | 2 | 1 | 0 |' <<<\"\$report\" && grep -qF '| b | 0 | 0 | 1 |' <<<\"\$report\""
+check "report: overall FAIL" "grep -q 'Overall Status: .*FAIL' <<<\"\$report\""
+
+# 13. LibreSSL (/usr/bin/openssl on macOS) spells the row `aes-256 cbc`.
+check "AES row matches LibreSSL and OpenSSL 3" "! grep -q 'grep \"aes-256-cbc\"' '$DIR/bench/cpu.sh' && grep -q 'aes-256\[- \]cbc' '$DIR/bench/cpu.sh'"
+
+# 14. RSS hogs are found by sorting on memory (-m), not CPU (-r).
+check "RSS list sorts by memory" "grep -q 'pid,rss,comm -m' '$DIR/diag/memory.sh'"
+
+# 15. Disk-free reads the data volume, not the sealed system volume.
+mkdir -p "$work/Data"
+stub df 'echo H; case "$*" in *Data*) echo "d 1T 950G 50G 95% 1 1 1% /";; *) echo "d 1T 15G 50G 23% 1 1 1% /";; esac'
+for t in diskutil system_profiler mdfind mdutil iostat; do stub "$t" 'exit 0'; done
+# shellcheck disable=SC2034  # read inside check's eval
+disk_out="$(PATH="$work/bin:$PATH" HOME="$work" MACOS_PERF_RESULTS_DIR="$work/res" MACOS_PERF_DATA_VOLUME="$work/Data" bash "$DIR/diag/disk.sh" 2>&1)"
+check "disk-free verdict uses the data volume" "grep -q 'FAIL.*Disk free: 5%' <<<\"\$disk_out\""
+
+# 16. Disk benchmark times a real flush and an uncached read.
+check "disk bench: no conv=sync, uncached read" "! grep -Eq '^ *dd .*conv=sync' '$DIR/bench/disk.sh' && grep -q 'iflag=direct' '$DIR/bench/disk.sh'"
 
 echo "---"
 if (( fails == 0 )); then echo "ALL PASS"; exit 0; else echo "$fails FAILED"; exit 1; fi

@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-08-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Initialize Blueprint Development structure. Use when bootstrapping docs/blueprint/ with manifest, PRD/ADR/PRP directories, and feature tracking for the first time.
-allowed-tools: Bash(mkdir *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh *), Bash(find *), Bash(grep *), Bash(basename *), Bash(wc *), Bash(tr *), Write, Read, AskUserQuestion, Glob
+allowed-tools: Bash(mkdir *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh *), Bash(find *), Bash(grep *), Bash(basename *), Bash(wc *), Bash(tr *), Bash(cp ${CLAUDE_SKILL_DIR}/../../templates/blueprint-readme.md docs/blueprint/README.md), Bash(git mv *), Bash(echo *), Bash(read *), Write, Edit, Read, AskUserQuestion, Glob, Skill
 name: blueprint-init
 ---
 
@@ -40,7 +40,7 @@ Use AskUserQuestion with the Step 2 prompt in [references/prompts.md](references
 **If "Yes" selected:**
 a. Search for markdown files in the project that contain requirements, features, or user stories
 b. Auto-detect the most likely source document based on content analysis
-c. Create `docs/blueprint/feature-tracker.json` from template using the detected source
+c. Create `docs/blueprint/feature-tracker.json` from [feature-tracker-template.json](../feature-tracking/templates/feature-tracker-template.json). Fill `project`, `source_document` (the detected source) and `last_updated` (`YYYY-MM-DD`; an empty value fails the tracker schema)
 d. Set `has_feature_tracker: true` in manifest
 
 ### Step 3: Ask about document migration
@@ -102,6 +102,7 @@ mkdir -p docs/blueprint/work-orders/archived
 mkdir -p docs/adrs
 mkdir -p docs/prds
 mkdir -p docs/prps
+cp "${CLAUDE_SKILL_DIR}/../../templates/blueprint-readme.md" docs/blueprint/README.md
 ```
 
 Documents live at top-level `docs/`, not `docs/blueprint/` — why, plus the resulting trees: [references/directory-layout.md](references/directory-layout.md).

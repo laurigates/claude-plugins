@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: python-development
 description: Core Python development idioms and language features (3.10+). Use when mentioning Python, type hints, or async. For scripts see uv-run; for project setup see uv-project-management.
 user-invocable: false
-allowed-tools: Glob, Grep, Read, WebFetch, TodoWrite, WebSearch, Edit, Write, NotebookEdit, Bash(uv run pytest *), Bash(uv add *), Bash(uv lock *), Bash(uv build *)
+allowed-tools: Glob, Grep, Read, WebFetch, TodoWrite, WebSearch, Edit, Write, NotebookEdit, Bash(uv run pytest *), Bash(uv add *), Bash(uv lock *), Bash(uv build *), Bash(uvx migrate-to-uv --dry-run), Bash(uvx migrate-to-uv)
 ---
 
 # Python Development
@@ -42,7 +42,7 @@ def process_items(
     """Process items with modern type hints."""
     return True, "success"
 
-# Type aliases
+# Type aliases (the type statement needs 3.12; on 3.10/3.11 write UserId: TypeAlias = int)
 type UserId = int
 type UserDict = dict[str, str | int]
 
@@ -164,16 +164,17 @@ uv run pytest --pdb --pdbcls=IPython.terminal.debugger:TerminalPdb
 uv run python -m cProfile -s cumtime script.py | head -20
 
 # Line-by-line profiling (temporary dependency)
-uv run --with line-profiler kernprof -l -v script.py
+uv run --with line-profiler kernprof -l -v script.py  # functions marked @profile
 
 # Memory profiling (temporary dependency)
 uv run --with memory-profiler python -m memory_profiler script.py
 
-# Real-time profiling (ephemeral tool)
-uvx py-spy top -- python script.py
+# Sampling profiler (writes a flame graph; `py-spy top` needs a terminal)
+uvx py-spy record -o profile.svg -- python script.py
 
-# Quick profiling with scalene
-uv run --with scalene python -m scalene script.py
+# CPU + memory with scalene (writes scalene-profile.json, then prints it)
+uv run --with scalene python -m scalene run script.py
+uv run --with scalene python -m scalene view --cli
 ```
 
 ### Built-in Debugging Tools
@@ -207,6 +208,8 @@ for stat in top_stats[:10]:
 ```python
 import asyncio
 
+import httpx
+
 async def fetch_data(url: str) -> dict:
     async with httpx.AsyncClient() as client:
         response = await client.get(url)
@@ -235,7 +238,7 @@ async def process_multiple():
 async def with_timeout():
     try:
         result = await asyncio.wait_for(fetch_data("url"), timeout=5.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:  # asyncio.TimeoutError before 3.11
         print("Request timed out")
 ```
 

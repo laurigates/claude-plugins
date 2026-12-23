@@ -2,11 +2,11 @@
 name: task-status
 description: Read-only taskwarrior queue report — pending, blocked, ready tasks and drift vs linked PRs. Use when auditing queue health, orienting before a wave, or for standup summaries.
 args: "[--mine] [--blocked] [--stale=N] [--project=<name>] [--all]"
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/project-slug-check.sh *), Bash(task *), Bash(gh auth *), Bash(gh pr *), Bash(jq *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/project-slug-check.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh *), Bash(task *), Bash(gh issue view *), Bash(gh pr *), Bash(jq *), Read, TodoWrite
 argument-hint: optional filters
 created: 2026-04-24
-modified: 2026-11-29
-reviewed: 2026-05-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-status
@@ -25,17 +25,16 @@ Read-only status report on the coordination queue. Strictly uses `export | jq` �
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- GH auth: !`gh auth status`
-- Known projects: !`task _projects`
 
-Git probes write to stderr in a no-git cwd, which aborts a Context
-command, so the project is resolved in the body by the bundled resolver.
+A Context command that exits non-zero aborts the skill (the `gh` login check does
+when `gh` is not logged in), so the project and GitHub mode are resolved in the
+body by the bundled scripts.
 
 ## Parameters
 
 Parse `$ARGUMENTS`:
 
-- `--mine` — limit to tasks where the `agent` UDA matches `claude-${CLAUDE_SESSION_ID:0:8}` (the value `/taskwarrior:task-claim` writes). Useful for "what am I currently holding?" reports.
+- `--mine` — limit to tasks where the `agent` UDA matches this session: the `AGENT=` value `bash "${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh"` prints (the value `/taskwarrior:task-claim` writes). Useful for "what am I currently holding?" reports.
 - `--blocked` — only tasks with `+blocked` / `+blocked_on_merge` or active `depends:`
 - `--active` — only `+ACTIVE` tasks (claimed and in flight)
 - `--stale=N` — highlight tasks modified > N days ago
@@ -123,7 +122,9 @@ task project:myrepo status:pending export \
 For each task with `bpdoc`: check the file exists and is readable. Flag
 missing or unreadable `bpdoc` as drift.
 
-For each task with `ghid` in GitHub mode:
+For each task with `ghid` in GitHub mode (`GH_MODE=on` from
+`bash "${CLAUDE_SKILL_DIR}/../../scripts/detect-gh-mode.sh"`; when `off`, skip
+this and Step 4):
 
 ```bash
 gh issue view "$GHID" --json number,state | jq
@@ -186,7 +187,7 @@ regardless of which form is pasted; see `.claude/rules/task-id-stability.md`).
 | Overdue tasks | `task project:myrepo status:pending +OVERDUE export \| jq 'sort_by(-.urgency)'` |
 | In flight | `task project:myrepo +ACTIVE export \| jq '.[] \| {id, agent, branch, host, start}'` |
 | Stale claims (>4h) | `task project:myrepo +ACTIVE start.before:now-4h export \| jq` |
-| Mine (claimed by this agent) | `task project:myrepo +ACTIVE agent:claude-${CLAUDE_SESSION_ID:0:8} export \| jq` |
+| Mine (claimed by this agent) | `task project:myrepo +ACTIVE agent:<AGENT> export \| jq` |
 | PR status | `gh pr status --json number,state,statusCheckRollup` |
 | Drift check | `gh issue view "$GHID" --json state` |
 | Never use | `task list`, `task next`, `task report` — exit 1 on empty |

@@ -2,11 +2,11 @@
 name: project-skill-scripts
 description: Find and create supporting scripts for plugin skills. Use when auditing skills for script opportunities, improving token efficiency, or extracting bash blocks from SKILL.md.
 args: "[--analyze] [--create <plugin/skill>] [--all]"
-allowed-tools: Bash(chmod *), Bash(mkdir *), Read, Write, Edit, Glob, Grep, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/analyze-skills.sh *), Bash(git rev-parse *), Bash(git add *), Bash(git commit *), Bash(chmod *), Bash(mkdir *), Read, Write, Edit, Glob, Grep, TodoWrite
 argument-hint: "--analyze | --create git-plugin/git-commit-workflow | --all"
 created: 2026-01-24
-modified: 2026-11-13
-reviewed: 2026-02-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /project:skill-scripts
@@ -23,9 +23,9 @@ Analyze plugin skills to identify opportunities where supporting scripts would i
 
 ## Context
 
-- Plugin root: !`git rev-parse --show-toplevel`
-- Total plugins: !`find . -maxdepth 2 -name 'plugin.json' -type f`
-- Skills with scripts: !`find . -path '*/skills/*/scripts/*.sh' -type f`
+- Plugin manifests: !`find . -maxdepth 4 -path '*/.claude-plugin/plugin.json' -type f`
+
+Work from the root of the plugin repository (`git rev-parse --show-toplevel`).
 
 ## Parameters
 
@@ -43,10 +43,10 @@ Execute this skill script analysis and creation workflow:
 
 Execute analyzer to get structured data on all skills:
 
-1. Run analyzer: `bash "${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/analyze-skills.sh"` (it scans the git toplevel; pass a path to scan another root)
+1. Run analyzer: `bash "${CLAUDE_PLUGIN_ROOT}/skills/project-discovery/scripts/analyze-skills.sh"` (it scans the git toplevel; pass a path to scan another root, and a plugin name after it to scan one plugin)
 2. Parse output to identify:
    - Current coverage (skills with scripts)
-   - High-scoring candidates (score >= 8)
+   - Candidates with their `SCORE`; treat 8 and up as worth a look
    - Script type recommendations
 
 ### Step 2: Analyze candidates (--create or --all modes)
@@ -83,7 +83,7 @@ Present findings:
 
 ### Step 5: Commit changes
 
-If scripts created:
+If scripts were created, stage them by path (`git add <paths>`) and commit (`git commit -m "<message>"`) with:
 
 ```
 feat(<affected-plugins>): add supporting scripts to skills

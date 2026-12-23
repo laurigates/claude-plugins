@@ -1,0 +1,1 @@
+| `macos-incident-postmortem.sh` crashed on macOS and counted reports from any date as evidence | It used associative arrays, which the bash 3.2 of macOS does not have, and no time window | `plugins/macos-plugin/skills/macos-incident-postmortem/scripts/tests/test-macos-incident-postmortem.sh` | PR #TBD |

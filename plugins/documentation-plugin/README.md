@@ -32,10 +32,7 @@ Comprehensive documentation tooling for generating API references, maintaining R
 
 ## Agents
 
-| Agent | Description |
-|-------|-------------|
-| `documentation` | Generate documentation from code annotations and API references |
-| `research-documentation` | Perform documentation lookup and technical research |
+This plugin ships no agents. `/docs:generate` delegates to `agents-plugin:docs`, and `claude-blog-sources` suggests `agents-plugin:research`, so install **agents-plugin** for those.
 
 ## Usage Examples
 
@@ -159,7 +156,7 @@ Three reference skills load automatically while you write:
 
 ### Research Workflow
 
-Use the `research-documentation` agent for:
+Use the `agents-plugin:research` agent for:
 - Finding up-to-date library documentation
 - Searching implementation guides
 - Retrieving technical specifications
@@ -168,6 +165,7 @@ Use the `research-documentation` agent for:
 ## Companion Plugins
 
 Works well with:
+- **agents-plugin** - Provides the docs and research agents
 - **project-plugin** - For project initialization and structure
 - **git-plugin** - For committing documentation changes
 - **testing-plugin** - For documenting test strategies

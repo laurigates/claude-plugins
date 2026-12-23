@@ -2,7 +2,7 @@
 """Scaffold a new ComfyUI custom-node repo (TypeScript + bun build) in the
 gallery-loader / sampler-info / touch-numeric vein.
 
-Generates a CI-green, ready-to-implement pack with TypeScript source in `src/`
+Generates a ready-to-implement pack, CI-green once its artwork is drawn, with TypeScript source in `src/`
 (entry `src/index.ts`) built to `web/dist/` via `bun build`: pyproject.toml,
 CI + release-please + publish workflows, ruff/biome/pre-commit config, a
 strict tsconfig + knip + vitest harness, __init__.py (WEB_DIRECTORY pointing at
@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html
 import json
 import re
 import sys
@@ -63,14 +64,12 @@ WORKFLOWS_REPO_DEFAULT = "laurigates/.github"
 # gesture variant does NOT depend on it. Bump in lockstep with the kit's
 # published major/minor when its exported API changes.
 #
-# THIS PIN IS NOT RENOVATE-MANAGED. It lives in a .py generator, and this repo's
-# customManagers only see `*/skills/**/*.md` and `scripts/install_pkgs.sh` (see
-# `.claude/rules/version-pinning.md`); `check-version-pin-coverage.sh` scans the
-# same markdown-only set, so nothing flags it when it rots. It sat at `^0.2.0`
-# — four minors behind the published kit — until issue #2186, so every pack
-# scaffolded in between started stale and needed a manual bump before it could
-# use current kit APIs. Extending Renovate to template/generator paths is
-# tracked in #2222; until then refresh it by hand:
+# THIS PIN IS NOT RENOVATE-MANAGED. The repo's scaffold.py regex manager reads
+# only constants under a `# renovate:` annotation, and this one has none, so
+# nothing flags it when it rots. It sat at `^0.2.0` — four minors behind the
+# published kit — until issue #2186, so every pack scaffolded in between started
+# stale and needed a manual bump before it could use current kit APIs. Refresh
+# it by hand:
 #
 #     npm view @laurigates/comfy-modal-kit version
 #
@@ -79,12 +78,12 @@ WORKFLOWS_REPO_DEFAULT = "laurigates/.github"
 # A caret range on a 0.x version is minor-locked (`^0.10.0` == `>=0.10.0
 # <0.11.0`), so a kit minor is a deliberate bump here, not a silent float.
 MODAL_KIT_PKG = "@laurigates/comfy-modal-kit"
-# 0.12.0, not 0.10.x: the standalone-modal template registers with the Touch
+# 0.11.0 is the floor: the standalone-modal template registers with the Touch
 # Tools hub (`makeHubEntry` / `installHubButton` / `registerHubEntry`), which
 # landed in 0.11.0. Because the caret is minor-locked on 0.x, `^0.10.0` could
 # not resolve the hub AT ALL — a pack scaffolded against it fails to typecheck
 # on those imports.
-MODAL_KIT_VERSION = "^0.12.0"
+MODAL_KIT_VERSION = "^0.14.0"
 
 # Pinned tool versions — kept in ONE place so the biome pin can never drift
 # between biome.json, the pre-commit hook, CI, and the justfile. The previous
@@ -139,6 +138,24 @@ def derive(name: str) -> dict[str, str]:
         "PY_MODULE": short.replace("-", "_"),  # touch_numeric  (backend .py)
         "EXT_CONST_CAMEL": _camel(short),  # touchNumeric  (JS guard-flag prefix)
     }
+
+
+# Free-text flags land inside double-quoted TOML, JSON, Python and TypeScript
+# strings and one TypeScript template literal. These characters end or escape
+# such a string, so a value carrying one produced a pack that did not parse.
+UNSAFE_TEXT = ('"', "\\", "`", "${", "@@", "\n", "\r")
+
+
+def text_problem(value: str) -> str | None:
+    """Name the first sequence in `value` that would break an emitted string."""
+    return next((bad for bad in UNSAFE_TEXT if bad in value), None)
+
+
+def pascal_identifier(display: str) -> str:
+    """Turn a display name into an identifier valid in Python and TypeScript."""
+    words = re.findall(r"[A-Za-z0-9]+", display.replace("'", ""))
+    ident = "".join(w[:1].upper() + w[1:] for w in words)
+    return ident if ident[:1].isalpha() else f"Pack{ident}"
 
 
 # The banner draws the tagline at font-size 44 starting at x=340 on a 1344px
@@ -781,14 +798,16 @@ export function selectedNodes(canvas: unknown): GestureNode[] {
     selected_nodes?: Record<string, GestureNode>;
     selectedItems?: Set<unknown>;
   };
-  const sel = c.selected_nodes;
-  if (sel && typeof sel === "object") return Object.values(sel);
+  // `selected_nodes` is deprecated and logs a warning on every read, so it is
+  // only the fallback. `selectedItems` also holds groups and reroutes; only a
+  // node has `computeSize`.
   if (c.selectedItems instanceof Set) {
     return [...c.selectedItems].filter(
-      (it): it is GestureNode => !!it && typeof it === "object" && "size" in it && "pos" in it,
+      (it): it is GestureNode => !!it && typeof it === "object" && "computeSize" in it,
     );
   }
-  return [];
+  const sel = c.selected_nodes;
+  return sel && typeof sel === "object" ? Object.values(sel) : [];
 }
 
 // ============================================================
@@ -1224,32 +1243,32 @@ curl -s -o /dev/null -w "%{http_code}\\n" http://127.0.0.1:8188/extensions/@@NAM
 
 ## Verify the frontend API against the sourcemap
 
-The ComfyUI frontend (`comfyui-frontend-package`) ships **minified** — property
-and method names are renamed in the bundle, so reading the running app's objects
-by guessed names (or trusting old tutorials) is unreliable. The TypeScript types
+The ComfyUI frontend (`comfyui-frontend-package`) ships **minified**, and
+its API moves between releases, so reading the running app's objects by guessed
+names (or trusting old tutorials) is unreliable. The TypeScript types
 from `@comfyorg/comfyui-frontend-types` cover `ComfyApp` but **not** the internal
 `LGraphNode` / `LGraphCanvas` / widget interfaces (un-exported). Model the small
 surface you touch with local structural interfaces, and verify the real shape
 against the bundled sourcemap before coding against a LiteGraph / canvas API.
 
-LiteGraph is bundled in the **`api-*.js.map`** chunk under
+LiteGraph's chunk (`litegraph-*.js.map` in 1.62.3, `api-*.js.map` before) is under
 `.venv/lib/python*/site-packages/comfyui_frontend_package/static/assets/`. The
 `.js.map` embeds the original TypeScript in `sourcesContent` — grep that, not the
 minified `.js`:
 
 ```sh
 cd .venv/lib/python*/site-packages/comfyui_frontend_package/static/assets
-grep -l 'LGraphGroup' *.js.map        # find the chunk
+grep -l 'class LGraphGroup' *.js.map  # find the chunk
 ```
 
 Facts worth confirming this way (recheck on a `comfyui-frontend-package` bump):
 `LiteGraph.NODE_TITLE_HEIGHT` (30); `canvas.selectedItems` is a
 `Set<Positionable>` holding nodes + groups + reroutes; `canvas.selected_nodes` is
-a node-only dictionary; canvas zoom is **wheel-driven**
-(`processMouseWheel -> ds.changeScale`).
+a deprecated node-only dictionary; canvas zoom is **wheel-driven**
+(`processMouseWheel`).
 
 Two gotchas that follow: discriminate selected items by **shape, not
-`instanceof`** (the class is renamed under minification); and to suppress native
+class name** (the class is renamed under minification); and to suppress native
 zoom during a gesture, intercept `wheel` (capture, `passive:false`,
 `preventDefault`), not just pointer events. Record what you confirm in a
 "Verified frontend API" table above so the next change doesn't re-derive it.
@@ -2197,9 +2216,9 @@ RP_MANIFEST = '{\n  ".": "0.1.0"\n}\n'
 PRE_COMMIT = """\
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.12
+    rev: v0.17.8
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
@@ -3158,7 +3177,7 @@ def build_file_map(
     # re-exports the node mappings. The backend conftest stubs aiohttp/server so
     # `__init__`'s import of the backend module resolves under pytest.
     ctx["PY_MODULE_OR_INIT"] = "__init__"
-    ctx["DISPLAY_NOSPACE"] = ctx["DISPLAY"].replace(" ", "")
+    ctx["DISPLAY_NOSPACE"] = pascal_identifier(ctx["DISPLAY"])
     # Callers that predate --workflows-repo (check-fleet-drift.py's render)
     # build ctx without it; they get the published default.
     ctx.setdefault("WORKFLOWS_REPO", WORKFLOWS_REPO_DEFAULT)
@@ -3377,7 +3396,12 @@ def build_file_map(
     else:
         files["__init__.py"] = INIT_FRONTEND
 
-    return {path: subst(body, ctx) for path, body in files.items()}
+    # SVG is XML: a bare `&` or `<` in the display name is not well-formed.
+    xml_ctx = {key: html.escape(val, quote=False) for key, val in ctx.items()}
+    return {
+        path: subst(body, xml_ctx if path.endswith(".svg") else ctx)
+        for path, body in files.items()
+    }
 
 
 REFERENCE_SIBLINGS = (
@@ -3789,6 +3813,15 @@ def main() -> int:
     absent = [f"--{f}" for f in ("name", "display", "desc") if not getattr(args, f)]
     if absent:
         p.error("the following arguments are required: " + ", ".join(absent))
+    if not re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", args.name):
+        p.error(f"--name must be lowercase kebab-case, got {args.name!r}")
+    for flag in ("display", "desc", "tagline", "publisher", "author"):
+        bad = text_problem(getattr(args, flag) or "")
+        if bad:
+            p.error(
+                f"--{flag} must not contain {bad!r}: it is written into quoted "
+                "strings in the generated files (an apostrophe is fine)"
+            )
 
     ctx = derive(args.name)
     ctx.update(
@@ -3839,7 +3872,9 @@ def main() -> int:
         "  bun install                            # TypeScript, Biome, Vitest, knip"
         + (", comfy-modal-kit\n" if args.variant in ("frontend", "backend") else "\n")
         + "  pre-commit install\n"
-        "  just check                              # typecheck + build + lint + test should pass green\n"
+        "  just check                              # typecheck + build + lint + test; the one expected failure is\n"
+        "                                          # test_registry_display_assets_present, until the artwork is\n"
+        "                                          # drawn and `just assets` has produced the PNGs\n"
         "\nThen:\n"
         + (
             "  - tune the pointer layer in src/index.ts (selectedNodes/"

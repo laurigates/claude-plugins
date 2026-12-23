@@ -5,13 +5,13 @@ args: "[focus directive (optional free text)]"
 argument-hint: "[optional: what to focus on, e.g. 'the API layer, ignore docs work']"
 allowed-tools: Read, Grep, Glob, Bash(git status *), Bash(git log *), Bash(git diff *), TodoWrite, ExitPlanMode
 created: 2026-06-08
-modified: 2026-09-02
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /project:refocus
 
-Refresh the plan so it focuses only on the task that remains, then surface it for approval so the user can **clear context and continue in auto mode** from a clean slate.
+Refresh the plan so it focuses only on the task that remains, then surface it for approval so the user can continue from a clean slate.
 
 ## When to Use This Skill
 
@@ -22,14 +22,7 @@ Refresh the plan so it focuses only on the task that remains, then surface it fo
 | You want to clear context and continue in auto mode without losing the thread | Entering an unfamiliar codebase needing orientation → `/project:discovery` |
 | The user says "refresh the plan", "refocus", "let's focus on what's left", "trim the context" | Picking the next blueprint action → `/blueprint:execute` |
 
-The output is deliberately **self-contained**: it must survive a context clear. Approving it from the `ExitPlanMode` dialog is where Claude Code offers "clear context and continue in auto mode."
-
-## Context
-
-- Current branch: !`git branch --show-current`
-- Working tree: !`git status --porcelain=v2 --branch`
-- Recent commits: !`git log --format='%h %s' --max-count=8`
-- Active todos: review the current TodoWrite list (if any) for done-vs-remaining state
+The output is deliberately **self-contained**: it must survive a context clear. The plan approval prompt offers to clear the context first only when `"showClearContextOnPlanAccept": true` is set in the user's settings; without it, the user runs `/clear` and pastes the plan.
 
 ## Parameters
 
@@ -52,7 +45,12 @@ Scan the session so far and sort everything into three buckets:
 2. **Remaining** — the task still at hand: what the user actually wants finished.
 3. **Stale** — exploration, abandoned approaches, and resolved tangents that now only add noise.
 
-Ground "Done" against `git log` / `git status` from Context so you don't trust a claim that never reached disk.
+Ground "Done" against git, so you don't trust a claim that never reached disk. Outside a git repository, check the files themselves:
+
+```bash
+git status --porcelain=v2 --branch
+git log --format='%h %s' --max-count=8
+```
 
 **If a focus directive was given** (see Parameters): bias the bucketing toward
 it. Work the directive names becomes Remaining-weighted; areas it de-emphasizes
@@ -67,7 +65,7 @@ From the Done and Remaining buckets, pull the facts the remaining work depends o
 
 - Concrete file paths and the functions/sections being changed.
 - Decisions already made (library chosen, approach agreed, constraint set by the user).
-- Stated boundaries still in force ("don't push until I review", "keep the old endpoint"). These do not survive compaction on their own — restate them explicitly (see `.claude/rules/auto-mode.md` on conversation-stated boundaries).
+- Stated boundaries still in force ("don't push until I review", "keep the old endpoint"). These do not survive compaction on their own — restate them explicitly.
 - Open questions the user already answered, so they are not re-asked.
 
 ### Step 3: Draft a self-contained forward plan
@@ -100,15 +98,13 @@ inherits the narrowing.
 
 ### Step 4: Surface it via ExitPlanMode
 
-Call `ExitPlanMode` with the plan from Step 3 as its content. This presents the refreshed plan for approval and surfaces the continuation options — including **clear context and continue in auto mode**. Do not start executing the remaining steps before approval.
+Call `ExitPlanMode` with the plan from Step 3 as its content. This presents the refreshed plan for approval and surfaces the continuation options (auto mode, manual approval, and clearing the context where `showClearContextOnPlanAccept` is on). Do not start executing the remaining steps before approval.
 
 If the session is not already in plan mode, present the plan as your response and offer to refocus from there; the self-contained plan text is the deliverable either way.
 
 ### Step 5: Hand off to a cleared context
 
-When the user opts to clear context and continue in auto mode, the plan from Step 3 is all that survives — which is exactly why it was written standalone. After the clear, the plan's "Remaining steps" section is the working checklist — work it top to bottom and report each step against its Verification line. Seed the todo tools from it only when they are enabled in the session (see `.claude/rules/agentic-permissions.md` § "Task-tool availability").
-
-Under auto mode, keep the narrow `Bash(<command> *)` permissions this skill already declares — they carry over and skip the classifier round-trip (see `.claude/rules/auto-mode.md`).
+When the user clears the context, the plan from Step 3 is all that survives — which is exactly why it was written standalone. After the clear, the plan's "Remaining steps" section is the working checklist — work it top to bottom and report each step against its Verification line. Seed the todo tools from it only when they are enabled in the session.
 
 ## Self-Contained Checklist
 

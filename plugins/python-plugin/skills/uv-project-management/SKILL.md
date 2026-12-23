@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-project-management
 description: Python project setup, deps, and lockfiles with uv. Use when the user mentions uv, creating Python projects, managing dependencies, lockfiles, or pyproject.toml.
 user-invocable: false
-allowed-tools: Bash(uv init *), Bash(uv add *), Bash(uv remove *), Bash(uv lock *), Bash(uv sync *), Bash(uv run pytest *), Read, Grep, Glob
+allowed-tools: Bash(uv init *), Bash(uv add *), Bash(uv remove *), Bash(uv lock *), Bash(uv sync *), Bash(uv run pytest *), Bash(uv run my-app), Bash(uvx migrate-to-uv), Bash(uvx migrate-to-uv --skip-lock), Read, Grep, Glob
 ---
 
 # UV Project Management
@@ -35,11 +35,11 @@ For running scripts, see **uv-run** skill.
 ### Project Initialization
 
 ```bash
-# Create new project with complete structure
+# Create new project (src layout, build system, git repo)
 uv init my-project
 cd my-project
 
-# Initialize in existing directory
+# Initialize in existing directory (fails if pyproject.toml exists)
 uv init
 
 # Initialize with specific Python version
@@ -57,7 +57,7 @@ uv add 'django>=4.0,<5.0'
 # Add development dependencies
 uv add --dev pytest pytest-cov black
 
-# Add optional dependency groups
+# Add to a named dependency group
 uv add --group docs sphinx sphinx-rtd-theme
 
 # Remove dependencies
@@ -77,8 +77,8 @@ uv lock
 uv lock --upgrade-package requests
 uv lock --upgrade
 
-# Lock without installing (CI/CD)
-uv lock --frozen
+# Fail if the lockfile is out of date (CI/CD)
+uv lock --check
 ```
 
 ### Environment Synchronization
@@ -87,7 +87,7 @@ uv lock --frozen
 # Sync environment to lockfile
 uv sync
 
-# Sync without updating lockfile
+# Sync from the lockfile as it is, without checking it
 uv sync --frozen
 
 # Error if lockfile is out of date
@@ -100,9 +100,10 @@ UV projects follow this standard structure:
 
 ```
 my-project/
+├── .python-version     # Default interpreter for this project
 ├── pyproject.toml      # Project metadata and dependencies
-├── uv.lock            # Locked dependency versions
-├── .venv/             # Virtual environment (auto-created)
+├── uv.lock             # Locked dependency versions
+├── .venv/              # Virtual environment (created by the first sync or run)
 ├── README.md
 └── src/
     └── my_project/
@@ -117,10 +118,14 @@ name = "my-project"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
+requires-python = ">=3.13"
 dependencies = []
 
+[project.scripts]
+my-project = "my_project:main"
+
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 ```
 
@@ -130,8 +135,8 @@ build-backend = "uv_build"
 
 ```bash
 uv init my-app && cd my-app
-uv add ruff pytest
-uv run pytest
+uv add --dev ruff pytest
+uv run my-app
 ```
 
 ### Adding Multiple Dependencies

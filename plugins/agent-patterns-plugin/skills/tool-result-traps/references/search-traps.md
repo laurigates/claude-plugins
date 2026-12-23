@@ -34,21 +34,24 @@ the doctored line contradicted an earlier direct `Read` of the same file.
 
 ## `git grep -E` has no `\b` — the pattern matches nothing, silently
 
-`git grep`'s `-E` is POSIX ERE, where `\b` is undefined. A word-boundary pattern
-therefore matches **nothing at all** — no error, nothing on stderr, just an empty
+`git grep`'s `-E` is POSIX ERE, where `\b` is undefined, so the platform's regex
+library decides. On Linux with glibc it is a GNU extension and works (git
+2.43.0). On macOS a word-boundary pattern matches **nothing at all** — no error, nothing on stderr, just an empty
 result and exit 1. Exit 1 from grep *means* "no matches", which is precisely what
 a genuinely clean result looks like, so nothing anywhere signals that the pattern
 was never valid.
 
 ```
+# macOS
 git grep -nE '\bprisma\b' -- package.json    # rc=1, 0 lines, stderr empty
 git grep -nP '\bprisma\b' -- package.json    # rc=0, 19 lines   ← PCRE, works
 git grep -nwE 'prisma'    -- package.json    # rc=0, 19 lines   ← -w, works
 grep     -nE '\bprisma\b'    package.json    # rc=0, 19 lines   ← GNU/BSD extension
 ```
 
-The trap is that `\b` **does** work in plain `grep`/`rg`, so the habit is
-well-formed everywhere except the one tool that silently drops it. Worst case is
+The trap is that `\b` **does** work in plain `grep`/`rg`, and in `git grep` on
+Linux, so the habit is well-formed everywhere except the one build that silently
+drops it, and a script proven in CI can still go blind on a laptop. Worst case is
 a **completion verdict on a bulk sweep**: `git grep -E '\btrends\b'` returning
 empty reads as "the rename is complete" when it never searched for anything.
 Observed 2026-08 on a 112-file rename; caught only by the known-good control run

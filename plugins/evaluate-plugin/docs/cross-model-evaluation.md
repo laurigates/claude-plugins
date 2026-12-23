@@ -6,8 +6,8 @@ especially when a new Claude model ships.
 
 This is a design + prototype. The prototype lands the token-frugality lever (the
 deterministic grader) and the report format against the one existing eval set
-(`plugins/git-plugin/skills/git-commit/evals.json`). Populating a golden set and the
-`/evaluate:matrix` orchestration skill are follow-ups.
+(`plugins/git-plugin/skills/git-commit/evals.json`). What has landed since is in
+[Prototype status](#prototype-status).
 
 ## The problem
 
@@ -81,10 +81,10 @@ model now does it unaided (redundant) or now does it worse (needs adjusting).
 ### 4. Reproducibility = pin everything, run on a trigger not per-PR
 
 - Pinned model IDs recorded as **full ids** in `model-matrix.json
-  metadata.models` (never aliases — `opus` now resolves to `claude-opus-5`, not
-  `claude-opus-4-8`, and will move again). Current set: `claude-opus-5`,
-  `claude-sonnet-5`, `claude-haiku-4-5`; add `claude-fable-5-2` for the "new
-  model dropped" re-sweep of the golden set. Record the effort level alongside
+  metadata.models` (never aliases — `opus` resolves to `claude-opus-5-6` on the Anthropic API as of 2026-12, has
+  moved with each release, and differs by provider). Take the current ids from
+  the alias table in <https://code.claude.com/docs/en/model-config.md>; add the
+  newest Fable id for the "new model dropped" re-sweep of the golden set. Record the effort level alongside
   each id; level names are not comparable across models, so a new model gets
   its own effort sweep before its delta column is read.
 - Single-turn prompts, version-controlled fixtures (`evals.json`).
@@ -102,7 +102,7 @@ Cross-model runs reuse the existing `Task`-subagent approach, parameterized by
 model (the `Agent`/`Task` `model` field selects opus / sonnet / haiku). This
 keeps real tool execution (Bash/Edit) so skills that produce artifacts — not
 just text — are evaluated faithfully. The orchestrating `/evaluate:matrix` skill
-(follow-up) loops models × evals × {with_skill, cached_baseline}, captures each
+loops models × evals × {with_skill, cached_baseline}, captures each
 transcript, runs `grade_deterministic.py` first, and only dispatches the
 `eval-grader` agent for the `DEFERRED` assertions.
 

@@ -3,12 +3,12 @@ name: code-dead-code
 description: Detect dead code, unused exports, unreachable branches, and orphaned files. Use when reducing maintenance burden, cleaning up after refactors, or auditing codebase health.
 args: "[PATH] [--tool <knip|vulture|machete>] [--fix]"
 argument-hint: path or directory to scan for dead code
-allowed-tools: Bash(npx knip *), Bash(vulture *), Bash(cargo machete *), Bash(npx ts-prune *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx knip *), Bash(vulture *), Bash(cargo machete *), Read, Grep, Glob, TodoWrite
 model: sonnet
 effort: medium
 created: 2026-04-10
-modified: 2026-12-03
-reviewed: 2026-04-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /code:dead-code
@@ -31,7 +31,7 @@ Detect and report dead code across languages.
 
 ## Parameters
 
-- `$1`: Path to scan (defaults to current directory)
+- `$0`: Path to scan (defaults to current directory)
 - `--tool`: Force specific tool (knip, vulture, machete)
 - `--fix`: Automatically remove detected dead code where safe
 
@@ -42,7 +42,7 @@ Execute this dead code detection workflow:
 ### Step 1: Detect project type and available tools
 
 Check which languages are present and which dead code tools are available:
-- JavaScript/TypeScript: Check for knip or ts-prune
+- JavaScript/TypeScript: Check for knip
 - Python: Check for vulture
 - Rust: Check for cargo-machete
 
@@ -62,8 +62,13 @@ npx knip --reporter compact --include files,exports,dependencies
 
 **Python (Vulture):**
 ```bash
-vulture ${1:-.} --min-confidence 80
+vulture <path> --min-confidence 60
 ```
+
+Vulture gives unused functions, classes and variables 60% confidence, and only
+unused imports (90%) and unreachable code or arguments (100%) more, so
+`--min-confidence 80` hides every unused function. Check the 60% findings for
+dynamic use (framework hooks, `getattr`, exported API) before removing them.
 
 **Rust (cargo-machete):**
 ```bash
@@ -84,8 +89,8 @@ Group results by severity:
 ### Step 4: Apply fixes (if --fix)
 
 If `--fix` flag is set:
-1. Remove unused dependencies: update package.json/pyproject.toml/Cargo.toml
-2. Remove unused exports (only if no external consumers)
+1. Remove unused dependencies: `npm uninstall <package>`, `cargo machete --fix`, or edit `pyproject.toml`
+2. Remove unused exports (only if no external consumers): `npx knip --fix --fix-type exports,types`
 3. Delete orphaned files (confirm no dynamic imports/requires reference them)
 4. Run project tests to verify nothing broke
 
@@ -108,7 +113,7 @@ Top items to remove:
 
 ## Post-Actions
 
-- If many unused dependencies found → suggest `npm prune` or equivalent
+- If many unused dependencies found → suggest removing them from the manifest (`npm uninstall <package>`); `npm prune` only deletes installed packages the manifest does not list
 - If no dead code tool configured → suggest `/configure:dead-code`
 - If fixes applied → suggest running tests with `/test:run`
 
@@ -117,7 +122,7 @@ Top items to remove:
 | Context | Command |
 |---|---|
 | Quick JS/TS scan | `npx knip --reporter compact --include files,exports` |
-| Python scan | `vulture . --min-confidence 80` |
+| Python scan | `vulture . --min-confidence 60` |
 | Rust scan | `cargo machete` |
 | CI mode | `npx knip --reporter json` |
 | Exports only | `npx knip --include exports --reporter compact` |

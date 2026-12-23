@@ -1,10 +1,10 @@
 ---
 name: multi-repo-discipline
 description: "Multi-repo workspace rules: read-only fixtures, upstream/downstream pairs. Use when dispatching agents across sibling repos or editing another repo's .claude/."
-allowed-tools: Bash(git rev-parse *), Bash(git status *), Bash(git branch *), Bash(git remote *), Bash(git log *), Read, Glob, Grep, TodoWrite
+allowed-tools: Bash(find *), Bash(basename *), Bash(dirname *), Bash(git rev-parse *), Bash(git status *), Bash(git branch *), Bash(git remote *), Bash(git log *), Read, Glob, Grep, TodoWrite
 created: 2026-04-24
-modified: 2026-05-09
-reviewed: 2026-04-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Multi-Repo Discipline
@@ -26,12 +26,16 @@ Roles and commit boundaries when multiple repositories share a parent workspace.
 Run before applying any discipline:
 
 ```bash
-# Parent directory contains other git repos?
-find "$(git rev-parse --show-toplevel)/.." -maxdepth 2 -name .git -type d
+top=$(git rev-parse --show-toplevel); name=$(basename "$top"); parent=$(dirname "$top")
+
+# Parent directory contains other git repos? (.git is a file in a worktree or submodule)
+find "$parent" -mindepth 2 -maxdepth 2 -name .git -not -path "$top/*"
 
 # Any sibling CLAUDE.md names this repo by directory name?
-grep -l "$(basename "$(git rev-parse --show-toplevel)")" ../*/CLAUDE.md 2>/dev/null
+find "$parent" -mindepth 2 -maxdepth 2 -name CLAUDE.md -not -path "$top/*" -exec grep -lwF -- "$name" {} +
 ```
+
+Run it as one command: the variables do not survive into the next Bash call.
 
 If neither detector produces output, **exit silently** — the rule does
 not apply to single-repo work. Do not load discipline that does not
@@ -160,7 +164,7 @@ from the authoritative PR description.
 - `configure-plugin:config-sync` — mechanical propagation that this rule gates
 - `agent-patterns-plugin:parallel-agent-dispatch` — Return Contract's "Orchestrator action needed" field carries cross-repo diffs
 - `git-plugin:git-coworker-check` — concurrent-writer detection in shared checkouts
-- `.claude/rules/docs-currency.md` — same-commit discipline (applies to each repo individually)
+- `blueprint-plugin:blueprint-docs-currency` — same-commit discipline (applies to each repo individually)
 
 > Evidence: multi-repo sessions where downstream propagation was auto-committed
 > produced a week-long schema drift that took two follow-up PRs to reconcile.

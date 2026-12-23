@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-07-31
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-conditionals
 description: >-
   ComfyUI predicate/boolean nodes: compare, AND/OR/XOR/NOT, ternary, null/empty/type probes, ExecutionBlocker. Use when forming the boolean that drives a workflow switch or blocker.
@@ -10,17 +10,11 @@ allowed-tools: Read, Grep, Glob
 
 # ComfyUI conditionals
 
-Predicates → boolean → branch. *How the decision is formed*, not where
-the signal goes after.
+Predicate → BOOLEAN → branch. This skill covers how the decision is formed;
+where the signal goes afterwards is `comfy-flow-control`.
 
-Four packs contribute predicate primitives. The split:
-
-| Pack | Primary niche |
-|---|---|
-| `comfyui-easy-use` | `easy ifElse`, `easy compare`, `easy blocker`, and the `easy is*` probes — the broadest, most-used predicate kit |
-| `comfyui-impact-pack` | `ImpactCompare` + `ImpactConditionalBranch` (lazy) + `ImpactIfNone` + `ImpactConditionalStopIteration` (Impact-iterator loop control) |
-| `comfyui_essentials` | `SimpleCondition` (ternary), `SimpleComparison` (typed, epsilon-aware), `SimpleMathCondition` (boolean from math) |
-| `comfyui-logicutils` | Bit-banging + regex-on-strings logic gates: `AContainsB`, bitwise And/Or/Xor/Not/Shift, generic Invert |
+ComfyUI core covers most of this now. Reach for a custom pack only for what
+core lacks: null and empty probes, an `ExecutionBlocker` gate, and XOR.
 
 ## When to Use This Skill
 
@@ -29,165 +23,123 @@ Four packs contribute predicate primitives. The split:
 | Forming the boolean/predicate that drives a switch or blocker in a workflow | Routing the signal after the decision is made -> `comfy-flow-control` |
 | Comparing values, combining booleans, detecting null/empty | Computing a numeric (non-boolean) value -> `comfy-math-strings` |
 
-## Sources of truth
+## Node names
 
-- `custom_nodes/comfyui-easy-use/py/nodes/logic.py` — ifElse, compare, blocker, is* probes
-- `custom_nodes/comfyui-impact-pack/modules/impact/special_samplers.py` — ImpactCompare, ImpactConditionalBranch
-- `custom_nodes/comfyui_essentials/misc.py` — SimpleMath / SimpleCondition / SimpleComparison
-- `custom_nodes/comfyui-logicutils/logic_gates.py` — logic gate nodes
+The tables give the **registered type** (`class_type` in API JSON, `type` in
+workflow JSON), not the title shown in the editor. Essentials types end in `+`
+(`SimpleComparison+`) and easy-use types start with `easy `. Before writing a
+node into a workflow, confirm that the instance has it and read its inputs:
+
+```bash
+curl -s http://127.0.0.1:8188/api/object_info/ComfyMathExpression | jq '.[].input'
+```
+
+An empty object (`{}`) means that the node is not installed.
 
 ## Which compare node?
 
-| Need | Best node | Why |
+| Need | Core node | Pack alternative |
 |---|---|---|
-| Compare two ANY values, any op (`==`, `!=`, `<`, `>`, `<=`, `>=`) | `easy compare` | Multi-op switcher widget, no type lock |
-| Compare two INT/FLOAT, return BOOLEAN | `ImpactCompare` | Op picker (`a=b`, `a<>b`, `a>b`, `a<b`, `a>=b`, `a<=b`, `tt`/`ff` constants) |
-| Compare two FLOAT with epsilon tolerance | `SimpleComparison` (essentials) | Floats are unsafe under `==` — epsilon-aware |
-| Compare a string against a regex / substring | `LogicGateCompareString` / `AContainsB` (logicutils) | The only regex-on-string predicate available |
-| Quick math → boolean (e.g. `(a+b) > c`) | `SimpleMathCondition` | Computes the expression and returns BOOLEAN in one node |
-| Detect null / unwired input | `easy isNone` or `ImpactIfNone` | Returns BOOLEAN + passes value through |
-| Detect empty mask (all zeros) | `easy isMaskEmpty` | Specifically tests MASK type |
-| Detect SDXL vs SD1 model | `easy isSDXL` | Probes CLIP / pipe and identifies arch |
-| Detect file path exists on disk | `easy isFileExist` | For input-validation gates |
+| Compare numbers, with or without arithmetic (`a + b > c`, `a > 3 and b < 2`) | `ComfyMathExpression`, third output (`BOOL`) | `easy compare`, `ImpactCompare`, `SimpleComparison+` |
+| Compare two values of any type | none | `easy compare` (`==`, `!=`, `<`, `>`, `<=`, `>=`, and `a > 0` style presets), `ImpactCompare` (`a = b`, `a <> b`, `a > b`, …, `tt`, `ff`) |
+| Compare strings (equal, starts with, ends with) | `StringCompare` | `easy mathString` |
+| Substring in a string | `StringContains` | |
+| Regex match on a string | `RegexMatch` | `LogicGateCompareString` (logicutils) |
+| Null, empty-mask, SDXL and file-exists probes | none | See [references/probes-and-logicutils.md](references/probes-and-logicutils.md) |
 
-### Type coercion footgun
+`ComfyMathExpression` accepts INT, FLOAT and BOOLEAN inputs named `a` to `z`;
+in API JSON they are `values.a`, `values.b`, and so on. Its `BOOL` output is
+the truth value of the result, so `a - b` is True whenever the two differ.
 
-`ImpactConditionalBranch.cond` is **BOOLEAN**. Don't feed it:
+### What fits a BOOLEAN input
 
-- `SimpleMathCondition` output → that's FLOAT (0.0 / 1.0) — convert via comparator first
-- `easy compare` output → that IS BOOLEAN, fine
-- `LogicGateCompare` output → BOOLEAN, fine
-- A raw INT from a math node → not BOOLEAN; pass through `ImpactCompare` (`a > 0`) or convert
+ComfyUI rejects the prompt when a FLOAT or INT output is linked to a BOOLEAN
+input (`return_type_mismatch`). Outputs that are already BOOLEAN: the third
+output of `ComfyMathExpression`, `easy compare`, `ImpactCompare`,
+`SimpleComparison+`, `LogicGateCompare`.
 
-When in doubt, route through `easy compare` and pick the comparison operator that yields the boolean you want.
+`SimpleMathCondition+` (essentials) is **not** a predicate node despite its
+name. It takes the condition as its `evaluate` input, evaluates one of two
+expressions, and returns INT and FLOAT.
 
 ## Boolean algebra
 
-For combining multiple predicates into one branch input:
+| Operator | Core | Pack alternative |
+|---|---|---|
+| AND / OR of any number of inputs | `ComfyAndNode`, `ComfyOrNode` | `ImpactLogicalOperators` (exactly two inputs) |
+| XOR | `ComfyMathExpression` with `a != b` on two booleans | `ImpactLogicalOperators`, operator `xor` |
+| NOT | `ComfyNotNode` | `ImpactNeg`, `LogicGateInvertBasic` |
+| Bitwise on INT | none | `LogicGateBitwiseAnd` / `Or` / `Xor` / `Not` / `Shift` (logicutils) |
 
-| Operator | Node |
-|---|---|
-| AND / OR / XOR | `ImpactLogicalOperators` (op picker) |
-| NOT | `ImpactNeg` |
-| Bit-wise AND / OR / XOR / NOT / shift | logicutils `LogicGateBitwiseAnd` etc. (work on INT, not BOOLEAN) |
-| Generic invert (works on any truthy/falsy) | `LogicGateInvertBasic` |
-
-```
-isMaskEmpty(face_mask) ──┐
-                         ▼
-                ImpactNeg (NOT)  ──┐
-                                   ▼
-            ImpactLogicalOperators (AND) ──→ ImpactConditionalBranch
-                                   ▲
-isFileExist(reference.png) ────────┘
-```
-
-This combination says: "face mask is non-empty AND reference image
-exists on disk → run the detailer branch".
+`ComfyNotNode`, `ComfyAndNode` and `ComfyOrNode` accept any type and use
+Python truthiness, so an empty string or `0` counts as False. An image tensor
+does not have a single truth value and raises.
 
 ## Branching
 
 ### Lazy if-then-else (skips the discarded branch)
 
-| Node | Behavior |
+| Node | Inputs |
 |---|---|
-| `easy ifElse` | BOOLEAN selector, `on_true` / `on_false` inputs; only the chosen one is evaluated upstream |
-| `ImpactConditionalBranch` | BOOLEAN `cond`; lazy `tt_value` / `ff_value` inputs |
-| `ImpactConditionalBranchSelMode` | Same, but selection happens at execution time rather than prompt-queue time — needed when `cond` depends on something computed earlier in the same queue |
+| `ComfySwitchNode` (core, "If/Else Switch") | `switch`, `on_true`, `on_false` |
+| `easy ifElse` | `boolean`, `on_true`, `on_false` |
+| `ImpactConditionalBranch` | `cond`, `tt_value`, `ff_value` |
+| `LazySwitchKJ` (kjnodes) | `switch`, `on_true`, `on_false` |
 
-These are **predicate-side** nodes that ALSO act as switches — they
-form the boolean *and* route in one step. If your predicate is simple
-(one comparison) and the branches are large (samplers, models),
-`ImpactConditionalBranch` is the cleanest single-node solution.
+An unconnected side of `ComfySwitchNode` yields None without an error, so check
+that both sides are wired when either can be selected.
 
-If the predicate is complex (multi-criteria), form it explicitly in
-this skill's primitives, then pass the resulting BOOLEAN to a switch
-from `comfy-flow-control`.
+`ImpactConditionalBranchSelMode` is **eager** on current ComfyUI: its inputs are
+not lazy, so both branches run. It was a workaround for old versions; use
+`ImpactConditionalBranch`.
 
-### Ternary (compute, don't route)
+### Eager pick
 
-`SimpleCondition` (essentials) — given `condition`, returns `value_if_true`
-or `value_if_false`. Both inputs are computed (eager), so it's a *value
-picker*, not an execution gate. Use it for selecting between two
-constants or already-computed scalars; never for selecting between
-sampler chains.
+`SimpleCondition+` (essentials) computes both `on_true` and `on_false` before it
+picks. Use it for constants, not for sampler chains. With `on_false`
+unconnected it returns an `ExecutionBlocker` when the condition is false, so it
+also works as a gate.
 
-## ExecutionBlocker — the kill-path primitive
+## ExecutionBlocker: skipping a path
 
-`easy blocker` is the canonical "kill this path" node. Behavior:
+`easy blocker` takes `in` and a BOOLEAN `continue` (default False). It passes
+the value through on True and returns an `ExecutionBlocker` on False.
 
-- Input: any value + `continue` BOOLEAN.
-- If `continue=True`: pass the value through unchanged.
-- If `continue=False`: returns an `ExecutionBlocker` *sentinel*.
-
-The sentinel propagates downstream: any node that receives an
-`ExecutionBlocker` on any input is **silently skipped** (its
-`execute()` is never called). The skip cascades through the rest of
-the graph downstream of the blocker.
+The ComfyUI executor handles the blocker, not the receiving nodes: a node with
+a blocker on any executed input is never called, and all its outputs become
+blockers. The skip therefore reaches everything downstream, including output
+nodes such as `SaveImage`, preview nodes and pass-through bridges. The run
+still ends with status `success`.
 
 ```
-LoadImage ── easy compare (size > 1024) ─┐
-                                         ▼
-LoadImage ──────────────► easy blocker ───► ResizeImage ─► KSampler ─► SaveImage
-                            ▲ continue
+LoadImage ─┬─► GetImageSize ─ width ─► ComfyMathExpression "a > 1024" ─ BOOL ─┐
+           │                                                                  ▼ continue
+           └────────────────────────────────────────────► easy blocker (in) ──► KSampler chain ─► SaveImage
 ```
 
-When the loaded image is smaller than 1024px, the blocker fires;
-ResizeImage / KSampler / SaveImage are all skipped without errors.
+Consequences:
 
-### ExecutionBlocker gotchas
-
-- **Preview Bridge swallows the sentinel** — see `comfy-flow-control`
-  gotchas. The blocker fires, but a Preview Bridge tee downstream
-  reports nothing visibly, *and* fails to propagate the abort. Use
-  `FastPreview` (kjnodes) downstream of a blocker if you need
-  visual confirmation.
-- **Cannot be visualized** — there's no "is this currently blocked?"
-  light. Add an `easy showAnything` on the BOOLEAN that drives the
-  blocker to confirm at queue time.
-- **No partial recovery** — once a path is blocked, every downstream
-  node in that chain is skipped, period. To preserve a parallel path
-  through the same upstream value, tee BEFORE the blocker, not after.
-
-## Null / empty / type probes
-
-For what each probe (`easy isNone`, `ImpactIfNone`, `easy isMaskEmpty`, `easy isFileExist`, `easy isSDXL`) returns and typical gating uses, see [references/probes-and-logicutils.md](references/probes-and-logicutils.md).
-
-## Logicutils — strings, bits, regex
-
-Regex-on-string predicates, bitwise INT gates, and the lenient `LogicGateInvertBasic` are detailed in [references/probes-and-logicutils.md](references/probes-and-logicutils.md).
-
-## Iterator stop
-
-`ImpactConditionalStopIteration` (Impact detector→detailer loops only): see [references/probes-and-logicutils.md](references/probes-and-logicutils.md).
+- **A merge point is blocked too.** A node that joins a blocked path with a live
+  one is skipped. Join them with a lazy switch that does not select the blocked
+  side.
+- **Upstream still runs.** A blocker only stops what follows it. To avoid
+  computing the value, use a lazy switch.
+- **There is no message.** A blocked output node just has no output. Put a
+  `PreviewAny` on the BOOLEAN to see which way the gate went.
 
 ## Recipes
 
-Worked graphs — skip a face-detailer when no face is detected, a multi-criteria AND gate, and first-run vs rerun via file existence — are in [references/recipes.md](references/recipes.md).
+[references/recipes.md](references/recipes.md): skip a detailer when no face is
+found, and a gate on several criteria.
 
 ## Gotchas
 
-Before trusting a predicate, check [references/gotchas.md](references/gotchas.md): float `==`, blockers passing through lazy branches, `SimpleMathCondition` returning FLOAT, `easy isNone` on a pipe, and `AContainsB` being regex.
+[references/gotchas.md](references/gotchas.md): float equality, what
+`easy isNone` counts as none, stale file probes, and probes that cannot see
+unwired inputs.
 
 ## Cross-refs
 
-- `comfy-flow-control` — once the boolean is formed, this skill points
-  at the switches that consume it (typed switches, ExecutionBlocker
-  propagation, broadcast routing).
-- `comfy-math-strings` — math primitives that feed comparisons
-  (constants, sliders, SimpleMath expressions, `GetImageSize&Count`
-  outputs).
-- `comfy-debug-preview` — `ShowAnything` / `ShowText` for inspecting
-  the BOOLEAN being passed to a branch at queue time.
-
-## Things this skill does NOT cover
-
-- **Switching / routing AFTER the decision** — that's `comfy-flow-control`.
-- **Numerical computation that doesn't yield a BOOLEAN** —
-  arithmetic, math expressions, string formatting → `comfy-math-strings`.
-- **Image / mask manipulation upstream of the probe** — getting a
-  mask in the first place via segmentation, detection, etc. is
-  model-inference work, not utility.
-- **Sampler-time conditionals** — model_sampling, CFG scheduling,
-  step gating *within* the diffusion loop is sampler/model territory,
-  not workflow logic.
+- `comfy-flow-control`: the switches, demuxes and loops that consume the boolean.
+- `comfy-math-strings`: values that feed a comparison.
+- `comfy-debug-preview`: showing the BOOLEAN after a run.

@@ -2,6 +2,10 @@
 
 ## Agentic Optimizations
 
+`${CLAUDE_SKILL_DIR}` and `${CLAUDE_SESSION_ID}` are filled in only when
+SKILL.md loads, not in this file. Take the script path and session id from the
+commands SKILL.md shows.
+
 | Context | Command |
 |---------|---------|
 | Distill collector (recipe candidates + hot files + process groupings) | `bash "${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh" --session-id "${CLAUDE_SESSION_ID}"` |

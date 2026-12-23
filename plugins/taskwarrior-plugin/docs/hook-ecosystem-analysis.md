@@ -443,7 +443,7 @@ When Claude Code finishes a response (`Stop` event), check if the session holds 
 existing probes (self-extinguishing, fires only on real findings).
 
 ```
-Stop → task +ACTIVE agent:claude-${CLAUDE_SESSION_ID:0:8} count
+Stop → task +ACTIVE agent:claude-${CLAUDE_CODE_SESSION_ID:0:8} count
      → if > 0 and stop_hook_active is false:
      →   emit additionalContext: "You have N unreleased task claims — consider task-release"
      → if stop_hook_active is true: silent (loop guard)
@@ -460,7 +460,7 @@ auto-release them. This prevents orphaned claims from agent teams where subagent
 to release before returning.
 
 ```
-SubagentStop → task +ACTIVE agent:claude-${CLAUDE_SESSION_ID:0:8} export
+SubagentStop → task +ACTIVE agent:claude-${CLAUDE_CODE_SESSION_ID:0:8} export
              → for each: task $uuid stop && task $uuid modify agent: pid: host: branch: worktree:
 ```
 
@@ -615,7 +615,7 @@ already follows this pattern successfully.
 **System**: TW native (checks env vars)
 
 The on-launch and on-add hooks can detect whether they're running inside a Claude Code
-session (via `CLAUDE_SESSION_ID`) and adjust their behaviour:
+session (via `CLAUDE_CODE_SESSION_ID`) and adjust their behaviour:
 
 | Behaviour | Inside CC session | Outside CC session |
 |-----------|------------------|-------------------|
@@ -624,7 +624,7 @@ session (via `CLAUDE_SESSION_ID`) and adjust their behaviour:
 | on-launch UDA check | Skip (CC drift probe handles it) | Run the check |
 
 ```
-on-launch → if CLAUDE_SESSION_ID is set: minimal output
+on-launch → if CLAUDE_CODE_SESSION_ID is set: minimal output
           → else: verbose human-oriented hints
 ```
 

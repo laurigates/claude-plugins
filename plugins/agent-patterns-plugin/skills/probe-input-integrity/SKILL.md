@@ -1,10 +1,10 @@
 ---
 name: probe-input-integrity
 description: Take probe identifiers from the system, run a known-good control, extract (never retype) the code under test, make stubs executable. Use when probing an endpoint, id, path or test harness.
-allowed-tools: Read, Glob, Grep, Bash(gh *), Bash(curl *), Bash(sed *), Bash(chmod *), Bash(ls *), Bash(command *), TodoWrite
+allowed-tools: Read, Glob, Grep, Bash(gh *), Bash(curl *), Bash(sed *), Bash(chmod *), Bash(ls *), Bash(command *), Bash(lsof *), TodoWrite
 created: 2026-09-24
-modified: 2026-12-05
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Probe Input Integrity — Never Fabricate an Identifier You're About to Test Against
@@ -57,6 +57,7 @@ curl https://www.reddit.com/r/X/comments/<made-up-id>/<made-up-slug>.json
 
 # Right — pull a real one out of the system first, then probe that
 curl -s https://www.reddit.com/r/X/ | grep -o '/r/X/comments/[a-z0-9]*/[a-z0-9_]*/'
+# Empty output here is a failed listing (a block page, say), not an id: stop.
 ```
 
 Generally: a listing/search call before an item call. `gh issue list` before

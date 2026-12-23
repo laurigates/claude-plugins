@@ -1,11 +1,11 @@
 ---
 created: 2026-11-02
-modified: 2026-11-14
-reviewed: 2026-11-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: cargo-dist
 description: "cargo-dist (dist) release binaries for a Rust CLI. Use when setting up dist-workspace.toml, pairing dist with release-please, or publishing a Homebrew formula."
 user-invocable: false
-allowed-tools: Bash(dist generate *), Bash(find *), Read, Write, Edit, Grep, Glob, AskUserQuestion, TodoWrite
+allowed-tools: Bash(dist --version), Bash(dist generate *), Bash(dist plan *), Bash(dist build *), Bash(find *), Read, Write, Edit, Grep, Glob, AskUserQuestion, TodoWrite
 ---
 
 # cargo-dist — Release Binaries for a Rust CLI
@@ -13,7 +13,7 @@ allowed-tools: Bash(dist generate *), Bash(find *), Read, Write, Edit, Grep, Glo
 [dist](https://opensource.axo.dev/cargo-dist/) (formerly cargo-dist) builds
 per-target archives, installers and a Homebrew formula, and generates the
 `release.yml` GitHub workflow that does it on every tag. The [Setup](#setup) steps are
-the non-interactive setup, written for dist 0.32; check the installed version
+the non-interactive setup, checked with dist 0.34; check the installed version
 with `dist --version` and the
 [config reference](https://opensource.axo.dev/cargo-dist/book/reference/config.html)
 when it differs.
@@ -63,7 +63,7 @@ produce `release.yml`:
 members = ["cargo:."]
 
 [dist]
-cargo-dist-version = "0.32.0"
+cargo-dist-version = "0.34.0"   # must equal the installed `dist --version`
 ci = "github"
 installers = ["shell", "homebrew"]
 tap = "<owner>/homebrew-tap"
@@ -76,6 +76,9 @@ publish-jobs = ["./publish-homebrew"]
 ```bash
 dist generate          # writes .github/workflows/release.yml
 ```
+
+Every `dist` command stops with "You're running dist X, but
+'cargo-dist-version = Y' is set" when the two versions differ.
 
 To run a pinned dist without installing it, use mise if it is available,
 otherwise dist's own installer:
@@ -107,10 +110,10 @@ The formula and the archives are named after the **package**, not the binary.
 `formula` changes the install name only; archives keep the package name
 (`<package>-<target>.tar.xz`).
 
-Set `homepage` in package metadata. Without it, `dist generate` warns "The
-Homebrew publish job is enabled but no homepage was specified". In a workspace,
-put `homepage` in `[workspace.package]` and `homepage.workspace = true` in the
-crate.
+Set `description` and `homepage` in package metadata. Without them, `dist
+generate` warns "The Homebrew publish job is enabled but no homepage was
+specified" (and the same for `description`). In a workspace, put `homepage` in
+`[workspace.package]` and `homepage.workspace = true` in the crate.
 
 ## Working with release-please
 
@@ -154,11 +157,14 @@ and write `.github/workflows/publish-homebrew.yml` as a reusable workflow
 custom-publish-homebrew:
   needs: [plan, ...]
   if: ${{ !fromJson(needs.plan.outputs.val).announcement_is_prerelease || fromJson(needs.plan.outputs.val).publish_prereleases }}
-  uses: ./.github/workflows/publish-homebrew.yml
+  uses: $/.github/workflows/publish-homebrew.yml
   with:
     plan: ${{ needs.plan.outputs.val }}
   secrets: inherit
 ```
+
+`$/` is GitHub's reference to the running workflow's own repository. dist 0.32
+wrote `./` there; `$/` is not available on GitHub Enterprise Server.
 
 The prerelease guard stays on the calling job, so the reusable workflow does
 not repeat it. With `homebrew` in `installers` but not in `publish-jobs`,
@@ -173,7 +179,7 @@ release artifact, and the custom job publishes it.
 | Config parses, release plan is what you expect | `dist plan` |
 | Committed `release.yml` matches config | `dist generate --check` |
 | One target builds | `dist build --artifacts=local --target <triple>` |
-| Generated Homebrew formula | `dist build --artifacts=global` (look under `target/distrib/`) |
+| Generated Homebrew formula | `dist build --artifacts=global` (look under `target/distrib/`; needs at least one commit, for the source tarball) |
 
 After the local build, extract the archive from `target/distrib/` and run the
 binary with `--version`.

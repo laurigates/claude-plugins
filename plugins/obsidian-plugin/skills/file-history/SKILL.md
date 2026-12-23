@@ -1,11 +1,11 @@
 ---
 created: 2026-04-30
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: file-history
 description: "Obsidian File Recovery and Sync history: inspect, diff, restore previous note versions. Use when undoing edits, restoring versions, or recovering files."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(echo *), Bash(read *), Read, Grep, Glob
 ---
 
 # Obsidian File History & Recovery
@@ -23,6 +23,10 @@ Obsidian keeps two parallel version stores:
 - **File Recovery** — local snapshots, configurable in Settings → File Recovery (`history:*`).
 - **Sync history** — server-side versions, available with Obsidian Sync (`sync:history`, `sync:read`, `sync:restore`).
 
+File Recovery takes a snapshot at most every few minutes (5 by default) and
+keeps them for a limited time (7 days by default), so the newest version can be
+older than the text an edit is about to replace.
+
 `diff` unifies both: by default it lists every available version (newest = 1)
 across both stores. `filter=local|sync` narrows the source.
 
@@ -30,6 +34,7 @@ across both stores. `filter=local|sync` narrows the source.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 - File Recovery enabled (Settings → File Recovery) for local history
 - Active Obsidian Sync subscription for `sync:*` commands
 
@@ -105,34 +110,51 @@ obsidian diff file="Notes/Project" from=1
 
 ```bash
 # 1. List versions to identify the right one (newest = 1)
-obsidian history file=Daily/2026-04-29
+obsidian history path=Daily/2026-04-29.md
 # 2. Read it to confirm
-obsidian history:read file=Daily/2026-04-29 version=2
+obsidian history:read path=Daily/2026-04-29.md version=2
 # 3. Restore
-obsidian history:restore file=Daily/2026-04-29 version=2
+obsidian history:restore path=Daily/2026-04-29.md version=2
 ```
 
 ### "Audit history for every file an agent touched in this session"
 
 ```bash
 # Given a list of changed paths in $changed_files
-while read -r path; do
-  echo "=== $path ==="
-  obsidian diff path="$path" filter=local
+while read -r note; do
+  echo "=== $note ==="
+  obsidian diff path="$note" filter=local </dev/null
 done <<< "$changed_files"
+```
+
+Inside a `while read` loop, give each `obsidian` call `</dev/null`: the CLI reads
+stdin and otherwise swallows the remaining lines, so the loop stops after one item.
+
+### "Recover a deleted note"
+
+`delete` moves the note to the trash, so look there first. File Recovery keeps
+the versions of a deleted path, but the CLI refuses to read them ("not found")
+until a file exists at that path again:
+
+```bash
+obsidian history:list                              # deleted paths still appear here
+obsidian create path="Notes/Important.md" content=
+obsidian history path="Notes/Important.md"         # pick the version
+obsidian history:restore path="Notes/Important.md" version=1
 ```
 
 ### Pre-flight before destructive edits
 
-For agentic workflows that overwrite or delete notes, capture the version
-number first so a restore is one command away:
+For agentic workflows that overwrite or delete notes, keep your own copy.
+`history` only lists snapshots: it takes none, an edit within the snapshot
+interval leaves none, and version numbers shift when a new one is added.
 
 ```bash
-# Snapshot the current version
-obsidian history file="Notes/Important" | head -2
-# … perform edit …
-# If something breaks:
-obsidian history:restore file="Notes/Important" version=2
+# Is the newest snapshot identical to the current text?
+obsidian diff path="Notes/Important.md" from=1
+
+# Copy the file on disk, then edit
+cp "$(obsidian vault info=path)/Notes/Important.md" /tmp/Important.bak.md
 ```
 
 ## Agentic Optimizations

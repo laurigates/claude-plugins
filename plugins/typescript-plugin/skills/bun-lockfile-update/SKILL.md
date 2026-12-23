@@ -1,10 +1,10 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-lockfile-update
 description: "Bun lockfile update (bun.lock): bun update, regeneration, security audits. Use when updating dependencies, resolving lockfile conflicts, or regenerating bun.lock."
-allowed-tools: Bash(bun update *), Bash(bun install *), Bash(bun outdated *), Bash(bun audit *), Bash(bun pm ls *), Bash(bun test *), Bash(bun run build *), Bash(bun run lint *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git checkout *), Read, Grep, Glob
+allowed-tools: Bash(bun update *), Bash(bun install *), Bash(bun outdated *), Bash(bun audit *), Bash(bun why *), Bash(bun pm ls *), Bash(bun pm diff *), Bash(bunx knip --dependencies), Bash(bun test *), Bash(bun run build *), Bash(bun run lint *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git checkout *), Read, Grep, Glob
 ---
 
 # Bun Lockfile Update
@@ -33,10 +33,11 @@ Use this skill automatically when:
 
 ### Update All Dependencies
 ```bash
-# Update all dependencies to latest versions (respecting semver ranges in package.json)
+# Newest versions the ranges in package.json allow, transitive ones included.
+# Rewrites package.json too: ^4.17.0 becomes ^4.18.1
 bun update
 
-# Update all dependencies AND modify package.json to latest versions
+# Newest versions, ignoring the ranges
 bun update --latest
 ```
 
@@ -52,13 +53,14 @@ bun update --latest <package-name>
 
 ### Regenerate Lockfile
 ```bash
-# Regenerate lockfile from package.json (clean install)
+# Resolve everything again from package.json
 rm bun.lock
 bun install
-
-# Or force regeneration
-bun install --force
 ```
+
+Every package without an exact pin moves to the newest version its range allows,
+so review it like `bun update`. `bun install --force` reinstalls packages and
+keeps the locked versions; it does not regenerate anything.
 
 ## Update Strategies
 
@@ -87,7 +89,7 @@ bun run build
 Updates to absolute latest versions:
 
 ```bash
-# Updates AND modifies package.json to latest versions
+# Ignores the ranges in package.json and rewrites them
 bun update --latest
 
 # Review ALL changes carefully
@@ -128,11 +130,10 @@ bun update --latest typescript
 ## Best Practices Workflow
 
 ### Pre-Update Checklist
-1. **Commit current state:** Ensure clean working directory
+1. **Start from a clean working tree**, so the diff shows only the update. If
+   `git status --short` lists other changes, ask the user what to do with them:
    ```bash
-   git status
-   git add .
-   git commit -m "chore: checkpoint before dependency update"
+   git status --short
    ```
 
 2. **Check for outdated packages:**
@@ -140,7 +141,7 @@ bun update --latest typescript
    bun outdated
    ```
 
-3. **Review security advisories:**
+3. **Review security advisories** (exits 1 when it finds any):
    ```bash
    bun audit
    ```
@@ -175,37 +176,22 @@ bun update --latest typescript
    bun run lint
    ```
 
-5. **Check bundle size:**
-   ```bash
-   bun run build --analyze  # If available
-   ```
-
-6. **Test application manually:**
+5. **Test application manually:**
    - Critical user flows
    - Edge cases
    - Cross-browser testing (if web app)
 
 ### Commit Changes
+Commit both files: a plain `bun update` changes `package.json` as well.
+
 ```bash
-# For safe updates
-git add bun.lock
-git commit -m "chore(deps): update dependencies
-
-Updates all dependencies to latest compatible versions.
-All tests passing."
-
-# For aggressive updates
 git add bun.lock package.json
-git commit -m "chore(deps): upgrade dependencies to latest
-
-BREAKING CHANGES:
-- Updated React 17 → 18
-- Updated TypeScript 4.9 → 5.3
-- Updated Vite 4 → 5
-
-See CHANGELOG for migration notes.
-All tests passing."
+git commit -m "chore(deps): update dependencies"
 ```
+
+For major upgrades, name them in the body (`React 18 → 19`). Leave out a
+`BREAKING CHANGE:` footer unless your own package's API breaks: release tools
+read it as a major release of your package.
 
 ## Common Scenarios
 
@@ -218,31 +204,30 @@ version upgrade, a `bun.lock` merge conflict, and a dependency audit are in
 ### Lockfile Format (`bun.lock`)
 - Since **Bun 1.2** the default lockfile is the text-based `bun.lock` (JSONC) —
   human-readable and reviewable in `git diff` / PRs.
-- The legacy binary `bun.lockb` is still supported but no longer the default;
-  `bun install` under Bun ≥ 1.2 migrates an existing `bun.lockb` to `bun.lock`
-  (force it with `bun install --save-text-lockfile`).
-- Because it is text, `bun.lock` merge conflicts can be reviewed and often
-  resolved directly — though regenerating (below) is still the simplest fix.
-- Commit exactly one lockfile: keep `bun.lock` and delete any stale `bun.lockb`
-  once migrated.
+- Bun still reads the legacy binary `bun.lockb` and keeps using it. Migrate with
+  `bun install --save-text-lockfile --frozen-lockfile --lockfile-only`, then
+  commit `bun.lock` and the removal of `bun.lockb`.
+- Bun cannot parse a `bun.lock` with conflict markers. It warns `Ignoring
+  lockfile`, resolves everything again and exits 0, so unrelated versions move.
+  Use the merge conflict sequence in [references/scenarios.md](references/scenarios.md).
+- Commit exactly one lockfile.
 
 ### Workspaces
 ```bash
-# Update all workspace packages
+# Only the package.json in the current directory
 bun update
 
-# Update specific workspace
+# Every workspace's package.json
+bun update --recursive
+
+# One workspace
 bun update --filter <workspace-name>
 ```
 
-### Compatibility
-```bash
-# Install with npm/yarn compatibility
-bun install --backend=npm
-
-# Generate package-lock.json for compatibility
-bun install --lockfile-only
-```
+### Other lockfiles
+Bun writes `bun.lock` and, with `bun install --yarn`, also a Yarn v1 `yarn.lock`.
+It cannot write `package-lock.json`. In a project without `bun.lock`,
+`bun install` migrates an existing npm, Yarn or pnpm lockfile.
 
 ## Troubleshooting
 
@@ -258,6 +243,10 @@ bun audit
 
 # Get detailed report
 bun audit --json > audit-report.json
+
+# Upgrade vulnerable packages within their ranges; --latest goes past them
+bun audit fix --dry-run
+bun audit fix
 ```
 
 ### Automated Updates
@@ -266,16 +255,15 @@ Use **Renovate** for automated dependency PRs — it regenerates and commits
 `bun.lock` natively when it patches `package.json`, so update/pin PRs ship a
 synchronized lockfile with no extra configuration.
 
-- **Do not use Dependabot for bun projects.** Dependabot does not maintain
-  `bun.lock`, so its PRs leave the lockfile out of sync. Consolidate on
-  Renovate (remove `.github/dependabot.yml`).
+- **Prefer Renovate to Dependabot for bun projects.** Dependabot opens version
+  updates for the text `bun.lock`, but no security updates for Bun, and it does
+  not read `bun.lockb`. Run one of the two, not both.
 - **There is no bun value for `postUpdateOptions`.** The allowed values are
-  npm/pnpm/yarn/bundler/go/nuget only; an invented value (e.g. `bunDedupe`)
+  for other managers (npm, pnpm, yarn, Bundler, Go, …); an invented value (e.g. `bunDedupe`)
   fails Renovate's `allowedValues` validation and breaks the **entire**
   config. No option is needed to get a matching lockfile on update.
 - **Enable `lockFileMaintenance`** for the periodic full-lockfile refresh
-  (its `enabled` defaults to `false`, so set it explicitly). Bun support for
-  this was a regression fixed in Renovate PR #38694 (Oct 2025).
+  (its `enabled` defaults to `false`, so set it explicitly).
 
 ```json
 // renovate.json
@@ -288,16 +276,19 @@ synchronized lockfile with no extra configuration.
 
 ### Review Dependencies
 ```bash
-# Before updating, review package reputation
-# Check npm package page, GitHub stars, maintenance status
+# Installed versions, and what pulled the package in
 bun pm ls <package-name>
+bun why <package-name>
+
+# What changed between two published versions
+bun pm diff <package-name>@1.0.0 1.1.0
 ```
 
 ### Lockfile Integrity
 ```bash
 # Verify lockfile matches package.json
 bun install --frozen-lockfile  # CI/CD
-bun install --production --frozen-lockfile  # Production
+bun install --production       # Production; freezes the lockfile too
 ```
 
 ## Integration with CI/CD
@@ -309,17 +300,14 @@ bun install --production --frozen-lockfile  # Production
 
 - name: Run tests
   run: bun test
-
-- name: Update lockfile (scheduled job)
-  run: |
-    bun update
-    bun test
-  if: github.event_name == 'schedule'
 ```
 
+For scheduled updates use Renovate: a job that only runs `bun update` throws the
+new lockfile away when the runner stops.
+
 ### Pre-commit Hook
+`.husky/pre-commit` or similar:
 ```bash
-# .husky/pre-commit or similar
 #!/bin/sh
 bun install --frozen-lockfile
 bun test
@@ -327,13 +315,14 @@ bun test
 
 ## Related Skills
 
-- **Node.js Development** - Modern JavaScript/TypeScript patterns with Bun
-- **Git Branch PR Workflow** - Managing dependency update PRs
-- **GitHub Actions Inspection** - Debugging CI/CD lockfile issues
+- `nodejs-development`: Vite, Vue and Node.js patterns
+- `bun-package-manager`: adding, removing and inspecting packages
+- `git-plugin:git-branch-pr-workflow`: managing dependency update PRs
+- `github-actions-plugin:github-actions-inspection`: failed lockfile checks in CI
 
 ## References
 
-- [Bun CLI Documentation](https://bun.sh/docs/cli/install)
-- [Bun Package Manager](https://bun.sh/docs/cli/pm)
-- [Bun Workspaces](https://bun.sh/docs/install/workspaces)
+- [Bun CLI Documentation](https://bun.com/docs/pm/cli/install)
+- [Bun Package Manager](https://bun.com/docs/pm/cli/pm)
+- [Bun Workspaces](https://bun.com/docs/pm/workspaces)
 - [Semantic Versioning](https://semver.org/)

@@ -57,7 +57,7 @@ reviewed: YYYY-MM-DD
 ```yaml
 ---
 # ... required fields above ...
-color: "#E53E3E"       # Hex color for UI display
+color: red             # One of eight names, for UI display
 isolation: worktree    # Filesystem isolation: give agent its own git worktree
 permissionMode: default  # Permission mode: default, acceptEdits, dontAsk, bypassPermissions, plan
 maxTurns: 20           # Maximum agentic turns before agent stops
@@ -93,7 +93,7 @@ hooks:                 # Agent-scoped hooks (active only when agent is running)
 | `effort` | string | No | `low`, `medium`, `high`, `xhigh`, or `max` (2.1.251+) — overrides the session effort while this agent runs; default inherits. This is the per-agent cost lever the Model Selection section refers to |
 | `tools` | comma-list | Yes | Tools the agent can use; use `Agent(name)` to restrict spawnable subagents |
 | `isolation` | string | No | `worktree` to run agent in an isolated git worktree |
-| `color` | string | No | Hex color for UI display |
+| `color` | string | No | Display color: `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`; a hex value is not accepted |
 | `permissionMode` | string | No | `default`, `acceptEdits`, `dontAsk`, `bypassPermissions`, or `plan`. Before 2.1.292, `auto` entered auto mode even where auto mode was unavailable (disabled by settings, circuit breaker, or an unsupported model) |
 | `maxTurns` | number | No | Maximum agentic turns before agent stops. The cap ends the run with no report, so an agent that sets it needs a `## Turn Budget` section (stop at about 80%, deliver the report, mark unfinished work Not verified); `scripts/check-agent-turn-budget.sh` enforces it (#3152) |
 | `background` | bool | No | Set `true` to always run as a background task |
@@ -115,7 +115,7 @@ Claude Code ignores an agent frontmatter key it does not recognize, without an e
 
 | Field | Used In | Supports |
 |-------|---------|----------|
-| `tools` | Agent `.md` files in `agents/` | Tool names, `Bash(command *)` patterns, `Agent(name)` to restrict subagent spawning |
+| `tools` | Agent `.md` files in `agents/` | Tool names, `Bash(command *)` patterns, `Agent(name)` to restrict spawning when the agent runs as the main thread |
 | `allowed-tools` | Skill `SKILL.md` files | Tool names, `Bash(command *)` patterns |
 
 Both support granular Bash permission patterns like `Bash(git status *)`.
@@ -126,13 +126,13 @@ To restrict which subagents an agent can spawn (when running as main thread with
 tools: Agent(worker, researcher), Read, Bash
 ```
 
-This is an allowlist — only `worker` and `researcher` can be spawned. To allow any subagent without restriction, use `Agent` without parentheses. If `Agent` is omitted, the agent cannot spawn any subagents. Every entry of a multi-entry `Agent(a, b)` list is honored as of 2.1.147; earlier releases kept only the last.
+This is an allowlist — only `worker` and `researcher` can be spawned. It applies only under `claude --agent`: when the same definition runs as a **subagent**, the names in the parentheses are ignored and `Agent` lets it spawn any type ([sub-agents.md](https://code.claude.com/docs/en/sub-agents)). To allow any subagent without restriction, use `Agent` without parentheses. If `Agent` is omitted, the agent cannot spawn any subagents. Every entry of a multi-entry `Agent(a, b)` list is honored as of 2.1.147; earlier releases kept only the last.
 
 Since 2.1.299 a `tools:` entry for an MCP server covers only the server it names, as MCP allow rules do (`agentic-permissions.md`). A server whose normalized name contains `__` must be listed as `mcp__<whole name>__*`; the shorter prefix `mcp__a` no longer matches a server named `a__b` or `a_`.
 
 #### Pin a deliberate roster with the allowlist, not prose
 
-When you have designed a fixed set of domain agents (frontend, database, security, …) and want the orchestrator to delegate **only** to them, encode that intent as the `Agent(name1, name2, …)` allowlist above — not as a prose instruction like "please only use my agents." The allowlist is harness-enforced and non-negotiable; a prose preference is a wish the model can override the moment it decides an ad-hoc agent fits the task better. This is the difference between an **invariant** (a boundary stated as a rule) and a **heuristic** (a suggestion the model weighs): models adhere to the former far more reliably, so the roster you actually depend on belongs in frontmatter.
+When you have designed a fixed set of domain agents (frontend, database, security, …) and want the orchestrator to delegate **only** to them, encode that intent as the `Agent(name1, name2, …)` allowlist above — not as a prose instruction like "please only use my agents." Under `claude --agent` the allowlist is harness-enforced and non-negotiable; a prose preference is a wish the model can override the moment it decides an ad-hoc agent fits the task better. This is the difference between an **invariant** (a boundary stated as a rule) and a **heuristic** (a suggestion the model weighs): models adhere to the former far more reliably, so the roster you actually depend on belongs in frontmatter.
 
 | You want… | Express it as | Why |
 |-----------|---------------|-----|

@@ -43,10 +43,6 @@ plugins/terraform-plugin/hooks/test-validate-terraform-apply.sh
 # open without it, so a parser-less run would pass every allow row over a hook
 # that no-ops; the suite pins both halves the same way.
 plugins/terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
-# permission-auto-approve never approves without ast-grep (#2733), so a run
-# lacking the parser would only prove the no-decision half; the approve, probe
-# and subset-differential sections need it.
-plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
 # The kubectl dry-run injector rewrites only on a clean ast-grep parse and is
 # silent without one, so a parser-less run would pass every "no output" row
 # over a hook that no-ops (#2734).
@@ -140,10 +136,12 @@ scripts/tests/test-fetch-arxiv-window.sh
 # names, so a skip would hide a guard that had started flagging documentation.
 scripts/tests/test-check-dead-tool-grants.sh
 
-# Its only skip is a missing jq, which ubuntu-latest ships, so a skip here means
-# the suite stopped running. It executes the pi-adapter-check recipe body lifted
-# from the justfile; without it nothing notices the package probe breaking.
-scripts/tests/test-pi-adapter-check.sh
+# Its only skip is a missing PyYAML, which the workflow provides for the export
+# suites too, so a skip here means the suite stopped running. These two are the only
+# tests that run `harness.py sync`, which writes to the user's pi, agy and
+# OpenCode config.
+scripts/tests/test-harness.sh
+scripts/tests/test-harness-ownership.sh
 
 # Pure filesystem fixtures -- no network, and nothing beyond POSIX grep/find/awk
 # -- so a skip is never legitimate. Its CASE H reads this repo's own

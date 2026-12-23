@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-run
 description: Run Python scripts with uv (PEP 723 inline deps, --with for one-off deps). Use when running scripts without venv activation or needing one-off dependencies.
 user-invocable: false
@@ -188,17 +188,18 @@ uv run --with httpx api_test.py
 # CPU profiling
 uv run python -m cProfile -s cumtime script.py | head -20
 
-# Line-by-line profiling (temporary dependency)
+# Line-by-line profiling of functions decorated with @profile
 uv run --with line-profiler kernprof -l -v script.py
 
 # Memory profiling
 uv run --with memory-profiler python -m memory_profiler script.py
 
-# Real-time profiling (ephemeral tool)
-uvx py-spy top -- python script.py
+# Sampling profiler, flame graph output (ephemeral tool)
+uvx py-spy record -o profile.svg -- python script.py
 
-# Quick profiling
-uv run --with scalene python -m scalene script.py
+# CPU and memory profile, printed in the terminal
+uv run --with scalene scalene run script.py
+uv run --with scalene scalene view --cli
 ```
 
 ## See Also

@@ -1,7 +1,7 @@
 ---
 created: 2026-04-14
-modified: 2026-12-03
-reviewed: 2026-07-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-shell.sh *), Bash(ast-grep *), Bash(sg *), Bash(grep *), Read, Grep, Glob, Edit, Write, TodoWrite
 args: "[PATH] [--track <errors|degradation|both>] [--lang <shell|js|py|go|rust|auto>] [--severity <low|med|high>] [--emit-patch] [--fix]"
 argument-hint: "[PATH] [--track both] [--lang LANG] [--severity LEVEL] [--emit-patch|--fix]"
@@ -85,7 +85,7 @@ ast-grep scan -c ${CLAUDE_SKILL_DIR}/rules/sgconfig.yml --json=compact <path>
 Each finding carries `ruleId`, `file`, `range` (line/column), `message`, and the
 matched `text` — the raw finding set for Steps A3–A6.
 
-The **shell / bash** track stays grep-based — `|| true`, `2>/dev/null` in context,
+The **shell / bash** track is line-based — `|| true`, `2>/dev/null` in context,
 and xtrace suppression are line-shaped, not AST-shaped:
 
 ```bash
@@ -95,9 +95,14 @@ bash ${CLAUDE_SKILL_DIR}/scripts/scan-shell.sh <path>
 | Track | Tool | Reference (linked from rule files) |
 |-------|------|------------------------------------|
 | JS / TS, Python, Go, Rust | `ast-grep scan -c rules/sgconfig.yml` (one pass) | [REFERENCE-js.md](REFERENCE-js.md), [REFERENCE-python.md](REFERENCE-python.md), [REFERENCE-go.md](REFERENCE-go.md), [REFERENCE-rust.md](REFERENCE-rust.md) |
-| Shell / bash | `scripts/scan-shell.sh` (grep-based) | [REFERENCE-shell.md](REFERENCE-shell.md) |
+| Shell / bash | `scripts/scan-shell.sh` (line-based) | [REFERENCE-shell.md](REFERENCE-shell.md) |
 
-If `ast-grep`/`sg` is not installed, follow the per-pattern fallback in
+`scan-shell.sh` reads `*.sh` and `*.bash` files. Check extensionless scripts,
+`Makefile` recipes and workflow `run:` blocks with `grep` against the patterns in
+[REFERENCE-shell.md](REFERENCE-shell.md). It exits 1 on Medium and 2 on High
+findings, so a non-zero exit is a result, not a crash.
+
+If `ast-grep` is not installed, follow
 [references/no-ast-grep-fallback.md](references/no-ast-grep-fallback.md).
 
 For every finding, capture: `file:line`, matched snippet, surrounding function
@@ -109,7 +114,7 @@ For every raw finding, assign **Low / Medium / High**:
 
 | Severity | Criteria | Examples |
 |----------|----------|----------|
-| **Low** | Matches a documented allowlist entry *or* the catch block has a log call + rethrow. | Frontmatter extraction `\|\| true` (see `.claude/rules/shell-scripting.md` lines 135–162); `except FileNotFoundError: pass` around an optional cache. |
+| **Low** | Matches a documented allowlist entry *or* the catch block has a log call + rethrow. | `grep -m1 '^field:' … \|\| true` where a missing field is expected; `except FileNotFoundError: pass` around an optional cache. |
 | **Medium** | Error suppressed with no log, no fallback value, no surfacing, on a recoverable operation. | `catch (e) {}` around a UI-layer fetch; `\|\| true` after `make lint`. |
 | **High** | Suppression around a required operation: data writes, auth, secret handling, config loading, release builds, push/deploy. | `npm publish 2>/dev/null \|\| true`; `except: pass` around a DB commit; `_ = os.Remove(tmpPath)` on a path the caller assumed was cleaned. |
 

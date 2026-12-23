@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-11-04
-reviewed: 2026-09-02
-allowed-tools: Read, Bash(git *), mcp__github__get_pull_request, mcp__github__list_issues, TodoWrite
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Read, Bash(git *), Bash(gh pr view *), mcp__github__pull_request_read, mcp__github__list_issues, TodoWrite
 args: "[resource-name] [deployment-type]"
 argument-hint: "[resource-name] [deployment-type]"
 disable-model-invocation: true
@@ -29,14 +29,14 @@ Generate professional handoff messages for deployed resources and services with 
 - Branch: !`git branch --show-current`
 - Last commit: !`git log --oneline --max-count=1`
 - README: !`find . -maxdepth 1 -name 'README.md'`
-- Docker: !`find . -maxdepth 1 \( -name "Dockerfile" -o -name "docker-compose*.yml" \)`
-- CI/CD: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml'`
+- Docker: !`find . -maxdepth 1 \( -name "Dockerfile" -o -name "docker-compose*.yml" -o -name "compose*.y*ml" \)`
+- CI/CD: !`find . -maxdepth 3 -path '*/.github/workflows/*.y*ml'`
 - Config files: !`find . -maxdepth 1 \( -name ".env.example" -o -name "*.config.*" \)`
 
 ## Parameters
 
-- `$1` (RESOURCE_NAME, optional): Name of the deployed resource/service
-- `$2` (DEPLOYMENT_TYPE, optional): Type of deployment (web-app, api, database, infrastructure, etc.)
+- `$0` (RESOURCE_NAME, optional): Name of the deployed resource/service
+- `$1` (DEPLOYMENT_TYPE, optional): Type of deployment (web-app, api, database, infrastructure, etc.)
 
 ## Execution
 
@@ -124,19 +124,13 @@ The command generates a structured message with:
 - **Actionable information** for immediate developer productivity
 - **Complete context** for understanding the deployment
 
-## Configuration Options
-
-```yaml
-format: markdown            # slack, email, markdown
-include_sensitive: false   # Include sensitive config info
-detail_level: standard     # minimal, standard, comprehensive
-template_style: professional # professional, technical, brief
-```
+Defaults: Markdown, standard detail, professional tone. The user can ask in words for a
+Slack or email version, or for a minimal or comprehensive one.
 
 ## Integration Points
 
 - **Repository Detection**: Automatically detects git repository information
-- **Environment Variables**: Reads from `.env` files and configuration
+- **Environment Variables**: Lists variable *names* from `.env.example` and configuration; never put values from `.env` or credentials in the message
 - **Documentation Scanning**: Searches for README, docs, and API specifications
 - **CI/CD Integration**: Extracts deployment pipeline information
 - **Monitoring Integration**: Links to observability tools and dashboards
@@ -156,8 +150,8 @@ template_style: professional # professional, technical, brief
 | Current branch | `git branch --show-current` |
 | Recent commits | `git log --oneline --max-count=5` |
 | Find config files | `find . -maxdepth 1 -name '*.config.*' -o -name '.env.example'` |
-| Find Dockerfiles | `find . -maxdepth 1 -name 'Dockerfile' -o -name 'docker-compose*.yml'` |
-| Find CI workflows | `find .github/workflows -maxdepth 1 -name '*.yml'` |
+| Find Dockerfiles | `find . -maxdepth 1 -name 'Dockerfile' -o -name 'docker-compose*.yml' -o -name 'compose*.y*ml'` |
+| Find CI workflows | `find .github/workflows -maxdepth 1 -name '*.y*ml'` |
 | PR details | `gh pr view --json title,url,state,mergedAt` |
 
 ## Example Usage

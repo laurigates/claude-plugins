@@ -4,8 +4,8 @@ description: "One-pass GitHub Actions cost report for an org or repo: billing, p
 user-invocable: false
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/github-actions-finops.sh *), Bash(gh api *), Bash(gh repo *), Bash(gh workflow *), Bash(gh run *), Read, Grep, Glob, TodoWrite
 created: 2025-01-30
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # GitHub Actions FinOps
@@ -26,7 +26,7 @@ Report GitHub Actions spend for an organization or repository in one pass: billi
 ## Context
 
 - Current repo URL: !`git remote -v`
-- Workflow files: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml' -o -name '*.yaml'`
+- Workflow files: !`find . -path '*/.github/workflows/*' -maxdepth 3 \( -name '*.yml' -o -name '*.yaml' \)`
 - Active workflows: !`gh workflow list --json id,name,state`
 
 ## Execution
@@ -41,7 +41,7 @@ If no repo context is available, ask the user for the target organization or rep
 
 ### Step 2: Gather billing, run, and waste data
 
-Run the deterministic data-gathering script. It fetches org-level Actions
+Run the deterministic data-gathering script. It fetches the owner's Actions
 billing, groups workflow runs and aggregates per-workflow durations, counts
 the waste indicators (skipped / bot-triggered / high-frequency), compares them
 against the red-flag thresholds, and emits a static fix suggestion per flagged
@@ -55,8 +55,9 @@ Pass `--repo $OWNER/$REPO` (and `--org $GITHUB_ORG`) when the script can't infer
 the target from the current checkout. Parse `STATUS=` and `ISSUES:` from the
 output — `STATUS=WARN` plus the `SEVERITY=WARN TYPE=...` rows are the flagged
 waste patterns with their suggested fixes. `BILLING_AVAILABLE=false` means the
-usage endpoint returned nothing — either the `admin:org` scope is missing or the
-org has no Actions usage in the returned window (not an error either way).
+usage endpoint returned nothing: the token lacks billing access to the owner
+(org admin or billing manager; the `user` scope for a personal account), or
+there is no Actions usage in the returned window. Neither is an error.
 
 ### Step 3: Analyze workflow files
 
@@ -81,6 +82,7 @@ findings (Step 3):
 | Endpoint | Purpose | Admin Required |
 |----------|---------|----------------|
 | `/orgs/{org}/settings/billing/usage` | Actions minutes, packages, storage — all products, as per-repo line items | Yes |
+| `/users/{user}/settings/billing/usage` | The same for a personal account | Own account only |
 | `/orgs/{org}/actions/cache/usage` | Org cache stats | No |
 | `/repos/{owner}/{repo}/actions/runs` | Workflow runs | No |
 | `/repos/{owner}/{repo}/actions/workflows` | Workflow definitions | No |
@@ -91,9 +93,9 @@ findings (Step 3):
 |---------|---------|
 | Org billing | `gh api "/orgs/$ORG/settings/billing/usage" --jq '[.usageItems[] \| select(.product == "actions")] \| {minutes: ([.[].quantity] \| add), net: ([.[].netAmount] \| add)}'` |
 | List repos | `gh repo list $ORG --json nameWithOwner --limit 100` |
-| Workflow runs | `gh api "/repos/$O/$R/actions/runs?per_page=100" --jq '.workflow_runs' --jq 'length'` |
-| Skipped count | `gh api "..." --jq '[.workflow_runs[] | select(.conclusion == "skipped")] | length'` |
-| Bot triggers | `gh api "..." --jq '[.workflow_runs[] | select(.triggering_actor.type == "Bot")] | length'` |
+| Workflow runs | `gh api "/repos/$O/$R/actions/runs?per_page=100" --jq '.workflow_runs \| length'` |
+| Skipped count | `gh api "..." --jq '[.workflow_runs[] \| select(.conclusion == "skipped")] \| length'` |
+| Bot triggers | `gh api "..." --jq '[.workflow_runs[] \| select(.triggering_actor.type == "Bot")] \| length'` |
 
 ## See Also
 

@@ -130,10 +130,12 @@ Two lessons:
 
 ## Parallel tool calls
 
-### Do not parallel-batch a tool whose siblings can exit non-zero
+### Before 2.1.161, a failing sibling cancelled the parallel batch
 
-When one call in a parallel batch exits non-zero, **every sibling is
-marked cancelled** and wasted. Specific offenders to avoid in a batch:
+Since Claude Code 2.1.161 a failed Bash command no longer cancels the other
+calls in its batch; each returns its own result. On an older client one
+non-zero exit marked **every sibling cancelled**. An exit 1 that means "empty"
+still reads as a failure on any version, so prefer the forms that exit 0:
 
 - `task <filter> list` — exits 1 on empty result; use
   `task <filter> export | jq '.[]'` (always exit-0) instead.
@@ -142,7 +144,7 @@ marked cancelled** and wasted. Specific offenders to avoid in a batch:
 - `jq` on possibly-empty pipelines.
 - `Read` on a possibly-missing path (see [harness-tool-errors § Verify the path before calling Read](../harness-tool-errors/SKILL.md#verify-the-path-before-calling-read)).
 
-Pattern: when a batch's siblings depend on existence, do a single
+Pattern: when a batch's calls depend on existence, do a single
 existence-check call first (`Glob`, `ls -1`), then issue the parallel
 batch over confirmed-present paths.
 
