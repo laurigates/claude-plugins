@@ -624,6 +624,59 @@ check "Q: pi parity" "$sm" "HAND_ROLLED_COUNT=3"
 } | oc_session ses_handrolled "" > "$OC_FIX/ses_handrolled.json"
 check "Q: OpenCode parity" "$(OC_SID=ses_handrolled run_oc --summary)" "HAND_ROLLED_COUNT=3"
 
+# --- TEST R: heredoc bodies, line length and worktree name (#4160) -----------
+Q_PROJ="$SANDBOX/heredoc"
+mkdir -p "$Q_PROJ/-slug"
+long_flags=$(printf -- '--flag%d ' {1..80})
+{
+  bash_line $'cat > notes.md <<\'EOF\' && make notes\nbody_one words\nEOF\necho after_one'
+  bash_line $'python3 - <<PY\nbody_two()\nPY'
+  bash_line $'sh <<-"END"\n\tbody_three\n\tEND\necho after_three'
+  bash_line $'paste <<A <<B\nbody_four\nA\nbody_five\nB\necho after_five'
+  bash_line $'grep x <<<word\necho after_herestring'
+  bash_line $'echo $((1 <<shift))\necho after_shift'
+  bash_line "tool $long_flags"
+  bash_line "other $long_flags"
+  bash_line "third $long_flags"
+  bash_line "fourth $long_flags"
+  bash_line "fifth $long_flags"
+  bash_line "sixth $long_flags"
+  bash_line $'git commit -F - <<\'EOF\'\nfix: body_six\nEOF'
+} > "$Q_PROJ/-slug/$SID.jsonl"
+main="$SANDBOX/main-checkout"
+git_q() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+git_q init -q "$main"
+git_q -C "$main" commit -q --allow-empty -m init
+git_q -C "$main" worktree add -q "$main/.claude/worktrees/side-task" -b side-task 2>/dev/null
+out=$(env -u GIT_DIR -u GIT_WORK_TREE DISTILL_SURVEY_PROJECTS_DIR="$Q_PROJ" DISTILL_SURVEY_JUST_BIN="$STUB/just" \
+  bash "$COLLECTOR" --session-id "$SID" --project-dir "$main/.claude/worktrees/side-task")
+check_absent "R1: no heredoc body reaches the digest" "$out" "body_"
+for kept in "make notes" after_one after_three after_five after_herestring after_shift; do
+  check "R2: the commands around a heredoc stay ($kept)" "$out" "$kept"
+done
+check "R3: a heredoc commit still ends its interval" "$out" "INTERVAL_1_ENDED_BY=commit"
+check "R4: a worktree is named after its main checkout" "$out" "PROJECT=main-checkout"
+longest=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' <<<"$out")
+if [ "$longest" -le 1300 ]; then pass=$((pass + 1)); else
+  fail=$((fail + 1)); echo "FAIL: R5: longest line is $longest characters"; fi
+check "R6: a cut command says how long it was" "$out" "chars)"
+check "R7: a cut interval says so" "$out" "(+more)"
+# Two sessions repeat a heredoc opener and a command with one long argument.
+R_PROJ="$SANDBOX/openers"
+mkdir -p "$R_PROJ/-slug"
+long_path="/srv/$(printf 'dir%d/' {1..150})x"
+for n in 1 2; do
+  {
+    bash_line $'python3 - <<PY\nwork()\nPY'
+    bash_line "publish --to $long_path"
+  } > "$R_PROJ/-slug/$n-$SID.jsonl"
+done
+cand=$(env -u GIT_DIR -u GIT_WORK_TREE DISTILL_SURVEY_PROJECTS_DIR="$R_PROJ" DISTILL_SURVEY_JUST_BIN="$STUB/just" \
+  bash "$COLLECTOR" --session-id "1-$SID" --project-dir "$main" | sed -n '/=== RECIPE_CANDIDATES/,/=== END RECIPE/p')
+check "R8: a command with a repeated argument is a candidate" "$cand" "publish --to"
+check_absent "R8: a heredoc opener is not" "$cand" "<<PY"
+check "R9: a long repeated argument is cut" "$(grep _STABLE_ARGS <<<"$cand")" "chars)"
+
 echo "---"
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" -eq 0 ]
