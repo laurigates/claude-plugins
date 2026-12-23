@@ -1,0 +1,1 @@
+| Documents written from the PRP and derived-document templates failed the plugin's own validators | Templates and validators changed separately and nothing ran one on the other | `plugins/blueprint-plugin/scripts/tests/test-doc-templates.sh` (runs the validators on every template) | PR #TBD |

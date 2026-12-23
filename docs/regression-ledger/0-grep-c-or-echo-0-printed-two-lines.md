@@ -1,0 +1,1 @@
+| `n=$(grep -c … \|\| echo 0)` in plugin scripts gave `0` twice on no match, so a numeric test on it failed. | `grep -c` prints `0` and exits 1 on no match, and the fallback prints a second `0`. | `scripts/lint-shell-scripts.sh` rejects the form, with cases in `scripts/tests/test-lint-shell-scripts.sh`; the fix is `\|\| true`. | git-plugin review (no issue) |

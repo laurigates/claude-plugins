@@ -1,0 +1,1 @@
+| `blueprint-derive-tests.sh` took `latest.js` and `inspector.ts` for tests, and ignored `--since` and `--scope` | Test files were matched by the substrings "test" and "spec"; the two flags were documented but not parsed | `plugins/blueprint-plugin/skills/blueprint-derive-tests/scripts/tests/test-blueprint-derive-tests.sh` | PR #TBD |

@@ -1,0 +1,1 @@
+| `preflight.sh` echoed `--branch` without looking it up, and matched issue 42 to the branch `fix/421` | The branch glob `*fix/42*` did not end the number | `plugins/workflow-orchestration-plugin/skills/workflow-preflight/scripts/tests/test-preflight.sh` | PR #TBD |

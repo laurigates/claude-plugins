@@ -10,8 +10,9 @@ Unscoped on purpose: the hazard fires on a `task` **command**, which no `paths:`
 glob can see (`.claude/rules/context-engineering.md`).
 
 Taskwarrior numeric task IDs are a **display index over pending tasks**, not a
-stable identifier. The moment any task completes or is deleted, every higher
-numeric ID shifts down by one — a loop iteration, a later turn, another agent's
+stable identifier. After any task completes or is deleted, the next report
+(`task list`, `task next`) or `export` renumbers the rest, so every higher ID shifts down by
+one — a loop iteration, a later turn, another agent's
 concurrent `task done`. Resolve the immutable **UUID** at the moment you decide
 to act, and mutate exclusively by UUID from then on, including *within* a single
 skill's own multi-step execution. A wrong-ID mutation raises no error ("closed

@@ -215,6 +215,124 @@ run_case "oha JSON .latencyDistribution / successRate > 99" flag "$n" $'oha\njq 
 run_case "corrected oha invocations are clean" clean "$n" $'oha\n```bash\noha --no-tui --output-format json -t 10s -q 100 -z 30s --latency-correction https://x.example\noha -m POST -D request.json --connect-timeout 5s https://x.example\noha --no-tui --output-format json https://x.example | jq -e \'.summary.successRate > 0.99\'\njq \'.latencyPercentiles.p99\'\n```\n| `-n` | Total requests to send | 200 |'
 run_case "corrected trippy invocations are clean" clean "$n" $'trippy\n```bash\ntrip -u --tcp -P 443 -m pretty -C 3 example.com\ntrip -I en0 -p udp example.com\ntrip -m json -C 10 --packet-size 64 -U 16 example.com\ngping -i en0 example.com\n```\n| `-m` | `--mode` | Output mode |\n| `-P` | `--target-port` | Target port |'
 
+# --- git-plugin facts (2026-12-23) ------------------------------------------
+gp='plugins/demo-plugin/skills/git/SKILL.md'
+run_case "sub_issue_id sent as a string" flag "$gp" $'gh api repos/o/r/issues/1/sub_issues -f sub_issue_id=5' gh-subissue-string-id
+run_case "blocked_by issue_id sent as a string" flag "$gp" $'gh api repos/o/r/issues/1/dependencies/blocked_by \\\n  -f issue_id=$ID' gh-subissue-string-id
+run_case "sub-issue deleted through the plural path" flag "$gp" $'gh api repos/o/r/issues/1/sub_issues/5 -X DELETE' gh-subissue-delete-path
+run_case "gh issue create --json" flag "$gp" $'N=$(gh issue create --title "x" --body "y" --json number --jq .number)' gh-issue-create-json
+run_case "gh pr merge --update-branch" flag "$gp" $'| rebase | `gh pr merge --update-branch` |' gh-pr-merge-update-branch
+run_case "gh repo view parent.nameWithOwner" flag "$gp" $'gh repo view --json parent -q \'.parent.nameWithOwner\'' gh-repo-parent-namewithowner
+run_case "hyphenated lock reason" flag "$gp" $'gh issue lock 5 --reason off-topic' gh-lock-reason-spelling
+run_case "owner/repo sed that needs .git" flag "$gp" $'git remote get-url origin | sed \'s/.*\\/\\(.*\\)\\.git/\\1/\'' git-repo-sed-requires-dot-git
+run_case "dotted release-please config name" flag "$gp" $'release-please\ncat .release-please-config.json' release-please-config-dotfile
+run_case "retired card validator" flag "$gp" $'social preview\nhttps://cards-dev.twitter.com/validator' twitter-card-validator
+run_case "corrected gh, git and release-please forms are clean" clean "$gp" $'social preview, twitter, release-please\ngh api repos/o/r/issues/1/sub_issues -F sub_issue_id=5\ngh api repos/o/r/issues/1/dependencies/blocked_by -F issue_id=5\ngh api -X DELETE repos/o/r/issues/1/sub_issue -F sub_issue_id=5\nURL=$(gh issue create --title "x" --body "y")\ngh issue list --json number\ngh pr update-branch 5\ngh repo view --json nameWithOwner\ngh api repos/o/r --jq .parent.full_name\ngh issue lock 5 --reason off_topic\ngit remote get-url origin | sed -E \'s,(\\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\\1,\'\ncat release-please-config.json .release-please-manifest.json'
+
+# --- one wrong form per row, checked in a single run -------------------------
+# <row id><TAB><wrong form>, `\n` for a line break. Each goes in its own file, so
+# a row that stops matching its own example is named.
+table="$fixture/plugins/demo-plugin/skills/table"
+mkdir -p "$table"
+table_ids=()
+while IFS=$'\t' read -r row_id wrong; do
+  table_ids+=("$row_id")
+  printf '%s\n' "${wrong//\\n/$'\n'}" > "$table/$row_id.md"
+done <<'ROWS'
+claude-code-bedrock-region-flag	claude_args for bedrock: --bedrock-region us-east-1
+gh-run-list-conclusion	gh run list --branch main --conclusion failure
+gh-api-colon-placeholders	gh api repos/:owner/:repo/pulls
+mcp-github-old-names	allowed: mcp__github__get_issue
+kubectl-state	kubectl state pods
+eso-v1beta1	apiVersion: external-secrets.io/v1beta1
+tfsec	tfsec .
+gh-review-reviewer	gh pr review 5 --reviewer octocat
+sendmessage-recipient	SendMessage(recipient: "a", content: "b")
+taskcreate-title	TaskCreate(title: "a")
+agent-hex-color	color: "#E53E3E"
+rebase-droponupstream	git config rebase.dropOnUpstream true
+gh-issue-create-hash-number	gh issue create --title x | grep -o '#[0-9]*'
+ask-user-allow-multi-select	allowMultiSelect: true
+comfy-pending-older	comfy: Pending, installs still serve an older version
+comfy-kjnodes-concat	KJNodes ImageConcatenate
+comfy-userdata-publish	POST /userdata/x.json/publish
+otel-node-metric-reader	@opentelemetry/sdk-node\n  metricReader: reader,
+npm-ci-only-production	RUN npm ci --only=production
+permission-scripts-space	permissions: "Bash(./scripts/ *)"
+pages-cname-file	deploy-pages: create a CNAME file
+healthcheck-k8s	HEALTHCHECK is required for Kubernetes
+axe-single-tag	.withTags([level])
+goff-jsonlogic-endswith	jsonlogic: {"endsWith": [{"var": "email"}, "@x.y"]}
+gitleaks-go-path	go install github.com/gitleaks/gitleaks/v8@latest
+k6-npm	npm install -D @grafana/k6
+setup-uv-major	- uses: astral-sh/setup-uv@v8
+mise-legacy-version-file	mise: legacy_version_file = true
+argocd-mcp-env	argocd-mcp ARGOCD_AUTH_TOKEN
+bun-pm-ls-json	bun pm ls --json
+file-patterns-brace	file-patterns: "**/*.{ts,tsx}"
+uefi-parser-O	uefi-firmware-parser -O out fw.bin
+air-moved	go install github.com/cosmtrek/air@latest
+trivy-master	- uses: aquasecurity/trivy-action@master
+claude-chat-file	claude chat --file a.md
+ingress-nginx-manifest	kubectl apply -f https://x/ingress-nginx/controller-v1.9.0/deploy/static/provider/cloud/deploy.yaml
+turbo-scope	turbo prune --scope=web
+langchain-classic	import { X } from "langchain/vectorstores/memory"
+ha-color-temp	service: light.turn_on\n  color_temp: 300
+md5-macos	cat f | md5
+play-action-path	uses: laurigates/claude-plugins/android-play-plugin@abc
+ty-pre-commit-exists	ty-pre-commit does not yet exist
+uv-remove-or-true	uv remove mypy || true
+gchat-4096	Google Chat has a 4096-character limit
+linkerd-mirroring	A mesh (Linkerd) mirrors traffic
+claude-plugins-add	claude plugins add x
+pydantic-v1-validator	from pydantic import BaseModel, validator
+plugin-cache-owner-repo	~/.claude/plugins/cache/<owner>/<repo>
+obsidian-rg-L	rg -L tag
+zsh-read-path	while read -r path; do
+vitest-basic-reporter	vitest run --reporter=basic
+pip-audit-space	pip audit
+claude-docs-configuration	https://code.claude.com/docs/en/configuration
+session-id-slice	--agent claude-${CLAUDE_SESSION_ID:0:8}
+task-import-hooks	task import does not fire native hooks
+kubectl-describe-o	kubectl describe pod x -o yaml
+hook-updated-prompt	{"updatedPrompt": "x"}
+skip-perms-camel	claude --dangerouslySkipPermissions
+stash-create-untracked	git stash create --include-untracked
+project-distill	/project-distill
+ty-hook-repo	astral-sh/ty\n  - repo: https://github.com/astral-sh/ty
+uv-version-provider	[tool.uv]\nversion-provider = "git"
+uv-publish-package	uv publish --package x
+uv-lock-no-install	uv lock --no-install
+uv-unknown-keys	[tool.uv]\nrequire-hashes = true
+uv-index-env-expansion	[[tool.uv.index]]\nurl = "https://${TOKEN}@x.y"
+pytest-bail-dots	pytest --bail
+msw-unhandled-request	msw: server.listen({ onUnhandledRequest: "error" })
+playwright-cli-npx	npx playwright-cli open
+odiff-threshold	odiff: Raise from default (0.1) to be stricter
+mmdc-removed-flags	mmdc -i a.mmd -w 800 -o a.png
+binwalk-v2-flags	binwalk --dd='.*' fw.bin
+jq-old-site	https://stedolan.github.io/jq/
+kitty-at-clipboard	kitty @ get-clipboard
+macos-log-event-key	log show --predicate 'event == "boot"'
+gnome-lid-close-key	gsettings get org.gnome.settings-daemon.plugins.power lid-close-battery-action
+diskonaut-aqua	mise use aqua:imsnif/diskonaut
+bun-remove-dev	bun remove --dev vitest
+bun-backend-npm	bun install --backend=npm
+web-vitals-getfid	import { getFID } from "web-vitals"
+sentry-browsertracing	Sentry: new Sentry.BrowserTracing()
+llvm-cov-fail-under-branches	cargo llvm-cov --fail-under-branches 80
+wasm32-wasi	rustup target add wasm32-wasi
+embedded-hal-v2	use embedded_hal::digital::v2::OutputPin;
+license-checker	npx license-checker --summary
+git-grep-n-sort-u	git grep -n foo | sort -u
+ROWS
+out="$(run_guard)"
+for row_id in "${table_ids[@]}"; do
+  if grep -qF "TYPE=$row_id FILE=plugins/demo-plugin/skills/table/$row_id.md " <<<"$out"; then ok "$row_id"; else bad "$row_id is not flagged"; fi
+done
+rm -rf "$table"
+run_case "corrected forms of the table rows are clean" clean "$gp" $'gh run list --status failure\nmcp__github__issue_read\nSendMessage(to: "a", message: "b")\nrecipients: x\nTaskCreate(subject: "a")\ncolor: red\nsdk-node metricReaders: [r]\nnpm ci --omit=dev\npermissions Bash(./scripts/*)\ngo install github.com/zricethezav/gitleaks/v8@latest\nuses: astral-sh/setup-uv@v8.0.1\nuses: aquasecurity/trivy-action@v0.33.1\nlight.turn_on\n  color_temp_kelvin: 3000\nuv run pip-audit\nrepo: https://github.com/astral-sh/ty-pre-commit\n[tool.uv]\nurl = "https://x.y"\npytest -x -q\nnpx --no-install playwright-cli open\nkubectl get pod x -o yaml\nkubectl describe pod x\nwhile read -r file_path; do\nrustup target add wasm32-wasip1\nnpx license-checker-rseidelsohn --summary\nfrom pydantic import field_validator\nfile-patterns: "**/*.ts"\nHEALTHCHECK is ignored by Kubernetes'
+
 # --- empty scope ------------------------------------------------------------
 empty="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
 if [ -z "$empty" ] || [ ! -d "$empty" ]; then echo "mktemp returned no dir" >&2; exit 1; fi

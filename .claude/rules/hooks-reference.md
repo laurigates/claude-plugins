@@ -1,6 +1,6 @@
 ---
 created: 2026-02-26
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -234,7 +234,7 @@ When another enabled plugin has the same name, a plugin's hooks are left out; `/
 
 ### SessionStart (resume) — Input (2.1.251+)
 
-As of 2.1.251, a `SessionStart` hook firing with matcher `"resume"` receives additional input describing the session's staleness and the estimated cost of re-warming the prompt cache. The changelog names these two signals but not their exact field names or shape — confirm against code.claude.com/docs before parsing them in a script.
+As of 2.1.251, a `SessionStart` hook firing with matcher `"resume"` receives additional input describing the session's staleness and the estimated cost of re-warming the prompt cache. The staleness field is `seconds_since_last_response`; the others are listed under [SessionStart input](https://code.claude.com/docs/en/hooks#sessionstart-input).
 
 ### Setup
 
@@ -266,10 +266,14 @@ Event fields: `expansion_type` (`"slash_command"` for skills and custom commands
   "tool_input": {
     "command": "rm -rf build/"
   },
-  "permission_type": "tool_use",
-  "description": "Run shell command: rm -rf build/"
+  "permission_suggestions": [
+    {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "rm -rf build/"}],
+     "behavior": "allow", "destination": "localSettings"}
+  ]
 }
 ```
+
+There is no `tool_use_id`. `permission_suggestions` is optional.
 
 ### PermissionDenied
 
@@ -283,9 +287,8 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 
 ```json
 {
-  "subagent_type": "Explore",
-  "subagent_prompt": "original prompt text",
-  "subagent_model": "claude-sonnet-4-6"
+  "agent_id": "agent-abc123",
+  "agent_type": "Explore"
 }
 ```
 
@@ -305,20 +308,17 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 
 ```json
 {
-  "worktree_path": "/path/to/worktrees/feature-branch",
-  "worktree_branch": "feature-branch",
-  "worktree_name": "feature-branch"
+  "name": "feature-branch"
 }
 ```
+
+The hook **replaces** Claude Code's own `git worktree add`: it must create the worktree and print its path as the last non-empty stdout line. If it fails or prints no path, worktree creation fails. `.worktreeinclude` is not processed.
 
 ### WorktreeRemove (2.1.50+)
 
 ```json
 {
-  "worktree_path": "/path/to/worktrees/feature-branch",
-  "worktree_branch": "feature-branch",
-  "worktree_name": "feature-branch",
-  "had_changes": false
+  "worktree_path": "/path/to/worktrees/feature-branch"
 }
 ```
 
@@ -326,50 +326,52 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 
 ```json
 {
-  "directory": "/path/to/newly-added/dir"
+  "directory": "/path/to/newly-added/dir",
+  "source": "slash_command"
 }
 ```
 
-Fires after `/add-dir` or the SDK `register_repo_root` control request registers a new working directory mid-session. The field name shown is a best-effort reading of the changelog entry, not a confirmed schema — verify against code.claude.com/docs before relying on it.
+Fires after `/add-dir` or the SDK `register_repo_root` control request registers a new working directory mid-session. `source` is `"slash_command"` or `"register_repo_root"`. No decision control.
 
 ### TeammateIdle (2.1.50+)
 
 ```json
 {
   "teammate_name": "researcher",
-  "teammate_id": "agent-uuid",
-  "team_name": "my-team",
-  "last_task_id": "task-123",
-  "last_task_status": "completed"
+  "team_name": "session-a1b2c3d4"
 }
 ```
+
+`team_name` is deprecated here and on `TaskCompleted`.
 
 ### TaskCompleted (2.1.50+)
 
 ```json
 {
-  "task_id": "task-123",
-  "task_title": "Implement authentication",
-  "task_owner": "researcher",
-  "team_name": "my-team",
-  "completed_at": "2026-02-25T14:00:00Z"
+  "task_id": "1",
+  "task_subject": "Implement authentication",
+  "task_description": "Add login and signup endpoints",
+  "teammate_name": "researcher",
+  "team_name": "session-a1b2c3d4"
 }
 ```
+
+`task_description`, `teammate_name` and `team_name` may be absent.
 
 ### ConfigChange (2.1.50+)
 
 ```json
 {
-  "config_key": "permissions.allow",
-  "old_value": ["Bash(git *)"],
-  "new_value": ["Bash(git *)", "Bash(npm *)"],
-  "source_file": ".claude/settings.json"
+  "source": "project_settings",
+  "file_path": "/path/to/project/.claude/settings.json"
 }
 ```
 
+The input names the file that changed, not the keys or values. `file_path` may be absent.
+
 ### PreCompact (2.1.105+)
 
-`PreCompact` uses only the Common Fields — no event-specific input. Since 2.1.105 a `PreCompact` hook can **block** compaction, either by exiting with code 2 (see Exit Codes) or by returning:
+Event fields: `trigger` (`"manual"` or `"auto"`) and `custom_instructions` (the text typed after `/compact`, else `null`). The plain stdout of a hook that exits 0 becomes instructions for the compaction summary; `systemMessage` and `continue` are discarded. Since 2.1.105 a `PreCompact` hook can **block** compaction, either by exiting with code 2 (see Exit Codes) or by returning:
 
 ```json
 {"decision": "block"}
@@ -560,26 +562,16 @@ jq -n --argjson orig "$tool_response" --arg out "$augmented" \
 `{content, filePath, originalFile, structuredPatch, type, userModified}` — it has
 **no free-text field**, and `content` is the file's actual content, so a banner
 appended there makes the model believe the banner was written to disk. For a cue
-on `Write`/`Edit`, use the block-with-reason channel below with
-`continueOnBlock: true` instead.
+on `Write`/`Edit`, use the block-with-reason channel below instead.
 
 Pin the shape with an executable test, not a version comment — a version note
 cannot detect a contract change (`.claude/rules/regression-testing.md`).
 
-### PostToolUse -- Continue After Block (2.1.139+)
+### PostToolUse -- Continue After Block
 
-By default, a blocking `PostToolUse` hook (decision `"block"`) ends the turn with the reason shown to Claude. Set `continueOnBlock: true` on the hook handler to instead feed the rejection reason back to Claude and continue the turn — useful for soft validators that nudge a retry without aborting:
+From a command hook, `{"decision": "block", "reason": "…"}` adds the reason next to the tool result and the turn continues; Claude still sees the original output. The tool has already run, so nothing is undone.
 
-```json
-{
-  "type": "command",
-  "command": "bash .claude/hooks/post-validate.sh",
-  "continueOnBlock": true,
-  "timeout": 30
-}
-```
-
-This is `PostToolUse`-specific. Other events do not accept the field.
+`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). On the command hooks here that carry it, it has no documented effect.
 
 ### Hook JSON Output — `terminalSequence` (2.1.141+)
 
@@ -595,13 +587,13 @@ Useful for `Stop`, `SubagentStop`, and `TaskCompleted` hooks that want to surfac
 
 ### MessageDisplay — Transform or Hide a Message (2.1.152+)
 
-`MessageDisplay` hooks fire as an assistant message is about to be rendered, letting a hook rewrite or suppress the displayed text via `hookSpecificOutput`:
+`MessageDisplay` hooks fire for each batch of text about to be rendered (`delta`, with `index` and `final`), letting a hook replace the displayed batch via `hookSpecificOutput`:
 
 ```json
 {
   "hookSpecificOutput": {
     "hookEventName": "MessageDisplay",
-    "updatedMessage": "Redacted summary shown to the user"
+    "displayContent": "Redacted summary shown to the user"
   }
 }
 ```
@@ -612,17 +604,23 @@ Return nothing (exit 0) to display the message unchanged. This affects only what
 
 ```json
 {
-  "decision": "approve",
-  "reason": "Command matches trusted pattern"
+  "hookSpecificOutput": {
+    "hookEventName": "PermissionRequest",
+    "decision": {"behavior": "allow"}
+  }
 }
 ```
 
 ```json
 {
-  "decision": "deny",
-  "reason": "Operation not permitted in this environment"
+  "hookSpecificOutput": {
+    "hookEventName": "PermissionRequest",
+    "decision": {"behavior": "deny", "message": "Operation not permitted in this environment"}
+  }
 }
 ```
+
+A top-level `{"decision": "approve"}` is ignored, and exit code 2 is not a decision on this event.
 
 > **Note (2.1.299, 2.1.300; Cowork)**: Under Cowork auto mode a `PermissionRequest` hook can no longer approve shell commands or subagents (2.1.299), and a `setMode` update in a `PermissionRequest` allow is ignored (2.1.300).
 
@@ -652,13 +650,18 @@ As of 2.1.163, `Stop` and `SubagentStop` hooks can return `hookSpecificOutput.ad
 
 Use it for soft nudges that should steer the next turn without the friction (and the `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` accounting) of a blocking decision. Like any model-visible output it replays each turn — keep it short and self-extinguishing (see Transcript Replay Cost).
 
-### SubagentStart — Modify Prompt
+### SubagentStart — Add Context
 
 ```json
 {
-  "updatedPrompt": "Additional context injected...\n\nOriginal prompt here"
+  "hookSpecificOutput": {
+    "hookEventName": "SubagentStart",
+    "additionalContext": "Follow the security guidelines for this task"
+  }
 }
 ```
+
+The text is added before the subagent's first prompt. A hook cannot block the subagent or rewrite its prompt here.
 
 ### SessionStart — Inject Context
 
@@ -816,52 +819,7 @@ Canonical implementation with regression tests:
 
 `PermissionRequest` hooks fire when Claude requests permission for an operation (e.g., in default permission mode). They allow automated approval/denial without user interaction. Use `command` or `http` hooks here; agent-type hooks are refused on this event (2.1.280).
 
-### Auto-Approve Known Safe Patterns
-
-```bash
-#!/bin/bash
-INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name')
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
-
-# Auto-approve read-only git operations
-if [ "$TOOL" = "Bash" ] && echo "$COMMAND" | grep -Eq '^git (status|log|diff|branch|remote)'; then
-  echo '{"decision": "approve", "reason": "Read-only git operation"}'
-  exit 0
-fi
-
-# Auto-approve npm test runs
-if [ "$TOOL" = "Bash" ] && echo "$COMMAND" | grep -Eq '^npm (test|run test)'; then
-  echo '{"decision": "approve", "reason": "Test execution approved"}'
-  exit 0
-fi
-
-# All other requests: require human approval (default behavior)
-exit 0
-```
-
-### Auto-Deny Dangerous Patterns
-
-```bash
-#!/bin/bash
-INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name')
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
-
-# Block destructive filesystem operations
-if [ "$TOOL" = "Bash" ] && echo "$COMMAND" | grep -Eq 'rm\s+(-rf|-fr)\s+/'; then
-  echo '{"decision": "deny", "reason": "Destructive root filesystem operation blocked"}'
-  exit 0
-fi
-
-# Block force push to protected branches
-if [ "$TOOL" = "Bash" ] && echo "$COMMAND" | grep -Eq 'git push.*--force.*main|git push.*--force.*master'; then
-  echo '{"decision": "deny", "reason": "Force push to protected branch blocked"}'
-  exit 0
-fi
-
-exit 0
-```
+Compare the whole command, not a prefix: `^git status` also matches `git status && rm -rf build`. Approve and deny example scripts are in [`docs/hooks-event-examples.md`](../../docs/hooks-event-examples.md). This marketplace ships none: auto mode decides what may run unasked.
 
 ---
 

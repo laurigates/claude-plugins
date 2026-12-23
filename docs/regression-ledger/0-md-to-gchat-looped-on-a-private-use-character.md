@@ -1,0 +1,1 @@
+| `md_to_gchat.py` never returned for input holding U+E003, and broke bold URLs, link URLs with parentheses and backslash escapes | The stand-in characters were not removed from the input first, and the URL patterns took a closing `**` or stopped at the first `)` | `plugins/communication-plugin/skills/google-chat-formatting/scripts/tests/test-md-to-gchat.sh` | PR #TBD |

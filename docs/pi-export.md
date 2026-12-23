@@ -387,6 +387,7 @@ rename (`maxTurns` → `max_turns`) rather than a loss:
 | `Grep` | `grep` | |
 | `Bash(cmd *)` | `bash` | **scope dropped** — see below |
 | `Agent(a, b)` | `allowed_subagents: a, b` | nesting; default-off and separate from `tools:` |
+| `Agent` | `allowed_subagents: all` | a bare grant allows every agent type |
 | `skills: [a, b]` | `skills: a, b` | both preload; pi's list form also drops the inherited rest |
 | `model` | `model`, per `--model` and `--model-map` | `preserve` (default) emits the source `model: opus`; `inherit` emits no `model:` key; any other value replaces the pin on every agent; `--model-map` sends each pinned tier to its own target — see [The model pin](#the-model-pin) |
 | `color`, `thinking`, `maxTurns` | same, `max_turns` | |
@@ -394,10 +395,10 @@ rename (`maxTurns` → `max_turns`) rather than a loss:
 | `context: fork` | *dropped* | a skill field that Claude Code ignores on an agent (#2646), removed from every marketplace agent (#2722); an agent that regains it is reported under `DROPPED_KEYS=`, because `inherit_context:` would hand the pi agent the parent conversation, which the source agent never had |
 
 The exporter reports rather than silently adjusts. On the corpus today it prints
-`WIDENED_BASH=142` (every scoped `Bash(git diff *)` grant becomes an unscoped
+`WIDENED_BASH=158` (every scoped `Bash(git diff *)` grant becomes an unscoped
 `bash`, because pi's `tools:` is a name-only allowlist — that is a **privilege
 widening**, and a property of the target schema, not something this repo can
-narrow), `MODEL_MODE=preserve` with `MODEL_PINS=21` (the count of emitted
+narrow), `MODEL_MODE=preserve` with `MODEL_PINS=22` (the count of emitted
 pins), `AGENTS_WITH_NESTING=1`, and `DROPPED_TOOLS=` / `DROPPED_KEYS=` naming
 each loss per agent.
 
@@ -408,21 +409,18 @@ grant no `Write` and no `Edit`, so a scoped `Bash` is their only mutation path,
 and after projection that path is an unrestricted `bash`. The exporter names
 them in `READONLY_WIDENED=` (#2645). They are exported anyway, as an accepted
 widening: pi's `tools:` takes tool names only, so a scoped grant cannot be
-narrowed, and dropping `bash` would stop each agent doing its job. The nine
+narrowed, and dropping `bash` would stop each agent doing its job. The six
 today:
 
 <!-- readonly-widened:start -->
 | Agent | Scoped `Bash(...)` grants | What the shell is for |
 |---|---|---|
-| `plugins/testing-plugin/agents/test-runner.md` | 12 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
-| `plugins/agents-plugin/agents/dependency-audit.md` | 10 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
-| `plugins/agents-plugin/agents/performance.md` | 9 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
+| `plugins/testing-plugin/agents/test-runner.md` | 15 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
+| `plugins/agents-plugin/agents/dependency-audit.md` | 19 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
+| `plugins/agents-plugin/agents/performance.md` | 12 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
 | `plugins/agents-plugin/agents/security-audit.md` | 9 | `semgrep`, `bandit`, `trufflehog`, `gitleaks`, `git log`/`diff` |
 | `plugins/agents-plugin/agents/review.md` | 8 | `git diff`/`log`/`show`, `gh pr`, test runs |
 | `plugins/kubernetes-plugin/agents/k8s-diagnostics.md` | 5 | `kubectl`, `helm`, `kustomize`, `git diff` |
-| `plugins/evaluate-plugin/agents/eval-grader.md` | 4 | `cat`, `jq`, `wc`, `find` over eval results |
-| `plugins/evaluate-plugin/agents/eval-analyzer.md` | 3 | `cat`, `jq`, `find` over eval results |
-| `plugins/evaluate-plugin/agents/eval-comparator.md` | 2 | `cat`, `find` over eval results |
 <!-- readonly-widened:end -->
 
 `scripts/tests/test-export-pi-agents.sh` (case L) runs the exporter on the

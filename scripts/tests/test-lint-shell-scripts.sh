@@ -354,6 +354,31 @@ echo "$1" | grep -q "x" && echo hit
 EOF
 assert_lint "here-string, grep -c ... -eq, fixtures/ and non-suite scripts pass clean" "0 0 0" "$d19"
 
+# 20. grep -c with an echo fallback in $(...) yields "0\\n0" on no match.
+d20="$WORK/count-echo"
+mkdir -p "$d20/plugins/demo-plugin/scripts"
+cat > "$d20/plugins/demo-plugin/scripts/demo.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+a=$(echo "$1" | grep -c "." 2>/dev/null || echo "0")
+b="$(grep -cv '^$' "$1" || echo 0)"
+EOF
+assert_lint "grep -c || echo 0 in a substitution is an error" "2 0 1" "$d20"
+
+# 21. Negative: || true, a comment naming the shape, grep without -c, and a
+#     count compared inside [ ] all pass.
+d21="$WORK/count-true"
+mkdir -p "$d21/plugins/demo-plugin/scripts"
+cat > "$d21/plugins/demo-plugin/scripts/demo.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+# not $(grep -c x f || echo 0)
+a=$(grep -c "." "$1" || true)
+b=$(grep -oE "[0-9]+" "$1" || echo 0)
+c="$([ "$(grep -c x "$1")" = 1 ] && echo true || echo false)"
+EOF
+assert_lint "grep -c || true and unrelated fallbacks pass clean" "0 0 0" "$d21"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

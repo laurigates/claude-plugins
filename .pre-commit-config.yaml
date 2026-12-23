@@ -1399,6 +1399,18 @@ repos:
         language: system
         files: '^scripts/(check-skill-fact-denylist\.sh|skill-fact-denylist\.tsv|tests/test-check-skill-fact-denylist\.sh)$'
         pass_filenames: false
+      - id: check-gh-json-fields
+        name: gh --json examples name only fields the command accepts
+        entry: python3 ./scripts/check-gh-json-fields.py
+        language: system
+        files: '(^(plugins|\.claude|\.github)/.*\.(md|sh|py|js|ts|ya?ml)|^scripts/(check-gh-json-fields\.py|gh-json-fields\.tsv))$'
+        pass_filenames: false
+      - id: test-check-gh-json-fields
+        name: gh --json field guard regression (detection, attribution, pre-fix teeth, contract)
+        entry: bash ./scripts/tests/test-check-gh-json-fields.sh
+        language: system
+        files: '^scripts/(check-gh-json-fields\.py|gh-json-fields\.tsv|tests/test-check-gh-json-fields\.sh)$'
+        pass_filenames: false
       - id: test-feature-flag-upstream-versions
         name: feature-flag upstream version collector (offline stubs, fail-fast on non-versions)
         entry: bash ./scripts/tests/test-feature-flag-upstream-versions.sh
@@ -1456,12 +1468,6 @@ repos:
         entry: bash ./plugins/hooks-plugin/hooks/test-auto-checkpoint.sh
         language: system
         files: '^plugins/hooks-plugin/hooks/(auto-checkpoint\.sh|test-auto-checkpoint\.sh)$'
-        pass_filenames: false
-      - id: test-permission-auto-approve
-        name: permission-auto-approve hook regression (#2733)
-        entry: bash ./plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
-        language: system
-        files: '^plugins/hooks-plugin/hooks/(permission-auto-approve\.sh|test-permission-auto-approve\.sh)$'
         pass_filenames: false
       - id: test-bash-antipatterns-teach
         name: bash-antipatterns teach-nudge hook regression

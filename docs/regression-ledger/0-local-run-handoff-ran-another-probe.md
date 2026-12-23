@@ -1,0 +1,1 @@
+| `just run load` could run `<date>-plugin-load`, and a run killed before its verdict was archived as decided | The slug was matched as a suffix, and an empty status counted as a decision | `plugins/agent-patterns-plugin/skills/local-run-handoff/scripts/tests/test-new-probe.sh` | PR #TBD |

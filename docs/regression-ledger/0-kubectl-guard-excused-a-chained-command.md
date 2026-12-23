@@ -1,0 +1,1 @@
+| `validate-kubectl-context.sh` let a mutating kubectl call through when a read-only one shared the command | A safe subcommand anywhere in the command ended the check; every call in a chain is judged now | `plugins/kubernetes-plugin/hooks/test-validate-kubectl-context.sh` | PR #TBD |

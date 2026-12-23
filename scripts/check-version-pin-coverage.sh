@@ -132,6 +132,21 @@ declare -a INSTALLER_ACTIONS=(
   "Connorrmcd6/surface"
 )
 
+# From this release on, an empty `version:` installs the version bundled at the
+# action ref, so the pinned `uses:` covers the binary too and the input may be
+# absent. Read from the `# vX.Y.Z` comment; a ref without one is still flagged.
+# A floating `version:` value is an error at every release.
+ref_bundles_binary() { # <owner/repo> <uses line>
+  local min_major min_minor
+  case "$1" in
+    Connorrmcd6/surface) min_major=0; min_minor=9 ;;
+    *) return 1 ;;
+  esac
+  [[ "$2" =~ \#[[:space:]]*v([0-9]+)\.([0-9]+)\.[0-9]+[[:space:]]*$ ]] || return 1
+  [ "${BASH_REMATCH[1]}" -gt "$min_major" ] ||
+    { [ "${BASH_REMATCH[1]}" -eq "$min_major" ] && [ "${BASH_REMATCH[2]}" -ge "$min_minor" ]; }
+}
+
 is_installer_action() {
   local ref="$1" known
   for known in "${INSTALLER_ACTIONS[@]}"; do
@@ -170,11 +185,13 @@ is_floating_version_value() {
 pending_uses_ref=""
 pending_uses_rel=""
 pending_uses_installer=false
+pending_uses_bundled=false
 pending_version_seen=false
 
 flush_pending_uses() {
   if [ -n "$pending_uses_ref" ] \
      && [ "$pending_uses_installer" = true ] \
+     && [ "$pending_uses_bundled" = false ] \
      && [ "$pending_version_seen" = false ]; then
     add_issue ERROR version_input_missing \
       "$pending_uses_rel: '$pending_uses_ref' installs its own binary but the step sets no 'version:' input — the pinned uses: covers the action, not the binary (its version input defaults to a floating 'latest')"
@@ -182,6 +199,7 @@ flush_pending_uses() {
   pending_uses_ref=""
   pending_uses_rel=""
   pending_uses_installer=false
+  pending_uses_bundled=false
   pending_version_seen=false
 }
 
@@ -289,6 +307,7 @@ if [ "$files_scanned" -gt 0 ]; then
         pending_uses_rel="$rel"
         if is_installer_action "$pending_uses_ref"; then
           pending_uses_installer=true
+          if ref_bundles_binary "$pending_uses_ref" "$line"; then pending_uses_bundled=true; fi
         fi
       fi
     fi

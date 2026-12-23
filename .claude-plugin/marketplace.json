@@ -1143,7 +1143,7 @@
     {
       "name": "typescript-plugin",
       "source": "./plugins/typescript-plugin",
-      "description": "TypeScript development - strict types, ESLint, Biome",
+      "description": "TypeScript development - strict types, Biome, Bun",
       "version": "1.10.5",
       "author": {
         "name": "Lauri Gates"
@@ -1152,7 +1152,6 @@
       "repository": "https://github.com/laurigates/claude-plugins",
       "keywords": [
         "typescript",
-        "eslint",
         "biome",
         "types"
       ],

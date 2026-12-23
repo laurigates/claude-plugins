@@ -1,0 +1,1 @@
+| `check-context-engineering.py --target <plugin or skill name>` reported OK | A name was used as a path, matched no file, and an empty scan was a pass. An unmatched target now exits 2 | `plugins/evaluate-plugin/skills/evaluate-context-engineering/scripts/tests/test-check-context-engineering.sh` | PR #TBD |
