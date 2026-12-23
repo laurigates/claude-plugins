@@ -2,13 +2,13 @@
 name: evaluate-plugin-batch
 description: Batch evaluate every skill in a plugin and produce a plugin-level report. Use when auditing an entire plugin's quality or validating before a release.
 args: <plugin-name> [--create-missing-evals] [--parallel N] [--harness subagent|headless]
-allowed-tools: Task, Read, Write, Glob, Grep, SlashCommand
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/aggregate_benchmark.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/eval_report.sh *), Bash(find *), Skill(evaluate-plugin:evaluate-skill *), Task, Read, Write, Glob, Grep
 argument-hint: "git-plugin [--create-missing-evals]"
 agent: general-purpose
 created: 2026-03-04
-modified: 2026-12-03
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 # /evaluate:plugin-batch
@@ -134,16 +134,18 @@ Found N skills in <plugin-name>:
 
 ### Step 3: Run evaluations
 
-For each included skill, invoke `/evaluate:skill` via the SlashCommand tool:
+For each included skill, invoke `evaluate-plugin:evaluate-skill` via the Skill tool:
 
 ```
-SlashCommand: /evaluate:skill <plugin-name>/<skill-name> [--create-evals] [--harness <h>]
+Skill: evaluate-plugin:evaluate-skill
+args: <plugin-name>/<skill-name> [--create-evals] [--harness <h>]
 ```
 
 Forward `--harness` unchanged to every skill when it was given; omit it otherwise
 (the default is `subagent`).
 
-If `--parallel N` is set and N > 1, batch evaluations into groups of N. Otherwise, run sequentially.
+The Skill tool runs one evaluation at a time in this session. For `--parallel N`
+with N > 1, use the workflow harness, which runs N children at once.
 
 Report progress from the results themselves: after each `/evaluate:skill`
 returns, state which skill finished and its pass rate from `benchmark.json`.
@@ -153,17 +155,20 @@ models unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set; do not depend on them
 
 ### Step 4: Aggregate plugin report
 
-After all skill evaluations complete, read each skill's `benchmark.json` and aggregate:
+After all skill evaluations complete, aggregate every skill's `benchmark.json` from the repo root:
 
 ```
-bash plugins/evaluate-plugin/scripts/aggregate_benchmark.sh <plugin-name>
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/aggregate_benchmark.sh <plugin-name>
 ```
 
-Write aggregated results to `plugins/<plugin-name>/eval-results/plugin-benchmark.json`.
+The script writes `plugins/<plugin-name>/eval-results/plugin-benchmark.json`;
+do not write that file by hand. With no `benchmark.json` anywhere it prints
+`No benchmark results found`, exits 0 and writes nothing.
 
 ### Step 5: Report
 
-Print a plugin-level summary table:
+Print a plugin-level summary table (`eval_report.sh` renders it from
+`plugin-benchmark.json`):
 
 ```
 ## Plugin Evaluation: <plugin-name>
@@ -183,9 +188,10 @@ Rank skills by pass rate. Flag any below 50% as needing attention.
 
 | Context | Command |
 |---------|---------|
-| Inventory plugin skills + evals | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin-dir <plugin>` |
-| Inspect a single skill's evals | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
-| Aggregate results | `bash plugins/evaluate-plugin/scripts/aggregate_benchmark.sh <plugin>` |
+| Inventory plugin skills + evals | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh --plugin-dir <plugin>` |
+| Inspect a single skill's evals | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
+| Aggregate results | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/aggregate_benchmark.sh <plugin>` |
+| Render the report | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/eval_report.sh plugins/<plugin>/eval-results/plugin-benchmark.json` |
 
 ## Quick Reference
 
