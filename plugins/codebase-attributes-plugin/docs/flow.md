@@ -3,18 +3,18 @@
 ```mermaid
 flowchart TD
     SRC[Source code<br/>README, tests, CI,<br/>lockfiles, SCA config]
-    SRC -->|scan file:line signals| COL["/attributes:collect<br/>(collector)"]
+    SRC -->|run presence checks| COL["/attributes:collect<br/>(collector)"]
 
     COL -->|emit structured JSON| STORE[(Attribute data store<br/>id • category • severity<br/>description • source • actions)]
 
     STORE --> ROUTE["/attributes:route<br/>(router)"]
-    ROUTE --> SEV{severity<br/>+ category}
+    ROUTE --> SEV{action target,<br/>by severity weight}
 
-    SEV -->|critical / high<br/>category=security| SEC[security-audit agent]
-    SEV -->|high / medium<br/>category=tests| TST[test agent]
-    SEV -->|medium / low<br/>category=docs| DOC[documentation agent]
-    SEV -->|medium<br/>category=quality| QUAL[code-review agent]
-    SEV -->|info / low<br/>category=ci| CI[cicd agent]
+    SEV -->|security| SEC[security-audit agent]
+    SEV -->|test_runner| TST[test agent]
+    SEV -->|docs| DOC[docs agent]
+    SEV -->|configure<br/>category=quality| QUAL["/configure:* skill<br/>(recommended)"]
+    SEV -->|configure<br/>category=ci| CI[ci agent]
 
     STORE --> DASH["/attributes:dashboard<br/>(visualizer)<br/>render severity counts,<br/>top findings, remediation hints"]
 
@@ -40,27 +40,27 @@ flowchart TD
 |------------|---------|
 | Blue | Router skill (`/attributes:route`) |
 | Green | Read-only collector / visualizer skill |
-| Orange | Downstream agent that may mutate code |
+| Orange | Downstream agent or skill that may mutate code |
 | Grey | Shared attribute data store (JSON) |
-| Purple | Routing decision (severity + category) |
+| Purple | Routing decision (action target, ordered by severity) |
 
 ## Stage → Skill mapping
 
 | Stage | Skill / Agent | Input | Output |
 |-------|---------------|-------|--------|
-| Collect | `/attributes:collect` | Source tree (README, tests, CI, lockfiles, linter config) | Attribute JSON: `{id, category, severity, description, source, actions}` keyed by `file:line` |
+| Collect | `/attributes:collect` | Source tree (README, tests, CI, lockfiles, linter config) | Attribute JSON: a list of `{id, category, severity, description, source, actions}` plus `scores` |
 | Store | (in-memory / file artefact) | Collector output | Normalised attribute list consumed by router + dashboard |
-| Route | `/attributes:route` | Attribute JSON | Agent delegations keyed by `(category, severity)` |
-| Act | `security-audit`, `test`, `documentation`, `code-review`, `cicd` agents | Routed attributes + remediation `actions` | Fixes, PRs, issues |
+| Route | `/attributes:route` | Attribute JSON | Agent delegations grouped by action `target`, highest severity weight first |
+| Act | `security-audit`, `test`, `docs`, `ci` agents from `agents-plugin` | Routed attributes + remediation `actions` | Fixes, PRs, issues |
 | Visualize | `/attributes:dashboard` | Attribute JSON | Terminal health dashboard grouped by category and severity |
 
 ## Data contract
 
 Attributes flowing between stages carry:
 
-- **Location** — `file:line` (plus optional column) so downstream agents can jump straight to the offending site
+- **File** — optional `file` path, when a finding concerns one file
 - **Category** — `docs` · `tests` · `security` · `quality` · `ci`
 - **Severity** — `critical` · `high` · `medium` · `low` · `info` (drives routing priority and dashboard colouring)
-- **Actions** — array of `{agent, command, rationale}` entries; the router uses `agent` as its dispatch key
+- **Actions** — array of `{type, target, args, auto_fixable}` entries, where `type` is `agent`, `skill` or `command`; the router uses `target` as its dispatch key
 
 Integration: the [`git-repo-agent`](https://github.com/laurigates/git-repo-agent) Python tool emits the same JSON schema, so it can substitute for `/attributes:collect` without changing downstream stages.
