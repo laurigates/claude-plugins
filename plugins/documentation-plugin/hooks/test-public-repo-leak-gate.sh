@@ -188,6 +188,12 @@ add_rows=(
     "git add --pathspec-from-file=$ROOT/addlist && git commit -m x"
     'if true; then git add new.txt; fi; git commit -m x'
     'git add n*.txt&&git commit -m x'
+    $'N=$((1 << 2))\ngit add new.txt && git commit -m x'
+    'timeout 60 git add new.txt && git commit -m x'
+    'ls *.txt | xargs git add && git commit -m x'
+    "bash -c 'git add new.txt && git commit -m x'"
+    '(git add new.txt && git commit)'
+    'git add new.txt && git -c user.name=x commit;true'
 )
 for row in "${add_rows[@]}"; do
     expect_ask "add form is read: ${row//$'\n'/ }" "$(run_hook "$(bash_json "$row" "$PUB")")" "Acme project id"
@@ -201,6 +207,7 @@ text_rows=(
     'git commit -m x # git add .'
     'git remote add new.txt && git commit -m x'
     'git add -n . && git commit -m x'
+    'git add -u && git commit -m x'
 )
 for row in "${text_rows[@]}"; do
     expect_silent "not an add: ${row//$'\n'/ }" "$(run_hook "$(bash_json "$row" "$PUB")")"
@@ -211,6 +218,33 @@ expect_ask "an added line starting with ++ is read" \
 git -C "$PUB" add new.txt
 expect_ask "a staged line starting with ++ is read" \
     "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")" "Acme project id"
+
+# A file named like a grep option must not switch the scan off.
+echo x >"$PUB/-z.txt"
+unstage "$PUB" "db: acme-prod-db"
+expect_ask "an untracked -z.txt does not hide the other files" \
+    "$(run_hook "$(bash_json 'git add . && git commit -m x' "$PUB")")" "Acme project id"
+rm -f "$PUB/-z.txt"
+git -C "$PUB" config diff.external true
+git -C "$PUB" add new.txt
+expect_ask "a configured external diff does not hide staged text" \
+    "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")" "Acme project id"
+git -C "$PUB" config --unset diff.external
+# Git stores a link's path, not what it points to; a FIFO would block a reader.
+unstage "$PUB" "nothing internal here"
+echo "db: acme-prod-db" >"$ROOT/target.txt"; ln -s "$ROOT/target.txt" "$PUB/lnk"
+mkfifo "$ROOT/fifo"; ln -s "$ROOT/fifo" "$PUB/lnk2"
+expect_silent "symlinks are not followed" "$(run_hook "$(bash_json 'git add . && git commit -m x' "$PUB")")"
+rm -f "$PUB/lnk" "$PUB/lnk2"
+# A resolved conflict gives a combined diff until it is added.
+MRG="$PORTFOLIO/mrg"; make_repo "$MRG" "https://github.com/octo/pub.git"
+main_br=$(git -C "$MRG" symbolic-ref --short HEAD)
+git -C "$MRG" checkout -q -b side; echo side >"$MRG/tracked.txt"; git -C "$MRG" commit -qam side
+git -C "$MRG" checkout -q "$main_br"; echo main >"$MRG/tracked.txt"; git -C "$MRG" commit -qam main
+git -C "$MRG" merge -q side >/dev/null 2>&1
+echo "db: acme-prod-db" >"$MRG/tracked.txt"
+expect_ask "text typed while resolving a conflict is read" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit --no-edit' "$MRG")")" "Acme project id"
 
 # More new text than the limit: ask, and say that only part was read.
 unstage "$PUB" "nothing internal here"
