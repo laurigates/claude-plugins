@@ -81,7 +81,7 @@ jobs:
       # MY_OLD_TOKEN was retired; this comment must not count as a read.
       - uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID_VAR }}
+          client-id: ${{ vars.APP_ID_VAR }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
       - uses: googleapis/release-please-action@v4
         with:
@@ -150,6 +150,9 @@ check "D -> (+2 more) tail" "$out" " (+2 more)"
 check "D -> exit 1" "$rc" "1"
 printf '%s\n' "$out" | bash "$CONTRACT" --validate - >/dev/null 2>&1
 check "D output satisfies the contract" "$?" "0"
+make_fixture "$tmp_root/client" "$good_sep" "$good_auth It once read \`OLD_CLIENT_ID\`." "$good_extra" '$.version'
+out="$(bash "$GUARD" --project-dir "$tmp_root/client" --strict 2>&1)"
+check "D stale client id -> auth_stale" "$out" "TYPE=auth_stale MSG=the rule names OLD_CLIENT_ID"
 
 # --- E) example package shape -----------------------------------------------
 make_fixture "$tmp_root/keys" "$good_sep" "$good_auth" "" '$.version'

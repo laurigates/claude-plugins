@@ -29,7 +29,7 @@ This monorepo uses [release-please](https://github.com/googleapis/release-please
 
 ## Authentication
 
-The workflow mints a GitHub App token with `actions/create-github-app-token`, from the `RELEASE_PLEASE_APP_ID` repository variable and the `RELEASE_PLEASE_PRIVATE_KEY` secret, and passes it to `release-please-action`, the label step, the config-sync push and auto-merge. A `GITHUB_TOKEN` would not do: PRs and pushes it makes start no workflows, so the release PR would get no CI.
+The workflow mints a GitHub App token with `actions/create-github-app-token`, from the `RELEASE_PLEASE_CLIENT_ID` repository variable and the `RELEASE_PLEASE_PRIVATE_KEY` secret, and passes it to `release-please-action`, the label step, the config-sync push and auto-merge. A `GITHUB_TOKEN` would not do: PRs and pushes it makes start no workflows, so the release PR would get no CI.
 
 ## Managed Files
 

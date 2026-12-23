@@ -135,18 +135,16 @@ jobs:
       # requests a token. `repositories:` narrows the installation token to the
       # single target repo of this matrix row.
       #
-      # app-id, not client-id: v3 marks `app-id` deprecated in favour of
-      # `client-id`, but actionlint v1.7.12 (the latest release, pinned in
-      # .pre-commit-config.yaml and plugin-pr-checks.yml) has stale metadata for
-      # this action and rejects `client-id` as an undefined input. A numeric App
-      # ID is a valid JWT issuer, so this works; gitops pushes
-      # PROMPT_SYNC_CLIENT_ID alongside for the coordinated swap (gitops#206).
+      # Keep the SHA pin: actionlint v1.7.12 (pinned in .pre-commit-config.yaml
+      # and plugin-pr-checks.yml) has stale metadata for the action's version
+      # tags and rejects `client-id` on `@v3`, but does not check a SHA ref
+      # (gitops#206).
       - name: Mint a prompt-sync App token for the target agent
         id: app-token
         if: steps.diff.outputs.changed == 'true'
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.PROMPT_SYNC_APP_ID }}
+          client-id: ${{ vars.PROMPT_SYNC_CLIENT_ID }}
           private-key: ${{ secrets.PROMPT_SYNC_PRIVATE_KEY }}
           owner: laurigates
           repositories: ${{ matrix.agent }}

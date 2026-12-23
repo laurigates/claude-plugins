@@ -195,11 +195,11 @@ jobs:
       - name: Generate GitHub App token
         if: steps.stale_check.outputs.is_stale_automated != 'true'
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          # `app-id`, as release-please.yml uses: actionlint 1.7.12 (the CI
-          # gate) does not know v3's `client-id` input yet.
-          app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+          # Needs the SHA pin above: actionlint 1.7.12 (the CI gate) rejects
+          # `client-id` on the `@v3` tag.
+          client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
 
       - name: Checkout PR branch
