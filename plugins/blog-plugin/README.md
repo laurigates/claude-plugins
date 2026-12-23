@@ -12,10 +12,9 @@ Blog post creation for documenting projects, capturing progress, and sharing tec
 
 ## Installation
 
-Add to your Claude Code plugins:
-
 ```bash
-claude plugins add /path/to/blog-plugin
+claude plugin marketplace add laurigates/claude-plugins
+claude plugin install blog-plugin@laurigates-claude-plugins
 ```
 
 ## Quick Start
@@ -51,7 +50,7 @@ claude plugins add /path/to/blog-plugin
 
 1. Finish working on something
 2. Run `/blog:post`
-3. Answer 1-2 quick questions
+3. Answer one or two quick questions
 4. Get a pre-filled template with your git context
 5. Fill in the details (or leave as quick note)
 6. Save as draft or publish
@@ -83,9 +82,3 @@ status: draft
 ---
 ```
 
-## Future Plans
-
-- [ ] Automation hooks for end-of-day summaries
-- [ ] Integration with static site generators
-- [ ] Cross-project timeline views
-- [ ] Tag-based categorization commands
