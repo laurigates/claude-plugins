@@ -2142,13 +2142,28 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 """
 
+# The packageRule keeps `[project] dependencies` a floor. A pack's only runtime
+# dependency is comfyui-frontend-package, which belongs to ComfyUI core: pinned
+# to `==x.y.z` it makes an installer downgrade the host's frontend. A
+# Renovate runner configured with `rangeStrategy: pin` did exactly that in
+# comfyui-touch-manager v0.1.30 (laurigates/comfyui-touch-manager#111).
+# `replace` leaves a range alone while it still admits the newest release; dev
+# tools keep the runner's strategy.
 RENOVATE_JSON = """\
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "pre-commit": {
     "enabled": true
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Runtime dependencies belong to the ComfyUI host: keep the lower bound, never pin. An exact pin makes installers downgrade the host's frontend.",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["project.dependencies"],
+      "rangeStrategy": "replace"
+    }
+  ]
 }
 """
 
@@ -2727,6 +2742,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PENDING_GRACE_HOURS: "6" # scan normally completes well under this
           ISSUE_LABEL: "registry-health"
+          TYPE_LABEL: "chore"
           # Commit the status to the release commit that triggered Publish;
           # otherwise (schedule/dispatch) to the checked-out HEAD.
           STATUS_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -2899,6 +2915,9 @@ jobs:
           fi
 
           gh label create "$ISSUE_LABEL" --color FBCA04 --description "Comfy Registry publish health" --force >/dev/null 2>&1 || true
+          # The type label keeps the weekly issue-label audit from reporting this
+          # issue as missing_type. No --force: an existing label keeps its look.
+          gh label create "$TYPE_LABEL" --description "Maintenance" >/dev/null 2>&1 || true
           # No error suppression: a failed lookup must fail the run, not read
           # as "no open issue" and open a duplicate.
           existing=$(gh issue list --label "$ISSUE_LABEL" --state open --json number --jq '.[0].number')
@@ -2914,7 +2933,7 @@ jobs:
             { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
             unchanged=""
             if [ -z "$existing" ]; then
-              gh issue create --title "$title" --label "$ISSUE_LABEL" --body-file "$body"
+              gh issue create --title "$title" --label "$ISSUE_LABEL" --label "$TYPE_LABEL" --body-file "$body"
             else
               # Newest marker this workflow wrote, from the issue body or any
               # comment. Only the bot's entries count (gh names it app/github-actions
