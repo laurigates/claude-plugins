@@ -211,6 +211,12 @@ for chain in \
     "echo \"\$(echo \"it's\")\"; git add -A" \
     "bash -c 'git add -A'" \
     'x="$(git add -A)"' \
+    'FOO=$BAR git add -A' \
+    'FOO=$(date) git add . && git commit -m x' \
+    'echo "`git add -A`"' \
+    'echo `date` && git add -A' \
+    'echo "`date`"; git add -A' \
+    "bash -ce 'git add -A'" \
     $'git add \\\n  . && git commit -m x'; do
     assert_exit_complex "GUARD: '${chain//$'\n'/ }' still blocks (broad staging)" 2 "$chain"
 done
