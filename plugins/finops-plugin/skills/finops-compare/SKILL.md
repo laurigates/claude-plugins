@@ -4,8 +4,8 @@ args: "<org> [repo1 repo2 ...] [--limit N]"
 allowed-tools: Bash(gh api *), Bash(gh repo *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/compare-repos.sh *), Read, TodoWrite
 argument-hint: Org name required, optional repo list, --limit for auto-discovery
 created: 2025-01-30
-modified: 2026-11-16
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: finops-compare
 model: haiku
 effort: low
@@ -28,7 +28,7 @@ Compare GitHub Actions FinOps metrics across multiple repositories - cache usage
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `org` | GitHub organization name (required) | - |
+| `org` | GitHub organization or user name (required) | - |
 | `repos...` | Space-separated list of repo names | All org repos |
 | `--limit N` | Limit auto-discovery to N repos | 30 |
 
@@ -48,7 +48,7 @@ Compare GitHub Actions FinOps metrics across multiple repositories - cache usage
 ## Execution
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/compare-repos.sh $ARGS
+bash ${CLAUDE_SKILL_DIR}/scripts/compare-repos.sh $ARGUMENTS
 ```
 
 ## Output Format
@@ -68,17 +68,17 @@ shared-libs                                  18          420
 ...
 
 === Workflow Activity (last 30 days) ===
-Repository                                 Runs  Success   Failed  Skip Rate
-----------                                 ----  -------   ------  ---------
-frontend-app                                156      140       10         3%
-backend-api                                  89       85        2         2%
+Repository                                   Runs  Sampled  Success   Failed  Skip Rate
+----------                                   ----  -------  -------   ------  ---------
+frontend-app                                  156      100       88        9         3%
+backend-api                                    89       89       85        2         2%
 ...
 
 === Failure Rates (top 15) ===
-Repository                                Total   Failed       Rate
-----------                                -----   ------       ----
-legacy-service                               45       12        26%
-experimental-repo                            20        5        25%
+Repository                                Sampled   Failed       Rate
+----------                                -------   ------       ----
+legacy-service                                 45       12        26%
+experimental-repo                              20        5        25%
 ...
 
 === Active Workflows ===
@@ -100,14 +100,16 @@ Repos with >20% failure rate:
   experimental-repo: 25%
 ```
 
+`Runs` is the API's total for the window; the outcome columns and rates come from the newest 100 of those runs (`Sampled`). Repos the token cannot read are listed at the end instead of being counted as zero.
+
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| List org repos (JSON) | `gh api "/orgs/{org}/repos?per_page=100&sort=pushed" --jq '.[].full_name'` |
-| Cache count per repo | `gh api "/repos/{owner}/{repo}/actions/caches" --jq '.total_count'` |
+| List org repos (JSON) | `gh repo list <org> --limit 100 --json nameWithOwner --jq '.[].nameWithOwner'` |
+| Cache count per repo | `gh api "/repos/{owner}/{repo}/actions/caches?per_page=1" --jq '.total_count'` |
 | Workflow runs (JSON) | `gh api "/repos/{owner}/{repo}/actions/runs?per_page=100" --jq '.workflow_runs'` |
-| Compact multi-repo compare | `bash ${CLAUDE_SKILL_DIR}/scripts/compare-repos.sh $ARGS` |
+| Compact multi-repo compare | `bash ${CLAUDE_SKILL_DIR}/scripts/compare-repos.sh $ARGUMENTS` |
 
 ## Post-actions
 

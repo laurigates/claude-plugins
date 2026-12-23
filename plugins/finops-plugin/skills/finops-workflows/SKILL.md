@@ -4,8 +4,8 @@ args: "[repo] [--created RANGE]"
 allowed-tools: Bash(gh api *), Bash(gh workflow *), Bash(gh repo *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs-org.sh *), Read, TodoWrite
 argument-hint: Optional repo (owner/name format, defaults to current repo). Use --created for date range. Use org mode for org-wide analysis.
 created: 2025-01-30
-modified: 2026-11-16
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: finops-workflows
 model: haiku
 effort: low
@@ -41,7 +41,7 @@ Analyze GitHub Actions workflow runs for a repository - frequency, duration, suc
 ### Per-repo analysis (default)
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh $ARGS
+bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh $ARGUMENTS
 ```
 
 ### Org-wide analysis
@@ -49,7 +49,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh $ARGS
 When the user requests org-wide analysis, use the org script:
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs-org.sh $ARGS
+bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs-org.sh $ARGUMENTS
 ```
 
 ## Output Format
@@ -64,11 +64,11 @@ Analyzing workflows for: org/repo
 
 === Run Summary ===
 CI:
-  Total: 156 | Success: 140 | Failure: 10 | Cancelled: 4 | Skipped: 2
-  Success rate: 89%
+  Total: 70 | Success: 62 | Failure: 4 | Cancelled: 2 | Skipped: 2
+  Success rate: 88%
 Deploy:
-  Total: 45 | Success: 44 | Failure: 1 | Cancelled: 0 | Skipped: 0
-  Success rate: 97%
+  Total: 30 | Success: 29 | Failure: 1 | Cancelled: 0 | Skipped: 0
+  Success rate: 96%
 
 === Duration Analysis ===
 CI:
@@ -77,9 +77,9 @@ Deploy:
   Runs: 20 | Avg: 2m10s | Max: 3m45s | Total: 43min
 
 === Trigger Types ===
-  push: 89 runs
-  pull_request: 67 runs
-  schedule: 30 runs
+  push: 45 runs
+  pull_request: 40 runs
+  schedule: 10 runs
   workflow_dispatch: 5 runs
 
 === Recent Failures (last 10) ===
@@ -87,8 +87,10 @@ Deploy:
   #231 CI - 2025-01-27 - https://github.com/org/repo/actions/runs/...
 
 === High Frequency Workflows ===
-  CI: 156 runs (~5.2/day) - consider path filters
+  CI: 70 of the newest 100 runs (~5.2/day) - consider path filters
 ```
+
+Every section reads the newest 100 runs in the range (durations: 50 completed runs), so for a busy repository narrow `--created` instead of reading the totals as a month's volume.
 
 ## Agentic Optimizations
 
@@ -97,9 +99,9 @@ Deploy:
 | Workflow list (JSON) | `gh workflow list --json name,id,state` |
 | Recent runs (compact) | `gh run list --workflow <name> --limit 20 --json status,conclusion,createdAt` |
 | Failed runs only | `gh run list --status failure --limit 10 --json name,createdAt,url` |
-| Run timing (JSON) | `gh api "/repos/{owner}/{repo}/actions/runs?per_page=50" --jq '.workflow_runs[] | {name,created_at,updated_at,conclusion}'` |
-| Compact per-repo analysis | `bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh $ARGS` |
-| Org-wide analysis | `bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs-org.sh $ARGS` |
+| Run timing (JSON) | `gh api "/repos/{owner}/{repo}/actions/runs?per_page=50" --jq '.workflow_runs[] \| {name,created_at,updated_at,conclusion}'` |
+| Compact per-repo analysis | `bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs.sh $ARGUMENTS` |
+| Org-wide analysis | `bash ${CLAUDE_SKILL_DIR}/scripts/workflow-runs-org.sh $ARGUMENTS` |
 
 ## Post-actions
 

@@ -6,8 +6,8 @@ argument-hint: "<owner> [--scope private] [--since 2026-11-16 --until 2026-12-15
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ci_cost.py *), Bash(gh api *), Read, Grep, Glob, TodoWrite
 model: opus
 created: 2026-12-16
-modified: 2026-12-16
-reviewed: 2026-12-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /finops:cost-optimize
@@ -70,7 +70,7 @@ Lead with the baseline and the verified monthly saving, then one PR batch per re
 
 | Runner | Fits | Does not fit |
 |---|---|---|
-| `ubuntu-slim` (1 vCPU, 5 GB, container; 1/3 the per-minute price) | labelling, PR bots, release-please, small lint, API calls | Docker builds or `services:`/`container:`, heavy compiles, jobs near or over 10 minutes |
+| `ubuntu-slim` (1 vCPU, 5 GB, container; 1/3 the per-minute price) | labelling, PR bots, release-please, small lint, API calls | Docker builds or `services:`/`container:`, heavy compiles, jobs near or over 10 minutes (GitHub ends the job at 15) |
 | Self-hosted | private repos with long builds that the host can run | public repos (fork PRs run code on the host); on a personal account each repo needs its own runner registration |
 
 Minutes are billed per job, rounded up: fold tiny jobs into one, and gate a job with a job-level `if:` rather than an early exit.
