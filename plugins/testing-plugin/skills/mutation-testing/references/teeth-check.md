@@ -8,7 +8,7 @@ Detail for [SKILL.md](../SKILL.md) § Prove a new test can fail. The script's `-
 |---|---|
 | A bug fix with a new test | `--from-ref REF FILE...`: name only the source files of the fix, never the test file |
 | Several behaviours to pin, or a table to keep and re-run | `--mutants TABLE.json` |
-| One literal change | `--replace FILE BEFORE AFTER` |
+| One literal change | `--replace FILE BEFORE AFTER`; the texts may start with `-` |
 
 `--from-ref` puts all named files back together, as one change. With a branch name such as `origin/main`, commits that landed there after your branch was cut come along; pass the merge-base commit when that matters. A file that is new on your branch has no old version: use a mutant.
 
@@ -52,10 +52,10 @@ A flaky test can look like a kill. Repeat the run when the failing test is not o
 | `pattern_not_unique` | A `before` text matched zero or several times |
 | `unsaved_changes` | The file holds content that git does not (neither committed nor staged), or is outside git. Stage it, or pass `--allow-dirty` |
 | `no_change`, `missing_at_ref`, `bad_ref` | `--from-ref` has nothing different to restore |
-| `gate_edits_target` | The test command rewrites a target file, for example by formatting it |
+| `gate_edits_target` | The test command rewrites, deletes or locks a target file, for example by formatting it |
 
 ## Restoring
 
-Files are put back from a snapshot, never with a git checkout, which would delete an uncommitted fix. The snapshot is restored after each mutant and again when the script ends or receives SIGINT, SIGTERM or SIGHUP; the tests run in their own process group and are stopped first. After a SIGKILL, copy the file back from the printed `SNAPSHOT_DIR=`. If someone else edited the file during the run, their version is kept beside the logs and the run ends in `changed_during_run`.
+Files are put back from a snapshot, never with a git checkout, which would delete an uncommitted fix. The snapshot is restored after each mutant and again when the script ends or receives SIGINT, SIGTERM or SIGHUP; the tests run in their own process group and are stopped first. After a SIGKILL, copy the file back from the printed `SNAPSHOT_DIR=`. A file the tests deleted or replaced comes back with its original mode too. If someone else edited or emptied the file during the run, their version is kept beside the logs and the run ends in `changed_during_run`.
 
 Run it in a checkout nobody else is testing in: another test run started at the same time sees the changed source.

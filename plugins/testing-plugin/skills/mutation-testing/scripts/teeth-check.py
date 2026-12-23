@@ -54,6 +54,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -170,14 +171,17 @@ class Report:
 
 
 class Snapshot:
-    """The original bytes of every target, in memory and on disk."""
+    """The original bytes and mode of every target, in memory and on disk."""
 
     def __init__(self, targets: list[Path], work: Path, report: Report) -> None:
         self.dir = work / "snapshot"
         self.dir.mkdir()
         self.report = report
         self.original = {path: path.read_bytes() for path in targets}
+        self.mode = {path: stat.S_IMODE(path.stat().st_mode) for path in targets}
         self.expected = dict(self.original)
+        self.writing: Path | None = None  # set while a write of ours is unfinished
+        self.previous = b""  # what that write replaces
         for number, path in enumerate(targets, 1):
             shutil.copy2(path, self.dir / f"{number}-{path.name}")
 
@@ -185,9 +189,21 @@ class Snapshot:
         # Build tools and Python's bytecode cache compare whole-second mtimes, so
         # every write moves the mtime on; otherwise a fast run reuses stale output.
         mtime = max(time.time(), path.stat().st_mtime + 1)
+        self.previous = self.expected[path]
+        self.writing = path
         self.expected[path] = data
         path.write_bytes(data)
         os.utime(path, (mtime, mtime))
+        self.writing = None
+
+    def _is_ours(self, path: Path, current: bytes) -> bool:
+        """True when nobody else changed the file since our last write to it."""
+        if current == self.expected[path]:
+            return True
+        # A signal can stop our write before it starts or partway through.
+        return path == self.writing and (
+            current == self.previous or self.expected[path].startswith(current)
+        )
 
     def apply(self, content: dict[Path, bytes]) -> None:
         for path, data in content.items():
@@ -201,12 +217,14 @@ class Snapshot:
         restored = True
         for path, original in self.original.items():
             try:
-                current = path.read_bytes() if path.exists() else None
-                if current == original:
-                    self.expected[path] = original
-                    continue
-                # A prefix of our own bytes is a write that a signal cut short.
-                if current is not None and not self.expected[path].startswith(current):
+                current = None
+                if path.exists():
+                    if stat.S_IMODE(path.stat().st_mode) != self.mode[path]:
+                        path.chmod(self.mode[path] | 0o600)  # readable and writable
+                    current = path.read_bytes()
+                if current is not None and not (
+                    current == original or self._is_ours(path, current)
+                ):
                     kept = self.dir.parent / f"changed-{path.name}"
                     kept.write_bytes(current)
                     self.report.add(
@@ -215,8 +233,14 @@ class Snapshot:
                         f"{path} was edited while the tests ran; the edit is kept at {kept}",
                     )
                 if current is None:
-                    path.touch()
-                self._write(path, original)
+                    self.expected[path] = b""
+                    path.touch(mode=0o600)
+                if current == original:
+                    self.expected[path] = original
+                else:
+                    self._write(path, original)
+                if stat.S_IMODE(path.stat().st_mode) != self.mode[path]:
+                    path.chmod(self.mode[path])
                 restored = path.read_bytes() == original and restored
             except OSError as exc:
                 restored = False
@@ -366,6 +390,25 @@ def load_table(path: str) -> list[dict]:
     return table
 
 
+def take_replacements(argv: list[str]) -> tuple[list[str], list[list[str]]]:
+    """Take the --replace triples out before argparse and the '--' split see them.
+
+    BEFORE and AFTER are literal source text and may start with '-' or be '--',
+    which argparse would read as options. Placeholders keep its usage checks.
+    """
+    rest: list[str] = []
+    triples: list[list[str]] = []
+    at = 0
+    while at < len(argv) and argv[at] != "--":
+        rest.append(argv[at])
+        at += 1
+        if rest[-1] == "--replace" and len(argv) - at >= 3:
+            triples.append(argv[at : at + 3])
+            rest += ["FILE", "BEFORE", "AFTER"]
+            at += 3
+    return rest + argv[at:], triples
+
+
 def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dict]]:
     parser = argparse.ArgumentParser(
         prog="teeth-check.py",
@@ -383,6 +426,7 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
     parser.add_argument("--expect", action="append", default=[], metavar="NAME")
     parser.add_argument("--timeout", type=float, metavar="SECS")
     parser.add_argument("--allow-dirty", action="store_true")
+    argv, replacements = take_replacements(argv)
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
     command = argv[split + 1 :]
@@ -400,7 +444,7 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
             rows = load_table(args.mutants)
         except ValueError as exc:
             parser.error(str(exc))
-    for file, before, after in args.replace or []:
+    for file, before, after in replacements:
         if not before or before == after:
             parser.error("--replace needs a non-empty BEFORE that differs from AFTER")
         label = f"{before} -> {after}"
@@ -524,10 +568,16 @@ def run_mutants(
     report: Report,
 ) -> None:
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
-    if any(p.read_bytes() != data for p, data in snapshot.original.items()):
-        raise report.abort(
-            "gate_edits_target", "the test command itself changes a target file"
-        )
+    for path, original in snapshot.original.items():
+        try:
+            unchanged = path.read_bytes() == original
+        except OSError:
+            unchanged = False
+        if not unchanged:
+            raise report.abort(
+                "gate_edits_target",
+                f"the test command itself changes or removes {path}",
+            )
     limit = timeout or max(30.0, 5 * baseline.seconds)
     totals = dict.fromkeys(("killed", *MESSAGES), 0)
     for number, mutant in enumerate(mutants, 1):
