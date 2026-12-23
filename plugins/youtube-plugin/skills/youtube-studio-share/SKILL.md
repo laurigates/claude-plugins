@@ -3,8 +3,8 @@ name: youtube-studio-share
 description: Share a private YouTube video with a whole Google Workspace organization by scripting YouTube Studio in the browser. Use when a video must be org-only.
 allowed-tools: Read, AskUserQuestion, mcp__claude-in-chrome__javascript_tool
 created: 2026-10-29
-modified: 2026-10-29
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Org-only sharing in YouTube Studio (browser JavaScript)
@@ -55,16 +55,16 @@ page, `env.js` first:
    one was in a second browser. If the result is inconclusive, open the account
    menu, read its text with JavaScript, and fall back to a screenshot only when
    that also fails.
-2. **Probe.** `ytStudioProbe({ domain: 'forumvirium.fi' })`. Proceed only on
+2. **Probe.** `ytStudioProbe({ domain: 'example.com' })`. Proceed only on
    `verdict: 'ok'`. Studio always contains hidden `ytcp-error-section` templates
    reading "Oops, something went wrong" (`Hups, jotain meni pieleen`); probe
    counts them under `hiddenErrorTemplates` and reports only visible ones as
    errors.
-3. **Share.** `await ytStudio.shareWithOrg({ domain: 'forumvirium.fi' })` runs:
+3. **Share.** `await ytStudio.shareWithOrg({ domain: 'example.com' })` runs:
    Visibility, Private (`Yksityinen`), Share privately (`Jaa yksityisesti`), then
    in the "Share video privately" (`Jaa video yksityisenä`) dialog ticks "Give
-   view access to all forumvirium.fi users" (`Anna katseluoikeus kaikille
-   forumvirium.fi-käyttäjille`) and Done (`Valmis`). It leaves the email field
+   view access to all example.com users" (`Anna katseluoikeus kaikille
+   example.com-käyttäjille`) and Done (`Valmis`). It leaves the email field
    empty.
    - **"Notify via email" (`Ilmoita sähköpostilla`) stays unchecked.** Checked,
      it could email the whole organization. The script unticks it if needed and
@@ -72,8 +72,8 @@ page, `env.js` first:
    - The domain is matched against the checkbox label, so a tab signed in to a
      different Workspace fails at that step without ticking anything.
    - It does not save. On success the Visibility card reads "Shared privately
-     with everyone at forumvirium.fi (save to share)" (`Jaettu yksityisesti
-     kaikille osoitteessa forumvirium.fi (tallenna jakaaksesi)`) and the result
+     with everyone at example.com (save to share)" (`Jaettu yksityisesti
+     kaikille osoitteessa example.com (tallenna jakaaksesi)`) and the result
      has `unsaved: true`.
 4. **Confirm with `AskUserQuestion`, then save.** `await ytStudio.save()` clicks
    Save (`Tallenna`) and waits for "(save to share)" to clear.
