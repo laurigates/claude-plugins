@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.6](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.5...session-plugin-v1.21.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **session-plugin:** correct the plugin content against current docs ([bae21fb](https://github.com/laurigates/claude-plugins/commit/bae21fbbb6981ec2bc0d34a7cb310b4c92baed75))
+
 ## [1.21.5](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.21.4...session-plugin-v1.21.5) (2026-12-10)
 
 

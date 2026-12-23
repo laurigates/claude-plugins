@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/laurigates/claude-plugins/compare/youtube-plugin-v1.1.2...youtube-plugin-v1.1.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **youtube-plugin:** correct the plugin content against current docs ([c00547c](https://github.com/laurigates/claude-plugins/commit/c00547c188268d9a4a46511e5755478db814c437))
+
 ## [1.1.2](https://github.com/laurigates/claude-plugins/compare/youtube-plugin-v1.1.1...youtube-plugin-v1.1.2) (2026-12-05)
 
 

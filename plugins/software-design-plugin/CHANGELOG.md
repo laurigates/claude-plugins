@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/laurigates/claude-plugins/compare/software-design-plugin-v1.2.0...software-design-plugin-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **software-design-plugin:** correct the plugin content against current docs ([b068c72](https://github.com/laurigates/claude-plugins/commit/b068c72693640d78f2f8f369673ae90d1346f152))
+
 ## [1.2.0](https://github.com/laurigates/claude-plugins/compare/software-design-plugin-v1.1.0...software-design-plugin-v1.2.0) (2026-08-11)
 
 

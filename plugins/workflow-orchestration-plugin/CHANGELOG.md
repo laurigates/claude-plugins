@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.5](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.4...workflow-orchestration-plugin-v1.20.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **workflow-orchestration-plugin:** correct the plugin content against current docs ([a65adb4](https://github.com/laurigates/claude-plugins/commit/a65adb4014e211ae3757b85b6b7e31d8817f944b))
+
 ## [1.20.4](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.3...workflow-orchestration-plugin-v1.20.4) (2026-12-22)
 
 
