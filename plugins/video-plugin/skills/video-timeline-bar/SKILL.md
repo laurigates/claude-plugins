@@ -22,6 +22,7 @@ options.
 |---|---|
 | A video has chapters and viewers should see them on screen | Writing the chapters into a YouTube description — `video-chapters-youtube` |
 | A demo needs a title card with its name and context | Muxing a song — `video-add-music`; the bar pass copies existing audio |
+| A finished video needs one title card on the front | Cutting a trailer with captions and several cards from recordings — `video-demo-trailer` |
 
 ## Order
 
