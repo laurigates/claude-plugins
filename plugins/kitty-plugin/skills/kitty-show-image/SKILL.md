@@ -4,7 +4,7 @@ description: Show the user an image with a note on what to judge, via a file sen
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/show-image.sh *), Bash(kitty @ ls), Bash(kitty @ ls *), Bash(kitty @ get-text *), Bash(open *), Bash(xdg-open *), Read, Write
 created: 2026-10-24
 modified: 2026-12-03
-reviewed: 2026-11-09
+reviewed: 2026-12-23
 ---
 
 # Showing an Image to the User
