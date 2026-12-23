@@ -5,7 +5,7 @@ reviewed: 2026-12-23
 name: github-social-preview
 description: "Generate 1280x640 PNG social preview images for GitHub repos: prompts, exact crop, size limit, upload. Use when asked for social preview, Open Graph image, or repo images for social media."
 user-invocable: false
-allowed-tools: Bash(magick *), Bash(ls *), Read, Grep, Glob
+allowed-tools: Bash(magick *), Bash(ls *), Read, Grep, Glob, Skill
 ---
 
 # GitHub Social Preview Image Generator
@@ -14,7 +14,10 @@ Generate professional social preview images for GitHub repositories. These image
 
 ## Requirements
 
-- **An image generator.** The plugin does not ship one. Use the image tool, MCP server or script the session has; if there is none, give the user the finished prompt, or draw a simple text-and-logo card with ImageMagick.
+- **An image generator.** Use the first one that is available:
+  1. The `tools-plugin:generate-image` skill, when it is installed and a Gemini API key is set (the skill checks the key).
+  2. The image tool, MCP server or script the session has.
+  3. None: give the user the finished prompt, or draw a simple text-and-logo card with ImageMagick.
 - **ImageMagick 7** (`magick`) for cropping and size checks.
 
 ## GitHub Specifications
@@ -56,8 +59,9 @@ PNG transparency can be beneficial for dark mode, but test against:
 
 ### Generate
 
-Give the generator this prompt, ask for 16:9 at 2K (the closest common ratio to 2:1),
-and save the result as `social-preview.png`:
+Fill in this prompt. Use the Skill tool to invoke `tools-plugin:generate-image` with the
+prompt and `--aspect 16:9 --resolution 2K --output social-preview.png` (16:9 is the closest
+ratio to 2:1 it offers). Give another generator the same prompt, ratio, size and file name:
 
 ```
 Professional GitHub social preview image for [PROJECT NAME]: [DESCRIPTION].
@@ -102,7 +106,7 @@ Blue and purple color scheme.
 
 ### With Reference Image (Style Transfer)
 
-When the generator accepts a reference image, pass the brand image and prompt:
+Pass the brand image (`--reference <path>` for `tools-plugin:generate-image`) with this prompt:
 
 ```
 GitHub social preview in the style of the reference.
@@ -184,12 +188,13 @@ magick social-preview.png -quality 85 preview.jpg
 
 | Use this skill when... | Use other skills instead when... |
 |---|---|
-| Creating or refreshing a repository's social preview image | Generating arbitrary images from a text prompt; use the image generator directly |
+| Creating or refreshing a repository's social preview image | Generating arbitrary images from a text prompt — use `tools-plugin:generate-image` |
 | Producing project thumbnails for documentation | Resizing or optimizing an existing image — use `imagemagick-conversion` |
 | Generating Open Graph images for GitHub Pages | Producing complex illustrations or pixel-perfect layouts (use a dedicated design tool) |
 | You want repo metadata (name, language, description) auto-fed into the prompt | Producing animated GIF previews (use video editing tools) |
 
 ## Related Skills
 
+- **tools-plugin:generate-image** - Image generation from a text prompt (costs API credit)
 - **imagemagick-conversion** - Image resizing and optimization
 - **git-repo-detection** - Detect repository context for automated prompts
