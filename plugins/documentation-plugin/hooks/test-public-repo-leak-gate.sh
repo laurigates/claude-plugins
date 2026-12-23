@@ -193,6 +193,8 @@ add_rows=(
     'ls *.txt | xargs git add && git commit -m x'
     "bash -c 'git add new.txt && git commit -m x'"
     '(git add new.txt && git commit)'
+    'FOO=$(date) git add new.txt && git commit -m x'
+    'git add `echo x` new.txt && git commit -m x'
     'git add new.txt && git -c user.name=x commit;true'
 )
 for row in "${add_rows[@]}"; do

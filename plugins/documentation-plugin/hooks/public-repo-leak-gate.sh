@@ -87,7 +87,7 @@ git_add_args() {
     function endword() {
         if (!inw) return
         if (skip) skip = 0
-        else { nw++; W[nw] = dyn ? "$" : w; Q[nw] = quoted }
+        else { nw++; W[nw] = dyn ? "$" : w; Q[nw] = quoted; A[nw] = (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) }
         clearword()
     }
     function join(d, x) {
@@ -101,7 +101,7 @@ git_add_args() {
     function endstmt(   i, k, d, fl, last, b, opts, xargs) {
         endword(); skip = 0; last = nw; nw = base; i = base + 1; xargs = 0
         while (i <= last) {
-            if (W[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { i++; continue }
+            if (A[i]) { i++; continue }
             if (!Q[i] && W[i] ~ /^(\{|!|if|then|elif|else|while|until|do)$/) { i++; continue }
             b = W[i]; sub(/^.*\//, "", b)
             if (b !~ /^(sudo|command|env|nice|nohup|exec|builtin|time|timeout|xargs)$/) break
@@ -117,7 +117,7 @@ git_add_args() {
         }
         b = W[i]; sub(/^.*\//, "", b)
         if (b ~ /^(ba|z|da|k)?sh$/) {
-            while (++i < last) if (W[i] ~ /^-[a-z]*c$/) { TEXT[++nt] = W[i + 1]; DIR[nt] = cwd; return }
+            while (++i < last) if (W[i] ~ /^-[a-z]*c[a-z]*$/) { TEXT[++nt] = W[i + 1]; DIR[nt] = cwd; return }
             return
         }
         if (b == "eval") {
@@ -147,8 +147,9 @@ git_add_args() {
             print d US fl US (!opts && W[k] ~ /^-/ ? "./" W[k] : W[k])
         }
     }
-    # A `(` or `$(` opens a command of its own; close_paren returns to the word
-    # and the quoting it interrupted. how: 0 subshell, 1 `$(`, 2 `$(` in quotes.
+    # A `(`, `$(` or backtick opens a command of its own; close_paren returns to
+    # the word and the quoting it interrupted. how: 0 subshell, 1 `$(`, 2 `$(` in
+    # quotes, 3 backtick, 4 backtick in quotes.
     function open_paren(how) {
         depth++; HOW[depth] = how; CWD[depth] = cwd; BASE[depth] = base
         PW[depth] = w; PL[depth] = wl; PQ[depth] = quoted; PS[depth] = skip
@@ -159,7 +160,7 @@ git_add_args() {
         if (depth == 0) return
         how = HOW[depth]; cwd = CWD[depth]; base = BASE[depth]
         if (how) { w = PW[depth]; wl = PL[depth]; quoted = PQ[depth]; inw = 1; dyn = 1 }
-        skip = PS[depth]; st = (how == 2) ? 2 : 0; depth--
+        skip = PS[depth]; st = (how == 2 || how == 4) ? 2 : 0; depth--
     }
     # p is on the first `<` of `<<`; leaves it on the last delimiter character.
     function heredoc_open(   c, q) {
@@ -208,7 +209,8 @@ git_add_args() {
                     if (c != "\n") put((c ~ /["\\$`]/ ? "" : "\\") c)
                 } else if (c == "\"") st = 0
                 else if (c == "$" && C[p + 1] == "(") { p++; open_paren(2) }
-                else { if (c == "$" || c == "`") dyn = 1; put(c) }
+                else if (c == "`") { if (depth && HOW[depth] >= 3) close_paren(); else open_paren(4) }
+                else { if (c == "$") dyn = 1; put(c) }
                 continue
             }
             if (c == "\\") {
@@ -229,7 +231,8 @@ git_add_args() {
                 while (C[p + 1] ~ /^[>&|]$/) p++
             } else if (c == "(") { endstmt(); open_paren(0) }
             else if (c == ")") close_paren()
-            else if (c == ";" || c == "&" || c == "|" || c == "`") endstmt()
+            else if (c == "`") { if (depth && HOW[depth] >= 3) close_paren(); else open_paren(3) }
+            else if (c == ";" || c == "&" || c == "|") endstmt()
             else {
                 if (c == "$" || (c == "{" && (inw || C[p + 1] !~ /^[ \t\n]$/))) dyn = 1
                 put(c)
