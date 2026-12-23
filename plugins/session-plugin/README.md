@@ -542,7 +542,7 @@ prints `PROMOTE_READY=true`. The script never creates an issue.
 | Call | Does |
 |---|---|
 | `--list` | Prints `GAP_n=<slug>\|<runs>\|<open or resolved>\|<operation>` |
-| `--record <file> --session-id <id> --deny-file <file>` | Scans the record with `check-issue-draft.sh --audience public`, checks the owner, then posts one comment per run |
+| `--record <file> --session-id <id> --deny-file <file>` | Scans the record with `check-issue-draft.sh --audience public`, checks the owner, then posts one comment per run. A deny file that is unreadable or lists no term is refused |
 | `--approved` | With `--record`: the user selected this record, so the owner rule and scan warnings no longer hold it back. A scan error still blocks |
 
 The owner rule is read from the calling repository's remotes: unless every one

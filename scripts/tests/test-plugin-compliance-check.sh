@@ -393,7 +393,7 @@ Feedback files its findings minus any workflow friction already filed.
 
 Print the pending Ask-lane items before the question, then ask once for the
 DEFERRED: lines. On a resume with no recorded answer, re-ask; that re-ask
-does not count as a second round.
+does not count as a second round. A gap that prints PROMOTE_READY=true is reported.
 
 If nothing qualifies, say so in one line and skip to Step 6.
 
@@ -523,7 +523,7 @@ assert_contains "session-end: nothing-qualifies exit is named" \
 # covers was never looked for. The check runs before any pass qualifies, needs
 # no skill to attach to, and reports even when it found nothing.
 for gap_token in "Coverage-gap check, every run" "needs no existing plugin or skill" \
-  "coverage gaps:" "covered but not loaded:"; do
+  "coverage gaps:" "covered but not loaded:" "PROMOTE_READY=true"; do
   rm -rf "${root:?}/plugins/$PLUGIN/skills/session-end"
   make_session_end_skill "$GATE3" "${SESSION_END_LANES_OK/$gap_token/x}"
   run_check

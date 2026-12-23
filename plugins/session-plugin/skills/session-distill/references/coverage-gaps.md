@@ -9,21 +9,25 @@ a `[PROMOTE]` proposal.
 
 All three hold. One sighting is enough, and no plugin or skill has to be named.
 
-1. The session did a multi-step operation by hand.
+1. The session or a subagent did a multi-step operation by hand. One operation
+   is one result someone would ask for, with the scripts and waits that served it.
 2. No skill, recipe or rule covers it, or the nearest one stopped short of the
-   step done by hand.
+   step done by hand. Read that skill and its references first; a description
+   does not settle a close match.
 3. Another repository could need it.
 
 | Instead | Goes to |
 |---|---|
-| Specific to this repo | the `[NEW]` rows in [routing.md](routing.md) |
+| Specific to this repo, or this repo's own skill or recipe stopped short | the `[NEW]` / `[UPDATE]` rows in [routing.md](routing.md) |
 | A loaded skill gave wrong guidance | `feedback-plugin:feedback-session` |
 | A skill covered it but was not loaded | session-end's `covered but not loaded` report line; not recorded |
 
 ## The record
 
 Write one file per gap into a directory from `mktemp -d`. The register is
-public: rewrite in generic terms, with no repo, host, person, product or path.
+public: rewrite in generic terms, with no repo, host, person, path or name of
+the user's own product. Name a public tool when the operation makes no sense
+without it, and describe a project's own skill instead of naming it.
 
 ```text
 gap: <slug: 3 to 60 of a-z, 0-9 and ->
@@ -35,12 +39,16 @@ Possible home: <a plugin, a new skill, or unknown>
 Existing issue: <#N, or none>
 ```
 
-At most three records per session; name any others in the Step 5 report.
+At most three records per session: keep the ones most likely to recur in
+another repository, and report the others as dropped (over the cap).
 
 ## Recording it
 
 1. List the register and reuse a slug that names the same operation. Skip a gap
-   whose slug is `resolved`.
+   whose slug is `resolved`. On `REASON=register_missing` or
+   `register_ambiguous` nothing can be recorded: stop here and report each gap
+   as waiting, with that reason. It is not a `DEFERRED:` line, because approving
+   it could not post it.
 
    ```sh
    bash "${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh" --list
@@ -55,7 +63,10 @@ At most three records per session; name any others in the Step 5 report.
    private repositories of every owner the session touched
    (`gh repo list <owner> --visibility private --json name --jq '.[].name' --limit 1000`), and one
    `agent-patterns-plugin:cold-read-gate` pass covers all the records together.
-   A record whose cold read fails twice, or cannot run, is not passed to the
+   Tell the reader they are notes that ask for no action, so a missing ask is
+   not a defect. When a `gh repo list` call fails, return the records as
+   `DEFERRED:` lines. The script refuses a deny file without a term: when there
+   is truly none, list the calling repository's name. A record whose cold read fails twice, or cannot run, is not passed to the
    script: return it as a `DEFERRED:` line.
 4. Record each one. The script runs the privacy scan itself.
 
@@ -65,11 +76,11 @@ At most three records per session; name any others in the Step 5 report.
 
 | `OUTCOME=` | Do |
 |---|---|
-| `RECORDED`, `DUPLICATE_RUN` | Report it with its `COMMENT_URL`. With `PROMOTE_READY=true`, and no open PR naming the slug, also propose `[PROMOTE] <slug> — seen in <SIGHTINGS> runs` |
+| `RECORDED`, `DUPLICATE_RUN` | Report it with its `COMMENT_URL`, or as already recorded by this run. With `PROMOTE_READY=true`, and no open PR naming the slug, also propose `[PROMOTE] <slug> — seen in <SIGHTINGS> runs` |
 | `RESOLVED` | Report the `RESOLUTION`; propose nothing |
-| `DEFERRED` | A scan warning can be reworded and tried once more. Otherwise return `DEFERRED: [GAP] <slug> — <REASON> — <record path> — <deny file path>` |
+| `DEFERRED` | A scan warning can be reworded and tried once more. Otherwise return `DEFERRED: [GAP] <slug> — <REASON> — <record path> — <deny file path>`. When `--list` already shows a run for the slug, approving this record makes it the second: also return `DEFERRED: [PROMOTE] <slug> — ready once its record is posted`, so one question covers both |
 | `BLOCKED` | Rewrite the flagged lines and run it once more. Blocked again: report it as dropped, never deferred |
-| `FAILED` | Return the same `DEFERRED:` line |
+| `FAILED` | Return the same `DEFERRED:` lines; for a missing or ambiguous register, do as in step 1 |
 
 The script posts without a question only when every remote of the calling
 repository belongs to the register's owner. For an employer's, a client's or

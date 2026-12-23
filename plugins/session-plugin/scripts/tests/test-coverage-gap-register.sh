@@ -89,7 +89,7 @@ good() { record "gap: ${1:-wait-for-remote-job}" "" "Operation: wait for a remot
   "Steps done by hand: poll, parse the state, print the failing step" "Nearest coverage: none" "Possible home: unknown"; }
 run() { # record-file session-id [args...]
   local f="$1" sid="$2"; shift 2
-  COVERAGE_GAP_GH_BIN="$STUB" bash "$REGISTER" --record "$f" --session-id "$sid" --deny-file "$DENY" \
+  COVERAGE_GAP_GH_BIN="$STUB" bash "${SCRIPT:-$REGISTER}" --record "$f" --session-id "$sid" --deny-file "$DENY" \
     --project-dir "${PROJ:-$OWNED}" --home-dir "$HOME_DIR" "$@"
 }
 list() { COVERAGE_GAP_GH_BIN="$STUB" bash "$REGISTER" --list; }
@@ -140,7 +140,22 @@ for leak in "Seen in laurigates/widgets." "The zephyr cluster." "Under /home/ali
     check "D blocked ($leak$flag)" "$OUT" "OUTCOME=BLOCKED"
   done
 done
+# private_terms: from the user's settings reach the scan as well.
+mkdir -p "$HOME_DIR/.claude"
+printf -- '---\nprivate_terms:\n  - quokka\n---\n' > "$HOME_DIR/.claude/session-plugin.local.md"
+OUT=$(run "$(record "gap: leaky-gap" "Operation: restart quokka by hand")" "$SID1")
+check "D a private_terms entry blocks" "$OUT" "OUTCOME=BLOCKED"
+rm "$HOME_DIR/.claude/session-plugin.local.md"
 check_eq "D no gh call at all" "$(wc -l < "$GH_LOG" | tr -d ' ')" 0
+# No scan verdict, no post: a copy of the script whose scanner is missing.
+mkdir -p "$SANDBOX/unscanned/scripts" "$SANDBOX/unscanned/.claude-plugin"
+cp "$REGISTER" "$SANDBOX/unscanned/scripts/"
+cp "$SCRIPT_DIR/../../.claude-plugin/plugin.json" "$SANDBOX/unscanned/.claude-plugin/"
+OUT=$(SCRIPT="$SANDBOX/unscanned/scripts/coverage-gap-register.sh" run "$(good)" "$SID1"); rc=$?
+check_eq "D without a scan exit 1" "$rc" 1
+check "D without a scan failed" "$OUT" "OUTCOME=FAILED"
+check "D without a scan reason" "$OUT" "REASON=scan_failed"
+check_eq "D without a scan no gh call" "$(wc -l < "$GH_LOG" | tr -d ' ')" 0
 
 # === E: a WARN finding waits for the question =====================================
 REC=$(record "gap: warn-gap" "Operation: query db.internal by hand")
@@ -152,14 +167,24 @@ check_eq "E no gh call" "$(wc -l < "$GH_LOG" | tr -d ' ')" 0
 OUT=$(run "$REC" "$SID1" --approved)
 check "E posted once approved" "$OUT" "OUTCOME=RECORDED"
 
-# === F: no deny file, no post =====================================================
+# === F: no usable deny file, no post ==============================================
+# An empty file is what a failed `gh repo list > file` leaves behind. The scan
+# ignores comments and terms under three characters.
 reset
-for args in "" "--deny-file $SANDBOX/absent.txt"; do
+: > "$SANDBOX/empty.txt"
+printf '# private repos\n\n  \nab\n' > "$SANDBOX/no-terms.txt"
+cp "$DENY" "$SANDBOX/unreadable.txt"; chmod 000 "$SANDBOX/unreadable.txt"
+deny_cases=("" "--deny-file $SANDBOX/absent.txt" "--deny-file $SANDBOX/empty.txt" "--deny-file $SANDBOX/no-terms.txt")
+# root reads any file, so the case would prove nothing there.
+[ -r "$SANDBOX/unreadable.txt" ] || deny_cases+=("--deny-file $SANDBOX/unreadable.txt")
+for args in "${deny_cases[@]}"; do
   # shellcheck disable=SC2086  # $args is a flag and its value, split on purpose
   OUT=$(COVERAGE_GAP_GH_BIN="$STUB" bash "$REGISTER" --record "$(good)" --session-id "$SID1" --project-dir "$OWNED" $args); rc=$?
   check_eq "F exit 2 ($args)" "$rc" 2
   check "F names the deny file ($args)" "$OUT" "REASON=usage: --deny-file"
 done
+OUT=$(COVERAGE_GAP_GH_BIN="$STUB" bash "$REGISTER" --record "$(good)" --session-id "$SID1" --project-dir "$OWNED" --deny-file <(echo zephyr))
+check "F a pipe is refused" "$OUT" "REASON=usage: --deny-file"
 check_eq "F no gh call" "$(wc -l < "$GH_LOG" | tr -d ' ')" 0
 
 # === H-J: the register is found, never created ====================================
@@ -185,7 +210,7 @@ check_eq "K no blank row in an empty list" "$(list | grep -c '^$')" 0
 # === K: only trusted comments count; a second page is read =========================
 reset
 cat > "$STATE/comments.json" <<'JSON'
-[{"author_association":"NONE","body":"gap: outsider-gap\nrun: aaaaaaaaaaaa\n\nOperation: x"},
+[{"author_association":"CONTRIBUTOR","body":"gap: outsider-gap\nrun: aaaaaaaaaaaa\n\nOperation: x"},
  {"author_association":"NONE","body":"gap: wait-for-remote-job\nrun: bbbbbbbbbbbb\n\nOperation: x"},
  {"author_association":"OWNER","body":"See gap: wait-for-remote-job\nrun: cccccccccccc"}]
 [{"author_association":"MEMBER","body":"gap: second-page\r\nrun: dddddddddddd\r\n\r\nOperation: a | b"}]
@@ -231,6 +256,21 @@ check_eq "L a deferred record makes no gh call" "$(wc -l < "$GH_LOG" | tr -d ' '
 OUT=$(run "$(good)" "$SID1" --approved)
 check "L posted once approved" "$OUT" "OUTCOME=RECORDED"
 PROJ=""
+
+# A sighting from another owner's repository is the second run once approved.
+reset
+PROJ=""; run "$(good)" "$SID1" >/dev/null
+PROJ="$SANDBOX/other"
+OUT=$(run "$(good)" "$SID2")
+check "L second run deferred" "$OUT" "OUTCOME=DEFERRED"
+check "L the first run is listed" "$(list)" "GAP_1=wait-for-remote-job|1|open|"
+OUT=$(run "$(good)" "$SID2" --approved)
+check "L the approved second run is ready" "$OUT" "PROMOTE_READY=true"
+PROJ=""
+# The register's own owner is not a private term.
+reset
+OUT=$(run "$(record "gap: owner-named" "Operation: list the laurigates plugins by hand")" "$SID1")
+check "L the register owner's name is allowed" "$OUT" "OUTCOME=RECORDED"
 
 # === M: a resolved gap is not proposed again ========================================
 reset

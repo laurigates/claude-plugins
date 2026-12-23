@@ -17,7 +17,8 @@
 # "Coverage gaps:" in the repository session-plugin's own plugin.json names.
 #
 # --record posts without a question only when both hold:
-#   - check-issue-draft.sh --audience public returns OK for the record;
+#   - check-issue-draft.sh --audience public returns OK for the record. The
+#     deny file must be readable and list a term, or --record is a usage error;
 #   - every remote of the calling repository (--project-dir, default the current
 #     directory) is on github.com and belongs to the register's owner. Another
 #     owner, another host or no remote at all is DEFERRED.
@@ -105,8 +106,12 @@ slug=""
 if [ "$mode" = record ]; then
   [ -f "$record" ] || usage_error "record not found: $record"
   [ -n "$session_id" ] || usage_error "--session-id <id> is required"
-  # [ -f "" ] is false, so an omitted --deny-file fails here too.
-  [ -f "$deny_file" ] || usage_error "--deny-file <file> is required and must exist"
+  # The scan reads an unreadable or empty file as "no private terms", which is
+  # also what a failed `gh repo list > file` leaves. It ignores terms under three
+  # characters. An omitted --deny-file fails here too; so does a pipe, which
+  # would be empty by the time the scan reads it.
+  { [ -f "$deny_file" ] && grep -qE '^[[:space:]]*[^#[:space:]].+[^[:space:]]' "$deny_file" 2>/dev/null; } \
+    || usage_error "--deny-file <file> is required: a readable file with at least one term of 3 characters"
   slug=$(sed -n '1s/^gap: \([a-z0-9-]\{3,60\}\)[[:space:]]*$/\1/p' "$record")
   [ -n "$slug" ] || usage_error "the first line must be 'gap: <slug>', the slug 3 to 60 of a-z, 0-9 and -"
   grep -q '^Operation: .' "$record" || usage_error "the record needs an 'Operation: <one line>' line"

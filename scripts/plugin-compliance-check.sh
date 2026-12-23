@@ -1133,7 +1133,13 @@ check_skill_body() {
       # covers, and a pass that does not qualify is skipped silently, so those
       # operations were never mentioned. The check runs on every run, needs no
       # skill to attach a finding to, and Step 5 always prints its result.
+      # PROMOTE_READY: a record approved in Step 4 can be a gap's second run,
+      # and nothing else would tell the user it is ready.
       report_section=$(awk '/^### Step 5: Report/{f=1; next} /^### /{f=0} f' "$skill_file")
+      if ! grep -qF -- "PROMOTE_READY=true" <<<"$ask_section"; then
+        issues+=("❌ ${plugin}/${skill_name}: Step 4 must retain 'PROMOTE_READY=true' (an approved second sighting is reported as ready to promote)")
+        has_errors=true
+      fi
       for token in "Coverage-gap check, every run" "needs no existing plugin or skill"; do
         if ! grep -qF -- "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (uncovered operations are looked for before any pass qualifies)")

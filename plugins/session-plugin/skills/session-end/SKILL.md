@@ -88,15 +88,23 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh" --session-id
 ```
 
 **Coverage-gap check, every run.** List the multi-step operations this session
-did by hand, starting from the distill summary's `HAND_ROLLED_COUNT` and then
-from the conversation. For each one, look for cover in the session's skill
-list, the recipes (`just --list`, `just -g --list`) and the rules, and sort it:
+or its subagents did by hand. One operation is one result someone would ask
+for: the scripts, waits and checks that served it belong to it, and a diagnosis
+counts when its steps would be the same next time. Start from the distill
+summary: when `HAND_ROLLED_COUNT` is above 0, run that collector again without
+`--summary` for the script names. Then go through the conversation.
+
+For each one, look for cover in the session's skill list, the recipes
+(`just --list`, `just -g --list`) and the rules. A description does not settle
+a close match: read the nearest skill and its references before calling it a
+gap. The first row that fits decides:
 
 | Finding | Goes to |
 |---|---|
-| Nothing covers it, or the nearest skill stopped short of the step done by hand, and another repo could need it | Distill as a `[GAP]`; it needs no existing plugin or skill to attach to |
-| Nothing covers it, and it is specific to this repo | Distill as a `[NEW]` script, recipe or project skill |
+| A loaded skill, recipe or rule covers it, or the session itself turned it into one | Counted as covered; no other action |
 | A skill, recipe or rule covers it but was not loaded | The Step 5 line, by name; no other action |
+| It is specific to this repo, or this repo's own skill or recipe stopped short of it | Distill as a `[NEW]` or `[UPDATE]` script, recipe or project skill |
+| Nothing covers it, or the nearest skill stopped short of the step done by hand, and another repo could need it | Distill as a `[GAP]`; it needs no existing plugin or skill to attach to |
 
 ### Step 2: Qualify each pass and sort its items into two lanes
 
@@ -239,6 +247,9 @@ Then run the approved items:
 - **Distill `[GAP]` deferrals** — print each record's text with the pending
   items, then post a selected one from the paths its `DEFERRED:` line names:
   `bash "${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh" --record <record> --session-id "${CLAUDE_SESSION_ID}" --deny-file <deny file> --approved`.
+  When that prints `PROMOTE_READY=true` and its `[PROMOTE]` was not in the
+  question, name the gap as ready to promote in the Step 5 report and the
+  handoff prompt's `Open items`.
 - **Workflow capture deferrals** — file each selected draft from the path its
   `DEFERRED:` line names (`gh issue create -R <tracker> --body-file <path>`);
   its scripted scan already passed.
@@ -258,7 +269,7 @@ files edited, issues and PRs filed), which passes were skipped as not
 qualifying, the backlog line, and any `not queried` line. Always print the
 coverage-gap check's result, also when it found nothing:
 
-- `coverage gaps: N operations checked, R recorded, W waiting, D dropped (<reason each>)`
+- `coverage gaps: N operations checked: C covered, H for this repo, R recorded, W waiting, D dropped (<slug and reason for each waiting or dropped>)`
 - `covered but not loaded: <names>`, or `none`
 
 ### Step 6: Handoff prompt

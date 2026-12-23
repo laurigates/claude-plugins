@@ -548,8 +548,10 @@ Q_LOOP='until gh run list --json status | grep -q completed; do sleep 15; done'
   jq -cn '{toolUseResult:{type:"update",filePath:"/tmp/x/old.sh"}}'
   bash_line 'until test -f ready; do :; done'           # a loop that does not wait
   bash_line 'sleep 5'                                   # a wait without a loop
+  # A script written into the repo: neither a scratch script nor, for the loop in
+  # its body, a wait loop.
   bash_line 'cat > src/gen.sh <<EOF
-echo hi
+until test -f ready; do sleep 5; done
 EOF'
 } > "$Q_PROJECTS/-q-neg/$Q_NEG_SID.jsonl"
 run_q() {
@@ -580,6 +582,18 @@ hr=$(hand_rolled "$(run_q 88888888-8888-8888-8888-888888888888)")
 check "Q: for loop with sleep counted" "$hr" "WAIT_LOOP_COUNT=1"
 check "Q: cat with the redirect last" "$hr" "SCRIPT_1=a.sh"
 check "Q: tee with a heredoc" "$hr" "SCRIPT_2=b.py"
+# Each scratch directory name counts on its own, and so does each script type.
+{
+  created /var/folders/x/T/tmp.a/a.mjs
+  created /x/scratchpad/b.jq
+  created /x/tmp/c.zsh
+  bash_line 'while ! curl -sf localhost; do sleep 2; done'
+} > "$Q_PROJECTS/-q-slug/aaaaaaaa-0000-0000-0000-000000000001.jsonl"
+hr=$(hand_rolled "$(run_q aaaaaaaa-0000-0000-0000-000000000001)")
+check "Q: T directory" "$hr" "SCRIPT_1=a.mjs"
+check "Q: scratchpad directory" "$hr" "SCRIPT_2=b.jq"
+check "Q: tmp directory" "$hr" "SCRIPT_3=c.zsh"
+check "Q: while loop with sleep counted" "$hr" "WAIT_LOOP_COUNT=1"
 # The listing is capped, and says so.
 for i in $(seq 1 25); do created "/tmp/many/s$i.sh"; done > "$Q_PROJECTS/-q-slug/99999999-9999-9999-9999-999999999999.jsonl"
 hr=$(hand_rolled "$(run_q 99999999-9999-9999-9999-999999999999)")

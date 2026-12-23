@@ -720,13 +720,13 @@ done
 # ---------------------------------------------------------------------------
 # HAND_ROLLED — "S<TAB><path>" per script created under a scratch directory
 # (Write tool, or a cat/tee heredoc in a Bash command), "L" per Bash command
-# whose loop waits with `sleep`. A command that writes a script is not also read
-# as a loop: the loop is usually in the heredoc body.
+# whose loop waits with `sleep`. A command that writes a script anywhere is not
+# also read as a loop: the loop is usually in the heredoc body.
 # ---------------------------------------------------------------------------
 # shellcheck disable=SC2016  # a jq program: $written is a jq variable, not shell
 HAND_ROLLED_JQ='
-  def scratch_script: test("(^|/)(scratchpad|tmp|T)/")
-    and test("\\.(sh|bash|zsh|py|mjs|cjs|js|ts|jq|awk)$");
+  def script: test("\\.(sh|bash|zsh|py|mjs|cjs|js|ts|jq|awk)$");
+  def scratch_script: script and test("(^|/)(scratchpad|tmp|T)/");
   if (.toolUseResult | type) == "object" then
     .toolUseResult | select(.type == "create") | .filePath
     | select(type == "string" and scratch_script) | "S\t" + .
@@ -735,8 +735,8 @@ HAND_ROLLED_JQ='
     | .input.command | select(type == "string")
     | [ split("\n")[] | select(test("\\b(cat|tee)\\b.*<<"))
         | scan("(?:>{1,2}|\\btee(?:\\s+-a)?\\s)\\s*[\"\u0027]?([^\\s\"\u0027<>;|&]+)") | .[0]
-        | select(scratch_script) ] as $written
-    | if ($written | length) > 0 then $written[] | "S\t" + .
+        | select(script) ] as $written
+    | if ($written | length) > 0 then $written[] | select(scratch_script) | "S\t" + .
       elif test("\\b(until|while|for)\\b[\\s\\S]*\\bdo\\b[\\s\\S]*\\bsleep\\s") then "L"
       else empty end
   else empty end
