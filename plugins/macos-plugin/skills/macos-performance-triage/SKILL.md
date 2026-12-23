@@ -2,10 +2,10 @@
 name: macos-performance-triage
 description: Live macOS performance triage — attribute heat or high CPU/GPU (WindowServer, a browser/Electron app) to its process. Use when fans spin up, the Mac is hot or slow.
 user-invocable: false
-allowed-tools: Bash(uname *), Bash(ps *), Bash(top *), Bash(pgrep *), Bash(uptime *), Bash(vm_stat*), Bash(sysctl *), Bash(macmon *), Bash(btm *), Bash(sample *), Bash(spindump *), Bash(sudo powermetrics *), Bash(samply *), Bash(hyperfine *), Bash(brew install *), Bash(brew list *), Read, Grep, Glob
+allowed-tools: Bash(uname *), Bash(ps *), Bash(top *), Bash(pgrep *), Bash(uptime *), Bash(vm_stat*), Bash(sysctl *), Bash(macmon *), Bash(btm *), Bash(sample *), Bash(spindump *), Bash(sudo powermetrics *), Bash(samply *), Bash(hyperfine *), Bash(brew install *), Bash(brew list *), Bash(jq *), Read, Grep, Glob
 created: 2026-06-30
-modified: 2026-10-14
-reviewed: 2026-06-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # macOS Performance Triage (Apple Silicon)
@@ -66,7 +66,7 @@ load + frequency, GPU, ANE, package power, temps) but **without sudo**, via a
 private IOReport API. One-shot, scriptable snapshot:
 
 ```bash
-macmon pipe -s 1 | jq -c '{cpu_W:.cpu_power, gpu_W:.gpu_power, ane_W:.ane_power, ecpu_usage, pcpu_usage, gpu_usage, temp}'
+macmon pipe -s 1 | jq -c '{cpu_W:.cpu_power, gpu_W:.gpu_power, ane_W:.ane_power, cpu_active_ratio, gpu_active_ratio, cpu_tiers:[.cpu_tiers[]|{label,active_ratio}], temp}'
 ```
 
 Live TUI: `macmon`. Process/thread breakdown TUI: `btm` (bottom, Rust).
@@ -134,7 +134,7 @@ binaries:
 
 ```bash
 samply record ./my-program        # launch + record
-samply record --pid 12345         # attach to a running PID
+samply record --pid 12345         # attach to a running PID (run `samply setup` once first)
 ```
 
 - **Instruments** is more capable (adds GPU, ANE, Metal, PMC counters) but the UI

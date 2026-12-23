@@ -14,7 +14,7 @@ Workflow Status:
   test.yml              [PASS | MISSING]
 
 container-build.yml Checks:
-  checkout              v6              [PASS | OUTDATED]
+  checkout              v7              [PASS | OUTDATED]
   build-push-action     v7              [PASS | OUTDATED]
   Multi-platform        amd64,arm64     [PASS | MISSING]
   Caching               GHA cache       [PASS | MISSING]
@@ -38,12 +38,14 @@ Overall: X issues found
 ## Container Build Template
 
 ```yaml
-name: Build Container
+name: "Container: Build"
 
 on:
   push:
     branches: [main]
-    tags: ['v*.*.*']
+    tags:
+      - 'v*.*.*'
+      - '*-v*.*.*'   # release-please component tags, matched by type=match below
   pull_request:
     branches: [main]
 
@@ -58,10 +60,9 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write  # Required for provenance/SBOM attestations
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: docker/setup-buildx-action@v4.4.1
 
@@ -105,12 +106,12 @@ jobs:
       - name: Job summary
         if: always()
         run: |
-          echo "## Container Build" >> $GITHUB_STEP_SUMMARY
-          echo "- **Image**: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Digest**: \`${{ steps.build-push.outputs.digest }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags**:" >> $GITHUB_STEP_SUMMARY
+          echo "## Container Build" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Image**: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Digest**: \`${{ steps.build-push.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tags**:" >> "$GITHUB_STEP_SUMMARY"
           echo '${{ steps.meta.outputs.tags }}' | while read -r tag; do
-            echo "  - \`$tag\`" >> $GITHUB_STEP_SUMMARY
+            echo "  - \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
           done
 ```
 
@@ -135,7 +136,7 @@ For persisting BuildKit `--mount=type=cache` mounts across CI runs:
 ```yaml
 - name: Cache BuildKit mounts
   id: cache
-  uses: actions/cache@v5.1.0
+  uses: actions/cache@v6.1.0
   with:
     path: buildkit-cache
     key: ${{ runner.os }}-buildkit-${{ hashFiles('package.json', 'bun.lock') }}
@@ -158,7 +159,7 @@ For persisting BuildKit `--mount=type=cache` mounts across CI runs:
 ## Test Workflow Template (Node)
 
 ```yaml
-name: Tests
+name: "Test: Suite"
 
 on:
   push:
@@ -166,15 +167,18 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: 'npm'
 
       - run: npm ci
@@ -192,7 +196,7 @@ second dependency dashboard and a second runner contending on the same
 `renovate/*` branches.
 
 ```yaml
-name: Renovate
+name: "Renovate: Run"
 
 on:
   schedule:
@@ -230,12 +234,12 @@ jobs:
 ## Claude Auto-Fix Workflow Template
 
 ```yaml
-name: Claude Auto-fix CI Failures
+name: "Auto-fix: CI failures"
 
 on:
   workflow_run:
-    # Customize: list the CI workflow names to monitor for failures
-    workflows: ["CI"]
+    # Customize: the exact `name:` of each CI workflow to monitor for failures
+    workflows: ["Test: Suite"]
     types: [completed]
 
   # Manual trigger for testing — provide the failed run ID
@@ -256,11 +260,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    # Only run on failures, skip auto-fix commits (loop prevention)
+    # Only run on failures, skip auto-fix commits (loop prevention) and runs from
+    # forks: workflow_run has a write token and secrets, and a fork controls the logs
     if: >
       (github.event_name == 'workflow_dispatch') ||
       (
         github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
         !startsWith(github.event.workflow_run.head_commit.message, 'fix(auto):')
       )
 
@@ -274,7 +280,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_branch || github.ref }}
           fetch-depth: 0
@@ -287,9 +293,9 @@ jobs:
       # - Code generation or build prerequisites
       #
       # Examples:
-      #   - uses: actions/setup-node@v6.5.0
+      #   - uses: actions/setup-node@v7.2.0
       #     with:
-      #       node-version: '22'
+      #       node-version: '26'
       #   - run: npm ci
 
       - name: Gather failure context
@@ -352,11 +358,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Filter by branch prefix here: a search for `head:auto-fix/` does not
+          # match branches that only start with it, so the cap would never apply
           EXISTING_PRS=$(gh pr list \
-            --search "auto-fix in:title head:auto-fix/" \
             --state open \
-            --json number \
-            -q 'length')
+            --limit 200 \
+            --json headRefName \
+            -q '[.[] | select(.headRefName | startswith("auto-fix/"))] | length')
 
           if [ "${EXISTING_PRS}" -gt "2" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -439,7 +447,7 @@ jobs:
 
             Create issue with `gh issue create`:
             - Title: `CI failure: {workflow name} on {branch}` (under 70 chars)
-            - Labels: `bug,ci-failure`
+            - Labels: `bug,ci-failure` (leave out any the repo does not have; `gh issue create` fails on an unknown label)
             - Body: failure summary, root cause, link to run, suggested approach, why not auto-fixed
 
             If PR failure, comment on PR #${{ steps.context.outputs.pr_number }} with issue link.
@@ -457,6 +465,6 @@ jobs:
           claude_args: |
             --model opus
             --effort low
-            --allowedTools "Edit,MultiEdit,Write,Read,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(yarn:*),Bash(pnpm:*),Bash(bun:*),Bash(bunx:*),Bash(pip:*),Bash(python:*),Bash(cargo:*),Bash(go:*),Bash(make:*),Bash(just:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git switch:*),Bash(git checkout -b:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(gh run view:*),Bash(gh run list:*),Bash(ls:*),Bash(find:*),Bash(grep:*),Bash(cat:*)"
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(yarn:*),Bash(pnpm:*),Bash(bun:*),Bash(bunx:*),Bash(pip:*),Bash(python:*),Bash(cargo:*),Bash(go:*),Bash(make:*),Bash(just:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git switch:*),Bash(git checkout -b:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(gh run view:*),Bash(gh run list:*),Bash(ls:*),Bash(find:*),Bash(grep:*),Bash(cat:*)"
             --max-turns 50
 ```

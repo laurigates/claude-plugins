@@ -3,16 +3,17 @@
 # taskwarrior hooks directory. Invoked by /taskwarrior:install-native-hooks
 # ONLY on explicit user request — never by chezmoi apply or a SessionStart hook.
 #
-# Resolves the hooks dir from taskwarrior's own config (data.location/hooks),
-# falling back to ~/.task/hooks, and copies the on-add / on-modify templates
-# with the execute bit set.
+# Resolves the hooks dir from taskwarrior's own config (hooks.location, else
+# data.location/hooks), falling back to ~/.task/hooks, and copies the on-add /
+# on-modify / on-exit templates with the execute bit set.
 #
 # Flags:
 #   --templates-dir=<dir>  Directory holding the template hook files (required)
 #   --check                Report what would be installed without copying
 #   --uninstall            Remove the plugin's hooks instead of installing
 #
-# Output: structured KEY=VALUE block. Exit 0 on success, 1 on error.
+# Output: structured KEY=VALUE block. Exit 0 on success, 1 on error, 2 on an
+# unknown argument (a mistyped --check must not install).
 
 set -uo pipefail
 
@@ -24,7 +25,11 @@ while [ $# -gt 0 ]; do
     --templates-dir) shift; tmpl_dir="${1:-}" ;;
     --check) mode="check" ;;
     --uninstall) mode="uninstall" ;;
-    *) ;;
+    *)
+      echo "install-hooks.sh: unknown argument: $1" >&2
+      echo "usage: install-hooks.sh --templates-dir <dir> [--check | --uninstall]" >&2
+      exit 2
+      ;;
   esac
   shift
 done
@@ -39,14 +44,19 @@ if ! command -v task >/dev/null 2>&1; then
   exit 1
 fi
 
-# Resolve hooks dir: <data.location>/hooks, expanding a leading ~.
-data_loc=$(task _get rc.data.location 2>/dev/null || true)
-case "$data_loc" in
-  "~"/*) data_loc="${HOME}/${data_loc#~/}" ;;
-  "~") data_loc="${HOME}" ;;
-esac
-[ -z "$data_loc" ] && data_loc="${HOME}/.task"
-hooks_dir="${data_loc}/hooks"
+# Resolve hooks dir: hooks.location when set, else <data.location>/hooks.
+expand_home() {
+  case "$1" in
+    "~"/*) printf '%s\n' "${HOME}/${1#\~/}" ;;
+    "~") printf '%s\n' "${HOME}" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+hooks_dir=$(expand_home "$(task _get rc.hooks.location 2>/dev/null || true)")
+if [ -z "$hooks_dir" ]; then
+  data_loc=$(expand_home "$(task _get rc.data.location 2>/dev/null || true)")
+  hooks_dir="${data_loc:-${HOME}/.task}/hooks"
+fi
 echo "HOOKS_DIR=${hooks_dir}"
 
 hook_names=(on-add-taskwarrior-plugin on-modify-taskwarrior-plugin on-exit-taskwarrior-plugin)

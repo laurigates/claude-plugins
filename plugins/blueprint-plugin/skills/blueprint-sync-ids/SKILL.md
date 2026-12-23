@@ -1,11 +1,11 @@
 ---
 created: 2026-01-20
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Scan blueprint docs and assign missing PRD/ADR/PRP/WO IDs. Use when assigning IDs to docs; --dry-run to preview, --link-issues to create GitHub issues for orphans.
 args: "[--dry-run] [--link-issues]"
 argument-hint: "--dry-run to preview changes, --link-issues to create GitHub issues for orphans"
-allowed-tools: Read, Write, Edit, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-sync-ids.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(jq *), Bash(gh issue create *), AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-sync-ids.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh --registry-reconcile *), Bash(git log *), Bash(jq *), Bash(mv "$MANIFEST.removal" "$MANIFEST"), Bash(gh issue create *), Bash(echo *), AskUserQuestion
 model: sonnet
 effort: medium
 name: blueprint-sync-ids
@@ -51,26 +51,9 @@ interactively (explicit intent overrides quiet; see ADR-0020).
 
 ## Steps
 
-### Step 1: Initialize ID Registry
+### Step 1: Check the manifest
 
-Check if `id_registry` exists in manifest:
-
-```bash
-jq -e '.id_registry' docs/blueprint/manifest.json >/dev/null 2>&1
-```
-
-If not, initialize it:
-
-```json
-{
-  "id_registry": {
-    "last_prd": 0,
-    "last_prp": 0,
-    "documents": {},
-    "github_issues": {}
-  }
-}
-```
+Without `docs/blueprint/manifest.json`, stop: "Run `/blueprint:init` first".
 
 ### Step 2: Run the read-only ID audit
 
@@ -89,11 +72,11 @@ bash "${CLAUDE_SKILL_DIR}/scripts/blueprint-sync-ids.sh" --home-dir "$HOME"
 Parse `STATUS=` and `ISSUES:` from the output:
 
 - `PRD_NEEDS_ID` / `ADR_NEEDS_ID` / `PRP_NEEDS_ID` / `WO_NEEDS_ID` and the
-  `needs_id` issues are the documents to assign IDs to in Step 7 (each carries
+  `needs_id` issues are the documents to assign IDs to in Step 3 (each carries
   `DOC=` and, for ADRs/WOs, the `EXPECTED=` filename-derived ID).
 - `ADR_MISMATCH` / `WO_MISMATCH` and the `id_mismatch` issues (`HAS=` vs
   `EXPECTED=`) are documents whose frontmatter id disagrees with their filename
-  — reconcile these in Step 7, never silently. `STATUS=ERROR` indicates at least
+  — reconcile these in Step 3, never silently. `STATUS=ERROR` indicates at least
   one mismatch, duplicate, or registry conflict.
 - `ADR_DIR` is the ADR directory scanned (`none` if absent);
   `ADR_FRONTMATTER_ONLY` counts ADRs numbered only in frontmatter.
@@ -110,7 +93,7 @@ Parse `STATUS=` and `ISSUES:` from the output:
     junk entry or the old key of a re-id'd document. The engine prunes it. A
     file with no frontmatter keeps its entry unless the key is malformed.
   - `REGISTRY_UNREGISTERED` / `unregistered` (WARN): the id is not in
-    `documents`. Add it in Step 7.
+    `documents`. Step 4 adds it.
   - `REGISTRY_ID_PATH_MISMATCH` / `id_path_mismatch` (ERROR): the id is
     registered under another path (`REGISTRY_PATH=`); outside the engine's scan
     set, also the path registered under another id (`REGISTRY=`). A swapped
@@ -118,24 +101,27 @@ Parse `STATUS=` and `ISSUES:` from the output:
   - `REGISTRY_FIELD_DRIFT` / `registry_field_drift` (INFO): derived fields
     (`FIELDS=`) differ from frontmatter; the engine refreshes them.
   - `REGISTRY_PATH_MISSING` / `registry_path_missing` (ERROR): a `documents`
-    `path` not on disk. Step 7a removes the entry once git confirms the deletion.
+    `path` not on disk. Step 5 removes the entry once git confirms the deletion.
   - `REGISTRY_PATH_IGNORED` / `registry_path_ignored` (INFO): the missing path
     is git-ignored (work orders) or outside a sparse checkout. Keep the entry.
   - `ADR_NUMBER_RESERVED` / `adr_number_reserved` (INFO): a deleted ADR's entry.
     Keep it: it is the only thing reserving the number
     (`/blueprint:adr-validate`'s registry check; there is no ADR counter).
   - `COUNTER_STALE` / `counter_stale` (WARN): a `last_*` counter is below the
-    highest id of its kind on disk (`MAX_ON_DISK=`). Raise it before Step 7.
-- `GH_ISSUE_MAPPINGS` and `MANIFEST_PRESENT` summarise the reverse-index build
-  (Step 9 detail below).
+    highest id of its kind on disk (`MAX_ON_DISK=`). Step 4 raises it.
+- `GH_ISSUE_MAPPINGS` counts the distinct GitHub issues mapped to documents.
 - On WARN/ERROR, `REASON=` names the first finding as `<type>: <detail>`.
 
-The audit is read-only; it makes no edits. Surface its counts as the Step 6
-report and proceed to the mutating steps.
+The audit is read-only; it makes no edits. Report its counts. With `--dry-run`,
+stop here.
 
-### Step 7: Assign IDs (unless `--dry-run`)
+### Step 3: Assign IDs (unless `--dry-run`)
 
-For each document needing an ID:
+For each document needing an ID, insert `id:` after the opening `---` of its
+frontmatter. A document without frontmatter gets a block on line 1; ask for the
+other fields its schema requires (`status`, `created`, `modified`; a PRP also
+`reviewed`, `confidence`, `domain`) rather than inventing them. The manifest is
+not edited here: Step 4 derives the registry from the frontmatter.
 
 PRD and PRP ids come from the shared helper, which prints max(`id_registry.last_<kind>`,
 highest id of that kind on disk) + 1. The counter alone can repeat an id that a
@@ -147,30 +133,26 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind PRD
 bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-next-id.sh" --kind PRP
 ```
 
-**PRDs**:
-1. Get the next ID from `blueprint-next-id.sh --kind PRD` (prints `PRD-NNN`)
-2. Insert into frontmatter after first `---`:
-   ```yaml
-   id: PRD-001
-   ```
-3. Update manifest: set `last_prd` to the assigned number, add to `documents`
+ADR and work-order ids come from the filename:
 
-**ADRs**:
-1. Derive ID from filename: `0003-title.md` → `ADR-0003`, `ADR-003-title.md` → `ADR-003`
-2. Insert into frontmatter
-3. Add to manifest `documents`
+| Kind | Filename | ID |
+|------|----------|----|
+| ADR | `0003-title.md` | `ADR-0003` |
+| ADR | `ADR-003-title.md` | `ADR-003` |
+| Work-order | `003-task.md` | `WO-003` |
 
-**PRPs**:
-1. Get the next ID from `blueprint-next-id.sh --kind PRP` (prints `PRP-NNN`)
-2. Insert into frontmatter
-3. Update manifest: set `last_prp` to the assigned number, add to `documents`
+### Step 4: Reconcile the registry (unless `--dry-run`)
 
-**Work-Orders**:
-1. Derive ID from filename: `003-task.md` → `WO-003`
-2. Insert into frontmatter
-3. Add to manifest `documents`
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh" --registry-reconcile
+```
 
-### Step 7a: Remove entries of deleted documents (unless `--dry-run`)
+It derives `id_registry` from the documents: `path`, `title`, `status`, `created`,
+`relates_to` and `github_issues` per id, the reverse `github_issues` index, and the
+`last_*` counters. It creates the block when it is missing. Check `STATUS=OK`; each
+`ACTION=` line is one change. Do not write these fields by hand.
+
+### Step 5: Remove entries of deleted documents (unless `--dry-run`)
 
 The engine never removes an entry whose path is missing, because the path may
 exist in another clone. For each `registry_path_missing` row (`ID=`, `PATH=`),
@@ -200,48 +182,9 @@ fi
 # registry-removal:end
 ```
 
-Report each `KEPT:` line in Step 11.
+Report each `KEPT:` line in Step 7.
 
-### Step 8: Extract Titles and Links
-
-For each document, also extract:
-- **Title**: First `# ` heading or frontmatter `name`/`title` field
-- **Existing links**: `relates-to`, `implements`, `github-issues` from frontmatter
-- **Status**: From frontmatter
-
-Store in manifest registry:
-
-```json
-{
-  "documents": {
-    "PRD-001": {
-      "path": "docs/prds/user-auth.md",
-      "title": "User Authentication",
-      "status": "Active",
-      "relates_to": ["ADR-0003"],
-      "github_issues": [42],
-      "created": "2026-01-15"
-    }
-  }
-}
-```
-
-### Step 9: Build GitHub Issue Index
-
-The Step 2 audit already groups the manifest's per-document `github_issues`
-arrays into the reverse index (`GH_ISSUE_MAPPINGS=` reports how many distinct
-issue numbers map to documents). Write that reverse index into the manifest:
-
-```json
-{
-  "github_issues": {
-    "42": ["PRD-001", "PRP-002"],
-    "45": ["WO-003"]
-  }
-}
-```
-
-### Step 10: Create Issues for Orphans (if `--link-issues`)
+### Step 6: Create Issues for Orphans (if `--link-issues`)
 
 For each document without `github-issues`:
 
@@ -268,18 +211,19 @@ gh issue create \
 {Brief description from document}
 
 ---
-*Auto-generated by /blueprint:sync-ids*" \
-  --label "{type-label}"
+*Auto-generated by /blueprint:sync-ids*"
 ```
 
-Update document frontmatter and manifest with new issue number.
+Add `--label` only for a label the repository has: `gh issue create` fails on an
+unknown one. Add the issue number to the document's `github-issues`, then run the
+Step 4 command again.
 
 `sync-ids` is a deterministic task and keeps no run state in the tracked
 manifest (ADR-0027, #3548): do not write `task_registry["sync-ids"]`
 `last_completed_at`, `last_result` or `stats`. The only manifest changes are
-the `id_registry` edits made in Steps 1–10.
+the `id_registry` edits of Steps 4–6.
 
-### Step 11: Final Report
+### Step 7: Final Report
 
 ```
 ID Sync Complete
@@ -332,7 +276,6 @@ After sync, manifest includes:
         "title": "User Authentication",
         "status": "Active",
         "relates_to": ["ADR-0003"],
-        "implements": [],
         "github_issues": [42],
         "created": "2026-01-10"
       },
@@ -340,7 +283,6 @@ After sync, manifest includes:
         "path": "docs/adrs/0003-session-storage.md",
         "title": "Session Storage Strategy",
         "status": "Accepted",
-        "domain": "authentication",
         "relates_to": ["PRD-001"],
         "github_issues": [],
         "created": "2026-01-12"

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-07-04
-reviewed: 2026-02-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: claude-blog-sources
 description: Fetch Claude Blog and official Claude Code docs. Use when researching Claude Code capabilities, CLAUDE.md optimization, memory hierarchy, or @import patterns.
 user-invocable: false
@@ -23,7 +23,7 @@ context: fork
 
 ## Overview
 
-The Anthropic Claude Blog (https://www.claude.com/blog/) publishes official guidance on Claude Code features, usage patterns, and best practices. This skill provides structured access to blog content for staying current with Claude capabilities.
+The Claude Blog (https://claude.com/blog) publishes official guidance on Claude Code features, usage patterns, and best practices. This skill provides structured access to blog content for staying current with Claude capabilities.
 
 ## Primary Sources
 
@@ -34,17 +34,21 @@ The Anthropic Claude Blog (https://www.claude.com/blog/) publishes official guid
 | Topic | URL | Description |
 |-------|-----|-------------|
 | Memory management | /docs/en/memory | CLAUDE.md, auto memory, @imports, rules hierarchy |
-| Configuration | /docs/en/configuration | Settings, permissions, MCP servers |
+| Settings | /docs/en/settings | Settings files, scopes, precedence |
 | Hooks | /docs/en/hooks | Pre/post tool use hooks |
 | Claude Code overview | /docs/en/overview | Getting started, features |
+
+The full page list is https://code.claude.com/docs/llms.txt. Append `.md` to a
+page URL to get its Markdown source.
 
 Use official docs as the authoritative reference. Blog posts supplement with patterns and examples.
 
 ### Blog
 
-**Main Blog**: https://www.claude.com/blog/
+**Main Blog**: https://claude.com/blog
 
-Note: May redirect to https://website.claude.com/blog - follow redirects automatically.
+Articles live under https://claude.com/resources/articles/. Older `/blog/<slug>`
+links redirect there.
 
 ## Key Articles for Claude Code
 
@@ -52,9 +56,9 @@ Note: May redirect to https://website.claude.com/blog - follow redirects automat
 
 | Article | URL | Topic |
 |---------|-----|-------|
-| Using CLAUDE.md Files | /blog/using-claude-md-files | CLAUDE.md structure and best practices |
-| How Anthropic Teams Use Claude Code | /blog/how-anthropic-teams-use-claude-code | Internal usage patterns and workflows |
-| Claude Code on the Web | /blog/claude-code-on-the-web | Web-based features and capabilities |
+| Using CLAUDE.md Files | /resources/articles/using-claude-md-files | CLAUDE.md structure and best practices |
+| How Anthropic Teams Use Claude Code | /resources/articles/how-anthropic-teams-use-claude-code | Internal usage patterns and workflows |
+| Claude Code on the Web | /resources/articles/claude-code-on-the-web | Web-based features and capabilities |
 
 ### Article Relevance Categories
 
@@ -74,17 +78,17 @@ Note: May redirect to https://website.claude.com/blog - follow redirects automat
 
 1. **Check Recent Articles First**
    ```
-   WebSearch: site:claude.com/blog {feature_name} OR "Claude Code"
+   WebSearch: site:claude.com/resources/articles "Claude Code" {feature_name}
    ```
 
 2. **Fetch Relevant Articles**
    ```
-   WebFetch: https://www.claude.com/blog/{article-slug}
+   WebFetch: https://claude.com/resources/articles/{article-slug}
    Prompt: Extract practical guidance, examples, and best practices for {topic}
    ```
 
 3. **Cross-Reference with Documentation**
-   - Official docs: https://docs.claude.com/en/docs/claude-code/
+   - Official docs: https://code.claude.com/docs/en/
    - Compare blog insights with documentation
 
 ### Monthly Article Review Process
@@ -93,7 +97,7 @@ For staying current with Claude improvements:
 
 1. **Fetch Blog Index**
    ```
-   WebFetch: https://www.claude.com/blog/
+   WebFetch: https://claude.com/blog
    Prompt: List all articles from the past month with titles, dates, and relevance to Claude Code
    ```
 
@@ -120,18 +124,20 @@ Based on official documentation and blog posts:
 
 ### Structure Guidelines
 
-- **Keep concise**: Treat as documentation both humans and Claude need to understand quickly
+- **Keep concise**: target under 200 lines per file; longer files use more context and are followed less reliably
 - **Strategic placement**: Root for team-wide, parent dirs for monorepos, home folder for universal
-- **Use `@import`**: Reference existing docs with `@path/to/file.md` instead of duplicating content
-- **Use `CLAUDE.local.md`**: Personal preferences go here (auto-gitignored), not in shared CLAUDE.md
+- **Use `@import`**: Reference existing docs with `@path/to/file.md` instead of duplicating content. Imported files load at launch with the CLAUDE.md, so an import organizes a long file but does not reduce its context cost
+- **Use `CLAUDE.local.md`**: Personal project preferences go here, not in shared CLAUDE.md; add it to `.gitignore` yourself
 - **Use `.claude/rules/`**: Path-specific rules with `paths` frontmatter for conditional loading
 
 ### Memory Hierarchy
 
 | Layer | Purpose | Managed by |
 |-------|---------|------------|
-| CLAUDE.md | Team instructions (checked into git) | Developers |
-| CLAUDE.local.md | Personal preferences (gitignored) | Individual |
+| Managed policy CLAUDE.md | Organization-wide instructions | IT/DevOps |
+| ~/.claude/CLAUDE.md | Personal instructions, all projects | Individual |
+| CLAUDE.md | Team instructions (checked into git); a repo may use `AGENTS.md` instead | Developers |
+| CLAUDE.local.md | Personal preferences for one project | Individual |
 | .claude/rules/ | Path-specific and domain rules | Developers |
 | ~/.claude/rules/ | User-level rules (all projects) | Individual |
 | Auto memory | Claude's own learnings | Claude (automatic) |
@@ -164,14 +170,14 @@ Based on official documentation and blog posts:
 - Start simple, expand deliberately
 - Add sections based on real friction points
 - Maintain as living document that evolves with codebase
-- Use `@import` to keep CLAUDE.md lean as the project grows
+- As the project grows, move part-specific rules to `.claude/rules/` files with `paths` and procedures to skills
 
 ## Delegation Pattern
 
 When research requires deep investigation:
 
 ```markdown
-Use research-documentation agent for:
+Use the `agents-plugin:research` agent for:
 - Comprehensive blog article analysis
 - Cross-referencing multiple sources
 - Building knowledge summaries
@@ -186,24 +192,24 @@ Extract practical patterns and update recommendations. Focus on:
 
 ## Recent Articles Checklist
 
-*Last reviewed: February 2026. Update this list monthly when reviewing new articles.*
+*Last reviewed: December 2026.*
 
 Official documentation worth checking (authoritative reference):
 
 - [ ] /docs/en/memory - Memory management, CLAUDE.md, @imports, auto memory, rules hierarchy
-- [ ] /docs/en/configuration - Settings, permissions, MCP servers
+- [ ] /docs/en/settings - Settings files, scopes, precedence
 - [ ] /docs/en/hooks - Hook system for tool use events
 
 Articles worth checking (sorted by relevance to Claude Code):
 
-- [ ] /blog/using-claude-md-files - CLAUDE.md best practices
-- [ ] /blog/how-anthropic-teams-use-claude-code - Internal usage patterns
-- [ ] /blog/improving-frontend-design-through-skills - Skills feature
-- [ ] /blog/claude-code-on-the-web - Web-based features
+- [ ] /resources/articles/using-claude-md-files - CLAUDE.md best practices
+- [ ] /resources/articles/how-anthropic-teams-use-claude-code - Internal usage patterns
+- [ ] /resources/articles/improving-frontend-design-through-skills - Skills feature
+- [ ] /resources/articles/claude-code-on-the-web - Web-based features
 
 ## Integration with Other Skills
 
 This skill complements:
-- **project-discovery**: Use blog patterns for new codebase orientation
-- **blueprint-development**: Apply latest CLAUDE.md best practices to PRDs
-- **multi-agent-workflows**: Incorporate blog-recommended delegation patterns
+- **project-plugin:project-discovery**: Use blog patterns for new codebase orientation
+- **blueprint-plugin:blueprint-development**: Apply latest CLAUDE.md best practices to PRDs
+- **agent-patterns-plugin:parallel-agent-dispatch**: Incorporate blog-recommended delegation patterns

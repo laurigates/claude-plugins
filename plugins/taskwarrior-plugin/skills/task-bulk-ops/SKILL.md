@@ -2,20 +2,20 @@
 name: task-bulk-ops
 description: Batch taskwarrior operations without the ID-renumbering and stdin foot-guns. Use when closing/triaging/modifying many tasks in one pass, bulk `task done` loops, or scripting task queries.
 args: "[filter]"
-allowed-tools: Bash(task *), Bash(jq *), Bash(xargs *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(xargs *), Bash(read *), AskUserQuestion, Read, TodoWrite
 argument-hint: optional filter, e.g. project:foo +bulk or a status/tag filter
 created: 2026-07-05
-modified: 2026-07-05
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-bulk-ops
 
 Operate on **many** taskwarrior tasks in one pass — queue cleanup, a PR-merge
 sweep, a project wrap-up — without hitting the four foot-guns that make the
-obvious `for id in 1 2 3; do task $id done; done` silently do the wrong thing.
-Every foot-gun fails **invisibly**: the loop reports success, the count looks
-right, and the wrong tasks (or no tasks) were touched.
+obvious loop over a list of IDs silently do the wrong thing. Every foot-gun fails
+**invisibly**: the loop reports success and the wrong tasks (or no tasks) were
+touched.
 
 ## When to Use This Skill
 
@@ -45,20 +45,18 @@ preferences — skipping any one silently corrupts the batch.
 
 ### Rule 1 — Address tasks by UUID, never numeric ID
 
-Taskwarrior numeric IDs are a **display index over pending tasks**: the moment
-any task completes, every higher ID shifts down by one. A numeric ID is stale
-across *any* gap between reading and acting — a loop iteration, a later turn, a
-new session, or an unrelated `task done` in another session.
+Taskwarrior numeric IDs are a **display index over pending tasks**: once a task
+has completed, the next report or `export` renumbers every higher ID. That
+report can come from the loop itself, a hook, or another session, so a numeric
+ID is stale across *any* gap between reading and acting.
 
 Resolve the immutable UUID **at read time**, then use only UUIDs for every later
 op:
 
 ```sh
-# Loop over a set — capture UUIDs up front (they never shift)
-UUIDS=$(task status:pending project:foo export | jq -r '.[] | .uuid')
-for u in $UUIDS; do
-  task "$u" done </dev/null            # (Rule 2: </dev/null)
-done
+# Loop over a set — UUIDs are read once, up front (they never shift)
+task status:pending project:foo export | jq -r '.[].uuid' \
+  | while IFS= read -r u; do task rc.confirmation=no "$u" done </dev/null; done
 ```
 
 ```sh
@@ -67,6 +65,9 @@ PROMOTE=$(task _get 169.uuid)          # 169 is valid RIGHT NOW, at read time
 # ...any number of turns / unrelated closes later...
 task "$PROMOTE" done </dev/null        # still the right task
 ```
+
+A shell variable lives only within one Bash call; across calls, write the UUID
+itself into the command.
 
 If you only have a numeric ID and a gap has passed, **re-derive it** (re-run the
 `export`/`list`, re-match on description) before acting — do not trust the
@@ -88,28 +89,30 @@ task +LATEST export | jq -r '.[0].uuid'     # always exit-0, parallel-safe
 > an `<id>.<attribute>` reference: `task _get <id>.uuid` works for a known
 > numeric id, but the just-added task's UUID comes from `task +LATEST uuids`.
 
-### Rule 2 — Redirect stdin and disable confirmation on every mutation
+### Rule 2 — Feed UUIDs line by line, with stdin redirected and confirmation off
 
-`task done` (and other mutating subcommands) **read from stdin**. Inside a shell
-`for` loop the loop's input *is* stdin, so `task done` eats the remaining
-iterations and the loop exits early after one or two — reporting "processed 15"
-while closing 1. Two safe forms:
+- **Never loop with `for u in $UUIDS`.** zsh does not split an unquoted variable
+  into words, so the loop runs once with every UUID in one string and closes
+  nothing. `while read` and `xargs -I` take one line at a time in every shell.
+- **Redirect stdin (`</dev/null`) in a `while read` loop.** A command that prompts
+  (`delete`, `done` in a dependency chain, `modify` of many tasks) reads its answer
+  from the loop's own input: it swallows the next UUID and refuses the current one.
+- **Pass `rc.confirmation=no`** so nothing prompts at all.
 
 ```sh
-# Form A — redirect stdin per inner command
-for u in $UUIDS; do
-  task "$u" annotate "swept in cleanup" </dev/null
-  task "$u" rc.confirmation=no done </dev/null
-done
+# Form A — several commands per task
+task project:foo +bulk status:pending export | jq -r '.[].uuid' \
+  | while IFS= read -r u; do
+      task rc.confirmation=no "$u" annotate "swept in cleanup" </dev/null
+      task rc.confirmation=no "$u" done </dev/null
+    done
 ```
 
 ```sh
-# Form B — xargs runs each command in its own subshell, no stdin link (preferred one-liner)
-echo "$UUIDS" | xargs -I {} sh -c 'task rc.confirmation=no {} done'
+# Form B — one command per task
+task project:foo +bulk status:pending export | jq -r '.[].uuid' \
+  | xargs -I {} task rc.confirmation=no {} done
 ```
-
-Always pass **`rc.confirmation=no`** to batch `task done` — without it
-taskwarrior may prompt "blocked by N other tasks, complete anyway?" and hang.
 
 **`task config` has the same confirmation hazard — and it's worse.**
 `task config <name> <value>` prompts to confirm by default; non-interactively
@@ -137,15 +140,11 @@ task _udas | grep -qx ghid && echo "declared" || echo "MISSING — config did no
 
 Prefer `task <filter> export | jq` over `task <filter> list`: `export` emits
 `[]` and exits 0 on an empty result (parallel-safe), while `list` exits 1 —
-which silently cancels sibling calls in a parallel Bash batch.
+which reads as a failure (and before Claude Code 2.1.161 cancelled the
+other calls in a parallel batch).
 
-- **Empty `project:` as the first filter errors.** `task project: status:pending list`
-  fails with `Unable to find report`. Put the value-less filter later, or sidestep
-  the CLI with jq:
-
-  ```sh
-  task status:pending export | jq -r '.[] | select(.project == null) | .uuid'
-  ```
+- **Tasks without a project**: `task project: status:pending export`, or in jq
+  `select(.project == null)`.
 
 - **Escape `+` in `test()`** when matching a tag-style marker that lives in the
   **description text** (not a real tag):
@@ -156,8 +155,8 @@ which silently cancels sibling calls in a parallel Bash batch.
 
 - **Real taskwarrior tags** (set via `+tag` at creation, listed in `.tags`) filter
   through the CLI: `task +upstream_issue status:pending export`. Use underscores or
-  camelCase in tag names, never hyphens — taskwarrior parses a hyphen mid-tag as an
-  exclude filter, so the tag silently never lands.
+  camelCase in tag names, not hyphens: before Taskwarrior 3.5 a hyphenated tag
+  silently never lands.
 
 ### Rule 4 — Annotate before `done`, not after
 
@@ -166,12 +165,7 @@ it (only the UUID does). Add annotations **before** closing so the annotate/done
 workflow stays uniform and the annotation lands on the still-pending task that
 `task <id> info` shows.
 
-```sh
-for u in $UUIDS; do
-  task "$u" annotate "closed in PR-merge sweep" </dev/null   # annotate FIRST
-  task "$u" rc.confirmation=no done </dev/null                # then close
-done
-```
+Form A shows the order: `annotate`, then `done`.
 
 ### Report
 
@@ -188,11 +182,10 @@ task status:pending count
 | Context | Command |
 |---------|---------|
 | Snapshot a set as UUIDs | `task <filter> export \| jq -r '.[] \| .uuid'` |
-| Bulk close (xargs, no stdin trap) | `echo "$UUIDS" \| xargs -I {} sh -c 'task rc.confirmation=no {} done'` |
-| Bulk close (loop) | `for u in $UUIDS; do task "$u" rc.confirmation=no done </dev/null; done` |
+| Bulk close | `task <filter> export \| jq -r '.[].uuid' \| xargs -I {} task rc.confirmation=no {} done` |
 | UUID of just-added task | `task +LATEST uuids` |
 | UUID of a known numeric id | `task _get <id>.uuid` |
-| Null-project tasks | `task status:pending export \| jq -r '.[] \| select(.project == null) \| .uuid'` |
+| Tasks without a project | `task project: status:pending export \| jq -r '.[].uuid'` |
 | Description-text marker (escape `+`) | `task status:pending export \| jq -r '.[] \| select(.description \| test("\\+marker")) \| .uuid'` |
 | Declare a UDA non-interactively | `task rc.confirmation=no config uda.<name>.type <type> </dev/null` |
 | Verify a UDA landed | `task _udas \| grep -qx <name>` |
@@ -201,12 +194,11 @@ task status:pending count
 
 | Foot-gun | Symptom | Fix |
 |----------|---------|-----|
-| Numeric IDs renumber after each `done` | Closes the wrong tasks after the first | Address by **UUID**; resolve at read time |
+| Numeric IDs renumber at the next report after a `done` | Closes the wrong tasks | Address by **UUID**; resolve at read time |
 | `+LATEST _get uuid` returns empty | Captures nothing (exit 0); next op no-ops/misfires | `task +LATEST uuids` |
-| `task done` consumes loop stdin | "Processed 15", only 1 closed | `</dev/null` per command, or `xargs -I {}` |
-| Missing `rc.confirmation=no` | Loop hangs on blocked-task prompts | Pass `rc.confirmation=no` to batch `done` |
+| `for u in $UUIDS` in zsh | One iteration, nothing closed | `while IFS= read -r u` or `xargs -I {}` |
+| A prompting command reads the `while read` input | Every other UUID swallowed, nothing deleted | `rc.confirmation=no` and `</dev/null` |
 | `task config` prompts, exits 0 without writing | UDA silently not declared; value lands in description text | `rc.confirmation=no ... </dev/null`; verify with `task _udas` |
-| Empty `project:` first filter | `Unable to find report` | Reorder, or `export \| jq 'select(.project==null)'` |
 | Annotating after `done` | `id` is 0; `task <id>` can't address it | Annotate **before** `done` |
 
 ## Related

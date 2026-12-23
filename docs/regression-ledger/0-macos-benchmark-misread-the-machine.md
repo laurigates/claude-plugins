@@ -1,0 +1,1 @@
+| The macOS benchmark report failed on bash 3.2 and read free space from the wrong volume | `${x,,}` needs bash 4, and `/` is the sealed system volume, not the data volume | `plugins/macos-plugin/skills/macos-performance-benchmark/scripts/tests/test-macos-performance-benchmark.sh` | PR #TBD |

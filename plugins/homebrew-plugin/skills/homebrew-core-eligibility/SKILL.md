@@ -1,7 +1,7 @@
 ---
 created: 2026-12-04
 modified: 2026-12-04
-reviewed: 2026-12-04
+reviewed: 2026-12-23
 name: homebrew-core-eligibility
 description: "Check a project against homebrew-core acceptance rules: notability, stable releases, licence, source build. Use when asking homebrew-core or a tap."
 user-invocable: false

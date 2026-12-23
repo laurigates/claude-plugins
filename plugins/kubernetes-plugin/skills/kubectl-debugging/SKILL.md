@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-05-09
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: kubectl-debugging
 description: "Debug K8s pods/nodes with kubectl debug — ephemeral containers, pod copying, debug profiles, interactive sessions. Use when the user mentions kubectl debug or debugging pods."
 user-invocable: false
@@ -83,14 +83,17 @@ kubectl --context=my-context debug node/mynode -it --image=ubuntu --profile=sysa
 
 ## Debug Profiles
 
-| Profile | Use Case | Capabilities |
-|---------|----------|--------------|
-| `legacy` | Default, unrestricted | Full access (backwards compatible) |
-| `general` | General purpose | Moderate restrictions |
-| `baseline` | Minimal restrictions | Pod security baseline |
-| `netadmin` | Network troubleshooting | NET_ADMIN capability |
-| `restricted` | High security environments | Strictest restrictions |
-| `sysadmin` | System administration | SYS_PTRACE, SYS_ADMIN |
+| Profile | Use case | Security context it sets |
+|---------|----------|--------------------------|
+| `general` | Default since kubectl 1.36 | Adds `SYS_PTRACE` |
+| `baseline` | Pod Security "baseline" namespaces | None |
+| `restricted` | Pod Security "restricted" namespaces | Non-root, all capabilities dropped, `RuntimeDefault` seccomp. The image must run as a non-root user: `busybox` and `alpine` do not start |
+| `netadmin` | Network troubleshooting | Adds `NET_ADMIN`, `NET_RAW` |
+| `sysadmin` | Full access | `privileged: true` |
+| `legacy` | Default before 1.36 | Deprecated, removal planned for 1.39 |
+
+On a node, `baseline` and `restricted` give no host namespaces and no `/host`
+mount. Use `general`, `netadmin` or `sysadmin` there.
 
 ```bash
 # Network debugging (tcpdump, netstat, ss)
@@ -108,7 +111,6 @@ kubectl --context=my-context debug mypod -it --image=ubuntu --profile=sysadmin
 | `alpine` | ~5MB | Shell with apk package manager |
 | `ubuntu` | ~77MB | Full Linux with apt |
 | `nicolaka/netshoot` | ~350MB | Network debugging (tcpdump, dig, curl, netstat) |
-| `gcr.io/k8s-debug/debug` | Varies | Official Kubernetes debug image |
 
 ## Debugging Patterns
 
@@ -161,7 +163,7 @@ kubectl --context=my-context debug node/worker-1 -it \
 
 # Inside:
 # - Host filesystem at /host
-# - chroot /host for full access
+# - chroot /host for full access (needs --profile=sysadmin)
 # - journalctl, systemctl, dmesg
 ```
 
@@ -190,7 +192,7 @@ kubectl --context=my-context debug mypod -it \
 | `--copy-to` | Create a copy instead of ephemeral container |
 | `--same-node` | Schedule copy on same node (with `--copy-to`) |
 | `--set-image` | Change container images in copy |
-| `--profile` | Security profile (legacy, netadmin, sysadmin, etc.) |
+| `--profile` | Security profile (general, netadmin, sysadmin, etc.) |
 | `--share-processes` | Enable process namespace sharing (default: true with --copy-to) |
 | `--replace` | Delete original pod when creating copy |
 
@@ -205,17 +207,17 @@ kubectl --context=my-context debug mypod -it \
 ## Cleanup
 
 ```bash
-# List debug pod copies
-kubectl --context=my-context get pods | grep -E "debug|copy"
+# Node debug pods stay behind after you exit; they carry this label
+kubectl --context=my-context get pods -A -l app.kubernetes.io/managed-by=kubectl-debug
 
-# Delete debug pods
+# Copies carry no label: delete them by the name given to --copy-to
 kubectl --context=my-context delete pod mypod-debug
 ```
 
 ## Requirements
 
-- Kubernetes 1.23+ for ephemeral containers (stable)
-- Kubernetes 1.25+ for debug profiles
-- RBAC permissions for pods/ephemeralcontainers
+- Kubernetes 1.25+ for ephemeral containers (stable; beta and on by default in 1.23)
+- RBAC: `patch` on `pods/ephemeralcontainers`; `create` on `pods` for copies and node sessions; `create` on `pods/attach` for `-it`
+- A session, copy or node pod must be admitted by the namespace's Pod Security level
 
 For detailed option reference, examples, and troubleshooting patterns, see REFERENCE.md.

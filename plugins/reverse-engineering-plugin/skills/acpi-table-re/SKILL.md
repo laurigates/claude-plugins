@@ -4,8 +4,8 @@ description: Reverse-engineer ACPI tables (DSDT/SSDT) with iasl. Use when invest
 user-invocable: false
 allowed-tools: Bash(iasl *), Bash(acpixtract *), Bash(ls /sys/firmware/acpi/tables*), Bash(rg *), Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # ACPI Table Reverse-Engineering
@@ -23,8 +23,12 @@ ls /sys/firmware/acpi/tables/            # DSDT SSDT1..N FACP FPDT ... (+ dynami
 sudo cp /sys/firmware/acpi/tables/SSDT9 /tmp/ && iasl -d /tmp/SSDT9   # -> SSDT9.dsl
 
 # From a firmware dump: extract the BIOS region first (see firmware-dump-region-map),
-# then iasl -d the .aml tables. Or carve live AML with acpixtract.
+# then iasl -d the .aml tables.
 iasl -d *.aml                            # batch; re-run singly if one truncates
+
+# All live tables at once: acpixtract splits acpidump's text output into *.dat
+sudo acpidump > acpi.log && acpixtract -a acpi.log
+iasl -e ssdt*.dat -d dsdt.dat            # -e: resolve symbols defined in the other tables
 ```
 
 `iasl` ships in the `acpica`/`acpica-tools` package (`iasl`, `acpixtract`). A

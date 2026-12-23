@@ -2,12 +2,12 @@
 name: parallel-agent-dispatch
 description: Dispatch contract for spawning parallel agents covering worktree collisions, scope overflow, and silent exits. Use when fanning out concurrent agents or authoring a lead prompt.
 user-invocable: false
-allowed-tools: Read, Glob, Grep, TodoWrite
+allowed-tools: Read, Glob, Grep, Agent, SendMessage, TaskStop
 model: opus
 created: 2026-04-21
-modified: 2026-11-26
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 <!-- skill-size-exception: scripts/check-agent-failure-contract.sh -->
@@ -33,8 +33,9 @@ Supporting material is split across `references/` by the path that needs it;
 
 ## Dispatch from the Main Thread When Possible
 
-A sub-agent may lack `Agent` and the other spawn tools, so a fan-out designed
-inside one can silently degrade to sequential execution.
+A sub-agent lacks `Agent` at the nesting limit (three levels by default) or when
+its `tools` list omits it, and never has `Workflow`, so a fan-out designed inside
+one can silently degrade to sequential execution.
 
 - **Default**: dispatch from the main conversation.
 - **Sub-agent orchestrator**: only when its outputs need not feed back into the
@@ -80,6 +81,7 @@ completion, then let its branch reclaim the file. `/git:coworker-check` raises
 **cwd-reset leaking git writes (#1480).** Distinct from the transient leak: an
 agent thread's bash cwd resets between calls and can land on the main repo root,
 so a git-**write** agent's bare commands mutate `main` instead of its worktree.
+Claude Code now blocks the visible cases, not a script or computed path.
 Brief every git-write agent: pin the root once
 (`git rev-parse --show-toplevel` → `$WORKTREE`) and prefix every call with
 `git -C "$WORKTREE" …`; forbid bare `git checkout -B` / `git rebase --autostash`
@@ -254,9 +256,9 @@ its own worktree, ideally a different model, receives the claim and branch (not
 the reasoning trace), and re-derives a verdict from the diff. On a flag, fix
 inline or dispatch a follow-up worker — do not close on the worker's self-claim.
 
-**Self-author guard for `gh pr` flows**: `gh pr review --reviewer <user>` returns
-HTTP 422 when the target is the PR author; brief reviewers to post inline
-comments instead. See [Reviewer-agent verification](references/brief-templates.md#reviewer-agent-verification--evidence).
+**Self-author guard for `gh pr` flows**: `gh pr edit --add-reviewer <user>` fails
+(HTTP 422) for the PR author, who cannot approve it either; brief reviewers to
+post comments instead. See [Reviewer-agent verification](references/brief-templates.md#reviewer-agent-verification--evidence).
 
 ### 6. Cross-check a synthesis against its finders
 
@@ -336,8 +338,7 @@ implementers `SendMessage` the report to the lead as their final act. See
 1M-context parents (every Fable 5.1 session, or Opus with the `[1m]` suffix)
 running **six or more** concurrent subagents can hit `Server is
 temporarily limiting requests` partway through a wave (distinct from your account
-usage limit; varies by time of day). "It worked with N agents yesterday" is not
-a guarantee. **Start conservative, then scale up:**
+usage limit; varies by time of day). **Start conservative, then scale up:**
 
 | Agent profile | Safe starting concurrency |
 |---|---|
@@ -362,12 +363,11 @@ batch failures, issue [#1549](https://github.com/laurigates/claude-plugins/issue
 
 | Fan-out need | agentType | Why |
 |---|---|---|
-| Read-only classify / verify / audit | `agents-plugin:review` | Read/Glob/Grep, no `Skill` tool → no `skill_listing` tax; its review system prompt does not interfere given an explicit rubric + schema |
+| Read-only classify / verify / audit | `agents-plugin:review` | Read/Glob/Grep and read-only git, plus `gh pr *` and test runners (so not strictly read-only: brief it to report only), no `Skill` tool → no `skill_listing` tax; its review system prompt does not interfere given an explicit rubric + schema |
 | Read **plus** `Write` (e.g. emit a report file) | `agents-plugin:docs` | Same Skill-less lean tool set, with write capability |
 | Genuinely needs the skill catalog or broad `Bash` (`gh`/`task` filing) | `general-purpose` | The ~25k tax is only worth paying when the catalog is actually used |
 
-Preserve `agents-plugin:review`'s lean, no-`Skill` tool set when reaching for it
-as a fan-out building block. See
+See
 [references/dispatch-contract.md → Skill-less agentType](references/dispatch-contract.md#skill-less-agenttype--evidence);
 sibling authoring guidance is in `custom-agent-definitions`.
 

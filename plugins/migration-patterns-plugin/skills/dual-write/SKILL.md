@@ -4,8 +4,8 @@ description: Dual-write pattern for safe data store transitions. Use when planni
 user-invocable: false
 allowed-tools: Read, Grep, Glob, Edit, Write, TodoWrite
 created: 2026-02-18
-modified: 2026-11-14
-reviewed: 2026-02-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Dual Write Migration Pattern
@@ -18,7 +18,7 @@ Dual write keeps two data stores in sync by writing to both the old and new syst
 |------------------------|--------------------------------|
 | Migrating between databases or schemas | Validating read-path behavior under real traffic |
 | Switching storage backends (SQL to NoSQL, etc.) | Testing a new service without writing to it |
-| Need both systems to stay authoritative during transition | Only need to compare responses, not persist data |
+| Need both systems to hold current data during transition | Only need to compare responses, not persist data |
 | Planning zero-downtime data migrations | Mirroring traffic to a staging environment |
 | Reviewing code that writes to multiple data stores | Evaluating performance of a replacement system |
 
@@ -39,10 +39,10 @@ Dual write keeps two data stores in sync by writing to both the old and new syst
 
 | Strategy | Consistency | Latency impact | Failure mode |
 |----------|------------|----------------|--------------|
-| Synchronous | Strong | Higher (2x write) | Fail if either store fails |
+| Synchronous | Immediate, but not atomic across stores | Higher (2x write) | Request fails if either store fails; the primary may already hold the write |
 | Async secondary | Eventual | Minimal | Secondary may lag |
-| Outbox pattern | Eventual | Minimal | Requires message broker |
-| Change data capture | Eventual | None (DB-level) | Requires CDC infrastructure |
+| Outbox pattern | Eventual | Minimal | Secondary lags while the relay is down; no write is lost |
+| Change data capture | Eventual | None (DB-level) | Secondary lags while the CDC pipeline is down |
 
 ## Implementation Architecture
 
@@ -105,11 +105,11 @@ During the shadow read phase:
 
 ### Backfill Strategy
 
-1. Snapshot the old store at a known point in time
-2. Begin dual writes for all new mutations
-3. Copy historical records in batches (oldest first or by priority)
-4. Track backfill progress per entity type
-5. Reconcile records modified during backfill (dual write wins over backfill)
+1. Begin dual writes for all new mutations. This comes first: a write made between a snapshot and the start of dual writes would reach neither the snapshot nor the new store
+2. Snapshot the old store at a known point in time
+3. Copy historical records in batches (oldest first or by priority), inserting only when the new store has no record or an older version (dual write wins over backfill)
+4. Keep deletes made during the backfill as tombstones, so a later batch does not restore them
+5. Track backfill progress per entity type, then reconcile
 
 ## Failure Handling
 

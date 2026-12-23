@@ -1,11 +1,11 @@
 ---
 created: 2025-12-22
-modified: 2026-11-13
-reviewed: 2026-08-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Check for stale generated content and offer regeneration or promotion. Use when syncing blueprint after PRD changes, or reconciling .claude/rules/ drift."
 args: "[--dry-run]"
 argument-hint: "--dry-run to preview sync status without modifying files"
-allowed-tools: Read, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/migrate-generated-rules-keys.sh *), Bash(cat *), Bash(jq *), Bash(sha256sum *), Bash(cut *), Glob, AskUserQuestion
+allowed-tools: Read, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/migrate-generated-rules-keys.sh *), Bash(cat *), Bash(jq *), Bash(sha256sum *), Bash(cut *), Bash(test *), Bash(shasum *), Bash(find *), Bash(sort *), Bash(read *), Bash(mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json), Glob, AskUserQuestion, Skill
 name: blueprint-sync
 ---
 
@@ -47,7 +47,7 @@ interactively (explicit intent overrides quiet; see ADR-0020).
 Execute this sync workflow:
 
 **Purpose**:
-- Detect when generated skills/commands have been manually modified
+- Detect when generated rules have been manually modified
 - Detect when source PRDs have changed (making generated content stale)
 - Offer appropriate actions: regenerate, promote to custom, or keep as-is
 
@@ -111,15 +111,24 @@ a. **Verify file exists**:
 b. **Hash current content** (bare hex, matching the `content_hash` the
    producers write — no `sha256:` prefix):
    ```bash
-   sha256sum "$RULES_DIR/{key}" | cut -d' ' -f1
+   sha256sum "$RULES_DIR/{key}" | cut -d' ' -f1   # no sha256sum (macOS): shasum -a 256
    ```
 
 c. **Compare hashes**:
    - If `content_hash` matches → status: `current`
    - If `content_hash` differs → status: `modified`
+   - If the key is in `custom_overrides.rules` → status: `acknowledged`; report it
+     and offer it nothing in Steps 5 and 6
 
 d. **Check source freshness** (for rules from PRDs):
-   - Hash current PRD content
+   - Hash current PRD content with the command `/blueprint:generate-rules`
+     Step 5 used to record it:
+
+     ```bash
+     find docs/prds -maxdepth 1 -name '*.md' ! -name README.md | LC_ALL=C sort |
+       while IFS= read -r prd; do cat "$prd"; done |
+       { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1
+     ```
    - Compare with `source_hash` in manifest
    - If differs → status: `stale`
    - A record with no `source_hash` (rules written by `/blueprint:init`) is
@@ -137,7 +146,7 @@ Rules ($RULES_DIR):
 ✅ quality-standards.md: Current
 
 Summary:
-- Current: 3 files
+- Current: 2 files
 - Modified: 1 file (user edited)
 - Stale: 1 file (source changed)
 ```
@@ -154,7 +163,7 @@ options:
   - label: "Keep modifications"
     description: "Mark as acknowledged, preserve your changes"
   - label: "Discard modifications (regenerate)"
-    description: "Overwrite with fresh generation from PRDs"
+    description: "Overwrite with a fresh generation from its source"
   - label: "View diff"
     description: "See what changed before deciding"
   - label: "Skip this file"
@@ -162,9 +171,9 @@ options:
 ```
 
 **Based on selection:**
-- "Keep modifications" → Update `content_hash` to current, mark as acknowledged
-- "Regenerate" → Regenerate this rule from PRDs
-- "View diff" → Show diff then re-ask
+- "Keep modifications" → Run `/blueprint:promote {name}`, which records the hash and adds the rule to `custom_overrides.rules`
+- "Regenerate" → Run the skill that wrote the rule, for this rule only. Its record's `source` names it: `docs/prds/…` → `/blueprint:generate-rules`, `git-history` → `/blueprint:derive-rules`, `blueprint-init` → `/blueprint:init`
+- "View diff" → Show the file's git diff since the commit that generated it, then re-ask
 - "Skip" → Continue to next file
 
 ### Step 6: For stale content, offer options
@@ -183,16 +192,24 @@ options:
 ```
 
 **Based on selection:**
-- "Regenerate" → Regenerate this rule from PRDs
+- "Regenerate" → Run `/blueprint:generate-rules` for this rule only
 - "Keep" → Update `source_hash` to current, mark as current
 - "View" → Show PRD diff then re-ask
 - "Skip" → Continue to next file
 
 ### Step 7: Update manifest after changes
 
-- Update `content_hash` for regenerated files
-- Update `source_hash` if PRD changes acknowledged
-- Update `status` field appropriately
+`/blueprint:promote` and `/blueprint:generate-rules` write their own records. Only
+"Keep current version" (Step 6) is written here, with the digest from Step 2d:
+
+```bash
+jq --arg key "implementation-guides.md" --arg hash "<digest>" '
+  .generated.rules[$key].source_hash = $hash |
+  .generated.rules[$key].status = "current" |
+  .updated_at = (now | strftime("%Y-%m-%dT%H:%M:%SZ"))
+' docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && \
+mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
+```
 
 ### Step 8: Final report
 
@@ -204,7 +221,7 @@ Actions taken:
 - implementation-guides.md: Regenerated from PRDs
 
 Current state:
-- 4 generated rules (all current)
+- 4 generated rules (3 current, 1 acknowledged)
 
 Manifest updated.
 ```

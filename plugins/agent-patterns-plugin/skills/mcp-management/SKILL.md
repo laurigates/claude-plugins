@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-20
-reviewed: 2026-09-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: mcp-management
 description: Install, configure and troubleshoot MCP servers. Use when adding/enabling servers, editing .mcp.json, fixing OAuth, or when a server runs stale code after an upstream fix.
 user-invocable: false
-allowed-tools: Bash(jq *), Bash(find *), Read, Write, Edit, Grep, Glob, AskUserQuestion
+allowed-tools: Bash(jq *), Bash(find *), Bash(claude mcp list *), Bash(claude mcp get *), Bash(ps *), Bash(git ls-remote *), Bash(uv cache dir), Read, Write, Edit, Grep, Glob, AskUserQuestion
 ---
 
 # MCP Server Management
@@ -28,15 +28,18 @@ troubleshooting scripts, and full configuration-pattern examples, see
 
 ## MCP Architecture Overview
 
-MCP connects Claude Code to external tools and data sources via two transport types:
+MCP connects Claude Code to external tools and data sources, locally over stdio or remotely over HTTP:
 
 | Transport | Usage | Auth | Configuration |
 |-----------|-------|------|---------------|
 | **Stdio** (local) | Command-based servers via `npx`, `bunx`, `uvx`, `go run` | None needed | `.mcp.json` |
-| **HTTP+SSE** (remote) | URL-based servers hosted externally | OAuth 2.1 | `.mcp.json` with `url` field |
+| **HTTP** (remote) | URL-based servers hosted externally | OAuth, or a header | `.mcp.json` with `"type": "http"` and `url` |
 
-Local servers declare a `command` + `args`; remote servers declare a `url` +
-`headersHelper` or `headers`. Never hardcode tokens: on a workstation, inject
+Local servers declare a `command` + `args`; remote servers declare a `type`, a
+`url`, and `headersHelper` or `headers` when the server does not use OAuth. An
+entry with a `url` and no `type` is read as stdio and skipped with an error.
+`"type": "sse"` still works but the transport is deprecated; `"type": "ws"` covers
+WebSocket servers. Never hardcode tokens: on a workstation, inject
 them per server (a secret-manager wrapper around the `command`, or a
 `headersHelper` that prints the headers); `${VAR_NAME}` references expand only
 variables already exported in Claude Code's environment, as in CI. See
@@ -44,17 +47,21 @@ variables already exported in Claude Code's environment, as in CI. See
 
 ## Runtime Server Management
 
-### `/mcp` Commands (Claude Code 2.1.50+)
+### `/mcp` Commands
 
 Manage servers without editing configuration files:
 
 | Command | Description |
 |---------|-------------|
 | `/mcp` | List all configured MCP servers and their connection status |
-| `/mcp enable <server>` | Enable a server for the current session |
-| `/mcp disable <server>` | Disable a server for the current session (session-scoped only) |
+| `/mcp enable <server>` | Enable a server in this project |
+| `/mcp disable <server>` | Disable a server in this project |
+| `/mcp reconnect <server>` | Reconnect one server, or every failed one with `all` |
 
-**Note**: Enable/disable are session-scoped. Edit `.mcp.json` for permanent changes.
+**Note**: Enable/disable persist for the project: a disabled server is listed under
+the project's `disabledMcpServers` in `~/.claude.json` and stays off in later
+sessions until it is enabled again. It changes nothing for teammates; edit
+`.mcp.json` for that.
 
 ### Check Server Status
 
@@ -69,7 +76,7 @@ check — a disabled server no longer costs a connection attempt to inspect.
 
 ## OAuth Remote Servers (2.1.50+)
 
-Remote HTTP+SSE servers use OAuth 2.1 with per-URL cached discovery and step-up auth; refresh
+Remote servers use OAuth with per-URL cached discovery and step-up auth; refresh
 stale config with `/mcp disable` then `/mcp enable`. `claude mcp login|logout <server>`
 (2.1.186+, `--no-browser` over SSH) authenticates from the CLI.
 Detail: [REFERENCE.md](REFERENCE.md#oauth-support-for-remote-mcp-servers).
@@ -90,7 +97,7 @@ Quick OAuth triage:
 | Symptom | Likely Cause | Action |
 |---------|-------------|--------|
 | Authorization prompt repeats | Token not persisted | Check token storage permissions |
-| Step-up auth loop | Scope mismatch | Revoke and re-authorize |
+| Step-up auth loop | Scope mismatch: a scope the server asks for is not in the entry's pinned `oauth.scopes` | Add the scope, then authenticate again from `/mcp` |
 | Discovery fails | Server down or URL wrong | Verify server URL and connectivity — `claude mcp list` / `/mcp` show the HTTP status and error text for a failed connection (2.1.219+), and warn when a config value has hidden leading or trailing whitespace; check both before assuming the URL itself is wrong. In headless/`-p` runs, `mcp_server_errors` in the stream-json init event lists any `--mcp-config` entries skipped by validation |
 | Cache stale | Server changed OAuth config | Disable/enable server to refresh |
 | Tool call hangs | Long-running MCP tool call | A call running longer than 2 minutes now moves to the background automatically so the session stays usable (2.1.212+); tune or disable with `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` |
@@ -112,20 +119,20 @@ publish to PyPI and pin for the durable fix. Commands: [REFERENCE.md](REFERENCE.
 
 ## Configuration Patterns
 
-Three scopes, each with a worked `.mcp.json` / `settings.json` / `plugin.json`
-example in [REFERENCE.md → Configuration patterns](REFERENCE.md#configuration-patterns):
+Four scopes, with worked examples in [REFERENCE.md → Configuration patterns](REFERENCE.md#configuration-patterns):
 
 - **Project-scoped** (recommended) — `.mcp.json` at project root; `.gitignore` it for personal configs or track for team configs.
-- **User-scoped** (personal) — `~/.claude/settings.json` for servers available everywhere.
+- **Local-scoped** (`claude mcp add` default) — private to you in one project; stored under that project in `~/.claude.json`.
+- **User-scoped** (personal) — `claude mcp add --scope user …`, stored in `~/.claude.json`, for servers available everywhere. `mcpServers` in `~/.claude/settings.json` is not read.
 - **Plugin-scoped** — declared in `plugin.json` (or referenced via `"mcpServers": "./.mcp.json"`).
 
 ### Post-add approval gate (project-scoped)
 
-A **newly-added project `.mcp.json` server requires one-time user approval before its tools are callable in the *current* session** — this is expected, not an error. Immediately after writing the config, `claude mcp list` shows the server as `⏸ Pending approval (run 'claude' to approve)` and it stays uncallable until the user approves it via the `/mcp` command or restarts the CLI session — both user-only actions the agent cannot perform for them. So after writing a project `.mcp.json` entry, **tell the user proactively** that a one-time approval (`/mcp` or a session restart) is needed for the new server's tools to become available, rather than discovering the gate via a status check and asking mid-flow.
+A **newly-added project `.mcp.json` server requires one-time user approval before its tools are callable in the *current* session** — this is expected, not an error. Immediately after writing the config, `claude mcp list` shows the server as ``⏸ Pending approval (run `claude` here and approve when asked)`` and it stays uncallable until the user approves it via the `/mcp` command or restarts the CLI session — both user-only actions the agent cannot perform for them. So after writing a project `.mcp.json` entry, **tell the user proactively** that a one-time approval (`/mcp` or a session restart) is needed for the new server's tools to become available, rather than discovering the gate via a status check and asking mid-flow. `claude -p`, Agent SDK and cloud sessions load project servers without asking.
 
 ### Under pi
 
-pi has no MCP client; `pi install npm:pi-mcp-adapter` adds one that reads this `.mcp.json` through a single `mcp` proxy tool. `/mcp disable` then persists, user-scoped servers need `/mcp setup`, and no approval gate is documented: [docs/pi-export.md § MCP servers](https://github.com/laurigates/claude-plugins/blob/main/docs/pi-export.md#mcp-servers-pi-mcp-adapter).
+pi has no MCP client; `pi install npm:pi-mcp-adapter` adds one that reads this `.mcp.json` through a single `mcp` proxy tool. User-scoped servers need `/mcp setup`, and no approval gate is documented: [docs/pi-export.md § MCP servers](https://github.com/laurigates/claude-plugins/blob/main/docs/pi-export.md#mcp-servers-pi-mcp-adapter).
 
 ## Agentic Optimizations
 
@@ -133,9 +140,9 @@ pi has no MCP client; `pi install npm:pi-mcp-adapter` adds one that reads this `
 |---------|---------|
 | Quick status check | `jq -c '.mcpServers \| keys' .mcp.json 2>/dev/null` |
 | Validate JSON | `jq empty .mcp.json 2>&1` |
-| List env vars needed | `jq -r '.mcpServers[] \| .env // {} \| keys[]' .mcp.json 2>/dev/null \| sort -u` |
+| List env vars needed | `grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' .mcp.json \| sort -u` |
 | Check specific server | `jq -e '.mcpServers.context7' .mcp.json >/dev/null 2>&1 && echo "installed"` |
-| Find servers in plugin | `find . -name '.mcp.json' -maxdepth 2` |
+| Find servers in plugin | `find . -maxdepth 2 -name '.mcp.json'` |
 
 ## Quick Reference
 
@@ -144,12 +151,12 @@ pi has no MCP client; `pi install npm:pi-mcp-adapter` adds one that reads this `
 | Type | When to Use | Example |
 |------|-------------|---------|
 | `command` (stdio) | Local tools, no auth needed | `bunx`, `npx`, `uvx`, `go run` |
-| `url` (HTTP+SSE) | Remote hosted servers, OAuth needed | `https://...` |
+| `"type": "http"` + `url` | Remote hosted servers, usually OAuth | `https://...` |
 
 ### Key Files
 
 | File | Purpose |
 |------|---------|
 | `.mcp.json` | Project-level MCP server config (team-shareable) |
-| `~/.claude/settings.json` | User-level MCP server config (personal) |
+| `~/.claude.json` | User- and local-scope servers, and each project's disabled list (written by `claude mcp add` and `/mcp`) |
 | `plugin.json` | Plugin-level MCP server declarations |

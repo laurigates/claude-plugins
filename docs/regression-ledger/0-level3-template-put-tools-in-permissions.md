@@ -1,0 +1,1 @@
+| Every agent step of the blueprint level-3 workflows ran without its tools and ended green | The templates listed Claude tools under `additional_permissions`, a GitHub permissions map; they belong in `--allowedTools` | `scripts/check-blueprint-level3-templates.sh` (+ `scripts/tests/test-check-blueprint-level3-templates.sh`) | PR #TBD |

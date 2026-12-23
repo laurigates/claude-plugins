@@ -2,11 +2,11 @@
 name: git-upstream-pr-diverged
 description: Submit a diverged-fork commit to upstream as a clean PR via cherry-pick with re-derive fallback, message scrubbing, and regression checks. Use when direct rebase fails.
 args: "<sha> [--topic <slug>]"
-allowed-tools: Bash(git status *), Bash(git diff *), Bash(git show *), Bash(git remote *), Bash(git checkout *), Bash(git cherry-pick *), Bash(git commit *), Bash(git push *), Bash(git stash *), Bash(git branch *), Bash(git patch-id *), Bash(gh pr *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-eligibility.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-branch.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scrub-commit.sh *), Bash(git log *), Bash(git fetch *), Bash(git switch *), Bash(git reset *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git cat-file *), Bash(gh repo *), Bash(uv *), Bash(pytest *), Bash(ruff *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(git status *), Bash(git diff *), Bash(git show *), Bash(git remote *), Bash(git checkout *), Bash(git cherry-pick *), Bash(git commit *), Bash(git push *), Bash(git worktree add --detach ../upstream-baseline *), Bash(git worktree remove ../upstream-baseline), Bash(git branch *), Bash(git patch-id *), Bash(gh pr *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-eligibility.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-branch.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scrub-commit.sh *), Bash(git log *), Bash(git fetch *), Bash(git switch *), Bash(git reset *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git cat-file *), Bash(gh repo *), Bash(uv *), Bash(pytest *), Bash(ruff *), Read, Edit, Write, Grep, Glob, TodoWrite
 argument-hint: "<sha-to-send-upstream>"
 created: 2026-04-29
-modified: 2026-12-03
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:upstream-pr-diverged
@@ -109,16 +109,16 @@ Heuristic: extract the original commit's `before → after` map (e.g. `git show 
 
 For refactor / cleanup PRs, verify lint and test parity against the **pristine upstream baseline**, not against the fork. This catches stray formatter touches, accidental import reordering, and indentation drift from Edit-tool replacements.
 
-If `linter_cmd` and `test_cmd` are configured, run a stash roundtrip:
+If `linter_cmd` and `test_cmd` are configured, run both against a pristine upstream worktree and compare (the change is already committed, so stashing would not remove it):
 
 ```bash
-# Baseline (pristine upstream):
-git stash push -- <changed-files>
-<linter_cmd> <changed-files> 2>&1 | tail -1   # error count
-<test_cmd> 2>&1 | tail -1                     # pass count
-git stash pop
+# Baseline (pristine upstream), in the worktree:
+git worktree add --detach ../upstream-baseline <upstream_remote>/main
+# run there: <linter_cmd> <changed-files>   (error count)
+# run there: <test_cmd>                     (pass count)
+git worktree remove ../upstream-baseline
 
-# After (with your changes): run the same two commands and compare.
+# After (with your changes): run the same two commands on the PR branch.
 ```
 
 Both numbers must match (or improve). Quote both in the PR body's "Testing Performed" section.

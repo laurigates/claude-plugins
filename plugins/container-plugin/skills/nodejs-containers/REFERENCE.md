@@ -8,7 +8,7 @@ Detailed reference material for Node.js container optimization patterns.
 
 ```dockerfile
 # Includes full Debian, all dependencies, build tools
-FROM node:20
+FROM node:24
 WORKDIR /app
 COPY . .
 RUN npm install
@@ -27,7 +27,7 @@ CMD ["node", "server.js"]
 ### Step 2: Alpine Base (350MB)
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY . .
 RUN npm install
@@ -45,10 +45,10 @@ CMD ["node", "server.js"]
 ### Step 3: Production Dependencies Only (200MB)
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 COPY . .
 EXPOSE 3000
 USER node
@@ -66,36 +66,28 @@ CMD ["node", "server.js"]
 
 ```dockerfile
 # Build stage - includes devDependencies for building
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-# Runtime stage - minimal nginx Alpine
-FROM nginx:1.27-alpine
+# Runtime stage - nginx that runs as uid 101 and listens on 8080
+FROM nginxinc/nginx-unprivileged:1.29-alpine
 
-# Create non-root user
-RUN addgroup -g 1001 -S appgroup && \
-    adduser -u 1001 -S appuser -G appgroup
-
-# Copy built assets
 COPY --from=build /app/dist /usr/share/nginx/html
 
-# Make nginx dirs writable
-RUN chown -R appuser:appgroup /var/cache/nginx /var/run /var/log/nginx
-
-USER appuser
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
-
-CMD ["nginx", "-g", "daemon off;"]
+  CMD wget -q --spider http://127.0.0.1:8080/ || exit 1
 ```
 
 **Image size: ~50-70MB** (80% reduction from 200MB)
+
+Adding `USER` to the plain `nginx` image is not enough: it cannot write `/run/nginx.pid`, so
+it exits at start, and its default site listens on port 80.
 
 ## Node.js-Specific .dockerignore
 
@@ -107,10 +99,10 @@ yarn-debug.log
 yarn-error.log
 .pnpm-store/
 
-# Lock files (keep the one you use)
-package-lock.json  # If using yarn
-yarn.lock          # If using npm
-pnpm-lock.yaml     # If not using pnpm
+# Lock files of the package managers you do not use (delete the line of the one you use;
+# a comment after a pattern on the same line becomes part of the pattern)
+yarn.lock
+pnpm-lock.yaml
 
 # Testing
 coverage/
@@ -167,52 +159,56 @@ docker-compose*.yml
 ## Distroless for Node.js
 
 ```dockerfile
-# Build stage
-FROM node:20-alpine AS build
+# Build stage: Debian, because distroless is glibc. Native modules built on Alpine
+# (musl) do not load there
+FROM node:24-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --production
+RUN npm run build && npm prune --omit=dev
 
-# Runtime with distroless
-FROM gcr.io/distroless/nodejs20-debian12
+# :nonroot runs as uid 65532; without it the image runs as root
+FROM gcr.io/distroless/nodejs24-debian13:nonroot
 
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./
 
-# Distroless runs as non-root by default
 EXPOSE 3000
+# The entrypoint is already `node`
 CMD ["dist/server.js"]
 ```
 
 **Distroless advantages**:
 - No shell, package manager (security)
 - Minimal CVEs (2-4 vs 45-60)
-- ~120MB final image
+- About 215MB unpacked before the app (`node:24-alpine`: about 245MB)
 - Harder to debug (no shell access)
 
 ## Framework-Specific Patterns
 
 ### Next.js
 
+Needs `output: 'standalone'` in `next.config.js`.
+
 ```dockerfile
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production
+# server.js listens on $HOSTNAME, which Docker sets to the container ID
+ENV NODE_ENV=production HOSTNAME=0.0.0.0
 
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
@@ -223,57 +219,21 @@ EXPOSE 3000
 CMD ["node", "server.js"]
 ```
 
-### Express.js
+### Express.js, NestJS
 
-```dockerfile
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-FROM node:20-alpine
-WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY package.json ./
-
-USER node
-EXPOSE 3000
-CMD ["node", "dist/server.js"]
-```
-
-### NestJS
-
-```dockerfile
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-FROM node:20-alpine
-WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-
-USER node
-EXPOSE 3000
-CMD ["node", "dist/main.js"]
-```
+Use the multi-stage server pattern in [SKILL.md](SKILL.md#optimized-multi-stage-pattern-node-servers).
+For NestJS the start command is `CMD ["node", "dist/main.js"]`.
 
 ## Monorepo Patterns (Turborepo, Nx)
 
 ```dockerfile
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN npm install -g turbo pnpm
 
 FROM base AS pruner
 WORKDIR /app
 COPY . .
-RUN turbo prune --scope=@myapp/api --docker
+RUN turbo prune @myapp/api --docker
 
 FROM base AS installer
 WORKDIR /app
@@ -282,16 +242,20 @@ RUN pnpm install --frozen-lockfile
 
 COPY --from=pruner /app/out/full/ .
 RUN pnpm turbo run build --filter=@myapp/api
+# A self-contained copy of the app with its production dependencies
+RUN pnpm --filter=@myapp/api deploy --prod /prod
 
 FROM base AS runner
 WORKDIR /app
-COPY --from=installer /app/apps/api/dist ./dist
-COPY --from=installer /app/node_modules ./node_modules
+COPY --from=installer /prod ./
 
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
 ```
+
+Copying the root `node_modules` instead does not work with pnpm: the app's dependencies are
+linked from `apps/api/node_modules`, so `dist/main.js` fails with `Cannot find module`.
 
 ## Common Issues
 
@@ -299,7 +263,7 @@ CMD ["node", "dist/main.js"]
 
 ```dockerfile
 # If you have native modules
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 
 # Install build dependencies
 RUN apk add --no-cache python3 make g++
@@ -308,10 +272,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 # Runtime stage
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
@@ -319,11 +283,13 @@ USER node
 CMD ["node", "dist/server.js"]
 ```
 
-### Canvas, Sharp, and Image Processing
+### Canvas and Image Processing
+
+`sharp` ships prebuilt binaries for Alpine and needs none of this. For `canvas` built from
+source:
 
 ```dockerfile
-# For image processing libraries
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 
 # Install image libraries
 RUN apk add --no-cache \
@@ -338,10 +304,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --build-from-source
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-FROM node:20-alpine
-RUN apk add --no-cache cairo jpeg pango giflib pixman
+FROM node:24-alpine
+RUN apk add --no-cache cairo libjpeg-turbo pango giflib pixman
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

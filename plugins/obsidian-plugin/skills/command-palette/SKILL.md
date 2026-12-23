@@ -1,11 +1,11 @@
 ---
 created: 2026-04-30
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: command-palette
 description: "Run, list, and inspect Obsidian commands and hotkeys from the CLI. Use when triggering a command, enumerating commands, or checking hotkey bindings."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(jq *), Read, Grep, Glob
 ---
 
 # Obsidian Command Palette
@@ -27,6 +27,7 @@ plugin command becomes scriptable without writing JavaScript.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## List Commands
 
@@ -66,13 +67,13 @@ the note first (`obsidian open file=Foo`), then run `command`.
 ## Hotkeys
 
 ```bash
-# All bound hotkeys
+# Commands and their hotkeys (unbound ones show an empty hotkey)
 obsidian hotkeys
 
 # Mark which entries are user-customised vs default
 obsidian hotkeys verbose
 
-# Count of bound hotkeys
+# Count of rows in that list, unbound ones included
 obsidian hotkeys total
 
 # Lookup the hotkey for one command
@@ -98,10 +99,11 @@ obsidian commands filter=dataview
 ### "Discover what hotkeys conflict with a new binding"
 
 ```bash
-obsidian hotkeys format=json | jq '[.[] | select(.hotkey == "Ctrl+Shift+P")]'
+obsidian hotkeys format=json | jq '[.[] | select(.hotkey | split(", ") | index("Ctrl + P"))]'
 ```
 
-(Requires the user's installed `jq`; the CLI itself does not pipe.)
+Hotkeys are printed with spaces around `+` (`Ctrl + P`), and a command with
+several bindings joins them with `, `. Requires `jq`.
 
 ## Agentic Optimizations
 

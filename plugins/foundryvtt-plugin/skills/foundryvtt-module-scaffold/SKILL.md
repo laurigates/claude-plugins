@@ -1,13 +1,13 @@
 ---
 created: 2026-06-26
-modified: 2026-11-14
-reviewed: 2026-07-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: foundryvtt-module-scaffold
 description: >-
   Local files only: a new FoundryVTT v13 module tree (Vite + TS + bun + biome,
   CI, release-please), basic/app/libwrapper variants; no GitHub repo. Use when
   generating a new module's files.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scaffold.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(just check *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-parity.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-manifest-invariants.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-app-biome-format.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-fleet-drift.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-biome-markdown-off.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scaffold.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(bun install), Bash(bun add -d fvtt-types), Bash(npm view fvtt-types *), Bash(just check *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-parity.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-manifest-invariants.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-app-biome-format.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-fleet-drift.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-biome-markdown-off.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
 args: "[--name <repo>] [--display <title>] [--desc <text>] [--variant <basic|app|libwrapper>] [--publisher <owner>] [--author <name>]"
 argument-hint: --name foundryvtt-x --display "X" --desc "…" --publisher <owner> --author "<name>"
 ---
@@ -35,12 +35,13 @@ serves as the module root. `tsc --noEmit` type-checks; Vite emits — decoupled.
 
 - **Type gate**: `bun run typecheck` → `tsc --noEmit`. Foundry globals are typed
   by loose local ambient shims (`src/foundry-shims.d.ts`), so the build is
-  self-contained and CI-green without the (beta, git-only) `fvtt-types`. Verify
+  self-contained and CI-green without the (beta) `fvtt-types`. Verify
   the real Foundry API before relying on a shape — the shims are deliberately
   loose. Opt into `fvtt-types` later if you want richer types.
 - **Build**: `bun run build` → `vite build` → `dist/<id>.mjs` + copied assets.
 - **Dev**: `bun run dev` → Vite dev server on `:30001` proxying everything to
-  Foundry on `:30000` except the module's own files (served with HMR).
+  Foundry on `:30000` except `/modules/<id>/`, which it serves from source and
+  reloads on change. Foundry must already list the module (symlink `dist/`).
 - **Distribute via GitHub release**: `module.json` `manifest` →
   `releases/latest/download/module.json`, `download` →
   `releases/latest/download/<id>.zip`. release-please bumps `$.version` in both
@@ -81,7 +82,11 @@ Flags: `--name` (GitHub repo, e.g. `foundryvtt-x`), `--id` (Foundry module id;
 default = `--name` minus the leading `foundryvtt-`), `--display` (title),
 `--desc`, `--variant {basic,app,libwrapper}`, `--fvtt-min` / `--fvtt-verified`
 (compatibility, default `12` / `13`), `--publisher` (repo owner), `--author`,
-`--dir` (parent dir, default cwd).
+`--dir` (parent dir, default cwd). The text values may not contain double quotes
+or backslashes.
+
+Foundry v14 is the current stable release. The templates were written for v13,
+so pass `--fvtt-verified 14` only once the module has been tested on v14.
 
 It refuses to overwrite an existing directory.
 

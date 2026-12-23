@@ -975,13 +975,25 @@ repos:
         # script alone.
         files: '^(scripts/(export-pi-agents\.py|tests/test-export-pi-agents\.sh)|justfile)$'
         pass_filenames: false
-      - id: test-pi-adapter-check
-        name: pi-adapter-check package probe regression (#2636)
-        entry: bash ./scripts/tests/test-pi-adapter-check.sh
+      - id: test-harness
+        name: harness check/sync regression (pi, agy, OpenCode setup)
+        entry: bash ./scripts/tests/test-harness.sh
         language: system
-        # The suite extracts the recipe body from the justfile and runs it, so
-        # the justfile is the subject, not just a dependency.
-        files: '^(scripts/tests/test-pi-adapter-check\.sh|justfile)$'
+        # The exporters and installers are in scope because sync runs them and
+        # judges the result by comparing their output with what they installed.
+        files: '^(scripts/(harness\.py|lib/(termstyle\.py|agy-scope\.sh)|set-adapter-plugins\.sh|(configure|install|export)-(antigravity|opencode)\.sh|export-pi-agents\.py|generate-pi-hook-extension\.py|tests/(harness-fixture|test-harness(-ownership)?)\.sh)|justfile)$'
+        pass_filenames: false
+      - id: test-harness-ownership
+        name: harness sync keeps user files, scopes and switches; setup recipes
+        entry: bash ./scripts/tests/test-harness-ownership.sh
+        language: system
+        files: '^(scripts/(harness\.py|lib/(termstyle\.py|agy-scope\.sh)|set-adapter-plugins\.sh|(configure|install|export)-(antigravity|opencode)\.sh|export-pi-agents\.py|generate-pi-hook-extension\.py|tests/(harness-fixture|test-harness(-ownership)?)\.sh)|justfile)$'
+        pass_filenames: false
+      - id: test-run-pretty
+        name: recipe output styling regression (run-pretty.py, ui.sh)
+        entry: bash ./scripts/tests/test-run-pretty.sh
+        language: system
+        files: '^scripts/(run-pretty\.py|lib/(termstyle\.py|ui\.sh)|tests/test-run-pretty\.sh)$'
         pass_filenames: false
       - id: test-export-opencode-hooks
         name: opencode hook-plugin export regression (#1605)
@@ -1387,6 +1399,18 @@ repos:
         language: system
         files: '^scripts/(check-skill-fact-denylist\.sh|skill-fact-denylist\.tsv|tests/test-check-skill-fact-denylist\.sh)$'
         pass_filenames: false
+      - id: check-gh-json-fields
+        name: gh --json examples name only fields the command accepts
+        entry: python3 ./scripts/check-gh-json-fields.py
+        language: system
+        files: '(^(plugins|\.claude|\.github)/.*\.(md|sh|py|js|ts|ya?ml)|^scripts/(check-gh-json-fields\.py|gh-json-fields\.tsv))$'
+        pass_filenames: false
+      - id: test-check-gh-json-fields
+        name: gh --json field guard regression (detection, attribution, pre-fix teeth, contract)
+        entry: bash ./scripts/tests/test-check-gh-json-fields.sh
+        language: system
+        files: '^scripts/(check-gh-json-fields\.py|gh-json-fields\.tsv|tests/test-check-gh-json-fields\.sh)$'
+        pass_filenames: false
       - id: test-feature-flag-upstream-versions
         name: feature-flag upstream version collector (offline stubs, fail-fast on non-versions)
         entry: bash ./scripts/tests/test-feature-flag-upstream-versions.sh
@@ -1444,12 +1468,6 @@ repos:
         entry: bash ./plugins/hooks-plugin/hooks/test-auto-checkpoint.sh
         language: system
         files: '^plugins/hooks-plugin/hooks/(auto-checkpoint\.sh|test-auto-checkpoint\.sh)$'
-        pass_filenames: false
-      - id: test-permission-auto-approve
-        name: permission-auto-approve hook regression (#2733)
-        entry: bash ./plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
-        language: system
-        files: '^plugins/hooks-plugin/hooks/(permission-auto-approve\.sh|test-permission-auto-approve\.sh)$'
         pass_filenames: false
       - id: test-bash-antipatterns-teach
         name: bash-antipatterns teach-nudge hook regression

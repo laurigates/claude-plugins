@@ -6,7 +6,7 @@ allowed-tools: Bash(jq *), Bash(cp ~/.claude/plugins/installed_plugins.json *), 
 created: 2026-02-04
 modified: 2026-11-12
 compatibility: claude-code
-reviewed: 2026-11-12
+reviewed: 2026-12-23
 ---
 
 # Claude Code Plugin Registry

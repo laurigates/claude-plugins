@@ -69,7 +69,7 @@ merged into their configure siblings' `REFERENCE.md` files
 | Skill | Description |
 |-------|-------------|
 | `configure-gitattributes` | `.gitattributes`: union-merge append-only tables, linguist-generated build output, LF normalization |
-| `configure-gitignore` | `.gitignore`: append a managed Claude Code runtime-state block (worktrees, scheduled-task lock, local settings) |
+| `configure-gitignore` | `.gitignore`: append managed blocks for Claude Code runtime state (worktrees, scheduled-task lock, local settings) and `.DS_Store` |
 | `configure-worktreeinclude` | `.worktreeinclude`: copy gitignored env/secret/config inputs into new worktrees, built from the repo's actual ignored files |
 
 ### Containers & Deploy

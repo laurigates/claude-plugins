@@ -1,7 +1,7 @@
 ---
 created: 2026-12-13
-modified: 2026-12-13
-reviewed: 2026-12-13
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: service-test-doubles
 description: "Stub servers for outbound HTTP in tests: MSW, respx, pytest-httpserver, httptest, wiremock, WireMock. Use when code calls another service and tests hit the network or mock the client."
 args: "[path] [--lang <ts|py|go|rust|jvm>]"
@@ -88,7 +88,7 @@ const server = setupServer(
     return HttpResponse.json(user42);
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -109,7 +109,9 @@ def test_get_user(httpserver):
     assert client.get(42).id == 42
 ```
 
-Make unhandled requests fail the test: `onUnhandledRequest: 'error'` in MSW;
+Make unhandled requests fail the test: `onUnhandledFrame: 'error'` in MSW 3
+(`onUnhandledRequest` in MSW 2; each version ignores the other's name and lets
+the request through to the network);
 `assert_all_mocked=True` in respx (the default, so do not turn it off);
 `httpserver.check_assertions()` after the call in pytest-httpserver, which
 answers an unmatched URL with a 500 and raises only there. A stub that

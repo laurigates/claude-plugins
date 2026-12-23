@@ -3,7 +3,7 @@
 #
 # This hook enforces explicit Kubernetes context selection to prevent accidental
 # operations on the wrong cluster. It blocks kubectl, helm, and skaffold commands
-# that perform cluster writes without specifying a context flag
+# that reach a cluster, reads included, without specifying a context flag
 # (kubectl --context, helm/skaffold --kube-context).
 #
 # Configuration (add to .claude/settings.json or plugin.json):
@@ -56,7 +56,7 @@ strip_heredocs() {
         if [ "$in_heredoc" -eq 0 ]; then
             printf '%s\n' "$line"
             # Detect heredoc start: <<, <<-, with optional quoting around marker
-            if grep -qF '<<' <<<"$line"; then
+            if [[ $line == *'<<'* ]]; then
                 marker=$(printf '%s' "$line" | sed 's/.*<<[^A-Za-z_]*//' | grep -oE '^[A-Za-z_][A-Za-z_0-9]*')
                 [ -n "$marker" ] && in_heredoc=1
             fi
@@ -133,7 +133,8 @@ COMMAND_CLEAN=$(printf '%s\n' "$COMMAND" | strip_heredocs | strip_quoted_strings
 #   - immediately after a shell command separator: ; & | (  — which also
 #     covers &&, ||, and $( ), or
 #   - after a run of leading command-prefix tokens: env assignments
-#     (NAME=value) or sudo/time/env/command/exec/nice/nohup.
+#     (NAME=value), sudo/time/env/command/exec/nice/nohup, or a shell keyword
+#     that a command follows (do, then, else, elif, if, while, until, !, {).
 #
 # Regression (issue #1544): the previous anchor allowed ANY whitespace
 # (`\s`) before the tool name, so a bare mention in prose that leaked past
@@ -141,9 +142,55 @@ COMMAND_CLEAN=$(printf '%s\n' "$COMMAND" | strip_heredocs | strip_quoted_strings
 # message containing an escaped quote — was treated as a `helm` invocation
 # and blocked. Anchoring on command position eliminates that false-positive
 # while still catching env-prefixed and sudo-prefixed invocations.
+invocation_re() {
+    printf '%s' "(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|(sudo|time|env|command|exec|nice|nohup|do|then|else|elif|if|while|until|!|\\{)[[:space:]]+)*$1[[:space:]]"
+}
 is_invocation() {
-    grep -Eq <<<"$COMMAND_CLEAN" \
-        "(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|(sudo|time|env|command|exec|nice|nohup)[[:space:]]+)*$1[[:space:]]"
+    grep -Eq "$(invocation_re "$1")" <<<"$COMMAND_CLEAN"
+}
+
+# List the simple commands of COMMAND_CLEAN, one per line, so that each
+# kubectl/helm/skaffold call is judged on its own words.
+#
+# Regression: the safe-subcommand and flag checks used to read the whole
+# command string, so one harmless call excused every other one:
+# `helm lint ./c && helm upgrade app ./c` and
+# `kubectl --context=dev get ns; kubectl delete ns x` were both allowed.
+#
+# Subshells and $( ) bodies are lifted out innermost first and listed as
+# commands of their own, so `kubectl get pod $(…) --context=x` keeps the flag
+# that follows the substitution. `2>&1` and `&>` are not separators, and a
+# backslash-newline joins lines. One awk pass, because a hook that runs into its
+# timeout does not block. Portable to BSD awk.
+split_commands() {
+    printf '%s\n' "$1" | awk '
+        { buf = (NR == 1) ? $0 : buf "\n" $0 }
+        END {
+            n = length(buf); d = 0; part[0] = ""
+            for (i = 1; i <= n; i++) {
+                c = substr(buf, i, 1)
+                if (c == "\\" && substr(buf, i + 1, 1) == "\n") { part[d] = part[d] " "; i++ }
+                else if (c == "(") part[++d] = ""
+                else if (c == ")" && d > 0) { print part[d]; part[--d] = part[d] " " }
+                else part[d] = part[d] c
+            }
+            for (; d >= 0; d--) print part[d]
+        }
+    ' |
+        sed -E 's/[0-9]*[<>]&[0-9-]+/ /g; s/&>>?/ /g' |
+        tr ';&|(' '[\n*]'
+}
+COMMAND_LIST=""
+
+# True when some call of tool $1 is neither one of the safe subcommands $2 nor
+# carries the context flag $3.
+lacks_context() {
+    local unpinned
+    [ -n "$COMMAND_LIST" ] || COMMAND_LIST=$(split_commands "$COMMAND_CLEAN")
+    unpinned=$(grep -E "$(invocation_re "$1")" <<<"$COMMAND_LIST" |
+        grep -Ev "$1[[:space:]]+($2)" |
+        grep -Ev "[[:space:]]$3[= ]") || true
+    [ -n "$unpinned" ]
 }
 
 # Commands that don't require --context (read-only info commands)
@@ -153,13 +200,8 @@ SAFE_KUBECTL_SUBCOMMANDS="config|version|api-resources|api-versions|explain|comp
 # Check if this is a kubectl command
 if is_invocation kubectl; then
 
-    # Allow safe commands that don't need context
-    if grep -Eq "kubectl\s+($SAFE_KUBECTL_SUBCOMMANDS)" <<<"$COMMAND_CLEAN"; then
-        exit 0
-    fi
-
-    # Check if --context is specified (short form -c is not standard for kubectl)
-    if ! grep -Eq '\s--context[= ]' <<<"$COMMAND_CLEAN"; then
+    # Every call needs --context unless its subcommand is safe
+    if lacks_context kubectl "$SAFE_KUBECTL_SUBCOMMANDS" --context; then
         block "KUBECTL SAFETY: Missing --context flag.
 
 Always specify the Kubernetes context explicitly to avoid operating on the wrong cluster:
@@ -189,13 +231,8 @@ if is_invocation helm; then
     # chart downloads from a repo.
     SAFE_HELM_SUBCOMMANDS="version|completion|env|repo|search|show|inspect|plugin|create|package|template|pull|fetch|lint|verify|dependency|registry|push"
 
-    # Allow safe commands
-    if grep -Eq "helm\s+($SAFE_HELM_SUBCOMMANDS)" <<<"$COMMAND_CLEAN"; then
-        exit 0
-    fi
-
-    # Check if --kube-context is specified (helm uses --kube-context, not --context)
-    if ! grep -Eq '\s--kube-context[= ]' <<<"$COMMAND_CLEAN"; then
+    # Every call needs --kube-context (helm has no --context) unless it is safe
+    if lacks_context helm "$SAFE_HELM_SUBCOMMANDS" --kube-context; then
         block "HELM SAFETY: Missing --kube-context flag.
 
 Always specify the Kubernetes context explicitly to avoid operating on the wrong cluster:
@@ -228,13 +265,8 @@ if is_invocation skaffold; then
     # subcommands.
     SAFE_SKAFFOLD_SUBCOMMANDS="build|render|diagnose|init|fix|schema|config|completion|version|filter|inspect|credits|survey|test|options|help|lsp|apiserver"
 
-    # Allow safe commands
-    if grep -Eq "skaffold\s+($SAFE_SKAFFOLD_SUBCOMMANDS)" <<<"$COMMAND_CLEAN"; then
-        exit 0
-    fi
-
-    # Check if --kube-context is specified (skaffold uses --kube-context, like helm)
-    if ! grep -Eq '\s--kube-context[= ]' <<<"$COMMAND_CLEAN"; then
+    # Every call needs --kube-context unless its subcommand is safe
+    if lacks_context skaffold "$SAFE_SKAFFOLD_SUBCOMMANDS" --kube-context; then
         block "SKAFFOLD SAFETY: Missing --kube-context flag.
 
 skaffold deploys to the CURRENT kubectl context by default, which can silently
@@ -243,15 +275,13 @@ push a dev stack into production. Always pin the context explicitly:
   skaffold --kube-context=CONTEXT_NAME deploy
   skaffold --kube-context=staging run
 
-Alternatively, pin the context in skaffold.yaml so every run is safe:
-
-  deploy:
-    kubeContext: staging
+Setting deploy.kubeContext in skaffold.yaml is a good second guard, but this
+hook reads only the command, so the flag is still needed here.
 
 Available contexts can be listed with:
   kubectl config get-contexts
 
-Using an explicit --kube-context (or a pinned deploy.kubeContext) prevents
+Using an explicit --kube-context prevents
 accidental deploys to production or other critical clusters."
     fi
 fi

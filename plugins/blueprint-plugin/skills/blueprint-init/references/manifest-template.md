@@ -51,7 +51,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
   "task_registry": {
     "derive-plans": {
       "enabled": true,
-      "auto_run": false,
+      "auto_run": "[true if fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "weekly",
@@ -60,7 +60,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "derive-rules": {
       "enabled": true,
-      "auto_run": false,
+      "auto_run": "[true if fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "weekly",
@@ -69,7 +69,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "generate-rules": {
       "enabled": true,
-      "auto_run": false,
+      "auto_run": "[true if fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "on-change",
@@ -78,7 +78,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "adr-validate": {
       "enabled": true,
-      "auto_run": "[based on maintenance task choice: true if auto-run safe, false otherwise]",
+      "auto_run": "[true if auto-run safe or fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "weekly",
@@ -87,7 +87,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "feature-tracker-sync": {
       "enabled": true,
-      "auto_run": "[based on maintenance task choice: true if auto-run safe, false otherwise]",
+      "auto_run": "[true if auto-run safe or fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "daily",
@@ -96,7 +96,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "sync-ids": {
       "enabled": true,
-      "auto_run": "[based on maintenance task choice: true if auto-run safe, false otherwise]",
+      "auto_run": "[true if auto-run safe or fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "on-change",
@@ -105,7 +105,7 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
     },
     "claude-md": {
       "enabled": true,
-      "auto_run": false,
+      "auto_run": "[true if fully automatic, false otherwise]",
       "last_completed_at": null,
       "last_result": null,
       "schedule": "on-change",
@@ -126,6 +126,11 @@ The `docs/blueprint/manifest.json` that Step 7 writes.
 ```
 
 ## Notes
+
+Every `[...]` value is a placeholder. Write the booleans and `autonomy_level`
+unquoted: `"true"` is a string and fails the manifest schema. **Manual only** also
+sets every `schedule` to `on-demand`. `curate-docs` needs a library name, so it
+stays disabled under every choice.
 
 `created_by.blueprint_plugin` is the **plugin** version from
 `plugins/blueprint-plugin/.claude-plugin/plugin.json`, read at run time (SKILL.md Step 7

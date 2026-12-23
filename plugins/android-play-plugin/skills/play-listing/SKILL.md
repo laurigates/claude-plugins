@@ -6,7 +6,7 @@ args: "[validate | diff | push | pull]"
 argument-hint: playctl subcommand; default is validate then diff
 created: 2026-12-08
 modified: 2026-12-08
-reviewed: 2026-12-08
+reviewed: 2026-12-23
 ---
 
 # Play store listing as code

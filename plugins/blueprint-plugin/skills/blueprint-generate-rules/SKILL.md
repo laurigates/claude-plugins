@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
-reviewed: 2026-08-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: (Re)generate path-scoped rules from PRDs into generated_rules_path, with hash-based conflict checks. Use when creating or refreshing rules from docs/prds/; for full setup use blueprint-development.
-allowed-tools: Read, Write, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh *), Bash(jq *), Bash(mkdir *), Bash(ls *), Bash(sha256sum *), Bash(date *), Bash(mv *), AskUserQuestion
+allowed-tools: Read, Write, Glob, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh *), Bash(jq *), Bash(mkdir *), Bash(ls *), Bash(sha256sum *), Bash(date *), Bash(mv *), Bash(find *), Bash(sort *), Bash(read *), Bash(cat *), Bash(shasum *), Bash(cut *), AskUserQuestion
 name: blueprint-generate-rules
 ---
 
@@ -52,7 +52,8 @@ Use `$RULES_DIR` for all subsequent reads/writes. This isolates blueprint-manage
 ls "$RULES_DIR" 2>/dev/null
 ```
 - Scope conflict checks to files under `$RULES_DIR` only — never to the parent `.claude/rules/`. Hand-written files outside `$RULES_DIR` are invisible to this check.
-- If rules exist, check manifest for content hashes
+- A rule listed in `custom_overrides.rules` is user-maintained: leave it alone and say so in the report
+- If other rules exist, check manifest for content hashes
 - Compare current content hash vs stored hash
 - If modified, offer options: overwrite, skip, or backup
 
@@ -142,15 +143,26 @@ jq — `/blueprint:init` Step 8a calls the same script, so the two producers of
 `$RULES_DIR` cannot drift apart on the record shape or on how the hash is
 computed (issue #2331):
 
+First hash the PRDs the rules were aggregated from. `/blueprint:sync` Step 2d runs
+the same command, so keep the two identical:
+
+```bash
+find docs/prds -maxdepth 1 -name '*.md' ! -name README.md | LC_ALL=C sort |
+  while IFS= read -r prd; do cat "$prd"; done |
+  { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1
+```
+
+Then pass the printed digest, and only the rules written in this run:
+
 ```bash
 bash "${CLAUDE_SKILL_DIR}/../../scripts/register-generated-rules.sh" \
   --source "docs/prds/*" \
-  --source-hash "$PRD_AGGREGATE_SHA256" \
+  --source-hash "<digest>" \
   architecture-patterns.md testing-strategies.md implementation-guides.md quality-standards.md
 ```
 
 `--source-hash` is the bare hex sha256 over the aggregated PRD content; it is
-what Step 2 (and `/blueprint:sync` Step 2d) compares against to decide
+what `/blueprint:sync` Step 2d compares against to decide
 whether a rule has gone stale. The script records the plugin version from its
 own `plugin.json`, so the call carries no `--plugin-version`.
 
@@ -160,7 +172,7 @@ the `.md` extension**, so the registry stays stable when
 `structure.generated_rules_path`, exactly once). Consumers resolve a rule as
 `"$RULES_DIR/$key"` and must **not** append `.md`.
 
-The resulting `generated.rules` **object map** (per
+The resulting `generated.rules` **object map**, one record per rule (per
 `plugins/blueprint-plugin/schemas/manifest.schema.json`):
 
 ```json
@@ -175,9 +187,7 @@ The resulting `generated.rules` **object map** (per
         "content_hash": "a3f5b1c9d2e4867011223344556677889...",
         "status": "current"
       },
-      "testing-strategies.md": { ... },
-      "implementation-guides.md": { ... },
-      "quality-standards.md": { ... }
+      "testing-strategies.md": {}
     }
   }
 }
@@ -192,21 +202,19 @@ modified.
 
 ### Step 6: Update task registry
 
-Update the task registry entry in `docs/blueprint/manifest.json`:
+Update the task registry entry in `docs/blueprint/manifest.json`, replacing the two
+zeros with the number of PRDs read and rules written:
 
 ```bash
 jq --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --argjson processed "${PRDS_READ:-0}" \
-  --argjson created "${RULES_GENERATED:-0}" \
+  --argjson processed 0 \
+  --argjson created 0 \
   '.task_registry["generate-rules"].last_completed_at = $now |
    .task_registry["generate-rules"].last_result = "success" |
-   .task_registry["generate-rules"].context.source_prd_hashes = ($source_prd_hashes // {}) |
    .task_registry["generate-rules"].stats.items_processed = $processed |
    .task_registry["generate-rules"].stats.items_created = $created' \
-  docs/blueprint/manifest.json > tmp.json && mv tmp.json docs/blueprint/manifest.json
+  docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
-
-For `source_prd_hashes`, compute `sha256sum` of each PRD file and pass as a JSON object via `--argjson`.
 
 ### Step 7: Report
 
@@ -228,7 +236,7 @@ Key patterns extracted:
 - Implementation: [Brief summary]
 - Quality: [Brief summary]
 
-Rules are immediately available - Claude auto-discovers them based on context!
+Rules without `paths` load at the next session start; path-scoped rules load when a matching file is read.
 ```
 
 ### Step 8: Prompt for next action (use AskUserQuestion)

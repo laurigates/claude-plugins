@@ -1,16 +1,16 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: argocd-login
 description: "ArgoCD CLI auth with SSO and gRPC-Web. Use when the user mentions ArgoCD login, argocd authentication, SSO auth, or accessing ArgoCD applications and clusters."
 user-invocable: false
-allowed-tools: Bash(argocd login *), Bash(argocd account get-user-info *), Bash(argocd app list *), Bash(argocd app get *), Bash(argocd app resources *), Bash(argocd cluster list *), Bash(argocd cluster get *), Bash(argocd proj list *), Bash(argocd proj get *), Read, Grep, Glob
+allowed-tools: Bash(argocd login *), Bash(argocd context), Bash(argocd account get-user-info *), Bash(argocd app list *), Bash(argocd app get *), Bash(argocd app resources *), Bash(argocd cluster list *), Bash(argocd cluster get *), Bash(argocd proj list *), Bash(argocd proj get *), Read, Grep, Glob
 ---
 
 # ArgoCD CLI Login
 
-ArgoCD CLI authentication with SSO for the Data Portal cluster.
+Log the `argocd` CLI in to an ArgoCD server with SSO, then read applications, clusters and projects.
 
 ## When to Use This Skill
 
@@ -18,154 +18,80 @@ ArgoCD CLI authentication with SSO for the Data Portal cluster.
 |---|---|
 | Authenticating to ArgoCD CLI via SSO | Working directly with kubectl against the cluster |
 | Resolving ArgoCD CLI auth errors before running argocd commands | Inspecting Kubernetes workloads without going through ArgoCD |
-| Setting up gRPC-Web access to argocd.dataportal.fi | Using kubectl-debugging to debug a specific pod or node |
+| Setting up gRPC-Web access to an ArgoCD server behind a proxy | Using kubectl-debugging to debug a specific pod or node |
 
-## When to Use
+## Log In
 
-Use this skill automatically when:
-- User requests ArgoCD login or authentication
-- User mentions accessing ArgoCD cluster or applications
-- User needs to interact with ArgoCD CLI tools
-- Authentication errors occur when using ArgoCD commands
+1. **Find the server.** `<argocd-server>` is a host name without `https://`. List the servers this machine already knows; the current one has a `*`:
 
-## Authentication Command
-
-```bash
-argocd login argocd.dataportal.fi --grpc-web --sso
-```
-
-### Command Breakdown
-
-- `argocd.dataportal.fi` - Data Portal ArgoCD server endpoint
-- `--grpc-web` - Enable gRPC-Web protocol (required for web-based SSO)
-- `--sso` - Use Single Sign-On authentication (opens browser for OAuth2 flow)
-
-## Usage Flow
-
-1. **Detect authentication need:**
-   - User explicitly requests login
-   - ArgoCD command fails with authentication error
-   - User mentions accessing ArgoCD cluster
-
-2. **Execute login command:**
    ```bash
-   argocd login argocd.dataportal.fi --grpc-web --sso
+   argocd context
    ```
 
-3. **Guide user through SSO:**
-   - Command will open browser automatically
-   - User completes SSO authentication in browser
-   - CLI receives token upon successful authentication
-   - Session is stored in `~/.config/argocd/config`
+   If none fits, ask the user for the host name.
 
-4. **Verify authentication:**
+2. **Log in.** The command waits for the browser step and then exits, so run it in the background or with a long timeout:
+
+   ```bash
+   argocd login <argocd-server> --grpc-web --sso
+   ```
+
+   | Flag | Use |
+   |------|-----|
+   | `--sso` | SSO through the browser. The callback listens on `localhost:8085` (`--sso-port` changes it) |
+   | `--grpc-web` | For a server behind a proxy or ingress that does not pass HTTP/2. Not needed for SSO as such |
+   | `--sso-launch-browser=false` | Print the URL instead of opening a browser |
+   | `--sso --no-browser` | Device-code flow, for a machine without a browser (recent CLI versions; check `argocd login --help`) |
+   | `--core` | Skip the ArgoCD API server and use the Kubernetes API with the current kube context |
+
+3. **Ask the user to finish the login in the browser.**
+
+4. **Verify.** `Logged In: true` means the token is valid. Read the output: with an expired token the command can still exit 0 and print `Logged In: false`.
+
    ```bash
    argocd account get-user-info
    ```
 
-## Common ArgoCD Operations (Post-Login)
+## After Login
 
-### Application Management
 ```bash
-# List applications
+# Applications
 argocd app list
-
-# Get application details
 argocd app get <app-name>
-
-# Sync application
-argocd app sync <app-name>
-
-# View application resources
+argocd app get <app-name> --show-operation
 argocd app resources <app-name>
-```
 
-### Cluster Information
-```bash
-# List clusters
+# Clusters and projects
 argocd cluster list
-
-# Get cluster info
-argocd cluster get <cluster-name>
-```
-
-### Project Management
-```bash
-# List projects
+argocd cluster get <server-url-or-name>
 argocd proj list
-
-# Get project details
 argocd proj get <project-name>
 ```
 
-## Authentication Session
-
-- **Session storage:** `~/.config/argocd/config`
-- **Session persistence:** Tokens have configurable expiration
-- **Re-authentication:** Run login command again when session expires
+Syncing an application changes the cluster. It is not in this skill's allowed tools: propose `argocd app sync <app-name>` (first with `--dry-run`) and run it only when the user asks for it.
 
 ## Troubleshooting
 
-### Browser doesn't open
-- Manually open the URL printed by the CLI
-- Complete authentication in browser
-- Token will be received by CLI
+| Symptom | Action |
+|---------|--------|
+| Browser does not open | Open the URL the CLI prints. It must reach `localhost:8085` on the machine that runs the CLI, so over SSH forward that port or use `--no-browser` |
+| `Unauthenticated`, `token is expired`, `invalid session` | Log in again |
+| Login hangs, or HTTP/2, `Unavailable` or `transport` errors | Add `--grpc-web`; if it still hangs before the browser step, add `--skip-test-tls` |
+| Permission denied after a successful login | RBAC of the account, not the login. Check the groups in `argocd account get-user-info` |
 
-### gRPC-Web errors
-- Ensure `--grpc-web` flag is present
-- Check network connectivity to `argocd.dataportal.fi`
-- Verify firewall/proxy settings allow gRPC-Web traffic
+## Session Storage
 
-### SSO failures
-- Verify SSO provider is accessible
-- Check browser for authentication prompts
-- Ensure popup blockers aren't interfering
-- Try incognito/private browsing mode
+The CLI stores its contexts and tokens in `~/.config/argocd/config` (or under `$ARGOCD_CONFIG_DIR` or `$XDG_CONFIG_HOME/argocd`; an existing `~/.argocd` is still used). The file holds bearer tokens: do not print or commit it. A token has the rights that ArgoCD RBAC gives the account.
 
-### Token expiration
-- Re-run login command: `argocd login argocd.dataportal.fi --grpc-web --sso`
-- Check token validity: `argocd account get-user-info`
-
-## Integration with ArgoCD MCP
-
-This skill complements the ArgoCD MCP server tools:
-- MCP tools (`mcp__argocd-mcp__*`) require authenticated CLI session
-- Use this skill to establish authentication before MCP operations
-- Both use same configuration (`~/.config/argocd/config`)
-
-## Security Considerations
-
-- **Token storage:** CLI tokens stored locally in config file
-- **Token scope:** Full ArgoCD access (read/write based on RBAC)
-- **Token rotation:** Re-authenticate periodically for security
-- **Shared sessions:** CLI and MCP share authentication state
-
-## Example Interaction
-
-```
-User: "I need to check the status of my ArgoCD applications"
-
-Claude: I'll log you into ArgoCD first, then check the application status.
-
-[Executes: argocd login argocd.dataportal.fi --grpc-web --sso]
-
-Please complete the SSO authentication in the browser that just opened.
-Once authenticated, I'll retrieve your application list.
-
-[After successful auth, executes: argocd app list]
-
-Here are your applications:
-...
-```
+The [ArgoCD MCP server](https://github.com/argoproj-labs/mcp-for-argocd) does not use this session. It reads `ARGOCD_BASE_URL` and `ARGOCD_API_TOKEN` from its environment, so `argocd login` does not fix its authentication errors.
 
 ## Related Skills
 
 - **Kubernetes Operations** - For kubectl operations on ArgoCD-managed resources
-- **GitHub Actions Inspection** - For CI/CD pipeline integration with ArgoCD
-- **Infrastructure Terraform** - For infrastructure managed by ArgoCD applications
+- **Helm Release Management** - For releases that ArgoCD does not manage
 
 ## References
 
 - [ArgoCD CLI Documentation](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd/)
 - [ArgoCD SSO Configuration](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/#sso)
-- [gRPC-Web Protocol](https://github.com/grpc/grpc-web)
+- [argocd login](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_login/)

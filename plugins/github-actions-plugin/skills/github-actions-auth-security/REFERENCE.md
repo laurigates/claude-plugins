@@ -4,26 +4,21 @@ Commit-security verification, the full pre-deployment/monitoring/incident-respon
 
 ## Commit Security
 
-**Automatic Commit Signing**:
-```yaml
-# Commits are automatically signed by Claude Code
-permissions:
-  contents: write  # Enables signed commits
+Commits Claude makes are unsigned by default, whatever `contents:` permission
+the job has. Two inputs change that:
 
-# Verify commit signature
-- run: git verify-commit HEAD
-```
+| Input | How it signs | Limit |
+|-------|--------------|-------|
+| `use_commit_signing: true` | Commits through the GitHub API, verified as the GitHub App | No rebase, cherry-pick or other git CLI history work |
+| `ssh_signing_key: ${{ secrets.SSH_SIGNING_KEY }}` (with `bot_id`, `bot_name`) | `git` signs with an SSH key registered as a *signing* key on the account | You hold the key |
 
 **Commit Verification**:
 ```bash
-# Check commit signature
-git log --show-signature
+# What GitHub shows as "Verified"
+gh api "repos/{owner}/{repo}/commits/<commit-sha>" --jq .commit.verification
 
-# Verify specific commit
-git verify-commit <commit-sha>
-
-# Check author
-git log --format='%an <%ae>' HEAD^..HEAD
+# Signature status and author of recent commits (G good, N none, E cannot check: key missing)
+git log -5 --format='%h %G? %an <%ae>'
 ```
 
 ## Security Checklist
@@ -33,7 +28,7 @@ git log --format='%an <%ae>' HEAD^..HEAD
 - [ ] Explicit `permissions:` block, read-only default + per-job escalation
 - [ ] Repo default `GITHUB_TOKEN` permission set to read-only
 - [ ] Untrusted run-context values pass through an `env:` var (no `${{ … }}` in `run:`)
-- [ ] Third-party actions SHA-pinned (Renovate-managed — see `version-pinning.md`)
+- [ ] Third-party actions SHA-pinned (and kept current by Renovate or Dependabot)
 - [ ] `/.github/workflows/` listed in `.github/CODEOWNERS` (ownership + auto-requested review; see [§ CODEOWNERS: ownership vs. enforcement](#codeowners-ownership-vs-enforcement) before making it a merge gate)
 - [ ] Actions blocked from creating/approving PRs unless a workflow needs it
 - [ ] Input validation implemented
@@ -77,23 +72,17 @@ CODEOWNERS file keeps earning its place.
 
 ### Authentication Failures
 ```bash
-# Verify secret exists
-# Settings → Secrets and variables → Actions
-
-# Check secret name matches workflow
-anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-
-# Validate API key format
-# Should start with: sk-ant-api03-
+# Verify secret exists (names only)
+gh secret list
 
 # Test API key locally
-# Any current model ID works here (cheapest: claude-haiku-4-5); a retired ID
-# returns not_found and looks like a bad key
+# Any current model ID works here; a retired ID returns not_found_error and
+# looks like a bad key, which returns authentication_error
 curl https://api.anthropic.com/v1/messages \
   -H "x-api-key: $ANTHROPIC_API_KEY" \
   -H "anthropic-version: 2023-06-01" \
   -H "content-type: application/json" \
-  -d '{"model":"claude-haiku-4-5","max_tokens":10,"messages":[{"role":"user","content":"test"}]}'
+  -d '{"model":"claude-haiku-5-5","max_tokens":10,"messages":[{"role":"user","content":"test"}]}'
 ```
 
 ### Permission Denied Errors
@@ -109,7 +98,7 @@ permissions:
 # Settings → Branches → Branch protection rules
 
 # Verify GitHub App installation
-# Settings → Installations → Claude
+# Settings → GitHub Apps → Claude
 ```
 
 ### AWS Bedrock Issues
@@ -117,21 +106,26 @@ permissions:
 # Verify IAM role
 aws sts get-caller-identity
 
-# Check Bedrock access
-aws bedrock list-foundation-models --region us-east-1
-
-# Test OIDC configuration
-# Ensure trust policy includes GitHub OIDC provider
+# Which inference-profile ids exist in the region
+aws bedrock list-inference-profiles --region us-west-2 \
+  --query "inferenceProfileSummaries[?contains(inferenceProfileId, 'anthropic')].inferenceProfileId"
 ```
+
+"Not authorized to perform sts:AssumeRoleWithWebIdentity" means the role's trust
+policy does not match the token: compare its `sub` condition with the
+repository, branch or environment the job runs in, and check `id-token: write`.
 
 ### Vertex AI Issues
 ```bash
-# Verify service account
+# Which account is active
 gcloud auth list
 
-# Check Vertex AI permissions
-gcloud projects get-iam-policy $GCP_PROJECT_ID
-
-# Test Vertex AI access
-gcloud ai models list --region=us-central1
+# Roles granted to the service account
+gcloud projects get-iam-policy "$PROJECT_ID" \
+  --flatten='bindings[].members' \
+  --filter="bindings.members:serviceAccount:$SERVICE_ACCOUNT" \
+  --format='value(bindings.role)'
 ```
+
+A 404 for a model usually means it is not enabled in Model Garden, or not
+offered in `CLOUD_ML_REGION`.

@@ -40,7 +40,9 @@ echo "SERVICE_STATUS=$service_status"
 
 count=$(jq '[.components[]?] | length' <<<"$response")
 echo "COMPONENT_COUNT=$count"
-jq -r '.components[]? | "NAME=\(.name)\nVERSION=\(.version)\nCREATED=\(.createTime)\nBASE_URL=\(.url)\nMANIFEST_URL=\(.url)full/filelist.xml\nCHANGELOG_URL=\(.url)full/changelog.xml"' <<<"$response"
+# The service answers with http:// URLs; the CDN serves the same paths over
+# https, and the manifest is what the download is trusted against.
+jq -r '.components[]? | .url |= sub("^http://"; "https://") | "NAME=\(.name)\nVERSION=\(.version)\nCREATED=\(.createTime)\nBASE_URL=\(.url)\nMANIFEST_URL=\(.url)full/filelist.xml\nCHANGELOG_URL=\(.url)full/changelog.xml"' <<<"$response"
 if [ "$service_status" = 0 ] && [ "$count" -gt 0 ]; then
   echo "STATUS=OK"
   echo "ISSUE_COUNT=0"

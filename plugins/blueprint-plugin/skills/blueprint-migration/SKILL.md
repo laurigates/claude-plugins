@@ -1,11 +1,11 @@
 ---
 name: blueprint-migration
-description: Versioned migration procedures for blueprint format upgrades (v1.x to v3.3). Use when blueprint-upgrade needs version-specific logic, content hashing, or rollback.
+description: Versioned migration procedures for blueprint format upgrades (v1.x to v3.5). Use when blueprint-upgrade needs version-specific logic, content hashing, or rollback.
 user-invocable: false
-allowed-tools: Bash(jq *), Bash(mv *), Bash(mkdir *), Bash(cp *), Bash(rmdir *), Bash(sha256sum *), Bash(cut *), Bash(ls *), Bash(find *), Bash(grep *), Bash(git status *), Bash(basename *), Bash(head *), Bash(wc *), Read, Write, Edit, Glob, Grep, AskUserQuestion, TodoWrite
+allowed-tools: Bash(jq *), Bash(mv *), Bash(mkdir *), Bash(cp *), Bash(rmdir *), Bash(sha256sum *), Bash(cut *), Bash(ls *), Bash(find *), Bash(grep *), Bash(git status *), Bash(basename *), Bash(wc *), Bash(shasum *), Bash(cd *), Bash(dirname *), Bash(echo *), Bash(git log *), Bash(git mv *), Bash(pwd *), Bash(read *), Bash(test *), Bash(tr *), Read, Write, Edit, Glob, Grep, AskUserQuestion, TodoWrite
 created: 2025-12-22
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Blueprint Migration
@@ -30,14 +30,14 @@ Expert skill for migrating blueprint structures between format versions. This sk
 
 ## Canonical Manifest Filename
 
-- **v3.0+**: `docs/blueprint/manifest.json` (canonical, no dot prefix — produced by `/blueprint:init`). Some repos carry a legacy `docs/blueprint/.manifest.json` from earlier v3.0 migrations; upgrade tooling tolerates both via the `$MANIFEST` variable resolved in `/blueprint:upgrade` Step 2.
+- **v3.0+**: `docs/blueprint/manifest.json` (canonical, no dot prefix — produced by `/blueprint:init`). Some repos carry a legacy `docs/blueprint/.manifest.json` from earlier v3.0 migrations; `/blueprint:upgrade` resolves either into `$MANIFEST` (Step 2) and renames the dotted one.
 - **v1.x/v2.x (historical)**: `.claude/blueprints/.manifest.json` — references to this path in v1/v2 migration documents are historical and must not be renamed.
 
 ## Migration Workflow
 
 ```
 1. Read current manifest version
-2. Compare with target version (latest: 3.3.0)
+2. Compare with target version (latest: 3.5.0)
 3. Load migration document for version range
 4. Execute migration steps sequentially
 5. Confirm each destructive operation
@@ -55,6 +55,8 @@ Expert skill for migrating blueprint structures between format versions. This sk
 | 3.0.x | 3.1.0 | `migrations/v3.0-to-v3.1.md` |
 | 3.1.x | 3.2.0 | inline in `blueprint-upgrade` (step 3a) |
 | 3.2.x | 3.3.0 | `migrations/v3.2-to-v3.3.md` |
+| 3.3.x | 3.4.0 | `migrations/v3.3-to-v3.4.md` |
+| 3.4.x | 3.5.0 | `migrations/v3.4-to-v3.5.md` |
 
 ## Version Detection
 
@@ -68,13 +70,8 @@ elif [[ -f .claude/blueprints/.manifest.json ]]; then
   MANIFEST=.claude/blueprints/.manifest.json
 fi
 
+# A v1.0 manifest has no format_version field
 jq -r '.format_version // "1.0.0"' "$MANIFEST"
-
-# Detect v1.0 (no format_version field — legacy v1.x/v2.x location only)
-if [[ -f .claude/blueprints/.manifest.json ]] && \
-   ! jq -e '.format_version' .claude/blueprints/.manifest.json > /dev/null 2>&1; then
-  echo "v1.0.0"
-fi
 ```
 
 ## Content Hashing
@@ -82,12 +79,15 @@ fi
 For detecting modifications to generated content:
 
 ```bash
-# Generate SHA256 hash of file content
+# Bare SHA-256 of a file (macOS without coreutils: shasum -a 256)
 sha256sum path/to/file | cut -d' ' -f1
 
-# Compare with stored hash in manifest (use $MANIFEST from Version Detection above)
-jq -r '.generated.skills["skill-name"].content_hash' "$MANIFEST"
+# Stored hash; use $MANIFEST from Version Detection. Up to v2.x the key is
+# .generated.skills["name"], from v3.0 it is the rule's filename.
+jq -r '.generated.rules["rule-name.md"].content_hash // "" | sub("^sha256:"; "")' "$MANIFEST"
 ```
+
+An empty result means no hash was recorded: treat the file as user-modified.
 
 ## Migration Execution Pattern
 
@@ -114,5 +114,5 @@ If migration fails:
 |-----------|---------|
 | Check version | `jq -r '.format_version' "$MANIFEST"` (resolve `$MANIFEST` first; see Version Detection) |
 | Hash file | `sha256sum file \| cut -d' ' -f1` |
-| Safe move | `cp -r source target && rm -rf source` |
+| Move | `mv source target` (`git mv` for tracked files) |
 | Check empty dir | `[ -z "$(ls -A dir)" ]` |

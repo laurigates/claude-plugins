@@ -1,12 +1,12 @@
 ---
 name: session-wrap
 description: End-of-session capture to taskwarrior, optional journal, GitHub issues. Use when user says wrap up, session wrap, or done for now.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task *), Bash(gh issue create *), Read, Write, Edit, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task *), Bash(gh issue create *), Bash(gh pr view *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Write, Edit, AskUserQuestion, TodoWrite
 args: "[--orchestrated]"
 argument-hint: "--orchestrated (set by session-end)"
 created: 2026-05-12
-modified: 2026-12-03
-reviewed: 2026-06-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # session-wrap
@@ -113,7 +113,7 @@ Pass `--project <name>` when the config naming map maps the cwd to a
 project other than the repo basename; when detection is ambiguous
 (`DETECTION=ambiguous`) and unclear, list `task _projects` and ask once.
 `--with-dedup` populates `GITHUB_DRIFT`, which the "Don't duplicate an
-existing tracker" section below reads — without it the section is always
+existing tracker" section reads — without it the section is always
 empty and the check silently passes against nothing. That section's
 `GH_READY` matters too: `false` means `PRS`/`GITHUB_DRIFT` are present but
 **unqueried**, not "nothing open" — never treat an empty section under
@@ -166,7 +166,9 @@ Taskwarrior: `task <uuid> done` / `task <uuid> annotate "..."` /
 `task add project:<name> priority:M +<tag> '<description>'`. Annotate
 **before** closing. Journal: append per the configured headings —
 mechanics in [REFERENCE.md](REFERENCE.md). GitHub: one issue per
-follow-up, then edit the PR description to link them.
+follow-up, then link them from the PR: read the body with
+`gh pr view <n> --json body --jq .body`, append the links, and write the whole
+text back with `gh pr edit <n> --body-file <file>` (it replaces the body).
 
 **Upstream candidates** (under `--orchestrated`, a `DEFERRED:` line each —
 session-end asks): route each one with an **AskUserQuestion** —

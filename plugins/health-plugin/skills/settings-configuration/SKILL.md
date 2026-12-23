@@ -4,9 +4,9 @@ description: "Claude Code settings precedence and permission rules: allow/ask/de
 user-invocable: false
 allowed-tools: Bash(jq *), Bash(claude auto-mode *), Bash(git check-ignore *), Bash(git ls-files *), Read, Write, Edit, Glob, Grep
 created: 2026-02-04
-modified: 2026-11-10
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-11-10
+reviewed: 2026-12-23
 ---
 
 # Claude Code Settings Configuration
@@ -68,7 +68,7 @@ Highest precedence first; a key at a higher level overrides the same key lower d
 
 - `*` matches any text, including spaces, so put it after the subcommand (`Bash(git log *)`). A trailing `:*` equals a trailing ` *`, and is recognized only at the end.
 - **Compound commands are split** on `&&`, `||`, `;`, `|`, `|&`, `&` and newlines. Every subcommand must be allowed (by an allow rule or as a built-in read-only command) for the whole command to run without a prompt. A deny or ask rule fires when **any** subcommand matches, including inside a subshell, `$(…)` or a loop body.
-- `timeout`, `time`, `nice`, `nohup`, `stdbuf` and flag-less `xargs` are stripped before matching; runners (`npx`, `mise exec`, `docker exec`) are not, so write `Bash(devbox run npm test)`, not `Bash(devbox run *)`.
+- `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`, `builtin`, `noglob` and flag-less `xargs` are stripped before matching; runners (`npx`, `mise exec`, `docker exec`) are not, so write `Bash(devbox run npm test)`, not `Bash(devbox run *)`.
 - Prefix rules never auto-approve `watch`/`setsid`/`flock` or `find -exec`/`-delete`.
 - Rules match command text: `/usr/bin/curl` or `sh -c 'curl …'` escape `Bash(curl *)`. The sandbox is the enforced boundary.
 
@@ -85,7 +85,7 @@ Path patterns use gitignore syntax. `//path` is absolute, `~/path` is home-relat
 |------|--------|
 | `WebFetch(domain:example.com)` | that host only; add `WebFetch(domain:*.example.com)` for subdomains |
 | `mcp__github`, `mcp__github__*` | every tool of the `github` server |
-| `mcp__github__get_issue` | one tool |
+| `mcp__github__issue_read` | one tool |
 | `mcp__plugin_<plugin>_<server>__*` | a plugin-provided server |
 | `Agent(Explore)` | the Explore subagent (use in `deny`) |
 | `Agent(model:opus)`, `Bash(run_in_background:true)` | `Tool(param:value)` match on a top-level input parameter; **deny and ask rules only** |

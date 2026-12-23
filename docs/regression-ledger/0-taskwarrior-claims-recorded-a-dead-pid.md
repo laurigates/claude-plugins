@@ -1,0 +1,1 @@
+| `task-claim` stamped the PID of a shell that exits at once, so the stale-claim check released live claims | Each Bash tool call runs in a new shell, so `$$` is dead by the next call; the sliced `${CLAUDE_SESSION_ID:0:8}` expanded to nothing. `claim-identity.sh` now finds the session process and id | `plugins/taskwarrior-plugin/scripts/tests/test-claim-identity.sh` | PR #TBD |

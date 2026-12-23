@@ -47,7 +47,7 @@ This plugin provides tools for analyzing and optimizing GitHub Actions costs and
 
 | Category | Metrics |
 |----------|---------|
-| **Billing** | Included minutes, used minutes, paid minutes |
+| **Billing** | Minutes used, net and gross cost |
 | **Cache** | Total size, cache count, stale caches, size by prefix/branch |
 | **Workflows** | Run count, success/failure/skip rates, average duration |
 | **Waste** | Skipped runs, bot triggers, missing concurrency, missing path filters |
@@ -74,24 +74,23 @@ This plugin provides tools for analyzing and optimizing GitHub Actions costs and
 ## Example Output
 
 ```
-=== FinOps Overview: myorg ===
+=== Org Billing: myorg ===
+This month: 1234 minutes  net $0  gross $7.4
 
-Org Billing:
-  Minutes: 1234/2000 included, 0 paid
+=== Org Cache Usage ===
+45 caches, 2340MB total
 
-Org Cache:
-  45 caches, 2340MB total
+=== Repo: myorg/myrepo ===
+Cache:
+  12 caches, 450MB
 
-Repo: myorg/myrepo
-  Cache: 12 caches, 450MB
+Workflows (last 30 days, newest 100 runs):
+  CI: 45 runs (40 ok, 3 fail, 2 skip)
+  Deploy: 12 runs (12 ok, 0 fail, 0 skip)
 
-  Workflows (last 30 days):
-    CI: 45 runs (40 ok, 3 fail, 2 skip)
-    Deploy: 12 runs (12 ok, 0 fail, 0 skip)
-
-Waste Indicators:
-  Skipped runs: 4/87
-  Workflows missing concurrency: 2
+=== Waste Indicators ===
+Skipped runs: 4/87
+Workflows missing concurrency: 2
 ```
 
 ## Related Plugins

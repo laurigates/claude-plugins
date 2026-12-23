@@ -30,13 +30,15 @@ Output: structured KEY=VALUE per .claude/rules/structured-script-output.md.
 
   --json                     full per-unit metrics (feeds metrics.json)
   --strict                   exit 1 when an ERROR-severity issue exists
-  --target PATH              scope to one plugin dir or one skill dir
+  --target PATH              scope to one plugin or one skill: a path, or the
+                             name form `<plugin>` / `<plugin>/<skill>`.
+                             Exits 2 when nothing matches.
   --top N                    offenders listed per dimension (default 10)
   --always-loaded-budget N   chars; ERROR above it (default 100000). The ratchet
                              that stops the every-session surface growing.
   --rule-size-ceiling N      chars; ERROR when any ONE rule exceeds it, scoped
                              or not (default 50000). See below.
-  --project-dir PATH         repo root (default: this script's parent)
+  --project-dir PATH         repo root (default: the repo holding the cwd)
   --also PATH                extra repo root whose always-loaded (C5) surface
                              counts toward one shared budget. Repeatable.
   --portfolio-budget N       chars; ERROR when the summed C5 surface across
@@ -239,8 +241,19 @@ def discover(root: str, target: str | None) -> tuple[list[str], list[str], str |
     claude_md = "CLAUDE.md" if os.path.isfile(os.path.join(root, "CLAUDE.md")) else None
 
     if target:
-        t = target.rstrip("/")
-        skills = [s for s in skills if s == t or s.startswith(t + "/")]
+        # A path, or the marketplace's own names: `<plugin>` and
+        # `<plugin>/<skill>`, with the plugin under plugins/ or at the root.
+        t = os.path.normpath(target)
+        plugin, _, skill = t.partition("/")
+        candidates = [t, f"plugins/{t}"]
+        if skill:
+            tail = f"{plugin}/skills/{skill}"
+            candidates += [tail, f"plugins/{tail}"]
+        for c in candidates:
+            matched = [s for s in skills if s == c or s.startswith(c + "/")]
+            if matched:
+                break
+        skills = matched
         rules, claude_md = [], None
     return skills, rules, claude_md
 
@@ -768,6 +781,9 @@ def main() -> int:
 
     root = os.path.abspath(args.project_dir)
     skill_paths, rule_paths, claude_md = discover(root, args.target)
+    if args.target and not skill_paths:
+        # An all-zero card reads as a clean audit, so a typo must not produce one.
+        ap.error(f"--target matches no skill under {root}: {args.target}")
 
     skills = [analyse_skill(root, p) for p in skill_paths]
     rules = [analyse_rule(root, p) for p in rule_paths]

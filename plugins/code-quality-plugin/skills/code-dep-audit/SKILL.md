@@ -3,10 +3,10 @@ name: code-dep-audit
 description: Audit dependencies for security vulnerabilities, outdated packages, and license compliance. Use when checking supply chain security, preparing releases, or responding to CVEs.
 args: "[--type <security|outdated|licenses|all>] [--fix]"
 argument-hint: --type security to check vulnerabilities, --type outdated for updates
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/code-dep-audit.sh *), Bash(npm audit *), Bash(npx *), Bash(pip-audit *), Bash(cargo audit *), Bash(pip *), Bash(uv *), Bash(cargo *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/code-dep-audit.sh *), Bash(npm audit *), Bash(npm outdated *), Bash(bun audit *), Bash(bun outdated *), Bash(npx --yes license-checker-rseidelsohn *), Bash(pip-audit *), Bash(uv lock *), Bash(uv tree *), Bash(cargo audit *), Bash(cargo update *), Bash(govulncheck *), Bash(go list *), Read, Grep, Glob, TodoWrite
 created: 2026-04-10
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /code:dep-audit
@@ -43,12 +43,27 @@ Run the extracted audit script — it detects the package ecosystem, dispatches 
 bash "${CLAUDE_SKILL_DIR}/scripts/code-dep-audit.sh" --home-dir "$HOME"
 ```
 
-Parse `STATUS=` and `ISSUES:` from the output. The script emits `ECOSYSTEM=`, `AUDIT_TOOL=`, `VULN_CRITICAL/HIGH/MEDIUM/LOW`, `OUTDATED_COUNT=`, `LICENSE_ISSUES=`, and an `ISSUES:` block flagging GPL/AGPL licenses (problematic in proprietary projects). When `AUDIT_TOOL_AVAILABLE=false`, the ecosystem's audit tool is missing — run it via the command in `AUDIT_TOOL=` if installed, otherwise suggest `/configure:security`.
+The script runs the audit tool, which sends package names and versions to the package registry or advisory service. It turns off the ways a tool would run code from the project; the tools it prints but does not run need the user's go-ahead.
+
+Parse `STATUS=` and `ISSUES:` from the output:
+
+| Field | Meaning |
+|---|---|
+| `ECOSYSTEM=`, `AUDIT_TOOL=` | One ecosystem, from the manifest or lockfile in the project root. Run the script again with `--project-dir` for a subproject |
+| `AUDIT_COMPLETE=false` | Nothing was audited. `TYPE=tool_missing`: the tool is not installed, suggest `/configure:security`. `TYPE=audit_failed`: run the `AUDIT_TOOL=` command to see why (no lockfile, an unpinned requirement, no network). `TYPE=audit_not_run`: a Python project without `requirements.txt`; auditing it builds it, which runs its code, so ask the user before running the `AUDIT_TOOL=` command. Report this as "not audited", never as zero vulnerabilities |
+| `TYPE=audit_partial` | Some requirements were skipped; name them as not audited |
+| `VULN_CRITICAL/HIGH/MEDIUM/LOW` | Counts by severity |
+| `VULN_UNRATED` | Vulnerabilities from a tool that reports no severity (pip-audit, cargo audit, govulncheck). Look each advisory up before ranking it |
+| `OUTDATED_COUNT`, `LICENSE_ISSUES` | A count, or `unknown` when the script did not gather it. For `--type outdated`, `licenses` or `all`, fill an `unknown` with the commands under [Agentic Optimizations](#agentic-optimizations) |
+
+For `requirements.txt` only the listed pins are audited, not what they pull in. A lock-style file that pins every transitive package covers everything.
+
+The license list covers GPL and AGPL, which are a problem in proprietary projects.
 
 ### Step 2: Apply fixes (if --fix)
 
 For security vulnerabilities:
-1. Run `npm audit fix` / `cargo update` / `pip install --upgrade` for safe updates
+1. Apply updates inside the declared version ranges: `npm audit fix`, `bun update <package>`, `cargo update -p <crate>`, `uv lock --upgrade-package <package>`, `go get <module>@<fixed-version>`. For `requirements.txt`, edit the pin. `npm audit fix --force` can install a new major version, so leave it to the user
 2. Report which vulnerabilities were fixed and which require manual intervention
 3. Run project tests to verify nothing broke
 
@@ -84,9 +99,10 @@ Top actions:
 
 | Context | Command |
 |---|---|
-| Quick JS audit | `npm audit --json` |
-| Python audit | `pip-audit --format json` |
+| Quick JS audit | `npm audit --json`, or `bun audit --json` with `bun.lock` |
+| Python audit | `pip-audit --format json --no-deps --disable-pip -r requirements.txt` (without those two flags it builds the requirements, which can run their code; with no path it audits the active environment, not the project) |
 | Rust audit | `cargo audit --json` |
-| Outdated check | `npm outdated --json` |
-| License check | `npx license-checker --json --summary` |
+| Go audit | `govulncheck ./...` |
+| Outdated check | `npm outdated --json` (exits 1 when anything is outdated), `bun outdated`, `uv tree --outdated --depth 1`, `cargo update --dry-run --verbose`, `go list -m -u all` |
+| License check | `npx --yes license-checker-rseidelsohn --summary` |
 | CI mode | `npm audit --audit-level=critical --json` |

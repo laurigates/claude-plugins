@@ -47,7 +47,7 @@ Categorize findings:
 
 **Warnings** (should fix):
 - Stale documentation (>6 months)
-- Missing frontmatter
+- Missing frontmatter (where the project's convention uses it)
 - Incomplete sections
 - Minor structural issues
 
@@ -87,8 +87,7 @@ For each issue, provide specific guidance:
 - Run `/code:docs-quality` monthly
 - Update `modified` dates when editing docs
 - Review `reviewed` dates quarterly
-- Use `/blueprint:derive-plans` for new architecture decisions
-- Use `/blueprint:derive-plans` for new features
+- Use `/blueprint:derive-plans` for new architecture decisions and features
 ```
 
 ### 9.1 Executive Summary

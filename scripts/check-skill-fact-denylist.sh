@@ -85,8 +85,10 @@ fi
 while IFS=$'\t' read -r fact_id fact_gate fact_pattern fact_fix; do
   case "$fact_id" in ''|'#'*) continue ;; esac
   rows=$((rows + 1))
-  for fact_file in "${skill_files[@]}"; do
-    grep -qiE -- "$fact_gate" "$fact_file" || continue
+  # One grep per row over all files, not one per file: thousands of process
+  # starts took most of the run. -l lists the files in argument order.
+  while IFS= read -r fact_file; do
+    [ -n "$fact_file" ] || continue
     while IFS= read -r hit; do
       hit_line="${hit%%:*}"
       hit_text="${hit#*:}"
@@ -98,7 +100,7 @@ while IFS=$'\t' read -r fact_id fact_gate fact_pattern fact_fix; do
       esac
       issues+=("SEVERITY=ERROR TYPE=$fact_id FILE=$fact_file LINE=$hit_line MSG=$fact_fix")
     done < <(grep -nE -- "$fact_pattern" "$fact_file" || true)
-  done
+  done < <(printf '%s\0' "${skill_files[@]}" | xargs -0 grep -liE -e "$fact_gate" -- || true)
 done < "$denylist"
 
 if [ "${#issues[@]}" -eq 0 ]; then

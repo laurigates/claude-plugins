@@ -4,8 +4,8 @@ args: "[--scope <type>] [--dry-run] [--verbose]"
 argument-hint: "--scope skills|commands|agents, --dry-run to preview, --verbose for details"
 allowed-tools: Bash(find *), Grep, Glob, Read, Edit, Write, TodoWrite
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: docs-sync
 ---
 
@@ -45,7 +45,7 @@ Execute this documentation sync workflow:
 
 ### Step 1: Discover codebase items
 
-1. **Scan source directories**:
+1. **Scan source directories** (`find` reports an error for one the project does not have; count it as empty):
    ```bash
    # Skills
    find .claude/skills -name "SKILL.md" -type f
@@ -63,8 +63,7 @@ Execute this documentation sync workflow:
    - **Agents**: Parse frontmatter for `name`, `description`, `tools`
 
 3. **Parse existing documentation**:
-   - `.claude/skills/CLAUDE.md` - Current skill catalog with categories
-   - `.claude/skills/CLAUDE.md` - Command reference with namespaces
+   - `.claude/skills/CLAUDE.md` - Skill catalog and command reference, if the project keeps one there
    - Root `CLAUDE.md` - Summary counts and highlights
 
 ### Step 2: Analyze differences
@@ -82,9 +81,7 @@ Execute this documentation sync workflow:
    - Similar existing skills in same domain
    - If uncertain, suggest "Uncategorized" for manual review
 
-   **For user-invocable skills**, determine namespace from directory name:
-   - `skills/git-commit/SKILL.md` → `git:` namespace
-   - `skills/handoffs/SKILL.md` → Root level
+   **For user-invocable skills and commands**, take the invocation name from [Invocation names](#invocation-names)
 
    **For agents**, determine domain from description keywords
 
@@ -159,8 +156,7 @@ Generate summary of changes:
 ## Documentation Files to Update
 
 ### Primary targets (always check):
-- `.claude/skills/CLAUDE.md` - Skills catalog
-- `.claude/skills/CLAUDE.md` - Commands reference
+- `.claude/skills/CLAUDE.md` - Skills catalog and command reference (if it exists)
 - `CLAUDE.md` (root) - Repository overview
 
 ### Secondary targets (if they exist):
@@ -183,12 +179,16 @@ Generate summary of changes:
 | `test-*`, `playwright-*`, `mutation-*` | Testing & Quality |
 | `agent-*`, `multi-agent-*` | Meta & Coordination |
 
-### Skill Namespaces
+### Invocation Names
 
-Determined by skill directory name prefix:
-- `skills/git-*/SKILL.md` → `git:` namespace
-- `skills/docs-*/SKILL.md` → `docs:` namespace
-- `skills/*/SKILL.md` (no prefix) → Root level skills
+Only a plugin or a `commands/` subdirectory adds a `prefix:`. A dash in a skill's directory name does not:
+
+| Source | Invoked as |
+|---|---|
+| `.claude/skills/git-commit/SKILL.md` | `/git-commit`, or the frontmatter `name` |
+| `.claude/commands/deploy.md` | `/deploy` |
+| `.claude/commands/git/commit.md` | `/git:commit` |
+| A skill inside a plugin | plugin name, colon, skill name |
 
 ## Error Handling
 
@@ -212,14 +212,12 @@ Determined by skill directory name prefix:
 
 # Review output, then apply
 /docs:sync
-
-# Commit the documentation updates
-git add .claude/
-git commit -m "docs: sync documentation with new UX implementation features"
 ```
+
+Then commit the changed docs with a `docs:` message.
 
 ## See Also
 
 - **Commands**: `/docs:generate` for generating new documentation
-- **Skills**: `release-please-protection` for automated versioning
+- **Skills**: `git-plugin:release-please-protection` for automated versioning
 - **Workflow**: Run after adding skills or commands, or after major feature additions

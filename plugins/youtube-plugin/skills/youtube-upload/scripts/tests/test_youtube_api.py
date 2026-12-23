@@ -12,9 +12,11 @@ import io
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import youtube_api as yt
@@ -121,6 +123,15 @@ class MergeUpdate(unittest.TestCase):
             },
         )
         self.assertNotIn("status", body)
+
+    def test_audio_language_survives_a_title_change(self):
+        # Omitted, videos.update resets it to en-US.
+        current = {
+            "id": "v",
+            "snippet": {"title": "t", "defaultAudioLanguage": "fi"},
+        }
+        body, _ = yt.merge_update(current, {"snippet": {"title": "n"}})
+        self.assertEqual(body["snippet"]["defaultAudioLanguage"], "fi")
 
     def test_read_only_fields_are_dropped(self):
         body, _ = yt.merge_update(
@@ -301,6 +312,50 @@ class DryRun(unittest.TestCase):
                 for m in sys.modules
             )
         )
+
+
+class Failures(unittest.TestCase):
+    def test_missing_description_file_is_a_reported_error(self):
+        code, fields, _ = run(
+            ["update", "vid1", "--description-file", "/nonexistent/d.txt", "--dry-run"]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(fields["STATUS"], "ERROR")
+
+    def test_dropped_connection_resumes_the_upload(self):
+        class HttpError(Exception):
+            pass
+
+        class HttpLib2Error(Exception):
+            pass
+
+        class Request:
+            def __init__(self, failures):
+                self.failures, self.calls = failures, 0
+
+            def next_chunk(self):
+                self.calls += 1
+                if self.failures:
+                    raise self.failures.pop(0)
+                return None, {"id": "vid1"}
+
+        modules = {
+            "httplib2": types.SimpleNamespace(HttpLib2Error=HttpLib2Error),
+            "googleapiclient": types.ModuleType("googleapiclient"),
+            "googleapiclient.errors": types.SimpleNamespace(HttpError=HttpError),
+        }
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(yt.time, "sleep"),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            request = Request([ConnectionResetError(), HttpLib2Error()])
+            self.assertEqual(yt.resumable(request, "upload"), {"id": "vid1"})
+            self.assertEqual(request.calls, 3)
+            endless = Request([ConnectionResetError() for _ in range(20)])
+            with self.assertRaises(ConnectionResetError):
+                yt.resumable(endless, "upload")
+            self.assertEqual(endless.calls, yt.MAX_RETRIES + 1)
 
 
 class Scopes(unittest.TestCase):

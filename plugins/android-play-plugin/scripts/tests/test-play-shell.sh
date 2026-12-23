@@ -81,6 +81,10 @@ grep -qF -- "$pw" "$STUB_LOG" && bad "a password reached an argv log" || ok
 out=$(bash "$scripts/keystore.sh" generate --app Demo 2>&1)
 [[ "$(field STATUS "$out")" == ERROR ]] && grep -q "REASON=exists" <<<"$out" && ok || bad "generate refuses to overwrite: $out"
 
+out=$(bash "$scripts/keystore.sh" generate --app Demo --file other.jks 2>&1)
+[[ "$(cat "$STUB_DIR/pw")" == "$pw" && ! -e other.jks ]] && grep -q "REASON=password_exists" <<<"$out" && ok \
+    || bad "generate keeps the stored password of an existing key: $out"
+
 out=$(bash "$scripts/keystore.sh" secrets --service demo-upload-keystore --repo o/demo 2>&1)
 [[ "$(field STATUS "$out")" == OK ]] && ok || bad "secrets: $out"
 [[ "$(cat "$STUB_DIR/secret.ANDROID_KEY_PASSWORD")" == "$pw" ]] && ok || bad "password secret comes from the store via stdin"
@@ -157,6 +161,14 @@ grep -q "TYPE=no_optin_url" <<<"$out" && ok || bad "doctor flags a missing opt-i
 grep -q "TYPE=no_privacy_policy" <<<"$out" && ok || bad "doctor flags a missing privacy policy"
 [[ "$(field CHECK_SECRETS "$out")" == skipped ]] && ok || bad "offline doctor skips GitHub"
 grep -q "CONSOLE=create_app" <<<"$out" && ok || bad "doctor lists Console-only steps"
+rm -f "$STUB_DIR/secret-list" # the gh stub now fails to list, as without a login
+out=$(bash "$scripts/play-doctor.sh" --repo o/demo 2>&1)
+[[ "$(field CHECK_SECRETS "$out")" == skipped && "$(field CHECK_SA_KEY "$out")" == skipped ]] && ok \
+    || bad "a failed gh listing is skipped, not reported as missing secrets: $out"
+echo ANDROID_KEY_ALIAS >"$STUB_DIR/secret-list"
+out=$(bash "$scripts/play-doctor.sh" --repo o/demo 2>&1)
+[[ "$(field CHECK_SECRETS "$out")" == error ]] && grep -q "TYPE=missing_secrets" <<<"$out" && ok \
+    || bad "doctor reports missing secrets: $out"
 
 for s in keystore.sh sa-key.sh play-doctor.sh; do
     bash -n "$scripts/$s" && ok || bad "$s does not parse"

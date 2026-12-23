@@ -5,6 +5,7 @@ reviewed: 2026-07-04
 paths:
   - "**/*.sh"
   - "scripts/**"
+  - "**/justfile"
 ---
 # Structured Script Output
 
@@ -111,6 +112,28 @@ or an `ERROR` status by a lowercase `error` row, fails), the first such row's
 `ISSUE_COUNT - 1`. A script's test twin pipes its failing and passing fixture
 output through it; a script with both `WARN` and `ERROR` rows also needs a
 mixed fixture, since only that shape shows which row `REASON=` names.
+
+## Human view
+
+A person running a `just` recipe needs to see at a glance whether it went well,
+and an agent or CI job needs the plain contract above. The script keeps emitting
+the plain form; the recipe adds the styling, and only on a terminal:
+
+| The recipe… | Uses | Through a pipe |
+|---|---|---|
+| runs a report script (`KEY=VALUE` or markdown) | `@{{pretty}} <name> -- <command>` (`scripts/run-pretty.py`), which ends in one `✓` / `!` / `✗` verdict line | the script's own bytes and exit code |
+| prints its own status lines | `. "{{ui}}"` (`scripts/lib/ui.sh`): `ui_ok`, `ui_warn`, `ui_fail`, `ui_skip`, `ui_head`, `ui_note`, `ui_step` | same words and markers, no colour |
+| runs a tool with its own colours (bun, tsc, biome, uv) | the tool directly | the tool's own rules |
+
+- Add `[no-exit-message]` to a recipe whose last line is a verdict, so `just`
+  does not print its own error under it.
+- The terminal decides the layout and `NO_COLOR` / `FORCE_COLOR` decide the
+  colour. `FORCE_COLOR` does not style a pipe: tmux sets it in every pane, where
+  agents read pipes too. `REPORT_VIEW=human|plain` forces a layout.
+- Markers and colours are defined once, in `scripts/lib/termstyle.py` and its
+  shell twin `ui.sh`. Do not use just's `{{GREEN}}` constants; they are not gated.
+
+`scripts/tests/test-run-pretty.sh` pins the pass-through and the colour rules.
 
 ## Mini example
 

@@ -1,0 +1,1 @@
+| 21 plugin agents carried a hex `color` | `.claude/rules/agent-development.md` documented a hex value; Claude Code accepts eight names | `scripts/check-agent-frontmatter-keys.sh` (`invalid_color`; + `scripts/tests/test-check-agent-frontmatter-keys.sh` case Q) | PR #TBD |

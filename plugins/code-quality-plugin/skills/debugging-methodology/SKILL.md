@@ -5,8 +5,8 @@ user-invocable: false
 allowed-tools: Bash(perf report *), Bash(perf top *), Bash(lsof *), Bash(pmap *), Bash(ss *), Bash(netstat *), Bash(tcpdump *), Read, Grep, Glob
 model: opus
 created: 2025-12-27
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Debugging Methodology
@@ -54,8 +54,7 @@ Systematic approach to finding and fixing bugs.
 
 ## Diagnose at the Failure Point — Sentinel Values and the Resource Reading
 
-Promoted from `~/.claude/rules/diagnose-at-the-failure-point.md`, whose stub
-keeps the two gate lines. When a tool or library reports a failure, two surface
+When a tool or library reports a failure, two surface
 features routinely misdirect the diagnosis: the **named entity** in the error,
 and the **framing** you inherited going in. Both are cheap to check against
 reality at the exact point of failure.
@@ -71,7 +70,7 @@ allocation / lookup / registration), not a fallback path.
 
 > Canonical break (2026-07, cubecl CUDA): `couldn't find resource for that
 > handle: Memory page 0 doesn't exist` was read — by a handoff issue, the
-> upstream tracker, and me for many iterations — as a memory-pool *reclaim
+> upstream tracker and the debugging session for many iterations — as a memory-pool *reclaim
 > race* corrupting "page 0". It was `MemoryLocation::uninit() = {pool:0,page:0}`:
 > a **failed allocation** left its handle unbound at the zero default, and every
 > downstream lookup of an unbound handle reported "page 0." **Zero** pool

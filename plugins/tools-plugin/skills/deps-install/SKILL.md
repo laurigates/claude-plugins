@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-08-07
-allowed-tools: Bash(find *), Bash(uv sync *), Bash(uv add *), Bash(uv pip install *), Bash(bun install *), Bash(bun add *), Bash(npm ci *), Bash(npm install *), Bash(yarn install *), Bash(yarn add *), Bash(pnpm install *), Bash(pnpm add *), Bash(cargo build *), Bash(cargo add *), Bash(go mod download *), Bash(go get *), Read, Write
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Bash(find *), Bash(uv sync *), Bash(uv add *), Bash(uv pip install *), Bash(uv venv), Bash(bun install *), Bash(bun add *), Bash(npm ci *), Bash(npm install *), Bash(yarn install *), Bash(yarn add *), Bash(pnpm install *), Bash(pnpm add *), Bash(cargo build *), Bash(cargo add *), Bash(go mod download *), Bash(go get *), Read, Write
 model: sonnet
 effort: medium
 args: "[package-names] [--dev] [--global]"
@@ -62,7 +62,8 @@ manifest alone only narrows the ecosystem.
 | `package-lock.json` | `npm` |
 | `Cargo.lock` / `Cargo.toml` | `cargo` |
 | `go.sum` / `go.mod` | `go` |
-| `pyproject.toml` / `requirements.txt` with no lock file | `uv` |
+| `pyproject.toml` with no lock file | `uv` |
+| `requirements.txt` and no `pyproject.toml` | `uv`, requirements form (see the note under Step 2) |
 | `package.json` with no lock file | `bun` (this portfolio's default — see `bun-package-manager`) |
 
 - **Several matches** in one repo (a polyglot monorepo) → run the matching row for
@@ -79,10 +80,13 @@ manifest alone only narrows the ecosystem.
 | `yarn` | `yarn install --frozen-lockfile` | `yarn add PACKAGES` | `yarn add -D PACKAGES` | `yarn global add PACKAGES` |
 | `pnpm` | `pnpm install --frozen-lockfile` | `pnpm add PACKAGES` | `pnpm add -D PACKAGES` | `pnpm add -g PACKAGES` |
 | `cargo` | `cargo build` | `cargo add PACKAGES` | `cargo add --dev PACKAGES` | `cargo install PACKAGES` |
-| `go` | `go mod download` | `go get PACKAGES` | (Go has no dev-dependency tier) | `go install PACKAGES@latest` |
+| `go` | `go mod download` | `go get PACKAGES` | `go get -tool PACKAGES` for a dev tool (Go 1.24+); there is no dev tier for libraries | `go install PACKAGES@latest` |
 
-For Python without uv, `uv pip install -r requirements.txt` installs a legacy
-requirements file without migrating the project.
+- **`requirements.txt` without `pyproject.toml`**: `uv sync` and `uv add` both stop
+  with "No `pyproject.toml` found". Run `uv venv` if there is no `.venv`, then
+  `uv pip install -r requirements.txt`. That installs without migrating the project.
+- **Yarn 2+** (`.yarnrc.yml` present) has no `yarn global`. Its `dlx` subcommand runs
+  a tool once; for a global install use another manager.
 
 ## System Dependencies
 

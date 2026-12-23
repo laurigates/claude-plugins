@@ -29,9 +29,9 @@ toolchain decision. The `app` variant adds `src/app.ts` + `templates/app.hbs`;
   bumps them. No repo-local `renovate.yml` is emitted: a second runner kept a
   second dependency dashboard under a second bot identity (#2708).
 - The generated module uses **local ambient shims**, not `fvtt-types`. This keeps
-  the build green and self-contained; switch `tsconfig` `types` to `fvtt-types`
-  (`github:League-of-Foundry-Developers/foundry-vtt-types#main`) for full API
-  types once you need them.
+  the build green and self-contained. For full API types, `bun add -d fvtt-types`
+  (npm carries 13.x and 14.x betas; `npm view fvtt-types dist-tags`), set
+  `tsconfig` `types` to `["fvtt-types"]` and delete the shims.
 - Quench (in-Foundry Mocha runner) and Playwright integration tests against the
   harness are **not** scaffolded — add them when the module warrants runtime
   coverage.

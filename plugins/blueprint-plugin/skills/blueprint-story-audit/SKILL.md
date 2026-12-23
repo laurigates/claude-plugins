@@ -1,11 +1,11 @@
 ---
 created: 2026-04-25
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Audit user stories against codebase and tests for tier-ranked coverage gaps. Use when running story audit, PRD reconciliation, or surfacing PRD-code drift.
 args: "[--scope <area>] [--prd <path>] [--no-write] [--report-only]"
 argument-hint: "--scope auth to limit; --prd docs/prds/PRD-001.md to override; --no-write skips artifact"
-allowed-tools: Read, Write, Glob, Grep, Bash(find *), Bash(git rev-parse *), Bash(date *), Bash(mkdir *), Bash(jq *), Bash(mv *), Bash(grep *), Task, AskUserQuestion
+allowed-tools: Read, Write, Glob, Grep, Bash(find *), Bash(git rev-parse *), Bash(date *), Bash(mkdir *), Bash(jq *), Bash(mv *), Bash(grep *), Task, AskUserQuestion, Skill
 model: opus
 name: blueprint-story-audit
 ---
@@ -43,7 +43,7 @@ This skill is **read-only** apart from the audit artifact. PRD edits live in `/b
 Parse `$ARGUMENTS`:
 
 - `--scope <area>`: Limit discovery to a single capability area (e.g. `auth`, `image-detection`). Skips areas whose entry-point paths don't match the scope. Default: full repo.
-- `--prd <path>`: Override PRD auto-detection. Repeatable — pass multiple `--prd` flags for multi-PRD projects. Default: every `*.md` directly under `docs/prds/`.
+- `--prd <path>`: Override PRD auto-detection. Repeatable — pass multiple `--prd` flags for multi-PRD projects. Default: every `*.md` directly under `docs/prds/` except `README.md`.
 - `--no-write`: Print the audit to the conversation only; don't write to `docs/blueprint/audits/`.
 - `--report-only`: Skip the Step 8 "What next?" prompt. Useful when running this skill from another orchestrator.
 
@@ -67,6 +67,9 @@ story; a story with no test), so no lane's output is usable until all three have
 **Agent budget:** 4 + PRDs + test roots — the capability sweep, join, bug triage
 and compose, plus one story agent per PRD and one test agent per test root. The
 scale guard asks before every run, because both lists come from `args`.
+
+**Set `args.templatePath`** to ${CLAUDE_SKILL_DIR}/REFERENCE.md: the compose agent runs in the
+project and cannot find the audit template from a bare file name.
 
 **Skip the harness when:** the repo has one PRD and one test directory — the modal case, which
 collapses to three agents total (capability + story + test) and is a linear pass where the harness
@@ -147,7 +150,7 @@ mkdir -p docs/blueprint/audits
 # Write artifact via Write tool to the path computed in Step 6.
 ```
 
-Update the task registry in `docs/blueprint/manifest.json`. When the workflow harness ran, `AUDIT_RESULT`, `STORY_COUNT`, and `TIER1_GAP_COUNT` come from the composition agent's structured return (`auditResult`, `storyCount`, `tier1GapCount`) — do not recount them by hand:
+Update the task registry in `docs/blueprint/manifest.json`. When the workflow harness ran, the result, story count and Tier-1 gap count come from the composition agent's structured return (`auditResult`, `storyCount`, `tier1GapCount`) — do not recount them by hand:
 
 Run the `jq` update in [references/manifest-update.md](references/manifest-update.md).
 
@@ -169,7 +172,7 @@ For the implicit-story detection heuristics by stack (TypeScript/Python/Go), the
 
 ## Agentic Optimizations
 
-Count/skip/dependency/filename commands: [references/agentic-optimizations.md](references/agentic-optimizations.md).
+Listing, skipped-test and dependency commands: [references/agentic-optimizations.md](references/agentic-optimizations.md).
 
 ---
 

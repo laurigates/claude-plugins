@@ -3,8 +3,8 @@ name: bios-capsule-install
 description: "Install a vendor UEFI capsule from Linux via fwupd. Use when a vendor is not on LVFS and its BIOS update ships only as a Windows package or bare capsule."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/capsule-preflight.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/build-capsule-cab.sh *), Bash(fwupdmgr get-devices *), Bash(fwupdmgr get-history *), Bash(fwupdtool get-details *), Bash(sudo fwupdtool get-details *), Bash(gcab -l *), Bash(sha256sum *), Read, Grep, Glob, AskUserQuestion
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # BIOS Capsule Install (Linux, fwupd)
@@ -81,7 +81,8 @@ reports its own version. It does make fwupd's post-reboot comparison fail.
 ## Step 3: Build the cabinet on the target machine
 
 Needs fwupd's `/usr/share/fwupd/firmware_packager.py` (fwupd 1.9 names it
-that, not `firmware-packager`) and `gcab`.
+that, not `firmware-packager`). That script calls `gcab` on fwupd 1.9, and
+`fwupdtool` plus Python's `jinja2` on fwupd 2.x.
 
 ```bash
 bash "${CLAUDE_SKILL_DIR}/scripts/build-capsule-cab.sh" \

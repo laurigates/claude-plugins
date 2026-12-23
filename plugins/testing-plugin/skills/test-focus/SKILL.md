@@ -1,8 +1,8 @@
 ---
 created: 2026-01-19
-modified: 2026-12-22
-reviewed: 2026-04-25
-allowed-tools: Bash(find *), Bash(bunx playwright test *), Bash(bunx vitest run *), Bash(bunx jest *), Bash(cargo test *), Bash(go test *), Read, Grep, Glob, TodoWrite
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Bash(find *), Bash(bunx playwright test *), Bash(bunx vitest run *), Bash(bunx jest *), Bash(python -m pytest *), Bash(cargo test *), Bash(go test *), Read, Grep, Glob, TodoWrite
 args: "<file-path> [--serial] [--debug]"
 argument-hint: "<file-path> [--serial] [--debug]"
 description: "One test file, fail-fast — Playwright, Vitest, Jest, pytest, cargo, go test. Use when running a single spec file, headed/debug mode, or serial single-worker WebGL tests."
@@ -29,7 +29,7 @@ name: test-focus
 
 ## Parameters
 
-- `$1` (required): Test file path or pattern (e.g., `login.spec.ts`, `tests/e2e/auth.spec.ts`)
+- `$0` (required): Test file path or pattern (e.g., `login.spec.ts`, `tests/e2e/auth.spec.ts`)
 - `--serial`: Force sequential execution with single worker (useful for WebGL, database tests)
 - `--debug`: Run in debug/headed mode for visual debugging
 
@@ -60,8 +60,10 @@ bunx vitest run "$FILE" --bail=1 --reporter=dot
 bunx vitest run "$FILE" --bail=1 --maxWorkers=1 --maxConcurrency=1 --reporter=dot
 
 # With --debug
-bunx vitest run "$FILE" --bail=1 --inspect-brk
+bunx vitest run "$FILE" --bail=1 --inspect-brk --no-file-parallelism
 ```
+
+`--inspect-brk` waits for a debugger to attach on port 9229, so run it in the background and give the user the address.
 
 **Jest** (if `jest.config.*` exists):
 ```bash
@@ -74,6 +76,8 @@ bunx jest "$FILE" --bail --runInBand --silent
 # With --debug
 bunx jest "$FILE" --bail --runInBand
 ```
+
+`--bail` counts failing files, so every test in the one file still runs. Add `-t "<test name>"` to run a single test.
 
 **pytest** (Python projects):
 ```bash
@@ -89,21 +93,26 @@ python -m pytest "$FILE" -x -v --tb=long -s
 
 **Cargo test** (Rust projects):
 ```bash
-# Standard fail-fast
-cargo test --test "$FILE" -- --test-threads=1
+# tests/api.rs: --test takes the target name (file name without .rs), not the path
+cargo test --test api
 
-# With --debug
-cargo test --test "$FILE" -- --test-threads=1 --nocapture
+# src/parser.rs: inline tests, filtered by module path
+cargo test --lib parser::
+
+# With --serial / --debug (append to either form)
+cargo test --test api -- --test-threads=1 --nocapture
 ```
+
+Stable `cargo test` runs a target to the end; report the first failure in its output.
 
 **Go test**:
 ```bash
-# Standard fail-fast
-go test -v -failfast "$FILE"
-
-# With --debug
-go test -v -failfast "$FILE" -count=1
+# Go tests packages, not files: name the Test functions that $FILE defines
+# (Grep it for '^func Test') and the directory it is in
+go test -v -failfast -count=1 -run '^(TestAdd|TestSub)$' ./internal/calc
 ```
+
+`go test file_test.go` compiles that file alone and fails with `undefined:` for anything defined elsewhere in the package.
 
 ### 2. Execute the test
 
@@ -164,6 +173,6 @@ Focused testing dramatically reduces feedback time:
 
 ## Error handling
 
-- If file not found: List similar test files with `glob` and suggest corrections
+- If file not found: List similar test files and suggest corrections
 - If framework not detected: Show available package.json scripts containing "test"
 - If test times out: Suggest `--serial` flag or increasing timeout

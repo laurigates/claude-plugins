@@ -72,7 +72,8 @@ eval harness — is [`../adapters/README.md`](../adapters/README.md) § pi. Read
 there rather than restating it here.
 
 ```
-just pi-adapter-check        # prereqs: pi, bun deps, embed model, the packages + hooks in § Extension surfaces
+just harness-sync pi         # fix whatever is missing or outdated, and report it
+just pi-adapter-check        # the same checks without changing anything (§ Extension surfaces)
 just pi-adapter-status       # what it resolves for THIS directory: scope, mode, counts, top hits
 just pi-adapter              # trial it, ZERO config changes (pi -e <path>)
 just pi-adapter-register     # persist into ~/.pi/agent/settings.json extensions[]
@@ -155,16 +156,12 @@ takes four extensions:
 | MCP servers | `pi-mcp-adapter` | `pi install npm:pi-mcp-adapter` | § MCP servers, below |
 | Safety hooks | `dist/pi/extensions/plugin-hooks/` | `just install-pi-hooks` | § Safety hooks |
 
-`just pi-adapter-check` reports all four as `SUBAGENTS=`, `MCP_ADAPTER=`,
-`HOOKS=` and `SKILL_SCOPE=` (the global config's plugin filter). `just setup-pi`
-installs all four; when the hooks surface was added later the check was not
-extended with it, which is why a missing `plugin-hooks` used to be invisible
-outside a `ls` of the extensions directory. It reads the `packages` array of `~/.pi/agent/settings.json`
-(or `$PI_CODING_AGENT_DIR/settings.json`), where an npm, git or local-path
-source counts, and the `npm/node_modules/` tree that `pi install` fills. It
-prints the install command for a package found in neither. The adapter is not a package (it is registered through `extensions`),
-so the check covers it through its file and dependencies instead (`EXTENSION=`,
-`NODE_MODULES=`).
+`just pi-adapter-check` reports each of them, and `just harness-sync pi` installs
+or updates what is missing or outdated ([`harness-sync.md`](harness-sync.md)).
+Packages are looked up in the `packages` array of `~/.pi/agent/settings.json` (or
+`$PI_CODING_AGENT_DIR/settings.json`), where an npm, git or local-path source
+counts, and in the `npm/node_modules/` tree that `pi install` fills. The adapter
+is not a package: it is registered through `extensions`.
 
 ### MCP servers (`pi-mcp-adapter`)
 
@@ -213,7 +210,7 @@ mlx_lm.server ──▶ models.json ──▶ pi --model mlx-local/<id>
 ### 1. Wire up skill discovery
 
 ```
-just pi-adapter-check            # verify prereqs first
+just pi-adapter-check            # what is set up, missing or outdated
 just pi-adapter-register         # persistent; or `just pi-adapter` to trial it
 ```
 
@@ -264,9 +261,10 @@ don't understand the `developer` role reasoning-capable models use
 (`supportsDeveloperRole: false` sends the system prompt as a plain system
 message), nor `reasoning_effort` (`supportsReasoningEffort: false`).
 
-`just setup-pi` runs the adapter prereq check, registers the adapter, installs
-the subagents (§ Subagents) and safety hooks (§ Safety hooks), then prints this
-block (with your `pi_model` / `pi_port` interpolated) plus the run command.
+`just setup-pi` records the plugin scope, runs `just harness-sync pi`
+([`harness-sync.md`](harness-sync.md)) to register the adapter and install the
+subagents (§ Subagents) and safety hooks (§ Safety hooks), then prints this block
+(with your `pi_model` / `pi_port` interpolated) plus the run command.
 
 #### Limiting setup to named plugins
 
@@ -276,14 +274,14 @@ plugins:
 | Surface | What changes |
 |---|---|
 | Skills | `"plugins": ["git-plugin", "macos-plugin"]` in `skill-discovery.json` (global `~/.pi/agent/skill-discovery.json`, or `PI_SKILL_DISCOVERY`); the adapter indexes only those plugins' skills |
-| Subagents | `install-pi-agents` exports only their agents; zero is fine |
-| Safety hooks | `install-pi-hooks` projects only the hooks they own; when they own none, nothing is installed and an existing `plugin-hooks` install is left as it is |
+| Subagents | Only their agents are installed; zero is fine |
+| Safety hooks | Only the hooks they own; when they own none, an earlier `plugin-hooks` install is removed |
 
 `scripts/set-adapter-plugins.sh` writes the key with jq, keeping every other
 key. `just setup-pi` with no names removes `plugins`, so an unscoped re-run
 indexes every plugin again. A name that is not a plugin directory exits 2 before
-anything is written. The subagent install is additive, so agents from an
-earlier, wider install stay in place until you delete them. A filtered index
+anything is written. Agents that sync installed for a wider scope are removed;
+your own stay. A filtered index
 merges its embeddings into the shared cache instead of pruning it, so the next
 unfiltered session does not re-embed the other plugins.
 
@@ -389,6 +387,7 @@ rename (`maxTurns` → `max_turns`) rather than a loss:
 | `Grep` | `grep` | |
 | `Bash(cmd *)` | `bash` | **scope dropped** — see below |
 | `Agent(a, b)` | `allowed_subagents: a, b` | nesting; default-off and separate from `tools:` |
+| `Agent` | `allowed_subagents: all` | a bare grant allows every agent type |
 | `skills: [a, b]` | `skills: a, b` | both preload; pi's list form also drops the inherited rest |
 | `model` | `model`, per `--model` and `--model-map` | `preserve` (default) emits the source `model: opus`; `inherit` emits no `model:` key; any other value replaces the pin on every agent; `--model-map` sends each pinned tier to its own target — see [The model pin](#the-model-pin) |
 | `color`, `thinking`, `maxTurns` | same, `max_turns` | |
@@ -396,10 +395,10 @@ rename (`maxTurns` → `max_turns`) rather than a loss:
 | `context: fork` | *dropped* | a skill field that Claude Code ignores on an agent (#2646), removed from every marketplace agent (#2722); an agent that regains it is reported under `DROPPED_KEYS=`, because `inherit_context:` would hand the pi agent the parent conversation, which the source agent never had |
 
 The exporter reports rather than silently adjusts. On the corpus today it prints
-`WIDENED_BASH=142` (every scoped `Bash(git diff *)` grant becomes an unscoped
+`WIDENED_BASH=158` (every scoped `Bash(git diff *)` grant becomes an unscoped
 `bash`, because pi's `tools:` is a name-only allowlist — that is a **privilege
 widening**, and a property of the target schema, not something this repo can
-narrow), `MODEL_MODE=preserve` with `MODEL_PINS=21` (the count of emitted
+narrow), `MODEL_MODE=preserve` with `MODEL_PINS=22` (the count of emitted
 pins), `AGENTS_WITH_NESTING=1`, and `DROPPED_TOOLS=` / `DROPPED_KEYS=` naming
 each loss per agent.
 
@@ -410,21 +409,18 @@ grant no `Write` and no `Edit`, so a scoped `Bash` is their only mutation path,
 and after projection that path is an unrestricted `bash`. The exporter names
 them in `READONLY_WIDENED=` (#2645). They are exported anyway, as an accepted
 widening: pi's `tools:` takes tool names only, so a scoped grant cannot be
-narrowed, and dropping `bash` would stop each agent doing its job. The nine
+narrowed, and dropping `bash` would stop each agent doing its job. The six
 today:
 
 <!-- readonly-widened:start -->
 | Agent | Scoped `Bash(...)` grants | What the shell is for |
 |---|---|---|
-| `plugins/testing-plugin/agents/test-runner.md` | 12 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
-| `plugins/agents-plugin/agents/dependency-audit.md` | 10 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
-| `plugins/agents-plugin/agents/performance.md` | 9 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
+| `plugins/testing-plugin/agents/test-runner.md` | 15 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
+| `plugins/agents-plugin/agents/dependency-audit.md` | 19 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
+| `plugins/agents-plugin/agents/performance.md` | 12 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
 | `plugins/agents-plugin/agents/security-audit.md` | 9 | `semgrep`, `bandit`, `trufflehog`, `gitleaks`, `git log`/`diff` |
 | `plugins/agents-plugin/agents/review.md` | 8 | `git diff`/`log`/`show`, `gh pr`, test runs |
 | `plugins/kubernetes-plugin/agents/k8s-diagnostics.md` | 5 | `kubectl`, `helm`, `kustomize`, `git diff` |
-| `plugins/evaluate-plugin/agents/eval-grader.md` | 4 | `cat`, `jq`, `wc`, `find` over eval results |
-| `plugins/evaluate-plugin/agents/eval-analyzer.md` | 3 | `cat`, `jq`, `find` over eval results |
-| `plugins/evaluate-plugin/agents/eval-comparator.md` | 2 | `cat`, `find` over eval results |
 <!-- readonly-widened:end -->
 
 `scripts/tests/test-export-pi-agents.sh` (case L) runs the exporter on the
@@ -511,7 +507,7 @@ just export-pi-hooks    # -> dist/pi/extensions/plugin-hooks/{index.ts,hook-scri
 just install-pi-hooks   # -> ~/.pi/agent/extensions/plugin-hooks/ (auto-discovered)
 ```
 
-`setup-pi` runs `install-pi-hooks`. Both hook recipes take trailing plugin
+`setup-pi` installs them too. Both hook recipes take trailing plugin
 names (`just install-pi-hooks ~/.pi/agent/extensions git-plugin`) and then
 project only the hooks those plugins own. To try it without installing, pass the
 generated file with `pi -e dist/pi/extensions/plugin-hooks/index.ts`. Undo an

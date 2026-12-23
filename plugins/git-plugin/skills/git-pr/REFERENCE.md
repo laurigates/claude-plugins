@@ -205,9 +205,10 @@ When a PR requires actions **after** it is merged, create a separate GitHub issu
 1. **Identify** post-merge actions from commit messages, PR body, or conversation context.
 2. **Create an issue** for each follow-up:
    ```bash
+   # Write the body with the Write tool, e.g. /tmp/issue-body.md
    gh issue create \
      --title "[Chore] DB: Run migration for new schema" \
-     --body "After #42 merges, run: \`rake db:migrate\` in production.\n\nSee PR #42 for context." \
+     --body-file /tmp/issue-body.md \
      --label "chore"
    ```
 3. **Link** the newly created issues in the PR description:
@@ -235,7 +236,7 @@ Refs #457
 # Create a follow-up issue
 gh issue create \
   --title "[Chore] DB: Run migration for new schema" \
-  --body "Follow-up to PR that adds user_preferences.\n\nRun: rake db:migrate in production after deploy."
+  --body-file /tmp/issue-body.md
 # Returns: https://github.com/org/repo/issues/456
 ```
 
@@ -327,7 +328,7 @@ in a file with a `#!/usr/bin/env bash` shebang and run it.
 | Edit PR | `gh pr edit --title "..." --body-file /tmp/pr-body.md` |
 | List PRs | `gh pr list` |
 | Check status | `gh pr checks` |
-| Verify closing keywords | `gh pr view <num> --json body --jq .body \| grep -oiE '(closes\|fixes\|resolves)[[:space:]]+#[0-9]+'` |
+| Verify closing keywords | `gh pr view <num> --json body --jq .body \| grep -oiE '(^\|[^[:alnum:]_])(close[sd]?\|fix(e[sd])?\|resolve[sd]?):?[[:space:]]+#[0-9]+'` |
 | Check for stacked dependents | `gh pr list --base <head> --state open --json number,title` |
 | Merge stacked parent | `gh pr merge --<method>` (omit `--delete-branch`; method from [merge-strategies.md](../github-pr-title/merge-strategies.md)) |
 | Create follow-up issue | `gh issue create --title "[Chore] ..." --body-file /tmp/issue-body.md` |

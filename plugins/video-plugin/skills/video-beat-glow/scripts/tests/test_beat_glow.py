@@ -117,6 +117,22 @@ class Accent(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(
+    shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not found"
+)
+class Probe(unittest.TestCase):
+    def test_duration_is_the_pictures_not_the_longer_songs(self):
+        with tempfile.TemporaryDirectory() as d:
+            clip = Path(d) / "clip.mp4"
+            subprocess.run(
+                "ffmpeg -v error -f lavfi -i testsrc2=s=64x64:r=30:d=1 "
+                "-f lavfi -i sine=d=3 -c:v mpeg4 -c:a aac".split()
+                + [str(clip)],
+                check=True,
+            )
+            self.assertAlmostEqual(beat_glow.probe(clip)[3], 1.0, places=2)
+
+
 @unittest.skipUnless(shutil.which("node"), "node not found")
 class TunerAgreesWithEnvelope(unittest.TestCase):
     """The tuner page's pulseAt (extracted from the shipped template) against beats.envelope."""

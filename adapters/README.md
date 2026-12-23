@@ -63,7 +63,7 @@ bundled copies); the install still matters for type-checking and tests.
 for one run):
 
 ```
-just pi-adapter-check    # verify prereqs (node_modules + ollama), no model call
+just pi-adapter-check    # compare pi's setup with this checkout, no model call
 just pi-adapter          # launch pi with the extension; add -p "…" for one-shot
 ```
 

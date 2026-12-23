@@ -2,14 +2,14 @@
 name: evaluate-matrix
 description: Cross-model skill evals with real execution and grading — the executability gate. Use when checking whether a weak model can actually do a skill, not just comprehend it.
 args: <plugin/skill-name> [--models opus,haiku] [--with-skill-only] [--runs N] [--harness subagent|headless]
-allowed-tools: Task, Read, Write, Edit, Glob, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_matrix_report.py *), TodoWrite
+allowed-tools: Task, Read, Write, Edit, Glob, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_matrix_report.py *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh *), Bash(find *), TodoWrite
 argument-hint: "git-plugin/git-commit --models opus,haiku --with-skill-only"
 model: opus
 agent: general-purpose
 created: 2026-06-13
-modified: 2026-12-03
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 # /evaluate:matrix
@@ -182,10 +182,10 @@ golden set.
 
 | Context | Command |
 |---------|---------|
-| Inspect eval setup | `bash plugins/evaluate-plugin/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
-| Prepare a run dir | `bash plugins/evaluate-plugin/scripts/prepare_run.sh --skill-dir <dir> --eval-id <id> --run <N>` |
-| Deterministic grade | `python3 plugins/evaluate-plugin/scripts/grade_deterministic.py --evals <f> --eval-id <id> --output <out> --json` |
-| Render the matrix | `python3 plugins/evaluate-plugin/scripts/render_matrix_report.py <dir>/eval-results/model-matrix.json` |
+| Inspect eval setup | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh --plugin <plugin> --skill <skill>` |
+| Prepare a run dir | `bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh --skill-dir <dir> --eval-id <id> --run <N>` |
+| Deterministic grade | `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py --evals <f> --eval-id <id> --output <out> --json` |
+| Render the matrix | `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_matrix_report.py <dir>/eval-results/model-matrix.json` |
 
 ## Quick Reference
 

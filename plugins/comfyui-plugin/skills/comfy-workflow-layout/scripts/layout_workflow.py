@@ -13,32 +13,61 @@ from pathlib import Path
 from typing import Any, Callable
 
 GROUP_PAD = 20
-TITLE_BAR = 50
-COLLAPSED_HEIGHT = 30.0
+GROUP_TITLE = 34
+# LiteGraph draws a node's title bar above pos[1]; size[1] is the body only.
+NODE_TITLE_HEIGHT = 30.0
 REROUTE_HEIGHT = 30.0
+REROUTE_TYPES = ("Reroute (rgthree)", "Reroute")
 NOTE_NEIGHBOR_LIMIT = 2000.0
 SWEEP_PASSES = 12
 SUPER_COL_GAP = 60.0
 SUPER_ROW_GAP = 80.0
 
 
+def title_height(node: dict[str, Any]) -> float:
+    """Height of the title bar drawn above pos[1]; reroute nodes have none."""
+    return 0.0 if node["type"] in REROUTE_TYPES else NODE_TITLE_HEIGHT
+
+
 def effective_height(node: dict[str, Any]) -> float:
-    """Visual height the node actually renders at."""
-    # collapsed nodes render at title-bar height regardless of size[1]
-    if node.get("flags", {}).get("collapsed"):
-        return COLLAPSED_HEIGHT
-    if node["type"] in ("Reroute (rgthree)", "Reroute"):
+    """Height the node takes on screen, title bar included."""
+    if node["type"] in REROUTE_TYPES:
         return REROUTE_HEIGHT
-    return float(node["size"][1])
+    # a collapsed node is only its title bar, whatever size[1] says
+    if (node.get("flags") or {}).get("collapsed"):
+        return NODE_TITLE_HEIGHT
+    return NODE_TITLE_HEIGHT + float(node["size"][1])
+
+
+def box_top(node: dict[str, Any]) -> float:
+    """Top edge of the node on screen (its title bar, not pos[1])."""
+    return float(node["pos"][1]) - title_height(node)
+
+
+def place_box(node: dict[str, Any], x: float, top: float) -> None:
+    """Set pos so the node's on-screen box starts at (x, top)."""
+    node["pos"] = [x, top + title_height(node)]
+
+
+def as_pair(value: Any) -> list[float]:
+    """Read a pos/size saved as [x, y] or, in older files, {"0": x, "1": y}."""
+    if isinstance(value, dict):
+        value = [value["0"], value["1"]]
+    return [float(value[0]), float(value[1])]
+
+
+def link_ends(link: Any) -> tuple[Any, Any, Any]:
+    """(link id, source node id, target node id) of a schema 0.4 or 1 link."""
+    if isinstance(link, dict):
+        return link["id"], link["origin_id"], link["target_id"]
+    return link[0], link[1], link[3]
 
 
 def node_in_group(node: dict[str, Any], group: dict[str, Any]) -> bool:
-    """True if node's center (using effective height) sits inside group bounds."""
-    nx, ny = node["pos"][0], node["pos"][1]
-    nw = float(node["size"][0])
-    nh = effective_height(node)
+    """True if the center of node's on-screen box sits inside group bounds."""
     gx, gy, gw, gh = group["bounding"]
-    cx, cy = nx + nw / 2, ny + nh / 2
+    cx = float(node["pos"][0]) + float(node["size"][0]) / 2
+    cy = box_top(node) + effective_height(node) / 2
     return gx <= cx <= gx + gw and gy <= cy <= gy + gh
 
 
@@ -95,14 +124,14 @@ def absorb_singletons(
 
 
 def build_dag(
-    nodes: list[dict[str, Any]], links: list[list[Any]]
+    nodes: list[dict[str, Any]], links: list[Any]
 ) -> tuple[dict[int, dict[str, Any]], dict[int, set[int]], dict[int, set[int]]]:
     """Build node-id-keyed graph, excluding Note nodes which have no links."""
     dag_nodes = {n["id"]: n for n in nodes if n["type"] != "Note"}
     edges_in: dict[int, set[int]] = defaultdict(set)
     edges_out: dict[int, set[int]] = defaultdict(set)
     for link in links:
-        src, dst = link[1], link[3]
+        _, src, dst = link_ends(link)
         if src in dag_nodes and dst in dag_nodes:
             edges_out[src].add(dst)
             edges_in[dst].add(src)
@@ -468,7 +497,7 @@ def layout_groups(
     for sid, s in supers.items():
         sx, sy = super_pos[sid]
         for nid, (ox, oy) in s.member_offsets.items():
-            dag_nodes[nid]["pos"] = [sx + ox, sy + oy]
+            place_box(dag_nodes[nid], sx + ox, sy + oy)
 
     n_groups = sum(1 for sid in supers if sid.startswith("g"))
     n_singletons = sum(1 for sid in supers if sid.startswith("n"))
@@ -500,7 +529,7 @@ def assign_positions_flat(
         cohesion_key=cohesion_key,
     )
     for nid, (x, y) in pos.items():
-        dag_nodes[nid]["pos"] = [x, y]
+        place_box(dag_nodes[nid], x, y)
     return n_layers
 
 
@@ -526,6 +555,7 @@ def place_notes(
     stack_offsets: dict[int, int] = defaultdict(int)
     for note in notes:
         ox, oy = original_pos[note["id"]]
+        oy -= title_height(note)
         ow = float(note["size"][0])
         oh = effective_height(note)
         ocx, ocy = ox + ow / 2, oy + oh / 2
@@ -533,6 +563,7 @@ def place_notes(
         best: tuple[float, dict[str, Any]] | None = None
         for cand in candidates:
             cx0, cy0 = original_pos[cand["id"]]
+            cy0 -= title_height(cand)
             cw = float(cand["size"][0])
             ch = effective_height(cand)
             ccx, ccy = cx0 + cw / 2, cy0 + ch / 2
@@ -541,14 +572,14 @@ def place_notes(
                 best = (d, cand)
 
         if best is None or best[0] >= NOTE_NEIGHBOR_LIMIT:
-            note["pos"] = [min_x - col_gap - ow, 0.0]
+            place_box(note, min_x - col_gap - ow, 0.0)
             continue
 
         buddy = best[1]
-        bx, by = float(buddy["pos"][0]), float(buddy["pos"][1])
+        bx, by = float(buddy["pos"][0]), box_top(buddy)
         depth = stack_offsets[buddy["id"]]
         stack_offsets[buddy["id"]] += 1
-        note["pos"] = [bx, by - (oh + row_gap) * (depth + 1)]
+        place_box(note, bx, by - (oh + row_gap) * (depth + 1))
 
 
 def recompute_groups(workflow: dict[str, Any], membership: dict[int, int]) -> int:
@@ -566,24 +597,54 @@ def recompute_groups(workflow: dict[str, Any], membership: dict[int, int]) -> in
         if not members:
             continue
         xs = [float(n["pos"][0]) for n in members]
-        ys = [float(n["pos"][1]) for n in members]
+        ys = [box_top(n) for n in members]
         x2s = [float(n["pos"][0]) + float(n["size"][0]) for n in members]
-        y2s = [float(n["pos"][1]) + effective_height(n) for n in members]
+        y2s = [box_top(n) + effective_height(n) for n in members]
         group["bounding"] = [
             min(xs) - GROUP_PAD,
-            min(ys) - GROUP_PAD - TITLE_BAR,
+            min(ys) - GROUP_PAD - GROUP_TITLE,
             max(x2s) - min(xs) + 2 * GROUP_PAD,
-            max(y2s) - min(ys) + 2 * GROUP_PAD + TITLE_BAR,
+            max(y2s) - min(ys) + 2 * GROUP_PAD + GROUP_TITLE,
         ]
         touched += 1
     return touched
+
+
+def move_reroutes(
+    workflow: dict[str, Any], original_pos: dict[int, tuple[float, float]]
+) -> int:
+    """Shift each link reroute point by the mean move of the nodes it connects.
+
+    These are points on a link (`extra.reroutes`, or `reroutes` in schema 1), not
+    nodes. Left in place they drag every link back to where the graph used to be.
+    """
+    extra = workflow.get("extra") or {}
+    reroutes = workflow.get("reroutes") or extra.get("reroutes") or []
+    pos = {n["id"]: n["pos"] for n in workflow["nodes"]}
+    ends = {lid: (a, b) for lid, a, b in map(link_ends, workflow.get("links") or [])}
+    moved = 0
+    for reroute in reroutes:
+        ids = [
+            nid
+            for lid in reroute.get("linkIds") or []
+            for nid in ends.get(lid, ())
+            if nid in pos
+        ]
+        if not ids:
+            continue
+        x, y = as_pair(reroute["pos"])
+        dx = sum(float(pos[i][0]) - original_pos[i][0] for i in ids) / len(ids)
+        dy = sum(float(pos[i][1]) - original_pos[i][1] for i in ids) / len(ids)
+        reroute["pos"] = [x + dx, y + dy]
+        moved += 1
+    return moved
 
 
 def verify_no_overlap(nodes: list[dict[str, Any]]) -> list[tuple[int, int]]:
     """Return list of overlapping (id_a, id_b) pairs after layout; empty if clean."""
     rects = []
     for n in nodes:
-        x, y = float(n["pos"][0]), float(n["pos"][1])
+        x, y = float(n["pos"][0]), box_top(n)
         w = float(n["size"][0])
         h = effective_height(n)
         rects.append((n["id"], x, y, x + w, y + h))
@@ -647,6 +708,11 @@ def main() -> None:
     links = workflow.get("links") or []
     groups = workflow.get("groups") or []
 
+    for n in nodes:
+        n["pos"] = as_pair(n["pos"])
+        if isinstance(n["size"], dict):
+            n["size"] = as_pair(n["size"])
+
     original_pos = {n["id"]: (float(n["pos"][0]), float(n["pos"][1])) for n in nodes}
     membership = build_group_membership(nodes, groups)
 
@@ -681,6 +747,8 @@ def main() -> None:
         n_supers = n_groups = n_singletons = n_outer_layers = 0
 
     place_notes(nodes, dag_nodes, original_pos, args.row_gap, args.col_gap)
+
+    move_reroutes(workflow, original_pos)
 
     groups_touched = 0
     if not args.no_groups:

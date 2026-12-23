@@ -47,6 +47,7 @@ import subprocess
 import sys
 from fnmatch import fnmatch
 from pathlib import Path
+from urllib.parse import unquote
 
 # chezmoi source-name attribute prefixes. A doc that names a managed file by
 # its rendered name must still resolve against its source form.
@@ -84,6 +85,7 @@ CHEZMOI_MARKERS = (
 
 MD_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 INLINE_CODE = re.compile(r"`([^`]+)`")
+FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
 PATH_TOKEN = re.compile(r"^[\w./~-]+$")  # no spaces / shell metachars
 PLACEHOLDER = re.compile(r"\.\.\.|NNNN|xxx|<|>|\{|\bfoo\b|\bbar\b|\bbaz\b|example")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "www.")
@@ -148,16 +150,14 @@ def lines_outside_fences(text: str) -> list[tuple[int, str]]:
     """(1-indexed lineno, line) for lines outside fenced code blocks."""
     kept, fence = [], None
     for i, line in enumerate(text.splitlines(), start=1):
-        stripped = line.lstrip()
-        marker = (
-            "```"
-            if stripped.startswith("```")
-            else "~~~"
-            if stripped.startswith("~~~")
-            else None
-        )
-        if marker:
-            fence = None if fence == marker else (fence or marker)
+        m = FENCE.match(line)
+        if m:
+            # A fence closes only on the same character, at least as long and
+            # with no info string, so ```` can hold a ``` example.
+            if fence is None:
+                fence = m.group(1)
+            elif m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = None
             continue
         if fence is None:
             kept.append((i, line))
@@ -166,15 +166,16 @@ def lines_outside_fences(text: str) -> list[tuple[int, str]]:
 
 def clean_link_target(target: str) -> str | None:
     target = target.strip()
-    if target.startswith("<") and target.endswith(">"):
-        target = target[1:-1]
-    target = target.split()[0] if target else target  # drop link title
+    if target.startswith("<"):
+        target = target[1:].split(">", 1)[0]
+    else:
+        target = target.split()[0] if target else target  # drop link title
     if not target or target.lower().startswith(SKIP_PREFIXES):
         return None
     if "{{" in target or "$" in target:  # templating
         return None
     target = target.split("#", 1)[0].split("?", 1)[0]  # drop anchor/query
-    return target or None
+    return unquote(target) or None
 
 
 def link_resolves(target: str, doc: Path, root: Path, chezmoi: bool) -> bool:
@@ -222,7 +223,8 @@ def scan_doc(rel: str, root: Path, top_level: set[str], chezmoi: bool):
     doc_dir = os.path.dirname(rel)
     text = doc.read_text(encoding="utf-8", errors="replace")
     for lineno, line in lines_outside_fences(text):
-        for m in MD_LINK.finditer(line):
+        # A link inside a code span is an example; `code` as link text is not.
+        for m in MD_LINK.finditer(INLINE_CODE.sub("code", line)):
             target = clean_link_target(m.group(1))
             if not target:
                 continue
@@ -287,7 +289,7 @@ def main(argv: list[str]) -> int:
     allow = load_allowlist(allow_path)
     chezmoi = args.chezmoi == "on" or (args.chezmoi == "auto" and detect_chezmoi(root))
 
-    tracked = [ln for ln in git(root, "ls-files").splitlines() if ln]
+    tracked = [p for p in git(root, "ls-files", "-z").split("\0") if p]
     top_level = {p.split("/", 1)[0] for p in tracked}
     if args.files:
         md_files = [

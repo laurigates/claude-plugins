@@ -5,8 +5,8 @@ args: "[--days N] [--local] [--remote] [--force] [--interactive] [--dry-run] [--
 argument-hint: "--days 30 --dry-run (default: survey + dry-run preview, then ask before deleting)"
 allowed-tools: Bash(deadbranch *), Bash(git branch *), Bash(git log *), Bash(git remote *), Bash(git rev-parse *), Bash(git cherry *), Bash(git merge-tree *), Bash(gh pr list *), AskUserQuestion, TodoWrite
 created: 2026-05-07
-modified: 2026-08-07
-reviewed: 2026-08-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:deadbranch
@@ -37,7 +37,11 @@ Parse from `$ARGUMENTS` (all optional):
 | `--yes` | off | Skip confirmation prompts (only use if user explicitly asks for automation) |
 | `--stats-only` | off | Run stats + list only, skip the clean step entirely |
 
-When no flags are given, default to the survey-first workflow below.
+With neither `--local` nor `--remote`, `deadbranch clean` targets **both**, so an approved
+run also deletes branches on the remote. Pass `--local` unless the user asked for remote
+branches.
+
+When no flags are given, default to the survey-first workflow in the next section.
 
 ## Workflow
 
@@ -89,8 +93,9 @@ them is safe to delete; stop at the first one that answers.
    `gh pr list --limit N`, which silently drops every PR outside the window and
    misclassifies those branches as "no PR".
 
-2. **`git cherry`** — patch-equivalence, which survives squash-merge **and**
-   cherry-pick even after the base drifts:
+2. **`git cherry`** — patch-equivalence, which survives rebase and cherry-pick. A
+   squash of a **multi-commit** branch marks every commit `+`, so only an all-`-`
+   answer is proof:
 
    ```bash
    git cherry <base> <branch>   # every commit marked '-' => already upstream
@@ -109,9 +114,9 @@ them is safe to delete; stop at the first one that answers.
    **A match proves containment; a non-match proves nothing.** Once the base
    drifts over the same files, merging an already-landed branch back would
    re-introduce its older versions, so the trees differ for work that fully
-   landed. Never use this as the *primary* signal: doing so is what made the
-   `just -g branch-audit` recipe's REVIEW bucket ~90% false on two real repos
-   (issue #2268). Treat a non-match as "review", never as "unmerged".
+   landed. Never use this as the *primary* signal: an audit
+   built on it called branches unmerged that had landed ~90% of the time on two
+   real repos (issue #2268). Treat a non-match as "review", never as "unmerged".
 
 Report a "squash-merged (reclassified safe)" group alongside `deadbranch`'s own
 merged set so the user sees the true safe-to-delete count. Branches matching
@@ -120,7 +125,9 @@ none of the signals stay in the keep/review group — do **not** sweep them with
 
 > This reclassification is read-only — it never deletes. Deletion still flows
 > through the Step 2 dry-run and Step 3 confirmation below, with the
-> squash-merged branches included in the set the user approves.
+> squash-merged branches included in the set the user approves. `deadbranch clean`
+> leaves those out, because it reads them as unmerged: delete the approved ones by
+> name with `git branch -D <branch>`.
 
 ### Step 2: Dry-run preview
 
@@ -146,7 +153,9 @@ AskUserQuestion("Proceed with branch deletion?", options=[
 ])
 ```
 
-- **Yes**: run `deadbranch clean [options]`
+- **Yes**: run `deadbranch clean --yes [options]` with exactly the options of the approved
+  dry run. Without `--yes` the command needs a terminal to confirm in: from the Bash tool it
+  skips every branch and still exits 0
 - **Interactive**: run `deadbranch clean --interactive [options]`
   (note: the TUI requires a real terminal — warn the user that this
   opens a full-screen interface they must interact with directly via
@@ -175,7 +184,7 @@ up (recoverable via `deadbranch backup restore <branch>`).
 | `--force` requested | Show extra warning: "This deletes unmerged branches. These are NOT recoverable from the remote." before dry-run |
 | `--remote` requested | Note that remote deletion affects everyone on the team |
 | Branch is WIP / draft | `deadbranch` skips these automatically; mention it in the report |
-| Protected branches (main/master/develop/staging/production) | `deadbranch` skips these automatically |
+| Protected branches (main/master/develop/development/staging/production/trunk) | `deadbranch` skips these automatically |
 
 ## Recovery
 
@@ -186,7 +195,7 @@ deadbranch backup list              # see what's saved
 deadbranch backup restore <branch>  # restore by name
 ```
 
-Backups store the branch tip SHA. Restoration creates the branch
+Backups are kept per repository in `~/.deadbranch/backups/<repo>/` and store the branch tip SHA. Restoration creates the branch
 locally pointing at that SHA.
 
 ## Common Invocations
@@ -209,7 +218,7 @@ deadbranch clean --remote --dry-run
 ! deadbranch clean --interactive
 
 # Non-interactive automation (CI / scripts)
-deadbranch clean --yes --merged
+deadbranch clean --yes --local --merged
 ```
 
 ## Interactive TUI Note
@@ -235,14 +244,14 @@ Key settings:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `general.default_days` | 30 | Default age threshold |
+| `general.default-days` | 30 | Default age threshold |
 | `branches.default_branch` | auto-detect | Default branch name |
-| `branches.protected` | main, master, develop, staging, production | Never deleted |
+| `branches.protected` | main, master, develop, development, staging, production, trunk | Never deleted |
 | `branches.exclude_patterns` | wip/*, draft/*, */wip, */draft | Pattern-excluded |
 
 To change a setting:
 ```bash
-deadbranch config set general.default_days 60
+deadbranch config set general.default-days 60
 ```
 
 ## Installation (if not present)
@@ -269,5 +278,5 @@ brew install armgabrielyan/tap/deadbranch
 | Quick health stats | `deadbranch stats` |
 | List stale (machine-survey) | `deadbranch list --days 30` |
 | Safe preview before delete | `deadbranch clean --dry-run` |
-| Non-interactive cleanup | `deadbranch clean --yes --merged` |
+| Non-interactive cleanup | `deadbranch clean --yes --local --merged` |
 | Recover a deleted branch | `deadbranch backup restore <branch>` |

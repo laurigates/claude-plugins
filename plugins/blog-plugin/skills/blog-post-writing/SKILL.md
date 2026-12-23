@@ -2,10 +2,10 @@
 name: blog-post-writing
 description: Style guide for technical blog posts — updates, retrospectives, tutorials, deep dives. Use when writing about work done, documenting a project, or mentioning blog/post/devlog.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(hugo *), Bash(date *), TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-10
-modified: 2026-05-09
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Blog Post Writing
@@ -28,15 +28,6 @@ Expert guidance for creating consistent, scannable blog posts about projects and
 - **Project context**: Automatic metadata for tracking work across projects
 - **Future-proof**: Structure that supports later automation and publishing
 
-## When This Skill Activates
-
-This skill activates when:
-
-1. User wants to write about work they've done
-2. User needs to document a project update
-3. User wants to create a devlog entry
-4. User requests a blog post or article about technical work
-5. User mentions "write up", "blog", "post", or "devlog"
 
 ## Post Types
 
@@ -54,7 +45,7 @@ Every post uses this metadata frontmatter:
 
 ```yaml
 ---
-title: <descriptive title>
+title: "<descriptive title>"
 date: YYYY-MM-DD
 type: quick-update | project-update | retrospective | tutorial | deep-dive
 project: <project-name>
@@ -63,13 +54,16 @@ status: draft | published
 ---
 ```
 
+Keep the title in double quotes: an unquoted title with a colon and a space in
+it is invalid YAML.
+
 ## Quick Update Format
 
 Capture small wins fast. No fluff.
 
 ```markdown
 ---
-title: <What you did>
+title: "<What you did>"
 date: YYYY-MM-DD
 type: quick-update
 project: <project-name>
@@ -94,9 +88,9 @@ status: draft
 
 Document meaningful progress.
 
-```markdown
+````markdown
 ---
-title: <Project>: <What was done>
+title: "<Project>: <What was done>"
 date: YYYY-MM-DD
 type: project-update
 project: <project-name>
@@ -135,7 +129,7 @@ status: draft
 
 ---
 *~Xh*
-```
+````
 
 ## Retrospective Format
 
@@ -395,16 +389,6 @@ Did you make significant progress?
 
 This skill works alongside:
 
-- **Git Commit Workflow** - Reference commits in posts
-- **Ticket Drafting** - Similar structured writing patterns
-- **Project Blueprint** - Link to PRDs and PRPs
-
-## Success Indicators
-
-This skill is working when:
-
-- Posts follow consistent structure
-- Writing starts quickly (low friction)
-- Posts are easy to scan later
-- Project context is captured
-- Progress is documented even when small
+- `blog-plugin:blog-post` - Scaffold the post file with git context
+- `prose-plugin:prose-check` - Check a draft before publishing
+- `communication-plugin:ticket-drafting-guidelines` - Similar structured writing patterns

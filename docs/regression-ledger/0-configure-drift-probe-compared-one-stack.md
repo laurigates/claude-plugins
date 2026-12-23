@@ -1,0 +1,1 @@
+| The configure drift probe reported drift in a repo with both `pyproject.toml` and `package.json` | It compared `project_type` with the first detected stack only | `plugins/configure-plugin/scripts/tests/test-configure-drift-probe.sh` | PR #TBD |

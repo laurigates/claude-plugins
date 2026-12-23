@@ -3,8 +3,8 @@ name: zsh-gotchas
 description: "Zsh expansions that rewrite a command: $VAR:word, leading =, no word splitting, `path` tied to PATH, bare `local`, extendedglob ^. Use when a zsh command gives a wrong result, dumps variables or a tool seems missing."
 allowed-tools: Read
 created: 2026-09-21
-modified: 2026-12-03
-reviewed: 2026-09-21
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Zsh Gotchas — Six Expansions That Rewrite Your Command
@@ -78,10 +78,14 @@ Double quotes do **not** protect you — modifiers apply inside them.
 - Gemini-style `model:method` REST paths, `host:port`, `user:group`,
   `file:line`, `scp`/`rsync` `host:path` targets — any `$var:` with a letter
   after the colon.
-- A modifier letter that zsh does not recognise errors loudly
-  (`unrecognized modifier`); the recognised ones (`g`, `h`, `t`, `r`, `e`, `s`,
-  `a`, `A`, `l`, `u`, `q`, `Q`, `x`, `c`, `P`) fail silently by rewriting the
-  string.
+- The letters that act on a parameter are `h`, `t`, `r`, `e`, `s`, `a`, `A`,
+  `l`, `u`, `q`, `Q`, `c`, `P`, and `g`, `w` or `f` when one of these follows it
+  (`:generate` is `:g` + `:e`, `:west` is `:w` + `:e`). They rewrite the string
+  without a message. `:s…` often fails with `bad substitution` (`:sort`), but can
+  also rewrite silently: with `v=abc`, `$v:status` is `usbc`.
+- Other words, and digits, are left alone: `$v:foo`, `$v:path` and `$host:8080`
+  come out as typed (zsh 5.9). So the same template works for some words and
+  breaks for others; brace it always.
 
 ## 2. A Word Starting With `=` Is a Command Lookup
 

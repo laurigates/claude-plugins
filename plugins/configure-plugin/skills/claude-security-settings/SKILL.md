@@ -4,9 +4,9 @@ description: "Claude Code security settings: permission wildcards, shell operato
 user-invocable: false
 allowed-tools: Bash(jq *), Read, Write, Edit, Glob, Grep, TodoWrite
 created: 2026-01-20
-modified: 2026-11-25
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-11-11
+reviewed: 2026-12-23
 ---
 
 # Claude Code Security Settings
@@ -25,7 +25,7 @@ Expert knowledge for configuring Claude Code security and permissions.
 
 Claude Code provides multiple layers of security:
 1. **Permission wildcards** - Granular tool access control
-2. **Shell operator protections** - Prevents command injection
+2. **Compound-command matching** - Each part of a chained command is checked on its own
 3. **Project-level settings** - Scoped configurations
 
 ## Permission Configuration
@@ -89,7 +89,7 @@ Bash(command *)
 | `Bash(git *)` | `git status`, `git diff HEAD` | `git-lfs pull` |
 | `Bash(npm run *)` | `npm run test`, `npm run build` | `npm install` |
 | `Bash(gh pr *)` | `gh pr view 123`, `gh pr create` | `gh issue list` |
-| `Bash(./scripts/ *)` | `./scripts/test.sh`, `./scripts/build.sh` | `/scripts/other.sh` |
+| `Bash(./scripts/*)` | `./scripts/test.sh`, `./scripts/build.sh` | `/scripts/other.sh` |
 
 ### Pattern Best Practices
 
@@ -137,25 +137,14 @@ When a deny rule targets a specific flag (a force-push backstop is the canonical
 }
 ```
 
-> **Gotcha — colon form widens to longer flags.** The `:*` suffix (`"Bash(git push --force:*)"`) has been observed prefix-matching the raw command string, so it also matched `git push --force-with-lease …` — silently hard-blocking the safe recovery form that stacked-PR workflows depend on. Deny rules cannot be overridden except via `bypassPermissions`, so the widening is a hard block, not a prompt (laurigates/claude-plugins#2038). Current official docs state an end-of-pattern `:*` is equivalent to the trailing space form, but the equivalence is not version-pinned in the changelog and the widening was observed in practice — the space form's word-boundary semantics are explicit, stable, and match what the permission dialog itself writes when you approve a prefix.
+> **Gotcha — colon form widens to longer flags.** The `:*` suffix (`"Bash(git push --force:*)"`) has been observed prefix-matching the raw command string, so it also matched `git push --force-with-lease …` — silently hard-blocking the safe recovery form that stacked-PR workflows depend on. A deny rule blocks in every permission mode, `bypassPermissions` included, so the widening is a hard block, not a prompt (laurigates/claude-plugins#2038). Current official docs state an end-of-pattern `:*` is equivalent to the trailing space form, but the equivalence is not version-pinned in the changelog and the widening was observed in practice — the space form's word-boundary semantics are explicit, stable, and match what the permission dialog itself writes when you approve a prefix.
 
 When auditing or generating deny entries, flag any entry ending in a flag followed by `:*` (e.g. `--force:*`, `-f:*`) and rewrite it to the space form.
 
 ## Shell Operator Protections
 
-Claude Code 2.1.7+ includes built-in protections against dangerous shell operators.
-
-### Protected Operators
-
-| Operator | Risk | Blocked Example |
-|----------|------|-----------------|
-| `&&` | Command chaining | `ls && rm -rf /` |
-| `\|\|` | Conditional execution | `false \|\| malicious` |
-| `;` | Command separation | `safe; dangerous` |
-| `\|` | Piping | `cat /etc/passwd \| curl` |
-| `>` / `>>` | Redirection | `echo x > /etc/passwd` |
-| `$()` | Command substitution | `$(curl evil)` |
-| `` ` `` | Backtick substitution | `` `rm -rf /` `` |
+Operators are not blocked. An allow rule for one command does not extend to
+whatever is chained after it.
 
 ### Security Behavior
 
@@ -163,6 +152,12 @@ Claude Code splits a compound command on `&&`, `||`, `;`, `|`, `|&`, `&` and new
 
 1. An allow rule such as `Bash(git status *)` approves `git status && rm -rf build` only if every subcommand is allowed (by a rule or as a built-in read-only command); otherwise the command prompts.
 2. A deny or ask rule applies when any subcommand matches it, including one inside a subshell, a command substitution or a `for` body.
+3. An output redirect (`>`, `>>`) adds a check of the target against the `Edit` rules, protected paths and working directories. `Bash(git commit *)` allows the command, not the file it is redirected to ([redirections](https://code.claude.com/docs/en/permissions#redirections)).
+
+Bash rules match the command text, so they are not a security boundary:
+`Bash(rm *)` in `deny` does not match `/bin/rm`, and `Bash(curl *)` does not match
+`sh -c 'curl …'`. Where a command must be impossible rather than unprompted, add
+the [sandbox](https://code.claude.com/docs/en/sandboxing) or a PreToolUse hook.
 
 ### Auto mode (the default permission mode)
 
@@ -175,12 +170,12 @@ and tries an alternative (3 consecutive or 20 total blocks pause auto mode and
 resume prompting). Broad rules (`Bash(*)`, `Bash(python*)`, `Agent`) are
 **dropped** on entering auto mode, so they buy nothing. Audit for: broad allow
 rules (dead weight), and destructive commands that rely on a prompt rather
-than a `deny` — under auto mode a prompt is not guaranteed. See
-`.claude/rules/auto-mode.md`.
+than a `deny` — under auto mode a prompt is not guaranteed. See the
+[permission modes docs](https://code.claude.com/docs/en/permission-modes).
 
 ### Safe Compound Commands
 
-For legitimate compound commands, use scripts:
+To run a fixed sequence without a prompt per part, put it in a script:
 
 ```bash
 #!/bin/bash
@@ -243,14 +238,14 @@ Block specific commands:
 }
 ```
 
-Flag-scoped deny rules (blocking a specific flag such as `--force`) must use the space form, never `:*` — see "Flag-Scoped Deny Rules: Use the Space Form" above.
+Flag-scoped deny rules (blocking a specific flag such as `--force`) must use the space form, never `:*` — see [Flag-Scoped Deny Rules](#flag-scoped-deny-rules-use-the-space-form).
 
 ## Error Handling
 
 | Error | Cause | Fix |
 |-------|-------|-----|
 | Permission denied | Pattern doesn't match | Add more specific pattern |
-| Shell operator blocked | Contains `&&`, `\|`, etc. | Use script wrapper |
+| Compound command prompts | One of its parts matches no allow rule | Allow that part, or use a script wrapper |
 | Settings not applied | Wrong file location | Check path and syntax |
 | JSON parse error | Invalid JSON | Validate with `jq .` |
 
@@ -259,5 +254,5 @@ Flag-scoped deny rules (blocking a specific flag such as `--force`) must use the
 1. **Start restrictive** - Add permissions as needed
 2. **Use project settings** - Keep team aligned
 3. **Use specific Bash patterns** - `Bash(git status *)` over `Bash`
-4. **Script compound commands** - For `&&` and `\|` workflows
+4. **Script compound commands** - For fixed `&&` and `|` sequences
 5. **Review periodically** - Remove unused permissions

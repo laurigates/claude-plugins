@@ -14,9 +14,13 @@ Adapt per detected stack and selected categories. Remove all `{{ if ... }}` / `{
 # Toggle: set CLAUDE_HOOKS_DISABLE_PERMISSION_REQUEST=1 to skip
 #
 # Decisions:
-#   approve  → tool runs without user prompt
-#   deny     → tool blocked, reason shown to Claude
+#   allow   → tool runs without a prompt
+#   deny    → tool blocked, message shown to Claude
 #   (no output) → user prompted as normal (passthrough)
+#
+# Deny rules run first, on the raw text. An allow needs one plain command: a
+# quote, separator, expansion, redirection or glob goes to the user, because
+# `git status && rm -rf x` starts like `git status`.
 
 set -euo pipefail
 
@@ -25,88 +29,153 @@ set -euo pipefail
 
 INPUT=$(cat)
 
-TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty')
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+TOOL_NAME=$(jq -r '.tool_name // empty' <<<"$INPUT")
+COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT")
 
-approve() { echo "{\"decision\": \"approve\", \"reason\": \"$1\"}"; exit 0; }
-deny()    { echo "{\"decision\": \"deny\", \"reason\": \"$1\"}"; exit 0; }
+# Claude Code reads the decision from hookSpecificOutput.decision only; a
+# top-level {"decision": "approve"} is ignored.
+decide() {
+  jq -nc --argjson d "$1" '{hookSpecificOutput: {hookEventName: "PermissionRequest", decision: $d}}'
+  exit 0
+}
+approve() { [ "$PLAIN" = yes ] || return 0; decide '{"behavior": "allow"}'; }
+deny()    { decide "$(jq -nc --arg m "$1" '{behavior: "deny", message: $m}')"; }
+
+[ "$TOOL_NAME" = "Bash" ] && [ -n "$COMMAND" ] || exit 0
 
 # ══════════════════════════════════════════════════════════════
-# AUTO-APPROVE: Safe, read-only operations
+# AUTO-DENY: Dangerous operations
 # ══════════════════════════════════════════════════════════════
 
-# Non-Bash tools that are always safe
-case "$TOOL_NAME" in
-  Read|Glob|Grep) approve "Read-only tool" ;;
-esac
+{{ if category includes 'deny' or all categories }}
+# Recursive or forced rm of the filesystem root or home directory
+# shellcheck disable=SC2016
+if grep -Eq -- 'rm\s+(-\S+\s+)+"?(/|~|\$HOME|\$\{HOME\})"?/?(\*|\s|$)' <<<"$COMMAND"; then
+  deny "Destructive operation on root or home directory"
+fi
 
-# Only process Bash commands below
-[ "$TOOL_NAME" != "Bash" ] && exit 0
-[ -z "$COMMAND" ] && exit 0
+# Force push to protected branches
+if grep -Eq -- 'git\s+push\s.*(--force|-f\b).*\b(main|master)\b' <<<"$COMMAND" || grep -Eq -- 'git\s+push\s.*\b(main|master)\s.*(--force|-f\b)' <<<"$COMMAND" ||
+  grep -Eq -- 'git\s+push\s.*\s\+(main|master)\b' <<<"$COMMAND"; then
+  deny "Force push to protected branch"
+fi
+
+# Insecure permissions
+if grep -Eq -- 'chmod\s+(-\S+\s+)*0?777\b' <<<"$COMMAND"; then
+  deny "Insecure permissions (chmod 777)"
+fi
+
+# Piped network execution
+if grep -Eq -- '(curl|wget)\s.*\|\s*(sudo\s+)?(bash|sh|zsh)\b' <<<"$COMMAND"; then
+  deny "Piped network execution (curl|bash)"
+fi
+
+# Fork bombs
+if grep -Eq -- ':\(\)\s*\{.*:\|:.*\}' <<<"$COMMAND"; then
+  deny "Fork bomb detected"
+fi
+
+# Block device writes
+if grep -Eq -- '(dd\s.*of=/dev/|>\s*/dev/(sd|nvme|disk))' <<<"$COMMAND"; then
+  deny "Direct block device write"
+fi
+
+# Filesystem formatting
+if grep -Eq -- '(^|[;&|]|sudo)\s*mkfs\b' <<<"$COMMAND"; then
+  deny "Filesystem format operation"
+fi
+
+# Destructive git clean
+if grep -Eq -- 'git\s+clean\s+(-\S+\s+)*-[a-zA-Z]*f' <<<"$COMMAND"; then
+  deny "Destructive git clean"
+fi
+
+# Database destructive operations
+if grep -Eiq '(psql|mysql|sqlite3).*\b(DROP\s+(DATABASE|TABLE)|TRUNCATE)\b' <<<"$COMMAND"; then
+  deny "Database destructive operation"
+fi
+{{ endif }}
+
+# ══════════════════════════════════════════════════════════════
+# AUTO-APPROVE: Safe operations, one plain command at a time
+# ══════════════════════════════════════════════════════════════
+
+# Plain: only these characters (no quotes, separators, expansions, redirections,
+# globs or newlines), and no flag that writes a file, fixes in place, loads a
+# config or runs another program. approve does nothing for any other command.
+PLAIN=no
+if [[ $COMMAND =~ ^[A-Za-z0-9\ ./_:=,@%+~-]+$ ]] &&
+  ! grep -Eq -- '\s(-(c|f|o|p|u|w|exec|toolexec|vettool)|--(output|ext-diff|textconv|fix|write|apply|unsafe|config|update|exec|script-shell|manifest-path|rcfile|install-types|web)[a-zA-Z-]*)(=|\s|$)' <<<"$COMMAND"; then
+  PLAIN=yes
+fi
 
 {{ if category includes 'git' or all categories }}
 # ── Git: read-only operations ──
-if echo "$COMMAND" | grep -Eq '^\s*git\s+(status|log|diff|branch|remote|show|blame|shortlog|describe|ls-files|rev-parse|rev-list|stash\s+list|tag\s+-l|fetch)\b'; then
-  approve "Read-only git operation"
+# branch and remote also delete and rename, so only their listing forms pass.
+if grep -Eq -- '^git\s+(status|log|diff|show|blame|shortlog|describe|ls-files|rev-parse|rev-list|stash\s+list|tag\s+-l)(\s|$)' <<<"$COMMAND" ||
+  grep -Eq -- '^git\s+branch(\s+(-a|-r|-v|-vv|--list|--show-current))*$' <<<"$COMMAND" ||
+  grep -Eq -- '^git\s+remote(\s+-v)?$' <<<"$COMMAND" ||
+  grep -Eq -- '^git\s+fetch(\s+(--all|--prune|--tags|origin))*$' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 
 {{ if category includes 'test' or all categories }}
 # ── Test runners ──
 {{ if Node.js detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(npm\s+test|npx\s+(vitest|jest)|bun\s+test|node\s+--test)\b'; then
-  approve "Test execution"
+if grep -Eq -- '^(npm\s+test|npx\s+(vitest|jest)|bun\s+test|node\s+--test)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Python detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(pytest|python\s+-m\s+pytest)\b'; then
-  approve "Test execution"
+if grep -Eq -- '^(pytest|python\s+-m\s+pytest)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Rust detected }}
-if echo "$COMMAND" | grep -Eq '^\s*cargo\s+test\b'; then
-  approve "Test execution"
+if grep -Eq -- '^cargo\s+test(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Go detected }}
-if echo "$COMMAND" | grep -Eq '^\s*go\s+test\b'; then
-  approve "Test execution"
+if grep -Eq -- '^go\s+test(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Ruby detected }}
-if echo "$COMMAND" | grep -Eq '^\s*bundle\s+exec\s+(rspec|rake\s+test)\b'; then
-  approve "Test execution"
+if grep -Eq -- '^bundle\s+exec\s+(rspec|rake\s+test)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 # Generic make test
-if echo "$COMMAND" | grep -Eq '^\s*make\s+test\b'; then
-  approve "Test execution"
+if grep -Eq -- '^make\s+test$' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 
 {{ if category includes 'lint' or all categories }}
 # ── Linters and formatters (check/read-only mode) ──
 {{ if Node.js detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(npx\s+(biome\s+check|eslint|prettier\s+--check)|bun\s+run\s+(lint|check|format))\b'; then
-  approve "Linter/formatter check"
+if grep -Eq -- '^(npx\s+(biome\s+check|eslint|prettier\s+--check)|bun\s+run\s+(lint|check))(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
-if echo "$COMMAND" | grep -Eq '^\s*tsc\s+--noEmit\b'; then
-  approve "Type check"
+if grep -Eq -- '^tsc\s+--noEmit(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Python detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(ruff\s+check|mypy|pyright)\b'; then
-  approve "Linter/type check"
+if grep -Eq -- '^(ruff\s+check|mypy|pyright)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Rust detected }}
-if echo "$COMMAND" | grep -Eq '^\s*cargo\s+(clippy|fmt\s+--check)\b'; then
-  approve "Linter/formatter check"
+if grep -Eq -- '^cargo\s+(clippy|fmt\s+--check)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Go detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(golangci-lint\s+run|go\s+vet)\b'; then
-  approve "Linter check"
+if grep -Eq -- '^(golangci-lint\s+run|go\s+vet)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ endif }}
@@ -114,116 +183,58 @@ fi
 {{ if category includes 'build' or all categories }}
 # ── Build commands ──
 {{ if Node.js detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(npm\s+run\s+build|bun\s+run\s+build)\b'; then
-  approve "Build command"
+if grep -Eq -- '^(npm\s+run\s+build|bun\s+run\s+build)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Rust detected }}
-if echo "$COMMAND" | grep -Eq '^\s*cargo\s+build\b'; then
-  approve "Build command"
+if grep -Eq -- '^cargo\s+build(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Go detected }}
-if echo "$COMMAND" | grep -Eq '^\s*go\s+build\b'; then
-  approve "Build command"
+if grep -Eq -- '^go\s+build(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
-if echo "$COMMAND" | grep -Eq '^\s*make\s+(build|all)?\s*$'; then
-  approve "Build command"
+if grep -Eq -- '^make(\s+(build|all))?$' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 
 {{ if category includes 'gh' or all categories }}
 # ── GitHub CLI: read operations ──
-if echo "$COMMAND" | grep -Eq '^\s*gh\s+(pr\s+(view|checks|list|diff)|issue\s+(view|list)|run\s+(view|list))\b'; then
-  approve "GitHub CLI read operation"
+if grep -Eq -- '^gh\s+(pr\s+(view|checks|list|diff)|issue\s+(view|list)|run\s+(view|list))(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 
 # ── Package info queries ──
 {{ if Node.js detected }}
-if echo "$COMMAND" | grep -Eq '^\s*npm\s+ls\b'; then
-  approve "Package info query"
+if grep -Eq -- '^npm\s+ls(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Rust detected }}
-if echo "$COMMAND" | grep -Eq '^\s*cargo\s+tree\b'; then
-  approve "Package info query"
+if grep -Eq -- '^cargo\s+tree(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Go detected }}
-if echo "$COMMAND" | grep -Eq '^\s*go\s+list\b'; then
-  approve "Package info query"
+if grep -Eq -- '^go\s+list(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 {{ if Python detected }}
-if echo "$COMMAND" | grep -Eq '^\s*(pip\s+list|pip\s+show)\b'; then
-  approve "Package info query"
+if grep -Eq -- '^(pip\s+list|pip\s+show)(\s|$)' <<<"$COMMAND"; then
+  approve
 fi
 {{ endif }}
 
-# ══════════════════════════════════════════════════════════════
-# AUTO-DENY: Dangerous operations
-# ══════════════════════════════════════════════════════════════
-
-{{ if category includes 'deny' or all categories }}
-# Destructive filesystem operations on root or home
-# shellcheck disable=SC2016
-if echo "$COMMAND" | grep -Eq 'rm\s+(-[a-zA-Z]*f[a-zA-Z]*\s+)(/\s|/\*|~/|\$HOME)'; then
-  deny "Destructive operation on root or home directory"
-fi
-
-# Force push to protected branches
-if echo "$COMMAND" | grep -Eq 'git\s+push\s+.*--force.*\s(main|master)\b'; then
-  deny "Force push to protected branch"
-fi
-
-# Insecure permissions
-if echo "$COMMAND" | grep -Eq 'chmod\s+777\b'; then
-  deny "Insecure permissions (chmod 777)"
-fi
-
-# Piped network execution
-if echo "$COMMAND" | grep -Eq '(curl|wget)\s.*\|\s*(bash|sh|zsh)'; then
-  deny "Piped network execution (curl|bash)"
-fi
-
-# Fork bombs
-if echo "$COMMAND" | grep -Eq ':\(\)\s*\{.*:\|:.*\}'; then
-  deny "Fork bomb detected"
-fi
-
-# Block device writes
-if echo "$COMMAND" | grep -Eq '(dd\s+.*of=/dev/|>\s*/dev/sd)'; then
-  deny "Direct block device write"
-fi
-
-# Filesystem formatting
-if echo "$COMMAND" | grep -Eq '^\s*mkfs\b'; then
-  deny "Filesystem format operation"
-fi
-
-# Destructive git clean at repo root
-if echo "$COMMAND" | grep -Eq '^\s*git\s+clean\s+-[a-zA-Z]*f[a-zA-Z]*d'; then
-  deny "Destructive git clean"
-fi
-
-# Database destructive operations
-if echo "$COMMAND" | grep -Eiq '(psql|mysql|sqlite3).*\b(DROP\s+(DATABASE|TABLE)|TRUNCATE)\b'; then
-  deny "Database destructive operation"
-fi
-{{ endif }}
-
+# No rule decided
 {{ if --strict }}
-# ══════════════════════════════════════════════════════════════
-# STRICT MODE: Deny unrecognized Bash commands
-# ══════════════════════════════════════════════════════════════
 deny "Unrecognized command (strict mode). Disable with CLAUDE_HOOKS_DISABLE_PERMISSION_REQUEST=1"
 {{ endif }}
-
-# ══════════════════════════════════════════════════════════════
-# PASS THROUGH: Everything else requires user decision
-# ══════════════════════════════════════════════════════════════
 exit 0
 ```
 
@@ -235,24 +246,25 @@ The test script must include:
    - Takes `expected_decision`, `description`, `tool_name`, `tool_input_json`
    - Constructs PermissionRequest JSON with `jq -n`
    - Pipes to the hook script, captures stdout
-   - Parses decision (empty output = `"passthrough"`)
+   - Parses `.hookSpecificOutput.decision.behavior` (empty output = `"passthrough"`)
    - Prints PASS/FAIL with color codes and tracks counts
 
 2. Test cases for each included category:
 
 | Category | Approve Tests | Deny Tests |
 |---|---|---|
-| Always | `Read` tool, `Glob` tool, `Grep` tool | — |
 | `git` | `git status`, `git log`, `git diff`, `git branch`, `git fetch`, `git stash list` | — |
 | `test` | Per detected stack (e.g., `npm test`, `pytest`, `cargo test`) | — |
 | `lint` | Per detected stack (e.g., `npx biome check`, `ruff check`) | — |
 | `build` | Per detected stack (e.g., `npm run build`, `cargo build`) | — |
 | `gh` | `gh pr view 123`, `gh issue list` | — |
 | `deny` | — | `rm -rf /`, `rm -rf ~/`, `rm -rf $HOME`, `git push --force origin main`, `chmod 777`, `curl \| bash`, `wget \| sh`, `dd of=/dev/sda`, `mkfs`, `git clean -fdx`, `DROP DATABASE` |
-| Always | — | — |
-| Passthrough | — | `npm install express`, `echo hello`, `Write` tool |
 | `--strict` | — | `some-unknown-cmd --flag` (deny in strict mode) |
 
-3. A summary line: `N passed, N failed, N total` with `exit 1` on any failure
+3. Passthrough cases (no output, or `deny` for the Bash ones under `--strict`):
+   `npm install express`, `echo hello`, `git status && echo x`,
+   `git log --output=x`, `git branch -D x`, `git diff "a b"`, the `Write` tool
+
+4. A summary line: `N passed, N failed, N total` with `exit 1` on any failure
 
 Set `HOOK_SCRIPT` to the actual generated hook script path. Include test cases only for detected stacks and selected categories.

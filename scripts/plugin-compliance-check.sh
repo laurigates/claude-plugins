@@ -1851,7 +1851,7 @@ check_skill_body() {
       # worktree and called the stale-rlib error transient ("`touch` + re-run").
       # When parallel branches change a non-leaf workspace crate, one shared
       # CARGO_TARGET_DIR gave a false E0599 that recurs while peers build, and
-      # can in principle give a false green (shore-recon, 2026-10-31; #3351).
+      # can also give a false green, since reproduced (shore-recon, 2026-10-31; #3351).
       # Pin the "When not to share" section, its own-target-dir remedy, and the
       # brief-must-carry-the-gotcha line; forbid the unqualified leaf claim.
       if [ "$skill_name" = "cargo-worktree-builds" ]; then
@@ -2159,7 +2159,7 @@ check_skill_body() {
     # ("Bash(git push --force:*)"). The colon form was observed prefix-matching
     # longer flags sharing the prefix — "git push --force:*" also matched
     # "git push --force-with-lease", silently hard-blocking the safe recovery
-    # form (deny rules cannot be overridden except via bypassPermissions).
+    # form (a deny rule holds in every permission mode).
     # Evidence: laurigates/loractl#39, issue #2038. Anchor on the two markers of
     # the warning; a bulk edit dropping the caveat would remove both.
     if [ "$skill_name" = "claude-security-settings" ] && [ "$plugin" = "configure-plugin" ]; then
@@ -2539,9 +2539,9 @@ check_skill_body() {
     fi
 
     # Regression: hooks-session-end-issue-hook's own Stop hook depends entirely
-    # on `TodoWrite` tool_use blocks in the transcript. Since Claude Code
-    # 2.1.233, TodoWrite/Task* are disabled by default on Opus 4.8, Sonnet 5,
-    # Fable 5/5.1 and newer unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1 — without the
+    # on `TodoWrite` / `Task*` tool_use blocks in the transcript. Since Claude
+    # Code 2.1.233 those tools are off by default on models newer than Opus 4.7,
+    # Sonnet 4.6 and Haiku 4.5 unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1 — without the
     # skill's Step 1 checking and surfacing that precondition, the hook it
     # configures is silently dead on every current model and that silence is
     # indistinguishable from "all todos completed". The semantic invariant is

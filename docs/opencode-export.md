@@ -3,6 +3,10 @@
 This repo's Claude Code skills, subagents, and hooks can run inside
 [OpenCode](https://opencode.ai) against a **local** model served with MLX.
 
+> **OpenCode 1.x only.** OpenCode 2 loads neither the adapter nor the generated
+> hook plugins (checked with 2.1.4 and 2.4.3; 1.19.3 loads the adapter). Install
+> the 1.x line with `mise use -g npm:opencode-ai`.
+
 Three surfaces, three mechanisms — they are not interchangeable:
 
 | Surface | How it reaches OpenCode | Why |
@@ -18,8 +22,8 @@ Three surfaces, three mechanisms — they are not interchangeable:
 > — and the *flattening* was never free. The export is now offline, dependency-
 > free, and touches neither skills nor npm.
 
-`just setup-opencode` runs install + configure in one shot and prints the
-serve/run next steps. `just setup-opencode git-plugin macos-plugin` limits it to
+`just setup-opencode` runs install + configure in one shot, prints the serve/run
+next steps. `just setup-opencode git-plugin macos-plugin` limits it to
 those plugins (§ 6).
 
 ## Pipeline overview
@@ -70,7 +74,8 @@ Prerequisite: `cd adapters && bun install` (the binding resolves
 background-install does not cover a checkout-resident plugin).
 
 ```
-just oc-adapter-check                 # prereqs, registration, listing suppression
+just harness-sync opencode            # fix whatever is missing or outdated, and report it
+just oc-adapter-check                 # the same checks without changing anything
 just oc-adapter-register              # wire into an EXISTING hand-tuned opencode.json
 just oc-adapter-unregister            # reverse it
 just eval-adapter                     # retrieval eval (BM25-only smoke)
@@ -424,11 +429,11 @@ With plugin names, all three surfaces are limited to those plugins:
 `setup-opencode` then runs `scripts/set-adapter-plugins.sh`, which edits only
 the adapter entry's `plugins` key in the live file (through a symlink, keeping
 the file's mode). A bare-string adapter entry becomes a `[path, {plugins}]`
-tuple. With names and no adapter entry it fails with `STATUS=ERROR` and names
-`just oc-adapter-register`, rather than leaving setup unscoped. Run with no
-names, it removes that key, so an unscoped re-run indexes every plugin again. The install
-is additive: agents and hook plugins from an earlier, wider install stay in
-place until you remove them. A name that is not a plugin directory exits 2
+tuple. `setup-opencode` registers the adapter first when the file has no entry for it. Run with no
+names, it removes that key, so an unscoped re-run indexes every plugin again. It
+then runs `just harness-sync opencode` ([`harness-sync.md`](harness-sync.md)),
+which removes agents and hook plugins it installed for a wider scope and keeps
+yours. A name that is not a plugin directory exits 2
 before anything is written; a selected plugin with no agents or hooks is not an
 error.
 

@@ -26,7 +26,7 @@ version = "0.1.0"
 description = "Project description"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
 authors = [
     { name = "Your Name", email = "you@example.com" }
 ]
@@ -34,7 +34,8 @@ dependencies = [
     # Production dependencies
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
+# `uv sync` installs dev; the others need --group <name> or --all-groups
 dev = [
     "ruff>=0.8.0",
     "basedpyright>=1.22.0",
@@ -53,17 +54,13 @@ docs = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.uv]
-dev-dependencies = [
-    # Dev dependencies installed with `uv sync`
-    "ruff>=0.8.0",
-    "basedpyright>=1.22.0",
-    "pytest>=8.0",
-]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/my_project"]
 ```
+
+Use `[project.optional-dependencies]` only for extras that users of the published
+package install; dependency groups are not part of the package metadata.
 
 ### Common uv Commands
 
@@ -162,7 +159,7 @@ brew install bun
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": ["bun-types"]
+    "types": ["bun"]
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
@@ -205,7 +202,7 @@ dist/
 *.tsbuildinfo
 ```
 
-## Migration: pip/poetry to uv
+## Migration: pip/pipenv/poetry to uv
 
 ### Step 1: Install uv
 
@@ -213,45 +210,43 @@ dist/
 mise use uv@latest
 ```
 
-### Step 2: Initialize uv project
+### Step 2: Convert the project
+
+[`migrate-to-uv`](https://github.com/mkniewallner/migrate-to-uv) reads Poetry,
+Pipenv, pip-tools and pip projects, writes `[project]` and `[dependency-groups]`,
+runs `uv lock` with the old locked versions as constraints, and deletes the old
+files. Preview first:
 
 ```bash
-uv init
+uvx migrate-to-uv --dry-run
+uvx migrate-to-uv
 ```
 
-### Step 3: Migrate dependencies
+From a bare `requirements.txt` the result has `name = ""` and no
+`requires-python`; fill both in.
 
-From `requirements.txt`:
+By hand, from `requirements.txt` with no `pyproject.toml` yet:
+
 ```bash
+uv init --bare
 uv add -r requirements.txt
-rm requirements.txt
+uv add --group dev -r requirements-dev.txt
+rm requirements.txt requirements-dev.txt
 ```
 
-From `poetry` (`pyproject.toml`):
-```bash
-# Extract dependencies from [tool.poetry.dependencies]
-uv add httpx fastapi pydantic
-uv add --group dev pytest ruff
-```
+`uv init` refuses a directory that already has a `pyproject.toml`, and `uv add`
+refuses one without a `[project]` table, so a Poetry project cannot be converted
+with those two commands alone.
 
-### Step 4: Remove old files
-
-```bash
-rm -f requirements.txt requirements-dev.txt
-rm -f Pipfile Pipfile.lock
-rm -f poetry.lock
-# Update pyproject.toml to remove [tool.poetry] section
-```
-
-### Step 5: Update CI/CD
+### Step 3: Update CI/CD
 
 ```yaml
 # GitHub Actions
 - name: Install uv
-  uses: astral-sh/setup-uv@v8
+  uses: astral-sh/setup-uv@v10.4.2
 
 - name: Install dependencies
-  run: uv sync
+  run: uv sync --locked
 
 - name: Run tests
   run: uv run pytest
@@ -265,17 +260,21 @@ rm -f poetry.lock
 mise use bun@latest
 ```
 
-### Step 2: Remove old lock files
+### Step 2: Install with bun
+
+Run this before deleting the old lock file: when no `bun.lock` exists, bun
+migrates `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, so the resolved
+versions stay the same.
 
 ```bash
 rm -rf node_modules
-rm -f package-lock.json yarn.lock pnpm-lock.yaml
+bun install
 ```
 
-### Step 3: Install with bun
+### Step 3: Remove old lock files
 
 ```bash
-bun install
+rm -f package-lock.json yarn.lock pnpm-lock.yaml
 ```
 
 ### Step 4: Update scripts
@@ -310,7 +309,7 @@ bun install
 
 ```yaml
 - name: Install uv
-  uses: astral-sh/setup-uv@v8
+  uses: astral-sh/setup-uv@v10.4.2
   with:
     enable-cache: true
 
@@ -318,7 +317,7 @@ bun install
   run: uv python install
 
 - name: Install dependencies
-  run: uv sync --all-extras
+  run: uv sync --locked --all-groups
 
 - name: Run tests
   run: uv run pytest

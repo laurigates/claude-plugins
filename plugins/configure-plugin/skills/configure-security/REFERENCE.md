@@ -74,10 +74,13 @@ Recommendations:
   "scripts": {
     "audit": "npm audit --audit-level=moderate",
     "audit:fix": "npm audit fix",
-    "audit:production": "npm audit --production --audit-level=moderate"
+    "audit:production": "npm audit --omit=dev --audit-level=moderate"
   }
 }
 ```
+
+In a bun project use `bun audit --audit-level=moderate` and `bun audit --prod`:
+`npm audit` needs a `package-lock.json`.
 
 ### Dependabot Config (`.github/dependabot.yml`)
 
@@ -87,7 +90,7 @@ Renovate needs no change here.
 ```yaml
 version: 2
 updates:
-  - package-ecosystem: "npm"
+  - package-ecosystem: "npm"  # "bun" for bun.lock, "uv" for uv.lock, "cargo", "gomod"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -136,7 +139,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
 
       - name: Dependency Review
         uses: actions/dependency-review-action@v5
@@ -145,6 +148,11 @@ jobs:
           allow-licenses: MIT, Apache-2.0, BSD-3-Clause, ISC
 ```
 
+The action needs the dependency graph, and on a private repository GitHub code
+security; without them the job fails. `allow-licenses` fails a pull request that
+adds a dependency under any other license, so fill it from the licenses the
+project already uses, or drop the line.
+
 ### Python pip-audit
 
 Install: `uv add --group dev pip-audit`
@@ -152,8 +160,13 @@ Install: `uv add --group dev pip-audit`
 Audit script (`scripts/audit-dependencies.sh`):
 ```bash
 #!/bin/bash
-uv run pip-audit --desc --fix
+set -euo pipefail
+uv run pip-audit --desc
 ```
+
+Leave out `--fix`: it upgrades packages in the virtual environment, not in
+`uv.lock`, so the next sync brings the vulnerable version back. Upgrade with
+`uv lock --upgrade-package <name>`.
 
 ### Rust cargo-audit
 
@@ -162,13 +175,15 @@ Install: `cargo install cargo-audit --locked`
 Configuration (`.cargo/audit.toml`):
 ```toml
 [advisories]
-db-path = "~/.cargo/advisory-db"
-db-urls = ["https://github.com/rustsec/advisory-db"]
+ignore = []  # advisory IDs, each with a comment saying why
+informational_warnings = ["unmaintained", "unsound"]
 
 [output]
-format = "terminal"
-quiet = false
+deny = ["warnings"]
 ```
+
+Every key is optional, and cargo-audit refuses a file with a key it does not
+know. The advisory database location is `path` / `url` under `[database]`.
 
 ## SAST Templates
 
@@ -199,11 +214,11 @@ jobs:
       fail-fast: false
       matrix:
         language: [ 'javascript', 'python' ]  # Adjust for your languages
-        # CodeQL supports: 'cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'ruby', 'swift'
+        # CodeQL supports: actions, c-cpp, csharp, go, java-kotlin, javascript-typescript, python, ruby, rust, swift
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.7
@@ -224,81 +239,20 @@ jobs:
 
 Install: `uv add --group dev bandit`
 
-Configuration (`.bandit`):
-```yaml
-# .bandit
-exclude_dirs:
-  - /tests/
-  - /venv/
-  - /.venv/
-  - /migrations/
-
-skips:
-  - B101  # assert_used (OK in tests)
-
-tests:
-  - B201  # flask_debug_true
-  - B301  # pickle
-  - B302  # marshal
-  - B303  # md5
-  - B304  # ciphers
-  - B305  # cipher_modes
-  - B306  # mktemp_q
-  - B307  # eval
-  - B308  # mark_safe
-  - B309  # httpsconnection
-  - B310  # urllib_urlopen
-  - B311  # random
-  - B312  # telnetlib
-  - B313  # xml_bad_cElementTree
-  - B314  # xml_bad_ElementTree
-  - B315  # xml_bad_expatreader
-  - B316  # xml_bad_expatbuilder
-  - B317  # xml_bad_sax
-  - B318  # xml_bad_minidom
-  - B319  # xml_bad_pulldom
-  - B320  # xml_bad_etree
-  - B321  # ftplib
-  - B323  # unverified_context
-  - B324  # hashlib
-  - B325  # tempnam
-  - B401  # import_telnetlib
-  - B402  # import_ftplib
-  - B403  # import_pickle
-  - B404  # import_subprocess
-  - B405  # import_xml_etree
-  - B406  # import_xml_sax
-  - B407  # import_xml_expatreader
-  - B408  # import_xml_expatbuilder
-  - B409  # import_xml_minidom
-  - B410  # import_xml_pulldom
-  - B411  # import_xmlrpclib
-  - B412  # import_httpoxy
-  - B413  # import_pycrypto
-  - B501  # request_with_no_cert_validation
-  - B502  # ssl_with_bad_version
-  - B503  # ssl_with_bad_defaults
-  - B504  # ssl_with_no_version
-  - B505  # weak_cryptographic_key
-  - B506  # yaml_load
-  - B507  # ssh_no_host_key_verification
-  - B601  # paramiko_calls
-  - B602  # shell_injection_subprocess
-  - B603  # subprocess_without_shell_equals_true
-  - B604  # call_with_shell_equals_true
-  - B605  # start_process_with_a_shell
-  - B606  # start_process_with_no_shell
-  - B607  # start_process_with_partial_path
-  - B608  # hardcoded_sql_expressions
-  - B609  # linux_commands_wildcard_injection
-  - B610  # django_extra_used
-  - B611  # django_rawsql_used
-  - B701  # jinja2_autoescape_false
-  - B702  # use_of_mako_templates
-  - B703  # django_mark_safe
+Configuration (`pyproject.toml`):
+```toml
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "migrations"]
+skips = ["B101"]  # assert_used
 ```
 
-Run: `uv run bandit -r src/ -f json -o bandit-report.json`
+Run: `uv run bandit -c pyproject.toml -r src/ -f json -o bandit-report.json`
+
+Bandit reads no config file unless `-c` names it (the `[tool.bandit]` table in
+`pyproject.toml` included), and it exits 1 when it finds an issue. Every built-in
+test runs by default, so list only `skips`; a `tests` list would have to be
+extended for each new check. In a pre-commit hook, pass the same
+`-c pyproject.toml` in `args`.
 
 ## Secret Detection Templates
 
@@ -329,17 +283,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0  # Full history for scanning
 
+      # No base/head: the action picks the range from the event. With base set to
+      # the default branch, a push to that branch fails with "BASE and HEAD
+      # commits are the same".
       - name: TruffleHog OSS
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@v3.101.0
         with:
-          path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
-          extra_args: --debug --only-verified
+          extra_args: --results=verified
 ```
 
 ### Gitleaks Configuration (`.gitleaks.toml`)
@@ -378,7 +332,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
@@ -386,6 +340,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}  # required for organization repos
 ```
 
 ## SECURITY.md Template
@@ -470,6 +425,9 @@ Security advisories are published through:
 
 ## CI Security Workflow (`.github/workflows/security.yml`)
 
+One workflow in place of the separate `codeql.yml` and `trufflehog.yml`. Leave out
+each job whose standalone workflow exists, or the same scan runs twice.
+
 ```yaml
 name: Security Scan
 
@@ -490,12 +448,12 @@ jobs:
     name: Dependency Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v6.5.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
 
       - name: npm audit
         run: npm audit --audit-level=moderate
@@ -505,22 +463,20 @@ jobs:
     name: Secret Scanning
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: TruffleHog
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@v3.101.0
         with:
-          path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
+          extra_args: --results=verified
 
   sast-scan:
     name: SAST Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.7

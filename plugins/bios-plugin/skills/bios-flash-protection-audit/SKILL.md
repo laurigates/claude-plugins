@@ -3,8 +3,8 @@ name: bios-flash-protection-audit
 description: "Audit Intel PCH SPI flash protection and Boot Guard from Linux, read-only, and take a verified full flash backup. Use when planning a firmware patch or an external flash."
 allowed-tools: Bash(sudo bash ${CLAUDE_SKILL_DIR}/scripts/spi-protect.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/build-flashrom.sh *), Bash(sha256sum *), Bash(cmp *), Read, Grep, Glob
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # BIOS Flash Protection Audit (Intel PCH, read-only)
@@ -33,7 +33,7 @@ and one MSR, then the flash contents.
 sudo bash "${CLAUDE_SKILL_DIR}/scripts/spi-protect.sh"
 ```
 
-The script auto-detects the Intel SPI controller (vendor 8086, class 0c80);
+The script uses the Intel SPI flash controller at PCI function `1f.5`;
 pass `--dev BB:DD.F` to override. The register offsets are those of the 100–
 to 400-series PCH. It was verified on Comet Lake LP; check the datasheet
 before trusting it on another generation.

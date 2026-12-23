@@ -43,7 +43,7 @@ Result: structured plan with objective, key decisions, ordered actions, dependen
 Run a draft through the house rubric before it ships:
 
 ```
-plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh --kind ticket /tmp/pr-body.md
+/prose:check --kind ticket /tmp/pr-body.md
 ```
 
 Result: a `STATUS=` / `ISSUE_COUNT=` rollup over three layers — vale token
@@ -70,6 +70,8 @@ plugins/prose-plugin/
 ├── styles/                      # vale style package (House = derived rubric)
 │   ├── .vale.ini                # curated third-party allowlist; E-Prime OFF
 │   ├── house-only.vale.ini      # offline fallback, no downloaded packages
+│   ├── letter.vale.ini          # --kind letter: terseness rules off
+│   ├── letter-house-only.vale.ini  # its offline fallback
 │   └── House/
 │       ├── Filler.yml
 │       ├── Hedge.yml
@@ -81,9 +83,13 @@ plugins/prose-plugin/
 ├── skills/
 │   ├── prose-check/
 │   │   ├── SKILL.md
+│   │   ├── REFERENCE.md
+│   │   ├── fixtures/                # drafts the tests score
 │   │   └── scripts/
+│   │       ├── install-prose-tools.sh  # pinned vale and harper-cli
 │   │       ├── positional-tics.py   # PEP 723; pysbd
-│   │       └── prose-check.sh       # orchestrator
+│   │       ├── prose-check.sh       # orchestrator
+│   │       └── tests/
 │   ├── prose-distill/
 │   │   └── SKILL.md
 │   └── prose-synthesize/
@@ -93,7 +99,8 @@ plugins/prose-plugin/
 
 ## The House Style Package
 
-`styles/House/` encodes `~/.claude/rules/communication.md`. It is a **derived
+`styles/House/` encodes `~/.claude/rules/communication.md`, the marketplace
+author's global rule, which does not ship with the plugin. It is a **derived
 copy**: each rule carries a `link:` back to the rule that owns its criterion
 rather than restating the rationale, and
 `scripts/check-prose-house-style.sh` in the repo root asserts the derived tokens
@@ -108,8 +115,9 @@ Three tools, three limits:
 | script | paragraph-final position + tic shape, TL;DR footer | the position half of "position plus shape" |
 | model | *is* this a chiasmus? | irreducibly judgment |
 
-`vale`, `harper-cli`, and `uv` are each optional; a missing one is reported as
-`AVAILABLE=false` and the other layers still run.
+A missing `vale` or `harper-cli` is downloaded into `~/.local/bin` before the
+run (`PROSE_CHECK_AUTO_INSTALL=0` turns that off). When that fails, or `uv` is
+missing, the layer is reported as `AVAILABLE=false` and the others still run.
 
 ## Automatic Nudge
 

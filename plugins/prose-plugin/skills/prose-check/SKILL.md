@@ -1,7 +1,7 @@
 ---
 created: 2026-08-27
-modified: 2026-12-16
-reviewed: 2026-08-27
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: prose-check
 description: "Self-evaluate outward-bound prose against the house rubric — the three tics, end-on-the-fact, TL;DR footer. Use when drafting a PR body, issue body, doc, rule, or commit body before it ships."
 args: "[path to the draft] [--kind doc|answer|ticket|email|letter]"
@@ -27,8 +27,9 @@ to a file first if you want the check.
 
 ## The Rubric This Encodes
 
-`~/.claude/rules/communication.md` is the canonical source. It names three forms
-to cut on sight:
+`~/.claude/rules/communication.md`, the marketplace author's global rule, is the
+canonical source; it does not ship with the plugin, so this skill restates what
+it asks for. It names three forms to cut on sight:
 
 | Form | Shape |
 |---|---|
@@ -47,14 +48,14 @@ plugin), pins the derived copy against drift.
 
 ## The Rubric Is Register-Blind
 
-`communication.md` governs "everything written in Lauri's voice or on his
-behalf", and its fix is **end on the fact**. That is right for a PR body and
+`communication.md` governs everything written in the user's voice or on their
+behalf, and its fix is **end on the fact**. That is right for a PR body and
 wrong for a letter, where the same discipline reads as cold. The checker has no
 notion of a target register, so `STATUS=OK` does not mean "good" — it means
 "no flourish".
 
 For a letter the default config inverts the signal. Measured 2026-12-22 on three
-cold-contact drafts to DNA matches:
+cold-contact drafts:
 
 | Draft | `--kind doc` | `--kind letter` |
 |---|---|---|
@@ -106,8 +107,7 @@ Read the rollup first — `=== PROSE CHECK ===` carries `STATUS=` and
 Whether a mirrored clause is a chiasmus, or a general statement is an aphorism,
 is irreducibly a judgment call. The deterministic layers exist to narrow the
 candidate set so that judgment lands on a handful of flagged sentences instead
-of a whole document — the split in
-`.claude/rules/offload-to-deterministic-substrate.md`, applied to writing.
+of a whole document.
 
 Two consequences worth internalising:
 
@@ -142,10 +142,9 @@ The script never rewrites. It locates; you decide.
 ## Hook
 
 `plugins/hooks-plugin/hooks/prose-house-style-nudge.sh` runs the same check
-automatically after a `Write`/`Edit` of a `.md` file and before
-`gh pr create` / `gh issue create`. It **never blocks** — style is a nudge, per
-`.claude/rules/hook-block-vs-nudge.md` — and is opt-in behind
-`CLAUDE_HOOKS_ENABLE_PROSE_CHECK=1`.
+automatically after a `Write`/`Edit` of a `.md` file and before a pull request
+or issue is created with `gh`. It ships in `hooks-plugin`, **never blocks**, and
+is opt-in behind `CLAUDE_HOOKS_ENABLE_PROSE_CHECK=1`.
 
 ## Agentic Optimizations
 

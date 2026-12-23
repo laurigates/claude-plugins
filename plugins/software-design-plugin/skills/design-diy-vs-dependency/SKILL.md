@@ -3,10 +3,10 @@ name: design-diy-vs-dependency
 description: Evaluate a transparent DIY reimplementation before depending on a heavy single-purpose tool — GUI wrapper, bundled runtime, unaudited or non-cross-platform binary. Use when a task is about to install such a tool, or when auditing an existing dependency for removal.
 args: "[tool-or-dependency]"
 argument-hint: "the tool about to be depended on; omit to evaluate the current change's new dependencies"
-allowed-tools: Read, Grep, Glob, WebFetch, WebSearch, Bash(gh api *), Bash(git log *), Bash(git diff *), TodoWrite
+allowed-tools: Read, Grep, Glob, WebFetch, WebSearch, Bash(git diff *), TodoWrite
 created: 2026-08-11
-modified: 2026-08-11
-reviewed: 2026-08-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design: DIY vs. a Heavy Dependency
@@ -31,6 +31,9 @@ defaulting to "just install the tool that does this."
 
 ## The Trigger
 
+With no argument, take the candidates from the dependencies that
+`git diff HEAD` adds to the project's manifests and install scripts.
+
 Run the evaluation whenever the tool about to be depended on is:
 
 - **Single-purpose** — does exactly one narrow thing for this project, not a
@@ -40,7 +43,7 @@ Run the evaluation whenever the tool about to be depended on is:
 - **Not cross-platform**, or otherwise poorly maintained, one-off, or
   distributed as an opaque bundled binary that can't easily be audited.
 - **Heavier than the job warrants** — bundles a runtime (Electron, Qt,
-  PyInstaller) or drags in a chain of transient dependencies just to perform
+  PyInstaller) or drags in a chain of transitive dependencies just to perform
   one well-scoped operation.
 
 ## The Decision
@@ -67,8 +70,7 @@ Run the evaluation whenever the tool about to be depended on is:
 - **No authoritative reference exists** to verify against; the result would be
   unverified guesswork shipped with confidence it hasn't earned.
 - The dependency is already **cheap and well-audited** — a single well-known
-  CLI installable per the Tool Installation Priority (mise → uv → bun →
-  cargo/go → brew).
+  CLI installable with the project's usual tool manager (mise, uv, brew, …).
 - The existing tool is actively maintained and the switching cost (in time, or
   in correctness risk) clearly exceeds the dependency it removes.
 
@@ -140,10 +142,7 @@ dependency when the evaluation says it's genuinely warranted.
   whether to take the dependency at all
 - `agent-patterns-plugin:verify-before-plan` — the same "check reality before
   committing to an approach" instinct
-- YAGNI (`~/.claude/rules/code-quality.md`) — DIY only when the win is real;
-  don't reimplement speculatively, or for a tool that isn't actually being
-  removed
-- `~/.claude/rules/verify-upstream-before-patching.md` — go to the
-  authoritative source rather than working from memory
-- `~/.claude/rules/offload-to-deterministic-substrate.md` — the diff-test step
-  is that principle applied to correctness verification itself
+- `git-plugin:git-upstream-fix-check` — go to the authoritative source rather
+  than working from memory
+- YAGNI — DIY only when the win is real; don't reimplement speculatively, or
+  for a tool that isn't actually being removed

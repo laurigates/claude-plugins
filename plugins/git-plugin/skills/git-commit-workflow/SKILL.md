@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-29
-reviewed: 2026-05-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-commit-workflow
 description: "Commit-message and staging conventions: type(scope): subject, logical grouping, explicit-path staging. Reference only, makes no commit. Use when deciding how to word a message or split changes."
 user-invocable: false
@@ -29,7 +29,7 @@ Before staging any files — especially for bulk-edit / commit-loop workflows th
 
 | Check | Why | How |
 |-------|-----|-----|
-| Coworker check | Another Claude session in the same checkout may have already pre-staged files (`git commit -a` retry, abandoned staging) that your loop would sweep into the wrong commit. **Run this up front, not opportunistically.** | `SlashCommand` → `/git:coworker-check` |
+| Coworker check | Another Claude session in the same checkout may have already pre-staged files (`git commit -a` retry, abandoned staging) that your loop would sweep into the wrong commit. **Run this up front, not opportunistically.** | `Skill` tool → `git-plugin:git-coworker-check` |
 | Working tree scoped | Confirm `git status --porcelain` shows only your edits | `git status --porcelain` |
 
 If `/git:coworker-check` returns anything other than `clear`, stop and either move to a fresh worktree under `<repo>/.claude/worktrees/<task>` (`EnterWorktree`, or `git worktree add .claude/worktrees/<task>`) or ask the user before proceeding. See `.claude/rules/agent-coworker-detection.md` for the seven detection signals.

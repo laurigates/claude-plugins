@@ -3,8 +3,8 @@ name: docs-fetch-fallbacks
 description: "WebFetch 404/403/timeout/empty-SPA fallback ladder: strip query, raw.githubusercontent, `gh api`, docs-source-at-a-pinned-tag, context7/WebSearch. Use when a doc or GitHub URL fetch fails or returns a page with no content."
 allowed-tools: WebFetch, WebSearch, Bash(gh api *), Read
 created: 2026-08-19
-modified: 2026-11-07
-reviewed: 2026-08-21
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /docs:fetch-fallbacks
@@ -25,7 +25,7 @@ different things depending on where it lands:
 | Observed | What it actually means |
 |---|---|
 | `404` on a URL carrying `?ref=`, `?v=`, or tracking params | The path is fine; the query is not |
-| `404` on `github.com/<owner>/<repo>/blob/<ref>/<path>` | An HTML view URL, not a content URL |
+| `404` on `github.com/<owner>/<repo>/blob/<ref>/<path>` | A wrong path or ref, or a private repo. A public blob URL returns 200, but as an HTML page around the file |
 | `404` on a repo path with no host problem | The content is reachable through the API, not the web UI |
 | `403` with an empty body on a public docs page | Bot/UA gating, not authorization |
 | `403` on a `github.com` URL | The resource needs authentication |
@@ -38,9 +38,9 @@ different things depending on where it lands:
 | Failure | Try |
 |---|---|
 | 404 on a docs page with `?ref=…` | Strip query string |
-| 404 on a GitHub blob URL | Switch to `raw.githubusercontent.com` URL |
+| 404, or page chrome instead of the file, on a GitHub blob URL | Switch to `raw.githubusercontent.com` URL |
 | 404 on a repo path | `gh api repos/<owner>/<repo>/contents/<path>` |
-| 403 on a public docs page (except lore.kernel.org) | Try once with a different UA or a search engine |
+| 403 on a public docs page (except lore.kernel.org) | Try once with another User-Agent (`curl -A`, since `WebFetch` cannot set one) or a search engine |
 | 403 on a GitHub URL | Use `gh api` (authenticated) |
 | 403 on lore.kernel.org search, message HTML or `/raw` | Fetch the thread mbox by message-id ([lore.kernel.org](#lorekernelorg-fetch-the-thread-mbox)); no UA retries |
 | Timeout | One retry, then fall back to context7 / WebSearch |
@@ -70,7 +70,7 @@ revision. For searching a list's archive, use the git mirrors described in
 
 ### Step 3: Worked example — a GitHub blob URL
 
-`WebFetch` returns 404 on:
+`WebFetch` fails, or returns page chrome instead of the file, on:
 
 ```
 https://github.com/laurigates/claude-plugins/blob/main/README.md?plain=1
@@ -79,7 +79,7 @@ https://github.com/laurigates/claude-plugins/blob/main/README.md?plain=1
 Two things are wrong at once. Fix them cheapest-first rather than jumping to
 the authenticated call:
 
-1. **Strip the query** → still 404, so the query was not the whole problem.
+1. **Strip the query** → same result, so the query was not the whole problem.
 2. **Swap the host** →
    `https://raw.githubusercontent.com/laurigates/claude-plugins/main/README.md`
    — this is the fetch that succeeds for a public repo.
@@ -116,7 +116,7 @@ ref to the version you actually depend on, which is strictly better than the
 
 | Rendered site | Source to fetch instead |
 |---|---|
-| `registry.terraform.io/providers/<org>/<name>/<version>/docs/resources/<r>` | `raw.githubusercontent.com/<org>/terraform-provider-<name>/v<version>/website/docs/r/<r>.html.markdown` |
+| `registry.terraform.io/providers/<org>/<name>/<version>/docs/resources/<r>` | `raw.githubusercontent.com/<org>/terraform-provider-<name>/v<version>/docs/resources/<r>.md`, or `website/docs/r/<r>.html.markdown` in providers and versions with the older layout |
 | A docs site with an "Edit this page" link | Follow that link — it points at the source file |
 | A project site backed by `docs/` in its repo | `raw.githubusercontent.com/<org>/<repo>/<tag>/docs/<path>.md` |
 
@@ -126,7 +126,8 @@ Worked example — verifying a Terraform resource's arguments and import ID form
 curl -fsSL "https://raw.githubusercontent.com/integrations/terraform-provider-github/v6.12.0/website/docs/r/team_members.html.markdown"
 ```
 
-The tag matches the constraint in `versions.tf`, so the arguments read are the
+This provider moved to `docs/resources/` in v6.13.0, so a 404 here means trying
+the other layout, not another version. The tag matches the constraint in `versions.tf`, so the arguments read are the
 arguments that version accepts — a correctness gain over the registry page, not
 merely a workaround for it.
 

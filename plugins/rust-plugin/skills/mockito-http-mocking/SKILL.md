@@ -1,7 +1,7 @@
 ---
 created: 2026-07-03
-modified: 2026-11-14
-reviewed: 2026-07-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: mockito-http-mocking
 description: "mockito HTTP mocking in Rust tests: expectations, match order, polling clients vs instant mock servers. Use when mocking an HTTP API, a matched() wait loop hangs, or tests hang under concurrent load."
 user-invocable: false
@@ -13,9 +13,8 @@ allowed-tools: Bash(cargo nextest run *), Read, Grep, Glob
 mockito spins up a real local HTTP server per test and matches incoming
 requests against declared mocks. Two of its semantics are routinely
 misread, and one interaction with polling clients produces hangs that only
-appear under concurrent load. All three were debugged live against a
-teloxide long-polling bot (truenas-ai-sentinel PR #12); the patterns apply
-to any Rust client that re-requests an endpoint in a loop.
+appear under concurrent load. The patterns apply to any Rust client that
+re-requests an endpoint in a loop, such as a long-polling bot.
 
 ## When to Use This Skill
 
@@ -49,23 +48,33 @@ Reserve exact `expect(n)` / `expect(0)` for the final `assert_async()`
 after the client has been stopped — `expect(0)` plus a settle delay is the
 correct shape for "this endpoint must never be called".
 
-### 2. Mocks match in creation order — first match wins
+### 2. The first mock that still expects hits wins, then the last one
 
-When several mocks cover the same method + path, mockito uses the **first
-created** mock whose matchers accept the request. Create specific
-body-matched mocks **before** the catch-all:
+When several mocks accept the same request, mockito 1.7 picks the **first
+created** one whose expectation is not yet met. Once all of them are met, it
+picks the **last created** one. A mock with the default expectation, or with
+`expect_at_least(1)`, is met after one hit, so a specific mock created before
+a catch-all answers once and every later matching request goes to the
+catch-all.
+
+Give the mocks matchers that cannot both accept a request; then order does not
+matter:
 
 ```rust
-// Specific first: requests carrying {"offset":2} get the empty response...
+let batch = server.mock("POST", "/api/poll")
+    .match_body(Matcher::PartialJsonString(r#"{"offset":0}"#.into()))
+    .with_body(one_update_json())
+    .create_async().await;
 let drained = server.mock("POST", "/api/poll")
     .match_body(Matcher::PartialJsonString(r#"{"offset":2}"#.into()))
     .with_body(r#"{"ok":true,"result":[]}"#)
-    .create_async().await;
-// ...everything else falls through to the catch-all batch.
-let batch = server.mock("POST", "/api/poll")
-    .with_body(one_update_json())
+    .expect_at_least(1)
     .create_async().await;
 ```
+
+When a catch-all is unavoidable, create the specific mock first and keep its
+expectation open with `.expect_at_least(1).expect_at_most(1000)`: it then
+answers every matching request up to the upper bound.
 
 `Matcher::PartialJsonString` compares **values**, not just keys —
 `{"offset":0,...}` does *not* match a `{"offset":2}` partial. Verify with a
@@ -95,6 +104,7 @@ loop into a gentle retry — while the mock still counts as matched, which
 is usually the "update was consumed" signal the test waits on:
 
 ```rust
+// `batch` from above answers offset 0 only, so it never serves these polls.
 let drained = server.mock("POST", "/api/poll")
     .match_body(Matcher::PartialJsonString(r#"{"offset":2}"#.into()))
     .with_status(500)
@@ -132,7 +142,7 @@ is under test; don't pay its flake risk in every dispatcher test.
 | Symptom | Likely cause |
 |---|---|
 | Wait loop times out though the endpoint was clearly called | `matched()` vs expectation mismatch — use `expect_at_least(1)` |
-| Specific mock never matches; catch-all serves everything | Catch-all was created first — reorder |
+| Specific mock answers once, then the catch-all serves everything | Its expectation is met, so the last created mock wins — use exclusive matchers |
 | Test passes alone, hangs in the full suite; binary at 100% CPU | Hot poll loop — apply Fix A + Fix B |
 | Client errors repeatedly right after startup | A required bootstrap call (e.g. `GetMe`) has no mock |
 

@@ -62,7 +62,7 @@ For each PRP, verify:
 - Confidence Score (0-10 across dimensions)
 
 ### For Documentation Standards
-- **Frontmatter**: Always include created/modified/reviewed dates
+- **Frontmatter**: created/modified/reviewed dates on PRDs, ADRs and PRPs, and elsewhere where the project uses them
 - **Structure**: Follow established templates (ADR, PRD, PRP)
 - **Clarity**: Write for future maintainers and AI assistants
 - **Maintenance**: Review quarterly, update modified dates

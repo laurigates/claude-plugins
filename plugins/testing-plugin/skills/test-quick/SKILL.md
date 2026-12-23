@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-09-05
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Task, TodoWrite
 args: "[path] [--watch] [--affected]"
 argument-hint: "[path] [--watch] [--affected]"
@@ -22,11 +22,11 @@ name: test-quick
 
 - Project type: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'package.json' -o -name 'Cargo.toml' -o -name 'go.mod' \)`
 - Test directories: !`find . -maxdepth 2 -type d \( -path '*/tests/unit' -o -path '*/test/unit' -o -path '*/__tests__/unit' \)`
-- Last test run: !`find . -path '*/.pytest_cache/v/cache/*' -maxdepth 4 -name 'lastfailed'`
+- Last test run: !`find . -maxdepth 4 -path '*/.pytest_cache/v/cache/lastfailed'`
 
 ## Parameters
 
-- `$1`: Optional path or test pattern
+- `$0`: Optional path or test pattern
 - `--watch`: Enable watch mode for continuous feedback
 - `--affected`: Only run tests for files changed since last commit
 
@@ -47,7 +47,7 @@ The test-runner agent should:
      - go: `-short`
 
 2. **Apply options**:
-   - If `--watch`: Enable continuous test execution
+   - If `--watch`: Start the watcher in the background and report its first run; a watcher never exits
    - If `--affected`: Only test changed files
 
 3. **Fail fast**: Stop on first failure (`-x` or `--bail`)

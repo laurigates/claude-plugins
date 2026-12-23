@@ -283,7 +283,8 @@ fi
 
 # Check for git reset --hard (destructive operation, usually unnecessary)
 # After pushing commits to a PR branch, agents sometimes think they need to reset main.
-# However, once the PR is merged, git pull will cleanly resolve the situation.
+# However, once the PR is merged, a rebasing pull drops the local copies
+# (git skips commits whose patch is already upstream).
 # Exclude heredocs (<<) so commit messages mentioning "git reset" don't trigger this.
 #
 # The positive match scans COMMAND_SHELL_ONLY (issue #2431) so a heredoc-body
@@ -296,17 +297,19 @@ if grep -Eq '^\s*git\s+reset\s+--hard' <<<"$COMMAND_SHELL_ONLY" && \
     block "REMINDER: 'git reset --hard' is destructive and usually unnecessary.
 
 COMMON SCENARIO - Accidentally committed to main, then pushed to a PR branch:
-Once the PR is merged on GitHub, the local main branch resolves itself cleanly
-when you run 'git pull'. Wait for the merge, then pull.
+Leave local main as it is until the PR is merged on GitHub, then run
+'git pull --rebase origin main'.
 
 Use these alternatives instead:
-- Sync with remote after PR merge: use 'git pull' - it resolves everything
+- Sync with remote after PR merge: use 'git pull --rebase origin main'
 - Discard uncommitted changes: use 'git checkout -- <file>' or 'git restore <file>'
 - Undo a local commit (not pushed): use 'git reset --soft HEAD~1' (keeps changes staged)
 - Switch branches cleanly: use 'git stash' then 'git checkout <branch>'
 
 FOR THE 'ACCIDENTAL COMMIT TO MAIN' CASE: Wait for the PR to merge, then
-'git pull' on main will fast-forward to include your commits. Problem solved.
+'git pull --rebase origin main' drops the local copies already in the merge. If several
+commits were squashed into one, git may stop on a conflict: 'git rebase --skip' each
+commit that the squash contains.
 
 IF THIS COMMAND IS TRULY REQUIRED (rare - corrupted git state):
 Ask the user to run it manually with:

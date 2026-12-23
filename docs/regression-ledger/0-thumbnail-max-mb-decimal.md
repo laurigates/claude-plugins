@@ -1,0 +1,1 @@
+| `thumbnail.sh --max-mb 1.5` ended in a bash syntax error without a `STATUS` line | The value went into integer arithmetic unchecked. A value that is not a whole number is now a usage error | `plugins/video-plugin/skills/video-thumbnail/scripts/tests/test-thumbnail-args.sh` | PR #TBD |

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-13
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: test-tier-selection
 description: "Decide which test tier a change needs — unit, integration, or E2E — from its scope; runs nothing itself. Use when deciding how much of the suite to run after a change."
 user-invocable: false
@@ -70,8 +70,8 @@ E2E covers the critical journeys, not every feature (Fowler/Vocke, *The Practica
 # Tier 1: Unit (fast feedback)
 /test:quick
 
-# Tier 2: Integration (feature completion)
-/test:full --coverage
+# Tier 2: Integration (when the change touches a boundary)
+/test:run tests/integration
 
 # Tier 3: E2E (CI, or when a critical journey changed)
 /test:full

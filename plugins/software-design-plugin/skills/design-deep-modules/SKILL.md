@@ -3,10 +3,10 @@ name: design-deep-modules
 description: Judge interface depth — deep modules hide complexity behind small interfaces. Use when designing a module/API, reviewing a class boundary, or reducing complexity.
 args: "[target]"
 argument-hint: "file|module|dir|diff to assess for interface depth; omit for current change"
-allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git log *), TodoWrite
+allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git status *), TodoWrite
 created: 2026-06-23
-modified: 2026-06-23
-reviewed: 2026-06-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design: Deep Modules
@@ -51,8 +51,8 @@ committing; the second exposes the first's accidental complexity).
 Parse `$ARGUMENTS`:
 
 - **Target** (optional, first positional) — a file, module, directory, or diff
-  to assess. If absent, default to the current change (`git diff HEAD` + staged)
-  and say so.
+  to assess. If absent, default to the current change (`git diff HEAD`,
+  plus new files that `git status --short` lists as `??`) and say so.
 
 ## Execution
 

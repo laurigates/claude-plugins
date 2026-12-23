@@ -44,8 +44,8 @@ question: "You've modified generated content. What would you like to do?"
 options:
   - label: "Review changes"
     description: "Run /blueprint:sync to see what changed"
-  - label: "Promote to custom layer"
-    description: "Move edited files to custom layer to prevent regeneration"
+  - label: "Promote edited rules"
+    description: "Run /blueprint:promote to keep your edits and stop regeneration"
   - label: "Skip for now"
     description: "Continue with other actions"
 ```
@@ -156,11 +156,11 @@ $ /blueprint:execute
 
 Output:
 ```
-Blueprint Status: Up to date (v3.0.0)
+Blueprint Status: Up to date (v3.5.0)
 
 Found 2 ready PRPs:
 1. add-authentication.md (confidence: 9/10)
-2. optimize-performance.md (confidence: 8/10)
+2. optimize-performance.md (confidence: 9/10)
 
 [Prompts: Which PRP to execute?]
 ```
@@ -173,7 +173,7 @@ $ /blueprint:execute
 
 Output:
 ```
-Blueprint Status: Up to date (v3.0.0)
+Blueprint Status: Up to date (v3.5.0)
 
 No pending PRPs, work-orders, or stale content detected.
 
@@ -260,13 +260,12 @@ SessionStart runner reconciles it on every run (ADR-0027).
 ### Priority Order for Due Tasks
 
 When multiple tasks are due, execute in this order:
-1. `sync-ids` (fast, foundational)
-2. `feature-tracker-sync` (fast, updates status)
-3. `adr-validate` (fast, read-only check)
-4. `generate-rules` (may modify files)
-5. `derive-rules` (may modify files)
-6. `derive-plans` (longer running)
-7. `claude-md` (depends on other outputs)
+1. `feature-tracker-sync` (fast, updates status)
+2. `adr-validate` (fast, read-only check)
+3. `generate-rules` (may modify files)
+4. `derive-rules` (may modify files)
+5. `derive-plans` (longer running)
+6. `claude-md` (depends on other outputs)
 
 ### Auto-Run Task Prompt (for due non-auto tasks)
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015  # `test && ok || bad` is deliberate here
 # Regression test for check-public-export.sh.
 # Auto-discovered by scripts/run-skill-script-tests.sh via
 # */skills/*/scripts/tests/test-*.sh.
@@ -142,6 +143,20 @@ if grep -qF 'GCP project number (12-digit)  (1)' <<<"$out" && grep -qF 'd.txt:1:
 else
   bad "G10: report prints the full line, counted once"; printf '%s\n' "$out" | sed 's/^/    /'
 fi
+
+# --- H: inputs that used to end in a false "clean" or a false "broken link" ----
+mkdir -p "$SANDBOX/h1" "$SANDBOX/h2"
+printf 'owner of 123456789012\n' > "$SANDBOX/h1/a.txt"
+printf 'nothing here\n' > "$SANDBOX/h2/a.txt"
+expect "H1: a second tree is refused, not silently dropped" 2 'one export-root per run' -- "$SANDBOX/h1" "$SANDBOX/h2"
+printf 'Broken::[unclosed\n' > "$SANDBOX/bad.patterns"
+expect "H2: a regex rg cannot compile is an error, not a clean scan" 2 'invalid regex in' -- --patterns "$SANDBOX/bad.patterns" "$SANDBOX/h2"
+mkdir -p "$SANDBOX/h3"
+printf 'x\n' > "$SANDBOX/h3/b c.md"
+printf '[t](b%%20c.md "Title") [u](<b c.md>)\n' > "$SANDBOX/h3/a.md"
+expect "H3: titled, encoded and <bracketed> links resolve" 0 'clean' -- "$SANDBOX/h3"
+printf '[t](gone.md "Title")\n' > "$SANDBOX/h3/d.md"
+expect "H4: a titled link to a missing file still flags" 1 'd.md:1: broken link' -- "$SANDBOX/h3"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [[ "$fail" -eq 0 ]]

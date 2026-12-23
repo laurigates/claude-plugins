@@ -9,12 +9,17 @@
 #   D. command position after `&&` / `;` / `$(` is detected
 #   E. an untracked ./path (build output) is skipped
 #   F. a `mod name 'dir'` module's recipe resolves against the module dir
-#   G. both outputs satisfy the structured-output contract (--validate)
+#   G. a script run through `{{pretty}} <name> --` is an invocation too
+#   H. both outputs satisfy the structured-output contract (--validate)
 #
 # Fixtures are throwaway git repos; only the index is read (no commits), so
 # no user.name / HOME git config is touched.
 
 set -uo pipefail
+
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
@@ -97,14 +102,20 @@ printf "mod sub 'sub'\n" > "$d/justfile"
 printf 'go:\n    ./scripts/bad.sh\n' > "$d/sub/justfile"
 check "F: module script mode checked" "1" "$(run "$d")"
 
-# G. structured-output contract
+# G. the run-pretty.py wrapper executes what follows `--`
+d=$(mk_repo Gwrap)
+track "$d" scripts/bad.sh -x
+printf 'lint:\n    @{{pretty}} lint -- ./scripts/bad.sh "$@"\n' > "$d/justfile"
+check "G: script behind {{pretty}} checked" "1" "$(run "$d")"
+
+# H. structured-output contract
 if [ -f "$CONTRACT" ]; then
   out_ok=$(bash "$CHECK" --project-dir "$WORK/A" 2>/dev/null)
   out_err=$(bash "$CHECK" --project-dir "$WORK/B" 2>/dev/null)
   bash "$CONTRACT" --validate - >/dev/null 2>&1 <<<"$out_ok"
-  check "G1: OK output satisfies contract" "0" "$?"
+  check "H1: OK output satisfies contract" "0" "$?"
   bash "$CONTRACT" --validate - >/dev/null 2>&1 <<<"$out_err"
-  check "G2: ERROR output satisfies contract" "0" "$?"
+  check "H2: ERROR output satisfies contract" "0" "$?"
 fi
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"

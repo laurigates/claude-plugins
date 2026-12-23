@@ -106,6 +106,29 @@ rm -rf "$mk"; rm -f "$sf"
 pass "Makefile test target detected as 'make test'"
 
 # -----------------------------------------------------------------------------
+# Case 6a: the pattern reaches each detected runner in the form it filters by.
+# `go test ./... TestFoo` and `pytest foo` read a name as a package or a file and
+# failed; `make test foo` asked for a second target. Runners are stubbed.
+# -----------------------------------------------------------------------------
+rn="$(mktemp -d)"
+mkdir "$rn/bin" "$rn/go" "$rn/py" "$rn/mk"
+for tool in go pytest; do
+  printf '#!/bin/sh\nexit 0\n' > "$rn/bin/$tool"; chmod +x "$rn/bin/$tool"
+done
+echo 'module x' > "$rn/go/go.mod"; : > "$rn/py/pytest.ini"; printf 'test:\n\t@true\n' > "$rn/mk/Makefile"
+cmd_for() { PATH="$rn/bin:$PATH" bash "$driver" --project-dir "$rn/$1" --state-file "$rn/state" --pattern "$2" | sed -n 's/^TEST_COMMAND=//p'; }
+[ "$(cmd_for go TestFoo)" = "go test ./... -run TestFoo" ] || fail "go name filter, got: $(cmd_for go TestFoo)"
+[ "$(cmd_for go ./pkg)" = "go test ./pkg" ] || fail "go package, got: $(cmd_for go ./pkg)"
+[ "$(cmd_for py foo)" = "pytest -k foo" ] || fail "pytest name filter, got: $(cmd_for py foo)"
+[ "$(cmd_for py tests/test_a.py)" = "pytest tests/test_a.py" ] || fail "pytest path, got: $(cmd_for py tests/test_a.py)"
+out="$(bash "$driver" --project-dir "$rn/mk" --state-file "$rn/state" --pattern foo)" && fail "make test with a pattern should exit non-zero"
+[ "$(verdict_of "$out")" = "SETUP_ERROR" ] || fail "make test with a pattern should be SETUP_ERROR, got:\n$out"
+out="$(bash "$driver" --project-dir "$rn/mk" --state-file "$rn/state" --test-cmd no-such-runner-xyz)" && fail "a missing runner should exit non-zero"
+[ "$(verdict_of "$out")" = "SETUP_ERROR" ] || fail "a missing runner should be SETUP_ERROR, got:\n$out"
+rm -rf "$rn"
+pass "pattern fits the detected runner; a runner that cannot start → SETUP_ERROR"
+
+# -----------------------------------------------------------------------------
 # Case 6b: --pattern is data, never shell (issue #3676). The pattern used to be
 # appended to the command string and eval'd, so `x; touch <marker>` ran touch.
 # Checked against a detected runner (Makefile) and against --test-cmd, plus a

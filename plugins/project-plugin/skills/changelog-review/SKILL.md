@@ -2,10 +2,10 @@
 name: changelog-review
 description: Claude Code changelog analysis for plugin impact. Use when checking new features, breaking changes, or upgrade opportunities from a Claude Code release.
 user-invocable: false
-allowed-tools: Bash(git log *), Bash(git diff *), Read, Write, Edit, Glob, Grep, WebFetch, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/analyze-changelog.sh *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/fetch-changelog-slice.sh *), Bash(grep *), Read, Write, Edit, Glob, Grep, TodoWrite
 created: 2026-01-14
-modified: 2026-11-13
-reviewed: 2026-07-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Claude Code Changelog Review
@@ -97,18 +97,35 @@ Version state stored in `.claude-code-version-check.json`:
 
 ```bash
 # Read last checked version
-cat .claude-code-version-check.json | jq -r '.lastCheckedVersion'
+jq -r '.lastCheckedVersion' .claude-code-version-check.json
 ```
 
-### Step 2: Fetch Changelog
+### Step 2: Fetch the changelog and slice the new versions
 
-Use WebFetch to get the current changelog from:
-`https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`
+Download the file instead of using WebFetch, which returns a model's summary of a
+long page and drops entries. The newest version is first, so the slice is
+everything before the last checked one. Write that version in place of
+`<last-checked>`:
 
-### Step 3: Identify New Versions
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/fetch-changelog-slice.sh" <last-checked>
+```
 
-Compare fetched changelog versions against lastCheckedVersion.
-Extract all changes since that version.
+It prints `VERSIONS=` (newest first), `NEW_COUNT=` and `SLICE=` (the file to analyze).
+`NEW_COUNT=0` means there is nothing new. `STATUS=WARN` means the last checked version
+has no heading of its own, so the slice is the whole changelog: run it again with the
+nearest version that has one.
+
+### Step 3: Run the analyzer
+
+Pass the printed slice path and the newest version it lists:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/analyze-changelog.sh" --excerpt <slice> --repo-dir . --tracked <last-checked> --latest <newest>
+```
+
+Then read the slice itself: the analyzer matches keywords and removed names, and
+does not judge impact.
 
 ### Step 4: Categorize Changes
 
@@ -132,8 +149,8 @@ Update `.claude-code-version-check.json` with:
 - New lastCheckedDate
 - Summary of reviewed changes
 
-This step is for interactive runs only. In the CI triage run (Automation
-Integration below) the workflow owns the state file and discards any edit the
+This step is for interactive runs only. In the CI triage run
+([Automation Integration](#automation-integration)) the workflow owns the state file and discards any edit the
 agent makes to it; write the entry to `triage-entry.json` instead.
 
 ## Change Detection Patterns
@@ -166,7 +183,7 @@ Look for:
 
 Look for:
 - "agent" or "subagent" mentions
-- Task tool changes
+- Agent tool changes (named Task before 2.1.63)
 - Agent configuration options
 - New agent types
 
@@ -182,7 +199,7 @@ Look for:
 
 For the human-readable review report template (Summary / High-Impact /
 Medium-Impact / Action Items / Next Steps), see [REFERENCE.md](REFERENCE.md).
-The CI path opens a triage issue instead — see Automation Integration below.
+The CI path opens a triage issue instead — see [Automation Integration](#automation-integration).
 
 ## Automation Integration
 
@@ -196,11 +213,6 @@ pre-check gate → opus triage) lives upstream. The analyzer script and its
 tests stay in this repo and are handed to the reusable workflow via its
 `analyzer-script` input, so the analysis logic remains reviewable and
 unit-tested here:
-
-```bash
-bash scripts/analyze-changelog.sh --excerpt <slice> --repo-dir . \
-  --tracked <ver> --latest <ver>
-```
 
 The script (`scripts/analyze-changelog.sh`, tested by
 `scripts/tests/test-analyze-changelog.sh`) emits structured `KEY=VALUE` output
@@ -252,7 +264,7 @@ onward. Before that change the triage agent filed the issue itself with
 
 | Context | Command |
 |---------|---------|
-| Analyze a changelog slice (structured `KEY=VALUE`) | `bash scripts/analyze-changelog.sh --excerpt <slice> --repo-dir . --tracked <ver> --latest <ver>` |
+| Analyze a changelog slice (structured `KEY=VALUE`) | `bash "${CLAUDE_SKILL_DIR}/scripts/analyze-changelog.sh" --excerpt <slice> --repo-dir . --tracked <ver> --latest <ver>` |
 | Triage filter — code-compliance candidates only | `… analyze-changelog.sh … \| grep -E '^(ACTIONABLE_DEPRECATION\|DEPRECATED_TOKENS)='` |
 | List the surfaced candidate files | `… analyze-changelog.sh … \| sed -n '/^CANDIDATES:/,/^=== END/p'` |
 | Roll-up status only | `… analyze-changelog.sh … \| grep -E '^(STATUS\|ISSUE_COUNT)='` |
@@ -265,16 +277,14 @@ onward. Before that change the triage agent filed the issue itself with
 | Resource | URL |
 |----------|-----|
 | Changelog | https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md |
-| Documentation | https://docs.anthropic.com/en/docs/claude-code |
+| Documentation | https://code.claude.com/docs/en/overview |
 | GitHub | https://github.com/anthropics/claude-code |
 
 ### Version Number Format
 
-Claude Code uses semantic versioning: `MAJOR.MINOR.PATCH`
-
-- MAJOR: Breaking changes
-- MINOR: New features
-- PATCH: Bug fixes
+`MAJOR.MINOR.PATCH`, but the number does not signal impact: new features, breaking
+changes and tool removals all ship in PATCH releases (`TeamCreate` was removed in
+2.1.178). Read every entry.
 
 ### Issue Labels
 

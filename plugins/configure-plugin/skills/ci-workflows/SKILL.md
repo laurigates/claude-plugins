@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-13
-reviewed: 2026-06-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ci-workflows
 description: "Reference YAML for the canonical container-build, test, release-please and auto-fix workflow files. Use when another skill or a review needs the standard shape to cite or diff against."
 user-invocable: false
@@ -24,7 +24,7 @@ Standard GitHub Actions workflows for CI/CD automation.
 
 ## Display name convention
 
-Every workflow's `name:` follows `<Domain>: <Action> [<target>]` so the GitHub Actions sidebar groups related workflows alphabetically. Quote the value because YAML treats `:` inside an unquoted scalar as a key separator. See `.claude/rules/workflow-naming.md` for the canonical rule, the active domain list, and the cross-workflow rename procedure. Mirror the pattern in any workflow you scaffold here.
+Every workflow's `name:` follows `<Domain>: <Action> [<target>]` so the GitHub Actions sidebar groups related workflows alphabetically. Quote the value because YAML treats `:` inside an unquoted scalar as a key separator. When renaming a workflow, update every `workflow_run.workflows` list that names it. Mirror the pattern in any workflow you scaffold here.
 
 ## Required Workflows
 
@@ -50,12 +50,12 @@ See `configure-release-please` (its REFERENCE.md carries the standard workflow, 
 
 | Action | Version | Purpose |
 |--------|---------|---------|
-| actions/checkout | v6 | Repository checkout |
+| actions/checkout | v7 | Repository checkout |
 | docker/setup-buildx-action | v4 | Multi-platform builds |
 | docker/login-action | v4 | Registry authentication |
 | docker/metadata-action | v6 | Image tagging |
 | docker/build-push-action | v7 | Container build/push |
-| actions/setup-node | v6 | Node.js setup |
+| actions/setup-node | v7 | Node.js setup |
 | googleapis/release-please-action | v5 | Release automation |
 
 ### Permissions
@@ -80,9 +80,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-
-# Also build on release
-on:
+  # Add this to also build on release
   release:
     types: [published]
 ```
@@ -120,7 +118,7 @@ platforms: linux/amd64,linux/arm64
 
 | Element | Requirement |
 |---------|-------------|
-| checkout action | v6 |
+| checkout action | v7 |
 | build-push action | v7 |
 | Multi-platform | amd64 + arm64 |
 | Caching | GHA cache enabled |

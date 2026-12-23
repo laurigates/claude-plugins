@@ -1,9 +1,9 @@
 ---
 created: 2026-01-02
-modified: 2026-12-03
-reviewed: 2026-07-27
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Sync feature tracker with TODO.md, taskwarrior sidecars, and PRDs. Use when reconciling TODO.md vs tracker, draining WO entries, or recalculating stats.
-allowed-tools: Read, Write, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-feature-tracker-sync.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-tracker-check.sh *), Bash(jq *), Bash(mv *), Bash(date *), Bash(sha256sum *), Bash(cut *), Bash(mktemp *), Bash(printf *), Bash(grep *), Glob, AskUserQuestion
+allowed-tools: Read, Write, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/blueprint-feature-tracker-sync.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-tracker-check.sh *), Bash(jq *), Bash(mv *), Bash(date *), Bash(sha256sum *), Bash(mktemp *), Bash(printf *), Bash(grep *), Bash(shasum *), Glob, AskUserQuestion
 model: sonnet
 effort: medium
 name: blueprint-feature-tracker-sync
@@ -80,15 +80,14 @@ is missing (`tracker_missing` → report "Feature tracking not enabled; run
 ([shapes](references/sync-core.md#both-features-shapes)). `SIDECAR=true` means the taskwarrior-sidecar
 convention is in use — also probe for live taskwarrior linkage (any task with a
 `bpid` matching a project blueprint ID) via the parallel-safe `export | jq`
-idiom (`task bpid.any: status:any export | jq 'length'`, never `task list`; see
+idiom (`task bpid.any: status:any export | jq 'length'`, never the `list` report; see
 `.claude/rules/parallel-safe-queries.md`). When a sidecar is in play, skip the
 `TODO.md` reconciliation steps (Steps 4–5, 8) — there is no authoritative TODO
 file — and route any WO closures to **Mode: Taskwarrior Sidecar Drain**.
 
 Each `status_inferred` issue is a feature the evidence flipped up from
 `not_started` (the guard never lowers a higher status); surface these under
-"Inferred from evidence" in the Step 9 report. For the canonical merge `jq` and
-test-evidence patterns, see [REFERENCE.md](REFERENCE.md#evidence-backfill-jq-recipe).
+"Inferred from evidence" in the Step 9 report. To record test evidence as well, see [REFERENCE.md](REFERENCE.md#evidence-backfill-jq-recipe).
 
 ### Step 4: Detect discrepancies
 
@@ -186,7 +185,7 @@ sourcing evidence from taskwarrior annotations (or from named files / an
 inline string), then flip any FR-level entries whose implementing WOs are
 now all closed.
 
-Follow Steps 1–6 and the single-WO short form in [references/sidecar-drain.md](references/sidecar-drain.md): line up evidence per WO, source it from taskwarrior with `task … export | jq` (never `task list`), drain `tasks.pending` → `tasks.completed` one WO at a time, flip FRs whose `implementing_wos` are all closed (never downgrade a `complete` FR), recalculate statistics and run Full Sync Step 7a, then report. Refuse the run when the WO list and `--evidence-files` lengths disagree.
+Follow Steps 1–6 and the single-WO short form in [references/sidecar-drain.md](references/sidecar-drain.md): line up evidence per WO, source it from taskwarrior with `task … export | jq` (never the `list` report), drain `tasks.pending` → `tasks.completed` one WO at a time, flip FRs whose `implementing_wos` are all closed (never downgrade a `complete` FR), recalculate statistics and run Full Sync Step 7a, then report. Refuse the run when the WO list and `--evidence-files` lengths disagree.
 
 ---
 

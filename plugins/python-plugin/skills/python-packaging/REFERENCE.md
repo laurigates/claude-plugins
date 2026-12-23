@@ -28,32 +28,27 @@ uv build --sdist
 ### PyPI
 
 ```bash
-# Set token
-export PYPI_TOKEN="pypi-..."
-
-# Publish
-uv publish --token $PYPI_TOKEN
-
-# Or use .pypirc
+export UV_PUBLISH_TOKEN="pypi-..."
 uv publish
 ```
+
+uv does not read `~/.pypirc`. Give credentials through `UV_PUBLISH_TOKEN`,
+`UV_PUBLISH_USERNAME` / `UV_PUBLISH_PASSWORD`, `--keyring-provider`, or trusted
+publishing. `uv publish --dry-run` checks the files without uploading.
 
 ### Test PyPI
 
 ```bash
-export TEST_PYPI_TOKEN="pypi-..."
-
-uv publish \
-  --publish-url https://test.pypi.org/legacy/ \
-  --token $TEST_PYPI_TOKEN
+UV_PUBLISH_TOKEN="$TEST_PYPI_TOKEN" uv publish \
+  --publish-url https://test.pypi.org/legacy/
 ```
 
 ### Private Index
 
 ```bash
-uv publish \
-  --publish-url https://private.pypi.org/simple/ \
-  --token $PRIVATE_TOKEN
+# The upload URL, not the /simple/ URL used for installing
+UV_PUBLISH_TOKEN="$PRIVATE_TOKEN" uv publish \
+  --publish-url https://pypi.example.com/legacy/
 ```
 
 ---
@@ -124,7 +119,7 @@ version = "1.0.0"
 description = "Short description"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = "MIT"
 authors = [{name = "Author", email = "email@example.com"}]
 keywords = ["keyword1", "keyword2"]
 classifiers = [...]
@@ -151,22 +146,8 @@ Choose a build backend:
 
 ## Versioning Strategies
 
-### Manual
-
-```toml
-[project]
-version = "1.0.0"
-```
-
-### Dynamic (Git tags)
-
-```toml
-[project]
-dynamic = ["version"]
-
-[tool.uv]
-version-provider = "git"
-```
+Static, set with `uv version`, or dynamic from git tags through `hatch-vcs`:
+[SKILL.md § Versioning](SKILL.md#versioning).
 
 ### Semantic Versioning
 

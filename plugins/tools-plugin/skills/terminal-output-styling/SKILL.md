@@ -1,7 +1,7 @@
 ---
 created: 2026-11-30
-modified: 2026-12-02
-reviewed: 2026-12-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: terminal-output-styling
 description: "Human-facing terminal output: colour gating (TTY, NO_COLOR, FORCE_COLOR), semantic palette, layout. Use when styling script, CLI, or TUI output."
 user-invocable: false
@@ -123,7 +123,7 @@ handling differs — check the column before relying on `NO_COLOR` alone.
 | Rust | `owo-colors` | Colours unconditionally; TTY + `NO_COLOR`/`FORCE_COLOR` only through the `supports-colors` feature and `if_supports_color` |
 | Rust | `console` | TTY + not dumb + `NO_COLOR` unset; `CLICOLOR_FORCE` overrides all of it, including `NO_COLOR` |
 | JS/TS | `picocolors` | `NO_COLOR` / `--no-color` win; then `FORCE_COLOR`, `--color`, TTY with `TERM≠dumb`, or `CI` |
-| JS/TS | `node:util` `styleText` | Validates `process.stdout` (pass `{ stream: process.stderr }` for errors); honours `NO_COLOR`, `NODE_DISABLE_COLORS`, `FORCE_COLOR` since v22.8.0 / v20.18.0. On v26 `NO_COLOR` beat `FORCE_COLOR` (tested), even set empty |
+| JS/TS | `node:util` `styleText` | Validates `process.stdout` (pass `{ stream: process.stderr }` for errors); honours `NO_COLOR`, `NODE_DISABLE_COLORS`, `FORCE_COLOR` since v22.8.0 / v20.18.0. With both set the winner depends on the version: `NO_COLOR` on v26 (even set empty), `FORCE_COLOR` on v22.24 with a warning (both tested) |
 
 ## Testing
 

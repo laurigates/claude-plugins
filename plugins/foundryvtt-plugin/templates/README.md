@@ -104,13 +104,5 @@ concatenate with `""` first.
 
 ### Follow-ups if the pilot is adopted
 
-- **Renovate coverage.** The template's `uses:` / `FROM` pins sit at
-  `plugins/foundryvtt-plugin/templates/…/.github/workflows/`, which neither this repo's
-  skill-markdown `customManagers` nor Renovate's built-in github-actions
-  `fileMatch` (anchored at the repo root) picks up. They were equally unmanaged
-  as `scaffold.py` string literals, so this is not a regression — but real files
-  at a real path are newly *able* to be managed, which the strings never were.
-  Adding a `customManagers` entry for `templates/**/.github/workflows/*.yml`
-  closes it.
 - **Retiring `scaffold.py`** once a real module repo has shipped from the
   template, at which point the parity test becomes a template-only smoke test.

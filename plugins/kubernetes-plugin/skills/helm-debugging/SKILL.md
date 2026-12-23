@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: helm-debugging
 description: "Debug Helm failures — template errors, dry-run, YAML parse errors, value type errors, resource conflicts. Use when the user mentions Helm errors or template rendering issues."
 user-invocable: false
@@ -20,20 +20,9 @@ Comprehensive guidance for diagnosing and fixing Helm deployment failures, templ
 | Inspecting why a chart deployed but pods are crashing or images won't pull | Use kubectl-debugging when you need an ephemeral container or node-level debug session |
 | Running `helm lint`, `helm template`, or `--dry-run` to validate before deploy | Use helm-chart-development when authoring or restructuring a chart from scratch |
 
-## When to Use
-
-Use this skill automatically when:
-- User reports Helm deployment failures or errors
-- User mentions debugging, troubleshooting, or fixing Helm issues
-- Template rendering problems occur
-- Value validation or type errors
-- Resource conflicts or API errors
-- Image pull failures or pod crashes
-- User needs to inspect deployed resources
-
 ## Context Safety (CRITICAL)
 
-**Always specify `--context`** explicitly in all kubectl and helm commands. Never rely on the current context.
+**Always specify `--context`** (kubectl) or `--kube-context` (helm) explicitly. The blocks here leave it out for readability; add it to every command that reaches a cluster, because this plugin's hook blocks the ones without it. Never rely on the current context.
 
 ```bash
 # CORRECT: Explicit context
@@ -45,6 +34,8 @@ kubectl get pods -n prod  # Which cluster?
 ```
 
 This prevents accidental operations on the wrong cluster.
+
+Flags are the Helm 4 names. On Helm 3, write `--atomic` for `--rollback-on-failure` and `--force` for `--force-replace --server-side=false`; the full list is in `helm-release-management` REFERENCE.md, "Helm 3 and Helm 4 flags".
 
 ---
 
@@ -61,17 +52,18 @@ helm template myapp ./mychart \
   --debug \
   --values values.yaml
 
-# 3. DRY-RUN - Server-side validation
+# 3. DRY-RUN - against the live API (kinds, API versions, ownership;
+#    not field types, which only the real apply checks)
 helm install myapp ./mychart \
   --namespace prod \
   --values values.yaml \
-  --dry-run --debug
+  --dry-run=server --debug
 
 # 4. INSTALL - Actual deployment
 helm install myapp ./mychart \
   --namespace prod \
   --values values.yaml \
-  --atomic --wait
+  --rollback-on-failure --wait
 
 # 5. TEST - Post-deployment validation (if chart has tests)
 helm test myapp --namespace prod --logs
@@ -92,17 +84,17 @@ helm template myapp ./mychart \
   --show-only templates/deployment.yaml \
   --values values.yaml
 
-# Render with debug output (shows computed values)
-helm template myapp ./mychart \
+# Print the computed values as well (`helm template --debug` does not)
+helm install myapp ./mychart \
   --debug \
   --values values.yaml \
-  2>&1 | less
+  --dry-run=client
 
 # Validate against Kubernetes API (dry-run)
 helm install myapp ./mychart \
   --namespace prod \
   --values values.yaml \
-  --dry-run \
+  --dry-run=server \
   --debug
 ```
 
@@ -118,8 +110,8 @@ helm get values myapp --namespace prod
 # Get ALL values (including defaults)
 helm get values myapp --namespace prod --all
 
-# Get release status with resources
-helm status myapp --namespace prod --show-resources
+# Get release status with resources (Helm 3: add --show-resources)
+helm status myapp --namespace prod
 
 # Get everything about a release
 helm get all myapp --namespace prod
@@ -138,8 +130,8 @@ helm lint ./mychart --strict
 helm lint ./mychart --values values.yaml --strict
 
 # Validate chart against Kubernetes API
-helm install myapp ./mychart \
-  --dry-run --validate --namespace prod
+helm template myapp ./mychart \
+  --dry-run=server --namespace prod
 ```
 
 ### Verbose Debugging
@@ -149,12 +141,12 @@ helm install myapp ./mychart \
 helm install myapp ./mychart \
   --namespace prod \
   --debug \
-  --dry-run
+  --dry-run=server
 
-# Enable Kubernetes client logging
-helm install myapp ./mychart \
+# Kubernetes client logging; --v is a hidden flag, levels 0-9
+helm status myapp \
   --namespace prod \
-  --v=6  # Verbosity level 0-9
+  --v=6
 ```
 
 ## Common Failure Scenarios
@@ -162,13 +154,13 @@ helm install myapp ./mychart \
 | Scenario | Symptom | Quick Fix |
 |----------|---------|-----------|
 | YAML parse error | `error converting YAML to JSON` | Check indentation, use `{{- ... }}` for whitespace chomping |
-| Template rendering error | `nil pointer evaluating interface` | Add defaults: `{{ .Values.key \| default "value" }}` |
-| Value type error | `cannot unmarshal string into Go value of type int` | Use `{{ .Values.port \| int }}` in template |
-| Resource already exists | `resource that already exists` | `helm uninstall` conflicting release or adopt resource |
+| Template rendering error | `nil pointer evaluating interface` | Parenthesise the parent: `{{ (.Values.image).tag \| default "latest" }}`. A plain `default` runs too late |
+| Value type error | `expected numeric (int or float), got string` (server-side apply) or `cannot unmarshal string into Go` (client-side) | Use `{{ .Values.port \| int }}` in template |
+| Resource already exists | `exists and cannot be imported into the current release` | Uninstall the conflicting release, or adopt with `--take-ownership` |
 | Image pull failure | `ImagePullBackOff` | Fix image name/tag, create pull secret |
 | CRD not found | `no matches for kind` | Install CRDs first: `kubectl apply -f crds/` |
-| Timeout | `timed out waiting for the condition` | Increase `--timeout`, check readiness probes |
-| Hook failure | `pre-upgrade hooks failed` | Delete failed hook job, retry with `--no-hooks` |
+| Timeout | `not ready ... context deadline exceeded` (Helm 4), `timed out waiting for the condition` (Helm 3) | Increase `--timeout`, check readiness probes |
+| Hook failure | `failed pre-install` / `pre-upgrade hooks failed` | Delete failed hook job, retry with `--no-hooks` |
 
 For detailed debugging steps, fixes, and examples for each failure scenario, see [REFERENCE.md](REFERENCE.md).
 

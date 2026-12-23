@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Read, Grep, Glob
 created: 2026-12-14
 modified: 2026-12-14
-reviewed: 2026-12-14
+reviewed: 2026-12-23
 ---
 
 # Zero-UART Live Probe (Network Oracle)

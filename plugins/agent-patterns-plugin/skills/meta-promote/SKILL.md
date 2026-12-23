@@ -1,8 +1,8 @@
 ---
 created: 2026-05-09
-modified: 2026-11-13
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-05-09
+reviewed: 2026-12-23
 allowed-tools: Glob, Read, Edit, Write, Bash(git status *), Bash(git diff *), Bash(git mv *), Bash(diff *), Bash(rm *), AskUserQuestion, TodoWrite
 model: opus
 description: Promote rules, skills, or agents from project scope to parent or user-global scope. Use when reorganizing .claude/ directories or when sibling repos hold near-duplicate rules.
@@ -47,7 +47,9 @@ Walk three layers:
 | Sources | `<scope-path>/*/.claude/{rules,skills,commands,agents}/` | Children whose contents are candidates |
 | Upstream | User-global `.claude/rules/` (resolve `$HOME/.claude/rules` during execution, not in the Context block) and any plugin skills already loaded for this session | Already-covered material — promotion to the target would just duplicate this |
 
-For the upstream layer, run `Glob(pattern="$HOME/.claude/rules/**/*.md")` during execution and read filenames + first heading of each match. The plugin-skill list is already in the session prompt — scan it for relevant entries by name.
+**Check that the target scope loads for the sources.** A session started in a child repo loads rules and `CLAUDE.md` from every parent directory, but it looks for project skills, commands and agents only up to that repo's root. When `<scope-path>` is a plain directory holding separate repos, a skill, command or agent promoted there disappears from every child session. Promote those kinds to user-global scope (`~/.claude/`) or a plugin instead, or keep them scoped. In a single repo (a monorepo root over its packages) all four kinds load.
+
+For the upstream layer, list `~/.claude/rules/**/*.md` during execution, with the home directory written out as an absolute path (Glob does not expand `$HOME`), and read filenames + first heading of each match. The plugin-skill list is already in the session prompt — scan it for relevant entries by name.
 
 For each source file, record `(scope, kind, name, path)` where `kind ∈ {rule, skill, command, agent}` and `name` is the filename or skill directory name.
 
@@ -101,7 +103,7 @@ Only proceed on explicit approval. **Do not bundle multiple candidate decisions 
 
 | Action | Mechanics |
 |---|---|
-| Promote as-is | `git mv <source-1> <target>` to preserve history, then `rm` the other sources. If the source repos are independent (separate `.git` per scope), use `cp` + `rm` instead of `git mv`. |
+| Promote as-is | `git mv <source-1> <target>` to preserve history, then `rm` the other sources. If the source repos are independent (separate `.git` per scope), use `cp` + `rm` instead of `git mv`. A skill is a directory: move the whole `<name>/` with its supporting files. |
 | Extract kernel | Use `Write` to create the target file with the generic content. Use `Edit` on each source to remove the now-shared content, replacing it with one line of the form `> Generic guidance: see [\`<rel-path-to-target>\`](<rel-path-to-target>).` |
 | Keep scoped | Optionally `Edit` each source to add an HTML comment `<!-- intentionally scoped: <reason> -->` near the top so the next pass through this skill skips it quickly. |
 | No action | Optionally `rm` the redundant sources; never write to the target. |

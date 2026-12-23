@@ -13,6 +13,9 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
 mkdir -p ~/src && cd ~/src
 [ -d flashrom ] || git clone -q --branch "$tag" --depth 1 https://github.com/flashrom/flashrom.git
 cd flashrom
+# An existing clone may hold another tag.
+git fetch -q --depth 1 origin tag "$tag"
+git -c advice.detachedHead=false checkout -q "$tag"
 # Use the system meson/ninja; a Homebrew or pyenv python on PATH can shadow them.
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 meson setup build -Dprogrammer=internal -Dtests=disabled -Dman-pages=disabled -Ddocumentation=disabled >/dev/null

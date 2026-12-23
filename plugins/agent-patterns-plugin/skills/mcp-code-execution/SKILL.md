@@ -2,10 +2,10 @@
 name: mcp-code-execution
 description: Scaffold the code execution pattern for MCP-based agents. Use when agents call many MCP tools, intermediate data exceeds context, you need loops, or PII must stay out of context.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob
 created: 2026-02-08
-modified: 2026-11-14
-reviewed: 2026-06-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # MCP Code Execution Pattern
@@ -119,4 +119,5 @@ The agent loop becomes: explore `servers/` → generate code → execute in sand
 
 - [REFERENCE.md](REFERENCE.md) — typed-wrapper code, key-pattern examples, scaffolding steps
 - [Anthropic Engineering: Code Execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)
-- [Cloudflare "Code Mode"](https://blog.cloudflare.com/) — independent validation of the same pattern
+- [Cloudflare "Code Mode"](https://blog.cloudflare.com/code-mode/) — independent validation of the same pattern
+- [Claude Code: Code Mode](https://code.claude.com/docs/en/code-mode.md) — experimental, off by default: Claude Code itself runs tool calls from JavaScript, so a Claude Code session needs no scaffold

@@ -19,6 +19,8 @@
 #      removes only that one; an unknown plugin exits 2 and writes nothing
 #   I. install --plugin installs only the named plugins' safety hooks: none for
 #      a plugin that ships none (macos-plugin), git-plugin's alone for git-plugin
+#   L. configure drops entries for this checkout's plugins that no longer exist
+#   M. install records the plugin scope in its receipt, for `just harness-sync`
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -220,6 +222,50 @@ assert "generate-antigravity-hooks.py exits 2 on an unknown flag" \
   "$([ "$rc_k" -eq 2 ] && echo true || echo false)"
 assert "install-antigravity-hooks takes plugin names like its siblings" \
   "$(grep -q '^install-antigravity-hooks \*plugins:' "$repo_root/justfile" && echo true || echo false)"
+
+echo "=== TEST L: configure drops entries for plugins that no longer exist ==="
+target_l="$fixture/target_l"
+mkdir -p "$target_l"
+printf '{"entries":[{"path":"%s/gone-plugin/skills"},{"path":"/elsewhere/gone-plugin/skills"}]}\n' "$repo_root" >"$target_l/skills.json"
+out_l="$(bash "$configure" "$target_l")"
+assert "a dead path inside this checkout is pruned" \
+  "$(grep -qx 'PRUNED_ENTRIES=1' <<<"$out_l" && ! grep -q "$repo_root/gone-plugin" "$target_l/skills.json" && echo true || echo false)"
+assert "a dead path outside this checkout is the user's and stays" \
+  "$(grep -q '/elsewhere/gone-plugin/skills' "$target_l/skills.json" && echo true || echo false)"
+
+echo "=== TEST M: the receipt records the plugin scope ==="
+receipt_scope() { sed -n 's/^skills_scope=//p' "$1/.claude-plugins-antigravity-receipt"; }
+scope_is() { # scope_is <description> <expected>
+  assert "$1 (got '$(receipt_scope "$target_m")')" "$([ "$(receipt_scope "$target_m")" = "$2" ] && echo true || echo false)"
+}
+target_m="$fixture/target_m"
+bash "$configure" "$target_m" --plugin macos-plugin >/dev/null
+scope_is "configure records a scope before anything is installed" "macos-plugin"
+bash "$install" "$target_m" --plugin git-plugin >/dev/null
+scope_is "a scoped install leaves the skills scope alone" "macos-plugin"
+assert "and records its own" "$(grep -qx 'hooks_scope=git-plugin macos-plugin' "$target_m/.claude-plugins-antigravity-receipt" && echo true || echo false)"
+bash "$configure" "$target_m" --all-surfaces --plugin git-plugin >/dev/null
+scope_is "a scoped configure joins an earlier one" "git-plugin macos-plugin"
+assert "--all-surfaces makes the others follow" "$(grep -q '^hooks_scope=' "$target_m/.claude-plugins-antigravity-receipt" && echo false || echo true)"
+bash "$configure" "$target_m" --remove --plugin macos-plugin >/dev/null
+scope_is "a scoped remove leaves the rest" "git-plugin"
+bash "$configure" "$target_m" --remove >/dev/null
+scope_is "a full remove empties it" ""
+assert "the receipt's other lines are kept" \
+  "$(grep -q '^agents=' "$target_m/.claude-plugins-antigravity-receipt" && echo true || echo false)"
+bash "$configure" "$target_m" --plugin git-plugin >/dev/null
+scope_is "a scoped setup after a full remove starts fresh" "git-plugin"
+printf 'installed_at=x\nagents=1\n' >"$target_m/.claude-plugins-antigravity-receipt"
+bash "$configure" "$target_m" --plugin macos-plugin >/dev/null
+scope_is "an old scoped setup is read off skills.json" "git-plugin macos-plugin"
+target_m="$fixture/target_m2"
+bash "$configure" "$target_m" >/dev/null
+printf 'installed_at=x\nagents=22\n' >"$target_m/.claude-plugins-antigravity-receipt"
+bash "$configure" "$target_m" --plugin git-plugin >/dev/null
+scope_is "so is an old full one" "all"
+bash "$configure" "$target_m" --remove --plugin git-plugin >/dev/null
+assert "removing one plugin from all names the others" \
+  "$(case " $(receipt_scope "$target_m") " in *" git-plugin "*) echo false ;; *" macos-plugin "*) echo true ;; *) echo false ;; esac)"
 
 echo ""
 echo "=== SUMMARY ==="

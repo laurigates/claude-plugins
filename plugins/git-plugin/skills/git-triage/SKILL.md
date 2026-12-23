@@ -5,8 +5,8 @@ args: "[--type issues|prs|both] [--batch N] [--repo owner/name] [--days-stale-is
 argument-hint: "--type both --batch 10 (defaults: days-stale-issue=90, days-stale-pr=30, current repo)"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-triage.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py *), Bash(gh issue *), Bash(gh pr *), Bash(gh api *), Bash(gh repo *), Bash(git log *), Bash(rg *), Read, Grep, Glob, AskUserQuestion
 created: 2026-04-22
-modified: 2026-12-03
-reviewed: 2026-09-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:triage
@@ -29,7 +29,7 @@ Unified issue and PR triage: scan, categorize, cross-link, and optionally act.
 - Repo remote: !`git remote -v`
 - Repo toplevel: !`git rev-parse --show-toplevel`
 - Current branch: !`git branch --show-current`
-- Recent merged PRs: !`git log --merges --format='%h %s' --max-count=15`
+- Recent merged PRs: !`git log --format='%h %s' --max-count=15`
 
 ## Parameters
 

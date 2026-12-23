@@ -1,15 +1,15 @@
 ---
 created: 2025-12-22
-modified: 2026-11-15
-reviewed: 2026-08-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Move generated artifact to custom layer to preserve manual edits. Use when promoting a generated rule, preserving .claude/rules/ changes, or stopping sync warnings."
-args: "[skill-name|command-name]"
-allowed-tools: Read, Write, Bash(jq *), AskUserQuestion
-argument-hint: "Name of the skill or command to promote"
+args: "[rule-name]"
+allowed-tools: Read, Write, Bash(jq *), Bash(test *), Bash(sha256sum *), Bash(shasum *), Bash(cut *), Bash(mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json), AskUserQuestion
+argument-hint: "Name of the generated rule to promote"
 name: blueprint-promote
 ---
 
-Copy a generated rule to the custom rules layer for preservation.
+Mark a generated rule as user-maintained, so sync and regeneration leave it alone. The file stays where it is.
 
 ## When to Use This Skill
 
@@ -24,9 +24,9 @@ Copy a generated rule to the custom rules layer for preservation.
 Execute this promotion workflow:
 
 **Purpose**:
-- Copy generated content from `.claude/rules/` to preserve modifications
-- Mark as acknowledged in manifest to prevent overwrite warnings
-- Generated rules in `.claude/rules/` are the standard location (v3.0)
+- Add the rule to `custom_overrides.rules` in the manifest
+- Record its current hash, which stops the sync and session-start drift warnings
+- Leave the rule file untouched
 
 **Usage**: `/blueprint:promote [name]`
 
@@ -62,10 +62,7 @@ If not found:
 Rule '{name}' not found in generated content.
 
 Available rules:
-- architecture-patterns
-- testing-strategies
-- implementation-guides
-- quality-standards
+- {each key of generated.rules}
 ```
 
 ### Step 3: Check if already acknowledged
@@ -81,7 +78,7 @@ description: |
   This will:
   1. Mark {name} as user-modified in manifest
   2. Prevent overwrite warnings during sync
-  3. Keep the rule in .claude/rules/
+  3. Keep the rule where it is
 
 options:
   - label: "Yes, acknowledge"
@@ -92,21 +89,19 @@ options:
 
 ### Step 5: Update manifest
 
-- Add to `custom_overrides.rules`
-- Update `updated_at` timestamp
+Add the key to `custom_overrides.rules` and store the current hash:
 
-Example manifest update:
-```json
-{
-  "generated": {
-    "rules": {
-      // testing-strategies still listed
-    }
-  },
-  "custom_overrides": {
-    "rules": ["testing-strategies"]  // added
-  }
-}
+```bash
+RULES_DIR=$(jq -r '.structure.generated_rules_path // ".claude/rules/"' docs/blueprint/manifest.json)
+KEY="testing-strategies.md"
+HASH=$({ sha256sum "${RULES_DIR%/}/$KEY" 2>/dev/null || shasum -a 256 "${RULES_DIR%/}/$KEY"; } | cut -d' ' -f1)
+jq --arg key "$KEY" --arg hash "$HASH" '
+  .custom_overrides.rules = ((.custom_overrides.rules // []) + [$key] | unique) |
+  .generated.rules[$key].content_hash = $hash |
+  .generated.rules[$key].status = "modified" |
+  .updated_at = (now | strftime("%Y-%m-%dT%H:%M:%SZ"))
+' docs/blueprint/manifest.json > docs/blueprint/manifest.json.tmp && \
+mv docs/blueprint/manifest.json.tmp docs/blueprint/manifest.json
 ```
 
 ### Step 6: Report
@@ -115,22 +110,17 @@ Example manifest update:
 Rule modifications acknowledged!
 
 testing-strategies.md:
-- Location: .claude/rules/testing-strategies.md
+- Location: $RULES_DIR/testing-strategies.md
 - Status: User-modified (acknowledged)
 
 This rule will now:
-- Not show modification warnings in /blueprint:sync
+- Show as acknowledged in /blueprint:sync until you edit it again
+- Be skipped by /blueprint:generate-rules
 - Still be tracked in manifest
 - Be your responsibility to maintain
-
-To edit: .claude/rules/testing-strategies.md
 ```
-
-**Architecture note (v3.0)**:
-Generated content now goes directly to `.claude/rules/` instead of a separate generated layer.
-The manifest tracks which rules are user-modified vs auto-generated.
 
 **Tips**:
 - Acknowledge rules you want to customize
 - Unacknowledged modified rules will show warnings in /blueprint:sync
-- You can regenerate by removing from custom_overrides and running `/blueprint:generate-rules`
+- To hand a rule back to generation, remove it from `custom_overrides.rules` and run `/blueprint:generate-rules`

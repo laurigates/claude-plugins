@@ -838,6 +838,8 @@ check "case 17: run is clean" "0" "$rc"
 # real test to it to turn the guard green.
 # ---------------------------------------------------------------------------
 UNDISCOVERED_ALLOWLIST=(
+    # sourced by the scripts/harness.py suites
+    scripts/tests/harness-fixture.sh
     # Paid live run: drives an authenticated `claude` CLI against the real API.
     "plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh"
     # Fixture helper: a stub `claude` binary the evaluate-plugin suites put on PATH.

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-17
-modified: 2026-11-14
-reviewed: 2026-02-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: CLAUDE.md and CLAUDE.local.md from blueprint artifacts. Use when editing CLAUDE.md team instructions, converting inline content to @imports, or setting up CLAUDE.local.md.
 allowed-tools: Read, Write, Edit, Bash(jq *), Bash(date *), Bash(mv *), Glob, Grep, AskUserQuestion
 name: blueprint-claude-md
@@ -34,14 +34,16 @@ Claude Code has two complementary systems for project context. CLAUDE.md should 
 
 Auto memory lives at `~/.claude/projects/<project>/memory/` and is managed automatically. Do not duplicate auto memory concerns into CLAUDE.md.
 
-## Memory Hierarchy (precedence low → high)
+## Memory Files
 
-1. **User-level rules**: `~/.claude/rules/` — personal rules across all projects
-2. **CLAUDE.md (project)**: Team-shared project instructions (checked into git)
-3. **CLAUDE.local.md**: Personal project-specific preferences (gitignored)
-4. **.claude/rules/**: Modular, path-specific rules
-5. **Managed policy**: Organization-wide instructions (enterprise, system paths)
-6. **Auto memory**: Claude's own notes (`~/.claude/projects/<project>/memory/`)
+Claude Code concatenates every file it finds; none overrides another, and Claude may follow either side of a conflict. Load order, first to last:
+
+1. **Managed policy**: Organization-wide instructions (enterprise, system paths)
+2. **User-level**: `~/.claude/CLAUDE.md` and `~/.claude/rules/` — personal, across all projects
+3. **Project**: `CLAUDE.md` and `.claude/rules/*.md` without `paths:` — team-shared (checked into git), from the outermost directory down to the working directory
+4. **CLAUDE.local.md**: Personal project-specific preferences, appended after the `CLAUDE.md` in the same directory
+
+On demand: rules with `paths:` frontmatter, and a subdirectory's `CLAUDE.md`, when Claude works with a matching file. **Auto memory** (`~/.claude/projects/<project>/memory/`): Claude's own notes; the first 200 lines or 25KB of `MEMORY.md` load at session start.
 
 ## @import Syntax
 
@@ -56,18 +58,19 @@ CLAUDE.md files support importing other markdown files to stay lean:
 ```
 
 - Paths are relative to the file containing the import
-- Recursive imports supported (max depth 5)
+- Recursive imports supported (max depth four hops)
 - Imports are not evaluated inside code spans or code blocks
 - First-time external imports trigger an approval dialog
+- Imported files load in full with the CLAUDE.md, so an import organizes content but does not save context. For content that matters only to part of the codebase, use a rule with `paths:`
 
 Use `@import` to reference existing documentation rather than duplicating content into CLAUDE.md.
 
 ## CLAUDE.md Best Practices
 
-- Keep it concise (< 500 lines ideally)
+- Keep it under 200 lines; longer files cost context and reduce adherence
 - Focus on team-shared instructions (standards, commands, architecture)
 - Use `@import` to reference existing docs instead of duplicating content
-- Use `CLAUDE.local.md` for personal preferences (auto-gitignored)
+- Use `CLAUDE.local.md` for personal preferences, and add it to `.gitignore`
 - Reference `.claude/rules/` for detailed, path-specific rules
 - Let auto memory handle "Current Focus", "Key Files", debugging tips
 - Update when PRDs change significantly
@@ -86,7 +89,7 @@ Execute this CLAUDE.md workflow:
 
 ### Step 2: Determine action
 
-Use AskUserQuestion:
+AskUserQuestion takes 2-4 options per question, so offer the four that fit the project's state and name the others in the question text; the user can type one under "Other". Skip the question when the request already names the action.
 
 ```
 {If CLAUDE.md exists:}

@@ -1,13 +1,13 @@
 ---
 name: configure-web-session
 description: "SessionStart hook for Claude Code web sessions to install tools (helm, terraform, gitleaks, just). Use when CI tools fail in remote sessions due to missing binaries."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(chmod +x scripts/install_pkgs.sh), Bash(grep *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(chmod +x scripts/install_pkgs.sh scripts/path-bootstrap.sh), Bash(git ls-remote *), Bash(grep *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--tools <list>]"
 argument-hint: "[--check-only] [--fix] [--tools <list>]"
 created: 2026-02-25
-modified: 2026-10-05
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-06-21
+reviewed: 2026-12-23
 ---
 
 # /configure:web-session
@@ -25,6 +25,15 @@ Claude Code runs on the web.
 | Auditing whether `scripts/install_pkgs.sh` is current and idempotent | Debugging a specific hook failure — fix the hook itself first |
 | Re-auditing already-onboarded repos for spec drift after the spec changed | The repo was never onboarded — run the full setup instead |
 | Onboarding a repo to Claude Code on the web for the first time | Project uses only standard language runtimes (python, node, go, rust) |
+
+### When the hook does not run
+
+A cloud session with several repositories, and a project's cloud threads, load no
+hooks from a repository's `.claude/settings.json`. For those, put the same
+install commands in the environment's
+[setup script](https://code.claude.com/docs/en/cloud-environments#setup-scripts),
+which also has the advantage of being cached between sessions. The hook remains
+the option that is versioned with the repo.
 
 ## Context
 
@@ -85,8 +94,8 @@ canonical spec has moved on — the gap is invisible until a manual audit (see
 issue #1670). When the repo is already onboarded, compare the existing files
 against the **current** spec and report each item as PRESENT / DRIFT / ABSENT.
 Treat any DRIFT or ABSENT as a re-apply trigger, not a no-op. Check: Renovate
-pin annotations, pinned versions vs the Step 3 reference, `path-bootstrap.sh`
-wired as the first `SessionStart` hook, allowlist-safe downloads (no
+pin annotations, pinned versions vs their Step 3 source, `path-bootstrap.sh`
+wired as a `SessionStart` hook, allowlist-safe downloads (no
 `api.github.com` `latest` lookups), and the remote + idempotency guards.
 
 The per-item drift signals and the drift report table are in
@@ -95,30 +104,30 @@ repo already has `scripts/install_pkgs.sh`.
 
 If `--check-only` is set, stop here and print the status + drift report. Otherwise,
 re-apply the drifted items in Steps 3-5 (update pins, add Renovate annotations,
-wire `path-bootstrap.sh` first, replace `latest` lookups with pinned URLs) so the
+wire `path-bootstrap.sh`, replace `latest` lookups with pinned URLs) so the
 repo returns to spec.
 
 ### Step 3: Build tool inventory
 
-For each tool that needs to be installed, pin versions to match `.pre-commit-config.yaml` rev values where applicable. For tools not in pre-commit, use latest stable. Use only download sources on the "Limited" network allowlist (github.com, releases.hashicorp.com, raw.githubusercontent.com, pypi.org), and annotate each pin for Renovate.
+For each tool that needs to be installed, pin versions to match `.pre-commit-config.yaml` rev values where applicable. For tools not in pre-commit, use latest stable. Use download sources on the "Limited" network allowlist (github.com, releases.hashicorp.com, pypi.org; helm needs `get.helm.sh` added by the user), and annotate each pin for Renovate.
 
-The per-tool install method / version-source table and the Renovate pin-annotation guidance are in [references/install-script.md](references/install-script.md) — read it before writing or updating any install block.
+The per-tool download URL / version-source table and the Renovate pin-annotation guidance are in [references/install-script.md](references/install-script.md) — read it before writing or updating any install block.
 
-### Step 4: Create or update `scripts/install_pkgs.sh`
+### Step 4: Create or update `scripts/install_pkgs.sh` and `scripts/path-bootstrap.sh`
 
-Create `scripts/install_pkgs.sh` with a `CLAUDE_CODE_REMOTE` remote guard, a `command -v` idempotency guard per tool, installs to `~/.local/bin` (put on the agent-subshell PATH via `path-bootstrap.sh` or `$CLAUDE_ENV_FILE`), a temp dir per download, an `unzip` bootstrap, and one install block per tool in this order: `pre-commit`, `helm`, `terraform`, `tflint`, `actionlint`, `helm-docs`, `gitleaks`, `just`.
+Create `scripts/install_pkgs.sh` with a `CLAUDE_CODE_REMOTE` remote guard, a `command -v` idempotency guard per tool, installs to `~/.local/bin` (put on the agent-subshell PATH by `path-bootstrap.sh`, which writes to `$CLAUDE_ENV_FILE`), a temp dir per download, an `unzip` bootstrap, and one install block per tool in this order: `pre-commit`, `helm`, `terraform`, `tflint`, `actionlint`, `helm-docs`, `gitleaks`, `just`.
 
 The guard snippets and the full rationale for each structural requirement are in [references/install-script.md](references/install-script.md#required-script-structure-step-4).
 
-Make the script executable: `chmod +x scripts/install_pkgs.sh`
+Make both executable: `chmod +x scripts/install_pkgs.sh scripts/path-bootstrap.sh`
 
 ### Step 5: Update `.claude/settings.json`
 
-Read existing `.claude/settings.json` (or start from `{}`), add or merge a `SessionStart` hook running `bash "$CLAUDE_PROJECT_DIR/scripts/install_pkgs.sh"`, and preserve all existing `permissions` and other keys. The exact JSON entry is in [references/settings-hook.md](references/settings-hook.md).
+Read existing `.claude/settings.json` (or start from `{}`), add or merge `SessionStart` hooks running `scripts/path-bootstrap.sh` and `scripts/install_pkgs.sh`, and preserve all existing `permissions` and other keys. The exact JSON entry is in [references/settings-hook.md](references/settings-hook.md).
 
 ### Step 6: Verify and summarise
 
-Print a final summary listing the files CREATED/UPDATED, the tools configured, and next steps (commit both files, smoke-test with `CLAUDE_CODE_REMOTE=true bash scripts/install_pkgs.sh`, re-run for idempotency, confirm in a remote session). The summary template is in [references/settings-hook.md](references/settings-hook.md#final-summary-template-step-6).
+Print a final summary listing the files CREATED/UPDATED, the tools configured, and next steps (commit the files, smoke-test with `CLAUDE_CODE_REMOTE=true bash scripts/install_pkgs.sh`, re-run for idempotency, confirm in a remote session). The summary template is in [references/settings-hook.md](references/settings-hook.md#final-summary-template-step-6).
 
 ### Step 7: Re-audit onboarded repos after a spec change (portfolio sweep)
 

@@ -1,10 +1,10 @@
 ---
 name: blueprint-docs-currency
 description: Enforce same-commit landing of code and docs (APIs, formats, ADRs). Use when committing API/format changes, finding docs a staged change affects, promoting research, or landing an ADR.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/docs-dependency-sweep.sh *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/docs-dependency-sweep.sh *), Bash(find tmp *), Bash(git log *), Read, Grep, Glob, TodoWrite
 created: 2026-04-24
-modified: 2026-12-03
-reviewed: 2026-09-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Blueprint Docs Currency
@@ -57,7 +57,7 @@ feature advances past "in progress" in the blueprint feature tracker:
 3. Update the feature-tracker entry with the `docs/` path in its
    evidence field (`blueprint-plugin:feature-tracking` handles the
    mechanical edit).
-4. Only then flip the tracker status from `in_progress` to `done`.
+4. Only then flip the tracker status from `in_progress` to `complete`.
 
 See `blueprint-plugin:blueprint-curate-docs` for the prose-production
 mechanics; see `blueprint-plugin:blueprint-sync` for the drift detection
@@ -110,7 +110,7 @@ is left to review.
 
 ## Pre-commit checklist
 
-Before `git commit`, ask:
+Before committing, ask:
 
 - [ ] Does this change the public API, file format, error enum, or milestone status?
 - [ ] Same commit touches the corresponding `docs/` file?

@@ -1,10 +1,10 @@
 ---
 name: session-spinup
 description: Read-only session-start briefing of open tasks, git state, journal todos — reports, never edits code. Use when user says spin up, what was I doing, or pick up where I left off.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task _projects), mcp__github__list_issues, mcp__github__list_pull_requests, Read, TodoWrite
 created: 2026-05-13
-modified: 2026-12-03
-reviewed: 2026-06-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # session-spinup

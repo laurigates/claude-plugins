@@ -1,0 +1,1 @@
+| The after-boot row of the off-state drain test held a path instead of an epoch, and the drain calculation crashed on it | systemd expands `%s` in a unit to the user's shell; it has to be written `%%s` | `plugins/linux-plugin/skills/linux-battery-drain/scripts/tests/test-drain-scripts.sh` | PR #TBD |

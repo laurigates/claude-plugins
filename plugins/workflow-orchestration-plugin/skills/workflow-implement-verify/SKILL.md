@@ -2,11 +2,11 @@
 name: workflow-implement-verify
 description: Workflow templates that implement 2–5 units in worktrees with a fresh verifier and one repair round, or close findings on existing branches. Use when fanning out implementers or repairs.
 user-invocable: false
-allowed-tools: Bash(git *), Bash(gh *), Read, TodoWrite
+allowed-tools: Bash(gh issue view *), Bash(gh pr *), Bash(git fetch *), Bash(git diff *), Bash(git merge-base *), Bash(git rev-parse *), Bash(git worktree *), Read, TodoWrite
 model: opus
 created: 2026-10-26
-modified: 2026-12-03
-reviewed: 2026-10-26
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Implement, Verify, Repair
@@ -25,7 +25,7 @@ Both share one Verify/Repair stage, byte-identical between the two files. A
 (`{ id, branch, findings: verdict.new_defects }`), so a second round is a second
 run, not a bigger loop.
 
-They were distilled from 51 ad-hoc implement runs and 12 ad-hoc repair runs; the
+They come from 51 ad-hoc implement runs and 12 repair runs; the
 measurements behind each design choice are in [references/provenance.md](references/provenance.md).
 
 ## When to Use This Skill
@@ -48,7 +48,7 @@ Shared `args` (both templates):
 | `root` | absolute path of the main checkout; agents never edit it | — |
 | `base` | diff and branch base | `origin/main` |
 | `gates` | commands every unit must pass | `[]` |
-| `setup` | worktree bootstrap commands (`bun install --frozen-lockfile`, …) | `[]` |
+| `setup` | worktree bootstrap commands (lockfile install, …) | `[]` |
 | `skills`, `decisions`, `contract` | skills to name, user decisions to relay verbatim, a binding design doc path | — |
 | `trailer` | lines every commit message must end with (session-specific, so the caller supplies it) | none |
 | `issueRead` | how implementers and verifiers read an issue and its comments | `gh issue view <n> --comments` |
@@ -110,8 +110,7 @@ run with it returned about 12.
 Read every verdict's defect list before integrating, including on a `PASS`. A
 verifier can pass the code and still report a defect outside it, such as an open
 PR elsewhere that already carries the same fix. A gate on the status or on a
-defect count misses that. Observed 2026-11-04: a passing verdict named two
-duplicate PRs, and the orchestrator found them only after a CI failure.
+defect count misses that (2026-11-04: two duplicate PRs, named in a passing verdict).
 
 ## Landing the PRs
 

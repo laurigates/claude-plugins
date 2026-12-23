@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1091  # sourced file is resolved at run time
 # Write a session marker and capture a baseline snapshot so this session can
 # later distinguish its own changes from a coworker's.
 #
@@ -6,10 +7,16 @@
 # Baseline:    <git-dir>/.claude-baseline-<pid>.status
 #              <git-dir>/.claude-baseline-<pid>.stash
 #
+# <pid> is the Claude Code process that owns the session (session-pid.sh), so
+# the marker stays live between Bash calls and until the session exits.
+#
 # The caller is responsible for deleting these on exit (or trusting the
 # `kill -0` stale-marker sweep in detect-coworkers.sh).
 
 set -uo pipefail
+
+# shellcheck source=session-pid.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-pid.sh"
 
 project_dir=""
 pid_override=""
@@ -34,7 +41,7 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
 fi
 
 git_dir="$(git rev-parse --git-dir)"
-pid="${pid_override:-$$}"
+pid="${pid_override:-$(session_owner_pid "$$")}"
 
 marker="$git_dir/.claude-session-$pid"
 baseline_status="$git_dir/.claude-baseline-$pid.status"

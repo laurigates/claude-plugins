@@ -9,7 +9,7 @@ A tool that takes more than a few seconds — a model call, a subprocess, a craw
 is a black box to the client. Take a `Context` and report:
 
 ```python
-from mcp.server.fastmcp import Context
+from mcp.server.mcpserver import Context   # SDK 1.x: mcp.server.fastmcp
 
 @mcp.tool()
 async def analyze(path: str, ctx: Context) -> str:
@@ -45,7 +45,7 @@ result (or its `_meta`), or the agent stays blind to what its own delegation cos
 
 **Don't reach for the other channels**: `notifications/message` (the `logging`
 capability) is *silently dropped* by Claude Code — no handler is registered. For
-stdio servers, plain **stderr** is the debug path (`claude --debug mcp`).
+stdio servers, plain **stderr** is the debug path (`claude --debug='mcp'`).
 
 `ctx.report_progress` no-ops when the client sends no `progressToken`, so it is
 always safe to call. Keep it best-effort: a failed notification must never fail the

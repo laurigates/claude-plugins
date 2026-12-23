@@ -329,7 +329,10 @@ def copy_scripts(repo_root, scripts, ext_dir):
     for plugin in sorted(libs):
         dst = ext_dir / "hook-scripts" / plugin / "hooks" / "lib"
         shutil.copytree(
-            repo_root / "plugins" / plugin / "hooks" / "lib", dst, dirs_exist_ok=True
+            repo_root / "plugins" / plugin / "hooks" / "lib",
+            dst,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
     return copied, sorted(libs)
 

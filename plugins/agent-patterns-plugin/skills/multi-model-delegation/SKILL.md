@@ -2,11 +2,11 @@
 name: multi-model-delegation
 description: Multi-model design consults via PAL (kimi, glm, gemini, gpt). Use when asking other models to brainstorm a design or reconciling their split answers.
 user-invocable: false
-allowed-tools: Read, Glob, Grep, TodoWrite, mcp__pal__listmodels, mcp__pal__chat, mcp__pal__consensus, mcp__pal__thinkdeep
+allowed-tools: Read, Glob, Grep, TodoWrite, mcp__pal__listmodels, mcp__pal__version, mcp__pal__chat, mcp__pal__consensus, mcp__pal__thinkdeep
 model: opus
 created: 2026-07-17
-modified: 2026-11-25
-reviewed: 2026-08-21
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (multi-model-delegation block) -->
@@ -73,9 +73,10 @@ Execute a multi-model consult in these steps:
 ### Step 1: Resolve model IDs, then probe each provider
 
 Run `mcp__pal__listmodels` once at the start of the consult
-whenever a model is named loosely ("kimi2.7", "glm5.2") — registry IDs (`kimi-k2.7-code`,
-`glm-5.2`) and their aliases (`kimi`, `glm`) rarely match what anyone types
-from memory.
+whenever a model is named loosely ("kimi3", "glm5") — registry IDs (`kimi-k3`,
+`glm-5.3`) and their aliases (`kimi`, `glm`) rarely match what anyone types
+from memory. The model ids elsewhere in this skill are dated observations;
+several (`glm-5.2`, `kimi-k2.7-code`) are no longer served.
 
 Then send a one-line `mcp__pal__chat` (`Reply with OK`) to every model you
 plan to brief, before the fan-out.
@@ -154,11 +155,11 @@ When Step 5 refutes a claim, ask why the test suite could not answer it, then ad
 
 | Mechanic | Symptom | Fix |
 |---|---|---|
-| `kimi-k2.7-code` 400s whenever `temperature` is sent (OpenCode Go) | Opaque `Error from provider (Console Go): Upstream request failed` — names neither parameter nor constraint, so it reads as flakiness or "prompt too long" | Omit `temperature` for kimi; `glm-5.2` accepts it fine. Prompt length, attachments, `thinking_mode` are all innocent. [pal#67](https://github.com/laurigates/palaver-mcp-server/issues/67) |
-| `absolute_file_paths` is capped at ~60% of context headroom, and the cap varies **wildly** by model | The attachment set is rejected for exceeding the budget. Observed on a 262K context: `gpt-5.3-codex` ≈ 76,800 tokens but `kimi-k2.7-code` only ≈ 28,311 — one ~84K, 7-file set bounced on **both** | Size attachments to the **smallest** target model's budget. Because the identical-briefs invariant is load-bearing, one model's ceiling trims the set for *all* of them — build a curated excerpt bundle instead |
+| Kimi models fix the temperature and 400 when one is sent (OpenCode Go) | Opaque `Error from provider (Console Go): Upstream request failed` — names neither parameter nor constraint, so it reads as flakiness or "prompt too long" | PAL 10.4.1+ drops the parameter for models its registry marks as fixed. On an older PAL, or calling the gateway directly, omit `temperature` for kimi; prompt length, attachments and `thinking_mode` are innocent. [pal#67](https://github.com/laurigates/palaver-mcp-server/issues/67) |
+| `absolute_file_paths` has a per-model token budget: 18% of the context window below 300K, 32% from 300K up (30% and 40% of the content share) | The attachment set is rejected for exceeding the budget: a 262K-context model takes about 47K tokens, a 1M one about 320K. PAL before 10.4.2 refused earlier (28K on the same 262K model) | Size attachments to the **smallest** target model's budget. Because the identical-briefs invariant is load-bearing, one model's ceiling trims the set for *all* of them — build a curated excerpt bundle instead |
 | `working_directory_absolute_path` must live inside `PAL_WORKSPACE_ROOT` | A scratchpad path outside the repo is rejected: `must reside within the PAL workspace root` | Work in `<repo>/tmp/<consult>/`, never a system temp dir. Diffs and files from another repository (PRs under review elsewhere) are exported there first, e.g. `gh pr diff <n> -R <owner>/<repo> > <repo>/tmp/<consult>/pr-<n>.diff` |
 | External models are third-party services | Sending a **private** repo's diff or files is denied by auto mode as data exfiltration; a public repo's content goes through | Consult external models only on content that is already public; review private code with a Claude agent instead |
-| `model_used` is **untrustworthy under concurrency** | Three *concurrent* `chat` calls returned `model_used` values rotated across each other while `provider_used` stayed request-consistent | Verify independence via `provider_used`, and pick models on **different providers** — a silently same-model pair breaks the disagreement-is-the-payload logic. [pal#68](https://github.com/laurigates/palaver-mcp-server/issues/68) |
+| `model_used` is **untrustworthy under concurrency** before PAL 10.4.4 | Three *concurrent* `chat` calls returned `model_used` values rotated across each other while `provider_used` stayed request-consistent | Check `mcp__pal__version`; on an older server verify independence via `provider_used`. On any version pick models on **different providers** — a silently same-model pair breaks the disagreement-is-the-payload logic. [pal#68](https://github.com/laurigates/palaver-mcp-server/issues/68) |
 | Registry models get retired upstream mid-consult | A `listmodels`-listed id 404s ("no longer available") | Pick a same-provider fallback *before* dispatching, and re-send the **identical** brief — a reworded one breaks the invariant |
 | `glm-5.3` at `thinking_mode: high` times out on large attachments (OpenCode Go) | `Request timed out` after one attempt, many minutes in; observed on PR diffs of ~1,200 and ~3,500 lines, while a 585-line diff finished | Use `thinking_mode: medium` for attachments over ~30K tokens; the same 3,500-line diff then completed |
 | OpenCode Go enforces a **5-hour usage window** and a **monthly** one | `429 GoUsageLimitError: Go usage limit exceeded`, with `limitName: '5 hour'` (retried 4× then failed; hit after ~10 high-thinking review calls, one alone used ~123K tokens) or `limitName: 'monthly'` (every model, every call, until the monthly reset) | Budget the fan-out before dispatching. Either limit applies to the whole workspace, so every OpenCode Go model and every session sharing the key is out until it resets: finish the round on another provider or stop |

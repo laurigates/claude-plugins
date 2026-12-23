@@ -117,7 +117,7 @@ downloaded and before `brew style`, and fail when the anchor line is gone:
 ```bash
 # dist's formula installs only the binary; have Homebrew install the
 # completions from it. Fail if dist's template no longer matches.
-sed -i 's|^    install_binary_aliases!$|&\n\n    generate_completions_from_executable(bin/"tool", "completions")|' "Formula/${filename}"
+sed -i 's|^    # Homebrew will automatically install these.*|    generate_completions_from_executable(bin/"tool", "completions")\n\n&|' "Formula/${filename}"
 grep -q generate_completions_from_executable "Formula/${filename}"
 ```
 
@@ -159,6 +159,10 @@ archives:
   - files:
       - completions/*
 ```
+
+Add `completions/` to `.gitignore`: GoReleaser refuses to release from a dirty
+tree, and the generated directory otherwise shows up as untracked after a local
+run.
 
 The cask can instead install those files with its `completions:` map
 (`bash: completions/tool.bash`, …).

@@ -23,13 +23,15 @@ including build-critical files. Blueprint only needs the **empty**
 safe default when migration is expensive.
 
 ```bash
-# Count references to each candidate doc path (skip the doc itself)
-for doc in $candidate_docs; do
-  base=$(basename "$doc")
-  refs=$(grep -rIl --exclude-dir=.git --exclude-dir=node_modules "$base" . | grep -v "^./$doc$" | wc -l | tr -d ' ')
-  ext=$(grep -rIl --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=docs "$base" . | wc -l | tr -d ' ')
-  echo "$doc total=$refs outside_docs=$ext"
-done
+# Count the files that name each candidate doc (skip the doc itself)
+find . -name '*.md' -not -path '*/node_modules/*' -not -path '*/.git/*' |
+  grep -viE '(README|CHANGELOG|CONTRIBUTING|LICENSE|CODE_OF_CONDUCT|SECURITY)\.md$' |
+  while IFS= read -r doc; do
+    base=$(basename "$doc")
+    refs=$(grep -rIlF --exclude-dir=.git --exclude-dir=node_modules -- "$base" . | grep -vxF -- "$doc" | wc -l | tr -d ' ')
+    ext=$(grep -rIlF --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=docs -- "$base" . | grep -vxF -- "$doc" | wc -l | tr -d ' ')
+    echo "$doc total=$refs outside_docs=$ext"
+  done
 ```
 
 ## Migration prompt
@@ -54,9 +56,11 @@ a. Analyze each file to determine type:
    - Contains architecture decisions, trade-offs → `docs/adrs/`
    - Contains implementation plans → `docs/prps/`
    - General documentation → `docs/`
-b. Move files to appropriate `docs/` subdirectory
+b. Move files to the appropriate `docs/` subdirectory (`git mv` for tracked files)
 c. Rename to kebab-case if needed (REQUIREMENTS.md → requirements.md)
-d. Report migration results:
+d. Add the YAML frontmatter that `schemas/{prd,adr,prp}.schema.json` requires; `/blueprint:sync-ids` assigns a missing `id`
+e. Rewrite the references counted in the density check
+f. Report migration results:
    ```
    Migrated documentation:
    - REQUIREMENTS.md → docs/prds/requirements.md

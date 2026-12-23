@@ -1,0 +1,1 @@
+| `keystore.sh generate` replaced the stored password of an existing upload key, and `play-doctor.sh` reported every secret missing without a gh login | Only the keystore file was checked, not the password store; a failed `gh` call was read as an empty list | `plugins/android-play-plugin/scripts/tests/test-play-shell.sh` | PR #TBD |

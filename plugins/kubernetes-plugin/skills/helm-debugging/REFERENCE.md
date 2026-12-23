@@ -63,7 +63,9 @@ labels:
 
 **Symptom:**
 ```
-Error: template: mychart/templates/deployment.yaml:15:8: executing "mychart/templates/deployment.yaml" at <.Values.foo>: nil pointer evaluating interface {}.foo
+Error: mychart/templates/deployment.yaml:15:8
+  executing "mychart/templates/deployment.yaml" at <.Values.image.tag>:
+    nil pointer evaluating interface {}.tag
 ```
 
 **Debugging Steps:**
@@ -72,11 +74,11 @@ Error: template: mychart/templates/deployment.yaml:15:8: executing "mychart/temp
 # 1. Check what values are available
 helm show values ./mychart
 
-# 2. Verify values being passed
-helm template myapp ./mychart \
+# 2. Verify values being passed (helm template --debug does not print them)
+helm install myapp ./mychart \
   --debug \
   --values values.yaml \
-  2>&1 | grep "COMPUTED VALUES"
+  --dry-run=client | grep -A 50 "COMPUTED VALUES"
 
 # 3. Test with minimal values
 helm template myapp ./mychart \
@@ -90,8 +92,11 @@ helm template myapp ./mychart \
 # WRONG: No default or check
 image: {{ .Values.image.tag }}  # Fails if .Values.image is nil
 
-# CORRECT: Use default
+# STILL WRONG when image is missing: .tag fails before default runs
 image: {{ .Values.image.tag | default "latest" }}
+
+# CORRECT: Parentheses make a missing parent evaluate to nil
+image: {{ (.Values.image).tag | default "latest" }}
 
 # CORRECT: Check before accessing
 {{- if .Values.image }}
@@ -106,8 +111,13 @@ image: {{ required "image.repository is required" .Values.image.repository }}
 
 **Symptom:**
 ```
-Error: json: cannot unmarshal string into Go value of type int
+# server-side apply (Helm 4 default)
+Error: INSTALLATION FAILED: server-side apply failed for object prod/myapp apps/v1, Kind=Deployment: ... .spec.replicas: expected numeric (int or float), got string
+# client-side apply (Helm 3)
+Error: ... json: cannot unmarshal string into Go struct field ... of type int32
 ```
+
+A dry run does not catch this one; only the real apply does. A `values.schema.json` in the chart catches it at render time.
 
 **Debugging Steps:**
 
@@ -141,7 +151,7 @@ enabled: {{ .Values.feature.enabled | ternary "true" "false" }}
 
 **Symptom:**
 ```
-Error: rendered manifests contain a resource that already exists
+Error: INSTALLATION FAILED: unable to continue with install: ServiceAccount "myapp" in namespace "prod" exists and cannot be imported into the current release: invalid ownership metadata; ...
 ```
 
 **Debugging Steps:**
@@ -151,10 +161,10 @@ Error: rendered manifests contain a resource that already exists
 kubectl get <resource-type> <name> -n <namespace>
 
 # 2. Check resource ownership
-kubectl get <resource-type> <name> -n <namespace> -o yaml | grep -A 5 "labels:"
+kubectl get <resource-type> <name> -n <namespace> -o yaml | grep "meta.helm.sh/"
 
-# 3. Check which Helm release owns it
-helm list --all-namespaces | grep <resource-name>
+# 3. No output means no release owns it; otherwise look at that release
+helm status <release> --namespace <release-namespace>
 
 # 4. Check for stuck releases
 helm list --all-namespaces --failed
@@ -170,7 +180,10 @@ helm uninstall <release> --namespace <namespace>
 # Option 2: Delete specific resource manually
 kubectl delete <resource-type> <name> -n <namespace>
 
-# Option 3: Adopt existing resources (advanced)
+# Option 3: Adopt the existing resources (Helm 3.17 and later)
+helm install myapp ./mychart --namespace <namespace> --take-ownership
+
+# Before 3.17: set the ownership metadata by hand, then install
 kubectl annotate <resource-type> <name> \
   meta.helm.sh/release-name=<release> \
   meta.helm.sh/release-namespace=<namespace> \
@@ -201,7 +214,7 @@ kubectl get secrets -n <namespace>
 kubectl get sa default -n <namespace> -o yaml | grep imagePullSecrets
 
 # 4. Test image pull manually
-docker pull <image:tag>
+docker pull <image>:<tag>
 ```
 
 **Solutions:**
@@ -225,17 +238,18 @@ kubectl create secret docker-registry regcred \
 
 **Symptom:**
 ```
-Error: unable to recognize "": no matches for kind "MyCustomResource" in version "mygroup/v1"
+Error: ... resource mapping not found for name: "x" namespace: "" from "": no matches for kind "MyCustomResource" in version "mygroup/v1"
+ensure CRDs are installed first
 ```
 
 **Debugging Steps:**
 
 ```bash
 # 1. Check if CRD exists
-kubectl get crds | grep myresource
+kubectl get crds | grep mygroup
 
 # 2. Check CRD version
-kubectl get crd myresource.mygroup.io -o yaml | grep "version:"
+kubectl get crd mycustomresources.mygroup -o jsonpath='{.spec.versions[*].name}'
 
 # 3. Check API versions supported
 kubectl api-resources | grep mygroup
@@ -251,18 +265,20 @@ helm template myapp ./chart | grep "apiVersion:"
 helm install myapp-crds ./crds --namespace prod
 helm install myapp ./chart --namespace prod
 
-# Option 2: Use --skip-crds if reinstalling
-helm upgrade myapp ./chart --namespace prod --skip-crds
-
-# Option 3: Manually install CRDs
-kubectl apply -f crds/
+# Option 2: Apply them by hand. Also the way to UPDATE CRDs: Helm installs
+# a chart's crds/ on first install only and never upgrades or deletes them
+kubectl apply --server-side -f crds/
 ```
 
 ### Timeout Errors
 
 **Symptom:**
 ```
-Error: timed out waiting for the condition
+# Helm 4
+Error: UPGRADE FAILED: resource Deployment/prod/myapp not ready. status: InProgress, message: Available: 0/1
+context deadline exceeded
+# Helm 3
+Error: UPGRADE FAILED: timed out waiting for the condition
 ```
 
 **Debugging Steps:**
@@ -304,21 +320,24 @@ resources:
 
 **Symptom:**
 ```
-Error: pre-upgrade hooks failed: job failed
+# Helm 4
+Error: UPGRADE FAILED: ... failed pre-upgrade: resource Job/prod/myapp-migrate not ready ...
+# Helm 3
+Error: UPGRADE FAILED: pre-upgrade hooks failed: job failed: BackoffLimitExceeded
 ```
 
 **Debugging Steps:**
 
 ```bash
-# 1. Check hook jobs/pods
-kubectl get jobs -n <namespace>
-kubectl get pods -n <namespace> -l helm.sh/hook
-
-# 2. Check hook logs
-kubectl logs job/<hook-job-name> -n <namespace>
-
-# 3. Get hook definitions
+# 1. Get hook definitions, with the names of the hook resources
 helm get hooks myapp -n <namespace>
+
+# 2. Check them by name (helm.sh/hook is an annotation, so a
+#    `-l helm.sh/hook` selector never matches)
+kubectl get jobs,pods -n <namespace>
+
+# 3. Check hook logs
+kubectl logs job/<hook-job-name> -n <namespace>
 ```
 
 **Solutions:**
@@ -335,7 +354,7 @@ helm upgrade myapp ./chart --namespace prod --no-hooks
 annotations:
   "helm.sh/hook": pre-upgrade
   "helm.sh/hook-weight": "0"
-  "helm.sh/hook-delete-policy": hook-succeeded,hook-failed
+  "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded  # keeps a failed Job for its logs
 ```
 
 ## Debugging Workflow
@@ -345,14 +364,14 @@ annotations:
 ```bash
 # 1. IDENTIFY THE PROBLEM
 # Check release status
-helm status myapp --namespace prod --show-resources
+helm status myapp --namespace prod
 
 # Check release history
 helm history myapp --namespace prod
 
 # 2. INSPECT CONFIGURATION
 # What values were used?
-helm get values myapp --namespace prod --all > actual-values.yaml
+helm get values myapp --namespace prod --all -o yaml > actual-values.yaml
 
 # What manifests were deployed?
 helm get manifest myapp --namespace prod > actual-manifests.yaml
@@ -370,7 +389,7 @@ kubectl logs <pod-name> -n prod
 
 # 4. VALIDATE LOCALLY
 # Re-render templates with same values
-helm template myapp ./chart -f actual-values.yaml > local-manifests.yaml
+helm template myapp ./chart --namespace prod --no-hooks -f actual-values.yaml > local-manifests.yaml
 
 # Compare deployed vs local
 diff actual-manifests.yaml local-manifests.yaml
@@ -380,13 +399,13 @@ diff actual-manifests.yaml local-manifests.yaml
 helm upgrade myapp ./chart \
   --namespace prod \
   --set fix.value=true \
-  --dry-run --debug
+  --dry-run=server --debug
 
 # Apply fix
 helm upgrade myapp ./chart \
   --namespace prod \
   --set fix.value=true \
-  --atomic --wait
+  --rollback-on-failure --wait
 ```
 
 ## Best Practices for Debugging
@@ -400,7 +419,7 @@ helm install myapp ./chart --namespace prod --debug
 ### Dry-Run Everything
 Always dry-run before applying changes:
 ```bash
-helm upgrade myapp ./chart -n prod --dry-run --debug
+helm upgrade myapp ./chart -n prod --dry-run=server --debug
 ```
 
 ### Layer Your Validation
@@ -408,22 +427,22 @@ Progress through validation layers:
 ```bash
 helm lint ./chart --strict
 helm template myapp ./chart -f values.yaml
-helm install myapp ./chart -n prod --dry-run --debug
-helm install myapp ./chart -n prod --atomic --wait
+helm install myapp ./chart -n prod --dry-run=server --debug
+helm install myapp ./chart -n prod --rollback-on-failure --wait
 ```
 
 ### Capture State
 Save release state before changes:
 ```bash
-helm get values myapp -n prod --all > values-before.yaml
+helm get values myapp -n prod --all -o yaml > values-before.yaml
 helm get manifest myapp -n prod > manifest-before.yaml
 kubectl get pods -n prod -o yaml > pods-before.yaml
 ```
 
-### Use Atomic Deployments
-Enable automatic rollback:
+### Roll Back on Failure
+Enable automatic rollback once the cause is fixed (it removes the evidence while you are still debugging):
 ```bash
-helm upgrade myapp ./chart -n prod --atomic --wait
+helm upgrade myapp ./chart -n prod --rollback-on-failure --wait
 ```
 
 ### Check Kubernetes Resources
@@ -437,12 +456,13 @@ kubectl logs <pod> -n prod
 ## Debugging Tools & Utilities
 
 ### yq - YAML Processor
+These use the Go `yq` (mikefarah). The Python `yq` has no `eval` subcommand.
 ```bash
 # Validate YAML syntax
 helm template myapp ./chart | yq eval '.' -
 
 # Extract specific values
-helm get values myapp -n prod -o yaml | yq eval '.image.tag' -
+helm get values myapp -n prod --all -o yaml | yq eval '.image.tag' -
 
 # Pretty print
 helm get manifest myapp -n prod | yq eval '.' -
@@ -453,7 +473,7 @@ helm get manifest myapp -n prod | yq eval '.' -
 # Tail logs from multiple pods
 stern -n prod myapp
 
-# Follow logs with timestamps
+# With timestamps
 stern -n prod myapp --timestamps
 ```
 
@@ -488,9 +508,9 @@ argocd app get <app-name>
 helm get values <release> -n <namespace> --all
 helm get manifest <release> -n <namespace>
 
-# 3. Sync with debugging
+# 3. What would a sync change? (diff exits 1 when there are differences)
+argocd app diff <app-name>
 argocd app sync <app-name> --dry-run
-argocd app sync <app-name> --prune --force
 ```
 
 ### CI/CD Debugging
@@ -504,7 +524,7 @@ argocd app sync <app-name> --prune --force
       --debug
     helm install myapp ./chart \
       --namespace prod \
-      --dry-run \
+      --dry-run=server \
       --debug
   continue-on-error: true  # Don't fail pipeline
 
@@ -514,5 +534,5 @@ argocd app sync <app-name> --prune --force
     helm list --all-namespaces
     kubectl get all -n prod
     kubectl describe pods -n prod
-    kubectl logs -n prod --all-containers --tail=100
+    kubectl logs -n prod -l app.kubernetes.io/instance=myapp --all-containers --tail=100
 ```

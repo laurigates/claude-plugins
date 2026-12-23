@@ -1,82 +1,73 @@
 # ComfyUI image utilities — Image → Prompt (Captioners)
 
-Image-to-text inference: choosing between Florence-2, WD14, BLIP and DeepDanbooru, their node setup and first-run downloads, and chaining a caption into an LLM. Entry point: [`../SKILL.md`](../SKILL.md).
+Choosing between Florence-2, WD14, BLIP and DeepDanbooru, their nodes, and where each one stores its model. Entry point: [`../SKILL.md`](../SKILL.md).
 
-## Image → prompt (image-to-text inference)
+## Which captioner?
 
-These nodes are **inference nodes** in the sense that they run a
-neural network, but they're not diffusion — they produce text from
-an image. They live in this skill because the input is an image and
-because users coming from `comfy-prompting` need the node-level
-setup details.
+| Captioner | Output | Best for |
+|---|---|---|
+| Florence-2 (comfyui-florence2) | Sentences; also tags, OCR, regions | General images. PromptGen variants write prompts |
+| `WD14Tagger\|pysssss` (comfyui-wd14-tagger) | Booru tags (`1girl, solo, sitting`) | Anime and illustration models |
+| `BLIPCaption` (comfyui-art-venture) | One short sentence | A quick description |
+| `DeepDanbooruCaption` (comfyui-art-venture) | Booru tags | Older alternative to WD14 |
 
-### Decision: which captioner?
+Core `TextGenerateV2` also describes an image when its `clip` input is a text
+encoder with vision support.
 
-| Source | Output style | Best for | Setup |
-|---|---|---|---|
-| **Florence-2 PromptGen** | SD/Flux-friendly natural-language ("portrait of a woman in red, sitting, soft light") | Photoreal / general-purpose | Auto-downloads ~1.5 GB on first run; PEFT LoRA adapters for prompt style |
-| **WD14Tagger** | Booru-style comma-separated tags ("1girl, solo, red_dress, sitting") | Anime / illustration prompts | ONNX model auto-downloads; needs `onnxruntime` |
-| **BLIP** (art-venture) | Short generic caption ("a woman in a red dress") | Quick descriptions; older / smaller model | Auto-downloads from HF |
-| **DeepDanbooru** (art-venture) | Anime tag classifier | Specific to anime / booru tags | Auto-downloads model |
+All of them download weights on first use, into the ComfyUI models directory or
+their own pack, **not** into the Hugging Face cache. `HF_HOME` therefore does
+not move them; put the models directory on the large disk. For downloading
+weights by hand, see `tools-plugin:hf-downloads`.
 
-### Florence-2 setup
+## Florence-2
 
-Nodes:
-- `DownloadAndLoadFlorence2Model` — auto-fetch from HF on first run
-- `Florence2ModelLoader` — load from a local path (after the first run, point at the cached path)
-- `DownloadAndLoadFlorence2Lora` — apply a PEFT LoRA adapter (PromptGen variants are LoRAs on top of base Florence-2)
+```
+DownloadAndLoadFlorence2Model ─► Florence2Run (task, image) ─► caption (STRING)
+```
 
-The first run downloads to the HF cache. On a small-root-disk install,
-set `HF_HOME` to a larger data disk to keep models off the small root — see `~/.claude/rules/huggingface-downloads.md`. Florence-2
-weights for the base model are ~1.5 GB; PromptGen LoRA adapters are
-~50 MB.
+- `DownloadAndLoadFlorence2Model` downloads into `models/LLM/<name>` and reuses
+  that folder afterwards. `Florence2ModelLoader` lists what is already there.
+- `Florence2Run.task` picks the output: `caption`, `detailed_caption`,
+  `more_detailed_caption`, `ocr`, `docvqa`, `prompt_gen_*` and others. The
+  `prompt_gen_*` tasks need a PromptGen model.
+- Outputs: `image`, `mask`, `caption`, `data`.
 
-Florence-2 variants and their use:
-
-| Variant | Use |
+| Model in the dropdown | Use |
 |---|---|
-| `microsoft/Florence-2-base` | Base — generic captioning |
-| `microsoft/Florence-2-large` | Larger, better quality |
-| `MiaoshouAI/Florence-2-large-PromptGen-v2.0` | Optimized for SD/Flux prompts |
-| `gokaygokay/Florence-2-Flux-Captioner` | Flux-prompt-style captions |
-| `microsoft/Florence-2-large-ft` | Fine-tuned on DocVQA / OCR — useful for screenshots |
+| `microsoft/Florence-2-base`, `microsoft/Florence-2-large` | Pretrained base models |
+| `microsoft/Florence-2-base-ft`, `microsoft/Florence-2-large-ft` | Fine-tuned on several downstream tasks |
+| `HuggingFaceM4/Florence-2-DocVQA` | Questions about documents |
+| `MiaoshouAI/Florence-2-large-PromptGen-v2.0` (and `base`, `v1.5`) | Prompt-style captions and tags |
+| `gokaygokay/Florence-2-Flux-Large`, `gokaygokay/Florence-2-SD3-Captioner` | Captions in the style of Flux and SD3 prompts |
 
-### WD14 setup
+PromptGen variants are complete models, not LoRAs.
+`DownloadAndLoadFlorence2Lora` is a separate adapter loader for the `lora` input.
 
-Single node: `WD14Tagger`. ONNX-based, requires `onnxruntime` (CPU)
-or `onnxruntime-gpu` for CUDA acceleration. The ONNX model
-auto-downloads to the WD14 pack's model directory on first run.
+## WD14
 
-Configurables:
-- `model`: WD14 model variant (Convnext, ViT, SwinV2, MoAT) — newer variants are slightly more accurate
-- `threshold` (general tags): 0.35 default; raise to filter weak tags
-- `threshold_character`: tags for specific known characters
-- `exclude_tags`: comma-separated tags to skip ("1girl, solo")
-- `replace_underscore`: convert booru underscores to spaces
-- `trailing_comma`: append `,` after the output
+One node, `WD14Tagger|pysssss`. It needs `onnxruntime`, or `onnxruntime-gpu` for
+CUDA, in the Python environment that runs ComfyUI.
 
-### BLIP and DeepDanbooru (art-venture)
+| Input | Default | Effect |
+|---|---|---|
+| `model` | `wd-v1-4-moat-tagger-v2` | The `*-v3` taggers are the newer generation |
+| `threshold` | 0.35 | Minimum score for general tags |
+| `character_threshold` | 0.85 | Minimum score for character names |
+| `exclude_tags` | empty | Comma-separated tags to drop |
+| `replace_underscore` | off | `red_dress` becomes `red dress` |
+| `trailing_comma` | off | Ends the output with a comma |
 
-`BlipLoader` (or `DownloadAndLoadBlip` for one-step) + `BlipCaption`.
-First-run download ~500 MB. Output is a short caption.
+Set the `HF_ENDPOINT` environment variable to download from a mirror.
 
-`DeepDanbooruCaption` for anime — single node, auto-downloads model
-weights.
+## BLIP and DeepDanbooru
 
-### Caption chaining
+- `DownloadAndLoadBlip` (or `BLIPLoader` for a file that is already in
+  `models/blip`) → `BLIPCaption`. Length is set by `min_length` (24) and
+  `max_length` (48), counted in tokens.
+- `DeepDanbooruCaption` needs no loader. Its `threshold` defaults to 0.5.
 
-For best-quality prompts, chain:
+## Caption into a prompt
 
-```
-LoadImage ──► Florence-2 PromptGen ──► STRING (caption)
-                                          │
-                                          ▼ (optional)
-                                  Searge_LLM_Node
-                                  (add cinematic detail, camera direction)
-                                          │
-                                          ▼
-                                  CLIPTextEncode (or model-specific encoder)
-```
-
-The Florence-2 → LLM chain produces more nuanced prompts than either
-alone. See `comfy-prompting` for the LLM-side details.
+Wire the caption STRING into the `text` input of the encoder. To have a language
+model expand it first, put `TextGenerateV2` between them, or any LLM node that
+the instance has.

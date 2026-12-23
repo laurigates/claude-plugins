@@ -2,10 +2,10 @@
 name: adr-relationships
 description: Domain analysis, conflict detection, and relationship validation for Architecture Decision Records. Use when creating or validating ADRs to ensure consistency.
 user-invocable: false
-allowed-tools: Bash(grep *), Bash(head *), Bash(sort *), Bash(uniq *), Bash(cut *), Bash(ls *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(grep *), Bash(head *), Bash(sort *), Bash(uniq *), Bash(echo *), Bash(read *), Read, Grep, Glob, TodoWrite
 created: 2026-01-15
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # ADR Relationship Management
@@ -47,17 +47,21 @@ Provides logic for domain analysis, conflict detection, and relationship trackin
 
 ```yaml
 ---
-date: 2026-01-15
-status: Accepted | Superseded | Deprecated | Proposed
+id: ADR-0009
+status: Accepted           # Draft | Proposed | Accepted | Rejected | Withdrawn | Superseded | Deprecated
+created: 2026-01-15
+modified: 2026-01-15
 domain: state-management
 supersedes: ADR-0003
-superseded-by: ADR-0012    # Set when superseded
+superseded-by: ADR-0012    # Set together with status: Superseded
 extends: ADR-0005
-related:
+relates-to:
   - ADR-0002
   - ADR-0007
 ---
 ```
+
+`supersedes`, `superseded-by` and `extends` each hold one ADR id; `relates-to` is a list. `schemas/adr.schema.json` defines the fields.
 
 ## Conflict Detection Logic
 
@@ -88,7 +92,7 @@ When creating a new ADR with a domain:
 |--------------|-------------|---------|
 | `supersedes` | New decision replaces old | "Use Zustand" supersedes "Use Redux" |
 | `extends` | New decision builds on old | "Add persistence" extends "Use Zustand" |
-| `related` | Decisions are connected | "Use TypeScript" related to "Use Vite" |
+| `relates-to` | Decisions are connected | "Use TypeScript" related to "Use Vite" |
 
 ## Domain Inference
 
@@ -117,7 +121,7 @@ Map discussion topics to domains:
 | `supersedes` target status | Must be "Superseded" with `superseded-by` set |
 | `extends` target exists | ADR file must exist |
 | `extends` target not superseded | Warning if extending outdated decision |
-| `related` targets exist | All referenced ADRs must exist |
+| `relates-to` targets exist | All referenced ADRs must exist |
 | No self-reference | ADR cannot reference itself |
 | No circular supersedes | A->B->A is invalid |
 
@@ -140,15 +144,17 @@ grep -l "^domain: state-management" docs/adrs/*.md
 ```bash
 for f in docs/adrs/*.md; do
   echo "=== $f ==="
-  head -20 "$f" | grep -E "^(date|status|domain|supersedes|extends|related):"
+  head -20 "$f" | grep -E "^(id|created|status|domain|supersedes|superseded-by|extends|relates-to):"
 done
 ```
 
 ### Find potential conflicts
 
 ```bash
-# Count Accepted ADRs per domain
-grep -h "^domain:" docs/adrs/*.md | sort | uniq -c | while read count domain; do
+# Domains with more than one Accepted ADR
+grep -l "^status: Accepted" docs/adrs/*.md | while IFS= read -r f; do
+  grep -m1 "^domain:" "$f"
+done | sort | uniq -c | while read -r count _ domain; do
   if [ "$count" -gt 1 ]; then
     echo "Potential conflict in $domain: $count Accepted ADRs"
   fi
@@ -158,11 +164,11 @@ done
 ### Validate references
 
 ```bash
-# Check all supersedes references
-grep -h "^supersedes: ADR-" docs/adrs/*.md | cut -d' ' -f2 | while read ref; do
-  num="${ref#ADR-}"
-  ls docs/adrs/*-"$num"-*.md 2>/dev/null || echo "Missing: $ref"
-done
+# Every ADR id a relationship field names must be some ADR's own id
+grep -hE "^(supersedes|superseded-by|extends|relates-to):.*ADR-|^ *- ADR-[0-9]+$" docs/adrs/*.md |
+  grep -oE "ADR-[0-9]+" | sort -u | while read -r ref; do
+    grep -qx "id: $ref" docs/adrs/*.md || echo "Missing: $ref"
+  done
 ```
 
 ## Quick Reference

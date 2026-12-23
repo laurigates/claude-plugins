@@ -3,8 +3,8 @@ name: video-timeline-bar
 description: Chapter timeline bar under every frame and a title card crossfaded onto a video. Use when making a chaptered demo video seekable at a glance, or adding a title card.
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/title-card.sh *), Bash(uv run -q --no-project --with pillow==13.0.0 --with numpy==2.5.4 python -I ${CLAUDE_SKILL_DIR}/scripts/timeline_bar.py *), Bash(ffprobe *), Bash(wc *), Read
 created: 2026-10-29
-modified: 2026-11-14
-reviewed: 2026-10-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Timeline Bar and Title Card
@@ -71,7 +71,7 @@ No text sits inside a block, so any number of chapters fits. The output is `--ba
 | `--accent KEY=COLOUR` | none | Chapters whose label contains KEY (case-insensitive) get COLOUR; first match wins; repeatable |
 | `--default-colour` | `#6366f1` | Colour of every other chapter |
 | `--sep` | `" · "` | Group separator in titles |
-| `--font`, `--font-bold`, `--mono` | macOS Helvetica, Menlo | TrueType fonts. In a `.ttc`, `--font-index` / `--font-bold-index` pick the face (Helvetica: 0 regular, 1 bold) |
+| `--font`, `--font-bold`, `--mono` | `$VIDEO_FONT` or macOS Helvetica; `--font`; Menlo or `--font` | TrueType fonts. Off macOS, set `VIDEO_FONT` or pass `--font`. In a `.ttc`, `--font-index` / `--font-bold-index` pick the face (Helvetica: 0 regular, 1 bold) |
 | `--crf`, `--preset` | `30`, `4` | SVT-AV1 settings; `--preset 10` for quick previews |
 
 The `--accent` values in the example are shoreline-recon's: grey title card,

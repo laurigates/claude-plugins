@@ -1,10 +1,10 @@
 ---
 name: public-export-sanitization
 description: "Sanitize internal content before it goes public (repo, blog, talk). Use when publishing, to catch leaked project ids, service-account emails, hostnames, names, and repo-escaping links."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-public-export.sh *), Read, Grep, Glob, Edit, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-public-export.sh *), Bash(gh repo list *), Bash(grep *), Bash(git add *), Bash(git log *), Read, Grep, Glob, Edit, TodoWrite
 created: 2026-09-24
-modified: 2026-12-03
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Sanitizing Internal Content Before It Goes Public
@@ -72,9 +72,9 @@ trailing comment, so `#1234` still flags that PR or issue number), `--allow <reg
 (dismiss a known-benign hit, such as a CSS class that shares a project-id
 prefix; check the regex does not also hide real ids), `--no-links`, `-q`.
 
-It takes **one** tree per run. Given several paths it scans only the last, and
-the summary line then reads like a clean sweep of all of them. Loop over the
-trees instead, and check that each summary names the tree you meant.
+It takes **one** tree per run and exits 2 when given several; loop over the
+trees instead. It also exits 2 on a `--patterns` line whose regex does not
+compile.
 
 No pattern catches **private repository names**, and they are often the leak
 that matters most: a repo name is not shaped like an identifier, so no regex
@@ -83,7 +83,7 @@ rather than from memory:
 
 ```bash
 gh repo list <owner> --visibility private --limit 1000 --json name --jq '.[].name' > /tmp/private-repos.txt
-grep -rnoFf /tmp/private-repos.txt <export-tree>
+grep -rnoFf /tmp/private-repos.txt --exclude-dir=.git <export-tree>
 ```
 
 Short repo names match as substrings (a repo named `dot` matches "two-dot
@@ -95,8 +95,8 @@ It is **not** a secret scanner. Run `gitleaks` for tokens and keys; this catches
 ## The automatic gate on public writes
 
 This plugin's `public-repo-leak-gate.sh` PreToolUse hook runs the same scanner
-on its own, at the moment of publication: on `git commit`, `gh pr`/`gh issue`
-writes, and GitHub MCP writes whose **destination** repo is public (or whose
+on its own, at the moment of publication: on commits, `gh` writes to pull
+requests and issues (create, comment, edit, review), and GitHub MCP writes whose **destination** repo is public (or whose
 visibility could not be read). A hit asks before the write runs; private repos
 and clean text get no output. Two files beside your `--patterns` file tune it:
 

@@ -54,7 +54,7 @@ kubectl --context=local-dev delete pod test-pod
 If you frequently work with specific clusters, create aliases:
 
 ```bash
-# Fish shell
+# bash, zsh or fish
 alias kprod='kubectl --context=production'
 alias kstage='kubectl --context=staging'
 
@@ -177,13 +177,13 @@ KUBE_EDITOR=vim kubectl edit pod <name>
 
 # Update image
 kubectl set image deployment/nginx nginx=nginx:1.21
-kubectl set image deploy/* nginx=nginx:1.21  # All deployments
+kubectl set image deploy --all nginx=nginx:1.21  # All deployments in the namespace
 
 # Scale deployment
 kubectl scale deployment nginx --replicas=5
 
 # Autoscale
-kubectl autoscale deployment nginx --min=2 --max=10 --cpu-percent=80
+kubectl autoscale deployment nginx --min=2 --max=10 --cpu=80%
 ```
 
 ### Pod Operations
@@ -368,7 +368,7 @@ kubectl expose pod nginx --port=80 --type=ClusterIP
 kubectl expose deployment nginx --port=80 --type=LoadBalancer
 
 # Get service endpoints
-kubectl get endpoints <service>
+kubectl get endpointslices -l kubernetes.io/service-name=<service>
 kubectl get svc <service> -o wide
 
 # Service types
@@ -474,7 +474,9 @@ kubectl get pods -A | grep Evicted
 kubectl describe pod <pod> | grep Reason
 
 # Delete evicted pods
-kubectl get pods -A | grep Evicted | awk '{print $2 " -n " $1}' | xargs kubectl delete pod
+# (this removes every Failed pod, not only evicted ones; list them first)
+kubectl get pods -A --field-selector=status.phase=Failed
+kubectl delete pods -A --field-selector=status.phase=Failed
 
 # Check node pressure
 kubectl describe nodes | grep -A 5 Conditions
@@ -493,7 +495,7 @@ kubectl describe nodes | grep -A 5 Conditions
 kubectl get svc <service>
 
 # Check endpoints
-kubectl get endpoints <service>
+kubectl get endpointslices -l kubernetes.io/service-name=<service>
 
 # Describe service
 kubectl describe svc <service>
@@ -547,7 +549,7 @@ kubectl logs -n ingress-nginx -l app.kubernetes.io/name=ingress-nginx
 
 # Check service backend
 kubectl get svc <backend-service>
-kubectl get endpoints <backend-service>
+kubectl get endpointslices -l kubernetes.io/service-name=<backend-service>
 
 # Test service directly
 kubectl port-forward svc/<backend-service> 8080:80
@@ -644,138 +646,15 @@ kubectl set resources deployment <name> -c=<container> --limits=cpu=2000m
 
 ## Helm Workflows
 
-### Helm Basics
+The Helm skills in this plugin own the Helm commands, including which flags changed between Helm 3 and Helm 4:
 
-**Installation & Setup**
-```bash
-# Install Helm
-curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-
-# Add repository
-helm repo add stable https://charts.helm.sh/stable
-helm repo add bitnami https://charts.bitnami.com/bitnami
-
-# Update repositories
-helm repo update
-
-# Search charts
-helm search repo nginx
-helm search hub nginx
-```
-
-**Chart Management**
-```bash
-# Install chart
-helm install myrelease bitnami/nginx
-helm install myrelease bitnami/nginx --namespace mynamespace --create-namespace
-
-# Install with custom values
-helm install myrelease bitnami/nginx -f values.yaml
-helm install myrelease bitnami/nginx --set replicaCount=3
-
-# Dry run
-helm install myrelease bitnami/nginx --dry-run --debug
-
-# Install from local chart
-helm install myrelease ./mychart
-
-# Install from tarball
-helm install myrelease chart.tgz
-```
-
-**Release Management**
-```bash
-# List releases
-helm list
-helm list -A                          # All namespaces
-helm list -n namespace                # Specific namespace
-
-# Get release info
-helm get all myrelease
-helm get values myrelease
-helm get manifest myrelease
-helm get notes myrelease
-
-# Upgrade release
-helm upgrade myrelease bitnami/nginx
-helm upgrade myrelease bitnami/nginx -f values.yaml
-helm upgrade myrelease bitnami/nginx --set image.tag=1.21
-
-# Upgrade or install
-helm upgrade --install myrelease bitnami/nginx
-
-# Rollback
-helm rollback myrelease
-helm rollback myrelease 1             # To specific revision
-helm rollback myrelease 1 --cleanup-on-fail
-
-# History
-helm history myrelease
-
-# Uninstall
-helm uninstall myrelease
-helm uninstall myrelease --keep-history
-```
-
-### Creating Charts
-
-**Chart Structure**
-```bash
-# Create new chart
-helm create mychart
-
-# Chart directory structure:
-mychart/
-├── Chart.yaml              # Chart metadata
-├── values.yaml             # Default values
-├── templates/              # K8s manifests
-│   ├── deployment.yaml
-│   ├── service.yaml
-│   ├── _helpers.tpl        # Template helpers
-│   └── NOTES.txt           # Post-install notes
-└── charts/                 # Dependencies
-```
-
-**Template Functions**
-```yaml
-# values.yaml
-replicaCount: 3
-image:
-  repository: nginx
-  tag: "1.21"
-
-# templates/deployment.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: {{ include "mychart.fullname" . }}
-spec:
-  replicas: {{ .Values.replicaCount }}
-  template:
-    spec:
-      containers:
-      - name: {{ .Chart.Name }}
-        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-```
-
-**Testing Charts**
-```bash
-# Lint chart
-helm lint ./mychart
-
-# Template chart (dry run)
-helm template myrelease ./mychart
-helm template myrelease ./mychart -f values.yaml
-
-# Install with debug
-helm install myrelease ./mychart --debug --dry-run
-
-# Package chart
-helm package ./mychart
-
-# Test release
-helm test myrelease
-```
+| Task | Skill |
+|------|-------|
+| Install, upgrade, list, inspect, uninstall | `helm-release-management` |
+| Roll back, or free a release stuck in `pending-*` | `helm-release-recovery` |
+| Template, value and API errors | `helm-debugging` |
+| Per-environment values, precedence, secrets | `helm-values-management` |
+| Write, lint, test and package a chart | `helm-chart-development` |
 
 ---
 
@@ -788,7 +667,7 @@ helm test myrelease
 # Debug running pod
 kubectl debug <pod> -it --image=busybox --target=<container>
 
-# Debug with ephemeral container
+# Debug a copy of the pod (the original keeps running)
 kubectl debug <pod> -it --image=ubuntu --share-processes --copy-to=<new-pod-name>
 
 # Debug node
@@ -936,8 +815,9 @@ kubectl describe node <node> | grep -A 10 Capacity
 systemctl status kubelet
 journalctl -u kubelet -f
 
-# Check node logs
-kubectl logs -n kube-system <kubelet-pod>
+# Kubelet logs without a shell on the node (the kubelet is not a pod).
+# Needs the nodes/proxy permission; lists the node's /var/log
+kubectl get --raw "/api/v1/nodes/<node>/proxy/logs/"
 ```
 
 ### Namespace Management
@@ -956,10 +836,25 @@ kubectl delete namespace dev
 kubectl create quota dev-quota --hard=cpu=10,memory=20Gi,pods=50 -n dev
 
 # Limit ranges
-kubectl create limitrange dev-limits \
-  --default=cpu=500m,memory=512Mi \
-  --default-request=cpu=100m,memory=128Mi \
-  -n dev
+# (there is no `kubectl create limitrange`; apply a manifest)
+kubectl apply -n dev -f limitrange.yaml
+```
+
+```yaml
+# limitrange.yaml
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: dev-limits
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
 ```
 
 ### RBAC
@@ -975,14 +870,17 @@ kubectl create role pod-reader --verb=get,list,watch --resource=pods
 kubectl create rolebinding read-pods --role=pod-reader --serviceaccount=default:mysa
 
 # Create clusterrole
-kubectl create clusterrole cluster-admin --verb=* --resource=*
+kubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes
 
 # Create clusterrolebinding
-kubectl create clusterrolebinding admin-binding --clusterrole=cluster-admin --user=admin
+kubectl create clusterrolebinding read-nodes --clusterrole=node-reader --user=<user>
+
+# cluster-admin already exists as a built-in; bind to it, do not create it
+kubectl create clusterrolebinding admin-binding --clusterrole=cluster-admin --user=<user>
 
 # Check permissions
 kubectl auth can-i create pods
-kubectl auth can-i create pods --as=mysa
+kubectl auth can-i list pods --as=system:serviceaccount:default:mysa  # full name; a bare --as=mysa is a user
 kubectl auth can-i --list
 ```
 
@@ -1012,7 +910,6 @@ Large `--freshness` windows are slow (minutes). Run them in the background, and 
 ## Additional Resources
 
 - **Kubernetes Documentation**: https://kubernetes.io/docs/
-- **kubectl Cheat Sheet**: https://kubernetes.io/docs/reference/kubectl/cheatsheet/
-- **Helm Documentation**: https://helm.sh/docs/
+- **kubectl Cheat Sheet**: https://kubernetes.io/docs/reference/kubectl/quick-reference/
 - **Kubernetes API Reference**: https://kubernetes.io/docs/reference/kubernetes-api/
 - **kubectl Book**: https://kubectl.docs.kubernetes.io/

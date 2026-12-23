@@ -1321,7 +1321,7 @@ if [ "$with_journal" = true ] && [ -n "$journal_path" ]; then
     journal_note="$day"
     break
   done
-  [ -n "$journal_lines" ] && journal_todos=$(printf '%s\n' "$journal_lines" | grep -c '' || echo 0)
+  [ -n "$journal_lines" ] && journal_todos=$(printf '%s\n' "$journal_lines" | grep -c '' || true)
 fi
 
 # ---------------------------------------------------------------------------

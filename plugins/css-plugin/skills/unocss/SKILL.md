@@ -2,15 +2,15 @@
 name: UnoCSS
 description: UnoCSS atomic CSS engine for on-demand utility classes. Use when setting up utility-first CSS, configuring presets (wind3/wind4, icons, typography), or integrating with Vite.
 user-invocable: false
-allowed-tools: Bash(unocss *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx unocss *), Read, Edit, Write, Grep, Glob, TodoWrite
 created: 2026-02-13
-modified: 2026-11-14
-reviewed: 2026-02-13
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # UnoCSS
 
-UnoCSS is an instant on-demand atomic CSS engine. It generates only the CSS for utility classes you actually use — no parsing, no AST, no scanning. 5x faster than Tailwind CSS JIT with ~6kb min+brotli and zero dependencies.
+UnoCSS is an on-demand atomic CSS engine. It extracts class-like tokens from your source with regular expressions, without parsing it into an AST, and generates only the CSS for the utilities it finds.
 
 ## When to Use This Skill
 
@@ -25,7 +25,7 @@ UnoCSS is an instant on-demand atomic CSS engine. It generates only the CSS for 
 
 ## Core Expertise
 
-- **Instant generation**: No parsing or AST — direct regex-based class extraction
+- **On-demand generation**: Regex-based class extraction, no AST
 - **Preset-driven**: All utilities come from presets, fully customizable
 - **Framework-agnostic**: Vite, Webpack, PostCSS, Nuxt, Astro, Svelte, CLI
 - **Extensible**: Custom rules, variants, shortcuts, extractors, transformers
@@ -40,9 +40,11 @@ npm add -D unocss
 # Bun
 bun add -d unocss
 
-# Standalone CLI
+# CLI only (the unocss package already includes it)
 npm add -D @unocss/cli
 ```
+
+The CLI is a project-local binary, so run it with `npx unocss` (or from a package.json script).
 
 ## Vite Integration
 
@@ -78,6 +80,7 @@ export default defineConfig({
 
 ```typescript
 // vite.config.ts
+import { defineConfig } from 'vite'
 import UnoCSS from 'unocss/vite'
 import browserslist from 'browserslist'
 import { browserslistToTargets } from 'lightningcss'
@@ -98,50 +101,56 @@ export default defineConfig({
 
 ### Plugin Modes
 
+Set with `UnoCSS({ mode: '…' })`. Svelte-scoped output is a separate package, `@unocss/svelte-scoped`.
+
 | Mode | Use Case | Setup |
 |------|----------|-------|
-| Global (default) | Standard apps | `import 'virtual:uno.css'` in entry |
-| Vue-scoped | Vue component isolation | Injects into `<style scoped>` blocks |
-| Shadow DOM | Web Components | Add `@unocss-placeholder` in component styles |
-| Per-module (experimental) | Module-scoped CSS | CSS sheet per module |
-| Dist-chunk (experimental) | Multi-page apps | CSS sheet per code chunk |
+| `global` (default) | Standard apps | `import 'virtual:uno.css'` in entry |
+| `vue-scoped` | Vue component isolation | Injects into `<style scoped>` blocks |
+| `shadow-dom` | Web Components | Add `@unocss-placeholder` in component styles and remove the `virtual:uno.css` import |
+| `per-module` (experimental) | Module-scoped CSS | CSS sheet per module |
+| `dist-chunk` (experimental) | Multi-page apps | CSS sheet per code chunk |
 
 ### Framework-Specific Plugin Order
 
 | Framework | UnoCSS Plugin Position |
 |-----------|----------------------|
-| React (Babel) | Before `@vitejs/plugin-react` |
-| Svelte/SvelteKit | Before Svelte plugin |
-| Vue | Any position (works with default) |
-| Solid/Preact | Check docs for ordering |
+| React | Before `@vitejs/plugin-react` when using the attributify preset or `babel-plugin-react-compiler` |
+| Svelte/SvelteKit | Before the Svelte plugin; add `extractorSvelte` for `class:foo` syntax |
+| Solid | Before `vite-plugin-solid` |
+| Elm, Marko | After the framework plugin |
 
 ## CLI Usage
 
 ```bash
 # Generate CSS from source files
-unocss "src/**/*.{html,tsx,vue}" -o dist/uno.css
+npx unocss "src/**/*.{html,tsx,vue}" -o dist/uno.css
 
 # Multiple glob patterns
-unocss "src/**/*.tsx" "pages/**/*.vue" -o dist/uno.css
+npx unocss "src/**/*.tsx" "pages/**/*.vue" -o dist/uno.css
 
 # Minified output
-unocss "src/**/*.tsx" -o dist/uno.css --minify
+npx unocss "src/**/*.tsx" -o dist/uno.css --minify
 
-# Output to stdout (pipe-friendly)
-unocss "src/**/*.tsx" --stdout
+# Output to stdout
+npx unocss "src/**/*.tsx" --stdout
 
 # Watch mode for development
-unocss "src/**/*.tsx" -o dist/uno.css --watch
+npx unocss "src/**/*.tsx" -o dist/uno.css --watch
 
 # With specific config file
-unocss "src/**/*.tsx" -o dist/uno.css --config uno.config.ts
+npx unocss "src/**/*.tsx" -o dist/uno.css --config uno.config.ts
 
-# Include preflight styles
-unocss "src/**/*.tsx" -o dist/uno.css --preflights
+# Leave out preflights (included by default; presetWind4's theme variables are one of them)
+npx unocss "src/**/*.tsx" -o dist/uno.css --preflights=false
 
-# Use specific preset without config
-unocss "src/**/*.tsx" -o dist/uno.css --preset wind4
+# Pick the preset when there is no config file (default: wind4)
+npx unocss "src/**/*.tsx" -o dist/uno.css --preset wind3
 ```
+
+`--preset` is ignored when the project has a UnoCSS config. Without one, the CLI
+prints `ERROR … Config file not found … loading default config` and still
+generates the CSS.
 
 ## Configuration
 
@@ -181,7 +190,11 @@ export default defineConfig({
 | Preset | Compatibility | Notes |
 |--------|--------------|-------|
 | `presetWind3()` | Tailwind CSS v3 | Stable, widely used |
-| `presetWind4()` | Tailwind CSS v4 | Newer, CSS-first config |
+| `presetWind4()` | Tailwind CSS v4 | Emits theme values as CSS variables; some theme keys differ |
+
+Moving from `presetWind3` to `presetWind4`, check the theme keys: `presetWind4`
+reads `theme.breakpoint` (singular) and silently ignores `theme.breakpoints`,
+falling back to its default screen sizes. Colors stay under `theme.colors`.
 
 ### Custom Rules
 
@@ -213,7 +226,7 @@ export default defineConfig({
 ### Theme
 
 ```typescript
-// uno.config.ts
+// uno.config.ts, for presetWind3; with presetWind4 the key is `breakpoint`
 export default defineConfig({
   theme: {
     colors: {
@@ -288,14 +301,7 @@ export default defineConfig({
 
 ## Inspector
 
-The built-in inspector shows generated CSS in development:
-
-```typescript
-// main.ts
-import 'virtual:uno.css'
-```
-
-Visit `/__unocss` in your dev server to see the inspector with:
+The Vite plugin serves an inspector in development. Visit `/__unocss/` on the dev server to see:
 - Generated CSS rules
 - Matched classes per file
 - Config overview
@@ -334,12 +340,11 @@ export default defineConfig({
 
 | Context | Command |
 |---------|---------|
-| Quick generate | `unocss "src/**/*.tsx" -o uno.css --minify` |
-| Stdout (pipe) | `unocss "src/**/*.tsx" --stdout` |
-| Watch mode | `unocss "src/**/*.tsx" -o uno.css -w` |
+| Quick generate | `npx unocss "src/**/*.tsx" -o uno.css --minify` |
+| Watch mode | `npx unocss "src/**/*.tsx" -o uno.css -w` |
 | Check config | Read `uno.config.ts` for presets and rules |
 | Check imports | Grep for `virtual:uno.css` in entry files |
-| Inspect utilities | Visit `/__unocss` in dev server |
+| Inspect utilities | Visit `/__unocss/` in dev server |
 
 ## Quick Reference
 
@@ -350,8 +355,8 @@ export default defineConfig({
 | `--watch` | `-w` | Watch for file changes |
 | `--minify` | `-m` | Minify generated CSS |
 | `--config <file>` | `-c` | Config file path |
-| `--preflights` | | Include preflight/reset styles |
-| `--preset <name>` | | Use wind3 or wind4 preset |
+| `--preflights` | | Include preflight styles (default: true) |
+| `--preset <name>` | | `wind3` or `wind4` (default) when no config file exists |
 | `--debug` | | Enable debug mode |
 
 ## References

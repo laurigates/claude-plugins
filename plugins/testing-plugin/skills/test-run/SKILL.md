@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-09-05
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Task, TodoWrite
 args: "[test-pattern] [--coverage] [--watch]"
 argument-hint: "[test-pattern] [--coverage] [--watch]"
@@ -27,7 +27,7 @@ name: test-run
 
 ## Parameters
 
-- `$1`: Optional test pattern or specific test file/directory
+- `$0`: Optional test pattern or specific test file/directory
 - `--coverage`: Enable coverage reporting
 - `--watch`: Run tests in watch mode
 
@@ -40,7 +40,7 @@ Use the Agent tool with `subagent_type: testing-plugin:test-runner` to run tests
 The test-runner agent should:
 
 1. **Detect project type and test framework**:
-   - Python: pytest, unittest, nose
+   - Python: pytest, unittest
    - Node.js: vitest, jest, mocha
    - Rust: cargo test
    - Go: go test
@@ -48,7 +48,7 @@ The test-runner agent should:
 2. **Run appropriate test command**:
    - Apply test pattern if provided
    - Enable coverage if requested
-   - Enable watch mode if requested
+   - If `--watch`: start the watcher in the background and report its first run; a watcher never exits, so a foreground call only ends at the timeout
 
 3. **Analyze results**:
    - Parse test output for pass/fail counts

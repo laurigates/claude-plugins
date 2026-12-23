@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: shell-expert
 description: "Shell scripting: bash, zsh, POSIX, CLI tools, cross-platform automation. Use when writing shell scripts, pipes, command-line automation, or portable shell code."
 user-invocable: false
-allowed-tools: Bash(shellcheck *), Bash(jq *), Bash(yq *), Bash(jd *), Bash(fd *), Bash(rg *), Grep, Glob, Read, Write, Edit, TodoWrite
+allowed-tools: Bash(shellcheck *), Bash(jq *), Bash(yq *), Bash(jd *), Bash(fd *), Bash(rg *), Bash(mktemp *), Grep, Glob, Read, Write, Edit, TodoWrite
 ---
 
 # Shell Expert
@@ -137,16 +137,19 @@ rg -C 3 'error'              # Search with context
 set -euo pipefail
 IFS=$'\n\t'
 
-trap 'echo "Error on line $LINENO"' ERR
-trap cleanup EXIT
+TEMP_FILE=''   # set before the trap: under -u, cleanup would fail on an unset name
 
 cleanup() {
-    rm -f "$TEMP_FILE" 2>/dev/null || true
+    [[ -z "$TEMP_FILE" ]] || rm -f "$TEMP_FILE"
 }
+
+trap 'echo "Error on line $LINENO" >&2' ERR
+trap cleanup EXIT
 
 main() {
     parse_args "$@"
     validate_environment
+    TEMP_FILE=$(mktemp)
     execute_task
 }
 

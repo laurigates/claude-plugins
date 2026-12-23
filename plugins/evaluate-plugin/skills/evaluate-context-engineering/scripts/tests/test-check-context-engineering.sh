@@ -239,6 +239,24 @@ assert "default project-dir finds the repo root from CWD" "$(value_of "$default_
 # --target scopes the scan to one skill.
 target_out="$("$scanner" --project-dir "$fixture" --target demo-plugin/skills/lean-skill 2>&1)"
 assert "--target scopes to one skill" "$(value_of "$target_out" SKILL_COUNT)" "1"
+# The SKILL.md documents the name form, which used to match nothing and print an
+# all-zero card with STATUS=OK once plugins moved under plugins/.
+target_out="$("$scanner" --project-dir "$fixture" --target demo-plugin/lean-skill 2>&1)"
+assert "--target accepts <plugin>/<skill>" "$(value_of "$target_out" SKILL_COUNT)" "1"
+nested="$(mktemp -d)" || { echo 'mktemp failed' >&2; exit 1; }
+[ -n "$nested" ] && [ -d "$nested" ] || { echo "bad sandbox dir" >&2; exit 1; }
+mkdir -p "$nested/plugins"
+cp -R "$fixture/demo-plugin" "$nested/plugins/"
+for t in demo-plugin plugins/demo-plugin; do
+  target_out="$("$scanner" --project-dir "$nested" --target "$t" 2>&1)"
+  assert_true "--target $t finds a plugin under plugins/" \
+    "$([ "$(value_of "$target_out" SKILL_COUNT)" -gt 1 ] && echo true || echo false)"
+done
+target_out="$("$scanner" --project-dir "$nested" --target demo-plugin/lean-skill 2>&1)"
+assert "--target <plugin>/<skill> resolves under plugins/" "$(value_of "$target_out" SKILL_COUNT)" "1"
+"$scanner" --project-dir "$nested" --target no-such-plugin >/dev/null 2>&1
+assert "--target that matches nothing is an error, not an empty card" "$?" "2"
+rm -rf "$nested"
 
 # --- portfolio C5 budget (--also) --------------------------------------------
 # A per-repo budget cannot see what a session that loads several repos side by
@@ -326,7 +344,7 @@ assert_true "portfolio ERROR names the offending repos" \
 # away the only line explaining why STATUS=ERROR.
 trunc_out="$("$scanner" --project-dir "$fixture" --also "$fixture2" --portfolio-budget 10 --max-issues 1 2>&1)"
 assert_true "ERROR is listed first, never truncated by --max-issues" \
-  "$(printf '%s' "$trunc_out" | grep -A1 '^ISSUES:' | grep -qE 'SEVERITY=ERROR.*portfolio_always_loaded_over_budget' && echo true || echo false)"
+  "$(printf '%s' "$trunc_out" | grep -A1 '^ISSUES:' | grep -E 'SEVERITY=ERROR.*portfolio_always_loaded_over_budget' >/dev/null && echo true || echo false)"
 
 # --also and --target are mutually exclusive: --target drops rules and CLAUDE.md,
 # which is the entire C5 surface, so the portfolio total would silently be wrong.

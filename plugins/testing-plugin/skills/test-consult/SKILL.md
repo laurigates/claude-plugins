@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
 modified: 2026-12-13
-reviewed: 2026-04-25
+reviewed: 2026-12-23
 allowed-tools: Read, Glob, Grep
 args: "<topic> [--context <path>]"
 argument-hint: "<topic> [--context <path>]"

@@ -1,10 +1,10 @@
 ---
 name: web-form-replay
 description: Replay a server-rendered web form over HTTP by copying the request the browser actually sends — charset, script-added headers, sent fields. Use when writing or fixing a client that posts to a web app.
-allowed-tools: Read, Grep, Glob, Edit, TodoWrite
+allowed-tools: Read, Grep, Glob, Edit, Write, TodoWrite
 created: 2026-12-08
-modified: 2026-12-08
-reviewed: 2026-12-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Web Form Replay — Capture the Request the Browser Sends
@@ -13,8 +13,6 @@ A client that posts to a server-rendered web app must copy the request the
 page sends, not the request the form's HTML suggests. Page script can change
 the request between the form and the wire, and such a server often answers a
 request it does not recognise with HTTP 200 and saves nothing.
-
-Promoted from an always-loaded user rule, which now points here.
 
 ## When to Use This Skill
 

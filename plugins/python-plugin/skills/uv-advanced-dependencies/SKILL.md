@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-advanced-dependencies
 description: "Advanced uv dependencies: Git deps, path deps, editable installs, groups, extras, custom indexes. Use when the user mentions git+https deps, editable installs, or private indexes."
 user-invocable: false
@@ -44,18 +44,29 @@ uv add git+ssh://git@github.com/user/repo.git@v1.0.0
 uv add git+https://github.com/user/repo@feature-branch
 uv add git+https://github.com/user/repo@v2.0.0
 uv add git+https://github.com/user/repo@abc123
+
+# Record the kind of ref (@ref is stored as rev)
+uv add git+https://github.com/user/repo --tag v2.0.0
+uv add git+https://github.com/user/repo --branch main
 ```
 
 ### Path Dependencies
 
 ```bash
-# Add from local path
-uv add --editable ./local-package
+# Editable: source changes apply without reinstalling
+uv add --editable ../another-project
+
+# Not editable (the default outside a workspace)
 uv add ../another-project
 uv add /absolute/path/to/package
+```
 
-# Non-editable path
-uv add --no-editable ./local-package
+A path **inside** the project, such as `uv add ./local-package`, turns the project into a workspace
+and adds the package as a member (`{ workspace = true }`, editable). Add `--no-workspace` to keep it
+a plain path dependency.
+
+```bash
+uv add --no-workspace ./local-package
 ```
 
 ### Dependency Groups
@@ -80,10 +91,15 @@ uv sync --all-groups
 uv add 'fastapi[all]'
 uv add 'sqlalchemy[postgresql,mypy]'
 
+# Add to one of this project's own extras, and install it
+uv add --optional postgres psycopg
+uv sync --extra postgres
+```
+
+```toml
 # Define extras in pyproject.toml
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
-docs = ["mkdocs", "mkdocs-material"]
+postgres = ["psycopg>=3.1"]
 ```
 
 ### Constraint Files
@@ -100,32 +116,24 @@ uv pip compile requirements.in --constraint constraints.txt
 ### Custom Indexes
 
 ```toml
-[tool.uv]
-index-url = "https://pypi.org/simple"
-extra-index-url = [
-    "https://custom.pypi.org/simple",
-]
+# Searched before PyPI, which stays the default index
+[[tool.uv.index]]
+name = "internal"
+url = "https://pypi.internal.example.com/simple"
 ```
 
 ## Git Dependencies in pyproject.toml
 
 ```toml
 [project]
-dependencies = [
-    "my-package",
-]
+dependencies = ["default-branch", "by-branch", "by-tag", "by-commit"]
 
 [tool.uv.sources]
-my-package = { git = "https://github.com/user/my-package" }
-
-# With branch
-my-package = { git = "https://github.com/user/my-package", branch = "main" }
-
-# With tag
-my-package = { git = "https://github.com/user/my-package", tag = "v1.0.0" }
-
-# With commit
-my-package = { git = "https://github.com/user/my-package", rev = "abc123" }
+# One line per package: pick the form that fits
+default-branch = { git = "https://github.com/user/default-branch" }
+by-branch = { git = "https://github.com/user/by-branch", branch = "main" }
+by-tag = { git = "https://github.com/user/by-tag", tag = "v1.0.0" }
+by-commit = { git = "https://github.com/user/by-commit", rev = "abc123" }
 ```
 
 ## Path Dependencies in pyproject.toml
@@ -137,14 +145,10 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-my-local-package = { path = "../my-local-package" }
-
-# Editable (default for paths)
 my-local-package = { path = "../my-local-package", editable = true }
-
-# Non-editable
-my-local-package = { path = "../my-local-package", editable = false }
 ```
+
+Without `editable = true` uv installs a built copy, and later source changes are not picked up.
 
 ## Dependency Groups
 
@@ -170,7 +174,9 @@ test = [
 ```bash
 # Add from direct URL
 uv add https://files.pythonhosted.org/packages/.../requests-2.31.0.tar.gz
+```
 
+```toml
 # In pyproject.toml
 [tool.uv.sources]
 my-package = { url = "https://example.com/my-package-1.0.tar.gz" }
@@ -179,26 +185,27 @@ my-package = { url = "https://example.com/my-package-1.0.tar.gz" }
 ## Private Package Indexes
 
 ```toml
+[[tool.uv.index]]
+name = "private"
+url = "https://pypi.internal.example.com/simple"
+explicit = true  # Only for packages that name it
+
+[tool.uv.sources]
+my-internal = { index = "private" }
+
 [tool.uv]
-# Primary index
-index-url = "https://pypi.org/simple"
-
-# Additional indexes
-extra-index-url = [
-    "https://${PRIVATE_TOKEN}@private.pypi.org/simple",
-]
-
-# Find links
-find-links = [
-    "https://download.pytorch.org/whl/cu118",
-]
+# A flat page or directory of wheels
+find-links = ["https://download.pytorch.org/whl/cu118"]
 ```
 
 ```bash
-# Set token via environment
-export PRIVATE_TOKEN="secret"
+# Credentials: UV_INDEX_<NAME>_USERNAME / _PASSWORD
+export UV_INDEX_PRIVATE_USERNAME="__token__"
+export UV_INDEX_PRIVATE_PASSWORD="secret"
 uv sync
 ```
+
+uv does not expand `${TOKEN}` inside an index URL in `pyproject.toml`; it sends the text literally.
 
 ## Build Dependencies
 
@@ -229,9 +236,11 @@ uv add --editable ../lib
 
 ```toml
 [tool.uv.sources]
-my-core = { path = "packages/core" }
-my-utils = { path = "packages/utils" }
+my-core = { path = "packages/core", editable = true }
+my-utils = { path = "packages/utils", editable = true }
 ```
+
+For packages that share one lockfile, use a workspace instead (`uv-workspaces`).
 
 ### Mixed Sources
 
@@ -252,13 +261,7 @@ my-local = { path = "../my-local" }
 
 ```toml
 [tool.uv]
-# Highest compatible (default)
-resolution = "highest"
-
-# Lowest compatible
-resolution = "lowest"
-
-# Lowest direct, highest transitive
+# "highest" (default) | "lowest" | "lowest-direct" (lowest direct, highest transitive)
 resolution = "lowest-direct"
 ```
 
@@ -270,5 +273,5 @@ resolution = "lowest-direct"
 
 ## References
 
-- Official docs: https://docs.astral.sh/uv/concepts/dependencies/
+- Official docs: https://docs.astral.sh/uv/concepts/projects/dependencies/
 - Detailed guide: See REFERENCE.md in this skill directory

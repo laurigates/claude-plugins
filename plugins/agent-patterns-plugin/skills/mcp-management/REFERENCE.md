@@ -20,18 +20,24 @@ scripts, and full configuration-pattern examples.
 }
 ```
 
-### Remote server (HTTP+SSE with OAuth)
+### Remote server (HTTP)
 
 ```json
 {
   "mcpServers": {
     "my-remote-server": {
-      "url": "https://mcp.example.com/sse",
+      "type": "http",
+      "url": "https://mcp.example.com/mcp",
       "headersHelper": "/path/to/print-mcp-headers.sh"
     }
   }
 }
 ```
+
+`type` is required next to `url`: without it Claude Code reads the entry as a
+stdio server and skips it with an error. For a server that signs in through
+OAuth, leave out `headersHelper` and `headers`; a configured `Authorization`
+header replaces the OAuth flow.
 
 Never hardcode tokens. `headersHelper` is a command that reads the token from
 your secret store and prints the headers as a JSON object (for example
@@ -48,9 +54,10 @@ registered under it lists no skills or prompts (2.1.283).
 
 ## OAuth support for remote MCP servers
 
-Remote MCP servers using HTTP+SSE transport use OAuth 2.1 (Claude Code 2.1.50+):
+Remote HTTP and SSE servers can use OAuth:
 
-1. Claude Code discovers OAuth metadata from `/.well-known/oauth-authorization-server`
+1. Claude Code discovers OAuth metadata from `/.well-known/oauth-protected-resource`,
+   then falls back to `/.well-known/oauth-authorization-server`
 2. Discovery metadata is **cached** to avoid repeated HTTP round-trips on session start
 3. User authorizes in the browser; token is stored and reused across sessions
 4. If additional permissions are needed mid-session, **step-up auth** is triggered
@@ -61,14 +68,19 @@ When a tool requires elevated permissions not granted in the initial OAuth flow:
 
 1. Server signals that additional scope is required
 2. Claude Code prompts the user to re-authorize with the expanded scope — a
-   re-authenticate prompt raised during the tool call itself (2.1.288)
-3. After re-authorization, the original tool call is retried automatically
+   re-authenticate prompt raised during the tool call itself (2.1.288) — or the
+   call fails with `needs additional permissions`, naming the scope, and the
+   server shows as needing authentication in `/mcp`
+3. If the entry pins `oauth.scopes`, add the named scope there before
+   authenticating again; Claude Code requests the pinned scopes, not the one the
+   server named
 
 ### OAuth discovery caching
 
 Metadata is cached per server URL. If a remote server changes its OAuth
 configuration, force a refresh by `/mcp disable <server>` then
-`/mcp enable <server>` in the session, or by restarting Claude Code.
+`/mcp enable <server>`, or by restarting Claude Code. The disable persists for
+the project, so do not skip the second command.
 
 ### CLI authentication (2.1.186+)
 
@@ -88,7 +100,8 @@ restart:
 4. New tools become available immediately in the current session
 
 The same pattern applies to `resources/list_changed` and
-`prompts/list_changed`. Capabilities are declared by the server during
+`prompts/list_changed`, except in `claude -p` and Agent SDK sessions, which
+refresh tools only. Capabilities are declared by the server during
 initialization; Claude Code subscribes automatically with no client-side
 configuration.
 
@@ -148,22 +161,28 @@ absent one.
 ### Missing environment variables
 
 ```bash
-# List all env vars referenced in .mcp.json
-jq -r '.mcpServers[] | .env // {} | to_entries[] | "\(.key)=\(.value)"' .mcp.json
-
-# Check which are set
-jq -r '.mcpServers[] | .env // {} | keys[]' .mcp.json | while read var; do
-  clean_var=$(echo "$var" | sed 's/\${//;s/}//')
-  [ -z "${!clean_var}" ] && echo "MISSING: $clean_var" || echo "SET: $clean_var"
+# Every ${VAR} and ${VAR:-default} in .mcp.json, wherever it appears
+grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}' .mcp.json | sort -u |
+while IFS= read -r ref; do
+  name=$(printf '%s' "$ref" | sed -E 's/^\$\{//; s/(:-.*)?\}$//')
+  if jq -en --arg n "$name" 'env | has($n)' >/dev/null; then echo "SET: $name"
+  else
+    case "$ref" in
+      *:-*) echo "DEFAULT: $name" ;;
+      *) echo "MISSING: $name" ;;
+    esac
+  fi
 done
 ```
+
+Run it from the shell that starts Claude Code. It prints names, never values.
 
 ### OAuth remote server issues
 
 | Symptom | Likely Cause | Action |
 |---------|-------------|--------|
 | Authorization prompt repeats | Token not persisted | Check token storage permissions |
-| Step-up auth loop | Scope mismatch | Revoke and re-authorize |
+| Step-up auth loop | Scope mismatch | Add the scope the server names to `oauth.scopes`, then authenticate again |
 | Discovery fails | Server down or URL wrong | Verify server URL and connectivity |
 | Cache stale | Server changed OAuth config | Disable/enable server to refresh |
 
@@ -240,7 +259,7 @@ persists, and you suspect the fix, the registration, or the environment.
 **Confirm** by comparing the cached checkout's commit against upstream:
 
 ```sh
-fd -H '<a-file-from-the-repo>' "$(uv cache dir)/git-v0/checkouts"   # .../<hash>/<commit>/...
+find "$(uv cache dir)/git-v0/checkouts" -mindepth 2 -maxdepth 2 -type d   # .../<repo-hash>/<short-commit>
 git ls-remote https://github.com/<owner>/<repo>.git refs/heads/main
 ```
 
@@ -280,18 +299,15 @@ The baseline server set, and the exact form of each entry, lives in the
 
 ### User-scoped (personal)
 
-For servers available everywhere, add to `~/.claude/settings.json`:
+For servers available everywhere, register them with the CLI:
 
-```json
-{
-  "mcpServers": {
-    "my-personal-tool": {
-      "command": "npx",
-      "args": ["-y", "my-personal-mcp"]
-    }
-  }
-}
+```bash
+claude mcp add --scope user my-personal-tool -- npx -y my-personal-mcp
 ```
+
+The entry lands in the top-level `mcpServers` of `~/.claude.json`.
+`~/.claude/settings.json` does not hold MCP servers. Without `--scope`, the
+server is added at local scope: only you, only in the current project.
 
 ### Plugin-scoped
 

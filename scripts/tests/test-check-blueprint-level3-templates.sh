@@ -9,6 +9,9 @@
 #   D. INLINING github.event.issue.body a second time (script-injection risk)
 #      fails the "referenced exactly once" guard
 #   E. removing the independent verify: job / state-packet field fails
+#   G. a tool list under additional_permissions, or no --allowedTools, fails
+#   H. a write token in the autorun job that runs the model fails
+#   I. dropping the open-PR check of the agent tasks fails
 #   F. dropping the top-level permissions: block fails
 
 set -uo pipefail
@@ -90,6 +93,31 @@ d=$(mk_fixture F)
 sed -i.bak "s/^permissions:/x_permissions:/" \
   "$d/plugins/blueprint-plugin/templates/blueprint-autorun.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
 check "F: missing permissions exit 1" "1" "$(run "$d")"
+
+# G. tool grants moved into additional_permissions (inert there)
+d=$(mk_fixture G)
+sed -i.bak "s/ --allowedTools \"[^\"]*\"'/'\\
+          additional_permissions: Read/" \
+  "$d/plugins/blueprint-plugin/templates/blueprint-wo-execute.workflow.yml" && rm -f "$d"/plugins/blueprint-plugin/templates/*.bak
+out=$(bash "$CHECK" --project-dir "$d" 2>&1)
+check "G: missing --allowedTools is reported" "true" "$(has "$out" "wo-execute: a claude_args line lacks '--allowedTools'")"
+check "G: tools under additional_permissions are reported" "true" "$(has "$out" "not in additional_permissions")"
+
+# H. the model's job gets a write token back
+for perm in contents pull-requests; do
+  d=$(mk_fixture "H-$perm")
+  auto="$d/plugins/blueprint-plugin/templates/blueprint-autorun.workflow.yml"
+  sed -i.bak "/^  agent-tasks:/,/^  agent-tasks-pr:/s/^      $perm: read/      $perm: write/" "$auto" && rm -f "$auto.bak"
+  out=$(bash "$CHECK" --project-dir "$d" 2>&1)
+  check "H: $perm: write in the model's job is reported" "true" "$(has "$out" "autorun: job 'agent-tasks' runs the model with a write token")"
+done
+
+# I. the agent tasks run although their PR is still open
+d=$(mk_fixture I)
+auto="$d/plugins/blueprint-plugin/templates/blueprint-autorun.workflow.yml"
+grep -v 'startswith("blueprint/agent-tasks-")' "$auto" > "$d/t" && mv "$d/t" "$auto"
+out=$(bash "$CHECK" --project-dir "$d" 2>&1)
+check "I: a missing open-PR check is reported" "true" "$(has "$out" "startswith")"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ]

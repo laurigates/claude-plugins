@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-04
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: release-please-protection
 description: "Stop hand edits to release-please files (CHANGELOG, versions) and committed artifacts built from them. Use when editing changelogs, bumping versions, releasing, or feeding a version to generated docs."
 user-invocable: false
@@ -38,11 +38,13 @@ The skill automatically activates in these scenarios:
 ## Protected Files
 
 ### Hard Protection (Permission System)
-These files are **completely blocked** from editing by Claude Code's permission system:
+The permission system blocks these files **only where the settings deny it**. The
+skill does not install the rule; check `permissions.deny` in `settings.json` for
+`Edit(**/CHANGELOG.md)`. Without it, treat the files as blocked all the same:
 
 - `**/CHANGELOG.md` - All changelog files in any location
 
-**Operations blocked:** Edit, Write, MultiEdit
+**Operations blocked:** Edit, Write
 **Operations allowed:** Read (for analysis and context)
 
 ### Soft Protection (Skill Detection)
@@ -157,14 +159,6 @@ template, or the next generated artifact reintroduces the coupling.
 > staled the guide again. Fixed in `laurigates/mcu-tinkering-lab#470` by dropping
 > the version from the generated file, verified by bumping the version and
 > confirming both the generated file and the PDF came out byte-identical.
-
-## Integration with Other Skills
-
-This skill works alongside:
-
-- **Chezmoi Expert** - Ensures dotfiles templates don't manually edit versions
-- **Git Workflow** - Enforces conventional commits before creating PRs
-- **GitHub Actions** - Aware of release-please workflow configurations
 
 ## Skill Configuration
 

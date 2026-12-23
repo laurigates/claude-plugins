@@ -5,11 +5,11 @@ args: "[pathspec...] [--name <old-name>]... [--config <file>]"
 argument-hint: "[pathspec...] [--name <old-name>] [--config <file>]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/scan-context-leakage.py *), Bash(find *), Bash(git mv *), Read, Grep, Edit, AskUserQuestion
 created: 2026-11-06
-modified: 2026-11-14
-reviewed: 2026-11-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
-# /code-quality:code-context-leakage
+# /code-quality-plugin:code-context-leakage
 
 Projects that start as one person's tool collect names that only make sense in
 that person's context: a recipe named for when it ran (`overnight`) rather than

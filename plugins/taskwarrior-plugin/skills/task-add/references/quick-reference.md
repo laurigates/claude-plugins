@@ -6,15 +6,13 @@ check matches exactly.
 
 ## Tag naming gotcha
 
-> **Tag naming gotcha — hyphens silently break tags.** Taskwarrior parses
-> `-` mid-token as exclude-filter syntax, even inside a `+tag` argument.
-> `+blocked-on-merge` is parsed as `+blocked` AND `-on-merge`, so the tag
-> never lands and the literal `+blocked-on-merge` string ends up appended
-> to the description as plain text (urgency does not tick up). Single-
-> quoting (`'+blocked-on-merge'`) does **not** help — this is a taskwarrior
-> parser quirk, not a shell issue. Use underscores or camelCase instead:
-> `+blocked_on_merge` or `+blockedOnMerge`. The same applies to any tag
-> name containing a hyphen.
+> **Before Taskwarrior 3.5, a hyphenated tag never lands.** The CLI does not
+> accept `+blocked-on-merge` as a tag: the task gets no tag and the literal
+> string is appended to its description (urgency does not tick up), with exit 0.
+> Single-quoting (`'+blocked-on-merge'`) does not help, because the parser and
+> not the shell rejects it. 3.5.0 accepts hyphens, but a synced store may be read
+> by an older client, so use underscores or camelCase: `+blocked_on_merge` or
+> `+blockedOnMerge`.
 
 ## Agentic Optimizations
 
@@ -39,8 +37,8 @@ piped to a `jq` filter on the resolved project (`$PROJECT`), so a matching
 - **`--no-project`**: `$PROJECT` is empty, so only project-less tasks match.
 - **Report the `uuid`** with any match, so a later update addresses the task by
   it (`.claude/rules/task-id-stability.md`).
-- **`export`, never `list`**: `task bpid:"$BPID" list` exits 1 on an empty result
-  and cancels sibling tool calls in parallel batches
+- **`export`, never `list`**: `task bpid:"$BPID" list` exits 1 on an empty result,
+  which reads as a failure
   (`.claude/rules/parallel-safe-queries.md`).
 
 ## Quick Reference

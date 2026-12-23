@@ -261,14 +261,15 @@ while IFS=$'\x1f' read -r item_id draft_path item_title repo; do
     attempt=1
     while [ "$attempt" -le "$MAX_ATTEMPTS" ]; do
         out="$(create_issue "$repo" "$item_title" "$body")"
-        # The forge prints the created URL as its LAST line. A here-string
-        # avoids a producer pipe entirely, so `pipefail` can never see a
-        # SIGPIPE 141 from an early-closing reader
-        # (~/.claude/rules/shell-pipefail-grep-q.md).
-        last_line="$(tail -n1 <<<"$out")"
-        case "$last_line" in
-            https://*) issue_url="$last_line"; break ;;
-        esac
+        create_rc=$?
+        # Take the issue URL from any line, not only the last: an update notice
+        # after it read as a failure, and the retry filed a duplicate.
+        if [ "$create_rc" -eq 0 ]; then
+            issue_url="$(awk 'match($0, /https:\/\/[^ ]+\/(issues|work_items)\/[0-9]+/) { u = substr($0, RSTART, RLENGTH) } END { print u }' <<<"$out")"
+            # Created but unreadable: never retry, that would file it twice.
+            [ -n "$issue_url" ] || issue_url="CREATED_URL_UNKNOWN"
+            break
+        fi
         attempt=$((attempt + 1))
         if [ "$attempt" -le "$MAX_ATTEMPTS" ] && [ "$BACKOFF_SECONDS" -gt 0 ]; then
             sleep "$BACKOFF_SECONDS"

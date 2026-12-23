@@ -1,13 +1,13 @@
 ---
 name: attribute-router
 model: opus
-color: "#1565C0"
+color: blue
 description: Route to specialized agents based on codebase health attributes. Reads attribute data and delegates to appropriate agents by severity and category.
-tools: Read, Glob, Grep, Agent(security-audit, test, refactor, debug, performance, review, docs), TodoWrite
+tools: Read, Glob, Grep, Agent(agents-plugin:security-audit, agents-plugin:test, agents-plugin:refactor, agents-plugin:debug, agents-plugin:performance, agents-plugin:review, agents-plugin:docs), TodoWrite
 maxTurns: 30
 created: 2026-03-15
-modified: 2026-10-22
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Attribute Router Agent
@@ -48,13 +48,25 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 
 | Attribute Category | Severity | Agent | Action |
 |---|---|---|---|
-| security | critical/high | security-audit | Always route first |
-| tests | any | test | Scaffold tests, add test config |
+| security (`security`) | critical/high | security-audit | Always route first |
+| tests (`test_runner`) | any | test | Scaffold tests, add test config |
 | quality | high+ | refactor | Fix anti-patterns |
 | quality | medium | review | Code review suggestions |
 | performance | any | performance | Performance analysis |
 | docs | any | docs | Fill documentation gaps |
-| ci | any | (manual) | Report CI gaps for manual setup |
+| ci (`configure`) | any | (manual) | Report CI gaps for manual setup |
+
+The name in parentheses is the `target` value `attributes-collect` writes for that
+category. A `quality` finding with the target `configure` asks for linter or formatter
+setup, which no agent here does: report it for `/configure:linting` or
+`/configure:formatting`.
+
+Spawn these by their plugin-scoped names (`agents-plugin:security-audit`,
+`agents-plugin:test`, …); a bare name resolves only to a project or user agent.
+Spawn no other type: the type list on `Agent` in this file's `tools` is enforced
+only when this agent is the main thread (`claude --agent`). Claude Code ignores it
+in a subagent, where this table is the only limit. When this agent already runs at the
+subagent depth limit it has no `Agent` tool; report the routing plan instead.
 
 ## Agent Delegation Pattern
 
@@ -119,15 +131,15 @@ Example:
 
 **Recommended role**: Subagent
 
-The attribute router is orchestrational — it delegates to other agents. Best used as a subagent invoked by the main session or by the maintain workflow.
+The attribute router is orchestrational — it delegates to other agents. Best used as a subagent invoked by the main session.
 
 | Mode | When to Use |
 |------|-------------|
-| Subagent | Standard routing from maintain workflow or `/attributes:route` |
+| Subagent | Standard routing from the main session or `codebase-attributes-plugin:attributes-route` |
 | Teammate | Long-running session with periodic health re-checks |
 
 ## What This Agent Does NOT Do
 
-- Collect attributes (use `/attributes:collect` or `codebase_attributes` tool)
+- Collect attributes (use `codebase-attributes-plugin:attributes-collect`)
 - Fix issues directly (delegates to specialized agents)
 - Run in isolation without attribute data

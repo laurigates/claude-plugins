@@ -106,7 +106,7 @@ Every generated user-facing string in a patch must be followed by this
 inline comment so the human reviewer can polish wording:
 
 ```
-<inserted-string>  // TODO(error-swallowing): review wording
+<inserted-string>  // TODO(hidden-failures): review wording
 ```
 
 (Use the language's comment syntax: `#` in shell/Python, `//` in JS/TS/Go/
@@ -126,7 +126,7 @@ Patch:
 ```diff
 -npm publish 2>/dev/null || true
 +if ! err=$(npm publish 2>&1 >/dev/null); then
-+  echo "::error::npm publish failed: ${err:0:200}"  # TODO(error-swallowing): review wording
++  echo "::error::npm publish failed: ${err:0:200}"  # TODO(hidden-failures): review wording
 +  exit 1
 +fi
 ```

@@ -1,13 +1,13 @@
 ---
 name: configure-repo
 description: "Repo onboarding driver: .claude/ directory, SessionStart hook, install_pkgs.sh. Use when onboarding any repo to Claude Code with the claude-plugins marketplace."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *), Bash(git diff *), Bash(find *), Bash(mkdir *), Bash(test *), AskUserQuestion, TodoWrite, SlashCommand
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *), Bash(git diff *), Bash(find *), Bash(mkdir *), Bash(test *), AskUserQuestion, TodoWrite, Skill
 args: "[--check-only] [--skip-health] [--skip-migrations]"
 argument-hint: "[--check-only] [--skip-health] [--skip-migrations]"
 created: 2026-04-14
-modified: 2026-12-22
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-12-22
+reviewed: 2026-12-23
 ---
 
 # /configure:repo
@@ -62,7 +62,7 @@ If `--check-only`, annotate all subsequent steps as "(would do)" rather than doi
 
 ### Step 2: Configure plugins, permissions, and marketplace enrollment
 
-Invoke `/configure:claude-plugins --fix` using the SlashCommand tool.
+Invoke `/configure:claude-plugins --fix` using the Skill tool.
 
 This step:
 - Selects recommended plugins based on detected stack
@@ -73,23 +73,23 @@ This step:
 
 ### Step 3: Configure SessionStart hook and install script
 
-Invoke `/configure:web-session --fix` using the SlashCommand tool.
+Invoke `/configure:web-session --fix` using the Skill tool.
 
 This step generates `scripts/install_pkgs.sh` with idempotent tool installs gated on `CLAUDE_CODE_REMOTE=true`, and wires the `SessionStart` hook in `.claude/settings.json`.
 
-If the project uses language-level deps (Python, Node, Rust, Go), also invoke `/hooks:session-start-hook --remote-only` using the SlashCommand tool to add dependency installation to the hook script.
+If the project uses language-level deps (Python, Node, Rust, Go), also invoke `/hooks:session-start-hook --remote-only` using the Skill tool to add dependency installation to the hook script.
 
 ### Step 3b: Configure .gitattributes
 
-Invoke `/configure:gitattributes --fix` using the SlashCommand tool. This applies the zero-risk baseline (LF normalization for shell scripts, `linguist-generated` for build output) and surfaces any append-only-table `merge=union` candidates as recommendations. See `.claude/rules/gitattributes.md`.
+Invoke `/configure:gitattributes --fix` using the Skill tool. This applies the zero-risk baseline (LF normalization for shell scripts, `linguist-generated` for build output) and surfaces any append-only-table `merge=union` candidates as recommendations. See `.claude/rules/gitattributes.md`.
 
 ### Step 3c: Configure .gitignore
 
-Invoke `/configure:gitignore --fix` using the SlashCommand tool. This appends the managed Claude Code runtime-state block (`.claude/worktrees/`, `/worktrees/`, `.claude/scheduled_tasks.lock`, `.claude/settings.local.json`) and the OS-metadata block (`.DS_Store`) so session-generated files and Finder metadata never get committed. Additive only — existing `.gitignore` lines are left untouched.
+Invoke `/configure:gitignore --fix` using the Skill tool. This appends the managed Claude Code runtime-state block (`.claude/worktrees/`, `/worktrees/`, `.claude/scheduled_tasks.lock`, `.claude/settings.local.json`) and the OS-metadata block (`.DS_Store`) so session-generated files and Finder metadata never get committed. Additive only — existing `.gitignore` lines are left untouched.
 
 ### Step 3d: Configure .worktreeinclude
 
-Invoke `/configure:worktreeinclude` using the SlashCommand tool. This inspects the gitignored files actually present in the repo and proposes a `.worktreeinclude` so Claude Code copies per-environment inputs (`.env`, local secrets, local config) into new worktrees. It confirms the include set interactively, so run it without `--fix` on the happy path; skip it silently if the repo has no gitignored inputs worth copying.
+Invoke `/configure:worktreeinclude` using the Skill tool. This inspects the gitignored files actually present in the repo and proposes a `.worktreeinclude` so Claude Code copies per-environment inputs (`.env`, local secrets, local config) into new worktrees. It confirms the include set interactively, so run it without `--fix` on the happy path; skip it silently if the repo has no gitignored inputs worth copying.
 
 ### Step 4: Offer migrations (unless --skip-migrations)
 
@@ -108,7 +108,7 @@ Migrations are **not** part of the happy path. If the user declines all migratio
 
 ### Step 5: Validate with health check (unless --skip-health)
 
-Invoke `/health:check` using the SlashCommand tool.
+Invoke `/health:check` using the Skill tool.
 
 Parse the health check output. If any checks fail:
 - Report the specific failures

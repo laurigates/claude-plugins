@@ -1,10 +1,10 @@
 ---
 name: harness-tool-errors
 description: Claude Code harness tool errors — Read on a missing path, directory or oversized file; Edit before Read or after a formatter; Bash permission denials. Use when a Read, Edit, Write or Bash call errors.
-allowed-tools: Read, Glob, Grep, Edit, Bash(ls *), Bash(git status *), TodoWrite
+allowed-tools: Read, Glob, Grep, Edit, Bash(ls *), Bash(grep *), Bash(git status *)
 created: 2026-09-24
-modified: 2026-09-25
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Harness Tool Errors
@@ -23,7 +23,7 @@ are the failure modes those hooks don't catch.
 
 | Use this skill when... | Use something else when... |
 |---|---|
-| `Read` errors on a missing path, `EISDIR`, or "exceeds maximum allowed tokens" | An empty *search* result is about to gate an action → `tool-result-traps` |
+| `Read` errors on a missing path, `EISDIR`, "exceeds maximum allowed tokens", or returns a `PARTIAL view` | An empty *search* result is about to gate an action → `tool-result-traps` |
 | `Edit`/`Write` refuses with "has not been read yet" or "modified since read" | Finding every reference to a symbol before changing it → `code-quality-plugin:ast-grep-search` |
 | A Bash call returns "Permission to use Bash has been denied" | A hook blocked the command with a message → `handling-blocked-hooks.md` |
 | A WebFetch returns 404/403/timeout | The fetch worked but the page is empty → `documentation-plugin:docs-fetch-fallbacks` |
@@ -41,9 +41,12 @@ no longer resolves.
 # Wrong — three Reads against guessed paths
 Read("/abs/a"); Read("/abs/b"); Read("/abs/c")
 
-# Correct — one Glob tells you which exist
-Glob(pattern="/abs/*")
+# Correct — one listing tells you which exist
+Bash("ls -d /abs/a /abs/b /abs/c")
 ```
+
+`Glob` and `Grep` are absent by default on macOS, Linux and WSL; use `ls`, `find`
+and `grep` through Bash there. Where the two tools exist, they work as well.
 
 **Agent threads always reset cwd between Bash calls.** Always pass
 absolute paths from an agent prompt; never assume the cwd is preserved.
@@ -58,23 +61,28 @@ directory`. The error message doesn't suggest the alternative.
 Read(file_path="/abs/path/to/dir")     # → EISDIR
 
 # Correct
-Glob(pattern="/abs/path/to/dir/**/*.md")
 Bash("ls -1 /abs/path/to/dir")
+Bash("find /abs/path/to/dir -name '*.md'")
 ```
 
-### Read refuses files >25000 tokens
+### Read returns only part of a file over 25000 tokens
+
+A whole-file Read over the token limit returns the first page with a `PARTIAL
+view` notice, so the end of the file is missing although the call succeeded. A
+file over 256 KB, or an `offset`/`limit` range over the limit, is an error:
 
 ```
 File content (164836 tokens) exceeds maximum allowed tokens (25000).
 ```
 
 Common offenders: vendored JSON dumps, generated schemas, lockfiles,
-transcripts, large generated docs. **Locate the section with Grep first,
-then page Read with `offset`/`limit`.**
+transcripts, large generated docs. **Locate the section with a search first,
+then page Read with `offset`/`limit`.** Pass `allow_large: true` only when the
+whole file is needed.
 
 ```
-Grep(pattern="needle", path="/abs/path", output_mode="content", -n=true)
-Read(file_path="/abs/path", offset=420, limit=80)
+Bash("grep -n 'needle' /abs/path/file")
+Read(file_path="/abs/path/file", offset=420, limit=80)
 ```
 
 ## Edit / Write tool
@@ -86,6 +94,11 @@ a previous Claude Code session does not satisfy the requirement. Error
 signature:
 
 > File has not been read yet. Read it first before writing to it.
+
+A `PARTIAL view` read does not count. Two things do: viewing the one file with
+`cat`, `head`, `sed -n 'X,Yp'`, `grep` or `rg` (no pipe or redirect), and, on
+models newer than Opus 4.6 and Haiku 4.5, `Edit` on an unread file that could be
+read without a prompt. Read first anyway: an edit composed from memory misses.
 
 At the start of an editing turn, batch-Read every file you intend to
 touch. Then do the Edits. Do not interleave a Read-immediately-before-
@@ -100,6 +113,10 @@ build watcher, or concurrent coworker agent rewrote it between your
 
 > File has been modified since read, either by the user or by a linter.
 
+`Edit` now applies anyway when `old_string` still matches exactly one place, and
+its result says the file carries other changes. Re-read then too, before an edit
+that depends on the surrounding lines.
+
 Re-trigger triggers:
 
 | After this happens… | Re-Read before next Edit |
@@ -111,7 +128,7 @@ Re-trigger triggers:
 | A long background Bash ran while you were editing | The files it wrote |
 
 Do not retry the Edit blindly — issue a fresh Read first, then re-craft
-the Edit against the new line numbers.
+`old_string` from the new text.
 
 ### Edit surgically; don't rewrite the file
 
@@ -124,8 +141,7 @@ no values and still reformats untouched siblings — rewriting one `.mcp.json`
 entry collapsed inline `args` across six unrelated servers, nearly shipping
 that churn in ten PRs. Splice the target span in the raw text instead.
 
-`Edit` refuses on a file unread this session, so "read it first" is already a
-harness invariant. The uncovered half — checking what *else* depends on what
+The harness checks that the text you replace is really there. The uncovered half — checking what *else* depends on what
 you are changing — has its own ladder (LSP → `ast-grep` → `rg`) in
 `code-quality-plugin:ast-grep-search` § *Find references with the sharpest
 instrument*.

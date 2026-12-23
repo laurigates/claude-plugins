@@ -72,12 +72,12 @@ waste; the rest is the scan.
 
 On a `pull_request` run, `anthropics/claude-code-action` treats the PR head as
 untrusted and restores agent configuration from `origin/<base>` before Claude
-starts: `.claude/`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `.claude.json`,
+starts: `.claude/`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`, `.claude.json`,
 `.gitmodules`, `.ripgreprc` and `.husky`. The PR's own copies go to
 `.claude-pr/`. The action log says so:
 
 ```
-Restoring .claude, .mcp.json, .claude.json, .gitmodules, .ripgreprc, CLAUDE.md, CLAUDE.local.md, .husky from origin/main (PR head is untrusted)
+Restoring .claude, .mcp.json, .claude.json, .gitmodules, .ripgreprc, CLAUDE.md, CLAUDE.local.md, AGENTS.md, .husky from origin/main (PR head is untrusted)
 ```
 
 On a PR that edits any of those paths, `Read`, `Glob` and `Grep` see the base
@@ -93,8 +93,8 @@ versions are:
 
 ```yaml
 prompt: |
-  The action restored .claude/, CLAUDE.md, CLAUDE.local.md, .mcp.json,
-  .claude.json, .gitmodules, .ripgreprc and .husky from the base branch, so the
+  The action restored .claude/, CLAUDE.md, CLAUDE.local.md, AGENTS.md,
+  .mcp.json, .claude.json, .gitmodules, .ripgreprc and .husky from the base branch, so the
   working tree does not show this PR's versions of them. Read the PR's copies
   with `git show HEAD:<path>` or under .claude-pr/, and search them with
   `git grep <pattern> HEAD -- <path>`.

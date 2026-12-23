@@ -1,0 +1,1 @@
+| The `git-pr` body audit reported issues as not auto-closing when the body said `Close #N`, `fix #N`, `fixed: #N` or `resolved #N`. | The regex knew only `closes`, `fixes` and `resolves`; GitHub closes on nine forms, with or without a colon. | Case 5 in `plugins/git-plugin/skills/git-pr/scripts/tests/test-git-pr.sh`. | git-plugin review (no issue) |

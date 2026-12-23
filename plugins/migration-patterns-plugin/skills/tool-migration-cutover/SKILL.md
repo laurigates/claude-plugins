@@ -3,8 +3,8 @@ name: tool-migration-cutover
 description: "Migrating tools (Dependabot to Renovate, PAT to GitHub App, linter swaps). Use when removing the incumbent, to verify the new one runs, or on whole-file reformat churn from a leftover tool."
 allowed-tools: Bash(gh run list *), Bash(gh issue list *), Bash(gh api *), Bash(oxfmt *), Bash(prettier *), Bash(git add *), Bash(bunx lint-staged *), Read, Grep, Glob, Edit, TodoWrite
 created: 2026-08-08
-modified: 2026-11-14
-reviewed: 2026-09-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Tool-Migration Cutover: Verify the Replacement Is *Operational* Before Deprecating the Incumbent
@@ -53,7 +53,7 @@ lands — but cannot be merged prematurely by you or anyone else.
   usually quota.
 - **Side effects appeared on the target** — the dashboard issue, the branch, the
   PR. `gh issue list --search "Dependency Dashboard in:title"`,
-  `gh api repos/<o>/<r>/branches --jq '.[].name|select(startswith("renovate/"))'`.
+  `gh api --paginate repos/<o>/<r>/branches --jq '.[].name|select(startswith("renovate/"))'`.
 - **Credentials/secrets are present where consumed** — the secret/variable on the
   consuming repo, not just "set upstream" (in the IaC runner/CI/a vault). The push from
   upstream to the repo is a separate step that can itself be blocked.
@@ -71,8 +71,8 @@ provisioning, and gate the draft merges on a verified Renovate run.
 Two Renovate/Bun facts that fell out of the same investigation, worth not
 re-deriving:
 
-- **There is no bun `postUpdateOptions` value** (`bunDedupe` does not exist;
-  allowed values are npm/pnpm/yarn/bundler/go/nuget only). An invented value
+- **There is no bun `postUpdateOptions` value** (`bunDedupe` does not exist; none
+  of the allowed values is for bun). An invented value
   fails Renovate's `allowedValues` validation and breaks the **whole config** —
   for the *global* self-hosted config, that breaks every repo. Verify enum values
   against the Renovate docs before adding them.
@@ -123,10 +123,12 @@ already-committed code** is the leftover. Run it — do not argue about which
 
 ### Swapping the command is not enough — simulate the real hook
 
-Replacing `prettier --write` with `oxfmt` in `lint-staged` looks done and can be
-silently broken: oxfmt is a JS/TS formatter and **errors on a `package.json`
-target**, where prettier silently handled json/css/md. Run the actual hook
-against staged files before trusting it:
+Replacing `prettier --write` with `oxfmt` in `lint-staged` looks done and can
+still fail on some commits: the two tools do not cover the same files. oxfmt
+exits 2 ("Expected at least one target file") when every staged path is one it
+ignores or cannot format, such as a lockfile, unless it gets
+`--no-error-on-unmatched-pattern`. Run the actual hook against staged files
+before trusting it:
 
 ```
 git add <a badly-formatted .tsx> && bunx lint-staged
@@ -153,6 +155,7 @@ commit by whoever touches a file, usually misattributed to "the formatter did
 something weird".
 Gating on a positive operational signal, and staging the removal as a draft in
 the meantime, costs one extra "is it actually running?" check and converts a
-silent multi-week coverage gap into a no-op wait. This is the migration-time
-sibling of `verify-upstream-before-patching.md` (check reality before acting) and
-`ci-cd-multirepo.md` (fetch-first before diagnosing CI).
+silent multi-week coverage gap into a no-op wait.
+
+Related: `git-plugin:git-upstream-fix-check` (check reality before patching) and
+`github-actions-plugin:multirepo-ci-cd` (fetch first before diagnosing CI).

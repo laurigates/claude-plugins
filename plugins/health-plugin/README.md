@@ -21,7 +21,7 @@ Diagnose and fix Claude Code configuration issues including plugin registry, set
 
 | Scope | Covers | Internal skill |
 |-------|--------|----------------|
-| `registry` | Orphaned `projectPath` entries, stale `enabledPlugins` keys (addresses [#14202](https://github.com/anthropics/claude-code/issues/14202)) | `health-plugins` |
+| `registry` | Orphaned `projectPath` entries, stale `enabledPlugins` keys | `health-plugins` |
 | `stack` | Enabled plugins vs project tech stack | `health-audit` |
 | `agentic` | Bare CLI commands missing compact/fail-fast/JSON flags; stale `reviewed` dates | `health-agentic-audit` |
 | `runtime` | `~/.claude.json` bloat (dead projects/githubRepoPaths, orphaned MCP, legacy per-project history), `history.jsonl` growth, `cleanupPeriodDays` validity. Read-only | `check-runtime.sh` |
@@ -262,13 +262,15 @@ It complements the portfolio run tracked in #2319 rather than replacing it:
 
 This is a known issue ([#14202](https://github.com/anthropics/claude-code/issues/14202)) where project-scoped plugins incorrectly appear as globally installed.
 
-```bash
-# Diagnose the issue
-/health:check --scope=registry
+`/health:check --scope=registry` shows which projects the plugin is recorded for.
+Install it from the project that lacks it:
 
-# Fix automatically
-/health:check --scope=registry --fix
+```bash
+claude plugin install <plugin>@<marketplace> --scope project   # or --scope local
 ```
+
+`--fix` removes entries whose project directory no longer exists; it installs
+nothing.
 
 ### Full Environment Health Check
 
@@ -375,7 +377,7 @@ Prompt history now lives in `~/.claude/history.jsonl`. The `cleanupPeriodDays` s
 
 | Symptom | Likely Cause | Command |
 |---------|--------------|---------|
-| Plugin not working | Wrong projectPath in registry | `/health:check --scope=registry --fix` |
+| Plugin not working | Installed for another project only | `claude plugin install <plugin>@<marketplace> --scope project` |
 | A fixed bug still fires in one project | Project-scope install pinned below the user-scope version (`scope_lag`, from `check-plugin-scope-lag.sh`) | `/health:check`, then the `plugin-registry` skill to repair the entry |
 | Irrelevant plugins enabled | No relevance audit done | `/health:check --scope=stack --fix` |
 | Permission denied | Missing allow pattern | Check settings-configuration skill |

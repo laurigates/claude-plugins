@@ -5,8 +5,8 @@ args: "[text or file path]"
 allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 argument-hint: <text to distill> or <path to file>
 created: 2026-02-14
-modified: 2026-02-14
-reviewed: 2026-02-14
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /prose:distill
@@ -17,9 +17,9 @@ Distill verbose text to its concentrated essence — the art of compression with
 
 | Use this skill when... | Use something else when... |
 |------------------------|---------------------------|
-| Text is wordy and needs tightening | You need to change tone or register (use prose-tone) |
-| Redundant phrases need removing | You need to restructure document flow (use prose-structure) |
-| User says "condense", "tighten", "shorten" | You need to adapt for a specific audience (use prose-audience) |
+| Text is wordy and needs tightening | Checking a draft against the house rubric before it ships → `/prose:check` |
+| Redundant phrases need removing | Turning scattered notes into a plan → `/prose:synthesize` |
+| User says "condense", "tighten", "shorten" | The request is for another tone, structure or audience: rewrite, not distill |
 | Preserving all meaning while reducing length | Summarizing (lossy) rather than distilling (lossless) |
 
 ## Core Principles
@@ -131,5 +131,5 @@ Note: "may" is preserved — it's a genuine qualification, not a hedge.
 |---------|----------|
 | Short text (< 100 words) | Distill inline, show before/after |
 | Medium text (100-500 words) | Distill in sections, show word count reduction |
-| Long text or file (> 500 words) | Read file, distill, write result, show stats |
+| Long text or file (> 500 words) | Read the file and edit it in place only if the user asked for that; otherwise show the result. Show stats |
 | Preserving technical accuracy | Flag any cuts that might alter technical meaning |

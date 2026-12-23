@@ -4,8 +4,8 @@ description: Bun runtime workflows for running scripts, testing, building, and i
 user-invocable: false
 allowed-tools: Bash(bun test *), Bash(bun build *), Bash(bun init *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2025-12-20
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Bun Development
@@ -79,7 +79,7 @@ bunx <package>
 bunx typescript@5.0 --help
 
 # When binary differs from package
-bunx -p @angular/cli ng new app
+bunx -p @angular/cli ng version
 
 # Force Bun runtime
 bunx --bun vite dev
@@ -106,7 +106,10 @@ bun test -t "login"
 # Minimal dots reporter
 bun test --dots
 
-# Fail fast
+# Only failures and the summary
+bun test --only-failures
+
+# Fail fast (stops before the coverage table, so leave it out with --coverage)
 bun test --bail
 bun test --bail=3  # Stop after 3 failures
 
@@ -204,8 +207,11 @@ bun build ./src/index.ts --outdir=dist --splitting
 ### Quick Init
 
 ```bash
-# Interactive blank project
+# Prompts for a template in a terminal
 bun init
+
+# Blank project, no prompts
+bun init -y
 
 # With template
 bun init --react my-app
@@ -232,8 +238,8 @@ bun create <user>/<repo> destination
 | Coverage | `bun test --coverage --coverage-reporter=lcov` |
 | Silent run | `bun run --silent <script>` |
 | Watch dev | `bun --watch run dev` |
-| Prod build | `bun build --minify --sourcemap=external --outdir=dist` |
-| Compile | `bun build --compile --minify ./app.ts` |
+| Prod build | `bun build ./src/index.ts --minify --sourcemap=external --outdir=dist` |
+| Compile | `bun build --compile --minify ./app.ts --outfile myapp` |
 | Memory save | `bun run --smol <script>` |
 
 ## Quick Reference
@@ -267,7 +273,7 @@ bun create <user>/<repo> destination
 | `--outdir` | Output directory |
 | `--outfile` | Output file (single/compile) |
 | `--minify` | Minify output |
-| `--sourcemap` | none/inline/external |
+| `--sourcemap` | none/linked/inline/external; `external` omits the `sourceMappingURL` comment |
 | `--target` | browser/bun/node |
 | `--compile` | Standalone executable |
 | `--splitting` | Enable code splitting |
@@ -277,5 +283,5 @@ bun create <user>/<repo> destination
 
 | Variable | Description |
 |----------|-------------|
-| `BUN_OPTIONS` | Global CLI flags |
+| `BUN_OPTIONS` | Flags added to every `bun` command. While it is set, `bun init my-app` creates `init/` instead (1.4.5, 1.5.0): unset it for that command |
 | `NODE_ENV` | Environment (production/development) |

@@ -1,0 +1,1 @@
+| `nano_banana_pro.py` exited 0 when no image was made, and ignored a mistyped reference image in a paid render | An empty result only skipped the success message, and missing reference paths were not checked | `plugins/tools-plugin/scripts/tests/test-generate-image-exit.sh` | PR #TBD |

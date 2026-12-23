@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: cargo-nextest
 description: "cargo-nextest: fast Rust test runner with parallel execution and advanced filtering. Use when running tests, setting up CI, or diagnosing flaky/slow tests."
 user-invocable: false
-allowed-tools: Bash(cargo nextest run *), Bash(cargo test *), Bash(cargo llvm-cov nextest *), Read, Grep, Glob
+allowed-tools: Bash(cargo nextest run *), Bash(cargo nextest list *), Bash(cargo test *), Bash(cargo llvm-cov nextest *), Read, Grep, Glob
 ---
 
 # cargo-nextest - Next-Generation Test Runner
@@ -86,7 +86,8 @@ slow-timeout = { period = "60s", terminate-after = 2 }
 
 [profile.ci.junit]
 # JUnit XML output for CI
-path = "target/nextest/ci/junit.xml"
+# Relative to target/nextest/<profile>/, so this is target/nextest/ci/junit.xml
+path = "junit.xml"
 ```
 
 ## Test Filtering with Expression Language
@@ -108,19 +109,25 @@ cargo nextest run -E 'test(auth) and not test(slow)'
 cargo nextest run -E 'kind(test)'
 
 # Run only unit tests in library
-cargo nextest run -E 'kind(lib) and test(/)'
+cargo nextest run -E 'kind(lib)'
 ```
 
 ### Expression Operators
 
-- `test(pattern)` - Match test name (regex)
-- `binary(pattern)` - Match binary name
-- `package(pattern)` - Match package name
+- `test(name)` - Match test names that contain `name`
+- `binary(glob)` - Match binary name
+- `package(glob)` - Match package name
 - `kind(type)` - Match test kind (lib, bin, test, bench, example)
-- `platform(os)` - Match target platform
+- `platform(host)` / `platform(target)` - Match what the test was built for (`host` covers proc-macro crates)
 - `not expr` - Logical NOT
 - `expr and expr` - Logical AND
 - `expr or expr` - Logical OR
+
+Any matcher also takes an explicit form: `test(/^auth_.*ok$/)` (regex),
+`test(#auth_*)` (glob), `test(=auth_ok)` (exact), `package(~api)` (contains). A
+`package()` or `binary()` pattern that matches nothing in the workspace is a
+parse error, not an empty run. A filter that selects no tests exits with an
+error unless `--no-tests=pass` is given.
 
 ## Parallel Execution
 
@@ -139,7 +146,7 @@ cargo nextest run --test-threads 4
 cargo nextest run --test-threads 1
 
 # Use all available cores
-cargo nextest run --test-threads 0
+cargo nextest run --test-threads num-cpus
 ```
 
 ## Output Formats
@@ -148,13 +155,13 @@ cargo nextest run --test-threads 0
 # Human-readable output (default)
 cargo nextest run
 
-# JSON output for programmatic parsing
-cargo nextest run --message-format json
+# List tests as JSON (stable format)
+cargo nextest list --message-format json
 
-# JSON with test output
-cargo nextest run --message-format json-pretty
+# Run results as JSON lines (experimental, off without the variable)
+NEXTEST_EXPERIMENTAL_LIBTEST_JSON=1 cargo nextest run --message-format libtest-json
 
-# Generate JUnit XML for CI
+# Generate JUnit XML for CI (needs [profile.ci.junit], see above)
 cargo nextest run --profile ci
 
 # Combine with cargo-llvm-cov for coverage
@@ -169,8 +176,8 @@ cargo llvm-cov nextest --html
 # Retry flaky tests automatically
 retries = 3
 
-# Detect tests that pass on retry
-[profile.default.overrides]
+# More retries for known-flaky tests. Overrides are an array: use [[ ]]
+[[profile.default.overrides]]
 filter = 'test(flaky_)'
 retries = 5
 ```
@@ -179,7 +186,7 @@ retries = 5
 # Run with retries
 cargo nextest run --retries 3
 
-# Show retry statistics
+# Print failures as they happen and again at the end
 cargo nextest run --retries 3 --failure-output immediate-final
 ```
 
@@ -193,6 +200,10 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write         # publish-unit-test-result-action
+      pull-requests: write  # its PR comment
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -233,7 +244,7 @@ slow-timeout = { period = "30s", terminate-after = 3 }
 [test-groups.database]
 max-threads = 1  # Serialize database tests
 
-[profile.default.overrides]
+[[profile.default.overrides]]
 filter = 'test(db_)'
 test-group = 'database'
 
@@ -264,8 +275,8 @@ default-filter = 'all()'
 
 # Per-package overrides
 [[profile.default.overrides]]
-filter = 'package(slow_tests)'
-test-threads = 1
+filter = 'package(slow_tests)'  # must name a package in the workspace
+threads-required = 'num-test-threads'  # run each of these alone
 slow-timeout = { period = "120s" }
 ```
 
@@ -276,7 +287,7 @@ slow-timeout = { period = "120s" }
 | Execution model | In-process | Per-test process |
 | Parallelism | Thread-based | Process-based |
 | Test isolation | Shared state | Complete isolation |
-| Output format | Limited | Rich (JSON, JUnit) |
+| Output format | Limited | Rich (JUnit; JSON experimental) |
 | Flaky test handling | Manual | Built-in retries |
 | Doctests | Supported | Not supported |
 | Performance | Good | Excellent |
@@ -347,5 +358,5 @@ failure-output = "immediate-final"
 
 - [nextest documentation](https://nexte.st/)
 - [Configuration reference](https://nexte.st/docs/configuration/)
-- [Expression language](https://nexte.st/docs/running/)
+- [Expression language](https://nexte.st/docs/filtersets/)
 - [CI Features](https://nexte.st/docs/ci-features/archiving/)

@@ -2,12 +2,12 @@
 name: git-api-pr
 description: "GitHub API PR creation without local git. Use when submitting file changes as a PR without local commits — quick fixes, typos, config updates, or bypassing local git state."
 args: "<file...> --title <title> [--base <branch>] [--branch <name>] [--body <text>] [--draft] [--delete]"
-allowed-tools: Bash(gh api *), Bash(gh pr *), Bash(gh repo *), Bash(base64 *), Bash(git remote *), Bash(mktemp *), Read, TodoWrite
+allowed-tools: Bash(gh api *), Bash(gh pr *), Bash(gh repo *), Bash(base64 *), Bash(git remote *), Bash(mktemp *), Bash(git ls-files *), Read, Write, TodoWrite
 argument-hint: '<files...> --title "type(scope): description"'
 disable-model-invocation: true
 created: 2026-02-15
-modified: 2026-10-09
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 ## When to Use This Skill
@@ -23,7 +23,6 @@ reviewed: 2026-04-29
 ## Context
 
 - Repo: !`git remote -v`
-- Default branch (configured): !`git config --default '' --get init.defaultBranch`
 - Auth: !`gh auth status`
 - Working dir: !`pwd`
 
@@ -35,7 +34,7 @@ Parse these from `$ARGUMENTS`:
 |-----------|----------|-------------|
 | `$@` (positional) | Yes | One or more file paths to create/update in the repo |
 | `--title <text>` | Yes | PR title — use conventional commit format |
-| `--base <branch>` | No | Base branch (default: repo default branch from context) |
+| `--base <branch>` | No | Base branch (default: the repo's default branch) |
 | `--branch <name>` | No | New branch name (auto-generated from title if omitted) |
 | `--body <text>` | No | PR body/description |
 | `--draft` | No | Create as draft PR |
@@ -55,7 +54,7 @@ Execute this server-side PR creation workflow:
    - Verify the local file exists using Read tool
    - Resolve to a repo-relative path (strip leading `./` or working directory prefix)
 4. Determine the repo from context (`$REPO`)
-5. Determine base branch: use `--base` if provided, otherwise use default branch from context
+5. Determine base branch: use `--base` if provided, otherwise read the repo's default branch: `gh api repos/$REPO --jq .default_branch`
 
 ### Step 2: Resolve base branch state
 
@@ -83,11 +82,12 @@ For each file path:
 
 ```bash
 # Base64-encode the file content and create a blob
-BLOB_SHA=$(gh api repos/$REPO/git/blobs \
-  -f content="$(base64 < "$FILE_PATH" | tr -d '\n')" \
-  -f encoding=base64 \
-  -q .sha)
+BLOB_SHA=$(base64 < "$FILE_PATH" | tr -d '\n' \
+  | gh api repos/$REPO/git/blobs -F content=@- -f encoding=base64 -q .sha)
 ```
+
+`-F content=@-` reads the value from stdin. An inline `-f content="$(base64 …)"`
+fails with `Argument list too long` for files over about 96 KB.
 
 Track each `{path, blob_sha}` pair for the tree creation in Step 5.
 
@@ -107,6 +107,10 @@ For each file to **update/create**, add a tree entry:
 {"path": "relative/path/to/file", "mode": "100644", "type": "blob", "sha": "<blob_sha>"}
 ```
 
+Use the file's real mode: `git ls-files -s -- "$FILE_PATH"` prints it in the first
+column (`100755` for an executable). Writing `100644` for a script drops its
+executable bit.
+
 For each file to **delete**, add a tree entry:
 ```json
 {"path": "relative/path/to/file", "mode": "100644", "type": "blob", "sha": null}
@@ -115,12 +119,13 @@ For each file to **delete**, add a tree entry:
 Create the tree:
 ```bash
 TREE_SHA=$(gh api repos/$REPO/git/trees \
-  -f base_tree="$BASE_TREE" \
   --input "$TREE_FILE" \
   -q .sha)
 ```
 
-Note: The `--input` file must contain the full JSON body with a `tree` array. Example:
+The `--input` file must contain the full JSON body, `base_tree` included: with
+`--input`, `gh` moves `-f` fields to the query string, where the API ignores
+`base_tree` and the new tree then holds only the listed files. Example:
 ```json
 {
   "base_tree": "<BASE_TREE>",

@@ -3,8 +3,8 @@ name: kernel-lore-search
 description: "Search kernel mailing lists via lore git mirrors. Use when checking prior art before a report, verifying a quote, or finding a sent message."
 allowed-tools: Bash(git ls-remote *), Bash(git clone *), Bash(git fetch *), Bash(git log *), Bash(git show *), Bash(grep *), Read, Grep, Glob
 created: 2026-11-02
-modified: 2026-11-14
-reviewed: 2026-11-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Kernel Lore Search
@@ -44,6 +44,8 @@ git clone -q --mirror https://lore.kernel.org/linux-xfs/git/0.git linux-xfs-0.gi
 - **Partial clone does not help:** `--filter=blob:none` printed
   `filtering not recognized by server, ignoring` and fetched everything. The
   full linux-xfs epoch 0 holds about 174,000 messages (2006–2026).
+- To read only recent messages, `git clone --mirror --depth 50 …` takes seconds.
+  A search over it covers those 50 messages and nothing older.
 - Update an existing clone with `git fetch origin`; it is fast.
 
 ## 3. Search
@@ -105,8 +107,7 @@ lore URL where the investigation is tracked.
 bugzilla.kernel.org has a REST API, for example
 `https://bugzilla.kernel.org/rest/bug?product=File%20System&component=XFS&summary=fiemap`.
 Many subsystems, XFS among them, work on the mailing list rather than in
-bugzilla, so an empty result there is weak evidence. (A research agent used the
-API in 2026-11; the URL shape here is from its report, not re-run.)
+bugzilla, so an empty result there is weak evidence.
 
 ## Agentic Optimizations
 

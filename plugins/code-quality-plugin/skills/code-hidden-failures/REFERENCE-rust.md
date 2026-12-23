@@ -31,10 +31,10 @@ This skill's job is to find the *runtime* suppressions — the places where
 `rs-let-underscore-result` and `rs-ok-discard` are executable rules in
 [`rules/lib/`](rules/lib/) — run them (and the rest of the errors catalog) with
 `ast-grep scan -c rules/sgconfig.yml --json=compact <path>`. The remaining
-patterns that are not yet rules stay as per-pattern `sg` commands:
+patterns that are not yet rules stay as per-pattern commands:
 
 ```bash
-sg -p '$EXPR.map_err(|_| $$)' --lang rust
+ast-grep -p '$EXPR.map_err(|_| $V)' --lang rust
 ```
 
 Better: run `cargo clippy -- -W clippy::let_underscore_must_use -W clippy::unused_io_amount`.
@@ -45,7 +45,7 @@ Better: run `cargo clippy -- -W clippy::let_underscore_must_use -W clippy::unuse
 |---------|-----|
 | `let _: () = <expr>;` — explicit unit binding to assert expression shape | Not a Result |
 | `let _ = tx.send(msg);` on a `mpsc::Sender` where receiver drop is expected | Channel close semantics |
-| `drop(<guard>)` or `let _ = <guard>;` on RAII guards (locks, spans) | Intentional lifetime extension |
+| `drop(<guard>)` on RAII guards (locks, spans) | Ends the guard early on purpose. `let _ = mutex.lock();` is not this: `_` drops the guard at once, so the lock is never held (rustc denies it as `let_underscore_lock`). Report it as High |
 | `.unwrap_or_default()` on an `Option<String>` in display code | Option, not Result |
 | Inside a `Drop` impl | Panicking in Drop is worse than swallowing |
 
@@ -79,7 +79,7 @@ let _ = cleanup();
 
 // After
 if let Err(err) = cleanup() {
-    eprintln!("warn: cleanup failed: {err}"); // TODO(error-swallowing): review wording
+    eprintln!("warn: cleanup failed: {err}"); // TODO(hidden-failures): review wording
     std::process::exit(1);
 }
 ```

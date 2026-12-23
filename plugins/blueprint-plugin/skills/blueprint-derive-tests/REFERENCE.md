@@ -214,11 +214,11 @@ Then: {expected behavior after the fix}
 
 ```bash
 # Fix commits with files changed (compact)
-git log --format="%H|%ai|%s" {scope} | \
-  grep -E "^\w+\|.*\|fix(\(.*\))?:" | \
-  while IFS='|' read sha date subject; do
-    files=$(git diff-tree --no-commit-id --name-only -r "$sha" | tr '\n' ',')
-    echo "$sha|$date|$subject|$files"
+git log --format="%H|%cs|%s" --max-count=200 | \
+  grep -E '^[a-f0-9]+\|[0-9-]+\|fix(\([^)]*\))?!?:' | \
+  while IFS='|' read -r sha day subject; do
+    files=$(git show --name-only --format= "$sha" | tr '\n' ',')
+    echo "$sha|$day|$subject|$files"
   done
 ```
 
@@ -226,20 +226,20 @@ git log --format="%H|%ai|%s" {scope} | \
 
 ```bash
 # Returns non-empty if commit touches test files
-git diff-tree --no-commit-id --name-only -r {SHA} | \
-  grep -E "(test|spec|_test\.|\.test\.)" || true
+git show --name-only --format= {SHA} | \
+  grep -E '(^|/)(tests?|spec|__tests__|e2e)/|(^|/)test_|[._-](test|tests|spec)\.|(Test|Tests|Spec)\.' || true
 ```
 
 ### Find test files for a source file
 
 ```bash
 # TypeScript/JavaScript
-source_name=$(basename "$file" | sed 's/\.\(ts\|tsx\|js\|jsx\)$//')
-find . -name "${source_name}.test.*" -o -name "${source_name}.spec.*" 2>/dev/null
+source_name=$(basename "$file" | sed -E 's/\.(tsx?|jsx?)$//')
+find . -path ./node_modules -prune -o \( -name "${source_name}.test.*" -o -name "${source_name}.spec.*" \) -print
 
 # Python
 source_name=$(basename "$file" .py)
-find . -name "test_${source_name}.py" -o -name "${source_name}_test.py" 2>/dev/null
+find . -path ./.venv -prune -o \( -name "test_${source_name}.py" -o -name "${source_name}_test.py" \) -print
 
 # Go
 source_name=$(basename "$file" .go)
@@ -250,18 +250,8 @@ find . -name "${source_name}_test.go" 2>/dev/null
 
 ```bash
 # Check 5 commits after a given SHA for test-related changes
-git log --format="%H %s" {SHA}~1..{SHA}~6 2>/dev/null | \
+git log --reverse --format="%H %s" {SHA}..HEAD | head -5 | \
   grep -iE "test(\(.*\))?:|add.*test|test.*for" || true
-```
-
-### Scope-filtered analysis
-
-```bash
-# Filter commits by scope
-git log --format="%H %s" {scope} | grep -E "^\w+ \w+\({AREA}\)"
-
-# Filter commits by file path
-git log --format="%H %s" {scope} -- "{AREA}/"
 ```
 
 ## Error Handling

@@ -1,13 +1,13 @@
 ---
 name: performance
 model: opus
-color: "#E65100"
+color: orange
 description: Performance analysis and profiling. Identifies bottlenecks, analyzes profiler output, benchmarks code, and recommends optimizations. Use when investigating slow code or system performance issues.
 tools: Glob, Grep, Read, Bash(hyperfine *), Bash(py-spy *), Bash(perf *), Bash(time *), Bash(npm run *), Bash(cargo bench *), Bash(go test -bench *), Bash(git status *), Bash(git diff *), TodoWrite
 maxTurns: 25
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Performance Agent
@@ -59,7 +59,7 @@ py-spy record -o profile.svg -- python script.py 2>&1
 ```bash
 node --prof script.js 2>&1
 node --prof-process isolate-*.log 2>&1
-node --inspect script.js  # For Chrome DevTools
+node --cpu-prof script.js 2>&1  # writes CPU.*.cpuprofile (JSON)
 ```
 
 ### Rust
@@ -82,7 +82,7 @@ hyperfine 'command1' 'command2' 2>&1  # Comparative benchmarking
 | Missing index | Slow DB queries | Add appropriate index |
 | Synchronous I/O | Thread blocking | Async/concurrent I/O |
 | Memory allocation | GC pressure | Object pooling, reduce allocations |
-| Algorithm complexity | Exponential slowdown | Better data structure/algorithm |
+| Algorithm complexity | Time grows faster than input size | Better data structure/algorithm |
 | Lock contention | Poor parallelism | Fine-grained locks, lock-free |
 | Unnecessary serialization | CPU-bound | Cache, avoid repeated work |
 | Large payload | Network latency | Pagination, compression, streaming |

@@ -12,7 +12,7 @@ shows red boxes on load. Instead of hunting through ComfyUI-Manager:
 ```sh
 comfy node install-deps --workflow user/default/workflows/<topic>/<file>.json
 # Then ask the user to:
-# ! sudo systemctl restart comfyui.service
+#   sudo systemctl restart comfyui.service
 ```
 
 Restart is required so the new nodes import. `--workflow` accepts both
@@ -20,39 +20,31 @@ Restart is required so the new nodes import. `--workflow` accepts both
 
 ### Running a workflow headlessly
 
-`comfy run --workflow X.json` requires the **API-format** export, not the
-regular UI workflow JSON. To get one: open the workflow in the web UI →
-Settings → "Enable Dev mode Options" → top menu shows "Save (API Format)".
+`comfy run` takes a UI workflow file or an API-format export (File → Export
+(API) in the editor). It converts a UI file itself, subgraphs included.
 
 ```sh
-comfy run \
-  --workflow path/to/workflow_api.json \
-  --port 8188 \
-  --timeout 600 \
-  --verbose
+comfy run --workflow path/to/workflow.json --print-prompt   # convert only, runs nothing
+comfy run --workflow path/to/workflow.json --wait --timeout 600
 ```
 
-The default `--timeout 30` is too low for any video or multi-step workflow on
-this install (Wan 2.2 I2V at 8 steps is ~60–120 s on a 4090). Bump it.
+Without `--wait` the command exits as soon as the prompt is queued. `--timeout`
+is the longest silence allowed from the server, not the total run time.
 
-`--host` defaults to localhost; the systemd unit binds `0.0.0.0:8188` so
-local connection works without flags. Output files land in `output/` as
-usual — the CLI doesn't relocate them.
+The default target is `127.0.0.1:8188`; add `--host`/`--port` for another. The
+command prints a `/view` URL per output file, and the files are in the server's
+`output/` as usual.
 
-### Safe mass node update (with the post-install venv-mismatch workaround)
+### Safe mass node update
 
-Bulk updates frequently break a workflow somewhere. The non-obvious gotcha:
-**`comfy node update`'s post-install pip step runs against comfy-cli's own
-tool venv, not ComfyUI's `.venv/`** (the exact venv path depends on how
-comfy-cli was installed; see the pitfall in
-[pitfalls.md](pitfalls.md)) — every newly-introduced custom-node Python
-dep ends up in the wrong interpreter where ComfyUI can't see it. You have
-to reinstall each pack's `requirements.txt` against `.venv/` manually.
+Bulk updates frequently break a workflow somewhere, and each pack's
+`requirements.txt` can move shared packages. The Manager installs a pack's
+requirements without a constraints file, so check the venv after the update and
+restore the stack from the constraints.
 
-Full recipe (verified 2026-05-08; the constrained pip procedure in steps 2,
-4, 6 and 7 verified 2026-11-08 on ComfyUI v0.43.0 → c76e64fe5 across ~100
-packs: the venv diff was exactly the core bumps plus the one package a pack
-added, and torch, numpy and transformers did not move):
+The constrained pip procedure (steps 2, 4, 6 and 7) was run on an install with
+about 100 packs in 2026-11: the venv diff was exactly the core bumps plus the one
+package a pack added, and torch, numpy and transformers did not move.
 
 ```sh
 # 1. Snapshot for rollback
@@ -62,33 +54,34 @@ comfy node save-snapshot --output "snapshots/$STAMP-pre-update.json"
 
 # 2. Record the venv before anything moves:
 #    - pins.txt: a pip constraints file holding the GPU/numeric stack at its
-#      installed versions. transformers gets an upper bound rather than an
-#      exact pin, so a core bump can still move it within 4.x (see Pitfalls:
-#      transformers 5.x breaks the diffusers/peft chain).
+#      installed versions. transformers gets an upper bound at its installed
+#      major rather than an exact pin, so a core bump can still move it within
+#      that major (see Pitfalls: old diffusers/peft under transformers 5.x).
 #    - freeze-before.txt: the whole venv, for the diff in step 7.
 #    - every pack's requirements.txt, copied aside for the diff in step 6.
 .venv/bin/python -m pip freeze > "snapshots/$STAMP-freeze-before.txt"
 grep -iE '^(torch|torchvision|torchaudio|triton|numpy)==' \
   "snapshots/$STAMP-freeze-before.txt" > pins.txt
-echo 'transformers<5' >> pins.txt
+TF_MAJOR=$(grep -oE '^transformers==[0-9]+' "snapshots/$STAMP-freeze-before.txt" | grep -oE '[0-9]+$')
+[ -z "$TF_MAJOR" ] || echo "transformers<$((TF_MAJOR + 1))" >> pins.txt
 REQ_OLD="snapshots/$STAMP-requirements"
 mkdir -p "$REQ_OLD"
 for req in custom_nodes/*/requirements.txt; do
   cp "$req" "$REQ_OLD/$(basename "$(dirname "$req")").txt"
 done
 
-# 3. User stops the service (sudo, not the agent's shell)
-#    ! sudo systemctl stop comfyui.service
+# 3. The user stops the service (needs sudo)
+#    sudo systemctl stop comfyui.service
 
 # 4. Update core (core deps are expected to move; pins.txt holds the stack)
 git -C <comfyui-root> pull --ff-only
 .venv/bin/python -m pip install -r requirements.txt -c pins.txt
 
-# 5. Update every custom node (DO NOT trust its post-install pip step)
+# 5. Update every custom node. Its own pip step ignores pins.txt.
 comfy node update all
 
-# 6. Install only the requirement lines each pack changed or added, into the
-#    CORRECT venv, under the same constraints. A pack with no old copy (newly
+# 6. Install only the requirement lines each pack changed or added, under the
+#    constraints. This also pulls back a pinned package that step 5 moved. A pack with no old copy (newly
 #    installed) diffs against an empty file, so all of its lines count.
 for req in custom_nodes/*/requirements.txt; do
   pack=$(basename "$(dirname "$req")")
@@ -109,15 +102,18 @@ done
 #    appear. If one does, roll back with the snapshot.
 .venv/bin/python -m pip freeze > "snapshots/$STAMP-freeze-after.txt"
 diff "snapshots/$STAMP-freeze-before.txt" "snapshots/$STAMP-freeze-after.txt"
+#    Pinned packages moved by step 5 and not pulled back by step 6:
+#    .venv/bin/python -m pip install -r pins.txt
 
-# 8. Re-apply local hot-patches (project CLAUDE.md tracks them, e.g. WanVideoWrapper)
+# 8. Re-apply any local patches to packs; the update replaced them
 
-# 9. User restarts the service
-#    ! sudo systemctl restart comfyui.service
+# 9. The user starts the service
+#    sudo systemctl start comfyui.service
 ```
 
 Steps 2 and 6 replace a blind `pip install -r` over every pack's
-`requirements.txt`. Pack requirement files commonly list unpinned `torch`,
+`requirements.txt`. The block is one shell session: run it as a script, or
+carry `STAMP` and `REQ_OLD` over by hand. Pack requirement files commonly list unpinned `torch`,
 `torchvision`, `numpy` and `transformers`, so an unconstrained loop can swap
 the torch/CUDA build, pull `numpy>=2.2` (which breaks `numba`), or pull
 transformers 5.x. Under `-c pins.txt`, a pack that needs a different version
@@ -126,11 +122,15 @@ reports the pack and continues. The `grep` in step 2 matches only
 `name==version` lines, so a torch installed from a local wheel
 (`torch @ file://…`) is not pinned until you add it to `pins.txt` by hand.
 
-The snapshot captures git refs of every custom node + the core ComfyUI commit
-+ the `pip freeze` of `.venv/`. Restoring rolls all three back:
+The snapshot records every pack's version or commit, the core ComfyUI commit
+and the venv's pip packages. A plain `restore-snapshot` rolls back **only the
+packs**. The pip packages need the three `--pip-*` flags (torch, torchvision,
+torchaudio and `nvidia-*` are skipped even then), and the core commit is reset
+by hand:
 
 ```sh
-comfy node restore-snapshot snapshots/$(date -I)-pre-update.json
+comfy node restore-snapshot snapshots/<date>-pre-update.json \
+  --pip-non-url --pip-non-local-url --pip-local-url
 git -C <comfyui-root> reset --hard <pre-update-sha>
 ```
 
@@ -139,29 +139,28 @@ After restart, verify health with the PID-filtered journal query (see
 
 ### Bisecting a startup `IMPORT FAILED`
 
-Project `CLAUDE.md` lists two known-broken packs (`comfyui-depthflow-nodes`,
-`comfyui_magicclothing`) that fail on every startup and are non-fatal. If a
-**new** pack is breaking the service:
+Some packs fail on every startup without breaking anything else, so compare
+with the import table of an earlier boot first. If a **new** pack is breaking
+ComfyUI, stop the service (bisect starts its own ComfyUI on the same port), then:
 
 ```sh
-sudo systemctl stop comfyui.service
-comfy node bisect start
-# CLI launches ComfyUI with half the nodes disabled. Test load.
-comfy node bisect bad   # if the failure reproduces
-comfy node bisect good  # if it doesn't
-# Repeat until a single node is identified, then:
-comfy node bisect reset
-sudo systemctl start comfyui.service
+comfy node bisect start                 # launches ComfyUI with half of the packs
+# test, stop that ComfyUI with Ctrl+C, then record the result:
+comfy node bisect bad                   # the failure reproduced
+comfy node bisect good                  # it did not
+# Each answer launches the next half. The session ends when one pack is left.
+comfy node bisect reset                 # abort early and re-enable the packs
 ```
 
-Run this only with the systemd unit stopped — bisect spawns its own
-`comfy launch` instances and will fight the unit for port 8188 otherwise.
+Every step launches ComfyUI in the foreground and blocks, so run it in a
+terminal of its own. Pass launch options after `--`:
+`comfy node bisect start -- --port 8189`. The state is `bisect_state.json` in
+the current directory: run every step from the same one.
 
 ### Reinstalling a node's deps after a venv rebuild
 
-If `python3 -m venv --upgrade .venv` (or a full venv recreate to fix the
-broken-shebang issue from project `CLAUDE.md`) leaves a custom node missing
-its Python deps:
+If a venv upgrade or a full recreate leaves a custom node missing its Python
+deps:
 
 ```sh
 comfy node fix <node-name>             # one node

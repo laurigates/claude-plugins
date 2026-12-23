@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: skaffold-orbstack
 description: "OrbStack-optimized Skaffold for local Kubernetes dev without port-forward. Use when configuring Skaffold with OrbStack, k8s.orb.local, LoadBalancer, or eliminating port-forward."
 user-invocable: false
@@ -30,11 +30,14 @@ OrbStack provides superior local Kubernetes networking compared to other tools (
 | Wildcard DNS (`*.k8s.orb.local`) | ✅ Yes | ❌ No |
 | cluster.local from host | ✅ Yes | ❌ No |
 | Pod IP direct access | ✅ Yes | ❌ No |
-| Auto HTTPS certificates | ✅ Yes | ❌ No |
 
 ## Service Access Methods
 
-### Method 1: LoadBalancer Services (Simplest)
+OrbStack routes every service type to the Mac, ClusterIP included, so
+`<service>.<namespace>.svc.cluster.local` ([Method 3](#method-3-direct-service-dns-clusterlocal))
+needs no change to the manifests. Use a LoadBalancer or an Ingress for `*.k8s.orb.local` names.
+
+### Method 1: LoadBalancer Services
 
 Change service type from ClusterIP to LoadBalancer:
 
@@ -52,20 +55,21 @@ spec:
     app: my-app
 ```
 
-**Access**: `curl http://my-app.default.svc.cluster.local` from macOS
+**Access**: `curl http://my-app.k8s.orb.local` (any name under `k8s.orb.local` reaches the same ports, so two LoadBalancer services cannot share one) or `curl http://my-app.default.svc.cluster.local`
 
 ### Method 2: Ingress with Wildcard DNS (Recommended)
 
 **One-time setup - Install Ingress controller:**
 
 ```bash
-# Ingress-NGINX (recommended)
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.8.1/deploy/static/provider/cloud/deploy.yaml
-
-# OR Traefik
 helm repo add traefik https://traefik.github.io/charts
-helm install traefik traefik/traefik
+helm repo update
+helm install traefik traefik/traefik --namespace traefik --create-namespace
 ```
+
+The chart creates an IngressClass named `traefik` and makes it the default. Do not install
+ingress-nginx in a new setup: the project was retired in March 2026 and gets no security
+fixes. An existing install keeps working with `ingressClassName: nginx`.
 
 **Create Ingress for your service:**
 
@@ -75,7 +79,7 @@ kind: Ingress
 metadata:
   name: my-app
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
     - host: my-app.k8s.orb.local
       http:
@@ -108,7 +112,7 @@ curl http://<service>.<namespace>.svc.cluster.local:<port>
 ### Minimal skaffold.yaml (No Port-Forward Needed)
 
 ```yaml
-apiVersion: skaffold/v4beta11
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: my-app
@@ -122,11 +126,12 @@ build:
       docker:
         dockerfile: Dockerfile
 
+manifests:
+  rawYaml:
+    - k8s/*.yaml
+
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
   statusCheck: true
   statusCheckDeadlineSeconds: 180
 
@@ -138,12 +143,13 @@ deploy:
 ```yaml
 profiles:
   - name: local-ingress
+    manifests:
+      rawYaml:
+        - k8s/base/*.yaml
+        - k8s/ingress/*.yaml  # Ingress resources
+
     deploy:
       kubeContext: orbstack
-      kubectl:
-        manifests:
-          - k8s/base/*.yaml
-          - k8s/ingress/*.yaml  # Ingress resources
 ```
 
 ### Profile: Services-Only (Frontend Local Dev)
@@ -153,13 +159,14 @@ profiles:
   - name: services-only
     build:
       artifacts: []  # Don't build frontend
+    manifests:
+      rawYaml:
+        - k8s/namespace.yaml
+        - k8s/database/*.yaml
+        - k8s/api/*.yaml
+
     deploy:
       kubeContext: orbstack
-      kubectl:
-        manifests:
-          - k8s/namespace.yaml
-          - k8s/database/*.yaml
-          - k8s/api/*.yaml
 ```
 
 Access backend at `http://api.k8s.orb.local` while running `npm run dev` locally.
@@ -194,10 +201,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .name }}
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
     - host: {{ .name }}.k8s.orb.local
       http:
@@ -211,7 +216,7 @@ spec:
                   number: 80
 ```
 
-## Migration: Port-Forward to LoadBalancer
+## Migration: Port-Forward to OrbStack Networking
 
 ### Before (Traditional)
 
@@ -237,7 +242,7 @@ skaffold dev  # Services at localhost:8080, localhost:3000
 ### After (OrbStack Native)
 
 ```yaml
-# k8s/services.yaml - Change service types
+# k8s/services.yaml - optional: ClusterIP services are reachable too
 apiVersion: v1
 kind: Service
 metadata:
@@ -259,11 +264,12 @@ spec:
 
 ```yaml
 # skaffold.yaml - Remove portForward section entirely
+manifests:
+  rawYaml:
+    - k8s/*.yaml
+
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
 # No portForward needed!
 ```
 
@@ -299,7 +305,7 @@ kind: Ingress
 metadata:
   name: app-ingress
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
     - host: api.k8s.orb.local
       http:
@@ -352,19 +358,19 @@ Only enable when:
 
 ### Service Not Accessible
 
-1. Check service type: `kubectl get svc`
-2. Verify LoadBalancer has EXTERNAL-IP (not `<pending>`)
+1. Check that the service has endpoints: `kubectl get endpointslices`
+2. For a LoadBalancer, verify it has an EXTERNAL-IP, not `<pending>`
 3. Test DNS: `nslookup my-app.default.svc.cluster.local`
 
 ### Ingress Not Working
 
 1. Verify Ingress controller is running:
    ```bash
-   kubectl -n ingress-nginx get pods
+   kubectl -n traefik get pods
    ```
 2. Check Ingress controller has LoadBalancer IP:
    ```bash
-   kubectl -n ingress-nginx get svc
+   kubectl -n traefik get svc
    ```
 3. Verify Ingress resource:
    ```bash
@@ -389,7 +395,7 @@ nslookup my-service.default.svc.cluster.local
 kubectl get pods -o wide
 
 # Connect directly (OrbStack routes pod network to macOS)
-curl http://10.42.0.15:8080
+curl http://192.168.194.20:8080
 ```
 
 ## Agentic Optimizations
@@ -400,7 +406,7 @@ curl http://10.42.0.15:8080
 | Check service IPs | `kubectl get svc -o wide` |
 | Verify Ingress | `kubectl get ingress` |
 | Test DNS resolution | `nslookup my-app.default.svc.cluster.local` |
-| Check Ingress controller | `kubectl -n ingress-nginx get pods` |
+| Check Ingress controller | `kubectl -n traefik get pods` |
 | Get pod IPs | `kubectl get pods -o wide` |
 | Run specific profile | `skaffold dev -p services-only --kube-context=orbstack` |
 | Describe Ingress | `kubectl describe ingress my-app` |
@@ -408,8 +414,8 @@ curl http://10.42.0.15:8080
 ## Quick Setup Checklist
 
 1. [ ] Install Ingress controller (one-time)
-2. [ ] Change service types to LoadBalancer
-3. [ ] Create Ingress resources for pretty URLs
+2. [ ] Create Ingress resources for `*.k8s.orb.local` URLs
+3. [ ] Point tools and tests at `<service>.<namespace>.svc.cluster.local`
 4. [ ] Remove `portForward` from skaffold.yaml
 5. [ ] Set `kubeContext: orbstack` in deploy config
 6. [ ] Update local .env/config to use `.k8s.orb.local` URLs

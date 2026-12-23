@@ -9,18 +9,17 @@ Detailed k6 test scripts, CI workflow templates, directory structure, and report
 brew install k6
 
 # Linux (Debian/Ubuntu)
-sudo gpg -k
-sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
 sudo apt-get update
 sudo apt-get install k6
 
 # Docker
 docker pull grafana/k6
-
-# Or via npm (for CI)
-npm install -g @grafana/k6
 ```
+
+k6 is a Go binary with no npm distribution: the npm package named `k6` is an
+empty autocomplete stub. In CI use `grafana/setup-k6-action`, as [CI/CD Workflow](#cicd-workflow) does.
 
 **TypeScript support:**
 ```bash
@@ -47,7 +46,13 @@ tests/
     │   └── data.js           # Test data generation
     └── data/
         └── users.json        # Test data files
+results/                      # Written by handleSummary and --out; keep it in git
+└── .gitkeep
 ```
+
+k6 does not create missing directories. Without `results/`, `--out json=results/…`
+stops the run before it starts, and `handleSummary` loses its file with only an
+error in the log. Add `results/*` and `!results/.gitkeep` to `.gitignore`.
 
 ## Base Configuration
 
@@ -324,8 +329,7 @@ export const options = {
   ],
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<500'],
-    http_req_duration: ['p(99)<1000'],
+    http_req_duration: ['p(95)<500', 'p(99)<1000'],
   },
   tags: { test_type: 'soak' },
 };
@@ -392,15 +396,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install k6
-        run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install k6
+        uses: grafana/setup-k6-action@v1.3.0
 
       - name: Start application
         run: |
@@ -408,7 +407,9 @@ jobs:
           sleep 30
 
       - name: Run smoke test
-        run: k6 run tests/load/scenarios/smoke.k6.js
+        run: |
+          mkdir -p results
+          k6 run --out json=results/smoke-results.json tests/load/scenarios/smoke.k6.js
         env:
           BASE_URL: http://localhost:3000
 
@@ -424,22 +425,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.environment || 'staging' }}
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install k6
-        run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install k6
+        uses: grafana/setup-k6-action@v1.3.0
 
       - name: Run load test
         run: |
-          TEST_TYPE=${{ github.event.inputs.test_type || 'load' }}
-          k6 run tests/load/scenarios/${TEST_TYPE}.k6.js \
-            --out json=results/${TEST_TYPE}-results.json
+          mkdir -p results
+          k6 run "tests/load/scenarios/${TEST_TYPE}.k6.js" \
+            --out "json=results/${TEST_TYPE}-results.json"
         env:
+          TEST_TYPE: ${{ github.event.inputs.test_type || 'load' }}
           BASE_URL: ${{ vars.LOAD_TEST_URL }}
 
       - name: Upload results
@@ -467,8 +464,15 @@ jobs:
 
 ## HTML Reporting
 
+k6 writes its own HTML report with no script change:
+`K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=results/report.html k6 run <script>`.
+The run must last more than three aggregation periods (30s at the default
+`K6_WEB_DASHBOARD_PERIOD=10s`), or no report with graphs is written. For a report
+that also lists checks and thresholds, use k6-reporter:
+
 ```javascript
-import { htmlReport } from 'https://raw.githubusercontent.com/benc-uk/k6-reporter/main/dist/bundle.js';
+import { htmlReport } from 'https://raw.githubusercontent.com/benc-uk/k6-reporter/3.0.4/dist/bundle.js';
+import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
 
 export function handleSummary(data) {
   return {
@@ -493,10 +497,10 @@ Installation:
   TypeScript support      @types/k6                  [INSTALLED | OPTIONAL]
 
 Test Scenarios:
-  Smoke tests             tests/load/smoke.k6.js     [EXISTS | MISSING]
-  Load tests              tests/load/load.k6.js      [EXISTS | MISSING]
-  Stress tests            tests/load/stress.k6.js    [EXISTS | OPTIONAL]
-  Spike tests             tests/load/spike.k6.js     [EXISTS | OPTIONAL]
+  Smoke tests             tests/load/scenarios/smoke.k6.js  [EXISTS | MISSING]
+  Load tests              tests/load/scenarios/load.k6.js   [EXISTS | MISSING]
+  Stress tests            tests/load/scenarios/stress.k6.js [EXISTS | OPTIONAL]
+  Spike tests             tests/load/scenarios/spike.k6.js  [EXISTS | OPTIONAL]
 
 Configuration:
   Thresholds              response time, error rate  [CONFIGURED | MISSING]
@@ -504,7 +508,7 @@ Configuration:
   Data files              test-data.json             [EXISTS | N/A]
 
 CI/CD Integration:
-  GitHub Actions          load-test.yml              [CONFIGURED | MISSING]
+  GitHub Actions          load-tests.yml             [CONFIGURED | MISSING]
   Scheduled runs          weekly/nightly             [CONFIGURED | OPTIONAL]
   PR gate                 smoke test on PR           [CONFIGURED | OPTIONAL]
 

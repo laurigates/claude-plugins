@@ -19,7 +19,9 @@ if require_tool openssl; then
   info "Results:"
   echo "$ssl_out"
 
-  aes_line="$(echo "$ssl_out" | grep "aes-256-cbc" | tail -1 || true)"
+  # OpenSSL 3 prints `aes-256-cbc`; LibreSSL, the /usr/bin/openssl on macOS,
+  # prints `aes-256 cbc`.
+  aes_line="$(echo "$ssl_out" | grep "^aes-256[- ]cbc" | tail -1 || true)"
   if [[ -n "$aes_line" ]]; then
     aes_16k="$(echo "$aes_line" | awk '{print $NF}')"
     aes_mbs="$(ossl_mbs "$aes_16k")"
@@ -91,7 +93,7 @@ if require_tool openssl; then
   info "Running openssl speed -multi ${NCPU} aes-256-cbc — ~15s"
   mc_ssl="$(openssl speed -multi "$NCPU" aes-256-cbc 2>&1)"
   echo "$mc_ssl"
-  mc_16k="$(echo "$mc_ssl" | grep "aes-256-cbc" | tail -1 | awk '{print $NF}')"
+  mc_16k="$(echo "$mc_ssl" | grep "^aes-256[- ]cbc" | tail -1 | awk '{print $NF}')"
   if [[ -n "$mc_16k" ]]; then
     mc_mbs="$(ossl_mbs "$mc_16k")"
     # The absolute multi-core throughput IS scored — it self-calibrates against

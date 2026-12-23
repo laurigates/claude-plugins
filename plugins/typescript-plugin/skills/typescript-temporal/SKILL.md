@@ -1,7 +1,7 @@
 ---
 created: 2026-09-29
-modified: 2026-11-14
-reviewed: 2026-09-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: typescript-temporal
 description: "Temporal API for TS/JS dates and times. Use when parsing, formatting or comparing dates, computing today, time zones, durations or working days."
 user-invocable: false
@@ -116,13 +116,13 @@ zone east and a zone west of UTC.
 
 ## Availability
 
-Native support per MDN browser-compat-data (8.1.3, 2026-09-24):
+Native support per MDN browser-compat-data (8.1.14, 2026-12-17):
 
 | Runtime | Native from |
 |---|---|
 | Chrome, Edge | 144 |
 | Firefox | 139 |
-| Safari | Technology Preview only; not in stable Safari or iOS |
+| Safari, iOS Safari | 27.3 (2026-12-14), so many devices still lack it |
 | Node.js | 26.0.0 (earlier majors: polyfill) |
 | Deno | 2.7 |
 | Bun | 1.4.0 |

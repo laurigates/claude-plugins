@@ -1,7 +1,7 @@
 # youtube-upload reference
 
-Facts in this file were read from developers.google.com/youtube/v3 and Google's
-OAuth documentation on 2026-10-29. Each line names its page.
+Facts in this file were read from developers.google.com/youtube/v3 on 2026-12-23
+and from Google's OAuth documentation on 2026-10-29. Each line names its page.
 
 ## One-time OAuth setup
 
@@ -55,13 +55,16 @@ account.
 | `snippet.categoryId` | Required on `videos.update` of `snippet`; valid ids come from `videoCategories.list` (`categories` subcommand) |
 | `status.privacyStatus` | `private`, `public` or `unlisted`. Omitted on insert, it defaults to `public` (some accounts default to `private`) |
 | `status.selfDeclaredMadeForKids` | The channel owner's child-directed designation |
-| `status.containsSyntheticMedia` | The channel owner's disclosure of realistic altered or synthetic content. Added 2024-10-30 ([revision history](https://developers.google.com/youtube/v3/revision_history)) |
+| `status.containsSyntheticMedia` | The channel owner's disclosure of realistic altered or synthetic content. Echoed in write responses, not returned by `videos.list`. Added 2024-10-30 ([revision history](https://developers.google.com/youtube/v3/revision_history)) |
 | `status.publishAt` | Only while `private` and never published |
 
-`videos.update` overwrites every mutable property of each part named in
-`part=`; a property the body omits is deleted. `selfDeclaredMadeForKids` and
-`containsSyntheticMedia` are exempt and change only when sent. The script's
-`merge_update()` implements this and is covered by
+`videos.update` clears or resets most properties the body omits from a part
+named in `part=`: `description` and `tags` are cleared, `defaultAudioLanguage`
+becomes `en-US`, `embeddable` and `publicStatsViewable` become false, `license`
+becomes `youtube`. `privacyStatus`, `selfDeclaredMadeForKids`,
+`containsSyntheticMedia` and `defaultLanguage` keep their value
+([videos.update](https://developers.google.com/youtube/v3/docs/videos/update)).
+The script's `merge_update()` resends the current values and is covered by
 `scripts/tests/test_youtube_api.py`.
 
 No field or method shares a private video with named users or a Workspace
@@ -75,7 +78,8 @@ skill.
   ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)).
 - The script uploads in 8 MB resumable chunks through
   `googleapiclient.http.MediaFileUpload(resumable=True)` and retries HTTP 500,
-  502, 503 and 504 with randomized exponential backoff, the same set Google's
+  502, 503, 504 and dropped connections with randomized exponential backoff, the
+  same set Google's
   [upload guide](https://developers.google.com/youtube/v3/guides/uploading_a_video)
   retries.
 - `notifySubscribers` defaults to true; `--no-notify-subscribers` turns it off.

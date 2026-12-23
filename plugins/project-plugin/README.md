@@ -21,8 +21,10 @@ Base project initialization that creates universal project structure for any pro
 
 **Usage:**
 ```bash
-/project:init my-project python --github --private
+/project:init my-project python --github
 ```
+
+`--github` creates a private repository and pushes the first commit. Pass `--public` to make it public.
 
 ### `/project:continue`
 Analyze project state and continue development where you left off.
@@ -59,27 +61,6 @@ Test-fix-refactor loop that edits code between runs until the suite is green, bo
 
 **Note:** Generic skill. Configure project-specific test commands in `CLAUDE.md` or `.claude/rules/` for automatic detection.
 
-### `/changelog:review`
-Review Claude Code changelog for changes impacting plugin development.
-
-**Features:**
-- Fetches current Claude Code changelog from GitHub
-- Compares against last checked version
-- Identifies breaking changes, new features, and deprecations
-- Maps changes to affected plugins
-- Generates actionable report with recommendations
-- Updates version tracking file
-
-**Usage:**
-```bash
-/changelog:review                  # Review changes since last check
-/changelog:review --full           # Review entire changelog
-/changelog:review --since 2.0.0    # Review from specific version
-/changelog:review --update         # Just update tracking
-```
-
-**Automated via GitHub Actions:** A weekly workflow automatically checks for new Claude Code versions and creates GitHub issues when updates are detected.
-
 ### `project-discovery`
 Systematic project orientation for unfamiliar codebases.
 
@@ -96,7 +77,6 @@ Systematic project orientation for unfamiliar codebases.
 - Structured project summary
 - Risk flags highlighted (uncommitted changes, branch divergence, etc.)
 - Actionable next-step recommendations
-- 2-3 minute discovery timeframe
 
 **Manual invocation:**
 - "orient yourself"
@@ -106,8 +86,8 @@ Systematic project orientation for unfamiliar codebases.
 
 See `skills/project-discovery/` for:
 - `SKILL.md` - Complete skill documentation
-- `discovery-commands.md` - Command reference
-- `examples.md` - Example discovery outputs
+- `REFERENCE.md` - Manual command set, summary template and edge cases
+- `scripts/discover.sh` - The discovery script
 
 ### `/project:refocus`
 Refresh the plan to focus on the task at hand when context has grown.
@@ -116,7 +96,7 @@ Refresh the plan to focus on the task at hand when context has grown.
 - Sorts the session into done / remaining / stale buckets
 - Extracts load-bearing decisions and active boundaries that would be lost on a context clear
 - Drafts a **self-contained** forward-only plan (restates files, decisions, and constraints — no back-references)
-- Surfaces it via `ExitPlanMode` so the approval dialog offers "clear context and continue in auto mode"
+- Surfaces it via `ExitPlanMode`; the approval prompt offers to clear the context when `showClearContextOnPlanAccept` is set
 - Prunes resolved tangents so the next stretch of work starts clean
 
 **Manual invocation:**
@@ -154,6 +134,19 @@ Analyze Claude Code changelog for impacts on plugin development.
 - "check for claude code updates"
 - "analyze changelog impacts"
 
+**Automated via GitHub Actions:** in this marketplace a weekly workflow runs the
+same analysis and files a tracking issue when new versions are found.
+
+### `/project:skill-scripts`
+Find skills whose repeated command sequences would be better as a bundled script, and create those scripts.
+
+**Usage:**
+```bash
+/project:skill-scripts --analyze
+/project:skill-scripts --create git-plugin/git-commit-workflow
+/project:skill-scripts --all
+```
+
 ## Installation
 
 This plugin is part of the claude-plugins repository. To use it:
@@ -167,7 +160,7 @@ This plugin is part of the claude-plugins repository. To use it:
 ### Commands
 - `git` - Version control operations
 - `gh` - GitHub CLI (optional, for repository creation)
-- `jq` - JSON parsing (for Node.js projects)
+- `jq` - JSON parsing (package.json scripts, version tracking)
 - `pre-commit` - Git hook management
 
 ## Best Practices

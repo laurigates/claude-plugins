@@ -3,8 +3,8 @@ name: bios-firmware-fetch
 description: "Fetch vendor BIOS/UEFI updates from the vendor's update service. Use when a support site no longer lists a model's BIOS, or a download needs provenance checks."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/huawei-hota-query.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/verify-download.sh *), Bash(curl -fsSL *), Bash(7z l *), Bash(7z x *), Bash(sha256sum *), Bash(shasum -a 256 *), Bash(mkdir -p *), Read, Grep, Glob, WebSearch, WebFetch
 created: 2026-11-16
-modified: 2026-11-16
-reviewed: 2026-11-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # BIOS Firmware Fetch
@@ -28,8 +28,8 @@ file against.
 
 A BIOS image runs below the OS. Only use a file that can be tied to the vendor:
 
-- **Accept** a file whose SHA-256 matches a manifest served from a vendor
-  domain, fetched by you, independently of whatever pointed you at the file.
+- **Accept** a file whose SHA-256 matches a manifest served over HTTPS from a
+  vendor domain, fetched by you, independently of whatever pointed you at the file.
   The file itself may sit on a third-party CDN or storage bucket the manifest
   names; the manifest hash is what ties it to the vendor.
 - **Reject** BIOS-dump and repair-forum files (paid "BIOS request" sites,

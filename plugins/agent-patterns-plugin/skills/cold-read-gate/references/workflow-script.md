@@ -12,7 +12,7 @@ const cold = await agent(
   `You are an upstream maintainer triaging a newly filed issue. NO context
    beyond the text. Read ONLY ${draft.path}. QUESTIONS / HESITATIONS /
    verdict. Ignore the top HTML comments (stripped before filing).`,
-  { label: `coldread:${item.id}`, phase: 'ColdRead', model: 'haiku',
+  { label: `coldread:${item.id}`, phase: 'ColdRead', agentType: 'Explore', model: 'haiku',
     schema: { type: 'object', properties: {
       verdict: { type: 'string', enum: ['clear', 'needs-revision'] },
       critique: { type: 'string' } },

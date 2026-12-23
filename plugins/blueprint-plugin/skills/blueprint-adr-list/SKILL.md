@@ -1,9 +1,9 @@
 ---
 created: 2026-01-29
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: List ADRs as a markdown table with title, status, date, domain. Use when generating an ADR index, auditing ADR status, or reviewing all architecture decisions.
-allowed-tools: Bash(ls *), Bash(head *), Bash(printf *), Bash(sort *), Bash(grep *), Bash(wc *), Bash(tr *), Glob
+allowed-tools: Bash(printf *), Bash(find *), Bash(sort *)
 model: haiku
 name: blueprint-adr-list
 effort: low
@@ -23,104 +23,64 @@ List Architecture Decision Records dynamically from the filesystem.
 
 **Steps**:
 
-## 1. Check for ADRs
+## 1. Generate the ADR table
+
+ADR formats vary: some keep their metadata in YAML frontmatter (`status:`, `created:`), older ones in `## Status` and `## Date` sections. The command reads both, and accepts `NNNN-title.md` and `ADR-NNN-title.md` filenames:
 
 ```bash
-ls docs/adrs/*.md 2>/dev/null | head -1
+printf "| ADR | Title | Status | Date | Domain |\n|-----|-------|--------|------|--------|\n"
+find docs/adrs -maxdepth 1 -name '*.md' ! -name README.md -exec awk '
+  # YAML frontmatter: status, domain, and created (older ADRs: date)
+  NR == 1 && /^---/ { fm = 1; next }
+  fm && /^---/      { fm = 0; next }
+  fm && /^status:/  { sub(/^status:[ \t]*/, "");  status = $(0) }
+  fm && /^domain:/  { sub(/^domain:[ \t]*/, "");  domain = $(0) }
+  fm && /^created:/ { sub(/^created:[ \t]*/, ""); created = $(0) }
+  fm && /^date:/    { sub(/^date:[ \t]*/, "");    dated = $(0) }
+  fm { next }
+
+  # Title from the first H1, without its "ADR-NNNN:" prefix
+  /^# / && title == "" { sub(/^# +/, ""); sub(/^ADR-[0-9]+[: ]+/, ""); title = $(0); next }
+
+  # Fallback: the first non-empty line under "## Status" and "## Date"
+  /^## /       { want = ($(0) ~ /^## Status/) ? "s" : ($(0) ~ /^## Date/) ? "d" : ""; next }
+  want && NF   { if (want == "s" && status == "") status = $(0)
+                 if (want == "d" && dated == "") dated = $(0)
+                 want = "" }
+
+  END {
+    file = FILENAME; sub(/.*\//, "", file)
+    num = file; sub(/^[Aa][Dd][Rr][-_]?/, "", num)
+    if (num !~ /^[0-9]+[-_]/) exit    # not an ADR
+    sub(/[-_].*/, "", num)
+    if (created == "") created = dated
+    printf "| [%s](%s) | %s | %s | %s | %s |\n", num, FILENAME, \
+      (title == "" ? "(untitled)" : title), (status == "" ? "-" : status), \
+      (created == "" ? "-" : created), (domain == "" ? "-" : domain)
+  }
+' {} \; | sort
 ```
 
-If no ADRs found:
+If only the two header lines print, or `find` reports no such directory:
+
 ```
 No ADRs found in docs/adrs/
 Run `/blueprint:derive-plans` to generate ADRs from project analysis.
 ```
 
-## 2. Generate ADR Table
-
-ADR formats vary: some use markdown headers (`## Status`, `## Date`), others use YAML frontmatter (`status:`, `date:`). The extraction handles both.
-
-**Command to generate markdown table**:
-
-```bash
-printf "| ADR | Title | Status | Date |\n|-----|-------|--------|------|\n" && \
-fd '^[0-9]{4}-.*\.md$' docs/adrs -x awk '
-  # Extract title from H1 header
-  /^# ADR-/ {gsub(/^# ADR-[0-9]+: /, ""); title=$0}
-
-  # Extract status from ## Status section (next non-empty line)
-  /^## Status/ {p_status=1; next}
-  p_status && NF {status=$0; p_status=0}
-
-  # Extract date from ## Date section (next non-empty line)
-  /^## Date/ {p_date=1; next}
-  p_date && NF {date=$0; p_date=0}
-
-  # Fallback: YAML frontmatter fields
-  /^status:/ && !status {gsub(/^status:[[:space:]]*/, ""); status=$0}
-  /^date:/ && !date {gsub(/^date:[[:space:]]*/, ""); date=$0}
-
-  END {
-    # Extract ADR number from filename (path-depth independent)
-    fname = FILENAME
-    sub(/.*\//, "", fname)
-    num = substr(fname, 1, 4)
-    if (title == "") title = "(untitled)"
-    if (status == "") status = "-"
-    if (date == "") date = "-"
-    printf "| [%s](%s) | %s | %s | %s |\n", num, FILENAME, title, status, date
-  }
-' {} | sort
-```
-
-## 3. Display Results
+## 2. Display the results
 
 Output the generated table. Example:
 
 ```
-| ADR | Title | Status | Date |
-|-----|-------|--------|------|
-| [0001](docs/adrs/0001-use-react.md) | Use React for Frontend | Accepted | 2024-01-15 |
-| [0002](docs/adrs/0002-use-postgres.md) | Use PostgreSQL for Database | Accepted | 2024-01-20 |
-| [0003](docs/adrs/0003-migrate-to-vite.md) | Migrate from CRA to Vite | Accepted | 2024-02-01 |
+| ADR | Title | Status | Date | Domain |
+|-----|-------|--------|------|--------|
+| [0001](docs/adrs/0001-use-react.md) | Use React for Frontend | Accepted | 2024-01-15 | frontend-framework |
+| [0002](docs/adrs/0002-use-postgres.md) | Use PostgreSQL for Database | Superseded | 2024-01-20 | data-layer |
 ```
 
-## 4. Optional: Extended Table with Domain
+## 3. Summarize
 
-If domain tags are used, generate extended table:
+After the table, state the total and the number of ADRs per status, counted from its rows.
 
-```bash
-printf "| ADR | Title | Status | Date | Domain |\n|-----|-------|--------|------|--------|\n" && \
-fd '^[0-9]{4}-.*\.md$' docs/adrs -x awk '
-  /^# ADR-/ {gsub(/^# ADR-[0-9]+: /, ""); title=$0}
-  /^## Status/ {p_status=1; next}
-  p_status && NF {status=$0; p_status=0}
-  /^## Date/ {p_date=1; next}
-  p_date && NF {date=$0; p_date=0}
-  /^domain:/ {gsub(/^domain:[[:space:]]*/, ""); domain=$0}
-  /^status:/ && !status {gsub(/^status:[[:space:]]*/, ""); status=$0}
-  /^date:/ && !date {gsub(/^date:[[:space:]]*/, ""); date=$0}
-  END {
-    fname = FILENAME; sub(/.*\//, "", fname); num = substr(fname, 1, 4)
-    if (title == "") title = "(untitled)"
-    if (status == "") status = "-"
-    if (date == "") date = "-"
-    if (domain == "") domain = "-"
-    printf "| [%s](%s) | %s | %s | %s | %s |\n", num, FILENAME, title, status, date, domain
-  }
-' {} | sort
-```
-
-## 5. Summary Statistics
-
-After the table, show summary:
-
-```bash
-echo ""
-echo "**Summary**:"
-echo "- Total: $(fd '^[0-9]{4}-.*\.md$' docs/adrs | wc -l | tr -d ' ') ADRs"
-echo "- Accepted: $(grep -rl '^Accepted$\|^status:.*Accepted' docs/adrs/*.md 2>/dev/null | wc -l | tr -d ' ')"
-echo "- Superseded: $(grep -rl '^Superseded\|^status:.*Superseded' docs/adrs/*.md 2>/dev/null | wc -l | tr -d ' ')"
-echo "- Deprecated: $(grep -rl '^Deprecated\|^status:.*Deprecated' docs/adrs/*.md 2>/dev/null | wc -l | tr -d ' ')"
-```
-
-**Tip**: Add the listing command to `docs/adrs/README.md` so anyone can regenerate the index. See the ADR README template generated by `/blueprint:derive-plans`.
+**Tip**: To keep an index inside `docs/adrs/README.md`, use `/blueprint:adr-validate`, whose generator rewrites a marked block in that file.

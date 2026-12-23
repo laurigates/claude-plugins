@@ -33,14 +33,14 @@ SUCCESS=$(gh run list --workflow=ci.yml --status=success --limit 1 --json databa
 FAILURE=$(gh run list --workflow=ci.yml --status=failure --limit 1 --json databaseId -q '.[0].databaseId')
 
 # Compare commits
-gh run view $SUCCESS --json headSha -q '.headSha'
-gh run view $FAILURE --json headSha -q '.headSha'
+gh run view "$SUCCESS" --json headSha -q '.headSha'
+gh run view "$FAILURE" --json headSha -q '.headSha'
 
 # Compare job results
 echo "Success:"
-gh api repos/:owner/:repo/actions/runs/$SUCCESS/jobs | jq '.jobs[].conclusion'
+gh api "repos/{owner}/{repo}/actions/runs/$SUCCESS/jobs" | jq '.jobs[].conclusion'
 echo "Failure:"
-gh api repos/:owner/:repo/actions/runs/$FAILURE/jobs | jq '.jobs[].conclusion'
+gh api "repos/{owner}/{repo}/actions/runs/$FAILURE/jobs" | jq '.jobs[].conclusion'
 ```
 
 ### Investigate Intermittent Failures
@@ -51,7 +51,7 @@ gh run list --workflow=test.yml --limit 20 --json conclusion,createdAt,headSha
 
 # Calculate failure rate
 gh run list --workflow=test.yml --limit 50 --json conclusion \
-  | jq '[.[] | .conclusion] | group_by(.) | map({conclusion: .[0], count: length}) | map({conclusion, count, percent: ((.count / 50) * 100)})'
+  | jq 'length as $n | group_by(.conclusion) | map({conclusion: .[0].conclusion, count: length, percent: (length / $n * 100)})'
 
 # Find which commits have failures
 gh run list --workflow=test.yml --status=failure --limit 10 --json headSha,createdAt
@@ -60,18 +60,15 @@ gh run list --workflow=test.yml --status=failure --limit 10 --json headSha,creat
 ### Trace Workflow Progression
 
 ```bash
-# Watch from start
-gh run watch $(gh run list --workflow=ci.yml --limit 1 --json databaseId -q '.[0].databaseId')
+# Watch from start (blocks until the run ends)
+gh run watch "$(gh run list --workflow=ci.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 
-# Check job status during run
-while true; do
-  gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
-    | jq '.jobs[] | {name, status, conclusion}'
-  sleep 10
-done
+# One snapshot of the job states
+gh api 'repos/{owner}/{repo}/actions/runs/<run-id>/jobs' \
+  | jq '.jobs[] | {name, status, conclusion}'
 
 # Get step-by-step progress
-gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
+gh api 'repos/{owner}/{repo}/actions/runs/<run-id>/jobs' \
   | jq '.jobs[0].steps[] | {name, status, conclusion, number}'
 ```
 
@@ -123,7 +120,8 @@ gh run view <run-id> --log | grep -i "authentication\|permission\|unauthorized\|
 gh run view <run-id> --log | grep -i "timeout\|timed out"
 
 # Check job duration
-gh run view <run-id> --json jobs | jq '.jobs[] | {name, duration: (.completed_at - .started_at)}'
+gh run view <run-id> --json jobs --jq '.jobs[] | select(.status == "completed")
+  | {name, minutes: (((.completedAt | fromdate) - (.startedAt | fromdate)) / 60)}'
 
 # Symptoms: "The job running on runner X has exceeded the maximum execution time"
 # Fix: Optimize tests, increase timeout-minutes, split into parallel jobs
@@ -132,16 +130,14 @@ gh run view <run-id> --json jobs | jq '.jobs[] | {name, duration: (.completed_at
 ### Flaky Tests
 ```bash
 # Identify flaky tests by running multiple times
-for i in {1..5}; do
-  gh workflow run test.yml
-  sleep 60
-done
+# (needs a workflow_dispatch trigger; check that no concurrency group cancels the extras)
+for i in {1..5}; do gh workflow run test.yml; done
 
 # Check failure consistency
 gh run list --workflow=test.yml --limit 10 --json conclusion
 
 # Symptoms: Same test passes/fails inconsistently
-# Fix: Add delays, fix race conditions, mock external dependencies
+# Fix: Wait on conditions instead of fixed delays, fix race conditions, mock external dependencies
 ```
 
 ### Dependency Installation Failures
@@ -279,7 +275,7 @@ run on `main` checks out current `main`. The workflow needs a
 
 ```bash
 # Get all failed jobs with step details
-gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
+gh api 'repos/{owner}/{repo}/actions/runs/<run-id>/jobs' \
   | jq '.jobs[] | select(.conclusion == "failure") | {
       job: .name,
       failed_steps: [.steps[] | select(.conclusion == "failure") | .name]
@@ -294,8 +290,8 @@ gh run list --workflow=ci.yml --limit 20 --json conclusion,createdAt,headBranch 
       success_rate: (([.[] | select(.conclusion == "success")] | length) / length * 100)
     })'
 
-# Extract error messages from API
-gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
+# Failed steps with their finish time
+gh api 'repos/{owner}/{repo}/actions/runs/<run-id>/jobs' \
   | jq '.jobs[].steps[] | select(.conclusion == "failure") | {
       name,
       number,
@@ -326,12 +322,6 @@ gh api repos/:owner/:repo/actions/runs/<run-id>/jobs \
 5. Compare with working runs (what changed)
 6. Verify fix (rerun workflow)
 
-**Automation**
-- Script common inspection patterns
-- Create aliases for frequent queries
-- Use shell functions for repeated tasks
-- Integrate with notification systems
-
 ## Troubleshooting
 
 ### gh CLI Not Working
@@ -351,24 +341,15 @@ gh auth refresh -h github.com -s repo,workflow
 # Check rate limit
 gh api rate_limit
 
-# gh already authenticates with the token in its keyring (gh auth status);
-# for a raw API call, pass that token to the one command instead of exporting one
-GITHUB_TOKEN=$(gh auth token) <cmd>
-
 # Reduce API calls with caching
 gh run list --limit 100 --json databaseId,conclusion > cache.json
 ```
 
 ### Large Log Files
 ```bash
-# Download logs instead of viewing
-gh run download <run-id>
-
-# Filter logs immediately
-gh run view <run-id> --log | grep "Error" > errors.txt
-
-# View specific sections
-gh run view <run-id> --log | less +/Error
+# Save the log once, then search the file
+gh run view <run-id> --log > run.log
+grep -n "Error" run.log
 ```
 
 ### Missing Runs

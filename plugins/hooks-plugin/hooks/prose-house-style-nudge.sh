@@ -15,10 +15,9 @@
 # ({interrupted,isImage,noOutputExpected,stderr,stdout}); a JSON string is
 # rejected ("Invalid input: expected object, received string") and the harness
 # silently falls back to the original output, making the hook a no-op (#2275).
-# Write/Edit responses are objects too, so the same merge-into-the-original
-# approach is used for both: read tool_response, replace exactly one free-text
-# field, union it back over the original object so every key the harness expects
-# survives.
+# So for Bash the hint is merged into stdout and the whole object goes back.
+# Write/Edit responses have no free-text field: an extra key passes validation
+# and never reaches the model, so for them the hint is additionalContext.
 #
 # Opt-in, matching the bash-antipatterns-teach.sh / event-logger.sh convention.
 
@@ -35,18 +34,18 @@ TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty')
 
 # The checker lives in a SIBLING plugin, so its path depends on how the plugins
 # are laid out. In the source repo hooks-plugin and prose-plugin are siblings
-# under the repo root; installed from the marketplace each plugin gets its own
+# under plugins/; installed from the marketplace each plugin gets its own
 # versioned cache dir (.../cache/<marketplace>/<plugin>/<version>/), so the
 # sibling sits one level further up and behind a version component. Probe both,
 # then the project dir, and no-op if none resolves - a hook must never fail
 # because an optional sibling is absent.
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-REL="plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh"
+REL="prose-plugin/skills/prose-check/scripts/prose-check.sh"
 CHECKER=""
 for candidate in \
     "$PLUGIN_ROOT/../$REL" \
     "$PLUGIN_ROOT"/../../prose-plugin/*/skills/prose-check/scripts/prose-check.sh \
-    "${CLAUDE_PROJECT_DIR:-}/$REL"; do
+    "${CLAUDE_PROJECT_DIR:-}/plugins/$REL"; do
     if [ -x "$candidate" ]; then
         CHECKER="$candidate"
         break
@@ -96,38 +95,27 @@ count=$(printf '%s\n' "$report" \
 candidates=$(printf '%s\n' "$report" | grep '^  - SEVERITY=' | head -12)
 [ -n "$candidates" ] || exit 0
 
-banner=$(printf '\n--- prose house-style nudge ---\n📝 %s candidate(s) against ~/.claude/rules/communication.md in %s.\nThese are candidates for judgment, not defects - a hedge carrying real uncertainty stays.\n%s\n\nRe-run: %s --kind %s %s\n' \
+banner=$(printf '\n--- prose house-style nudge ---\n📝 %s candidate(s) against the house prose rubric in %s.\nThese are candidates for judgment, not defects - a hedge carrying real uncertainty stays.\n%s\n\nRe-run: %s --kind %s %s\n' \
     "$count" "$target" "$candidates" "$CHECKER" "$kind" "$target")
 
-TOOL_RESPONSE=$(echo "$INPUT" | jq -c '.tool_response // null')
-
-# Bash carries free text in .stdout; Write/Edit responses vary, so fall back to
-# the whole object rendered as text rather than inventing a field name.
-if [ "$TOOL_NAME" = "Bash" ]; then
-    field="stdout"
-else
-    field="output"
+if [ "$TOOL_NAME" != "Bash" ]; then
+    jq -n --arg out "$banner" \
+        '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $out}}'
+    exit 0
 fi
 
-ORIGINAL=$(jq -r --arg f "$field" \
-    'if type == "object" then (.[$f] // .stdout // .output // "")
-     elif type == "string" then .
-     elif type == "null" then ""
-     else tostring end' <<<"$TOOL_RESPONSE")
-
-AUGMENTED=$(printf '%s\n%s\n' "$ORIGINAL" "$banner")
-
-# `$orig + {(field): $out}` overwrites exactly one key of the harness's own
-# object and invents nothing else. When tool_response is not an object there is
-# no schema to preserve, so emit the string form.
-jq -n --argjson orig "$TOOL_RESPONSE" --arg out "$AUGMENTED" --arg f "$field" '
-  {
-    hookSpecificOutput: {
-      hookEventName: "PostToolUse",
-      updatedToolOutput: (
-        if ($orig | type) == "object" then $orig + {($f): $out}
-        else $out end
-      )
-    }
-  }'
+# `$orig + {stdout: …}` overwrites exactly one key of the harness's own object
+# and invents nothing else. When tool_response is not an object there is no
+# schema to preserve, so emit the string form.
+echo "$INPUT" | jq --arg out "$banner" '
+  .tool_response as $orig
+  | {
+      hookSpecificOutput: {
+        hookEventName: "PostToolUse",
+        updatedToolOutput: (
+          if ($orig | type) == "object" then $orig + {stdout: (($orig.stdout // "") + "\n" + $out)}
+          else (($orig // "") | tostring) + "\n" + $out end
+        )
+      }
+    }'
 exit 0

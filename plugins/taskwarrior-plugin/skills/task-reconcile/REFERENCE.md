@@ -5,9 +5,8 @@ paths, and the `task import` constraints that shape the design.
 
 ## Why reconciliation is a skill, not a hook
 
-`task import` does **not** fire taskwarrior native (`~/.task/hooks/`) hooks, and
-reconciliation needs `gh` calls to learn upstream state — neither fits an
-`on-modify` hook. So the close logic lives in a skill-invoked script that the
+Reconciliation needs `gh` calls to learn upstream state, and an upstream close is
+not a local task event, so no taskwarrior native hook can trigger it. The close logic lives in a skill-invoked script that the
 agent runs on demand (or that `task-status`/session skills suggest when drift is
 detected). The optional native hooks installed by
 `/taskwarrior:install-native-hooks` are for *enforcement on add/modify*, a
@@ -120,14 +119,15 @@ worth adding.
 
 | Path | Used for | Mechanism | Trade-off |
 |------|----------|-----------|-----------|
-| **bulk** | leaf stale tasks (no dependents) | one `task export \| jq \| task import` round-trip: set `status=completed`, `end`, append `reconcile:` annotation | fast; **skips** dependency auto-unblock and native hooks |
-| **done** | stale tasks that `+BLOCKING` others | per-task `task <uuid> annotate` then `task rc.confirmation=no <uuid> done </dev/null` | fires taskwarrior's auto-unblock so dependents become ready |
+| **bulk** | leaf stale tasks (no dependents) | one `task export \| jq \| task import` round-trip: set `status=completed`, `end`, append `reconcile:` annotation | one process for any number of tasks; an error fails the whole batch |
+| **done** | stale tasks that `+BLOCKING` others | per-task `task <uuid> annotate` then `task rc.confirmation=no <uuid> done </dev/null` | one process per task; each close succeeds or fails, and prints what it unblocked, on its own |
 
-The split exists because `task import` writes the completed state directly and
-**does not run the dependency-unblock pass** that `task done` performs. A stale
-task that blocks others must therefore close via `task done`, or its dependents
-would stay `+BLOCKED` forever. Leaf trackers (the common case — an `issue #N`
-mirror with no dependents) take the fast bulk path.
+Both paths unblock dependents: `+BLOCKED` is computed from the state of the tasks
+a task depends on, so an imported completion releases them as `task done` does.
+Both also fire native hooks (`on-modify`, `on-exit`). The split keeps closes that
+change what is ready for dispatch individual, so one failure cannot hold back
+another; leaf trackers (the common case — an `issue #N` mirror with no
+dependents) take the fast bulk path.
 
 ## `task import` round-trip gotchas
 

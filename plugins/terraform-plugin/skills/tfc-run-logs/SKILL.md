@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: tfc-run-logs
 description: "Retrieve plan and apply logs from Terraform Cloud runs. Use when debugging failed plans/applies or reviewing TFC run output. Requires TFE_TOKEN."
 user-invocable: false
@@ -19,7 +19,7 @@ Retrieve and display plan and/or apply logs from Terraform Cloud runs directly i
 | Reading plan or apply output text for a known TFC run ID | Analyzing resource changes as structured JSON (`tfc-plan-json`) |
 | Debugging a failed plan or apply by inspecting log lines | Checking only the pass/fail status without log content (`tfc-run-status`) |
 | Reviewing infrastructure changes in human-readable form | Searching for the right run ID across history (`tfc-list-runs`) |
-| Capturing logs to share with a teammate or paste into an issue | Browsing latest runs for FVH workspaces by shorthand (`tfc-workspace-runs`) |
+| Capturing logs to share with a teammate or paste into an issue | Finding the latest run in a set of workspaces (`tfc-workspace-runs`) |
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
 RUN_ID="${1:?Usage: $0 <run-id>}"
 
 # Get run with plan and apply relationships
-RUN_DATA=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+RUN_DATA=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/runs/$RUN_ID?include=plan,apply")
 
 # Extract IDs
@@ -52,20 +52,20 @@ PLAN_ID=$(echo "$RUN_DATA" | jq -r '.data.relationships.plan.data.id')
 APPLY_ID=$(echo "$RUN_DATA" | jq -r '.data.relationships.apply.data.id // empty')
 
 # Get and display plan logs
-PLAN_LOG_URL=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+PLAN_LOG_URL=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/plans/$PLAN_ID" | jq -r '.data.attributes."log-read-url"')
 
 echo "=== PLAN OUTPUT ==="
-curl -sf "$PLAN_LOG_URL" | sed 's/\x1b\[[0-9;]*m//g'  # Strip ANSI codes
+curl -gfsS "$PLAN_LOG_URL" | sed $'s/\x1b\\[[0-9;]*m//g'  # Strip ANSI codes
 
 # Get apply logs if exists
 if [ -n "$APPLY_ID" ]; then
-  APPLY_LOG_URL=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+  APPLY_LOG_URL=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
     "$BASE_URL/applies/$APPLY_ID" | jq -r '.data.attributes."log-read-url"')
 
   echo ""
   echo "=== APPLY OUTPUT ==="
-  curl -sf "$APPLY_LOG_URL" | sed 's/\x1b\[[0-9;]*m//g'
+  curl -gfsS "$APPLY_LOG_URL" | sed $'s/\x1b\\[[0-9;]*m//g'
 fi
 ```
 
@@ -77,14 +77,14 @@ BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
 RUN_ID="run-abc123"
 
 # Get plan ID from run
-PLAN_ID=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+PLAN_ID=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/runs/$RUN_ID" | jq -r '.data.relationships.plan.data.id')
 
 # Get log URL and fetch logs
-PLAN_LOG_URL=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+PLAN_LOG_URL=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/plans/$PLAN_ID" | jq -r '.data.attributes."log-read-url"')
 
-curl -sf "$PLAN_LOG_URL"
+curl -gfsS "$PLAN_LOG_URL"
 ```
 
 ### Get Apply Logs Only
@@ -95,15 +95,15 @@ BASE_URL="https://${TFE_ADDRESS:-app.terraform.io}/api/v2"
 RUN_ID="run-abc123"
 
 # Get apply ID from run
-APPLY_ID=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+APPLY_ID=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
   "$BASE_URL/runs/$RUN_ID" | jq -r '.data.relationships.apply.data.id')
 
 if [ -n "$APPLY_ID" ] && [ "$APPLY_ID" != "null" ]; then
   # Get log URL and fetch logs
-  APPLY_LOG_URL=$(curl -sf --header "Authorization: Bearer $TOKEN" \
+  APPLY_LOG_URL=$(curl -gfsS --header "Authorization: Bearer $TOKEN" \
     "$BASE_URL/applies/$APPLY_ID" | jq -r '.data.attributes."log-read-url"')
 
-  curl -sf "$APPLY_LOG_URL"
+  curl -gfsS "$APPLY_LOG_URL"
 else
   echo "No apply for this run"
 fi
@@ -111,19 +111,21 @@ fi
 
 ## Quick One-Liners
 
+Set `$TOKEN` and `$BASE_URL` in the same Bash call, as in the scripts under "Core Workflow".
+
 ### Plan Logs (with ANSI colors)
 ```bash
-curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/runs/run-abc123?include=plan" | \
-  jq -r '.included[0].attributes."log-read-url"' | xargs curl -sf
+curl -gfsS -H "Authorization: Bearer $TOKEN" \
+  "$BASE_URL/runs/run-abc123?include=plan" | \
+  jq -r '.included[] | select(.type == "plans") | .attributes."log-read-url"' | xargs curl -gfsS
 ```
 
 ### Plan Logs (clean text)
 ```bash
-curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
-  "https://app.terraform.io/api/v2/runs/run-abc123?include=plan" | \
-  jq -r '.included[0].attributes."log-read-url"' | \
-  xargs curl -sf | sed 's/\x1b\[[0-9;]*m//g'
+curl -gfsS -H "Authorization: Bearer $TOKEN" \
+  "$BASE_URL/runs/run-abc123?include=plan" | \
+  jq -r '.included[] | select(.type == "plans") | .attributes."log-read-url"' | \
+  xargs curl -gfsS | sed $'s/\x1b\\[[0-9;]*m//g'
 ```
 
 ## Important Notes
@@ -131,8 +133,8 @@ curl -sf -H "Authorization: Bearer $TFE_TOKEN" \
 - **Log URLs are secrets**: Archivist URLs contain embedded authentication - don't log them
 - **URLs expire**: Log URLs are valid for 25 hours
 - **No auth needed for logs**: Once you have the archivist URL, no bearer token is required
-- **ANSI codes**: Logs contain color codes; use `sed` to strip them for clean output
-- **Rate limits**: `/runs` endpoint is limited to 30 requests/minute
+- **ANSI codes**: Logs contain color codes; the `sed $'…'` form strips them with both GNU and BSD `sed` (BSD does not read `\x1b` itself)
+- **JSON lines**: With structured run output enabled on the workspace (the default), most log lines are JSON objects. `jq -Rr '. as $l | (fromjson? | ."@message") // $l'` prints their message text and passes the plain lines through
 
 ## Common Errors
 

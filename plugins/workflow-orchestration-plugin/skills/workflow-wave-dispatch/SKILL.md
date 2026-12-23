@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Read, Glob, Grep, TodoWrite
 created: 2026-04-24
 modified: 2026-10-26
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 ---
 
 # Workflow Wave Dispatch

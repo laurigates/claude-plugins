@@ -397,6 +397,67 @@ assert_stderr_contains \
     "skaffold block prints the corrected command form" \
     "skaffold --kube-context=CONTEXT_NAME deploy" "$SKAFFOLD_NO_CONTEXT"
 
+# ── Several calls in one command ─────────────────────────────────────────────
+# Regression: a safe subcommand, or a context flag, anywhere in the command
+# excused every other call in it.
+echo ""
+echo "Each call is judged on its own:"
+
+assert_exit "helm lint does not excuse a chained helm upgrade" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"helm lint ./c && helm upgrade app ./c"}}'
+assert_exit "kubectl config does not excuse a chained kubectl delete" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"kubectl config current-context; kubectl delete ns x"}}'
+assert_exit "one --context does not excuse a second kubectl call" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"kubectl --context=dev get ns; kubectl delete ns x"}}'
+assert_exit "a safe helm call does not excuse kubectl" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"helm template ./c | kubectl apply -f -"}}'
+assert_exit "a call inside a command substitution is checked" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"kubectl --context=dev get pod $(kubectl get pod -o name)"}}'
+assert_exit "skaffold build does not excuse a chained skaffold deploy" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"skaffold build && skaffold deploy"}}'
+assert_exit "every call pinned is allowed" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"helm lint ./c && helm --kube-context=dev upgrade app ./c && kubectl --context=dev get pods"}}'
+assert_exit "flag after a command substitution still counts" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"kubectl get pod $(kubectl get pod -o name --context=dev) --context=dev"}}'
+assert_exit "flag after 2>&1 still counts" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"kubectl get pods 2>&1 --context=dev | head"}}'
+assert_exit "flag on a continuation line still counts" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"helm upgrade app ./c \\\n  --kube-context=dev \\\n  --wait"}}'
+
+# Regression: a shell keyword before the call hid it from the hook.
+echo ""
+echo "Calls after a shell keyword:"
+
+assert_exit "a call in a for loop is checked" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"for n in a b; do kubectl delete ns $n; done"}}'
+assert_exit "a call after then is checked" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"if true; then helm uninstall x; fi"}}'
+assert_exit "a call in braces is checked" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"{ kubectl delete ns x; }"}}'
+assert_exit "a negated condition is checked" 2 \
+    '{"tool_name":"Bash","tool_input":{"command":"if ! kubectl get ns x; then echo no; fi"}}'
+assert_exit "a pinned call in a loop is allowed" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"for n in a b; do kubectl --context=dev delete ns $n; done"}}'
+assert_exit "a keyword as an argument is allowed" 0 \
+    '{"tool_name":"Bash","tool_input":{"command":"echo then kubectl get ns"}}'
+
+# Regression: a hook that runs into its 5 s timeout does not block, and a long
+# command took it past that.
+echo ""
+echo "Long commands:"
+
+long_json=$({ for _ in $(seq 1500); do echo 'x=$(a) y'; done; echo 'kubectl delete ns x'; } |
+    jq -Rs '{tool_name: "Bash", tool_input: {command: .}}')
+long_rc=0
+printf '%s' "$long_json" | timeout 5 bash "$HOOK" >/dev/null 2>&1 || long_rc=$?
+if [ "$long_rc" -eq 2 ]; then
+    printf "  PASS: %s\n" "1500 lines are judged within the hook timeout"
+    PASS=$((PASS + 1))
+else
+    printf "  FAIL: %s (exit %d, 124 = timed out)\n" "1500 lines are judged within the hook timeout" "$long_rc"
+    FAIL=$((FAIL + 1))
+fi
+
 # ── Edge cases ───────────────────────────────────────────────────────────────
 echo ""
 echo "Edge cases:"

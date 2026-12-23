@@ -1,8 +1,8 @@
-# Bulk Sweep — Evidence (issue #2479)
+# Bulk Sweep — Evidence
 
 ## Step 1: a claim survived an identifier-only sweep
 
-Concrete case (`ForumViriumHelsinki/podio-mcp`, PRs #160 / #163 — issue #2479):
+Concrete case, in an MCP server published to npm:
 a build-time credential injector was removed. The sweep terms were the
 identifiers — `BUILD_DEFAULTS`, `inject-build-defaults`, `postbuild` — which
 correctly found the script, the npm hook, the constants module and the workflow
@@ -11,7 +11,7 @@ edited:
 
 ```
 src/index.ts:134
- * - PODIO_CLIENT_ID: Your Podio app's client ID (baked into published package)
+ * - API_CLIENT_ID: Your app's client ID (baked into published package)
 ```
 
 The comment asserts exactly what the mechanism was supposed to do and contains
@@ -21,7 +21,7 @@ incidentally, one PR later.
 
 ## Verification trap: an excluded path was the only rendered copy
 
-In the same sweep (#2479)
+In the same sweep
 the final pass excluded `docs/api/` — committed typedoc output — reasoning that
 CI regenerates and publishes it. Both halves were false: GitHub Pages was never
 enabled on the repo (`/repos/.../pages` → 404) and the deploy workflow had failed

@@ -22,7 +22,7 @@ fix(scope): brief description
 
 Explanation of the bug and how it was fixed.
 
-Fixes: #issue-number
+Refs: #issue-number
 ```
 
 ### Breaking Change

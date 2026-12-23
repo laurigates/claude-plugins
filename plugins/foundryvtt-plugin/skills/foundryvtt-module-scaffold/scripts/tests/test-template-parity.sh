@@ -158,6 +158,11 @@ if [ -n "$had_tz" ]; then export TZ="$saved_tz"; else unset TZ; fi
 
 echo "=== NAME HANDLING ==="
 
+# An apostrophe in the title: the constants.ts literal switches to double quotes.
+compare "apostrophe" \
+    foundryvtt-gm-tools "GM's Tools" "The GM's tools." \
+    app laurigates "Lauri Gates" 12 13
+
 # A repo name outside the workspace convention warns and falls back to the full
 # name as the module id — scaffold.py's behaviour, reproduced by the pre-hook.
 # This is a parity case, so it is compared like the others.

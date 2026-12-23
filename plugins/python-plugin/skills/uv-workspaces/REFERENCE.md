@@ -65,7 +65,7 @@ members = ["packages/*"]
 ```
 
 - Root is a workspace member
-- `uv sync` defaults to syncing the root package
+- `uv sync` defaults to syncing the root package only
 - Root can have its own dependencies
 
 ### Virtual Workspace
@@ -80,7 +80,7 @@ members = ["packages/*"]
 
 - Root is **not** a workspace member
 - No root package to sync or build
-- `uv run` and `uv sync` require `--package` or `--all-packages`
+- A bare `uv sync` or `uv run` covers all members; `--package` narrows it
 - Common for monorepos where each package is independently versioned
 
 ### Choosing Between Types
@@ -164,25 +164,10 @@ my-monorepo/
 ### Member Discovery
 
 ```toml
-# Glob patterns
 [tool.uv.workspace]
 members = [
-    "packages/*",      # All direct children
-    "apps/*",
-    "tools/*",
-]
-
-# Explicit paths
-members = [
-    "packages/core",
-    "packages/api",
-    "apps/web",
-]
-
-# Mixed approach
-members = [
-    "packages/*",      # Glob for most
-    "tools/special",   # Explicit for specific
+    "packages/*",      # Glob: all direct children
+    "tools/special",   # Explicit path
 ]
 
 # Exclusions
@@ -210,17 +195,13 @@ cat > pyproject.toml << 'EOF'
 members = ["packages/*"]
 EOF
 
-# Create first member
-mkdir -p packages/core
-cd packages/core
-uv init my-core
-
-# Create second member
-cd ../..
-mkdir -p packages/api
-cd packages/api
-uv init my-api
+# Create members; the path is the directory, --name the package
+uv init --lib packages/core --name my-core
+uv init --lib packages/api --name my-api
 ```
+
+`uv init` run inside `packages/core` with a name creates `packages/core/my-core` instead, so pass
+the path from the root. A new member outside the existing globs is appended to `members`.
 
 ### Member pyproject.toml
 
@@ -240,7 +221,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 ```
 
@@ -351,31 +332,24 @@ If a member provides `tool.uv.sources` for a dependency, it **completely ignores
 ```toml
 # Root pyproject.toml
 [tool.uv.sources]
-my-utils = { workspace = true }
+tqdm = { git = "https://github.com/tqdm/tqdm", tag = "v4.67.1" }
 
 # packages/special/pyproject.toml
 [tool.uv.sources]
-my-utils = { path = "../custom-utils" }
-# ^^^ Root's workspace source for my-utils is fully ignored
+tqdm = { git = "https://github.com/tqdm/tqdm", branch = "master" }
 ```
 
 The override is **per-dependency and total** — even if the member's source is limited by a marker, the root source is still ignored.
 
-### Practical Pattern
+Two limits apply:
 
-Define common workspace sources in the root, override only where specific members need different behavior:
-
-```toml
-# Root — defines defaults for all members
-[tool.uv.sources]
-shared-lib = { workspace = true }
-config-lib = { workspace = true }
-api-client = { workspace = true }
-
-# packages/legacy/pyproject.toml — needs a pinned version instead
-[tool.uv.sources]
-api-client = { path = "../api-client-v1" }
-```
+- All members share one lockfile. Two Git refs for the same package, as here when `my-core` uses the
+  root source and `special` its own, fail with `Requirements contain conflicting URLs` unless only one
+  member depends on the package or the members are declared as conflicting (`[tool.uv] conflicts`).
+  A Git source in one member also wins, silently, over an index source in another.
+- A dependency that is a workspace member takes `{ workspace = true }` everywhere. A path source for
+  it fails with `Workspace members must be declared as workspace sources`. To pin an old copy of an
+  internal package, publish it to an index or take the consuming package out of the workspace.
 
 ---
 
@@ -413,7 +387,7 @@ All members must have compatible Python version ranges. Incompatible ranges caus
 # Example:
 # packages/core: requests>=2.30
 # packages/api:  requests>=2.28,<3.0
-# Resolution:    requests==2.31.0 (satisfies both)
+# Resolution:    the newest requests 2.x (satisfies both)
 ```
 
 ### Conflicting Requirements
@@ -432,7 +406,8 @@ dependencies = ["numpy<2.0"]  # Conflict!
 
 **Resolution options:**
 1. Align requirements across workspace
-2. Switch conflicting member to path dependency instead of workspace member
+2. Declare the members as conflicting in `[tool.uv] conflicts`; they then cannot be installed together
+3. Take the conflicting package out of the workspace and use a path dependency
 
 ### Upgrading Dependencies
 
@@ -450,7 +425,7 @@ uv sync --all-packages
 
 ### Default Behavior
 
-`uv sync` operates on the **workspace root only** by default. In a virtual workspace (no root project), you must specify a target.
+`uv sync` operates on the **workspace root only** by default. A virtual workspace has no root project, so there it syncs all members.
 
 ### Scope Flags
 
@@ -500,18 +475,19 @@ uv sync --all-packages --no-default-groups --group prod
 ### Build Commands
 
 ```bash
-# Build all workspace members
+# Build the package in the current directory
 uv build
+
+# Build all workspace members
+uv build --all-packages
 
 # Build specific package
 uv build --package my-core
 
-# Build multiple packages
-uv build --package my-core --package my-api
+# --package takes one name; run it once per package
+uv build --package my-core && uv build --package my-api
 
-# Output location
-# packages/my-core/dist/
-# packages/my-api/dist/
+# Output location: dist/ at the workspace root
 ```
 
 ### Build Configuration
@@ -519,10 +495,12 @@ uv build --package my-core --package my-api
 ```toml
 # Per-member build config
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
+```
 
-# Alternative backends
+```toml
+# Alternative backend
 [build-system]
 requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
@@ -535,9 +513,9 @@ build-backend = "setuptools.build_meta"
 uv build --package my-core
 uv build --package my-api
 
-# Publish
-uv publish --package my-core
-uv publish --package my-api
+# Publish: uv publish takes files, not packages (default dist/*)
+uv publish dist/my_core-*
+uv publish dist/my_api-*
 ```
 
 ---
@@ -591,19 +569,17 @@ jobs:
         run: uv sync --all-packages --frozen
 
       - name: Test all packages
-        run: uv run --all-packages pytest --dots --bail=1
+        run: uv run --all-packages pytest -x -q
 
       - name: Test specific packages
         run: |
-          uv run --package my-core pytest --dots --bail=1
-          uv run --package my-api pytest --dots --bail=1
+          uv run --package my-core pytest -x -q
+          uv run --package my-api pytest -x -q
 ```
 
 ---
 
 ## Docker Integration
-
-> **Note**: Workspace support requires uv >= 0.1.18. Use `uv --version` to check.
 
 ### Basic Workspace Dockerfile
 
@@ -614,10 +590,8 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
 
-# Copy lockfile and all pyproject.toml files
+# --frozen reads uv.lock only, so the members' pyproject.toml files are not needed yet
 COPY pyproject.toml uv.lock ./
-COPY packages/core/pyproject.toml packages/core/pyproject.toml
-COPY packages/api/pyproject.toml packages/api/pyproject.toml
 
 # Install external deps only (cached layer)
 RUN uv sync --frozen --no-install-workspace
@@ -770,12 +744,11 @@ grep -A 5 "\[tool.uv.workspace\]" pyproject.toml
 ls packages/*/pyproject.toml
 ```
 
-**Virtual workspace: "No `project` table found":**
+**Virtual workspace builds `unknown-0.0.0`:**
 ```bash
-# Virtual workspaces need --package or --all-packages
-uv sync --all-packages           # Correct
-uv run --package my-api python   # Correct
-uv sync                          # Error: no root project
+# The virtual root is not a package
+uv build --all-packages          # All members
+uv build --package my-api        # One member
 ```
 
 **Dependency resolution conflicts:**
@@ -793,8 +766,9 @@ uv lock
 **requires-python incompatibility:**
 ```bash
 # Error looks like:
-# error: No solution found when resolving dependencies:
-#   requires-python range is empty
+# error: Found conflicting Python requirements:
+# - my-core: >=3.13
+# - my-api: <3.12
 
 # Check each member's requires-python
 grep "requires-python" packages/*/pyproject.toml

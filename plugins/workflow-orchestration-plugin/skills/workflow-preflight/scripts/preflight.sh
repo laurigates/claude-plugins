@@ -133,12 +133,14 @@ if [ "$base_resolved" = true ]; then
   # git 2.38+ : --write-tree exits non-zero on conflict; --name-only lists the
   # conflicted paths after the tree-OID line. Fall back to the legacy 3-arg
   # form (parsing conflict markers) when --write-tree is unavailable.
-  mt_out=$(git_in merge-tree --write-tree --name-only "$base_ref" HEAD 2>/dev/null)
+  # --no-messages: without it the "Auto-merging" / "CONFLICT" lines that follow
+  # the paths land in CONFLICT_FILES.
+  mt_out=$(git_in merge-tree --write-tree --name-only --no-messages "$base_ref" HEAD 2>/dev/null)
   mt_rc=$?
   if [ "$mt_rc" -gt 1 ]; then
     # --write-tree unsupported (usage error rc=128) — legacy fallback
     merge_base=$(git_in merge-base HEAD "$base_ref" 2>/dev/null || true)
-    if [ -n "$merge_base" ] && git_in merge-tree "$merge_base" HEAD "$base_ref" 2>/dev/null | grep -q '^<<<<<<<'; then
+    if [ -n "$merge_base" ] && git_in merge-tree "$merge_base" HEAD "$base_ref" 2>/dev/null | grep '^<<<<<<<' >/dev/null; then
       conflicts="detected"
     fi
   elif [ "$mt_rc" -eq 1 ]; then
@@ -180,18 +182,38 @@ if [ -n "$issue_num" ]; then
   fi
 
   # Local + remote branches referencing the issue (no network needed).
-  matches=$(git_in branch -a --list "*issue-${issue_num}*" "*issue/${issue_num}*" \
-    "*fix/${issue_num}*" "*fix/${issue_num}-*" "*feat/${issue_num}*" "*feat/${issue_num}-*" 2>/dev/null \
-    | sed 's/^[* ]*//' | grep -v '^$' | paste -sd, - 2>/dev/null || true)
+  # The number must end there: issue 42 is not fix/421.
+  patterns=()
+  for p in issue- issue/ fix/ feat/; do
+    patterns+=("*${p}${issue_num}" "*${p}${issue_num}[!0-9]*")
+  done
+  matches=$(git_in branch -a --format='%(refname:short)' --list "${patterns[@]}" 2>/dev/null \
+    | grep -v '^$' | paste -sd, - 2>/dev/null || true)
   [ -n "$matches" ] && branch_matches="$matches"
 else
   echo "ISSUE=none"
 fi
+
+# A branch argument gets the same lookup by head branch.
+if [ -n "$branch_name" ]; then
+  echo "TARGET_BRANCH=${branch_name}"
+  if [ "$gh_available" = true ]; then
+    prs=$(cd "$repo_root" && gh pr list --state all --head "$branch_name" \
+      --json number,state,headRefName \
+      --jq '[.[] | "#\(.number):\(.state):\(.headRefName)"] | join(";")' 2>/dev/null) || prs=""
+    if [ -n "$prs" ]; then
+      [ "$existing_prs" = "none" ] && existing_prs="$prs" || existing_prs="${existing_prs};${prs}"
+    fi
+  fi
+  matches=$(git_in branch -a --format='%(refname:short)' --list "$branch_name" "*/$branch_name" 2>/dev/null \
+    | grep -v '^$' | paste -sd, - 2>/dev/null || true)
+  if [ -n "$matches" ]; then
+    [ "$branch_matches" = "none" ] && branch_matches="$matches" || branch_matches="${branch_matches},${matches}"
+  fi
+fi
 echo "ISSUE_STATE=${issue_state}"
 echo "EXISTING_PRS=${existing_prs}"
 echo "BRANCH_MATCHES=${branch_matches}"
-
-[ -n "$branch_name" ] && echo "TARGET_BRANCH=${branch_name}"
 
 # --- Pre-wave recon (--recon) ----------------------------------------------
 # Facts only. Which gate needs manual approval is the skill's call.

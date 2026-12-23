@@ -6,7 +6,7 @@ args: "[create_app | developer_profile | app_signing | tester_lists | app_conten
 argument-hint: one CONSOLE step from play-doctor; default runs the doctor and works through what it lists
 created: 2026-12-10
 modified: 2026-12-10
-reviewed: 2026-12-10
+reviewed: 2026-12-23
 ---
 
 # Play Console steps without an API

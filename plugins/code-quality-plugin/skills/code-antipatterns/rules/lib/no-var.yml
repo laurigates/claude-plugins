@@ -2,6 +2,7 @@ id: no-var
 language: tsx
 severity: info
 message: Use let or const instead of var
-fix: const $VAR = $INIT
+# let, not const: a var may be reassigned later
+fix: let $VAR = $INIT;
 rule:
   pattern: var $VAR = $INIT

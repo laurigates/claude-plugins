@@ -89,7 +89,7 @@ A `Read` deny also blocks Edit and Write on the same path. It covers Claude's fi
   "permissions": {
     "allow": [
       "mcp__context7__*",
-      "mcp__github__get_issue"
+      "mcp__github__issue_read"
     ],
     "deny": [
       "mcp__github__merge_pull_request"

@@ -13,12 +13,13 @@ node --inspect app.js
 # Or break on first line
 node --inspect-brk app.js
 
-# Debug on specific port
-node --inspect=0.0.0.0:9229 app.js
-
 # Bun debugging
 bun --inspect app.ts
 ```
+
+For another port write `--inspect=127.0.0.1:9230`. Never bind the inspector to
+`0.0.0.0`: whoever reaches the port can run code in the process. Reach a remote
+host through an SSH tunnel to its local port instead.
 
 **Chrome DevTools Access**:
 1. Open `chrome://inspect` in Chrome
@@ -72,15 +73,9 @@ node inspect app.js
 **Generating Heap Snapshots**
 ```javascript
 const v8 = require('v8');
-const fs = require('fs');
 
-// Write heap snapshot
-const snapshot = v8.writeHeapSnapshot();
-console.log('Snapshot written to:', snapshot);
-
-// Or to specific location
-const filename = `./heap-${Date.now()}.heapsnapshot`;
-fs.writeFileSync(filename, v8.writeHeapSnapshot());
+// Writes the file itself and returns its name
+v8.writeHeapSnapshot(`./heap-${Date.now()}.heapsnapshot`);
 ```
 
 **Memory Leak Detection**
@@ -100,9 +95,9 @@ setInterval(() => {
 ```
 
 **Analyzing Heap Snapshots**:
-1. Take snapshot at start: `const before = v8.writeHeapSnapshot()`
+1. Take snapshot at start: `v8.writeHeapSnapshot('before.heapsnapshot')`
 2. Perform operation suspected of leaking
-3. Take snapshot after: `const after = v8.writeHeapSnapshot()`
+3. Take snapshot after: `v8.writeHeapSnapshot('after.heapsnapshot')`
 4. Load both in Chrome DevTools → Memory tab
 5. Compare snapshots to find retained objects
 
@@ -110,15 +105,12 @@ setInterval(() => {
 
 **CPU Profiling**
 ```bash
-# Generate CPU profile
-node --prof app.js
+# Writes CPU.<timestamp>.….cpuprofile on exit; open it in the Chrome DevTools
+# Performance panel, or in VS Code
+node --cpu-prof app.js
 
-# Process profile
-node --prof-process isolate-0x*.log > processed.txt
-
-# Or use Chrome DevTools profiler
+# Or profile a running process from DevTools
 node --inspect app.js
-# Then use Performance/Profiler tab
 ```
 
 **Programmatic Profiling**
@@ -144,14 +136,8 @@ session.post('Profiler.enable', () => {
 
 **Flame Graphs**
 ```bash
-# Install 0x for flamegraph generation
-npm install -g 0x
-
-# Generate flamegraph
-0x app.js
-
-# Or with Bun
-0x -- bun run app.ts
+# 0x drives node only; for Bun use bun --cpu-prof
+npx 0x app.js
 ```
 
 ### Vue DevTools
@@ -165,17 +151,18 @@ npm install -g 0x
 - **Component Tree**: Inspect component hierarchy
 - **Component State**: View props, data, computed
 - **Events**: Monitor emitted events
-- **Vuex/Pinia**: State management inspection
+- **Pinia**: State management inspection
 - **Performance**: Component render performance
 - **Routes**: Vue Router navigation tracking
 
-**Programmatic Access**
-```javascript
-// Enable devtools in production (not recommended)
-import { createApp } from 'vue';
+**In a production build** (for a debug deployment, not for users) turn them on
+with a compile-time flag. Vue 3 has no `app.config.devtools`:
 
-const app = createApp(App);
-app.config.devtools = true;  // Enable devtools
+```typescript
+// vite.config.ts
+export default defineConfig({
+  define: { __VUE_PROD_DEVTOOLS__: true }
+});
 ```
 
 ## Vue 3 Component Structure
@@ -243,7 +230,7 @@ const increment = () => {
 **Creating Composables**
 ```typescript
 // composables/useCounter.ts
-import { ref, computed, Ref } from 'vue';
+import { ref, computed, readonly } from 'vue';
 
 export function useCounter(initial = 0) {
   const count = ref(initial);
@@ -251,43 +238,40 @@ export function useCounter(initial = 0) {
 
   const increment = () => count.value++;
   const decrement = () => count.value--;
-  const reset = () => count.value = initial;
+  const reset = () => { count.value = initial; };
 
-  return {
-    count: readonly(count),
-    doubled,
-    increment,
-    decrement,
-    reset
-  };
+  return { count: readonly(count), doubled, increment, decrement, reset };
 }
+```
 
+```typescript
 // composables/useFetch.ts
-export function useFetch<T>(url: Ref<string> | string) {
-  const data = ref<T | null>(null);
+import { ref, shallowRef, toValue, watchEffect, onWatcherCleanup } from 'vue';
+import type { MaybeRefOrGetter } from 'vue';
+
+export function useFetch<T>(url: MaybeRefOrGetter<string>) {
+  const data = shallowRef<T | null>(null);
   const error = ref<Error | null>(null);
   const loading = ref(false);
 
-  const fetchData = async () => {
+  watchEffect(async () => {
+    const controller = new AbortController();
+    onWatcherCleanup(() => controller.abort());
     loading.value = true;
     error.value = null;
 
     try {
-      const response = await fetch(unref(url));
-      if (!response.ok) throw new Error(response.statusText);
+      const response = await fetch(toValue(url), { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       data.value = await response.json();
     } catch (e) {
-      error.value = e as Error;
+      if (!controller.signal.aborted) error.value = e as Error;
     } finally {
-      loading.value = false;
+      if (!controller.signal.aborted) loading.value = false;
     }
-  };
-
-  watchEffect(() => {
-    fetchData();
   });
 
-  return { data, error, loading, refetch: fetchData };
+  return { data, error, loading };
 }
 ```
 
@@ -299,8 +283,8 @@ import { useFetch } from '@/composables/useFetch';
 
 const { count, doubled, increment } = useCounter(10);
 
-const url = computed(() => `/api/items/${count.value}`);
-const { data, error, loading } = useFetch(url);
+// A getter is tracked: a new count aborts the running request and refetches
+const { data, error, loading } = useFetch<Item>(() => `/api/items/${count.value}`);
 </script>
 ```
 
@@ -311,6 +295,8 @@ const { data, error, loading } = useFetch(url);
 // stores/user.ts
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+
+interface User { firstName: string; lastName: string }
 
 export const useUserStore = defineStore('user', () => {
   // State
@@ -327,8 +313,10 @@ export const useUserStore = defineStore('user', () => {
   async function login(email: string, password: string) {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
     });
+    if (!response.ok) throw new Error(`Login failed: HTTP ${response.status}`);
 
     const data = await response.json();
     user.value = data.user;
@@ -340,14 +328,7 @@ export const useUserStore = defineStore('user', () => {
     token.value = null;
   }
 
-  return {
-    user,
-    token,
-    isAuthenticated,
-    fullName,
-    login,
-    logout
-  };
+  return { user, token, isAuthenticated, fullName, login, logout };
 });
 ```
 
@@ -355,6 +336,8 @@ export const useUserStore = defineStore('user', () => {
 ```typescript
 // stores/cart.ts
 import { defineStore } from 'pinia';
+
+interface CartItem { id: string; price: number; quantity: number }
 
 export const useCartStore = defineStore('cart', {
   state: () => ({
@@ -393,19 +376,24 @@ export const useCartStore = defineStore('cart', {
 
 ## Vite Configuration
 
-### Complete vite.config.ts
+### vite.config.ts
+
+Checked with Vite 8, which bundles with Rolldown. The object form of
+`rollupOptions.output.manualChunks` from Vite 7 and earlier fails the build
+there; `codeSplitting.groups` replaces it. `minify: 'terser'` still works, but
+only with `terser` installed.
 
 ```typescript
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   plugins: [
     vue({
       template: {
         compilerOptions: {
-          // Treat custom elements as custom components
+          // Leave these tags to the browser as custom elements
           isCustomElement: (tag) => tag.startsWith('ion-')
         }
       }
@@ -414,100 +402,58 @@ export default defineConfig({
 
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-      '~': fileURLToPath(new URL('./node_modules', import.meta.url))
+      '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
 
   css: {
     preprocessorOptions: {
       scss: {
-        additionalData: `@import "@/styles/variables.scss";`
+        additionalData: `@use "@/styles/variables.scss" as *;\n`
       }
     }
   },
 
   build: {
-    // Output directory
-    outDir: 'dist',
+    // Write .map files without the sourceMappingURL comment
+    sourcemap: 'hidden',
 
-    // Generate sourcemaps for production
-    sourcemap: true,
-
-    // Chunk size warning limit
-    chunkSizeWarningLimit: 1000,
-
-    // Rollup options
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          'ui-vendor': ['vuetify']
-        }
-      }
-    },
-
-    // Minification
-    minify: 'terser',
-    terserOptions: {
-      compress: {
-        drop_console: true,
-        drop_debugger: true
+        codeSplitting: {
+          groups: [
+            { name: 'vue-vendor', test: /node_modules[\\/](vue|@vue|vue-router|pinia)[\\/]/ },
+            { name: 'ui-vendor', test: /node_modules[\\/]vuetify[\\/]/ }
+          ]
+        },
+        minify: { compress: { dropConsole: true } }
       }
     }
   },
 
   server: {
     port: 3000,
-    strictPort: false,
-
-    // Proxy API requests
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       }
-    },
-
-    // CORS
-    cors: true,
-
-    // HMR options
-    hmr: {
-      overlay: true
-    }
-  },
-
-  preview: {
-    port: 4173,
-    strictPort: true
-  },
-
-  // Environment variables
-  envPrefix: 'VITE_',
-
-  // Dependency optimization
-  optimizeDeps: {
-    include: ['vue', 'pinia'],
-    exclude: ['@vueuse/core']
-  },
-
-  // Experimental features
-  experimental: {
-    renderBuiltUrl(filename) {
-      return `https://cdn.example.com/${filename}`;
     }
   }
 });
 ```
+
+`dropConsole` removes every `console.*` call, `console.error` included. With
+TypeScript, repeat the alias in the tsconfig that covers `src/` (in the Vite
+template `tsconfig.app.json`): `"paths": { "@/*": ["./src/*"] }`.
 
 ### Environment-Specific Configuration
 
 ```typescript
 import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
@@ -517,8 +463,8 @@ export default defineConfig(({ command, mode }) => {
     },
 
     build: {
-      // Different builds for different modes
-      minify: mode === 'production' ? 'terser' : false,
+      // `vite build --mode staging`: readable output with source maps
+      minify: mode === 'production',
       sourcemap: mode !== 'production'
     }
   };
@@ -553,7 +499,10 @@ npx sentry sourcemap upload my-org/my-project ./dist
 ```typescript
 // main.ts
 import * as Sentry from '@sentry/vue';
+import { createPinia } from 'pinia';
 import { createApp } from 'vue';
+import App from './App.vue';
+import router from './router';
 
 const app = createApp(App);
 
@@ -562,44 +511,47 @@ Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
   environment: import.meta.env.MODE,
   integrations: [
-    new Sentry.BrowserTracing({
-      routingInstrumentation: Sentry.vueRouterInstrumentation(router)
-    }),
-    new Sentry.Replay()
+    Sentry.browserTracingIntegration({ router }),
+    Sentry.replayIntegration()
   ],
-  tracesSampleRate: 1.0,
+  tracesSampleRate: 0.1,
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0
 });
+
+app.use(createPinia()).use(router).mount('#app');
 ```
+
+Options, privacy settings and other SDKs: `typescript-sentry`.
 
 ### Performance Monitoring
 
 **Web Vitals**
 ```typescript
-import { getCLS, getFID, getFCP, getLCP, getTTFB } from 'web-vitals';
+import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
+import type { Metric } from 'web-vitals';
 
-function sendToAnalytics(metric) {
-  console.log(metric);
-  // Send to your analytics endpoint
+function sendToAnalytics({ name, value, rating }: Metric) {
+  navigator.sendBeacon('/analytics', JSON.stringify({ name, value, rating }));
 }
 
-getCLS(sendToAnalytics);
-getFID(sendToAnalytics);
-getFCP(sendToAnalytics);
-getLCP(sendToAnalytics);
-getTTFB(sendToAnalytics);
+onCLS(sendToAnalytics);
+onFCP(sendToAnalytics);
+onINP(sendToAnalytics); // replaced FID
+onLCP(sendToAnalytics);
+onTTFB(sendToAnalytics);
 ```
 
 **Vue Performance Tracking**
 ```typescript
-app.config.performance = true;  // Enable performance tracking
-
-// Access performance marks
-performance.getEntriesByType('measure')
-  .filter(entry => entry.name.startsWith('vue-'))
-  .forEach(entry => console.log(entry.name, entry.duration));
+// Development builds only
+app.config.performance = true;
 ```
+
+Record in the browser's Performance panel: each component shows up under
+Timings as `<Name> render`, `<Name> patch` and so on. Vue clears the entries
+right after measuring, so `performance.getEntriesByType('measure')` does not
+return them.
 
 ## Framework Integration
 
@@ -610,17 +562,14 @@ performance.getEntriesByType('measure')
 // router/index.ts
 import { createRouter, createWebHistory } from 'vue-router';
 import type { RouteRecordRaw } from 'vue-router';
+import { useUserStore } from '@/stores/user';
 
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: () => import('@/layouts/DefaultLayout.vue'),
     children: [
-      {
-        path: '',
-        name: 'home',
-        component: () => import('@/views/Home.vue')
-      },
+      { path: '', name: 'home', component: () => import('@/views/Home.vue') },
       {
         path: 'about',
         name: 'about',
@@ -628,27 +577,21 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true }
       }
     ]
-  }
+  },
+  { path: '/login', name: 'login', component: () => import('@/views/Login.vue') }
 ];
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(to, from, savedPosition) {
-    if (savedPosition) {
-      return savedPosition;
-    } else {
-      return { top: 0 };
-    }
-  }
+  scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0 }
 });
 
-// Navigation guards
-router.beforeEach((to, from, next) => {
-  if (to.meta.requiresAuth && !isAuthenticated()) {
-    next({ name: 'login', query: { redirect: to.fullPath } });
-  } else {
-    next();
+// Return a location to redirect; return nothing to continue
+router.beforeEach((to) => {
+  const user = useUserStore();
+  if (to.meta.requiresAuth && !user.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } };
   }
 });
 
@@ -660,43 +603,39 @@ export default router;
 **Vitest Configuration**
 ```typescript
 // vitest.config.ts
-import { defineConfig } from 'vitest/config';
-import vue from '@vitejs/plugin-vue';
+import { defineConfig, mergeConfig } from 'vitest/config';
+import viteConfig from './vite.config.ts';
 
-export default defineConfig({
-  plugins: [vue()],
+// Merging keeps the '@' alias and the Vue plugin; a separate config replaces
+// vite.config.ts instead of extending it
+export default mergeConfig(viteConfig, defineConfig({
   test: {
-    globals: true,
     environment: 'jsdom',
-    setupFiles: ['./tests/setup.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html']
     }
   }
-});
+}));
 ```
 
-**Component Testing**
+**Component Testing** (the `Counter.vue` from [Composition API Patterns](#composition-api-patterns)):
 ```typescript
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import Counter from '@/components/Counter.vue';
 
 describe('Counter.vue', () => {
-  it('renders initial count', () => {
-    const wrapper = mount(Counter, {
-      props: { initialCount: 5 }
-    });
-    expect(wrapper.text()).toContain('5');
+  it('renders the initial count', () => {
+    const wrapper = mount(Counter, { props: { title: 'Items', count: 5 } });
+    expect(wrapper.text()).toContain('Count: 5');
   });
 
-  it('increments count on button click', async () => {
-    const wrapper = mount(Counter);
+  it('increments and emits on click', async () => {
+    const wrapper = mount(Counter, { props: { title: 'Items' } });
     await wrapper.find('button').trigger('click');
-    expect(wrapper.vm.count).toBe(1);
+    expect(wrapper.text()).toContain('Count: 1');
+    expect(wrapper.emitted('update')).toEqual([[1]]);
   });
 });
 ```
-
-This reference provides comprehensive patterns for advanced Node.js/Vue development. For basic setup and common commands, see SKILL.md.

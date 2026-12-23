@@ -62,9 +62,8 @@ OrbStack-optimized Skaffold workflows for local Kubernetes development without p
 
 **Advantages over minikube/kind:**
 - Automatic LoadBalancer provisioning
-- Native DNS resolution (cluster.local)
+- `cluster.local` names resolve on the host
 - Direct pod IP access from host
-- Auto HTTPS certificates
 
 #### skaffold-testing
 Container image validation with Skaffold test and verify stages for robust CI/CD pipelines.
@@ -102,7 +101,7 @@ Fast iterative development with Skaffold file sync - copy changed files to runni
 - Hot reload support for interpreted languages
 - Static asset synchronization
 - Directory stripping for complex layouts
-- Zero-config support for Buildpacks and Jib
+- Auto sync for Buildpacks (on by default) and Jib (`auto: true`)
 
 **Use when:**
 - Optimizing the development loop
@@ -133,7 +132,7 @@ Create and publish a new release with release-please automation.
 
 **Usage:**
 ```bash
-claude chat --file ~/.claude/skills/deploy-release/SKILL.md <version> [--draft] [--prerelease]
+/container:deploy-release <version> [--draft] [--prerelease]
 ```
 
 #### deploy-handoff
@@ -164,30 +163,8 @@ Generate professional deployment handoff documentation for resources and service
 
 ## Installation
 
-### Option 1: Copy to .claude directory (Manual)
-
 ```bash
-# Copy the entire plugin directory
-cp -r container-plugin ~/.claude/plugins/container-plugin
-```
-
-### Option 2: Symlink (Development)
-
-```bash
-# Create symlink for development
-ln -s "$(pwd)/container-plugin" ~/.claude/plugins/container-plugin
-```
-
-### Option 3: chezmoi (Recommended)
-
-If using chezmoi for dotfile management:
-
-```bash
-# Add to chezmoi source directory
-cp -r container-plugin ~/.local/share/chezmoi/exact_dot_claude/plugins/exact_container-plugin
-
-# Apply changes
-chezmoi apply ~/.claude
+/plugin install container-plugin@laurigates-claude-plugins
 ```
 
 ## Usage
@@ -208,11 +185,11 @@ Skills are automatically activated when relevant keywords are detected:
 
 ### Skill Usage
 
-Skills can be invoked using the Claude chat interface:
+`deploy-release` and `deploy-handoff` run only when you type them:
 
 ```bash
 # Release automation
-claude chat --file ~/.claude/skills/deploy-release/SKILL.md 1.0.0
+/container:deploy-release 1.0.0
 
 # Deployment handoff
 /container:deploy-handoff "My Service" "api"
@@ -227,12 +204,12 @@ This plugin enforces strict security best practices:
 - **Minimal base images:** Alpine (~5MB) for Node.js/Go/Rust, slim (~50MB) for Python
 - **Multi-stage builds:** Separate build and runtime environments
 - **Vulnerability scanning:** Trivy or Grype integration in CI
-- **Health checks:** Required for Kubernetes probes
+- **Health checks:** `HEALTHCHECK` for Docker and Compose, probes in the pod spec for Kubernetes
 
 ### Image Size Guidelines
 - Alpine base: ~5MB
 - Debian slim: ~50-70MB
-- Distroless: ~2MB (no shell)
+- Distroless static: ~7MB (no shell; use the `:nonroot` tag)
 
 ## Best Practices
 
@@ -274,7 +251,7 @@ This plugin enforces strict security best practices:
 - OrbStack (recommended) or minikube/kind
 - kubectl
 - Skaffold
-- Ingress controller (ingress-nginx or Traefik)
+- Ingress controller (Traefik; ingress-nginx is retired)
 
 ### Deployment Commands
 - Git
@@ -284,7 +261,7 @@ This plugin enforces strict security best practices:
 
 ### Documentation
 - [Docker Documentation](https://docs.docker.com/)
-- [Dockerfile Best Practices](https://docs.docker.com/develop/develop-images/dockerfile_best-practices/)
+- [Dockerfile Best Practices](https://docs.docker.com/build/building/best-practices/)
 - [12-Factor App](https://12factor.net/)
 - [Skaffold Documentation](https://skaffold.dev/docs/)
 - [OrbStack Documentation](https://docs.orbstack.dev/)
@@ -292,10 +269,6 @@ This plugin enforces strict security best practices:
 ### Security
 - [Docker Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html)
 - [Container Security Best Practices](https://docs.docker.com/engine/security/)
-
-## Version
-
-1.0.0
 
 ## Keywords
 

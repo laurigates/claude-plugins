@@ -2,10 +2,10 @@
 name: dns-tools
 description: DNS resolution and propagation debugging. Use when looking up A/AAAA/MX/TXT records, verifying DNS changes across resolvers, or querying via DoT/DoH.
 user-invocable: false
-allowed-tools: Bash(doggo *), Bash(dig *), Bash(drill *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(doggo *), Bash(dig *), Bash(drill *), Bash(delv *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-12-17
-reviewed: 2026-12-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # DNS Tools
@@ -54,7 +54,7 @@ Other channels (Go module, Scoop, Winget, Nix, release binaries, container image
 ### Basic Queries
 
 ```bash
-# Query A record (default)
+# Query A and AAAA records (default)
 doggo example.com
 
 # Query specific record type
@@ -147,7 +147,8 @@ doggo example.com @https://dns.google/dns-query --http3
 doggo example.com --timeout=5s
 
 # Disable recursion (ask an authoritative server directly)
-doggo example.com --rd=false @a.iana-servers.net
+# (find one with: doggo example.com NS --short)
+doggo example.com --rd=false @ns1.example.com
 
 # Query the zone's authoritative nameservers
 doggo example.com -A
@@ -181,7 +182,7 @@ doggo example.com DNSKEY
 doggo example.com DS
 ```
 
-doggo shows the records but not a validation verdict; use `dig +dnssec` or `drill -S` for that.
+doggo shows the records but not a validation verdict; use `delv` or `drill -S` for that.
 
 ## Common Patterns
 
@@ -194,7 +195,7 @@ doggo example.com A @1.1.1.1
 doggo example.com A @9.9.9.9
 
 # Verify MX records for email
-doggo example.com MX --json | jq -r '.responses[].answers[].address'
+doggo example.com MX --json | jq -r '.responses[].answers[]?.address'
 
 # Check SPF/DKIM/DMARC for email auth
 doggo example.com TXT | grep -E 'spf|dkim|dmarc'
@@ -205,8 +206,9 @@ doggo selector._domainkey.example.com TXT
 ### Automation and Scripting
 
 ```bash
-# Extract IP addresses from JSON
-doggo example.com A --json | jq -r '.responses[].answers[].address'
+# Extract IP addresses from JSON. `[]?` because answers is null on NXDOMAIN;
+# --strategy=first because the default repeats the answer per system resolver
+doggo example.com A --strategy=first --json | jq -r '.responses[].answers[]?.address'
 
 # Check if a domain resolves. doggo exits 0 on NXDOMAIN, so test the output
 doggo example.com --short | grep -q . && echo "Resolves" || echo "No resolution"
@@ -223,11 +225,15 @@ The JSON shape is `{"responses": [{"answers": [...], "authorities": [...], "ques
 
 ### dig (Traditional)
 
-Still valuable for DNSSEC validation and advanced debugging:
+Still valuable for advanced debugging:
 
 ```bash
-# DNSSEC validation
+# RRSIG records, plus the resolver's own verdict: `ad` in the flags line
+# means the resolver validated the answer. dig itself validates nothing
 dig +dnssec example.com
+
+# Validate locally (ships with BIND's client tools): prints "fully validated"
+delv example.com
 
 # Trace delegation path
 dig +trace example.com
@@ -254,7 +260,7 @@ drill -T example.com
 |---------|---------|
 | Parse results | `doggo example.com --json` |
 | Quick check | `doggo example.com --short` |
-| Extract IPs | `doggo example.com A --json \| jq -r '.responses[].answers[].address'` |
+| Extract IPs | `doggo example.com A --strategy=first --json \| jq -r '.responses[].answers[]?.address'` |
 | No colour | `doggo example.com --color=false` |
 | Batch queries | Loop with `--json` for structured output |
 | CI/CD checks | `doggo --json --timeout=5s example.com` for fast, parseable results |

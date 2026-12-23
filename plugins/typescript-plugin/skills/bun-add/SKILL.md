@@ -4,8 +4,8 @@ args: <package> [--dev] [--exact]
 allowed-tools: Bash(bun add *), Bash(bun why *), Read
 argument-hint: package-name [--dev] [--exact]
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-add
 ---
 

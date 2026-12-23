@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
 # Waste Analysis
 # Identifies GitHub Actions waste patterns: skipped runs, bot triggers,
-# duplicate runs, and high-frequency workflows.
+# duplicate runs, high-frequency workflows, and gaps in the workflow files.
 # Usage: bash waste-analysis.sh [repo]
 #
 # Args:
 #   repo  Repository in owner/name format (default: current repo)
 #
-# Note: Workflow file analysis (concurrency, path filters) requires local
-#       filesystem access and is handled inline in SKILL.md.
+# Run statistics come from the newest 100 runs. The workflow-file section reads
+# .github/workflows in the current directory, so it is skipped when the target
+# repo is not the checkout's own.
 
 # shellcheck disable=SC2016  # jq expressions use $ for variable references, not shell expansion
 set -euo pipefail
 
-REPO="${1:-$(gh repo view --json nameWithOwner --jq '.nameWithOwner')}"
+HERE=$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>/dev/null) || HERE=""
+REPO="${1:-$HERE}"
+if [[ -z "$REPO" ]]; then
+  echo "No repository: pass owner/name, or run inside a GitHub checkout" >&2
+  exit 1
+fi
 echo "=== Waste Analysis: $REPO ==="
 echo ""
 
@@ -67,3 +73,29 @@ gh api "/repos/$REPO/actions/runs?per_page=100" \
         map({workflow: .[0].name, count: length}) |
         sort_by(-.count)[] |
         "  \(.workflow): \(.count) runs in sample - review trigger conditions"'
+
+echo ""
+echo "=== Workflow File Analysis ==="
+lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; } # the ,, expansion needs bash 4
+if [[ "$(lc "$REPO")" != "$(lc "$HERE")" || ! -d .github/workflows ]]; then
+  echo "  skipped: $REPO is not the current checkout, or it has no .github/workflows"
+  exit 0
+fi
+
+shopt -s nullglob
+for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+  issues=""
+  # Comments are dropped so a commented-out key does not count as present.
+  body=$(grep -vE '^[[:space:]]*#' "$f" || true)
+  has() { grep -qE "$1" <<<"$body"; }
+
+  has 'concurrency:' || issues+="missing-concurrency "
+  if has '(^|[^_[:alnum:]])(push|pull_request)([^_[:alnum:]]|$)' && ! has '^[[:space:]]+paths(-ignore)?:'; then
+    issues+="no-path-filter "
+  fi
+  has 'github\.event\.sender\.type|github\.(triggering_)?actor' || issues+="no-bot-filter "
+  if has '(^|[^_[:alnum:]])pull_request([^_[:alnum:]]|$)' && ! has 'cancel-in-progress:'; then
+    issues+="no-cancel-in-progress "
+  fi
+  echo "  ${f##*/}: ${issues:-OK}"
+done

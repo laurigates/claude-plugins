@@ -1,0 +1,1 @@
+| Migrating a blueprint from v1.x to v3.5 failed at several steps | The upgrade rewrote the manifest as 3.0.0 at the end, rule keys lacked `.md`, and the tracker got values its schema rejects; the chain was never run | `plugins/blueprint-plugin/scripts/tests/test-format-migrations.sh` (runs the documented chain in bash and zsh) | PR #TBD |

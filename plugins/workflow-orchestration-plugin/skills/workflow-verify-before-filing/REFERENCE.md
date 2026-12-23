@@ -1,7 +1,7 @@
 # workflow-verify-before-filing — Worked Example
 
 Complete operational scaffolding from the run that motivated the skill
-(FVH → SIMPL-Open on a GitLab instance, 2026-06-11: 17 candidates → 5 filed,
+(a GitLab-hosted upstream, 2026-06-11, its second wave: 17 candidates → 5 filed,
 12 dispositioned). Adapt names/hosts; the shapes are the deliverable.
 
 ## Data flow
@@ -74,7 +74,7 @@ Three behaviours are load-bearing and non-obvious, so they are pinned by
   trailing wait it cannot use.
 
 Invocation and the forge dispatch (`gh` vs `glab`) are documented in the script's
-own header — run `bash scripts/file-wave.sh --help`. Use `--dry-run` to see the
+own header — run it with `--help`. Use `--dry-run` to see the
 resolved title/target for every draft without creating anything.
 
 Created GitLab issues may surface as `/-/work_items/<n>` URLs; the issues API

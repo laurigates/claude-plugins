@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-python-versions
 description: Install and manage Python interpreter versions with uv. Use when the user mentions installing Python versions, .python-version, uv python, or managing CPython/PyPy.
 user-invocable: false
-allowed-tools: Bash(uv python install), Bash(uv python list), Bash(uv python list --only-installed), Bash(uv python list --verbose), Bash(uv python find), Bash(uv venv *), Bash(uv init *), Read, Grep, Glob
+allowed-tools: Bash(uv python install), Bash(uv python list *), Bash(uv python find *), Bash(uv python dir *), Bash(uv venv *), Bash(uv init *), Read, Grep, Glob
 ---
 
 # UV Python Version Management
@@ -46,21 +46,31 @@ uv python install 3.11.5
 uv python install cpython@3.11.5
 
 # Install PyPy
-uv python install pypy@3.9
-uv python install pypy@3.10
+uv python install pypy@3.11
 ```
+
+### Upgrading and Uninstalling
+
+```bash
+uv python upgrade 3.12       # install the newest 3.12 patch release
+uv python upgrade            # every managed minor version
+uv python uninstall 3.11.5
+```
+
+`uv python install 3.12` leaves an already installed older 3.12 patch alone.
 
 ### Listing Python Versions
 
 ```bash
-# List all available versions
+# Installed versions, plus the newest downloadable patch of each minor
 uv python list
 
 # List only installed versions
 uv python list --only-installed
 
-# List with verbose details
-uv python list --verbose
+# Every patch release, or one implementation
+uv python list --all-versions 3.12
+uv python list pypy
 ```
 
 ### Pinning Python Versions
@@ -71,16 +81,19 @@ uv python pin 3.11
 uv python pin 3.12.1
 
 # Pin PyPy
-uv python pin pypy@3.9
+uv python pin pypy@3.11
 
-# Pin with version file
-# Creates/updates .python-version
+# Default for directories with no pin of their own
+uv python pin --global 3.13
 ```
+
+`pin` writes `.python-version` and exits 2 when the version is outside the
+project's `requires-python`.
 
 ### Finding Python Interpreters
 
 ```bash
-# Find any Python installation
+# The interpreter uv would use here (a project's .venv first)
 uv python find
 
 # Find specific version
@@ -89,8 +102,11 @@ uv python find 3.12
 
 # Find PyPy
 uv python find pypy
-uv python find pypy@3.9
+uv python find pypy@3.11
 ```
+
+`find` never downloads: it exits 2 when nothing installed matches. `uv run`,
+`uv venv` and `uv sync` do download.
 
 ### Using Specific Python Versions
 
@@ -107,14 +123,23 @@ uv venv --python 3.10 .venv-py310
 uv init --python 3.12 my-project
 ```
 
-## Python Version Sources
+## How uv Picks a Python
 
-UV searches for Python in this order:
-1. **UV-managed** - Installed via `uv python install`
-2. **.python-version** - Pin file in project directory
-3. **pyproject.toml** - `requires-python` field
-4. **System Python** - Existing system installations
-5. **Environment** - `$PATH` and standard locations
+**Which version** is requested, first match wins:
+
+1. `--python` on the command line, or `UV_PYTHON`
+2. `.python-version` in the directory or a parent, up to the project root
+3. `requires-python` in `pyproject.toml`
+
+**Where** that version is taken from:
+
+1. The project's or active virtual environment, when it satisfies the request
+2. uv-managed installations, newest first
+3. `python`, `python3`, `python3.x` on `PATH` (first compatible, not newest)
+4. A managed download
+
+`--managed-python` skips step 3, `--no-managed-python` skips 2 and 4, and
+`UV_PYTHON_DOWNLOADS=never` disables only the download.
 
 ## Version Pinning
 
@@ -138,42 +163,6 @@ uv python pin 3.11.5
 requires-python = ">=3.11"
 
 # UV respects this constraint
-```
-
-## Supported Python Implementations
-
-### CPython
-
-```bash
-# Default implementation
-uv python install 3.11
-uv python install cpython@3.11
-uv python install cpython@3.11.5
-```
-
-### PyPy
-
-```bash
-# Alternative Python implementation
-uv python install pypy@3.9
-uv python install pypy@3.10
-```
-
-## Common Commands
-
-```bash
-# Install and pin latest Python 3.12
-uv python install 3.12 && uv python pin 3.12
-
-# Install multiple versions for testing
-uv python install 3.10 3.11 3.12
-
-# Check which Python is active
-uv python find
-uv run python --version
-
-# Uninstall version (manual)
-rm -rf ~/.local/share/uv/python/cpython-3.11.5-*
 ```
 
 ## Integration with Projects
@@ -205,16 +194,12 @@ uv run --python python3 script.py
 ## Multi-Version Testing
 
 ```bash
-# Test across Python versions
-uv run --python 3.10 pytest
-uv run --python 3.11 pytest
-uv run --python 3.12 pytest
-
-# Create version-specific venvs
-uv venv --python 3.10 .venv-py310
-uv venv --python 3.11 .venv-py311
-uv venv --python 3.12 .venv-py312
+uv run --isolated --python 3.11 pytest
+uv run --isolated --python 3.12 pytest
 ```
+
+`--isolated` uses a throwaway environment. Without it each run deletes the
+project's `.venv` and recreates it for the other version.
 
 ## Key Features
 
@@ -233,5 +218,5 @@ uv venv --python 3.12 .venv-py312
 ## References
 
 - Official docs: https://docs.astral.sh/uv/guides/install-python/
-- Python standalone builds: https://github.com/indygreg/python-build-standalone
+- Python standalone builds: https://github.com/astral-sh/python-build-standalone
 - Detailed guide: See REFERENCE.md in this skill directory

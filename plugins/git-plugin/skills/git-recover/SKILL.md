@@ -1,10 +1,10 @@
 ---
 name: git-recover
 description: Recover lost git work — vanished uncommitted edits, dropped or stale stashes, dangling blobs, orphaned commits. Use when edits disappear after a checkout, reset or stash pop.
-allowed-tools: Bash(git fsck *), Bash(git cat-file *), Bash(git stash *), Bash(git reflog *), Bash(git log *), Bash(git diff *), Bash(git show *), Bash(git rev-parse *), Bash(git status *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/lost_blobs.py *), Read, Grep, Glob, Write, TodoWrite
+allowed-tools: Bash(git fsck *), Bash(git cat-file *), Bash(git stash *), Bash(git reflog *), Bash(git log *), Bash(git diff *), Bash(git show *), Bash(git rev-parse *), Bash(git status *), Bash(cut *), Bash(ls *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/lost_blobs.py *), Read, Grep, Glob, Write, TodoWrite
 created: 2026-12-05
-modified: 2026-12-05
-reviewed: 2026-12-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Recover — Nothing Is Deleted Until a gc Says So
@@ -40,8 +40,9 @@ in Step 4.
 | Store | Reach it with | Covers |
 |---|---|---|
 | Reflog (commits, moves) | `git reflog`, `git reflog show <branch>` | orphaned commits, a `reset` over a commit, a rebase that dropped work |
-| Stash stack | `git stash list`, `git log -g refs/stash` | stashed-then-forgotten work, dropped entries, `pull --rebase --autostash` leftovers |
-| Object database | `git fsck --unreachable`, Step 3 | staged-then-discarded edits, a wiped dirty file, an amended-away commit blob |
+| Stash stack | `git stash list` | stashed-then-forgotten work, `pull --rebase --autostash` leftovers |
+| Object database | `git fsck --unreachable`, Step 3 | staged-then-discarded edits, dropped stash entries, an amended-away commit blob. A dirty file that was never staged or stashed is not here |
+| pre-commit patches | `ls -t ~/.cache/pre-commit/patch*` | unstaged edits set aside by a commit-hook run |
 | Editor/IDE local history | the editor's own UI | only when the object is already pruned |
 
 A commit is recoverable by hash alone: `git branch backup <sha>` pins it before
@@ -130,8 +131,16 @@ disagrees.
   `autostash` — possibly an *older* file version — at `stash@{0}`. Check
   `git stash list` identity before and after, and prefer
   `git stash apply <sha>` to a bare `pop`.
-- **A dropped entry is still a stash commit.** `git log -g refs/stash` lists
-  them; `git stash store -m recovered <sha>` puts one back on the stack.
+- **A dropped entry is still a stash commit**, but `drop` removes it from the
+  stash reflog, so `git stash list` and `git log -g refs/stash` no longer show
+  it. Find it among the unreachable commits, whose subject starts with
+  `WIP on` or `On <branch>:`, then put it back with
+  `git stash store -m recovered <sha>`:
+
+  ```
+  git log --no-walk --format='%H %ci %s' $(git fsck --unreachable --no-reflogs | grep -oE 'commit [0-9a-f]+' | cut -d' ' -f2)
+  ```
+
 - **A commit hook that timed out mid-run can own the stash.** If a git state
   changed while a hook was killed, look for `autostash`/`auto-checkpoint`
   entries before assuming the work was never stashed.

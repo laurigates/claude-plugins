@@ -3,11 +3,11 @@ name: code-complexity
 description: Analyze code complexity metrics (cyclomatic, cognitive, function length, coupling). Use when identifying refactoring targets, tracking codebase health, or reviewing large changes.
 args: "[PATH] [--threshold <number>] [--format <summary|detailed|json>]"
 argument-hint: path or directory to analyze for complexity
-allowed-tools: Bash(npx *), Bash(radon *), Bash(cargo *), Bash(lizard *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(npx eslint *), Bash(radon *), Bash(cargo clippy *), Bash(lizard *), Read, Grep, Glob, TodoWrite
 model: opus
 created: 2026-04-10
-modified: 2026-07-06
-reviewed: 2026-07-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /code:complexity
@@ -30,7 +30,7 @@ Measure and report code complexity metrics.
 
 ## Parameters
 
-- `$1`: Path to analyze (defaults to current directory)
+- `$0`: Path to analyze (defaults to current directory)
 - `--threshold`: Complexity threshold for flagging (default: 10)
 - `--format`: Output format — `summary` (default), `detailed`, `json`
 
@@ -47,7 +47,7 @@ deterministic substrate.
   `complexity` rule for JS/TS when an ESLint config exists.
 - **`lizard` — the uniform fallback for every language.** One tool computes
   cyclomatic complexity (CCN), NLOC, parameter count (PARAM), function length,
-  and nesting depth (ND) across JS/TS/Go/Python/Rust/C/C++/Java with
+  and, with `-End`, nesting depth (ND) across JS/TS/Go/Python/Rust/C/C++/Java with
   machine-readable output. It is the deterministic answer wherever a
   language-native tool is absent — always the JS/TS and Go path when ESLint
   complexity isn't configured.
@@ -95,22 +95,24 @@ npx eslint --rule '{"complexity":["warn",1]}' --format json .
 lizard -C 10 --warnings_only .
 
 # Full machine-readable metrics for every function (CSV)
-lizard --csv .
+lizard -End --csv .
 ```
 
 `lizard` emits, per function: NLOC, CCN (cyclomatic complexity), token count,
 PARAM (parameter count), length, and ND (nesting depth) — the complete metric
-set, so no branch counting or line counting is done by hand. Restrict to a
-language when needed with `-l js`, `-l typescript`, `-l go`, etc. The
+set. ND needs the `-End` extension: without it the CSV has no ND column and
+`--warnings_only` prints `0 ND` for every function. With it, no branch counting or line counting is done by hand. Restrict to a
+language when needed with `-l javascript`, `-l typescript`, `-l tsx` (covers
+`.tsx` and `.jsx`, which the other two skip), `-l go`, etc.; an unknown name prints nothing and exits 0. The
 `--warnings_only` run exits non-zero when any function exceeds the threshold.
 
-**CSV column order** (for `lizard --csv`): `NLOC, CCN, token, PARAM, length,
-location, file, function, long_name, start_line, end_line`.
+**CSV column order** (for `lizard -End --csv`): `NLOC, CCN, token, PARAM, length,
+location, file, function, long_name, start_line, end_line, ND`. `-V` adds a header row.
 
 **Python (Radon):**
 ```bash
-radon cc ${1:-.} -s -a --min B
-radon mi ${1:-.} -s
+radon cc <path> -s -a --min B
+radon mi <path> -s
 ```
 
 **Rust:**
@@ -171,7 +173,7 @@ Recommendations:
 ## Post-Actions
 
 - If many high-complexity functions → suggest `/code:refactor` for the worst offenders
-- If complexity tools not installed → suggest `uv tool install lizard` (uniform, all languages) or `pip install radon` (Python)
+- If complexity tools not installed → suggest `uv tool install lizard` (uniform, all languages) or `uv tool install radon` (Python)
 - If setting up complexity budgets → suggest adding ESLint complexity rule via `/configure:linting`
 
 ## Agentic Optimizations
@@ -179,8 +181,8 @@ Recommendations:
 | Context | Command |
 |---|---|
 | Uniform CCN warnings (all languages) | `lizard -C 10 --warnings_only .` |
-| Uniform full metrics (machine-readable) | `lizard --csv .` |
-| JS/TS only via lizard | `lizard -l javascript -l typescript -C 10 --warnings_only .` |
+| Uniform full metrics (machine-readable) | `lizard -End --csv .` |
+| JS/TS only via lizard | `lizard -l javascript -l typescript -l tsx -C 10 --warnings_only .` |
 | Go only via lizard | `lizard -l go -C 10 --warnings_only .` |
 | Python cyclomatic | `radon cc . -s -a --min B -j` |
 | Python maintainability | `radon mi . -s -j` |

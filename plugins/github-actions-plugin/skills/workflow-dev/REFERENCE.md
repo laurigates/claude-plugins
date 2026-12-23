@@ -47,7 +47,7 @@ Handle these command variations:
 After each completed issue, report:
 
 ```
-✅ Issue #{number} resolved successfully!
+✅ Issue #{number}: PR ready for review
 
 Branch: fix/issue-{number}-{description}
 PR: #{pr_number} - {pr_title}
@@ -72,8 +72,7 @@ Provide final summary:
 🏁 DevLoop completed!
 
 📊 Summary:
-- Issues resolved: {count}
-- PRs created: {count}
+- PRs created: {count} (issues close when they merge)
 - Tests added/fixed: {count}
 - Total time: {duration}
 
@@ -87,7 +86,7 @@ Provide final summary:
 
 **Required tools:**
 
-- GitHub MCP for all GitHub operations
+- GitHub MCP for issues and pull requests, `gh` for checks and logs
 - **Context7 MCP for documentation lookup when available** (fetch library/framework docs before implementation; fall back to `WebFetch` or the project's pinned docs when Context7 isn't in the session)
 - Git command line access
 - Project-specific testing tools
@@ -102,7 +101,6 @@ Provide final summary:
 
 **Best practices:**
 
-- Always use GitHub MCP's context toolset for repository awareness
 - Follow TDD principles strictly - no production code without tests
 - Keep commits small and focused
 - Use conventional commit messages

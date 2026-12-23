@@ -1,9 +1,9 @@
 ---
 created: 2026-01-08
-modified: 2026-09-02
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Analyze docs quality across PRDs, ADRs, PRPs, CLAUDE.md, .claude/rules/. Use when auditing documentation, checking for stale ADRs/PRDs, or validating rule frontmatter structure."
-allowed-tools: Read, Glob, Grep, Bash(markdownlint *), Bash(vale *), Task
+allowed-tools: Read, Glob, Grep, Bash(git log *), TodoWrite
 args: "[PATH]"
 argument-hint: "[PATH]"
 name: code-docs-quality
@@ -22,20 +22,18 @@ Analyze and validate documentation quality for a codebase, ensuring PRDs, ADRs, 
 
 ## Context
 
-- Target path: `$1` (defaults to current directory if not specified)
-- Blueprint dir exists: !`find . -path '*/.claude/blueprints' -maxdepth 2 -type d`
+- Target path: `$0` (defaults to current directory if not specified)
+- Blueprint dir exists: !`find . -maxdepth 3 -path '*/docs/blueprint' -type d`
 - CLAUDE.md exists: !`find . -maxdepth 1 -name 'CLAUDE.md' -type f`
 - Rules directory: !`find . -path '*/.claude/rules/*' -maxdepth 3 -name '*.md'`
 - ADRs (docs/adr): !`find . -path '*/docs/adr/*' -maxdepth 3 -name '*.md'`
 - ADRs (docs/adrs): !`find . -path '*/docs/adrs/*' -maxdepth 3 -name '*.md'`
 - PRDs (docs/prds): !`find . -path '*/docs/prds/*' -maxdepth 3 -name '*.md'`
-- PRDs (blueprints): !`find . -path '*/.claude/blueprints/prds/*' -maxdepth 4 -name '*.md'`
 - PRPs (docs/prps): !`find . -path '*/docs/prps/*' -maxdepth 3 -name '*.md'`
-- PRPs (blueprints): !`find . -path '*/.claude/blueprints/prps/*' -maxdepth 4 -name '*.md'`
 
 ## Parameters
 
-- `$1`: Path to analyze (defaults to current directory)
+- `$0`: Path to analyze (defaults to current directory)
 
 ## Your Task
 
@@ -44,8 +42,7 @@ Perform a comprehensive documentation quality analysis using the following metho
 ## Phase 1: Plan the analysis
 
 Track the analysis against this checklist (via `TodoWrite` when the session
-has the task tools — see `.claude/rules/agentic-permissions.md` § Task-tool
-availability — otherwise carry it as a checklist in your response):
+has it, otherwise as a checklist in your response):
 
 ```
 - Analyze CLAUDE.md structure and quality
@@ -61,7 +58,8 @@ availability — otherwise carry it as a checklist in your response):
 
 ### 2.1 Check Existence and Structure
 - Verify `CLAUDE.md` exists at project root
-- Check for required YAML frontmatter:
+- Claude Code requires no frontmatter in `CLAUDE.md`. Check for date fields only
+  when the project's own convention uses them (other docs already carry them):
   ```yaml
   ---
   created: YYYY-MM-DD
@@ -111,9 +109,13 @@ Check against CLAUDE.md standards:
 ### 3.2 Individual Rule Validation
 For each rule file in `.claude/rules/`:
 
-**Required Frontmatter**:
+**Frontmatter** (all optional): `paths:` limits a rule to matching files; without
+it the rule loads in every session. Flag a rule about one file type that has no
+`paths:`, and a glob that matches nothing. Date fields are a project convention:
 ```yaml
 ---
+paths:
+  - "src/**/*.ts"
 created: YYYY-MM-DD
 modified: YYYY-MM-DD
 reviewed: YYYY-MM-DD
@@ -158,7 +160,7 @@ For each ADR, verify naming and the required MADR sections against
 ## Phase 5: PRD Validation
 
 ### 5.1 Check PRD Directory
-- Verify `docs/prds/` or `.claude/blueprints/prds/` exists
+- Verify `docs/prds/` exists
 - List all PRD files
 
 ### 5.2 PRD Structure Validation
@@ -200,11 +202,14 @@ For all documentation:
 Use git to check activity:
 ```bash
 # Check recent commits affecting docs
-git log --since="6 months ago" --oneline -- docs/ .claude/ CLAUDE.md 2>/dev/null || echo "Not a git repo or no history"
+git log --since="6 months ago" --oneline -- docs/ .claude/ CLAUDE.md
 
 # Check when documentation was last touched
-git log -1 --format="%ai %s" -- CLAUDE.md 2>/dev/null || echo "No git history"
+git log -1 --format="%ai %s" -- CLAUDE.md
 ```
+
+`git log` prints nothing and exits 0 when no commit matches; it exits 128 outside
+a repository.
 
 ### 7.2 Cross-Reference with Code Changes
 - Have there been major code changes without doc updates?

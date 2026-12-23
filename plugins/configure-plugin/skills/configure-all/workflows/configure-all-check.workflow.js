@@ -31,11 +31,11 @@ export const meta = {
   phases: [{ title: 'Check' }, { title: 'Synthesize' }],
 }
 
-// Below this many applicable components the sequential Step 3 pass is cheaper
+// Below this many applicable components the sequential Step 2 pass is cheaper
 // than paying an agent preamble per component. A ceiling AND a floor.
 const FLOOR = 15
 
-// Concurrency ceiling. Each agent invokes a slash command that reads files;
+// Concurrency ceiling. Each agent invokes a skill that reads files;
 // wider waves buy little and risk the burst rate-limit.
 const WAVE = 5
 
@@ -119,7 +119,8 @@ const REPORT_SCHEMA = {
 }
 
 const CHECK_PROMPT = (component) => `
-Invoke \`/configure:${component} --check-only\` using the SlashCommand tool.
+Use the Skill tool to run the skill \`configure-plugin:${component}\` with the
+arguments \`--check-only\`.
 
 READ-ONLY. Report findings; write nothing. Do not pass --fix, do not edit,
 create, or delete any file, and do not run any command that mutates the repo.
@@ -153,8 +154,8 @@ Required of the report:
                 every component at once: no single check agent could know that
                 pre-commit and linting both write .pre-commit-config.yaml.
   - fixPlan   — an ORDERED remediation list, one entry per component needing
-                work, each a \`/configure:<component> --fix\` command with a
-                one-line reason. Contending components must not be adjacent,
+                work, each a \`/configure:<name> --fix\` command (the
+                component without its "configure-" prefix) with a one-line reason. Contending components must not be adjacent,
                 and the plan must be safe to apply strictly sequentially.
                 Do not apply anything: the caller applies this plan.
 `
@@ -176,7 +177,7 @@ const skipped = roster
   .map((r) => ({ ...r, reason: r.tier ? `TIER=SKIP ${r.reason ?? ''}`.trim() : `TYPES=${r.types}` }))
 
 // The floor is as load-bearing as the ceiling: a harness that fires 8 agent
-// preambles to replace 8 slash commands is pure overhead.
+// preambles to replace 8 skill calls is pure overhead.
 if (applicable.length < FLOOR) {
   log(`${applicable.length} applicable components (< ${FLOOR}) — sequential path is cheaper; abort`)
   return { abort: true, reason: 'below-floor', applicable: applicable.length }
@@ -201,10 +202,9 @@ for (let i = 0; i < applicable.length; i += WAVE) {
         schema: CHECK_SCHEMA,
         model: 'opus',
         effort: 'low',
-        // SlashCommand is not optional. Without it the agent re-derives the
-        // component's check from scratch instead of invoking the skill that
-        // already encodes it.
-        tools: ['SlashCommand', 'Read', 'Glob', 'Grep', 'Bash'],
+        // No `agentType`: the default agent has the Skill tool. A custom type
+        // without it re-derives the component's check from scratch instead of
+        // running the skill that already encodes it.
       }),
     ),
   )

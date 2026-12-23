@@ -2,6 +2,14 @@
 
 Structured codebase health attributes with severity-based agent routing.
 
+## Installation
+
+```bash
+/plugin install codebase-attributes-plugin@laurigates-claude-plugins
+```
+
+`/attributes:route` delegates to agents from `agents-plugin`; install it too if you want routing.
+
 ## Flow
 
 See [`docs/flow.md`](docs/flow.md) for a diagram of how the skills fit together.
@@ -35,8 +43,9 @@ Each attribute contains:
 | `severity` | string | `critical`, `high`, `medium`, `low`, `info` |
 | `description` | string | Human-readable finding |
 | `source` | string | Collector that produced this attribute |
-| `actions` | array | Remediation actions with agent targets |
+| `actions` | array | Remediation actions: `type`, `target`, `args`, `auto_fixable` |
+| `file` | string | Optional: the file the finding concerns |
 
 ## Integration
 
-Works with the [`git-repo-agent`](https://github.com/laurigates/git-repo-agent) Python tool (which produces the same JSON schema) and the `agents-plugin` router agents.
+Works with the [`git-repo-agent`](https://github.com/laurigates/git-repo-agent) Python tool (which produces the same JSON schema) and the `agents-plugin` agents.

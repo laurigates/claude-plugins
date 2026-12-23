@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "GHCR image pipeline: multi-platform builds, Trivy/Grype scanning, .dockerignore, devcontainer. Use when setting up GHCR image publishing or adding image scanning to CI."
-allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, Skill, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--component <dockerfile|workflow|registry|scanning|devcontainer>]"
 argument-hint: "[--check-only] [--fix] [--component <dockerfile|workflow|registry|scanning|devcontainer>]"
 name: configure-container
@@ -70,7 +70,7 @@ Use WebSearch or WebFetch to verify current versions before flagging outdated im
 
 Check each component against standards:
 
-Components: Dockerfile (multi-stage, HEALTHCHECK, non-root user, `.dockerignore` with `Dockerfile*`, current minimal base), security hardening, build workflow (multi-platform, GHA cache, SHA-pinned scanner, `id-token: write`), and OCI labels. Missing multi-stage/HEALTHCHECK/non-root/workflow or secrets in image = FAIL; most others WARN; runtime hardening flags INFO.
+Components: Dockerfile (multi-stage, HEALTHCHECK, non-root user, `.dockerignore` with `Dockerfile*`, current minimal base), security hardening, build workflow (multi-platform, GHA cache, SHA-pinned scanner), and OCI labels. Missing multi-stage/HEALTHCHECK/non-root/workflow or secrets in image = FAIL; most others WARN; runtime hardening flags INFO.
 
 For the full check tables, severities, and base-image targets, read [references/compliance-standards.md](references/compliance-standards.md) while analyzing each component.
 
@@ -96,12 +96,12 @@ Component Status:
 Dockerfile Checks:
   Multi-stage             2 stages          PASS
   HEALTHCHECK             Present           PASS
-  Base images             node:24, nginx    PASS
+  Base images             node:26, nginx    PASS
 
 Build Workflow Checks:
   Workflow                container-build.yml PASS
-  checkout                v4                PASS
-  build-push-action       v6                PASS
+  checkout                v7                PASS
+  build-push-action       v7                PASS
   Multi-platform          amd64,arm64       PASS
   GHA caching             Enabled           PASS
 
@@ -142,7 +142,7 @@ checked:
   container-workflow: "[YYYY-MM-DD]"
 ```
 
-For detailed templates (Dockerfile, workflow, devcontainer, .dockerignore), see [REFERENCE.md](REFERENCE.md).
+For the workflow, `.dockerignore` and devcontainer templates, see [REFERENCE.md](REFERENCE.md); the Dockerfile templates are in [configure-dockerfile](../configure-dockerfile/REFERENCE.md).
 
 ## Agentic Optimizations
 

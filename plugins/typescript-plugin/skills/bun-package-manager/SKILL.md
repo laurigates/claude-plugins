@@ -2,10 +2,10 @@
 name: bun-package-manager
 description: Fast JavaScript package management with Bun — install, add, remove, update. Use when installing all deps, adding/removing packages, running `bun update`/`outdated`, managing workspaces, doing a `--frozen-lockfile` CI install, or debugging conflicts.
 user-invocable: false
-allowed-tools: Bash(bun install *), Bash(bun add *), Bash(bun remove *), Bash(bun update *), Bash(bun outdated *), Bash(bun why *), Bash(bun pm ls *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(bun install *), Bash(bun add *), Bash(bun remove *), Bash(bun update *), Bash(bun outdated *), Bash(bun why *), Bash(bun info *), Bash(bun pm ls *), Read, Grep, Glob, TodoWrite
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2025-12-20
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Bun Package Manager
@@ -77,11 +77,8 @@ bun add <package> --cwd packages/mylib
 ### Remove Packages
 
 ```bash
-# Remove dependency
+# Remove, whichever dependency group lists it
 bun remove <package>
-
-# Remove from devDependencies
-bun remove --dev <package>
 
 # Dry run
 bun remove --dry-run <package>
@@ -90,7 +87,7 @@ bun remove --dry-run <package>
 ### Update Packages
 
 ```bash
-# Update within semver ranges
+# Update within semver ranges (also raises the ranges in package.json)
 bun update
 
 # Update to latest (ignore ranges)
@@ -173,7 +170,7 @@ bun run --workspaces test
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--frozen-lockfile` | | Fail if lockfile changes |
-| `--production` | `-p` | Skip devDependencies |
+| `--production` | `-p` | Skip devDependencies; also fails if the lockfile would change |
 | `--dev` | `-d` | Add to devDependencies |
 | `--exact` | `-E` | Pin exact version |
 | `--global` | `-g` | Global install |
@@ -187,27 +184,21 @@ bun run --workspaces test
 
 ### Common Issues
 
-**Lockfile mismatch in CI:**
-```bash
-# Use frozen lockfile
-bun install --frozen-lockfile
-```
+**`lockfile had changes, but lockfile is frozen` in CI:** `package.json` changed
+without the lockfile. Run `bun install` locally and commit `bun.lock`.
 
-**Peer dependency conflicts:**
-```bash
-# Force install anyway
-bun install --force
-```
+**Peer dependency conflicts:** Bun installs anyway. `--force` only reinstalls
+and does not change what is resolved. Change the version in `package.json`.
 
 **Package not found:**
 ```bash
-# Check if package exists
-bun why <package>
+# Does it exist on the registry? (`bun why` looks only in the lockfile)
+bun info <package>
 ```
 
 ## Environment Variables
 
 | Variable | Description |
 |----------|-------------|
-| `BUN_OPTIONS` | Global CLI flags |
+| `BUN_OPTIONS` | Flags added to every `bun` command |
 | `BUN_INSTALL` | Bun installation directory |

@@ -4,8 +4,8 @@ description: "Advanced git rebase — linear history, stacked PRs, --update-refs
 user-invocable: false
 allowed-tools: Bash(git rebase *), Bash(git fetch *), Bash(git switch *), Bash(git pull *), Bash(git log *), Bash(git merge *), Bash(git add *), Bash(git commit *), Bash(git reflog), Read
 created: 2026-01-30
-modified: 2026-11-29
-reviewed: 2026-01-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Rebase Patterns
@@ -85,33 +85,45 @@ reword j1k2l3m implement JWT tokens
 
 ## Advanced Rebase Flags
 
-### Reapply Cherry-Picks (`--reapply-cherry-picks`)
+### Linearizing a Branch With Merges
 
-**Problem:** After merging trunk into your feature branch multiple times (via `git merge main`), you want to rebase onto fresh trunk. Default rebase behavior may create conflicts or duplicate commits.
-
-**Solution:** `--reapply-cherry-picks` detects commits that were already applied via merge and drops the merge commits, keeping only your original changes.
+A plain `git rebase` already does both cleanups: it drops merge commits, and it
+skips commits whose patch is already upstream. No flag is needed.
 
 ```bash
 # Scenario: You merged main into your branch a few times
 git log --oneline
 # abc123 Merge branch 'main' into feat/auth
 # def456 feat: add login endpoint
-# ghi789 Merge branch 'main' into feat/auth
-# jkl012 feat: add user validation
+# 789abc Merge branch 'main' into feat/auth
+# 012def feat: add user validation
 
-# Rebase onto fresh main, dropping merge commits
 git fetch origin
-git rebase --reapply-cherry-picks origin/main
+git rebase origin/main
 
-# Result: Clean linear history with just your feature commits
-# jkl012 feat: add user validation
-# def456 feat: add login endpoint
+# Result: Linear history with just your feature commits
+# def456' feat: add login endpoint
+# 012def' feat: add user validation
 ```
 
-**When to use:**
-- After merging trunk into your branch to resolve conflicts
-- Converting a merge-heavy branch to linear history
-- Before creating a PR to clean up integration merges
+Conflicts you resolved in a merge commit come back, because the merge commit
+that held the resolution is dropped. `git config rerere.enabled true` before the
+merges lets git replay them. `--rebase-merges` keeps the merge commits.
+
+**Use when** converting a merge-heavy branch to linear history before a PR.
+
+### Reapply Cherry-Picks (`--reapply-cherry-picks`)
+
+This flag turns the duplicate check **off**: git replays every commit instead of
+first comparing patch IDs with upstream. It does not clean anything up.
+
+| | Default | `--reapply-cherry-picks` |
+|---|---|---|
+| Commit already upstream | Skipped, with a warning | Replayed; dropped if it becomes empty, conflicts if upstream changed the same lines since |
+| Cost | Reads every upstream commit since the fork point | Skips that read |
+
+**Use when** the upstream range is very large, a partial clone would have to
+download it, or a commit that was reverted upstream must be applied again.
 
 ### Update Refs (`--update-refs`)
 
@@ -195,7 +207,8 @@ git push --force-with-lease origin feat/auth-refresh
 # Common pattern: Rebase last N commits onto a specific branch
 git rebase --onto origin/develop HEAD~5
 # Takes your last 5 commits and puts them on top of origin/develop
-# Equivalent to: git rebase --onto origin/develop HEAD~5 HEAD
+# Leave out a trailing HEAD: naming a commit instead of a branch as the last
+# argument rebases a detached HEAD and leaves the branch where it was
 
 # Example: Move feature commits from old base to new base
 # Scenario: You branched from develop, but should have branched from main
@@ -205,7 +218,8 @@ git rebase --onto main develop feat/payment
 
 # Example: Rebase specific commit range
 # Move commits from abc123 to def456 onto main
-git rebase --onto main abc123^ def456
+git switch -c feat/moved def456
+git rebase --onto main abc123^
 # The ^ includes abc123 in the range
 
 # Example: Extract commits to new branch
@@ -221,7 +235,7 @@ git rebase --onto main feat/auth~3 feat/auth-ui
 |---------|---------|----------|
 | Last N commits on trunk | `git rebase --onto origin/main HEAD~N` | Rebase recent work onto updated trunk |
 | Change branch base | `git rebase --onto <new-base> <old-base>` | Fix branch created from wrong base |
-| Extract commit range | `git rebase --onto <target> <start>^ <end>` | Move specific commits to new location |
+| Extract commit range | `git switch -c <new> <end> && git rebase --onto <target> <start>^` | Move specific commits to new location |
 | Interactive with onto | `git rebase -i --onto <base> HEAD~N` | Clean up and rebase last N commits |
 
 **When to use:**
@@ -235,14 +249,11 @@ git rebase --onto main feat/auth~3 feat/auth-ui
 These flags work together for powerful workflows:
 
 ```bash
-# Rebase stacked PRs with cherry-pick detection
-git rebase --reapply-cherry-picks --update-refs origin/main
-
 # Interactive rebase with explicit base and branch updates
 git rebase -i --onto origin/main HEAD~10 --update-refs
 
 # Clean up merged history and update dependent branches
-git rebase --reapply-cherry-picks --update-refs --onto origin/develop origin/main
+git rebase --update-refs --onto origin/develop origin/main
 ```
 
 ## Conflict Resolution
@@ -276,7 +287,7 @@ git config alias.pushf 'push --force-with-lease'
 |-----------|---------|
 | Rebase onto main | `git rebase main` |
 | Interactive rebase | `git rebase -i HEAD~N` |
-| Rebase with cherry-pick cleanup | `git rebase --reapply-cherry-picks origin/main` |
+| Drop merges and already-merged commits | `git rebase origin/main` |
 | Rebase stacked PRs | `git rebase --update-refs main` |
 | Rebase last N commits | `git rebase --onto origin/main HEAD~N` |
 | Change branch base | `git rebase --onto <new> <old>` |

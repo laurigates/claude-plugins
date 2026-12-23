@@ -4,7 +4,7 @@ description: "Check a benchmark, A/B or eval metric measures what it claims: con
 allowed-tools: Read, Grep, Glob, TodoWrite
 created: 2026-11-06
 modified: 2026-11-07
-reviewed: 2026-11-06
+reviewed: 2026-12-23
 ---
 
 # Measurement Controls

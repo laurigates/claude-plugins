@@ -6,7 +6,7 @@ allowed-tools: Bash(gh pr list *), Read, TodoWrite
 model: opus
 created: 2026-10-27
 modified: 2026-11-14
-reviewed: 2026-10-27
+reviewed: 2026-12-23
 ---
 
 # Bake-off: Compete, Judge, Refine

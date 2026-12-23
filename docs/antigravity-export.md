@@ -195,7 +195,8 @@ The rewrite maps to `deny` because Antigravity documents no way for a hook to re
 ## Verification & Management Recipes
 
 ```bash
-just agy-check                   # verify agy binary, skills.json, subagents, and hooks
+just harness-sync agy            # fix whatever is missing or outdated, and report it
+just agy-check                   # the same checks without changing anything
 just setup-antigravity           # end-to-end configuration and installation
 just setup-antigravity git-plugin     # same, limited to the named plugins' skills, subagents and safety hooks
 just export-antigravity          # dry-run export to dist/antigravity
@@ -217,8 +218,10 @@ differs. The per-harness pages carry the detail:
 | Safety hooks | `PreToolUse` runner in `hooks.json` (`install-antigravity-hooks`) | one `plugin-hooks` extension (`install-pi-hooks`) | one `<plugin>-hooks.js` per plugin (`install-opencode`) |
 | Plugin-scoped setup | `just setup-antigravity <plugin>...` | `just setup-pi <plugin>...` (adapter `"plugins"` key) | `just setup-opencode <plugin>...` (adapter `"plugins"` option) |
 | Check recipe | `just agy-check` | `just pi-adapter-check` | `just oc-adapter-check` |
+| Update recipe | `just harness-sync agy` | `just harness-sync pi` | `just harness-sync opencode` |
 | Undo | `just unconfigure-antigravity` | `just pi-adapter-unregister`; delete `plugin-hooks` | `just oc-adapter-unregister` |
 
 In all three, an unknown plugin name exits 2 before anything is written, a
 selected plugin with no subagents or safety hooks is not an error, and running
-setup with no names covers every plugin.
+setup with no names covers every plugin. Setup records the scope and runs
+[`harness-sync`](harness-sync.md), which keeps it.

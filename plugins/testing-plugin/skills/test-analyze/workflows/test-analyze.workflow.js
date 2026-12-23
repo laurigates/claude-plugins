@@ -198,7 +198,7 @@ const plans = await parallel(
        ${JSON.stringify(g.items)}`,
       {
         label: `plan:${g.at}`,
-        phase: 'plan',
+        phase: 'Act',
         schema: PlanSchema,
         agentType: g.at,
         model: 'opus',
@@ -212,10 +212,10 @@ const plans = await parallel(
 
 // A dead agent resolves to null. Surface which group was lost instead of
 // silently shipping a plan that is missing a whole agent type.
-const returned = plans.filter((p) => p && p.items);
-const droppedGroups = groups
-  .map((g) => g.at)
-  .filter((at) => !returned.some((p) => p.agentType === at));
+// parallel() keeps input order, so match by index and set agentType here: the
+// value the model echoes back may be unqualified ('debug') and would not match.
+const returned = plans.flatMap((p, i) => (p && p.items ? [{ ...p, agentType: groups[i].at }] : []));
+const droppedGroups = groups.filter((_, i) => !(plans[i] && plans[i].items)).map((g) => g.at);
 if (droppedGroups.length) log(`plan agents returned nothing for: ${droppedGroups.join(', ')}`);
 
 // --- Stage 3: synthesize one ordered plan ------------------------------------

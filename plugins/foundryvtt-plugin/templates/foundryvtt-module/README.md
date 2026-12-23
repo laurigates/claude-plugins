@@ -21,7 +21,7 @@ Requires [bun](https://bun.sh/). The local [foundryvtt-harness](https://github.c
 ```
 bun install
 just check        # typecheck + build + lint + test (the CI gate)
-just dev          # Vite dev server with HMR, proxying to Foundry on :30000
+just dev          # Vite dev server on :30001: proxies to Foundry on :30000, reloads on change
 ```
 
 To run inside Foundry, build and symlink `dist/` into your Foundry data:

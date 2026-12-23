@@ -8,20 +8,25 @@ another image, without losing the data on its PersistentVolumeClaim.
 
 On update, the API server rejects any StatefulSet spec change outside
 `replicas`, `ordinals`, `template`, `updateStrategy`, `revisionHistoryLimit`,
-`persistentVolumeClaimRetentionPolicy` and `minReadySeconds`:
+`persistentVolumeClaimRetentionPolicy` and `minReadySeconds`. The wording
+depends on the server version:
 
 ```
+# older servers
 The StatefulSet "<name>" is invalid: spec: Forbidden: updates to statefulset spec for fields other than ...
+# Kubernetes 1.38
+The StatefulSet "<name>" is invalid: spec.volumeClaimTemplates: Invalid value: null: field is immutable
 ```
 
-So `selector`, `serviceName` and `volumeClaimTemplates` are fixed for the
+So `selector`, `serviceName`, `podManagementPolicy` and
+`volumeClaimTemplates` are fixed for the
 object's life. A new StatefulSet under a **different** name gets a different
 PVC (`<template>-<statefulset>-<ordinal>`), so its data has to be copied.
 
 ## The in-place switch
 
-Keep the StatefulSet's **name, selector, serviceName and volumeClaimTemplates
-identical** to the live object, and change only the pod template (image,
+Keep the StatefulSet's **name, selector, serviceName, podManagementPolicy and
+volumeClaimTemplates identical** to the live object, and change only the pod template (image,
 command, config mounts, probes, security context). The apply is then an
 ordinary rolling update. The controller replaces the pod, and the new pod
 mounts the same PVC. The old and new pods never share the volume, which
@@ -36,7 +41,7 @@ both mount.
    ```bash
    kubectl --context <ctx> -n <ns> get sts <name> -o yaml > live.yaml
    yq '.metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]' live.yaml \
-     | jq '.spec | {selector, serviceName, volumeClaimTemplates}'
+     | jq '.spec | {selector, serviceName, podManagementPolicy, volumeClaimTemplates}'
    ```
 
    A StatefulSet installed by `helm install` or `helm upgrade` carries no such
@@ -71,7 +76,7 @@ A StatefulSet reported as `created` means its name differs from the live one.
 That alone proves
 little, so run the control too: change one byte of `volumeClaimTemplates`
 (for example `storage: 8Gi` to `9Gi`) in a copy and dry-run that. It must fail
-with `spec: Forbidden`. If the control passes, the dry run is not checking what
+with one of the immutable-field errors shown under "The constraint". If the control passes, the dry run is not checking what
 you think, and the real result means nothing.
 
 Before switching, also load a copy of the data into the new image locally

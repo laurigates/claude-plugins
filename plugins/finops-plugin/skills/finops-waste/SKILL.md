@@ -4,8 +4,8 @@ args: "[repo]"
 allowed-tools: Bash(gh api *), Bash(gh workflow *), Bash(gh repo *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh *), Read, Grep, Glob, Edit, TodoWrite
 argument-hint: Optional repo (owner/name format, defaults to current repo)
 created: 2025-01-30
-modified: 2026-12-22
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: finops-waste
 ---
 
@@ -36,50 +36,13 @@ Identify GitHub Actions waste patterns and provide actionable fix suggestions. A
 
 ## Execution
 
-**1. Run API-based waste analysis:**
+Run the analysis from the root of the repository's checkout. It reads the newest 100 runs through the API, then checks each file in `.github/workflows/`; the file check is skipped when `repo` is not the current checkout.
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh "$REPO"
+bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh $ARGUMENTS
 ```
 
-**2. Workflow file analysis (requires local filesystem):**
-
-```bash
-echo ""
-echo "=== Workflow File Analysis ==="
-
-for f in .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null; do
-  [ -f "$f" ] || continue
-  name=$(basename "$f")
-  issues=""
-
-  # Check for concurrency
-  if ! grep -q "concurrency:" "$f"; then
-    issues="${issues}missing-concurrency "
-  fi
-
-  # Check for path filters (on push/pull_request without paths)
-  if grep -qE "^\s*(push|pull_request):" "$f" && ! grep -q "paths:" "$f"; then
-    issues="${issues}no-path-filter "
-  fi
-
-  # Check for bot filter
-  if ! grep -q "github.event.sender.type" "$f" && ! grep -q "github.actor" "$f"; then
-    issues="${issues}no-bot-filter "
-  fi
-
-  # Check for cancel-in-progress
-  if grep -q "pull_request:" "$f" && ! grep -q "cancel-in-progress:" "$f"; then
-    issues="${issues}no-cancel-in-progress "
-  fi
-
-  if [ -n "$issues" ]; then
-    echo "  $name: $issues"
-  else
-    echo "  $name: OK"
-  fi
-done
-```
+The file check is textual, so read a flagged workflow before proposing a change: a release or scheduled workflow often needs none of these.
 
 ## Fix Suggestions
 
@@ -88,10 +51,11 @@ After analysis, provide specific fixes based on findings:
 ### Fix: Missing Concurrency Group
 
 ```yaml
-# Add to workflow file at top level or per-job
+# Add to workflow file at top level or per-job.
+# Cancels superseded pull-request runs; runs on main and tags finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true  # For PR workflows
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 ```
 
 ### Fix: Bot Trigger Filter
@@ -120,23 +84,13 @@ on:
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.github/**'
   pull_request:
     paths:
       - 'src/**'
       - 'package.json'
 ```
 
-### Fix: Cancel Duplicate PR Runs
-
-```yaml
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
-```
+`paths` and `paths-ignore` cannot be combined for one event; to exclude files from a `paths` list, add a `!` pattern after the includes. A required check whose workflow is skipped by a path filter stays pending and blocks the merge, so filter required workflows at job level (`if:`) instead.
 
 ## Output Format
 
@@ -158,27 +112,27 @@ By bot:
   dependabot[bot]: 15 runs
   renovate[bot]: 10 runs
 
-=== Workflow File Analysis ===
-  ci.yml: missing-concurrency no-path-filter
-  deploy.yml: OK
-  codeql.yml: no-bot-filter
-
 === Potential Duplicate Runs ===
   Commit abc1234: 3 runs (CI, CodeQL, Security)
 
 === High-Frequency Workflows ===
   CI: 67 runs in sample - review trigger conditions
+
+=== Workflow File Analysis ===
+  ci.yml: missing-concurrency no-path-filter no-bot-filter no-cancel-in-progress
+  deploy.yml: OK
+  codeql.yml: no-bot-filter
 ```
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Skipped runs count | `gh run list --limit 100 --json conclusion --jq '[.[] | select(.conclusion=="skipped")] | length'` |
+| Skipped runs count | `gh run list --limit 100 --json conclusion --jq '[.[] \| select(.conclusion=="skipped")] \| length'` |
 | Failed runs (compact) | `gh run list --limit 50 --status failure --json name,createdAt` |
-| Workflow file check | `bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh "$REPO"` |
-| Check concurrency in file | `grep -l "concurrency:" .github/workflows/*.yml` |
-| Bot-triggered runs | `gh run list --limit 100 --json actor,conclusion --jq '[.[] | select(.actor.login | test("\\[bot\\]"))] | length'` |
+| Workflow file check | `bash ${CLAUDE_SKILL_DIR}/scripts/waste-analysis.sh $ARGUMENTS` |
+| Files with concurrency | `grep -l "concurrency:" .github/workflows/*.yml` |
+| Bot-triggered runs | `gh api "repos/{owner}/{repo}/actions/runs?per_page=100" --jq '[.workflow_runs[] \| select(.actor.login \| test("\\[bot\\]"))] \| length'` |
 
 ## Post-actions
 

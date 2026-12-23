@@ -33,12 +33,12 @@ or `mergedAt` (ISO 8601, `null` when not merged).
 
 | Want | You might try | Correct field |
 |---|---|---|
-| Is the issue closed? | `closed` (boolean) | `state` (`"OPEN"` / `"CLOSED"`) |
+| Why was the issue closed? | `closedReason` | `stateReason` (`"COMPLETED"`, `"NOT_PLANNED"`) |
 | When was the issue closed? | `closed_at` (snake_case) | `closedAt` (camelCase) |
 | Is the repo archived? | `archived` on PR/issue object | `gh repo view --json isArchived` |
 | Issue type | `issueType` | `issueType.name` (object, not string) |
-| Has Pages enabled? | `hasPages` on PR/issue | `gh repo view --json hasPagesEnabled` |
-| Base repository | `baseRepository` on a PR | `baseRefRepositoryNameWithOwner` or query separately |
+| Has Pages enabled? | `hasPages` on PR/issue | No `--json` field; `gh api repos/{owner}/{repo} --jq .has_pages` |
+| Base repository | `baseRepository` on a PR | No `--json` field; `gh api repos/{owner}/{repo}/pulls/<n> --jq .base.repo.full_name` |
 
 The schema is **camelCase**, and PR/issue objects don't carry every property of
 their parent repository.

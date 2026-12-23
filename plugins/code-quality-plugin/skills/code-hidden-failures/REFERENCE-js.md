@@ -18,8 +18,7 @@ for the heuristic ones.
 
 | ID | ast-grep pattern | Default severity |
 |----|------------------|------------------|
-| `js-empty-catch` | `try { $$$ } catch ($E) {}` | Medium |
-| `js-catch-only-comment` | `try { $$$ } catch ($E) { /* $$ */ }` | Medium |
+| `js-empty-catch` | `try { $$$ } catch ($E) { }` and `try { $$$ } catch { }`; both also match a block that holds only a comment | Medium |
 | `js-promise-catch-empty` | `$EXPR.catch(() => {})` / `$EXPR.catch(() => null)` | Medium |
 | `js-promise-catch-ignore` | `$EXPR.catch(($E) => {})` | Medium |
 | `js-floating-promise` | Top-level `await`-less call returning a Promise with no `.then` / `.catch` | Medium |
@@ -33,14 +32,15 @@ for the heuristic ones.
 The structural patterns in [§ Patterns](#patterns) are the executable rules in
 [`rules/lib/`](rules/lib/) (`js-empty-catch`, `js-promise-catch-empty`,
 `js-void-ignore`) — run them as one pass with
-`ast-grep scan -c rules/sgconfig.yml --json=compact <path>`. As a per-pattern
-fallback when `ast-grep scan` is unavailable, the equivalent one-liners are
-`sg -p 'try { $$$ } catch ($E) { }' --lang ts`,
-`sg -p '$EXPR.catch(() => {})' --lang ts`, and `sg -p 'void $EXPR($$$)' --lang ts`.
+`ast-grep scan -c rules/sgconfig.yml --json=compact <path>`. As a single-pattern
+check, the equivalent one-liners are
+`ast-grep -p 'try { $$$ } catch ($E) { }' --lang ts`,
+`ast-grep -p '$EXPR.catch(() => {})' --lang ts`, and
+`ast-grep -p 'void $EXPR($$$)' --lang ts` (`--lang tsx` for `.tsx` files).
 
 For floating promises the repo's own toolchain is authoritative — defer to
-`tsc --noImplicitAny` + `no-floating-promises` ESLint rule when configured;
-only report a finding when neither is present.
+the `@typescript-eslint/no-floating-promises` rule when configured (`tsc` alone
+does not report them); only report a finding when it is absent.
 
 ## Allowlist (classify as Low)
 
@@ -76,7 +76,7 @@ try {
 try {
   await saveProfile(data);
 } catch (e) {
-  console.error('saveProfile failed', e); // TODO(error-swallowing): review wording
+  console.error('saveProfile failed', e); // TODO(hidden-failures): review wording
   toast.error('Could not save profile. Please try again.');
 }
 ```

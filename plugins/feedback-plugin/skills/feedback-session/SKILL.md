@@ -2,13 +2,13 @@
 name: feedback-session
 description: Analyze session for skill feedback and create GitHub issues. Use when a skill gave wrong guidance, a command failed, you found a better pattern, or a skill worked well.
 args: "[--dry-run] [--confirmed] [--bugs-only] [--enhancements-only] [--positive-only] [--target-repo <owner/repo>] [plugin-name]"
-allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -q *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
+allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -qx *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
 model: opus
 argument-hint: "--dry-run | --confirmed | --target-repo owner/repo | plugin-name"
 created: 2026-02-18
-modified: 2026-11-25
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-06-28
+reviewed: 2026-12-23
 ---
 
 # /feedback:session
@@ -22,7 +22,7 @@ Analyze the current session for skill feedback and create GitHub issues to track
 | A skill gave wrong or outdated guidance | Want to update skills directly -> `session-plugin:session-distill` |
 | A command failed due to skill advice | Need static skill quality analysis -> `/health:check --scope=agentic` |
 | Discovered a better flag or pattern | Want to capture general learnings -> `session-plugin:session-distill` |
-| A skill worked particularly well | Want to track command usage stats -> `/analytics-report` |
+| A skill worked particularly well | Want to track command usage stats -> this plugin's opt-in usage log and `scripts/skill_usage_report.py` (see its README) |
 | End of session, want to file feedback | Need to fix a skill right now -> edit the SKILL.md directly |
 | Feedback is about the plugin itself | Use `--target-repo laurigates/claude-plugins` to file against the plugin source |
 
@@ -72,7 +72,7 @@ If `--target-repo` or `-R` was passed in `$ARGUMENTS`, set `$TARGET_REPO` to tha
 
 **Step B: Run the dominant-source scan (always).**
 
-Walk the conversation transcript and tool-call history collecting every reference of the form `<plugin>:<skill>` (skill invocations like `/blueprint:init`, agent IDs like `agents-plugin:security-audit`, and plugin names mentioned in skill bodies). For each match, look up the owning `<owner>/<repo>` by enumerating directories under `~/.claude/plugins/cache/<owner>/<repo>/` and matching `<plugin>` against the cached plugin manifests. Tally references per `<owner>/<repo>`.
+Walk the conversation transcript and tool-call history collecting every reference of the form `<plugin>:<skill>` (skill invocations like `/blueprint:init`, agent IDs like `agents-plugin:security-audit`, and plugin names mentioned in skill bodies). For each match, look up the owning `<owner>/<repo>`: installed plugins are cached at `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`, so find the `<marketplace>` directory that holds `<plugin>`, then read that marketplace's `source.repo` in `~/.claude/plugins/known_marketplaces.json`. If the marketplace has no `source.repo` (a local directory, for example), use the `repository` URL in the cached `.claude-plugin/plugin.json`. Skip a reference that resolves to neither. Tally references per `<owner>/<repo>`.
 
 Compute the share per entry. If the top entry accounts for **more than ~70%** of total references **and** there are at least 3 references in total, treat it as dominant: record `$SUGGESTED_REPO` and `$N`.
 
@@ -153,12 +153,14 @@ Filter by `$ARGUMENTS`:
 For each finding, search for existing issues in `$TARGET_REPO`:
 
 ```
-gh issue list --label session-feedback --search "<skill-name> <key-phrase>" --json number,title --jq '.[].title'
+gh issue list --state open --limit 200 --label <label> --search "<skill-name> <key-phrase>" --json number,title --jq '.[] | "\(.number)\t\(.title)"'
 ```
+
+`<label>` is `session-feedback` for bugs and enhancements and `positive-feedback` for positive findings, which carry that label alone.
 
 Skip findings that match an existing open issue title. Note skipped items for the summary.
 
-If `$SKIP_SESSION_LABELS=true`, search without labels: `gh issue list --search "feedback(<plugin>)" --json number,title --jq '.[].title'`
+If `$SKIP_SESSION_LABELS=true`, search without labels: `gh issue list --state open --limit 200 --search "feedback <plugin> in:title" --json number,title --jq '.[] | "\(.number)\t\(.title)"'`
 
 ### Step 4: Present findings for review
 
@@ -166,7 +168,7 @@ Use AskUserQuestion to present categorized findings. Group by category:
 
 Use the one-line finding format in [references/issue-format.md](references/issue-format.md#step-4-finding-format).
 
-Let the user select which findings to file as issues (use multiSelect).
+Let the user select which findings to file as issues (use multiSelect). A question holds 2 to 4 options and one call holds up to 4 questions, so split a longer list into one question per category or per four findings, and offer "File it" / "Skip it" for a single finding.
 
 If `--dry-run`, present findings and stop here.
 
@@ -174,7 +176,7 @@ If `--dry-run`, present findings and stop here.
 only removes findings, so the filed set is never larger than what was
 approved.
 
-**Auto mode does not skip this step.** Filing a GitHub issue cannot be undone the way a local file edit can — closing an issue leaves noise in the issue tracker and notifies subscribers. Always confirm the selection set before Step 5, regardless of mode. To skip the prompt entirely, the user can pass `--dry-run` and re-run after reviewing.
+**Auto mode does not skip this step.** Filing a GitHub issue cannot be undone the way a local file edit can — closing an issue leaves noise in the issue tracker and notifies subscribers. Always confirm the selection set before Step 5, regardless of mode. To skip the prompt, the user passes `--confirmed`, for example after reviewing a `--dry-run`.
 
 **In plan mode**: do not file issues; follow [references/plan-mode.md](references/plan-mode.md).
 

@@ -19,7 +19,7 @@
 | Removed v10 options | No `sendDefaultPii`, `enableLogs`, `hideSourceMaps`, `disableLogger` | WARN if present |
 | Tracing | `tracesSampleRate` set (prod ≤ 0.2) | WARN if missing/high |
 | Profiling (server) | `@sentry/profiling-node` + `nodeProfilingIntegration()` | INFO (optional) |
-| Profiling (client) | `browserProfilingIntegration()` | INFO (optional) |
+| Profiling (client) | `browserProfilingIntegration()` + `Document-Policy: js-profiling` response header | INFO (optional); WARN if the header is missing |
 | Session replay | `replayIntegration()` | INFO (optional) |
 | Structured logging | `Sentry.logger.*` calls or a logging integration (v11 has no `enableLogs`) | INFO (optional) |
 | Error boundaries | `src/app/error.tsx` + `src/app/global-error.tsx` | WARN if missing |
@@ -136,6 +136,7 @@ Sentry.init({
     Sentry.httpIntegration(),
     Sentry.onUnhandledRejectionIntegration(),
     nodeProfilingIntegration(),
+    // Answers the browser SDK's `tunnel: true` requests
     Sentry.serveTunnelIntegration(),
   ],
 
@@ -152,8 +153,6 @@ Sentry.init({
 
   // Drop low-value traces: matching the root span drops everything under it
   ignoreSpans: [{ name: /^GET \/(api\/health|_next\/)/, op: "http.server" }],
-
-  // Answer the browser SDK's `tunnel: true` requests
 
   initialScope: {
     tags: {
@@ -260,6 +259,15 @@ import { withSentryConfig } from "@sentry/nextjs/config"
 const nextConfig = {
   // Keep @sentry/profiling-node unbundled (native bindings)
   serverExternalPackages: ["@sentry/profiling-node"],
+  // Browser profiling does not start without this header
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Document-Policy", value: "js-profiling" }],
+      },
+    ]
+  },
 }
 
 const sentryOptions = {
@@ -350,7 +358,7 @@ export function SentryUserIdentity() {
   useEffect(() => {
     if (session?.user) {
       Sentry.setUser({
-        id: session.user.id,
+        id: session.user.id, // Auth.js omits `id` unless your session callback adds it
         email: session.user.email ?? undefined,
         username: session.user.name ?? undefined,
       })
@@ -455,6 +463,27 @@ export function initSentry(app: App) {
   })
 }
 ```
+
+```typescript
+// vite.config.ts
+import { sentryVitePlugin } from '@sentry/vite-plugin'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // framework plugin here; Sentry goes last
+    sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
+})
+```
+
+With `build.sourcemap` unset, the plugin generates hidden source maps, uploads
+them and deletes them from the output. If you set `build.sourcemap` yourself,
+add `sourcemaps: { delete: true }`, or the maps ship with the app.
 
 ### Python
 

@@ -1,10 +1,10 @@
 ---
 name: blueprint-autopilot
 description: Run due blueprint maintenance ambiently at autonomy level 2+. Use when a drift nudge reports blueprint tasks due or suggests /blueprint:autopilot.
-allowed-tools: Read, Glob, Grep, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh *), Bash(jq *), Bash(date *), Bash(mv *), Bash(gh issue list *), Bash(gh label create *), Task
+allowed-tools: Read, Write, Glob, Grep, Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/get-automation-config.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/blueprint-autorun.sh *), Bash(jq *), Bash(date *), Bash(mv *), Bash(gh issue list *), Bash(gh label create *), Task
 created: 2026-07-05
-modified: 2026-11-14
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # blueprint-autopilot
@@ -86,14 +86,14 @@ N` run, taken once someone has reviewed the draft (ADR-0024 keeps this
 draft-only policy while making the command itself model-invocable):
 
 1. **Find ready PRPs**: scan `docs/prps/*.md` frontmatter for
-   `confidence: 9` or higher (the `confidence-scoring` bar for delegation).
+   `confidence` 9 or higher, written `9` or `9/10` (the `confidence-scoring` bar for delegation).
 2. **Exclude PRPs that already have a work order or draft**: a WO exists when
    the manifest `id_registry` maps the PRP to a `WO-*` document, when a tracker
    `tasks.pending` entry carries `source: <PRP-id>`, or when an open GitHub
    issue labeled `work-order-draft` or `work-order` names the PRP id:
 
    ```bash
-   gh issue list --state open --label work-order-draft --limit 100 --json number,title
+   gh issue list --state all --label work-order-draft --limit 100 --json number,title,state
    gh issue list --state open --label work-order --limit 100 --json number,title
    ```
 
@@ -105,7 +105,8 @@ draft-only policy while making the command itself model-invocable):
    PRP (objective, minimal context, TDD requirements copied verbatim, success
    criteria, file list) plus the promotion instruction:
    `Promote with /blueprint:work-order --from-issue <N>`.
-   Create the label first if missing
+   File it with `gh issue create --label work-order-draft --title "<title>"
+   --body-file <packet.md>`. Create the label first if missing
    (`gh label create work-order-draft --description "Auto-drafted work-order proposal (ADR-0020)" --color FBCA04`).
 5. **No GitHub remote / `gh` unauthenticated**: write local draft files to
    `docs/blueprint/work-orders/drafts/NNN-<slug>.md` instead (same packet,

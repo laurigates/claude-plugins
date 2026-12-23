@@ -88,14 +88,13 @@ let result = task::spawn_blocking(|| {
 ```rust
 use tokio::select;
 
-async fn race_requests() {
-    let result = select! {
-        res1 = fetch_from_primary() => res1,
-        res2 = fetch_from_backup() => res2,
-        _ = tokio::time::sleep(Duration::from_secs(5)) => {
-            return Err("Timeout");
-        }
-    };
+// The losing branches are dropped, which cancels them at their current await.
+async fn race_requests() -> Result<Response, &'static str> {
+    select! {
+        res1 = fetch_from_primary() => Ok(res1),
+        res2 = fetch_from_backup() => Ok(res2),
+        _ = tokio::time::sleep(Duration::from_secs(5)) => Err("Timeout"),
+    }
 }
 ```
 
@@ -185,18 +184,19 @@ match result {
 
 **Raw Pointers**
 ```rust
+/// # Safety
+/// `ptr` must be non-null, aligned, and point to a valid `i32` with no
+/// mutable aliases.
 unsafe fn deref_raw_pointer(ptr: *const i32) -> i32 {
-    // SAFETY: Caller must ensure:
-    // - ptr is non-null
-    // - ptr is properly aligned
-    // - ptr points to valid i32
-    // - no mutable aliases exist
-    *ptr
+    // SAFETY: guaranteed by the caller. Edition 2024 warns when an unsafe
+    // operation in an unsafe fn has no unsafe block of its own.
+    unsafe { *ptr }
 }
 
 // Safe wrapper
 fn safe_deref(value: &i32) -> i32 {
-    unsafe { deref_raw_pointer(value as *const i32) }
+    // SAFETY: a reference is always non-null, aligned and valid.
+    unsafe { deref_raw_pointer(value) }
 }
 ```
 
@@ -222,12 +222,15 @@ use std::arch::asm;
 unsafe fn rdtsc() -> u64 {
     let lo: u32;
     let hi: u32;
-    asm!(
-        "rdtsc",
-        out("eax") lo,
-        out("edx") hi,
-        options(nomem, nostack)
-    );
+    // SAFETY: rdtsc only writes eax and edx.
+    unsafe {
+        asm!(
+            "rdtsc",
+            out("eax") lo,
+            out("edx") hi,
+            options(nomem, nostack)
+        );
+    }
     ((hi as u64) << 32) | (lo as u64)
 }
 ```
@@ -236,16 +239,18 @@ unsafe fn rdtsc() -> u64 {
 
 **RAII for Unsafe Resources**
 ```rust
+use std::ffi::CString;
+
 struct FileDescriptor {
     fd: i32,
 }
 
 impl FileDescriptor {
     fn new(path: &str) -> std::io::Result<Self> {
-        let fd = unsafe {
-            // SAFETY: path is valid C string
-            libc::open(path.as_ptr() as *const i8, libc::O_RDONLY)
-        };
+        // A &str has no trailing NUL; passing path.as_ptr() would read past its end.
+        let c_path = CString::new(path)?;
+        // SAFETY: c_path is a NUL-terminated string that outlives the call.
+        let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY) };
         if fd < 0 {
             Err(std::io::Error::last_os_error())
         } else {
@@ -271,7 +276,7 @@ impl Drop for FileDescriptor {
 **Install wasm32 Target**
 ```bash
 rustup target add wasm32-unknown-unknown
-rustup target add wasm32-wasi  # For WASI support
+rustup target add wasm32-wasip1  # For WASI support (wasip2 for components)
 ```
 
 **Build for WebAssembly**
@@ -280,7 +285,7 @@ rustup target add wasm32-wasi  # For WASI support
 cargo build --target wasm32-unknown-unknown --release
 
 # With WASI (filesystem, env access)
-cargo build --target wasm32-wasi --release
+cargo build --target wasm32-wasip1 --release
 
 # Optimize size with wasm-opt
 wasm-opt -Oz -o output.wasm target/wasm32-unknown-unknown/release/app.wasm
@@ -292,6 +297,8 @@ wasm-opt -Oz -o output.wasm target/wasm32-unknown-unknown/release/app.wasm
 ```toml
 [dependencies]
 wasm-bindgen = "0.2"
+# web-sys types are behind features, one per type you use
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "Window"] }
 
 [lib]
 crate-type = ["cdylib"]
@@ -330,7 +337,6 @@ pub fn main() {
 **Working with JavaScript Objects**
 ```rust
 use wasm_bindgen::prelude::*;
-use web_sys::{Document, Element, Window};
 
 #[wasm_bindgen]
 pub fn create_element() -> Result<(), JsValue> {
@@ -359,7 +365,7 @@ pub fn create_element() -> Result<(), JsValue> {
 
 use panic_halt as _;  // Panic handler
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     // Entry point
     loop {}
@@ -369,28 +375,23 @@ pub extern "C" fn _start() -> ! {
 **Custom Allocator**
 ```rust
 #![no_std]
-#![feature(alloc_error_handler)]
 
 extern crate alloc;
 
-use alloc::vec::Vec;
-use embedded_alloc::Heap;
+use core::mem::MaybeUninit;
+use embedded_alloc::LlffHeap as Heap; // embedded-alloc 0.6+
 
+// An allocation failure panics; no alloc_error_handler is needed.
 #[global_allocator]
 static HEAP: Heap = Heap::empty();
 
-#[alloc_error_handler]
-fn alloc_error(_: core::alloc::Layout) -> ! {
-    loop {}
-}
-
+/// Call once, before the first allocation.
 fn init_heap() {
     const HEAP_SIZE: usize = 1024;
-    static mut HEAP_MEM: [u8; HEAP_SIZE] = [0; HEAP_SIZE];
+    static mut HEAP_MEM: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
-    unsafe {
-        HEAP.init(HEAP_MEM.as_ptr() as usize, HEAP_SIZE);
-    }
+    // SAFETY: called once, and nothing else refers to HEAP_MEM.
+    unsafe { HEAP.init(&raw mut HEAP_MEM as usize, HEAP_SIZE) }
 }
 ```
 
@@ -425,13 +426,14 @@ impl<P: GpioPin> Led<P> {
 
 **Embedded HAL Traits**
 ```rust
-use embedded_hal::digital::v2::OutputPin;
-use embedded_hal::blocking::delay::DelayMs;
+// embedded-hal 1.0 (0.2 had digital::v2 and blocking::delay)
+use embedded_hal::delay::DelayNs;
+use embedded_hal::digital::OutputPin;
 
 fn blink<P, D>(led: &mut P, delay: &mut D)
 where
     P: OutputPin,
-    D: DelayMs<u16>,
+    D: DelayNs,
 {
     loop {
         led.set_high().ok();
@@ -455,9 +457,9 @@ cargo expand module::item # Expand specific item
 
 **Miri (Undefined Behavior Detection)**
 ```bash
-rustup component add miri
-cargo miri test           # Run tests with miri
-cargo miri run            # Run binary with miri
+rustup +nightly component add miri   # Miri exists for nightly only
+cargo +nightly miri test  # Run tests with miri
+cargo +nightly miri run   # Run binary with miri
 ```
 
 **Flamegraph Profiling**
@@ -484,10 +486,11 @@ impl fmt::Debug for Point {
     }
 }
 
-// Or use derive with custom attributes
-#[derive(Debug)]
-struct Complex {
-    #[debug("{:#x}", self.value)]  // Hex formatting
+// Per-field formats need the derive_more crate (feature "debug");
+// the standard derive has no attributes
+#[derive(derive_more::Debug)]
+struct Register {
+    #[debug("{value:#x}")]  // Hex formatting
     value: u32,
 }
 ```
@@ -509,7 +512,8 @@ macro_rules! debug_println {
 
 **Performance Profiling with Criterion**
 ```rust
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 
 fn fibonacci(n: u64) -> u64 {
     match n {
@@ -527,6 +531,15 @@ fn criterion_benchmark(c: &mut Criterion) {
 
 criterion_group!(benches, criterion_benchmark);
 criterion_main!(benches);
+```
+
+Put it in `benches/<name>.rs` and turn off the default harness in `Cargo.toml`,
+or `cargo bench` runs 0 benchmarks:
+
+```toml
+[[bench]]
+name = "<name>"
+harness = false
 ```
 
 ## Performance Optimization
@@ -556,40 +569,68 @@ fn normal_function() {
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
 
-#[target_feature(enable = "avx2")]
-unsafe fn simd_sum(data: &[f32; 8]) -> f32 {
-    let v = _mm256_loadu_ps(data.as_ptr());
-    let sum = _mm256_hadd_ps(v, v);
-    let sum = _mm256_hadd_ps(sum, sum);
-    _mm256_cvtss_f32(sum)
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+fn simd_sum(data: &[f32; 8]) -> f32 {
+    // SAFETY: data holds 8 floats; loadu has no alignment requirement.
+    let v = unsafe { _mm256_loadu_ps(data.as_ptr()) };
+    // hadd works within each 128-bit half, so add the halves first
+    let sum = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps::<1>(v));
+    let sum = _mm_hadd_ps(sum, sum);
+    let sum = _mm_hadd_ps(sum, sum);
+    _mm_cvtss_f32(sum)
+}
+
+fn sum(data: &[f32; 8]) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    if is_x86_feature_detected!("avx") {
+        // SAFETY: the CPU supports AVX.
+        return unsafe { simd_sum(data) };
+    }
+    data.iter().sum()
 }
 ```
 
 ### Memory Layout Optimization
 
 **Struct Field Ordering**
+
+The compiler reorders the fields of a plain struct to minimize padding, so
+their order in the source does not change its size. Order matters only with
+`#[repr(C)]`:
+
 ```rust
-// Bad: 16 bytes (with padding)
-struct Unoptimized {
-    a: u8,   // 1 byte + 3 padding
-    b: u32,  // 4 bytes
-    c: u8,   // 1 byte + 7 padding
+// 8 bytes: the compiler places b first
+struct Plain {
+    a: u8,
+    b: u32,
+    c: u8,
 }
 
-// Good: 8 bytes
-struct Optimized {
+// 12 bytes: C layout keeps the order and pads
+#[repr(C)]
+struct CLayout {
+    a: u8,   // 1 byte + 3 padding
+    b: u32,  // 4 bytes
+    c: u8,   // 1 byte + 3 padding
+}
+
+// 8 bytes: largest alignment first
+#[repr(C)]
+struct COrdered {
     b: u32,  // 4 bytes
     a: u8,   // 1 byte
     c: u8,   // 1 byte + 2 padding
 }
 
-// Explicit packing
+// 6 bytes, no padding. A reference to `b` is unaligned and does not compile;
+// copy the field out instead.
 #[repr(C, packed)]
 struct Packed {
     a: u8,
     b: u32,
     c: u8,
-}  // 6 bytes, no padding (use carefully!)
+}
 ```
 
 ## Testing Patterns
@@ -620,8 +661,8 @@ cargo install cargo-fuzz
 cargo fuzz init
 cargo fuzz add target_name
 
-# Run fuzzer
-cargo fuzz run target_name
+# Run fuzzer (needs nightly)
+cargo +nightly fuzz run target_name
 ```
 
 **Fuzz Target**
@@ -672,8 +713,7 @@ fn read_config() -> Result<Config> {
     let content = std::fs::read_to_string("config.toml")
         .context("Failed to read config file")?;
 
-    toml::from_str(&content)
-        .context("Failed to parse config")?
+    toml::from_str(&content).context("Failed to parse config")
 }
 ```
 

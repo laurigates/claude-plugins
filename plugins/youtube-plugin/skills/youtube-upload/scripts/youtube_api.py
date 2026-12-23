@@ -18,10 +18,11 @@ Configuration (never committed):
   YOUTUBE_CLIENT_SECRETS  path to the Desktop OAuth client JSON from Google Cloud
   YOUTUBE_TOKEN_FILE      token cache; default ${XDG_CONFIG_HOME:-~/.config}/youtube-plugin/token.json
 
-API facts this script relies on (developers.google.com/youtube/v3, checked 2026-10-29):
-  - videos.update overwrites every mutable property of each part it names; an
-    omitted property is deleted. selfDeclaredMadeForKids and
-    containsSyntheticMedia are exempt. So `update` reads the current snippet and
+API facts this script relies on (developers.google.com/youtube/v3, checked 2026-12-23):
+  - videos.update clears or resets most properties a named part omits:
+    description and tags are cleared, defaultAudioLanguage becomes "en-US",
+    embeddable and publicStatsViewable become false. selfDeclaredMadeForKids
+    and containsSyntheticMedia keep their value. So `update` reads the current snippet and
     status first and resends the merged part.
   - snippet.title: max 100 characters, no < or >. snippet.description: max
     5000 bytes, no < or >. snippet.tags: max 500 characters, counted with commas
@@ -60,7 +61,14 @@ THUMBNAIL_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/thumbnails/se
 VIDEOS_ENDPOINT = "https://www.googleapis.com/youtube/v3/videos"
 
 PRIVACY_VALUES = ("private", "public", "unlisted")
-SNIPPET_MUTABLE = ("title", "description", "tags", "categoryId", "defaultLanguage")
+SNIPPET_MUTABLE = (
+    "title",
+    "description",
+    "tags",
+    "categoryId",
+    "defaultLanguage",
+    "defaultAudioLanguage",
+)
 STATUS_MUTABLE = (
     "privacyStatus",
     "embeddable",
@@ -401,7 +409,11 @@ def http_error_reason(err) -> str:
 
 
 def resumable(request, label: str):
-    """Drive a resumable upload to completion, retrying 5xx with backoff."""
+    """Drive a resumable upload to completion, retrying 5xx and dropped
+    connections with backoff. next_chunk() resumes from the last byte received."""
+    import http.client
+
+    import httplib2
     from googleapiclient.errors import HttpError
 
     response, retries = None, 0
@@ -414,13 +426,21 @@ def resumable(request, label: str):
         except HttpError as err:
             if err.resp.status not in RETRIABLE_STATUS or retries >= MAX_RETRIES:
                 raise
-            retries += 1
-            delay = random.uniform(0, 2**retries)
-            print(
-                f"{label}: HTTP {err.resp.status}, retry {retries} in {delay:.1f} s",
-                file=sys.stderr,
-            )
-            time.sleep(delay)
+            cause = f"HTTP {err.resp.status}"
+        except (
+            OSError,
+            httplib2.HttpLib2Error,
+            http.client.HTTPException,
+        ) as err:
+            if retries >= MAX_RETRIES:
+                raise
+            cause = type(err).__name__
+        else:
+            continue
+        retries += 1
+        delay = random.uniform(0, 2**retries)
+        print(f"{label}: {cause}, retry {retries} in {delay:.1f} s", file=sys.stderr)
+        time.sleep(delay)
     return response
 
 
@@ -689,7 +709,6 @@ def cmd_status(args) -> int:
             ("UPLOAD_STATUS", status.get("uploadStatus", "")),
             ("PROCESSING_STATUS", proc.get("processingStatus", "")),
             ("MADE_FOR_KIDS", status.get("madeForKids", "")),
-            ("CONTAINS_SYNTHETIC_MEDIA", status.get("containsSyntheticMedia", "")),
         ],
         [],
         check_chapters(description),
@@ -791,7 +810,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="assignable categoryId values for a region (videoCategories.list, 1 unit)",
     )
     cat.add_argument(
-        "--region", default="FI", help="ISO 3166-1 alpha-2 region code (default FI)"
+        "--region", default="US", help="ISO 3166-1 alpha-2 region code (default US)"
     )
     cat.set_defaults(func=cmd_categories)
 
@@ -809,6 +828,10 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except UsageError as err:
         return emit(f"YOUTUBE {args.command.upper()}", [], [str(err)], [])
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        return emit(
+            f"YOUTUBE {args.command.upper()}", [], [f"{type(err).__name__}: {err}"], []
+        )
     except Exception as err:
         if type(err).__name__ == "HttpError":
             return emit(

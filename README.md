@@ -104,7 +104,8 @@ just setup-antigravity
 `~/.gemini/config/skills.json`, and installs the subagents and the safety-hook
 runner into `~/.gemini/config`. Existing entries in `skills.json` and
 `hooks.json` are kept. `just unconfigure-antigravity` removes the skill
-registrations, and `just agy-check` reports what is installed. Details:
+registrations, `just agy-check` compares what is installed with this checkout, and
+`just harness-sync` brings pi, agy and OpenCode up to date in one go. Details:
 [docs/antigravity-export.md](docs/antigravity-export.md).
 
 ## Getting Started

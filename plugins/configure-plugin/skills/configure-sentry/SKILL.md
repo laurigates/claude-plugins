@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Sentry error tracking setup. Use when installing the Sentry SDK, fixing hardcoded DSNs, or adding source map upload for frontend, Next.js, Node, or Python."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <frontend|nextjs|python|node>]"
@@ -36,9 +36,9 @@ Check and configure Sentry error tracking integration against project standards.
 - Sentry in pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep 'sentry' {} +`
 - Sentry init files: !`find . -maxdepth 3 -name "*sentry*" -type f`
 - Next.js config: !`find . -maxdepth 1 -name 'next.config.*'`
-- Instrumentation files: !`find . -path '*/src/*' -maxdepth 2 -name 'instrumentation*' -type f`
+- Instrumentation files: !`find . -maxdepth 2 -name 'instrument*' -not -path './node_modules/*' -type f`
 - Env files referencing DSN: !`find . \( -name '.env*' -o -path '*/.github/workflows/*' \) -type f -exec grep -l 'SENTRY_DSN' {} +`
-- CI workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml'`
+- CI workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' -name '*.y*ml'`
 
 **Skills referenced**: `sentry` (MCP server for Sentry API)
 
@@ -119,10 +119,11 @@ Read the Sentry initialization files and check against the compliance tables in 
 10. Tunnel configured (`tunnel: true` in the client init, `serveTunnelIntegration()` in the server and edge inits)
 11. Client source maps deleted after upload (`sourcemaps.delete` is not `false`)
 12. `@sentry/profiling-node` listed in `serverExternalPackages`
-13. Error boundaries exist (`src/app/error.tsx`, `src/app/global-error.tsx`)
-14. `dataCollection` is set on purpose, and no option that v11 removed is left (`sendDefaultPii`, `enableLogs`, `hideSourceMaps`)
-15. Sensitive header stripping in `beforeSend`
-16. Trace filtering with `ignoreSpans` (drop health checks, static assets); `beforeSendTransaction` never runs in v11
+13. Browser profiling has its `Document-Policy: js-profiling` response header; without it the browser refuses to start the profiler
+14. Error boundaries exist (`src/app/error.tsx`, `src/app/global-error.tsx`)
+15. `dataCollection` is set on purpose, and no option that v11 removed is left (`sendDefaultPii`, `enableLogs`, `hideSourceMaps`)
+16. Sensitive header stripping in `beforeSend`
+17. Trace filtering with `ignoreSpans` (drop health checks, static assets); `beforeSendTransaction` never runs in v11
 
 ### Step 4: Run security checks
 
@@ -146,7 +147,7 @@ If `--check-only`, stop here.
 ### Step 6: Apply fixes (if --fix or user confirms)
 
 1. **Missing SDK**: Add appropriate Sentry SDK to dependencies
-2. **Missing Vite plugin**: Add `@sentry/vite-plugin` for source maps
+2. **Missing Vite plugin**: Add `@sentry/vite-plugin` for source maps, last in the `plugins` array
 3. **Missing config file**: Create Sentry initialization file using templates from [REFERENCE.md](REFERENCE.md)
 4. **Hardcoded DSN**: Replace with environment variable reference
 5. **Missing sample rates**: Add recommended sample rates
@@ -201,7 +202,7 @@ For detailed configuration check tables, initialization templates, and CI/CD wor
 | Next.js project | `/configure:sentry --type nextjs` |
 | Python project only | `/configure:sentry --type python` |
 | Node.js project only | `/configure:sentry --type node` |
-| Check for hardcoded DSNs | `rg -l 'https://[a-f0-9]*@.*sentry\.io' --type-not env` |
+| Check for hardcoded DSNs | `rg -l 'https://[a-f0-9]+@[^/]*sentry\.io'` (skips git-ignored and hidden files; add `--hidden -g '!.git'` for those not ignored) |
 
 ## Error Handling
 

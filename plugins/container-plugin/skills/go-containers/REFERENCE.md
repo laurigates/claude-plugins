@@ -8,7 +8,7 @@ Background, measurements and supporting files for the `go-containers` skill.
 
 ```dockerfile
 # ❌ BAD: Includes full Go toolchain, Debian system, unnecessary tools
-FROM golang:1.23
+FROM golang:1.27
 WORKDIR /app
 COPY . .
 RUN go build -o main .
@@ -28,7 +28,7 @@ CMD ["./main"]
 
 ```dockerfile
 # ✅ BETTER: Alpine reduces OS overhead
-FROM golang:1.23-alpine
+FROM golang:1.27-alpine
 WORKDIR /app
 COPY . .
 RUN go build -o main .
@@ -47,7 +47,7 @@ CMD ["./main"]
 ```dockerfile
 # ✅ GOOD: Separate build from runtime
 # Build stage
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -55,7 +55,7 @@ COPY . .
 RUN go build -o main .
 
 # Runtime stage
-FROM alpine:latest
+FROM alpine:3.24
 WORKDIR /app
 COPY --from=builder /app/main .
 EXPOSE 8080
@@ -88,7 +88,7 @@ CMD ["./main"]
 .gitignore
 .gitattributes
 
-# Go artifacts
+# Go artifacts (remove vendor/ from this list if the image builds from vendored modules)
 vendor/
 *.exe
 *.exe~

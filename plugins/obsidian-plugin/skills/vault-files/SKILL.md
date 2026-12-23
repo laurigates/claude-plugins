@@ -1,7 +1,7 @@
 ---
 created: 2026-03-04
-modified: 2026-11-03
-reviewed: 2026-11-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: vault-files
 description: "Obsidian vault file ops via CLI: read, create, append, move, rename, delete, listings, daily/random notes. Use when managing vault files."
 user-invocable: false
@@ -27,15 +27,16 @@ Comprehensive guidance for managing files, folders, and daily notes in Obsidian 
 - Obsidian desktop 1.12.7+ installer
 - CLI enabled in **Settings → General → Command line interface**
 - Obsidian must be running (CLI communicates with the running instance)
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## Path & Flag Conventions
 
 - All paths are **vault-relative** — use `folder/note.md`, not absolute filesystem paths
 - `file=<name>` resolves like a wikilink (no extension needed); `path=<full/path.md>` is exact
 - Most commands default to the **active file** when neither `file=` nor `path=` is supplied
-- `create` omits `.md` from `name=` (added automatically); `move`'s `to=` takes a destination folder, or a full path including `.md` to rename at the same time
+- `create name=` is a bare file name: a `/` in it is an error, so give a folder with `path=` (missing folders are created). `.md` is added to both when absent. `move`'s `to=` takes a destination folder, or a full path including `.md` to rename at the same time; the folder must already exist
 - Quote values containing spaces: `file="My Note Title"`
-- Newlines: `\n`, tabs: `\t`
+- Newlines: `\n`, tabs: `\t`. Add the bare flag `raw` to keep backslashes in `content=` as typed (Windows paths, LaTeX); not in every version, check `obsidian help create`
 - **Flags are bare words** — `overwrite`, `open`, `newtab`, `permanent`, `inline`, `total`. The single exception is `--copy` (a universal output flag).
 - **Multi-vault**: prefix `vault=<name>` before the command — see `vault-management`
 
@@ -108,12 +109,13 @@ obsidian read file="Note Name" --copy
 obsidian create name="New Note"
 
 # Create in folder with content
-obsidian create name="Projects/Feature Spec" content="# Feature Spec\n\nDescription here."
+obsidian create path="Projects/Feature Spec" content="# Feature Spec\n\nDescription here."
 
 # Create from a template (see also: templates skill)
 obsidian create name="Meeting Notes" template="Meeting"
 
-# Overwrite existing, then open it
+# Overwrite existing, then open it (without overwrite, an existing name
+# creates "Draft 1" instead of failing)
 obsidian create name="Draft" content="Fresh start" overwrite open
 ```
 
@@ -129,7 +131,7 @@ obsidian append file="Daily Log" content="more text" inline
 # Add after frontmatter (prepend skips YAML)
 obsidian prepend file="Inbox" content="- [ ] New task\n"
 
-# Target a heading section instead of the whole file
+# Target a heading section instead of the whole file (error if it is missing)
 obsidian append file="Project" heading="Log" content="- Shipped v2"
 obsidian prepend file="Project" heading="Log" content="- Kickoff"
 ```
@@ -144,7 +146,7 @@ obsidian open path="Notes/Recipe.md" newtab
 ### Move / Rename
 
 ```bash
-# Move into a folder (to= accepts a destination folder or a full path)
+# Move into an existing folder (to= accepts a folder or a full path)
 obsidian move file="Draft" to=Archive
 
 # Move + rename in one shot (full path, with .md)
@@ -167,8 +169,8 @@ obsidian delete file="Old Note"
 obsidian delete file="Old Note" permanent
 ```
 
-For undoing accidental deletes, see `file-history` (`history:restore`,
-`sync:restore`, `sync:deleted`).
+For undoing accidental deletes, see `file-history` § "Recover a deleted note"
+(and `sync:restore`, `sync:deleted` with Sync).
 
 ## Daily Notes
 
@@ -202,6 +204,9 @@ folder/format from your Daily Notes settings).
 
 ## Random & Unique Notes
 
+These need the core plugins **Random note** (`random-note`) and **Unique note
+creator** (`zk-prefixer`); while disabled the commands are "not found".
+
 ```bash
 # Open a random note
 obsidian random
@@ -220,6 +225,8 @@ obsidian unique name="Idea" paneType=split open
 ```
 
 ## Web Viewer
+
+Needs the core plugin **Web viewer** (`webviewer`).
 
 ```bash
 # Open a URL in Obsidian's built-in web viewer

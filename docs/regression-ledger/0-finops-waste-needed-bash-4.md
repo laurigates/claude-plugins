@@ -1,0 +1,1 @@
+| `waste-analysis.sh` stopped with `bad substitution` before its workflow-file section on stock macOS | `${REPO,,}` is bash 4 syntax and macOS ships 3.2; the comparison now lowercases with `tr` | `plugins/finops-plugin/scripts/tests/test-finops-scripts.sh` (no `${var,,}` or `${var^^}` in a finops script) | PR #TBD |

@@ -6,7 +6,7 @@ argument-hint: "diff|PR|files to verify; optional --criteria <file> of acceptanc
 allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(git merge-base *), Bash(git worktree *), Bash(git rev-parse *), Bash(gh pr view *), Bash(npm *), Bash(npx *), Bash(uv run *), Bash(pytest *), Bash(cargo *), Bash(go test *), TodoWrite
 model: opus
 created: 2026-06-22
-modified: 2026-12-22
+modified: 2026-12-23
 compatibility: claude-code
 reviewed: 2026-09-02
 ---
@@ -47,7 +47,7 @@ verifier a judgement-based loop gate delegates to (`.claude/rules/loop-integrity
 | **Flaws before the verdict** | The report states its narrative-changing limitations — gaps and caveats that would flip or weaken the verdict — *ahead of* the verdict, and says `none` explicitly when there are none (Step 5). |
 | **Match the production sequence** | For a round-trip / determinism / reproducibility / idempotence claim, a passing test is evidence only if its *operation sequence* reproduces the real production call path — not a convenient shorter one (see Step 3a). |
 | **Intent-starved verifier** | The isolated verifier reads the criteria, the diff, and the captured execution evidence — *not* the author's plan narrative or rationale, which would let it rationalise a pass. |
-| **Bounded loop** | One revise round on `fail`; a third means a structural problem the gate can't resolve. |
+| **Bounded loop** | One revise round on `fail`; a second failure means a structural problem the gate can't resolve. |
 
 > **Model is opus** — like `adversarial-review`, the inverse of `cold-read-gate`:
 > building an accurate requirement→evidence ledger is a reasoning task.

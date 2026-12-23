@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-27
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: python-packaging
 description: Build and publish Python packages with uv. Use when the user mentions building packages, publishing to PyPI, wheel/sdist creation, or entry points.
 user-invocable: false
-allowed-tools: Bash(uv build *), Bash(uv publish *), Read, Grep, Glob
+allowed-tools: Bash(uv build *), Bash(uv publish *), Bash(uv version *), Read, Grep, Glob
 ---
 
 # Python Packaging
@@ -49,8 +49,11 @@ uv build --sdist
 # Publish to PyPI
 uv publish
 
-# With token
-uv publish --token $PYPI_TOKEN
+# With token (read from the environment, so it stays out of the process list)
+UV_PUBLISH_TOKEN="$PYPI_TOKEN" uv publish
+
+# From GitHub Actions: trusted publishing, no token (job needs id-token: write)
+uv publish --trusted-publishing always
 
 # To Test PyPI
 uv publish --publish-url https://test.pypi.org/legacy/
@@ -66,8 +69,7 @@ my-package/
 ├── src/
 │   └── my_package/
 │       ├── __init__.py
-│       ├── __version__.py
-│       └── main.py
+│       └── cli.py
 └── tests/
 ```
 
@@ -80,7 +82,7 @@ version = "0.1.0"
 description = "A great package"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Your Name", email = "you@example.com"}
 ]
@@ -109,21 +111,32 @@ Issues = "https://github.com/user/my-package/issues"
 my-cli = "my_package.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 ```
 
 ## Versioning
 
+```bash
+uv version                  # print name and version
+uv version --bump minor     # rewrite [project] version (also: major, patch)
+uv version 1.2.0            # set it
+```
+
+`uv_build` supports static versions only; a `dynamic = ["version"]` project fails
+with `Dynamic metadata is not supported`. For a version from git tags, use a
+backend that has it:
+
 ```toml
 [project]
-version = "0.1.0"  # Manual versioning
+dynamic = ["version"]       # and no version = "..." line
 
-# Dynamic versioning (from git tags)
-dynamic = ["version"]
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
 
-[tool.uv]
-version-provider = "git"
+[tool.hatch.version]
+source = "vcs"
 ```
 
 ## Entry Points
@@ -145,7 +158,7 @@ plugin1 = "my_package.plugins:plugin1"
 
 ```toml
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 ```
 
@@ -177,18 +190,18 @@ uv build
 ls dist/
 
 # 3. Publish
-uv publish --token $PYPI_TOKEN
+UV_PUBLISH_TOKEN="$PYPI_TOKEN" uv publish
 ```
 
 ### Test PyPI First
 
 ```bash
 # Publish to Test PyPI
-uv publish --publish-url https://test.pypi.org/legacy/ \
-           --token $TEST_PYPI_TOKEN
+UV_PUBLISH_TOKEN="$TEST_PYPI_TOKEN" uv publish --publish-url https://test.pypi.org/legacy/
 
-# Test installation
-pip install --index-url https://test.pypi.org/simple/ my-package
+# Test installation (dependencies come from PyPI; Test PyPI rarely has them)
+pip install --index-url https://test.pypi.org/simple/ \
+            --extra-index-url https://pypi.org/simple/ my-package
 ```
 
 ### Renaming a Published Package
@@ -210,9 +223,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
 
-    # License
-    "License :: OSI Approved :: MIT License",
-
     # Python Versions
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -229,6 +239,9 @@ classifiers = [
 ```
 
 Full list: https://pypi.org/classifiers/
+
+State the licence in `[project] license = "MIT"` (an SPDX expression), not in a
+`License ::` classifier; PEP 639 deprecated those and `uv build` warns about them.
 
 ## See Also
 

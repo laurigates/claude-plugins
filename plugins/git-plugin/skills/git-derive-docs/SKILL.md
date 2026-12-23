@@ -1,12 +1,12 @@
 ---
 created: 2026-01-24
-modified: 2026-12-03
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/git-derive-docs.sh *), Bash(git log *), Bash(git branch *), Bash(git shortlog *), Bash(git diff *), 
-               Bash(git rev-list *), Bash(git diff-tree *),
+               Bash(git rev-list *), Bash(cut *), Bash(git diff-tree *),
                Read, Grep, Glob, Edit, Write, TodoWrite
-args: "[--rules] [--prd] [--adr] [--prp] [--all] [--since=<date>] [--depth=<N>]"
-argument-hint: "[--rules] [--prd] [--adr] [--prp] [--all] [--since=<date>] [--depth=<N>]"
+args: "[--rules] [--prd] [--adr] [--prp] [--all] [--since=<date>] [--depth=<N>] [--refinements] [--dry-run]"
+argument-hint: "[--rules] [--prd] [--adr] [--prp] [--all] [--since=<date>] [--depth=<N>] [--refinements] [--dry-run]"
 disable-model-invocation: true
 description: "Derive ADRs, rules, PRDs from git commit history. Use when finding doc gaps, detecting unrecorded decisions, deriving conventions from commits, or generating skeleton docs."
 name: git-derive-docs
@@ -84,7 +84,7 @@ git log --format='%H %s' -$DEPTH | grep -iE '^[a-f0-9]+ feat' | head -20
 git log --diff-filter=A --name-only --format='%H---' -$DEPTH | awk '/^[a-f0-9]+---/{hash=$0;next}{if(hash)print hash,$0}'
 
 # Cluster commits by directory to find feature groups
-git log --format='' --name-only -$DEPTH | grep -oP '^[^/]+/[^/]+' | sort | uniq -c | sort -rn | head -15
+git log --format='' --name-only -$DEPTH | grep / | cut -d/ -f1,2 | sort | uniq -c | sort -rn | head -15
 ```
 
 Cross-reference with existing `docs/prds/` to avoid duplicates.

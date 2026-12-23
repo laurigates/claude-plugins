@@ -1,7 +1,7 @@
 ---
 created: 2026-12-04
-modified: 2026-12-04
-reviewed: 2026-12-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: homebrew-publish-from-ci
 description: "Publish Homebrew formulae to a tap from a release workflow with a GitHub App token. Use when wiring a dist publish job, or a formula push fails."
 user-invocable: false
@@ -91,17 +91,17 @@ jobs:
       PLAN: ${{ inputs.plan }}
     steps:
       - id: app-token
-        uses: actions/create-github-app-token@v2.2.2
+        uses: actions/create-github-app-token@v3.5.0
         with:
           app-id: ${{ vars.HOMEBREW_TAP_APP_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_PRIVATE_KEY }}
           owner: <owner>
           repositories: homebrew-tap
-      - uses: actions/checkout@v5.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           repository: <owner>/homebrew-tap
           token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: artifacts-*
           path: Formula/
@@ -134,10 +134,10 @@ Notes on the job:
 
 - **`app-id:` vs `client-id:`.** `create-github-app-token` marks `app-id` as
   deprecated in favour of `client-id`, but actionlint 1.7.12 rejects
-  `client-id` as an unknown input. Use whichever the repo's lint accepts, and
+  `client-id` as an unknown input and requires `app-id`. Use whichever the repo's lint accepts, and
   note the other in a comment.
-- **Commit identity.** Without the `Commit identity` step, commits carry dist's default
-  author. The `app-slug` output plus the bot user id makes them read as
+- **Commit identity.** Keep the `Commit identity` step: a runner has no git
+  identity, so the commit step fails without one. The `app-slug` output plus the bot user id makes them read as
   `<slug>[bot]` and link to the App.
 - **Pins.** Write action refs in tag form as shown and let Renovate pin them,
   or follow the repo's existing pinning convention.

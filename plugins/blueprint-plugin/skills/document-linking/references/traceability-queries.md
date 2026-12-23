@@ -18,37 +18,39 @@ get_related() {
   # Documents that reference this one
   jq -r --arg id "$id" '
     .id_registry.documents | to_entries[] |
-    select(.value.relates_to // [] | contains([$id])) | .key
+    select(.value.relates_to // [] | any(. == $id)) | .key
   ' "$manifest"
 }
 ```
 
 ### Find Implementation Chain
 
+`implements` lives in the frontmatter of PRPs and work-orders; the registry does
+not derive it, so the chain is read from the documents.
+
 ```bash
 # PRD -> PRP -> Work-Orders -> GitHub Issues
 get_implementation_chain() {
-  local prd_id="$1"
-  local manifest="docs/blueprint/manifest.json"
+  local prd_id="$1" links prp prp_id
+
+  # One "<implemented id><TAB><file>" row per `implements:` entry
+  links=$(find docs/prps docs/blueprint/work-orders -name '*.md' -exec awk '
+    FNR == 1 { on = 0; if (!/^---/) exit; next }
+    /^---/ { exit }
+    /^[a-z]/ { on = /^implements:/; sub(/^implements:/, "") }
+    on { gsub(/[^A-Za-z0-9-]/, " "); for (i = 1; i <= NF; i++) if ($i != "-") print $i "\t" FILENAME }
+  ' {} \; 2>/dev/null)
 
   echo "=== Implementation Chain for $prd_id ==="
+  awk -F'\t' -v id="$prd_id" '$1 == id { print $2 }' <<< "$links" | while IFS= read -r prp; do
+    prp_id=$(grep -m1 '^id:' "$prp" | sed 's/^id:[[:space:]]*//')
+    echo "$prp_id: $prp"
+    awk -F'\t' -v id="$prp_id" '$1 == id { print "  " $2 }' <<< "$links"
+  done
 
-  # Find PRPs implementing this PRD
-  echo "PRPs:"
-  jq -r --arg id "$prd_id" '
-    .id_registry.documents | to_entries[] |
-    select(.value.implements // [] | contains([$id])) |
-    "  - \(.key): \(.value.title)"
-  ' "$manifest"
-
-  # Find work-orders for those PRPs
-  echo "Work-Orders:"
-  # ... similar query
-
-  # Find GitHub issues
-  echo "GitHub Issues:"
+  echo "GitHub issues:"
   jq -r --arg id "$prd_id" '
     .id_registry.documents[$id].github_issues // [] | .[] | "  - #\(.)"
-  ' "$manifest"
+  ' docs/blueprint/manifest.json
 }
 ```

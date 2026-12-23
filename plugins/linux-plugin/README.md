@@ -24,4 +24,4 @@ The macOS counterpart is `macos-plugin:macos-disk-usage`. Both skills use the sa
 
 `skills/linux-disk-usage/scripts/tests/test-scan-suspects.sh` runs the scanner against a fixture home it creates itself, so it never measures the real machine. Catalog rows with absolute paths (`/swapfile`, `/var/log/journal`) are left out of the fixture scan for that reason. The test is run by `just test-skill-scripts`.
 
-`skills/linux-battery-drain/scripts/tests/test-drain-calc.sh` checks the drain calculator against rows shaped like real measurements, including a run where the gauge recalibrated mid-test. The off-state and suspend test scripts power the machine down, so they have no automated test.
+`skills/linux-battery-drain/scripts/tests/test-drain-calc.sh` checks the drain calculator against rows shaped like real measurements, including a run where the gauge recalibrated mid-test. `test-drain-scripts.sh` runs the off-state and suspend scripts against a fixture battery with a stub `sudo`, so it never powers the machine down; whether RTC wake works still needs real hardware.

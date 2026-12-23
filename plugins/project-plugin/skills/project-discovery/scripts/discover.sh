@@ -7,7 +7,9 @@
 # Replaces ~20 individual tool calls with one script execution,
 # saving tokens and providing consistent output format.
 
-set -euo pipefail
+# No -e: this is a report. A repo with no commits, a Makefile without targets or
+# a listing cut off by head must not end it before the remaining phases.
+set -uo pipefail
 
 TARGET_DIR="${1:-.}"
 cd "$TARGET_DIR" || exit 1
@@ -23,13 +25,15 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
   exit 0
 fi
 
-current_branch=$(git branch --show-current 2>/dev/null || echo "DETACHED")
+# Prints nothing, with exit 0, on a detached HEAD.
+current_branch=$(git branch --show-current 2>/dev/null)
+[ -n "$current_branch" ] || current_branch="DETACHED"
 echo "BRANCH=$current_branch"
 
 git_status=$(git status --porcelain 2>/dev/null)
-staged_count=$(echo "$git_status" | grep -c "^[MADRC]" 2>/dev/null || echo "0")
-unstaged_count=$(echo "$git_status" | grep -c "^.[MADRC?]" 2>/dev/null || echo "0")
-untracked_count=$(echo "$git_status" | grep -c "^??" 2>/dev/null || echo "0")
+staged_count=$(echo "$git_status" | grep -c "^[MADRC]" 2>/dev/null || true)
+unstaged_count=$(echo "$git_status" | grep -c "^.[MADRC?]" 2>/dev/null || true)
+untracked_count=$(echo "$git_status" | grep -c "^??" 2>/dev/null || true)
 echo "STAGED=$staged_count"
 echo "UNSTAGED=$unstaged_count"
 echo "UNTRACKED=$untracked_count"
@@ -50,15 +54,17 @@ echo "RECENT_COMMITS:"
 git log --oneline --decorate -n 5 2>/dev/null | sed 's/^/  /'
 
 # Conventional commits detection
-conv_count=$(git log --oneline -n 20 2>/dev/null | grep -cE "^[a-f0-9]+ (feat|fix|docs|style|refactor|test|chore|build|ci|perf|revert)(\(.+\))?:" || echo "0")
-echo "CONVENTIONAL_COMMITS=$conv_count/20"
+conv_count=$(git log --oneline -n 20 2>/dev/null | grep -cE "^[a-f0-9]+ (feat|fix|docs|style|refactor|test|chore|build|ci|perf|revert)(\(.+\))?:" || true)
+commit_total=$(git log --oneline -n 20 2>/dev/null | wc -l | tr -d ' ')
+echo "CONVENTIONAL_COMMITS=$conv_count/$commit_total"
 
 # Last commit info
-last_commit=$(git log -1 --format='%H|%s|%an|%ar' 2>/dev/null || echo "")
+last_commit=$(git log -1 --format='%H|%s|%an|%ar' 2>/dev/null)
 echo "LAST_COMMIT=$last_commit"
 
 # Risk flags
 echo "RISK_FLAGS:"
+[ "$commit_total" -eq 0 ] && echo "  - NO_COMMITS"
 [ "$current_branch" = "main" ] || [ "$current_branch" = "master" ] && [ -n "$git_status" ] && echo "  - ON_MAIN_WITH_CHANGES"
 [ "$current_branch" = "DETACHED" ] && echo "  - DETACHED_HEAD"
 [ "${behind:-0}" -gt 0 ] && echo "  - BEHIND_REMOTE_BY_${behind}"
@@ -119,7 +125,7 @@ echo "=== PHASE 3: TOOLING ==="
 # Package scripts
 if [ -f "package.json" ]; then
   echo "NPM_SCRIPTS:"
-  jq -r '.scripts | keys[]' package.json 2>/dev/null | head -20 | sed 's/^/  - /' || true
+  jq -r '.scripts // {} | keys[]' package.json 2>/dev/null | head -20 | sed 's/^/  - /' || true
 fi
 
 # Makefile targets
@@ -131,7 +137,11 @@ fi
 # Justfile targets
 if [ -f "Justfile" ] || [ -f "justfile" ]; then
   echo "JUST_TARGETS:"
-  just --list --unsorted 2>/dev/null | tail -n +2 | head -15 | sed 's/^/  - /' || grep -E "^[a-zA-Z0-9_-]+:" [Jj]ustfile 2>/dev/null | cut -d: -f1 | head -15 | sed 's/^/  - /'
+  if just_list=$(just --list --unsorted --list-heading '' --list-prefix '' 2>/dev/null); then
+    grep . <<<"$just_list" | head -15 | sed 's/^/  - /'
+  else
+    grep -hE "^[a-zA-Z0-9_-]+( [^:]*)?:([^=]|$)" [Jj]ustfile 2>/dev/null | sed -E 's/[ :].*//' | head -15 | sed 's/^/  - /'
+  fi
 fi
 
 # Linters/formatters
@@ -199,3 +209,4 @@ risk_level="SAFE"
 echo "RISK_LEVEL=$risk_level"
 
 echo "=== DISCOVERY COMPLETE ==="
+exit 0

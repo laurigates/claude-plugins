@@ -2,10 +2,10 @@
 name: langchain-development
 description: LangChain JS/TS framework for building LLM-powered apps. Use when working with chat models, prompt templates, LCEL chains, tool binding, or RAG pipelines.
 user-invocable: false
-allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(uv *)
+allowed-tools: Read, Write, Edit, Grep, Glob, TodoWrite, Bash(npx tsc --noEmit)
 created: 2026-01-08
-modified: 2026-12-22
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # LangChain Development
@@ -35,11 +35,8 @@ LangChain JS/TS is a framework for building LLM applications:
 
 ```bash
 # Core package
-npm install langchain
-# or
-pnpm add langchain
-# or
-bun add langchain
+npm install langchain @langchain/core
+# or: pnpm add / bun add
 
 # Model provider packages (install what you need)
 npm install @langchain/openai
@@ -47,9 +44,14 @@ npm install @langchain/anthropic
 npm install @langchain/google-genai
 
 # Common integrations
-npm install @langchain/community  # Community integrations
 npm install @langchain/textsplitters  # Document splitting
+npm install @langchain/classic  # Pre-1.0 loaders, in-memory vector store, retrieval chains
 ```
+
+LangChain 1.x needs Node.js 22 or later. `@langchain/community` is deprecated
+and `npm install` rejects it next to current packages (its `@getzep/zep-cloud`
+peer wants `@langchain/core` below 0.4); look for a provider's own
+`@langchain/<provider>` package instead.
 
 ## Chat Models
 
@@ -63,14 +65,13 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 // OpenAI
 const openai = new ChatOpenAI({
   model: "<current-model-id>",
-  temperature: 0,
 });
 
 // Anthropic
 // Use a real, current model id (never an unversioned alias like "claude-haiku"),
 // and omit sampling params — Fable-generation models reject temperature/top_p/top_k.
 const anthropic = new ChatAnthropic({
-  model: "claude-haiku-4-5",
+  model: "claude-haiku-5-5",
 });
 
 // Invoke with messages
@@ -153,7 +154,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 
 const prompt = ChatPromptTemplate.fromTemplate("Tell me a joke about {topic}");
-const model = new ChatOpenAI();
+const model = new ChatOpenAI({ model: "<current-model-id>" });
 const parser = new StringOutputParser();
 
 // Chain with pipe operator
@@ -192,13 +193,13 @@ const branch = RunnableBranch.from([
 
 | Context         | Command/Pattern                        |
 | --------------- | -------------------------------------- |
-| Quick test      | `npx tsx --test src/**/*.test.ts`      |
+| Quick test      | `npx tsx --test "src/**/*.test.ts"`    |
 | Type check      | `npx tsc --noEmit`                     |
 | Debug traces    | Set `LANGSMITH_TRACING=true`        |
 | Reduce tokens   | Use `StringOutputParser` for text-only |
 | Stream output   | Use `.stream()` instead of `.invoke()` |
 | Batch requests  | Use `.batch([inputs])` for parallel    |
-| Cache responses | Use `InMemoryCache` for repeated calls |
+| Cache responses | Pass `cache: true` to the chat model   |
 
 ## Quick Reference
 
@@ -231,7 +232,7 @@ const branch = RunnableBranch.from([
 | `@langchain/core`      | Base abstractions      |
 | `@langchain/openai`    | OpenAI integration     |
 | `@langchain/anthropic` | Anthropic integration  |
-| `@langchain/community` | Community integrations |
+| `@langchain/classic`   | Pre-1.0 chains, loaders |
 | `@langchain/langgraph` | Graph-based agents     |
 
 For TypeScript configuration, tool definition and binding, RAG pipelines, and ReAct agents, see [REFERENCE.md](REFERENCE.md).

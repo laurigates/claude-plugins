@@ -4,7 +4,7 @@ description: "Write and send a report to a Linux kernel mailing list: recipients
 allowed-tools: Bash(git send-email *), Bash(git config --show-origin --get-regexp *), Bash(curl *), Bash(awk *), Bash(grep *), Read, Write, Edit, Grep, Glob
 created: 2026-11-02
 modified: 2026-11-14
-reviewed: 2026-11-02
+reviewed: 2026-12-23
 ---
 
 # Kernel Mailing-List Report
