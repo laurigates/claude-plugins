@@ -3,10 +3,10 @@ name: attributes-dashboard
 description: Codebase health dashboard with scores and severity for docs, testing, security, and CI/CD. Use when wanting a health overview or terminal-style summary with action suggestions.
 allowed-tools: Bash(test *), Read, Glob, Grep
 args: "[--format <type>]"
-argument-hint: ""
+argument-hint: "[--format compact|detailed]"
 created: 2026-03-15
-modified: 2026-10-10
-reviewed: 2026-03-15
+modified: 2026-12-23
+reviewed: 2026-12-23
 model: haiku
 effort: low
 ---
@@ -40,38 +40,39 @@ Read `.claude/attributes.json` if it exists. Otherwise, perform the same checks 
 Output a compact terminal-style dashboard:
 
 ```
-Health: 72/100 (C)  [██████████████░░░░░░]
+Health: 68/100 (D)  [██████████████░░░░░░]
 
-  Documentation    15/20  [███████████████░░░░░]
-  Testing          12/20  [████████████░░░░░░░░]
-  Security          8/20  [████████░░░░░░░░░░░░]  2 critical/high
-  Code Quality     17/20  [█████████████████░░░]
+  Documentation    16/20  [████████████████░░░░]
+  Testing           8/20  [████████░░░░░░░░░░░░]  2 critical/high
+  Security          4/20  [████░░░░░░░░░░░░░░░░]  2 critical/high
+  Code Quality     20/20  [████████████████████]
   CI/CD            20/20  [████████████████████]
 
-  Critical: 2  High: 3  Medium: 5  Low: 8
+  Critical: 1  High: 3  Medium: 1  Low: 0
 
-  ⚠ Critical (2)
+  ⚠ Critical (1)
     security: .env file committed to repository
-    security: No security scanning in CI
   ⚠ High (3)
+    security: No security scanning in CI
     tests: No test directory or test files found
     tests: No CI workflow runs tests
-    security: Missing .gitignore
-  ▲ Medium (5)
+  ▲ Medium (1)
     docs: Missing CLAUDE.md
-    ...
 ```
+
+Each bar has 20 cells: a category fills one per point, the total one per 5% of `max_score`, rounded. Show only the categories present in `scores.categories`. The counts must equal the findings listed.
 
 ### Step 3: Detailed Mode
 
 If `--format detailed`, also show:
 - Action suggestions for each finding
 - Auto-fixable indicator
-- Target agent for each finding
+- Action target for each finding, as stored in its `actions` entry
 
 ```
-  ⚠ Critical (2)
+  ⚠ Critical (1)
     security: .env file committed → agent:security "fix .env exposure" (manual)
+  ⚠ High (3)
     security: No security scanning → agent:security "setup CI security scanning" [auto-fixable]
 ```
 
@@ -81,4 +82,4 @@ If `--format detailed`, also show:
 |---------|---------|
 | Quick dashboard | `/attributes:dashboard` |
 | Detailed with actions | `/attributes:dashboard --format detailed` |
-| Check if data exists | `test -f .claude/attributes.json && echo cached \|\| echo fresh` |
+| Check if data exists (exit 0 = yes) | `test -f .claude/attributes.json` |
