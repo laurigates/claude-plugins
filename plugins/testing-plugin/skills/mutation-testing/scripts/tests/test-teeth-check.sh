@@ -236,6 +236,31 @@ has "H5 unparseable shell mutant is broken, not killed" "MUTANT=broken"
 eq "H6 tree" "$(git status --porcelain)" "?? link.sh"
 rm link.sh
 
+# A target the tests delete or replace comes back with its own mode.
+mode_of() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o7777))' "$1"; }
+run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { rm run.sh; exit 1; }'
+has "H7 deleted" "MUTANT=killed"
+has "H8 restored" "RESTORED=true"
+eq "H9 mode after a delete" "$(mode_of run.sh)" 0o750
+run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { echo new >new.sh; mv new.sh run.sh; exit 1; }'
+has_part "H10 replaced" "TYPE=changed_during_run"
+eq "H11 mode after a replace" "$(mode_of run.sh)" 0o750
+eq "H12 tree" "$(git status --porcelain)" ""
+
+# A baseline that deletes the target, or makes it unreadable, gets a report and not a traceback.
+for gate in 'rm calc.py' 'chmod 000 calc.py' 'rm calc.py; mkdir calc.py; rmdir calc.py'; do
+  run --replace calc.py 'n >= 3' 'n > 3' -- sh -c "$gate"
+  # root can read a mode-000 file, so that gate changes nothing root can see
+  [ "$gate" = 'chmod 000 calc.py' ] && [ "$(id -u)" = 0 ] || {
+    eq "H13 $gate: exit" "$RC" 1
+    has_part "H14 $gate" "TYPE=gate_edits_target"
+    hasnt "H15 $gate: no verdict" "MUTANT="
+  }
+  has "H16 $gate" "RESTORED=true"
+  valid "H17 $gate"
+  eq "H18 $gate: tree" "$(git status --porcelain)" ""
+done
+
 # --- I. a file edited by someone else during the run is kept aside ---
 run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || { echo "# mine" >>calc.py; exit 1; }'
 eq "I1 exit" "$RC" 1
@@ -243,6 +268,61 @@ has_part "I2" "TYPE=changed_during_run"
 eq "I3 content" "$(cat calc.py)" "$fixed"
 kept=$(sed -n 's/.*kept at \(.*\)$/\1/p' <<<"$OUT" | tail -1)
 if grep -q '# mine' "$kept"; then ok; else bad "I4 the edit is kept"; fi
+
+# Truncating the file leaves a prefix of the mutant, which is still someone's edit.
+run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || { : >calc.py; exit 1; }'
+eq "I6 truncated: exit" "$RC" 1
+has_part "I7 truncated" "TYPE=changed_during_run"
+eq "I8 content" "$(cat calc.py)" "$fixed"
+kept=$(sed -n 's/.*kept at \(.*\)$/\1/p' <<<"$OUT" | tail -1)
+if [ -f "$kept" ] && [ ! -s "$kept" ]; then ok; else bad "I9 the empty version is kept"; fi
+
+# Our own write, cut short by a signal, is not an edit: neither half-written nor not started.
+cut_short() {
+  python3 - "$script" "$sandbox" <<'PY'
+import importlib.util
+import sys
+import tempfile
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("teeth_check", sys.argv[1])
+teeth = importlib.util.module_from_spec(spec)
+sys.modules["teeth_check"] = teeth
+spec.loader.exec_module(teeth)
+real_write = Path.write_bytes
+
+
+def stop_after(size):
+    def write(path, data):
+        if size is not None:
+            real_write(path, data[:size])
+        raise teeth.Interrupted(15)
+
+    return write
+
+
+for step in ("apply", "restore"):
+    for size in (None, 0, 2):
+        work = Path(tempfile.mkdtemp(dir=sys.argv[2]))
+        target = work / "a.txt"
+        target.write_bytes(b"original\n")
+        report = teeth.Report()
+        snapshot = teeth.Snapshot([target], work, report)
+        if step == "restore":
+            snapshot.apply({target: b"mutant\n"})
+        Path.write_bytes = stop_after(size)
+        try:
+            snapshot.apply({target: b"mutant\n"}) if step == "apply" else snapshot.restore()
+            sys.exit("not interrupted")
+        except teeth.Interrupted:
+            pass
+        finally:
+            Path.write_bytes = real_write
+        if not snapshot.restore() or target.read_bytes() != b"original\n" or report.issues:
+            sys.exit(f"{step} cut at {size}: {target.read_bytes()} {report.issues}")
+PY
+}
+if cut_short; then ok; else bad "I9b a write cut short by a signal is not reported as an edit"; fi
 
 # --- I2. a glob character in a file name is literal (Next.js `[id].ts`) ---
 printf 'v = 1\n' >'[AB].py'
@@ -252,10 +332,25 @@ run --replace '[AB].py' 1 2 -- sh -c 'grep -q "v = 1" "[AB].py"'
 has "I5 glob name" "MUTANT=killed"
 git rm -qf A.py ':(literal)[AB].py'
 
+# --- I3. --replace takes any literal, leading dashes included ---
+printf 'a -> b --flag -x end\n' >dash.txt
+printf 'a -- b\n' >dashes.txt
+git add dash.txt dashes.txt
+run --replace dashes.txt -- ++ -- grep -qx 'a -- b' dashes.txt
+has "I10 literal --" "MUTANT=killed"
+for pair in '-> =>' '--flag --other' '-x -y' 'end --' '--flag --expect'; do
+  run --replace dash.txt "${pair% *}" "${pair#* }" -- grep -qx 'a -> b --flag -x end' dash.txt
+  has "I11 literal $pair" "MUTANT=killed"
+  has "I12 label $pair" "LABEL=${pair% *} -> ${pair#* }"
+done
+run --replace dash.txt -x -y --expect one --replace dash.txt '->' '=>' -- sh -c 'grep -qx -e "a -> b --flag -x end" dash.txt || { echo "FAIL: one"; exit 1; }'
+has "I13 two replacements and an option between them" "KILLED=2"
+git rm -qf dash.txt dashes.txt
+
 # --- J. usage errors exit 2 ---
 for args in "--from-ref HEAD~1 calc.py" "--from-ref HEAD~1 -- true" "calc.py -- true" \
   "--mutants $sandbox/absent.json -- true" "--from-ref HEAD~1 calc.py --mutants $sandbox/table.json -- true" \
-  "--replace calc.py a a -- true" "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
+  "--replace calc.py a a -- true" "--replace calc.py a -- true" "--replace calc.py a b --mutants $sandbox/table.json -- true" "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
   # shellcheck disable=SC2086 # split on purpose
   run $args
   eq "J usage: $args" "$RC" 2
