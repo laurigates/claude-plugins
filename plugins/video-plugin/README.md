@@ -12,7 +12,7 @@ read the result.
 |-------|-------------|
 | [video-chapters-youtube](skills/video-chapters-youtube/SKILL.md) | An MP4's chapters as YouTube description lines: first at 0:00, three or more, each at least 10 s, short runs merged |
 | [video-add-music](skills/video-add-music/SKILL.md) | Mux a song under a video, keeping its chapters without a duplicate chapter track; reports a length mismatch |
-| [video-thumbnail](skills/video-thumbnail/SKILL.md) | Contact sheet of candidate frames, then a 16:9 crop at 1280x720 JPEG under YouTube's 2 MB limit |
+| [video-thumbnail](skills/video-thumbnail/SKILL.md) | Contact sheet of candidate frames, then a 16:9 crop at 1280x720 JPEG under 2 MB |
 | [video-frame-review](skills/video-frame-review/SKILL.md) | Frames before, on and after an event, cropped at full resolution and stacked for inspection |
 | [video-timeline-bar](skills/video-timeline-bar/SKILL.md) | Chapter timeline bar under every frame, and a title card crossfaded onto the front |
 | [video-beat-glow](skills/video-beat-glow/SKILL.md) | Beat tracking, a browser tuner page, and a render of an edge glow that pulses on the beats |
@@ -42,8 +42,8 @@ the thumbnail and the chapter lines.
   pulled per run with `uv run --with`); `video-chapters-youtube` needs only
   `python3`
 - `jq` for `title-card.sh --before`
-- Fonts default to macOS Helvetica and Menlo; elsewhere pass `--font` options
-  or set `VIDEO_FONT`
+- Fonts default to macOS Helvetica and Menlo; elsewhere set `VIDEO_FONT` to a
+  TrueType file (`timeline_bar.py` also takes `--font`)
 
 ## Scope
 
@@ -66,5 +66,6 @@ project-specific colours made into options.
 just test-skill-scripts
 ```
 
-runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib) and
+runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib),
+`video-timeline-bar` (uv, ffmpeg and a `.ttf` font; skipped without them) and
 `video-beat-glow` (needs uv; node for the tuner check).

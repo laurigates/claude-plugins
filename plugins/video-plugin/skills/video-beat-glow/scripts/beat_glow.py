@@ -119,7 +119,7 @@ def probe(path):
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=width,height,r_frame_rate:format=duration",
+            "stream=width,height,r_frame_rate,duration:format=duration",
             "-show_chapters",
             "-of",
             "json",
@@ -141,7 +141,8 @@ def probe(path):
         s["width"],
         s["height"],
         num / den,
-        float(info["format"]["duration"]),
+        # The picture's own length: a longer song makes the container longer than the last frame.
+        float(s.get("duration") or info["format"]["duration"]),
         chapters,
     )
 
