@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: rust-development
 description: Rust development — cargo, clippy, rustfmt, async, Tokio, Serde, memory safety. Use when mentioning Rust, cargo, ownership, lifetimes, fearless concurrency, or async programming.
 user-invocable: false
@@ -31,10 +31,11 @@ Expert knowledge for modern systems programming with Rust, focusing on memory sa
 - **Rust-analyzer**: Advanced IDE support with LSP integration
 
 **Language Features**
-- Rust 2024 edition: RPITIT, async fn in traits, impl Trait improvements
+- Rust 2024 edition: `impl Trait` captures all lifetimes, `let` chains, `unsafe` blocks required in `unsafe fn` (warning)
+- `async fn` and `impl Trait` in traits (any edition, since Rust 1.75)
 - Const generics and compile-time computation
 - Generic associated types (GATs)
-- Let-else patterns and if-let chains
+- Let-else patterns
 
 ## Key Capabilities
 
@@ -47,7 +48,7 @@ Expert knowledge for modern systems programming with Rust, focusing on memory sa
 
 **Async Programming & Concurrency**
 - **Tokio**: Async runtime for high-performance network applications
-- **async-std**: Alternative async runtime with familiar API design
+- **smol**: Small async runtime; the successor async-std names since its discontinuation
 - **Futures**: Composable async abstractions and stream processing
 - **Rayon**: Data parallelism with work-stealing thread pools
 - Design lock-free data structures with atomics and memory ordering
@@ -95,7 +96,8 @@ cargo clippy                    # Lint code
 cargo clippy -- -W clippy::pedantic  # Stricter lints
 cargo fmt                       # Format code
 cargo fmt --check              # Check formatting
-cargo fix                       # Auto-fix warnings
+cargo fix --allow-dirty         # Auto-fix compiler warnings
+cargo clippy --fix --allow-dirty  # Auto-fix clippy lints
 
 # Dependencies
 cargo add serde --features derive  # Add dependency
@@ -107,7 +109,7 @@ cargo deny check                   # License/advisory check
 cargo expand                    # Macro expansion
 cargo flamegraph               # Profile with flame graph
 cargo doc --open               # Generate and open docs
-cargo miri test                # Check for UB
+cargo +nightly miri test       # Check for UB
 
 # Cross-compilation
 rustup target add wasm32-unknown-unknown

@@ -1,11 +1,11 @@
 ---
 created: 2026-07-29
-modified: 2026-11-14
-reviewed: 2026-07-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: cargo-generate
 description: "cargo-generate: scaffold a project from a git template repo. Use when bootstrapping a Rust or Bevy project from a template, or authoring one."
 user-invocable: false
-allowed-tools: Bash(cargo generate *), Bash(diff *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(cargo generate *), Bash(diff *), Bash(grep *), Read, Write, Edit, Grep, Glob, TodoWrite
 ---
 
 # cargo-generate — Project Scaffolding from Git Templates
@@ -69,10 +69,14 @@ cargo generate --path ./templates/my-template \
 | Flag | Effect |
 |---|---|
 | `--define KEY=VALUE` | Supply one placeholder; repeatable |
-| `--template-values-file <toml>` | Supply them all from a file |
+| `--template-values-file <toml>` | Supply them all from a TOML file; the keys go under a `[values]` table |
 | `--silent` | Never prompt; fail if a value is missing and has no default |
 | `--vcs none` | Skip the automatic `git init` in the output |
-| `--destination <dir>` | Where the project directory is created |
+| `--destination <dir>` | Where the project directory is created; the directory must exist |
+
+In a container or CI job without `$USER`, generation stops with "could not
+determine the current user, please set $USER". Set it on the command:
+`USER=ci cargo generate …`.
 
 ## Authoring a template
 
@@ -105,11 +109,11 @@ ignore = ["src/app.ts", "templates"]
 | `[template] include` / `exclude` | Which files are *rendered*; mutually exclusive. Excluded files are still copied |
 | `[placeholders]` | Prompted values — types `string`, `text`, `editor`, `bool`, `array`; supports `default`, `choices`, `regex` |
 | `[conditional.'<expr>']` | Applies `ignore` (and nested `.placeholders`) when the expression holds |
-| `[hooks] init` / `pre` / `post` | Rhai scripts, before placeholders / after them / after rendering |
+| `[hooks] init` / `pre` / `post` / `final` | Rhai scripts, before placeholders / after them / after rendering / after the files are in place |
 
 ### Built-in variables and filters
 
-`project-name` (as given, kebab-cased), `crate_name`, `crate_type`, `authors`,
+`project-name` (`--name`, kebab-cased), `crate_name`, `crate_type`, `authors`,
 `username`, `os-arch`, `is_init`, `within_cargo_project`.
 
 Case filters: `kebab_case`, `snake_case`, `pascal_case`, `lower_camel_case`,
@@ -139,16 +143,25 @@ Available: `variable::get/set/is_set/prompt`, `file::exists/rename/delete/write/
 
 ## Gotchas
 
-**Liquid eats other `{{ }}` languages.** GitHub Actions `${{ … }}`, Handlebars,
-Jinja, and Vue interpolations all render to the empty string if the file is
-templated. Two fixes:
+**Other `{{ }}` languages collide with Liquid.** GitHub Actions `${{ … }}`,
+Handlebars, Jinja and Vue interpolations fail in one of three ways in a file
+that is rendered:
+
+| Foreign expression | What cargo-generate does |
+|---|---|
+| A bare unknown name, `{{ foo }}` | Renders it to the empty string |
+| A dotted unknown name, `${{ github.ref }}` | Leaves the **whole file** unrendered, exit 0, no message: your own placeholders in it stay as text |
+| Anything Liquid cannot parse, `${{ a \|\| 'b' }}`, a Handlebars `#if` block | Prints "Substitution skipped, found invalid syntax" with the file name and exits 1 without a project |
+
+Two fixes:
 
 | Situation | Fix |
 |---|---|
 | The file needs no substitution | `[template] exclude` it — copied verbatim, never rendered |
 | The file needs both | Wrap the foreign expressions in `{% raw %}…{% endraw %}`, or assign the literal brace once: `{%- assign hb = "{{" -%}` then `{{ hb }}localize "…"}}` |
 
-Only an opening `{{` needs escaping; a bare `}}` means nothing to Liquid.
+After generating, `grep -rn '{{' <project>` finds files that were left
+unrendered. Only an opening `{{` needs escaping; a bare `}}` means nothing to Liquid.
 
 **`variable::set` takes strings only.** Passing an integer — including
 `system::date().year` — fails with
@@ -156,7 +169,8 @@ Only an opening `{{` needs escaping; a bare `}}` means nothing to Liquid.
 
 **The project name is kebab-cased before hooks run.** `--name My_Project`
 becomes `my-project` silently. A hook cannot reject a malformed name because it
-never sees one; if the exact spelling matters, validate before invoking.
+never sees one; if the exact spelling matters, validate before invoking, or pass
+`--force` to keep the name as typed.
 
 **`.liquid` is a magic suffix.** A file named `x.rs.liquid` is rendered and
 emitted as `x.rs`. To ship a literal `.liquid` file, double the extension.

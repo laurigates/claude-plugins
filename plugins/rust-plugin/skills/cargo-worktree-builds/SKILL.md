@@ -1,25 +1,24 @@
 ---
 created: 2026-06-29
-modified: 2026-11-14
-reviewed: 2026-11-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: cargo-worktree-builds
-description: "Share one CARGO_TARGET_DIR across parallel git-worktree agents so Rust deps compile once. Use when worktrees run cargo concurrently, rebuild deps N times, or fill disk with N target/ copies."
+description: "Compile Rust deps once for parallel git-worktree agents by seeding each worktree's CARGO_TARGET_DIR from one pre-warmed dir. Use when worktrees run cargo concurrently or rebuild deps N times."
 user-invocable: false
-allowed-tools: Bash(git worktree list *), Bash(find *), Bash(mkdir *), Bash(cargo fetch *), Bash(cargo build *), Bash(cargo test *), Bash(just check *), Bash(touch *), Read
+allowed-tools: Bash(git worktree list *), Bash(find *), Bash(mkdir *), Bash(du *), Bash(cargo build *), Bash(cargo test *), Bash(cargo clippy *), Bash(just check *), Read
 ---
 
-# cargo-worktree-builds - Shared Target Dir for Parallel Worktree Agents
+# cargo-worktree-builds - Dependency Builds for Parallel Worktree Agents
 
 When you fan out parallel agents into separate `git worktree`s of a Rust repo
 (one per issue/feature), each worktree builds into its **own** `target/` by
-default. For a project with hundreds of dependency crates that means every
-worktree pays the full cold dependency build (minutes each) and writes its own
-multi-GB `target/` — so N worktrees cost ≈ N× time and N× disk for dependency
-artifacts that are byte-identical across them.
+default, so every worktree pays the full cold dependency build (minutes for a
+project with hundreds of crates).
 
-Point every worktree at **one shared, pre-warmed `CARGO_TARGET_DIR`** instead.
-Dependencies compile **once** and are reused; cargo's build lock serializes the
-concurrent builds (which also caps CPU/I/O thrash); disk stays ≈ 1× not N×.
+Compile the dependencies once into a **seed** dir, then give every worktree its
+own copy of it. Do not point the worktrees at one shared `CARGO_TARGET_DIR`:
+cargo then reports one worktree's build and test results for another
+([When Not to Share](#when-not-to-share)).
 
 ## When to Use This Skill
 
@@ -27,8 +26,8 @@ concurrent builds (which also caps CPU/I/O thrash); disk stays ≈ 1× not N×.
 |------------------------|-----------------------|
 | Dispatching parallel agents into multiple git worktrees of one Rust repo | A single working tree — the default `target/` is already optimal |
 | `cargo`/`clippy`/`test` is rebuilding the same deps in each worktree | Caching deps in **CI** — use `Swatinem/rust-cache@v2` (see cargo-llvm-cov) |
-| N worktrees are filling the disk with N copies of `target/` | Speeding up a single build — use a faster linker / `cargo check` |
-| Coordinating a multi-worktree wave (see agent-patterns-plugin) | Cross-machine sharing — use `sccache`, not a shared dir |
+| A worktree's tests pass or fail in a way its source does not explain | Speeding up a single build — use a faster linker / `cargo check` |
+| Coordinating a multi-worktree wave (see agent-patterns-plugin) | Cross-machine sharing — use `sccache`, not a copied dir |
 
 ## Context
 
@@ -38,125 +37,109 @@ concurrent builds (which also caps CPU/I/O thrash); disk stays ≈ 1× not N×.
 
 ## The Pattern
 
-### Step 1: Choose one persistent shared target dir
+Replace `<repo>` and `<worktree>` in each command. Shell variables do not
+survive from one Bash call to the next, so the paths are written out.
 
-Pick a path **outside** any worktree (so removing a worktree never deletes the
-cache) and on the **same disk** as the checkouts (so cargo can hardlink):
+### Step 1: Build the seed once, before dispatching agents
 
-```bash
-export SHARED_TARGET="$HOME/.cache/<repo>-target"
-mkdir -p "$SHARED_TARGET"
-```
-
-### Step 2: Pre-warm it ONCE before dispatching agents
-
-A cold shared dir means the **first** agent to build compiles every dependency
-crate while the others block on cargo's build lock. Pre-warming from the
-orchestrator removes that serialized stall from the critical path:
+Put it **outside** any worktree and on the same disk as the copies. Build with
+the commands the agents will run: `cargo test` and `cargo clippy` compile
+dependencies in other configurations than a plain `cargo build`.
 
 ```bash
-CARGO_TARGET_DIR="$SHARED_TARGET" cargo fetch
-CARGO_TARGET_DIR="$SHARED_TARGET" cargo build   # compiles all deps once
+mkdir -p "$HOME/.cache/<repo>-target"
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/seed" cargo test --workspace --no-run
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/seed" cargo clippy --workspace --all-targets
 ```
 
-### Step 3: Every worktree command exports the same dir
+### Step 2: Remove the workspace's own crates from the seed
 
-Prefix every `cargo`/`just` invocation in every worktree agent with it:
+What is left is dependencies only, so no worktree can mistake the seed's build
+of a workspace crate for its own:
 
 ```bash
-CARGO_TARGET_DIR="$SHARED_TARGET" just check     # fmt + clippy + test
-CARGO_TARGET_DIR="$SHARED_TARGET" cargo test
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/seed" cargo clean --workspace
 ```
 
-Brief each agent to use this exact prefix. Dependency artifacts are now shared;
-only each worktree's own crate is recompiled per build.
+On cargo older than 1.93, name each member: `cargo clean -p <member>`.
 
-## Why It Works (and the one gotcha)
-
-- **Deps compile once.** The external dependency graph is identical across
-  worktrees, so the shared dir reuses it. This holds while the branches change
-  only leaf crates; if one changes a crate others depend on, see
-  [When Not to Share](#when-not-to-share).
-- **Cargo's build lock serializes concurrent builds.** Two agents building at
-  once won't corrupt the dir — cargo holds an exclusive lock on the target dir
-  during a build, so the second waits. This also throttles total CPU/I/O, which
-  is usually desirable when many agents run at once.
-- **Disk stays ≈ 1×.** One `target/` for all worktrees instead of N.
-
-### Gotcha: "method not found" / stale-rlib under contention
-
-Because builds serialize on the shared lock, an agent can read a **stale rlib**
-that a concurrent agent built from its own branch, surfacing as a compile error
-like `no method named X found` or a file-lock message, even though this
-worktree's code is correct.
-
-When every branch changes only leaf crates, the error is transient. Force a
-rebuild and re-run:
+### Step 3: Copy the seed for each worktree
 
 ```bash
-touch src/lib.rs                                 # or any source file in scope
-CARGO_TARGET_DIR="$SHARED_TARGET" just check
+cp -a --reflink=auto "$HOME/.cache/<repo>-target/seed" "$HOME/.cache/<repo>-target/<worktree>"
 ```
 
-When the branches change a **non-leaf** workspace crate (one that other crates
-depend on), it is not transient: the collision recurs each time a peer rebuilds
-that crate, so a re-run does not reliably clear it. The same swap can also go
-the other way, letting a gate compile and pass against a peer's version of the
-crate (a false green; inferred from the mechanism, not yet observed). Stop
-sharing for gate runs, per [When Not to Share](#when-not-to-share).
+`--reflink=auto` (GNU `cp`) shares the disk blocks on btrfs and XFS and makes a
+full copy elsewhere; on macOS/APFS use `cp -Rpc`. Do not hard-link the copies
+(`cp -l`): a build that writes a file in place would change it for all of them.
 
-A dispatch brief that tells agents to share a target dir
-must carry the stale-rlib gotcha: an isolated "method not found" right after a
-peer build is the shared target, not a code bug.
+### Step 4: Every command in a worktree uses that worktree's dir
+
+```bash
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/<worktree>" just check     # fmt + clippy + test
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/<worktree>" cargo test
+```
+
+Brief each agent with its exact prefix. The first build compiles only the
+workspace's own crates.
 
 ## When Not to Share
 
-If the parallel branches modify any workspace crate that other crates depend
-on, not just leaf crates, give each worktree its own `CARGO_TARGET_DIR` for gate
-runs (clippy, tests, anything whose verdict you report). Keep dependency builds
-shared through `sccache` (`RUSTC_WRAPPER=sccache`) instead of the target dir:
+Never share one target dir between worktrees for anything whose verdict you
+report (build, clippy, tests). Give each worktree its own `CARGO_TARGET_DIR`.
+
+Cargo identifies a workspace crate by its path inside the workspace, so the
+same crate in two worktrees gets the same artifact. It decides whether that
+artifact is current by comparing file times: when worktree A's sources are
+older than worktree B's build, cargo prints `Finished` without compiling and
+runs **B's** binary. Checked with cargo 1.97, one build after the other:
+
+| Worktree A, after B has built into the same dir | Result |
+|---|---|
+| `cargo test`, with a test in A that must fail | B's test binary runs, exit 0 |
+| Running the program in an unmodified worktree | Prints B's output |
+| A calls a function that only B's copy of a non-leaf crate has | Compiles and runs |
+| A calls a method that B's copy of a non-leaf crate lacks | `no method named X found`, though A's source has it |
+
+The first two need only a leaf crate to differ. Cargo's build lock does not
+help: it stops simultaneous writes, not reuse of the other worktree's result.
+`touch`ing the sources before a build helps only until a peer builds again.
+
+A brief for agents that already share a dir must carry the stale-rlib gotcha:
+an isolated "method not found", or a pass, right after a peer build may be the
+peer's crate. Re-run the gate in a private dir before believing either.
+
+### sccache instead of copies
+
+When N copies of the dependencies do not fit on the disk, start each worktree
+with an empty target dir and let `sccache` supply the dependency builds:
 
 ```bash
-CARGO_TARGET_DIR="$HOME/.cache/<repo>-target-<worktree>" RUSTC_WRAPPER=sccache just check
+CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/<worktree>" RUSTC_WRAPPER=sccache just check
 ```
-
-> Evidence (shore-recon, 2026-10-31): three worktree agents shared one target
-> dir while two branches changed `crates/core` differently. One worktree's
-> clippy failed with `E0599: no method named 'env'` although its source had the
-> method; with a private `CARGO_TARGET_DIR` the same tree passed clippy and
-> 250 tests. The orchestrator's brief had left out the stale-rlib gotcha.
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Define the shared dir | `export SHARED_TARGET="$HOME/.cache/<repo>-target"; mkdir -p "$SHARED_TARGET"` |
-| Pre-warm before fan-out | `CARGO_TARGET_DIR="$SHARED_TARGET" cargo build` |
-| Per-worktree gate | `CARGO_TARGET_DIR="$SHARED_TARGET" just check` |
-| Recover from a stale-rlib error (leaf-only branches) | `touch src/<file>.rs && CARGO_TARGET_DIR="$SHARED_TARGET" cargo test` |
-| Gate when branches change a non-leaf crate | `CARGO_TARGET_DIR="$HOME/.cache/<repo>-target-<worktree>" RUSTC_WRAPPER=sccache just check` |
-| Inspect cache size | `du -sh "$SHARED_TARGET"` |
+| Build the seed | `CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/seed" cargo test --workspace --no-run` |
+| Keep only dependencies in it | `CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/seed" cargo clean --workspace` |
+| Copy for a worktree | `cp -a --reflink=auto "$HOME/.cache/<repo>-target/seed" "$HOME/.cache/<repo>-target/<worktree>"` |
+| Per-worktree gate | `CARGO_TARGET_DIR="$HOME/.cache/<repo>-target/<worktree>" just check` |
+| Inspect cache size | `du -sh "$HOME/.cache/<repo>-target"` |
 
 ## Quick Reference
 
 | Knob | Effect |
 |------|--------|
-| `CARGO_TARGET_DIR` (env) | Redirects **all** build output to a shared path; the lever this skill uses |
-| `build.target-dir` in `.cargo/config.toml` | Per-repo equivalent — but commits the path; prefer the env var for ephemeral worktrees |
-| cargo build lock | Serializes concurrent builds against the shared dir (the safety + throttle) |
-| Same-disk placement | Lets cargo hardlink instead of copy; cross-disk forces copies |
+| `CARGO_TARGET_DIR` (env) | Redirects **all** build output to the given path |
+| `build.target-dir` in `.cargo/config.toml` | Per-repo equivalent. A committed absolute path makes every worktree share one dir, so check for it before dispatching |
+| cargo build lock | Serializes builds in one target dir; with private dirs the builds run at the same time, so limit each with `-j` when CPU or memory is short |
 
 ## Relationship to Parallel-Agent Dispatch
 
 This is the Rust-specific build-isolation companion to the worktree fan-out
 patterns in `agent-patterns-plugin` (`parallel-agent-dispatch`,
 `wave-based-dispatch`): those cover git/branch isolation and orchestrator-owned
-shared files; this covers the **build cache** so N worktrees don't each pay the
-full dependency compile. Pre-warm in the orchestrator, then hand every agent the
-`CARGO_TARGET_DIR=…` prefix.
-
-> Evidence: a 5-agent worktree wave on a ~320-crate `ratatui`/`tokio` TUI
-> (gh-board) pre-warmed one `$HOME/.cache/gh-board-target` and ran every agent's
-> `just check` against it — deps compiled once, the lock serialized the
-> concurrent builds, and the only friction was the transient stale-rlib above,
-> resolved by `touch` + re-run.
+shared files; this covers the build cache. Build the seed in the orchestrator,
+then hand every agent its own `CARGO_TARGET_DIR=…` prefix.

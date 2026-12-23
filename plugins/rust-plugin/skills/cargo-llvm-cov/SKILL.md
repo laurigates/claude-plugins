@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: cargo-llvm-cov
 description: "cargo-llvm-cov: Rust code coverage with LLVM instrumentation. Use when measuring coverage, enforcing thresholds, generating reports, or integrating codecov/coveralls."
 user-invocable: false
-allowed-tools: Bash(cargo llvm-cov *), Bash(cargo +nightly llvm-cov *), Bash(cargo clean *), Read, Grep, Glob
+allowed-tools: Bash(cargo llvm-cov *), Bash(cargo +nightly llvm-cov *), Bash(jq *), Read, Grep, Glob
 ---
 
 # cargo-llvm-cov - Code Coverage with LLVM
@@ -50,11 +50,11 @@ cargo llvm-cov --lcov --output-path target/llvm-cov/lcov.info
 # Generate JSON report
 cargo llvm-cov --json --output-path target/llvm-cov/coverage.json
 
-# Show coverage as text summary
+# Annotated source with hit counts (plain `cargo llvm-cov` prints the summary table)
 cargo llvm-cov --text
 
-# Show coverage for specific files
-cargo llvm-cov --text -- --show-instantiations
+# List the uncovered line numbers after the summary
+cargo llvm-cov --show-missing-lines
 ```
 
 ## Output Formats
@@ -72,12 +72,19 @@ cargo llvm-cov --json --output-path coverage.json
 # Cobertura XML (for Jenkins, GitLab)
 cargo llvm-cov --cobertura --output-path cobertura.xml
 
-# Text summary (terminal output)
+# Annotated source in the terminal
 cargo llvm-cov --text
 
-# Multiple formats simultaneously
-cargo llvm-cov --html --lcov --output-path lcov.info
+# Several formats from one test run: collect first, then report per format
+cargo llvm-cov clean --workspace
+cargo llvm-cov --no-report
+cargo llvm-cov report --html
+cargo llvm-cov report --lcov --output-path lcov.info
 ```
+
+`--html`, `--lcov`, `--json` and `--cobertura` cannot be combined in one call
+(`--html may not be used together with --lcov`). `--output-path` does not create
+missing directories.
 
 ## Coverage Thresholds for CI
 
@@ -121,10 +128,11 @@ set -euo pipefail
 
 COVERAGE_THRESHOLD="${COVERAGE_THRESHOLD:-80}"
 
-cargo llvm-cov \
-  --fail-under-lines "$COVERAGE_THRESHOLD" \
-  --lcov --output-path target/llvm-cov/lcov.info \
-  --html
+cargo llvm-cov clean --workspace
+cargo llvm-cov --no-report
+cargo llvm-cov report --html
+cargo llvm-cov report --lcov --output-path target/llvm-cov/lcov.info
+cargo llvm-cov report --fail-under-lines "$COVERAGE_THRESHOLD"
 
 echo "Coverage threshold: $COVERAGE_THRESHOLD% (lines)"
 ```
@@ -141,11 +149,14 @@ rustup component add llvm-tools-preview --toolchain nightly
 # Run with branch coverage
 cargo +nightly llvm-cov --branch --html
 
-# Branch coverage with thresholds
-cargo +nightly llvm-cov \
-  --branch \
-  --fail-under-lines 80 \
-  --fail-under-branches 70
+```
+
+There is no branch threshold flag; `--fail-under-*` takes lines, file-lines,
+functions and regions. To gate on branches, read the total from the JSON report:
+
+```bash
+cargo +nightly llvm-cov --branch --json --summary-only --output-path cov.json
+jq -e '.data[0].totals.branches.percent >= 70' cov.json
 ```
 
 ### Branch Coverage Configuration
@@ -222,10 +233,8 @@ cargo llvm-cov --ignore-filename-regex '.*generated.*'
 # Exclude test files
 cargo llvm-cov --ignore-filename-regex '.*test.*'
 
-# Multiple patterns
-cargo llvm-cov \
-  --ignore-filename-regex '.*generated.*' \
-  --ignore-filename-regex '.*mock.*'
+# Multiple patterns: one regex, the flag is accepted once
+cargo llvm-cov --ignore-filename-regex 'generated|mock'
 ```
 
 ### Workspace Coverage
@@ -261,35 +270,35 @@ A full coverage workflow (pinned toolchain, `rust-cache`, nextest, `--fail-under
 ## Clean Coverage Data
 
 ```bash
-# Clean previous coverage data
-cargo llvm-cov clean
+# Remove coverage artifacts of this workspace, keep built dependencies
+cargo llvm-cov clean --workspace
 
-# Clean and run fresh coverage
-cargo llvm-cov clean && cargo llvm-cov --html
+# Remove everything, dependencies included
+cargo llvm-cov clean
 ```
 
 ## Doctests Coverage
 
+Doctest coverage needs nightly; on stable the doctest build fails.
+
 ```bash
-# Include doctests in coverage
-cargo llvm-cov --doc --html
+# Unit, integration and doctests together
+cargo +nightly llvm-cov --doctests --html
 
-# Doctests with workspace
-cargo llvm-cov --workspace --doc --html
-
-# Note: doctests run in separate context, may not integrate perfectly
+# Doctests only
+cargo +nightly llvm-cov --doc --html
 ```
 
 ## Comparison with tarpaulin
 
 | Feature | cargo-llvm-cov | cargo-tarpaulin |
 |---------|----------------|-----------------|
-| Backend | LLVM (compiler) | ptrace (runtime) |
+| Backend | LLVM (compiler) | ptrace on Linux by default, LLVM elsewhere or with `--engine llvm` |
 | Accuracy | Excellent | Good |
 | Performance | Fast | Slower |
-| Branch coverage | Yes (nightly) | Yes |
+| Branch coverage | Yes (nightly) | Not implemented |
 | Stability | Stable | Sometimes unstable |
-| Platform support | All Rust targets | Linux, limited macOS |
+| Platform support | All Rust targets | Linux (ptrace: x86_64 only), macOS, Windows |
 | Setup complexity | Simple | Simple |
 
 ## Best Practices
@@ -306,7 +315,9 @@ cargo llvm-cov --workspace --doc --html
 
 3. **Generate multiple formats for different tools**:
    ```bash
-   cargo llvm-cov --html --lcov --output-path lcov.info
+   cargo llvm-cov --no-report
+   cargo llvm-cov report --html
+   cargo llvm-cov report --lcov --output-path lcov.info
    ```
 
 4. **Exclude generated code from coverage**:
@@ -321,12 +332,12 @@ cargo llvm-cov --workspace --doc --html
 
 6. **Use branch coverage on nightly for critical code**:
    ```bash
-   cargo +nightly llvm-cov --branch --fail-under-branches 70
+   cargo +nightly llvm-cov --branch --html
    ```
 
-7. **Clean coverage data between runs**:
+7. **Clean before a `--no-report` sequence**, which adds to earlier data; a plain run cleans up by itself:
    ```bash
-   cargo llvm-cov clean
+   cargo llvm-cov clean --workspace
    ```
 
 ## Troubleshooting
@@ -340,7 +351,6 @@ rustup component add llvm-tools-preview
 ```bash
 # Clean and regenerate
 cargo llvm-cov clean
-cargo clean
 cargo llvm-cov --html
 ```
 
@@ -359,8 +369,7 @@ cargo llvm-cov nextest --html
 
 **Doctests not included:**
 ```bash
-# Run with --doc flag
-cargo llvm-cov --doc --html
+cargo +nightly llvm-cov --doctests --html
 ```
 
 ## References
@@ -368,4 +377,3 @@ cargo llvm-cov --doc --html
 - [cargo-llvm-cov documentation](https://github.com/taiki-e/cargo-llvm-cov)
 - [LLVM coverage mapping](https://llvm.org/docs/CoverageMappingFormat.html)
 - [Codecov Rust](https://about.codecov.io/language/rust/)
-- [coveralls-api crate](https://docs.rs/coveralls-api)
