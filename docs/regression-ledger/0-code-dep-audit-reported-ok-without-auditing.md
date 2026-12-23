@@ -1,0 +1,1 @@
+| `code-dep-audit.sh` printed `STATUS=OK` without running any audit | It only detected the package manager. It now runs the project's audit tool and prints `AUDIT_COMPLETE=false` when it could not | `plugins/code-quality-plugin/skills/code-dep-audit/scripts/tests/test-code-dep-audit.sh` | PR #TBD |

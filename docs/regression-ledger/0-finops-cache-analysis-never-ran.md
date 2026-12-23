@@ -1,0 +1,1 @@
+| `cache-analysis.sh` failed on every run and `compare-repos.sh` crashed on a gh error | `gh api --jq` rejects `--arg`, and gh prints the error body to stdout, where it was parsed as data | `plugins/finops-plugin/scripts/tests/test-finops-scripts.sh` (stub gh) | PR #TBD |

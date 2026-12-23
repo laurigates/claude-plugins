@@ -1,0 +1,1 @@
+| `tier_census.py` counted in-crate Rust unit modules (`src/tests/a.rs`, `src/foo/tests/mod.rs`) as integration | Any `tests/` directory counted, but Cargo only builds integration tests from a `tests/` beside `src/` | `plugins/testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh` | PR #TBD |

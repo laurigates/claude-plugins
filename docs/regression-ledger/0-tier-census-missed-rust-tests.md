@@ -1,0 +1,1 @@
+| `tier_census.py` did not count inline Rust tests, called `tests/*.rs` unit, and missed `.concurrent`, `.fixme` and `.each` | The patterns covered the plain JS and Python forms only | `plugins/testing-plugin/skills/test-pyramid-audit/scripts/tests/test-tier-census.sh` | PR #TBD |

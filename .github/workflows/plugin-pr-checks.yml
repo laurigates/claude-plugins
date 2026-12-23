@@ -156,6 +156,7 @@ jobs:
             --only 'scripts/tests/test-check-delegation-reachability.sh' \
             --only 'scripts/tests/test-check-evals-abstention.sh' \
             --only 'scripts/tests/test-check-friction-learner-fast-loop.sh' \
+            --only 'scripts/tests/test-check-gh-json-fields.sh' \
             --only 'scripts/tests/test-check-git-sandbox-guards.sh' \
             --only 'scripts/tests/test-check-hook-cue-skill-refs.sh' \
             --only 'scripts/tests/test-check-hook-fail-closed.sh' \
@@ -600,6 +601,12 @@ jobs:
         # only in skill markdown matching its domain gate. Whole-repo,
         # always-on; the self-test step above proves the guard first.
         run: bash scripts/check-skill-fact-denylist.sh
+
+      - name: Check gh --json examples use fields the command accepts
+        # gh exits 1 on an unknown field, so a documented command with one
+        # wrong name never works. Whole-repo, always-on; the self-test step
+        # above proves the guard first.
+        run: python3 scripts/check-gh-json-fields.py
 
       - name: Check shell scripts follow shell-scripting.md
         # Whole-repo invariant (every shell script follows shell-scripting.md:

@@ -1,0 +1,1 @@
+| `discover.sh` died in a repo with no commits or a Makefile without targets, and never reported a detached HEAD | A failing probe ended the script under `set -e` and `pipefail` | `plugins/project-plugin/skills/project-discovery/scripts/tests/test-discover.sh` | PR #TBD |

@@ -43,10 +43,6 @@ plugins/terraform-plugin/hooks/test-validate-terraform-apply.sh
 # open without it, so a parser-less run would pass every allow row over a hook
 # that no-ops; the suite pins both halves the same way.
 plugins/terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
-# permission-auto-approve never approves without ast-grep (#2733), so a run
-# lacking the parser would only prove the no-decision half; the approve, probe
-# and subset-differential sections need it.
-plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
 # The kubectl dry-run injector rewrites only on a clean ast-grep parse and is
 # silent without one, so a parser-less run would pass every "no output" row
 # over a hook that no-ops (#2734).

@@ -25,6 +25,8 @@
 #   repo lifecycle date (created/…)     → OK  (this repo's convention; harmless)
 #   skill-only field (context, …)       → ERROR skill_only_key
 #   anything else                       → ERROR undocumented_key
+#   `color` outside the eight names     → ERROR invalid_color (21 agents carried
+#                                         hex values, which are not accepted)
 #
 # The documented set is EMBEDDED, copied from sub-agents.md on the date below,
 # so the gate needs no network. `--docs-file <path>` makes a locally fetched
@@ -69,6 +71,9 @@ DOCUMENTED_FIELDS=(
   mcpServers hooks memory background omitClaudeMd effort isolation color
   initialPrompt experimental
 )
+
+# The values the same table gives for `color` (fetched 2026-12-23).
+AGENT_COLORS=(red blue green yellow purple orange pink cyan)
 
 # Lifecycle dates this repo requires on every agent
 # (.claude/rules/agent-development.md § Complete Field Reference). Claude Code
@@ -271,6 +276,22 @@ extract_keys() {
   ' "$1"
 }
 
+# agent_color <file> — the frontmatter `color` value, unquoted and without a
+# trailing comment; empty when there is none.
+agent_color() {
+  awk '
+    { sub(/\r$/, "") }
+    NR > 1 && /^---[[:space:]]*$/ { exit }
+    /^color[[:space:]]*:/ {
+      sub(/^color[[:space:]]*:[[:space:]]*/, "")
+      sub(/[[:space:]]+#.*$/, "")
+      gsub(/["\047[:space:]]/, "")
+      print
+      exit
+    }
+  ' "$1"
+}
+
 skill_only_msg() {
   case "$1" in
     context)
@@ -298,6 +319,11 @@ for f in ${agent_files[@]+"${agent_files[@]}"}; do
     continue
   fi
   file_keys["$f"]="$keys"
+  if grep -qxF color <<<"$keys"; then
+    color="$(agent_color "$f")"
+    in_list "$color" "${AGENT_COLORS[@]}" ||
+      add_issue ERROR "TYPE=invalid_color FILE=$f VALUE=$color MSG=\`color\` accepts only ${AGENT_COLORS[*]} (sub-agents.md § Supported frontmatter fields)"
+  fi
   while IFS= read -r key; do
     [ -n "$key" ] || continue
     keys_checked=$((keys_checked + 1))

@@ -1,0 +1,1 @@
+| `check-public-export.sh` scanned only the last of several trees and read a pattern it could not compile as clean | Each path argument replaced the one before it, and rg's exit 2 was treated as no match. Both exit 2 now | `plugins/documentation-plugin/skills/public-export-sanitization/scripts/tests/test-check-public-export.sh` | PR #TBD |

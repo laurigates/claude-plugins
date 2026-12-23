@@ -1,0 +1,1 @@
+| `public-repo-leak-gate.sh` did not say that the patterns file was invalid and unused when the built-in patterns found something | The note was printed only on the path without a finding | `plugins/documentation-plugin/hooks/test-public-repo-leak-gate.sh` | PR #TBD |

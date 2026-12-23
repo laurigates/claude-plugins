@@ -1,0 +1,1 @@
+| `comfy_meta.py` found nothing in animated PNG, Opus and EXR files, lost a seed of 0 and called untitled negative prompts positive | Those save formats were not read, and values were tested for truth instead of presence | `plugins/comfyui-plugin/skills/comfy-metadata/scripts/tests/test-comfy-meta.sh` | PR #TBD |

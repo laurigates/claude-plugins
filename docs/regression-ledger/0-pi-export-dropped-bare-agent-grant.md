@@ -1,0 +1,1 @@
+| An agent with a bare `Agent` tool lost its delegation in the pi export | `export-pi-agents.py` mapped only the list form `Agent(a, b)`; a bare name gave an empty list, which pi reads as no nesting. It is `allowed_subagents: all` now | `scripts/tests/test-export-pi-agents.sh` (bare-`Agent` assertion) | PR #TBD |

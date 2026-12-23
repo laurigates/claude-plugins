@@ -153,6 +153,22 @@ print("true" if ok and "agent" not in str(fm.get("tools", "")).lower() else "fal
 PY
 )"
 
+# A bare `Agent` allows every type; pi needs `all`, since an omitted key means
+# the agent cannot delegate at all.
+mkdir -p "$fixture/src-router/plugins/demo-plugin/agents"
+cat > "$fixture/src-router/plugins/demo-plugin/agents/router.md" <<'MD'
+---
+name: router
+description: Delegates to any agent.
+tools: Read, Agent
+---
+
+# Router Agent
+MD
+python3 "$exporter" "$fixture/src-router" "$fixture/out-router" >/dev/null 2>&1
+assert "a bare Agent becomes allowed_subagents: all" \
+  "$(grep -qx 'allowed_subagents: all' "$fixture/out-router/agents/router.md" && echo true || echo false)"
+
 assert "maxTurns -> max_turns; skills list preserved; unreviewed keys dropped" \
   "$(python3 - "$out_agent" <<'PY'
 import sys, yaml

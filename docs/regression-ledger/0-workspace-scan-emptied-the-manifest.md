@@ -1,0 +1,1 @@
+| The blueprint workspace scan emptied a manifest that jq could not parse | The output of a failed jq replaced the file | `plugins/blueprint-plugin/skills/blueprint-workspace-scan/scripts/tests/test-workspace-scan.sh` | PR #TBD |

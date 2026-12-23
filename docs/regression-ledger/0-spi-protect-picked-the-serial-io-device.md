@@ -1,0 +1,1 @@
+| `spi-protect.sh` could read the Serial IO SPI controller instead of the flash controller | It took the first PCI device with SPI in its name | `plugins/bios-plugin/skills/bios-flash-protection-audit/scripts/tests/test-spi-protect.sh` | PR #TBD |

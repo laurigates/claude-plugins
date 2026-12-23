@@ -1,0 +1,1 @@
+| `prose-house-style-nudge.sh` hints on Write and Edit never reached the model | The hint went into an extra key of the tool response, which passes validation and is dropped. It is `additionalContext` now | `plugins/hooks-plugin/hooks/test-prose-house-style-nudge.sh` | PR #TBD |

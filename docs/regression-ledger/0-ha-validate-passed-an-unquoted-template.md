@@ -1,0 +1,1 @@
+| `ha-yaml-check.py` reported OK for `state: {{ states("sensor.a") }}`, which Home Assistant refuses to load | A mapping used as a key was skipped instead of rejected | `plugins/home-assistant-plugin/skills/ha-validate/scripts/tests/test-ha-yaml-check.sh` | PR #TBD |

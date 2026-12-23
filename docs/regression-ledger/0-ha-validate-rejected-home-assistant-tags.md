@@ -1,0 +1,1 @@
+| `ha-validate` failed on every config that uses `!include` or `!secret` | `yaml.safe_load` does not know Home Assistant's tags. `ha-yaml-check.py` does | `plugins/home-assistant-plugin/skills/ha-validate/scripts/tests/test-ha-yaml-check.sh` | PR #TBD |

@@ -1,0 +1,1 @@
+| `session-end-issue-hook.sh` never fired | It read tool calls from `.content`; transcripts nest them in `.message.content`. It also knew `TodoWrite` only | `plugins/hooks-plugin/hooks/test-session-end-issue-hook.sh` (entries copy the real transcript shape; `TaskCreate` and `stop_hook_active` covered) | PR #TBD |

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # literal $ in single quotes is deliberate
 # Regression test for scripts/check-version-pin-coverage.sh
 # (.claude/rules/version-pinning.md — the trivy SHA-mismatch class).
 #
@@ -209,6 +210,29 @@ reporting PR never touched:
     version: "latest"
 ```
 EOF
+
+# From v0.9.0 an empty `version:` installs the version bundled at the ref.
+bundled_errors() { # <tag comment> <with-line>  -> number of version_input errors
+  local fx n
+  fx="$(mktemp -d)"
+  [ -n "$fx" ] || { echo "FAIL: mktemp -d returned empty" >&2; exit 1; }
+  mkdir -p "$fx/plugins/demo-plugin/skills/demo"
+  printf '# Demo\n\n```yaml\n- uses: Connorrmcd6/surface@df2ba902d78a308c481be87a06ed2239b0beb352%s\n  with:\n    %s\n```\n' \
+    "$1" "$2" > "$fx/plugins/demo-plugin/skills/demo/SKILL.md"
+  n="$(bash "$checker" --project-dir "$fx" | grep -c 'TYPE=version_input_' || true)"
+  rm -rf "$fx"
+  echo "$n"
+}
+assert "v0.9.0 without version: passes (the ref bundles the binary)" \
+  "$([ "$(bundled_errors ' # v0.9.0' 'args: check')" -eq 0 ] && echo true || echo false)"
+assert "v1.0.0 without version: passes" \
+  "$([ "$(bundled_errors ' # v1.0.0' 'args: check')" -eq 0 ] && echo true || echo false)"
+assert "v0.8.9 without version: is flagged" \
+  "$([ "$(bundled_errors ' # v0.8.9' 'args: check')" -eq 1 ] && echo true || echo false)"
+assert "no tag comment without version: is flagged" \
+  "$([ "$(bundled_errors '' 'args: check')" -eq 1 ] && echo true || echo false)"
+assert "v0.9.0 with version: latest is flagged" \
+  "$([ "$(bundled_errors ' # v0.9.0' 'version: latest')" -eq 1 ] && echo true || echo false)"
 
 bad_out="$(bash "$checker" --project-dir "$fixture_bad")"
 assert "absent version: input is flagged version_input_missing" \

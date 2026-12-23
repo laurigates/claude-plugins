@@ -336,7 +336,7 @@ Commands should run the same way every time. This means:
 
 ### Task-tool availability (2.1.233+)
 
-On Opus 4.8, Sonnet 5, Fable 5/5.1, Mythos 5 and newer, Claude Code leaves
+On models newer than Opus 4.7, Sonnet 4.6 and Haiku 4.5, Claude Code leaves
 out `TodoWrite`, `TaskCreate`, `TaskGet`, `TaskUpdate` and `TaskList` unless
 the session opts in — those models track multi-step work without a written
 checklist, and the tool definitions cost context. Three opt-ins restore them,
@@ -406,7 +406,7 @@ Commands should use output formats optimized for AI parsing.
 
 | Operation | Command |
 |-----------|---------|
-| PR checks | `gh pr checks $N --json name,state,conclusion,detailsUrl` |
+| PR checks | `gh pr checks $N --json name,state,bucket,link` |
 | PR details | `gh pr view $N --json number,title,state,mergeable,statusCheckRollup` |
 | Run details | `gh run view $ID --json conclusion,status,jobs,createdAt` |
 | Failed logs | `gh run view $ID --log-failed` |
@@ -596,7 +596,7 @@ Use `find` for file/directory discovery (succeeds with empty output when no matc
 ## Context
 
 - Git status: !`git status --porcelain=v2 --branch`
-- PR checks: !`gh pr checks $PR_NUMBER --json name,state,conclusion`
+- PR checks: !`gh pr checks $PR_NUMBER --json name,state,bucket`
 - Current branch: !`git branch --show-current`
 - Config exists: !`test -f .config.json`
 - Workflows: !`find .github/workflows -maxdepth 1 -name '*.yml'`

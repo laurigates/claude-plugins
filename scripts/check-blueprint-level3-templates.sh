@@ -10,11 +10,16 @@
 #   - least-privilege: a top-level `permissions:` block
 #   - model/effort: every claude-code-action invocation pins `--model opus` + an
 #     explicit `--effort` (.claude/rules/workflow-model-effort.md)
+#   - tool grants: every invocation passes `--allowedTools`; none lists tools
+#     under `additional_permissions`, which grants nothing
 #   - gating: the autorun template calls the guard `--mode autorun`; the executor
 #     calls it `--mode wo-execute` and triggers on the `work-order-approved` label
 #   - script-injection safety: the executor binds the UNTRUSTED issue body to an
 #     `env:` var (WO_ISSUE_BODY) and references it ONLY there — never interpolated
 #     into a run: line (.claude/rules/github-actions-security.md)
+#   - token containment: no autorun job that runs the model holds a write token
+#     for contents or pull requests (claude-code-action writes its token into
+#     .git/config), and the agent tasks are skipped while their PR is open
 #   - loop-integrity: an independent `verify:` job + state-packet fields
 #     (.claude/rules/loop-integrity.md)
 #   - actionlint validity (run if available)
@@ -62,8 +67,26 @@ check_model_effort() { # check_model_effort <file> <label>
         invocations=$((invocations + 1))
         grep -qF -- "--model opus" <<<"$line" || add "$label: a claude_args line lacks '--model opus'"
         grep -qE -- "--effort[= ]+[a-z]+" <<<"$line" || add "$label: a claude_args line lacks an explicit '--effort'"
+        grep -qF -- "--allowedTools" <<<"$line" || add "$label: a claude_args line lacks '--allowedTools' (the agent gets no tool grant)"
     done < <(grep -E '^\s*claude_args:' "$f")
     [ "$invocations" -gt 0 ] || add "$label: no claude_args invocation found (expected claude-code-action steps)"
+    # additional_permissions is a GitHub permissions map; a tool list there is inert.
+    if grep -qE '^\s*additional_permissions:' "$f"; then
+        add "$label: tools belong in --allowedTools, not in additional_permissions"
+    fi
+}
+
+# Jobs that run claude-code-action with contents or pull-requests write.
+model_jobs_with_write() { # <file>
+    awk '
+        function flush() { if (job != "" && model && write) print job }
+        /^[[:space:]]*#/ { next }
+        /^jobs:/ { in_jobs = 1; next }
+        in_jobs && /^  [A-Za-z0-9_-]+:/ { flush(); job = $1; sub(/:.*/, "", job); model = write = 0 }
+        /uses:[[:space:]]*anthropics\/claude-code-action/ { model = 1 }
+        /^[[:space:]]+(contents|pull-requests):[[:space:]]*write/ || /permissions:[[:space:]]*write-all/ { write = 1 }
+        END { flush() }
+    ' "$1"
 }
 
 echo "=== BLUEPRINT LEVEL3 TEMPLATES ==="
@@ -82,6 +105,10 @@ if [ -f "$autorun" ]; then
     require "$autorun" "autorun" "anthropics/claude-code-action"
     require "$autorun" "autorun" "work-order-draft"
     check_model_effort "$autorun" "autorun"
+    while IFS= read -r job; do
+        [ -n "$job" ] && add "autorun: job '$job' runs the model with a write token (open the PR in a job without a model)"
+    done < <(model_jobs_with_write "$autorun")
+    require "$autorun" "autorun" 'startswith("blueprint/agent-tasks-")'
     echo "AUTORUN_TEMPLATE=present"
 fi
 

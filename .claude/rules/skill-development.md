@@ -1,6 +1,6 @@
 ---
 created: 2025-12-20
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -18,7 +18,7 @@ As of Claude Code 2.1.7, skills and slash commands have been merged into a unifi
 | **Unified invocation** | Both skills and commands use `/name` syntax |
 | **Auto-discovery** | Claude Code automatically discovers skills/commands |
 | **Hot-reload** | Changes to skill/command files take effect immediately |
-| **SlashCommand tool** | Commands can invoke other commands via the SlashCommand tool |
+| **Skill tool** | A skill can invoke another skill through the `Skill` tool, which replaced `SlashCommand` |
 | **Stacked invocation** (2.1.199+) | `/skill-a /skill-b do XYZ` loads all leading skills in one line, up to 5 |
 
 ### Hot-Reload
@@ -65,22 +65,22 @@ Also in 2.1.317–2.1.321: project skills, commands and agents no longer stay mi
 
 The `disableBundledSkills` setting and the `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` environment variable hide **bundled** skills, workflows, and built-in slash commands from the model. Use it to slim the model's tool surface to only project/plugin/user skills — e.g. when a curated plugin set should fully replace the built-ins, or to cut per-turn context cost. It hides the built-ins only; your own skills are unaffected.
 
-### SlashCommand Tool Invocation
+### Invoking Another Skill
 
-Commands can invoke other commands programmatically:
+A skill can invoke another skill programmatically:
 
 ```markdown
 ## Execution
 
 First, run the setup command:
-Use SlashCommand tool to invoke `/configure:pre-commit`
+Use the Skill tool to invoke `/configure:pre-commit`
 
 Then proceed with...
 ```
 
-This enables composable command workflows.
+Grant `Skill` in `allowed-tools`. A skill with `disable-model-invocation: true` cannot be invoked this way.
 
-> **Note (2.1.223 end-state)**: Claude no longer auto-invokes `/verify` or `/code-review` on its own (2.1.215) — a skill that wants a review run must invoke it explicitly via the SlashCommand tool. `/review` is now an alias of `/code-review`, which reuses the effort level last typed when invoked with none (2.1.223).
+> **Note (2.1.223 end-state)**: Claude no longer auto-invokes `/verify` or `/code-review` on its own (2.1.215) — a skill that wants a review run must invoke it explicitly via the Skill tool. `/review` is now an alias of `/code-review`, which reuses the effort level last typed when invoked with none (2.1.223).
 
 ## Skill File Structure
 

@@ -1,0 +1,1 @@
+| `scan-shell.sh` rated `npm publish 2>/dev/null \|\| true` Low and missed `\|\|true` and `\|\| true)` | The allowlist matched any `2>/dev/null \|\| true`. Its test sat outside `scripts/tests/`, so CI never ran it | `plugins/code-quality-plugin/skills/code-hidden-failures/scripts/tests/test-scan-shell.sh` | PR #TBD |

@@ -11,6 +11,9 @@
 # 6. No `printf|echo "$var" | grep -q` in a pipefail test suite: grep -q exits
 #    on its first match, the writer takes SIGPIPE, and pipefail reports a hit
 #    as a miss (#2959). Use a here-string: grep -q PATTERN <<<"$var"
+# 7. No `$(grep -c … || echo 0)`: grep -c prints 0 and exits 1 when nothing
+#    matches, so the variable holds "0<newline>0" and `[ "$n" -eq 0 ]` errors.
+#    Use `|| true`
 #
 # Usage: bash scripts/lint-shell-scripts.sh [--fix] [ROOT_DIR]
 #        --fix      auto-fix shebang issues (other issues require manual fixes)
@@ -319,6 +322,17 @@ for script in $SCRIPTS; do
             error "$REL_PATH:$lineno: printf/echo of a variable piped into grep -q under pipefail — grep -q exits on its first match, the writer takes SIGPIPE, and pipefail turns a hit into a miss (#2959). Use a here-string: grep -q PATTERN <<<\"\$var\""
         done
     fi
+
+    # --- Check 7: grep -c … || echo 0 inside a command substitution ---
+    # grep -c always prints a count. On no match it prints 0 and exits 1, so the
+    # fallback prints a second 0 and the variable holds two lines. Regression:
+    # commit-context.sh printed "integer expression expected" and skipped its
+    # UNSTAGED CHANGES block whenever nothing was staged (2026-12-23).
+    # Comment lines are skipped.
+    COUNT_ECHO_LINES=$(grep -nE '\$\(.*grep ([^|]* )?-[a-zA-Z]*c[a-zA-Z]* .*\|\| *echo ["'"'"']?0' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' | cut -d: -f1 || true)
+    for lineno in $COUNT_ECHO_LINES; do
+        error "$REL_PATH:$lineno: 'grep -c … || echo 0' yields two lines (0 and 0) when nothing matches. Use '|| true': grep -c already printed the 0"
+    done
 done
 
 echo ""
