@@ -3,12 +3,15 @@ created: 2026-03-19
 modified: 2026-12-23
 reviewed: 2026-12-23
 name: git-issue-hierarchy
-description: "GitHub sub-issues and blocked_by/blocking links. Use when breaking an issue into sub-tasks, checking parent progress, or viewing a dependency graph."
+description: "GitHub sub-issues and blocked_by links. Use when asked to file an epic with sub-issues from findings or a design, break an issue into sub-tasks, check parent progress, or view a dependency graph."
 args: "<parent-issue (number | #N | URL)> [--add <N...>] [--remove <N...>] [--create \"title\"] [--status] [--deps] [--blocking] [--block <N>] [--blocked-by <N>] [--unblock <N>]"
 argument-hint: "<parent-issue (number|#N|URL)> [--add N] [--status] [--deps] [--blocked-by N]"
 user-invocable: true
-allowed-tools: Bash(gh api *), Bash(gh issue *), Bash(git remote *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/file-issue-tree.py *), Bash(gh api *), Bash(gh issue *), Bash(git remote *), Read, Write, Grep, Glob, TodoWrite
 ---
+
+Issue trees are for audits, designs and epics. The small follow-ups of one PR
+still go into one rollup issue with a checklist, not a tree.
 
 ## When to Use This Skill
 
@@ -47,6 +50,24 @@ accepted as a bare number, `#N`, or a full GitHub issue URL, and normalized to a
 | `--unblock <N>` | Remove blocking relationship with issue N in either direction; `N` as number, `#N`, or URL |
 
 Sub-issues express composition ("is part of"); `blocked_by` dependencies express ordering ("must happen before"). When unsure which link fits, see [references/relationship-types.md](references/relationship-types.md).
+
+## File a Tree from a Manifest
+
+Files an epic and its sub-issues without the [Execution](#execution) steps.
+
+1. Merge findings that share a cause or a fix; drop what the code disproves.
+2. Write one body file per issue and a manifest:
+   [references/issue-tree.md](references/issue-tree.md).
+3. Print the plan (a dry run):
+
+   ```bash
+   python3 "${CLAUDE_SKILL_DIR}/scripts/file-issue-tree.py" tree.json --repo owner/name
+   ```
+
+4. Once the user agrees, add `--apply`. Creates are 70 s apart; run it in the
+   background.
+5. On `STATUS=ERROR`, fix the `REASON=` and run the same command again. It
+   resumes and files nothing twice.
 
 ## Execution
 
