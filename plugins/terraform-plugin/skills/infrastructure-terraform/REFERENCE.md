@@ -19,20 +19,24 @@ Comprehensive reference for Terraform state management, module design, cloud pro
 
 ### Remote State Configuration
 
+A configuration has one `backend` block. Use the one for your cloud.
+
 ```hcl
-# backend.tf
+# backend.tf: AWS S3
 terraform {
   backend "s3" {
-    bucket         = "my-terraform-state"
-    key            = "prod/terraform.tfstate"
-    region         = "us-east-1"
-    encrypt        = true
-    dynamodb_table = "terraform-locks"
-    kms_key_id     = "arn:aws:kms:us-east-1:ACCOUNT:key/KEY-ID"
+    bucket       = "my-terraform-state"
+    key          = "prod/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+    kms_key_id   = "arn:aws:kms:us-east-1:ACCOUNT:key/KEY-ID"
   }
 }
+```
 
-# Azure backend
+```hcl
+# backend.tf: Azure Blob Storage
 terraform {
   backend "azurerm" {
     resource_group_name  = "terraform-state"
@@ -41,8 +45,10 @@ terraform {
     key                  = "prod.terraform.tfstate"
   }
 }
+```
 
-# GCS backend
+```hcl
+# backend.tf: Google Cloud Storage
 terraform {
   backend "gcs" {
     bucket = "my-terraform-state"
@@ -53,24 +59,13 @@ terraform {
 
 ### State Locking
 
-```hcl
-# DynamoDB table for state locking (AWS)
-resource "aws_dynamodb_table" "terraform_locks" {
-  name           = "terraform-locks"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "LockID"
-
-  attribute {
-    name = "LockID"
-    type = "S"
-  }
-
-  tags = {
-    Name        = "Terraform State Lock Table"
-    Environment = "prod"
-  }
-}
-```
+The `azurerm` and `gcs` backends lock without configuration. The `s3` backend
+locks only when told to: `use_lockfile = true` (Terraform 1.10+) writes a
+`<key>.tflock` object beside the state, so the role needs `s3:GetObject`,
+`s3:PutObject` and `s3:DeleteObject` on that object. The older
+`dynamodb_table` argument is deprecated. To move off it, set both arguments, let
+every user and pipeline run once with the new configuration, then remove
+`dynamodb_table` and the table.
 
 ### Workspaces
 
@@ -86,9 +81,12 @@ terraform workspace select prod
 
 # Show current workspace
 terraform workspace show
+```
 
-# Use workspace in configuration
-resource "aws_instance" "example" {
+`terraform.workspace` holds the current name inside the configuration:
+
+```hcl
+resource "aws_s3_bucket" "logs" {
   tags = {
     Environment = terraform.workspace
   }
@@ -117,11 +115,26 @@ terraform state list
 # Import resource
 terraform import aws_instance.example i-1234567890abcdef0
 
-# Import with workspace
+# Import with a variable file
 terraform import -var-file=prod.tfvars aws_instance.example i-123456
 
-# Import state
+# Import into a module
 terraform import module.vpc.aws_vpc.main vpc-123456
+```
+
+An `import` block (Terraform 1.5+) goes through plan and review like any other
+change. Remove it once applied:
+
+```hcl
+import {
+  to = aws_instance.example
+  id = "i-1234567890abcdef0"
+}
+```
+
+```bash
+# Write the missing resource blocks for the import blocks
+terraform plan -generate-config-out=generated.tf
 ```
 
 ### State Operations
@@ -143,6 +156,9 @@ terraform state rm aws_instance.example
 terraform state replace-provider registry.terraform.io/hashicorp/aws \
   registry.terraform.io/custom/aws
 ```
+
+`moved` (1.1+) and `removed` (1.7+) blocks do the work of `state mv` and
+`state rm` in reviewed configuration, for every workspace that uses it.
 
 ---
 
@@ -214,8 +230,8 @@ variable "enable_nat_gateway" {
 variable "subnet_configuration" {
   description = "Subnet configuration"
   type = object({
-    public_subnets  = list(string)
-    private_subnets = list(string)
+    public_subnets   = list(string)
+    private_subnets  = list(string)
     database_subnets = list(string)
   })
 }
@@ -291,12 +307,12 @@ locals {
 ```hcl
 # versions.tf
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.10"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 6.0"
     }
     random = {
       source  = "hashicorp/random"
@@ -312,7 +328,7 @@ terraform {
 # main.tf
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.0"
+  version = "~> 6.0"
 
   name = "my-vpc"
   cidr = "10.0.0.0/16"
@@ -329,15 +345,13 @@ module "vpc" {
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 19.0"
+  version = "~> 21.0"
 
-  cluster_name    = "my-cluster"
-  cluster_version = "1.28"
+  name               = "my-cluster"
+  kubernetes_version = "1.35"
 
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
-
-  depends_on = [module.vpc]
 }
 ```
 
@@ -364,15 +378,17 @@ resource "aws_vpc" "main" {
 
 # EC2 Instance with User Data
 resource "aws_instance" "web" {
+  count = 2
+
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
   subnet_id     = aws_subnet.public[0].id
 
   vpc_security_group_ids = [aws_security_group.web.id]
 
-  user_data = base64encode(templatefile("${path.module}/user-data.sh", {
+  user_data = templatefile("${path.module}/user-data.sh", {
     hostname = "web-${count.index}"
-  }))
+  })
 
   root_block_device {
     volume_size = 20
@@ -381,7 +397,7 @@ resource "aws_instance" "web" {
   }
 
   tags = {
-    Name = "${local.name_prefix}-web"
+    Name = "${local.name_prefix}-web-${count.index}"
   }
 }
 
@@ -491,8 +507,6 @@ resource "azurerm_subnet" "internal" {
   resource_group_name  = azurerm_resource_group.main.name
   virtual_network_name = azurerm_virtual_network.main.name
   address_prefixes     = [cidrsubnet(var.vnet_cidr, 8, 0)]
-
-  service_endpoints = ["Microsoft.Storage", "Microsoft.Sql"]
 }
 
 # AKS Cluster
@@ -503,10 +517,15 @@ resource "azurerm_kubernetes_cluster" "main" {
   dns_prefix          = var.project
 
   default_node_pool {
-    name       = "default"
-    node_count = var.node_count
-    vm_size    = "Standard_D2_v2"
+    name           = "default"
+    node_count     = var.node_count
+    vm_size        = "Standard_D2s_v5"
     vnet_subnet_id = azurerm_subnet.internal.id
+  }
+
+  # Required from azurerm 5.0; "Auto" turns on node autoprovisioning
+  node_provisioning_profile {
+    mode = "Manual"
   }
 
   identity {
@@ -527,7 +546,7 @@ resource "azurerm_kubernetes_cluster" "main" {
 ### Workspace Configuration
 
 ```hcl
-# Terraform Cloud Backend
+# One workspace
 terraform {
   cloud {
     organization = "my-org"
@@ -537,8 +556,10 @@ terraform {
     }
   }
 }
+```
 
-# Multiple workspaces
+```hcl
+# Several workspaces, selected with `terraform workspace select`
 terraform {
   cloud {
     organization = "my-org"
@@ -565,7 +586,7 @@ resource "tfe_workspace" "app" {
   }
 
   working_directory = "terraform/prod"
-  terraform_version = "1.5.0"
+  terraform_version = "1.17.3"
 
   trigger_prefixes = [
     "terraform/prod"
@@ -577,40 +598,63 @@ resource "tfe_workspace" "app" {
 
 ### Sentinel Policies
 
-```python
+```sentinel
 # policy.sentinel
 import "tfplan/v2" as tfplan
 
-# Require all resources to have tags
-main = rule {
-  all tfplan.resource_changes as _, resource {
-    resource.change.after.tags contains "Environment" and
-    resource.change.after.tags contains "Owner"
+managed = filter tfplan.resource_changes as _, rc {
+  rc.mode is "managed" and
+  (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+required_tags = ["Environment", "Owner"]
+
+# Resources whose type has no "tags" attribute are skipped
+taggable = filter managed as _, rc {
+  keys(rc.change.after) contains "tags"
+}
+
+has_tags = rule {
+  all taggable as _, rc {
+    all required_tags as t {
+      (rc.change.after.tags else {}) is not null and
+      keys(rc.change.after.tags) contains t
+    }
   }
 }
 
-# Enforce encryption
-aws_s3_encryption = rule {
-  all tfplan.resource_changes as _, resource {
-    resource.type is "aws_s3_bucket" implies
-      resource.change.after.server_side_encryption_configuration is not null
+volumes = filter managed as _, rc {
+  rc.type is "aws_ebs_volume"
+}
+
+encrypted = rule {
+  all volumes as _, rc {
+    (rc.change.after.encrypted else false) is true
   }
+}
+
+# Only "main" decides the result: a rule it does not name is never enforced
+main = rule {
+  has_tags and encrypted
 }
 ```
 
-### Cost Estimation
+### Cost Estimation and Health Assessments
+
+Cost estimation is an organization setting. Health assessments (scheduled drift
+detection) are set per workspace.
 
 ```hcl
-# workspace.tf
-resource "tfe_workspace" "app" {
-  name         = "my-app-prod"
-  organization = var.tfe_organization
-
-  # Enable cost estimation
-  assessments_enabled = true
-
-  # Set cost estimation threshold
+resource "tfe_organization" "main" {
+  name                    = var.tfe_organization
+  email                   = var.tfe_admin_email
   cost_estimation_enabled = true
+}
+
+resource "tfe_workspace" "network" {
+  name                = "network-prod"
+  organization        = tfe_organization.main.name
+  assessments_enabled = true
 }
 ```
 
@@ -649,7 +693,10 @@ resource "aws_security_group" "web" {
   }
 }
 
-# Usage
+```
+
+```hcl
+# terraform.tfvars
 ingress_rules = [
   {
     from_port   = 80
@@ -713,7 +760,11 @@ resource "aws_instance" "web" {
   }
 }
 
-# Using for_each (key-based, more stable)
+```
+
+```hcl
+# Using for_each: removing one name leaves the other instances alone, where
+# count would renumber and recreate every instance after it
 resource "aws_instance" "web" {
   for_each = toset(var.instance_names)
 
@@ -744,8 +795,9 @@ resource "aws_nat_gateway" "main" {
 
 # Conditional values
 resource "aws_instance" "web" {
+  ami           = data.aws_ami.ubuntu.id
   instance_type = var.environment == "prod" ? "t3.large" : "t3.micro"
-  monitoring    = var.environment == "prod" ? true : false
+  monitoring    = var.environment == "prod"
 }
 ```
 
@@ -758,11 +810,11 @@ locals {
   security_group_rules = flatten([
     for sg in var.security_groups : [
       for rule in sg.rules : {
-        sg_name  = sg.name
-        rule_type = rule.type
-        from_port = rule.from_port
-        to_port   = rule.to_port
-        protocol  = rule.protocol
+        sg_name     = sg.name
+        rule_type   = rule.type
+        from_port   = rule.from_port
+        to_port     = rule.to_port
+        protocol    = rule.protocol
         cidr_blocks = rule.cidr_blocks
       }
     ]
@@ -852,43 +904,64 @@ variable "instance_type" {
 }
 ```
 
+### Native Tests
+
+`terraform test` (1.6+) runs `*.tftest.hcl` files from the root directory and
+`tests/`. A run whose command is `plan` creates nothing, and a mocked provider (1.7+) needs
+no credentials:
+
+```hcl
+# tests/vpc.tftest.hcl
+mock_provider "aws" {}
+
+run "rejects_a_bad_cidr" {
+  command = plan
+
+  variables {
+    vpc_cidr = "not-a-cidr"
+  }
+
+  expect_failures = [var.vpc_cidr]
+}
+
+run "uses_the_given_cidr" {
+  command = plan
+
+  variables {
+    vpc_cidr = "10.0.0.0/16"
+  }
+
+  assert {
+    condition     = aws_vpc.main.cidr_block == "10.0.0.0/16"
+    error_message = "The VPC does not use vpc_cidr."
+  }
+}
+```
+
 ### Static Analysis
 
-```bash
-# TFLint
-tflint --init
-tflint
-
+```hcl
 # .tflint.hcl
 plugin "aws" {
   enabled = true
-  version = "0.28.0"
+  version = "0.50.0"
   source  = "github.com/terraform-linters/tflint-ruleset-aws"
 }
 
 rule "aws_instance_invalid_type" {
   enabled = true
 }
-
-# Checkov (security scanning)
-checkov -d .
-
-# TFSec (security scanning)
-tfsec .
-
-# Terraform validate
-terraform validate
-
-# Terraform fmt (check)
-terraform fmt -check -recursive
-
-# Custom validation script
-#!/bin/bash
-terraform fmt -check -recursive || exit 1
-terraform validate || exit 1
-tflint || exit 1
-checkov -d . --quiet || exit 1
 ```
+
+```bash
+terraform fmt -check -recursive
+terraform validate            # needs a prior `terraform init` (-backend=false is enough)
+tflint --init && tflint       # --init installs the plugins from .tflint.hcl
+trivy config --exit-code 1 .  # misconfiguration scan, the successor of tfsec
+checkov -d . --quiet --compact
+```
+
+Without `--exit-code 1`, `trivy config` exits 0 whatever it finds.
 
 ---
 
@@ -896,62 +969,89 @@ checkov -d . --quiet || exit 1
 
 ### Secrets Management
 
+A secret passed to an ordinary argument is stored in the state in plain text,
+wherever it came from: a variable, a data source or a `random_password`.
+`sensitive = true` hides a value from CLI output only.
+
 ```hcl
-# Use external secrets (AWS Secrets Manager)
-data "aws_secretsmanager_secret_version" "db_password" {
+# Best: RDS generates the password and keeps it in Secrets Manager
+resource "aws_db_instance" "managed" {
+  identifier                  = "app"
+  engine                      = "postgres"
+  instance_class              = "db.t4g.micro"
+  allocated_storage           = 20
+  username                    = "app"
+  manage_master_user_password = true
+  skip_final_snapshot         = true
+}
+
+# Existing secret: an ephemeral value into a write-only argument (Terraform
+# 1.11+). Neither reaches the plan or the state.
+ephemeral "aws_secretsmanager_secret_version" "db" {
   secret_id = "prod/db/password"
 }
 
 resource "aws_db_instance" "main" {
-  engine         = "postgres"
-  instance_class = "db.t3.micro"
-
-  username = "admin"
-  password = data.aws_secretsmanager_secret_version.db_password.secret_string
-
-  # Never use:
-  # password = var.db_password  # Bad: in state file  # pragma: allowlist secret
-  # password = "hardcoded"      # Bad: in source code  # pragma: allowlist secret
+  identifier          = "reports"
+  engine              = "postgres"
+  instance_class      = "db.t4g.micro"
+  allocated_storage   = 20
+  username            = "app"
+  password_wo         = ephemeral.aws_secretsmanager_secret_version.db.secret_string
+  password_wo_version = 1 # raise it to send a changed password
+  skip_final_snapshot = true
 }
 
-# Use sensitive variables
+# Hide a value from plan and output text
 variable "api_key" {
   type      = string
-  sensitive = true
-}
-
-# Mark outputs as sensitive
-output "connection_string" {
-  value     = "postgresql://${aws_db_instance.main.username}:${aws_db_instance.main.password}@${aws_db_instance.main.endpoint}"
   sensitive = true
 }
 ```
 
 ### Policy as Code
 
-```hcl
-# OPA Policy (Rego)
-# policy.rego
+```rego
+# policy.rego (OPA 1.0+ syntax)
 package terraform.analysis
 
-import input as tfplan
-
-deny[msg] {
-    resource := tfplan.resource_changes[_]
-    resource.type == "aws_s3_bucket"
-    not resource.change.after.server_side_encryption_configuration
-
-    msg := sprintf("S3 bucket '%s' must have encryption enabled", [resource.address])
+changed contains rc if {
+	some rc in input.resource_changes
+	some action in rc.change.actions
+	action in {"create", "update"}
 }
 
-deny[msg] {
-    resource := tfplan.resource_changes[_]
-    resource.type == "aws_instance"
-    resource.change.after.monitoring == false
+deny contains msg if {
+	some rc in changed
+	rc.type == "aws_ebs_volume"
+	object.get(rc.change.after, "encrypted", null) != true
+	msg := sprintf("EBS volume '%s' must be encrypted", [rc.address])
+}
 
-    msg := sprintf("EC2 instance '%s' must have detailed monitoring enabled", [resource.address])
+deny contains msg if {
+	some rc in changed
+	rc.type == "aws_instance"
+	object.get(rc.change.after, "monitoring", null) != true
+	msg := sprintf("EC2 instance '%s' must have detailed monitoring enabled", [rc.address])
 }
 ```
+
+```bash
+terraform plan -out=tfplan && terraform show -json tfplan > tfplan.json
+
+# Print the violations
+opa eval --data policy.rego --input tfplan.json --format pretty 'data.terraform.analysis.deny'
+
+# In CI: exit 1 when there is any violation
+opa eval --data policy.rego --input tfplan.json --fail-defined 'data.terraform.analysis.deny[_]'
+```
+
+`!= true` matters: an unset attribute is `null` or missing in the plan, and
+Rego treats `null` as true, so `not …encrypted` would let it pass.
+
+An attribute that AWS provider 4+ moved into its own resource, such as
+`server_side_encryption_configuration` on `aws_s3_bucket`, is never set in the
+bucket's own planned values. A policy that tests it there denies every bucket.
 
 ### Drift Detection
 
@@ -964,19 +1064,13 @@ terraform plan -detailed-exitcode
 # 1 = Error
 # 2 = Successful plan with changes (drift detected)
 
-# Automated drift detection (Terraform Cloud)
-# Runs automatically or via API
-
-# Using AWS Config for drift
-resource "aws_config_configuration_recorder" "main" {
-  name     = "terraform-drift"
-  role_arn = aws_iam_role.config.arn
-
-  recording_group {
-    all_supported = true
-  }
-}
+# Show changes made outside Terraform only, without the configuration's own changes
+terraform plan -refresh-only
 ```
+
+Exit code 2 also covers configuration that is not applied yet, so run the check
+on the commit that was last applied. In Terraform Cloud, `assessments_enabled`
+on the workspace schedules the same check.
 
 ---
 
@@ -993,7 +1087,7 @@ stages:
 
 variables:
   TF_ROOT: ${CI_PROJECT_DIR}/terraform
-  TF_VERSION: 1.5.0
+  TF_VERSION: 1.17.3
 
 .terraform:
   image:
@@ -1001,7 +1095,7 @@ variables:
     entrypoint: [""]
   before_script:
     - cd ${TF_ROOT}
-    - terraform init
+    - terraform init -input=false
 
 validate:
   extends: .terraform
@@ -1009,25 +1103,36 @@ validate:
   script:
     - terraform fmt -check -recursive
     - terraform validate
+
+tflint:
+  stage: validate
+  image:
+    name: ghcr.io/terraform-linters/tflint:latest
+    entrypoint: [""]
+  script:
+    - cd ${TF_ROOT}
+    - tflint --init
     - tflint
 
 plan:
   extends: .terraform
   stage: plan
   script:
-    - terraform plan -out=tfplan
+    - terraform plan -input=false -out=tfplan
   artifacts:
     paths:
-      - ${TF_ROOT}/tfplan
+      - terraform/tfplan # relative to the project directory
+    access: developer # a plan file can hold secrets
+    expire_in: 1 day
 
 apply:
   extends: .terraform
   stage: apply
   script:
-    - terraform apply tfplan
-  when: manual
-  only:
-    - main
+    - terraform apply -input=false tfplan
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
   dependencies:
     - plan
 ```
@@ -1044,6 +1149,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  id-token: write # OIDC login to AWS, no stored keys
+
+concurrency:
+  group: terraform-${{ github.ref }}
+
 jobs:
   terraform:
     runs-on: ubuntu-latest
@@ -1054,33 +1166,39 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v2.0.3
         with:
-          terraform_version: 1.5.0
+          terraform_version: 1.17.3
+
+      # Later steps read the credentials this step exports
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
 
       - name: Terraform Format
         run: terraform fmt -check -recursive
 
       - name: Terraform Init
-        run: terraform init
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: terraform init -input=false
 
       - name: Terraform Validate
         run: terraform validate
 
       - name: Terraform Plan
-        run: terraform plan -no-color
-        if: github.event_name == 'pull_request'
+        run: terraform plan -input=false -no-color -out=tfplan
 
       - name: Terraform Apply
-        run: terraform apply -auto-approve
+        run: terraform apply -input=false tfplan
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 ```
 
+A pull request from a fork gets no OIDC token, so its plan step fails. To put an
+approval between plan and apply, move the apply into its own job with a
+protected `environment:` and pass `tfplan` as an artifact.
+
 ### Environment Promotion
 
-```bash
-# Directory structure
+```
 terraform/
 ├── environments/
 │   ├── dev/
@@ -1101,33 +1219,24 @@ terraform/
         ├── variables.tf
         └── outputs.tf
 
-# Promotion workflow
-# 1. Apply to dev
-cd environments/dev
-terraform apply
+```
 
-# 2. Test in dev
-# run tests...
+Promote the same change one environment at a time, and test each before the next:
 
-# 3. Apply to staging
-cd ../staging
-terraform apply
-
-# 4. Test in staging
-# run tests...
-
-# 5. Apply to prod (manual approval)
-cd ../prod
-terraform apply
+```bash
+# Repeat with staging, then prod
+terraform -chdir=terraform/environments/dev plan -out=tfplan
+terraform -chdir=terraform/environments/dev show tfplan
+terraform -chdir=terraform/environments/dev apply tfplan
 ```
 
 ---
 
 ## Additional Resources
 
-- **Terraform Documentation**: https://www.terraform.io/docs
+- **Terraform Documentation**: https://developer.hashicorp.com/terraform/docs
 - **Terraform Registry**: https://registry.terraform.io/
 - **Terraform Best Practices**: https://www.terraform-best-practices.com/
 - **Terratest Documentation**: https://terratest.gruntwork.io/
-- **Terraform Cloud**: https://cloud.hashicorp.com/products/terraform
-- **HCL Language Reference**: https://www.terraform.io/language
+- **Terraform Cloud**: https://developer.hashicorp.com/terraform/cloud-docs
+- **HCL Language Reference**: https://developer.hashicorp.com/terraform/language

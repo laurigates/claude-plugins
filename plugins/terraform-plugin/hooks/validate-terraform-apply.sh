@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse hook for Bash tool - gates terraform apply behind terraform plan
+# PreToolUse hook for Bash tool - gates terraform/tofu apply behind a saved plan
 #
 # Blocks an apply that has not been reviewed, to prevent unintended resource
 # creation, modification, or destruction:
@@ -9,7 +9,8 @@
 #   terraform apply tfplan         # apply exactly that plan — ALLOWED
 #
 # An apply naming a saved plan file is allowed; a bare apply is not, and
-# -auto-approve is blocked in every form.
+# -auto-approve is blocked in every form. OpenTofu's `tofu` takes the same
+# commands and is gated the same way.
 #
 # ── Why the match is command-position aware (#2506) ──────────────────────────
 #
@@ -87,7 +88,7 @@ ASTGREP=""
 if [ "${CLAUDE_HOOKS_TERRAFORM_APPLY_NO_ASTGREP:-}" != "1" ]; then
     if command -v ast-grep >/dev/null 2>&1; then
         ASTGREP="ast-grep"
-    elif command -v sg >/dev/null 2>&1 && sg --version 2>/dev/null | grep -qi '^ast-grep'; then
+    elif command -v sg >/dev/null 2>&1 && [[ $(sg --version 2>/dev/null) == ast-grep* ]]; then
         ASTGREP="sg"
     fi
 fi
@@ -251,14 +252,15 @@ tokenize() {
 }
 
 # Classify the arguments of one `terraform … apply …` invocation and block when
-# the apply is unreviewed. $1 = index of the `apply` token, $2 = token count.
+# the apply is unreviewed. $1 = index of the `apply` token, $2 = token count,
+# $3 = the program (terraform or tofu), for the message.
 #
 # A saved plan file is a positional operand that carries no `=` (so `-var
 # foo=bar` is not one), is not the value of a preceding bare flag (so `-target
 # aws_x.y` is not one either), and resolves to a literal name (so `$PLAN` or a
 # substitution is not one — it could expand to `-auto-approve`).
 classify_apply() {
-    local j=$1 n=$2 k a prev
+    local j=$1 n=$2 tf=$3 k a prev
     local auto_approve=0 plan_file=0
     prev="apply"
     for ((k = j + 1; k < n; k++)); do
@@ -282,16 +284,16 @@ classify_apply() {
     done
 
     if [ "$auto_approve" = 1 ]; then
-        block "TERRAFORM SAFETY: 'terraform apply -auto-approve' is blocked.
+        block "TERRAFORM SAFETY: '$tf apply -auto-approve' is blocked.
 
 -auto-approve applies without any review of what will change. Save a plan,
 inspect it, then apply that exact plan:
 
-  terraform plan -out=tfplan
-  terraform show tfplan
-  terraform apply tfplan
+  $tf plan -out=tfplan
+  $tf show tfplan
+  $tf apply tfplan
 
-'terraform apply tfplan' applies exactly the reviewed plan with no further
+'$tf apply tfplan' applies exactly the reviewed plan with no further
 prompt, and is allowed by this hook. -auto-approve stays blocked in every form,
 including alongside a plan file."
     fi
@@ -300,13 +302,13 @@ including alongside a plan file."
         return 0
     fi
 
-    block "TERRAFORM SAFETY: Run 'terraform plan' before 'terraform apply'.
+    block "TERRAFORM SAFETY: Run '$tf plan' before '$tf apply'.
 
 Review planned infrastructure changes first to prevent unintended modifications:
 
-  terraform plan -out=tfplan
-  terraform show tfplan
-  terraform apply tfplan
+  $tf plan -out=tfplan
+  $tf show tfplan
+  $tf apply tfplan
 
 An apply that names a saved plan file is allowed by this hook; a bare apply is
 not. Rerun the apply referencing the plan file you reviewed, naming it
@@ -348,18 +350,19 @@ while [ "${#QUEUE[@]}" -gt 0 ] && [ "$depth" -le "$MAX_DEPTH" ]; do
                 done
             fi
 
-            # Any token delivered as `terraform` (or `…/terraform`) is the
+            # Any token delivered as `terraform` or `tofu` (or a path to it) is the
             # program of this command, or of the command its wrapper execs.
             for ((i = 0; i < n; i++)); do
-                if [ "${TOK_VAL[i]##*/}" != "terraform" ]; then continue; fi
-                # Skip terraform's own global options (-chdir=…, -help, …).
+                tf=${TOK_VAL[i]##*/}
+                if [ "$tf" != terraform ] && [ "$tf" != tofu ]; then continue; fi
+                # Skip its own global options (-chdir=…, -help, …).
                 j=$((i + 1))
                 while [ "$j" -lt "$n" ] && [ "${TOK_VAL[j]:0:1}" = "-" ]; do
                     j=$((j + 1))
                 done
                 if [ "$j" -ge "$n" ]; then continue; fi
                 if [ "${TOK_VAL[j]}" != "apply" ]; then continue; fi
-                classify_apply "$j" "$n"
+                classify_apply "$j" "$n" "$tf"
             done
         done < <(commands_of "$snippet")
     done

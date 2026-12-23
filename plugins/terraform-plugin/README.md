@@ -1,20 +1,27 @@
 # Terraform Plugin
 
-Terraform Cloud (TFC) automation for infrastructure management - list runs, check status, fetch logs, and analyze plan JSON output.
+Terraform and OpenTofu guidance, plus Terraform Cloud (TFC) automation: list runs, check status, fetch logs, and analyze plan JSON output.
 
 ## Overview
 
-This plugin provides comprehensive Terraform Cloud API automation for monitoring and analyzing infrastructure runs, plans, and applies. Work with TFC workspaces, retrieve logs, analyze plan changes, and track run status directly from Claude Code.
+The `infrastructure-terraform` skill covers local HCL, state and the plan/apply workflow. The `tfc-*` skills read runs, plans and applies through the Terraform Cloud (HCP Terraform) API. Two hooks guard applies and the state lock.
 
 ## Skills
 
 | Skill | Description |
 |-------|-------------|
+| `infrastructure-terraform` | HCL, state management, modules, and the plan-apply workflow |
 | `tfc-run-logs` | Retrieve plan and apply logs from Terraform Cloud runs |
-| `tfc-workspace-runs` | Convenience wrapper for listing runs in configured workspaces |
+| `tfc-workspace-runs` | Run overview across the workspaces named in `TFE_WORKSPACES` |
 | `tfc-list-runs` | List and filter runs from Terraform Cloud workspaces |
 | `tfc-run-status` | Quick status check for TFC runs with resource changes and actions |
 | `tfc-plan-json` | Download and analyze structured Terraform plan JSON output |
+
+## Agents
+
+| Agent | Description |
+|-------|-------------|
+| `terraform-ops` | Runs plan, apply, validate and state operations, and summarizes the output |
 
 ## Hooks
 
@@ -23,7 +30,7 @@ an unreviewed apply.
 
 | Command | Verdict |
 |---------|---------|
-| `terraform apply` | Blocked — nothing was reviewed |
+| `terraform apply`, `tofu apply` | Blocked — nothing was reviewed |
 | `terraform apply -auto-approve`, including the quoted spellings and alongside a plan file | Blocked |
 | `terraform apply -refresh=false`, `terraform apply 2>&1 \| tee log` | Blocked — no plan file anywhere in the command |
 | `timeout 300 terraform apply`, `env -i terraform apply`, `for d in …; do terraform apply; done` | Blocked — the wrapper and the loop keyword do not hide the program |
@@ -43,7 +50,7 @@ into is a shell invoker's script argument, so `bash -c "…"`, `sh -c '…'` and
 `eval "…"` have their quoted arguments re-parsed as shell.
 
 A program name assembled from an expansion — `A='terraform apply
--auto-approve'; $A` — carries no `terraform` token and is not caught. Neither
+-auto-approve'; $A` — carries no `terraform` or `tofu` token and is not caught. Neither
 the pre-#2506 regex nor any later version caught it; the gate stops the
 unreviewed apply written by habit, not one written to evade it.
 
@@ -96,60 +103,15 @@ Recovering an orphaned lock is covered in the `infrastructure-terraform` skill.
 
 ## Prerequisites
 
-All skills require a Terraform Cloud API token:
+The `tfc-*` skills need `curl`, `jq` and a Terraform Cloud API token:
 
 ```bash
 # TFE_TOKEN: user or team token (not organization token).
 # Keep it in a secret manager and inject it into the command that needs it
 # instead of exporting it, e.g. `fnox exec --only TFE_TOKEN -- <cmd>` or `op run -- <cmd>`.
 export TFE_ADDRESS="app.terraform.io"    # Optional, defaults to app.terraform.io
-```
-
-## Common Use Cases
-
-### Check Workspace Runs
-
-List recent runs for a workspace:
-
-```bash
-# Using tfc-workspace-runs skill
-# Supports: github, sentry, gcp, onelogin, twingate
-```
-
-### Get Run Logs
-
-Retrieve plan and apply logs for debugging:
-
-```bash
-# Using tfc-run-logs skill
-# Fetches both plan and apply logs for a run ID
-```
-
-### Analyze Plan Changes
-
-Download and analyze structured plan JSON:
-
-```bash
-# Using tfc-plan-json skill
-# Get detailed resource change information
-```
-
-### Monitor Run Status
-
-Quick status check with resource counts:
-
-```bash
-# Using tfc-run-status skill
-# Shows status, resource changes, and available actions
-```
-
-### Filter Runs
-
-List runs by status, operation type, or date:
-
-```bash
-# Using tfc-list-runs skill
-# Filter by: status, status group, operation, source, timeframe
+export TFE_ORG="my-org"                  # tfc-workspace-runs
+export TFE_WORKSPACES="network app"      # tfc-workspace-runs, space separated
 ```
 
 ## Installation

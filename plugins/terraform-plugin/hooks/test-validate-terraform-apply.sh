@@ -49,7 +49,7 @@ fail() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
 # required-to-run-tests.txt turns the skip into an ERROR on CI, where ast-grep
 # is installed on purpose (#3660).
 if ! command -v ast-grep >/dev/null 2>&1 \
-    && ! { command -v sg >/dev/null 2>&1 && sg --version 2>/dev/null | grep -qi '^ast-grep'; }; then
+    && ! { command -v sg >/dev/null 2>&1 && [[ $(sg --version 2>/dev/null) == ast-grep* ]]; }; then
     echo "SKIP: ast-grep not installed (validate-terraform-apply.sh fails open without it, so no apply can block)"
     exit 0
 fi
@@ -132,7 +132,7 @@ check_prescriptions() { # $1 = command that blocks, $2 = label
         else
             fail "$2 — the message prescribes '$cmd', which the hook refuses (exit $RC)"
         fi
-    done < <(printf '%s\n' "$OUT" | grep -E '^[[:space:]]+terraform ')
+    done < <(printf '%s\n' "$OUT" | grep -E '^[[:space:]]+(terraform|tofu) ')
 
     # Non-vacuity: an empty extraction would make every assertion above silent.
     if [ "$count" -ge 3 ]; then
@@ -144,6 +144,19 @@ check_prescriptions() { # $1 = command that blocks, $2 = label
 
 check_prescriptions 'terraform apply' 'standard block message'
 check_prescriptions 'terraform apply -auto-approve' 'auto-approve block message'
+check_prescriptions 'tofu apply' 'tofu block message'
+
+echo "=== OpenTofu is gated the same way ==="
+
+assert_blocked 'tofu apply' 'bare tofu apply'
+if [[ $OUT == *'tofu apply tfplan'* && $OUT != *'terraform '* ]]; then
+    pass
+else
+    fail 'the tofu block message prescribes tofu commands'
+fi
+assert_blocked 'tofu -chdir=env/prod apply -auto-approve' 'tofu auto-approve behind -chdir'
+assert_allowed 'tofu apply tfplan' 'tofu apply naming a saved plan file'
+assert_allowed 'tofu plan -out=tfplan' 'tofu plan'
 
 echo "=== guard integrity: real applies still block ==="
 
