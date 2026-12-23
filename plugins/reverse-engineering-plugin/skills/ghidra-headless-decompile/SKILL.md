@@ -2,10 +2,10 @@
 name: ghidra-headless-decompile
 description: Batch-decompile a binary with Ghidra headless and grep the output. Use when reverse-engineering a PE/ELF/firmware binary from the CLI — export decompiled C for every function, dump xrefs or call graphs. Covers the Ghidra 12 Jython-to-PyGhidra break (scripts are Java now) and the project lock.
 user-invocable: false
-allowed-tools: Bash(analyzeHeadless *), Bash(rg *), Bash(awk *), Read, Write, Grep, Glob, TodoWrite
+allowed-tools: Bash(analyzeHeadless *), Bash(mkdir -p *), Bash(rg *), Bash(awk *), Read, Write, Grep, Glob, TodoWrite
 created: 2026-11-17
-modified: 2026-11-17
-reviewed: 2026-11-17
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Ghidra Headless Decompilation
@@ -21,20 +21,26 @@ newest). `ghidraRun` on `PATH` points at the install's `bin/`.
 
 ## Scripts are Java, not Python (Ghidra 12+)
 
-Ghidra 12 dropped Jython and switched to **PyGhidra**, which `analyzeHeadless`
-does not ship with. A `.py` postScript fails with:
+Since Ghidra 12.0 a `.py` script defaults to **PyGhidra**, and `analyzeHeadless`
+does not start Python (Jython became an optional extension in 12.1). A `.py`
+postScript fails with:
 
 ```
 ERROR SCRIPT ERROR: *.py : Ghidra was not started with PyGhidra. Python is not available
 ```
 
 Write post-scripts as Java `GhidraScript` subclasses (`DumpC.java`, no package).
-`analyzeHeadless` compiles them on the fly. This is the single most common
-headless footgun on a current install.
+`analyzeHeadless` compiles them on the fly. An existing PyGhidra script runs
+through `<ghidra>/support/pyghidraRun --headless <analyzeHeadless arguments>`,
+which asks to install its Python package on first use.
+
+`analyzeHeadless` **exits 0 even when a script fails**: grep its output for
+`SCRIPT ERROR` and check that the output file was written.
 
 ## Import once, then process
 
 ```sh
+mkdir -p <proj-dir>      # must exist before the first run
 # First run: import + auto-analyze (slow, once).
 analyzeHeadless <proj-dir> <proj-name> -import /abs/path/to/binary \
   -scriptPath <script-dir> -postScript DumpC <abs-out.c>
@@ -72,17 +78,21 @@ public class DumpC extends GhidraScript {
         ifc.setSimplificationStyle("decompile");
         ifc.openProgram(currentProgram);
         ConsoleTaskMonitor mon = new ConsoleTaskMonitor();
+        int done = 0;
         PrintWriter w = new PrintWriter(new FileWriter(out));
         for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
             DecompileResults r = ifc.decompileFunction(f, 60, mon);
             if (r != null && r.decompileCompleted()) {
                 w.println("// ==== " + f.getName() + " @ " + f.getEntryPoint() + " ====");
                 w.println(r.getDecompiledFunction().getC());
+                done++;
+            } else if (!f.isExternal()) {
+                println("NOT_DECOMPILED=" + f.getName() + " @ " + f.getEntryPoint());
             }
         }
         w.close();
         ifc.dispose();           // always dispose
-        println("DUMPED_FUNCTIONS=" + currentProgram.getFunctionManager().getFunctionCount());
+        println("DUMPED_FUNCTIONS=" + done);
     }
 }
 ```
