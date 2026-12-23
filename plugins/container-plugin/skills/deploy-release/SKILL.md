@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-10-09
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Read, Write, Edit, Bash(git *), Bash(gh release *), Bash(gh pr *), TodoWrite
 args: <version> [--draft] [--prerelease]
 argument-hint: <version> [--draft] [--prerelease]
@@ -27,7 +27,7 @@ Create GitHub releases using release-please automation or manual release workflo
 
 - Git remotes: !`git remote -v`
 - Branch: !`git branch --show-current`
-- Recent tags: !`git tag --sort=-v:refname -l 'v*' --format='%(refname:short)' -n5`
+- Recent tags: !`git for-each-ref --sort=-v:refname --count=5 --format='%(refname:short)' refs/tags/`
 - Last release commit: !`git log --oneline --max-count=5`
 - Release config: !`find . -maxdepth 1 -name 'release-please-config.json'`
 - Manifest: !`find . -maxdepth 1 -name '.release-please-manifest.json'`
@@ -37,7 +37,7 @@ Create GitHub releases using release-please automation or manual release workflo
 
 Parse from `$ARGUMENTS`:
 
-- `$1` (VERSION): Semantic version string (e.g., `1.2.0`, `v2.0.0-rc.1`)
+- `$0` (VERSION): Semantic version string (e.g., `1.2.0`, `v2.0.0-rc.1`). Drop a leading `v` before using it as `<VERSION>`
 - `--draft`: Create release as draft (not published)
 - `--prerelease`: Mark as pre-release
 
@@ -85,6 +85,7 @@ If the user asks to set up release-please automation:
    {
      "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
      "release-type": "simple",
+     "include-component-in-tag": false,
      "packages": {
        ".": {
          "component": "<project-name>",
@@ -102,6 +103,9 @@ If the user asks to set up release-please automation:
      }
    }
    ```
+   With `include-component-in-tag` left at its default, the tag is
+   `<project-name>-v1.2.3`, which a `v*` tag trigger does not match. Drop `extra-files` when
+   there is no `package.json`; for a Node.js package use `"release-type": "node"` instead.
 2. Create `.release-please-manifest.json` with current version:
    ```json
    {
@@ -141,11 +145,14 @@ jobs:
           manifest-file: .release-please-manifest.json
 ```
 
+A tag or release PR created with the default `GITHUB_TOKEN` starts no other workflow. If an
+image build runs on the tag, pass a GitHub App or personal access token as `token:`.
+
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| List recent tags | `git tag --sort=-v:refname -l 'v*' -n5` |
+| List recent tags | `git for-each-ref --sort=-v:refname --count=5 --format='%(refname:short)' refs/tags/` |
 | Check release PRs | `gh pr list --label "autorelease: pending" --json number,title,url` |
 | Latest release | `gh release view --json tagName,publishedAt,url` |
 | Create release | `gh release create v1.0.0 --generate-notes` |

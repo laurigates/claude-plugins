@@ -4,6 +4,8 @@ Examples and debugging steps for the `skaffold-filesync` skill.
 
 ## Manual Sync Examples
 
+A matched file lands at `dest` + its path relative to the artifact context, minus `strip`.
+
 ### Static Assets Example
 
 ```yaml
@@ -12,6 +14,7 @@ sync:
     # HTML files to nginx root
     - src: "static/*.html"
       dest: /usr/share/nginx/html
+      strip: "static/"
 
     # CSS with directory structure preserved
     - src: "static/css/**/*.css"
@@ -33,9 +36,9 @@ build:
       sync:
         manual:
           - src: "src/**/*.ts"
-            dest: /app/src
+            dest: /app
           - src: "src/**/*.tsx"
-            dest: /app/src
+            dest: /app
           - src: "*.json"
             dest: /app
 ```
@@ -56,6 +59,7 @@ build:
         manual:
           - src: "app/**/*.py"
             dest: /app
+            strip: "app/"
           - src: "templates/**/*.html"
             dest: /app/templates
             strip: "templates/"
@@ -72,7 +76,7 @@ CMD ["uvicorn", "main:app", "--reload", "--host", "0.0.0.0"]
 ### Node.js Development Stack
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: node-app
@@ -89,23 +93,24 @@ build:
       sync:
         manual:
           - src: "src/**/*.ts"
-            dest: /app/src
+            dest: /app
           - src: "src/**/*.tsx"
-            dest: /app/src
+            dest: /app
           - src: "public/**/*"
-            dest: /app/public
+            dest: /app
+
+manifests:
+  rawYaml:
+    - k8s/*.yaml
 
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
 ```
 
 ### Python FastAPI Stack
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: fastapi-app
@@ -118,7 +123,7 @@ build:
       sync:
         manual:
           - src: "app/**/*.py"
-            dest: /code/app
+            dest: /code
           - src: "templates/**/*.html"
             dest: /code/templates
             strip: "templates/"
@@ -126,17 +131,18 @@ build:
             dest: /code/static
             strip: "static/"
 
+manifests:
+  rawYaml:
+    - k8s/*.yaml
+
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
 ```
 
 ### Go with Air (Hot Reload)
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: go-app
@@ -153,18 +159,19 @@ build:
           - src: "go.sum"
             dest: /app
 
+manifests:
+  rawYaml:
+    - k8s/*.yaml
+
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
 ```
 
 With Air in Dockerfile:
 
 ```dockerfile
-FROM golang:1.22-alpine
-RUN go install github.com/cosmtrek/air@latest
+FROM golang:1.27-alpine
+RUN go install github.com/air-verse/air@latest
 WORKDIR /app
 COPY . .
 CMD ["air", "-c", ".air.toml"]
@@ -173,7 +180,7 @@ CMD ["air", "-c", ".air.toml"]
 ### Static Site with Nginx
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 metadata:
   name: static-site
@@ -187,11 +194,12 @@ build:
             dest: /usr/share/nginx/html
             strip: "dist/"
 
+manifests:
+  rawYaml:
+    - k8s/*.yaml
+
 deploy:
   kubeContext: orbstack
-  kubectl:
-    manifests:
-      - k8s/*.yaml
 ```
 
 ## Debugging Sync Issues
@@ -243,7 +251,7 @@ profiles:
           sync:
             manual:
               - src: "src/**/*"
-                dest: /app/src
+                dest: /app
 
   # CI/Production - no sync, full rebuilds
   - name: ci

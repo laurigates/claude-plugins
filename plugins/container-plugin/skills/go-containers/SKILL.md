@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: go-containers
 description: "Go container optimization — scratch/distroless images, static binaries, CGO, ldflags, trimpath (846MB to 2.5MB). Use when working with Go containers or optimizing Go image sizes."
 user-invocable: false
-allowed-tools: Bash(go build *), Bash(go tool nm *), Bash(ls *), Bash(wc *), Bash(file *), Bash(ldd *), Bash(docker build *), Bash(docker images *), Bash(docker history *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
+allowed-tools: Bash(go build *), Bash(go tool nm *), Bash(go version *), Bash(ls *), Bash(wc *), Bash(ldd *), Bash(docker build *), Bash(docker images *), Bash(docker history *), Read, Grep, Glob, Edit, Write, TodoWrite, WebSearch, WebFetch
 ---
 
 # Go Container Optimization
@@ -47,7 +47,7 @@ Steps 1-3 (full Debian 846MB, Alpine 312MB, multi-stage 15MB) are in [REFERENCE.
 ```dockerfile
 # ✅ BETTER: Optimized build flags
 # Build stage
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -55,14 +55,12 @@ COPY . .
 
 # Optimized build with stripping
 RUN CGO_ENABLED=0 GOOS=linux go build \
-    -a \
-    -installsuffix cgo \
-    -ldflags="-w -s" \
+    -ldflags="-s" \
     -trimpath \
     -o main .
 
 # Runtime stage with CA certificates
-FROM alpine:latest
+FROM alpine:3.24
 RUN apk --no-cache add ca-certificates
 WORKDIR /app
 COPY --from=builder /app/main .
@@ -75,12 +73,12 @@ CMD ["./main"]
 | Flag | Purpose | Impact |
 |------|---------|--------|
 | `CGO_ENABLED=0` | Disable CGO, create static binary | Removes dynamic library dependencies |
-| `-a` | Force rebuild of all packages | Ensures clean build |
-| `-installsuffix cgo` | Separate output directory | Prevents cache conflicts |
-| `-ldflags="-w -s"` | Strip debug info and symbol table | Reduces binary size significantly |
-| `-w` | Omit DWARF debug information | ~30% size reduction |
-| `-s` | Omit symbol table and debug info | Additional ~10% reduction |
+| `-ldflags="-s"` | Omit the symbol table and the DWARF debug information | About a third smaller |
+| `-ldflags="-w"` | Omit only the DWARF debug information | About a quarter smaller |
 | `-trimpath` | Remove file system paths | Security: no local path leakage |
+
+`-s` implies `-w`, so `-w -s` builds the same binary. `-a` and `-installsuffix cgo` are
+leftovers from before the Go 1.10 build cache; they only slow the build down.
 
 **Additions**:
 - CA certificates for HTTPS requests
@@ -94,7 +92,7 @@ CMD ["./main"]
 
 ```dockerfile
 # Build stage
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -102,9 +100,7 @@ COPY . .
 
 # Optimized static build
 RUN CGO_ENABLED=0 GOOS=linux go build \
-    -a \
-    -installsuffix cgo \
-    -ldflags="-w -s" \
+    -ldflags="-s" \
     -trimpath \
     -o main .
 
@@ -117,6 +113,8 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 # Copy binary
 COPY --from=builder /app/main /main
 
+# scratch has no /etc/passwd, so the user must be numeric
+USER 65534:65534
 EXPOSE 8080
 CMD ["/main"]
 ```
@@ -127,19 +125,19 @@ CMD ["/main"]
 
 ```dockerfile
 # Build stage (same as above)
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build \
-    -a \
-    -ldflags="-w -s" \
+    -ldflags="-s" \
     -trimpath \
     -o main .
 
 # Runtime stage - distroless
-FROM gcr.io/distroless/static-debian12
+# :nonroot runs as uid 65532; without it the image runs as root
+FROM gcr.io/distroless/static-debian13:nonroot
 
 COPY --from=builder /app/main /main
 EXPOSE 8080
@@ -178,7 +176,7 @@ Scratch versus Debian: 99.7% smaller image, 98% faster pull, 62% faster startup.
 | Use Case | Recommended Base | Reason |
 |----------|------------------|--------|
 | **Production services** | Scratch or Distroless | Minimal size, maximum security |
-| **Services with C dependencies** | Alpine (with CGO) | Requires system libraries |
+| **Services with C dependencies** | Scratch if linked statically, else Alpine | See [CGO](#advanced-cgo-considerations) |
 | **Development/debugging** | Alpine | Need shell access for troubleshooting |
 | **Legacy apps** | Debian slim | Compatibility requirements |
 
@@ -193,32 +191,30 @@ Exclude VCS metadata, Go build artifacts, editor files, docs, CI config, `.env` 
 go build -o main-default .
 go build -ldflags="-w" -o main-w .
 go build -ldflags="-s" -o main-s .
-go build -ldflags="-w -s" -o main-ws .
 
 # Compare sizes
-ls -lh main-*
+ls -l main-*
 
-# Typical results for a medium Go app:
-# main-default: 12.5MB (with debug info + symbols)
-# main-w:        8.7MB (no debug info)
-# main-s:       10.2MB (no symbol table)
-# main-ws:       7.8MB (both stripped)
+# A small net/http server, Go 1.27:
+# main-default: 6.9MB
+# main-w:       5.0MB (no DWARF)
+# main-s:       4.7MB (no DWARF, no symbol table)
 
 # Further analyze binary
-go tool nm main-default | wc -l  # Count symbols
-file main-ws                      # Verify static linking
-ldd main-ws                       # Should show "not a dynamic executable"
+go tool nm main-default | wc -l   # Count symbols
+go version -m main-s              # Embedded build settings, including CGO_ENABLED
+ldd main-s                        # Fails on a static binary ("not a dynamic executable")
 ```
 
 ## Advanced: CGO Considerations
 
-When your Go application uses CGO (C libraries, database drivers like SQLite, etc.), you cannot use `scratch` base images.
+A CGO binary needs its C library at run time, unless you link it statically. On an Alpine
+builder musl makes that easy, and the result runs on `scratch`:
 
 ```dockerfile
-# When CGO is required (database drivers, C libraries)
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
-# Install C dependencies
+# C toolchain (add the -dev and -static packages of other C libraries you use)
 RUN apk add --no-cache gcc musl-dev
 
 WORKDIR /app
@@ -226,19 +222,21 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 
-# Build with CGO enabled
 RUN CGO_ENABLED=1 GOOS=linux go build \
-    -ldflags="-w -s -linkmode external -extldflags '-static'" \
+    -trimpath \
+    -ldflags="-s -linkmode external -extldflags '-static'" \
     -o main .
 
-# Runtime needs musl
-FROM alpine:latest
-RUN apk --no-cache add ca-certificates
-COPY --from=builder /app/main .
-CMD ["./main"]
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /app/main /main
+USER 65534:65534
+CMD ["/main"]
 ```
 
-**Note**: With CGO, Alpine is the minimal option (~7-10MB final image).
+If a C library has no static build, leave out `-linkmode external -extldflags '-static'` and
+use the same Alpine release as the builder for the runtime stage. A binary linked against
+musl does not start on Debian or distroless, nor the reverse.
 
 ## Common Go Database Drivers
 
@@ -246,7 +244,7 @@ CMD ["./main"]
 |--------|--------------|--------------|
 | `github.com/lib/pq` (PostgreSQL) | No | Scratch |
 | `github.com/go-sql-driver/mysql` | No | Scratch |
-| `github.com/mattn/go-sqlite3` | Yes | Alpine |
+| `github.com/mattn/go-sqlite3` | Yes | Scratch if linked statically, else Alpine |
 | `modernc.org/sqlite` (pure Go) | No | Scratch |
 
 ## Agentic Optimizations
@@ -255,10 +253,10 @@ Go-specific container commands for fast development:
 
 | Context | Command | Purpose |
 |---------|---------|---------|
-| **Quick build** | `go build -ldflags="-w -s" -o app .` | Build stripped binary |
+| **Quick build** | `go build -ldflags="-s" -o app .` | Build stripped binary |
 | **Check size** | `ls -lh app` | Verify binary size |
 | **Test static** | `ldd app` | Verify no dynamic deps |
-| **Container build** | `DOCKER_BUILDKIT=1 docker build -t app .` | Fast build with cache |
+| **Container build** | `docker build -t app .` | Fast build with cache |
 | **Size check** | `docker images app --format "{{.Size}}"` | Check final image size |
 | **Layer analysis** | `docker history app:latest --human` | See layer sizes |
 
@@ -266,7 +264,7 @@ Go-specific container commands for fast development:
 
 **Always**:
 - Use `CGO_ENABLED=0` unless you need C libraries
-- Strip binaries with `-ldflags="-w -s"`
+- Strip binaries with `-ldflags="-s"`
 - Use `-trimpath` to remove filesystem paths
 - Prefer `scratch` or `distroless` for production
 - Version pin Go and base images (never use `latest`)

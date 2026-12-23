@@ -2,10 +2,10 @@
 name: skaffold-filesync
 description: "Skaffold file sync — copy changed files to containers without rebuilding. Use when optimizing the dev loop, configuring sync rules, or the user mentions hot reload or fast iteration."
 user-invocable: false
-allowed-tools: Bash(skaffold dev *), Bash(skaffold build *), Bash(grep *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(skaffold dev *), Bash(grep *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2026-01-21
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Skaffold File Sync
@@ -51,7 +51,7 @@ Explicitly map source files to container destinations.
 ### Basic Configuration
 
 ```yaml
-apiVersion: skaffold/v4beta13
+apiVersion: skaffold/v4beta14
 kind: Config
 build:
   artifacts:
@@ -62,10 +62,14 @@ build:
       sync:
         manual:
           - src: "src/**/*.js"
-            dest: /app/src
+            dest: /app          # src/a/b.js → /app/src/a/b.js
           - src: "public/**/*"
-            dest: /app/public
+            dest: /app          # public/logo.png → /app/public/logo.png
 ```
+
+The file keeps its **whole path below the artifact context** under `dest`. With
+`dest: /app/src` the first rule would write `/app/src/src/a/b.js`: Skaffold logs the sync, and
+the application never sees the change.
 
 ### With Directory Stripping
 
@@ -111,22 +115,23 @@ build:
 Given this Dockerfile:
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
-COPY src/ ./src/        # Skaffold infers: src/* → /app/src/*
-COPY public/ ./public/  # Skaffold infers: public/* → /app/public/*
+COPY src/ ./src/
+COPY public/ ./public/
 ```
 
-Skaffold analyzes COPY instructions to determine sync destinations.
+Skaffold reads the `COPY`/`ADD` instructions and infers `src/*` → `/app/src/*` and
+`public/*` → `/app/public/*`.
 
 ### Limitations
 
 | Limitation | Workaround |
 |------------|------------|
 | File deletion triggers full rebuild | Use manual sync for delete support |
-| Multi-stage builds may confuse inference | Use manual sync |
+| Only the last stage of a multi-stage Dockerfile is examined | Use manual sync for files copied from other stages |
 | Complex COPY patterns | Use manual sync |
 
 ## Auto Sync
@@ -147,8 +152,10 @@ build:
 
 Supported languages:
 - **Go**: `.go` files
-- **Java**: `.java`, `.kt`, `.properties`, `.xml` files
-- **Node.js**: `.js`, `.ts`, `.json` files
+- **Java**: `.java`, `.kt`, `.scala`, `.groovy`, `.clj` files
+- **Node.js**: `.js`, `.mjs`, `.coffee`, `.litcoffee`, `.json` files
+
+A change to any other type (`.ts`, for example) rebuilds the image.
 
 Disable auto sync:
 
@@ -165,13 +172,15 @@ build:
     - image: my-app
       jib: {}
       sync:
-        auto: true  # Enabled by default for Jib
+        auto: true  # Required: only Buildpacks enables it by default
 ```
 
 Auto-syncs:
 - Class files (compiled)
 - Resource files
 - Extra directory files
+
+It needs a non-WAR application in the default (exploded) mode, and deleting a file rebuilds.
 
 ## Full Configuration Examples
 
@@ -254,8 +263,8 @@ Keep sync in a `dev` profile and leave it out of a `ci` profile so CI and produc
 |---------|---------|
 | Dev with sync | `skaffold dev --kube-context=orbstack` |
 | Verbose sync debug | `skaffold dev -v info` |
-| Force rebuild (skip sync) | `skaffold dev --force=true` |
-| Single rebuild | `skaffold build && skaffold deploy` |
+| Rebuild on every change (no sync) | `skaffold dev -p ci`, a profile without `sync` |
+| Build and deploy once | `skaffold run` |
 | Check sync status | `skaffold dev -v debug 2>&1 \| grep -i sync` |
 
 ## Quick Reference
@@ -273,9 +282,9 @@ Keep sync in a `dev` profile and leave it out of a `ci` profile so CI and produc
 | Feature | Manual | Infer | Auto |
 |---------|--------|-------|------|
 | Explicit mapping | Yes | No | No |
-| Delete support | Yes | No | Yes |
+| Delete support | Yes | No | Buildpacks only |
 | Multi-stage Docker | Yes | Limited | N/A |
-| Zero-config | No | Partial | Yes |
+| Zero-config | No | Partial | Buildpacks |
 | Buildpacks support | No | No | Yes |
 | Jib support | No | No | Yes |
 
