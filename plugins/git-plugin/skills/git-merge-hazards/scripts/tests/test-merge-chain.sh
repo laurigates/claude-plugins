@@ -316,6 +316,52 @@ expect_line "summary lists skips" "$(summary)" "SKIPPED=111,112,113,114"
 expect_line "four skip rows" "$(summary)" "ISSUE_COUNT=4"
 validate_summary "multi-skip summary passes the validator"
 
+# ---- 2b. --include-bot-deps (#4113) ------------------------------------------
+echo "--include-bot-deps"
+REN='.author = {login: "app/renovate", is_bot: true} | .headRefName = "renovate/dep-\(.number)"'
+RED_CHECK='.statusCheckRollup = [{__typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "FAILURE"}]'
+mkpr 1301 "$REN"
+mkpr 1302 "$REN | $RED_CHECK"
+mkpr 1303 "$REN | ._update = \"conflict\""
+mkpr 1304 "$REN | .commits += [{oid: \"f1\", committedDate: \"2026-10-27T09:00:00Z\", messageHeadline: \"chore(deps): newer version\"}]"
+mkpr 1305 "$RED_CHECK | .author = {login: \"app/dependabot\", is_bot: true} | .headRefName = \"dependabot/npm/x\""
+mkpr 1306 '.author = {login: "stranger", is_bot: false} | .headRefName = "renovate/lookalike"'
+mkpr 1307 '.author = {login: "app/example-release-please", is_bot: true} | .headRefName = "release-please--branches--main"'
+mkpr 1308 "$REN"
+run_chain 1301,1302,1303,1304,1305,1306,1307,1308 --include-bot-deps
+expect_line "renovate PR merged with the flag" "$(section 1301)" "STATUS=MERGED"
+expect_has "its merge is pinned to the updated head" "$LOG" "^STUB_GH pr merge 1301 -R o/r --squash --delete-branch --match-head-commit a[0-9]{35}1301$"
+expect_line "red renovate PR reported" "$(section 1302)" "STATUS=CI_RED"
+expect_line "conflicting renovate PR reported" "$(section 1303)" "STATUS=CONFLICT"
+expect_line "a post-review renovate commit is still refused" "$(section 1304)" "STATUS=GUARD_LATE_COMMIT"
+expect_line "red dependabot PR reported" "$(section 1305)" "STATUS=CI_RED"
+expect_has "a stranger's renovate/ branch is still skipped" "$(section 1306)" "^REASON=non_self_author:"
+expect_has "release-please is still skipped" "$(section 1307)" "^REASON=release_please:"
+expect_line "the chain reaches the last PR" "$(section 1308)" "STATUS=MERGED"
+expect_no "no refused PR is merged" "$LOG" "pr merge 130[2-7] "
+expect_line "summary merged" "$(summary)" "MERGED=1301,1308"
+expect_line "summary left open" "$(summary)" "LEFT_OPEN=1302,1303,1304,1305"
+expect_line "nothing stopped" "$(summary)" "STOPPED_AT="
+expect_line "left-open PRs roll up to WARN" "$(summary)" "STATUS=WARN"
+expect_line "exit 0" "$RC" "0"
+validate_summary "left-open summary passes the validator"
+# An ordinary PR that goes red still stops the chain, flag or not, and so does a
+# dependency PR the caller may not merge.
+mkpr 1311 "$RED_CHECK"
+mkpr 1312 "$REN"
+run_chain 1311,1312 --include-bot-deps
+expect_line "an ordinary red PR still stops the chain" "$(summary)" "STOPPED_AT=1311"
+expect_line "the renovate PR after it remains" "$(summary)" "REMAINING=1311,1312"
+mkpr 1313 "$REN | ._ms_after = \"BLOCKED\""
+mkpr 1314 "$REN"
+run_chain 1313,1314 --include-bot-deps
+expect_line "a denied renovate PR stops the chain" "$(summary)" "STOPPED_AT=1313"
+mkpr 1315 "$RED_CHECK | .author = {login: \"app/dependabot\", is_bot: true} | .headRefName = \"dependabot/npm/x\""
+mkpr 1316
+run_chain 1315,1316
+expect_line "without the flag a red dependabot PR stops the chain" "$(summary)" "STOPPED_AT=1315"
+expect_no "without the flag the summary has no LEFT_OPEN" "$(summary)" "^LEFT_OPEN="
+
 mkpr 116 '.isDraft = true'
 run_chain 116
 expect_has "draft skipped" "$(section 116)" "^REASON=draft:"

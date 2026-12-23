@@ -93,7 +93,7 @@ A `500` from the merge call may be GitHub, not the PR: run the stale-SHA control
 [references/merge-endpoint-failures.md](references/merge-endpoint-failures.md) before changing the PR.
 
 Several PRs, ruleset requiring branches up to date: run `scripts/merge-chain.sh`
-(§6); a plain merge leaves the rest `BEHIND`.
+(§6; Renovate PRs need `--include-bot-deps`); a plain merge leaves the rest `BEHIND`.
 
 ## 5. A **negated** closing keyword still closes the issue
 
