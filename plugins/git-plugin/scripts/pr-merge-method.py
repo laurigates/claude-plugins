@@ -25,7 +25,7 @@ Output (KEY=VALUE, .claude/rules/structured-script-output.md)::
     RULE=<1-9>
     REASON=<code>
     DETAIL=<one line>
-    OVERRIDE=<label|none>
+    OVERRIDE=<label|.github/merge-method|none>
     TITLE=<check-run title>
     SQUASH_BODY=PR_BODY|COMMIT_MESSAGES|BLANK   # the repo's squash_merge_commit_message
     BODY_LINT=<n>
@@ -56,7 +56,9 @@ OVERRIDE_LABELS = ("merge:squash", "merge:rebase")
 # Per-commit file lists cost one REST call each; past this, rule 8 cannot be
 # checked and the PR squashes.
 MAX_FILE_COMMITS = 50
-CORRECTION_TYPES = frozenset({"fix", "style", "chore", "refactor", "test"})
+CORRECTION_TYPES = frozenset({"fix", "style", "chore", "refactor", "test", "docs"})
+# Versioned override for repos whose labels are managed as code (#4127).
+METHOD_FILE = ".github/merge-method"
 
 # Files every fix touches by convention (#3373): the regression ledger and a
 # plugin's top-level README. Rule 8 leaves them, and any merge=union path from
@@ -107,6 +109,20 @@ def human_override(pr: dict) -> str | None:
         if lb["name"] in OVERRIDE_LABELS and lb.get("human")
     ]
     return human[-1] if human else None
+
+
+def file_override(text: str | None) -> str | None:
+    """The method METHOD_FILE names: its one line that is not blank or a comment."""
+    if text is None:
+        return None
+    lines = [
+        value
+        for line in text.removeprefix("\ufeff").splitlines()
+        if (value := line.partition("#")[0].strip().lower())
+    ]
+    if len(lines) != 1 or lines[0] not in ("rebase", "squash"):
+        raise RuntimeError(f"{METHOD_FILE} must hold one line: rebase or squash")
+    return lines[0]
 
 
 def conventional(headline: str) -> tuple[str, str] | None:
@@ -183,6 +199,15 @@ def decide(pr: dict, files_for: FilesFor) -> Decision:
             "override_label",
             f"{label} applied by a human",
             label,
+        )
+    method = file_override(pr.get("methodFile"))
+    if method:
+        return Decision(
+            method,
+            1,
+            "override_file",
+            f"{METHOD_FILE} on the base branch says {method}",
+            METHOD_FILE,
         )
     if is_bot(pr) or pr.get("headRefName", "").startswith("release-please--"):
         return Decision(
@@ -301,6 +326,7 @@ def lint_body(pr: dict) -> dict[str, int]:
 # Check-run title phrase per REASON code.
 PHRASES = {
     "override_label": "label override",
+    "override_file": "repo override file",
     "bot_or_release": "bot or release PR",
     "single_commit": "single commit",
     "merge_commit": "branch has merge commits",
@@ -488,6 +514,21 @@ def fetch_union_paths(repo: str) -> list[str]:
     return union_paths(text)
 
 
+def fetch_method_file(repo: str) -> str | None:
+    """METHOD_FILE on the default branch, so a PR cannot change its own rule."""
+    try:
+        return gh(
+            "api",
+            f"repos/{repo}/contents/{METHOD_FILE}",
+            "-H",
+            "Accept: application/vnd.github.raw",
+        )
+    except RuntimeError as e:
+        if "HTTP 404" in str(e):
+            return None
+        raise
+
+
 def commit_files(repo: str, oid: str) -> list[str]:
     return json.loads(
         gh("api", f"repos/{repo}/commits/{oid}", "--jq", "[.files[].filename]")
@@ -545,6 +586,9 @@ def local_pr(spec: str) -> dict:
         unions = union_paths(git("show", f"{head}:.gitattributes"))
     except RuntimeError:
         unions = []
+    # Listed first, so a base that does not resolve is an error, not "no file".
+    has_file = git("ls-tree", "--name-only", "--full-tree", base, METHOD_FILE)
+    method_file = git("show", f"{base}:{METHOD_FILE}") if has_file else None
     branch = git("rev-parse", "--abbrev-ref", head).strip()
     return {
         "localRange": rng,
@@ -554,6 +598,7 @@ def local_pr(spec: str) -> dict:
         "author": None,
         "labels": [],
         "unionPaths": unions,
+        "methodFile": method_file,
         "commits": commits,
     }
 
@@ -607,6 +652,7 @@ def main(argv: list[str]) -> int:
             repo, number = resolve(a.repo, a.pr)
             pr = fetch(repo, number)
             pr["unionPaths"] = fetch_union_paths(repo)
+            pr["methodFile"] = fetch_method_file(repo)
             files_for = partial(fetch_files, repo)  # type: ignore[assignment]
         if not pr.get("commits"):
             print(

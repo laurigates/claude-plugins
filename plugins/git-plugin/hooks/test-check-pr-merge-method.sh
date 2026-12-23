@@ -47,7 +47,7 @@ cat >"$STUB" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$STUB_LOG"
 if [ "${STUB_STATUS:-OK}" = ERROR ]; then
-    printf '=== PR MERGE METHOD ===\nMETHOD=unknown\nSTATUS=ERROR\nREASON=fetch_failed\n'
+    printf '=== PR MERGE METHOD ===\nMETHOD=unknown\nSTATUS=ERROR\nREASON=%s\n' "${STUB_REASON:-fetch_failed}"
     exit 1
 fi
 printf '=== PR MERGE METHOD ===\nPR=o/r#5\nMETHOD=%s\nRULE=9\nREASON=%s\nDETAIL=stub detail\nOVERRIDE=%s\nBODY_LINT=%s\nSTATUS=OK\n=== END PR MERGE METHOD ===\n' \
@@ -116,12 +116,26 @@ suite() {
     STUB_METHOD=squash STUB_OVERRIDE=merge:squash STUB_REASON=override_label \
         check "flag contradicting the override label blocks" 2 'gh pr merge 5 --rebase'
     contains "override is named as the reason" 'the merge:squash label'
+    STUB_METHOD=squash STUB_OVERRIDE=.github/merge-method STUB_REASON=override_file \
+        check "flag matching the override file passes" 0 'gh pr merge 5 --squash'
+    STUB_METHOD=squash STUB_OVERRIDE=.github/merge-method STUB_REASON=override_file \
+        check "flag contradicting the override file blocks" 2 'gh pr merge 5 --rebase'
+    contains "the file is not called a label" 'stub detail; it overrides the rule table'
+    contains "the block offers the file where labels are managed as code" '.github/merge-method file on its default'
 
     echo "--- not applicable passes ---"
     STUB_METHOD=rebase check "no method flag passes" 0 'gh pr merge 5 --auto'
     STUB_METHOD=rebase check "--disable-auto passes" 0 'gh pr merge 5 --disable-auto --squash'
     STUB_METHOD=rebase check "non-merge gh command passes" 0 'gh pr view 5 --json mergeable'
     STUB_METHOD=rebase STUB_STATUS=ERROR check "decider ERROR fails open" 0 'gh pr merge 5 --squash'
+
+    warn=$(payload 'gh pr merge 5 --squash' | STUB_STATUS=ERROR bash "$HOOK" 2>/dev/null)
+    [ -z "$warn" ] && { printf '  PASS: an unreachable GitHub stays silent\n'; PASS=$((PASS + 1)); } ||
+        { printf '  FAIL: unexpected output: %s\n' "$warn"; FAIL=$((FAIL + 1)); }
+    warn=$(payload 'gh pr merge 5 --squash' | STUB_STATUS=ERROR STUB_REASON='fetch_failed: .github/merge-method must hold one line: rebase or squash' bash "$HOOK" 2>/dev/null)
+    jq -e '.hookSpecificOutput.additionalContext | contains("merge-method must hold one line")' <<<"$warn" >/dev/null 2>&1 &&
+        { printf '  PASS: an invalid override file warns\n'; PASS=$((PASS + 1)); } ||
+        { printf '  FAIL: no warning for an invalid override file: %s\n' "$warn"; FAIL=$((FAIL + 1)); }
 
     echo "--- arguments reach the decider ---"
     : >"$STUB_LOG"
