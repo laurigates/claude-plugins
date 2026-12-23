@@ -126,6 +126,5 @@ echo
 green "The update is scheduled. Keep the charger connected and reboot:"
 echo "  sudo systemctl reboot"
 echo "Afterwards, judge the result from the firmware, not from fwupd's history:"
-echo "  cat /sys/class/dmi/id/bios_version"
-echo "  sudo cat /sys/firmware/efi/esrt/entries/*/last_attempt_status   # 0 = success"
-echo "  sudo efibootmgr -v    # compare with $bootlog; recreate a missing OS entry"
+echo "  cat /sys/class/dmi/id/bios_version && sudo sh -c 'cat /sys/firmware/efi/esrt/entries/*/last_attempt_status' && sudo efibootmgr -v"
+echo "A last_attempt_status of 0 is success. Compare the boot entries with $bootlog and recreate a missing OS entry."

@@ -32,6 +32,7 @@
     "code-review",
     "execution-grounded-review",
     "local-run-handoff",
+    "user-command-handoff",
     "probes",
     "repro"
   ]

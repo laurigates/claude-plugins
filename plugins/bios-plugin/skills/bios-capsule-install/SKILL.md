@@ -103,8 +103,7 @@ terminal. It asks for confirmation and the sudo password, so it does not run
 from an agent session:
 
 ```bash
-./install-capsule.sh --cab firmware.cab --sha256 <cab sha256> --model <DMI product_name> \
-  --guid <ESRT_FW_CLASS> --target-version <target integer> --min-battery 30
+./install-capsule.sh --cab firmware.cab --sha256 <cab sha256> --model <DMI product_name> --guid <ESRT_FW_CLASS> --target-version <target integer> --min-battery 30
 ```
 
 What it does, in order:
