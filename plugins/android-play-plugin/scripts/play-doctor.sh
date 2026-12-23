@@ -101,9 +101,13 @@ else
     check validate skipped
 fi
 
-# secrets
-if have gh && [[ -n "$pd_repo" ]] && ! $pd_offline; then
-    names=$(gh secret list -R "$pd_repo" --json name -q '.[].name' 2>/dev/null)
+# secrets. A failed listing means no login or no access, not missing secrets.
+pd_gh=false
+if have gh && [[ -n "$pd_repo" ]] && ! $pd_offline \
+    && names=$(gh secret list -R "$pd_repo" --json name -q '.[].name' 2>/dev/null); then
+    pd_gh=true
+fi
+if $pd_gh; then
     missing=()
     for s in ANDROID_KEY_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD GOOGLE_PLAY_SERVICE_ACCOUNT_JSON; do
         grep -qx "$s" <<<"$names" || missing+=("$s")
@@ -135,11 +139,11 @@ fi
 
 # service-account key
 key_id=""
-if have gh && [[ -n "$pd_repo" ]] && ! $pd_offline; then
+if $pd_gh; then
     key_id=$(gh variable get GOOGLE_PLAY_SA_KEY_ID -R "$pd_repo" 2>/dev/null || true)
 fi
 if [[ -z "$key_id" ]]; then
-    if $pd_offline || ! have gh; then check sa_key skipped; else
+    if ! $pd_gh; then check sa_key skipped; else
         check sa_key warn
         out_issue WARN sa_key_untracked "no GOOGLE_PLAY_SA_KEY_ID variable; sa-key.sh rotate --repo $pd_repo records it"
     fi
@@ -174,7 +178,7 @@ if have uv && ! $pd_offline; then
     d=$(playctl_run diff)
     case "$(field STATUS <<<"$d")" in
         OK) check drift ok ;;
-        WARN) check drift warn; out_issue WARN drift "$(field DRIFT_COUNT <<<"$d") difference(s); just play push" ;;
+        WARN) check drift warn; out_issue WARN drift "$(field DRIFT_COUNT <<<"$d") difference(s); playctl push" ;;
         *) check drift skipped; echo "DRIFT_SKIPPED=$(field REASON <<<"$d")" ;;
     esac
     a=$(playctl_run access)

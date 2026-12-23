@@ -5,8 +5,8 @@ allowed-tools: Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/playctl.py *), Bash(gh 
 args: "[notes | upload | promote <from> <to> | rollout <fraction>]"
 argument-hint: what to do with the release; default shows the next release's notes and track state
 created: 2026-12-08
-modified: 2026-12-08
-reviewed: 2026-12-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Releasing to Google Play
@@ -37,8 +37,8 @@ Features become `New:`, fixes `Fixes:`, performance `Faster:`. Entries whose sco
 is in `[whatsnew] exclude_scopes` (default: build, ci, deps, release, play-store,
 docs, test, chore) are dropped; if nothing is left the note is "Bug fixes and
 improvements.". Output is capped at Play's 500 characters on a line boundary. To
-change a note, change the commit subject before release-please cuts the release
-(edit the release PR's CHANGELOG), not the Play Console.
+change a note, edit the CHANGELOG entry in the release PR just before merging it
+(release-please rewrites it on the next push to main), not the Play Console.
 
 ## Re-running a publish
 
@@ -51,8 +51,9 @@ gh workflow run android-release.yml -f track=internal -f release-status=complete
 
 Play rejects a versionCode it already has, so a version that published cannot be
 re-published; that needs a new release. For an app that has never been rolled out
-Play accepts only `release-status=draft`. The first ever upload cannot go through the
-API at all: dispatch with `-f publish=false` and upload the artifact in Play Console.
+Play accepts only `release-status=draft`. If the API refuses the first ever upload,
+dispatch with `-f publish=false` and upload the artifact in Play Console
+([LIFECYCLE.md](../../docs/LIFECYCLE.md#notes)).
 
 ## Promote and roll out
 

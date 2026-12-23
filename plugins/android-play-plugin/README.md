@@ -7,7 +7,7 @@ tester groups, user grants. CI
 pushes them; nobody edits the Play Console by hand, and the weekly status run
 reports anything that drifted.
 
-Used by laurigates/CleanScope (Tauri) and laurigates/catchpad (Gradle).
+Works for any app that builds an AAB; used with a Tauri and a Gradle project.
 
 ## Skills
 
@@ -73,11 +73,15 @@ The plugin directory is also a composite action, so CI runs the same playctl as 
 skills, pinned by commit SHA:
 
 ```yaml
-- uses: laurigates/claude-plugins/android-play-plugin@<sha> # android-play-plugin
+- uses: laurigates/claude-plugins/plugins/android-play-plugin@<sha> # android-play-plugin
   with:
     service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
     args: push --dry-run
 ```
+
+Commits from before 2026-12-23 hold the action at
+`laurigates/claude-plugins/android-play-plugin`, without `plugins/`; a workflow that
+moves its pin past that date changes the path in the same edit.
 
 The action runs `uv run --locked --script`, so the Play key is only ever in a process
 with the google-auth and requests versions in `scripts/playctl.py.lock`. After
