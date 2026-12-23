@@ -227,8 +227,8 @@ echo $?  # Should be 2 (blocked)
 echo '{"tool_input": {"command": "git status"}}' | bash .claude/hooks/bash-antipatterns.sh
 echo $?  # Should be 0 (allowed)
 
-echo '{"tool_input": {"command": "git add a.txt && git commit -m x"}}' | bash .claude/hooks/bash-safety.sh
-echo $?  # Should be 2 (blocked - chained index writers cause lock race conditions)
+echo '{"tool_input": {"command": "git add -A && git commit -m x"}}' | bash .claude/hooks/bash-safety.sh
+echo $?  # Should be 2 (blocked - broad staging)
 ```
 
 ### Customization

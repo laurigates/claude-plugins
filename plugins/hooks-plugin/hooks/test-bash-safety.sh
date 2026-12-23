@@ -165,16 +165,42 @@ for chain in \
     "git rm a.ts && git add b.ts" \
     "git reset HEAD~1 && git add a.ts" \
     "git add .github/x.yml && git commit -m msg" \
-    "git add -- a.ts b.ts c.ts"; do
-    assert_exit "'$chain' is allowed" 0 "$chain"
+    "git add -- a.ts b.ts c.ts" \
+    "cd r && git remote add . x" \
+    "git add ./a.ts .env.example && git commit -m x" \
+    "git add -n . && git status" \
+    $'git commit -m "stage first\n\ncd x && git add -A"' \
+    $'git commit -m "stage; git add . is bad\n"' \
+    $'git commit -m "$(cat <<\'EOF\'\nsay "hi"\ngit add -A\nEOF\n)"'; do
+    assert_exit_complex "'${chain//$'\n'/ }' is allowed" 0 "$chain"
 done
 
 for chain in \
     "git add . && git commit -m 'fix: thing'" \
     "cd repo && git add -A && git commit -m msg" \
     "git status; git add --all" \
-    "cd repo && git -C sub add . && git commit -m msg"; do
-    assert_exit "GUARD: '$chain' still blocks (broad staging)" 2 "$chain"
+    "cd repo && git -C sub add . && git commit -m msg" \
+    "git add .&& git commit -m x" \
+    "git add ./ && git commit -m x" \
+    "cd repo && git add -- . && git commit -m x" \
+    "git add -v . && git commit -m x" \
+    "git add -vA && git commit -m x" \
+    "git add -v -A && git commit -m x" \
+    "git add src . && git commit -m x" \
+    "cd repo && git add \".\" && git commit -m x" \
+    "git add :/ && git commit -m x" \
+    "git add * && git commit -m x" \
+    "(git add -A && git commit -m x)" \
+    "{ git add -A && git commit -m x; }" \
+    "if true; then git add -A; fi" \
+    "for i in 1; do git add -A; done" \
+    "sudo git add -A" \
+    "X=1 git add -A" \
+    "time git add -A" \
+    "true & git add -A && git commit -m x" \
+    "git stage -A" \
+    $'git add \\\n  . && git commit -m x'; do
+    assert_exit_complex "GUARD: '${chain//$'\n'/ }' still blocks (broad staging)" 2 "$chain"
 done
 
 # A chain written in a heredoc body or a quoted argument is data (#1587).

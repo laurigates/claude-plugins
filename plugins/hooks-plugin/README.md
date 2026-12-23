@@ -29,7 +29,7 @@ A PreToolUse hook that intercepts Bash commands and blocks those that should use
 | `timeout cmd` | Remove timeout (human approval time exceeds it); append `# allow-timeout` for genuinely-unbounded processes (#2041) |
 | Multi-grep test parsing | Use `--reporter=json` instead |
 
-The safety blocks (`git add -A`, git chains, `reset --hard`, `curl | sh`, fork
+The safety blocks (`git add -A`, `reset --hard`, `curl | sh`, fork
 bombs, `chmod 777`, block-device writes) are in `bash-safety.sh`, below.
 
 The three write rows share one scratch context: a `cd` into `/tmp`, a variable

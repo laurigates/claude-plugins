@@ -154,8 +154,8 @@ mask_quoted_content() {
 # whole command string don't false-positive on literal text inside a heredoc
 # body. The main offender is `gh pr create --body "$(cat <<'EOF' ... EOF)"` whose
 # body may contain example shell commands that are documentation, not executable
-# code. (Consumed here by the three `^`-anchored blocks — git add -A, git reset
-# --hard, git push -u — and, via COMMAND_NO_STRINGS, broad staging in a chain.)
+# code. (Consumed here by the `^`-anchored blocks — git reset --hard, git push -u.
+# The broad-staging block reads git_add_args instead.)
 #
 # `^`-ANCHORED DETECTORS MUST SCAN THIS VIEW (issue #2431).
 #
@@ -198,17 +198,142 @@ COMMAND_NO_HEREDOC=$(echo "$COMMAND" | LC_ALL=C awk '
 # Strip trailing `#` comments from the heredoc-stripped view (issue #2106). Done
 # AFTER heredoc stripping (not before) so comment removal only ever touches the
 # executable command text that survives heredoc stripping — never a heredoc body
-# line (already gone) or its closing delimiter. Because COMMAND_NO_STRINGS
-# derives from COMMAND_SHELL_ONLY, every detector keyed off those views (the
-# `^`-anchored git blocks and broad staging in a chain) becomes comment-immune in one place.
+# line (already gone) or its closing delimiter.
 COMMAND_SHELL_ONLY=$(strip_trailing_comments "$COMMAND_NO_HEREDOC")
 
-# A further-stripped view with quoted-string literals removed (on top of the
-# heredoc stripping above). The broad-staging check inside a chain needs real
-# operands, not literal text inside a quoted `--body`/`--title` argument — e.g. a
-# `gh issue create --body "... && git add . ..."` that only documents one (#1587).
-# shellcheck disable=SC2001  # bash pattern substitution can't do `[^']*` char class
-COMMAND_NO_STRINGS=$(echo "$COMMAND_SHELL_ONLY" | sed "s/'[^']*'//g; s/\"[^\"]*\"//g")
+# git_add_args COMMAND — what every `git add` (or `git stage`) in a command
+# names, one line per argument: DIR<0x1f>FLAGS<0x1f>ARG. DIR is the directory
+# the add runs in, relative to the start ("." when unchanged), after `cd` and
+# `git -C`. FLAGS holds `f` for -f/--force and `n` for -n/--dry-run. ARG has its
+# quotes removed; an argument only the shell can resolve (a variable, a
+# substitution, a brace list) is a lone `$`. An add without arguments prints an
+# empty ARG. Quoted text, comments and heredoc bodies are data, never commands.
+# Kept identical in hooks-plugin/hooks/bash-safety.sh and
+# documentation-plugin/hooks/public-repo-leak-gate.sh (no shared file: each hook
+# must work when only its own plugin is installed);
+# test-public-repo-leak-gate.sh compares the two.
+git_add_args() {
+    printf '%s\n' "$1" | LC_ALL=C awk -v SQ="'" '
+    function endword() {
+        if (!inw) return
+        if (skip) skip = 0
+        else { nw++; W[nw] = dyn ? "$" : w; Q[nw] = quoted }
+        w = ""; inw = 0; dyn = 0; quoted = 0
+    }
+    function join(d, x) {
+        if (x ~ /^[\/~]/) return x
+        return (d == ".") ? x : d "/" x
+    }
+    function endstmt(   i, k, d, fl, n, b, opts) {
+        endword(); skip = 0; n = nw; nw = 0
+        i = 1
+        while (i <= n) {
+            if (W[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { i++; continue }
+            if (!Q[i] && W[i] ~ /^(\{|!|if|then|elif|else|while|until|do|time)$/) { i++; continue }
+            b = W[i]; sub(/^.*\//, "", b)
+            if (b ~ /^(sudo|command|env|nice|nohup|exec|builtin|time)$/) {
+                i++
+                while (i <= n && W[i] ~ /^-/) i += (W[i] ~ /^-[ugn]$/) ? 2 : 1
+                continue
+            }
+            break
+        }
+        if (i > n) return
+        if (W[i] == "cd") {
+            i++; while (i <= n && W[i] ~ /^-[LPe-]/) i++
+            cwd = (i <= n) ? join(cwd, W[i]) : "~"
+            return
+        }
+        b = W[i]; sub(/^.*\//, "", b)
+        if (b != "git") return
+        d = cwd; i++
+        while (i <= n && W[i] ~ /^-/) {
+            if (W[i] == "-C") { d = join(d, W[i + 1]); i += 2 }
+            else if (W[i] ~ /^(-c|--git-dir|--work-tree|--namespace|--config-env)$/) i += 2
+            else i++
+        }
+        if (i > n || (W[i] != "add" && W[i] != "stage")) return
+        fl = ""; opts = 1
+        for (k = i + 1; k <= n; k++) {
+            if (W[k] == "--") break
+            if (W[k] == "--force" || W[k] ~ /^-[A-Za-z]*f/) fl = fl "f"
+            if (W[k] == "--dry-run" || W[k] ~ /^-[A-Za-z]*n/) fl = fl "n"
+        }
+        if (i == n) print d US fl US
+        for (k = i + 1; k <= n; k++) {
+            if (opts && W[k] == "--") { opts = 0; continue }
+            print d US fl US (!opts && W[k] ~ /^-/ ? "./" W[k] : W[k])
+        }
+    }
+    # p is on the first `<` of `<<`; leaves it on the last delimiter character.
+    function heredoc_open(   c) {
+        p += 2; nh++; HD[nh] = 0; H[nh] = ""
+        if (substr(text, p, 1) == "-") { HD[nh] = 1; p++ }
+        while (substr(text, p, 1) ~ /[ \t]/) p++
+        while (p <= n && (c = substr(text, p, 1)) !~ /[ \t\n;&|()<>]/) {
+            if (c != SQ && c != "\"" && c != "\\") H[nh] = H[nh] c
+            p++
+        }
+        p--
+    }
+    # p is on the newline that ends the line with the `<<`.
+    function heredoc_skip(   h, rest, e, line) {
+        for (h = 1; h <= nh; h++) {
+            while (p < n) {
+                rest = substr(text, p + 1); e = index(rest, "\n")
+                line = substr(rest, 1, e - 1); p += e
+                if (HD[h]) sub(/^\t+/, "", line)
+                if (line == H[h]) break
+            }
+        }
+        nh = 0
+    }
+    { text = text $0 "\n" }
+    END {
+        US = sprintf("%c", 31); cwd = "."; n = length(text); st = 0; depth = 0; nh = 0
+        for (p = 1; p <= n; p++) {
+            c = substr(text, p, 1)
+            if (st == 1) { if (c == SQ) st = 0; else w = w c; continue }
+            if (st == 2) {
+                if (c == "\\") {
+                    p++; c = substr(text, p, 1)
+                    if (c != "\n") w = w (c ~ /["\\$`]/ ? "" : "\\") c
+                } else if (c == "\"") st = 0
+                # "$(cat <<EOF … )": the body may hold quotes of its own.
+                else if (dyn && c == "<" && substr(text, p, 3) ~ /^<<[^<]/) heredoc_open()
+                else if (c == "\n" && nh) heredoc_skip()
+                else { if (c == "$" || c == "`") dyn = 1; w = w c }
+                continue
+            }
+            if (c == "\\") {
+                p++; c = substr(text, p, 1)
+                if (c != "\n") { w = w c; inw = 1; quoted = 1 }
+            } else if (c == SQ) { st = 1; inw = 1; quoted = 1 }
+            else if (c == "\"") { st = 2; inw = 1; quoted = 1 }
+            else if (c == " " || c == "\t") endword()
+            else if (c == "#" && !inw) {
+                while (p < n && substr(text, p + 1, 1) != "\n") p++
+            } else if (c == "\n") {
+                endstmt()
+                heredoc_skip()
+            } else if (c == "<" && substr(text, p, 3) == "<<<") { endword(); skip = 1; p += 2 }
+            else if (c == "<" && substr(text, p + 1, 1) == "<") {
+                endword(); heredoc_open()
+            } else if (c == "<" || c == ">" || (c == "&" && substr(text, p + 1, 1) == ">")) {
+                if (inw && !quoted && w ~ /^[0-9]+$/) { w = ""; inw = 0 }
+                endword(); skip = 1
+                while (substr(text, p + 1, 1) ~ /[>&|]/) p++
+            } else if (c == "(") { endstmt(); depth++; D[depth] = cwd }
+            else if (c == ")") { endstmt(); if (depth > 0) { cwd = D[depth]; depth-- } }
+            else if (c == ";" || c == "&" || c == "|" || c == "`") endstmt()
+            else {
+                if (c == "$" || (c == "{" && inw) || (c == "{" && substr(text, p + 1, 1) !~ /[ \t\n]/)) dyn = 1
+                w = w c; inw = 1
+            }
+        }
+        endstmt()
+    }' 2>/dev/null
+}
 
 # Function to output a blocking message (exit code 2 = blocking error)
 block() {
@@ -220,18 +345,16 @@ block() {
 # These can accidentally include sensitive files (.env, credentials) or large binaries.
 # Pattern handles git global flags like -C <path> before the subcommand.
 #
-# Scans COMMAND_SHELL_ONLY (issue #2431): `^` matches the start of every LINE, so
-# a heredoc-body line reading "git add -A is discouraged because…" — prose in a
-# commit message or issue body — was blocked as if it staged anything. A genuine
-# `git add -A` on its own line of a multi-line command is still caught.
-#
-# After `&&`, `||` or `;` the same command is matched on COMMAND_NO_STRINGS, so
-# a quoted mention stays data. `cd repo && git add -A && git commit` was held
-# only by the git-chain block, which #4072 removed: `&&` starts a command after
-# the previous one exited and released index.lock, so a chain cannot race itself
-# (experiments/git-chain-index-lock).
-if grep -Eq '^\s*git\s+(.+\s+)?add\s+(-A|--all|\.(\s|$))' <<<"$COMMAND_SHELL_ONLY" ||
-    grep -Eq '(&&|\|\||;)\s*git\s+([^;&|]+\s+)?add\s+(-A|--all|\.(\s|;|&|$))' <<<"$COMMAND_NO_STRINGS"; then
+# Reads the arguments git_add_args finds, not the raw text: a `git add` in a
+# quoted message, a comment or a heredoc body (issue #2431) stages nothing, and
+# one after `&&`, in a subshell, behind `sudo` or with other flags or paths
+# around the `.` does. The git-chain block used to hold the chained forms; #4072
+# removed it, because `&&` starts a command after the previous one exited and
+# released index.lock (experiments/git-chain-index-lock). `git add -n` only
+# prints what it would stage, so it passes.
+if git_add_args "$COMMAND" | awk -F '\037' '
+    $2 !~ /n/ && $3 ~ /^(--all|--no-ignore-removal|-[A-Za-z]*A[A-Za-z]*|\.\/?|:\/?|:\/\*|\*)$/ { hit = 1 }
+    END { exit !hit }'; then
     block "REMINDER: Avoid broad staging commands like 'git add -A', 'git add --all', or 'git add .'.
 These can accidentally include sensitive files (.env, credentials) or large binaries.
 
