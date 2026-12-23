@@ -3,10 +3,10 @@ name: design-by-contract
 description: Design with explicit contracts — preconditions, postconditions, invariants, guard clauses. Use when designing a function/class, hardening a boundary, or adding assertions.
 args: "[target]"
 argument-hint: "function|class|module|diff to give contracts; omit for current change"
-allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git log *), TodoWrite
+allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git status *), TodoWrite
 created: 2026-06-23
-modified: 2026-06-23
-reviewed: 2026-06-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design by Contract
@@ -53,8 +53,8 @@ should catch, and never let an assertion guard external input.
 Parse `$ARGUMENTS`:
 
 - **Target** (optional, first positional) — a function, class, module, or diff
-  to give contracts. If absent, default to the current change (`git diff HEAD` +
-  staged) and say so.
+  to give contracts. If absent, default to the current change (`git diff HEAD`,
+  plus new files that `git status --short` lists as `??`) and say so.
 
 ## Execution
 

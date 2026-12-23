@@ -3,10 +3,10 @@ name: design-legacy-seams
 description: Get legacy code under test before changing it — find seams, write characterization tests. Use when changing untested code, breaking dependencies, or taming legacy.
 args: "[target]"
 argument-hint: "file|class|function|diff to bring under test; omit for current change"
-allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(git log *), TodoWrite
+allowed-tools: Read, Grep, Glob, Edit, Write, Bash(git diff *), Bash(git status *), TodoWrite
 created: 2026-06-23
-modified: 2026-06-23
-reviewed: 2026-06-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Design: Legacy Code Seams
@@ -51,8 +51,8 @@ seam the test needs.
 Parse `$ARGUMENTS`:
 
 - **Target** (optional, first positional) — a file, class, function, or diff to
-  bring under test. If absent, default to the current change (`git diff HEAD` +
-  staged) and say so.
+  bring under test. If absent, default to the current change (`git diff HEAD`,
+  plus new files that `git status --short` lists as `??`) and say so.
 
 ## Execution
 
@@ -82,7 +82,9 @@ that the seam you introduce is often an **Adapter** (see
 Pin the **current** behaviour, not the intended behaviour:
 
 1. Write a test that calls the code and asserts whatever it *currently* returns.
-2. Run it; if it fails, **change the assertion to match actual output** (you are
+2. Run it with the project's runner (`uv run pytest <file>`,
+   `npx vitest run <file>`, `cargo test <name>`, `go test -run <Name> ./...`);
+   if it fails, **change the assertion to match actual output** (you are
    documenting reality, not judging it).
 3. Add cases until the branches you're about to touch are covered. A surprising
    characterized behaviour is a *finding* — flag it, don't silently "fix" it yet.
