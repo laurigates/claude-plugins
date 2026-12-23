@@ -22,8 +22,14 @@ stays plain text everywhere else.
 | Deciding when to emit colour and which colour means what | Writing the script itself: quoting, traps, portability — `tools-plugin:shell-expert` |
 | Laying out blocks, aligned fields, prompts and a closing tally | Exposing a module through CLI subcommands and smoke-testing it — `tools-plugin:cli-smoke-recipes` |
 
-One script can serve both readers: style for the TTY, and keep the piped form
-plain so tests, logs and agents read it unchanged.
+One script can serve both readers when it makes two separate decisions:
+
+1. **Layout:** the terminal (`[ -t 1 ]`) or an explicit option picks the human
+   or the machine form.
+2. **Colour:** `NO_COLOR` / `FORCE_COLOR` apply inside the human form only.
+
+With one shared decision, a caller that exports `FORCE_COLOR` (some
+tmux configs set `FORCE_COLOR=3` in every pane) puts escape codes in the form an agent parses.
 
 ## When to Colour
 
@@ -31,14 +37,15 @@ plain so tests, logs and agents read it unchanged.
 |---|---|---|
 | `NO_COLOR` set and non-empty | off — wins over `FORCE_COLOR` / `CLICOLOR_FORCE` | [no-color.org](https://no-color.org) |
 | Explicit flag (`--color=always\|never`) | as requested — no-color.org lets per-invocation flags override `NO_COLOR` | no-color.org |
-| `FORCE_COLOR` or `CLICOLOR_FORCE` set (non-empty / non-`0`) | on, even when piped | de-facto convention |
+| `FORCE_COLOR` or `CLICOLOR_FORCE` set, non-empty and not `0` | on, even when piped | de-facto convention |
 | stdout is a TTY (`[ -t 1 ]`) | on | default |
 | otherwise (pipe, file, CI log) | off | default |
 
 - Decide **stderr separately** (`[ -t 2 ]`) when error lines go there:
   `cmd 2>err.log` leaves stdout on the terminal but stderr in a file.
 - `TERM=dumb` is a reasonable extra "off" signal; several libraries check it.
-- Piped output stays plain, so `grep`, tests and agents never see `\033[`.
+- `FORCE_COLOR=0` does not force colour, so a bare `-n` test on it is wrong.
+- Without a force variable, piped output stays plain.
 
 ## Semantic Palette
 
@@ -88,7 +95,14 @@ Define the colour variables once; when colour is off they are empty strings,
 so call sites never branch.
 
 ```bash
-if [ -z "${NO_COLOR:-}" ] && { [ -n "${FORCE_COLOR:-}" ] || [ -t 1 ]; }; then
+use_color() {   # $1 = file descriptor
+    [ -z "${NO_COLOR:-}" ] || return 1
+    case "${FORCE_COLOR:-0}" in 0) ;; *) return 0 ;; esac
+    case "${CLICOLOR_FORCE:-0}" in 0) ;; *) return 0 ;; esac
+    [ -t "$1" ]
+}
+
+if use_color 1; then
     C_BOLD=$'\033[1m' C_DIM=$'\033[2m' C_RED=$'\033[31m' C_GREEN=$'\033[32m'
     C_YELLOW=$'\033[33m' C_CYAN=$'\033[36m' C_RESET=$'\033[0m'
 else
@@ -107,7 +121,7 @@ field() { printf '   %s%-8s%s %s\n' "${3:-$C_DIM}" "$1" "$C_RESET" "$2"; }
 | Pass colours as `%s` arguments | A `%` in user data cannot corrupt the format |
 | Padding with `%-8s` on the **label only** | Escape codes count toward printf width; keep them outside the padded field |
 | `tput setaf` only when terminfo lookup matters | Exotic terminals; it forks a process per call and fails under `TERM=dumb` or no `TERM` |
-| `CLICOLOR_FORCE` | Add a `[ -n "${CLICOLOR_FORCE:-}" ]` alternative beside the `FORCE_COLOR` test if your users set it |
+| `use_color 2` for a second set of variables used by `err` | stderr can be a file while stdout is the terminal |
 
 ## Other Languages
 
@@ -129,14 +143,15 @@ handling differs — check the column before relying on `NO_COLOR` alone.
 
 Capture output through a pipe (`out=$(cmd)`), which makes stdout a non-TTY.
 
-The caller's environment leaks in otherwise (tmux sets `FORCE_COLOR=3` in
-every pane), so the test setup runs `unset FORCE_COLOR NO_COLOR CLICOLOR_FORCE`
+The caller's environment leaks in otherwise (a tmux config may set
+`FORCE_COLOR=3` in every pane), so the test setup runs `unset FORCE_COLOR NO_COLOR CLICOLOR_FORCE`
 and then sets each one explicitly per case, as the assertion table does.
 
 | Assertion | Shape |
 |---|---|
 | Piped output is plain | `out=$(cmd); ! grep -q $'\033\[' <<<"$out"` |
 | `FORCE_COLOR` colours piped output | `out=$(FORCE_COLOR=1 cmd); grep -q $'\033\[' <<<"$out"` |
+| `FORCE_COLOR=0` does not | `out=$(FORCE_COLOR=0 cmd); ! grep -q $'\033\[' <<<"$out"` |
 | `NO_COLOR` beats `FORCE_COLOR` | `out=$(NO_COLOR=1 FORCE_COLOR=1 cmd); ! grep -q $'\033\[' <<<"$out"` |
 | stderr gated separately (if applicable) | `err=$(cmd 2>&1 >/dev/null)` and the same three checks |
 
@@ -148,7 +163,7 @@ fail — read *which* tests fail, not the count:
 | Mutant | Expected failures |
 |---|---|
 | condition → `if false; then` (always off) | the `FORCE_COLOR` test |
-| condition → `if true; then` (always on) | the piped-plain test and the `NO_COLOR` test |
+| condition → `if true; then` (always on) | the piped-plain, `FORCE_COLOR=0` and `NO_COLOR` tests |
 
 `grep -c` the condition first so the substitution hits exactly one site, and
 run the unmutated control alongside so pre-existing failures are not
