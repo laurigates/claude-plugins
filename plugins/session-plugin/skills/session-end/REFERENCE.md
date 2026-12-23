@@ -22,25 +22,23 @@ reason rather than treating every `false` alike:
 Never re-run for `auth`, `cloud-restricted`, `no-cli`, or `no-remote`: re-running
 cannot change any of them. In every case the
 GitHub-derived counts stay **unqueried**, not zero — so the taskwarrior-sync
-redundancy test in Step 4 must not use them as evidence a follow-up is
+redundancy test in Step 3 must not use them as evidence a follow-up is
 untracked.
 
 ## Blueprint auto-drain (ADR-0020 level 1)
 
-When the qualifying repo's `docs/blueprint/manifest.json` has
-`automation.autonomy_level` ≥ 1 **and**
-`task_registry["feature-tracker-sync"].enabled == true` **and**
-`task_registry["feature-tracker-sync"].auto_run == true`, the Blueprint
-tracker-sync pass is **auto-confirmed**: leave it out of the Step 3 question,
-run it in Step 4 order without asking, and report a one-line receipt in Step 5
-(`Blueprint tracker-sync: drained N WO(s) automatically (auto_run)`). All other
-passes still go through the Step 3 confirmation. The gate requires all three —
-a task the owner disabled (`enabled: false`) must never auto-run unattended
-even when `auto_run: true` and `autonomy_level >= 1` (issue #2358). The
-`enabled` check uses `== true`, not `!= false`: a manifest that omits the
-`enabled` key entirely reads as disabled (the safe default), consistent with
-how `// 0` already defaults a missing `autonomy_level`. Check the gate with:
+The Step 2 gate puts the Blueprint tracker-sync drain in the **Act** lane only
+when all three manifest fields allow it: `automation.autonomy_level` ≥ 1,
+`task_registry["feature-tracker-sync"].enabled == true` and
+`task_registry["feature-tracker-sync"].auto_run == true`. It then runs in
+Step 3 without a question, and Step 5 reports a one-line receipt
+(`Blueprint tracker-sync: drained N WO(s) automatically (auto_run)`). Any other
+combination puts the drain in the Ask lane, confirmed in Step 4.
 
-```sh
-jq -r 'if ((.automation.autonomy_level // 0) >= 1) and (.task_registry["feature-tracker-sync"].enabled == true) and (.task_registry["feature-tracker-sync"].auto_run == true) then "auto" else "ask" end' docs/blueprint/manifest.json 2>/dev/null
-```
+- A task the owner disabled (`enabled: false`) must never auto-run unattended,
+  even with `auto_run: true` and `autonomy_level >= 1` (issue #2358).
+- The check is `== true`, not `!= false`: a manifest that omits the `enabled`
+  key reads as disabled (the safe default), as `// 0` already does for a
+  missing `autonomy_level`.
+
+The `jq` command that evaluates the gate is in [SKILL.md](SKILL.md), Step 2.
