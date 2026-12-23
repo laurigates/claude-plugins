@@ -5,7 +5,7 @@
 # evaluate-plugin-batch calls workflow('evaluate-plugin:evaluate-skill', ...).
 # That name resolves only when all of these hold, and a mismatch throws at run
 # time with no CI signal:
-#   1. evaluate-plugin/.claude-plugin/plugin.json `workflows` lists the
+#   1. plugins/evaluate-plugin/.claude-plugin/plugin.json `workflows` lists the
 #      evaluate-skill template, and the listed file exists.
 #   2. The template's meta.name is `evaluate-skill`.
 #   3. The batch caller's EVALUATE_SKILL_WORKFLOW literal equals
@@ -16,7 +16,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-plugin_dir="$root/evaluate-plugin"
+plugin_dir="$root/plugins/evaluate-plugin"
 manifest="$plugin_dir/.claude-plugin/plugin.json"
 batch_wf="$plugin_dir/skills/evaluate-plugin-batch/workflows/evaluate-plugin-batch.workflow.js"
 expected_rel="./skills/evaluate-skill/workflows/evaluate-skill.workflow.js"

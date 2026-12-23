@@ -275,10 +275,10 @@ for script in $SCRIPTS; do
     #
     # Known blind spots (this is a line scanner, not a shell parser): a `<<WORD`
     # inside a multi-line quoted string is taken for a heredoc and the lines up
-    # to the next WORD are skipped (hooks-plugin/hooks/bash-antipatterns.sh had
+    # to the next WORD are skipped (plugins/hooks-plugin/hooks/bash-antipatterns.sh had
     # one); and the shape inside a string run by eval (`check "..." "printf
     # '%s' \"\$out\" | grep -q x"`) has escaped quotes and is not matched.
-    if [[ "$REL_PATH" =~ (^|/)tests/[^/]+\.sh$|^[^/]+/hooks/test-[^/]+\.sh$ ]] \
+    if [[ "$REL_PATH" =~ (^|/)tests/[^/]+\.sh$|^plugins/[^/]+/hooks/test-[^/]+\.sh$ ]] \
         && grep -qE '^[[:space:]]*set[[:space:]].*pipefail' "$script"; then
         PIPE_GREP_Q_LINES=$(awk '
             BEGIN {

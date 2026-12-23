@@ -75,9 +75,9 @@
 #
 # THE DECLARED AGENT BUDGET
 # A multi-agent run is billed by how many agents it creates, and the runtime
-# guard (hooks-plugin/hooks/workflow-scale-guard.sh) asks before any script it
+# guard (plugins/hooks-plugin/hooks/workflow-scale-guard.sh) asks before any script it
 # cannot count. So the framing section states the count, and this check runs the
-# SAME estimator (hooks-plugin/hooks/workflow-scale-estimate.py) against it:
+# SAME estimator (plugins/hooks-plugin/hooks/workflow-scale-estimate.py) against it:
 #
 #   * every site counted (VERDICT OK/OVER_LIMIT/NO_AGENTS): the declaration is a
 #     bare integer equal to ESTIMATE — `**Agent budget:** 4`
@@ -309,7 +309,7 @@ command -v python3 >/dev/null 2>&1 || python_ok=0
 
 # The estimator is resolved from THIS script's location, not --project-dir, so a
 # fixture tree is judged by the real estimator.
-ESTIMATOR="$SCRIPT_DIR/../hooks-plugin/hooks/workflow-scale-estimate.py"
+ESTIMATOR="$SCRIPT_DIR/../plugins/hooks-plugin/hooks/workflow-scale-estimate.py"
 budgets_checked=0
 declare -a budget_rows=()
 
@@ -330,7 +330,7 @@ check_agent_budget() {
     decl="${decl%% — *}"
     decl="${decl%"${decl##*[![:space:]]}"}"  # trim trailing whitespace
     if [ -z "$decl" ]; then
-        add_error "TYPE=missing_agent_budget FILE=$rel MSG=the '## Workflow harness (template)' section must declare '**Agent budget:** N' (every agent() site counted) or '**Agent budget:** C + k x <items>' (some are not); a skill with several templates may declare '**Agent budget (${js##*/}):**' per file — run hooks-plugin/hooks/workflow-scale-estimate.py on the file for the numbers"
+        add_error "TYPE=missing_agent_budget FILE=$rel MSG=the '## Workflow harness (template)' section must declare '**Agent budget:** N' (every agent() site counted) or '**Agent budget:** C + k x <items>' (some are not); a skill with several templates may declare '**Agent budget (${js##*/}):**' per file — run plugins/hooks-plugin/hooks/workflow-scale-estimate.py on the file for the numbers"
         return
     fi
     [ "$python_ok" -eq 1 ] || return

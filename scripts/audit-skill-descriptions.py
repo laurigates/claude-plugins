@@ -80,7 +80,7 @@ def classify_length(description) -> tuple[str, int]:
 
 
 def find_skills(root: Path) -> list[Path]:
-    """Return all SKILL.md / skill.md files under *-plugin directories.
+    """Return all SKILL.md / skill.md files under plugins/*-plugin directories.
 
     Both globs are needed. On a case-SENSITIVE filesystem (Linux, CI) a
     genuinely lowercase `skill.md` is matched only by the second glob — see
@@ -100,7 +100,7 @@ def find_skills(root: Path) -> list[Path]:
     """
     skills: list[Path] = []
     seen: set[tuple[int, int]] = set()
-    for plugin_dir in sorted(root.glob("*-plugin")):
+    for plugin_dir in sorted(root.glob("plugins/*-plugin")):
         if not plugin_dir.is_dir():
             continue
         skills_dir = plugin_dir / "skills"
@@ -193,8 +193,8 @@ def classify(description) -> str:
 
 
 def plugin_of(skill_path: Path) -> str:
-    rel = skill_path.relative_to(REPO_ROOT)
-    return rel.parts[0]
+    """plugins/<plugin>/skills/... -> <plugin>."""
+    return skill_path.relative_to(REPO_ROOT).parts[1]
 
 
 def skill_slug(skill_path: Path) -> str:

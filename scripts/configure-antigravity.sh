@@ -72,7 +72,7 @@ selected = set(sys.argv[4:])
 # Collect the plugin skill directories in this repo (only the selected
 # plugins' when --plugin was given)
 marketplace_paths = []
-for p in sorted(repo_root.glob("*-plugin")):
+for p in sorted(repo_root.glob("plugins/*-plugin")):
     if selected and p.name not in selected:
         continue
     skills_dir = p / "skills"

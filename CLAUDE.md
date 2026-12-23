@@ -100,7 +100,7 @@ This repo runs `blueprint-plugin` against itself in a deliberately constrained m
 
 **Autonomy level 3 is consumer-only (ADR-0020, #2005).** This repo stays at `automation.autonomy_level: 1` and never runs the level-3 out-of-band pipeline; `/blueprint:autonomy-level3` scaffolds it into downstream repos that opt in.
 
-Blueprint bookkeeping commits are `chore(blueprint): …` and touch only `docs/blueprint/`. The `chore` type keeps the plugin unpublished, not the scope: release-please routes by files touched, so `fix(blueprint): …` on a file inside `blueprint-plugin/` **would** publish. Scope table: [`docs/blueprint/README.md`](docs/blueprint/README.md) § Commit-scope convention.
+Blueprint bookkeeping commits are `chore(blueprint): …` and touch only `docs/blueprint/`. The `chore` type keeps the plugin unpublished, not the scope: release-please routes by files touched, so `fix(blueprint): …` on a file inside `plugins/blueprint-plugin/` **would** publish. Scope table: [`docs/blueprint/README.md`](docs/blueprint/README.md) § Commit-scope convention.
 
 ## Conventions
 

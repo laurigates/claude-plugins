@@ -39,7 +39,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-skill_dir="obsidian-plugin/skills"
+skill_dir="plugins/obsidian-plugin/skills"
 audit_skills=(vault-orphans vault-wikilinks vault-mocs vault-tags vault-stubs)
 
 errors=0

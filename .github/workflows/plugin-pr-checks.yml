@@ -49,13 +49,13 @@ jobs:
           # `${{ }}` into the shell (github-actions-security.md, item 2).
           BASE_REF: ${{ github.base_ref }}
         run: |
-          FILES=$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*-plugin/**' '.claude-plugin/marketplace.json' '**/skills/**' | head -50)
+          FILES=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'plugins/*-plugin/**' '.claude-plugin/marketplace.json' '**/skills/**' | head -50)
 
           # Extract unique plugin directories affected.
           # Emit as a single space-separated line so downstream steps can
           # interpolate the value without bash splitting it across multiple
           # commands (see issue #1385).
-          PLUGINS=$(echo "$FILES" | grep -oP '^[a-z][^/]*-plugin' | sort -u | tr '\n' ' ')
+          PLUGINS=$(echo "$FILES" | grep -oP '^plugins/\K[a-z][^/]*-plugin' | sort -u | tr '\n' ' ')
           PLUGINS=${PLUGINS% }
           PLUGIN_COUNT=$(echo "$PLUGINS" | wc -w | tr -d ' ')
           echo "plugins=$PLUGINS" >> "$GITHUB_OUTPUT"
@@ -72,7 +72,7 @@ jobs:
           # is the plugin-scoped file list the plugin counts derive from — so
           # this path class is counted with its own diff.
           TEMPLATE_FILES=$(git diff --name-only "origin/$BASE_REF...HEAD" \
-            -- '*-plugin/templates/**' 'renovate.json' | grep -c . || true)
+            -- 'plugins/*-plugin/templates/**' 'renovate.json' | grep -c . || true)
           echo "template_count=$TEMPLATE_FILES" >> "$GITHUB_OUTPUT"
 
       - name: Run plugin compliance checks
@@ -138,10 +138,10 @@ jobs:
         # `ISSUE_COUNT=` are the roll-up.
         run: |
           bash scripts/run-skill-script-tests.sh \
-            --only 'blueprint-plugin/scripts/tests/test-check-generated-rules-registration.sh' \
-            --only 'blueprint-plugin/scripts/tests/test-register-generated-rules.sh' \
-            --only 'evaluate-plugin/scripts/tests/test-golden-set-evals.sh' \
-            --only 'evaluate-plugin/skills/evaluate-context-engineering/scripts/tests/test-check-context-engineering.sh' \
+            --only 'plugins/blueprint-plugin/scripts/tests/test-check-generated-rules-registration.sh' \
+            --only 'plugins/blueprint-plugin/scripts/tests/test-register-generated-rules.sh' \
+            --only 'plugins/evaluate-plugin/scripts/tests/test-golden-set-evals.sh' \
+            --only 'plugins/evaluate-plugin/skills/evaluate-context-engineering/scripts/tests/test-check-context-engineering.sh' \
             --only 'scripts/tests/test-agentic-audit-precompute.sh' \
             --only 'scripts/tests/test-blueprint-health-report.sh' \
             --only 'scripts/tests/test-check-agent-failure-contract.sh' \
@@ -341,11 +341,11 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           CHANGED=$(git diff --name-only --diff-filter=d "origin/$BASE_REF...HEAD")
-          GONE=$(git diff --name-only --diff-filter=DR "origin/$BASE_REF...HEAD" | grep -cE '^[^/]+-plugin/skills/[^/]+/SKILL\.md$' || true)
+          GONE=$(git diff --name-only --diff-filter=DR "origin/$BASE_REF...HEAD" | grep -cE '^plugins/[^/]+-plugin/skills/[^/]+/SKILL\.md$' || true)
           if [ "$GONE" != 0 ] || grep -qE '^scripts/(skill-shell-commands\.py|skill-grant-check-baseline\.txt|lib/(allowed_tools\.py|shell-commands\.awk|extract-md-elements\.py))$' <<<"$CHANGED"; then
-            SKILLS=$(printf '%s\n' *-plugin/skills/*/)
+            SKILLS=$(printf '%s\n' plugins/*-plugin/skills/*/)
           else
-            SKILLS=$(sed -nE 's#^([^/]+-plugin/skills/[^/]+)/.*#\1#p' <<<"$CHANGED" | sort -u | while read -r d; do [ -f "$d/SKILL.md" ] && echo "$d"; done)
+            SKILLS=$(sed -nE 's#^(plugins/[^/]+-plugin/skills/[^/]+)/.*#\1#p' <<<"$CHANGED" | sort -u | while read -r d; do [ -f "$d/SKILL.md" ] && echo "$d"; done)
           fi
           if [ -z "$SKILLS" ]; then
             echo "No skill changed."
@@ -401,7 +401,7 @@ jobs:
 
       - name: Check the PR issue-link prompt keeps its no-linked-issue opt-out
         # Same shape again: the artefact is a prompt STRING inside
-        # git-plugin/hooks.json (#3404). Its self-test is auto-discovered by
+        # plugins/git-plugin/hooks.json (#3404). Its self-test is auto-discovered by
         # run-skill-script-tests.sh.
         run: bash scripts/check-pr-issue-link-prompt.sh --strict
 
@@ -427,7 +427,7 @@ jobs:
         run: bash scripts/check-auto-resolve-mergeability-poll.sh
 
       - name: Check blueprint level-3 workflow templates
-        # The ADR-0020 level-3 workflow templates live in blueprint-plugin/templates/,
+        # The ADR-0020 level-3 workflow templates live in plugins/blueprint-plugin/templates/,
         # OUTSIDE .github/workflows/, so check-workflow-model.sh + actionlint do not
         # scan them. This guard (#2005) pins model/effort, script-injection safety,
         # and the loop-integrity invariants; the self-test step above proves it
@@ -441,7 +441,7 @@ jobs:
         # the guard (#2331) encodes concepts with several accepted spellings; the
         # self-test step above proves both halves (removal fails, reword passes)
         # before it gates, and covers the writer's own suite too.
-        run: bash blueprint-plugin/scripts/check-generated-rules-registration.sh --strict
+        run: bash plugins/blueprint-plugin/scripts/check-generated-rules-registration.sh --strict
 
       - name: Check this repo's blueprint id registry matches its documents
         # The id-registry engine (ADR-0027 Q4, #3550) rewrites
@@ -449,8 +449,8 @@ jobs:
         # the write-time hook. --check writes nothing and exits 1 when the
         # committed id_registry differs from what the engine derives, so a stale
         # registry is fixed in the PR that caused it instead of in the next
-        # session's unrelated diff. Fix: bash blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --project-dir .
-        run: bash blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
+        # session's unrelated diff. Fix: bash plugins/blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --project-dir .
+        run: bash plugins/blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
 
       - name: Check bundled workflow .js agent() model/effort
         # Bundled dynamic-workflow harnesses live at */skills/*/workflows/*.js —
@@ -526,7 +526,7 @@ jobs:
       - name: Check hook cues name resolvable skill IDs (#2682)
         # A slash command a hook EMITS is pasted straight into the `Skill` tool,
         # so the README `/<ns>:<name>` shorthand returns "Unknown skill" and
-        # costs a tool call. Enforced for code-quality-plugin/hooks; every other
+        # costs a tool call. Enforced for plugins/code-quality-plugin/hooks; every other
         # plugin's hooks are scanned ADVISORY-only and reported, so the
         # remaining sweep stays visible without going red on unfixed files. The
         # self-test step above proves the guard first.

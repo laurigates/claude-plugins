@@ -17,7 +17,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CHECK="${REPO_ROOT}/scripts/check-justfile-expert-gotchas.sh"
 CONTRACT="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
-REAL_SKILL="${REPO_ROOT}/tools-plugin/skills/justfile-expert"
+REAL_SKILL="${REPO_ROOT}/plugins/tools-plugin/skills/justfile-expert"
 
 pass=0
 fail=0
@@ -38,10 +38,10 @@ trap 'rm -rf "$WORK"' EXIT
 
 mk_fixture() { # mk_fixture <name> -> echoes the fixture project dir
   local d="$WORK/$1"
-  mkdir -p "$d/tools-plugin/skills/justfile-expert/references"
-  cp "$REAL_SKILL/SKILL.md" "$d/tools-plugin/skills/justfile-expert/"
+  mkdir -p "$d/plugins/tools-plugin/skills/justfile-expert/references"
+  cp "$REAL_SKILL/SKILL.md" "$d/plugins/tools-plugin/skills/justfile-expert/"
   if [ -f "$REAL_SKILL/references/gotchas.md" ]; then
-    cp "$REAL_SKILL/references/gotchas.md" "$d/tools-plugin/skills/justfile-expert/references/"
+    cp "$REAL_SKILL/references/gotchas.md" "$d/plugins/tools-plugin/skills/justfile-expert/references/"
   fi
   echo "$d"
 }
@@ -58,7 +58,7 @@ strip_in_section() { # strip_in_section <file> <heading> <token>
   ' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
-G="tools-plugin/skills/justfile-expert/references/gotchas.md"
+G="plugins/tools-plugin/skills/justfile-expert/references/gotchas.md"
 
 # A. real docs pass
 d=$(mk_fixture A)
@@ -66,7 +66,7 @@ check "A: real docs exit 0" "0" "$(run "$d")"
 
 # B. drop the SKILL.md link
 d=$(mk_fixture B)
-f="$d/tools-plugin/skills/justfile-expert/SKILL.md"
+f="$d/plugins/tools-plugin/skills/justfile-expert/SKILL.md"
 grep -vF '(references/gotchas.md)' "$f" > "$f.tmp"; mv "$f.tmp" "$f"
 check "B: SKILL.md without gotchas link exit 1" "1" "$(run "$d")"
 

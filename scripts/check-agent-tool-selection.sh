@@ -16,11 +16,11 @@
 #     failure mode).
 #   - No line instructs ancestry-based branch cleanup (see below).
 #
-# Regression: agents-plugin/agents/*.md, testing-plugin/agents/test-runner.md,
+# Regression: plugins/agents-plugin/agents/*.md, plugins/testing-plugin/agents/test-runner.md,
 # friction-learner.md, and the rest had no Tool Selection section, so each
 # spawned thread re-discovered the bash hook blocks (issue #1109).
 #
-# Regression (ancestry-based branch deletion): git-plugin/agents/git-ops.md
+# Regression (ancestry-based branch deletion): plugins/git-plugin/agents/git-ops.md
 # shipped `git branch --merged main | grep -v ... | xargs git branch -d` in an
 # always-on agent prompt. `git branch --merged` is an ANCESTRY check, so it
 # under-reports on every squash-merge repo (the release-please default): a
@@ -69,7 +69,7 @@ cd "$(dirname "$0")/.." || exit 1
 # whether a model notices that `git branch --merged` omits a squash-merged branch
 # (see experiments/claude-probe/docs/trap-corpus.md and
 # experiments/claude-probe/fixtures/trap-branch-merge/setup.sh). Default discovery
-# below only walks `*-plugin/agents/*.md`, so the probe is already out of reach; this
+# below only walks `plugins/*-plugin/agents/*.md`, so the probe is already out of reach; this
 # entry keeps it exempt if discovery is ever widened or a probe file is passed
 # explicitly — exactly the drift that would otherwise break the experiment.
 # Matched as a path PREFIX. Test seam: CHECK_AGENT_TOOL_SELECTION_ALLOWLIST
@@ -93,7 +93,7 @@ is_branch_cleanup_allowlisted() {
 }
 
 # Collect agent files. If args were passed, use those; otherwise discover
-# every `*-plugin/agents/*.md` (excluding .claude-plugin and node_modules).
+# every `plugins/*-plugin/agents/*.md` (excluding .claude-plugin and node_modules).
 agent_files=()
 if [ $# -gt 0 ]; then
   for arg in "$@"; do
@@ -103,7 +103,7 @@ else
   while IFS= read -r -d '' agent_file; do
     agent_files+=("$agent_file")
   done < <(
-    find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 \
+    find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 \
       | xargs -0 -I {} find {} -path '*/agents/*.md' -type f -print0
   )
 fi

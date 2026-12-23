@@ -15,7 +15,7 @@ paths = [
 
   # session-plugin's draft-scanner suite plants fake tokens (GitHub, OpenAI
   # sk-proj, Anthropic) to prove check-issue-draft.sh catches them
-  '''session-plugin/scripts/tests/test-check-issue-draft\.sh''',
+  '''plugins/session-plugin/scripts/tests/test-check-issue-draft\.sh''',
 
   # Documentation referencing secret patterns (not actual secrets)
   '''docs/github-workflows-plan\.md''',
@@ -23,15 +23,15 @@ paths = [
   '''docs/reusable-workflows-usage\.md''',
 
   # Skills containing example configurations with placeholder credentials
-  '''home-assistant-plugin/skills/ha-configuration/SKILL\.md''',
-  '''git-plugin/skills/git-security-checks/SKILL\.md''',
-  '''agent-patterns-plugin/skills/mcp-management/SKILL\.md''',
+  '''plugins/home-assistant-plugin/skills/ha-configuration/SKILL\.md''',
+  '''plugins/git-plugin/skills/git-security-checks/SKILL\.md''',
+  '''plugins/agent-patterns-plugin/skills/mcp-management/SKILL\.md''',
 
   # Reusable workflow defining secret detection patterns (not actual secrets)
   '''\.github/workflows/reusable-security-secrets\.yml''',
 
   # Placeholder credential in a Helm values example (`key: api-key-12345`)
-  '''kubernetes-plugin/skills/helm-values-management/REFERENCE\.md''',
+  '''plugins/kubernetes-plugin/skills/helm-values-management/REFERENCE\.md''',
 
   # Regression-ledger row naming hooks: generic-api-key matches
   # "secret-protection, kubectl/helm/skaffold" (#3532)

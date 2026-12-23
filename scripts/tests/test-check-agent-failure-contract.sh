@@ -6,7 +6,7 @@
 # deletions stops early but returns a plausible (often truncated) self-report,
 # so the under-delivery is invisible unless the orchestrator re-runs the
 # authoritative checker. The fix adds a Completion Manifest requirement +
-# batch-size cap to agents-plugin/agents/refactor.md and #1601 / manifest
+# batch-size cap to plugins/agents-plugin/agents/refactor.md and #1601 / manifest
 # language to parallel-agent-dispatch SKILL.md + REFERENCE.md. This test guards
 # that those semantic markers survive future bulk edits.
 #
@@ -123,21 +123,21 @@ build_fixture() {
   local root="$1"
   mkdir -p "$root/scripts"
   cp "$checker" "$root/scripts/check-agent-failure-contract.sh"
-  mkdir -p "$root/agent-patterns-plugin/skills/parallel-agent-dispatch"
-  mkdir -p "$root/agent-patterns-plugin/skills/custom-agent-definitions"
-  mkdir -p "$root/agents-plugin/agents"
-  cp "$repo_root/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" \
-     "$root/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md"
-  cp "$repo_root/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md" \
-     "$root/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md"
+  mkdir -p "$root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch"
+  mkdir -p "$root/plugins/agent-patterns-plugin/skills/custom-agent-definitions"
+  mkdir -p "$root/plugins/agents-plugin/agents"
+  cp "$repo_root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" \
+     "$root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md"
+  cp "$repo_root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md" \
+     "$root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md"
   # references/*.md (#2143) — the split supporting material the checker pins.
-  mkdir -p "$root/agent-patterns-plugin/skills/parallel-agent-dispatch/references"
-  cp "$repo_root/agent-patterns-plugin/skills/parallel-agent-dispatch/references/"*.md \
-     "$root/agent-patterns-plugin/skills/parallel-agent-dispatch/references/"
-  cp "$repo_root/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md" \
-     "$root/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
-  cp "$repo_root/agents-plugin/agents/refactor.md" \
-     "$root/agents-plugin/agents/refactor.md"
+  mkdir -p "$root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references"
+  cp "$repo_root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/"*.md \
+     "$root/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/"
+  cp "$repo_root/plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md" \
+     "$root/plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
+  cp "$repo_root/plugins/agents-plugin/agents/refactor.md" \
+     "$root/plugins/agents-plugin/agents/refactor.md"
   # agent-development.md (#2646) — the rule the context-field pins read.
   mkdir -p "$root/.claude/rules"
   cp "$repo_root/.claude/rules/agent-development.md" \
@@ -181,7 +181,7 @@ rm -rf "$fx_b"
 # --- Guard C: refactor.md missing Completion Manifest section ---
 fx_c="$(mktemp -d)"
 build_fixture "$fx_c"
-strip_marker "$fx_c/agents-plugin/agents/refactor.md" "Completion Manifest"
+strip_marker "$fx_c/plugins/agents-plugin/agents/refactor.md" "Completion Manifest"
 assert "C: missing Completion Manifest section fails (exit 1)" \
   "$([ "$(run_fixture "$fx_c")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_c"
@@ -189,7 +189,7 @@ rm -rf "$fx_c"
 # --- Guard D: refactor.md missing #1601 reference ---
 fx_d="$(mktemp -d)"
 build_fixture "$fx_d"
-strip_marker "$fx_d/agents-plugin/agents/refactor.md" "#1601"
+strip_marker "$fx_d/plugins/agents-plugin/agents/refactor.md" "#1601"
 assert "D: refactor.md missing #1601 fails (exit 1)" \
   "$([ "$(run_fixture "$fx_d")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_d"
@@ -197,7 +197,7 @@ rm -rf "$fx_d"
 # --- Guard E: SKILL.md missing #1601 ---
 fx_e="$(mktemp -d)"
 build_fixture "$fx_e"
-strip_marker "$fx_e/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#1601"
+strip_marker "$fx_e/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#1601"
 assert "E: dispatch SKILL.md missing #1601 fails (exit 1)" \
   "$([ "$(run_fixture "$fx_e")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_e"
@@ -205,7 +205,7 @@ rm -rf "$fx_e"
 # --- Guard F: references/brief-templates.md missing the manifest line ---
 fx_f="$(mktemp -d)"
 build_fixture "$fx_f"
-strip_marker "$fx_f/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "Completion manifest"
+strip_marker "$fx_f/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "Completion manifest"
 assert "F: brief-templates.md missing 'Completion manifest' fails (exit 1)" \
   "$([ "$(run_fixture "$fx_f")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_f"
@@ -216,7 +216,7 @@ rm -rf "$fx_f"
 # fails, so a bulk edit can't silently drop the resume-hazard documentation.
 fx_g="$(mktemp -d)"
 build_fixture "$fx_g"
-strip_marker "$fx_g/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "re-runs succeeded worktree agents"
+strip_marker "$fx_g/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "re-runs succeeded worktree agents"
 assert "G: dispatch SKILL.md missing the #1868 caveat heading fails (exit 1)" \
   "$([ "$(run_fixture "$fx_g")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_g"
@@ -224,7 +224,7 @@ rm -rf "$fx_g"
 # --- Guard H: SKILL.md missing the #1868 issue reference ---
 fx_h="$(mktemp -d)"
 build_fixture "$fx_h"
-strip_marker "$fx_h/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#1868"
+strip_marker "$fx_h/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#1868"
 assert "H: dispatch SKILL.md missing #1868 fails (exit 1)" \
   "$([ "$(run_fixture "$fx_h")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_h"
@@ -235,7 +235,7 @@ rm -rf "$fx_h"
 # confirm the check fails, so a bulk edit can't silently drop the variant.
 fx_i="$(mktemp -d)"
 build_fixture "$fx_i"
-strip_marker "$fx_i/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "idle_notification"
+strip_marker "$fx_i/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "idle_notification"
 assert "I: dispatch SKILL.md missing idle_notification fails (exit 1)" \
   "$([ "$(run_fixture "$fx_i")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_i"
@@ -243,7 +243,7 @@ rm -rf "$fx_i"
 # --- Guard J: SKILL.md missing the #2039 issue reference ---
 fx_j="$(mktemp -d)"
 build_fixture "$fx_j"
-strip_marker "$fx_j/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#2039"
+strip_marker "$fx_j/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#2039"
 assert "J: dispatch SKILL.md missing #2039 fails (exit 1)" \
   "$([ "$(run_fixture "$fx_j")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_j"
@@ -254,7 +254,7 @@ rm -rf "$fx_j"
 # still reads that file — otherwise the split would have silently disarmed it.
 fx_k="$(mktemp -d)"
 build_fixture "$fx_k"
-strip_marker "$fx_k/agent-patterns-plugin/skills/parallel-agent-dispatch/references/failure-recovery.md" "9:1"
+strip_marker "$fx_k/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/failure-recovery.md" "9:1"
 assert "K: failure-recovery.md missing the 9:1 threshold fails (exit 1)" \
   "$([ "$(run_fixture "$fx_k")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_k"
@@ -262,7 +262,7 @@ rm -rf "$fx_k"
 # --- Guard L: references/worktree-hazards.md missing the #1838 section ---
 fx_l="$(mktemp -d)"
 build_fixture "$fx_l"
-strip_marker "$fx_l/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "Nested-repo worktree isolation"
+strip_marker "$fx_l/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "Nested-repo worktree isolation"
 assert "L: worktree-hazards.md missing the nested-repo section fails (exit 1)" \
   "$([ "$(run_fixture "$fx_l")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_l"
@@ -272,7 +272,7 @@ rm -rf "$fx_l"
 # still exists on disk — the failure mode a thin index introduces.
 fx_m="$(mktemp -d)"
 build_fixture "$fx_m"
-strip_marker "$fx_m/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md" "references/failure-recovery.md"
+strip_marker "$fx_m/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md" "references/failure-recovery.md"
 assert "M: REFERENCE.md index dropping a references/ link fails (exit 1)" \
   "$([ "$(run_fixture "$fx_m")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_m"
@@ -283,7 +283,7 @@ rm -rf "$fx_m"
 # fails, so a bulk edit can't silently drop the mode-detection guidance.
 fx_n="$(mktemp -d)"
 build_fixture "$fx_n"
-strip_marker "$fx_n/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "may resolve to a LOCAL worktree"
+strip_marker "$fx_n/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "may resolve to a LOCAL worktree"
 assert "N: worktree-hazards.md missing the remote-may-be-local statement fails (exit 1)" \
   "$([ "$(run_fixture "$fx_n")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_n"
@@ -293,7 +293,7 @@ rm -rf "$fx_n"
 # Without this section the documented protocol is remote-only again.
 fx_o="$(mktemp -d)"
 build_fixture "$fx_o"
-strip_marker "$fx_o/agent-patterns-plugin/skills/parallel-agent-dispatch/references/failure-recovery.md" "Audit local worktrees alongside the remote"
+strip_marker "$fx_o/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/failure-recovery.md" "Audit local worktrees alongside the remote"
 assert "O: failure-recovery.md missing the local-worktree audit section fails (exit 1)" \
   "$([ "$(run_fixture "$fx_o")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_o"
@@ -301,7 +301,7 @@ rm -rf "$fx_o"
 # --- Guard P: SKILL.md missing the #2447 issue reference ---
 fx_p="$(mktemp -d)"
 build_fixture "$fx_p"
-strip_marker "$fx_p/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#2447"
+strip_marker "$fx_p/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "#2447"
 assert "P: dispatch SKILL.md missing #2447 fails (exit 1)" \
   "$([ "$(run_fixture "$fx_p")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_p"
@@ -311,7 +311,7 @@ rm -rf "$fx_p"
 # bulk of the work, then push after each commit, so the remote mirrors the work.
 fx_q="$(mktemp -d)"
 build_fixture "$fx_q"
-strip_marker "$fx_q/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "draft PR before the bulk of the work"
+strip_marker "$fx_q/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "draft PR before the bulk of the work"
 assert "Q: worktree-hazards.md missing the draft-PR-early mitigation fails (exit 1)" \
   "$([ "$(run_fixture "$fx_q")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_q"
@@ -319,7 +319,7 @@ rm -rf "$fx_q"
 # --- Guard R: SKILL.md missing the worktreePath tell ---
 fx_r="$(mktemp -d)"
 build_fixture "$fx_r"
-strip_marker "$fx_r/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "worktreePath"
+strip_marker "$fx_r/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "worktreePath"
 assert "R: dispatch SKILL.md missing the worktreePath tell fails (exit 1)" \
   "$([ "$(run_fixture "$fx_r")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_r"
@@ -330,7 +330,7 @@ rm -rf "$fx_r"
 # confirm the checker fails, so a bulk edit can't silently drop it.
 fx_s="$(mktemp -d)"
 build_fixture "$fx_s"
-strip_marker "$fx_s/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "Workflow agents are unreachable"
+strip_marker "$fx_s/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "Workflow agents are unreachable"
 assert "S: worktree-hazards.md missing the Workflow-unreachability statement fails (exit 1)" \
   "$([ "$(run_fixture "$fx_s")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_s"
@@ -342,7 +342,7 @@ rm -rf "$fx_s"
 # exists to forbid.
 fx_t="$(mktemp -d)"
 build_fixture "$fx_t"
-strip_marker "$fx_t/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "gated on the run's completion notification"
+strip_marker "$fx_t/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "gated on the run's completion notification"
 assert "T: worktree-hazards.md missing the completion-notification gate fails (exit 1)" \
   "$([ "$(run_fixture "$fx_t")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_t"
@@ -390,7 +390,7 @@ rm -rf "$fx_x"
 fx_y="$(mktemp -d)"
 build_fixture "$fx_y"
 # shellcheck disable=SC2016  # literal markdown backticks, not command substitution
-append_line "$fx_y/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md" \
+append_line "$fx_y/plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md" \
   '| `context` | string | Context mode: `fork` or default |'
 assert "Y: custom-agent-definitions SKILL.md regaining the context-mode row fails (exit 1)" \
   "$([ "$(run_fixture "$fx_y")" -eq 1 ] && echo true || echo false)"
@@ -399,7 +399,7 @@ rm -rf "$fx_y"
 # --- Guard Z1: brief-templates.md missing the **Budget** clause (#2818) ---
 fx_z1="$(mktemp -d)"
 build_fixture "$fx_z1"
-strip_marker "$fx_z1/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "**Budget**: finish well within your context window"
+strip_marker "$fx_z1/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "**Budget**: finish well within your context window"
 assert "Z1: brief-templates.md missing the Budget clause fails (exit 1)" \
   "$([ "$(run_fixture "$fx_z1")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_z1"
@@ -407,7 +407,7 @@ rm -rf "$fx_z1"
 # --- Guard Z2: brief-templates.md missing the per-stage "do not merge" (#2902) ---
 fx_z2="$(mktemp -d)"
 build_fixture "$fx_z2"
-strip_marker "$fx_z2/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "stop at PR opened; do not merge"
+strip_marker "$fx_z2/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md" "stop at PR opened; do not merge"
 assert "Z2: brief-templates.md missing the stage-authority prohibition fails (exit 1)" \
   "$([ "$(run_fixture "$fx_z2")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_z2"
@@ -415,7 +415,7 @@ rm -rf "$fx_z2"
 # --- Guard Z3: SKILL.md missing the "Scope authority per stage" bullet (#2902) ---
 fx_z3="$(mktemp -d)"
 build_fixture "$fx_z3"
-strip_marker "$fx_z3/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "Scope authority per stage"
+strip_marker "$fx_z3/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "Scope authority per stage"
 assert "Z3: dispatch SKILL.md missing the per-stage authority bullet fails (exit 1)" \
   "$([ "$(run_fixture "$fx_z3")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_z3"
@@ -423,7 +423,7 @@ rm -rf "$fx_z3"
 # --- Guard Z4: worktree-hazards.md missing the draft-status closing step ---
 fx_z4="$(mktemp -d)"
 build_fixture "$fx_z4"
-strip_marker "$fx_z4/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "## Draft status"
+strip_marker "$fx_z4/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/worktree-hazards.md" "## Draft status"
 assert "Z4: worktree-hazards.md missing the draft-status closing step fails (exit 1)" \
   "$([ "$(run_fixture "$fx_z4")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_z4"
@@ -431,7 +431,7 @@ rm -rf "$fx_z4"
 # --- Guard Z5: SKILL.md missing the draft-status requirement ---
 fx_z5="$(mktemp -d)"
 build_fixture "$fx_z5"
-strip_marker "$fx_z5/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "## Draft status"
+strip_marker "$fx_z5/plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md" "## Draft status"
 assert "Z5: dispatch SKILL.md missing the draft-status requirement fails (exit 1)" \
   "$([ "$(run_fixture "$fx_z5")" -eq 1 ] && echo true || echo false)"
 rm -rf "$fx_z5"

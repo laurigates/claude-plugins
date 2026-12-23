@@ -17,7 +17,7 @@ ${CLAUDE_PLUGIN_ROOT} through literally, and never copied the referenced scripts
     sibling files in the same hooks/ dir it names (e.g. workflow-scale-guard.sh
     -> workflow-scale-estimate.py), followed transitively.
 
-Discovery (issue #2724): every `*-plugin` directory is scanned for BOTH
+Discovery (issue #2724): every `plugins/*-plugin` directory is scanned for BOTH
 declaration sites: a bare `<plugin>/hooks.json`, and the `hooks` value of
 `.claude-plugin/plugin.json`. That value is either an inline object (events
 directly beneath it) or a path / list of paths resolved against the plugin
@@ -372,7 +372,7 @@ def discover_hook_sources(plugin_dir):
 
     Reads `<plugin>/hooks.json` AND `<plugin>/.claude-plugin/plugin.json#hooks`
     (issue #2724: eight plugins declare hooks inline in plugin.json with no
-    hooks.json, so a `*-plugin/hooks.json` glob never saw them). A plugin.json
+    hooks.json, so a `plugins/*-plugin/hooks.json` glob never saw them). A plugin.json
     `hooks` that is a path (or list of paths) is resolved relative to the
     plugin dir and de-duplicated against hooks.json, so a `"./hooks.json"`
     pointer is read once. Mirrors generate-pi-hook-extension.py's discovery.
@@ -445,7 +445,7 @@ def copy_hook_scripts(repo_root, plugin_dir, scripts, out_dir):
         libs.update(
             p
             for p in CROSS_PLUGIN_LIB_RE.findall(text)
-            if (repo_root / p / "hooks" / "lib").is_dir()
+            if (repo_root / "plugins" / p / "hooks" / "lib").is_dir()
         )
         # Sibling names are read from code lines only: hook headers routinely
         # cite their test twin or a peer hook in a `#` comment, which is not a
@@ -460,7 +460,7 @@ def copy_hook_scripts(repo_root, plugin_dir, scripts, out_dir):
                 queue.append(ref)
     for lib_plugin in sorted(libs):
         shutil.copytree(
-            repo_root / lib_plugin / "hooks" / "lib",
+            repo_root / "plugins" / lib_plugin / "hooks" / "lib",
             out_dir / "hook-scripts" / lib_plugin / "hooks" / "lib",
             dirs_exist_ok=True,
         )
@@ -470,8 +470,8 @@ def copy_hook_scripts(repo_root, plugin_dir, scripts, out_dir):
 def source_path(plugin, label):
     """Repo-relative path of a hook source label, for the JS header."""
     if label == "plugin.json":
-        return f"{plugin}/.claude-plugin/plugin.json"
-    return f"{plugin}/{label}"
+        return f"plugins/{plugin}/.claude-plugin/plugin.json"
+    return f"plugins/{plugin}/{label}"
 
 
 def process_plugin(repo_root, plugin_dir, sources, out_dir):
@@ -622,7 +622,9 @@ def main():
     print("PLUGINS=" + (",".join(sorted(selected)) or "all"))
     generated = total_exported = total_skipped = total_scripts = 0
     scanned = total_libs = total_helpers = parse_errors = pointer_skips = 0
-    for plugin_dir in sorted(p for p in repo_root.glob("*-plugin") if p.is_dir()):
+    for plugin_dir in sorted(
+        p for p in repo_root.glob("plugins/*-plugin") if p.is_dir()
+    ):
         if selected and plugin_dir.name not in selected:
             continue
         sources, problems = discover_hook_sources(plugin_dir)

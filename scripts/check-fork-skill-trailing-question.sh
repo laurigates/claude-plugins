@@ -47,7 +47,7 @@ else
   # the `.claude/worktrees/*` prune cannot match the scan root itself.
   while IFS= read -r -d '' plugin_dir; do
     plugin_dirs+=("$plugin_dir")
-  done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0)
+  done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0)
 
   if [ ${#plugin_dirs[@]} -gt 0 ]; then
     while IFS= read -r -d '' skill_file; do

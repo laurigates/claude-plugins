@@ -190,7 +190,7 @@ jobs:
 
             Scope of edits — nothing outside this list, whatever the doc says:
 
-            - `obsidian-plugin/` (skills, README, `.claude-plugin/plugin.json`)
+            - `plugins/obsidian-plugin/` (skills, README, `.claude-plugin/plugin.json`)
             - `${{ env.TRACKING_FILE }}` (the tracking file)
             - `.claude-plugin/marketplace.json` (only if a skill's scope changed)
             - `${{ env.REVIEW_DIR }}/` (the PR title, PR body and follow-up issue files of Steps 6 and 7)
@@ -213,8 +213,8 @@ jobs:
 
             ## Step 2: Diff against the existing skills
 
-            The obsidian-plugin lives at `obsidian-plugin/`. Each CLI-wrapping
-            skill is at `obsidian-plugin/skills/<name>/SKILL.md`:
+            The obsidian-plugin lives at `plugins/obsidian-plugin/`. Each CLI-wrapping
+            skill is at `plugins/obsidian-plugin/skills/<name>/SKILL.md`:
 
             | CLI area | Skill |
             |----------|-------|
@@ -272,8 +272,8 @@ jobs:
             Keep SKILL.md under 500 lines.
 
             Also update:
-            - `obsidian-plugin/README.md` (add to skills list)
-            - `obsidian-plugin/.claude-plugin/plugin.json` (keywords/description if scope changed)
+            - `plugins/obsidian-plugin/README.md` (add to skills list)
+            - `plugins/obsidian-plugin/.claude-plugin/plugin.json` (keywords/description if scope changed)
             - `.claude-plugin/marketplace.json` (description/keywords if scope changed)
 
             ## Step 6: Write the PR title and body
@@ -418,7 +418,7 @@ jobs:
           fi
           echo "Changed paths:"
           echo "$CHANGED"
-          OUTSIDE=$(grep -vE '^(obsidian-plugin/|\.obsidian-cli-version-check\.json$|\.claude-plugin/marketplace\.json$)' <<<"$CHANGED" || true)
+          OUTSIDE=$(grep -vE '^(plugins/obsidian-plugin/|\.obsidian-cli-version-check\.json$|\.claude-plugin/marketplace\.json$)' <<<"$CHANGED" || true)
           if [ -n "$OUTSIDE" ]; then
             echo "::error::The review changed paths outside its scope; nothing published:"
             echo "$OUTSIDE"
@@ -520,7 +520,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add -A -- obsidian-plugin "$TRACKING_FILE" .claude-plugin/marketplace.json
+          git add -A -- plugins/obsidian-plugin "$TRACKING_FILE" .claude-plugin/marketplace.json
           git commit -m "$TITLE" -m "Automated review of the upstream Obsidian CLI doc (sha256 ${LATEST_SHA})."
           AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::${AUTH}"

@@ -64,9 +64,9 @@ Three facts shape the design:
    model, so a command hook can only *surface* them.
 
 3. **The automation rails already exist.** The SessionStart drift-probe →
-   `drift-aggregator` pipe (`hooks-plugin/hooks/lib/drift-protocol.sh`) is the
+   `drift-aggregator` pipe (`plugins/hooks-plugin/hooks/lib/drift-protocol.sh`) is the
    notify-only rail; PostToolUse hooks like
-   `blueprint-plugin/hooks/auto-sync-id-registry.sh` are the working precedent
+   `plugins/blueprint-plugin/hooks/auto-sync-id-registry.sh` are the working precedent
    for silent bounded auto-apply; `.github/workflows/scheduled-audits.yml`
    already runs a scheduled blueprint health job. What is missing is a
    *coherent, user-facing model* of how much autonomy blueprint has in a given
@@ -99,7 +99,7 @@ Adopt a **tiered autonomy-level model**, expressed in a new manifest
 
 ### The deterministic runner (level 1)
 
-`blueprint-plugin/scripts/blueprint-autorun.sh` implements the dormant
+`plugins/blueprint-plugin/scripts/blueprint-autorun.sh` implements the dormant
 contract: it computes due-ness (`schedule` vs `last_completed_at`), executes
 **deterministic** due tasks directly (currently: the `sync-ids` id-registry
 sweep), writes back `last_completed_at`/`last_result`/`stats`, and reports due

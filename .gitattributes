@@ -25,7 +25,7 @@
 # entries union, a genuine disagreement still conflicts). Its command lives in
 # git config, registered per clone by blueprint-plugin's
 # hooks/register-merge-driver.sh; an unregistered clone falls back to the
-# ordinary line merge. See blueprint-plugin/README.md § Manifest Merge Driver.
+# ordinary line merge. See plugins/blueprint-plugin/README.md § Manifest Merge Driver.
 docs/blueprint/manifest.json merge=blueprint-manifest
 
 # --- Generated files (GitHub linguist) -------------------------------------

@@ -7,8 +7,8 @@ this document is the whole of that exception.
 
 | | |
 |---|---|
-| The one registered template | `evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js` |
-| How it is registered | `"workflows": ["./skills/evaluate-skill/workflows/evaluate-skill.workflow.js"]` in `evaluate-plugin/.claude-plugin/plugin.json` |
+| The one registered template | `plugins/evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js` |
+| How it is registered | `"workflows": ["./skills/evaluate-skill/workflows/evaluate-skill.workflow.js"]` in `plugins/evaluate-plugin/.claude-plugin/plugin.json` |
 | The name it resolves under | `evaluate-plugin:evaluate-skill` (`<plugin>:<meta.name>`) |
 | Who resolves it | `evaluate-plugin:evaluate-plugin-batch`'s harness, via `workflow('evaluate-plugin:evaluate-skill', {...})` |
 | Everything else | **Not registered.** Bundled only. |
@@ -30,7 +30,7 @@ Weigh them before adding a second registered name.
 |---|---|---|
 | **Plugin-native registration** *(chosen, #3684)* | `workflow('evaluate-plugin:evaluate-skill', args)` | No copy and no install step: the plugin cache is the source, at the installed version. The name carries the `evaluate-plugin:` prefix. |
 | User-scope copy *(retired)* | `workflow('evaluate-skill', args)` against `~/.claude/workflows/evaluate-skill.workflow.js` | Needed a SessionStart hook to keep the copy in step (#2829), and put a bare `evaluate-skill` entry in every session's listing in every repo. |
-| Script path | `workflow({scriptPath: '<repo>/evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js'}, args)` | The path must be one the session can already read. The installed plugin cache is not (see below). |
+| Script path | `workflow({scriptPath: '<repo>/plugins/evaluate-plugin/skills/evaluate-skill/workflows/evaluate-skill.workflow.js'}, args)` | The path must be one the session can already read. The installed plugin cache is not (see below). |
 | Slash command per unit | each fan-out agent invokes `/evaluate:skill <plugin>/<skill>` with the `SlashCommand` tool — the pattern `configure-all-check.workflow.js` uses | The child runs as prose inside one agent, so the cell-level fan-out and the schema-forced verdicts are lost. |
 
 `evaluate-plugin-batch` wants the *harness*, not the prose skill, which rules
@@ -42,7 +42,7 @@ zero-agent workflows:
 | `scriptPath` target | Result |
 |---|---|
 | The repo checkout, from a session whose working directory is the checkout | Resolved |
-| `~/.claude/plugins/cache/<marketplace>/evaluate-plugin/<version>/…` | Threw the restriction above |
+| `~/.claude/plugins/cache/<marketplace>/plugins/evaluate-plugin/<version>/…` | Threw the restriction above |
 | `~/.claude/workflows/evaluate-skill.workflow.js` | Threw the restriction above |
 
 So the script path works only inside this checkout.

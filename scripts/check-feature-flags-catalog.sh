@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Guard against drift between the env feature-flags defined in plugin sources and
-# the catalog that documents them (hooks-plugin/docs/feature-flags.md).
+# the catalog that documents them (plugins/hooks-plugin/docs/feature-flags.md).
 #
 # The catalog is a hand-maintained index, so a newly-added CLAUDE_HOOKS_* /
 # CLAUDE_TASKWARRIOR_* flag can silently land in a hook without a catalog entry —
@@ -49,7 +49,7 @@ if [ -z "$PROJECT_DIR" ]; then
     PROJECT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 fi
 
-DOC_REL="hooks-plugin/docs/feature-flags.md"
+DOC_REL="plugins/hooks-plugin/docs/feature-flags.md"
 DOC="$PROJECT_DIR/$DOC_REL"
 
 FLAG_RE='CLAUDE_HOOKS_[A-Z_]+|CLAUDE_TASKWARRIOR_[A-Z_]+'

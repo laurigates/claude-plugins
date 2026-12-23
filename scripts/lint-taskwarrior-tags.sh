@@ -29,7 +29,7 @@ set -euo pipefail
 errors=0
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-plugin_dir="$repo_root/taskwarrior-plugin"
+plugin_dir="$repo_root/plugins/taskwarrior-plugin"
 
 if [ ! -d "$plugin_dir" ]; then
   echo "taskwarrior-plugin directory not found at $plugin_dir" >&2

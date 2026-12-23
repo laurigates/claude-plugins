@@ -73,9 +73,9 @@ trap 'rm -rf "$tmp_root"' EXIT
 # new_tree <name> -- a fixture repo with one plugin and one clean SKILL.md.
 new_tree() {
   local root="$tmp_root/$1"
-  mkdir -p "$root/demo-plugin/skills/demo/references"
+  mkdir -p "$root/plugins/demo-plugin/skills/demo/references"
   printf -- '---\nname: demo\ndescription: Fixture.\n---\n\n# Demo\n\nNothing positional here.\n' \
-    >"$root/demo-plugin/skills/demo/SKILL.md"
+    >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
   : >"$root/baseline.txt"
   echo "$root"
 }
@@ -90,14 +90,14 @@ assert "real repo output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST B: a direction pointer in a reference file is ERROR ==="
 root="$(new_tree b)"
-cat >"$root/demo-plugin/skills/demo/references/gotchas.md" <<'EOF'
+cat >"$root/plugins/demo-plugin/skills/demo/references/gotchas.md" <<'EOF'
 # Gotchas
 
 - **`Preview Bridge` swallows `ExecutionBlocker`** — see above.
 - The kill switches that work are in the table
 below.
 EOF
-cat >"$root/demo-plugin/skills/demo/REFERENCE.md" <<'EOF'
+cat >"$root/plugins/demo-plugin/skills/demo/REFERENCE.md" <<'EOF'
 # Reference
 
 The table above covers the burst limit.
@@ -106,7 +106,7 @@ run "$root" "$root/baseline.txt"
 assert "reference-file hits exit 1" "$(rc_is 1)"
 assert "STATUS=ERROR" "$(contains "$OUT" '^STATUS=ERROR$')"
 assert "the defect shape is named with its line" \
-  "$(contains "$OUT" 'TYPE=positional_reference MSG=demo-plugin/skills/demo/references/gotchas.md:3 ')"
+  "$(contains "$OUT" 'TYPE=positional_reference MSG=plugins/demo-plugin/skills/demo/references/gotchas.md:3 ')"
 assert "a pointer wrapped onto its own line is caught" \
   "$(contains "$OUT" 'references/gotchas.md:5 ')"
 assert "REFERENCE.md is strict too" "$(contains "$OUT" 'skills/demo/REFERENCE.md:3 ')"
@@ -116,7 +116,7 @@ assert "failing output satisfies the contract" "$(validates "$OUT")"
 
 echo "=== TEST C: exempt shapes stay silent ==="
 root="$(new_tree c)"
-cat >"$root/demo-plugin/skills/demo/references/clean.md" <<'EOF'
+cat >"$root/plugins/demo-plugin/skills/demo/references/clean.md" <<'EOF'
 # Clean
 
 ```bash
@@ -148,53 +148,53 @@ assert "passing output satisfies the contract" "$(validates "$OUT")"
 echo "=== TEST D: SKILL.md ratchet holds each file at its baseline ==="
 root="$(new_tree d)"
 printf -- '---\nname: demo\ndescription: Fixture.\n---\n\nSee the table above. Use the steps below.\n' \
-  >"$root/demo-plugin/skills/demo/SKILL.md"
-printf 'demo-plugin/skills/demo/SKILL.md\t1\n' >"$root/baseline.txt"
+  >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
+printf 'plugins/demo-plugin/skills/demo/SKILL.md\t1\n' >"$root/baseline.txt"
 run "$root" "$root/baseline.txt"
 assert "2 hits over a baseline of 1 exits 1" "$(rc_is 1)"
 assert "ratchet_exceeded is reported" \
-  "$(contains "$OUT" 'TYPE=ratchet_exceeded MSG=demo-plugin/skills/demo/SKILL.md has 2 positional reference(s), baseline 1')"
-assert "the over-baseline file's hits are listed" "$(contains "$OUT" '^HIT=demo-plugin/skills/demo/SKILL.md:6: ')"
+  "$(contains "$OUT" 'TYPE=ratchet_exceeded MSG=plugins/demo-plugin/skills/demo/SKILL.md has 2 positional reference(s), baseline 1')"
+assert "the over-baseline file's hits are listed" "$(contains "$OUT" '^HIT=plugins/demo-plugin/skills/demo/SKILL.md:6: ')"
 assert "ratchet failure satisfies the contract" "$(validates "$OUT")"
-printf 'demo-plugin/skills/demo/SKILL.md\t2\n' >"$root/baseline.txt"
+printf 'plugins/demo-plugin/skills/demo/SKILL.md\t2\n' >"$root/baseline.txt"
 run "$root" "$root/baseline.txt"
 assert "at its baseline exits 0" "$(rc_is 0)"
 assert "within-baseline hits are not listed without --verbose" "$(lacks "$OUT" '^HIT=')"
-mkdir -p "$root/demo-plugin/skills/fresh"
-printf -- '---\nname: fresh\ndescription: Fixture.\n---\n\nSee above.\n' >"$root/demo-plugin/skills/fresh/SKILL.md"
+mkdir -p "$root/plugins/demo-plugin/skills/fresh"
+printf -- '---\nname: fresh\ndescription: Fixture.\n---\n\nSee above.\n' >"$root/plugins/demo-plugin/skills/fresh/SKILL.md"
 run "$root" "$root/baseline.txt"
 assert "a new SKILL.md starts at 0" "$(contains "$OUT" 'skills/fresh/SKILL.md has 1 positional reference(s), baseline 0')"
 
 echo "=== TEST E: below-baseline is stale; --update-baseline only lowers ==="
 root="$(new_tree e)"
 printf -- '---\nname: demo\ndescription: Fixture.\n---\n\nSee the table above.\n' \
-  >"$root/demo-plugin/skills/demo/SKILL.md"
-printf 'demo-plugin/skills/demo/SKILL.md\t3\n' >"$root/baseline.txt"
+  >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
+printf 'plugins/demo-plugin/skills/demo/SKILL.md\t3\n' >"$root/baseline.txt"
 run "$root" "$root/baseline.txt"
 assert "1 hit under a baseline of 3 exits 1" "$(rc_is 1)"
 assert "stale_baseline is reported" \
-  "$(contains "$OUT" 'TYPE=stale_baseline MSG=demo-plugin/skills/demo/SKILL.md is at 1, below its baseline 3')"
+  "$(contains "$OUT" 'TYPE=stale_baseline MSG=plugins/demo-plugin/skills/demo/SKILL.md is at 1, below its baseline 3')"
 run "$root" "$root/baseline.txt" --update-baseline
 assert "--update-baseline then passes" "$(rc_is 0)"
 assert "--update-baseline lowered the entry to 1" \
-  "$(grep -qx "$(printf 'demo-plugin/skills/demo/SKILL.md\t1')" "$root/baseline.txt" && echo true || echo false)"
+  "$(grep -qx "$(printf 'plugins/demo-plugin/skills/demo/SKILL.md\t1')" "$root/baseline.txt" && echo true || echo false)"
 printf -- '---\nname: demo\ndescription: Fixture.\n---\n\nSee above. See below. The table above.\n' \
-  >"$root/demo-plugin/skills/demo/SKILL.md"
+  >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
 run "$root" "$root/baseline.txt" --update-baseline
 assert "--update-baseline does not raise a breached entry" "$(rc_is 1)"
 assert "the entry is still 1 after the attempted raise" \
-  "$(grep -qx "$(printf 'demo-plugin/skills/demo/SKILL.md\t1')" "$root/baseline.txt" && echo true || echo false)"
+  "$(grep -qx "$(printf 'plugins/demo-plugin/skills/demo/SKILL.md\t1')" "$root/baseline.txt" && echo true || echo false)"
 
 echo "=== TEST F: an entry for a vanished file is stale ==="
 root="$(new_tree f)"
-printf 'demo-plugin/skills/gone/SKILL.md\t2\n' >"$root/baseline.txt"
+printf 'plugins/demo-plugin/skills/gone/SKILL.md\t2\n' >"$root/baseline.txt"
 run "$root" "$root/baseline.txt"
 assert "vanished-file entry exits 1" "$(rc_is 1)"
 assert "vanished-file entry is stale_baseline" "$(contains "$OUT" 'skills/gone/SKILL.md is in the baseline but was not scanned')"
 
 echo "=== TEST G: an empty tree fails loudly ==="
 root="$tmp_root/g"
-mkdir -p "$root/demo-plugin"
+mkdir -p "$root/plugins/demo-plugin"
 : >"$tmp_root/g-baseline.txt"
 run "$root" "$tmp_root/g-baseline.txt"
 assert "empty tree exits 1" "$(rc_is 1)"
@@ -205,8 +205,8 @@ assert "empty-tree output satisfies the contract" "$(validates "$OUT")"
 echo "=== TEST H: templates/, fixtures/, .claude/worktrees/ are not scanned ==="
 root="$(new_tree h)"
 for sub in templates fixtures .claude/worktrees/agent-x; do
-  mkdir -p "$root/demo-plugin/skills/demo/$sub"
-  printf '# T\n\nSee above.\n' >"$root/demo-plugin/skills/demo/$sub/x.md"
+  mkdir -p "$root/plugins/demo-plugin/skills/demo/$sub"
+  printf '# T\n\nSee above.\n' >"$root/plugins/demo-plugin/skills/demo/$sub/x.md"
 done
 run "$root" "$root/baseline.txt"
 assert "pruned directories exit 0" "$(rc_is 0)"
@@ -214,7 +214,7 @@ assert "only the SKILL.md was scanned" "$(contains "$OUT" '^FILES_SCANNED=1$')"
 
 echo "=== TEST I: placement phrases without a direction word (#2955) ==="
 root="$(new_tree i)"
-cat >"$root/demo-plugin/skills/demo/references/phrases.md" <<'EOF'
+cat >"$root/plugins/demo-plugin/skills/demo/references/phrases.md" <<'EOF'
 # Phrases
 
 Every flag is listed here with its default.
@@ -234,8 +234,8 @@ assert "phrase failure satisfies the contract" "$(validates "$OUT")"
 
 # Control: the wording that motivated #2955, restored into a copy of the real file.
 root="$(new_tree i-control)"
-real_ref="$repo_root/evaluate-plugin/skills/evaluate-skill/references/harness-adaptation.md"
-ctl_ref="$root/demo-plugin/skills/demo/references/harness-adaptation.md"
+real_ref="$repo_root/plugins/evaluate-plugin/skills/evaluate-skill/references/harness-adaptation.md"
+ctl_ref="$root/plugins/demo-plugin/skills/demo/references/harness-adaptation.md"
 assert "control source file exists" "$([ -f "$real_ref" ] && echo true || echo false)"
 assert "control source carries exactly one 'Four consequences:' line" \
   "$([ "$(grep -c '^Four consequences:$' "$real_ref")" = 1 ] && echo true || echo false)"
@@ -252,7 +252,7 @@ run "$root" "$root/baseline.txt"
 assert "the current harness-adaptation.md is clean" "$(rc_is 0)"
 
 root="$(new_tree i-exempt)"
-cat >"$root/demo-plugin/skills/demo/references/clean.md" <<'EOF'
+cat >"$root/plugins/demo-plugin/skills/demo/references/clean.md" <<'EOF'
 # Clean
 
 Inline `listed here` is code, and "shown here" is a quoted phrase.
@@ -268,7 +268,7 @@ assert "code, quoted, blockquoted and fenced phrases exit 0" "$(rc_is 0)"
 
 root="$(new_tree i-ratchet)"
 printf -- '---\nname: demo\ndescription: Fixture.\n---\n\nEvery option is listed here.\n' \
-  >"$root/demo-plugin/skills/demo/SKILL.md"
+  >"$root/plugins/demo-plugin/skills/demo/SKILL.md"
 run "$root" "$root/baseline.txt"
 assert "a phrase in SKILL.md counts toward the ratchet" \
   "$(contains "$OUT" 'skills/demo/SKILL.md has 1 positional reference(s), baseline 0')"

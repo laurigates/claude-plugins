@@ -4,9 +4,9 @@
 # Discovers and runs:
 #   - `*/skills/*/scripts/tests/test-*.sh` — colocated tests next to a skill's
 #     extracted scripts (canonical reference:
-#     health-plugin/skills/health-check/scripts/tests/test-check-settings.sh)
-#   - `*-plugin/scripts/tests/test-*.sh` — plugin-level shared-script suites
-#     (e.g. session-plugin/scripts/tests/test-session-survey.sh)
+#     plugins/health-plugin/skills/health-check/scripts/tests/test-check-settings.sh)
+#   - `plugins/*-plugin/scripts/tests/test-*.sh` — plugin-level shared-script suites
+#     (e.g. plugins/session-plugin/scripts/tests/test-session-survey.sh)
 #   - `*/hooks/test-*.sh` — plugin hook regression suites (bash-antipatterns,
 #     branch-protection, pr-metadata, session-end-nudge, …). Before this glob
 #     was added the hook suites only ran when invoked by hand.
@@ -72,7 +72,7 @@
 # Scoping: `--only <glob>` (repeatable) restricts the run to discovered tests
 # whose REPO-RELATIVE path matches at least one glob. The pattern is a plain
 # shell glob matched with `case`, so `*` DOES cross `/`:
-# `--only '*-plugin/hooks/test-*.sh'` selects every hook suite. Scoping exists
+# `--only 'plugins/*-plugin/hooks/test-*.sh'` selects every hook suite. Scoping exists
 # so a caller can run a cheap subset without dragging a heavy toolchain
 # (ast-grep, cargo-generate, a source-built taskwarrior) into a required check.
 # It is NOT a way to make a red run green.
@@ -214,7 +214,7 @@ norm_path() {
 discover_tests() {
   (cd "$root_abs" && find . \
     -path '*/.claude/worktrees/*' -prune -o \
-    \( -path '*/skills/*/scripts/tests/test-*.sh' -o -path '*-plugin/scripts/tests/test-*.sh' -o -path '*/hooks/test-*.sh' -o -path './scripts/tests/test-*.sh' \
+    \( -path '*/skills/*/scripts/tests/test-*.sh' -o -path '*/plugins/*-plugin/scripts/tests/test-*.sh' -o -path '*/hooks/test-*.sh' -o -path './scripts/tests/test-*.sh' \
        -o -path './experiments/*/tests/test-*.sh' -o -path './experiments/*/scripts/tests/test-*.sh' \) \
     -type f -print0 | sort -z)
 }
@@ -338,7 +338,7 @@ trap 'rm -rf "$results_dir"' EXIT
 # run_one <index>: run one test, leaving its merged output in <index>.log and
 # its exit code in <index>.rc. </dev/null: a test that reads stdin must not
 # swallow anything of the runner's (observed with
-# hooks-plugin/hooks/test-verification.sh when the loop read the find stream).
+# plugins/hooks-plugin/hooks/test-verification.sh when the loop read the find stream).
 run_one() {
   local idx="$1" rc=0
   bash "${root_abs}/${run_list[$idx]}" >"${results_dir}/${idx}.log" 2>&1 </dev/null || rc=$?

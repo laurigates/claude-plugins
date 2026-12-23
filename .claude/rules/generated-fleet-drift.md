@@ -102,5 +102,5 @@ sceptically; the script is the easy part.**
 - `code-quality-plugin:code-scaffold-backport` — the inverse (fix the generator, not just the instance)
 - `.claude/rules/drift-detection-triggering.md` — *triggering* a sweep; this rule is about classifying what it finds
 - `.claude/rules/offload-to-deterministic-substrate.md` — why the sweep is a script and the classification is not
-- `comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml` — the reference policy, with per-entry rationale
-- `comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py` — the reference implementation
+- `plugins/comfyui-plugin/skills/comfyui-node-scaffold/fleet-policy.toml` — the reference policy, with per-entry rationale
+- `plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py` — the reference implementation

@@ -100,7 +100,7 @@ in its examples:
 | `configure-plugin:ci-workflows` | Canonical workflow shapes (build, test, release) |
 | `configure-plugin:configure-workflows` | Interactive scaffolder |
 | `configure-plugin:configure-reusable-workflows` | Reusable-workflow callers |
-| `agents-plugin/agents/ci.md` | CI agent's example workflows |
+| `plugins/agents-plugin/agents/ci.md` | CI agent's example workflows |
 
 When you add a new workflow-scaffolding skill, register it here.
 

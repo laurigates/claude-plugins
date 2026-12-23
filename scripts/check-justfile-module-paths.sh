@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ROOT_DIR" ] || ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-SKILL_DIR="$ROOT_DIR/tools-plugin/skills/justfile-expert"
+SKILL_DIR="$ROOT_DIR/plugins/tools-plugin/skills/justfile-expert"
 REF="$SKILL_DIR/REFERENCE.md"
 CAP="$SKILL_DIR/references/key-capabilities.md"
 

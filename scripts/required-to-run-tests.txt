@@ -27,41 +27,41 @@
 # .github/workflows/test-skill-scripts.yml — the two belong together.
 
 # cargo-generate  (workflow: "Install cargo-generate")
-foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-template-parity.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-template-parity.sh
 
 # ast-grep  (workflow: "Install ast-grep")
-code-quality-plugin/skills/code-antipatterns/scripts/tests/test-rules-project.sh
-code-quality-plugin/skills/code-hidden-failures/scripts/tests/test-rules-project.sh
-hooks-plugin/hooks/test-bash-antipatterns.sh
+plugins/code-quality-plugin/skills/code-antipatterns/scripts/tests/test-rules-project.sh
+plugins/code-quality-plugin/skills/code-hidden-failures/scripts/tests/test-rules-project.sh
+plugins/hooks-plugin/hooks/test-bash-antipatterns.sh
 # The terraform apply gate decides command position with ast-grep and fails
 # open without it, so this suite asserts BOTH halves: with the parser
 # suppressed an -auto-approve apply must exit 0, and with it available the same
 # command must exit 2. Without the second assertion a run on a box lacking
 # ast-grep would report every row green over a hook that no-ops.
-terraform-plugin/hooks/test-validate-terraform-apply.sh
+plugins/terraform-plugin/hooks/test-validate-terraform-apply.sh
 # The state-lock pipe guard (#3849) finds command nodes with ast-grep and fails
 # open without it, so a parser-less run would pass every allow row over a hook
 # that no-ops; the suite pins both halves the same way.
-terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
+plugins/terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
 # permission-auto-approve never approves without ast-grep (#2733), so a run
 # lacking the parser would only prove the no-decision half; the approve, probe
 # and subset-differential sections need it.
-hooks-plugin/hooks/test-permission-auto-approve.sh
+plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
 # The kubectl dry-run injector rewrites only on a clean ast-grep parse and is
 # silent without one, so a parser-less run would pass every "no output" row
 # over a hook that no-ops (#2734).
-kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
+plugins/kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
 # The three git-plugin PR/push hooks decide their trigger on parsed command
 # nodes and fall back to the raw-text regex without ast-grep, and
 # secret-protection lifts a regex block only on a clean parse (#2737). Without
 # the parser each suite proves only the fallback half, so it ends on one SKIP
 # line; the quoted-mention rows, spelling probes and pre-fix differentials need
 # ast-grep.
-git-plugin/hooks/test-check-pr-metadata-on-push.sh
-git-plugin/hooks/test-validate-pr-issue-links.sh
-git-plugin/hooks/test-check-branch-sync-on-push.sh
-git-plugin/hooks/test-check-pr-merge-method.sh
-hooks-plugin/hooks/test-secret-protection.sh
+plugins/git-plugin/hooks/test-check-pr-metadata-on-push.sh
+plugins/git-plugin/hooks/test-validate-pr-issue-links.sh
+plugins/git-plugin/hooks/test-check-branch-sync-on-push.sh
+plugins/git-plugin/hooks/test-check-pr-merge-method.sh
+plugins/hooks-plugin/hooks/test-secret-protection.sh
 
 # zsh  (workflow: "Install ripgrep, original-awk and zsh")
 #
@@ -70,22 +70,22 @@ hooks-plugin/hooks/test-secret-protection.sh
 # bash half and ends on one SKIP line, so a skip here means those four rows
 # had no shell behind them (#3629). test-bare-declaration-guard-zsh-floor.sh
 # pins that this entry turns such a run into an ERROR.
-hooks-plugin/hooks/test-bare-declaration-guard.sh
+plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh
 
 # uv  (workflow: "Set up uv")
-blueprint-plugin/scripts/tests/test-check-manifest-schema.sh
+plugins/blueprint-plugin/scripts/tests/test-check-manifest-schema.sh
 
 # taskwarrior  (workflow: "Build taskwarrior")
 #
 # Both are EXECUTABLE semantic gates, and the first one is the direct fix for a
 # syntactic-only guard that let a non-working command ship (#1417/#1819) — so a
 # silent skip returns it to exactly the state it was written to escape.
-taskwarrior-plugin/skills/task-add/scripts/tests/test-uuid-capture.sh
-taskwarrior-plugin/scripts/tests/test-task-id-stability.sh
+plugins/taskwarrior-plugin/skills/task-add/scripts/tests/test-uuid-capture.sh
+plugins/taskwarrior-plugin/scripts/tests/test-task-id-stability.sh
 # Executes the task-add duplicate check against a scratch store, because the
 # defect it guards (project: is a prefix match, #2951) only shows up in real
 # taskwarrior output; a skip would leave nothing checking it.
-taskwarrior-plugin/skills/task-add/scripts/tests/test-dup-check-exact-project.sh
+plugins/taskwarrior-plugin/skills/task-add/scripts/tests/test-dup-check-exact-project.sh
 
 # python3  (no install step needed — plugin-compliance-check.sh already
 # depends on it, so the runner always has it)
@@ -94,13 +94,13 @@ taskwarrior-plugin/skills/task-add/scripts/tests/test-dup-check-exact-project.sh
 # can't legitimately happen, so a SKIP here never means "optional dependency
 # absent by design" — it means the suite stopped executing, and the probe it
 # backs would go on reporting a clean corpus without having opened one.
-health-plugin/scripts/tests/test-config-drift.sh
+plugins/health-plugin/scripts/tests/test-config-drift.sh
 #
 # Same reasoning for the contract module the probe now imports: its ONLY
 # skip condition is a missing python3, and a broken `from lib.probe import ...`
 # fails SILENTLY (the hook reads empty analyzer output as "no findings"), so a
 # skip here would retire the one gate that can see it.
-health-plugin/scripts/tests/test-probe-lib.sh
+plugins/health-plugin/scripts/tests/test-probe-lib.sh
 
 # git  (no install step needed — the runner checks out the repo with git, so
 # this test's only dependency is always present)
@@ -108,7 +108,7 @@ health-plugin/scripts/tests/test-probe-lib.sh
 # It EXECUTES git to pin why `<sha>:<branch>` cannot create a remote branch
 # (#2478). A skip would silently demote it to the grep-for-`refs/heads/` gate
 # it was written to replace.
-git-plugin/skills/git-merge-hazards/scripts/tests/test-push-refspec.sh
+plugins/git-plugin/skills/git-merge-hazards/scripts/tests/test-push-refspec.sh
 
 # It EXECUTES git through the no-force stacked-merge route's classification and
 # tree-identity gates, including the negative control where the child-tip gate
@@ -116,14 +116,14 @@ git-plugin/skills/git-merge-hazards/scripts/tests/test-push-refspec.sh
 # route's safety property unexecuted. It also runs the body-size band check under
 # python3; the runner ships it, and a missing one fails the run rather than skipping
 # it (the test guards it at its top).
-git-plugin/skills/git-merge-hazards/scripts/tests/test-no-force-stack.sh
+plugins/git-plugin/skills/git-merge-hazards/scripts/tests/test-no-force-stack.sh
 
 # Its only skip is a missing jq, which ubuntu-latest ships, so a skip here means
 # the suite stopped running. It drives merge-chain.sh end to end against a stub
 # gh: the authorship rule that stands in for the merge guard, the full-SHA
 # pin, and the late-commit and head-moved guards. Without it nothing notices a
 # change that lets the script merge a PR it should have stopped.
-git-plugin/skills/git-merge-hazards/scripts/tests/test-merge-chain.sh
+plugins/git-plugin/skills/git-merge-hazards/scripts/tests/test-merge-chain.sh
 
 # Runs entirely off committed fixtures -- no gh, no network, no task binary --
 # so there is no environment in which skipping it is legitimate. A skip would
@@ -167,7 +167,7 @@ scripts/tests/test-check-golden-set-coverage.sh
 # :129-138 is the #2574 control pinning PATTERN_MARKER's breadth against silent
 # narrowing -- a measured-rate extrapolation must still block; PATTERN_FUTURE is
 # pinned separately by the future-tense cases at :113-118 (#2580).
-hooks-plugin/hooks/test-no-calendar-estimates.sh
+plugins/hooks-plugin/hooks/test-no-calendar-estimates.sh
 
 # The pi safety-hook bridge (#2634) executes its generated extension under
 # node with a stub pi; its only skip is "node not available". Every CI runner
@@ -179,12 +179,12 @@ scripts/tests/test-export-pi-hooks.sh
 # not installed". Same terms as the pi bridge above: every CI runner has node,
 # so a skip means the template behaviour checks silently stopped running
 # (#3255).
-workflow-orchestration-plugin/skills/workflow-implement-verify/scripts/tests/test-templates.sh
-workflow-orchestration-plugin/skills/workflow-bake-off/scripts/tests/test-compete-and-judge.sh
-git-plugin/skills/git-issue/scripts/tests/test-issue-triage.sh
-agent-patterns-plugin/skills/adversarial-review/scripts/tests/test-templates.sh
-agent-patterns-plugin/skills/verify-before-plan/scripts/tests/test-recon-map.sh
-testing-plugin/skills/mutation-testing/scripts/tests/test-survivor-triage.sh
+plugins/workflow-orchestration-plugin/skills/workflow-implement-verify/scripts/tests/test-templates.sh
+plugins/workflow-orchestration-plugin/skills/workflow-bake-off/scripts/tests/test-compete-and-judge.sh
+plugins/git-plugin/skills/git-issue/scripts/tests/test-issue-triage.sh
+plugins/agent-patterns-plugin/skills/adversarial-review/scripts/tests/test-templates.sh
+plugins/agent-patterns-plugin/skills/verify-before-plan/scripts/tests/test-recon-map.sh
+plugins/testing-plugin/skills/mutation-testing/scripts/tests/test-survivor-triage.sh
 
 # The Antigravity subagent export test's only skip is "PyYAML not available".
 # The runner's system python3 ships PyYAML (the suite PASSes in CI rather than
@@ -206,15 +206,15 @@ scripts/tests/test-check-agent-frontmatter-keys.sh
 
 # check-public-export.sh needs ripgrep, installed above; the suite has no skip
 # branch, so a missing rg shows up as failures rather than a silent green.
-documentation-plugin/skills/public-export-sanitization/scripts/tests/test-check-public-export.sh
+plugins/documentation-plugin/skills/public-export-sanitization/scripts/tests/test-check-public-export.sh
 
 # python3 + git only, no skip branch. Both ran nowhere for their whole life:
 # they were named `test_*.sh` (underscore), which the runner's `test-*.sh` glob
 # never matches, while the design doc called the grader suite "wired for CI"
 # (#2795). These entries are the denominator guard for that class -- a rename
 # back to an undiscovered name raises `required_test_missing` and exits 1.
-evaluate-plugin/scripts/tests/test-grade-deterministic.sh
-evaluate-plugin/scripts/tests/test-apply-fixture.sh
+plugins/evaluate-plugin/scripts/tests/test-grade-deterministic.sh
+plugins/evaluate-plugin/scripts/tests/test-apply-fixture.sh
 
 # check-positional-references.sh takes its fence ranges from the tree-sitter
 # helper via `uv run`, which both workflows install; the suite SKIPs without uv,

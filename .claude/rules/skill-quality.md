@@ -225,7 +225,7 @@ Conventions:
   any other — a link into another plugin's `references/` is dead for anyone who
   installed one of the two (`.claude/rules/skill-consolidation.md` § 2).
 
-Reference implementation: `agent-patterns-plugin/skills/parallel-agent-dispatch`
+Reference implementation: `plugins/agent-patterns-plugin/skills/parallel-agent-dispatch`
 (issue [#2143](https://github.com/laurigates/claude-plugins/issues/2143)).
 
 ### Point at anchors, not directions

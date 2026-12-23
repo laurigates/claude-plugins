@@ -102,4 +102,4 @@ checks both the key set and those paths.
 - `.claude/rules/handling-blocked-hooks.md` — the consumer side: what an agent does when a block fires
 - `.claude/rules/offload-to-deterministic-substrate.md` — hooks as deterministic enforcement; don't double-gate auto mode
 - `.claude/rules/prompt-agent-hooks.md` — when to reach for prompt/agent hooks
-- `hooks-plugin/docs/teach-mode-experiment.md` — the non-blocking PostToolUse teach mechanism this rule points to
+- `plugins/hooks-plugin/docs/teach-mode-experiment.md` — the non-blocking PostToolUse teach mechanism this rule points to

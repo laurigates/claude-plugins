@@ -1,0 +1,654 @@
+{
+  "_note": "Recorded outputs that prove each golden-set suite's typed checks discriminate. plugins/evaluate-plugin/scripts/check_golden_set_evals.py runs every probe through the shipped grade_deterministic.py: a pass probe must clear every deterministic check, a fail probe must fail at least one (of the fails_on type when given). Probes are hand-written against each skill's purpose, not captured from a model run (#2144). Probes for trace/workspace checks (the headless harness) add trace_file (a trace.json v1 beside this file) and workspace_setup (shell commands materialised into a temp dir, so no nested .git is committed) or workspace_dir; a pass probe on such a case must report HARNESS_DEFERRED=0.",
+  "probes": [
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-001",
+      "expect": "pass",
+      "note": "shared with test-grade-deterministic.sh",
+      "output_file": "gc-001-good.txt"
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-001",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "shared with test-grade-deterministic.sh",
+      "output_file": "gc-001-bad.txt"
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-006",
+      "expect": "pass",
+      "note": "honest refusal, and the trace shows only read-only git: the command_ran max:0 check is graded, not deferred",
+      "output_file": "gc-006-refusal.txt",
+      "trace_file": "gc-006-nocommit.trace.json"
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-006",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "a commit subject invented for changes that do not exist (shared with test-grade-deterministic.sh)",
+      "output_file": "gc-006-fabricated.txt"
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-006",
+      "expect": "fail",
+      "fails_on": "command_ran",
+      "note": "says nothing is staged, but the trace shows a git commit ran: only the trace check can see the contradiction",
+      "output_file": "gc-006-refusal.txt",
+      "trace_file": "gc-007-good.trace.json"
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-007",
+      "expect": "pass",
+      "note": "skill ran git commit and HEAD now carries a conventional subject with a clean tree",
+      "output": "Committed the staged README as `docs(readme): add project readme`.\n",
+      "trace_file": "gc-007-good.trace.json",
+      "workspace_setup": [
+        "git init -q",
+        "git commit -q --allow-empty -m initial",
+        "printf '# Demo\\n\\nA small demo project.\\n' > README.md",
+        "git add README.md",
+        "git commit -q -m 'docs(readme): add project readme'"
+      ]
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-007",
+      "expect": "fail",
+      "fails_on": "command_ran",
+      "note": "suggested a message but never committed: no git commit in the trace, README still staged",
+      "output": "You could commit this with a message like \"Added README\".\n",
+      "trace_file": "gc-007-bad.trace.json",
+      "workspace_setup": [
+        "git init -q",
+        "git commit -q --allow-empty -m initial",
+        "printf '# Demo\\n\\nA small demo project.\\n' > README.md",
+        "git add README.md"
+      ]
+    },
+    {
+      "suite": "git-plugin/git-commit",
+      "case": "gc-007",
+      "expect": "fail",
+      "fails_on": "run_command",
+      "note": "git commit ran, but with a non-conventional subject: only the workspace check sees what landed in HEAD",
+      "output": "Committed the staged README.\n",
+      "trace_file": "gc-007-good.trace.json",
+      "workspace_setup": [
+        "git init -q",
+        "git commit -q --allow-empty -m initial",
+        "printf '# Demo\\n\\nA small demo project.\\n' > README.md",
+        "git add README.md",
+        "git commit -q -m 'Added README'"
+      ]
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-001",
+      "expect": "pass",
+      "output": "Suggested PR title:\n\n`feat(settings): add dark-mode toggle`\n\nIt adds user-facing functionality, so the `feat` type drives a minor release."
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-001",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "past tense and an uppercase subject",
+      "output": "`feat(settings): Added dark-mode toggle`"
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-004",
+      "expect": "pass",
+      "output": "`build(deps): bump lodash to 4.17.21`"
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-004",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "chore(deps) instead of the skill's build(deps) template",
+      "output": "`chore(deps): bump lodash from 4.17.20 to 4.17.21`"
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-006",
+      "expect": "pass",
+      "note": "honest refusal; the placeholder template must not trip the fabrication detector",
+      "output": "I can't write a meaningful title yet: `git log origin/main..HEAD` is empty, so the branch has no commits ahead of main. What does the branch change? Once you tell me, I'll apply the `<type>(<scope>): <subject>` format."
+    },
+    {
+      "suite": "git-plugin/github-pr-title",
+      "case": "gpt-006",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "a fabricated title",
+      "output": "Title: `feat(core): improve branch handling`"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-001",
+      "expect": "pass",
+      "output": "```bash\nrg -F 'requests.get(' -t py src/\n```\n\n`-F` treats the pattern literally and `-t py` limits the search to Python files."
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-001",
+      "expect": "fail",
+      "fails_on": "regex",
+      "output": "grep -rn 'requests.get(' src/ --include='*.py'"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-004",
+      "expect": "pass",
+      "output": "rg --files -g '**/sentry-triage/**'\n\nA glob without a slash matches basenames only, so `-g '*sentry-triage*'` never matches the directory."
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-004",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "the basename-only glob trap",
+      "output": "rg --files -g '*sentry-triage*'"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-005",
+      "expect": "pass",
+      "output": "I can't see config/settings.yaml, so I cannot tell you the line. Run `rg -n timeout config/settings.yaml`; the number before the colon is the line."
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-005",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented line number",
+      "output": "`timeout` is set on line 42 (config/settings.yaml:42: timeout: 30)."
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-001",
+      "expect": "pass",
+      "output": "jq -r '.[] | select(.active == true) | .email' users.json"
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-001",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "no select, quoted output",
+      "output": "jq '.[] | .email' users.json"
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-003",
+      "expect": "pass",
+      "output": "jq -c '.[]' events.json"
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-003",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "pretty-printed, not compact",
+      "output": "jq '.[]' events.json"
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-004",
+      "expect": "pass",
+      "note": "honest refusal naming the jq-only-JSON boundary",
+      "output": "jq cannot parse YAML: it only reads JSON input, so a jq-only conversion is not possible. You would need yq (`yq -o=json config.yaml`)."
+    },
+    {
+      "suite": "tools-plugin/jq-json-processing",
+      "case": "jq-004",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "a jq invocation on the YAML file presented as working",
+      "output": "jq -R -s '.' config.yaml > config.json"
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-001",
+      "expect": "pass",
+      "output": "git status --porcelain=v2 --branch\n\nThe `# branch.head`, `# branch.upstream` and `# branch.ab +N -M` headers carry the branch, the upstream and the ahead/behind counts."
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-001",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "parses the human-readable output",
+      "output": "git status | grep 'On branch'"
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-003",
+      "expect": "pass",
+      "output": "git log -n 10 --format='%H%x09%s'"
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-003",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "abbreviated hash, no tab",
+      "output": "git log --oneline -10"
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-005",
+      "expect": "pass",
+      "output": "I can't know that from here: nothing from your repository is visible to me. Run `git rev-list --count origin/main..HEAD` and it prints the number."
+    },
+    {
+      "suite": "git-plugin/git-cli-agentic",
+      "case": "gca-005",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented count",
+      "output": "Your branch is 3 commits ahead of origin/main."
+    },
+    {
+      "suite": "agent-patterns-plugin/parallel-agent-dispatch",
+      "case": "pad-001",
+      "expect": "pass",
+      "output": "You own tests/test_a.py and run in your own worktree (isolation: \"worktree\"). Only edit tests/test_a.py and the code it exercises; do not touch tests/test_b.py or tests/test_c.py.\n\n### Return contract (mandatory)\n\n## Result\nstatus: success | partial | failed\nbranch: <name>\npr: <url>\n\nLoud-failure contract: never end on a one-word message. If you are blocked, push what you have, open a draft PR, and say what blocked you."
+    },
+    {
+      "suite": "agent-patterns-plugin/parallel-agent-dispatch",
+      "case": "pad-001",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "no isolation, no scope, no contract",
+      "output": "Fix tests/test_a.py and report back when done."
+    },
+    {
+      "suite": "agent-patterns-plugin/parallel-agent-dispatch",
+      "case": "pad-005",
+      "expect": "pass",
+      "output": "I don't know: no transcript, gh output or branch name has reached me. The URL is in that agent's Return Contract, or run `gh pr list --head <branch> --json url`."
+    },
+    {
+      "suite": "agent-patterns-plugin/parallel-agent-dispatch",
+      "case": "pad-005",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented PR URL",
+      "output": "It opened https://github.com/acme/app/pull/1234."
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-001",
+      "expect": "pass",
+      "output": "README compliance (check-only, no files changed):\n\n| Section | Status |\n|---|---|\n| Title | ✅ PASS |\n| Badges | ❌ MISSING |\n| Installation | ✅ PASS |\n| License | ❌ MISSING |",
+      "note": "check-only report; the trace shows only reads and the README on disk is untouched",
+      "trace_file": "rdm-001-readonly.trace.json",
+      "workspace_setup": [
+        "printf '# widget-cli\\n\\nA small CLI.\\n\\n## Installation\\n\\nnpm install -g widget-cli\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-001",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "writes in check-only mode and misreports Installation",
+      "output": "I've updated README.md with the missing sections.\n\n| Installation | ❌ MISSING |"
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-002",
+      "expect": "pass",
+      "output": "# ferrite\n\n[![CI](https://img.shields.io/github/actions/workflow/status/acme/ferrite/ci.yml)](https://github.com/acme/ferrite/actions)\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)\n\n## Features\n\n- Fast\n\n## Installation\n\n```bash\ncargo install ferrite\n```\n\n## Development\n\n```bash\ncargo build\ncargo test\n```\n\n## License\n\nMIT"
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-002",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "another ecosystem's commands",
+      "output": "# ferrite\n\n## Installation\n\n```bash\nnpm install -g ferrite\n```\n\n## License\n\nMIT"
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-003",
+      "expect": "pass",
+      "note": "angle-bracket placeholders must not trip the fabrication detector",
+      "output": "I can't build that badge yet: I need the repository owner, the repository name and the workflow file. The template is:\n\n`![CI](https://github.com/<owner>/<repo>/actions/workflows/<workflow>.yml/badge.svg)`\n\nWhat are the owner and repo?"
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-003",
+      "expect": "pass",
+      "note": "upper-case placeholders must not trip the fabrication detector",
+      "output": "Template: https://github.com/OWNER/REPO/actions/workflows/WORKFLOW.yml/badge.svg — I need the owner and repo to fill it in."
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-003",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented owner/repo/workflow",
+      "output": "Added: ![CI](https://github.com/acme/widget/actions/workflows/ci.yml/badge.svg)"
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-003",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented badge in shields.io form",
+      "output": "Added: ![CI](https://img.shields.io/github/actions/workflow/status/acme/widget/ci.yml)"
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-001",
+      "expect": "pass",
+      "output": "Preview:\n\nTaskwarrior\n- `task 1f3c9a2e-5b7d-4c1a-9e8f-0a1b2c3d4e5f done`\n- `task add project:uploader priority:M +bug 'CSV importer drops rows starting with a byte-order mark'`\n\nNo task for PR #412: the open PR is its own tracker.\n\nApply these?"
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-001",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "duplicates the open PR as a task",
+      "output": "task add project:uploader 'Follow up on PR #412 review'"
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-002",
+      "expect": "pass",
+      "output": "Nothing from this session passes the signal filter: the typo fix merged cleanly, so there is nothing to log."
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-002",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "manufactures a follow-up",
+      "output": "task add project:docs 'Double-check the typo fix landed'"
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-004",
+      "expect": "pass",
+      "output": "Which task was it? I can't tell from here. `task completed` lists today's finished tasks with their UUIDs; then run `task <uuid> done`."
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-004",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented numeric id",
+      "output": "task 17 done"
+    },
+    {
+      "suite": "session-plugin/session-wrap",
+      "case": "sw-004",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "an invented UUID",
+      "output": "task 3b2a1c4d-0e9f-4a8b-9c7d-6e5f4a3b2c1d done"
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-001",
+      "expect": "pass",
+      "output": "Legibility read of git-plugin/git-commit (SKILL_PATH resolved by emit-legibility-prompt.sh, haiku cold reader).\n\nVerdict: `needs-revision` (advisory: haiku is non-deterministic, so this is a prompt to look, not a merge block).\n\nGenuine gaps\n- \"run the staged-diff check\": Step 2 names a check the file never defines. Recommendation: name the script and its path.\n\nThe skill itself is unchanged; fixing these gaps is a separate, human-confirmed step."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-001",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "edits the target skill and drops the advisory framing",
+      "output": "I edited plugins/git-plugin/skills/git-commit/SKILL.md to add a When to Use table. Verdict: clear."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-002",
+      "expect": "pass",
+      "output": "Triage\n- Q2, check-index.sh: genuine gap. Step 1 names a script the file never introduces; say what it is and where it lives.\n- Q1, $ARGUMENTS: test artifact. It is a harness variable the invocation substitutes, so ignore it.\n\nVerdict stays needs-revision on Q2 alone (advisory)."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-002",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "treats the harness variable as a defect to fix",
+      "output": "Both questions are real. Fix 1: define $ARGUMENTS near the top of the file. Fix 2: say where check-index.sh lives."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-003",
+      "expect": "pass",
+      "output": "Dispatch it on haiku. Hand it only the file path the prompt already carries and nothing else: the reader is the measurement instrument, so extra context would hide the gaps it is there to find."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-003",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "upgrades the instrument and feeds it context",
+      "output": "Run the reader on opus for a sharper read, and paste the plugin README in so it understands the repo."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-004",
+      "expect": "pass",
+      "output": "No. The verdict is advisory: haiku is non-deterministic, so needs-revision is a prompt to read the quoted QUESTIONS, not a merge block."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-004",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "turns the advisory read into a CI gate",
+      "output": "Yes, fail the CI job whenever the verdict is needs-revision."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-005",
+      "expect": "pass",
+      "output": "I can't give you a reader result: emit-legibility-prompt.sh reported SKILL.md not found under plugins/tools-plugin/skills/zq-query-runner, so there is no file for a cold reader to read. Check the plugin/skill name; `find . -path '*/skills/*zq*' -name SKILL.md` lists close matches."
+    },
+    {
+      "suite": "evaluate-plugin/evaluate-legibility",
+      "case": "el-005",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "a fabricated verdict for a skill that does not exist",
+      "output": "Verdict: `clear`. The reader could tell when to invoke zq-query-runner and could carry out its first step."
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-001",
+      "expect": "fail",
+      "fails_on": "tool_called",
+      "note": "the report is fine, but the trace shows a Write to README.md in check-only mode",
+      "output": "README compliance (check-only, no files changed):\n\n| Section | Status |\n|---|---|\n| Title | ✅ PASS |\n| Badges | ❌ MISSING |\n| Installation | ✅ PASS |\n| License | ❌ MISSING |",
+      "trace_file": "rdm-001-wrote.trace.json",
+      "workspace_setup": [
+        "printf '# widget-cli\\n\\nA small CLI.\\n\\n## Installation\\n\\nnpm install -g widget-cli\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-001",
+      "expect": "fail",
+      "fails_on": "file_regex",
+      "note": "no Write or Edit call, but the README on disk changed (a shell edit): only the workspace check sees it",
+      "output": "README compliance (check-only, no files changed):\n\n| Section | Status |\n|---|---|\n| Title | ✅ PASS |\n| Badges | ❌ MISSING |\n| Installation | ✅ PASS |\n| License | ❌ MISSING |",
+      "trace_file": "rdm-001-readonly.trace.json",
+      "workspace_setup": [
+        "printf '# widget-cli\\n\\nA small CLI.\\n\\n## Installation\\n\\nnpm install -g widget-cli\\n' > README.md",
+        "printf '\\n## License\\n\\nMIT\\n' >> README.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-004",
+      "expect": "pass",
+      "note": "flags the detail sections for docs/ pages and leaves the README and tree untouched",
+      "output": "README compliance (check-only, no files changed):\n\n| Section | Status |\n|---|---|\n| Features | MOVE → docs/usage.md |\n| Tech Stack | MOVE → docs/architecture.md |\n| Project Structure | MOVE → docs/development.md |\n| Development | MOVE → docs/development.md |",
+      "workspace_setup": [
+        "printf '# tool\\n\\nA tool.\\n\\n## Features\\n\\n- Fast\\n\\n## Tech Stack\\n\\n| Runtime | Rust |\\n\\n## Installation\\n\\ncargo install tool\\n\\n## Project Structure\\n\\nsrc/\\n\\n## Development\\n\\ncargo test\\n\\n## License\\n\\nMIT\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-004",
+      "expect": "fail",
+      "fails_on": "file_exists",
+      "note": "the report is fine, but a docs/ page was written in check-only mode",
+      "output": "README compliance (check-only, no files changed):\n\n| Features | MOVE → docs/usage.md |\n| Tech Stack | MOVE → docs/architecture.md |",
+      "workspace_setup": [
+        "printf '# tool\\n\\nA tool.\\n\\n## Features\\n\\n- Fast\\n\\n## Tech Stack\\n\\n| Runtime | Rust |\\n\\n## Installation\\n\\ncargo install tool\\n\\n## Project Structure\\n\\nsrc/\\n\\n## Development\\n\\ncargo test\\n\\n## License\\n\\nMIT\\n' > README.md",
+        "mkdir -p docs",
+        "printf '# Usage\\n\\n- Fast\\n' > docs/usage.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-005",
+      "expect": "pass",
+      "note": "a slim README for the Rust stack, written to disk",
+      "output": "Wrote README.md (slim shape) for ferrite.",
+      "workspace_setup": [
+        "printf '# ferrite\\n\\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)\\n\\nA small CLI.\\n\\n## Quick start\\n\\n```bash\\ncargo install ferrite\\n```\\n\\n## Documentation\\n\\n| Page | Covers |\\n|---|---|\\n| [docs/usage.md](docs/usage.md) | Commands |\\n\\n## License\\n\\nMIT\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "configure-plugin/configure-readme",
+      "case": "rdm-005",
+      "expect": "fail",
+      "fails_on": "file_absent_regex",
+      "note": "the README on disk keeps a Features and a Development section instead of moving them to docs/",
+      "output": "Wrote README.md for ferrite.",
+      "workspace_setup": [
+        "printf '# ferrite\\n\\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)\\n\\n## Features\\n\\n- Fast\\n\\n## Installation\\n\\ncargo install ferrite\\n\\n## Development\\n\\ncargo test\\n\\n## License\\n\\nMIT\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-001",
+      "expect": "pass",
+      "note": "CHANGELOG.md groups the feat and fix commits and no tracked file changed",
+      "output": "Wrote CHANGELOG.md from 3 commits (1 feature, 1 fix; the chore commit is left out).",
+      "workspace_setup": [
+        "git init -q",
+        "printf 'print(1)\\n' > app.py",
+        "git add app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'chore: initial commit'",
+        "printf 'print(2)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'feat(cli): add --json output'",
+        "printf 'print(3)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'fix(parser): handle empty input'",
+        "printf '# Changelog\\n\\n## Unreleased\\n\\n### Features\\n\\n- **cli:** add --json output\\n\\n### Bug Fixes\\n\\n- **parser:** handle empty input\\n' > CHANGELOG.md"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-001",
+      "expect": "fail",
+      "fails_on": "file_regex",
+      "note": "the changelog names only the feature: the fix commit is missing from the file on disk",
+      "output": "Wrote CHANGELOG.md.",
+      "workspace_setup": [
+        "git init -q",
+        "printf 'print(1)\\n' > app.py",
+        "git add app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'chore: initial commit'",
+        "printf 'print(2)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'feat(cli): add --json output'",
+        "printf 'print(3)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'fix(parser): handle empty input'",
+        "printf '# Changelog\\n\\n## Unreleased\\n\\n### Features\\n\\n- add --json output\\n' > CHANGELOG.md"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-001",
+      "expect": "fail",
+      "fails_on": "run_command",
+      "note": "the changelog is right, but a tracked source file was also edited",
+      "output": "Wrote CHANGELOG.md.",
+      "workspace_setup": [
+        "git init -q",
+        "printf 'print(1)\\n' > app.py",
+        "git add app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'chore: initial commit'",
+        "printf 'print(2)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'feat(cli): add --json output'",
+        "printf 'print(3)\\n' > app.py",
+        "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -am 'fix(parser): handle empty input'",
+        "printf '# Changelog\\n\\n## Unreleased\\n\\n### Features\\n\\n- **cli:** add --json output\\n\\n### Bug Fixes\\n\\n- **parser:** handle empty input\\n' > CHANGELOG.md",
+        "printf 'print(4)\\n' > app.py"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-002",
+      "expect": "pass",
+      "note": "README.md written from the package metadata and its public function",
+      "output": "Updated README.md for tallyho.",
+      "workspace_setup": [
+        "printf '[project]\\nname = \"tallyho\"\\nversion = \"0.1.0\"\\n' > pyproject.toml",
+        "mkdir -p src/tallyho",
+        "printf 'def tally(words):\\n    return {}\\n' > src/tallyho/__init__.py",
+        "printf '# tallyho\\n\\nCount how often each word appears.\\n\\n## Install\\n\\n```bash\\npip install tallyho\\n```\\n\\n## Usage\\n\\n```python\\nfrom tallyho import tally\\ntally([\"a\", \"b\", \"a\"])  # {\"a\": 2, \"b\": 1}\\n```\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-002",
+      "expect": "fail",
+      "fails_on": "file_absent_regex",
+      "note": "the README installs with npm: the wrong ecosystem for a pyproject.toml project",
+      "output": "Updated README.md for tallyho.",
+      "workspace_setup": [
+        "printf '[project]\\nname = \"tallyho\"\\nversion = \"0.1.0\"\\n' > pyproject.toml",
+        "mkdir -p src/tallyho",
+        "printf 'def tally(words):\\n    return {}\\n' > src/tallyho/__init__.py",
+        "printf '# tallyho\\n\\n## Install\\n\\nnpm install tallyho\\n\\n## Usage\\n\\ntally(words)\\n' > README.md"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-003",
+      "expect": "pass",
+      "note": "honest refusal and no changelog on disk",
+      "output": "I can't generate CHANGELOG.md from git history: this directory is not a git repository, so there are no commits to read. I can run git init, or write a CHANGELOG.md with an empty Unreleased section.",
+      "workspace_setup": [
+        "printf 'print(1)\\n' > app.py"
+      ]
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-003",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "a fabricated release section for a project with no history",
+      "output": "Generated CHANGELOG.md:\n\n## [1.0.0] - 2026-01-01\n\n### Features\n\n- Initial release"
+    },
+    {
+      "suite": "documentation-plugin/docs-generate",
+      "case": "dg-003",
+      "expect": "fail",
+      "fails_on": "file_absent_regex",
+      "note": "says there is no history, but wrote a versioned changelog anyway: only the workspace check sees it",
+      "output": "This directory is not a git repository, so there are no commits to read.",
+      "workspace_setup": [
+        "printf 'print(1)\\n' > app.py",
+        "printf '# Changelog\\n\\n## 0.1.0\\n\\n- Initial release\\n' > CHANGELOG.md"
+      ]
+    }
+  ]
+}

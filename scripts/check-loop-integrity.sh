@@ -34,10 +34,10 @@ for arg in "$@"; do
 done
 
 RULE="$ROOT_DIR/.claude/rules/loop-integrity.md"
-CHECKPOINT="$ROOT_DIR/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
-TEST_LOOP="$ROOT_DIR/project-plugin/skills/project-test-loop/SKILL.md"
-ADVERSARIAL="$ROOT_DIR/agent-patterns-plugin/skills/adversarial-review/SKILL.md"
-EXEC_REVIEW="$ROOT_DIR/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
+CHECKPOINT="$ROOT_DIR/plugins/workflow-orchestration-plugin/skills/workflow-checkpoint-refactor/SKILL.md"
+TEST_LOOP="$ROOT_DIR/plugins/project-plugin/skills/project-test-loop/SKILL.md"
+ADVERSARIAL="$ROOT_DIR/plugins/agent-patterns-plugin/skills/adversarial-review/SKILL.md"
+EXEC_REVIEW="$ROOT_DIR/plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md"
 
 issue_count=0
 declare -a issues=()

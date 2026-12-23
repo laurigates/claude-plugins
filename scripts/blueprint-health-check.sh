@@ -162,7 +162,7 @@ while IFS= read -r -d '' plugin_dir; do
   # Store plugin compliance info
   plugin_compliance_list+=("$plugin_name | $has_plugin_json | $has_readme | $plugin_skill_count | ${plugin_json_issues:-OK}")
 
-done < <(find . -maxdepth 1 -type d -name "*-plugin" -not -name ".claude-plugin" -print0 2>/dev/null || true)
+done < <(find . -mindepth 2 -maxdepth 2 -type d -path "./plugins/*-plugin" -not -name ".claude-plugin" -print0 2>/dev/null || true)
 
 # Derive the stale-skill cohorts and the itemised tail.
 #

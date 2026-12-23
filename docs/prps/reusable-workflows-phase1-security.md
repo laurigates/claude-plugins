@@ -54,7 +54,7 @@ Security workflows provide the highest value with the lowest risk:
 
 ### Key Patterns to Use
 
-From `code-quality-plugin/skills/code-antipatterns-analysis/`:
+From `plugins/code-quality-plugin/skills/code-antipatterns-analysis/`:
 - SQL injection detection
 - Command injection patterns
 - XSS via innerHTML/dangerouslySetInnerHTML

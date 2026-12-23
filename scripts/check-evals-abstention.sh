@@ -10,7 +10,7 @@
 # a gate is for.
 #
 # The control is a case marked `"expected_outcome": "abstain"`
-# (evaluate-plugin/references/schemas.md). This guard pins, for every
+# (plugins/evaluate-plugin/references/schemas.md). This guard pins, for every
 # evals.json in the tree:
 #
 #   1. at least one case is an abstain case          (no_abstention_case)

@@ -19,7 +19,7 @@ github-issues:
 
 ## Context
 
-`blueprint-plugin/schemas/adr.schema.json` declared five required `## `
+`plugins/blueprint-plugin/schemas/adr.schema.json` declared five required `## `
 sections: `Context`, `Decision`, `Consequences`, `Options Considered`, and
 `Related ADRs`. Until #2440 that list was unenforced text — the schema was
 referenced by no code, and the PreToolUse hook that actually validated ADRs
@@ -70,7 +70,7 @@ choice rather than let it stay invisible.
 
 ## Decision
 
-**`blueprint-plugin/schemas/adr.schema.json` requires exactly three ADR
+**`plugins/blueprint-plugin/schemas/adr.schema.json` requires exactly three ADR
 sections: `Context`, `Decision`, `Consequences`.** `Options Considered` and
 `Related ADRs` become optional.
 
@@ -187,9 +187,9 @@ The complexity is real and the benefit is redundant with Option 2's mitigation.
 
 | Issue | Mitigation |
 |-------|------------|
-| Weaker pressure on new ADRs | Mitigated by construction, not by a gate (#2702): `blueprint-plugin/templates/adr-template.md` carries all five sections and `/blueprint:derive-plans` writes from it. No check enforces the two optional sections. This ADR also models the full five-section shape |
+| Weaker pressure on new ADRs | Mitigated by construction, not by a gate (#2702): `plugins/blueprint-plugin/templates/adr-template.md` carries all five sections and `/blueprint:derive-plans` writes from it. No check enforces the two optional sections. This ADR also models the full five-section shape |
 | Two-surface standard | The schema's `sections` description says which sections it polices and which it deliberately does not, so a reader of the schema alone is not misled |
-| Stale prose | Fixed in the same commit: `blueprint-plugin/README.md`'s schema table and WARN rationale, `blueprint-plugin/docs/hook-design-decisions.md`'s section table (which listed all five as "P0 - Blocking" — wrong on both counts), and `docs/adrs/README.md`'s index and category lists |
+| Stale prose | Fixed in the same commit: `plugins/blueprint-plugin/README.md`'s schema table and WARN rationale, `plugins/blueprint-plugin/docs/hook-design-decisions.md`'s section table (which listed all five as "P0 - Blocking" — wrong on both counts), and `docs/adrs/README.md`'s index and category lists |
 
 ## Related ADRs
 

@@ -1,6 +1,6 @@
 name: "Plugin: Golden-set evaluation"
 
-# The Tier-2 cross-model sweep over the golden set (`evaluate-plugin/golden-set.json`).
+# The Tier-2 cross-model sweep over the golden set (`plugins/evaluate-plugin/golden-set.json`).
 #
 # `.claude/rules/skill-evaluation.md` fixes the Tier-2 cadence as **monthly plus
 # on model release**; until this workflow existed the sweep only ran when
@@ -159,19 +159,19 @@ jobs:
             total_count=$((total_count + 1))
             plugin_dir="${skill_ref%%/*}"
             skill_dir="${skill_ref##*/}"
-            evals_path="${plugin_dir}/skills/${skill_dir}/evals.json"
+            evals_path="plugins/${plugin_dir}/skills/${skill_dir}/evals.json"
             if [ -f "$evals_path" ]; then
               ready_count=$((ready_count + 1))
               echo "| \`$skill_ref\` | $pattern | yes |" >> "$report_file"
             else
               echo "| \`$skill_ref\` | $pattern | no |" >> "$report_file"
             fi
-          done < <(jq -r '.canaries[] | [.skill, .pattern] | @tsv' evaluate-plugin/golden-set.json)
+          done < <(jq -r '.canaries[] | [.skill, .pattern] | @tsv' plugins/evaluate-plugin/golden-set.json)
 
           # An empty enumeration would leave eval_ready_count=0, skip the sweep
           # job and report green — a silent no-op that looks like a clean run.
           if [ "$total_count" -eq 0 ]; then
-            echo "::error::Golden set enumerated zero canaries from evaluate-plugin/golden-set.json (missing, unreadable, or .canaries empty) — failing rather than reporting a no-op sweep as green."
+            echo "::error::Golden set enumerated zero canaries from plugins/evaluate-plugin/golden-set.json (missing, unreadable, or .canaries empty) — failing rather than reporting a no-op sweep as green."
             exit 1
           fi
 
@@ -183,7 +183,7 @@ jobs:
           # would be red on arrival and get switched off, so: fail only if
           # coverage REGRESSES below the declared floor, and warn (visibly, on
           # the run) for as long as it is partial.
-          floor="$(jq -r '.evalCoverageFloor // 0' evaluate-plugin/golden-set.json)"
+          floor="$(jq -r '.evalCoverageFloor // 0' plugins/evaluate-plugin/golden-set.json)"
           if [ "$ready_count" -lt "$floor" ]; then
             echo "::error::Golden-set eval coverage regressed: $ready_count of $total_count canaries carry an evals.json, below the declared floor of $floor. Restore the missing evals.json, or lower evalCoverageFloor deliberately."
             exit 1
@@ -313,7 +313,7 @@ jobs:
             You are running the monthly Tier-2 cross-model sweep over this
             repository's golden set. Read `.claude/rules/skill-evaluation.md`
             (tiered cost model, delta signal, golden set) and
-            `evaluate-plugin/skills/evaluate-matrix/SKILL.md` before you start.
+            `plugins/evaluate-plugin/skills/evaluate-matrix/SKILL.md` before you start.
 
             ## Tool-call shape (applies to EVERY Bash call)
 

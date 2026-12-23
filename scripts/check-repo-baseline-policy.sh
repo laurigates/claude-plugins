@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate configure-plugin/policy/repo-baseline.json, the machine-readable
+# Validate plugins/configure-plugin/policy/repo-baseline.json, the machine-readable
 # floor for a repo's .claude/settings.json and .mcp.json (#3318).
 #
 # The policy is read by /configure:claude-plugins, /configure:mcp and the
@@ -19,16 +19,16 @@
 #        - `@<officialMarketplace.name>`  → the plugin is in officialMarketplace.lspPlugins
 #        - any other suffix               → unknown_marketplace_suffix
 #   4. Every `<name>@<officialMarketplace.name>` token in
-#      configure-plugin/skills/**/*.md is in officialMarketplace.lspPlugins
+#      plugins/configure-plugin/skills/**/*.md is in officialMarketplace.lspPlugins
 #      (pins the doc fix; a `<placeholder>@…` is not a token).
 #   5. Zero skill docs scanned is ERROR nothing_scanned, not a silent OK.
-#   6. No *-plugin/skills/**/*.md outside configure-plugin restates a policy
+#   6. No plugins/*-plugin/skills/**/*.md outside configure-plugin restates a policy
 #      mcpServers entry: a `"<server>": {` key, or a git+ line naming a policy
 #      server's package or PAL's pre-rename `pal-mcp-server` (#3321, #3826).
 #      Prose and manual-start lines stay allowed.
 #   7. When the policy has a `blueprint` block: `blueprint.formatVersion` is
 #      X.Y.Z and equals the `target="X.Y.Z"` in
-#      blueprint-plugin/skills/blueprint-upgrade/SKILL.md, and
+#      plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md, and
 #      `blueprint.manifest` is set. The reconciler flags repos below
 #      formatVersion, so a stale value hides drift or invents it.
 #
@@ -68,8 +68,8 @@ if [ -z "$proj_dir" ]; then
   proj_dir="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 fi
 
-policy_rel="configure-plugin/policy/repo-baseline.json"
-docs_rel="configure-plugin/skills"
+policy_rel="plugins/configure-plugin/policy/repo-baseline.json"
+docs_rel="plugins/configure-plugin/skills"
 policy="$proj_dir/$policy_rel"
 marketplace="$proj_dir/.claude-plugin/marketplace.json"
 
@@ -93,7 +93,7 @@ lsp_count=0
 docs_scanned=0
 doc_refs=0
 blueprint_format=""
-upgrade_rel="blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+upgrade_rel="plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 mcp_docs_scanned=0
 
 if [ "$jq_available" = false ]; then
@@ -204,8 +204,8 @@ else
   pal_pre_rename_package="pal-mcp-server"
   mcp_packages+=("$pal_pre_rename_package")
   mapfile -t mcp_doc_files < <(
-    cd "$proj_dir" && find . -path './.claude' -prune -o -path './configure-plugin' -prune \
-      -o -type f -name '*.md' -path './*-plugin/skills/*' -print | sed 's|^\./||' | sort
+    cd "$proj_dir" && find . -path './.claude' -prune -o -path './plugins/configure-plugin' -prune \
+      -o -type f -name '*.md' -path './plugins/*-plugin/skills/*' -print | sed 's|^\./||' | sort
   )
   mcp_docs_scanned=${#mcp_doc_files[@]}
   if [ "$mcp_docs_scanned" -gt 0 ] && [ "${#mcp_servers[@]}" -gt 0 ]; then

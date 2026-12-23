@@ -455,7 +455,7 @@ describe("end nudge on idle", () => {
     viaRead.splice(
       2,
       0,
-      assistant("", [readTool("/x/session-plugin/skills/session-end/SKILL.md")]),
+      assistant("", [readTool("/x/plugins/session-plugin/skills/session-end/SKILL.md")]),
     );
     const viaSkill = [...windingDown()];
     viaSkill.splice(
@@ -560,7 +560,7 @@ describe("end nudge on idle", () => {
 
 describe("parity with session-end-nudge.sh", () => {
   const script = readFileSync(
-    join(DEFAULT_REPO_ROOT, "session-plugin", "hooks", "session-end-nudge.sh"),
+    join(DEFAULT_REPO_ROOT, "plugins", "session-plugin", "hooks", "session-end-nudge.sh"),
     "utf8",
   );
   const capture = (re: RegExp): string => {

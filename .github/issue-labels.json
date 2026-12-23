@@ -1,11 +1,11 @@
 {
-  "$comment": "Label taxonomy read by .github/workflows/issue-labels.yml (git-plugin/scripts/issue-labels.py). Each plugin directory is a build: label; renamed_from carries the per-plugin labels pr-auto-label.yml used to mint, so provision renames them in place and existing issues keep theirs. core.quality adds scripts/ (repo check scripts) and core.build adds .claude-plugin/ (marketplace metadata) to the built-in globs. A new plugin needs an entry here: scripts/tests/test-issue-labels-taxonomy.sh fails without one.",
+  "$comment": "Label taxonomy read by .github/workflows/issue-labels.yml (plugins/git-plugin/scripts/issue-labels.py). Each plugin directory is a build: label; renamed_from carries the per-plugin labels pr-auto-label.yml used to mint, so provision renames them in place and existing issues keep theirs. core.quality adds scripts/ (repo check scripts) and core.build adds .claude-plugin/ (marketplace metadata) to the built-in globs. A new plugin needs an entry here: scripts/tests/test-issue-labels-taxonomy.sh fails without one.",
   "build": {
     "accessibility-plugin": {
       "description": "The accessibility-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "accessibility-plugin/**"
+        "plugins/accessibility-plugin/**"
       ],
       "renamed_from": "accessibility-plugin"
     },
@@ -13,7 +13,7 @@
       "description": "The agent-patterns-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "agent-patterns-plugin/**"
+        "plugins/agent-patterns-plugin/**"
       ],
       "renamed_from": "agent-patterns-plugin"
     },
@@ -21,7 +21,7 @@
       "description": "The agents-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "agents-plugin/**"
+        "plugins/agents-plugin/**"
       ],
       "renamed_from": "agents-plugin"
     },
@@ -29,7 +29,7 @@
       "description": "The android-play-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "android-play-plugin/**"
+        "plugins/android-play-plugin/**"
       ],
       "renamed_from": null
     },
@@ -37,7 +37,7 @@
       "description": "The api-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "api-plugin/**"
+        "plugins/api-plugin/**"
       ],
       "renamed_from": "api-plugin"
     },
@@ -45,7 +45,7 @@
       "description": "The audio-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "audio-plugin/**"
+        "plugins/audio-plugin/**"
       ],
       "renamed_from": null
     },
@@ -53,7 +53,7 @@
       "description": "The bevy-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "bevy-plugin/**"
+        "plugins/bevy-plugin/**"
       ],
       "renamed_from": "bevy-plugin"
     },
@@ -61,7 +61,7 @@
       "description": "The bios-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "bios-plugin/**"
+        "plugins/bios-plugin/**"
       ],
       "renamed_from": "bios-plugin"
     },
@@ -69,7 +69,7 @@
       "description": "The blog-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "blog-plugin/**"
+        "plugins/blog-plugin/**"
       ],
       "renamed_from": "blog-plugin"
     },
@@ -77,7 +77,7 @@
       "description": "The blueprint-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "blueprint-plugin/**"
+        "plugins/blueprint-plugin/**"
       ],
       "renamed_from": "blueprint-plugin"
     },
@@ -85,7 +85,7 @@
       "description": "The cloud-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "cloud-plugin/**"
+        "plugins/cloud-plugin/**"
       ],
       "renamed_from": "cloud-plugin"
     },
@@ -93,7 +93,7 @@
       "description": "The code-quality-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "code-quality-plugin/**"
+        "plugins/code-quality-plugin/**"
       ],
       "renamed_from": "code-quality-plugin"
     },
@@ -101,7 +101,7 @@
       "description": "The codebase-attributes-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "codebase-attributes-plugin/**"
+        "plugins/codebase-attributes-plugin/**"
       ],
       "renamed_from": "codebase-attributes-plugin"
     },
@@ -109,7 +109,7 @@
       "description": "The comfyui-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "comfyui-plugin/**"
+        "plugins/comfyui-plugin/**"
       ],
       "renamed_from": "comfyui-plugin"
     },
@@ -117,7 +117,7 @@
       "description": "The communication-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "communication-plugin/**"
+        "plugins/communication-plugin/**"
       ],
       "renamed_from": "communication-plugin"
     },
@@ -125,7 +125,7 @@
       "description": "The component-patterns-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "component-patterns-plugin/**"
+        "plugins/component-patterns-plugin/**"
       ],
       "renamed_from": "component-patterns-plugin"
     },
@@ -133,7 +133,7 @@
       "description": "The configure-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "configure-plugin/**"
+        "plugins/configure-plugin/**"
       ],
       "renamed_from": "configure-plugin"
     },
@@ -141,7 +141,7 @@
       "description": "The container-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "container-plugin/**"
+        "plugins/container-plugin/**"
       ],
       "renamed_from": "container-plugin"
     },
@@ -149,7 +149,7 @@
       "description": "The css-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "css-plugin/**"
+        "plugins/css-plugin/**"
       ],
       "renamed_from": "css-plugin"
     },
@@ -157,7 +157,7 @@
       "description": "The documentation-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "documentation-plugin/**"
+        "plugins/documentation-plugin/**"
       ],
       "renamed_from": "documentation-plugin"
     },
@@ -165,7 +165,7 @@
       "description": "The embedded-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "embedded-plugin/**"
+        "plugins/embedded-plugin/**"
       ],
       "renamed_from": null
     },
@@ -173,7 +173,7 @@
       "description": "The evaluate-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "evaluate-plugin/**"
+        "plugins/evaluate-plugin/**"
       ],
       "renamed_from": "evaluate-plugin"
     },
@@ -181,7 +181,7 @@
       "description": "The feedback-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "feedback-plugin/**"
+        "plugins/feedback-plugin/**"
       ],
       "renamed_from": "feedback-plugin"
     },
@@ -189,7 +189,7 @@
       "description": "The finops-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "finops-plugin/**"
+        "plugins/finops-plugin/**"
       ],
       "renamed_from": "finops-plugin"
     },
@@ -197,7 +197,7 @@
       "description": "The foundryvtt-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "foundryvtt-plugin/**"
+        "plugins/foundryvtt-plugin/**"
       ],
       "renamed_from": "foundryvtt-plugin"
     },
@@ -205,7 +205,7 @@
       "description": "The git-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "git-plugin/**"
+        "plugins/git-plugin/**"
       ],
       "renamed_from": "git-plugin"
     },
@@ -213,7 +213,7 @@
       "description": "The github-actions-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "github-actions-plugin/**"
+        "plugins/github-actions-plugin/**"
       ],
       "renamed_from": "github-actions-plugin"
     },
@@ -221,7 +221,7 @@
       "description": "The health-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "health-plugin/**"
+        "plugins/health-plugin/**"
       ],
       "renamed_from": "health-plugin"
     },
@@ -229,7 +229,7 @@
       "description": "The home-assistant-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "home-assistant-plugin/**"
+        "plugins/home-assistant-plugin/**"
       ],
       "renamed_from": "home-assistant-plugin"
     },
@@ -237,7 +237,7 @@
       "description": "The homebrew-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "homebrew-plugin/**"
+        "plugins/homebrew-plugin/**"
       ],
       "renamed_from": null
     },
@@ -245,7 +245,7 @@
       "description": "The hooks-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "hooks-plugin/**"
+        "plugins/hooks-plugin/**"
       ],
       "renamed_from": "hooks-plugin"
     },
@@ -253,7 +253,7 @@
       "description": "The kernel-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "kernel-plugin/**"
+        "plugins/kernel-plugin/**"
       ],
       "renamed_from": "kernel-plugin"
     },
@@ -261,7 +261,7 @@
       "description": "The kitty-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "kitty-plugin/**"
+        "plugins/kitty-plugin/**"
       ],
       "renamed_from": "kitty-plugin"
     },
@@ -269,7 +269,7 @@
       "description": "The kubernetes-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "kubernetes-plugin/**"
+        "plugins/kubernetes-plugin/**"
       ],
       "renamed_from": "kubernetes-plugin"
     },
@@ -277,7 +277,7 @@
       "description": "The langchain-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "langchain-plugin/**"
+        "plugins/langchain-plugin/**"
       ],
       "renamed_from": "langchain-plugin"
     },
@@ -285,7 +285,7 @@
       "description": "The linux-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "linux-plugin/**"
+        "plugins/linux-plugin/**"
       ],
       "renamed_from": "linux-plugin"
     },
@@ -293,7 +293,7 @@
       "description": "The macos-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "macos-plugin/**"
+        "plugins/macos-plugin/**"
       ],
       "renamed_from": "macos-plugin"
     },
@@ -301,7 +301,7 @@
       "description": "The migration-patterns-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "migration-patterns-plugin/**"
+        "plugins/migration-patterns-plugin/**"
       ],
       "renamed_from": "migration-patterns-plugin"
     },
@@ -309,7 +309,7 @@
       "description": "The networking-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "networking-plugin/**"
+        "plugins/networking-plugin/**"
       ],
       "renamed_from": "networking-plugin"
     },
@@ -317,7 +317,7 @@
       "description": "The obsidian-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "obsidian-plugin/**"
+        "plugins/obsidian-plugin/**"
       ],
       "renamed_from": "obsidian-plugin"
     },
@@ -325,7 +325,7 @@
       "description": "The project-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "project-plugin/**"
+        "plugins/project-plugin/**"
       ],
       "renamed_from": "project-plugin"
     },
@@ -333,7 +333,7 @@
       "description": "The prompt-engineering-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "prompt-engineering-plugin/**"
+        "plugins/prompt-engineering-plugin/**"
       ],
       "renamed_from": "prompt-engineering-plugin"
     },
@@ -341,7 +341,7 @@
       "description": "The prose-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "prose-plugin/**"
+        "plugins/prose-plugin/**"
       ],
       "renamed_from": "prose-plugin"
     },
@@ -349,7 +349,7 @@
       "description": "The python-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "python-plugin/**"
+        "plugins/python-plugin/**"
       ],
       "renamed_from": "python-plugin"
     },
@@ -357,7 +357,7 @@
       "description": "The reverse-engineering-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "reverse-engineering-plugin/**"
+        "plugins/reverse-engineering-plugin/**"
       ],
       "renamed_from": "reverse-engineering-plugin"
     },
@@ -365,7 +365,7 @@
       "description": "The rust-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "rust-plugin/**"
+        "plugins/rust-plugin/**"
       ],
       "renamed_from": "rust-plugin"
     },
@@ -373,7 +373,7 @@
       "description": "The session-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "session-plugin/**"
+        "plugins/session-plugin/**"
       ],
       "renamed_from": "session-plugin"
     },
@@ -381,7 +381,7 @@
       "description": "The software-design-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "software-design-plugin/**"
+        "plugins/software-design-plugin/**"
       ],
       "renamed_from": "software-design-plugin"
     },
@@ -389,7 +389,7 @@
       "description": "The taskwarrior-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "taskwarrior-plugin/**"
+        "plugins/taskwarrior-plugin/**"
       ],
       "renamed_from": "taskwarrior-plugin"
     },
@@ -397,7 +397,7 @@
       "description": "The terraform-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "terraform-plugin/**"
+        "plugins/terraform-plugin/**"
       ],
       "renamed_from": "terraform-plugin"
     },
@@ -405,7 +405,7 @@
       "description": "The testing-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "testing-plugin/**"
+        "plugins/testing-plugin/**"
       ],
       "renamed_from": "testing-plugin"
     },
@@ -413,7 +413,7 @@
       "description": "The tools-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "tools-plugin/**"
+        "plugins/tools-plugin/**"
       ],
       "renamed_from": "tools-plugin"
     },
@@ -421,7 +421,7 @@
       "description": "The typescript-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "typescript-plugin/**"
+        "plugins/typescript-plugin/**"
       ],
       "renamed_from": "typescript-plugin"
     },
@@ -429,7 +429,7 @@
       "description": "The video-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "video-plugin/**"
+        "plugins/video-plugin/**"
       ],
       "renamed_from": "video-plugin"
     },
@@ -437,7 +437,7 @@
       "description": "The workflow-orchestration-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "workflow-orchestration-plugin/**"
+        "plugins/workflow-orchestration-plugin/**"
       ],
       "renamed_from": "workflow-orchestration-plugin"
     },
@@ -445,7 +445,7 @@
       "description": "The youtube-plugin plugin",
       "color": "1d76db",
       "paths": [
-        "youtube-plugin/**"
+        "plugins/youtube-plugin/**"
       ],
       "renamed_from": "youtube-plugin"
     }
