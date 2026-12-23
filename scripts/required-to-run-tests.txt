@@ -140,10 +140,12 @@ scripts/tests/test-fetch-arxiv-window.sh
 # names, so a skip would hide a guard that had started flagging documentation.
 scripts/tests/test-check-dead-tool-grants.sh
 
-# Its only skip is a missing jq, which ubuntu-latest ships, so a skip here means
-# the suite stopped running. It executes the pi-adapter-check recipe body lifted
-# from the justfile; without it nothing notices the package probe breaking.
-scripts/tests/test-pi-adapter-check.sh
+# Its only skip is a missing PyYAML, which the workflow provides for the export
+# suites too, so a skip here means the suite stopped running. These two are the only
+# tests that run `harness.py sync`, which writes to the user's pi, agy and
+# OpenCode config.
+scripts/tests/test-harness.sh
+scripts/tests/test-harness-ownership.sh
 
 # Pure filesystem fixtures -- no network, and nothing beyond POSIX grep/find/awk
 # -- so a skip is never legitimate. Its CASE H reads this repo's own

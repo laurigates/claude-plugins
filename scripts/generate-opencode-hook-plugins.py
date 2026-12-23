@@ -463,6 +463,7 @@ def copy_hook_scripts(repo_root, plugin_dir, scripts, out_dir):
             repo_root / "plugins" / lib_plugin / "hooks" / "lib",
             out_dir / "hook-scripts" / lib_plugin / "hooks" / "lib",
             dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
     return sorted(libs), sorted(helpers)
 

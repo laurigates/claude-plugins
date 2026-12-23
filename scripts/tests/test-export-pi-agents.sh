@@ -263,7 +263,7 @@ echo "=== TEST I: recipes exist, install is additive, no network step ==="
 assert "justfile carries export-pi-agents and install-pi-agents" \
   "$(grep -q '^export-pi-agents' "$justfile" && grep -q '^install-pi-agents' "$justfile" && echo true || echo false)"
 assert "setup-pi wires the export in" \
-  "$(grep -qE '^setup-pi( \*plugins)?:.*install-pi-agents' "$justfile" && grep -A 25 '^install-pi-agents' "$justfile" | grep -q 'export-pi-agents.py' && echo true || echo false)"
+  "$(grep -A 4 '^setup-pi \*plugins:' "$justfile" | grep -q '{{harness}} sync pi' && grep -A 25 '^install-pi-agents' "$justfile" | grep -q 'export-pi-agents.py' && echo true || echo false)"
 # The install must never rm -rf the target: ~/.pi/agent/agents/ is shared with
 # agents the user wrote, and a clobbering install is unrecoverable.
 # shellcheck disable=SC2016  # $target is a literal to match in the justfile, not an expansion
@@ -484,8 +484,6 @@ if command -v just >/dev/null 2>&1; then
 else
   echo "SKIP: just not available — install-pi-agents name-check case not run"
 fi
-assert "setup-pi passes its plugin names to install-pi-agents" \
-  "$(grep -qE '^setup-pi \*plugins:.*\(install-pi-agents [^)]*plugins\)' "$justfile" && echo true || echo false)"
 
 echo ""
 echo "=== SUMMARY ==="
