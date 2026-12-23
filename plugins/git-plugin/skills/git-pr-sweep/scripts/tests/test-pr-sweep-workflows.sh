@@ -154,7 +154,7 @@ m8=$(awk '/^## M8:/{on=1} /^## Stacked PRs/{on=0} on' "$proc")
 # shellcheck disable=SC2016 # the backticks are literal markdown, not expansions
 if ! grep -qF 'head_sha: <headRefOid from gh pr view' <<<"$m8" \
    && grep -qF 'latest pushed fix row' <<<"$m8" && grep -qF 'review.json` `head_sha`' <<<"$m8" \
-   && grep -qF 'do not repair, report the PR for Lauri as' <<<"$m8"; then
+   && grep -qF 'do not repair, report the PR for the user as' <<<"$m8"; then
   pass "merge-procedure M8 starts the repair from the expected head and refuses a moved one"
 else bad "merge-procedure M8 must set head_sha to the expected head (fix push, else review) and refuse to repair when the live head differs"; fi
 

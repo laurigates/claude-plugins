@@ -3,8 +3,8 @@ name: external-pr-trust
 description: Authorship as a precondition of merging — bot vs stranger classification, what a merge executes, the merge-guard hook. Use when bulk-merging PRs, or when a merge is denied for a non-self author.
 allowed-tools: Read, Grep, Glob, Bash(gh pr view *), Bash(gh pr list *), Bash(gh pr diff *), Bash(gh api *), Bash(gh search *), TodoWrite
 created: 2026-09-24
-modified: 2026-11-28
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # External-Contributor PRs — Authorship Is a Precondition of Merging

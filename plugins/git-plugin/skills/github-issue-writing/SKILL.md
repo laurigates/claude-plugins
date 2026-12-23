@@ -1,7 +1,7 @@
 ---
 created: 2026-01-30
-modified: 2026-11-29
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-issue-writing
 description: "GitHub issue body and `[Type] Component:` title — bug/feature templates, repro steps, acceptance criteria. Use when filing a bug or feature request with gh."
 user-invocable: false
@@ -167,8 +167,10 @@ gh issue create --title "..." --body-file /tmp/body.md --assignee "@me"
 gh issue create --title "..." --body-file /tmp/body.md --type "Bug"
 
 # As sub-issue of a parent
-gh issue create --title "..." --body-file /tmp/body.md
-gh api repos/{owner}/{repo}/issues/{parent}/sub_issues -f sub_issue_id={new_id}
+# (newer gh: add --parent {parent} to the create call and skip the rest)
+URL=$(gh issue create --title "..." --body-file /tmp/body.md)
+NEW_ID=$(gh api "repos/{owner}/{repo}/issues/${URL##*/}" --jq .id)
+gh api repos/{owner}/{repo}/issues/{parent}/sub_issues -F sub_issue_id="$NEW_ID"
 
 # Search before creating
 gh issue list --search "login error" --state all

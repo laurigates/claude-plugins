@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Remove session marker and baseline files for the given PID (default: $$).
+# shellcheck disable=SC1091  # sourced file is resolved at run time
+# Remove session marker and baseline files for the given PID (default: the
+# Claude Code process that owns this session, as claim-session.sh uses).
 
 set -uo pipefail
+
+# shellcheck source=session-pid.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-pid.sh"
 
 project_dir=""
 pid_override=""
@@ -25,7 +30,7 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
 fi
 
 git_dir="$(git rev-parse --git-dir)"
-pid="${pid_override:-$$}"
+pid="${pid_override:-$(session_owner_pid "$$")}"
 
 rm -f \
   "$git_dir/.claude-session-$pid" \

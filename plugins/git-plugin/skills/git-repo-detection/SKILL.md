@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-repo-detection
 description: "Detect GitHub repo owner/name from git remotes. Use when needing the owner/repo identifier for GitHub CLI or API calls, especially across multiple repos."
 user-invocable: false
-allowed-tools: Bash(git remote -v), Bash(git remote get-url *), Bash(git remote show *), Bash(git rev-parse *), Bash(sed *), Bash(awk *), Bash(cut *), Bash(grep *), Bash(gh repo view *), Bash(gh issue list *), Bash(gh pr list *), Read, Grep
+allowed-tools: Bash(git remote -v), Bash(git remote get-url *), Bash(git remote show *), Bash(git rev-parse *), Bash(sed *), Bash(cut *), Bash(grep *), Bash(gh repo view *), Bash(gh issue list *), Bash(gh pr list *), Read, Grep
 ---
 
 # Git Repository Detection
@@ -53,46 +53,20 @@ git remote get-url upstream
 git remote show origin
 ```
 
-### Extract Repository Name
+### Extract owner/repo
+
+One expression handles HTTPS, SSH, `ssh://` with a port and Enterprise hosts,
+with or without the `.git` suffix or a trailing slash:
 
 ```bash
-# From HTTPS URL
-git remote get-url origin | sed 's/.*\/\([^/]*\)\.git/\1/'
-
-# From SSH URL
-git remote get-url origin | sed 's/.*:\([^/]*\/[^/]*\)\.git/\1/' | cut -d'/' -f2
-
-# From any URL (owner/repo format)
-git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/'
-
-# Just repository name (no owner)
-basename $(git remote get-url origin) .git
+REPO=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
+OWNER=${REPO%%/*}
+NAME=${REPO##*/}
+echo "$REPO"
 ```
 
-### Extract Owner
-
-```bash
-# From any URL
-git remote get-url origin | sed 's/.*[:/]\([^/]*\)\/[^/]*\.git/\1/'
-
-# Alternative with awk
-git remote get-url origin | awk -F '[:/]' '{print $(NF-1)}'
-```
-
-### Get Full Identifier (owner/repo)
-
-```bash
-# Standard format for GitHub CLI/API
-git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/'
-
-# With validation
-REPO=$(git remote get-url origin 2>/dev/null | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
-echo "${REPO:-Unknown}"
-
-# Store in variable
-REPO_FULL=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
-echo "Repository: $REPO_FULL"
-```
+> A pattern that requires a literal `.git` (`s/.*\/\(.*\)\.git/\1/`) returns the
+> whole URL unchanged when the remote has no suffix, and exits 0.
 
 ## URL Format Examples
 
@@ -119,8 +93,8 @@ https://github.company.com/owner/repo.git
 git@github.com:owner/repo.git
 # Extract: owner/repo
 
-# Custom SSH port
-ssh://git@github.com:443/owner/repo.git
+# SSH over the HTTPS port
+ssh://git@ssh.github.com:443/owner/repo.git
 # Extract: owner/repo
 
 # Enterprise SSH
@@ -128,44 +102,18 @@ git@github.company.com:owner/repo.git
 # Extract: owner/repo
 ```
 
-## Parsing Patterns
+## Let gh Resolve It
 
-### Universal Parser (HTTPS or SSH)
-
-```bash
-# Works for both HTTPS and SSH
-parse_repo() {
-  local url="$1"
-  # Remove .git suffix
-  url="${url%.git}"
-  # Extract owner/repo
-  if [[ "$url" =~ github\.com[:/]([^/]+/[^/]+) ]]; then
-    echo "${BASH_REMATCH[1]}"
-  elif [[ "$url" =~ :([^/]+/[^/]+)$ ]]; then
-    echo "${BASH_REMATCH[1]}"
-  fi
-}
-
-REPO=$(parse_repo "$(git remote get-url origin)")
-echo "$REPO"
-```
-
-### Robust Extraction with sed
+Inside a clone, `gh` resolves the repository itself and follows renames, which
+a parsed URL does not:
 
 ```bash
-# Handle both HTTPS and SSH, with or without .git
-git remote get-url origin \
-  | sed -E 's#.*github\.com[:/]##; s#\.git$##'
+gh repo view --json nameWithOwner --jq .nameWithOwner
 ```
 
-### Using awk
-
-```bash
-# Split by : or / and get last two components
-git remote get-url origin \
-  | awk -F'[/:]' '{print $(NF-1)"/"$NF}' \
-  | sed 's/\.git$//'
-```
+In a fork with several remotes it answers for the repository chosen with
+its `set-default` subcommand, which can be the upstream. Parse the `origin` URL when
+the fork itself is what you need.
 
 ## Real-World Usage
 
@@ -173,7 +121,7 @@ git remote get-url origin \
 
 ```bash
 # Get repo identifier for gh commands
-REPO=$(git remote get-url origin | sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/')
+REPO=$(git remote get-url origin | sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,')
 
 # Use with gh
 gh repo view "$REPO"
@@ -193,15 +141,15 @@ For API usage, multiple remotes, scripts, aliases, and integration examples, see
 | No remote | `git remote get-url origin &>/dev/null` |
 | Non-GitHub | `git remote get-url origin \| grep -q github.com` |
 | Multiple remotes | Use `git remote get-url upstream` for fork source |
-| Submodule | `git -C "$(git rev-parse --show-toplevel)" remote get-url origin` |
+| Submodule | Inside a submodule `origin` is the submodule's own remote. For the parent: `git -C "$(git rev-parse --show-superproject-working-tree)" remote get-url origin` |
 
 ## Quick Reference
 
 | Purpose | Command |
 |---------|---------|
-| Full identifier (owner/repo) | `git remote get-url origin \| sed 's/.*[:/]\([^/]*\/[^/]*\)\.git/\1/'` |
-| Owner only | `git remote get-url origin \| sed 's/.*[:/]\([^/]*\)\/[^/]*\.git/\1/'` |
-| Name only | `basename $(git remote get-url origin) .git` |
+| Full identifier (owner/repo) | `git remote get-url origin \| sed -E 's,(\.git)?/?$,,; s,.*[:/]([^/:]+/[^/]+)$,\1,'` |
+| Owner only | `${REPO%%/*}` |
+| Name only | `basename "$(git remote get-url origin)" .git` |
 | Is GitHub? | `git remote get-url origin \| grep -q github.com` |
 | Validate in git repo | `git rev-parse --git-dir &>/dev/null` |
 | List remotes | `git remote -v` |
@@ -217,6 +165,6 @@ For API usage, multiple remotes, scripts, aliases, and integration examples, see
 
 ## Related Skills
 
-- **github MCP** - Use extracted repo name with GitHub API
+- **gh-cli-agentic** - Use the extracted name in `gh` and `gh api` calls
 - **github-actions-inspection** - Pass repo to gh CLI commands
-- **git-workflow** - Identify repo for workflow operations
+- **git-fork-workflow** - Tell the fork from its upstream

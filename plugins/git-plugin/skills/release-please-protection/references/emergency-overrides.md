@@ -1,38 +1,24 @@
 # Emergency Override Steps
 
-Moved verbatim from `SKILL.md` § Emergency Overrides. These steps are for the human operator to run in their own editor/shell — surface them, never perform them.
+These steps are for the human operator to run in their own editor/shell — surface them, never perform them.
 
 ### Temporary Permission Override
-```bash
-# 1. Edit global settings
-vim ~/.claude/settings.json
 
-# 2. Comment out deny rules
-"deny": [
-  "Bash(git add .)",
-  "Bash(git add -A)",
-  "Bash(git add --all)",
-  // "Edit(**/CHANGELOG.md)",
-  // "Write(**/CHANGELOG.md)",
-  // "MultiEdit(**/CHANGELOG.md)"
-]
+1. Open the settings file that carries the rule (`~/.claude/settings.json` or the
+   project's `.claude/settings.json`).
+2. Cut these entries out of `permissions.deny` and keep them somewhere. JSON has no
+   comments, so `//` in front of a line makes the whole file invalid:
 
-# 3. Make your edits
+   ```json
+   "Edit(**/CHANGELOG.md)",
+   "Write(**/CHANGELOG.md)"
+   ```
 
-# 4. Re-enable protection (uncomment the lines)
+3. Make the edit.
+4. Put the entries back, and check the file with `jq . <settings-file>`.
 
-# 5. Verify with chezmoi
-chezmoi diff ~/.claude/settings.json
-chezmoi apply  # If template is out of sync
-```
+If a dotfiles manager generates the settings file, restoring its version does step 4.
 
-### Skill Bypass (Not Recommended)
-```bash
-# Temporarily disable skill
-mv .claude/skills/release-please-protection .claude/skills/release-please-protection.disabled
+### The Skill Itself
 
-# Make edits
-
-# Re-enable
-mv .claude/skills/release-please-protection.disabled .claude/skills/release-please-protection
-```
+The skill only advises and blocks nothing, so there is nothing to bypass.

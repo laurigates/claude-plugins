@@ -4,18 +4,13 @@ Comprehensive reference of file patterns managed by release-please automation.
 
 ## Hard Protection (Permission System Blocks)
 
-These files are **completely blocked** from Edit/Write/MultiEdit operations via Claude Code's permission system in `~/.claude/settings.json`:
+Where `~/.claude/settings.json` or the project settings deny `Edit(**/CHANGELOG.md)`, Claude Code's permission system blocks Edit and Write on these files:
 
 ### CHANGELOG Files
 ```
 Pattern: **/CHANGELOG.md
 Regex:   .*CHANGELOG\.md$
 ```
-
-**Locations in dotfiles:**
-- `/Users/lgates/.local/share/chezmoi/plugins/dotfiles-core/CHANGELOG.md`
-- `/Users/lgates/.local/share/chezmoi/plugins/dotfiles-toolkit/CHANGELOG.md`
-- Any future plugin CHANGELOG.md files
 
 **Protection Level:** HARD (cannot be bypassed by Claude)
 **Read Access:** Allowed (for analysis)
@@ -62,9 +57,6 @@ version = "0.2.0"
 
 **Detection Regex:** `^\s*version\s*=\s*"[\d]+\.[\d]+\.[\d]+"`
 
-**Example Location:**
-- `/Users/lgates/.local/share/chezmoi/plugins/dotfiles-ui-hooks/hooks/voice-notify/pyproject.toml`
-
 **Safe to Edit:**
 - `[project.dependencies]`
 - `[project.optional-dependencies]`
@@ -103,7 +95,7 @@ version = "0.1.0"
 **Version Pattern:**
 ```json
 {
-  "name": "dotfiles-core",
+  "name": "my-plugin",
   "version": "3.0.0",
   ...
 }
@@ -111,14 +103,8 @@ version = "0.1.0"
 
 **Detection Regex:** `"version"\s*:\s*"[\d]+\.[\d]+\.[\d]+"`
 
-**Example Locations:**
-- `/Users/lgates/.local/share/chezmoi/plugins/dotfiles-core/.claude-plugin/plugin.json`
-- `/Users/lgates/.local/share/chezmoi/plugins/dotfiles-toolkit/.claude-plugin/plugin.json`
-- `/Users/lgates/.local/share/chezmoi/plugins/*/. claude-plugin/plugin.json`
-
 **Safe to Edit:**
-- `displayName`, `description`
-- `publisher`, `categories`
+- `description`, `author`, `keywords`
 - `agents`, `commands`, `skills`
 - All other fields
 
@@ -191,11 +177,11 @@ version: 1.0.0+1
 
 **File:** `.claude-plugin/marketplace.json`
 
-**Pattern:** Contains version references for all registered plugins
+**Pattern:** May carry a `version` per plugin entry
 
 **Protection Level:** SOFT (version references only)
 
-**Why:** This file aggregates plugin versions and shouldn't be manually edited as release-please updates it via plugin updates
+**Why:** Release-please updates those versions only where `extra-files` lists this file. Check the config: listed means managed, not listed means a version there is maintained by hand
 
 ---
 
@@ -204,7 +190,7 @@ version: 1.0.0+1
 **Potential Files (if present):**
 - `.github/workflows/release-please.yml`
 - `.github/workflows/release.yml`
-- `.release-please-config.json`
+- `release-please-config.json`
 - `.release-please-manifest.json`
 
 **Protection:** Skill warns when editing these to ensure workflow integrity
@@ -276,7 +262,7 @@ Some files may contain version-like strings but aren't managed by release-please
 ### Safe Version References
 - `package-lock.json` (auto-generated, safe to regenerate)
 - `Cargo.lock` (auto-generated, safe to regenerate)
-- `uv.lock` (auto-generated, safe to regenerate)
+- `uv.lock` (auto-generated, but it records the project's own version, so a release has to update it: [uv-lock.md](../release-please-configuration/references/uv-lock.md))
 - `VERSION.txt` (if not in release-please config)
 - Documentation examples with version numbers
 - Test fixtures with hardcoded versions
@@ -333,7 +319,7 @@ To verify patterns are working:
 
 ```bash
 # Test CHANGELOG.md hard block
-echo "test" >> CHANGELOG.md  # Should be blocked by permission system
+# Via Claude: "Add a line to CHANGELOG.md with the Edit tool"; the deny rule refuses it
 
 # Test version field detection (skill should warn)
 # Via Claude: "Update the version in package.json to 2.0.0"
@@ -363,6 +349,3 @@ This patterns reference should be updated when:
 - Release-please adds support for new file formats
 - Project structure changes significantly
 - False positives/negatives are discovered
-
-**Last updated:** 2025-10-29
-**Maintained by:** Dotfiles release-please-protection skill

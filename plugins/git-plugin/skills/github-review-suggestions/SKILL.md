@@ -3,8 +3,8 @@ name: github-review-suggestions
 description: Post PR review change requests as GitHub suggested changes — one review, suggestion blocks, diff-line limits. Use when reviewing someone else's PR.
 allowed-tools: Read, Write, Bash(gh pr view *), Bash(gh pr diff *), Bash(gh api *), TodoWrite
 created: 2026-12-15
-modified: 2026-12-15
-reviewed: 2026-12-15
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Post Small Review Changes as Suggested Changes

@@ -3,8 +3,8 @@ name: git-merge-hazards
 description: Traps in GitHub's merge machinery. Use when merging a PR, merging a stacked or serial PR chain, auditing whether a branch really landed, or merging over red CI.
 allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git -C *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(sleep *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), TodoWrite
 created: 2026-08-19
-modified: 2026-12-03
-reviewed: 2026-08-21
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Merge Hazards
@@ -35,8 +35,8 @@ once `main` drifts the same files.
     **authoritative**. Reach for this first; the git-side checks below are all
     one-way.
   - `git cherry main <branch>` → marks a commit `-` when a patch-equivalent
-    commit is already upstream, `+` when it is not. Survives squash **and**
-    cherry-pick, and does not care that `main` drifted.
+    commit is already upstream. Survives rebase and cherry-pick, but a squash
+    only for a **one-commit** branch: `+` on several commits proves nothing.
   - `git merge-tree --write-tree main <branch>` equals `git rev-parse main^{tree}`
     → contained. **A match proves containment; a non-match proves nothing.**
 - **Not immune to drift** (corrected 2026-07): once `main` moves on over the same
@@ -45,10 +45,8 @@ once `main` drifts the same files.
   that fully landed. Observed reporting three merged branches as unmerged. Same
   trap as "files identical to main". Use the PR state or `git cherry` to decide;
   keep merge-tree only as a positive-containment shortcut.
-- **Fix**: `just -g branch-audit`
-  (in `private_dot_config/just/git.just`) prints MERGED vs REVIEW + a paste-ready delete.
-  Its REVIEW bucket measured ~90% false positives (#2268), so a REVIEW line is a
-  question to settle with `gh pr list --state all --head <branch>`, not a verdict.
+- An audit built on merge-tree measured ~90% false positives in its REVIEW bucket
+  ("not merged", #2268): settle each with `gh pr list --state all --head <branch>`.
 - A non-match is "review", **not** proof of unmerged — don't force the count to zero.
 
 ## 2. Merging a stacked base auto-CLOSES the child PR

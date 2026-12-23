@@ -1,7 +1,7 @@
 ---
 created: 2026-01-30
-modified: 2026-12-03
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(gh pr checks *), Bash(gh pr view *), Bash(gh run view *), Bash(gh api *), Bash(gh issue create *), Bash(git status *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git switch *), Bash(git pull *), Bash(git fetch *), Bash(pre-commit *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-actionable-prs.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/fetch-pr-data.sh *), Bash(gh pr diff *), Bash(gh run list *), Bash(gh repo view *), Bash(git diff *), Bash(npm run *), Bash(uv run *), Read, Edit, Write, Grep, Glob, Task, mcp__github__pull_request_read, mcp__github__add_reply_to_pull_request_comment, mcp__github__pull_request_review_write, mcp__github__issue_write
 args: "[pr-number] [--commit] [--push] [--all] [--dry-run] [--limit N] [--include-automation]"
 argument-hint: "[pr-number | --all] [--commit] [--push] [--dry-run] [--limit N] [--include-automation]"
@@ -25,10 +25,10 @@ Parse these parameters from the command (all optional):
 
 | Parameter | Description |
 |-----------|-------------|
-| `$1` | PR number (if omitted, use PR of current branch; if no such PR, list actionable PRs). Mutually exclusive with `--all`. |
+| `$0` | PR number (if omitted, use PR of current branch; if no such PR, list actionable PRs). Mutually exclusive with `--all`. |
 | `--commit` | Create commit(s) after addressing feedback. |
 | `--push` | Push changes after committing (implies `--commit`). |
-| `--all` | Address feedback on every actionable open PR. Dispatches one subagent per PR in an isolated worktree; the orchestrator pushes, replies, and resolves. Implies `--commit --push` unless `--dry-run` is set. Mutually exclusive with `$1`. |
+| `--all` | Address feedback on every actionable open PR. Dispatches one subagent per PR in an isolated worktree; the orchestrator pushes, replies, and resolves. Implies `--commit --push` unless `--dry-run` is set. Mutually exclusive with `$0`. |
 | `--dry-run` | With `--all`, print the dispatch plan and stop — no subagents spawned, no commits, no pushes. Ignored without `--all`. |
 | `--limit N` | Maximum concurrent subagents under `--all` (default `3`). Use a small number to stay under GitHub rate limits and avoid API rate-limit cascades from many concurrent subagents — the hazard bites 1M-context sessions, which on Fable is every session, since 1M is its default window (see [`skill-fork-context.md`](../../../../.claude/rules/skill-fork-context.md)). |
 | `--include-automation` | With `--all`, also surface automation-authored PRs (release-please, dependabot, renovate, `*[bot]`, `*-bot`). Excluded by default because they carry no human review feedback and their CI failures are resolved by automation re-running, not hand edits. |
@@ -40,7 +40,7 @@ Parse these parameters from the command (all optional):
 | Single-PR | No `--all` | Steps 1–7 below operate on one PR. |
 | Multi-PR | `--all` is passed | **Step 1A** dispatches subagents; the orchestrator finalises (push, reply, resolve, re-request) and writes a combined summary. Skip Steps 1–6. |
 
-If both `$1` and `--all` are given, error and stop with: `--all is mutually exclusive with a PR number argument.`
+If both `$0` and `--all` are given, error and stop with: `--all is mutually exclusive with a PR number argument.`
 
 ## When to Use This Skill
 
@@ -65,7 +65,7 @@ For feedback categorization, decision trees, commit format, and report templates
 1. **Parse owner/repo** from the git remote URL.
 
 2. **Resolve the PR number** in this order:
-   1. If `$1` was provided, use it.
+   1. If `$0` was provided, use it.
    2. Otherwise, try the PR for the current branch:
       ```bash
       gh pr view --json number -q '.number'
@@ -119,7 +119,7 @@ Reached only when `--all` is passed. Follow [references/multi-pr-mode.md](refere
 
 Categorize all comments from the GraphQL response (see [REFERENCE.md](REFERENCE.md) for category definitions):
 
-1. Skip any thread where `isResolved: true` or `isOutdated: true` — already handled.
+1. Skip any thread where `isResolved: true`. `isOutdated: true` only means the commented lines changed since: check whether the concern still holds, then reply and resolve it like any other thread.
 2. Categorize each remaining comment as Blocking, Substantive, Suggestion, Question, or Nitpick.
 3. For each actionable comment, capture: thread `id`, top-level comment `databaseId`, file, line, scope, and whether the body contains a ` ```suggestion ` block.
 4. Track one item per actionable thread, including the thread `id` and `databaseId` so Steps 3–5 can reply and resolve — via `TodoWrite` when the session has the task tools (see `.claude/rules/agentic-permissions.md` § Task-tool availability), otherwise as a checklist you keep in the response.

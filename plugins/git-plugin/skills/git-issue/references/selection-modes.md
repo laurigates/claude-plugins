@@ -20,7 +20,7 @@ questions:
 ```
 
 **For "Let me choose specific issues":**
-1. Fetch: `gh issue list --state open --json number,title,labels,assignees`
+1. Fetch: `gh issue list --state open --limit 500 --json number,title,labels,assignees`
 2. Present checkboxes with `multiSelect: true`
 
 **For "Claude decides priority":**

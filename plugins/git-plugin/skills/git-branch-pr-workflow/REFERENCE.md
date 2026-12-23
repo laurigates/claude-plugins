@@ -11,7 +11,7 @@ Detailed troubleshooting, safe-operation guidelines, and recovery workflows for 
 git pull --rebase origin feat/branch-name
 ```
 
-**Note:** `git reset --hard` is rarely needed. Most "diverged" states resolve cleanly with `git pull`.
+**Note:** `git reset --hard` is rarely needed. After you rebased or amended the branch yourself, the remote commits are your own old ones: push with `--force-with-lease` instead of pulling.
 
 ### Committed to Main (Expected Workflow)
 
@@ -23,17 +23,19 @@ git push origin main:feat/new-feature
 
 # Create PR using GitHub MCP (head: feat/new-feature, base: main)
 
-# After PR is merged, local main resolves itself:
-git pull origin main  # Fast-forward merge handles this cleanly
+# After the PR is merged
+git pull --rebase origin main
 ```
 
-**Why `git pull` works (no reset needed):**
-- Commits exist on both local main and remote feature branch
-- When PR merges to remote main, your local main is behind by the same commits
-- `git pull` recognizes the commits and fast-forwards cleanly
-- No history rewriting, no data loss, no merge conflicts
+A squash or rebase merge puts **new** commits on the remote main, so local main
+has diverged from it and a plain `git pull` stops with "Need to specify how to
+reconcile divergent branches". `--rebase` replays the local commits, finds their
+content already upstream and drops them. Only a merge-commit merge
+fast-forwards.
 
-**After pushing to a PR branch:** Wait for the PR to merge, then use `git pull` to sync automatically.
+If the rebase conflicts (main changed the same lines after the merge), and
+`git log origin/main..main` shows only commits the PR contained,
+`git rebase --skip` each of them.
 
 ### Rebase Conflicts Are Too Complex
 
@@ -51,7 +53,7 @@ These states are expected during development - proceed confidently:
 
 | State | Meaning | Action |
 |-------|---------|--------|
-| Unstaged changes after pre-commit | Formatters modified files | Stage with `git add -u` and continue |
+| Unstaged changes after pre-commit | Formatters modified files | Re-stage the same paths and continue |
 | Modified files after running formatters | Expected auto-fix behavior | Stage before committing |
 | Pre-commit exit code 1 | Files were modified | Stage modifications, re-run pre-commit |
 | Branch behind remote | Remote has newer commits | Pull or rebase as appropriate |
@@ -62,7 +64,7 @@ Request user confirmation before running destructive commands:
 
 ```bash
 # These require explicit user approval:
-git branch -d/-D       # "Delete local branch X?"
+git branch -D          # "Delete unmerged local branch X?"
 git push origin --delete  # "Delete remote branch X?"
 git reset --hard       # "Discard uncommitted changes?"
 git clean -fd          # "Remove untracked files?"
@@ -85,8 +87,8 @@ This is normal formatter/linter behavior:
 # 1. Check what changed
 git status
 
-# 2. Stage modified files
-git add -u
+# 2. Re-stage the paths of this commit that the hooks changed
+git add <paths>
 
 # 3. Continue with commit
 git commit -m "feat(feature): description"

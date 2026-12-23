@@ -1,10 +1,10 @@
 ---
 name: git-upstream-fix-check
 description: "Check upstream HEAD before patching vendored, tarball-installed, or forked code. Use when patching a dependency, custom node, or fork you don't own."
-allowed-tools: Bash(gh api *), Bash(gh issue *), Bash(gh pr *), Bash(gh repo *), Bash(base64 *), Read, Grep, Glob
+allowed-tools: Bash(gh api *), Bash(gh issue *), Bash(gh pr *), Bash(gh repo *), Read, Grep, Glob
 created: 2026-08-19
-modified: 2026-11-04
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:upstream-fix-check
@@ -38,10 +38,13 @@ the maintainer will close as duplicate.
 
 ```sh
 # Read one file at upstream HEAD without cloning
-gh api repos/<owner>/<repo>/contents/<path> --jq '.content' | base64 -d
+gh api -H 'Accept: application/vnd.github.raw' "repos/<owner>/<repo>/contents/<path>"
 
-# See what changed since the local copy's version
-gh api repos/<owner>/<repo>/contents/<path>?ref=<sha-or-tag> ...
+# The same file at the local copy's version (quote the URL: `?` is a glob in zsh)
+gh api -H 'Accept: application/vnd.github.raw' "repos/<owner>/<repo>/contents/<path>?ref=<sha-or-tag>"
+
+# Commits to that file since the local copy's version
+gh api "repos/<owner>/<repo>/commits?path=<path>&since=<YYYY-MM-DD>T00:00:00Z" --jq '.[] | .sha[0:8] + " " + (.commit.message | split("\n")[0])'
 
 # Default branch + last activity (catches dead repos)
 gh api repos/<owner>/<repo> --jq '{default_branch, pushed_at, updated_at}'
@@ -49,7 +52,7 @@ gh api repos/<owner>/<repo> --jq '{default_branch, pushed_at, updated_at}'
 # Issues / PRs about the same symptom
 gh issue list -R <owner>/<repo> --state all --limit 30 --search "<keyword>"
 gh issue view <n> -R <owner>/<repo> --json title,body,state,closedAt,comments
-gh pr list   -R <owner>/<repo> --state all --limit 20
+gh pr list -R <owner>/<repo> --state all --limit 30 --search "<keyword>"
 ```
 
 If the most recent push is months old and the issue tracker shows

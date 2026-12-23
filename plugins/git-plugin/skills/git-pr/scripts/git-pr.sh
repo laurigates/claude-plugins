@@ -140,7 +140,7 @@ audit_body() {
 pr_body=$(audit_body)
 if [ -n "$pr_body" ]; then
   referenced=$(printf '%s' "$pr_body" | grep -oE '#[0-9]+' | sort -u)
-  closing=$(printf '%s' "$pr_body" | grep -oiE '(closes|fixes|resolves)[[:space:]]+#[0-9]+' | grep -oE '#[0-9]+' | sort -u)
+  closing=$(printf '%s' "$pr_body" | grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' | grep -oE '#[0-9]+' | sort -u)
   missing=$(comm -23 <(echo "$referenced") <(echo "$closing") 2>/dev/null | grep -E '#[0-9]+' || true)
   ref_list=$(echo "$referenced" | grep -E '#' | tr '\n' ',' | sed 's/,$//')
   close_list=$(echo "$closing" | grep -E '#' | tr '\n' ',' | sed 's/,$//')

@@ -3,8 +3,8 @@ name: maintainer-lens
 description: "Red-team an upstream PR, patch or list reply against the maintainer's stated goals and past objections. Use when a draft asks upstream for a change or API choice."
 allowed-tools: Bash(gh api *), Bash(b4 *), Bash(lei *), Read, Write, Grep, Glob, TodoWrite
 created: 2026-12-08
-modified: 2026-12-08
-reviewed: 2026-12-08
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Maintainer Lens

@@ -26,7 +26,7 @@ session clears two things the dead run can leave behind.
    of the dead run; treat a listed one as this unit's only when it holds this unit's branch.
 2. For each of this unit's paths in that list, `git -C <root> worktree remove <path>`. Never
    `--force`: a refusal means the tree is dirty, and its uncommitted changes are the dead agent's
-   work. Report the unit for Lauri and do not re-dispatch it.
+   work. Report the unit for the user and do not re-dispatch it.
 3. Compare the branch with the reviewed head: `git -C <root> rev-parse <branch>`, then
    `git -C <root> merge-base --is-ancestor <branch> <head_sha>`. Equal, or exit 0 (the branch only
    lags origin), needs no reset.
@@ -34,7 +34,7 @@ session clears two things the dead run can leave behind.
    - `git -C <root> branch rescue/<unit> <branch>` (add a numeric suffix when that name exists). The
      rescue ref keeps every commit on the tip, whoever made it; name it in the final report.
    - `git -C <root> branch -f <branch> <head_sha>`. Git refuses this while the branch is checked out
-     in any worktree. When the main checkout holds it, report the unit for Lauri: the sweep never
+     in any worktree. When the main checkout holds it, report the unit for the user: the sweep never
      changes root's branch.
 5. Run the `gh pr list` check from Step 3.3, then dispatch the unit fresh with the same `head_sha`.
 

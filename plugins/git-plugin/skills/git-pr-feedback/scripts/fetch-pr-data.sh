@@ -32,6 +32,11 @@ query($owner: String!, $repo: String!, $pr: Int!) {
                     status
                     detailsUrl
                   }
+                  ... on StatusContext {
+                    context
+                    state
+                    targetUrl
+                  }
                 }
               }
             }
@@ -45,6 +50,12 @@ query($owner: String!, $repo: String!, $pr: Int!) {
           body
         }
       }
+      latestReviews(first: 50) {
+        nodes {
+          author { login }
+          state
+        }
+      }
       reviewThreads(first: 100) {
         nodes {
           id
@@ -56,11 +67,16 @@ query($owner: String!, $repo: String!, $pr: Int!) {
               id
               databaseId
               path
+              startLine
               line
+              originalStartLine
               originalLine
               diffHunk
               body
-              author { login }
+              author {
+                login
+                ... on User { databaseId name }
+              }
               url
             }
           }

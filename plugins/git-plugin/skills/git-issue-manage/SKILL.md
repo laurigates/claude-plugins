@@ -1,7 +1,7 @@
 ---
 created: 2026-03-19
-modified: 2026-11-25
-reviewed: 2026-06-15
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-issue-manage
 description: "Transfer, pin, lock, or open a dev branch from a GitHub issue. Use when moving an issue between repos, pinning or locking it, or bulk-editing custom fields."
 args: "<operation> <issue-numbers...> [options]"
@@ -46,7 +46,7 @@ current remote, pass `-R <owner>/<repo>` to the `gh` calls for that issue.
 | `bulk` | `bulk <sub-op> <N...> [options]` | Bulk operations on multiple issues |
 | `fields` | `fields <N> [--set <field>=<value>] [--list]` | List or set issue field values (org or personal-account fields) |
 
-Lock reasons: `off-topic`, `too heated`, `resolved`, `spam`
+Lock reasons: `off_topic`, `too_heated`, `resolved`, `spam`
 
 Bulk sub-operations: `label`, `assign`, `close`, `reopen`
 
@@ -87,7 +87,7 @@ gh issue transfer $N $TARGET_REPO
 
 **Prerequisites:**
 - Target repo must exist and you must have write access
-- Both repos must be owned by the same user/org (or target accepts transfers)
+- Both repos must have the same owner, and a private repo's issue cannot move to a public repo
 
 Report the new issue URL after transfer.
 
@@ -123,8 +123,8 @@ gh issue unlock $N
 | Reason | When to use |
 |--------|-------------|
 | `resolved` | Issue is fixed, no further discussion needed |
-| `off-topic` | Discussion has drifted from the issue |
-| `too heated` | Discussion has become unproductive |
+| `off_topic` | Discussion has drifted from the issue |
+| `too_heated` | Discussion has become unproductive |
 | `spam` | Issue thread contains spam |
 
 #### Develop
@@ -148,39 +148,21 @@ The branch name defaults to `{issue-number}-{issue-title-slug}`. The branch is a
 
 Apply the same operation to multiple issues at once.
 
-**Bulk label:**
-```bash
-# Pre-check: create any missing labels before applying
-for LABEL in $(echo "$LABELS" | tr ',' '\n'); do
-  if ! gh label list --search "$LABEL" --json name | jq -e ".[] | select(.name==\"$LABEL\")" >/dev/null 2>&1; then
-    echo "Label '$LABEL' not found — skipping (create it first with: gh label create \"$LABEL\")"
-    LABELS=$(echo "$LABELS" | sed "s/,$LABEL//;s/$LABEL,//;s/^$LABEL$//")
-  fi
-done
-for N in $ISSUE_NUMBERS; do
-  [ -n "$LABELS" ] && gh issue edit $N --add-label "$LABELS"
-done
-```
+`gh issue edit` takes several numbers in one call; `close` and `reopen` take one
+each. Write the numbers literally: a `for N in $LIST` loop runs once in zsh,
+which does not split the variable.
 
-**Bulk assign:**
 ```bash
-for N in $ISSUE_NUMBERS; do
-  gh issue edit $N --add-assignee "$USERS"
-done
-```
+# Label: list the existing labels first, and skip any that is missing
+gh label list --limit 500 --json name --jq '.[].name'
+gh issue edit 23 34 --add-label "bug,area:auth"
 
-**Bulk close:**
-```bash
-for N in $ISSUE_NUMBERS; do
-  gh issue close $N
-done
-```
+# Assign
+gh issue edit 23 34 --add-assignee "@me"
 
-**Bulk reopen:**
-```bash
-for N in $ISSUE_NUMBERS; do
-  gh issue reopen $N
-done
+# Close / reopen
+for N in 23 34; do gh issue close "$N"; done
+for N in 23 34; do gh issue reopen "$N"; done
 ```
 
 Report success/failure count after bulk operations.
@@ -229,7 +211,7 @@ If the owner has no fields defined, the list is empty: report "No issue fields a
 
 | Error | Cause | Action |
 |-------|-------|--------|
-| `unknown command "develop"` | Older `gh` CLI version | Report: "gh issue develop requires gh CLI 2.30+. Update with: gh upgrade" |
+| `unknown command "develop"` | Older `gh` CLI version | Report that the installed `gh` is too old and upgrade it with the package manager that installed it |
 | 403 on transfer | No write access to target | Report permission requirement |
 | 422 on pin | Already 3 pinned issues | List current pins, ask which to replace |
 | 404 on `orgs/{org}/issue-fields` | Owner is a user account, or no access to the org | Retry with `user/issue-fields` for the authenticated user's own repos; otherwise report the access gap |
@@ -243,7 +225,8 @@ If the owner has no fields defined, the list is empty: report "No issue fields a
 | Pin issue | `gh issue pin N` |
 | Lock issue | `gh issue lock N --reason resolved` |
 | Create dev branch | `gh issue develop N --checkout` |
-| Bulk close | Loop: `gh issue close N` for each N |
+| Bulk label | `gh issue edit 23 34 --add-label bug` |
+| Bulk close | `for N in 23 34; do gh issue close "$N"; done` |
 | List issue fields | `gh api orgs/{org}/issue-fields --jq '.[] \| {id, name, data_type}'` (personal: `user/issue-fields`) |
 | Get field values | `gh api repos/{o}/{r}/issues/N/issue-field-values` |
 

@@ -1,7 +1,7 @@
 ---
 created: 2026-01-09
-modified: 2026-11-27
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: release-please-pr-workflow
 description: "Merging release-please release PRs — batch merge, conflict resolution by closing and recreating the PR. Use when release PRs pile up or a release PR conflicts."
 user-invocable: false
