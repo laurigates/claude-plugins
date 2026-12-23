@@ -5,6 +5,33 @@ Moved from `SKILL.md` to keep the body under the size WARN. Tests in
 
 Neither template merges; land from the main session.
 
+## Held units
+
+Finalise opens PRs for `PASS` and `REPAIRED_PASS` rows only. `scripts/land-held.sh` opens the rest
+once a person has settled them, from the run id, the run's task output file, or the `result.json`
+that `workflow-scale-budget`'s `workflow-run-report.sh` writes:
+
+1. `land-held.sh <run-id> --units a,b --bodies <dir>` is a dry run (`SKILL.md` has the full path).
+   It pushes nothing, prints one line per unit, and writes each unit's drafted PR body to
+   `<dir>/<unit>.md` when that file does not exist.
+2. Read the row's last `new_defects`, and correct the body file. The file is used exactly as written,
+   so keep its `Fixes #n` lines, or remove one the defect says is wrong. Add the run's `pr.footer` here.
+3. Repeat the command with `--apply`, plus `--label <name>` for each run-level `pr.labels` entry; the
+   result holds only the unit's own labels.
+
+| `ACTION` | Meaning |
+|---|---|
+| `would-open` / `opened` | ready in a dry run / pushed by SHA and opened in the unit's `repo` |
+| `needs-body` | a PR body defect, and the body file still equals the draft; `--apply` refuses it |
+| `skipped` | a PR in any state already has this branch as head, so a second run is safe. A reused branch name is skipped too: push it and open its PR yourself after the ancestry test in [pr-state-check.md](pr-state-check.md) |
+| `refused` | the verdict is `reject` or missing, the status is one that never lands, the branch moved, or the verdict was given on another commit. Verify the new head with `repair-round` or a fresh verifier; do not edit the result to get past it |
+| `failed` | the PR lookup, the push (never forced) or `gh pr create` failed; fix the cause and run it again |
+
+A `FIX_NEEDED` unit lands only because it was named: ask the user first, and put the defects that
+remain in its PR body.
+
+## Trial integration and merge order
+
 **Trial-integrate the landable branches before the first merge.** A verifier and a PR's CI each see
 one branch on the base, so units that pass alone can break each other at landing. Two branches
 can conflict in a registration file every unit legitimately edits (`.pre-commit-config.yaml`,
@@ -51,7 +78,7 @@ args: {
 ```
 
 `land: 'local'` skips the finalise agent, whose brief runs `gh pr list` and `gh pr create`.
-The main session then pushes each `finalisePlan` branch (it leaves out `HELD_PR_BODY` rows) with git and opens its PR through the MCP
+`land-held.sh` needs `gh` too. The main session then pushes each `finalisePlan` branch (it leaves out `HELD_PR_BODY` rows) with git and opens its PR through the MCP
 tool (`mcp__github__create_pull_request`), using the row's `pr_title`, `pr_body`, `fixes` and
 `refs`. `issueRead` covers issue reading only: the repair brief's PR-state read still names
 `gh pr list`; in `implement-verify` no PR exists yet, so that read guards only a reused branch name.

@@ -1,8 +1,8 @@
 ---
 name: workflow-implement-verify
-description: Workflow templates that implement 2–5 units in worktrees with a fresh verifier and one repair round, or close findings on existing branches. Use when fanning out implementers or repairs.
+description: Workflow templates for 2–5 worktree implementers, each freshly verified and repaired once. Use when asked to implement several issues, a spec or milestones in parallel, or repair branches.
 user-invocable: false
-allowed-tools: Bash(gh issue view *), Bash(gh pr *), Bash(git fetch *), Bash(git diff *), Bash(git merge-base *), Bash(git rev-parse *), Bash(git worktree *), Read, TodoWrite
+allowed-tools: Bash(gh issue view *), Bash(gh pr *), Bash(git fetch *), Bash(git diff *), Bash(git merge-base *), Bash(git rev-parse *), Bash(git worktree *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/land-held.sh *), Read, TodoWrite
 model: opus
 created: 2026-10-26
 modified: 2026-12-23
@@ -25,8 +25,7 @@ Both share one Verify/Repair stage, byte-identical between the two files. A
 (`{ id, branch, findings: verdict.new_defects }`), so a second round is a second
 run, not a bigger loop.
 
-They come from 51 ad-hoc implement runs and 12 repair runs; the
-measurements behind each design choice are in [references/provenance.md](references/provenance.md).
+The measurements behind the design are in [references/provenance.md](references/provenance.md).
 
 ## When to Use This Skill
 
@@ -77,7 +76,7 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 |---|---|---|
 | `PASS` | verifier passed it first time | yes |
 | `REPAIRED_PASS` | one repair, then a fresh re-verify passed it | yes |
-| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` starts with the PR body (`pr_body`, `PR body`, `PR description`; not a pr-body file path); fix the body, then land by hand | no |
+| `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` starts with the PR body (`pr_body`, `PR body`, `PR description`; not a pr-body file path); fix the body, then [`land-held.sh`](references/landing.md#held-units) | no |
 | `FIX_NEEDED` | still failing after the allowed rounds; feed it to `repair-round` | no |
 | `REJECTED` | verifier judged the approach wrong; a human decides | no |
 | `UNVERIFIED` | the verifier returned nothing | no |
@@ -87,9 +86,8 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 Every repair brief reads the branch's PR state first (`gh pr list --head <branch> --state all`).
 In `repair-round` the branch already has a PR, which can merge while its verifier runs.
 In `implement-verify` no PR exists before finalise, so the check fires only on a reused branch name.
-The list matches by branch name, so an `OPEN` entry wins and a `MERGED` or `CLOSED` entry blocks
-the repair only when its head and the branch tip share history; the exact ancestry test, the
-fetch-failure rule and the incident behind it are in [references/pr-state-check.md](references/pr-state-check.md).
+Which entries block the repair, the ancestry test and the incident behind it:
+[references/pr-state-check.md](references/pr-state-check.md).
 
 The repair brief passes in the author's `pr_body`, drafted before any verifier ran, and asks for it
 rewritten for the repaired branch; the rewrite replaces it. A verifier reports a body claim the
@@ -113,9 +111,10 @@ defect count misses that (2026-11-04: two duplicate PRs, named in a passing verd
 
 ## Landing the PRs
 
-Neither template merges. Land from the main session per
-[references/landing.md](references/landing.md): trial-integrate the landable
-branches first, stack them if they conflict, then merge one PR at a time.
+Finalise opens no PR for a held unit. Correct its PR body, or have the user accept a `FIX_NEEDED`
+unit's defects, then run `bash "${CLAUDE_SKILL_DIR}/scripts/land-held.sh" <run-id> --units a,b --bodies <dir>`
+(a dry run until `--apply`). Details and merge order (trial-integrate, then one PR at a time):
+[references/landing.md](references/landing.md).
 
 ## Workflow harness (template)
 
