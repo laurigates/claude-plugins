@@ -4,7 +4,7 @@
 
 # Claude Plugins
 
-> Experiments (`claude-probe`, `skill-catalog-routing`, `subagent-compaction`) live under `experiments/`, each exposed as a `just` module.
+> Experiments (`claude-probe`, `skill-catalog-routing`, `subagent-compaction`, `git-chain-index-lock`) live under `experiments/`, each exposed as a `just` module.
 
 A curated collection of 56 Claude Code plugins providing 400+ skills and 22 agents for development workflows.
 

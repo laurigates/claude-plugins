@@ -1,0 +1,13 @@
+# git-chain-index-lock — index.lock collisions of `git add && git commit`.
+# Run `just` or `just help` for the recipe list.
+
+default: help
+
+# List all recipes.
+help:
+    @just --list
+
+# Run every arm with this many commits each.
+[group: "run"]
+run chains="1000":
+    bash run.sh "{{chains}}"
