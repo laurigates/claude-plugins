@@ -267,6 +267,21 @@ expect_silent "MCP comment to private repo → silent" \
 expect_silent "non-GitHub MCP tool is ignored" \
     "$(run_hook "$(mcp_json mcp__other__write octo pub 'see acme-prod-db' "$PORTFOLIO")")"
 
+# ── Invalid patterns file ─────────────────────────────────────────────────────
+BADP="$ROOT/badpatterns"
+mkdir -p "$BADP/.claude"
+printf '%s\n' 'Broken::[unclosed' >"$BADP/.claude/public-export.patterns"
+expect_ask "invalid patterns line keeps the built-in shapes on" \
+    "$(run_hook "$(bash_json 'gh pr comment 5 -R octo/pub --body "owner 123456789012 here"' "$BADP")")" "GCP project number"
+expect_ask "a finding does not hide the invalid patterns file" \
+    "$(run_hook "$(bash_json 'gh pr comment 5 -R octo/pub --body "owner 123456789012 here"' "$BADP")")" "invalid line"
+out=$(run_hook "$(bash_json 'gh pr comment 5 -R octo/pub --body "all fine"' "$BADP")")
+if jq -e '.systemMessage | test("invalid line")' <<<"$out" >/dev/null 2>&1; then
+    PASS=$((PASS + 1)); echo "PASS: invalid patterns line is reported"
+else
+    FAIL=$((FAIL + 1)); echo "FAIL: invalid patterns line went unreported: $out"
+fi
+
 # ── Opt-out ───────────────────────────────────────────────────────────────────
 stage "$PUB" "db: acme-prod-db"
 out=$(printf '%s' "$(bash_json 'git commit -m x' "$PUB")" | CLAUDE_HOOKS_DISABLE_PUBLIC_LEAK_GATE=1 \

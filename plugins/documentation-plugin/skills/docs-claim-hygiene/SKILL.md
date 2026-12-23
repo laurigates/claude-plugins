@@ -3,8 +3,8 @@ name: docs-claim-hygiene
 description: "Keep figures in docs true: cite the command, not a count that moves; scope measurements; fix a corrected claim in every summary. Use when writing a number into docs or correcting a finding."
 allowed-tools: Read, Grep, Glob, Edit, TodoWrite
 created: 2026-11-06
-modified: 2026-11-07
-reviewed: 2026-11-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Docs Claim Hygiene
@@ -159,6 +159,3 @@ same PR changed (unfixable after merge).
   recording at all
 - `code-quality-plugin:code-derived-facts` — a fact derived with a pattern and
   written to a table is a reading, too
-
-Distilled from rules in the laurigates/comfyui-nodes repository, whose dated
-instances are the provenance for each law.
