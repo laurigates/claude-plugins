@@ -3,8 +3,8 @@ name: ai-review-max-turns
 description: "Triage a red Claude-powered CI review check. Use when an AI review job fails or flakes: tell a real unpublished finding from turn-budget or ceiling overruns and infra reruns via subtype + is_error."
 allowed-tools: Bash(gh run view *), Bash(gh run list *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh api *), Bash(gh run download *), Bash(grep *), Read, Grep, Glob, TodoWrite
 created: 2026-09-02
-modified: 2026-11-14
-reviewed: 2026-09-23
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # A Red AI-Review CI Check Has Five Very Different Causes — Separate Them Before Acting
@@ -153,11 +153,4 @@ did (read the run), not against the surface red.
 ## Related
 
 - [REFERENCE.md](REFERENCE.md) — the *green* runaway: a `synchronize`-triggered review loop with no round counter, why draft does not stop it, the kill switches and their blast radius, and where the per-run cost actually lives
-- `.claude/rules/pr-merge-hazards.md` §4 — `UNSTABLE` vs `BLOCKED`, and the two
-  checks required before merging over red
-- `laurigates/.claude/rules/ci-cd-workflows.md` — the three *green*-but-inert
-  modes of these same workflows (empty secret, workflow anti-tampering, skipped
-  by filter); this skill covers the *red* modes
-- `~/.claude/rules/diagnose-at-the-failure-point.md` — measure at the failure
-  point rather than accepting the framing the error hands you
 - `github-actions-plugin:multirepo-ci-cd` — portfolio-wide CI diagnosis discipline

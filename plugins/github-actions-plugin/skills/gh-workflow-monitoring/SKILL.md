@@ -4,8 +4,8 @@ description: "`gh run watch` — block until a GitHub Actions run finishes, no p
 user-invocable: false
 allowed-tools: Bash(gh run *), Bash(gh workflow *), Bash(gh pr *), Read
 created: 2025-01-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # GitHub Workflow Monitoring
@@ -26,10 +26,8 @@ Watch and monitor GitHub Actions workflow runs using `gh run watch` - a blocking
 ### Watch a Run Until Completion
 
 ```bash
-# Watch most recent run (interactive selection if multiple)
-gh run watch
-
-# Watch specific run ID
+# Watch a run. The ID is required: without one gh asks interactively, and in an
+# agent's shell it exits 1 with "run ID required when not running interactively"
 gh run watch $RUN_ID
 
 # Compact mode - show only relevant/failed steps (recommended for agents)
@@ -131,42 +129,47 @@ mangled first token can't over-strip the line.
 
 ### Trigger and Watch
 
-```bash
-# Trigger workflow and immediately watch it
-gh workflow run "CI" && sleep 2 && gh run watch --compact --exit-status
+`gh workflow run` prints the URL of the run it created (gh 2.87 and later), so
+take the ID from there instead of guessing at the latest run:
 
-# Trigger with inputs
-gh workflow run "Deploy" -f environment=staging -f version=1.2.3
+```bash
+URL=$(gh workflow run ci.yml -f environment=staging)
+RUN_ID=${URL##*/}
+gh run watch "$RUN_ID" --compact --exit-status
 ```
+
+If the URL is empty (an older gh, or a GitHub Enterprise Server that does not
+return it), find the run with the loop in
+[§ Waiting for a Run to Appear](#waiting-for-a-run-to-appear--stop-on-api-errors).
 
 ### Wait for PR Checks
 
+A PR usually has several workflows, so wait for its checks rather than for one
+run:
+
 ```bash
-# Get the latest run for a PR's head commit
-RUN_ID=$(gh run list --branch $(gh pr view $PR --json headRefName --jq '.headRefName') -L 1 --json databaseId --jq '.[0].databaseId')
-gh run watch $RUN_ID --compact --exit-status
+gh pr checks "$PR" --watch --fail-fast
 ```
+
+It exits 0 when all checks pass and 1 when one fails. Right after a push, first
+wait for the checks to register: see
+[§ Early Return After a Push or a Rerun](#early-return-after-a-push-or-a-rerun).
 
 ### Monitor Multiple Runs
 
 ```bash
-# List all in-progress runs and watch the first one
-gh run list --status in_progress --json databaseId,name --jq '.[0]'
-
-# Get all active run IDs
-gh run list --status in_progress --json databaseId --jq '.[].databaseId'
+# Every active run on this branch; then watch each ID in turn
+gh run list --branch "$(git branch --show-current)" --status in_progress --json databaseId,name
 ```
 
 ## Agentic Patterns
 
-### Find and Watch Latest Run
+### Find and Watch the Run for a Commit
 
 ```bash
-# 1. Find the run
-RUN_ID=$(gh run list -L 1 --json databaseId --jq '.[0].databaseId')
-
-# 2. Watch it (blocking - waits until complete)
-gh run watch $RUN_ID --compact --exit-status
+# By commit, so another branch's newer run cannot be picked up
+gh run list --commit "$(git rev-parse HEAD)" --json databaseId,workflowName,status
+gh run watch "$RUN_ID" --compact --exit-status
 ```
 
 ### Diagnose Failures
@@ -179,26 +182,16 @@ gh run list --status failure -L 1 --json databaseId,name,conclusion
 gh run view $RUN_ID --log-failed
 ```
 
-### CI Integration Flow
-
-```bash
-# After pushing, find and watch the triggered run
-git push origin HEAD
-sleep 5  # Wait for GitHub to register the run
-RUN_ID=$(gh run list --branch $(git branch --show-current) -L 1 --json databaseId --jq '.[0].databaseId')
-gh run watch $RUN_ID --compact --exit-status
-```
-
 ### Waiting for a Run to Appear — Stop on API Errors
 
 Right after a push or `gh workflow run`, the run may not be listed yet, so the
 id lookup sometimes needs a retry loop. Check the command's exit status
 separately from an empty result, bound the iterations, and stop on the first
-API error:
+API error (`SHA` is the full SHA of the commit the run is for):
 
 ```bash
 for i in $(seq 1 20); do
-  id=$(gh run list --workflow "$WF" --branch "$BRANCH" -L 1 --json databaseId --jq '.[0].databaseId // empty') || { echo "gh run list failed; stopping" >&2; exit 1; }
+  id=$(gh run list --workflow "$WF" --commit "$SHA" -L 1 --json databaseId --jq '.[0].databaseId // empty') || { echo "gh run list failed; stopping" >&2; exit 1; }
   [ -n "$id" ] && break
   sleep 15
 done
@@ -264,11 +257,11 @@ retries until the deadline. Jobs for one attempt:
 |---------|---------|
 | Watch until done | `gh run watch $ID --compact --exit-status` |
 | Find in-progress | `gh run list --status in_progress --json databaseId,name` |
-| Latest run ID | `gh run list -L 1 --json databaseId --jq '.[0].databaseId'` |
+| Run ID for a commit | `gh run list -w ci.yml --commit "$SHA" -L 1 --json databaseId --jq '.[0].databaseId'` |
 | Failed logs | `gh run view $ID --log-failed` |
 | Scrape a succeeded step's stdout | `gh run view $ID --log \| awk -F'\t' '/STEP/{sub(/^[^ ]* /,"",$3);print $3}'` |
-| Trigger + watch | `gh workflow run "$NAME" && sleep 2 && gh run watch --compact` |
-| PR run status | `gh pr checks $PR --json name,state,conclusion` |
+| Trigger + watch | `URL=$(gh workflow run ci.yml) && gh run watch "${URL##*/}" --compact --exit-status` |
+| PR run status | `gh pr checks $PR --json name,state,bucket` |
 
 ## Why `gh run watch` Over Polling
 
@@ -278,18 +271,15 @@ retries until the deadline. Jobs for one attempt:
 | Webhook | Requires infrastructure, not CLI-friendly |
 | `gh run watch` | Blocks until complete, shows progress, returns exit code |
 
-**Benefits of `gh run watch`**:
-- **Blocking**: Waits until run completes - no timeout management needed
-- **Live updates**: Shows progress during execution
-- **Exit codes**: Returns 0 on success, non-zero on failure
-- **Compact mode**: `--compact` reduces output to relevant steps only
-- **Chain-friendly**: Use with `&&` for conditional next steps
+Two limits: the command blocks for as long as the run does, so start it as a
+background command when the run outlasts the shell tool's timeout; and it does
+not support fine-grained personal access tokens, which cannot read checks.
 
 ## Error Handling
 
 ```bash
-# Watch with error handling
-gh run watch $RUN_ID --compact --exit-status && echo "Success" || echo "Failed"
+# Branch on the outcome
+if gh run watch $RUN_ID --compact --exit-status; then echo "Success"; else echo "Failed"; fi
 
 # Check if run exists before watching
 gh run view $RUN_ID --json status 2>/dev/null && gh run watch $RUN_ID --compact
