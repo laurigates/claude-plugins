@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.3.1...linux-plugin-v1.4.0) (2026-12-23)
+
+
+### Features
+
+* **macos-plugin,linux-plugin:** pick disk cleanup targets from a multi-select, port troubleshooting to Linux ([7ab9471](https://github.com/laurigates/claude-plugins/commit/7ab947104d52e016d56d25b474e035ee073b102b)), closes [#4120](https://github.com/laurigates/claude-plugins/issues/4120) [#4143](https://github.com/laurigates/claude-plugins/issues/4143)
+
 ## [1.3.1](https://github.com/laurigates/claude-plugins/compare/linux-plugin-v1.3.0...linux-plugin-v1.3.1) (2026-12-23)
 
 

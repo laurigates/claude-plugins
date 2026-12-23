@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.5...workflow-orchestration-plugin-v1.21.0) (2026-12-23)
+
+
+### Features
+
+* **workflow-orchestration-plugin:** report-only defects no longer hold a correct unit ([25d2680](https://github.com/laurigates/claude-plugins/commit/25d2680993568c7e094c94a2157f8b7088fd9591)), closes [#4123](https://github.com/laurigates/claude-plugins/issues/4123)
+
 ## [1.20.5](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.4...workflow-orchestration-plugin-v1.20.5) (2026-12-23)
 
 

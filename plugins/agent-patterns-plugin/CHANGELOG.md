@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.66.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.65.2...agent-patterns-plugin-v2.66.0) (2026-12-23)
+
+
+### Features
+
+* **agent-patterns-plugin:** add user-command-handoff for commands the user runs ([7ab859e](https://github.com/laurigates/claude-plugins/commit/7ab859e5aae7fc1bb9fb62c4380e8b0c797a1714)), closes [#4061](https://github.com/laurigates/claude-plugins/issues/4061)
+* **agent-patterns-plugin:** briefs and agents that edit carry the read-before-edit line ([86e5f75](https://github.com/laurigates/claude-plugins/commit/86e5f75cf51a82e3c166d00a1259bf792c809084)), closes [#4073](https://github.com/laurigates/claude-plugins/issues/4073)
+
 ## [2.65.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.65.1...agent-patterns-plugin-v2.65.2) (2026-12-23)
 
 

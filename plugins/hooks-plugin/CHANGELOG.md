@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.24.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.12...hooks-plugin-v2.24.0) (2026-12-23)
+
+
+### Features
+
+* **agent-patterns-plugin:** add user-command-handoff for commands the user runs ([7ab859e](https://github.com/laurigates/claude-plugins/commit/7ab859e5aae7fc1bb9fb62c4380e8b0c797a1714)), closes [#4061](https://github.com/laurigates/claude-plugins/issues/4061)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** merge guard accepts output-only suffixes after a leading cd ([753e1fb](https://github.com/laurigates/claude-plugins/commit/753e1fb8ebcbefd8d2b207e15f910138988cb983)), closes [#4137](https://github.com/laurigates/claude-plugins/issues/4137)
+
 ## [2.23.12](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.11...hooks-plugin-v2.23.12) (2026-12-23)
 
 
