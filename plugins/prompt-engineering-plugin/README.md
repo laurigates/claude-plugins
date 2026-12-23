@@ -34,11 +34,7 @@ Every response includes:
 
 ## Install
 
-Add to your Claude Code plugins configuration:
-
-```json
-{
-  "name": "prompt-engineering-plugin",
-  "source": "./prompt-engineering-plugin"
-}
+```bash
+claude plugin marketplace add laurigates/claude-plugins
+claude plugin install prompt-engineering-plugin@laurigates-claude-plugins
 ```
