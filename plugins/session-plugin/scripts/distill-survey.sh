@@ -76,6 +76,8 @@ MAX_INTERVALS=25
 MAX_INTERVAL_CMDS=20
 MAX_HOTFILES=30
 MAX_SCRIPTS=20
+MAX_CMD_CHARS=200
+MAX_INTERVAL_CHARS=1000
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -97,11 +99,26 @@ pi_is_child() { # $1 = file; true when the header names a parentSession (subagen
 
 # ---------------------------------------------------------------------------
 # Project name (mechanical): git repo-root basename, else project_dir basename.
+# A linked worktree is named after its main checkout (#4160); the function is
+# session-survey.sh's, so both surveys of a session name the same project.
 # ---------------------------------------------------------------------------
+main_checkout_of() {  # $1 = dir inside the repo, $2 = its --show-toplevel
+  local git_dir common_dir
+  git_dir=$(git -C "$1" rev-parse --git-dir 2>/dev/null) || { printf '%s' "$2"; return; }
+  common_dir=$(git -C "$1" rev-parse --git-common-dir 2>/dev/null) || { printf '%s' "$2"; return; }
+  git_dir=$(cd "$1" 2>/dev/null && cd "$git_dir" 2>/dev/null && pwd -P) || { printf '%s' "$2"; return; }
+  common_dir=$(cd "$1" 2>/dev/null && cd "$common_dir" 2>/dev/null && pwd -P) || { printf '%s' "$2"; return; }
+  if [ "$git_dir" != "$common_dir" ] && [ "$(basename "$common_dir")" = ".git" ]; then
+    dirname "$common_dir"
+  else
+    printf '%s' "$2"
+  fi
+}
+
 project=""
 if have git && git -C "$project_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   root=$(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null || echo "")
-  [ -n "$root" ] && project=$(basename "$root")
+  [ -n "$root" ] && project=$(basename "$(main_checkout_of "$project_dir" "$root")")
 fi
 [ -n "$project" ] || project=$(basename "$project_dir")
 
@@ -411,15 +428,34 @@ fi
 # those values actually repeats across sessions. Quoted strings are swapped for
 # a space-free sentinel BEFORE the token split so a `"ship it"` argument stays
 # one token and the normalized/concrete token streams stay aligned.
+#
+# Heredoc bodies are dropped first (#4160): they are file contents, not commands.
+# The opener line and whatever follows the terminator stay. `<<` with no matching
+# terminator line (arithmetic shift, a quoted "<<EOF") is left alone.
 # ---------------------------------------------------------------------------
 ARG_SEP=$'\003'
 extract_norm_raw() {
   jq -r '
+    def strip_heredocs:
+      (gsub("\r"; "") | split("\n")) as $lines
+      | reduce range($lines | length) as $i ({out: [], next: 0};
+          if $i < .next then . else
+            .out += [$lines[$i]] | .next = $i + 1
+            | reduce ($lines[$i] | gsub("<<<"; "")
+                | match("<<(-?)[ \t]*[\u0027\"\\\\]?([A-Za-z_][A-Za-z0-9_.-]*)"; "g").captures
+                | map(.string)) as [$dash, $tag] (.;
+                .next as $from
+                | [range($from; $lines | length) | select(
+                    ($lines[.] | if $dash == "-" then sub("^\t+"; "") else . end) == $tag)][0] as $end
+                | if $end == null then . else .next = $end + 1 end)
+          end)
+      | .out | join("\n");
     select(.type=="assistant")
     | .message.content[]?
     | select(.type=="tool_use" and .name=="Bash")
     | (.input.command // "")
     | select(. != "")
+    | strip_heredocs
     | gsub("[\r\n]+"; " ")
   ' "$1" 2>/dev/null | awk '
     BEGIN {
@@ -466,6 +502,12 @@ extract_norm_raw() {
       if (out == "") next
       print out "\t" raw "\t" args
     }'
+}
+
+# Shorten a command for printing. Grouping and counting use the full form.
+clip() {
+  if [ "${#1}" -gt "$MAX_CMD_CHARS" ]; then printf '%s… (%d chars)' "${1:0:MAX_CMD_CHARS}" "${#1}"
+  else printf '%s' "$1"; fi
 }
 
 is_commit() { case "$1" in *"git commit"*) return 0 ;; *) return 1 ;; esac; }
@@ -662,6 +704,8 @@ for norm in "${sess_order[@]:-}"; do
   [ -n "$norm" ] || continue
   is_churn "$norm" && continue
   is_compound "$norm" && continue
+  # A heredoc opener whose body was dropped: the shape repeats, the work does not.
+  case "${norm//<<</}" in *"<<"*) continue ;; esac
   [ -n "${covered[$norm]+x}" ] && continue
   if has_placeholder "$norm"; then
     [ "${arg_stable[$norm]:-no}" = yes ] || continue
@@ -814,12 +858,12 @@ if [ "${#cand_lines[@]}" -gt 0 ]; then
   while IFS=$'\t' read -r _key norm sess_n brk sargs; do
     idx=$((idx + 1))
     [ "$idx" -gt "$MAX_CANDIDATES" ] && { echo "TRUNCATED=${#cand_lines[@]} candidates, showing ${MAX_CANDIDATES}"; break; }
-    echo "CANDIDATE_${idx}=${norm}"
+    echo "CANDIDATE_${idx}=$(clip "$norm")"
     echo "CANDIDATE_${idx}_SESSIONS=${sess_n}"
     echo "CANDIDATE_${idx}_BRACKETED=${brk}"
     echo "CANDIDATE_${idx}_NOVEL_TOKENS=$(novel_tokens "$norm")"
-    echo "CANDIDATE_${idx}_STABLE_ARGS=${sargs}"
-    echo "CANDIDATE_${idx}_FIRST=${win_first[$norm]:-}"
+    echo "CANDIDATE_${idx}_STABLE_ARGS=$(clip "$sargs")"
+    echo "CANDIDATE_${idx}_FIRST=$(clip "${win_first[$norm]:-}")"
   done < <(printf '%s\n' "${cand_lines[@]}" | sort -rn)
 fi
 echo "STATUS=OK"
@@ -872,7 +916,8 @@ emit_interval() {  # $1 = ended_by
     [ -n "$c" ] || continue
     count=$((count + 1))
     [ "$count" -gt "$MAX_INTERVAL_CMDS" ] && { truncated=" (+more)"; break; }
-    joined="${joined:+$joined | }$c"
+    joined="${joined:+$joined | }$(clip "$c")"
+    [ "${#joined}" -gt "$MAX_INTERVAL_CHARS" ] && [ "$count" -lt "${#cur_cmds[@]}" ] && { truncated=" (+more)"; break; }
   done
   echo "INTERVAL_${interval}_ENDED_BY=$1"
   echo "INTERVAL_${interval}_CMD_COUNT=${#cur_cmds[@]}"
@@ -906,7 +951,7 @@ for norm in "${sess_order[@]:-}"; do
   [ -n "$norm" ] || continue
   idx=$((idx + 1))
   if [ "$idx" -gt "$MAX_DIGEST" ]; then echo "TRUNCATED=${unique_cmds} unique commands, showing ${MAX_DIGEST}"; break; fi
-  echo "CMD_${idx}=${norm}"
+  echo "CMD_${idx}=$(clip "$norm")"
   echo "CMD_${idx}_COUNT=${sess_count[$norm]}"
 done
 echo "STATUS=OK"
