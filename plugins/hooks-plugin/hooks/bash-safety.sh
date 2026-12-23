@@ -204,134 +204,180 @@ COMMAND_SHELL_ONLY=$(strip_trailing_comments "$COMMAND_NO_HEREDOC")
 # git_add_args COMMAND — what every `git add` (or `git stage`) in a command
 # names, one line per argument: DIR<0x1f>FLAGS<0x1f>ARG. DIR is the directory
 # the add runs in, relative to the start ("." when unchanged), after `cd` and
-# `git -C`. FLAGS holds `f` for -f/--force and `n` for -n/--dry-run. ARG has its
-# quotes removed; an argument only the shell can resolve (a variable, a
-# substitution, a brace list) is a lone `$`. An add without arguments prints an
-# empty ARG. Quoted text, comments and heredoc bodies are data, never commands.
+# `git -C`. FLAGS holds one letter per option that changes what is staged:
+# f --force, n --dry-run, u --update, N --intent-to-add, p --patch or
+# --interactive. ARG has its quotes removed; an argument only the shell can
+# resolve (a variable, a substitution, a brace list, xargs input) is a lone `$`.
+# An add without arguments prints an empty ARG. Quoted text, comments and
+# heredoc bodies are data; `$(…)`, also inside quotes, and `bash -c` text run.
 # Kept identical in hooks-plugin/hooks/bash-safety.sh and
 # documentation-plugin/hooks/public-repo-leak-gate.sh (no shared file: each hook
 # must work when only its own plugin is installed);
 # test-public-repo-leak-gate.sh compares the two.
 git_add_args() {
     printf '%s\n' "$1" | LC_ALL=C awk -v SQ="'" '
+    # Append to the current word. No path is this long, and appending to a long
+    # string is slow in some awks.
+    function put(x) { inw = 1; if (++wl <= 4096) w = w x }
+    function clearword() { w = ""; wl = 0; inw = 0; dyn = 0; quoted = 0 }
     function endword() {
         if (!inw) return
         if (skip) skip = 0
         else { nw++; W[nw] = dyn ? "$" : w; Q[nw] = quoted }
-        w = ""; inw = 0; dyn = 0; quoted = 0
+        clearword()
     }
     function join(d, x) {
         if (x ~ /^[\/~]/) return x
         return (d == ".") ? x : d "/" x
     }
-    function endstmt(   i, k, d, fl, n, b, opts) {
-        endword(); skip = 0; n = nw; nw = 0
-        i = 1
-        while (i <= n) {
+    function flag(x, long, short, letter) {
+        return (x == long || x ~ ("^-[A-Za-z]*" short)) ? letter : ""
+    }
+    # The words of the current statement are W[base + 1 .. nw].
+    function endstmt(   i, k, d, fl, last, b, opts, xargs) {
+        endword(); skip = 0; last = nw; nw = base; i = base + 1; xargs = 0
+        while (i <= last) {
             if (W[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) { i++; continue }
-            if (!Q[i] && W[i] ~ /^(\{|!|if|then|elif|else|while|until|do|time)$/) { i++; continue }
+            if (!Q[i] && W[i] ~ /^(\{|!|if|then|elif|else|while|until|do)$/) { i++; continue }
             b = W[i]; sub(/^.*\//, "", b)
-            if (b ~ /^(sudo|command|env|nice|nohup|exec|builtin|time)$/) {
-                i++
-                while (i <= n && W[i] ~ /^-/) i += (W[i] ~ /^-[ugn]$/) ? 2 : 1
-                continue
-            }
-            break
+            if (b !~ /^(sudo|command|env|nice|nohup|exec|builtin|time|timeout|xargs)$/) break
+            i++; if (b == "xargs") xargs = 1
+            while (i <= last && W[i] ~ /^-/) i += (W[i] ~ /^-[ugnkshPILd]$/) ? 2 : 1
+            if (b == "timeout") i++
         }
-        if (i > n) return
+        if (i > last) return
         if (W[i] == "cd") {
-            i++; while (i <= n && W[i] ~ /^-[LPe-]/) i++
-            cwd = (i <= n) ? join(cwd, W[i]) : "~"
+            i++; while (i <= last && W[i] ~ /^-[LPe-]/) i++
+            cwd = (i <= last) ? join(cwd, W[i]) : "~"
             return
         }
         b = W[i]; sub(/^.*\//, "", b)
+        if (b ~ /^(ba|z|da|k)?sh$/) {
+            while (++i < last) if (W[i] ~ /^-[a-z]*c$/) { TEXT[++nt] = W[i + 1]; DIR[nt] = cwd; return }
+            return
+        }
+        if (b == "eval") {
+            nt++; DIR[nt] = cwd; TEXT[nt] = ""
+            while (++i <= last) TEXT[nt] = TEXT[nt] " " W[i]
+            return
+        }
         if (b != "git") return
         d = cwd; i++
-        while (i <= n && W[i] ~ /^-/) {
+        while (i <= last && W[i] ~ /^-/) {
             if (W[i] == "-C") { d = join(d, W[i + 1]); i += 2 }
             else if (W[i] ~ /^(-c|--git-dir|--work-tree|--namespace|--config-env)$/) i += 2
             else i++
         }
-        if (i > n || (W[i] != "add" && W[i] != "stage")) return
+        if (i > last || (W[i] != "add" && W[i] != "stage")) return
         fl = ""; opts = 1
-        for (k = i + 1; k <= n; k++) {
+        for (k = i + 1; k <= last; k++) {
             if (W[k] == "--") break
-            if (W[k] == "--force" || W[k] ~ /^-[A-Za-z]*f/) fl = fl "f"
-            if (W[k] == "--dry-run" || W[k] ~ /^-[A-Za-z]*n/) fl = fl "n"
+            fl = fl flag(W[k], "--force", "f", "f") flag(W[k], "--dry-run", "n", "n") \
+                flag(W[k], "--update", "u", "u") flag(W[k], "--intent-to-add", "N", "N") \
+                flag(W[k], "--patch", "p", "p") flag(W[k], "--interactive", "i", "p")
         }
-        if (i == n) print d US fl US
-        for (k = i + 1; k <= n; k++) {
+        if (xargs) print d US fl US "$"
+        else if (i == last) print d US fl US
+        for (k = i + 1; k <= last; k++) {
             if (opts && W[k] == "--") { opts = 0; continue }
             print d US fl US (!opts && W[k] ~ /^-/ ? "./" W[k] : W[k])
         }
     }
+    # A `(` or `$(` opens a command of its own; close_paren returns to the word
+    # and the quoting it interrupted. how: 0 subshell, 1 `$(`, 2 `$(` in quotes.
+    function open_paren(how) {
+        depth++; HOW[depth] = how; CWD[depth] = cwd; BASE[depth] = base
+        PW[depth] = w; PL[depth] = wl; PQ[depth] = quoted; PS[depth] = skip
+        clearword(); skip = 0; base = nw; st = 0
+    }
+    function close_paren(   how) {
+        endstmt()
+        if (depth == 0) return
+        how = HOW[depth]; cwd = CWD[depth]; base = BASE[depth]
+        if (how) { w = PW[depth]; wl = PL[depth]; quoted = PQ[depth]; inw = 1; dyn = 1 }
+        skip = PS[depth]; st = (how == 2) ? 2 : 0; depth--
+    }
     # p is on the first `<` of `<<`; leaves it on the last delimiter character.
-    function heredoc_open(   c) {
-        p += 2; nh++; HD[nh] = 0; H[nh] = ""
-        if (substr(text, p, 1) == "-") { HD[nh] = 1; p++ }
-        while (substr(text, p, 1) ~ /[ \t]/) p++
-        while (p <= n && (c = substr(text, p, 1)) !~ /[ \t\n;&|()<>]/) {
-            if (c != SQ && c != "\"" && c != "\\") H[nh] = H[nh] c
+    function heredoc_open(   c, q) {
+        p += 2; q = ""; nh++; HD[nh] = 0; H[nh] = ""
+        if (C[p] == "-") { HD[nh] = 1; p++ }
+        while (C[p] == " " || C[p] == "\t") p++
+        while (p <= n) {
+            c = C[p]
+            if (q != "" ? c == "\n" : c ~ /[ \t\n;&|()<>]/) break
+            if (q != "" && c == q) q = ""
+            else if (q == "" && (c == SQ || c == "\"")) q = c
+            else if (c != "\\") H[nh] = H[nh] c
             p++
         }
         p--
+        if (H[nh] !~ /^[A-Za-z_!%.@+-]/) nh--          # `1 << 2`
     }
-    # p is on the newline that ends the line with the `<<`.
-    function heredoc_skip(   h, rest, e, line) {
+    # p is on the newline that ends the line with the `<<`. Without a closing
+    # line it was no heredoc (`x << y` in arithmetic): skip nothing.
+    function heredoc_skip(   h, e, line, len) {
         for (h = 1; h <= nh; h++) {
-            while (p < n) {
-                rest = substr(text, p + 1); e = index(rest, "\n")
-                line = substr(rest, 1, e - 1); p += e
-                if (HD[h]) sub(/^\t+/, "", line)
-                if (line == H[h]) break
+            e = p
+            while (e < n) {
+                line = ""; len = 0
+                while (++e <= n && C[e] != "\n") if (++len <= 200 && !(HD[h] && line == "" && C[e] == "\t")) line = line C[e]
+                if (line == H[h] && len <= 200) { p = e; break }
             }
         }
         nh = 0
     }
-    { text = text $0 "\n" }
-    END {
-        US = sprintf("%c", 31); cwd = "."; n = length(text); st = 0; depth = 0; nh = 0
+    function scan(text, dir,   c) {
+        n = split(text "\n", C, ""); cwd = dir; base = 0; nw = 0; depth = 0; nh = 0; st = 0; skip = 0
+        clearword()
         for (p = 1; p <= n; p++) {
-            c = substr(text, p, 1)
-            if (st == 1) { if (c == SQ) st = 0; else w = w c; continue }
+            c = C[p]
+            if (st == 1) { if (c == SQ) st = 0; else put(c); continue }
+            if (st == 3) {                                  # ANSI-C quoting
+                if (c == SQ) st = 0
+                else if (c == "\\") { p++; put(C[p]) }
+                else put(c)
+                continue
+            }
             if (st == 2) {
                 if (c == "\\") {
-                    p++; c = substr(text, p, 1)
-                    if (c != "\n") w = w (c ~ /["\\$`]/ ? "" : "\\") c
+                    p++; c = C[p]
+                    if (c != "\n") put((c ~ /["\\$`]/ ? "" : "\\") c)
                 } else if (c == "\"") st = 0
-                # "$(cat <<EOF … )": the body may hold quotes of its own.
-                else if (dyn && c == "<" && substr(text, p, 3) ~ /^<<[^<]/) heredoc_open()
-                else if (c == "\n" && nh) heredoc_skip()
-                else { if (c == "$" || c == "`") dyn = 1; w = w c }
+                else if (c == "$" && C[p + 1] == "(") { p++; open_paren(2) }
+                else { if (c == "$" || c == "`") dyn = 1; put(c) }
                 continue
             }
             if (c == "\\") {
-                p++; c = substr(text, p, 1)
-                if (c != "\n") { w = w c; inw = 1; quoted = 1 }
+                p++
+                if (C[p] != "\n") { put(C[p]); quoted = 1 }
             } else if (c == SQ) { st = 1; inw = 1; quoted = 1 }
             else if (c == "\"") { st = 2; inw = 1; quoted = 1 }
+            else if (c == "$" && C[p + 1] == SQ) { p++; st = 3; inw = 1; quoted = 1 }
+            else if (c == "$" && C[p + 1] == "(") { p++; open_paren(1) }
             else if (c == " " || c == "\t") endword()
-            else if (c == "#" && !inw) {
-                while (p < n && substr(text, p + 1, 1) != "\n") p++
-            } else if (c == "\n") {
-                endstmt()
-                heredoc_skip()
-            } else if (c == "<" && substr(text, p, 3) == "<<<") { endword(); skip = 1; p += 2 }
-            else if (c == "<" && substr(text, p + 1, 1) == "<") {
-                endword(); heredoc_open()
-            } else if (c == "<" || c == ">" || (c == "&" && substr(text, p + 1, 1) == ">")) {
-                if (inw && !quoted && w ~ /^[0-9]+$/) { w = ""; inw = 0 }
+            else if (c == "#" && !inw) { while (p < n && C[p + 1] != "\n") p++ }
+            else if (c == "\n") { endstmt(); if (nh) heredoc_skip() }
+            else if (c == "<" && C[p + 1] == "<" && C[p + 2] == "<") { endword(); skip = 1; p += 2 }
+            else if (c == "<" && C[p + 1] == "<") { endword(); heredoc_open() }
+            else if (c == "<" || c == ">" || (c == "&" && C[p + 1] == ">")) {
+                if (inw && !quoted && w ~ /^[0-9]+$/) clearword()
                 endword(); skip = 1
-                while (substr(text, p + 1, 1) ~ /[>&|]/) p++
-            } else if (c == "(") { endstmt(); depth++; D[depth] = cwd }
-            else if (c == ")") { endstmt(); if (depth > 0) { cwd = D[depth]; depth-- } }
+                while (C[p + 1] ~ /^[>&|]$/) p++
+            } else if (c == "(") { endstmt(); open_paren(0) }
+            else if (c == ")") close_paren()
             else if (c == ";" || c == "&" || c == "|" || c == "`") endstmt()
             else {
-                if (c == "$" || (c == "{" && inw) || (c == "{" && substr(text, p + 1, 1) !~ /[ \t\n]/)) dyn = 1
-                w = w c; inw = 1
+                if (c == "$" || (c == "{" && (inw || C[p + 1] !~ /^[ \t\n]$/))) dyn = 1
+                put(c)
             }
         }
         endstmt()
+        while (depth > 0) { close_paren(); endstmt() }      # unbalanced: still report
+    }
+    { all = all $0 "\n" }
+    END {
+        US = sprintf("%c", 31); nt = 1; TEXT[1] = all; DIR[1] = "."
+        for (t = 1; t <= nt && t <= 50; t++) scan(TEXT[t], DIR[t])
     }' 2>/dev/null
 }
 
@@ -351,9 +397,10 @@ block() {
 # around the `.` does. The git-chain block used to hold the chained forms; #4072
 # removed it, because `&&` starts a command after the previous one exited and
 # released index.lock (experiments/git-chain-index-lock). `git add -n` only
-# prints what it would stage, so it passes.
+# prints what it would stage, `-N` stages no content and `-p` asks per hunk, so
+# those pass.
 if git_add_args "$COMMAND" | awk -F '\037' '
-    $2 !~ /n/ && $3 ~ /^(--all|--no-ignore-removal|-[A-Za-z]*A[A-Za-z]*|\.\/?|:\/?|:\/\*|\*)$/ { hit = 1 }
+    $2 !~ /[nNp]/ && $3 ~ /^(--all|--no-ignore-removal|-[A-Za-z]*A[A-Za-z]*|\.\.?\/?|\.\/\.|\.\/\*|:\/?|:\/[.*]|\*)$/ { hit = 1 }
     END { exit !hit }'; then
     block "REMINDER: Avoid broad staging commands like 'git add -A', 'git add --all', or 'git add .'.
 These can accidentally include sensitive files (.env, credentials) or large binaries.
