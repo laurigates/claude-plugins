@@ -26,18 +26,18 @@ Complete guide to UV project lifecycle and dependency management.
 uv init my-project
 
 # Initialize in existing directory
-cd existing-project
+cd existing-project   # Must not contain a pyproject.toml
 uv init
 
 # Specify Python version
 uv init --python 3.11 my-app
 uv init --python 3.12 my-app
 
-# Initialize library (no src layout)
-uv init --lib my-library
-
-# Initialize application (with src layout)
+# Initialize application (default: src layout and a command)
 uv init --app my-application
+
+# Initialize library (src layout and a py.typed marker, no command)
+uv init --lib my-library
 ```
 
 ### Generated Project Structure
@@ -45,23 +45,30 @@ uv init --app my-application
 **Application (default):**
 ```
 my-project/
+├── .git/, .gitignore    # Unless already inside a repository
+├── .python-version
 ├── pyproject.toml
 ├── README.md
-├── .python-version      # Optional, if --python specified
 └── src/
     └── my_project/
-        ├── __init__.py
-        └── __main__.py
+        └── __init__.py  # Defines main(), the [project.scripts] entry
 ```
 
 **Library:**
 ```
 my-library/
+├── .git/, .gitignore
+├── .python-version
 ├── pyproject.toml
 ├── README.md
-└── my_library/
-    └── __init__.py
+└── src/
+    └── my_library/
+        ├── __init__.py
+        └── py.typed
 ```
+
+Older uv releases default to a flat `main.py` without a build system; run `uv init --help` to see
+which flags the installed version has.
 
 ### Initial pyproject.toml
 
@@ -74,8 +81,11 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+my-project = "my_project:main"
+
 [build-system]
-requires = ["uv_build>=0.9.2,<0.10.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 ```
 
@@ -104,12 +114,9 @@ uv add httpx aiohttp requests
 # Add to dev dependencies
 uv add --dev pytest
 uv add --dev pytest pytest-cov black ruff ty
-
-# Alternative syntax
-uv add -d pytest
 ```
 
-**Optional Dependency Groups:**
+**Dependency Groups:**
 ```bash
 # Add to named group
 uv add --group docs sphinx sphinx-rtd-theme
@@ -138,7 +145,7 @@ uv remove requests
 # Remove multiple dependencies
 uv remove flask requests django
 
-# Remove from specific group
+# Remove from specific group (required: a bare remove reads project.dependencies only)
 uv remove --group docs sphinx
 ```
 
@@ -217,47 +224,29 @@ uv lock --upgrade-package requests --upgrade-package flask
 
 # Upgrade all dependencies
 uv lock --upgrade
-
-# Lock without installing
-uv lock --no-install
 ```
+
+`uv lock` never installs anything; `uv sync` does.
 
 ### Lockfile Behavior
 
-**Frozen Mode:**
-```bash
-# Use existing lockfile without updating
-uv lock --frozen
-
-# Error if changes needed
-uv sync --frozen
-```
-
-**Locked Mode:**
-```bash
-# Error if lockfile is out of date
-uv sync --locked
-```
+| Command | Lockfile out of date | Installs |
+|---------|----------------------|----------|
+| `uv lock --check` (same as `--locked`) | Error | No |
+| `uv sync --locked` | Error | Yes |
+| `uv sync --frozen` | Not detected: installs the old lock | Yes |
 
 ### Lockfile in CI/CD
 
-**Recommended CI approach:**
-```bash
-# Option 1: Verify lockfile is up to date
-uv lock --locked
+**Recommended CI approach:** one step that verifies the lockfile and installs from it:
 
-# Option 2: Use frozen mode
-uv sync --frozen
-```
-
-**GitHub Actions example:**
 ```yaml
 - name: Install dependencies
-  run: uv sync --frozen
-
-- name: Verify lockfile
-  run: uv lock --locked
+  run: uv sync --locked
 ```
+
+Use `--frozen` where the lockfile was already checked, or where the project files it is checked
+against are absent (a Docker dependency layer).
 
 ---
 
@@ -275,15 +264,18 @@ The `uv sync` command:
 # Standard sync (default behavior)
 uv sync
 
-# Sync without updating lockfile
+# Sync from the lockfile as it is, without checking it
 uv sync --frozen
 
 # Error if lockfile needs update
 uv sync --locked
 
-# Sync only specific groups
+# Add groups to the default set (project + dev)
 uv sync --group docs
-uv sync --group dev --group test
+uv sync --group docs --group test
+
+# Only one group, without the project
+uv sync --only-group docs
 
 # Sync without dev dependencies
 uv sync --no-dev
@@ -343,14 +335,13 @@ version = "0.1.0"
 description = "Project description"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Your Name", email = "you@example.com"}
 ]
 keywords = ["python", "package"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
 ]
 
 # Core dependencies
@@ -363,39 +354,36 @@ dependencies = [
 [project.scripts]
 my-cli = "my_project.cli:main"
 
-# Optional features
+# Optional features that users can install (my-project[postgres])
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "ruff>=0.1"]
+postgres = ["psycopg>=3.1"]
 
-# Modern dependency groups (preferred)
+# Development-only dependencies, not published
 [dependency-groups]
 dev = ["pytest>=7.0", "ruff>=0.1"]
 docs = ["mkdocs-material>=9.0"]
-
-# UV-specific configuration
-[tool.uv]
-dev-dependencies = []  # Legacy, use dependency-groups
 ```
+
+`[tool.uv] dev-dependencies` is the deprecated predecessor of `[dependency-groups] dev`.
 
 ### UV Configuration Options
 
 ```toml
 [tool.uv]
-# Python version constraints
-python = ">=3.11"
+required-version = ">=0.14"            # uv itself; Python goes in requires-python
+default-groups = ["dev", "docs"]       # Installed by uv sync/run; each must exist
+no-build-package = ["numpy", "scipy"]  # Wheels only for these
+no-binary-package = ["pillow"]         # Build these from source
+cache-dir = "./.uv-cache"
 
-# Index configuration
-index-url = "https://pypi.org/simple"
-extra-index-url = ["https://custom.pypi.org/simple"]
-
-# Package resolution
-no-build = ["numpy", "scipy"]  # Use wheels only
-no-binary = ["pillow"]  # Build from source
-
-# Environment
-no-cache = false
-cache-dir = ".uv-cache"
+# Extra index; PyPI stays the default
+[[tool.uv.index]]
+name = "internal"
+url = "https://pypi.internal.example.com/simple"
 ```
+
+`no-build` and `no-binary` are booleans that apply to every package. An unknown key in `[tool.uv]`
+produces only a warning, so check the output after an edit.
 
 ---
 
@@ -464,7 +452,7 @@ uv run pytest
 uv lock
 
 # Verify lockfile is valid
-uv sync --frozen
+uv sync --locked
 
 # Run full test suite
 uv run pytest
@@ -491,7 +479,7 @@ jobs:
         uses: astral-sh/setup-uv@v1.0.7
 
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --locked
 
       - name: Run tests
         run: uv run pytest
@@ -500,7 +488,7 @@ jobs:
         run: uv run ruff check
 
       - name: Type check
-        run: uv run ty check src/ --hide-progress
+        run: uv run ty check src/ --no-progress
 ```
 
 ---
@@ -537,7 +525,7 @@ uv sync
 uv add 'package-name>=1.0'
 
 # Try explicit index
-uv add --index-url https://pypi.org/simple package-name
+uv add --index internal=https://pypi.internal.example.com/simple package-name
 ```
 
 **Issue: Slow dependency resolution**
@@ -545,8 +533,8 @@ uv add --index-url https://pypi.org/simple package-name
 # Use existing lockfile
 uv sync --frozen
 
-# Clear cache
-rm -rf ~/.cache/uv
+# Rule out a bad cache entry
+uv cache clean package-name
 uv sync
 ```
 
@@ -591,7 +579,8 @@ git commit -m "chore: update dependencies"
 
 ### 2. Use Dependency Groups
 
-Prefer modern `[dependency-groups]` over `[project.optional-dependencies]`:
+Keep development tools in `[dependency-groups]`. `[project.optional-dependencies]` is published
+metadata, for features your users install:
 
 ```toml
 [dependency-groups]
@@ -617,7 +606,7 @@ uv python pin 3.11
 ```toml
 dependencies = [
     "fastapi>=0.110.0,<1.0.0",  # Allow minor updates
-    "pydantic>=2.0.0",           # Allow all 2.x versions
+    "pydantic>=2.0.0,<3",        # Allow all 2.x versions
     "requests==2.31.0",          # Pin exact version (rare)
 ]
 ```
@@ -633,11 +622,11 @@ dev = [
 ]
 ```
 
-### 6. Use `uv sync --frozen` in CI
+### 6. Use `uv sync --locked` in CI
 
-Ensures CI uses exact locked versions:
+Installs the exact locked versions, and fails when `uv.lock` does not match `pyproject.toml`:
 ```yaml
-- run: uv sync --frozen
+- run: uv sync --locked
 ```
 
 ### 7. Regular Updates
@@ -652,10 +641,10 @@ uv run pytest
 ### 8. Document Custom Indexes
 
 ```toml
-[tool.uv]
-extra-index-url = [
-    "https://custom.pypi.org/simple",  # Corporate packages
-]
+[[tool.uv.index]]
+name = "corporate"                 # Corporate packages
+url = "https://pypi.internal.example.com/simple"
+explicit = true                    # Used only by packages that name it in [tool.uv.sources]
 ```
 
 ---
@@ -696,9 +685,8 @@ poetry run pytest
 
 **After (UV):**
 ```bash
-# One-time migration
-uv init
-# Manually copy dependencies from pyproject.toml [tool.poetry.dependencies]
+# One-time migration: converts [tool.poetry] in pyproject.toml, then locks
+uvx migrate-to-uv
 uv sync
 
 # Daily use
@@ -706,7 +694,7 @@ uv add requests
 uv run pytest
 ```
 
-**Note:** UV's `pyproject.toml` format is similar but not identical to Poetry's.
+`uv init` refuses to run here, because `pyproject.toml` already exists.
 
 ### From Pipenv
 
@@ -719,9 +707,10 @@ pipenv run python script.py
 
 **After (UV):**
 ```bash
-# One-time migration
-uv init
-# Manually migrate from Pipfile
+# One-time migration: reads Pipfile and Pipfile.lock.
+# A Pipfile has no project name, so set `name` in the result before locking.
+uvx migrate-to-uv --skip-lock
+uv lock
 
 # Daily use
 uv add --dev pytest
@@ -734,7 +723,7 @@ uv run python script.py
 
 ### 1. Use `--frozen` When Possible
 
-Skip lockfile updates for faster installs:
+Skip the lockfile check for faster installs:
 ```bash
 uv sync --frozen
 ```
@@ -746,8 +735,8 @@ UV caches wheels and built packages:
 # Cache location
 uv cache dir
 
-# Pre-populate cache in CI
-uv sync
+# In CI: drop what is cheap to download again before saving the cache
+uv cache prune --ci
 ```
 
 ### 3. Parallelize CI Jobs
@@ -760,11 +749,13 @@ strategy:
 
 ### 4. Use Wheels
 
-Prefer binary wheels over source distributions:
+uv prefers wheels. To fail instead of compiling a large source distribution, name the packages:
 ```toml
 [tool.uv]
-prefer-binary = true
+no-build-package = ["numpy", "scipy"]
 ```
+
+`no-build = true` covers every package, local path dependencies included, so those stop installing.
 
 ---
 
@@ -772,47 +763,28 @@ prefer-binary = true
 
 ### Resolution Strategies
 
-```toml
-[tool.uv]
-# Highest compatible versions (default)
-resolution = "highest"
-
-# Lowest compatible versions
-resolution = "lowest"
-
-# Lowest with direct highest
-resolution = "lowest-direct"
-```
-
-### Build Configuration
-
-```toml
-[tool.uv]
-# Skip building these packages
-no-build = ["numpy", "scipy"]
-
-# Don't use binary wheels
-no-binary = ["pillow"]
-
-# Require hashes
-require-hashes = true
-```
+| `[tool.uv] resolution` | Picks |
+|---|---|
+| `"highest"` (default) | Newest compatible versions |
+| `"lowest"` | Oldest compatible versions, direct and transitive |
+| `"lowest-direct"` | Oldest for direct dependencies, newest for transitive ones |
 
 ### Private Package Indexes
 
 ```toml
-[tool.uv]
-index-url = "https://pypi.org/simple"
-extra-index-url = [
-    "https://${PRIVATE_INDEX_TOKEN}@private.pypi.org/simple",
-]
+[[tool.uv.index]]
+name = "private"
+url = "https://pypi.internal.example.com/simple"
 ```
 
-Set token via environment:
+Pass credentials through variables named after the index:
 ```bash
-export PRIVATE_INDEX_TOKEN="secret"
+export UV_INDEX_PRIVATE_USERNAME="__token__"
+export UV_INDEX_PRIVATE_PASSWORD="secret"
 uv sync
 ```
+
+uv does not expand `${VAR}` inside an index URL; it sends the text literally.
 
 ---
 

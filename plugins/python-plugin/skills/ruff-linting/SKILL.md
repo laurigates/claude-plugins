@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-05-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ruff-linting
 description: Python linting with ruff. Fast linting, rule selection, auto-fixing, and config. Use when checking Python code quality, enforcing standards, or finding bugs.
 user-invocable: false
@@ -19,7 +19,6 @@ Expert knowledge for using `ruff check` as an extremely fast Python linter with 
 | Running `ruff check`, selecting rule sets, or auto-fixing lint violations | Running `ruff format` to enforce code style — use ruff-formatting |
 | Configuring `[tool.ruff.lint]` rules and per-file ignores in pyproject.toml | Comparing ruff against type-checkers and formatters at a stack level — use python-code-quality |
 | Wiring ruff into editors, pre-commit, CI/CD, Docker, or build systems | See the quick forms in [CI/CD Integration](#cicd-integration) below; full editor/CI/Docker/migration recipes in [REFERENCE.md](REFERENCE.md) |
-| Migrating from Flake8/pylint/isort/pyupgrade to ruff's combined rule set | Running `ruff format` to enforce code style — use ruff-formatting |
 
 ## Core Expertise
 
@@ -29,7 +28,7 @@ Expert knowledge for using `ruff check` as an extremely fast Python linter with 
 - Replaces multiple tools (Flake8, pylint, isort, pyupgrade, etc.)
 - Auto-fix capabilities for many rules
 - Compatible with existing configurations
-- Over 800 built-in rules
+- Over 900 built-in rules
 
 ## Basic Usage
 
@@ -49,6 +48,10 @@ ruff check services/orchestrator
 # ❌ Bad
 cd services/orchestrator && ruff check
 ```
+
+Without `select`, ruff enforces its own default set, which includes rules beyond
+`E` and `F` (`I001`, `B006` among them). List it with
+`ruff check --isolated --show-settings`.
 
 ### Auto-Fixing
 ```bash
@@ -116,8 +119,8 @@ ruff check --extend-select UP,SIM
 # Ignore specific rules
 ruff check --ignore E501,E402
 
-# Show which rules would apply
-ruff rule --all
+# Show which rules are enabled for a file
+ruff check --show-settings src/main.py
 
 # Explain a specific rule
 ruff rule F401
@@ -235,7 +238,7 @@ Quick form — pre-commit hook:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.0
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -317,11 +320,13 @@ ruff check --extend-select UP      # Extend selection
 
 ### Configuration Hierarchy
 
-1. Command-line arguments (highest priority)
-2. `ruff.toml` in current directory
-3. `pyproject.toml` in current directory
-4. Parent directory configs (recursive)
-5. User config: `~/.config/ruff/ruff.toml`
+1. Command-line options override every config file
+2. For each file, the **closest** config wins; in one directory `.ruff.toml`
+   beats `ruff.toml` beats `pyproject.toml` (one without `[tool.ruff]` is skipped)
+3. `~/.config/ruff/ruff.toml`, only when no project config is found
+
+Parent configs are **not merged**: a `ruff.toml` in a subdirectory replaces the
+root settings unless it says `extend = "../pyproject.toml"`.
 
 ### Common Rule Combinations
 
@@ -339,7 +344,7 @@ ruff check --select E,F,B,I,UP,SIM
 ruff check --select E,F,B,S
 
 # Docstring enforcement
-ruff check --select D --config '[lint.pydocstyle]\nconvention = "google"'
+ruff check --select D --config 'lint.pydocstyle.convention = "google"'
 ```
 
 This makes ruff check the preferred tool for fast, comprehensive Python code linting.

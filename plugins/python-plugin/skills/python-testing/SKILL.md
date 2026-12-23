@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-24
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: python-testing
 description: Python testing with pytest, coverage, fixtures, and mocking. Use when the user mentions pytest, unit tests, coverage, fixtures, mocking, or writing Python tests.
 user-invocable: false
-allowed-tools: Bash(uv run pytest *), Bash(pytest *), Read, Grep, Glob
+allowed-tools: Bash(uv run pytest *), Bash(pytest *), Bash(uv add --dev pytest-cov), Read, Grep, Glob
 ---
 
 # Python Testing
@@ -113,6 +113,8 @@ def test_validation(value, is_valid):
 ### Markers
 
 ```python
+import sys
+
 import pytest
 
 @pytest.mark.slow
@@ -141,6 +143,10 @@ uv run pytest -m "not slow"
 ```
 
 ### Async Testing
+
+Needs `pytest-asyncio`. The async fixture form works with `asyncio_mode = "auto"`
+in `[tool.pytest.ini_options]`; in the default strict mode declare it with
+`@pytest_asyncio.fixture`.
 
 ```python
 import pytest
@@ -225,8 +231,6 @@ python_functions = ["test_*"]
 addopts = [
     "-v",
     "--strict-markers",
-    "--cov=src",
-    "--cov-report=term-missing",
 ]
 markers = [
     "slow: marks tests as slow",
@@ -238,8 +242,7 @@ source = ["src"]
 omit = ["*/tests/*", "*/test_*.py"]
 
 [tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
+exclude_also = [
     "def __repr__",
     "raise AssertionError",
     "raise NotImplementedError",

@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-02-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: uv-workspaces
 description: Manage multi-package Python projects with uv workspaces. Use when the user mentions uv workspaces, Python monorepo, shared lockfiles, or member dependencies.
 user-invocable: false
-allowed-tools: Bash(uv sync *), Bash(uv lock *), Bash(uv build *), Bash(uv add *), Bash(uv init *), Read, Grep, Glob
+allowed-tools: Bash(uv sync *), Bash(uv lock *), Bash(uv build *), Bash(uv add *), Bash(uv init *), Bash(uv run pytest *), Bash(uv run --package my-core pytest *), Read, Grep, Glob
 ---
 
 # UV Workspaces
@@ -70,7 +70,8 @@ members = ["packages/*"]
 
 - The root is **not** a workspace member
 - All members live in subdirectories
-- `uv run` and `uv sync` require `--package` or `--all-packages` (will error without them)
+- With no root project to select, a bare `uv sync` or `uv run` covers **all** members; narrow it with `--package`
+- A bare `uv build` at the root builds a meaningless `unknown-0.0.0`; use `uv build --all-packages`
 
 ### Member pyproject.toml
 
@@ -99,6 +100,7 @@ my-core = { workspace = true }
 | Lock entire workspace | `uv lock` |
 | Upgrade a dependency | `uv lock --upgrade-package requests` |
 | Build specific package | `uv build --package my-core` |
+| Build all members | `uv build --all-packages` |
 | Add dep to member | `cd packages/api && uv add requests` |
 | Add workspace dep | `cd packages/api && uv add ../core` |
 
@@ -108,17 +110,21 @@ my-core = { workspace = true }
 
 Root `tool.uv.sources` apply to **all members** unless overridden.
 
-**Use case**: Define workspace sources in root for all members, override only when a specific member needs a different version:
+**Use case**: Define a source once in the root, override it only where one member needs something different:
 
 ```toml
 # Root pyproject.toml — applies to all members
 [tool.uv.sources]
-my-utils = { workspace = true }
+tqdm = { git = "https://github.com/tqdm/tqdm" }
 
-# packages/legacy/pyproject.toml — needs pinned version
+# packages/legacy/pyproject.toml — overrides the root source entirely
 [tool.uv.sources]
-my-utils = { path = "../utils-v1" }  # Overrides root entirely
+tqdm = { git = "https://github.com/tqdm/tqdm", tag = "v4.67.1" }
 ```
+
+The lockfile is shared, so this resolves only while no other member needs `tqdm` from the root source.
+
+A dependency that is itself a workspace member always takes `{ workspace = true }`; uv rejects a path source for it.
 
 Override is **per-dependency and total** — if a member defines a source for a dependency, the root source for that dependency is ignored completely.
 
@@ -143,9 +149,9 @@ Workspace member dependencies are **always editable** — source changes are imm
 | Command | Default scope | Override |
 |---------|---------------|----------|
 | `uv lock` | Entire workspace | — |
-| `uv sync` | Workspace root only | `--package`, `--all-packages` |
-| `uv run` | Workspace root only | `--package`, `--all-packages` |
-| `uv build` | All members | `--package` |
+| `uv sync` | Root project (virtual root: all members) | `--package`, `--all-packages` |
+| `uv run` | Root project (virtual root: all members) | `--package`, `--all-packages` |
+| `uv build` | Package in the current directory | `--package`, `--all-packages` |
 
 ## Workspace vs Path Dependencies
 
@@ -163,13 +169,16 @@ Use path dependencies when members need conflicting requirements or separate vir
 
 ```dockerfile
 # Install deps first (cached layer)
-COPY pyproject.toml uv.lock packages/*/pyproject.toml ./
+COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-workspace
 
 # Then install project (changes frequently)
 COPY . .
-RUN uv sync --frozen
+RUN uv sync --frozen --all-packages
 ```
+
+The members' `pyproject.toml` files are not needed for the first step. Copying them with
+`packages/*/pyproject.toml ./` flattens the paths and overwrites the root `pyproject.toml`.
 
 | Flag | Effect |
 |------|--------|
@@ -184,8 +193,8 @@ RUN uv sync --frozen
 |---------|---------|
 | Sync all members | `uv sync --all-packages` |
 | CI sync (frozen) | `uv sync --all-packages --frozen` |
-| Test specific member | `uv run --package my-core pytest --dots --bail=1` |
-| Test all members | `uv run --all-packages pytest --dots --bail=1` |
+| Test specific member | `uv run --package my-core pytest -x -q` |
+| Test all members | `uv run --all-packages pytest -x -q` |
 | Lock with upgrade | `uv lock --upgrade-package <dep>` |
 | Build one package | `uv build --package my-core` |
 | Docker deps layer | `uv sync --frozen --no-install-workspace` |

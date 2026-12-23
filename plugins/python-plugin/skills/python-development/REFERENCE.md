@@ -11,7 +11,7 @@ readme = "README.md"
 authors = [
     { name = "Your Name", email = "you@example.com" }
 ]
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10"
 keywords = ["python", "modern", "uv"]
 classifiers = [
@@ -100,15 +100,14 @@ skip-magic-trailing-comma = false
 ## Type Checking Configuration
 
 ```toml
-[tool.ty]
+[tool.ty.environment]
 python-version = "3.10"
-exclude = [
-    "**/__pycache__",
-    "**/.venv",
-]
+
+[tool.ty.src]
+exclude = ["tests/fixtures/**"]
 
 [tool.ty.rules]
-possibly-unbound = "warn"
+possibly-unresolved-reference = "warn"
 ```
 
 ## pytest Configuration
@@ -119,11 +118,6 @@ minversion = "8.0"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--cov=src",
-    "--cov-report=term-missing:skip-covered",
-    "--cov-report=html",
-    "--cov-report=xml",
-    "--cov-fail-under=95",
 ]
 testpaths = ["tests"]
 markers = [
@@ -131,6 +125,9 @@ markers = [
     "integration: marks tests as integration tests",
 ]
 ```
+
+Pass coverage flags in CI (`--cov=src --cov-report=xml --cov-fail-under=95`).
+In `addopts` the threshold also fails every single-test run.
 
 ## Advanced Debugging Patterns
 
@@ -206,14 +203,14 @@ os.environ['WERKZEUG_DEBUG_PIN'] = 'off'  # Disable PIN in development
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.1.9
+    rev: v0.17.8
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
-  - repo: https://github.com/astral-sh/ty
-    rev: 0.0.115
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
     hooks:
       - id: ty
 
@@ -257,7 +254,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Run type checking
-        run: uv run ty check --hide-progress
+        run: uv run ty check --no-progress
 
       - name: Run tests
         run: uv run pytest --cov --cov-report=xml
@@ -269,11 +266,12 @@ jobs:
 ## Migration from Poetry
 
 ```bash
-# Migrate existing Poetry project
-uv init --python $(poetry env info --python)
-uv add $(poetry export --dev | sed 's/==.*//')
-rm poetry.lock pyproject.toml.bak
+uvx migrate-to-uv --dry-run   # print the converted pyproject.toml
+uvx migrate-to-uv             # rewrite it and create uv.lock
 ```
+
+`uv init` refuses to run where a `pyproject.toml` already exists. Commit first:
+the tool edits `pyproject.toml` in place and removes `poetry.lock`.
 
 ## Troubleshooting Guide
 
@@ -283,8 +281,8 @@ uv lock --resolution=highest           # Prefer newer versions
 uv add package --no-sync              # Add without syncing
 
 # Environment issues
-uv clean                               # Clean cache
-uv python install --force 3.12        # Reinstall Python
+uv cache clean                         # Clean cache
+uv python install --reinstall 3.12     # Reinstall Python
 
 # Build issues
 uv build --sdist                       # Build source distribution only
