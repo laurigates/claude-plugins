@@ -4,7 +4,7 @@ description: Verify orchestrator premises (file counts, build state, artefact pr
 allowed-tools: Read, Glob, Grep, Bash(git status *), Bash(git diff *), Bash(gh pr view *), TodoWrite
 model: opus
 created: 2026-05-14
-modified: 2026-12-20
+modified: 2026-12-23
 compatibility: claude-code
 reviewed: 2026-05-14
 ---
@@ -28,6 +28,7 @@ worth of work — restarting is the only honest salvage.
 | The user's report describes a symptom; the plan cites a cause | Waves entirely independent of repo state (e.g. brainstorming) |
 | The plan assumes a tool/library/agent does X based on its name or docs | The behaviour is covered by a passing test the wave will re-run |
 | The plan inherits a premise from another agent's return contract | The return contract already cites file:line evidence for the premise |
+| Your reasoning still names two or more live candidates for a premise | One candidate is left and the evidence that ruled out the others is cited |
 
 This skill sits **before** `parallel-agent-dispatch` in the dispatch
 sequence. `parallel-agent-dispatch` covers the contract; this skill covers
@@ -40,6 +41,14 @@ the assumption the contract is built on.
 State the load-bearing facts in one or two sentences, in the form the wave's
 briefs will reference. Numbers, paths, and "does X" claims must be explicit
 — "all the affected plugins" is not yet a premise.
+
+If your own reasoning still names more than one live candidate for a premise
+("it's either X or Y", "probably A, maybe B"), the premise is unverified:
+run the read-only probe and dispatch the wave only after it has settled on one
+candidate. Two live candidates mean the evidence has not decided yet, and
+every brief in the wave would carry whichever one the orchestrator guessed. This is the diagnostic
+from arXiv `2611.32884` (agents answering while their stated belief still holds
+several answers), applied at inference time rather than through training.
 
 ### Step 2: Pick the cheapest verifier
 
