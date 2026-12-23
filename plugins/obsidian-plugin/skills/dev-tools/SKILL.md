@@ -1,11 +1,11 @@
 ---
 created: 2026-04-30
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: dev-tools
 description: "Obsidian plugin/theme dev: DevTools, CDP, JS eval, console/error buffers, CSS/DOM inspection, mobile emulation, screenshots. Use when debugging the app."
 user-invocable: false
-allowed-tools: Bash(obsidian *), Read, Grep, Glob
+allowed-tools: Bash(obsidian *), Bash(jq *), Bash(echo *), Read, Grep, Glob
 ---
 
 # Obsidian Developer Tools
@@ -28,6 +28,7 @@ point for agentic plugin testing.
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 - For `dev:debug` and `dev:cdp`: Chrome DevTools Protocol available
   (Electron-based Obsidian — true on desktop)
 
@@ -52,9 +53,9 @@ obsidian eval code="app.commands.executeCommandById('editor:toggle-bold')"
 obsidian eval code="(()=>{const f=app.vault.getFiles();return f.filter(x=>x.extension==='md').length})()"
 ```
 
-`eval` returns the expression's value (or last statement's value in an IIFE)
-serialised to text. Use `JSON.stringify(...)` inside the expression for
-structured output you can parse downstream.
+`eval` prints the value prefixed with `=> ` (or `(no output)` for `undefined`).
+Use `JSON.stringify(...)` inside the expression for structured output and strip
+the prefix before parsing: `obsidian eval code="JSON.stringify(…)" | sed 's/^=> //' | jq .`
 
 ## Captured Console & Errors
 
@@ -62,7 +63,14 @@ The CLI maintains rolling buffers of `console.*` calls and JavaScript errors
 from the running app — invaluable for agent-driven plugin testing where the
 agent doesn't have the DevTools window open.
 
+Console capture runs only while the CDP debugger is attached; without
+`dev:debug on`, `dev:console` answers "Debugger not attached". An empty error
+buffer prints `No errors captured.`, not an empty string.
+
 ```bash
+# Start capturing
+obsidian dev:debug on
+
 # Recent console messages (default limit 50)
 obsidian dev:console
 obsidian dev:console limit=200
@@ -80,6 +88,7 @@ obsidian dev:errors clear
 Typical agent loop:
 
 ```bash
+obsidian dev:debug on
 obsidian dev:errors clear
 obsidian dev:console clear
 obsidian plugin:reload id=my-plugin
@@ -119,7 +128,7 @@ obsidian dev:dom selector=".nav-folder-title" all
 obsidian dev:dom selector=".nav-folder-title" total
 
 # Read an attribute or computed CSS prop
-obsidian dev:dom selector=".workspace-leaf.mod-active" attr=data-type
+obsidian dev:dom selector=".workspace-leaf.mod-active .workspace-leaf-content" attr=data-type
 obsidian dev:dom selector=".workspace-leaf.mod-active" css=display
 ```
 
@@ -141,7 +150,7 @@ in `chrome://inspect`.
 ## Screenshots & Mobile Emulation
 
 ```bash
-# Capture the running window
+# Capture the running window (a relative path lands in the vault root)
 obsidian dev:screenshot path=/tmp/state.png
 
 # Toggle mobile emulation (responsive testing without leaving desktop)
@@ -149,25 +158,29 @@ obsidian dev:mobile on
 obsidian dev:mobile off
 ```
 
+Each `dev:mobile` switch reloads the app; wait a few seconds before the next command.
+
 ## Common Patterns
 
 ### Plugin reload-test loop
 
 ```bash
+obsidian dev:debug on
 obsidian dev:console clear
 obsidian dev:errors clear
 obsidian plugin:reload id=my-plugin
 obsidian command id=my-plugin:run-tests
 errors=$(obsidian dev:errors)
-[ -z "$errors" ] && echo "PASS" || { echo "FAIL"; echo "$errors"; }
+[ "$errors" = "No errors captured." ] && echo "PASS" || { echo "FAIL"; echo "$errors"; }
 ```
 
 ### Theme regression screenshots
 
 ```bash
-for theme in Default Minimal Things; do
+# name="" is the built-in theme; name=Default is an error
+for theme in "" Minimal Things; do
   obsidian theme:set name="$theme"
-  obsidian dev:screenshot path="/tmp/theme-$theme.png"
+  obsidian dev:screenshot path="/tmp/theme-${theme:-default}.png"
 done
 ```
 

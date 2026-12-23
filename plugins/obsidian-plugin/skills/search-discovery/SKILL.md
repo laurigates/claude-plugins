@@ -1,7 +1,7 @@
 ---
 created: 2026-03-04
-modified: 2026-09-22
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: search-discovery
 description: "Obsidian vault search: full-text/grep, tag listing, link traversal, outline, orphan/dead-end detection, broken wikilink audit. Use when exploring backlinks."
 user-invocable: false
@@ -25,6 +25,7 @@ Search, navigate, and audit the vault link graph using the official Obsidian CLI
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## Offline Limitation (App Closed)
 
@@ -38,7 +39,8 @@ For headless / batch link, orphan, dead-end, tag, and broken-wikilink audits wit
 
 ### Path-Only Search
 
-`search` returns matching file paths only.
+`search` returns matching file paths only. With no match it prints
+`No matches found.`, also under `format=json`, so check for that before parsing.
 
 ```bash
 # Basic search
@@ -48,7 +50,7 @@ obsidian search query="project roadmap"
 obsidian search query="meeting" limit=10 format=json
 
 # Restrict to a folder
-obsidian search query="status::active" path=Projects
+obsidian search query="[status:active]" path=Projects
 
 # Match count only
 obsidian search query="TODO" total
@@ -95,6 +97,10 @@ obsidian search query="tag:#publish"
 obsidian search query="[status:active] tag:#blog"
 obsidian search:context query="path:Daily TODO"
 ```
+
+An unknown operator is an error, so Dataview's `status::active` fails with
+`Operator "status" not recognized`; quote it as a phrase (`query='"status::active"'`)
+to find the literal text.
 
 ## Tags
 
@@ -158,7 +164,7 @@ obsidian unresolved counts          # with link counts
 obsidian unresolved verbose         # include source files
 obsidian unresolved format=json
 
-# Notes with no incoming links
+# Files with no incoming links (lists .base files too, not only notes)
 obsidian orphans
 
 # Notes with no outgoing links

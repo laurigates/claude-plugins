@@ -1,7 +1,7 @@
 ---
 created: 2026-03-04
-modified: 2026-11-14
-reviewed: 2026-09-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: properties
 description: "Obsidian YAML frontmatter properties and aliases: read, set, remove on notes. Use when user mentions frontmatter, metadata, aliases, status, or dates."
 user-invocable: false
@@ -25,6 +25,7 @@ Read, set, and remove YAML frontmatter properties on Obsidian notes using the of
 
 - Obsidian desktop 1.12.7+ installer with CLI enabled
 - Obsidian must be running
+- Read the output, not the exit code: a failed command prints `Error: …` to stdout and still exits 0 (only an unreachable app exits 1)
 
 ## Command Shape
 
@@ -97,6 +98,10 @@ obsidian property:set name=published value=true type=checkbox
 obsidian property:set name=aliases value="JS,ECMAScript" type=list
 ```
 
+Always pass `type=` for anything but text. Without it `value=true` is stored as
+the string `"true"` and `value="JS,js"` as one string, not a list. For
+`type=checkbox` only `true` is true; `yes` silently stores `false`.
+
 Setting multiple properties is one invocation per property — there is no
 multi-property form.
 
@@ -133,9 +138,9 @@ obsidian property:set name=aliases value="JS,js,ECMAScript" type=list file="Java
 | `type=` | Example value | Notes |
 |---------|---------------|-------|
 | `text` | `active` | Default when `type=` is omitted |
-| `list` | `"a,b,c"` | Comma-separated; use for `aliases`, `tags` |
+| `list` | `"a,b,c"` | Comma-separated; use for `aliases`, `tags`. Replaces the whole list |
 | `number` | `1` | Numeric |
-| `checkbox` | `true` | Boolean |
+| `checkbox` | `true` | Boolean; any value but `true` stores `false` |
 | `date` | `2026-03-15` | ISO 8601 date |
 | `datetime` | `2026-03-15T09:00` | ISO 8601 date + time |
 

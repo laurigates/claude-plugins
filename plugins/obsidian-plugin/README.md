@@ -236,7 +236,7 @@ Run on demand with: **Actions → Plugin: Obsidian CLI changelog review → Run 
 
 The skills above wrap the Obsidian CLI and require a running Obsidian instance. The following operate directly on markdown files — useful for bulk maintenance passes and scheduled jobs. They power [`vault-agent`](https://github.com/laurigates/vault-agent), which compiles them into its subagent prompts.
 
-The five **audit** skills (`vault-wikilinks`, `vault-orphans`, `vault-mocs`, `vault-tags`, `vault-stubs`) each carry an **Offline Fallback (App Closed)** section: the detection methodology is unchanged, but when Obsidian (and its `obsidian` CLI / live link index) is closed they parse the `.md` corpus directly — frontmatter (`tags`/`aliases`/`context`) plus `[[wikilink]]` resolution (basename + relpath + alias, case-insensitive; `![[embed]]` against attachments). The CLI / `vault-agent` analyzers are the live-index path; direct parsing is the deterministic headless default for bulk audits.
+The five **audit** skills (`vault-wikilinks`, `vault-orphans`, `vault-mocs`, `vault-tags`, `vault-stubs`) each carry an **Offline Fallback (App Closed)** section: the detection methodology is unchanged, but when Obsidian (and its `obsidian` CLI / live link index) is closed they parse the `.md` corpus directly — frontmatter (`tags`/`aliases`/`context`) plus `[[wikilink]]` resolution (basename + relpath, case-insensitive; `![[embed]]` against attachments). The CLI / `vault-agent` analyzers are the live-index path; direct parsing is the deterministic headless default for bulk audits.
 
 ### Vault Frontmatter
 **File**: `skills/vault-frontmatter/SKILL.md` — Offline YAML repair: strip legacy `id:`, clean null tags, remove Templater leakage.
@@ -262,17 +262,22 @@ The five **audit** skills (`vault-wikilinks`, `vault-orphans`, `vault-mocs`, `va
 ## Installation
 
 ```bash
-# In your project
-claude plugins add /path/to/obsidian-plugin
+claude plugin marketplace add laurigates/claude-plugins
 
-# Or globally
-claude plugins add --global /path/to/obsidian-plugin
+# For you, in every project (default scope: user)
+claude plugin install obsidian-plugin@laurigates-claude-plugins
+
+# Or shared through this project's settings
+claude plugin install obsidian-plugin@laurigates-claude-plugins --scope project
 ```
 
 ## Key Conventions
 
 - Paths are vault-relative — use `folder/note.md`, not absolute paths
-- `create` omits `.md` (added automatically), `move` requires it
+- `create` adds `.md` when absent; its `name=` takes no folder (use `path=`). `move to=` takes an existing folder, or a full path with `.md`
+- A failed command prints `Error: …` and exits 0, so read the output; only an unreachable app exits 1
+- `base:*` with `file=`, `bookmark file=` and `tab:open file=` need the file extension (`Reading.base`, `Recipe.md`)
+- In a `while read` loop, redirect the CLI's stdin (`</dev/null`), or it consumes the rest of the list
 - Flags are bare words (`overwrite`, `open`, `newtab`, `permanent`, `inline`, `total`); the universal `--copy` flag is the only `--`-prefixed one
 - `file=<name>` resolves like a wikilink; `path=<full/path.md>` is exact
 - Most commands default to the active file when no target is specified
@@ -283,10 +288,6 @@ claude plugins add --global /path/to/obsidian-plugin
 ## Keywords
 
 obsidian, vault, notes, markdown, knowledge-base, daily-notes, properties, frontmatter, publish, sync, tags, tasks, plugins, themes
-
-## Version
-
-1.0.0
 
 ## License
 
