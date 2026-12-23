@@ -225,7 +225,7 @@ case "$TOOL_NAME" in
     # awk is POSIX-guaranteed, so there is one path and it is always structural.
     # -----------------------------------------------------------------------
     # The scan, as a function of (text, enclosing prefix, enclosing background
-    # flag) so it can be re-run over command substitutions it hands back.
+    # flag, 1 to read `&>` as a POSIX sh does) so it can be re-run over command substitutions it hands back.
     # The operator's HOME, for expanding a `$HOME/…/merge-chain.sh` path
     # (issue #3533): only an absolute value made of characters that neither
     # split nor glob, so the expansion is exactly one literal word.
@@ -233,7 +233,7 @@ case "$TOOL_NAME" in
     SAFEHOME_RE='^/[A-Za-z0-9._/@,:%=+-]*$'
     if [[ "${HOME:-}" =~ $SAFEHOME_RE ]]; then SAFEHOME="$HOME"; fi
     detect_scan() {
-      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" SAFEHOME="$SAFEHOME" awk '
+      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" SHREAD="${4:-}" SAFEHOME="$SAFEHOME" awk '
       # scan(t): read one shell word the way the shell would, WITHOUT running
       # anything. Sets SV (the word with quotes and escapes removed — what the
       # program receives when nothing expands), SDYN (a `$` or backtick outside
@@ -269,33 +269,19 @@ case "$TOOL_NAME" in
       }
       # in_redir(i): the & or | at buf[i] belongs to a redirection (`2>&1`,
       # `>|x`, `&>x`) and does not end the statement: `gh pr merge 2>&1 5`
-      # merges 5. A POSIX sh reads `true &>x gh …` as two commands instead;
-      # sh_reading() covers that.
+      # merges 5. That is the bash and zsh reading of `&>`. A POSIX sh ends the
+      # command at the `&`, so `true &>x gh pr merge 5` merges there. Which
+      # shell runs the text is unknown, so the caller scans a text holding
+      # `&>` twice; with SHREAD set, `&>` splits and SHSPLIT keeps the first
+      # split. Only statements after it are reported then: the first scan
+      # reported the rest.
       function in_redir(i,   c, p) {
         c = substr(buf, i, 1); p = (i > 1) ? substr(buf, i - 1, 1) : ""
         if ((p == ">" || (p == "<" && c == "&")) && (c == "&" || c == "|")) return (i < 3 || substr(buf, i - 2, 1) != "\\")
-        return (c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">")
-      }
-      # sh_reading(i): buf[i] starts a `&>` that in_redir joined, the bash and
-      # zsh reading. A POSIX sh ends the command at the `&`, so the rest of the
-      # statement (`>x gh pr merge 5`) is a command of its own there. Which
-      # shell runs the text is unknown, so hand that rest back to the caller
-      # to scan as well. It ends at the next operator outside quotes, or at
-      # the closing quote of the `sh -c "…"` argument it stands in.
-      function sh_reading(i,   j, qq, ch, rest) {
-        qq = 0
-        for (j = i + 1; j <= n; j++) {
-          ch = substr(buf, j, 1)
-          if (ch == "\\" && qq != 1) { j++; continue }
-          if (!in_hd && ((q == 1 && ch == SQ) || (q == 2 && ch == DQ))) break
-          if (qq) { if (ch == (qq == 1 ? SQ : DQ)) qq = 0; continue }
-          if (ch == SQ) qq = 1
-          else if (ch == DQ) qq = 2
-          else if ((index(";&|()\n", ch) || ch == BT) && !in_redir(j)) break
-        }
-        rest = substr(buf, i + 1, j - i - 1)
-        if (dequote(rest) !~ /gh|merge|[$]/ && index(rest, BT) == 0) return
-        nsub++; subt[nsub] = rest; subp[nsub] = substr(buf, 1, i)
+        if (!(c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">")) return 0
+        if (!SHREAD) return 1
+        if (!SHSPLIT) SHSPLIT = i
+        return 0
       }
       # word_end(mm, i, n): the position after the word that starts at i. An
       # unquoted < or > ends a word without a blank, so `merge>/dev/null 5` is
@@ -749,6 +735,7 @@ case "$TOOL_NAME" in
         GHHOSTW = "GH_HOST|GH_ENTERPRISE_TOKEN|GH_CONFIG_DIR|XDG_CONFIG_HOME|(^|[^A-Za-z0-9_])HOME="
         DYNEXPORT = "(^|[^A-Za-z0-9_-])(export|declare|typeset|readonly|local|set|env)[ \t][^;&|\n]*[$`]"
         OUTERPRE = ENVIRON["OUTERPRE"]; OUTERBG = (ENVIRON["OUTERBG"] == "1")
+        SHREAD = (ENVIRON["SHREAD"] == "1"); SHSPLIT = 0
       }
       { buf = (NR > 1 ? buf "\n" $0 : $0) }
       END {
@@ -793,7 +780,6 @@ case "$TOOL_NAME" in
         i = 1
         while (i <= n) {
           c = substr(buf, i, 1)
-          if (c == "&" && substr(buf, i + 1, 1) == ">" && (in_hd ? hd_nomask : (q == 0 || nomask)) && in_redir(i)) sh_reading(i)
           if (in_hd) {                                   # inside a heredoc body
             if (c == "\n") {
               t = curline; if (hd_strip) sub(/^\t+/, "", t)
@@ -982,6 +968,7 @@ case "$TOOL_NAME" in
           a = st[s]; b = st[s + 1] - 2
           if (b > n) b = n
           if (b < a) continue
+          if (SHREAD && (!SHSPLIT || a <= SHSPLIT)) continue
           sm = substr(m, a, b - a + 1); so = substr(buf, a, b - a + 1)
           # A statement that is ALL mask is heredoc prose: the body of a
           # quoted heredoc, or the text of an unquoted one between the
@@ -1190,6 +1177,14 @@ case "$TOOL_NAME" in
       if ! S_OUT=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG"); then
         deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
       fi
+      case "$S_TEXT" in
+        *'&>'*)
+          if ! S_SH=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG" 1); then
+            deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
+          fi
+          # A line both readings gave (a substitution, a nested text) counts once.
+          S_OUT=$(awk '!seen[$0]++' <<<"${S_OUT}"$'\n'"${S_SH}") ;;
+      esac
       while IFS= read -r S_LINE; do
         case "$S_LINE" in
           '') ;;
