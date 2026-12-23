@@ -39,28 +39,28 @@ TODAY=2026-10-25
 # <marketplace-version> in marketplace.json.
 make_repo() {
   local d="$1" section="$2" mkt="$3" modified="$4"
-  mkdir -p "$d/demo-plugin/.claude-plugin" "$d/demo-plugin/skills/demo" "$d/.claude-plugin"
+  mkdir -p "$d/plugins/demo-plugin/.claude-plugin" "$d/plugins/demo-plugin/skills/demo" "$d/.claude-plugin"
   git -C "$d" init -q
   git -C "$d" config user.email test@example.invalid
   git -C "$d" config user.name test
   cat > "$d/release-please-config.json" <<'JSON'
-{"packages": {"demo-plugin": {"component": "demo-plugin", "release-type": "simple",
+{"packages": {"plugins/demo-plugin": {"component": "demo-plugin", "release-type": "simple",
   "changelog-sections": [{"type": "feat", "section": "Features"}, {"type": "fix", "section": "Bug Fixes"}]}}}
 JSON
-  printf '{"demo-plugin": "1.0.0"}\n' > "$d/.release-please-manifest.json"
+  printf '{"plugins/demo-plugin": "1.0.0"}\n' > "$d/.release-please-manifest.json"
   printf '{"plugins": [{"name": "demo-plugin", "version": "1.0.0"}]}\n' > "$d/.claude-plugin/marketplace.json"
-  printf '{"name": "demo-plugin", "version": "1.0.0"}\n' > "$d/demo-plugin/.claude-plugin/plugin.json"
+  printf '{"name": "demo-plugin", "version": "1.0.0"}\n' > "$d/plugins/demo-plugin/.claude-plugin/plugin.json"
   printf '# Changelog\n\n## [1.0.0](https://example.invalid) (2026-10-01)\n\n\n### Features\n\n* first ([#1](https://example.invalid))\n' \
-    > "$d/demo-plugin/CHANGELOG.md"
+    > "$d/plugins/demo-plugin/CHANGELOG.md"
   printf -- '---\nname: demo\ndescription: Demo. Use when testing.\nmodified: %s\n---\n\n# Demo\n' "$modified" \
-    > "$d/demo-plugin/skills/demo/SKILL.md"
+    > "$d/plugins/demo-plugin/skills/demo/SKILL.md"
   git -C "$d" add -A
   git -C "$d" commit -qm base
   git -C "$d" tag base
-  printf '{"demo-plugin": "1.1.0"}\n' > "$d/.release-please-manifest.json"
+  printf '{"plugins/demo-plugin": "1.1.0"}\n' > "$d/.release-please-manifest.json"
   printf '{"plugins": [{"name": "demo-plugin", "version": "%s"}]}\n' "$mkt" > "$d/.claude-plugin/marketplace.json"
-  printf '{"name": "demo-plugin", "version": "1.1.0"}\n' > "$d/demo-plugin/.claude-plugin/plugin.json"
-  python3 - "$d/demo-plugin/CHANGELOG.md" "$section" <<'PY'
+  printf '{"name": "demo-plugin", "version": "1.1.0"}\n' > "$d/plugins/demo-plugin/.claude-plugin/plugin.json"
+  python3 - "$d/plugins/demo-plugin/CHANGELOG.md" "$section" <<'PY'
 import sys
 p, section = sys.argv[1:3]
 s = open(p).read()
@@ -98,7 +98,7 @@ echo "=== RELEASE PR DOC CHECK TESTS ==="
 
 run_case consistent "Bug Fixes" 1.1.0 2026-10-01
 expect consistent "exit 0" "$rc" 0
-expect consistent "packages" "$(sed -n 's/^PACKAGES=//p' <<<"$out")" demo-plugin
+expect consistent "packages" "$(sed -n 's/^PACKAGES=//p' <<<"$out")" plugins/demo-plugin
 expect_row consistent "CHANGELOG format" "✅"
 expect_row consistent "Version consistency" "✅"
 expect_row consistent "Skill date freshness" "✅"

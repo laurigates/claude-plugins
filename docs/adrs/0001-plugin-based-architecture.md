@@ -43,14 +43,14 @@ Create a standalone repository (`claude-plugins`) organized as a **plugin market
 ```
 claude-plugins/
 ├── marketplace.json              # Central registry
-├── blueprint-plugin/             # Methodology plugin
+├── plugins/blueprint-plugin/             # Methodology plugin
 │   ├── .claude-plugin/
 │   │   └── plugin.json          # Plugin manifest
 │   ├── commands/
 │   ├── skills/
 │   └── agents/
-├── python-plugin/                # Language plugin
-├── configure-plugin/             # Infrastructure plugin
+├── plugins/python-plugin/                # Language plugin
+├── plugins/configure-plugin/             # Infrastructure plugin
 └── ...
 ```
 

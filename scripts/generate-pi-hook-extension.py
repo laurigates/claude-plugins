@@ -13,7 +13,7 @@ generator projects the SAFETY subset into one pi extension that registers
 Manifest discovery reads BOTH declaration sites. Eight plugins declare their
 hooks inline in `.claude-plugin/plugin.json` with no hooks.json, hooks-plugin
 among them — and hooks-plugin holds the safety guards. A glob over
-`*-plugin/hooks.json` alone (the OpenCode generator's shape, tracked in #2724)
+`plugins/*-plugin/hooks.json` alone (the OpenCode generator's shape, tracked in #2724)
 would export none of them.
 
 Event mapping (pi 0.84 extension API, docs/extensions.md):
@@ -124,7 +124,7 @@ PI_SAFETY_ALLOWLIST = {
 
 # Scripts that consume what sibling SessionStart hooks write in the same event,
 # so they must run after them. drift-aggregator.sh reads the signal files the
-# drift probes emit (hooks-plugin/hooks/lib/drift-protocol.sh).
+# drift probes emit (plugins/hooks-plugin/hooks/lib/drift-protocol.sh).
 RUN_LAST = {"drift-aggregator.sh"}
 
 CROSS_PLUGIN_LIB_RE = re.compile(r"([A-Za-z0-9_-]+-plugin)/hooks/lib/")
@@ -138,7 +138,9 @@ def discover_manifests(repo_root):
     relative to the plugin dir and de-duplicated against hooks.json, so a
     `"hooks": "./hooks.json"` pointer is not read twice.
     """
-    for plugin_dir in sorted(p for p in repo_root.glob("*-plugin") if p.is_dir()):
+    for plugin_dir in sorted(
+        p for p in repo_root.glob("plugins/*-plugin") if p.is_dir()
+    ):
         seen = set()
         hooks_json = plugin_dir / "hooks.json"
         if hooks_json.is_file():
@@ -308,22 +310,27 @@ def copy_scripts(repo_root, scripts, ext_dir):
     libs = set()
     for plugin, names in scripts.items():
         for name in sorted(names):
-            src = repo_root / plugin / "hooks" / name
+            src = repo_root / "plugins" / plugin / "hooks" / name
             dst = ext_dir / "hook-scripts" / plugin / "hooks" / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1
             text = src.read_text(errors="replace")
-            if "/lib/" in text and (repo_root / plugin / "hooks" / "lib").is_dir():
+            if (
+                "/lib/" in text
+                and (repo_root / "plugins" / plugin / "hooks" / "lib").is_dir()
+            ):
                 libs.add(plugin)
             libs.update(
                 p
                 for p in CROSS_PLUGIN_LIB_RE.findall(text)
-                if (repo_root / p / "hooks" / "lib").is_dir()
+                if (repo_root / "plugins" / p / "hooks" / "lib").is_dir()
             )
     for plugin in sorted(libs):
         dst = ext_dir / "hook-scripts" / plugin / "hooks" / "lib"
-        shutil.copytree(repo_root / plugin / "hooks" / "lib", dst, dirs_exist_ok=True)
+        shutil.copytree(
+            repo_root / "plugins" / plugin / "hooks" / "lib", dst, dirs_exist_ok=True
+        )
     return copied, sorted(libs)
 
 
@@ -655,8 +662,8 @@ def plugin_name_error(repo_root, name):
         return (
             f"invalid plugin name {name!r} (expected a directory name like git-plugin)"
         )
-    if not (repo_root / name / ".claude-plugin" / "plugin.json").is_file():
-        return f"{name!r} is not a plugin in {repo_root} (no {name}/.claude-plugin/plugin.json)"
+    if not (repo_root / "plugins" / name / ".claude-plugin" / "plugin.json").is_file():
+        return f"{name!r} is not a plugin in {repo_root} (no plugins/{name}/.claude-plugin/plugin.json)"
     return None
 
 
@@ -705,7 +712,7 @@ def main(argv):
 
     print("=== PI HOOK EXPORT ===")
     print("PLUGINS=" + (",".join(sorted(selected)) or "all"))
-    plugin_dirs = [p for p in repo_root.glob("*-plugin") if p.is_dir()]
+    plugin_dirs = [p for p in repo_root.glob("plugins/*-plugin") if p.is_dir()]
     plugins, slots, skipped, notes, scripts = collect(repo_root, allowlist, selected)
 
     ext_dir = out_dir / "extensions" / EXTENSION_NAME

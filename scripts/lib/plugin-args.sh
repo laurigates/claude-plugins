@@ -15,8 +15,8 @@ require_plugin() {
             exit 2
             ;;
     esac
-    if [ ! -f "$rp_root/$rp_name/.claude-plugin/plugin.json" ]; then
-        echo "error: '$rp_name' is not a plugin in $rp_root (no $rp_name/.claude-plugin/plugin.json)" >&2
+    if [ ! -f "$rp_root/plugins/$rp_name/.claude-plugin/plugin.json" ]; then
+        echo "error: '$rp_name' is not a plugin in $rp_root (no plugins/$rp_name/.claude-plugin/plugin.json)" >&2
         exit 2
     fi
 }

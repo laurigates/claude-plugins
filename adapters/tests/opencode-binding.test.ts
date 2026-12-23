@@ -467,8 +467,14 @@ describe("experimental.chat.messages.transform — ranking-input capture", () =>
 describe("tool.execute.before — Claude Code variables (#2662)", () => {
   // Real skills in this checkout: the resolver checks that each
   // ${CLAUDE_SKILL_DIR}/<rel> exists under the candidate directory.
-  const TASK_ADD = join(DEFAULT_REPO_ROOT, "taskwarrior-plugin", "skills", "task-add");
-  const COMMIT_WORKFLOW = join(DEFAULT_REPO_ROOT, "git-plugin", "skills", "git-commit-workflow");
+  const TASK_ADD = join(DEFAULT_REPO_ROOT, "plugins", "taskwarrior-plugin", "skills", "task-add");
+  const COMMIT_WORKFLOW = join(
+    DEFAULT_REPO_ROOT,
+    "plugins",
+    "git-plugin",
+    "skills",
+    "git-commit-workflow",
+  );
   const ENSURE_UDAS = 'bash "${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh" --check';
   /** An OpenCode-shaped session id (`ses_` + ascending id), not a UUID. */
   const OC_SESSION = "ses_1a2b3c4d5e6fQ7rS8tU9vW0xYz";
@@ -522,7 +528,9 @@ describe("tool.execute.before — Claude Code variables (#2662)", () => {
       { ...stubInput(), directory: DEFAULT_REPO_ROOT } as unknown as PluginInput,
       { repoRoot: fixtureRoot, endpoint: DEAD_ENDPOINT },
     );
-    await runToolBefore(hooks, "read", { filePath: "taskwarrior-plugin/skills/task-add/SKILL.md" });
+    await runToolBefore(hooks, "read", {
+      filePath: "plugins/taskwarrior-plugin/skills/task-add/SKILL.md",
+    });
     const args = { command: ENSURE_UDAS };
     await runToolBefore(hooks, "bash", args);
     expect(args.command.split("\n")[0]).toContain(`CLAUDE_SKILL_DIR='${TASK_ADD}'`);
@@ -551,7 +559,7 @@ describe("tool.execute.before — Claude Code variables (#2662)", () => {
     const args = { command };
     await runToolBefore(hooks, "bash", args);
     expect(args.command).toBe(
-      `export CLAUDE_PLUGIN_ROOT='${join(DEFAULT_REPO_ROOT, "git-plugin")}' CLAUDE_SESSION_ID='${deriveSessionId(OC_SESSION)}'\n${command}`,
+      `export CLAUDE_PLUGIN_ROOT='${join(DEFAULT_REPO_ROOT, "plugins", "git-plugin")}' CLAUDE_SESSION_ID='${deriveSessionId(OC_SESSION)}'\n${command}`,
     );
   });
 

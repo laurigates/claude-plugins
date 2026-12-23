@@ -20,9 +20,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 /** Paths relative to the marketplace checkout. */
-export const SPINUP_HOOK = ["session-plugin", "hooks", "session-spinup-nudge.sh"] as const;
+export const SPINUP_HOOK = [
+  "plugins",
+  "session-plugin",
+  "hooks",
+  "session-spinup-nudge.sh",
+] as const;
 
-/** The hooks' own timeouts in session-plugin/.claude-plugin/plugin.json (15 s, 10 s). */
+/** The hooks' own timeouts in plugins/session-plugin/.claude-plugin/plugin.json (15 s, 10 s). */
 export const SPINUP_TIMEOUT_MS = 15_000;
 export const END_TIMEOUT_MS = 10_000;
 

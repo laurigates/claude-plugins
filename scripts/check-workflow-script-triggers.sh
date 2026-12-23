@@ -4,7 +4,7 @@
 #
 # Background (issue #2219, mechanism 1): `.github/workflows/plugin-pr-checks.yml`
 # ran six `scripts/check-*.sh` guards behind a `paths:` filter that listed
-# `*-plugin/**`, `**/skills/**`, `.github/workflows/**`, `**/*.py` … and NO
+# `plugins/*-plugin/**`, `**/skills/**`, `.github/workflows/**`, `**/*.py` … and NO
 # `scripts/**`. `**/*.py` caught Python under `scripts/`, but every guard listed
 # was a `.sh`. So a PR changing only `scripts/check-*.sh` + `scripts/tests/test-*.sh`
 # never ran them in CI — observed on #2215, #2217, #2218, each registering only
@@ -114,7 +114,7 @@ def path_matches(pattern, path):
 
 
 # Collect every `scripts/....sh` (or other repo-relative .sh/.py) a run: block invokes.
-INVOKE_RE = re.compile(r"(?<![\w./-])((?:scripts|[\w.-]+-plugin)/[\w./-]+\.(?:sh|py))")
+INVOKE_RE = re.compile(r"(?<![\w./-])((?:scripts|plugins/[\w.-]+-plugin)/[\w./-]+\.(?:sh|py))")
 
 
 def run_blocks(node):

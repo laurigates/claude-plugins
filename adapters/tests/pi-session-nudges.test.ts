@@ -355,7 +355,7 @@ describe("end nudge (agent_settled)", () => {
     for (const marker of [
       skillExpansion("session-end"),
       skillExpansion("session-wrap"),
-      assistantRead("/repo/session-plugin/skills/session-distill/SKILL.md"),
+      assistantRead("/repo/plugins/session-plugin/skills/session-distill/SKILL.md"),
     ]) {
       const { sent, fire } = register(endResponder({ task: true }));
       await fire("agent_settled", {}, ctxOf([...WINDING_DOWN, marker]));
@@ -401,7 +401,7 @@ describe("end nudge (agent_settled)", () => {
 
 describe("parity with session-end-nudge.sh", () => {
   const script = readFileSync(
-    join(DEFAULT_REPO_ROOT, "session-plugin", "hooks", "session-end-nudge.sh"),
+    join(DEFAULT_REPO_ROOT, "plugins", "session-plugin", "hooks", "session-end-nudge.sh"),
     "utf8",
   );
   const capture = (re: RegExp): string => {

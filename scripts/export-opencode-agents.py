@@ -55,7 +55,7 @@ def main(repo_root: Path, out_dir: Path, plugins: list[str]) -> int:
     agents_out = out_dir / "agents"
     agents_out.mkdir(parents=True, exist_ok=True)
 
-    sources = sorted(repo_root.glob("*-plugin/agents/*.md"))
+    sources = sorted(repo_root.glob("plugins/*-plugin/agents/*.md"))
     if plugins:
         sources = [s for s in sources if s.parent.parent.name in plugins]
     written, skipped = 0, []

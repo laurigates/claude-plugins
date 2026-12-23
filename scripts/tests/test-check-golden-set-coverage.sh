@@ -28,7 +28,7 @@ trap 'rm -rf "$fx"' EXIT
 # stage <dir> <floor|none> <ready-count> -- a fixture repo with 16 canaries.
 stage() {
   local d="$fx/$1" floor="$2" ready="$3" i=0
-  mkdir -p "$d/evaluate-plugin" "$d/.github/workflows"
+  mkdir -p "$d/plugins/evaluate-plugin" "$d/.github/workflows"
   {
     printf '{\n'
     [ "$floor" != none ] && printf '  "evalCoverageFloor": %s,\n' "$floor"
@@ -39,11 +39,11 @@ stage() {
       i=$((i+1))
     done
     printf '\n  ]\n}\n'
-  } > "$d/evaluate-plugin/golden-set.json"
+  } > "$d/plugins/evaluate-plugin/golden-set.json"
   i=0
   while [ $i -lt "$ready" ]; do
-    mkdir -p "$d/p${i}-plugin/skills/s${i}"
-    echo '{}' > "$d/p${i}-plugin/skills/s${i}/evals.json"
+    mkdir -p "$d/plugins/p${i}-plugin/skills/s${i}"
+    echo '{}' > "$d/plugins/p${i}-plugin/skills/s${i}/evals.json"
     i=$((i+1))
   done
   # A workflow carrying all three invariants.
@@ -58,7 +58,7 @@ jobs:
     steps:
       - id: c
         run: |
-          floor="$(jq -r '.evalCoverageFloor // 0' evaluate-plugin/golden-set.json)"
+          floor="$(jq -r '.evalCoverageFloor // 0' plugins/evaluate-plugin/golden-set.json)"
           echo "::warning::sweep covers N of M canaries"
 WF
 }
@@ -77,9 +77,9 @@ assert "A STATUS=OK" "$(has "$out" 'STATUS=OK')"
 read -r real_total real_ready real_floor < <(python3 - "$repo_root" <<'PY'
 import json, os, sys
 root = sys.argv[1]
-gs = json.load(open(os.path.join(root, "evaluate-plugin/golden-set.json")))
+gs = json.load(open(os.path.join(root, "plugins/evaluate-plugin/golden-set.json")))
 ready = sum(
-    os.path.isfile(os.path.join(root, c["skill"].split("/", 1)[0], "skills",
+    os.path.isfile(os.path.join(root, "plugins", c["skill"].split("/", 1)[0], "skills",
                                 c["skill"].split("/", 1)[1], "evals.json"))
     for c in gs["canaries"]
 )

@@ -64,7 +64,7 @@ repos:
         name: no $(…) or backtick on a bundled-script line (voids its grant, #3640)
         entry: ./scripts/check-voided-script-grant.sh
         language: script
-        files: '^([^/]+-plugin/(skills|agents)/.*\.md|scripts/(check-voided-script-grant\.sh|lib/extract-md-elements\.py))$'
+        files: '^(plugins/[^/]+-plugin/(skills|agents)/.*\.md|scripts/(check-voided-script-grant\.sh|lib/extract-md-elements\.py))$'
         pass_filenames: false
       - id: check-voided-script-grant-test
         name: voided-script-grant guard regression
@@ -82,7 +82,7 @@ repos:
         name: nudge to update a changed plugin's README.md (advisory, never blocks)
         entry: bash ./scripts/check-plugin-readme-currency.sh
         language: system
-        files: '^[^/]+-plugin/(skills|agents|\.claude-plugin)/'
+        files: '^plugins/[^/]+-plugin/(skills|agents|\.claude-plugin)/'
         pass_filenames: false
         verbose: true
       - id: test-check-plugin-readme-currency
@@ -113,8 +113,8 @@ repos:
         # path the trigger does not name: a plugin's own README.md,
         # .claude/rules/*.md, CLAUDE.md, the marketplace and release-please
         # manifests. Measured, not inferred — a dangling row planted in
-        # feedback-plugin/README.md makes
-        #   pre-commit run check-docs-index --files git-plugin/skills/git-commit/SKILL.md
+        # plugins/feedback-plugin/README.md makes
+        #   pre-commit run check-docs-index --files plugins/git-plugin/skills/git-commit/SKILL.md
         # fail with SEVERITY=ERROR TYPE=readme_row_dangling, exit 1, on a
         # commit that staged neither that README nor that defect. Committers
         # should expect that; it matches the CI step, which reads the same
@@ -129,11 +129,11 @@ repos:
         # with its Check 10 baseline — so the ~5 s whole-repo walk is not paid on every commit. It
         # is not exhaustive: the repo-root .claude-plugin/marketplace.json
         # feeds the "README.md headline states N plugins but marketplace lists
-        # M" comparison and is NOT matched by ^[^/]+-plugin/.claude-plugin/, so
+        # M" comparison and is NOT matched by ^plugins/[^/]+-plugin/.claude-plugin/, so
         # a commit editing only that file gets no local signal and relies on
         # CI. This narrows the count-drift feedback loop; it is not a local
         # replacement for the CI step, which is ungated and fires on every PR.
-        files: '(^[^/]+-plugin/(skills|agents|\.claude-plugin)/|^[^/]+-plugin/README\.md$|^README\.md$|^docs/PLUGIN-MAP\.md$|^docs/diagrams/plugin-relationships\.(d2|svg)$|^scripts/check-docs-index\.sh$|^scripts/docs-index-readme-baseline\.txt$)'
+        files: '(^plugins/[^/]+-plugin/(skills|agents|\.claude-plugin)/|^plugins/[^/]+-plugin/README\.md$|^README\.md$|^docs/PLUGIN-MAP\.md$|^docs/diagrams/plugin-relationships\.(d2|svg)$|^scripts/check-docs-index\.sh$|^scripts/docs-index-readme-baseline\.txt$)'
         pass_filenames: false
         verbose: true
       - id: generate-catalog
@@ -144,7 +144,7 @@ repos:
         # script with --check (plugin-pr-checks.yml "Check catalog is current").
         entry: python3 scripts/generate-catalog.py
         language: system
-        files: '(^[^/]+-plugin/(skills|agents)/|^\.claude-plugin/marketplace\.json$|^docs/CATALOG\.md$|^scripts/generate-catalog\.py$)'
+        files: '(^plugins/[^/]+-plugin/(skills|agents)/|^\.claude-plugin/marketplace\.json$|^docs/CATALOG\.md$|^scripts/generate-catalog\.py$)'
         pass_filenames: false
       - id: audit-skill-descriptions
         name: audit skill descriptions for auto-invocation
@@ -168,13 +168,13 @@ repos:
         name: always-loaded context surface stays within budget (C5 ratchet)
         entry: python3 ./scripts/check-context-engineering.py --strict
         language: system
-        files: '^(CLAUDE\.md|\.claude/rules/.*\.md|scripts/check-context-engineering\.py|evaluate-plugin/skills/evaluate-context-engineering/scripts/check-context-engineering\.py)$'
+        files: '^(CLAUDE\.md|\.claude/rules/.*\.md|scripts/check-context-engineering\.py|plugins/evaluate-plugin/skills/evaluate-context-engineering/scripts/check-context-engineering\.py)$'
         pass_filenames: false
       - id: lint-taskwarrior-tags
         name: lint taskwarrior-plugin docs for hyphenated tag names
         entry: ./scripts/lint-taskwarrior-tags.sh
         language: script
-        files: '^taskwarrior-plugin/.*\.md$'
+        files: '^plugins/taskwarrior-plugin/.*\.md$'
         pass_filenames: false
       - id: check-agent-tool-selection
         name: every plugin agent embeds a Tool Selection section
@@ -204,19 +204,19 @@ repos:
         name: friction-learner fetches session-feedback and positive-feedback (#3346)
         entry: ./scripts/check-friction-learner-fast-loop.sh
         language: script
-        files: '^(feedback-plugin/agents/friction-learner\.md|scripts/check-friction-learner-fast-loop\.sh)$'
+        files: '^(plugins/feedback-plugin/agents/friction-learner\.md|scripts/check-friction-learner-fast-loop\.sh)$'
         pass_filenames: false
       - id: test-check-friction-learner-fast-loop
         name: friction-learner fast-loop guard regression
         entry: ./scripts/tests/test-check-friction-learner-fast-loop.sh
         language: script
-        files: '^(feedback-plugin/agents/friction-learner\.md|scripts/(check-friction-learner-fast-loop\.sh|tests/test-check-friction-learner-fast-loop\.sh))$'
+        files: '^(plugins/feedback-plugin/agents/friction-learner\.md|scripts/(check-friction-learner-fast-loop\.sh|tests/test-check-friction-learner-fast-loop\.sh))$'
         pass_filenames: false
       - id: check-agent-frontmatter-keys
         name: agent frontmatter uses only fields Claude Code reads (#2646)
         entry: ./scripts/check-agent-frontmatter-keys.sh
         language: script
-        files: '(/agents/.*\.md|^agent-patterns-plugin/skills/custom-agent-definitions/(SKILL|REFERENCE)\.md|^scripts/(check-agent-frontmatter-keys\.sh|lib/extract-md-elements\.py))$'
+        files: '(/agents/.*\.md|^plugins/agent-patterns-plugin/skills/custom-agent-definitions/(SKILL|REFERENCE)\.md|^scripts/(check-agent-frontmatter-keys\.sh|lib/extract-md-elements\.py))$'
         pass_filenames: false
       - id: test-check-agent-frontmatter-keys
         name: agent frontmatter keys guard regression (#2646)
@@ -228,7 +228,7 @@ repos:
         name: branch containment is routed to the authority ladder, not branch-audit
         entry: ./scripts/check-branch-containment-guidance.sh
         language: script
-        files: '^([^/]+-plugin/.*\.md|scripts/check-branch-containment-guidance\.sh)$'
+        files: '^(plugins/[^/]+-plugin/.*\.md|scripts/check-branch-containment-guidance\.sh)$'
         pass_filenames: false
       - id: check-branch-containment-guidance-test
         name: branch-containment guidance lint regression
@@ -240,7 +240,7 @@ repos:
         name: git add guidance prescribes one call, not one pathspec per add (#3042)
         entry: ./scripts/check-staging-single-call.sh
         language: script
-        files: '^([^/]+-plugin/.*\.md|\.claude/rules/.*\.md|scripts/check-staging-single-call\.sh)$'
+        files: '^(plugins/[^/]+-plugin/.*\.md|\.claude/rules/.*\.md|scripts/check-staging-single-call\.sh)$'
         pass_filenames: false
       - id: check-staging-single-call-test
         name: git add single-call guidance lint regression
@@ -252,7 +252,7 @@ repos:
         name: no skill grants Bash without running shell
         entry: ./scripts/check-unused-bash-grant.sh --strict
         language: script
-        files: '^([^/]+-plugin/skills/.*/SKILL\.md|scripts/(check-unused-bash-grant\.sh|lib/shell-commands\.awk))$'
+        files: '^(plugins/[^/]+-plugin/skills/.*/SKILL\.md|scripts/(check-unused-bash-grant\.sh|lib/shell-commands\.awk))$'
         pass_filenames: false
       - id: check-unused-bash-grant-test
         name: unused-Bash-grant lint regression
@@ -267,7 +267,7 @@ repos:
         name: no new bare or broad Bash grant in a skill (#3464)
         entry: ./scripts/check-bare-bash-grant.sh
         language: script
-        files: '^([^/]+-plugin/skills/.*/SKILL\.md|scripts/(check-bare-bash-grant\.sh|bare-bash-grant-baseline\.txt|lib/allowed_tools\.py))$'
+        files: '^(plugins/[^/]+-plugin/skills/.*/SKILL\.md|scripts/(check-bare-bash-grant\.sh|bare-bash-grant-baseline\.txt|lib/allowed_tools\.py))$'
         pass_filenames: false
       - id: check-bare-bash-grant-test
         name: bare-Bash-grant lint regression (#3464)
@@ -290,16 +290,16 @@ repos:
         name: changed skills' grants match their commands (#3755)
         entry: python3 scripts/skill-shell-commands.py --check --baseline scripts/skill-grant-check-baseline.txt
         language: system
-        files: '^[^/]+-plugin/skills/[^/]+/.+'
+        files: '^plugins/[^/]+-plugin/skills/[^/]+/.+'
       # evalCoverageFloor counts that an evals.json EXISTS; this proves each
       # golden-set suite grades -- patterns compile and recorded probes pass or
       # fail as they should, a fabricated abstention answer on its absent_regex
       # (#2144). Runs the checker and its mutation cases in one suite.
       - id: test-golden-set-evals
         name: golden-set eval suites validate and their probes bite (#2144)
-        entry: bash ./evaluate-plugin/scripts/tests/test-golden-set-evals.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-golden-set-evals.sh
         language: system
-        files: '^(evaluate-plugin/golden-set\.json|evaluate-plugin/scripts/(check_golden_set_evals\.py|grade_deterministic\.py|run_trigger_evals\.py|tests/test-golden-set-evals\.sh|tests/fixtures/golden-set-probes\.json|tests/fixtures/(gc|rdm)-00[0-9]-[a-z-]+\.(txt|trace\.json))|[^/]+-plugin/skills/[^/]+/evals\.json)$'
+        files: '^(plugins/evaluate-plugin/golden-set\.json|plugins/evaluate-plugin/scripts/(check_golden_set_evals\.py|grade_deterministic\.py|run_trigger_evals\.py|tests/test-golden-set-evals\.sh|tests/fixtures/golden-set-probes\.json|tests/fixtures/(gc|rdm)-00[0-9]-[a-z-]+\.(txt|trace\.json))|plugins/[^/]+-plugin/skills/[^/]+/evals\.json)$'
         pass_filenames: false
       # The grader and fixture-engine suites were named test_*.sh until #2795,
       # so the runner's test-*.sh glob never ran them. `Test: Skill scripts` now
@@ -308,9 +308,9 @@ repos:
       # these local triggers cover.
       - id: test-grade-deterministic
         name: deterministic grader + matrix renderer regression (#2795)
-        entry: bash ./evaluate-plugin/scripts/tests/test-grade-deterministic.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-grade-deterministic.sh
         language: system
-        files: '^(evaluate-plugin/(scripts/(grade_deterministic\.py|render_matrix_report\.py|tests/test-grade-deterministic\.sh|tests/fixtures/.*)|agents/eval-grader\.md)|git-plugin/skills/git-commit/evals\.json)$'
+        files: '^(plugins/evaluate-plugin/(scripts/(grade_deterministic\.py|render_matrix_report\.py|tests/test-grade-deterministic\.sh|tests/fixtures/.*)|agents/eval-grader\.md)|plugins/git-plugin/skills/git-commit/evals\.json)$'
         pass_filenames: false
       # Headless harness (rollout_headless.sh + parse_trace.py), trigger evals,
       # the inspect_eval .evals count, and the matrix renderer's mixed-harness
@@ -319,48 +319,48 @@ repos:
       # gated by EVAL_LIVE=1 and deliberately not test-prefixed).
       - id: test-parse-trace
         name: stream-json -> trace.json parser regression
-        entry: bash ./evaluate-plugin/scripts/tests/test-parse-trace.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-parse-trace.sh
         language: system
-        files: '^evaluate-plugin/scripts/(parse_trace\.py|tests/test-parse-trace\.sh|tests/fixtures/stream-[a-z-]+\.jsonl)$'
+        files: '^plugins/evaluate-plugin/scripts/(parse_trace\.py|tests/test-parse-trace\.sh|tests/fixtures/stream-[a-z-]+\.jsonl)$'
         pass_filenames: false
       - id: test-rollout-headless
         name: headless rollout runner regression (env scrub, guards, stop-on-skill)
-        entry: bash ./evaluate-plugin/scripts/tests/test-rollout-headless.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-rollout-headless.sh
         language: system
-        files: '^evaluate-plugin/scripts/(rollout_headless\.sh|parse_trace\.py|tests/test-rollout-headless\.sh|tests/fixtures/(fake-claude\.sh|stream-[a-z-]+\.jsonl))$'
+        files: '^plugins/evaluate-plugin/scripts/(rollout_headless\.sh|parse_trace\.py|tests/test-rollout-headless\.sh|tests/fixtures/(fake-claude\.sh|stream-[a-z-]+\.jsonl))$'
         pass_filenames: false
       - id: test-trigger-evals
         name: trigger-eval runner regression (maths, budget abort, validation)
-        entry: bash ./evaluate-plugin/scripts/tests/test-trigger-evals.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-trigger-evals.sh
         language: system
-        files: '^evaluate-plugin/(scripts/(run_trigger_evals\.py|rollout_headless\.sh|parse_trace\.py|grade_deterministic\.py|tests/test-trigger-evals\.sh|tests/fixtures/(fake-claude\.sh|stream-[a-z-]+\.jsonl))|skills/evaluate-skill/(SKILL\.md|workflows/evaluate-skill\.workflow\.js))$'
+        files: '^plugins/evaluate-plugin/(scripts/(run_trigger_evals\.py|rollout_headless\.sh|parse_trace\.py|grade_deterministic\.py|tests/test-trigger-evals\.sh|tests/fixtures/(fake-claude\.sh|stream-[a-z-]+\.jsonl))|skills/evaluate-skill/(SKILL\.md|workflows/evaluate-skill\.workflow\.js))$'
         pass_filenames: false
       - id: test-smoke-headless
         name: live headless smoke reports routing as WARN, offline via fake-claude
-        entry: bash ./evaluate-plugin/scripts/tests/test-smoke-headless.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-smoke-headless.sh
         language: system
-        files: '^evaluate-plugin/scripts/(rollout_headless\.sh|parse_trace\.py|run_trigger_evals\.py|grade_deterministic\.py|apply_fixture\.sh|tests/test-smoke-headless\.sh|tests/live/smoke-headless\.sh|tests/fixtures/(fake-claude\.sh|stream-skill-commit\.jsonl))$'
+        files: '^plugins/evaluate-plugin/scripts/(rollout_headless\.sh|parse_trace\.py|run_trigger_evals\.py|grade_deterministic\.py|apply_fixture\.sh|tests/test-smoke-headless\.sh|tests/live/smoke-headless\.sh|tests/fixtures/(fake-claude\.sh|stream-skill-commit\.jsonl))$'
         pass_filenames: false
       - id: test-inspect-eval
         name: inspect_eval counts .evals; matrix inspect args regression
-        entry: bash ./evaluate-plugin/scripts/tests/test-inspect-eval.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-inspect-eval.sh
         language: system
         # (f) greps every evaluate-plugin SKILL.md and workflow .js, and the
         # Test: Skill scripts CI path filter matches neither, so this hook is
         # their only automatic trigger.
-        files: '^(evaluate-plugin/(scripts/(inspect_eval\.sh|tests/test-inspect-eval\.sh)|skills/[^/]+/(SKILL\.md|workflows/[^/]+\.js))|git-plugin/skills/git-commit/evals\.json)$'
+        files: '^(plugins/evaluate-plugin/(scripts/(inspect_eval\.sh|tests/test-inspect-eval\.sh)|skills/[^/]+/(SKILL\.md|workflows/[^/]+\.js))|plugins/git-plugin/skills/git-commit/evals\.json)$'
         pass_filenames: false
       - id: test-render-matrix-harness
         name: matrix renderer mixed-harness warning regression
-        entry: bash ./evaluate-plugin/scripts/tests/test-render-matrix-harness.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-render-matrix-harness.sh
         language: system
-        files: '^evaluate-plugin/scripts/(render_matrix_report\.py|tests/test-render-matrix-harness\.sh|tests/fixtures/example-model-matrix\.json)$'
+        files: '^plugins/evaluate-plugin/scripts/(render_matrix_report\.py|tests/test-render-matrix-harness\.sh|tests/fixtures/example-model-matrix\.json)$'
         pass_filenames: false
       - id: test-apply-fixture
         name: eval fixture run-engine regression (#2795)
-        entry: bash ./evaluate-plugin/scripts/tests/test-apply-fixture.sh
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-apply-fixture.sh
         language: system
-        files: '^evaluate-plugin/scripts/(apply_fixture\.sh|tests/test-apply-fixture\.sh)$'
+        files: '^plugins/evaluate-plugin/scripts/(apply_fixture\.sh|tests/test-apply-fixture\.sh)$'
         pass_filenames: false
       # --strict since the corpus reached UNQUALIFIED=0 (see the ratchet note in
       # docs/regression-ledger.md). Without it the WARN tier reached
@@ -371,7 +371,7 @@ repos:
         name: golden-set sweep cannot report green on a fraction silently
         entry: bash ./scripts/check-golden-set-coverage.sh
         language: system
-        files: '^(evaluate-plugin/golden-set\.json|\.github/workflows/golden-set-evaluation\.yml|scripts/check-golden-set-coverage\.sh|.*/evals\.json)$'
+        files: '^(plugins/evaluate-plugin/golden-set\.json|\.github/workflows/golden-set-evaluation\.yml|scripts/check-golden-set-coverage\.sh|.*/evals\.json)$'
         pass_filenames: false
       - id: test-check-golden-set-coverage
         name: golden-set coverage guard regression
@@ -410,7 +410,7 @@ repos:
         name: every subagent_type in a skill body resolves to a real agent
         entry: ./scripts/check-subagent-types.sh --strict
         language: script
-        files: '^([^/]+-plugin/(skills/.*\.md|agents/.*\.md)|scripts/check-subagent-types\.sh)$'
+        files: '^(plugins/[^/]+-plugin/(skills/.*\.md|agents/.*\.md)|scripts/check-subagent-types\.sh)$'
         pass_filenames: false
       - id: test-check-subagent-types
         name: subagent_type resolution regression
@@ -420,15 +420,15 @@ repos:
         pass_filenames: false
       - id: test-just-recipe-help
         name: just recipe-help / --list description regression
-        entry: bash ./tools-plugin/scripts/tests/test-just-recipe-help.sh
+        entry: bash ./plugins/tools-plugin/scripts/tests/test-just-recipe-help.sh
         language: system
-        files: '^tools-plugin/scripts/(just-recipe-help\.py|tests/test-just-recipe-help\.sh)$'
+        files: '^plugins/tools-plugin/scripts/(just-recipe-help\.py|tests/test-just-recipe-help\.sh)$'
         pass_filenames: false
       - id: check-unrendered-templates
         name: no unrendered {{ if }} template conditionals in skill bodies (#2265)
         entry: ./scripts/check-unrendered-templates.sh
         language: script
-        files: '^([^/]+-plugin/skills/.*\.md|scripts/check-unrendered-templates\.sh)$'
+        files: '^(plugins/[^/]+-plugin/skills/.*\.md|scripts/check-unrendered-templates\.sh)$'
         pass_filenames: false
       - id: test-check-unrendered-templates
         name: unrendered-template-conditional regression
@@ -440,7 +440,7 @@ repos:
         name: no closing keywords in commit-message examples (#3801)
         entry: ./scripts/check-commit-closing-keywords.sh
         language: script
-        files: '^([^/]+-plugin/(skills|agents)/.*\.md|[^/]+-plugin/hooks/.*\.sh|scripts/check-commit-closing-keywords\.sh)$'
+        files: '^(plugins/[^/]+-plugin/(skills|agents)/.*\.md|plugins/[^/]+-plugin/hooks/.*\.sh|scripts/check-commit-closing-keywords\.sh)$'
         pass_filenames: false
       - id: test-check-commit-closing-keywords
         name: commit-message closing-keyword guard regression
@@ -460,7 +460,7 @@ repos:
         name: every machine-filed issue body states who processes it and when it closes (#3346)
         entry: ./scripts/check-issue-processing.sh
         language: script
-        files: '^(\.github/workflows/.*\.ya?ml|docs/issue-lifecycle\.md|feedback-plugin/skills/feedback-session/references/issue-format\.md|scripts/(check-issue-processing\.sh|issue-grouping-exempt\.txt))$'
+        files: '^(\.github/workflows/.*\.ya?ml|docs/issue-lifecycle\.md|plugins/feedback-plugin/skills/feedback-session/references/issue-format\.md|scripts/(check-issue-processing\.sh|issue-grouping-exempt\.txt))$'
         pass_filenames: false
       - id: test-check-issue-processing
         name: issue-processing guard regression
@@ -508,25 +508,25 @@ repos:
         name: TaskCompleted agent prompt keeps its verification behaviours (#2301)
         entry: ./scripts/check-taskcompleted-verification.sh --strict
         language: script
-        files: '^(hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-taskcompleted-verification\.sh)$'
+        files: '^(plugins/hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-taskcompleted-verification\.sh)$'
         pass_filenames: false
       - id: check-subagent-stop-background-wait
         name: SubagentStop prompt keeps its background-wait check (#3194)
         entry: ./scripts/check-subagent-stop-background-wait.sh --strict
         language: script
-        files: '^(hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-subagent-stop-background-wait\.sh)$'
+        files: '^(plugins/hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-subagent-stop-background-wait\.sh)$'
         pass_filenames: false
       - id: test-check-subagent-stop-background-wait
         name: SubagentStop checker regression (stop_hook_active loop)
         entry: bash ./scripts/tests/test-check-subagent-stop-background-wait.sh
         language: system
-        files: '^(hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-subagent-stop-background-wait\.sh|scripts/tests/test-check-subagent-stop-background-wait\.sh)$'
+        files: '^(plugins/hooks-plugin/\.claude-plugin/plugin\.json|scripts/check-subagent-stop-background-wait\.sh|scripts/tests/test-check-subagent-stop-background-wait\.sh)$'
         pass_filenames: false
       - id: check-pr-issue-link-prompt
         name: PR issue-link prompt keeps its no-linked-issue opt-out (#3404)
         entry: ./scripts/check-pr-issue-link-prompt.sh --strict
         language: script
-        files: '^(git-plugin/hooks\.json|scripts/check-pr-issue-link-prompt\.sh|scripts/tests/test-check-pr-issue-link-prompt\.sh)$'
+        files: '^(plugins/git-plugin/hooks\.json|scripts/check-pr-issue-link-prompt\.sh|scripts/tests/test-check-pr-issue-link-prompt\.sh)$'
         pass_filenames: false
       - id: test-check-taskcompleted-verification
         name: TaskCompleted verification guard regression
@@ -550,44 +550,44 @@ repos:
         name: blueprint level-3 template guard regression (#2005)
         entry: bash ./scripts/tests/test-check-blueprint-level3-templates.sh
         language: system
-        files: '^(blueprint-plugin/templates/blueprint-(autorun|wo-execute)\.workflow\.yml|scripts/(check-blueprint-level3-templates\.sh|tests/test-check-blueprint-level3-templates\.sh))$'
+        files: '^(plugins/blueprint-plugin/templates/blueprint-(autorun|wo-execute)\.workflow\.yml|scripts/(check-blueprint-level3-templates\.sh|tests/test-check-blueprint-level3-templates\.sh))$'
         pass_filenames: false
       - id: check-blueprint-level3-templates
         name: blueprint level-3 workflow templates carry model/effort + injection + loop-integrity invariants (#2005)
         entry: ./scripts/check-blueprint-level3-templates.sh
         language: script
-        files: '^(blueprint-plugin/templates/blueprint-(autorun|wo-execute)\.workflow\.yml|scripts/check-blueprint-level3-templates\.sh)$'
+        files: '^(plugins/blueprint-plugin/templates/blueprint-(autorun|wo-execute)\.workflow\.yml|scripts/check-blueprint-level3-templates\.sh)$'
         pass_filenames: false
       - id: blueprint-registry-reconcile-check
         name: committed blueprint id_registry matches what the engine derives (#3550)
-        entry: bash ./blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
+        entry: bash ./plugins/blueprint-plugin/scripts/blueprint-autorun.sh --registry-reconcile --check --project-dir .
         language: system
-        files: '^(docs/.*\.md|docs/blueprint/manifest\.json|blueprint-plugin/scripts/blueprint-autorun\.sh)$'
+        files: '^(docs/.*\.md|docs/blueprint/manifest\.json|plugins/blueprint-plugin/scripts/blueprint-autorun\.sh)$'
         pass_filenames: false
       - id: test-check-generated-rules-registration
         name: blueprint generated-rules registration contract regression (#2331)
-        entry: bash ./blueprint-plugin/scripts/tests/test-check-generated-rules-registration.sh
+        entry: bash ./plugins/blueprint-plugin/scripts/tests/test-check-generated-rules-registration.sh
         language: system
-        files: '^blueprint-plugin/(skills/blueprint-(init|generate-rules|sync|promote)/SKILL\.md|hooks/blueprint-drift-probe\.sh|scripts/(check-generated-rules-registration\.sh|register-generated-rules\.sh|tests/test-check-generated-rules-registration\.sh))$'
+        files: '^plugins/blueprint-plugin/(skills/blueprint-(init|generate-rules|sync|promote)/SKILL\.md|hooks/blueprint-drift-probe\.sh|scripts/(check-generated-rules-registration\.sh|register-generated-rules\.sh|tests/test-check-generated-rules-registration\.sh))$'
         pass_filenames: false
       - id: test-register-generated-rules
         name: blueprint generated-rules writer regression (#2331)
-        entry: bash ./blueprint-plugin/scripts/tests/test-register-generated-rules.sh
+        entry: bash ./plugins/blueprint-plugin/scripts/tests/test-register-generated-rules.sh
         language: system
-        files: '^blueprint-plugin/scripts/(register-generated-rules\.sh|tests/test-register-generated-rules\.sh)$'
+        files: '^plugins/blueprint-plugin/scripts/(register-generated-rules\.sh|tests/test-register-generated-rules\.sh)$'
         pass_filenames: false
       - id: check-generated-rules-registration
         name: blueprint-init registers what it writes; one key form across producers and consumers (#2331)
-        entry: ./blueprint-plugin/scripts/check-generated-rules-registration.sh
+        entry: ./plugins/blueprint-plugin/scripts/check-generated-rules-registration.sh
         language: script
-        files: '^blueprint-plugin/(skills/blueprint-(init|generate-rules|sync|promote)/SKILL\.md|hooks/blueprint-drift-probe\.sh|scripts/(check-generated-rules-registration\.sh|register-generated-rules\.sh))$'
+        files: '^plugins/blueprint-plugin/(skills/blueprint-(init|generate-rules|sync|promote)/SKILL\.md|hooks/blueprint-drift-probe\.sh|scripts/(check-generated-rules-registration\.sh|register-generated-rules\.sh))$'
         pass_filenames: false
       - id: test-check-workflow-js-model
         name: bundled workflow .js model/effort guard regression (#2210)
         entry: bash ./scripts/tests/test-check-workflow-js-model.sh
         language: system
         # The estimator is in scope because the agent-budget cases run it.
-        files: '^(scripts/(check-workflow-js-model\.sh|tests/test-check-workflow-js-model\.sh)|hooks-plugin/hooks/(workflow-scale-estimate\.py|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py)))$'
+        files: '^(scripts/(check-workflow-js-model\.sh|tests/test-check-workflow-js-model\.sh)|plugins/hooks-plugin/hooks/(workflow-scale-estimate\.py|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py)))$'
         pass_filenames: false
       - id: check-workflow-js-model
         name: bundled workflow .js agent() calls pin opus + explicit effort and stay reachable (#2210)
@@ -597,13 +597,13 @@ repos:
         # the sibling skill's `## Workflow harness (template)` framing section.
         # The scale estimator is in scope because the agent-budget half re-counts
         # every shipped template with it.
-        files: '^([^/]+-plugin/skills/[^/]+/(workflows/.*\.js|SKILL\.md)|scripts/check-workflow-js-model\.sh|hooks-plugin/hooks/(workflow-scale-estimate\.py|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py)))$'
+        files: '^(plugins/[^/]+-plugin/skills/[^/]+/(workflows/.*\.js|SKILL\.md)|scripts/check-workflow-js-model\.sh|plugins/hooks-plugin/hooks/(workflow-scale-estimate\.py|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py)))$'
         pass_filenames: false
       - id: check-agent-failure-contract
         name: dispatch skills carry the loud-failure / completion-manifest contract (#1422, #1601)
         entry: ./scripts/check-agent-failure-contract.sh
         language: script
-        files: '^(agent-patterns-plugin/skills/(parallel-agent-dispatch|custom-agent-definitions)/((SKILL|REFERENCE)\.md|references/.*\.md)|agents-plugin/agents/refactor\.md|\.claude/rules/agent-development\.md|scripts/check-agent-failure-contract\.sh)$'
+        files: '^(plugins/agent-patterns-plugin/skills/(parallel-agent-dispatch|custom-agent-definitions)/((SKILL|REFERENCE)\.md|references/.*\.md)|plugins/agents-plugin/agents/refactor\.md|\.claude/rules/agent-development\.md|scripts/check-agent-failure-contract\.sh)$'
         pass_filenames: false
       - id: test-check-agent-failure-contract
         name: completion-manifest contract regression (#1601)
@@ -621,13 +621,13 @@ repos:
         name: obsidian vault-* audit skills document an offline path (#1727)
         entry: ./scripts/check-vault-offline-fallback.sh
         language: script
-        files: '^obsidian-plugin/skills/(vault-orphans|vault-wikilinks|vault-mocs|vault-tags|vault-stubs|search-discovery)/SKILL\.md$'
+        files: '^plugins/obsidian-plugin/skills/(vault-orphans|vault-wikilinks|vault-mocs|vault-tags|vault-stubs|search-discovery)/SKILL\.md$'
         pass_filenames: false
       - id: check-justfile-module-paths
         name: justfile-expert distinguishes source_directory() from justfile_directory() in modules (#3060)
         entry: ./scripts/check-justfile-module-paths.sh
         language: script
-        files: '^(tools-plugin/skills/justfile-expert/(REFERENCE\.md|references/key-capabilities\.md)|scripts/check-justfile-module-paths\.sh)$'
+        files: '^(plugins/tools-plugin/skills/justfile-expert/(REFERENCE\.md|references/key-capabilities\.md)|scripts/check-justfile-module-paths\.sh)$'
         pass_filenames: false
       - id: check-justfile-module-paths-test
         name: justfile module-paths check regression
@@ -651,7 +651,7 @@ repos:
         name: justfile-expert links references/gotchas.md and keeps its five gotchas (#3305)
         entry: ./scripts/check-justfile-expert-gotchas.sh
         language: script
-        files: '^(tools-plugin/skills/justfile-expert/(SKILL\.md|references/gotchas\.md)|scripts/check-justfile-expert-gotchas\.sh)$'
+        files: '^(plugins/tools-plugin/skills/justfile-expert/(SKILL\.md|references/gotchas\.md)|scripts/check-justfile-expert-gotchas\.sh)$'
         pass_filenames: false
       - id: check-justfile-expert-gotchas-test
         name: justfile-expert gotchas check regression
@@ -663,7 +663,7 @@ repos:
         name: justfile templates forward "$@", lint includes the format check, help optional, [group] used
         entry: ./scripts/check-justfile-templates.sh
         language: script
-        files: '^(configure-plugin/skills/configure-justfile/(SKILL|REFERENCE)\.md|tools-plugin/skills/justfile-expert/(REFERENCE\.md|references/standard-recipes\.md)|scripts/check-justfile-templates\.sh)$'
+        files: '^(plugins/configure-plugin/skills/configure-justfile/(SKILL|REFERENCE)\.md|plugins/tools-plugin/skills/justfile-expert/(REFERENCE\.md|references/standard-recipes\.md)|scripts/check-justfile-templates\.sh)$'
         pass_filenames: false
       - id: check-justfile-templates-test
         name: justfile templates check regression
@@ -684,7 +684,7 @@ repos:
         name: MCP tool-reference denylist detects, stays narrow, and scans from any cwd (#2437)
         entry: bash ./scripts/tests/test-lint-mcp-tool-references.sh
         language: system
-        files: '^(scripts/(lint-mcp-tool-references\.sh|tests/test-lint-mcp-tool-references\.sh)|agent-patterns-plugin/skills/multi-model-delegation/SKILL\.md)$'
+        files: '^(scripts/(lint-mcp-tool-references\.sh|tests/test-lint-mcp-tool-references\.sh)|plugins/agent-patterns-plugin/skills/multi-model-delegation/SKILL\.md)$'
         pass_filenames: false
       - id: check-skill-references
         name: every plugin:skill / plugin:agent citation resolves to an artifact on disk
@@ -695,7 +695,7 @@ repos:
         # resolves without touching any citing file: a trigger listing only
         # citation sites would stay silent on exactly the commit that breaks
         # them. `agents/` and `.claude/rules/` are here for that reason.
-        files: '(SKILL\.md|skill\.md|REFERENCE\.md|/skills/.*\.md|\.workflow\.js|^[a-z-]+-plugin/agents/.*\.md|^\.claude/rules/.*\.md|^scripts/check-skill-references\.sh)$'
+        files: '(SKILL\.md|skill\.md|REFERENCE\.md|/skills/.*\.md|\.workflow\.js|^plugins/[a-z-]+-plugin/agents/.*\.md|^\.claude/rules/.*\.md|^scripts/check-skill-references\.sh)$'
         pass_filenames: false
       - id: test-check-skill-references
         name: skill-reference resolver detects, stays narrow, and fails loudly on an empty tree
@@ -763,7 +763,7 @@ repos:
         entry: bash ./scripts/check-version-pin-coverage.sh --strict
         language: system
         # The guard scans THREE surfaces, so the trigger must too (#2285):
-        # skill markdown, plugin scaffold templates (*-plugin/templates/**,
+        # skill markdown, plugin scaffold templates (plugins/*-plugin/templates/**,
         # whose pins are judged by PATH against renovate.json's manager
         # patterns), and renovate.json itself (narrowing a pattern there can
         # un-cover a template pin with no other file changing). Matched with
@@ -781,19 +781,19 @@ repos:
         name: repo baseline policy names only real plugins (#3318)
         entry: bash ./scripts/check-repo-baseline-policy.sh --strict
         language: system
-        files: '^(configure-plugin/policy/.*\.json|[^/]+-plugin/skills/.*\.md|\.claude-plugin/marketplace\.json|scripts/check-repo-baseline-policy\.sh)$'
+        files: '^(plugins/configure-plugin/policy/.*\.json|plugins/[^/]+-plugin/skills/.*\.md|\.claude-plugin/marketplace\.json|scripts/check-repo-baseline-policy\.sh)$'
         pass_filenames: false
       - id: test-check-repo-baseline-policy
         name: repo baseline policy guard regression
         entry: bash ./scripts/tests/test-check-repo-baseline-policy.sh
         language: system
-        files: '^(scripts/(check-repo-baseline-policy\.sh|tests/test-check-repo-baseline-policy\.sh)|configure-plugin/policy/repo-baseline\.json|\.claude-plugin/marketplace\.json)$'
+        files: '^(scripts/(check-repo-baseline-policy\.sh|tests/test-check-repo-baseline-policy\.sh)|plugins/configure-plugin/policy/repo-baseline\.json|\.claude-plugin/marketplace\.json)$'
         pass_filenames: false
       - id: check-feature-flags-catalog
         name: every plugin env flag is documented (feature-flags-catalog)
         entry: bash ./scripts/check-feature-flags-catalog.sh --strict
         language: system
-        files: '^((hooks-plugin|git-plugin|taskwarrior-plugin)/.*\.sh|taskwarrior-plugin/skills/install-native-hooks/templates/.*|hooks-plugin/docs/feature-flags\.md|scripts/check-feature-flags-catalog\.sh|scripts/tests/test-check-feature-flags-catalog\.sh)$'
+        files: '^((hooks-plugin|git-plugin|taskwarrior-plugin)/.*\.sh|plugins/taskwarrior-plugin/skills/install-native-hooks/templates/.*|plugins/hooks-plugin/docs/feature-flags\.md|scripts/check-feature-flags-catalog\.sh|scripts/tests/test-check-feature-flags-catalog\.sh)$'
         pass_filenames: false
       - id: test-check-feature-flags-catalog
         name: feature-flags catalog guard regression
@@ -805,19 +805,19 @@ repos:
         name: configure-plugin taxonomy matches components.yaml (manifest/flow/README drift)
         entry: bash ./scripts/check-configure-components.sh --strict
         language: system
-        files: '^(configure-plugin/(skills/[^/]+/SKILL\.md|skills/configure-all/(components\.yaml|REFERENCE\.md|references/.*\.md)|docs/flow\.md|README\.md)|scripts/check-configure-components\.sh)$'
+        files: '^(plugins/configure-plugin/(skills/[^/]+/SKILL\.md|skills/configure-all/(components\.yaml|REFERENCE\.md|references/.*\.md)|docs/flow\.md|README\.md)|scripts/check-configure-components\.sh)$'
         pass_filenames: false
       - id: test-check-configure-components
         name: configure-components drift guard regression
         entry: bash ./scripts/tests/test-check-configure-components.sh
         language: system
-        files: '^(scripts/(check-configure-components\.sh|tests/test-check-configure-components\.sh)|configure-plugin/skills/configure-all/scripts/list-components\.sh)$'
+        files: '^(scripts/(check-configure-components\.sh|tests/test-check-configure-components\.sh)|plugins/configure-plugin/skills/configure-all/scripts/list-components\.sh)$'
         pass_filenames: false
       - id: test-list-components
         name: configure-all component lister regression
-        entry: bash ./configure-plugin/skills/configure-all/scripts/tests/test-list-components.sh
+        entry: bash ./plugins/configure-plugin/skills/configure-all/scripts/tests/test-list-components.sh
         language: system
-        files: '^configure-plugin/skills/configure-all/(scripts/(list-components\.sh|tests/test-list-components\.sh)|components\.yaml)$'
+        files: '^plugins/configure-plugin/skills/configure-all/(scripts/(list-components\.sh|tests/test-list-components\.sh)|components\.yaml)$'
         pass_filenames: false
       - id: test-check-stranded-work
         name: stranded-work audit classification regression
@@ -987,7 +987,7 @@ repos:
         name: opencode hook-plugin export regression (#1605)
         entry: bash ./scripts/tests/test-export-opencode-hooks.sh
         language: system
-        files: '^(scripts/(generate-opencode-hook-plugins\.py|export-opencode\.sh|install-opencode\.sh|tests/test-export-opencode-hooks\.sh)|[^/]+-plugin/hooks\.json)$'
+        files: '^(scripts/(generate-opencode-hook-plugins\.py|export-opencode\.sh|install-opencode\.sh|tests/test-export-opencode-hooks\.sh)|plugins/[^/]+-plugin/hooks\.json)$'
         pass_filenames: false
       - id: test-export-pi-hooks
         name: pi safety-hook extension export regression (#2634)
@@ -997,7 +997,7 @@ repos:
         # there, with no hooks.json; the opencode generator is in scope because
         # the pi generator imports its manifest-parsing helpers; hook scripts
         # because the real-repo half runs the allowlisted ones end to end.
-        files: '^(scripts/(generate-pi-hook-extension\.py|generate-opencode-hook-plugins\.py|tests/test-export-pi-hooks\.sh)|[^/]+-plugin/(hooks\.json|\.claude-plugin/plugin\.json|hooks/[^/]+\.sh)|justfile)$'
+        files: '^(scripts/(generate-pi-hook-extension\.py|generate-opencode-hook-plugins\.py|tests/test-export-pi-hooks\.sh)|plugins/[^/]+-plugin/(hooks\.json|\.claude-plugin/plugin\.json|hooks/[^/]+\.sh)|justfile)$'
         pass_filenames: false
       - id: check-git-sandbox-guards
         name: shell test sandboxes guard mktemp against shared-checkout leak (#1692)
@@ -1204,9 +1204,9 @@ repos:
       # matching CI's test-skill-scripts.yml.
       - id: test-health-plugin-skill-guards
         name: health-plugin skill guards and skill-script suites
-        entry: bash ./scripts/run-skill-script-tests.sh --only 'health-plugin/scripts/tests/test-*.sh' --only 'health-plugin/skills/*/scripts/tests/test-*.sh'
+        entry: bash ./scripts/run-skill-script-tests.sh --only 'plugins/health-plugin/scripts/tests/test-*.sh' --only 'plugins/health-plugin/skills/*/scripts/tests/test-*.sh'
         language: system
-        files: '^health-plugin/(skills/.*\.(md|sh)|scripts/.*\.(sh|py)|hooks/.*\.sh|README\.md|docs/.*\.md)$'
+        files: '^plugins/health-plugin/(skills/.*\.(md|sh)|scripts/.*\.(sh|py)|hooks/.*\.sh|README\.md|docs/.*\.md)$'
         pass_filenames: false
       # test-health-check-skill.sh invariant 3 scans every plugin's markdown for a
       # `/health:<name>` citation of a user-invocable:false skill, so markdown in
@@ -1214,9 +1214,9 @@ repos:
       # (about 50 s) stays scoped to health-plugin.
       - id: test-health-command-references
         name: no plugin cites a hidden /health:<name> command
-        entry: bash ./health-plugin/scripts/tests/test-health-check-skill.sh
+        entry: bash ./plugins/health-plugin/scripts/tests/test-health-check-skill.sh
         language: system
-        files: '^[a-z0-9-]+-plugin/.*\.md$'
+        files: '^plugins/[a-z0-9-]+-plugin/.*\.md$'
         exclude: '(^|/)CHANGELOG\.md$'
         pass_filenames: false
       - id: check-routine-prompt
@@ -1236,7 +1236,7 @@ repos:
         # every file its verdict depends on: the derived encodings, the
         # prose-distill lists they are checked against, the hook and its
         # registration, and the checker itself.
-        files: '(prose-plugin/styles/.*|prose-plugin/skills/prose-(check|distill)/.*|prose-house-style-nudge\.sh|hooks-plugin/\.claude-plugin/plugin\.json|check-prose-house-style\.sh)$'
+        files: '(plugins/prose-plugin/styles/.*|plugins/prose-plugin/skills/prose-(check|distill)/.*|prose-house-style-nudge\.sh|plugins/hooks-plugin/\.claude-plugin/plugin\.json|check-prose-house-style\.sh)$'
         pass_filenames: false
       - id: test-check-prose-house-style
         name: prose house-style guard regression
@@ -1301,7 +1301,7 @@ repos:
         language: system
         # Every hook JSON the guard scans, the four safety hook scripts it runs,
         # and the guard itself.
-        files: '([^/]*-plugin/(hooks\.json|hooks/hooks\.json|\.claude-plugin/plugin\.json)|^hooks-plugin/hooks/(branch-protection|repo-deletion-safety|external-pr-merge-guard|secret-protection)\.sh|^scripts/check-hook-fail-closed\.sh)$'
+        files: '([^/]*-plugin/(hooks\.json|hooks/hooks\.json|\.claude-plugin/plugin\.json)|^plugins/hooks-plugin/hooks/(branch-protection|repo-deletion-safety|external-pr-merge-guard|secret-protection)\.sh|^scripts/check-hook-fail-closed\.sh)$'
         pass_filenames: false
       - id: test-check-hook-fail-closed
         name: hook fail-closed guard regression (missing/extra/invalid key, crashing hook, empty tree errors)
@@ -1415,135 +1415,135 @@ repos:
         pass_filenames: false
       - id: test-bash-antipatterns
         name: bash-antipatterns hook detection regression
-        entry: bash ./hooks-plugin/hooks/test-bash-antipatterns.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-bash-antipatterns.sh
         language: system
-        files: '^hooks-plugin/hooks/(bash-antipatterns\.sh|test-bash-antipatterns\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(bash-antipatterns\.sh|test-bash-antipatterns\.sh)$'
         pass_filenames: false
       - id: test-bash-antipatterns-git-env-isolation
         name: bash-antipatterns suite does not leak sandbox git ops via injected GIT_DIR (#1745)
-        entry: bash ./hooks-plugin/hooks/test-bash-antipatterns-git-env-isolation.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-bash-antipatterns-git-env-isolation.sh
         language: system
-        files: '^hooks-plugin/hooks/(test-bash-antipatterns\.sh|test-bash-safety\.sh|test-bash-antipatterns-git-env-isolation\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(test-bash-antipatterns\.sh|test-bash-safety\.sh|test-bash-antipatterns-git-env-isolation\.sh)$'
         pass_filenames: false
       - id: test-bash-safety
         name: bash-safety hook detection regression (#2788)
-        entry: bash ./hooks-plugin/hooks/test-bash-safety.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-bash-safety.sh
         language: system
-        files: '^hooks-plugin/hooks/(bash-safety\.sh|test-bash-safety\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(bash-safety\.sh|test-bash-safety\.sh)$'
         pass_filenames: false
-      # The remaining hooks-plugin suites below. Every `hooks-plugin/hooks/test-*.sh`
+      # The remaining hooks-plugin suites below. Every `plugins/hooks-plugin/hooks/test-*.sh`
       # file is ALREADY run in CI — `scripts/run-skill-script-tests.sh` discovers it
       # via its `*/hooks/test-*.sh` glob, and `.github/workflows/test-skill-scripts.yml`
-      # fires on `*-plugin/hooks/**`. What they lacked was a LOCAL pre-commit trigger, so
+      # fires on `plugins/*-plugin/hooks/**`. What they lacked was a LOCAL pre-commit trigger, so
       # editing a hook gave no feedback until CI. These entries close that gap, matching
       # the two bash-antipatterns entries above. A repo-wide grep for a suite's filename
       # finds nothing (discovery is glob-based, not by name), which is why they read as
       # entirely unwired.
       - id: test-auto-checkpoint
         name: auto-checkpoint hook regression (#2610)
-        entry: bash ./hooks-plugin/hooks/test-auto-checkpoint.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-auto-checkpoint.sh
         language: system
-        files: '^hooks-plugin/hooks/(auto-checkpoint\.sh|test-auto-checkpoint\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(auto-checkpoint\.sh|test-auto-checkpoint\.sh)$'
         pass_filenames: false
       - id: test-permission-auto-approve
         name: permission-auto-approve hook regression (#2733)
-        entry: bash ./hooks-plugin/hooks/test-permission-auto-approve.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-permission-auto-approve.sh
         language: system
-        files: '^hooks-plugin/hooks/(permission-auto-approve\.sh|test-permission-auto-approve\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(permission-auto-approve\.sh|test-permission-auto-approve\.sh)$'
         pass_filenames: false
       - id: test-bash-antipatterns-teach
         name: bash-antipatterns teach-nudge hook regression
-        entry: bash ./hooks-plugin/hooks/test-bash-antipatterns-teach.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-bash-antipatterns-teach.sh
         language: system
         # lib/command-views.sh is sourced by the hook under test (#2518).
-        files: '^hooks-plugin/hooks/(bash-antipatterns-teach\.sh|test-bash-antipatterns-teach\.sh|lib/command-views\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(bash-antipatterns-teach\.sh|test-bash-antipatterns-teach\.sh|lib/command-views\.sh)$'
         pass_filenames: false
       - id: test-branch-base-guard
         name: branch-base-guard hook regression
-        entry: bash ./hooks-plugin/hooks/test-branch-base-guard.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-branch-base-guard.sh
         language: system
-        files: '^hooks-plugin/hooks/(branch-base-guard\.sh|test-branch-base-guard\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(branch-base-guard\.sh|test-branch-base-guard\.sh)$'
         pass_filenames: false
       - id: test-branch-protection
         name: branch-protection hook regression
-        entry: bash ./hooks-plugin/hooks/test-branch-protection.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-branch-protection.sh
         language: system
-        files: '^hooks-plugin/hooks/(branch-protection\.sh|test-branch-protection\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(branch-protection\.sh|test-branch-protection\.sh)$'
         pass_filenames: false
       - id: test-external-pr-merge-guard
         name: external-pr-merge-guard hook regression (#2307)
-        entry: bash ./hooks-plugin/hooks/test-external-pr-merge-guard.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-external-pr-merge-guard.sh
         language: system
-        files: '^hooks-plugin/hooks/(external-pr-merge-guard\.sh|test-external-pr-merge-guard\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(external-pr-merge-guard\.sh|test-external-pr-merge-guard\.sh)$'
         pass_filenames: false
       - id: test-git-stash-reminder
         name: git-stash-reminder namespace/age/write-once + satisfiable-block invariants (#2306, #2686)
-        entry: bash ./hooks-plugin/hooks/test-git-stash-reminder.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-git-stash-reminder.sh
         language: system
         # Covers both halves of the pair: the Stop hook and its SessionStart initializer.
-        files: '^hooks-plugin/hooks/(git-stash-reminder\.sh|git-stash-session-init\.sh|test-git-stash-reminder\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(git-stash-reminder\.sh|git-stash-session-init\.sh|test-git-stash-reminder\.sh)$'
         pass_filenames: false
       - id: test-no-calendar-estimates
         name: no-calendar-estimates hook detection regression (#2574)
-        entry: bash ./hooks-plugin/hooks/test-no-calendar-estimates.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-no-calendar-estimates.sh
         language: system
-        files: '^hooks-plugin/hooks/(no-calendar-estimates\.sh|test-no-calendar-estimates\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(no-calendar-estimates\.sh|test-no-calendar-estimates\.sh)$'
         pass_filenames: false
       - id: test-repo-deletion-safety
         name: repo-deletion-safety hook regression (#2454)
-        entry: bash ./hooks-plugin/hooks/test-repo-deletion-safety.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh
         language: system
-        files: '^hooks-plugin/hooks/(repo-deletion-safety\.sh|test-repo-deletion-safety\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(repo-deletion-safety\.sh|test-repo-deletion-safety\.sh)$'
         pass_filenames: false
       - id: test-workflow-scale-guard
         name: workflow-scale-guard hook regression
-        entry: bash ./hooks-plugin/hooks/test-workflow-scale-guard.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-workflow-scale-guard.sh
         language: system
-        files: '^hooks-plugin/hooks/(workflow-scale-guard\.sh|workflow-scale-estimate\.py|test-workflow-scale-guard\.sh|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py))$'
+        files: '^plugins/hooks-plugin/hooks/(workflow-scale-guard\.sh|workflow-scale-estimate\.py|test-workflow-scale-guard\.sh|lib/(workflow-scale-parse\.cjs|workflow-scale-estimate-fallback\.py))$'
         pass_filenames: false
       - id: test-subagent-count-tripwire
         name: subagent-count-tripwire hook regression
-        entry: bash ./hooks-plugin/hooks/test-subagent-count-tripwire.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-subagent-count-tripwire.sh
         language: system
-        files: '^hooks-plugin/hooks/(subagent-count-tripwire\.sh|test-subagent-count-tripwire\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(subagent-count-tripwire\.sh|test-subagent-count-tripwire\.sh)$'
         pass_filenames: false
       - id: test-secret-protection
         name: secret-protection hook regression
-        entry: bash ./hooks-plugin/hooks/test-secret-protection.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-secret-protection.sh
         language: system
-        files: '^hooks-plugin/hooks/(secret-protection\.sh|test-secret-protection\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(secret-protection\.sh|test-secret-protection\.sh)$'
         pass_filenames: false
       - id: test-task-completeness
         name: task-completeness hook regression
-        entry: bash ./hooks-plugin/hooks/test-task-completeness.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-task-completeness.sh
         language: system
-        files: '^hooks-plugin/hooks/(task-completeness\.sh|test-task-completeness\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(task-completeness\.sh|test-task-completeness\.sh)$'
         pass_filenames: false
       - id: test-test-verification
         name: test-verification hook regression
-        entry: bash ./hooks-plugin/hooks/test-test-verification.sh
+        entry: bash ./plugins/hooks-plugin/hooks/test-test-verification.sh
         language: system
         # The hook under test is itself named test-verification.sh; its suite is
         # test-test-verification.sh. Both are matched here, neither is the other's typo.
-        files: '^hooks-plugin/hooks/(test-verification\.sh|test-test-verification\.sh)$'
+        files: '^plugins/hooks-plugin/hooks/(test-verification\.sh|test-test-verification\.sh)$'
         pass_filenames: false
       # terraform-plugin ships its own PreToolUse hook, outside hooks-plugin.
       - id: test-validate-terraform-apply
         name: terraform apply gate — command position + reachable remedy (#2506)
-        entry: bash ./terraform-plugin/hooks/test-validate-terraform-apply.sh
+        entry: bash ./plugins/terraform-plugin/hooks/test-validate-terraform-apply.sh
         language: system
-        files: '^terraform-plugin/hooks/(validate-terraform-apply\.sh|test-validate-terraform-apply\.sh)$'
+        files: '^plugins/terraform-plugin/hooks/(validate-terraform-apply\.sh|test-validate-terraform-apply\.sh)$'
         pass_filenames: false
       - id: test-terraform-lock-pipe-guard
         name: terraform state-lock pipe guard — block direct, nudge wrappers (#3849)
-        entry: bash ./terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
+        entry: bash ./plugins/terraform-plugin/hooks/test-terraform-lock-pipe-guard.sh
         language: system
-        files: '^terraform-plugin/hooks/(terraform-lock-pipe-guard\.sh|test-terraform-lock-pipe-guard\.sh)$'
+        files: '^plugins/terraform-plugin/hooks/(terraform-lock-pipe-guard\.sh|test-terraform-lock-pipe-guard\.sh)$'
         pass_filenames: false
       # kubernetes-plugin ships its own PreToolUse hook, outside hooks-plugin.
       - id: test-inject-kubectl-dry-run
         name: kubectl dry-run injector — flag on the parsed node, no allow on compound commands (#2734)
-        entry: bash ./kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
+        entry: bash ./plugins/kubernetes-plugin/hooks/test-inject-kubectl-dry-run.sh
         language: system
-        files: '^kubernetes-plugin/hooks/(inject-kubectl-dry-run\.sh|test-inject-kubectl-dry-run\.sh)$'
+        files: '^plugins/kubernetes-plugin/hooks/(inject-kubectl-dry-run\.sh|test-inject-kubectl-dry-run\.sh)$'
         pass_filenames: false

@@ -244,7 +244,7 @@ ids = "<!-- research-radar-ids: 2609.0000%d -->"
 targets = "<!-- research-radar-targets: %s -->"
 json.dump([
     {"number": 2673, "createdAt": ago(1), "body": "## What\nbody\n" + ids % 1 + "\n"
-        + targets % ".claude/rules/loop-integrity.md evaluate-plugin/skills/evaluate-improve/SKILL.md"},
+        + targets % ".claude/rules/loop-integrity.md plugins/evaluate-plugin/skills/evaluate-improve/SKILL.md"},
     {"number": 2631, "createdAt": ago(max(window - 1, 1)),
         "body": ids % 2 + "\n" + targets % ".claude/rules/loop-integrity.md"},
     {"number": 2573, "createdAt": ago(1), "body": "legacy body\n" + ids % 3},
@@ -253,7 +253,7 @@ json.dump([
     # placeholder; `<path1>` must never be collected as a target.
     {"number": 2697, "createdAt": ago(1), "body": targets % "<path1> <path2>"},
     {"number": 2507, "createdAt": ago(window + 1),
-        "body": targets % "prompt-engineering-plugin/skills/stale-target/SKILL.md"},
+        "body": targets % "plugins/prompt-engineering-plugin/skills/stale-target/SKILL.md"},
 ], open(out + "/issues.json", "w"))
 json.dump([], open(out + "/empty.json", "w"))
 PY
@@ -281,7 +281,7 @@ assert_eq "13: three recent targets listed" "3" "$(lines "$out")"
 assert_eq "13: this week's target names its issue" "yes" "$(has "$out" '.claude/rules/loop-integrity.md #2673 ')"
 assert_eq "13: a target just inside the window is kept" "yes" "$(has "$out" '.claude/rules/loop-integrity.md #2631 ')"
 assert_eq "13: every path in a multi-target block is listed" "yes" \
-  "$(has "$out" 'evaluate-plugin/skills/evaluate-improve/SKILL.md #2673 ')"
+  "$(has "$out" 'plugins/evaluate-plugin/skills/evaluate-improve/SKILL.md #2673 ')"
 assert_eq "13: a target just outside the window is dropped" "no" "$(has "$out" 'stale-target')"
 assert_eq "13: a legacy ids-only issue contributes nothing" "no" "$(has "$out" '#2573')"
 assert_eq "13: a null body contributes nothing" "no" "$(has "$out" '#2600')"

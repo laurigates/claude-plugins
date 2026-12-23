@@ -19,15 +19,15 @@
 # link, and its block reason names that option too.
 #
 # WHY A DEDICATED SCRIPT
-# The artefact is a prompt string inside git-plugin/hooks.json, so neither
+# The artefact is a prompt string inside plugins/git-plugin/hooks.json, so neither
 # plugin-compliance-check.sh (SKILL.md files) nor the bash hook's suite
-# (git-plugin/hooks/test-validate-pr-issue-links.sh) reaches it.
+# (plugins/git-plugin/hooks/test-validate-pr-issue-links.sh) reaches it.
 #
 # Each rule is a concept with accepted spellings, so a reword passes and a
 # revert fails (.claude/rules/regression-testing.md).
 #
 # Output: KEY=VALUE per .claude/rules/structured-script-output.md.
-#   --hooks-json PATH  file to inspect (default: git-plugin/hooks.json)
+#   --hooks-json PATH  file to inspect (default: plugins/git-plugin/hooks.json)
 #   --strict           exit 1 when ISSUE_COUNT > 0
 # Exit: 0 clean (or non-strict with findings), 1 strict with findings,
 #       2 unknown argument.
@@ -35,7 +35,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOOKS_JSON="$ROOT_DIR/git-plugin/hooks.json"
+HOOKS_JSON="$ROOT_DIR/plugins/git-plugin/hooks.json"
 STRICT=0
 MATCHER="mcp__github__create_pull_request"
 

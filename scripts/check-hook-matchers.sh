@@ -23,7 +23,7 @@
 #
 # SCOPE
 # <plugin>/hooks.json, <plugin>/hooks/hooks.json and the inline `hooks` of
-# <plugin>/.claude-plugin/plugin.json, for every top-level *-plugin directory.
+# <plugin>/.claude-plugin/plugin.json, for every top-level plugins/*-plugin directory.
 # A scan that finds no hook JSON is STATUS=ERROR TYPE=nothing_scanned, never a
 # silent OK.
 #
@@ -66,9 +66,9 @@ EXACT = re.compile(r"^[A-Za-z0-9_\-, |]*$")
 PERMISSION_RULE = re.compile(r"^\s*[A-Za-z_][A-Za-z0-9_]*\(")
 
 files = sorted(
-    set(glob.glob("*-plugin/hooks.json"))
-    | set(glob.glob("*-plugin/hooks/hooks.json"))
-    | set(glob.glob("*-plugin/.claude-plugin/plugin.json"))
+    set(glob.glob("plugins/*-plugin/hooks.json"))
+    | set(glob.glob("plugins/*-plugin/hooks/hooks.json"))
+    | set(glob.glob("plugins/*-plugin/.claude-plugin/plugin.json"))
 )
 
 issues = []
@@ -114,7 +114,7 @@ for path in files:
                 ))
 
 if scanned == 0:
-    issues.append(("nothing_scanned", "found no *-plugin hook JSON under the project dir"))
+    issues.append(("nothing_scanned", "found no plugins/*-plugin hook JSON under the project dir"))
 
 print("=== HOOK MATCHERS ===")
 print(f"FILES_SCANNED={scanned}")

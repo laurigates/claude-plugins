@@ -122,7 +122,8 @@ if [ "$issue_count" -eq 0 ]; then
     fi
     while IFS= read -r jp; do
       [ -n "$jp" ] || continue
-      expected="${jp//$example_name/$sample_name}"
+      # Package keys are paths (plugins/new-plugin); a jsonpath names the plugin.
+      expected="${jp//${example_name##*/}/${sample_name##*/}}"
       jq -e --arg n "$sample_name" --arg p "$expected" \
         '[.packages[$n]["extra-files"][]? | .jsonpath] | index($p) != null' "$config" >/dev/null \
         || add_issue ERROR example_jsonpath "example jsonpath $jp has no counterpart in config package $sample_name"

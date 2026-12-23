@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pointer: the image generator ships with tools-plugin:generate-image (#3669).
 
-The script lives at tools-plugin/skills/generate-image/scripts/nano_banana_pro.py,
+The script lives at plugins/tools-plugin/skills/generate-image/scripts/nano_banana_pro.py,
 where the skill runs it as ${CLAUDE_SKILL_DIR}/scripts/nano_banana_pro.py. This
 file runs that copy, so callers of the old path keep working until they move.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 TARGET = (
     Path(__file__).resolve().parents[2]
-    / "tools-plugin/skills/generate-image/scripts/nano_banana_pro.py"
+    / "plugins/tools-plugin/skills/generate-image/scripts/nano_banana_pro.py"
 )
 
 if __name__ == "__main__":

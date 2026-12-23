@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "include-component-in-tag": true,
   "packages": {
-    "accessibility-plugin": {
+    "plugins/accessibility-plugin": {
       "component": "accessibility-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -40,7 +40,7 @@
         }
       ]
     },
-    "agent-patterns-plugin": {
+    "plugins/agent-patterns-plugin": {
       "component": "agent-patterns-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -78,7 +78,7 @@
         }
       ]
     },
-    "agents-plugin": {
+    "plugins/agents-plugin": {
       "component": "agents-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -116,7 +116,7 @@
         }
       ]
     },
-    "android-play-plugin": {
+    "plugins/android-play-plugin": {
       "component": "android-play-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -154,7 +154,7 @@
         }
       ]
     },
-    "api-plugin": {
+    "plugins/api-plugin": {
       "component": "api-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -192,7 +192,7 @@
         }
       ]
     },
-    "audio-plugin": {
+    "plugins/audio-plugin": {
       "component": "audio-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -230,7 +230,7 @@
         }
       ]
     },
-    "bevy-plugin": {
+    "plugins/bevy-plugin": {
       "component": "bevy-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -268,7 +268,7 @@
         }
       ]
     },
-    "bios-plugin": {
+    "plugins/bios-plugin": {
       "component": "bios-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -306,7 +306,7 @@
         }
       ]
     },
-    "blog-plugin": {
+    "plugins/blog-plugin": {
       "component": "blog-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -344,7 +344,7 @@
         }
       ]
     },
-    "blueprint-plugin": {
+    "plugins/blueprint-plugin": {
       "component": "blueprint-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -382,7 +382,7 @@
         }
       ]
     },
-    "cloud-plugin": {
+    "plugins/cloud-plugin": {
       "component": "cloud-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -420,7 +420,7 @@
         }
       ]
     },
-    "code-quality-plugin": {
+    "plugins/code-quality-plugin": {
       "component": "code-quality-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -458,7 +458,7 @@
         }
       ]
     },
-    "codebase-attributes-plugin": {
+    "plugins/codebase-attributes-plugin": {
       "component": "codebase-attributes-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -496,7 +496,7 @@
         }
       ]
     },
-    "comfyui-plugin": {
+    "plugins/comfyui-plugin": {
       "component": "comfyui-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -534,7 +534,7 @@
         }
       ]
     },
-    "communication-plugin": {
+    "plugins/communication-plugin": {
       "component": "communication-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -572,7 +572,7 @@
         }
       ]
     },
-    "component-patterns-plugin": {
+    "plugins/component-patterns-plugin": {
       "component": "component-patterns-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -610,7 +610,7 @@
         }
       ]
     },
-    "configure-plugin": {
+    "plugins/configure-plugin": {
       "component": "configure-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -648,7 +648,7 @@
         }
       ]
     },
-    "container-plugin": {
+    "plugins/container-plugin": {
       "component": "container-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -686,7 +686,7 @@
         }
       ]
     },
-    "css-plugin": {
+    "plugins/css-plugin": {
       "component": "css-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -724,7 +724,7 @@
         }
       ]
     },
-    "documentation-plugin": {
+    "plugins/documentation-plugin": {
       "component": "documentation-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -762,7 +762,7 @@
         }
       ]
     },
-    "embedded-plugin": {
+    "plugins/embedded-plugin": {
       "component": "embedded-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -800,7 +800,7 @@
         }
       ]
     },
-    "evaluate-plugin": {
+    "plugins/evaluate-plugin": {
       "component": "evaluate-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -838,7 +838,7 @@
         }
       ]
     },
-    "feedback-plugin": {
+    "plugins/feedback-plugin": {
       "component": "feedback-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -876,7 +876,7 @@
         }
       ]
     },
-    "finops-plugin": {
+    "plugins/finops-plugin": {
       "component": "finops-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -914,7 +914,7 @@
         }
       ]
     },
-    "foundryvtt-plugin": {
+    "plugins/foundryvtt-plugin": {
       "component": "foundryvtt-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -952,7 +952,7 @@
         }
       ]
     },
-    "git-plugin": {
+    "plugins/git-plugin": {
       "component": "git-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -990,7 +990,7 @@
         }
       ]
     },
-    "github-actions-plugin": {
+    "plugins/github-actions-plugin": {
       "component": "github-actions-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1028,7 +1028,7 @@
         }
       ]
     },
-    "health-plugin": {
+    "plugins/health-plugin": {
       "component": "health-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1066,7 +1066,7 @@
         }
       ]
     },
-    "home-assistant-plugin": {
+    "plugins/home-assistant-plugin": {
       "component": "home-assistant-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1104,7 +1104,7 @@
         }
       ]
     },
-    "homebrew-plugin": {
+    "plugins/homebrew-plugin": {
       "component": "homebrew-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1142,7 +1142,7 @@
         }
       ]
     },
-    "hooks-plugin": {
+    "plugins/hooks-plugin": {
       "component": "hooks-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1180,7 +1180,7 @@
         }
       ]
     },
-    "kernel-plugin": {
+    "plugins/kernel-plugin": {
       "component": "kernel-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1223,7 +1223,7 @@
         }
       ]
     },
-    "kitty-plugin": {
+    "plugins/kitty-plugin": {
       "component": "kitty-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1261,7 +1261,7 @@
         }
       ]
     },
-    "kubernetes-plugin": {
+    "plugins/kubernetes-plugin": {
       "component": "kubernetes-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1299,7 +1299,7 @@
         }
       ]
     },
-    "langchain-plugin": {
+    "plugins/langchain-plugin": {
       "component": "langchain-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1337,7 +1337,7 @@
         }
       ]
     },
-    "linux-plugin": {
+    "plugins/linux-plugin": {
       "component": "linux-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1375,7 +1375,7 @@
         }
       ]
     },
-    "macos-plugin": {
+    "plugins/macos-plugin": {
       "component": "macos-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1413,7 +1413,7 @@
         }
       ]
     },
-    "migration-patterns-plugin": {
+    "plugins/migration-patterns-plugin": {
       "component": "migration-patterns-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1451,7 +1451,7 @@
         }
       ]
     },
-    "networking-plugin": {
+    "plugins/networking-plugin": {
       "component": "networking-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1489,7 +1489,7 @@
         }
       ]
     },
-    "obsidian-plugin": {
+    "plugins/obsidian-plugin": {
       "component": "obsidian-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1527,7 +1527,7 @@
         }
       ]
     },
-    "project-plugin": {
+    "plugins/project-plugin": {
       "component": "project-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1565,7 +1565,7 @@
         }
       ]
     },
-    "prompt-engineering-plugin": {
+    "plugins/prompt-engineering-plugin": {
       "component": "prompt-engineering-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1603,7 +1603,7 @@
         }
       ]
     },
-    "prose-plugin": {
+    "plugins/prose-plugin": {
       "component": "prose-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1641,7 +1641,7 @@
         }
       ]
     },
-    "python-plugin": {
+    "plugins/python-plugin": {
       "component": "python-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1679,7 +1679,7 @@
         }
       ]
     },
-    "rust-plugin": {
+    "plugins/rust-plugin": {
       "component": "rust-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1717,7 +1717,7 @@
         }
       ]
     },
-    "taskwarrior-plugin": {
+    "plugins/taskwarrior-plugin": {
       "component": "taskwarrior-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1755,7 +1755,7 @@
         }
       ]
     },
-    "terraform-plugin": {
+    "plugins/terraform-plugin": {
       "component": "terraform-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1793,7 +1793,7 @@
         }
       ]
     },
-    "testing-plugin": {
+    "plugins/testing-plugin": {
       "component": "testing-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1831,7 +1831,7 @@
         }
       ]
     },
-    "tools-plugin": {
+    "plugins/tools-plugin": {
       "component": "tools-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1869,7 +1869,7 @@
         }
       ]
     },
-    "typescript-plugin": {
+    "plugins/typescript-plugin": {
       "component": "typescript-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1907,7 +1907,7 @@
         }
       ]
     },
-    "video-plugin": {
+    "plugins/video-plugin": {
       "component": "video-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1945,7 +1945,7 @@
         }
       ]
     },
-    "workflow-orchestration-plugin": {
+    "plugins/workflow-orchestration-plugin": {
       "component": "workflow-orchestration-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -1983,7 +1983,7 @@
         }
       ]
     },
-    "session-plugin": {
+    "plugins/session-plugin": {
       "component": "session-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -2021,7 +2021,7 @@
         }
       ]
     },
-    "software-design-plugin": {
+    "plugins/software-design-plugin": {
       "component": "software-design-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -2059,7 +2059,7 @@
         }
       ]
     },
-    "youtube-plugin": {
+    "plugins/youtube-plugin": {
       "component": "youtube-plugin",
       "release-type": "simple",
       "extra-files": [
@@ -2097,7 +2097,7 @@
         }
       ]
     },
-    "reverse-engineering-plugin": {
+    "plugins/reverse-engineering-plugin": {
       "component": "reverse-engineering-plugin",
       "release-type": "simple",
       "extra-files": [

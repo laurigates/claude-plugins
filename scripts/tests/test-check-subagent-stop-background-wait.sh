@@ -22,7 +22,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 checker="$repo_root/scripts/check-subagent-stop-background-wait.sh"
-real_json="$repo_root/hooks-plugin/.claude-plugin/plugin.json"
+real_json="$repo_root/plugins/hooks-plugin/.claude-plugin/plugin.json"
 
 pass_count=0
 fail_count=0

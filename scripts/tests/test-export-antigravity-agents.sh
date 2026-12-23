@@ -46,10 +46,10 @@ fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 
 # --- Fixture marketplace ---
-mkdir -p "$fixture/src/demo-plugin/agents"
+mkdir -p "$fixture/src/plugins/demo-plugin/agents"
 
 # Agent 1: Opus model + full Claude Code frontmatter
-cat > "$fixture/src/demo-plugin/agents/architect.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/architect.md" <<'MD'
 ---
 name: architect
 model: opus
@@ -71,7 +71,7 @@ System architecture body line.
 MD
 
 # Agent 2: Sonnet model
-cat > "$fixture/src/demo-plugin/agents/coder.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/coder.md" <<'MD'
 ---
 name: coder
 model: sonnet
@@ -82,7 +82,7 @@ description: Fast implementation specialist.
 MD
 
 # Agent 3: Haiku model
-cat > "$fixture/src/demo-plugin/agents/scanner.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/scanner.md" <<'MD'
 ---
 name: scanner
 model: haiku
@@ -93,7 +93,7 @@ description: Quick repo scanner.
 MD
 
 # Agent 4: No model (default to inherit)
-cat > "$fixture/src/demo-plugin/agents/planner.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/planner.md" <<'MD'
 ---
 name: planner
 description: General planner.
@@ -103,7 +103,7 @@ description: General planner.
 MD
 
 # Agent 5: Missing description (must be SKIPPED)
-cat > "$fixture/src/demo-plugin/agents/nodesc.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/nodesc.md" <<'MD'
 ---
 name: nodesc
 model: opus
@@ -113,7 +113,7 @@ model: opus
 MD
 
 # Agent 6: Malformed frontmatter (must be SKIPPED)
-cat > "$fixture/src/demo-plugin/agents/malformed.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/malformed.md" <<'MD'
 ---
 name: [broken unclosed list
 description: Bad YAML
@@ -225,7 +225,7 @@ filtered_out="$(mktemp -d)"
 if [ -z "$filtered_out" ] || [ ! -d "$filtered_out" ]; then echo "mktemp failed" >&2; exit 1; fi
 trap 'rm -rf "$fixture" "$repo_out" "$filtered_out"' EXIT
 python3 "$exporter" "$repo_root" "$filtered_out/a" agents-plugin >/dev/null
-expected_h="$(find "$repo_root/agents-plugin/agents" -maxdepth 1 -name '*.md' | wc -l | tr -d ' ')"
+expected_h="$(find "$repo_root/plugins/agents-plugin/agents" -maxdepth 1 -name '*.md' | wc -l | tr -d ' ')"
 got_h="$(find "$filtered_out/a/agents" -name agent.md | wc -l | tr -d ' ')"
 assert "agents-plugin filter exports exactly agents-plugin's $expected_h agents (got $got_h)" \
   "$([ "$expected_h" -gt 0 ] && [ "$got_h" -eq "$expected_h" ] && echo true || echo false)"

@@ -60,7 +60,7 @@ cd "$proj_dir" || { echo "check-agent-turn-budget.sh: cannot cd to $proj_dir" >&
 plugin_dirs=()
 while IFS= read -r -d '' plugin_dir; do
   plugin_dirs+=("$plugin_dir")
-done < <(find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0)
+done < <(find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0)
 
 agent_files=()
 if [ ${#plugin_dirs[@]} -gt 0 ]; then

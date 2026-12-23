@@ -6,7 +6,7 @@ This directory contains [Blueprint Development](https://github.com/laurigates/cl
 
 `claude-plugins` is the upstream of `blueprint-plugin`. That makes naïve use of the derive/generate tasks dangerous:
 
-- **`derive-plans`** (which now subsumes the former `derive-prd` / `derive-adr`) mines git history and `README.md` to invent PRDs/ADRs/PRPs. Here, git history is dominated by plugin-feature commits (`feat(blueprint-plugin): ...`) and 39 `*-plugin/SKILL.md` files look like requirements documents to a naïve scanner. Synthesised PRDs would treat plugin work as project requirements.
+- **`derive-plans`** (which now subsumes the former `derive-prd` / `derive-adr`) mines git history and `README.md` to invent PRDs/ADRs/PRPs. Here, git history is dominated by plugin-feature commits (`feat(blueprint-plugin): ...`) and 39 `plugins/*-plugin/SKILL.md` files look like requirements documents to a naïve scanner. Synthesised PRDs would treat plugin work as project requirements.
 - **`derive-rules` / `generate-rules`** write into `.claude/rules/`, which holds hand-curated rules (the source of truth for plugin conventions, shared with every marketplace user). `derive-rules` can overwrite one by hash comparison, and any generated rule would compete with the hand-written ones for always-loaded context (`.claude/rules/context-engineering.md`).
 - **`claude-md`** offers a "regenerate completely" option that would discard 230+ lines of hand-curated convention guidance in `CLAUDE.md` if accepted by mistake.
 
@@ -70,10 +70,10 @@ Curated AI context lives in `.claude/rules/` (hand-written here); the former `ai
 | Scope | Effect | Use for |
 |-------|--------|---------|
 | `chore(blueprint): …` | No version bump | Manifest bookkeeping, sync runs, ID assignments |
-| `feat(blueprint-plugin): …` | Minor version bump on `blueprint-plugin` | Skill changes inside `blueprint-plugin/` |
-| `fix(blueprint-plugin): …` | Patch version bump | Bug fixes inside `blueprint-plugin/` |
+| `feat(blueprint-plugin): …` | Minor version bump on `blueprint-plugin` | Skill changes inside `plugins/blueprint-plugin/` |
+| `fix(blueprint-plugin): …` | Patch version bump | Bug fixes inside `plugins/blueprint-plugin/` |
 
-The `blueprint` scope exists to keep dogfooding commits legible in the changelog — it is **not** what stops them publishing the plugin. release-please routes a commit to every package whose directory it touches, regardless of scope (`.claude/rules/conventional-commits.md`). What actually protects the plugin is the `chore` **type** (no bump) plus keeping these edits under `docs/blueprint/`. A `fix(blueprint): …` touching a file inside `blueprint-plugin/` **would** publish.
+The `blueprint` scope exists to keep dogfooding commits legible in the changelog — it is **not** what stops them publishing the plugin. release-please routes a commit to every package whose directory it touches, regardless of scope (`.claude/rules/conventional-commits.md`). What actually protects the plugin is the `chore` **type** (no bump) plus keeping these edits under `docs/blueprint/`. A `fix(blueprint): …` touching a file inside `plugins/blueprint-plugin/` **would** publish.
 
 ## Re-enabling tasks
 

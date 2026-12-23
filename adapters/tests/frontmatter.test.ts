@@ -74,9 +74,9 @@ describe("whole-corpus diff vs Bun.YAML.parse", () => {
   // Every real */skills/*/SKILL.md in the checkout (406 at design time).
   const skillFiles: string[] = [];
   if (haveYaml) {
-    for (const top of readdirSync(REPO_ROOT, { withFileTypes: true })) {
+    for (const top of readdirSync(join(REPO_ROOT, "plugins"), { withFileTypes: true })) {
       if (!top.isDirectory() || !top.name.endsWith("-plugin")) continue;
-      const skillsDir = join(REPO_ROOT, top.name, "skills");
+      const skillsDir = join(REPO_ROOT, "plugins", top.name, "skills");
       let dirs: string[] = [];
       try {
         dirs = readdirSync(skillsDir);

@@ -160,7 +160,7 @@ methodology's own routes work as written.
 |-------|------------|
 | Automation committing a work order | `blueprint-autopilot` and the level-3 autorun prompt still say "draft only"; both are bounded per pass. The level-3 executor stays behind the deterministic `blueprint-wo-guard.sh` label and budget gate |
 | A work order created without review | Both skills keep their closing `AskUserQuestion` menus in normal interaction mode, and a direct slash command stays fully interactive at every level (ADR-0020 § Interaction mode) |
-| The corpus teaching the reversed rule | Rewritten in the same commit: `blueprint-autopilot`, `blueprint-autonomy-level3/REFERENCE.md`, the autorun template prompt, the v3.3-to-v3.4 migration, `blueprint-plugin/README.md`, the two story-skill handoffs and their #1906 test, and the guard's header comment |
+| The corpus teaching the reversed rule | Rewritten in the same commit: `blueprint-autopilot`, `blueprint-autonomy-level3/REFERENCE.md`, the autorun template prompt, the v3.3-to-v3.4 migration, `plugins/blueprint-plugin/README.md`, the two story-skill handoffs and their #1906 test, and the guard's header comment |
 
 ## Related ADRs
 

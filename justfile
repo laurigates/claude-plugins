@@ -88,7 +88,7 @@ lint-shell *args:
 # Report drift between the ComfyUI pack fleet and the scaffold template
 [group: "lint"]
 lint-fleet-drift *args:
-    ./comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py {{args}}
+    ./plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py {{args}}
 
 # Run all lint checks
 [group: "lint"]
@@ -123,7 +123,7 @@ lint-all: lint-context-commands lint-compliance lint-health lint-infra lint-task
 # Semantic-tier config drift: embedding overlap and promotion candidates
 [group: "lint"]
 config-drift-semantic *args:
-    uv run --script ./health-plugin/scripts/config-drift.py --format=report --waivers health-plugin/config-drift-waivers.json {{args}}
+    uv run --script ./plugins/health-plugin/scripts/config-drift.py --format=report --waivers plugins/health-plugin/config-drift-waivers.json {{args}}
 
 # Re-derive the T_PROMOTE distribution over a corpus (dev-only; see the
 # constant's comment for the numbers this produced on 2026-08-29). Point --root
@@ -131,7 +131,7 @@ config-drift-semantic *args:
 # Measure the promotion-band distribution used to set T_PROMOTE
 [group: "lint"]
 config-drift-calibrate *args:
-    uv run --script ./health-plugin/scripts/config-drift.py --calibrate {{args}}
+    uv run --script ./plugins/health-plugin/scripts/config-drift.py --calibrate {{args}}
 
 ####################
 # Testing
@@ -145,7 +145,7 @@ test-skill-scripts *args:
 # Mutation probe: mutate a file with a sed expression, run a gate, restore the file, report MUTANT=killed|survived. Usage: just mutation-check [-E] <path> <sed-expr> -- <gate command...>
 [group: "test"]
 mutation-check *args:
-    ./agent-patterns-plugin/skills/parallel-agent-dispatch/scripts/mutation-check.sh "$@"
+    ./plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/scripts/mutation-check.sh "$@"
 
 ####################
 # GitHub

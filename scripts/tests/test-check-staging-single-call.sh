@@ -16,7 +16,7 @@ if [ -z "$tmp_root" ] || [ ! -d "$tmp_root" ]; then
 fi
 trap 'rm -rf "$tmp_root"' EXIT
 
-SKILL_REL="git-plugin/skills/git-local-hazards/SKILL.md"
+SKILL_REL="plugins/git-plugin/skills/git-local-hazards/SKILL.md"
 
 make_fixture() {
   local name="$1" body="$2"
@@ -70,12 +70,12 @@ assert "D: rule copy fails" 1 one_pathspec_per "$root_d"
 
 # E: a release-please CHANGELOG.md naming the old wording is skipped
 root_e="$(make_fixture e "$GOOD_BODY")"
-printf '## 1.0.0 (2026-01-01)\n* drop one pathspec per git add\n' >"$root_e/git-plugin/CHANGELOG.md"
+printf '## 1.0.0 (2026-01-01)\n* drop one pathspec per git add\n' >"$root_e/plugins/git-plugin/CHANGELOG.md"
 assert "E: CHANGELOG.md skipped" 0 "" "$root_e"
 
 # F: plugin dir with no markdown is a misfired walk, not a clean pass
 root_f="$tmp_root/f"
-mkdir -p "$root_f/empty-plugin"
+mkdir -p "$root_f/plugins/empty-plugin"
 assert "F: zero markdown discovered fails" 1 nothing_scanned "$root_f"
 
 echo "PASSED=$pass FAILED=$fail"

@@ -67,8 +67,8 @@ cp "$audit_script" "$fixture/scripts/audit-skill-descriptions.py"
 
 # Three skills stored under the canonical SKILL.md name...
 for slug in alpha beta gamma; do
-  mkdir -p "$fixture/fixture-plugin/skills/$slug"
-  cat >"$fixture/fixture-plugin/skills/$slug/SKILL.md" <<EOF
+  mkdir -p "$fixture/plugins/fixture-plugin/skills/$slug"
+  cat >"$fixture/plugins/fixture-plugin/skills/$slug/SKILL.md" <<EOF
 ---
 name: $slug
 description: Fixture skill $slug. Use when exercising the discovery dedup guard.
@@ -85,8 +85,8 @@ done
 # where only the second glob sees it (see scripts/check-skill-filename-case.sh
 # — 45 skills once carried this name). It is deliberately left un-linked below
 # so the case-sensitive run really does exercise the lowercase-only path.
-mkdir -p "$fixture/fixture-plugin/skills/delta"
-cat >"$fixture/fixture-plugin/skills/delta/skill.md" <<'EOF'
+mkdir -p "$fixture/plugins/fixture-plugin/skills/delta"
+cat >"$fixture/plugins/fixture-plugin/skills/delta/skill.md" <<'EOF'
 ---
 name: delta
 description: Fixture skill delta stored lowercase. Use when checking case-sensitive discovery.
@@ -104,8 +104,8 @@ DUPLICATED_SKILLS=3   # alpha, beta, gamma — delta stays lowercase-only
 # case-insensitive one these links fail (EEXIST) and the duplication already
 # exists — either way the condition below holds.
 for slug in alpha beta gamma; do
-  ln "$fixture/fixture-plugin/skills/$slug/SKILL.md" \
-     "$fixture/fixture-plugin/skills/$slug/skill.md" 2>/dev/null || true
+  ln "$fixture/plugins/fixture-plugin/skills/$slug/SKILL.md" \
+     "$fixture/plugins/fixture-plugin/skills/$slug/skill.md" 2>/dev/null || true
 done
 
 # --- Fixture validity guard -------------------------------------------------
@@ -122,7 +122,7 @@ from pathlib import Path
 root = Path(sys.argv[1])
 naive = []
 inodes = set()
-for plugin_dir in sorted(root.glob("*-plugin")):
+for plugin_dir in sorted(root.glob("plugins/*-plugin")):
     skills_dir = plugin_dir / "skills"
     for pattern in ("SKILL.md", "skill.md"):
         for p in sorted(skills_dir.rglob(pattern)):

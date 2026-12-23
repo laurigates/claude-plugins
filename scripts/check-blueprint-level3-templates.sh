@@ -2,7 +2,7 @@
 # check-blueprint-level3-templates.sh — semantic guard for the ADR-0020 level-3
 # workflow templates (issue #2005).
 #
-# The two templates live in blueprint-plugin/templates/*.workflow.yml, OUTSIDE
+# The two templates live in plugins/blueprint-plugin/templates/*.workflow.yml, OUTSIDE
 # .github/workflows/, so neither `check-workflow-model.sh` (globs
 # .github/workflows/*.yml) nor the `actionlint` pre-commit hook (same scope)
 # lints them. This guard pins the invariants a bulk edit could silently break:
@@ -37,7 +37,7 @@ if [ -z "$project_dir" ]; then
     project_dir="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 fi
 
-tdir="${project_dir}/blueprint-plugin/templates"
+tdir="${project_dir}/plugins/blueprint-plugin/templates"
 autorun="${tdir}/blueprint-autorun.workflow.yml"
 wo="${tdir}/blueprint-wo-execute.workflow.yml"
 

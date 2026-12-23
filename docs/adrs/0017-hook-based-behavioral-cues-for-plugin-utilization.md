@@ -17,7 +17,7 @@ github-issues:
 
 # ADR-0017: Hook-Based Behavioral Cues for Multi-Plugin Utilization
 
-> **Accepted (2026-11-02):** in effect. The worked example ships as `blueprint-plugin/hooks/blueprint-structural-cue.sh`, registered in `blueprint-plugin/hooks.json` and tested by `test-blueprint-structural-cue.sh`.
+> **Accepted (2026-11-02):** in effect. The worked example ships as `plugins/blueprint-plugin/hooks/blueprint-structural-cue.sh`, registered in `plugins/blueprint-plugin/hooks.json` and tested by `test-blueprint-structural-cue.sh`.
 
 > **Amended in part (2026-08-06, issue #2275):** every claim below about
 > `hookSpecificOutput.updatedToolOutput` as a general point-of-performance cue
@@ -64,11 +64,11 @@ runs at lifecycle events) and **skills** (markdown the model reads):
   `hooks/bash-antipatterns-teach.sh` (PostToolUse) appends a corrective hint via
   `updatedToolOutput` and **deduplicates per session** under
   `${TMPDIR}/claude-bash-teach-seen/<session_id>`.
-  `session-plugin/hooks/session-spinup-nudge.sh` (SessionStart) injects
+  `plugins/session-plugin/hooks/session-spinup-nudge.sh` (SessionStart) injects
   `additionalContext` offering `session-spinup`; `session-end-nudge.sh` (Stop)
   offers `session-end` — both fire at most once per session.
 - **Poka-yoke / defect prevention** is the loud-failure contract in
-  `agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md`, which mandates
+  `plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md`, which mandates
   a `status: success|partial|failed` return so a one-word `Terminal.` cannot
   pass as success (#1422), with optional `SubagentStop` enforcement.
 
@@ -176,9 +176,9 @@ check blueprint context. This ADR specifies it; implementation is a follow-up PR
   without it *ends the turn*. Cue text, ≤25 words: *"Structural change detected
   (manifest / public API / ADR). Consider `/blueprint:blueprint-derive-plans` or
   `blueprint-adr-validate` to keep blueprint context current."*
-- **Wiring.** `blueprint-plugin/hooks/blueprint-structural-cue.sh`, registered
-  under `PostToolUse` (matcher `Edit|Write`) in `blueprint-plugin/hooks.json`
-  — which `blueprint-plugin/.claude-plugin/plugin.json` points at via its
+- **Wiring.** `plugins/blueprint-plugin/hooks/blueprint-structural-cue.sh`, registered
+  under `PostToolUse` (matcher `Edit|Write`) in `plugins/blueprint-plugin/hooks.json`
+  — which `plugins/blueprint-plugin/.claude-plugin/plugin.json` points at via its
   `"hooks": "./hooks.json"` key. *(Amended: `hooks.json` is the file that carries
   the registration, and therefore the `continueOnBlock: true` the corrected
   channel requires on **both** the `Write` and `Edit` entries.)*
@@ -269,7 +269,7 @@ firing, per-session dedup, one terse line, cheapest event — all still hold, an
 `decision:block` + `continueOnBlock` carries the same replay cost as
 `updatedToolOutput`. What it changes is the cost *shape* on `Edit|Write`: two
 cue hooks now share one channel on one event, which is documented in
-`blueprint-plugin/docs/behavioral-cue-registry.md` § Collision Audit.
+`plugins/blueprint-plugin/docs/behavioral-cue-registry.md` § Collision Audit.
 
 **Why the Risks-table mitigation didn't catch it.** "Regression test pins the
 field name" was too weak by one level of abstraction — the field *name* was
@@ -281,8 +281,8 @@ A cue-hook regression test must therefore (a) feed the **harness's real
 `tool_response` object**, (b) assert the emitted value's **type**, and (c) live
 where `scripts/run-skill-script-tests.sh` discovers it —
 `*/hooks/test-*.sh`. Current suites:
-`blueprint-plugin/hooks/test-blueprint-structural-cue.sh` and
-`hooks-plugin/hooks/test-bash-antipatterns-teach.sh`; the former also gates
+`plugins/blueprint-plugin/hooks/test-blueprint-structural-cue.sh` and
+`plugins/hooks-plugin/hooks/test-bash-antipatterns-teach.sh`; the former also gates
 `hooks.json` on `length == 2 and all(.continueOnBlock == true)`.
 
 ## References
@@ -292,10 +292,10 @@ where `scripts/run-skill-script-tests.sh` discovers it —
 - `.claude/rules/agentic-optimization.md` — machine-readable / compact-output principle
 - `.claude/rules/auto-mode.md` — classifier sees stripped tool results (cue caveat)
 - `.claude/rules/regression-testing.md` — test-per-fix requirement for the worked example
-- `hooks-plugin/hooks/branch-protection.sh`, `bash-antipatterns-teach.sh` — existing gate + cue references
-- `session-plugin/hooks/session-spinup-nudge.sh`, `session-end-nudge.sh` — dedup-per-session nudge pattern
-- `agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md` — loud-failure / poka-yoke contract
+- `plugins/hooks-plugin/hooks/branch-protection.sh`, `bash-antipatterns-teach.sh` — existing gate + cue references
+- `plugins/session-plugin/hooks/session-spinup-nudge.sh`, `session-end-nudge.sh` — dedup-per-session nudge pattern
+- `plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md` — loud-failure / poka-yoke contract
 - [ADR-0003: Auto-Discovery Component Pattern](0003-auto-discovery-component-pattern.md)
 - [ADR-0015: Adopt Agent Teams and Deprecate Manual Orchestration](0015-agent-teams-adoption.md)
 - [ADR-0016: Extract Deterministic Skill Procedure into Structured-Output Scripts](0016-deterministic-script-extraction-for-token-efficiency.md)
-- `blueprint-plugin/docs/behavioral-cue-registry.md` — registry of all cue hooks: events, matchers, channels, dedup keys
+- `plugins/blueprint-plugin/docs/behavioral-cue-registry.md` — registry of all cue hooks: events, matchers, channels, dedup keys

@@ -1,6 +1,6 @@
 name: "Plugin: Config drift audit"
 
-# Runs the semantic tier of health-plugin/scripts/config-drift.py (embedding
+# Runs the semantic tier of plugins/health-plugin/scripts/config-drift.py (embedding
 # overlap + promotion candidates) over this repository's own configuration
 # corpus and comments ONLY what is new since the last run into one rolling
 # issue labelled `drift:config` (#2554; one `drift:<surface>` label per drift
@@ -175,14 +175,14 @@ jobs:
             gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$COMMENT_FILE"
           else
             {
-              echo "Rolling report from \`.github/workflows/config-drift-audit.yml\`: each comment lists only what is new since the previous run. See \`health-plugin/README.md\` for how to read and waive findings."
+              echo "Rolling report from \`.github/workflows/config-drift-audit.yml\`: each comment lists only what is new since the previous run. See \`plugins/health-plugin/README.md\` for how to read and waive findings."
               echo
               cat "$COMMENT_FILE"
               echo
               echo "## Processing"
               echo
               echo "- **Processed by:** Lauri, who reads each run's comment."
-              echo "- **Completed means:** each finding is fixed or waived (\`health-plugin/README.md\`)."
+              echo "- **Completed means:** each finding is fixed or waived (\`plugins/health-plugin/README.md\`)."
               echo "- **Closes:** never; this is a rolling issue. If it is closed, the next run with findings opens a new one. See \`docs/issue-lifecycle.md\`."
             } > "$RUNNER_TEMP/issue-body.md"
             gh issue create --repo "$GITHUB_REPOSITORY" \

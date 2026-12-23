@@ -308,7 +308,7 @@ options:
 
 #### 1. Create `document-detection` Skill
 
-**Location**: `blueprint-plugin/skills/document-detection/skill.md`
+**Location**: `plugins/blueprint-plugin/skills/document-detection/skill.md`
 
 ```yaml
 ---
@@ -431,7 +431,7 @@ When detection leads to document creation, the underlying command logic is reuse
 
 #### 2. Create Document Management Rule Template
 
-**Location**: `blueprint-plugin/templates/document-management-rule.md`
+**Location**: `plugins/blueprint-plugin/templates/document-management-rule.md`
 
 This template is installed to target projects during `/blueprint:init`:
 
@@ -558,7 +558,7 @@ Configure in `docs/blueprint/manifest.json`:
 
 #### 5. Update Plugin Metadata
 
-**File**: `blueprint-plugin/.claude-plugin/plugin.json`
+**File**: `plugins/blueprint-plugin/.claude-plugin/plugin.json`
 
 Add to keywords:
 ```json
@@ -692,11 +692,11 @@ Expected: User prompted about enabling document detection
 | Gate | Command | Expected Outcome |
 |------|---------|------------------|
 | Skill loads | `claude --print "list skills" \| grep document-detection` | Skill appears in list |
-| Pattern file valid | `head -20 blueprint-plugin/skills/document-detection/skill.md` | Valid YAML frontmatter |
+| Pattern file valid | `head -20 plugins/blueprint-plugin/skills/document-detection/skill.md` | Valid YAML frontmatter |
 | Init modified | `grep -n "document detection" blueprint-plugin/commands/blueprint-init.md` | Section found |
 | Upgrade modified | `grep -n "document detection" blueprint-plugin/commands/blueprint-upgrade.md` | Section found |
-| Keywords updated | `jq '.keywords[]' blueprint-plugin/.claude-plugin/plugin.json \| grep -c document` | >= 1 |
-| No syntax errors | `cat blueprint-plugin/skills/document-detection/skill.md \| head -5` | Valid YAML |
+| Keywords updated | `jq '.keywords[]' plugins/blueprint-plugin/.claude-plugin/plugin.json \| grep -c document` | >= 1 |
+| No syntax errors | `cat plugins/blueprint-plugin/skills/document-detection/skill.md \| head -5` | Valid YAML |
 
 ### Manual Validation Steps
 
@@ -765,22 +765,22 @@ Score >= 7: Ready for execution. Address minor gaps during implementation.
 | `blueprint-plugin/commands/blueprint-generate-skills.md` | Rename/Modify | Rename to `blueprint-generate-rules.md`, output to `.claude/rules/` |
 | `blueprint-plugin/commands/blueprint-generate-commands.md` | Modify | Update paths |
 | `blueprint-plugin/commands/blueprint-feature-tracker-*.md` | Modify | Update feature-tracker path |
-| `blueprint-plugin/skills/blueprint-migration/skill.md` | Modify | Add v3.0 migration |
-| `blueprint-plugin/skills/blueprint-migration/migrations/v2.x-to-v3.0.md` | Create | Migration document |
-| `blueprint-plugin/skills/blueprint-development/SKILL.md` | Modify | Change output from skills to rules |
-| `blueprint-plugin/skills/feature-tracking/SKILL.md` | Modify | Update paths |
-| `blueprint-plugin/templates/blueprint-readme.md` | Create | README for docs/blueprint/ |
+| `plugins/blueprint-plugin/skills/blueprint-migration/skill.md` | Modify | Add v3.0 migration |
+| `plugins/blueprint-plugin/skills/blueprint-migration/migrations/v2.x-to-v3.0.md` | Create | Migration document |
+| `plugins/blueprint-plugin/skills/blueprint-development/SKILL.md` | Modify | Change output from skills to rules |
+| `plugins/blueprint-plugin/skills/feature-tracking/SKILL.md` | Modify | Update paths |
+| `plugins/blueprint-plugin/templates/blueprint-readme.md` | Create | README for docs/blueprint/ |
 
 ### Document Detection Feature - Phases 1-4
 
 | File | Action | Lines Changed (Est.) |
 |------|--------|---------------------|
-| `blueprint-plugin/skills/document-detection/skill.md` | Create | ~150 |
-| `blueprint-plugin/templates/document-management-rule.md` | Modify | Update manifest path |
+| `plugins/blueprint-plugin/skills/document-detection/skill.md` | Create | ~150 |
+| `plugins/blueprint-plugin/templates/document-management-rule.md` | Modify | Update manifest path |
 | `blueprint-plugin/commands/blueprint-init.md` | Modify | +40 (detection option) |
 | `blueprint-plugin/commands/blueprint-upgrade.md` | Modify | +25 (detection option) |
-| `blueprint-plugin/.claude-plugin/plugin.json` | Modify | +3 keywords |
-| `blueprint-plugin/README.md` | Modify | +15 |
+| `plugins/blueprint-plugin/.claude-plugin/plugin.json` | Modify | +3 keywords |
+| `plugins/blueprint-plugin/README.md` | Modify | +15 |
 
 ---
 

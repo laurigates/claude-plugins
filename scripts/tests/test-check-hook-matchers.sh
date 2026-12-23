@@ -54,28 +54,28 @@ expect() {
 # subshell and hand every case the same tree.)
 tree() { mktemp -d "$TMP_ROOT/t.XXXXXX"; }
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" PostToolUse 'Write(docs/adrs/**)'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" PostToolUse 'Write(docs/adrs/**)'
 expect "permission-rule matcher with a path is flagged" "$T" ERROR permission_rule_matcher
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" PreToolUse 'Skill(prp-execute)'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" PreToolUse 'Skill(prp-execute)'
 expect "permission-rule matcher that compiles as a regex is still flagged" "$T" ERROR permission_rule_matcher
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks/hooks.json" PostToolUse 'Write|Edit|Bash'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks/hooks.json" PostToolUse 'Write|Edit|Bash'
 expect "exact tool-name list passes" "$T" OK
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" PreToolUse 'mcp__memory__.*'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" PreToolUse 'mcp__memory__.*'
 expect "compiling regex matcher passes" "$T" OK
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" PreToolUse 'Bash|(Edit'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" PreToolUse 'Bash|(Edit'
 expect "regex matcher that does not compile is flagged" "$T" ERROR invalid_regex_matcher
 
-T=$(tree); write_hooks "$T" "x-plugin/hooks.json" SessionStart 'startup'
-write_hooks "$T" "y-plugin/hooks.json" PreCompact 'auto'
+T=$(tree); write_hooks "$T" "plugins/x-plugin/hooks.json" SessionStart 'startup'
+write_hooks "$T" "plugins/y-plugin/hooks.json" PreCompact 'auto'
 expect "non-tool events are not judged as tool names" "$T" OK
 
-T=$(tree); mkdir -p "$T/x-plugin/.claude-plugin"
+T=$(tree); mkdir -p "$T/plugins/x-plugin/.claude-plugin"
 jq -n '{name: "x", hooks: {PreToolUse: [{matcher: "Edit(src/**)", hooks: [{type: "command", command: "true"}]}]}}' \
-    > "$T/x-plugin/.claude-plugin/plugin.json"
+    > "$T/plugins/x-plugin/.claude-plugin/plugin.json"
 expect "inline plugin.json hooks are scanned" "$T" ERROR permission_rule_matcher
 
 T=$(tree)

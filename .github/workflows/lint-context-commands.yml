@@ -12,7 +12,7 @@ on:
       # check-skill-references.sh and lint-package-references.sh since the
       # 2026-10 split moved skill content into them.
       - '**/skills/**/*.md'
-      - 'taskwarrior-plugin/**/*.md'
+      - 'plugins/taskwarrior-plugin/**/*.md'
       - 'scripts/lint-context-commands.sh'
       - 'scripts/tests/test-lint-context-commands.sh'
       - 'scripts/check-context-command-execution.sh'

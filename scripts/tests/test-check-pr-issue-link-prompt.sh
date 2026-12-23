@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for scripts/check-pr-issue-link-prompt.sh (issues #3404, #3413).
 #
-# Runs the guard over the real git-plugin/hooks.json, over the pre-#3404 prompt
+# Runs the guard over the real plugins/git-plugin/hooks.json, over the pre-#3404 prompt
 # (fails on the three opt-out and three non-closing-ref rules), over the
 # pre-#3413 prompt (fails on exactly the three non-closing-ref rules), and over single
 # mutations of the fixed prompt, so a guard that stops seeing a rule fails here.
@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GUARD="$ROOT_DIR/scripts/check-pr-issue-link-prompt.sh"
 CONTRACT="$ROOT_DIR/scripts/check-structured-output-contract.sh"
-REAL="$ROOT_DIR/git-plugin/hooks.json"
+REAL="$ROOT_DIR/plugins/git-plugin/hooks.json"
 MATCHER="mcp__github__create_pull_request"
 
 WORK=$(mktemp -d) || { echo "mktemp -d failed" >&2; exit 1; }

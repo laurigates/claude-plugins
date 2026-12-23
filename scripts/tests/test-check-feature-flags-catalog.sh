@@ -19,13 +19,13 @@ fail() { printf "  FAIL: %s\n" "$1"; FAIL=$((FAIL + 1)); }
 make_project() {
     local hook_flag="$1" doc_flag="${2:-}"
     local dir; dir="$(mktemp -d)"
-    mkdir -p "$dir/hooks-plugin/docs" "$dir/hooks-plugin/hooks"
+    mkdir -p "$dir/plugins/hooks-plugin/docs" "$dir/plugins/hooks-plugin/hooks"
     {
         echo "# Feature Flags Catalog"
         [ -n "$doc_flag" ] && echo "| \`$doc_flag\` | does a thing | src |"
-    } > "$dir/hooks-plugin/docs/feature-flags.md"
+    } > "$dir/plugins/hooks-plugin/docs/feature-flags.md"
     printf '#!/usr/bin/env bash\n[ "${%s:-}" = "1" ] && exit 0\n' "$hook_flag" \
-        > "$dir/hooks-plugin/hooks/sample.sh"
+        > "$dir/plugins/hooks-plugin/hooks/sample.sh"
     echo "$dir"
 }
 
@@ -95,8 +95,8 @@ rm -rf "$d"
 # not fail by construction. A catalog resolved but no scannable source means the
 # walk misfired, and the only honest verdict is ERROR.
 d=$(mktemp -d)
-mkdir -p "$d/hooks-plugin/docs"
-printf '# Feature Flags Catalog\n' > "$d/hooks-plugin/docs/feature-flags.md"
+mkdir -p "$d/plugins/hooks-plugin/docs"
+printf '# Feature Flags Catalog\n' > "$d/plugins/hooks-plugin/docs/feature-flags.md"
 out=$(bash "$SCRIPT" --project-dir "$d" --strict 2>&1); rc=$?
 if [ "$rc" -eq 1 ] \
    && grep -qx "STATUS=ERROR" <<<"$out" \
@@ -123,7 +123,7 @@ CONTRACT="$(cd "$(dirname "$0")/.." && pwd)/check-structured-output-contract.sh"
 valid() { printf '%s\n' "$1" | bash "$CONTRACT" --validate - >/dev/null 2>&1; }
 d=$(make_project "CLAUDE_HOOKS_ENABLE_SAMPLE" "")
 out=$(bash "$SCRIPT" --project-dir "$d" 2>&1)
-if grep -qx "REASON=missing_from_catalog: CLAUDE_HOOKS_ENABLE_SAMPLE read in a source but absent from hooks-plugin/docs/feature-flags.md" <<<"$out" \
+if grep -qx "REASON=missing_from_catalog: CLAUDE_HOOKS_ENABLE_SAMPLE read in a source but absent from plugins/hooks-plugin/docs/feature-flags.md" <<<"$out" \
    && valid "$out"; then
     pass "missing flag → REASON= names the flag and the block satisfies the contract"
 else
@@ -132,7 +132,7 @@ fi
 rm -rf "$d"
 # Two undocumented flags -> the REASON= names the first and counts the other.
 d=$(make_project "CLAUDE_HOOKS_ENABLE_SAMPLE" "")
-printf '#!/usr/bin/env bash\n[ "${%s:-}" = "1" ] && exit 0\n' "CLAUDE_HOOKS_ENABLE_OTHER" > "$d/hooks-plugin/hooks/other.sh"
+printf '#!/usr/bin/env bash\n[ "${%s:-}" = "1" ] && exit 0\n' "CLAUDE_HOOKS_ENABLE_OTHER" > "$d/plugins/hooks-plugin/hooks/other.sh"
 out=$(bash "$SCRIPT" --project-dir "$d" 2>&1)
 if grep -qx 'ISSUE_COUNT=2' <<<"$out" && grep -q '^REASON=missing_from_catalog: .* (+1 more)$' <<<"$out" && valid "$out"; then
     pass "two missing flags -> REASON= ends in (+1 more) and the block satisfies the contract"
@@ -149,8 +149,8 @@ else
 fi
 rm -rf "$d"
 d=$(mktemp -d)
-mkdir -p "$d/hooks-plugin/docs"
-printf '# Feature Flags Catalog\n' > "$d/hooks-plugin/docs/feature-flags.md"
+mkdir -p "$d/plugins/hooks-plugin/docs"
+printf '# Feature Flags Catalog\n' > "$d/plugins/hooks-plugin/docs/feature-flags.md"
 out=$(bash "$SCRIPT" --project-dir "$d" 2>&1)
 if grep -q '^REASON=nothing_scanned: ' <<<"$out" && valid "$out"; then
     pass "nothing scanned → REASON=nothing_scanned, contract-valid"
@@ -160,7 +160,7 @@ fi
 rm -rf "$d"
 d=$(mktemp -d)
 out=$(bash "$SCRIPT" --project-dir "$d" 2>&1)
-if grep -qx 'REASON=missing_doc: catalog not found at hooks-plugin/docs/feature-flags.md' <<<"$out" && valid "$out"; then
+if grep -qx 'REASON=missing_doc: catalog not found at plugins/hooks-plugin/docs/feature-flags.md' <<<"$out" && valid "$out"; then
     pass "missing catalog → REASON=missing_doc, contract-valid"
 else
     fail "missing_doc should emit a contract-valid REASON=: $out"

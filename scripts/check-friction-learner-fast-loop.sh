@@ -64,7 +64,7 @@ if [ -z "$agent_file" ]; then
   if [ -z "$proj_dir" ]; then
     proj_dir="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
   fi
-  agent_file="$proj_dir/feedback-plugin/agents/friction-learner.md"
+  agent_file="$proj_dir/plugins/feedback-plugin/agents/friction-learner.md"
 fi
 
 if [ ! -f "$agent_file" ]; then
