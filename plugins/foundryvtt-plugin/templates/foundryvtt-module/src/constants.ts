@@ -3,4 +3,4 @@
 export const MODULE_ID = '{{ module_id }}';
 
 /** Human-readable title, used as a console log prefix. */
-export const MODULE_TITLE = '{{ display_name }}';
+export const MODULE_TITLE = {% if display_name contains "'" %}"{{ display_name }}"{% else %}'{{ display_name }}'{% endif %};
