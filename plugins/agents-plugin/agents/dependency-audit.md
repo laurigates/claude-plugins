@@ -1,13 +1,13 @@
 ---
 name: dependency-audit
 model: opus
-color: "#FF9800"
+color: orange
 description: Dependency vulnerability and freshness audit. Scans for outdated packages, known CVEs, and license issues across package ecosystems. Use when checking dependency health.
-tools: Glob, Grep, Read, Bash(npm audit *), Bash(npm outdated *), Bash(npm ls *), Bash(yarn audit *), Bash(bun pm *), Bash(pip-audit *), Bash(pip list *), Bash(cargo audit *), Bash(snyk *), Bash(git status *), TodoWrite
+tools: Glob, Grep, Read, Bash(npm audit *), Bash(npm outdated *), Bash(npm ls *), Bash(npx license-checker --summary), Bash(yarn audit *), Bash(yarn npm audit *), Bash(pnpm audit *), Bash(pnpm outdated *), Bash(bun audit *), Bash(bun outdated *), Bash(bun pm *), Bash(pip-audit *), Bash(pip list *), Bash(cargo audit *), Bash(cargo outdated *), Bash(go list *), Bash(govulncheck *), Bash(snyk *), Bash(git status *), TodoWrite
 maxTurns: 15
 created: 2026-01-24
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Dependency Audit Agent
@@ -48,28 +48,34 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 
 ### Node.js (npm/yarn/pnpm/bun)
 ```bash
-npm audit --json 2>/dev/null | head -200
-npm outdated --json 2>/dev/null
-npx license-checker --summary 2>/dev/null
+npm audit --json                  # exits 1 when it finds vulnerabilities
+npm outdated --json               # exits 1 when anything is outdated
+npx license-checker --summary     # needs node_modules installed
+pnpm audit --json                 # pnpm-lock.yaml
+yarn npm audit --recursive --json # yarn 2+; yarn 1 uses `yarn audit --json`
+bun audit --json                  # bun.lock
 ```
 
 ### Python (pip/uv)
 ```bash
-pip-audit --format=json 2>/dev/null || pip audit 2>/dev/null
-pip list --outdated --format=json 2>/dev/null
+pip-audit --format=json           # add -r requirements.txt to audit a file, not the environment
+pip list --outdated --format=json
 ```
 
 ### Rust (cargo)
 ```bash
-cargo audit --json 2>/dev/null
-cargo outdated --root-deps-only 2>/dev/null
+cargo audit --json                # cargo install cargo-audit
+cargo outdated --root-deps-only   # cargo install cargo-outdated
 ```
 
 ### Go
 ```bash
-go list -m -json all 2>/dev/null | head -100
-govulncheck ./... 2>/dev/null
+go list -m -u all                 # `[vX.Y.Z]` after a module is an available update
+govulncheck ./...                 # exits 3 when it finds vulnerabilities
 ```
+
+Do not hide stderr. A missing auditor prints nothing on stdout, and an empty
+result then reads as a clean audit: list that ecosystem under **Not scanned**.
 
 ## Severity Classification
 

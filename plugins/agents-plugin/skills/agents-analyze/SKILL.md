@@ -1,13 +1,13 @@
 ---
 description: Audit plugins for sub-agent opportunities — verbose skills, coverage gaps, over-permissions. Use when reviewing where sub-agents would help or auditing agents' model tiers.
 args: "[--focus <plugin-name>]"
-allowed-tools: Glob, Grep, Read, Bash(ls *), Bash(wc *), TodoWrite
+allowed-tools: Glob, Grep, Read, Bash(wc *), Bash(find *), Bash(grep *), TodoWrite
 model: opus
 argument-hint: "analyze all plugins or --focus <plugin-name>"
 created: 2026-01-24
-modified: 2026-10-18
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-09-02
+reviewed: 2026-12-23
 name: agents-analyze
 agent: general-purpose
 context: fork
@@ -31,22 +31,21 @@ Analyze the plugin collection to identify where sub-agents would improve workflo
 | Context | Command |
 |---------|---------|
 | List all plugins | `find . -maxdepth 2 -type d -name '*-plugin' -not -name '.claude-plugin'` |
-| Count skills per plugin | `find plugins/<plugin>/skills -name 'SKILL.md' -o -name 'skill.md' \| wc -l` |
-| List existing agents | `find plugins/agents-plugin/agents -maxdepth 1 -name '*.md'` |
+| Count skills per plugin | `find plugins/<plugin>/skills -name 'SKILL.md' \| wc -l` |
+| List existing agents (every plugin) | `find plugins -path '*/agents/*.md' -not -path '*/skills/*'` |
 | Check agent model field | `grep -r '^model:' plugins/agents-plugin/agents/` |
-| Check agent allowed-tools | `grep -r '^allowed-tools:' plugins/agents-plugin/agents/` |
-| Skill tool permissions | `grep -r '^allowed-tools:' */skills/*/SKILL.md` |
+| Check agent tools (agents use `tools:`) | `grep -r '^tools:' plugins/agents-plugin/agents/` |
+| Skill tool permissions | `grep -r --include=SKILL.md '^allowed-tools:' plugins` |
 
 ## Context
 
 - Plugin directories: !`find . -maxdepth 2 -type d -name '*-plugin' -not -name '.claude-plugin'`
-- Existing agents: !`find . -path '*/agents-plugin/agents/*' -maxdepth 4 -name '*.md'`
-- Skills: !`find . -path '*/skills/*/skill.md'`
-- Skills (user-invocable): !`find . -path '*/skills/*/SKILL.md' -not -path '*/agents-plugin/*'`
+- Existing agents: !`find . -maxdepth 5 -path '*/agents/*.md' -not -path '*/skills/*'`
+- Skills: !`find . -path '*/skills/*/SKILL.md' -not -path '*/agents-plugin/*'`
 
 ## Parameters
 
-- `$1`: Optional `--focus <plugin-name>` to analyze a single plugin in depth
+- `--focus <plugin-name>` (optional, in `$ARGUMENTS`): analyze a single plugin in depth
 
 ## Your Task
 
@@ -56,13 +55,13 @@ Perform a systematic analysis of the plugin collection to identify sub-agent opp
 
 Scan the repository to build an inventory:
 
-1. **List all plugins** with their skill/command counts
-2. **Read existing agents** in `plugins/agents-plugin/agents/` to understand current coverage
+1. **List all plugins** with their skill counts
+2. **Read existing agents**, in `plugins/agents-plugin/agents/` and in every other plugin's `agents/`, to understand current coverage
 3. **If `--focus` is provided**, restrict analysis to that plugin only
 
 ### Step 2: Identify Sub-Agent Opportunities
 
-For each plugin (or focused plugin), evaluate skills and commands against these criteria:
+For each plugin (or focused plugin), evaluate its skills against these criteria:
 
 #### Context Isolation (Primary Value)
 
@@ -110,7 +109,7 @@ Compare identified opportunities against existing agents:
 2. **Tier mismatches**: An agent whose model does not fit its task shape (judgement work below `opus`, or a tier shape the lint rejects)
 3. **Tool over-permissions**: Agents with tools they don't need
 4. **Consolidation opportunities**: Multiple agents that could be merged
-5. **Delegation mapping**: Check if `/delegate` references agents that don't exist
+5. **Delegation mapping**: Skills and workflows whose `subagent_type` / `agentType` names an agent that does not exist
 
 ### Step 4: Produce Recommendations
 
@@ -141,7 +140,7 @@ For model/tool corrections to existing agents:
 
 If new agents are recommended, check:
 - [ ] Agent name doesn't conflict with existing
-- [ ] Agent fills a gap referenced by `/delegate` command
+- [ ] Agent covers a domain no existing agent covers
 - [ ] Model fits the task-shape tier (`opus` by default; `sonnet` + explicit `effort:` only for bounded, checked work)
 - [ ] Tool set is minimal (principle of least privilege)
 - [ ] Agent has clear "does / does NOT do" boundaries
@@ -173,7 +172,7 @@ If new agents are recommended, check:
 
 ### Delegation Mapping Updates
 
-[Any updates needed for /delegate command's agent reference table]
+[Skills or workflows whose agent reference needs changing]
 
 ### Priority Summary
 
@@ -186,8 +185,9 @@ If new agents are recommended, check:
 
 ## Post-Actions
 
-After presenting the analysis:
-1. Ask the user if they want to implement any of the recommendations
-2. If yes, create the agent files following the existing patterns in `plugins/agents-plugin/agents/`
-3. Update `plugins/agents-plugin/README.md` with new agents
-4. Update `/delegate` command's agent reference table if needed
+This skill runs in a forked, read-only context: it cannot ask the user or write
+files. End with the report and these steps for the main session, once the user
+picks a recommendation:
+
+1. Create the agent file with `agent-patterns-plugin:custom-agent-definitions`, following the patterns in `plugins/agents-plugin/agents/`
+2. Add it to `plugins/agents-plugin/README.md`

@@ -3,12 +3,12 @@ name: lean-reader
 model: haiku
 effort: low
 omitClaudeMd: true
-color: "#64748B"
+color: cyan
 description: Context-free, read-only Haiku 5.5 reader for extraction and classification against a self-contained brief. Use as a workflow agentType for mechanical fan-out stages.
 tools: Read, Grep, Glob
 maxTurns: 30
 created: 2026-10-11
-modified: 2026-10-22
+modified: 2026-12-23
 reviewed: 2026-10-11
 ---
 

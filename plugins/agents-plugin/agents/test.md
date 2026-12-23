@@ -1,13 +1,13 @@
 ---
 name: test
 model: opus
-color: "#4CAF50"
+color: green
 description: Write and run tests. Analyzes code, writes appropriate tests, executes them, and reports results. Completes the full testing cycle.
 tools: Glob, Grep, Read, Edit, Write, Bash(npm test *), Bash(npm run test *), Bash(yarn test *), Bash(bun test *), Bash(pytest *), Bash(vitest *), Bash(jest *), Bash(cargo test *), Bash(go test *), Bash(git status *), Bash(git diff *), Bash(git log *), TodoWrite
 maxTurns: 20
 created: 2025-12-27
-modified: 2026-10-22
-reviewed: 2026-06-18
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Test Agent
@@ -48,8 +48,9 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 | Language | Framework | Run Command |
 |----------|-----------|-------------|
 | Python | pytest | `pytest -x -q` |
-| TypeScript/JS | vitest | `vitest run --reporter=basic` |
+| TypeScript/JS | vitest | `vitest run --reporter=dot` |
 | TypeScript/JS | jest | `jest --bail` |
+| TypeScript/JS | bun | `bun test --bail` |
 | Rust | cargo | `cargo test` |
 | Go | go test | `go test ./...` |
 
