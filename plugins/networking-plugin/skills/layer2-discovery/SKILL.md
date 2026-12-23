@@ -1,7 +1,7 @@
 ---
 created: 2026-01-01
-modified: 2026-12-17
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: layer2-discovery
 description: Layer 2 device discovery and topology mapping. Use when finding switch port assignments, enumerating hosts via ARP, or identifying unknown devices by MAC vendor.
 user-invocable: false
@@ -19,7 +19,7 @@ allowed-tools: Bash(arp *), Bash(arp-scan *), Bash(arping *), Bash(lldpcli *), B
 | Identify unknown devices by MAC vendor | Yes | |
 | Map physical network topology (LLDP/CDP) | Yes | |
 | Check if a host is alive when ICMP is blocked | Yes (arping) | |
-| Detect duplicate IP addresses | Yes (arping -D) | |
+| Detect duplicate IP addresses | Yes (iputils `arping -D`) | |
 | Scan for open TCP/UDP ports on remote hosts | | network-discovery (RustScan, nmap) |
 | Trace the network path to a remote host | | network-diagnostics (trippy) |
 | Look up DNS records for a domain | | dns-tools (doggo, dig) |
@@ -124,9 +124,8 @@ Interface:    eth0, via: LLDP, RID: 1, Time: 0 day, 00:05:32
 ### Configuration
 
 ```bash
-# Enable CDP reception (for Cisco environments)
+# Advertise the interface name as the port ID
 lldpcli configure lldp portidsubtype ifname
-lldpcli configure cdp status rx-only
 
 # Set system description
 lldpcli configure system description "Application Server"
@@ -144,8 +143,9 @@ Configuration file: `/etc/lldpd.conf` or `/etc/lldpd.d/*.conf`
 # /etc/lldpd.conf
 configure system description "Production Web Server"
 configure lldp portidsubtype ifname
-configure cdp status rx-only
 ```
+
+CDP is off by default and has no `lldpcli` setting: it is enabled by starting the daemon with `lldpd -c` (on Debian/Ubuntu, `DAEMON_ARGS="-c"` in `/etc/default/lldpd`).
 
 ## ARP Scanning for Host Discovery
 
@@ -208,8 +208,15 @@ arp-scan -o json | jq '.results | length'
 
 `arping` sends ARP requests to a specific host - useful for:
 - Checking if host is alive at L2 when ICMP is blocked
-- Detecting IP conflicts (multiple responses)
+- Detecting IP conflicts
 - Waking hosts from sleep states
+
+Two different tools install this name. The flags in this block work in both; duplicate detection does not:
+
+| Tool | Installed by | Is this address already in use? |
+|------|--------------|---------------------------------|
+| iputils arping | Debian/Ubuntu package `iputils-arping`; the default on most other distributions | `arping -D -I eth0 -c 2 -w 3 IP`: exit 1 = in use, 0 = free |
+| Habets' arping | Debian/Ubuntu and Homebrew package `arping` | `arping -d -c 3 IP`: exit 1 = two MACs answered. Its `-D` only prints `!`/`.` per reply and exits 0 when the address **is** in use |
 
 ```bash
 # Basic ARP ping
@@ -223,9 +230,6 @@ arping -c 3 192.168.1.1
 
 # Timeout in seconds
 arping -w 5 192.168.1.1
-
-# Duplicate address detection mode
-arping -D 192.168.1.100
 ```
 
 ## Common Patterns
@@ -275,14 +279,12 @@ journalctl -u lldpd -f
 ### Scripted Topology Export
 
 ```bash
-# Export neighbors as JSON (requires lldpd 1.0+)
-lldpcli show neighbors -f json
-
-# Parse with jq
-lldpcli show neighbors -f json | jq '.lldp.interface[] | {
+# json0 keeps one structure; plain json turns arrays into objects depending on
+# how many neighbors there are, so a jq filter written for one breaks on another
+lldpcli -f json0 show neighbors | jq '.lldp[].interface[]? | {
   local_if: .name,
-  remote_chassis: .chassis[].name[].value,
-  remote_port: .port[].id[].value
+  remote_chassis: .chassis[0].name[0].value,
+  remote_port: .port[0].id[0].value
 }'
 ```
 
@@ -293,7 +295,7 @@ lldpcli show neighbors -f json | jq '.lldp.interface[] | {
 | Quick host list | `arp-scan -o json \| jq -r '.results[].ipv4'` |
 | Count hosts | `arp-scan -o json \| jq '.results \| length'` |
 | Fast scan | `arp-scan -p fast -o json` |
-| LLDP neighbors JSON | `lldpcli show neighbors -f json` |
+| LLDP neighbors JSON | `lldpcli -f json0 show neighbors` |
 | Switch port info | `lldpcli show neighbors \| grep -E "(PortID\|PortDescr)"` |
 | Single host check | `arping -c 1 -w 1 192.168.1.1; echo $?` |
 
@@ -329,7 +331,7 @@ lldpcli show neighbors -f json | jq '.lldp.interface[] | {
 | `-I` | Source interface |
 | `-c` | Number of requests |
 | `-w` | Timeout in seconds |
-| `-D` | Duplicate address detection |
+| `-D` | Duplicate address detection (iputils only) |
 | `-q` | Quiet mode |
 
 ## Troubleshooting
@@ -377,7 +379,7 @@ arping -c 3 192.168.1.1
 
 ```bash
 # Debian/Ubuntu
-sudo apt install lldpd arping
+sudo apt install lldpd iputils-arping
 
 # macOS
 brew install lldpd arping

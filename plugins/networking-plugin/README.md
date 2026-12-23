@@ -49,7 +49,7 @@ Modern network discovery, diagnostics, monitoring, and load testing tools - prio
 
 ```bash
 # Core Rust tools (via Homebrew or Cargo)
-brew install rustscan trippy gping doggo bandwhich oha
+brew install rustscan arp-scan-rs trippy gping doggo bandwhich oha
 
 # Or via Cargo (doggo is a Go tool: use brew or a release binary)
 cargo install rustscan trippy gping bandwhich oha arp-scan

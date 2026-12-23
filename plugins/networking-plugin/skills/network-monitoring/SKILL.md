@@ -1,7 +1,7 @@
 ---
 created: 2026-01-01
-modified: 2026-12-17
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: network-monitoring
 description: Real-time network traffic and per-process bandwidth monitoring. Use when finding which app consumes bandwidth, inspecting active connections, or capturing traffic samples.
 user-invocable: false
@@ -55,8 +55,9 @@ Both tools require elevated privileges to capture network traffic:
 # Run with sudo
 sudo bandwhich
 
-# Or grant capabilities (Linux, avoids sudo)
-sudo setcap cap_net_raw,cap_net_admin+ep $(which bandwhich)
+# Or grant capabilities (Linux, avoids sudo). Without the first two,
+# bandwhich cannot attribute traffic to processes of other users
+sudo setcap cap_sys_ptrace,cap_dac_read_search,cap_net_raw,cap_net_admin+ep $(which bandwhich)
 ```
 
 ## Essential Commands
@@ -99,8 +100,8 @@ sudo bandwhich -i en0 -n -r
 
 | Key | Action |
 |-----|--------|
-| `Tab` | Switch between panels |
-| `Up/Down` | Navigate rows |
+| `Tab` | Rearrange the tables |
+| `Space` | Pause |
 | `q` | Quit |
 
 ### rustnet - Connection Monitor with JSON Output
@@ -250,9 +251,6 @@ brew install bandwhich
 
 # Cargo
 cargo install bandwhich
-
-# Linux (grant capabilities to avoid sudo)
-sudo setcap cap_net_raw,cap_net_admin+ep $(which bandwhich)
 ```
 
 ### rustnet
@@ -282,13 +280,7 @@ cargo install sniffnet
 ### Permission Denied
 
 ```bash
-# Use sudo
-sudo bandwhich
-
-# Or set capabilities (Linux)
-sudo setcap cap_net_raw,cap_net_admin+ep $(which bandwhich)
-
-# Verify capabilities
+# Verify capabilities (set them as in Privilege Requirements, or use sudo)
 getcap $(which bandwhich)
 ```
 

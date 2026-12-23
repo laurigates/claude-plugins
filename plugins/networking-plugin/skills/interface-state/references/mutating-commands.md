@@ -39,5 +39,5 @@ sudo ip route replace default via 10.0.0.254         # atomically swap default
 ```bash
 sudo ip neigh add 10.0.0.9 lladdr 00:11:22:33:44:55 dev eth0 nud permanent  # static ARP
 sudo ip neigh del 10.0.0.9 dev eth0          # drop a neighbor entry
-sudo ip neigh flush dev eth0                 # clear the cache on eth0
+sudo ip neigh flush dev eth0                 # clear the cache on eth0 (PERMANENT entries stay)
 ```
