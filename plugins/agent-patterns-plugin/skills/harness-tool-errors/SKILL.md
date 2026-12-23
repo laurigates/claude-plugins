@@ -15,7 +15,7 @@ Edit/Write, WebFetch and Bash-denial failure modes.
 
 Durable patterns distilled from weekly friction-learner reports. The
 loud `bash-antipatterns` / `branch-protection` / `agent-coworker-detection`
-hooks already enforce most of the recurring findings (git `&&` chains, `find`
+hooks already enforce most of the recurring findings (`find`
 vs Glob, `cat`/`head`/`tail`, sleep-chains, etc.); the patterns below
 are the failure modes those hooks don't catch.
 

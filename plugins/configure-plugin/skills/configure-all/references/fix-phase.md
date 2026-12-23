@@ -16,9 +16,8 @@ PR stack and three agents that started from the wrong base.
 - A formatter goes in its own PR as two commits: config and wiring first, the
   mechanical reformat second. It rewrote 60 files and conflicted with every
   other open PR.
-- Stage with one `git add -- <explicit paths>` call, then commit in a separate
-  call. Never `git add -A`; the git-plugin hook blocks chaining two
-  index-modifying git commands with `&&`.
+- Stage with one `git add -- <explicit paths>` call, then commit. Never
+  `git add -A`; the hooks-plugin hook blocks it.
 - Pre-commit hooks rewrite whitespace in every file a commit touches. A one-line
   edit to an old workflow file becomes a whole-file diff and conflicts with any
   other PR that touches it. Expect this, and sequence such PRs.

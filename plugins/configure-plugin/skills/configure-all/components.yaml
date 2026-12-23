@@ -14,11 +14,17 @@
 #
 # Schema (kept flat and awk-parseable — no yq dependency):
 #   domains:        domain-key: Human Title
-#   components:     - name / domain / has_script / types
+#   components:     - name / domain / has_script / cost / types
 #     types: "all" or a comma-separated subset of frontend,typescript,infrastructure,python,rust
 #       (typescript = package.json without a frontend framework; the enum is
 #       known_types in scripts/detect-relevance.sh, which maps the legacy "node"
 #       to typescript and lets only "all" rows through for any other value)
+#     cost: what a --check-only run of the component costs (#3829)
+#       probe  scripts/quick-check.sh checks it from files on disk; needs a
+#              probe_<name> function there
+#       read   the skill judges files that are already on disk
+#       run    the skill also does web lookups, or runs tests, scans or builds;
+#              the number of these rows decides the fan-out
 #     has_script: true when skills/<name>/scripts/<name>.sh exists (detection-only script)
 #   orchestrators:  driver skills that are not components themselves
 #   advisory:       guidance-only skills (no check+fix contract)
@@ -47,158 +53,197 @@ components:
   - name: configure-workflows
     domain: ci-cd
     has_script: false
+    cost: run
     types: all
   - name: configure-reusable-workflows
     domain: ci-cd
     has_script: false
+    cost: read
     types: all
   - name: configure-release-please
     domain: ci-cd
     has_script: false
+    cost: run
     types: all
   - name: configure-pre-commit
     domain: ci-cd
     has_script: false
+    cost: probe
     types: all
   - name: configure-github-pages
     domain: ci-cd
     has_script: false
+    cost: read
     types: all
   - name: configure-argocd-automerge
     domain: ci-cd
     has_script: false
+    cost: read
     types: all
   - name: configure-claude-plugins
     domain: ci-cd
     has_script: false
+    cost: read
     types: all
   - name: configure-completions
     domain: ci-cd
     has_script: false
+    cost: read
     types: all
   - name: configure-gitattributes
     domain: git-metadata
     has_script: false
+    cost: probe
     types: all
   - name: configure-gitignore
     domain: git-metadata
     has_script: false
+    cost: probe
     types: all
   - name: configure-worktreeinclude
     domain: git-metadata
     has_script: false
+    cost: probe
     types: all
   - name: configure-dockerfile
     domain: containers-deploy
     has_script: false
+    cost: run
     types: frontend,typescript,python,rust
   - name: configure-container
     domain: containers-deploy
     has_script: false
+    cost: run
     types: frontend,typescript,python,rust
   - name: configure-skaffold
     domain: containers-deploy
     has_script: false
+    cost: run
     types: all
   - name: configure-tests
     domain: testing
     has_script: false
+    cost: run
     types: all
   - name: configure-coverage
     domain: testing
     has_script: false
+    cost: run
     types: all
   - name: configure-api-tests
     domain: testing
     has_script: false
+    cost: read
     types: all
   - name: configure-integration-tests
     domain: testing
     has_script: false
+    cost: read
     types: all
   - name: configure-load-tests
     domain: testing
     has_script: false
+    cost: read
     types: all
   - name: configure-memory-profiling
     domain: testing
     has_script: false
+    cost: run
     types: python
   - name: configure-ux-testing
     domain: testing
     has_script: true
+    cost: run
     types: frontend
   - name: configure-linting
     domain: code-quality
     has_script: false
+    cost: probe
     types: all
   - name: configure-formatting
     domain: code-quality
     has_script: true
+    cost: probe
     types: all
   - name: configure-dead-code
     domain: code-quality
     has_script: false
+    cost: run
     types: all
   - name: configure-security
     domain: security
     has_script: true
+    cost: run
     types: all
   - name: configure-docs
     domain: docs
     has_script: false
+    cost: read
     types: all
   - name: configure-readme
     domain: docs
     has_script: false
+    cost: read
     types: all
   - name: configure-surface
     domain: docs
     has_script: false
+    cost: read
     types: all
   - name: configure-feature-flags
     domain: feature-flags
     has_script: false
+    cost: run
     types: all
   - name: configure-package-management
     domain: package-management
     has_script: false
+    cost: run
     types: all
   - name: configure-mise
     domain: package-management
     has_script: false
+    cost: read
     types: all
   - name: configure-cache-busting
     domain: package-management
     has_script: false
+    cost: read
     types: frontend
   - name: configure-editor
     domain: dev-environment
     has_script: false
+    cost: probe
     types: all
   - name: configure-mcp
     domain: dev-environment
     has_script: false
+    cost: read
     types: all
   - name: configure-makefile
     domain: dev-environment
     has_script: false
+    cost: probe
     types: all
   - name: configure-justfile
     domain: dev-environment
     has_script: false
+    cost: probe
     types: all
   - name: configure-web-session
     domain: dev-environment
     has_script: false
+    cost: read
     types: all
   - name: configure-instrumentation
     domain: instrumentation-observability
     has_script: true
+    cost: read
     types: all
   - name: configure-sentry
     domain: instrumentation-observability
     has_script: false
+    cost: run
     types: all
 
 orchestrators:

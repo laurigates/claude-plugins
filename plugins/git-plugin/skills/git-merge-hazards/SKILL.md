@@ -93,7 +93,7 @@ A `500` from the merge call may be GitHub, not the PR: run the stale-SHA control
 [references/merge-endpoint-failures.md](references/merge-endpoint-failures.md) before changing the PR.
 
 Several PRs, ruleset requiring branches up to date: run `scripts/merge-chain.sh`
-(§6); a plain merge leaves the rest `BEHIND`.
+(§6; Renovate PRs need `--include-bot-deps`); a plain merge leaves the rest `BEHIND`.
 
 ## 5. A **negated** closing keyword still closes the issue
 
@@ -130,13 +130,11 @@ For an ordered PR list run `scripts/merge-chain.sh`. An agent's `CONFLICT`/`CI_R
 fix is unreviewed: pass it through
 `workflow-orchestration-plugin:workflow-implement-verify`'s `repair-round`:
 [references/merge-shepherd.md](references/merge-shepherd.md). A skipped release-please PR merges via `git-plugin:release-please-pr-workflow`.
-Branches sharing files: trial-integrate first (that skill's `references/landing.md`).
-
-Bulk bot PRs: `--include bot-deps`, one call per repo.
+Branches sharing files: trial-integrate first (`references/landing.md` in `workflow-implement-verify`).
 
 After merging, `bash "${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh" --root <clone> --prs 219,220`
 lists worktrees and branches to remove; `--apply` removes them. Never force a
-`KEPT` row (reasons: same reference).
+`KEPT` row (reasons: `merge-shepherd.md`).
 
 ## Rebase or squash
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.54.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.2...configure-plugin-v1.54.0) (2026-12-23)
+
+
+### Features
+
+* **configure-plugin:** check file-presence components with one script ([c1b0304](https://github.com/laurigates/claude-plugins/commit/c1b0304c077e45eaa8b34736cf53392f5aab2b14)), closes [#3829](https://github.com/laurigates/claude-plugins/issues/3829)
+
+
+### Bug Fixes
+
+* **configure-plugin:** match quick-check findings to the skills' own tables ([23dadc7](https://github.com/laurigates/claude-plugins/commit/23dadc760209787b68e5496ec3bedd0403fc936f)), closes [#3829](https://github.com/laurigates/claude-plugins/issues/3829)
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [1.53.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.1...configure-plugin-v1.53.2) (2026-12-23)
 
 

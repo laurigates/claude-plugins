@@ -29,7 +29,6 @@ that hook's Read/Edit/Write advice (#2788). It is pure regex, never consults
 | Pattern | Reminder |
 |---------|----------|
 | `git add -A` / `git add .` | Stage specific files by name instead of broad staging |
-| `git X && git Y` where **both** X and Y modify the index (`add`, `commit`, `rm`, `mv`, `reset`) and at least one is not `git add` | Run `git status --short`, then ONE `git add -- A B C` of the confirmed-present paths, then `git commit` as a separate Bash call (avoids index.lock race condition). A chain made only of `git add` calls (`git add A && git add B`) is allowed, because `&&` runs each add after the previous one released the lock (#3042). Chaining one index writer to a read-only git command — `git add f && git status --short` — is allowed |
 | `git reset --hard` | Use safer alternatives; if truly needed, ask user to run manually |
 | `git push -u origin main:feat/x` from `main` | Push without `-u` (#1600) |
 | `curl`/`wget` piped to a shell | Download, review, then execute (#3178, #3186) |
@@ -228,8 +227,8 @@ echo $?  # Should be 2 (blocked)
 echo '{"tool_input": {"command": "git status"}}' | bash .claude/hooks/bash-antipatterns.sh
 echo $?  # Should be 0 (allowed)
 
-echo '{"tool_input": {"command": "git add a.txt && git commit -m x"}}' | bash .claude/hooks/bash-safety.sh
-echo $?  # Should be 2 (blocked - chained index writers cause lock race conditions)
+echo '{"tool_input": {"command": "git add -A && git commit -m x"}}' | bash .claude/hooks/bash-safety.sh
+echo $?  # Should be 2 (blocked - broad staging)
 ```
 
 ### Customization

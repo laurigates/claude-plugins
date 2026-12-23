@@ -336,17 +336,16 @@ git commit -m "second logical group"
 
 ## Bulk-edit / per-plugin commit loops
 
-### Why inline loops fail
+### What does not work well
 
-| Pattern | What blocks it |
+| Pattern | Problem |
 |---------|----------------|
-| `for d in a b c; do git add "$d/" && git commit -m "..."; done` | `bash-antipatterns.sh` blocks `git add ... && git commit ...` — chaining index-modifying git commands risks an `index.lock` race condition |
-| `git add -A`, `git add --all`, `git add .` | `bash-antipatterns.sh` blocks broad staging — sweeps in `.env`, large binaries, and **any coworker session's in-flight files** in a shared checkout (see `.claude/rules/agent-coworker-detection.md`) |
+| `git add -A`, `git add --all`, `git add .` | `bash-safety.sh` blocks broad staging — sweeps in `.env`, large binaries, and **any coworker session's in-flight files** in a shared checkout (see `.claude/rules/agent-coworker-detection.md`) |
 | Repeating `git add <paths>; git commit -m "..."` as separate Bash tool calls per plugin | Works, but ~3 tool calls × N plugins becomes hundreds of round-trips for a 40-plugin sweep |
 
 ### Canonical recipe
 
-Write the loop to `/tmp/commit-loop-<slug>.sh`, then run it in **one** Bash call. The hook treats the file as a script, not a chain — index-modifying commands are sequential within bash, not racing through separate tool invocations.
+Write the loop to `/tmp/commit-loop-<slug>.sh`, then run it in **one** Bash call. The explicit paths stay reviewable in the file, and one call covers every plugin.
 
 ```bash
 #!/bin/bash
@@ -369,7 +368,7 @@ Invoke once:
 bash /tmp/commit-loop-trim-descriptions.sh
 ```
 
-Each iteration runs pre-commit hooks and produces a clean per-plugin commit. Use `;` or newlines (not `&&`) between `git add` and `git commit` inside the script.
+Each iteration runs pre-commit hooks and produces a clean per-plugin commit.
 
 ### Failure recovery
 

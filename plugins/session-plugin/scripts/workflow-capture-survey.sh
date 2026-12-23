@@ -23,9 +23,8 @@
 # degradation distill-survey.sh uses, so the skill falls back to reading the
 # conversation. Session mode reports TRANSCRIPT_FORMAT=claude-code for a Claude
 # Code transcript. When that lookup finds nothing and PI_SESSION_FILE names a pi
-# transcript, it reports TRANSCRIPT_FORMAT=pi with STATUS=SKIP and
-# SKIP_REASON=layout_unrecognized: pi's Workflow artefact layout is not known.
-# When neither resolves, SKIP_REASON ends "(tried: claude-code projects dir;
+# transcript, it reports TRANSCRIPT_FORMAT=pi and lists the session's
+# SubagentWorkflow runs. When neither resolves, SKIP_REASON ends "(tried: claude-code projects dir;
 # pi: <why PI_SESSION_FILE was not used>)".
 #
 # Usage:
@@ -46,6 +45,20 @@
 # When the transcript holds Workflow results but no run script sits at these
 # paths (whether or not a journal does), session mode reports STATUS=WARN with
 # REASON=layout_unrecognized: a moved layout must not read as RUN_COUNT=0 OK.
+#
+# pi layout read (pi 1.10.0, @tintinweb/pi-subagents 0.26.3), from the session
+# file that PI_SESSION_FILE names:
+#   toolCall SubagentWorkflow     arguments: scriptPath | script | name (in that
+#                                 precedence), resumeFromRunId
+#   its toolResult                details.taskId is the run id (wf_...); none
+#                                 when the call was rejected at launch
+#   custom_message "subagent-notification"   details.id, details.status (more
+#                                 runs in details.others); the text says
+#                                 "<done>/<total> agents"
+#   $TMPDIR/pi-subagents-<uid>/<cwd>/<session id>/tasks/<run id>.workflow.js[onl]
+#                                 the script as run, and a journal with one
+#                                 {"index","key","ok"} line per settled agent.
+#                                 Temp storage: gone after a reboot
 set -uo pipefail
 
 project_dir=""
@@ -258,6 +271,12 @@ plugin_roots() {
 
 collect_known() {
   local f top="" root
+  if [ "${transcript_format:-}" = pi ]; then
+    for f in "$project_dir"/.pi/workflows/*.js "$project_dir"/.agents/workflows/*.js; do
+      [ -f "$f" ] && add_known project "$f"
+    done
+    for f in "${PI_CODING_AGENT_DIR:-$home_dir/.pi/agent}"/workflows/*.js; do [ -f "$f" ] && add_known user "$f"; done
+  fi
   for f in "$project_dir"/.claude/workflows/*.js; do [ -f "$f" ] && add_known project "$f"; done
   if have git; then top=$(git -C "$project_dir" rev-parse --show-toplevel 2>/dev/null || true); fi
   if [ -n "$top" ] && [ "$top" != "$project_dir" ]; then
@@ -420,6 +439,98 @@ usage_mode() {
 # ---------------------------------------------------------------------------
 # Session mode
 # ---------------------------------------------------------------------------
+pi_tmp=""
+trap '[ -z "$pi_tmp" ] || rm -rf "$pi_tmp"' EXIT
+
+# pi_runs <session file> — one row per SubagentWorkflow call, in call order:
+# run id, tool call id, mode, resume, name, status, done, total, scriptPath.
+# "-" stands for a value the session does not hold; the run id is "-" when the
+# call returned none.
+pi_runs() {
+  jq -rRn '
+    def text: (.content // "") | if type == "string" then . else ([.[]? | .text? // empty] | join("\n")) end;
+    # tojson: @tsv aborts on an object or array, which would drop every later row.
+    def dash: if . == null or . == "" then "-" elif type == "object" or type == "array" then tojson else . end;
+    [inputs | fromjson? // empty | select(type == "object")]
+    | ( [ .[] | .message? | select(type == "object" and .role == "toolResult" and .toolName == "SubagentWorkflow")
+          | text as $t
+          | {key: (.toolCallId // ""), value: {
+              run: ((.details | objects | .taskId | strings) // null),
+              name: (($t | capture("^Workflow \"(?<n>.*)\" started") | .n) // null)}} ] | from_entries ) as $launch
+    | ( [ .[] | select(.type == "custom_message" and .customType == "subagent-notification") ] ) as $notes
+    | ( [ $notes[] | .details | objects | (., (.others[]? | objects)) | select((.id | type) == "string")
+          | {key: .id, value: (.status // null)} ] | from_entries ) as $status
+    | ( [ $notes[] | text | split("<task-notification>")[]
+          | capture("<task-id>(?<key>wf_[A-Za-z0-9-]+)</task-id>[\\s\\S]*<summary>[^<]* (?<d>[0-9]+)/(?<t>[0-9]+) agents")
+          | {key, value: {d, t}} ] | from_entries ) as $agents
+    | .[] | .message? | select(type == "object" and .role == "assistant") | .content | arrays | .[]
+    | select(type == "object" and .type == "toolCall" and .name == "SubagentWorkflow")
+    | (.arguments | objects // {}) as $a | (.id // "") as $id
+    | ($launch[$id].run // null) as $run
+    | [ ($run | dash), ($id | dash),
+        (if ($a.scriptPath // "") != "" then "scriptPath"
+         elif ($a.script // "") != "" then "inline"
+         elif ($a.name // "") != "" then "name"
+         else "scriptPath" end),
+        (if ($a.resumeFromRunId // "") != "" then "true" else "false" end),
+        ($launch[$id].name // null | dash),
+        ($status[$run // ""] // null | dash),
+        ($agents[$run // ""].d // null | dash), ($agents[$run // ""].t // null | dash),
+        ($a.scriptPath // null | dash) ] | @tsv' "$1" 2>/dev/null
+}
+
+# The script text of one inline SubagentWorkflow call.
+pi_inline_script() { # session file, tool call id
+  jq -jRn --arg id "$2" 'first(inputs | fromjson? // empty | .message? | objects | select(.role == "assistant")
+    | .content | arrays | .[] | objects | select(.type == "toolCall" and .id == $id) | .arguments.script | strings)' "$1" 2>/dev/null
+}
+
+# Fills run_rows (the columns the Claude Code branch fills, plus status and
+# agent-count source) and calls_without_run from a pi session file.
+collect_pi_runs() {
+  local file="$1" tasks_dir cwd sid rid tcid mode resume nm status got total spath
+  local n=0 src shown h m_kind m_ref wf_name spawned returned from journal
+  cwd=$(head -n 1 -- "$file" | jq -r '.cwd // ""' 2>/dev/null)
+  sid=$(head -n 1 -- "$file" | jq -r '.id // ""' 2>/dev/null)
+  tasks_dir="${TMPDIR:-/tmp}"; tasks_dir="${tasks_dir%/}/pi-subagents-$(id -u)/$(sed 's#/#-#g; s#^-*##' <<<"$cwd")/${sid}/tasks"
+  pi_tmp=$(mktemp -d "${TMPDIR:-/tmp}/workflow-capture.XXXXXX" 2>/dev/null) || pi_tmp=""
+  # Without a scratch dir, inline scripts are listed but not read.
+  [ -n "$pi_tmp" ] && [ -d "$pi_tmp" ] || pi_tmp=""
+  while IFS=$'\t' read -r rid tcid mode resume nm status got total spath; do
+    [ -n "${rid:-}" ] || continue
+    if [ "$rid" = "-" ]; then calls_without_run=$((calls_without_run + 1)); continue; fi
+    n=$((n + 1))
+    # The persisted copy is what ran. Without it, the call's own script text,
+    # then the file a scriptPath names, which may have been edited since.
+    src="" shown="-"
+    if [ -f "$tasks_dir/$rid.workflow.js" ]; then
+      src="$tasks_dir/$rid.workflow.js"; shown="$src"
+    elif [ "$mode" = inline ] && [ -n "$pi_tmp" ]; then
+      src="$pi_tmp/$n.js"; pi_inline_script "$file" "$tcid" > "$src"; shown="$file#$tcid"
+    elif [ "$spath" != "-" ]; then
+      case "$spath" in /*) ;; *) spath="$cwd/$spath" ;; esac
+      [ -f "$spath" ] && { src="$spath"; shown="$src"; }
+    fi
+    wf_name="" h="-"
+    [ -z "$src" ] || { wf_name=$(meta_field "$src" name); h=$(file_hash "$src"); }
+    [ -n "$wf_name" ] || { [ "$nm" = "-" ] || wf_name=$(one_line "$nm"); }
+    [ -n "$wf_name" ] || wf_name="unnamed-$rid"
+    IFS='|' read -r m_kind m_ref <<<"$(match_known "$h" "$wf_name")"
+    if [ "$mode" = name ]; then m_kind="verbatim"; fi
+    journal="$tasks_dir/$rid.workflow.jsonl"
+    if [ "$total" != "-" ]; then
+      spawned="$total" returned="$got" from="notification"
+    elif [ -f "$journal" ]; then
+      spawned=$(jq -Rn '[inputs | fromjson? | objects | .index] | unique | length' "$journal" 2>/dev/null)
+      returned=$(jq -Rn '[inputs | fromjson? | objects | select(.ok == true) | .index] | unique | length' "$journal" 2>/dev/null)
+      from="journal"
+    else
+      spawned="unknown" returned="unknown" from="none"
+    fi
+    run_rows+="$n"$'\t'"$rid"$'\t'"$wf_name"$'\t'"$mode"$'\t'"$resume"$'\t'"${spawned:-unknown}"$'\t'"${returned:-unknown}"$'\t'"$m_kind"$'\t'"${m_ref:--}"$'\t'"$([ -n "$src" ] && count_calls "$src" agent || echo unknown)"$'\t'"$([ -n "$src" ] && count_calls "$src" phase || echo unknown)"$'\t'"$shown"$'\t'"$([ "$status" = "-" ] && echo unknown || echo "$status")"$'\t'"$from"$'\n'
+  done < <(pi_runs "$file")
+}
+
 session_mode() {
   local transcript="" session_dir="" skip_reason="" d
   if [ -z "$session_id" ]; then
@@ -441,15 +552,11 @@ session_mode() {
   fi
 
   # pi fallback (#4003), the probe distill-survey.sh uses: only when the Claude
-  # lookup found nothing. pi's Workflow artefact layout is unconfirmed, so a pi
-  # transcript resolves but nothing is counted from it: guessing a path would
-  # report silent zeros. SKIP_REASON then says the layout is unknown, not that
-  # the session is missing.
-  local pi_transcript=""
+  # lookup found nothing.
+  local transcript_format="claude-code"
   if [ -n "$skip_reason" ] && [ -n "${PI_SESSION_FILE:-}" ] && [ -f "$PI_SESSION_FILE" ] \
      && [ -r "$PI_SESSION_FILE" ] && pi_header "$PI_SESSION_FILE"; then
-    pi_transcript="$PI_SESSION_FILE"
-    skip_reason="layout_unrecognized: pi transcript resolved, but no pi Workflow artefact layout is known to read"
+    transcript_format="pi"; transcript="$PI_SESSION_FILE"; skip_reason=""
   elif [ -n "$session_id" ] && [ -n "$skip_reason" ]; then
     # Neither format resolved: name both lookups and why pi was not used.
     local pi_state="PI_SESSION_FILE unset"
@@ -467,13 +574,7 @@ session_mode() {
   echo "MODE=session"
   echo "SESSION_ID=${session_id}"
   if [ -n "$skip_reason" ]; then
-    if [ -n "$pi_transcript" ]; then
-      echo "TRANSCRIPT_AVAILABLE=true"
-      echo "TRANSCRIPT_FORMAT=pi"
-      echo "TRANSCRIPT=${pi_transcript}"
-    else
-      echo "TRANSCRIPT_AVAILABLE=false"
-    fi
+    echo "TRANSCRIPT_AVAILABLE=false"
     echo "SKIP_REASON=${skip_reason}"
     echo "=== END WORKFLOW CAPTURE SURVEY ==="
     echo "=== SUMMARY ==="
@@ -484,7 +585,7 @@ session_mode() {
     return 0
   fi
   echo "TRANSCRIPT_AVAILABLE=true"
-  echo "TRANSCRIPT_FORMAT=claude-code"
+  echo "TRANSCRIPT_FORMAT=${transcript_format}"
   emit_repos
   echo "SESSION_DIR=${session_dir}"
   echo "TRANSCRIPT=${transcript}"
@@ -495,8 +596,8 @@ session_mode() {
   # Transcript facts per runId: mode (inline|scriptPath|name) and resume flag.
   # Joined on tool_use_id so a background launch's later notification does not
   # need to be parsed.
-  local calls_by_run=""
-  if [ -n "$transcript" ] && have jq; then
+  local calls_by_run="" calls_without_run=0
+  if [ "$transcript_format" = claude-code ] && [ -n "$transcript" ] && have jq; then
     calls_by_run=$(jq -rRn '[inputs | fromjson? // empty] |
       ( [ .[] | select(.type == "assistant") | .message.content[]?
           | select(type == "object" and .type == "tool_use" and .name == "Workflow")
@@ -546,6 +647,7 @@ session_mode() {
       run_rows+="$(file_mtime "$f")"$'\t'"${run_id:--}"$'\t'"${wf_name:-unnamed}"$'\t'"$r_mode"$'\t'"$r_resume"$'\t'"${spawned:-0}"$'\t'"${returned:-0}"$'\t'"$m_kind"$'\t'"${m_ref:--}"$'\t'"$(count_calls "$f" agent)"$'\t'"$(count_calls "$f" phase)"$'\t'"$f"$'\n'
     done < <(find "$scripts_dir" -maxdepth 1 -type f -name '*.js' 2>/dev/null)
   fi
+  if [ "$transcript_format" = pi ]; then collect_pi_runs "$transcript"; fi
   run_rows=$(sort -n <<<"$run_rows" | sed '/^$/d')
 
   local run_count=0
@@ -560,7 +662,12 @@ session_mode() {
   result_ids=$(cut -f1 <<<"$calls_by_run" | sed '/^$/d' | sort -u)
   [ -n "$result_ids" ] && result_count=$(wc -l <<<"$result_ids")
   result_count=$((result_count + 0))
-  if [ "$result_count" -gt 0 ] && [ "$run_count" -eq 0 ]; then
+  if [ "$transcript_format" = pi ]; then
+    result_count=$run_count
+    if [ "$run_count" -eq 0 ] && [ "$calls_without_run" -gt 0 ]; then
+      layout_reason="layout_unrecognized: ${calls_without_run} SubagentWorkflow call(s) in the pi session and no run id in any result (rejected at launch, or the result layout moved)"
+    fi
+  elif [ "$result_count" -gt 0 ] && [ "$run_count" -eq 0 ]; then
     while IFS= read -r rid_chk; do
       [ -n "$session_dir" ] && [ -f "${session_dir}/subagents/workflows/${rid_chk}/journal.jsonl" ] && { journal_found=true; break; }
     done <<<"$result_ids"
@@ -575,8 +682,8 @@ session_mode() {
   if [ "$summary_mode" = false ]; then
     echo "=== SESSION RUNS ==="
     echo "RUN_COUNT=${run_count}"
-    local i=0 mt rid nm rm rr sp rt mk mr ac pc sp_path
-    while IFS=$'\t' read -r mt rid nm rm rr sp rt mk mr ac pc sp_path; do
+    local i=0 mt rid nm rm rr sp rt mk mr ac pc sp_path st from
+    while IFS=$'\t' read -r mt rid nm rm rr sp rt mk mr ac pc sp_path st from; do
       [ -n "${mt:-}" ] || continue
       i=$((i + 1))
       if [ "$i" -gt "$MAX_RUNS" ]; then echo "RUNS_TRUNCATED=true"; break; fi
@@ -588,6 +695,10 @@ session_mode() {
       echo "RUN_${i}_AGENTS_RETURNED=${rt}"
       echo "RUN_${i}_MATCH=${mk}|${mr}"
       echo "RUN_${i}_SCRIPT=${sp_path}"
+      if [ "$transcript_format" = pi ]; then
+        echo "RUN_${i}_STATUS=${st}"
+        echo "RUN_${i}_AGENTS_SOURCE=${from}"
+      fi
     done <<<"$run_rows"
     echo "=== END SESSION RUNS ==="
   fi
@@ -611,7 +722,9 @@ session_mode() {
       "none ") origin="authored" ;;
       *) origin="adapted" ;;
     esac
-    unfinished=$(awk -F'\t' '{u += ($6 - $7)} END {print u + 0}' <<<"$grp")
+    # A run without agent counts must not read as "0 unfinished".
+    unfinished=$(awk -F'\t' '$6 !~ /^[0-9]+$/ || $7 !~ /^[0-9]+$/ {x = 1; next} {u += ($6 - $7)}
+      END {print (x && !u) ? "unknown" : u + 0}' <<<"$grp")
     resumed=$(awk -F'\t' '$5=="true" {r++} END {print r + 0}' <<<"$grp")
     latest_script=$(cut -f12 <<<"$last")
     ac=$(cut -f10 <<<"$last"); pc=$(cut -f11 <<<"$last")
@@ -624,9 +737,10 @@ session_mode() {
     fi
     signals=""
     [ "$runs" -gt 1 ] && signals+="reran "
-    [ "$unfinished" -gt 0 ] && signals+="unfinished_agents "
+    [ "$unfinished" != unknown ] && [ "$unfinished" -gt 0 ] && signals+="unfinished_agents "
     [ "$resumed" -gt 0 ] && signals+="resumed "
     [ "$origin" = "adapted" ] && signals+="adapted_known "
+    [ -n "$(awk -F'\t' '$13=="error"' <<<"$grp")" ] && signals+="failed "
     signals="${signals% }"
     case "$origin" in authored|adapted) candidates=$((candidates + 1)) ;; esac
     [ -n "$signals" ] && friction=$((friction + 1))
@@ -656,6 +770,7 @@ session_mode() {
   echo "CAPTURE_CANDIDATE_COUNT=${candidates}"
   echo "FRICTION_SIGNAL_COUNT=${friction}"
   echo "WORKFLOW_RESULT_COUNT=${result_count}"
+  [ "$transcript_format" = pi ] && echo "CALLS_WITHOUT_RUN=${calls_without_run}"
   if [ -n "$layout_reason" ]; then
     echo "STATUS=WARN"
     echo "REASON=${layout_reason:0:200}"

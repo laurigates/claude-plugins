@@ -4,7 +4,7 @@
 # Usage:
 #   merge-chain.sh --repo OWNER/REPO --prs 219,220,227 --review-ts 2026-10-27T08:00:00Z \
 #                  [--method squash|merge|rebase] [--timeout SECONDS] [--fetch-dir PATH] \
-#                  [--include bot-deps] [--rerun-refused N]
+#                  [--include-bot-deps] [--rerun-refused N]
 #
 #   --repo       Repository the PRs belong to. Every gh call passes -R, which
 #                also stops `gh pr merge --delete-branch` from touching a local
@@ -26,14 +26,13 @@
 #                script either.
 #   --timeout    Per-PR wall-clock budget for CI to settle (default 1800).
 #   --fetch-dir  A clone to `git fetch origin` after each merge.
-#   --include bot-deps
-#                Merge Renovate PRs too, which are otherwise skipped, and carry on
-#                past a bot's PR that ends CONFLICT, CI_RED or GUARD_LATE_COMMIT:
-#                dependency PRs do not build on each other. Only for a PR whose
-#                base is the default branch and that a bot wrote (or that is on a
-#                renovate/ branch). One branch is updated at a time, each merged
-#                or left before the next, because every merge puts the others
-#                behind. Release-please PRs and strangers' PRs stay skipped.
+#   --include-bot-deps
+#                Merge listed Renovate PRs too, which are skipped otherwise. One
+#                dependency PR (Renovate or Dependabot) that ends CONFLICT, CI_RED
+#                or GUARD_LATE_COMMIT is then left open and the chain goes on,
+#                because no later PR depends on it. A listed PR stacked on its
+#                branch is skipped (base_left_open): merging would push into the
+#                branch left open. Every other check stays.
 #   --rerun-refused N
 #                Re-run REFUSED jobs, at most N times per PR (default 0), with
 #                `gh run rerun <run> --failed`, once nothing else is pending.
@@ -55,6 +54,8 @@
 # (STATUS=OK|WARN|ERROR, REASON=, ISSUE_COUNT=, ISSUES:), with REMAINING= naming
 # the PRs still to merge, stopped PR first. SKIPPED continues the chain; every
 # other non-MERGED status stops it, because later PRs may depend on that one.
+# With --include-bot-deps the summary adds LEFT_OPEN=, the dependency PRs that
+# did not merge while the chain went on; they roll up to WARN.
 # A PR with auto-merge enabled that GitHub merges during the CI wait is MERGED
 # with REASON=auto-merge: …; the §6 guard never ran on it. A PR merged during
 # the wait without auto-merge (by someone else) is SKIPPED, which rolls up to WARN.
@@ -62,8 +63,7 @@
 # billing or budget block, no runner), so it says nothing about the PR. One failed
 # check that did run, or whose job cannot be read, makes the PR CI_RED. REFUSED
 # always stops the chain, because the block usually covers the whole account.
-# RERUNS= counts the re-runs a PR got. A PR that --include bot-deps carried on past
-# is a WARN row, and REMAINING= lists it after the PRs never reached.
+# RERUNS= counts the re-runs a PR got.
 # ERROR is the fail-closed catch-all: a read that failed, an unexpected state,
 # or an unclassified merge error. An unreadable result never means "clean".
 #
@@ -73,8 +73,8 @@
 # (git-plugin:external-pr-trust): merge only PRs authored by the authenticated
 # user or a bot. Any other author, or one whose login
 # cannot be read, is skipped; an unreadable self login stops the run before any
-# PR is touched. Release-please and Renovate PRs are skipped (Renovate unless
-# --include bot-deps); they have their own merge flows.
+# PR is touched. Release-please PRs are skipped, and Renovate PRs without
+# --include-bot-deps; they have their own merge flows.
 #
 # Upstream PRs: when --repo is a fork, a PR whose base branch is not the default
 # branch and is the head of an open PR in the fork's parent is skipped
@@ -98,7 +98,7 @@ MC_METHOD=""
 MC_METHOD_CMD="${MERGE_CHAIN_METHOD_CMD:-$(dirname "$0")/../../../scripts/pr-merge-method.py}"
 MC_TIMEOUT=1800
 MC_FETCH_DIR=""
-MC_INCLUDE=""
+MC_BOT_DEPS=false
 MC_RERUN_MAX=0
 MC_POLL="${MERGE_CHAIN_POLL_SECONDS:-20}"
 MC_MIN_EMPTY_POLLS=3   # reads with zero checks before "this repo has no CI"
@@ -121,7 +121,8 @@ usage_error() {
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^# Exit:/p' "$0"; exit 0 ;;
-    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--include|--rerun-refused)
+    --include-bot-deps) MC_BOT_DEPS=true; shift; continue ;;
+    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--rerun-refused)
       [ $# -ge 2 ] || usage_error "$1 needs a value" ;;
     *) usage_error "unknown argument $1" ;;
   esac
@@ -132,7 +133,6 @@ while [ $# -gt 0 ]; do
     --method) MC_METHOD="$2" ;;
     --timeout) MC_TIMEOUT="$2" ;;
     --fetch-dir) MC_FETCH_DIR="$2" ;;
-    --include) MC_INCLUDE="$2" ;;
     --rerun-refused) MC_RERUN_MAX="$2" ;;
   esac
   shift 2
@@ -156,7 +156,6 @@ mc_ts_limit=$(date -u -d "@$((mc_now_epoch + 60))" "$mc_ts_fmt" 2>/dev/null ||
 [ -z "$MC_METHOD" ] || [[ "$MC_METHOD" =~ ^(squash|merge|rebase)$ ]] ||
   usage_error "--method must be squash, merge or rebase"
 [[ "$MC_TIMEOUT" =~ ^[0-9]+$ ]] || usage_error "--timeout must be a whole number of seconds"
-[ -z "$MC_INCLUDE" ] || [ "$MC_INCLUDE" = bot-deps ] || usage_error "--include takes bot-deps"
 [[ "$MC_RERUN_MAX" =~ ^[0-9]+$ ]] || usage_error "--rerun-refused must be a whole number"
 [[ "$MC_POLL" =~ ^[0-9]+$ ]] || usage_error "MERGE_CHAIN_POLL_SECONDS must be a whole number"
 
@@ -184,7 +183,7 @@ PR_HEAD=""
 PR_MERGE_COMMIT=""
 MC_SETTLED_HEAD=""
 MC_AUTO_MERGE=""
-MC_INDEPENDENT=""   # true when --include bot-deps may carry on past this PR
+MC_IS_DEP=false
 MC_RERUNS=0         # --rerun-refused re-runs spent on this PR
 MC_RERUN_JOBS=" "   # job ids already re-run; their old entries are not judged
 
@@ -389,8 +388,8 @@ wait_for_ci() {
 process_pr() {
   local n="$1" j state draft login is_bot head_ref out rc updates=0 late head mstate
   local missing method pre_head stale_head base_ref up_head up_prs
-  PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE=""
-  MC_INDEPENDENT="" MC_RERUNS=0 MC_RERUN_JOBS=" "
+  PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE="" MC_IS_DEP=false
+  MC_RERUNS=0 MC_RERUN_JOBS=" "
 
   # 1. State, author, and whether auto-merge is on.
   j=$(view "$n" state,isDraft,author,headRefName,headRefOid,baseRefName,autoMergeRequest) ||
@@ -400,7 +399,7 @@ process_pr() {
   draft=$(jq -r '.isDraft // false' <<<"$j")
   login=$(jq -r '.author.login // ""' <<<"$j")
   is_bot=$(jq -r '.author.is_bot // false' <<<"$j")
-  head_ref=$(jq -r '.headRefName // ""' <<<"$j")
+  head_ref=$(jq -r '.headRefName // ""' <<<"$j"); MC_HEAD_REF="$head_ref"
   base_ref=$(jq -r '.baseRefName // ""' <<<"$j")
   PR_HEAD=$(jq -r '.headRefOid // ""' <<<"$j")
   case "$state" in
@@ -413,12 +412,25 @@ process_pr() {
   if [[ "$head_ref" == release-please--* || "$login" == *release-please* ]]; then
     result SKIPPED "release_please: release PRs merge via git-plugin:release-please-pr-workflow, not this chain"; return
   fi
-  if [[ "$head_ref" == renovate/* || "$login" == *renovate* ]] && [ "$MC_INCLUDE" != bot-deps ]; then
-    result SKIPPED "renovate: dependency PRs merge through their own flow; pass --include bot-deps to merge them here"; return
+  if [[ "$head_ref" == renovate/* || "$login" == *renovate* ]]; then
+    if [ "$MC_BOT_DEPS" = false ]; then
+      result SKIPPED "renovate: dependency PRs merge through their own flow (--include-bot-deps merges them here)"; return
+    fi
+    MC_IS_DEP=true
+  elif [[ "$MC_BOT_DEPS" = true && ( "$head_ref" == dependabot/* || "$login" == *dependabot* ) ]]; then
+    MC_IS_DEP=true
   fi
   if ! { [ -n "$login" ] && { [ "$login" = "$MC_SELF" ] || [ "$is_bot" = "true" ] ||
         [[ "$login" == *"[bot]" || "$login" == app/* ]]; }; }; then
     result SKIPPED "non_self_author: author '${login:-unknown}' is neither $MC_SELF nor a bot; review it, do not chain-merge it"
+    return
+  fi
+
+  # 1a. Stacked on a dependency PR this run left open (or on a PR skipped for
+  #     that reason): the merge would go into that PR's branch, not main.
+  if [ -n "$base_ref" ] && grep -qxF -- "$base_ref" <<<"$MC_LEFT_HEADS"; then
+    MC_LEFT_HEADS+=$'\n'"$head_ref"
+    result SKIPPED "base_left_open: base '$base_ref' is the branch of a PR this run left open; merge that one first"
     return
   fi
 
@@ -428,10 +440,6 @@ process_pr() {
   #     stacked base is the ordinary case and is not checked.
   repo_meta || { result ERROR "read_failed: gh api repos/$MC_REPO (default branch, fork parent) failed"; return; }
   [ -n "$base_ref" ] || { result ERROR "read_failed: PR $n has no baseRefName"; return; }
-  if [ "$MC_INCLUDE" = bot-deps ] && [ "$base_ref" = "$MC_DEFAULT_BRANCH" ] &&
-    { [ "$is_bot" = true ] || [[ "$login" == *"[bot]" || "$login" == app/* || "$head_ref" == renovate/* ]]; }; then
-    MC_INDEPENDENT=true
-  fi
   if [ -n "$MC_PARENT" ] && [ "$base_ref" != "$MC_DEFAULT_BRANCH" ]; then
     up_head=$(jq -rn --arg h "${MC_REPO%%/*}:$base_ref" '$h | @uri')
     out=$(gh api "repos/$MC_PARENT/pulls?state=open&head=$up_head&per_page=100" 2>/dev/null) ||
@@ -559,7 +567,8 @@ MC_CLOUD_MSG="gh cannot use GitHub GraphQL here (Claude Code cloud session); mer
 
 MC_MERGED=()
 MC_SKIPPED=()
-MC_LEFT=()
+MC_LEFT_OPEN=()
+MC_LEFT_HEADS=""
 MC_ROWS=()
 MC_STOPPED_AT=""
 MC_REMAINING=""
@@ -593,8 +602,8 @@ else
       MERGED) MC_MERGED+=("$n") ;;
       SKIPPED) MC_SKIPPED+=("$n"); MC_ROWS+=("WARN|SKIPPED|$n|$PR_REASON") ;;
       *)
-        if [ "$MC_INDEPENDENT" = true ] && [[ "$PR_STATUS" =~ ^(CONFLICT|CI_RED|GUARD_LATE_COMMIT)$ ]]; then
-          MC_LEFT+=("$n"); MC_ROWS+=("WARN|$PR_STATUS|$n|$PR_REASON"); continue
+        if [ "$MC_IS_DEP" = true ] && [[ "$PR_STATUS" =~ ^(CONFLICT|CI_RED|GUARD_LATE_COMMIT)$ ]]; then
+          MC_LEFT_OPEN+=("$n"); MC_LEFT_HEADS+=$'\n'"$MC_HEAD_REF"; MC_ROWS+=("WARN|$PR_STATUS|$n|$PR_REASON"); continue
         fi
         MC_ROWS+=("ERROR|$PR_STATUS|$n|$PR_REASON")
         MC_STOPPED_AT="$n"
@@ -602,7 +611,6 @@ else
         break ;;
     esac
   done
-  [ "${#MC_LEFT[@]}" -gt 0 ] && MC_REMAINING="${MC_REMAINING:+$MC_REMAINING,}$(IFS=,; echo "${MC_LEFT[*]}")"
 fi
 
 # Summary. ERROR rows sort first so REASON= names the stop, not a skip.
@@ -621,6 +629,7 @@ echo "REVIEW_TS=$MC_REVIEW_TS"
 echo "SELF=$MC_SELF"
 echo "MERGED=$(IFS=,; echo "${MC_MERGED[*]+"${MC_MERGED[*]}"}")"
 echo "SKIPPED=$(IFS=,; echo "${MC_SKIPPED[*]+"${MC_SKIPPED[*]}"}")"
+[ "$MC_BOT_DEPS" = true ] && echo "LEFT_OPEN=$(IFS=,; echo "${MC_LEFT_OPEN[*]+"${MC_LEFT_OPEN[*]}"}")"
 echo "STOPPED_AT=$MC_STOPPED_AT"
 echo "REMAINING=$MC_REMAINING"
 echo "STATUS=$mc_status"

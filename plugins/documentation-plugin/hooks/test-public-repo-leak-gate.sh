@@ -142,6 +142,139 @@ stage "$PUB" "nothing internal here"
 expect_ask "commit message carrying an org id → ask" \
     "$(run_hook "$(bash_json 'git commit -m "migrate acme-prod-db"' "$PUB")")" "Acme project id"
 
+# `git add f && git commit` runs as one command (#4072), so at PreToolUse time
+# the index is still empty and the text is only in the working tree.
+unstage() { stage "$1" "$2"; git -C "$1" reset -q; }
+unstage "$PUB" "db: acme-prod-db"
+expect_ask "chained add of an untracked file → ask" \
+    "$(run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add with a quoted path, via cd → ask" \
+    "$(run_hook "$(bash_json "cd \"$PUB\" && git add -- \"new.txt\" && git commit -m x" "$ROOT")")" "Acme project id"
+expect_ask "chained add of a path in a variable reads the whole tree" \
+    "$(run_hook "$(bash_json 'git add "$F" && git commit -m x' "$PUB")")" "Acme project id"
+expect_silent "chained add of another file does not read this one" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")"
+expect_silent "commit without an add ignores the untracked file" \
+    "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")"
+mkdir -p "$PUB/.git/info"; echo new.txt >"$PUB/.git/info/exclude"
+expect_ask "chained add -f of an ignored file → ask" \
+    "$(run_hook "$(bash_json 'git add -f new.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add --force after the path → ask" \
+    "$(run_hook "$(bash_json 'git add new.txt --force && git commit -m x' "$PUB")")" "Acme project id"
+expect_silent "chained add of an ignored file without -f stages nothing" \
+    "$(run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")"
+: >"$PUB/.git/info/exclude"
+rm -f "$PUB/new.txt"; printf 'db: acme-prod-db\n' >>"$PUB/tracked.txt"
+expect_ask "chained add of a modified tracked file → ask" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit -m x' "$PUB")")" "Acme project id"
+expect_ask "chained add -u → ask" \
+    "$(run_hook "$(bash_json 'git add -u && git commit -m x' "$PUB")")" "Acme project id"
+mkdir -p "$PUB/sub"
+expect_ask "add -u without a path in a subdirectory reads the whole tree" \
+    "$(run_hook "$(bash_json 'cd sub && git add -u && git commit -m x' "$PUB")")" "Acme project id"
+
+# The forms of `git add` a shell accepts, one row each; new.txt holds the id.
+unstage "$PUB" "db: acme-prod-db"
+echo new.txt >"$ROOT/addlist"
+add_rows=(
+    $'git add \\\n  tracked.txt \\\n  new.txt && git commit -m x'
+    '(cd sub && git add ../new.txt) && git commit -m x'
+    'cd sub; cd ..; git add new.txt; git commit -m x'
+    'cd sub && git add "$F" && git commit -m x'
+    'git add {new,old}.txt && git commit -m x'
+    'git -c core.safecrlf=false add new.txt && git commit -m x'
+    'git --no-pager add new.txt && git commit -m x'
+    'git stage new.txt && git commit -m x'
+    "git add --pathspec-from-file=$ROOT/addlist && git commit -m x"
+    'if true; then git add new.txt; fi; git commit -m x'
+    'git add n*.txt&&git commit -m x'
+    $'N=$((1 << 2))\ngit add new.txt && git commit -m x'
+    'timeout 60 git add new.txt && git commit -m x'
+    'ls *.txt | xargs git add && git commit -m x'
+    "bash -c 'git add new.txt && git commit -m x'"
+    '(git add new.txt && git commit)'
+    'FOO=$(date) git add new.txt && git commit -m x'
+    'git add `echo x` new.txt && git commit -m x'
+    'git add new.txt && git -c user.name=x commit;true'
+)
+for row in "${add_rows[@]}"; do
+    expect_ask "add form is read: ${row//$'\n'/ }" "$(run_hook "$(bash_json "$row" "$PUB")")" "Acme project id"
+done
+# A `git add` that is only text stages nothing, so the tree is not read.
+text_rows=(
+    'git commit -m "run git add . first"'
+    $'git commit -m "docs\n\ngit add new.txt"'
+    $'git commit -F - <<\'EOF\'\nuse it\ngit add .\nEOF'
+    $'git commit -m "$(cat <<\'EOF\'\nsay "hi"\ngit add .\nEOF\n)"'
+    'git commit -m x # git add .'
+    'git remote add new.txt && git commit -m x'
+    'git add -n . && git commit -m x'
+    'git add -u && git commit -m x'
+)
+for row in "${text_rows[@]}"; do
+    expect_silent "not an add: ${row//$'\n'/ }" "$(run_hook "$(bash_json "$row" "$PUB")")"
+done
+unstage "$PUB" "++ acme-prod-db"
+expect_ask "an added line starting with ++ is read" \
+    "$(run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")" "Acme project id"
+git -C "$PUB" add new.txt
+expect_ask "a staged line starting with ++ is read" \
+    "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")" "Acme project id"
+
+# A file named like a grep option must not switch the scan off.
+echo x >"$PUB/-z.txt"
+unstage "$PUB" "db: acme-prod-db"
+expect_ask "an untracked -z.txt does not hide the other files" \
+    "$(run_hook "$(bash_json 'git add . && git commit -m x' "$PUB")")" "Acme project id"
+rm -f "$PUB/-z.txt"
+git -C "$PUB" config diff.external true
+git -C "$PUB" add new.txt
+expect_ask "a configured external diff does not hide staged text" \
+    "$(run_hook "$(bash_json 'git commit -m x' "$PUB")")" "Acme project id"
+git -C "$PUB" config --unset diff.external
+# Git stores a link's path, not what it points to; a FIFO would block a reader.
+unstage "$PUB" "nothing internal here"
+echo "db: acme-prod-db" >"$ROOT/target.txt"; ln -s "$ROOT/target.txt" "$PUB/lnk"
+mkfifo "$ROOT/fifo"; ln -s "$ROOT/fifo" "$PUB/lnk2"
+expect_silent "symlinks are not followed" "$(run_hook "$(bash_json 'git add . && git commit -m x' "$PUB")")"
+rm -f "$PUB/lnk" "$PUB/lnk2"
+# A resolved conflict gives a combined diff until it is added.
+MRG="$PORTFOLIO/mrg"; make_repo "$MRG" "https://github.com/octo/pub.git"
+main_br=$(git -C "$MRG" symbolic-ref --short HEAD)
+git -C "$MRG" checkout -q -b side; echo side >"$MRG/tracked.txt"; git -C "$MRG" commit -qam side
+git -C "$MRG" checkout -q "$main_br"; echo main >"$MRG/tracked.txt"; git -C "$MRG" commit -qam main
+git -C "$MRG" merge -q side >/dev/null 2>&1
+echo "db: acme-prod-db" >"$MRG/tracked.txt"
+expect_ask "text typed while resolving a conflict is read" \
+    "$(run_hook "$(bash_json 'git add tracked.txt && git commit --no-edit' "$MRG")")" "Acme project id"
+
+# More new text than the limit: ask, and say that only part was read.
+unstage "$PUB" "nothing internal here"
+expect_ask "text past the size limit asks instead of passing as clean" \
+    "$(CLAUDE_PUBLIC_LEAK_GATE_MAX_BYTES=10 run_hook "$(bash_json 'git add new.txt && git commit -m x' "$PUB")")" "only be checked in part"
+
+# One process reads all files: one grep per file took 10 s for 4,000.
+mkdir -p "$PUB/many"
+(cd "$PUB/many" && for i in $(seq 1 2000); do echo "line $i" >"f$i.txt"; done)
+SECONDS=0
+expect_silent "2,000 clean untracked files → silent" \
+    "$(run_hook "$(bash_json 'git add many && git commit -m x' "$PUB")")"
+if [ "$SECONDS" -le 4 ]; then PASS=$((PASS + 1)); echo "PASS: 2,000 files are read in ${SECONDS}s"
+else FAIL=$((FAIL + 1)); echo "FAIL: 2,000 files took ${SECONDS}s"; fi
+rm -rf "$PUB/many" "$PUB/sub"
+stage "$PUB" "nothing internal here"
+
+# git_add_args is copied into bash-safety.sh; the copies must not drift.
+OTHER="$(dirname "$HOOK")/../../hooks-plugin/hooks/bash-safety.sh"
+if [ -f "$OTHER" ]; then
+    fn_of() { sed -n '/^# git_add_args COMMAND/,/^}$/p' "$1"; }
+    if [ -n "$(fn_of "$HOOK")" ] && [ "$(fn_of "$HOOK")" = "$(fn_of "$OTHER")" ]; then
+        PASS=$((PASS + 1)); echo "PASS: git_add_args matches bash-safety.sh"
+    else
+        FAIL=$((FAIL + 1)); echo "FAIL: git_add_args differs from bash-safety.sh"
+    fi
+fi
+
 # The cd / -C operands are paths, not published text: a home path there must not flag.
 expect_silent "cd/-C path operands are not scanned" \
     "$(run_hook "$(bash_json "cd /Users/nobody/x && git -C \"$PUB\" commit -m ok" "$ROOT")")"

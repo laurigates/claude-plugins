@@ -3,17 +3,14 @@
 #
 # Background (issue #3042): `plugins/git-plugin/skills/git-local-hazards/SKILL.md`
 # taught "one pathspec per `git add`". An agent following it literally writes
-# `git add A && git add B` — the chained index-writer shape the git-chain
-# block in `bash-safety.sh` refused until #3042's R1 exemption let add-only
-# chains through. PR #3089 reworded the hook's block message to prescribe one
-# form:
+# `git add A && git add B`, one call per path. The prescribed form stages the
+# whole set at once:
 #
 #   1. git status --short     (confirm which paths are present)
 #   2. git add -- A B C       (ONE git add of the confirmed-present paths)
-#   3. git commit             (a separate call, never chained to the add)
 #
-# Prose that still says "one pathspec per" contradicts that message, so the
-# agent is taught a shape and then blocked for using it.
+# `git-chain` blocks that enforced this were removed in #4072; the guidance
+# stays because `git add` stages nothing when one path is wrong.
 #
 # Rules (all ERROR):
 #   (1) one_pathspec_per  — a plugin markdown file or a `.claude/rules/*.md`
@@ -84,7 +81,7 @@ while IFS= read -r rel; do
   scanned=$((scanned + 1))
   while IFS=: read -r lineno _; do
     [ -n "$lineno" ] || continue
-    issues+=("SEVERITY=ERROR TYPE=one_pathspec_per FILE=$rel LINE=$lineno MSG=teaches 'one pathspec per git add', which produces the chained 'git add A && git add B' shape; prescribe 'git status --short' then ONE 'git add -- A B C' then 'git commit' as a separate call (#3042)")
+    issues+=("SEVERITY=ERROR TYPE=one_pathspec_per FILE=$rel LINE=$lineno MSG=teaches 'one pathspec per git add', which produces the chained 'git add A && git add B' shape; prescribe 'git status --short' then ONE 'git add -- A B C' (#3042)")
   done < <(grep -niH -- 'one pathspec per' "$ROOT_DIR/$rel" 2>/dev/null | cut -d: -f2- || true)
 done < <(collect_md)
 

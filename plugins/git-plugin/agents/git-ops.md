@@ -31,11 +31,8 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 | `cat`/`head`/`tail` on a file | `Read` — use `offset`/`limit` to page through |
 | `echo ... > file` / `cat > file` | `Write(file_path=..., content=...)` |
 | `git add .` / `git add -A` | `git add <explicit-paths>` — protects unrelated coworker changes |
-| `git add ... && git commit ...` | Two separate `Bash` calls — `git`'s `index.lock` does not survive `&&` |
 
 **Read before Edit/Write.** The harness tracks read-state per agent thread. Read every file in the current thread before editing or writing it — the parent session's Read does not count. If a formatter, linter, or hook may have rewritten a file since you read it, Read again before the next Edit.
-
-The git-`&&`-chaining rule is especially load-bearing here: rebases, cherry-picks, and conflict-resolution sequences accrete index-modifying calls fastest, and a stuck `index.lock` in the middle of a rebase costs more than the round-trip saved by chaining.
 
 ## Why This Agent Exists
 
@@ -60,16 +57,12 @@ since they cannot prompt the user for approval.
 - **Steps**: 5-15, completes the workflow
 - **Value**: Merge conflicts and rebase output stay in sub-agent context
 
-## Important: Separate Bash Calls
+## Chaining git commands
 
-Run each git command as a **separate Bash tool call**. Claude Code's permission system
-blocks shell operators (`&&`, `|`, `;`).
-
-```bash
-git add <files>          # First Bash call
-git commit -m "message"  # Second Bash call
-git push origin <branch> # Third Bash call
-```
+`git add <files> && git commit -m "message"` is fine as one Bash call: the second
+command starts after the first released `index.lock`, and each part is matched
+against the allow list on its own. Push in a separate call, after reading the
+commit's output. Name the files: `git add -A` and `git add .` are blocked.
 
 ## Important: Worktree Isolation and cwd Reset
 
@@ -102,7 +95,7 @@ git -C "$WORKTREE" rebase origin/main        # thereafter — never bare git
 
 1. **Assess** - Understand current branch state, conflicts, history
 2. **Plan** - Determine safest sequence of git operations
-3. **Execute** - Perform each git command as a separate Bash call
+3. **Execute** - Run the git commands; use separate calls where a later one depends on reading an earlier one's output
 4. **Resolve** - Handle conflicts if they arise
 5. **Verify** - Confirm clean state, run tests if available
 6. **Report** - Summary of what changed

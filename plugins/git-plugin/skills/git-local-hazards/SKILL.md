@@ -118,10 +118,8 @@ Classic trip: `git mv old new`, edit `new`, then `git add new old` → the stale
 `old` aborts the add, and the commit ships the rename with pre-edit content.
 
 - **Rules**: run `git status --short` first, then stage every
-  confirmed-present path in ONE `git add -- A B C`, and run `git commit` as a
-  separate call. One call shows the whole staged set at once; a chain of
-  `git add A && git add B` passes the git-chain hook (#3042), but chaining a
-  `git add` to `git commit`, `git rm`, `git mv` or `git reset` is blocked.
+  confirmed-present path in ONE `git add -- A B C`. Join the commit with `&&`,
+  never `;`, so an aborted add stops it.
   After `git mv` + edit, stage `<newname>`, not the stale `<oldname>`.
 - **Check**: `git status --short` before committing — the index column must
   show the change you intend.

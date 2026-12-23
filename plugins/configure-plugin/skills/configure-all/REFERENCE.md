@@ -73,6 +73,35 @@ A component without a rule in the script falls to `REVIEW` ("unknown component,
 no rule"). When `components.yaml` gains a component, add its rule to `tier_for`
 in the script and a case to `scripts/tests/test-detect-relevance.sh`.
 
+## Check cost and scripted checks
+
+`cost:` in `components.yaml` says what a `--check-only` run of a component
+takes. The detector prints it as `COST=`.
+
+| Cost | Meaning | Who checks it |
+|------|---------|---------------|
+| `probe` | Files on disk decide the result | `scripts/quick-check.sh`, all of them in one call |
+| `read` | The skill judges files that are already on disk | The skill, in Step 2's batches |
+| `run` | The skill also does web lookups, or runs tests, scans or builds | The skill, in Step 2, or in the Step 3 fan-out at 8 or more |
+
+`quick-check.sh` runs the detector and prints one row per `probe` component
+that is not `SKIP`, then the rows left for the skills:
+
+```
+COMPONENT=configure-gitignore STATUS=WARN TIER=APPLY REASON=not ignored: .DS_Store
+SKILL=configure-tests TIER=APPLY COST=run
+```
+
+`FAIL` and `WARN` follow the severity tables in the component's own SKILL.md.
+`REASON=` ends with "not checked: ..." when the probe leaves something to the
+skill, such as whether hook versions are current. `--component <name>` checks
+one component whatever its tier. Findings give `STATUS=WARN` and exit 0;
+`STATUS=ERROR` and exit 1 mean the check could not run.
+
+When a component gains `cost: probe`, add a `probe_configure_<name>` function to
+the script and a case to `scripts/tests/test-quick-check.sh`. When a severity
+changes in a component's SKILL.md, change its probe in the same commit.
+
 ## Report Template
 
 ```

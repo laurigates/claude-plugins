@@ -103,11 +103,11 @@ hc=$(grep -n 'gh pr view 12 -R <owner>/<repo> --json headRefOid' <<<"$step4_6" |
 mc=$(grep -n 'merge-chain.sh --repo' <<<"$step4_6" | head -1 | cut -d: -f1 || true)
 if [[ -n "$hc" && -n "$mc" && "$hc" -lt "$mc" ]]; then pass "SKILL Step 4.6 reads headRefOid before the merge-chain.sh call"
 else bad "SKILL Step 4.6 must read each PR's headRefOid (line $hc) before the merge-chain.sh call (line $mc)"; fi
-# That decision excluded a script or guard change. #4113 added --include and --rerun-refused to both;
+# That decision excluded a script or guard change. #4113 added --rerun-refused to both;
 # test-merge-chain.sh compares the script's flags with the guard's own list.
 mch="$repo_root/plugins/git-plugin/skills/git-merge-hazards/scripts/merge-chain.sh"
 flags=$(grep -oE '^    --[a-z-]+(\|--[a-z-]+)*\)$' "$mch" | head -1 || true)
-if [[ "$flags" == '    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--include|--rerun-refused)' ]]; then pass "merge-chain.sh accepts exactly the flags the merge guard knows"
+if [[ "$flags" == '    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--rerun-refused)' ]]; then pass "merge-chain.sh accepts exactly the value-taking flags the merge guard knows"
 else bad "merge-chain.sh flag set changed: $flags"; fi
 
 # Regression: Step 2 pooled every run's unverified claims into one verify-only re-run,

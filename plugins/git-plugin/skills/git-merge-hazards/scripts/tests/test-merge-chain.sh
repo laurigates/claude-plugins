@@ -38,12 +38,9 @@
 #   - in a fork, a PR whose base branch is the head of an open PR against the
 #     parent is SKIPPED (merging it would push into that PR), and a failed
 #     lookup is ERROR; a same-repo stacked base is not checked (#3445).
-#   - --include bot-deps merges Renovate PRs one at a time and carries on past a
-#     conflicting, red or late-commit bot PR; it never carries on past a PR of
-#     the user's, a denial or a refused job, and never admits a stranger (#4113).
 #   - a failed check whose job ran zero steps is REFUSED, not CI_RED; a job that
 #     cannot be read is red; --rerun-refused re-runs only such jobs (#4113).
-#   - the merge guard accepts exactly the flags this script accepts.
+#   - the merge guard knows every value-taking flag this script accepts.
 #
 # Needs bash and jq.
 
@@ -335,6 +332,62 @@ expect_line "the chain continues past skips" "$(section 115)" "STATUS=MERGED"
 expect_line "summary lists skips" "$(summary)" "SKIPPED=111,112,113,114"
 expect_line "four skip rows" "$(summary)" "ISSUE_COUNT=4"
 validate_summary "multi-skip summary passes the validator"
+
+# ---- 2b. --include-bot-deps (#4113) ------------------------------------------
+echo "--include-bot-deps"
+REN='.author = {login: "app/renovate", is_bot: true} | .headRefName = "renovate/dep-\(.number)"'
+RED_CHECK='.statusCheckRollup = [{__typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "FAILURE"}]'
+mkpr 1301 "$REN"
+mkpr 1302 "$REN | $RED_CHECK"
+mkpr 1303 "$REN | ._update = \"conflict\""
+mkpr 1304 "$REN | .commits += [{oid: \"f1\", committedDate: \"2026-10-27T09:00:00Z\", messageHeadline: \"chore(deps): newer version\"}]"
+mkpr 1305 "$RED_CHECK | .author = {login: \"app/dependabot\", is_bot: true} | .headRefName = \"dependabot/npm/x\""
+mkpr 1306 '.author = {login: "stranger", is_bot: false} | .headRefName = "renovate/lookalike"'
+mkpr 1307 '.author = {login: "app/example-release-please", is_bot: true} | .headRefName = "release-please--branches--main"'
+mkpr 1308 "$REN"
+run_chain 1301,1302,1303,1304,1305,1306,1307,1308 --include-bot-deps
+expect_line "renovate PR merged with the flag" "$(section 1301)" "STATUS=MERGED"
+expect_has "its merge is pinned to the updated head" "$LOG" "^STUB_GH pr merge 1301 -R o/r --squash --delete-branch --match-head-commit a[0-9]{35}1301$"
+expect_line "red renovate PR reported" "$(section 1302)" "STATUS=CI_RED"
+expect_line "conflicting renovate PR reported" "$(section 1303)" "STATUS=CONFLICT"
+expect_line "a post-review renovate commit is still refused" "$(section 1304)" "STATUS=GUARD_LATE_COMMIT"
+expect_line "red dependabot PR reported" "$(section 1305)" "STATUS=CI_RED"
+expect_has "a stranger's renovate/ branch is still skipped" "$(section 1306)" "^REASON=non_self_author:"
+expect_has "release-please is still skipped" "$(section 1307)" "^REASON=release_please:"
+expect_line "the chain reaches the last PR" "$(section 1308)" "STATUS=MERGED"
+expect_no "no refused PR is merged" "$LOG" "pr merge 130[2-7] "
+expect_line "summary merged" "$(summary)" "MERGED=1301,1308"
+expect_line "summary left open" "$(summary)" "LEFT_OPEN=1302,1303,1304,1305"
+expect_line "nothing stopped" "$(summary)" "STOPPED_AT="
+expect_line "left-open PRs roll up to WARN" "$(summary)" "STATUS=WARN"
+expect_line "exit 0" "$RC" "0"
+validate_summary "left-open summary passes the validator"
+# An ordinary PR that goes red still stops the chain, flag or not, and so does a
+# dependency PR the caller may not merge.
+mkpr 1311 "$RED_CHECK"
+mkpr 1312 "$REN"
+run_chain 1311,1312 --include-bot-deps
+expect_line "an ordinary red PR still stops the chain" "$(summary)" "STOPPED_AT=1311"
+expect_line "the renovate PR after it remains" "$(summary)" "REMAINING=1311,1312"
+# A PR stacked on a left-open branch would merge into that branch.
+mkpr 1321 "$REN | $RED_CHECK"
+mkpr 1322 '.baseRefName = "renovate/dep-1321" | .headRefName = "feat/on-dep"'
+mkpr 1323 '.baseRefName = "feat/on-dep"'
+mkpr 1324
+run_chain 1321,1322,1323,1324 --include-bot-deps
+expect_has "a PR based on a left-open branch is skipped" "$(section 1322)" "^REASON=base_left_open:"
+expect_has "so is one stacked on that PR" "$(section 1323)" "^REASON=base_left_open:"
+expect_no "neither is updated or merged" "$LOG" "pr (update-branch|merge) 132[23] "
+expect_line "an unrelated PR after them still merges" "$(section 1324)" "STATUS=MERGED"
+mkpr 1313 "$REN | ._ms_after = \"BLOCKED\""
+mkpr 1314 "$REN"
+run_chain 1313,1314 --include-bot-deps
+expect_line "a denied renovate PR stops the chain" "$(summary)" "STOPPED_AT=1313"
+mkpr 1315 "$RED_CHECK | .author = {login: \"app/dependabot\", is_bot: true} | .headRefName = \"dependabot/npm/x\""
+mkpr 1316
+run_chain 1315,1316
+expect_line "without the flag a red dependabot PR stops the chain" "$(summary)" "STOPPED_AT=1315"
+expect_no "without the flag the summary has no LEFT_OPEN" "$(summary)" "^LEFT_OPEN="
 
 mkpr 116 '.isDraft = true'
 run_chain 116
@@ -738,6 +791,16 @@ expect_no "nothing merged over a refused job" "$LOG" "pr merge"
 expect_no "no re-run without --rerun-refused" "$LOG" "run rerun"
 validate_summary "REFUSED summary passes the validator"
 
+# --include-bot-deps carries on past a red dependency PR, never past a refused one.
+mkpr 1012 "$REN | $RED_CHECK"
+mkpr 1013 "$REN | .statusCheckRollup = [$(acheck build 81 9001)]"
+mkpr 1014 "$REN"
+run_chain 1012,1013,1014 --include-bot-deps
+expect_line "a refused dependency PR stops the chain" "$(summary)" "STOPPED_AT=1013"
+expect_line "the red one before it did not" "$(summary)" "LEFT_OPEN=1012"
+expect_line "REMAINING starts at the refused PR" "$(summary)" "REMAINING=1013,1014"
+expect_has "REASON names the stop, not the PR left open" "$(summary)" "^REASON=REFUSED: #1013 "
+
 mkpr 1003 ".statusCheckRollup = [$(acheck build 81 9001), $(acheck unit 82 9003)]"
 run_chain 1003 --rerun-refused 1
 expect_line "one job that ran and failed makes it CI_RED" "$(section 1003)" "STATUS=CI_RED"
@@ -790,62 +853,6 @@ expect_line "re-run after the rest of the run finished -> MERGED" "$(section 101
 expect_line "two checks reads come before the re-run" \
   "$(sed '/run rerun/,$d' <<<"$LOG" | grep -c 'pr view 1011 .*statusCheckRollup')" "2"
 
-# ---- 7c. --include bot-deps (#4113) -----------------------------------------
-echo "--include bot-deps"
-REN='.author = {login: "app/renovate", is_bot: true} | .headRefName = "renovate/x"'
-mkpr 1101 "$REN"
-mkpr 1102 "$REN | ._update = \"conflict\""
-mkpr 1103 "$REN | .statusCheckRollup = [{__typename: \"CheckRun\", name: \"lint\", status: \"COMPLETED\", conclusion: \"FAILURE\"}]"
-mkpr 1104 "$REN | ._late = true"
-mkpr 1105 '.author = {login: "app/some-bot", is_bot: true} | .headRefName = "config-sync/x"'
-run_chain 1101,1102,1103,1104,1105 --include bot-deps
-expect_line "a Renovate PR merges" "$(section 1101)" "STATUS=MERGED"
-expect_has "pinned to its updated head" "$LOG" "^STUB_GH pr merge 1101 -R o/r --squash --delete-branch --match-head-commit a000000000000000000000000000000000001101$"
-expect_line "a conflicting bot PR is reported" "$(section 1102)" "STATUS=CONFLICT"
-expect_line "a red bot PR is reported" "$(section 1103)" "STATUS=CI_RED"
-expect_line "a bot PR with a late commit is reported" "$(section 1104)" "STATUS=GUARD_LATE_COMMIT"
-expect_no "none of the three is merged" "$LOG" "pr merge 110[234]"
-expect_line "the PRs after them still merge" "$(section 1105)" "STATUS=MERGED"
-expect_line "MERGED list" "$(summary)" "MERGED=1101,1105"
-expect_line "REMAINING lists what was left" "$(summary)" "REMAINING=1102,1103,1104"
-expect_line "nothing stopped the run" "$(summary)" "STOPPED_AT="
-expect_line "PRs left behind are WARN" "$(summary)" "STATUS=WARN"
-expect_line "exit 0" "$RC" "0"
-expect_has "each left PR has its row" "$(summary)" "SEVERITY=WARN TYPE=CI_RED PR=1103 MSG=check_failed: lint"
-validate_summary "bot-deps summary passes the validator"
-expect_line "one branch is updated at a time, each merged before the next update" \
-  "$(grep -oE 'pr (update-branch|merge) 110[15]' <<<"$LOG" | tr '\n' '|')" \
-  "pr update-branch 1101|pr merge 1101|pr update-branch 1105|pr merge 1105|"
-
-# Still a stop: a PR of the user's own, a stacked bot PR, a denial, a refused job.
-mkpr 1111 '._update = "conflict"'
-mkpr 1112 "$REN"
-run_chain 1111,1112 --include bot-deps
-expect_line "the user's own conflicting PR stops the chain" "$(summary)" "STOPPED_AT=1111"
-expect_no "the next PR is not touched" "$LOG" "1112"
-mkpr 1113 "$REN | .baseRefName = \"feat/base\" | ._update = \"conflict\""
-run_chain 1113,1112 --include bot-deps
-expect_line "a bot PR on a non-default base stops the chain" "$(summary)" "STOPPED_AT=1113"
-mkpr 1114 "$REN | ._merge = \"denied\""
-run_chain 1114,1112 --include bot-deps
-expect_line "a denial stops the chain" "$(summary)" "STOPPED_AT=1114"
-mkpr 1115 "$REN | .statusCheckRollup = [$(acheck build 81 9001)]"
-run_chain 1102,1115,1112 --include bot-deps
-expect_line "a refused job stops the chain" "$(summary)" "STOPPED_AT=1115"
-expect_line "REMAINING: the stopped PR, the rest, then the PRs left earlier" "$(summary)" "REMAINING=1115,1112,1102"
-expect_has "REASON names the stop, not the PR left earlier" "$(summary)" "^REASON=REFUSED: #1115 "
-
-# The flag widens nothing else: a stranger on a renovate/ branch, release PRs.
-mkpr 1121 '.author = {login: "stranger", is_bot: false} | .headRefName = "renovate/x"'
-mkpr 1122 '.author = {login: "app/example-release-please", is_bot: true} | .headRefName = "release-please--branches--main"'
-run_chain 1121,1122 --include bot-deps
-expect_has "a stranger on a renovate/ branch is still refused" "$(section 1121)" "^REASON=non_self_author: "
-expect_has "release PRs still go their own way" "$(section 1122)" "^REASON=release_please:"
-expect_no "neither is touched" "$LOG" "pr (update-branch|merge)"
-mkpr 1123 "$REN"
-run_chain 1123
-expect_has "without the flag the skip names it" "$(section 1123)" "^REASON=renovate: .*--include bot-deps"
-
 # ---- 8. usage ---------------------------------------------------------------
 echo "usage"
 : >"$STUB_LOG"
@@ -860,8 +867,6 @@ expect_line "non-numeric PR exits 2" "$RC" "2"
 OUT=$(MERGE_CHAIN_METHOD_CMD="$T/no-such-method-cmd" bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" 2>&1); RC=$?
 expect_line "no --method and no method command exits 2" "$RC" "2"
 
-OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --include everything 2>&1); RC=$?
-expect_line "an unknown --include class exits 2" "$RC" "2"
 OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --rerun-refused yes 2>&1); RC=$?
 expect_line "a non-numeric --rerun-refused exits 2" "$RC" "2"
 
@@ -906,7 +911,7 @@ if [ -f "$GUARD" ]; then
   # shellcheck disable=SC2016
   chain_flags=$(grep -oE '^    --[a-z-]+(\|--[a-z-]+)+\)$' "$CHAIN" | head -n 1 | tr -d ' )' | tr '|' '\n' | sort)
   guard_flags=$(sed -n 's/.*split("\([^"]*\)", cv, " ").*/\1/p' "$GUARD" | tr ' ' '\n' | sort)
-  if [ -n "$chain_flags" ] && [ "$chain_flags" = "$guard_flags" ]; then ok "the merge guard knows exactly the script's flags"; else bad "merge-chain.sh and external-pr-merge-guard.sh disagree on the flags" "script: $chain_flags
+  if [ -n "$chain_flags" ] && [ "$chain_flags" = "$guard_flags" ]; then ok "the merge guard knows exactly the script's value-taking flags"; else bad "merge-chain.sh and external-pr-merge-guard.sh disagree on the flags" "script: $chain_flags
 guard: $guard_flags"; fi
 fi
 # #4113: the triage reference asked for the same *check* red on main, SKILL.md §4

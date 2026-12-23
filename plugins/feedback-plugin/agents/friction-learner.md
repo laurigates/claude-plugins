@@ -33,7 +33,6 @@ The harness blocks several common bash idioms — use the dedicated tool instead
 | `cat`/`head`/`tail` on a file | `Read` — use `offset`/`limit` to page through |
 | `echo ... > file` / `cat > file` | `Write(file_path=..., content=...)` |
 | `git add .` / `git add -A` | `git add <explicit-paths>` — protects unrelated coworker changes |
-| `git add ... && git commit ...` | Two separate `Bash` calls — `git`'s `index.lock` does not survive `&&` |
 
 **Read before Edit/Write.** The harness tracks read-state per agent thread. Read every file in the current thread before editing or writing it — the parent session's Read does not count. If a formatter, linter, or hook may have rewritten a file since you read it, Read again before the next Edit.
 

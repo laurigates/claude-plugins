@@ -29,7 +29,7 @@ A PreToolUse hook that intercepts Bash commands and blocks those that should use
 | `timeout cmd` | Remove timeout (human approval time exceeds it); append `# allow-timeout` for genuinely-unbounded processes (#2041) |
 | Multi-grep test parsing | Use `--reporter=json` instead |
 
-The safety blocks (`git add -A`, git chains, `reset --hard`, `curl | sh`, fork
+The safety blocks (`git add -A`, `reset --hard`, `curl | sh`, fork
 bombs, `chmod 777`, block-device writes) are in `bash-safety.sh`, below.
 
 The three write rows share one scratch context: a `cd` into `/tmp`, a variable
@@ -79,7 +79,6 @@ fires in every context (sandboxes and subagents included, with or without
 | Pattern | Reminder |
 |---------|----------|
 | `git add -A` / `git add --all` / `git add .` | Stage specific files by name instead |
-| Two index-modifying git commands chained with `&&` (`git add a && git commit`) | One `git add -- A B C`, then `git commit` as a separate call (index.lock races) |
 | `git reset --hard` | Use `git pull`, `git restore`, or `git reset --soft` instead |
 | `git push -u origin main:feat/x` from `main` | Push without `-u` |
 | `curl \| sh` / `wget \| bash` | Download first, review, then execute |

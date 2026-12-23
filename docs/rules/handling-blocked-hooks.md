@@ -43,7 +43,6 @@ the failed merge."
 |-----------------|---------------------|
 | `git reset --hard` | Recovering from corrupted git state |
 | `rm -rf` | Cleaning build artifacts when other methods are insufficient |
-| Chained git commands | Complex atomic operations |
 
 ## A Timeout Is Not a Block
 

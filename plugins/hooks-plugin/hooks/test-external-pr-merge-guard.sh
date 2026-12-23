@@ -440,6 +440,29 @@ session	DENY	ALLOW	NEWDENY	eval gh pr merge >|x 5 -R acme/ext
 session	DENY	ALLOW	NEWDENY	gh api>x -X PUT repos/acme/ext/pulls/5/merge
 session	DENY	ALLOW	NEWDENY	gh api 2>&1 -X PUT repos/acme/ext/pulls/5/merge
 session	DENY	DENY	-	true &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	sh -c 'true gh &>x gh pr merge 5 -R acme/ext'
+session	DENY	DENY	-	sh -c "true merge &>x gh pr merge 5 -R acme/ext"
+session	DENY	DENY	-	echo gh &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	gh pr view 5 &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	echo gh &>x gh pr merge 5 -b "a; b" -R acme/ext
+session	DENY	DENY	-	echo gh &>>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	echo gh &>x true &>y gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	sh <<EOF@NL@echo gh &>x gh pr merge 5 -R acme/ext@NL@EOF
+session	DENY	DENY	-	sh -c 'echo &>x gh pr merge '5' -R acme/ext'
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge '\''5'\'' -R acme/ext'
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge 5 '"-R acme/ext"
+session	DENY	DENY	-	sh -c "true &>x gh pr merge 5 "'-R acme/ext'
+session	DENY	DENY	-	true &>x gh pr merge `echo 5 -R acme/ext`
+session	DENY	DENY	-	sh -c 'true &>x gh pr merge 5 `echo -R acme/ext`'
+session	DENY	DENY	-	sh -c 'for i in 1 2; do true &>x gh pr merge 5; cd /other; done'
+session	DENY	DENY	-	true &>x curl -d @q.json https://api.github.com/graphql
+session	DENY	DENY	-	sh -c 'true &>x ./m?rge-chain.sh --repo acme/ext --prs 5'
+session	DENY	DENY	-	true &>x eval "gh pr merge 5 -R acme/ext"
+own	ALLOW	ALLOW	-	gh pr merge 5 &>x
+own	ALLOW	ALLOW	-	npm test &>log; gh pr merge 5
+own	ALLOW	ALLOW	-	gh pr merge 5 &>/tmp/log && echo merged
+session	ALLOW	ALLOW	-	echo gh &>f1 gh &>f2 gh &>f3 gh &>f4 gh &>f5 gh &>f6 gh &>f7 gh merge
+session	ALLOW	ALLOW	-	echo gh &>x
 session	DENY	DENY	-	echo \>& gh pr merge 5 -R acme/ext
 session	DENY	DENY	-	gh pr merge 5 2>&1&&gh pr merge 6 -R acme/ext
 own	ALLOW	ALLOW	-	gh pr merge 5 2>&1
@@ -1164,6 +1187,12 @@ ck_chain "all-self list"                     ALLOW "$MC_SELF"     "merge-chain.s
 ck_chain "one stranger denies the whole list" DENY "$MC_STRANGER" "merge-chain.sh $MC_ARGS" "laurigates/claude-plugins#220"
 ck_reason "one stranger — author named"      "joshua-trustabl"
 ck_chain "bot in the list"                   ALLOW '219=laurigates 220=renovate[bot] 227=app/release-please' "merge-chain.sh $MC_ARGS"
+# --include-bot-deps takes no value (#4113): the word after it is the next flag.
+ck_chain "--include-bot-deps, bots and self"  ALLOW '219=laurigates 220=renovate[bot] 227=renovate[bot]' "merge-chain.sh $MC_ARGS --include-bot-deps"
+ck_chain "--include-bot-deps first, self"     ALLOW "$MC_SELF"     "merge-chain.sh --include-bot-deps $MC_ARGS"
+ck_chain "--include-bot-deps last, stranger"  DENY  "$MC_STRANGER" "merge-chain.sh $MC_ARGS --include-bot-deps" "laurigates/claude-plugins#220"
+ck_chain "--include-bot-deps first, stranger" DENY  "$MC_STRANGER" "merge-chain.sh --include-bot-deps $MC_ARGS" "laurigates/claude-plugins#220"
+ck_chain "--include-bot-deps=x is no argument" DENY "$MC_SELF"     "merge-chain.sh $MC_ARGS --include-bot-deps=1" "not an argument"
 # Every listed PR is looked up, against --repo — not just the first.
 log="$TMPDIR/chain.log"; : > "$log"
 STUB_LOG="$log" STUB_PR_AUTHORS="$MC_SELF" run "$(bash_json "merge-chain.sh $MC_ARGS")" >/dev/null
@@ -1204,13 +1233,13 @@ ck_chain "non-integer entry"                 DENY "$MC_SELF" 'merge-chain.sh --r
 ck_chain "--repo= form (the script rejects it)" DENY "$MC_SELF" 'merge-chain.sh --repo=laurigates/claude-plugins --prs 219 --review-ts 2026-10-27T08:00:00Z' "not an argument"
 # The bulk flags (#4113) change what the script does with the listed PRs, never
 # which PRs are listed: every author is still checked.
-MC_BULK='--include bot-deps --rerun-refused 1'
+MC_BULK='--include-bot-deps --rerun-refused 1'
 ck_chain "bulk flags, bots and self"         ALLOW '219=renovate[bot] 220=laurigates 227=app/renovate' "merge-chain.sh $MC_ARGS $MC_BULK"
 ck_chain "bulk flags, one stranger"          DENY "$MC_STRANGER" "merge-chain.sh $MC_ARGS $MC_BULK" "#220"
 ck_chain "bulk flags before the list, one stranger" DENY "$MC_STRANGER" "merge-chain.sh $MC_BULK $MC_ARGS" "#220"
 ck_chain "bulk flags without a PR list"      DENY "$MC_SELF" "merge-chain.sh --repo laurigates/claude-plugins --review-ts 2026-10-27T08:00:00Z $MC_BULK" "no --prs"
-ck_chain "--prs taken as the value of --include" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --include --prs 219' "'219'"
-ck_chain "unquoted \$X after --include"      DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 --include $X' "unquoted"
+ck_chain "--prs taken as the value of --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --rerun-refused --prs 219' "'219'"
+ck_chain "unquoted \$X after --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 --rerun-refused $X' "unquoted"
 ck_chain "a flag neither side knows"         DENY "$MC_SELF" "merge-chain.sh $MC_ARGS --include-all yes" "not an argument"
 ck_chain "unquoted \$ARGS"                   DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 $EXTRA' "unquoted"
 # An unquoted $HOME path is expanded since #3533 (see that section); any other

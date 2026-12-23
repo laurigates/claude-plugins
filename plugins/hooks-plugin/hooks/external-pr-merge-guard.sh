@@ -225,7 +225,7 @@ case "$TOOL_NAME" in
     # awk is POSIX-guaranteed, so there is one path and it is always structural.
     # -----------------------------------------------------------------------
     # The scan, as a function of (text, enclosing prefix, enclosing background
-    # flag) so it can be re-run over command substitutions it hands back.
+    # flag, 1 to read `&>` as a POSIX sh does) so it can be re-run over command substitutions it hands back.
     # The operator's HOME, for expanding a `$HOME/…/merge-chain.sh` path
     # (issue #3533): only an absolute value made of characters that neither
     # split nor glob, so the expansion is exactly one literal word.
@@ -233,7 +233,7 @@ case "$TOOL_NAME" in
     SAFEHOME_RE='^/[A-Za-z0-9._/@,:%=+-]*$'
     if [[ "${HOME:-}" =~ $SAFEHOME_RE ]]; then SAFEHOME="$HOME"; fi
     detect_scan() {
-      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" SAFEHOME="$SAFEHOME" awk '
+      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" SHREAD="${4:-}" SAFEHOME="$SAFEHOME" awk '
       # scan(t): read one shell word the way the shell would, WITHOUT running
       # anything. Sets SV (the word with quotes and escapes removed — what the
       # program receives when nothing expands), SDYN (a `$` or backtick outside
@@ -269,12 +269,19 @@ case "$TOOL_NAME" in
       }
       # in_redir(i): the & or | at buf[i] belongs to a redirection (`2>&1`,
       # `>|x`, `&>x`) and does not end the statement: `gh pr merge 2>&1 5`
-      # merges 5. A POSIX sh reads `true &>x gh …` as two commands, so `&>` is
-      # joined only behind a statement that already names gh or merge.
+      # merges 5. That is the bash and zsh reading of `&>`. A POSIX sh ends the
+      # command at the `&`, so `true &>x gh pr merge 5` merges there. Which
+      # shell runs the text is unknown, so the caller scans a text holding
+      # `&>` twice; with SHREAD set, `&>` splits and SHSPLIT keeps the first
+      # split. Only statements after it are reported then: the first scan
+      # reported the rest.
       function in_redir(i,   c, p) {
         c = substr(buf, i, 1); p = (i > 1) ? substr(buf, i - 1, 1) : ""
         if ((p == ">" || (p == "<" && c == "&")) && (c == "&" || c == "|")) return (i < 3 || substr(buf, i - 2, 1) != "\\")
-        return (c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">" && substr(buf, st[ns], i - st[ns]) ~ /gh|merge/)
+        if (!(c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">")) return 0
+        if (!SHREAD) return 1
+        if (!SHSPLIT) SHSPLIT = i
+        return 0
       }
       # word_end(mm, i, n): the position after the word that starts at i. An
       # unquoted < or > ends a word without a blank, so `merge>/dev/null 5` is
@@ -483,7 +490,8 @@ case "$TOOL_NAME" in
       # this hook never sees, so a command that RUNS it is treated as one merge
       # per listed PR, checked before the script starts. Its argument parser is
       # mirrored exactly: separate-word --repo/--prs/--review-ts/--method/
-      # --timeout/--fetch-dir, -h/--help exits, anything else is a usage error.
+      # --timeout/--fetch-dir/--rerun-refused, a bare --include-bot-deps,
+      # -h/--help exits, anything else is a usage error.
       #
       # is_chain(t): word t names the script — its last path component, quotes
       # and backslashes dropped, compared case-insensitively (macOS file
@@ -554,6 +562,7 @@ case "$TOOL_NAME" in
           if (SDYN) { CERR = "unknown"; CDET = CAO[k]; return 0 }
           f = SV
           if (f == "-h" || f == "--help") { CERR = "help"; return 0 }
+          if (f == "--include-bot-deps") continue
           if (!(f in CVAL)) { CERR = "unknown"; CDET = f; return 0 }
           k++
           if (k > CN || CAM[k] ~ ("^" RED)) { CERR = "novalue"; CDET = f; return 0 }
@@ -705,7 +714,7 @@ case "$TOOL_NAME" in
         SQ = sprintf("%c", 39); DQ = "\""; BT = sprintf("%c", 96)
         SAFEHOME = ENVIRON["SAFEHOME"]
         QCH = "[" DQ SQ "\\\\]"
-        split("--repo --prs --review-ts --method --timeout --fetch-dir --include --rerun-refused", cv, " ")
+        split("--repo --prs --review-ts --method --timeout --fetch-dir --rerun-refused", cv, " ")
         for (k in cv) CVAL[cv[k]] = 1
         split("bash sh zsh ksh dash source .", rn, " ")
         for (k in rn) RUNNER[rn[k]] = 1
@@ -726,6 +735,7 @@ case "$TOOL_NAME" in
         GHHOSTW = "GH_HOST|GH_ENTERPRISE_TOKEN|GH_CONFIG_DIR|XDG_CONFIG_HOME|(^|[^A-Za-z0-9_])HOME="
         DYNEXPORT = "(^|[^A-Za-z0-9_-])(export|declare|typeset|readonly|local|set|env)[ \t][^;&|\n]*[$`]"
         OUTERPRE = ENVIRON["OUTERPRE"]; OUTERBG = (ENVIRON["OUTERBG"] == "1")
+        SHREAD = (ENVIRON["SHREAD"] == "1"); SHSPLIT = 0
       }
       { buf = (NR > 1 ? buf "\n" $0 : $0) }
       END {
@@ -958,6 +968,7 @@ case "$TOOL_NAME" in
           a = st[s]; b = st[s + 1] - 2
           if (b > n) b = n
           if (b < a) continue
+          if (SHREAD && (!SHSPLIT || a <= SHSPLIT)) continue
           sm = substr(m, a, b - a + 1); so = substr(buf, a, b - a + 1)
           # A statement that is ALL mask is heredoc prose: the body of a
           # quoted heredoc, or the text of an unquoted one between the
@@ -1166,6 +1177,14 @@ case "$TOOL_NAME" in
       if ! S_OUT=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG"); then
         deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
       fi
+      case "$S_TEXT" in
+        *'&>'*)
+          if ! S_SH=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG" 1); then
+            deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
+          fi
+          # A line both readings gave (a substitution, a nested text) counts once.
+          S_OUT=$(awk '!seen[$0]++' <<<"${S_OUT}"$'\n'"${S_SH}") ;;
+      esac
       while IFS= read -r S_LINE; do
         case "$S_LINE" in
           '') ;;
@@ -1459,7 +1478,7 @@ check_record() {
       cmdword)    why="the script path '${detail}' is a shell variable, substitution or glob, so this hook cannot tell whether it is merge-chain.sh" ;;
       varpath)    why="the script path ${detail} is built from a shell variable or substitution, so this hook cannot tell which file runs; only \$HOME and the exact plugin paths \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" and \"\${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh\" are resolved" ;;
       novalue)    why="${detail} has no value" ;;
-      unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P])" ;;
+      unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P] [--rerun-refused N] [--include-bot-deps])" ;;
       *)          why="its arguments could not be parsed (a command substitution or unterminated quote cut them off)" ;;
     esac
     deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} ${retry_chain}"

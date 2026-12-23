@@ -27,7 +27,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" --repo OWNER/REPO --prs 219,22
 | `--method` | Overrides the method for every PR. Without it, each PR takes the `METHOD=` that `plugins/git-plugin/scripts/pr-merge-method.py` prints after `update-branch`: a branch that gained a merge commit squashes, and one that needed no update follows the rest of the rule table. |
 | `--timeout` | Per-PR budget for CI to settle, in seconds (default 1800). |
 | `--fetch-dir` | A clone to `git fetch origin` after each merge, so a conflict agent starts from current `main`. |
-| `--include bot-deps` | Merge Renovate PRs too, and carry on past a bot PR that cannot merge: [Bulk-merge bot dependency PRs](#bulk-merge-bot-dependency-prs). |
+| `--include-bot-deps` | [Bulk-merge dependency PRs](#bulk-merge-dependency-prs). |
 | `--rerun-refused N` | Re-run jobs that never started, at most N times per PR (default 0). Use it once the block is lifted; under a live billing or budget block the new attempt is refused too. |
 
 Per PR the script reads state and author, runs `gh pr update-branch`, waits
@@ -42,33 +42,28 @@ back and requires `MERGED`.
 Several repositories in one sweep: one `merge-chain.sh` invocation per
 repository, run as background Bash. Do not dispatch one agent per repository.
 
-## Bulk-merge bot dependency PRs
+## Bulk-merge dependency PRs
 
-For green Renovate and other bot PRs across many repositories (#4113):
+Add `--include-bot-deps` to merge listed Renovate PRs, which the script skips
+otherwise:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" --repo OWNER/REPO --prs 101,102,103 --include bot-deps --review-ts 2026-12-18T08:00:00Z
+bash "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" --repo OWNER/REPO --prs 41,42,57 --review-ts 2026-12-23T09:00:00Z --include-bot-deps
 ```
 
-- **One call per repository**, each its own background Bash call. A ruleset that
-  requires up-to-date branches puts every other PR behind after each merge, so
-  inside one repository the script updates one branch, waits, merges it, and
-  only then updates the next. Repositories do not affect each other, so their
-  calls run side by side.
-- **At most 8 literal PR numbers per call.** The merge guard reads the author of
-  every number in `--prs` inside its 20 s hook timeout, and it cannot read a
-  variable or a file. Run the rest in a second call.
-- **What it carries on past:** `CONFLICT`, `CI_RED` and `GUARD_LATE_COMMIT` on a
-  bot's PR based on the default branch. Each is a WARN row and is listed in
-  `REMAINING=`. A PR of your own, a stacked PR, `REFUSED`, `DENIED` and `ERROR`
-  still stop the run.
-- **`GUARD_LATE_COMMIT` on a Renovate PR** usually means Renovate rebased the
-  branch while the chain ran. Read the new commit, then run the PR again with a
-  later `--review-ts`. Renovate rebases a conflicting PR itself.
-- Release-please PRs and other people's PRs stay skipped.
+A ruleset that requires up-to-date branches leaves every sibling `BEHIND` after
+each merge. The chain updates one PR, waits for its CI and merges it before it
+updates the next, so no update is wasted. Run one invocation per repository,
+in the background; the repositories do not wait for each other.
 
-An older `hooks-plugin` denies both new flags as "not an argument the script
-accepts"; update the plugin.
+With the flag, a Renovate or Dependabot PR that ends `CONFLICT`, `CI_RED` or
+`GUARD_LATE_COMMIT` is listed in `LEFT_OPEN=` and the chain goes on. A listed PR whose
+base is that branch is `SKIPPED` with `REASON=base_left_open`. `REFUSED`,
+`DENIED` and `ERROR` still stop it, and so does any status of an ordinary PR. Renovate
+rebases its own conflicting PRs, so re-run the list later instead of
+dispatching an agent. A `GUARD_LATE_COMMIT` here usually means Renovate
+rebased or bumped the PR after your review: read the new diff, then re-run
+with a new `--review-ts`.
 
 ## No `gh` (cloud session)
 
@@ -131,10 +126,10 @@ carries `REMAINING=`, the PRs still to merge, with the stopped PR first.
 | `STATUS=` | Chain | What to do |
 |---|---|---|
 | `MERGED` | continues | Nothing. `REASON=auto-merge: …` means the PR had auto-merge enabled and GitHub merged it during the CI wait, so the §6 guard never ran on it; read its commits if a branch-writing bot could have pushed after your review. A PR merged during the wait **without** auto-merge is `SKIPPED` (`already_merged`). |
-| `SKIPPED` | continues | Already merged or closed, a draft, release-please, Renovate (without `--include bot-deps`), or a non-self non-bot author. A release-please PR merges via `git-plugin:release-please-pr-workflow`. A stranger's PR is a review, not a merge: `git-plugin:external-pr-trust`. `REASON=base_is_upstream_pr_head` means `--repo` is a fork and the PR's base is the head of the open upstream PR it names, so merging would push into that PR: [fork-upstream-base.md](fork-upstream-base.md). |
-| `CONFLICT` | stops | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
-| `CI_RED` | stops | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
-| `GUARD_LATE_COMMIT` | stops | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
+| `SKIPPED` | continues | Already merged or closed, a draft, release-please, Renovate without `--include-bot-deps`, or a non-self non-bot author. A release-please PR merges via `git-plugin:release-please-pr-workflow`. A stranger's PR is a review, not a merge: `git-plugin:external-pr-trust`. `REASON=base_is_upstream_pr_head` means `--repo` is a fork and the PR's base is the head of the open upstream PR it names, so merging would push into that PR: [fork-upstream-base.md](fork-upstream-base.md). |
+| `CONFLICT` | stops (continues for a dependency PR with `--include-bot-deps`) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
+| `CI_RED` | stops (same exception) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
+| `GUARD_LATE_COMMIT` | stops (same exception) | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
 | `REFUSED` | stops | Every failed check is a job that ran zero steps, so nothing about the PR failed; `REASON=job_never_ran:` quotes GitHub's annotation. No agent. Clear the cause (`github-actions-plugin:actions-billing-usage`), then re-run with `--rerun-refused 1`. |
 | `DENIED` | stops | A 403 or branch protection refused the update or merge. Report it and stop: [Denials](#denials). |
 | `ERROR` | stops | Fail-closed: a read failed, a state was unexpected, or a merge error was unclassified. Fix the cause named in `REASON=`. Never treat it as clean. `head_not_updated` means `update-branch` reported an update but the head never moved within `--timeout`; check the PR's head on GitHub before re-running. |

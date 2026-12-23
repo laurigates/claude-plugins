@@ -25,7 +25,6 @@ plugins/comfyui-plugin/skills/comfy-node/SKILL.md	2
 plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md	3
 plugins/comfyui-plugin/skills/comfy-workflow-json/SKILL.md	1
 plugins/comfyui-plugin/skills/comfyui-pack-live-smoke/SKILL.md	1
-plugins/configure-plugin/skills/configure-all/SKILL.md	1
 plugins/configure-plugin/skills/configure-formatting/SKILL.md	1
 plugins/configure-plugin/skills/configure-gitignore/SKILL.md	1
 plugins/configure-plugin/skills/configure-justfile/SKILL.md	1
