@@ -31,7 +31,7 @@ See `.claude/rules/skill-development.md` for detailed patterns.
 
 ### Quick Start
 
-1. Create skill directory: `mkdir -p <plugin>/skills/<skill-name>`
+1. Create skill directory: `mkdir -p plugins/<plugin>/skills/<skill-name>`
 2. Create `skill.md` with YAML frontmatter:
    ```yaml
    ---
@@ -60,7 +60,7 @@ Example: `bun-package-manager` (deps) vs `bun-development` (run/test/build)
 
 Skills are invocable via `/plugin:skill-name` syntax. See `.claude/rules/skill-naming.md` for naming conventions.
 
-1. Create skill directory: `mkdir -p <plugin>/skills/<skill-name>`
+1. Create skill directory: `mkdir -p plugins/<plugin>/skills/<skill-name>`
 2. Create `SKILL.md` with YAML frontmatter:
    ```yaml
    ---

@@ -50,13 +50,13 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-dispatch_skill="agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md"
-agentdef_skill="agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
+dispatch_skill="plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/SKILL.md"
+agentdef_skill="plugins/agent-patterns-plugin/skills/custom-agent-definitions/SKILL.md"
 agent_dev_rule=".claude/rules/agent-development.md"
 
 # parallel-agent-dispatch's supporting material, split by consumer path (#2143).
-dispatch_refs="agent-patterns-plugin/skills/parallel-agent-dispatch/references"
-reference_index="agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md"
+dispatch_refs="plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references"
+reference_index="plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/REFERENCE.md"
 brief_templates_md="$dispatch_refs/brief-templates.md"
 failure_recovery_md="$dispatch_refs/failure-recovery.md"
 worktree_hazards_md="$dispatch_refs/worktree-hazards.md"
@@ -199,13 +199,13 @@ require_marker "$worktree_hazards_md" "Nested-repo worktree isolation" "the refe
 # (often truncated) self-report, so the under-delivery is invisible unless the
 # orchestrator re-runs the authoritative checker. The fix is twofold and both
 # halves are semantic invariants a bulk edit could silently drop:
-#   1) agents-plugin/agents/refactor.md must carry the Completion Manifest
+#   1) plugins/agents-plugin/agents/refactor.md must carry the Completion Manifest
 #      requirement (a machine-checkable list of what actually landed) AND the
 #      batch-size cap referencing #1601.
 #   2) parallel-agent-dispatch SKILL.md + references/brief-templates.md must
 #      reference #1601 and carry the manifest / never-trust-self-report-alone
 #      language alongside the existing Pillar 4/5 verification guidance.
-refactor_agent="agents-plugin/agents/refactor.md"
+refactor_agent="plugins/agents-plugin/agents/refactor.md"
 require_marker "$refactor_agent" "Completion Manifest" "the completion-manifest section (issue #1601)"
 require_marker "$refactor_agent" "#1601" "the issue reference in the refactor agent (batch-size cap)"
 require_marker "$dispatch_skill" "#1601" "the completion-manifest reference (issue #1601)"

@@ -3,7 +3,7 @@
 #
 # THE CONVENTION
 # ~/.claude/rules/communication.md is the canonical house prose rubric.
-# prose-plugin/styles/House/*.yml and prose-check's positional-tics.py are a
+# plugins/prose-plugin/styles/House/*.yml and prose-check's positional-tics.py are a
 # DERIVED ENCODING of it, kept deliberately so per
 # documentation-plugin:docs-single-source: the rule files carry `link:` pointers
 # rather than restating the rationale.
@@ -37,14 +37,14 @@ for arg in "$@"; do
     esac
 done
 
-STYLES="$ROOT_DIR/prose-plugin/styles"
+STYLES="$ROOT_DIR/plugins/prose-plugin/styles"
 HOUSE="$STYLES/House"
-SKILL_DIR="$ROOT_DIR/prose-plugin/skills/prose-check"
+SKILL_DIR="$ROOT_DIR/plugins/prose-plugin/skills/prose-check"
 TICS="$SKILL_DIR/scripts/positional-tics.py"
 ORCH="$SKILL_DIR/scripts/prose-check.sh"
-DISTILL="$ROOT_DIR/prose-plugin/skills/prose-distill/SKILL.md"
-HOOK="$ROOT_DIR/hooks-plugin/hooks/prose-house-style-nudge.sh"
-HOOK_MANIFEST="$ROOT_DIR/hooks-plugin/.claude-plugin/plugin.json"
+DISTILL="$ROOT_DIR/plugins/prose-plugin/skills/prose-distill/SKILL.md"
+HOOK="$ROOT_DIR/plugins/hooks-plugin/hooks/prose-house-style-nudge.sh"
+HOOK_MANIFEST="$ROOT_DIR/plugins/hooks-plugin/.claude-plugin/plugin.json"
 
 # The three portentous nouns communication.md names, plus the mirrored-clause
 # opener from its own worked example. Changing this list means the rubric
@@ -103,7 +103,7 @@ if [ -f "$DISTILL" ]; then
         require "$HOUSE/ThroatClearing.yml" "$tok" "throat-clearing token diverged from prose-distill level 4"
     done < <(extract_distill_tokens "Throat-clearing")
 else
-    fail "SEVERITY=ERROR TYPE=missing_file FILE=prose-plugin/skills/prose-distill/SKILL.md MSG=missing; the Filler/Hedge/ThroatClearing lists have no source to check against"
+    fail "SEVERITY=ERROR TYPE=missing_file FILE=plugins/prose-plugin/skills/prose-distill/SKILL.md MSG=missing; the Filler/Hedge/ThroatClearing lists have no source to check against"
 fi
 
 # --- 3. E-Prime stays off ---------------------------------------------------
@@ -126,7 +126,7 @@ if [ -d "$HOUSE" ]; then
             fail "SEVERITY=ERROR TYPE=missing_extends FILE=${yml#"$ROOT_DIR"/} MSG=no extends: -- not a valid vale rule"
     done < <(find "$HOUSE" -name '*.yml' -type f | sort)
 else
-    fail "SEVERITY=ERROR TYPE=missing_file FILE=prose-plugin/styles/House MSG=House style package missing"
+    fail "SEVERITY=ERROR TYPE=missing_file FILE=plugins/prose-plugin/styles/House MSG=House style package missing"
 fi
 
 # --- 5. the metric rule keeps its formula ----------------------------------
@@ -156,7 +156,7 @@ require_in_skill() {
             return
         fi
     done
-    fail "SEVERITY=ERROR TYPE=missing_token FILE=prose-plugin/skills/prose-check/{SKILL,REFERENCE,references/*}.md TOKEN=\"$token\" MSG=$msg"
+    fail "SEVERITY=ERROR TYPE=missing_token FILE=plugins/prose-plugin/skills/prose-check/{SKILL,REFERENCE,references/*}.md TOKEN=\"$token\" MSG=$msg"
 }
 
 require_in_skill "candidates" "skill prose no longer frames findings as candidates rather than defects"
@@ -172,7 +172,7 @@ if [ -f "$HOOK" ] && grep -qE '^\s*exit\s+2\b' "$HOOK"; then
 fi
 if [ -f "$HOOK_MANIFEST" ] && command -v jq >/dev/null 2>&1; then
     grep -q 'prose-house-style-nudge.sh' "$HOOK_MANIFEST" || \
-        fail "SEVERITY=ERROR TYPE=unregistered_hook FILE=hooks-plugin/.claude-plugin/plugin.json MSG=hook not registered; it will never fire"
+        fail "SEVERITY=ERROR TYPE=unregistered_hook FILE=plugins/hooks-plugin/.claude-plugin/plugin.json MSG=hook not registered; it will never fire"
 fi
 
 # --- 9. every House rule can actually fire ---------------------------------
@@ -205,7 +205,7 @@ if command -v vale >/dev/null 2>&1 && [ -f "$CONTROL" ] && [ -d "$HOUSE" ]; then
     done < <(find "$HOUSE" -name '*.yml' -type f | sort)
     rules_exercised="$fired"
 elif [ ! -f "$CONTROL" ]; then
-    fail "SEVERITY=ERROR TYPE=missing_file FILE=prose-plugin/skills/prose-check/fixtures/house-rule-control.md MSG=control fixture missing; House rules can no longer be proven to fire"
+    fail "SEVERITY=ERROR TYPE=missing_file FILE=plugins/prose-plugin/skills/prose-check/fixtures/house-rule-control.md MSG=control fixture missing; House rules can no longer be proven to fire"
 fi
 
 echo "=== PROSE HOUSE STYLE ==="

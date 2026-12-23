@@ -137,26 +137,26 @@ assert "deny carries the hook's permissionDecisionReason" \
 
 echo "=== TEST J/K: stub hooks and skills in a fixture repo ==="
 stub_repo="$fixture/stub-repo"
-mkdir -p "$stub_repo/stub-plugin/hooks" \
-  "$stub_repo/a-plugin/skills/s1/scripts" "$stub_repo/b-plugin/skills/s2/scripts"
-cat > "$stub_repo/stub-plugin/hooks.json" <<'JSON'
+mkdir -p "$stub_repo/plugins/stub-plugin/hooks" \
+  "$stub_repo/plugins/a-plugin/skills/s1/scripts" "$stub_repo/plugins/b-plugin/skills/s2/scripts"
+cat > "$stub_repo/plugins/stub-plugin/hooks.json" <<'JSON'
 {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
   {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stub-ask.sh\""},
   {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stub-rewrite.sh\""}
 ]}]}}
 JSON
-cat > "$stub_repo/stub-plugin/hooks/stub-ask.sh" <<'SH'
+cat > "$stub_repo/plugins/stub-plugin/hooks/stub-ask.sh" <<'SH'
 #!/usr/bin/env bash
 grep -q ASKME && printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"stub asks"}}'
 exit 0
 SH
-cat > "$stub_repo/stub-plugin/hooks/stub-rewrite.sh" <<'SH'
+cat > "$stub_repo/plugins/stub-plugin/hooks/stub-rewrite.sh" <<'SH'
 #!/usr/bin/env bash
 grep -q REWRITEME && printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"stub rewrote","updatedInput":{"command":"echo REWRITTEN --dry-run"}}}'
 exit 0
 SH
-touch "$stub_repo/a-plugin/skills/s1/scripts/run.sh" "$stub_repo/b-plugin/skills/s2/scripts/run.sh" \
-  "$stub_repo/a-plugin/skills/s1/scripts/only-s1.sh"
+touch "$stub_repo/plugins/a-plugin/skills/s1/scripts/run.sh" "$stub_repo/plugins/b-plugin/skills/s2/scripts/run.sh" \
+  "$stub_repo/plugins/a-plugin/skills/s1/scripts/only-s1.sh"
 python3 "$generator" "$stub_repo" "$fixture/stub-out" \
   --allow stub-plugin/stub-ask.sh --allow stub-plugin/stub-rewrite.sh >/dev/null
 stub_out="$fixture/stub-out"
@@ -187,7 +187,7 @@ assert "bare CLAUDE_SKILL_DIR with no path -> deny" \
 # shellcheck disable=SC2016
 one_output="$(run_agy "$stub_out" "$fixture" 'bash ${CLAUDE_SKILL_DIR}/scripts/only-s1.sh ${CLAUDE_PLUGIN_ROOT}')"
 assert "unique CLAUDE_SKILL_DIR resolves, with CLAUDE_PLUGIN_ROOT as its plugin" \
-  "$(case "$(field "$one_output" overwrite.CommandLine)" in *"CLAUDE_PLUGIN_ROOT=$stub_repo/a-plugin "*"CLAUDE_SKILL_DIR=$stub_repo/a-plugin/skills/s1"*) echo true ;; *) echo false ;; esac)"
+  "$(case "$(field "$one_output" overwrite.CommandLine)" in *"CLAUDE_PLUGIN_ROOT=$stub_repo/plugins/a-plugin "*"CLAUDE_SKILL_DIR=$stub_repo/plugins/a-plugin/skills/s1"*) echo true ;; *) echo false ;; esac)"
 
 echo ""
 echo "=== SUMMARY ==="

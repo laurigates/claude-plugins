@@ -17,7 +17,7 @@
 # Read|Edit|Write|Bash, so an exit 127 there would block every file read.
 #
 # WHAT IT CHECKS
-# 1. Manifest. Every hook entry in every *-plugin hook JSON is read. Each
+# 1. Manifest. Every hook entry in every plugins/*-plugin hook JSON is read. Each
 #    registration of the four safety scripts in hooks-plugin must carry
 #    onFailure "block"; no other entry may; any onFailure value outside
 #    continue|block is an error; each safety script must be registered.
@@ -77,9 +77,9 @@ import glob, json, os, re
 
 plugin = os.environ["SAFETY_PLUGIN"]
 expected = set(os.environ["SAFETY_HOOKS"].split())
-files = sorted(set(glob.glob("*-plugin/hooks.json"))
-               | set(glob.glob("*-plugin/hooks/hooks.json"))
-               | set(glob.glob("*-plugin/.claude-plugin/plugin.json")))
+files = sorted(set(glob.glob("plugins/*-plugin/hooks.json"))
+               | set(glob.glob("plugins/*-plugin/hooks/hooks.json"))
+               | set(glob.glob("plugins/*-plugin/.claude-plugin/plugin.json")))
 scanned = 0
 blocked = 0
 seen = set()
@@ -94,7 +94,7 @@ for path in files:
     hooks = data.get("hooks") if isinstance(data, dict) else None
     if not isinstance(hooks, dict):
         continue
-    owner = path.split("/", 1)[0]
+    owner = path.split("/")[1]
     for event, blocks in hooks.items():
         for block in blocks if isinstance(blocks, list) else []:
             if not isinstance(block, dict):
@@ -136,7 +136,7 @@ while IFS= read -r line; do
     "BLOCKED "*) FAIL_CLOSED_ENTRIES="${line#BLOCKED }" ;;
   esac
 done <<<"$MANIFEST_OUT"
-[ "$FILES_SCANNED" -gt 0 ] || add_issue nothing_scanned "found no *-plugin hook JSON under $PROJECT_DIR"
+[ "$FILES_SCANNED" -gt 0 ] || add_issue nothing_scanned "found no plugins/*-plugin hook JSON under $PROJECT_DIR"
 
 # ── 2. Runtime: not-applicable paths exit 0 and decide nothing ───────────────
 BASH_BIN="$(command -v bash)"
@@ -250,7 +250,7 @@ run_variants() {
 
 HOOKS_CHECKED=0
 for name in $SAFETY_HOOKS; do
-  hook="$PROJECT_DIR/$SAFETY_PLUGIN/hooks/$name"
+  hook="$PROJECT_DIR/plugins/$SAFETY_PLUGIN/hooks/$name"
   [ -f "$hook" ] || { add_issue safety_hook_missing "$SAFETY_PLUGIN/hooks/$name not found"; continue; }
   HOOKS_CHECKED=$((HOOKS_CHECKED + 1))
 

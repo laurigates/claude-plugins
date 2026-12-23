@@ -11,7 +11,7 @@
 # did. A live probe measured it inert (forked and briefed agents: bit-identical
 # 2549 subagent_tokens, both blind to the parent turn).
 #
-# The guard diffs every `*-plugin/agents/*.md` top-level frontmatter key against
+# The guard diffs every `plugins/*-plugin/agents/*.md` top-level frontmatter key against
 # the documented subagent field set. Every case below EXECUTES a copy-free run of
 # the real checker against a planted fixture tree (or the real repo) and asserts
 # on its structured output — a grep of the script for `context` would pass
@@ -94,8 +94,8 @@ new_tree() {
 # write_agent <root> <plugin> <agent> <frontmatter-body> [markdown-body]
 write_agent() {
   local root="$1" plugin="$2" agent="$3" fm="$4" body="${5:-# Agent}"
-  mkdir -p "$root/$plugin/agents"
-  printf -- '---\n%s\n---\n\n%s\n' "$fm" "$body" > "$root/$plugin/agents/$agent.md"
+  mkdir -p "$root/plugins/$plugin/agents"
+  printf -- '---\n%s\n---\n\n%s\n' "$fm" "$body" > "$root/plugins/$plugin/agents/$agent.md"
 }
 
 CLEAN_FM='name: worker
@@ -145,14 +145,14 @@ assert "A2: no live \`context\` key remains in any agent" \
 # Seeded: a real agent with the removed key planted back in must still fail, so
 # the clean result above is the guard passing a clean tree, not a disarmed one.
 t="$(new_tree a2)"
-mkdir -p "$t/agents-plugin/agents"
+mkdir -p "$t/plugins/agents-plugin/agents"
 awk 'NR == 2 { print "context: fork" } { print }' \
-  "$repo_root/agents-plugin/agents/research.md" > "$t/agents-plugin/agents/research.md"
+  "$repo_root/plugins/agents-plugin/agents/research.md" > "$t/plugins/agents-plugin/agents/research.md"
 out="$(run "$t")"; rc=$?
 assert "A2: a real agent with \`context: fork\` planted back in fails (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "A2: the planted key is reported as skill_only_key" \
-  "$(has_text "$out" "TYPE=skill_only_key FILE=agents-plugin/agents/research.md KEY=context ")"
+  "$(has_text "$out" "TYPE=skill_only_key FILE=plugins/agents-plugin/agents/research.md KEY=context ")"
 
 # --- B: clean agent -------------------------------------------------------------
 t="$(new_tree b)"; write_agent "$t" demo-plugin worker "$CLEAN_FM"
@@ -170,7 +170,7 @@ out="$(run "$t")"; rc=$?
 assert "C: context: fork exits 1" "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "C: REASON= names the worst finding" "$(grep -qE '^REASON=skill_only_key: .{1,}$' <<<"$out" && echo true || echo false)"
 assert "C: context: fork is reported as a skill-only key" \
-  "$(has_text "$out" "TYPE=skill_only_key FILE=demo-plugin/agents/worker.md KEY=context ")"
+  "$(has_text "$out" "TYPE=skill_only_key FILE=plugins/demo-plugin/agents/worker.md KEY=context ")"
 assert "C: the message points at the runtime fork subagent type" \
   "$(has_text "$out" "subagent_type: \"fork\"")"
 
@@ -180,7 +180,7 @@ allowed-tools: Read"
 out="$(run "$t")"; rc=$?
 assert "D: allowed-tools exits 1" "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "D: allowed-tools is reported as a skill-only key" \
-  "$(has_text "$out" "TYPE=skill_only_key FILE=demo-plugin/agents/worker.md KEY=allowed-tools ")"
+  "$(has_text "$out" "TYPE=skill_only_key FILE=plugins/demo-plugin/agents/worker.md KEY=allowed-tools ")"
 
 # --- E: unknown key -------------------------------------------------------------
 t="$(new_tree e)"; write_agent "$t" demo-plugin worker "$CLEAN_FM
@@ -188,7 +188,7 @@ temperature: 0.2"
 out="$(run "$t")"; rc=$?
 assert "E: an unknown key exits 1" "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "E: an unknown key is reported as undocumented" \
-  "$(has_text "$out" "TYPE=undocumented_key FILE=demo-plugin/agents/worker.md KEY=temperature ")"
+  "$(has_text "$out" "TYPE=undocumented_key FILE=plugins/demo-plugin/agents/worker.md KEY=temperature ")"
 
 # --- F: nested keys and block-scalar bodies -------------------------------------
 t="$(new_tree f)"; write_agent "$t" demo-plugin worker 'name: worker
@@ -220,11 +220,11 @@ assert "G: body lines that look like keys are not frontmatter (exit 0)" \
 # --- H: declared residual suppresses, counts, itemises --------------------------
 t="$(new_tree h)"; write_agent "$t" demo-plugin worker "$CLEAN_FM
 context: fork"
-out="$(env "$seam=demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
+out="$(env "$seam=plugins/demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
 assert "H: a declared residual passes (exit 0)" "$([ "$rc" -eq 0 ] && echo true || echo false)"
 assert "H: ALLOWLISTED=1" "$(has_line "$out" "ALLOWLISTED=1")"
 assert "H: the suppression is itemised" \
-  "$(has_text "$out" "FILE=demo-plugin/agents/worker.md KEY=context")"
+  "$(has_text "$out" "FILE=plugins/demo-plugin/agents/worker.md KEY=context")"
 out="$(run "$t")"; rc=$?
 assert "H: the same fixture with no residual declared fails (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
@@ -232,16 +232,16 @@ assert "H: ALLOWLISTED=0 is still emitted" "$(has_line "$out" "ALLOWLISTED=0")"
 
 # --- I: stale residual ----------------------------------------------------------
 t="$(new_tree i)"; write_agent "$t" demo-plugin worker "$CLEAN_FM"
-out="$(env "$seam=demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
+out="$(env "$seam=plugins/demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
 assert "I: a stale residual entry fails (exit 1)" "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "I: the stale entry is named" \
-  "$(has_text "$out" "TYPE=stale_allowlist_entry ENTRY=demo-plugin/agents/worker.md|context")"
+  "$(has_text "$out" "TYPE=stale_allowlist_entry ENTRY=plugins/demo-plugin/agents/worker.md|context")"
 
 # --- J: a residual does not exempt a different key ------------------------------
 t="$(new_tree j)"; write_agent "$t" demo-plugin worker "$CLEAN_FM
 context: fork
 agent: general-purpose"
-out="$(env "$seam=demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
+out="$(env "$seam=plugins/demo-plugin/agents/worker.md|context" bash "$checker" --project-dir "$t" 2>&1)"; rc=$?
 assert "J: a different key in a residual file still fails (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "J: the other key is reported" "$(has_text "$out" "KEY=agent ")"
@@ -251,7 +251,7 @@ assert "J: exactly one issue (context stays suppressed)" "$(has_line "$out" "ISS
 t="$tmp_root/k/repo/.claude/worktrees/agent-deadbeef"
 mkdir -p "$t"
 write_agent "$t" demo-plugin worker "$CLEAN_FM"
-write_agent "$t/demo-plugin/.claude/worktrees/agent-cafe" demo-plugin worker "$CLEAN_FM
+write_agent "$t/.claude/worktrees/agent-cafe" demo-plugin worker "$CLEAN_FM
 context: fork"
 out="$(run "$t")"; rc=$?
 assert "K: a worktree-shaped root still discovers its agent (AGENT_FILES_SCANNED=1)" \
@@ -260,12 +260,12 @@ assert "K: the nested worktree clone is pruned (exit 0, no finding from it)" \
   "$([ "$rc" -eq 0 ] && echo true || echo false)"
 
 # --- L: empty corpus vs misfire -------------------------------------------------
-t="$(new_tree l1)"; mkdir -p "$t/demo-plugin/skills/x"
+t="$(new_tree l1)"; mkdir -p "$t/plugins/demo-plugin/skills/x"
 out="$(run "$t")"; rc=$?
 assert "L: a tree with no agents dir is legitimately empty (exit 0)" \
   "$([ "$rc" -eq 0 ] && echo true || echo false)"
 assert "L: SCANNED_EMPTY=true" "$(has_line "$out" "SCANNED_EMPTY=true")"
-t="$(new_tree l2)"; mkdir -p "$t/demo-plugin/agents"
+t="$(new_tree l2)"; mkdir -p "$t/plugins/demo-plugin/agents"
 out="$(run "$t")"; rc=$?
 assert "L: an agents dir with zero files is a misfire (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
@@ -309,7 +309,7 @@ out="$(run "$t" --docs-file "$docs")"; rc=$?
 assert "N: a field documented only upstream is accepted under --docs-file" \
   "$(lacks_text "$out" "KEY=brandNew")"
 assert "N: a field the fetched table no longer lists is flagged" \
-  "$(has_text "$out" "TYPE=undocumented_key FILE=demo-plugin/agents/worker.md KEY=color ")"
+  "$(has_text "$out" "TYPE=undocumented_key FILE=plugins/demo-plugin/agents/worker.md KEY=color ")"
 # Exact line: if the second (permission-mode) table were read as fields, the
 # value would read `brandNew,default` and this whole-line match would fail.
 assert "N: drift names exactly the upstream-only field" \
@@ -325,15 +325,15 @@ assert "N: a docs file without the table is an ERROR, not an empty authority" \
 assert "N: docs_table_not_found exits 1" "$([ "$rc" -eq 1 ] && echo true || echo false)"
 
 # --- O: no frontmatter ----------------------------------------------------------
-t="$(new_tree o)"; mkdir -p "$t/demo-plugin/agents"
-printf '# Just a body\n' > "$t/demo-plugin/agents/worker.md"
+t="$(new_tree o)"; mkdir -p "$t/plugins/demo-plugin/agents"
+printf '# Just a body\n' > "$t/plugins/demo-plugin/agents/worker.md"
 out="$(run "$t")"; rc=$?
 assert "O: an agent with no frontmatter block fails (exit 1)" \
   "$([ "$rc" -eq 1 ] && echo true || echo false)"
 assert "O: it is named no_frontmatter" "$(has_text "$out" "TYPE=no_frontmatter")"
 
 # --- P: fenced agent examples (#2723) ------------------------------------------
-cad="agent-patterns-plugin/skills/custom-agent-definitions"
+cad="plugins/agent-patterns-plugin/skills/custom-agent-definitions"
 # write_cad <root> <skill-md-body> <reference-md-body>
 write_cad() {
   mkdir -p "$1/$cad"

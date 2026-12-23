@@ -78,7 +78,7 @@ trap cleanup EXIT
 echo "=== TEST B: pre-fix code-lint conditionals are rejected, each named ==="
 fx_b="$(mktemp -d)"
 [ -n "$fx_b" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_b/code-quality-plugin/skills/code-lint/SKILL.md" '## Linting Execution
+make_skill "$fx_b/plugins/code-quality-plugin/skills/code-lint/SKILL.md" '## Linting Execution
 
 ### Python
 {{ if PROJECT_TYPE == "python" }}
@@ -108,33 +108,33 @@ for lang in python node rust go; do
   assert "pre-fix code-lint names the $lang branch" \
     "$(contains "$OUT" "TOKEN={{ if PROJECT_TYPE == \"$lang\" }}")"
 done
-assert "pre-fix code-lint names the file" "$(contains "$OUT" 'FILE=code-quality-plugin/skills/code-lint/SKILL.md')"
+assert "pre-fix code-lint names the file" "$(contains "$OUT" 'FILE=plugins/code-quality-plugin/skills/code-lint/SKILL.md')"
 
 # --- TEST C: the four sibling pre-fix shapes ---------------------------------
 echo "=== TEST C: sibling defect shapes are each rejected ==="
 fx_c="$(mktemp -d)"
 [ -n "$fx_c" ] || { echo "mktemp failed" >&2; exit 1; }
 # Handlebars (test-analyze)
-make_skill "$fx_c/testing-plugin/skills/test-analyze/SKILL.md" 'Analyze results.
+make_skill "$fx_c/plugins/testing-plugin/skills/test-analyze/SKILL.md" 'Analyze results.
 
 {{#if ARG2}}
 Test type: {{ARG2}}
 {{/if}}'
 # Inline conditional inside a fenced command (bun-add)
-make_skill "$fx_c/typescript-plugin/skills/bun-add/SKILL.md" '## Execution
+make_skill "$fx_c/plugins/typescript-plugin/skills/bun-add/SKILL.md" '## Execution
 
 ```bash
 bun add {{ if DEV }}--dev {{ endif }}{{ if EXACT }}--exact {{ endif }}$PACKAGE
 ```'
 # Shell positional as the condition (project-init) — the `$` must NOT be
 # mistaken for Go's `$.` root context.
-make_skill "$fx_c/project-plugin/skills/project-init/SKILL.md" '## GitHub Repository Creation
+make_skill "$fx_c/plugins/project-plugin/skills/project-init/SKILL.md" '## GitHub Repository Creation
 
 {{ if $3 == "--github" }}
 Create GitHub repository.
 {{ endif }}'
 # PACKAGE_MANAGER (deps-install)
-make_skill "$fx_c/tools-plugin/skills/deps-install/SKILL.md" '### Python (uv)
+make_skill "$fx_c/plugins/tools-plugin/skills/deps-install/SKILL.md" '### Python (uv)
 {{ if PACKAGE_MANAGER == "uv" }}
 - Install all: `uv sync`
 {{ endif }}'
@@ -151,7 +151,7 @@ assert "PACKAGE_MANAGER condition is flagged" "$(contains "$OUT" 'TOKEN={{ if PA
 echo "=== TEST D: detection step + lookup table passes ==="
 fx_d="$(mktemp -d)"
 [ -n "$fx_d" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_d/code-quality-plugin/skills/code-lint/SKILL.md" '### Step 1: Detect the project language
+make_skill "$fx_d/plugins/code-quality-plugin/skills/code-lint/SKILL.md" '### Step 1: Detect the project language
 
 | Marker file present in the repo root | Language |
 |---|---|
@@ -175,7 +175,7 @@ assert "fixed shape claimed no exemption" "$(contains "$OUT" 'FILES_EXEMPT=0')"
 echo "=== TEST E: Go/Helm chart templates are not flagged ==="
 fx_e="$(mktemp -d)"
 [ -n "$fx_e" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_e/kubernetes-plugin/skills/helm-chart-development/REFERENCE.md" '```yaml
+make_skill "$fx_e/plugins/kubernetes-plugin/skills/helm-chart-development/REFERENCE.md" '```yaml
 {{- if .Values.ingress.enabled -}}
 {{- if contains $name .Release.Name }}
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
@@ -206,13 +206,13 @@ undeclared_body='Adapt per detected stack.
 uv sync
 {{ endif }}
 ```'
-make_skill "$fx_f/hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md" "$generator_body"
+make_skill "$fx_f/plugins/hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md" "$generator_body"
 run "$fx_f"
 assert "declared generator template exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 assert "declared generator template is exempt" "$(contains "$OUT" 'FILES_EXEMPT=1')"
 # Guard integrity: the SAME markers without the declaration must still fail,
 # or the exemption is really "hooks-plugin is never checked".
-make_skill "$fx_f/hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md" "$undeclared_body"
+make_skill "$fx_f/plugins/hooks-plugin/skills/hooks-session-start-hook/REFERENCE.md" "$undeclared_body"
 run "$fx_f"
 assert "undeclared identical markers exit 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "undeclared identical markers are flagged" "$(contains "$OUT" 'TOKEN={{ if Python detected }}')"
@@ -221,7 +221,7 @@ assert "undeclared identical markers are flagged" "$(contains "$OUT" 'TOKEN={{ i
 echo "=== TEST G: the literal {{ if ... }} form is prose, not a conditional ==="
 fx_g="$(mktemp -d)"
 [ -n "$fx_g" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_g/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md" \
+make_skill "$fx_g/plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md" \
   'Include only sections for detected languages (remove `{{ if ... }}` markers).'
 run "$fx_g"
 assert "ellipsis meta-reference exits 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
@@ -232,9 +232,9 @@ assert "ellipsis meta-reference is STATUS=OK" "$(contains "$OUT" 'STATUS=OK')"
 echo "=== TEST H: .claude/worktrees/ and dist/ copies are pruned ==="
 fx_h="$(mktemp -d)"
 [ -n "$fx_h" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_h/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
-make_skill "$fx_h/demo-plugin/.claude/worktrees/agent-deadbeef/skills/leak/SKILL.md" '{{ if X }}a{{ endif }}'
-make_skill "$fx_h/demo-plugin/dist/opencode/skills/leak/SKILL.md" '{{ if X }}a{{ endif }}'
+make_skill "$fx_h/plugins/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
+make_skill "$fx_h/plugins/demo-plugin/.claude/worktrees/agent-deadbeef/skills/leak/SKILL.md" '{{ if X }}a{{ endif }}'
+make_skill "$fx_h/plugins/demo-plugin/dist/opencode/skills/leak/SKILL.md" '{{ if X }}a{{ endif }}'
 run "$fx_h"
 assert "pruned copies exit 0" "$([ "$RC" -eq 0 ] && echo true || echo false)"
 assert "only the real skill was scanned" "$(contains "$OUT" 'FILES_SCANNED=1')"
@@ -259,7 +259,7 @@ assert "unknown argument scans nothing" "$(lacks "$OUT" 'FILES_SCANNED=')"
 echo "=== TEST N: for/endfor and #each/-/each flagged; Go range is not ==="
 fx_n="$(mktemp -d)"
 [ -n "$fx_n" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$fx_n/demo-plugin/skills/loops/SKILL.md" '{{ for lang in LANGUAGES }}
+make_skill "$fx_n/plugins/demo-plugin/skills/loops/SKILL.md" '{{ for lang in LANGUAGES }}
 Run the {{ lang }} linter.
 {{ endfor }}
 
@@ -277,7 +277,7 @@ assert "handlebars {{/each}} is flagged" "$(contains "$OUT" 'TOKEN={{/each}}')"
 # `$.`-rooted) binding. The trim-marker forms are skipped structurally whatever
 # the keyword set is, so only the bare form actually falsifies the decision to
 # leave `range` out — without it, adding `range` back would pass this test.
-make_skill "$fx_n/demo-plugin/skills/loops/SKILL.md" '```yaml
+make_skill "$fx_n/plugins/demo-plugin/skills/loops/SKILL.md" '```yaml
 {{- range $key, $value := .Values.config }}
 {{ $key }}: {{ $value }}
 {{- end }}
@@ -306,7 +306,7 @@ assert "empty tree marks SCANNED_EMPTY=true" "$(contains "$OUT" 'SCANNED_EMPTY=t
 assert "empty tree reports PLUGIN_DIRS=0" "$(contains "$OUT" 'PLUGIN_DIRS=0')"
 # A plugin dir with no skills under it means discovery misfired — that must be
 # loud, or a guard that scanned nothing is indistinguishable from a clean pass.
-mkdir -p "$fx_j/demo-plugin/agents"
+mkdir -p "$fx_j/plugins/demo-plugin/agents"
 run "$fx_j"
 assert "plugin dirs but zero skills exits 1" "$([ "$RC" -eq 1 ] && echo true || echo false)"
 assert "plugin dirs but zero skills is STATUS=ERROR" "$(contains "$OUT" 'STATUS=ERROR')"
@@ -324,8 +324,8 @@ echo "=== TEST K: worktree-shaped scan root is not self-pruned ==="
 fx_k="$(mktemp -d)"
 [ -n "$fx_k" ] || { echo "mktemp failed" >&2; exit 1; }
 wt_root="$fx_k/repo/.claude/worktrees/agent-abc123"
-make_skill "$wt_root/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
-make_skill "$wt_root/demo-plugin/skills/broken/SKILL.md" '{{ if X }}a{{ endif }}'
+make_skill "$wt_root/plugins/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
+make_skill "$wt_root/plugins/demo-plugin/skills/broken/SKILL.md" '{{ if X }}a{{ endif }}'
 run "$wt_root"
 assert "worktree-shaped root scanned both skills" "$(contains "$OUT" 'FILES_SCANNED=2')"
 assert "worktree-shaped root still flags the defect" "$([ "$RC" -eq 1 ] && echo true || echo false)"
@@ -339,7 +339,7 @@ run "$fx_b"
 r_fail="$OUT"
 r_ok_dir="$(mktemp -d)"
 [ -n "$r_ok_dir" ] || { echo "mktemp failed" >&2; exit 1; }
-make_skill "$r_ok_dir/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
+make_skill "$r_ok_dir/plugins/demo-plugin/skills/thing/SKILL.md" 'A clean skill with a table.'
 run "$r_ok_dir"
 r_pass="$OUT"
 rm -rf "$r_ok_dir"

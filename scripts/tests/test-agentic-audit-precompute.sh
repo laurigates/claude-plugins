@@ -86,7 +86,7 @@ mk_skill() {
 
 # (1) An ordinary skill with no table and no Bash grant. NOT a CLI wrapper, so it
 # must NOT be listed (#3573: the table is optional outside CLI wrappers).
-mk_skill "demo-plugin/skills/no-bash" <<EOF
+mk_skill "plugins/demo-plugin/skills/no-bash" <<EOF
 ---
 name: no-bash
 description: A skill with no Bash grant. Use when reading files.
@@ -101,7 +101,7 @@ EOF
 
 # (1b) Same shape but WITH Bash and no fenced shell — a Bash grant alone does not
 # make a CLI wrapper. Must NOT be listed.
-mk_skill "demo-plugin/skills/has-bash" <<EOF
+mk_skill "plugins/demo-plugin/skills/has-bash" <<EOF
 ---
 name: has-bash
 description: A skill that runs shell. Use when running commands.
@@ -118,7 +118,7 @@ EOF
 # "when to use" is inside a fenced code block. It IS heading-shaped, so an anchored
 # `^#+[[:space:]].*when to use` grep would still match it — this fixture pins the
 # fence half only, and (2b) pins the anchoring half.
-mk_skill "demo-plugin/skills/fenced-when-to-use" <<EOF
+mk_skill "plugins/demo-plugin/skills/fenced-when-to-use" <<EOF
 ---
 name: fenced-when-to-use
 description: Phrase appears only inside a fence. Use when testing the grep.
@@ -136,7 +136,7 @@ EOF
 # (2b) PINNED CURRENT BEHAVIOUR — MISSING HEADING ANCHOR. The only occurrence of
 # "when to use" is body prose, outside any fence and not heading-shaped. A
 # fence-stripping grep would still match it — this fixture pins the anchoring half.
-mk_skill "demo-plugin/skills/prose-when-to-use" <<EOF
+mk_skill "plugins/demo-plugin/skills/prose-when-to-use" <<EOF
 ---
 name: prose-when-to-use
 description: Phrase appears only as body prose. Use for the unanchored-grep case.
@@ -151,7 +151,7 @@ EOF
 
 # (2-control) No occurrence of the phrase anywhere — MUST be reported, otherwise
 # the two cases above would pass against a generator that reports nothing at all.
-mk_skill "demo-plugin/skills/truly-missing-wtu" <<EOF
+mk_skill "plugins/demo-plugin/skills/truly-missing-wtu" <<EOF
 ---
 name: truly-missing-wtu
 description: No trigger phrase anywhere. Use when checking the control.
@@ -167,7 +167,7 @@ EOF
 # (3) POSITIVE CONTROL: reviewed 400 days ago. MUST appear in the stale list AND
 # its date MUST appear in the cohort roll-up, so the suite cannot pass vacuously
 # against a script that emits an empty report.
-mk_skill "demo-plugin/skills/stale-review" <<EOF
+mk_skill "plugins/demo-plugin/skills/stale-review" <<EOF
 ---
 name: stale-review
 description: Long unreviewed. Use when checking staleness.
@@ -186,7 +186,7 @@ EOF
 
 # (3-control) Second skill sharing the SAME stale date, so the cohort count is a
 # real count (2) rather than an artefact of one row.
-mk_skill "demo-plugin/skills/stale-review-sibling" <<EOF
+mk_skill "plugins/demo-plugin/skills/stale-review-sibling" <<EOF
 ---
 name: stale-review-sibling
 description: Also long unreviewed. Use when checking cohort counting.
@@ -206,7 +206,7 @@ EOF
 # (5) CLI WRAPPER, no table: 3 of 4 fenced shell commands start with `jq`, and
 # `jq` is named in the description. MUST be listed (positive control — without it
 # the "not listed" cases would pass against a generator that lists nothing).
-mk_skill "demo-plugin/skills/cli-wrapper" <<EOF
+mk_skill "plugins/demo-plugin/skills/cli-wrapper" <<EOF
 ---
 name: json-querying
 description: jq JSON processing. Use when filtering JSON.
@@ -229,7 +229,7 @@ cat data.json
 EOF
 
 # (5-control a) Same commands, WITH a table — must NOT be listed.
-mk_skill "demo-plugin/skills/cli-wrapper-with-table" <<EOF
+mk_skill "plugins/demo-plugin/skills/cli-wrapper-with-table" <<EOF
 ---
 name: json-querying-tabled
 description: jq JSON processing. Use when filtering JSON.
@@ -253,7 +253,7 @@ EOF
 
 # (5-control b) Majority tool (`git`) NOT named in name/description — the "named"
 # half of the predicate. Must NOT be listed.
-mk_skill "demo-plugin/skills/majority-unnamed" <<EOF
+mk_skill "plugins/demo-plugin/skills/majority-unnamed" <<EOF
 ---
 name: release-notes
 description: Drafts release notes. Use when preparing a release.
@@ -273,7 +273,7 @@ EOF
 # covers only 2 of 5 commands — the "at least half" half of the predicate. Must
 # NOT be listed. (It must be the top tool, or the "named" check alone would
 # exclude it and this case would not test the half rule.)
-mk_skill "demo-plugin/skills/named-minority" <<EOF
+mk_skill "plugins/demo-plugin/skills/named-minority" <<EOF
 ---
 name: data-pipeline
 description: Runs a pipeline that ends in jq. Use when transforming data.
@@ -375,17 +375,17 @@ assert "the CLI-wrapper INFO list is non-empty" \
 ##########
 echo "=== CLI-wrapper INFO list ==="
 assert "a CLI-wrapper skill without a table IS listed" \
-  "$(grep -qF 'demo-plugin/skills/cli-wrapper/SKILL.md (jq)' <<<"$agentic_section" && echo true || echo false)"
+  "$(grep -qF 'plugins/demo-plugin/skills/cli-wrapper/SKILL.md (jq)' <<<"$agentic_section" && echo true || echo false)"
 assert "an ordinary skill without a table and without Bash is NOT listed" \
-  "$(! grep -qF 'demo-plugin/skills/no-bash/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
+  "$(! grep -qF 'plugins/demo-plugin/skills/no-bash/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
 assert "an ordinary skill without a table but WITH Bash is NOT listed" \
-  "$(! grep -qF 'demo-plugin/skills/has-bash/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
+  "$(! grep -qF 'plugins/demo-plugin/skills/has-bash/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
 assert "a CLI-wrapper skill WITH a table is NOT listed" \
-  "$(! grep -qF 'demo-plugin/skills/cli-wrapper-with-table/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
+  "$(! grep -qF 'plugins/demo-plugin/skills/cli-wrapper-with-table/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
 assert "a majority tool not named in name/description is NOT listed" \
-  "$(! grep -qF 'demo-plugin/skills/majority-unnamed/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
+  "$(! grep -qF 'plugins/demo-plugin/skills/majority-unnamed/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
 assert "a named tool under half the fenced commands is NOT listed" \
-  "$(! grep -qF 'demo-plugin/skills/named-minority/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
+  "$(! grep -qF 'plugins/demo-plugin/skills/named-minority/SKILL.md' <<<"$agentic_section" && echo true || echo false)"
 assert "the report no longer carries the ungated 'missing table' heading" \
   "$(! grep -qF 'Skills missing Agentic Optimizations table' "$out" && echo true || echo false)"
 
@@ -409,7 +409,7 @@ assert "a skill with no 'when to use' anywhere IS reported missing (control)" \
 echo "=== stale reviews + date cohorts ==="
 assert "the 400-day-old skill appears in the stale list" \
   "$(printf '%s\n' "$stale_section" \
-     | grep -qF "demo-plugin/skills/stale-review/SKILL.md: reviewed $STALE_DATE" && echo true || echo false)"
+     | grep -qF "plugins/demo-plugin/skills/stale-review/SKILL.md: reviewed $STALE_DATE" && echo true || echo false)"
 assert "a freshly-reviewed skill does NOT appear in the stale list" \
   "$(! grep -q 'skills/no-bash/SKILL.md' <<<"$stale_section" && echo true || echo false)"
 assert "the cohort section counts exactly the 2 stale skills" \

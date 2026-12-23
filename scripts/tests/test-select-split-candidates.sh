@@ -32,7 +32,7 @@
 #   D. multibyte text: >10000 BYTES but <=10000 CHARACTERS is NOT selected
 #   E. the boundary matches the gate's `-gt`: 10000 chars no, 10001 yes
 #   F. a lowercase skill.md is counted (the gate uses -iname)
-#   G. --all covers only `*-plugin/skills/**`, as the gate does (.claude/skills excluded)
+#   G. --all covers only `plugins/*-plugin/skills/**`, as the gate does (.claude/skills excluded)
 #   H. output is largest first; --limit truncates after sorting
 #   I. --plugin scopes to one plugin
 #   J. --stdin skips deleted (nonexistent) paths and empty input, exit 0
@@ -114,14 +114,14 @@ mkdir -p "$root/scripts"
 cp "$selector" "$root/scripts/"
 cp "$gate" "$root/scripts/"
 
-write_skill "$root/a-plugin/skills/dense/SKILL.md" 12000 40
-write_skill "$root/a-plugin/skills/sparse/SKILL.md" 4000 400
-write_skill "$root/a-plugin/skills/has-ref/SKILL.md" 15000 30
-echo "# ref" > "$root/a-plugin/skills/has-ref/REFERENCE.md"
-write_skill "$root/a-plugin/skills/exact/SKILL.md" 10000 50
-write_skill "$root/b-plugin/skills/over-by-one/SKILL.md" 10001 50
-write_skill "$root/b-plugin/skills/multibyte/SKILL.md" 4000 20 "—"
-write_skill "$root/b-plugin/skills/lowercase/skill.md" 11000 20
+write_skill "$root/plugins/a-plugin/skills/dense/SKILL.md" 12000 40
+write_skill "$root/plugins/a-plugin/skills/sparse/SKILL.md" 4000 400
+write_skill "$root/plugins/a-plugin/skills/has-ref/SKILL.md" 15000 30
+echo "# ref" > "$root/plugins/a-plugin/skills/has-ref/REFERENCE.md"
+write_skill "$root/plugins/a-plugin/skills/exact/SKILL.md" 10000 50
+write_skill "$root/plugins/b-plugin/skills/over-by-one/SKILL.md" 10001 50
+write_skill "$root/plugins/b-plugin/skills/multibyte/SKILL.md" 4000 20 "—"
+write_skill "$root/plugins/b-plugin/skills/lowercase/skill.md" 11000 20
 write_skill "$root/.claude/skills/local/SKILL.md" 20000 20
 
 run_sel() { (cd "$root" && bash scripts/select-split-candidates.sh "$@" 2>/dev/null); }
@@ -129,7 +129,7 @@ run_sel() { (cd "$root" && bash scripts/select-split-candidates.sh "$@" 2>/dev/n
 echo "=== select-split-candidates.sh ==="
 
 # D precondition: the multibyte fixture really is over 10000 bytes.
-bytes=$(wc -c < "$root/b-plugin/skills/multibyte/SKILL.md" | tr -d ' ')
+bytes=$(wc -c < "$root/plugins/b-plugin/skills/multibyte/SKILL.md" | tr -d ' ')
 if [ "$bytes" -gt 10000 ]; then
   echo "  PASS: D precondition — multibyte fixture is $bytes bytes"; pass=$((pass + 1))
 else
@@ -138,21 +138,21 @@ fi
 
 all_out=$(run_sel --all)
 expected_all=$(printf '%s\n' \
-  a-plugin/skills/has-ref/SKILL.md \
-  a-plugin/skills/dense/SKILL.md \
-  b-plugin/skills/lowercase/skill.md \
-  b-plugin/skills/over-by-one/SKILL.md)
+  plugins/a-plugin/skills/has-ref/SKILL.md \
+  plugins/a-plugin/skills/dense/SKILL.md \
+  plugins/b-plugin/skills/lowercase/skill.md \
+  plugins/b-plugin/skills/over-by-one/SKILL.md)
 assert_eq "A-H. --all selects exactly the over-gate plugin skills, largest first" "$all_out" "$expected_all"
 
 assert_eq "H. --limit 2 keeps the two largest" "$(run_sel --all --limit 2)" \
-  "$(printf '%s\n' a-plugin/skills/has-ref/SKILL.md a-plugin/skills/dense/SKILL.md)"
+  "$(printf '%s\n' plugins/a-plugin/skills/has-ref/SKILL.md plugins/a-plugin/skills/dense/SKILL.md)"
 
 assert_eq "I. --plugin b-plugin scopes to that plugin" "$(run_sel --plugin b-plugin)" \
-  "$(printf '%s\n' b-plugin/skills/lowercase/skill.md b-plugin/skills/over-by-one/SKILL.md)"
+  "$(printf '%s\n' plugins/b-plugin/skills/lowercase/skill.md plugins/b-plugin/skills/over-by-one/SKILL.md)"
 
-stdin_out=$(printf '%s\n' a-plugin/skills/sparse/SKILL.md a-plugin/skills/dense/SKILL.md \
-  a-plugin/skills/deleted/SKILL.md "" | (cd "$root" && bash scripts/select-split-candidates.sh --stdin 2>/dev/null))
-assert_eq "J. --stdin keeps over-gate paths and skips a deleted one" "$stdin_out" "a-plugin/skills/dense/SKILL.md"
+stdin_out=$(printf '%s\n' plugins/a-plugin/skills/sparse/SKILL.md plugins/a-plugin/skills/dense/SKILL.md \
+  plugins/a-plugin/skills/deleted/SKILL.md "" | (cd "$root" && bash scripts/select-split-candidates.sh --stdin 2>/dev/null))
+assert_eq "J. --stdin keeps over-gate paths and skips a deleted one" "$stdin_out" "plugins/a-plugin/skills/dense/SKILL.md"
 
 empty_out=$(cd "$root" && bash scripts/select-split-candidates.sh --stdin </dev/null 2>/dev/null); rc=$?
 assert_eq "J. empty --stdin exits 0" "$rc" "0"
@@ -176,16 +176,16 @@ cp "$gate" "$root/scripts/"
 
 # P (#2954): a skill carrying `<!-- skill-size-exception: <pinning check> -->`
 # is skipped; a marker that names no check does not exempt it.
-write_skill "$root/c-plugin/skills/marked/SKILL.md" 14000 30
-printf '<!-- skill-size-exception: scripts/check-loop-integrity.sh -->\n' >> "$root/c-plugin/skills/marked/SKILL.md"
-write_skill "$root/c-plugin/skills/empty-marker/SKILL.md" 13000 30
-printf '<!-- skill-size-exception: -->\n' >> "$root/c-plugin/skills/empty-marker/SKILL.md"
-write_skill "$root/c-plugin/skills/unmarked/SKILL.md" 12000 30
+write_skill "$root/plugins/c-plugin/skills/marked/SKILL.md" 14000 30
+printf '<!-- skill-size-exception: scripts/check-loop-integrity.sh -->\n' >> "$root/plugins/c-plugin/skills/marked/SKILL.md"
+write_skill "$root/plugins/c-plugin/skills/empty-marker/SKILL.md" 13000 30
+printf '<!-- skill-size-exception: -->\n' >> "$root/plugins/c-plugin/skills/empty-marker/SKILL.md"
+write_skill "$root/plugins/c-plugin/skills/unmarked/SKILL.md" 12000 30
 assert_eq "P. a marked skill is skipped; empty-marker and unmarked skills are selected" \
   "$(run_sel --plugin c-plugin)" \
-  "$(printf '%s\n' c-plugin/skills/empty-marker/SKILL.md c-plugin/skills/unmarked/SKILL.md)"
+  "$(printf '%s\n' plugins/c-plugin/skills/empty-marker/SKILL.md plugins/c-plugin/skills/unmarked/SKILL.md)"
 assert_eq "P. an explicit path to a marked skill is skipped too" \
-  "$(run_sel c-plugin/skills/marked/SKILL.md)" ""
+  "$(run_sel plugins/c-plugin/skills/marked/SKILL.md)" ""
 grep -v '^SKILL_SIZE_EXCEPTION_RE=' "$gate" > "$root/scripts/plugin-compliance-check.sh"
 (cd "$root" && bash scripts/select-split-candidates.sh --all >/dev/null 2>&1); rc=$?
 assert_eq "P. a gate without the marker regex makes the selector exit 2" "$rc" "2"

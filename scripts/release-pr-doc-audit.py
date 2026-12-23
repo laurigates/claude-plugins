@@ -105,7 +105,8 @@ def check_versions(
         (repo / pkg / "CHANGELOG.md").read_text(encoding="utf-8")
     )
     entry = next(
-        (p for p in marketplace.get("plugins", []) if p.get("name") == pkg), {}
+        (p for p in marketplace.get("plugins", []) if p.get("name") == Path(pkg).name),
+        {},
     )
     found = {
         "plugin.json": plugin_json.get("version"),
@@ -248,7 +249,7 @@ def main() -> int:
         )
     )
     issues += [("WARN", "stale_skill", d) for d in fresh_details]
-    if "blueprint-plugin" in packages:
+    if "plugins/blueprint-plugin" in packages:
         s, d = check_blueprint(repo)
         rows.append(("Blueprint compliance", s, [d]))
         if s != PASS:

@@ -56,8 +56,8 @@ trap 'rm -rf "$tmp_root"' EXIT
 # omits the section. The body is placed under a `## Turn Budget` heading.
 make_agent() {
   local root="$1" name="$2" turns="$3" body="$4" file
-  file="$root/demo-plugin/agents/$name.md"
-  mkdir -p "$root/demo-plugin/agents"
+  file="$root/plugins/demo-plugin/agents/$name.md"
+  mkdir -p "$root/plugins/demo-plugin/agents"
   {
     echo "---"
     echo "name: $name"
@@ -99,11 +99,11 @@ assert "A output satisfies the contract" "$(validates "$out")"
 assert "A is not SCANNED_EMPTY" "$(contains "$out" 'SCANNED_EMPTY=false')"
 n_compliant="$(sed -n 's/^AGENTS_COMPLIANT=//p' <<<"$out")"
 assert "A found compliant agents (>= 22: every agent with a maxTurns limit)" "$([ "${n_compliant:-0}" -ge 22 ] && echo true || echo false)"
-assert "A review.md is among the agents with a limit" "$([ -f "$repo_root/agents-plugin/agents/review.md" ] && grep -q '^## Turn Budget$' "$repo_root/agents-plugin/agents/review.md" && echo true || echo false)"
+assert "A review.md is among the agents with a limit" "$([ -f "$repo_root/plugins/agents-plugin/agents/review.md" ] && grep -q '^## Turn Budget$' "$repo_root/plugins/agents-plugin/agents/review.md" && echo true || echo false)"
 
 # No section may budget by tool calls: maxTurns counts turns, and a turn can batch
 # several calls, so a tool-call count reports far earlier than 80% of the limit.
-stale_wording="$(grep -rl 'Count your tool calls' "$repo_root"/*-plugin/agents 2>/dev/null | head -1)"
+stale_wording="$(grep -rl 'Count your tool calls' "$repo_root"/plugins/*-plugin/agents 2>/dev/null | head -1)"
 assert "A no Turn Budget section counts tool calls instead of turns" "$([ -z "$stale_wording" ] && echo true || echo false)"
 
 # --- TEST B: compliant fixture --------------------------------------------------
@@ -124,7 +124,7 @@ make_agent "$r" review 25 "-"
 out="$(bash "$checker" --project-dir "$r" 2>&1)"; rc=$?
 assert "C exits 1" "$(is_true "$([ $rc -eq 1 ] && echo true)")"
 assert "C STATUS=ERROR" "$(contains "$out" '^STATUS=ERROR$')"
-assert "C names the file" "$(contains "$out" 'demo-plugin/agents/review.md')"
+assert "C names the file" "$(contains "$out" 'plugins/demo-plugin/agents/review.md')"
 assert "C TYPE=missing_turn_budget" "$(contains "$out" 'TYPE=missing_turn_budget')"
 assert "C REASON cites the limit" "$(contains "$out" '^REASON=missing_turn_budget:.*maxTurns: 25')"
 assert "C failing output satisfies the contract" "$(validates "$out")"
@@ -178,7 +178,7 @@ make_agent "$r" alpha 25 "-"
   echo "## Turn Budget"
   echo "maxTurns: 25, about 80%, deliver the report"
   echo '```'
-} >> "$r/demo-plugin/agents/alpha.md"
+} >> "$r/plugins/demo-plugin/agents/alpha.md"
 out="$(bash "$checker" --project-dir "$r" 2>&1)"; rc=$?
 assert "G fenced heading exits 1" "$(is_true "$([ $rc -eq 1 ] && echo true)")"
 assert "G TYPE=missing_turn_budget" "$(contains "$out" 'TYPE=missing_turn_budget')"

@@ -76,7 +76,7 @@ forget to update.
 
 ## Plugin scaffold templates — the *path* gap, not a shape gap
 
-A plugin scaffold template (`*-plugin/templates/**`) is the other pin surface:
+A plugin scaffold template (`plugins/*-plugin/templates/**`) is the other pin surface:
 not an example a human copies, but **real files a generated repo inherits
 verbatim**, so whatever the template pins at generation time is what every new
 repo starts on. The failure mode is different from skill markdown's, and getting

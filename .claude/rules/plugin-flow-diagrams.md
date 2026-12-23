@@ -9,7 +9,7 @@ paths:
 
 Codifies when a plugin earns a Mermaid flow diagram, where it lives, and what conventions to follow.
 
-Canonical example: [`health-plugin/docs/flow.md`](../../health-plugin/docs/flow.md).
+Canonical example: [`plugins/health-plugin/docs/flow.md`](../../plugins/health-plugin/docs/flow.md).
 
 ## When to add a diagram
 
@@ -45,7 +45,7 @@ Use Mermaid `classDef` with these semantics:
 | `fix` | Orange (`#ffa500`) | Writes files / mutates state |
 | `prompt` | Purple (`#dda0dd`) | Interactive `AskUserQuestion` prompt |
 
-Copy the `classDef` block from `health-plugin/docs/flow.md` verbatim and assign only the classes that apply.
+Copy the `classDef` block from `plugins/health-plugin/docs/flow.md` verbatim and assign only the classes that apply.
 
 ## Linking from the README
 

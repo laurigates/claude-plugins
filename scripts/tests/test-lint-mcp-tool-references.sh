@@ -7,7 +7,7 @@
 # not match the registration. The callable prefix is derived from the name the
 # server is REGISTERED under, so every documented lookup returned "No matching
 # deferred tools found". #3318 made `pal` the portfolio registration
-# (configure-plugin/policy/repo-baseline.json `mcpServers.pal`), so the entry now
+# (plugins/configure-plugin/policy/repo-baseline.json `mcpServers.pal`), so the entry now
 # denies the old `mcp__pal-mcp-server__` prefix and the fix is `mcp__pal__`.
 #
 # SEMANTIC, not syntactic: every case EXECUTES a copy of the real linter
@@ -55,15 +55,15 @@ bad() {
 # under <fixture>/scripts/.
 #
 # Two skill directories are planted:
-#   demo-plugin/skills/multi-model-delegation  — INSIDE the pal entry's scope
-#   demo-plugin/skills/other-demo              — OUTSIDE it
+#   plugins/demo-plugin/skills/multi-model-delegation  — INSIDE the pal entry's scope
+#   plugins/demo-plugin/skills/other-demo              — OUTSIDE it
 make_fixture() {
   local dir
   dir="$(mktemp -d)"
   [ -n "$dir" ] || { printf 'mktemp -d failed\n' >&2; exit 1; }
   mkdir -p "$dir/scripts" \
-           "$dir/demo-plugin/skills/multi-model-delegation" \
-           "$dir/demo-plugin/skills/other-demo"
+           "$dir/plugins/demo-plugin/skills/multi-model-delegation" \
+           "$dir/plugins/demo-plugin/skills/other-demo"
   cp "$linter" "$dir/scripts/lint-mcp-tool-references.sh"
   printf '%s' "$dir"
 }
@@ -109,7 +109,7 @@ fi
 # CASE 1: the bare `mcp__pal-mcp-server__` prefix in a scoped skill body is an ERROR.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
 ---
 name: demo
 ---
@@ -141,7 +141,7 @@ rm -rf "$fx"
 # The reported defect lived in frontmatter as well as the body.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
 ---
 name: demo
 allowed-tools: Read, mcp__pal-mcp-server__chat, mcp__pal-mcp-server__consensus
@@ -164,7 +164,7 @@ rm -rf "$fx"
 # flag its own remedy and be reverted.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
 ---
 name: demo
 allowed-tools: Read, mcp__pal__chat, mcp__pal__listmodels
@@ -190,7 +190,7 @@ rm -rf "$fx"
 # assumption the fix tells readers not to make.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/other-demo/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/other-demo/SKILL.md" <<'EOF'
 ---
 name: other-demo
 allowed-tools: Read, mcp__pal-mcp-server__chat
@@ -212,7 +212,7 @@ rm -rf "$fx"
 # CASE 5: a blockquote citing the broken form is TEACHING, not using it.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md" <<'EOF'
 ---
 name: demo
 ---
@@ -234,9 +234,9 @@ rm -rf "$fx"
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
 printf -- '---\nname: demo\n---\nclean body\n' \
-  >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md"
+  >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md"
 printf 'Call `mcp__pal-mcp-server__thinkdeep` for the deep dig.\n' \
-  >"$fx/demo-plugin/skills/multi-model-delegation/REFERENCE.md"
+  >"$fx/plugins/demo-plugin/skills/multi-model-delegation/REFERENCE.md"
 run_fixture "$fx"
 out="$FIXTURE_OUT"
 if [ "$FIXTURE_EXIT" -eq 1 ] && grep -q 'REFERENCE.md' <<<"$out"; then
@@ -255,10 +255,10 @@ rm -rf "$fx"
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
 printf -- '---\nname: demo\n---\nclean body\n' \
-  >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md"
-mkdir -p "$fx/demo-plugin/skills/multi-model-delegation/references"
+  >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md"
+mkdir -p "$fx/plugins/demo-plugin/skills/multi-model-delegation/references"
 printf 'Call `mcp__pal-mcp-server__thinkdeep` for the deep dig.\n' \
-  >"$fx/demo-plugin/skills/multi-model-delegation/references/tools.md"
+  >"$fx/plugins/demo-plugin/skills/multi-model-delegation/references/tools.md"
 run_fixture "$fx"
 out="$FIXTURE_OUT"
 if [ "$FIXTURE_EXIT" -eq 1 ] && grep -q 'references/tools.md' <<<"$out"; then
@@ -270,11 +270,11 @@ fi
 rm -rf "$fx"
 
 fx="$(make_fixture)"
-mkdir -p "$fx/demo-plugin/skills/other-demo/references"
+mkdir -p "$fx/plugins/demo-plugin/skills/other-demo/references"
 printf -- '---\nname: other-demo\n---\nclean body\n' \
-  >"$fx/demo-plugin/skills/other-demo/SKILL.md"
+  >"$fx/plugins/demo-plugin/skills/other-demo/SKILL.md"
 printf 'Resolve it with `mcp__github__resolve_review_thread`.\n' \
-  >"$fx/demo-plugin/skills/other-demo/references/resolution.md"
+  >"$fx/plugins/demo-plugin/skills/other-demo/references/resolution.md"
 run_fixture "$fx"
 out="$FIXTURE_OUT"
 if [ "$FIXTURE_EXIT" -eq 1 ] && grep -q 'other-demo/references/resolution.md' <<<"$out"; then
@@ -292,9 +292,9 @@ rm -rf "$fx"
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
 printf -- '---\nname: demo\n---\nclean body\n' \
-  >"$fx/demo-plugin/skills/multi-model-delegation/SKILL.md"
-mkdir -p "$fx/demo-plugin/skills/multi-model-delegation/workflows"
-cat >"$fx/demo-plugin/skills/multi-model-delegation/workflows/demo.workflow.js" <<'EOF'
+  >"$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md"
+mkdir -p "$fx/plugins/demo-plugin/skills/multi-model-delegation/workflows"
+cat >"$fx/plugins/demo-plugin/skills/multi-model-delegation/workflows/demo.workflow.js" <<'EOF'
 /* `mcp__pal-mcp-server__planner` is NOT available inside a workflow. */
 EOF
 run_fixture "$fx"
@@ -314,7 +314,7 @@ rm -rf "$fx"
 # pairing broke, this is the assertion that catches it.
 # ---------------------------------------------------------------------------
 fx="$(make_fixture)"
-cat >"$fx/demo-plugin/skills/other-demo/SKILL.md" <<'EOF'
+cat >"$fx/plugins/demo-plugin/skills/other-demo/SKILL.md" <<'EOF'
 ---
 name: other-demo
 ---
@@ -351,7 +351,7 @@ rm -rf "$fx"
 # from, names the authoritative command, and does NOT tell a reader that a
 # "No matching deferred tools found" result proves the prefix was wrong.
 # ---------------------------------------------------------------------------
-skill="$repo_root/agent-patterns-plugin/skills/multi-model-delegation/SKILL.md"
+skill="$repo_root/plugins/agent-patterns-plugin/skills/multi-model-delegation/SKILL.md"
 skill_ref="${skill%/SKILL.md}/REFERENCE.md"
 
 # Two assertions below search SKILL.md *and* REFERENCE.md. #2601 moved the
@@ -429,7 +429,7 @@ name: demo
 Run `mcp__pal-mcp-server__listmodels` once at the start of the consult.
 EOF
 cp "$fx/dist/opencode/skills/multi-model-delegation/SKILL.md" \
-   "$fx/demo-plugin/skills/multi-model-delegation/SKILL.md"
+   "$fx/plugins/demo-plugin/skills/multi-model-delegation/SKILL.md"
 run_fixture "$fx"
 out="$FIXTURE_OUT"
 if grep -q 'dist/' <<<"$out"; then
@@ -437,7 +437,7 @@ if grep -q 'dist/' <<<"$out"; then
 else
   ok "a dist/ copy is not scanned"
 fi
-if [ "$FIXTURE_EXIT" -eq 1 ] && grep -q 'demo-plugin/skills/multi-model-delegation/SKILL.md' <<<"$out"; then
+if [ "$FIXTURE_EXIT" -eq 1 ] && grep -q 'plugins/demo-plugin/skills/multi-model-delegation/SKILL.md' <<<"$out"; then
   ok "the real-path copy of the same defect is still flagged"
 else
   bad "the real-path copy of the same defect is still flagged" "exit=$FIXTURE_EXIT

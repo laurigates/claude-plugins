@@ -61,8 +61,8 @@ fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 
 # --- fixture marketplace -----------------------------------------------------
-mkdir -p "$fixture/src/demo-plugin/agents"
-cat > "$fixture/src/demo-plugin/agents/worker.md" <<'MD'
+mkdir -p "$fixture/src/plugins/demo-plugin/agents"
+cat > "$fixture/src/plugins/demo-plugin/agents/worker.md" <<'MD'
 ---
 name: worker
 model: opus
@@ -92,7 +92,7 @@ MD
 
 # `tools: "*"` is the wildcard spelling; it must expand to every built-in, not
 # to whatever the map happens to contain.
-cat > "$fixture/src/demo-plugin/agents/wildcard.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/wildcard.md" <<'MD'
 ---
 name: wildcard
 description: Declares the wildcard tool scope.
@@ -105,7 +105,7 @@ MD
 
 # `tools: none` is the one value where an omitted key is NOT equivalent: no key
 # grants all 7 built-ins in pi, so dropping it here would widen the agent.
-cat > "$fixture/src/demo-plugin/agents/no-tools.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/no-tools.md" <<'MD'
 ---
 name: no-tools
 description: Declares no built-in tools at all.
@@ -117,7 +117,7 @@ MD
 
 # No description — pi routes subagents by description, so emitting this bare
 # would produce an agent the model can never be told to pick.
-cat > "$fixture/src/demo-plugin/agents/nameless.md" <<'MD'
+cat > "$fixture/src/plugins/demo-plugin/agents/nameless.md" <<'MD'
 ---
 name: nameless
 model: opus
@@ -192,7 +192,7 @@ assert "dropped tools are reported by name, never silent" \
   "$(case "$export_out" in *"DROPPED_TOOLS="*"TodoWrite:1"*) case "$export_out" in *"WebFetch:1"*) echo true ;; *) echo false ;; esac ;; *) echo false ;; esac)"
 
 assert "unmapped source keys are reported (DROPPED_KEYS names context)" \
-  "$(case "$export_out" in *"DROPPED_KEYS=demo-plugin/agents/worker.md:context"*) echo true ;; *) echo false ;; esac)"
+  "$(case "$export_out" in *"DROPPED_KEYS=plugins/demo-plugin/agents/worker.md:context"*) echo true ;; *) echo false ;; esac)"
 
 echo "=== TEST F/G/H: skips, body fidelity, and the pi tool-name contract ==="
 assert "description-less agent is SKIPPED, not emitted" \
@@ -338,7 +338,7 @@ assert "install-pi-agents recipe takes model=\"preserve\" and passes --model" \
 
 echo "=== TEST K: --model-map <tier>=<target>,... ==="
 # A separate source tree, so the pin counts asserted in J stay unchanged.
-tiers="$fixture/src-tiers/tier-plugin/agents"
+tiers="$fixture/src-tiers/plugins/tier-plugin/agents"
 mkdir -p "$tiers"
 for spec in big:opus small:haiku mid:sonnet plain:; do
   agent=${spec%%:*}; pin=${spec#*:}
@@ -406,7 +406,7 @@ assert "install-pi-agents recipe takes model_map=\"\" and passes --model-map" \
 
 echo "=== TEST L: read-only widening cohort (#2645) ==="
 # A separate source tree, so the counts asserted above stay unchanged.
-ro="$fixture/src-ro/ro-plugin/agents"
+ro="$fixture/src-ro/plugins/ro-plugin/agents"
 mkdir -p "$ro"
 for spec in "reader:Read, Grep, Bash(cat *), Bash(jq *)" \
             "writer:Read, Edit, Bash(git diff *)" \
@@ -420,12 +420,12 @@ ro_out="$(python3 "$exporter" "$fixture/src-ro" "$fixture/out-ro" 2>&1)"
 # Only `reader` loses a scope with no Write/Edit: `writer` can already write,
 # `shell` declared an unscoped Bash (nothing widened), `plain` has no Bash.
 assert "a scoped-Bash agent without Write/Edit is reported in READONLY_WIDENED=" \
-  "$(grep -qx 'READONLY_WIDENED=ro-plugin/agents/reader.md' <<<"$ro_out" && echo true || echo false)"
+  "$(grep -qx 'READONLY_WIDENED=plugins/ro-plugin/agents/reader.md' <<<"$ro_out" && echo true || echo false)"
 
 doc="$repo_root/docs/pi-export.md"
 # shellcheck disable=SC2016  # the backticks are literal markdown, not an expansion
 documented="$(awk '/<!-- readonly-widened:start -->/{f=1;next} /<!-- readonly-widened:end -->/{f=0} f' "$doc" \
-  | grep -oE '^\| `[a-z0-9-]+-plugin/agents/[a-z0-9-]+\.md`' | tr -d '|` ' | LC_ALL=C sort | paste -sd, -)"
+  | grep -oE '^\| `plugins/[a-z0-9-]+-plugin/agents/[a-z0-9-]+\.md`' | tr -d '|` ' | LC_ALL=C sort | paste -sd, -)"
 corpus_out="$(python3 "$exporter" "$repo_root" "$fixture/out-corpus" 2>&1)"
 actual="$(grep -m1 '^READONLY_WIDENED=' <<<"$corpus_out" | cut -d= -f2)"
 assert "docs/pi-export.md lists the read-only widened agents (table not empty)" \
@@ -440,14 +440,14 @@ assert "the corpus's read-only widened cohort equals the documented list" \
 echo "=== TEST M: --plugin limits the export ==="
 pf="$fixture/src-pf"
 for plug in one-plugin two-plugin empty-plugin; do
-  mkdir -p "$pf/$plug/.claude-plugin"
-  echo '{"name": "'"$plug"'"}' > "$pf/$plug/.claude-plugin/plugin.json"
+  mkdir -p "$pf/plugins/$plug/.claude-plugin"
+  echo '{"name": "'"$plug"'"}' > "$pf/plugins/$plug/.claude-plugin/plugin.json"
 done
 for spec in one-plugin:alpha one-plugin:beta two-plugin:gamma; do
   plug=${spec%%:*}; agent=${spec#*:}
-  mkdir -p "$pf/$plug/agents"
+  mkdir -p "$pf/plugins/$plug/agents"
   printf -- '---\nname: %s\ndescription: The %s agent.\ntools: Read\n---\n\n# %s\n' \
-    "$agent" "$agent" "$agent" > "$pf/$plug/agents/$agent.md"
+    "$agent" "$agent" "$agent" > "$pf/plugins/$plug/agents/$agent.md"
 done
 pf_out="$(python3 "$exporter" --plugin one-plugin "$pf" "$fixture/out-pf1" 2>&1)"
 assert "--plugin one-plugin exports only its two agents" \

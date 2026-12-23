@@ -41,13 +41,13 @@ missing is **autonomous triggering**. Separate the two before building.
 
 ## Canonical implementation
 
-`taskwarrior-plugin/hooks/taskwarrior-drift-probe.sh` — extends a UDA-check
+`plugins/taskwarrior-plugin/hooks/taskwarrior-drift-probe.sh` — extends a UDA-check
 SessionStart probe to also run `task-reconcile`'s `reconcile.sh` in dry-run,
 debounced behind a per-project TTL cache, emitting a `stale_linked_tasks`
 finding (the SessionStart sibling, #1792).
 
 The **scheduled-poll** sibling (#1793) is
-`taskwarrior-plugin/scripts/scheduled-reconcile.sh` — a cadence wrapper (macOS
+`plugins/taskwarrior-plugin/scripts/scheduled-reconcile.sh` — a cadence wrapper (macOS
 LaunchAgent per `~/repos/.routines/`) around the *same* `reconcile.sh`, for
 drift in queues spanning repos you don't open daily. It is the canonical
 two-tier surfacer: **notify-only by default** (`reconcile.sh --all` dry-run →

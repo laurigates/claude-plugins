@@ -54,12 +54,12 @@ BUILTIN_SUBAGENT_TYPES=(general-purpose Explore fork)
 SUBAGENT_TYPE_EXCEPTIONS=(
   # `deepagents` (npm) has its own `task({subagent_type})` tool; this is that
   # third-party API being documented, not a Claude Code agent.
-  "langchain-plugin/skills/deep-agents/SKILL.md|research-agent"
+  "plugins/langchain-plugin/skills/deep-agents/SKILL.md|research-agent"
   # Generic placeholder in a doc showing how to reference *your own* custom
   # agent defined under .claude/agents/ — no repo agent is intended.
-  "agent-patterns-plugin/skills/custom-agent-definitions/REFERENCE.md|security-auditor"
+  "plugins/agent-patterns-plugin/skills/custom-agent-definitions/REFERENCE.md|security-auditor"
   # OpenCode's own built-in `build` agent, described in prose.
-  "agent-patterns-plugin/skills/multi-model-delegation/references/opencode-cli.md|build"
+  "plugins/agent-patterns-plugin/skills/multi-model-delegation/references/opencode-cli.md|build"
 )
 
 # Prose agent mentions: "`name` agent" and "(use name agent)".
@@ -110,7 +110,7 @@ while IFS= read -r -d '' agent_file; do
   QUALIFIED_AGENTS["${agent_plugin}:${agent_base}"]=1
   BARE_AGENTS["$agent_base"]="$agent_plugin"
 done < <(
-  find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 \
+  find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 \
     | xargs -0 -I {} find {} -path '*/.claude/worktrees/*' -prune -o \
         -path '*/agents/*.md' -type f -print0
 )
@@ -139,7 +139,7 @@ skill_files=()
 while IFS= read -r -d '' skill_file; do
   skill_files+=("$skill_file")
 done < <(
-  find . -maxdepth 1 -type d -name '*-plugin' -not -name '.claude-plugin' -print0 \
+  find . -mindepth 2 -maxdepth 2 -type d -path './plugins/*-plugin' -not -name '.claude-plugin' -print0 \
     | xargs -0 -I {} find {} -path '*/.claude/worktrees/*' -prune -o \
         -path '*/skills/*' \( -name '*.md' -o -name '*.workflow.js' \) -type f -print0
 )

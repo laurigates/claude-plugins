@@ -83,7 +83,7 @@ assert "real repo ISSUE_COUNT should be 0" "$([ "$(field "$real_out" ISSUE_COUNT
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/.claude/rules" "$fixture/.claude-plugin" "$fixture/docs" \
-  "$fixture/alpha-plugin" "$fixture/beta-plugin"
+  "$fixture/plugins/alpha-plugin" "$fixture/plugins/beta-plugin"
 
 printf '# Indexed rule\n' > "$fixture/.claude/rules/indexed.md"
 printf '# Orphan rule (intentionally not in the table)\n' > "$fixture/.claude/rules/orphan.md"
@@ -146,12 +146,12 @@ EOF
 printf 'Navigation guide for 2 plugins and 300+ skills. Start here.\n\nalpha-plugin, beta-plugin, gamma-plugin\n' > "$fixture/docs/PLUGIN-MAP.md"
 
 # alpha-plugin: 2 skills (mixed SKILL.md / skill.md) + 1 agent; beta-plugin: 1 skill, 0 agents
-mkdir -p "$fixture/alpha-plugin/skills/s1" "$fixture/alpha-plugin/skills/s2" \
-  "$fixture/alpha-plugin/agents" "$fixture/beta-plugin/skills/s1"
-printf '# s\n' > "$fixture/alpha-plugin/skills/s1/SKILL.md"
-printf '# s\n' > "$fixture/alpha-plugin/skills/s2/skill.md"
-printf '# a\n' > "$fixture/alpha-plugin/agents/a1.md"
-printf '# s\n' > "$fixture/beta-plugin/skills/s1/skill.md"
+mkdir -p "$fixture/plugins/alpha-plugin/skills/s1" "$fixture/plugins/alpha-plugin/skills/s2" \
+  "$fixture/plugins/alpha-plugin/agents" "$fixture/plugins/beta-plugin/skills/s1"
+printf '# s\n' > "$fixture/plugins/alpha-plugin/skills/s1/SKILL.md"
+printf '# s\n' > "$fixture/plugins/alpha-plugin/skills/s2/skill.md"
+printf '# a\n' > "$fixture/plugins/alpha-plugin/agents/a1.md"
+printf '# s\n' > "$fixture/plugins/beta-plugin/skills/s1/skill.md"
 
 # README states a wrong count for alpha (5, actual 2), a correct one for beta (1),
 # and wrong headline totals (2 plugins / 21 agents; actual 3 / 1).
@@ -194,7 +194,7 @@ cat > "$fixture/docs/diagrams/plugin-relationships.svg" <<'EOF'
 EOF
 
 # --- Check 7 fixture: plugin README `/<ns>:<name>` leading-cell rows (#2453) ---
-# alpha-plugin/skills/ holds s1/ and s2/; the extra `longname-suffix/` directory
+# plugins/alpha-plugin/skills/ holds s1/ and s2/; the extra `longname-suffix/` directory
 # carries no skill.md, so it is invisible to skill_count() and cannot disturb
 # TEST D / TEST E counts — it exists only to prove resolution is EXACT.
 #   /alpha:s1        → resolves via the bare `<name>/` form   → NOT flagged
@@ -203,9 +203,9 @@ EOF
 #                      (the pre-review prefix-tolerant rule would have hidden it)
 # beta-plugin's README cites a skill owned by ANOTHER plugin — the cross-plugin
 # shape that a namespace-blind resolver would hard-ERROR on a required gate:
-#   /alpha:s2 in beta-plugin/README.md → resolves in alpha-plugin → NOT flagged
-mkdir -p "$fixture/alpha-plugin/skills/longname-suffix"
-cat > "$fixture/alpha-plugin/README.md" <<'EOF'
+#   /alpha:s2 in plugins/beta-plugin/README.md → resolves in alpha-plugin → NOT flagged
+mkdir -p "$fixture/plugins/alpha-plugin/skills/longname-suffix"
+cat > "$fixture/plugins/alpha-plugin/README.md" <<'EOF'
 # alpha-plugin
 
 | Skill | Description |
@@ -214,7 +214,7 @@ cat > "$fixture/alpha-plugin/README.md" <<'EOF'
 | `/alpha:ghost` | phantom row — no directory |
 | `/alpha:longname` | prefix-only match against longname-suffix/ |
 EOF
-cat > "$fixture/beta-plugin/README.md" <<'EOF'
+cat > "$fixture/plugins/beta-plugin/README.md" <<'EOF'
 # beta-plugin
 
 | Skill | Description |
@@ -302,11 +302,11 @@ assert "diagram_svg_stale must be ERROR, not WARN, so --strict can gate it" \
 # STATUS=OK), so a .d2 edit landed without re-rendering merged green.
 svg_fx="$(mktemp -d)"
 mkdir -p "$svg_fx/.claude/rules" "$svg_fx/.claude-plugin" "$svg_fx/docs/diagrams" \
-  "$svg_fx/alpha-plugin/skills/s1" "$svg_fx/alpha-plugin/agents" \
-  "$svg_fx/beta-plugin/skills/s1"
-printf '# s\n' > "$svg_fx/alpha-plugin/skills/s1/SKILL.md"
-printf '# a\n' > "$svg_fx/alpha-plugin/agents/a1.md"
-printf '# s\n' > "$svg_fx/beta-plugin/skills/s1/skill.md"
+  "$svg_fx/plugins/alpha-plugin/skills/s1" "$svg_fx/plugins/alpha-plugin/agents" \
+  "$svg_fx/plugins/beta-plugin/skills/s1"
+printf '# s\n' > "$svg_fx/plugins/alpha-plugin/skills/s1/SKILL.md"
+printf '# a\n' > "$svg_fx/plugins/alpha-plugin/agents/a1.md"
+printf '# s\n' > "$svg_fx/plugins/beta-plugin/skills/s1/skill.md"
 cat > "$svg_fx/.claude/rules/indexed.md" <<'EOF'
 ---
 created: 2026-08-21
@@ -356,8 +356,8 @@ assert "fixture whose .svg agrees with its .d2 should exit 0 under --strict" \
 
 # Now the #2450 move: grow a skill, bump the .d2 count and the README /
 # PLUGIN-MAP totals that track it, but do NOT re-render the .svg.
-mkdir -p "$svg_fx/beta-plugin/skills/s2"
-printf '# s\n' > "$svg_fx/beta-plugin/skills/s2/skill.md"
+mkdir -p "$svg_fx/plugins/beta-plugin/skills/s2"
+printf '# s\n' > "$svg_fx/plugins/beta-plugin/skills/s2/skill.md"
 cat > "$svg_fx/docs/diagrams/plugin-relationships.d2" <<'EOF'
 alpha: {
   label: "alpha\n1 skills + 1 agent"
@@ -443,11 +443,11 @@ rm -rf "$rules_fx"
 
 echo "=== TEST K: README skill-table leading cells resolve to a directory (#3149) ==="
 tbl_fx="$(mktemp -d)"
-mkdir -p "$tbl_fx/.claude/rules" "$tbl_fx/zeta-plugin/skills/zeta-real" \
-  "$tbl_fx/zeta-plugin/skills/zeta-ground-short"
-printf '# stub\n' > "$tbl_fx/zeta-plugin/skills/zeta-real/SKILL.md"
-printf '# stub\n' > "$tbl_fx/zeta-plugin/skills/zeta-ground-short/SKILL.md"
-cat > "$tbl_fx/zeta-plugin/README.md" <<'EOF2'
+mkdir -p "$tbl_fx/.claude/rules" "$tbl_fx/plugins/zeta-plugin/skills/zeta-real" \
+  "$tbl_fx/plugins/zeta-plugin/skills/zeta-ground-short"
+printf '# stub\n' > "$tbl_fx/plugins/zeta-plugin/skills/zeta-real/SKILL.md"
+printf '# stub\n' > "$tbl_fx/plugins/zeta-plugin/skills/zeta-ground-short/SKILL.md"
+cat > "$tbl_fx/plugins/zeta-plugin/README.md" <<'EOF2'
 # zeta-plugin
 
 ## Skills
@@ -557,15 +557,15 @@ PY
 }
 not_true() { [ "$1" = "false" ] && echo true || echo false; }
 assert "pre-commit selects a plugin README (the Check 7/8 surface)" \
-  "$(precommit_match 'git-plugin/README.md')"
+  "$(precommit_match 'plugins/git-plugin/README.md')"
 # Guard integrity: the pattern must not widen to every README or every file.
 assert "pre-commit still selects a plugin skill (existing trigger kept)" \
-  "$(precommit_match 'git-plugin/skills/git-commit/SKILL.md')"
+  "$(precommit_match 'plugins/git-plugin/skills/git-commit/SKILL.md')"
 assert "pre-commit still selects the root README.md" "$(precommit_match 'README.md')"
 assert "pre-commit selects the Check 10 README baseline" \
   "$(precommit_match 'scripts/docs-index-readme-baseline.txt')"
 assert "pre-commit ignores a README nested in a plugin's non-catalogue directory" \
-  "$(not_true "$(precommit_match 'git-plugin/hooks/README.md')")"
+  "$(not_true "$(precommit_match 'plugins/git-plugin/hooks/README.md')")"
 assert "pre-commit ignores a README in a non-plugin directory" \
   "$(not_true "$(precommit_match 'docs/README.md')")"
 
@@ -573,26 +573,26 @@ echo "=== TEST N: every skill directory is named in its plugin README (#3164) ==
 rv_fx="$(mktemp -d)"
 if [ -z "$rv_fx" ] || [ ! -d "$rv_fx" ]; then echo "mktemp failed" >&2; exit 1; fi
 for rv_s in listed-skill gamma-thing missing-skill alpha-one based-skill; do
-  mkdir -p "$rv_fx/gamma-plugin/skills/$rv_s"
-  printf -- '---\nname: %s\n---\n# x\n' "$rv_s" > "$rv_fx/gamma-plugin/skills/$rv_s/SKILL.md"
+  mkdir -p "$rv_fx/plugins/gamma-plugin/skills/$rv_s"
+  printf -- '---\nname: %s\n---\n# x\n' "$rv_s" > "$rv_fx/plugins/gamma-plugin/skills/$rv_s/SKILL.md"
 done
 # shellcheck disable=SC2016  # the backticks are literal markdown, not expansions
 printf '# gamma-plugin\n\n| Skill | What |\n|---|---|\n| `listed-skill` | plain name |\n| `/gamma:thing` | invocation form |\n\nSee also `alpha-one-two`, a longer name.\n' \
-  > "$rv_fx/gamma-plugin/README.md"
+  > "$rv_fx/plugins/gamma-plugin/README.md"
 mkdir -p "$rv_fx/scripts"
 printf '# baseline\ngamma-plugin/based-skill\ngamma-plugin/listed-skill\ngamma-plugin/ghost\n' \
   > "$rv_fx/scripts/docs-index-readme-baseline.txt"
 rv_out="$(bash "$checker" --project-dir "$rv_fx")"
 assert "a skill named nowhere in its README should be flagged readme_skill_missing" \
-  "$(contains "$rv_out" "SEVERITY=WARN TYPE=readme_skill_missing MSG=gamma-plugin/skills/missing-skill/ ")"
+  "$(contains "$rv_out" "SEVERITY=WARN TYPE=readme_skill_missing MSG=plugins/gamma-plugin/skills/missing-skill/ ")"
 assert "a name that only prefixes a longer README mention should still be flagged" \
-  "$(contains "$rv_out" "TYPE=readme_skill_missing MSG=gamma-plugin/skills/alpha-one/ ")"
+  "$(contains "$rv_out" "TYPE=readme_skill_missing MSG=plugins/gamma-plugin/skills/alpha-one/ ")"
 assert "a skill named plainly should NOT be flagged" \
-  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=gamma-plugin/skills/listed-skill/")")"
+  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=plugins/gamma-plugin/skills/listed-skill/")")"
 assert "a skill named by its /<ns>:<name> invocation should NOT be flagged" \
-  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=gamma-plugin/skills/gamma-thing/")")"
+  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=plugins/gamma-plugin/skills/gamma-thing/")")"
 assert "a baselined omission should NOT be flagged" \
-  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=gamma-plugin/skills/based-skill/")")"
+  "$(not_true "$(contains "$rv_out" "readme_skill_missing MSG=plugins/gamma-plugin/skills/based-skill/")")"
 assert "a baseline entry that is now mentioned should be flagged readme_baseline_stale" \
   "$(contains "$rv_out" "SEVERITY=WARN TYPE=readme_baseline_stale MSG=gamma-plugin/listed-skill ")"
 assert "a baseline entry whose directory is gone should be flagged readme_baseline_stale" \
@@ -605,7 +605,7 @@ echo "=== TEST O: a checkout root named *-plugin is not a plugin dir (#3724) ===
 wt_parent="$(mktemp -d)"
 if [ -z "$wt_parent" ] || [ ! -d "$wt_parent" ]; then echo "mktemp failed" >&2; exit 1; fi
 wt_root="$wt_parent/x-plugin"
-mkdir -p "$wt_root/.claude-plugin" "$wt_root/alpha-plugin"
+mkdir -p "$wt_root/.claude-plugin" "$wt_root/plugins/alpha-plugin"
 printf '{ "plugins": [ { "name": "alpha-plugin" } ] }\n' > "$wt_root/.claude-plugin/marketplace.json"
 printf '{ "packages": { "alpha-plugin": {} } }\n' > "$wt_root/release-please-config.json"
 printf '{ "alpha-plugin": "1.0.0" }\n' > "$wt_root/.release-please-manifest.json"

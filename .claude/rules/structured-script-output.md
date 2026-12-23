@@ -16,7 +16,7 @@ grep-and-awk parseable, and lets an orchestrating skill roll up many checks
 into a status table without re-reading each script's prose.
 
 The convention was promoted from the
-[`health-plugin/skills/health-check/scripts/`](../../health-plugin/skills/health-check/scripts/)
+[`plugins/health-plugin/skills/health-check/scripts/`](../../plugins/health-plugin/skills/health-check/scripts/)
 suite after positive feedback in [#1270](https://github.com/laurigates/claude-plugins/issues/1270) --
 the `check-*.sh` scripts there are the reference implementation.
 
@@ -114,7 +114,7 @@ mixed fixture, since only that shape shows which row `REASON=` names.
 
 ## Mini example
 
-From `health-plugin/skills/health-check/scripts/check-settings.sh`:
+From `plugins/health-plugin/skills/health-check/scripts/check-settings.sh`:
 
 ```
 === SETTINGS FILES ===
@@ -161,7 +161,7 @@ When you write a new diagnostic script:
 
 ## Related
 
-- [`health-plugin/skills/health-check/scripts/`](../../health-plugin/skills/health-check/scripts/) -- reference implementation (`check-hooks.sh`, `check-mcp.sh`, `check-plugins.sh`, `check-settings.sh`)
+- [`plugins/health-plugin/skills/health-check/scripts/`](../../plugins/health-plugin/skills/health-check/scripts/) -- reference implementation (`check-hooks.sh`, `check-mcp.sh`, `check-plugins.sh`, `check-settings.sh`)
 - [`.claude/rules/agentic-optimization.md`](agentic-optimization.md) -- machine-readable output as a general principle
 - [`.claude/rules/agentic-permissions.md`](agentic-permissions.md) -- "Output structured `KEY=value` pairs with `=== SECTION ===` headers" under Script Conventions
 - [`.claude/rules/shell-scripting.md`](shell-scripting.md) -- safe shell patterns (`set -uo pipefail`, prefixed variable names, `--home-dir`/`--project-dir` flags)

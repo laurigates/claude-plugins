@@ -27,9 +27,9 @@ trap 'rm -rf "$WORK"' EXIT
 # make_repo <dir> <skill-filename>: a git repo whose one skill uses that name.
 make_repo() {
   local dir="$1" fname="$2"
-  mkdir -p "$dir/scripts" "$dir/demo-plugin/skills/thing"
+  mkdir -p "$dir/scripts" "$dir/plugins/demo-plugin/skills/thing"
   cp "$GUARD" "$dir/scripts/"
-  printf -- '---\nname: thing\n---\n' > "$dir/demo-plugin/skills/thing/$fname"
+  printf -- '---\nname: thing\n---\n' > "$dir/plugins/demo-plugin/skills/thing/$fname"
   env -u GIT_DIR -u GIT_WORK_TREE git -C "$dir" init -q
   env -u GIT_DIR -u GIT_WORK_TREE git -C "$dir" add -A
 }
@@ -46,7 +46,7 @@ make_repo "$WORK/bad" "skill.md"
 out_bad="$(run_guard "$WORK/bad")"; rc_bad=$?
 [ "$rc_bad" -eq 1 ] && ok "lowercase skill.md exits 1" || ko "lowercase skill.md exits 1 (got $rc_bad)"
 grep -qx 'STATUS=ERROR' <<<"$out_bad" && ok "lowercase skill.md is STATUS=ERROR" || ko "lowercase skill.md is STATUS=ERROR"
-if grep -qxF 'REASON=non_canonical_skill_filename: demo-plugin/skills/thing/skill.md: rename to SKILL.md (case-sensitive)' <<<"$out_bad"; then
+if grep -qxF 'REASON=non_canonical_skill_filename: plugins/demo-plugin/skills/thing/skill.md: rename to SKILL.md (case-sensitive)' <<<"$out_bad"; then
   ok "ERROR output REASON= names the offender"
 else
   ko "ERROR output REASON= names the offender"; echo "$out_bad"

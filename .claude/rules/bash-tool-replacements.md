@@ -64,4 +64,4 @@ block keeps exit 2: [`docs/rules/bash-tool-replacements.md`](../../docs/rules/ba
 
 - `.claude/rules/parallel-safe-queries.md` — exit-1-on-empty queries in parallel batches
 - `.claude/rules/hook-block-vs-nudge.md` — block for safety, nudge for style
-- `hooks-plugin/hooks/bash-antipatterns.sh`, `bash-antipatterns-teach.sh`, `bash-safety.sh` — the hooks
+- `plugins/hooks-plugin/hooks/bash-antipatterns.sh`, `bash-antipatterns-teach.sh`, `bash-safety.sh` — the hooks

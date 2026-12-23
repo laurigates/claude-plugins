@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016   # file-level: single-quoted regexes deliberately contain literal backticks
 # Drift guard for configure-plugin's component taxonomy (single source of
-# truth: configure-plugin/skills/configure-all/components.yaml).
+# truth: plugins/configure-plugin/skills/configure-all/components.yaml).
 #
 # Invariants (the three-way drift this catches shipped as: /configure:all
 # hard-coding a 19-entry subset of 37 components, README and docs/flow.md
@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-plugin_dir="${root_dir}/configure-plugin"
+plugin_dir="${root_dir}/plugins/configure-plugin"
 skills_dir="${plugin_dir}/skills"
 manifest="${skills_dir}/configure-all/components.yaml"
 lister="${skills_dir}/configure-all/scripts/list-components.sh"

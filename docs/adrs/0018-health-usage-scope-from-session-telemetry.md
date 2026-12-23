@@ -14,7 +14,7 @@ github-issues:
 
 # ADR-0018: Usage-Telemetry Scope for `health-plugin`
 
-> **Accepted (2026-11-02):** in effect. `health-check --scope=usage` and `health-plugin/skills/health-check/scripts/check-usage.sh` implement this decision.
+> **Accepted (2026-11-02):** in effect. `health-check --scope=usage` and `plugins/health-plugin/skills/health-check/scripts/check-usage.sh` implement this decision.
 
 > **Amended in part (2026-11-28, issue #3580):** the insufficient-history path no
 > longer emits `STATUS=SKIP`. It emits `STATUS=OK` with `SKIPPED=true` and
@@ -251,6 +251,6 @@ TYPE=bash_too_old` under bash older than 4.3 instead of stopping at
 - `.claude/rules/shell-scripting.md` — safe shell patterns, `--home-dir`/`--project-dir` flags
 - `.claude/rules/skill-consolidation.md` — the review workflow the never-fired list feeds
 - `.claude/rules/regression-testing.md` — the pilot's required guard (schema-drift sentinel)
-- `health-plugin/skills/health-check/SKILL.md` — the router this scope slots into
-- `health-plugin/skills/health-check/scripts/check-runtime.sh` — the read-only, local-leaning sibling this mirrors
+- `plugins/health-plugin/skills/health-check/SKILL.md` — the router this scope slots into
+- `plugins/health-plugin/skills/health-check/scripts/check-runtime.sh` — the read-only, local-leaning sibling this mirrors
 - [ADR-0016: Extract Deterministic Skill Procedure into Structured-Output Scripts](0016-deterministic-script-extraction-for-token-efficiency.md)

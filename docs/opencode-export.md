@@ -125,7 +125,7 @@ Three OpenCode specifics:
   equivalent. A `shell.env` hook sets `OPENCODE_SESSION_ID` (the raw `ses_…`
   id) on every `bash` call, and `session-distill`'s collector reads the
   session through `opencode export` (#2725, see
-  [`session-plugin/README.md`](../session-plugin/README.md#transcript-sources)).
+  [`plugins/session-plugin/README.md`](../plugins/session-plugin/README.md#transcript-sources)).
 
 Verified against the OpenCode v1.18.3 source (`session/tools.ts`,
 `tool/shell.ts`, `plugin/index.ts`) and the stubbed hook tests in
@@ -143,7 +143,7 @@ fire. The binding runs them itself (`adapters/opencode/session-nudges.ts`,
 
 | Nudge | OpenCode event | Behaviour |
 |---|---|---|
-| Spinup | `session.created` | Runs `session-plugin/hooks/session-spinup-nudge.sh` unchanged with Claude Code's SessionStart stdin, `session_id` set to the derived `CLAUDE_SESSION_ID`. Subagent sessions (`parentID` set) are skipped. OpenCode reports no start reason, so the first root session the instance sees is `startup` and a later one is `/new`, passed as Claude Code's `clear`, which the hook ignores. The hook's `additionalContext` is pushed onto the session's system prompt in `experimental.chat.system.transform` on every request until the session next goes idle |
+| Spinup | `session.created` | Runs `plugins/session-plugin/hooks/session-spinup-nudge.sh` unchanged with Claude Code's SessionStart stdin, `session_id` set to the derived `CLAUDE_SESSION_ID`. Subagent sessions (`parentID` set) are skipped. OpenCode reports no start reason, so the first root session the instance sees is `startup` and a later one is `/new`, passed as Claude Code's `clear`, which the hook ignores. The hook's `additionalContext` is pushed onto the session's system prompt in `experimental.chat.system.transform` on every request until the session next goes idle |
 | End | `session.status` idle, or the deprecated `session.idle` | The Stop hook's gates over `client.session.messages`: six user turns not counting synthetic or ignored text, a wind-down phrase in the latest one, the assistant's last text not ending in a question or proposing a next step, no `session-wrap`/`session-end`/`session-distill` already loaded (by a `read` of its `SKILL.md` or OpenCode's `skill` tool), not a subagent session, and taskwarrior on `PATH` or a `.claude/rules/` or justfile to capture into. The offer goes out with `client.session.promptAsync` as a synthetic text part, with the agent, model and variant of the latest user message, and starts one more turn |
 
 The spinup context is not sent as a stored message, because a `noReply` prompt
@@ -206,7 +206,7 @@ OpenCode has no Claude Code hook surface, so
 [`scripts/generate-opencode-hook-plugins.py`](../scripts/generate-opencode-hook-plugins.py)
 (issue [#1605](https://github.com/laurigates/claude-plugins/issues/1605))
 projects each plugin's hooks into an OpenCode JS plugin. It scans every
-`*-plugin` directory for both declaration sites (issue
+`plugins/*-plugin` directory for both declaration sites (issue
 [#2724](https://github.com/laurigates/claude-plugins/issues/2724)): a bare
 `<plugin>/hooks.json`, and the `hooks` value of `.claude-plugin/plugin.json`,
 which is either an inline object (hooks-plugin, feedback-plugin,

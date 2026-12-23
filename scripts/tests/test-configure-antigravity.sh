@@ -167,13 +167,13 @@ assert "--plugin registers exactly the named plugins' skills dirs" \
 import json, sys
 paths = sorted(e["path"] for e in json.load(open(sys.argv[1]))["entries"])
 repo = sys.argv[2]
-want = sorted(f"{repo}/{p}/skills" for p in ("git-plugin", "macos-plugin"))
+want = sorted(f"{repo}/plugins/{p}/skills" for p in ("git-plugin", "macos-plugin"))
 print("true" if paths == want else "false")
 PY
 )"
 bash "$configure" "$target_h" --remove --plugin macos-plugin >/dev/null
 assert "--remove --plugin removes only that plugin's entry" \
-  "$(python3 -c 'import json,sys; p=[e["path"] for e in json.load(open(sys.argv[1]))["entries"]]; print("true" if p == [sys.argv[2] + "/git-plugin/skills"] else "false")' "$target_h/skills.json" "$repo_root")"
+  "$(python3 -c 'import json,sys; p=[e["path"] for e in json.load(open(sys.argv[1]))["entries"]]; print("true" if p == [sys.argv[2] + "/plugins/git-plugin/skills"] else "false")' "$target_h/skills.json" "$repo_root")"
 target_h2="$fixture/target_h2"
 bash "$configure" "$target_h2" --plugin no-such-plugin >/dev/null 2>&1 && rc_h=0 || rc_h=$?
 assert "unknown --plugin exits 2" "$([ "$rc_h" -eq 2 ] && echo true || echo false)"

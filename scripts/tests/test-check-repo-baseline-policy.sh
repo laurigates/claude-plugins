@@ -3,7 +3,7 @@
 # Regression test for scripts/check-repo-baseline-policy.sh
 #
 # Per .claude/rules/regression-testing.md: the policy guard ships with a test
-# proving it (a) passes on the real configure-plugin/policy/repo-baseline.json
+# proving it (a) passes on the real plugins/configure-plugin/policy/repo-baseline.json
 # against the real marketplace and skill docs, and (b) flags each defect class.
 # The load-bearing case is the seeded `pyright@claude-plugins-official`: the
 # configure-claude-plugins exhaustive-mode reference shipped six official LSP
@@ -16,9 +16,9 @@ script_dir="$(cd "$(dirname "$0")/.." && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
 check="$script_dir/check-repo-baseline-policy.sh"
 contract="$script_dir/check-structured-output-contract.sh"
-real_policy="$repo_root/configure-plugin/policy/repo-baseline.json"
+real_policy="$repo_root/plugins/configure-plugin/policy/repo-baseline.json"
 real_marketplace="$repo_root/.claude-plugin/marketplace.json"
-real_upgrade="$repo_root/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+real_upgrade="$repo_root/plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 
 pass=0
 fail=0
@@ -51,13 +51,13 @@ trap 'rm -rf "$tmp_root"' EXIT
 # Writes the real marketplace, the real blueprint-upgrade skill, the given
 # policy and one skill doc.
 make_fixture() {
-  mkdir -p "$1/.claude-plugin" "$1/configure-plugin/policy" "$1/configure-plugin/skills/demo/references" \
-    "$1/blueprint-plugin/skills/blueprint-upgrade"
+  mkdir -p "$1/.claude-plugin" "$1/plugins/configure-plugin/policy" "$1/plugins/configure-plugin/skills/demo/references" \
+    "$1/plugins/blueprint-plugin/skills/blueprint-upgrade"
   cp "$real_marketplace" "$1/.claude-plugin/marketplace.json"
-  cp "$real_upgrade" "$1/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
-  printf '%s\n' "$2" > "$1/configure-plugin/policy/repo-baseline.json"
+  cp "$real_upgrade" "$1/plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+  printf '%s\n' "$2" > "$1/plugins/configure-plugin/policy/repo-baseline.json"
   printf '%s\n' "${3:-Enable \`typescript-lsp@claude-plugins-official\` for TypeScript.}" \
-    > "$1/configure-plugin/skills/demo/references/notes.md"
+    > "$1/plugins/configure-plugin/skills/demo/references/notes.md"
 }
 
 # policy_with <jq-filter>  — the real policy transformed by a jq filter
@@ -96,7 +96,7 @@ e="$tmp_root/e"
 make_fixture "$e" "$(policy_with '.')" \
   '| `CMakeLists.txt` | `tools-plugin` + `clangd@claude-plugins-official` (LSP) |'
 out_e="$(bash "$check" --project-dir "$e")"
-assert_has "clangd@claude-plugins-official in a skill doc flagged doc_unknown_official_plugin" "$out_e" "TYPE=doc_unknown_official_plugin MSG=configure-plugin/skills/demo/references/notes.md:1"
+assert_has "clangd@claude-plugins-official in a skill doc flagged doc_unknown_official_plugin" "$out_e" "TYPE=doc_unknown_official_plugin MSG=plugins/configure-plugin/skills/demo/references/notes.md:1"
 assert_strict_fails "bad doc name fails --strict (exit 1)" "$e"
 e2="$tmp_root/e2"
 make_fixture "$e2" "$(policy_with '.')" \
@@ -115,7 +115,7 @@ assert_strict_fails "unparseable policy fails --strict" "$f"
 # --- TEST G: policy file missing ----------------------------------------------
 g="$tmp_root/g"
 make_fixture "$g" '{}'
-rm "$g/configure-plugin/policy/repo-baseline.json"
+rm "$g/plugins/configure-plugin/policy/repo-baseline.json"
 out_g="$(bash "$check" --project-dir "$g")"
 assert_has "absent policy flagged missing_policy" "$out_g" "TYPE=missing_policy"
 
@@ -128,7 +128,7 @@ assert_has "floor marketplace key != marketplace name flagged marketplace_key_mi
 # --- TEST I: no skill docs to scan is an ERROR, not a silent OK ---------------
 i="$tmp_root/i"
 make_fixture "$i" "$(policy_with '.')"
-rm -rf "$i/configure-plugin/skills"
+rm -rf "$i/plugins/configure-plugin/skills"
 out_i="$(bash "$check" --project-dir "$i")"
 assert_has "missing skill docs flagged nothing_scanned" "$out_i" "TYPE=nothing_scanned"
 
@@ -156,34 +156,34 @@ assert_lacks "OK output carries no REASON=" "$out_a" "^REASON="
 # pal in the git+ form the policy replaced; such copies drift with the policy.
 l="$tmp_root/l"
 make_fixture "$l" "$(policy_with '.')"
-mkdir -p "$l/agent-patterns-plugin/skills/mcp-demo"
+mkdir -p "$l/plugins/agent-patterns-plugin/skills/mcp-demo"
 printf '%s\n' '```json' '{"mcpServers": {' '  "context7": {' '    "command": "bunx"' '  }' '}}' '```' \
-  > "$l/agent-patterns-plugin/skills/mcp-demo/REFERENCE.md"
+  > "$l/plugins/agent-patterns-plugin/skills/mcp-demo/REFERENCE.md"
 out_l="$(bash "$check" --project-dir "$l")"
-assert_has "a policy server key restated outside configure-plugin flagged doc_restates_policy_server" "$out_l" "TYPE=doc_restates_policy_server MSG=agent-patterns-plugin/skills/mcp-demo/REFERENCE.md:3"
+assert_has "a policy server key restated outside configure-plugin flagged doc_restates_policy_server" "$out_l" "TYPE=doc_restates_policy_server MSG=plugins/agent-patterns-plugin/skills/mcp-demo/REFERENCE.md:3"
 assert_strict_fails "a restated policy server fails --strict" "$l"
 l2="$tmp_root/l2"
 make_fixture "$l2" "$(policy_with '.')"
-mkdir -p "$l2/agent-patterns-plugin/skills/mcp-demo"
+mkdir -p "$l2/plugins/agent-patterns-plugin/skills/mcp-demo"
 printf '%s\n' '"args": ["--from", "git+https://github.com/owner/repo.git", "palaver-mcp-server"]' \
-  > "$l2/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
+  > "$l2/plugins/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
 out_l2="$(bash "$check" --project-dir "$l2")"
-assert_has "a policy server package in a git+ registration flagged doc_restates_policy_server" "$out_l2" "TYPE=doc_restates_policy_server MSG=agent-patterns-plugin/skills/mcp-demo/SKILL.md:1"
+assert_has "a policy server package in a git+ registration flagged doc_restates_policy_server" "$out_l2" "TYPE=doc_restates_policy_server MSG=plugins/agent-patterns-plugin/skills/mcp-demo/SKILL.md:1"
 # The pre-rename name (#3826): a git+ registration under `pal-mcp-server`
 # restates the policy's pal entry just as much as one under the current name.
 l4="$tmp_root/l4"
 make_fixture "$l4" "$(policy_with '.')"
-mkdir -p "$l4/agent-patterns-plugin/skills/mcp-demo"
+mkdir -p "$l4/plugins/agent-patterns-plugin/skills/mcp-demo"
 printf '%s\n' '"args": ["--from", "git+https://github.com/owner/repo.git", "pal-mcp-server"]' \
-  > "$l4/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
+  > "$l4/plugins/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
 out_l4="$(bash "$check" --project-dir "$l4")"
-assert_has "the pre-rename pal-mcp-server in a git+ registration flagged doc_restates_policy_server" "$out_l4" "TYPE=doc_restates_policy_server MSG=agent-patterns-plugin/skills/mcp-demo/SKILL.md:1 registers pal-mcp-server"
+assert_has "the pre-rename pal-mcp-server in a git+ registration flagged doc_restates_policy_server" "$out_l4" "TYPE=doc_restates_policy_server MSG=plugins/agent-patterns-plugin/skills/mcp-demo/SKILL.md:1 registers pal-mcp-server"
 assert_strict_fails "a git+ pal-mcp-server registration fails --strict" "$l4"
 l3="$tmp_root/l3"
 make_fixture "$l3" "$(policy_with '.')"
-mkdir -p "$l3/agent-patterns-plugin/skills/mcp-demo"
+mkdir -p "$l3/plugins/agent-patterns-plugin/skills/mcp-demo"
 printf '%s\n' '"my-local-server": {' 'bunx -y @upstash/context7-mcp  # manual start' 'PAL registers as `uvx palaver-mcp-server@latest`.' \
-  > "$l3/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
+  > "$l3/plugins/agent-patterns-plugin/skills/mcp-demo/SKILL.md"
 out_l3="$(bash "$check" --project-dir "$l3")"
 assert_has "a placeholder server, a manual start line and a prose mention pass" "$out_l3" "^STATUS=OK$"
 # 2: the planted doc plus the blueprint-upgrade SKILL.md every fixture carries.
@@ -262,7 +262,7 @@ out_n2="$(bash "$check" --project-dir "$n2")"
 assert_has "a formatVersion that is not X.Y.Z flagged blueprint_format_invalid" "$out_n2" "TYPE=blueprint_format_invalid"
 n3="$tmp_root/n3"
 make_fixture "$n3" "$(policy_with '.')"
-rm "$n3/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
+rm "$n3/plugins/blueprint-plugin/skills/blueprint-upgrade/SKILL.md"
 out_n3="$(bash "$check" --project-dir "$n3")"
 assert_has "a missing upgrade skill flagged blueprint_upgrade_missing" "$out_n3" "TYPE=blueprint_upgrade_missing"
 n4="$tmp_root/n4"

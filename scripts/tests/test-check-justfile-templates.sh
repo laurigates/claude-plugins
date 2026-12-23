@@ -18,8 +18,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CHECK="${REPO_ROOT}/scripts/check-justfile-templates.sh"
 CONTRACT="${REPO_ROOT}/scripts/check-structured-output-contract.sh"
-CJ="configure-plugin/skills/configure-justfile"
-JE="tools-plugin/skills/justfile-expert"
+CJ="plugins/configure-plugin/skills/configure-justfile"
+JE="plugins/tools-plugin/skills/justfile-expert"
 
 pass=0
 fail=0

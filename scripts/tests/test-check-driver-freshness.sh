@@ -58,8 +58,8 @@ trap 'rm -rf "$tmp_root"' EXIT
 
 # Dep path (repo-relative) must satisfy the discovery regex
 # '[a-z][a-z0-9-]+/skills/[a-z0-9-]+/SKILL\.md'.
-DEP_REL="test-plugin/skills/test-dep/SKILL.md"
-DRIVER_REL="test-plugin/skills/test-driver/SKILL.md"
+DEP_REL="plugins/test-plugin/skills/test-dep/SKILL.md"
+DRIVER_REL="plugins/test-plugin/skills/test-driver/SKILL.md"
 
 # build_fixture <fixture-dir> <dep-modified-date> <driver-reviewed-date>
 build_fixture() {

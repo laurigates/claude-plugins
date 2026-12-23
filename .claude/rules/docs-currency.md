@@ -14,7 +14,7 @@ can see, and a skill-only home would load only when someone already thought of
 it. Kept to this stub so the every-turn cost stays small; the canonical content
 (same-commit scope, research promotion, pre-commit and pre-merge checklists,
 sidecars vs authoritative docs) is the
-[`blueprint-plugin:blueprint-docs-currency`](../../blueprint-plugin/skills/blueprint-docs-currency/SKILL.md)
+[`blueprint-plugin:blueprint-docs-currency`](../../plugins/blueprint-plugin/skills/blueprint-docs-currency/SKILL.md)
 skill. The file path also stays stable for the skills, scripts and docs that
 cite `.claude/rules/docs-currency.md`.
 

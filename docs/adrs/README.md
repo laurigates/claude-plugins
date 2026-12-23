@@ -88,7 +88,7 @@ This repository was created by migrating Claude Code plugin configurations from 
 ## ADR Format
 
 Each ADR starts with YAML frontmatter and carries three required sections. The
-single source of truth is `blueprint-plugin/schemas/adr.schema.json`, which the
+single source of truth is `plugins/blueprint-plugin/schemas/adr.schema.json`, which the
 blueprint `validate-frontmatter.sh` hook checks on every write;
 [ADR-0023](0023-adr-required-sections-narrowed.md) set the required sections.
 

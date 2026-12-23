@@ -132,7 +132,7 @@ which the OpenCode binding shares (#2802):
 
 | Nudge | pi event | Behaviour |
 |---|---|---|
-| Spinup | `session_start` | Runs `session-plugin/hooks/session-spinup-nudge.sh` unchanged with Claude Code's SessionStart stdin. pi's `startup` and `resume` pass through as the hook's `source`; `/fork` counts as a resume and `/new` as Claude Code's `/clear`, which the hook ignores. The hook's `additionalContext` is queued with `pi.sendMessage(..., { deliverAs: "nextTurn" })` |
+| Spinup | `session_start` | Runs `plugins/session-plugin/hooks/session-spinup-nudge.sh` unchanged with Claude Code's SessionStart stdin. pi's `startup` and `resume` pass through as the hook's `source`; `/fork` counts as a resume and `/new` as Claude Code's `/clear`, which the hook ignores. The hook's `additionalContext` is queued with `pi.sendMessage(..., { deliverAs: "nextTurn" })` |
 | End | `agent_settled` | The Stop hook's gates, reimplemented over pi's session entries: six user turns not counting `/skill:` expansions, a wind-down phrase in the latest genuine user message, no `session-wrap`/`session-end`/`session-distill` already loaded (by `/skill:` or by a `read` of its `SKILL.md`), and taskwarrior on `PATH` or a `.claude/rules/` or justfile to capture into. pi has no Stop `block`, so the offer is a follow-up message that triggers one more turn |
 
 Each fires at most once per session. The spinup hook keeps its own state file;
@@ -416,15 +416,15 @@ today:
 <!-- readonly-widened:start -->
 | Agent | Scoped `Bash(...)` grants | What the shell is for |
 |---|---|---|
-| `testing-plugin/agents/test-runner.md` | 12 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
-| `agents-plugin/agents/dependency-audit.md` | 10 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
-| `agents-plugin/agents/performance.md` | 9 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
-| `agents-plugin/agents/security-audit.md` | 9 | `semgrep`, `bandit`, `trufflehog`, `gitleaks`, `git log`/`diff` |
-| `agents-plugin/agents/review.md` | 8 | `git diff`/`log`/`show`, `gh pr`, test runs |
-| `kubernetes-plugin/agents/k8s-diagnostics.md` | 5 | `kubectl`, `helm`, `kustomize`, `git diff` |
-| `evaluate-plugin/agents/eval-grader.md` | 4 | `cat`, `jq`, `wc`, `find` over eval results |
-| `evaluate-plugin/agents/eval-analyzer.md` | 3 | `cat`, `jq`, `find` over eval results |
-| `evaluate-plugin/agents/eval-comparator.md` | 2 | `cat`, `find` over eval results |
+| `plugins/testing-plugin/agents/test-runner.md` | 12 | test runners (`npm test`, `pytest`, `cargo test`, `go test`, `just`, …) |
+| `plugins/agents-plugin/agents/dependency-audit.md` | 10 | `npm audit`, `pip-audit`, `cargo audit`, `snyk`, package listings |
+| `plugins/agents-plugin/agents/performance.md` | 9 | `hyperfine`, `py-spy`, `perf`, benchmark runs, `git diff` |
+| `plugins/agents-plugin/agents/security-audit.md` | 9 | `semgrep`, `bandit`, `trufflehog`, `gitleaks`, `git log`/`diff` |
+| `plugins/agents-plugin/agents/review.md` | 8 | `git diff`/`log`/`show`, `gh pr`, test runs |
+| `plugins/kubernetes-plugin/agents/k8s-diagnostics.md` | 5 | `kubectl`, `helm`, `kustomize`, `git diff` |
+| `plugins/evaluate-plugin/agents/eval-grader.md` | 4 | `cat`, `jq`, `wc`, `find` over eval results |
+| `plugins/evaluate-plugin/agents/eval-analyzer.md` | 3 | `cat`, `jq`, `find` over eval results |
+| `plugins/evaluate-plugin/agents/eval-comparator.md` | 2 | `cat`, `find` over eval results |
 <!-- readonly-widened:end -->
 
 `scripts/tests/test-export-pi-agents.sh` (case L) runs the exporter on the

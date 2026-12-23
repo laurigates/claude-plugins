@@ -11,7 +11,7 @@ paths:
 How we know our skills actually work — and keep working as new Claude models
 ship. This rule is the methodology; the tooling lives in `evaluate-plugin`, and
 the full design is
-[`evaluate-plugin/docs/cross-model-evaluation.md`](../../evaluate-plugin/docs/cross-model-evaluation.md).
+[`plugins/evaluate-plugin/docs/cross-model-evaluation.md`](../../plugins/evaluate-plugin/docs/cross-model-evaluation.md).
 
 `regression-testing.md` keeps a *fixed* bug from recurring. This rule measures
 whether a skill still *adds value* — a different question that the static
@@ -25,7 +25,7 @@ tiers always; reserve the expensive tier for a small golden set.
 | Tier | Cost | Scope | Cadence | Tooling |
 |------|------|-------|---------|---------|
 | 0 — static | free | all skills | every PR | `scripts/plugin-compliance-check.sh`, the lints |
-| 1 — deterministic evals | ~free (no judge) | skills with an `evals.json` | CI on changed skill | `evaluate-plugin/scripts/grade_deterministic.py` |
+| 1 — deterministic evals | ~free (no judge) | skills with an `evals.json` | CI on changed skill | `plugins/evaluate-plugin/scripts/grade_deterministic.py` |
 | 1.5 — trigger evals | cents (haiku, killed at first `Skill` call) | skills with a `triggers` block | on description edits; manual | `run_trigger_evals.py`, `/evaluate:skill --triggers-only` |
 | 2 — cross-model matrix | budgeted | **golden set only**, opus/sonnet/haiku/fable | monthly + on model release | `/evaluate:matrix`, `render_matrix_report.py` |
 
@@ -45,7 +45,7 @@ set ~70% of assertions grade for free.
 
 A bare-string expectation defaults to `judge`, so this is opt-in and backward
 compatible. See the typed-check schema in
-[`evaluate-plugin/references/schemas.md`](../../evaluate-plugin/references/schemas.md).
+[`plugins/evaluate-plugin/references/schemas.md`](../../plugins/evaluate-plugin/references/schemas.md).
 
 ## Principle 2 — the signal is the with-skill − baseline *delta*, per model
 
@@ -106,7 +106,7 @@ Tier 0/1.
 ## Related
 
 - `.claude/rules/context-engineering.md` — the *context-cost* axis: how the corpus measures against the Claude 5 context-engineering rules, and why ablation (Tier 2) is what would turn those judgments into measurements
-- [`evaluate-plugin/docs/cross-model-evaluation.md`](../../evaluate-plugin/docs/cross-model-evaluation.md) — full design, run engine, token math
+- [`plugins/evaluate-plugin/docs/cross-model-evaluation.md`](../../plugins/evaluate-plugin/docs/cross-model-evaluation.md) — full design, run engine, token math
 - `evaluate-plugin` — the skills and scripts that implement this
 - `.claude/rules/regression-testing.md` — keeping a fixed bug fixed (the complement to effectiveness)
 - `.claude/rules/skill-quality.md` — the static-quality axis (Tier 0)

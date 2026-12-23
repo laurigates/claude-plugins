@@ -45,12 +45,12 @@ import json
 import os
 import sys
 
-manifests = sorted(glob.glob("*-plugin/.claude-plugin/plugin.json"))
+manifests = sorted(glob.glob("plugins/*-plugin/.claude-plugin/plugin.json"))
 issues = []
 with_root_hooks = 0
 
 for manifest in manifests:
-    plugin = manifest.split("/", 1)[0]
+    plugin = os.path.dirname(os.path.dirname(manifest))
     if not os.path.isfile(os.path.join(plugin, "hooks.json")):
         continue
     with_root_hooks += 1
@@ -71,7 +71,7 @@ print(f"MANIFESTS={len(manifests)}")
 print(f"ROOT_HOOKS_JSON={with_root_hooks}")
 if not manifests:
     print("STATUS=ERROR")
-    print("REASON=nothing_scanned: no *-plugin/.claude-plugin/plugin.json found")
+    print("REASON=nothing_scanned: no plugins/*-plugin/.claude-plugin/plugin.json found")
     print("TYPE=nothing_scanned")
     print("=== END HOOKS JSON WIRED ===")
     sys.exit(1)
@@ -83,7 +83,7 @@ if issues:
     print(f"REASON={kind}: {msg}{more}")
     print("ISSUES:")
     for kind, plugin, msg in issues:
-        print(f"  - SEVERITY=ERROR TYPE={kind} PLUGIN={plugin} MSG={msg}")
+        print(f"  - SEVERITY=ERROR TYPE={kind} PLUGIN={os.path.basename(plugin)} MSG={msg}")
     print('FIX: add "hooks": "./hooks.json" to the plugin\'s .claude-plugin/plugin.json')
     print("=== END HOOKS JSON WIRED ===")
     sys.exit(1)

@@ -49,11 +49,11 @@ make_fixture() {
     printf 'mktemp -d failed\n' >&2
     exit 1
   }
-  mkdir -p "$dir/scripts" "$dir/demo-plugin/skills/demo" "$dir/docs"
+  mkdir -p "$dir/scripts" "$dir/plugins/demo-plugin/skills/demo" "$dir/docs"
   cp "$linter" "$dir/scripts/lint-package-references.sh"
   chmod +x "$dir/scripts/lint-package-references.sh"
   printf -- '---\nname: demo\n---\n\nClean body.\n' \
-    >"$dir/demo-plugin/skills/demo/SKILL.md"
+    >"$dir/plugins/demo-plugin/skills/demo/SKILL.md"
   printf '%s' "$dir"
 }
 
@@ -103,44 +103,44 @@ fi
 
 # --- detection --------------------------------------------------------------
 run_case "detects the denylisted name in a SKILL.md" flag \
-  "demo-plugin/skills/demo/SKILL.md" \
+  "plugins/demo-plugin/skills/demo/SKILL.md" \
   'npm install @langchain/deep-agents'
 
 run_case "detects the denylisted name in a REFERENCE.md" flag \
-  "demo-plugin/skills/demo/REFERENCE.md" \
+  "plugins/demo-plugin/skills/demo/REFERENCE.md" \
   'import { createDeepAgent } from "@langchain/deep-agents";'
 
 run_case "detects the denylisted name in a references/*.md sidecar" flag \
-  "demo-plugin/skills/demo/references/install.md" \
+  "plugins/demo-plugin/skills/demo/references/install.md" \
   'bun add @langchain/deep-agents'
 
 run_case "detects the removed OpenFeature in-memory provider package" flag \
-  "demo-plugin/skills/demo/references/testing.md" \
+  "plugins/demo-plugin/skills/demo/references/testing.md" \
   'npm install @openfeature/in-memory-provider'
 
 run_case "detects the unpublished GOFF Python provider name" flag \
-  "demo-plugin/skills/demo/REFERENCE.md" \
+  "plugins/demo-plugin/skills/demo/REFERENCE.md" \
   'uv add openfeature-sdk openfeature-provider-go-feature-flag'
 
 run_case "an install line with a redirect is not mistaken for a blockquote" flag \
-  "demo-plugin/skills/demo/SKILL.md" \
+  "plugins/demo-plugin/skills/demo/SKILL.md" \
   'npm install @langchain/deep-agents > /dev/null'
 
 run_case "an indented JSX/HTML line is not mistaken for a blockquote" flag \
-  "demo-plugin/skills/demo/SKILL.md" \
+  "plugins/demo-plugin/skills/demo/SKILL.md" \
   '  <Script src="https://unpkg.com/@langchain/deep-agents" />'
 
 run_case "the real GOFF Python provider name is clean" clean \
-  "demo-plugin/skills/demo/REFERENCE.md" \
+  "plugins/demo-plugin/skills/demo/REFERENCE.md" \
   'uv add gofeatureflag-python-provider'
 
 # --- narrowness -------------------------------------------------------------
 run_case "the real package name is clean" clean \
-  "demo-plugin/skills/demo/references/install.md" \
+  "plugins/demo-plugin/skills/demo/references/install.md" \
   'npm install deepagents'
 
 run_case "a blockquote callout may cite the broken name" clean \
-  "demo-plugin/skills/demo/references/install.md" \
+  "plugins/demo-plugin/skills/demo/references/install.md" \
   '> Not `@langchain/deep-agents`, which 404s on npm.'
 
 run_case "docs/ is not scanned" clean \
@@ -151,7 +151,7 @@ run_case "docs/ is not scanned" clean \
 # Planted in SKILL.md, which the original walk always covered, so this case
 # isolates the cwd defect from the references/ widening.
 run_case "the same defect is detected when run from an unrelated cwd" flag \
-  "demo-plugin/skills/demo/SKILL.md" \
+  "plugins/demo-plugin/skills/demo/SKILL.md" \
   'npm install @langchain/deep-agents' \
   "/"
 

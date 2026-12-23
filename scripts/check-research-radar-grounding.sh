@@ -20,7 +20,7 @@
 # suggestion asserts exists; drop or re-target on no hit; state the file and
 # pattern in the issue body). A prompt-tightening edit could silently drop it
 # while the workflow still parses. Note a path-existence probe would NOT have
-# caught the original hallucination — `prompt-engineering-plugin/skills/*/SKILL.md`
+# caught the original hallucination — `plugins/prompt-engineering-plugin/skills/*/SKILL.md`
 # does exist; only a token probe does. This guard asserts both directions: the
 # grounding clauses are PRESENT and the old blanket prohibition is ABSENT
 # (.claude/rules/regression-testing.md: semantic > syntactic).

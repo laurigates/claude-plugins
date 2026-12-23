@@ -379,8 +379,8 @@ def plugin_name_error(repo_root: Path, name: str) -> str | None:
         return (
             f"invalid plugin name {name!r} (expected a directory name like git-plugin)"
         )
-    if not (repo_root / name / ".claude-plugin" / "plugin.json").is_file():
-        return f"{name!r} is not a plugin in {repo_root} (no {name}/.claude-plugin/plugin.json)"
+    if not (repo_root / "plugins" / name / ".claude-plugin" / "plugin.json").is_file():
+        return f"{name!r} is not a plugin in {repo_root} (no plugins/{name}/.claude-plugin/plugin.json)"
     return None
 
 
@@ -397,7 +397,7 @@ def main(
     agents_out = out_dir / "agents"
     agents_out.mkdir(parents=True, exist_ok=True)
 
-    sources = sorted(repo_root.glob("*-plugin/agents/*.md"))
+    sources = sorted(repo_root.glob("plugins/*-plugin/agents/*.md"))
     if plugins:
         sources = [s for s in sources if s.parent.parent.name in plugins]
     written, skipped = 0, []

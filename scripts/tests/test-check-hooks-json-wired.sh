@@ -34,7 +34,7 @@ trap 'rm -rf "$workdir"' EXIT
 
 make_plugin() {
   # make_plugin <tree> <manifest-json> <hooks-path or empty>
-  local dir="$workdir/$1/demo-plugin"
+  local dir="$workdir/$1/plugins/demo-plugin"
   mkdir -p "$dir/.claude-plugin"
   printf '%s\n' "$2" > "$dir/.claude-plugin/plugin.json"
   if [ -n "$3" ]; then

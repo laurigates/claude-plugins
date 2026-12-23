@@ -126,25 +126,25 @@ describe("prefix correctness", () => {
 describe("fallback matrix", () => {
   test("ECONNREFUSED (unbound port) throws EmbedUnavailableError", async () => {
     const dead = { endpoint: "http://127.0.0.1:9", model: "mock-embed" };
-    expect(embedBatch(["x"], dead, 2_000)).rejects.toBeInstanceOf(EmbedUnavailableError);
+    await expect(embedBatch(["x"], dead, 2_000)).rejects.toBeInstanceOf(EmbedUnavailableError);
     expect(await probeEndpoint(dead)).toBe(false);
   });
 
   test("non-2xx status throws EmbedUnavailableError", async () => {
     state.mode = "http500";
-    expect(embedBatch(["x"], opts())).rejects.toBeInstanceOf(EmbedUnavailableError);
+    await expect(embedBatch(["x"], opts())).rejects.toBeInstanceOf(EmbedUnavailableError);
     expect(await probeEndpoint(opts())).toBe(false);
   });
 
   test("JSON error body (model not pulled) throws EmbedUnavailableError", async () => {
     state.mode = "errorBody";
-    expect(embedBatch(["x"], opts())).rejects.toBeInstanceOf(EmbedUnavailableError);
+    await expect(embedBatch(["x"], opts())).rejects.toBeInstanceOf(EmbedUnavailableError);
     expect(await probeEndpoint(opts())).toBe(false);
   });
 
   test("timeout (stalled server) throws EmbedUnavailableError", async () => {
     state.mode = "stall";
-    expect(embedBatch(["x"], opts(), 300)).rejects.toBeInstanceOf(EmbedUnavailableError);
+    await expect(embedBatch(["x"], opts(), 300)).rejects.toBeInstanceOf(EmbedUnavailableError);
     state.mode = "ok";
   });
 

@@ -65,9 +65,9 @@ while IFS= read -r -d '' f; do
 done < <(find . -mindepth 1 \
   \( -path '*/.claude/worktrees' -o -path '*/dist' -o -path '*/node_modules' -o -path './.git' \) -prune -o \
   -type f \( \
-    -path './*-plugin/skills/*.md' -o \
-    -path './*-plugin/agents/*.md' -o \
-    \( -path './*-plugin/hooks/*.sh' -a ! -name 'test-*' \) \
+    -path './plugins/*-plugin/skills/*.md' -o \
+    -path './plugins/*-plugin/agents/*.md' -o \
+    \( -path './plugins/*-plugin/hooks/*.sh' -a ! -name 'test-*' \) \
   \) -print0)
 
 # The commit-message region state machine. Input: "<file>\t<line>\t<text>".

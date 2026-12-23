@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guard the branch-containment guidance this marketplace hands to agents.
 #
-# Background (issue #2268): `git-plugin/agents/git-ops.md` told agents to
+# Background (issue #2268): `plugins/git-plugin/agents/git-ops.md` told agents to
 # "Prefer the encoded recipe" and routed them to `just -g branch-audit` — a
 # recipe that lives in a PRIVATE dotfiles repo this marketplace can neither
 # version nor regression-test. Ten lines below, the same file gave the correct
@@ -54,13 +54,13 @@
 #       `mergedAt` in `--json`) and NO `--head` is the #2268 defect #2.
 #
 # Deliberately NARROW so the check does not become noise that gets disabled:
-#   - Rules 1-4 scan `git-plugin/**/*.md` only. That is where the routing an
+#   - Rules 1-4 scan `plugins/git-plugin/**/*.md` only. That is where the routing an
 #     agent acts on lives. `.claude/rules/gh-json-fields.md` and the
 #     `~/.claude/rules/pr-merge-hazards.md` stub sit OUTSIDE that corpus and so
 #     are free to quote the broken forms verbatim while TEACHING them — the
 #     same instruction-vs-explanation discrimination
 #     `check-agent-tool-selection.sh` already makes.
-#     `git-plugin/skills/git-merge-hazards/SKILL.md` (the skill that rule was
+#     `plugins/git-plugin/skills/git-merge-hazards/SKILL.md` (the skill that rule was
 #     promoted into, dotfiles #353) teaches the same traps but lives INSIDE the
 #     scanned corpus, and is deliberately NOT exempted: it is now the most-read
 #     containment guidance this plugin ships, so it must satisfy the same
@@ -69,7 +69,7 @@
 #     authoritative `gh pr list ... --head` line and carries the
 #     `positive-containment`, `REVIEW bucket` and `#2268` tokens. Exempting it
 #     would blind the guard to the very file most likely to be edited.
-#   - Rule 5 scans `*-plugin/**/*.md` (any plugin can hand out a `gh pr list`),
+#   - Rule 5 scans `plugins/*-plugin/**/*.md` (any plugin can hand out a `gh pr list`),
 #     but fires only when the line ALSO asks for `state`/`mergedAt`, i.e. is a
 #     containment/merged-state determination. A scope-discovery listing such as
 #     `gh pr list --state merged -L 30 --json title` is not flagged.
@@ -281,7 +281,7 @@ while IFS= read -r rel; do
       issues+=("SEVERITY=ERROR TYPE=merge_tree_before_pr FILE=$rel LINE=$mt_line MSG=merge-tree is presented before the authoritative 'gh pr list --head' signal at line $auth_line")
     fi
   fi
-done < <(collect_md "git-plugin")
+done < <(collect_md "plugins/git-plugin")
 
 # ---------------------------------------------------------------------------
 # Rule 5 — paginated containment determination, any plugin
@@ -311,11 +311,11 @@ while IFS= read -r rel; do
     issues+=("SEVERITY=ERROR TYPE=paginated_containment FILE=$rel LINE=$lineno MSG=paginated 'gh pr list' used for a merged-state determination; use the exact per-branch form 'gh pr list --state all --head <branch>' (issue #2268)")
   done < <(grep -nE 'gh pr list' "$file" 2>/dev/null || true)
 done < <(
-  for plugin_dir in "$ROOT_DIR"/*-plugin; do
+  for plugin_dir in "$ROOT_DIR"/plugins/*-plugin; do
     [ -d "$plugin_dir" ] || continue
     plugin_name="$(basename "$plugin_dir")"
     case "$plugin_name" in .claude-plugin) continue ;; esac
-    collect_md "$plugin_name"
+    collect_md "plugins/$plugin_name"
   done
 )
 
@@ -332,7 +332,7 @@ done < <(
 # changelog exclusion. A skipped changelog was still found by the walk, so an
 # exclusion can never turn a misfired walk into a quiet OK.
 plugin_dir_count=0
-for plugin_dir in "$ROOT_DIR"/*-plugin; do
+for plugin_dir in "$ROOT_DIR"/plugins/*-plugin; do
   [ -d "$plugin_dir" ] || continue
   case "$(basename "$plugin_dir")" in .claude-plugin) continue ;; esac
   plugin_dir_count=$((plugin_dir_count + 1))
@@ -340,8 +340,8 @@ done
 
 if [ "$plugin_dir_count" -gt 0 ] && [ "$plugin_md_discovered" -eq 0 ]; then
   issues+=("SEVERITY=ERROR TYPE=nothing_scanned MSG=$plugin_dir_count plugin dirs but zero markdown discovered; scan misfired (see #2219)")
-elif [ -d "$ROOT_DIR/git-plugin" ] && [ "$git_plugin_discovered" -eq 0 ]; then
-  issues+=("SEVERITY=ERROR TYPE=nothing_scanned MSG=git-plugin/ exists but zero markdown discovered; scan misfired (see #2219)")
+elif [ -d "$ROOT_DIR/plugins/git-plugin" ] && [ "$git_plugin_discovered" -eq 0 ]; then
+  issues+=("SEVERITY=ERROR TYPE=nothing_scanned MSG=plugins/git-plugin/ exists but zero markdown discovered; scan misfired (see #2219)")
 fi
 
 # ---------------------------------------------------------------------------
