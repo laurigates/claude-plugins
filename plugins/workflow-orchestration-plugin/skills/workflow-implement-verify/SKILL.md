@@ -53,21 +53,17 @@ Shared `args` (both templates):
 | `trailer` | lines every commit message must end with (session-specific, so the caller supplies it) | none |
 | `issueRead` | how implementers and verifiers read an issue and its comments | `gh issue view <n> --comments` |
 | `repairRounds` | `1` or `0`. A second round is a separate `repair-round` run | `1` |
+| `pr.followupsTracker` | `owner/repo#N`, the issue where you record post-merge checks before the run. The verifier accepts `Closes #n` with a check recorded there still open, and the author ends `pr_body` with `Post-merge checks: <tracker>`. Another shape aborts | none |
 | `land` | `implement-verify`: `pr` or `local`; `repair-round`: `push` or `local` | `pr` / `push` |
 
 `implement-verify` units: `{ id, issues: [n], branch, brief, owns: [globs], gates, tier: opus|sonnet|haiku, labels, repo?, root?, base?, setup? }`,
-or `issues: [n, …]` as shorthand for one unit per issue. `pr: { assignee, labels, footer }` sets PR metadata.
+or `issues: [n, …]` as shorthand for one unit per issue. `pr: { assignee, labels, footer, followupsTracker }` sets PR metadata.
 A `sonnet` or `haiku` implementer is acceptable only because an opus verifier follows it.
 
 A unit may name its own repository with `repo` (`owner/name`) and `root` (absolute clone path),
-both or neither, so one run can span several repositories. That unit's agents create their own
-worktrees under `<root>/.claude/worktrees/` (a harness worktree would be of the session's
-repository); the repairer and re-verifier use `<root>/.claude/worktrees/round2/`, so they never
-reuse a first-round agent's path. Its `base` and `setup` default to the run's, and the run-level `gates` and `setup`
-apply only when `repo` equals the run's `repo`. Finalise pushes and opens each PR in its unit's
-repository, and every row carries `repo`, `root` and `base`. `repair-round` has no per-unit
-repository yet, so a cross-repository `FIX_NEEDED` row needs its own `repair-round` run with
-that unit's `repo` and `root` as the run-level values.
+both or neither, so one run can span several repositories. Which run-level values such a unit
+inherits, where its worktrees go, and the `repair-round` limit:
+[references/multi-repo.md](references/multi-repo.md).
 
 `repair-round` units: `{ id, branch, base?, findings: [{ id?, severity, where?, text | problem, fix? }], brief?, gates? }`.
 
@@ -98,6 +94,9 @@ fetch-failure rule and the incident behind it are in [references/pr-state-check.
 The repair brief passes in the author's `pr_body`, drafted before any verifier ran, and asks for it
 rewritten for the repaired branch; the rewrite replaces it. A verifier reports a body claim the
 branch contradicts with `where: "pr_body"`, which holds the unit (`HELD_PR_BODY`; #3650).
+A defect only in the author's `followups` or `decisions_for_user` (`where: "author_report"`) is
+reported but never repaired; a `fix-needed` for such defects alone becomes `pass`, noted in the
+verdict's `overruled` (#4123).
 `repair-round` treats `pr_body` as a note to append: [references/landing.md](references/landing.md).
 
 Each row carries the author's report (`fix`, including `followups` and

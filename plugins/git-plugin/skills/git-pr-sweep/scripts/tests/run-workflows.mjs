@@ -354,6 +354,20 @@ for (const [name, a, reason] of [
 }
 
 {
+  // A defect only in the author's report never spawns a repairer (#4123); one on
+  // the branch beside it does, and the repairer is not handed the report-only one.
+  const rep = { severity: 'major', where: 'author_report', problem: 'STALE-ENTRY', fix: 'f' }
+  const go = (defects) => run(fixWf, { ...FBASE, units: [unit(1)] }, (label) =>
+    label.startsWith('fix:') || label.startsWith('repair:') ? fixRes('pr-1') : label.startsWith('verify:') ? { ...verdictRes('pr-1', 'fix-needed'), new_defects: defects }
+      : label.startsWith('reverify:') ? verdictRes('pr-1', 'pass') : { pushed: [] })
+  const only = await go([rep])
+  check('pr-fix report-only defect → PASS without a repairer', only.result.rows[0].status === 'PASS' && !only.labels.some((l) => l.startsWith('repair:')), only.labels)
+  const both = await go([rep, { ...rep, where: 'a.js:1', problem: 'CODE-DEFECT' }])
+  const brief = both.calls.find((c) => c.label === 'repair:pr-1')?.prompt ?? ''
+  check('pr-fix repairer gets the branch defect, not the report-only one', /CODE-DEFECT/.test(brief) && !/STALE-ENTRY/.test(brief), brief)
+}
+
+{
   // The shared region equals repair-round's, minus its three stage helpers.
   const rr = readFileSync(rrFile, 'utf8')
   const region = rr.slice(rr.indexOf('\n', rr.indexOf('// <shared:begin>')) + 1, rr.indexOf('// <shared:end>'))

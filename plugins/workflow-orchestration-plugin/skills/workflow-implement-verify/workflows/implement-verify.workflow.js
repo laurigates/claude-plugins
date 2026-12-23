@@ -70,6 +70,8 @@ const CTX = {
   // How agents read an issue with its comments. A session without the gh CLI
   // passes its own tool wording (e.g. the GitHub MCP issue_read tool).
   issueRead: INPUT.issueRead ?? 'gh issue view <n> --comments',
+  // The issue that lists checks only possible after the merge, as owner/repo#N.
+  followupsTracker: INPUT.pr?.followupsTracker ?? '',
 }
 const LAND = INPUT.land === 'local' ? 'local' : 'pr'
 const REPAIR_ROUNDS = INPUT.repairRounds === 0 ? 0 : 1
@@ -152,7 +154,7 @@ const VERDICT_SCHEMA = {
         additionalProperties: false,
         properties: {
           severity: { type: 'string', enum: ['blocker', 'major', 'minor'] },
-          where: { type: 'string', description: 'file:line, or "pr_body" for a claim in the author\'s PR body' },
+          where: { type: 'string', description: 'file:line, "pr_body" for a claim in the author\'s PR body, or "author_report" for a problem only in the author\'s followups or decisions_for_user' },
           problem: { type: 'string' },
           fix: { type: 'string' },
           evidence: { type: 'string', description: 'the command you ran or the line you read' },
@@ -255,8 +257,12 @@ Required checks:
 3. Check the change fixes the cause the brief describes, not a symptom, and look for other sites of the same defect (sweep_gaps).
 4. Look for wrong logic, missed call sites, negative controls that can never fail, and docs that now contradict the code.
 5. Read the author's pr_body against the branch: a test count, gate result or claim in it the branch contradicts is a new_defects entry with where "pr_body".
-
-Verdict: "pass" only when every claimed gate reproduces and no blocker/major defect remains.
+6. A problem that exists only in the author's followups or decisions_for_user (a stale or wrong entry) is a new_defects entry with where "author_report".
+   Report it, but it is not part of the branch or the PR body, so it never makes the verdict "fix-needed".
+${ctx.followupsTracker ? `7. Checks that can only run after the merge are tracked in ${ctx.followupsTracker}. Read that issue with its comments in its own repository (${ctx.issueRead}).
+   A post-merge check recorded there is tracked: a "Closes #n" whose acceptance includes that check is correct, and is not a defect. One that is not recorded there is still a defect.
+` : ''}
+Verdict: "pass" only when every claimed gate reproduces and no blocker/major defect remains in the branch or the PR body.
 "fix-needed" when it is repairable on this branch. "reject" when the approach is wrong.
 A claim that does not reproduce ranks above any code defect, and on its own means "fix-needed".`
 
@@ -292,7 +298,7 @@ ${prBody ? `The author drafted this PR body before the verifier ran, so its test
 <<<
 ${prBody}
 >>>
-Return pr_body: that body rewritten for the branch as it now stands. Keep its structure, correct every figure your commits changed, and say what this repair fixed.
+Return pr_body: that body rewritten for the branch as it now stands. Keep its structure, correct every figure your commits changed, and say what this repair fixed.${ctx.followupsTracker ? '\nKeep the last line, `Post-merge checks: …`, as it is.' : ''}
 ` : ''}${ctx.trailer ? `End every commit message with exactly these lines:\n${ctx.trailer}\n` : ''}Do not push or touch GitHub — a later sequential stage does that.
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
@@ -310,19 +316,41 @@ const rowStatus = (fix, verdict, repaired) => {
   return repaired ? 'REPAIRED_PASS' : 'PASS'
 }
 
-const verifyStage = (ctx, phase) => (u, claims, label) =>
-  agent(VERIFY_PROMPT(ctx, u, claims), {
-    label,
-    phase,
-    schema: VERDICT_SCHEMA,
-    model: 'opus',
-    effort: 'high',
-    ...isolationOf(ctx),
-  })
+// A defect located only in the author's report: nothing on the branch to repair.
+const REPORT_FIELD = String.raw`(?:followups|decisions_for_user)(?:\[\d+\])?(?:\.(?:question|recommendation))?`
+// Every place it names must be the report: "author_report and src/a.js:12" is not.
+const REPORT_WHERE = new RegExp(`^\\s*(?:(?:the )?author(?:'s)?[ _-]?report(?:\\s*[:.]\\s*${REPORT_FIELD})?|${REPORT_FIELD})\\s*$`, 'i')
+const isReportOnly = (d) => REPORT_WHERE.test(d.where ?? '')
+
+// The prompt says a report-only defect never means "fix-needed"; this holds when
+// the verifier says so anyway (#4123). Any other reason to repair, such as an
+// unmatched gate, a surviving mutant or a sweep gap, keeps the verdict.
+const settleVerdict = (v) => {
+  if (v?.verdict !== 'fix-needed' || !v.new_defects.length || !v.new_defects.every(isReportOnly)) return v
+  const otherReason =
+    v.claims_not_reproduced.length ||
+    v.items_not_closed?.length ||
+    v.sweep_gaps?.length ||
+    v.gates_reproduced.some((g) => !g.matches_claim) ||
+    v.mutant_replays.some((m) => !m.killed)
+  return otherReason ? v : { ...v, verdict: 'pass', overruled: 'fix-needed on author_report defects only' }
+}
+
+const verifyStage = (ctx, phase) => async (u, claims, label) =>
+  settleVerdict(
+    await agent(VERIFY_PROMPT(ctx, u, claims), {
+      label,
+      phase,
+      schema: VERDICT_SCHEMA,
+      model: 'opus',
+      effort: 'high',
+      ...isolationOf(ctx),
+    }),
+  )
 
 const repairStage = (ctx) => (u, verdict, prBody) => {
   const findings = [
-    ...verdict.new_defects,
+    ...verdict.new_defects.filter((d) => !isReportOnly(d)),
     ...verdict.claims_not_reproduced.map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
     ...(verdict.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
   ]
@@ -400,7 +428,9 @@ ${ctx.trailer ? `   End every commit message with exactly these lines:\n${ctx.tr
 Do not push, open PRs, or comment on issues — a later sequential stage does that.
 Change only what the unit needs; put pre-existing problems in followups, not the diff. Keep followups to defects worth an issue.
 If it is already fixed at the base, return status "no-change" with evidence and commit nothing.
-Draft pr_title and pr_body for the finalise stage.`
+Draft pr_title and pr_body for the finalise stage.${ctx.followupsTracker ? `
+If an issue has a check that can only run after the merge, name the check in pr_body and end pr_body with the line:
+Post-merge checks: ${ctx.followupsTracker}` : ''}`
 
 const IMPL_OPTS = (u, ctx) => ({ label: `implement:${u.id}`, phase: 'Implement', schema: FIX_SCHEMA, ...isolationOf(ctx) })
 // PRESERVE: one literal call site per tier so every model and effort is checkable.
@@ -423,6 +453,11 @@ if (UNITS.length < FLOOR) {
 if (UNITS.length > MAX_UNITS) {
   log(`${UNITS.length} units (> ${MAX_UNITS}) — split into several runs; abort without truncating`)
   return { abort: true, reason: 'over-cap', units: UNITS.map((u) => u.id) }
+}
+// A bare "#12" would resolve in the wrong repository for a cross-repository unit.
+if (CTX.followupsTracker && !/^[\w.-]+\/[\w.-]+#\d+$/.test(CTX.followupsTracker)) {
+  log(`pr.followupsTracker must be owner/repo#N, got "${CTX.followupsTracker}" — abort`)
+  return { abort: true, reason: 'bad-followups-tracker', value: CTX.followupsTracker }
 }
 // A unit names its repository with `repo` and `root` together, `root` absolute.
 const badRepo = UNITS.filter((u) => (u.repo || u.root) && !(u.repo && u.root && /^(\/|[A-Za-z]:[\\/])/.test(u.root)))
