@@ -169,11 +169,21 @@ the worktrees on its head branch (or detached at its head commit) with
 tip is the PR's head commit or an ancestor of it. `BRANCH_SHA=` is the deleted tip:
 `git branch <name> <sha>` restores it.
 
-Everything else is `KEPT` with a reason: `dirty`, `locked`, `in_use` (a process or
-the caller works in it), `moved` (commits the PR does not have), `main_checkout`,
-`protected`, `not_merged`, `head_unavailable`, `missing` or `git_refused`. Report
-those rows; do not force them. Ignored files such as `.env` go with a removed
-worktree, so check `WORKTREE_IGNORED_FILES=` in the dry run.
+Everything else is `KEPT` with a reason. Report those rows; do not force them.
+
+| Reason | What it means |
+|---|---|
+| `nested_repo` | Another worktree or git repository is inside it. `git worktree remove` deletes an ignored one without a word, even a locked one |
+| `ignored` | An ignored file is neither build output (by name) nor identical in the main checkout, such as an edited `.env`. Once the user has looked at it, `git worktree remove <path>` by hand is enough |
+| `dirty` | Changed or untracked files, or edits hidden by assume-unchanged or skip-worktree |
+| `in_use` | A process or the caller works in it, or a rebase, merge or bisect is in progress |
+| `moved` | The branch has commits the PR does not |
+| `protected` | A long-lived branch: the default branch, the PR's base, a common name (`develop`, `staging`, `release/*`), or one that another PR was merged into, so the parent of a stack is kept too |
+| `locked`, `main_checkout`, `not_merged`, `head_unavailable`, `missing`, `git_refused` | As named; the reason line has the detail |
+
+Read the dry run for `WORKTREE_REFLOG_ONLY=` too: those commits are named only by the
+worktree's own reflog, which goes with it. `BRANCH_STASHES=` counts stashes made on
+the branch; they stay in the clone.
 
 Then bring the default branch up to date where it is checked out:
 `git -C <clone> pull --ff-only`.

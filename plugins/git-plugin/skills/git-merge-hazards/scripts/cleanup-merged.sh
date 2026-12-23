@@ -20,19 +20,34 @@
 #
 # Everything else is KEPT, with the reason:
 #   not_merged        the PR is open, or was closed without a merge
-#   protected         the head branch is the default branch, main, master, or the
-#                     PR's own base
+#   protected         a long-lived branch: the default branch, the PR's own base, a
+#                     common name (main, develop, staging, release/*, ...), or one
+#                     that other PRs were merged into, or that could not be checked
 #   head_unavailable  the PR's head commit is not local and could not be fetched
 #   moved             the branch has commits the PR does not
 #   main_checkout     the branch is checked out in the clone's main checkout
 #   locked            git worktree lock, with its reason
 #   in_use            the worktree is --root, holds the caller's directory or a
-#                     process's working directory, or still has the branch
-#   dirty             modified, staged or untracked files
+#                     process's working directory, has a rebase, merge or bisect
+#                     in progress, or still has the branch
+#   nested_repo       another worktree or git repository is inside it
+#   dirty             modified, staged or untracked files, or files that
+#                     assume-unchanged or skip-worktree hides from git status
+#   ignored           ignored files that are neither build output (by name) nor
+#                     identical in the main checkout: .env, notes, local data
 #   missing           the worktree's directory is gone (git worktree prune)
 #   git_refused       git's own refusal, quoted
-# Ignored files (.env, build output) go with a removed worktree, as with a plain
-# `git worktree remove`; WORKTREE_IGNORED_FILES= counts them.
+# `git worktree remove` checks none of nested_repo, hidden edits, a rebase or
+# ignored; it deletes them without a word. The ignored paths that do go with a
+# removed worktree are counted by WORKTREE_IGNORED_FILES=.
+#
+# Also reported, without keeping anything:
+#   WORKTREE_REFLOG_ONLY=  commits that only the worktree's own HEAD reflog names
+#                          (amended away, or made on a detached HEAD). The reflog
+#                          goes; `git branch <name> <sha>` keeps one.
+#   BRANCH_STASHES=        stashes made on the branch. They stay in the clone.
+# Not looked at: refs/worktree/*, config.worktree, and a process that holds a file
+# open while working elsewhere.
 #
 # Output: one `=== PR <n> ===` section per PR. WORKTREE= opens each worktree's
 # lines, followed by WORKTREE_ACTION=REMOVED|WOULD_REMOVE|KEPT; the branch has
@@ -103,6 +118,10 @@ done
 cm_here=$(pwd -P)
 cm_default=$(git -C "$cm_root" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
 cm_default="${cm_default#origin/}"
+# The first entry is the main checkout.
+cm_main=$(git -C "$cm_root" worktree list --porcelain | sed -n '1s/^worktree //p')
+# Ignored paths a build or a tool makes again. Anything else counts as the user's.
+CM_BUILD_OUTPUT='(^|/)(node_modules|__pycache__|target|dist|build|coverage|htmlcov|\.venv|venv|\.tox|\.nox|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.next|\.nuxt|\.turbo|\.svelte-kit|\.gradle|\.terraform|[^/]*\.egg-info)(/|$)|\.(pyc|tsbuildinfo)$|(^|/)(\.DS_Store|\.coverage)$'
 
 oneline() { tr '\n\r\t' '   ' | tr -s ' ' | sed 's/^ *//; s/ *$//' | cut -c1-160; }
 
@@ -113,6 +132,8 @@ cm_cwds=""
 if command -v lsof >/dev/null 2>&1; then
   cm_in_use_check=lsof
   cm_cwds=$(lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)
+  # In some locales lsof prints non-ASCII bytes as \xHH; compare both spellings.
+  cm_cwds="$cm_cwds"$'\n'$(printf '%b' "$cm_cwds")
 elif [ -d /proc/self/cwd ]; then
   cm_in_use_check=proc
   cm_cwds=$(for cm_l in /proc/[0-9]*/cwd; do readlink "$cm_l" 2>/dev/null; done | sort -u)
@@ -145,11 +166,51 @@ worktrees_of() {
     END { flush() }'
 }
 
+# nested_repo <dir>: the first worktree or git repository below dir, bare ones
+# included. Fails when part of the tree cannot be read.
+nested_repo() {
+  local p found
+  while IFS= read -r p; do
+    if [ "$p" != "$1" ] && under "$1" "$p" && [ -e "$p" ]; then echo "$p"; return 0; fi
+  done < <(git -C "$cm_root" worktree list --porcelain | sed -n 's/^worktree //p')
+  found=$(find "$1" -mindepth 2 \( -name .git -prune -o -name HEAD \) -print 2>/dev/null) || return 1
+  while IFS= read -r p; do
+    case "$p" in
+      */.git) echo "${p%/.git}"; return 0 ;;
+      */HEAD) if [ -d "${p%/HEAD}/objects" ] && [ -d "${p%/HEAD}/refs" ]; then echo "${p%/HEAD}"; return 0; fi ;;
+    esac
+  done <<<"$found"
+}
+
+# hidden_edits <dir>: files present in dir that the index marks assume-unchanged
+# or skip-worktree, so git status does not compare them. A name git quotes counts.
+hidden_edits() {
+  local f
+  git -C "$1" -c core.quotePath=false ls-files -v | sed -n 's/^[a-zS] //p' | while IFS= read -r f; do
+    if [[ "$f" == \"* ]] || [ -e "$1/$f" ]; then echo "$f"; fi
+  done
+}
+
+# ignored_only_here <dir>: ignored files that would be lost with dir. A link is
+# not followed, so only the link goes.
+ignored_only_here() {
+  local f
+  git -C "$1" -c core.quotePath=false ls-files -o -i --exclude-standard | grep -vE "$CM_BUILD_OUTPUT" |
+    while IFS= read -r f; do
+      if [ -L "$1/$f" ]; then continue; fi
+      if [ ! -L "$cm_main/$f" ] && cmp -s "$1/$f" "$cm_main/$f"; then continue; fi
+      echo "$f"
+    done
+}
+
+# listed: "<count> path(s): <the first three>" for the lines on stdin.
+listed() { awk 'NR <= 3 { l = l (NR > 1 ? ", " : "") $0 } END { if (NR) printf "%d path(s): %s%s\n", NR, l, (NR > 3 ? ", ..." : "") }'; }
+
 # keep_reason <path> <main|linked> <lock reason> <moved text> — why the worktree
 # must stay, or nothing. The status read overrides status.showUntrackedFiles=no,
 # under which `git worktree remove` deletes untracked files without a word.
 keep_reason() {
-  local wt="$1" changes cwd
+  local wt="$1" changes cwd found gitdir op
   if [ "$2" = main ]; then echo "main_checkout: switch it to another branch first"; return; fi
   if [ "$3" != "-" ]; then echo "locked: $3"; return; fi
   if [ ! -d "$wt" ]; then echo "missing: the directory is gone; git worktree prune drops the entry"; return; fi
@@ -159,15 +220,42 @@ keep_reason() {
     if [ -n "$cwd" ] && under "$wt" "$cwd"; then echo "in_use: a process is working in $cwd"; return; fi
   done <<<"$cm_cwds"
   if [ -n "$4" ]; then echo "$4"; return; fi
+  found=$(nested_repo "$wt") || { echo "nested_repo: could not read all of it to look for one"; return; }
+  if [ -n "$found" ]; then echo "nested_repo: $found is a worktree or git repository inside it"; return; fi
   changes=$(git -C "$wt" status --porcelain --untracked-files=normal --ignore-submodules=none 2>/dev/null) ||
     { echo "git_refused: git status failed there"; return; }
   if [ -n "$changes" ]; then
-    echo "dirty: $(grep -c '' <<<"$changes") changed or untracked path(s)"
+    echo "dirty: $(grep -c '' <<<"$changes") changed or untracked path(s)"; return
+  fi
+  found=$(hidden_edits "$wt" | listed)
+  if [ -n "$found" ]; then echo "dirty: assume-unchanged or skip-worktree hides $found"; return; fi
+  gitdir=$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null) || { echo "git_refused: git rev-parse failed there"; return; }
+  for op in rebase-merge rebase-apply sequencer MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG; do
+    if [ -e "$gitdir/$op" ]; then echo "in_use: a git operation is in progress ($op)"; return; fi
+  done
+  found=$(ignored_only_here "$wt" | listed)
+  if [ -n "$found" ]; then echo "ignored: only here, $found"; fi
+}
+
+# long_lived <branch> <PR base> [gh repo args...]: why the branch outlives its PR,
+# or nothing. A branch PRs were merged into is one whatever its name.
+long_lived() {
+  local branch="$1" base="$2" into
+  shift 2
+  case "$branch" in
+    main|master|trunk|develop|development|dev|next|staging|stage|production|prod|release|release/*|"$cm_default"|"$base")
+      echo "protected: $branch is a long-lived branch"; return ;;
+  esac
+  if ! into=$(cd "$cm_root" && gh pr list --base "$branch" --state merged --limit 1 --json number "$@" 2>/dev/null) ||
+    ! into=$(jq -er 'map("#\(.number)") | join(" ")' <<<"$into"); then
+    echo "protected: the PRs merged into $branch could not be read"
+  elif [ -n "$into" ]; then
+    echo "protected: $into was merged into $branch"
   fi
 }
 
 cleanup_pr() {
-  local n="$1" j state branch head base tip="" moved="" tip_match="" wt kind lock reason out ignored blocked=0
+  local n="$1" j state branch head base tip="" moved="" tip_match="" wt kind lock reason out ignored orphans stashes blocked=0
   local repo_args=()
   [ -n "$cm_repo" ] && repo_args=(-R "$cm_repo")
   echo "PR=$n"
@@ -189,10 +277,7 @@ cleanup_pr() {
     return
   fi
 
-  reason=""
-  case "$branch" in
-    main|master|"$cm_default"|"$base") reason="protected: $branch is a long-lived branch" ;;
-  esac
+  reason=$(long_lived "$branch" "$base" ${repo_args[@]+"${repo_args[@]}"})
   tip=$(git -C "$cm_root" rev-parse --verify --quiet "refs/heads/$branch^{commit}") || tip=""
   if [ -z "$reason" ]; then
     git -C "$cm_root" cat-file -e "$head^{commit}" 2>/dev/null ||
@@ -227,6 +312,8 @@ cleanup_pr() {
     reason=$(keep_reason "$wt" "$kind" "$lock" "$moved")
     if [ -z "$reason" ]; then
       ignored=$(git -C "$wt" status --porcelain --ignored 2>/dev/null | grep -c '^!!')
+      orphans=$(git -C "$wt" log -g --format=%H HEAD 2>/dev/null | sort -u |
+        git -C "$wt" rev-list --ignore-missing --stdin --not --all "$head" 2>/dev/null | tr '\n' ' ')
       if [ "$cm_mode" = apply ]; then
         if out=$(git -C "$cm_root" worktree remove -- "$wt" 2>&1); then
           echo "WORKTREE_ACTION=REMOVED"
@@ -244,11 +331,15 @@ cleanup_pr() {
       blocked=1
     else
       echo "WORKTREE_IGNORED_FILES=$ignored"
+      [ -n "$orphans" ] && echo "WORKTREE_REFLOG_ONLY=${orphans% }"
       cm_removed=$((cm_removed + 1))
     fi
   done < <(worktrees_of "$branch" "$head" "$tip_match")
 
   if [ -z "$tip" ]; then echo "BRANCH_ACTION=NONE"; return; fi
+  stashes=$(git -C "$cm_root" stash list --format=%gs 2>/dev/null |
+    awk -v a="WIP on $branch:" -v b="On $branch:" 'index($0, a) == 1 || index($0, b) == 1 { n++ } END { print n + 0 }')
+  [ "$stashes" -gt 0 ] && echo "BRANCH_STASHES=$stashes"
   reason="$moved"
   [ -z "$reason" ] && [ "$blocked" = 1 ] && reason="in_use: its worktree was kept"
   if [ -z "$reason" ]; then

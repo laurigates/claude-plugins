@@ -13,7 +13,11 @@
 #   - a locked worktree, the main checkout, the caller's directory, --root
 #     itself and a worktree holding a process's cwd stay;
 #   - a branch with a commit the PR never had ("moved") stays, with its worktree;
-#   - a base or default branch is never deleted, whatever the PR's head is named;
+#   - a worktree that holds another worktree or a git repository stays, ignored
+#     or not, locked or not; so does one with ignored files that exist nowhere
+#     else, edits hidden by index flags, or a rebase in progress;
+#   - a base, default or other long-lived branch is never deleted, the head of a
+#     promotion PR included;
 #   - a PR head that cannot be read locally or fetched deletes nothing.
 #
 # Runs the script under /bin/bash too, which is bash 3.2 on macOS.
@@ -50,8 +54,14 @@ mkdir -p "$T/bin" "$T/prs"
 
 cat >"$T/bin/gh" <<'STUB'
 #!/usr/bin/env bash
-# Stub gh: `gh pr view <n> …` serves $STUB_PRS/<n>.json.
+# Stub gh: `gh pr view <n> …` serves $STUB_PRS/<n>.json, and `gh pr list --base
+# <branch> …` serves $STUB_PRS/base-<branch>.json ('/' as '_'), or no PRs.
 echo "STUB_GH $*" >>"$STUB_LOG"
+if [ "$1 $2 $3" = "pr list --base" ]; then
+  [ -z "${STUB_LIST_FAIL:-}" ] || { echo "HTTP 502" >&2; exit 1; }
+  cat "$STUB_PRS/base-${4//\//_}.json" 2>/dev/null || echo '[]'
+  exit 0
+fi
 if [ "$1 $2" = "pr view" ] && [ -f "$STUB_PRS/$3.json" ]; then cat "$STUB_PRS/$3.json"; exit 0; fi
 echo "GraphQL: Could not resolve to a PullRequest" >&2
 exit 1
@@ -67,7 +77,7 @@ git init -q --bare -b main "$ORIGIN"
 git init -q -b main "$C"
 git -C "$C" remote add origin "$ORIGIN"
 echo base >"$C/base.txt"
-echo 'ignored.log' >"$C/.gitignore"
+printf '%s\n' ignored.log .env build/ >"$C/.gitignore"
 git -C "$C" add -- base.txt .gitignore
 git -C "$C" commit -q -m base
 git -C "$C" push -q origin main
@@ -108,7 +118,8 @@ gone() { # gone <desc> <worktree dir> <branch>
 # ---- dry run, then apply ----------------------------------------------------
 echo "dry run / apply"
 mkpr 1
-echo log >"$WT/wt-1/ignored.log"
+mkdir "$WT/wt-1/build"
+echo out >"$WT/wt-1/build/out.o"
 run --prs 1
 expect_line "dry run exits 0" "$RC" "0"
 expect_line "dry run is the default" "$(summary)" "MODE=dry-run"
@@ -265,6 +276,146 @@ pr_json 20 feat/20 "$(printf 'a%.0s' $(seq 40))"
 run --prs 20 --apply
 expect_has "an unavailable PR head deletes nothing" "$(section 20)" "^BRANCH_REASON=head_unavailable: "
 still_there "nothing removed without the PR head" "$WT/wt-20" feat/20
+
+# ---- what git worktree remove deletes without a word ------------------------
+echo "silent losses"
+# keeps <desc> <n> <file> <reason regex>: --apply keeps the PR's worktree, its
+# branch and <file>, and the dry run already says so.
+keeps() {
+  run --prs "$2"
+  expect_has "$1: the dry run says KEPT" "$(section "$2")" "^WORKTREE_REASON=$4"
+  run --prs "$2" --apply
+  expect_has "$1: KEPT" "$(section "$2")" "^WORKTREE_REASON=$4"
+  still_there "$1: worktree and branch survive" "$WT/wt-$2" "feat/$2"
+  if [ -e "$3" ]; then ok "$1: its file survives"; else bad "$1: its file is gone"; fi
+}
+for n in 50 51; do
+  mkpr "$n"
+  inner="$WT/wt-$n/.claude/worktrees/inner"
+  git -C "$C" worktree add -q -b "other-$n" "$inner" main
+  echo edited >"$inner/base.txt"
+  echo wip >"$inner/new.txt"
+done
+git -C "$C" worktree lock "$WT/wt-51/.claude/worktrees/inner"
+keeps "an ignored worktree inside" 50 "$WT/wt-50/.claude/worktrees/inner/new.txt" "nested_repo: .*inner"
+keeps "a locked worktree inside" 51 "$WT/wt-51/.claude/worktrees/inner/new.txt" "nested_repo: .*inner"
+# Its .git file gone, git still lists it, and build/ is otherwise disposable.
+mkpr 52
+git -C "$C" worktree add -q --detach "$WT/wt-52/build/inner" main
+rm "$WT/wt-52/build/inner/.git"
+keeps "a registered worktree without its .git file" 52 "$WT/wt-52/build/inner/base.txt" "nested_repo: .*inner"
+
+mkpr 53
+git init -q "$WT/wt-53/build/clone"
+git -C "$WT/wt-53/build/clone" commit -q --allow-empty -m "never pushed"
+keeps "a clone in build output" 53 "$WT/wt-53/build/clone/.git" "nested_repo: .*build/clone"
+mkpr 54
+git init -q --bare "$WT/wt-54/build/bare"
+keeps "a bare repository in build output" 54 "$WT/wt-54/build/bare/HEAD" "nested_repo: .*build/bare"
+mkpr 55
+git init -q "$WT/wt-55/visible"
+keeps "a clone that is not ignored" 55 "$WT/wt-55/visible/.git" "nested_repo: .*visible"
+
+if [ "$(id -u)" != 0 ]; then
+  mkpr 66
+  mkdir -p "$WT/wt-66/build/shut"
+  chmod 000 "$WT/wt-66/build/shut"
+  keeps "a directory that cannot be read" 66 "$WT/wt-66/build/shut" "nested_repo: could not read"
+  chmod 755 "$WT/wt-66/build/shut"
+fi
+
+mkpr 56
+echo 'TOKEN=only-here' >"$WT/wt-56/.env"
+keeps "an ignored file that exists only here" 56 "$WT/wt-56/.env" "ignored: .*\.env"
+echo 'TOKEN=main' >"$C/.env"
+keeps "an ignored file that differs from the main checkout's" 56 "$WT/wt-56/.env" "ignored: .*\.env"
+cp "$C/.env" "$WT/wt-56/.env"
+run --prs 56 --apply
+gone "control: a copy of the main checkout's file does not keep it" "$WT/wt-56" feat/56
+mkpr 57
+ln "$C/.env" "$WT/wt-57/.env"
+mv "$C/.env" "$C/.env.real"
+ln -s "$WT/wt-57/.env" "$C/.env"
+rm "$C/.env.real"
+keeps "the main checkout's file is a link into the worktree" 57 "$WT/wt-57/.env" "ignored: .*\.env"
+rm "$C/.env"
+mkpr 67
+echo shared >"$T/shared.env"
+ln -s "$T/shared.env" "$WT/wt-67/.env"
+run --prs 67 --apply
+gone "control: an ignored link does not keep it" "$WT/wt-67" feat/67
+if [ -f "$T/shared.env" ]; then ok "and its target survives"; else bad "the link's target is gone"; fi
+
+mkpr 58
+git -C "$WT/wt-58" update-index --assume-unchanged base.txt
+echo local >"$WT/wt-58/base.txt"
+keeps "an edit under assume-unchanged" 58 "$WT/wt-58/base.txt" "dirty: .*base\.txt"
+mkpr 59
+git -C "$WT/wt-59" update-index --skip-worktree base.txt
+echo local >"$WT/wt-59/base.txt"
+keeps "an edit under skip-worktree" 59 "$WT/wt-59/base.txt" "dirty: .*base\.txt"
+mkpr 60
+git -C "$WT/wt-60" sparse-checkout set --no-cone '/f60.txt'
+run --prs 60 --apply
+gone "control: a sparse checkout's absent files do not keep it" "$WT/wt-60" feat/60
+
+mkpr 61
+GIT_SEQUENCE_EDITOR='printf "break\n" >' git -C "$WT/wt-61" rebase -q -i HEAD >/dev/null 2>&1
+if [ -d "$(git -C "$WT/wt-61" rev-parse --absolute-git-dir)/rebase-merge" ]; then ok "fixture: a rebase is in progress"; else bad "fixture: no rebase in progress"; fi
+keeps "a rebase in progress" 61 "$WT/wt-61/f61.txt" "in_use: .*rebase-merge"
+
+# A stash lives in the clone, so it outlasts both; the run says it is there.
+mkpr 62
+echo stashed >"$WT/wt-62/base.txt"
+git -C "$WT/wt-62" stash push -q
+run --prs 62
+expect_line "a stash made on the branch is reported" "$(section 62)" "BRANCH_STASHES=1"
+run --prs 62 --apply
+gone "it does not keep the branch" "$WT/wt-62" feat/62
+expect_has "and the stash survives" "$(git -C "$C" stash show -p 'stash@{0}')" "^\+stashed$"
+git -C "$C" stash drop -q
+# A commit made on a detached HEAD is named only by the worktree's own reflog.
+mkpr 63
+git -C "$WT/wt-63" switch -q --detach
+git -C "$WT/wt-63" commit -q --allow-empty -m "detached experiment"
+lost=$(git -C "$WT/wt-63" rev-parse HEAD)
+git -C "$WT/wt-63" switch -q feat/63
+run --prs 63
+expect_line "commits only its reflog names are listed" "$(section 63)" "WORKTREE_REFLOG_ONLY=$lost"
+mkpr 64
+run --prs 64
+expect_no "control: no such line for an ordinary worktree" "$(section 64)" "REFLOG_ONLY|BRANCH_STASHES"
+
+# lsof escapes non-ASCII bytes under LC_ALL=C.
+if command -v lsof >/dev/null 2>&1; then
+  mkpr 65
+  git -C "$C" worktree move "$WT/wt-65" "$WT/wä-65"
+  (cd "$WT/wä-65" && exec sleep 60) &
+  SLEEPER=$!
+  sleep 0.3
+  LC_ALL=C run --prs 65 --apply
+  kill "$SLEEPER" 2>/dev/null; wait "$SLEEPER" 2>/dev/null; SLEEPER=""
+  expect_has "a process in a non-ASCII path is seen under LC_ALL=C" "$(section 65)" "^WORKTREE_REASON=in_use: .*process"
+  still_there "that worktree survives" "$WT/wä-65" feat/65
+fi
+
+# ---- promotion PRs ----------------------------------------------------------
+echo "promotion PRs"
+for b in release/1.0 staging integration; do git -C "$C" branch "$b" main; done
+pr_json 70 develop "$(git -C "$C" rev-parse develop)"
+pr_json 71 release/1.0 "$(git -C "$C" rev-parse main)"
+pr_json 72 staging "$(git -C "$C" rev-parse main)"
+pr_json 73 integration "$(git -C "$C" rev-parse main)"
+echo '[{"number": 7}]' >"$STUB_PRS/base-integration.json"
+run --prs 70,71,72,73 --apply --repo o/r
+for n in 70 71 72; do expect_has "PR $n: a long-lived head branch is protected" "$(section "$n")" "^BRANCH_REASON=protected: "; done
+expect_has "so is a branch another PR was merged into" "$(section 73)" "^BRANCH_REASON=protected: .*#7"
+still_there "develop and its worktree survive" "$WT/develop" develop
+if has_branch release/1.0 && has_branch staging && has_branch integration; then ok "the others survive"; else bad "a long-lived branch was deleted"; fi
+expect_has "--repo reaches the list read" "$(cat "$STUB_LOG")" "^STUB_GH pr list --base integration .*-R o/r"
+STUB_LIST_FAIL=1 run --prs 64 --apply
+expect_has "an unreadable list keeps the branch" "$(section 64)" "^BRANCH_REASON=protected: .*could not be read"
+still_there "and its worktree" "$WT/wt-64" feat/64
 
 # ---- errors -----------------------------------------------------------------
 echo "errors"
