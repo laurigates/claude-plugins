@@ -1,7 +1,7 @@
 ---
 created: 2026-11-06
-modified: 2026-11-14
-reviewed: 2026-11-06
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: rust-installable-cli
 description: "Installable Rust CLI: embedded default config, config layers, user dirs, clap input beside subcommands. Use when making a binary run outside its repo."
 user-invocable: false

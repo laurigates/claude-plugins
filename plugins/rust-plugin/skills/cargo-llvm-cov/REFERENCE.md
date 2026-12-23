@@ -76,13 +76,15 @@ jobs:
 
       - name: Generate coverage
         run: |
-          cargo llvm-cov nextest \
-            --all-features \
-            --fail-under-lines $COVERAGE_THRESHOLD \
-            --lcov --output-path lcov.info \
-            --html
+          cargo llvm-cov --no-report nextest --all-features
+          cargo llvm-cov report --html
+          cargo llvm-cov report --lcov --output-path lcov.info
+
+      - name: Check the threshold
+        run: cargo llvm-cov report --fail-under-lines "$COVERAGE_THRESHOLD"
 
       - name: Upload coverage to Codecov
+        if: always()
         uses: codecov/codecov-action@v4.6.0
         with:
           files: lcov.info
