@@ -5,7 +5,7 @@ args: <plugin/skill-name> [--apply] [--description-only] [--best-of N]
 allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(jq *), Bash(find *), Bash(diff *), AskUserQuestion, TodoWrite
 argument-hint: "git-plugin/git-commit [--apply] [--best-of 3]"
 created: 2026-03-04
-modified: 2026-12-22
+modified: 2026-12-23
 compatibility: claude-code
 reviewed: 2026-12-22
 ---
@@ -36,7 +36,7 @@ Parse these from `$ARGUMENTS`:
 | `<plugin/skill-name>` | required | Path as `plugin-name/skill-name` |
 | `--apply` | false | Apply approved changes to SKILL.md |
 | `--description-only` | false | Focus on description improvements only |
-| `--best-of N` | 1 | Generate N candidate revisions and apply the eval-ranked winner (requires `--apply`) |
+| `--best-of N` | 1 | Generate N candidate revisions and apply the eval-ranked winner that holds its held-out pass rate (requires `--apply`) |
 | `--force-apply` | false | Apply even when the delta-verify gate shows the edit does not shrink the source-failure set (override; requires `--apply`) |
 
 ## Execution
@@ -71,6 +71,18 @@ edit fixed *the specific failures that motivated it* (AEGIS delta-verify). If
 the set is empty (a clean benchmark), there is nothing for
 the gate to verify — skip it and proceed.
 
+**Set aside the held-out slice.** Sort the golden `evals.json` case IDs that
+are *not* in the source-failure set, and take every fifth one (the 5th, 10th,
+…) as the held-out slice. The selection needs no schema field and gives the
+same slice on every run of an unchanged `evals.json`. Record its current pass
+rate from the benchmark's `with_skill` runs: a candidate must match or beat
+it. The reviser never sees these cases: leave their IDs, prompts,
+expectations and transcripts out of everything passed to Step 2 and to
+candidate drafting. When `evals.json` has fewer than 5 cases, or the slice
+comes out empty, skip the held-out gate and say so in the report. Selection
+and scoring: [references/best-of-ranking.md](references/best-of-ranking.md)
+§ Held-out slice.
+
 ### Step 2: Analyze results
 
 Delegate analysis to the `eval-analyzer` agent via Task:
@@ -79,9 +91,10 @@ Delegate analysis to the `eval-analyzer` agent via Task:
 Task subagent_type: evaluate-plugin:eval-analyzer
 Prompt: Analyze these evaluation results and identify improvement opportunities.
   Skill: <path to SKILL.md>
-  Benchmark: <benchmark.json contents>
+  Benchmark: <benchmark.json contents, held-out case entries removed>
   Run directories: <runs-root>/<plugin>/<skill>/runs/ (one <eval-id>-run-<N>/
     per run, each holding transcript.md; baseline runs under .../baseline/)
+  Excluded eval IDs (held-out slice, do not read): <held-out IDs>
   Mode: comparison (if baseline data exists) or benchmark (otherwise)
 ```
 
@@ -174,9 +187,14 @@ gate passes (or `--force-apply` is set). For each approved suggestion:
 Generate N alternative drafts and let evaluation pick the winner, ranking by
 **source-failure delta first** and mean golden-set pass rate second, so a
 candidate that lifts the aggregate while leaving the motivating failures
-broken never wins. Treat `--best-of` without a number as N=3. Candidate
-generation, the ranking and no-evals fallback, and the Step 5b history entry
-that records it: [references/best-of-ranking.md](references/best-of-ranking.md).
+broken never wins. Report each candidate's held-out pass rate next to its
+source-failure delta and golden-set pass rate. A candidate whose held-out pass
+rate falls below the live skill's cannot win, because a revision tuned to the
+cases it was shown can score well on them and still regress on cases it was not
+shown (OWE-Bench, `2611.30017`). Treat `--best-of` without a number as N=3.
+Candidate generation, the held-out slice, the ranking and no-evals fallback,
+and the Step 5b history entry that records it:
+[references/best-of-ranking.md](references/best-of-ranking.md).
 
 ### Step 6: Suggest re-evaluation
 
@@ -201,5 +219,5 @@ Changes applied. Run `/evaluate:skill <plugin/skill-name>` to measure improvemen
 |------|-------------|
 | `--apply` | Apply approved changes to SKILL.md |
 | `--description-only` | Focus on description improvements only |
-| `--best-of N` | Generate N candidate revisions, rank by source-failure delta then pass rate, apply winner |
+| `--best-of N` | Generate N candidate revisions, drop any that regress on the held-out slice, rank by source-failure delta then pass rate, apply winner |
 | `--force-apply` | Apply even when the delta-verify gate shows the edit does not shrink the source-failure set |
