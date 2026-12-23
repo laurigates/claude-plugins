@@ -52,13 +52,21 @@
 #   (b) `--merged` and a `branch -d`/`-D` composed on ONE line — the xargs
 #       one-liner, wherever it sits.
 #
+# Regression (read before edit, issue #4073): most `error:edit` refusals came from
+# subagents that edited a file only the parent session had Read; read-state is
+# per agent thread. An agent whose `tools:` grants Edit or Write (or that has no
+# `tools:` and so inherits every tool) must carry READ_BEFORE_EDIT, and so must
+# each brief template that tells a dispatched agent to Edit. The templates are
+# checked on a default run only; CHECK_AGENT_BRIEF_TEMPLATES overrides the path.
+#
 # Usage:
 #   bash scripts/check-agent-tool-selection.sh             # all agents
 #   bash scripts/check-agent-tool-selection.sh path/to/agent.md ...
 #
 # Exit codes:
 #   0 - all agents compliant
-#   1 - one or more agents missing the section or instructing an unsafe delete
+#   1 - one or more agents missing the section or the read-before-edit line, or
+#       instructing an unsafe delete
 
 set -euo pipefail
 
@@ -92,6 +100,33 @@ is_branch_cleanup_allowlisted() {
   return 1
 }
 
+READ_BEFORE_EDIT='**Read before Edit/Write.** The harness tracks read-state per agent thread.'
+brief_templates="${CHECK_AGENT_BRIEF_TEMPLATES:-plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/references/brief-templates.md}"
+
+# grants_file_edits <file> — true if the frontmatter `tools:` (inline or a YAML
+# list) names Edit, Write, NotebookEdit or `*`, or is absent, which inherits
+# every tool. `disallowedTools:` takes names back out.
+grants_file_edits() {
+  awk '
+    /^---[[:space:]]*$/ { if (++fence == 2) exit; next }
+    fence != 1 { next }
+    /^[^[:space:]#-]/ { key = $0; sub(/:.*/, "", key); if (key == "tools") seen = 1 }
+    key != "tools" && key != "disallowedTools" { next }
+    {
+      line = $0; sub(/^[A-Za-z]+:/, "", line)
+      sub(/(^|[[:space:]])#.*/, "", line); gsub(/\([^)]*\)/, "", line)
+      n = split(line, words, /[^A-Za-z_*]+/)
+      for (i = 1; i <= n; i++) named[key, words[i]] = 1
+    }
+    END {
+      n = split("Edit Write NotebookEdit", edits, " ")
+      for (i = 1; i <= n; i++)
+        if ((!seen || named["tools", "*"] || named["tools", edits[i]]) && !named["disallowedTools", edits[i]]) exit 0
+      exit 1
+    }
+  ' "$1"
+}
+
 # Collect agent files. If args were passed, use those; otherwise discover
 # every `plugins/*-plugin/agents/*.md` (excluding .claude-plugin and node_modules).
 agent_files=()
@@ -116,6 +151,23 @@ fi
 errors=0
 checked=0
 
+if [ $# -eq 0 ] || [ -n "${CHECK_AGENT_BRIEF_TEMPLATES:-}" ]; then
+  if ! grep -qF "$READ_BEFORE_EDIT" "$brief_templates"; then
+    echo "❌ $brief_templates: missing the read-before-edit line (issue #4073)" >&2
+    errors=$((errors + 1))
+  fi
+  # A template is pasted alone, so the line one fence up does not reach it.
+  while IFS= read -r fence; do
+    [ -n "$fence" ] || continue
+    echo "❌ $brief_templates:$fence: the brief template says Edit without the read-before-edit line (issue #4073)" >&2
+    errors=$((errors + 1))
+  done < <(awk -v line="$READ_BEFORE_EDIT" '
+    /^```/ { if (open) { if (edits && !has) print open; open = 0 } else { open = NR; edits = has = 0 } next }
+    index($0, line) { has = 1 }
+    /(^|[^A-Za-z])Edit([^A-Za-z]|$)/ { edits = 1 }
+  ' "$brief_templates")
+fi
+
 for agent_file in "${agent_files[@]}"; do
   [ -f "$agent_file" ] || continue
   checked=$((checked + 1))
@@ -130,6 +182,14 @@ for agent_file in "${agent_files[@]}"; do
   # canonical block calls out, not just a placeholder heading.
   if ! grep -q 'Glob' "$agent_file" || ! grep -q 'Grep' "$agent_file"; then
     echo "❌ $agent_file: '## Tool Selection' section does not mention Glob and Grep" >&2
+    errors=$((errors + 1))
+    continue
+  fi
+
+  if grants_file_edits "$agent_file" && ! grep -qF "$READ_BEFORE_EDIT" "$agent_file"; then
+    echo "❌ $agent_file: grants Edit or Write without the read-before-edit line:" >&2
+    echo "     $READ_BEFORE_EDIT …" >&2
+    echo "   Copy it from another agent's Tool Selection section (issue #4073)." >&2
     errors=$((errors + 1))
     continue
   fi
@@ -170,11 +230,12 @@ done
 
 if [ $errors -gt 0 ]; then
   echo "" >&2
-  echo "Found $errors non-compliant agent file(s) (out of $checked checked)." >&2
-  echo "Each plugin agent must embed the Tool Selection block (issue #1109) and must" >&2
-  echo "not instruct ancestry-based branch deletion (issue #1869)." >&2
+  echo "Found $errors non-compliant file(s) (out of $checked agents checked)." >&2
+  echo "Each plugin agent must embed the Tool Selection block (issue #1109), carry the" >&2
+  echo "read-before-edit line when it can edit files (issue #4073), and not" >&2
+  echo "instruct ancestry-based branch deletion (issue #1869)." >&2
   exit 1
 fi
 
-echo "All $checked agent files have a Tool Selection section and no ancestry-based branch cleanup. ✅"
+echo "All $checked agent files have a Tool Selection section, the read-before-edit line where they edit, and no ancestry-based branch cleanup. ✅"
 exit 0

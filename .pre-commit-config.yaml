@@ -180,7 +180,13 @@ repos:
         name: every plugin agent embeds a Tool Selection section
         entry: ./scripts/check-agent-tool-selection.sh
         language: script
-        files: '/agents/.*\.md$'
+        files: '(/agents/.*\.md|/parallel-agent-dispatch/references/brief-templates\.md)$'
+        pass_filenames: false
+      - id: test-check-agent-tool-selection
+        name: agents that edit files carry the read-before-edit line (self-test, #4073)
+        entry: bash ./scripts/tests/test-check-agent-tool-selection.sh
+        language: system
+        files: '^scripts/(check-agent-tool-selection\.sh|tests/test-check-agent-tool-selection\.sh)$'
         pass_filenames: false
       - id: check-agent-model
         name: every plugin agent model is a valid task-shape tier (opus, fable, sonnet+effort, lean haiku)

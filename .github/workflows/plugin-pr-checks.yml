@@ -147,6 +147,7 @@ jobs:
             --only 'scripts/tests/test-check-agent-failure-contract.sh' \
             --only 'scripts/tests/test-check-agent-frontmatter-keys.sh' \
             --only 'scripts/tests/test-check-agent-model.sh' \
+            --only 'scripts/tests/test-check-agent-tool-selection.sh' \
             --only 'scripts/tests/test-check-agent-turn-budget.sh' \
             --only 'scripts/tests/test-check-auto-resolve-mergeability-poll.sh' \
             --only 'scripts/tests/test-check-blueprint-level3-templates.sh' \

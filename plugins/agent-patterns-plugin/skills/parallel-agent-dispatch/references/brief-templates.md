@@ -1,11 +1,25 @@
 # Parallel Agent Dispatch — Brief Templates and Verification
 
 Templates and evidence for writing a *brief*: the refactor/bulk-edit brief
-shape and its context-budget clause, the completion manifest, the
+shape and its context-budget clause, the read-before-edit line, the completion manifest, the
 verbatim-patch discipline for what the orchestrator must paste, stage
 authority in multi-stage pipelines, and the two verification passes (the
 agent's own, and a separate reviewer's). Entry point: [`../SKILL.md`](../SKILL.md)
 § Scope Budget / § Agent self-verification / § Reviewer-agent verification.
+
+## Read-before-edit line for every editing brief
+
+Paste this line into every brief whose agent edits files. The plugin's own
+agents carry it in their definitions; `general-purpose` and other built-in
+agents do not, and they start with no file read, whatever the parent session
+has read.
+
+```markdown
+**Read before Edit/Write.** The harness tracks read-state per agent thread.
+Read every file in the current thread before editing or writing it — the parent
+session's Read does not count. If a formatter, linter, or hook may have
+rewritten a file since you read it, Read again before the next Edit.
+```
 
 ## Refactor-brief template
 
@@ -19,6 +33,11 @@ you have not Read in this run.
 
 **Procedure (per file)**: Read first, then propose, then Edit.
 No batch-rewrites across unread files.
+
+**Read before Edit/Write.** The harness tracks read-state per agent thread.
+Read every file in the current thread before editing or writing it — the parent
+session's Read does not count. If a formatter, linter, or hook may have
+rewritten a file since you read it, Read again before the next Edit.
 
 **PRECIOUS — preserve verbatim**: literal "Use when..." triggers,
 sibling-skill cross-references, tool names, negative-scope clauses.
