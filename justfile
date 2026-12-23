@@ -215,11 +215,11 @@ config-drift-calibrate *args:
 test-skill-scripts *args:
     @{{pretty}} test-skill-scripts -- ./scripts/run-skill-script-tests.sh "$@"
 
-# Mutation probe: mutate a file with a sed expression, run a gate, restore the file, report MUTANT=killed|survived. Usage: just mutation-check [-E] <path> <sed-expr> -- <gate command...>
+# Prove tests can fail: run them on old or mutated source, then restore it. Usage: just teeth-check (--from-ref REF FILE... | --mutants TABLE.json | --replace FILE BEFORE AFTER) -- <test command...>
 [group: "test"]
 [no-exit-message]
-mutation-check *args:
-    @{{pretty}} mutation-check -- ./plugins/agent-patterns-plugin/skills/parallel-agent-dispatch/scripts/mutation-check.sh "$@"
+teeth-check *args:
+    @{{pretty}} teeth-check -- ./plugins/testing-plugin/skills/mutation-testing/scripts/teeth-check.py "$@"
 
 ####################
 # GitHub
