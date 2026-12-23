@@ -449,7 +449,8 @@ trap '[ -z "$pi_tmp" ] || rm -rf "$pi_tmp"' EXIT
 pi_runs() {
   jq -rRn '
     def text: (.content // "") | if type == "string" then . else ([.[]? | .text? // empty] | join("\n")) end;
-    def dash: if . == null or . == "" then "-" else . end;
+    # tojson: @tsv aborts on an object or array, which would drop every later row.
+    def dash: if . == null or . == "" then "-" elif type == "object" or type == "array" then tojson else . end;
     [inputs | fromjson? // empty | select(type == "object")]
     | ( [ .[] | .message? | select(type == "object" and .role == "toolResult" and .toolName == "SubagentWorkflow")
           | text as $t
@@ -721,7 +722,9 @@ session_mode() {
       "none ") origin="authored" ;;
       *) origin="adapted" ;;
     esac
-    unfinished=$(awk -F'\t' '{u += ($6 - $7)} END {print u + 0}' <<<"$grp")
+    # A run without agent counts must not read as "0 unfinished".
+    unfinished=$(awk -F'\t' '$6 !~ /^[0-9]+$/ || $7 !~ /^[0-9]+$/ {x = 1; next} {u += ($6 - $7)}
+      END {print (x && !u) ? "unknown" : u + 0}' <<<"$grp")
     resumed=$(awk -F'\t' '$5=="true" {r++} END {print r + 0}' <<<"$grp")
     latest_script=$(cut -f12 <<<"$last")
     ac=$(cut -f10 <<<"$last"); pc=$(cut -f11 <<<"$last")
@@ -734,7 +737,7 @@ session_mode() {
     fi
     signals=""
     [ "$runs" -gt 1 ] && signals+="reran "
-    [ "$unfinished" -gt 0 ] && signals+="unfinished_agents "
+    [ "$unfinished" != unknown ] && [ "$unfinished" -gt 0 ] && signals+="unfinished_agents "
     [ "$resumed" -gt 0 ] && signals+="resumed "
     [ "$origin" = "adapted" ] && signals+="adapted_known "
     [ -n "$(awk -F'\t' '$13=="error"' <<<"$grp")" ] && signals+="failed "
