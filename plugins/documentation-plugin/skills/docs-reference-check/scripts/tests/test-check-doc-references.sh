@@ -157,5 +157,32 @@ git -C "$EMPTY" init -q
 run "$EMPTY"
 has     "E1: zero docs is marked SCANNED_EMPTY" '^SCANNED_EMPTY=true$'
 
+# --- markdown forms --------------------------------------------------------------
+FORMS="$SANDBOX/forms"
+mkdir -p "$FORMS/docs"
+git -C "$FORMS" init -q
+printf 'x\n' > "$FORMS/docs/my file.md"
+printf '[dead](gone-in-nonascii.md)\n' > "$FORMS/docs/ä.md"
+cat > "$FORMS/docs/a.md" <<'MD'
+[encoded](my%20file.md) and [bracketed](<my file.md>)
+Write `[setup](../in-code-span.md)` like this.
+[`code`](gone-code-text.md)
+````markdown
+```bash
+true
+```
+[in outer fence](in-outer-fence.md)
+````
+[after fence](gone-after-fence.md)
+MD
+git -C "$FORMS" add -A
+run "$FORMS"
+clean   "F1: percent-encoded link resolves" '.*file\.md'
+clean   "F2: link inside a code span is an example" '.*in-code-span\.md'
+clean   "F3: longer outer fence holds a shorter one" '.*in-outer-fence\.md'
+flagged "F4: code link text is still checked" 'gone-code-text\.md'
+flagged "F5: text after the outer fence is checked" 'gone-after-fence\.md'
+flagged "F6: a doc with a non-ASCII name is scanned" 'gone-in-nonascii\.md'
+
 printf '\nPASSED=%d FAILED=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

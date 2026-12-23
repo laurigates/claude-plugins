@@ -96,7 +96,10 @@ while [[ $# -gt 0 ]]; do
     -q|--quiet) QUIET=1; shift ;;
     -h|--help) usage 0 ;;
     -*) echo "unknown option: $1" >&2; usage 2 ;;
-    *) ROOT="$1"; shift ;;
+    *)
+      # One tree per run: keeping only the last path would report the others clean.
+      [[ -z "$ROOT" ]] || { echo "error: one export-root per run, got '$ROOT' and '$1'" >&2; exit 2; }
+      ROOT="$1"; shift ;;
   esac
 done
 
@@ -112,6 +115,10 @@ for pf in "${PATTERN_FILES[@]:-}"; do
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     [[ "$line" == *"::"* ]] || { echo "error: pattern line lacks 'label::regex': $line" >&2; exit 2; }
+    # rg exits 2 on a regex it cannot compile, which scan() would read as "no hits".
+    rg_rc=0
+    rg -q -e "${line#*::}" /dev/null 2>/dev/null || rg_rc=$?
+    [[ "$rg_rc" -le 1 ]] || { echo "error: invalid regex in $pf: $line" >&2; exit 2; }
     PATTERNS+=("$line")
   done < "$pf"
 done
@@ -152,7 +159,7 @@ for entry in "${PATTERNS[@]}"; do
 done
 
 # ---------------------------------------------------------------------------
-# 2. Personal names (from --names file; literal, word-boundaried)
+# 2. Personal names (from --names file; literal substring match)
 # ---------------------------------------------------------------------------
 if [[ -n "$NAMES_FILE" ]]; then
   [[ -f "$NAMES_FILE" ]] || { echo "error: --names file not found: $NAMES_FILE" >&2; exit 2; }
@@ -179,6 +186,7 @@ fi
 if [[ "$DO_LINKS" == 1 ]]; then
   link_out="$(SCAN="$ROOT" BOUNDARY="$REPO_ROOT" python3 - <<'PY'
 import os, re
+from urllib.parse import unquote
 scan = os.path.realpath(os.environ["SCAN"])
 boundary = os.path.realpath(os.environ["BOUNDARY"])
 hits = []
@@ -195,9 +203,11 @@ for dirpath, dirs, files in os.walk(scan):
         for i, line in enumerate(text.splitlines(), 1):
             for m in re.finditer(r'\]\(([^)]+)\)', line):
                 t = m.group(1).strip()
-                if t.startswith(("http://", "https://", "#", "mailto:")):
+                if not t or t.startswith(("http://", "https://", "#", "mailto:")):
                     continue
-                path = t.split("#")[0]
+                # <path with spaces>, else drop an optional "title"
+                target = t[1:].split(">")[0] if t.startswith("<") else t.split()[0]
+                path = unquote(target.split("#")[0])
                 if not path:
                     continue
                 full = os.path.realpath(os.path.join(dirpath, path))

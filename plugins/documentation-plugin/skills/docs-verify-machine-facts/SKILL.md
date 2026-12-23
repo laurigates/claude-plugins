@@ -3,8 +3,8 @@ name: docs-verify-machine-facts
 description: Verify machine-read values (scutil, route, ifconfig, local config) against the authoritative IaC before publishing. Use when org docs quote DNS names, IPs, endpoints, or versions read off this host.
 allowed-tools: Read, Grep, Glob, Edit, TodoWrite
 created: 2026-08-19
-modified: 2026-08-19
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Verify Machine-Read Facts Against the Org Source-of-Truth Before Publishing
@@ -29,20 +29,18 @@ verbatim into an org doc:
 3. You document the interesting values without separating "this is the
    org's" from "this is mine."
 4. The doc now tells every reader that the org's internal DNS domain is
-   `intra.lakuz.com` with resolvers `100.95.0.251–.254` — which was the
+   `intra.home.example` with resolvers `192.0.2.251–.254` — which was the
    **author's home LAN**, not the org's anything.
 
 The tell: the value is specific and plausible, so reviewers don't
 question it — it reads as researched fact. The leak surfaces only when
 someone who knows the real environment says "that's not ours."
 
-> Canonical break (2026-06): an FVH Twingate troubleshooting DevGuide
-> published `intra.lakuz.com` + `100.95.0.x` as the org's internal DNS.
-> Both were the author's home network, picked up from a `scutil --dns`
-> dump where the home resolver sat in `resolver #1` above the Twingate
-> overlay. The real FVH resource domains (`*.dataportal.fi`, `*.fvh.io`,
-> `*.cluster.local`) live in `twingate/resources.tf`. Corrected in a
-> follow-up commit after the user caught it.
+> Canonical break (2026-06): a VPN troubleshooting guide published the
+> author's home search domain and resolver range as the org's internal DNS.
+> Both came from a `scutil --dns` dump where the home resolver sat in
+> `resolver #1` above the VPN overlay. The real resource domains were in the
+> Terraform that defines the VPN. A reader caught it after publication.
 
 ## The rule
 
@@ -51,7 +49,7 @@ documentation, cross-check it against the **authoritative source** —
 not the local readout:
 
 - **Network/DNS/routing facts** → the IaC that defines them
-  (`twingate/resources.tf`, Terraform, the DHCP/DNS config), not
+  (the VPN's Terraform, the DHCP/DNS config), not
   `scutil`/`route`/`ifconfig` on one host.
 - **Endpoints, domains, IP ranges** → the config that provisions them,
   not what resolved on your machine this session.
@@ -64,12 +62,12 @@ mechanism is environment-independent and cannot leak:
 
 ```
 # Leaky — pins host-specific literals as if they were org facts
-Internal DNS resolvers: 100.95.0.251–.254 ; search domain intra.lakuz.com
+Internal DNS resolvers: 192.0.2.251–.254 ; search domain intra.home.example
 
 # Safe — verifiable mechanism, no machine-specific artifact
-Twingate resolves configured resource domains (*.dataportal.fi, *.fvh.io,
-*.cluster.local — see twingate/resources.tf) into the 100.96/12 overlay.
-Verify by resolving the name: the answer should be a 100.96.x address.
+Twingate resolves configured resource domains (*.corp.example,
+*.cluster.local — see vpn/resources.tf) into the 100.96.0.0/12 overlay.
+Verify by resolving the name: the answer should be in that range.
 ```
 
 ## Separating yours from theirs in a multi-source readout
