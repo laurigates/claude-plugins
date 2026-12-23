@@ -217,3 +217,4 @@ wasm32-wasi	wasm32	wasm32-wasi\b	The target is wasm32-wasip1
 embedded-hal-v2	embedded_hal	embedded_hal::digital::v2	embedded-hal 1.0: embedded_hal::digital
 license-checker	license-checker	npx (--yes )?license-checker( |`|$)	Use the maintained license-checker-rseidelsohn
 git-grep-n-sort-u	git grep	git grep -[a-zA-Z]*n[a-zA-Z]* .*sort -u	Drop -n, or every line stays unique
+force-color-nonempty-test	FORCE_COLOR	\[ -n "\$\{FORCE_COLOR	FORCE_COLOR=0 must not turn colour on: case "${FORCE_COLOR:-0}" in 0) ;; *) … (scripts/lib/ui.sh)
