@@ -247,6 +247,21 @@ out="$(uv run --quiet --script "$CHECKER" "$proj/docs/blueprint/manifest.json" -
 grep -q 'not both' <<<"$out" && ok "L: the error says to pass one form" || notok "L: unclear error: $out"
 rm -rf "$proj"
 
+# ---- M: one current format version ------------------------------------------
+# The schema stayed at 3.4.0 after the upgrade skill moved to 3.5.0, and with it
+# the version blueprint-status told the model to compare against.
+PLUGIN="${SCRIPT_DIR}/../.."
+target="$(sed -n 's/^target="\([0-9.]*\)"$/\1/p' "$PLUGIN/skills/blueprint-upgrade/SKILL.md")"
+[ -n "$target" ] && ok "M: upgrade target found ($target)" || notok "M: no target= in blueprint-upgrade"
+same_version() { # <label> <found>
+    [ "$2" = "$target" ] && ok "M: $1 is $target" || notok "M: $1 is '$2', upgrade target is $target"
+}
+same_version "schema x-blueprint-format-version" "$(jq -r '."x-blueprint-format-version"' "$PLUGIN/schemas/manifest.schema.json")"
+same_version "drift probe" "$(sed -n 's/^CURRENT_FORMAT_VERSION="\(.*\)"$/\1/p' "$PLUGIN/hooks/blueprint-drift-probe.sh")"
+same_version "blueprint-status" "$(sed -n 's/^- Current format version: \*\*\(.*\)\*\*$/\1/p' "$PLUGIN/skills/blueprint-status/SKILL.md")"
+same_version "blueprint-init heading" "$(sed -n 's/^## manifest.json (v\(.*\) schema)$/\1/p' "$PLUGIN/skills/blueprint-init/references/manifest-template.md")"
+same_version "blueprint-init template" "$(sed -n 's/^  "format_version": "\(.*\)",$/\1/p' "$PLUGIN/skills/blueprint-init/references/manifest-template.md" | head -1)"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1
 exit 0

@@ -3,7 +3,7 @@
   "$id": "blueprint-plugin/manifest.schema.json",
   "title": "Blueprint Manifest",
   "description": "Schema for docs/blueprint/manifest.json — the control surface every blueprint skill reads. Blocks with a fixed key set are closed (additionalProperties: false) so a typo like `autonomy_levle` or `adr_dris` is an error instead of a silent default; blocks whose keys are user/registry data stay open.",
-  "x-blueprint-format-version": "3.4.0",
+  "x-blueprint-format-version": "3.5.0",
   "type": "object",
   "required": ["format_version"],
   "additionalProperties": false,

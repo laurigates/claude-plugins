@@ -27,11 +27,18 @@
 #                          untouched, reported (WARN) for a human
 #   key_conflict           both `<key>` and `<key>.md` are registered -> left
 #                          untouched, reported (WARN) for a human
-#   retired_structure_key  `structure` carries a key the closed manifest schema
-#                          no longer lists (`has_ai_docs`, written by the
-#                          v3.0.0 upgrade template and the v1.0->v1.1
-#                          migration; issue #3610) -> deleted. Nothing reads
-#                          it. Runs whether or not generated.rules exists.
+#   retired_key            the manifest carries a key an older skill or template
+#                          wrote and the closed manifest schema rejects (see
+#                          RETIRED_KEYS below; issue #3610) -> deleted. No
+#                          current skill reads them. Runs whether or not
+#                          generated.rules exists. Two values are kept safe:
+#                          generated_artifacts stays while format_version is
+#                          1.x (the v2.0 migration reads it), and a
+#                          last_derived_at date moves to
+#                          task_registry["derive-rules"].last_completed_at
+#                          when that is empty. A key outside the list is never deleted: it
+#                          may be a typo of a real one, which
+#                          check-manifest-schema.py reports.
 #
 # An existing `content_hash` is never overwritten; rule files are never touched.
 #
@@ -40,7 +47,7 @@
 # Structured KEY=VALUE per .claude/rules/structured-script-output.md:
 #
 #   MANIFEST, RULES_DIR, MODE=dry-run|apply, ENTRIES,
-#   KEY_MISSING_EXTENSION, RECORD_MISSING_HASH, RETIRED_STRUCTURE_KEYS,
+#   KEY_MISSING_EXTENSION, RECORD_MISSING_HASH, RETIRED_KEYS,
 #   RETIRED_REMOVED (keys deleted; always 0 under --dry-run), UNRESOLVED, CONFLICTS,
 #   MIGRATED (records rewritten; always 0 under --dry-run),
 #   STATUS=OK|WARN|ERROR, REASON (non-OK only), ISSUE_COUNT, ISSUES:
@@ -62,7 +69,7 @@ usage() {
 Usage: migrate-generated-rules-keys.sh [--project-dir DIR] [--manifest PATH] [--dry-run]
 
 Re-keys pre-contract generated.rules entries (no .md extension) and backfills
-missing content_hash values, and deletes retired structure keys (has_ai_docs).
+missing content_hash values, and deletes retired manifest keys.
 --dry-run reports without writing.
 USAGE
 }
@@ -149,27 +156,63 @@ sha256_of() { # <file>
     fi
 }
 
-# ── Retired structure keys (issue #3610) ─────────────────────────────────────
-# Keys older templates wrote into `structure` that the closed manifest schema
-# no longer accepts. Nothing reads them, so the fix is to delete them. This runs
+# ── Retired keys (issue #3610) ───────────────────────────────────────────────
+# Dot paths that older templates and skills wrote and the closed manifest schema
+# does not accept. No current skill reads them, so the fix is to delete them. This runs
 # before the generated.rules logic so it applies on every path, including a
 # manifest with no generated.rules at all.
-RETIRED_STRUCTURE_KEYS=(has_ai_docs)
+#   structure.has_ai_docs   v3.0.0 upgrade template, v1.0->v1.1 migration
+#   generated_artifacts     derive-plans, blueprint-rules; also a real v1.x key,
+#                           which v1.x-to-v2.0 Step 6 reads: kept on 1.x
+#   import_metadata         derive-plans (now task_registry["derive-plans"])
+#   derived_rules           derive-rules (now task_registry["derive-rules"])
+#   generated.rules.<stat>  the same derive-rules block, written under
+#                           generated.rules, where every key must be a rule file
+#   id_registry.last_adr    ADR numbers come from the files on disk
+RETIRED_KEYS=(
+    structure.has_ai_docs
+    generated_artifacts
+    import_metadata
+    derived_rules
+    generated.rules.last_derived_at
+    generated.rules.commits_analyzed
+    generated.rules.conventional_commits_percentage
+    generated.rules.rules_generated
+    generated.rules.rules_by_category
+    generated.rules.source_commits
+    id_registry.last_adr
+)
+retired_json="$(printf '%s\n' ${RETIRED_KEYS[@]+"${RETIRED_KEYS[@]}"} | jq -R . | jq -sc .)"
 n_retired=0
 retired_findings=()
-for rk in ${RETIRED_STRUCTURE_KEYS[@]+"${RETIRED_STRUCTURE_KEYS[@]}"}; do
-    if jq -e --arg k "$rk" '(.structure | type) == "object" and (.structure | has($k))' "$manifest" >/dev/null 2>&1; then
-        n_retired=$((n_retired + 1))
-        retired_findings+=("SEVERITY=WARN TYPE=retired_structure_key KEY=structure.$rk MSG=not in the manifest schema (retired, #3610); delete it")
-    fi
-done
+while IFS= read -r rk; do
+    [ -n "$rk" ] || continue
+    n_retired=$((n_retired + 1))
+    retired_findings+=("SEVERITY=WARN TYPE=retired_key KEY=$rk MSG=not in the manifest schema (retired, #3610); delete it")
+done < <(jq -r --argjson keys "$retired_json" '
+    . as $m | $keys[] | . as $k | split(".") as $p
+    | select($k != "generated_artifacts"
+        or (($m.format_version // "1") | tostring | test("^1(\\.|$)") | not))
+    | select(($m | try getpath($p[:-1]) catch null) as $parent
+        | ($parent | type) == "object" and ($parent | has($p[-1])))
+    | $k' "$manifest")
 retired_removed=0
 if ! $dry_run && [ "$n_retired" -gt 0 ]; then
     tmp="${manifest}.tmp.$$"
     at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    retired_json="$(printf '%s\n' ${RETIRED_STRUCTURE_KEYS[@]+"${RETIRED_STRUCTURE_KEYS[@]}"} | jq -R . | jq -sc .)"
-    if jq --argjson keys "$retired_json" --arg at "$at" '
-        .structure |= with_entries(select(.key as $k | $keys | index($k) | not))
+    # Only the paths found above: delpaths errors on a parent that is not an
+    # object, which the select has already ruled out.
+    found_json="$(printf '%s\n' ${retired_findings[@]+"${retired_findings[@]}"} | sed -E 's/.* KEY=([^ ]+) .*/\1/' | jq -R . | jq -sc .)"
+    if jq --argjson keys "$found_json" --arg at "$at" '
+        ([.derived_rules, (.generated | objects | .rules)]
+            | map(objects | .last_derived_at | strings | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T")))
+            | first) as $derived_at
+        | if $derived_at != null
+              and (.task_registry | type) == "object"
+              and (.task_registry["derive-rules"] | type) == "object"
+              and .task_registry["derive-rules"].last_completed_at == null
+          then .task_registry["derive-rules"].last_completed_at = $derived_at else . end
+        | delpaths([$keys[] | split(".")])
         | .updated_at = $at
         ' "$manifest" >"$tmp" 2>/dev/null && [ -s "$tmp" ]; then
         mv "$tmp" "$manifest"
@@ -193,7 +236,7 @@ if [ "$rules_type" != "object" ]; then
     printf 'RULES_DIR=%s\n' "$rules_dir"
     printf 'MODE=%s\n' "$mode"
     printf 'ENTRIES=0\n'
-    printf 'RETIRED_STRUCTURE_KEYS=%d\n' "$($dry_run && echo "$n_retired" || echo 0)"
+    printf 'RETIRED_KEYS=%d\n' "$($dry_run && echo "$n_retired" || echo 0)"
     printf 'RETIRED_REMOVED=%d\n' "$retired_removed"
     printf 'MIGRATED=0\n'
     early=()
@@ -271,7 +314,8 @@ while IFS=$'\t' read -r key has_hash; do
         plan="$(jq -c --arg k "$key" --arg to "$target" --arg h "$hash" \
             '. + {($k): {to: $to, hash: $h}}' <<<"$plan")"
     fi
-done < <(jq -r '.generated.rules | to_entries[]
+done < <(jq -r --argjson retired "$retired_json" '.generated.rules | to_entries[]
+    | select(("generated.rules." + .key) as $k | $retired | index($k) | not)
     | [.key, ((.value | type) == "object" and ((.value.content_hash // "") | tostring) != "" | tostring)]
     | @tsv' "$manifest")
 
@@ -325,9 +369,9 @@ else
     printf 'RECORD_MISSING_HASH=0\n'
 fi
 if $dry_run; then
-    printf 'RETIRED_STRUCTURE_KEYS=%d\n' "$n_retired"
+    printf 'RETIRED_KEYS=%d\n' "$n_retired"
 else
-    printf 'RETIRED_STRUCTURE_KEYS=0\n'
+    printf 'RETIRED_KEYS=0\n'
 fi
 printf 'RETIRED_REMOVED=%d\n' "$retired_removed"
 printf 'UNRESOLVED=%d\n' "$n_unresolved"

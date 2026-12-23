@@ -1,6 +1,6 @@
 ---
 created: 2025-12-17
-modified: 2026-11-15
+modified: 2026-12-22
 reviewed: 2026-02-09
 description: "Rule files in .claude/rules/: add, edit, list, or validate paths: frontmatter. Use when adding a path-scoped rule file, listing which rules load, or fixing rule globs."
 allowed-tools: Read, Write, Edit, Glob, AskUserQuestion
@@ -125,8 +125,8 @@ Write the rule from the global or the scoped (`paths` frontmatter) template in [
 
 ### Step 9: Update manifest
 
-- Add created/modified rules to `generated_artifacts.rules`
-- Update `updated_at` timestamp
+- Update the `updated_at` timestamp
+- Leave `generated.rules` alone: it records rules blueprint generated, and a rule written by hand has no template to drift from
 
 ### Step 10: Report
 

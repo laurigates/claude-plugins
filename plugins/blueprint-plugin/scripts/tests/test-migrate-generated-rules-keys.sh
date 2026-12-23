@@ -347,9 +347,9 @@ proj="$(make_project)"
 proj="$(cd -P -- "$proj" && pwd -P)" || { echo "FATAL: cannot resolve $proj" >&2; exit 1; }
 man="$proj/docs/blueprint/manifest.json"
 if [ -f "$LIVE_MANIFEST" ]; then
-    jq '.format_version = "3.4.0" | .structure.has_ai_docs = false' "$LIVE_MANIFEST" >"$man"
+    jq '.format_version = "3.5.0" | .structure.has_ai_docs = false' "$LIVE_MANIFEST" >"$man"
 else
-    jq '.format_version = "3.4.0" | .structure.has_ai_docs = false' "$man" >"$man.new" && mv "$man.new" "$man"
+    jq '.format_version = "3.5.0" | .structure.has_ai_docs = false' "$man" >"$man.new" && mv "$man.new" "$man"
 fi
 have_uv=false
 command -v uv >/dev/null 2>&1 && have_uv=true
@@ -363,8 +363,8 @@ before="$(cat "$man")"
 out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
 rc=$?
 assert_eq "case12: dry-run exits 0" "0" "$rc"
-assert_contains "case12: dry-run reports the retired key" "TYPE=retired_structure_key KEY=structure.has_ai_docs" "$out"
-assert_contains "case12: dry-run counts it" "RETIRED_STRUCTURE_KEYS=1" "$out"
+assert_contains "case12: dry-run reports the retired key" "TYPE=retired_key KEY=structure.has_ai_docs" "$out"
+assert_contains "case12: dry-run counts it" "RETIRED_KEYS=1" "$out"
 assert_contains "case12: dry-run is STATUS=WARN" "STATUS=WARN" "$out"
 assert_eq "case12: dry-run leaves the manifest byte-identical" "$before" "$(cat "$man")"
 out="$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
@@ -392,11 +392,90 @@ proj="$(make_project)"
 man="$proj/docs/blueprint/manifest.json"
 jq 'del(.generated) | .structure.has_ai_docs = "[detected]"' "$man" >"$man.new" && mv "$man.new" "$man"
 out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
-assert_contains "case12: no generated.rules, dry-run still reports the key" "TYPE=retired_structure_key" "$out"
+assert_contains "case12: no generated.rules, dry-run still reports the key" "TYPE=retired_key" "$out"
 assert_contains "case12: no generated.rules, dry-run is STATUS=WARN" "STATUS=WARN" "$out"
 bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
 assert_eq "case12: no generated.rules, apply removes the key" "false" "$(jq '.structure | has("has_ai_docs")' "$man")"
 rm -rf "$proj"
+
+# ── CASE 13: every key in RETIRED_KEYS goes, and nothing else does ───────────
+# derive-plans, derive-rules and blueprint-rules told the model to write these
+# until 2026-12; the closed schema rejects them all.
+proj="$(make_project)"
+man="$proj/docs/blueprint/manifest.json"
+base="$proj/base.json"
+if [ -f "$LIVE_MANIFEST" ]; then jq '.generated.rules = {}' "$LIVE_MANIFEST" >"$base"; else jq '.generated.rules = {}' "$man" >"$base"; fi
+jq '.generated_artifacts = [{"type": "prd"}] | .import_metadata = {"commits_analyzed": 3}
+    | .derived_rules = {"rules_generated": 4} | .structure.has_ai_docs = true
+    | .id_registry.last_adr = 7
+    | .generated.rules += {"last_derived_at": "x", "commits_analyzed": 3,
+        "conventional_commits_percentage": 100, "rules_generated": 4,
+        "rules_by_category": {"code-style": 1}, "source_commits": []}' "$base" >"$man"
+out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
+assert_contains "case13: dry-run counts all eleven" "RETIRED_KEYS=11" "$out"
+assert_contains "case13: a retired stat is not also an unresolved rule" "UNRESOLVED=0" "$out"
+out="$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
+assert_contains "case13: apply removes all eleven" "RETIRED_REMOVED=11" "$out"
+assert_eq "case13: the rest of the manifest is unchanged" \
+    "$(jq -S 'del(.updated_at)' "$base")" "$(jq -S 'del(.updated_at)' "$man")"
+if $have_uv; then
+    uv run --quiet --script "$CHECKER" --project-dir "$proj" >/dev/null 2>&1
+    assert_eq "case13: schema checker passes after the delete" "0" "$?"
+fi
+# A key outside the list may be a typo of a real one: keep it.
+jq '.automation_ = {} | .id_registry.last_prdd = 1' "$base" >"$man"
+bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+assert_eq "case13: unknown keys are kept" "true" "$(jq 'has("automation_") and (.id_registry | has("last_prdd"))' "$man")"
+# A parent of the wrong type must not abort the scan.
+jq '.structure = "x" | .generated_artifacts = []' "$base" >"$man"
+out="$(bash "$SCRIPT" --project-dir "$proj" 2>&1)"
+assert_contains "case13: a non-object parent does not stop the others" "RETIRED_REMOVED=1" "$out"
+rm -rf "$proj"
+
+# ── CASE 15: a key an upgrade step still needs is not lost ───────────────────
+# v1.x: v1.x-to-v2.0 Step 6 reads generated_artifacts.skills, so it stays until
+# the manifest is past 1.x. A manifest with no format_version counts as 1.x.
+proj="$(make_project)"
+man="$proj/docs/blueprint/manifest.json"
+base="$proj/base.json"
+cp "$man" "$base"
+for fv in '"1.1.0"' null; do
+    jq --argjson fv "$fv" '.format_version = $fv | .generated_artifacts = {"skills": ["a"]}
+        | .import_metadata = {}' "$base" >"$man"
+    out="$(bash "$SCRIPT" --project-dir "$proj" --dry-run 2>&1)"
+    assert_eq "case15: format $fv, dry-run does not list generated_artifacts" "0" "$(grep -c 'KEY=generated_artifacts' <<<"$out")"
+    bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+    assert_eq "case15: format $fv keeps generated_artifacts, drops the rest" '["a"] false' \
+        "$(jq -r '"\(.generated_artifacts.skills | tojson) \(has("import_metadata"))"' "$man")"
+done
+jq '.format_version = "2.0.0" | .generated_artifacts = {"skills": ["a"]}' "$base" >"$man"
+bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+assert_eq "case15: format 2.0.0 drops generated_artifacts" "false" "$(jq 'has("generated_artifacts")' "$man")"
+# derived_rules held the only record that rules were derived: carry its date to
+# the task registry, where /blueprint:execute reads it.
+last='.task_registry["derive-rules"].last_completed_at'
+for src in '.derived_rules' '.generated.rules'; do
+    jq "$last = null | $src.last_derived_at = \"2026-01-02T03:04:05Z\"" "$base" >"$man"
+    bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+    assert_eq "case15: date from $src is carried over" "2026-01-02T03:04:05Z" "$(jq -r "$last" "$man")"
+done
+jq "$last = \"2026-06-01T00:00:00Z\" | .derived_rules.last_derived_at = \"2026-01-02T03:04:05Z\"" "$base" >"$man"
+bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+assert_eq "case15: an existing date is not overwritten" "2026-06-01T00:00:00Z" "$(jq -r "$last" "$man")"
+jq 'del(.task_registry) | .derived_rules.last_derived_at = "2026-01-02T03:04:05Z"' "$base" >"$man"
+bash "$SCRIPT" --project-dir "$proj" >/dev/null 2>&1
+assert_eq "case15: no task_registry entry is invented" "false" "$(jq 'has("task_registry")' "$man")"
+rm -rf "$proj"
+
+# ── CASE 14: no skill tells the model to write a retired key ─────────────────
+# Migration documents describe old manifests and are exempt.
+SKILLS="${SCRIPT_DIR}/../../skills"
+writers="$(grep -rnE '^ *"(generated_artifacts|import_metadata|derived_rules|has_ai_docs|last_adr)" *:' "$SKILLS" --include='*.md' \
+    | grep -vE '/blueprint-migration/migrations/' || true)"
+assert_eq "case14: no manifest template carries a retired key" "" "$writers"
+readers="$(grep -rnE '\.(import_metadata|derived_rules|structure\.has_ai_docs|id_registry\.last_adr)\b' "$SKILLS" --include='*.md' \
+    | grep -vE '/blueprint-migration/migrations/' || true)"
+assert_eq "case14: no skill reads a retired key" "" "$readers"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

@@ -356,39 +356,20 @@ Considered, Related ADRs).
 
 ```json
 {
-  "format_version": "3.0.0",
   "updated_at": "{ISO timestamp}",
   "structure": {
     "has_prds": true,
     "has_adrs": true,
     "has_prps": true
-  },
-  "import_metadata": {
-    "imported_at": "{ISO timestamp}",
-    "commits_analyzed": {count},
-    "date_range": ["{start}", "{end}"],
-    "git_quality_score": {score},
-    "features_extracted": {count},
-    "decisions_identified": {count},
-    "future_work_suggested": {count},
-    "overall_confidence": {score}
-  },
-  "generated_artifacts": [
-    {
-      "type": "prd",
-      "file": "docs/prds/project-overview.md",
-      "confidence": {score},
-      "source": "import"
-    },
-    {
-      "type": "adr",
-      "file": "docs/adrs/0001-{title}.md",
-      "confidence": {score},
-      "source": "import"
-    }
-  ]
+  }
 }
 ```
+
+Set only these keys and leave `format_version` as it is. The import's commit
+counts go to the task registry ([Task Registry Update](#task-registry-update)) and each document's metadata to its own
+frontmatter, from which `id_registry` is reconciled. The manifest schema is
+closed: an extra top-level key such as `import_metadata` or
+`generated_artifacts` makes the manifest invalid.
 
 ## Task Registry Update
 

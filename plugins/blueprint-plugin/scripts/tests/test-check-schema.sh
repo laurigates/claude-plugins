@@ -406,6 +406,45 @@ grep -qE '^## (Decision Drivers|Considered Options)$' "$DERIVE_DIR/REFERENCE.md"
     || ok "adr template: derive-plans REFERENCE.md emits no MADR headings"
 
 # ==========================================================================
+# Feature tracker: flat lists, flat keyed records and nested groups all
+# validate. The schema used to accept an array only of categories, so every
+# flat list, the form nearly every real tracker uses, failed as one error that
+# quoted the whole collection.
+# ==========================================================================
+tracker() { # <features json> -- validate a tracker holding that collection
+    jq -n --argjson f "$1" '{version: "1.1.0", last_updated: "2026-01-01",
+        project: "p", source_document: "PRD.md", phases: [], features: $f}' >"$WORK/tracker.json"
+    uv run --quiet --script "$CHECKER" --schema "${SCHEMA_DIR}/feature-tracker.schema.json" \
+        --json-file "$WORK/tracker.json" 2>&1
+}
+accepts() { # <label> <features json>
+    out="$(tracker "$2")"
+    has_issue "$out" "STATUS=OK" && ok "tracker: accepts $1" || notok "tracker: must accept $1 -- got: $out"
+}
+rejects() { # <label> <features json> <expected message>
+    out="$(tracker "$2")"
+    has_issue "$out" "STATUS=ERROR" && has_issue "$out" "$3" \
+        && ok "tracker: rejects $1" || notok "tracker: must reject $1 with '$3' -- got: $out"
+}
+accepts "a flat list"               '[{"id":"FR-001","title":"A","status":"complete","priority":"P0"}]'
+accepts "a flat list keyed by code" '[{"code":"FR1.1","name":"A","status":"partial"}]'
+accepts "an NFR id"                 '[{"id":"NFR-1","description":"A","status":"blocked"}]'
+accepts "flat keyed records"        '{"FR-001":{"title":"A","status":"not_started"}}'
+accepts "nested groups"             '{"FR1":{"name":"G","features":{"FR1.1":{"name":"A","status":"complete","phase":"phase-1"}}}}'
+accepts "a prefixed group"          '{"FR-GL":{"name":"G","features":{"FR-GL-001":{"name":"A","status":"complete","phase":"phase-1"}}}}'
+accepts "a group inside a group"    '{"FR1":{"name":"G","features":{"FR1.1":{"name":"S","features":{"FR1.1.1":{"name":"A","status":"complete","phase":"phase-1"}}}}}}'
+rejects "a listed feature without an id" '[{"title":"A","status":"complete"}]' 'AT=/features/0 DETAIL=a listed feature needs an `id`'
+rejects "a feature without a name"       '[{"id":"FR-001","status":"complete"}]' 'AT=/features/0 DETAIL=a feature needs a `name`'
+rejects "a listed feature without a status" '[{"id":"FR-001","title":"A"}]' "AT=/features/0 DETAIL='status' is a required property"
+rejects "an unknown status in a list"    '[{"id":"FR-001","title":"A","status":"implemented"}]' "AT=/features/0/status"
+rejects "an unknown status in a record"  '{"FR-001":{"title":"A","status":"completed"}}' "AT=/features/FR-001/status"
+rejects "an unknown status on a group"   '{"FR1":{"name":"G","status":"implemented","features":{}}}' "AT=/features/FR1/status"
+accepts "a group with its own status"    '{"FR1":{"name":"G","status":"partial","features":{}}}'
+rejects "an unknown status in a group"   '{"FR1":{"name":"G","features":{"FR1.1":{"name":"A","status":"done","phase":"phase-1"}}}}' "AT=/features/FR1/features/FR1.1/status"
+rejects "a key that is not an FR code"   '{"login":{"title":"A","status":"complete"}}' "'login' does not match"
+rejects "a string collection"            '"FR-001"' "AT=/features"
+
+# ==========================================================================
 # Degradation contract — a diagnostic must stay quiet rather than wrong.
 # ==========================================================================
 out="$(uv run --quiet --script "$CHECKER" --schema "${SCHEMA_DIR}/feature-tracker.schema.json" --json-file "$WORK/absent.json" 2>&1)"
