@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: api-testing
 description: HTTP API testing with Supertest (TS) and httpx/pytest (Python). Use when the user mentions API testing, Supertest, httpx, REST/GraphQL validation, or HTTP response errors.
 user-invocable: false
-allowed-tools: Bash(curl *), Bash(http *), Bash(jq *), Read, Edit, Write, Grep, Glob, TodoWrite
+allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 ---
 
 # API Testing
@@ -37,11 +37,13 @@ Expert knowledge for testing HTTP APIs with Supertest (TypeScript/JavaScript) an
 
 ```bash
 # Using Bun
-bun add -d supertest @types/supertest
+bun add -d supertest @types/supertest vitest
 
 # Using npm
-npm install -D supertest @types/supertest
+npm install -D supertest @types/supertest vitest
 ```
+
+The examples use an Express app, which also needs `express` and `@types/express`.
 
 ### Basic Setup with Express
 
@@ -184,11 +186,17 @@ describe('Response validation', () => {
 
 ```bash
 # Using uv
-uv add --dev httpx pytest-asyncio
+uv add --dev pytest pytest-asyncio httpx2
 
 # Using pip
-pip install httpx pytest-asyncio
+pip install pytest pytest-asyncio httpx2
 ```
+
+FastAPI's `TestClient` comes from Starlette, which now runs on `httpx2`, the
+continuation of httpx with the same API. With only `httpx` installed it still
+works on current Starlette, with a `StarletteDeprecationWarning`. In a project
+pinned to an older Starlette, install `httpx` instead and import from `httpx`
+where the examples import from `httpx2`.
 
 ### Basic Setup with FastAPI
 
@@ -255,21 +263,21 @@ For detailed examples including authentication testing, file uploads, cookie tes
 
 | Context | Command |
 |---------|---------|
+| Quick test (Vitest) | `npx vitest run --reporter=dot --bail=1 api` |
 | Quick test (Bun) | `bun test --dots --bail=1 api` |
 | Quick test (pytest) | `pytest -x --tb=short tests/api/` |
-| Run single test file | `bun test --dots path/to/test.ts` |
-| Verbose on failure | `bun test --bail=1 api` |
+| Run single test file | `bun test --dots ./path/to/api.test.ts` |
 
 ## See Also
 
-- `vitest-testing` - Unit testing framework
-- `python-testing` - Python pytest patterns
-- `playwright-testing` - E2E API testing
-- `test-quality-analysis` - Test quality patterns
+- `testing-plugin:vitest-testing` - Unit testing framework
+- `python-plugin:python-testing` - Python pytest patterns
+- `testing-plugin:playwright-testing` - E2E API testing
+- `testing-plugin:test-quality-analysis` - Test quality patterns
 
 ## References
 
 - Supertest: https://github.com/ladjs/supertest
-- httpx: https://www.python-httpx.org/
+- httpx2: https://github.com/pydantic/httpx2
 - FastAPI Testing: https://fastapi.tiangolo.com/tutorial/testing/
 - Node.js Testing Best Practices: https://github.com/goldbergyoni/nodejs-testing-best-practices

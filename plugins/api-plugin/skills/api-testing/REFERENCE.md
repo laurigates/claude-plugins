@@ -2,7 +2,17 @@
 
 Detailed reference material for API testing with Supertest (TypeScript/JavaScript) and httpx/pytest (Python).
 
+The endpoints, tokens and response shapes are placeholders for your own API.
+
 ## TypeScript/JavaScript (Supertest) - Extended Examples
+
+Each block assumes this header unless it shows its own imports:
+
+```typescript
+import { beforeAll, describe, expect, it } from 'vitest'
+import request from 'supertest'
+import { app } from './app'
+```
 
 ### Authentication Testing
 
@@ -45,13 +55,12 @@ describe('Authentication', () => {
 ### File Upload Testing
 
 ```typescript
-import fs from 'fs'
-import path from 'path'
+import { fileURLToPath } from 'node:url'
 
 it('uploads a file', async () => {
   const response = await request(app)
     .post('/api/upload')
-    .attach('file', path.resolve(__dirname, 'test-file.pdf'))
+    .attach('file', fileURLToPath(new URL('./test-file.pdf', import.meta.url)))
     .field('description', 'Test document')
     .expect(200)
 
@@ -123,11 +132,11 @@ describe('Error handling', () => {
 
 ## Python (httpx + pytest) - Extended Examples
 
-### Async Testing with httpx
+### Async Testing with httpx2
 
 ```python
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from main import app
 
 @pytest.mark.asyncio
@@ -151,9 +160,15 @@ async def test_async_create_user():
 
 ### Fixtures for Common Setup
 
+Put `client`, `async_client` and `auth_token` in `conftest.py`; the later
+examples take them as arguments. An async fixture needs
+`@pytest_asyncio.fixture`: under pytest-asyncio's default strict mode a plain
+`@pytest.fixture` on an `async def` fails at setup.
+
 ```python
 import pytest
-from httpx import ASGITransport, AsyncClient
+import pytest_asyncio
+from httpx2 import ASGITransport, AsyncClient
 from fastapi.testclient import TestClient
 from main import app
 
@@ -162,7 +177,7 @@ def client():
     """Synchronous test client"""
     return TestClient(app)
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def async_client():
     """Async test client"""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -277,14 +292,20 @@ def test_cookie_handling(client):
 
 ```python
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 from main import app, get_db, Base
 
-# Test database
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# In-memory database. StaticPool shares the one connection between the test
+# and the threads FastAPI runs sync endpoints in.
+engine = create_engine(
+    "sqlite://",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+TestingSessionLocal = sessionmaker(autoflush=False, bind=engine)
 
 @pytest.fixture
 def db():
@@ -297,14 +318,12 @@ def db():
 def client(db):
     """Override database dependency"""
     def override_get_db():
-        try:
-            db = TestingSessionLocal()
-            yield db
-        finally:
-            db.close()
+        with TestingSessionLocal() as session:
+            yield session
 
     app.dependency_overrides[get_db] = override_get_db
-    return TestClient(app)
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 def test_create_and_retrieve_user(client):
     # Create user
@@ -325,10 +344,15 @@ def test_create_and_retrieve_user(client):
 
 ### JSON Schema Validation (TypeScript)
 
+Ajv has no string formats built in: without `ajv-formats`, compiling a schema
+that uses `format` throws `unknown format "email"`.
+
 ```typescript
-import Ajv from 'ajv'
+import { Ajv } from 'ajv'
+import addFormats from 'ajv-formats'
 
 const ajv = new Ajv()
+addFormats.default(ajv)
 
 const userSchema = {
   type: 'object',
@@ -353,8 +377,10 @@ it('validates user schema', async () => {
 
 ### Pydantic Validation (Python)
 
+`EmailStr` needs the `pydantic[email]` extra.
+
 ```python
-from pydantic import BaseModel, EmailStr, validator
+from pydantic import BaseModel, EmailStr, field_validator
 
 class UserResponse(BaseModel):
     id: int
@@ -362,7 +388,8 @@ class UserResponse(BaseModel):
     email: EmailStr
     created_at: str
 
-    @validator('name')
+    @field_validator('name')
+    @classmethod
     def name_must_not_be_empty(cls, v):
         if not v.strip():
             raise ValueError('Name cannot be empty')
@@ -420,7 +447,7 @@ def test_response_time(client):
 
 **Database State**
 - Reset database between tests
-- Use transactions that rollback
+- Use transactions that roll back
 - Seed minimal test data
 - Ensure each test is independent and self-contained
 
@@ -454,6 +481,8 @@ def test_with_mocked_external_service(mock_fetch, client):
 **Common Patterns**
 
 ```typescript
+import type { Express } from 'express'
+
 // Test factory for creating test data
 function createTestUser(overrides = {}) {
   return {
@@ -530,18 +559,26 @@ def test_graphql_query(client):
 ## Troubleshooting
 
 **Port already in use**
+
+Pass `app` to `request()` rather than a listening server: Supertest then binds
+an ephemeral port itself. When a test needs a real server, ask for a random
+port and wait for it to listen:
+
 ```typescript
-// Use random port for testing
+import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
+
 const server = app.listen(0) // 0 = random available port
-const port = server.address().port
+await once(server, 'listening')
+const { port } = server.address() as AddressInfo
 ```
 
 **Database connection issues**
 ```python
-# Use separate test database
+# Use a separate test database, in a directory pytest cleans up
 @pytest.fixture(scope="session")
-def db_engine():
-    engine = create_engine("sqlite:///./test.db")
+def db_engine(tmp_path_factory):
+    engine = create_engine(f"sqlite:///{tmp_path_factory.mktemp('db')}/test.db")
     yield engine
     engine.dispose()
 ```
