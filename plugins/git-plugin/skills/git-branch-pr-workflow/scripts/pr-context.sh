@@ -135,8 +135,8 @@ if command -v gh >/dev/null 2>&1; then
     if [ -n "$pr_num" ] && [ "$pr_num" != "null" ]; then
       echo ""
       echo "--- CI CHECKS ---"
-      gh pr checks "$pr_num" --json name,state,conclusion 2>/dev/null | \
-        jq -r '.[] | "\(.state)\t\(.conclusion // "pending")\t\(.name)"' 2>/dev/null | head -10 | sed 's/^/  /'
+      gh pr checks "$pr_num" --json name,state,bucket 2>/dev/null | \
+        jq -r '.[] | "\(.state)\t\(.bucket)\t\(.name)"' 2>/dev/null | head -10 | sed 's/^/  /'
     fi
   fi
 else

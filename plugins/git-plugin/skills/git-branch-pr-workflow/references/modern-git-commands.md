@@ -16,6 +16,8 @@ git switch -                       # vs git checkout -
 
 # Creating branches with tracking
 git switch -c feature --track origin/feature
+
+# Create, or reset an existing branch of that name to HEAD
 git switch -C force-recreate-branch
 ```
 
@@ -33,8 +35,8 @@ git restore file.txt               # vs git checkout -- file.txt
 git restore .                      # vs git checkout -- .
 
 # Restore from specific commit
-git restore --source=HEAD~2 file.txt    # vs git checkout HEAD~2 -- file.txt
-git restore --source=main --staged .    # vs git reset main .
+git restore --source=HEAD~2 file.txt    # like git checkout HEAD~2 -- file.txt, but does not stage
+git restore --source=main --staged .    # vs git reset main -- .
 ```
 
 ### Command Migration Guide
@@ -45,4 +47,4 @@ git restore --source=main --staged .    # vs git reset main .
 | `git checkout -b new`         | `git switch -c new`                | Create & switch     |
 | `git checkout -- file`        | `git restore file`                 | Discard changes     |
 | `git reset HEAD file`         | `git restore --staged file`        | Unstage file        |
-| `git checkout HEAD~1 -- file` | `git restore --source=HEAD~1 file` | Restore from commit |
+| `git checkout HEAD~1 -- file` | `git restore --source=HEAD~1 --staged --worktree file` | Restore from commit (checkout also stages; without `--staged` only the file changes) |

@@ -7,18 +7,19 @@ Moved verbatim from `SKILL.md` Step 3. Read for `--deps`, `--blocking`, `--block
 Dependencies use GitHub's native `dependencies/blocked_by` and
 `dependencies/blocking` endpoints. They appear in the issue sidebar under
 "Relationships" and mark the blocked issue with a "Blocked" badge on project
-boards. Both endpoints require the target issue's **node id** (`.id` on the
-issue payload), not the human-readable issue number.
+boards. Both endpoints require the target issue's **integer id** (`.id` on the
+issue payload), not the issue number and not the string `node_id`. Send it with
+`-F`; `-f` sends a string, which the API rejects.
 
 **Add "blocked by" relationship (`--blocked-by <N>`): parent is blocked by N**
 
 ```bash
-# Resolve the blocker's node id
+# Resolve the blocker's id
 BLOCKER_ID=$(gh api repos/$OWNER/$REPO_NAME/issues/$N --jq '.id')
 
 # Record the dependency on the parent
 gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/dependencies/blocked_by \
-  -f issue_id=$BLOCKER_ID
+  -F issue_id=$BLOCKER_ID
 ```
 
 **Add "blocks" relationship (`--block <N>`): parent blocks issue N**
@@ -26,12 +27,12 @@ gh api repos/$OWNER/$REPO_NAME/issues/$PARENT/dependencies/blocked_by \
 The API is one-directional — write the relationship on the *blocked* side:
 
 ```bash
-# Resolve the parent's node id
+# Resolve the parent's id
 PARENT_ID=$(gh api repos/$OWNER/$REPO_NAME/issues/$PARENT --jq '.id')
 
 # Record on issue N that it is blocked by the parent
 gh api repos/$OWNER/$REPO_NAME/issues/$N/dependencies/blocked_by \
-  -f issue_id=$PARENT_ID
+  -F issue_id=$PARENT_ID
 ```
 
 **Remove relationship (`--unblock <N>`):**

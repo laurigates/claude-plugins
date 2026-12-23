@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1091  # sourced file is resolved at run time
 # PreToolUse hook for Bash tool - reminds to check PR title/description on push
 #
 # When pushing to a branch with an existing PR, checks whether the PR title
@@ -286,7 +287,7 @@ PUSH_SHA=$(git -C "$CWD" rev-parse "$PUSH_REF" 2>/dev/null || true)
 PR_BODY_PREVIEW=""
 if [ -n "$PR_BODY" ]; then
     PR_BODY_PREVIEW=$(echo "$PR_BODY" | grep -v '^$' | head -5)
-    BODY_LINES=$(echo "$PR_BODY" | grep -cv '^$' 2>/dev/null || echo "0")
+    BODY_LINES=$(echo "$PR_BODY" | grep -cv '^$' 2>/dev/null || true)
     if [ "$BODY_LINES" -gt 5 ]; then
         PR_BODY_PREVIEW="${PR_BODY_PREVIEW}
   ... (truncated)"

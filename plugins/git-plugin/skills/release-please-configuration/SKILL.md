@@ -1,7 +1,7 @@
 ---
 created: 2025-12-28
-modified: 2026-12-04
-reviewed: 2026-07-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: release-please-configuration
 description: "release-please monorepo config — component tags, per-package extra-files, tag migration. Use when adding packages or fixing duplicate-tag / no-bump failures."
 user-invocable: false
@@ -47,7 +47,7 @@ version-bump rules, and compliance auditing, use
     "package-a": {
       "component": "package-a",
       "release-type": "simple",
-      "extra-files": ["package-a/version.json"]
+      "extra-files": ["version.json"]
     }
   }
 }
@@ -91,14 +91,14 @@ plugin:
 1. Missing `include-component-in-tag: true` at root level
 2. Missing `component` field in each package
 
-**Fix:**
+**Fix:** set `component` in every package:
 ```json
 {
   "include-component-in-tag": true,
   "packages": {
     "my-package": {
-      "component": "my-package",  // Add this to every package
-      ...
+      "component": "my-package",
+      "release-type": "simple"
     }
   }
 }
@@ -165,7 +165,10 @@ fix and recovery in
 
 ## Per-Package `extra-files` for Custom Version Locations
 
-For JSON files, you **must** use the object format with `type`, `path`, and `jsonpath`:
+A plain string path ending in `.json`, `.yaml`, `.yml`, `.toml` or `.xml` updates
+the top-level version (`$.version`; in XML `/*/version`). Use the object form
+with `type`, `path` and `jsonpath`/`xpath` for a version at any other location, or
+to make the location explicit:
 
 ```json
 {
@@ -184,20 +187,7 @@ For JSON files, you **must** use the object format with `type`, `path`, and `jso
 package directory, NOT the repo root. Release-please automatically prepends the
 package path.
 
-**Common Mistakes:**
-
-1. Using a simple string path for JSON files:
-```json
-// WRONG - won't update the version field
-"extra-files": [".claude-plugin/plugin.json"]
-
-// CORRECT - uses JSON updater with jsonpath
-"extra-files": [
-  {"type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version"}
-]
-```
-
-2. Prepending the package path yourself (it gets doubled):
+**Common mistake:** prepending the package path yourself (it gets doubled):
 ```json
 // WRONG - path becomes my-plugin/my-plugin/.claude-plugin/...
 "extra-files": [
@@ -218,7 +208,7 @@ package path.
 | YAML | `{"type": "yaml", "path": "...", "jsonpath": "$.version"}` |
 | TOML | `{"type": "toml", "path": "...", "jsonpath": "$.version"}`; `uv.lock`, stale PR: [uv-lock.md](references/uv-lock.md) |
 | XML | `{"type": "xml", "path": "...", "xpath": "//version"}` |
-| Plain text | `"path/to/version.txt"` (string is fine; it uses the generic updater, whose silent failures are in [generic-updater.md](references/generic-updater.md)) |
+| Any other file | `"path/to/version.txt"` (the generic updater, which needs `x-release-please-version` markers; its silent failures are in [generic-updater.md](references/generic-updater.md)) |
 
 ## Adding a New Package to a Monorepo
 
@@ -231,8 +221,7 @@ package path.
       "release-type": "simple",
       "extra-files": [
         {"type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version"}
-      ],
-      "changelog-sections": [...]
+      ]
     }
   }
 }

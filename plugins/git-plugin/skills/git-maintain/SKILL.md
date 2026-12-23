@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-07-04
-reviewed: 2026-07-04
-allowed-tools: Bash(git status *), Bash(git branch *), Bash(git stash *), Bash(git prune *), Bash(git gc *), Bash(git repack *), Bash(git maintenance *), Bash(git fsck *), Bash(git rm *), Bash(du *), Read, Glob, TodoWrite
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Bash(git status *), Bash(git branch *), Bash(git stash *), Bash(git prune *), Bash(git gc *), Bash(git repack *), Bash(git maintenance *), Bash(git fsck *), Bash(git rm *), Bash(du *), Bash(gh pr list *), Read, Glob, TodoWrite
 args: "[--prune] [--gc] [--background] [--verify] [--branches] [--stash] [--all]"
 argument-hint: "[--prune] [--gc] [--background] [--verify] [--branches] [--stash] [--all]"
 disable-model-invocation: true
@@ -57,7 +57,7 @@ Perform repository maintenance and cleanup based on the flags provided.
 
 - List and clean branches merged via GitHub PR
 - Protect main, master, develop, staging, production
-- Delete local branches safely with `git branch -d`
+- Delete local branches safely with `git branch -d`. It refuses a squash- or rebase-merged branch, whose commits never reach the base; confirm the merge with `gh pr list --state merged --head <branch>` and use `git branch -D` for those
 - **Require user confirmation** before deleting branches
 
 ### Step 4: Clean up redundant stashes (if --stash or --all)
@@ -73,7 +73,7 @@ Perform repository maintenance and cleanup based on the flags provided.
 replaced the blocking, rewrite-everything `git gc --aggressive` pass with
 `git maintenance` and **geometric repacking**, which organizes packfiles in
 logarithmic layers by object count. Geometric repacking is the default for
-manual maintenance in recent Git (2.52+) and avoids the destructive,
+manual maintenance since Git 2.54 (the strategy exists since 2.52) and avoids the destructive,
 time-consuming "all-in-one" repack. Default to it.
 
 ```bash

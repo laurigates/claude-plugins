@@ -107,26 +107,27 @@ gh api repos/my-org/my-repo/issues/42/issue-field-values/1416534 -X DELETE
 | Requirement | Details |
 |-------------|---------|
 | Write access | Must have write access to both source and target repos |
-| Same owner | Both repos should be owned by the same user or organization |
+| Same owner | Both repos must be owned by the same user or organization |
+| Visibility | An issue cannot be transferred from a private repo to a public one |
 | Comments preserved | All comments transfer with the issue |
-| Labels | Labels are preserved if they exist in target repo |
+| Labels | Kept when the target repo has a label with the same name |
 | Assignees | Assignees are preserved if they have access to target repo |
-| Milestones | Milestones do NOT transfer (different per repo) |
+| Milestones | Kept when the target repo has a milestone with the same name and due date |
 | Projects | Project associations do NOT transfer |
 
 ## Lock Reasons Reference
 
 | Reason | Displayed As | When to Use |
 |--------|-------------|-------------|
-| `off-topic` | "This conversation was marked as off-topic" | Discussion drifted |
-| `too heated` | "This conversation was marked as too heated" | Unproductive argument |
+| `off_topic` | "This conversation was marked as off-topic" | Discussion drifted |
+| `too_heated` | "This conversation was marked as too heated" | Unproductive argument |
 | `resolved` | "This conversation was marked as resolved" | Issue fixed, no more input needed |
 | `spam` | "This conversation was marked as spam" | Spam content |
 | (none) | "This conversation has been locked" | General lock, no specific reason |
 
 ## gh issue develop Requirements
 
-- **Minimum gh version:** 2.30.0
+- **Useful flags:** `--base <branch>`, `--name <branch>`, `--checkout`, `--branch-repo <repo>`, `--list` (branches already linked)
 - **GitHub feature:** Issue branch linking (generally available)
 - **Default branch name:** `{issue-number}-{title-slug}` (e.g., `42-fix-auth-timeout`)
 - **Linked on GitHub:** Branch automatically appears in issue sidebar under "Development"

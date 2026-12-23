@@ -1,7 +1,7 @@
 ---
 created: 2026-01-21
-modified: 2026-11-29
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-commit
 description: "Local commits only: stage the changes, write a conventional message, run pre-commit, create the commit. Use when the user says \"commit\", \"save my work\", or \"stage and commit\". Pushing is git-push."
 user-invocable: false
@@ -57,9 +57,9 @@ git add tests/feature.test.ts
 git status --porcelain              # Verify
 ```
 
-**Modified tracked files**:
+**All modified tracked files**, when every change in the tree is yours:
 ```bash
-git add -u                          # Stage all modified tracked files
+git add -u
 ```
 
 ### 3. Run Pre-commit Hooks
@@ -69,8 +69,8 @@ If `.pre-commit-config.yaml` exists:
 ```bash
 pre-commit run --all-files
 
-# If hooks modify files (formatters), re-stage:
-git add -u
+# If hooks modify files (formatters), re-stage the same paths:
+git add src/feature.ts tests/feature.test.ts
 pre-commit run --all-files          # Should pass now
 ```
 
@@ -79,7 +79,7 @@ pre-commit run --all-files          # Should pass now
 Scan open issues for matches (see **github-issue-autodetect** skill):
 
 ```bash
-gh issue list --state open --json number,title,labels --limit 30
+gh issue list --state open --json number,title,labels --limit 100
 ```
 
 **Match staged changes to issues** by:
@@ -180,8 +180,7 @@ Nothing to commit. Working tree clean.
 
 **Pre-commit hook fails:**
 ```bash
-# Fix the issue, then:
-git add -u
+# Fix the issue, stage the same paths again, then:
 pre-commit run --all-files
 # Then commit
 ```
@@ -195,7 +194,7 @@ Cannot commit: unresolved merge conflicts in <file>
 
 1. **One logical change per commit** - Easier to review and revert
 2. **Always reference issues** - Maintains traceability
-3. **Run pre-commit before staging** - Avoids re-staging formatter changes
+3. **Stage before running pre-commit** - It checks tracked files only, so a new file is skipped until it is staged
 4. **Keep subject under 72 chars** - Better display in git log
 5. **Use imperative mood** - "Add feature" not "Added feature"
 6. **Add appropriate trailers** - Co-authored-by for pair/AI work, Signed-off-by for DCO projects, BREAKING CHANGE for major versions (see git-commit-trailers)

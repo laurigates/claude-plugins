@@ -6,7 +6,7 @@ with the PR, then patch-equivalence:
 
 ```sh
 gh pr list --state all --head <branch> --json state,mergedAt   # MERGED = authoritative
-git cherry main <branch>                                       # '-' = patch already upstream
+git cherry main <branch>                                       # '-' = patch already upstream; '+' proves nothing after a squash
 ```
 
 `git-plugin:git-merge-hazards` owns that ladder in full. Within it,
@@ -23,11 +23,7 @@ relates to GitHub's strict required-status-checks setting.
 Until 2026-07 this rule claimed that a stale-based branch's diff showing sibling
 files as deletions meant **merging it would revert that work**, and prescribed
 `git diff --stat origin/main <branch>` as the gate. That diagnostic was wrong,
-and the reasoning is worth keeping because two stale plan files still restate it
-(`~/.claude/plans/giggly-orbiting-locket.md:63-65`,
-`parallel-percolating-sunset.md:147-148` — session history, deliberately left
-alone; if a future distill pass reads them next to this rule, **this section is
-the tie-breaker**).
+and the reasoning is worth keeping because the mistake is easy to make again.
 
 `git diff A B` is a **two-dot** diff: it compares two *tips*. Everything `main`
 gained after the fork therefore always renders as `D` in that direction — that
@@ -53,15 +49,11 @@ and mixing them up is exactly what produced the false claim in
 
 | Reading | Question | Authority |
 |---|---|---|
-| **Backward** (`~/.claude/rules/pr-merge-hazards.md` #1) | "Is this branch's content already in `main`?" | **One-way.** A match proves containment; a non-match proves nothing — once `main` drifts over the same files the trees differ for work that fully landed. |
+| **Backward** (`git-plugin:git-merge-hazards` § 1) | "Is this branch's content already in `main`?" | **One-way.** A match proves containment; a non-match proves nothing — once `main` drifts over the same files the trees differ for work that fully landed. |
 | **Forward** (this rule) | "What tree does merging produce?" | **Authoritative both ways.** It *is* the merge — it resolves from the merge base and writes the resulting tree. |
 
 The one-way caveat belongs to the backward reading only. **Do not import it
 here**, and do not import this reading's confidence there.
-
-`claude-plugins/scripts/check-stranded-work.sh:57-65` already keeps them
-straight and carries a "do not reintroduce it here" guard on the backward
-reading — read that comment before touching either rule.
 
 ```sh
 # Forward reading: what will the merge actually produce?
@@ -78,11 +70,10 @@ that produced the false claim.
 
 GitHub's "require branches to be up to date before merging" (`strict` on a
 required-status-checks ruleset) is the mechanical enforcement of this rule — it
-refuses a merge whose base is stale. It is deliberately **off** in
-`laurigates/claude-plugins` (`strict_required_status_checks_policy = false`),
+refuses a merge whose base is stale. A repo built around many parallel PRs may
+leave it **off** on purpose (`strict_required_status_checks_policy = false`),
 because with it on every merge marks every other open PR out-of-date, each
-needing an `update-branch` plus a fresh CI run — O(N²) on a repo built around
-parallel agent PRs. That trade is taken consciously: **this rule is the
+needing an `update-branch` plus a fresh CI run: O(N²). There **this rule is the
 judgement layer that `strict = false` leaves to the human.** Where the setting
 is off, the merge-base check in [SKILL.md § The 5-second check](SKILL.md#the-5-second-check--merge-base-equality) is the only thing standing between a
 stale-based green check and a red `main`.

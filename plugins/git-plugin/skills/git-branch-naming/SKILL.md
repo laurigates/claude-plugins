@@ -4,8 +4,8 @@ description: "Branch names: type prefix (feat/, fix/, chore/), issue number, keb
 user-invocable: false
 allowed-tools: Bash(git switch *), Bash(git branch *), Read, Grep, Glob
 created: 2026-01-30
-modified: 2026-11-13
-reviewed: 2026-01-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git Branch Naming Conventions
@@ -84,13 +84,18 @@ Before creating, validate the format:
 
 ```bash
 # Branch name regex pattern
-^(feat|fix|chore|docs|refactor|test|ci|hotfix|release)/([0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$
+^(feat|fix|chore|docs|refactor|test|ci|hotfix)/([0-9]+-|[A-Z]+-[0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$|^release/v?[0-9]+(\.[0-9]+)*(-[a-z0-9.]+)?$
 ```
+
+Extend it if the repo also uses `spike/`, `epic/` or user prefixes from
+this skill.
 
 Valid:
 - `feat/123-user-auth` ✓
 - `fix/memory-leak` ✓
 - `chore/update-deps` ✓
+- `feat/PROJ-123-user-dashboard` ✓ (external ticket ID)
+- `release/2.1.0-beta` ✓
 
 Invalid:
 - `feature/user-auth` ✗ (use `feat`, not `feature`)
@@ -108,7 +113,7 @@ Invalid:
 | Work tracked in external system (Jira, Linear) | Optional | `feat/PROJ-456-oauth` or `feat/oauth` |
 | Exploratory/spike work | No | `spike/auth-approaches` |
 | Quick fix without issue | No | `fix/typo-readme` |
-| Dependabot/automated PRs | No | `chore/bump-lodash` |
+| Dependabot/Renovate PRs | No, the bot names the branch | `dependabot/npm_and_yarn/lodash-4.17.21`, `renovate/lodash-4.x` |
 
 ### External Ticket Systems
 
@@ -142,7 +147,7 @@ chore/JIRA-789-update-sdk
 
 ### Length Guidelines
 
-- **Minimum:** 2 words after type/issue (`feat/123-user-auth`)
+- **Minimum:** 2 words after the type and issue number (`feat/123-user-auth`)
 - **Maximum:** 5 words, ~50 characters total
 - **Sweet spot:** 3-4 words (`feat/123-oauth-token-refresh`)
 

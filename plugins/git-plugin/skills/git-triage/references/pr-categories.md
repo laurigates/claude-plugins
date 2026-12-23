@@ -34,7 +34,7 @@ the `bun install --frozen-lockfile` step *before* lint/typecheck/tests run, and
 "Lint FAILURE / Type Check FAILURE" is misleading (nothing was linted). For
 each group, read the install step's log once before assuming code defects:
 ```bash
-gh pr checks <n> --repo $REPO --json name,state,conclusion,detailsUrl
+gh pr checks <n> --repo $REPO --json name,state,bucket,link
 gh run view <run-id> --repo $REPO --log-failed
 ```
 Diagnose the shared cause once and present a single grouped row (Step 6) /

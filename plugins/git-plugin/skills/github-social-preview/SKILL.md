@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-11-26
-reviewed: 2025-12-16
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-social-preview
-description: "Generate 1280x640 PNG social preview images for GitHub repos using nano-banana-pro. Use when asked for social preview, Open Graph image, or repo images for social media."
+description: "Generate 1280x640 PNG social preview images for GitHub repos: prompts, exact crop, size limit, upload. Use when asked for social preview, Open Graph image, or repo images for social media."
 user-invocable: false
 allowed-tools: Bash(magick *), Bash(ls *), Read, Grep, Glob
 ---
@@ -14,9 +14,8 @@ Generate professional social preview images for GitHub repositories. These image
 
 ## Requirements
 
-This skill piggybacks on the **nano-banana-pro** skill for image generation. Ensure:
-- `GOOGLE_API_KEY` or `GEMINI_API_KEY` is available to the generation command, exported or injected per command by a secret manager (`fnox exec --only GEMINI_API_KEY -- <cmd>`, `op run -- <cmd>`)
-- Dependencies: `pip install google-genai Pillow` (or use `uv run`)
+- **An image generator.** The plugin does not ship one. Use the image tool, MCP server or script the session has; if there is none, give the user the finished prompt, or draw a simple text-and-logo card with ImageMagick.
+- **ImageMagick 7** (`magick`) for cropping and size checks.
 
 ## GitHub Specifications
 
@@ -55,21 +54,17 @@ PNG transparency can be beneficial for dark mode, but test against:
 
 ## Usage
 
-### Quick Generation
+### Generate
 
-```bash
-# Generate a social preview for your repository
-uv run python .claude/scripts/nano_banana_pro.py \
-  "Professional GitHub social preview image for [PROJECT NAME]: [DESCRIPTION]. \
-   Modern, clean design with bold typography. Tech-focused aesthetic. \
-   Include visual elements representing [KEY FEATURE]. \
-   Optimized for social media sharing." \
-  --aspect 16:9 \
-  --resolution 2K \
-  --output social-preview.png
+Give the generator this prompt, ask for 16:9 at 2K (the closest common ratio to 2:1),
+and save the result as `social-preview.png`:
+
 ```
-
-**Note**: Use 16:9 aspect ratio (closest to 2:1) for optimal display.
+Professional GitHub social preview image for [PROJECT NAME]: [DESCRIPTION].
+Modern, clean design with bold typography. Tech-focused aesthetic.
+Include visual elements representing [KEY FEATURE].
+Keep text and logo inside the middle 80% of the height; the top and bottom are cropped.
+```
 
 ### Prompt Templates
 
@@ -107,17 +102,11 @@ Blue and purple color scheme.
 
 ### With Reference Image (Style Transfer)
 
-If you have an existing brand image or style reference:
+When the generator accepts a reference image, pass the brand image and prompt:
 
-```bash
-uv run python .claude/scripts/nano_banana_pro.py \
-  "GitHub social preview in the style of the reference. \
-   Include project name '[NAME]' prominently. \
-   Maintain brand consistency." \
-  --aspect 16:9 \
-  --resolution 2K \
-  --reference brand-logo.png \
-  --output social-preview.png
+```
+GitHub social preview in the style of the reference.
+Include project name "[NAME]" prominently. Maintain brand consistency.
 ```
 
 ## Post-Generation Steps
@@ -127,26 +116,27 @@ uv run python .claude/scripts/nano_banana_pro.py \
 ```bash
 # Check image dimensions
 magick identify social-preview.png
-# Should show: 1280x640 or similar 2:1 ratio
+# A 16:9 source needs the crop in step 2
 ```
 
-### 2. Resize if Needed
+### 2. Crop to 1280x640
 
 ```bash
-# Resize to exact GitHub recommended dimensions
-magick social-preview.png -resize 1280x640! github-preview.png
+# Fill 1280x640 and crop the excess (from 16:9: 40 px off the top and the bottom)
+magick social-preview.png -resize '1280x640^' -gravity center -extent 1280x640 github-preview.png
 
-# Or resize maintaining aspect ratio (adds letterboxing)
+# Or keep the whole image and pad the sides
 magick social-preview.png -resize 1280x640 \
-  -gravity center -background '#1a1a1a' \
-  -extent 1280x640 github-preview.png
+  -background '#1a1a1a' -gravity center -extent 1280x640 github-preview.png
 ```
+
+`-resize '1280x640!'` stretches a 16:9 image out of proportion.
 
 ### 3. Optimize File Size
 
 ```bash
 # Optimize PNG (must be under 1MB)
-magick social-preview.png -strip -quality 95 optimized-preview.png
+magick github-preview.png -strip -quality 95 optimized-preview.png
 
 # Check file size
 ls -lh optimized-preview.png
@@ -165,40 +155,13 @@ Before uploading, preview how the image will appear:
 2. Scroll to **Social preview** section
 3. Click **Edit** → **Upload an image**
 4. Select your optimized PNG file
-5. Click **Save**
 
 The preview may take a few minutes to propagate across platforms.
-
-## Example Workflow
-
-```bash
-# 1. Generate the image
-uv run python .claude/scripts/nano_banana_pro.py \
-  "GitHub social preview for 'dotfiles' - a cross-platform configuration manager. \
-   Show abstract connected nodes representing configuration sync. \
-   Modern dark theme with blue accents. Bold 'dotfiles' text." \
-  --aspect 16:9 \
-  --resolution 2K \
-  --output generated/social-preview.png
-
-# 2. Resize to exact dimensions
-magick generated/social-preview.png \
-  -resize 1280x640^ \
-  -gravity center \
-  -extent 1280x640 \
-  social-preview-final.png
-
-# 3. Verify size (must be < 1MB)
-ls -lh social-preview-final.png
-
-# 4. Check dimensions
-magick identify social-preview-final.png
-```
 
 ## Troubleshooting
 
 ### Image not displaying on social media
-- Clear platform cache (Twitter has a [card validator](https://cards-dev.twitter.com/validator))
+- Platforms cache the old image; [LinkedIn's Post Inspector](https://www.linkedin.com/post-inspector/) and [Facebook's Sharing Debugger](https://developers.facebook.com/tools/debug/) refetch it
 - Ensure repository is public (private repos can't share previews)
 - Wait 5-10 minutes for propagation
 
@@ -221,13 +184,12 @@ magick social-preview.png -quality 85 preview.jpg
 
 | Use this skill when... | Use other skills instead when... |
 |---|---|
-| Creating or refreshing a repository's social preview image | Generating arbitrary images from a text prompt — use `nano-banana-pro` directly |
+| Creating or refreshing a repository's social preview image | Generating arbitrary images from a text prompt; use the image generator directly |
 | Producing project thumbnails for documentation | Resizing or optimizing an existing image — use `imagemagick-conversion` |
 | Generating Open Graph images for GitHub Pages | Producing complex illustrations or pixel-perfect layouts (use a dedicated design tool) |
 | You want repo metadata (name, language, description) auto-fed into the prompt | Producing animated GIF previews (use video editing tools) |
 
 ## Related Skills
 
-- **nano-banana-pro** - Core image generation capability
 - **imagemagick-conversion** - Image resizing and optimization
 - **git-repo-detection** - Detect repository context for automated prompts

@@ -8,7 +8,7 @@ Moved verbatim from `SKILL.md`. Compact `gh` commands for each triage operation.
 |---------|---------|
 | Minimal issue list | `gh issue list --repo $REPO --state open --limit $BATCH --json number,title,updatedAt,labels` |
 | Full PR status | `gh pr list --repo $REPO --state open --limit $BATCH --json number,title,updatedAt,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,isDraft` |
-| PR check bucket summary | `gh pr checks <n> --repo $REPO --json name,state,conclusion,bucket` |
+| PR check bucket summary | `gh pr checks <n> --repo $REPO --json name,state,bucket` |
 | Single PR merge state | `gh pr view <n> --repo $REPO --json mergeable,mergeStateStatus` |
 | Close with evidence | `gh issue close <n> --repo $REPO --comment "<reason + PR ref>"` |
 | Merge when green | `gh pr merge <n> --repo $REPO --<method> --auto` (method: `pr-merge-method.py`, see `guarded-writes.md`) |

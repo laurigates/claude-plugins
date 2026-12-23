@@ -3,8 +3,8 @@ name: worktree-stale-base-merge
 description: "Merging a PR from a parallel worktree-agent branch, or any branch cut from an older main. Use when deciding whether a green CI check still means anything after sibling branches have landed."
 allowed-tools: Bash(gh pr list *), Bash(git cherry *), Bash(git merge-tree *), Bash(git fetch *), Bash(git merge-base *), Bash(git rev-parse *), Bash(gh pr update-branch *), Bash(git log *), Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-11-14
-reviewed: 2026-09-12
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Rebase a Parallel Worktree-Agent Branch Before Merging — Its Green CI Is About a `main` That No Longer Exists
@@ -23,10 +23,9 @@ about to become part of. A sibling that renamed a function, changed a signature,
 tightened a lint, or added a conflicting migration produces a `main` that is red
 the moment both land, and the failure surfaces on someone else's PR.
 
-This is the merge-time companion to `agent-worktree-resume-for-pr-feedback.md`
-(resume vs. fresh worktree for PR feedback) and
-`shared-checkout-branch-isolation.md` (commit-time HEAD contamination). Here the
-hazard is purely about the **base** a parallel branch was cut from.
+This is the merge-time companion to `agent-patterns-plugin:parallel-agent-dispatch`
+(resume vs. fresh worktree for PR feedback) and `git-plugin:git-coworker-check`
+(commit-time HEAD contamination). Here the hazard is purely about the **base** a parallel branch was cut from.
 
 ## When to Use This Skill
 
@@ -44,7 +43,7 @@ has its own authority order — a MERGED PR is authoritative, `git cherry` next:
 
 ```sh
 gh pr list --state all --head <branch> --json state,mergedAt   # MERGED = authoritative
-git cherry main <branch>                                       # '-' = patch already upstream
+git cherry main <branch>                                       # '-' = patch already upstream; '+' proves nothing after a squash
 ```
 
 `git merge-tree` is a **positive-containment** shortcut for that second
@@ -76,7 +75,8 @@ PR branch over rebasing it:
 ```sh
 gh pr update-branch <n> -R <owner>/<repo>
 git fetch origin
-test "$(git merge-base origin/main <branch>)" = "$(git rev-parse origin/main)" && echo "base current" || echo "STILL STALE"
+# origin/<branch>, not <branch>: only the remote branch moved
+test "$(git merge-base origin/main origin/<branch>)" = "$(git rev-parse origin/main)" && echo "base current" || echo "STILL STALE"
 ```
 
 This resolves the stale base with **no force-push**, so it sidesteps the whole
@@ -106,7 +106,7 @@ there before pushing.
 ## The fix — rebase in the worktree, then re-verify
 
 The agent's worktree still holds the branch, so rebase there (a fresh checkout
-can't take a branch pinned to a live worktree — see the sibling rule):
+can't take a branch pinned to a live worktree):
 
 ```sh
 WT=.claude/worktrees/agent-<id>

@@ -36,8 +36,8 @@ Any row means the merge also updates that upstream PR. Say so before merging,
 and merge only when updating it is intended. The parent is the one repository
 this check reads; a PR against some other repository with the same head branch
 is not covered, so search for one when the branch has been offered elsewhere
-(`gh search prs --author @me --state open --json repository,number,headRefName`,
-filtered on `headRefName`).
+(`gh search prs --author @me --state open --head BASE_BRANCH --json repository,number,url`;
+`headRefName` is not among its `--json` fields).
 
 ## What merge-chain.sh does
 

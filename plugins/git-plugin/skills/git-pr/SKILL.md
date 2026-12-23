@@ -1,7 +1,7 @@
 ---
 created: 2026-01-21
-modified: 2026-12-15
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-pr
 description: "From an already-pushed branch: open the pull request with body, labels, reviewers and issue refs. Use when the user says \"create PR\", \"open pull request\", or \"submit for review\"."
 user-invocable: false
@@ -135,8 +135,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/git-pr.sh" --home-dir "$HOME" --body-file /tmp
 
 If `BODY_NOT_AUTOCLOSING` is non-empty, edit the PR body with `gh pr edit <num> --body-file ...`
 to add `Fixes #N` / `Closes #N` lines for any issue this PR is meant to close.
-`Related: #N` is correct for issues the PR references but does not close —
-those should not appear in the warning if you re-run the check.
+`Related: #N` and `Refs #N` are correct for issues the PR references but does not
+close. The check still lists them; leave those as they are.
 
 ## PR Title Format
 
@@ -216,7 +216,7 @@ Full `gh pr` command table (view, edit, list, stacked-PR merge, follow-up issues
 | PR readiness | `gh pr view --json number,state 2>/dev/null` |
 | Commits | `git log origin/main..HEAD --format='%s'` |
 | Issue refs | `git log origin/main..HEAD --format='%B' \| grep -oE '#[0-9]+'` |
-| Verify auto-close | `gh pr view <num> --json body --jq .body \| grep -oiE '(closes\|fixes\|resolves)[[:space:]]+#[0-9]+'` |
+| Verify auto-close | `gh pr view <num> --json body --jq .body \| grep -oiE '(^\|[^[:alnum:]_])(close[sd]?\|fix(e[sd])?\|resolve[sd]?):?[[:space:]]+#[0-9]+'` |
 | Stacked-PR safety check | `gh pr list --base <head> --state open --json number,title,headRefName` |
 | Create follow-up issue | `gh issue create --title "[Chore] ..." --body-file /tmp/follow-up.md` |
 | Create PR | `gh pr create --title "..." --body-file /tmp/pr-body.md` |

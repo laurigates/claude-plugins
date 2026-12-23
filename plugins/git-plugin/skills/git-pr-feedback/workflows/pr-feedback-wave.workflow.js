@@ -215,7 +215,8 @@ Steps:
 
 2. Follow Steps 1-4 of the sibling SKILL.md for this one PR:
    - gather PR data with scripts/fetch-pr-data.sh;
-   - categorise each unresolved, non-outdated thread (Blocking / Substantive /
+   - categorise each unresolved thread, and for an outdated one check first
+     whether the concern still holds (Blocking / Substantive /
      Suggestion / Question / Nitpick);
    - VERIFY every claim before accepting it — automated reviewers are
      frequently confidently wrong; a claim that fails verification is refuted,

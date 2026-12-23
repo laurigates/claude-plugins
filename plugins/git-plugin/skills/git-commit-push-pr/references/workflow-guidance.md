@@ -4,7 +4,7 @@ Moved verbatim from `SKILL.md`. Read when handling pre-commit output, choosing d
 
 ## Workflow Guidance
 
-- After running pre-commit hooks, stage files modified by hooks using `git add -u`
+- After running pre-commit hooks, re-add the paths you staged that the hooks modified
 - Unstaged changes after pre-commit are expected formatter output - stage them and continue
 - **Direct mode** (`--direct`): Use `git push origin HEAD` to push current branch directly
 - **Feature branch mode** (default): Create a local feature branch from main, commit there, push with `git push -u origin <branch>`

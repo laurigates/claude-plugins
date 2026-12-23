@@ -85,7 +85,8 @@ git switch feat/current-work
 git rebase main
 
 # End of day: push progress
-git add . && git commit -m "wip: daily progress checkpoint"
+git add src/ tests/
+git commit -m "chore(auth): wip checkpoint"
 git push origin feat/current-work
 
 # Before PR: clean up history

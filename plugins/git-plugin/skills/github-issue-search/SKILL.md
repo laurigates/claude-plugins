@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-issue-search
 description: "Search GitHub issues for solutions and workarounds. Use when encountering errors with OSS libraries, finding upstream bug workarounds, or researching known issues."
 user-invocable: false
-allowed-tools: Read, Grep, Glob
+allowed-tools: mcp__github__search_issues, mcp__github__issue_read, Bash(gh search issues *), Bash(gh issue view *), Read, Grep, Glob
 ---
 
 # GitHub Issue Search for Solutions
@@ -15,7 +15,7 @@ allowed-tools: Read, Grep, Glob
 | Use this skill when... | Use `github-actions-plugin:github-actions-inspection` instead when... |
 |---|---|
 | Looking up upstream bug reports for an OSS library error message | Investigating a failing workflow run in your own repository |
-| Finding closed-issue workarounds before filing a new bug | Pulling logs, statuses, or job conclusions from `gh run` |
+| Finding closed-issue workarounds before filing a new bug | Pulling logs, statuses, or job conclusions from a workflow run |
 | Surveying reactions/comments to gauge issue popularity or fix availability | Rerunning failed jobs or watching an in-progress workflow |
 
 Search GitHub repository issues to find solutions, workarounds, and discussions for open source software problems.
@@ -42,7 +42,9 @@ When encountering an error, search the repository for related issues:
 Error Message -> Extract Keywords -> Search Issues -> Find Solutions
 ```
 
-**MCP Tool Used:** `mcp__github__search_issues`
+**Tool:** `mcp__github__search_issues`, or without the MCP server
+`gh search issues "<terms>" --repo owner/repo --state closed --json number,title,url`
+and `gh issue view <N> -R owner/repo --json title,body,comments`
 
 **Search Query Construction:**
 1. Extract error type (e.g., "TypeError", "ECONNREFUSED", "panic")
@@ -199,4 +201,4 @@ Parameters:
 - [GitHub Search Syntax](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests)
 - [GitHub Search Qualifiers](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax)
 - [GitHub Issues Documentation](https://docs.github.com/en/issues)
-- [GitHub MCP Server Tools](https://github.com/modelcontextprotocol/servers-archived/tree/main/src/github)
+- [GitHub MCP Server Tools](https://github.com/github/github-mcp-server)

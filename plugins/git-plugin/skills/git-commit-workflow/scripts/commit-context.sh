@@ -24,7 +24,7 @@ echo "--- STATUS ---"
 git status --porcelain 2>/dev/null | head -30
 
 staged_files=$(git diff --cached --name-only 2>/dev/null)
-staged_count=$(echo "$staged_files" | grep -c "." 2>/dev/null || echo "0")
+staged_count=$(echo "$staged_files" | grep -c "." 2>/dev/null || true)
 echo ""
 echo "STAGED_COUNT=$staged_count"
 
@@ -71,7 +71,7 @@ echo "--- RECENT COMMITS (style reference) ---"
 git log --oneline -n 8 2>/dev/null | sed 's/^/  /'
 
 # Conventional commit detection
-conv_count=$(git log --oneline -n 10 2>/dev/null | grep -cE "^[a-f0-9]+ (feat|fix|docs|style|refactor|test|chore|build|ci|perf|revert)(\(.+\))?:" || echo "0")
+conv_count=$(git log --oneline -n 10 2>/dev/null | grep -cE "^[a-f0-9]+ (feat|fix|docs|style|refactor|test|chore|build|ci|perf|revert)(\(.+\))?:" || true)
 echo ""
 echo "CONVENTIONAL_STYLE=$([ "$conv_count" -ge 5 ] && echo "yes" || echo "mixed")"
 

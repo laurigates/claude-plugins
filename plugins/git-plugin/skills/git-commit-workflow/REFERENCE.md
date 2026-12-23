@@ -36,8 +36,8 @@ pre-commit run --all-files --show-diff-on-failure
 git status --porcelain
 # M  src/file.ts     <- Modified by pre-commit (formatting)
 
-# 3. Stage modified tracked files (original + pre-commit modifications)
-git add -u
+# 3. Re-stage the paths of this commit that the hooks changed
+git add src/file.ts
 
 # 4. Verify pre-commit passes now
 pre-commit run --all-files  # Should exit 0
@@ -81,7 +81,7 @@ git commit -m "docs(auth): document OAuth2 flow"
 # Separate linter fixes from feature work
 
 # Group 1: Linter/formatting (chore commit)
-git add src/**/*.ts  # (only formatting changes)
+git add 'src/**/*.ts'  # quoted, so git expands ** (only formatting changes)
 git add .eslintrc
 git commit -m "chore(lint): apply ESLint fixes and update config"
 
@@ -166,7 +166,7 @@ See #890
 
 - **Case insensitive:** `FIXES #123`, `Fixes #123`, `fixes #123`
 - **Optional colon:** `Fixes: #123`, `Fixes #123`
-- **Whitespace:** `Fixes #123` or `Fixes#123` (space optional)
+- **Whitespace:** put a space before the number: `Fixes #123`
 
 ### When to Use Each Pattern
 

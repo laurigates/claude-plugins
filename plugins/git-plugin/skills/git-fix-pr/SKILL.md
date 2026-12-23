@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-11-28
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 allowed-tools: Bash(gh pr checks *), Bash(gh pr view *), Bash(gh run view *), Bash(gh run list *), Bash(gh repo view *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git fetch *), Bash(git switch *), Bash(git cherry-pick *), Bash(gh pr create *), Bash(gh pr close *), Bash(uv lock *), Bash(pre-commit *), Bash(npm run *), Bash(uv run *), Read, Edit, Grep, Glob, TodoWrite, mcp__github__pull_request_read
 args: "[pr-number] [--auto-fix] [--push]"
 argument-hint: "[pr-number] [--auto-fix] [--push]"
@@ -30,7 +30,7 @@ name: git-fix-pr
 ## Parameters
 
 Parse these parameters from the command (all optional):
-- `$1`: PR number (if not provided, detect from current branch)
+- `$0`: PR number (if not provided, detect from current branch)
 - `--auto-fix`: Automatically apply fixes for common issues
 - `--push`: Push fixes to the branch after committing
 
@@ -93,8 +93,8 @@ Why: when such a PR starts to conflict with `main`, that workflow does not resol
 
 For a bot PR that matches [Bot dependency PRs](#bot-dependency-prs-fix-on-a-branch-of-your-own), follow that section instead of Steps 5–6.
 
-1. **Stage fixes**: `git add -u`
-2. **Commit**: `git commit -m "fix: resolve CI failures"`
+1. **Stage fixes**: `git add <the files you changed>`
+2. **Commit**: `git commit -m "fix(<scope>): <what failed and why>"`
 3. **Push**: `git push`
 
 ### Step 6: Verify

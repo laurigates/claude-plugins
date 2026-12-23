@@ -4,8 +4,8 @@ description: "Machine-readable git output for scripts: status --porcelain=v2, di
 user-invocable: false
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git restore *), Read
 created: 2025-01-16
-modified: 2026-11-06
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Git CLI Agentic Patterns
@@ -36,8 +36,9 @@ git diff --stat
 
 The `-C` flag is only needed when targeting a different repository from your current directory:
 ```bash
-# Submodule: run command against parent repo
-git -C "$(git rev-parse --show-toplevel)" remote get-url origin
+# Submodule: run a command against the parent repo (--show-toplevel would
+# return the submodule itself)
+git -C "$(git rev-parse --show-superproject-working-tree)" remote get-url origin
 
 # Script: iterate over multiple repos
 for repo in repos/*; do
@@ -56,7 +57,7 @@ git status --porcelain=v2 --branch
 # Version 1 porcelain (simpler)
 git status --porcelain
 
-# Short format (human-readable but stable)
+# Short format (for people: follows user config such as status.relativePaths)
 git status --short --branch
 ```
 
@@ -68,6 +69,7 @@ git status --short --branch
 # branch.ab +<ahead> -<behind>
 1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
 2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path><tab><origPath>
+u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
 ? <path>
 ! <path>
 ```
@@ -83,6 +85,7 @@ git status --short --branch
 | C | Copied |
 | ? | Untracked |
 | ! | Ignored |
+| U | Unmerged (conflict; the line starts with `u`) |
 
 ### Quick Checks
 
@@ -93,8 +96,9 @@ git status --porcelain
 # Count changed files
 git status --porcelain | wc -l
 
-# Check for uncommitted changes
-git diff --quiet || echo "has changes"
+# Check tracked files for uncommitted changes, staged or not
+# (plain `git diff --quiet` ignores staged changes; neither sees untracked files)
+git diff --quiet HEAD || echo "has changes"
 ```
 
 ## Diff Operations
@@ -302,8 +306,8 @@ git push origin HEAD
 # Push to different remote branch (main-branch development)
 git push origin main:feature-branch
 
-# Push commit range
-git push origin start^..end:feature-branch
+# Push up to an earlier commit; a refspec takes one commit, not a range
+git push origin <sha>:refs/heads/feature-branch
 
 # Set upstream
 git push -u origin HEAD

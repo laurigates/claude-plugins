@@ -1,11 +1,11 @@
 ---
 created: 2026-01-15
-modified: 2026-11-29
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: github-issue-autodetect
 description: "Which issues a change closes or references: match the staged diff against open issues; Refs in commits, Fixes/Closes in the PR body. Use when writing a commit message or PR body."
 user-invocable: false
-allowed-tools: Bash(git diff *), Bash(gh issue list *), Bash(gh issue view *), Bash(jq *), Read, Grep, Glob, mcp__github__list_issues, mcp__github__get_issue
+allowed-tools: Bash(git diff *), Bash(gh issue list *), Bash(gh issue view *), Bash(jq *), Read, Grep, Glob, mcp__github__list_issues, mcp__github__issue_read
 ---
 
 # GitHub Issue Auto-Detection
@@ -42,7 +42,7 @@ Expert guidance for automatically detecting GitHub issues that staged changes ma
 
 ```bash
 # Get open issues with relevant metadata (using gh CLI)
-gh issue list --state open --json number,title,body,labels --limit 50
+gh issue list --state open --json number,title,body,labels --limit 200
 
 # Or filter by specific labels for targeted detection
 gh issue list --state open --label bug --json number,title,body
@@ -192,7 +192,7 @@ PR body: does this PR FULLY resolve the issue?
 
 ```bash
 # One-liner to show relevant issues for staged changes
-gh issue list --state open --json number,title,labels --limit 20 | \
+gh issue list --state open --json number,title,labels --limit 200 | \
   jq -r '.[] | "#\(.number): \(.title)"'
 ```
 
@@ -220,7 +220,7 @@ gh issue list --search "src/auth in:body" --state open
 
 | Context | Command |
 |---------|---------|
-| Quick issue list | `gh issue list --state open --json number,title -L 20` |
+| Quick issue list | `gh issue list --state open --json number,title -L 200` |
 | Bug issues only | `gh issue list --state open --label bug --json number,title` |
 | Search by keyword | `gh issue list --search "keyword" --state open --json number,title` |
 | Full issue detail | `gh issue view N --json title,body,labels` |

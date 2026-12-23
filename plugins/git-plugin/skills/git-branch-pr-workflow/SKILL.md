@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-11-14
-reviewed: 2026-05-09
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-branch-pr-workflow
 description: "Branch management and PR workflows — git switch/restore, GitHub MCP. Use when creating branches, opening PRs, or working with feature branches."
 user-invocable: false
-allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/git-branch-pr-workflow/scripts/pr-context.sh *), Bash(git switch *), Bash(git pull *), Bash(git fetch *), Bash(git status *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git log *), Bash(git diff *), Bash(git restore *), Bash(git rebase *), Bash(git merge *), Read, mcp__github__create_pull_request, mcp__github__list_pull_requests, mcp__github__update_pull_request
+allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/git-branch-pr-workflow/scripts/pr-context.sh *), Bash(git switch *), Bash(git pull *), Bash(git fetch *), Bash(git status *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git log *), Bash(git diff *), Bash(git restore *), Bash(git rebase *), Bash(git merge *), Bash(git cherry-pick *), Read, mcp__github__create_pull_request, mcp__github__list_pull_requests, mcp__github__update_pull_request
 ---
 
 # Git Branch PR Workflow
@@ -50,41 +50,42 @@ git push origin main:feat/auth-oauth2
 # Create PR using GitHub MCP (head: feat/auth-oauth2, base: main)
 ```
 
-### Multi-PR Workflow (Sequential Commits)
+### Multi-PR Workflow
 
-When you have commits for multiple PRs on main, push specific commit ranges to different remote branches:
+A push refspec names one commit, not a range: `git push origin A..B:branch`
+fails with "src refspec A..B does not match any". Pushing a commit always takes
+everything below it that the remote lacks.
 
 ```bash
 # Commits on main:
 # abc1234 feat(auth): add OAuth2 support       <- PR #1
 # def5678 feat(auth): add token refresh        <- PR #1
-# ghi9012 fix(api): handle timeout edge case   <- PR #2
+# fed9012 fix(api): handle timeout edge case   <- PR #2
 
-# Push first 2 commits to auth feature branch
-git push origin abc1234^..def5678:feat/auth-oauth2
+# PR #1 holds the oldest commits, so push up to its last one.
+# refs/heads/ is required when the source is a bare SHA and the branch is new.
+git push origin def5678:refs/heads/feat/auth-oauth2
 
-# Push remaining commit to fix branch
-git push origin ghi9012^..ghi9012:fix/api-timeout
-
-# Alternative: push from a specific commit to HEAD
-git push origin def5678..HEAD:fix/api-timeout
+# PR #2 must not carry PR #1's commits: pick its commit onto a fresh branch
+git switch -c fix/api-timeout origin/main
+git cherry-pick fed9012
+git push -u origin fix/api-timeout
+git switch main
 ```
 
-**Commit range patterns:**
-- `git push origin <start>^..<end>:<remote-branch>` - Push commit range (inclusive)
-- `git push origin <commit>..<commit>:<remote-branch>` - Push range (exclusive start)
-- `git push origin <commit>..HEAD:<remote-branch>` - Push from commit to current HEAD
-- `git push origin main:<remote-branch>` - Push entire main to remote branch
+For a consecutive range, `git cherry-pick abc1234^..def5678` includes both ends.
 
 ### Benefits
 
 - **No local branch juggling** - Always on main
-- **Always on latest main** - No branch drift
 - **Clean local state** - No stale branches to clean up
 - **Remote branches are ephemeral** - Deleted after PR merge
 - **Simpler mental model** - One local branch, many remote targets
 
-## Modern Git Commands (2025)
+It fits one PR at a time. With several PRs open, each one after the first needs
+its own local branch.
+
+## Modern Git Commands
 
 Use `git switch` for branches and `git restore` for files instead of `git checkout` / `git reset`. See [references/modern-git-commands.md](references/modern-git-commands.md) for the forms and the legacy-to-modern migration table.
 
@@ -96,11 +97,11 @@ For comprehensive branch naming conventions including type prefixes, issue linki
 
 ## Linear History Workflow
 
-Main-branch development (above) is preferred. For a local feature branch (multi-day or experimental work), squash merging, and interactive rebase cleanup, see [references/local-feature-branches.md](references/local-feature-branches.md).
+Main-branch development is preferred. For a local feature branch (multi-day or experimental work), squash merging, and interactive rebase cleanup, see [references/local-feature-branches.md](references/local-feature-branches.md).
 
 ## Advanced Rebase Patterns
 
-For advanced rebase techniques including `--reapply-cherry-picks`, `--update-refs`, `--onto`, stacked PR workflows, and combining flags, see [git-rebase-patterns](../git-rebase-patterns/SKILL.md).
+For advanced rebase techniques including linearizing merge-heavy branches, `--update-refs`, `--onto`, stacked PR workflows, and combining flags, see [git-rebase-patterns](../git-rebase-patterns/SKILL.md).
 
 ## GitHub MCP Integration
 
@@ -140,15 +141,10 @@ Always force-push with `--force-with-lease`, never to `main`/shared branches. Fo
 
 ## Main Branch Protection
 
-Configure branch rules for linear history via GitHub MCP:
-
-```bash
-# Require linear history (disable merge commits)
-# Configure via GitHub settings or MCP tools
-# - Require pull request reviews
-# - Require status checks to pass
-# - Enforce linear history (rebase and squash allowed, merge commits off)
-```
+Protect `main` with a repository ruleset (Settings → Rules → Rulesets, or
+`gh api -X POST repos/{owner}/{repo}/rulesets --input ruleset.json`): the rule
+types are `pull_request`, `required_status_checks` and
+`required_linear_history`. The GitHub MCP server has no tool for it.
 
 Which of rebase or squash a given PR uses is decided per PR — rebase by
 default, squash when there is a reason. Rule table and target repo settings:

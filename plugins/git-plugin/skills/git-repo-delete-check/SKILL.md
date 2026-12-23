@@ -1,10 +1,10 @@
 ---
 name: git-repo-delete-check
 description: "Verify a repo's work survives deletion — remote, unpushed commits, stashes — then offer a push or tar backup. Use when asked to rm -rf, delete, or prune a git checkout."
-allowed-tools: Bash(git -C *), Bash(git remote *), Bash(git status *), Bash(git log *), Bash(git stash *), Bash(git branch *), Bash(du *), Bash(tar *), Bash(mkdir *), Read, Glob, AskUserQuestion, TodoWrite
+allowed-tools: Bash(git -C *), Bash(git remote *), Bash(git status *), Bash(git log *), Bash(git stash *), Bash(git fetch *), Bash(git worktree list *), Bash(du *), Bash(tar *), Bash(mkdir *), Read, Glob, AskUserQuestion, TodoWrite
 created: 2026-08-19
-modified: 2026-11-04
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:repo-delete-check
@@ -65,13 +65,16 @@ deleted later when confidence builds.
 Even when a remote exists, these conditions warrant a pause:
 
 - **Uncommitted changes.** `git status --porcelain` is non-empty —
-  those files are not on any remote.
-- **Unpushed commits.** `git log @{u}..HEAD --oneline` is non-empty —
-  those commits exist only locally.
+  those files are not on any remote. `git status --porcelain --ignored`
+  also lists ignored files (`!!`), such as `.env` and local databases.
+- **Unpushed commits.** `git log --branches --not --remotes --oneline`
+  is non-empty — those commits exist only locally, on any branch. Run
+  `git fetch` first when the remote-tracking refs may be old.
 - **Stashes.** `git stash list` is non-empty — stashes are pure
   working-copy state.
-- **Untracked branches.** `git branch -vv` shows branches without
-  upstreams — those branches' commits may be local-only.
+- **Linked worktrees.** `git worktree list` shows more than one line —
+  they keep their history in this repository and break when it is
+  deleted, and each can hold uncommitted changes of its own.
 
 If any are present, list them in the same message as the deletion
 prompt so the user can decide knowing what disappears.

@@ -3,8 +3,8 @@ name: github-comment-content
 description: Decide what a PR or issue comment says — cut every fact the GitHub page already renders, keep what it cannot show. Use when writing a PR/issue comment, or briefing a cold-read gate on one.
 allowed-tools: Read, Write, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/reply-preflight.sh *), Bash(gh pr view *), Bash(gh issue view *), Bash(gh api *), Skill, Agent, TodoWrite
 created: 2026-09-24
-modified: 2026-12-03
-reviewed: 2026-09-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # A PR Comment Carries What the Page Cannot Render

@@ -1,7 +1,7 @@
 ---
 created: 2026-03-05
-modified: 2026-11-29
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: git-commit-trailers
 description: "Commit trailer lines: BREAKING CHANGE, Release-As, Co-authored-by, Signed-off-by, parsed with git interpret-trailers. Use when adding, auditing, or parsing trailers in a commit message."
 user-invocable: false
@@ -50,7 +50,9 @@ BREAKING CHANGE: /v1/users endpoint removed. Use /v2/users instead.
 | Footer trailer | `BREAKING CHANGE: detailed explanation` | Needs migration context |
 | Both | `feat!:` subject + `BREAKING CHANGE:` footer | Maximum clarity |
 
-Both `BREAKING CHANGE:` and `BREAKING-CHANGE:` (hyphenated) are recognized.
+release-please recognizes `BREAKING CHANGE:` and `BREAKING-CHANGE:`. Git does not
+treat the first as a trailer, because a trailer key cannot contain a space, so
+`git interpret-trailers --parse` and `%(trailers)` skip it.
 
 ### Release-As
 
@@ -59,6 +61,11 @@ Force a specific version in the next release. Case-insensitive.
 ```bash
 git commit --allow-empty -m "chore: release 2.0.0" -m "Release-As: 2.0.0"
 ```
+
+In a monorepo (manifest with several packages), release-please applies a commit
+that touches no files to **every** package, so an empty `Release-As` commit sets
+them all to that version. Put the footer on a commit that touches only the
+package it is meant for.
 
 | Use Case | Example |
 |----------|---------|
@@ -123,7 +130,7 @@ What trailers does this commit need?
 
 **Detect DCO requirement:**
 ```bash
-git log -20 --format='%B' | git interpret-trailers --parse | grep -c "Signed-off-by"
+git log -20 --format='%(trailers:key=Signed-off-by)' | grep -c .
 ```
 
 ## Detecting Project Conventions
@@ -131,15 +138,16 @@ git log -20 --format='%B' | git interpret-trailers --parse | grep -c "Signed-off
 Scan recent commits to discover what trailers a project uses:
 
 ```bash
-# Parse all trailers from recent commits
-git log -20 --format='%B' | git interpret-trailers --parse
+# Trailers from recent commits
+git log -20 --format='%(trailers:only,unfold)' | grep .
 
-# List unique trailer types
-git log -20 --format='%B' | git interpret-trailers --parse | sort -u -t: -k1,1
-
-# Count trailer usage
-git log -50 --format='%B' | git interpret-trailers --parse | cut -d: -f1 | sort | uniq -c | sort -rn
+# Count trailer usage per key
+git log -50 --format='%(trailers:only,keyonly)' | grep . | sort | uniq -c | sort -rn
 ```
+
+`git interpret-trailers` reads **one** message. Fed the output of
+`git log -20 --format=%B`, it treats the 20 messages as one and parses only the
+last paragraph, so it misses the trailers of the other 19.
 
 Always match existing project conventions before adding new trailer types.
 
@@ -164,6 +172,6 @@ git log -1 --format='%B' | git interpret-trailers --parse
 | Context | Command |
 |---------|---------|
 | Parse last commit trailers | `git log -1 --format='%B' \| git interpret-trailers --parse` |
-| Check DCO convention | `git log -20 --format='%B' \| git interpret-trailers --parse \| grep -c Signed-off-by` |
-| Detect trailer patterns | `git log -20 --format='%B' \| git interpret-trailers --parse \| sort -u -t: -k1,1` |
-| Count trailer usage | `git log -50 --format='%B' \| git interpret-trailers --parse \| cut -d: -f1 \| sort \| uniq -c \| sort -rn` |
+| Check DCO convention | `git log -20 --format='%(trailers:key=Signed-off-by)' \| grep -c .` |
+| Detect trailer patterns | `git log -20 --format='%(trailers:only,unfold)' \| grep .` |
+| Count trailer usage | `git log -50 --format='%(trailers:only,keyonly)' \| grep . \| sort \| uniq -c \| sort -rn` |

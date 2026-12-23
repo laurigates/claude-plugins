@@ -4,8 +4,8 @@ description: "GitHub native stacked PRs via gh stack. Use when creating, syncing
 user-invocable: false
 allowed-tools: Bash(gh stack init *), Bash(gh stack add *), Bash(gh stack view *), Bash(gh stack push *), Bash(gh stack submit *), Bash(gh stack sync *), Bash(gh stack rebase *), Bash(gh stack checkout *), Bash(gh stack link *), Bash(git add *), Bash(git commit *), Bash(git rebase *), Read
 created: 2026-09-04
-modified: 2026-11-14
-reviewed: 2026-09-04
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # GitHub Native Stacked PRs (`gh stack`)
@@ -49,7 +49,7 @@ and any repo where the merge tooling has not been updated (see Limits).
 ## Setup
 
 ```bash
-gh --version                                # need 2.90.0+ (git 2.20+)
+gh --version                                # need 2.90.0+ (git 2.36+)
 gh extension install github/gh-stack
 gh stack alias                              # optional; creates `gs`
 ```
@@ -63,9 +63,9 @@ git add . && git commit -m "feat(a): first layer"
 gh stack add feat/layer-b                   # next branch on top
 git add . && git commit -m "feat(b): second layer"
 # or in one step:
-gh stack add -Am "feat(b): second layer"    # -A stages all incl. untracked; -u tracked only
+gh stack add -Am "feat(b): second layer"    # -A stages all incl. untracked, -u tracked only; both need -m, and only one may be given
 
-gh stack push                               # push every branch in the stack
+gh stack push                               # push every branch in the stack, atomically (--no-atomic to opt out)
 gh stack submit                             # create/update the linked PRs
 gh stack view                               # ordering + PR links (-s short, --json)
 ```
@@ -108,7 +108,8 @@ pre-rebase state.
 | `gh stack unstack [<n>]` | Unregister (`--local` keeps the GitHub stack) |
 
 `gh stack modify` and `gh stack switch` are TTY-interactive — unusable from an
-agent's Bash tool. Reach for `gh stack rebase`/`link`/`view --json` instead.
+agent's Bash tool. An interrupted `modify` (exit code 10) is finished with
+`gh stack modify --continue` or undone with `--abort`. Reach for `gh stack rebase`/`link`/`view --json` instead.
 
 `gh stack link` is the migration path for an ad-hoc chain that already exists:
 it converts the manual chain into a registered stack, which is what buys the
@@ -182,7 +183,7 @@ operating on the same stack. Back off; do not force.
 
 `gh stack view --json` exits 0 with valid JSON on an empty result, so it is
 parallel-safe (`.claude/rules/parallel-safe-queries.md`); the bare `gh stack
-view` exits 2 outside a stack and would cancel sibling calls in a batch.
+view` exits 2 outside a stack.
 
 ## Quick Reference
 

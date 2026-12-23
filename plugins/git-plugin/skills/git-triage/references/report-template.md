@@ -32,7 +32,7 @@ Print a status table (one row per item) grouped by category:
 |----------|------------------------|
 | `needs-fix` | `/git:fix-pr <n>` |
 | `changes-requested` | recommend the user run `/git:pr-feedback <n>` (gated by `disable-model-invocation`, so surface it rather than invoking it) |
-| `needs-rebase` | `/git:conflicts <n>` or `gh pr merge --update-branch` |
+| `needs-rebase` | `/git:conflicts <n>` or `gh pr update-branch <n>` |
 | `still-valid` (actionable) | recommend the user run `/git:issue <n>` (gated by `disable-model-invocation`, so surface it rather than invoking it) |
 | `still-valid` (admin only) | `/git:issue-manage` |
 | `implemented` (not auto-closed) | manual `gh issue close <n>` |

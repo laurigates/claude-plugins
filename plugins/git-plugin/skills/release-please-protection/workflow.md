@@ -4,12 +4,13 @@ Complete guide to using Google's release-please automation for version managemen
 
 ## What is Release-Please?
 
-Release-please is a GitHub Action that:
+Release-please is a CLI, usually run through its GitHub Action, that:
 - **Automatically generates CHANGELOGs** from conventional commit messages
 - **Determines version bumps** based on commit types (semver)
 - **Creates release PRs** with all changes grouped together
 - **Tags releases** when the PR is merged
-- **Publishes packages** to registries (if configured)
+
+It does not publish packages; a workflow job gated on its `release_created` output does.
 
 **Key benefit:** Zero manual intervention for version management and changelog updates.
 
@@ -99,7 +100,7 @@ After your commit is merged to main branch:
 1. **Release-please analyzes new commits** since last release
 2. **Determines version bump** based on commit types:
    - `feat:` → minor version bump (1.0.0 → 1.1.0)
-   - `fix:` → patch version bump (1.0.0 → 1.0.1)
+   - `fix:`, `perf:` → patch version bump (1.0.0 → 1.0.1)
    - `feat!:` or `BREAKING CHANGE:` → major version bump (1.0.0 → 2.0.0)
    - `chore:`, `docs:`, `style:` → no version bump
 
@@ -243,12 +244,17 @@ No user-facing changes."
 
 ---
 
+### `perf:` - Performance Improvement (Patch Version Bump)
+
+Released like `fix:`, under its own changelog heading.
+
+---
+
 ### Other Types (No Version Bump)
 
 - `docs:` - Documentation only changes
 - `style:` - Code style/formatting (no logic changes)
 - `refactor:` - Code refactoring (no behavior change)
-- `perf:` - Performance improvements (if no breaking changes)
 - `test:` - Adding or updating tests
 - `build:` - Build system changes
 - `ci:` - CI/CD configuration changes
@@ -257,7 +263,8 @@ No user-facing changes."
 
 ## Scope Guidelines
 
-The `<scope>` is optional but helps organize changelogs:
+Conventional Commits makes the `<scope>` optional; it labels the changelog entry, and
+many repos require one:
 
 **Good scopes:**
 - `(auth)` - Authentication system
@@ -363,47 +370,41 @@ gh workflow run release-please.yml
 ```bash
 # Only use this if release-please is completely broken
 
-# 1. Comment out CHANGELOG.md deny rules in ~/.claude/settings.json
-# 2. Manually edit version and CHANGELOG.md
+# 1. Remove the CHANGELOG.md deny rules from ~/.claude/settings.json
+# 2. Manually edit the version, CHANGELOG.md and .release-please-manifest.json
+#    (without the manifest, the next release is computed from the old version)
 # 3. Commit as chore: (won't trigger release-please)
 git commit -m "chore(release): emergency hotfix v1.0.1"
 # 4. Push and tag manually
 git tag v1.0.1
-git push origin main --tags
+git push origin main v1.0.1
 # 5. Restore deny rules
 ```
 
 ### Sync Drift (Manual Edit Was Made)
 
-If someone manually edited version/CHANGELOG:
+If someone manually edited version/CHANGELOG, let release-please regenerate its PR
+instead of resolving the conflict in it:
 
 ```bash
-# 1. Pull latest changes
-git pull origin main
+# 1. Revert the manual edit on the default branch (through a PR)
+git revert <sha-of-the-manual-edit>
 
-# 2. Check release-please PR
-gh pr view <release-PR-number>
+# 2. Close the conflicted release PR and delete its branch
+gh pr close <release-PR-number> --delete-branch
 
-# 3. If conflicts exist:
-gh pr checkout <release-PR-number>
-
-# 4. Resolve conflicts preferring release-please changes
-git checkout --theirs CHANGELOG.md package.json
-git add CHANGELOG.md package.json
-git commit -m "chore: resolve release-please conflicts"
-git push
-
-# 5. Merge release PR
-gh pr merge <release-PR-number>
-
-# 6. Future: prevent manual edits via this skill
+# 3. Run release-please again; it opens a fresh release PR
+gh workflow run release-please.yml
 ```
+
+Step 3 needs a `workflow_dispatch` trigger; without one, the next push to the default
+branch does the same. Details: the `release-please-pr-workflow` skill.
 
 ### Force Version Bump (Override Semantic Versioning)
 
 Release-please usually determines versions automatically, but you can override:
 
-**Method 1: Config file** (`.release-please-config.json`)
+**Method 1: Config file** (`release-please-config.json`)
 ```json
 {
   "packages": {
@@ -411,11 +412,13 @@ Release-please usually determines versions automatically, but you can override:
       "release-type": "simple",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": false,
-      "version": "2.0.0"  // Forces next release to be 2.0.0
+      "release-as": "2.0.0"
     }
   }
 }
 ```
+
+`release-as` applies to every release until it is removed, so delete it once 2.0.0 is out.
 
 **Method 2: Commit message footer**
 ```bash
@@ -432,35 +435,39 @@ Release-As: 2.0.0"
 
 If you have multiple packages in one repo:
 
-**.release-please-config.json:**
+**release-please-config.json:**
 ```json
 {
   "packages": {
-    "plugins/dotfiles-core": {
+    "plugins/plugin-core": {
       "release-type": "simple",
-      "package-name": "dotfiles-core",
+      "component": "plugin-core",
       "changelog-path": "CHANGELOG.md"
     },
-    "plugins/dotfiles-toolkit": {
+    "plugins/plugin-toolkit": {
       "release-type": "simple",
-      "package-name": "dotfiles-toolkit",
+      "component": "plugin-toolkit",
       "changelog-path": "CHANGELOG.md"
     }
   }
 }
 ```
 
-**Commits specify package:**
+Give every package a unique `component` when tags carry the component name; see
+the `release-please-configuration` skill.
+
+**The files a commit touches decide which packages release.** The scope is only the
+changelog label:
+
 ```bash
-# Scoped commits determine which package releases
-git commit -m "feat(dotfiles-core): add new agent"
-# Only dotfiles-core gets a release
+# Touches plugins/plugin-core/ only: only plugin-core gets a release
+git commit -m "feat(plugin-core): add new agent"
 
-git commit -m "feat(dotfiles-toolkit): update command"
-# Only dotfiles-toolkit gets a release
+# Touches files in both packages: both get a release, whatever the scope says
+git commit -m "feat(plugin-core): share the config loader"
 
-git commit -m "feat: update shared configuration"
-# Affects all packages (root release)
+# Touches no package directory: no release
+git commit -m "feat(repo): update shared configuration"
 ```
 
 ---
@@ -475,7 +482,7 @@ gh run view <run-id> --log
 
 ### Verify configuration:
 ```bash
-cat .release-please-config.json
+cat release-please-config.json
 cat .release-please-manifest.json
 ```
 
@@ -503,7 +510,7 @@ gh pr list --label "autorelease: pending"
 
 **CHANGELOG.md conflicts:**
 - Someone manually edited CHANGELOG.md
-- Merge release PR and resolve conflicts favoring release-please version
+- Revert the manual edit on the default branch, then recreate the release PR (see Sync Drift)
 - Enable this protection skill to prevent future manual edits
 
 ---
@@ -579,7 +586,3 @@ Would you like me to create this commit?
 - **GitHub Actions Integration:** https://github.com/googleapis/release-please/tree/main/docs
 - **Config Schema:** https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
 
----
-
-**Last updated:** 2025-10-29
-**Part of:** release-please-protection skill for Claude Code

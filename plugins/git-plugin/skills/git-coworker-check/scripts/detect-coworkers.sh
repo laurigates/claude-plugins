@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1091  # sourced file is resolved at run time
 # Detect other Claude/agent processes working in the same repo clone.
 #
 # Combines six signals:
@@ -19,6 +20,9 @@
 
 set -uo pipefail
 
+# shellcheck source=session-pid.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-pid.sh"
+
 project_dir=""
 baseline_status=""
 baseline_stash=""
@@ -33,6 +37,17 @@ while [ $# -gt 0 ]; do
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
+
+# The name taskwarrior-plugin's claim-identity.sh stamps on this session's
+# claims. A Bash call sees the session id as CLAUDE_CODE_SESSION_ID.
+if [ -z "$self_agent" ]; then
+  self_sid="${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}"
+  if [ -n "$self_sid" ]; then
+    self_agent="claude-${self_sid:0:8}"
+  else
+    self_agent="claude-pid$(session_owner_pid "$$")"
+  fi
+fi
 
 if [ -z "$project_dir" ]; then
   project_dir="$(pwd)"
@@ -55,22 +70,19 @@ git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
 self_pid="$$"
 
 # Build an exclusion set of ancestor PIDs — the Claude process that invoked
-# this script is not a "coworker". Read PPid from /proc/<pid>/status.
-ancestors=" $self_pid "
-if [ -d /proc ]; then
-  cur="$self_pid"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    status_file="/proc/$cur/status"
-    [ -r "$status_file" ] || break
-    ppid="$(awk '/^PPid:/ {print $2; exit}' "$status_file")"
-    case "$ppid" in ''|0|1) break ;; esac
-    ancestors="$ancestors$ppid "
-    cur="$ppid"
-  done
-fi
+# this script is not a "coworker".
+ancestors=" $(ancestor_pids "$self_pid") "
+owner_pid="$(session_owner_pid "$self_pid")"
+
+# Without explicit --baseline-* flags, use the baseline this session's own
+# claim-session.sh run left behind.
+own_baseline="$git_dir/.claude-baseline-$owner_pid"
+[ -n "$baseline_status" ] || [ ! -f "$own_baseline.status" ] || baseline_status="$own_baseline.status"
+[ -n "$baseline_stash" ] || [ ! -f "$own_baseline.stash" ] || baseline_stash="$own_baseline.stash"
 
 echo "REPO_ROOT=$repo_root"
 echo "SELF_PID=$self_pid"
+echo "SESSION_PID=$owner_pid"
 echo "HOSTNAME=$(hostname)"
 echo "TIMESTAMP=$(date -Iseconds)"
 
@@ -87,11 +99,15 @@ bare_flip_drift=0
 # =========================================================================
 echo "=== BASELINE_DRIFT ==="
 
+# `$(...)` strips the final newline the baseline file has; without it diff
+# reports the last line as changed.
+print_lines() { [ -z "$1" ] || printf '%s\n' "$1"; }
+
 current_status="$(git status --porcelain=v2 --branch 2>/dev/null || true)"
 current_stash="$(git stash list 2>/dev/null || true)"
 
 if [ -n "$baseline_status" ] && [ -f "$baseline_status" ]; then
-  new_status_lines="$(diff <(cat "$baseline_status") <(printf '%s' "$current_status") | awk '/^> / {sub(/^> /,""); print}')"
+  new_status_lines="$(diff <(cat "$baseline_status") <(print_lines "$current_status") | awk '/^> / {sub(/^> /,""); print}')"
   if [ -n "$new_status_lines" ]; then
     status_drift="true"
     echo "DRIFT_FILES=true"
@@ -108,7 +124,7 @@ else
 fi
 
 if [ -n "$baseline_stash" ] && [ -f "$baseline_stash" ]; then
-  new_stash_lines="$(diff <(cat "$baseline_stash") <(printf '%s' "$current_stash") | awk '/^> / {sub(/^> /,""); print}')"
+  new_stash_lines="$(diff <(cat "$baseline_stash") <(print_lines "$current_stash") | awk '/^> / {sub(/^> /,""); print}')"
   if [ -n "$new_stash_lines" ]; then
     stash_drift="true"
     echo "DRIFT_STASH=true"
@@ -132,9 +148,7 @@ for marker in "$git_dir"/.claude-session-*; do
   [ -e "$marker" ] || continue
   marker_pid="${marker##*.claude-session-}"
   case "$marker_pid" in *[!0-9]*) continue ;; esac
-  if [ "$marker_pid" = "$self_pid" ]; then
-    continue
-  fi
+  case "$ancestors" in *" $marker_pid "*) echo "OWN_MARKER=$marker"; continue ;; esac
   if kill -0 "$marker_pid" 2>/dev/null; then
     marker_drift=$((marker_drift + 1))
     echo "MARKER_PID=$marker_pid"
@@ -182,7 +196,8 @@ elif command -v lsof >/dev/null 2>&1; then
         path="${line#n}"
         case "$path" in
           "$repo_root"|"$repo_root"/*)
-            if [ -n "$pid" ] && [ "$pid" != "$self_pid" ]; then
+            case "$ancestors" in *" $pid "*) continue ;; esac
+            if [ -n "$pid" ]; then
               proc_drift=$((proc_drift + 1))
               echo "PROC_PID=$pid"
               echo "PROC_CWD=$path"

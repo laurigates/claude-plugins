@@ -5,8 +5,8 @@ args: "[--check | --claim | --release]"
 argument-hint: "[--claim | --release | --check (default)]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/claim-session.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/release-session.sh *), Bash(git status *), Bash(git stash *), Bash(git rev-parse *), Read, TodoWrite
 created: 2026-04-21
-modified: 2026-12-03
-reviewed: 2026-05-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /git:coworker-check
@@ -52,7 +52,6 @@ For a worked example of the "stop and inspect" branch (#1277), see [references/f
 - Git dir: !`git rev-parse --git-dir`
 - Current status: !`git status --porcelain=v2 --branch`
 - Stash count: !`git stash list`
-- Existing markers: !`find . -path './.git/.claude-session-*' -maxdepth 3`
 
 ## Parameters
 
@@ -80,7 +79,7 @@ Run:
 bash ${CLAUDE_SKILL_DIR}/scripts/claim-session.sh
 ```
 
-Report the three file paths printed. These are the marker and baseline files — do not commit or delete them. They live inside `.git/` and are not tracked.
+Report the three file paths printed. These are the marker and baseline files, named after the PID of this session's Claude Code process, so later calls in the session find them. They live inside the git dir and are not tracked.
 
 Stop here.
 
@@ -96,16 +95,13 @@ No output is expected. Stop here.
 
 ### Step 3: Detect coworkers
 
-Look up the current session's baseline files (if `--claim` was run earlier this session). Then run detection. Pass `--self-agent claude-${CLAUDE_SESSION_ID:0:8}` so taskwarrior claims by this same session are reported as `OWN_CLAIM_*` rather than counted as coworkers:
+Run detection. It finds the baseline this session's `--claim` wrote by itself. Taskwarrior claims made by this same session are reported as `OWN_CLAIM_*` rather than counted as coworkers; pass `--self-agent <name>` only when the claim used another agent name:
 
 ```
-bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh \
-  --self-agent claude-${CLAUDE_SESSION_ID:0:8} \
-  --baseline-status .git/.claude-baseline-$$.status \
-  --baseline-stash .git/.claude-baseline-$$.stash
+bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh
 ```
 
-If no `--claim` was run, omit the `--baseline-*` flags — drift detection will return `unknown` but marker, process, and taskwarrior signals still work.
+If no `--claim` was run, drift detection returns `unknown`, but marker, process, and taskwarrior signals still work.
 
 The taskwarrior signal is best-effort: when `task` or `jq` is not on `PATH`, the script reports `TW_SCAN_METHOD=unavailable` and the verdict falls back to the three git-side signals.
 
@@ -121,7 +117,7 @@ Parse the `VERDICT=` line from the script's output:
 | `bare_flip_suspected` | `CORE_BARE=true` on a shared working checkout, or a `LEAKED_GIT_DIR` / `LEAKED_GIT_WORK_TREE` env points away from the repo (issue #1692) | **Stop and recover.** Flip `core.bare` back to false and/or unset the leaked env before any further git ops — see [Recovery](#recovery). Recover any wiped untracked work from the reflog / agent worktree branches. |
 | `coworker_detected` | Another agent/process/taskwarrior claim is active in this clone | **Do not stash, restore, or reset.** Report the `MARKER_PID` / `PROC_PID` / `TW_CLAIM_*` entries. Recommend the user switch to a worktree. |
 
-The six signals are independent — any one of `MARKER_COUNT > 0`, `PROC_COUNT > 0`, or `TW_CLAIM_COUNT > 0` raises `coworker_detected`. A non-zero `WORKTREE_LEAK_COUNT` on its own raises `worktree_leak_suspected`, and a non-zero `BARE_FLIP_COUNT` raises `bare_flip_suspected` (ranked first, since a bare flip breaks git for every linked worktree). `OWN_CLAIM_*` lines are this session's own taskwarrior claims and do not contribute to the count.
+The script's six signals are independent — any one of `MARKER_COUNT > 0`, `PROC_COUNT > 0`, or `TW_CLAIM_COUNT > 0` raises `coworker_detected`. A non-zero `WORKTREE_LEAK_COUNT` on its own raises `worktree_leak_suspected`, and a non-zero `BARE_FLIP_COUNT` raises `bare_flip_suspected` (ranked first, since a bare flip breaks git for every linked worktree). `OWN_CLAIM_*` lines are this session's own taskwarrior claims and do not contribute to the count.
 
 ### Step 5: Report findings
 
@@ -139,14 +135,14 @@ Print a short summary:
 
 ## Integration
 
-Bulk-edit / commit-loop skills invoke this **before staging any files**. For the SlashCommand snippet other skills use, and where hook-based enforcement belongs, see [references/integration.md](references/integration.md).
+Bulk-edit / commit-loop skills invoke this **before staging any files**. For the snippet other skills use, and where hook-based enforcement belongs, see [references/integration.md](references/integration.md).
 
 ## Agentic Optimizations
 
 | Context | Command |
 |---------|---------|
-| Cheapest detection (no baseline) | `bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh` |
-| Full detection with drift | Add `--baseline-status` + `--baseline-stash` from a `--claim` run |
+| Detection | `bash ${CLAUDE_SKILL_DIR}/scripts/detect-coworkers.sh` |
+| Detection against another baseline | Add `--baseline-status <file>` and `--baseline-stash <file>` |
 | One-line verdict check | `... \| awk -F= '/^VERDICT=/ {print $2}'` |
 
 ## Recovery
