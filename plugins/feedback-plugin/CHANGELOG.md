@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.4](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.3...feedback-plugin-v1.20.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [1.20.3](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.2...feedback-plugin-v1.20.3) (2026-12-23)
 
 

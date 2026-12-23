@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.25.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.24.0...hooks-plugin-v2.25.0) (2026-12-23)
+
+
+### Features
+
+* **git-plugin:** merge Renovate PRs in merge-chain with --include-bot-deps ([6a58906](https://github.com/laurigates/claude-plugins/commit/6a58906f6711bec5133c59890cc93733f9cee2bc)), closes [#4113](https://github.com/laurigates/claude-plugins/issues/4113)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** block every broad git add form in a chain ([d054b1e](https://github.com/laurigates/claude-plugins/commit/d054b1eb3d286a2002dff13a8f30455a6fa7f0cc)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** keep reading after a case pattern in a substitution ([6985043](https://github.com/laurigates/claude-plugins/commit/698504358060d49ea2df5e2f2c277b5fe85e1c83)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** keep reading after an arithmetic &lt;&lt; in the staging block ([bb5d9c5](https://github.com/laurigates/claude-plugins/commit/bb5d9c5692a84d7733e8f4075ea526d935df0d3c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** merge guard also reads `&>` the way a POSIX sh does ([5c7947b](https://github.com/laurigates/claude-plugins/commit/5c7947b1750760b1e2e268f4c1025216d13018ba)), closes [#4137](https://github.com/laurigates/claude-plugins/issues/4137)
+* **hooks-plugin:** scan &&gt; commands once per shell reading in the merge guard ([68a6c7c](https://github.com/laurigates/claude-plugins/commit/68a6c7cf00b7bca70c97fc7821d3d8855487955f)), closes [#4137](https://github.com/laurigates/claude-plugins/issues/4137)
+* **hooks-plugin:** see git add behind a dynamic assignment and backticks ([13f4417](https://github.com/laurigates/claude-plugins/commit/13f4417be930a5dd1a517610733d3b8ffb73d29f)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+* **hooks-plugin:** stop blocking chained git add and commit ([c97b817](https://github.com/laurigates/claude-plugins/commit/c97b817ea73469c8531297550cfaa93a69b43f6c)), closes [#4072](https://github.com/laurigates/claude-plugins/issues/4072)
+
 ## [2.24.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.23.12...hooks-plugin-v2.24.0) (2026-12-23)
 
 

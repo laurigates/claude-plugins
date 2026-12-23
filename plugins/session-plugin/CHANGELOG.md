@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.23.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.22.1...session-plugin-v1.23.0) (2026-12-23)
+
+
+### Features
+
+* **session-plugin:** read workflow runs from pi session files ([0d9fd91](https://github.com/laurigates/claude-plugins/commit/0d9fd91b4c80bd9d74134e64ee3341980c3615a7)), closes [#4003](https://github.com/laurigates/claude-plugins/issues/4003)
+
+
+### Bug Fixes
+
+* **session-plugin:** keep pi workflow runs after a malformed argument ([b6fa2b3](https://github.com/laurigates/claude-plugins/commit/b6fa2b3fa53697848b6fa45d4b67dc94a3d0ad8b)), closes [#4003](https://github.com/laurigates/claude-plugins/issues/4003)
+
 ## [1.22.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.22.0...session-plugin-v1.22.1) (2026-12-23)
 
 
