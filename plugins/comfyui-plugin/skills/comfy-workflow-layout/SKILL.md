@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-12-09
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-workflow-layout
 description: >-
   Auto-layout a ComfyUI workflow JSON with a layered DAG algorithm. Use when a workflow's nodes overlap, are messy or cramped, or were imported and need tidying before use.
@@ -24,10 +24,10 @@ around their final members. Pure stdlib, no deps. Visual goal is "the
 editor is readable again with comparable density to a hand-tuned
 layout" — link routing is left to ComfyUI.
 
-In practice on Wan 2.2 workflows in this install, output bounding-box
-area ranges from −13% to +23% of a hand-arranged layout (typically
-within ±10%), with 0 node overlaps. Without median layering it would
-be 2× larger.
+Spacing counts each node's 30 px title bar, which LiteGraph draws above
+`pos[1]`. Over the 818 workflow templates shipped with ComfyUI, 787 come
+out with no overlap; in the other 31 a parked `Note` lands on another node
+(see [Known limitations](#known-limitations)).
 
 ## When to Use This Skill
 
@@ -58,7 +58,7 @@ be 2× larger.
 
 `--strict-groups` switches to a two-level mode where each group becomes
 its own bounded super-node region with a separate outer DAG between
-groups. Looser packing (typically +30-50% area) but stronger visual
+groups. Looser packing but stronger visual
 separation between groups; reach for it when the user prefers visible
 group containers over compactness.
 
@@ -81,7 +81,7 @@ From the ComfyUI install root, run the bundled script on the target file
 (stdlib only, so any `python3` works; no venv needed):
 
 ```
-python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py user/default/workflows/2026-05/<file>.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py user/default/workflows/<file>.json
 ```
 
 This writes `<file>-laidout.json` next to the original. Open **both** in
@@ -104,7 +104,7 @@ raise the gaps. If sparse, lower them.
 
 ```
 python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --col-gap 60 --row-gap 30 \
-  user/default/workflows/2026-05/<file>.json
+  user/default/workflows/<file>.json
 ```
 
 Useful starting points: 30/15 for tight, 40/20 default, 60/30 for roomy,
@@ -152,8 +152,8 @@ old bounding boxes will end up wrong — only useful for debugging.
 After confirming the laid-out version looks good, two paths:
 
 ```
-mv user/default/workflows/2026-05/<file>-laidout.json \
-   user/default/workflows/2026-05/<file>.json
+mv user/default/workflows/<file>-laidout.json \
+   user/default/workflows/<file>.json
 ```
 
 Or re-run with `--in-place` to overwrite directly (no A/B copy
@@ -161,14 +161,13 @@ produced):
 
 ```
 python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --in-place \
-  user/default/workflows/2026-05/<file>.json
+  user/default/workflows/<file>.json
 ```
 
 `--in-place` and `-o / --output` are mutually exclusive.
 
-Per project `CLAUDE.md`, do not commit workflow JSONs unless asked —
-workflows under `user/default/workflows/` are user data, intentionally
-untracked.
+Workflows under `user/default/workflows/` are user data that ComfyUI's own
+`.gitignore` leaves untracked; do not commit them unless asked.
 
 ## Batch a directory
 
@@ -176,7 +175,7 @@ Once the user confirms one workflow lays out cleanly, the rest in the
 same bucket usually follow. Batch with `--in-place`:
 
 ```
-for f in user/default/workflows/<bucket>/2026-05/*.json; do
+for f in user/default/workflows/<bucket>/*.json; do
   case "$f" in *-laidout.json) continue ;; esac
   python3 ${CLAUDE_SKILL_DIR}/scripts/layout_workflow.py --in-place --verify "$f"
 done
@@ -192,14 +191,17 @@ batch — unwinding 30 simultaneously-broken layouts is painful.
 | Preserved | Rewritten |
 |---|---|
 | `id`, `revision`, `last_node_id`, `last_link_id` | `nodes[*].pos` |
-| `links`, `config`, `extra`, `version` | `groups[*].bounding` |
+| `links`, `config`, `version` | `groups[*].bounding` |
+| `extra`, apart from reroute positions | link reroute points (`extra.reroutes[*].pos`) |
 | `nodes[*].size`, `.order`, `.widgets_values` | |
+| `definitions.subgraphs` (inside of subgraphs) | |
 | `nodes[*].inputs`, `.outputs` | |
 | `nodes[*].title`, `.properties`, `.flags` | |
 | `nodes[*].mode`, `.color`, `.bgcolor` | |
 | `groups[*].title`, `.color` | |
 
-Only positions move. Wiring, widget values, sizes, group identities,
+Only positions move. A subgraph is laid out as the one node it is in the
+parent graph; its inner nodes stay where they are. Wiring, widget values, sizes, group identities,
 and colors all carry through unchanged. Group **membership** is
 detected from the original bounding boxes; the new bounding box is
 rewritten to wrap the same members in their final positions.
@@ -210,12 +212,12 @@ values.
 
 ## Known limitations
 
-1. **Reroute nodes** consume a full layer's column width even though
+1. **`Reroute` nodes** consume a full layer's column width even though
    they're tiny. Acceptable cost; don't try to special-case them.
 2. **Note placement** is "above the nearest old neighbor" using
-   original positions. If multiple Notes share a buddy they stack and
-   may collide with the layer above. Hand-fix in the editor if it
-   bothers you.
+   original positions, so a Note can land on whatever is above that
+   neighbor. `--verify` catches it; hand-fix in the editor. A
+   `MarkdownNote` is laid out like any unconnected node instead.
 3. **Cycles in the underlying node DAG** abort the script with an
    error. A valid ComfyUI workflow shouldn't have any; if you hit one,
    the workflow itself is broken. Cycles in the *super* graph
@@ -225,10 +227,9 @@ values.
    final node positions or wiring.
 4. **Hand-tuned layouts that overlap groups deliberately** (e.g. two
    groups sharing a horizontal column with one above the other) won't
-   be reproduced — the algorithm doesn't pack groups in 2D. The
-   default mode comes within ±10% of hand-tuned area on average; the
-   `--strict-groups` mode is typically +30-50% larger because each
-   group claims its own outer cell.
+   be reproduced — the algorithm doesn't pack groups in 2D.
+   `--strict-groups` output is larger still, because each group claims
+   its own outer cell.
 5. **Workflows where most nodes are ungrouped** still benefit from
    median layering and cohesion, but the absorption step has nothing
    to absorb so the singleton spread is whatever it is. Authoring
@@ -250,7 +251,6 @@ values.
 
 Surface the output path so the user can navigate to it directly. After
 overwriting in place, remind the user to **reload the page** in ComfyUI
-to pick up the new positions — no service restart needed (and don't
-restart, per project `CLAUDE.md` that would kill any running
-generation). After producing `<stem>-laidout.json`, offer to `mv` it
+to pick up the new positions. Do not restart the server: it is not needed
+and would kill any running generation. After producing `<stem>-laidout.json`, offer to `mv` it
 over the original once the user confirms the new layout looks good.

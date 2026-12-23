@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfy-image-utils
 description: >-
   ComfyUI non-inference image ops: resize/crop/pad/tile/batch/mask utilities, plus image-to-text captioners (Florence-2, WD14, BLIP, DeepDanbooru). Use when manipulating images or generating captions/tags in a workflow.
@@ -10,181 +10,120 @@ allowed-tools: Read, Grep, Glob
 
 # ComfyUI image utilities
 
-Image manipulation that doesn't go through a diffusion model. Plus
-**image-to-text** inference (Florence-2, WD14, BLIP, DeepDanbooru),
-which is included here because the input is an image and the
-node-level setup (model downloads, ONNX dependencies, HF cache paths)
-is the bulk of the work.
+Image and mask operations outside a diffusion model, plus image-to-text
+captioners, whose setup (model downloads, ONNX) is most of the work.
 
-The split:
-
-| Pack | Niche |
-|---|---|
-| `comfyui-kjnodes` | Batch ops, resize-v2, crop-by-mask, channel split/merge, Get*SizeAndCount, LoadAndResizeImage (exposes `image_path`) |
-| `comfyui_essentials` | Resize / Flip / Crop / Tile-Untile / Composite, list↔batch conversion, Mask family (Blur, Flip, FromColor, BoundingBox) |
-| `comfyui-easy-use` | `imageCount`, `imageInsetCrop`, `imagesCountInDirectory` |
-| `comfyui-tooling-nodes` | Base64 load, image cache, ApplyMaskToImage, WebSocket send, Tile Extract/Merge |
-| `ComfyUI-Crystools` | `CImageGetResolution`, `CImageLoadWithMetadata`, `CImageSaveWithExtraMetadata` |
-| `bjornulf_custom_nodes` | ResizeImage, ResizeImagePercentage, GrayscaleTransform, RemoveTransparency, LoadImageWithTransparency |
-| `comfyui_yvann-nodes` | RepeatImageToCount |
-| `comfyui-custom-scripts` (pysssss) | ConstrainImage (max-dimensions resize with aspect-preserve) |
-| `comfyui-various` | image_ops / channel_ops / color_ops / image_sequence / mask_sequence_ops modules |
-| `comfyui-florence2` | Florence-2 vision-language for captioning (PromptGen LoRAs) |
-| `comfyui-wd14-tagger` | WD14 ONNX booru-style tagger |
-| `comfyui-art-venture` | BLIP captioner, DeepDanbooru anime tagger |
+ComfyUI core covers resizing, cropping, padding, batching, tiling, masks and
+channels. Use a pack where the tables name one.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use instead when... |
 |---|---|
-| Manipulating images/masks outside of model inference (resize, crop, tile, batch) | Running a diffusion/inference node on an image -> the relevant model-family skill |
+| Manipulating images/masks outside of model inference (resize, crop, tile, batch) | Converting or compressing files outside ComfyUI -> `tools-plugin:imagemagick-conversion` |
 | Generating a caption/tag from an image (Florence-2, WD14, BLIP) | Extracting metadata already embedded in an output -> `comfy-metadata` |
 
-## Sources of truth
+## Node names
 
-- `custom_nodes/comfyui-kjnodes/nodes/image_nodes.py` — batch / resize / channel / size+count
-- `custom_nodes/comfyui_essentials/image.py` and `mask.py` — Image*/Mask* family
-- `custom_nodes/comfyui-tooling-nodes/` — base64, cache, websocket, tiling
-- `custom_nodes/comfyui-florence2/` — Florence-2 loaders + caption nodes
-- `custom_nodes/comfyui-wd14-tagger/` — WD14 ONNX wrapper
-- `custom_nodes/comfyui-art-venture/modules/interrogate/` — BLIP, DeepDanbooru
+Tables give the **registered type**. Essentials types end in `+`, pysssss types
+in `|pysssss`, Crystools types in ` [Crystools]`; tooling-nodes types start with
+`ETN_`, easy-use types with `easy ` and bjornulf types with `Bjornulf_`. Check
+the instance's `/object_info/<type>` for the inputs.
 
-## Resize decision
+## Resize, crop, pad
 
-| You want… | Best node | Why |
+| You want… | Core node | Pack alternative |
 |---|---|---|
-| Resize to specific width × height | essentials `ImageResize` | Canonical, scale-mode picker |
-| Resize keeping aspect ratio, target one dimension | kjnodes `ImageResizeKJv2` | `keep_proportion` flag plus more interpolation options |
-| Resize to a percentage of original | bjornulf `ResizeImagePercentage` | Single-input scale factor |
-| Constrain to max dimensions (downsize only) | pysssss `ConstrainImage` | One-sided cap, preserves aspect, no upscale |
-| Load + resize in one step + expose source filename | kjnodes `LoadAndResizeImage` | Bonus `image_path` STRING output for filename-templated saves |
-| Crop region by coordinates | essentials `ImageCrop` | xywh widgets |
-| Crop to bounds of a mask | kjnodes `ImageCropByMask` | Fits to non-zero region of input mask |
-| Inset-crop (chop edges) | `easy imageInsetCrop` | Crop from edges by pixels or % |
-| Pad on all sides | kjnodes `ImagePadKJ` | Top/bottom/left/right + fill color |
+| Exact size, a factor, longer or shorter side, total pixels, or match another image | `ResizeImageMaskNode` (`resize_type`) | `ImageResizeKJv2`, `ImageResize+` |
+| Both sides a multiple of 8, 16 or 32 | `ResizeImageMaskNode`, "scale to multiple" | `divisible_by` on `ImageResizeKJv2`, `multiple_of` on `ImageResize+` |
+| Set the longer side (also enlarges a smaller image) | `ImageScaleToMaxDimension` | `ConstrainImage\|pysssss` (its minimum size can also upscale) |
+| Only shrink, never enlarge | none | `ImageResize+`, `condition` = "downscale if bigger" |
+| Load, resize, and get the file path | none | `LoadAndResizeImage` (kjnodes): `image_path` output |
+| Crop by coordinates | `PrimitiveBoundingBox` → `ImageCropV2` | |
+| Crop to a mask | `ImageCropToMask` | `ImageCropByMaskAndResize` (kjnodes), when it has to be pasted back |
+| Cut the edges off | none | `easy imageInsetCrop` |
+| Pad | `ImagePadForOutpaint` (also gives the mask) | `ImagePadKJ` |
 
-### Latent-friendly sizing
+Models need sizes that are divisible by 8, and some by 16 or 32. Make that part
+of the resize step instead of fixing it afterwards.
 
-Many models require dimensions divisible by 8 (or 16 for some
-WanVideo configs). `ImageResizeKJv2` has a `divisible_by` widget;
-essentials `ImageResize` does not. For latent-aligned resize, prefer
-kjnodes' v2; otherwise pre-compute the target size via SimpleMath
-(see `comfy-math-strings`).
+## Batch and list
 
-## Batch operations
-
-| Need | Best node |
+| Need | Node |
 |---|---|
-| Concat two batches | kjnodes `ImageConcatenate` |
-| Concat N batches | kjnodes `ImageConcatMulti` |
-| Batch N images into one tensor (from separate IMAGE outputs) | kjnodes `ImageBatchMulti` |
-| Extract specific indices | kjnodes `GetImagesFromBatchIndexed` |
-| Extract a contiguous range | kjnodes `GetImageRangeFromBatch` |
-| Reverse the batch order | kjnodes `ReverseImageBatch` |
-| Shuffle (random) | kjnodes `ShuffleImageBatch` |
-| Pick one image by index | essentials `ImageFromBatch` |
-| Duplicate one image N times | essentials `ImageExpandBatch` |
-| Repeat batch K times | essentials `ImageBatchMultiple` |
-| Match a target batch size by repeating | yvann `RepeatImageToCount` |
-| Batch tensor → list of images | essentials `ImageBatchToList` |
-| List of images → batch tensor | essentials `ImageListToBatch` |
-| Count batch size | essentials `BatchCount`, `easy imageCount` |
+| Several images into one batch | `BatchImagesNode` (core) |
+| Consecutive images out of a batch | `ImageFromBatch` (core: `batch_index`, `length`) |
+| Specific indexes | `GetImagesFromBatchIndexed` (kjnodes) |
+| Repeat a batch N times | `RepeatImageBatch` (core) |
+| Repeat up to a target count | `Repeat Image To Count` (yvann) |
+| Reverse or shuffle | `ReverseImageBatch`, `ShuffleImageBatch` (kjnodes) |
+| Batch to list | `RebatchImages` (core) with `batch_size` 1, or `ImageBatchToList+` |
+| List to batch | `ImageListToBatch+` |
+| Size and count | `GetImageSize` (core) |
+| Images side by side in **one** picture | `ImageStitch` (core), `ImageConcanate` (kjnodes; the type is spelled this way), `ImageConcatMulti` |
 
-The **batch ↔ list distinction** matters: `LIST` is a Python list of
-single-image tensors processed by `INPUT_IS_LIST=True` nodes;
-`BATCH` is a single 4D tensor `(B, H, W, C)`. Many downstream nodes
-(samplers, VAE) expect BATCH. Convert with `ImageListToBatch` before
-the sampler.
+A **batch** is one tensor `(B, H, W, C)`; all its images have the same size. A
+**list** is separate values, and an ordinary node runs once for each. Samplers
+and the VAE take batches. Use a list for images of different sizes.
 
-## Mask utilities
+## Masks
 
-| Need | Best node |
+| Need | Core node | Pack alternative |
+|---|---|---|
+| Blur, or soften edges | `FeatherMask` (fades from the image border) | `MaskBlur+` (Gaussian) |
+| Grow or shrink | `GrowMask` | |
+| Invert, threshold, combine | `InvertMask`, `ThresholdMask`, `MaskComposite` | |
+| Several masks into a batch | `BatchMasksNode` | |
+| Mask from a color | `ImageColorToMask` (exact color) | `MaskFromColor+` (with tolerance) |
+| Mask to image and back | `MaskToImage`, `ImageToMask` | |
+| Bounding box as x, y, width, height | none | `MaskBoundingBox+` |
+| Put a mask into the alpha channel | `JoinImageWithAlpha` | `ETN_ApplyMaskToImage` |
+
+"Is the mask empty?" is a predicate: see `comfy-conditionals`.
+
+## Channels
+
+| Need | Node |
 |---|---|
-| Gaussian blur a mask | essentials `MaskBlur` |
-| Horizontal/vertical flip | essentials `MaskFlip` |
-| Combine N masks into a batch | essentials `MaskBatch` |
-| Make a mask from a color range in an image | essentials `MaskFromColor` |
-| Get the (x, y, w, h) bounding box of mask | essentials `MaskBoundingBox` |
-| Get mask dimensions | kjnodes `GetMaskSizeAndCount` |
-| Apply a mask to an image (alpha composite) | tooling-nodes `ApplyMaskToImage` |
-| Mask → grayscale image | (use `ApplyMaskToImage` on a white image) |
-
-For mask **shape detection** (face mask covers a region; is it
-empty?), the `easy isMaskEmpty` probe lives in `comfy-conditionals`.
-
-## Image I/O
-
-For base64 load, in-memory image cache, WebSocket send, alpha-preserving load / RGBA→RGB, grayscale, and save/load with PNG metadata, see the node table in [references/image-io.md](references/image-io.md).
+| R, G and B as images, plus alpha as a mask | `SplitImageChannels` (core) |
+| RGB and alpha apart | `SplitImageWithAlpha` (core) |
+| Merge three images, and optionally an alpha mask | `MergeImageChannels` (kjnodes) |
+| Grayscale | `Bjornulf_GrayscaleTransform` |
 
 ## Tiling
 
 | Need | Node |
 |---|---|
-| Repeat image as a tile pattern | essentials `ImageTile` |
-| Undo `ImageTile` | essentials `ImageUntile` |
-| Extract a specific tile from a grid layout | tooling-nodes `ExtractImageTile` |
-| Reconstruct from extracted tiles | tooling-nodes `MergeImageTile` |
-| Extract tile-shaped mask | tooling-nodes `ExtractMaskTile` |
+| Overlapping tiles as a list, and back | `SplitImageToTileList` → `ImageMergeTileList` (core) |
+| Rows × columns as a batch, and back | `ImageTile+` → `ImageUntile+` |
+| One tile at a time by index | `ETN_TileLayout` with `ETN_ExtractImageTile` / `ETN_MergeImageTile` |
 
-For **tiled diffusion** (split a large image into tiles, run each
-through a sampler, stitch), that's a model-level pattern — see
-`comfyui-tiled-diffusion` (separate pack) or the
-`comfyui-inpaint-cropandstitch` skill referenced in
-`portrait-outpaint`.
+These cut pixels. Tiled *sampling*, where tiles are blended during denoising, is
+a sampler feature and needs its own pack.
 
-## Channel ops
+## Image I/O
 
-| Need | Node |
-|---|---|
-| Split RGBA into 4 masks | kjnodes `SplitImageChannels` |
-| Merge 4 masks (R, G, B, A) → RGBA image | kjnodes `MergeImageChannels` |
-| Grayscale | bjornulf `GrayscaleTransform` |
+Base64, WebSocket, in-memory cache, transparency, saving with extra metadata: [references/image-io.md](references/image-io.md).
 
-The kjnodes split/merge pair is the workhorse for any
-per-channel image processing.
+## Image → prompt
 
-## Image → prompt (image-to-text inference)
-
-Generating a caption or tags from an image — choosing a captioner (Florence-2 PromptGen, WD14, BLIP, DeepDanbooru), its loader nodes, first-run model downloads (set `HF_HOME` on a small root disk), WD14's `onnxruntime` requirement, and caption → LLM chaining — read [references/captioners.md](references/captioners.md).
+Florence-2, WD14, BLIP and DeepDanbooru: choice, setup, and where each stores
+its model: [references/captioners.md](references/captioners.md).
 
 ## Recipes
 
-Worked graphs — a sortable per-day output filename with the source basename, captioning a folder for dataset prep, mask-driven crop + paste, and tile-based large-image processing — are in [references/recipes.md](references/recipes.md).
+[references/recipes.md](references/recipes.md): captioning a folder, crop →
+process → paste back, processing a large image in tiles.
 
 ## Gotchas
 
-Before wiring resize, batch, mask, channel, cache, or captioner nodes, check [references/gotchas.md](references/gotchas.md) — non-latent-aligned `ImageResize` output crashing the VAE, full-path `image_path`, RGB-only `MaskFromColor`, same-size `ImageComposite`, in-memory-only image cache, and captioner dependency/download traps.
+[references/gotchas.md](references/gotchas.md): node ids that a pack cannot
+override, empty alpha channels, spatial versus batch joins, cache lifetime.
 
 ## Cross-refs
 
-- `comfy-prompting` — when to reach for image-to-prompt nodes;
-  wildcard / LLM combination with caption output.
-- `comfy-conditionals` — `easy isMaskEmpty` to gate mask-driven
-  branches; `MaskBoundingBox` to compute "is the region large
-  enough?" predicates.
-- `comfy-flow-control` — index switches over batches; for-loop
-  iteration over image directories.
-- `comfy-math-strings` — string manipulation for filename
-  templating (the recipe above); resolution math.
-- `comfy-debug-preview` — `Get*SizeAndCount`,
-  `CImageGetResolution`, `ImageDetails` for inspecting batches and
-  source images.
-- `comfy-metadata` — offline / cross-file metadata extraction across
-  output directories; the Crystools nodes here are for inline reads,
-  comfy-metadata is for retrospective analysis.
-- `photo-restore`, `portrait-outpaint`, `video-extend` — task-level
-  skills that combine these image utilities with model inference.
-
-## Things this skill does NOT cover
-
-- **Model inference on images** — KSampler, VAEEncode/Decode,
-  ControlNet apply, IPAdapter. Those are model-family work; see
-  `wan` / `z-image` / `hidream-o1` / task skills.
-- **Tiled diffusion at the sampler level** — see
-  `comfyui-tiled-diffusion` and the inpaint-cropandstitch workflow
-  referenced in `portrait-outpaint`.
-- **Image-format conversion at the file level** (JPEG quality, WebP
-  encoding parameters) — that's `tools-plugin:imagemagick-conversion`
-  territory for external CLI work.
-- **3D / depth / mesh manipulation** — depthanythingv2,
-  depthflow-nodes (broken on this install per project CLAUDE.md).
+- `comfy-conditionals`: gating on a mask or a size.
+- `comfy-flow-control`: loops and index switches.
+- `comfy-math-strings`: resolution math and filenames.
+- `comfy-debug-preview`: inspecting sizes and counts.
+- `comfy-metadata`: metadata of finished files.

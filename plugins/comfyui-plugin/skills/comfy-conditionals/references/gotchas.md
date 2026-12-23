@@ -2,25 +2,28 @@
 
 Predicate traps that produce a wrong branch without an error. Entry point: [`../SKILL.md`](../SKILL.md) § Gotchas.
 
-## Gotchas
-
-- **Floats and equality**: `easy compare` with `==` on FLOATs is a
-  trap. Use `SimpleComparison` (epsilon-aware) or `easy compare` with
-  `<` / `>` instead. `1.0 + 2.0 == 3.0` is True, but `0.1 + 0.2 == 0.3`
-  is False.
-- **Lazy branch + `ComfyExecutionBlocker`**: lazy nodes
-  (`easy ifElse`, `ImpactConditionalBranch`) *won't* evaluate the
-  unselected branch, but they pass through whatever node-graph value
-  the selected branch produces — including an `ExecutionBlocker`
-  sentinel. If both branches can emit blockers, plan the merge
-  carefully.
-- **`SimpleMathCondition` returns FLOAT** (1.0 / 0.0), not BOOLEAN.
-  Pass through `ImpactCompare` (`> 0.5`) before feeding a switch that
-  wants BOOLEAN.
-- **`easy isNone` on a pipe**: pipes (`PIPE_LINE`) are tuples — `isNone`
-  returns False on an empty pipe (the tuple exists, just with None
-  fields). To detect missing pipe content, unpack with `pipeOut` and
-  probe individual fields.
-- **`AContainsB` is regex, not substring**: special characters need
-  escaping. To do a plain substring check, escape with `\Q...\E` or
-  use Python regex-special escapes manually.
+- **Float equality is exact in every compare node**, including
+  `SimpleComparison+`: `0.1 + 0.2 == 0.3` is False. Compare the distance
+  instead: `abs(a - b) < 0.0001` in `ComfyMathExpression`.
+- **`easy isNone` is True for more than None**: an empty string, `0`, `0.0` and
+  `False` count too. Its input is required, so an unwired socket fails
+  validation instead of returning True.
+- **`ImpactIfNone` tests `any_input`, not `signal`.** It returns `signal`
+  unchanged plus a BOOLEAN that is True when `any_input` is **present** (the
+  opposite sense of `easy isNone`). Both inputs are optional, so it is the probe
+  for "is this socket wired".
+- **An easy-use pipe is never None once it exists.** Unpack it with
+  `easy pipeOut` and probe the field you need.
+- **`easy isFileExist` is cached like any other node.** Its inputs are only the
+  path strings, so a second run with the same strings can reuse the old answer
+  after the file appeared or vanished. Relative paths resolve against the
+  server's working directory; pass an absolute path.
+- **A lazy branch is still validated.** `LoadImage` with a missing file rejects
+  the whole prompt ("Invalid image file") even when it sits on the branch that
+  would not run.
+- **Regex predicates search, they do not match the whole string.** `RegexMatch`
+  and `LogicGateCompareString` are True on a partial hit; anchor with `^…$` when
+  you mean equality. Python `re` has no `\Q…\E`; for literal text use
+  `StringContains`.
+- **`easy mathString` "a MATCH REGEX(b)" is anchored at the start** (`re.match`)
+  and returns False on an invalid pattern.

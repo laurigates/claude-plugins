@@ -21,6 +21,7 @@ See also: references/icons-and-banners.md in the same skill directory.
 import argparse
 import json
 import time
+import urllib.error
 import urllib.request
 import urllib.parse
 import sys
@@ -34,7 +35,7 @@ DEF_PROMPT = (
 )
 
 
-def build_graph(text, seed, w, h, model):
+def build_graph(text, seed, w, h, model, clip, vae):
     return {
         "unet": {
             "class_type": "UNETLoader",
@@ -42,11 +43,11 @@ def build_graph(text, seed, w, h, model):
         },
         "clip": {
             "class_type": "CLIPLoader",
-            "inputs": {"clip_name": "qwen_3_8b_fp8mixed.safetensors", "type": "flux2"},
+            "inputs": {"clip_name": clip, "type": "flux2"},
         },
         "vae": {
             "class_type": "VAELoader",
-            "inputs": {"vae_name": "Flux2/flux2-vae.safetensors"},
+            "inputs": {"vae_name": vae},
         },
         "pos": {
             "class_type": "CLIPTextEncode",
@@ -107,25 +108,39 @@ def main():
         "--prompt", default=None, help="override the default background prompt"
     )
     ap.add_argument("--model", default="Flux2/flux-2-klein-9b-fp8.safetensors")
-    ap.add_argument("--host", default="http://127.0.0.1:8188")
+    ap.add_argument("--clip", default="qwen_3_8b_fp8mixed.safetensors")
+    ap.add_argument("--vae", default="Flux2/flux2-vae.safetensors")
+    ap.add_argument(
+        "--host", default="127.0.0.1:8188", help="host:port, or a full http(s) URL"
+    )
     a = ap.parse_args()
+    if "://" not in a.host:
+        a.host = f"http://{a.host}"
+    a.host = a.host.rstrip("/")
 
     text = a.prompt or DEF_PROMPT.format(accent=a.accent)
-    graph = build_graph(text, a.seed, a.width, a.height, a.model)
+    graph = build_graph(text, a.seed, a.width, a.height, a.model, a.clip, a.vae)
 
     data = json.dumps({"prompt": graph}).encode()
     req = urllib.request.Request(
-        f"{a.host}/prompt", data=data, headers={"Content-Type": "application/json"}
+        f"{a.host}/api/prompt", data=data, headers={"Content-Type": "application/json"}
     )
-    pid = json.loads(urllib.request.urlopen(req, timeout=60).read())["prompt_id"]
+    try:
+        reply = urllib.request.urlopen(req, timeout=60).read()
+    except urllib.error.HTTPError as err:
+        # The body names the rejected input, usually a model file not installed.
+        sys.exit(f"ComfyUI rejected the graph ({err.code}): {err.read().decode()}")
+    pid = json.loads(reply)["prompt_id"]
     print(f"submitted {pid} ({a.width}x{a.height} seed={a.seed})", flush=True)
 
     t0 = time.time()
     while time.time() - t0 < 300:
         h = json.loads(
-            urllib.request.urlopen(f"{a.host}/history/{pid}", timeout=30).read()
+            urllib.request.urlopen(f"{a.host}/api/history/{pid}", timeout=30).read()
         )
         if pid in h:
+            if "save" not in h[pid]["outputs"]:
+                sys.exit(f"generation failed: {json.dumps(h[pid].get('status'))}")
             img = h[pid]["outputs"]["save"]["images"][0]
             q = urllib.parse.urlencode(
                 {
@@ -135,7 +150,7 @@ def main():
                 }
             )
             open(a.out, "wb").write(
-                urllib.request.urlopen(f"{a.host}/view?{q}", timeout=60).read()
+                urllib.request.urlopen(f"{a.host}/api/view?{q}", timeout=60).read()
             )
             print(f"-> {a.out}")
             return

@@ -14,11 +14,10 @@ this template and from each other. Entry point: [`../SKILL.md`](../SKILL.md) §
   `--verify` grades it as `RELEASE_PLEASE_UVLOCK=`.
   `comfyui-plugin:comfy-registry-lifecycle` §1 owns the detail — including the
   two jsonpath forms that leave the lock stale while *looking* configured.
-- **`MODAL_KIT_VERSION`** — not Renovate-managed (this repo's customManagers see
-  only skill markdown + `install_pkgs.sh`; a `.py` generator is neither), which
-  is how it sat four minors behind the published kit until #2186. #2222 tracks
-  extending Renovate here; until then refresh with `npm view
-  @laurigates/comfy-modal-kit version`. `test-finishing-pass.sh` prints an
+- **`MODAL_KIT_VERSION`** — not Renovate-managed: the repo's `scaffold.py`
+  manager reads only constants under a `# renovate:` annotation, and this one
+  has none. That is how it sat four minors behind the published kit until #2186.
+  Refresh it with `npm view @laurigates/comfy-modal-kit version`. `test-finishing-pass.sh` prints an
   advisory NOTE when the published latest falls outside the pinned range.
 
 ## The committed-bundle gate depends on a Renovate rule outside the pack

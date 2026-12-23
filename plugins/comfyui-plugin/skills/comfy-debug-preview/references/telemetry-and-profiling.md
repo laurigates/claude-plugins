@@ -1,49 +1,30 @@
 # ComfyUI debug & preview — Telemetry and Profiling
 
-VRAM / CPU / RAM telemetry nodes, per-section timing with `TimerNodeKJ`, and which layer to profile a slow workflow at. Entry point: [`../SKILL.md`](../SKILL.md).
+Memory and time measurements, and finding a slow node. Entry point: [`../SKILL.md`](../SKILL.md).
 
-## System telemetry
+| Node | Reports |
+|---|---|
+| `VRAM_Debug` (kjnodes) | Free VRAM before and after its own cleanup, as `freemem_before` and `freemem_after` |
+| `TimerNodeKJ` (kjnodes) | Milliseconds between a start and a stop node |
+| `Stats system [Crystools]` | Memory use when it runs; sits on a LATENT wire |
 
-For figuring out what's eating VRAM / CPU / RAM mid-graph:
+Crystools also adds a live CPU, RAM, GPU and VRAM monitor to the editor's top
+bar. It needs no node in the graph.
 
-| Node | What it reports | When called |
-|---|---|---|
-| Crystools `CUtilsStatSystem` | CPU %, RAM used/total, GPU VRAM used/total (per-card) | Re-polls every time its output is consumed |
-| kjnodes `VRAM_Debug` | One-shot VRAM snapshot to console | When the node executes |
-| kjnodes `TimerNodeKJ` | Wall-clock elapsed time between start/end of a section | When the end node executes |
-| kjnodes `Sleep` | Pauses execution for N seconds (throttling, not telemetry) | When executed |
+Without any pack, `GET /system_stats` returns total and free RAM and VRAM:
 
-### Per-section timing
-
-```
-                ┌─► TimerNodeKJ (start) ──────► (just a pass-through tag)
-                │
-upstream value ─┤
-                │   (do stuff in between)
-                │
-                └─► TimerNodeKJ (end) ──► duration_seconds (FLOAT)
-                                              │
-                                              ▼
-                                  bjornulf `ShowFloat`
-                                  or DreamFloatToLog
+```bash
+curl -s http://127.0.0.1:8188/api/system_stats | jq '{ram: .system.ram_free, gpus: [.devices[] | {name, vram_free, vram_total}]}'
 ```
 
-Wire the same TimerNodeKJ id on both sides — the node remembers the
-start timestamp keyed by its instance and emits a duration on the
-"end" port.
+## Finding the slow node
 
-## Counter-pattern: timing/profiling vs the wrong layer
+1. Watch a run in the editor: the running node is highlighted, with its progress.
+2. Put a `TimerNodeKJ` pair around the suspect.
+3. The server log gives only the total ("Prompt executed in … seconds"), not the
+   time per node.
+4. Run twice. The first run includes loading models from disk. On the second one,
+   change the seed, otherwise cached nodes are skipped and look fast.
 
-If a workflow is slow and you want to find the slow node:
-
-- ✅ Use `TimerNodeKJ` around suspected sections.
-- ✅ Use `CUtilsStatSystem` to log VRAM through the run.
-- ✅ Check the ComfyUI server log (`journalctl -u comfyui.service`)
-  — every node logs its execution time at the end of the run.
-- ❌ Don't add `Sleep` "to give the GPU time" — it doesn't help,
-  ComfyUI is synchronous within a queue.
-
-For deep model-level profiling (CUDA timelines, sageattn vs flash
-attention comparisons, kernel-level), this skill is the wrong layer
-— consult the model-family skill (e.g. `wan` for radial sage
-attention discussion).
+Do not add `Sleep` to "give the GPU time". Nodes run one after another, so it
+only makes the run longer.

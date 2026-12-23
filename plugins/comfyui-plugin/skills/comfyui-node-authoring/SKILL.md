@@ -1,7 +1,7 @@
 ---
 created: 2026-07-07
-modified: 2026-11-14
-reviewed: 2026-07-07
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: comfyui-node-authoring
 description: >-
   ComfyUI frontend/backend authoring facts: hiding/serializing widgets, DOM event isolation, endpoints, tooltip lookup, canvas hit-testing, sourcemap verification. Use when writing or patching a custom node's code.
@@ -41,12 +41,11 @@ The pack directory name becomes the served URL segment
 (`/extensions/<pack-dir>/...`). Keep it lowercase-kebab so the path is
 predictable.
 
-**`web/dist` ships only in the registry tarball, never a bare git clone**, for
-TS-built packs — it's git-ignored. `git clone`/nightly installs land `main`
-without it (the extension is dead until `bun run build` runs locally); only a
-correctly-configured registry publish ships a prebuilt frontend. See
-`comfy-registry-lifecycle` for the publish-pipeline traps that can silently
-break this.
+**Commit `web/dist` in a TS-built pack.** A `git clone` or nightly install
+gets only tracked files, so a git-ignored `web/dist` leaves the extension dead
+until someone runs `bun run build`. The registry tarball needs
+`[tool.comfy] includes` as well when the directory is ignored; see
+`comfy-registry-lifecycle` for the publish traps that can silently empty it.
 
 ## Frontend import paths
 
@@ -57,7 +56,10 @@ From a vanilla `web/js/<file>.js`, reach the comfy frontend exports with
 import { app } from "../../../scripts/app.js";
 ```
 
-Two ups (the rgthree convention) only works for files at `web/<file>.js`.
+Two ups (the rgthree convention) only works for files at `web/<file>.js`. A
+rooted `/scripts/app.js` works from any depth. Import only `app.js` and
+`api.js`: `/scripts/ui*` and `/extensions/core/*` still load but log a
+deprecation warning.
 
 ## Hiding a widget while keeping it serializable
 
@@ -76,10 +78,10 @@ for (const key of ["element", "inputEl"]) {
 }
 ```
 
-The `hidden` / `options.hidden` pair is what the frontend reads internally.
-Setting only `widget.type = "hidden_something"` (the old pattern) is
-insufficient — STRING widgets create a DOM input element positioned by
-canvas coords that ignores the type change.
+The frontend reads `widget.hidden`, then `options.hidden`, and only when both
+are unset a `type` containing "hidden" (frontend 1.62.3). Older frontends ignore
+the type for STRING widgets, whose DOM input is positioned by canvas coords, so
+do not rely on `widget.type = "hidden_something"` alone.
 
 ## A non-serializable widget must set `widget.serialize = false` AND be appended last
 
@@ -90,29 +92,22 @@ any control the user shouldn't have persisted — it MUST both (1) set
 corrupts the `widgets_values` of *every opened workflow*, and the frontend
 then autosaves the corrupted graph back to disk.
 
-The frontend's save/restore loops key on `widget.serialize`, **not**
-`widget.options.serialize`:
-
-```js
-// save (serialize): index-based, non-compacting
-for (const [n, r] of widgets.entries()) { if (r.serialize === false) continue; wv[n] = r.value }
-// restore (configure): compacting counter
-if (wv) { let t = 0; for (const w of widgets) if (w.serialize !== false) { if (t >= wv.length) break; w.value = wv[t++] } }
-```
-
-Two traps:
+The frontend's save and restore loops key on `widget.serialize`, **not**
+`widget.options.serialize`. Two traps:
 
 1. **`addWidget(type, name, value, cb, { serialize: false })` is
    INEFFECTIVE.** `addWidget` stores the option in `widget.options.serialize`
-   and never sets `widget.serialize` — so the loops above still treat the
-   widget as serializable. You must assign `widget.serialize = false`
-   directly (the frontend's own non-serialized widgets do exactly this).
-2. **Position matters even with `serialize = false`.** Save is *index-based*
-   (`wv[rawIndex]`) but restore is *compacting* (`wv[t++]`). A skipped
-   widget placed **before** real widgets leaves a hole → a leading `null` on
-   save → every value shifts by one on the next open. A serializable widget
-   at index 0 (e.g. `unshift`ed in `nodeCreated`, which runs *before*
-   `configure()` restores values) consumes `wv[0]` outright.
+   and never sets `widget.serialize`, so the widget is still saved: frontend
+   1.62.3 writes `[1024, 1024, 1, null]` for a node with three real widgets.
+   Assign `widget.serialize = false` directly.
+2. **Position still matters.** A serializable widget at index 0 (e.g.
+   `unshift`ed in `nodeCreated`, which runs *before* `configure()` restores
+   values) consumes the first saved value, and every later value shifts by one.
+   Older frontends also save by raw index but restore with a compacting
+   counter, so even a `serialize = false` widget placed first leaves a leading
+   `null` there. Frontend 1.62.3 compacts on save too and writes
+   `widgets_values_named` beside the array, but a pack cannot choose its user's
+   version.
 
 ```ts
 const btn = node.addWidget?.("button", "…", null, cb, { serialize: false });
@@ -124,7 +119,7 @@ Add a `serialize?: boolean` field to the pack's local widget interface so
 this type-checks. To verify live in a devtools console:
 
 ```js
-const n = app.graph._nodes.find(n => n.widgets?.some(w => w.name.includes("…")));
+const n = app.graph.nodes.find(n => n.widgets?.some(w => w.name.includes("…")));
 const b = n.widgets.at(-1); b.serialize === false;   // true
 n.serialize().widgets_values;                        // dense, no leading/trailing null
 ```

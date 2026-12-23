@@ -56,8 +56,7 @@ OBJECT_INFO = {
     "Loader": {"input": {"required": {"name": ["STRING", {}]}}},
     "Sampler": {"input": {
         "required": {"model": ["MODEL"], "seed": ["INT", {"control_after_generate": True}], "steps": ["INT", {}]},
-        "input_order": {"required": ["model", "seed", "steps"]},
-    }},
+    }, "input_order": {"required": ["model", "seed", "steps"]}},
     "Passthrough": {"input": {"required": {"model": ["MODEL"]}}},
     "Save": {"input": {"required": {"model": ["MODEL"], "prefix": ["STRING", {}]}}},
 }
@@ -75,9 +74,9 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path == "/object_info":
+        if self.path == "/api/object_info":
             return self.reply(200, OBJECT_INFO)
-        if self.path == "/history/pid-1":
+        if self.path == "/api/history/pid-1":
             return self.reply(200, {"pid-1": {
                 "status": {"status_str": "success"},
                 "outputs": {"4": {"images": [{"filename": "out_00001_.png", "subfolder": "smoke", "type": "output"}]}},
@@ -86,7 +85,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        if self.path != "/prompt":
+        if self.path != "/api/prompt":
             return self.reply(404, {})
         (work / "posted.json").write_bytes(body)
         if (work / "reject").exists():
@@ -143,6 +142,19 @@ PY
 set -e
 check "C3 the API prompt skips the control value, resolves the bypass, drops the Note ($verdict)" \
   "$([[ "$verdict" == OK ]] && echo true || echo false)"
+
+# An API-format file is posted unchanged.
+cat >"$work/api.json" <<'JSON'
+{"1": {"class_type": "Loader", "inputs": {"name": "m"}}}
+JSON
+set +e
+python3 "$script" --host "$host" --timeout 20 "$work/api.json" >/dev/null 2>&1
+rc=$?
+set -e
+check "C10 an API-format file is queued as it is (rc=$rc)" \
+  "$([[ $rc -eq 0 ]] && python3 -c '
+import json, sys
+sys.exit(json.load(open(sys.argv[1]))["prompt"] != json.load(open(sys.argv[2])))' "$work/posted.json" "$work/api.json" && echo true || echo false)"
 
 touch "$work/reject"
 set +e
@@ -201,11 +213,40 @@ try:
 except SystemExit as e:
     problems.append(f"rgthree reroute: {e}")
 
+# A muted node passes nothing through; a bypassed one prefers the same slot index.
+two = [{"name": "a", "type": "MODEL", "link": 1}, {"name": "b", "type": "MODEL", "link": 2}]
+for mode, want in ((2, None), (4, ["2", 0])):
+    wf = {"nodes": [
+        {"id": 1, "type": "Loader", "inputs": [], "outputs": [{"type": "MODEL"}], "widgets_values": ["m"]},
+        {"id": 2, "type": "Loader", "inputs": [], "outputs": [{"type": "MODEL"}], "widgets_values": ["n"]},
+        {"id": 3, "type": "Two", "mode": mode, "inputs": two, "outputs": [{"type": "MODEL"}, {"type": "MODEL"}]},
+        {"id": 4, "type": "Sampler", "inputs": [{"name": "model", "type": "MODEL", "link": 3}], "outputs": [], "widgets_values": [1, "fixed", 20, 8.0]},
+    ], "links": [[1, 1, 0, 3, 0, "MODEL"], [2, 2, 0, 3, 1, "MODEL"], [3, 3, 1, 4, 0, "MODEL"]]}
+    got = graph_to_api(wf, oinfo)["4"]["inputs"].get("model")
+    if got != want:
+        problems.append(f"mode {mode}: {got}")
+
+# A forceInput socket owns no widgets_values slot; named values win; lists are wrapped.
+oinfo["Mixed"] = {"input": {"required": {"n": ["INT", {"forceInput": True}], "text": ["STRING", {}], "pts": ["STRING", {}], "extra": ["INT", {"default": 5}]}}}
+wf = {"nodes": [{"id": 1, "type": "Mixed", "inputs": [], "outputs": [], "widgets_values": ["old", [1, 2]], "widgets_values_named": {"text": "new"}}], "links": []}
+got = graph_to_api(wf, oinfo)["1"]["inputs"]
+if got != {"text": "new", "pts": {"__value__": [1, 2]}, "extra": 5}:
+    problems.append(f"forceInput/named/list/default: {got}")
+
+# Inputs and nodes it cannot map stop the run instead of queueing wrong values.
+oinfo["Dyn"] = {"input": {"required": {"format": ["COMFY_DYNAMICCOMBO_V3", {}]}}}
+for extra in ({"nodes": [{"id": 1, "type": "Dyn"}]}, {"nodes": [{"id": 1, "type": "sg-1"}], "definitions": {"subgraphs": [{"id": "sg-1"}]}}):
+    try:
+        problems.append(f"not refused: {graph_to_api({'links': [], **extra}, oinfo)}")
+    except SystemExit as e:
+        if "comfy run" not in str(e):
+            problems.append(f"refusal names no alternative: {e}")
+
 print("OK" if not problems else "; ".join(problems))
 PY
 )"
 set -e
-check "C9 linked widgets keep their slot; Reroute, rgthree Reroute and PrimitiveNode resolve ($verdict)" \
+check "C9 graph_to_api: slots, reroutes, primitives, mute/bypass, named values, refusals ($verdict)" \
   "$([[ "$verdict" == OK ]] && echo true || echo false)"
 
 check "C5 the docstring no longer names the source repo's ../tooling/scripts path" \
