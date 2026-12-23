@@ -2,10 +2,10 @@
 description: "Bun install: install all deps from package.json. Use when bootstrapping a checkout, running a reproducible CI install (--frozen-lockfile), or deploying (--production)."
 args: "[--frozen-lockfile] [--production]"
 argument-hint: "--frozen-lockfile for CI, --production for deployment"
-allowed-tools: Bash(bun install *), Bash(bun run prepare *), Read
+allowed-tools: Bash(bun install *), Bash(bun prune --production), Bash(bun pm untrusted *), Read
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-install
 ---
 
@@ -44,10 +44,13 @@ bun install
 bun install --frozen-lockfile
 ```
 
-**Production deployment:**
+**Production deployment** (also refuses to change the lockfile):
 ```bash
 bun install --production
 ```
+
+It skips devDependencies but does not remove any that are already in
+`node_modules`; `bun prune --production` does.
 
 3. Report installed package count and any warnings
 
@@ -55,4 +58,7 @@ bun install --production
 
 - Verify node_modules exists
 - Check for peer dependency warnings
-- Run `bun run prepare` if it exists (for husky/hooks)
+- `bun install` has already run the project's own `postinstall` and `prepare`
+  scripts, so do not run `prepare` again
+- "Blocked N postinstall" means a dependency's script was skipped. List them
+  with `bun pm untrusted`, and let the user decide which to trust

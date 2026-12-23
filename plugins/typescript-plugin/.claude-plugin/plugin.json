@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "typescript-plugin",
   "version": "1.10.5",
-  "description": "TypeScript development - strict types, ESLint, Biome, Bun runtime, debugging, Sentry monitoring, dead code detection",
+  "description": "TypeScript development - strict types, Biome, Bun runtime, debugging, Sentry monitoring, dead code detection",
   "author": {
     "name": "Lauri Gates"
   },
@@ -14,7 +14,6 @@
     "bun",
     "npm",
     "publishing",
-    "eslint",
     "biome",
     "types",
     "knip",

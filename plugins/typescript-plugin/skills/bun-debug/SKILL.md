@@ -4,8 +4,8 @@ args: <file> [--brk] [--wait] [--port=<port>]
 allowed-tools: Bash(bun --inspect-brk test *), Read
 argument-hint: <script.ts> [--brk] [--wait] [--port=9229]
 created: 2026-01-22
-modified: 2026-11-14
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-debug
 model: haiku
 effort: low
@@ -29,9 +29,13 @@ Launch a script with Bun's debugger enabled for interactive debugging.
 - `file` (required): Script file to debug
 - `--brk`: Break at first line (for fast-exiting scripts)
 - `--wait`: Wait for debugger to attach before running
-- `--port=<port>`: Use specific port (default: auto-assigned)
+- `--port=<port>`: Use specific port (default: 6499, or the next free one)
 
 ## Execution
+
+`--inspect-brk` and `--inspect-wait` do not return until a debugger attaches.
+Start them, and any long-running script, as a background command, then read the
+URL from its output. A foreground call hangs until it times out.
 
 **Standard debug (opens debug URL):**
 ```bash
@@ -48,9 +52,10 @@ bun --inspect-brk $FILE
 bun --inspect-wait $FILE
 ```
 
-**Custom port:**
+**Custom port** (the value goes on whichever flag is used):
 ```bash
 bun --inspect=$PORT $FILE
+bun --inspect-brk=$PORT $FILE
 ```
 
 **Debug tests:**
@@ -60,20 +65,26 @@ bun --inspect-brk test $PATTERN
 
 ## Output
 
-The command outputs a debug URL:
+The command prints the address to stderr. The last path segment is random for
+each run, and the debugger does not connect without it:
 ```
-------------------- Bun Inspector -------------------
-Listening: ws://localhost:6499/
-Open: debug.bun.sh/#localhost:6499
------------------------------------------------------
+--------------------- Bun Inspector ---------------------
+Listening:
+  ws://localhost:6499/e4c3cc05-2de5-4945-8d7a-f6399f74be08
+Inspect in browser:
+  https://debug.bun.sh/#localhost:6499/e4c3cc05-2de5-4945-8d7a-f6399f74be08
+--------------------- Bun Inspector ---------------------
 ```
+
+For an address that stays the same, choose the path:
+`bun --inspect=localhost:6499/debug $FILE`.
 
 ## Post-launch
 
-1. Report the debug URL to user
+1. Report the full debug URL to the user, path included
 2. Explain how to connect:
-   - Open `debug.bun.sh/#localhost:<port>` in browser
-   - Or use VSCode with Bun extension attached to the WebSocket URL
+   - Open the printed `debug.bun.sh` URL in a browser
+   - Or attach the VSCode Bun extension to the `ws://` URL
 3. Remind about breakpoint controls (F8 continue, F10 step over, F11 step into)
 
 ## VSCode Integration

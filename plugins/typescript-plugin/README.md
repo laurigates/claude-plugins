@@ -1,10 +1,10 @@
 # TypeScript Plugin
 
-TypeScript development for Claude Code - strict types, ESLint, Biome, Bun runtime, and dead code detection.
+TypeScript development for Claude Code - strict types, Biome, Bun runtime, and dead code detection.
 
 ## Overview
 
-TypeScript development support with modern tooling: strict type configuration, ESLint/Biome for linting, Bun for fast runtime/testing/bundling, and Knip for dead code detection.
+TypeScript development support with modern tooling: strict type configuration, Biome for linting, Bun for fast runtime/testing/bundling, and Knip for dead code detection.
 
 ## Skills
 
@@ -19,13 +19,11 @@ TypeScript development support with modern tooling: strict type configuration, E
 | `bun-development` | Bun runtime, testing, and bundling |
 | `bun-publishing` | Publish packages to npm with Bun build |
 | `knip-dead-code` | Detect dead code in TypeScript/JavaScript projects |
-
-## Agents
-
-| Agent | Description |
-|-------|-------------|
-| `typescript-development` | TypeScript-specific development tasks |
-| `javascript-development` | JavaScript/Node.js development tasks |
+| `nodejs-development` | Node.js, Vite, Vue 3 and Pinia patterns |
+| `bun-lockfile-update` | Update or regenerate `bun.lock`, resolve its conflicts, audit |
+| `/bun:install`, `/bun:add`, `/bun:outdated` | Dependency commands |
+| `/bun:test`, `/bun:build`, `/bun:debug` | Test, bundle and debug commands |
+| `/bun:publish` | Publish to npm; runs only when you type it |
 
 ## Usage Examples
 
@@ -44,9 +42,9 @@ TypeScript development support with modern tooling: strict type configuration, E
 ### Biome Setup
 
 ```bash
-biome init
-biome check .
-biome format . --write
+bunx biome init
+bunx biome check .
+bunx biome format --write .
 ```
 
 ### Bun Commands
@@ -110,7 +108,7 @@ Sentry.withMonitor("daily-cleanup", () => cleanupOldRecords());
 ### Dead Code Detection
 
 ```bash
-knip
+bunx knip
 ```
 
 ## Companion Plugins

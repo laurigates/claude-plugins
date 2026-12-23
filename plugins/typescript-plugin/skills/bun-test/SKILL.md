@@ -4,8 +4,8 @@ args: "[pattern] [--coverage] [--bail] [--watch]"
 allowed-tools: Bash(bun test *), Read
 argument-hint: "[test-pattern] [--coverage] [--bail] [--watch]"
 created: 2025-12-20
-modified: 2026-11-14
-reviewed: 2025-12-20
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: bun-test
 ---
 
@@ -25,7 +25,7 @@ Run tests using Bun's built-in test runner with optimized output.
 
 ## Parameters
 
-- `pattern` (optional): Test file or name pattern
+- `pattern` (optional): Part of a test file path. To match test names use `-t`
 - `--coverage`: Enable code coverage reporting
 - `--bail`: Stop on first failure
 - `--watch`: Watch mode for development
@@ -59,11 +59,12 @@ bun test --reporter=junit --reporter-outfile=junit.xml $PATTERN
 
 ## Output Interpretation
 
-| Symbol | Meaning |
-|--------|---------|
-| `.` | Test passed |
-| `F` | Test failed |
-| `S` | Test skipped |
+- `--dots` prints one `.` for each test that passed or was skipped. There is no
+  `F`: a failure prints its error in full, ending in `(fail) <name>`.
+- The last lines count `pass`, `skip`, `todo` and `fail`. Exit code 1 means a
+  failure, or that no file matched the pattern.
+- `--bail` stops before the coverage table is printed, so the coverage command
+  leaves it out.
 
 ## Post-test
 
