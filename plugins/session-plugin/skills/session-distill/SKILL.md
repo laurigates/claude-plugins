@@ -138,7 +138,8 @@ A gap seen in two runs is also proposed as a `[PROMOTE]`.
 Apply per the active permission mode — auto mode applies directly but **retains
 `AskUserQuestion` for destructive `[REDUNDANT]` removals**; manual mode confirms
 each category with `AskUserQuestion`; plan mode writes the proposals to the plan
-file and calls `ExitPlanMode`. The full per-mode rules are in
+file and calls `ExitPlanMode`. Where `AskUserQuestion` is unavailable, use the harness's
+own question tool, or ask in plain text and end the turn. The full per-mode rules are in
 [references/apply-modes.md](references/apply-modes.md).
 
 For `[PROMOTE]` proposals, do **not** edit the current repo. Apply them via the

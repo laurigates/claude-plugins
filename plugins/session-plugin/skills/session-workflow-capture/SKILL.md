@@ -155,6 +155,9 @@ code.
 | `--orchestrated` | Every `project` draft whose scan passed, and every `public` draft that passed both gates. All others become `DEFERRED:` lines |
 | Standalone | One `AskUserQuestion`: up to 4 questions grouped by tracker, each `multiSelect`, one option per draft whose scan passed; then file the selection |
 
+Where `AskUserQuestion` is unavailable, use the harness's own question
+tool, or ask in plain text and end the turn.
+
 File with `gh issue create -R <repo> --title "<title>" --body-file <draft> --label <label>`
 (`workflow-capture`, or `session-feedback` plus `bug` or `enhancement` for
 plugin-workflow friction, each where it exists).

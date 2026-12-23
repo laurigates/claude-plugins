@@ -258,8 +258,8 @@ Then run the approved items:
 Never end the turn on a freeform "y/n" text question — ending the turn
 fires Stop hooks mid-confirmation (the race that motivated this
 orchestrator). AskUserQuestion keeps the turn open. Where `AskUserQuestion`
-is unavailable (a harness without the tool), ask in plain text, print the
-Step 6 handoff prompt with the pending items under `Open items`, and end the
+is unavailable, use the harness's own question tool, or print the Step 6 handoff
+prompt with the pending items under `Open items`, ask in plain text and end the
 turn.
 
 ### Step 5: Report
