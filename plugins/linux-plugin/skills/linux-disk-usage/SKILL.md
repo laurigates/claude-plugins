@@ -2,7 +2,7 @@
 name: linux-disk-usage
 description: Linux disk-usage forensics and space recovery. Use when a Linux disk is near-full, finding what eats space, or clearing caches, build dirs and model stores.
 user-invocable: false
-allowed-tools: Bash(df *), Bash(lsblk *), Bash(findmnt *), Bash(swapon --show), Bash(mise exec aqua:bootandy/dust@latest -- dust *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(journalctl --disk-usage), Bash(brew cleanup *), Bash(npm cache clean *), Bash(uv cache clean *), Bash(mise prune *), Bash(go clean *), Bash(cargo clean *), Bash(rsync *), Bash(sha256sum *), Bash(uname *), Bash(grep *), Bash(sort), Bash(uniq -c), Bash(stat *), Bash(filefrag *), Bash(xfs_info *), Bash(systemctl list-units *), Bash(systemctl list-unit-files *), Bash(git log *), Bash(gh pr list *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(df *), Bash(lsblk *), Bash(findmnt *), Bash(swapon --show), Bash(mise exec aqua:bootandy/dust@latest -- dust *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(journalctl --disk-usage), Bash(brew cleanup *), Bash(npm cache clean *), Bash(uv cache clean *), Bash(mise prune *), Bash(go clean *), Bash(cargo clean *), Bash(rsync *), Bash(sha256sum *), Bash(uname *), Bash(grep *), Bash(sort), Bash(uniq -c), Bash(stat *), Bash(filefrag *), Bash(xfs_info *), Bash(systemctl list-units *), Bash(systemctl list-unit-files *), Bash(git log *), Bash(gh pr list *), Bash(jq *), Bash(pgrep *), AskUserQuestion, Read, Grep, Glob, TodoWrite
 created: 2026-10-30
 modified: 2026-12-23
 reviewed: 2026-12-23
@@ -60,7 +60,22 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 
 Output: `SUSPECT id=… tier=… size_kb=… cmd="…"`, a ranked table, `TIER_*_KB=` totals, and `UNKNOWN` lines for big uncatalogued dirs. A directory holding a `CACHEDIR.TAG` with the spec signature is reported as `id=cachedir-tag` even without a catalog row: `tier=safe`, or `tier=decision` when the folder is the home folder or a scan root, or sits directly under one. Rows with absolute targets (`/swapfile`, `/var/log/journal`, the linuxbrew Cellar) read the real host whatever `--home-dir` says. A recurring `UNKNOWN` becomes a catalog row, written as a pattern; this repo is public. The scanner is a copy of the macOS one with a different catalog, so a scanner fix lands in both.
 
-## Step 2: Clean by tier
+## Step 2: Let the user pick, then clean by tier
+
+Once the targets are known, let the user tick them instead of ending on a table and an open question. Call `AskUserQuestion` with one question per tier that has targets (`safe`, `decision`, `userdata`), each with `multiSelect: true`:
+
+| Part | Content |
+|------|---------|
+| Question | The tier and its total: "Safe to clear (rebuilt on next use), up to 14 GB. Which?" |
+| Option label | Target and size: `uv cache, 6.1 GB`. In the `safe` tier add "(Recommended)", because the tool cannot pre-tick; never in `decision` or `userdata` |
+| Option description | The cleanup command, and what is lost (`regen` and `note` in the `suspects.tsv` row; the scanner does not print them) |
+
+- A question takes 2 to 4 options and a call takes 4 questions. Split a larger tier over the free questions, largest targets first. A tier with one target gets a second option, "Leave it".
+- **Fallback:** when the tiers need more than 4 questions, or the tool is missing, print a numbered list grouped by tier (number, size, target, command) and ask for the numbers.
+- A row whose command only lists or previews, holds a `<placeholder>` or reads `(review)` frees nothing. Run its listing before asking, and offer the concrete items with the command that deletes them.
+- Run only the selected commands. Read `df` before and after **each**, and report that delta next to the scanned size.
+- No answer means nothing runs. A ticked `userdata` item is the explicit yes for that item only.
+
 
 Exhaust `safe` before `decision`; `userdata` needs the user's explicit yes per item. Commands that turned out incomplete in their obvious form:
 
@@ -84,6 +99,10 @@ Model stores (ComfyUI `models/`, Hugging Face, ollama, torch hub) and generated 
 ## Step 4: Archive, verify, then delete
 
 For data the user wants kept but not on this drive, copy to a drive with room, verify the copy, and only then delete. A verification that looks clean can still be wrong, especially onto NTFS. Before deleting a git checkout or project directory, follow [references/archive-and-delete.md](references/archive-and-delete.md).
+
+## Troubleshooting
+
+When a cache purge hangs on a lock, a toolchain folder refuses to be deleted, or several ESP-IDF checkouts share `~/.espressif`, open [references/troubleshooting.md](references/troubleshooting.md).
 
 ## Agentic Optimizations
 
