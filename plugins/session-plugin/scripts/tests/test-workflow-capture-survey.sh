@@ -422,9 +422,8 @@ check "G recognised layout result count" "$OUT" "WORKFLOW_RESULT_COUNT=5"
 check_absent "G recognised layout has no reason" "$OUT" "REASON="
 
 # === TEST H: pi transcript fallback through PI_SESSION_FILE (#4003) ==================
-# Under pi there is no Claude projects entry for the session. A pi transcript
-# resolves, but pi's Workflow artefact layout is unknown, so the collector says
-# so (layout_unrecognized) instead of "session not found under projects dir".
+# Under pi there is no Claude projects entry for the session. The pi session file
+# holds the SubagentWorkflow calls, so a session without one is a real zero.
 PIH="$SANDBOX/pi-home"; PIDIR="$PIH/.pi/agent/sessions/--sandbox-pi--"
 EMPTY_PROJECTS="$SANDBOX/pi-empty-projects"
 mkdir -p "$PIDIR" "$EMPTY_PROJECTS" || exit 1
@@ -440,18 +439,14 @@ check "H exit 0" "rc=$rc" "rc=0"
 check "H pi transcript resolves" "$OUT" "TRANSCRIPT_AVAILABLE=true"
 check "H pi format reported" "$OUT" "TRANSCRIPT_FORMAT=pi"
 check "H pi transcript path" "$OUT" "TRANSCRIPT=$PI_FILE"
-check "H skips" "$OUT" "STATUS=SKIP"
+check "H no workflow call is a real zero" "$OUT" "STATUS=OK"
 check "H zero runs" "$OUT" "RUN_COUNT=0"
 check_absent "H not reported as a missing session" "$OUT" "session not found under projects dir"
 check_absent "H not reported as a Claude transcript" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
-SKIPR=$(value_of "$OUT" SKIP_REASON)
-case "$SKIPR" in
-  layout_unrecognized*) pass=$((pass + 1)) ;;
-  *) fail=$((fail + 1)); echo "FAIL: H skip reason is layout_unrecognized (got: ${SKIPR:-none})" ;;
-esac
+check_absent "H no skip reason" "$OUT" "SKIP_REASON="
 OUT=$(PI_SESSION_FILE="$PI_FILE" runpi --session-id "$SID" --summary)
 check "H --summary pi format" "$OUT" "TRANSCRIPT_FORMAT=pi"
-check "H --summary skips" "$OUT" "STATUS=SKIP"
+check "H --summary OK" "$OUT" "STATUS=OK"
 # Under pi the Claude projects dir may not exist at all.
 OUT=$(PI_SESSION_FILE="$PI_FILE" WORKFLOW_CAPTURE_PROJECTS_DIR="$SANDBOX/pi-no-such-dir" \
         WORKFLOW_CAPTURE_PLUGIN_CACHE="$CACHE" bash "$COLLECTOR" --home-dir "$PIH" --project-dir "$PROJ" --session-id "$SID")
@@ -469,6 +464,86 @@ check "H missing file: skip names formats tried" "$OUT" "SKIP_REASON=session not
 OUT=$(PI_SESSION_FILE="$PI_FILE" run --session-id "$SID")
 check "H Claude lookup stays authoritative" "$OUT" "TRANSCRIPT_FORMAT=claude-code"
 check "H Claude lookup keeps OK" "$OUT" "STATUS=OK"
+
+# === TEST I: SubagentWorkflow runs in a pi session file (#4003) ======================
+# Record shapes from pi 1.10.0 / pi-subagents 0.26.3; content is synthetic.
+PITMP="$SANDBOX/pi-tmp"; PIPROJ="$SANDBOX/pi.proj"
+PITASKS="$PITMP/pi-subagents-$(id -u)/$(sed 's#/#-#g; s#^-*##' <<<"$PIPROJ")/pi-sess/tasks"
+mkdir -p "$PITASKS" "$PIPROJ/.pi/workflows" "$PIPROJ/.agents/workflows" "$PIH/.pi/agent/workflows" || exit 1
+wf() { printf "export const meta = {\n  name: '%s',\n  description: 'd',\n};\nphase('a');\nawait agent('x');\nawait agent('y');\n" "$1"; }
+pi_head() { jq -cn --arg c "$PIPROJ" '{type:"session",version:3,id:"pi-sess",timestamp:"2026-12-07T10:00:00.000Z",cwd:$c}'; }
+pi_call() { # call id, arguments JSON
+  jq -cn --arg id "$1" --argjson a "$2" '{type:"message",message:{role:"assistant",content:[{type:"text",text:"ok"},{type:"toolCall",id:$id,name:"SubagentWorkflow",arguments:$a}]}}'; }
+pi_started() { # call id, run id, name
+  jq -cn --arg id "$1" --arg r "$2" --arg n "$3" '{type:"message",message:{role:"toolResult",toolCallId:$id,toolName:"SubagentWorkflow",isError:false,content:[{type:"text",text:("Workflow \"" + $n + "\" started in the background.\nTask ID: " + $r + "\n")}],details:{taskId:$r}}}'; }
+pi_note() { # run id, status, done, total
+  jq -cn --arg r "$1" --arg s "$2" --arg d "$3" --arg t "$4" '{r:$r,s:$s,c:("<task-notification>\n<task-id>" + $r + "</task-id>\n<status>Done</status>\n<summary>Workflow \"w 9/9 agents\" " + $s + " — " + $d + "/" + $t + " agents</summary>\n<result>1/1 agents</result>\n</task-notification>")}'; }
+pi_notes() { # pi_note objects on stdin -> one custom_message, grouped as the outbox does
+  jq -cs '{type:"custom_message",customType:"subagent-notification",display:true,content:(map(.c)|join("\n\n")),
+           details:({id:.[0].r,status:.[0].s} + (if length > 1 then {others:(.[1:]|map({id:.r,status:.s}))} else {} end))}'; }
+runpi2() { PI_SESSION_FILE="$1" TMPDIR="$PITMP" WORKFLOW_CAPTURE_PROJECTS_DIR="$EMPTY_PROJECTS" WORKFLOW_CAPTURE_PLUGIN_CACHE="$SANDBOX/none" \
+             bash "$COLLECTOR" --home-dir "$PIH" --project-dir "$PIPROJ" --session-id pi-sess "${@:2}"; }
+wf saved-proj > "$PIPROJ/.pi/workflows/saved-proj.js"
+wf saved-agents > "$PIPROJ/.agents/workflows/saved-agents.js"
+wf saved-user > "$PIH/.pi/agent/workflows/saved-user.js"
+wf on-disk > "$PITASKS/wf_disk01.workflow.js"
+printf '%s\n' '{"index":0,"key":"a","ok":true,"text":"t"}' '{"index":1,"key":"b","ok":false,"error":"e"}' > "$PITASKS/wf_disk01.workflow.jsonl"
+PI_RUNS="$PIDIR/2026-12-07T11-00-00-000Z_pi-sess.jsonl"
+{
+  pi_head
+  pi_call c1 "$(wf inline-one | jq -Rs '{script:.}')"; pi_started c1 wf_inline1 inline-one
+  pi_call c2 "$(wf on-disk | jq -Rs '{script:.}')"; pi_started c2 wf_disk01 on-disk
+  pi_call c3 '{"name":"saved-proj"}'; pi_started c3 wf_named1 saved-proj
+  { pi_note wf_inline1 completed 2 3; pi_note wf_named1 error 0 1; } | pi_notes
+  pi_call c4 '{"scriptPath":"gone/edited.js","script":"ignored","resumeFromRunId":"wf_inline1"}'; pi_started c4 wf_again1 inline-one
+  pi_call c5 '{"script":"no meta"}'
+  jq -cn '{type:"message",message:{role:"toolResult",toolCallId:"c5",toolName:"SubagentWorkflow",isError:false,content:[{type:"text",text:"Script has no meta"}]}}'
+  printf '%s\n' '{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"b1","name":"bash","arguments":{"command":"ls"}}]}}' '{"truncated'
+} > "$PI_RUNS"
+OUT=$(runpi2 "$PI_RUNS"); rc=$?
+check "I exit 0" "rc=$rc" "rc=0"
+check "I runs counted" "$OUT" "RUN_COUNT=4"
+check "I rejected call is not a run" "$OUT" "CALLS_WITHOUT_RUN=1"
+check "I status OK" "$OUT" "STATUS=OK"
+check "I inline run id" "$OUT" "RUN_1_RUN_ID=wf_inline1"
+check "I inline name from the script" "$OUT" "RUN_1_NAME=inline-one"
+check "I inline mode" "$OUT" "RUN_1_MODE=inline"
+check "I inline script is addressed in the session file" "$OUT" "RUN_1_SCRIPT=$PI_RUNS#c1"
+check "I agents spawned from the notification" "$OUT" "RUN_1_AGENTS_SPAWNED=3"
+check "I agents returned from the notification" "$OUT" "RUN_1_AGENTS_RETURNED=2"
+check "I notification source" "$OUT" "RUN_1_AGENTS_SOURCE=notification"
+check "I notification status" "$OUT" "RUN_1_STATUS=completed"
+check "I persisted script used when present" "$OUT" "RUN_2_SCRIPT=$PITASKS/wf_disk01.workflow.js"
+check "I journal source" "$OUT" "RUN_2_AGENTS_SOURCE=journal"
+check "I journal spawned" "$OUT" "RUN_2_AGENTS_SPAWNED=2"
+check "I journal returned" "$OUT" "RUN_2_AGENTS_RETURNED=1"
+check "I no notification: status unknown" "$OUT" "RUN_2_STATUS=unknown"
+check "I name mode matches the project copy" "$OUT" "RUN_3_MATCH=verbatim|project:saved-proj"
+check "I second run of a grouped notification" "$OUT" "RUN_3_STATUS=error"
+check "I scriptPath wins over script" "$OUT" "RUN_4_MODE=scriptPath"
+check "I resume" "$OUT" "RUN_4_RESUME=true"
+check "I name from the launch text when the script is gone" "$OUT" "RUN_4_NAME=inline-one"
+check "I counts unknown, not zero" "$OUT" "RUN_4_AGENTS_SPAWNED=unknown"
+check "I no count source" "$OUT" "RUN_4_AGENTS_SOURCE=none"
+check "I rerun and resume signals" "$OUT" "WORKFLOW_1_SIGNALS=reran unfinished_agents resumed"
+check "I failed signal" "$OUT" "WORKFLOW_3_SIGNALS=unfinished_agents failed"
+check "I pi saved dirs: project" "$OUT" "SAVED_PROJECT_COUNT=2"
+check "I pi saved dirs: user" "$OUT" "SAVED_USER_COUNT=1"
+check "I agent sites from the inline script" "$OUT" "WORKFLOW_2_AGENT_SITES=2"
+OUT=$(runpi2 "$PI_RUNS" --summary)
+check "I --summary runs" "$OUT" "RUN_COUNT=4"
+check "I --summary candidates" "$OUT" "CAPTURE_CANDIDATE_COUNT=2"
+LEFT=$(find "$PITMP" -maxdepth 1 -name 'workflow-capture.*')
+check "I temp dir removed" "left=$LEFT" "left="
+# Calls that never got a run id: rejected, or a moved result layout. Not a zero.
+PI_REJ="$PIDIR/rejected.jsonl"
+{ pi_head; pi_call c1 '{"script":"x"}'; } > "$PI_REJ"
+OUT=$(runpi2 "$PI_REJ" --summary)
+check "I calls without any run id warn" "$OUT" "STATUS=WARN"
+case "$(value_of "$OUT" REASON)" in
+  layout_unrecognized:*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); echo "FAIL: I calls without a run id name layout_unrecognized" ;;
+esac
 
 echo ""
 echo "workflow-capture-survey: $pass passed, $fail failed"
