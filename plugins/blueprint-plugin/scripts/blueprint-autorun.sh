@@ -330,6 +330,10 @@ fi
 #   - Input: every docs/{prds,adrs,prps,trps}/*.md and
 #     docs/blueprint/work-orders/*.md, plus every registered path that exists,
 #     read by one frontmatter_rows pass and one jq call.
+#   - Templates: a dotfile (.template.md) is not scanned, and a document whose
+#     created holds no digit (YYYY-MM-DD, {date}, TBD) counts as id-less, so an
+#     entry it already has is pruned (#4141). An id of 0 alone is not a template:
+#     0000-use-adrs.md is a common first ADR.
 #   - Entries: path, status, title, relates_to and github_issues are derived
 #     from frontmatter and merged into the existing entry, so keys frontmatter
 #     does not carry (implements, ...) survive. created comes from frontmatter,
@@ -443,7 +447,7 @@ registry_reconcile() (
     done < <(
         {
             find docs/prds docs/adrs docs/prps docs/trps docs/blueprint/work-orders \
-                -maxdepth 1 -type f -name '*.md' -print0 2>/dev/null
+                -maxdepth 1 -type f -name '*.md' ! -name '.*' -print0 2>/dev/null
             jq -r '(.id_registry.documents // {}) | objects | .[] | objects | .path | strings' \
                 "$rr_manifest" 2>/dev/null \
                 | while IFS= read -r rr_p; do
@@ -472,7 +476,8 @@ registry_reconcile() (
              ($manifest_doc[0]) as $doc
              | ($doc.id_registry // null) as $old
              | [split("\n")[] | select(length > 0) | split("\u001f")
-                | {path: .[0], fm: (.[1] == "1"), id: (if .[1] == "1" then .[2] else "" end),
+                | {path: .[0], fm: (.[1] == "1"),
+                   id: (if .[1] == "1" and ((.[5] // "") | . == "" or test("[0-9]")) then .[2] else "" end),
                    status: (.[3] // ""), title: (.[4] // ""), created: (.[5] // ""),
                    rel: lst(.[6]), gh: (lst(.[7]) | map(ltrimstr("#") | tonumber? // empty)),
                    has_rel: (.[8] == "1"), has_gh: (.[9] == "1")}] as $all

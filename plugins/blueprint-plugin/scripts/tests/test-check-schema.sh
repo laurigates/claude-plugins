@@ -452,6 +452,41 @@ has_issue "$out" "STATUS=OK" \
     && ok "degradation: a missing JSON document is OK, not an error" \
     || notok "degradation: a missing JSON document must be OK -- got: $out"
 
+# No validator means nothing was checked, so the verdict is never OK (#4141).
+# A stub module that raises ImportError stands in for a missing package, one at
+# a time: the script must not report OK when only one of the two is there.
+for missing in jsonschema yaml; do
+    mkdir -p "$WORK/no-$missing"
+    printf 'raise ImportError("stub")\n' > "$WORK/no-$missing/$missing.py"
+    nv_rc=0
+    out="$(PYTHONPATH="$WORK/no-$missing" uv run --quiet --script "$CHECKER" --kind adr --file "$WORK/good.md" 2>&1)" || nv_rc=$?
+    has_issue "$out" "STATUS=WARN" && has_issue "$out" "TYPE=no_validator" \
+        && has_issue "$out" "SCHEMA_APPLICABLE=false" && has_issue "$out" "HINT=uv run --script" && [ "$nv_rc" -eq 0 ] \
+        && ok "degradation: without $missing the verdict is WARN no_validator, exit 0" \
+        || notok "degradation: without $missing must be WARN no_validator -- rc=$nv_rc got: $out"
+    mkdir -p "$WORK/docs/adrs" && cp "$WORK/good.md" "$WORK/docs/adrs/0099-good.md"
+    nudge="$(PYTHONPATH="$WORK/no-$missing" bash "${HOOK_DIR}/validate-frontmatter.sh" "$WORK/docs/adrs/0099-good.md" 2>&1)" && nv_rc=0 || nv_rc=$?
+    [ -z "$nudge" ] && [ "$nv_rc" -eq 0 ] \
+        && ok "degradation: the edit hook stays quiet without $missing" \
+        || notok "degradation: the edit hook must stay quiet without $missing -- rc=$nv_rc got: $nudge"
+    if PYTHONPATH="$WORK/no-$missing" bash "${HOOK_DIR}/validate-frontmatter.sh" --strict "$WORK/docs/adrs/0099-good.md" >/dev/null 2>&1; then
+        notok "degradation: --strict must fail when $missing is missing"
+    else
+        ok "degradation: --strict fails when $missing is missing"
+    fi
+done
+
+# Each missing section is named, not six identical lines (#4141).
+printf -- '---\nid: PRP-001\nstatus: Draft\ncreated: 2026-01-01\nmodified: 2026-01-01\nreviewed: 2026-01-01\nconfidence: 7\ndomain: x\n---\n# P\n\n## Test Strategy\n' > "$WORK/prp-sections.md"
+out="$(run prp "$WORK/prp-sections.md")"
+missing_named=true
+for h in "Context Framing" "AI Documentation" "Implementation Blueprint" "Validation Gates" "Success Criteria"; do
+    has_issue "$out" "'$h' is a required property" || missing_named=false
+done
+$missing_named && ! has_issue "$out" "'Test Strategy' is a required property" \
+    && ok "messages: each missing PRP section is named" \
+    || notok "messages: every missing PRP section must be named -- got: $out"
+
 clean_rc=0
 uv run --quiet --script "$CHECKER" --kind adr --file "$WORK/good.md" >/dev/null 2>&1 || clean_rc=$?
 [ "$clean_rc" -eq 0 ] && ok "degradation: clean run exits 0 (parallel-safe)" \

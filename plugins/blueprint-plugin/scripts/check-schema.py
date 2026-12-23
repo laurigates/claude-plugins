@@ -43,14 +43,16 @@ Per .claude/rules/hook-block-vs-nudge.md, only safety blocks. A subschema
 carrying `"x-blueprint-severity": "warning"` downgrades its failures to a
 non-blocking warning — used for "Superseded needs a back-reference" and for
 deprecated spellings. Everything else is an error. A subschema's `title`, when
-present, is used verbatim as the message, so the schema owns the wording too.
+present, replaces the validator's message, so the schema owns the wording too;
+a `required` failure still names the missing property after it.
 
 DEGRADATION CONTRACT
 --------------------
 Never mutates. Stays quiet rather than wrong:
 
   no document / empty content    -> STATUS=OK   SCHEMA_APPLICABLE=false
-  jsonschema or PyYAML missing   -> STATUS=OK   SOURCE=...:no_validator
+  jsonschema or PyYAML missing   -> STATUS=WARN SOURCE=...:no_validator
+                                    (nothing was validated, so never OK; exit 0)
   unreadable schema              -> STATUS=ERROR
   Edit whose old_string is absent-> STATUS=OK   (cannot reconstruct; fail open)
 
@@ -203,8 +205,24 @@ def describe(root: dict, error) -> tuple[str, str]:
     title = annotation(root, error, "title")
     pointer = "/" + "/".join(str(p) for p in error.absolute_path)
     if isinstance(title, str) and title:
-        return severity, f"AT={pointer} DETAIL={' '.join(title.split())}"
+        detail = " ".join(title.split())
+        # Only jsonschema's own message names the missing property (#4141).
+        if error.validator == "required":
+            detail += f" ({' '.join(str(error.message).split())})"
+        return severity, f"AT={pointer} DETAIL={detail}"
     return severity, f"AT={pointer} DETAIL={' '.join(str(error.message).split())}"
+
+
+def no_validator(section: str, lines: list[str], source: str, hook: bool) -> int:
+    """Report that nothing was validated: a WARN, never an OK (#4141)."""
+    lines.append(f"SOURCE={source}:no_validator")
+    lines.append("SCHEMA_APPLICABLE=false")
+    lines.append(
+        f"HINT=uv run --script {Path(__file__).resolve()} (resolves both), "
+        "or install jsonschema and PyYAML"
+    )
+    detail = "DETAIL=jsonschema or PyYAML not importable; document not validated"
+    return emit(section, lines, "WARN", [("WARN", "no_validator", detail)], hook)
 
 
 def staleness_issues(schema: dict, document: dict) -> list[tuple[str, str, str]]:
@@ -371,10 +389,7 @@ def main() -> int:
         try:
             import yaml
         except ImportError:
-            lines.append(f"SOURCE={source}:no_validator")
-            lines.append("SCHEMA_APPLICABLE=false")
-            lines.append("HINT=install PyYAML, or run this script through uv")
-            return emit(section, lines, "OK", [], args.hook)
+            return no_validator(section, lines, source, args.hook)
 
         frontmatter_text, body = split_frontmatter(content)
         if frontmatter_text is None:
@@ -419,10 +434,7 @@ def main() -> int:
     try:
         from jsonschema import Draft7Validator
     except ImportError:
-        lines.append(f"SOURCE={source}:no_validator")
-        lines.append("SCHEMA_APPLICABLE=false")
-        lines.append("HINT=install jsonschema, or run this script through uv")
-        return emit(section, lines, "OK", [], args.hook)
+        return no_validator(section, lines, source, args.hook)
 
     lines.append("SCHEMA_APPLICABLE=true")
 

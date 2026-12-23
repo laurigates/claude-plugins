@@ -696,6 +696,31 @@ reconcile "$sb" >/dev/null
 [ "$(reg_get "$sb" '.id_registry.last_prd')" = "40" ] && ok "R1: a counter above every id never decreases" || notok "R1: last_prd decreased"
 rm -rf "$sb"
 
+# R1a: an ADR template is not a document (#4141): a dotfile is never scanned,
+# and a created placeholder without a digit marks a template under any name. A real
+# 0000 ADR, the usual first one under MADR, is still registered.
+sb=$(make_sandbox)
+write_manifest "$sb" 1 true on-change null
+mkdir -p "$sb/docs/adrs"
+printf -- '---\nid: ADR-0000\nstatus: Proposed\ncreated: YYYY-MM-DD\n---\n# ADR-0000: {Decision Title}\n' > "$sb/docs/adrs/.template.md"
+printf -- '---\nid: ADR-9999\nstatus: Proposed\ncreated: YYYY-MM-DD\n---\n# Title\n' > "$sb/docs/adrs/template.md"
+printf -- '---\nid: ADR-9997\nstatus: Proposed\ncreated: "{date}"\n---\n# Title\n' > "$sb/docs/adrs/madr.md"
+printf -- '---\nid: ADR-0002\nstatus: Accepted\n---\n# Undated\n' > "$sb/docs/adrs/0002-undated.md"
+printf -- '---\nid: ADR-0003\nstatus: Accepted\ncreated: 2 January 2026\n---\n# Other date form\n' > "$sb/docs/adrs/0003-date.md"
+printf -- '---\nid: ADR-9998\nstatus: Proposed\ncreated: 2026-01-01\n---\n# Hidden\n' > "$sb/docs/adrs/.draft.md"
+printf -- '---\nid: ADR-0001\nstatus: Accepted\ncreated: 2026-01-02\n---\n# Real\n' > "$sb/docs/adrs/0001-real.md"
+set_registry "$sb" '{"last_prd": 0, "last_prp": 0, "github_issues": {}, "documents": {
+  "ADR-0000": {"path": "docs/adrs/.template.md", "title": "ADR-0000: {Decision Title}", "status": "Proposed", "created": "YYYY-MM-DD"}}}'
+reconcile "$sb" >/dev/null
+[ "$(reg_keys "$sb")" = '["ADR-0001","ADR-0002","ADR-0003"]' ] \
+    && ok "R1a: templates are not registered, and a registered one is pruned" \
+    || notok "R1a: registry keys are $(reg_keys "$sb")"
+printf -- '---\nid: ADR-0000\nstatus: Accepted\ncreated: 2026-01-01\n---\n# Use ADRs\n' > "$sb/docs/adrs/0000-use-adrs.md"
+reconcile "$sb" >/dev/null
+[ "$(reg_keys "$sb")" = '["ADR-0000","ADR-0001","ADR-0002","ADR-0003"]' ] \
+    && ok "R1a: a real ADR-0000 is registered" || notok "R1a: registry keys are $(reg_keys "$sb")"
+rm -rf "$sb"
+
 # R1b: a document with no frontmatter is unparsed, not id-less (#3951). Repos
 # whose ADRs open with a heading and record the id as a `**ID:**` body line, or
 # carry no id at all, keep their entries; only a document whose frontmatter
