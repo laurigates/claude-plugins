@@ -483,7 +483,8 @@ case "$TOOL_NAME" in
       # this hook never sees, so a command that RUNS it is treated as one merge
       # per listed PR, checked before the script starts. Its argument parser is
       # mirrored exactly: separate-word --repo/--prs/--review-ts/--method/
-      # --timeout/--fetch-dir, -h/--help exits, anything else is a usage error.
+      # --timeout/--fetch-dir, a bare --include-bot-deps, -h/--help exits,
+      # anything else is a usage error.
       #
       # is_chain(t): word t names the script — its last path component, quotes
       # and backslashes dropped, compared case-insensitively (macOS file
@@ -554,6 +555,7 @@ case "$TOOL_NAME" in
           if (SDYN) { CERR = "unknown"; CDET = CAO[k]; return 0 }
           f = SV
           if (f == "-h" || f == "--help") { CERR = "help"; return 0 }
+          if (f == "--include-bot-deps") continue
           if (!(f in CVAL)) { CERR = "unknown"; CDET = f; return 0 }
           k++
           if (k > CN || CAM[k] ~ ("^" RED)) { CERR = "novalue"; CDET = f; return 0 }
@@ -1459,7 +1461,7 @@ check_record() {
       cmdword)    why="the script path '${detail}' is a shell variable, substitution or glob, so this hook cannot tell whether it is merge-chain.sh" ;;
       varpath)    why="the script path ${detail} is built from a shell variable or substitution, so this hook cannot tell which file runs; only \$HOME and the exact plugin paths \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" and \"\${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh\" are resolved" ;;
       novalue)    why="${detail} has no value" ;;
-      unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P])" ;;
+      unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P] [--include-bot-deps])" ;;
       *)          why="its arguments could not be parsed (a command substitution or unterminated quote cut them off)" ;;
     esac
     deny "Refusing to merge with merge-chain.sh: ${why}. ${what_chain}, and it cannot do that here. 'Cannot verify' is not 'safe'. ${NOT_PERMITTED} ${retry_chain}"

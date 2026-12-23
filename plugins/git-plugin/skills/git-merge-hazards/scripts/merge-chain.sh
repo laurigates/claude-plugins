@@ -3,7 +3,8 @@
 #
 # Usage:
 #   merge-chain.sh --repo OWNER/REPO --prs 219,220,227 --review-ts 2026-10-27T08:00:00Z \
-#                  [--method squash|merge|rebase] [--timeout SECONDS] [--fetch-dir PATH]
+#                  [--method squash|merge|rebase] [--timeout SECONDS] [--fetch-dir PATH] \
+#                  [--include-bot-deps]
 #
 #   --repo       Repository the PRs belong to. Every gh call passes -R, which
 #                also stops `gh pr merge --delete-branch` from touching a local
@@ -25,6 +26,11 @@
 #                script either.
 #   --timeout    Per-PR wall-clock budget for CI to settle (default 1800).
 #   --fetch-dir  A clone to `git fetch origin` after each merge.
+#   --include-bot-deps
+#                Merge listed Renovate PRs too, which are skipped otherwise. One
+#                dependency PR (Renovate or Dependabot) that ends CONFLICT, CI_RED
+#                or GUARD_LATE_COMMIT is then left open and the chain goes on,
+#                because no later PR depends on it. Every other check stays.
 #   MERGE_CHAIN_POLL_SECONDS  CI poll interval (default 20).
 #   MERGE_CHAIN_METHOD_CMD    Replaces pr-merge-method.py (tests use a stub).
 #
@@ -43,6 +49,8 @@
 # (STATUS=OK|WARN|ERROR, REASON=, ISSUE_COUNT=, ISSUES:), with REMAINING= naming
 # the PRs still to merge, stopped PR first. SKIPPED continues the chain; every
 # other non-MERGED status stops it, because later PRs may depend on that one.
+# With --include-bot-deps the summary adds LEFT_OPEN=, the dependency PRs that
+# did not merge while the chain went on; they roll up to WARN.
 # A PR with auto-merge enabled that GitHub merges during the CI wait is MERGED
 # with REASON=auto-merge: …; the §6 guard never ran on it. A PR merged during
 # the wait without auto-merge (by someone else) is SKIPPED, which rolls up to WARN.
@@ -55,8 +63,8 @@
 # (git-plugin:external-pr-trust): merge only PRs authored by the authenticated
 # user or a bot. Any other author, or one whose login
 # cannot be read, is skipped; an unreadable self login stops the run before any
-# PR is touched. Release-please and Renovate PRs are skipped; they have their
-# own merge flows.
+# PR is touched. Release-please PRs are skipped, and Renovate PRs without
+# --include-bot-deps; they have their own merge flows.
 #
 # Upstream PRs: when --repo is a fork, a PR whose base branch is not the default
 # branch and is the head of an open PR in the fork's parent is skipped
@@ -80,6 +88,7 @@ MC_METHOD=""
 MC_METHOD_CMD="${MERGE_CHAIN_METHOD_CMD:-$(dirname "$0")/../../../scripts/pr-merge-method.py}"
 MC_TIMEOUT=1800
 MC_FETCH_DIR=""
+MC_BOT_DEPS=false
 MC_POLL="${MERGE_CHAIN_POLL_SECONDS:-20}"
 MC_MIN_EMPTY_POLLS=3   # reads with zero checks before "this repo has no CI"
 MC_MAX_UPDATES=3       # BEHIND again after CI settled: re-update at most this often
@@ -101,6 +110,7 @@ usage_error() {
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^# Exit:/p' "$0"; exit 0 ;;
+    --include-bot-deps) MC_BOT_DEPS=true; shift; continue ;;
     --repo|--prs|--review-ts|--method|--timeout|--fetch-dir)
       [ $# -ge 2 ] || usage_error "$1 needs a value" ;;
     *) usage_error "unknown argument $1" ;;
@@ -160,6 +170,7 @@ PR_HEAD=""
 PR_MERGE_COMMIT=""
 MC_SETTLED_HEAD=""
 MC_AUTO_MERGE=""
+MC_IS_DEP=false
 
 # The §6 guard's read. GraphQL, because `gh pr view --json commits` carries no
 # parent count. The exemption needs both the parent count and the committer:
@@ -291,7 +302,7 @@ wait_for_ci() {
 process_pr() {
   local n="$1" j state draft login is_bot head_ref out rc updates=0 late head mstate
   local missing method pre_head stale_head base_ref up_head up_prs
-  PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE=""
+  PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE="" MC_IS_DEP=false
 
   # 1. State, author, and whether auto-merge is on.
   j=$(view "$n" state,isDraft,author,headRefName,headRefOid,baseRefName,autoMergeRequest) ||
@@ -315,7 +326,12 @@ process_pr() {
     result SKIPPED "release_please: release PRs merge via git-plugin:release-please-pr-workflow, not this chain"; return
   fi
   if [[ "$head_ref" == renovate/* || "$login" == *renovate* ]]; then
-    result SKIPPED "renovate: dependency PRs merge through their own flow"; return
+    if [ "$MC_BOT_DEPS" = false ]; then
+      result SKIPPED "renovate: dependency PRs merge through their own flow (--include-bot-deps merges them here)"; return
+    fi
+    MC_IS_DEP=true
+  elif [[ "$MC_BOT_DEPS" = true && ( "$head_ref" == dependabot/* || "$login" == *dependabot* ) ]]; then
+    MC_IS_DEP=true
   fi
   if ! { [ -n "$login" ] && { [ "$login" = "$MC_SELF" ] || [ "$is_bot" = "true" ] ||
         [[ "$login" == *"[bot]" || "$login" == app/* ]]; }; }; then
@@ -456,6 +472,7 @@ MC_CLOUD_MSG="gh cannot use GitHub GraphQL here (Claude Code cloud session); mer
 
 MC_MERGED=()
 MC_SKIPPED=()
+MC_LEFT_OPEN=()
 MC_ROWS=()
 MC_STOPPED_AT=""
 MC_REMAINING=""
@@ -488,6 +505,9 @@ else
       MERGED) MC_MERGED+=("$n") ;;
       SKIPPED) MC_SKIPPED+=("$n"); MC_ROWS+=("WARN|SKIPPED|$n|$PR_REASON") ;;
       *)
+        if [ "$MC_IS_DEP" = true ] && [[ "$PR_STATUS" =~ ^(CONFLICT|CI_RED|GUARD_LATE_COMMIT)$ ]]; then
+          MC_LEFT_OPEN+=("$n"); MC_ROWS+=("WARN|$PR_STATUS|$n|$PR_REASON"); continue
+        fi
         MC_ROWS+=("ERROR|$PR_STATUS|$n|$PR_REASON")
         MC_STOPPED_AT="$n"
         MC_REMAINING=$(IFS=,; echo "${MC_PR_LIST[*]:$i}")
@@ -512,6 +532,7 @@ echo "REVIEW_TS=$MC_REVIEW_TS"
 echo "SELF=$MC_SELF"
 echo "MERGED=$(IFS=,; echo "${MC_MERGED[*]+"${MC_MERGED[*]}"}")"
 echo "SKIPPED=$(IFS=,; echo "${MC_SKIPPED[*]+"${MC_SKIPPED[*]}"}")"
+[ "$MC_BOT_DEPS" = true ] && echo "LEFT_OPEN=$(IFS=,; echo "${MC_LEFT_OPEN[*]+"${MC_LEFT_OPEN[*]}"}")"
 echo "STOPPED_AT=$MC_STOPPED_AT"
 echo "REMAINING=$MC_REMAINING"
 echo "STATUS=$mc_status"

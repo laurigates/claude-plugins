@@ -1162,6 +1162,12 @@ ck_chain "all-self list"                     ALLOW "$MC_SELF"     "merge-chain.s
 ck_chain "one stranger denies the whole list" DENY "$MC_STRANGER" "merge-chain.sh $MC_ARGS" "laurigates/claude-plugins#220"
 ck_reason "one stranger — author named"      "joshua-trustabl"
 ck_chain "bot in the list"                   ALLOW '219=laurigates 220=renovate[bot] 227=app/release-please' "merge-chain.sh $MC_ARGS"
+# --include-bot-deps takes no value (#4113): the word after it is the next flag.
+ck_chain "--include-bot-deps, bots and self"  ALLOW '219=laurigates 220=renovate[bot] 227=renovate[bot]' "merge-chain.sh $MC_ARGS --include-bot-deps"
+ck_chain "--include-bot-deps first, self"     ALLOW "$MC_SELF"     "merge-chain.sh --include-bot-deps $MC_ARGS"
+ck_chain "--include-bot-deps last, stranger"  DENY  "$MC_STRANGER" "merge-chain.sh $MC_ARGS --include-bot-deps" "laurigates/claude-plugins#220"
+ck_chain "--include-bot-deps first, stranger" DENY  "$MC_STRANGER" "merge-chain.sh --include-bot-deps $MC_ARGS" "laurigates/claude-plugins#220"
+ck_chain "--include-bot-deps=x is no argument" DENY "$MC_SELF"     "merge-chain.sh $MC_ARGS --include-bot-deps=1" "not an argument"
 # Every listed PR is looked up, against --repo — not just the first.
 log="$TMPDIR/chain.log"; : > "$log"
 STUB_LOG="$log" STUB_PR_AUTHORS="$MC_SELF" run "$(bash_json "merge-chain.sh $MC_ARGS")" >/dev/null
