@@ -3,10 +3,10 @@ name: configure-completions
 description: "Shell completions for a released CLI: generator subcommand, Homebrew/archive/installer delivery, drift test. Use when a repo ships a CLI binary, to add or audit its completions."
 args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(cargo *), Bash(go *), Bash(uv *), Bash(just *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(find *), Bash(test *), Bash(bash -n *), Bash(zsh -n *), Bash(fish -n *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(cargo *), Bash(go *), Bash(uv *), Bash(dist build --artifacts=local *), Bash(tar -tJf target/distrib/*.tar.xz), Bash(just *), Bash(git status *), Bash(git diff *), Bash(git add *), Bash(find *), Bash(test *), Bash(bash -n *), Bash(zsh -n *), Bash(fish -n *), AskUserQuestion, TodoWrite
 created: 2026-10-30
-modified: 2026-12-18
-reviewed: 2026-10-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /configure:completions
@@ -88,7 +88,7 @@ Report one row per requirement, each with the evidence that decides it:
 |-------------|---------------|
 | Generator | `<bin> completions bash` (or the framework's form) exits 0 and prints a script |
 | Homebrew | the published formula/cask contains `generate_completions_from_executable` — read the tap file, not the generator config |
-| Archives | the archive listing contains `completions/` (e.g. `tar -tJf` on a local `dist build`) |
+| Archives | the archive listing contains `completions/` (e.g. `tar -tJf target/distrib/*.tar.xz` after a local `dist build`) |
 | Installer docs | README or usage doc shows the `eval`/`source` lines |
 | Drift test | a test reads the committed scripts and compares them with generator output |
 | Regenerate recipe | a justfile/Makefile target writes the scripts from the generator |

@@ -5,8 +5,8 @@ args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *), Bash(git diff *), Bash(git check-attr *), Bash(find *), Bash(test *), AskUserQuestion, TodoWrite
 created: 2026-06-22
-modified: 2026-06-22
-reviewed: 2026-06-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /configure:gitattributes
@@ -14,14 +14,14 @@ reviewed: 2026-06-22
 Audit or create a repo's `.gitattributes`, applying the three high-value
 attributes — `merge=union` for append-only tables, `linguist-generated` for
 build output, and LF normalization — while never applying `merge=union` to a
-file it would corrupt. See `.claude/rules/gitattributes.md` for the convention.
+file it would corrupt.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
 | A repo has no `.gitattributes` and wants the standard baseline | Changing a single setting in an existing file — edit it directly |
-| Parallel PRs keep conflicting on an append-only table/changelog | The conflict is semantic (same line edited) — that needs a real merge |
+| Parallel PRs keep conflicting on an append-only table | The conflict is semantic (same line edited) — that needs a real merge |
 | Onboarding a repo (also reachable via `/configure:repo`) | Configuring Claude Code settings — use `/configure:repo` |
 | Build output (changelogs, lockfiles, generated trees) clutters PR diffs | — |
 | — | A tool-rewritten JSON/YAML file conflicts on timestamps or counters — write a custom driver with `git-plugin:git-merge-driver` |
@@ -66,8 +66,9 @@ already covered:
    lockfile found.
 3. **`merge=union`** (the risky one) — do **NOT** auto-apply. Identify
    candidate **one-line-per-entry, append-only** files (e.g. a Markdown table
-   every PR appends a single row to). Run the one-line test from
-   `.claude/rules/gitattributes.md`. Exclude changelogs (multi-line entries),
+   every PR appends a single row to). A file passes the one-line test when both
+   hold: every logical entry is exactly one line, and existing lines are never
+   edited or reordered, only added. Exclude changelogs (multi-line entries),
    JSON, and code.
 
 ### Step 3: Decide union marks interactively
@@ -102,7 +103,12 @@ Print a summary: lines added per bucket, union candidates deferred, and the
   both sides of a conflicted hunk, so on an *edited* line it duplicates content,
   and on JSON it breaks syntax. When unsure, leave it off — the
   `resolve-additive-conflicts.py` pre-pass (in repos that have it) union-merges
-  additive conflicts generically without the mark.
+  additive conflicts without the mark.
+- **GitHub ignores `merge=union` on its servers.** A PR whose only conflict is a
+  union-marked file still shows as conflicting. Merge the base branch locally
+  (`git merge origin/main`, where the driver runs) and push.
+- **Union also runs on reverts and cherry-picks**, where it can keep a line that
+  should go. Diff the marked file after either one.
 - **`linguist-generated` is always safe** — it only changes GitHub's diff
   display and language stats, never merge behavior.
 - **LF normalization is a no-op on an all-LF tree** but prevents a future CRLF
@@ -121,6 +127,5 @@ Print a summary: lines added per bucket, union candidates deferred, and the
 
 ## See Also
 
-- `.claude/rules/gitattributes.md` — the convention this skill applies
 - `/configure:repo` — full repo onboarding (offers this skill)
 - `scripts/resolve-additive-conflicts.py` (claude-plugins) — the deterministic union pre-pass for additive conflicts

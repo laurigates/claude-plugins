@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-03
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Whole-repo audit of .github/workflows/ — baseline workflows the project type is missing, and stale action pins. Use when reviewing a repo's CI as a set or bumping outdated action versions."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(git remote get-url *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix]"
@@ -33,7 +33,7 @@ Check and configure GitHub Actions CI/CD workflows against project standards.
 
 **Skills referenced**: `ci-workflows`, `github-actions-auth-security`
 
-**Display name convention**: Every generated or repaired workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator). See `.claude/rules/workflow-naming.md` for the full rule and active domains.
+**Display name convention**: Every generated or repaired workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator), for example `"Container: Build"`, `"Test: Suite"`, `"Release: release-please"`, `"Auto-fix: CI failures"`. Before renaming an existing workflow, update every `on.workflow_run.workflows` entry that names it.
 
 ## Parameters
 
@@ -87,13 +87,13 @@ Renovate is not a per-project-type requirement; where it runs depends on the rep
 
 | Check | Standard | Severity |
 |-------|----------|----------|
-| checkout action | v6 | WARN if older |
+| checkout action | v7 | WARN if older |
 | build-push action | v7 | WARN if older |
 | Multi-platform | amd64 + arm64 | WARN if missing |
 | Registry | GHCR (ghcr.io) | INFO |
 | Caching | GHA cache enabled | WARN if missing |
 | Permissions | Explicit | WARN if missing |
-| `id-token: write` | Required when provenance/SBOM enabled | WARN if missing |
+| `id-token: write` | Only for keyless signing (cosign, `actions/attest`); BuildKit provenance/SBOM do not need it | WARN if a signing step lacks it |
 | Cache scope | Explicit `scope=` when multiple build jobs | WARN if missing |
 | Dead metadata tags | No `type=schedule` without schedule trigger | INFO |
 | Semver regex escaping | Dots escaped in `type=match` patterns (`\d+\.\d+`) | WARN if unescaped |
@@ -114,7 +114,7 @@ Renovate is not a per-project-type requirement; where it runs depends on the rep
 
 | Check | Standard | Severity |
 |-------|----------|----------|
-| Node version | 22 | WARN if older |
+| Node version | A supported LTS line: 24 or 26 (22 is maintenance-only until April 2027) | WARN if older |
 | Linting | npm run lint | WARN if missing |
 | Type check | npm run typecheck | WARN if missing |
 | Coverage | Coverage upload | INFO |
@@ -135,8 +135,8 @@ Per-repo checks, only for a repo the App does not cover:
 | Check | Standard | Severity |
 |-------|----------|----------|
 | RENOVATE_REPOSITORIES env var | Must be set (`${{ github.repository }}`) | FAIL if missing |
-| checkout action | v6 | WARN if older |
-| renovatebot/github-action | Minor-pinned (e.g., v46.1.0), not major tag | WARN if major-only |
+| checkout action | v7 | WARN if older |
+| renovatebot/github-action | Full version (e.g., v48.0.4), not major tag | WARN if major-only |
 | Uses reusable workflow | Preferred (except infrastructure) | INFO if standalone |
 
 **Claude Auto-Fix Workflow Checks (if present):**
@@ -145,7 +145,8 @@ Per-repo checks, only for a repo the App does not cover:
 |-------|----------|----------|
 | workflow_run trigger | Monitors at least one workflow | WARN if misconfigured |
 | Loop prevention | Skips fix(auto): commits | FAIL if missing |
-| Deduplication | Caps open auto-fix PRs | WARN if missing |
+| Fork guard | `workflow_run.head_repository.full_name == github.repository` in the job `if:` | WARN if missing |
+| Deduplication | Caps open auto-fix PRs, counted by `headRefName` prefix (`--search "head:auto-fix/"` finds none) | WARN if missing |
 | Claude Code Action | anthropics/claude-code-action@v1 | WARN if older |
 | OAuth token | CLAUDE_CODE_OAUTH_TOKEN secret | FAIL if missing |
 | Permissions | Minimal required set | WARN if excessive |

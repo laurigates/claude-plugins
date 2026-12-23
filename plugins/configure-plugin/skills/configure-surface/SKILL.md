@@ -1,11 +1,11 @@
 ---
 created: 2026-06-14
-modified: 2026-11-14
-reviewed: 2026-07-28
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Surface doc-drift gate: scaffold surf.toml + hubs, wire the SHA-pinned pre-commit/Action. Use when adding a docs-governed-like-code CI gate."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(git ls-remote *), Bash(surf lint *), Bash(surf check *), AskUserQuestion, TodoWrite, WebFetch
 args: "[--check-only] [--fix] [--pin <tag>]"
-argument-hint: "[--check-only] [--fix] [--pin v0.8.0]"
+argument-hint: "[--check-only] [--fix] [--pin v0.9.0]"
 name: configure-surface
 language: rust
 ---
@@ -27,17 +27,17 @@ relaxed comparisons, and dropped `await`.
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Adding a deterministic doc↔code drift gate to CI/pre-commit | Enforcing same-commit doc discipline by convention (`blueprint:blueprint-docs-currency`) |
-| You want specific prose claims pinned to specific functions | Detecting stale *generated* content (`blueprint:blueprint-sync`) |
-| You want an offline, no-LLM gate that fails the build on logic drift | You want semantic "is the doc still true?" judgment (`code-quality:code-review`) |
-| Hardening an existing Surface setup (pin by SHA, verify checksums) | Generating docs from code (`documentation:docs-generate`) |
+| Adding a deterministic doc↔code drift gate to CI/pre-commit | Enforcing same-commit doc discipline by convention (`blueprint-plugin:blueprint-docs-currency`) |
+| You want specific prose claims pinned to specific functions | Detecting stale *generated* content (`blueprint-plugin:blueprint-sync`) |
+| You want an offline, no-LLM gate that fails the build on logic drift | You want semantic "is the doc still true?" judgment (`code-quality-plugin:code-review`) |
+| Hardening an existing Surface setup (pin by SHA, verify checksums) | Generating docs from code (`documentation-plugin:docs-generate`) |
 
 ## Context
 
 - surf.toml: !`find . -maxdepth 2 -name 'surf.toml'`
 - Hubs dir: !`find . -maxdepth 2 -type d -name 'hubs'`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
-- Workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*.yml'`
+- Workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' -name '*.y*ml'`
 - Language markers: !`find . -maxdepth 1 \( -name 'Cargo.toml' -o -name 'package.json' -o -name 'pyproject.toml' -o -name 'go.mod' \)`
 
 ## Parameters
@@ -78,15 +78,17 @@ reproducible — a release tag can be re-pointed to a different commit after the
 tag resolved to (with the tag kept in a trailing comment) is the real immutable anchor:
 
 ```bash
-git ls-remote https://github.com/Connorrmcd6/surface refs/tags/<tag>
+git ls-remote https://github.com/Connorrmcd6/surface 'refs/tags/<tag>*'
 ```
 
-Land the Action ref as `Connorrmcd6/surface@<sha> # <tag>` and the pre-commit `rev:` as `<tag>`
-(github-tags datasource — Renovate manages both; see `.claude/rules/version-pinning.md`). Do **not**
-hand-transcribe a SHA from memory.
+For an annotated tag this prints two lines; use the SHA of the `<tag>^{}` line,
+which is the commit. A lightweight tag prints one line.
 
-Carry the **same tag** into the Action step's `version:` input (Step 5) — the ref pins the action,
-not the binary it installs.
+Land the Action ref as `Connorrmcd6/surface@<sha> # <tag>` and the pre-commit `rev:` as `<tag>`
+(github-tags datasource — Renovate manages both). Do **not** hand-transcribe a SHA from memory.
+
+For a tag of **v0.8.0 or earlier**, carry the same tag into the Action step's `version:` input
+(Step 5): there the ref pins the action, not the binary it installs.
 
 ### Step 4: Scaffold (greenfield)
 
@@ -119,14 +121,13 @@ not the binary it installs.
 
 ```yaml
 - repo: https://github.com/Connorrmcd6/surface
-  rev: v0.8.0   # --pin tag; Renovate-managed (github-tags)
+  rev: v0.9.0   # --pin tag; Renovate-managed (github-tags)
   hooks:
     - id: surf-lint   # anchors resolve
     - id: surf-check  # the gate — blocks on drift
 ```
 
-**GitHub Action** — scaffold `.github/workflows/` with a **SHA-pinned** ref **and an explicit
-`version:`**:
+**GitHub Action** — scaffold `.github/workflows/` with a **SHA-pinned** ref:
 
 ```yaml
 name: "Docs: Surface drift gate"
@@ -135,36 +136,36 @@ jobs:
   surface:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: Connorrmcd6/surface@091b937ae34ac81a02386604fed977dd24f1f0cf # v0.8.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Connorrmcd6/surface@df2ba902d78a308c481be87a06ed2239b0beb352 # v0.9.0
         with:
-          version: v0.8.0   # pins the BINARY; the input defaults to floating `latest`
           args: check
 ```
 
-> **Two pins, not one.** The `@<sha> # vX.Y.Z` ref pins the composite action *and* its bundled
-> `install.sh`; `version:` pins the **binary that installer downloads**. Omit it and `action.yml`'s
-> own default (`latest`) resolves `releases/latest` over the API on every run — a new upstream
-> release then changes gate behaviour with no local change, landing as a red merge gate nobody can
-> attribute to an edit. Checksum verification does not close this: it proves the download matches
-> *its own* published hash, not that it is the version you pinned. Keep the two values equal;
-> Renovate bumps the ref, so update `version:` to match in the same PR.
+> **What the ref pins depends on the release.** From v0.9.0 the SHA pins the action, its installer
+> *and* the binary: an empty `version:` installs the version bundled at that ref. Leave it out, so
+> Renovate has one value to bump.
 >
-> The historical installer-pin gap (`action.yml` piping `install.sh` from mutable `main`) is fixed
-> and shipped — v0.8.0 runs `sh "${{ github.action_path }}/install.sh"`. Pinning **v0.6.2 or
-> earlier** still carries that gap; vendor `install.sh` at that ref if you must stay there.
+> | Pinned release | Also needed |
+> |---|---|
+> | v0.9.0 and later | Nothing |
+> | v0.6.3 to v0.8.0 | `version: <same tag>`; the default is a floating `latest`, so a new upstream release changes the gate with no local edit |
+> | v0.6.2 and earlier | The same, plus a vendored `install.sh`: `action.yml` pipes it from mutable `main` |
+>
+> Checksum verification does not replace a pin: it proves the download matches its own published
+> hash, not that it is the version you chose.
 
 ### Step 6: Document the JSON → reviewer handoff
 
 Surface keeps semantic judgment out of its deterministic core and emits JSON for reviewer plugins
 (`surf check --format json`). Note in the repo (e.g. CONTRIBUTING or the workflow) that a drift
-verdict can be handed to `code-quality:code-review` / `verify` to judge whether the claim is still
+verdict can be handed to `code-quality-plugin:code-review` / `verify` to judge whether the claim is still
 *true* before a human runs `surf verify`. That is the division of labour Surface is designed for and
 where our skills add the most value.
 
 ### Step 7: Report
 
-Print: scaffold actions taken, the resolved pin (`<sha> # <tag>`), the `version:` input value, the
+Print: scaffold actions taken, the resolved pin (`<sha> # <tag>`), the `version:` input value if one is set, the
 pre-commit + Action wiring status, and the hardening checklist below with each item ✓/✗.
 
 ## Hardening checklist
@@ -172,10 +173,10 @@ pre-commit + Action wiring status, and the hardening checklist below with each i
 | Control | Target state |
 |---------|-------------|
 | Action ref | SHA-pinned with `# <tag>` comment, not a floating major |
-| Binary version | Pinned via `version: <tag>` in `with:`, not left at the floating `latest` default |
+| Binary version | Pinned by the ref (v0.9.0+), or by `version: <tag>` in `with:` on an older release |
 | Installer | Checksum-verified (default) or vendored at the pinned ref |
 | Pin freshness | `rev:` / `uses:` Renovate-visible (github-tags shape) |
-| Gate scope | `surf check --base <ref>` to diff-scope to changed files in CI |
+| Gate scope | `surf check --base <ref>` to diff-scope to changed files in CI; fetch `<ref>` first, a default checkout does not have it |
 | Fallback | macOS Intel / Windows unsupported — document `cargo install --git` source fallback |
 
 ## Agentic Optimizations
@@ -183,7 +184,7 @@ pre-commit + Action wiring status, and the hardening checklist below with each i
 | Context | Command |
 |---------|---------|
 | Status + pin audit | `/configure:surface --check-only` |
-| Scaffold + harden | `/configure:surface --fix --pin v0.8.0` |
+| Scaffold + harden | `/configure:surface --fix --pin v0.9.0` |
 | The gate (CI) | `surf check` |
 | Scope to changed files | `surf check --base origin/main` |
 | Machine-readable verdict | `surf check --format json` |
@@ -198,20 +199,12 @@ pre-commit + Action wiring status, and the hardening checklist below with each i
 | `--fix` | Apply scaffolding and hardening without prompting |
 | `--pin <tag>` | Release tag to install/pin (resolved to a SHA before writing refs) |
 
-## Upstream contributions
-
-- **Installer pin — reported, merged, shipped**: `action.yml` now runs the bundled
-  `${{ github.action_path }}/install.sh`, so a SHA-pinned `uses:` also pins the installer. Released;
-  the caveat in Step 5 applies only to v0.6.2 and earlier.
-- **Floating `version:` default — reported, open** ([Connorrmcd6/surface#169](https://github.com/Connorrmcd6/surface/issues/169)):
-  proposes the default itself stop being `latest`, so the SHA pin becomes transitive. Independent of
-  the fix here — set `version:` explicitly regardless, since anyone pinning an older release needs it.
 
 ## See Also
 
 - `/configure:web-session` — install `surf` in Claude Code web sessions
 - `/configure:pre-commit` — pre-commit framework setup this plugs into
-- `blueprint:blueprint-docs-currency` — same-commit doc discipline (the convention-level complement)
-- `blueprint:blueprint-sync` — drift detection for *generated* content
-- `code-quality:code-review` — the semantic reviewer for Surface's JSON verdicts
+- `blueprint-plugin:blueprint-docs-currency` — same-commit doc discipline (the convention-level complement)
+- `blueprint-plugin:blueprint-sync` — drift detection for *generated* content
+- `code-quality-plugin:code-review` — the semantic reviewer for Surface's JSON verdicts
 - Surface docs: https://surface.gradientdev.xyz/ · License: Apache-2.0

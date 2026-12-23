@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Load testing: k6, Artillery, Locust. Use when setting up load tests, auditing smoke/stress/spike/soak coverage, or adding CI performance regression detection."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(k6 *), Bash(bun add *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(k6 *), Bash(bun add *), Bash(curl -fsSL https://dl.k6.io/key.gpg), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--framework <k6|artillery|locust>]"
 argument-hint: "[--check-only] [--fix] [--framework <k6|artillery|locust>]"
 name: configure-load-tests
@@ -26,12 +26,12 @@ Check and configure load and performance testing infrastructure for stress testi
 ## Context
 
 - Project root: !`pwd`
-- k6 tests: !`find . -maxdepth 3 \( -name '*.k6.js' -o -name '*.k6.ts' \)`
+- k6 tests: !`find . -maxdepth 5 -not -path '*/node_modules/*' \( -name '*.k6.js' -o -name '*.k6.ts' \)`
 - Load test directory: !`find . -maxdepth 2 -type d -name 'load'`
 - Artillery config: !`find . -maxdepth 2 -name 'artillery.yml' -o -name 'artillery.yaml'`
-- Locust files: !`find . -maxdepth 2 -name 'locustfile.py'`
+- Locust files: !`find . -maxdepth 3 -name 'locustfile.py'`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' \)`
-- CI workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*load*' -o -name '*perf*'`
+- CI workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' \( -name '*load*' -o -name '*perf*' \)`
 
 ## Parameters
 
@@ -62,8 +62,8 @@ missing binary there aborts the skill before it can report anything). Identify:
 
 | Indicator | Component | Status |
 |-----------|-----------|--------|
-| `k6` binary or `@grafana/k6` | k6 | Installed |
-| `*.k6.js` or `load-tests/` | k6 tests | Present |
+| `k6` binary | k6 | Installed |
+| `*.k6.js` or `tests/load/` | k6 tests | Present |
 | `artillery.yml` | Artillery config | Present |
 | `locustfile.py` | Locust tests | Present |
 | `.github/workflows/*load*` | CI integration | Configured |
@@ -74,7 +74,7 @@ If `--framework` flag is set, use that framework regardless of detection.
 
 Check for complete setup coverage:
 
-**Installation:** k6 installed (binary or npm), TypeScript support if applicable.
+**Installation:** k6 binary installed, `@types/k6` if the scripts are TypeScript.
 
 **Test Scenarios:** Check which test types exist:
 - Smoke tests (minimal load validation)
@@ -108,7 +108,7 @@ If `--check-only` is set, stop here.
 Apply configuration using templates from [REFERENCE.md](REFERENCE.md):
 
 1. Install k6 (or chosen framework)
-2. Create directory structure: `tests/load/{config,scenarios,helpers,data}`
+2. Create directory structure: `tests/load/{config,scenarios,helpers,data}` and `results/`
 3. Create base configuration with shared thresholds and headers
 4. Create test scenarios (smoke, load, stress, spike)
 5. Add npm/package scripts for running tests
@@ -120,7 +120,7 @@ Apply configuration using templates from [REFERENCE.md](REFERENCE.md):
    - Full load tests via workflow_dispatch
    - Scheduled weekly runs
    - Results artifact upload
-2. Add HTML reporting via k6-reporter
+2. Add HTML reporting (k6's own web dashboard export, or k6-reporter)
 3. Use templates from [REFERENCE.md](REFERENCE.md)
 
 ### Step 6: Update standards tracking
@@ -192,6 +192,6 @@ For detailed k6 test scripts, CI workflow templates, and reporting configuration
 - `/configure:integration-tests` - Integration testing
 - `/configure:api-tests` - API contract testing
 - `/configure:all` - Run all compliance checks
-- **k6 documentation**: https://k6.io/docs
+- **k6 documentation**: https://grafana.com/docs/k6/latest/
 - **k6 examples**: https://github.com/grafana/k6/tree/master/examples
 - **Grafana k6 Cloud**: https://grafana.com/products/cloud/k6

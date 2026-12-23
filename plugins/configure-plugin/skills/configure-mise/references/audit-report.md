@@ -8,11 +8,12 @@ mise Configuration Report
 Config file            mise.toml                 [PRESENT | MISSING]
 Runtimes pinned        python, node              [PINNED | UNPINNED]
 CLI backends           aqua / pipx               [SECURE | cargo-from-source | mixed]
-pipx.uvx setting       true                      [SET | MISSING (pipx tools present)]
+pipx: backend tool     uv                        [PINNED | ON PATH ONLY | MISSING | n/a]
+Deprecated settings    legacy_version_file       [NONE | REMOVE]
 Lockfile               mise.lock                 [COMMITTED | MISSING]
 Local overrides        mise.local.toml           [GITIGNORED | TRACKED ⚠ | n/a]
-Trust                  trusted                    [TRUSTED | UNTRUSTED]
-Legacy files remaining .tool-versions            [MIGRATED | STILL PRESENT]
+Trust                  trusted                   [TRUSTED | UNTRUSTED]
+Legacy files left      .tool-versions            [MIGRATED | STILL PRESENT]
 
 Overall: [N issues]
 ```

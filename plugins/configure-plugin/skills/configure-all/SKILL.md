@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-11-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Run all infrastructure standards checks and fixes. Use when onboarding a new project, doing a full compliance audit, or batch-fixing with --fix."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-relevance.sh *), Bash(find *), Bash(grep *), AskUserQuestion, TodoWrite, SlashCommand, Agent
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/detect-relevance.sh *), Bash(find *), Bash(grep *), AskUserQuestion, TodoWrite, Skill, Agent
 args: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python|rust>]"
 argument-hint: "[--check-only] [--fix] [--type <frontend|typescript|infrastructure|python|rust>]"
 name: configure-all
@@ -65,8 +65,9 @@ and signals are in [REFERENCE.md](REFERENCE.md#relevance-tiers).
 ### Step 2: Run the checks
 
 For each `APPLY` row, then each `REVIEW` row, invoke the component in
-check-only mode with the SlashCommand tool, e.g.
-`COMPONENT=configure-tests` runs `/configure:tests --check-only`. `SKIP` rows are
+check-only mode with the Skill tool, e.g. `RELEVANCE=configure-tests` runs
+`Skill(skill="configure-plugin:configure-tests", args="--check-only")`, the same
+as `/configure:tests --check-only`. `SKIP` rows are
 not run; list them in the report with their `REASON`. Collect each result.
 
 Run them in batches of 3–6 components that read the same files (the manifest,
@@ -86,9 +87,9 @@ Step 2 is sequential and stays the default. Fan out only when all hold:
 | A check, not a fix | `--fix` never enters the workflow (Step 5) |
 | The detector did not return `STATUS=ERROR` | An empty roster has no fan-out width; a WARN (`unknown_project_type`, `STANDARDS_VERSION_MISMATCH`) still leaves a full roster |
 
-The harness needs `Agent` in `allowed-tools` and `SlashCommand` in each check
-agent's toolset (without it the agent re-derives the check instead of invoking
-`/configure:<component> --check-only`). Pass `args.roster` as the detector's
+Each check agent runs its component through the Skill tool, which a workflow
+agent has by default. If you give the agents a custom `agentType`, keep `Skill`
+in its tools; without it the agent re-derives the check instead of running it. Pass `args.roster` as the detector's
 `RELEVANCE=` rows (`component`, `tier`, `reason`); the harness skips `SKIP`
 rows itself. The synthesis stage is a **barrier**: the fix plan must see every
 component at once, because pre-commit and linting both write

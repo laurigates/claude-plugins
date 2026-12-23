@@ -11,9 +11,10 @@ mise merges config from several files, most-specific wins. Project files overrid
 | `~/.config/mise/config.toml` | global (all projects) | dotfiles only |
 | `mise.toml` *(preferred)* / `.mise.toml` / `.config/mise.toml` | project | **yes** |
 | `mise.local.toml` / `.mise.local.toml` | project, machine-local | **no** — gitignore |
-| `.tool-versions`, `.nvmrc`, `.python-version` | legacy (asdf/nvm/pyenv) | honored only with `legacy_version_file = true` |
+| `.tool-versions` | asdf | always read |
+| `.nvmrc`, `.python-version`, … | nvm/pyenv ("idiomatic" files) | read only for tools listed in `idiomatic_version_file_enable_tools` |
 
-`mise.lock` pins resolved versions+checksums for reproducible installs — commit it. Regenerate with `mise lock`.
+`mise.lock` pins resolved versions+checksums for reproducible installs — commit it, with the sidecar directories `mise lock --sidecars` lists. Regenerate with `mise lock`; move `latest`/prefix requests forward with `mise lock --bump`.
 
 ## Backend cheat-sheet
 
@@ -26,7 +27,8 @@ go     = "1.23"
 rust   = "latest"
 bun    = "latest"
 
-# Python CLIs via pipx backend (routed through uvx)
+# Python CLIs. `pipx:` and `pypi:` name the same backend; current mise docs use
+# `pypi:`. It installs with uv when uv is available, else with pipx.
 "pipx:ruff"       = "latest"
 "pipx:pre-commit" = "latest"
 "pipx:ansible"    = "latest"
@@ -52,11 +54,11 @@ bun    = "latest"
 "cargo:tokei"                    = "latest"
 "github:starship/starship"       = "latest"
 
-# short names mise knows natively (core registry)
+# short names from mise's registry
 just     = "latest"
 neovim   = "nightly"
 chezmoi  = "latest"
-uv       = "latest"          # register uv as managed so pipx: → uvx works
+uv       = "latest"          # installed before the pipx: tools that need it
 ```
 
 ### Version pin granularity
@@ -141,14 +143,13 @@ Run with `mise run <name>` (or `mise run c`). List with `mise tasks`. `mise watc
 
 ```toml
 [settings]
-experimental = true          # enable newer backends/features
-legacy_version_file = true   # keep honoring .tool-versions/.nvmrc during migration
-pipx.uvx = true              # route pipx: backend through uvx (jdx/mise#7477)
-# activate_aggressive = true # switch versions even mid-directory (global dotfiles use this)
-# idiomatic_version_file_enable_tools = ["python"]  # opt-in legacy files per tool
+idiomatic_version_file_enable_tools = ["node", "python"]  # read .nvmrc / .python-version
+# lockfile = true            # create mise.lock on install/use, not only on `mise lock`
+# activate_aggressive = true # keep mise's tools ahead of PATH entries added after `mise activate`
+# experimental = true        # only for a feature whose docs ask for it
 ```
 
-Set `pipx.uvx = true` whenever any `pipx:` tool is present — mise only auto-detects uvx when `uv` is itself mise-managed, so register `uv = "latest"` under `[tools]` too.
+Settings to remove when found: `legacy_version_file`, `idiomatic_version_file` and `idiomatic_version_file_disable_tools` are deprecated and do nothing. `pipx.uvx` (now `pypi.uvx`) already defaults to `true`, so it is needed only as `false`, to force pipx.
 
 ## Migration worked examples
 
@@ -166,9 +167,6 @@ terraform 1.7.5
 python = "3.13.2"
 node = "20.11.0"
 "aqua:hashicorp/terraform" = "1.7.5"
-
-[settings]
-legacy_version_file = true   # until .tool-versions is removed
 ```
 asdf plugin name `nodejs` → mise core `node`. Verify with `mise install && mise current`, then delete `.tool-versions`.
 
@@ -192,7 +190,7 @@ Keep in Homebrew: GUI casks, services/daemons (postgresql, mosquitto), build dep
 ## Verification commands
 
 ```bash
-mise trust                 # required before mise uses a new/edited config
+mise trust                 # needed once the config has [env], [settings] or templates
 mise install               # materialize all tools
 mise lock                  # write/refresh mise.lock (commit it)
 mise doctor                # health check
@@ -204,11 +202,12 @@ mise ls-remote <tool>      # available versions before pinning
 
 ## Gotchas
 
-- **Trust**: mise refuses untrusted config files; `mise trust` (or `mise trust --all`) after writing.
-- **`pipx:` resolution** depends on a mise-managed `uv` + `pipx.uvx = true`.
+- **Trust**: in a non-interactive shell mise fails on an untrusted config that has `[env]`, `[settings]` or templates; `mise trust` (or `mise trust --all`) after writing. `mise install`/`mise run` trust their active config themselves.
+- **`mise run --dry-run` installs tools**: it prints the task commands without running them, but first installs every missing `[tools]` entry. Use `mise install --dry-run` to preview those.
+- **`pipx:` resolution** needs `uv` (or pipx) as a mise tool or on `PATH`.
 - **aqua names** are `org/repo` and must match the aqua-registry; otherwise fall back to `github:`/`cargo:`/`go:`.
 - **Stale tool copies**: a global tool can reappear from another node version's `node_modules` or from `~/.default-npm-packages` re-seeding — see [Stale tool copies](#stale-tool-copies--a-tool-keeps-coming-back).
-- **One-off version**: `mise exec <tool>@<ver> -- <cmd>` scopes a version to a single command; `mise use` *changes the default* (global `dependency-management` rule).
+- **One-off version**: `mise exec <tool>@<ver> -- <cmd>` scopes a version to a single command; `mise use` *changes the default*.
 - **node ≥26** prebuilt binaries need `libatomic.so.1` — absent on some minimal Linux/appliances; gate or pin.
 
 ## Stale tool copies — a tool "keeps coming back"
@@ -229,15 +228,11 @@ for s in ~/.local/share/mise/installs/node/*/bin/claude; do rm -f "$s"; done
 rm -f ~/.local/share/mise/shims/claude
 ```
 
-Keep it gone: `~/.default-npm-packages` is auto-installed into every *new* node
-version — if the tool is listed there, removal is pointless. Confirm
+Keep it gone: `~/.default-npm-packages` (deprecated, still read) is installed into
+every *new* node version — if the tool is listed there, removal is pointless. Confirm
 `which -a claude` resolves only to the native `~/.local/bin/claude`, and
 `~/.claude.json` shows `"installMethod": "native"`. Deleting a running process's
 files is safe on macOS (the open inode persists until exit).
 
 Same pattern for any mise runtime's globals (pipx, bun): check every installed
 version, not just the active one.
-
-## Sources
-
-Distilled from the laurigates dotfiles mise setup (`private_dot_config/mise/config.toml.tmpl`, `docs/mise-migration-guide.md`, `docs/mise-quick-reference.md`, `docs/adrs/0002-unified-tool-version-management-mise.md`) and the global `dependency-management` rule.

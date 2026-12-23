@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-03
-reviewed: 2026-10-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: Check and configure MCP servers for project integration. Use when setting up MCP servers, checking MCP status, or adding new servers to a project.
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(sort *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--core] [--server <name>]"
@@ -13,7 +13,7 @@ name: configure-mcp
 
 Check and configure Model Context Protocol (MCP) servers for this project.
 
-**MCP Philosophy:** Servers are managed **project-by-project** (in `.mcp.json`), not user-scoped (in `~/.claude/settings.json`), to keep context clean and dependencies explicit.
+**MCP Philosophy:** Servers are managed **project-by-project** (in `.mcp.json`), not user-scoped (in `~/.claude.json`), to keep context clean and dependencies explicit.
 
 For server configurations, environment variable reference, and report templates, see [REFERENCE.md](REFERENCE.md).
 
@@ -21,10 +21,10 @@ For server configurations, environment variable reference, and report templates,
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Setting up MCP servers for a project | Configuring user-level settings (edit `~/.claude/settings.json` directly) |
+| Setting up MCP servers for a project | Configuring user-level settings (`/config`, or edit `~/.claude/settings.json`) |
 | Checking MCP server status and validating configuration | Just viewing `.mcp.json` contents (use Read tool) |
 | Adding specific servers (context7, playwright, sequential-thinking, etc.) | Installing npm/bun packages for non-MCP purposes (use package manager) |
-| Ensuring team-shareable MCP setups | Personal-only MCP configuration (use `~/.claude/settings.json`) |
+| Ensuring team-shareable MCP setups | Personal-only MCP servers (`claude mcp add --scope user`, stored in `~/.claude.json`; Claude Code reads no `mcpServers` from `settings.json`) |
 | Installing core productivity servers | Debugging specific server runtime issues (check server logs, restart Claude Code) |
 
 ## Context
@@ -33,7 +33,7 @@ For server configurations, environment variable reference, and report templates,
 - Git tracking: !`find . -maxdepth 1 -name '.gitignore' -exec grep '.mcp.json' {} +`
 - Standards file: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 - Has playwright config: !`find . -maxdepth 1 -name 'playwright.config.*' -print -quit`
-- Has TS/JS files: !`find . -maxdepth 2 \( -name '*.ts' -o -name '*.py' -o -name '*.go' -o -name '*.rs' \) -print -quit`
+- Has source files: !`find . -maxdepth 2 \( -name '*.ts' -o -name '*.py' -o -name '*.go' -o -name '*.rs' \) -print -quit`
 
 ## Parameters
 
@@ -106,12 +106,13 @@ After configuring `.mcp.json`, use these `/mcp` commands in Claude Code to manag
 | Command | Description |
 |---------|-------------|
 | `/mcp` | List all configured servers and connection status |
-| `/mcp enable <server>` | Enable a server for the current session |
-| `/mcp disable <server>` | Disable a server for the current session (session-scoped) |
+| `/mcp reconnect <server>` | Retry a server that failed or needs authentication |
+| `/mcp enable <server>` | Turn a disabled server back on |
+| `/mcp disable <server>` | Stop connecting to a server, keeping its configuration |
 
-**Note**: Enable/disable are session-scoped only. Permanent changes require editing `.mcp.json`.
+**Note**: Enable/disable persist per project for you alone (`disabledMcpServers` in `~/.claude.json`). To change the servers for the whole team, edit `.mcp.json`.
 
-**Under pi**: the `.mcp.json` this skill writes works unchanged once `pi-mcp-adapter` is installed (`pi install npm:pi-mcp-adapter`; pi has no MCP client of its own). Its `/mcp enable|disable` persist in `.pi/mcp.json` rather than lasting one session. See [docs/pi-export.md § MCP servers](https://github.com/laurigates/claude-plugins/blob/main/docs/pi-export.md#mcp-servers-pi-mcp-adapter).
+**Under pi**: the `.mcp.json` this skill writes works unchanged once `pi-mcp-adapter` is installed (`pi install npm:pi-mcp-adapter`; pi has no MCP client of its own). Its `/mcp enable|disable` persist in `.pi/mcp.json`. See [docs/pi-export.md § MCP servers](https://github.com/laurigates/claude-plugins/blob/main/docs/pi-export.md#mcp-servers-pi-mcp-adapter).
 
 ## Agentic Optimizations
 

@@ -23,7 +23,7 @@ Configuration Checks:
   Token           App token / MY_RELEASE_PLEASE_TOKEN    [PASS | WRONG TOKEN]
   Release type    node                                  [PASS | WRONG TYPE]
   Changelog       feat, fix sections                    [PASS | INCOMPLETE]
-  Plugin          node-workspace                        [PASS | MISSING]
+  Plugin          node-workspace (workspaces only)      [PASS | MISSING | N/A]
   First release   tag or initial-version set            [PASS | 1.0.0 RISK]
 
 Overall: Fully compliant | X issues found
@@ -36,7 +36,9 @@ Overall: Fully compliant | X issues found
 This is the laurigates org standard. `create-github-app-token` mints a
 short-lived token from the `laurigates-release-please` GitHub App;
 `RELEASE_PLEASE_APP_ID` (variable) and `RELEASE_PLEASE_PRIVATE_KEY` (secret)
-are provisioned by gitops on repos flagged `release_please = true`.
+are provisioned by gitops on repos flagged `release_please = true`. The action
+marks its `app-id` input as deprecated in favour of `client-id`; `app-id` still
+works, with a deprecation annotation on the run.
 
 ```yaml
 name: Release Please
@@ -105,10 +107,12 @@ jobs:
         {"type": "deps", "section": "Dependencies"}
       ]
     }
-  },
-  "plugins": ["node-workspace"]
+  }
 }
 ```
+
+For npm workspaces, add `"plugins": ["node-workspace"]` at the top level and one
+`packages` entry per workspace.
 
 ### Manifest Template
 
@@ -162,12 +166,23 @@ version line so release-please knows which line to rewrite:
 version = "0.1.0" # x-release-please-version
 ```
 
-release-please does not update `Cargo.lock`. If CI builds with `--locked`,
-the release PR fails until the lockfile matches the bumped version, so add a
-lock-sync job that runs on the release branch (`release-please--branches--main`
-by default): check it out, run `cargo update --workspace`, and commit the
-updated `Cargo.lock` back to that branch. Push with the release token so the
-commit triggers CI on the release PR.
+`release-type: simple` does not touch `Cargo.lock`. If CI builds with `--locked`,
+the release PR fails until the lockfile matches the bumped version. Add one
+`toml` extra-file per workspace member that inherits the version, so the release
+PR carries the lockfile edit itself:
+
+```json
+{
+  "type": "toml",
+  "path": "Cargo.lock",
+  "jsonpath": "$.package[?(@.name==='<crate>' || @.name.value==='<crate>')].version"
+}
+```
+
+With too many members to list, use a lock-sync job on the release branch
+(`release-please--branches--main` by default) instead: run
+`cargo update --workspace`, commit `Cargo.lock`, and push with the release token
+so the commit triggers CI on the release PR.
 
 ### Downstream Workflows on the Release Tag
 
@@ -212,8 +227,10 @@ recommended order instead: create a draft, attach the assets, then publish.
 
 | Project type | release-type | Updates |
 |--------------|--------------|---------|
-| Node.js frontend/backend | `node` (+ `node-workspace` plugin) | `package.json` version field |
+| Node.js frontend/backend | `node` (+ `node-workspace` plugin for npm workspaces) | `package.json` version field |
 | Python service | `python` | `pyproject.toml` version field, `__version__` in code; `uv.lock` via a `toml` extra-file (`git-plugin:release-please-configuration`) |
+| Rust crate | `rust` | `Cargo.toml` and `Cargo.lock` |
+| Go module | `go` | `CHANGELOG.md` only; the version is the tag |
 | Infrastructure (Helm) | `helm` | `Chart.yaml` version field |
 | Multi-package repo | per-package `component` + root `include-component-in-tag: true` | See `git-plugin:release-please-configuration` for the full monorepo strategy |
 
@@ -244,7 +261,8 @@ to switch to `MY_RELEASE_PLEASE_TOKEN`.
    (5.0.0, 2026-04-22) is the move to the node24 runtime: inputs and outputs
    are unchanged, so `@v4` → `@v5` is a ref bump, but a self-hosted runner
    must be new enough to run node24 actions.
-2. **Config**: valid release-type (`node`, `python`, `helm`, `simple`);
+2. **Config**: valid release-type (`node`, `python`, `rust`, `go`, `helm`, `simple`, or another type
+   release-please registers);
    changelog-sections include at least `feat` and `fix`
 3. **Manifest**: valid JSON; packages match the config; a `0.0.0` entry
    with no release tag and no `initial-version` in the config FAILs (the

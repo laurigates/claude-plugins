@@ -7,7 +7,7 @@ allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *
 created: 2026-06-25
 modified: 2026-10-05
 compatibility: claude-code
-reviewed: 2026-10-04
+reviewed: 2026-12-23
 ---
 
 # /configure:worktreeinclude

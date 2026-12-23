@@ -17,5 +17,5 @@ Used when a workflow checked against **Compliance Requirements** fails at runtim
 ## Cache Not Working
 
 - Verify `cache-from` and `cache-to` are set
-- Check GitHub Actions cache limits (10GB)
+- Check the repository's GitHub Actions cache limit (10 GB by default)
 - Consider registry-based caching for large images
