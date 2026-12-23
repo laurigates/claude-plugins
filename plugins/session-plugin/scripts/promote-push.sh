@@ -16,7 +16,8 @@
 #
 # OUTCOME=   STATUS   exit  meaning
 #   OPENED     OK        0  PR read back and complete; CLONE_REMOVABLE=true
-#   OPENED     WARN      0  PR complete, but the clone holds other work: keep it
+#   OPENED     WARN      0  PR complete, but the clone holds other work: keep it.
+#                           IGNORED= lists gitignored files, the first 20
 #   REFUSED    ERROR     1  nothing pushed: no commits over the base, changes
 #                           outside a commit, a default branch or a detached HEAD
 #   FAILED     ERROR     1  a push, PR or read-back step failed: keep the clone
@@ -132,7 +133,16 @@ field OUTCOME OPENED
 other=$(g rev-list --count --branches --not --remotes "$head")
 stashes=$(g stash list | grep -c .)
 worktrees=$(g worktree list --porcelain | grep -c '^worktree ')
-if [ "$other" != 0 ] || [ "$stashes" != 0 ] || [ "$worktrees" != 1 ]; then
-  finish WARN 0 false other_work "the clone also holds $other unpushed commits on other branches, $stashes stashes and $((worktrees - 1)) linked worktrees"
+# Neither `git status` nor `git add <dir>` mentions an ignored file, so one that
+# belongs in the commit is easy to miss. Caches are rebuilt, not work.
+caches=()
+for name in node_modules .venv venv __pycache__ .pytest_cache .ruff_cache .mypy_cache; do
+  caches+=(":(exclude,glob)**/$name/**")
+done
+ignored=$(g ls-files --others --ignored --exclude-standard -- . "${caches[@]}" ':(exclude,glob)**/.DS_Store') \
+  || ignored="(git ls-files failed)"
+while IFS= read -r line; do [ -z "$line" ] || field IGNORED "$line"; done < <(head -20 <<<"$ignored")
+if [ "$other" != 0 ] || [ "$stashes" != 0 ] || [ "$worktrees" != 1 ] || [ -n "$ignored" ]; then
+  finish WARN 0 false other_work "the clone also holds $other unpushed commits on other branches, $stashes stashes, $((worktrees - 1)) linked worktrees and $(grep -c . <<<"$ignored") gitignored files"
 fi
 finish OK 0 true

@@ -76,7 +76,10 @@ clone was deleted.
 After the push it opens the PR and compares the PR's head and commit count with
 the clone's. `CLONE_REMOVABLE=true` means both match and the clone holds nothing
 else. `other_work` means the PR is complete, but the clone also has a stash,
-another unpushed branch or a linked worktree. After a push, PR or read-back
+another unpushed branch, a linked worktree or gitignored files. Read the
+`IGNORED=` lines (the first 20; `node_modules`, `.venv`, `__pycache__`, tool
+caches and `.DS_Store` are left out): commit a file that belongs in the PR with
+`git add -f`, delete the ones that do not, and run the script again. After a push, PR or read-back
 failure (a missing label is a common one), fix the cause and run the script
 again: it reuses the pushed branch and an open PR.
 

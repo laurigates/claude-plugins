@@ -197,6 +197,28 @@ git -C "$CLONE" switch -q --detach; git -C "$WORK/linked" switch -q feat/x
 CLONE="$WORK/linked"; OUT=$(run); rc=$?; kept "F run in a linked worktree"
 CLONE="$WORK/plugins"
 
+# `git status` does not mention a gitignored file, and `git add <dir>` skips it.
+reset; printf '%s\n' 'tmp/' '*.log' node_modules/ __pycache__/ .DS_Store > "$CLONE/.gitignore"
+git -C "$CLONE" add .gitignore; commit one
+mkdir -p "$CLONE/tmp/node_modules/dep" "$CLONE/a/__pycache__"
+touch "$CLONE/tmp/node_modules/dep/index.js" "$CLONE/a/__pycache__/m.pyc" "$CLONE/a/.DS_Store"
+OUT=$(run); rc=$?
+check_eq "F caches alone exit 0" "$rc" 0
+check "F caches alone do not keep the clone" "$OUT" "CLONE_REMOVABLE=true"
+check_absent "F caches are not listed" "$OUT" "IGNORED="
+echo notes > "$CLONE/tmp/notes.md"; echo x > "$CLONE/a/node_modules.log"
+OUT=$(run); rc=$?; kept "F gitignored files"
+check "F gitignored files are counted" "$OUT" "2 gitignored files"
+check "F a file in an ignored directory is listed" "$OUT" "IGNORED=tmp/notes.md"
+check "F an ignored file is listed" "$OUT" "IGNORED=a/node_modules.log"
+check_absent "F caches are still not listed" "$OUT" "index.js"
+IGNORED_OUT="$OUT"
+rm "$CLONE/tmp/notes.md" "$CLONE/a/node_modules.log"
+for i in $(seq 25); do echo x > "$CLONE/tmp/$i"; done
+OUT=$(run); rc=$?; kept "F many gitignored files"
+check_eq "F the list is bounded" "$(grep -c '^IGNORED=' <<<"$OUT")" 20
+check "F the count is not" "$OUT" "25 gitignored files"
+
 # === G: environment and usage ===================================================
 reset; commit one; git init -q "$SANDBOX/decoy"
 OUT=$(GIT_DIR="$SANDBOX/decoy/.git" run); rc=$?
@@ -224,7 +246,7 @@ fi
 
 # === H: structured-output contract ==============================================
 if [ -f "$CONTRACT" ]; then
-  for out in "$OK_OUT" "$EMPTY_OUT" "$WARN_OUT" "$USAGE_OUT"; do
+  for out in "$OK_OUT" "$EMPTY_OUT" "$WARN_OUT" "$IGNORED_OUT" "$USAGE_OUT"; do
     V=$(bash "$CONTRACT" --validate - <<<"$out"); vrc=$?
     check_eq "H contract ($(grep -m1 '^STATUS=' <<<"$out")): $(grep -m1 '^REASON=' <<<"$V")" "$vrc" 0
   done
