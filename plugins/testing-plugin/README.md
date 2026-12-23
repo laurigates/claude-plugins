@@ -28,7 +28,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `benchmark-controls` | Benchmark control hazards — a fixture step that mutates the control, two timing harnesses that disagree, lock scaling exaggerated by a desktop-hypervisor VM, hyperfine 2.0's renamed export fields |
 | `measurement-controls` | Trust a measurement before it gates work — A/B arms that differ only in the variable, an oracle gated on a known-good case, pooled correlations and x/N rates, locating an event by scanning, per-axis metric authority, per-layer stems, per-stream guarantees |
 | `property-based-testing` | Property-based testing with fast-check (TS/JS) and Hypothesis (Python) |
-| `mutation-testing` | Mutation testing for quality validation |
+| `mutation-testing` | Prove a new test can fail (without the fix, or on mutated code); mutation testing with Stryker and mutmut |
 | `vitest-testing` | Vitest testing framework patterns; jsdom's limits and the DOM assertions that silently pass against the bug |
 | `playwright-testing` | Playwright E2E testing framework patterns |
 | `playwright-cli` | Playwright CLI browser automation for AI agents |

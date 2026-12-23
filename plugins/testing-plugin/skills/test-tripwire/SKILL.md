@@ -75,39 +75,32 @@ Other shapes the same pattern takes:
 A tripwire that cannot fail is an issue nobody reads in a different place. Break
 the assumption on purpose and watch the test go red.
 
-Run the probe through the `mutation-check.sh` helper that
-`agent-patterns-plugin:parallel-agent-dispatch` ships in its scripts directory
-(call it by its absolute path in the installed plugin). It snapshots the file,
-applies one sed expression, runs your command, and restores the file on every
-exit path, including a failed or interrupted run. A hand-written edit-run-restore
-sequence leaves the file mutated whenever its restore step is skipped, and an
-in-place sed edit is blocked by the `sed-inplace` hook. Without that plugin,
-make the mutation with the Edit tool and revert it with Edit straight after the
-run, before any other step.
+Run the probe through `teeth-check.py` from `testing-plugin:mutation-testing`
+(§ Prove a new test can fail). It runs the tripwire on the unmodified file first
+and stops if that is red, makes one literal change, runs the tripwire again, and
+restores the file on every exit path, including a failed or interrupted run. A
+hand-written edit-run-restore sequence leaves the file mutated whenever its
+restore step is skipped.
 
-1. Run only the tripwire on the unmutated file and confirm it is green. The
-   helper runs no baseline, so a command that is already red would count as a
-   kill.
-2. Mutate the value so the assumption no longer holds (lower the limit below the
-   list length, add a retired code to the active list):
+1. Change the value so the assumption no longer holds (lower the limit below the
+   list length, add a retired code to the active list), and run only the
+   tripwire:
 
    ```bash
-   mutation-check.sh <file> '<sed-expr>' -- <tripwire command>
-   mutation-check.sh src/limits.ts 's/LIST_LIMIT = 10/LIST_LIMIT = 4/' -- bunx vitest run src/limits.test.ts -t "fits within LIST_LIMIT"
+   python3 "${CLAUDE_SKILL_DIR}/../mutation-testing/scripts/teeth-check.py" --replace <file> '<before>' '<after>' -- <tripwire command>
+   python3 "${CLAUDE_SKILL_DIR}/../mutation-testing/scripts/teeth-check.py" --replace src/limits.ts 'LIST_LIMIT = 10' 'LIST_LIMIT = 4' -- bunx vitest run src/limits.test.ts -t "fits within LIST_LIMIT"
    ```
 
-3. Read the verdict from stdout. `MUTANT=killed` means the tripwire can fail.
+2. Read the verdict. `MUTANT=killed` means the tripwire can fail.
    `MUTANT=survived` means it passed with the assumption broken, so it is inert:
-   fix the assertion and probe again. `STATUS=ERROR` is no verdict (a sed
-   expression that changed nothing, a command that could not start); correct
-   the call and rerun.
-4. On a kill, confirm from the test output (the helper sends it to stderr) that
-   the tripwire failed **on the assertion**, with a message that names both
-   values (`expected 5 to be less than or equal to 4`), not on an import or type
-   error. Check `RESTORED=` and re-run the tripwire green.
+   fix the assertion and probe again. `MUTANT=broken` and `STATUS=ERROR` are no
+   verdict (the change does not compile, the text matched more than once, the
+   tripwire was already red); correct the call and rerun.
+3. On a kill, confirm from the file named by `LOG=` that the tripwire failed
+   **on the assertion**, with a message that names both values (`expected 5 to be
+   less than or equal to 4`).
 
-Report the control with the test: the mutation (the sed expression), the
-failure line, and the restored value.
+Report the control with the test: the change made and the failure line.
 
 ## Closing the Issue
 

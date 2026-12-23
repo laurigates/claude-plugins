@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-12-22
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: mutation-testing
-description: "Mutation testing with Stryker (TS/JS) and mutmut (Python). Use when finding weak tests that pass on mutated code, or improving test quality through mutation analysis."
+description: "Prove a new test can fail: run it without the fix or on mutated code. Mutation testing with Stryker, mutmut. Use when checking that tests have teeth, or finding weak tests that pass on mutated code."
 user-invocable: false
 allowed-tools: Bash(npx stryker *), Bash(uv run mutmut *), Bash(uv run pytest *), Bash(jq *), Bash(grep *), Bash(bunx vitest run *), Bash(head *), Read, Edit, Write, Grep, Glob, TodoWrite
 ---
@@ -16,6 +16,7 @@ Expert knowledge for mutation testing - validating that your tests actually catc
 
 | Use this skill when... | Use another skill instead when... |
 |------------------------|----------------------------------|
+| Proving a new test fails without the fix | Writing a test for a condition that is not true yet (use test-tripwire) |
 | Validating test effectiveness | Writing unit tests (use vitest-testing) |
 | Finding weak/insufficient tests | Analyzing test smells (use test-quality-analysis) |
 | Setting up Stryker or mutmut | Writing E2E tests (use playwright-testing) |
@@ -37,6 +38,28 @@ Expert knowledge for mutation testing - validating that your tests actually catc
 - Overly permissive assertions
 - Dead code or unnecessary logic
 - Areas needing stronger tests
+
+## Prove a new test can fail
+
+A test that has only ever passed may not check anything. `scripts/teeth-check.py`
+runs it against the old source, or against small changes, and restores the files:
+
+```bash
+# Without the fix: put the source back to REF, keep the new test
+python3 "${CLAUDE_SKILL_DIR}/scripts/teeth-check.py" --from-ref origin/main src/limits.py --expect test_limit -- uv run pytest -q tests/test_limits.py
+
+# One change, or a JSON table of {label, file, before, after, expect}
+python3 "${CLAUDE_SKILL_DIR}/scripts/teeth-check.py" --replace src/limits.py 'n >= 3' 'n > 3' -- uv run pytest -q tests/test_limits.py
+python3 "${CLAUDE_SKILL_DIR}/scripts/teeth-check.py" --mutants mutants.json -- bunx vitest run src/limits.test.ts
+```
+
+It runs the unmodified code first and stops if that is red. `MUTANT=killed` with
+the test you wrote in `FAILED_TEST=` is the proof. `survived` means the test does
+not pin the change; `masked`, `broken` and `timeout` prove nothing about it. Use
+it instead of a hand-written copy, edit, run and restore sequence, and quote its
+`LABEL`, `MUTANT` and `FAILED_TEST` lines in the PR.
+
+Table format, verdicts, refusals and recovery: [references/teeth-check.md](references/teeth-check.md).
 
 ## TypeScript/JavaScript (Stryker)
 
@@ -163,7 +186,8 @@ hand-rolled loop instead — apply a mutation, run one assertion, catch the
 failure — typically because the thing under test is a **build-time check in a
 generator or builder** rather than a unit test suite.
 
-That loop is worth writing. But it drops the one piece of bookkeeping the
+When the check runs as a command, use `scripts/teeth-check.py` (§ Prove a new test can fail),
+which names the failing test. A loop you write yourself drops the one piece of bookkeeping the
 frameworks give you for free: **Stryker and mutmut tell you *which test* killed
 each mutant.** A hand-rolled harness usually reports only *that something*
 failed, and "something failed" is indistinguishable from "the check I am testing

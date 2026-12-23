@@ -3,13 +3,13 @@
 # told the agent to snapshot with `cp`, edit the file, run the test and restore
 # with `cp`. A hand-written probe that edits with `sed -i` hits the
 # `sed-inplace` block (#3043), and a skipped restore leaves the file mutated.
-# The section now routes the probe through the mutation-check.sh helper of
-# agent-patterns-plugin:parallel-agent-dispatch (#3090), which restores on
-# every exit path.
+# The section routes the probe through teeth-check.py of
+# testing-plugin:mutation-testing, which restores on every exit path.
 #
 # Pins, scoped to the section only (from its heading to the next `## `):
-#   - names `agent-patterns-plugin:parallel-agent-dispatch` and `mutation-check.sh`
-#   - shows the usage shape (`<path> '<sed-expr>' -- <gate>`) and both verdicts
+#   - names `testing-plugin:mutation-testing`, and the script path it gives exists
+#   - shows the usage shape (`--replace <file> '<before>' '<after>' -- <gate>`) and
+#     both verdicts
 #   - keeps the on-the-assertion check and the reported control
 #   - no `cp` snapshot/restore, no `sed -i`, no `git checkout --` instruction
 #   - no filesystem path into another plugin (cross-plugin = name reference)
@@ -45,9 +45,11 @@ if [ -n "$section" ]; then ok "S1 section present"; else bad "S1 section 'Verify
 has() { grep -F -q -- "$1" <<<"$section"; }
 has_re() { grep -E -q -- "$1" <<<"$section"; }
 
-if has 'agent-patterns-plugin:parallel-agent-dispatch'; then ok "S2 names the owning skill"; else bad "S2 does not name agent-patterns-plugin:parallel-agent-dispatch"; fi
-if has 'mutation-check.sh'; then ok "S3 names mutation-check.sh"; else bad "S3 does not name mutation-check.sh"; fi
-if has_re "mutation-check\.sh <[a-z]+> '<sed-expr>' -- <"; then ok "S4 shows the usage shape"; else bad "S4 usage shape <path> '<sed-expr>' -- <gate> missing"; fi
+if has 'testing-plugin:mutation-testing'; then ok "S2 names the owning skill"; else bad "S2 does not name testing-plugin:mutation-testing"; fi
+# shellcheck disable=SC2016 # the variable is literal text in the SKILL.md
+script_rel=$(sed -n 's/.*"${CLAUDE_SKILL_DIR}\/\([^"]*teeth-check\.py\)".*/\1/p' <<<"$section" | head -n 1)
+if [ -n "$script_rel" ] && [ -f "$here/../../$script_rel" ]; then ok "S3 script path exists"; else bad "S3 no teeth-check.py at the path the section gives: '$script_rel'"; fi
+if has_re "teeth-check\.py\" --replace <file> '<before>' '<after>' -- <"; then ok "S4 shows the usage shape"; else bad "S4 usage shape --replace <file> '<before>' '<after>' -- <gate> missing"; fi
 if has 'MUTANT=killed' && has 'MUTANT=survived'; then ok "S5 maps both verdicts"; else bad "S5 MUTANT=killed and MUTANT=survived not both named"; fi
 if has 'on the assertion'; then ok "S6 keeps the on-the-assertion check"; else bad "S6 'on the assertion' check dropped"; fi
 if has 'Report the control'; then ok "S7 keeps the reported control"; else bad "S7 'Report the control' dropped"; fi
