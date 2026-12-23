@@ -18,7 +18,7 @@ Core Bevy development expertise including:
 - **Input Handling**: Keyboard, mouse, gamepad input processing
 - **Asset Management**: Loading and managing sprites, fonts, sounds, textures
 - **Game States**: State management, transitions, and conditional systems
-- **Events**: Typed message passing between systems
+- **Messages and events**: Buffered messages between systems, and observers that react to events
 - **Resources**: Global singleton data accessible to systems
 - **Project setup**: Scaffolding from the official Bevy templates via
   `cargo generate` (see rust-plugin's `cargo-generate` skill), or from an empty
@@ -99,24 +99,31 @@ fn movement_system(
     mut query: Query<(&Velocity, &mut Transform), With<Player>>,
 ) {
     for (velocity, mut transform) in &mut query {
-        transform.translation += velocity.0.extend(0.0) * time.delta_seconds();
+        transform.translation += velocity.0.extend(0.0) * time.delta_secs();
     }
 }
 ```
 
-### Event-Driven Communication
+### Message-Driven Communication
+
+(Bevy 0.17 and later; register with `app.add_message::<CollisionMessage>()`.)
 
 ```rust
-#[derive(Event)]
-struct CollisionEvent(Entity, Entity);
+#[derive(Message)]
+struct CollisionMessage(Entity, Entity);
 
-fn detect_collisions(mut events: EventWriter<CollisionEvent>) {
-    // Detection logic
-    events.send(CollisionEvent(entity_a, entity_b));
+fn detect_collisions(
+    mut messages: MessageWriter<CollisionMessage>,
+    colliders: Query<Entity, With<Collider>>,
+) {
+    for [a, b] in colliders.iter_combinations() {
+        // Overlap test
+        messages.write(CollisionMessage(a, b));
+    }
 }
 
-fn handle_collisions(mut events: EventReader<CollisionEvent>) {
-    for event in events.read() {
+fn handle_collisions(mut messages: MessageReader<CollisionMessage>) {
+    for message in messages.read() {
         // Handle collision
     }
 }
