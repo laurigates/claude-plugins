@@ -198,6 +198,13 @@ out_preskill="$(run_check)"
 assert_lacks "PreSkillShellCommand known" "TYPE=unknown_event EVENT=PreSkillShellCommand " "$out_preskill"
 pass "PreSkillShellCommand (2.1.332) is a documented event"
 
+# Case 6c: Interrupt (Claude Code 2.1.335, changelog review #4020), likewise.
+printf '%s' '{"hooks":{"Interrupt":[{"matcher":"user","hooks":[{"type":"command","command":"true"}]}]}}' \
+  > "${home_dir}/.claude/settings.json"
+out_interrupt="$(run_check)"
+assert_lacks "Interrupt known" "TYPE=unknown_event EVENT=Interrupt " "$out_interrupt"
+pass "Interrupt (2.1.335) is a documented event"
+
 # -----------------------------------------------------------------------------
 # Case 7: enabled plugin hooks — inline object and string-ref forms
 # -----------------------------------------------------------------------------
