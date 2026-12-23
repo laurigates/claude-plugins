@@ -3,8 +3,8 @@ name: audio-local-generation
 description: Generate sound effects and wordless voice locally with open models (MOSS-SoundEffect, Dia2) on CPU, CUDA or MPS. Use when making reproducible SFX or vocal bits for a game or app.
 allowed-tools: Bash(uv venv *), Bash(uv pip install *), Bash(ffmpeg *), Bash(ffprobe *), Read, Write, Edit, Grep, Glob
 created: 2026-12-11
-modified: 2026-12-11
-reviewed: 2026-12-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Local Audio Generation (SFX + wordless voice)
@@ -87,7 +87,8 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 clip.ogg
 - No seed argument: call `torch.manual_seed(seed)` before each `generate`.
 - ~20 s per short take on CPU fp32; bf16 only on CUDA.
 - Load with `Dia2.from_local(config.json, model.safetensors, tokenizer_id=...,
-  mimi_id=...)` from the snapshot's `dia2_assets.json`.
+  mimi_id=..., device="cpu", dtype="float32")`, ids from the snapshot's
+  `dia2_assets.json`. `device` defaults to `"cuda"`.
 
 ## Operational constraints
 
