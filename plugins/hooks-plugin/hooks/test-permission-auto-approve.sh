@@ -8,7 +8,7 @@
 # Exit 0 = all tests pass, Exit 1 = failures
 #
 # Every case pipes PermissionRequest JSON into the SHIPPED hook. It is an ALLOW
-# hook, so the property under test is that it never emits {"decision":"approve"}
+# hook, so the property under test is that it never emits an allow decision
 # for a command containing a statement no approve rule covers.
 #
 #   A. The issue's table: each row gets NO decision.
@@ -26,6 +26,9 @@
 #      git push -f origin main, git push origin +main); near-misses do not deny.
 #   J. #2886: runner/linter/gh word boundaries, writer and executor flags,
 #      out-of-tree paths get NO decision; plain invocations still approve.
+#   L. Approving is opt-in: without CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1
+#      a safe command gets NO decision and the deny rules still fire. Every
+#      other section runs with the opt-in set.
 #   G. SUBSET differential: everything the new hook approves in this corpus was
 #      approved by the pre-fix hook (pinned commit, embedded verbatim copy for
 #      shallow clones; byte-compared when both exist).
@@ -44,6 +47,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
 
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 HOOK="${PERMISSION_AUTO_APPROVE_HOOK:-$HOOK_DIR/permission-auto-approve.sh}"
+# Every section but L tests the approving half, which is opt-in.
+export CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE=1
 PINNED_BASELINE_REF=785b0d9802399823dffcda7cfb86f883e2524584
 PASS=0
 FAIL=0
@@ -84,7 +89,12 @@ decide_with() {
     if [ -z "$out" ]; then
         DECISION=none
     else
-        DECISION=$(jq -r '.decision // "invalid"' <<<"$out" 2>/dev/null) || DECISION=invalid
+        # The hook under test must use the envelope Claude Code reads. Only the
+        # embedded pre-fix copy may answer in the old top-level form.
+        local filter='.hookSpecificOutput | select(.hookEventName == "PermissionRequest")
+            | {allow: "approve", deny: "deny"}[.decision.behavior] // "invalid"'
+        [ "$hook" = "$HOOK" ] || filter='.decision // "invalid"'
+        DECISION=$(jq -r "$filter" <<<"$out" 2>/dev/null) || DECISION=invalid
         [ -n "$DECISION" ] || DECISION=invalid
     fi
 }
@@ -213,6 +223,17 @@ expect none "control: touch" 'touch /tmp/marker-2652'
 expect none "git status && touch" 'git status && touch /tmp/marker-2652'
 expect none "npm test; chmod -R 777 ." 'npm test; chmod -R 777 .'
 expect none "git log -1 newline touch" $'git log -1\ntouch /tmp/marker-2652'
+
+# ── L. Approving is opt-in ──────────────────────────────────────────────────
+echo "  == L. without the opt-in nothing is approved, denials still fire =="
+OPTIN=CLAUDE_HOOKS_ENABLE_PERMISSION_AUTO_APPROVE
+for setting in "-u $OPTIN" "$OPTIN=" "$OPTIN=0" "$OPTIN=true"; do
+    # shellcheck disable=SC2086  # "-u NAME" is two env arguments
+    expect none "opt-in [$setting]: git status" 'git status' $setting
+    # shellcheck disable=SC2086
+    expect deny "opt-in [$setting]: rm -rf /" 'rm -rf /' $setting
+done
+expect none "DISABLE toggle also stops denials" 'rm -rf /' CLAUDE_HOOKS_DISABLE_PERMISSION_AUTO=1
 
 # ── B. Plain read-only commands still approve ────────────────────────────────
 echo "  == B. plain read-only commands approve =="

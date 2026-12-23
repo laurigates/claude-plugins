@@ -179,8 +179,8 @@ file_mtime() {
 # compares tracked content only, so a stash carrying untracked files could have
 # a matching tracked tree while still holding the one kind of content that
 # cannot be recovered from anywhere else. Only `git stash push -u` produces
-# that 3rd parent — `git stash create --include-untracked` does not (verified
-# on git 2.43), which is why auto-checkpoint stashes are exactly comparable.
+# that 3rd parent — `git stash create`, which takes no options, does not
+# (verified on git 2.43), which is why auto-checkpoint stashes are exactly comparable.
 #
 # Any git failure returns non-zero, i.e. "not redundant", so an odd repo state
 # degrades to reporting rather than to silent information loss.

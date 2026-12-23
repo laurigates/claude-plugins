@@ -38,7 +38,9 @@ create_checkpoint() {
   if has_changes; then
     local timestamp commit new_tree old_tree prev_msg
     timestamp=$(date '+%Y%m%d-%H%M%S' 2>/dev/null || date '+%s')
-    commit=$(git stash create --include-untracked 2>/dev/null || true)
+    # Tracked changes only: `git stash create` takes no options (a flag becomes
+    # the message), so untracked files are not in the checkpoint.
+    commit=$(git stash create 2>/dev/null || true)
     if [ -n "$commit" ]; then
       # Skip storing a checkpoint whose tree is identical to the one already
       # sitting at stash@{0} as an auto-checkpoint (issue #2736, the #2652

@@ -20,7 +20,7 @@
 #     Claude response.
 #
 # A 45-second hard timeout via `timeout` keeps slow recipes from hanging the
-# event. Timeouts approve with a warning rather than block the task.
+# event. A timeout warns the user and lets the task complete.
 set -euo pipefail
 
 # Hard timeout in seconds - prevents hanging on slow test suites
@@ -60,6 +60,7 @@ fi
 # nothing new to verify. The baseline is written by git-stash-session-init.sh.
 SESSION_ID=$(echo "$SESSION_ID" | tr -cd 'a-zA-Z0-9_-')
 TEST_BASELINE_FILE="/tmp/claude-test-baselines/${SESSION_ID}"
+BASELINE_HEAD=""
 if [ -n "$SESSION_ID" ] && [ -f "$TEST_BASELINE_FILE" ]; then
     BASELINE_HEAD=$(cat "$TEST_BASELINE_FILE" 2>/dev/null || true)
     CURRENT_HEAD=$(git -C "$CWD" rev-parse HEAD 2>/dev/null || true)
@@ -69,9 +70,14 @@ if [ -n "$SESSION_ID" ] && [ -f "$TEST_BASELINE_FILE" ]; then
 fi
 
 # ── Source-file gate ─────────────────────────────────────────────────────────
-# Collect all changed files: staged, unstaged, and untracked
+# Collect all changed files: committed since the session began, staged, unstaged,
+# and untracked. Without the committed ones, a task whose work is fully committed
+# leaves a clean tree and would never be tested.
 CHANGED_FILES=$(
     {
+        if [ -n "$BASELINE_HEAD" ]; then
+            git -C "$CWD" diff --name-only "$BASELINE_HEAD" HEAD 2>/dev/null || true
+        fi
         git -C "$CWD" diff --name-only 2>/dev/null || true
         git -C "$CWD" diff --name-only --cached 2>/dev/null || true
         git -C "$CWD" ls-files --others --exclude-standard 2>/dev/null || true
@@ -156,7 +162,7 @@ fi
 if [ "$TEST_EXIT" -eq 124 ]; then
     # shellcheck disable=SC2016  # jq expression, not shell expansion
     jq -n --arg reason "Test verification timed out after ${TEST_TIMEOUT}s (${TEST_CMD}). The 'fast' recipe is no longer fast — consider trimming it." \
-        '{"decision": "approve", "reason": $reason}'
+        '{"systemMessage": $reason}'
     exit 0
 fi
 
@@ -165,5 +171,6 @@ SUMMARY=$(echo "$TEST_OUTPUT" | tail -20)
 
 # Output block decision with proper JSON escaping via jq
 # shellcheck disable=SC2016  # jq expression, not shell expansion
-jq -n --arg reason "Test failures detected (${TEST_CMD}):\n${SUMMARY}" \
+jq -n --arg reason "Test failures detected (${TEST_CMD}):
+${SUMMARY}" \
     '{"decision": "block", "reason": $reason}'

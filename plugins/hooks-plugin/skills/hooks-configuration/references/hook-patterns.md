@@ -9,8 +9,8 @@
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
-# Block rm -rf /
-if echo "$COMMAND" | grep -Eq 'rm\s+(-rf|-fr)\s+/'; then
+# Block a recursive rm of the filesystem root or the home directory
+if grep -Eq 'rm\s+(-\S+\s+)+"?(/|~|\$HOME)"?/?(\*|\s|$)' <<<"$COMMAND"; then
     echo "BLOCKED: Refusing to run destructive command on root" >&2
     exit 2
 fi
@@ -57,7 +57,7 @@ exit 0
 GIT_STATUS=$(git status --short 2>/dev/null | head -5)
 BRANCH=$(git branch --show-current 2>/dev/null)
 
-CONTEXT="Current branch: $BRANCH\nPending changes:\n$GIT_STATUS"
+CONTEXT="Current branch: $BRANCH"$'\nPending changes:\n'"$GIT_STATUS"
 jq -n --arg ctx "$CONTEXT" '{
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
@@ -68,13 +68,13 @@ jq -n --arg ctx "$CONTEXT" '{
 
 ### Background Subshell Pattern (Recommended for Slow Hooks)
 
-When a hook needs to do slow work (logging, API calls) without blocking, run it in a background subshell:
+When a hook needs to do slow work (logging, API calls) without blocking, set `"async": true` on the handler, or run the work in a background subshell:
 
 ```bash
 #!/bin/bash
 # Exits instantly; slow work continues in background
 (
-  echo "$(date): Session ended" >> ~/.claude/session.log
+  echo "$(date): Session ended" >>~/.claude/session.log
   # Any other slow work...
 ) &>/dev/null &
 exit 0

@@ -7,7 +7,7 @@
 #   Layer 3 - is wired to TaskCompleted, not Stop (covered by plugin.json)
 #
 # The hook contract: emit {"decision":"block","reason":"..."} on stdout when
-# tests fail; emit {"decision":"approve","reason":"..."} on timeout; exit 0
+# tests fail; emit {"systemMessage":"..."} on timeout; exit 0
 # silently in every other case (including all "skip" paths).
 #
 # Run: bash plugins/hooks-plugin/hooks/test-test-verification.sh
@@ -281,6 +281,34 @@ test-quick:
 JF
 output=$(run_hook_output)
 assert_not_contains "only docs changed → no decision" '"decision"' "$output"
+
+# Work committed since the baseline, clean tree → the recipe still runs.
+reset_repo
+set_baseline
+echo "function f() { return 1; }" > "$TMPDIR/lib.js"
+cat > "$TMPDIR/justfile" <<'JF'
+test-quick:
+	@echo "one"; exit 1
+JF
+git -C "$TMPDIR" add lib.js justfile
+git -C "$TMPDIR" commit -q -m "feat: lib"
+output=$(run_hook_output)
+assert_contains "committed source + clean tree → block" '"decision": "block"' "$output"
+assert_not_contains "reason has a real newline, not a literal backslash-n" '\\\\n' "$output"
+git -C "$TMPDIR" rm -q justfile
+git -C "$TMPDIR" commit -q -m "chore: drop recipe"
+clear_baseline
+
+# ── Timeout ──────────────────────────────────────────────────────────────────
+echo ""
+echo "timeout:"
+
+reset_repo
+echo "function f() { return 1; }" > "$TMPDIR/app.js"
+printf 'test-quick:\n\t@sleep 5\n' > "$TMPDIR/Makefile"
+output=$(CLAUDE_HOOKS_TEST_TIMEOUT=1 run_hook_output)
+assert_contains "timeout warns through systemMessage" '"systemMessage": "Test verification timed out' "$output"
+assert_not_contains "timeout makes no decision" '"decision"' "$output"
 
 # ── Disable via environment variable ─────────────────────────────────────────
 echo ""
