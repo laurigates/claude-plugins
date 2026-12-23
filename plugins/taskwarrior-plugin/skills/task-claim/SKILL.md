@@ -2,11 +2,11 @@
 name: task-claim
 description: Claim a taskwarrior task as in-flight (+ACTIVE) and write a coworker marker. Use when picking up a task from task-coordinate output before starting implementation.
 args: "<task-id> [--no-coworker-marker] [--force]"
-allowed-tools: Bash(task *), Bash(git rev-parse *), Bash(git branch *), Bash(hostname *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Bash(git config *), Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh *), Skill(git-plugin:git-coworker-check *), AskUserQuestion, Read, TodoWrite
 argument-hint: task id (required)
 created: 2026-05-09
-modified: 2026-12-03
-reviewed: 2026-08-19
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-claim
@@ -25,14 +25,10 @@ Take ownership of a pending task. Stamps the task with this agent's identity and
 
 - Task CLI available: !`task --version`
 - Git repo detected: !`find . -maxdepth 1 -name '.git' -print -quit`
-- Hostname: !`hostname`
-- Existing UDAs: !`task _udas`
 
-Git probes (`git rev-parse --show-toplevel`, `git branch --show-current`)
-write to stderr in a no-git cwd, and stderr from a Context backtick
-aborts the skill before its body runs. Git toplevel and current-branch
-resolution are done in the body via the Bash tool (where
-`2>/dev/null` and exit-code handling are tolerated).
+A Context command that exits non-zero aborts the skill before its body runs, so
+the UDA, git and identity probes (which fail without an rc file or a repo) run
+in the body.
 
 ## Parameters
 
@@ -69,7 +65,7 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/ensure-udas.sh"
 task "$TASKID" export | jq '.[0] | {id, uuid, description, status, start, agent, pid, host, branch, worktree}'
 ```
 
-Use `export | jq` — never `task <id> info` or `task <id> list` (both exit 1 on empty / closed tasks and cancel parallel siblings; see `.claude/rules/parallel-safe-queries.md`).
+Use `export | jq` — never `task <id> info` or `task <id> list` (both exit 1 on empty / closed tasks, which reads as a failure; see `.claude/rules/parallel-safe-queries.md`).
 
 Capture the `uuid` field as `$TASK_UUID` — every mutating call from Step 3
 onward addresses the task by `$TASK_UUID`, never `$TASKID`. `$TASKID` may be a
@@ -96,29 +92,29 @@ session re-derived and announced a finding task 48517b52 already held.
 
 Unless `--no-coworker-marker` was passed, write the session marker so destructive git ops in this clone (stash, reset, checkout --) trigger the cross-agent guard:
 
-```
-Use SlashCommand to invoke `/git:coworker-check --claim`.
-```
+Invoke the `git-plugin:git-coworker-check` skill with the Skill tool, args `--claim`.
 
 The git-side marker (`<git-dir>/.claude-session-<pid>`) and the taskwarrior `+ACTIVE` claim are independent signals. Together they reinforce: a stash hook can read either one, and either is enough to pause a destructive op.
 
-If the SlashCommand tool is unavailable in the current session, fall back to running the script directly:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/plugins/git-plugin/skills/git-coworker-check/scripts/claim-session.sh" --project-dir "$(pwd)"
-```
+If git-plugin is not installed, skip this step and say so in the report; the taskwarrior claim still stands.
 
 ### Step 4: Resolve identity values
 
-Capture once and reuse across the next two steps:
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/claim-identity.sh"
+```
 
-| Value | Source |
+| Value | What it is |
 |---|---|
-| `AGENT` | `claude-${CLAUDE_SESSION_ID:0:8}` (short, stable for the session) |
-| `PID` | `$$` (the bash subshell PID — sufficient to cross-link with the git marker since both are taken at the same moment) |
+| `AGENT` | `claude-<first 8 characters of the session id>`, stable for the session |
+| `PID` | The Claude Code process. Never `$$`: each Bash call is a new shell, so that PID is dead at once and `release-stale-claims.sh` would release the claim |
 | `HOST` | `hostname` |
-| `BRANCH` | `git branch --show-current` (may be empty on a detached HEAD — leave the UDA unset rather than writing the literal "HEAD") |
-| `WORKTREE` | `git rev-parse --show-toplevel` |
+| `BRANCH` | Empty on a detached HEAD — leave the UDA unset |
+| `WORKTREE` | The git toplevel, empty outside a repo — leave the UDA unset |
+
+Shell variables do not survive between Bash calls either: write the printed
+values, and the task's UUID, into the commands of the next two steps in place of
+`$AGENT`, `$PID`, `$HOST`, `$BRANCH`, `$WORKTREE` and `$TASK_UUID`.
 
 ### Step 5: Start the task and stamp identity
 
@@ -134,7 +130,7 @@ task "$TASK_UUID" modify \
   worktree:"$WORKTREE"
 ```
 
-Omit `branch:` when `BRANCH` is empty (detached HEAD). Quote every value — `worktree:` paths frequently contain spaces.
+Omit `branch:` when `BRANCH` is empty (detached HEAD) and `worktree:` when `WORKTREE` is. Quote every value — `worktree:` paths frequently contain spaces.
 
 ### Step 6: Annotate the claim
 
@@ -174,11 +170,11 @@ Print:
 
 | Field | Type | Source on claim |
 |---|---|---|
-| `agent` | string | `claude-${CLAUDE_SESSION_ID:0:8}` |
-| `pid` | numeric | `$$` at claim time |
-| `host` | string | `hostname` |
-| `branch` | string | `git branch --show-current` (omit on detached HEAD) |
-| `worktree` | string | `git rev-parse --show-toplevel` |
+| `agent` | string | `claim-identity.sh` `AGENT=` (session id) |
+| `pid` | numeric | `claim-identity.sh` `PID=` (the Claude Code process) |
+| `host` | string | `claim-identity.sh` `HOST=` |
+| `branch` | string | `claim-identity.sh` `BRANCH=` (omit when empty) |
+| `worktree` | string | `claim-identity.sh` `WORKTREE=` (omit when empty) |
 | `start` (built-in) | date | Set automatically by `task start`; cleared by `task stop` |
 
 | Tag (virtual) | Set by | Cleared by |

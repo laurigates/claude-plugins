@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015  # `test && ok || bad` is deliberate here
 # on-exit-taskwarrior-plugin — taskwarrior NATIVE hook (lives in <data>/hooks/).
 #
 # Installed opt-in by /taskwarrior:install-native-hooks. Runs ONCE when the task
@@ -48,7 +49,8 @@
 #   - Fail OPEN: any jq/JSON/IO error is swallowed; the hook always exits 0.
 #   - Global: fires for every project; repo-specific marker logic is gated on a
 #     resolvable `worktree` + git dir, so it no-ops outside a known checkout.
-#   - `task import` does NOT run native hooks, so bulk reconcile is unaffected.
+#   - `task import` runs this hook too, so a bulk reconcile queues the tasks it
+#     closed; the drain then re-polls that project once.
 #   - The queue file is the only net-new state; a stale/corrupt queue is handled
 #     by the drain (it filters to UUID-shaped tokens and always clears the file).
 #
@@ -66,10 +68,16 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # --- Resolve the queue path --------------------------------------------------
-# The hook lives at <data>/hooks/on-exit-taskwarrior-plugin, so <data> is the
-# parent of its own directory. An env override wins (used by the tests and by a
-# non-standard data layout).
+# Taskwarrior passes the store as a `data:<dir>` argument. Without it (hooks API
+# v1) <data> is the parent of the hook's own directory. An env override wins.
 queue_file="${CLAUDE_TASKWARRIOR_GHSYNC_QUEUE:-}"
+if [ -z "$queue_file" ]; then
+  for arg in "$@"; do
+    case "$arg" in
+      data:?*) [ -d "${arg#data:}" ] && queue_file="${arg#data:}/claude-plugin-ghsync.queue" ;;
+    esac
+  done
+fi
 if [ -z "$queue_file" ]; then
   self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
   data_dir=""

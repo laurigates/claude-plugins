@@ -6,7 +6,7 @@ allowed-tools: Bash(task *), Bash(jq *), Bash(python3 ${CLAUDE_SKILL_DIR}/script
 argument-hint: optional --dry-run to stop after validation and the apply preview
 created: 2026-11-03
 modified: 2026-12-03
-reviewed: 2026-11-03
+reviewed: 2026-12-23
 ---
 
 # /taskwarrior:task-triage

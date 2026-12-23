@@ -94,8 +94,8 @@ Taskwarrior UDAs are declared in `~/.taskrc`. On first use, `task-add` prompts t
 
 | UDA | Type | Purpose |
 |-----|------|---------|
-| `agent` | string | Claiming agent ID — `claude-${CLAUDE_SESSION_ID:0:8}` by default |
-| `pid` | numeric | Claiming process PID at claim time (cleared on release) |
+| `agent` | string | Claiming agent ID — `claude-<first 8 characters of the session id>`, from `scripts/claim-identity.sh` |
+| `pid` | numeric | PID of the Claude Code process that claimed (cleared on release) |
 | `host` | string | Hostname where the claim was made |
 | `branch` | string | Git branch at claim time (omitted on detached HEAD) |
 | `worktree` | string | `git rev-parse --show-toplevel` at claim time |
@@ -120,11 +120,11 @@ The identity UDAs power `task-coordinate`'s "In flight" / "Stale claims" section
 > hand-managed `+blocked*` tags where a date is known — see **Native scheduling
 > fields** below. The tags remain for genuinely date-less blockers.
 
-> **Tag naming gotcha.** Taskwarrior parses `-` mid-token as exclude-filter
-> syntax even inside a `+tag` argument, so `+blocked-on-merge` is parsed as
-> `+blocked` AND `-on-merge` and the tag never lands. Quoting does not
-> help. Use underscores or camelCase for multi-word tag names. See the
-> "Tag naming gotcha" callout in `task-add` for details.
+> **Tag naming gotcha.** Before Taskwarrior 3.5, a hyphenated tag such as
+> `+blocked-on-merge` is not accepted: it stays in the description as text and
+> the task gets no tag. Quoting does not help. Use underscores or camelCase for
+> multi-word tag names. See the "Tag naming gotcha" callout in `task-add` for
+> details.
 
 ## GitHub-mode detection
 
@@ -136,8 +136,6 @@ On first invocation the plugin probes:
 Both pass → GitHub mode: `ghid` / `ghpr` fields are offered, PR status is folded into reports.
 Either fails → local-only mode: taskwarrior operates standalone, GitHub-specific prompts are skipped.
 
-Override via `.claude/taskwarrior-plugin.local.md` (see `agent-patterns-plugin:plugin-settings`).
-
 ## Keeping the queue in sync
 
 GitHub issues and PRs close; the local tasks that mirror them do not, unless
@@ -146,8 +144,8 @@ something retires them. `/taskwarrior:task-reconcile` is that something:
 1. Snapshots pending tasks carrying `ghid` / `ghpr`.
 2. Batch-checks upstream state via `gh` (cached per number).
 3. Closes the stale set — **leaf** tasks via a bulk `task export | jq | task import`
-   round-trip, tasks that **block others** via per-task `task done` so
-   taskwarrior's dependency auto-unblock fires (`task import` skips that pass).
+   round-trip, tasks that **block others** via per-task `task done`, so each
+   close that releases dependents succeeds or fails on its own.
 
 It defaults to a **dry-run preview** and never closes a task whose upstream
 state could not be read. `task-status` already *detects* this drift; reconcile
@@ -255,17 +253,18 @@ it errors loudly instead of silently performing an unbounded apply (#2057).
 
 #### Scheduling substrate (macOS LaunchAgent)
 
-A LaunchAgent is the right substrate per `~/repos/.routines/README.md`:
-deterministic shell, free, fires whenever the machine is awake, no Claude session
-needed. Copy this wrapper to `~/repos/.routines/taskwarrior-reconcile.sh` (adjust
-the plugin path), then install the plist below with `launchctl`:
+A LaunchAgent suits this: deterministic shell, free, fires whenever the machine
+is awake, no Claude session needed. Save this wrapper as
+`~/.local/bin/taskwarrior-reconcile.sh`, then install the plist with `launchctl`,
+replacing `YOU` with your user name (a plist does not expand `$HOME`):
 
 ```bash
 #!/usr/bin/env bash
 # DESC: taskwarrior linked-task reconcile (notify-only sweep)
 set -euo pipefail
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-PLUGIN="$HOME/.claude/plugins/taskwarrior-plugin"  # adjust to your install path
+# Marketplace installs live in a versioned cache directory; take the newest.
+PLUGIN=$(printf '%s\n' "$HOME"/.claude/plugins/cache/*/taskwarrior-plugin/* | sort -V | tail -n 1)
 LOG="$HOME/Library/Logs/taskwarrior-reconcile.log"
 { echo "===== reconcile $(date '+%F %T %Z') ====="; bash "$PLUGIN/scripts/scheduled-reconcile.sh"; } >>"$LOG" 2>&1
 # For bounded auto-apply instead of notify-only, append: --apply
@@ -276,25 +275,25 @@ LOG="$HOME/Library/Logs/taskwarrior-reconcile.log"
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.lgates.taskwarrior-reconcile</string>
+  <key>Label</key><string>local.taskwarrior-reconcile</string>
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
     <string>-lc</string>
-    <string>"$HOME/repos/.routines/taskwarrior-reconcile.sh"</string>
+    <string>bash "$HOME/.local/bin/taskwarrior-reconcile.sh"</string>
   </array>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>17</integer></dict>
   <key>RunAtLoad</key><false/>
-  <key>StandardOutPath</key><string>/Users/lgates/Library/Logs/taskwarrior-reconcile.run.log</string>
-  <key>StandardErrorPath</key><string>/Users/lgates/Library/Logs/taskwarrior-reconcile.run.log</string>
+  <key>StandardOutPath</key><string>/Users/YOU/Library/Logs/taskwarrior-reconcile.run.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/Library/Logs/taskwarrior-reconcile.run.log</string>
 </dict>
 </plist>
 ```
 
 ```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.lgates.taskwarrior-reconcile.plist
-launchctl kickstart gui/$(id -u)/com.lgates.taskwarrior-reconcile   # run now
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.taskwarrior-reconcile.plist
+launchctl kickstart gui/$(id -u)/local.taskwarrior-reconcile   # run now
 ```
 
 Promote to a cloud routine / CI later if it earns it.
@@ -324,9 +323,10 @@ from skill bodies as `${CLAUDE_SKILL_DIR}/../../scripts/<name>.sh`:
 
 | Script | Used by | Purpose |
 |--------|---------|---------|
+| `claim-identity.sh` | `task-claim`, `task-release`, `task-status` | The identity a claim stamps: session-based `AGENT`, the Claude Code `PID`, `HOST`, `BRANCH`, `WORKTREE` |
 | `ensure-udas.sh` | `task-add`, `task-claim`, drift-probe hook | Single source of the 10-UDA set; idempotent install + `--check` |
 | `resolve-project.sh` | `task-add`, `task-coordinate`, `task-status` (via its `project-slug-check.sh`), `task-reconcile` | The `--project` > `--all` > git-toplevel > cwd ladder; `--remote-fallback` (read-only callers only) swaps in the origin remote's repo name when the basename has no pending tasks |
-| `detect-gh-mode.sh` | GitHub-mode skills | Remote + `gh auth` probe (no stderr-emitting Context probes) |
+| `detect-gh-mode.sh` | `task-add`, `task-done`, `task-status` | Remote + `gh auth` probe (no stderr-emitting Context probes) |
 | `drain-ghsync-queue.sh` | drift-probe hook | Drains the `on-exit` gh-sync queue: resolves queued UUIDs → projects and busts their drift TTL cache (no network; fails open) |
 | `scheduled-reconcile.sh` | LaunchAgent / cron | Cadence wrapper around `reconcile.sh`: notify-only by default, opt-in bounded auto-apply (`--apply` → `--only-verdicts=pr-merged,issue-closed`) |
 | `release-stale-claims.sh` | drift-probe hook | Auto-releases `+ACTIVE` claims whose claiming PID is dead on this host: `stop` + drain `pid` + annotate. Dry-run by default; `--apply` to mutate (UUID-keyed, `rc.confirmation=no`) |

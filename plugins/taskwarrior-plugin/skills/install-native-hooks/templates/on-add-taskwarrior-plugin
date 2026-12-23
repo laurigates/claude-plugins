@@ -13,8 +13,8 @@
 #   2. Auto-link the `ghid` numeric UDA from a trailing `#N` GitHub reference in
 #      the description when `ghid` is unset (pure text extraction — no network).
 #   3. Warn (feedback only — never rejects) when the description carries a
-#      hyphenated `+word-word` substring, the symptom of a tag the CLI
-#      mis-parsed as `+word` AND `-word` (it never became a real tag).
+#      hyphenated `+word-word` substring, the symptom of a tag that Taskwarrior
+#      before 3.5 left in the description instead of accepting.
 #
 # SAFETY: a broken on-add hook breaks EVERY `task add`. This hook therefore
 # fails OPEN — on any error (missing jq, bad JSON) it echoes stdin unchanged
@@ -62,7 +62,7 @@ printf '%s\n' "$out_json"
 # 3. Hyphenated-tag warning (feedback only).
 desc=$(printf '%s' "$task_json" | jq -r '.description // ""' 2>/dev/null || true)
 if printf '%s' "$desc" | grep -qE '\+[a-z][a-z0-9_]*-[a-z]'; then
-  echo "taskwarrior-plugin: description contains a hyphenated +tag, which taskwarrior mis-parses (it never lands). Use underscores or camelCase, e.g. +blocked_on_merge."
+  echo "taskwarrior-plugin: description contains a hyphenated +tag, which taskwarrior before 3.5 does not accept (it never lands). Use underscores or camelCase, e.g. +blocked_on_merge."
 fi
 
 exit 0
