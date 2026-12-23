@@ -1,9 +1,9 @@
 ---
 created: 2026-06-24
-modified: 2026-11-14
-reviewed: 2026-06-24
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "mise runtime/tool version manager - mise.toml, backends (pipx/aqua/npm/cargo/go), tasks, env, lockfile. Use when setting up, pinning runtimes/CLI tools, or migrating from asdf/nvm/pyenv/brew/Make."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(mise trust), Bash(mise install *), Bash(mise lock *), Bash(mise doctor *), Bash(mise ls *), Bash(mise current *), Bash(mise ls-remote *), Bash(mise outdated *), Bash(git add mise.lock), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(mise trust), Bash(mise install *), Bash(mise lock *), Bash(mise doctor *), Bash(mise ls *), Bash(mise current *), Bash(mise ls-remote *), Bash(mise registry *), Bash(mise outdated *), Bash(git add *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--global] [--migrate <asdf|nvm|pyenv|brew|makefile>]"
 argument-hint: "[--check-only] [--fix] [--global] [--migrate <source>]"
 name: configure-mise
@@ -20,7 +20,7 @@ Set up and audit [mise](https://mise.jdx.dev/) as the unified manager for langua
 | Setting up `mise.toml` to pin a project's runtimes and CLI tools | Installing one tool ad-hoc — run `mise use <tool>@<ver>` directly |
 | Picking the right backend for a tool (core / `pipx:` / `aqua:` / `npm:` / `cargo:` / `go:`) | The project only needs Python/JS *libraries* — use `/configure:package-management` (uv/bun) |
 | Migrating from `.tool-versions`/asdf, `.nvmrc`, `.python-version`, Homebrew, or a Makefile | Defining build/test recipes only, no version management — use `/configure:justfile` or `/configure:makefile` |
-| Adding `[tasks]`, `[env]`, secret loading, or a `mise.lock` for reproducible installs | Running a specific runtime version once — `mise exec <tool>@<ver> -- <cmd>` (see global rule `dependency-management`) |
+| Adding `[tasks]`, `[env]`, secret loading, or a `mise.lock` for reproducible installs | Running a specific runtime version once — `mise exec <tool>@<ver> -- <cmd>` |
 | Auditing an existing mise setup for pinning, lockfile, trust, and backend correctness | Configuring CI runtime install — that consumes the `mise.toml` this skill produces (`jdx/mise-action`) |
 
 ## Context
@@ -42,11 +42,11 @@ Parse from command arguments:
 
 ## Backend Selection (the core decision)
 
-mise installs every tool through a *backend*. Picking the right one mirrors the user's tool-install priority (`dependency-management` rule): **mise first, with the most secure/fastest backend**.
+mise installs every tool through a *backend*. Pick the most verifiable one that can install the tool.
 
 Full backend table (syntax and rationale per tool kind): [references/backends.md](references/backends.md) — read it in Step 3.
 
-Rule of thumb: **runtime → core; Python CLI → `pipx:`; everything else → `aqua:` first**, falling back to `npm:`/`cargo:`/`go:`/`github:` only when the aqua registry lacks the tool. Verify aqua availability at <https://github.com/aquaproj/aqua-registry>.
+Rule of thumb: **runtime → core; Python CLI → `pipx:`; everything else → `aqua:` first**, falling back to `github:`, then `npm:`/`cargo:`/`go:`, only when the aqua registry lacks the tool. `mise registry <tool>` prints the backends behind a short name, most preferred first.
 
 ## Execution
 
@@ -91,20 +91,20 @@ node = "lts"
 
 - **`[env]`** — project env vars and PATH; load secrets from a gitignored file with `_.file = ".env.local"` (never inline secrets). See REFERENCE.md.
 - **`[tasks]`** — migrate Makefile/just recipes here so `mise run <task>` replaces `make <target>`. Supports `depends`, `alias`, multi-line `run`. See REFERENCE.md for the full grammar.
-- **`[settings]`** — set `pipx.uvx = true` whenever any `pipx:` tool is present (works around `jdx/mise#7477`); `experimental = true` for newer backends; `legacy_version_file = true` to keep honoring `.tool-versions`/`.nvmrc` during migration.
+- **`[settings]`** — usually none are needed. `.tool-versions` is always read; to keep honoring `.nvmrc`/`.python-version` during migration, list the tools in `idiomatic_version_file_enable_tools`. `legacy_version_file` no longer has any effect: remove it. Add `experimental = true` only for a feature whose docs ask for it.
 
 ### Step 5: Audit (always; the whole job when `--check-only`)
 
 Report a compliance table using the template in [references/audit-report.md](references/audit-report.md).
 
-Checks: every runtime pinned; CLI tools prefer `aqua:` over `cargo:`/source builds; `pipx.uvx = true` present if any `pipx:` tool; `mise.lock` committed; `mise.local.toml` gitignored if present; config trusted (`mise trust`). If `--check-only`, stop here.
+Checks: every runtime pinned; CLI tools prefer `aqua:` over `cargo:`/source builds; `uv` pinned as a tool if any `pipx:` tool is present; no deprecated settings (`legacy_version_file`, `idiomatic_version_file_disable_tools`); `mise.lock` committed; `mise.local.toml` gitignored if present; config trusted (`mise trust --show`). If `--check-only`, stop here.
 
 ### Step 6: Apply (with `--fix` or on confirmation)
 
 1. Write/patch the target config (Step 2 file).
-2. `mise trust` the config (required before mise will use a new/edited file).
+2. `mise trust` the config (a file with only plain `[tools]` versions and `[tasks]` loads without it; `[env]`, `[settings]` and templates need it).
 3. `mise install` to materialize tools.
-4. `mise lock` to generate/refresh `mise.lock`, then track it (`git add mise.lock`).
+4. `mise lock` to generate/refresh `mise.lock`, then track it (`git add mise.lock`). When `mise lock --sidecars` lists directories (dependency graphs of `npm:`/`pipx:` tools), commit those too. A `--global` config needs `mise lock --global`.
 5. If `mise.local.toml` exists, ensure `.gitignore` covers it.
 6. `mise doctor` to verify the setup is healthy.
 
@@ -116,7 +116,7 @@ Always verify with `mise install && mise doctor` before deleting the source file
 
 ### Step 8: CI integration (mention, don't duplicate)
 
-A committed `mise.toml` + `mise.lock` is consumed in CI by `jdx/mise-action` (`mise install` then `mise run <task>`), giving local↔CI parity (the `local-ci-parity` rule). Point the user to `/configure:ci-workflows` rather than writing the workflow here.
+A committed `mise.toml` + `mise.lock` is consumed in CI by `jdx/mise-action` (`mise install` then `mise run <task>`), giving local↔CI parity. Use the `configure-plugin:ci-workflows` skill rather than writing the workflow here.
 
 ## Agentic Optimizations
 
@@ -167,7 +167,6 @@ Fixes for mise-not-installed, untrusted config, `pipx:`/aqua resolution failures
 
 - `/configure:package-management` — uv/bun for Python/JS **libraries** (mise installs the runtimes; uv/bun manage deps)
 - `/configure:justfile`, `/configure:makefile` — task runners mise's `[tasks]` can replace
-- `/configure:ci-workflows` — CI that consumes `mise.toml` via `jdx/mise-action`
-- Global rule: `dependency-management` (tool-install priority, `mise exec` vs `mise use`)
+- `configure-plugin:ci-workflows` — CI that consumes `mise.toml` via `jdx/mise-action`
 - [REFERENCE.md](REFERENCE.md) — full `[tasks]`/`[env]`/`[settings]` grammar, backend cheat-sheet, migration mapping tables
 - **mise docs**: <https://mise.jdx.dev/> · **aqua registry**: <https://github.com/aquaproj/aqua-registry>

@@ -103,4 +103,19 @@ bun_lockfile_case "only bun.lockb (legacy binary format)" true bun.lockb
 bun_lockfile_case "both bun.lock and bun.lockb" true bun.lock bun.lockb
 bun_lockfile_case "neither lockfile present" false
 
+# -----------------------------------------------------------------------------
+# Case 4: Playwright's default baseline dir is `<spec file>-snapshots`, so a
+# probe for `__snapshots__` alone reported VISUAL_SNAPSHOTS=false on every
+# default setup. A dependency's own snapshots must not count.
+# -----------------------------------------------------------------------------
+snap="$(mktemp -d)"
+mkdir -p "${snap}/node_modules/dep/__snapshots__"
+out4="$(MCP_CONFIG_PATH="${snap}/.mcp.json" bash "$check_script" --home-dir "$HOME" --project-dir "$snap")"
+grep -q "^VISUAL_SNAPSHOTS=false$" <<<"$out4" || fail "node_modules snapshots must not count:\n$out4"
+mkdir -p "${snap}/tests/e2e/visual.spec.ts-snapshots"
+out4="$(MCP_CONFIG_PATH="${snap}/.mcp.json" bash "$check_script" --home-dir "$HOME" --project-dir "$snap")"
+grep -q "^VISUAL_SNAPSHOTS=true$" <<<"$out4" || fail "expected VISUAL_SNAPSHOTS=true for <spec>-snapshots:\n$out4"
+rm -rf "$snap"
+pass "default <spec file>-snapshots dir is detected; node_modules is ignored"
+
 echo "ALL TESTS PASSED"

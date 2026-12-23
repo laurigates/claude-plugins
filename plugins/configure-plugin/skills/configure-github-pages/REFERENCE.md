@@ -1,11 +1,11 @@
 # GitHub Pages Reference
 
-Workflow templates for deploying documentation to GitHub Pages.
+Workflow templates for deploying documentation to GitHub Pages. For Docusaurus, use the TypeDoc workflow with the `build` script instead of `docs:build` and `path: './build'`, and add `docs/**` and `docusaurus.config.*` to `paths:`.
 
 ## TypeDoc (TypeScript/JavaScript)
 
 ```yaml
-name: Documentation
+name: "Docs: Deploy Pages"
 
 on:
   push:
@@ -29,11 +29,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           cache: 'npm'
 
       - run: npm ci
@@ -59,7 +59,7 @@ jobs:
 ## MkDocs (Python)
 
 ```yaml
-name: Documentation
+name: "Docs: Deploy Pages"
 
 on:
   push:
@@ -83,7 +83,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: actions/setup-python@v6.3.0
         with:
@@ -115,7 +115,7 @@ jobs:
 ## Sphinx (Python)
 
 ```yaml
-name: Documentation
+name: "Docs: Deploy Pages"
 
 on:
   push:
@@ -138,7 +138,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: actions/setup-python@v6.3.0
         with:
@@ -171,10 +171,10 @@ jobs:
 
 ## rustdoc (Rust)
 
-The build step installs the toolchain a root `rust-toolchain.toml` names, with its components. `dtolnay/rust-toolchain@stable` moves to every new release; `cargo doc` only fails on that if the job sets `RUSTDOCFLAGS="-D warnings"`, but a pinned file keeps the docs build on the same compiler as the rest of CI. See `rust-plugin:clippy-advanced` § Pin the toolchain for the file and the Renovate rule that bumps it.
+The build step installs the toolchain a root `rust-toolchain.toml` names, with its components, so the repository must have that file; without it, add `stable` as the toolchain name. `dtolnay/rust-toolchain@stable` moves to every new release; `cargo doc` only fails on that if the job sets `RUSTDOCFLAGS="-D warnings"`, but a pinned file keeps the docs build on the same compiler as the rest of CI. See `rust-plugin:clippy-advanced` § Pin the toolchain for the file and the Renovate rule that bumps it.
 
 ```yaml
-name: Documentation
+name: "Docs: Deploy Pages"
 
 on:
   push:
@@ -197,7 +197,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install the pinned toolchain
         run: rustup toolchain install --no-self-update
@@ -229,7 +229,7 @@ jobs:
 ## Static HTML (No Generator)
 
 ```yaml
-name: Deploy GitHub Pages
+name: "Docs: Deploy Pages"
 
 on:
   push:
@@ -254,7 +254,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: actions/configure-pages@v6
 

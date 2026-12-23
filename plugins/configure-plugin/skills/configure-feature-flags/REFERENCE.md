@@ -35,7 +35,12 @@ export function createEvaluationContext(user?: {
   attributes?: Record<string, string | number | boolean>;
 }): EvaluationContext {
   if (!user) return { targetingKey: 'anonymous', anonymous: true };
-  return { targetingKey: user.id, email: user.email, groups: user.groups, ...user.attributes };
+  return {
+    targetingKey: user.id,
+    ...(user.email && { email: user.email }),
+    ...(user.groups && { groups: user.groups }),
+    ...user.attributes,
+  };
 }
 
 export async function shutdownFeatureFlags(): Promise<void> {
@@ -44,6 +49,11 @@ export async function shutdownFeatureFlags(): Promise<void> {
 ```
 
 Call `initializeFeatureFlags()` before the server starts listening and `shutdownFeatureFlags()` on SIGTERM.
+
+`setProviderAndWait` rejects when the relay is unreachable (Python's
+`set_provider_and_wait` raises, Go's `SetProviderAndWait` returns the error).
+Catch and log it at the call site unless the app must not start without flags:
+evaluations then return the default value passed in code.
 
 ### Express middleware (`src/middleware/featureFlags.ts`)
 
@@ -57,6 +67,8 @@ declare global {
     interface Request {
       flags: Client;
       flagContext: EvaluationContext;
+      // Set by your auth middleware. Drop this line if its types declare `user`.
+      user?: { id: string; email?: string; roles?: string[] };
     }
   }
 }

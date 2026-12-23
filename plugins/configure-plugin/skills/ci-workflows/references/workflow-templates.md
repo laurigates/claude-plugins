@@ -31,7 +31,7 @@ jobs:
       packages: write
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
@@ -65,8 +65,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          build-args: |
-            SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
 ```
 
 **Key features:**
@@ -74,73 +74,16 @@ jobs:
 - GitHub Container Registry (GHCR)
 - Semantic version tagging
 - Build caching with GitHub Actions cache
-- Sentry integration for source maps
+- Sentry token passed as a build secret, for source map upload. The Dockerfile reads it with `RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN`; a `build-args` entry would be stored in the image history
 
 ## 3. ArgoCD Auto-merge Workflow (Optional)
 
 **File**: `.github/workflows/argocd-automerge.yml`
 
-Auto-merge PRs from ArgoCD Image Updater branches:
-
-```yaml
-name: "Image Updater: Auto-merge"
-
-on:
-  push:
-    branches:
-      - 'image-updater-**'
-
-permissions:
-  contents: write
-  pull-requests: write
-
-jobs:
-  create-and-merge:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - name: Create Pull Request
-        id: create-pr
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PR_URL=$(gh pr create \
-            --base main \
-            --head "${{ github.ref_name }}" \
-            --title "chore(deps): update container image" \
-            --body "Automated image update by argocd-image-updater.
-
-          Branch: \`${{ github.ref_name }}\`" \
-            2>&1) || true
-
-          if echo "$PR_URL" | grep -q "already exists"; then
-            PR_URL=$(gh pr view "${{ github.ref_name }}" --json url -q .url)
-          fi
-
-          echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
-
-      - name: Approve PR
-        env:
-          GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT || secrets.GITHUB_TOKEN }}
-        run: gh pr review --approve "${{ github.ref_name }}"
-        continue-on-error: true
-
-      - name: Enable auto-merge
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "${{ github.ref_name }}"
-```
-
-**Key features:**
-- Triggers on `image-updater-**` branches from ArgoCD Image Updater
-- Creates PR automatically if not exists
-- Self-approval with optional PAT (for bypassing GitHub restrictions)
-- Squash merge with auto-merge enabled
-
-**Prerequisites:**
-- Enable auto-merge in repository settings
-- Optional: `AUTO_MERGE_PAT` secret for self-approval
+Creates, approves and auto-merges a PR for each `image-updater-**` branch that
+ArgoCD Image Updater pushes. The template, the token rules and the repository
+settings it needs are in
+[configure-argocd-automerge](../../configure-argocd-automerge/SKILL.md).
 
 ## 4. Test Workflow (Recommended)
 
@@ -183,10 +126,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: 'npm'
       - run: npm ci
       - run: npm run lint
@@ -210,10 +153,10 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: 'npm'
       - run: npm ci
       - run: npm run test:integration
@@ -231,10 +174,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: actions/setup-node@v6.5.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: 'npm'
       - run: npm ci
       - run: npx playwright install --with-deps chromium

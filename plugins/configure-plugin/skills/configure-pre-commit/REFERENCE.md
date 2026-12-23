@@ -17,7 +17,7 @@ Standard pre-commit configuration for repository compliance.
 | biome | v2.4.16 | Code formatting and linting (JS, TS, JSON) |
 | gruntwork pre-commit | v0.1.30 | helmlint, tflint (infrastructure only) |
 | actionlint | v1.7.12 | GitHub Actions validation (infrastructure only) |
-| helm-docs | v1.14.2 | Helm documentation (infrastructure only) |
+| helm-docs | v1.16.1 | Helm documentation (infrastructure only) |
 | gitleaks | v8.30.1 | Secret scanning (recommended) |
 
 ## Project Type Configurations
@@ -152,9 +152,9 @@ repos:
         stages: [commit-msg]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.15
+    rev: v0.17.8
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
@@ -206,7 +206,7 @@ When checking versions:
 
 ### Frontend Apps
 
-Exclude Kubernetes/Helm templates from YAML/prettier checks:
+Exclude Kubernetes/Helm templates from YAML checks:
 
 ```yaml
 exclude: ^(helm/templates/|skaffold/|k8s/).*\.ya?ml$
@@ -278,7 +278,7 @@ description = "Documentation placeholders, not credentials"
 regexes = ['''YOUR_API_KEY''', '''your_api_key''']
 ```
 
-`gitleaks protect --staged -c .gitleaks.toml` reports `no leaks found` with
+`gitleaks git --staged -c .gitleaks.toml` reports `no leaks found` with
 this file and exits 1 without it. The pre-commit hook scans staged changes, so a
 placeholder committed before the hook existed surfaces only when a later commit
 touches that text.

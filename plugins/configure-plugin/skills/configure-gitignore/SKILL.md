@@ -5,9 +5,9 @@ args: "[--check-only] [--fix]"
 argument-hint: "[--check-only] [--fix]"
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(git add *), Bash(git status *), Bash(git check-ignore *), Bash(find *), AskUserQuestion, TodoWrite
 created: 2026-06-24
-modified: 2026-12-16
+modified: 2026-12-23
 compatibility: claude-code
-reviewed: 2026-06-24
+reviewed: 2026-12-23
 ---
 
 # /configure:gitignore
@@ -130,4 +130,4 @@ Print a summary: entries added vs already-present, the file path, and the
 
 - `/configure:repo` — full repo onboarding (offers this skill)
 - `/configure:gitattributes` — the sibling skill for `.gitattributes`
-- `.claude/rules/agent-coworker-detection.md` (claude-plugins) — why `.claude/worktrees/` matters in shared checkouts
+- `/git:coworker-check` — detecting other agents' worktrees in a shared checkout

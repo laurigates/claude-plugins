@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-10
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "UX testing: Playwright E2E, axe-core a11y, visual regression. Use when setting up E2E testing, screenshot assertions, browser automation, or a11y CI workflows."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-ux-testing.sh *), Bash(find *), Bash(bun add *), Bash(bunx playwright install *), Bash(bunx playwright test *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--a11y] [--visual]"
@@ -30,9 +30,9 @@ Check and configure UX testing infrastructure with Playwright as the primary too
 - Playwright installed: !`find . -maxdepth 1 -name 'package.json' -exec grep -l '@playwright/test' {} +`
 - Axe-core installed: !`find . -maxdepth 1 -name 'package.json' -exec grep -l '@axe-core/playwright' {} +`
 - E2E test dir: !`find . -maxdepth 2 -type d \( -name 'e2e' -o -name 'tests' \)`
-- Visual snapshots: !`find . -maxdepth 4 -type d -name '__snapshots__'`
+- Visual snapshots: !`find . -maxdepth 5 -type d \( -name '*.spec.ts-snapshots' -o -name '__snapshots__' \) -not -path './node_modules/*'`
 - MCP config: !`find . -maxdepth 1 -name '.mcp.json'`
-- CI workflow: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name 'e2e*'`
+- CI workflow: !`find . -maxdepth 3 -path '*/.github/workflows/*' -name 'e2e*'`
 
 **UX Testing Stack:**
 - **Playwright** - Cross-browser E2E testing (primary tool)
@@ -68,7 +68,7 @@ Use WebSearch or WebFetch to verify current versions.
 ### Step 2: Detect existing UX testing infrastructure
 
 Run the detection script to scan the project for Playwright / axe-core signals
-(package.json deps + config globs), the e2e dir / `__snapshots__` / e2e workflow,
+(package.json deps + config globs), the e2e dir / visual snapshot dir / e2e workflow,
 and the playwright MCP-server entry:
 
 ```bash
@@ -118,7 +118,7 @@ For the complete `playwright.config.ts` template, see [REFERENCE.md](REFERENCE.m
 Create `tests/e2e/helpers/a11y.ts` with:
 - `expectNoA11yViolations(page, options)` - Assert no WCAG violations
 - `getA11yReport(page, options)` - Generate detailed a11y report
-- Configurable WCAG level (wcag2a, wcag2aa, wcag21aa, wcag22aa)
+- Configurable WCAG level (wcag2a, wcag2aa, wcag21aa, wcag22aa), expanded to that level's axe tags plus those of every lower level: axe tags are not cumulative
 - Rule include/exclude support
 - Formatted violation output
 
@@ -191,6 +191,7 @@ Use MCP when running in environments without shell access (Claude Desktop, brows
 Create `.github/workflows/e2e.yml` with parallel jobs for:
 - E2E tests (all browsers)
 - Accessibility tests (Chromium only)
+- Committed Linux baselines for the visual tests, without which their first CI run fails
 - Artifact upload for reports and failure screenshots
 
 For the complete CI workflow template, see [REFERENCE.md](REFERENCE.md).
@@ -249,7 +250,6 @@ For the results report format, see [REFERENCE.md](REFERENCE.md).
 
 - `/configure:tests` - Unit and integration testing configuration
 - `/configure:all` - Run all compliance checks
-- **Skills**: `playwright-testing`, `playwright-cli`, `accessibility-implementation`
-- **Agents**: `ux-implementation` for implementing UX designs
+- **Skills**: `testing-plugin:playwright-testing`, `testing-plugin:playwright-cli`, `accessibility-plugin:accessibility-implementation`
 - **Playwright documentation**: https://playwright.dev
 - **axe-core documentation**: https://www.deque.com/axe

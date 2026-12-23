@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-04-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Skaffold for Kubernetes: port forwarding, dotenvx hooks, API version. Use when fixing 0.0.0.0 binding, adding secret generation hooks, or creating skaffold.yaml."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix]"
@@ -28,7 +28,7 @@ Check and configure Skaffold against project standards.
 - K8s/Helm directories: !`find . -maxdepth 1 -type d \( -name 'k8s' -o -name 'helm' \)`
 - Skaffold config: !`find . -maxdepth 1 -name 'skaffold.yaml'`
 - Skaffold API version: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -m1 apiVersion {} +`
-- Port forward config: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -m1 address {} +`
+- Port forward config: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -n 'address:' {} +`
 - Profiles defined: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -m10 'name:' {} +`
 - Generate-secrets script: !`find . -maxdepth 2 -path './scripts/generate-secrets.sh'`
 - Dotenvx available: !`dotenvx --version`
@@ -52,7 +52,7 @@ Parse these from `$ARGUMENTS`:
 **CRITICAL**: Before configuring Skaffold, verify latest versions:
 
 1. **Skaffold**: Check [skaffold.dev](https://skaffold.dev/) or [GitHub releases](https://github.com/GoogleContainerTools/skaffold/releases)
-2. **API version**: Current recommended is `skaffold/v4beta13`
+2. **API version**: use the newest one the installed Skaffold supports, the last line of `skaffold schema list` (`skaffold/v4beta14` in v2.26.0). An older binary refuses a newer version
 3. **dotenvx**: Check [dotenvx.com](https://dotenvx.com/) for latest patterns
 
 Use WebSearch or WebFetch to verify current Skaffold version and API version.
@@ -81,14 +81,14 @@ Check each setting against these standards:
 
 | Check | Standard | Severity |
 |-------|----------|----------|
-| API version | `skaffold/v4beta13` | WARN if older |
+| API version | Newest in `skaffold schema list` (`skaffold/v4beta14`) | WARN if older |
 | local.push | `false` | FAIL if true |
-| portForward.address | `127.0.0.1` | FAIL if missing/0.0.0.0 |
+| portForward.address | `127.0.0.1` | FAIL if `0.0.0.0`, WARN if missing |
 | useBuildkit | `true` | WARN if false |
 | kubeContext | `orbstack` | INFO (recommended for local dev) |
-| dotenvx hooks | Build or deploy hooks | INFO (recommended for secrets) |
+| dotenvx hooks | `manifests.hooks.before` | INFO (recommended for secrets) |
 
-**Security-critical**: Port forwarding MUST bind to localhost only (`127.0.0.1`). Never allow `0.0.0.0` or missing address.
+**Security-critical**: Port forwarding MUST bind to localhost only. Never allow `0.0.0.0`. A missing `address` already defaults to `127.0.0.1`; write it out so a later edit to it shows in review.
 
 **Recommended settings**:
 - `db-only` or `services-only` profile for local dev workflow
@@ -113,7 +113,7 @@ If `--check-only`, stop here.
 1. **Missing skaffold.yaml**: Create from standard template in [REFERENCE.md](REFERENCE.md)
 2. **Security issues**: Fix port forwarding addresses to `127.0.0.1`
 3. **Missing profiles**: Add `db-only` profile template
-4. **Outdated API**: Update apiVersion to v4beta13
+4. **Outdated API**: Run `skaffold fix --output <new-file>`; it migrates the fields along with `apiVersion` but drops comments, so port its changes into `skaffold.yaml` rather than using `--overwrite`
 5. **Missing dotenvx hooks**: Add secrets generation hook
 6. **Missing scripts**: Create `scripts/generate-secrets.sh` from template in [REFERENCE.md](REFERENCE.md)
 7. **Missing kubeContext**: Add `orbstack` for local development
@@ -136,12 +136,13 @@ checked:
 | Quick compliance check | `/configure:skaffold --check-only` |
 | Auto-fix all issues | `/configure:skaffold --fix` |
 | Check API version | `head -5 skaffold.yaml \| grep apiVersion` |
-| Check port forwarding security | `grep -A2 'portForward' skaffold.yaml \| grep address` |
-| List profiles | `grep 'name:' skaffold.yaml \| grep -v metadata` |
+| Check port forwarding security | `grep -nE '^ *address:' skaffold.yaml` |
+| List profiles | `yq '.profiles[].name' skaffold.yaml` |
+| Validate and see what a profile resolves to | `skaffold diagnose --yaml-only -p db-only` |
 
 ## Security Note
 
-Port forwarding without `address: 127.0.0.1` exposes services to the network. This is a **FAIL** condition that should always be fixed.
+Port forwarding with `address: 0.0.0.0` exposes services to the network. This is a **FAIL** condition that should always be fixed.
 
 For the standard Skaffold template, dotenvx integration patterns, and generate-secrets script template, see [REFERENCE.md](REFERENCE.md).
 

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "actions/deploy-pages workflow publishing a docs site (MkDocs, TypeDoc, Docusaurus) to GitHub Pages. Use when setting up Pages or migrating off peaceiris/actions-gh-pages."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(gh api *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--source <docs|site|custom>]"
@@ -28,7 +28,6 @@ Check and configure GitHub Pages deployment.
 - GitHub workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 \( -name '*doc*.yml' -o -name '*pages*.yml' \)`
 - Documentation config: !`find . -maxdepth 1 \( -name 'mkdocs.yml' -o -name 'typedoc.json' -o -name 'docusaurus.config.*' \)`
 - Docs directory: !`find . -maxdepth 1 -type d \( -name 'docs' -o -name 'site' \)`
-- CNAME file: !`find . -maxdepth 1 -name 'CNAME'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 
 ## Parameters
@@ -102,7 +101,7 @@ GitHub Pages Compliance Report
 Project: [name]
 
 Documentation Status:
-  Generator           [typedoc|mkdocs|sphinx|rustdoc|static|not configured]
+  Generator           [typedoc|mkdocs|sphinx|docusaurus|rustdoc|static|not configured]
   Source directory    [docs/|site/|custom]
   Build command       [detected command or "not configured"]
 
@@ -132,6 +131,7 @@ Create `.github/workflows/docs.yml` based on detected generator. Use the appropr
 - **MkDocs**: Python setup, pip install, mkdocs build, upload `./site`
 - **Sphinx**: Python setup, pip install, make html, upload `./docs/_build/html`
 - **rustdoc**: Rust toolchain, cargo doc, create index redirect, upload `./target/doc`
+- **Docusaurus**: the TypeDoc workflow running the `build` script, upload `./build`
 - **Static HTML**: Direct upload from `./docs` directory
 
 All workflows include:
@@ -149,7 +149,7 @@ standards_version: "2025.1"
 last_configured: "[timestamp]"
 components:
   github-pages: "2025.1"
-  github-pages-generator: "[typedoc|mkdocs|sphinx|rustdoc|static]"
+  github-pages-generator: "[typedoc|mkdocs|sphinx|docusaurus|rustdoc|static]"
   github-pages-source: "[docs/|site/|custom]"
 checked:
   github-pages: "[YYYY-MM-DD]"
@@ -176,7 +176,8 @@ Next Steps:
      https://OWNER.github.io/REPO/
 
 Optional:
-  - Add custom domain: Create CNAME file with your domain
+  - Add custom domain: Settings -> Pages -> Custom domain
+    (a CNAME file is ignored when Pages deploys from a workflow)
   - Protect deployment: Configure environment protection rules
 ```
 
@@ -197,9 +198,9 @@ Provide:
 | Quick compliance check | `/configure:github-pages --check-only` |
 | Auto-fix all issues | `/configure:github-pages --fix` |
 | Check Pages workflow exists | `find .github/workflows -name '*pages*' -o -name '*doc*' 2>/dev/null` |
-| Check Pages action versions | `grep -E 'deploy-pages|upload-pages-artifact|configure-pages' .github/workflows/*.yml` |
-| Verify Pages enabled | `gh api repos/{owner}/{repo}/pages --jq '.status'` |
-| Check deployment status | `gh api repos/{owner}/{repo}/pages/builds --jq '.[0].status'` |
+| Check Pages action versions | `grep -rhE -e 'actions/(deploy|configure)-pages' -e 'actions/upload-pages-artifact' .github/workflows` |
+| Verify Pages deploys from Actions | `gh api repos/{owner}/{repo}/pages --jq '.build_type'` (`workflow`; `legacy` means a branch) |
+| Check deployment status | `gh api 'repos/{owner}/{repo}/deployments?environment=github-pages&per_page=1' --jq '.[0].statuses_url'`, then `gh api <that URL> --jq '.[0].state'` |
 
 ## See Also
 

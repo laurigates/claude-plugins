@@ -1,9 +1,9 @@
 ---
 created: 2026-07-05
-modified: 2026-12-18
-reviewed: 2026-07-05
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Observability instrumentation: OpenTelemetry traces/metrics, structured logging, Sentry. Use when wiring telemetry, tracing, or logging into a repo."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, SlashCommand, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, Skill, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 argument-hint: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 name: configure-instrumentation
@@ -85,7 +85,7 @@ Compare the detection output against the compliance tables in
 4. **Metrics**: exported through the OTel SDK, or prom-client/prometheus-client
    with a `/metrics` endpoint
 5. **Error tracking**: if `SENTRY_SDK=true`, delegate the Sentry compliance
-   pass to `/configure:sentry --check-only` via the SlashCommand tool rather
+   pass to `/configure:sentry --check-only` via the Skill tool rather
    than re-checking it here
 
 If `--type` was given, check only that signal.
@@ -107,7 +107,7 @@ Using the templates in [REFERENCE.md](REFERENCE.md):
    with credentials
 4. **Missing structured logger**: add pino (Node) or structlog (Python) with
    the trace-correlation config
-5. **Sentry gaps**: run `/configure:sentry --fix` via SlashCommand
+5. **Sentry gaps**: run `/configure:sentry --fix` via the Skill tool
 
 ### Step 6: Update standards tracking
 
@@ -131,7 +131,7 @@ checked:
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP collector endpoint | Yes |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers for a hosted collector | Vendor-dependent |
 | `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` | Production sampling | Recommended |
-| `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=...` etc. | Recommended |
+| `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment.name=...` etc. | Recommended |
 
 For SDK install commands, init templates, sampling guidance, logger
 configuration, and metrics-endpoint patterns, see [REFERENCE.md](REFERENCE.md).

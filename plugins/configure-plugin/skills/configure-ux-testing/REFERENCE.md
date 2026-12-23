@@ -18,13 +18,13 @@ Playwright Core:
 
 Accessibility Testing:
   @axe-core/playwright    package.json               [INSTALLED | MISSING]
-  a11y test files         tests/a11y/                [FOUND | NONE]
+  a11y test files         tests/e2e/*.a11y.spec.ts   [FOUND | NONE]
   WCAG level              AA (recommended)           [CONFIGURED | NOT SET]
   Violations threshold    0 (strict)                 [STRICT | LENIENT]
 
 Visual Regression:
   Screenshot tests        toHaveScreenshot()         [FOUND | OPTIONAL]
-  Snapshot directory      __snapshots__              [CONFIGURED | N/A]
+  Snapshot directory      <spec file>-snapshots/     [COMMITTED | N/A]
   CI handling             GitHub Actions artifact    [CONFIGURED | MISSING]
 
 Browser Automation:
@@ -46,6 +46,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // The a11y project runs these; its own testIgnore below lifts the exclusion
+  testIgnore: /.*\.a11y\.spec\.ts/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -98,6 +100,7 @@ export default defineConfig({
     {
       name: 'a11y',
       testMatch: /.*\.a11y\.spec\.ts/,
+      testIgnore: [],
       use: { ...devices['Desktop Chrome'] },
     },
   ],
@@ -116,10 +119,19 @@ export default defineConfig({
 import { Page, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// axe tags are not cumulative: 'wcag21aa' alone selects only the few rules that
+// WCAG 2.1 AA added, and misses image-alt, label and color-contrast.
+const LEVEL_TAGS = {
+  wcag2a: ['wcag2a'],
+  wcag2aa: ['wcag2a', 'wcag2aa'],
+  wcag21aa: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+  wcag22aa: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+} as const;
+
 export interface A11yOptions {
-  /** WCAG conformance level: 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa' */
-  level?: 'wcag2a' | 'wcag2aa' | 'wcag21aa' | 'wcag22aa';
-  /** Specific rules to include */
+  /** WCAG conformance level, including every level below it */
+  level?: keyof typeof LEVEL_TAGS;
+  /** Run only these rules instead of the ones `level` selects */
   includeRules?: string[];
   /** Specific rules to exclude */
   excludeRules?: string[];
@@ -141,12 +153,14 @@ export async function expectNoA11yViolations(
     excludeSelectors = [],
   } = options;
 
-  let builder = new AxeBuilder({ page })
-    .withTags([level, 'best-practice']);
+  let builder = new AxeBuilder({ page });
 
-  if (includeRules.length > 0) {
-    builder = builder.include(includeRules);
-  }
+  // withRules and withTags overwrite each other, so call one of them.
+  // (`include()` takes CSS selectors, not rule ids.)
+  builder =
+    includeRules.length > 0
+      ? builder.withRules(includeRules)
+      : builder.withTags([...LEVEL_TAGS[level], 'best-practice']);
 
   if (excludeRules.length > 0) {
     builder = builder.disableRules(excludeRules);
@@ -190,7 +204,7 @@ export async function getA11yReport(
   const { level = 'wcag21aa' } = options;
 
   const results = await new AxeBuilder({ page })
-    .withTags([level, 'best-practice'])
+    .withTags([...LEVEL_TAGS[level], 'best-practice'])
     .analyze();
 
   return {
@@ -312,6 +326,13 @@ test.describe('Visual Regression', () => {
 });
 ```
 
+Playwright writes baselines to `tests/e2e/visual.spec.ts-snapshots/`, one per
+project and OS (`homepage-chromium-linux.png`). A test with no baseline fails
+after writing one, retries included, so the first CI run is red. The workflow
+template uploads the baselines that run wrote: download the `test-screenshots`
+artifact, look at the images, and commit the `*-snapshots/` directories. A set
+made on macOS or Windows does not satisfy the Linux runner.
+
 ## CI/CD Workflow Template (`.github/workflows/e2e.yml`)
 
 ```yaml
@@ -327,7 +348,7 @@ jobs:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: oven-sh/setup-bun@v2.2.0
         with:
@@ -339,8 +360,8 @@ jobs:
       - name: Install Playwright Browsers
         run: bunx playwright install --with-deps
 
-      - name: Run E2E tests
-        run: bunx playwright test
+      - name: Run E2E tests   # every project except a11y, which has its own job
+        run: bunx playwright test --project=chromium --project=firefox --project=webkit --project=mobile-chrome --project=mobile-safari
 
       - name: Upload test results
         uses: actions/upload-artifact@v7.0.2
@@ -355,14 +376,16 @@ jobs:
         if: failure()
         with:
           name: test-screenshots
-          path: test-results/
+          path: |
+            test-results/
+            tests/e2e/**/*-snapshots/
           retention-days: 7
 
   a11y:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: oven-sh/setup-bun@v2.2.0
         with:

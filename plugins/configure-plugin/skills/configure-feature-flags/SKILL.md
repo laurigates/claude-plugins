@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-12-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Feature flags with OpenFeature and providers (GOFF, flagd, LaunchDarkly). Use when setting up the SDK, configuring a relay proxy, or adding flag test helpers."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), Bash(go-feature-flag-cli lint *), Bash(curl -sf http://localhost:1031/health), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"
 argument-hint: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"
 name: configure-feature-flags
@@ -162,7 +162,7 @@ App-side wrapper templates (client module, middleware, context helper) are in [R
 | Validate flag config | `go-feature-flag-cli lint flags.goff.yaml --format yaml` |
 | Check relay proxy health | `curl -sf http://localhost:1031/health` |
 | Evaluate every flag for a user | `curl -s -X POST http://localhost:1031/ofrep/v1/evaluate/flags -H 'Content-Type: application/json' -d '{"context":{"targetingKey":"user-123"}}' \| jq -c '.flags[] \| {key, value}'` |
-| Check SDK installed (JS) | `jq -r '.dependencies | keys[] | select(contains("openfeature"))' package.json` |
+| Check SDK installed (JS) | `jq -r '.dependencies \| keys[] \| select(contains("openfeature"))' package.json` |
 
 ## Flags
 
@@ -192,7 +192,7 @@ App-side wrapper templates (client module, middleware, context helper) are in [R
 
 - **No package manager found**: Cannot install SDK, provide manual steps
 - **Provider not supported**: List supported providers, suggest alternatives
-- **Relay proxy unreachable**: Check Docker/K8s configuration
+- **Relay proxy unreachable**: Check Docker/K8s configuration. The SDK initializer throws in this case, so the app must catch it at startup (see [REFERENCE.md](REFERENCE.md))
 - **Invalid flag syntax**: Validate with `go-feature-flag-cli lint` before deployment
 
 ## See Also

@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-18
-reviewed: 2026-06-01
+modified: 2026-12-23
+reviewed: 2026-12-23
 description: "Dockerfile standards: Alpine/slim base, non-root user, multi-stage builds. Use when creating a Dockerfile, hardening security, or auditing image size."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <frontend|python|go|rust>]"
@@ -67,8 +67,8 @@ Check the Dockerfile against these standards:
 
 | Check | Standard | Severity |
 |-------|----------|----------|
-| Build base | `node:24-alpine` (LTS) | WARN if other |
-| Runtime base | `nginx:1.30-alpine` | WARN if other |
+| Build base | An LTS Node on Alpine (`node:26-alpine`) | WARN if other |
+| Runtime base | `nginxinc/nginx-unprivileged:1.30-alpine` | WARN if other |
 | Multi-stage | Required | FAIL if missing |
 | HEALTHCHECK | Required | FAIL if missing |
 | Non-root user | Required | FAIL if missing |
@@ -84,6 +84,13 @@ Check the Dockerfile against these standards:
 | HEALTHCHECK | Required | FAIL if missing |
 | Non-root user | Required | FAIL if missing |
 | OCI Labels | Required for GHCR integration | WARN if missing |
+
+For Go and Rust, apply the Python table with the project's own base image. In a
+`scratch` or distroless runtime stage, report a missing HEALTHCHECK as SKIP
+unless the binary has a probe mode.
+
+The non-root check reads the **final** stage. A `USER` line in a build stage
+does not count, and neither does `USER root` or `USER 0`.
 
 **OCI Container Labels:**
 
@@ -128,7 +135,7 @@ If `--check-only`, stop here.
 
 If `--fix` flag is set or user confirms:
 
-1. **Missing Dockerfile**: Create from standard template (see Standard Templates below)
+1. **Missing Dockerfile**: Create it from the matching template in [REFERENCE.md](REFERENCE.md)
 2. **Missing HEALTHCHECK**: Add standard healthcheck
 3. **Missing multi-stage**: Suggest restructure (manual fix needed)
 4. **Outdated base images**: Update FROM lines
@@ -147,88 +154,9 @@ checked:
 
 ## Standard Templates
 
-### Frontend (Node/Vite/nginx)
-
-```dockerfile
-FROM node:24-alpine AS build
-
-ARG SENTRY_AUTH_TOKEN
-ARG VITE_SENTRY_DSN
-
-WORKDIR /app
-
-COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
-
-COPY . .
-RUN --mount=type=cache,target=/root/.npm \
-    --mount=type=cache,target=/app/node_modules/.vite \
-    npm run build
-
-FROM nginx:1.30-alpine
-
-# OCI labels for GHCR integration
-LABEL org.opencontainers.image.source="https://github.com/OWNER/REPO" \
-      org.opencontainers.image.description="Production frontend application" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Your Organization"
-
-# Dynamic labels via build args
-ARG VERSION=dev
-ARG BUILD_DATE
-ARG VCS_REF
-LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.revision="${VCS_REF}"
-
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx/default.conf.template /etc/nginx/templates/
-
-EXPOSE 80
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost/health || exit 1
-```
-
-### Python Service
-
-```dockerfile
-FROM python:3.14-slim AS builder
-
-WORKDIR /app
-COPY pyproject.toml uv.lock ./
-RUN pip install uv && uv sync --frozen --no-dev
-
-FROM python:3.14-slim
-
-# OCI labels for GHCR integration
-LABEL org.opencontainers.image.source="https://github.com/OWNER/REPO" \
-      org.opencontainers.image.description="Production Python API server" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Your Organization"
-
-ARG VERSION=dev
-ARG BUILD_DATE
-ARG VCS_REF
-LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.revision="${VCS_REF}"
-
-RUN useradd --create-home appuser
-USER appuser
-WORKDIR /app
-
-COPY --from=builder /app/.venv /app/.venv
-COPY --chown=appuser:appuser . .
-
-ENV PATH="/app/.venv/bin:$PATH"
-EXPOSE 8000
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8000/health || exit 1
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
+Copy the template for the project type from [REFERENCE.md](REFERENCE.md):
+frontend (Node build, unprivileged nginx runtime, server config), Python
+service, or Go. Each one passes the checks in Step 3.
 
 ### Trivy Gate Fails on a CVE Debian Already Fixed
 
@@ -261,7 +189,7 @@ service-account keys). Those findings are outside a vuln-only gate.
 |---------|---------|
 | Check Dockerfile exists | `find . -maxdepth 1 \( -name 'Dockerfile' -o -name 'Dockerfile.*' \) 2>/dev/null` |
 | Validate multi-stage build | `grep -c '^FROM' Dockerfile 2>/dev/null` |
-| Check for non-root user | `grep -E '^USER [^root]' Dockerfile 2>/dev/null` |
+| Check for non-root user | `awk '/^FROM/{u=""} /^USER/{u=$2} END{print (u=="" ? "none" : u)}' Dockerfile` (the final stage's user; `none`, `root` and `0` fail) |
 | Check base image | `grep '^FROM' Dockerfile \| head -1` |
 | Quick compliance check | `/configure:dockerfile --check-only` |
 | Auto-fix issues | `/configure:dockerfile --fix` |
@@ -272,13 +200,13 @@ service-account keys). Those findings are outside a vuln-only gate.
 |------|-------------|
 | `--check-only` | Report status without offering fixes |
 | `--fix` | Apply fixes automatically |
-| `--type <type>` | Override project type (frontend, python) |
+| `--type <type>` | Override project type (frontend, python, go, rust) |
 
 ## Notes
 
-- Node 24 is current Active LTS (Node 22 in maintenance)
-- nginx:1.30-alpine preferred over debian variant
-- HEALTHCHECK is critical for Kubernetes liveness probes
+- Node 26 is Active LTS since October 2026; Node 24 is in maintenance
+- The nginx Alpine variant is preferred over the Debian one
+- HEALTHCHECK serves Docker and Compose. Kubernetes ignores it, so the pod spec needs its own liveness and readiness probes
 - Build caching significantly improves CI/CD speed
 - Non-root user is mandatory for production containers
 

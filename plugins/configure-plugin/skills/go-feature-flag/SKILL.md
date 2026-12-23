@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-01
-reviewed: 2026-12-11
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: go-feature-flag
 description: GO Feature Flag (GOFF) self-hosted feature flags with OpenFeature integration — config, relay proxy, targeting, rollouts. Use when working with GOFF or flags.goff.yaml.
 user-invocable: false
@@ -75,8 +75,10 @@ A rule (targeting or `defaultRule`) must serve one of `variation`, `percentage` 
 
 ```yaml
 # JsonLogic equivalent of: email ew "@company.com"
-query: '{"endsWith": [{"var": "email"}, "@company.com"]}'
+query: '{"==": [{"substr": [{"var": "email"}, -12]}, "@company.com"]}'
 ```
+
+JsonLogic has only the operators at https://jsonlogic.com/operations.html. The upstream GOFF page shows `endsWith`, which the engine rejects: `lint` fails, and a relay drops the flag, so evaluations return `FLAG_NOT_FOUND`.
 
 Every evaluation-context attribute is addressable by name; `targetingKey` is the OpenFeature targeting key. When the relay sets `evaluationContextEnrichment: {env: prod}`, queries can target `env`.
 

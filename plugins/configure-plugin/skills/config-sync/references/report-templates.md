@@ -40,16 +40,16 @@ Config Diff: .github/workflows/claude.yml
 ==========================================
 
 Group 1 (canonical) — 18 repos [sha: abc123]:
-  citylogger, CycleRoutePlanner, FVHIoT-python, ...
+  gateway, billing, sdk-python, ...
 
 Group 2 — 2 repos [sha: def456]:
-  theme-management, OLMap
+  web, api
   Differences from canonical:
     - Line 12: uses different action version
     - Line 25: extra step for Node setup
 
 Not present in (5 repos):
-  infrastructure, helm-webapp, terraform-modules, ...
+  infra, helm-charts, terraform-modules, ...
 
 Recommendation: Update Group 2 repos to match canonical.
 ```
@@ -64,14 +64,14 @@ For each target repo, show the unified diff of what would change.
 Dry Run: Apply .github/workflows/claude.yml
 ============================================
 
-repo: OLMap
+repo: api
   Status: Will update (sha def456 → abc123)
   Diff:
     @@ -12,1 +12,1 @@
     -    uses: actions/checkout@v3.7.0
     +    uses: actions/checkout@v4.4.0
 
-repo: theme-management
+repo: web
   Status: Will update (sha def456 → abc123)
   Diff: (same as above)
 
@@ -84,6 +84,6 @@ Report results:
 
 ```
 Apply Results:
-  OLMap: PR #42 created — https://github.com/ForumViriumHelsinki/OLMap/pull/42
-  theme-management: PR #15 created — https://github.com/ForumViriumHelsinki/theme-management/pull/15
+  api: PR #42 created — https://github.com/OWNER/api/pull/42
+  web: PR #15 created — https://github.com/OWNER/web/pull/15
 ```

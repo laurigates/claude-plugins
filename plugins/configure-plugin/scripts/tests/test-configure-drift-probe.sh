@@ -101,6 +101,22 @@ echo '{}' >"$r/package.json"
 out=$(run_probe "$r")
 check "project_type python vs package.json drifts" "$out" "project_type_drift"
 
+# Two stacks: only the first match used to count, so a TypeScript repo with a
+# Python helper was told its type had drifted.
+printf '[project]\nname = "x"\n' >"$r/pyproject.toml"
+printf 'project_type: typescript\nchecked:\n  tests: "%s"\n' "$today" >"$r/.project-standards.yaml"
+out=$(run_probe "$r")
+check_absent "typescript accepted when pyproject.toml is also present" "$out" "project_type_drift"
+printf 'project_type: rust\nchecked:\n  tests: "%s"\n' "$today" >"$r/.project-standards.yaml"
+out=$(run_probe "$r")
+check "rust vs python+node drifts, naming both" "$out" "'python, node'"
+printf 'project_type: infrastructure\nchecked:\n  tests: "%s"\n' "$today" >"$r/.project-standards.yaml"
+out=$(run_probe "$r")
+check "infrastructure without any marker drifts" "$out" "project_type_drift"
+mkdir -p "$r/terraform"
+out=$(run_probe "$r")
+check_absent "infrastructure accepted with a terraform dir" "$out" "project_type_drift"
+
 # --- 5: policy stack plugins --------------------------------------------------
 r=$(mkrepo stack-py)
 printf 'checked:\n  tests: "%s"\n' "$today" >"$r/.project-standards.yaml"

@@ -1,31 +1,30 @@
 ---
 name: config-sync
-description: "Config sync across FVH repos: extract, diff, propagate tooling improvements. Use when syncing workflows or configs across multiple repos."
+description: "Config sync across sibling repos in one workspace: extract, diff, propagate tooling improvements. Use when syncing workflows or configs across multiple repos."
 allowed-tools: Bash(git *), Bash(gh *), Bash(fd *), Bash(rg *), Bash(diff *), Bash(sha256sum *), Bash(shasum *), Read, Grep, Glob, Edit, Write, TodoWrite, AskUserQuestion
 args: <mode> [options]
 argument-hint: "extract [repo]|diff <file-pattern>|apply <file-pattern> [--from repo] [--to repos|--all]"
 created: 2026-02-21
-modified: 2026-10-05
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # /configure:config-sync
 
-Extract, compare, and propagate tooling config improvements across FVH repos.
+Extract, compare, and propagate tooling config improvements across the repos checked out
+side by side in one workspace directory.
 
 ## When to Use This Skill
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Comparing a workflow/config across all FVH repos | Configuring a single repo's workflow from scratch — use `/configure:workflows` |
+| Comparing a workflow/config across all workspace repos | Configuring a single repo's workflow from scratch — use `/configure:workflows` |
 | Propagating an improvement from one repo to many | Debugging a failing CI run — use `github-actions-inspection` |
 | Identifying which repos have outdated configs | Creating a reusable workflow — use `/configure:reusable-workflows` |
 | Extracting novel patterns from a repo to share | Checking a single repo's compliance — use `/configure:status` |
 
 ## Context
 
-- Workspace root: `/Users/lgates/repos/ForumViriumHelsinki`
-- Repos: !`fd -t d -d 1 . /Users/lgates/repos/ForumViriumHelsinki --exclude .git --exclude node_modules`
 - Current directory: !`pwd`
 
 ## Parameters
@@ -40,6 +39,7 @@ Parse mode and options from command arguments:
 
 ### Options
 
+- `--root <dir>` — Workspace root holding the repos (default: the parent directory of the current repo)
 - `--from <repo>` — Source repo for apply mode (default: best version detected)
 - `--to <repo1,repo2,...>` — Target repos (comma-separated)
 - `--all` — Target all repos that have the file
@@ -52,21 +52,32 @@ Tracked files fall into five sync tiers: **Wholesale** (copy verbatim: `claude.y
 
 ## Execution
 
+Every mode starts by resolving the workspace root and listing its repos. Each
+match is a repo's `.git` directory; `-H` is required because `fd` skips hidden
+paths by default:
+
+```bash
+git rev-parse --show-toplevel          # the root is this path's parent, unless --root is given
+fd -H -t d -d 2 '^\.git$' <root>
+```
+
+If fewer than two repos are found, ask the user for the root.
+
 ### Extract Mode
 
 **Goal**: Scan a repo and identify improvements that could benefit other repos.
 
 #### Step 1: Identify the source repo
 
-If repo name provided, use `/Users/lgates/repos/ForumViriumHelsinki/<repo-name>`.
-Otherwise use the current working directory (must be inside an FVH repo).
+If repo name provided, use `<root>/<repo-name>`.
+Otherwise use the current repo.
 
 #### Step 2: Scan tooling files
 
 Scan for all tracked config categories:
 
 ```bash
-fd -t f -d 3 '(claude|renovate|auto-merge|release-please|container-build|Dockerfile|justfile|skaffold)' <repo-path>
+fd -H -E .git -t f -d 3 '(claude|renovate|auto-merge|release-please|container-build|Dockerfile|justfile|skaffold)' <repo-path>
 ```
 
 Also check:
@@ -100,7 +111,7 @@ Emit the report (wholesale/parameterized/structural/pattern-based sections, then
 
 ### Diff Mode
 
-**Goal**: Compare a specific file across all FVH repos.
+**Goal**: Compare a specific file across all workspace repos.
 
 #### Step 1: Resolve file pattern
 
@@ -112,8 +123,12 @@ Interpret the file pattern argument:
 #### Step 2: Find the file across repos
 
 ```bash
-fd -t f '<pattern>' /Users/lgates/repos/ForumViriumHelsinki --max-depth 4
+fd -H -E .git -E node_modules -t f -g '<file-name>' <root> --max-depth 4
 ```
+
+`-g` takes a glob such as `*.yml` (without it `fd` reads the pattern as a
+regex), and it matches the file name only. For a full path, search by its last
+component and keep the results whose path ends with it.
 
 #### Step 3: Group by content hash
 
@@ -130,7 +145,7 @@ Group files by identical hash. Sort groups by size (largest first = most common 
 Heuristics for selecting the canonical version:
 1. Most common hash (majority rules)
 2. If tie: most recently modified
-3. If tie: from `infrastructure` repo (reference repo)
+3. If tie: ask the user which repo is the reference
 
 #### Step 5: Generate diff report
 
@@ -180,7 +195,7 @@ For each target repo, show the unified diff of what would change, plus a total. 
 
 For each target repo:
 
-1. Create a branch: `config-sync/<filename-slug>`
+1. Skip the repo and report it if its working tree is dirty. Otherwise fetch and create a branch `config-sync/<filename-slug>` from the remote default branch
 2. Copy/update the file
 3. Commit with conventional message: `chore: sync <filename> from <source-repo>`
 4. Push and create PR via `gh pr create`
@@ -192,8 +207,8 @@ Full command sequence and the quoted-heredoc PR-body rule (never backslash-escap
 | Context | Command |
 |---------|---------|
 | Quick workflow comparison | `/configure:config-sync diff claude.yml` |
-| Find improvements in a repo | `/configure:config-sync extract theme-management` |
-| Propagate renovate config | `/configure:config-sync apply renovate.json --from infrastructure --all` |
+| Find improvements in a repo | `/configure:config-sync extract my-service` |
+| Propagate renovate config | `/configure:config-sync apply renovate.json --from my-service --all` |
 | Preview changes only | `/configure:config-sync apply claude.yml --all` (dry-run is default) |
 | Create PRs | `/configure:config-sync apply claude.yml --all --confirm` |
 

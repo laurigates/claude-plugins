@@ -4,14 +4,16 @@ Used by Apply Step 5 when creating branches, commits, and PRs in target repos.
 
 For each target repo:
 
-1. Create a branch: `config-sync/<filename-slug>`
+1. Fetch, then create a branch `config-sync/<filename-slug>` from the remote default branch, not from whatever is checked out
 2. Copy/update the file
 3. Commit with conventional message: `chore: sync <filename> from <source-repo>`
 4. Push and create PR via `gh pr create`
 
 ```bash
-cd /Users/lgates/repos/ForumViriumHelsinki/<target-repo>
-git checkout -b config-sync/claude-yml
+cd <root>/<target-repo>
+git status --porcelain                # must print nothing; otherwise skip this repo
+git fetch origin
+git switch --no-track -c config-sync/claude-yml "origin/$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
 # ... apply changes ...
 git add <file>
 git commit -m "chore: sync claude.yml from canonical
