@@ -193,7 +193,7 @@ is structurally impossible. The user can still adjust via the built-in
 
 Canonical examples: `plugins/session-plugin/skills/session-wrap` (Step 3) and
 `plugins/session-plugin/skills/session-end` (Step 3). Hook-side counterpart:
-`hooks-reference.md` § "Stop-Hook Nudges".
+`hooks-reference.md` § Stop-Hook Nudges.
 
 ## Checklist
 
