@@ -215,6 +215,9 @@ for chain in \
     'FOO=$(date) git add . && git commit -m x' \
     'echo "`git add -A`"' \
     'echo `date` && git add -A' \
+    'echo `case x in x) git add -A;; esac`' \
+    'echo "$(case x in x) git add -A;; esac)"' \
+    'echo "$(case x in x) true;; esac)"; git add -A' \
     'echo "`date`"; git add -A' \
     "bash -ce 'git add -A'" \
     $'git add \\\n  . && git commit -m x'; do
