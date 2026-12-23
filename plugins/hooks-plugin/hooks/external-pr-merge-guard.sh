@@ -267,6 +267,30 @@ case "$TOOL_NAME" in
           SV = SV c; i++
         }
       }
+      # in_redir(i): the & or | at buf[i] belongs to a redirection (`2>&1`,
+      # `>|x`, `&>x`) and does not end the statement: `gh pr merge 2>&1 5`
+      # merges 5. A POSIX sh reads `true &>x gh …` as two commands, so `&>` is
+      # joined only behind a statement that already names gh or merge.
+      function in_redir(i,   c, p) {
+        c = substr(buf, i, 1); p = (i > 1) ? substr(buf, i - 1, 1) : ""
+        if ((p == ">" || (p == "<" && c == "&")) && (c == "&" || c == "|")) return (i < 3 || substr(buf, i - 2, 1) != "\\")
+        return (c == "&" && p != "&" && p != "|" && substr(buf, i + 1, 1) == ">" && substr(buf, st[ns], i - st[ns]) ~ /gh|merge/)
+      }
+      # word_end(mm, i, n): the position after the word that starts at i. An
+      # unquoted < or > ends a word without a blank, so `merge>/dev/null 5` is
+      # the word `merge` and a redirection. The redirection is one word with
+      # its fd (`2>`, `&>`) and an attached target.
+      function word_end(mm, i, n,   c) {
+        if (match(substr(mm, i), "^" RED)) i += RLENGTH
+        while (i <= n) {
+          c = substr(mm, i, 1)
+          if (c == " " || c == "\t" || c == "\n" || c == "<" || c == ">") break
+          if (c == "&" && substr(mm, i + 1, 1) == ">") break
+          if (c == "\\") i++
+          i++
+        }
+        return i
+      }
       # tokenize(mask, orig): split a statement into words on the MASK (so a
       # blank inside a quoted value does not split it) and read each word back
       # from the original at the same offsets. Fills TM/TO/TP, returns the count.
@@ -275,13 +299,7 @@ case "$TOOL_NAME" in
         while (i <= n) {
           c = substr(mm, i, 1)
           if (c == " " || c == "\t" || c == "\n") { i++; continue }
-          s = i
-          while (i <= n) {
-            c = substr(mm, i, 1)
-            if (c == " " || c == "\t" || c == "\n") break
-            if (c == "\\") i++
-            i++
-          }
+          s = i; i = word_end(mm, i, n)
           nt++; TM[nt] = substr(mm, s, i - s); TO[nt] = substr(oo, s, i - s); TP[nt] = s
         }
         return nt
@@ -329,23 +347,24 @@ case "$TOOL_NAME" in
       # -m (--merge), -r (--rebase), -d (--delete-branch) are booleans; gh pr
       # merge has no --title. Short flags cluster (`-sR x`, `-sRx`), take an
       # attached value (`-Rx`, `-R=x`), and quotes do not hide a flag (`"-R"`).
-      function ghparse(i0, nt,   j, sv, skip, endo, name, val, hasv, k, ch, rest, pre, lenient, bad) {
+      function ghparse(i0, nt,   j, sv, skip, redir, endo, name, val, hasv, k, ch, rest, pre, lenient, bad) {
         SEL = ""; HAVESEL = 0; REP = ""; UNV = ""; SUB1 = ""; REDGIT = 0
-        ph = 0; skip = 0; endo = 0; pre = ""
+        ph = 0; skip = 0; redir = 0; endo = 0; pre = ""
         for (j = i0 + 1; j <= nt; j++) {
           scan(TO[j]); sv = SV
           if (SCOMMENT) break
-          if (skip == 3) { if (sv ~ /\.git/) REDGIT = 1; skip = 0; continue }
+          if (redir) { if (sv ~ /\.git/) REDGIT = 1; redir = 0; continue }
+          # A redirection, decided on the MASK so a quoted ">" stays an argument.
+          # It is no argument wherever it stands: in `-b >log 5` gh sees `-b 5`.
+          if (TM[j] ~ ("^" RED)) {
+            if (TM[j] ~ ("^" RED "$")) redir = 1
+            else { rest = TO[j]; sub("^" RED, "", rest); scan(rest); if (SV ~ /\.git/) REDGIT = 1 }
+            continue
+          }
           if (skip) {
             if (skip == 2) { REP = sv; bad = bad_word(); if (bad != "") UNV = bad }
             else if (SUDYN || SGLOB) UNV = (SUDYN ? "dyn" : "glob")
             skip = 0; continue
-          }
-          # A redirection, decided on the MASK so a quoted ">" stays an argument.
-          if (TM[j] ~ ("^" RED)) {
-            if (TM[j] ~ ("^" RED "$")) skip = 3
-            else { rest = TO[j]; sub("^" RED, "", rest); scan(rest); if (SV ~ /\.git/) REDGIT = 1 }
-            continue
           }
           if (ph == 2 && !endo && sv == "--") { endo = 1; continue }
           if (!endo && sv ~ /^-./) {
@@ -476,8 +495,7 @@ case "$TOOL_NAME" in
         while (i <= n) {
           c = substr(mm, i, 1)
           if (c == " " || c == "\t" || c == "\n") { i++; continue }
-          s = i
-          while (i <= n) { c = substr(mm, i, 1); if (c == " " || c == "\t" || c == "\n") break; if (c == "\\") i++; i++ }
+          s = i; i = word_end(mm, i, n)
           nt++; XM[nt] = substr(mm, s, i - s); XO[nt] = substr(oo, s, i - s)
         }
         return nt
@@ -497,7 +515,7 @@ case "$TOOL_NAME" in
           if (c == "\\") { w = w c substr(t, i + 1, 1); inw = 1; i += 2; continue }
           if (c == SQ || c == DQ) { q = (c == SQ ? 1 : 2); w = w c; inw = 1; i++; continue }
           if (c == " " || c == "\t") { if (inw) { CN++; CAO[CN] = w; CAM[CN] = w; w = ""; inw = 0 } i++; continue }
-          if (index(";|()\n", c) || c == BT || (c == "&" && w !~ /[<>]$/ && substr(t, i + 1, 1) != ">")) { CSTOP = c; break }
+          if ((index(";|()\n", c) && !(c == "|" && w ~ />$/)) || c == BT || (c == "&" && w !~ /[<>]$/ && substr(t, i + 1, 1) != ">")) { CSTOP = c; break }
           w = w c; inw = 1; i++
         }
         if (inw) { CN++; CAO[CN] = w; CAM[CN] = w }
@@ -691,7 +709,7 @@ case "$TOOL_NAME" in
         for (k in cv) CVAL[cv[k]] = 1
         split("bash sh zsh ksh dash source .", rn, " ")
         for (k in rn) RUNNER[rn[k]] = 1
-        RED = "([0-9]*(<<<|>>|>[|]|>|<|<>|>&|<&)|&>>|&>)"
+        RED = "([0-9]*(<<<|<<-?|>>|>[|]|>|<|<>|>&|<&)|&>>|&>)"
         split("--body --body-file --subject --author-email --match-head-commit --repo", lv, " ")
         for (k in lv) LVAL[lv[k]] = 1
         split("command builtin exec nohup env stdbuf nice ionice setsid caffeinate sudo doas timeout xargs find parallel watch script flock chronic uv uvx npx bunx coproc unbuffer chrt taskset systemd-run firejail strace ltrace valgrind mise direnv ssh arch noglob nocorrect screen time", wl, " ")
@@ -734,7 +752,7 @@ case "$TOOL_NAME" in
         # A redirection is not a command word and not a PR selector: bash strips
         # it from the argv gh receives, so `gh pr merge 2>/dev/null 2231` really
         # merges 2231 and `xargs -n1 gh pr merge < prs.txt` really merges.
-        red_body  = "([0-9]*(<<<|>>|>|<|<>|>&|<&)|&>>|&>)"
+        red_body  = RED
         red_re    = "^" red_body
         # Wrappers that RUN another command, so the merge is theirs to execute.
         # arch (macOS `arch -arm64 …`), noglob/nocorrect (zsh precommand
@@ -773,7 +791,7 @@ case "$TOOL_NAME" in
             # A body a shell runs is command text, so its operators separate
             # statements exactly as at the top level: `bash <<EOF` + `true &&
             # gh pr merge 5` merges (issue #3533; only newlines split it).
-            if (hd_nomask && (index(";&|()", c) || c == BT)) {
+            if (hd_nomask && (index(";&|()", c) || c == BT) && !in_redir(i)) {
               m = m c; curline = curline c; st[++ns] = i + 1; cw = ""; cw_done = 0; wrapm = 0
               i++; continue
             }
@@ -818,7 +836,7 @@ case "$TOOL_NAME" in
             if ((q == 1 && c == SQ) || (q == 2 && c == DQ)) {
               q = 0; m = m c; cwq = 0
               if (nomask) { st[++ns] = i + 1; nomask = 0 }
-            } else if (nomask && (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == BT || c == "\n")) {
+            } else if (nomask && (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == BT || c == "\n") && !in_redir(i)) {
               # Nested command TEXT, so its operators separate statements too:
               # `bash -c "echo hi; gh pr merge 5"` is two commands, not one.
               m = m c; st[++ns] = i + 1; cw = ""; cw_done = 0; wrapm = 0
@@ -834,7 +852,7 @@ case "$TOOL_NAME" in
           }
           # `` ` `` splits like `(` does — legacy command substitution starts a
           # new command, so `X=`gh pr merge 5`` is a merge, not an assignment.
-          if (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == BT || c == "\n") {
+          if ((c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == BT || c == "\n") && !in_redir(i)) {
             m = m c; st[++ns] = i + 1; cw = ""; cw_done = 0; nest = 0; wrapm = 0; ptime = 0
             if (c == "\n" && pn > 0) {                   # queued heredoc starts here
               # hdp: the command that owns the `<<` is part of a pipeline, so
@@ -1224,9 +1242,72 @@ ORIG_DIR=$(pwd)
 #     after the merge run only once gh has finished, so they stay;
 #   - the rest of the command mentions no other cd/pushd/popd, no GH_REPO, and
 #     no second merge;
+#   - output-only suffixes at the very end are dropped before those checks
+#     (issue #4137): redirections to /dev/null, `2>&1`, then at most one pipe
+#     into tail/head/cat with a literal numeric option. They run no other
+#     command that could move gh, and /dev/null is no gitdir. Each redirection
+#     needs a blank before it, so the 5 of `merge 5>/dev/null` stays an fd;
 #   - the directory exists, and resolves to the same place logically and
 #     physically (`own/link/..` would differ under `cd -P`).
 CD_DIR=""
+CD_WHY=""
+# first_bad_word <text> <regex every word must match> — the first that does not.
+first_bad_word() {
+  local w words
+  IFS=$' \t\n' read -r -d '' -a words <<<"$1" || true
+  for w in ${words[@]+"${words[@]}"}; do
+    [[ "$w" =~ $2 ]] || { printf '%s' "${w:0:60}"; return; }
+  done
+}
+# cd_rest_problem <text after the &&> <literal-word regex> — why that text is
+# not plain literal. An accepted redirection is not the cause unless nothing
+# else is: then it stands too early.
+cd_rest_problem() {
+  local rest="$1 " word early=""
+  local re='^(.*[ '$'\t'';])(2>&1|[12]?>[ '$'\t'']*/dev/null|&>[ '$'\t'']*/dev/null)([ '$'\t'$'\n'';&|].*)$'
+  while [[ "$rest" =~ $re ]]; do
+    early="${BASH_REMATCH[2]}"
+    rest="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
+  done
+  word=$(first_bad_word "$rest" "$2")
+  case "$word" in
+    '') if [ -n "$early" ]; then
+          printf "'%s' is accepted only at the end of the command" "$early"
+        else
+          printf "'a newline' after the && is not a plain literal word"
+        fi ;;
+    '|') rest="${rest#*|}"
+         printf "the pipe into '%s' is not one plain tail, head or cat" "$(first_bad_word "$rest" '^$')" ;;
+    *) printf "'%s' after the && is not a plain literal word" "$word" ;;
+  esac
+}
+# cd_shape_problem: name the part of $COMMAND that keeps a leading cd from
+# being followed when the text is not `cd <literal dir> && gh pr merge …`.
+cd_shape_problem() {
+  local rest word
+  [[ "$COMMAND" =~ ^[[:space:]]*cd[[:blank:]]+(.*)$ ]] || return 0
+  rest="${BASH_REMATCH[1]}"
+  word="${rest%%[[:space:]&;|]*}"
+  rest="${rest#"$word"}"
+  rest="${rest#"${rest%%[![:blank:]]*}"}"
+  if ! [[ "$word" =~ ^(/|\./|\.\./|~/|\.$|\.\.$|~$)[A-Za-z0-9._/@,:%=+-]*$ ]]; then
+    printf "the cd operand '%s' is not a plain unquoted absolute, ./, ../ or ~/ path" "${word:0:60}"
+  elif [ "${rest#&&}" = "$rest" ]; then
+    printf "'%s' follows the cd operand where only && is accepted" "$(first_bad_word "$rest" '^$')"
+  else
+    rest="${rest#&&}"
+    if [[ "$rest" =~ ^[[:blank:]]*$'\n' ]]; then printf 'a newline follows the &&'; return; fi
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    rest="${rest%%[&;|]*}"
+    rest="${rest%"${rest##*[![:space:]]}"}"
+    if [[ "$rest" =~ ^(.+[[:blank:]])gh[[:blank:]]+pr[[:blank:]]+merge([[:blank:]]|$) ]]; then
+      word="${BASH_REMATCH[1]}"
+      printf "'%s' stands before gh pr merge" "$(first_bad_word "$word" '^$')"
+    elif ! [[ "$rest" =~ ^gh[[:blank:]]+pr[[:blank:]]+merge([[:blank:]]|$) ]]; then
+      printf "'%s' runs between the cd and the merge" "${rest:0:60}"
+    fi
+  fi
+}
 if [ "$TOOL_NAME" = "Bash" ] && [ "${#RECORDS[@]}" -eq 1 ]; then
   IFS=$'\037' read -r R_KIND _ R_REPO R_UNV R_FLAGS _ <<<"${RECORDS[0]}"
   if [ "$R_KIND" = "merge" ] && [ -z "$R_REPO" ] && [ -z "$R_UNV" ] && [[ "$R_FLAGS" != *trunc* ]]; then
@@ -1234,15 +1315,30 @@ if [ "$TOOL_NAME" = "Bash" ] && [ "${#RECORDS[@]}" -eq 1 ]; then
     if [[ "$COMMAND" =~ $CD_RE ]]; then
       CD_WORD="${BASH_REMATCH[1]}"
       CD_REST="${COMMAND#*&&}"
+      # Space and tab, not [[:blank:]]: in a UTF-8 locale that class also takes
+      # Unicode spaces, which no shell splits words on.
+      CD_B=$' \t'
+      CD_PIPE_RE="^(.*[^|])\\|[$CD_B]*(cat|(tail|head)([$CD_B]+(-[0-9]+|-[nc][$CD_B]*[+-]?[0-9]+))?)[$CD_B]*\$"
+      CD_REDIR_RE="^(.*[$CD_B])(2>&1|[12]?>[$CD_B]*/dev/null|&>[$CD_B]*/dev/null)[$CD_B]*\$"
+      if [[ "$CD_REST" =~ $CD_PIPE_RE ]]; then CD_REST="${BASH_REMATCH[1]}"; fi
+      while [[ "$CD_REST" =~ $CD_REDIR_RE ]]; do CD_REST="${BASH_REMATCH[1]}"; done
       CD_AFTER_MERGE="${CD_REST#*merge}"
       CD_LITERAL_RE='^[A-Za-z0-9[:blank:]._/:=@%+,&;-]*$'
       CD_REPOFLAG_RE='(^|[^A-Za-z0-9._/:=@%+,-])-[^[:blank:]&;]*(R|-repo)'
       CD_BG_RE='(^|[^&])&([^&]|$)'
-      if [[ "$CD_REST" =~ $CD_LITERAL_RE ]] \
-         && ! [[ "$CD_REST" =~ $CD_REPOFLAG_RE ]] \
-         && ! [[ "$CD_REST" =~ $CD_BG_RE ]] \
-         && ! grep -Eq '(^|[^A-Za-z0-9_])(cd|pushd|popd)([^A-Za-z0-9_]|$)|GH_REPO' <<<"$CD_REST" \
-         && ! grep -Eq 'gh[[:space:]]+pr[[:space:]]+merge|pulls/[^/[:space:]]+/merge' <<<"$CD_AFTER_MERGE"; then
+      CD_MOVE_RE='(^|[^A-Za-z0-9_])(cd|pushd|popd)([^A-Za-z0-9_]|$)|GH_REPO'
+      CD_WHY=""
+      if ! [[ "$CD_REST" =~ $CD_LITERAL_RE ]]; then
+        CD_WHY=$(cd_rest_problem "$CD_REST" "$CD_LITERAL_RE")
+      elif [[ "$CD_REST" =~ $CD_REPOFLAG_RE ]]; then
+        CD_WHY="'${BASH_REMATCH[0]# }' may be a repository flag in an unusual spelling"
+      elif [[ "$CD_REST" =~ $CD_BG_RE ]]; then
+        CD_WHY="a lone '&' runs the merge in the background"
+      elif [[ "$CD_REST" =~ $CD_MOVE_RE ]]; then
+        CD_WHY="'${BASH_REMATCH[2]:-GH_REPO}' after the && can move the merge to another repository"
+      elif grep -Eq 'gh[[:space:]]+pr[[:space:]]+merge|pulls/[^/[:space:]]+/merge' <<<"$CD_AFTER_MERGE"; then
+        CD_WHY="there is a second merge"
+      else
         CD_BASE="$HOOK_CWD"
         case "$CD_WORD" in
           /*) CD_BASE="/" ;;
@@ -1262,7 +1358,10 @@ if [ "$TOOL_NAME" = "Bash" ] && [ "${#RECORDS[@]}" -eq 1 ]; then
             CD_DIR="$CD_LOGICAL"
           fi
         fi
+        [ -n "$CD_DIR" ] || CD_WHY="the directory '${CD_WORD:0:60}' does not exist, or a symlink makes it ambiguous"
       fi
+    else
+      CD_WHY=$(cd_shape_problem)
     fi
   fi
 fi
@@ -1420,7 +1519,7 @@ check_record() {
     esac
     if [ -z "$CD_DIR" ]; then
       case "$flags" in *,dirchg*)
-        deny "Refusing to merge ${WHAT}: something before the merge can change which repository gh resolves — a cd/pushd/popd in a shape this hook does not follow (only a leading literal \`cd <dir> && gh pr merge …\` is), env -C, GIT_DIR/GIT_WORK_TREE, a git remote/config/worktree change, gh repo set-default, a gh function or alias, a sourced script, or a redirection into a .git path. No --repo/-R was given, so this hook would look the PR up in the repository of ${GH_DIR_SHOWN}, which may not be where gh merges. ${NOT_PERMITTED} The one cd shape this hook follows is the whole command \`cd <literal dir> && gh pr merge <number> [flags]\`: an absolute, ./, ../ or ~/ directory that exists, with no quotes, \$, options or globs, and after the && no quote, \$, backtick, redirection, pipe, # comment, background & or VAR= prefix. Otherwise retry naming the repository explicitly, as its own command: gh pr merge ${PR_SELECTOR:-<number>} -R OWNER/REPO" ;;
+        deny "Refusing to merge ${WHAT}: something before the merge can change which repository gh resolves — a cd/pushd/popd in a shape this hook does not follow (only a leading literal \`cd <dir> && gh pr merge …\` is), env -C, GIT_DIR/GIT_WORK_TREE, a git remote/config/worktree change, gh repo set-default, a gh function or alias, a sourced script, or a redirection into a .git path. No --repo/-R was given, so this hook would look the PR up in the repository of ${GH_DIR_SHOWN}, which may not be where gh merges. ${NOT_PERMITTED} The one cd shape this hook follows is the whole command \`cd <literal dir> && gh pr merge <number> [flags]\`: an absolute, ./, ../ or ~/ directory that exists, with no quotes, \$, options or globs, and after the && no quote, \$, backtick, # comment, background & or VAR= prefix, and no redirection or pipe except a trailing 2>&1, >/dev/null or | tail/head/cat (-N).${CD_WHY:+ Here ${CD_WHY}.} Otherwise retry naming the repository explicitly, as its own command: gh pr merge ${PR_SELECTOR:-<number>} -R OWNER/REPO" ;;
       esac
     fi
     if [ -z "$PR_SELECTOR" ]; then

@@ -391,6 +391,63 @@ ext	DENY	DENY	-	cd @WS@/own && gh pr merge 5 & git -C @WS@/own remote set-url or
 ext	DENY	DENY	-	cd @WS@/own && gh pr merge 5 &
 own	DENY	ALLOW	NEWDENY	cd @WS@/ext && gh pr merge 5 > /dev/null
 own	DENY	ALLOW	NEWDENY	cd @WS@/ext && gh pr merge 5 & true
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash 2>&1 | tail -3
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash | tail -n 3
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash | head -20
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash | cat
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash 2>&1
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash >/dev/null
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash > /dev/null 2>&1
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash 2>/dev/null | head -c 200
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash &>/dev/null
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 && echo done | tail -1
+own	DENY	ALLOW	NEWDENY	cd @WS@/ext && gh pr merge 5 2>&1 | tail -3
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -f
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -3 x
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tee log
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | bash
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -3 | cat
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 || cat
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | cat .git/HEAD
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -$N
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -3 > .git/HEAD
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 > .git/HEAD | tail -3
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 >/dev/null -Racme/ext
+session	DENY	DENY	-	cd @WS@/own && gh pr merge $N 2>&1 | tail -3
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5>/dev/null
+session	DENY	DENY	-	cd @WS@/own && gh pr ready 5 >/dev/null && gh pr merge 5
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 | tail -3@NL@cd @WS@/ext
+session	DENY	ALLOW	NEWDENY	gh pr merge>/dev/null 5 -R acme/ext
+ext	DENY	ALLOW	NEWDENY	gh pr merge>/dev/null 5
+ext	DENY	ALLOW	NEWDENY	gh pr merge>/dev/null
+ext	DENY	ALLOW	NEWDENY	gh pr merge>x --squash
+ext	DENY	ALLOW	NEWDENY	gh pr merge<x 5
+ext	DENY	ALLOW	NEWDENY	gh pr>/dev/null merge 5
+ext	DENY	ALLOW	NEWDENY	gh>/dev/null pr merge 5
+ext	DENY	ALLOW	NEWDENY	sudo>/dev/null gh pr merge 5
+ext	DENY	ALLOW	NEWDENY	>|x gh pr merge 5
+ext	DENY	ALLOW	NEWDENY	bash -c "gh pr merge>x 5"
+ext	DENY	ALLOW	NEWDENY	eval gh pr merge>x 5
+ext	DENY	ALLOW	NEWDENY	gh pr merge<<EOF 5@NL@y@NL@EOF
+session	DENY	ALLOW	NEWDENY	gh pr merge 2>&1 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	gh pr merge &>/dev/null 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	gh pr merge >|x 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	gh pr merge <&3 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	bash -c "gh pr merge 2>&1 5 -R acme/ext"
+session	DENY	ALLOW	NEWDENY	bash -c "gh pr merge &>x 5 -R acme/ext"
+session	DENY	ALLOW	NEWDENY	eval gh pr merge 2>&1 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	eval gh pr merge >|x 5 -R acme/ext
+session	DENY	ALLOW	NEWDENY	gh api>x -X PUT repos/acme/ext/pulls/5/merge
+session	DENY	ALLOW	NEWDENY	gh api 2>&1 -X PUT repos/acme/ext/pulls/5/merge
+session	DENY	DENY	-	true &>x gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	echo \>& gh pr merge 5 -R acme/ext
+session	DENY	DENY	-	gh pr merge 5 2>&1&&gh pr merge 6 -R acme/ext
+own	ALLOW	ALLOW	-	gh pr merge 5 2>&1
+own	ALLOW	ALLOW	-	gh pr merge 2>&1 5
+session	ALLOW	ALLOW	-	echo "gh pr merge>x 5 -R acme/ext"
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 >/dev/nullx
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 >/dev/null/../x
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 |& tail -3
 CORPUS
 )
 
@@ -446,6 +503,25 @@ run "$(bash_json_in "$WS/session" "cd $WS/own; gh pr merge 2506")" >/dev/null
 ck "fallback shape, no such PR in session"  DENY "$LAST_VERDICT"
 ck_reason "names the session directory"     "$WS/session"
 ck_reason "suggests -R for the fallback"    "-R OWNER/REPO"
+
+echo "== a refused cd shape names the part that caused it (issue #4137) =="
+why() { # why <label> <command> <expected text>
+    run "$(bash_json_in "$WS/session" "$2")" >/dev/null
+    ck "$1" DENY "$LAST_VERDICT"
+    ck_reason "$1: names it" "$3"
+}
+why "a step before the merge" "cd $WS/own && gh pr ready 5 >/dev/null && gh pr merge 5" "'gh pr ready 5 >/dev/null' runs between"
+why "a pipe into tee"         "cd $WS/own && gh pr merge 5 | tee log"  "the pipe into 'tee' is not one plain"
+why "a pipe into grep"        "cd $WS/own && gh pr merge 5 2>&1 | grep foo"     "the pipe into 'grep'"
+why "a status echo"           "cd $WS/own && gh pr merge 5 2>&1; echo \$?"      "'\$?' after the &&"
+why "an early redirection"    "cd $WS/own && gh pr merge 5 2>&1 && echo done"   "'2>&1' is accepted only at the end"
+why "a prefixed merge"        "cd $WS/own && X=1 gh pr merge 5 | cat"           "'X=1' stands before gh pr merge"
+why "a wrapped merge"         "cd $WS/own && sudo gh pr merge 5"                "'sudo' stands before gh pr merge"
+why "a newline after the &&"  "cd $WS/own &&"$'\n'"gh pr merge 5"               "a newline follows the &&"
+why "a quoted operand"        "cd \"$WS/own\" && gh pr merge 5"        "the cd operand '\"$WS/own"
+why "a semicolon"             "cd $WS/own; gh pr merge 5"              "';' follows the cd operand"
+why "a missing directory"     "cd $WS/nope && gh pr merge 5"           "does not exist"
+why "a second cd"             "cd $WS/own && gh pr merge 5 && popd"    "'popd' after the &&"
 
 echo "== differential: every merge the pre-fix hook denied is still denied =="
 # Frozen columns can drift from what the old hook really did, so when the

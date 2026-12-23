@@ -515,15 +515,17 @@ while gh merged someone else's).
 | Before a merge with no `-R` | Result |
 |-----------------------------|--------|
 | `cd /abs/path && gh pr merge 5`, also `./…`, `../…`, `~/…` — one plain literal operand, the cd first and the merge second, joined by `&&`, the only merge in the command | Looked up in the cd target, if it exists and resolves to the same directory logically and physically |
+| The same with an output-only suffix at the end: `2>&1`, `>/dev/null`, `2>/dev/null`, then at most one pipe into `tail`, `head` (`-3`, `-n 3`) or `cat` | Looked up in the cd target (#4137) |
 | Any other cd shape (`cd x; gh pr merge`, `cd x \|\| …`, `cd -P x`, `cd "x"`, `cd $X`, `pushd`, `(cd x && …)`, `bash -c 'cd x && …'`, a cd inside a loop), `env -C`, `sudo -D`, `find -execdir`, `GIT_DIR`/`GIT_WORK_TREE`, `git remote`/`config`/`worktree`/`clone`/`init`, `gh repo set-default`, a `gh` function or alias, `source`/`.`, `ssh`, a redirection into a `.git` path, or a lone backgrounding `&` anywhere in the command | **Denied** — retry with `-R OWNER/REPO` as its own command |
 | `GH_REPO` set inline, exported earlier, or through an environment entry whose name is a variable | **Denied** — gh obeys an explicit `-R` over `GH_REPO`, so name the repo with `-R` |
 | `git checkout`/`switch` or `gh pr checkout`, for a merge with no PR selector | **Denied** — the current-branch PR the hook can see is not the one gh merges |
 | `GH_HOST`, `GH_CONFIG_DIR`, `XDG_CONFIG_HOME` or `HOME` set (even with `-R`) | **Denied** — gh would talk to a different host or account |
 
 A denial for another cd shape spells out the one it follows (`cd <literal dir>
-&& gh pr merge <number> [flags]`, with no quote, `$`, redirection, pipe,
-comment or `VAR=` prefix after the `&&`) next to the `-R OWNER/REPO` retry
-(#3533).
+&& gh pr merge <number> [flags]`, with no quote, `$`, comment or `VAR=` prefix
+after the `&&`, and no redirection or pipe but the output-only suffixes) next
+to the `-R OWNER/REPO` retry (#3533), and names the part that ruled the command
+out, such as `'gh pr ready 5' runs between the cd and the merge` (#4137).
 When the lookup fails and no `--repo` was given, the denial names the directory
 it resolved the repository from and suggests retrying with `-R OWNER/REPO`. The
 hazard scan reads the command text before the merge, so a commit message that
