@@ -19,3 +19,12 @@ languageGlobs:
     - "*.jsx"
     - "*.mjs"
     - "*.cjs"
+  html:
+    - "*.vue"
+# Parse the <script> block of a Vue file with the tsx grammar, or no JS/TS rule
+# (vue-props-mutation included) sees .vue files.
+languageInjections:
+  - hostLanguage: html
+    rule:
+      pattern: <script $$$ATTRS>$CONTENT</script>
+    injected: tsx

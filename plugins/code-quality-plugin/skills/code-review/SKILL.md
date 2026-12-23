@@ -1,8 +1,8 @@
 ---
 created: 2025-12-16
-modified: 2026-07-04
-reviewed: 2026-07-04
-allowed-tools: Task, TodoWrite, Glob, Read
+modified: 2026-12-23
+reviewed: 2026-12-23
+allowed-tools: Agent, TodoWrite, Glob, Read
 model: opus
 description: Code review for quality, security, performance, and architecture. Use when reviewing code, auditing OWASP, checking SOLID, or finding perf bottlenecks and test gaps.
 args: "[PATH]"
@@ -23,11 +23,11 @@ context: fork
 
 ## Context
 
-- Review path: `$1` (defaults to current directory if not specified)
+- Review path: `$0` (defaults to current directory if not specified)
 
 ## Parameters
 
-- `$1`: Path to review (defaults to current directory)
+- `$0`: Path to review (defaults to current directory)
 
 ## Your task
 

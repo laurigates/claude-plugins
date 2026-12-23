@@ -3,8 +3,8 @@ name: code-license-position
 description: Check a vendor's licence FAQ and discussion threads before calling a LICENSE restriction a blocker. Use when a model or dependency licence seems to forbid use.
 allowed-tools: Bash(curl *), Bash(jq *), Bash(grep *), Bash(gh api *), Read, WebFetch, Grep, TodoWrite
 created: 2026-09-29
-modified: 2026-11-14
-reviewed: 2026-09-29
+modified: 2026-12-23
+reviewed: 2026-12-23
 ---
 
 # Verify the Licensing *Position*, Not Just the LICENSE File
@@ -26,7 +26,7 @@ those, before telling anyone a licence blocks the work.
 > EU, UK, South Korea and USA from the "Applicable Territory", and §V.4 bars use
 > — even distribution of *Outputs* — outside it. That was reported as a hard
 > blocker in a public issue. The same repo's `docs/QA-about-License.md` frames
-> the carve-out as regulatory caution, *"not yet, not ever"*, and links an
+> the carve-out as regulatory caution, *"not yet", not "not ever"*, and links an
 > application form; a maintainer in HF discussion #12 wrote **"apply will auto
 > get access"** and told individuals to put `Personal/None` in the mandatory
 > Company Name field. The blocker was a form. Corrected twice, publicly.
@@ -41,9 +41,10 @@ those, before telling anyone a licence blocks the work.
 
    GitHub analogue: `gh api repos/<owner>/<repo>/contents` for a licence FAQ.
 
-2. **Read the discussion threads** that mention the licence:
+2. **Read the discussion threads** that mention the licence. List them, then read one by number:
 
    ```
+   curl -s https://huggingface.co/api/models/<owner>/<repo>/discussions | jq -r '.discussions[] | "\(.num)\t\(.title)"'
    curl -s https://huggingface.co/api/models/<owner>/<repo>/discussions/<n> | jq -r '.events[] | select(.type=="comment") | "=== \(.author.name)\n\(.data.latest.raw)\n"'
    ```
 

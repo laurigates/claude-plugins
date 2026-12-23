@@ -3,10 +3,32 @@ language: python
 severity: warning
 message: "`except Exception: pass` swallows all errors — log and re-raise, or narrow the type"
 rule:
-  pattern:
-    context: |
-      try:
-          pass
-      except Exception:
-          pass
-    selector: except_clause
+  any:
+    - pattern:
+        context: |
+          try:
+              pass
+          except Exception:
+              pass
+        selector: except_clause
+    - pattern:
+        context: |
+          try:
+              pass
+          except Exception as $E:
+              pass
+        selector: except_clause
+    - pattern:
+        context: |
+          try:
+              pass
+          except BaseException:
+              pass
+        selector: except_clause
+    - pattern:
+        context: |
+          try:
+              pass
+          except BaseException as $E:
+              pass
+        selector: except_clause

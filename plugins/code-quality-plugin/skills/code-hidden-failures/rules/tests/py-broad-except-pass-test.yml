@@ -12,3 +12,13 @@ invalid:
         do_thing()
     except Exception:
         pass
+  - |
+    try:
+        do_thing()
+    except Exception as exc:
+        pass
+  - |
+    try:
+        do_thing()
+    except BaseException:
+        pass

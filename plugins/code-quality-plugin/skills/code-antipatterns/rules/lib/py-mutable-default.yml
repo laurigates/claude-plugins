@@ -2,7 +2,18 @@ id: py-mutable-default
 language: python
 severity: warning
 message: Mutable default argument creates shared state between calls
+# Match the parameter, not the whole def: a `def $F($A=[]): $$$` pattern sees
+# only functions with exactly one parameter and no annotations.
 rule:
   any:
-    - pattern: "def $FUNC($ARG=[]): $$$"
-    - pattern: "def $FUNC($ARG={}): $$$"
+    - kind: default_parameter
+    - kind: typed_default_parameter
+  has:
+    field: value
+    any:
+      - kind: list
+      - kind: dictionary
+      - kind: set
+      - pattern: list($$$)
+      - pattern: dict($$$)
+      - pattern: set($$$)

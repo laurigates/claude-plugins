@@ -1,7 +1,9 @@
 # Reference — Shell / Bash Error Swallowing
 
-Detection and classification rules for shell scripts (`*.sh`, `*.bash`,
-`Makefile` recipes). Paired scanner: `scripts/scan-shell.sh`.
+Detection and classification rules for shell scripts, `Makefile` recipes and
+workflow `run:` blocks. Paired scanner: `scripts/scan-shell.sh`, which reads
+`*.sh` and `*.bash` files and implements the first five patterns; look for the
+last three by reading.
 
 ## Patterns
 
@@ -13,13 +15,12 @@ Detection and classification rules for shell scripts (`*.sh`, `*.bash`,
 | `sh-set-plus-e` | `set +e` without a matching `set -e` | Disables fail-fast for the rest of the script |
 | `sh-trap-empty` | `trap '' ERR` / `trap - ERR` | Removes the error trap |
 | `sh-no-pipefail` | Script without `set -o pipefail` that uses pipes | Silently ignores mid-pipeline failures |
-| `sh-missing-check` | `command` at top level without `|| exit` on a High-severity op | No reaction to failure |
+| `sh-missing-check` | `command` at top level without `\|\| exit` on a High-severity op | No reaction to failure |
 | `sh-xtrace-suppression` | `{ cmd; } 2>/dev/null` wrapping xtrace output | Hides debugging stream |
 
 ## Allowlist (classify as Low)
 
-These patterns are documented and intentional. See
-`.claude/rules/shell-scripting.md` §"Error Handling" (lines 135–162).
+These patterns are intentional.
 
 | Pattern | Why allowed |
 |---------|-------------|
@@ -37,9 +38,10 @@ these are probe helpers where suppression is the idiom.
 
 ## Severity assignment
 
-Start from the default severity per pattern in this section's table, then promote to **High**
-if the suppressed command matches the High operation regex; demote to
-**Low** if the allowlist matches.
+Start from the default severity per pattern in this section's table. Inside a
+probe function (see [the allowlist](#allowlist-classify-as-low)) the line is **Low**. Otherwise promote it to
+**High** if it matches the High-operation regex, and only then demote it to
+**Low** if the allowlist matches: `mkdir -p out && git push || true` is High.
 
 | Pattern | Default |
 |---------|---------|
@@ -101,7 +103,7 @@ failure, and keep `set -e` active elsewhere.
 pipe-delimited for machine parsing:
 
 ```
-<severity>|<rule>|<file>:<line>|<content>|<recommended-surface>
+<severity>|<rule>|<file>:<line>|<content, with | written as \|>
 ```
 
 Exit codes:

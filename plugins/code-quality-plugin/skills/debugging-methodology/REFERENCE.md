@@ -11,7 +11,8 @@ valgrind --leak-check=full --show-leak-kinds=all ./program
 valgrind --tool=massif ./program  # Heap profiling
 
 # Python
-python -m memory_profiler script.py
+python -m memray run -o out.bin script.py   # pip install memray
+python -m memray flamegraph out.bin
 ```
 
 ### Performance Profiling
@@ -49,7 +50,7 @@ eBPF is the modern replacement for strace/ptrace-based tracing. Key advantages:
 - **Kernel-verified**: Bounded execution, can't crash the system
 
 ```bash
-# BCC tools (install: apt install bpfcc-tools)
+# BCC tools (install: apt install bpfcc-tools; Debian and Ubuntu add a suffix: syscount-bpfcc)
 # Trace syscalls with timing (like strace but faster)
 sudo syscount -p PID              # Count syscalls
 sudo opensnoop -p PID             # Trace file opens
@@ -59,7 +60,7 @@ sudo funccount 'vfs_*'            # Count kernel function calls
 
 # bpftrace (install: apt install bpftrace)
 # One-liner tracing scripts
-sudo bpftrace -e 'tracepoint:syscalls:sys_enter_open { printf("%s %s\n", comm, str(args->filename)); }'
+sudo bpftrace -e 'tracepoint:syscalls:sys_enter_openat { printf("%s %s\n", comm, str(args->filename)); }'
 sudo bpftrace -e 'uprobe:/bin/bash:readline { printf("readline\n"); }'
 
 # Trace function arguments in Go/other languages
@@ -71,7 +72,7 @@ sudo bpftrace -e 'uprobe:./myapp:main.handleRequest { printf("called\n"); }'
 |-------|------|----------|
 | High | BCC tools | Pre-built tracing scripts |
 | Medium | bpftrace | One-liner custom traces |
-| Low | libbpf/gobpf | Custom eBPF programs |
+| Low | libbpf (C), cilium/ebpf (Go) | Custom eBPF programs |
 
 **When to use eBPF over strace**:
 - Production systems (strace adds 10-100x overhead)

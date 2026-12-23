@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-09-25
-reviewed: 2026-04-25
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: ast-grep-search
 description: Find and replace code patterns structurally with ast-grep. Use when matching code by AST structure, finding functions with specific signatures, or detecting anti-patterns regex cannot match.
 user-invocable: false
@@ -36,13 +36,9 @@ Structural code search and refactoring using `ast-grep` — matches code by its 
 
 ## Find References With the Sharpest Instrument
 
-Promoted from `~/.claude/rules/tool-use-patterns.md`. `Edit` refuses on a file
-unread this session, so "read it first" is already a harness invariant. The
-**uncovered** half is checking what *else* depends on what you're changing, and
-the reflex there is `grep`, which cannot tell a call from a comment, a
-definition from a mention, or `foo()` from `"foo"` in a string. Measured across
-282 local sessions: ~2,400 code-symbol searches went through `grep`/`rg`,
-against **6** `ast-grep` calls and **6** `LSP` calls.
+Before changing a symbol, check what else depends on it. The reflex there is
+`grep`, which cannot tell a call from a comment, a definition from a mention, or
+`foo()` from `"foo"` in a string.
 
 Ladder, sharpest first. Falling back down it is normal; starting at the bottom
 for a code symbol is the miss.
@@ -51,18 +47,19 @@ for a code symbol is the miss.
 |---|---|
 | `LSP` — `findReferences`, `incomingCalls`, `goToDefinition` | A language server is running for that filetype. Exact: no comment/string hits, and it follows imports and re-exports that no text pattern can. |
 | `ast-grep -p '$FN($$$ARGS)'` | No LSP, or the target is a *shape* rather than a name — a call with a given arity, a decorator, an un-awaited async call. Cross-language, bash included. |
-| `rg` | Non-code: markdown rules, chezmoi templates, config keys, justfile recipes, workflow YAML. The right tool there, not a fallback — most of a dotfiles or plugins repo is prose. |
+| `rg` | Non-code: markdown, templates, config keys, justfile recipes, workflow YAML. The right tool there, not a fallback. |
 
 Two things that make the middle rung less automatic than it looks. A **bare
 identifier pattern matches the definition too** (`ast-grep --lang bash -p 'foo'`
 returns `foo() { … }` alongside every call), so an unshaped pattern is just
 `grep` with extra syntax. And a language server has to be **on `PATH`**, not
-merely installed — `bash-language-server` sitting in `~/.local/share/nvim/mason/bin`
-is invisible to the `LSP` tool, which silently drops shell to the middle rung.
+merely installed: one that an editor keeps in its own directory is invisible to
+the `LSP` tool, which silently drops that language to the middle rung.
 
-Structural tools carry their own empty-result trap: an `ast-grep` pattern that
-fails to parse returns no matches and exit 0, indistinguishable from a clean
-tree. Control-test the negative against a term you know is present, in the tool
+Structural tools carry their own empty-result trap: an `ast-grep` pattern with a
+syntax error prints "Pattern contains an ERROR node" on **stderr** and exits 0,
+while a valid pattern without matches exits 1. With stderr discarded, the broken
+pattern looks like a clean tree. Control-test the negative against a term you know is present, in the tool
 you are actually using (`agent-patterns-plugin:tool-result-traps`).
 
 ## Pattern Syntax
@@ -73,6 +70,14 @@ you are actually using (`agent-patterns-plugin:tool-result-traps`).
 | `$$$ARGS` | Zero or more nodes | `func($$$ARGS)` |
 | `$_` | Single node (no capture) | `$_ == $_` |
 | `$A == $A` | Same node repeated | Finds `x == x` (not `x == y`) |
+
+- **Quote patterns in single quotes.** In double quotes the shell expands `$NAME`
+  to nothing, `$PATH` to your search path and `$$` to its process id.
+- **Name a multi-node capture to reuse it.** `$$$` in `-r` is written into the
+  source as the literal text `$$$`: use `f($$$ARGS)` → `g($$$ARGS)`.
+- **A statement pattern includes its semicolon.** End the rewrite with `;`.
+- A meta-variable stands for a whole node, so `'@old/$REST'` inside a string
+  matches nothing.
 
 ## Essential Commands
 
@@ -95,10 +100,10 @@ ast-grep -p 'pattern' --lang js --json=compact
 
 ```bash
 # Preview changes (default - shows matches)
-ast-grep -p 'var $V = $X' -r 'const $V = $X' --lang js
+ast-grep -p 'var $V = $X' -r 'let $V = $X;' --lang js
 
 # Apply changes to all files
-ast-grep -p 'var $V = $X' -r 'const $V = $X' --lang js -U
+ast-grep -p 'var $V = $X' -r 'let $V = $X;' --lang js -U
 
 # Interactive review
 ast-grep -p 'oldAPI($$$ARGS)' -r 'newAPI($$$ARGS)' --lang py -i
@@ -107,9 +112,23 @@ ast-grep -p 'oldAPI($$$ARGS)' -r 'newAPI($$$ARGS)' --lang py -i
 ast-grep -p 'function($$$ARGS) { return $EXPR }' \
          -r '($$$ARGS) => $EXPR' --lang js -U
 
-# Update import paths
-ast-grep -p "import $NAME from '@old/$PATH'" \
-         -r "import $NAME from '@new/$PATH'" --lang ts -U
+```
+
+Changing part of a string, such as an import path prefix, needs a rule with a
+`transform`:
+
+```yaml
+# import-prefix.yml: ast-grep scan -r import-prefix.yml -U src/
+id: import-prefix
+language: TypeScript
+rule:
+  pattern: $PATH
+  kind: string_fragment
+  regex: ^@old/
+  inside: { kind: import_statement, stopBy: end }
+transform:
+  NEW: { replace: { source: $PATH, replace: '^@old/', by: '@new/' } }
+fix: $NEW
 ```
 
 ### Language Codes
@@ -147,17 +166,21 @@ ast-grep -p 'eval($$$)' --lang js
 ast-grep -p '$ELEM.innerHTML = $$$' --lang js
 
 # Find specific imports
-ast-grep -p "import { $$$IMPORTS } from '$PKG'" --lang js
+ast-grep -p 'import { $$$IMPORTS } from $PKG' --lang js
 ```
 
 ### Python
 
 ```bash
-# Find class definitions
+# Find class definitions: with bases, then without
 ast-grep -p 'class $NAME($$$BASES): $$$' --lang py
+ast-grep -p 'class $NAME: $$$' --lang py
 
-# Find decorated functions
-ast-grep -p '@$DECORATOR\ndef $FUNC($$$): $$$' --lang py
+# Find functions with a return annotation ('def $FUNC($$$): $$$' skips them)
+ast-grep -p 'def $FUNC($$$) -> $RET: $$$' --lang py
+
+# Find decorators
+ast-grep -p '@$DECORATOR' --lang py
 
 # Find dangerous shell calls
 ast-grep -p 'os.system($$$)' --lang py
@@ -175,8 +198,9 @@ ast-grep -p 'unsafe { $$$ }' --lang rs
 # Find impl blocks
 ast-grep -p 'impl $TRAIT for $TYPE { $$$ }' --lang rs
 
-# Find public functions
+# Find public functions: without, then with a return type
 ast-grep -p 'pub fn $NAME($$$) { $$$ }' --lang rs
+ast-grep -p 'pub fn $NAME($$$) -> $RET { $$$ }' --lang rs
 ```
 
 ### Go
@@ -196,17 +220,17 @@ ast-grep -p 'if err != nil { $$$ }' --lang go
 
 ```bash
 # Replace deprecated API calls
-ast-grep -p 'oldAPI.$METHOD($$$)' -r 'newAPI.$METHOD($$$)' --lang js -U
+ast-grep -p 'oldAPI.$METHOD($$$ARGS)' -r 'newAPI.$METHOD($$$ARGS)' --lang js -U
 
 # Rename a function across files
 ast-grep -p 'oldName($$$ARGS)' -r 'newName($$$ARGS)' --lang py -U
 
-# Remove console.log statements
-ast-grep -p 'console.log($$$)' -r '' --lang js -U
+# Remove console.log statements (review: `() => console.log(x)` would lose its body)
+ast-grep -p 'console.log($$$);' -r '' --lang js -i
 
 # Convert require to import
 ast-grep -p 'const $NAME = require($PKG)' \
-         -r 'import $NAME from $PKG' --lang js -i
+         -r 'import $NAME from $PKG;' --lang js -i
 
 # Add error handling wrapper
 ast-grep -p 'await $EXPR' \
@@ -236,12 +260,15 @@ For reusable rules, use `ast-grep scan` with YAML configuration:
 # Scan with config
 ast-grep scan -c sgconfig.yml
 
-# Run specific rule
-ast-grep scan -r rule-name
+# Run one rule file, no project needed
+ast-grep scan -r rules/no-empty-catch.yml
+
+# Run the project's rules whose id matches a regex
+ast-grep scan --filter '^no-empty-catch$'
 
 # Initialize a rules project
 ast-grep new project my-linter
-ast-grep new rule no-console-log
+ast-grep new rule no-console-log --lang js --yes
 ```
 
 Minimal rule file:
@@ -251,9 +278,9 @@ language: JavaScript
 severity: warning
 message: Empty catch block hides errors
 rule:
-  pattern: try { $$$ } catch ($E) { }
-fix: |
-  try { $$$ } catch ($E) { console.error($E) }
+  pattern: try { $$$BODY } catch ($E) { }
+fix: |-
+  try { $$$BODY } catch ($E) { console.error($E) }
 ```
 
 For comprehensive YAML rule syntax, constraints, transformations, and testing, see [REFERENCE.md](REFERENCE.md).
@@ -266,7 +293,7 @@ For comprehensive YAML rule syntax, constraints, transformations, and testing, s
 | Count matches | `ast-grep -p 'pattern' --lang js --json=stream \| wc -l` |
 | File list only | `ast-grep -p 'pattern' --json=stream \| jq -r '.file' \| sort -u` |
 | Batch refactor | `ast-grep -p 'old' -r 'new' --lang js -U` |
-| Scan with rules | `ast-grep scan --json` |
+| Scan with rules | `ast-grep scan --json=stream` |
 | Debug pattern | `ast-grep -p 'pattern' --debug-query --lang js` |
 
 ## Quick Reference

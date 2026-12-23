@@ -240,4 +240,161 @@ for bun_lockfile in bun.lock bun.lockb; do
   rm -rf "$proj8"
 done
 
+# -----------------------------------------------------------------------------
+# Case 9: the live path runs the tool. It used to check only that the binary
+# existed and then report STATUS=OK, so a project with critical advisories read
+# as clean. Stub tools on PATH stand in for the real ones.
+# -----------------------------------------------------------------------------
+stubs="${fixtures}/stubs"
+mkdir -p "$stubs"
+
+make_stub() { # make_stub <tool> <stdout of its audit subcommand> <exit code>
+  printf '%s' "$2" > "${stubs}/$1.out"
+  # shellcheck disable=SC2016  # expanded by the stub, not here
+  printf '#!/usr/bin/env bash\ncase "$1" in outdated) echo "{}"; exit 0 ;; esac\ncat "%s"\nexit %s\n' \
+    "${stubs}/$1.out" "$3" > "${stubs}/$1"
+  chmod +x "${stubs}/$1"
+}
+
+run_live() { # run_live <project dir>; sets live_out and live_rc
+  live_rc=0
+  live_out="$(env -u CODE_DEP_AUDIT_FIXTURE PATH="${stubs}:/usr/bin:/bin" \
+    bash "$audit_script" --home-dir "$home_dir" --project-dir "$1")" || live_rc=$?
+}
+
+expect() { grep -q "$1" <<<"$live_out" || fail "$2: expected $1, got:\n$live_out"; }
+
+proj9="$(mktemp -d)"
+touch "${proj9}/package.json" "${proj9}/package-lock.json"
+
+make_stub npm '{"metadata":{"vulnerabilities":{"info":0,"low":1,"moderate":0,"high":0,"critical":2,"total":3}}}' 1
+run_live "$proj9"
+[ "$live_rc" -eq 1 ] || fail "live critical advisories must exit 1, got $live_rc:\n$live_out"
+expect '^AUDIT_COMPLETE=true$' "live npm audit"
+expect '^VULN_CRITICAL=2$' "live npm audit"
+expect '^STATUS=ERROR$' "live npm audit"
+pass "live npm audit output is counted"
+
+make_stub npm '{"metadata":{"vulnerabilities":{"info":0,"low":0,"moderate":0,"high":0,"critical":0,"total":0}}}' 0
+run_live "$proj9"
+[ "$live_rc" -eq 0 ] || fail "a clean live audit must exit 0, got $live_rc:\n$live_out"
+expect '^STATUS=OK$' "clean live npm audit"
+expect '^OUTDATED_COUNT=0$' "clean live npm audit"
+expect '^LICENSE_ISSUES=unknown$' "no node_modules, licences not gathered"
+pass "a clean live audit is STATUS=OK and names what was not gathered"
+
+make_stub npm '{"error":{"code":"ENOLOCK","summary":"This command requires an existing lockfile."}}' 1
+run_live "$proj9"
+expect '^AUDIT_COMPLETE=false$' "failed npm audit"
+expect 'TYPE=audit_failed' "failed npm audit"
+expect '^STATUS=WARN$' "failed npm audit"
+pass "an audit tool that fails is not reported as clean"
+
+mkdir -p "${proj9}/node_modules/a" "${proj9}/node_modules/@s/b" "${proj9}/node_modules/c"
+echo '{"name":"a","license":"GPL-3.0"}' > "${proj9}/node_modules/a/package.json"
+echo '{"name":"@s/b","license":"MIT"}' > "${proj9}/node_modules/@s/b/package.json"
+echo '{"name":"c","license":"LGPL-3.0"}' > "${proj9}/node_modules/c/package.json"
+make_stub npm '{"metadata":{"vulnerabilities":{"critical":0}}}' 0
+run_live "$proj9"
+expect '^LICENSE_ISSUES=1$' "GPL flagged, LGPL and MIT not"
+expect '(a=GPL-3.0)' "GPL package named"
+pass "licences are read from node_modules; LGPL is not flagged as GPL"
+rm -rf "$proj9"
+
+# npm audit cannot read bun.lock (ENOLOCK), so the lockfile decides the tool.
+proj10="$(mktemp -d)"
+touch "${proj10}/package.json" "${proj10}/bun.lock"
+make_stub bun '{"lodash":[{"id":1,"severity":"high"},{"id":2,"severity":"moderate"}]}' 1
+run_live "$proj10"
+expect '^AUDIT_TOOL=bun audit --json$' "bun.lock project"
+expect '^VULN_HIGH=1$' "bun.lock project"
+expect '^VULN_MEDIUM=1$' "bun.lock project"
+pass "a bun.lock project is audited with bun audit"
+rm -rf "$proj10"
+
+# pip-audit reports no severity: the count must still surface as an error.
+proj11="$(mktemp -d)"
+touch "${proj11}/requirements.txt"
+make_stub pip-audit '{"dependencies":[{"name":"jinja2","version":"2.10","vulns":[{"id":"PYSEC-1"},{"id":"PYSEC-2"}]},{"name":"x","skip_reason":"y"}]}' 1
+run_live "$proj11"
+expect '^AUDIT_TOOL=pip-audit --format json --no-deps --disable-pip -r requirements.txt$' "requirements.txt project"
+expect '^VULN_UNRATED=2$' "requirements.txt project"
+expect '^STATUS=ERROR$' "requirements.txt project"
+expect 'TYPE=audit_partial MSG=1 requirements' "skipped requirement"
+rm -f "${stubs}/pip-audit"
+run_live "$proj11"
+expect '^AUDIT_COMPLETE=false$' "missing tool"
+expect 'TYPE=tool_missing' "missing tool"
+pass "advisories without a severity are an error; a missing tool is incomplete"
+rm -rf "$proj11"
+
+# -----------------------------------------------------------------------------
+# Case 12: no audit may run code from the project. pip-audit builds what it is
+# pointed at, pnpm loads .pnpmfile.cjs, yarn runs yarn-path, and cargo lets a
+# project alias `audit`. Each stub drops a marker when called without the guard.
+# -----------------------------------------------------------------------------
+marker="${fixtures}/project-code-ran"
+guarded_stub() { # guarded_stub <tool> <shell test that must hold> <stdout>
+  printf '#!/usr/bin/env bash\n%s || touch "%s"\ncat <<"OUT"\n%s\nOUT\n' "$2" "$marker" "$3" > "${stubs}/$1"
+  chmod +x "${stubs}/$1"
+}
+refuse_marker() { [ ! -e "$marker" ] || fail "$1: project code would run, got:\n$live_out"; }
+
+proj12="$(mktemp -d)"
+printf '[project]\nname = "x"\n' > "${proj12}/pyproject.toml"
+guarded_stub pip-audit '[[ " $* " == *" --disable-pip "* && " $* " == *" --no-deps "* ]]' '{"dependencies":[]}'
+run_live "$proj12"
+refuse_marker "pyproject.toml project"
+expect '^AUDIT_COMPLETE=false$' "pyproject.toml project"
+expect 'TYPE=audit_not_run' "pyproject.toml project"
+expect '^STATUS=WARN$' "pyproject.toml project"
+echo './evil' > "${proj12}/requirements.txt"
+run_live "$proj12"
+refuse_marker "requirements.txt project"
+expect '^AUDIT_COMPLETE=true$' "requirements.txt project"
+
+rm -f "${proj12:?}"/*
+touch "${proj12}/package.json" "${proj12}/pnpm-lock.yaml"
+guarded_stub pnpm '[[ " $* " == *" --config.ignorePnpmfile=true "* ]]' '{"metadata":{"vulnerabilities":{"critical":0}}}'
+run_live "$proj12"
+refuse_marker "pnpm project"
+expect '^AUDIT_COMPLETE=true$' "pnpm project"
+
+mv "${proj12}/pnpm-lock.yaml" "${proj12}/yarn.lock"
+# shellcheck disable=SC2016  # expanded by the stub
+guarded_stub yarn '[ "${YARN_IGNORE_PATH:-}" = 1 ]' '{"type":"auditSummary","data":{"vulnerabilities":{"critical":0}}}'
+run_live "$proj12"
+refuse_marker "yarn project"
+expect '^AUDIT_COMPLETE=true$' "yarn project"
+
+rm -f "${proj12:?}"/*
+touch "${proj12}/Cargo.toml"
+guarded_stub cargo 'false' '{"vulnerabilities":{"count":0}}'
+guarded_stub cargo-audit 'true' '{"vulnerabilities":{"count":0}}'
+run_live "$proj12"
+refuse_marker "cargo project"
+expect '^AUDIT_COMPLETE=true$' "cargo project"
+pass "no audit tool is run in a way that executes project code"
+rm -rf "$proj12"
+
+# -----------------------------------------------------------------------------
+# Case 13: pnpm links packages into node_modules. Without following the links the
+# licence count was a false zero.
+# -----------------------------------------------------------------------------
+proj13="$(mktemp -d)"
+touch "${proj13}/package.json" "${proj13}/pnpm-lock.yaml"
+mkdir -p "${proj13}/node_modules/.pnpm/node_modules" \
+  "${proj13}/node_modules/.pnpm/g@1/node_modules/g" "${proj13}/node_modules/.pnpm/t@1/node_modules/t"
+run_live "$proj13"
+expect '^LICENSE_ISSUES=unknown$' "node_modules without a readable licence"
+echo '{"name":"g","license":"GPL-3.0"}' > "${proj13}/node_modules/.pnpm/g@1/node_modules/g/package.json"
+echo '{"name":"t","license":"AGPL-3.0"}' > "${proj13}/node_modules/.pnpm/t@1/node_modules/t/package.json"
+ln -s .pnpm/g@1/node_modules/g "${proj13}/node_modules/g"
+ln -s ../g@1/node_modules/g "${proj13}/node_modules/.pnpm/node_modules/g"
+ln -s ../t@1/node_modules/t "${proj13}/node_modules/.pnpm/node_modules/t"
+run_live "$proj13"
+expect '^LICENSE_ISSUES=2$' "pnpm layout, one direct and one transitive package"
+pass "licences are read through pnpm's symlinks"
+rm -rf "$proj13"
+
 echo "ALL TESTS PASSED"

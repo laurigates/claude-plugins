@@ -5,3 +5,6 @@ invalid:
   - "fetchUser(id).catch(() => {});"
   - "fetchUser(id).catch((err) => {});"
   - "fetchUser(id).catch(() => null);"
+  - "fetchUser(id).catch(async () => {});"
+  - "fetchUser(id).catch(function () {});"
+  - "fetchUser(id).catch(() => undefined);"

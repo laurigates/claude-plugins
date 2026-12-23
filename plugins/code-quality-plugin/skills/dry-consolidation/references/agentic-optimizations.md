@@ -9,5 +9,5 @@
 | Quick scan | Use `--dry-run` to see duplication report without changes |
 | Focused extraction | Use `--scope utilities` to extract only utility functions |
 | Large codebase | Scope to specific directory: `/code:dry-consolidation src/components/` |
-| Post-extraction verify | `npx tsc --noEmit 2>&1 | head -30` for quick type error check |
-| Test run (fast) | `npm test -- --bail=1 --reporter=dot` for quick pass/fail |
+| Post-extraction verify | `npx tsc --noEmit` for quick type error check |
+| Test run (fast) | `npm test -- --bail=1 --reporter=dot` (Vitest) for quick pass/fail |

@@ -4,3 +4,5 @@ valid:
 invalid:
   - "function handler(payload: any) { return payload; }"
   - "let value: any = 3;"
+  - "const rows: any[] = [];"
+  - "function f(rows: Array<any>) { return rows; }"

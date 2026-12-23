@@ -1,44 +1,53 @@
 # ast-grep YAML Rule Reference
 
-Comprehensive reference for writing ast-grep YAML rules for custom linting, refactoring, and code analysis.
+Reference for writing ast-grep YAML rules for custom linting, refactoring, and code analysis. The rules were run with ast-grep 0.51.
+
+The rule fragments in this file show one `rule:` per `---` document. A real rule also needs `id` and `language`.
 
 ## Rule File Structure
 
 ```yaml
-id: rule-identifier          # Required: unique rule ID
+id: no-old-client            # Required: unique rule ID
 language: JavaScript         # Required: target language
-severity: error              # error | warning | info | hint
-message: Description         # Human-readable message
-note: |                      # Detailed explanation
-  Extended description.
+severity: error              # error | warning | info | hint | off
+message: Use NewClient instead of $OLD   # One line, may use meta-variables
+note: |                      # Longer explanation, Markdown
+  OldClient is removed in the next major version.
 url: https://docs.example.com  # Link to documentation
 
 rule:                        # Required: matching rule
-  pattern: code_pattern
+  pattern: new $OLD($$$ARGS)
 
-constraints:                 # Filter meta-variables
-  VAR:
-    regex: pattern
+constraints:                 # Filter single meta-variables ($X, not $$$X)
+  OLD:
+    regex: ^Old
 
-transform:                   # Manipulate captures
-  NEW_VAR:
+transform:                   # Derive new variables from captures
+  NEW:
     replace:
       source: $OLD
-      replace: 'old'
-      by: 'new'
+      replace: '^Old'
+      by: 'New'
 
-fix: |                       # Auto-fix template
-  replacement code
+fix: new $NEW($$$ARGS)       # Auto-fix template
 
-labels:                      # Highlight specific parts
-  - label: name
-    source: $VAR
+labels:                      # Highlight captured meta-variables
+  OLD:
+    style: primary           # primary | secondary
+    message: this class
 
-files:                       # Include patterns
-  - 'src/**/*.ts'
-ignores:                     # Exclude patterns
-  - '**/node_modules/**'
+files:                       # Only these paths
+  - 'src/**/*.js'
+ignores:                     # Never these paths
+  - '**/vendor/**'
 ```
+
+**A multi-node capture needs a name to be reused.** `$$$` in `pattern` matches,
+but `$$$` in `fix` or `-r` is written into the source as the literal text
+`$$$`. Name it on both sides: `$$$ARGS`.
+
+**A pattern for a statement also matches its semicolon.** End the `fix` with
+`;`, or it is dropped.
 
 ## Rule Types
 
@@ -48,46 +57,53 @@ ignores:                     # Exclude patterns
 # Pattern matching - matches code structure
 rule:
   pattern: console.log($$$)
-
+---
 # Kind matching - matches AST node type
 rule:
   kind: function_declaration
   has:
     field: name
     regex: '^test_'
-
-# Regex matching - matches node text
+---
+# Regex matching - matches node text; pair it with kind
 rule:
+  kind: comment
   regex: 'TODO|FIXME|XXX'
 ```
 
 ### Relational Rules
 
+By default a relational rule looks at the **direct** neighbour only (`stopBy:
+neighbor`). To search all descendants or ancestors, add `stopBy: end`; without
+it most `has` / `inside` rules match nothing and report no error.
+
 ```yaml
-# has: parent contains child
+# has: contains a descendant
 rule:
   pattern: Promise.all($ARGS)
   has:
     pattern: await $_
     stopBy: end
-
-# inside: child appears within parent
+---
+# inside: appears within an ancestor
 rule:
   pattern: await $_
   inside:
-    pattern: Promise.all($$$)
-
-# follows: node appears after another
+    kind: for_statement
+    stopBy: end
+---
+# follows: comes after a sibling
 rule:
-  pattern: $A
+  pattern: $A();
   follows:
-    pattern: $B
-
-# precedes: node appears before another
+    pattern: $B = $C;
+    stopBy: end
+---
+# precedes: comes before a sibling
 rule:
-  pattern: $A
+  kind: lexical_declaration
   precedes:
-    pattern: $B
+    kind: return_statement
 ```
 
 ### Composite Rules
@@ -96,54 +112,46 @@ rule:
 # all: AND logic
 rule:
   all:
-    - pattern: function $NAME($$$) { $$$ }
+    - pattern: async function $NAME($$$) { $$$ }
     - not:
         has:
-          pattern: return $$$
-    - inside:
-        kind: class_declaration
-
+          pattern: await $_
+          stopBy: end
+---
 # any: OR logic
 rule:
   any:
-    - pattern: var $VAR = $$$
-    - pattern: let $VAR = $$$
-
+    - pattern: var $VAR = $INIT
+    - pattern: let $VAR = $INIT
+---
 # not: negation
 rule:
   pattern: function $NAME($$$) { $$$ }
   not:
     has:
-      pattern: return $$$
-
-# matches: reference utility rules
-rule:
-  pattern: $CALL($$$)
-  matches: is-console-method
+      kind: return_statement
+      stopBy: end
 ```
 
 ### Utility Rules
 
+Reusable rules, local to the file under `utils`, or shared through `utilDirs`:
+
 ```yaml
 utils:
-  is-console-method:
+  is-console-call:
     kind: call_expression
     has:
       field: function
       pattern: console.$METHOD
 
-  is-async-function:
-    any:
-      - pattern: async function $NAME($$$) { $$$ }
-      - pattern: async ($$$) => $$$
-
-# Using utility rules
 rule:
-  pattern: $EXPR
-  matches: is-console-method
+  matches: is-console-call
 ```
 
 ## Constraints
+
+One entry per meta-variable. Combine conditions with `any` / `all`:
 
 ```yaml
 rule:
@@ -151,55 +159,56 @@ rule:
 
 constraints:
   COND:
-    regex: '^true$|^false$'     # Text constraint
-
-  COND:
-    kind: binary_expression      # Type constraint
-
-  COND:
-    pattern: $A == $B            # Structure constraint
+    any:
+      - regex: '^(true|false)$'    # Text constraint
+      - kind: assignment_expression # Type constraint
+      - pattern: $A == $B          # Structure constraint
 ```
 
 ## Transformations
 
 ```yaml
+rule:
+  pattern: const $NAME = $TEXT
+
 transform:
-  # String replacement
-  NEW_NAME:
+  # Regex replacement
+  RENAMED:
     replace:
-      source: $OLD_NAME
-      replace: 'Test'
+      source: $NAME
+      replace: 'Test$'
       by: 'Spec'
 
-  # Substring extraction
+  # Substring extraction (drops the quotes of a string)
   TRIMMED:
     substring:
       source: $TEXT
       startChar: 1
       endChar: -1
 
-  # Case conversion
+  # Case conversion: upperCase | lowerCase | capitalize | camelCase |
+  # snakeCase | kebabCase | pascalCase
   UPPER:
     convert:
       source: $NAME
-      toCase: upperCase   # upperCase | lowerCase | camelCase | snakeCase
+      toCase: upperCase
 
-fix: |
-  describe($NEW_NAME, () => { $$$TESTS })
+fix: const $RENAMED = `$TRIMMED` // $UPPER
 ```
 
 ## File Globbing
+
+`files` and `ignores` take globs relative to the directory of `sgconfig.yml`,
+without a leading `./`. `ignores` is checked first.
 
 ```yaml
 files:
   - 'src/**/*.ts'
   - 'src/**/*.tsx'
-  - '!src/**/*.test.ts'   # Exclude with !
 
 ignores:
-  - '**/node_modules/**'
+  - '**/*.test.ts'
   - '**/dist/**'
-  - '**/*.min.js'
 ```
 
 ## Multiple Rules in One File
@@ -212,8 +221,8 @@ language: JavaScript
 severity: error
 message: Use let or const instead of var
 rule:
-  pattern: var $VAR = $$$
-fix: const $VAR = $$$
+  pattern: var $VAR = $INIT
+fix: let $VAR = $INIT;
 
 ---
 id: no-console
@@ -232,21 +241,20 @@ rule:
 id: no-eval
 language: JavaScript
 severity: error
-message: Never use eval() - security risk
+message: Never run a string as code
 rule:
   any:
-    - pattern: eval($CODE)
-    - pattern: new Function($$$ARGS, $CODE)
-    - pattern: setTimeout($STRING, $$$)
-    - pattern: setInterval($STRING, $$$)
-constraints:
-  CODE:
-    kind: string
-  STRING:
-    kind: string
-fix: |
-  // FIXME: Replace eval with safe alternative
-  $CODE
+    - pattern: eval($$$)
+    - pattern: new Function($$$)
+    - all:
+        - any:
+            - pattern: setTimeout($CODE, $$$)
+            - pattern: setInterval($CODE, $$$)
+        - has:
+            kind: arguments
+            has:
+              kind: string
+              nthChild: 1
 ```
 
 ### Quality: No nested ternary
@@ -257,29 +265,25 @@ language: JavaScript
 severity: warning
 message: Avoid nested ternary expressions
 rule:
-  pattern: $A ? $B : $C
-  any:
-    - has:
-        pattern: $X ? $Y : $Z
-        field: consequent
-    - has:
-        pattern: $X ? $Y : $Z
-        field: alternate
+  kind: ternary_expression
+  has:
+    kind: ternary_expression
+    stopBy: end
 ```
 
 ### Refactoring: Modernize var
 
 ```yaml
-id: modernize-var-declarations
+id: modernize-constant
 language: JavaScript
 severity: info
-message: Use const for immutable variables
+message: Use const for constants
 rule:
   pattern: var $VAR = $INIT
 constraints:
   VAR:
     regex: '^[A-Z_]+$'
-fix: const $VAR = $INIT
+fix: const $VAR = $INIT;
 ```
 
 ### Performance: No array in loop
@@ -290,43 +294,43 @@ language: JavaScript
 severity: warning
 message: Avoid creating arrays inside loops
 rule:
-  all:
-    - pattern: '[$$$]'
-    - inside:
-        any:
-          - kind: for_statement
-          - kind: while_statement
-          - kind: do_statement
-    - not:
-        inside:
-          kind: function_declaration
-          stopBy: neighbor
+  kind: array
+  inside:
+    any:
+      - kind: for_statement
+      - kind: for_in_statement
+      - kind: while_statement
+      - kind: do_statement
+    stopBy: end
 ```
 
 ## Testing Rules
 
 ### Test file structure
 
+One file per rule in the `testDir`; `id` is the id of the rule under test:
+
 ```yaml
-# rule-name-test.yml
-id: no-console-test
-testCases:
-  - id: basic-test
-    valid:
-      - console.error('error')
-      - const log = console.log
-    invalid:
-      - console.log('test')
-      - console.log(x, y)
+# rule-tests/no-console-test.yml
+id: no-console
+valid:
+  - logger.error('error')
+  - const log = console.log
+invalid:
+  - console.log('test')
+  - console.log(x, y)
 ```
 
 ### Test commands
 
 ```bash
-ast-grep test                    # Run all tests
-ast-grep test -c sgconfig.yml   # With specific config
-ast-grep test --update-all      # Update snapshots
+ast-grep test --skip-snapshot-tests   # Check valid/invalid only
+ast-grep test --update-all            # Write the snapshots
+ast-grep test                         # Also compare with the snapshots
+ast-grep test -c sgconfig.yml         # With specific config
 ```
+
+Without snapshots, plain `ast-grep test` fails every `invalid` case.
 
 ## Project Configuration (sgconfig.yml)
 
@@ -336,35 +340,22 @@ ruleDirs:
 utilDirs:
   - utils
 testConfigs:
-  testDir: rules
-  snapshotDir: __snapshots__
-languageGlobs:
-  - language: TypeScript
-    extensions: [ts, tsx]
-  - language: JavaScript
-    extensions: [js, jsx]
+  - testDir: rule-tests
+languageGlobs:          # only for extensions ast-grep does not map itself
+  html: ['*.vue', '*.svelte']
+  json: ['.eslintrc']
 ```
 
 ## Rule Composition Cheat Sheet
 
-```yaml
-# Atomic
-rule:
-  pattern: code_pattern       # Match code structure
-  kind: node_type             # Match AST node type
-  regex: text_pattern         # Match node text
-
-# Relational
-rule:
-  has: { pattern: child }     # Contains child
-  inside: { pattern: parent } # Within parent
-  follows: { pattern: prev }  # After sibling
-  precedes: { pattern: next } # Before sibling
-
-# Composite
-rule:
-  all: [rule1, rule2]         # AND
-  any: [rule1, rule2]         # OR
-  not: rule                   # NOT
-  matches: util_rule          # Reference utility
-```
+| Key | Meaning |
+|-----|---------|
+| `pattern` | Match code structure |
+| `kind` | Match AST node type |
+| `regex` | Match node text (Rust regex, no look-around) |
+| `nthChild` | Match the position among named siblings |
+| `has` / `inside` | Contains / is within (`stopBy: end` for any depth) |
+| `follows` / `precedes` | After / before a sibling |
+| `all` / `any` | AND / OR over a list of rules |
+| `not` | Negate one rule |
+| `matches` | Use a utility rule by id |

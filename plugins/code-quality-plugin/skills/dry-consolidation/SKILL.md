@@ -2,12 +2,12 @@
 name: dry-consolidation
 description: Find and extract duplicated code into shared abstractions. Use when seeing repeated utilities, copy-pasted components, duplicated hooks, or boilerplate repeated across files.
 args: "[PATH] [--scope <utilities|components|hooks|all>] [--dry-run]"
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(npx tsc *), Bash(npm run *), Bash(npm test *), Bash(npx *), Bash(bun *), Bash(pnpm *), Bash(yarn *), Bash(pytest *), Bash(ty *), Bash(ruff *), Bash(cargo *), Bash(ast-grep *), Bash(sg *), Task
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(npx tsc *), Bash(npx jscpd *), Bash(npm run *), Bash(npm test *), Bash(pytest *), Bash(ty check *), Bash(ruff check *), Bash(cargo check *), Bash(cargo clippy *), Bash(cargo test *), Bash(ast-grep *), Bash(sg *), TodoWrite
 model: opus
 argument-hint: path or directory to scan for duplication
 created: 2026-02-06
-modified: 2026-09-02
-reviewed: 2026-09-02
+modified: 2026-12-23
+reviewed: 2026-12-23
 agent: general-purpose
 context: fork
 ---
@@ -29,7 +29,7 @@ Systematic extraction of duplicated code into shared, tested abstractions.
 
 ## Context
 
-- Target path: !`echo "$1"`
+- Target path: `$0`
 - Project type: !`find . -maxdepth 1 \( -name "package.json" -o -name "Cargo.toml" -o -name "pyproject.toml" -o -name "go.mod" \)`
 - Source directories: !`find . -maxdepth 1 -type d \( -name "src" -o -name "lib" -o -name "app" -o -name "components" -o -name "packages" \)`
 - Test framework: !`find . -maxdepth 2 \( -name "vitest.config.*" -o -name "jest.config.*" -o -name "pytest.ini" -o -name "conftest.py" \)`
@@ -37,17 +37,17 @@ Systematic extraction of duplicated code into shared, tested abstractions.
 
 ## Parameters
 
-- `$1`: Path or directory to scan (defaults to `src/`)
+- `$0`: Path or directory to scan (defaults to `src/`)
 - `--scope`: Focus on a specific extraction type: `utilities`, `components`, `hooks`, or `all` (default: `all`)
 - `--dry-run`: Analyze and report duplications without making changes
 
 ## Execution
 
-Execute this 7-step consolidation workflow. Track each extraction as a separate task with `TodoWrite` when the session has the task tools (see `.claude/rules/agentic-permissions.md` § Task-tool availability), otherwise as a checklist in your response.
+Execute this 7-step consolidation workflow. Track each extraction as a separate task with `TodoWrite` when the session has it, otherwise as a checklist in your response.
 
 ### Step 1: Discover duplicate clusters (deterministic clone detection)
 
-Enumerate duplicate ranges with a deterministic clone detector, then read **only the reported ranges** — not whole candidate files. This keeps discovery reproducible and cheap. Token-based detection (jscpd) finds copy-paste independent of whitespace/formatting and of the enclosing symbol name — clone pairs a name-based Grep misses when the wrapping function is renamed. ast-grep (1b) then adds tolerance for variables renamed *inside* the block.
+Enumerate duplicate ranges with a deterministic clone detector, then read **only the reported ranges** — not whole candidate files. This keeps discovery reproducible and cheap. Token-based detection (jscpd) finds copy-paste independent of whitespace/formatting and of the enclosing symbol name — clone pairs a name-based Grep misses when the wrapping function is renamed. A copy with its variables renamed *inside* the block is not an exact clone; `--similarity` finds those (1a), and ast-grep (1b) confirms a shape.
 
 #### 1a. Token-based near-duplicates with jscpd
 
@@ -57,11 +57,11 @@ Enumerate duplicate ranges with a deterministic clone detector, then read **only
 npx jscpd --reporters json --min-tokens 50 --output /tmp/jscpd-dry --silent <path>
 ```
 
-It writes `/tmp/jscpd-dry/jscpd-report.json`. Read that report and parse its `duplicates` array — each entry gives the exact file/line ranges of a clone pair plus its size in tokens/lines:
+It writes `/tmp/jscpd-dry/jscpd-report.json`. Add `--similarity` for a second pass that also reports functions of the same structure with renamed variables (`"kind": "similar"`). Read that report and parse its `duplicates` array — each entry gives the exact file/line ranges of a clone pair plus its size in tokens/lines:
 
 An example of the report shape is in [references/clone-report.md](references/clone-report.md).
 
-For each reported clone, **Read only the line ranges** (`Read` with `offset`/`limit` around `start`/`end`) to confirm the duplication and classify it — do not Read whole candidate files. jscpd similarity is high by construction for a reported clone (a `--min-tokens` match); note the tokens/lines for the Extraction Plan.
+For each reported clone, **Read only the line ranges** (`Read` with `offset`/`limit` around `start`/`end`; `name` is relative to `<path>`) to confirm the duplication and classify it — do not Read whole candidate files. jscpd similarity is high by construction for a reported clone (a `--min-tokens` match); note the tokens/lines for the Extraction Plan.
 
 #### 1b. Structural confirmation with ast-grep
 
@@ -109,7 +109,7 @@ For each duplication cluster, plan the extraction:
 4. **List all consumers** — Identify every file that will be updated
 5. **Assess risk** — Note any subtle differences between duplicated instances that need parameterization
 
-Present the plan to the user before proceeding (unless `--dry-run` was not specified and the scope is clear).
+With `--dry-run`, stop here and return the plan. Otherwise go on: this skill runs in a forked context and cannot ask the user. Extract only the clusters whose differences are clear, and return the rest as a plan with the open question for each.
 
 **Plan format:**
 ```
@@ -121,11 +121,11 @@ Present the plan to the user before proceeding (unless `--dry-run` was not speci
 - Consumers: [list of files]
 - Parameters: [any variations that need to be parameterized]
 - Duplicated: [N] tokens / [N] lines (from jscpd; blank when the Grep fallback was used)
-- Similarity: [N]% (from jscpd; "exact" when ast-grep-confirmed as the same shape)
+- Similarity: exact | similar (jscpd's `kind`)
 - Estimated lines saved: [N]
 ```
 
-The `Duplicated` and `Similarity` fields come from jscpd's report (tokens/lines per clone, and the cluster's percentage) — a quantified `--dry-run` report instead of a best-effort narrative. When the Grep fallback (1c) supplied the cluster, leave them blank or note "grep-estimated".
+The `Duplicated` and `Similarity` fields come from jscpd's report (`tokens`, `lines` and `kind` per clone; the only percentage it has is for the whole scan, under `statistics`) — a quantified `--dry-run` report instead of a best-effort narrative. When the Grep fallback (1c) supplied the cluster, leave them blank or note "grep-estimated".
 
 ### Step 4: Extract shared abstractions
 

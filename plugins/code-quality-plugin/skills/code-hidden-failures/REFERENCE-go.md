@@ -11,8 +11,7 @@
 
 Go's error model makes error-swallowing especially easy to detect: any
 function returning `error` whose return is assigned to `_` or discarded is
-a candidate. Prefer the project's own `errcheck` / `staticcheck` (rules
-`SA4006`, `SA5001`) when configured.
+a candidate. Prefer the project's own `errcheck` when configured.
 
 ## Patterns
 
@@ -31,15 +30,15 @@ Prefer the project linter:
 
 ```bash
 # If present
-errcheck ./...
-staticcheck -checks SA4006,SA5001 ./...
+errcheck -blank ./...    # without -blank, `_ = foo()` is not reported
+staticcheck -checks SA4006 ./...    # an err that is assigned and never read
 ```
 
 Fall back to the rule project — `go-ignore-underscore` and
 `go-defer-close-unchecked` in [`rules/lib/`](rules/lib/), run via
 `ast-grep scan -c rules/sgconfig.yml --json=compact <path>` (per-pattern
-equivalents: `sg -p '_ = $CALL($$$)' --lang go`,
-`sg -p 'defer $F.Close()' --lang go`).
+equivalents: `ast-grep -p '_ = $CALL($$$)' --lang go`,
+`ast-grep -p 'defer $F.Close()' --lang go`).
 
 ## Allowlist (classify as Low)
 
@@ -70,7 +69,7 @@ _ = cleanup()
 
 // After
 if err := cleanup(); err != nil {
-    fmt.Fprintf(os.Stderr, "warn: cleanup failed: %v\n", err) // TODO(error-swallowing): review wording
+    fmt.Fprintf(os.Stderr, "warn: cleanup failed: %v\n", err) // TODO(hidden-failures): review wording
     os.Exit(1)
 }
 ```
@@ -110,11 +109,14 @@ When the repository has `.golangci.yml`, check that these linters are
 enabled:
 
 ```yaml
+version: "2"
 linters:
   enable:
     - errcheck
     - errorlint
-    - wrapcheck
+  settings:
+    errcheck:
+      check-blank: true
 ```
 
 If missing, recommend enabling — the skill should not replace real static

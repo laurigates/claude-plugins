@@ -10,3 +10,9 @@ invalid:
   - |
     def g(arg={}):
         return arg
+  - |
+    def h(first, items: list = []) -> int:
+        return first
+  - |
+    async def k(first, seen=set(), *, flag=False):
+        return first

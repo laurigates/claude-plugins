@@ -1,8 +1,11 @@
 id: ts-any-annotation
 language: tsx
 severity: info
-message: "`: any` annotation weakens type safety — use a precise type or unknown"
+message: "`any` in a type annotation weakens type safety — use a precise type or unknown"
 rule:
-  pattern:
-    context: "let $X: any = $Y"
-    selector: type_annotation
+  kind: predefined_type
+  regex: ^any$
+  # Any depth, so `any[]` and `Array<any>` count too; `x as any` has its own rule.
+  inside:
+    kind: type_annotation
+    stopBy: end
