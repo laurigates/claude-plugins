@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const MODULE_ID = '{{ module_id }}';
@@ -7,8 +7,26 @@ const MODULE_ID = '{{ module_id }}';
 // module.json's `esmodules` references), plus static-copied manifest + assets.
 // Foundry serves dist/ as the module root, so output paths must byte-match the
 // manifest. The dev server proxies everything to Foundry on :30000 except this
-// module's own files, which Vite serves with HMR.
+// module's own files under /modules/<id>/, which Vite serves from source.
+const BASE = `/modules/${MODULE_ID}/`;
+
+// Foundry requests the built entry, dist/<id>.mjs. In dev that file does not
+// exist, so answer with a stub that loads Vite's client (which reloads the page
+// when a source file changes) and the TypeScript entry.
+const serveEntry: Plugin = {
+  name: 'serve-module-entry',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.url?.split('?')[0] !== `${BASE}${MODULE_ID}.mjs`) return next();
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(`import '${BASE}@vite/client';\nimport '${BASE}src/module.ts';\n`);
+    });
+  },
+};
+
 export default defineConfig(({ mode }) => ({
+  base: BASE,
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -22,6 +40,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    serveEntry,
     viteStaticCopy({
       targets: [
         { src: 'module.json', dest: '.' },
@@ -36,7 +55,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 30001,
     proxy: {
-      [`^(?!/modules/${MODULE_ID}/)`]: 'http://localhost:30000/',
+      [`^(?!${BASE})`]: 'http://localhost:30000/',
       '/socket.io': { target: 'ws://localhost:30000', ws: true },
     },
   },

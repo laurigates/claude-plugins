@@ -4,7 +4,7 @@
 default:
     @just --list
 
-# Run the Vite dev server (proxies to Foundry on :30000 with HMR).
+# Run the Vite dev server (proxies to Foundry on :30000, reloads on change).
 dev:
     bun run dev
 

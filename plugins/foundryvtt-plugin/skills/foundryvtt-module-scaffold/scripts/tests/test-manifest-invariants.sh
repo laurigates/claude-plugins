@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016  # literal $ in single quotes is deliberate
 # test-manifest-invariants.sh — the finishing-pass gate for a generated module.
 #
 # A FoundryVTT module is installed from a GitHub release and loaded out of
@@ -299,6 +300,29 @@ check "unparseable module.json is named" "unparseable" "$(field MODULE_JSON)"
 run_verify "$WORK"
 check "non-module directory exits 1" "1" "$VERIFY_RC"
 check "non-module directory is ERROR" "ERROR" "$(field STATUS)"
+
+echo "=== DEV SERVER: the module's own files are served, not proxied ==="
+
+# Without a base equal to the proxy's excluded prefix, vite answers 404 for every
+# /modules/<id>/ request and proxies its own client to Foundry.
+vite_cfg="$(<"${PRISTINE}/vite.config.ts")"
+check "vite base is the module prefix" "yes" \
+    "$([[ $vite_cfg == *$'\n  base: BASE,'* && $vite_cfg == *'const BASE = `/modules/${MODULE_ID}/`'* ]] && echo yes || echo no)"
+check "dev server answers for the built entry" "yes" \
+    "$([[ $vite_cfg == *'serveEntry,'* ]] && echo yes || echo no)"
+
+echo "=== TEXT VALUES: quoting ==="
+
+mkdir -p "${WORK}/quotes"
+python3 "$SCAFFOLD" --name foundryvtt-gm --display "GM's Tools" --desc "The GM's." \
+    --dir "${WORK}/quotes" >/dev/null 2>&1
+check "apostrophe in the title stays valid TypeScript" 'export const MODULE_TITLE = "GM'"'"'s Tools";' \
+    "$(grep MODULE_TITLE "${WORK}/quotes/foundryvtt-gm/src/constants.ts")"
+python3 "$SCAFFOLD" --name foundryvtt-dq --display 'The "X"' --desc "d" \
+    --dir "${WORK}/quotes" >/dev/null 2>&1
+check "a double quote is refused (it would break module.json)" "2" "$?"
+check "nothing is written for it" "absent" \
+    "$([ -e "${WORK}/quotes/foundryvtt-dq" ] && echo present || echo absent)"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"

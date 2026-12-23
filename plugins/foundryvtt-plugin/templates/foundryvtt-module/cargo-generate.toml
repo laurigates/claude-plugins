@@ -27,15 +27,15 @@ exclude = [
 pre = ["hooks/derive-module-id.rhai"]
 
 [placeholders]
-display_name = { type = "string", prompt = "Human-readable module title (module.json `title`)" }
-description = { type = "string", prompt = "One-line description" }
+display_name = { type = "string", prompt = "Human-readable module title (module.json `title`)", regex = "^[^\"\\\\\\n]+$" }
+description = { type = "string", prompt = "One-line description", regex = "^[^\"\\\\\\n]+$" }
 variant = { type = "string", prompt = "Module shape", choices = [
   "basic",
   "app",
   "libwrapper",
 ], default = "basic" }
 github_owner = { type = "string", prompt = "GitHub owner", default = "laurigates" }
-author_name = { type = "string", prompt = "Author name (module.json `authors[0].name`)", default = "Lauri Gates" }
+author_name = { type = "string", prompt = "Author name (module.json `authors[0].name`)", default = "Lauri Gates", regex = "^[^\"\\\\\\n]+$" }
 fvtt_min = { type = "string", prompt = "compatibility.minimum", default = "12" }
 fvtt_verified = { type = "string", prompt = "compatibility.verified", default = "13" }
 

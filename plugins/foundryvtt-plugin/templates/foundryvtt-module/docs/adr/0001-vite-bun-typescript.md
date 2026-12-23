@@ -13,11 +13,12 @@ and static assets, type-checks our code, and distributes via GitHub releases.
 
 - **Vite library build** (`build.lib`, ESM) → `dist/{{ module_id }}.mjs`, with
   `vite-plugin-static-copy` placing `module.json`, `lang/`, `styles/`{% if variant == "app" %}, `templates/`{% endif %}
-  into `dist/`. The dev server proxies to Foundry on `:30000` with HMR.
+  into `dist/`. The dev server (`:30001`) proxies to Foundry on `:30000` and
+  reloads the page when a source file changes.
 - **bun** as the package manager/runner; **biome** for lint + format; **Vitest**
   for unit tests (Foundry globals stubbed in `tests/setup.ts`).
 - **TypeScript with local ambient shims** (`src/foundry-shims.d.ts`) rather than
-  the `fvtt-types` package, which is git-only and still beta for v13. The shims
+  the `fvtt-types` package, whose v13 and v14 releases are still betas. The shims
   keep the build self-contained and CI-green; richer types can be opted into
   later by switching `tsconfig` `types` to `fvtt-types`.
 - **Distribution via GitHub release manifest URL**: `manifest` →

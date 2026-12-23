@@ -1,13 +1,13 @@
 ---
 created: 2026-06-26
-modified: 2026-11-14
-reviewed: 2026-07-30
+modified: 2026-12-23
+reviewed: 2026-12-23
 name: foundryvtt-module
 description: >-
   New FoundryVTT module to a gitops-adopted repo: scaffold, create + seed the
   GitHub repo, open the gitops adoption PR. Use when standing up a new foundry
   module end to end.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py *), Bash(gh repo view *), Bash(git init -b main), Bash(git remote get-url *), Bash(git config user.name), Bash(just check *), Bash(gh api *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py *), Bash(gh repo view *), Bash(git init -b main), Bash(bun install), Bash(git remote get-url *), Bash(git config user.name), Bash(just check *), Bash(gh api *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
 ---
 
 # foundryvtt-module
@@ -76,7 +76,7 @@ From the idea, derive and **show the user** before creating anything external:
 | `--display` | Title-case. | `Initiative Tweaks` |
 | `--desc` | One line, manifest-facing. | `Small quality-of-life tweaks to the combat initiative tracker.` |
 | `--variant` | `app` for a UI window; `libwrapper` to patch a core method; else `basic`. | `basic` |
-| `--fvtt-verified` | The major Foundry version the harness pins. | `13` |
+| `--fvtt-verified` | The major Foundry version you test on (the scaffold defaults to 13; v14 is the current stable). | `13` |
 | topics | `["foundryvtt", "module", …]` + facet tags. | `…,"combat","initiative"` |
 
 Get explicit user sign-off on **name, id, and variant** — renaming any of the
