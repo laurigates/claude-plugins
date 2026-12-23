@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.31.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.3...testing-plugin-v3.31.0) (2026-12-23)
+
+
+### Features
+
+* **testing-plugin:** prove a new test can fail with teeth-check.py ([c68c9c6](https://github.com/laurigates/claude-plugins/commit/c68c9c604a8cfddd91c75dfe34fff533f03abbed))
+
 ## [3.30.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.2...testing-plugin-v3.30.3) (2026-12-23)
 
 

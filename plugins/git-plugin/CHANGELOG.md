@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.5.0...git-plugin-v3.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **git-plugin:** report preflight context names separately from claims ([#4170](https://github.com/laurigates/claude-plugins/issues/4170)) ([eb65a06](https://github.com/laurigates/claude-plugins/commit/eb65a060d41c418f3f5937d22ed1f971694f5f54))
+
 ## [3.5.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.4.0...git-plugin-v3.5.0) (2026-12-23)
 
 

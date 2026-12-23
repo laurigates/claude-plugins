@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.25.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.25.0...hooks-plugin-v2.25.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** correct the Biome skills against the 2.6 docs ([#4159](https://github.com/laurigates/claude-plugins/issues/4159)) ([1225da7](https://github.com/laurigates/claude-plugins/commit/1225da7b1055b8939a9f4ca8aeaa9b0b2d30f6f0))
+
 ## [2.25.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.24.0...hooks-plugin-v2.25.0) (2026-12-23)
 
 
