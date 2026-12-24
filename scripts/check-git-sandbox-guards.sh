@@ -21,9 +21,10 @@
 # abort before any git op runs.
 #
 # A second rule covers the other route into the real repo (issues #1745, #3080):
-# an inherited GIT_DIR overrides `git -C`. Every `plugins/*-plugin/hooks/test-*.sh` suite
-# that runs git must `unset GIT_DIR …` before its first git command. See
-# "Rule 2" in the loop below.
+# an inherited GIT_DIR overrides `git -C`. Every `test-*.sh` suite that creates a
+# repo must `unset GIT_DIR …` before it does (#4173), and a
+# `plugins/*-plugin/hooks/test-*.sh` suite before any git command. See "Rule 2"
+# in the loop below.
 #
 # Python tests are NOT covered: `tempfile.mkdtemp()` / pytest `tmp_path` raise on
 # failure and never yield an empty path, so the shell-specific leak cannot occur.
@@ -51,6 +52,9 @@ declare -a issues=()
 # `then`, `&&`, `||`), so a git command quoted inside a test-case string is
 # not counted. GIT_UNSET_RE matches an `unset` naming GIT_DIR.
 GIT_EXEC_RE='^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=\$\(|\(|\$\(|if|!|then|&&|\|\|)[[:space:]]*)*git[[:space:]]+(-C|init|commit|config|clone|worktree|checkout|switch|branch|add|remote|update-ref|symbolic-ref)([[:space:]]|$)'
+# GIT_CREATE_RE matches a command that creates a repo anywhere on a line, such as
+# in a one-line function body; `env -u GIT_DIR git init` does not match.
+GIT_CREATE_RE='^[^#]*(^|[;{(&|!]|then|do|else)[[:space:]]*git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(init|clone)([[:space:]]|$)'
 GIT_UNSET_RE='^[[:space:]]*unset[[:space:]].*GIT_DIR([[:space:]]|$)'
 
 # Collect the shell scripts the repository owns: lib/repo_files.py leaves out
@@ -72,33 +76,45 @@ mapfile -d '' scripts < <(
 for script in "${scripts[@]}"; do
     rel="${script#"$ROOT_DIR"/}"
 
-    # Rule 2 (issues #1745, #3080): a plugin hook test suite that runs git must
-    # unset the inherited GIT_DIR family BEFORE its first git command. Under
-    # pre-commit, GIT_DIR/GIT_INDEX_FILE point at the real repo and override
-    # `git -C`, so a sandbox `init`/`config`/`branch -m` acts on the shared
-    # clone: on 2026-10-13 it flipped core.bare=true, wrote a test identity and
-    # renamed a worktree's branch onto `main` (PR #3077). The hazard is not
-    # hooks-plugin's alone, so every plugin's suites are scanned (#3080). A hook
-    # script whose name happens to start with `test-` (test-verification.sh) is
-    # registered in its plugin's manifest and is not a suite, so it is skipped.
+    # Rule 2 (issues #1745, #3080, #4173): a test suite that creates a repo must
+    # unset the inherited GIT_DIR family BEFORE it does. Under pre-commit,
+    # GIT_DIR/GIT_INDEX_FILE point at the real repo and override `git -C`, so a
+    # sandbox `init`/`config`/`branch -m` acts on the shared clone: on
+    # 2026-10-13 it flipped core.bare=true, wrote a test identity and renamed a
+    # worktree's branch onto `main` (PR #3077). A suite in a plugin's hooks/ dir
+    # must do so before any git command. A hook script there whose name happens
+    # to start with `test-` (test-verification.sh) is registered in its plugin's
+    # manifest and is not a suite, so it is skipped.
     case "$rel" in
-        plugins/*-plugin/hooks/test-*.sh)
-            plugin_dir="${rel%%/hooks/*}"
-            base="$(basename "$script")"
+        test-*.sh | */test-*.sh)
             registered=0
-            for manifest in "$ROOT_DIR/$plugin_dir/.claude-plugin/plugin.json" "$ROOT_DIR/$plugin_dir/hooks/hooks.json" "$ROOT_DIR/$plugin_dir/hooks.json"; do
-                if [ -f "$manifest" ] && grep -qF "hooks/$base" "$manifest"; then
-                    registered=1
-                fi
-            done
-            if [ "$registered" -eq 0 ]; then
-                first_git=$(grep -nE "$GIT_EXEC_RE" "$script" 2>/dev/null | head -1 | cut -d: -f1)
-                if [ -n "$first_git" ]; then
-                    first_unset=$(grep -nE "$GIT_UNSET_RE" "$script" 2>/dev/null | head -1 | cut -d: -f1)
-                    if [ -z "$first_unset" ] || [ "$first_unset" -gt "$first_git" ]; then
-                        issue_count=$((issue_count + 1))
-                        issues+=("  - SEVERITY=ERROR TYPE=missing_git_dir_unset FILE=$rel LINE=$first_git MSG=hook test suite runs git without first unsetting GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR (issues #1745, #3080)")
+            git_re="$GIT_CREATE_RE"
+            if [[ "$rel" == plugins/*-plugin/hooks/test-*.sh ]]; then
+                git_re="$GIT_EXEC_RE"
+                plugin_dir="${rel%%/hooks/*}"
+                base="$(basename "$script")"
+                for manifest in "$ROOT_DIR/$plugin_dir/.claude-plugin/plugin.json" "$ROOT_DIR/$plugin_dir/hooks/hooks.json" "$ROOT_DIR/$plugin_dir/hooks.json"; do
+                    if [ -f "$manifest" ] && grep -qF "hooks/$base" "$manifest"; then
+                        registered=1
                     fi
+                done
+            fi
+            first_git=$(grep -nE "$git_re" "$script" 2>/dev/null | head -1 | cut -d: -f1)
+            if [ "$registered" -eq 0 ] && [ -n "$first_git" ]; then
+                first_unset=$(grep -nE "$GIT_UNSET_RE" "$script" 2>/dev/null | head -1 | cut -d: -f1)
+                # A shared fixture file beside the suite may do it when sourced.
+                if [ -z "$first_unset" ]; then
+                    while IFS=: read -r src_line src; do
+                        src="$(sed -E 's|.*/([A-Za-z0-9._-]+\.sh).*|\1|' <<<"$src")"
+                        if grep -qsE "$GIT_UNSET_RE" "$(dirname "$script")/$src"; then
+                            first_unset="$src_line"
+                            break
+                        fi
+                    done < <(grep -nE '^[[:space:]]*(\.|source)[[:space:]].*/[A-Za-z0-9._-]+\.sh' "$script")
+                fi
+                if [ -z "$first_unset" ] || [ "$first_unset" -gt "$first_git" ]; then
+                    issue_count=$((issue_count + 1))
+                    issues+=("  - SEVERITY=ERROR TYPE=missing_git_dir_unset FILE=$rel LINE=$first_git MSG=test suite runs git without first unsetting GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR (issues #1745, #3080, #4173)")
                 fi
             fi
             ;;

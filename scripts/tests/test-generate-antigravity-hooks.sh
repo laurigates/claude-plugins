@@ -21,6 +21,9 @@
 #      the rewritten command in the reason (never a silent allow of the original)
 #   K. ${CLAUDE_SKILL_DIR} that matches zero, several, or no path -> deny, never a guess
 set -euo pipefail
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 # Clear every exported hook toggle so the developer's shell cannot change what
 # the hook under test decides (#3146); cases that need one set it per-invocation.
