@@ -89,7 +89,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-derive-docs` | Derive undocumented rules, PRDs, ADRs, PRPs from git commit history |
 | `release-please-configuration` | Release-please **monorepo** strategy — component tags, per-package extra-files, tag migration (single-repo standards live in configure-plugin) |
 | `release-please-protection` | Prevent manual edits to release-please managed files, and keep generated artifacts from depending on them |
-| `release-please-pr-workflow` | Batch merge release-please PRs with conflict handling |
+| `release-please-pr-workflow` | Follow one release from a merged PR to its public artifact, or batch merge release-please PRs with conflict handling |
 | `git-fork-workflow` | Fork management, upstream sync, divergence detection, cross-fork PRs |
 
 ## Invocation
