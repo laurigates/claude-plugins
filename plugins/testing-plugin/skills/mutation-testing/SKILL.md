@@ -55,7 +55,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/teeth-check.py" --mutants mutants.json -- b
 
 It runs the unmodified code first and stops if that is red. `MUTANT=killed` with
 the test you wrote in `FAILED_TEST=` is the proof. `survived` means the test does
-not pin the change; `masked`, `broken` and `timeout` prove nothing about it. Use
+not pin the change; `masked`, `unnamed`, `broken` and `timeout` prove nothing about it. Use
 it instead of a hand-written copy, edit, run and restore sequence, and quote its
 `LABEL`, `MUTANT` and `FAILED_TEST` lines in the PR.
 
