@@ -310,14 +310,23 @@ eq "H32 tree" "$(git status --porcelain)" ""
 for gate in 'rm calc.py' 'chmod 000 calc.py' 'rm calc.py; mkdir calc.py; rmdir calc.py'; do
   run --replace calc.py 'n >= 3' 'n > 3' -- sh -c "$gate"
   # root can read a mode-000 file, so that gate changes nothing root can see
-  [ "$gate" = 'chmod 000 calc.py' ] && [ "$(id -u)" = 0 ] || {
+  if [ "$gate $(id -u)" != 'chmod 000 calc.py 0' ]; then
     eq "H33 $gate: exit" "$RC" 1
     has_part "H34 $gate" "TYPE=gate_edits_target"
     hasnt "H35 $gate: no verdict" "MUTANT="
-  }
+  fi
   has "H36 $gate" "RESTORED=true"
   valid "H37 $gate"
   eq "H38 $gate: tree" "$(git status --porcelain)" ""
+done
+
+# A baseline that only changes the mode would make every mutant run with it.
+for change in 'chmod 640 run.sh' 'chmod 550 run.sh'; do
+  chmod 750 run.sh
+  run --replace run.sh x=1 x=2 -- sh -c "$change"
+  has_part "H39 $change" "TYPE=gate_edits_target"
+  hasnt "H40 $change: no verdict" "MUTANT="
+  eq "H41 $change: mode" "$(mode_of run.sh)" 0o750
 done
 
 # A baseline that puts a link to an identical copy in place of the target would send

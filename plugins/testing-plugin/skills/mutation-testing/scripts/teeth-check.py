@@ -614,10 +614,14 @@ def run_mutants(
 ) -> None:
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
     for path, original in snapshot.original.items():
-        if not holds(path, original) or snapshot.is_shared(path):
+        if (
+            not holds(path, original)
+            or mode_of(path) != snapshot.mode[path]
+            or snapshot.is_shared(path)
+        ):
             raise report.abort(
                 "gate_edits_target",
-                f"the test command itself changes or removes {path}",
+                f"the test command itself changes or removes {path}, or its mode",
             )
     limit = timeout or max(30.0, 5 * baseline.seconds)
     totals = dict.fromkeys(("killed", *MESSAGES), 0)
