@@ -35,6 +35,20 @@
 #      aborts the skill on every machine without k6)
 #   P. no SKILL.md anywhere carries that probe — pins the configure-load-tests
 #      fix so a revert is caught
+#   Q. a Context `find` with -exec, -execdir, -ok or -delete is reported ERROR
+#      under rule `find-exec-in-context` on each line (#3677 — no find grant
+#      covers it, so the skill does not load in the default permission mode)
+#   R. a Context grep on hardcoded files without `|| true` is reported ERROR,
+#      single file, several files and a bare Makefile (the single-file rule
+#      never matched before #3677)
+#   S. `grep -s ... || true` and a plain find are NOT flagged, while another
+#      `||` fallback still is
+#   T. no SKILL.md anywhere carries the find -exec shape
+#   U. the taskwarrior-plugin and health-plugin rules read plugins/<name>/ (they
+#      pointed at the pre-#3087 root paths and matched nothing)
+#   V. a shell variable or $(...) in a `!` span is ERROR `variable-in-context`,
+#      in a fence too; $ARGUMENTS, $1 and ${CLAUDE_SKILL_DIR} are not flagged
+#   W. an ellipsis sample span in prose is ERROR `sample-span-in-prose`
 #
 # The linter greps relative to its cwd, so each fixture is exercised by running
 # it from a throwaway directory containing only that fixture.
@@ -72,7 +86,16 @@ mkdir -p "$workdir/which-ctx/skills/probe" \
          "$workdir/name-noslash/skills/probe" \
          "$workdir/home-ctx/skills/probe" \
          "$workdir/home-body/skills/probe" \
-         "$workdir/optional-tool/skills/probe"
+         "$workdir/optional-tool/skills/probe" \
+         "$workdir/find-exec/skills/probe" \
+         "$workdir/grep-bare/skills/probe" \
+         "$workdir/grep-tolerant/skills/probe" \
+         "$workdir/or-echo/skills/probe" \
+         "$workdir/variable/skills/probe" \
+         "$workdir/substituted/skills/probe" \
+         "$workdir/sample/skills/probe" \
+         "$workdir/scoped/plugins/taskwarrior-plugin/skills/probe" \
+         "$workdir/scoped/plugins/health-plugin/skills/probe"
 
 # A fixture: the #2145 shape, verbatim.
 cat > "$workdir/which-ctx/skills/probe/SKILL.md" <<'EOF'
@@ -217,6 +240,104 @@ $LOCAL_PROBES_DIR/  # default $HOME/claude-probes
 Results land in ~/claude-probes or $HOME/claude-probes by default.
 EOF
 
+# Q fixture: the #3677 shapes. The last two lines are plain finds whose operand
+# contains a flag-like word; they must not count.
+cat > "$workdir/find-exec/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- A: !`find . -maxdepth 1 -name package.json -exec grep -l pact {} +`
+- B: !`find . -maxdepth 1 -name a -execdir basename {} \;`
+- C: !`find . -maxdepth 1 -name a -ok rm {} \;`
+- D: !`find . -maxdepth 1 -name a -delete`
+- E: !`find . -maxdepth 1 -name 'pre-exec.sh'`
+- F: !`find . -maxdepth 1 -name 'x-delete-me'`
+EOF
+
+cat > "$workdir/grep-bare/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- One: !`grep -m1 version .project-standards.yaml`
+- Two: !`grep -l pact package.json pyproject.toml`
+- Make: !`grep -E '^a|b:' Makefile`
+EOF
+
+cat > "$workdir/grep-tolerant/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- One: !`grep -m1 -s version .project-standards.yaml || true`
+- Two: !`grep -lsE 'pact|dredd' package.json pyproject.toml || true`
+- Make: !`grep -sE '^a|b:' Makefile || true`
+- Find: !`find . -maxdepth 1 -name package.json`
+EOF
+
+cat > "$workdir/or-echo/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- One: !`grep -s version VERSION || echo none`
+EOF
+
+cat > "$workdir/variable/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- CI: !`echo "CI=$CI"`
+- Name: !`basename $(pwd)`
+- Dir: !`echo "${TARGET_DIR:-none}"`
+
+```markdown
+- PR checks: !`gh pr checks $PR`
+```
+EOF
+
+cat > "$workdir/substituted/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- Script: !`bash ${CLAUDE_SKILL_DIR}/scripts/x.sh`
+- First: !`find . -maxdepth 1 -name "$1"`
+- All: !`find . -maxdepth 1 -name "$ARGUMENTS"`
+EOF
+
+cat > "$workdir/sample/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+Harnesses that do not execute `` !`…` `` context commands show them as text.
+EOF
+
+cat > "$workdir/scoped/plugins/taskwarrior-plugin/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- Root: !`git rev-parse --show-toplevel`
+EOF
+cat > "$workdir/scoped/plugins/health-plugin/skills/probe/SKILL.md" <<'EOF'
+---
+name: probe
+---
+## Context
+
+- Settings: !`find .claude -maxdepth 1 -name settings.json`
+EOF
+
 run_lint() {
   # Run the linter with the fixture dir as cwd; capture output and exit code.
   ( cd "$workdir/$1" && bash "$linter" 2>&1 )
@@ -318,6 +439,54 @@ assert "O: Context k6 version probes are ERROR [optional-tool-probe-in-context] 
 p_hits="$(grep -c '\[optional-tool-probe-in-context\]' <<<"$e_out" || true)"
 [ "$p_hits" -eq 0 ] && p_ok=true || p_ok=false
 assert "P: no Context command in any SKILL.md probes an optional binary (found $p_hits)" "$p_ok"
+
+# Q. find -exec and friends -> ERROR [find-exec-in-context], four lines, exit 1
+q_out="$(run_lint find-exec)"
+q_rc="$(lint_rc find-exec)"
+q_hits="$(grep -c 'ERROR \[find-exec-in-context\]' <<<"$q_out" || true)"
+[ "$q_hits" -eq 4 ] && [ "$q_rc" -eq 1 ] && q_ok=true || q_ok=false
+assert "Q: Context find -exec/-execdir/-ok/-delete is ERROR [find-exec-in-context] (#3677; found $q_hits of 4)" "$q_ok"
+
+# R. grep on hardcoded files with no fallback -> ERROR, one rule each
+r_out="$(run_lint grep-bare)"
+r_ok=true
+for r_rule in grep-hardcoded-single-file grep-hardcoded-multi-file grep-hardcoded-bare-file; do
+  grep -q "ERROR \[$r_rule\]" <<<"$r_out" || r_ok=false
+done
+assert "R: Context grep on hardcoded files without || true is ERROR, all three rules (#3677)" "$r_ok"
+
+# S. the tolerant form is clean; any other || fallback still warns
+s_out="$(run_lint grep-tolerant)"
+grep -q 'All context commands OK' <<<"$s_out" && s_ok=true || s_ok=false
+assert "S: grep -s ... || true in Context is NOT flagged (#3677)" "$s_ok"
+s2_out="$(run_lint or-echo)"
+grep -q 'WARN \[shell-operator-or\]' <<<"$s2_out" && s2_ok=true || s2_ok=false
+assert "S2: a || echo fallback still WARNs [shell-operator-or]" "$s2_ok"
+
+# T. no SKILL.md anywhere carries the find -exec shape (pins #3677)
+t_hits="$(grep -c '\[find-exec-in-context\]' <<<"$e_out" || true)"
+[ "$t_hits" -eq 0 ] && t_ok=true || t_ok=false
+assert "T: no Context command in any SKILL.md runs find -exec (found $t_hits)" "$t_ok"
+
+# U. the plugin-scoped rules look under plugins/
+u_out="$(run_lint scoped)"
+grep -q 'ERROR \[git-rev-parse-in-context\]' <<<"$u_out" \
+  && grep -q 'ERROR \[find-dotclaude-start-path\]' <<<"$u_out" && u_ok=true || u_ok=false
+assert "U: taskwarrior- and health-plugin rules match under plugins/ (#3677)" "$u_ok"
+
+# V. unresolvable words -> ERROR on all four lines, substituted ones clean
+v_out="$(run_lint variable)"
+v_hits="$(grep -c 'ERROR \[variable-in-context\]' <<<"$v_out" || true)"
+[ "$v_hits" -eq 4 ] && v_ok=true || v_ok=false
+assert "V: a shell variable or \$(...) in a span is ERROR (#3677; found $v_hits of 4)" "$v_ok"
+v2_out="$(run_lint substituted)"
+grep -q 'All context commands OK' <<<"$v2_out" && v2_ok=true || v2_ok=false
+assert "V2: \$ARGUMENTS, \$1 and \${CLAUDE_SKILL_DIR} are NOT flagged" "$v2_ok"
+
+# W. a sample span in prose
+w_out="$(run_lint sample)"
+grep -q 'ERROR \[sample-span-in-prose\]' <<<"$w_out" && w_ok=true || w_ok=false
+assert "W: an ellipsis sample span in prose is ERROR [sample-span-in-prose] (#3677)" "$w_ok"
 
 echo "----"
 echo "PASS=$pass_count FAIL=$fail_count"

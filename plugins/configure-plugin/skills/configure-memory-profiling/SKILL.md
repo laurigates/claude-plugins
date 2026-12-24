@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 description: "Memory profiling with pytest-memray for Python. Use when setting up memory profiling, adding CI memory regression detection, or setting memory thresholds."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(uv add *), Bash(uv run pytest *), Bash(uv run memray flamegraph *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(uv add *), Bash(uv run pytest *), Bash(uv run memray flamegraph *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--threshold <mb>] [--native]"
 argument-hint: "[--check-only] [--fix] [--threshold <mb>] [--native]"
 name: configure-memory-profiling
@@ -27,9 +27,9 @@ Check and configure memory profiling infrastructure for Python projects using py
 
 - Project root: !`pwd`
 - Python project: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'setup.py' \)`
-- pytest-memray installed: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'requirements*.txt' \) -exec grep 'pytest-memray' {} +`
-- memray installed: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'requirements*.txt' \) -exec grep 'memray' {} +`
-- Conftest fixtures: !`find . -path '*/tests/*' -maxdepth 2 -name 'conftest.py' -exec grep -l 'memray' {} +`
+- pytest-memray installed: !`grep -s 'pytest-memray' pyproject.toml requirements.txt requirements-dev.txt || true`
+- memray installed: !`grep -s 'memray' pyproject.toml requirements.txt requirements-dev.txt || true`
+- Conftest fixtures: !`grep -ls 'memray' tests/conftest.py || true`
 - Memory test files: !`find . -path '*/tests/*' -maxdepth 3 \( -name '*memory*' -o -name '*memray*' \)`
 - Benchmark tests: !`find . -path '*/tests/*' -maxdepth 3 -type d -name 'benchmarks'`
 - CI workflows: !`find . -path '*/.github/workflows/*' -maxdepth 3 -name '*memory*'`

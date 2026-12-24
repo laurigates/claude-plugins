@@ -14,9 +14,10 @@
 # 8. git log -n N shorthand (use --max-count=N)
 # 9. gh repo view uses GitHub GraphQL API (TLS-sensitive, fails in proxy/offline envs)
 # 10. test -f / test -d require Bash permission not granted to context commands (use find)
-# 11. grep with multiple hardcoded filenames fails when files don't exist (use find -exec grep)
+# 11. grep with multiple hardcoded filenames fails when files don't exist
+#      (use `grep -s ... file1 file2 || true`)
 # 11b. grep against a single hardcoded file/path aborts the skill when the file is absent
-#      (ugrep/grep warn to stderr on missing file); use find -exec grep (find-exec ends in {} +)
+#      (exit 2, even with -s); use `grep -s PATTERN FILE || true`
 # 12. find/jq on home-directory paths (~/, $HOME) blocked by sandbox security restrictions
 # 13. gh issue/pr list without -R fails in repos without remotes ("no git remotes found")
 # 14. command -v <tool> in context: 'command' is a builtin, not covered by Bash(<tool> *)
@@ -34,6 +35,12 @@
 #     basename (use -path) (issue #3438)
 # 20. an optional binary's `<tool> version` probe in context aborts the skill
 #     with "command not found" when the tool is absent (issue #3873)
+# 21. find -exec/-execdir/-ok/-delete in context: a Bash(find *) grant does not
+#     cover it, so the permission check fails and the skill does not load
+#     (issue #3677; measured on Claude Code 2.1.200, 2.1.300 and 2.1.358)
+# 22. a shell variable or $(...) in a `!` command: the permission check cannot
+#     resolve it, so the skill does not load. Same for a sample span with an
+#     ellipsis: the harness runs every span, in prose and fences too (#3677)
 #
 # Exit codes:
 #   0 - no issues
@@ -136,24 +143,59 @@ check_pattern ERROR \
 # Regression: blueprint-curate-docs used `grep -m1 ... package.json pyproject.toml requirements.txt` (PR #TBD)
 check_pattern ERROR \
   "grep-hardcoded-multi-file" \
-  '^- .*!`[^`]*grep [^`]* [a-zA-Z_-]*\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\) [a-zA-Z_-]*\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\)' \
-  "replace with find -exec grep: 'find . -maxdepth 1 \\( -name f1 -o -name f2 \\) -exec grep pattern {} +'"
+  '^- .*!`[^`]*grep [^`]* [a-zA-Z_-]*\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\) [a-zA-Z_-]*\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\)[^`|]*`' \
+  "tolerate missing files: 'grep -s PATTERN f1 f2 || true'"
 
 # grep against a single hardcoded file/path writes to stderr when the file is absent,
 # which aborts the skill before its body runs. (The user's grep is often ugrep, which
-# warns to stderr even for -l/-q.) Use find -exec grep so a missing file yields empty
-# output + exit 0. The find -exec form ends in `{} +`, so it does not match this rule.
+# warns to stderr even for -l/-q.) `grep -s ... || true` yields empty output and exit 0
+# when the file is missing; a command that ends in `|| true` does not match this rule.
+# The filename part used `+`, a literal plus in a basic regex, so the rule never
+# matched anything until #3677.
 # Regression: configure-all used `grep -m1 "^standards_version:" .project-standards.yaml`
 # and ~30 sibling context greps across ~17 skills did the same (issue: configure-all abort)
 check_pattern ERROR \
   "grep-hardcoded-single-file" \
-  '^- .*!`[^`]*grep [^`]*[A-Za-z0-9_./*-]+\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\|md\|lock\|xml\|gitignore\)[^`{]*`' \
-  "use find -exec grep: 'find DIR -maxdepth 1 -name FILE -exec grep PATTERN {} +' (empty output, exit 0 when missing)"
+  '^- .*!`[^`]*grep [^`]*[A-Za-z0-9_./*-]*\.\(json\|toml\|txt\|yaml\|yml\|cfg\|ini\|md\|lock\|xml\|gitignore\)[^`|]*`' \
+  "tolerate a missing file: 'grep -s PATTERN FILE || true' (empty output, exit 0)"
 
 check_pattern ERROR \
   "grep-hardcoded-bare-file" \
-  '^- .*!`[^`]*grep [^`]*[[:space:]]\(Makefile\|Dockerfile\|Gemfile\|Rakefile\)[^`{]*`' \
-  "use find -exec grep: 'find . -maxdepth 1 -name Makefile -exec grep PATTERN {} +' (empty output, exit 0 when missing)"
+  '^- .*!`[^`]*grep [^`]*[[:space:]]\(Makefile\|Dockerfile\|Gemfile\|Rakefile\)[^`|]*`' \
+  "tolerate a missing file: 'grep -s PATTERN Makefile || true' (empty output, exit 0)"
+
+# find -exec / -execdir / -ok / -okdir / -delete / -fprint in context: Claude Code
+# does not cover these with a Bash(find *) rule, nor with Bash(find * -exec grep *),
+# so the permission check of the `!` command fails and the skill never loads. Auto
+# mode defers the command to the model instead, and bypass mode runs it, which is
+# why this stayed unnoticed. This linter used to recommend the shape.
+# Regression: 45 Context lines in 25 skills (issue #3677)
+check_pattern ERROR \
+  "find-exec-in-context" \
+  '^- .*!`[^`]*find [^`]* -\(exec\|execdir\|ok\|okdir\|delete\|fprint[0f]*\|fls\)\($\|[^a-z]\)' \
+  "no find grant covers it, so the skill fails to load; use 'grep -s PATTERN FILE || true', or 'grep -rs --include=GLOB PATTERN DIR || true'"
+
+# A shell variable or command substitution in a `!` span, and a sample span that
+# only illustrates the syntax. The harness runs every span in the file, so these
+# rules are not anchored to "- ". $ARGUMENTS, $0-$9 and ${CLAUDE_*} are replaced
+# before the check and stay allowed.
+# Regression: test-full (`echo "CI=$CI"`), configure-readme (`basename $(pwd)`),
+# cargo-worktree-builds, gh-cli-agentic (a fenced example), and session-distill,
+# session-spinup and health-agentic-audit (an ellipsis span in prose) (issue #3677)
+while IFS= read -r match; do
+  var_file="${match%%:*}"; match="${match#*:}"
+  var_line="${match%%:*}"; var_content="${match#*:}"
+  stripped="$(sed -E 's/\$\{CLAUDE_[A-Z_]+\}//g; s/\$\{?ARGUMENTS(\[[0-9]+\])?\}?//g' <<<"$var_content")"
+  if grep -qE '!`[^`]*\$(\(|\{?[A-Za-z_])' <<<"$stripped"; then
+    report ERROR "variable-in-context" "$var_file" "$var_line" "$var_content" \
+      "the permission check cannot resolve a shell variable or \$(...), so the skill fails to load; run it in a step of the skill body, or use 'printenv NAME || true' with a Bash(printenv NAME) grant"
+  fi
+done < <(grep -rnE '!`[^`]*\$(\(|\{?[A-Za-z_])' --include='SKILL.md' --include='skill.md' --exclude-dir='worktrees' --exclude-dir='node_modules' --exclude-dir='dist' . 2>/dev/null || true)
+
+check_pattern ERROR \
+  "sample-span-in-prose" \
+  '!`\(…\|\.\.\.\)`' \
+  "the harness runs every exclamation-mark-backtick span, so the skill fails to load; describe the syntax in words"
 
 # test -f / test -d require Bash permission that context commands don't have
 # Regression: ci-autofix-reusable used `test -f path && echo "EXISTS" || echo "MISSING"` (issue #899)
@@ -272,7 +314,7 @@ check_taskwarrior_context_probe() {
     probe_file="${match%%:*}"; match="${match#*:}"
     probe_line="${match%%:*}"; probe_content="${match#*:}"
     report ERROR "$rule" "$probe_file" "$probe_line" "$probe_content" "$fix"
-  done < <(grep -rn "$pattern" --include='SKILL.md' --include='skill.md' ./taskwarrior-plugin 2>/dev/null || true)
+  done < <(grep -rn "$pattern" --include='SKILL.md' --include='skill.md' ./plugins/taskwarrior-plugin 2>/dev/null || true)
 }
 
 check_taskwarrior_context_probe \
@@ -308,7 +350,7 @@ while IFS= read -r match; do
   hp_line="${match%%:*}"; hp_content="${match#*:}"
   report ERROR "find-dotclaude-start-path" "$hp_file" "$hp_line" "$hp_content" \
     "start the walk from '.' so it tolerates a missing .claude/: find . -maxdepth 2 -path '*/.claude/settings.json'"
-done < <(grep -rn '^- .*!`find \.claude' --include='SKILL.md' --include='skill.md' ./health-plugin 2>/dev/null || true)
+done < <(grep -rn '^- .*!`find \.claude' --include='SKILL.md' --include='skill.md' ./plugins/health-plugin 2>/dev/null || true)
 
 # Escaped single quotes (\'file\') in context commands: the shell does not
 # strip them, so the quote characters reach the command as part of the argument
@@ -347,10 +389,12 @@ check_pattern WARN \
 
 # || operator in context commands
 # Regression: ci-autofix-reusable used `test -f path && echo "EXISTS" || echo "MISSING"` (issue #899)
+# `|| true` is allowed: it loads in every mode on Claude Code 2.1.200 to 2.1.358,
+# and without it a grep on a missing file exits 2 and aborts the skill (issue #3677)
 check_pattern WARN \
   "shell-operator-or" \
-  '^- .*!`[^`]* || [^`]*`' \
-  "remove || fallback; failed commands produce empty output which is handled gracefully"
+  '^- .*!`[^`]* || \([^t`]\|t[^r`]\)[^`]*`' \
+  "remove || fallback (only '|| true' is allowed); use 'grep -s PATTERN FILE || true' for an optional file"
 
 # jq on .claude/settings.json which may not exist (stderr error, and 2>/dev/null is blocked)
 # Regression: health-audit used `jq ... .claude/settings.json` which fails when file is missing (PR #TBD)

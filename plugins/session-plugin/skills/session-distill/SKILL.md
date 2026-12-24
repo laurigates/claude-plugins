@@ -5,7 +5,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *),
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -40,8 +40,7 @@ Before proposing any artifact, evaluate: Does it update an existing one? Does an
 - Justfile: !`find . -maxdepth 1 \( -name 'justfile' -o -name 'Justfile' \) -print -quit`
 - Rules directory: !`find . -path '*/.claude/rules/*' -name '*.md' -type f -not -path '*/.claude/worktrees/*'`
 
-Harnesses that don't execute `` !`…` `` context commands show these lines as
-text; in that case run the three `find` commands yourself before Step 1.
+Harnesses that don't execute Context commands show these lines as text; in that case run the three `find` commands yourself before Step 1.
 
 ## Parameters
 

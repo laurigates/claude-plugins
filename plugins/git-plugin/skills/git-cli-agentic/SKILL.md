@@ -4,7 +4,7 @@ description: "Machine-readable git output for scripts: status --porcelain=v2, di
 user-invocable: false
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(git remote *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git restore *), Read
 created: 2025-01-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -326,7 +326,7 @@ git push -u origin HEAD
 
 ## Error Handling in Context
 
-Use `2>/dev/null` to suppress errors in context expressions (do NOT use `||` fallbacks - blocked by Claude Code 2.1.7+):
+A `## Context` command that exits non-zero stops the skill from loading. `2>/dev/null` hides the message but not the exit code; end a command that may fail with `|| true`. These exit 0 in any repository:
 
 ```markdown
 - Git status: !`git status --porcelain=v2 --branch`
