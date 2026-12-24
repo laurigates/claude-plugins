@@ -145,7 +145,7 @@ Everything the owner skill states that is not listed in this table applies verba
 | `repositories.tf` entry | `release_please = true` and **no registry flag** — see below |
 | PR title | `feat: adopt foundryvtt-initiative-tweaks` |
 | What merging the PR pushes | The release-please App credentials only (no registry token) |
-| Phase 5 verification | `gh api repos/<owner>/foundryvtt-initiative-tweaks/actions/variables/RELEASE_PLEASE_APP_ID --jq .name` — it should echo the variable name. Skip the owner's `gh secret list` probe; there is no registry secret to find. |
+| Phase 5 verification | `gh api repos/<owner>/foundryvtt-initiative-tweaks/actions/variables/RELEASE_PLEASE_CLIENT_ID --jq .name` — it should echo the variable name. Skip the owner's `gh secret list` probe; there is no registry secret to find. |
 
 The entry to add under the active repositories `locals` block, beside the other
 `foundryvtt-*` entries (mirror `foundryvtt-mcp`):
@@ -203,7 +203,7 @@ Record durable follow-ups in the user's FoundryVTT taskwarrior project per
 
 ## Failure modes specific to FoundryVTT
 
-The gitops-side failures (empty release-please `app-id`, `403 Resource not
+The gitops-side failures (empty release-please `client-id`, `403 Resource not
 accessible by integration`, a plan that *creates* instead of *imports*, a red
 `just check` in gitops) are diagnosed in the owner skill's table. Foundry adds
 one of its own:

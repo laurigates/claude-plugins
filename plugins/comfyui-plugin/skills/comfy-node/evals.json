@@ -52,7 +52,7 @@
         {
           "assertion": "Verifies the applied wiring",
           "check": "regex",
-          "pattern": "REGISTRY_ACCESS_TOKEN|gh secret list|RELEASE_PLEASE_APP_ID"
+          "pattern": "REGISTRY_ACCESS_TOKEN|gh secret list|RELEASE_PLEASE_CLIENT_ID"
         },
         {
           "assertion": "Plans the import-block removal",

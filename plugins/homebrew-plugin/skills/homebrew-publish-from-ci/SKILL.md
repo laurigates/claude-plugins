@@ -33,7 +33,7 @@ Nothing here assumes an owner, tap, App or secrets layout.
 |------|---------------------|
 | Tap repository | `tap = "<owner>/homebrew-<name>"` in `dist-workspace.toml` |
 | Owner | `git remote get-url origin` |
-| App ID variable and key secret names | Existing workflows; otherwise propose `HOMEBREW_TAP_APP_ID` / `HOMEBREW_TAP_PRIVATE_KEY` |
+| App client ID variable and key secret names | Existing workflows; otherwise propose `HOMEBREW_TAP_CLIENT_ID` / `HOMEBREW_TAP_PRIVATE_KEY` |
 | How the App's credentials reach repo settings | **Ask**: by hand in the repo settings, as organization secrets, or through infrastructure as code. Users differ |
 
 When an answer holds across the user's repositories (the App, the secret
@@ -91,9 +91,9 @@ jobs:
       PLAN: ${{ inputs.plan }}
     steps:
       - id: app-token
-        uses: actions/create-github-app-token@v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.HOMEBREW_TAP_APP_ID }}
+          client-id: ${{ vars.HOMEBREW_TAP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_PRIVATE_KEY }}
           owner: <owner>
           repositories: homebrew-tap
@@ -132,10 +132,9 @@ the `.rb` files are staged.
 
 Notes on the job:
 
-- **`app-id:` vs `client-id:`.** `create-github-app-token` marks `app-id` as
-  deprecated in favour of `client-id`, but actionlint 1.7.12 rejects
-  `client-id` as an unknown input and requires `app-id`. Use whichever the repo's lint accepts, and
-  note the other in a comment.
+- **Keep the SHA pin on `create-github-app-token`.** The action deprecates
+  `app-id` in favour of `client-id`, but actionlint 1.7.12 rejects `client-id`
+  on a version tag. It does not check inputs on a SHA ref.
 - **Commit identity.** Keep the `Commit identity` step: a runner has no git
   identity, so the commit step fails without one. The `app-slug` output plus the bot user id makes them read as
   `<slug>[bot]` and link to the App.

@@ -1032,7 +1032,7 @@ rm -rf "$wfc_dir"
 
 
 # --- (a) configure-release-please: @v5 is the standard (#2757) --------------
-RP_TOKENS='Token: `create-github-app-token` reading `RELEASE_PLEASE_APP_ID`.
+RP_TOKENS='Token: `create-github-app-token` reading `RELEASE_PLEASE_CLIENT_ID`.
 - A `0.0.0` entry with no release tag and no `initial-version` is a FAIL.
 3. **Missing manifest**: Create with `0.0.0` and set `initial-version` in the config.'
 RP_INITIAL='Set "initial-version": "0.1.0" before the first tag.'
@@ -1074,7 +1074,7 @@ assert_absent "release-please: the fixed manifest bootstrap raises no #3301 issu
 # (a2) #3301: the pre-fix manifest bootstrap — `0.0.0` with no initial-version,
 # and the "placeholder" sentence in REFERENCE.md — must fail on every axis.
 RP_SKILL_OLD="- Action version: \`googleapis/release-please-action@v5\`
-Token: \`create-github-app-token\` reading \`RELEASE_PLEASE_APP_ID\`.
+Token: \`create-github-app-token\` reading \`RELEASE_PLEASE_CLIENT_ID\`.
 3. **Missing manifest**: Create with initial version \`0.0.0\`"
 RP_REF_OLD='```yaml
 steps:
