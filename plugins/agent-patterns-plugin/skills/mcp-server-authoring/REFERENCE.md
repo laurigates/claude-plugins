@@ -26,8 +26,8 @@ Design rules that apply to every primitive:
 
 ### Prompt or skill
 
-In Claude Code a prompt is a command the user types (`/my-server:review`, or
-`/mcp__my-server__review`). It is not in what the model is sent (checked with
+In Claude Code a prompt is a command the user types (`/<server>:<prompt>`,
+or `/mcp__<server>__<prompt>`). It is not in what the model is sent (checked with
 2.1.358), so guidance the model should find by itself does not belong in one.
 
 A server can deliver that guidance as a skill, through the
