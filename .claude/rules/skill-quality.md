@@ -1,6 +1,6 @@
 ---
 created: 2026-03-02
-modified: 2026-11-06
+modified: 2026-12-24
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -64,6 +64,11 @@ that disambiguation is what the judges credited it for. Drop it when the
 | Specific scenario A | Alternative scenario |
 | Specific scenario B | Alternative scenario |
 ```
+
+Make each row a contrast: put next to the scenario a look-alike request that
+should go to X, not an unrelated one. Models that know a rule still misjudge
+when it applies (arXiv 2612.28209), and the look-alike is where that shows. The
+Tier 1.5 trigger evals (`skill-evaluation.md`) test it with the same near-misses.
 
 ### 2. Agentic Optimizations Table (optional)
 
