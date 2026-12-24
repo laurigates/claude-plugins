@@ -85,11 +85,11 @@ MODAL_KIT_PKG = "@laurigates/comfy-modal-kit"
 # on those imports.
 MODAL_KIT_VERSION = "^0.14.0"
 
-# Pinned tool versions — kept in ONE place so the biome pin can never drift
-# between biome.json, the pre-commit hook, CI, and the justfile. The previous
-# template pinned an old 1.x biome in the pre-commit hook while biome.json/CI
-# were on 2.x, and the pre-commit hook surfaced that mismatch as a config-parse
-# failure. The regression check in scripts/plugin-compliance-check.sh asserts
+# The biome.json schema and the package.json floor. The pre-commit hook, CI and
+# the justfile name no version: they run the Biome that bun.lock resolves. When
+# each carried its own pin, Renovate bumped them separately and packs ended up
+# with three different Biome versions (2.4.15 in `just lint`, 2.6.9 in the lock,
+# 2.6.11 in CI; measured 2026-12-24). The regression check in scripts/plugin-compliance-check.sh asserts
 # every generated biome pin stays on this single version.
 BIOME_VERSION = "2.4.15"
 # Floor at 1.60 (issue #3705), matching the fleet. The floor matters more than
@@ -1309,20 +1309,31 @@ typecheck:
 [group: "quality"]
 lint:
     uv run ruff check .
-    bunx @biomejs/biome@@@BIOME_VERSION@@ check
+    uv run ruff format --check .
+    bunx biome check
 
 # Auto-format Python + TS/JSON.
 [group: "quality"]
 format:
     uv run ruff format .
     uv run ruff check --fix .
-    bunx @biomejs/biome@@@BIOME_VERSION@@ check --write
+    bunx biome check --write
 
 # Run the full test suite (pytest + Vitest).
 [group: "quality"]
 test:
     uv run pytest -v
     bun run test
+
+# Vitest with the coverage thresholds from vitest.config.js, as CI runs it.
+[group: "quality"]
+coverage:
+    bun run test:coverage
+
+# Remove caches, installed packages and coverage output (web/dist is committed and stays).
+[group: "quality"]
+clean:
+    rm -rf node_modules coverage .pytest_cache .ruff_cache .venv
 
 # Typecheck + build + lint + test in one shot — the local CI gate.
 [group: "quality"]
@@ -1403,6 +1414,7 @@ PACKAGE_JSON = """\
     "build": "bun build ./src/index.ts --target browser --format esm --banner '@@BUNDLE_BANNER@@' --outdir web/dist --external '/scripts/*'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "lint": "biome check",
     "knip": "knip"
@@ -1411,7 +1423,8 @@ PACKAGE_JSON = """\
     "typescript": "^5.7.0",
     "@comfyorg/comfyui-frontend-types": "@@COMFY_FRONTEND_TYPES_VERSION@@",
     "@biomejs/biome": "^@@BIOME_VERSION@@",
-    "vitest": "^4.1.7",@@JSDOM_DEV_DEP@@
+    "vitest": "^4.1.7",
+    "@vitest/coverage-v8": "^4.1.7",@@JSDOM_DEV_DEP@@
     "knip": "^5.0.0"
   }
 }
@@ -1426,6 +1439,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      reporter: ["text", "lcov"],
+      // Floors under the level when they were set; raise them as tests are added.
+      thresholds: { statements: 10, branches: 0, functions: 10, lines: 10 },
+    },
     include: ["tests/js/**/*.test.js"],
     environment: "node",
   },
@@ -1919,9 +1939,9 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
       - name: Ruff check
-        run: uvx ruff check .
+        run: uv run --locked --only-group dev ruff check .
       - name: Ruff format check
-        run: uvx ruff format --check .
+        run: uv run --locked --only-group dev ruff format --check .
 
   lint-js:
     name: Lint & format (TypeScript/JSON)
@@ -1929,11 +1949,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup Biome
+        # Installs the version bun.lock resolves, so CI, the hook and `bun run lint` agree.
         uses: biomejs/setup-biome@v2
-        with:
-          # Pin to the schema version declared in biome.json. Bump in lockstep
-          # with a config migration via `biome migrate` when upgrading.
-          version: @@BIOME_VERSION@@
       - name: Biome check
         run: biome check .
 
@@ -1988,7 +2005,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Run Vitest
-        run: bun run test
+        run: bun run test:coverage
 
   security:
     name: Security scanning
@@ -2132,7 +2149,7 @@ jobs:
     steps:
       - name: Generate GitHub App Token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
@@ -2229,35 +2246,56 @@ RP_CONFIG = """\
 RP_MANIFEST = '{\n  ".": "0.1.0"\n}\n'
 
 PRE_COMMIT = """\
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+# Generated files.
+exclude: ^((.*/)?CHANGELOG\\.md$|web/dist/)
+
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
-    hooks:
-      - id: ruff-check
-        args: [--fix]
-      - id: ruff-format
-
-  - repo: https://github.com/biomejs/pre-commit
-    rev: v0.6.1
-    hooks:
-      - id: biome-check
-        # Match the biome.json schema (2.4.x) and CI's setup-biome pin so the
-        # pre-commit hook understands the 2.x config (e.g. files.includes).
-        additional_dependencies: ["@biomejs/biome@@@BIOME_VERSION@@"]
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
-      - id: check-json
-      - id: check-yaml
-      - id: end-of-file-fixer
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
       - id: check-added-large-files
-
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.24.3
+    rev: v8.30.1
     hooks:
       - id: gitleaks
+  # The project's own Ruff, so the hook and CI format the same way.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+  # The Biome from package.json, so the hook and `bun run lint` agree.
+  - repo: local
+    hooks:
+      - id: biome-check
+        name: biome check
+        entry: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
+        language: system
+        types_or: [javascript, jsx, ts, tsx, json]
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
 """
 
 GITIGNORE = """\
@@ -2274,7 +2312,9 @@ node_modules/
 coverage/
 
 # Editor
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 *.swp
 *.swo
@@ -2286,6 +2326,12 @@ Thumbs.db
 # Local notes / scratch
 TODO.local.md
 NOTES.local.md
+
+# Claude Code runtime state (managed by /configure:gitignore)
+.claude/worktrees/
+/worktrees/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
 """
 
 # Trims the Comfy Registry tarball to runtime-only files. Fully static (no
@@ -2335,6 +2381,9 @@ release-please-config.json
 .release-please-manifest.json
 renovate.json
 .gitattributes
+/.vscode/
+.editorconfig
+.project-standards.yaml
 .gitignore
 justfile
 CLAUDE.md
@@ -2361,7 +2410,93 @@ GITATTRIBUTES = (
     "# collapse/exclude in GitHub diffs+stats, suppress the noisy minified textual diff,\n"
     "# and keep current-branch copy on merge (the bundle is regenerated, never hand-merged).\n"
     "web/dist/** linguist-generated=true -diff -merge\n"
+    "\n"
+    "# Generated: collapsed in diffs, left out of language stats.\n"
+    ".release-please-manifest.json linguist-generated\n"
+    "CHANGELOG.md linguist-generated\n"
 )
+
+EDITORCONFIG = """\
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc}]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+[*.toml]
+indent_style = space
+indent_size = 4
+
+[*.{sh,bash}]
+indent_style = space
+indent_size = 4
+
+[{justfile,Justfile,*.just}]
+indent_style = space
+indent_size = 4
+
+# Two trailing spaces are a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false
+"""
+
+VSCODE_SETTINGS = r"""{
+  "editor.formatOnSave": true,
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "[javascript]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "editor.codeActionsOnSave": {
+    "source.fixAll.biome": "explicit",
+    "source.organizeImports.biome": "explicit"
+  },
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  }
+}
+"""
+
+VSCODE_EXTENSIONS = """\
+{
+  "recommendations": [
+    "editorconfig.editorconfig",
+    "biomejs.biome",
+    "charliermarsh.ruff",
+    "ms-python.python",
+    "github.vscode-github-actions",
+    "timonwong.shellcheck",
+    "nefrob.vscode-just-syntax"
+  ]
+}
+"""
 
 LICENSE = """\
 MIT License
@@ -3387,6 +3522,9 @@ def build_file_map(
         ".gitignore": GITIGNORE,
         ".comfyignore": COMFYIGNORE,
         ".gitattributes": GITATTRIBUTES,
+        ".editorconfig": EDITORCONFIG,
+        ".vscode/settings.json": VSCODE_SETTINGS,
+        ".vscode/extensions.json": VSCODE_EXTENSIONS,
         "release-please-config.json": RP_CONFIG,
         ".release-please-manifest.json": RP_MANIFEST,
         "renovate.json": RENOVATE_JSON,

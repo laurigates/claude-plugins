@@ -17,7 +17,7 @@ dev deps), `.github/workflows/` (`ci.yml`, `publish.yml`, `release-please.yml`,
 autodiscover App; there is deliberately no repo-local `renovate.yml`, which
 would be a second runner opening its own Dependency Dashboard issue), strict
 `tsconfig.json`,
-`biome.json`, `knip.json`, `.pre-commit-config.yaml`,
+`biome.json`, `knip.json`, `.pre-commit-config.yaml`, `.editorconfig`, `.vscode/`,
 `release-please-config.json` (carrying the `uv.lock` `toml` updater) + manifest,
 `vitest.config.js`, `package.json`
 (bun scripts; modal variants add `@laurigates/comfy-modal-kit`; the build
@@ -79,9 +79,10 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   left `comfyui-touch-shim` shipping the raw 512×512 full-bleed placeholder).
   Edit the SVG and re-run `just assets` to keep the PNG in sync.
 - Action/tool versions in the generated workflows mirror the reference packs as
-  of scaffolding; Renovate bumps them. The biome pin is
-  single-sourced in `scaffold.py`'s `BIOME_VERSION` constant so biome.json,
-  pre-commit, CI, and the justfile never drift (a guard in
+  of scaffolding; Renovate bumps them. The pre-commit
+  hooks, CI and the justfile run the Ruff and Biome versions from `uv.lock` and
+  `bun.lock`, so commit both lockfiles. `scaffold.py`'s `BIOME_VERSION` sets only
+  the biome.json schema and the package.json floor (a guard in
   `scripts/plugin-compliance-check.sh` enforces this).
 - **bun is pinned by `.bun-version`** (from `scaffold.py`'s `BUN_VERSION`), and
   every `setup-bun` step reads it via `bun-version-file`. CI diffs the committed
@@ -100,4 +101,3 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   pytest + vitest gate covers pure helpers only; modal DOM is otherwise left to
   the manual browser smoke matrix — which is exactly the gap that let an
   empty-modal bug ship green. (`vitest --environment jsdom`.)
-

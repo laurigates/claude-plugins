@@ -86,7 +86,7 @@ Scaffold a new ComfyUI custom-node repository ready for implementation, in the
   ["web/dist"]` force-ships the built output)
 - CI + release-please + publish GitHub Actions (CI runs `tsc` + `bun build`;
   `publish.yml` builds before publishing)
-- strict `tsconfig.json` + ruff / biome / knip / pre-commit config
+- strict `tsconfig.json` + ruff / biome / knip / pre-commit / editor config
 - vitest (imports the `.ts` source) + pytest harness
 - `src/index.ts` + `src/comfyui-shims.d.ts`, `__init__.py`
   (`WEB_DIRECTORY = "./web/dist"`), `CLAUDE.md`, and a migration ADR

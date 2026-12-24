@@ -869,7 +869,7 @@ docker run --rm -v "$(pwd)/docs:/out" -v "$(pwd)/screenshots/capture.mjs:/opt/sc
 
 - **`ARG COMFYUI_REF`** (`Dockerfile`) - the ComfyUI release pins the frontend
   bundle the render depends on.
-- **Playwright version** - pinned in BOTH `Dockerfile` (`FROM ...playwright:v@@PW@@-noble`)
+- **Playwright version** - pinned in BOTH `Dockerfile` (the `FROM mcr.microsoft.com/playwright` tag)
   and `package.json`. Keep them in lockstep; bump together.
 
 ## Don't hand-edit `docs/@@OUT@@`
