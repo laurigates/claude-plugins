@@ -28,7 +28,7 @@ Subagents and safety hooks are generated from the checkout into a temporary
 directory and compared file by file with the installed copies, so an install that
 exists but predates the current plugins is reported.
 
-| Surface | pi | agy | OpenCode 1.x |
+| Surface | pi | agy | OpenCode |
 |---|---|---|---|
 | CLI version | `mise upgrade`, when mise provides it | `agy update` | `mise upgrade`, when mise provides it |
 | Skills | adapter in `settings.json` | every plugin in `skills.json`, no dead paths | adapter and `permission.skill: deny` in `opencode.json` |
@@ -38,9 +38,10 @@ exists but predates the current plugins is reported.
 
 `agy update` has no dry run, so `harness-check` only prints agy's version.
 
-**OpenCode 2.x** loads neither the adapter (it wants a plugin directory) nor the
-generated hook plugins (they have no v2 default export). `harness-sync` reports
-that and writes nothing for it.
+OpenCode 1.18.29 and later and 2.x are set up the same way: one adapter entry and
+one set of hook plugins serve both. An older OpenCode is an error, and nothing is
+written for it. An adapter entry that names `adapters/opencode/index.ts`, which
+OpenCode 2 skips, is replaced by one that names the directory; its options stay.
 
 The checkout itself is reported when it is behind `origin/main` or on another
 branch, but not changed.
@@ -80,8 +81,6 @@ safety hooks stay in use, so sync keeps them current.
 `setup-pi`, `setup-antigravity` and `setup-opencode` record the scope and then run
 this sync, so they follow the same rules. The single-surface `install-*` recipes
 copy without the record and replace an agent of the same name.
-
-An OpenCode 1.x CLI is not upgraded to 2.x.
 
 It refuses to write from a linked worktree, whose content may be unmerged and
 whose path disappears when the branch lands.

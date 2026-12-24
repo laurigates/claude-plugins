@@ -14,6 +14,8 @@
 #   (d) prompt/agent hooks and unsupported events are skipped, not broken.
 #   (e) --plugin NAME limits the export to those plugins; a selection with no
 #       hooks writes no plugins/ dir and reports STATUS=OK.
+#   (f) the default export runs the hooks through both OpenCode majors' entry
+#       points: block, path matcher, appended note, fail-open (#4173).
 set -uo pipefail
 
 test_script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -355,6 +357,104 @@ pf_none="$(python3 "$test_generator" "$test_repo_root" "$test_tmp/pf-none" --plu
 check "plugin filter: a plugin with no hooks exits 0 with STATUS=OK" \
     bash -c "[ $pf_rc -eq 0 ] && grep -qx 'STATUS=OK' <<<\"\$1\" && grep -qx 'EXPORTED_HOOKS=0' <<<\"\$1\"" _ "$pf_none"
 check_not "plugin filter: a plugin with no hooks writes no plugins/ dir" test -e "$test_tmp/pf-none/plugins"
+
+# --- (f) both OpenCode majors run the hooks (#4173) ------------------------------
+# One generated file, driven through each entry point with the event shapes of
+# OpenCode 1.19.6 and 2.6.7: `server` returns a hook object, `setup` registers.
+if command -v node >/dev/null 2>&1; then
+    run_root="$test_tmp/run-root"
+    mkdir -p "$run_root/plugins/run-plugin/hooks"
+    cat > "$run_root/plugins/run-plugin/hooks/block.sh" <<'SH'
+#!/usr/bin/env bash
+input="$(cat)"
+case "$input" in
+  *'"tool_name":"Bash"'*forbidden*) echo "no: $(jq -r .session_id <<<"$input")" >&2; exit 2 ;;
+esac
+SH
+    cat > "$run_root/plugins/run-plugin/hooks/docs.sh" <<'SH'
+#!/usr/bin/env bash
+echo "docs: $(jq -r .tool_input.file_path)" >&2
+exit 2
+SH
+    cat > "$run_root/plugins/run-plugin/hooks/note.sh" <<'SH'
+#!/usr/bin/env bash
+jq -c '{hookSpecificOutput: {additionalContext: ("saw " + .tool_response.output)}}'
+SH
+    # Exits without reading stdin, and one that crashes: neither may block.
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$run_root/plugins/run-plugin/hooks/deaf.sh"
+    printf '#!/usr/bin/env bash\nexit 7\n' > "$run_root/plugins/run-plugin/hooks/crash.sh"
+    cat > "$run_root/plugins/run-plugin/hooks.json" <<'JSON'
+{"hooks": {
+  "PreToolUse": [
+    {"matcher": "Bash", "hooks": [
+      {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/deaf.sh\""},
+      {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/crash.sh\""},
+      {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/block.sh\""}]},
+    {"matcher": "Write(docs/**)", "hooks": [
+      {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/docs.sh\""}]}],
+  "PostToolUse": [{"matcher": "Bash", "hooks": [
+    {"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/note.sh\""}]}]
+}}
+JSON
+    python3 "$test_generator" "$run_root" "$test_tmp/run-out" >/dev/null
+    cp "$test_tmp/run-out/plugins/run-plugin-hooks.js" "$test_tmp/run-out/plugins/run.mjs"
+    cat > "$test_tmp/drive.mjs" <<'JS'
+const [, , file, dir] = process.argv;
+const plugin = (await import(file)).default;
+const caught = async (run) => {
+  try {
+    await run();
+    return "allowed";
+  } catch (err) {
+    return err.message;
+  }
+};
+const say = (key, value) => console.log(`${key}=${value}`);
+
+const v1 = await plugin.server({ directory: dir });
+const v1Before = (tool, args) =>
+  caught(() => v1["tool.execute.before"]({ tool, sessionID: "s1", callID: "c1" }, { args }));
+say("V1_BLOCK", await v1Before("bash", { command: "forbidden" }));
+say("V1_PATH", await v1Before("write", { filePath: `${dir}/docs/a.md` }));
+say("V1_ALLOW", await v1Before("bash", { command: "ls" }));
+const v1Out = { output: "listing" };
+await v1["tool.execute.after"]({ tool: "bash", sessionID: "s1", callID: "c1" }, v1Out);
+say("V1_AFTER", v1Out.output.replace(/\n+/g, "|"));
+
+const hooks = {};
+await plugin.setup({
+  location: { directory: dir },
+  tool: { hook: async (name, run) => (hooks[name] = run) },
+});
+const v2Before = (tool, input) =>
+  caught(() => hooks["execute.before"]({ tool, sessionID: "s2", id: "c2", input }));
+say("V2_BLOCK", await v2Before("shell", { command: "forbidden" }));
+say("V2_PATH", await v2Before("write", { path: "docs/a.md" }));
+say("V2_OTHER_PATH", await v2Before("write", { path: "src/a.md" }));
+say("V2_ALLOW", await v2Before("shell", { command: "ls" }));
+const after = async (status) => {
+  const event = {
+    tool: "shell",
+    sessionID: "s2",
+    id: "c2",
+    input: { command: "ls" },
+    status,
+    result: { content: [{ type: "text", text: "listing" }] },
+  };
+  await hooks["execute.after"](event);
+  return event.result.content.map((part) => part.text).join("|");
+};
+say("V2_AFTER", await after("completed"));
+say("V2_AFTER_ERROR", await after("error"));
+JS
+    drive_out="$(node "$test_tmp/drive.mjs" "$test_tmp/run-out/plugins/run.mjs" "$test_tmp" 2>/dev/null)"
+    for expected in "V1_BLOCK=no: s1" "V1_PATH=docs: $test_tmp/docs/a.md" "V1_ALLOW=allowed" \
+        "V1_AFTER=listing|[note.sh] saw listing" "V2_BLOCK=no: s2" "V2_PATH=docs: $test_tmp/docs/a.md" \
+        "V2_OTHER_PATH=allowed" "V2_ALLOW=allowed" "V2_AFTER=listing|[note.sh] saw listing" \
+        "V2_AFTER_ERROR=listing"; do
+        check "run: $expected" grep -qxF "$expected" <<<"$drive_out"
+    done
+fi
 
 echo ""
 echo "PASS=$pass FAIL=$fail"

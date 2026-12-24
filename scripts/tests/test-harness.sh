@@ -140,7 +140,7 @@ echo "=== TEST H: plugin scope ==="
 use h
 echo '{"plugins":["git-plugin"]}' >"$home/pi/skill-discovery.json"
 printf 'skills_scope=git-plugin\n' >"$home/agy/.claude-plugins-antigravity-receipt"
-jq -n --arg ext "$repo_root/adapters/opencode/index.ts" '{plugin: [[$ext, {k: 5, plugins: ["git-plugin"]}]]}' >"$home/oc/opencode.json"
+jq -n --arg ext "$repo_root/adapters/opencode" '{plugin: [[$ext, {k: 5, plugins: ["git-plugin"]}]]}' >"$home/oc/opencode.json"
 go sync
 assert "H: exit 0" test "$rc" -eq 0
 assert "H: the scope is reported for all three" test "$(grep -c 'PLUGIN_SCOPE=INFO (1 plugin(s): git-plugin)' <<<"$out")" -eq 3
@@ -233,9 +233,9 @@ print("current", h.perform(version, "sync").level)
 print("mise-offline", h.perform(version, "sync").level)
 (state / "offline").unlink()
 (state / "upgraded").unlink()
-session.cli_version = lambda binary: "1.19.3"
-opencode = h.Check("opencode", "version", lambda: session.version("opencode"), lambda: 1 / 0)
-print("major-jump", h.perform(opencode, "sync").level)
+for installed in ("1.18.28", "1.18.29", "1.19.3", "2.1.4"):
+    session.cli_version = lambda binary, installed=installed: installed
+    print("oc-too-old", installed, session.oc_too_old())
 
 
 def boom():
@@ -269,7 +269,8 @@ assert "M: then it is current" grep -qx 'current ok' <<<"$unit"
 assert "L: a fix that raises stays ERROR with the cause" grep -qx 'fix-raised error True' <<<"$unit"
 assert "M: only the unpinned, older package is outdated" grep -qx 'packages outdated: free 2.9.0 → 2.10.0; not compared: git:x' <<<"$unit"
 assert "M: a pre-release is older than its release" grep -qx 'prerelease True' <<<"$unit"
-assert "M: OpenCode is not upgraded from 1 to 2" grep -qx 'major-jump warn' <<<"$unit"
+assert "M: only an OpenCode before 1.18.29 is too old" \
+  test "$(grep '^oc-too-old' <<<"$unit" | cut -d' ' -f2- | tr '\n' ',')" = "1.18.28 True,1.18.29 False,1.19.3 False,2.1.4 False,"
 assert "M: mise that could not look is not 'up to date'" grep -qx 'mise-offline info' <<<"$unit"
 assert "M: git, path and pinned npm sources count" test "$(grep -cx 'source True' <<<"$unit")" -eq 3
 assert "M: near-miss names do not count" test "$(grep -cx 'near-miss False' <<<"$unit")" -eq 2
@@ -293,7 +294,7 @@ reg register opencode >/dev/null
 assert "N: opencode: entry and deny land together" jq -e '(.plugin | length == 2) and .permission.skill == "deny"' "$home/oc/opencode.json"
 reg unregister opencode >/dev/null
 assert "N: opencode: both are removed" jq -e '. == {plugin: ["mine"], permission: {bash: "ask"}}' "$home/oc/opencode.json"
-jq -n --arg ext "$repo_root/adapters/opencode/index.ts" '{plugin: [[$ext, {}]], permission: {skill: {"mine-*": "allow"}}}' >"$home/oc/opencode.json"
+jq -n --arg ext "$repo_root/adapters/opencode" '{plugin: [[$ext, {}]], permission: {skill: {"mine-*": "allow"}}}' >"$home/oc/opencode.json"
 reg unregister opencode >/dev/null
 assert "N: opencode: unregister keeps the user's skill rules" jq -e '.permission.skill == {"mine-*": "allow"}' "$home/oc/opencode.json"
 echo '{"permission":"ask"}' >"$home/oc/opencode.json"

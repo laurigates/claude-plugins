@@ -24,7 +24,7 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 sap="$repo_root/scripts/set-adapter-plugins.sh"
-adapter_entry="$repo_root/adapters/opencode/index.ts"
+adapter_entry="$repo_root/adapters/opencode"
 
 pass_count=0
 fail_count=0

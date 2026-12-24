@@ -68,7 +68,7 @@ esac
 SH
 printf '#!/usr/bin/env bash\necho 9.9.2-stub\n' >"$stubs/agy"
 # shellcheck disable=SC2016  # expanded by the stub
-printf '#!/usr/bin/env bash\necho "${OC_STUB_VERSION:-1.9.3}-stub"\n' >"$stubs/opencode"
+printf '#!/usr/bin/env bash\necho "${OC_STUB_VERSION:-1.19.3}-stub"\n' >"$stubs/opencode"
 # bun would install into the real adapters/ dir and ollama would pull a model.
 printf '#!/usr/bin/env bash\necho "stub: no install" >&2\nexit 1\n' | tee "$stubs/bun" >"$stubs/ollama"
 chmod +x "$stubs"/*

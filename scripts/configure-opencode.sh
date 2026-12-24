@@ -96,7 +96,7 @@ echo "BASEURL=$config_baseurl"
 echo "PLUGINS=$config_plugins"
 
 # --- skill-discovery adapter -------------------------------------------------
-config_adapter_entry="$config_repo_root/adapters/opencode/index.ts"
+config_adapter_entry="$config_repo_root/adapters/opencode"
 config_skill_permission=""
 if [ "$config_adapter" -eq 1 ]; then
     # Marketplace plugin names are validated directory names (no JSON
