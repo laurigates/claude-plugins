@@ -447,7 +447,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.23.0",
+      "version": "1.23.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -837,7 +837,7 @@
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
       "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
