@@ -1,7 +1,7 @@
 ---
 name: session-distill
 description: "This session's durable learnings, each routed to one home: a rule, recipe, local skill, or plugin PR. Use when a session taught something worth keeping, or asked to distill or codify it."
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(mktemp *), Bash(echo *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(gh pr *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(git push *), Bash(gh label *), Bash(gh repo list *), Bash(gh issue list *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/promote-push.sh *), Bash(mktemp *), Bash(echo *), Bash(git log *), Bash(git clone *), Bash(git add *), Bash(git commit *), Bash(just *), Bash(mkdir *), Bash(git diff *), Bash(git status *), Bash(git fetch *), Bash(git switch *), Bash(git checkout *), Bash(git branch *), Bash(gh label *), Bash(gh repo list *), Bash(gh issue list *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, TodoWrite
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
@@ -187,23 +187,33 @@ git -C <work>/claude-plugins switch -c <type>/<short-slug>
 ```
 
 Write/Edit the SKILL.md and README under `<work>/claude-plugins` (absolute
-paths) and the PR body in `<work>/pr-body.md`, then:
+paths) and the PR body in `<work>/pr-body.md`. Stage, then commit. The commit is
+its own Bash call, with no pipe or `;` after it, so its exit code shows
+([why](references/promote.md#commit-on-its-own-then-hand-off)):
 
 ```bash
 git -C <work>/claude-plugins add <paths>
-git -C <work>/claude-plugins commit -m "<conventional message>"
-git -C <work>/claude-plugins log --oneline origin/main..HEAD
-git -C <work>/claude-plugins push -u origin <branch>
-gh pr create -R laurigates/claude-plugins --base main --head <branch> --title "<conventional title>" --body-file <work>/pr-body.md -l <plugin>
 ```
 
-Remove the throwaway (`rm -rf <work>`) only after the PR URL is in hand: it is
-the only copy of the work until the push lands.
+```bash
+git -C <work>/claude-plugins commit -m "<conventional message>"
+```
+
+When the commit exited 0, hand off with the script, which pushes, opens the PR
+and reads it back:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/../../scripts/promote-push.sh" --clone <work>/claude-plugins --title "<conventional title>" --body-file <work>/pr-body.md --label <plugin>
+```
+
+The clone is the only copy of the work. Remove it (`rm -rf <work>`) only when
+the script printed `CLONE_REMOVABLE=true`; on anything else keep it, fix what
+`REASON=` names and run the script again.
 
 Cross-references for the shared-checkout hazard this avoids:
 `repos/.claude/rules/shared-checkout-branch-isolation.md` (the
-`git log --oneline origin/main..HEAD` verification above — a branch must contain
-only your own commits before you push), `repos/.claude/rules/concurrent-session-pr-check.md`
+`git log --oneline origin/main..HEAD` check — a branch must contain only your own
+commits; the script lists them as `COMMIT=` lines), `repos/.claude/rules/concurrent-session-pr-check.md`
 (before recreating work that "vanished", check whether a peer session already
 opened a PR for it — never pop a shared stash), and `git-plugin:git-coworker-check`
 (run it before any operation that genuinely must touch a shared checkout).
