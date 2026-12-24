@@ -51,7 +51,7 @@ permissions:
   id-token: write
 
 # A bare group serialises an overlapping dispatch and cron run: without it the
-# two would duplicate a metered 60-turn opus sweep and race on the
+# two would duplicate ten metered opus jobs and race on the
 # check-then-create-issue step. cancel-in-progress: false so a run that is
 # already opening its issue is never killed mid-write.
 concurrency:
@@ -132,8 +132,8 @@ jobs:
           # also routes related chores (#2748, #2766), and counting those would
           # switch the sweep off once the report closes (the #2729 class).
           # Supersede (#3346, docs/issue-lifecycle.md): only THIS month's report
-          # skips the sweep. Earlier open reports are `previous`; the sweep job
-          # carries them forward and closes them after filing.
+          # skips the sweep. Earlier open reports are `previous`; the sweep jobs
+          # carry them forward and the report job closes them after filing.
           export CURRENT_TITLE="Golden-set cross-model sweep: ${MONTH}"
           EXISTING=$(gh issue list --label "golden-set-eval" --state open --limit 50 \
             --json number,title \
@@ -228,6 +228,11 @@ jobs:
     name: sweep (${{ matrix.skill }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Only the gather and report jobs write issues.
+    permissions:
+      contents: read
+      issues: read
+      id-token: write
     strategy:
       # One canary that fails must not cancel the others.
       fail-fast: false
@@ -305,9 +310,10 @@ jobs:
           #
           # Claude writes the result; it does not publish it (#2769). It writes
           # canary-result.md (Write is already granted for the run directories)
-          # and the report job joins the results and files the issue. When Claude ran the create with labels and an assignee itself, a
-          # failed assignment after the create could make it retry and file
-          # twice (#2720).
+          # and the report job joins the results and files the issue. When Claude
+          # ran the create with labels and an assignee itself, a failed
+          # assignment after the create could make it retry and file twice
+          # (#2720).
           #
           # Since #4031 the 90 turns are for ONE canary. The largest suite, seven
           # evals, needs about 60: one turn per eval, model and arm, plus grading.
@@ -550,6 +556,15 @@ jobs:
           pattern: golden-result-*
           path: golden-results
 
+      # For a canary without a result: the join copies its section from here,
+      # because the last step closes that report.
+      - name: Save the previous report for canaries without a result
+        if: needs.gather.outputs.previous != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.gather.outputs.previous }}
+        run: gh issue view "${PREVIOUS##*,}" --repo "$GITHUB_REPOSITORY" --json body --jq .body > previous-report.md
+
       # Fails, and so publishes nothing, only when no canary returned a result.
       - name: Join the results
         env:
@@ -557,15 +572,19 @@ jobs:
           MONTH: ${{ needs.gather.outputs.month }}
           PREVIOUS: ${{ needs.gather.outputs.previous }}
           SELECTED: ${{ needs.gather.outputs.selected }}
+          TOTAL: ${{ needs.gather.outputs.eval_total_count }}
         run: |
           printf '%s\n' "$CANARY_REPORT" > canaries.md
-          bash scripts/join-golden-set-results.sh --selected "$SELECTED" \
+          bash scripts/join-golden-set-results.sh --selected "$SELECTED" --total "$TOTAL" \
             --results-dir golden-results --canaries canaries.md --month "$MONTH" \
-            --previous "$PREVIOUS" --output golden-set-issue-body.md
+            --previous "$PREVIOUS" --previous-report previous-report.md \
+            --output golden-set-issue-body.md
 
       # The bash half of the split (#2769): find or create the issue once,
       # then apply and read back its labels and assignee
-      # (scripts/publish-agent-issue.sh).
+      # (scripts/publish-agent-issue.sh). `--update-body` because re-running a
+      # failed canary job runs this job again: the issue exists by then, and its
+      # body has to gain the recovered result.
       - name: Publish the golden-set sweep issue
         id: publish
         env:
@@ -584,14 +603,16 @@ jobs:
             --body-file golden-set-issue-body.md \
             --label "golden-set-eval,maintenance" \
             --assignee laurigates \
-            --processing "$PROCESSING"
+            --processing "$PROCESSING" \
+            --update-body
 
       # The issue is this job's only output, and the SDK exits 0 when a tool
       # call is denied, so without this step a run that files nothing could be
       # green (#2731). It counts what GitHub holds, independently of the
-      # publish step's own read-back.
+      # publish step's own read-back. An updated issue is older than this job, so
+      # the count would miss it.
       - name: Assert the golden-set sweep issue was filed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.publish.outputs.action != 'updated' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ steps.start.outputs.epoch }}
