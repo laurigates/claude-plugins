@@ -1441,7 +1441,11 @@ rm -rf "${root:?}/plugins/$PLUGIN/skills/haikumedium"
 # appears only in the Step 5 (issue creation) section; any mention of it before
 # Step 5 is ❌ (exit 1), and a Step 5 that never creates the labels is ❌ too.
 # ---------------------------------------------------------------------------
+FB_SCAN='bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/1.md" --audience public
+On a finding follow references/leak-scan.md; with --confirmed, hold the draft.'
 FB_ISSUE_CREATE='Refuse a body that is only an @path reference.
+
+'"$FB_SCAN"'
 
 gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md"'
 make_feedback_skill() {
@@ -1500,6 +1504,25 @@ rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 make_feedback_skill "$FB_CHECK_IAC" "$FB_CREATE"
 run_check; out_fbl4="$OUT"; rc_fbl4="$RC"
 assert_eq "feedback-session: create-at-apply-time shape exits 0" "$rc_fbl4" "0"
+
+# --- #3681: the leak scan stays, before filing, and holds under --confirmed ---
+FB_BARE_CREATE='Refuse a body that is only an @path reference.
+
+gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md"'
+fb_scan_case() { # <label> <issue-create-block> <expected message>
+  rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
+  make_feedback_skill "$FB_CHECK_IAC" "$FB_CREATE" "$2"
+  run_check
+  assert_eq "feedback-session: $1 exits 1" "$RC" "1"
+  assert_contains "feedback-session: $1 is named" "$OUT" "$3"
+}
+fb_scan_case "no leak scan" "$FB_BARE_CREATE" \
+  "feedback-session: SKILL.md must retain 'scripts/check-issue-draft.sh"
+fb_scan_case "no hold outcome" "${FB_ISSUE_CREATE/hold the draft/file it anyway}" \
+  "feedback-session: SKILL.md must retain 'hold the draft'"
+fb_scan_case "scan after filing" "$FB_BARE_CREATE
+
+$FB_SCAN" "feedback-session: the leak scan must come before 'gh issue create'"
 assert_absent "feedback-session: compliant shape raises no label issue" \
   "$out_fbl4" "label creation must happen in Step 5"
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"

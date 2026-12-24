@@ -2,11 +2,11 @@
 name: feedback-session
 description: Analyze session for skill feedback and create GitHub issues. Use when a skill gave wrong guidance, a command failed, you found a better pattern, or a skill worked well.
 args: "[--dry-run] [--confirmed] [--bugs-only] [--enhancements-only] [--positive-only] [--target-repo <owner/repo>] [plugin-name]"
-allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -qx *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
+allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -qx *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
 model: opus
 argument-hint: "--dry-run | --confirmed | --target-repo owner/repo | plugin-name"
 created: 2026-02-18
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -37,7 +37,7 @@ Parse these from `$ARGUMENTS`:
 | Parameter | Description |
 |-----------|-------------|
 | `--dry-run` | Show findings without creating issues |
-| `--confirmed` | The caller pre-approved filing the seed findings (set by `session-plugin:session-end`, which files feedback without asking because feedback issues are triaged separately). Skip Step 4 and file the findings that survive Step 3 dedup. If Step 1 would need `AskUserQuestion` to pick the target repo, file nothing and return each finding as a `DEFERRED: <finding>` line. If Step 1b finds IaC-managed labels, do not ask: proceed without the session labels (`$SKIP_SESSION_LABELS=true`) and say so in the Step 6 summary |
+| `--confirmed` | The caller pre-approved filing the seed findings (set by `session-plugin:session-end`, which files feedback without asking because feedback issues are triaged separately). Skip Step 4 and file the findings that survive Step 3 dedup. If Step 1 would need `AskUserQuestion` to pick the target repo, file nothing and return each finding as a `DEFERRED: <finding>` line. If Step 1b finds IaC-managed labels, do not ask: proceed without the session labels (`$SKIP_SESSION_LABELS=true`) and say so in the Step 6 summary. A draft the Step 5 leak scan flags is held, not filed |
 | `--bugs-only` | Only report bugs (wrong/outdated guidance) |
 | `--enhancements-only` | Only report enhancement opportunities |
 | `--positive-only` | Only report positive feedback |
@@ -197,7 +197,14 @@ body goes through `--body-file`:
 1. Once per run, create a directory for the bodies with `mktemp -d` and record it as `$BODY_DIR`.
 2. Write each finding's body with the Write tool to `$BODY_DIR/<n>.md`.
 3. Read the file back before filing. If it is empty, or its whole content is a single `@path` reference (for example `@/tmp/.../body.md`), do not file it: `gh` does not expand `@file`, so the issue would carry the path as its only text (#3434). Write the real body and check again.
-4. File it:
+4. Scan it for private detail. Write the title to `$BODY_DIR/<n>.title` and scan both files:
+
+   ```sh
+   bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/<n>.md" --audience <public|project> --target-repo <owner/repo>
+   ```
+
+   `<owner/repo>` is `$TARGET_REPO`, or `$CWD_REPO` when that is unset. The audience is `project` only when `gh repo view <owner/repo> --json visibility` says `PRIVATE` or `INTERNAL`; otherwise, also when it cannot be read, it is `public`. File on `STATUS=OK`. On anything else, or if the scan does not run, follow [references/leak-scan.md](references/leak-scan.md): with `--confirmed`, hold the draft and print a `DEFERRED:` line; without it, ask.
+5. File it:
 
 ```
 gh issue create --title "feedback(<plugin>): <desc>" --label "<labels>" --body-file "$BODY_DIR/<n>.md"
