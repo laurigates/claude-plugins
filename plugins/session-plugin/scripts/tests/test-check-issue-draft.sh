@@ -224,9 +224,9 @@ for n in 1 2 3 4; do check "email before a colon, line $n" "$OUT" "TYPE=email LI
 D=$(draft "git@github.com: Permission denied (publickey)." "git clone git@github.com:<owner>/<repo>.git" \
   'git clone git@github.com:$OWNER/$REPO.git' "scp git@git.corp.io:team/svc.git" \
   'git push https://x-access-token:$TOKEN@github.com/o/r' "postgres://user:<password>@db/app" \
-  "https://github.com/o/r/blob/main/a.md")
+  "https://github.com/o/r/blob/main/a.md" "Contact someone@example.com: any reply" "1+u@users.noreply.github.com:")
 OUT=$(scan public "$D" --target-repo org/plugins)
-check "git remotes and placeholder credentials are clean" "$OUT" "STATUS=OK"
+check "git remotes, placeholders and example addresses are clean" "$OUT" "STATUS=OK"
 
 # A password in a URL is a secret, and is not printed.
 D=$(draft "psql postgres://admin:hunter2@db.acme.com:5432/app" "redis://:s3cretpw@cache.acme.com/0")
