@@ -278,7 +278,9 @@ for args in "" "find x" "compare" "compare stash@{0}" "drop" "drop stash@{0}" "d
   assert_eq "'$args': exit 1" "$rc $(field "$out" STATUS)" "1 ERROR"
 done
 out=$(run compare "$(git rev-list --max-parents=0 HEAD)"); rc=$?
-assert_eq "compare with a commit that is no stash" "$rc $(reason "$out")" "1 bad_hash"
+assert_eq "compare with a commit that is no stash" "$rc $(reason "$out")" "1 not_in_list"
+out=$(run compare "$(git rev-parse HEAD)"); rc=$?
+assert_eq "compare with an ordinary commit" "$rc $(reason "$out")" "1 not_in_list"
 assert_eq "no usage error dropped anything" "$(git stash list)" "$before"
 out=$(cd "$sandbox" && run find); rc=$?
 assert_eq "outside a repository" "$rc $(reason "$out")" "1 not_a_worktree"

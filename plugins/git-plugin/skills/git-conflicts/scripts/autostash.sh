@@ -94,6 +94,7 @@ case "$mode" in
     emit "STATE=other" "OPERATION=$in_progress" "STATUS=OK" "ISSUE_COUNT=0"
     ;;
   compare)
+    git stash list --format=%H | grep -xF "$hash" >/dev/null || fail "not_in_list: no stash entry has the hash $hash"
     before=$(edits git diff-tree "$hash^1" "$hash" 2>/dev/null) || fail "bad_hash: $hash is not a stash entry"
     now=$(edits git diff-index HEAD) || fail "diff_failed: could not read the working tree"
     if [ "$before" = "$now" ]; then
