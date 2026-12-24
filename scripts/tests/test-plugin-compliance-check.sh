@@ -1441,23 +1441,25 @@ rm -rf "${root:?}/plugins/$PLUGIN/skills/haikumedium"
 # appears only in the Step 5 (issue creation) section; any mention of it before
 # Step 5 is ❌ (exit 1), and a Step 5 that never creates the labels is ❌ too.
 # ---------------------------------------------------------------------------
-FB_SCAN='bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/1.md" --audience public
+FB_SCAN='bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/1.md" --audience <public|project> --deny-file "$BODY_DIR/terms"
+Scan `$BODY_DIR/<n>.title` too. File on `STATUS=OK` from every scan.
 On a finding follow references/leak-scan.md; with --confirmed, hold the draft.'
 FB_ISSUE_CREATE='Refuse a body that is only an @path reference.
 
 '"$FB_SCAN"'
 
 gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md"'
+FB_SCAN_GRANT='Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *)'
 make_feedback_skill() {
   # make_feedback_skill <step1-label-line> <step5-label-line> [<issue-create-block>]
-  # FB_ALLOWED_TOOLS overrides the allowed-tools line (default: Read).
+  # FB_ALLOWED_TOOLS overrides the allowed-tools line (default: Read and the leak scan).
   local dir="$root/plugins/$PLUGIN/skills/feedback-session"
   mkdir -p "$dir"
   {
     printf -- '---\n'
     printf 'name: feedback-session\n'
     printf 'description: Fixture feedback-session. Use when exercising the compliance self-test.\n'
-    printf 'allowed-tools: %s\n' "${FB_ALLOWED_TOOLS:-Read}"
+    printf 'allowed-tools: %s\n' "${FB_ALLOWED_TOOLS:-$FB_SCAN_GRANT, Read}"
     printf 'created: 2026-11-07\n'
     printf 'modified: 2026-11-07\n'
     printf 'reviewed: 2026-11-07\n'
@@ -1520,6 +1522,10 @@ fb_scan_case "no leak scan" "$FB_BARE_CREATE" \
   "feedback-session: SKILL.md must retain 'scripts/check-issue-draft.sh"
 fb_scan_case "no hold outcome" "${FB_ISSUE_CREATE/hold the draft/file it anyway}" \
   "feedback-session: SKILL.md must retain 'hold the draft'"
+fb_scan_case "title not scanned" "${FB_ISSUE_CREATE/<n>.title/<n>.md}" "must retain '/<n>.title'"
+fb_scan_case "filing on WARN" "${FB_ISSUE_CREATE/OK\` from every scan/WARN\`}" "must retain 'File on"
+fb_scan_case "hard-coded audience" "${FB_ISSUE_CREATE/<public|project>/project}" "must retain '--audience <public|project>'"
+FB_ALLOWED_TOOLS="Read" fb_scan_case "scan not granted" "$FB_ISSUE_CREATE" "must retain 'Bash(bash"
 fb_scan_case "scan after filing" "$FB_BARE_CREATE
 
 $FB_SCAN" "feedback-session: the leak scan must come before 'gh issue create'"
@@ -1558,7 +1564,7 @@ assert_contains "feedback-session: ungranted gh repo view is named" \
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # --- Guard integrity: gh repo view WITH its grant PASSES ---------------------
-FB_ALLOWED_TOOLS='Bash(gh repo view *), Read' \
+FB_ALLOWED_TOOLS='Bash(gh repo view *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Read' \
   make_feedback_skill "$FB_CHECK_IAC Run \`gh repo view --json nameWithOwner\`." "$FB_CREATE"
 run_check; out_fbb3="$OUT"; rc_fbb3="$RC"
 assert_eq "feedback-session: granted gh repo view exits 0" "$rc_fbb3" "0"

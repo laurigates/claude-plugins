@@ -216,12 +216,31 @@ D=$(draft \
 OUT=$(scan public "$D" --target-repo acme/plugs)
 check "J clean counterparts OK" "$OUT" "STATUS=OK"
 
-# An address followed by a colon is still an address; only host:owner/ is a remote (#3681).
-D=$(draft "carol@corp.io: she reported it" "owner: dave@corp.io:" "scp git@git.corp.io:team/svc.git")
+# An address before a colon is still an address; only git@<host>: is a remote (#3681).
+D=$(draft "carol@corp.io: she reported it" "owner: dave@corp.io:" \
+  "scp out.log jordan@build.acme.com:/srv/app" "rsync x jordan@build.acme.com:backups/")
 OUT=$(scan public "$D" --target-repo org/plugins)
-check "email before a colon and text" "$OUT" "TYPE=email LINE=1"
-check "email before a trailing colon" "$OUT" "TYPE=email LINE=2"
-check_absent "SCP-style remote is not an email" "$OUT" "TYPE=email LINE=3"
+for n in 1 2 3 4; do check "email before a colon, line $n" "$OUT" "TYPE=email LINE=$n"; done
+D=$(draft "git@github.com: Permission denied (publickey)." "git clone git@github.com:<owner>/<repo>.git" \
+  'git clone git@github.com:$OWNER/$REPO.git' "scp git@git.corp.io:team/svc.git" \
+  'git push https://x-access-token:$TOKEN@github.com/o/r' "postgres://user:<password>@db/app" \
+  "https://github.com/o/r/blob/main/a.md")
+OUT=$(scan public "$D" --target-repo org/plugins)
+check "git remotes and placeholder credentials are clean" "$OUT" "STATUS=OK"
+
+# A password in a URL is a secret, and is not printed.
+D=$(draft "psql postgres://admin:hunter2@db.acme.com:5432/app" "redis://:s3cretpw@cache.acme.com/0")
+OUT=$(scan public "$D" --target-repo org/plugins)
+check "URL password with a port" "$OUT" "TYPE=secret LINE=1"
+check "URL password without a user" "$OUT" "TYPE=secret LINE=2"
+check_absent "URL password is not printed" "$OUT" "hunter2"
+
+# The folder name counts only when it is a git checkout.
+mkdir -p "$SANDBOX/workspaces"
+D=$(draft "Run it in your workspaces folder.")
+OUT=$(bash "$SCANNER" --draft "$D" --audience public --project-dir "$SANDBOX/workspaces" --home-dir "$HOME_DIR")
+check_absent "a parent folder's name is not flagged" "$OUT" "TYPE=checkout_dir"
+check "a parent folder reports that no repository was read" "$OUT" "TYPE=calling_repo_unknown"
 
 # The calling owner, when the target belongs to someone else.
 PROJ3="$SANDBOX/proj3"; mkdir -p "$PROJ3"
