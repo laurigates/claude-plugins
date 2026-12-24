@@ -37,5 +37,8 @@ if ! blueprint_is_registry_path "$FILE_PATH"; then
 fi
 [ -f "${ROOT}/docs/blueprint/manifest.json" ] || exit 0
 
-bash "${HOOK_DIR}/../scripts/blueprint-autorun.sh" --registry-reconcile --project-dir "$ROOT" >/dev/null 2>&1 || true
+# The caller sees which ids the reconcile removed, as the dispatcher's does
+# (#3951, #3992); the rest of the engine's report stays quiet.
+bash "${HOOK_DIR}/../scripts/blueprint-autorun.sh" --registry-reconcile --project-dir "$ROOT" 2>/dev/null \
+    | grep -E '^[[:space:]]*- ACTION=prune ' || true
 exit 0
