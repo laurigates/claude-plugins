@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.7](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.6...typescript-plugin-v1.10.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** correct the Biome skills against the 2.6 docs ([#4159](https://github.com/laurigates/claude-plugins/issues/4159)) ([1225da7](https://github.com/laurigates/claude-plugins/commit/1225da7b1055b8939a9f4ca8aeaa9b0b2d30f6f0))
+
 ## [1.10.6](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.5...typescript-plugin-v1.10.6) (2026-12-23)
 
 

@@ -295,6 +295,31 @@ run --replace calc.py 'n >= 3' 'n > 3' --replace calc.py '"a"' '"b"' --replace c
   python3 -c 'import os, sys; print(int(os.stat("calc.py").st_mtime), file=open(sys.argv[1], "a"))' "$sandbox/mtimes"
 eq "H26 mtime moves on" "$(sort -u "$sandbox/mtimes" | wc -l | tr -d ' ')" 4
 
+# --- H4. a target the tests delete or replace comes back with its own mode ---
+mode_of() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o7777))' "$1"; }
+run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { rm run.sh; exit 1; }'
+has "H27 deleted" "MUTANT=killed"
+has "H28 restored" "RESTORED=true"
+eq "H29 mode after a delete" "$(mode_of run.sh)" 0o750
+run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { echo new >new.sh; mv new.sh run.sh; exit 1; }'
+has_part "H30 replaced" "TYPE=changed_during_run"
+eq "H31 mode after a replace" "$(mode_of run.sh)" 0o750
+eq "H32 tree" "$(git status --porcelain)" ""
+
+# A baseline that deletes the target, or makes it unreadable, gets a report and not a traceback.
+for gate in 'rm calc.py' 'chmod 000 calc.py' 'rm calc.py; mkdir calc.py; rmdir calc.py'; do
+  run --replace calc.py 'n >= 3' 'n > 3' -- sh -c "$gate"
+  # root can read a mode-000 file, so that gate changes nothing root can see
+  [ "$gate" = 'chmod 000 calc.py' ] && [ "$(id -u)" = 0 ] || {
+    eq "H33 $gate: exit" "$RC" 1
+    has_part "H34 $gate" "TYPE=gate_edits_target"
+    hasnt "H35 $gate: no verdict" "MUTANT="
+  }
+  has "H36 $gate" "RESTORED=true"
+  valid "H37 $gate"
+  eq "H38 $gate: tree" "$(git status --porcelain)" ""
+done
+
 # --- I. a file edited by someone else during the run is kept aside ---
 run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || { echo "# mine" >>calc.py; exit 1; }'
 eq "I1 exit" "$RC" 1
@@ -302,6 +327,92 @@ has_part "I2" "TYPE=changed_during_run"
 eq "I3 content" "$(cat calc.py)" "$fixed"
 kept=$(sed -n 's/.*kept at \(.*\)$/\1/p' <<<"$OUT" | tail -1)
 if grep -q '# mine' "$kept"; then ok; else bad "I4 the edit is kept"; fi
+
+# Truncating the file leaves a prefix of the mutant, which is still someone's edit.
+run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || { : >calc.py; exit 1; }'
+eq "I6 truncated: exit" "$RC" 1
+has_part "I7 truncated" "TYPE=changed_during_run"
+eq "I8 content" "$(cat calc.py)" "$fixed"
+kept=$(sed -n 's/.*kept at \(.*\)$/\1/p' <<<"$OUT" | tail -1)
+if [ -f "$kept" ] && [ ! -s "$kept" ]; then ok; else bad "I9 the empty version is kept"; fi
+
+# Two mutants with an edit each: the second kept copy does not replace the first.
+printf '%s' '[{"label": "one", "file": "calc.py", "before": "n >= 3", "after": "n > 3"},
+  {"label": "two", "file": "calc.py", "before": "n >= 3", "after": "n < 3"}]' >"$sandbox/edits.json"
+run --mutants "$sandbox/edits.json" -- sh -c 'grep -q ">= 3" calc.py && exit 0
+  if grep -q "n > 3" calc.py; then echo "# first" >>calc.py; else : >calc.py; fi; exit 1'
+first=$(sed -n 's/^  - .*kept at \(.*\)$/\1/p' <<<"$OUT" | head -1)
+if grep -q '# first' "$first"; then ok; else bad "I9c the first edit is still kept"; fi
+eq "I9d content" "$(cat calc.py)" "$fixed"
+
+# A link in place of the target is removed; the file behind it is not touched.
+printf 'victim\n' >"$sandbox/victim"
+chmod 600 "$sandbox/victim"
+chmod 755 calc.py
+# shellcheck disable=SC2016 # expanded by the test command's shell
+VICTIM="$sandbox/victim" run --allow-dirty --replace calc.py 'n >= 3' 'n > 3' -- \
+  sh -c 'grep -q ">= 3" calc.py || { rm calc.py; ln -s "$VICTIM" calc.py; exit 1; }'
+has_part "I9e linked" "TYPE=changed_during_run"
+if [ ! -L calc.py ]; then ok; else bad "I9f the link is removed"; fi
+eq "I9g content" "$(cat calc.py)" "$fixed"
+eq "I9h linked file" "$(cat "$sandbox/victim")" victim
+eq "I9i linked mode" "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode)[-3:])' "$sandbox/victim")" 600
+chmod 644 calc.py
+
+# A directory in place of the target cannot be restored, and keeps its mode.
+run --replace calc.py 'n >= 3' 'n > 3' -- \
+  sh -c 'grep -q ">= 3" calc.py || { rm calc.py; mkdir -m 755 calc.py; exit 1; }'
+has_part "I9j directory" "TYPE=restore_failed"
+eq "I9k directory mode" "$(python3 -c 'import os; print(oct(os.stat("calc.py").st_mode)[-3:])')" 755
+rmdir calc.py
+printf '%s\n' "$fixed" >calc.py
+
+# Our own write, cut short by a signal, is not an edit: neither half-written nor not started.
+cut_short() {
+  python3 - "$script" "$sandbox" <<'PY'
+import importlib.util
+import sys
+import tempfile
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("teeth_check", sys.argv[1])
+teeth = importlib.util.module_from_spec(spec)
+sys.modules["teeth_check"] = teeth
+spec.loader.exec_module(teeth)
+real_write = Path.write_bytes
+
+
+def stop_after(size):
+    def write(path, data):
+        if size is not None:
+            real_write(path, data[:size])
+        raise teeth.Interrupted(15)
+
+    return write
+
+
+for step in ("apply", "restore"):
+    for size in (None, 0, 2):
+        work = Path(tempfile.mkdtemp(dir=sys.argv[2]))
+        target = work / "a.txt"
+        target.write_bytes(b"original\n")
+        report = teeth.Report()
+        snapshot = teeth.Snapshot([target], work, report)
+        if step == "restore":
+            snapshot.apply({target: b"mutant\n"})
+        Path.write_bytes = stop_after(size)
+        try:
+            snapshot.apply({target: b"mutant\n"}) if step == "apply" else snapshot.restore()
+            sys.exit("not interrupted")
+        except teeth.Interrupted:
+            pass
+        finally:
+            Path.write_bytes = real_write
+        if not snapshot.restore() or target.read_bytes() != b"original\n" or report.issues:
+            sys.exit(f"{step} cut at {size}: {target.read_bytes()} {report.issues}")
+PY
+}
+if cut_short; then ok; else bad "I9b a write cut short by a signal is not reported as an edit"; fi
 
 # --- I2. a glob character in a file name is literal (Next.js `[id].ts`) ---
 printf 'v = 1\n' >'[AB].py'
@@ -318,20 +429,38 @@ for py in python3 python3.9 python3.10 python3.11 /usr/bin/python3; do
   "$py" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null || continue
   for pair in '-f --force' '-f --expect' '-- -'; do
     OUT=$("$py" "$script" --replace flags.txt "${pair% *}" "${pair#* }" --expect=--force -- sh -c 'grep -q -- "-f a -- b" flags.txt || { echo "FAIL: --force is off"; exit 1; }' 2>&1)
-    has "I6 $py: $pair" "LABEL=${pair% *} -> ${pair#* }"
-    has "I7 $py: $pair" "MUTANT=killed"
+    has "I14 $py: $pair" "LABEL=${pair% *} -> ${pair#* }"
+    has "I15 $py: $pair" "MUTANT=killed"
   done
 done
 git rm -qf flags.txt
 
+# --- I4. --replace takes any literal, leading dashes included ---
+printf 'a -> b --flag -x end\n' >dash.txt
+printf 'a -- b\n' >dashes.txt
+git add dash.txt dashes.txt
+run --replace dashes.txt -- ++ -- grep -qx 'a -- b' dashes.txt
+has "I10 literal --" "MUTANT=killed"
+for pair in '-> =>' '--flag --other' '-x -y' 'end --' '--flag --expect'; do
+  run --replace dash.txt "${pair% *}" "${pair#* }" -- grep -qx 'a -> b --flag -x end' dash.txt
+  has "I11 literal $pair" "MUTANT=killed"
+  has "I12 label $pair" "LABEL=${pair% *} -> ${pair#* }"
+done
+run --replace dash.txt -x -y --expect one --replace dash.txt '->' '=>' -- sh -c 'grep -qx -e "a -> b --flag -x end" dash.txt || { echo "FAIL: one"; exit 1; }'
+has "I13 two replacements and an option between them" "KILLED=2"
+git rm -qf dash.txt dashes.txt
+
 # --- J. usage errors exit 2 ---
 for args in "--from-ref HEAD~1 calc.py" "--from-ref HEAD~1 -- true" "calc.py -- true" \
   "--mutants $sandbox/absent.json -- true" "--from-ref HEAD~1 calc.py --mutants $sandbox/table.json -- true" \
-  "--replace calc.py a a -- true" "--replace calc.py a -- true" "--replace calc.py a" "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
+  "--replace calc.py a a -- true" "--replace calc.py a -- true" "--replace calc.py a" "--replace calc.py a b --mutants $sandbox/table.json -- true" \
+  "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
   # shellcheck disable=SC2086 # split on purpose
   run $args
   eq "J usage: $args" "$RC" 2
 done
+run --replace calc.py a -- true
+if grep -q "took '--' as AFTER" "$sandbox/stderr"; then ok; else bad "J forgotten AFTER is named"; fi
 printf '[{"label": "x", "file": "calc.py", "before": "a", "after": "b", "expected": "t"}]\n' >"$sandbox/typo.json"
 run --mutants "$sandbox/typo.json" -- true
 eq "J unknown table field" "$RC" 2

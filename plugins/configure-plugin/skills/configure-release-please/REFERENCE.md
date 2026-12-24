@@ -35,10 +35,10 @@ Overall: Fully compliant | X issues found
 
 This is the laurigates org standard. `create-github-app-token` mints a
 short-lived token from the `laurigates-release-please` GitHub App;
-`RELEASE_PLEASE_APP_ID` (variable) and `RELEASE_PLEASE_PRIVATE_KEY` (secret)
+`RELEASE_PLEASE_CLIENT_ID` (variable) and `RELEASE_PLEASE_PRIVATE_KEY` (secret)
 are provisioned by gitops on repos flagged `release_please = true`. The action
-marks its `app-id` input as deprecated in favour of `client-id`; `app-id` still
-works, with a deprecation annotation on the run.
+deprecates its older `app-id` input. Keep the SHA pin: actionlint 1.7.12
+rejects `client-id` on a version tag.
 
 ```yaml
 name: Release Please
@@ -57,10 +57,10 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/create-github-app-token@v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
-          app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
       - uses: googleapis/release-please-action@v5.0.3
         with:
@@ -242,7 +242,7 @@ stays clean. Two accepted patterns:
 
 | Pattern | How | When |
 |---------|-----|------|
-| **GitHub App token (preferred)** | `actions/create-github-app-token` → `app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}`, `private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}`, passed as `token: ${{ steps.app-token.outputs.token }}` | laurigates org standard — credentials are gitops-provisioned on `release_please = true` repos |
+| **GitHub App token (preferred)** | `actions/create-github-app-token` → `client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}`, `private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}`, passed as `token: ${{ steps.app-token.outputs.token }}` | laurigates org standard — credentials are gitops-provisioned on `release_please = true` repos |
 | **PAT (legacy)** | `token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}` | Where the GitHub App isn't set up |
 
 A workflow already using the App-token pattern is compliant — do not flag it
@@ -287,7 +287,7 @@ Release-please manages these automatically — never edit them manually:
 ## Installation Steps
 
 1. Create workflow, config, and manifest files ([§ Standard Templates](#standard-templates))
-2. Provide the release token — preferred: `RELEASE_PLEASE_APP_ID` variable +
+2. Provide the release token — preferred: `RELEASE_PLEASE_CLIENT_ID` variable +
    `RELEASE_PLEASE_PRIVATE_KEY` secret (gitops provisions these on
    `release_please = true` repos); legacy: `MY_RELEASE_PLEASE_TOKEN` secret
 3. Ensure pre-commit has the conventional-pre-commit hook

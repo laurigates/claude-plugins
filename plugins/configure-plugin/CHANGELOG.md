@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.54.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.1...configure-plugin-v1.54.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **configure-plugin:** generate App-token steps with client-id ([#4192](https://github.com/laurigates/claude-plugins/issues/4192)) ([75a877d](https://github.com/laurigates/claude-plugins/commit/75a877d5e1a175132e7bd38b19ccc9ca9bcfcb9c))
+
+## [1.54.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.0...configure-plugin-v1.54.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** correct the Biome skills against the 2.6 docs ([#4159](https://github.com/laurigates/claude-plugins/issues/4159)) ([1225da7](https://github.com/laurigates/claude-plugins/commit/1225da7b1055b8939a9f4ca8aeaa9b0b2d30f6f0))
+
 ## [1.54.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.53.2...configure-plugin-v1.54.0) (2026-12-23)
 
 

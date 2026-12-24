@@ -13,7 +13,7 @@
 #      the key is absent), and the rule states it at least once.
 #   2. AUTH NAMES    — every `secrets.X` / `vars.X` the release-please workflow
 #      reads (bar GITHUB_TOKEN) is named in the rule, and the rule names no
-#      *_TOKEN / *_PRIVATE_KEY / *_APP_ID identifier the workflow does not read.
+#      *_TOKEN / *_PRIVATE_KEY / *_APP_ID / *_CLIENT_ID identifier the workflow does not read.
 #   3. PACKAGE SHAPE — the "Adding a New Plugin" JSON example has the same
 #      package keys as the first package in the config, and each of its
 #      extra-files jsonpaths (with the example name swapped for that package's)
@@ -102,7 +102,7 @@ if [ "$issue_count" -eq 0 ]; then
     [ -n "$name" ] || continue
     printf '%s\n' "$workflow_names" | grep -qx -- "$name" \
       || add_issue ERROR auth_stale "the rule names $name, which release-please.yml does not read"
-  done < <(grep -oE '\b[A-Z][A-Z0-9_]*_(TOKEN|PRIVATE_KEY|APP_ID)\b' "$rule" | grep -vx 'GITHUB_TOKEN' | sort -u)
+  done < <(grep -oE '\b[A-Z][A-Z0-9_]*_(TOKEN|PRIVATE_KEY|APP_ID|CLIENT_ID)\b' "$rule" | grep -vx 'GITHUB_TOKEN' | sort -u)
 
   # --- 3. package shape ------------------------------------------------------
   example_json="$(awk '

@@ -157,8 +157,8 @@ without journal", "Adjust first". Never end the turn on a freeform
 "Apply? (y/n)" text question: ending the turn fires Stop hooks, which can
 inject content and split the confirmation (this raced the old nudge hook
 in production). AskUserQuestion keeps the turn open — no Stop event, no
-race. Where `AskUserQuestion` is unavailable (a harness without the tool),
-ask in plain text and end the turn.
+race. Where `AskUserQuestion` is unavailable, use the harness's own question
+tool, or ask in plain text and end the turn.
 
 ### Step 4: Apply
 

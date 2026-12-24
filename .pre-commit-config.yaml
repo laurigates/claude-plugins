@@ -281,6 +281,20 @@ repos:
         language: script
         files: '^scripts/(check-bare-bash-grant\.sh|lib/allowed_tools\.py|tests/test-check-bare-bash-grant\.sh)$'
         pass_filenames: false
+      # A skill that asks through AskUserQuestion says what to do in a harness
+      # without that tool. Ratchet: baseline-held skills WARN, a new one fails (#4006).
+      - id: check-ask-user-fallback
+        name: skills that ask name a fallback for AskUserQuestion (#4006)
+        entry: ./scripts/check-ask-user-fallback.sh
+        language: script
+        files: '^(plugins/[^/]+-plugin/skills/.*/SKILL\.md|scripts/(check-ask-user-fallback\.sh|ask-user-fallback-baseline\.txt|lib/repo_files\.py))$'
+        pass_filenames: false
+      - id: check-ask-user-fallback-test
+        name: AskUserQuestion fallback lint regression (#4006)
+        entry: ./scripts/tests/test-check-ask-user-fallback.sh
+        language: script
+        files: '^scripts/(check-ask-user-fallback\.sh|lib/repo_files\.py|tests/test-check-ask-user-fallback\.sh)$'
+        pass_filenames: false
       - id: skill-shell-commands-test
         name: skill shell-command / grant helper regression (#3464)
         entry: ./scripts/tests/test-skill-shell-commands.sh

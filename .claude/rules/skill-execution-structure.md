@@ -1,6 +1,6 @@
 ---
 created: 2026-03-02
-modified: 2026-09-02
+modified: 2026-12-23
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -191,12 +191,38 @@ ask — observed live on 2026-06-10 when a distill nudge split
 is structurally impossible. The user can still adjust via the built-in
 "Other" option.
 
+### Harnesses without the tool
+
+pi, OpenCode and Antigravity load the same `SKILL.md` and have no tool named
+`AskUserQuestion` (#4006). A skill that asks states what to do there, once, next
+to its first gate. The sentence goes in the skill, because a plugin does not
+ship this rule:
+
+> Where `AskUserQuestion` is unavailable, use the harness's own question tool,
+> or ask in plain text and end the turn.
+
+Asking in plain text brings the race back, so the skill:
+
+- writes nothing before the answer;
+- puts the question last in the reply, with numbered options and the
+  recommended one first;
+- treats a nudge that arrives before the answer (a `Stop` hook, or pi's end
+  offer on `agent_settled`) as not an answer: it keeps the question open and
+  repeats it at the end of that turn. pi's end offer stays silent once
+  `session-wrap`, `session-end` or `session-distill` is loaded.
+
+`scripts/check-ask-user-fallback.sh` fails a new skill without the sentence.
+Skills that predate it are listed in `scripts/ask-user-fallback-baseline.txt`;
+when you edit one of them, add the sentence and run the script with
+`--update-baseline`.
+
 Canonical examples: `plugins/session-plugin/skills/session-wrap` (Step 3) and
 `plugins/session-plugin/skills/session-end` (Step 3). Hook-side counterpart:
-`hooks-reference.md` § "Stop-Hook Nudges".
+`hooks-reference.md` § Stop-Hook Nudges.
 
 ## Checklist
 
+- [ ] A skill that asks says what to do where `AskUserQuestion` is unavailable
 - [ ] Has imperative opener ("Execute this...", "Run this...", "Perform this...")
 - [ ] Uses `## Context` with backtick commands for runtime detection
 - [ ] Uses `## Parameters` for argument parsing

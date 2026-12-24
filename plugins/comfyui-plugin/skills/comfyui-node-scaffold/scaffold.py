@@ -2134,7 +2134,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_PLEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
       - uses: googleapis/release-please-action@v5
         id: release
@@ -2142,13 +2142,28 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 """
 
+# The packageRule keeps `[project] dependencies` a floor. A pack's only runtime
+# dependency is comfyui-frontend-package, which belongs to ComfyUI core: pinned
+# to `==x.y.z` it makes an installer downgrade the host's frontend. A
+# Renovate runner configured with `rangeStrategy: pin` did exactly that in
+# comfyui-touch-manager v0.1.30 (laurigates/comfyui-touch-manager#111).
+# `replace` leaves a range alone while it still admits the newest release; dev
+# tools keep the runner's strategy.
 RENOVATE_JSON = """\
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "pre-commit": {
     "enabled": true
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Runtime dependencies belong to the ComfyUI host: keep the lower bound, never pin. An exact pin makes installers downgrade the host's frontend.",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["project.dependencies"],
+      "rangeStrategy": "replace"
+    }
+  ]
 }
 """
 
@@ -2381,7 +2396,7 @@ RELEASE_CHECKLIST = """\
 - [ ] Add the repo to `gitops/repositories.tf` with `comfy_registry = true` and
       `release_please = true` (do not configure via the GitHub UI). On the gitops
       apply (the `tofu-apply.yml` workflow, triggered by the gitops release),
-      gitops pushes `REGISTRY_ACCESS_TOKEN`, `RELEASE_PLEASE_APP_ID` (var),
+      gitops pushes `REGISTRY_ACCESS_TOKEN`, `RELEASE_PLEASE_CLIENT_ID` (var),
       and `RELEASE_PLEASE_PRIVATE_KEY` (secret) automatically — no manual secret
       creation. The `/comfy-node` orchestrator does this wiring for you.
 - [ ] Verify the secrets landed: `gh secret list -R laurigates/<name>`.
@@ -2657,8 +2672,9 @@ BANNER_SVG = """\
 #
 # Each alert body ends with a hidden `<!-- registry-health ver=… problem=…
 # phantom=… resolved=… findings=… -->` marker, where `resolved` is the version
-# /install returns and `findings` is a 12-character sha256 prefix of the scan
-# findings (#3704). Only markers the github-actions bot wrote are read, so a
+# /install returns (when that request fails, the one the newest marker recorded)
+# and `findings` is a 12-character sha256 prefix of the scan findings (#3704).
+# Only markers the github-actions bot wrote are read, so a
 # person quoting one cannot reset the dedupe. A scheduled run whose verdict
 # matches the newest marker on the open issue posts nothing, and an unchanged
 # `flagged` verdict exits 0 with a ::warning:: (the commit status stays
@@ -2727,6 +2743,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PENDING_GRACE_HOURS: "6" # scan normally completes well under this
           ISSUE_LABEL: "registry-health"
+          TYPE_LABEL: "chore"
           # Commit the status to the release commit that triggered Publish;
           # otherwise (schedule/dispatch) to the checked-out HEAD.
           STATUS_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -2787,7 +2804,7 @@ jobs:
           highest=$(jq -r '.[] | select(.status == "NodeVersionStatusActive"
               or .status == "NodeVersionStatusFlagged"
               or .status == "NodeVersionStatusPending") | .version' versions.json | sort -V | tail -1)
-          body=$(mktemp); problem=""; findings=""; resolved=""
+          body=$(mktemp); problem=""; findings=""; resolved=""; install_unread=""
 
           if [ -z "$status" ]; then
             problem="missing"
@@ -2823,6 +2840,9 @@ jobs:
               installs="\`/install\` resolves to **\`${resolved}\`**${resolved_note}"
             else
               installs="the version \`/install\` resolves to could not be read (request failed)"
+              # With no installable version listed, an empty answer is the truth
+              # rather than a failed read.
+              [ -z "$highest" ] || install_unread=1
             fi
             listing=""
             remedy="- If a false positive, request re-review via Comfy-Org (registry-backend#180); a new publish re-runs the scan."
@@ -2899,6 +2919,9 @@ jobs:
           fi
 
           gh label create "$ISSUE_LABEL" --color FBCA04 --description "Comfy Registry publish health" --force >/dev/null 2>&1 || true
+          # The type label keeps the weekly issue-label audit from reporting this
+          # issue as missing_type. No --force: an existing label keeps its look.
+          gh label create "$TYPE_LABEL" --description "Maintenance" >/dev/null 2>&1 || true
           # No error suppression: a failed lookup must fail the run, not read
           # as "no open issue" and open a duplicate.
           existing=$(gh issue list --label "$ISSUE_LABEL" --state open --json number --jq '.[0].number')
@@ -2909,13 +2932,8 @@ jobs:
             # fallback and a digest of the findings are part of the verdict: a
             # re-scan or a moved fallback is news even under the same problem.
             findings_digest=$(printf '%s' "$findings" | sha256sum | cut -c1-12)
-            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} resolved=${resolved:-none} findings=${findings_digest} -->"
-            title="Registry: release ${ver} not healthy (${problem})"
-            { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
-            unchanged=""
-            if [ -z "$existing" ]; then
-              gh issue create --title "$title" --label "$ISSUE_LABEL" --body-file "$body"
-            else
+            last=""
+            if [ -n "$existing" ]; then
               # Newest marker this workflow wrote, from the issue body or any
               # comment. Only the bot's entries count (gh names it app/github-actions
               # on the body, github-actions on comments), so a person quoting an
@@ -2926,6 +2944,21 @@ jobs:
                         | select(contains("<!-- registry-health ")))
                   | last // ""')
               last=$(grep -oE '<!-- registry-health [^>]*-->' <<<"$alerts" | tail -n1 || true)
+            fi
+            # A failed /install request says nothing about the fallback, so keep
+            # the last one reported: otherwise the failure and the recovery after
+            # it would each read as a moved fallback and post an alert.
+            marker_resolved="$resolved"
+            if [ -n "$install_unread" ]; then
+              marker_resolved=$(sed -nE 's/.* resolved=([^ ]+) .*/\1/p' <<<"$last")
+            fi
+            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} resolved=${marker_resolved:-none} findings=${findings_digest} -->"
+            title="Registry: release ${ver} not healthy (${problem})"
+            { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
+            unchanged=""
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --label "$ISSUE_LABEL" --label "$TYPE_LABEL" --body-file "$body"
+            else
               if [ "$last" = "$marker" ]; then
                 unchanged=1
                 echo "::notice::same verdict as the last alert on #${existing} (${ver} ${problem}); not commenting again"

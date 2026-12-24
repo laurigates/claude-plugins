@@ -193,6 +193,9 @@ class Snapshot:
         self.original = {path: path.read_bytes() for path in targets}
         self.mode = {path: mode_of(path) for path in targets}
         self.expected = dict(self.original)
+        self.writing: Path | None = None  # set while a write of ours is unfinished
+        self.previous = b""  # what that write replaces
+        self.kept = 0  # edits by others saved so far
         for number, path in enumerate(targets, 1):
             shutil.copy2(path, self.dir / f"{number}-{path.name}")
 
@@ -200,9 +203,21 @@ class Snapshot:
         # Build tools and Python's bytecode cache compare whole-second mtimes, so
         # every write moves the mtime on; otherwise a fast run reuses stale output.
         mtime = max(time.time(), path.stat().st_mtime + 1)
+        self.previous = self.expected[path]
+        self.writing = path
         self.expected[path] = data
         path.write_bytes(data)
         os.utime(path, (mtime, mtime))
+        self.writing = None
+
+    def _is_ours(self, path: Path, current: bytes) -> bool:
+        """True when nobody else changed the file since our last write to it."""
+        if current == self.expected[path]:
+            return True
+        # A signal can stop our write before it starts or partway through.
+        return path == self.writing and (
+            current == self.previous or self.expected[path].startswith(current)
+        )
 
     def apply(self, content: dict[Path, bytes]) -> None:
         for path, data in content.items():
@@ -211,34 +226,53 @@ class Snapshot:
             except OSError as exc:
                 raise self.report.abort("write_failed", f"{path}: {exc}") from exc
 
+    def _keep(self, path: Path, edit: bytes) -> Path:
+        """Save someone's edit under a name that no earlier edit has."""
+        self.kept += 1
+        kept = self.dir.parent / f"changed-{self.kept}-{path.name}"
+        kept.write_bytes(edit)
+        return kept
+
     def restore(self) -> bool:
         """Put every file back. Safe to call again after an interrupted call."""
         restored = True
         for path, original in self.original.items():
             mode = self.mode[path]
             try:
-                # The tests may have made the file unreadable or read-only.
-                if path.exists() and mode_of(path) != mode:
-                    path.chmod(mode | 0o600)
-                current = path.read_bytes() if path.exists() else None
-                # A prefix of our own bytes is a write that a signal cut short.
-                ours = self.expected[path].startswith(current or b"")
-                if current != original and not ours:
-                    kept = self.dir.parent / f"changed-{path.name}"
-                    kept.write_bytes(current)
+                current = None
+                if path.is_symlink():  # a target never is one: do not write through it
+                    link = os.readlink(path)
+                    path.unlink()
+                    self.report.add(
+                        "ERROR",
+                        "changed_during_run",
+                        f"{path} was replaced by a link to {link}; the link is removed",
+                    )
+                if path.exists():
+                    # The tests may have made the file unreadable or read-only.
+                    if path.is_file() and mode_of(path) != mode:
+                        path.chmod(mode | 0o600)
+                    current = path.read_bytes()
+                if current is not None and not (
+                    current == original or self._is_ours(path, current)
+                ):
+                    kept = self._keep(path, current)
                     self.report.add(
                         "ERROR",
                         "changed_during_run",
                         f"{path} was edited while the tests ran; the edit is kept at {kept}",
                     )
                 if current is None:
-                    path.touch()
-                if current != original:
+                    self.expected[path] = b""
+                    path.touch(mode=0o600)
+                if current == original:
+                    self.expected[path] = original
+                else:
                     self._write(path, original)
                 if mode_of(path) != mode:
                     path.chmod(mode)
-                self.expected[path] = original
-                restored = holds(path, original) and mode_of(path) == mode and restored
+                same = path.read_bytes() == original and mode_of(path) == mode
+                restored = same and restored
             except OSError as exc:
                 restored = False
                 self.report.add("ERROR", "restore_failed", f"{path}: {exc}")
@@ -389,19 +423,23 @@ def load_table(path: str) -> list[dict]:
     return table
 
 
-def split_argv(argv: list[str]) -> tuple[list[str], list[str]]:
-    """This script's own arguments, and the test command after the first free '--'.
+def take_replacements(argv: list[str]) -> tuple[list[str], list[list[str]]]:
+    """Take the --replace triples out before argparse and the '--' split see them.
 
-    The '=' put before each --replace value stops argparse from reading a value that
-    starts with a dash as an option.
+    BEFORE and AFTER are literal source text and may start with '-' or be '--',
+    which argparse would read as options. Placeholders keep its usage checks.
     """
-    own, rest = [], list(argv)
-    while rest and (arg := rest.pop(0)) != "--":
-        own.append(arg)
-        if arg == "--replace":
-            own += [f"={value}" for value in rest[:3]]
-            del rest[:3]
-    return own, rest
+    rest: list[str] = []
+    triples: list[list[str]] = []
+    at = 0
+    while at < len(argv) and argv[at] != "--":
+        rest.append(argv[at])
+        at += 1
+        if rest[-1] == "--replace" and len(argv) - at >= 3:
+            triples.append(argv[at : at + 3])
+            rest += ["FILE", "BEFORE", "AFTER"]
+            at += 3
+    return rest + argv[at:], triples
 
 
 def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dict]]:
@@ -421,9 +459,13 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
     parser.add_argument("--expect", action="append", default=[], metavar="NAME")
     parser.add_argument("--timeout", type=float, metavar="SECS")
     parser.add_argument("--allow-dirty", action="store_true")
-    own, command = split_argv(argv)
-    args = parser.parse_args(own)
+    argv, replacements = take_replacements(argv)
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    command = argv[split + 1 :]
     if not command:
+        if any(after == "--" for _, _, after in replacements):
+            parser.error("--replace took '--' as AFTER; give FILE BEFORE AFTER first")
         parser.error("put the test command after '--'")
     if bool(args.from_ref) != bool(args.files):
         parser.error("name the files to restore with --from-ref, and only then")
@@ -437,8 +479,7 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
             rows = load_table(args.mutants)
         except ValueError as exc:
             parser.error(str(exc))
-    for values in args.replace or []:
-        file, before, after = (value[1:] for value in values)
+    for file, before, after in replacements:
         if not before or before == after:
             parser.error("--replace needs a non-empty BEFORE that differs from AFTER")
         label = f"{before} -> {after}"
@@ -563,10 +604,12 @@ def run_mutants(
     report: Report,
 ) -> None:
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
-    if not all(holds(p, data) for p, data in snapshot.original.items()):
-        raise report.abort(
-            "gate_edits_target", "the test command itself changes a target file"
-        )
+    for path, original in snapshot.original.items():
+        if not holds(path, original):
+            raise report.abort(
+                "gate_edits_target",
+                f"the test command itself changes or removes {path}",
+            )
     limit = timeout or max(30.0, 5 * baseline.seconds)
     totals = dict.fromkeys(("killed", *MESSAGES), 0)
     for number, mutant in enumerate(mutants, 1):

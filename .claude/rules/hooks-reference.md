@@ -766,66 +766,20 @@ conditionality**, not invisibility:
 
 ---
 
-## Stop-Hook Nudges: Transcript Parsing and Confirmation Races
+## Stop-Hook Nudges
 
-Stop hooks that read the transcript to decide whether to nudge (offer a
-skill, remind about a wrap-up) have two failure modes observed live on
-2026-06-10, when a distill nudge fired mid-`/session-wrap` and split the
-skill's pending confirmation into a two-part question.
+A Stop hook that reads the transcript to decide whether to nudge:
 
-### `"role":"user"` lines are not user prompts
+- **Filters `"role":"user"` lines.** Tool results (`"tool_use_id"`) and slash-command expansions (`command-name>`) carry that role too; only the rest are user prompts.
+- **Skips a pending confirmation.** `Stop` also fires when a skill ends its turn on a typed "Apply? (y/n)". Skip when the nudged skill is already in the transcript; the skill side asks with `AskUserQuestion`, which keeps the turn open (`skill-execution-structure.md` § Confirmation Gates).
 
-In the transcript JSONL, three very different things carry
-`"role":"user"`:
-
-| Line shape | Actually is | Identify by |
-|---|---|---|
-| Plain content string | A genuine user prompt | Neither marker below |
-| Content array with `tool_use_id` | A **tool result** (harness-generated) | `"tool_use_id"` |
-| Content containing `<command-name>` | A **slash-command expansion** — the skill's own markdown | `command-name>` |
-
-Any gate on "the user said X" or "N user turns" must filter the latter
-two first, or the hook will trigger on skill prose (a wind-down regex
-matching "Wrap up a working session…" in an expansion) and tool-heavy
-sessions will trivially pass turn floors:
-
-```bash
-user_lines=$(grep '"role":"user"' "$transcript" 2>/dev/null \
-    | grep -v '"tool_use_id"' \
-    | grep -v 'command-name>' || true)
-```
-
-### Stop fires while a typed confirmation is pending
-
-`Stop` fires when the agent **ends its turn** — including ending it to
-wait for a typed reply. A skill that asks a freeform "Apply? (y/n)" has
-ended its turn, so every Stop hook runs *between the question and the
-answer*; a `decision: block` nudge then forces an extra agent turn that
-must re-stitch the pending question. Two defences, use both:
-
-1. **Hook side** — skip when the skill the nudge feeds (or any wrap-up
-   flow) is already in the transcript, via the `<command-name>` tag or
-   the Skill tool's `"skill":"…"` input.
-2. **Skill side** — gate confirmations with `AskUserQuestion`, which
-   keeps the turn open: no Stop event, no race (see
-   `skill-execution-structure.md` § Confirmation gates).
-
-Canonical implementation with regression tests:
-`plugins/session-plugin/hooks/session-end-nudge.sh` and its test.
+The line shapes, the filter and the canonical implementation: [`docs/hooks-event-examples.md`](../../docs/hooks-event-examples.md#stop-hook-nudges-transcript-parsing-and-confirmation-races).
 
 ---
 
-## PermissionRequest Hook Pattern
+## Worked Examples
 
-`PermissionRequest` hooks fire when Claude requests permission for an operation (e.g., in default permission mode). They allow automated approval/denial without user interaction. Use `command` or `http` hooks here; agent-type hooks are refused on this event (2.1.280).
-
-Compare the whole command, not a prefix: `^git status` also matches `git status && rm -rf build`. Approve and deny example scripts are in [`docs/hooks-event-examples.md`](../../docs/hooks-event-examples.md). This marketplace ships none: auto mode decides what may run unasked.
-
----
-
-## New Event Examples
-
-Worked `WorktreeCreate`, `WorktreeRemove`, `TeammateIdle`, `TaskCompleted` and `ConfigChange` scripts live in [`docs/hooks-event-examples.md`](../../docs/hooks-event-examples.md); the input fields each reads are under Input Schemas above.
+[`docs/hooks-event-examples.md`](../../docs/hooks-event-examples.md) holds `PermissionRequest` approve and deny scripts, `WorktreeCreate`, `WorktreeRemove`, `TeammateIdle`, `TaskCompleted` and `ConfigChange` scripts, and a `settings.json` that wires all six. The input fields each reads are under Input Schemas above.
 
 ---
 
@@ -1070,89 +1024,6 @@ MCP tools use the naming pattern `mcp__<server>__<tool>`. Match them with regex 
 > **Note**: `WorktreeCreate` and `WorktreeRemove` treat any non-zero exit code as a failure (not just exit code 2).
 
 Exit code 2 blocks even when the hook's stdout JSON fails schema validation (2.1.214), and PowerShell hooks block on exit code 2 as documented (2.1.309), including a command that begins with a type cast, `param`, `using` or an attribute (2.1.316).
-
----
-
-## Configuration Example
-
-```json
-{
-  "hooks": {
-    "PermissionRequest": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/permission-request.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "WorktreeCreate": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/worktree-create.sh",
-            "timeout": 300
-          }
-        ]
-      }
-    ],
-    "WorktreeRemove": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/worktree-remove.sh",
-            "timeout": 60
-          }
-        ]
-      }
-    ],
-    "TeammateIdle": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/teammate-idle.sh",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "TaskCompleted": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/task-completed.sh",
-            "timeout": 60
-          }
-        ]
-      }
-    ],
-    "ConfigChange": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/config-change.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
-}
-```
 
 ---
 

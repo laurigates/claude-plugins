@@ -283,7 +283,7 @@ gh secret list -R <owner>/comfyui-touch-resize
 ```
 
 ```sh
-gh api repos/<owner>/comfyui-touch-resize/actions/variables/RELEASE_PLEASE_APP_ID --jq .name
+gh api repos/<owner>/comfyui-touch-resize/actions/variables/RELEASE_PLEASE_CLIENT_ID --jq .name
 ```
 
 `REGISTRY_ACCESS_TOKEN` should be listed; the variable lookup should return its
@@ -322,7 +322,7 @@ substitute them and the phases read verbatim:
 | `<iac-dir>` | A sibling clone of the pack directory | The clone's path relative to where you run, e.g. `../<name>` from a nested workspace |
 | `repositories.tf` adoption flags | `release_please = true` + `comfy_registry = true` | `release_please = true` is universal; extra flags are per-repo-class |
 | Seed commit subject | `feat: scaffold <name> (gesture pack)` | `feat: scaffold <name> (<variant> <noun>)` |
-| Phase 5 verification | `gh secret list` (`REGISTRY_ACCESS_TOKEN`) **and** the `RELEASE_PLEASE_APP_ID` variable lookup | Check one probe per flag you set; `release_please` always means the `RELEASE_PLEASE_APP_ID` variable |
+| Phase 5 verification | `gh secret list` (`REGISTRY_ACCESS_TOKEN`) **and** the `RELEASE_PLEASE_CLIENT_ID` variable lookup | Check one probe per flag you set; `release_please` always means the `RELEASE_PLEASE_CLIENT_ID` variable |
 
 Everything else — the commands, the PR-body guidance, the labels, the metadata
 hygiene, the failure-mode rows below — applies unchanged.
@@ -361,7 +361,7 @@ DOM test gap) to `project:comfyui-nodes` per `taskwarrior-cross-session`.
 
 ## Failure modes & guards
 
-When a phase fails — `publish.yml` `--token` error, empty release-please `app-id`, `403` on repo create, a tofu plan showing *create* instead of *import*, red `just check` in gitops — look up the symptom in [references/failure-modes.md](references/failure-modes.md).
+When a phase fails — `publish.yml` `--token` error, empty release-please `client-id`, `403` on repo create, a tofu plan showing *create* instead of *import*, red `just check` in gitops — look up the symptom in [references/failure-modes.md](references/failure-modes.md).
 
 ## Notes
 
