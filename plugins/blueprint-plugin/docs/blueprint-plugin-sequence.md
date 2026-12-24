@@ -366,7 +366,7 @@ How conflict detection works when creating new ADRs:
 ```mermaid
 sequenceDiagram
     actor User
-    participant CMD as /blueprint:adr
+    participant CMD as /blueprint:derive-plans
     participant Skill as adr-relationships
     participant ADRs as docs/adrs/
     participant Validate as /blueprint:adr-validate

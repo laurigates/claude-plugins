@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-24
+reviewed: 2026-12-24
 name: mcp-management
 description: Install, configure and troubleshoot MCP servers. Use when adding/enabling servers, editing .mcp.json, fixing OAuth, or when a server runs stale code after an upstream fix.
 user-invocable: false

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2088
+# shellcheck disable=SC2088,SC2016
 # SC2088: the literal `~/repos/` is the identifier text the fixtures write and
-# the checker matches; it must not expand.
+# the checker matches; it must not expand. SC2016: the same for `$HOME`.
 # Regression test for scripts/check-skill-portability.sh (#3308).
 #
 # Shipped skills, agents and hooks named the maintainer's own repositories and
@@ -26,6 +26,7 @@
 #   K. a fork's config replaces the identifier list
 #   L. a mixed WARN + ERROR run names the ERROR row in REASON=
 #   M. an invalid identifier regex or missing config is a usage error (exit 2)
+#   N. the shipped identifiers catch ~, $HOME and /Users//home checkout paths
 set -uo pipefail
 
 # An inherited GIT_DIR (pre-commit sets it) overrides `git -C` and would point
@@ -228,6 +229,19 @@ assert "M: invalid regex exits 2" "$(rc_is 2)"
 OUT="$(bash "$checker" --project-dir "$t" --config "$t/missing.conf" --baseline "$t/baseline.txt" 2>&1)"
 RC=$?
 assert "M: missing config exits 2" "$(rc_is 2)"
+
+echo "=== TEST N: the shipped identifiers cover every home-checkout spelling (#3992) ==="
+t="$(new_tree n)"
+awk '{ print } /^\[allow\]/ { exit }' "$repo_root/scripts/skill-portability.conf" >"$t/portability.conf"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf '%s\n' 'cd ~/src/app' 'cd $HOME/repos/app' \
+  'cd ${HOME}/projects/app' 'cd /Users/carol/repos/app' 'cd /home/carol.x/code/app' \
+  'cd "$HOME"/repos/app' 'cd /Users/$USER/repos/app' 'cd ~/Projects/app')"
+run "$t"
+assert "N: all eight spellings are hits" "$(contains "$OUT" '^NEW_HITS=8$')"
+track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf '%s\n' 'uv add /home/user/projects/pkg' \
+  'cat /Users/alice/secrets' 'ls /home/linuxbrew/.linuxbrew' 'ls $HOME/.config/app' 'https://example.org/home/page/src/a')"
+run "$t"
+assert "N: stand-in names and non-checkout paths pass" "$(contains "$OUT" '^NEW_HITS=0$')"
 
 echo
 echo "passed: $pass_count  failed: $fail_count"

@@ -168,6 +168,10 @@ ask_output="$(run_agy "$stub_out" "$fixture" 'echo ASKME')"
 assert "hookSpecificOutput ask -> decision ask" \
   "$([ "$(field "$ask_output" decision)" = "ask" ] && [ "$(field "$ask_output" reason)" = "stub asks" ] && echo true || echo false)"
 
+both_output="$(run_agy "$stub_out" "$fixture" 'echo ASKME REWRITEME')"
+assert "an ask does not hide a later hook's deny" \
+  "$([ "$(field "$both_output" decision)" = "deny" ] && echo true || echo false)"
+
 rw_output="$(run_agy "$stub_out" "$fixture" 'echo REWRITEME')"
 assert "updatedInput.command -> deny naming the rewritten command" \
   "$([ "$(field "$rw_output" decision)" = "deny" ] && case "$(field "$rw_output" reason)" in *"echo REWRITTEN --dry-run"*) true ;; *) false ;; esac && echo true || echo false)"

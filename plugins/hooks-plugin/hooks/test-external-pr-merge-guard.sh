@@ -541,7 +541,9 @@ why "an early redirection"    "cd $WS/own && gh pr merge 5 2>&1 && echo done"   
 why "a prefixed merge"        "cd $WS/own && X=1 gh pr merge 5 | cat"           "'X=1' stands before gh pr merge"
 why "a wrapped merge"         "cd $WS/own && sudo gh pr merge 5"                "'sudo' stands before gh pr merge"
 why "a newline after the &&"  "cd $WS/own &&"$'\n'"gh pr merge 5"               "a newline follows the &&"
-why "a quoted operand"        "cd \"$WS/own\" && gh pr merge 5"        "the cd operand '\"$WS/own"
+# The hook quotes at most 60 characters, and a macOS temp path is longer.
+quoted_operand="\"$WS/own"
+why "a quoted operand"        "cd \"$WS/own\" && gh pr merge 5"        "the cd operand '${quoted_operand:0:60}"
 why "a semicolon"             "cd $WS/own; gh pr merge 5"              "';' follows the cd operand"
 why "a missing directory"     "cd $WS/nope && gh pr merge 5"           "does not exist"
 why "a second cd"             "cd $WS/own && gh pr merge 5 && popd"    "'popd' after the &&"
@@ -1229,6 +1231,16 @@ ck_chain '--prs "$(gh pr list …)"'           DENY "$MC_SELF" 'merge-chain.sh -
 ck_chain '--repo "$R"'                       DENY "$MC_SELF" 'merge-chain.sh --repo "$R" --prs 219 --review-ts 2026-10-27T08:00:00Z' "--repo value is a shell variable"
 ck_chain "non-integer entry"                 DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219,abc --review-ts 2026-10-27T08:00:00Z' "'abc'"
 ck_chain "--repo= form (the script rejects it)" DENY "$MC_SELF" 'merge-chain.sh --repo=laurigates/claude-plugins --prs 219 --review-ts 2026-10-27T08:00:00Z' "not an argument"
+# The bulk flags (#4113) change what the script does with the listed PRs, never
+# which PRs are listed: every author is still checked.
+MC_BULK='--include-bot-deps --rerun-refused 1'
+ck_chain "bulk flags, bots and self"         ALLOW '219=renovate[bot] 220=laurigates 227=app/renovate' "merge-chain.sh $MC_ARGS $MC_BULK"
+ck_chain "bulk flags, one stranger"          DENY "$MC_STRANGER" "merge-chain.sh $MC_ARGS $MC_BULK" "#220"
+ck_chain "bulk flags before the list, one stranger" DENY "$MC_STRANGER" "merge-chain.sh $MC_BULK $MC_ARGS" "#220"
+ck_chain "bulk flags without a PR list"      DENY "$MC_SELF" "merge-chain.sh --repo laurigates/claude-plugins --review-ts 2026-10-27T08:00:00Z $MC_BULK" "no --prs"
+ck_chain "--prs taken as the value of --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --rerun-refused --prs 219' "'219'"
+ck_chain "unquoted \$X after --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 --rerun-refused $X' "unquoted"
+ck_chain "a flag neither side knows"         DENY "$MC_SELF" "merge-chain.sh $MC_ARGS --include-all yes" "not an argument"
 ck_chain "unquoted \$ARGS"                   DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 $EXTRA' "unquoted"
 # An unquoted $HOME path is expanded since #3533 (see that section); any other
 # unquoted variable in the path is still refused.

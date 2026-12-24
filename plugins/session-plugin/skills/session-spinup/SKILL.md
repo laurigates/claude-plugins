@@ -3,7 +3,7 @@ name: session-spinup
 description: Read-only session-start briefing of open tasks, git state, journal todos — reports, never edits code. Use when user says spin up, what was I doing, or pick up where I left off.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task _projects), mcp__github__list_issues, mcp__github__list_pull_requests, Read, TodoWrite
 created: 2026-05-13
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -68,8 +68,7 @@ a scope hijack) · the `BLUEPRINT` section when `MANIFEST=false` or
 
 - Project config: !`find . -maxdepth 2 -path '*/.claude/session-plugin.local.md'`
 
-Harnesses that don't execute `` !`…` `` context commands show the line above
-as text; in that case run the `find` yourself before Step 1.
+Harnesses that don't execute Context commands show the line above as text; in that case run the `find` yourself before Step 1.
 
 ## Execution
 

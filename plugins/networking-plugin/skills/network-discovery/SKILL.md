@@ -2,9 +2,9 @@
 name: network-discovery
 description: Network host and port discovery with nmap. Use when scanning TCP ports, enumerating hosts on a subnet, or identifying running services and versions.
 user-invocable: false
-allowed-tools: Bash(rustscan *), Bash(nmap *), Bash(arp-scan *), Bash(jq *), Bash(ping *), Bash(arp *), Bash(ip *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(rustscan *), Bash(nmap *), Bash(arp-scan *), Bash(jq *), Read, Grep, Glob, TodoWrite
 created: 2026-01-01
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -209,7 +209,7 @@ nmap --script "dns-* and safe" -p 53 192.168.1.100
 | Host discovery | `arp-scan -o json 2>/dev/null` |
 | Minimal output | `rustscan -a $IP --greppable` |
 | JSON parsing | `arp-scan -o json \| jq -r '.results[].ipv4'` |
-| Service IDs only | `nmap -sV -p $PORTS $IP -oG - \| grep open` |
+| Service IDs only | `nmap -sV --open -p $PORTS $IP -oG -` |
 | Suppress banners | `rustscan -a $IP --no-banner -- -sV` |
 | Fast local scan | `arp-scan --profile fast -o json` |
 

@@ -57,6 +57,32 @@ reports *"nothing to commit, working tree clean"* and the edit is silently gone
 (issue #2113). A fresh clone shares no `.git` with that checkout, so no coworker
 can move `HEAD` under it.
 
+## Commit on its own, then hand off
+
+The commit runs as its own Bash call, and you read its exit code before the next
+step. A commit hook can reject the commit, and a pipe (`| tail`), a `;` or an
+`echo` after it replaces that exit code with the last command's. In one session
+the commit failed that way, the next commands pushed an empty branch, and the
+clone was deleted.
+
+`promote-push.sh` does the rest. It refuses, before pushing anything:
+
+| `REASON=` | Do |
+|---|---|
+| `no_commits` | The commit did not happen. Run it again on its own and read the error |
+| `uncommitted_changes` | Something is staged, unstaged or untracked. Commit it, or delete it if it is not part of the work |
+| `default_branch`, `detached_head` | `git switch -c <type>/<short-slug>`, then run the script again |
+
+After the push it opens the PR and compares the PR's head and commit count with
+the clone's. `CLONE_REMOVABLE=true` means both match and the clone holds nothing
+else. `other_work` means the PR is complete, but the clone also has a stash,
+another unpushed branch, a linked worktree or gitignored files. Read the
+`IGNORED=` lines (the first 20; `node_modules`, `.venv`, `__pycache__`, tool
+caches and `.DS_Store` are left out): commit a file that belongs in the PR with
+`git add -f`, delete the ones that do not, and run the script again. After a push, PR or read-back
+failure (a missing label is a common one), fix the cause and run the script
+again: it reuses the pushed branch and an open PR.
+
 ## PR body
 
 The PR body should cite the session as evidence (what the pattern is, why it's

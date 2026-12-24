@@ -108,7 +108,7 @@ PI_SAFETY_ALLOWLIST = {
     "hooks-plugin/branch-protection.sh": "blocks commits and pushes on the default branch",
     "hooks-plugin/bash-safety.sh": "blocks broad git staging, reset --hard, network-to-shell pipes and other destructive shell commands",
     "hooks-plugin/secret-protection.sh": "blocks reads/writes of credential files and env dumps",
-    "hooks-plugin/repo-deletion-safety.sh": "blocks rm -rf of a repo with unpushed work",
+    "hooks-plugin/repo-deletion-safety.sh": "blocks rm -rf of a repo with no remote copy, asks on never-pushed branches",
     "hooks-plugin/external-pr-merge-guard.sh": "blocks merging a PR authored outside the owner/bots",
     "hooks-plugin/branch-base-guard.sh": "confirms before branching off a stale base",
     "hooks-plugin/drift-aggregator.sh": "delivers the drift probes' consolidated SessionStart findings",

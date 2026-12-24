@@ -69,6 +69,46 @@ nhc_baseline_sibling() {
   return 0
 }
 
+# nhc_baseline_dhcp_changed — path of a baseline with the same gateway MAC and
+# subnet but another DHCP server id (both known), or nothing. With several, the
+# newest: every matching run touches its baseline, so that is the last one used. The id is part of
+# NETWORK_ID, so without this lookup a rogue or replaced DHCP server arrives as
+# an unknown network and its facts become the baseline of a silent "first run".
+# Another subnet behind the same gateway MAC is a different network (guest
+# Wi-Fi, a VLAN) and does not match.
+nhc_baseline_dhcp_changed() {
+  local cand c_subnet c_dhcp c_gw found=""
+  [ -n "${SUBNET:-}" ] && [ -n "${DHCP_SERVER:-}" ] && [ -n "${GATEWAY_MAC:-}" ] || return 0
+  for cand in "$(nhc_cache_root)"/*/baseline.env; do
+    [ -f "$cand" ] || continue
+    c_subnet=$( (source "$cand"; echo "${SUBNET:-}") 2>/dev/null)
+    c_dhcp=$( (source "$cand"; echo "${DHCP_SERVER:-}") 2>/dev/null)
+    c_gw=$( (source "$cand"; echo "${GATEWAY_MAC:-}") 2>/dev/null)
+    if [ "$c_gw" = "$GATEWAY_MAC" ] && [ "$c_subnet" = "$SUBNET" ] \
+      && [ -n "$c_dhcp" ] && [ "$c_dhcp" != "$DHCP_SERVER" ]; then
+      if [ -z "$found" ] || [ "$cand" -nt "$found" ]; then found="$cand"; fi
+    fi
+  done
+  [ -n "$found" ] && echo "$found"
+  return 0
+}
+
+# nhc_baseline_subnet_known — succeeds when a stored network with another
+# gateway MAC uses this subnet. A network that differs in both gateway MAC and
+# DHCP server is either another site with the same addressing or a rogue router
+# serving both; the first-run message says so, since nothing can tell them apart.
+nhc_baseline_subnet_known() {
+  local cand c_subnet c_gw
+  [ -n "${SUBNET:-}" ] || return 1
+  for cand in "$(nhc_cache_root)"/*/baseline.env; do
+    [ -f "$cand" ] || continue
+    c_subnet=$( (source "$cand"; echo "${SUBNET:-}") 2>/dev/null)
+    c_gw=$( (source "$cand"; echo "${GATEWAY_MAC:-}") 2>/dev/null)
+    [ "$c_subnet" = "$SUBNET" ] && [ "$c_gw" != "${GATEWAY_MAC:-}" ] && return 0
+  done
+  return 1
+}
+
 # nhc_baseline_write <facts-file> — atomically replace the baseline
 nhc_baseline_write() {
   local facts="$1" target dir_name
@@ -95,9 +135,11 @@ nhc_baseline_add_missing() {
 # files carry with a non-empty baseline value:
 #   CHANGED <KEY> <old> <new>       for exact-match security facts
 #   NEW_DEVICES <mac,mac>           inventory entries absent from the baseline
+# The gateway MAC, DHCP server id and subnet are not compared here: they form
+# NETWORK_ID, so they are equal whenever this network's baseline was found.
 nhc_baseline_diff() {
   local base_file="$1" facts_file="$2" key old_val new_val
-  for key in GATEWAY_MAC DHCP_SERVER SUBNET RESOLVERS RA_ROUTERS GATEWAY_OPEN_PORTS; do
+  for key in RESOLVERS RA_ROUTERS GATEWAY_OPEN_PORTS; do
     old_val=$( (source "$base_file"; eval "echo \"\${$key:-}\"") 2>/dev/null)
     new_val=$( (source "$facts_file"; eval "echo \"\${$key:-}\"") 2>/dev/null)
     [ -z "$old_val" ] && continue

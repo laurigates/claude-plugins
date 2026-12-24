@@ -4,7 +4,7 @@
 # Usage:
 #   merge-chain.sh --repo OWNER/REPO --prs 219,220,227 --review-ts 2026-10-27T08:00:00Z \
 #                  [--method squash|merge|rebase] [--timeout SECONDS] [--fetch-dir PATH] \
-#                  [--include-bot-deps]
+#                  [--include-bot-deps] [--rerun-refused N]
 #
 #   --repo       Repository the PRs belong to. Every gh call passes -R, which
 #                also stops `gh pr merge --delete-branch` from touching a local
@@ -33,6 +33,9 @@
 #                because no later PR depends on it. A listed PR stacked on its
 #                branch is skipped (base_left_open): merging would push into the
 #                branch left open. Every other check stays.
+#   --rerun-refused N
+#                Re-run REFUSED jobs, at most N times per PR (default 0), with
+#                `gh run rerun <run> --failed`, once nothing else is pending.
 #   MERGE_CHAIN_POLL_SECONDS  CI poll interval (default 20).
 #   MERGE_CHAIN_METHOD_CMD    Replaces pr-merge-method.py (tests use a stub).
 #
@@ -46,7 +49,7 @@
 # "Could not coerce value to GitObjectID"); read the state back.
 #
 # Output: one `=== PR <n> ===` section per PR processed, whose STATUS= is
-#   MERGED | SKIPPED | CONFLICT | CI_RED | GUARD_LATE_COMMIT | DENIED | ERROR
+#   MERGED | SKIPPED | CONFLICT | CI_RED | REFUSED | GUARD_LATE_COMMIT | DENIED | ERROR
 # then a `=== MERGE CHAIN ===` summary in the structured-script-output contract
 # (STATUS=OK|WARN|ERROR, REASON=, ISSUE_COUNT=, ISSUES:), with REMAINING= naming
 # the PRs still to merge, stopped PR first. SKIPPED continues the chain; every
@@ -56,6 +59,11 @@
 # A PR with auto-merge enabled that GitHub merges during the CI wait is MERGED
 # with REASON=auto-merge: …; the §6 guard never ran on it. A PR merged during
 # the wait without auto-merge (by someone else) is SKIPPED, which rolls up to WARN.
+# REFUSED means every failed check is an Actions job that ran zero steps (a
+# billing or budget block, no runner), so it says nothing about the PR. One failed
+# check that did run, or whose job cannot be read, makes the PR CI_RED. REFUSED
+# always stops the chain, because the block usually covers the whole account.
+# RERUNS= counts the re-runs a PR got.
 # ERROR is the fail-closed catch-all: a read that failed, an unexpected state,
 # or an unclassified merge error. An unreadable result never means "clean".
 #
@@ -91,6 +99,7 @@ MC_METHOD_CMD="${MERGE_CHAIN_METHOD_CMD:-$(dirname "$0")/../../../scripts/pr-mer
 MC_TIMEOUT=1800
 MC_FETCH_DIR=""
 MC_BOT_DEPS=false
+MC_RERUN_MAX=0
 MC_POLL="${MERGE_CHAIN_POLL_SECONDS:-20}"
 MC_MIN_EMPTY_POLLS=3   # reads with zero checks before "this repo has no CI"
 MC_MAX_UPDATES=3       # BEHIND again after CI settled: re-update at most this often
@@ -113,7 +122,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^# Exit:/p' "$0"; exit 0 ;;
     --include-bot-deps) MC_BOT_DEPS=true; shift; continue ;;
-    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir)
+    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--rerun-refused)
       [ $# -ge 2 ] || usage_error "$1 needs a value" ;;
     *) usage_error "unknown argument $1" ;;
   esac
@@ -124,6 +133,7 @@ while [ $# -gt 0 ]; do
     --method) MC_METHOD="$2" ;;
     --timeout) MC_TIMEOUT="$2" ;;
     --fetch-dir) MC_FETCH_DIR="$2" ;;
+    --rerun-refused) MC_RERUN_MAX="$2" ;;
   esac
   shift 2
 done
@@ -146,6 +156,7 @@ mc_ts_limit=$(date -u -d "@$((mc_now_epoch + 60))" "$mc_ts_fmt" 2>/dev/null ||
 [ -z "$MC_METHOD" ] || [[ "$MC_METHOD" =~ ^(squash|merge|rebase)$ ]] ||
   usage_error "--method must be squash, merge or rebase"
 [[ "$MC_TIMEOUT" =~ ^[0-9]+$ ]] || usage_error "--timeout must be a whole number of seconds"
+[[ "$MC_RERUN_MAX" =~ ^[0-9]+$ ]] || usage_error "--rerun-refused must be a whole number"
 [[ "$MC_POLL" =~ ^[0-9]+$ ]] || usage_error "MERGE_CHAIN_POLL_SECONDS must be a whole number"
 
 MC_PR_LIST=()
@@ -173,6 +184,8 @@ PR_MERGE_COMMIT=""
 MC_SETTLED_HEAD=""
 MC_AUTO_MERGE=""
 MC_IS_DEP=false
+MC_RERUNS=0         # --rerun-refused re-runs spent on this PR
+MC_RERUN_JOBS=" "   # job ids already re-run; their old entries are not judged
 
 # The §6 guard's read. GraphQL, because `gh pr view --json commits` carries no
 # parent count. The exemption needs both the parent count and the committer:
@@ -204,6 +217,58 @@ repo_meta() {
   [ -n "$MC_DEFAULT_BRANCH" ]
 }
 
+# job_never_ran <job id>: the Actions job completed with zero steps. A job that
+# cannot be read, or has no steps list, is not proven refused.
+job_never_ran() {
+  local j
+  j=$(gh api "repos/$MC_REPO/actions/jobs/$1" 2>/dev/null </dev/null) || return 1
+  jq -e '.status == "completed" and (.steps | type == "array" and length == 0)' <<<"$j" >/dev/null 2>&1
+}
+
+# Sort failed checks (rows of run, job, name; "-" when not an Actions job) into
+# MC_RED and MC_REFUSED (names), MC_REFUSED_RUNS and MC_REFUSED_JOBS (ids), and
+# MC_RERUNNING, the entries of jobs already re-run that GitHub still lists.
+classify_failed() {
+  local run job cname
+  MC_RED="" MC_REFUSED="" MC_REFUSED_RUNS=" " MC_REFUSED_JOBS="" MC_RERUNNING=0
+  while IFS=$'\t' read -r run job cname; do
+    [ -n "$run" ] || continue
+    if [[ "$job" != "-" && "$MC_RERUN_JOBS" == *" $job "* ]]; then
+      MC_RERUNNING=$((MC_RERUNNING + 1))
+    elif [ "$job" != "-" ] && job_never_ran "$job"; then
+      MC_REFUSED="${MC_REFUSED:+$MC_REFUSED, }$cname"
+      MC_REFUSED_JOBS="$MC_REFUSED_JOBS$job "
+      [[ "$MC_REFUSED_RUNS" == *" $run "* ]] || MC_REFUSED_RUNS="$MC_REFUSED_RUNS$run "
+    else
+      MC_RED="${MC_RED:+$MC_RED, }$cname"
+    fi
+  done <<<"$1"
+}
+
+# rerun_refused: re-run the refused jobs, one call per run (a second call on the
+# same run is an error). --failed re-runs only that run's failed jobs, all of
+# which are refused here. Returns 1 with result() set when gh refuses.
+rerun_refused() {
+  local run out runs jobs
+  read -r -a runs <<<"$MC_REFUSED_RUNS"
+  read -r -a jobs <<<"$MC_REFUSED_JOBS"
+  for run in "${runs[@]}"; do
+    out=$(gh run rerun "$run" -R "$MC_REPO" --failed 2>&1) ||
+      { result REFUSED "rerun_failed: run $run: $(oneline <<<"$out")"; return 1; }
+  done
+  MC_RERUNS=$((MC_RERUNS + 1))
+  MC_RERUN_JOBS="$MC_RERUN_JOBS${jobs[*]} "
+}
+
+# refused_reason: the refused checks, with the first job's annotation (GitHub's
+# own words for the block) when it can be read.
+refused_reason() {
+  local note
+  note=$(gh api "repos/$MC_REPO/check-runs/${MC_REFUSED_JOBS%% *}/annotations" 2>/dev/null |
+    jq -r '.[0].message // ""' 2>/dev/null | oneline)
+  echo "job_never_ran: $MC_REFUSED (zero steps)${note:+: $note}"
+}
+
 # 6. After a merge, refresh the local clone for whoever resolves the next conflict.
 refresh_clone() {
   [ -n "$MC_FETCH_DIR" ] || return 0
@@ -218,6 +283,7 @@ refresh_clone() {
 # checks and is not judged at all (#3421).
 wait_for_ci() {
   local n="$1" stale="${2:-}" deadline polls=0 prev="" j state head ms total pending failed sig
+  MC_RERUNNING=0
   deadline=$((SECONDS + MC_TIMEOUT))
   while :; do
     polls=$((polls + 1))
@@ -282,9 +348,23 @@ wait_for_ci() {
                  else (.status == "COMPLETED" and ((.conclusion // "") as $c
                        | ["SUCCESS", "NEUTRAL", "SKIPPED"] | index($c) | not))
                  end)
-        | (.name // .context // "?")] | join(", ")' <<<"$j") ||
+        | (([(.detailsUrl // "") | capture("/actions/runs/(?<run>[0-9]+)/job/(?<job>[0-9]+)")] | .[0]) // {run: "-", job: "-"})
+          + {name: (.name // .context // "?")}
+        | [.run, .job, .name] | @tsv] | join("\n")' <<<"$j") ||
       { result ERROR "read_failed: could not evaluate failed status checks"; return 1; }
-    if [ -n "$failed" ]; then result CI_RED "check_failed: $failed"; return 1; fi
+    classify_failed "$failed"
+    if [ -n "$MC_RED" ]; then
+      result CI_RED "check_failed: $MC_RED${MC_REFUSED:+ (never ran: $MC_REFUSED)}"; return 1
+    fi
+    if [ -n "$MC_REFUSED" ]; then
+      if [ "$MC_RERUNS" -ge "$MC_RERUN_MAX" ]; then result REFUSED "$(refused_reason)"; return 1; fi
+      if [ "$pending" -eq 0 ]; then
+        rerun_refused || return 1
+        MC_RERUNNING=1
+      fi
+      pending=$((pending + 1))
+    fi
+    pending=$((pending + MC_RERUNNING))
     if [ "$ms" = "DIRTY" ]; then result CONFLICT "dirty: mergeStateStatus=DIRTY, the branch conflicts with its base"; return 1; fi
     if [ "$pending" -eq 0 ] && [ "$ms" != "UNKNOWN" ] && { [ "$total" -gt 0 ] || [ "$polls" -ge "$MC_MIN_EMPTY_POLLS" ]; }; then
       sig="$head|$total|$ms"
@@ -294,6 +374,10 @@ wait_for_ci() {
       prev=""
     fi
     if [ "$SECONDS" -ge "$deadline" ]; then
+      if [ "$MC_RERUNNING" -gt 0 ]; then
+        result REFUSED "rerun_not_started: the re-run jobs still show their old failed run after ${MC_TIMEOUT}s"
+        return 1
+      fi
       result CI_RED "ci_timeout: $pending of $total checks still pending after ${MC_TIMEOUT}s (mergeStateStatus=$ms)"
       return 1
     fi
@@ -305,6 +389,7 @@ process_pr() {
   local n="$1" j state draft login is_bot head_ref out rc updates=0 late head mstate
   local missing method pre_head stale_head base_ref up_head up_prs
   PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE="" MC_IS_DEP=false
+  MC_RERUNS=0 MC_RERUN_JOBS=" "
 
   # 1. State, author, and whether auto-merge is on.
   j=$(view "$n" state,isDraft,author,headRefName,headRefOid,baseRefName,autoMergeRequest) ||
@@ -509,6 +594,7 @@ else
     [ -n "$PR_HEAD" ] && echo "HEAD_SHA=$PR_HEAD"
     echo "STATUS=$PR_STATUS"
     [ -n "$PR_REASON" ] && echo "REASON=$(oneline <<<"$PR_REASON" | cut -c1-200)"
+    [ "$MC_RERUNS" -gt 0 ] && echo "RERUNS=$MC_RERUNS"
     [ -n "$PR_MERGE_COMMIT" ] && echo "MERGE_COMMIT=$PR_MERGE_COMMIT"
     [ -n "$MC_FETCH" ] && echo "FETCH=$MC_FETCH"
     echo "=== END PR $n ==="

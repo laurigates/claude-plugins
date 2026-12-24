@@ -130,7 +130,7 @@ A red check on a PR you mean to merge goes through `git-plugin:git-merge-hazards
    ```
 
 7. Read the `=== MERGE CHAIN ===` block. A CONFLICT or CI_RED stop gets one pr-fix run for that PR,
-   then steps 1–6 for `REMAINING`; DENIED and GUARD_LATE_COMMIT are reported for the user.
+   then steps 1–6 for `REMAINING`; REFUSED, DENIED and GUARD_LATE_COMMIT are reported for the user.
 
 ## Draft handling
 

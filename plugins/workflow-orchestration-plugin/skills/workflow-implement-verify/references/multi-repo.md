@@ -10,4 +10,5 @@ reuse a first-round agent's path. Its `base` and `setup` default to the run's, a
 apply only when `repo` equals the run's `repo`. Finalise pushes and opens each PR in its unit's
 repository, and every row carries `repo`, `root` and `base`. `repair-round` has no per-unit
 repository yet, so a cross-repository `FIX_NEEDED` row needs its own `repair-round` run with
-that unit's `repo` and `root` as the run-level values.
+that unit's `repo` and `root` as the run-level values; a row that names another repository aborts
+the run (`other-repository`).

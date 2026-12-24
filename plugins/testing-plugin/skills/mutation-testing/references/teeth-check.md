@@ -37,6 +37,7 @@ Detail for [SKILL.md](../SKILL.md) § Prove a new test can fail. The script's `-
 | `killed` | A test failed; `FAILED_TEST=` names it | Read `LOG=` once: the failure should be the assertion you wrote |
 | `survived` | The tests passed with the change in place | Strengthen the test, or check that the run loads the file you changed ([§4](hand-rolled-harness-failures.md)) |
 | `masked` | Tests failed, but not every `expect` one | Choose a change that only the target test can see |
+| `unnamed` | Tests failed and `expect` is set, but the output held no test name the script recognises | Look for the expected test in `LOG=`, or run the tests with a reporter that prints names |
 | `broken` | The source no longer parses, builds or imports | Fix the mutant. With `--from-ref` the old source often lacks a name the test imports; use a mutant of the fixed source instead |
 | `timeout` | The run hit the limit | Change the mutant, or raise `--timeout` for a slow suite |
 
@@ -53,9 +54,10 @@ A flaky test can look like a kill. Repeat the run when the failing test is not o
 | `unsaved_changes` | The file holds content that git does not (neither committed nor staged), or is outside git. Stage it, or pass `--allow-dirty` |
 | `no_change`, `missing_at_ref`, `bad_ref` | `--from-ref` has nothing different to restore |
 | `gate_edits_target` | The test command rewrites or deletes a target file, for example by formatting it, makes it unreadable or puts a link in its place |
+| `file_error` | A file could not be read or written during the run, for example because the tests cleared the temporary directory |
 
 ## Restoring
 
-Files are put back from a snapshot, never with a git checkout, which would delete an uncommitted fix. The snapshot is restored after each mutant and again when the script ends or receives SIGINT, SIGTERM or SIGHUP; the tests run in their own process group and are stopped first. After a SIGKILL, copy the file back from the printed `SNAPSHOT_DIR=`. A file the tests deleted or replaced comes back with its original mode too. If someone else edited or emptied the file during the run, each version is kept beside the logs and the run ends in `changed_during_run`. A link put in place of the file is removed, and the file it points to is left alone.
+Files are put back with their mode from a snapshot, never with a git checkout, which would delete an uncommitted fix. The snapshot is restored after each mutant and again when the script ends or receives SIGINT, SIGTERM or SIGHUP; the tests run in their own process group and are stopped first. After a SIGKILL, copy the file back from the printed `SNAPSHOT_DIR=`. A file the tests deleted or replaced comes back with its original mode too. If someone else edited or emptied the file during the run, each version is kept beside the logs and the run ends in `changed_during_run`. A link put in place of the file is removed, and the file it points to is left alone.
 
 Run it in a checkout nobody else is testing in: another test run started at the same time sees the changed source.

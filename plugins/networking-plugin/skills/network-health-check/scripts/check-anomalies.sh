@@ -112,8 +112,23 @@ elif [ -z "${NETWORK_ID:-}" ]; then
 else
   BASE=$(nhc_baseline_file)
   SIBLING=""
-  [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ] && SIBLING=$(nhc_baseline_sibling)
-  if [ -n "$SIBLING" ]; then
+  DHCP_BASE=""
+  if [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ]; then
+    DHCP_BASE=$(nhc_baseline_dhcp_changed)
+    [ -z "$DHCP_BASE" ] && SIBLING=$(nhc_baseline_sibling)
+  fi
+  if [ -n "$DHCP_BASE" ]; then
+    # Known gateway and subnet, another DHCP server. No baseline is written, so
+    # the ERROR repeats until --baseline=accept.
+    old_dhcp=$( (source "$DHCP_BASE"; echo "${DHCP_SERVER:-}") 2>/dev/null)
+    # What else differs helps find the new server, and accept would store it.
+    also=$(nhc_baseline_diff "$DHCP_BASE" "${NHC_RUN_DIR}/facts.env" \
+      | awk '$1 == "CHANGED" { printf "; %s %s -> %s", $2, $3, $4 } $1 == "NEW_DEVICES" { printf "; new devices %s", $2 }')
+    nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
+      "gateway MAC matches the baseline" ""
+    nhc_record "$D" anom.baseline_drift ERROR "changed" "" "security facts match the baseline" "heuristic (exact match)" baseline "" true 0 \
+      "security facts changed: DHCP_SERVER ${old_dhcp} -> ${DHCP_SERVER}${also}" "a rogue DHCP server can redirect all traffic: find the device with that address (layer2-discovery); if you moved DHCP yourself, it is the second server of a failover pair, or this is another site with the same gateway MAC, --baseline=accept records it"
+  elif [ -n "$SIBLING" ]; then
     # Same subnet (and DHCP server where both runs know it), new gateway MAC.
     # Consumer routers share addressing (192.168.1.0/24, server .1), so this
     # cannot tell a new router or another network from ARP spoofing: WARN.
@@ -130,6 +145,9 @@ else
       "baseline not written until the gateway MAC is confirmed with --baseline=accept" ""
   elif [ "$NHC_BASELINE" = accept ] || [ ! -f "$BASE" ]; then
     reason=$( [ "$NHC_BASELINE" = accept ] && echo "re-baselined (--baseline=accept)" || echo "first run on this network: baseline written" )
+    if [ "$NHC_BASELINE" != accept ] && nhc_baseline_subnet_known; then
+      reason="${reason}; a known network also uses ${SUBNET}, so if you have not moved, both its gateway and its DHCP server changed"
+    fi
     if nhc_baseline_write "${NHC_RUN_DIR}/facts.env"; then
       nhc_record "$D" anom.baseline_drift INFO "written" "" "first run writes, later runs diff" "arpwatch-style baseline" baseline "" true 0 \
         "${reason} (network ${NETWORK_ID})" ""
@@ -140,15 +158,10 @@ else
       "gateway MAC recorded as the baseline" ""
   else
     DIFF=$(nhc_baseline_diff "$BASE" "${NHC_RUN_DIR}/facts.env")
-    gw_change=$(awk '$1 == "CHANGED" && $2 == "GATEWAY_MAC"' <<<"$DIFF")
-    if [ -n "$gw_change" ]; then
-      nhc_record "$D" anom.gateway_mac ERROR changed "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-        "gateway MAC changed: $(awk '{ print $3 " -> " $4 }' <<<"$gw_change")" "a new router explains it (then --baseline=accept); otherwise suspect ARP spoofing (layer2-discovery)"
-    else
-      nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-        "gateway MAC matches the baseline" ""
-    fi
-    changed=$(awk '$1 == "CHANGED" && $2 != "GATEWAY_MAC" { printf "%s%s %s -> %s", sep, $2, $3, $4; sep = "; " }' <<<"$DIFF")
+    # A changed gateway MAC never gets here: it changes NETWORK_ID.
+    nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
+      "gateway MAC matches the baseline" ""
+    changed=$(awk '$1 == "CHANGED" { printf "%s%s %s -> %s", sep, $2, $3, $4; sep = "; " }' <<<"$DIFF")
     new_dev=$(awk '$1 == "NEW_DEVICES" { print $2 }' <<<"$DIFF")
     if [ -n "$changed" ]; then
       nhc_record "$D" anom.baseline_drift ERROR "changed" "" "security facts match the baseline" "heuristic (exact match)" baseline "" true 0 \
@@ -168,6 +181,7 @@ else
       nhc_baseline_write "${NHC_RUN_DIR}/base.tmp"
     fi
     nhc_baseline_add_missing "${NHC_RUN_DIR}/facts.env"
+    touch "$BASE" 2>/dev/null # last used; nhc_baseline_dhcp_changed compares with the newest
   fi
 
   # Throughput drift: rolling median of the last 10 runs, never a best-seen
@@ -183,8 +197,9 @@ else
           "download ${PERF_DL_MBPS} Mbit/s is below 70% of this network's median ${med} Mbit/s" "re-run wired to separate Wi-Fi from WAN; then contact the ISP"
       fi
     fi
-    # Only a valid run (no VPN on the default route, idle link) feeds the median.
-    if [ "$(nhc_validity perf)" = true ]; then
+    # Only a valid run (no VPN on the default route, idle link) feeds the median,
+    # and only on a network with a baseline: a held one has no directory yet.
+    if [ "$(nhc_validity perf)" = true ] && [ -f "$(nhc_baseline_file)" ]; then
       ( umask 077; { cat "$HIST" 2>/dev/null; echo "${PERF_DL_MBPS} ${PERF_UL_MBPS}"; } | tail -n 10 > "${HIST}.tmp" && mv "${HIST}.tmp" "$HIST" )
     fi
   fi

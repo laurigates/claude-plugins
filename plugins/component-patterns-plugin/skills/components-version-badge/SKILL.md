@@ -1,9 +1,9 @@
 ---
 created: 2025-02-03
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: Version badge with build-info tooltip (version, commit, changelog). Use when adding version display to app header/footer for Next.js, Nuxt, SvelteKit, Vite, React, Vue, or Svelte.
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(node scripts/parse-changelog.mjs *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(node scripts/parse-changelog.mjs *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--location <header|footer|custom>]"
 argument-hint: "[--check-only] [--location <header|footer|custom>]"
 name: components-version-badge
@@ -28,7 +28,7 @@ Implement a version badge component that displays version number, git commit, an
 - Styling: !`find . -maxdepth 1 \( -name "tailwind.config.*" -o -name "postcss.config.*" \)`
 - UI library: !`find . -maxdepth 1 -name "components.json"`
 - Changelog: !`find . -maxdepth 1 -name 'CHANGELOG.md'`
-- Version: !`find . -maxdepth 1 -name package.json -exec jq -r '.version // "unknown"' {} +`
+- Version: !`grep -m1 -s '"version"' package.json || true`
 
 ## Parameters
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-06-04
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: comfyui-node-scaffold
 description: >-
@@ -103,7 +103,7 @@ and `shim` skeletons contain, see
 Frontend-only pack:
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-numeric --display "Touch Numeric" --desc "Touch-friendly keypad + slider modal for seed and INT/FLOAT widgets." --variant frontend --widgets seed,noise_seed,cfg,steps,denoise
+python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-numeric --display "Touch Numeric" --desc "Touch-friendly keypad + slider modal for seed and INT/FLOAT widgets." --variant frontend --widgets seed,noise_seed,cfg,steps,denoise --publisher <owner> --author "<author>"
 ```
 
 The `backend`, standalone-modal, `gesture`, and `shim` recipes, the full flag
@@ -172,9 +172,9 @@ deliberately does not generate are in
 
 | Context | Command |
 |---------|---------|
-| Scaffold a frontend pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant frontend --widgets a,b` |
-| Scaffold a gesture pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant gesture` |
-| Scaffold a CSS/shim pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant shim` |
+| Scaffold a frontend pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant frontend --widgets a,b --publisher <owner> --author "<author>"` |
+| Scaffold a gesture pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant gesture --publisher <owner> --author "<author>"` |
+| Scaffold a CSS/shim pack | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-X --display "X" --desc "…" --variant shim --publisher <owner> --author "<author>"` |
 | Verify a generated pack | `cd comfyui-X && bun install && just check` (one expected failure until the artwork is drawn) |
 | Grade one pack's finishing pass | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --verify path/to/comfyui-X` |
 | Sweep the whole fleet for drift | `python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py` |

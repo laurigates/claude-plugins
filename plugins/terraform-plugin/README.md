@@ -80,6 +80,7 @@ plan and CI apply.
 |---------|---------|
 | `tofu plan \| head -20`, `cd infra && terraform plan 2>&1 \| grep -m1 Plan`, `tofu plan \| sed 30q`, `tofu plan \| tee log \| grep -q x` | Blocked: the message prescribes `mkdir -p tmp && <stage> > tmp/tf-<subcommand>.txt 2>&1`, then Read |
 | `just plan \| head`, `make plan \| head`, `mise run tf:plan \| head`, `terragrunt plan \| head` | Nudge (exit 0 with `additionalContext`): the hook cannot see the recipe body |
+| `somerunner tofu plan \| head` | Nudge: an unlisted program may be a runner. Programs that take words as data (`echo`, `rg`, `man`, …) pass |
 | `tofu plan > tmp/plan.txt 2>&1 && head tmp/plan.txt` | Allowed: tofu is not in the pipe |
 | `tofu plan \| tail`, `tofu plan \| grep Plan`, `tofu plan \| tee log` | Allowed: the reader consumes all input |
 | `tofu plan -lock=false \| head`, `tofu state list \| head`, `tofu validate \| head` | Allowed: no lock is taken |

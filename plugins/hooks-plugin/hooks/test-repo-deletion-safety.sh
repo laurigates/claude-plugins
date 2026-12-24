@@ -20,6 +20,10 @@
 #     `B=/abs/path; … rm -rf "$B"` is substituted and checked, on a fixture
 #     whose branch commits sit on no remote-tracking ref (the incident shape);
 #     every non-literal or out-of-scope `$` operand still fails open
+#   - The never-pushed tier (default-on `ask`, #3992): a branch that was never
+#     pushed and holds commits no other ref carries asks; merged, gone-upstream
+#     and pushed branches and linked worktrees stay silent; an ask never masks a
+#     later operand's block
 #   - Tier 2 (opt-in `ask` on a remote-backed but dirty repo), default-off
 #   - The block message's post-#2454 shape: preflight findings (REAL counts, not
 #     a fixed template) + the single in-band tar escape + a pointer to
@@ -553,6 +557,144 @@ case "$gone_reason" in
     *"--branches --not --remotes):  2"*) printf "  PASS: %s\n" "ask counts the 2 gone-upstream commits"; PASS=$((PASS + 1)) ;;
     *) printf "  FAIL: %s (reason: %s)\n" "ask counts the 2 gone-upstream commits" "$gone_reason"; FAIL=$((FAIL + 1)) ;;
 esac
+
+# ── Never-pushed branches: default-on ask (#3992) ─────────────────────────────
+echo ""
+echo "never-pushed branches (ask by default):"
+np_repo() { # $1 name — a clone whose main is pushed to its own bare origin
+    mkdir -p "$WORK/$1"; new_repo "$WORK/$1"
+    git init -q --bare "$WORK/$1-origin.git"
+    git -C "$WORK/$1" remote add origin "$WORK/$1-origin.git"
+    git -C "$WORK/$1" push -q -u origin main
+}
+np_commit() { git -C "$WORK/$1" commit -q --allow-empty -m "$2"; }
+np_reason() { # $1 command
+    env "${HOOK_ENV[@]}" bash "$HOOK" 2>/dev/null <<<"$(make_json "$1")" \
+        | jq -r '.hookSpecificOutput.permissionDecisionReason // ""'
+}
+assert_reason() { # $1 desc, $2 needle, $3 reason, [$4 = lacks]
+    local got=no want=yes
+    [ "${4:-}" = "lacks" ] && want=no
+    case "$3" in *"$2"*) got=yes ;; esac
+    if [ "$got" = "$want" ]; then
+        printf "  PASS: %s\n" "$1"; PASS=$((PASS + 1))
+    else
+        printf "  FAIL: %s (needle '%s', reason: %s)\n" "$1" "$2" "$3"; FAIL=$((FAIL + 1))
+    fi
+}
+
+np_repo np-local
+git -C "$WORK/np-local" switch -q -c feat/local; np_commit np-local one; np_commit np-local two
+git -C "$WORK/np-local" switch -q main
+assert_decision "a never-pushed branch with commits asks" ask "$(make_json "rm -rf $WORK/np-local")"
+assert_exit "the ask is not a block" 0 "$(make_json "rm -rf $WORK/np-local")"
+np_out=$(np_reason "rm -rf $WORK/np-local")
+assert_reason "the ask counts the commits" "commits:  2" "$np_out"
+assert_reason "the ask names the branch" "branches: feat/local" "$np_out"
+assert_decision "a parent directory holding it asks" ask \
+    "$(make_json "rm -rf $WORK/np-parent" "$(mkdir -p "$WORK/np-parent" && cp -R "$WORK/np-local" "$WORK/np-parent/" && echo "$WORK")")"
+assert_decision "a branch cut from origin/main (tracks it, never pushed) asks" ask \
+    "$(np_repo np-track >/dev/null 2>&1
+       git -C "$WORK/np-track" switch -q -c feat/t --track origin/main; np_commit np-track one
+       make_json "rm -rf $WORK/np-track")"
+assert_decision "a branch tracking a local branch asks" ask \
+    "$(np_repo np-localup >/dev/null 2>&1
+       git -C "$WORK/np-localup" switch -q -c feat/t --track main; np_commit np-localup one
+       make_json "rm -rf $WORK/np-localup")"
+# origin/feat/x must not count as the push of a local branch named x.
+assert_decision "a remote branch that only ends in the same name is no push" ask \
+    "$(np_repo np-suffix >/dev/null 2>&1
+       git -C "$WORK/np-suffix" push -q origin main:feat/x
+       git -C "$WORK/np-suffix" switch -q -c x; np_commit np-suffix one
+       make_json "rm -rf $WORK/np-suffix")"
+
+# An ask on the first operand must not exit before the second one's block.
+assert_exit "a later remote-less operand still blocks" 2 "$(make_json "rm -rf $WORK/np-local $WORK/lonely")"
+assert_exit "a remote-less repo in a later statement still blocks" 2 \
+    "$(make_json "rm -rf $WORK/np-local; rm -rf $WORK/lonely")"
+np_out=$(np_reason "rm -rf $WORK/np-local $WORK/np-track")
+assert_reason "two asking operands are both named (first)" "'$WORK/np-local'" "$np_out"
+assert_reason "two asking operands are both named (second)" "'$WORK/np-track'" "$np_out"
+
+# The silent half. gone-upstream (above) is the squash-merged shape.
+assert_decision "a never-pushed branch without own commits is silent" none \
+    "$(np_repo np-empty >/dev/null 2>&1
+       git -C "$WORK/np-empty" branch feat/empty
+       make_json "rm -rf $WORK/np-empty")"
+assert_decision "a pushed branch with newer local commits is silent" none \
+    "$(np_repo np-ahead >/dev/null 2>&1
+       git -C "$WORK/np-ahead" switch -q -c feat/a; np_commit np-ahead one
+       git -C "$WORK/np-ahead" push -q origin feat/a; np_commit np-ahead two
+       make_json "rm -rf $WORK/np-ahead")"
+# A branch pushed under another name, then merged, deleted and pruned.
+np_repo np-renamed
+git -C "$WORK/np-renamed" switch -q -c local-name; np_commit np-renamed one
+git -C "$WORK/np-renamed" push -q -u origin local-name:other-name
+assert_decision "a branch pushed under another name is silent" none "$(make_json "rm -rf $WORK/np-renamed")"
+git --git-dir="$WORK/np-renamed-origin.git" branch -q -D other-name
+git -C "$WORK/np-renamed" fetch -q --prune origin
+# Git records nothing that tells this from a child cut from origin/parent whose
+# parent was merged and pruned, and there the commits exist nowhere else.
+assert_decision "… but asks once that remote branch is gone" ask "$(make_json "rm -rf $WORK/np-renamed")"
+np_repo np-stack
+git -C "$WORK/np-stack" push -q origin main:parent
+git -C "$WORK/np-stack" switch -q -c child --track origin/parent; np_commit np-stack one
+git --git-dir="$WORK/np-stack-origin.git" branch -q -D parent
+git -C "$WORK/np-stack" fetch -q --prune origin
+assert_decision "a child branch asks after its remote parent is gone" ask "$(make_json "rm -rf $WORK/np-stack")"
+# Commits a merged and pruned branch also carries were pushed with it.
+np_repo np-copy
+git -C "$WORK/np-copy" switch -q -c feat/c; np_commit np-copy one
+git -C "$WORK/np-copy" push -q -u origin feat/c
+git --git-dir="$WORK/np-copy-origin.git" branch -q -D feat/c
+git -C "$WORK/np-copy" fetch -q --prune origin
+git -C "$WORK/np-copy" branch --no-track copy feat/c
+assert_decision "a second branch on already-pushed commits is silent" none "$(make_json "rm -rf $WORK/np-copy")"
+# Merged into main but main not pushed: the commits are still only here.
+np_repo np-merged
+git -C "$WORK/np-merged" switch -q -c feat/m; np_commit np-merged one
+git -C "$WORK/np-merged" switch -q main; git -C "$WORK/np-merged" merge -q --ff-only feat/m
+assert_decision "a branch merged into an unpushed main asks" ask "$(make_json "rm -rf $WORK/np-merged")"
+# Any configured remote counts, not only the first.
+np_repo np-two
+git init -q --bare "$WORK/np-two-fork.git"
+git -C "$WORK/np-two" remote add zfork "$WORK/np-two-fork.git"
+git -C "$WORK/np-two" switch -q -c feat/z; np_commit np-two one
+git -C "$WORK/np-two" push -q zfork feat/z; np_commit np-two two
+assert_decision "a branch pushed to the second remote is silent" none "$(make_json "rm -rf $WORK/np-two")"
+# Names: only branches that hold such commits, at most five, wherever they sort.
+np_repo np-names
+for i in $(seq 1 60); do git -C "$WORK/np-names" branch "a-empty-$i"; done
+git -C "$WORK/np-names" switch -q -c z-own; np_commit np-names one
+assert_reason "only the branch that holds commits is named" "branches: z-own
+" "$(np_reason "rm -rf $WORK/np-names")"
+for i in 1 2 3 4 5; do
+    git -C "$WORK/np-names" switch -q -c "y-$i" main; np_commit np-names "y$i"
+done
+np_out=$(np_reason "rm -rf $WORK/np-names")
+assert_reason "six branches: five names and an ellipsis" ", …" "$np_out"
+assert_reason "six branches: all commits are counted" "commits:  6" "$np_out"
+assert_decision "an inherited GIT_DIR does not redirect the check" ask \
+    "$(make_json "rm -rf $WORK/np-names")" GIT_DIR="$WORK/np-copy/.git"
+# A single-branch clone maps only main: `push -u` leaves no tracking ref.
+git clone -q --single-branch --branch main "file://$WORK/np-local-origin.git" "$WORK/np-single" 2>/dev/null
+git -C "$WORK/np-single" config user.email "test@test.com"
+git -C "$WORK/np-single" config user.name "Test"
+git -C "$WORK/np-single" config commit.gpgsign false
+git -C "$WORK/np-single" switch -q -c feat/s; np_commit np-single one
+assert_decision "single-branch clone: unpushed branch asks" ask "$(make_json "rm -rf $WORK/np-single")"
+git -C "$WORK/np-single" push -q -u origin feat/s
+assert_decision "single-branch clone: pushed branch is silent" none "$(make_json "rm -rf $WORK/np-single")"
+
+git -C "$WORK/np-local" worktree add -q "$WORK/np-wt" feat/local
+assert_decision "a linked worktree on the never-pushed branch is silent" none "$(make_json "rm -rf $WORK/np-wt")"
+git -C "$WORK/np-local" push -q -u origin feat/local
+assert_decision "pushing the branch clears the ask" none "$(make_json "rm -rf $WORK/np-local")"
+touch "$WORK/backups/np-track-2026-12-24.tar.gz"
+assert_decision "a backup tarball clears the ask" none "$(make_json "rm -rf $WORK/np-track")"
+rm -f "$WORK/backups/np-track-2026-12-24.tar.gz"
+assert_decision "temp-dir exemption covers the ask" none "$(make_json "rm -rf $WORK/np-track")" \
+    CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT=1
 
 # ── Degradation ───────────────────────────────────────────────────────────────
 echo ""

@@ -13,6 +13,16 @@ This plugin provides utilities for configuring and managing Claude Code agents, 
 #### `pre-compact-primer.sh`
 PreCompact hook that preserves context during long single-session work. Fires before context compaction and tells the summary what to keep: the recently edited files by path, plus task-list, git and test state when the transcript shows them.
 
+#### `nested-repo-worktree-note.sh`
+Warns when a worktree would isolate the wrong repository (#2371). Only for a git repository whose folder holds two or more other repositories: there a worktree is made from the outer one, the inner ones are missing from it, and Claude Code refuses edits and git commands on them.
+
+| Event | Says something when |
+|---|---|
+| `SessionStart` | the session starts in such a folder, or in a worktree of it |
+| `PreToolUse` on `Agent` | the call has `isolation: "worktree"` and its prompt names an inner repository, by name (a plain word such as `docs` only with its parent folder, as in `acme/docs`) |
+
+It adds context and never blocks. The target is guessed from the prompt, so it can miss one or warn about a repository that is only mentioned. Turn it off with `CLAUDE_HOOKS_DISABLE_NESTED_REPO_WORKTREE=1`. Test: `bash plugins/agent-patterns-plugin/hooks/test-nested-repo-worktree-note.sh`.
+
 ### Skills
 
 #### `/meta:assimilate`
@@ -165,6 +175,7 @@ Protocol for consulting *other* models (kimi, glm, gemini, gpt via the PAL MCP g
 **When to use:**
 - Brainstorming an open design decision with foreign models (PAL `chat`/`consensus`)
 - Reconciling two models' conflicting design proposals
+- Having one named external model review a PR: `scripts/export-pr-bundle.sh` writes the diff and head files for it, public repositories only by default
 - Deciding whether a multi-model consult is worth the tokens
 
 **Features:**

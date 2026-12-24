@@ -584,6 +584,15 @@ check_skill_body() {
     skill_corpus_text="$(cat "${skill_corpus[@]}")"
     skill_corpus_unquoted="$(grep -hvE '^[[:space:]]*>' "${skill_corpus[@]}" || true)"
 
+    # `computer-use` is reserved on Macs with computer use on: a skill of that
+    # name stops loading there (Claude Code 2.1.332, #3934, #3992). The
+    # frontmatter `name:` is checked too, since it can override the directory.
+    if [ "$skill_name" = "computer-use" ] \
+      || awk '/^---$/ { fm++; next } fm == 1 && /^name:[[:space:]]*["'\'']?computer-use["'\'']?([[:space:]]+#.*|[[:space:]]*)$/ { hit = 1 } fm >= 2 { exit } END { exit !hit }' "$skill_file"; then
+      issues+=("❌ ${plugin}/${skill_name}: 'computer-use' is a reserved skill name; Claude Code does not load a skill called that on Macs with computer use on. Rename it (#3934)")
+      has_errors=true
+    fi
+
     # Detect YAML-key lines immediately followed by '---' outside the frontmatter.
     # In CommonMark, "key: value\n---" creates a setext H2 heading — clearly unintended.
     # Use awk: skip the opening frontmatter block (first ---...--- pair), then flag hits.
@@ -689,6 +698,23 @@ check_skill_body() {
       for token in "Leave any attestation checkbox unticked" "gh pr create -R"; do
         if ! grep -qF "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (restricted-LLM-text template workflow, issue #4056)")
+          has_errors=true
+        fi
+      done
+    fi
+
+    # Regression: mcp-server-authoring taught none of the server-side safety
+    # patterns, so a server built from it gave a client no way to tell a lookup
+    # from a delete and had no write gate of its own (issue #4060). Invariant:
+    # the Shipping Checklist keeps the annotation item and the write-confirmation
+    # item. Only `- [ ]` lines count: the same words in the steps are not a check
+    # anyone ticks.
+    if [ "$skill_name" = "mcp-server-authoring" ]; then
+      local checklist_items
+      checklist_items="$(grep -E '^- \[ \] ' "$skill_file" || true)"
+      for token in 'ToolAnnotations' 'references/write-confirmation.md'; do
+        if ! grep -qF -- "$token" <<< "$checklist_items"; then
+          issues+=("❌ ${plugin}/${skill_name}: Shipping Checklist must retain an item naming '${token}' (tool annotations and write confirmation, issue #4060)")
           has_errors=true
         fi
       done
@@ -1182,6 +1208,24 @@ check_skill_body() {
     if [ "$skill_name" = "feedback-session" ] && ! grep -qF -- "--confirmed" "$skill_file"; then
       issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '--confirmed' (session-end's single question already confirmed the set)")
       has_errors=true
+    fi
+    # Issue #3681: with --confirmed nobody reads the draft before it reaches a
+    # public tracker, so the scan and the hold-on-finding outcome must stay.
+    if [ "$skill_name" = "feedback-session" ]; then
+      for token in "scripts/check-issue-draft.sh\" --draft" "references/leak-scan.md" "hold the draft" \
+        '/<n>.title' 'File on `STATUS=OK` from every scan' '--audience <public|project>' '--deny-file' \
+        'Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *)'; do
+        if ! grep -qF -- "$token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (drafts are scanned for private detail before filing, issue #3681)")
+          has_errors=true
+        fi
+      done
+      fb_scan_line=$(grep -nF -m1 'scripts/check-issue-draft.sh" --draft' "$skill_file" | cut -d: -f1)
+      fb_file_line=$(grep -nE -m1 '^[[:space:]]*gh issue create ' "$skill_file" | cut -d: -f1)
+      if [ -n "$fb_scan_line" ] && [ -n "$fb_file_line" ] && [ "$fb_scan_line" -gt "$fb_file_line" ]; then
+        issues+=("❌ ${plugin}/${skill_name}: the leak scan must come before 'gh issue create' (issue #3681)")
+        has_errors=true
+      fi
     fi
 
     # Regression (PR #2987 review): session-spinup must not hide a truncated
@@ -1687,9 +1731,14 @@ check_skill_body() {
     # so the self-test can exercise it from its fixture plugin. The standalone
     # foundryvtt-module-scaffold skill is covered too: its examples omitted
     # --publisher and named the maintainer account as the default (#3308).
+    # comfyui-node-scaffold is covered with its references/, where most of its
+    # invocations live (#3992).
     if [ "$skill_name" = "foundryvtt-module" ] || [ "$skill_name" = "comfy-node" ] \
-      || [ "$skill_name" = "foundryvtt-module-scaffold" ]; then
-      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' "$skill_file" || true)"
+      || [ "$skill_name" = "foundryvtt-module-scaffold" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
+      # A command in an inline code span ends at its closing backtick: flags
+      # after it are table text nobody copies.
+      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" \
+        | sed -E 's/(`[^`]*scaffold\.py [^`]*)`.*$/\1/' || true)"
       if [ -z "$scaffold_lines" ]; then
         issues+=("❌ ${plugin}/${skill_name}: SKILL.md lost its 'scaffold.py --name' invocation; the --publisher guard has nothing to check (#3308)")
         has_errors=true

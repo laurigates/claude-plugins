@@ -1,9 +1,9 @@
 ---
 name: git-merge-hazards
-description: Traps in GitHub's merge machinery. Use when merging a PR, merging a stacked or serial PR chain, auditing whether a branch really landed, or merging over red CI.
-allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git -C *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(sleep *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), TodoWrite
+description: Traps in GitHub's merge machinery. Use when asked to merge a PR, merge the PRs, land a stacked or serial PR chain, merge over red CI, check a branch really landed, or clean up after merging.
+allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git -C *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(sleep *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh *), TodoWrite
 created: 2026-08-19
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -17,8 +17,8 @@ reviewed: 2026-12-23
 | Deciding whether a red PR can merge (§4) | Deciding whether a red AI-review check is a real finding → `github-actions-plugin:ai-review-max-turns` |
 | Merging an ad-hoc stacked chain (§2, §3) | Release-please PRs are piling up or conflicting → `git-plugin:release-please-pr-workflow` |
 
-The numbered sections mirror the `~/.claude/rules/pr-merge-hazards.md` rule;
-differences: [references/sync-notes.md](references/sync-notes.md).
+The numbered sections mirror the `~/.claude/rules/pr-merge-hazards.md` rule
+([differences](references/sync-notes.md)).
 
 Six traps in GitHub's merge machinery, one law: "PR merged" says nothing about
 *content* — and a red check is not proof of failure. Sibling: `git-plugin:git-local-hazards` (local git).
@@ -130,6 +130,11 @@ For an ordered PR list run `scripts/merge-chain.sh`. An agent's `CONFLICT`/`CI_R
 fix is unreviewed: pass it through
 `workflow-orchestration-plugin:workflow-implement-verify`'s `repair-round`:
 [references/merge-shepherd.md](references/merge-shepherd.md). A skipped release-please PR merges via `git-plugin:release-please-pr-workflow`.
+Branches sharing files: trial-integrate first (`references/landing.md` in `workflow-implement-verify`).
+
+After merging, `bash "${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh" --root <clone> --prs 219,220`
+lists worktrees and branches to remove; `--apply` removes them. Never force a
+`KEPT` row (reasons: `merge-shepherd.md`).
 
 ## Rebase or squash
 
@@ -139,7 +144,4 @@ fix is unreviewed: pass it through
 
 | Context | Command |
 |---|---|
-| Did the branch land? (§1, authoritative) | `gh pr list --state all --head <branch> --json number,state,mergedAt` |
-| Can a red PR merge? (§4) | `gh pr view <n> --json mergeStateStatus,mergeable` — `UNSTABLE` merges, `BLOCKED` refuses |
 | Rebase or squash? (§2, §6) | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-merge-method.py" --pr <n>` |
-| Before a force-push (§3) | `git log --oneline origin/main..<sha>` — exactly the child's commits |

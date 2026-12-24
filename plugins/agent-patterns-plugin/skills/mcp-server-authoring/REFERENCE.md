@@ -9,7 +9,8 @@ demand; the SKILL body holds the procedure and the *why*.
 |-----------|-----------|---------|-------|
 | **Tool** | `@mcp.tool()` | Actions with side effects / computation the model invokes | Type hints define the input schema; the docstring is the description the model reads |
 | **Resource** | `@mcp.resource("scheme://{id}")` | Read-only data the client can fetch by URI | Path params map to function args; the URI template is the addressing scheme |
-| **Prompt** | `@mcp.prompt()` | Reusable prompt templates the client can surface | Returns a string or a list of messages |
+| **Prompt** | `@mcp.prompt()` | Templates the *user* picks in the client | Returns a string or a list of messages. The model does not see it: [Prompt or skill](#prompt-or-skill) |
+| **Skill** | `extensions=[Skills(path)]` | Workflow instructions the *model* picks by description | An MCP extension: [Prompt or skill](#prompt-or-skill) |
 
 Design rules that apply to every primitive:
 
@@ -22,6 +23,75 @@ Design rules that apply to every primitive:
   the model has to interpret. SDK 2.x reports an unexpected exception as
   `Error executing tool <name>` with its message removed; standalone `fastmcp`
   passes the message through.
+
+### Prompt or skill
+
+In Claude Code a prompt is a command the user types (`/<server>:<prompt>`,
+or `/mcp__<server>__<prompt>`). It is not in what the model is sent (checked with
+2.1.358), so guidance the model should find by itself does not belong in one.
+
+A server can deliver that guidance as a skill, through the
+`io.modelcontextprotocol/skills` extension:
+
+```python
+from pathlib import Path
+
+from mcp.extensions.skills.server import Skills  # needs mcp[skills], beta API in SDK 2.4
+
+mcp = MCPServer("my-server", extensions=[Skills(Path(__file__).parent / "skills")])
+```
+
+Each folder under `skills/` holds a `SKILL.md`. What it depends on, per the
+[Claude Code docs](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers)
+on 2026-12-24:
+
+- Claude Code 2.1.331 or later, and a server on protocol revision 2026-07-28.
+- Not in `claude -p`, GitHub Actions or the Agent SDK, and off for Team and
+  Enterprise plans until the organization turns it on, or until the default
+  changes on 2027-01-21. Models and sessions it needs:
+  [where MCP skills are supported](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported).
+- `allowed-tools` and `!` commands in the skill do not work.
+
+Because of those gaps, keep the rules the server cannot work without in
+`instructions=` and the tool descriptions.
+
+## Large results
+
+```python
+from mcp.types import ResourceLink, ToolAnnotations
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+def run_report(month: str) -> dict:
+    """Run the monthly sales report. Returns totals and an id for get_report_rows."""
+    report = reports.run(month)
+    return {"report_id": report.id, "rows": len(report.rows), "total": report.total}
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+def get_report_rows(report_id: str, category: str, limit: int = 50) -> list[dict]:
+    """Rows of one report for one category."""
+    return reports.rows(report_id, category)[:limit]
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+def export_report(report_id: str) -> ResourceLink:
+    """Link to the whole report as CSV, for a client that can open resources."""
+    return ResourceLink(name=report_id, uri=f"report://{report_id}", mime_type="text/csv")
+```
+
+The id and the narrowing tool work everywhere. A link needs a matching
+`@mcp.resource("report://{report_id}")` and a client that reads resources, so
+offer it beside the narrowing tool, not in its place.
+
+For a tool whose output is large by nature (a schema, a file tree),
+`@mcp.tool(meta={"anthropic/maxResultSizeChars": 200000})` raises Claude Code's
+50,000-character limit for that tool, up to 500,000.
+
+## Confirming writes
+
+Preview/apply tokens, human approval with a timeout, and why elicitation is not a
+gate: [references/write-confirmation.md](references/write-confirmation.md).
 
 ## Official SDK vs standalone FastMCP
 

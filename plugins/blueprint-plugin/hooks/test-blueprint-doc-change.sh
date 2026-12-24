@@ -341,6 +341,13 @@ case "$out" in
     *ACTION=prune*) notok "a reconcile with no prune reports none (got $out)" ;;
     *) ok "a reconcile with no prune reports none" ;;
 esac
+# The registry-only script, run directly, prints the same rows (#3992).
+printf -- '---\ntitle: Probe decision 602\nstatus: Proposed\ncreated: 2026-10-09\n---\n\n# Probe\n' > "$proj/docs/adrs/ADR-602-probe.md"
+out=$(run_hook "$REGISTRY_HOOK" "$proj" "$(write_payload Edit "$proj/docs/adrs/ADR-602-probe.md")")
+case "$out" in
+    *"ACTION=prune ID=ADR-602"*) ok "auto-sync-id-registry.sh prints the entry it pruned" ;;
+    *) notok "auto-sync-id-registry.sh prints the entry it pruned (got $out)" ;;
+esac
 rm -rf "$proj"
 
 # --- one engine, once per tool call (ADR-0027 Q4, #3550) -------------------------

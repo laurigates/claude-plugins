@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.2](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.1...networking-plugin-v1.5.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **networking-plugin:** compare a changed DHCP server with the last one used ([81dc544](https://github.com/laurigates/claude-plugins/commit/81dc544ee566164fe5ea9c2f29cfb1cc4d401409)), refs [#4112](https://github.com/laurigates/claude-plugins/issues/4112)
+* **networking-plugin:** drop unused grants and document bandwhich on macOS ([e216aaf](https://github.com/laurigates/claude-plugins/commit/e216aaf4f9a3b3b4806f3b2621fb4adf3f885d63)), refs [#4112](https://github.com/laurigates/claude-plugins/issues/4112)
+* **networking-plugin:** parse on stock macOS bash and explain the DHCP alarm ([3fad9d8](https://github.com/laurigates/claude-plugins/commit/3fad9d8eb8c333e10994e12a1e480c1828469f07)), refs [#4112](https://github.com/laurigates/claude-plugins/issues/4112)
+* **networking-plugin:** report a changed DHCP server instead of a first run ([df96b70](https://github.com/laurigates/claude-plugins/commit/df96b70f3a9568d1affff0006c89dcbc00411906)), refs [#4112](https://github.com/laurigates/claude-plugins/issues/4112)
+* **networking-plugin:** skip the speed history while a baseline is held ([cd21f18](https://github.com/laurigates/claude-plugins/commit/cd21f18092b83d7c3c9dbc822825c7afa76b8d4d)), refs [#4112](https://github.com/laurigates/claude-plugins/issues/4112)
+
 ## [1.5.1](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.0...networking-plugin-v1.5.1) (2026-12-23)
 
 

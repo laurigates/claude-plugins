@@ -47,6 +47,7 @@ job inside a run nobody opens.
   curl -s https://pypi.org/pypi/<pkg>/json | jq -r .info.version                # the version you cut
   gh api users/<owner>/packages/container/<pkg>/versions --jq '.[0].metadata.container.tags'
   npm view <pkg> version
+  curl -s https://registry.opentofu.org/v1/providers/<ns>/<type>/versions | jq -r '.versions[].version'   # then § 6
   ```
 - **Look at the run's jobs, not its conclusion**, when a release "succeeds":
   ```sh
@@ -156,6 +157,19 @@ a false "shipped" (first release of a new project, 2026-11-25).
   If it prints the old version, wait a few minutes and retry with a fresh
   `UV_CACHE_DIR` before calling the release broken.
 
+## 6. OpenTofu registry: check every platform's download
+
+The version list and the downloads are separate endpoints, and a version can be
+listed before each platform resolves. Installing the provider needs the download
+for the user's own platform, so request every platform the release was built for:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://registry.opentofu.org/v1/providers/<ns>/<type>/<version>/download/<os>/<arch>   # 200
+```
+
+A 404 for a version or platform released minutes earlier is registry lag until a
+later check says otherwise. `<version>` has no leading `v`.
+
 ## The litmus test
 
 Before saying "released", answer: **"What URL would a stranger fetch to get
@@ -164,6 +178,8 @@ a GitHub release page, you have verified the mechanics and not the outcome.
 
 ## Related
 
+- `git-plugin:release-please-pr-workflow` — its `release-follow.sh` runs these
+  address checks (GitHub asset, npm, PyPI, GHCR, OpenTofu) after a release-please release
 - `github-actions-plugin:multirepo-ci-cd` — a re-run replays the original
   commit, so re-running a failed publish after merging its fix does not test the fix
 - `github-actions-plugin:ai-review-max-turns` — the skipped-check-reports-pass

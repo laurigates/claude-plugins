@@ -15,7 +15,7 @@ Usage:
                    "expect" (a string or a list) is optional
   --replace        one literal mutant given on the command line
   --expect NAME    with --from-ref or --replace: text that a failing test's name
-                   must contain (repeatable)
+                   must contain (repeatable; --expect=NAME if it starts with a dash)
   --timeout SECS   limit for each run (default: 600 for the baseline, then five
                    times the baseline's own time, at least 30)
   --allow-dirty    run although a file has changes git does not hold; the snapshot
@@ -34,6 +34,7 @@ per failing test name found in the output, TEST_EXIT and LOG. MUTANT is one of:
   killed    a test failed
   survived  the tests passed: they do not pin this behaviour
   masked    tests failed, but not every expected one
+  unnamed   tests failed, but the output names none, so the expected one is unconfirmed
   broken    the source no longer parses or builds, so no test judged it
   timeout   the run hit the limit
 broken is recognised by a syntax check (.py, .sh, .bash) and by the messages of
@@ -170,6 +171,18 @@ class Report:
         return status
 
 
+def mode_of(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def holds(path: Path, data: bytes) -> bool:
+    """False as well when the file is gone or unreadable."""
+    try:
+        return path.read_bytes() == data
+    except OSError:
+        return False
+
+
 class Snapshot:
     """The original bytes and mode of every target, in memory and on disk."""
 
@@ -178,7 +191,7 @@ class Snapshot:
         self.dir.mkdir()
         self.report = report
         self.original = {path: path.read_bytes() for path in targets}
-        self.mode = {path: stat.S_IMODE(path.stat().st_mode) for path in targets}
+        self.mode = {path: mode_of(path) for path in targets}
         self.expected = dict(self.original)
         self.inode = {path: path.stat().st_ino for path in targets}
         # Writes of ours that are unfinished, and the content each one replaces.
@@ -233,6 +246,7 @@ class Snapshot:
         """Put every file back. Safe to call again after an interrupted call."""
         restored = True
         for path, original in self.original.items():
+            mode = self.mode[path]
             try:
                 current = None
                 if os.path.lexists(path) and self.is_shared(path):
@@ -243,9 +257,9 @@ class Snapshot:
                         f"{path} was replaced by a link to another file; the link is removed",
                     )
                 if path.exists():
-                    mode = stat.S_IMODE(path.stat().st_mode)
-                    if path.is_file() and mode != self.mode[path]:
-                        path.chmod(self.mode[path] | 0o600)  # readable and writable
+                    # The tests may have made the file unreadable or read-only.
+                    if path.is_file() and mode_of(path) != mode:
+                        path.chmod(mode | 0o600)
                     current = path.read_bytes()
                 if current is not None and not (
                     current == original or self._is_ours(path, current)
@@ -264,9 +278,10 @@ class Snapshot:
                     self.expected[path] = original
                 else:
                     self._write(path, original)
-                if stat.S_IMODE(path.stat().st_mode) != self.mode[path]:
-                    path.chmod(self.mode[path])
-                restored = path.read_bytes() == original and restored
+                if mode_of(path) != mode:
+                    path.chmod(mode)
+                same = path.read_bytes() == original and mode_of(path) == mode
+                restored = same and restored
             except OSError as exc:
                 restored = False
                 self.report.add("ERROR", "restore_failed", f"{path}: {exc}")
@@ -351,6 +366,8 @@ def verdict(mutant: Mutant, run: Run, baseline: Run) -> tuple[str, list[str]]:
         p.search(run.output) and not p.search(baseline.output) for p in patterns
     ):
         return "broken", names
+    if mutant.expect and not names:
+        return "unnamed", names
     if any(not any(want in name for name in names) for want in mutant.expect):
         return "masked", names
     return "killed", names
@@ -581,6 +598,7 @@ def run_baseline(command: list[str], work: Path, limit: float, report: Report) -
 MESSAGES = {
     "survived": "the tests pass with this change, so they do not pin it",
     "masked": "tests failed, but not every expected one",
+    "unnamed": "tests failed, but no test name was recognised; look in LOG for",
     "broken": "the source no longer parses or builds, so no test judged it",
     "timeout": "the run hit the time limit",
 }
@@ -596,14 +614,14 @@ def run_mutants(
 ) -> None:
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
     for path, original in snapshot.original.items():
-        try:
-            unchanged = path.read_bytes() == original and not snapshot.is_shared(path)
-        except OSError:
-            unchanged = False
-        if not unchanged:
+        if (
+            not holds(path, original)
+            or mode_of(path) != snapshot.mode[path]
+            or snapshot.is_shared(path)
+        ):
             raise report.abort(
                 "gate_edits_target",
-                f"the test command itself changes or removes {path}",
+                f"the test command itself changes or removes {path}, or its mode",
             )
     limit = timeout or max(30.0, 5 * baseline.seconds)
     totals = dict.fromkeys(("killed", *MESSAGES), 0)
@@ -623,14 +641,14 @@ def run_mutants(
         totals[result] += 1
         emit("LABEL", mutant.label)
         emit("MUTANT", result)
-        if result in ("killed", "masked"):
+        if result in ("killed", "masked", "unnamed"):
             emit_names(names)
         if run:
             emit("TEST_EXIT", "timeout" if run.code is None else run.code)
             emit("LOG", run.log)
         if result in MESSAGES:
             why = MESSAGES[result]
-            if result == "masked":
+            if result in ("masked", "unnamed"):
                 why += f": {', '.join(mutant.expect)}"
             report.add("WARN", f"mutant_{result}", f"{mutant.label}: {why}")
     for result, count in totals.items():
@@ -677,6 +695,8 @@ def main(argv: list[str]) -> int:
             restored = snapshot.restore() if snapshot else None
     except Abort:
         pass
+    except OSError as exc:
+        report.add("ERROR", "file_error", str(exc))
     except Interrupted as stop:
         signum = stop.signum
         report.add("ERROR", "interrupted", f"stopped by {signal.Signals(signum).name}")

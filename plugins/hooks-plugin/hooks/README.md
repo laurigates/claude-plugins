@@ -583,7 +583,18 @@ all-zero findings report never reads as an argument against its own block.
 | `rm -r`/`-rf`/`-fr`/`--recursive` on a repo **root** with no remote (tier 1a) | **Blocked** (exit 2) |
 | Same, on a repo whose remote has never been pushed to — no `refs/remotes` (tier 1b) | **Blocked** (exit 2) |
 | Same, on a plain directory that *holds* repos (scanned to depth 3, capped at 20 hits) | **Blocked** per offending repo |
-| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2); unpushed counts commits on HEAD or any local branch that no remote-tracking ref reaches, including branches whose upstream is gone (#3801) | `permissionDecision: "ask"` — **opt-in**, off by default. By default such a repo passes once any `refs/remotes` entry exists |
+| A remote-backed repo with a local branch that was **never pushed** and holds commits that were pushed nowhere (#3992) | `permissionDecision: "ask"` — on by default |
+| A remote-backed repo carrying uncommitted / unpushed / stashed work (tier 2); unpushed counts commits on HEAD or any local branch that no remote-tracking ref reaches, including branches whose upstream is gone (#3801) | `permissionDecision: "ask"` — **opt-in**, off by default |
+
+**The never-pushed ask.** A branch counts as pushed when a remote-tracking ref
+has its name or its configured upstream does. A pushed branch never triggers the
+ask, even when its commits are on no remote now: after a squash merge and a
+prune that is every merged branch. A branch cut from `origin/main` or
+`origin/parent` tracks that and still counts as never pushed, and merging it into
+a local `main` that is not pushed does not clear the ask. The prompt gives the
+commit count and up to five branch names, and pushing the branches (or the tar
+backup) clears it. The ask is printed after every operand is checked, so an
+operand that asks never hides a later one that blocks.
 
 The operand must be a repo **root**: the hook compares
 `git rev-parse --absolute-git-dir` against `<dir>/.git` (or `<dir>` for a bare
@@ -616,8 +627,8 @@ again.
 
 ### Known Gaps
 
-The hook **fails open** by design; a reader must not over-trust it. Uncovered, in
-full:
+The hook **fails open** by design; a reader must not over-trust it. Known to be
+uncovered:
 
 | Gap | Why |
 |-----|-----|
@@ -627,7 +638,16 @@ full:
 | Remote-exec commands | The deletion targets a filesystem this hook cannot inspect |
 | Temp dirs, by default | This repo's own fixtures create remote-less repos under `mktemp -d` and clean them up with `rm -rf` |
 | A remote whose URL is itself a local path | Counts as "has a remote" and clears the block — not decidable inside a hook |
+| Newer local commits on a branch that was pushed before | Not told apart from a squash-merged branch; `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY=1` counts them |
+| Commits on a detached HEAD, and commits made directly on a pushed branch | Only never-pushed branches ask by default; `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY=1` counts both |
+| Repos inside the operand when the operand is itself a repo root, submodules included | The scan for inner repos runs only when the operand is a plain directory |
 | Sibling deletion verbs | `git clean -xdff`, `trash`, `mv repo /tmp`, `rmdir`, `shred`, `find … -delete` are **out of scope** |
+
+Accepted over-asks, where the commits were pushed but the clone does not show it:
+
+- a branch pushed without `-u`, or under another name, then deleted on the remote and pruned
+- a pull request fetched into a local branch (`git fetch origin pull/7/head:pr-7`)
+- a branch at a pushed tag that is on no remote branch
 
 Accepted over-blocks, the one direction where the hook errs toward blocking: subshell scope tracking is not paren-aware, so an assignment inside a `( … )` whose last statement also opens a `$(`, as in `(B=repo; X=$(pwd)); rm -rf "$B"`, or inside a `$( … )` that splits into statements, as in `X=$(true; B=repo); rm -rf "$B"`, is still treated as set when the `rm` runs. Bash leaves `B` unset in both. The block can only hit a repo the command itself names.
 
@@ -638,7 +658,7 @@ Accepted over-blocks, the one direction where the hook errs toward blocking: sub
 | `CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY` | unset | `1` disables the hook. Honored **only** from the operator's exported shell environment — an inline `VAR=1 rm -rf …` prefix is not honored (the parser strips leading assignments), so do not self-serve it |
 | `CLAUDE_REPO_BACKUP_DIR` | `$HOME/Backups` | Where an existing `<basename>-*.tar.*` clears the block; also the directory named in the block message |
 | `CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT` | `1` | `0` also guards repos under `/tmp`, `/private/tmp`, `/var/folders`, `$TMPDIR` |
-| `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY` | `0` | `1` enables the tier-2 `ask` on a remote-backed repo carrying uncommitted / unpushed / stashed work |
+| `CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY` | `0` | `1` enables the tier-2 `ask` on a remote-backed repo carrying uncommitted / unpushed / stashed work. The never-pushed ask does not depend on it |
 
 ### Testing
 
@@ -658,7 +678,7 @@ rm -rf "$T"
 echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf node_modules"},"cwd":"'"$PWD"'"}' \
   | bash plugins/hooks-plugin/hooks/repo-deletion-safety.sh; echo $?                                          # 0
 
-bash plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh   # 110 passed, 0 failed
+bash plugins/hooks-plugin/hooks/test-repo-deletion-safety.sh   # 145 passed, 0 failed
 ```
 
 ### Exit Codes

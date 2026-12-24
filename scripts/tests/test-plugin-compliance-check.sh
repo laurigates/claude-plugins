@@ -1441,19 +1441,25 @@ rm -rf "${root:?}/plugins/$PLUGIN/skills/haikumedium"
 # appears only in the Step 5 (issue creation) section; any mention of it before
 # Step 5 is ❌ (exit 1), and a Step 5 that never creates the labels is ❌ too.
 # ---------------------------------------------------------------------------
+FB_SCAN='bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/1.md" --audience <public|project> --deny-file "$BODY_DIR/terms"
+Scan `$BODY_DIR/<n>.title` too. File on `STATUS=OK` from every scan.
+On a finding follow references/leak-scan.md; with --confirmed, hold the draft.'
 FB_ISSUE_CREATE='Refuse a body that is only an @path reference.
 
+'"$FB_SCAN"'
+
 gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md"'
+FB_SCAN_GRANT='Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *)'
 make_feedback_skill() {
   # make_feedback_skill <step1-label-line> <step5-label-line> [<issue-create-block>]
-  # FB_ALLOWED_TOOLS overrides the allowed-tools line (default: Read).
+  # FB_ALLOWED_TOOLS overrides the allowed-tools line (default: Read and the leak scan).
   local dir="$root/plugins/$PLUGIN/skills/feedback-session"
   mkdir -p "$dir"
   {
     printf -- '---\n'
     printf 'name: feedback-session\n'
     printf 'description: Fixture feedback-session. Use when exercising the compliance self-test.\n'
-    printf 'allowed-tools: %s\n' "${FB_ALLOWED_TOOLS:-Read}"
+    printf 'allowed-tools: %s\n' "${FB_ALLOWED_TOOLS:-$FB_SCAN_GRANT, Read}"
     printf 'created: 2026-11-07\n'
     printf 'modified: 2026-11-07\n'
     printf 'reviewed: 2026-11-07\n'
@@ -1500,6 +1506,29 @@ rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 make_feedback_skill "$FB_CHECK_IAC" "$FB_CREATE"
 run_check; out_fbl4="$OUT"; rc_fbl4="$RC"
 assert_eq "feedback-session: create-at-apply-time shape exits 0" "$rc_fbl4" "0"
+
+# --- #3681: the leak scan stays, before filing, and holds under --confirmed ---
+FB_BARE_CREATE='Refuse a body that is only an @path reference.
+
+gh issue create --title "feedback(<plugin>): <desc>" --body-file "$BODY_DIR/1.md"'
+fb_scan_case() { # <label> <issue-create-block> <expected message>
+  rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
+  make_feedback_skill "$FB_CHECK_IAC" "$FB_CREATE" "$2"
+  run_check
+  assert_eq "feedback-session: $1 exits 1" "$RC" "1"
+  assert_contains "feedback-session: $1 is named" "$OUT" "$3"
+}
+fb_scan_case "no leak scan" "$FB_BARE_CREATE" \
+  "feedback-session: SKILL.md must retain 'scripts/check-issue-draft.sh"
+fb_scan_case "no hold outcome" "${FB_ISSUE_CREATE/hold the draft/file it anyway}" \
+  "feedback-session: SKILL.md must retain 'hold the draft'"
+fb_scan_case "title not scanned" "${FB_ISSUE_CREATE/<n>.title/<n>.md}" "must retain '/<n>.title'"
+fb_scan_case "filing on WARN" "${FB_ISSUE_CREATE/OK\` from every scan/WARN\`}" "must retain 'File on"
+fb_scan_case "hard-coded audience" "${FB_ISSUE_CREATE/<public|project>/project}" "must retain '--audience <public|project>'"
+FB_ALLOWED_TOOLS="Read" fb_scan_case "scan not granted" "$FB_ISSUE_CREATE" "must retain 'Bash(bash"
+fb_scan_case "scan after filing" "$FB_BARE_CREATE
+
+$FB_SCAN" "feedback-session: the leak scan must come before 'gh issue create'"
 assert_absent "feedback-session: compliant shape raises no label issue" \
   "$out_fbl4" "label creation must happen in Step 5"
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
@@ -1535,7 +1564,7 @@ assert_contains "feedback-session: ungranted gh repo view is named" \
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # --- Guard integrity: gh repo view WITH its grant PASSES ---------------------
-FB_ALLOWED_TOOLS='Bash(gh repo view *), Read' \
+FB_ALLOWED_TOOLS='Bash(gh repo view *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Read' \
   make_feedback_skill "$FB_CHECK_IAC Run \`gh repo view --json nameWithOwner\`." "$FB_CREATE"
 run_check; out_fbb3="$OUT"; rc_fbb3="$RC"
 assert_eq "feedback-session: granted gh repo view exits 0" "$rc_fbb3" "0"
@@ -1633,6 +1662,42 @@ assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
   "$out_pub6" "#3308"
 rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module-scaffold"
 
+# comfyui-node-scaffold keeps most invocations in references/, so its sidecars
+# are read too (#3992).
+make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" "" comfyui-node-scaffold
+mkdir -p "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references"
+printf '%s\n' "$SCAF_BASE" > "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references/invocation.md"
+run_check; out_pub7="$OUT"
+assert_contains "comfyui scaffold: a sidecar line without --publisher is named (#3992)" \
+  "$out_pub7" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
+rm -rf "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references"
+make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
+  "| Scaffold | \`$SCAF_BASE\` | --publisher <owner> --author \"<author>\"" comfyui-node-scaffold
+run_check; out_pub9="$OUT"
+assert_contains "comfyui scaffold: flags after the closing backtick do not count" \
+  "$out_pub9" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
+make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
+  "| Scaffold | \`$SCAF_BASE --publisher <owner> --author \"<author>\"\` |" comfyui-node-scaffold
+# Other pins on this skill's real content fail on the fixture, so the exit code
+# is not the verdict here.
+run_check; out_pub8="$OUT"
+assert_absent "comfyui scaffold: compliant invocations raise no #3308 issue" "$out_pub8" "#3308"
+
+# --- `computer-use` is a reserved skill name (#3934, #3992) ------------------
+mv "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold" "$root/plugins/$PLUGIN/skills/computer-use"
+run_check; out_res1="$OUT"; rc_res1="$RC"
+assert_eq "reserved name: a computer-use directory exits 1" "$rc_res1" "1"
+assert_contains "reserved name: the directory is named" "$out_res1" "'computer-use' is a reserved skill name"
+mv "$root/plugins/$PLUGIN/skills/computer-use" "$root/plugins/$PLUGIN/skills/desktop-use"
+sed -i.bak 's/^name: .*/name: "computer-use" # c/' "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"
+run_check; out_res2="$OUT"
+assert_contains "reserved name: a frontmatter name is caught too" "$out_res2" "desktop-use: 'computer-use' is a reserved skill name"
+printf '\nname: computer-use\n' >> "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"
+sed -i.bak '2s/.*/name: desktop-use/' "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"
+run_check; out_res3="$OUT"
+assert_absent "reserved name: the words in the body pass" "$out_res3" "reserved skill name"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/desktop-use"
+
 # --- Shell-utility consolidation advice names an anchored grant (#3666) -------
 # Three or more shell-utility Bash patterns with no scripts/ directory raise a
 # recommendation to consolidate. It used to suggest Bash(bash *), which
@@ -1659,6 +1724,28 @@ assert_absent "util consolidation: does not recommend Bash(bash *)" \
 assert_contains "util consolidation: recommends an anchored script grant" \
   "$out_util" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/<name>.sh *)'
 rm -rf "$util_dir"
+
+# --- mcp-server-authoring checklist keeps its two safety items (#4060) --------
+# THE SEMANTIC INVARIANT UNDER TEST: the items are on the checklist. The same
+# words in a step do not count, so each red case keeps them in the prose.
+MCP_PROSE='Set ToolAnnotations. See references/write-confirmation.md.'
+MCP_ANNOT='- [ ] Every tool sets `ToolAnnotations`.'
+MCP_WRITE='- [ ] Writes use a token pair (references/write-confirmation.md).'
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_ANNOT"$'\n'"$MCP_WRITE"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: both checklist items exit 0" "$rc_mcp" "0"
+assert_absent "mcp-server-authoring: compliant checklist raises no #4060 issue" "$out_mcp" "#4060"
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_WRITE"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: no annotation item exits 1" "$rc_mcp" "1"
+assert_contains "mcp-server-authoring: the missing annotation item is named" \
+  "$out_mcp" "an item naming 'ToolAnnotations'"
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_ANNOT"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: no write-confirmation item exits 1" "$rc_mcp" "1"
+assert_contains "mcp-server-authoring: the missing write item is named" \
+  "$out_mcp" "an item naming 'references/write-confirmation.md'"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/mcp-server-authoring"
 
 echo "---"
 echo "passed: $pass, failed: $fail"

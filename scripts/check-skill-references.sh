@@ -52,13 +52,15 @@
 #   * `SKILL.md` / `skill.md` / `REFERENCE.md` anywhere else in the repo
 #   * `*.workflow.js` — workflow scripts bundled beside a skill, which carry
 #     skill IDs in their agent prompts
+#   * `docs/routines/*.md` (prompts an agent runs) and `<plugin>/docs/**`
+#     (#3992)
 #   * `.claude/rules/*.md` — always-loaded rules that route the agent to a
 #     skill by ID. A dead ID here misroutes every session, so unlike the MCP
 #     linter (which excludes rules because they cite broken tool names on
 #     purpose) this scan includes them. The two intentional-broken-citation
 #     shapes that live in rules are handled by the allowlist below.
 # Deliberately OUT of scope:
-#   * `docs/**` — ADRs and benchmark judgments are immutable records. ADR-0007
+#   * `docs/**` except `docs/routines/` — ADRs and benchmark judgments are immutable records. ADR-0007
 #     cites `git-plugin:commit`, a pre-rename name that was correct when the
 #     decision was written; "fixing" it would falsify the record.
 #   * `CHANGELOG.md` — release-please generated, and a changelog entry about a
@@ -223,7 +225,7 @@ fi
 files=()
 while IFS= read -r f; do
   case "/$f" in
-    */SKILL.md|*/skill.md|*/REFERENCE.md|*/skills/*.md|*.workflow.js|/.claude/rules/*.md)
+    */SKILL.md|*/skill.md|*/REFERENCE.md|*/skills/*.md|*.workflow.js|/.claude/rules/*.md|/docs/routines/*.md|/plugins/*/docs/*.md)
       files+=("./$f") ;;
   esac
 done <<<"$repo_paths"

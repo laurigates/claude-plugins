@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.68.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.67.0...agent-patterns-plugin-v2.68.0) (2026-12-24)
+
+
+### Features
+
+* **git-plugin:** cover pull conflicts, PR reviews by a named model and upstream issues ([#4209](https://github.com/laurigates/claude-plugins/issues/4209)) ([ee5d233](https://github.com/laurigates/claude-plugins/commit/ee5d2336e4f6e064ea2bc5eacdf3d3a32f1776a4))
+
+## [2.67.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.66.2...agent-patterns-plugin-v2.67.0) (2026-12-24)
+
+
+### Features
+
+* **agent-patterns-plugin:** teach MCP servers to mark, explain and confirm writes ([7273981](https://github.com/laurigates/claude-plugins/commit/727398149f3ced23b374d89e7e77412c1ad6eac9)), refs [#4060](https://github.com/laurigates/claude-plugins/issues/4060)
+
+
+### Documentation
+
+* **agent-patterns-plugin:** correct the approval example and annotation facts ([5dd2c41](https://github.com/laurigates/claude-plugins/commit/5dd2c41f6050fef8d54878be8567e0df90ad66a8)), refs [#4060](https://github.com/laurigates/claude-plugins/issues/4060)
+* **agent-patterns-plugin:** name MCP prompt commands with placeholders ([34ecb5a](https://github.com/laurigates/claude-plugins/commit/34ecb5a747b807da6a2a8da4720bb778cc827eb7)), refs [#4060](https://github.com/laurigates/claude-plugins/issues/4060)
+
 ## [2.66.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.66.1...agent-patterns-plugin-v2.66.2) (2026-12-23)
 
 

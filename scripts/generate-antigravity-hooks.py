@@ -280,6 +280,8 @@ def handle_pre_tool_use(payload: dict, manifest: dict) -> dict:
     # Step 2: Run safety hooks
     hooks = manifest.get("hooks", [])
     effective_cmd = overwrite_cmd if overwrite_cmd else command
+    # An ask is held until every hook has run: a later hook may deny.
+    first_ask = None
 
     for entry in hooks:
         if entry.get("event") != "PreToolUse":
@@ -290,8 +292,13 @@ def handle_pre_tool_use(payload: dict, manifest: dict) -> dict:
         plugin_root = here / "hook-scripts" / plugin
 
         result = run_single_hook(entry, script_path, plugin_root, effective_cmd, conv_id, cwd)
-        if result.get("decision") in ("deny", "ask"):
+        if result.get("decision") == "deny":
             return result
+        if result.get("decision") == "ask" and first_ask is None:
+            first_ask = result
+
+    if first_ask is not None:
+        return first_ask
 
     if overwrite_cmd:
         return {

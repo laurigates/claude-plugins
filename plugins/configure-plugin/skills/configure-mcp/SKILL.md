@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: Check and configure MCP servers for project integration. Use when setting up MCP servers, checking MCP status, or adding new servers to a project.
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(jq *), Bash(sort *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(jq *), Bash(sort *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/format-json.sh *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--core] [--server <name>]"
 argument-hint: "[--check-only] [--fix] [--core] [--server <name>]"
 name: configure-mcp
@@ -30,7 +30,7 @@ For server configurations, environment variable reference, and report templates,
 ## Context
 
 - Config exists: !`find . -maxdepth 1 -name '.mcp.json'`
-- Git tracking: !`find . -maxdepth 1 -name '.gitignore' -exec grep '.mcp.json' {} +`
+- Git tracking: !`grep -s '.mcp.json' .gitignore || true`
 - Standards file: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 - Has playwright config: !`find . -maxdepth 1 -name 'playwright.config.*' -print -quit`
 - Has source files: !`find . -maxdepth 2 \( -name '*.ts' -o -name '*.py' -o -name '*.go' -o -name '*.rs' \) -print -quit`

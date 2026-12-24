@@ -3,9 +3,9 @@ created: 2026-01-09
 modified: 2026-12-23
 reviewed: 2026-12-23
 name: release-please-pr-workflow
-description: "Merging release-please release PRs — batch merge, conflict resolution by closing and recreating the PR. Use when release PRs pile up or a release PR conflicts."
+description: "Merge release-please PRs and follow a release to its public artifact. Use when asked to merge the release or ship this version, or when release PRs pile up or conflict."
 user-invocable: false
-allowed-tools: Bash(gh pr *), Read, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/release-follow.sh *), Bash(gh pr *), Read, TodoWrite
 ---
 
 # Release-Please PR Workflow
@@ -14,12 +14,29 @@ allowed-tools: Bash(gh pr *), Read, TodoWrite
 
 | Use this skill when... | Use the alternative when... |
 |---|---|
+| Taking one merged change through its release PR to a public artifact | Use `github-actions-plugin:release-artifact-verification` to check a release made another way |
 | Iteratively merging multiple release-please PRs in a monorepo | Use `release-please-configuration` to fix the upstream config that produced them |
 | Resolving conflicts between sibling release PRs by closure/recreation | Use `git-conflicts` for ordinary feature-PR merge conflicts |
 | Coordinating sequential merges when `separate-pull-requests: true` | Use `git-fix-pr` if individual release PRs have failing CI checks |
 | Reducing the open release PR queue after a burst of releasable commits | Use `release-please-protection` to detect manual edits to changelog/version files |
 
-Expert knowledge for managing release-please PRs in monorepos, including batch merging, conflict handling, and iterative processing.
+## Follow One Release
+
+For "merge the release" or "ship this version", run the script on the merged PR
+(or on the open release PR):
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/release-follow.sh --repo <owner>/<repo> --pr <N> --artifact npm:<pkg>
+```
+
+It waits for the release PR, checks its author, files and CI, and stops.
+`NEXT=` is the command that goes on: the same one with `--merge`. Pass `--merge`
+only when the user asked for the release to be merged. Then it merges pinned to
+the head, waits for the publish run, and fetches the artifact anonymously. Run
+it in the background: each wait lasts up to `--timeout` (900 s).
+
+Report `RESULT=`, not the exit code: only `SHIPPED` means the artifact is public.
+Results, artifact kinds and limits: [references/release-follow.md](references/release-follow.md).
 
 ## Core Workflow
 
@@ -114,27 +131,6 @@ A PR left `CONFLICTING` by a `chore:`/`docs:`/`ci:` commit is not updated by the
 5. Merge clean PRs, repeat if needed
 ```
 
-### Typical Iteration Pattern
-
-```bash
-# Round 1: Initial merge
-gh pr list --label "autorelease: pending" --json number,mergeable,mergeStateStatus
-# Merge CLEAN ones, note CONFLICTING ones
-
-# Round 2: Close conflicts
-gh pr close 45 --comment "Closing for recreation"
-gh pr close 46 --comment "Closing for recreation"
-
-# Wait for recreation (~5-10 s)
-sleep 5
-
-# Round 3: Check new PRs
-gh pr list --label "autorelease: pending" --json number,mergeable,mergeStateStatus
-# New PR numbers will appear, merge them
-
-# Repeat until no pending PRs
-```
-
 ## Complete Merge Workflow
 
 ### Full Automation Script Pattern
@@ -162,23 +158,6 @@ done
 # 5. Wait and repeat until done
 sleep 10
 gh pr list --label "autorelease: pending"
-```
-
-### Interactive Workflow
-
-For complex situations, work iteratively:
-
-```bash
-# Check current state
-gh pr list --label "autorelease: pending" --json number,title,mergeable,mergeStateStatus
-
-# Merge one by one, checking status between
-gh pr merge <number> --squash
-gh pr list --label "autorelease: pending" --json number,mergeable,mergeStateStatus
-
-# Handle UNKNOWN status by waiting
-sleep 5
-gh pr view <number> --json mergeable,mergeStateStatus
 ```
 
 ## Status Interpretation

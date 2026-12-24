@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.0.3...video-plugin-v2.1.0) (2026-12-24)
+
+
+### Features
+
+* **video-plugin:** add video-demo-trailer skill ([220e028](https://github.com/laurigates/claude-plugins/commit/220e02817aaaa6da72e778d6bf752ce7d52082cc))
+
+
+### Bug Fixes
+
+* **video-plugin:** let add-music.sh run without --shortest on bash 3.2 ([8ccb585](https://github.com/laurigates/claude-plugins/commit/8ccb585a5a4185f2e65799588ce472bc3da09ea3))
+
 ## [2.0.3](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.0.2...video-plugin-v2.0.3) (2026-12-23)
 
 

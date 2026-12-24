@@ -42,6 +42,7 @@ Skipped, loudly (reported on stdout and in the generated JS header):
   - command strings not shaped `bash "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.sh"`
     (the unquoted `bash ${CLAUDE_PLUGIN_ROOT}/hooks/<script>.sh` is still
     accepted for back-compat).
+  - scripts in CLAUDE_CODE_ONLY_SCRIPTS, about a feature OpenCode lacks.
   - matcher alternatives naming a Claude Code tool OpenCode lacks (e.g.
     `SlashCommand`, `Workflow`): kept verbatim, so they never match; NOTE line.
   - malformed plugin.json / hooks.json (PARSE-ERROR) and hooks pointers that
@@ -67,6 +68,12 @@ import sys
 from pathlib import Path
 
 EXPORTABLE_EVENTS = {"PreToolUse": "before", "PostToolUse": "after"}
+
+# Hook scripts about a Claude Code feature OpenCode does not have. Exported,
+# they would run on every matched call and never say anything.
+CLAUDE_CODE_ONLY_SCRIPTS = {
+    "nested-repo-worktree-note.sh": "OpenCode's task tool has no worktree isolation",
+}
 
 # Claude Code tool name -> OpenCode 1 built-in tool name. The generated JS maps
 # OpenCode 2's renamed tools onto these (V2_TOOL_NAMES).
@@ -572,6 +579,11 @@ def process_plugin(repo_root, plugin_dir, sources, out_dir):
                     )
                     continue
                 script = m.group("script")
+                if script in CLAUDE_CODE_ONLY_SCRIPTS:
+                    skipped.append(
+                        (event, matcher, kind, CLAUDE_CODE_ONLY_SCRIPTS[script])
+                    )
+                    continue
                 parsed = parse_matcher(matcher)
                 if parsed is None:
                     skipped.append((event, matcher, kind, "untranslatable matcher"))

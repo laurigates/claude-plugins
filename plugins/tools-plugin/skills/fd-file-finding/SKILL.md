@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: fd-file-finding
 description: "fd fast file finding: smart defaults, gitignore-aware, parallel. Use when searching for files by name, extension, or pattern across directories."
 user-invocable: false
-allowed-tools: Bash(fd *), Bash(sort), Bash(sort -u), Read, Grep, Glob
+allowed-tools: Read, Grep, Glob
 model: sonnet
 ---
 

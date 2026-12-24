@@ -9,20 +9,17 @@
 # Silent in a project with no docs/blueprint/manifest.json (#3799): without a
 # blueprint there are no PRDs or ADRs for the named commands to act on.
 #
-# Mechanism: PostToolUse {"decision":"block","reason":"<cue>"} with
-# continueOnBlock:true in hooks.json, so the model sees the cue and the turn
-# continues - the same channel code-quality-preflight-cue.sh uses for this event.
-# The harness labels this channel "hook blocking error", so the reason opens with
-# "Advisory (edit applied):" to tell the model the edit landed (#3799).
+# Mechanism: PostToolUse hookSpecificOutput.additionalContext, which Claude Code
+# puts next to the tool result as a system reminder. The earlier
+# {"decision":"block"} channel reached the model too, but the harness labels it
+# "hook blocking error" on an edit that landed (#3799, #3992).
 #
 # Why not hookSpecificOutput.updatedToolOutput (the pre-#2275 mechanism): that
 # field is validated against the TOOL'S OWN output shape. Write/Edit's shape is
 # {content, filePath, originalFile, structuredPatch, type, userModified} - it has
-# no free-text field, and `content` is the file's actual content, so appending a
-# cue banner there would make the model believe the banner was written to disk.
-# Emitting a string instead was rejected outright ("expected object, received
-# string") and silently discarded, making this hook a no-op. The block channel
-# is the only correct carrier for a cue on this event.
+# no free-text field, and `content` is the file's actual content, so a cue there
+# would make the model believe it was written to disk. A string instead was
+# rejected and silently discarded, making this hook a no-op.
 #
 # Dedup is per session (one cue per session) to bound transcript-replay cost.
 #
@@ -191,12 +188,9 @@ case "$cue_tasks" in
 esac
 cue="Structural change detected (manifest / public API). Consider ${cue_commands} to keep PRDs/ADRs current."
 
-# Block-with-reason channel (see the header): hooks.json sets continueOnBlock so
-# the turn continues with the reason fed back to the model. Deliberately does NOT
-# echo tool_response back - the Write/Edit response carries the file's content,
-# and re-emitting it here would both bloat the transcript and risk the model
-# reading hook text as file text. The "Advisory (edit applied):" opener (#3799)
-# follows the harness's "hook blocking error" label directly.
-jq -n --arg reason "Advisory (edit applied): [blueprint] ${cue}" '{"decision":"block","reason":$reason}'
+# Deliberately does NOT echo tool_response back: the Write/Edit response carries
+# the file's content, and re-emitting it here would both bloat the transcript and
+# risk the model reading hook text as file text.
+jq -n --arg cue "[blueprint] ${cue}" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $cue}}'
 
 exit 0

@@ -78,8 +78,8 @@ fd 'ReportGenerator'
 fd -e md
 fd -e 'js' -e 'ts'  # Multiple extensions
 
-# Find and execute
-fd -e sh -x shellcheck {}
+# Exclude a directory
+fd -t f -e sh -E vendor
 
 # Find with size constraints
 fd --size +1M       # Larger than 1MB
