@@ -182,6 +182,7 @@ class Snapshot:
         self.expected = dict(self.original)
         self.writing: Path | None = None  # set while a write of ours is unfinished
         self.previous = b""  # what that write replaces
+        self.kept = 0  # edits by others saved so far
         for number, path in enumerate(targets, 1):
             shutil.copy2(path, self.dir / f"{number}-{path.name}")
 
@@ -212,21 +213,36 @@ class Snapshot:
             except OSError as exc:
                 raise self.report.abort("write_failed", f"{path}: {exc}") from exc
 
+    def _keep(self, path: Path, edit: bytes) -> Path:
+        """Save someone's edit under a name that no earlier edit has."""
+        self.kept += 1
+        kept = self.dir.parent / f"changed-{self.kept}-{path.name}"
+        kept.write_bytes(edit)
+        return kept
+
     def restore(self) -> bool:
         """Put every file back. Safe to call again after an interrupted call."""
         restored = True
         for path, original in self.original.items():
             try:
                 current = None
+                if path.is_symlink():  # a target never is one: do not write through it
+                    link = os.readlink(path)
+                    path.unlink()
+                    self.report.add(
+                        "ERROR",
+                        "changed_during_run",
+                        f"{path} was replaced by a link to {link}; the link is removed",
+                    )
                 if path.exists():
-                    if stat.S_IMODE(path.stat().st_mode) != self.mode[path]:
+                    mode = stat.S_IMODE(path.stat().st_mode)
+                    if path.is_file() and mode != self.mode[path]:
                         path.chmod(self.mode[path] | 0o600)  # readable and writable
                     current = path.read_bytes()
                 if current is not None and not (
                     current == original or self._is_ours(path, current)
                 ):
-                    kept = self.dir.parent / f"changed-{path.name}"
-                    kept.write_bytes(current)
+                    kept = self._keep(path, current)
                     self.report.add(
                         "ERROR",
                         "changed_during_run",
@@ -431,6 +447,8 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
     args = parser.parse_args(argv[:split])
     command = argv[split + 1 :]
     if not command:
+        if any(after == "--" for _, _, after in replacements):
+            parser.error("--replace took '--' as AFTER; give FILE BEFORE AFTER first")
         parser.error("put the test command after '--'")
     if bool(args.from_ref) != bool(args.files):
         parser.error("name the files to restore with --from-ref, and only then")
