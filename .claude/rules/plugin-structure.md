@@ -283,7 +283,7 @@ Under reftable repositories, plugin marketplaces re-cloned on every refresh and 
 ### Install, List and Cloud Loading (2.1.333–2.1.339)
 
 - `/plugin install` takes a `git@`, `https://` or `owner/repo` address (2.1.337), and `<name>@<marketplace>` installs at user scope right away (2.1.339). Open sessions load plugins installed elsewhere without `/reload-plugins`.
-- **`bin/`:** `claude plugin validate` warns about files there, because claude.ai refuses such a plugin. `--strict` failed on them from 2.1.336; since 2.1.346 they are only a note. No plugin here ships `bin/`; keep helpers in `scripts/`.
+- **`bin/`:** claude.ai refuses a plugin that ships files there. `claude plugin validate --strict` failed on them from 2.1.336 to 2.1.345; since 2.1.346 they are only a note. No plugin here ships `bin/`; keep helpers in `scripts/`.
 - `claude plugin validate` prints a `Runs` list of the commands and servers a plugin's files name (2.1.333).
 - **Cloud sessions load plugins and mods from a repository's `.claude/skills`** (2.1.335). There, a hook that reaches outside its plugin's folder with `../` fails and can block shell commands. `hooks/../scripts/` stays inside. The drift probes in blueprint, configure, evaluate and git-plugin also look for a sibling plugin above their own folder, so they do not work vendored that way.
 - Plugins fetched during a headless first start (`-p`, Agent SDK) may not load until a later start or an SDK reload (2.1.335). A CI job installs its plugins in a step before `claude -p`.

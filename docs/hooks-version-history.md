@@ -90,7 +90,7 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 
 ### 2.1.340–2.1.353
 
-- Input fields (2.1.345, 2.1.348), `SubagentStop` with `SubagentHandback` (2.1.353), async exit code 2 (2.1.345), frontmatter approvals in auto mode (2.1.345) and `CLAUDE_ENV_FILE` (2.1.347) are in the rule; `mcp_tool` failure handling (2.1.353) is in `prompt-agent-hooks.md`.
+- Input fields (2.1.345, 2.1.348), `SubagentStop` with `SubagentHandback` (2.1.353), async exit code 2 (2.1.345), frontmatter approvals in auto mode (2.1.345) and `CLAUDE_ENV_FILE` (2.1.347) are in the rule; `mcp_tool` failure handling (2.1.353, reversed in 2.1.354) is in `prompt-agent-hooks.md`.
 - `disableAllHooks` in user settings wins over a project's `.claude/settings.json`, not over `settings.local.json` (2.1.353).
 - `PostToolUse` gets little or no output from a command that was moved to the background: one with `sleep` (2.1.349), or one over a minute old when a subagent has a message, on third-party providers or with telemetry off (2.1.352). `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` avoids it and turns off all background tasks.
 - When a `PreToolUse` hook defers several calls in one reply (`-p`, SDK), the first stays deferred and Claude is told to retry the others (2.1.349).

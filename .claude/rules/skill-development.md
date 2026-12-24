@@ -207,7 +207,7 @@ Since 2.1.301, substitution fills only the first 64 argument names, each up to 6
 
 > **Escaping a literal `$` (2.1.163+)**: a `$` immediately before a digit is treated as a positional substitution (`$0`, `$1`, …). To emit a **literal** `$` before a digit in a skill/command body, escape it as `\$` — e.g. write `\$5.00` to render `$5.00` instead of substituting argument 5. Only `$` followed by a digit needs escaping; a `$` before a letter or space is left alone.
 >
-> Since 2.1.347 a price such as `$20` stays as written, and so does a `$N` right after one or two capitals (`ID$1`): write `ID$ARGUMENTS[1]` to substitute there. Keep the `\$` escape for older clients.
+> Since 2.1.347 a price such as `$20` stays as written, and so does a `$N` right after one or two capitals (`ID$1`): write `ID$ARGUMENTS[1]` to substitute there. `$N` is one digit there, so a one-digit price such as `$5.00` still needs the `\$` escape, and older clients need it for every price.
 
 Since 2.1.334 `${user_config.KEY}` in a plugin skill or agent falls back to the option's declared default.
 
