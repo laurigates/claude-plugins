@@ -277,6 +277,37 @@ eq "I8 content" "$(cat calc.py)" "$fixed"
 kept=$(sed -n 's/.*kept at \(.*\)$/\1/p' <<<"$OUT" | tail -1)
 if [ -f "$kept" ] && [ ! -s "$kept" ]; then ok; else bad "I9 the empty version is kept"; fi
 
+# Two mutants with an edit each: the second kept copy does not replace the first.
+printf '%s' '[{"label": "one", "file": "calc.py", "before": "n >= 3", "after": "n > 3"},
+  {"label": "two", "file": "calc.py", "before": "n >= 3", "after": "n < 3"}]' >"$sandbox/edits.json"
+run --mutants "$sandbox/edits.json" -- sh -c 'grep -q ">= 3" calc.py && exit 0
+  if grep -q "n > 3" calc.py; then echo "# first" >>calc.py; else : >calc.py; fi; exit 1'
+first=$(sed -n 's/^  - .*kept at \(.*\)$/\1/p' <<<"$OUT" | head -1)
+if grep -q '# first' "$first"; then ok; else bad "I9c the first edit is still kept"; fi
+eq "I9d content" "$(cat calc.py)" "$fixed"
+
+# A link in place of the target is removed; the file behind it is not touched.
+printf 'victim\n' >"$sandbox/victim"
+chmod 600 "$sandbox/victim"
+chmod 755 calc.py
+# shellcheck disable=SC2016 # expanded by the test command's shell
+VICTIM="$sandbox/victim" run --allow-dirty --replace calc.py 'n >= 3' 'n > 3' -- \
+  sh -c 'grep -q ">= 3" calc.py || { rm calc.py; ln -s "$VICTIM" calc.py; exit 1; }'
+has_part "I9e linked" "TYPE=changed_during_run"
+if [ ! -L calc.py ]; then ok; else bad "I9f the link is removed"; fi
+eq "I9g content" "$(cat calc.py)" "$fixed"
+eq "I9h linked file" "$(cat "$sandbox/victim")" victim
+eq "I9i linked mode" "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode)[-3:])' "$sandbox/victim")" 600
+chmod 644 calc.py
+
+# A directory in place of the target cannot be restored, and keeps its mode.
+run --replace calc.py 'n >= 3' 'n > 3' -- \
+  sh -c 'grep -q ">= 3" calc.py || { rm calc.py; mkdir -m 755 calc.py; exit 1; }'
+has_part "I9j directory" "TYPE=restore_failed"
+eq "I9k directory mode" "$(python3 -c 'import os; print(oct(os.stat("calc.py").st_mode)[-3:])')" 755
+rmdir calc.py
+printf '%s\n' "$fixed" >calc.py
+
 # Our own write, cut short by a signal, is not an edit: neither half-written nor not started.
 cut_short() {
   python3 - "$script" "$sandbox" <<'PY'
@@ -355,6 +386,8 @@ for args in "--from-ref HEAD~1 calc.py" "--from-ref HEAD~1 -- true" "calc.py -- 
   run $args
   eq "J usage: $args" "$RC" 2
 done
+run --replace calc.py a -- true
+if grep -q "took '--' as AFTER" "$sandbox/stderr"; then ok; else bad "J forgotten AFTER is named"; fi
 printf '[{"label": "x", "file": "calc.py", "before": "a", "after": "b", "expected": "t"}]\n' >"$sandbox/typo.json"
 run --mutants "$sandbox/typo.json" -- true
 eq "J unknown table field" "$RC" 2
