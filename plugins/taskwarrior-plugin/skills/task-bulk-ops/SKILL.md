@@ -56,7 +56,7 @@ op:
 ```sh
 # Loop over a set — UUIDs are read once, up front (they never shift)
 task status:pending project:foo export | jq -r '.[].uuid' \
-  | while IFS= read -r u; do task rc.confirmation=no "$u" done </dev/null; done
+  | xargs -I {} task rc.confirmation=no {} done
 ```
 
 ```sh
@@ -115,9 +115,9 @@ task project:foo +bulk status:pending export | jq -r '.[].uuid' \
 ```
 
 Prefer Form B when one command per task is enough. The skill's grant covers
-exactly `xargs -I {} task …`, so it runs without a prompt. Claude Code asks for
-every `while` loop, because it cannot check the loop body, and `claude -p`
-refuses it.
+exactly `xargs -I {} task …`, so it runs without a prompt. In the default
+permission mode Claude Code asks for a `while` loop even when each command in it
+is allowed, and `claude -p` refuses it (measured on 2.1.358).
 
 **`task config` has the same confirmation hazard — and it's worse.**
 `task config <name> <value>` prompts to confirm by default; non-interactively
