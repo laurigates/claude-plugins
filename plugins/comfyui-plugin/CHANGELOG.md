@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.20](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.19...comfyui-plugin-v1.15.20) (2026-12-24)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** keep registry alerts quiet when /install fails ([#4198](https://github.com/laurigates/claude-plugins/issues/4198)) ([c1e1a50](https://github.com/laurigates/claude-plugins/commit/c1e1a50c314dc3ca4c82fd81e20f3667584c8ef2))
+
 ## [1.15.19](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.18...comfyui-plugin-v1.15.19) (2026-12-24)
 
 
