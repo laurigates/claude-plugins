@@ -288,7 +288,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.18",
+      "version": "1.15.19",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.54.1",
+      "version": "1.54.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -508,7 +508,7 @@
       "name": "foundryvtt-plugin",
       "source": "./plugins/foundryvtt-plugin",
       "description": "FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR",
-      "version": "1.6.5",
+      "version": "1.6.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -633,7 +633,7 @@
       "name": "homebrew-plugin",
       "source": "./plugins/homebrew-plugin",
       "description": "Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "Lauri Gates"
       },
