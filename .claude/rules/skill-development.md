@@ -1,6 +1,6 @@
 ---
 created: 2025-12-20
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -175,7 +175,7 @@ Skills support these dynamic variables in content:
 |----------|-------------|
 | `$ARGUMENTS` | All arguments passed at invocation; appended as `ARGUMENTS: <value>` if not in content |
 | `$ARGUMENTS[N]` | 0-based indexed argument (e.g., `$ARGUMENTS[0]` for first arg) |
-| `$N` | Shorthand for `$ARGUMENTS[N]` (e.g., `$0` first, `$1` second) |
+| `$N` | Shorthand for `$ARGUMENTS[N]`, one digit only since 2.1.347 (`$0` first, `$1` second); write `$ARGUMENTS[10]` for later ones |
 | `${CLAUDE_SESSION_ID}` | Current session ID — useful for logging and session-specific files |
 | `${CLAUDE_SKILL_DIR}` | Directory containing the skill's `SKILL.md` file — use for bundled scripts |
 | `${CLAUDE_EFFORT}` | Current effort level (`low`, `medium`, `high`, `xhigh`, `max`). Before 2.1.284 ultracode forced `xhigh` and reported as it; since then ultracode is a separate toggle that stays on at any effort level, so presumably this variable no longer reveals it (inferred from the changelog, not tested) — use for effort-aware behavior |
@@ -206,6 +206,8 @@ Since 2.1.290, a `!` shell command containing raw control characters other than 
 Since 2.1.301, substitution fills only the first 64 argument names, each up to 64 characters; a skill with more or longer names stalled before. Keep `args:` well inside both. Since 2.1.299, `UserPromptSubmit` hooks run before a skill expands, so they gate its `!` shell lines (detail and the frontmatter-hook caveat: `hooks-reference.md`). A `!` line no longer runs twice when a newer message interrupts it (2.1.299).
 
 > **Escaping a literal `$` (2.1.163+)**: a `$` immediately before a digit is treated as a positional substitution (`$0`, `$1`, …). To emit a **literal** `$` before a digit in a skill/command body, escape it as `\$` — e.g. write `\$5.00` to render `$5.00` instead of substituting argument 5. Only `$` followed by a digit needs escaping; a `$` before a letter or space is left alone.
+>
+> Since 2.1.347 a price such as `$20` stays as written, and so does a `$N` right after one or two capitals (`ID$1`): write `ID$ARGUMENTS[1]` to substitute there. `$N` is one digit there, so a one-digit price such as `$5.00` still needs the `\$` escape, and older clients need it for every price.
 
 Since 2.1.334 `${user_config.KEY}` in a plugin skill or agent falls back to the option's declared default.
 
@@ -215,6 +217,14 @@ Since 2.1.334 `${user_config.KEY}` in a plugin skill or agent falls back to the 
 - A skill with `disable-model-invocation: true` is no longer refused when the user asks for it in a message sent while Claude works (2.1.336).
 - Several Skill calls in one reply no longer re-send the agent list and MCP instructions each time (2.1.334). MCP-server skills (beta) no longer disappear when the server rate-limits a second start-up request (2.1.337).
 - `CLAUDE.md` `@`-imports of Markdown files load when a comma or period follows (2.1.339).
+
+### Loading and Headless Changes (2.1.340–2.1.353)
+
+- **`!` lines with arguments in headless runs (2.1.348):** in `claude -p` and piped runs, a `!` line that uses piped arguments beyond one plain word is not run; it is left for Claude to run. A skill that must work headless passes arguments in the prompt text and lets a normal Bash call use them.
+- **Exit code (2.1.346):** `claude -p` exits 1 when a skill cannot build its prompt, for example because its `!` line failed.
+- Frontmatter over 64 KB stops a project or plugin skill, command or agent from loading; `/status` names the file (2.1.340).
+- `disableSkillShellExecution` in user settings wins over a project's `.claude/settings.json`, not over `settings.local.json` (2.1.353). A `!` line may therefore never run; the body must still make sense.
+- Skills and agents load from trusted `permissions.additionalDirectories` in `settings.local.json` (2.1.349). Picking a built-in such as `/login` in the `/` menu no longer runs a skill of the same name (2.1.346).
 
 ### Model Selection
 

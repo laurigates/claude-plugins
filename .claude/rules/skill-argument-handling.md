@@ -1,6 +1,6 @@
 ---
 created: 2026-06-15
-modified: 2026-10-10
+modified: 2026-12-24
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -97,7 +97,12 @@ dispatch, so its opus read is contaminated — exclude it from the delta).
 
 **Confidence rule for reconciliation:**
 
-- **Both flag the same axis** → high confidence; fix this pass.
+- **Both flag the same axis** → fix this pass if it is a structural gap you can
+  confirm in the file (a missing input form, a wrong hint). For a judgment call,
+  agreement alone is not high confidence: LLM judges agree with each other more
+  than with people (arXiv 2612.36354). Before a full sweep, have the maintainer
+  label the pilot skills, and record next to the table above how often the
+  readers' shared verdicts match those labels.
 - **haiku-only on axes 1 or 5** (input-form / hint quality) → signal (the cheap
   reader is the user proxy); keep.
 - **haiku-only on a reference skill, or a subtle axis opus passed** → likely

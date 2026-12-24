@@ -140,7 +140,7 @@ An agent hook honours its `model` since 2.1.300: aliases such as `haiku` resolve
 
 Hooks can invoke an MCP tool directly via `type: "mcp_tool"` instead of running a shell command or an LLM evaluation. The changelog entry names the capability but not its field-level config shape (e.g. which fields identify the target server and tool, or how arguments are supplied) — confirm the exact schema against code.claude.com/docs before authoring one.
 
-On blocking events (`PreToolUse` etc.), an `mcp_tool` hook waits for a still-connecting MCP server, up to the MCP connect timeout (2.1.281). Before that it was skipped, so a gate backed by a slow-starting server silently passed.
+On blocking events (`PreToolUse` etc.), an `mcp_tool` hook waits for a still-connecting MCP server, up to the MCP connect timeout (2.1.281). Before that it was skipped, so a gate backed by a slow-starting server silently passed. When the server restarts or its connection keeps dropping, the hook is retried since 2.1.354, so it may run twice, and the action goes ahead if the retry fails. Set `"onFailure": "block"` on a gate. Only 2.1.353 blocked by default there.
 
 ## Response Schema
 
