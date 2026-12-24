@@ -11,17 +11,14 @@ there.
 A merge or rebase started with `--autostash` can end the same way after its last
 conflict is resolved.
 
-The state is all three of:
+`autostash.sh find` prints `STATE=autostash` for this state, with the `HASH=` of
+the entry. It prints `STATE=other` when `OPERATION=` names something in progress
+(merge, rebase, am, cherry-pick, revert or bisect), or when no edit in an
+autostash entry is part of the conflict.
 
-- unmerged paths in `git status`;
-- no "rebase in progress" and no "still merging" in `git status`. A leftover
-  `REBASE_HEAD` file is not a rebase in progress; only a `rebase-merge` or
-  `rebase-apply` directory is, and `git status` checks those;
-- an entry named `autostash` on top of the stash list. Note its hash:
-
-```bash
-git stash list -1 --format='%H %gs'
-```
+Address the entry by that hash, never by its position in the stash list. All
+worktrees of a repository share one list, so another session can push an entry on
+top at any time.
 
 The unmerged files hold the pulled version as *ours* and the user's edits as
 *theirs*. `--ours` therefore discards the user's edits in that file.
@@ -32,13 +29,13 @@ The unmerged files hold the pulled version as *ours* and the user's edits as
 2. Compare the user's edits before the pull with the edits in the tree now:
 
    ```bash
-   diff <(git diff -U0 'stash@{0}^1' 'stash@{0}' | grep '^[-+]') <(git diff -U0 HEAD | grep '^[-+]')
+   bash "${CLAUDE_SKILL_DIR}/scripts/autostash.sh" compare <hash>
    ```
 
-   No output means every edit is there. Otherwise each line must belong to a
-   conflict you resolved, or to an edit the pull already contained. A `<` line
-   you cannot place is a lost edit: put it back and compare again. Binary files
-   do not show here; compare those with `git show 'stash@{0}:<file>' | cmp - <file>`.
+   `EDITS=same` means every edit is there: content, file modes, renames, new and
+   binary files. With `EDITS=different`, each line under `DIFF:` must belong to a
+   conflict you resolved, or to an edit the pull already contained. A `<` line you
+   cannot place is a lost edit: put it back, stage it and compare again.
 3. Unstage without committing. The edits were uncommitted before the pull and
    stay that way; do not run `git commit` or `rebase --continue`. A file that was
    newly added becomes untracked, so do this after the comparison.
@@ -48,15 +45,19 @@ The unmerged files hold the pulled version as *ours* and the user's edits as
    ```
 
 4. Report the comparison and how each conflict was resolved, then drop that one
-   entry. Check first that the top entry still has the hash you noted, because
-   every worktree of the repository shares one stash list:
+   entry. Keep it if any difference is unexplained.
 
    ```bash
-   git stash drop 'stash@{0}'
+   bash "${CLAUDE_SKILL_DIR}/scripts/autostash.sh" drop <hash>
    ```
 
+   The script finds the entry by its hash, also when it is no longer on top.
+   `REASON=not_in_list` means it is already gone and nothing was dropped: tell the
+   user, and do not drop another entry instead. After `REASON=wrong_entry`, put the
+   entry it names back with `git stash store -m "<name>" <its hash>`.
+
    Give the user the hash: `git stash store -m autostash <hash>` brings the entry
-   back until git prunes it. Keep the entry if any difference is unexplained.
+   back until git prunes it.
 
 ## Squash Merge Pitfall
 

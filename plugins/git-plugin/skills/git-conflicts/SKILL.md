@@ -1,7 +1,7 @@
 ---
 name: git-conflicts
 description: "Resolve merge conflicts file-by-file. Use when a merge, rebase, pull or autostash has conflicts, a PR can't merge, \"fix conflicts\" is requested, or branches have diverged."
-allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git -c core.editor=true rebase --continue), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(git stash *), Bash(diff *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git -c core.editor=true rebase --continue), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(git stash store *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/autostash.sh *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
 args: "[file-or-pr] [--ours] [--theirs] [--push]"
 argument-hint: file path, PR number, --ours, --theirs, or --push
 created: 2026-03-01
@@ -48,7 +48,7 @@ Execute this conflict resolution workflow:
 ### Step 1: Assess the situation
 
 1. Check the merge state in context: `git status` says "You have unmerged paths", "All conflicts fixed but you are still merging", or "rebase in progress"
-2. If there are unmerged paths with no merge or rebase in progress, and `git stash list -1` shows `autostash`, a pull could not reapply the user's edits. Nothing is left to continue or commit: follow [Autostash Conflicts](REFERENCE.md#autostash-conflicts) in place of the other steps
+2. If there are unmerged paths, run `bash "${CLAUDE_SKILL_DIR}/scripts/autostash.sh" find`. `STATE=autostash` means a pull could not reapply the user's edits, and nothing is left to continue or commit: note `HASH` and follow [Autostash Conflicts](REFERENCE.md#autostash-conflicts) in place of the other steps
 3. If PR number provided and no active merge state:
    - Get PR details: `gh pr view <number> --json headRefName,baseRefName,mergeable`
    - Fetch base: `git fetch origin <base-branch>`

@@ -242,7 +242,7 @@ Analyzes commit history to find undocumented conventions, features, architecture
 ### Resolve Merge Conflicts
 
 ```bash
-/git:conflicts                # Resolve conflicts in current merge/rebase
+/git:conflicts                # Resolve conflicts in the current merge, rebase or pull (autostash)
 /git:conflicts 123            # Fetch base branch for PR #123 and resolve
 /git:conflicts --theirs       # Accept all incoming changes
 /git:conflicts --push         # Push after resolving
