@@ -216,6 +216,13 @@ D=$(draft \
 OUT=$(scan public "$D" --target-repo acme/plugs)
 check "J clean counterparts OK" "$OUT" "STATUS=OK"
 
+# An address followed by a colon is still an address; only host:owner/ is a remote (#3681).
+D=$(draft "carol@corp.io: she reported it" "owner: dave@corp.io:" "scp git@git.corp.io:team/svc.git")
+OUT=$(scan public "$D" --target-repo org/plugins)
+check "email before a colon and text" "$OUT" "TYPE=email LINE=1"
+check "email before a trailing colon" "$OUT" "TYPE=email LINE=2"
+check_absent "SCP-style remote is not an email" "$OUT" "TYPE=email LINE=3"
+
 # The calling owner, when the target belongs to someone else.
 PROJ3="$SANDBOX/proj3"; mkdir -p "$PROJ3"
 git -C "$PROJ3" init -q

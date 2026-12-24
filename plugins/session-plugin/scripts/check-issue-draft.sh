@@ -190,11 +190,12 @@ scan cloud_account "$s_cloud" 'account[ _-]?(id|number)?[^0-9A-Za-z]{1,5}[0-9]{1
 scan session_artifact "$s_sess" '(^|[^A-Za-z0-9_])wf_[0-9a-f]{6,}(-[0-9a-f]+)?' "Workflow run id"
 scan session_artifact "$s_sess" 'toolu_[A-Za-z0-9]{10,}' "tool-use id"
 s_mail=$(sev ERROR WARN)
-# A trailing ':' marks an SCP-style git remote (git@host:owner/repo), which the
-# calling-repo and host checks own; a line that already has a secret row is
+# ':<name>/' after the host marks an SCP-style git remote (git@host:owner/repo),
+# which the calling-repo and host checks own. A bare ':' is punctuation after an
+# address and does not exempt it. A line that already has a secret row is
 # skipped so a token used as a URL credential is never printed through this rule.
-mail_hits=$(grep -noiE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:?' "$draft" 2>/dev/null \
-  | grep -vE ':$' \
+mail_hits=$(grep -noiE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(:[A-Za-z0-9._~-]*/)?' "$draft" 2>/dev/null \
+  | grep -vE '/$' \
   | grep -viE ':[^:]*(noreply|no-reply)@|@(example\.(com|org|net)|users\.noreply\.github\.com)$' || true)
 while IFS= read -r line; do
   [ -n "$line" ] || continue
