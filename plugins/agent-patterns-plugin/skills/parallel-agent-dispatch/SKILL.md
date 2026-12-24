@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Read, Glob, Grep, Agent, SendMessage, TaskStop
 model: opus
 created: 2026-04-21
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -102,10 +102,10 @@ neutralizes inherited env first:
 **Nested-repo workspaces — `isolation: "worktree"` isolates the *outer* repo (#1838).**
 The harness worktrees the **session's** repo, not the repo the agent was told to
 edit, so in a portfolio layout the target files are **absent** from the worktree
-and the agent's only path to them is the shared checkout — which the Edit-tool
-isolation guard correctly blocks. Detect it before dispatch:
+and Claude Code refuses the agent's edits and git commands on them.
+Detect it before dispatch:
 `git -C <target-dir> rev-parse --show-toplevel` ≠ `git rev-parse --show-toplevel`;
-when they differ, isolate the **nested** repo explicitly. See
+when they differ, drop `isolation` and give the agent a worktree of the **nested** repo. See
 [references/worktree-hazards.md → Nested-repo isolation](references/worktree-hazards.md#nested-repo-worktree-isolation-1838)
 for the detection script and rules.
 
