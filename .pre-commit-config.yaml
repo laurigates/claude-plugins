@@ -1457,6 +1457,26 @@ repos:
         language: system
         files: '^scripts/(check-hook-message-pins\.sh|tests/test-check-hook-message-pins\.sh)$'
         pass_filenames: false
+      - id: check-hook-version-marker
+        name: blocking hooks append their plugin version marker via hooks/lib/hook-block.sh, or are baselined (#3532)
+        entry: bash ./scripts/check-hook-version-marker.sh
+        language: system
+        # Whole-scope: registrations, hook scripts, helper copies and the
+        # baseline all decide the verdict.
+        files: '([^/]*-plugin/(hooks\.json|hooks/hooks\.json|\.claude-plugin/plugin\.json)|[^/]*-plugin/(hooks|scripts)/.*\.sh|^scripts/(check-hook-version-marker\.sh|hook-version-marker-baseline\.txt))$'
+        pass_filenames: false
+      - id: test-check-hook-version-marker
+        name: hook version-marker guard regression (unmarked emitter, stale baseline, copy drift, empty tree)
+        entry: bash ./scripts/tests/test-check-hook-version-marker.sh
+        language: system
+        files: '^(scripts/(check-hook-version-marker\.sh|tests/test-check-hook-version-marker\.sh)|plugins/hooks-plugin/hooks/lib/hook-block\.sh)$'
+        pass_filenames: false
+      - id: test-hook-block-lib
+        name: hook-block.sh version-marker helper regression (#3532)
+        entry: bash ./plugins/hooks-plugin/hooks/test-hook-block-lib.sh
+        language: system
+        files: '^plugins/hooks-plugin/(hooks/(lib/hook-block\.sh|test-hook-block-lib\.sh)|\.claude-plugin/plugin\.json)$'
+        pass_filenames: false
       - id: test-check-driver-freshness
         name: driver-freshness equal-date invariant + epoch diagnostics (#1704)
         entry: bash ./scripts/tests/test-check-driver-freshness.sh
