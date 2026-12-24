@@ -136,6 +136,9 @@ has "the gateway MAC still matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
 validate_sections "DHCP server change"
 DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
 has "the ERROR repeats until accepted" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=standard --only=pre,perf,anomalies
+has "a held network with a speed test is still an ERROR" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+lacks "a held network's speed test prints no shell error" "$(cat "$SANDBOX/stderr")" "No such file"
 run_nhc --tier=quick --only=anomalies
 has "the original DHCP server still matches" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
 DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies --baseline=accept
