@@ -82,7 +82,8 @@ pinned in `Packages`. They were chosen by measurement on 289,000 words of
 committed docs, PR bodies and issue bodies (#3823): none had a hit there, so none
 had a false positive, and none repeats a rule already enabled. That text had
 mostly passed the house rules before, so the sample does not show how often they
-catch something in a fresh draft.
+catch something in a fresh draft. Skill files were not in it: there, the rules
+give 7 hits, 2 of them `ParentheticalHedges` on a factual "(notably …)".
 
 - `HollowIntensifiers` stays out. `genuine` was often literal ("a genuine user
   message"), so only `genuinely` and `truly` are used, as `House.Filler` tokens.
@@ -90,6 +91,8 @@ catch something in a fresh draft.
   ordinary technical words such as "harness".
 - `fixtures/ai-tells-control.md` holds one tripping sentence per rule, and
   `scripts/tests/test-prose-check-ai-tells.sh` fails when an enabled rule does
-  not fire on it. Run it when the pinned version changes.
+  not fire on it. CI runs it, so a Renovate bump that renames a rule is red.
+- `prose-check` runs `vale sync` again when the `Packages` line changes. If that
+  fails it uses the old packages and prints `VALE_PACKAGES_STALE=true`.
 - `.vale.ini` and `letter.vale.ini` name the same version and the same rules; the
   letter config says `NO` where a rule would flag warmth.

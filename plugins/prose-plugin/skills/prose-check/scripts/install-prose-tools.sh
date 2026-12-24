@@ -32,8 +32,8 @@ HARPER_VERSION="3.4.0"
 
 # Oldest versions known to work with prose-check.sh's flags. An older binary on
 # PATH is left in place and the pinned one is installed alongside it.
-# AvoidAIWriting needs vale 3.24.
-VALE_MIN="3.24.0"
+# proselint asks for vale 3.28.1, AvoidAIWriting for 3.24.
+VALE_MIN="3.28.1"
 HARPER_MIN="3.4.0"
 
 BIN_DIR="${PROSE_TOOLS_BIN:-$HOME/.local/bin}"

@@ -6,8 +6,8 @@
 # every rule the default config enables must fire on ai-tells-control.md, under
 # both configs, except where the letter config says NO.
 #
-# Needs vale and its fetched packages. Without them prose-check.sh falls back to
-# the House rules alone, and this test skips.
+# Needs vale and the packages at the pinned version. Without them this test
+# skips; in CI a skip is an error (scripts/required-to-run-tests.txt).
 
 set -uo pipefail
 
@@ -32,8 +32,14 @@ check_config() {
     local kind="$1" ini="$2" out rule level fired=0 silent=0
     out="$(PROSE_CHECK_AUTO_INSTALL=0 bash "$CHECK" --kind "$kind" "$CONTROL" 2>/dev/null)"
     case "$out" in
-        *"VALE_PACKAGES=house-only"*)
+        *"VALE_PACKAGES=house+write-good+proselint+avoid-ai-writing"*) ;;
+        *)
             echo "SKIP: $kind: vale packages could not be fetched"
+            return ;;
+    esac
+    case "$out" in
+        *"VALE_PACKAGES_STALE=true"*)
+            echo "SKIP: $kind: only an older avoid-ai-writing release is on disk"
             return ;;
     esac
     while read -r rule level; do
