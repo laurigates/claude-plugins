@@ -33,7 +33,7 @@ make_stub() {
 link_system_tools() {
   local bin_dir="$1" tool real
   for tool in bash awk sed grep sort uniq head tail tr cut wc cat date mkdir rm mktemp sleep kill \
-              basename dirname paste xargs echo comm tee mv cp chmod env ls find cksum expr od jq printf true false; do
+              basename dirname paste xargs echo comm tee mv cp chmod env ls find cksum expr od jq printf touch true false; do
     # type -P finds the file even for builtins (echo, printf), where
     # command -v returns only the bare name
     real=$(type -P "$tool" 2>/dev/null) || continue
