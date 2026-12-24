@@ -157,7 +157,8 @@ sentence: plain text, then the end of the turn (the convention is
 | Several questions | Asked one after another, numbered |
 | Single choice | pi's own selector |
 | `multiSelect` | A checklist in the TUI. RPC mode cannot show a custom component, so there the selector reopens after each toggle until `Done` |
-| Another answer | Every question ends with `Other (type an answer)` |
+| A long checklist | Shows the options around the cursor and an `(n/total)` counter; the key hint stands above the list |
+| Another answer | Every question ends with `Other (type an answer)`. An empty or cancelled text field returns to the options, with the ticks kept |
 | Escape | The remaining questions are dropped, and the result says the user did not answer, with any earlier answers |
 | No UI (`-p`, json) | Returns `{ "status": "no-ui", "questions": [...] }` at once and tells the model to ask in its reply |
 | Two calls in one message | Queued, one dialog at a time. Other tools in the message keep running |
