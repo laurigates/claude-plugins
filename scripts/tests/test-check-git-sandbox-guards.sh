@@ -181,7 +181,9 @@ UNSET='unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR'
 d16a="$WORK/r2-anywhere"
 mk_other "$d16a" plugins/x-plugin/skills/y/scripts/tests/test-a.sh "$SBX_LINES"
 mk_other "$d16a" scripts/tests/test-b.sh 'repo() { mkdir -p "$1" && git -C "$1" -c init.defaultBranch=main init -q; }'
-assert_count "suites outside hooks/ creating a repo without unset are flagged" 2 "$d16a"
+mk_other "$d16a" scripts/tests/test-c.sh 'if git init -q "$1"; then :; fi'
+mk_other "$d16a" scripts/tests/test-d.sh 'until git clone -q "$1" "$2"; do sleep 1; done'
+assert_count "suites outside hooks/ creating a repo without unset are flagged" 4 "$d16a"
 
 # 16b. Unset first, itself or in a fixture file it sources, or per command → NOT flagged.
 d16b="$WORK/r2-anywhere-ok"

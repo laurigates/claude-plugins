@@ -54,7 +54,7 @@ declare -a issues=()
 GIT_EXEC_RE='^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=\$\(|\(|\$\(|if|!|then|&&|\|\|)[[:space:]]*)*git[[:space:]]+(-C|init|commit|config|clone|worktree|checkout|switch|branch|add|remote|update-ref|symbolic-ref)([[:space:]]|$)'
 # GIT_CREATE_RE matches a command that creates a repo anywhere on a line, such as
 # in a one-line function body; `env -u GIT_DIR git init` does not match.
-GIT_CREATE_RE='^[^#]*(^|[;{(&|!]|then|do|else)[[:space:]]*git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(init|clone)([[:space:]]|$)'
+GIT_CREATE_RE='^[^#]*(^|[;{(&|!]|(^|[[:space:];])(if|elif|while|until|then|do|else))[[:space:]]*git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(init|clone)([[:space:]]|$)'
 GIT_UNSET_RE='^[[:space:]]*unset[[:space:]].*GIT_DIR([[:space:]]|$)'
 
 # Collect the shell scripts the repository owns: lib/repo_files.py leaves out
