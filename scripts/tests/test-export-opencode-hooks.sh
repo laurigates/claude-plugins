@@ -291,9 +291,11 @@ for plugin in git-plugin terraform-plugin blueprint-plugin code-quality-plugin \
     hooks-plugin feedback-plugin kubernetes-plugin; do
     check "repo: $plugin hooks JS generated" test -f "$repo_out/plugins/$plugin-hooks.js"
 done
-# PreCompact-only / SessionStart-only plugins must not emit an empty JS plugin.
-check_not "repo: agent-patterns-plugin (PreCompact-only) emits no JS" \
+# A plugin with nothing to export must not emit an empty JS plugin.
+check_not "repo: agent-patterns-plugin (nothing for OpenCode) emits no JS" \
     test -e "$repo_out/plugins/agent-patterns-plugin-hooks.js"
+check "repo: its worktree hook is reported as skipped, with the reason" \
+    grep -qF "SKIP event=PreToolUse matcher=Agent|Task type=command reason=OpenCode's task tool has no worktree isolation" <<<"$repo_report"
 check_not "repo: codebase-attributes-plugin (SessionStart-only) emits no JS" \
     test -e "$repo_out/plugins/codebase-attributes-plugin-hooks.js"
 # Inline SessionStart/Stop-only plugins are scanned (reported) but emit no JS.
