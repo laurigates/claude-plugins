@@ -467,7 +467,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.20.4",
+      "version": "1.21.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.23.1",
+      "version": "1.24.0",
       "author": {
         "name": "Lauri Gates"
       },
