@@ -154,9 +154,13 @@ for third in 77 78 79; do
   DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
   has "server .${third} is compared with the newest baseline" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.66 -> 192.0.2.${third}"
 done
+# Going back to the first server makes its baseline the last one used.
+run_nhc --tier=quick --only=anomalies
+DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
+has "after a return to the first server, that one is compared" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.1 -> 192.0.2.79"
 sed 's/\(nameserver\[0\] : \).*/\1198.51.100.99/' "$FIXTURES/macos/scutil_dns.txt" > "${SANDBOX}/dns_changed.txt"
 SCUTIL_DNS_FIXTURE="${SANDBOX}/dns_changed.txt" DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
-has "a resolver changed with the DHCP server is named too" "$(section ANOMALIES)" "192.0.2.79; RESOLVERS "
+has "a resolver changed with the DHCP server is named too" "$(section ANOMALIES)" "192.0.2.1 -> 192.0.2.79; RESOLVERS "
 cleanup
 
 # --- 2a2. Ordinary networks that must not raise the DHCP alarm --------------------

@@ -181,6 +181,7 @@ else
       nhc_baseline_write "${NHC_RUN_DIR}/base.tmp"
     fi
     nhc_baseline_add_missing "${NHC_RUN_DIR}/facts.env"
+    touch "$BASE" 2>/dev/null # last used; nhc_baseline_dhcp_changed compares with the newest
   fi
 
   # Throughput drift: rolling median of the last 10 runs, never a best-seen

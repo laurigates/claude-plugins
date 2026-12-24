@@ -71,7 +71,7 @@ nhc_baseline_sibling() {
 
 # nhc_baseline_dhcp_changed — path of a baseline with the same gateway MAC and
 # subnet but another DHCP server id (both known), or nothing. With several, the
-# newest: it names the server in use before the change. The id is part of
+# newest: every matching run touches its baseline, so that is the last one used. The id is part of
 # NETWORK_ID, so without this lookup a rogue or replaced DHCP server arrives as
 # an unknown network and its facts become the baseline of a silent "first run".
 # Another subnet behind the same gateway MAC is a different network (guest
