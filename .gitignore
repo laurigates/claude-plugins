@@ -48,3 +48,6 @@ dist/
 # (plus `just install-opencode-ocx .opencode` for the OCX orchestration plugins)
 .opencode/
 .ocx/
+
+# Claude Code runtime state (managed by /configure:gitignore)
+.claude/settings.local.json

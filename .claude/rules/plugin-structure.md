@@ -389,5 +389,3 @@ Versions are managed automatically by release-please. Use conventional commits t
 Keep `version` declared in every `plugin.json`. Before 2.1.283, a plugin with no version was restored at its source's newest commit rather than the installed one.
 
 See `.claude/rules/release-please.md` for details.
-
-

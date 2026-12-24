@@ -1,0 +1,16 @@
+# Read by /configure:status and /configure:all.
+standards_version: "2025.1"
+project_type: "typescript"
+last_configured: "2026-12-24"
+
+components:
+  gitattributes: "2025.1"
+  gitignore: "2025.1"
+  editor: "2025.1"
+  pre-commit: "2025.1"
+
+deviations:
+  - component: linting
+    reason: "JavaScript lives in adapters/ only, which has its own Biome and CI job."
+  - component: formatting
+    reason: "JavaScript lives in adapters/ only, which has its own Biome and CI job."

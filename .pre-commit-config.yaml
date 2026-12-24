@@ -3,7 +3,26 @@
 default_install_hook_types:
   - pre-commit
   - commit-msg
+default_stages: [pre-commit]
+
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # Fixtures and patches are compared or applied byte for byte.
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: (^|/)fixtures?/|\.patch$|^experiments/|(^|/)CHANGELOG\.md$
+      - id: end-of-file-fixer
+        exclude: (^|/)fixtures?/|\.patch$|^experiments/|(^|/)CHANGELOG\.md$
+      # The foundryvtt templates hold cookiecutter-style placeholders.
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: ^plugins/foundryvtt-plugin/templates/
+      - id: check-json
+        exclude: ^plugins/foundryvtt-plugin/templates/
+      - id: check-merge-conflict
+      - id: check-added-large-files
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Keep in sync with the pinned `uvx ruff@<version>` steps in
     # plugin-pr-checks.yml — a version skew makes pre-commit and CI disagree
@@ -1603,3 +1622,8 @@ repos:
         language: system
         files: '^plugins/kubernetes-plugin/hooks/(inject-kubectl-dry-run\.sh|test-inject-kubectl-dry-run\.sh)$'
         pass_filenames: false
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]

@@ -527,6 +527,3 @@ pypi.org
 - `.claude/rules/hooks-reference.md` — complete hook event reference and `CLAUDE_CODE_REMOTE` definition
 - `.claude/rules/shell-scripting.md` — safe shell patterns for hook scripts
 - `.claude/rules/skill-development.md` — skill creation patterns
-
-
-

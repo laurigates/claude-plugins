@@ -406,9 +406,9 @@ Every entry was verified by reading the current file; the `Evidence` column is q
 
 ## Assessed and dropped (out of scope for our rules)
 
-- `.claude/rules/agent-development.md` (2.1.212 / 2.1.221) — The interactive `/fork` slash command's in-session subagent was renamed `/subtask`; `/fork` now copies the conversation into a new background session 
+- `.claude/rules/agent-development.md` (2.1.212 / 2.1.221) — The interactive `/fork` slash command's in-session subagent was renamed `/subtask`; `/fork` now copies the conversation into a new background session
 - `.claude/rules/agentic-permissions.md` (2.1.223) — An agent definition's `bypassPermissions` mode ignored the org bypass-permissions disable policy — fixed.
-- `.claude/rules/hooks-reference.md` (2.1.212 / 2.1.210) — A continue:false hook's halt is no longer dropped when the tool fails or completes mid-stream, and hook infrastructure errors / callback timeouts are 
+- `.claude/rules/hooks-reference.md` (2.1.212 / 2.1.210) — A continue:false hook's halt is no longer dropped when the tool fails or completes mid-stream, and hook infrastructure errors / callback timeouts are
 - `.claude/rules/hooks-reference.md` (2.1.239) — OpenTelemetry: tool executions deferred by a PreToolUse hook resume in the original turn's trace instead of starting a new trace.
 - `.claude/rules/prompt-agent-hooks.md` (2.1.195 / 2.1.191) — Hyphenated-matcher exact-match change (2.1.195) and comma-separated-matcher fix (2.1.191) apply to the matcher guidance here too.
 - `.claude/rules/prompt-agent-hooks.md` (2.1.211 / 2.1.198) — Nested .claude/rules/*.md files were loading even when setting sources exclude project settings — fixed (2.1.211); conditional rules now load when the

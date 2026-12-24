@@ -408,4 +408,3 @@ For Python apps built on `claude-agent-sdk` — `query()` vs `ClaudeSDKClient`, 
 - `.claude/rules/agentic-optimization.md` — CLI output optimization for agent consumption
 - `.claude/rules/agent-runtime.md` — runtime behaviour of dispatched agents: fork vs briefed agent, worktree isolation, background execution, dynamic-workflow caveats, `claude agents` CLI
 - `.claude/rules/agent-coworker-detection.md` — Detecting in-flight coworker changes before destructive git ops
-
