@@ -96,6 +96,9 @@ if parts == ["issues"]:
            "body": data["body"], "labels": data.get("labels", []),
            "type": None if os.environ.get("GH_DROP_TYPE") or not data.get("type") else {"name": data["type"]}}
     db["issues"].append(row); save()
+    blocked = os.environ.get("GH_BLOCK_MAP")
+    if blocked:  # a directory in the map's place: the next write of the map fails
+        os.path.isdir(blocked) or (os.remove(blocked), os.mkdir(blocked))
     if broken: die(502, "Bad Gateway")
     print(json.dumps(row)); sys.exit(0)
 value = data["sub_issue_id" if parts[-1] == "sub_issues" else "issue_id"]
@@ -243,6 +246,19 @@ eq "$rc" 1 "C2 exit"
 has "$out" "TYPE=map_not_writable " C2
 eq "$(cat "$GH_WRITES")" "" "C2: created an issue it could not record"
 pass "C: an unwritable map fails before any create"
+
+fresh c3
+out="$(GH_BLOCK_MAP="$dir/tree.issues.json" run --apply)"; rc=$?
+eq "$rc" 1 "C3 exit"
+has "$out" "TYPE=map_not_writable MSG=epic(#1) was created" C3
+has "$out" "CREATE_COUNT=1" C3
+eq "$(writes issues)" 1 "C3: went on creating without a map"
+validate "$out" C3
+rmdir "$dir/tree.issues.json"
+out="$(run --apply)"; rc=$?
+eq "$rc" 0 "C3 resume exit ($out)"
+eq "$(query "$GH_STORE" 'len(d["issues"])')" 3 "C3: the unrecorded issue was created twice"
+pass "C: a map that fails after a create is reported, and a re-run finds the issue"
 
 # --- D. Reuse --------------------------------------------------------------
 fresh d '[{"number": 4, "id": 9004, "title": "storage  Rework", "state": "open"},

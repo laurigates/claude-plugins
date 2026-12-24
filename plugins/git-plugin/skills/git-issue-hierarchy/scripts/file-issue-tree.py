@@ -460,6 +460,14 @@ def file_tree(
                     counts["PENDING_COUNT"] = len(entries) - done
                     message = f"{slug}: {err}; run again to resume"
                     return [*findings, ("ERROR", "create_failed", message)]
+                except OSError as err:
+                    counts["CREATE_COUNT"] += 1
+                    counts["PENDING_COUNT"] = len(entries) - done - 1
+                    message = (
+                        f"{tree.label(slug)} was created, but the map was not saved:"
+                        f" {one_line(str(err))}; run again to reuse it by title"
+                    )
+                    return [*findings, ("ERROR", "map_not_writable", message)]
                 if wanted_type and not issue.get("type"):
                     message = f"{tree.label(slug)}: GitHub dropped type {wanted_type}"
                     findings.append(("WARN", "type_not_set", message))
