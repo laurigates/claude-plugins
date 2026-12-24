@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.26.2](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.26.1...hooks-plugin-v2.26.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
 ## [2.26.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.26.0...hooks-plugin-v2.26.1) (2026-12-24)
 
 

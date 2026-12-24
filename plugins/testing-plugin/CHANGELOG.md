@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.31.4](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.3...testing-plugin-v3.31.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
 ## [3.31.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.2...testing-plugin-v3.31.3) (2026-12-24)
 
 
