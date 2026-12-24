@@ -125,6 +125,12 @@ assert_eq "total is the sum" "$(field "$out" EST_TOKENS)" "$(((diff_bytes + 3) /
 assert_eq "no PR file keeps its own name" "$(find "$sandbox/ws" -name CLAUDE.md -o -name a.py)" ""
 assert_eq "workspace git status stays clean" "$(git -C "$sandbox/ws" status --porcelain)" ""
 assert_lacks "no write call" "$(cat "$fx/calls")" "-X"
+# The stub answers without these flags; GitHub would answer for the wrong
+# repository, in JSON, or with the first page only.
+assert_has "diff names the repository" "$(cat "$fx/calls")" "pr diff 7 -R acme/widget"
+assert_has "file list reads every page" "$(grep '/files' "$fx/calls")" "--paginate"
+assert_eq "every content call asks for the raw file" \
+  "$(grep 'contents/' "$fx/calls" | grep -vcF 'application/vnd.github.raw+json')" 0
 
 echo "-- re-run replaces the bundle"
 printf 'print("second push")\n' >"$fx/contents/src/a.py"
