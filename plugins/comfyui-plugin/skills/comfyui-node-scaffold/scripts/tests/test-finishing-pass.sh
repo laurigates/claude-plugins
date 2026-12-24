@@ -139,6 +139,22 @@ if [ -f "$PACK/renovate.json" ]; then
 else
     check "renovate.json emitted" "yes" "no"
 fi
+# comfyui-frontend-package belongs to the ComfyUI host. Pinned to ==x.y.z it makes
+# an installer downgrade the host's frontend (laurigates/comfyui-touch-manager#111).
+check "renovate never pins the runtime dependencies" "replace" "$(python3 - "$PACK/renovate.json" <<'PY'
+import json, sys
+rules = json.load(open(sys.argv[1])).get("packageRules", [])
+print(next((r.get("rangeStrategy") for r in rules
+            if r.get("matchDepTypes") == ["project.dependencies"]
+            and r.get("matchManagers") == ["pep621"]), "none"))
+PY
+)"
+check "the runtime dependency is a floor, not a pin" "yes" "$(python3 - "$PACK/pyproject.toml" <<'PY'
+import re, sys
+deps = re.search(r"^dependencies = \[(.*?)^\]", open(sys.argv[1]).read(), re.S | re.M).group(1)
+print("yes" if "comfyui-frontend-package>=" in deps and "==" not in deps else "no")
+PY
+)"
 if [ -f "$PACK/.github/dependabot.yml" ]; then
     check "no dependabot.yml emitted" "absent" "present"
 else

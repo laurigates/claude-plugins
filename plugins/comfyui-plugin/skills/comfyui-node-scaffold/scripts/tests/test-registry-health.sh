@@ -98,6 +98,8 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
+gh_called() { grep -c -- "$1" "${CASE_DIR}/log/gh.log" 2>/dev/null || true; }
+
 for tool in python3 jq; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "SKIP: $tool not available" >&2
@@ -213,7 +215,7 @@ run_case() { # run_case <declared-version> -> prints rc
         PATH="${BIN}:${PATH}" FIXTURE="${CASE_DIR}/fixture" STUB_LOG="${CASE_DIR}/log" \
             GH_TOKEN=x GITHUB_REPOSITORY=laurigates/comfyui-fixture \
             GITHUB_EVENT_NAME=schedule STATUS_SHA=0000000 \
-            STATUS_CONTEXT="Comfy Registry / scan" ISSUE_LABEL=registry-health \
+            STATUS_CONTEXT="Comfy Registry / scan" ISSUE_LABEL=registry-health TYPE_LABEL=chore \
             PENDING_GRACE_HOURS=6 POLL_ATTEMPTS=1 POLL_INTERVAL_SECS=0 \
             bash "$STEP" >"${CASE_DIR}/log/stdout" 2>&1
         echo "$?"
@@ -271,6 +273,10 @@ check "2: the body states installs are unaffected" "1" "$(body_has 'Installs are
 check "2: the body names the listing consequence (latest_version shows another version)" "1" \
     "$(body_has 'latest_version')"
 check "2: scan findings are still reported" "1" "$(body_has 'web/dist/index.js')"
+# Without a type label the weekly issue-label audit reports the tracking issue as
+# missing_type and files an issue of its own.
+check "2: the new tracking issue carries its routing and type labels" "1" \
+    "$(gh_called 'issue create .*--label registry-health --label chore ')"
 
 # --------------------------------------------------------------------------- #
 # 3. Banned — installs skip it; report what they get instead
@@ -512,7 +518,6 @@ check "7: a status row naming only its own status stays exempt" "0" \
 #    identical "0.1.33 is Flagged" comments). Each "previous alert" below is the
 #    body an earlier case actually wrote, so the marker is never retyped here.
 # --------------------------------------------------------------------------- #
-gh_called() { grep -c -- "$1" "${CASE_DIR}/log/gh.log" 2>/dev/null || true; }
 # open_issue <case> <number> <body-file> [comment-text...]: the case's open issue.
 # Authors follow what gh reported on comfyui-output-swap#36: the issue body as
 # app/github-actions, every comment as github-actions. A comment given as
