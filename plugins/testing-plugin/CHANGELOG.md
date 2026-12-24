@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.31.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.1...testing-plugin-v3.31.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** never write through a link in teeth-check.py ([#4211](https://github.com/laurigates/claude-plugins/issues/4211)) ([dfca659](https://github.com/laurigates/claude-plugins/commit/dfca6592d3291b627d72e473398cdb4567697a13))
+
 ## [3.31.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.0...testing-plugin-v3.31.1) (2026-12-24)
 
 

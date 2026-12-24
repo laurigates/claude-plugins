@@ -1102,7 +1102,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.31.1",
+      "version": "3.31.2",
       "author": {
         "name": "Lauri Gates"
       },

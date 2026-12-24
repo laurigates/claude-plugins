@@ -46,7 +46,7 @@
   "plugins/rust-plugin": "1.10.2",
   "plugins/taskwarrior-plugin": "1.17.2",
   "plugins/terraform-plugin": "1.8.3",
-  "plugins/testing-plugin": "3.31.1",
+  "plugins/testing-plugin": "3.31.2",
   "plugins/tools-plugin": "2.19.0",
   "plugins/typescript-plugin": "1.10.7",
   "plugins/session-plugin": "1.23.1",
