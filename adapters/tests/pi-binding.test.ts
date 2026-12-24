@@ -740,9 +740,8 @@ describe("extension factory", () => {
     const { pi, tools, handlers } = createMockPi();
     await skillDiscovery(pi);
 
-    expect(tools).toHaveLength(1);
+    expect(tools.map((t) => t.name)).toEqual(["search_skills", "AskUserQuestion"]);
     const tool = tools[0] as ToolDefinition;
-    expect(tool.name).toBe("search_skills");
     expect(tool.label).toBe("Search skills");
     expect(tool.description).toContain("read that path to load the skill");
     expect(tool.promptSnippet).toContain("search_skills");

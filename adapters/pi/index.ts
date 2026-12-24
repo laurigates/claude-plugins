@@ -10,7 +10,8 @@
  * Runtime import surface is deliberately restricted (DESIGN §1.2, enforced
  * by the static import check in tests/indexer.test.ts): `typebox` (pi's
  * extension loader aliases it to its bundled 1.1.x copy — the local install
- * serves only tsc/bun test), TYPE-ONLY imports from
+ * serves only tsc/bun test), a dynamic `@earendil-works/pi-tui` (aliased the
+ * same way, used by ask-user.ts), TYPE-ONLY imports from
  * `@earendil-works/pi-coding-agent` (erased at transpile time; the live API
  * object is the factory parameter), `node:*`, and relative paths into
  * ../core/. The binding never uses `resources_discover` — contributed paths
@@ -47,6 +48,7 @@ import {
   scanLocalSkills,
   scanSkills,
 } from "../core/index.ts";
+import { registerAskUser } from "./ask-user.ts";
 import { loadConfig, resolvePins, type SkillDiscoveryConfig } from "./config.ts";
 import { registerSessionNudges } from "./session-nudges.ts";
 
@@ -417,6 +419,8 @@ const skillDiscovery = async (pi: ExtensionAPI): Promise<void> => {
       return runSearchSkills(await ensureIndex(), params, getConfig().k);
     },
   });
+
+  registerAskUser(pi, Type);
 
   pi.on("session_start", async (_event, ctx) => {
     recordCwd(ctx?.cwd);
