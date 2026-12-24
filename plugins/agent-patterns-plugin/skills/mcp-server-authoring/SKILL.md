@@ -117,12 +117,13 @@ items"), say when *not* to use the tool and what to use instead, and keep
 implementation notes in comments.
 
 **Why annotations**: they let a client tell a lookup from a delete. Set them on
-every tool. Unset, the spec's defaults describe a destructive tool.
+every tool: unset, the spec reads a tool as destructive, but Claude Code reads an
+`always_ask` tool as not destructive.
 
 | Annotation | Set it when the tool | Claude Code uses it to |
 |---|---|---|
 | `read_only_hint=True` | Changes nothing | Run calls in parallel, repeat a call after a lost connection |
-| `destructive_hint=True` / `False` | May overwrite or delete / only adds | No documented use |
+| `destructive_hint=True` / `False` | May overwrite or delete / only adds | Send an `always_ask` tool's call to the Agent SDK callback instead of letting auto mode approve it (`True`) |
 | `idempotent_hint=True` | Can be called twice with the same arguments safely | Repeat a call after a lost connection |
 
 Annotations are hints that a client may ignore. A write that needs a check gets it

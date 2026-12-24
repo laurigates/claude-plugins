@@ -206,7 +206,7 @@ Run it from the shell that starts Claude Code. It prints names, never values.
 | Server logs `NoBackChannelError` for `elicitation/create` | It calls `ctx.elicit` on a 2026-07-28 connection, which has no server-to-client requests. Fix the server with a resolver (`mcp-server-authoring`), or set `MCP_PROTOCOL_NEGOTIATION=legacy` until then |
 | A tool that asks for confirmation always reports "cancelled" under `claude -p` | Headless runs cancel elicitation unless an `Elicitation` hook answers it (checked with 2.1.358) |
 | A server's prompt never gets used by Claude | Prompts are commands for the user; the model is not shown them. The server needs a skill or `instructions=` (`mcp-server-authoring`) |
-| A server's skills are missing | Needs Claude Code 2.1.331+ and a server on protocol 2026-07-28; never in `claude -p`, GitHub Actions or the Agent SDK; Team and Enterprise plans must turn them on |
+| A server's skills are missing | Needs Claude Code 2.1.331+ and a server on protocol 2026-07-28; never in `claude -p`, GitHub Actions or the Agent SDK; Team and Enterprise plans must turn them on until the default changes on 2027-01-21. Models and sessions: [where MCP skills are supported](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported) |
 | Progress lost on a backgrounded tool call | Progress notifications are now kept (2.1.283) |
 | Stdio server process left behind at exit | Servers still starting at session end are cleaned up (2.1.283) |
 | HTTP tool call not retried after a dropped connection | Retried only when the tool is read-only or idempotent (2.1.307); mark such tools so in the server |

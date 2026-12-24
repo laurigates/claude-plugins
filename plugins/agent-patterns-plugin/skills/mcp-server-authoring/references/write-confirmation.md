@@ -32,12 +32,15 @@ _previews: dict[str, dict] = {}
 def preview(item_id: str, new_price: int) -> dict:
     if item_id not in PRICES:
         raise ToolError(f"unknown item {item_id!r}; call list_item_ids for valid ids")
+    now = time.monotonic()
+    for old in [t for t, change in _previews.items() if change["expires"] < now]:
+        del _previews[old]
     token = secrets.token_urlsafe(16)
     _previews[token] = {
         "item_id": item_id,
         "old": PRICES[item_id],
         "new": new_price,
-        "expires": time.monotonic() + TOKEN_TTL_S,
+        "expires": now + TOKEN_TTL_S,
     }
     return {"item_id": item_id, "old": PRICES[item_id], "new": new_price, "token": token}
 
@@ -45,9 +48,9 @@ def preview(item_id: str, new_price: int) -> dict:
 def apply(token: str) -> dict:
     change = _previews.pop(token, None)  # one use, also when the checks below refuse it
     if change is None or time.monotonic() > change["expires"]:
-        raise ToolError("unknown, used or expired token; call preview_price_change again")
+        raise ToolError("unknown, used or expired token; preview the change again")
     if PRICES.get(change["item_id"]) != change["old"]:
-        raise ToolError("the price changed after the preview; call preview_price_change again")
+        raise ToolError("the price changed after the preview; preview the change again")
     PRICES[change["item_id"]] = change["new"]
     return {"item_id": change["item_id"], "old": change["old"], "new": change["new"]}
 ```
@@ -97,14 +100,14 @@ from collections.abc import Awaitable, Callable
 from mcp.server.mcpserver.exceptions import ToolError
 
 REQUEST_TTL_S = 600  # withdraws a request that no tool call waits for
-_pending: dict[str, asyncio.Future[bool]] = {}
+_pending: dict[str, tuple[asyncio.Future[bool], asyncio.TimerHandle]] = {}
 
 
 async def request(summary: str, notify: Callable[[str, str], Awaitable[None]]) -> str:
     approval_id = secrets.token_urlsafe(16)
     loop = asyncio.get_running_loop()
-    _pending[approval_id] = loop.create_future()
-    loop.call_later(REQUEST_TTL_S, _pending.pop, approval_id, None)
+    timer = loop.call_later(REQUEST_TTL_S, _pending.pop, approval_id, None)
+    _pending[approval_id] = (loop.create_future(), timer)
     try:
         await notify(approval_id, summary)  # chat bot, email link, web page
     except BaseException:
@@ -115,18 +118,20 @@ async def request(summary: str, notify: Callable[[str, str], Awaitable[None]]) -
 
 def answer(approval_id: str, approved: bool) -> bool:
     """Called by the channel's own handler, on the server's event loop. NEVER a tool."""
-    future = _pending.get(approval_id)
-    if future is None or future.done():
+    entry = _pending.get(approval_id)
+    if entry is None or entry[0].done():
         return False  # withdrawn or already answered: tell the person so
-    future.set_result(approved)
+    entry[0].set_result(approved)
     return True
 
 
 async def wait(approval_id: str, timeout_s: float) -> None:
     """Return when approved; raise in every other case."""
-    future = _pending.get(approval_id)
-    if future is None:
-        raise ToolError("unknown or finished approval; nothing was changed")
+    entry = _pending.get(approval_id)
+    if entry is None:
+        raise ToolError("unknown or withdrawn approval; nothing was changed")
+    future, timer = entry
+    timer.cancel()  # from here timeout_s decides
     try:
         approved = await asyncio.wait_for(future, timeout_s)
     except TimeoutError:
@@ -143,6 +148,8 @@ async def wait(approval_id: str, timeout_s: float) -> None:
 The tool that waits also does the write, in the same call:
 
 ```python
+from mcp.server.mcpserver.exceptions import ToolError
+
 from my_server import approvals
 
 awaiting_approval: dict[str, str] = {}  # approval id -> preview token
@@ -163,7 +170,8 @@ async def wait_and_apply(approval_id: str) -> dict:
     """Wait up to 4 minutes for the user's answer, then apply the approved change."""
     token = awaiting_approval.pop(approval_id, None)
     if token is None:
-        raise ToolError("unknown or finished approval; nothing was changed")
+        # A repeated call lands here too, while the first still waits or has written.
+        raise ToolError("unknown or already used approval id; read the current price first")
     await approvals.wait(approval_id, timeout_s=240)
     return prices.apply(token)
 ```
@@ -179,10 +187,19 @@ async def wait_and_apply(approval_id: str) -> dict:
 - **`apply_price_change` must not be a way around it.** When approval is
   required, do not register the plain apply tool.
 - **Keep the timeout under the client's own limit** (Claude Code drops an idle HTTP
-  call after 5 minutes), and report progress when the wait must be longer ([progress-reporting.md](progress-reporting.md)): a call the client
-  aborts leaves the person with a request nobody is waiting for.
-- **A late answer changes nothing.** `answer` returns `False` after the timeout,
-  so the channel can tell the person that the request expired.
+  call after 5 minutes), and report progress when the wait must be longer
+  ([progress-reporting.md](progress-reporting.md)).
+- **A lost connection does not always stop the wait.** On protocol 2025-11-25 a
+  server can go on waiting after an HTTP client is gone, and a later yes still
+  writes. So a repeated call must not claim that nothing changed: send the model
+  to read the current value.
+- **A late answer changes nothing.** `answer` returns `False` once the request is
+  withdrawn, so the channel can tell the person that it expired.
+- **`True` from `answer` means recorded, not applied.** The write can still be
+  refused, for example when the price changed. Tell the person the final result
+  from the tool that writes.
+- **Expire what is never used.** `awaiting_approval` keeps an id whose tool call
+  never comes; on a long-lived server give that store a TTL too.
 
 ## Client features go on top, never underneath
 

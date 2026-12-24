@@ -47,7 +47,9 @@ on 2026-12-24:
 
 - Claude Code 2.1.331 or later, and a server on protocol revision 2026-07-28.
 - Not in `claude -p`, GitHub Actions or the Agent SDK, and off for Team and
-  Enterprise plans until the organization turns it on.
+  Enterprise plans until the organization turns it on, or until the default
+  changes on 2027-01-21. Models and sessions it needs:
+  [where MCP skills are supported](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported).
 - `allowed-tools` and `!` commands in the skill do not work.
 
 Because of those gaps, keep the rules the server cannot work without in
