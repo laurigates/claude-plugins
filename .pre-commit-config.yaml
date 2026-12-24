@@ -1533,6 +1533,12 @@ repos:
         # Covers both halves of the pair: the Stop hook and its SessionStart initializer.
         files: '^plugins/hooks-plugin/hooks/(git-stash-reminder\.sh|git-stash-session-init\.sh|test-git-stash-reminder\.sh)$'
         pass_filenames: false
+      - id: test-nested-repo-worktree-note
+        name: nested-repo-worktree-note hook regression (#2371)
+        entry: bash ./plugins/agent-patterns-plugin/hooks/test-nested-repo-worktree-note.sh
+        language: system
+        files: '^plugins/agent-patterns-plugin/(hooks\.json|hooks/(test-)?nested-repo-worktree-note\.sh)$'
+        pass_filenames: false
       - id: test-no-calendar-estimates
         name: no-calendar-estimates hook detection regression (#2574)
         entry: bash ./plugins/hooks-plugin/hooks/test-no-calendar-estimates.sh
