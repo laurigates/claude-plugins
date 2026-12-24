@@ -204,7 +204,8 @@ the load test never overlaps the idle-latency series.
   (arpwatch new-station semantics); randomized MACs are excluded from the
   inventory.
 - Files: `baseline.env` (0600) and `perf.history` (last 10 download/upload
-  pairs) in the network's directory. Test fixtures use documentation
+  pairs) in the network's directory; neither is written while the baseline is
+  held. Test fixtures use documentation
   addresses (192.0.2.0/24, 198.51.100.0/24, 2001:db8::/32) and RFC 7042 or
   locally administered MACs only.
 
