@@ -277,11 +277,6 @@ gh pr list --head "$BRANCH" --state all --json number,url
 
 ## Error Handling in Context
 
-A `## Context` command that exits non-zero stops the skill from loading, and so does one with a shell variable such as `$PR`, which cannot be checked before it runs. `gh` fails outside a repository with a GitHub remote, so run `gh` commands in a step of the skill body, where a failure can be handled:
-
-```bash
-gh pr checks <pr> --json name,state,bucket
-gh run view <run-id> --json status,conclusion
-```
+Run `gh` in a step of the skill body, not in a `## Context` line: a Context command that exits non-zero (`gh` does outside a repository with a GitHub remote) or holds a shell variable such as `$PR` stops the skill from loading.
 
 For custom issue fields, issue management (transfer/pin/lock/develop), GitHub URL resolution (file contents, diffs, patches), and complete JSON field lists, see [REFERENCE.md](REFERENCE.md).
