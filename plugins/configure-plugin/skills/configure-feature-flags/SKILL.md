@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
 modified: 2026-12-23
-reviewed: 2026-12-23
+reviewed: 2026-12-24
 description: "Feature flags with OpenFeature and providers (GOFF, flagd, LaunchDarkly). Use when setting up the SDK, configuring a relay proxy, or adding flag test helpers."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), Bash(go-feature-flag-cli lint *), Bash(curl -sf http://localhost:1031/health), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"

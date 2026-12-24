@@ -9,7 +9,7 @@ Read when writing a relay configuration file, a Docker Compose service, Kubernet
 | 1031 (`server.port`) | API **and** monitoring: `/health`, `/info`, `/metrics` | Default. Monitoring stays here unless `server.monitoringPort` is set |
 | `server.monitoringPort` | `/health`, `/info`, `/metrics` only | Unset by default; set it (e.g. `1032`) to split monitoring off |
 
-Evaluation endpoints: `POST /ofrep/v1/evaluate/flags/{key}` and `POST /ofrep/v1/evaluate/flags` (OFREP, body `{"context": {...}}`), plus the GOFF-native `POST /v1/feature/{key}/eval` and `POST /v1/allflags` (body `{"evaluationContext": {"key": "...", "custom": {...}}}`). Config changes stream on `/stream/v1/ws/flag/change` (WebSocket) and `/stream/v1/sse/flag/change` (SSE). The full list is the relay's OpenAPI document: https://gofeatureflag.org/API_relayproxy.
+Evaluation endpoints: `POST /ofrep/v1/evaluate/flags/{key}` and `POST /ofrep/v1/evaluate/flags` (OFREP, body `{"context": {...}}`), plus the GOFF-native `POST /v1/feature/{key}/eval` and `POST /v1/allflags` (body `{"evaluationContext": {"key": "...", "custom": {...}}}`). Config changes stream on `/stream/v1/ws/flag/change` (WebSocket) and `/stream/v1/sse/flag/change` (SSE); a client that blocks a stream write longer than `server.streamWriteTimeout` is disconnected, and in Lambda mode both stream endpoints return `404`, so providers there must poll. Admin endpoints (admin API key): `POST /admin/v1/retriever/refresh` and `POST /admin/v1/flags/validate`, which checks a flag file in the body with the `lint` rules and leaves the served flags untouched. The full list is the relay's OpenAPI document: https://gofeatureflag.org/API_relayproxy.
 
 ## Configuration File
 
@@ -45,13 +45,15 @@ Every option can be overridden by an environment variable: the option path in up
 
 Camel-case words collapse rather than split: `repositorySlug` is `REPOSITORYSLUG`, never `REPOSITORY_SLUG` (that would mean a nested `repository.slug`). Set `envVariablePrefix: GOFF_` in the file to require a prefix (`GOFF_SERVER_PORT`). The singular legacy forms `retriever:` / `RETRIEVER_KIND` still load, but new configs use the `retrievers` list.
 
+The environment overrides a file; it does not replace one. An empty file, a comments-only file or `{}` stops startup, as do a missing `--config` path, a malformed file, and an `authorizedKeys` list set to `null` (use `[]` to clear it). Without `--config` the relay looks for `goff-proxy.{yaml,toml,json,yml}` in `./`, `/goff/` and `/etc/opt/goff/`, so an env-only deployment must leave no placeholder file there. A failed reload keeps the last valid configuration.
+
 ## Retrievers
 
 | `kind` | Key fields |
 |--------|-----------|
 | `file` | `path` (inside the container) |
 | `http` | `url`, `method`, `body`, `headers`, `timeout` |
-| `s3` | `bucket`, `item` |
+| `s3` | `bucket`, `item`; `pathStyle: true` for MinIO or other S3-compatible storage |
 | `googleStorage` | `bucket`, `object` |
 | `azureBlobStorage` | `container`, `accountName`, `accountKey`, `object` |
 | `github` | `repositorySlug`, `path`, `branch`, `githubToken` (or GitHub App fields) |
@@ -60,7 +62,7 @@ Camel-case words collapse rather than split: `repositorySlug` is `REPOSITORYSLUG
 | `configmap` | `namespace`, `configmap`, `key` (relay must run in-cluster with RBAC to read the ConfigMap) |
 | `mongodb` | `uri`, `database`, `collection` |
 | `redis` | `redisOptions`, `redisPrefix` |
-| `postgresql` | `uri`, `table`, `columns` |
+| `postgresql` | `uri`, `table`, `columns`. Reads only rows whose `flagset` column matches the flag set name; at top level, rows with `'default'`, `''` or `NULL`. A PostgreSQL flag set must have a name |
 
 Per-retriever detail: https://gofeatureflag.org/docs/integrations/store-flags-configuration.
 
@@ -183,7 +185,9 @@ notifiers:
   - kind: webhook
     endpointUrl: https://example.com/goff-changes
     secret: change-me         # signs the payload
-disableNotifierOnInit: true   # no "flags added" message on every start
+disableNotifier: onInit       # never (default) | onInit | always
 ```
+
+`onInit` skips the "flags added" message on every start; `always` silences this relay when another relay loading the same flags already notifies. `disableNotifierOnInit: true` still loads but is deprecated. Add `updatedBy` to a flag's `metadata` and the Slack, Discord and Teams messages name who changed it.
 
 Kinds: `slack`, `discord`, `microsoftteams`, `webhook`. Keep webhook URLs and secrets out of the committed file: set them through the matching environment variable (`NOTIFIERS_0_WEBHOOKURL`) from a secret store.

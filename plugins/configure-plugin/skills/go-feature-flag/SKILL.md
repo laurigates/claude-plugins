@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-24
+reviewed: 2026-12-24
 name: go-feature-flag
 description: GO Feature Flag (GOFF) self-hosted feature flags with OpenFeature integration — config, relay proxy, targeting, rollouts. Use when working with GOFF or flags.goff.yaml.
 user-invocable: false
@@ -99,7 +99,7 @@ new-checkout:
 
 The relay listens on **1031** for both the API and the monitoring endpoints (`/health`, `/info`, `/metrics`). A separate monitoring port exists only when `server.monitoringPort` is set.
 
-Configuration is a `goff-proxy.yaml` file (mounted at `/goff/goff-proxy.yaml` in the image). Environment variables override it: the variable name is the option path in uppercase, with `_` only between nesting levels — `logLevel` → `LOGLEVEL`, `server.port` → `SERVER_PORT`, `retrievers[0].kind` → `RETRIEVERS_0_KIND`.
+Configuration is a `goff-proxy.yaml` file (mounted at `/goff/goff-proxy.yaml` in the image). Environment variables override it: the variable name is the option path in uppercase, with `_` only between nesting levels — `logLevel` → `LOGLEVEL`, `server.port` → `SERVER_PORT`, `retrievers[0].kind` → `RETRIEVERS_0_KIND`. The relay refuses to start when the config file is empty, holds only comments, or is `{}`, even if the environment carries a full configuration: for an env-only setup, leave no placeholder `goff-proxy.*` in `./`, `/goff/` or `/etc/opt/goff/` and do not pass `--config`.
 
 ```yaml
 # goff-proxy.yaml
@@ -128,7 +128,7 @@ Install options, the GitHub Action, and evaluating a flag against a running rela
 - Namespace flag keys by area (`checkout.new-payment-form`) and record owner and removal date as YAML comments.
 - Lint the flag file in CI before it reaches a retriever (`go-feature-flag/gofeatureflag-lint-action`).
 - Export evaluation data (an exporter) to find flags that always serve one variation, then delete them.
-- Set `disableNotifierOnInit: true` to skip the "flags added" notification on every relay restart.
+- Set `disableNotifier: onInit` to skip the "flags added" notification on every relay restart (`always` when another relay already notifies the same flags). It replaces the deprecated `disableNotifierOnInit`.
 
 ## Troubleshooting
 
@@ -139,6 +139,7 @@ Flags evaluating unexpectedly, providers not becoming ready, and configuration n
 | Context | Command |
 |---------|---------|
 | Validate flag file | `go-feature-flag-cli lint flags.goff.yaml --format yaml` |
+| Validate flag file on a running relay | `curl -s -X POST http://localhost:1031/admin/v1/flags/validate -H 'Content-Type: application/yaml' -H 'X-API-Key: <admin-key>' --data-binary @flags.goff.yaml \| jq -c` |
 | Evaluate one flag (OFREP) | `curl -s -X POST http://localhost:1031/ofrep/v1/evaluate/flags/<flag> -H 'Content-Type: application/json' -d '{"context":{"targetingKey":"user-123"}}' \| jq -c` |
 | Relay health | `curl -sf http://localhost:1031/health` |
 | Relay state (last refresh) | `curl -s http://localhost:1031/info \| jq -c` |
