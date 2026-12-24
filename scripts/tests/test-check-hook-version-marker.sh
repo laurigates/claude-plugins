@@ -180,6 +180,14 @@ T=$(tree); register "$T" x-plugin hooks/nudge.sh; put "$T" x-plugin hooks/nudge.
 put "$T" x-plugin scripts/usage.sh "$UNMARKED"
 expect "non-blocking hooks and unregistered scripts are not judged" "$T" OK
 
+T=$(tree); register "$T" x-plugin hooks/nudge.sh
+put "$T" x-plugin hooks/nudge.sh '#!/usr/bin/env bash
+set -euo pipefail
+# This hook nudges rather than blocking with exit 2 or {"decision": "block"}.
+echo "consider X" >&2  # never exit 2
+exit 0'
+expect "exit 2 or \"block\" only in comments is not a blocking hook" "$T" OK
+
 # ── Fail closed on a tree it cannot judge ────────────────────────────────────
 T=$(mktemp -d "$TMP_ROOT/empty.XXXXXX")
 expect "an empty tree is an ERROR, never a silent OK" "$T" ERROR nothing_scanned

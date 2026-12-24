@@ -94,6 +94,17 @@ def read(path):
         return None
 
 
+def code_only(text):
+    """Script text without comment lines or trailing ` # ...` comments, so a
+    header that mentions `exit 2` does not make a hook a blocking emitter."""
+    kept = []
+    for ln in text.splitlines():
+        if ln.lstrip().startswith("#"):
+            continue
+        kept.append(re.sub(r"\s#.*$", "", ln))
+    return "\n".join(kept)
+
+
 def uses_helper(text):
     lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     sourced = [i for i, ln in enumerate(lines) if SOURCE_RE.search(ln)]
@@ -152,7 +163,7 @@ if canonical is not None:
 emitters, marked, unmarked = [], [], set()
 for rel in sorted(registered):
     text = read(rel)
-    if text is None or not BLOCK_RE.search(text):
+    if text is None or not BLOCK_RE.search(code_only(text)):
         continue
     emitters.append(rel)
     if uses_helper(text):
