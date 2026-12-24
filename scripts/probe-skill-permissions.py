@@ -11,12 +11,13 @@ Usage:
   probe-skill-permissions.py load <skill-dir>.. does the skill load at all?
 
 matrix prints one line per row: ADMITTED (the command was not refused),
-REFUSED (it was), and `ran` when the marker program was started. The two
+REFUSED (it was), UNKNOWN (no result came back), and `ran` when the marker program was started. The two
 controls must read ADMITTED ran / REFUSED, or the run proves nothing.
 load prints LOADED or FAILED with the reason. The skill runs in an empty
 repository with one commit, no remote and no optional tools, in `default`
 mode, so a FAILED `gh` line can be the missing remote. Every probe gets its own
-HOME, so user settings and plugins are not read.
+HOME and no inherited git or Claude variables, so user settings, hooks and
+plugins are not read and the calling repository is not touched.
 
 Exit: 0 all as expected, 1 a control failed or a skill did not load, 2 usage
 or no `claude` on PATH.
@@ -29,6 +30,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,6 +38,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+TIMEOUT = 60  # seconds for one `claude` run
 # (grant, command). {mk} is a program that only writes a marker file.
 CONTROLS = [("Bash({mk} *)", "{mk}"), ("Read", "{mk}")]
 MATRIX = [
@@ -76,7 +79,19 @@ MATRIX = [
 ]
 
 
-def make_handler(command: str):
+def clean_env(home: Path) -> dict[str, str]:
+    """The caller's environment without anything that points at its own setup.
+
+    An inherited GIT_DIR (git sets it for hooks in a linked worktree) overrides
+    `git -C`, so without this the probe's commits land in the real repository.
+    """
+    drop = re.compile(r"CLAUDE|ANTHROPIC|GIT_|XDG_CONFIG_HOME$")
+    env = {k: v for k, v in os.environ.items() if not drop.match(k)}
+    env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return env
+
+
+def make_handler(command: str, answered: threading.Event):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args) -> None:
             pass
@@ -100,6 +115,8 @@ def make_handler(command: str):
                 if isinstance(msg.get("content"), list)
                 for part in msg["content"]
             )
+            if ran:
+                answered.set()
             has_bash = any(t.get("name") == "Bash" for t in body.get("tools") or [])
             block: dict = {"type": "text", "text": "done"}
             stop = "end_turn"
@@ -166,6 +183,7 @@ def make_handler(command: str):
 
 def make_repo(path: Path) -> None:
     path.mkdir()
+    env = clean_env(path.parent)
     (path / "f.txt").write_text("b\na\n")
     git = [
         "git",
@@ -176,22 +194,23 @@ def make_repo(path: Path) -> None:
         "-c",
         "user.email=probe@invalid",
     ]
-    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True, env=env)
     for args in (["--allow-empty", "-m", "one"], ["-m", "two"]):
         if args[0] == "-m":
-            subprocess.run([*git, "add", "f.txt"], check=True)
-        subprocess.run([*git, "commit", "-q", *args], check=True)
+            subprocess.run([*git, "add", "f.txt"], check=True, env=env)
+        subprocess.run([*git, "commit", "-q", *args], check=True, env=env)
 
 
 def ask(plugin: Path, prompt: str, command: str, box: Path) -> dict:
     """One headless run against the stub; the parsed JSON result."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), make_handler(command))
+    answered = threading.Event()
+    handler = make_handler(command, answered)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     home = box / "home"
     home.mkdir()
-    env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE|ANTHROPIC", k)}
+    env = clean_env(home)
     env.update(
-        HOME=str(home),
         ANTHROPIC_BASE_URL="http://127.0.0.1:%d" % server.server_address[1],
         ANTHROPIC_API_KEY="stub",
         NO_PROXY="127.0.0.1",
@@ -199,23 +218,35 @@ def ask(plugin: Path, prompt: str, command: str, box: Path) -> dict:
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
     )
     argv = ["claude", "--plugin-dir", str(plugin), "--permission-mode", "default"]
+    proc = subprocess.Popen(
+        [*argv, "-p", prompt, "--output-format", "json"],
+        cwd=box / "repo",
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        start_new_session=True,
+    )
     try:
-        done = subprocess.run(
-            [*argv, "-p", prompt, "--output-format", "json"],
-            cwd=box / "repo",
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        return json.loads(done.stdout)
+        out = json.loads(proc.communicate(timeout=TIMEOUT)[0])
+        # Without a tool result the command was never tried, and an empty
+        # denial list would read as ADMITTED.
+        if not answered.is_set():
+            out["permission_denials"] = None
+        return out
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
         return {
             "result": "no result: %s" % type(exc).__name__,
             "permission_denials": None,
         }
     finally:
+        # The whole group: a hung command is a grandchild and outlives `claude`.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
         server.shutdown()
         server.server_close()
 

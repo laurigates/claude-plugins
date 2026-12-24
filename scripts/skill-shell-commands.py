@@ -508,7 +508,8 @@ EXEC = "exec_capable_grant"
 # is the grant's leading words, the value the route. Claude Code refuses the
 # exec forms of find and awk under any prefix grant, so they are not here;
 # docs/rules/agentic-permissions.md has the measurements and which rows were
-# run. The grant is reported and accepted: the skill needs the tool.
+# run. The list holds known routes and is not complete, and a wildcard that is
+# not a trailing ` *` or `:*` is not looked at. The grant is reported and accepted: the skill needs the tool.
 EXEC_CAPABLE: dict[tuple[str, ...], str] = {
     ("sed",): "the GNU `e` command and s///e flag",
     ("sort",): "--compress-program=<program>",
@@ -532,8 +533,7 @@ EXEC_CAPABLE: dict[tuple[str, ...], str] = {
     ("go", "test"): "-exec and -toolexec <program>",
     ("go", "vet"): "-vettool=<program>",
     ("helm", "template"): "--post-renderer <program>",
-    ("kubectl", "get"): "--kubeconfig=<file> with an exec credential plugin",
-    ("kubectl", "describe"): "--kubeconfig=<file> with an exec credential plugin",
+    ("kubectl",): "--kubeconfig=<file> with an exec credential plugin",
 }
 
 
@@ -939,9 +939,10 @@ def exec_route(words: list[str]) -> str | None:
     if not words:
         return None
     key = (head_name(words[0]), *words[1:])
-    # A pinned script is the skill's own code, and --python cannot replace a
-    # path the grant already fixes before it.
-    if key[:2] == ("uv", "run") and any(ANCHORED.match(w) for w in key[2:]):
+    # uv reads its own options only up to the command it runs: in
+    # `uv run pytest --python x` the option goes to pytest. A grant that stops
+    # before the command (`uv run *`) is already an arbitrary_code_grant.
+    if key[:2] == ("uv", "run"):
         return None
     return EXEC_CAPABLE.get(key[:2]) or EXEC_CAPABLE.get(key[:1])
 

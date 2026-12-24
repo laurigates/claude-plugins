@@ -41,7 +41,16 @@ not reach the program in the probe.
 
 `exec_capable_grant` in `scripts/skill-shell-commands.py` also knows `git clone`,
 `go test`, `go vet`, `tcpdump`, `pdflatex` and `ldd` from their documentation;
-those were not run. A form that only writes a file is not reported.
+those were not run. For `kubectl` it reports every subcommand, since each takes
+`--kubeconfig`. A form that only writes a file is not reported.
+
+The list holds the routes found so far and is not complete. `git push
+--receive-pack=<command>` also ran under `Bash(git push *)`; that grant is
+already reported as `hazardous_grant`. `git difftool -x` and `git archive
+--remote=. --exec=` ran too, and no skill grants them. Only a grant that ends in
+` *` or `:*` is looked at. `uv run pytest --python x` passes the option to
+pytest, so `Bash(uv run <tool> *)` is not in the class, while `uv sync` and
+`uv add` are.
 
 A tool whose job is to run project code (`npm test`, `cargo test`, `pytest`,
 `make`, `just`) is outside this class: the skill grants it to run that code.
@@ -62,7 +71,11 @@ rows; the rest ran on 2.1.358 only.
 | `grep -s x requirements*.txt \|\| true` with no such file | Does not load | zsh `no matches found` |
 | `git log --max-count=1 --format=%s \| cat` | Loads | each part is checked on its own |
 | `printenv NAME \|\| true` without a `printenv` grant | Does not load | permission check |
-| `echo "$CI"`, `basename $(pwd)` | Does not load | a variable or substitution cannot be checked |
+| `grep -rs --include=*.toml x . \|\| true` with no such file | Does not load | the unquoted glob again; quote it |
+| `echo "$CI"`, `echo "${ARGUMENTS}"`, `basename $(pwd)` | Does not load | a variable or substitution cannot be checked |
+| `echo '$HOME'`, or `$issue` with `arguments: [issue]` | Loads | single quotes are literal; a declared argument is replaced first |
+| `${CLAUDE_SKILL_DIR}`, `_PLUGIN_ROOT`, `_PLUGIN_DATA`, `_PROJECT_DIR`, `_SESSION_ID`, `_EFFORT` | Loads | replaced first; any other `${CLAUDE_*}` does not load |
+| the same commands in prose, on an indented bullet, or in a fence opened with an exclamation mark | As above | the harness runs those too |
 | an ellipsis span in prose | Does not load | the harness runs it |
 
 `acceptEdits` and `dontAsk` refuse the `find -exec` line as `default` does. In

@@ -488,6 +488,45 @@ w_out="$(run_lint sample)"
 grep -q 'ERROR \[sample-span-in-prose\]' <<<"$w_out" && w_ok=true || w_ok=false
 assert "W: an ellipsis sample span in prose is ERROR [sample-span-in-prose] (#3677)" "$w_ok"
 
+# X-Z. quoting-aware rules, each row measured with probe-skill-permissions.py
+# (does the skill load?) on Claude Code 2.1.358 (#3677). A row is
+# RULE<TAB>LINE; `-` means the line loads and must stay clean.
+mkdir -p "$workdir/spans/skills/probe"
+span_ok=true
+while IFS=$'\t' read -r want span; do
+  [ -n "$want" ] || continue
+  printf -- '---\nname: probe\narguments: [issue]\n---\n\n%s\n' "$span" > "$workdir/spans/skills/probe/SKILL.md"
+  got="$(run_lint spans | sed -n 's/^ERROR \[\([a-z-]*\)\].*/\1/p' | tr '\n' ' ')"
+  [ "$want" = "-" ] && want=""
+  if [ "${got% }" != "$want" ]; then
+    echo "  span row: want '$want', got '$got': $span" >&2; span_ok=false
+  fi
+done <<'ROWS'
+-	- x: !`grep -sE 'foo$(a|b)' x.toml || true`
+-	- x: !`echo '$HOME'`
+-	- x: !`echo "$issue"`
+variable-in-context	- x: !`echo "${issue}"`
+variable-in-context	- x: !`echo "it's $CI"`
+variable-in-context	- x: !`echo "${CLAUDE_FOO}"`
+-	- x: !`echo "${CLAUDE_SKILL_DIR}" "${CLAUDE_PROJECT_DIR}"`
+find-exec-in-context	Prose with !`find . -name a -exec grep b {} +` in it.
+find-exec-in-context	  * !`find . -name a -delete`
+glob-in-context	- x: !`grep -s x requirements*.txt || true`
+glob-in-context	- x: !`grep -rs --include=*.toml x . || true`
+-	- x: !`grep -rs --include="*.toml" 'a*' . || true`
+grep-without-fallback	- x: !`grep -s x VERSION`
+grep-without-fallback	- x: !`grep -rs x docs`
+-	- x: !`grep -rs x .`
+-	- x: !`grep -s x VERSION || true`
+variable-in-context	- x: !`git status --short` and !`echo "$CI"`
+ROWS
+assert "X: each span form is flagged exactly when it does not load (#3677)" "$span_ok"
+
+printf -- '---\nname: probe\n---\n\n```!\necho "$CI"\n```\n\n```bash\necho "$CI"\n```\n' > "$workdir/spans/skills/probe/SKILL.md"
+y_hits="$(run_lint spans | grep -c 'ERROR \[variable-in-context\]' || true)"
+[ "$y_hits" -eq 1 ] && y_ok=true || y_ok=false
+assert "Y: a run-on-load fence is checked, a bash fence is not (found $y_hits of 1)" "$y_ok"
+
 echo "----"
 echo "PASS=$pass_count FAIL=$fail_count"
 [ "$fail_count" -eq 0 ] || exit 1

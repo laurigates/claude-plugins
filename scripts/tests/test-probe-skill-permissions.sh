@@ -3,6 +3,10 @@
 # no Claude Code. What it guards is the probe's honesty: a run whose controls
 # are wrong must say so and exit 1, since its other rows then prove nothing.
 set -uo pipefail
+# Under a git hook in a linked worktree GIT_DIR points at the real repository
+# and overrides `git -C`, so the probe's commits would land there (#1745).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+  GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 probe="$here/../probe-skill-permissions.py"
 pass=0 fail=0
@@ -34,6 +38,12 @@ command = json.load(opener.open(req))["content"][0]["input"]["command"]
 refuse = "allowed-tools: Read" in skill and os.environ.get("FAKE_MODE") != "open"
 if not refuse:
     subprocess.run(command, shell=True, capture_output=True, stdin=subprocess.DEVNULL)
+if os.environ.get("FAKE_MODE") != "mute":
+    body["messages"] = [{"role": "user", "content": [{"type": "tool_result"}]}]
+    req.data = json.dumps(body).encode()
+    opener.open(req).read()
+if os.environ.get("FAKE_MODE") == "hang":
+    subprocess.run(["sleep", os.environ["HANG_FOR"]])
 print(json.dumps({"result": "done", "permission_denials": [1] if refuse else []}))
 PY
 chmod +x "$box/bin/claude"
@@ -60,6 +70,29 @@ out="$(PATH="$box/bin:$PATH" python3 "$probe" load "$box/plug/skills/good" "$box
 check "a skill that does not load exits 1" 1 "$rc"
 check "one FAILED line" 1 "$(grep -c '^FAILED	' <<<"$out")"
 check "the source skill is not edited" 1 "$(grep -c 'user-invocable: false' "$box/plug/skills/good/SKILL.md")"
+
+# The caller's git setup: an inherited GIT_DIR must not receive the commits, and
+# a global signing or hooks setting must not reach them.
+git init -q -b main "$box/victim"
+printf '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = false\n[core]\n\thooksPath = %s\n' "$box/hooks" > "$box/gitconfig"
+mkdir "$box/hooks"; printf '#!/bin/sh\necho fired >> "%s"\n' "$box/fired" > "$box/hooks/post-commit"; chmod +x "$box/hooks/post-commit"
+PATH="$box/bin:$PATH" GIT_DIR="$box/victim/.git" GIT_CONFIG_GLOBAL="$box/gitconfig" \
+  python3 "$probe" load "$box/plug/skills/good" >/dev/null 2>&1; check "a caller with GIT_DIR and signing set exits 0" 0 "$?"
+check "no commit lands in the caller's repository" 0 "$(git -C "$box/victim" rev-list --all --count)"
+check "the caller's repository is not made bare" false "$(git -C "$box/victim" config core.bare)"
+check "the caller's git hooks do not run" 0 "$([ -e "$box/fired" ] && echo 1 || echo 0)"
+
+# No tool result means the command was never tried: not ADMITTED.
+sed 's/subprocess.run(command, .*/pass/' "$box/bin/claude" > "$box/mute"; mkdir "$box/mutebin"
+mv "$box/mute" "$box/mutebin/claude"; chmod +x "$box/mutebin/claude"
+out="$(PATH="$box/mutebin:$PATH" FAKE_MODE=mute python3 "$box/controls.py" matrix)"
+check "a command that was never tried is UNKNOWN, not ADMITTED" 2 "$(grep -c '^UNKNOWN' <<<"$out")"
+
+# A timeout takes the hung command down too, not only `claude`.
+sed 's/^TIMEOUT = .*/TIMEOUT = 2/' "$box/controls.py" > "$box/short.py"
+hang="3$$"
+PATH="$box/bin:$PATH" FAKE_MODE=hang HANG_FOR="$hang" python3 "$box/short.py" matrix >/dev/null 2>&1
+check "no process outlives a timeout" 0 "$(pgrep -fc "sleep $hang" || true)"
 
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" -eq 0 ]

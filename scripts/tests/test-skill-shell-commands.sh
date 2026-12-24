@@ -238,9 +238,9 @@ assert "E16e mixed output satisfies the contract" "$(validates "$OUT")"
 # tool the checker knows. The body need not run it for the row to hold, so only
 # the finding is asserted here; E16h pins the exit code on one the body runs.
 for g in 'sed *' 'sort *' 'rg *' 'fd *' 'tar *' 'gcc *' 'rsync *' 'tcpdump *' 'pdflatex *' 'ldd *' \
-         'uv sync *' 'uv run pytest *' 'npm run lint *' 'git fetch *' 'git pull *' 'git clone *' \
+         'uv sync *' 'uv add *' 'npm run lint *' 'git fetch *' 'git pull *' 'git clone *' \
          'git ls-remote *' 'git rebase *' 'git grep *' 'go build *' 'go test *' 'go vet *' \
-         'helm template *' 'kubectl get *' 'kubectl describe *' 'sort:*' 'timeout 30 rg *'; do
+         'helm template *' 'kubectl get *' 'kubectl logs *' 'sort:*' 'timeout 30 rg *'; do
   set_grants "$gw" "Bash($g), Read"
   run "$gw" --check --grants-only
   assert "E16f Bash($g) is a WARN exec_capable_grant" \
@@ -248,7 +248,7 @@ for g in 'sed *' 'sort *' 'rg *' 'fd *' 'tar *' 'gcc *' 'rsync *' 'tcpdump *' 'p
 done
 # Not reported: find and awk (Claude Code refuses the exec forms), an exact rule,
 # a pinned script, a sibling subcommand, and one already reported as hazardous.
-for g in 'find *' 'awk *' 'sort' 'sort -u' 'git status *' 'git log *' 'helm lint *' 'kubectl logs *' \
+for g in 'find *' 'awk *' 'sort' 'sort -u' 'git status *' 'git log *' 'helm lint *' 'uv run pytest *' 'uv run --with x pytest *' \
          'uv run --script ${CLAUDE_SKILL_DIR}/scripts/x.py *' 'npm test *' 'helm upgrade *'; do
   set_grants "$gw" "Bash($g), Read"
   run "$gw" --check --grants-only

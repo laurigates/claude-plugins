@@ -593,6 +593,7 @@ Measured on 2.1.200, 2.1.300 and 2.1.358 (#3677):
 
 - `|| true` is the only operator to use. Pipes and `2>/dev/null` do load today,
   but each part is checked on its own and the exit code still counts.
+- Quote every glob: zsh fails on one that matches nothing, before `|| true`.
 - The harness runs every `!` + backtick span in the file, prose and fenced
   examples included. Describe the syntax in words; never write a sample span.
 - `scripts/lint-context-commands.sh` enforces this, and

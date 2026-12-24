@@ -41,6 +41,9 @@
 # 22. a shell variable or $(...) in a `!` command: the permission check cannot
 #     resolve it, so the skill does not load. Same for a sample span with an
 #     ellipsis: the harness runs every span, in prose and fences too (#3677)
+# 23. an unquoted glob in a `!` command: zsh fails when nothing matches (#3677)
+# 24. grep on an extensionless path without `|| true`: exit 2 when it is
+#     missing (#3677)
 #
 # Exit codes:
 #   0 - no issues
@@ -113,7 +116,7 @@ check_pattern ERROR \
 check_pattern ERROR \
   "redirection-operator" \
   '^- .*!`[^`]* [0-9]*>\/\?[^`]*`' \
-  "remove redirection; failed commands produce empty output which is handled gracefully"
+  "remove redirection; it does not hide the exit code, and a failed command stops the skill from loading. Use 'grep -s ... || true' for an optional file"
 
 # Commands that write to stderr when $1 is empty/missing
 # (wc, file, stat produce "No such file" errors on empty args)
@@ -164,33 +167,100 @@ check_pattern ERROR \
   '^- .*!`[^`]*grep [^`]*[[:space:]]\(Makefile\|Dockerfile\|Gemfile\|Rakefile\)[^`|]*`' \
   "tolerate a missing file: 'grep -s PATTERN Makefile || true' (empty output, exit 0)"
 
-# find -exec / -execdir / -ok / -okdir / -delete / -fprint in context: Claude Code
-# does not cover these with a Bash(find *) rule, nor with Bash(find * -exec grep *),
-# so the permission check of the `!` command fails and the skill never loads. Auto
-# mode defers the command to the model instead, and bypass mode runs it, which is
-# why this stayed unnoticed. This linter used to recommend the shape.
-# Regression: 45 Context lines in 25 skills (issue #3677)
-check_pattern ERROR \
-  "find-exec-in-context" \
-  '^- .*!`[^`]*find [^`]* -\(exec\|execdir\|ok\|okdir\|delete\|fprint[0f]*\|fls\)\($\|[^a-z]\)' \
-  "no find grant covers it, so the skill fails to load; use 'grep -s PATTERN FILE || true', or 'grep -rs --include=GLOB PATTERN DIR || true'"
-
-# A shell variable or command substitution in a `!` span, and a sample span that
-# only illustrates the syntax. The harness runs every span in the file, so these
-# rules are not anchored to "- ". $ARGUMENTS, $0-$9 and ${CLAUDE_*} are replaced
-# before the check and stay allowed.
-# Regression: test-full (`echo "CI=$CI"`), configure-readme (`basename $(pwd)`),
-# cargo-worktree-builds, gh-cli-agentic (a fenced example), and session-distill,
-# session-spinup and health-agentic-audit (an ellipsis span in prose) (issue #3677)
-while IFS= read -r match; do
-  var_file="${match%%:*}"; match="${match#*:}"
-  var_line="${match%%:*}"; var_content="${match#*:}"
-  stripped="$(sed -E 's/\$\{CLAUDE_[A-Z_]+\}//g; s/\$\{?ARGUMENTS(\[[0-9]+\])?\}?//g' <<<"$var_content")"
-  if grep -qE '!`[^`]*\$(\(|\{?[A-Za-z_])' <<<"$stripped"; then
-    report ERROR "variable-in-context" "$var_file" "$var_line" "$var_content" \
-      "the permission check cannot resolve a shell variable or \$(...), so the skill fails to load; run it in a step of the skill body, or use 'printenv NAME || true' with a Bash(printenv NAME) grant"
-  fi
-done < <(grep -rnE '!`[^`]*\$(\(|\{?[A-Za-z_])' --include='SKILL.md' --include='skill.md' --exclude-dir='worktrees' --exclude-dir='node_modules' --exclude-dir='dist' . 2>/dev/null || true)
+# Rules that need the quoting of the command, so one awk pass reads each span
+# character by character. The harness runs every exclamation-mark-backtick span
+# in the file and every line of a "```!" fence, so these are not anchored to
+# "- ". Each was measured with scripts/probe-skill-permissions.py (issue #3677):
+#
+# find-exec-in-context: find -exec / -execdir / -ok / -okdir / -delete / -fprint.
+#   Neither Bash(find *) nor Bash(find * -exec grep *) covers these, so the
+#   permission check fails and the skill never loads. Auto mode defers the
+#   command to the model and bypass mode runs it, which is why this stayed
+#   unnoticed. This linter used to recommend the shape.
+#   Regression: 45 Context lines in 25 skills.
+# variable-in-context: a shell variable or command substitution. Allowed: text
+#   in single quotes, $ARGUMENTS, $0-$9, a name from the frontmatter `arguments:`
+#   written without braces, and the ${CLAUDE_*} names the harness replaces.
+#   Regression: test-full (`echo "CI=$CI"`), configure-readme (`basename
+#   $(pwd)`), cargo-worktree-builds, gh-cli-agentic (a fenced example).
+# glob-in-context: an unquoted * or ?. zsh stops with "no matches found" when
+#   nothing matches, before the command runs, and `|| true` does not help.
+# grep-without-fallback: grep on a name without an extension, which the
+#   hardcoded-file rules above do not see; grep exits 2 when it is missing.
+# shellcheck disable=SC2016
+SPAN_AWK='
+function hit(rule) { printf "%s\t%s\t%s\t%s\n", rule, FILENAME, FNR, $0 }
+function check(cmd,   i, n, c, q, rest, name, var, glob, words, w) {
+    n = length(cmd); q = ""; var = 0; glob = 0
+    for (i = 1; i <= n; i++) {
+        c = substr(cmd, i, 1)
+        if (q == "s") { if (c == SQ) q = ""; continue }
+        if (c == "\\") { i++; continue }
+        if (c == SQ && q == "") { q = "s"; continue }
+        if (c == "\"") { q = (q == "d" ? "" : "d"); continue }
+        if (c == "$") {
+            rest = substr(cmd, i + 1)
+            if (rest ~ /^\(/) var = 1
+            else if (rest ~ /^\{/) {
+                name = substr(rest, 2); sub(/[}].*/, "", name)
+                if (!(name in harness)) var = 1
+                i += length(name) + 2
+            } else if (match(rest, /^[A-Za-z_][A-Za-z_0-9]*/)) {
+                name = substr(rest, 1, RLENGTH)
+                if (name != "ARGUMENTS" && !(name in declared)) var = 1
+                i += RLENGTH
+            } else i++
+            continue
+        }
+        if (q == "" && (c == "*" || c == "?")) glob = 1
+    }
+    if (var) hit("variable-in-context")
+    if (glob) hit("glob-in-context")
+    if (cmd ~ /(^|[ ;&|(])find .* -(exec|execdir|ok|okdir|delete|fprint[0f]?|fls)($|[^a-z])/) hit("find-exec-in-context")
+    if (cmd ~ /^grep / && cmd !~ /[|]/) {
+        w = split(cmd, words, " ")
+        if (words[w] !~ /[.]/ && words[w] !~ /^(Makefile|Dockerfile|Gemfile|Rakefile)$/) hit("grep-without-fallback")
+    }
+}
+function declare(text,   n, i, parts) {
+    gsub(/[][,"]/, " ", text); gsub(SQ, " ", text)
+    n = split(text, parts, " ")
+    for (i = 1; i <= n; i++) declared[parts[i]] = 1
+}
+BEGIN {
+    SQ = sprintf("%c", 39)
+    n = split("SKILL_DIR PLUGIN_ROOT PLUGIN_DATA PROJECT_DIR SESSION_ID EFFORT", names, " ")
+    for (i = 1; i <= n; i++) harness["CLAUDE_" names[i]] = 1
+}
+FNR == 1 { front = ($0 == "---"); in_args = 0; bang = 0; split("", declared); if (front) next }
+front {
+    if ($0 == "---") front = 0
+    else if ($0 ~ /^arguments:/) { in_args = 1; text = $0; sub(/^arguments:/, "", text); declare(text) }
+    else if (in_args && $0 ~ /^ *- /) { text = $0; sub(/^ *- /, "", text); declare(text) }
+    else in_args = 0
+    next
+}
+/^[ \t]*```/ { bang = (bang ? 0 : $0 ~ /^[ \t]*```!/); next }
+bang { check($0); next }
+{
+    left = $0
+    while (match(left, /!`[^`]*`/)) {
+        # Cut first: check() calls match() and resets RSTART and RLENGTH.
+        span = substr(left, RSTART + 2, RLENGTH - 3)
+        left = substr(left, RSTART + RLENGTH)
+        check(span)
+    }
+}'
+while IFS=$'\t' read -r rule span_file span_line span_content; do
+  case "$rule" in
+    find-exec-in-context) fix="no find grant covers it, so the skill fails to load; use 'grep -s PATTERN FILE || true', or 'grep -rs --include=\"GLOB\" PATTERN DIR || true'" ;;
+    variable-in-context) fix="the permission check cannot resolve a shell variable or \$(...), so the skill fails to load; run it in a step of the skill body, or use 'printenv NAME || true' with a Bash(printenv NAME) grant" ;;
+    glob-in-context) fix="zsh fails on an unquoted glob that matches nothing, so the skill does not load; quote the pattern, or name the files" ;;
+    span-scan-failed) fix="run the scan by hand; its rules checked nothing" ;;
+    *) fix="grep exits 2 when the path is missing, so the skill does not load; end the command with '|| true'" ;;
+  esac
+  report ERROR "$rule" "$span_file" "$span_line" "$span_content" "$fix"
+done < <(grep -rl --null -e '!`' -e '```!' --include='SKILL.md' --include='skill.md' --exclude-dir='worktrees' --exclude-dir='node_modules' --exclude-dir='dist' . 2>/dev/null | xargs -0 awk "$SPAN_AWK" || echo "span-scan-failed	-	0	awk or xargs failed")
 
 check_pattern ERROR \
   "sample-span-in-prose" \
