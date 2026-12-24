@@ -41,7 +41,7 @@
   "plugins/obsidian-plugin": "1.3.9",
   "plugins/project-plugin": "1.21.20",
   "plugins/prompt-engineering-plugin": "1.1.5",
-  "plugins/prose-plugin": "1.7.2",
+  "plugins/prose-plugin": "1.8.0",
   "plugins/python-plugin": "1.5.15",
   "plugins/rust-plugin": "1.10.2",
   "plugins/taskwarrior-plugin": "1.17.2",
