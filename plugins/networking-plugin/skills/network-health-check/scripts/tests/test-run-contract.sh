@@ -9,6 +9,7 @@
 #   - gateway missing from the cache: one ping, -W in each OS's unit
 #   - baseline: first run INFO, gateway MAC differing from a known network
 #     with the same addressing WARN, not ERROR (also with no DHCP server id),
+#     a DHCP server change behind the same gateway ERROR,
 #     accept re-baselines, randomized MACs stay out of inventory
 #   - valid=false (busy link, VPN on the default route) demotes to INFO and
 #     adds no perf.history row
@@ -118,6 +119,28 @@ ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies -
 has "--baseline=accept re-baselines" "$(section ANOMALIES)" "re-baselined"
 ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
 has "after accept the new gateway matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+cleanup
+
+# --- 2a. DHCP server differs behind the same gateway -> ERROR, baseline held ----
+# The DHCP server id is part of NETWORK_ID, so a rogue DHCP server used to look
+# like an unknown network: "first run", exit 0, and its facts became the baseline.
+new_sandbox macos
+run_nhc --tier=quick --only=anomalies
+has "control: first run writes the baseline" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
+sed 's/^server_identifier (ip): 192.0.2.1$/server_identifier (ip): 192.0.2.66/' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_changed.txt"
+check "fixture edit changed the DHCP server" '! cmp -s "$FIXTURES/macos/ipconfig_getpacket.txt" "${SANDBOX}/dhcp_changed.txt"'
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "a changed DHCP server is an ERROR" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+has "the message names both servers" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.1 -> 192.0.2.66"
+has "the gateway MAC still matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+validate_sections "DHCP server change"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "the ERROR repeats until accepted" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+run_nhc --tier=quick --only=anomalies
+has "the original DHCP server still matches" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies --baseline=accept
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "after accept the new DHCP server matches" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
 cleanup
 
 # --- 2b. gateway missing from the cache: one ping, in each OS's -W unit ----------
@@ -346,6 +369,18 @@ rm -f "$STUB_BIN/fping" "$STUB_BIN/ping"
 run_nhc --tier=quick --only=latency
 has "no fping/ping -> skipped" "$(section LATENCY)" "TYPE=skipped CHECK=lat.gateway_idle"
 validate_sections "missing tools"
+cleanup
+
+# --- 6b. Neither doggo nor curl: DoT is probed over TCP, DoH stays untested ---------
+new_sandbox linux
+rm -f "$STUB_BIN/doggo" "$STUB_BIN/curl"
+run_nhc --tier=quick --only=dns
+has "sentinel: the TCP probe seam ran, not /dev/tcp" "$(cat "$STUB_LOG")" "tcp-probe 1.1.1.1 853"
+has "DoT open without a DoH client is OK" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY=OK"
+has "DoH is untested, not blocked" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY_VALUE=DoT=yes,DoH=untested"
+TCP_PROBE_RC=1 run_nhc --tier=quick --only=dns
+has "DoT closed without a DoH client is WARN, not ERROR" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY=WARN"
+validate_sections "no DoH client"
 cleanup
 
 # --- 7. Unsupported platform, usage errors, --plan -----------------------------------

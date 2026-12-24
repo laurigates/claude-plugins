@@ -5,7 +5,7 @@ args: "[--tier=quick|standard|deep] [--only=<dim,...>] [--format=kv|json] [--bas
 argument-hint: "[--tier=quick|standard|deep] [--only=dns,latency] [--format=json] [--no-external]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Bash(uname -s), Read
 created: 2026-12-17
-modified: 2026-12-17
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 

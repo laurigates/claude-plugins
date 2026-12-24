@@ -112,8 +112,20 @@ elif [ -z "${NETWORK_ID:-}" ]; then
 else
   BASE=$(nhc_baseline_file)
   SIBLING=""
-  [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ] && SIBLING=$(nhc_baseline_sibling)
-  if [ -n "$SIBLING" ]; then
+  DHCP_BASE=""
+  if [ "$NHC_BASELINE" != accept ] && [ ! -f "$BASE" ]; then
+    DHCP_BASE=$(nhc_baseline_dhcp_changed)
+    [ -z "$DHCP_BASE" ] && SIBLING=$(nhc_baseline_sibling)
+  fi
+  if [ -n "$DHCP_BASE" ]; then
+    # Known gateway and subnet, another DHCP server. No baseline is written, so
+    # the ERROR repeats until --baseline=accept.
+    old_dhcp=$( (source "$DHCP_BASE"; echo "${DHCP_SERVER:-}") 2>/dev/null)
+    nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
+      "gateway MAC matches the baseline" ""
+    nhc_record "$D" anom.baseline_drift ERROR "changed" "" "security facts match the baseline" "heuristic (exact match)" baseline "" true 0 \
+      "security facts changed: DHCP_SERVER ${old_dhcp} -> ${DHCP_SERVER}" "a second DHCP server on the network can redirect all traffic: find the device with that address (layer2-discovery); if you moved DHCP yourself, --baseline=accept records it"
+  elif [ -n "$SIBLING" ]; then
     # Same subnet (and DHCP server where both runs know it), new gateway MAC.
     # Consumer routers share addressing (192.168.1.0/24, server .1), so this
     # cannot tell a new router or another network from ARP spoofing: WARN.
@@ -140,15 +152,10 @@ else
       "gateway MAC recorded as the baseline" ""
   else
     DIFF=$(nhc_baseline_diff "$BASE" "${NHC_RUN_DIR}/facts.env")
-    gw_change=$(awk '$1 == "CHANGED" && $2 == "GATEWAY_MAC"' <<<"$DIFF")
-    if [ -n "$gw_change" ]; then
-      nhc_record "$D" anom.gateway_mac ERROR changed "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-        "gateway MAC changed: $(awk '{ print $3 " -> " $4 }' <<<"$gw_change")" "a new router explains it (then --baseline=accept); otherwise suspect ARP spoofing (layer2-discovery)"
-    else
-      nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
-        "gateway MAC matches the baseline" ""
-    fi
-    changed=$(awk '$1 == "CHANGED" && $2 != "GATEWAY_MAC" { printf "%s%s %s -> %s", sep, $2, $3, $4; sep = "; " }' <<<"$DIFF")
+    # A changed gateway MAC never gets here: it changes NETWORK_ID.
+    nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
+      "gateway MAC matches the baseline" ""
+    changed=$(awk '$1 == "CHANGED" { printf "%s%s %s -> %s", sep, $2, $3, $4; sep = "; " }' <<<"$DIFF")
     new_dev=$(awk '$1 == "NEW_DEVICES" { print $2 }' <<<"$DIFF")
     if [ -n "$changed" ]; then
       nhc_record "$D" anom.baseline_drift ERROR "changed" "" "security facts match the baseline" "heuristic (exact match)" baseline "" true 0 \
