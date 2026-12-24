@@ -74,6 +74,7 @@ plugins/agent-patterns-plugin/skills/meta-local-notes	grant_not_in_body	Bash(wc 
 plugins/agent-patterns-plugin/skills/meta-promote	grant_not_in_body	Bash(git diff *)
 plugins/agent-patterns-plugin/skills/meta-promote	ungranted_command	Bash(find *)
 plugins/agent-patterns-plugin/skills/meta-promote	ungranted_command	Bash(pwd *)
+plugins/agent-patterns-plugin/skills/multi-model-delegation	ungranted_command	Bash(curl *)
 plugins/agent-patterns-plugin/skills/plugin-settings	ungranted_command	Bash(awk *)
 plugins/agent-patterns-plugin/skills/plugin-settings	ungranted_command	Bash(extract_field *)
 plugins/agent-patterns-plugin/skills/probe-input-integrity	no_subcommand	Bash(gh *)

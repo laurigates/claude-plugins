@@ -28,6 +28,7 @@ repo, per month, per SKU — ask it first, then optimize.
 | A bill moved and the cause isn't obvious — the per-repo × per-month breakdown localizes it in one call | |
 | Adding automation, to decide whether it gets its own job | |
 | Every job in an org fails at once with no steps and no log — see [Budgets](#budgets-the-hard-stop-and-what-it-looks-like) | |
+| Reading or checking the billing numbers themselves | You want a ranked savings plan across an owner's repos: `finops-plugin:finops-cost-optimize` |
 
 ## The endpoint (the obvious one is gone)
 
