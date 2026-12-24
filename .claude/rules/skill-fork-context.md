@@ -1,6 +1,6 @@
 ---
 created: 2026-02-27
-modified: 2026-11-06
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -36,6 +36,8 @@ This is a **correction as much as an enabling edit**: `testing-plugin:test-analy
 |-------|-------|--------|
 | `context: fork` | `fork` | Runs the skill in an isolated forked context — its verbose output never reaches the main window. Works for plugin skills again (#16803 fixed). Safe for single-subagent skills, and for a parallel fan-out whose width is statically bounded; avoid pairing with an **unbounded or caller-chosen** fan-out on `[1m]`. **Runs as a background task by default (2.1.218)** — the invoking session is not blocked; pass `background: false` in the skill's own frontmatter to force synchronous execution. |
 | `agent` | subagent type name | Which subagent type to launch. Use `general-purpose` for most skills. Works with or without `context: fork`. |
+
+A forked skill reports when its agent hit `maxTurns`, or when `general-purpose` ran because the named agent was not loaded (2.1.346). Before, both looked like success.
 
 ## Recommended Pattern
 

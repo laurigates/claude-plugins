@@ -1,6 +1,6 @@
 ---
 created: 2026-02-25
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-23
 paths:
   - "**/agents/**"
@@ -163,7 +163,13 @@ The ceiling moved twice in quick succession, so a rule or skill citing 5 is read
 
 ### Concurrency Cap (2.1.217+)
 
-Distinct from nesting depth above, Claude Code also caps how many subagents may run **concurrently** in one session — default **20**, override with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. A `Workflow`/parallel fan-out beyond 20 waves queues rather than fails, but design large fan-outs (`agent-patterns-plugin:parallel-agent-dispatch`) with this ceiling in mind. `--max-budget-usd`, once hit, halts running background subagents and denies further spawns (2.1.217) — a budget-capped session's fan-out can die mid-wave for a reason unrelated to depth or concurrency.
+Distinct from nesting depth above, Claude Code also caps how many subagents may run **concurrently** in one session — default **64**, or **32** with 4 GB of memory or less (2.1.349; 20 before), override with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. A `Workflow`/parallel fan-out beyond the cap queues rather than fails, but design large fan-outs (`agent-patterns-plugin:parallel-agent-dispatch`) with this ceiling in mind. `--max-budget-usd`, once hit, halts running background subagents and denies further spawns (2.1.217) — a budget-capped session's fan-out can die mid-wave for a reason unrelated to depth or concurrency.
+
+### Subagent Fixes (2.1.340–2.1.353)
+
+- `claude --agent` with `model: opus` (or another family) steps down to an older model when that one is unavailable (2.1.352); it failed before.
+- Subagents can write `.md` files whose names start with report, summary, findings or analysis (2.1.347). On older clients, name the file otherwise or return the text.
+- A subagent no longer ends early, without a result, after starting a Monitor (2.1.346), and no longer restarts on a late message after being stopped (2.1.347).
 
 ## Model Selection for Agents
 

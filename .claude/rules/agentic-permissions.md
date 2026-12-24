@@ -544,6 +544,15 @@ Classifier model selection (2.1.302): `CLAUDE_CODE_AUTO_MODE_MODEL` picks the **
 - `allowedMcpServers` no longer blocks the built-in Artifacts server; `deniedMcpServers` does (2.1.337).
 - Auto mode: `auto-mode.md` § When the Safety Check Cannot Run.
 
+### `xargs`, Read-Only Shell and MCP Parameters (2.1.340–2.1.353)
+
+- **`xargs` (2.1.347, breaking).** An allow rule for `rm`, `sed` or `rg` no longer covers it behind `xargs`. Any flag on `xargs` (`-0`, `-r`, `-I {}`) needs a rule of its own: `Bash(xargs -I {} task *)`. Flag-less `xargs git add` still matches `Bash(git *)`. Never grant `Bash(xargs *)`: it approves every command. Measured on 2.1.358.
+- **CI and SDK (2.1.347, breaking).** Read-only Bash with `$` or brackets needs the app's permission or a `Bash` allow rule in Claude Code GitHub Actions.
+- Settings take deny and ask rules on one MCP parameter: `mcp__github__create_pull_request(repo:acme*)` (2.1.352).
+- `rm` of the home folder, the disk or a top-level system folder is refused, in scripts too (2.1.347); `find` with both `-prune` and `-delete` is refused (2.1.353).
+- Accept-edits mode asks before every `mv`; headless runs need `Bash(mv *)` (2.1.340).
+- `git status`, `diff` and `log` ask first when only a folder inside the repository is trusted, except in auto mode (2.1.349).
+
 ### Hook `if` Condition Matching (2.1.147+)
 
 `if`-gated permission rules whose condition targeted PowerShell commands — e.g. `PowerShell(git push*)` — never matched, so the gate silently never fired. 2.1.147 fixed the condition matching. If a skill or settings file relies on an `if`-conditioned rule against a PowerShell command to allow or prompt, that gate now evaluates correctly rather than being a no-op.

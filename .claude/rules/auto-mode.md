@@ -1,6 +1,6 @@
 ---
 created: 2026-04-29
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -183,6 +183,13 @@ When a safety check declines to review an action or gives no answer, the action 
 - **The built-in check is ending** in direct-API and gateway sessions that do not get the server-side check; a warning says so (2.1.339). It also warns about hooks that edit tool input (`hooks-reference.md` § PreToolUse).
 - Auto mode reviews more Bash and PowerShell commands (2.1.336). Its one-time question before the first read outside the working directories is gone; `permissions.blockReadsOutsideWorkingDirectories` still blocks those reads (2.1.339).
 
+### Rules, Sandbox and Deletes (2.1.340–2.1.353)
+
+- Sandboxed Bash is checked like any other command: `sandbox.autoAllowBashIfSandboxed` no longer approves it, and an ask rule on all of `Bash` asks (2.1.345).
+- Claude is shown `permissions.deny`, `autoMode.soft_deny` and `autoMode.hard_deny` (2.1.353), so a deny rule also steers.
+- A recursive delete that the check flags is blocked even when an ask rule covers it (2.1.352). Browser and simulator actions from MCP servers are blocked when flagged, even when a rule allows them (2.1.340).
+- After a block, a prompt offers to allow the action once or always (2.1.347).
+
 ## Cost and Latency
 
 Each classifier check adds a round-trip. A local-classifier check also consumes tokens against the user's quota; the server-side classifier does not charge for it (see Availability). Reads and working-directory edits skip the local classifier, so the overhead lands mainly on shell commands and network operations; under the server-side classifier, read-only shell commands wait for review as well. Narrow `allow` rules in `settings.json` and skill `allowed-tools` reduce that overhead by short-circuiting step 1 of the decision order.
@@ -228,6 +235,8 @@ The auto-mode classifier handles approve/deny logic for most cases that previous
 - Cases where a 0% false-positive guarantee on a specific command matters
 
 `PermissionRequest` hooks coexist with auto mode. See [`plugins/hooks-plugin/skills/hooks-permission-request-hook`](../../plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md) for the generator and [`.claude/rules/hooks-reference.md`](hooks-reference.md) for hook event reference.
+
+Since 2.1.345 auto mode ignores approvals from the hooks of skills, commands and agents; hooks in settings and plugins still approve. It also checks Claude's edits to the scripts that `PreToolUse` and `PermissionRequest` hooks run (2.1.346).
 
 ## Mode Interaction Summary
 

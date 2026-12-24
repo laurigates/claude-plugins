@@ -1,6 +1,6 @@
 ---
 created: 2026-03-03
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -94,6 +94,10 @@ With the Bash sandbox on, `sandbox.network.allowedDomains` must also list the ho
 
 macOS: `sandbox_apply: Operation not permitted` names the likely cause, another sandbox (2.1.333). Sandboxed `git` accepts a corporate CA trusted through the keychain or `NODE_EXTRA_CA_CERTS` (2.1.334).
 
+### Blocked Hosts and Local Ports (2.1.349+)
+
+A command to a host that is not allowed fails at once, and the user is asked after the turn; Claude then retries (2.1.349). A skill's first network call can therefore fail and succeed later, so do not read that failure as "host down". `sandbox.network.allowLocalPorts` opens specific localhost ports on macOS (2.1.352). Node `fetch` that cannot reach an allowed host needs `NODE_USE_ENV_PROXY=1` (2.1.352).
+
 ### Per-Command Network Grants — `allowed_domains` (2.1.271+)
 
 Under auto mode with sandboxing, a `Bash`/`PowerShell`/`Monitor` call can carry `allowed_domains`: the hosts that one command needs are reviewed alongside the call itself and opened for it alone, rather than granted against the session-wide allowlist. This is a narrower, per-invocation network grant model distinct from the static domain table above — relevant when authoring a skill that runs under auto mode.
@@ -111,6 +115,12 @@ Under auto mode with sandboxing, a `Bash`/`PowerShell`/`Monitor` call can carry 
 The sandbox runs as **root**, so `sudo` is unnecessary for writes to `/usr/local/bin`.
 
 `claude mcp add` / `remove` report a failure when the sandbox prevents writing the config (2.1.283).
+
+### New Repositories and Startup Files (2.1.346–2.1.349)
+
+- macOS: `sandbox.allowNewRepositories` lets sandboxed commands clone or create repositories inside the project (2.1.346).
+- Shell startup files run in an empty folder (macOS and Linux), so project-only aliases and functions do not load (2.1.349). Set variables under `env` in settings.
+- Linux: the sandbox starts the system `bwrap` and `socat` whatever comes first on `PATH` (2.1.346).
 
 ### Git Worktree Write Allowlist (2.1.149+)
 
@@ -376,6 +386,8 @@ The default hook timeout is 600 seconds (10 minutes), but explicit timeouts docu
 
 `sandbox.credentials` (2.1.187+) blocks sandboxed commands from reading credential files and secret environment variables outright.
 
+**Saved SSH, cloud and similar logins are unreadable by default since 2.1.341.** Allow one with `sandbox.filesystem.allowRead`, or all with `sandbox.credentials.preset: "none"`. A skill that runs `aws`, `gcloud`, `kubectl` or git over SSH should name this when the command reports missing credentials.
+
 ### Masking Instead of Denying — `mode: "mask"` (2.1.221+)
 
 A credential-file entry can be configured with `mode: "mask"` instead of `deny`. On Linux and WSL, sandboxed commands read a sentinel copy of the file (the whole file, or just the spans an `extract` regex captures), and the sandbox network proxy substitutes the real value only on egress. On macOS, file masking is unsupported and falls back to `deny`.
@@ -396,7 +408,7 @@ Sandboxed `git` no longer asks credential helpers to store the proxy login (2.1.
 
 ### `autoAllowBashIfSandboxed` and Shell Expansions (2.1.139+; off by default since 2.1.325)
 
-**Since 2.1.325 sandboxed Bash commands follow the normal permission flow by default.** Set `sandbox.autoAllowBashIfSandboxed: true` to keep running them without prompts; when managed settings turn the sandbox on, that key must be set in the highest-ranking managed source. A skill must not assume that the sandbox alone removes its prompts: on 2.1.325+ it still needs granular `allowed-tools` unless the user opted in. The rest of this section describes what the setting does when it is on.
+**Since 2.1.325 sandboxed Bash commands follow the normal permission flow by default.** Set `sandbox.autoAllowBashIfSandboxed: true` to keep running them without prompts; when managed settings turn the sandbox on, that key must be set in the highest-ranking managed source. A skill must not assume that the sandbox alone removes its prompts: on 2.1.325+ it still needs granular `allowed-tools` unless the user opted in. In auto mode it approves nothing since 2.1.345 (`auto-mode.md`). The rest of this section describes what the setting does when it is on.
 
 The `autoAllowBashIfSandboxed` setting auto-approves Bash tool calls when the harness is running in a sandboxed environment. Before 2.1.139, the auto-approval **skipped** commands containing shell expansions like `$VAR` or `$(cmd)` — those still surfaced a permission prompt even though they were sandbox-safe. The fix means a sandboxed session no longer prompts for routine `git diff $(git merge-base HEAD origin/main)`-style invocations.
 

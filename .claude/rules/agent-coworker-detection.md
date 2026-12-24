@@ -1,6 +1,6 @@
 ---
 created: 2026-04-21
-modified: 2026-12-01
+modified: 2026-12-24
 reviewed: 2026-10-02
 ---
 
@@ -67,7 +67,8 @@ warned.
   the agent has more to do.
 - **Announce before removing shared state**, or simply don't — worktree cleanup
   is never urgent, and deferring it to the next session costs only disk.
-- A `locked` worktree is a live-work signal. Leave it.
+- A `locked` worktree is a live-work signal. Leave it. Before 2.1.345 the lock
+  could also outlive the work, so on an old client it does not prove a live agent.
 
 The incidents behind this section (~24 force-removed peer worktrees; the 2026-08-15 non-force cleanup that still killed two live peers) are recorded in `agent-patterns-plugin:parallel-agent-dispatch` `references/worktree-hazards.md` § Remedy.
 
