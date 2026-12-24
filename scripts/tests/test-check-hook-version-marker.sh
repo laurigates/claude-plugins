@@ -194,6 +194,18 @@ set -euo pipefail
 echo "BLOCKED: see issue #42" >&2; exit 2'
 expect "a # inside a quoted message does not hide a later exit 2" "$T" ERROR unmarked_emitter
 
+ESCAPES="$(cat <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "C:\\" # never exit 2
+echo \"quoted\" # never exit 2
+echo 'It'\''s fine' # never exit 2
+exit 0
+EOF
+)"
+T=$(tree); register "$T" x-plugin hooks/nudge.sh; put "$T" x-plugin hooks/nudge.sh "$ESCAPES"
+expect "escaped quotes and backslashes do not hide or invent a comment" "$T" OK
+
 # ── Fail closed on a tree it cannot judge ────────────────────────────────────
 T=$(mktemp -d "$TMP_ROOT/empty.XXXXXX")
 expect "an empty tree is an ERROR, never a silent OK" "$T" ERROR nothing_scanned

@@ -96,12 +96,19 @@ def read(path):
 
 def strip_comment(line):
     """Drop a shell comment from one line: a `#` outside quotes that starts a
-    word. A `#` inside "..." or '...' (an issue number in a message) is kept."""
+    word. A `#` inside "..." or '...' (an issue number in a message) is kept.
+    A backslash escapes the next character outside quotes and inside "...",
+    never inside '...'."""
     quote = None
+    escaped = False
     prev = " "
     for i, ch in enumerate(line):
-        if quote:
-            if ch == quote and (quote == "'" or prev != "\\"):
+        if escaped:
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            if ch == quote:
                 quote = None
         elif ch in "'\"":
             quote = ch
