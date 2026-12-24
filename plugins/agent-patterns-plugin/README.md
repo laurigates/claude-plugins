@@ -19,7 +19,7 @@ Warns when a worktree would isolate the wrong repository (#2371). Only for a git
 | Event | Says something when |
 |---|---|
 | `SessionStart` | the session starts in such a folder, or in a worktree of it |
-| `PreToolUse` on `Agent` | the call has `isolation: "worktree"` and its prompt names an inner repository, by path or by a name with a dash, underscore, dot or digit |
+| `PreToolUse` on `Agent` | the call has `isolation: "worktree"` and its prompt names an inner repository, by name (a plain word such as `docs` only with its parent folder, as in `acme/docs`) |
 
 It adds context and never blocks. The target is guessed from the prompt, so it can miss one or warn about a repository that is only mentioned. Turn it off with `CLAUDE_HOOKS_DISABLE_NESTED_REPO_WORKTREE=1`. Test: `bash plugins/agent-patterns-plugin/hooks/test-nested-repo-worktree-note.sh`.
 

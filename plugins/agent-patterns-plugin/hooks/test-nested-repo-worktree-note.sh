@@ -33,6 +33,8 @@ repo "$outer/acme/research/node_modules/dep-pkg"
 git -C "$outer" worktree add -q "$outer/.claude/worktrees/wt" -b wt
 repo "$work/single"
 repo "$work/one"; repo "$work/one/inner-repo"
+repo "$work/two"; repo "$work/two/a-1"; repo "$work/two/b-2"
+repo "$work/two/deps/c-3"; repo "$work/two/node_modules/d-4"; repo "$work/two/.cache/e-5"
 mkdir -p "$work/plain/a" "$outer/acme/notes"
 # A submodule's .git is a file, so it is not a separate checkout to protect.
 repo "$work/subs"; mkdir -p "$work/subs/a-1" "$work/subs/b-2"
@@ -60,13 +62,14 @@ start "$outer/.claude/worktrees/wt"; says "a session in its worktree is told edi
 start "$outer/acme/podio-mcp"; silent "a session in an inner repo is silent"
 start "$work/single"; silent "a repo without inner repos is silent"
 start "$work/one"; silent "one inner repo is not a portfolio"
+start "$work/two"; says "two inner repos are enough; dependency and dot folders do not count" SessionStart "holds 2 separate ones (a-1, b-2)."
 start "$work/subs"; silent "submodules do not count"
 start "$work/plain"; silent "a folder that is no repo is silent"
 start "$work/missing"; silent "a missing cwd is silent"
 
 agent "$outer" worktree "Fix the parser in podio-mcp and open a PR."
 says "a prompt that names an inner repo warns" PreToolUse "names acme/podio-mcp"
-says "the way out names that repo" PreToolUse "git -C $outer/acme/podio-mcp worktree add"
+says "the way out names that repo" PreToolUse "git -C '$outer/acme/podio-mcp' worktree add"
 if grep -q 'permissionDecision' <<<"$out"; then notok "it never decides the call"; else ok "it never decides the call"; fi
 agent "$outer/.claude/worktrees/wt" worktree "Edit ~/repos/acme/research/README.md"
 says "a path to an inner repo warns, also from a worktree" PreToolUse "names acme/research"
@@ -74,6 +77,12 @@ agent "$outer" worktree "Sync podio-mcp with dust2."
 says "two named repos are both listed" PreToolUse "names acme/podio-mcp, other/dust2"
 agent "$outer" worktree "Fix podio-mcp" Task; says "the older tool name works" PreToolUse "names acme/podio-mcp"
 agent "$outer" worktree "Do some research on caching."; silent "a plain word equal to a repo name is silent"
+agent "$outer" worktree "Update docs/research/index.md"; silent "a plain name after another folder is silent"
+agent "$outer" worktree "Clone git@github.com:acme/podio-mcp.git first"; says "a clone URL counts" PreToolUse "names acme/podio-mcp"
+agent "$outer" worktree "Fix Podio-MCP"; says "case does not matter" PreToolUse "names acme/podio-mcp"
+agent "$outer" worktree "Unlike podio-mcp-server, podio-mcp is ours"; says "a longer name earlier in the line does not hide a match" PreToolUse "names acme/podio-mcp"
+out=$(jq -nc --arg c "$outer" '{hook_event_name: "PreToolUse", tool_name: "Agent", cwd: $c, tool_input: {description: "Fix podio-mcp", prompt: "Go.", isolation: "worktree"}}' | bash "$HOOK"); rc=$?
+says "the description counts too" PreToolUse "names acme/podio-mcp"
 agent "$outer" worktree "Work on podio-mcp-server, my-podio-mcp and podio-mcp.md."; silent "a longer name is not a match"
 agent "$outer" "" "Fix podio-mcp"; silent "no isolation, no warning"
 agent "$outer" worktree "Tidy the root README."; silent "a prompt about the outer repo is silent"
@@ -87,6 +96,8 @@ silent "the opt-out is honoured"
 out=$(echo 'not json' | bash "$HOOK"); rc=$?; silent "unparseable input is silent"
 out=$(jq -nc --arg c "$outer" '{hook_event_name: "SessionStart", cwd: $c}' | GIT_DIR="$work/single/.git" bash "$HOOK"); rc=$?
 says "an inherited GIT_DIR does not redirect it" SessionStart "$outer is a git repository"
+out=$(jq -nc --arg c "$outer" '{hook_event_name: "SessionStart", cwd: $c}' | CDPATH=".:$work" bash "$HOOK"); rc=$?
+says "an exported CDPATH does not silence it" SessionStart "$outer is a git repository"
 
 echo "Results: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

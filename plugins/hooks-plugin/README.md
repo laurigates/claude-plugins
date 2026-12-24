@@ -216,7 +216,7 @@ A PreToolUse hook that blocks `rm -rf` on a git repository whose history exists 
 | Repo root with no remote (tier 1a) | **Blocked** (exit 2) |
 | Repo root whose remote has never been pushed to (tier 1b) | **Blocked** (exit 2) |
 | A plain directory holding such repos (scanned to depth 3, capped at 20) | **Blocked** per offending repo |
-| Remote-backed repo with a never-pushed local branch whose commits are on no other ref (#3992) | `ask` — on by default; merged and gone-upstream branches do not trigger it |
+| Remote-backed repo with a never-pushed local branch whose commits were pushed nowhere (#3992) | `ask` — on by default; branches that were pushed, merged and pruned do not trigger it |
 | Remote-backed repo with uncommitted / unpushed / stashed work (tier 2) | `ask` — **opt-in**, off by default |
 | A path *inside* a repo, a linked worktree, a submodule, a symlink | Allowed — the operand must be a repo **root** |
 | Repos under `/tmp`, `/private/tmp`, `/var/folders`, `$TMPDIR` | Allowed by default |

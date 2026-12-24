@@ -104,6 +104,9 @@
 # individually guarded with `|| true` / `|| return 0`.
 set -uo pipefail
 
+# An inherited GIT_DIR would answer every probe for another repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_NAMESPACE
+
 # Human-operator escape hatch. Only honored from the exported shell
 # environment; see the header for why an inline prefix cannot reach it.
 [ "${CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY:-}" = "1" ] && exit 0
@@ -382,47 +385,44 @@ BRANCH_STATE_AWK='
     $1 == "merge"  { n = $2; sub(/^branch\./, "", n); sub(/\.merge$/, "", n); merge[n] = $3; next }
     $1 == "head" {
         n = $2; sub(/^refs\/heads\//, "", n)
-        pushed = 0
-        for (i = 1; i <= nr; i++) if (("refs/remotes/" remotes[i] "/" n) in refs) pushed = 1
-        if (n in merge) {
-            # Its own name on the remote: only a push (or a checkout of a
-            # remote branch) sets that.
-            if (merge[n] == $2) pushed = 1
-            # Another name: a branch cut from origin/main tracks it without
-            # ever being pushed. Only a tracking ref that is gone says the
-            # branch was on the remote. A local upstream says nothing.
-            else if ($3 !~ /^refs\/heads\// && !($3 in refs)) pushed = 1
-        }
-        print (pushed ? "pushed" : "never"), n
+        state = "never"
+        # Its own name on the remote: only a push (or a checkout of a remote
+        # branch) sets that. Another name proves nothing: a branch cut from
+        # origin/main or origin/parent tracks that without being pushed.
+        if (n in merge && merge[n] == $2) state = "pushed"
+        for (i = 1; i <= nr; i++) if (("refs/remotes/" remotes[i] "/" n) in refs) state = "live"
+        print state, n
     }'
 
 # Echo "never_pushed|N|NAMES" when repo root $1 has local branches that were
 # never pushed and hold commits which are on no remote-tracking ref and on no
-# branch that was pushed. Linked worktrees need no case here: their branches
-# live in the main clone, and is_repo_root() already passes the worktree folder.
+# branch that was pushed and has no tracking ref any more (merged and pruned).
+# A branch whose tracking ref is live excludes nothing itself: --remotes covers
+# what was pushed, and an unpushed merge into main is on no remote either.
+# Linked worktrees need no case here: their branches live in the main clone,
+# and is_repo_root() already passes the worktree folder.
 never_pushed() {
-    local d="$1" states never not_refs count br names="" listed=0
+    local d="$1" states never not_refs sources count names
     states=$({
         git -C "$d" remote | sed 's/^/remote /'
         git -C "$d" for-each-ref --format='ref %(refname)' refs/remotes
         git -C "$d" config --get-regexp '^branch\..*\.merge$' | sed 's/^/merge /'
-        git -C "$d" for-each-ref --format='head %(refname) %(upstream)' refs/heads
+        git -C "$d" for-each-ref --format='head %(refname)' refs/heads
     } 2>/dev/null | awk "$BRANCH_STATE_AWK" 2>/dev/null) || return 0
-    never=$(sed -n 's/^never //p' <<<"$states")
+    never=$(sed -n 's/^never /refs\/heads\//p' <<<"$states")
     [ -n "$never" ] || return 0
     not_refs=$(sed -n 's/^pushed /^refs\/heads\//p' <<<"$states")
-    count=$(git -C "$d" rev-list --count --max-count="$FINDINGS_CAP" --stdin --not --remotes 2>/dev/null \
-        <<<"$(sed 's/^/refs\/heads\//' <<<"$never")
+    # One walk for the count and the names: each line is the branch through
+    # which that commit was reached.
+    sources=$(git -C "$d" log --no-show-signature --format=%S --max-count="$FINDINGS_CAP" \
+        --stdin --not --remotes 2>/dev/null <<<"$never
 $not_refs") || return 0
-    case "$count" in ''|0|*[!0-9]*) return 0 ;; esac
-    # Name the branches that hold them: at most 5 names from the first 50.
-    while IFS= read -r br; do
-        [ -n "$(git -C "$d" rev-list --max-count=1 --stdin --not --remotes 2>/dev/null <<<"refs/heads/$br
-$not_refs")" ] || continue
-        listed=$((listed + 1))
-        [ "$listed" -le 5 ] || { names+=", …"; break; }
-        names+="${names:+, }$br"
-    done < <(head -n 50 <<<"$never")
+    [ -n "$sources" ] || return 0
+    count=$(grep -c . <<<"$sources")
+    names=$(awk '!seen[$0]++ {
+        if (++n > 5) { out = out ", …"; exit }
+        sub(/^refs\/heads\//, ""); out = out (n > 1 ? ", " : "") $0
+    } END { print out }' <<<"$sources")
     echo "never_pushed|$(capped "$count")|$names"
 }
 
@@ -474,9 +474,8 @@ classify() {
 # timeout there loses the decided block: before Claude Code 2.1.295 a timed-out
 # hook was non-blocking, so an unbounded `rev-list --all --count` over a large
 # object graph would turn the hard block into a deletion. With the
-# registration's `"onFailure": "block"` a timeout blocks instead, but
-# the plugin.json `timeout` (5000) is read as seconds, so in practice it
-# does not fire; the units are tracked separately. Each
+# registration's `"onFailure": "block"` a timeout (15 seconds) blocks instead,
+# without the findings. Each
 # probe below stops at FINDINGS_CAP, so the cost is bounded by the cap rather
 # than by repo size, and a capped value is rendered as "<cap>+".
 FINDINGS_CAP=500
@@ -557,7 +556,7 @@ defer_ask() { ASK_REASON+="${ASK_REASON:+
 
 ask_never_pushed() {
     local abs="$1" rest="${2#never_pushed|}"
-    defer_ask "'$abs' has local branches that were never pushed, and deleting it destroys their commits — they are on no remote-tracking ref and on no other branch:
+    defer_ask "'$abs' has local branches with no sign of a push, and deleting it destroys their commits — they are on no remote-tracking ref:
   commits:  ${rest%%|*}
   branches: ${rest#*|}
 
@@ -649,10 +648,8 @@ check_path() {
 
     # (b) the operand is a PARENT holding repos — bounded scan so a
     # `rm -rf ~/repos` over a large tree stays well inside the hook timeout. A
-    # timeout would block under `"onFailure": "block"` (Claude Code 2.1.295+)
-    # and pass on older clients, but the plugin.json `timeout` (5000) is read
-    # as seconds, so in practice it does not fire; the units are tracked
-    # separately.
+    # timeout (15 seconds) blocks under `"onFailure": "block"` (Claude Code
+    # 2.1.295+) and passes on older clients.
     while IFS= read -r gd; do
         [ -n "$gd" ] || continue
         root=$(dirname "$gd")

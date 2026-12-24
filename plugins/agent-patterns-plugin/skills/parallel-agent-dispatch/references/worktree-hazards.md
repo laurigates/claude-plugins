@@ -118,9 +118,9 @@ target_root=$(git -C "<target-dir>" rev-parse --show-toplevel)
 [ "$session_root" != "$target_root" ] && echo "nested repo — isolate target explicitly"
 ```
 
-`hooks/nested-repo-worktree-note.sh` in this plugin runs that check on a
-dispatch and warns when the prompt names an inner repository (#2371). It reads
-the target from prose, so it can miss one.
+`hooks/nested-repo-worktree-note.sh` in this plugin warns when an isolated
+dispatch from a folder with several repositories names an inner one (#2371). It
+reads the target from prose, so it can miss one.
 
 An isolated session cannot create its way out. On Claude Code 2.1.358, Edit,
 Write and every git command on the nested repository were refused, also on a
