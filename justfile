@@ -556,8 +556,8 @@ export-pi-agents out="dist/pi" model="preserve" model_map="" *plugins:
         --model={{quote(model)}} ${map_args[@]+"${map_args[@]}"} ${flags[@]+"${flags[@]}"} \
         "{{module_directory()}}" "$out"
 
-# Additive: agents you wrote yourself under <target> are preserved — never an
-# rm -rf of a shared directory. No-op with a hint when @tintinweb/pi-subagents is
+# Additive: agents you wrote yourself under <target> are preserved, also one that
+# has the name of ours — never an rm -rf of a shared directory. No-op with a hint when @tintinweb/pi-subagents is
 # absent, because pi ignores .pi/agents/ entirely without it: installing anyway
 # would look like it worked and change nothing.
 # `model` and `model_map` are the same switches as export-pi-agents; trailing
@@ -594,9 +594,12 @@ install-pi-agents target=pi_agents_dir model="preserve" model_map="" *plugins: (
         ui_skip "no subagents in {{ if plugins == "" { "the marketplace" } else { plugins } }} — nothing installed in $target"
         exit 0
     fi
-    mkdir -p "$target"
-    cp "${exported[@]}" "$target/"
-    ui_ok "installed ${#exported[@]} subagent file(s) in $target"
+    placed="$({{harness}} install pi "$tmp/agents" "$target")"
+    kept="$(sed -n 's/^KEPT_COUNT=//p' <<<"$placed")"
+    ui_ok "installed $(( ${#exported[@]} - kept )) subagent file(s) in $target"
+    if [ "$kept" -gt 0 ]; then
+        ui_warn "not from this repo, left alone: $(sed -n 's/^KEPT=//p' <<<"$placed")"
+    fi
     ui_note "project scope .pi/agents/ overrides this; add one with: just install-pi-agents .pi/agents"
 
 # pi never evaluates a Claude Code hook manifest, so the marketplace's safety

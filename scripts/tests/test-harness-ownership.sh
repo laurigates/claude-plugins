@@ -15,8 +15,10 @@
 #   V. OpenCode: a .jsonc is read but not rewritten, a moved checkout keeps the
 #      adapter's options, no config yields only our two keys, 2.x gets nothing
 #   W. setup-pi, -antigravity and -opencode: they keep the user's own agents,
-#      converge to a narrower scope, and refuse OpenCode 2
-# shellcheck disable=SC1091,SC2154  # the fixture sets tmp, home, out, rc and the paths
+#      converge to a narrower scope, and refuse an OpenCode that is too old
+#   X. install-pi-agents, -antigravity-agents and -opencode keep the user's own
+#      agents too, and back up an edited copy of ours before replacing it (#4173)
+# shellcheck disable=SC1091,SC2016,SC2154  # the fixture sets tmp, home, out, rc and the paths; $ in single quotes is jq
 set -uo pipefail
 
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/harness-fixture.sh"
@@ -242,6 +244,36 @@ if command -v just >/dev/null 2>&1; then
   assert "W: opencode loads only its hooks" test "$(find "$home/oc/plugins" -name '*-plugin-hooks.js' | wc -l)" -eq 1
   recipe setup-pi nope-plugin
   assert "W: an unknown plugin exits 2" test "$rc" -eq 2
+
+  echo "=== TEST X: the single-surface install recipes ==="
+  use x
+  mkdir -p "$home/pi/agents" "$home/agy/agents/debug" "$home/oc/agents"
+  printf '%s' "$own" | tee "$home/pi/agents/debug.md" "$home/agy/agents/debug/agent.md" >"$home/oc/agents/debug.md"
+  jq -n '{packages: ["npm:@tintinweb/pi-subagents"]}' >"$home/pi/settings.json"
+  for name in pi-agents antigravity-agents opencode; do
+    recipe "install-$name"
+    assert "X: install-$name exits 0" test "$rc" -eq 0
+    assert "X: install-$name names the agent it left alone" grep -qE '(KEPT=|left alone: )debug' <<<"$out"
+  done
+  for file in pi/agents/debug.md agy/agents/debug/agent.md oc/agents/debug.md; do
+    assert "X: the user's own $file is left alone" test "$(printf '%s' "$own")" = "$(cat "$home/$file")"
+    assert "X: and ours are installed beside it" test -s "$home/${file/debug/test}"
+    printf '\nedited\n' >>"$home/${file/debug/test}"
+  done
+  assert "X: a hook script stays executable" test -x "$(find "$home/oc/hook-scripts" -name branch-protection.sh)"
+  # A narrower install refreshes its own agents and forgets none of the others.
+  recipe install-pi-agents "$home/pi/agents" preserve "" git-plugin
+  recipe install-antigravity-agents git-plugin
+  recipe install-opencode git-plugin
+  for harness_home in pi agy oc; do
+    [ "$harness_home" = oc ] && area=files || area=agents
+    assert "X: $harness_home keeps the wider install's record" \
+      jq -e --arg area "$area" '.[$area] | length > 10' "$home/$harness_home/.claude-plugins-files.json"
+  done
+  recipe install-pi-agents
+  refute "X: an edited copy of ours is replaced" grep -qx edited "$home/pi/agents/test.md"
+  assert "X: and backed up" grep -qx edited "$home/pi/claude-plugins-backup/agents/test.md"
+
   use w2
   export OC_STUB_VERSION=1.18.28
   recipe setup-opencode

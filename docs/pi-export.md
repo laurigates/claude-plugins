@@ -396,8 +396,8 @@ just install-pi-agents ~/.pi/agent/agents preserve "" git-plugin   # only git-pl
 `install-pi-agents` self-skips with a hint when `@tintinweb/pi-subagents` is not
 installed — pi ignores `.pi/agents/` entirely without it, so installing anyway
 would look like it worked and change nothing. Re-running is safe: the copy is
-additive (your own agent files are never removed) and it takes its input from a
-fresh export in a temp dir.
+additive (your own agent files are never removed, and one with the name of ours
+is left alone and named) and it takes its input from a fresh export in a temp dir.
 
 ### What survives, and the two edges that do not
 

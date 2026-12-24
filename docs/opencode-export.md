@@ -434,7 +434,8 @@ just setup-opencode git-plugin macos-plugin        # only these plugins
 ```
 
 `setup-opencode` = `install-opencode` (copies `agents/`, `plugins/`, and
-`hook-scripts/` **additively** — your own agents/plugins are preserved) +
+`hook-scripts/` **additively** — your own agents/plugins are preserved, also an
+agent with the name of ours, which is listed as `KEPT=`) +
 `configure-opencode`, then prints the serve + run next steps. The target
 directory comes from `OPENCODE_CONFIG`; the recipes take plugin names, not a
 positional target.

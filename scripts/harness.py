@@ -5,6 +5,7 @@ Usage:
   harness.py check [HARNESS...] [--offline]     report only, change nothing
   harness.py sync [HARNESS...] [--offline]      fix what is wrong, then re-check it
   harness.py register|unregister pi|opencode    add or remove the skill adapter
+  harness.py install HARNESS SOURCE TARGET      copy an export over an install
 
 HARNESS is pi, agy or opencode. With none named, every installed one is covered
 and the others are reported as skipped; a named one that is missing is an error.
@@ -18,6 +19,10 @@ the second probe passes. It keeps what the user chose: a plugin scope, a
 non-Claude `model:` in an installed pi subagent, a pinned package version, an
 adapter or hook switched off in the harness's own config, and every file and key
 this marketplace did not write. docs/harness-sync.md lists the rules.
+
+`install` is the copy step of the `just install-*` recipes: SOURCE holds the
+exported files, TARGET is where they go. It leaves the user's own files alone as
+`sync` does, but removes nothing, because a recipe may export only some plugins.
 
 --offline skips what needs the network: fetching this checkout, CLI versions,
 package versions.
@@ -184,6 +189,10 @@ def tree_files(folder):
     }
 
 
+def file_modes(folder, names):
+    return {name: (folder / name).stat().st_mode & 0o777 for name in names}
+
+
 def write_bytes(path, content, mode=0o644):
     """Replace a file in one step, so an interrupted run leaves the old one."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -311,7 +320,7 @@ class Files:
         }
         return Drift(missing, changed, sorted(gone | set(retired)), kept)
 
-    def apply(self, wanted, drift, modes=None):
+    def apply(self, wanted, drift, modes=None, keep=False):
         """Write what drifted. A file sync did not write itself is backed up first."""
         record = self.record()
         backups = 0
@@ -330,7 +339,7 @@ class Files:
             while path.parent != self.target and not any(path.parent.iterdir()):
                 path = path.parent
                 path.rmdir()
-        self.remember(wanted)
+        self.remember(wanted, keep)
         text = f"{len(drift.missing) + len(drift.changed)} written"
         if drift.retired:
             text += f", {len(drift.retired)} removed"
@@ -347,17 +356,46 @@ class Files:
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
 
-    def remember(self, wanted):
-        """Record the files that match `wanted`, and only when that changed."""
+    def install(self, wanted, modes):
+        """Write `wanted` beside what is installed; return the user's files kept."""
+        drift = replace(self.drift(wanted), retired=[])
+        return self.apply(wanted, drift, modes, keep=True), drift.kept
+
+    def remember(self, wanted, keep=False):
+        """Record the files that match `wanted`, and only when that changed.
+
+        `keep` leaves the entries of files outside `wanted` in the record.
+        """
         entry = {
             name: digest(content)
             for name, content in wanted.items()
             if (self.target / name).is_file()
             and (self.target / name).read_bytes() == content
         }
+        if keep:
+            others = {k: v for k, v in self.record().items() if k not in wanted}
+            entry = {**others, **entry}
         data = read_json(self.record_path)
         if data.get(self.area) != entry:
             write_json(self.record_path, {**data, self.area: entry})
+
+
+def agent_store(folder):
+    """The exported agents in `folder`, recorded in the directory above it."""
+    return Files(folder, "agents", folder.parent, same_agent)
+
+
+def opencode_store(home):
+    """Exported agents, hook plugins and hook scripts in an OpenCode config dir."""
+    return Files(
+        home,
+        "files",
+        home,
+        # Only exports use the hook file names; agents are compared like the others.
+        lambda name, *content: (
+            not name.startswith("agents/") or same_agent(name, *content)
+        ),
+    )
 
 
 def digest(content):
@@ -404,24 +442,12 @@ class Session:
         self.agy_home = env_path("AGY_CONFIG", "~/.gemini/config")
         self.oc_home = env_path("OPENCODE_CONFIG", "~/.config/opencode")
         self.exports = {}
-        self.pi_agent_store = Files(
-            self.pi_agents, "agents", self.pi_agents.parent, same_agent
-        )
+        self.pi_agent_store = agent_store(self.pi_agents)
         self.pi_hook_store = Files(
             self.pi_hooks, "hooks", self.pi_hooks.parent.parent, lambda *_: True
         )
-        self.agy_agent_store = Files(
-            self.agy_home / "agents", "agents", self.agy_home, same_agent
-        )
-        self.oc_store = Files(
-            self.oc_home,
-            "files",
-            self.oc_home,
-            # Only exports use the hook file names; agents are compared like the others.
-            lambda name, *content: (
-                not name.startswith("agents/") or same_agent(name, *content)
-            ),
-        )
+        self.agy_agent_store = agent_store(self.agy_home / "agents")
+        self.oc_store = opencode_store(self.oc_home)
 
     def export(self, name, build):
         """Generate one export once per run and return its directory."""
@@ -932,7 +958,7 @@ class Session:
 
     def fix_pi_safety_hooks(self):
         source, wanted, retired = self.pi_hooks_wanted()
-        modes = {name: (source / name).stat().st_mode & 0o777 for name in wanted}
+        modes = file_modes(source, wanted)
         done = self.pi_hook_store.apply(
             wanted, self.pi_hook_store.drift(wanted, retired), modes
         )
@@ -1308,7 +1334,7 @@ class Session:
 
     def fix_oc_files(self):
         source, wanted = self.oc_wanted()
-        modes = {name: (source / name).stat().st_mode & 0o777 for name in wanted}
+        modes = file_modes(source, wanted)
         drift = self.oc_store.drift(wanted, self.oc_retired(wanted))
         done = self.oc_store.apply(wanted, drift, modes)
         # install-opencode.sh warns about a second install by this marker.
@@ -1718,6 +1744,22 @@ def run_registration(args):
     return 0
 
 
+def run_install(args):
+    if not args.source.is_dir():
+        raise HarnessError(f"no export at {args.source}")
+    # Absolute first: the record goes in the parent, which `.` has no name for.
+    target = args.target.expanduser().absolute()
+    store = opencode_store if args.adapter == "opencode" else agent_store
+    wanted = tree_files(args.source)
+    modes = file_modes(args.source, wanted)
+    done, kept = store(target).install(wanted, modes)
+    print(f"FILES={done}")
+    print(f"KEPT_COUNT={len(kept)}")
+    if kept:
+        print(f"KEPT={shown_names([label(name) for name in kept])}")
+    return 0
+
+
 def refuse_worktree():
     """Stop a write from a linked worktree, whose content may be unmerged."""
     if (
@@ -1741,6 +1783,10 @@ def main(argv):
         sub.add_argument("--offline", action="store_true")
     for command in ("register", "unregister"):
         commands.add_parser(command).add_argument("adapter", choices=("pi", "opencode"))
+    sub = commands.add_parser("install")
+    sub.add_argument("adapter", choices=HARNESSES, metavar="HARNESS")
+    sub.add_argument("source", type=Path, metavar="SOURCE")
+    sub.add_argument("target", type=Path, metavar="TARGET")
     args = parser.parse_args(argv)
 
     unknown = [name for name in getattr(args, "harness", []) if name not in HARNESSES]
@@ -1749,6 +1795,8 @@ def main(argv):
             f"unknown harness {unknown[0]!r} (choose from {', '.join(HARNESSES)})"
         )
     try:
+        if args.command == "install":
+            return run_install(args)
         if args.command != "check":
             refuse_worktree()
         return (

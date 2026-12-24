@@ -79,8 +79,9 @@ branch, but not changed.
 safety hooks stay in use, so sync keeps them current.
 
 `setup-pi`, `setup-antigravity` and `setup-opencode` record the scope and then run
-this sync, so they follow the same rules. The single-surface `install-*` recipes
-copy without the record and replace an agent of the same name.
+this sync, so they follow the same rules. `install-pi-agents`,
+`install-antigravity-agents` and `install-opencode` use the same record: they
+leave your own agent of the same name alone and say so. They remove nothing.
 
 It refuses to write from a linked worktree, whose content may be unmerged and
 whose path disappears when the branch lands.
