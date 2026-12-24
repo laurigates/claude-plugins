@@ -277,7 +277,7 @@ assert "H exits 0 (rc=$RC)" "$(eq "$RC" 0)"
 assert "H published body ends with the processing section" \
   "$(eq "$(jq -r '.body' "$work/payload.json" | sed '/^$/d' | tail -1)" '- **Closes:** next month.')"
 assert "H published body keeps the agent's text" \
-  "$(jq -r '.body' "$work/payload.json" | grep -qxF 'Findings.' && echo true || echo false)"
+  "$(has_line "$(jq -r '.body' "$work/payload.json")" 'Findings.')"
 assert "H agent file is unchanged" "$(eq "$(cat "$work/body.md")" "$before")"
 
 # --- I: only an exact, open, non-PR title is reused -----------------------------
