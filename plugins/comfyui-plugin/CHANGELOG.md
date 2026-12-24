@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.19](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.18...comfyui-plugin-v1.15.19) (2026-12-24)
+
+
+### Bug Fixes
+
+* **configure-plugin:** generate App-token steps with client-id ([#4192](https://github.com/laurigates/claude-plugins/issues/4192)) ([75a877d](https://github.com/laurigates/claude-plugins/commit/75a877d5e1a175132e7bd38b19ccc9ca9bcfcb9c))
+
 ## [1.15.18](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.17...comfyui-plugin-v1.15.18) (2026-12-24)
 
 

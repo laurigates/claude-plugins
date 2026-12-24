@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/laurigates/claude-plugins/compare/homebrew-plugin-v1.1.1...homebrew-plugin-v1.1.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **configure-plugin:** generate App-token steps with client-id ([#4192](https://github.com/laurigates/claude-plugins/issues/4192)) ([75a877d](https://github.com/laurigates/claude-plugins/commit/75a877d5e1a175132e7bd38b19ccc9ca9bcfcb9c))
+
 ## [1.1.1](https://github.com/laurigates/claude-plugins/compare/homebrew-plugin-v1.1.0...homebrew-plugin-v1.1.1) (2026-12-23)
 
 

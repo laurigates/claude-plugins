@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.6](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.5...foundryvtt-plugin-v1.6.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **configure-plugin:** generate App-token steps with client-id ([#4192](https://github.com/laurigates/claude-plugins/issues/4192)) ([75a877d](https://github.com/laurigates/claude-plugins/commit/75a877d5e1a175132e7bd38b19ccc9ca9bcfcb9c))
+
 ## [1.6.5](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.4...foundryvtt-plugin-v1.6.5) (2026-12-23)
 
 
