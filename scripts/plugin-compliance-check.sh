@@ -1200,6 +1200,22 @@ check_skill_body() {
       issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '--confirmed' (session-end's single question already confirmed the set)")
       has_errors=true
     fi
+    # Issue #3681: with --confirmed nobody reads the draft before it reaches a
+    # public tracker, so the scan and the hold-on-finding outcome must stay.
+    if [ "$skill_name" = "feedback-session" ]; then
+      for token in "scripts/check-issue-draft.sh\" --draft" "references/leak-scan.md" "hold the draft"; do
+        if ! grep -qF -- "$token" "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (drafts are scanned for private detail before filing, issue #3681)")
+          has_errors=true
+        fi
+      done
+      fb_scan_line=$(grep -nF -m1 'scripts/check-issue-draft.sh" --draft' "$skill_file" | cut -d: -f1)
+      fb_file_line=$(grep -nE -m1 '^[[:space:]]*gh issue create ' "$skill_file" | cut -d: -f1)
+      if [ -n "$fb_scan_line" ] && [ -n "$fb_file_line" ] && [ "$fb_scan_line" -gt "$fb_file_line" ]; then
+        issues+=("❌ ${plugin}/${skill_name}: the leak scan must come before 'gh issue create' (issue #3681)")
+        has_errors=true
+      fi
+    fi
 
     # Regression (PR #2987 review): session-spinup must not hide a truncated
     # zero. DISCUSSIONS_UNANSWERED=0 with DISCUSSIONS_TRUNCATED=true is a floor

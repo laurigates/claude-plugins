@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # check-issue-draft.sh — scan a drafted GitHub issue body before it is filed.
 #
-# session-workflow-capture runs this over every draft. A draft bound for a
+# This file ships twice, byte for byte: in session-plugin/scripts/ (edit here)
+# and in feedback-plugin/scripts/ (copy it over), because an installed plugin
+# cannot reach another plugin's files. scripts/tests/test-issue-draft-scan-copies.sh
+# fails when the two differ.
+#
+# session-workflow-capture and feedback-session run it over every draft. A draft bound for a
 # public, generic tracker (--audience public) must carry nothing tied to the
 # session, the machine or the calling repository; a draft bound for the calling
 # repository itself (--audience project) is checked for secrets and session

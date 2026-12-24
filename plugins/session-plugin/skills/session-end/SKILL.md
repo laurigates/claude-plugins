@@ -3,7 +3,7 @@ name: session-end
 description: End-of-session orchestrator. Runs reversible wrap/distill/taskwarrior work at once, asks once for outward filings. Use when winding down a session.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(just --list), Bash(just -g --list), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Skill, AskUserQuestion, TodoWrite
 created: 2026-06-10
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -212,7 +212,8 @@ taskwarrior sync), passing the Step 1 survey so it doesn't re-survey:
    with the findings collected in Step 1, minus any workflow friction item 5
    already filed. It files the ones that survive
    dedup without its own review step. If it cannot resolve the target repo
-   without asking, it returns the findings as `DEFERRED:` lines instead. If
+   without asking, it returns the findings as `DEFERRED:` lines instead, and
+   so it does with a draft its leak scan flagged. If
    the feedback plugin isn't installed, note it and skip.
 
 ### Step 4: One question for the Ask lane
@@ -253,6 +254,9 @@ Then run the approved items:
 - **Workflow capture deferrals** — file each selected draft from the path its
   `DEFERRED:` line names (`gh issue create -R <tracker> --body-file <path>`);
   its scripted scan already passed.
+- **Feedback deferrals with a draft path** — the leak scan flagged them, so
+  never file them as they are: rewrite, rescan and confirm per
+  `feedback-plugin:feedback-session`'s leak-scan reference.
 - **Everything else** — apply as described by its owning skill.
 
 Never end the turn on a freeform "y/n" text question — ending the turn
