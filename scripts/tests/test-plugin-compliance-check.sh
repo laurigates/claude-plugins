@@ -1660,6 +1660,28 @@ assert_contains "util consolidation: recommends an anchored script grant" \
   "$out_util" 'Bash(bash ${CLAUDE_SKILL_DIR}/scripts/<name>.sh *)'
 rm -rf "$util_dir"
 
+# --- mcp-server-authoring checklist keeps its two safety items (#4060) --------
+# THE SEMANTIC INVARIANT UNDER TEST: the items are on the checklist. The same
+# words in a step do not count, so each red case keeps them in the prose.
+MCP_PROSE='Set ToolAnnotations. See references/write-confirmation.md.'
+MCP_ANNOT='- [ ] Every tool sets `ToolAnnotations`.'
+MCP_WRITE='- [ ] Writes use a token pair (references/write-confirmation.md).'
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_ANNOT"$'\n'"$MCP_WRITE"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: both checklist items exit 0" "$rc_mcp" "0"
+assert_absent "mcp-server-authoring: compliant checklist raises no #4060 issue" "$out_mcp" "#4060"
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_WRITE"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: no annotation item exits 1" "$rc_mcp" "1"
+assert_contains "mcp-server-authoring: the missing annotation item is named" \
+  "$out_mcp" "an item naming 'ToolAnnotations'"
+make_named_skill mcp-server-authoring "$MCP_PROSE"$'\n\n'"$MCP_ANNOT"
+run_check; out_mcp="$OUT"; rc_mcp="$RC"
+assert_eq "mcp-server-authoring: no write-confirmation item exits 1" "$rc_mcp" "1"
+assert_contains "mcp-server-authoring: the missing write item is named" \
+  "$out_mcp" "an item naming 'references/write-confirmation.md'"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/mcp-server-authoring"
+
 echo "---"
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
