@@ -83,7 +83,8 @@ a minute after its required check finished):
 3. `mcp__github__enable_pr_auto_merge` with `mergeMethod` from
    `pr-merge-method.py`'s rule table. The tool does nothing when the PR is
    already mergeable (clean status); merge that PR with
-   `mcp__github__merge_pull_request` instead.
+   `mcp__github__merge_pull_request` instead, with `expectedHeadSha` set to
+   the head SHA read after step 2.
 4. Block until it lands: poll `git ls-remote origin refs/heads/main` every 10 s
    until the SHA changes from the previous merge's. There is no `gh pr checks`
    or `gh run watch` to block on, and polling `pull_request_read` adds every
