@@ -195,7 +195,13 @@ the load test never overlaps the idle-latency series.
   exists with the same gateway MAC and subnet but another known DHCP server,
   the run reports `anom.baseline_drift` ERROR and holds the baseline until
   `--baseline=accept`. Another subnet behind the same gateway MAC (guest Wi-Fi,
-  a VLAN) is a separate network and starts its own baseline.
+  a VLAN) is a separate network and starts its own baseline. A failover pair
+  raises the ERROR once per server, until each is accepted.
+- Limits: a rogue router that changes both the gateway MAC and the DHCP server
+  looks the same as another site with your addressing, so it is a first run; the
+  message says a known network uses that subnet. An accepted server stays trusted
+  after you retire it. A baseline written before the DHCP check existed may
+  already contain a rogue server: if in doubt, delete the cache directory.
 - First run on a network: baseline written, `INFO`. Exception: when a stored
   baseline has the same subnet (and DHCP server, when known) but a different
   gateway MAC, the run reports `anom.gateway_mac` `WARN` and holds the
