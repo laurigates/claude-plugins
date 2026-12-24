@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.2...github-actions-plugin-v2.0.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **github-actions-plugin:** pass --allowedTools as one value in examples ([5e067b0](https://github.com/laurigates/claude-plugins/commit/5e067b06f97f010212c544713aadf187c56f4784)), refs [#4020](https://github.com/laurigates/claude-plugins/issues/4020)
+
 ## [2.0.2](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.1...github-actions-plugin-v2.0.2) (2026-12-23)
 
 
