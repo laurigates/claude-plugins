@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.68.0",
+      "version": "2.69.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.26.2",
+      "version": "2.27.0",
       "author": {
         "name": "Lauri Gates"
       },
