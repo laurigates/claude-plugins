@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.26.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.25.1...hooks-plugin-v2.26.0) (2026-12-24)
+
+
+### Features
+
+* **git-plugin:** clean up after merged PRs and report jobs that never ran ([#4193](https://github.com/laurigates/claude-plugins/issues/4193)) ([8b17edd](https://github.com/laurigates/claude-plugins/commit/8b17edda25fb326150076a73c9cd1a2671fb1c86))
+
 ## [2.25.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.25.0...hooks-plugin-v2.25.1) (2026-12-23)
 
 

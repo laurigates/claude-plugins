@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.31.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.2...testing-plugin-v3.31.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** restore file modes and report every teeth-check error ([#4196](https://github.com/laurigates/claude-plugins/issues/4196)) ([236a880](https://github.com/laurigates/claude-plugins/commit/236a8807a55fb276ba1165ecfb0698b7e561f91f))
+
 ## [3.31.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.1...testing-plugin-v3.31.2) (2026-12-24)
 
 
