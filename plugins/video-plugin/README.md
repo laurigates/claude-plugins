@@ -72,6 +72,7 @@ just test-skill-scripts
 
 runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib),
 `video-timeline-bar` (uv, ffmpeg and a `.ttf` font; skipped without them),
-`video-beat-glow` (needs uv; node for the tuner check) and `video-demo-trailer`
-(storyboard rules with the stdlib; the render and the output check on generated
-clips, skipped without ffmpeg and ImageMagick).
+`video-beat-glow` (needs uv; node for the tuner check), `video-add-music`
+(ffmpeg; skipped without it) and `video-demo-trailer` (storyboard rules with
+the stdlib; the render and the output check on generated clips, skipped without
+ffmpeg and ImageMagick).
