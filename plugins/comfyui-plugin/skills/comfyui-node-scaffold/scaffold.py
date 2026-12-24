@@ -2672,8 +2672,9 @@ BANNER_SVG = """\
 #
 # Each alert body ends with a hidden `<!-- registry-health ver=… problem=…
 # phantom=… resolved=… findings=… -->` marker, where `resolved` is the version
-# /install returns and `findings` is a 12-character sha256 prefix of the scan
-# findings (#3704). Only markers the github-actions bot wrote are read, so a
+# /install returns (when that request fails, the one the newest marker recorded)
+# and `findings` is a 12-character sha256 prefix of the scan findings (#3704).
+# Only markers the github-actions bot wrote are read, so a
 # person quoting one cannot reset the dedupe. A scheduled run whose verdict
 # matches the newest marker on the open issue posts nothing, and an unchanged
 # `flagged` verdict exits 0 with a ::warning:: (the commit status stays
@@ -2803,7 +2804,7 @@ jobs:
           highest=$(jq -r '.[] | select(.status == "NodeVersionStatusActive"
               or .status == "NodeVersionStatusFlagged"
               or .status == "NodeVersionStatusPending") | .version' versions.json | sort -V | tail -1)
-          body=$(mktemp); problem=""; findings=""; resolved=""
+          body=$(mktemp); problem=""; findings=""; resolved=""; install_unread=""
 
           if [ -z "$status" ]; then
             problem="missing"
@@ -2839,6 +2840,9 @@ jobs:
               installs="\`/install\` resolves to **\`${resolved}\`**${resolved_note}"
             else
               installs="the version \`/install\` resolves to could not be read (request failed)"
+              # With no installable version listed, an empty answer is the truth
+              # rather than a failed read.
+              [ -z "$highest" ] || install_unread=1
             fi
             listing=""
             remedy="- If a false positive, request re-review via Comfy-Org (registry-backend#180); a new publish re-runs the scan."
@@ -2928,13 +2932,8 @@ jobs:
             # fallback and a digest of the findings are part of the verdict: a
             # re-scan or a moved fallback is news even under the same problem.
             findings_digest=$(printf '%s' "$findings" | sha256sum | cut -c1-12)
-            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} resolved=${resolved:-none} findings=${findings_digest} -->"
-            title="Registry: release ${ver} not healthy (${problem})"
-            { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
-            unchanged=""
-            if [ -z "$existing" ]; then
-              gh issue create --title "$title" --label "$ISSUE_LABEL" --label "$TYPE_LABEL" --body-file "$body"
-            else
+            last=""
+            if [ -n "$existing" ]; then
               # Newest marker this workflow wrote, from the issue body or any
               # comment. Only the bot's entries count (gh names it app/github-actions
               # on the body, github-actions on comments), so a person quoting an
@@ -2945,6 +2944,21 @@ jobs:
                         | select(contains("<!-- registry-health ")))
                   | last // ""')
               last=$(grep -oE '<!-- registry-health [^>]*-->' <<<"$alerts" | tail -n1 || true)
+            fi
+            # A failed /install request says nothing about the fallback, so keep
+            # the last one reported: otherwise the failure and the recovery after
+            # it would each read as a moved fallback and post an alert.
+            marker_resolved="$resolved"
+            if [ -n "$install_unread" ]; then
+              marker_resolved=$(sed -nE 's/.* resolved=([^ ]+) .*/\1/p' <<<"$last")
+            fi
+            marker="<!-- registry-health ver=${ver} problem=${problem} phantom=${phantom:-none} resolved=${marker_resolved:-none} findings=${findings_digest} -->"
+            title="Registry: release ${ver} not healthy (${problem})"
+            { echo "_Detected by the registry-health workflow on $(date -u +%FT%TZ)._"; echo "$marker"; } >> "$body"
+            unchanged=""
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --label "$ISSUE_LABEL" --label "$TYPE_LABEL" --body-file "$body"
+            else
               if [ "$last" = "$marker" ]; then
                 unchanged=1
                 echo "::notice::same verdict as the last alert on #${existing} (${ver} ${problem}); not commenting again"

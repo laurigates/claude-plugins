@@ -75,6 +75,11 @@
 #       trusts only the bot (#3704): Flagged with changed findings under the
 #       same verdict comments once (21); Banned whose fallback moved comments
 #       once (22); a laurigates comment quoting an older marker is ignored (23).
+#   24-26. A failed /install request is not a moved fallback: an unchanged Flagged
+#       verdict stays quiet and exits 0 while /install is down (24), and a comment
+#       posted meanwhile for new findings keeps the last fallback in its marker, so
+#       the recovery stays quiet too (25). A Banned version left with no installable
+#       version is a real change and still comments (26).
 #
 # Requires python3 and jq; SKIPs cleanly when unavailable.
 
@@ -806,6 +811,44 @@ CASE_DIR="${WORK}/flagged-quoted"
 rc="$(run_case 0.1.33)"
 check "23: a human comment quoting an older marker is ignored" "0" "$(gh_called 'issue comment')"
 check "23: ...and the unchanged Flagged run still exits 0" "0" "$rc"
+
+# --------------------------------------------------------------------------- #
+# 24-26. /install unreachable on a repeat run (found in review of
+#     comfyui-sampler-info#140). The marker recorded `resolved=none`, so one failed
+#     request read as a moved fallback: a duplicate alert and a red run, then the
+#     same again when /install recovered.
+# --------------------------------------------------------------------------- #
+# 24. Flagged, nothing changed except that /install fails -> no comment, exit 0.
+mkdir -p "${WORK}/flagged-noinstall" && cp -R "${WORK}/flagged/fixture" "${WORK}/flagged-noinstall/fixture"
+rm "${WORK}/flagged-noinstall/fixture/install.json"
+open_issue flagged-noinstall 113 "$FLAGGED_ALERT"
+CASE_DIR="${WORK}/flagged-noinstall"
+rc="$(run_case 0.1.33)"
+check "24: a failed /install request posts no duplicate alert" "0" "$(gh_called 'issue comment')"
+check "24: ...and the unchanged Flagged run exits 0" "0" "$rc"
+
+# 25. New findings while /install fails -> one comment; the recovery adds none.
+mkdir -p "${WORK}/refindings-noinstall" && cp -R "${WORK}/flagged-refindings/fixture" "${WORK}/refindings-noinstall/fixture"
+rm "${WORK}/refindings-noinstall/fixture/install.json"
+CASE_DIR="${WORK}/refindings-noinstall"
+rc="$(run_case 0.1.33)"
+check "25: new findings still comment while /install fails" "1" "$(gh_called 'issue comment')"
+check "25: ...and the body says the version could not be read" "1" "$(body_has 'could not be read')"
+mkdir -p "${WORK}/refindings-recovered" && cp -R "${WORK}/flagged-refindings/fixture" "${WORK}/refindings-recovered/fixture"
+open_issue refindings-recovered 113 "$FLAGGED_ALERT" "$(cat "${WORK}/refindings-noinstall/log/body.md")"
+CASE_DIR="${WORK}/refindings-recovered"
+rc="$(run_case 0.1.33)"
+check "25: /install recovering with the same fallback posts nothing" "0" "$(gh_called 'issue comment')"
+check "25: ...and exits 0" "0" "$rc"
+
+# 26. No installable version is left, so /install has nothing to return: that is a
+#     moved fallback, not a failed read.
+mkdir -p "${WORK}/banned-nofallback" && cp -R "${WORK}/banned-noinstall/fixture" "${WORK}/banned-nofallback/fixture"
+open_issue banned-nofallback 49 "$BANNED_ALERT"
+CASE_DIR="${WORK}/banned-nofallback"
+rc="$(run_case 0.1.30)"
+check "26: Banned losing its last installable version comments once" "1" "$(gh_called 'issue comment')"
+check "26: ...and exits 1" "1" "$rc"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1
