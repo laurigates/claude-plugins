@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.66.2",
+      "version": "2.67.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -246,7 +246,7 @@
       "name": "code-quality-plugin",
       "source": "./plugins/code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.31.5",
+      "version": "1.31.6",
       "author": {
         "name": "Lauri Gates"
       },
