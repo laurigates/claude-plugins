@@ -261,6 +261,25 @@ for gate in 'rm calc.py' 'chmod 000 calc.py' 'rm calc.py; mkdir calc.py; rmdir c
   eq "H18 $gate: tree" "$(git status --porcelain)" ""
 done
 
+# A baseline that puts a link to an identical copy in place of the target would send
+# the mutant into that copy.
+for link in 'ln -s' ln; do
+  cp calc.py "$sandbox/copy.py"
+  run --replace calc.py 'n >= 3' 'n > 3' -- sh -c "rm calc.py; $link '$sandbox/copy.py' calc.py"
+  has_part "H19 $link" "TYPE=gate_edits_target"
+  hasnt "H20 $link: no verdict" "MUTANT="
+  has "H21 $link" "RESTORED=true"
+  eq "H22 $link: the copy" "$(cat "$sandbox/copy.py")" "$fixed"
+  eq "H23 $link: tree" "$(git status --porcelain)" ""
+  # The same during a mutant: the restore leaves the linked file alone.
+  printf 'victim\n' >"$sandbox/copy.py"
+  run --replace calc.py 'n >= 3' 'n > 3' -- \
+    sh -c "grep -q '>= 3' calc.py || { rm calc.py; $link '$sandbox/copy.py' calc.py; exit 1; }"
+  has_part "H24 $link" "TYPE=changed_during_run"
+  eq "H25 $link: the linked file" "$(cat "$sandbox/copy.py")" victim
+  eq "H26 $link: content" "$(cat calc.py)" "$fixed"
+done
+
 # --- I. a file edited by someone else during the run is kept aside ---
 run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || { echo "# mine" >>calc.py; exit 1; }'
 eq "I1 exit" "$RC" 1
@@ -351,6 +370,33 @@ for step in ("apply", "restore"):
             Path.write_bytes = real_write
         if not snapshot.restore() or target.read_bytes() != b"original\n" or report.issues:
             sys.exit(f"{step} cut at {size}: {target.read_bytes()} {report.issues}")
+
+# With several targets, restoring the first must not forget the unfinished second.
+work = Path(tempfile.mkdtemp(dir=sys.argv[2]))
+pair = [work / "a.txt", work / "b.txt"]
+for target in pair:
+    target.write_bytes(b"original\n")
+report = teeth.Report()
+snapshot = teeth.Snapshot(pair, work, report)
+
+
+def stop_in_second(path, data):
+    if path == pair[1]:
+        real_write(path, data[:2])
+        raise teeth.Interrupted(15)
+    return real_write(path, data)
+
+
+Path.write_bytes = stop_in_second
+try:
+    snapshot.apply(dict.fromkeys(pair, b"mutant\n"))
+    sys.exit("not interrupted")
+except teeth.Interrupted:
+    pass
+finally:
+    Path.write_bytes = real_write
+if not snapshot.restore() or report.issues or any(p.read_bytes() != b"original\n" for p in pair):
+    sys.exit(f"two targets: {[p.read_bytes() for p in pair]} {report.issues}")
 PY
 }
 if cut_short; then ok; else bad "I9b a write cut short by a signal is not reported as an edit"; fi

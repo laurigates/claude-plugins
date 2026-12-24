@@ -180,8 +180,9 @@ class Snapshot:
         self.original = {path: path.read_bytes() for path in targets}
         self.mode = {path: stat.S_IMODE(path.stat().st_mode) for path in targets}
         self.expected = dict(self.original)
-        self.writing: Path | None = None  # set while a write of ours is unfinished
-        self.previous = b""  # what that write replaces
+        self.inode = {path: path.stat().st_ino for path in targets}
+        # Writes of ours that are unfinished, and the content each one replaces.
+        self.writing: dict[Path, bytes] = {}
         self.kept = 0  # edits by others saved so far
         for number, path in enumerate(targets, 1):
             shutil.copy2(path, self.dir / f"{number}-{path.name}")
@@ -190,20 +191,28 @@ class Snapshot:
         # Build tools and Python's bytecode cache compare whole-second mtimes, so
         # every write moves the mtime on; otherwise a fast run reuses stale output.
         mtime = max(time.time(), path.stat().st_mtime + 1)
-        self.previous = self.expected[path]
-        self.writing = path
+        self.writing[path] = self.expected[path]
         self.expected[path] = data
         path.write_bytes(data)
         os.utime(path, (mtime, mtime))
-        self.writing = None
+        del self.writing[path]
+
+    def is_shared(self, path: Path) -> bool:
+        """True when path was replaced by a link, so a write reaches another file."""
+        info = path.lstat()
+        return stat.S_ISLNK(info.st_mode) or (
+            stat.S_ISREG(info.st_mode)
+            and info.st_nlink > 1
+            and info.st_ino != self.inode[path]
+        )
 
     def _is_ours(self, path: Path, current: bytes) -> bool:
         """True when nobody else changed the file since our last write to it."""
         if current == self.expected[path]:
             return True
         # A signal can stop our write before it starts or partway through.
-        return path == self.writing and (
-            current == self.previous or self.expected[path].startswith(current)
+        return path in self.writing and (
+            current == self.writing[path] or self.expected[path].startswith(current)
         )
 
     def apply(self, content: dict[Path, bytes]) -> None:
@@ -226,13 +235,12 @@ class Snapshot:
         for path, original in self.original.items():
             try:
                 current = None
-                if path.is_symlink():  # a target never is one: do not write through it
-                    link = os.readlink(path)
+                if os.path.lexists(path) and self.is_shared(path):
                     path.unlink()
                     self.report.add(
                         "ERROR",
                         "changed_during_run",
-                        f"{path} was replaced by a link to {link}; the link is removed",
+                        f"{path} was replaced by a link to another file; the link is removed",
                     )
                 if path.exists():
                     mode = stat.S_IMODE(path.stat().st_mode)
@@ -251,6 +259,7 @@ class Snapshot:
                 if current is None:
                     self.expected[path] = b""
                     path.touch(mode=0o600)
+                    self.inode[path] = path.stat().st_ino
                 if current == original:
                     self.expected[path] = original
                 else:
@@ -588,7 +597,7 @@ def run_mutants(
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
     for path, original in snapshot.original.items():
         try:
-            unchanged = path.read_bytes() == original
+            unchanged = path.read_bytes() == original and not snapshot.is_shared(path)
         except OSError:
             unchanged = False
         if not unchanged:
