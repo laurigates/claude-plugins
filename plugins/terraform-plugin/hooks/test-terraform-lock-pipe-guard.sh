@@ -198,7 +198,15 @@ assert_nudged 'mise run tf:plan | sed 20q' 'mise run tf:plan | sed 20q'
 assert_nudged 'terragrunt run-all plan | head' 'terragrunt run-all plan | head'
 assert_nudged 'cd infra && just apply | grep -q Apply' 'just apply after cd'
 
+assert_nudged 'somerunner tofu plan | head' 'unlisted program with the command as plain words may be a runner (#3992)'
+assert_nudged './run.sh -v terraform -chdir=infra apply | grep -m1 x' 'unlisted runner: options before and after the program'
+
 echo "=== allow: the remedy and readers that consume everything ==="
+assert_allowed 'somerunner tofu plan -lock=false | head' 'unlisted runner: no lock taken'
+assert_allowed 'somerunner tofu validate | head' 'unlisted runner: not a lock-taking subcommand'
+assert_allowed 'somerunner "tofu" plan | head' 'unlisted runner: a quoted word is data'
+assert_allowed 'man terraform plan | head' 'known data program: the words are operands'
+assert_allowed 'rg tofu plan | head' 'known data program: search operands'
 
 assert_allowed 'tofu plan > tmp/plan.txt 2>&1' 'the remedy: redirect to a file'
 assert_allowed 'mkdir -p tmp && tofu plan -no-color > tmp/tf-plan.txt 2>&1' 'the remedy as prescribed'
@@ -217,7 +225,6 @@ assert_allowed 'echo tofu plan | head' 'tofu as an argument to echo'
 assert_allowed 'rg tofu plan | head' 'tofu as an rg pattern'
 assert_allowed 'ls terraform plan | head' 'terraform as an ls operand'
 assert_allowed 'find terraform -name plan | head' 'terraform as a find path'
-assert_allowed 'somerunner tofu plan | head' 'unlisted runner without --: tofu is an argument'
 assert_allowed 'tofu plan | tee tmp/plan.txt' 'tee alone reads everything'
 assert_allowed 'tofu plan | tail -40' 'tail reads everything'
 assert_allowed 'tofu plan | grep Plan' 'grep without -m/-q reads everything'
@@ -245,6 +252,17 @@ assert_allowed 'echo hello' 'unrelated command'
 
 run_hook ''
 if [ "$RC" -eq 0 ] && [ -z "$OUT" ]; then pass; else fail "empty command — expected silent exit 0, got $RC: $OUT"; fi
+
+echo "=== nesting and size (#3992) ==="
+# Parents come from one stack pass over the sorted nodes; the former pairwise
+# search took minutes on a script of a thousand commands.
+assert_allowed 'echo "$(echo "$(tofu plan)" )" | head' 'nested substitutions capture tofu before the pipe'
+assert_blocked 'echo "$(echo a; echo "$(tofu plan | head)")"; echo b' 'pipe inside a nested substitution after a sibling'
+assert_blocked 'echo "$(date)" "$(id)"; tofu plan | head' 'pipe after a command with two closed substitutions'
+BIG_SCRIPT=$(for ((n = 0; n < 1000; n++)); do printf 'echo a%d\n' "$n"; done; printf 'tofu plan | head\n')
+SECONDS=0
+assert_blocked "$BIG_SCRIPT" 'a 1,000-command script is still classified'
+if [ "$SECONDS" -lt 20 ]; then pass; else fail "a 1,000-command script took ${SECONDS}s"; fi
 
 echo "=== the parser is really the classifier (fail-open, and it is present) ==="
 
