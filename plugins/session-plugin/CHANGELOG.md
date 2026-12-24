@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.23.0...session-plugin-v1.23.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **session-plugin:** say how to ask in a harness without AskUserQuestion ([0af86b0](https://github.com/laurigates/claude-plugins/commit/0af86b04684e38e2d11109a29f66b6503316da08)), refs [#4006](https://github.com/laurigates/claude-plugins/issues/4006)
+
 ## [1.23.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.22.1...session-plugin-v1.23.0) (2026-12-23)
 
 
