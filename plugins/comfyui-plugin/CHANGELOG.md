@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.18](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.17...comfyui-plugin-v1.15.18) (2026-12-24)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** stop generated packs pinning the host's frontend ([#4190](https://github.com/laurigates/claude-plugins/issues/4190)) ([5b56bab](https://github.com/laurigates/claude-plugins/commit/5b56bab0f030ee776ed59ea500e5740451246d97))
+
 ## [1.15.17](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.16...comfyui-plugin-v1.15.17) (2026-12-23)
 
 
