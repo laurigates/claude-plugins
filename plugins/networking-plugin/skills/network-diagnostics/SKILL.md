@@ -1,11 +1,11 @@
 ---
 created: 2026-01-01
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: network-diagnostics
 description: Network connectivity and latency diagnostics. Use when tracing routes, comparing ping latency across endpoints, or inspecting local socket/port usage.
 user-invocable: false
-allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(lsof *), Bash(ping *), Bash(traceroute *), Bash(mtr *), Bash(ip *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(lsof *), Bash(ping *), Read, Grep, Glob, TodoWrite
 ---
 
 # Network Diagnostics
