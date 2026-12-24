@@ -34,6 +34,9 @@ on:
       # the parity gate exists to catch — matched no trigger (#2221). Kept
       # generic: other plugins will grow template directories too.
       - 'plugins/*-plugin/templates/**'
+      # test-prose-check-ai-tells.sh reads the vale configs, where Renovate bumps
+      # the pinned style release.
+      - 'plugins/prose-plugin/styles/**'
       # `scripts/**`, not the former per-file list: the runner now discovers
       # repo-root `scripts/tests/test-*.sh` too (#2333), so a PR changing only
       # `scripts/check-foo.sh` + its self-test must fire this workflow or the
@@ -129,6 +132,7 @@ on:
       - 'plugins/*-plugin/schemas/**'
       - 'plugins/*-plugin/hooks/**'
       - 'plugins/*-plugin/templates/**'
+      - 'plugins/prose-plugin/styles/**'
       - 'scripts/**'
       - '.github/ISSUE_TEMPLATE/**'
       - 'experiments/**'
@@ -311,6 +315,17 @@ jobs:
           rm -rf "$tmp_dir"
           # Fail here, not 300 tests later, if the install is still incomplete.
           test -f "$HOME/.local/share/doc/task/rc/default.theme"
+
+      # vale and the style packages prose-check runs, for the control fixture that
+      # proves every enabled rule still fires. The installer pins and verifies the
+      # release. The prose-check run fetches the packages once, here: the suites
+      # run in parallel and would otherwise fetch into the same directory.
+      - name: Install vale and its style packages
+        run: |
+          bash plugins/prose-plugin/skills/prose-check/scripts/install-prose-tools.sh vale
+          PROSE_CHECK_AUTO_INSTALL=0 bash plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh README.md \
+            | tee "$RUNNER_TEMP/prose.out" | grep '^VALE_'
+          grep -qx 'VALE_PACKAGES=house+write-good+proselint+avoid-ai-writing' "$RUNNER_TEMP/prose.out"
 
       - name: Put installed tools on PATH
         run: |

@@ -68,6 +68,12 @@ plugins/hooks-plugin/hooks/test-secret-protection.sh
 # pins that this entry turns such a run into an ERROR.
 plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh
 
+# vale  (workflow: "Install vale and its style packages")
+#
+# A renamed or emptied rule in a new avoid-ai-writing release looks like clean
+# prose, and this fixture is the only thing that notices on a Renovate bump PR.
+plugins/prose-plugin/skills/prose-check/scripts/tests/test-prose-check-ai-tells.sh
+
 # uv  (workflow: "Set up uv")
 plugins/blueprint-plugin/scripts/tests/test-check-manifest-schema.sh
 
