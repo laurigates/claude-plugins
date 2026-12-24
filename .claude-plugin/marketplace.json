@@ -927,7 +927,7 @@
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
       "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
-      "version": "1.7.2",
+      "version": "1.8.0",
       "author": {
         "name": "Lauri Gates"
       },
