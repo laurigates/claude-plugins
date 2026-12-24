@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.6](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.5...code-quality-plugin-v1.31.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **code-quality-plugin:** use the ty flag that exists in code-lint ([c8b7c7a](https://github.com/laurigates/claude-plugins/commit/c8b7c7a809e2d8e5a64c2bc150df400ed359573b))
+
 ## [1.31.5](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.4...code-quality-plugin-v1.31.5) (2026-12-23)
 
 
