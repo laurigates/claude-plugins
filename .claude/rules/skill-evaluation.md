@@ -27,7 +27,7 @@ tiers always; reserve the expensive tier for a small golden set.
 | 0 — static | free | all skills | every PR | `scripts/plugin-compliance-check.sh`, the lints |
 | 1 — deterministic evals | ~free (no judge) | skills with an `evals.json` | CI on changed skill | `plugins/evaluate-plugin/scripts/grade_deterministic.py` |
 | 1.5 — trigger evals | cents (haiku, killed at first `Skill` call) | skills with a `triggers` block | on description edits; manual | `run_trigger_evals.py`, `/evaluate:skill --triggers-only` |
-| 2 — cross-model matrix | budgeted | **golden set only**, opus/sonnet/haiku/fable | three canaries a month in rotation; all on model release | `/evaluate:matrix`, `render_matrix_report.py` |
+| 2 — cross-model matrix | budgeted | **golden set only**, opus/sonnet/haiku/fable | monthly + on model release; one CI job per canary | `/evaluate:matrix`, `render_matrix_report.py` |
 
 Tier 0 catches structural rot for free. Tier 1.5 asks whether description
 routing picks the skill (recall) and leaves its near-misses alone (false
@@ -90,8 +90,8 @@ Tier 0/1.
   one model generation and `fable/low` on another are not the same treatment.
 - **Cache the baseline per model-version** — baseline only changes when the
   model changes, so a skill edit re-runs only the with-skill side.
-- **Trigger on cadence, not per-PR** — monthly cron (three canaries, rotating)
-  plus a manual run with `canaries: all` whenever a new model ships. Tier 2 is too expensive for the per-PR path.
+- **Trigger on cadence, not per-PR** — monthly cron plus a manual run whenever a
+  new model ships. Tier 2 is too expensive for the per-PR path.
 
 ## When to apply this
 

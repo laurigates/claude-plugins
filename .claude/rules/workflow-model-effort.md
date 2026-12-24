@@ -104,7 +104,7 @@ Every non-interactive workflow prompt (all rows except `claude.yml` @mentions) r
 | `scheduled-audits.yml` | `opus` / `low` | Data pre-computed; Claude only formats |
 | `skill-splitter.yml` | `opus` / `low` | Mechanical content split |
 | `research-radar.yml` | `opus` / `medium` | Judging paper relevance is real reasoning |
-| `golden-set-evaluation.yml` | `opus` / `medium` | Cross-model sweep; interpreting the delta is real judgment (three canaries a month, turn cap from `scripts/golden-set-rotation.sh`) |
+| `golden-set-evaluation.yml` | `opus` / `medium` | Cross-model sweep; interpreting the delta is real judgment (one job per canary, `--max-turns 90` each, #4031) |
 | `workflow-model-audit.yml` | `opus` / `medium` | Recommends effort changes from run health and sampled output (`--max-turns 60`, #2493) |
 | `changelog-review.yml` | — | **Out of scope**: invocation lives in the external `laurigates/.github` reusable workflow (`reusable-changelog-review.yml`), pinned there to opus/medium via input defaults (severity triage, the #1638 deprecation-miss class); the guard skips the thin caller (classification, not allowlist) |
 | `obsidian-cli-changelog.yml` | `opus` / `medium` | Structured doc-to-skill transformation |

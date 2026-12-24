@@ -30,7 +30,7 @@ skills still effective, and which model are they effective on?":
 |------|------|-------|---------|
 | 0 — static | free | all 348 skills | every PR (`plugin-compliance-check.sh`, lints) |
 | 1 — deterministic evals | ~free (no judge) | skills with `evals.json`, single active model | CI on changed skill |
-| 2 — cross-model matrix | budgeted | **golden set only**, opus/sonnet/haiku | three canaries a month in rotation; all on model release |
+| 2 — cross-model matrix | budgeted | **golden set only**, opus/sonnet/haiku | monthly + on model release |
 
 Tier 0 catches structural rot for free. Tier 2 is the only thing that costs
 tokens, and it is bounded to the golden set.
@@ -90,7 +90,7 @@ model now does it unaided (redundant) or now does it worse (needs adjusting).
 - Single-turn prompts, version-controlled fixtures (`evals.json`).
 - **Baseline cached per model-version** — baseline only changes when the model
   changes, so a skill edit re-runs only the with-skill side.
-- Trigger: monthly cron over three rotating canaries + manual "new model dropped" run over all of them.
+- Trigger: monthly cron + manual "new model dropped" run.
 
 > Note: testing a skill *on* haiku here is unrelated to the repo ban on
 > `model: haiku` in skill frontmatter. We evaluate the skill across models; we
