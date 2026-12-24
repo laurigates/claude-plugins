@@ -83,15 +83,29 @@ export interface ChecklistDeps {
     data: string,
     binding: "tui.select.up" | "tui.select.down" | "tui.select.confirm" | "tui.select.cancel",
   ) => boolean;
+  /** Terminal height; the list scrolls to fit it. */
+  terminalRows: () => number;
   requestRender: () => void;
   /** Ticked row indexes in row order, or undefined when dismissed. */
   done: (picked: number[] | undefined) => void;
 }
 
-/** A multi-select list as a pi-tui component. */
-export function createChecklist(title: string, rows: readonly string[], deps: ChecklistDeps) {
+/** Screen lines left to pi's own footer and to the end of the conversation. */
+const RESERVED_ROWS = 6;
+
+/**
+ * A multi-select list as a pi-tui component. pi cuts off what does not fit
+ * below the screen, so the key hint stands above the list and the list shows a
+ * window around the cursor.
+ */
+export function createChecklist(
+  title: string,
+  rows: readonly string[],
+  deps: ChecklistDeps,
+  initial: readonly number[] = [],
+) {
   const { matchesKey, visibleWidth, wrapTextWithAnsi } = deps.tui;
-  const ticked = new Set<number>();
+  const ticked = new Set<number>(initial);
   let cursor = 0;
 
   // pi-tui rejects a line wider than the terminal, so everything is wrapped.
@@ -109,27 +123,44 @@ export function createChecklist(title: string, rows: readonly string[], deps: Ch
     render(width: number): string[] {
       const columns = Math.max(1, width);
       const rule = deps.accent("─".repeat(columns));
-      return [
+      const top = [
         rule,
         ...wrap(" ", deps.accent(title), columns),
-        "",
-        ...rows.flatMap((row, i) => {
-          const active = i === cursor;
-          const prefix = `${active ? "→" : " "} [${ticked.has(i) ? "x" : " "}] `;
-          return wrap(
-            active ? deps.accent(prefix) : prefix,
-            active ? deps.accent(row) : row,
-            columns,
-          );
-        }),
-        "",
         ...wrap(
           " ",
           deps.dim(`↑↓ navigate  space toggle  enter submit (${ticked.size} ticked)  esc dismiss`),
           columns,
         ),
-        rule,
+        "",
       ];
+      const items = rows.map((row, i) => {
+        const active = i === cursor;
+        const prefix = `${active ? "→" : " "} [${ticked.has(i) ? "x" : " "}] `;
+        return wrap(
+          active ? deps.accent(prefix) : prefix,
+          active ? deps.accent(row) : row,
+          columns,
+        );
+      });
+      const height = (i: number) => items[i]?.length ?? Number.POSITIVE_INFINITY;
+
+      // Two more lines: the position counter and the closing rule.
+      const budget = Math.max(1, deps.terminalRows() - RESERVED_ROWS - top.length - 2);
+      let first = cursor;
+      let last = cursor;
+      let used = height(cursor);
+      for (;;) {
+        if (used + height(last + 1) <= budget) used += height(++last);
+        else if (used + height(first - 1) <= budget) used += height(--first);
+        else break;
+      }
+      const shown = items
+        .slice(first, last + 1)
+        .flat()
+        .slice(0, budget);
+      const partial = first > 0 || last < rows.length - 1;
+      const counter = partial ? wrap(" ", deps.dim(`(${cursor + 1}/${rows.length})`), columns) : [];
+      return [...top, ...shown, ...counter, rule];
     },
     invalidate(): void {},
     handleInput(data: string): void {
@@ -157,6 +188,7 @@ async function pickManyInTui(
   rows: string[],
   ctx: AskContext,
   signal: AbortSignal | undefined,
+  initial: readonly number[],
 ): Promise<number[] | undefined> {
   const tui = await import("@earendil-works/pi-tui");
   let onAbort: (() => void) | undefined;
@@ -165,14 +197,16 @@ async function pickManyInTui(
       onAbort = () => done(undefined);
       signal?.addEventListener("abort", onAbort, { once: true });
       if (signal?.aborted) queueMicrotask(onAbort);
-      return createChecklist(title, rows, {
+      const deps: ChecklistDeps = {
         tui,
         accent: (text) => theme.fg("accent", text),
         dim: (text) => theme.fg("dim", text),
         matches: (data, binding) => keybindings.matches(data, binding),
+        terminalRows: () => host.terminal.rows,
         requestRender: () => host.requestRender(),
         done,
-      });
+      };
+      return createChecklist(title, rows, deps, initial);
     });
   } finally {
     if (onAbort) signal?.removeEventListener("abort", onAbort);
@@ -184,8 +218,9 @@ async function pickManyBySelector(
   rows: string[],
   ctx: AskContext,
   signal: AbortSignal | undefined,
+  initial: readonly number[],
 ): Promise<number[] | undefined> {
-  const ticked = new Set<number>();
+  const ticked = new Set<number>(initial);
   for (;;) {
     const shown = rows.map((row, i) => `[${ticked.has(i) ? "x" : " "}] ${row}`);
     const choice = await ctx.ui.select(title, [...shown, DONE_LABEL], { signal });
@@ -209,12 +244,17 @@ async function askOne(
 
   if (question.multiSelect) {
     const pickMany = ctx.mode === "tui" ? pickManyInTui : pickManyBySelector;
-    const picked = await pickMany(title, rows, ctx, signal);
-    if (picked === undefined) return undefined;
-    const answers = picked.filter((i) => i < labels.length).map((i) => labels[i] as string);
-    if (!picked.includes(labels.length)) return answers;
-    const typed = await typeAnswer();
-    return typed ? [...answers, typed] : undefined;
+    let picked: number[] | undefined = [];
+    for (;;) {
+      picked = await pickMany(title, rows, ctx, signal, picked);
+      if (picked === undefined) return undefined;
+      const answers = picked.filter((i) => i < labels.length).map((i) => labels[i] as string);
+      if (!picked.includes(labels.length)) return answers;
+      const typed = await typeAnswer();
+      if (typed) return [...answers, typed];
+      // Backing out of the text field returns to the list with its ticks.
+      if (signal?.aborted) return undefined;
+    }
   }
 
   for (;;) {

@@ -41,12 +41,15 @@ const BINDINGS: Record<string, string> = {
 function stubContext(
   opts: {
     replies?: Array<string | undefined>;
+    /** One list per time the checklist opens. */
+    keySets?: string[][];
     keys?: string[];
     mode?: AskContext["mode"];
     hasUI?: boolean;
   } = {},
 ) {
   const replies = [...(opts.replies ?? [])];
+  const keySets = [...(opts.keySets ?? [opts.keys ?? []])];
   const calls: Array<{ kind: "select" | "input"; title: string; options?: string[] }> = [];
   const next = () => {
     if (replies.length === 0) throw new Error("unexpected dialog");
@@ -71,12 +74,12 @@ function stubContext(
     ) {
       return new Promise((resolve) => {
         const component = factory(
-          { requestRender() {} },
+          { requestRender() {}, terminal: { rows: 24 } },
           { fg: (_color: string, text: string) => text },
           { matches: (data: string, binding: string) => BINDINGS[binding] === data },
           resolve,
         );
-        for (const key of opts.keys ?? []) component.handleInput(key);
+        for (const key of keySets.shift() ?? []) component.handleInput(key);
       });
     },
   };
@@ -167,6 +170,32 @@ describe("askUser, multiSelect", () => {
     expect(result.details.answers[0]?.answers).toEqual(["Docs", "changelog"]);
   });
 
+  test.each([undefined, "", "  "])(
+    "TUI: backing out of Other (%p) reopens the list with its ticks",
+    async (reply) => {
+      const { ctx } = stubContext({
+        keySets: [
+          [KEYS.space, KEYS.down, KEYS.down, KEYS.space, KEYS.enter],
+          [KEYS.down, KEYS.down, KEYS.space, KEYS.enter],
+        ],
+        replies: [reply],
+      });
+      const result = await askUser([EXTRAS], ctx);
+      expect(result.details.status).toBe("answered");
+      expect(result.details.answers[0]?.answers).toEqual(["Docs"]);
+    },
+  );
+
+  test("RPC: backing out of Other reopens the list with its ticks", async () => {
+    const { ctx, calls } = stubContext({
+      mode: "rpc",
+      replies: ["[ ] Docs", `[ ] ${OTHER_LABEL}`, DONE_LABEL, undefined, DONE_LABEL, "changelog"],
+    });
+    const result = await askUser([EXTRAS], ctx);
+    expect(calls[4]?.options).toEqual(["[x] Docs", "[ ] Tests", `[x] ${OTHER_LABEL}`, DONE_LABEL]);
+    expect(result.details.answers[0]?.answers).toEqual(["Docs", "changelog"]);
+  });
+
   test("TUI: an abort closes the checklist", async () => {
     const { ctx } = stubContext();
     const abort = new AbortController();
@@ -206,6 +235,7 @@ test("no checklist line is wider than the terminal", () => {
       accent: (text) => `\x1b[36m${text}\x1b[39m`,
       dim: (text) => `\x1b[2m${text}\x1b[22m`,
       matches: () => false,
+      terminalRows: () => 24,
       requestRender() {},
       done() {},
     },
@@ -216,6 +246,43 @@ test("no checklist line is wider than the terminal", () => {
       if (width > 1) expect(piTui.visibleWidth(line)).toBeLessThanOrEqual(width);
     }
   }
+});
+
+describe("a checklist taller than the terminal", () => {
+  const open = (rows: string[], terminalRows: number) =>
+    createChecklist("Pick some", rows, {
+      tui: piTui,
+      accent: (text) => text,
+      dim: (text) => text,
+      matches: (data, binding) => BINDINGS[binding] === data,
+      terminalRows: () => terminalRows,
+      requestRender() {},
+      done() {},
+    });
+
+  test("keeps the cursor and the key hint on screen at every position", () => {
+    const rows = Array.from({ length: 30 }, (_, i) =>
+      i % 3 === 0 ? `Option ${i}: ${"a long description ".repeat(8)}` : `Option ${i}`,
+    );
+    for (const terminalRows of [14, 20, 24]) {
+      const checklist = open(rows, terminalRows);
+      for (let i = 0; i < rows.length; i += 1) {
+        const lines = checklist.render(60);
+        expect(lines.length).toBeLessThan(terminalRows);
+        expect(lines.join("\n")).toContain("space toggle");
+        expect(lines.join("\n")).toContain(`(${i + 1}/30)`);
+        expect(lines.filter((line) => line.startsWith("→"))).toHaveLength(1);
+        expect(lines.find((line) => line.startsWith("→"))).toContain(`Option ${i}`);
+        checklist.handleInput(KEYS.down);
+      }
+    }
+  });
+
+  test("shows every row and no counter when they fit", () => {
+    const text = open(["One", "Two", "Three"], 24).render(60).join("\n");
+    for (const row of ["One", "Two", "Three"]) expect(text).toContain(row);
+    expect(text).not.toContain("/3)");
+  });
 });
 
 test("the registered tool shows one dialog at a time and survives a failed one", async () => {
