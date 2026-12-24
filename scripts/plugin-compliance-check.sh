@@ -694,6 +694,23 @@ check_skill_body() {
       done
     fi
 
+    # Regression: mcp-server-authoring taught none of the server-side safety
+    # patterns, so a server built from it gave a client no way to tell a lookup
+    # from a delete and had no write gate of its own (issue #4060). Invariant:
+    # the Shipping Checklist keeps the annotation item and the write-confirmation
+    # item. Only `- [ ]` lines count: the same words in the steps are not a check
+    # anyone ticks.
+    if [ "$skill_name" = "mcp-server-authoring" ]; then
+      local checklist_items
+      checklist_items="$(grep -E '^- \[ \] ' "$skill_file" || true)"
+      for token in 'ToolAnnotations' 'references/write-confirmation.md'; do
+        if ! grep -qF -- "$token" <<< "$checklist_items"; then
+          issues+=("❌ ${plugin}/${skill_name}: Shipping Checklist must retain an item naming '${token}' (tool annotations and write confirmation, issue #4060)")
+          has_errors=true
+        fi
+      done
+    fi
+
     if [ "$skill_name" = "configure-claude-plugins" ]; then
       # The annotations must both exist (proves the two forms are explained inline)
       if ! grep -q "extraKnownMarketplaces key" "$skill_file"; then
