@@ -580,7 +580,7 @@ cannot detect a contract change (`.claude/rules/regression-testing.md`).
 
 From a command hook, `{"decision": "block", "reason": "…"}` adds the reason next to the tool result and the turn continues; Claude still sees the original output. The tool has already run, so nothing is undone.
 
-`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). On the command hooks here that carry it, it has no documented effect.
+`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). For advice on a tool call that succeeded, use `hookSpecificOutput.additionalContext` instead: the harness labels a block "hook blocking error".
 
 ### Hook JSON Output — `terminalSequence` (2.1.141+)
 

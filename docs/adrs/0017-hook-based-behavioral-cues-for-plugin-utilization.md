@@ -86,7 +86,7 @@ fixed by the harness and documented in `.claude/rules/hooks-reference.md`:
 | `permissionDecision: allow\|deny\|ask` | PreToolUse | gate a tool call |
 | `hookSpecificOutput.updatedToolOutput` | PostToolUse | replace a tool's result with an **object of that tool's own output shape** — *(amended)* only usable where the tool has a free-text field (`Bash`.`stdout`); not `Write`/`Edit` |
 | `{"decision":"block","reason":…,"continueOnBlock":true}` | PostToolUse | feed a reason back and continue the turn |
-| `hookSpecificOutput.additionalContext` | SessionStart, UserPromptSubmit | prepend context to a turn |
+| `hookSpecificOutput.additionalContext` | SessionStart, UserPromptSubmit, PostToolUse *(amended 2026-12-24)* | prepend context to a turn; on PostToolUse, a system reminder next to the tool result |
 | `{"decision":"block","reason":…}` | Stop, SubagentStop | nudge before the turn ends |
 
 Critically, every channel that reaches the model carries a **transcript-replay
@@ -284,6 +284,22 @@ where `scripts/run-skill-script-tests.sh` discovers it —
 `plugins/blueprint-plugin/hooks/test-blueprint-structural-cue.sh` and
 `plugins/hooks-plugin/hooks/test-bash-antipatterns-teach.sh`; the former also gates
 `hooks.json` on `length == 2 and all(.continueOnBlock == true)`.
+
+## Amendment (2026-12-24): PostToolUse accepts `additionalContext`
+
+The hooks reference now documents `hookSpecificOutput.additionalContext` on
+`PostToolUse`: a system reminder next to the tool result, with an edited file as
+its example. It replaces `decision:block` for the two `Edit|Write` cues
+(`blueprint-structural-cue.sh`, `code-quality-preflight-cue.sh`), because the
+harness labels a block "hook blocking error" on an edit that landed (#3799,
+#3992). The statements above that the field is invalid on this event, and that
+`continueOnBlock` is load-bearing, are superseded: `continueOnBlock` is a
+prompt-hook field, and both registrations dropped it. The token-budget contract
+is unchanged.
+
+Delivery was read from the documentation, not observed in a live session.
+`prose-house-style-nudge.sh` and `blueprint-doc-change.sh` already used the field
+on this event.
 
 ## References
 
