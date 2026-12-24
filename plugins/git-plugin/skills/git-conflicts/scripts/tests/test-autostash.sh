@@ -157,6 +157,7 @@ for setting in diff.mnemonicPrefix=true diff.noprefix=true diff.srcPrefix=x/ col
   assert_eq "$setting" "$(cd sub && differences "$(run compare "$hash")")" "$only_conflict"
   git config --unset "${setting%%=*}"
 done
+assert_eq "GIT_DIFF_OPTS" "$(export GIT_DIFF_OPTS=-u3; differences "$(run compare "$hash")")" "$only_conflict"
 assert_eq "GIT_EXTERNAL_DIFF" "$(export GIT_EXTERNAL_DIFF=false; differences "$(run compare "$hash")")" "$only_conflict"
 touch -t 200001010000 sub/file logo
 assert_eq "a touched file is not an edit" "$(differences "$(run compare "$hash")")" "$only_conflict"
@@ -217,6 +218,16 @@ shape "deleted, and edited upstream" "echo t2 >tool" "git rm -q tool" \
   "git checkout HEAD -- tool" "< deleted file mode 100644"
 shape "added on both sides" "echo a >fresh" "echo b >fresh && git add fresh" \
   "git show HEAD:fresh >fresh" "< +b"
+
+for flags in "--rebase" "--no-rebase --no-edit"; do
+  base
+  upstream "git mv sub lib"
+  rm sub/file
+  # shellcheck disable=SC2086  # flags are split on purpose
+  git pull -q $flags --autostash >/dev/null 2>&1
+  assert_eq "deleted, and moved upstream ($flags): unmerged at the new path" "$(git ls-files -u | cut -f2 | sort -u)" lib/file
+  assert_eq "deleted, and moved upstream ($flags)" "$(field "$(run find)" STATE)" autostash
+done
 
 echo "-- an operation in progress is not an autostash conflict"
 # The stash entry holds the same edit as the operation's incoming side, so only the

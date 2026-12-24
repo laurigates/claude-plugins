@@ -16,6 +16,7 @@
 # Exit 0 for OK, 1 for ERROR. Only drop changes the stash list. Runs on bash 3.2.
 set -uo pipefail
 export LC_ALL=C
+unset GIT_DIFF_OPTS # it overrides -U0
 
 emit() {
   echo "=== AUTOSTASH ==="
@@ -44,11 +45,13 @@ operation() {
 }
 
 # in_conflict <hash>: an edit in the entry is the incoming side (stage 3) of an
-# unmerged path, or it deleted a path that has no incoming side.
+# unmerged path, or it deleted a path that has no incoming side. When the pull moved
+# that file, the conflict is at the new path, with the deleted content as its base.
 in_conflict() {
   awk -F '\t' '
-    NR == FNR { split($1, u, " "); path[$2]; if (u[3] == 3) { blob[u[2]]; incoming[$2] } next }
+    NR == FNR { split($1, u, " "); path[$2]; if (u[3] == 1) base[$2] = u[2]; if (u[3] == 3) { blob[u[2]]; incoming[$2] } next }
     { split($1, e, " ") }
+    e[5] == "D" { for (p in base) if (base[p] == e[3] && !(p in incoming)) { found = 1; exit } }
     (e[4] in blob) || (e[5] == "D" && ($2 in path) && !($2 in incoming)) { found = 1; exit }
     END { exit !found }' <(git ls-files -u) <(git diff-tree -r "$1^1" "$1")
 }
