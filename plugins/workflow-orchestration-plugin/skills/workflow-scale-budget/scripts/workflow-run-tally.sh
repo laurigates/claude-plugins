@@ -43,13 +43,16 @@
 set -uo pipefail
 shopt -s nullglob
 
+# shellcheck disable=SC1091  # not followed when the hook lints this file alone
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/workflow-runs.sh"
+
 usage() {
   echo "usage: workflow-run-tally.sh <wf_run_id | session_id> [--projects-dir DIR]" >&2
   exit 2
 }
 
 target=""
-projects_dir="${WORKFLOW_RUN_TALLY_PROJECTS_DIR:-${HOME:-}/.claude/projects}"
+projects_dir="$(workflow_projects_dir)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --projects-dir)
@@ -270,7 +273,8 @@ tally_run() {
   # whether the run is still running; started agents with no result under a finished
   # status are a WARN. No summary, or one with no readable status, keeps the current
   # behaviour: the in-flight count is reported and the run stays OK.
-  local summary="$session_dir/workflows/$run_name.json" run_state=""
+  local summary run_state=""
+  summary=$(run_summary_file "$run_dir")
   if [ -n "$j_started" ] && [ "$out_inflight" -gt 0 ] && [ -f "$summary" ]; then
     run_state=$(jq -r '.status // empty' "$summary" 2>/dev/null)
     if [ -n "$run_state" ] && [ "$run_state" != running ]; then
@@ -389,22 +393,14 @@ tally_session() {
   echo "=== END WORKFLOW SESSION TALLY ==="
 }
 
-case "$target" in
-  wf_*) run_dirs=( "$projects_dir"/*/*/subagents/workflows/"$target" ) ;;
-  *)    run_dirs=( "$projects_dir"/*/"$target"/subagents/workflows/wf_* ) ;;
-esac
+find_run_dirs "$projects_dir" "$target"
 
-found=()
-for d in "${run_dirs[@]}"; do
-  if [ -d "$d" ]; then found+=("$d"); fi
-done
-
-if [ "${#found[@]}" -eq 0 ]; then
+if [ "${#RUN_DIRS[@]}" -eq 0 ]; then
   emit_not_found "$target"
   exit 1
 fi
 
-for d in "${found[@]}"; do
+for d in "${RUN_DIRS[@]}"; do
   tally_run "$d"
 done
 # A session id also gets one session total after its run blocks.
