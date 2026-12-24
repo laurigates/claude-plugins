@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Skaffold for Kubernetes: port forwarding, dotenvx hooks, API version. Use when fixing 0.0.0.0 binding, adding secret generation hooks, or creating skaffold.yaml."
 allowed-tools: Glob, Grep, Read, Write, Edit, AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -27,11 +27,10 @@ Check and configure Skaffold against project standards.
 
 - K8s/Helm directories: !`find . -maxdepth 1 -type d \( -name 'k8s' -o -name 'helm' \)`
 - Skaffold config: !`find . -maxdepth 1 -name 'skaffold.yaml'`
-- Skaffold API version: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -m1 apiVersion {} +`
-- Port forward config: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -n 'address:' {} +`
-- Profiles defined: !`find . -maxdepth 1 -name 'skaffold.yaml' -exec grep -m10 'name:' {} +`
+- Skaffold API version: !`grep -m1 -s apiVersion skaffold.yaml || true`
+- Port forward config: !`grep -ns 'address:' skaffold.yaml || true`
+- Profiles defined: !`grep -m10 -s 'name:' skaffold.yaml || true`
 - Generate-secrets script: !`find . -maxdepth 2 -path './scripts/generate-secrets.sh'`
-- Dotenvx available: !`dotenvx --version`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml' -type f`
 
 **Skills referenced**: `container-plugin:container-development`, `container-plugin:skaffold-orbstack`; Skaffold standards tables live in [REFERENCE.md](REFERENCE.md)
@@ -114,7 +113,7 @@ If `--check-only`, stop here.
 2. **Security issues**: Fix port forwarding addresses to `127.0.0.1`
 3. **Missing profiles**: Add `db-only` profile template
 4. **Outdated API**: Run `skaffold fix --output <new-file>`; it migrates the fields along with `apiVersion` but drops comments, so port its changes into `skaffold.yaml` rather than using `--overwrite`
-5. **Missing dotenvx hooks**: Add secrets generation hook
+5. **Missing dotenvx hooks**: Add secrets generation hook; it needs `dotenvx` on the PATH, so report it when `dotenvx --version` fails
 6. **Missing scripts**: Create `scripts/generate-secrets.sh` from template in [REFERENCE.md](REFERENCE.md)
 7. **Missing kubeContext**: Add `orbstack` for local development
 

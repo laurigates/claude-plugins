@@ -1,6 +1,6 @@
 ---
 created: 2026-01-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -188,7 +188,24 @@ sees.
 - **macOS removal targets.** `/private/{etc,var,tmp,home}` paths are now
   treated as dangerous removal targets under `Bash(rm:*)` allow rules.
 - **`find` allow rules narrowed.** `Bash(find:*)` allow rules no longer
-  auto-approve `find -exec` or `find -delete` — those still prompt.
+  auto-approve `find -exec` or `find -delete` — those still prompt. Measured on
+  2.1.358 (#3677), with `awk`'s `system()` and command pipes refused the same way.
+
+### Tools That Run Another Command (#3677)
+
+`find` and `awk` are the only tools with that guard. A prefix grant on any other
+tool admits the form that runs a command the caller names: `Bash(sed *)` admits
+`sed '1e <cmd>'`, `Bash(rg *)` admits `rg --pre <cmd>`, `Bash(git fetch *)`
+admits `--upload-pack=<cmd>`. Decided 2026-11-21:
+
+- **Accepted residual.** Keep the grant when the skill needs the tool.
+  `skill-shell-commands.py --check` reports it as WARN `exec_capable_grant`.
+- **Drop the grant when the skill's own body uses that form**
+  (`blueprint-adr-list`, `fd-file-finding`), so each such run is approved.
+- An exact rule (`Bash(sort -u)`) admits no further flag and is not reported.
+
+The table per tool is in
+[`docs/rules/agentic-permissions.md`](../../docs/rules/agentic-permissions.md#what-a-prefix-grant-admits).
 
 ### Bash Permission-Check Hardening (2.1.214)
 
@@ -218,45 +235,13 @@ A further round tightened the permission analyzer itself:
 - (2.1.309) Bypasses fixed: the Bash check no longer trusts a variable set by a command whose redirect can fail to open; a wrapped or prefixed `cd` before `git` in a compound command prompts, as a plain `cd` does; an `Edit(path)` deny blocks a Bash redirect to that path in commands that also contain a subshell; on Windows, PowerShell `Set-Location`/`cd` to the current directory with extra arguments prompts. In bypass mode in the Desktop app and VS Code, the dangerous-`rm` prompt denies at once with a rewrite hint.
 - (2.1.309) `sed -i` gets the standard Bash prompt and runs as written, with no simulated file-edit preview, and `/rewind` no longer restores its edits, as with any other Bash edit. The `bash-antipatterns` hook's `sed -i` block keeps its exit 2 on correctness grounds (`hook-block-vs-nudge.md`).
 
-### Working-Directory Bypass Hardening (2.1.149, revisited 2.1.271/2.1.273/2.1.280)
+### Working-Directory Bypass Hardening (2.1.149 to 2.1.316)
 
-The permission analyzer tracks the working directory so a command cannot quietly escape the workspace and read outside it. Two 2.1.149 fixes closed bypasses:
-
-- **PowerShell built-in `cd` forms.** `cd..`, `cd\`, `cd~`, and bare drive switches like `X:` changed the working directory undetected, letting a later command read outside the workspace. These now register as directory changes.
-- **Stale variable tracking across `cd`/`pushd`/`popd`.** The analyzer previously trusted stale values for `PWD`, `OLDPWD`, and `DIRSTACK` after a directory change, leaving a gap where a path check used the wrong working directory. The tracking is now refreshed on each `cd`/`pushd`/`popd`.
-
-These are harness-level guards, not an airtight boundary — the same class of
-bypass kept resurfacing well past 2.1.149. 2.1.271 fixed Bash commands with two
-directory changes, a subshell, or a `cd`+`git` chain skipping the
-`permissions.blockReadsOutsideWorkingDirectories` prompt in bypass and auto
-mode; 2.1.273 fixed commands the permission checker cannot fully analyze doing
-the same, plus a subshell hiding a dangerous `rm` in bypass mode. Treat
-`blockReadsOutsideWorkingDirectories` as best-effort, not an airtight boundary
-against adversarial input, when authoring a security-sensitive skill.
-
-Writes through a symlinked path are judged by where they land (2.1.280):
-`acceptEdits`, allow rules and auto mode no longer approve a write whose real
-target is outside the tree. Since 2.1.287 a shell write through a
-repo-committed symlink onto a sensitive file, or out of the working tree,
-names where it lands and waits for a person. Symlinks no longer route around
-read rules: `Read` denies apply to files reached through a symlink by IDE
-@-mention, selection or change (2.1.289), and a project `CLAUDE.md`, rule or
-`AGENTS.md` symlinked outside the working directories no longer loads under
-`blockReadsOutsideWorkingDirectories` or a `Read` deny (2.1.290).
-
-`permissions.blockWritesOutsideWorkingDirectories` (2.1.314) is the write-side
-sibling: Write, Edit and NotebookEdit refuse paths outside the working
-directories in every permission mode. It covers the file tools; a Bash write is
-governed by the shell checks above. `--restricted` sessions no longer upload
-files from outside the working directories that a Read allow rule covered
-(2.1.316).
-
-Settings-source fixes: `--setting-sources` exclusion is complete since 2.1.314
-(an excluded file used to still supply auto-mode rules and saved permission
-consents). Claude's file tools ask before editing the local copy of the org's
-server-managed settings (2.1.314); Team/Enterprise server-managed settings apply
-without an approval prompt, and a stored copy that does not verify is refused
-(2.1.316).
+The analyzer tracks `cd`, symlink targets and stale `PWD` values so a command
+cannot leave the workspace unnoticed. `permissions.blockReadsOutsideWorkingDirectories`
+and `permissions.blockWritesOutsideWorkingDirectories` (2.1.314) are best-effort,
+not an airtight boundary; the second covers the file tools, not Bash. History per
+version: [`docs/rules/agentic-permissions.md`](../../docs/rules/agentic-permissions.md#working-directory-bypass-hardening).
 
 ### Safe Patterns
 
@@ -593,37 +578,33 @@ Context commands use `!` backtick syntax and are subject to shell operator prote
 
 ### Context Command Patterns
 
-Context commands must use plain commands without shell operators. The `>` in `2>/dev/null` is blocked by shell operator protections, just like `||`, `&&`, `|`, and `;`.
+A Context command that is refused, or that exits non-zero, **stops the skill
+from loading** in `default`, `acceptEdits` and `dontAsk` mode. Auto mode hands
+a refused command to the model instead, so the failure does not show there.
+Measured on 2.1.200, 2.1.300 and 2.1.358 (#3677):
+[`docs/rules/agentic-permissions.md`](../../docs/rules/agentic-permissions.md).
 
-Commands that fail produce empty output, which is acceptable — the context system handles missing context gracefully.
+| Need | Write | Not |
+|---|---|---|
+| Does a file exist | `find . -maxdepth 1 -name 'x.toml'` | `test -f`, `ls` |
+| A line from an optional file | `grep -s PATTERN x.toml \|\| true` | bare `grep` (exit 2 when the file is missing), `find -exec grep` (no `find` grant covers it) |
+| Git state | `git status --porcelain=v2 --branch` | `git config --get` (exit 1 when unset) |
+| An optional tool's version, an environment variable, a PR number | a step in the body | `<tool> --version`, `echo "$VAR"`, `$(…)` |
 
-Use `find` for file/directory discovery (succeeds with empty output when no matches):
-
-```markdown
-## Context
-
-- Git status: !`git status --porcelain=v2 --branch`
-- PR checks: !`gh pr checks $PR_NUMBER --json name,state,bucket`
-- Current branch: !`git branch --show-current`
-- Config exists: !`test -f .config.json`
-- Workflows: !`find .github/workflows -maxdepth 1 -name '*.yml'`
-- Directories: !`find . -maxdepth 1 -type d \( -name 'src' -o -name 'lib' \)`
-- Config files: !`find . -maxdepth 1 \( -name '*.config.js' -o -name '*.config.ts' \)`
-```
-
-### Handling Missing Context
-
-- Commands that fail produce empty output — no error suppression needed
-- Check for empty values before using them
-- Provide defaults in the command logic
-- Use existence checks (`test -f`, `test -d`) for boolean context
+- `|| true` is the only operator to use. Pipes and `2>/dev/null` do load today,
+  but each part is checked on its own and the exit code still counts.
+- Quote every glob: zsh fails on one that matches nothing, before `|| true`.
+- The harness runs every `!` + backtick span in the file, prose and fenced
+  examples included. Describe the syntax in words; never write a sample span.
+- `scripts/lint-context-commands.sh` enforces this, and
+  `scripts/probe-skill-permissions.py load <skill-dir>...` loads a skill for real.
 
 ## Checklist for New Skills
 
 - [ ] Lists narrow `Bash(<command> *)` patterns for the commands the skill runs, never a bare `Bash`; omits `Bash` entirely when the skill runs no shell
 - [ ] Shell utility operations (`test`, `jq`, `find`, `cp`, `mkdir`) live in bundled scripts, each pre-approved by a rule anchored to `${CLAUDE_SKILL_DIR}`
 - [ ] Context commands use JSON/porcelain output
-- [ ] Context commands contain no shell operators (`>`, `|`, `||`, `&&`, `;`)
+- [ ] Context commands contain no shell operator except a final `|| true`
 - [ ] Context commands use `find` for file/directory discovery
 - [ ] Only necessary permissions are granted
 - [ ] Matches a standard permission set or documents why custom set is needed

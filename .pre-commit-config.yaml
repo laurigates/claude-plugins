@@ -963,6 +963,12 @@ repos:
         language: system
         files: '^scripts/(check-context-command-execution\.sh|lib/extract-md-elements\.py|tests/test-check-context-command-execution\.sh)$'
         pass_filenames: false
+      - id: test-probe-skill-permissions
+        name: skill permission probe reports wrong controls (#3677)
+        entry: bash ./scripts/tests/test-probe-skill-permissions.sh
+        language: system
+        files: '^scripts/(probe-skill-permissions\.py|tests/test-probe-skill-permissions\.sh)$'
+        pass_filenames: false
       - id: test-lint-context-commands
         name: context-command denylist regression
         entry: bash ./scripts/tests/test-lint-context-commands.sh

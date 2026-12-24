@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 description: "Set up linters (Biome, Ruff, Clippy) and wire them into pre-commit and CI. Use when a repo has no linter config, migrating ESLint to Biome, or auditing lint rules."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(bun remove *), Bash(npm install *), Bash(uv add *), Bash(uv remove *), Bash(cargo clippy *), Bash(jq *), Bash(grep *), Bash(biome ci *), Bash(biome migrate *), Bash(bunx biome *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -27,8 +27,8 @@ Check and configure linting tools against modern best practices.
 
 - Project root: !`pwd`
 - Biome config: !`find . -maxdepth 1 \( -name 'biome.json' -o -name 'biome.jsonc' -o -name '.biome.json' -o -name '.biome.jsonc' \)`
-- Ruff config: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -l 'tool.ruff' {} +`
-- Clippy config: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -l 'lints.clippy' {} +`
+- Ruff config: !`grep -ls 'tool.ruff' pyproject.toml || true`
+- Clippy config: !`grep -ls 'lints.clippy' Cargo.toml || true`
 - Legacy linters: !`find . -maxdepth 1 \( -name '.eslintrc*' -o -name 'eslint.config.*' -o -name '.flake8' -o -name '.pylintrc' \)`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'Cargo.toml' \)`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`

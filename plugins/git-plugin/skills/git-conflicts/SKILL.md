@@ -5,7 +5,7 @@ allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git
 args: "[file-or-pr] [--ours] [--theirs] [--push]"
 argument-hint: file path, PR number, --ours, --theirs, or --push
 created: 2026-03-01
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -30,7 +30,6 @@ Resolve merge conflicts using modern git features.
 - Conflicted files: !`git diff --name-only --diff-filter=U`
 - Conflict style: !`git config --default '' merge.conflictStyle`
 - Rerere enabled: !`git config --default '' rerere.enabled`
-- Git version: !`git version`
 
 ## Parameters
 

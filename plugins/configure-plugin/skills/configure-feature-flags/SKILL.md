@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Feature flags with OpenFeature and providers (GOFF, flagd, LaunchDarkly). Use when setting up the SDK, configuring a relay proxy, or adding flag test helpers."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), Bash(go-feature-flag-cli lint *), Bash(curl -sf http://localhost:1031/health), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(npm install *), Bash(uv add *), Bash(go get *), Bash(go-feature-flag-cli lint *), Bash(curl -sf http://localhost:1031/health), Bash(jq *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"
 argument-hint: "[--check-only] [--fix] [--provider <goff|flagd|launchdarkly|split>]"
 name: configure-feature-flags
@@ -29,7 +29,7 @@ Check and configure feature flag infrastructure using the OpenFeature standard w
 - Python project: !`find . -maxdepth 1 -name 'pyproject.toml'`
 - Go project: !`find . -maxdepth 1 -name 'go.mod'`
 - Cargo project: !`find . -maxdepth 1 -name 'Cargo.toml'`
-- OpenFeature SDK: !`find . -maxdepth 1 \( -name package.json -o -name pyproject.toml -o -name Cargo.toml -o -name go.mod \) -exec grep -l 'openfeature' {} +`
+- OpenFeature SDK: !`grep -ls 'openfeature' package.json pyproject.toml Cargo.toml go.mod || true`
 - GOFF config: !`find . -maxdepth 2 -name 'flags.goff.yaml' -o -name 'flags.goff.yml'`
 - Docker compose: !`find . -maxdepth 1 -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`

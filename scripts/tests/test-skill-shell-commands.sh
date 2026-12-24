@@ -234,6 +234,31 @@ run "$gw" --check --grants-only
 assert "E16d a mixed ERROR+WARN result is exit 1 with REASON from the ERROR row" \
   "$( [ "$RC" = 1 ] && [ "$(hasre '^REASON=arbitrary_code_grant: .*\(\+1 more\)$')" = true ] && echo true || echo false)"
 assert "E16e mixed output satisfies the contract" "$(validates "$OUT")"
+# A grant whose tool runs a caller-named command is a WARN (#3677): one row per
+# tool the checker knows. The body need not run it for the row to hold, so only
+# the finding is asserted here; E16h pins the exit code on one the body runs.
+for g in 'sed *' 'sort *' 'rg *' 'fd *' 'tar *' 'gcc *' 'rsync *' 'tcpdump *' 'pdflatex *' 'ldd *' \
+         'uv sync *' 'uv add *' 'npm run lint *' 'git fetch *' 'git pull *' 'git clone *' \
+         'git ls-remote *' 'git rebase *' 'git grep *' 'go build *' 'go test *' 'go vet *' \
+         'helm template *' 'kubectl get *' 'kubectl logs *' 'sort:*' 'timeout 30 rg *'; do
+  set_grants "$gw" "Bash($g), Read"
+  run "$gw" --check --grants-only
+  assert "E16f Bash($g) is a WARN exec_capable_grant" \
+    "$(grep -qF "SEVERITY=WARN TYPE=exec_capable_grant MSG=Bash($g) " <<<"$OUT" && echo true || echo false)"
+done
+# Not reported: find and awk (Claude Code refuses the exec forms), an exact rule,
+# a pinned script, a sibling subcommand, and one already reported as hazardous.
+for g in 'find *' 'awk *' 'sort' 'sort -u' 'git status *' 'git log *' 'helm lint *' 'uv run pytest *' 'uv run --with x pytest *' \
+         'uv run --script ${CLAUDE_SKILL_DIR}/scripts/x.py *' 'npm test *' 'helm upgrade *'; do
+  set_grants "$gw" "Bash($g), Read"
+  run "$gw" --check --grants-only
+  assert "E16g Bash($g) is not exec_capable_grant" "$(lacks 'TYPE=exec_capable_grant')"
+done
+set_grants "$gw" 'Bash(timeout 30 git fetch *), Read'
+run "$gw" --check --grants-only
+assert "E16h an exec-capable grant the body runs is exit 0, STATUS=WARN" \
+  "$( [ "$RC" = 0 ] && [ "$(field STATUS)" = WARN ] && [ "$(field ISSUE_COUNT)" = 1 ] && echo true || echo false)"
+assert "E16i its output satisfies the contract" "$(validates "$OUT")"
 # Positive control on the same skill: narrow grants for commands it runs pass.
 set_grants "$gw" 'Bash(git status *), Bash(git commit *), Bash(git branch *), Bash(gh pr create *), Read'
 run "$gw" --check --grants-only

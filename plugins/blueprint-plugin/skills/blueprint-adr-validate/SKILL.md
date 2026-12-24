@@ -1,6 +1,6 @@
 ---
 created: 2026-01-15
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: Validate ADR relationships, domain consistency, and duplicate ADR numbers. Use when auditing ADRs before release, finding broken supersedes/extends links, cycles, or number collisions.
 args: "[--report-only]"
@@ -27,7 +27,7 @@ Validate Architecture Decision Records for relationship consistency, reference i
 
 - ADR directory exists: !`find . -path '*/docs/adrs' -maxdepth 2 -type d`
 - ADR count: !`find . -path '*/docs/adrs/*' -name "*.md" -type f`
-- Domain-tagged ADRs: !`find . -path '*/docs/adrs/*' -maxdepth 3 -name '*.md' -exec grep -l "^domain:" {} +`
+- Domain-tagged ADRs: !`grep -rls --include='*.md' "^domain:" docs/adrs || true`
 
 ## Parameters
 

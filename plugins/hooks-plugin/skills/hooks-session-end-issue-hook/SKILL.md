@@ -2,11 +2,11 @@
 name: hooks-session-end-issue-hook
 description: Configure a Stop hook that surfaces unfinished todos at session end. Use when you want deferred work automatically flagged for GitHub issue creation.
 args: "[--no-verify]"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(jq *), Bash(gh auth status *), Bash(mkdir -p .claude/hooks), Bash(cp ${CLAUDE_SKILL_DIR}/../../hooks/session-end-issue-hook.sh .claude/hooks/session-end-issue-hook.sh), Bash(bash .claude/hooks/session-end-issue-hook.sh *), TodoWrite
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(grep *), Bash(find *), Bash(jq *), Bash(gh auth status *), Bash(mkdir -p .claude/hooks), Bash(cp ${CLAUDE_SKILL_DIR}/../../hooks/session-end-issue-hook.sh .claude/hooks/session-end-issue-hook.sh), Bash(bash .claude/hooks/session-end-issue-hook.sh *), TodoWrite
 argument-hint: "--no-verify to skip gh auth verification"
 disable-model-invocation: true
 created: 2026-02-27
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -29,7 +29,7 @@ Configure a `Stop` hook that checks for unfinished todos (`TaskCreate`/`TaskUpda
 Detect current state:
 
 - Settings file: !`find . -maxdepth 3 -path '*/.claude/settings.json'`
-- Existing Stop hooks: !`find . -maxdepth 3 -path '*/.claude/settings.json' -exec jq -r '.hooks.Stop // empty' {} +`
+- Existing Stop hooks: !`grep -s -A12 '"Stop"' .claude/settings.json || true`
 
 ## Parameters
 
