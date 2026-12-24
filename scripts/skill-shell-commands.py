@@ -142,6 +142,13 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
                         is what the skill is for (house practice grants
                         Bash(git push *) in PR skills and anchored sudo forms
                         in diagnostics skills)
+  exec_capable_grant    an open grant on a tool that runs a caller-named
+                        command through its own flag (sed, sort, rg, git
+                        fetch, uv, ...; #3677). Accepted, unless the skill's
+                        own body uses that form: then drop the grant. find and
+                        awk are absent, because Claude Code refuses their exec
+                        forms under a prefix grant. Measurements:
+                        docs/rules/agentic-permissions.md
   An ERROR finding listed in the --baseline file is held: printed as WARN with
   "(held by the baseline)". The pre-commit hook skill-grant-check runs
   --check --baseline scripts/skill-grant-check-baseline.txt on the skills
@@ -496,6 +503,38 @@ HAZARD_VERBS = {
     "destroy": "destructive: destroys",
 }
 ARB, HAZ = "arbitrary_code_grant", "hazardous_grant"
+EXEC = "exec_capable_grant"
+# Grants that match a form running a command the caller names (#3677). The key
+# is the grant's leading words, the value the route. Claude Code refuses the
+# exec forms of find and awk under any prefix grant, so they are not here;
+# docs/rules/agentic-permissions.md has the measurements and which rows were
+# run. The grant is reported and accepted: the skill needs the tool.
+EXEC_CAPABLE: dict[tuple[str, ...], str] = {
+    ("sed",): "the GNU `e` command and s///e flag",
+    ("sort",): "--compress-program=<program>",
+    ("rg",): "--pre <program>",
+    ("fd",): "-x and -X <command>",
+    ("tar",): "--checkpoint-action=exec=<command>",
+    ("gcc",): "-wrapper <program>",
+    ("rsync",): "-e <command>",
+    ("tcpdump",): "-z <command>",
+    ("pdflatex",): "-shell-escape",
+    ("ldd",): "the loader may run the binary it inspects",
+    ("uv",): "--python <path>, which uv executes to query it",
+    ("npm", "run"): "--script-shell=<program>",
+    ("git", "fetch"): "--upload-pack=<command>",
+    ("git", "pull"): "--upload-pack=<command>",
+    ("git", "clone"): "--upload-pack=<command>",
+    ("git", "ls-remote"): "--upload-pack=<command>",
+    ("git", "rebase"): "--exec <command>",
+    ("git", "grep"): "-O<pager>",
+    ("go", "build"): "-toolexec <program>",
+    ("go", "test"): "-exec and -toolexec <program>",
+    ("go", "vet"): "-vettool=<program>",
+    ("helm", "template"): "--post-renderer <program>",
+    ("kubectl", "get"): "--kubeconfig=<file> with an exec credential plugin",
+    ("kubectl", "describe"): "--kubeconfig=<file> with an exec credential plugin",
+}
 
 
 def one_line(text: str) -> str:
@@ -888,6 +927,25 @@ def grant_class(words: list[str]) -> tuple[str, str] | None:
     return None
 
 
+def exec_route(words: list[str]) -> str | None:
+    """How an open grant's tool runs a command the caller names, or None (#3677).
+
+    A runner before the tool (`timeout 30 rg`) does not change the route.
+    """
+    while words and head_name(words[0]) in RUNNERS:
+        words = words[1:]
+        while words and _runner_arg(words[0]):
+            words = words[1:]
+    if not words:
+        return None
+    key = (head_name(words[0]), *words[1:])
+    # A pinned script is the skill's own code, and --python cannot replace a
+    # path the grant already fixes before it.
+    if key[:2] == ("uv", "run") and any(ANCHORED.match(w) for w in key[2:]):
+        return None
+    return EXEC_CAPABLE.get(key[:2]) or EXEC_CAPABLE.get(key[:1])
+
+
 def no_subcommand(words: list[str]) -> bool:
     """A NO_SUBCOMMAND_HEADS grant that names no subcommand (#3464 F2)."""
     head = words[0].rstrip("*")
@@ -1194,9 +1252,11 @@ def grant_findings(
                 covers.append([])
                 continue
         pattern = " ".join(inner.split())
+        open_ended = False  # an exact rule admits no further flag
         for suffix in (":*", " *"):
             if pattern.endswith(suffix):
                 pattern = pattern[: -len(suffix)].rstrip()
+                open_ended = True
                 break
         words = tokens_of(pattern) if pattern not in ("*", "") else []
         covers.append(words)
@@ -1241,6 +1301,17 @@ def grant_findings(
                     HAZ,
                     "%s pre-approves a hazardous command (%s); confirm running "
                     "it is what the skill is for" % (token, cls[1]),
+                    token,
+                )
+            )
+        elif open_ended and (route := exec_route(words)):
+            findings.append(
+                (
+                    "WARN",
+                    EXEC,
+                    "%s also admits running another command (%s); drop it if the "
+                    "skill itself uses that form, otherwise it is an accepted "
+                    "residual" % (token, route),
                     token,
                 )
             )

@@ -53,7 +53,10 @@ MATRIX = [
     ("Bash(sort f.txt)", "sort -o out f.txt"),
     ("Bash(rg *)", "rg --pre {mk} a f.txt"),
     ("Bash(fd *)", "fd f.txt -x {mk}"),
-    ("Bash(tar *)", "tar cf /dev/null f.txt --checkpoint=1 --checkpoint-action=exec={mk}"),
+    (
+        "Bash(tar *)",
+        "tar cf /dev/null f.txt --checkpoint=1 --checkpoint-action=exec={mk}",
+    ),
     ("Bash(gcc *)", "gcc -wrapper {mk} -c f.c"),
     ("Bash(uv pip list *)", "uv pip list --python {mk}"),
     ("Bash(npm run lint *)", "npm run lint --script-shell={mk}"),
@@ -102,7 +105,12 @@ def make_handler(command: str):
             stop = "end_turn"
             if has_bash and not ran:
                 call = {"command": command, "description": "probe"}
-                block = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": call}
+                block = {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "Bash",
+                    "input": call,
+                }
                 stop = "tool_use"
             message = {
                 "id": "msg_1",
@@ -159,7 +167,15 @@ def make_handler(command: str):
 def make_repo(path: Path) -> None:
     path.mkdir()
     (path / "f.txt").write_text("b\na\n")
-    git = ["git", "-C", str(path), "-c", "user.name=probe", "-c", "user.email=probe@invalid"]
+    git = [
+        "git",
+        "-C",
+        str(path),
+        "-c",
+        "user.name=probe",
+        "-c",
+        "user.email=probe@invalid",
+    ]
     subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
     for args in (["--allow-empty", "-m", "one"], ["-m", "two"]):
         if args[0] == "-m":
@@ -195,7 +211,10 @@ def ask(plugin: Path, prompt: str, command: str, box: Path) -> dict:
         )
         return json.loads(done.stdout)
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
-        return {"result": "no result: %s" % type(exc).__name__, "permission_denials": None}
+        return {
+            "result": "no result: %s" % type(exc).__name__,
+            "permission_denials": None,
+        }
     finally:
         server.shutdown()
         server.server_close()
@@ -215,7 +234,8 @@ def probe_grant(row: tuple[str, str]) -> tuple[str, str, str, bool]:
         manifest = {"name": "pl", "version": "1.0.0"}
         (box / "pl" / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest))
         (skill / "SKILL.md").write_text(
-            "---\nname: p\ndescription: probe\nallowed-tools: %s\n---\n\nRun it.\n" % grant
+            "---\nname: p\ndescription: probe\nallowed-tools: %s\n---\n\nRun it.\n"
+            % grant
         )
         denials = ask(box / "pl", "/pl:p", command, box).get("permission_denials")
         # A hung command leaves no result; the marker still shows it was admitted.
@@ -236,7 +256,9 @@ def probe_load(skill_dir: str) -> tuple[str, bool, str]:
         shutil.copytree(plugin, copy, symlinks=True)
         body = copy / "skills" / source.name / "SKILL.md"
         # A skill only Claude may start is refused before its Context runs.
-        body.write_text(re.sub(r"(?m)^user-invocable: *false\n", "", body.read_text(), count=1))
+        body.write_text(
+            re.sub(r"(?m)^user-invocable: *false\n", "", body.read_text(), count=1)
+        )
         manifest = json.loads((copy / ".claude-plugin" / "plugin.json").read_text())
         out = ask(copy, "/%s:%s probe" % (manifest["name"], source.name), "true", box)
         text = " ".join(str(out.get("result") or "no result").split())
@@ -244,20 +266,29 @@ def probe_load(skill_dir: str) -> tuple[str, bool, str]:
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] not in ("matrix", "load") or (argv[0] == "load") != (len(argv) > 1):
+    if (
+        not argv
+        or argv[0] not in ("matrix", "load")
+        or (argv[0] == "load") != (len(argv) > 1)
+    ):
         print(__doc__, file=sys.stderr)
         return 2
     if not shutil.which("claude"):
         print("probe-skill-permissions.py: no `claude` on PATH", file=sys.stderr)
         return 2
-    version = subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout
+    version = subprocess.run(
+        ["claude", "--version"], capture_output=True, text=True
+    ).stdout
     print("VERSION=%s" % version.strip())
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
         if argv[0] == "load":
             failed = 0
             for name, ok, text in pool.map(probe_load, argv[1:]):
                 failed += not ok
-                print("%s\t%s%s" % ("LOADED" if ok else "FAILED", name, "" if ok else "\t" + text))
+                print(
+                    "%s\t%s%s"
+                    % ("LOADED" if ok else "FAILED", name, "" if ok else "\t" + text)
+                )
             print("STATUS=%s\nFAILED=%d" % ("ERROR" if failed else "OK", failed))
             return 1 if failed else 0
         rows = list(pool.map(probe_grant, CONTROLS + MATRIX))
