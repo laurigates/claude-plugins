@@ -200,7 +200,7 @@ s_mail=$(sev ERROR WARN)
 # used as a URL credential is never printed through this rule.
 mail_hits=$(grep -noiE '[$]?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:?' "$draft" 2>/dev/null \
   | grep -viE '^[0-9]+:(git@[^:]+:$|[$])' \
-  | grep -viE ':[^:]*(noreply|no-reply)@|@(example\.(com|org|net)|users\.noreply\.github\.com)$' || true)
+  | grep -viE ':[^:]*(noreply|no-reply)@|@(example\.(com|org|net)|users\.noreply\.github\.com):?$' || true)
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   grep -q $'\tsecret\t'"${line%%:*}"$'\t' <<<"$findings" && continue
