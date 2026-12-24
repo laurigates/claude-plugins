@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.21.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.4...feedback-plugin-v1.21.0) (2026-12-24)
+
+
+### Features
+
+* **feedback-plugin:** scan feedback drafts for private detail before filing ([07482b7](https://github.com/laurigates/claude-plugins/commit/07482b72a0cca21d4ddb28fbf7ab684bcc4fcc79)), refs [#3681](https://github.com/laurigates/claude-plugins/issues/3681)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** close the gaps a review found in the leak scan ([eacc566](https://github.com/laurigates/claude-plugins/commit/eacc566fd21ec39f26e6eb189c33159c29427876)), refs [#3681](https://github.com/laurigates/claude-plugins/issues/3681)
+* **session-plugin:** flag an email address followed by a colon in issue drafts ([03c95bd](https://github.com/laurigates/claude-plugins/commit/03c95bd1218e5afd42b961d9639b6b1eabc1d7b8)), refs [#3681](https://github.com/laurigates/claude-plugins/issues/3681)
+* **session-plugin:** keep example addresses exempt before a colon ([aa354df](https://github.com/laurigates/claude-plugins/commit/aa354df14b09134540ef0ee1632bd216aa431e91)), refs [#3681](https://github.com/laurigates/claude-plugins/issues/3681)
+
 ## [1.20.4](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.3...feedback-plugin-v1.20.4) (2026-12-23)
 
 
