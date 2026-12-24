@@ -1,7 +1,7 @@
 ---
 name: session-end
 description: End-of-session orchestrator. Runs reversible wrap/distill/taskwarrior work at once, asks once for outward filings. Use when winding down a session.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(just --list), Bash(just -g --list), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Skill, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/workflow-capture-survey.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/coverage-gap-register.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Bash(just --list), Bash(just -g --list), Bash(task *), Bash(jq *), Bash(gh issue create *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Write, Skill, AskUserQuestion, TodoWrite
 created: 2026-06-10
 modified: 2026-12-24
 reviewed: 2026-12-23
@@ -222,6 +222,13 @@ Gather the Ask-lane items: every `DEFERRED:` line from
 Step 3, a Blueprint drain that did not pass the auto gate, and any
 low-confidence task add. If there are none, skip to Step 5 — no question.
 
+A feedback draft its leak scan flagged is rewritten first. Read the draft, write
+a copy without the flagged detail next to it with a new title if that was
+flagged, and scan both:
+`bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft <copy> --audience public --target-repo <repo> --project-dir <checkout> --deny-file <terms file beside the draft>`.
+Print the new text with the pending items. If it is still flagged, leave it out
+of the question and report its path as blocked.
+
 Otherwise print, as plain text, a short receipt of what Step 3 already did
 (so the user can undo it) and then the pending Ask-lane items, one line each
 with its destination. Print the pending Ask-lane items before the
@@ -254,9 +261,10 @@ Then run the approved items:
 - **Workflow capture deferrals** — file each selected draft from the path its
   `DEFERRED:` line names (`gh issue create -R <tracker> --body-file <path>`);
   its scripted scan already passed.
-- **Feedback deferrals with a draft path** — the leak scan flagged them, so
-  never file them as they are: rewrite, rescan and confirm per
-  `feedback-plugin:feedback-session`'s leak-scan reference.
+- **Feedback deferrals with a draft path** — file the rewritten draft the
+  question showed, with the labels its `DEFERRED:` line names
+  (`gh issue create -R <repo> --label <labels> --body-file <path>`). Never file
+  the flagged original.
 - **Everything else** — apply as described by its owning skill.
 
 Never end the turn on a freeform "y/n" text question — ending the turn

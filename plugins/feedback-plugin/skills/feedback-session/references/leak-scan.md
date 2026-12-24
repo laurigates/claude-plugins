@@ -7,23 +7,23 @@ ids, hosts, and the name of the repository the session ran in.
 
 `check-issue-draft.sh` reports rows such as
 `SEVERITY=ERROR TYPE=home_path LINE=16 MSG=…`. Its header lists every type.
-`--project-dir` defaults to the current directory: pass it when the session ran
-elsewhere, because the calling repository's name is read from there.
+The calling repository's name is read from the git remote of `--project-dir`,
+one repository per scan. That is why a session that worked in several scans once
+for each.
 
-## What the scan does not know
-
-It has no rule for people, codenames or the names of other private
-repositories. List the ones the session mentioned, one per line, in a file and
-pass it with `--deny-file`. Terms that always apply go under `private_terms:` in
-the frontmatter of `~/.claude/session-plugin.local.md`, which this copy of the
-script reads too.
+List a private repository in the terms file as `owner/name`. Its bare name is
+often an ordinary word (`research`), so add that only when the session mentioned
+the repository. Terms that always apply go under `private_terms:` in the
+frontmatter of `~/.claude/session-plugin.local.md`, which this copy of the script
+reads too.
 
 ## Outcomes
 
 | Result | With `--confirmed` | Without it |
 |---|---|---|
 | `STATUS=OK` | File | File |
-| Only `TYPE=calling_repo_unknown` | File: the directory has no git remote, so there is no repository name to leak | File |
+| Only `TYPE=calling_repo_unknown`, and the session worked in no repository | File | File |
+| Only `TYPE=calling_repo_unknown`, and it did | Scan again with `--project-dir` set to each one | The same |
 | `STATUS=WARN`, audience `project` | File, and name the rows in the Step 6 summary | The same |
 | Any other row | Hold | Ask |
 | Scan missing, or exit code 2 | Hold | Ask |
@@ -33,15 +33,16 @@ Leave the files in `$BODY_DIR` and print one line per draft, which
 `session-plugin:session-end` shows in its question:
 
 ```
-DEFERRED: feedback(<plugin>): <desc> -> <owner/repo>, draft <path>, scan: <REASON value>
+DEFERRED: feedback(<plugin>): <desc> -> <owner/repo>, labels <labels>, draft <path>, scan: <TYPE> line <N>, <TYPE> line <N>
 ```
 
-If the title was flagged, print `<title withheld>` in its place.
+Print row types and line numbers only: `MSG` and `REASON` quote the matched
+text. If the title was flagged, print `<title withheld>` in its place.
 
 **Ask**: rewrite the flagged lines, scan again, then show the user the rows and
 the new text with AskUserQuestion: file the rewritten draft, file it as first
 written, or skip it. Do not offer the first version when a row is
 `TYPE=secret`; tell the user which credential to rotate instead.
 
-A held draft that the user later approves goes through the same **Ask** steps
-before it is filed.
+For a held draft, `session-plugin:session-end` does the rewrite and the new scan
+before its one question, so the user approves the text that is filed.

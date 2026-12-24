@@ -2,7 +2,7 @@
 name: feedback-session
 description: Analyze session for skill feedback and create GitHub issues. Use when a skill gave wrong guidance, a command failed, you found a better pattern, or a skill worked well.
 args: "[--dry-run] [--confirmed] [--bugs-only] [--enhancements-only] [--positive-only] [--target-repo <owner/repo>] [plugin-name]"
-allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -qx *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
+allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo view *), Bash(gh repo list *), Bash(mktemp *), Bash(git remote *), Bash(git for-each-ref *), Bash(git merge-base *), Bash(grep -qx *), Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *), Read, Write, Grep, Glob, AskUserQuestion, TodoWrite
 model: opus
 argument-hint: "--dry-run | --confirmed | --target-repo owner/repo | plugin-name"
 created: 2026-02-18
@@ -197,13 +197,16 @@ body goes through `--body-file`:
 1. Once per run, create a directory for the bodies with `mktemp -d` and record it as `$BODY_DIR`.
 2. Write each finding's body with the Write tool to `$BODY_DIR/<n>.md`.
 3. Read the file back before filing. If it is empty, or its whole content is a single `@path` reference (for example `@/tmp/.../body.md`), do not file it: `gh` does not expand `@file`, so the issue would carry the path as its only text (#3434). Write the real body and check again.
-4. Scan it for private detail. Write the title to `$BODY_DIR/<n>.title` and scan both files:
+4. Scan it for private detail:
+   - Audience: `project` only when `gh repo view <owner/repo> --json visibility` says `PRIVATE` or `INTERNAL`; otherwise, also when it cannot be read, `public`. `<owner/repo>` is `$TARGET_REPO`, or `$CWD_REPO` when that is unset.
+   - Once per run, write `$BODY_DIR/terms`, one per line: every private repository `gh repo list <calling owner> --visibility private --json nameWithOwner --jq '.[].nameWithOwner' --limit 1000` prints, plus the people, codenames, hosts and private repository names this session mentioned. The scan has no rule for those.
+   - Write the title to `$BODY_DIR/<n>.title`, then scan the title and the body. Repeat with each repository the session worked in as `--project-dir`:
 
    ```sh
-   bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/<n>.md" --audience <public|project> --target-repo <owner/repo>
+   bash "${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh" --draft "$BODY_DIR/<n>.md" --audience <public|project> --target-repo <owner/repo> --project-dir <checkout> --deny-file "$BODY_DIR/terms"
    ```
 
-   `<owner/repo>` is `$TARGET_REPO`, or `$CWD_REPO` when that is unset. The audience is `project` only when `gh repo view <owner/repo> --json visibility` says `PRIVATE` or `INTERNAL`; otherwise, also when it cannot be read, it is `public`. File on `STATUS=OK`. On anything else, or if the scan does not run, follow [references/leak-scan.md](references/leak-scan.md): with `--confirmed`, hold the draft and print a `DEFERRED:` line; without it, ask.
+   File on `STATUS=OK` from every scan. On anything else, or if a scan does not run, follow [references/leak-scan.md](references/leak-scan.md): with `--confirmed`, hold the draft and print a `DEFERRED:` line; without it, ask.
 5. File it:
 
 ```

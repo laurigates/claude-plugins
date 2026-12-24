@@ -1203,7 +1203,9 @@ check_skill_body() {
     # Issue #3681: with --confirmed nobody reads the draft before it reaches a
     # public tracker, so the scan and the hold-on-finding outcome must stay.
     if [ "$skill_name" = "feedback-session" ]; then
-      for token in "scripts/check-issue-draft.sh\" --draft" "references/leak-scan.md" "hold the draft"; do
+      for token in "scripts/check-issue-draft.sh\" --draft" "references/leak-scan.md" "hold the draft" \
+        '/<n>.title' 'File on `STATUS=OK` from every scan' '--audience <public|project>' '--deny-file' \
+        'Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/check-issue-draft.sh *)'; do
         if ! grep -qF -- "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain '${token}' (drafts are scanned for private detail before filing, issue #3681)")
           has_errors=true
