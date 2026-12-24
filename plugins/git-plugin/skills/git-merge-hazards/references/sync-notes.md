@@ -18,7 +18,8 @@ the exceptions listed in this file. Read it when syncing that rule.
   single-concern clause into `pr-merge-hazards.md`, or the next sync leaves the
   rule reading two same-`type(scope)` commits as rebase-eligible.
 - The `## Merge shepherd` section is skill-only: it points at
-  `scripts/merge-chain.sh` and [merge-shepherd.md](merge-shepherd.md). SKILL.md
+  `scripts/merge-chain.sh`, `scripts/cleanup-merged.sh` and
+  [merge-shepherd.md](merge-shepherd.md). SKILL.md
   sits at the 10,000-character band that `test-no-force-stack.sh` pins, so new
   text goes in `references/`.
 - Skill-only, not in `pr-merge-hazards.md`: §4's multi-PR routing sentence (a

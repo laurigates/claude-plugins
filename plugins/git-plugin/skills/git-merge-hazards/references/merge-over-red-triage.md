@@ -24,7 +24,9 @@ an Actions budget. `github-actions-plugin:actions-billing-usage` covers both
 wordings. Re-run the job once the block lifts, then judge the new run.
 
 These checks look like real failures in `gh pr checks`, and when `main` ran
-before the block they pass there, which points at the diff. In a bulk review
+before the block they pass there, which points at the diff. `scripts/merge-chain.sh`
+does this read itself and reports such a PR as `REFUSED`; its `--rerun-refused N`
+re-runs those jobs. In a bulk review
 of 57 bot PRs (2026-11-25), 53 failing checks had zero steps.
 
 ## 2. Is the PR behind its base?
@@ -53,8 +55,10 @@ gh pr view <n> --json statusCheckRollup --jq '.statusCheckRollup | group_by(.nam
 ## 4. The two conditions
 
 What remains red goes through SKILL.md § 4: the diff cannot break the check
-(`--json files`), **and** the same check already fails on `main` in a recent
-run (check `createdAt`).
+(`--json files`), **and** the same tests already fail on `main` in a recent
+run (check `createdAt`). Compare the failing test names in the two logs, not the
+check names: one check can be red on `main` for one test and red on the PR for
+another.
 
 **Fallback when `main` has no recent run of that workflow.** Re-run `main`'s
 latest run and read the job:

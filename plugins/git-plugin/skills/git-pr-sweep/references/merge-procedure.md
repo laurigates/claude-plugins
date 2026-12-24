@@ -53,6 +53,7 @@ The block reports `STATUS`, `MERGED`, `SKIPPED`, `STOPPED_AT`, `REASON` and `REM
 | none | next chunk |
 | `CONFLICT` | one pr-fix run with a single unit (M8) |
 | `CI_RED` | one pr-fix run with a single unit (M8) |
+| `REFUSED` | no agent; report for the user (the failed jobs ran zero steps, usually a billing or budget block) |
 | `DENIED` | no agent; report for the user (the guard refused an author) |
 | `GUARD_LATE_COMMIT` | no agent; report for the user (a commit newer than the review timestamp) |
 
