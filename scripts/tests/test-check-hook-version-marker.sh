@@ -188,6 +188,12 @@ echo "consider X" >&2  # never exit 2
 exit 0'
 expect "exit 2 or \"block\" only in comments is not a blocking hook" "$T" OK
 
+T=$(tree); register "$T" x-plugin hooks/guard.sh
+put "$T" x-plugin hooks/guard.sh '#!/usr/bin/env bash
+set -euo pipefail
+echo "BLOCKED: see issue #42" >&2; exit 2'
+expect "a # inside a quoted message does not hide a later exit 2" "$T" ERROR unmarked_emitter
+
 # ── Fail closed on a tree it cannot judge ────────────────────────────────────
 T=$(mktemp -d "$TMP_ROOT/empty.XXXXXX")
 expect "an empty tree is an ERROR, never a silent OK" "$T" ERROR nothing_scanned

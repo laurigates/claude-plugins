@@ -94,15 +94,27 @@ def read(path):
         return None
 
 
+def strip_comment(line):
+    """Drop a shell comment from one line: a `#` outside quotes that starts a
+    word. A `#` inside "..." or '...' (an issue number in a message) is kept."""
+    quote = None
+    prev = " "
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and (quote == "'" or prev != "\\"):
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and prev in " \t;|&(":
+            return line[:i]
+        prev = ch
+    return line
+
+
 def code_only(text):
-    """Script text without comment lines or trailing ` # ...` comments, so a
-    header that mentions `exit 2` does not make a hook a blocking emitter."""
-    kept = []
-    for ln in text.splitlines():
-        if ln.lstrip().startswith("#"):
-            continue
-        kept.append(re.sub(r"\s#.*$", "", ln))
-    return "\n".join(kept)
+    """Script text without shell comments, so a header that mentions `exit 2`
+    does not make a hook a blocking emitter."""
+    return "\n".join(strip_comment(ln) for ln in text.splitlines())
 
 
 def uses_helper(text):
