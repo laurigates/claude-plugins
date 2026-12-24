@@ -40,8 +40,8 @@ which contacts that zone's servers; `--no-external` skips those checks too.
 | `lat.gateway_idle` | 10 echoes to the gateway | Wired median <1 ms OK, <5 WARN; Wi-Fi <5 OK, <20 WARN; p95 >30 WARN (heuristic) | quick | none | — | fping -C 10 -p 200 -q (stderr; - = lost) → ping |
 | `lat.internet_idle` | 10 echoes each to 1.1.1.1 and 9.9.9.9, best median | <30 ms OK, <80 WARN (heuristic; ITU-T G.114 outer bound) | quick | none | 1.1.1.1, 9.9.9.9 | same |
 | `lat.jitter` | Mean absolute delta of consecutive samples | <10 ms OK, <30 WARN (RFC 5481 IPDV; common VoIP guidance) | quick | none | 1.1.1.1, 9.9.9.9 | same |
-| `lat.responsiveness_rpm` | Worse of download/upload responsiveness | ≥1000 RPM OK, ≥300 WARN, <300 ERROR (draft-ietf-ippm-responsiveness, an Internet-Draft; band edges not re-checked against the current draft) | standard | none | mensura.cdn-apple.com | networkQuality -c (shared run) |
-| `lat.bufferbloat` | Added latency = 60000/RPM − base RTT | A+ <5 ms, A <30, B <60, C <200, D <400, F; A+/A OK, B/C WARN, D/F ERROR (heuristic: Waveform grade scale, cited through third-party docs) | standard | none | mensura.cdn-apple.com | derived |
+| `lat.responsiveness_rpm` | Worse of download/upload responsiveness | ≥1000 RPM OK, ≥300 WARN, <300 ERROR (draft-ietf-ippm-responsiveness, an Internet-Draft; band edges from its version 09: below 300 poor, from 1000 good, from 6000 excellent) | standard | none | mensura.cdn-apple.com | networkQuality -c (shared run) |
+| `lat.bufferbloat` | Added latency = 60000/RPM − base RTT | A+ <5 ms, A <30, B <60, C <200, D <400, F; A+/A OK, B/C WARN, D/F ERROR (heuristic: Waveform grade scale, cited through third-party docs; Waveform's own page refuses scripted reads) | standard | none | mensura.cdn-apple.com | derived |
 | `lat.path_hops` | Path to 1.1.1.1, 12 hops max | Destination reached with no loss OK; loss persisting to the destination WARN; loss only at intermediate hops is ICMP rate limiting (standard traceroute interpretation) | standard | none | 1.1.1.1 | trip --unprivileged --mode json --report-cycles 5 (needs jq) → traceroute -n -q 1 -w 1 -m 12 |
 | `lat.path_loss_privileged` | ICMP per-hop loss | Printed command only | deep + `--privileged` | root (human) | 1.1.1.1 | sudo trip --mode pretty --report-cycles 10 1.1.1.1 |
 
@@ -106,7 +106,7 @@ Every configured resolver is tested, IPv4 and IPv6.
 | `anom.inventory` | Device count, randomized (LAA) MACs, IoT vendors via nmap's OUI file | INFO (NIST SP 800-53 CM-8 at home scale) | quick | none | — | same; after --sweep the refreshed cache |
 | `anom.tls_interception` | Certificate chain to www.cloudflare.com | Validation failure ERROR; issuer not a known public CA WARN (heuristic; Durumeric et al., NDSS 2017) | quick | none | www.cloudflare.com | curl, tlsx → openssl s_client |
 | `anom.gateway_mac` | Gateway MAC against the baseline | Differs from a known network with the same subnet (and DHCP server) WARN until `--baseline=accept`: a new router, another network with the same addressing, or ARP spoofing. One IP claimed by two MACs is the ERROR, in `anom.arp_conflicts` (RFC 826; arpwatch technique) | quick | none | — | from state |
-| `anom.baseline_drift` | Resolvers, DHCP server, subnet, RA routers, gateway open ports, inventory | Security fact changed ERROR; new device WARN (reported once, then remembered); first run INFO | quick | none | — | baseline file |
+| `anom.baseline_drift` | Resolvers, DHCP server, RA routers, gateway open ports, inventory | Security fact changed ERROR; new device WARN (reported once, then remembered); first run INFO | quick | none | — | baseline file |
 | `anom.perf_drift` | Download against the rolling median of the last 10 valid runs (≥5 needed; a `valid=false` run adds no row) | <70 % of the median WARN (heuristic) | standard | none | — | perf.history |
 | `anom.connections` | Per-process connections | Printed command only | deep + `--privileged` | root (human) | — | sudo rustnet --headless --duration 10 --output json |
 
@@ -191,6 +191,11 @@ the load test never overlaps the idle-latency series.
   network from ARP spoofing of the gateway; the WARN names all three. The DHCP server id rules a baseline out only when both
   runs know it and it differs: it is empty on a static address and on Linux
   without nmcli (systemd-networkd, dhclient).
+- A changed DHCP server id also produces a new `network_id`. When a baseline
+  exists with the same gateway MAC and subnet but another known DHCP server,
+  the run reports `anom.baseline_drift` ERROR and holds the baseline until
+  `--baseline=accept`. Another subnet behind the same gateway MAC (guest Wi-Fi,
+  a VLAN) is a separate network and starts its own baseline.
 - First run on a network: baseline written, `INFO`. Exception: when a stored
   baseline has the same subnet (and DHCP server, when known) but a different
   gateway MAC, the run reports `anom.gateway_mac` `WARN` and holds the

@@ -121,8 +121,14 @@ run_bounded() {
 }
 
 # nhc_tcp_open <host> <port> [secs] — exit 0 when a TCP connect succeeds.
-# The fallback when nmap is absent; one connect, no payload.
+# The fallback when nmap is absent; one connect, no payload. NHC_TCP_PROBE names
+# a command to run instead (`<cmd> <host> <port>`); the tests set it, because
+# /dev/tcp is a bash builtin that no stub on PATH can shadow.
 nhc_tcp_open() {
+  if [ -n "${NHC_TCP_PROBE:-}" ]; then
+    "$NHC_TCP_PROBE" "$1" "$2"
+    return
+  fi
   # shellcheck disable=SC2016  # $1/$2 expand in the child shell, not here
   run_bounded "${3:-2}" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$1" "$2" 2>/dev/null
 }
