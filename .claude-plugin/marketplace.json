@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.13",
+      "version": "3.52.14",
       "author": {
         "name": "Lauri Gates"
       },
@@ -328,7 +328,7 @@
       "name": "component-patterns-plugin",
       "source": "./plugins/component-patterns-plugin",
       "description": "Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte",
-      "version": "1.5.5",
+      "version": "1.5.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.54.2",
+      "version": "1.54.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +585,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.17",
+      "version": "1.24.18",
       "author": {
         "name": "Lauri Gates"
       },
@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.26.1",
+      "version": "2.26.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1001,7 +1001,7 @@
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.10.2",
+      "version": "1.10.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.25.0",
+      "version": "1.25.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1102,7 +1102,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.31.3",
+      "version": "3.31.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1124,7 +1124,7 @@
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.19.0",
+      "version": "2.19.1",
       "author": {
         "name": "Lauri Gates"
       },
