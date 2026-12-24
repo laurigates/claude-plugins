@@ -47,17 +47,21 @@ cq_payload() {
     '{tool_name: $tool_name, tool_input: {file_path: $file_path, new_string: $new_string, content: $content}, session_id: $session_id}'
 }
 
-# --- (a) Public-symbol edit fires once, output contains cue text AND decision:block ---
+# jq test for "the cue fired": context on the right event, and no block decision
+# (that channel shows as "hook blocking error", #3992).
+CQ_FIRED='.hookSpecificOutput.hookEventName == "PostToolUse" and (.hookSpecificOutput.additionalContext // "" | length > 0) and (has("decision") | not)'
+
+# --- (a) Public-symbol edit fires once, output contains cue text on the context channel ---
 echo "--- Test (a): public-symbol edit fires ---"
 CQ_SID_A="test-sid-a-$(date +%s%N)"
 CQ_PAYLOAD_A="$(cq_payload Edit /some/src/app.ts 'export function doThing() { return 1; }' '' "$CQ_SID_A")"
 CQ_OUT_A="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_A")"
-if echo "$CQ_OUT_A" | jq -e '.decision == "block"' > /dev/null 2>&1; then
-  cq_pass "(a) decision:block present"
+if echo "$CQ_OUT_A" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
+  cq_pass "(a) cue emitted"
 else
-  cq_fail "(a) decision:block missing; got: $CQ_OUT_A"
+  cq_fail "(a) cue missing; got: $CQ_OUT_A"
 fi
-if echo "$CQ_OUT_A" | jq -e '.reason' | grep -q "code-quality"; then
+if echo "$CQ_OUT_A" | jq -e '.hookSpecificOutput.additionalContext' | grep -q "code-quality"; then
   cq_pass "(a) reason contains [code-quality]"
 else
   cq_fail "(a) reason missing [code-quality]; got: $CQ_OUT_A"
@@ -68,7 +72,7 @@ echo "--- Test (b): manifest filename (plugin.json) fires ---"
 CQ_SID_B="test-sid-b-$(date +%s%N)"
 CQ_PAYLOAD_B="$(cq_payload Edit /repo/myplugin/.claude-plugin/plugin.json 'trivial change' '' "$CQ_SID_B")"
 CQ_OUT_B="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_B")"
-if echo "$CQ_OUT_B" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_B" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(b) plugin.json edit fires"
 else
   cq_fail "(b) plugin.json edit did not fire; got: $CQ_OUT_B"
@@ -127,7 +131,7 @@ for cq_b3_case in \
   echo "--- Test (b): non-version ${cq_b3_name} edit still fires (#3627 control ${cq_b3_idx}) ---"
   CQ_OUT_B3="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" \
     <<< "$(cq_edit_payload "/repo/${cq_b3_name}" "$cq_b3_old" "$cq_b3_new" "test-sid-b3-${cq_b3_idx}-$(date +%s%N)")")"
-  if jq -e '.decision == "block"' > /dev/null 2>&1 <<< "$CQ_OUT_B3"; then
+  if jq -e "$CQ_FIRED" > /dev/null 2>&1 <<< "$CQ_OUT_B3"; then
     cq_pass "(b) non-version ${cq_b3_name} edit fires (control ${cq_b3_idx})"
   else
     cq_fail "(b) non-version ${cq_b3_name} edit should fire (control ${cq_b3_idx}); got: $CQ_OUT_B3"
@@ -145,7 +149,7 @@ CQ_SID_C1="test-sid-c1-$(date +%s%N)"
 CQ_50LINES="$(printf 'line\n%.0s' {1..50})"
 CQ_PAYLOAD_C1="$(cq_payload Edit /repo/src/helpers.py '' "$CQ_50LINES" "$CQ_SID_C1")"
 CQ_OUT_C1="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_C1")"
-if echo "$CQ_OUT_C1" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_C1" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(c) 50-line payload fires"
 else
   cq_fail "(c) 50-line payload did not fire; got: $CQ_OUT_C1"
@@ -236,7 +240,7 @@ for cq_src_path in /repo/src/contest.py /repo/src/tests_helper.py /repo/src/late
   CQ_SID_D6="test-sid-d6-${cq_d6_idx}-$(date +%s%N)"
   CQ_PAYLOAD_D6="$(cq_payload Edit "$cq_src_path" 'def do_thing(): return 1' '' "$CQ_SID_D6")"
   CQ_OUT_D6="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_D6")"
-  if jq -e '.decision == "block"' > /dev/null 2>&1 <<< "$CQ_OUT_D6"; then
+  if jq -e "$CQ_FIRED" > /dev/null 2>&1 <<< "$CQ_OUT_D6"; then
     cq_pass "(d) ${cq_src_path} edit fires"
   else
     cq_fail "(d) ${cq_src_path} edit should fire; got: $CQ_OUT_D6"
@@ -284,7 +288,7 @@ CQ_OUT_E2="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" CODE_QUAL
 # mechanism can explain that silence.
 CQ_PAYLOAD_E3="$(cq_payload Edit /repo/src/dedup-other.ts 'export function other() { return 2; }' '' "$CQ_SID_E")"
 CQ_OUT_E3="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" CODE_QUALITY_PREFLIGHT_CUE_DEBOUNCE_TTL=0 bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_E3")"
-if echo "$CQ_OUT_E1" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_E1" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(e) first call fires"
 else
   cq_fail "(e) first call did not fire; got: $CQ_OUT_E1"
@@ -311,26 +315,21 @@ if [ "$CQ_EXIT_F" -eq 0 ]; then
 else
   cq_fail "(f) empty session_id crashed with exit $CQ_EXIT_F"
 fi
-if echo "$CQ_OUT_F" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_F" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(f) empty session_id still emits cue"
 else
   cq_fail "(f) empty session_id should still emit; got: $CQ_OUT_F"
 fi
 
-# --- (g) JSON field name 'decision' is pinned ---
-echo "--- Test (g): decision field name is pinned ---"
+# --- (g) The output channel is pinned: additionalContext and nothing else ---
+echo "--- Test (g): output channel is pinned ---"
 CQ_SID_G="test-sid-g-$(date +%s%N)"
 CQ_PAYLOAD_G="$(cq_payload Edit /repo/src/app.ts 'export function doThing() { return 1; }' '' "$CQ_SID_G")"
 CQ_OUT_G="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_G")"
-if echo "$CQ_OUT_G" | jq -e 'has("decision")' > /dev/null 2>&1; then
-  cq_pass "(g) 'decision' field is present"
+if echo "$CQ_OUT_G" | jq -e 'keys == ["hookSpecificOutput"] and (.hookSpecificOutput | keys == ["additionalContext","hookEventName"])' > /dev/null 2>&1; then
+  cq_pass "(g) emits additionalContext only"
 else
-  cq_fail "(g) 'decision' field missing; got: $CQ_OUT_G"
-fi
-if echo "$CQ_OUT_G" | jq -e 'has("reason")' > /dev/null 2>&1; then
-  cq_pass "(g) 'reason' field is present"
-else
-  cq_fail "(g) 'reason' field missing; got: $CQ_OUT_G"
+  cq_fail "(g) expected additionalContext only; got: $CQ_OUT_G"
 fi
 
 # --- (h) CODE_QUALITY_SKIP_HOOKS=1 is a no-op ---
@@ -361,7 +360,7 @@ CQ_SID_J2="test-sid-j2-$(date +%s%N)"
 CQ_SHELL_BIG="$(printf 'echo line\n%.0s' {1..55})"
 CQ_PAYLOAD_J2="$(cq_payload Write /home/user/scripts/big.sh '' "$CQ_SHELL_BIG" "$CQ_SID_J2")"
 CQ_OUT_J2="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_J2")"
-if echo "$CQ_OUT_J2" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_J2" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(j) large shell script fires on Signal 3"
 else
   cq_fail "(j) large shell script should fire; got: $CQ_OUT_J2"
@@ -372,7 +371,7 @@ echo "--- Test (k): non-skill edit omits /evaluate:evaluate-skill ---"
 CQ_SID_K1="test-sid-k1-$(date +%s%N)"
 CQ_PAYLOAD_K1="$(cq_payload Edit /repo/src/app.ts 'export function doThing() { return 1; }' '' "$CQ_SID_K1")"
 CQ_OUT_K1="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_K1")"
-if echo "$CQ_OUT_K1" | jq -r '.reason' | grep -q "evaluate-skill"; then
+if echo "$CQ_OUT_K1" | jq -r '.hookSpecificOutput.additionalContext' | grep -q "evaluate-skill"; then
   cq_fail "(k) non-skill edit should NOT mention evaluate-skill; got: $CQ_OUT_K1"
 else
   cq_pass "(k) non-skill edit omits evaluate-skill"
@@ -382,7 +381,7 @@ echo "--- Test (k): skills/ path edit includes /evaluate:evaluate-skill ---"
 CQ_SID_K2="test-sid-k2-$(date +%s%N)"
 CQ_PAYLOAD_K2="$(cq_payload Write /repo/my-plugin/skills/foo/scripts/helper.py 'def run(): pass' '' "$CQ_SID_K2")"
 CQ_OUT_K2="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_K2")"
-if echo "$CQ_OUT_K2" | jq -r '.reason' | grep -q "evaluate-skill"; then
+if echo "$CQ_OUT_K2" | jq -r '.hookSpecificOutput.additionalContext' | grep -q "evaluate-skill"; then
   cq_pass "(k) skills/ path edit mentions evaluate-skill"
 else
   cq_fail "(k) skills/ path edit should mention evaluate-skill; got: $CQ_OUT_K2"
@@ -429,7 +428,7 @@ echo "--- Test (l): manifest .json (package.json) still fires via Signal 1 ---"
 CQ_SID_L4="test-sid-l4-$(date +%s%N)"
 CQ_PAYLOAD_L4="$(cq_payload Write /repo/package.json '' "$CQ_60LINES_L" "$CQ_SID_L4")"
 CQ_OUT_L4="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_L4")"
-if echo "$CQ_OUT_L4" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_L4" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(l) package.json still fires via Signal 1"
 else
   cq_fail "(l) package.json should still fire via Signal 1; got: $CQ_OUT_L4"
@@ -439,7 +438,7 @@ echo "--- Test (l): .yaml with a code symbol still fires via Signal 2 ---"
 CQ_SID_L5="test-sid-l5-$(date +%s%N)"
 CQ_PAYLOAD_L5="$(cq_payload Write /repo/config/app.yaml 'export default config' '' "$CQ_SID_L5")"
 CQ_OUT_L5="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_L5")"
-if echo "$CQ_OUT_L5" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_L5" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(l) .yaml with code symbol still fires via Signal 2"
 else
   cq_fail "(l) .yaml with code symbol should fire via Signal 2; got: $CQ_OUT_L5"
@@ -487,7 +486,7 @@ echo "--- Test (m): genuine repo .py at a normal path still fires (not over-broa
 CQ_SID_M4="test-sid-m4-$(date +%s%N)"
 CQ_PAYLOAD_M4="$(cq_payload Write /repo/src/service.py '' "$CQ_60LINES_M" "$CQ_SID_M4")"
 CQ_OUT_M4="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_TEST_CACHE_DIR" bash "$CQ_SCRIPT" <<< "$CQ_PAYLOAD_M4")"
-if echo "$CQ_OUT_M4" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_M4" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(m) genuine repo .py still fires"
 else
   cq_fail "(m) genuine repo .py should still fire; got: $CQ_OUT_M4"
@@ -543,7 +542,7 @@ fi
 # Call 3: structural edit to a DIFFERENT, settled file, same session — the
 # once-per-session budget must still be available.
 CQ_OUT_N1C="$(cq_n "$(cq_payload Edit /repo/src/seq-b.ts 'export function g(){}' '' "$CQ_SID_N1")")"
-if echo "$CQ_OUT_N1C" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N1C" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n1) settled edit still fires (session budget not consumed)"
 else
   cq_fail "(n1) settled edit should still fire; got: $CQ_OUT_N1C"
@@ -552,12 +551,12 @@ fi
 echo "--- Test (n2): debounce is per-file, not a blanket second-call mute ---"
 CQ_OUT_N2A="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-c.ts 'export function c(){}')")"
 CQ_OUT_N2B="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-d.ts 'export function d(){}')")"
-if echo "$CQ_OUT_N2A" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N2A" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n2) first distinct file fires"
 else
   cq_fail "(n2) first distinct file should fire; got: $CQ_OUT_N2A"
 fi
-if echo "$CQ_OUT_N2B" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N2B" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n2) second distinct file also fires"
 else
   cq_fail "(n2) second distinct file should fire; got: $CQ_OUT_N2B"
@@ -566,7 +565,7 @@ fi
 echo "--- Test (n3): same file, no session_id — second edit is suppressed ---"
 CQ_OUT_N3A="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-e.ts 'export function e1(){}')")"
 CQ_OUT_N3B="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-e.ts 'export function e2(){}')")"
-if echo "$CQ_OUT_N3A" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N3A" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n3) first edit fires without a session_id"
 else
   cq_fail "(n3) first edit should fire; got: $CQ_OUT_N3A"
@@ -581,12 +580,12 @@ echo "--- Test (n4): debounce re-arms after the file goes quiet ---"
 CQ_OUT_N4A="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-f.ts 'export function f1(){}')" 1)"
 sleep 2
 CQ_OUT_N4B="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-f.ts 'export function f2(){}')" 1)"
-if echo "$CQ_OUT_N4A" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N4A" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n4) first edit fires"
 else
   cq_fail "(n4) first edit should fire; got: $CQ_OUT_N4A"
 fi
-if echo "$CQ_OUT_N4B" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N4B" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n4) edit after TTL expiry fires again (debounce, not a mute)"
 else
   cq_fail "(n4) edit after TTL expiry should fire again; got: $CQ_OUT_N4B"
@@ -595,8 +594,8 @@ fi
 echo "--- Test (n5): CODE_QUALITY_PREFLIGHT_CUE_DEBOUNCE_TTL=0 disables debounce ---"
 CQ_OUT_N5A="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-g.ts 'export function g1(){}')" 0)"
 CQ_OUT_N5B="$(cq_n "$(cq_payload_nosid Edit /repo/src/seq-g.ts 'export function g2(){}')" 0)"
-if echo "$CQ_OUT_N5A" | jq -e '.decision == "block"' > /dev/null 2>&1 \
-  && echo "$CQ_OUT_N5B" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N5A" | jq -e "$CQ_FIRED" > /dev/null 2>&1 \
+  && echo "$CQ_OUT_N5B" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n5) TTL=0 disables the debounce (both edits fire)"
 else
   cq_fail "(n5) TTL=0 should disable the debounce; got: [$CQ_OUT_N5A] [$CQ_OUT_N5B]"
@@ -610,17 +609,17 @@ CQ_N6_CACHE="$(mktemp -d)"
 CQ_OUT_N6="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_N6_CACHE" bash "$CQ_SCRIPT" \
   <<< "$(cq_payload Edit /repo/src/seq-h.ts 'export function h(){}' '' "test-sid-n6-$(date +%s%N)")")"
 rm -rf "$CQ_N6_CACHE"
-if echo "$CQ_OUT_N6" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_N6" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(n6) guard: the probe invocation actually fires"
 else
   cq_fail "(n6) guard: probe invocation should fire; got: $CQ_OUT_N6"
 fi
-if echo "$CQ_OUT_N6" | jq -r '.reason' | grep -q "once this edit sequence is complete"; then
+if echo "$CQ_OUT_N6" | jq -r '.hookSpecificOutput.additionalContext' | grep -q "once this edit sequence is complete"; then
   cq_pass "(n6) reason defers to sequence completion"
 else
   cq_fail "(n6) reason should defer to sequence completion; got: $CQ_OUT_N6"
 fi
-if echo "$CQ_OUT_N6" | jq -r '.reason' | grep -q "before continuing"; then
+if echo "$CQ_OUT_N6" | jq -r '.hookSpecificOutput.additionalContext' | grep -q "before continuing"; then
   cq_fail "(n6) reason must not instruct a mid-sequence lint; got: $CQ_OUT_N6"
 else
   cq_pass "(n6) reason omits the mid-sequence 'before continuing' phrasing"
@@ -677,7 +676,7 @@ if [ -z "${CQ_O2_REST%%|*}" ]; then
 else
   cq_fail "(o) structural edit leaked stderr with HOME unset; got: $CQ_O2"
 fi
-if echo "${CQ_O2_REST#*|}" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "${CQ_O2_REST#*|}" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(o) structural edit still fires with HOME unset (degrades, not silences)"
 else
   cq_fail "(o) structural edit should still fire with HOME unset; got: $CQ_O2"
@@ -703,7 +702,7 @@ CQ_P_OLD_STAMP="$(date -d '2 days ago' +%Y%m%d%H%M 2>/dev/null || date -v-2d +%Y
 if [ -n "$CQ_P_OLD_STAMP" ] && touch -t "$CQ_P_OLD_STAMP" "$CQ_P_STALE" 2>/dev/null; then
   CQ_OUT_P="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_P_CACHE" bash "$CQ_SCRIPT" \
     <<< "$(cq_payload Edit /repo/src/sweep.ts 'export function sw(){}' '' "test-sid-p-$(date +%s%N)")")"
-  if echo "$CQ_OUT_P" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+  if echo "$CQ_OUT_P" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
     cq_pass "(p) guard: the sweeping invocation actually fires"
   else
     cq_fail "(p) guard: sweeping invocation should fire; got: $CQ_OUT_P"
@@ -755,7 +754,7 @@ if [ -n "$CQ_P2_CACHE" ] && [ -d "$CQ_P2_CACHE" ]; then
       <<< "$(cq_payload Edit /repo/src/other.ts 'export function ot(){}' '' "test-sid-p2-$(date +%s%N)")")"
     # Guard integrity: the sweeping invocation must actually run, or the
     # survival assertion below would pass against a hook that never swept.
-    if echo "$CQ_OUT_P2" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+    if echo "$CQ_OUT_P2" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
       cq_pass "(p2) guard: the sweeping invocation actually fires"
     else
       cq_fail "(p2) guard: sweeping invocation should fire; got: $CQ_OUT_P2"
@@ -790,15 +789,15 @@ CQ_OUT_Q2="$(CODE_QUALITY_PREFLIGHT_CUE_CACHE_DIR="$CQ_Q_CACHE" bash "$CQ_SCRIPT
 rm -rf "$CQ_Q_CACHE"
 
 # Guard: both probes must actually fire, or every assertion below passes vacuously.
-if echo "$CQ_OUT_Q1" | jq -e '.decision == "block"' > /dev/null 2>&1 &&
-   echo "$CQ_OUT_Q2" | jq -e '.decision == "block"' > /dev/null 2>&1; then
+if echo "$CQ_OUT_Q1" | jq -e "$CQ_FIRED" > /dev/null 2>&1 &&
+   echo "$CQ_OUT_Q2" | jq -e "$CQ_FIRED" > /dev/null 2>&1; then
   cq_pass "(q) guard: both probe invocations fire"
 else
   cq_fail "(q) guard: both probes should fire; got: [$CQ_OUT_Q1] [$CQ_OUT_Q2]"
 fi
 
-CQ_Q1_REASON="$(echo "$CQ_OUT_Q1" | jq -r '.reason')"
-CQ_Q2_REASON="$(echo "$CQ_OUT_Q2" | jq -r '.reason')"
+CQ_Q1_REASON="$(echo "$CQ_OUT_Q1" | jq -r '.hookSpecificOutput.additionalContext')"
+CQ_Q2_REASON="$(echo "$CQ_OUT_Q2" | jq -r '.hookSpecificOutput.additionalContext')"
 
 if grep -q -- "/code-quality-plugin:code-lint" <<<"$CQ_Q1_REASON"; then
   cq_pass "(q) non-skill cue names /code-quality-plugin:code-lint"
@@ -821,22 +820,14 @@ else
   cq_pass "(q) skills/ cue omits the unresolvable /evaluate:evaluate-skill"
 fi
 
-# --- (r) Reason opens with "Advisory (edit applied):" on both branches (#3799) ---
-# The harness labels the decision:block channel "hook blocking error", which read
-# as a failed edit. The reason itself must say the edit applied, first thing.
-# Reuses (q)'s two probes, whose firing (q)'s guard already asserts.
-echo "--- Test (r): reason opens with the advisory prefix (#3799) ---"
-CQ_R_PREFIX="Advisory (edit applied): [code-quality] "
-if [ "${CQ_Q1_REASON#"$CQ_R_PREFIX"}" != "$CQ_Q1_REASON" ]; then
-  cq_pass "(r) non-skill cue starts with '$CQ_R_PREFIX'"
-else
-  cq_fail "(r) non-skill cue should start with '$CQ_R_PREFIX'; got: $CQ_Q1_REASON"
-fi
-if [ "${CQ_Q2_REASON#"$CQ_R_PREFIX"}" != "$CQ_Q2_REASON" ]; then
-  cq_pass "(r) skills/ cue starts with '$CQ_R_PREFIX'"
-else
-  cq_fail "(r) skills/ cue should start with '$CQ_R_PREFIX'; got: $CQ_Q2_REASON"
-fi
+# --- (r) The cue opens with its source on both branches ---
+echo "--- Test (r): the cue opens with [code-quality] ---"
+for cq_r in "$CQ_Q1_REASON" "$CQ_Q2_REASON"; do
+  case "$cq_r" in
+    "[code-quality] "*) cq_pass "(r) cue starts with [code-quality]" ;;
+    *) cq_fail "(r) cue should start with [code-quality]; got: $cq_r" ;;
+  esac
+done
 
 # --- Summary ---
 echo ""

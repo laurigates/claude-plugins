@@ -3,12 +3,11 @@
 #
 # When an Edit/Write touches a file with structural signals (public-symbol lines,
 # key manifests, or large payloads), this emits a once-per-session cue suggesting
-# a code-quality pre-flight check. It is a behavioral cue (ADR-0017), not a gate:
-# continueOnBlock:true in hooks.json means the turn continues with the reason fed
-# back to the model.
+# a code-quality pre-flight check. It is a behavioral cue (ADR-0017), not a gate.
 #
-# Mechanism: PostToolUse {"decision":"block","reason":"<cue>"} with continueOnBlock:true
-# so the model sees the cue and can act on it without the turn being terminated.
+# Mechanism: PostToolUse hookSpecificOutput.additionalContext, which Claude Code
+# puts next to the tool result. {"decision":"block"} reached the model too, but
+# the harness labels it "hook blocking error" on an edit that landed (#3992).
 #
 # Two suppression layers (issue #2272):
 #   1. Sequence debounce — silent while edits to the SAME file are still in
@@ -316,8 +315,6 @@ case "$cq_file_path" in
     *)                   cq_cue="[code-quality] Large/structural edit detected. Run /code-quality-plugin:code-lint as a pre-flight (or this repo's own linter/formatter if that skill is unavailable) once this edit sequence is complete — not mid-sequence, where a partly-applied refactor lints as broken." ;;
 esac
 
-# The harness labels this channel "hook blocking error", so the reason opens with
-# "Advisory (edit applied):" to tell the model the edit landed (#3799).
-jq -n --arg reason "Advisory (edit applied): ${cq_cue}" '{"decision":"block","reason":$reason}'
+jq -n --arg cue "$cq_cue" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $cue}}'
 
 exit 0

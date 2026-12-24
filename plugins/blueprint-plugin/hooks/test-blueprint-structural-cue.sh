@@ -9,12 +9,11 @@
 # tool_response". This file lives under */hooks/test-*.sh so
 # scripts/run-skill-script-tests.sh discovers it automatically.
 #
-# The contract this pins (issue #2275): the cue rides the
-# {"decision":"block","reason":…} channel with continueOnBlock:true in hooks.json,
-# NOT hookSpecificOutput.updatedToolOutput. Write/Edit's tool output shape is
-# {content, filePath, originalFile, structuredPatch, type, userModified} — it has
-# no free-text field, `content` is the file's real content, and a JSON string
-# there is rejected outright, so the hint was silently discarded every time.
+# The contract this pins (#2275, #3992): the cue rides
+# hookSpecificOutput.additionalContext, NOT updatedToolOutput and NOT
+# {"decision":"block"}. Write/Edit's tool output shape has no free-text field
+# (`content` is the file's real content), so updatedToolOutput was discarded every
+# time; decision:block reached the model labelled "hook blocking error".
 set -uo pipefail
 
 BSC_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,10 +36,8 @@ BSC_TEST_NO_BLUEPRINT_DIR="$(mktemp -d)"
 BSC_TEST_FIXTURE_ROOT="$(mktemp -d)"
 trap 'rm -rf "$BSC_TEST_CACHE_DIR" "$BSC_TEST_PROJECT_DIR" "$BSC_TEST_NO_BLUEPRINT_DIR" "$BSC_TEST_FIXTURE_ROOT"' EXIT
 
-# Every emitted reason starts with this, so the model reads the cue as advice on
-# an edit that already applied, not as a failed edit (#3799). The harness still
-# labels the decision:block channel "hook blocking error".
-BSC_ADVISORY_PREFIX="Advisory (edit applied): "
+# jq test for "the cue fired": context on the right event, and no block decision.
+BSC_FIRED='.hookSpecificOutput.hookEventName == "PostToolUse" and (.hookSpecificOutput.additionalContext // "" | length > 0) and (has("decision") | not)'
 
 bsc_pass() { echo "  PASS: $1"; BSC_PASS=$((BSC_PASS + 1)); }
 bsc_fail() { echo "  FAIL: $1"; BSC_FAIL=$((BSC_FAIL + 1)); }
@@ -90,14 +87,14 @@ bsc_make_project() {
     printf '%s' "$bsc_proj"
 }
 
-# The cue fired: decision:block with a [blueprint] reason.
+# The cue fired: additionalContext with a [blueprint] text.
 assert_fires() {
     local bsc_desc="$1" bsc_out
     bsc_out="$(bsc_run "$2")"
-    if printf '%s' "$bsc_out" | jq -e '.decision == "block"' >/dev/null 2>&1; then
+    if printf '%s' "$bsc_out" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
         bsc_pass "$bsc_desc"
     else
-        bsc_fail "$bsc_desc (expected decision:block; got: ${bsc_out:-<empty>})"
+        bsc_fail "$bsc_desc (expected the cue; got: ${bsc_out:-<empty>})"
     fi
 }
 
@@ -114,34 +111,34 @@ assert_silent() {
 
 echo "=== blueprint-structural-cue hook tests ==="
 
-# --- Output contract (#2275): the block channel, exclusively ---
+# --- Output contract (#2275, #3992): additionalContext, exclusively ---
 echo ""
-echo "output contract: decision:block channel (#2275):"
+echo "output contract: additionalContext channel (#2275, #3992):"
 BSC_OUT_CONTRACT="$(bsc_run "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' contract-1)")"
 
-if printf '%s' "$BSC_OUT_CONTRACT" | jq -e '.decision == "block"' >/dev/null 2>&1; then
-    bsc_pass "emits decision:block"
+if printf '%s' "$BSC_OUT_CONTRACT" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
+    bsc_pass "emits additionalContext and no decision"
 else
-    bsc_fail "expected decision:block; got: ${BSC_OUT_CONTRACT:-<empty>}"
+    bsc_fail "expected additionalContext without a decision; got: ${BSC_OUT_CONTRACT:-<empty>}"
 fi
 
-if printf '%s' "$BSC_OUT_CONTRACT" | jq -e --arg p "${BSC_ADVISORY_PREFIX}[blueprint] " '.reason | startswith($p)' >/dev/null 2>&1; then
-    bsc_pass "reason starts with 'Advisory (edit applied): [blueprint] ' (#3799)"
+if printf '%s' "$BSC_OUT_CONTRACT" | jq -e '.hookSpecificOutput.additionalContext | startswith("[blueprint] ")' >/dev/null 2>&1; then
+    bsc_pass "cue starts with '[blueprint] '"
 else
-    bsc_fail "reason missing 'Advisory (edit applied): [blueprint] ' prefix; got: ${BSC_OUT_CONTRACT:-<empty>}"
+    bsc_fail "cue missing '[blueprint] ' prefix; got: ${BSC_OUT_CONTRACT:-<empty>}"
 fi
 
-if printf '%s' "$BSC_OUT_CONTRACT" | jq -e '.reason | contains("derive-plans") and contains("adr-validate")' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_CONTRACT" | jq -e '.hookSpecificOutput.additionalContext | contains("derive-plans") and contains("adr-validate")' >/dev/null 2>&1; then
     bsc_pass "reason names the blueprint skills to run"
 else
     bsc_fail "reason missing skill names; got: ${BSC_OUT_CONTRACT:-<empty>}"
 fi
 
-# Channel exclusivity — stops a "fix" that emits both channels at once.
-if printf '%s' "$BSC_OUT_CONTRACT" | jq -e 'has("hookSpecificOutput") | not' >/dev/null 2>&1; then
-    bsc_pass "does NOT emit hookSpecificOutput (wrong channel for Write/Edit)"
+# Channel exclusivity: updatedToolOutput is the channel #2275 found discarded.
+if printf '%s' "$BSC_OUT_CONTRACT" | jq -e '(.hookSpecificOutput | has("updatedToolOutput") | not) and (keys == ["hookSpecificOutput"])' >/dev/null 2>&1; then
+    bsc_pass "emits no other channel"
 else
-    bsc_fail "still emits hookSpecificOutput; got: $BSC_OUT_CONTRACT"
+    bsc_fail "emits a second channel; got: $BSC_OUT_CONTRACT"
 fi
 
 # --- Corruption guard: the file's own content must never round-trip ---
@@ -156,7 +153,7 @@ if grep -qF "SENTINEL_CONTENT_MARKER" <<<"$BSC_OUT_SENTINEL"; then
 else
     bsc_pass "file content does not appear anywhere in the hook output"
 fi
-if printf '%s' "$BSC_OUT_SENTINEL" | jq -e '.decision == "block"' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_SENTINEL" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
     bsc_pass "the same edit still fires the cue (guard is not vacuous)"
 else
     bsc_fail "sentinel edit should still fire; got: ${BSC_OUT_SENTINEL:-<empty>}"
@@ -304,7 +301,7 @@ echo "dedup, bypass, and edge cases:"
 BSC_DUP_PAYLOAD="$(bsc_payload Edit a/plugin.json 'x' '' dup-session)"
 BSC_DUP_1="$(bsc_run "$BSC_DUP_PAYLOAD")"
 BSC_DUP_2="$(bsc_run "$BSC_DUP_PAYLOAD")"
-if printf '%s' "$BSC_DUP_1" | jq -e '.decision == "block"' >/dev/null 2>&1; then
+if printf '%s' "$BSC_DUP_1" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
     bsc_pass "first structural edit in a session fires"
 else
     bsc_fail "first structural edit should fire; got: ${BSC_DUP_1:-<empty>}"
@@ -332,7 +329,7 @@ if [ "$BSC_NOSID_EXIT" -eq 0 ]; then
 else
     bsc_fail "missing session_id crashed with exit $BSC_NOSID_EXIT"
 fi
-if printf '%s' "$BSC_NOSID_OUT" | jq -e '.decision == "block"' >/dev/null 2>&1; then
+if printf '%s' "$BSC_NOSID_OUT" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
     bsc_pass "missing session_id still fires the cue"
 else
     bsc_fail "missing session_id should still fire; got: ${BSC_NOSID_OUT:-<empty>}"
@@ -349,7 +346,7 @@ echo "task_registry gates the named tasks (#3648):"
 
 BSC_PROJ_DP_OFF="$(bsc_make_project dp-off '{"task_registry": {"derive-plans": {"enabled": false}, "adr-validate": {"enabled": true}}}')"
 BSC_OUT_DP_OFF="$(bsc_run_in "$BSC_PROJ_DP_OFF" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-1)")"
-if printf '%s' "$BSC_OUT_DP_OFF" | jq -e '.decision == "block" and (.reason | contains("/blueprint:adr-validate")) and (.reason | contains("derive-plans") | not)' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_DP_OFF" | jq -e '(.hookSpecificOutput.additionalContext | contains("/blueprint:adr-validate")) and (.hookSpecificOutput.additionalContext | contains("derive-plans") | not)' >/dev/null 2>&1; then
     bsc_pass "derive-plans disabled -> cue names /blueprint:adr-validate only"
 else
     bsc_fail "derive-plans disabled should name adr-validate only; got: ${BSC_OUT_DP_OFF:-<empty>}"
@@ -357,7 +354,7 @@ fi
 
 BSC_PROJ_AV_OFF="$(bsc_make_project av-off '{"task_registry": {"derive-plans": {"enabled": true}, "adr-validate": {"enabled": false}}}')"
 BSC_OUT_AV_OFF="$(bsc_run_in "$BSC_PROJ_AV_OFF" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-2)")"
-if printf '%s' "$BSC_OUT_AV_OFF" | jq -e '.decision == "block" and (.reason | contains("/blueprint:derive-plans")) and (.reason | contains("adr-validate") | not)' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_AV_OFF" | jq -e '(.hookSpecificOutput.additionalContext | contains("/blueprint:derive-plans")) and (.hookSpecificOutput.additionalContext | contains("adr-validate") | not)' >/dev/null 2>&1; then
     bsc_pass "adr-validate disabled -> cue names /blueprint:derive-plans only"
 else
     bsc_fail "adr-validate disabled should name derive-plans only; got: ${BSC_OUT_AV_OFF:-<empty>}"
@@ -382,18 +379,18 @@ fi
 # This repo's manifest shape: auto_run and other tasks alongside enabled.
 BSC_PROJ_REAL="$(bsc_make_project real-shape '{"format_version": "3.3.0", "task_registry": {"derive-plans": {"enabled": false, "auto_run": false}, "adr-validate": {"enabled": true, "auto_run": false}, "sync-ids": {"enabled": true}}}')"
 BSC_OUT_REAL="$(bsc_run_in "$BSC_PROJ_REAL" "$(bsc_payload Write src/index.ts '' 'export function foo() {}' reg-4)")"
-if printf '%s' "$BSC_OUT_REAL" | jq -e '(.reason | contains("/blueprint:adr-validate")) and (.reason | contains("derive-plans") | not)' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_REAL" | jq -e '(.hookSpecificOutput.additionalContext | contains("/blueprint:adr-validate")) and (.hookSpecificOutput.additionalContext | contains("derive-plans") | not)' >/dev/null 2>&1; then
     bsc_pass "manifest with extra keys -> still names adr-validate only"
 else
     bsc_fail "manifest with extra keys should name adr-validate only; got: ${BSC_OUT_REAL:-<empty>}"
 fi
 
 # Fallbacks: anything other than an explicit enabled:false keeps today's text.
-BSC_TODAY_REASON="${BSC_ADVISORY_PREFIX}[blueprint] Structural change detected (manifest / public API). Consider /blueprint:derive-plans or /blueprint:adr-validate to keep PRDs/ADRs current."
+BSC_TODAY_REASON="[blueprint] Structural change detected (manifest / public API). Consider /blueprint:derive-plans or /blueprint:adr-validate to keep PRDs/ADRs current."
 
 BSC_PROJ_EMPTY="$(bsc_make_project empty-object '{}')"
 BSC_OUT_EMPTY="$(bsc_run_in "$BSC_PROJ_EMPTY" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-5)")"
-if printf '%s' "$BSC_OUT_EMPTY" | jq -e --arg r "$BSC_TODAY_REASON" '.reason == $r' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_EMPTY" | jq -e --arg r "$BSC_TODAY_REASON" '.hookSpecificOutput.additionalContext == $r' >/dev/null 2>&1; then
     bsc_pass "empty-object manifest -> full cue text"
 else
     bsc_fail "empty-object manifest should keep the full text; got: ${BSC_OUT_EMPTY:-<empty>}"
@@ -402,7 +399,7 @@ fi
 BSC_PROJ_BAD="$(bsc_make_project malformed '{"task_registry": {"derive-plans": {"enabled": fal')"
 BSC_BAD_EXIT=0
 BSC_OUT_BAD="$(bsc_run_in "$BSC_PROJ_BAD" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-6)" 2>&1)" || BSC_BAD_EXIT=$?
-if [ "$BSC_BAD_EXIT" -eq 0 ] && printf '%s' "$BSC_OUT_BAD" | jq -e --arg r "$BSC_TODAY_REASON" '.reason == $r' >/dev/null 2>&1; then
+if [ "$BSC_BAD_EXIT" -eq 0 ] && printf '%s' "$BSC_OUT_BAD" | jq -e --arg r "$BSC_TODAY_REASON" '.hookSpecificOutput.additionalContext == $r' >/dev/null 2>&1; then
     bsc_pass "malformed manifest -> today's text, exit 0, nothing on stderr"
 else
     bsc_fail "malformed manifest should fall back cleanly; exit=$BSC_BAD_EXIT got: ${BSC_OUT_BAD:-<empty>}"
@@ -410,7 +407,7 @@ fi
 
 BSC_PROJ_NOREG="$(bsc_make_project no-registry '{"format_version": "3.3.0"}')"
 BSC_OUT_NOREG="$(bsc_run_in "$BSC_PROJ_NOREG" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-7)")"
-if printf '%s' "$BSC_OUT_NOREG" | jq -e --arg r "$BSC_TODAY_REASON" '.reason == $r' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_NOREG" | jq -e --arg r "$BSC_TODAY_REASON" '.hookSpecificOutput.additionalContext == $r' >/dev/null 2>&1; then
     bsc_pass "manifest without task_registry -> cue text unchanged"
 else
     bsc_fail "manifest without task_registry should keep today's text; got: ${BSC_OUT_NOREG:-<empty>}"
@@ -418,7 +415,7 @@ fi
 
 BSC_PROJ_BOTH_ON="$(bsc_make_project both-on '{"task_registry": {"derive-plans": {"enabled": true}, "adr-validate": {"enabled": true}}}')"
 BSC_OUT_BOTH_ON="$(bsc_run_in "$BSC_PROJ_BOTH_ON" "$(bsc_payload Edit foo-plugin/.claude-plugin/plugin.json 'x' '' reg-8)")"
-if printf '%s' "$BSC_OUT_BOTH_ON" | jq -e --arg r "$BSC_TODAY_REASON" '.reason == $r' >/dev/null 2>&1; then
+if printf '%s' "$BSC_OUT_BOTH_ON" | jq -e --arg r "$BSC_TODAY_REASON" '.hookSpecificOutput.additionalContext == $r' >/dev/null 2>&1; then
     bsc_pass "both enabled -> cue text unchanged"
 else
     bsc_fail "both enabled should keep today's text; got: ${BSC_OUT_BOTH_ON:-<empty>}"
@@ -484,7 +481,7 @@ fi
 BSC_REPRO_CTL="$(bsc_run_in "$BSC_TEST_PROJECT_DIR" "$(bsc_payload Edit src/config.rs 'pub fn load() -> Config {
     Config::default()
 }' '' nobp-ctl-1)")"
-if printf '%s' "$BSC_REPRO_CTL" | jq -e --arg r "$BSC_TODAY_REASON" '.reason == $r' >/dev/null 2>&1; then
+if printf '%s' "$BSC_REPRO_CTL" | jq -e --arg r "$BSC_TODAY_REASON" '.hookSpecificOutput.additionalContext == $r' >/dev/null 2>&1; then
     bsc_pass "control: the repro Edit fires in a project with a manifest"
 else
     bsc_fail "control: the repro Edit should fire with a manifest; got: ${BSC_REPRO_CTL:-<empty>}"
@@ -493,26 +490,23 @@ BSC_CWD_CTL_PAYLOAD="$(printf '%s' "$(bsc_payload Edit src/lib.rs 'pub struct Co
     | jq -c --arg cwd "$BSC_TEST_PROJECT_DIR" '. + {cwd: $cwd}')"
 BSC_CWD_CTL_OUT="$(env -u CLAUDE_PROJECT_DIR BLUEPRINT_STRUCTURAL_CUE_CACHE_DIR="$BSC_TEST_CACHE_DIR" \
     bash "$BSC_SCRIPT" <<<"$BSC_CWD_CTL_PAYLOAD")"
-if printf '%s' "$BSC_CWD_CTL_OUT" | jq -e '.decision == "block"' >/dev/null 2>&1; then
+if printf '%s' "$BSC_CWD_CTL_OUT" | jq -e "$BSC_FIRED" >/dev/null 2>&1; then
     bsc_pass "control: payload cwd with a manifest fires"
 else
     bsc_fail "control: payload cwd with a manifest should fire; got: ${BSC_CWD_CTL_OUT:-<empty>}"
 fi
 
 # --- hooks.json registration gate ---
-# decision:block WITHOUT continueOnBlock ends the turn. The hook is on by default
-# (only BLUEPRINT_SKIP_HOOKS=1 opts out), so a missing flag would turn a silent
-# no-op into an active regression on the first structural edit of every session.
-# The `length == 2` clause matters: `all` over an empty array is vacuously true,
-# so a dropped registration would otherwise pass.
+# The `length == 2` clause matters: a dropped registration silences the cue for
+# one of the two tools. continueOnBlock is a prompt-hook field and must not return.
 echo ""
 echo "hooks.json registration:"
 if jq -e '[.hooks.PostToolUse[].hooks[]
           | select(.command | test("blueprint-structural-cue\\.sh"))]
-         | length == 2 and all(.continueOnBlock == true)' "$BSC_HOOKS_JSON" >/dev/null 2>&1; then
-    bsc_pass "both Write and Edit registrations carry continueOnBlock:true"
+         | length == 2 and all(has("continueOnBlock") | not)' "$BSC_HOOKS_JSON" >/dev/null 2>&1; then
+    bsc_pass "registered for both Write and Edit, without continueOnBlock"
 else
-    bsc_fail "hooks.json: expected 2 blueprint-structural-cue registrations, all with continueOnBlock:true"
+    bsc_fail "hooks.json: expected 2 blueprint-structural-cue registrations without continueOnBlock"
 fi
 
 echo ""

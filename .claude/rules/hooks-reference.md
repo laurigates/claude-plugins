@@ -1,6 +1,6 @@
 ---
 created: 2026-02-26
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -580,58 +580,7 @@ cannot detect a contract change (`.claude/rules/regression-testing.md`).
 
 From a command hook, `{"decision": "block", "reason": "…"}` adds the reason next to the tool result and the turn continues; Claude still sees the original output. The tool has already run, so nothing is undone.
 
-`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). On the command hooks here that carry it, it has no documented effect.
-
-### Hook JSON Output — `terminalSequence` (2.1.141+)
-
-Any hook can emit a `terminalSequence` field to send a terminal control sequence to the user's display — desktop notifications (OSC 9), window titles (OSC 0/2), or bells (`\a`) — without a controlling terminal:
-
-```json
-{
-  "terminalSequence": "]9;Build finished"
-}
-```
-
-Useful for `Stop`, `SubagentStop`, and `TaskCompleted` hooks that want to surface completion to the user even when Claude Code is running in a daemonised or backgrounded process.
-
-### MessageDisplay — Transform or Hide a Message (2.1.152+)
-
-`MessageDisplay` hooks fire for each batch of text about to be rendered (`delta`, with `index` and `final`), letting a hook replace the displayed batch via `hookSpecificOutput`:
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "MessageDisplay",
-    "displayContent": "Redacted summary shown to the user"
-  }
-}
-```
-
-Return nothing (exit 0) to display the message unchanged. This affects only what the user sees — it does not alter the message in the transcript or what the model later replays.
-
-### PermissionRequest -- Auto Approve/Deny (2.1.50+)
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PermissionRequest",
-    "decision": {"behavior": "allow"}
-  }
-}
-```
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PermissionRequest",
-    "decision": {"behavior": "deny", "message": "Operation not permitted in this environment"}
-  }
-}
-```
-
-A top-level `{"decision": "approve"}` is ignored, and exit code 2 is not a decision on this event.
-
-> **Note (2.1.299, 2.1.300; Cowork)**: Under Cowork auto mode a `PermissionRequest` hook can no longer approve shell commands or subagents (2.1.299), and a `setMode` update in a `PermissionRequest` allow is ignored (2.1.300).
+`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). For advice on a tool call that succeeded, use `hookSpecificOutput.additionalContext` instead: the harness labels a block "hook blocking error".
 
 ### Stop / SubagentStop — Block or Allow
 
@@ -659,65 +608,12 @@ As of 2.1.163, `Stop` and `SubagentStop` hooks can return `hookSpecificOutput.ad
 
 Use it for soft nudges that should steer the next turn without the friction (and the `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` accounting) of a blocking decision. Like any model-visible output it replays each turn — keep it short and self-extinguishing (see Transcript Replay Cost).
 
-### SubagentStart — Add Context
+### Other Events
 
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SubagentStart",
-    "additionalContext": "Follow the security guidelines for this task"
-  }
-}
-```
+The output shapes of `terminalSequence` (any event), `MessageDisplay`, `PermissionRequest`, `SubagentStart`, `SessionStart` (including `reloadSkills` and `sessionTitle`), `TaskCompleted`, `Elicitation` and `PreSkillShellCommand` are in [`docs/rules/hooks-reference.md`](../../docs/rules/hooks-reference.md).
 
-The text is added before the subagent's first prompt. A hook cannot block the subagent or rewrite its prompt here.
-
-### SessionStart — Inject Context
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SessionStart",
-    "additionalContext": "Branch: main\nUncommitted: 0 files\nTests: passing"
-  }
-}
-```
-
-As of 2.1.152, `SessionStart` hooks accept two more `hookSpecificOutput` fields:
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SessionStart",
-    "reloadSkills": true,
-    "sessionTitle": "Auth refactor — PR #482"
-  }
-}
-```
-
-| Field | Effect |
-|-------|--------|
-| `reloadSkills` | `true` re-scans skill directories in the same session — picks up skills installed or edited after the session began, without a restart |
-| `sessionTitle` | Sets the session title on startup and resume |
-
-### TaskCompleted — Gate Completion (2.1.50+)
-
-```json
-{
-  "decision": "block",
-  "reason": "Tests must pass before this task is accepted. Run: npm test"
-}
-```
-
-### Elicitation — Accept, Decline, or Cancel (2.1.76+)
-
-```json
-{ "action": "accept", "content": { } }
-{ "action": "decline" }
-{ "action": "cancel" }
-```
-
-Exit code 2 also declines. Return nothing to show dialog to user. `{"decision":"block"}` from an Elicitation or ElicitationResult hook declines too; before 2.1.284 it was ignored.
+- A `PermissionRequest` hook decides with `hookSpecificOutput.decision.behavior` (`allow` / `deny`). A top-level `{"decision": "approve"}` is ignored, and exit code 2 is not a decision on this event.
+- `PreSkillShellCommand` can only refuse a command: exit 2 or `permissionDecision: "deny"`. `ask`, `defer` and any `updatedInput` refuse it too.
 
 ---
 

@@ -220,7 +220,7 @@ exit-2-blocking to model and reader).
 > (`{content, filePath, originalFile, structuredPatch, type,
 > userModified}`) has no free-text field, and `content` is the file's
 > actual content. See `plugins/blueprint-plugin/hooks/blueprint-structural-cue.sh`,
-> which moved to the `decision:block` + `continueOnBlock` channel instead.
+> which uses `additionalContext` instead (#3992).
 
 ### Session-scoped dedup (transcript replay cost)
 
