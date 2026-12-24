@@ -117,8 +117,9 @@ case "$*" in
   *-anv*) cat "$F/macos/netstat_listen.txt" ;;
 esac'
   make_stub "$b" networksetup 'cat "$F/macos/networksetup_ports.txt"'
-  make_stub "$b" ifconfig 'case "$1" in awdl0) cat "$F/macos/ifconfig_awdl0.txt" ;; *) cat "$F/macos/ifconfig_en0.txt" ;; esac'
-  # ARP_FIXTURE overrides the neighbour cache (conflict scenarios)
+  make_stub "$b" ifconfig 'case "$1" in awdl0) cat "$F/macos/ifconfig_awdl0.txt" ;; *) cat "${IFCONFIG_FIXTURE:-$F/macos/ifconfig_en0.txt}" ;; esac'
+  # ARP_FIXTURE overrides the neighbour cache (conflict scenarios);
+  # IFCONFIG_FIXTURE the main interface (another subnet)
   make_stub "$b" arp '
 fx="${ARP_FIXTURE:-$F/macos/arp_an.txt}"
 if [ "$1" = "-n" ]; then grep "($2)" "$fx"; else cat "$fx"; fi'
@@ -126,7 +127,7 @@ if [ "$1" = "-n" ]; then grep "($2)" "$fx"; else cat "$fx"; fi'
   # DHCP_FIXTURE overrides the DHCP lease (server-change scenarios)
   make_stub "$b" ipconfig 'cat "${DHCP_FIXTURE:-$F/macos/ipconfig_getpacket.txt}"'
   # SCUTIL_PROXY_FIXTURE overrides `scutil --proxy` (proxy auto-discovery on)
-  make_stub "$b" scutil 'case "$1" in --dns) cat "$F/macos/scutil_dns.txt" ;; --proxy) cat "${SCUTIL_PROXY_FIXTURE:-$F/macos/scutil_proxy.txt}" ;; esac'
+  make_stub "$b" scutil 'case "$1" in --dns) cat "${SCUTIL_DNS_FIXTURE:-$F/macos/scutil_dns.txt}" ;; --proxy) cat "${SCUTIL_PROXY_FIXTURE:-$F/macos/scutil_proxy.txt}" ;; esac'
   make_stub "$b" system_profiler 'cat "$F/macos/sp_wifi.json"'
   make_stub "$b" networkQuality 'cat "$F/macos/networkquality.json"'
   make_stub "$b" sntp 'echo "+0.012000 +/- 0.003000 time.apple.com 192.0.2.53"'

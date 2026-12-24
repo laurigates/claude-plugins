@@ -121,10 +121,13 @@ else
     # Known gateway and subnet, another DHCP server. No baseline is written, so
     # the ERROR repeats until --baseline=accept.
     old_dhcp=$( (source "$DHCP_BASE"; echo "${DHCP_SERVER:-}") 2>/dev/null)
+    # What else differs helps find the new server, and accept would store it.
+    also=$(nhc_baseline_diff "$DHCP_BASE" "${NHC_RUN_DIR}/facts.env" \
+      | awk '$1 == "CHANGED" { printf "; %s %s -> %s", $2, $3, $4 } $1 == "NEW_DEVICES" { printf "; new devices %s", $2 }')
     nhc_record "$D" anom.gateway_mac OK matches "" "matches baseline" "RFC 826; arpwatch technique" "$ARP_TOOL" "" true 0 \
       "gateway MAC matches the baseline" ""
     nhc_record "$D" anom.baseline_drift ERROR "changed" "" "security facts match the baseline" "heuristic (exact match)" baseline "" true 0 \
-      "security facts changed: DHCP_SERVER ${old_dhcp} -> ${DHCP_SERVER}" "a second DHCP server on the network can redirect all traffic: find the device with that address (layer2-discovery); if you moved DHCP yourself, --baseline=accept records it"
+      "security facts changed: DHCP_SERVER ${old_dhcp} -> ${DHCP_SERVER}${also}" "a rogue DHCP server can redirect all traffic: find the device with that address (layer2-discovery); if you moved DHCP yourself, it is the second server of a failover pair, or this is another site with the same gateway MAC, --baseline=accept records it"
   elif [ -n "$SIBLING" ]; then
     # Same subnet (and DHCP server where both runs know it), new gateway MAC.
     # Consumer routers share addressing (192.168.1.0/24, server .1), so this
@@ -142,6 +145,9 @@ else
       "baseline not written until the gateway MAC is confirmed with --baseline=accept" ""
   elif [ "$NHC_BASELINE" = accept ] || [ ! -f "$BASE" ]; then
     reason=$( [ "$NHC_BASELINE" = accept ] && echo "re-baselined (--baseline=accept)" || echo "first run on this network: baseline written" )
+    if [ "$NHC_BASELINE" != accept ] && nhc_baseline_subnet_known; then
+      reason="${reason}; a known network also uses ${SUBNET}, so if you have not moved, both its gateway and its DHCP server changed"
+    fi
     if nhc_baseline_write "${NHC_RUN_DIR}/facts.env"; then
       nhc_record "$D" anom.baseline_drift INFO "written" "" "first run writes, later runs diff" "arpwatch-style baseline" baseline "" true 0 \
         "${reason} (network ${NETWORK_ID})" ""

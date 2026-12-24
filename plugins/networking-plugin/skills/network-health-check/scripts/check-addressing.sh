@@ -47,7 +47,7 @@ fi
 
 # addr.routing_sanity — more than one default route on different physical interfaces
 phys_defaults=$(tr ';' '\n' <<<"${DEFAULT_ROUTES:-}" | awk 'NF == 2' | while read -r rgw rif; do
-  nhc_iface_is_tunnel "$rif" || case "$rgw" in link*|-) ;; *) echo "$rif" ;; esac
+  nhc_iface_is_tunnel "$rif" || case "$rgw" in (link*|-) ;; (*) echo "$rif" ;; esac # "(" or bash 3.2 ends the $( ) here
 done | sort -u)
 n_def=$(sed '/^$/d' <<<"$phys_defaults" | wc -l | tr -d ' ')
 if [ "$n_def" -gt 1 ]; then
