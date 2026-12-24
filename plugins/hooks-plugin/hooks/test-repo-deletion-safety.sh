@@ -633,10 +633,49 @@ git -C "$WORK/np-renamed" push -q -u origin local-name:other-name
 assert_decision "a branch pushed under another name is silent" none "$(make_json "rm -rf $WORK/np-renamed")"
 git --git-dir="$WORK/np-renamed-origin.git" branch -q -D other-name
 git -C "$WORK/np-renamed" fetch -q --prune origin
-assert_decision "… and stays silent once that remote branch is gone" none "$(make_json "rm -rf $WORK/np-renamed")"
-# Commits a gone-upstream branch also carries were pushed with it.
-git -C "$WORK/np-renamed" branch --no-track copy local-name
-assert_decision "a second branch on already-pushed commits is silent" none "$(make_json "rm -rf $WORK/np-renamed")"
+# Git records nothing that tells this from a child cut from origin/parent whose
+# parent was merged and pruned, and there the commits exist nowhere else.
+assert_decision "… but asks once that remote branch is gone" ask "$(make_json "rm -rf $WORK/np-renamed")"
+np_repo np-stack
+git -C "$WORK/np-stack" push -q origin main:parent
+git -C "$WORK/np-stack" switch -q -c child --track origin/parent; np_commit np-stack one
+git --git-dir="$WORK/np-stack-origin.git" branch -q -D parent
+git -C "$WORK/np-stack" fetch -q --prune origin
+assert_decision "a child branch asks after its remote parent is gone" ask "$(make_json "rm -rf $WORK/np-stack")"
+# Commits a merged and pruned branch also carries were pushed with it.
+np_repo np-copy
+git -C "$WORK/np-copy" switch -q -c feat/c; np_commit np-copy one
+git -C "$WORK/np-copy" push -q -u origin feat/c
+git --git-dir="$WORK/np-copy-origin.git" branch -q -D feat/c
+git -C "$WORK/np-copy" fetch -q --prune origin
+git -C "$WORK/np-copy" branch --no-track copy feat/c
+assert_decision "a second branch on already-pushed commits is silent" none "$(make_json "rm -rf $WORK/np-copy")"
+# Merged into main but main not pushed: the commits are still only here.
+np_repo np-merged
+git -C "$WORK/np-merged" switch -q -c feat/m; np_commit np-merged one
+git -C "$WORK/np-merged" switch -q main; git -C "$WORK/np-merged" merge -q --ff-only feat/m
+assert_decision "a branch merged into an unpushed main asks" ask "$(make_json "rm -rf $WORK/np-merged")"
+# Any configured remote counts, not only the first.
+np_repo np-two
+git init -q --bare "$WORK/np-two-fork.git"
+git -C "$WORK/np-two" remote add zfork "$WORK/np-two-fork.git"
+git -C "$WORK/np-two" switch -q -c feat/z; np_commit np-two one
+git -C "$WORK/np-two" push -q zfork feat/z; np_commit np-two two
+assert_decision "a branch pushed to the second remote is silent" none "$(make_json "rm -rf $WORK/np-two")"
+# Names: only branches that hold such commits, at most five, wherever they sort.
+np_repo np-names
+for i in $(seq 1 60); do git -C "$WORK/np-names" branch "a-empty-$i"; done
+git -C "$WORK/np-names" switch -q -c z-own; np_commit np-names one
+assert_reason "only the branch that holds commits is named" "branches: z-own
+" "$(np_reason "rm -rf $WORK/np-names")"
+for i in 1 2 3 4 5; do
+    git -C "$WORK/np-names" switch -q -c "y-$i" main; np_commit np-names "y$i"
+done
+np_out=$(np_reason "rm -rf $WORK/np-names")
+assert_reason "six branches: five names and an ellipsis" ", …" "$np_out"
+assert_reason "six branches: all commits are counted" "commits:  6" "$np_out"
+assert_decision "an inherited GIT_DIR does not redirect the check" ask \
+    "$(make_json "rm -rf $WORK/np-names")" GIT_DIR="$WORK/np-copy/.git"
 # A single-branch clone maps only main: `push -u` leaves no tracking ref.
 git clone -q --single-branch --branch main "file://$WORK/np-local-origin.git" "$WORK/np-single" 2>/dev/null
 git -C "$WORK/np-single" config user.email "test@test.com"
