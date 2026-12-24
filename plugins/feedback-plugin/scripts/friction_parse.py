@@ -137,7 +137,8 @@ STASH_ENTRY_RE = re.compile(r"^\s+stash@\{\d+\}", re.M)
 # fix can look ineffective when it was never deployed; the weekly report's
 # build-share row is computed from these two fields. A wrapper that names no
 # cache path ("[command hook 6]", an unexpanded ${CLAUDE_PLUGIN_ROOT}) is
-# unstamped, and the event carries neither field.
+# stamped only by a version marker in the message (VERSION_MARKER_RE, #3532);
+# without one the event carries neither field.
 #
 # The path is read from the wrapper bracket only, never from the message after
 # it: a hook message can quote a cache path (a blocked `cat .../hooks/a.sh`),
@@ -147,6 +148,16 @@ HOOK_WRAPPER_RE = re.compile(r"\bhook (?:blocking )?error\b[^\n\[]*?:\s*\[([^\]\
 BUILD_STAMP_RE = re.compile(
     r"plugins[/\\]cache[/\\][^/\\\s\]]+[/\\]([^/\\\s\]]+)[/\\]([^/\\\s\]]+)"
     r"[/\\]hooks[/\\]"
+)
+# Version marker a blocking hook appends to its own message (#3532,
+# hooks/lib/hook-block.sh): "[<plugin>@<version>]" read from the plugin's
+# plugin.json. It is the stamp when the wrapper names no path. Only a
+# "<name>-plugin@<semver>" shape counts, so "[foo@bar]" or "[x-plugin@unknown]"
+# is not a stamp, and the LAST marker after the wrapper wins: the helper puts
+# it at the end, and one quoted earlier (an echoed command) did not run.
+VERSION_MARKER_RE = re.compile(
+    r"\[([a-z0-9][a-z0-9._-]*-plugin)@"
+    r"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\]"
 )
 
 EDIT_VERB_RE = re.compile(
@@ -491,14 +502,19 @@ def canonical_signature(kind: str, tool: str, evidence: str) -> str:
 def build_stamp(evidence: str) -> tuple[str, str] | None:
     """(plugin, version) of the hook that produced a block, else None (#3220).
 
-    Only the harness wrapper bracket is searched; a path quoted in the hook's
-    own message is not a stamp.
+    The cache path in the harness wrapper bracket wins; a path quoted in the
+    hook's own message is not a stamp. When the wrapper names no path
+    ("[command hook N]"), the last "[<plugin>@<semver>]" marker after it is
+    the stamp (#3532).
     """
     wrapper = HOOK_WRAPPER_RE.search(evidence or "")
     if not wrapper:
         return None
     m = BUILD_STAMP_RE.search(wrapper.group(1))
-    return (m.group(1), m.group(2)) if m else None
+    if m:
+        return (m.group(1), m.group(2))
+    markers = VERSION_MARKER_RE.findall(evidence[wrapper.end() :])
+    return markers[-1] if markers else None
 
 
 def stop_hook_signature(body: str) -> str:
