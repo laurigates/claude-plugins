@@ -242,7 +242,7 @@ PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch
 # Programs that take words as data, so `tofu plan` among their arguments runs
 # nothing. Any other unlisted program may be a runner: `lock_op any` drops the
 # command-position rule for it, and the caller nudges instead of blocking.
-DATA_PROGRAMS=" echo printf cat head tail less more bat find fd ls tree grep egrep fgrep rg ag ack ast-grep sg git gh sed awk jq yq sort uniq wc cut tr diff man tldr which type whereis hash alias touch mkdir cp mv rm ln cd pushd test [ export declare local readonly set unset read say notify-send brew apt apt-get dnf pacman "
+DATA_PROGRAMS=" echo printf cat head tail less more bat find fd ls tree grep egrep fgrep rg ag ack ast-grep sg git gh sed awk jq yq sort uniq wc cut tr diff man tldr which type whereis hash alias touch mkdir cp mv rm ln cd pushd test [ : chmod chown chgrp stat file du df tar zip unzip rsync ps pgrep pkill kill basename dirname realpath kubectl export declare local readonly set unset read say notify-send brew apt apt-get dnf pacman "
 lock_op() {
     local any=${1:-}
     local n=${#TOK_VAL[@]} i j k prog sub first=0 runner=0
@@ -254,6 +254,9 @@ lock_op() {
     if [ "$any" = any ]; then
         case $DATA_PROGRAMS in *" ${TOK_VAL[first]##*/} "*) return 1 ;; esac
         WRAP_PROG=${TOK_VAL[first]##*/}
+        # tree-sitter reads `X=1 2>/dev/null; tofu plan` as one command, so
+        # the first word can be a redirect target.
+        [[ $WRAP_PROG =~ ^[A-Za-z0-9_.+-]+$ ]] || WRAP_PROG="first"
     fi
     for ((i = first; i < n; i++)); do
         [ "$i" -eq "$first" ] || [ "$runner" = 1 ] \
@@ -499,7 +502,7 @@ for a lock whose Who is your own user@host. See terraform-plugin's
 infrastructure-terraform skill."
                 fi
                 if [ -z "$NUDGE_MSG" ]; then
-                    NUDGE_MSG="TERRAFORM STATE LOCK (nudge): '$stage' is piped into an early-closing reader ($READER). If that $WRAP_PROG command runs tofu/terraform plan, apply, refresh or import, the reader's early exit kills it with SIGPIPE mid-run and can orphan the remote state lock, which then blocks every later plan and CI apply until a manual force-unlock. This hook cannot see what $WRAP_PROG runs, so the command is let through. Safer: \`mkdir -p tmp && $stage > tmp/tf-output.txt 2>&1\`, then open tmp/tf-output.txt with the Read tool."
+                    NUDGE_MSG="TERRAFORM STATE LOCK (nudge): '$stage' is piped into an early-closing reader ($READER). If that $WRAP_PROG command runs tofu/terraform plan, apply, refresh or import, the reader's early exit kills it with SIGPIPE mid-run and can orphan the remote state lock, which then blocks every later plan and CI apply until a manual force-unlock. This hook cannot see what it runs, so the command is let through. Safer: \`mkdir -p tmp && $stage > tmp/tf-output.txt 2>&1\`, then open tmp/tf-output.txt with the Read tool."
                 fi
                 break
             fi

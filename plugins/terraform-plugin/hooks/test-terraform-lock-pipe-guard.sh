@@ -200,6 +200,8 @@ assert_nudged 'cd infra && just apply | grep -q Apply' 'just apply after cd'
 
 assert_nudged 'somerunner tofu plan | head' 'unlisted program with the command as plain words may be a runner (#3992)'
 assert_nudged './run.sh -v terraform -chdir=infra apply | grep -m1 x' 'unlisted runner: options before and after the program'
+run_hook 'X=1 2>/dev/null; tofu plan | head'
+case $OUT in *'that null;'*) fail "a redirect target is not named as the program: $OUT" ;; *) pass ;; esac
 
 echo "=== allow: the remedy and readers that consume everything ==="
 assert_allowed 'somerunner tofu plan -lock=false | head' 'unlisted runner: no lock taken'
@@ -207,6 +209,7 @@ assert_allowed 'somerunner tofu validate | head' 'unlisted runner: not a lock-ta
 assert_allowed 'somerunner "tofu" plan | head' 'unlisted runner: a quoted word is data'
 assert_allowed 'man terraform plan | head' 'known data program: the words are operands'
 assert_allowed 'rg tofu plan | head' 'known data program: search operands'
+assert_allowed 'chmod +x terraform plan | head' 'known data program: file operands'
 
 assert_allowed 'tofu plan > tmp/plan.txt 2>&1' 'the remedy: redirect to a file'
 assert_allowed 'mkdir -p tmp && tofu plan -no-color > tmp/tf-plan.txt 2>&1' 'the remedy as prescribed'
@@ -255,11 +258,11 @@ if [ "$RC" -eq 0 ] && [ -z "$OUT" ]; then pass; else fail "empty command — exp
 
 echo "=== nesting and size (#3992) ==="
 # Parents come from one stack pass over the sorted nodes; the former pairwise
-# search took minutes on a script of a thousand commands.
+# search needed over 40 s for a script like BIG_SCRIPT.
 assert_allowed 'echo "$(echo "$(tofu plan)" )" | head' 'nested substitutions capture tofu before the pipe'
 assert_blocked 'echo "$(echo a; echo "$(tofu plan | head)")"; echo b' 'pipe inside a nested substitution after a sibling'
 assert_blocked 'echo "$(date)" "$(id)"; tofu plan | head' 'pipe after a command with two closed substitutions'
-BIG_SCRIPT=$(for ((n = 0; n < 1000; n++)); do printf 'echo a%d\n' "$n"; done; printf 'tofu plan | head\n')
+BIG_SCRIPT=$(for ((n = 0; n < 1000; n++)); do printf 'echo "$(id a%d)" | cat\n' "$n"; done; printf 'tofu plan | head\n')
 SECONDS=0
 assert_blocked "$BIG_SCRIPT" 'a 1,000-command script is still classified'
 if [ "$SECONDS" -lt 20 ]; then pass; else fail "a 1,000-command script took ${SECONDS}s"; fi
