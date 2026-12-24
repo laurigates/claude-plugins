@@ -21,7 +21,7 @@ OpenCode binding (`opencode/`) in
 | `core/` | Indexer (marketplace scan + project-local scan + DIY frontmatter parse + compatibility filter), BM25 (Lucene IDF, k1=1.2, b=0.75), ollama `/api/embed` client (`search_document:`/`search_query:` prefixes, BM25 fallback), RRF fusion (k=60), L2-normalized Float32Array vector index, XDG content-hash embedding cache, shared render templates, the Claude Code variable resolver both bindings share (`claude-env.ts`) |
 | `CUTOVER.md` | The #2093/#2094 gate: measurement procedure, the frozen threshold + provenance, the hybrid-integrity guards, and the refuted gate constructions |
 | `eval/` | `tasks.json` (committed golden task set, k=5), `run-eval.ts` runner, ranker seam (`hybrid \| bm25Only \| embeddingOnly \| random(seed) \| oracle \| nameSubstring \| descriptionSubstring`), baseline derivation (the export-opencode glob, computed offline; the pi arm reports `BASELINE_ARM=ABSENT` since #2093 removed `pi/tiers.yaml`), `results/` (gitignored per-run output) |
-| `pi/` | pi binding (#2090) — default-exported extension factory: `search_skills` pull tool + `before_agent_start` push injection, `skill-discovery.json` config |
+| `pi/` | pi binding (#2090) — default-exported extension factory: `search_skills` pull tool + `before_agent_start` push injection, `AskUserQuestion` tool, `skill-discovery.json` config |
 | `opencode/` | OpenCode binding (#2091) — named `SkillDiscoveryPlugin` plugin: `search_skills` tool (pull), `experimental.chat.system.transform` push injection + defensive listing strip, `experimental.chat.messages.transform` ranking-input capture, `tool.execute.before` Claude Code variable rewrite (#2662), `[path, options]` tuple config |
 | `tests/` | `bun test` suites: frontmatter diff vs `Bun.YAML`, BM25 goldens + committed `rank_bm25` fixture, indexer over the mini-marketplace fixture, cache, fusion, embeddings fallback matrix, eval meta-tests, the Claude-variable sweep over every foreign-visible skill (`claude-env.test.ts`) |
 
@@ -54,8 +54,8 @@ cd <checkout>/claude-plugins/adapters && bun install
 
 This populates `adapters/node_modules`, which serves the OpenCode binding,
 `eval/`, and `tests/`. The pi binding deliberately resolves nothing from it
-at runtime (pi's extension loader aliases `typebox` and pi types to its own
-bundled copies); the install still matters for type-checking and tests.
+at runtime (pi's extension loader aliases `typebox`, `@earendil-works/pi-tui` and pi types
+to its own bundled copies); the install still matters for type-checking and tests.
 
 ### pi
 
@@ -139,6 +139,9 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   `session_start`, and the Stop hook's gates reimplemented over pi's session
   entries on `agent_settled`. See [`docs/pi-export.md`](../docs/pi-export.md)
   § Session nudges.
+- Registers `AskUserQuestion` (`pi/ask-user.ts`, #4006): Claude Code's question
+  tool under the same name and input, so skills that gate on it work unchanged.
+  See [`docs/pi-export.md`](../docs/pi-export.md) § Asking the user.
 - Config: `~/.pi/agent/skill-discovery.json`, overridden key-by-key by
   project `.pi/skill-discovery.json` — except `repoRoot`, `endpoint` and
   `model`, which project scope may not set (see the scope note below). Missing

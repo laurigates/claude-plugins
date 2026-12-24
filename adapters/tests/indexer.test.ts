@@ -193,13 +193,15 @@ describe("static import restrictions", () => {
   // on unverified jiti-in-binary node_modules resolution. Type-only imports
   // from the pi package (single- or multi-line) are erased at transpile
   // time, so they are scrubbed before scanning; any remaining pi-package
-  // specifier — i.e. a value import — is a violation.
+  // specifier — i.e. a value import — is a violation. pi's loader aliases
+  // `@earendil-works/pi-tui` to its bundled copy as it does `typebox`; it is
+  // allowed as `import(...)` only, so nothing loads it until it is needed.
   const piDir = join(ADAPTERS_ROOT, "pi");
   test("pi/ exists (the #2090 binding is present)", () => {
     expect(existsSync(piDir)).toBe(true);
   });
 
-  test("pi/ imports only typebox, type-only pi-coding-agent, node:*, and relative paths", () => {
+  test("pi/ imports only typebox, dynamic pi-tui, type-only pi-coding-agent, node:*, and relative paths", () => {
     const violations: string[] = [];
     for (const file of tsFilesUnder(piDir)) {
       const source = readFileSync(file, "utf8").replace(
@@ -210,6 +212,7 @@ describe("static import restrictions", () => {
         const spec = match[1] as string;
         if (spec.startsWith("node:") || spec.startsWith("./") || spec.startsWith("../")) continue;
         if (spec === "typebox") continue;
+        if (spec === "@earendil-works/pi-tui" && /^import\s*\(/.test(match[0])) continue;
         violations.push(`${file}: ${spec}`);
       }
     }

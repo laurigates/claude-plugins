@@ -194,9 +194,10 @@ is structurally impossible. The user can still adjust via the built-in
 ### Harnesses without the tool
 
 pi, OpenCode and Antigravity load the same `SKILL.md` and have no tool named
-`AskUserQuestion` (#4006). A skill that asks states what to do there, once, next
-to its first gate. The sentence goes in the skill, because a plugin does not
-ship this rule:
+`AskUserQuestion` of their own (#4006; the pi adapter adds one, see
+`docs/pi-export.md` § Asking the user). A skill that asks states what to do
+there, once, next to its first gate. The sentence goes in the skill, because a
+plugin does not ship this rule:
 
 > Where `AskUserQuestion` is unavailable, use the harness's own question tool,
 > or ask in plain text and end the turn.
