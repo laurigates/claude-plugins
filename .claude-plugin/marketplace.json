@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.69.0",
+      "version": "2.70.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +585,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.18",
+      "version": "1.25.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1063,7 +1063,7 @@
       "name": "taskwarrior-plugin",
       "source": "./plugins/taskwarrior-plugin",
       "description": "Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs",
-      "version": "1.17.2",
+      "version": "1.18.0",
       "author": {
         "name": "Lauri Gates"
       },

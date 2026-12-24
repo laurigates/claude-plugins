@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.70.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.69.0...agent-patterns-plugin-v2.70.0) (2026-12-24)
+
+
+### Features
+
+* **repo:** apply nine research, changelog and audit reports ([#4229](https://github.com/laurigates/claude-plugins/issues/4229)) ([bb36302](https://github.com/laurigates/claude-plugins/commit/bb36302b3a58007f1e742b41cd8f06ff20e32162))
+
+
+### Documentation
+
+* **agent-patterns-plugin:** list cleared lint warnings without a contract test as a limitation ([#4203](https://github.com/laurigates/claude-plugins/issues/4203)) ([aa73f52](https://github.com/laurigates/claude-plugins/commit/aa73f52d1885aa1ccc29f62ea041961c65c9820f)), refs [#3974](https://github.com/laurigates/claude-plugins/issues/3974)
+
 ## [2.69.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.68.0...agent-patterns-plugin-v2.69.0) (2026-12-24)
 
 
