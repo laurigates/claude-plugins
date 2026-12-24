@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.21](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.20...comfyui-plugin-v1.15.21) (2026-12-24)
+
+
+### Bug Fixes
+
+* **blueprint-plugin,code-quality-plugin:** show edit cues as advice and clear the [#3992](https://github.com/laurigates/claude-plugins/issues/3992) follow-ups ([#4221](https://github.com/laurigates/claude-plugins/issues/4221)) ([3d84cb3](https://github.com/laurigates/claude-plugins/commit/3d84cb3815ee085f4310f56cc8e8911c644967a7))
+
 ## [1.15.20](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.19...comfyui-plugin-v1.15.20) (2026-12-24)
 
 
