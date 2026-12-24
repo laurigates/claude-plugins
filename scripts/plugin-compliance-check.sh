@@ -584,6 +584,15 @@ check_skill_body() {
     skill_corpus_text="$(cat "${skill_corpus[@]}")"
     skill_corpus_unquoted="$(grep -hvE '^[[:space:]]*>' "${skill_corpus[@]}" || true)"
 
+    # `computer-use` is reserved on Macs with computer use on: a skill of that
+    # name stops loading there (Claude Code 2.1.332, #3934, #3992). The
+    # frontmatter `name:` is checked too, since it can override the directory.
+    if [ "$skill_name" = "computer-use" ] \
+      || awk '/^---$/ { fm++; next } fm == 1 && /^name:[[:space:]]*["'\'']?computer-use["'\'']?[[:space:]]*$/ { hit = 1 } fm >= 2 { exit } END { exit !hit }' "$skill_file"; then
+      issues+=("❌ ${plugin}/${skill_name}: 'computer-use' is a reserved skill name; Claude Code does not load a skill called that on Macs with computer use on. Rename it (#3934)")
+      has_errors=true
+    fi
+
     # Detect YAML-key lines immediately followed by '---' outside the frontmatter.
     # In CommonMark, "key: value\n---" creates a setext H2 heading — clearly unintended.
     # Use awk: skip the opening frontmatter block (first ---...--- pair), then flag hits.
@@ -1722,9 +1731,11 @@ check_skill_body() {
     # so the self-test can exercise it from its fixture plugin. The standalone
     # foundryvtt-module-scaffold skill is covered too: its examples omitted
     # --publisher and named the maintainer account as the default (#3308).
+    # comfyui-node-scaffold is covered with its references/, where most of its
+    # invocations live (#3992).
     if [ "$skill_name" = "foundryvtt-module" ] || [ "$skill_name" = "comfy-node" ] \
-      || [ "$skill_name" = "foundryvtt-module-scaffold" ]; then
-      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' "$skill_file" || true)"
+      || [ "$skill_name" = "foundryvtt-module-scaffold" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
+      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" || true)"
       if [ -z "$scaffold_lines" ]; then
         issues+=("❌ ${plugin}/${skill_name}: SKILL.md lost its 'scaffold.py --name' invocation; the --publisher guard has nothing to check (#3308)")
         has_errors=true

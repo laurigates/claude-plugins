@@ -25,7 +25,7 @@
 #
 #   COVERAGE — the walk is not repo-wide (see the linter's COVERAGE header).
 #   `.claude/rules/*.md` must be scanned (a dead ID in an always-loaded rule
-#   misroutes every session) and `docs/**` must NOT be (ADR-0007 cites the
+#   misroutes every session) and the rest of `docs/**` must NOT be (ADR-0007 cites the
 #   pre-rename `git-plugin:commit`, which is correct for an immutable record).
 #
 #   NON-VACUITY — a broken discovery walk finds zero skills and then resolves
@@ -129,6 +129,11 @@ else
 fi
 
 # --- detection --------------------------------------------------------------
+run_case "scans docs/routines/, whose prompts an agent runs (#3992)" flag \
+  "docs/routines/daily.md" 'Run `demo-plugin:no-such-skill` first.'
+run_case "scans a plugin's docs/ (#3992)" flag \
+  "plugins/demo-plugin/docs/flow.md" 'Then `/demo:no-such`.'
+
 run_case "detects a dead skill ID in a SKILL.md" flag \
   "plugins/demo-plugin/skills/other/SKILL.md" \
   'See `demo-plugin:no-such-skill` for details.'
