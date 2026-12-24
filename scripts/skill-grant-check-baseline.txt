@@ -1594,7 +1594,6 @@ plugins/taskwarrior-plugin/skills/install-native-hooks	ungranted_command	Bash(ba
 plugins/taskwarrior-plugin/skills/task-add	ungranted_command	Bash(echo *)
 plugins/taskwarrior-plugin/skills/task-add	ungranted_command	Bash(find *)
 plugins/taskwarrior-plugin/skills/task-add	ungranted_command	Bash(mkdir *)
-plugins/taskwarrior-plugin/skills/task-bulk-ops	arbitrary_code_grant	Bash(xargs *)
 plugins/taskwarrior-plugin/skills/task-bulk-ops	ungranted_command	Bash(echo *)
 plugins/taskwarrior-plugin/skills/task-bulk-ops	ungranted_command	Bash(grep *)
 plugins/taskwarrior-plugin/skills/task-claim	ungranted_command	Bash(find *)
