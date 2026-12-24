@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.6.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.6.0...git-plugin-v3.6.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **blueprint-plugin,code-quality-plugin:** show edit cues as advice and clear the [#3992](https://github.com/laurigates/claude-plugins/issues/3992) follow-ups ([#4221](https://github.com/laurigates/claude-plugins/issues/4221)) ([3d84cb3](https://github.com/laurigates/claude-plugins/commit/3d84cb3815ee085f4310f56cc8e8911c644967a7))
+
+## [3.6.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.5.1...git-plugin-v3.6.0) (2026-12-24)
+
+
+### Features
+
+* **git-plugin:** clean up after merged PRs and report jobs that never ran ([#4193](https://github.com/laurigates/claude-plugins/issues/4193)) ([8b17edd](https://github.com/laurigates/claude-plugins/commit/8b17edda25fb326150076a73c9cd1a2671fb1c86))
+* **git-plugin:** cover pull conflicts, PR reviews by a named model and upstream issues ([#4209](https://github.com/laurigates/claude-plugins/issues/4209)) ([ee5d233](https://github.com/laurigates/claude-plugins/commit/ee5d2336e4f6e064ea2bc5eacdf3d3a32f1776a4))
+* **git-plugin:** file an issue tree from a manifest ([#4195](https://github.com/laurigates/claude-plugins/issues/4195)) ([5b4aa85](https://github.com/laurigates/claude-plugins/commit/5b4aa858d51f92f785a4a0b419966456a8c5582e))
+* **git-plugin:** release-follow takes a merged PR to its public artifact ([#4194](https://github.com/laurigates/claude-plugins/issues/4194)) ([c42baae](https://github.com/laurigates/claude-plugins/commit/c42baae63721166749451ce41022c2726443ed54))
+
 ## [3.5.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.5.0...git-plugin-v3.5.1) (2026-12-23)
 
 

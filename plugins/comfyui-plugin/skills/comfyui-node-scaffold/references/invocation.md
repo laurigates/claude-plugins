@@ -9,26 +9,26 @@ rule that decides what the banner renders.
 Pack with a Python backend:
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-model-gallery --display "Model Gallery" --desc "Touch-first card-grid picker for the folder-backed model combos." --variant backend --widgets lora_name,ckpt_name,vae_name,control_net_name
+python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-model-gallery --display "Model Gallery" --desc "Touch-first card-grid picker for the folder-backed model combos." --variant backend --widgets lora_name,ckpt_name,vae_name,control_net_name --publisher <owner> --author "<author>"
 ```
 
 Standalone-modal pack (manager/dashboard launched from a toolbar button — modal
 variant, **no** `--widgets`):
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-manager --display "Touch Manager" --desc "Touch-first node/extension manager modal opened from the toolbar." --variant backend
+python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-manager --display "Touch Manager" --desc "Touch-first node/extension manager modal opened from the toolbar." --variant backend --publisher <owner> --author "<author>"
 ```
 
 Canvas-gesture pack (resize/move/region — no widget, no modal, no kit):
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch." --variant gesture
+python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch." --variant gesture --publisher <owner> --author "<author>"
 ```
 
 CSS/shim pack (scoped `<style>` injection + commands — no modal, no widget, no kit):
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-shim --display "Touch Shim" --desc "Stopgap mobile CSS shims for upstream ComfyUI frontend bugs." --variant shim
+python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-touch-shim --display "Touch Shim" --desc "Stopgap mobile CSS shims for upstream ComfyUI frontend bugs." --variant shim --publisher <owner> --author "<author>"
 ```
 
 ## Flag reference

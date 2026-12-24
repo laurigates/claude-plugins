@@ -4,7 +4,7 @@ description: gh CLI commands with JSON output for agents. Use when querying PRs,
 user-invocable: false
 allowed-tools: Bash(gh pr *), Bash(gh run *), Bash(gh issue *), Bash(gh repo *), Bash(gh workflow *), Bash(gh api *), Read
 created: 2025-01-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -277,11 +277,6 @@ gh pr list --head "$BRANCH" --state all --json number,url
 
 ## Error Handling in Context
 
-Use `2>/dev/null` to suppress errors in context expressions (do NOT use `||` fallbacks - blocked by Claude Code 2.1.7+):
-
-```markdown
-- PR checks: !`gh pr checks $PR --json name,state,bucket`
-- Run status: !`gh run view $ID --json status,conclusion`
-```
+Run `gh` in a step of the skill body, not in a `## Context` line: a Context command that exits non-zero (`gh` does outside a repository with a GitHub remote) or holds a shell variable such as `$PR` stops the skill from loading.
 
 For custom issue fields, issue management (transfer/pin/lock/develop), GitHub URL resolution (file contents, diffs, patches), and complete JSON field lists, see [REFERENCE.md](REFERENCE.md).

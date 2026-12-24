@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 name: cargo-machete
 description: "cargo-machete: detect unused Rust dependencies. Use when auditing Cargo.toml, optimizing build times, or cleaning up dependency bloat."
 user-invocable: false
-allowed-tools: Bash(cargo machete *), Bash(cargo check *), Bash(cargo test *), Bash(cargo +nightly udeps *), Bash(find *), Read, Grep, Glob
+allowed-tools: Bash(grep *), Bash(cargo machete *), Bash(cargo check *), Bash(cargo test *), Bash(cargo +nightly udeps *), Bash(find *), Read, Grep, Glob
 ---
 
 # cargo-machete - Unused Dependency Detection
@@ -24,10 +24,9 @@ Detect and remove unused dependencies in Rust projects using cargo-machete.
 ## Context
 
 - Cargo.toml: !`find . -maxdepth 1 -name 'Cargo.toml'`
-- Workspace: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -q '\[workspace\]' {} +`
-- cargo-machete installed: !`cargo machete --version`
-- Existing ignores: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -A 3 'metadata.cargo-machete' {} +`
-- Workspace members: !`find . -maxdepth 1 -name 'Cargo.toml' -exec grep -A 20 '^\[workspace\]' {} +`
+- Workspace: !`grep -s '^\[workspace\]' Cargo.toml || true`
+- Existing ignores: !`grep -s -A 3 'metadata.cargo-machete' Cargo.toml || true`
+- Workspace members: !`grep -s -A 20 '^\[workspace\]' Cargo.toml || true`
 
 ## Execution
 
@@ -35,7 +34,7 @@ Execute this unused dependency analysis:
 
 ### Step 1: Verify installation
 
-Check if cargo-machete is installed (see [Context](#context)). If not installed, install it:
+Check if cargo-machete is installed with `cargo machete --version`. If not installed, install it:
 
 ```bash
 cargo install cargo-machete

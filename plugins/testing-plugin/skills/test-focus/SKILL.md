@@ -1,8 +1,8 @@
 ---
 created: 2026-01-19
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
-allowed-tools: Bash(find *), Bash(bunx playwright test *), Bash(bunx vitest run *), Bash(bunx jest *), Bash(python -m pytest *), Bash(cargo test *), Bash(go test *), Read, Grep, Glob, TodoWrite
+allowed-tools: Bash(grep *), Bash(find *), Bash(bunx playwright test *), Bash(bunx vitest run *), Bash(bunx jest *), Bash(python -m pytest *), Bash(cargo test *), Bash(go test *), Read, Grep, Glob, TodoWrite
 args: "<file-path> [--serial] [--debug]"
 argument-hint: "<file-path> [--serial] [--debug]"
 description: "One test file, fail-fast — Playwright, Vitest, Jest, pytest, cargo, go test. Use when running a single spec file, headed/debug mode, or serial single-worker WebGL tests."
@@ -24,7 +24,7 @@ name: test-focus
 - Playwright config: !`find . -maxdepth 1 -name 'playwright.config.*'`
 - Vitest config: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'vite.config.*' \)`
 - Jest config: !`find . -maxdepth 1 -name 'jest.config.*'`
-- Pytest config: !`find . -maxdepth 1 \( -name pyproject.toml -o -name setup.cfg \) -exec grep -l 'pytest' {} +`
+- Pytest config: !`grep -ls 'pytest' pyproject.toml setup.cfg || true`
 - Package.json exists: !`find . -maxdepth 1 -name 'package.json' -type f`
 
 ## Parameters

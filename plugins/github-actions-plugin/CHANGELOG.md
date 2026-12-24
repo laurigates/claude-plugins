@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.0](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.3...github-actions-plugin-v2.1.0) (2026-12-24)
+
+
+### Features
+
+* **git-plugin:** cover pull conflicts, PR reviews by a named model and upstream issues ([#4209](https://github.com/laurigates/claude-plugins/issues/4209)) ([ee5d233](https://github.com/laurigates/claude-plugins/commit/ee5d2336e4f6e064ea2bc5eacdf3d3a32f1776a4))
+* **git-plugin:** release-follow takes a merged PR to its public artifact ([#4194](https://github.com/laurigates/claude-plugins/issues/4194)) ([c42baae](https://github.com/laurigates/claude-plugins/commit/c42baae63721166749451ce41022c2726443ed54))
+
 ## [2.0.3](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.2...github-actions-plugin-v2.0.3) (2026-12-24)
 
 

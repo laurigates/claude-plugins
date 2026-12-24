@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.68.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.67.0...agent-patterns-plugin-v2.68.0) (2026-12-24)
+
+
+### Features
+
+* **git-plugin:** cover pull conflicts, PR reviews by a named model and upstream issues ([#4209](https://github.com/laurigates/claude-plugins/issues/4209)) ([ee5d233](https://github.com/laurigates/claude-plugins/commit/ee5d2336e4f6e064ea2bc5eacdf3d3a32f1776a4))
+
 ## [2.67.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.66.2...agent-patterns-plugin-v2.67.0) (2026-12-24)
 
 

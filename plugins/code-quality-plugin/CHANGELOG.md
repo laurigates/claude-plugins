@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.32.1](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.32.0...code-quality-plugin-v1.32.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **blueprint-plugin,code-quality-plugin:** show edit cues as advice and clear the [#3992](https://github.com/laurigates/claude-plugins/issues/3992) follow-ups ([#4221](https://github.com/laurigates/claude-plugins/issues/4221)) ([3d84cb3](https://github.com/laurigates/claude-plugins/commit/3d84cb3815ee085f4310f56cc8e8911c644967a7))
+
+## [1.32.0](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.6...code-quality-plugin-v1.32.0) (2026-12-24)
+
+
+### Features
+
+* gate promote hand-offs and find consumers of a name across repos ([#4210](https://github.com/laurigates/claude-plugins/issues/4210)) ([4ce6929](https://github.com/laurigates/claude-plugins/commit/4ce6929e3ff2818cd3879a810b354fc1a680f9a8))
+
 ## [1.31.6](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.31.5...code-quality-plugin-v1.31.6) (2026-12-24)
 
 

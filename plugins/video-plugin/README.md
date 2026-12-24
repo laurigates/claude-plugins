@@ -1,15 +1,16 @@
 # video-plugin
 
 Video post-production with ffmpeg: getting a finished, chaptered video ready to
-publish, and dressing it up with a timeline bar, a title card, a beat-synced
-glow and karaoke lyrics. Each skill is backed by scripts that do the mechanical
-work and check their own output; the SKILL.md says when to run them and how to
-read the result.
+publish, dressing it up with a timeline bar, a title card, a beat-synced glow
+and karaoke lyrics, and cutting a captioned trailer from recordings of an app.
+Each skill is backed by scripts that do the mechanical work and check their own
+output; the SKILL.md says when to run them and how to read the result.
 
 ## Skills
 
 | Skill | Description |
 |-------|-------------|
+| [video-demo-trailer](skills/video-demo-trailer/SKILL.md) | Captioned trailer cut from scripted app recordings by a storyboard, and a check of its length, codec, loudness and size |
 | [video-chapters-youtube](skills/video-chapters-youtube/SKILL.md) | An MP4's chapters as YouTube description lines: first at 0:00, three or more, each at least 10 s, short runs merged |
 | [video-add-music](skills/video-add-music/SKILL.md) | Mux a song under a video, keeping its chapters without a duplicate chapter track; reports a length mismatch |
 | [video-thumbnail](skills/video-thumbnail/SKILL.md) | Contact sheet of candidate frames, then a 16:9 crop at 1280x720 JPEG under 2 MB |
@@ -22,6 +23,7 @@ read the result.
 
 | Scenario | Skill |
 |----------|-------|
+| Making a trailer or demo video from recordings of an app | `video-demo-trailer` |
 | Writing a YouTube description for a chaptered video | `video-chapters-youtube` |
 | Putting a song under a video | `video-add-music` |
 | Picking and exporting a thumbnail | `video-thumbnail` |
@@ -36,11 +38,13 @@ the thumbnail and the chapter lines.
 
 ## Requirements
 
-- `ffmpeg` and `ffprobe` with `libsvtav1` (renders encode AV1)
-- ImageMagick 7 (`magick`) for title cards, contact sheets and frame review
+- `ffmpeg` and `ffprobe` with `libsvtav1` (renders encode AV1), and `libx264`
+  for `video-demo-trailer`
+- ImageMagick 7 (`magick`) for title cards, captions, contact sheets and frame
+  review
 - [uv](https://docs.astral.sh/uv/) for the Python scripts (Pillow and numpy are
-  pulled per run with `uv run --with`); `video-chapters-youtube` needs only
-  `python3`
+  pulled per run with `uv run --with`); `video-chapters-youtube` and
+  `video-demo-trailer` need only `python3`
 - `jq` for `title-card.sh --before`
 - Fonts default to macOS Helvetica and Menlo; elsewhere set `VIDEO_FONT` to a
   TrueType file (`timeline_bar.py` also takes `--font`)
@@ -67,5 +71,8 @@ just test-skill-scripts
 ```
 
 runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib),
-`video-timeline-bar` (uv, ffmpeg and a `.ttf` font; skipped without them) and
-`video-beat-glow` (needs uv; node for the tuner check).
+`video-timeline-bar` (uv, ffmpeg and a `.ttf` font; skipped without them),
+`video-beat-glow` (needs uv; node for the tuner check), `video-add-music`
+(ffmpeg; skipped without it) and `video-demo-trailer` (storyboard rules with
+the stdlib; the render and the output check on generated clips, skipped without
+ffmpeg and ImageMagick).

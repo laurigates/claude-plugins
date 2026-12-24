@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -131,7 +131,7 @@ LSP servers declared via `lspServers` show up in `claude plugin details` and `/p
 
 > **`defaultEnabled` (2.1.154+)**: A plugin can declare `"defaultEnabled": false` in `plugin.json` (or in its marketplace entry) so it installs in a disabled state. Users opt in later via `/plugin` or `claude plugin enable <plugin>`. Use this for opt-in or heavyweight plugins that shouldn't activate on install.
 
-> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. No plugin in this marketplace declares it yet.
+> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. **Do not declare it here**: Claude Code 2.0.15 to 2.1.75 rejects a manifest that has the field with an `Unrecognized key` error, so the plugin stops loading there (code.claude.com/docs/en/plugins-reference, read 2026-12-24). State a version floor in the plugin's README instead.
 
 > **Deprecated keys (2.1.323, 2.1.325)**: A plugin's top-level `agent` setting is deprecated: it still applies, and warns at startup, in `claude plugin list` and in `claude plugin validate` (2.1.323). `pluginDigests` is deprecated and ignored (2.1.325); plugins of a remote marketplace that managed settings declare, enable and list in `prependPlugins`/`appendPlugins` count as the organization's. No plugin here uses either key.
 

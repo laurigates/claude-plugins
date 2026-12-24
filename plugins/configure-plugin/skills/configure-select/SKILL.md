@@ -1,6 +1,6 @@
 ---
 created: 2025-12-22
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Pick-a-component menu for infrastructure standards — configures only the selected ones. Use when setting up one or a few named components (linting, CI, containers, tests)."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(find *), Bash(grep *), Bash(sed *), AskUserQuestion, TodoWrite, Skill
@@ -26,7 +26,7 @@ Interactively select which infrastructure standards checks to run.
 ## Context
 
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
-- Project type: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^project_type:" {} +`
+- Project type: !`grep -m1 -s "^project_type:" .project-standards.yaml || true`
 - Has terraform: !`find . -maxdepth 2 \( -name '*.tf' -o -type d -name 'terraform' \) -print -quit`
 - Has package.json: !`find . -maxdepth 1 -name 'package.json'`
 - Has pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml'`

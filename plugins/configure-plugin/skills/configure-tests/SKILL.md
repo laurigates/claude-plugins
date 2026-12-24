@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 description: "Test frameworks: Vitest, Jest, pytest, cargo-nextest. Use when setting up test infrastructure, migrating to a modern framework, or validating coverage config."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(npm install *), Bash(npm uninstall *), Bash(uv add *), Bash(grep *), Bash(cargo test *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
@@ -30,10 +30,10 @@ Check and configure testing frameworks against best practices (Vitest, Jest, pyt
 - Cargo.toml: !`find . -maxdepth 1 -name 'Cargo.toml'`
 - Test config files: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'jest.config.*' -o -name 'pytest.ini' \)`
 - Nextest config: !`find . -maxdepth 2 -path './.config/nextest.toml'`
-- Pytest in pyproject: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -c 'tool.pytest' {} +`
+- Pytest in pyproject: !`grep -cs 'tool.pytest' pyproject.toml || true`
 - Test directories: !`find . -maxdepth 2 -type d \( -name 'tests' -o -name '__tests__' -o -name 'test' \)`
-- Test scripts in package.json: !`find . -maxdepth 1 -name 'package.json' -exec grep -m5 -o '"test[^"]*"' {} +`
-- Coverage config: !`find . -maxdepth 1 \( -name 'vitest.config.*' -o -name 'jest.config.*' \) -exec grep -l 'coverage' {} +`
+- Test scripts in package.json: !`grep -m5 -so '"test[^"]*"' package.json || true`
+- Coverage config: !`grep -ls 'coverage' vitest.config.ts vitest.config.mts vitest.config.js vitest.config.mjs jest.config.ts jest.config.js jest.config.mjs jest.config.cjs || true`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml' -type f`
 
 **Modern testing stack preferences:**

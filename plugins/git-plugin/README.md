@@ -67,7 +67,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-branch-pr-workflow` | Git branching and PR workflow patterns |
 | `git-rebase-patterns` | Advanced rebase techniques (--update-refs, --onto, --reapply-cherry-picks, stacked PRs) |
 | `git-stacked-prs` | GitHub native stacked PRs via the `gh stack` extension — lifecycle, sync/rebase cascade, exit codes, and how a registered stack differs from an ad-hoc PR chain |
-| `git-merge-hazards` | Traps in GitHub's merge machinery — squash-merge detection authority order, stacked-base auto-close and the no-force merge-main route, push-by-SHA races and the `refs/heads/` refspec form, merging over red CI, negated closing keywords, and `merge-chain.sh`, which waits for CI, merges an ordered PR list and stops on a conflict or red CI |
+| `git-merge-hazards` | Traps in GitHub's merge machinery — squash-merge detection authority order, stacked-base auto-close and the no-force merge-main route, push-by-SHA races and the `refs/heads/` refspec form, merging over red CI, negated closing keywords, and `merge-chain.sh`, which waits for CI, merges an ordered PR list and stops on a conflict or red CI (`--include-bot-deps` for bulk Renovate PRs), and `cleanup-merged.sh`, which removes the worktrees and branches of merged PRs |
 | `git-merge-driver` | Custom git merge drivers — the `.gitattributes`/git-config split, the `%O %A %B` exit-code contract, design rules for a structural JSON merge, per-clone registration, and testing through a real merge with an unregistered control |
 | `git-local-hazards` | Local git traps where exit 0 lies — commits orphaned after a squash-merge, stray local-`main` commits, duplicate additions from a clean merge, atomic `git add`, a "vanished" staged file, recovering `reset --hard` from a pre-commit patch |
 | `external-pr-trust` | Authorship as a precondition of merging — bot vs stranger classification across `gh` subcommands, what a merge executes, the merge-guard hook, one literal PR number per `gh pr merge` |
@@ -89,7 +89,7 @@ Three composable skills that can be invoked individually or combined based on us
 | `git-derive-docs` | Derive undocumented rules, PRDs, ADRs, PRPs from git commit history |
 | `release-please-configuration` | Release-please **monorepo** strategy — component tags, per-package extra-files, tag migration (single-repo standards live in configure-plugin) |
 | `release-please-protection` | Prevent manual edits to release-please managed files, and keep generated artifacts from depending on them |
-| `release-please-pr-workflow` | Batch merge release-please PRs with conflict handling |
+| `release-please-pr-workflow` | Follow one release from a merged PR to its public artifact, or batch merge release-please PRs with conflict handling |
 | `git-fork-workflow` | Fork management, upstream sync, divergence detection, cross-fork PRs |
 
 ## Invocation
@@ -181,6 +181,7 @@ Analyzes issues for conflicts and dependencies, implements fixes with TDD workfl
 /git:issue-hierarchy 42 --block 50        # Mark #50 as blocked by #42
 /git:issue-hierarchy 42 --blocking        # List what #42 currently blocks
 /git:issue-hierarchy 42 --unblock 40      # Remove the dependency between #42 and #40
+/git:issue-hierarchy file these findings as an epic with sub-issues  # Show the plan, create it once you agree
 ```
 
 Manages parent-child issue relationships and dependency tracking using GitHub's
@@ -242,7 +243,7 @@ Analyzes commit history to find undocumented conventions, features, architecture
 ### Resolve Merge Conflicts
 
 ```bash
-/git:conflicts                # Resolve conflicts in current merge/rebase
+/git:conflicts                # Resolve conflicts in the current merge, rebase or pull (autostash)
 /git:conflicts 123            # Fetch base branch for PR #123 and resolve
 /git:conflicts --theirs       # Accept all incoming changes
 /git:conflicts --push         # Push after resolving

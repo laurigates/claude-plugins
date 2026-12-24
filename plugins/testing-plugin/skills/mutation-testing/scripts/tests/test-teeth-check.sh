@@ -198,30 +198,39 @@ run --replace "$sandbox/nogit.py" 1 2 -- true
 has_part "F9 outside git" "TYPE=unsaved_changes"
 rm untracked.py
 
-# --- G. SIGTERM mid-test: restored, tests and their children stopped, exit 143 ---
-pids="$sandbox/g.pid"
+# --- G. a signal mid-test: restored, tests and their children stopped, exit 128+N ---
 cat >"$sandbox/hang.sh" <<'SH'
 grep -q 'n >= 3' calc.py && exit 0
 sleep 60 &
 echo $! >"$1"
 wait
 SH
-python3 "$script" --replace calc.py 'n >= 3' 'n > 3' -- sh "$sandbox/hang.sh" "$pids" >"$sandbox/g.out" 2>/dev/null &
-helper=$!
-wait_for test -s "$pids" || bad "G0 tests started"
-child=$(cat "$pids" 2>/dev/null)
-if grep -q 'n > 3' calc.py; then ok; else bad "G1 precondition: mutant on disk"; fi
-kill -TERM "$helper"
-wait "$helper"
-eq "G2 exit" "$?" 143
-OUT=$(cat "$sandbox/g.out")
-eq "G3 content" "$(cat calc.py)" "$fixed"
-has "G4" "RESTORED=true"
-has_part "G5" "TYPE=interrupted"
-hasnt "G6 no verdict" "MUTANT="
-valid G7
 gone() { ! alive "$child"; }
-if wait_for gone; then ok; else bad "G8 child still running"; kill -KILL "$child"; fi
+# A background job starts with SIGINT ignored, and nohup ignores SIGHUP: reset them first.
+reset='import os, signal, sys
+for each in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    signal.signal(each, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])'
+for spec in TERM:143 INT:130 HUP:129; do
+  name=${spec%:*}
+  pids="$sandbox/g-$name.pid"
+  python3 -c "$reset" python3 "$script" --replace calc.py 'n >= 3' 'n > 3' -- sh "$sandbox/hang.sh" "$pids" >"$sandbox/g.out" 2>/dev/null &
+  helper=$!
+  wait_for test -s "$pids" || bad "G0 $name: tests started"
+  child=$(cat "$pids" 2>/dev/null)
+  if grep -q 'n > 3' calc.py; then ok; else bad "G1 $name precondition: mutant on disk"; fi
+  kill "-$name" "$helper"
+  wait "$helper"
+  eq "G2 $name exit" "$?" "${spec#*:}"
+  OUT=$(cat "$sandbox/g.out")
+  eq "G3 $name content" "$(cat calc.py)" "$fixed"
+  has "G4 $name" "RESTORED=true"
+  has_part "G5 $name" "stopped by SIG$name"
+  hasnt "G6 $name no verdict" "MUTANT="
+  valid "G7 $name"
+  if wait_for gone; then ok; else bad "G8 $name child still running"; kill -KILL "$child"; fi
+  git checkout -q -- calc.py # so one failing signal does not fail the next
+done
 
 # --- H. mode and symlink survive; .sh gets a syntax check ---
 ln -s run.sh link.sh
@@ -229,36 +238,95 @@ run --replace link.sh x=1 x=2 -- sh -c '[ "$(./run.sh)" = 1 ]'
 has "H1" "MUTANT=killed"
 has "H2 no test name parsed" "FAILED_TEST=unknown"
 # shellcheck disable=SC2012 # ls -l prints modes the same on BSD and GNU
-eq "H3 mode" "$(ls -l run.sh | cut -c1-10)" "-rwxr-x---"
+mode() { ls -l "$1" | cut -c1-10; }
+eq "H3 mode" "$(mode run.sh)" "-rwxr-x---"
 if [ -L link.sh ]; then ok; else bad "H4 symlink replaced"; fi
 run --replace run.sh 'x=1' 'if x=1' -- sh -c './run.sh || { echo "FAIL: prints 1"; exit 1; }'
 has "H5 unparseable shell mutant is broken, not killed" "MUTANT=broken"
 eq "H6 tree" "$(git status --porcelain)" "?? link.sh"
 rm link.sh
 
-# A target the tests delete or replace comes back with its own mode.
+# --- H2. the test command deletes, locks or chmods the target: content and mode come back ---
+relock() { git reset -q --hard; chmod 750 run.sh; }
+for damage in 'rm run.sh' 'chmod 000 run.sh' 'chmod 444 run.sh' 'git checkout -q run.sh; chmod 644 run.sh'; do
+  run --replace run.sh x=1 x=2 -- sh -c "grep -q x=1 run.sh || { $damage; exit 1; }"
+  has "H7 $damage: verdict" "MUTANT=killed"
+  has "H8 $damage" "RESTORED=true"
+  eq "H9 $damage: mode" "$(mode run.sh)" "-rwxr-x---"
+  eq "H10 $damage: tree" "$(git status --porcelain)" ""
+  relock
+done
+# The same during the baseline: refused, with the file back and a complete report.
+for damage in 'rm run.sh' 'chmod 000 run.sh' 'echo "# x" >>run.sh'; do
+  [ "$damage $(id -u)" = 'chmod 000 run.sh 0' ] && continue # root can still read it
+  run --replace run.sh x=1 x=2 -- sh -c "$damage"
+  eq "H11 $damage: exit" "$RC" 1
+  has_part "H12 $damage" "TYPE=gate_edits_target"
+  has "H13 $damage" "RESTORED=true"
+  eq "H14 $damage: mode" "$(mode run.sh)" "-rwxr-x---"
+  eq "H15 $damage: tree" "$(git status --porcelain)" ""
+  valid "H16 $damage"
+  relock
+done
+# Any other file error ends in a report as well, not in a traceback.
+run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'rm -rf "$TMPDIR"/teeth-check.*'
+eq "H17 logs deleted: exit" "$RC" 1
+has_part "H18" "TYPE=file_error"
+has "H19" "RESTORED=true"
+valid H20
+chmod 444 calc.py
+if [ ! -w calc.py ]; then # root can write to it anyway
+  run --replace calc.py 'n >= 3' 'n > 3' -- true
+  eq "H21 read-only target: exit" "$RC" 1
+  has_part "H22" "TYPE=write_failed"
+fi
+chmod 644 calc.py
+
+# --- H3. what tells a mutant's result from the runner's own noise ---
+run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'grep -q ">= 3" calc.py || exit 127'
+has "H23 a command that no longer runs is not a kill" "MUTANT=broken"
+run --replace calc.py 'def label():' 'def label(:' -- grep -q 'def label():' calc.py
+has "H24 unparseable Python mutant is broken, not killed" "MUTANT=broken"
+run --replace calc.py 'n >= 3' 'n > 3' -- sh -c 'echo "error: could not compile"; grep -q ">= 3" calc.py'
+has "H25 a build message the baseline prints too is ignored" "MUTANT=killed"
+# Whole-second mtimes: every run must see a new one, or a build reuses stale output.
+: >"$sandbox/mtimes"
+run --replace calc.py 'n >= 3' 'n > 3' --replace calc.py '"a"' '"b"' --replace calc.py '"a"' '"c"' -- \
+  python3 -c 'import os, sys; print(int(os.stat("calc.py").st_mtime), file=open(sys.argv[1], "a"))' "$sandbox/mtimes"
+eq "H26 mtime moves on" "$(sort -u "$sandbox/mtimes" | wc -l | tr -d ' ')" 4
+
+# --- H4. a target the tests delete or replace comes back with its own mode ---
 mode_of() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o7777))' "$1"; }
 run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { rm run.sh; exit 1; }'
-has "H7 deleted" "MUTANT=killed"
-has "H8 restored" "RESTORED=true"
-eq "H9 mode after a delete" "$(mode_of run.sh)" 0o750
+has "H27 deleted" "MUTANT=killed"
+has "H28 restored" "RESTORED=true"
+eq "H29 mode after a delete" "$(mode_of run.sh)" 0o750
 run --replace run.sh x=1 x=2 -- sh -c 'grep -q x=1 run.sh || { echo new >new.sh; mv new.sh run.sh; exit 1; }'
-has_part "H10 replaced" "TYPE=changed_during_run"
-eq "H11 mode after a replace" "$(mode_of run.sh)" 0o750
-eq "H12 tree" "$(git status --porcelain)" ""
+has_part "H30 replaced" "TYPE=changed_during_run"
+eq "H31 mode after a replace" "$(mode_of run.sh)" 0o750
+eq "H32 tree" "$(git status --porcelain)" ""
 
 # A baseline that deletes the target, or makes it unreadable, gets a report and not a traceback.
 for gate in 'rm calc.py' 'chmod 000 calc.py' 'rm calc.py; mkdir calc.py; rmdir calc.py'; do
   run --replace calc.py 'n >= 3' 'n > 3' -- sh -c "$gate"
   # root can read a mode-000 file, so that gate changes nothing root can see
-  [ "$gate" = 'chmod 000 calc.py' ] && [ "$(id -u)" = 0 ] || {
-    eq "H13 $gate: exit" "$RC" 1
-    has_part "H14 $gate" "TYPE=gate_edits_target"
-    hasnt "H15 $gate: no verdict" "MUTANT="
-  }
-  has "H16 $gate" "RESTORED=true"
-  valid "H17 $gate"
-  eq "H18 $gate: tree" "$(git status --porcelain)" ""
+  if [ "$gate $(id -u)" != 'chmod 000 calc.py 0' ]; then
+    eq "H33 $gate: exit" "$RC" 1
+    has_part "H34 $gate" "TYPE=gate_edits_target"
+    hasnt "H35 $gate: no verdict" "MUTANT="
+  fi
+  has "H36 $gate" "RESTORED=true"
+  valid "H37 $gate"
+  eq "H38 $gate: tree" "$(git status --porcelain)" ""
+done
+
+# A baseline that only changes the mode would make every mutant run with it.
+for change in 'chmod 640 run.sh' 'chmod 550 run.sh'; do
+  chmod 750 run.sh
+  run --replace run.sh x=1 x=2 -- sh -c "$change"
+  has_part "H39 $change" "TYPE=gate_edits_target"
+  hasnt "H40 $change: no verdict" "MUTANT="
+  eq "H41 $change: mode" "$(mode_of run.sh)" 0o750
 done
 
 # A baseline that puts a link to an identical copy in place of the target would send
@@ -409,7 +477,20 @@ run --replace '[AB].py' 1 2 -- sh -c 'grep -q "v = 1" "[AB].py"'
 has "I5 glob name" "MUTANT=killed"
 git rm -qf A.py ':(literal)[AB].py'
 
-# --- I3. --replace takes any literal, leading dashes included ---
+# --- I3. replacement text that starts with a dash; argparse rejected it before Python 3.12 ---
+printf 'cp -f a -- b\n' >flags.txt
+git add flags.txt
+for py in python3 python3.9 python3.10 python3.11 /usr/bin/python3; do
+  "$py" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null || continue
+  for pair in '-f --force' '-f --expect' '-- -'; do
+    OUT=$("$py" "$script" --replace flags.txt "${pair% *}" "${pair#* }" --expect=--force -- sh -c 'grep -q -- "-f a -- b" flags.txt || { echo "FAIL: --force is off"; exit 1; }' 2>&1)
+    has "I14 $py: $pair" "LABEL=${pair% *} -> ${pair#* }"
+    has "I15 $py: $pair" "MUTANT=killed"
+  done
+done
+git rm -qf flags.txt
+
+# --- I4. --replace takes any literal, leading dashes included ---
 printf 'a -> b --flag -x end\n' >dash.txt
 printf 'a -- b\n' >dashes.txt
 git add dash.txt dashes.txt
@@ -427,7 +508,8 @@ git rm -qf dash.txt dashes.txt
 # --- J. usage errors exit 2 ---
 for args in "--from-ref HEAD~1 calc.py" "--from-ref HEAD~1 -- true" "calc.py -- true" \
   "--mutants $sandbox/absent.json -- true" "--from-ref HEAD~1 calc.py --mutants $sandbox/table.json -- true" \
-  "--replace calc.py a a -- true" "--replace calc.py a -- true" "--replace calc.py a b --mutants $sandbox/table.json -- true" "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
+  "--replace calc.py a a -- true" "--replace calc.py a -- true" "--replace calc.py a" "--replace calc.py a b --mutants $sandbox/table.json -- true" \
+  "--mutants $sandbox/table.json --expect x -- true" "--from-ref HEAD~1 calc.py --"; do
   # shellcheck disable=SC2086 # split on purpose
   run $args
   eq "J usage: $args" "$RC" 2
@@ -473,6 +555,15 @@ FAIL=1'
 # A shell suite that quotes ` > ` in a message is not Vitest.
 case_out shell-quote killed "A2 got a > b" 'FAIL A2 got a > b'
 case_out tsc broken "" 'src/a.ts(1,2): error TS2304: Cannot find name'
+# With no name to compare, the script cannot say whether the expected test failed.
+run --replace calc.py 'n >= 3' 'n > 3' --expect test_v -- sh -c 'grep -q ">= 3" calc.py || { echo "assertion in test_v broke"; exit 1; }'
+has "K unnamed verdict" "MUTANT=unnamed"
+has "K unnamed name" "FAILED_TEST=unknown"
+has "K unnamed count" "UNNAMED=1"
+has "K unnamed is not masked" "MASKED=0"
+has_part "K unnamed message" "no test name was recognised"
+has "K unnamed status" "STATUS=WARN"
+valid "K unnamed"
 
 printf '%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

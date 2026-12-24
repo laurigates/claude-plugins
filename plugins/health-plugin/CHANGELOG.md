@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.17](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.16...health-plugin-v1.24.17) (2026-12-24)
+
+
+### Bug Fixes
+
+* **blueprint-plugin,code-quality-plugin:** show edit cues as advice and clear the [#3992](https://github.com/laurigates/claude-plugins/issues/3992) follow-ups ([#4221](https://github.com/laurigates/claude-plugins/issues/4221)) ([3d84cb3](https://github.com/laurigates/claude-plugins/commit/3d84cb3815ee085f4310f56cc8e8911c644967a7))
+
 ## [1.24.16](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.15...health-plugin-v1.24.16) (2026-12-24)
 
 

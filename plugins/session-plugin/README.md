@@ -555,6 +555,19 @@ script's header.
 Test seam: `COVERAGE_GAP_GH_BIN`. Regression test:
 `scripts/tests/test-coverage-gap-register.sh` (run directly with bash).
 
+## Promotion push (`scripts/promote-push.sh`)
+
+The last step of `session-distill`'s `[PROMOTE]` hand-off. It refuses a branch
+with no commit over its base, changes outside a commit, and a default branch.
+Otherwise it pushes, opens the PR (or reuses the branch's open one), and compares
+the PR's head and commit count with the clone's. `CLONE_REMOVABLE=true` is printed
+only when both match and the clone holds no other work, gitignored files other
+than caches included. Outcomes and exit codes
+are in the script's header.
+
+Test seam: `PROMOTE_PUSH_GH_BIN`. Regression test:
+`scripts/tests/test-promote-push.sh` (run directly with bash).
+
 ## Confirmation-gate convention
 
 Every write that needs confirmation asks through **AskUserQuestion**, never a

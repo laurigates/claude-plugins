@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 description: "Integration testing: Supertest, pytest, Testcontainers. Use when setting up integration tests, creating docker-compose.test.yml, or separating from unit tests."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), Bash(bunx vitest run *), Bash(uv run pytest *), Bash(docker compose -f docker-compose.test.yml up *), Bash(docker compose -f docker-compose.test.yml ps *), Bash(jq *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(bun add *), Bash(uv add *), Bash(bunx vitest run *), Bash(uv run pytest *), Bash(docker compose -f docker-compose.test.yml up *), Bash(docker compose -f docker-compose.test.yml ps *), Bash(jq *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--framework <supertest|pytest|testcontainers>]"
 argument-hint: "[--check-only] [--fix] [--framework <supertest|pytest|testcontainers>]"
 name: configure-integration-tests
@@ -30,8 +30,8 @@ Check and configure integration testing infrastructure for testing service inter
 - Integration tests dir: !`find . -path '*/tests/*' -maxdepth 2 -type d -name 'integration'`
 - Docker compose test: !`find . -maxdepth 1 -name 'docker-compose.test.yml'`
 - Vitest integration config: !`find . -maxdepth 1 -name 'vitest.integration.config.*'`
-- Supertest dep: !`find . -maxdepth 1 -name 'package.json' -exec grep -l 'supertest' {} +`
-- Testcontainers dep: !`find . -maxdepth 1 \( -name package.json -o -name pyproject.toml \) -exec grep -l 'testcontainers' {} +`
+- Supertest dep: !`grep -ls 'supertest' package.json || true`
+- Testcontainers dep: !`grep -ls 'testcontainers' package.json pyproject.toml || true`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
 
 ## Parameters

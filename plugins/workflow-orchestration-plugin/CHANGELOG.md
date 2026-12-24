@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.21.0...workflow-orchestration-plugin-v1.22.0) (2026-12-24)
+
+
+### Features
+
+* **workflow-orchestration-plugin:** report workflow runs and land held units ([#4208](https://github.com/laurigates/claude-plugins/issues/4208)) ([2cc633a](https://github.com/laurigates/claude-plugins/commit/2cc633a427bb86178bbaa9d2a6fe333509229c6b))
+
 ## [1.21.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.20.5...workflow-orchestration-plugin-v1.21.0) (2026-12-23)
 
 

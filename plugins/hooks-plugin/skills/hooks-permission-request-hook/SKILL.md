@@ -2,11 +2,11 @@
 name: hooks-permission-request-hook
 description: Generate a PermissionRequest hook with auto-approve/deny rules. Use when needing a safer alternative to --dangerously-skip-permissions tailored to your project stack.
 args: "[--strict] [--category <name>...]"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(jq *), Bash(chmod *), Bash(bash scripts/test-permission-hook.sh), Bash(bash .claude/hooks/test-permission-hook.sh), AskUserQuestion, TodoWrite
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(grep *), Bash(find *), Bash(jq *), Bash(chmod *), Bash(bash scripts/test-permission-hook.sh), Bash(bash .claude/hooks/test-permission-hook.sh), AskUserQuestion, TodoWrite
 argument-hint: "--strict to deny unknown commands, --category git|test|lint|build|gh|deny"
 disable-model-invocation: true
 created: 2026-03-13
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -44,7 +44,7 @@ Detect project stack:
 - Existing settings: !`find . -maxdepth 3 -path '*/.claude/settings.json' -type f`
 - Existing hooks dir: !`find . -maxdepth 2 -type d -name 'scripts'`
 - jq available: !`jq --version`
-- Existing PermissionRequest hooks: !`find . -maxdepth 3 -path '*/.claude/settings.json' -exec jq -r '.hooks.PermissionRequest // empty' {} +`
+- Existing PermissionRequest hooks: !`grep -s -A12 '"PermissionRequest"' .claude/settings.json || true`
 
 ## Parameters
 

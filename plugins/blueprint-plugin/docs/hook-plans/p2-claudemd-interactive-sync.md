@@ -297,7 +297,7 @@ Test the full flow:
 
 If shell hook + skill integration is too complex, consider:
 
-**Skill-only approach**: Instead of a PostToolUse hook, create a `/blueprint:sync-claude-md` command that:
+**Skill-only approach**: Instead of a PostToolUse hook, create a skill (for example `blueprint-sync-claude-md`) that:
 1. Detects recent PRD changes via git diff
 2. Presents AskUserQuestion directly
 3. Applies updates

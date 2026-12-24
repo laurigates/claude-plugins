@@ -4,7 +4,7 @@ args: "[prp-name]"
 argument-hint: "Name of PRP to execute (e.g., feature-auth-oauth2)"
 allowed-tools: Read, Write, Edit, Glob, Bash(find *), Bash(git rev-parse *), Bash(git status *), Bash(head *), Bash(grep *), Bash(sed *), Bash(ls *), Bash(gh issue create *), Bash(gh label list *), Bash(echo *), Bash(test *), Task, AskUserQuestion
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: blueprint-prp-execute
 ---
@@ -33,7 +33,7 @@ For detailed report templates, deferred items workflow, feature tracker sync, an
 ## Context
 
 - PRP file path: !`find . -maxdepth 3 -path "./docs/prps/$0.md"`
-- PRP confidence score: !`find . -path '*/docs/prps/*' -maxdepth 3 -name "$0.md" -exec grep -m1 "^confidence:" {} +`
+- PRP confidence score: !`grep -m1 -s "^confidence:" "docs/prps/$0.md" || true`
 - Feature tracker enabled: !`find . -path '*/docs/blueprint/*' -maxdepth 3 -name 'feature-tracker.json' -type f`
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Uncommitted changes: !`git status --porcelain`

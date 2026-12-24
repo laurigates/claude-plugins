@@ -1,5 +1,8 @@
 // Run a workflow template against a stub runtime and assert on its result.
 // Usage: node run-template.mjs <template.workflow.js>
+//        node run-template.mjs <template.workflow.js> --print <scenario.json>
+// --print runs one scenario, { args, agents: { <label>: <return value> } }, and
+// prints what the template returns, so test-land-held.sh reads real rows.
 // Each scenario scripts agent() returns by label prefix and checks the rows.
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -39,6 +42,13 @@ async function run(argsIn, script, runBody = body) {
   }
   const result = await runBody(agent, parallel, pipeline, () => {}, () => {}, argsIn)
   return { result, calls, sent }
+}
+
+if (process.argv[3] === '--print') {
+  const { args, agents } = JSON.parse(readFileSync(process.argv[4], 'utf8'))
+  const { result } = await run(args, (kind, unit) => agents[unit === undefined ? kind : `${kind}:${unit}`])
+  console.log(JSON.stringify(result))
+  process.exit(0)
 }
 
 const fix = (unit, extra = {}) => ({
@@ -399,6 +409,50 @@ if (isImpl) {
       paths[0] && paths[2] && paths[0] !== paths[2], paths)
     check('worktrees mode: verifier and re-verifier get different worktree paths',
       paths[1] && paths[3] && paths[1] !== paths[3], paths)
+  }
+  // 11. A held implement-verify row is a unit: its PR draft reaches the fixer and
+  // survives into the new row, which carries what land-held.sh needs.
+  {
+    const held = {
+      unit: 'a', repo: 'o/r', root: '/c', base: 'origin/dev', branch: 'fix/a', labels: ['bug'], status: 'FIX_NEEDED',
+      fix: fix('a', { pr_title: 'fix(a): t', pr_body: 'DRAFT-BODY', fixes_issues: [42], gates: [{ command: 'OLD-GATE', exit_code: 0 }] }),
+      verdicts: [],
+    }
+    const top = { repo: 'o/r', root: '/c' }
+    const go = (unit, script, extra = {}) => run({ ...top, units: [unit], ...extra }, script)
+    const passing = (k, u) => (k === 'fix' ? fix(u, { head_sha: 'def5678', pr_body: 'REWRITTEN' }) : k === 'verify' ? { ...verdict(u, 'pass'), head_sha: 'def5678' } : { pushed: [] })
+    const r = await go({ ...held, findings: [{ text: 'x' }] }, passing)
+    const row = r.result.rows[0]
+    check('row carries repo, root, base and labels',
+      row.repo === 'o/r' && row.root === '/c' && row.base === 'origin/dev' && row.labels.join() === 'bug', row)
+    check('the fixer gets the held PR body to rewrite', r.sent['fix:a'].prompt.includes('DRAFT-BODY'), r.sent['fix:a'].prompt)
+    check('the held title and issue links survive; the rewritten body wins',
+      row.fix.pr_title === 'fix(a): t' && row.fix.fixes_issues.join() === '42' && row.fix.pr_body === 'REWRITTEN' && row.fix.head_sha === 'def5678', row.fix)
+    check('the first run\'s gates are not claims of this one', !r.sent['verify:a'].prompt.includes('OLD-GATE'), r.sent['verify:a'].prompt)
+    check('a whole PR body is not appended as a note', r.result.finalisePlan[0].pr_body_note === '', r.result.finalisePlan)
+    const note = await run(units(['a']), passing)
+    check('without a held row the note is kept', note.result.finalisePlan[0].pr_body_note === 'REWRITTEN', note.result.finalisePlan)
+    const dead = await go({ ...held, findings: [{ text: 'x' }] }, () => null)
+    check('a dead fixer is still FAILED, and its row carries repo and root',
+      dead.result.rows[0].status === 'FAILED' && dead.result.rows[0].repo === 'o/r' && dead.result.rows[0].root === '/c', dead.result.rows)
+    const same = await go({ ...held, findings: [{ text: 'x' }] }, (k, u) => (k === 'fix' ? fix(u, { status: 'no-change' }) : passing(k, u)))
+    check('a fixer that rejects every finding of a held row leaves it landable', same.result.rows[0].status === 'PASS', same.result.rows)
+
+    // 12. No findings: only verify. The row's head is the commit the verifier named.
+    const v = await go({ ...held, findings: [] }, passing)
+    check('a held row without findings is verified, not repaired', v.calls.join() === 'verify:a,finalise' && v.result.rows[0].status === 'PASS', v.calls)
+    check('verify only: the head is the verified commit',
+      v.result.rows[0].fix.head_sha === 'def5678' && v.result.finalisePlan[0].head_sha === 'def5678', v.result)
+    check('verify only: the old head is not given as a claim', !v.sent['verify:a'].prompt.includes('"head_sha": "abc1234"'), v.sent['verify:a'].prompt)
+    const anon = await go({ ...held, findings: [] }, (k, u) => (k === 'verify' ? verdict(u, 'pass') : passing(k, u)))
+    check('verify only: a pass that names no commit is UNVERIFIED', statuses(anon).a === 'UNVERIFIED' && !anon.calls.includes('finalise'), anon.result.rows)
+    const bad = await go({ ...held, findings: [] }, (k, u) =>
+      k === 'verify' ? verdict(u, 'fix-needed') : k === 'repair' ? fix(u, { head_sha: 'eee1111' }) : k === 'reverify' ? { ...verdict(u, 'pass'), head_sha: 'eee1111' } : { pushed: [] })
+    check('verify only: fix-needed still gets its repair', statuses(bad).a === 'REPAIRED_PASS' && bad.result.rows[0].fix.head_sha === 'eee1111', bad.result.rows)
+
+    // 13. A row of another repository aborts: the run would work in the wrong clone.
+    const other = await go({ ...held, repo: 'other/r', findings: [{ text: 'x' }] }, passing)
+    check('a row of another repository aborts', other.result.reason === 'other-repository' && other.calls.length === 0, other.result)
   }
 }
 

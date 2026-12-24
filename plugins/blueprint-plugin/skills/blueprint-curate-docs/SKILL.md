@@ -5,7 +5,7 @@ argument-hint: "Library name (e.g., redis, pydantic) or project:pattern-name"
 allowed-tools: Read, Write, Glob, Bash(find *), Bash(grep *), Bash(ls *), Bash(jq *), Bash(date *), Bash(mv *), WebFetch, WebSearch, AskUserQuestion
 model: opus
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-22
 name: blueprint-curate-docs
 ---
@@ -30,8 +30,8 @@ Curate library or project documentation into `.claude/rules/` entries optimized 
 
 - Rules directory: !`find . -maxdepth 2 -type d -name rules -path '*/.claude/*'`
 - Existing rules: !`find . -maxdepth 3 -path '*/.claude/rules/*' -name "*.md" -type f`
-- Rules path override: !`find . -maxdepth 3 -path '*/docs/blueprint/manifest.json' -exec jq -r '.structure.generated_rules_path // ".claude/rules/"' {} +`
-- Library in dependencies: !`find . -maxdepth 1 \( -name package.json -o -name pyproject.toml -o -name 'requirements*.txt' -o -name Cargo.toml -o -name go.mod \) -exec grep -m1 -F -- "$0" {} +`
+- Rules path override: !`grep -s '"generated_rules_path"' docs/blueprint/manifest.json || true`
+- Library in dependencies: !`grep -m1 -sF -- "$0" package.json pyproject.toml requirements.txt requirements-dev.txt Cargo.toml go.mod || true`
 
 ## Parameters
 

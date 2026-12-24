@@ -1,6 +1,6 @@
 ---
 created: 2026-02-27
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -60,7 +60,7 @@ Not all events support prompt/agent hooks.
 | `ElicitationResult` | Override MCP input results before sending |
 | `MessageDisplay` (2.1.152+) | Judgment-based redaction or rewriting of assistant message text before it is displayed |
 
-> **Note (2.1.152)**: `MessageDisplay` fires as an assistant message is about to be rendered and can transform or hide the displayed text (see `hooks-reference.md` § MessageDisplay). Because deciding *what* to redact or rewrite is often a judgment call, it belongs with the judgment-capable events above rather than the command-only list — though a deterministic redaction (regex over the text) is still a `type: "command"` job. Follow the decision tree: deterministic rule → `command`; needs judgment on the message text alone → `prompt`.
+> **Note (2.1.152)**: `MessageDisplay` fires as an assistant message is about to be rendered and can transform or hide the displayed text (see `docs/rules/hooks-reference.md`). Because deciding *what* to redact or rewrite is often a judgment call, it belongs with the judgment-capable events above rather than the command-only list — though a deterministic redaction (regex over the text) is still a `type: "command"` job. Follow the decision tree: deterministic rule → `command`; needs judgment on the message text alone → `prompt`.
 
 ### Events supporting only `type: "command"`
 
@@ -78,11 +78,11 @@ Not all events support prompt/agent hooks.
 | `Notification` | Notification routing is mechanical |
 | `DirectoryAdded` (2.1.219+) | Directory registration is mechanical, similar to WorktreeCreate/Remove — placed here by analogy; the changelog does not state its supported hook types explicitly, confirm against code.claude.com/docs |
 
-> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). It and `Interrupt` (2.1.335) take `command`, `http` and `mcp_tool` hooks, not `prompt` or `agent` ones.
+> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). It and `Interrupt` (2.1.335) take `command`, `http` and `mcp_tool` hooks, not `prompt` or `agent` ones. A `prompt` or `agent` hook on `PreSkillShellCommand` cannot run and blocks each command it matches.
 
 > **Note (2.1.142)**: Attempting to register a prompt- or agent-type hook for `SessionStart`, `Setup`, or `SubagentStart` now fails fast with a clear "use a command-type hook instead" error. Previously these registrations were silently dropped, making misconfiguration hard to diagnose. If you need LLM judgment at session start, run a command hook that shells out to `claude --print` or another deterministic invocation.
 
-> **Note (2.1.152)**: Although `SessionStart` is command-only, its command hooks gained two `hookSpecificOutput` fields — `reloadSkills: true` (re-scan skill directories mid-session) and `sessionTitle` (set the session title on startup/resume). See `hooks-reference.md` § SessionStart for the schema.
+> **Note (2.1.152)**: Although `SessionStart` is command-only, its command hooks gained two `hookSpecificOutput` fields — `reloadSkills: true` (re-scan skill directories mid-session) and `sessionTitle` (set the session title on startup/resume). See `docs/rules/hooks-reference.md` for the schema.
 
 ## Configuration Schema
 

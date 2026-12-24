@@ -1,7 +1,7 @@
 ---
 name: bulk-sweep-classify
-description: "Classify every regex match before a bulk find-replace/syntax-modernization sweep — four match categories, scoped transform, allowlist-aware verification. Use when bulk-renaming commands/tools/paths or migrating syntax across many files."
-allowed-tools: Bash(git grep *), Bash(sort *), Bash(ast-grep *), Read, Grep, Edit
+description: "Classify every match before a bulk find-replace or rename, and find its consumers across repos. Use when migrating syntax in many files, or retiring or renaming something other repos use."
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/find-consumers.sh *), Bash(git grep *), Bash(sort *), Bash(ast-grep *), Read, Grep, Edit
 created: 2026-07-05
 modified: 2026-12-23
 reviewed: 2026-12-23
@@ -152,6 +152,18 @@ structural match legitimately leaves behind — the old form still cited inside
 **strings, comments, or URLs** that the AST matcher never touched. Verify it the
 same way: re-run the enumeration and confirm the only remaining matches are those
 non-code occurrences (plus any categories 3/4), not genuine call sites.
+
+## Across Repositories
+
+`git grep` sees one repo. When others use the name too, list them first:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/find-consumers.sh" <term>... --control <term in use everywhere> --owner <owner> --root <dir of clones>
+```
+
+Then classify each `HIT=` row with [The Four Categories](#the-four-categories),
+open one PR per repo, clean up each machine, and run the script again. Steps and
+limits: [references/cross-repo.md](references/cross-repo.md).
 
 ## The Verification Trap
 
