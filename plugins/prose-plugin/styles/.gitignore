@@ -2,3 +2,4 @@
 # Third-party styles are fetched, never vendored.
 write-good/
 proselint/
+AvoidAIWriting/
