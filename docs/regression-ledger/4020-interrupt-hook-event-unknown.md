@@ -1,0 +1,1 @@
+| `/health:check` reported a hook on the `Interrupt` event as `unknown_event` (#4020). | Claude Code 2.1.335 added the event; `check-hooks.sh` keeps its own list of documented events. Fix: the event is in the list, with a test case beside the `PreSkillShellCommand` one. |

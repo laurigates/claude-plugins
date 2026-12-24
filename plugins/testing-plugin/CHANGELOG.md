@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.31.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.0...testing-plugin-v3.31.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** keep every edit apart and leave linked files alone in teeth-check.py ([2393206](https://github.com/laurigates/claude-plugins/commit/23932069979b43c40e20677af6eefacb57051d7d))
+* **testing-plugin:** restore modes and keep truncating edits in teeth-check.py ([71bf89c](https://github.com/laurigates/claude-plugins/commit/71bf89c1785a74a8410a5bbb3627fe0f8ab1808a)), refs [#4186](https://github.com/laurigates/claude-plugins/issues/4186)
+
 ## [3.31.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.3...testing-plugin-v3.31.0) (2026-12-23)
 
 

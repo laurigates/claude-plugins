@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.16](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.15...health-plugin-v1.24.16) (2026-12-24)
+
+
+### Bug Fixes
+
+* **health-plugin:** accept the Interrupt hook event in the hook check ([636e543](https://github.com/laurigates/claude-plugins/commit/636e5435b05d8353ba19a04c7c965ad7f51755ad)), refs [#4020](https://github.com/laurigates/claude-plugins/issues/4020)
+
 ## [1.24.15](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.14...health-plugin-v1.24.15) (2026-12-23)
 
 

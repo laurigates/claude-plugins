@@ -1,6 +1,6 @@
 ---
 created: 2026-02-25
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-23
 paths:
   - "**/agents/**"
@@ -199,9 +199,13 @@ Subagents with their own model are no longer moved to the plan-mode model under 
 
 Model carry-over (2.1.327–2.1.330): a subagent launched without a model stays on its starting model when resumed, including after `/model`, and the first subagent on a model waits up to 1.5 s (10 s in `-p`) for that model's settings (2.1.327). A finished subagent no longer resumes on a messaging sibling's model or effort, and in-process teammates on a different model use their own context limit and model (2.1.327). A subagent resumed by a sibling's message follows the session's permission settings, so it may ask, or be refused where nobody can answer (2.1.327). A subagent's model fallback carries over: agents with no model, and the forks it starts, run on the fallback, and the agents they start use its Bedrock region; its own subagents and forks no longer run on the plan-mode model under `opusplan`/`haiku` (2.1.330). The Agent tool's `effort` parameter is honoured for named teammates in agent teams (2.1.329). A permission rule on a subagent's model, such as `Agent(model:*)`, no longer blocks Claude's follow-up message to a subagent started with no model named, and Claude is told when Agent-tool permission rules drop its queued message to a subagent that has already ended (2.1.331). A Bedrock subagent with no profile for its model in the parent's region uses the model's own profile, which can be outside that region (2.1.332). `--model default` and a Default pick step down to an older model instead of erroring (2.1.332). A subagent whose `disallowedTools` lists `Artifact` is no longer offered artifact tools (2.1.326).
 
+Since 2.1.339 Claude is less likely to pick a costlier model than the session's for a subagent unless asked. An agent that needs a stronger model than a cheap session must therefore say so in its `model:` frontmatter, or the dispatching skill must name it. A Haiku, Sonnet or Opus subagent model set in project settings applies in Desktop's Code tab too (2.1.334), and an in-process teammate with its own effort compacts at that effort, not the lead's (2.1.337).
+
 On an org account that restricts model choice, an agent's `model: opus` frontmatter steps down to the newest org-allowed model in the Opus family rather than falling back to the parent session's model (2.1.222); a hard-restricted request instead warns and runs the parent's model (2.1.223).
 
 > **Note (fast mode)**: Fast mode is available only on Opus 5.5, Opus 5 and Opus 4.8; Fable 5.1 has no fast mode. **Opus 4.8 fast mode is deprecated** as of 2026-10-30 and is removed on 2026-11-30 (2.1.316). After removal a fast-mode request on Opus 4.8 returns an error and does not fall back to standard Opus 4.8; migrate to Opus 5.5, and drop Opus 4.8 from this list after that date. The legacy fast-mode override env var has been a no-op since 2.1.160 — delete it from agent launch scripts.
+
+> **Mentions and listing (2.1.334–2.1.339)**: `@agent-name` works when a period follows (2.1.339) and for agents whose name contains `agent-` (2.1.334). `claude plugin details` lists agents that `plugin.json` names by file (2.1.334).
 
 ## Context Isolation
 

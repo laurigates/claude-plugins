@@ -1,6 +1,6 @@
 ---
 created: 2026-01-16
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -551,6 +551,13 @@ Classifier model selection (2.1.302): `CLAUDE_CODE_AUTO_MODE_MODEL` picks the **
 - `--model default` in auto mode steps down only to a model auto mode accepts (2.1.332). Starting in auto on Sonnet 5/5.5 third-party sessions: `auto-mode.md` § Availability.
 - Under `allowManagedPermissionRulesOnly`, VS Code permission cards show only Yes/No where they would offer an allow rule (2.1.331).
 - `PermissionRequest` hooks save `Skill(name:*)` allow rules outside local settings (2.1.331), and an `Agent(model:*)` rule no longer blocks a follow-up message to a subagent started with no model (2.1.331; `agent-development.md`).
+
+### Flag, Prompt and Plugin-Edit Changes (2.1.333–2.1.339)
+
+- **Pass `--allowedTools` and `--tools` as one value**, `--allowedTools "Read,Edit,Write"`: some lists given as several values stop the launch (2.1.333). An old tool name or a bare `*` in the list also did until 2.1.337.
+- Edits to a plugin loaded from a local marketplace folder ask first in default and accept-edits modes (2.1.339). Prompts wait while the user has an unsent message (2.1.339).
+- `allowedMcpServers` no longer blocks the built-in Artifacts server; `deniedMcpServers` does (2.1.337).
+- Auto mode: `auto-mode.md` § When the Safety Check Cannot Run.
 
 ### Hook `if` Condition Matching (2.1.147+)
 

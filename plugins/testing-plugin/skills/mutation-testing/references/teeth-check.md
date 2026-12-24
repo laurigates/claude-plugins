@@ -53,7 +53,7 @@ A flaky test can look like a kill. Repeat the run when the failing test is not o
 | `pattern_not_unique` | A `before` text matched zero or several times |
 | `unsaved_changes` | The file holds content that git does not (neither committed nor staged), or is outside git. Stage it, or pass `--allow-dirty` |
 | `no_change`, `missing_at_ref`, `bad_ref` | `--from-ref` has nothing different to restore |
-| `gate_edits_target` | The test command rewrites or deletes a target file, for example by formatting it, or makes it unreadable |
+| `gate_edits_target` | The test command rewrites or deletes a target file, for example by formatting it, makes it unreadable or puts a link in its place |
 | `file_error` | A file could not be read or written during the run, for example because the tests cleared the temporary directory |
 
 ## Restoring

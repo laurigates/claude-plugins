@@ -1,6 +1,6 @@
 ---
 created: 2026-03-03
-modified: 2026-12-03
+modified: 2026-12-23
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -87,6 +87,12 @@ Use to carve out exceptions from broad allow wildcards without restricting other
 `sandbox.network.strictAllowlist: true` denies any host not on `sandbox.network.allowedDomains` outright, with no permission-prompt fallback. Use when a skill must never reach an unexpected host, even with user approval.
 
 On macOS, when a dev server cannot bind a local port inside the sandbox, the error now points to `sandbox.network.allowLocalBinding` (2.1.281).
+
+### HTTP Hook Hosts (2.1.339+)
+
+With the Bash sandbox on, `sandbox.network.allowedDomains` must also list the host of each `type: "http"` hook; see `hooks-reference.md` § Hosts under the Bash sandbox. When auto mode's safety check cannot run, Claude asks about a new host instead of refusing it (2.1.339). It no longer asks to approve commands such as `npm install` that cannot work because managed settings give the sandbox no network (2.1.336).
+
+macOS: `sandbox_apply: Operation not permitted` names the likely cause, another sandbox (2.1.333). Sandboxed `git` accepts a corporate CA trusted through the keychain or `NODE_EXTRA_CA_CERTS` (2.1.334).
 
 ### Per-Command Network Grants — `allowed_domains` (2.1.271+)
 
