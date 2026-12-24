@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.24.0...session-plugin-v1.25.0) (2026-12-24)
+
+
+### Features
+
+* gate promote hand-offs and find consumers of a name across repos ([#4210](https://github.com/laurigates/claude-plugins/issues/4210)) ([4ce6929](https://github.com/laurigates/claude-plugins/commit/4ce6929e3ff2818cd3879a810b354fc1a680f9a8))
+
 ## [1.24.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.23.1...session-plugin-v1.24.0) (2026-12-24)
 
 
