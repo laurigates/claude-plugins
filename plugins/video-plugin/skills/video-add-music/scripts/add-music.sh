@@ -37,7 +37,7 @@ chapters() { ffprobe -v error -show_chapters -of csv=p=0 "$1" | grep -c . || tru
 
 mkdir -p "$(dirname "$out")"
 ffmpeg -v error -y -i "$video" -i "$song" -map 0:v -map 1:a -c copy -c:a aac -b:a "$bitrate" \
-    -map_chapters 0 -movflags +faststart "${shortest[@]}" "$out"
+    -map_chapters 0 -movflags +faststart ${shortest[@]+"${shortest[@]}"} "$out"
 
 streams=$(ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "$out" | paste -sd ' ' -)
 n_video=$(ffprobe -v error -select_streams v -show_entries stream=index -of csv=p=0 "$out" | grep -c . || true)
