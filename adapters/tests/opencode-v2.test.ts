@@ -7,7 +7,15 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the shell fixtures are literal commands containing ${CLAUDE_SKILL_DIR}
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deriveSessionId } from "../core/claude-env.ts";
@@ -301,4 +309,24 @@ describe("end nudge", () => {
     expect(oc.sent).toEqual([]);
     expect(oc.stop()).toBe(true);
   });
+});
+
+// Reading the source rather than spawning `node` keeps this independent of the
+// installed Node's TypeScript support; bun itself accepts every one of these.
+test("the binding uses no Bun-only API, so it also loads on Node", () => {
+  const bunOnly = /import\.meta\.(dir|file|path|main)\b|\bBun\.|from "bun(:|")/;
+  for (const dir of ["opencode", "core"]) {
+    const root = join(import.meta.dir, "..", dir);
+    const files = readdirSync(root).filter((name) => name.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const code = readFileSync(join(root, name), "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
+      expect({ name, lines: code.filter((line) => bunOnly.test(line)) }).toEqual({
+        name,
+        lines: [],
+      });
+    }
+  }
 });
