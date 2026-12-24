@@ -269,7 +269,9 @@ Matchers translate too: bare tool names (`Bash` → `bash`), path-scoped forms
 (`Write(docs/prds/**)` → `write` + glob on `filePath`), and `Skill(name)`
 (→ the `skill` tool). A bare name with no OpenCode tool (`SlashCommand`,
 `Workflow`) passes through verbatim and never matches; it is reported as a
-`NOTE` line. Everything that cannot export is reported per plugin on
+`NOTE` line. A hook about a Claude Code feature OpenCode lacks, such as
+agent-patterns-plugin's worktree warning, is skipped by name
+(`CLAUDE_CODE_ONLY_SCRIPTS` in the generator). Everything that cannot export is reported per plugin on
 the export output **and** in the generated file's header comment. A script
 that goes missing at runtime **fails open** (`console.error` + allow) rather
 than blocking every matched call.
