@@ -234,11 +234,12 @@ echo "=== TEST N: the shipped identifiers cover every home-checkout spelling (#3
 t="$(new_tree n)"
 awk '{ print } /^\[allow\]/ { exit }' "$repo_root/scripts/skill-portability.conf" >"$t/portability.conf"
 track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf '%s\n' 'cd ~/src/app' 'cd $HOME/repos/app' \
-  'cd ${HOME}/projects/app' 'cd /Users/carol/repos/app' 'cd /home/carol.x/code/app')"
+  'cd ${HOME}/projects/app' 'cd /Users/carol/repos/app' 'cd /home/carol.x/code/app' \
+  'cd "$HOME"/repos/app' 'cd /Users/$USER/repos/app' 'cd ~/Projects/app')"
 run "$t"
-assert "N: all five spellings are hits" "$(contains "$OUT" '^NEW_HITS=5$')"
+assert "N: all eight spellings are hits" "$(contains "$OUT" '^NEW_HITS=8$')"
 track "$t" plugins/demo-plugin/skills/demo/SKILL.md "$(printf '%s\n' 'uv add /home/user/projects/pkg' \
-  'cat /Users/alice/secrets' 'ls /home/linuxbrew/.linuxbrew' 'ls $HOME/.config/app')"
+  'cat /Users/alice/secrets' 'ls /home/linuxbrew/.linuxbrew' 'ls $HOME/.config/app' 'https://example.org/home/page/src/a')"
 run "$t"
 assert "N: stand-in names and non-checkout paths pass" "$(contains "$OUT" '^NEW_HITS=0$')"
 

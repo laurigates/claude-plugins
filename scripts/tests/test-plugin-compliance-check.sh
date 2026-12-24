@@ -1671,6 +1671,13 @@ run_check; out_pub7="$OUT"
 assert_contains "comfyui scaffold: a sidecar line without --publisher is named (#3992)" \
   "$out_pub7" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
 rm -rf "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references"
+make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
+  "| Scaffold | \`$SCAF_BASE\` | --publisher <owner> --author \"<author>\"" comfyui-node-scaffold
+run_check; out_pub9="$OUT"
+assert_contains "comfyui scaffold: flags after the closing backtick do not count" \
+  "$out_pub9" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
+make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
+  "| Scaffold | \`$SCAF_BASE --publisher <owner> --author \"<author>\"\` |" comfyui-node-scaffold
 # Other pins on this skill's real content fail on the fixture, so the exit code
 # is not the verdict here.
 run_check; out_pub8="$OUT"
@@ -1682,7 +1689,7 @@ run_check; out_res1="$OUT"; rc_res1="$RC"
 assert_eq "reserved name: a computer-use directory exits 1" "$rc_res1" "1"
 assert_contains "reserved name: the directory is named" "$out_res1" "'computer-use' is a reserved skill name"
 mv "$root/plugins/$PLUGIN/skills/computer-use" "$root/plugins/$PLUGIN/skills/desktop-use"
-sed -i.bak 's/^name: .*/name: "computer-use"/' "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"
+sed -i.bak 's/^name: .*/name: "computer-use" # c/' "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"
 run_check; out_res2="$OUT"
 assert_contains "reserved name: a frontmatter name is caught too" "$out_res2" "desktop-use: 'computer-use' is a reserved skill name"
 printf '\nname: computer-use\n' >> "$root/plugins/$PLUGIN/skills/desktop-use/SKILL.md"

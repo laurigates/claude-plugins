@@ -588,7 +588,7 @@ check_skill_body() {
     # name stops loading there (Claude Code 2.1.332, #3934, #3992). The
     # frontmatter `name:` is checked too, since it can override the directory.
     if [ "$skill_name" = "computer-use" ] \
-      || awk '/^---$/ { fm++; next } fm == 1 && /^name:[[:space:]]*["'\'']?computer-use["'\'']?[[:space:]]*$/ { hit = 1 } fm >= 2 { exit } END { exit !hit }' "$skill_file"; then
+      || awk '/^---$/ { fm++; next } fm == 1 && /^name:[[:space:]]*["'\'']?computer-use["'\'']?([[:space:]]+#.*|[[:space:]]*)$/ { hit = 1 } fm >= 2 { exit } END { exit !hit }' "$skill_file"; then
       issues+=("❌ ${plugin}/${skill_name}: 'computer-use' is a reserved skill name; Claude Code does not load a skill called that on Macs with computer use on. Rename it (#3934)")
       has_errors=true
     fi
@@ -1735,7 +1735,10 @@ check_skill_body() {
     # invocations live (#3992).
     if [ "$skill_name" = "foundryvtt-module" ] || [ "$skill_name" = "comfy-node" ] \
       || [ "$skill_name" = "foundryvtt-module-scaffold" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
-      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" || true)"
+      # A command in an inline code span ends at its closing backtick: flags
+      # after it are table text nobody copies.
+      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" \
+        | sed -E 's/(`[^`]*scaffold\.py [^`]*)`.*$/\1/' || true)"
       if [ -z "$scaffold_lines" ]; then
         issues+=("❌ ${plugin}/${skill_name}: SKILL.md lost its 'scaffold.py --name' invocation; the --publisher guard has nothing to check (#3308)")
         has_errors=true
