@@ -5,7 +5,7 @@ args: "[text or file path]"
 allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 argument-hint: <text to distill> or <path to file>
 created: 2026-02-14
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -31,7 +31,7 @@ Distillation is lossless compression of natural language. Every sentence in the 
 Apply in this order. Each level removes less essential material:
 
 1. **Redundant phrases** — saying the same thing twice in different words
-2. **Filler words** — "actually", "basically", "essentially", "really", "very", "quite", "rather"
+2. **Filler words** — "actually", "basically", "essentially", "really", "very", "quite", "rather", "genuinely", "truly"
 3. **Hedge words** — "somewhat", "arguably", "it could be said that", "in a sense"
 4. **Throat-clearing** — opening phrases that delay the point ("It is worth noting that", "It should be mentioned that")
 5. **Nominalizations** — noun forms where verbs are stronger ("make a decision" → "decide", "perform an analysis" → "analyze")

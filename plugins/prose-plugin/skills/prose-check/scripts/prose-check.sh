@@ -213,8 +213,8 @@ total_issues=0
 
 # ---------------------------------------------------------------- vale -------
 #
-# Config selection. `.vale.ini` declares `Packages = write-good, proselint`,
-# which vale fetches over the network; with those absent vale refuses to run at
+# Config selection. `.vale.ini` declares the write-good, proselint and
+# AvoidAIWriting packages, which vale fetches over the network; with those absent vale refuses to run at
 # all rather than running the rules it does have. So: use the full config when
 # the packages are present, try one `vale sync` when they are not, and fall back
 # to the House-only config when that fails. The House layer is the part that
@@ -246,7 +246,8 @@ else
             VALE_CONFIG="$STYLES_DIR/.vale.ini"
             VALE_FALLBACK="$STYLES_DIR/house-only.vale.ini"
         fi
-        if [ ! -d "$STYLES_DIR/write-good" ] || [ ! -d "$STYLES_DIR/proselint" ]; then
+        if [ ! -d "$STYLES_DIR/write-good" ] || [ ! -d "$STYLES_DIR/proselint" ] \
+            || [ ! -d "$STYLES_DIR/AvoidAIWriting" ]; then
             if ! "$VALE_BIN" --config "$VALE_CONFIG" sync >/dev/null 2>&1; then
                 VALE_CONFIG="$VALE_FALLBACK"
             fi
@@ -254,7 +255,7 @@ else
     fi
     echo "VALE_CONFIG=$VALE_CONFIG"
     case "$(basename "$VALE_CONFIG")" in
-        .vale.ini|letter.vale.ini) echo "VALE_PACKAGES=house+write-good+proselint" ;;
+        .vale.ini|letter.vale.ini) echo "VALE_PACKAGES=house+write-good+proselint+avoid-ai-writing" ;;
         *) echo "VALE_PACKAGES=house-only" ;;
     esac
 

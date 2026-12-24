@@ -97,6 +97,16 @@ plugins/prose-plugin/
 └── README.md
 ```
 
+## Third-Party Rules
+
+`styles/.vale.ini` cherry-picks single rules from three fetched packages:
+write-good, proselint, and
+[avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing) (MIT). The
+last one adds 25 rules for AI-writing tells the house rubric does not name:
+chatbot artifacts, citation markup leaks, vague attributions, stock openers and
+closers. None is vendored. `--kind letter` turns five of the 25 off, because a
+person writes those phrases to a person.
+
 ## The House Style Package
 
 `styles/House/` encodes `~/.claude/rules/communication.md`, the marketplace
