@@ -37,7 +37,10 @@ font=${VIDEO_FONT:-/System/Library/Fonts/Helvetica.ttc}
 font_args=()
 [[ -f $font ]] && font_args=(-font "$font")
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# macOS bash 3.2 reports 0 when `set -u` stops a script that has an EXIT trap, so the trap fails
+# any run that did not reach the end.
+finished="" rc=0
+trap 'rc=$?; rm -rf "$work"; [[ -n $finished || $rc != 0 ]] || rc=1; exit "$rc"' EXIT
 
 tiles=()
 for i in "${!times[@]}"; do
@@ -49,6 +52,7 @@ for i in "${!times[@]}"; do
 done
 
 mkdir -p "$(dirname "$out")"
-"${montage[@]}" "${font_args[@]}" -pointsize 22 -fill '#e6e9ef' -background '#0a0c10' \
+"${montage[@]}" ${font_args[@]+"${font_args[@]}"} -pointsize 22 -fill '#e6e9ef' -background '#0a0c10' \
     "${tiles[@]}" -tile "${cols}x" -geometry "${tile_w}x+6+6" -quality 88 "$out"
 echo "contact-sheet: $out, ${#times[@]} frames ($("${identify[@]}" -format '%wx%h' "$out"))"
+finished=1

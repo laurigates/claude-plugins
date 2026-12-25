@@ -24,7 +24,9 @@ usage() {
         "[--accent COLOUR] [--background COLOUR] [--seconds 4] [--fade 0.5] [--fps 30] [--chapter-title Title]" >&2
     exit 2
 }
-fail() { echo "STATUS=ERROR"; echo "REASON=$1"; exit 1; }
+reported=""
+fail() { reported=1; echo "STATUS=ERROR"; echo "REASON=$1"; exit 1; }
+succeed() { reported=1; echo "STATUS=OK"; exit 0; }
 (($# >= 1)) || usage
 out=$1
 shift
@@ -69,14 +71,27 @@ font=${VIDEO_FONT:-/System/Library/Fonts/Helvetica.ttc}
 font_args=()
 [[ -f $font ]] && font_args=(-font "$font")
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# A command that fails under `set -e` still gets a STATUS line. The exit code is set here too:
+# macOS bash 3.2 reports 0 when `set -u` stops a script that has an EXIT trap.
+# shellcheck disable=SC2317,SC2329  # called by the trap
+cleanup() {
+    local rc=$?
+    rm -rf "$work"
+    if [[ -z $reported ]]; then
+        echo "STATUS=ERROR"
+        echo "REASON=stopped before the card was finished"
+        ((rc)) || rc=1
+    fi
+    exit "$rc"
+}
+trap cleanup EXIT
 
 # Layout at 1920x1080 (shoreline-recon's demo card): a 8 x 220 px stripe at x=160 centred on the
 # middle, text from x=200 with baselines 30 px above, 40 and 100 px below the middle.
 s() { awk -v v="$1" -v w="$W" 'BEGIN { printf "%d", v * w / 1920 + 0.5 }'; }
 cy=$((H / 2))
 draw=(-fill "$accent" -draw "rectangle $(s 160),$((cy - $(s 110))) $(s 168),$((cy + $(s 110)))")
-draw+=("${font_args[@]}" -fill white -pointsize "$(s 84)" -annotate "+$(s 200)+$((cy - $(s 30)))" "$title")
+draw+=(${font_args[@]+"${font_args[@]}"} -fill white -pointsize "$(s 84)" -annotate "+$(s 200)+$((cy - $(s 30)))" "$title")
 [[ -n $subtitle ]] && draw+=(-fill 'rgb(205,210,220)' -pointsize "$(s 40)" -annotate "+$(s 200)+$((cy + $(s 40)))" "$subtitle")
 [[ -n $detail ]] && draw+=(-fill 'rgb(150,156,168)' -pointsize "$(s 30)" -annotate "+$(s 200)+$((cy + $(s 100)))" "$detail")
 card=$work/card.png
@@ -87,8 +102,7 @@ if [[ $out == *.png ]]; then
     cp "$card" "$out"
     echo "OUT=$out"
     echo "SIZE=${W}x${H}"
-    echo "STATUS=OK"
-    exit 0
+    succeed
 fi
 
 export SVT_LOG=1  # SVT-AV1: errors only
@@ -100,8 +114,7 @@ if [[ -z $before ]]; then
     echo "OUT=$out"
     echo "SIZE=${W}x${H}"
     printf 'DURATION_S=%.2f\n' "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out")"
-    echo "STATUS=OK"
-    exit 0
+    succeed
 fi
 
 # Card, then the video crossfaded in; chapters and audio shifted by where the crossfade starts.
@@ -127,7 +140,7 @@ if [[ -n $(ffprobe -v error -select_streams a -show_entries stream=index -of csv
     audio=(-map '[a]' -c:a aac -b:a 192k)
 fi
 ffmpeg -v error -y -loop 1 -framerate "$fps" -t "$seconds" -i "$card" -i "$before" -f ffmetadata -i "$work/chapters.txt" \
-    -filter_complex "$graph" -map '[out]' "${audio[@]}" -map_metadata 1 -map_chapters 2 "${enc[@]}" "$out"
+    -filter_complex "$graph" -map '[out]' ${audio[@]+"${audio[@]}"} -map_metadata 1 -map_chapters 2 "${enc[@]}" "$out"
 
 ch_in=$(jq length <<<"$chapters_json")
 ch_out=$(ffprobe -v error -show_chapters -of csv=p=0 "$out" | grep -c . || true)
@@ -141,4 +154,4 @@ printf 'DURATION_S=%.2f\nEXPECTED_S=%.2f\n' "$got" "$(awk -v d="$duration" -v o=
 ((ch_out == ch_in + 1)) || fail "expected $((ch_in + 1)) chapters, got $ch_out"
 awk -v g="$got" -v d="$duration" -v o="$offset" -v f="$fps" 'BEGIN { e = g - d - o; exit !(e < 2 / f && e > -2 / f) }' ||
     fail "duration $got s is not the video's $duration s + $offset s"
-echo "STATUS=OK"
+succeed
