@@ -74,10 +74,14 @@ clone was deleted.
 | `default_branch`, `detached_head` | `git switch -c <type>/<short-slug>`, then run the script again |
 
 After the push it opens the PR and compares the PR's head and commit count with
-the clone's. `CLONE_REMOVABLE=true` means both match and the clone holds nothing
-else. `other_work` means the PR is complete, but the clone also has a stash,
-another unpushed branch, a linked worktree or gitignored files. Read the
-`IGNORED=` lines (the first 20; `node_modules`, `.venv`, `__pycache__`, tool
+the clone's. `CLONE_REMOVABLE=true` means both match and the script found nothing
+else in the clone. It does not look at the reflog: a commit that only the reflog
+still reaches, after a reset or a deleted branch, goes with the clone. `other_work`
+means the PR is complete, but the clone also has a stash, another unpushed branch,
+a commit only a local tag reaches, a local tag on a file or tree, a linked worktree, a nested git repository or
+gitignored files. Each `NESTED_REPO=` line (the first 20) names a repository whose
+own commits this PR does not carry: push or move what it holds, then remove it.
+Read the `IGNORED=` lines (the first 20; `node_modules`, `.venv`, `__pycache__`, tool
 caches and `.DS_Store` are left out): commit a file that belongs in the PR with
 `git add -f`, delete the ones that do not, and run the script again. After a push, PR or read-back
 failure (a missing label is a common one), fix the cause and run the script

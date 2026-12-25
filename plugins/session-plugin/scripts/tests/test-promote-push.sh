@@ -197,6 +197,69 @@ git -C "$CLONE" switch -q --detach; git -C "$WORK/linked" switch -q feat/x
 CLONE="$WORK/linked"; OUT=$(run); rc=$?; kept "F run in a linked worktree"
 CLONE="$WORK/plugins"
 
+# A commit that only a local tag reaches: no branch, and `git status` is clean.
+local_tag() { git -C "$CLONE" switch -q --detach; commit tagged; git -C "$CLONE" tag "$@"; git -C "$CLONE" switch -q feat/x; }
+reset; commit one; local_tag keep
+OUT=$(run); rc=$?; kept "F a local tag"
+check "F the tagged commit is counted" "$OUT" "1 only on local tags"
+reset; commit one; local_tag -a -m note keep
+OUT=$(run); rc=$?; kept "F an annotated local tag"
+# The same tag on GitHub, or a local tag on a pushed commit, holds nothing more.
+reset; commit one; local_tag keep; git -C "$CLONE" push -q origin keep 2>/dev/null
+OUT=$(run); check "F a pushed tag does not keep the clone" "$OUT" "CLONE_REMOVABLE=true"
+git -C "$CLONE" switch -q --detach keep; commit moved; git -C "$CLONE" tag -f keep >/dev/null; git -C "$CLONE" switch -q feat/x
+OUT=$(run); rc=$?; kept "F a pushed tag moved locally"
+reset; commit one; git -C "$CLONE" tag keep; git -C "$CLONE" tag -a -m note base-tag origin/main
+OUT=$(run); check "F tags on pushed commits do not keep the clone" "$OUT" "CLONE_REMOVABLE=true"
+# A tag on a file or a tree reaches no commit, so counting commits misses it.
+reset; commit one; echo data > "$CLONE/.git/data"
+git -C "$CLONE" tag data "$(git -C "$CLONE" hash-object -w "$CLONE/.git/data")"
+OUT=$(run); rc=$?; kept "F a local tag on a file"
+check "F it is counted" "$OUT" "1 local tags on a file or tree"
+git -C "$CLONE" push -q origin data 2>/dev/null
+OUT=$(run); check "F the same tag on GitHub does not keep the clone" "$OUT" "CLONE_REMOVABLE=true"
+reset; commit one; git -C "$CLONE" tag -a -m note tree "HEAD^{tree}"; git -C "$CLONE" tag -a -m note tag-of-tag tree 2>/dev/null
+OUT=$(run); rc=$?; kept "F annotated tags on a tree"
+check "F both are counted" "$OUT" "2 local tags on a file or tree"
+# Thousands of tags: matching each against the whole list in the shell took 41 s for
+# 2,399 of them on bash 3.2. A UTF-8 locale, because only there is it that slow.
+reset; commit one; oid=$(git -C "$CLONE" rev-parse HEAD)
+# Annotated, so that each has an object of its own to look for.
+for i in $(seq 6000); do printf 'tag v%s\nfrom %s\ntagger t <t@example.com> %s +0000\ndata 1\nx\n' "$i" "$oid" "$i"; done \
+  | git -C "$CLONE" fast-import --quiet
+local_tag -a -m note keep
+git -C "$CLONE" push -q origin 'refs/tags/v*' 2>/dev/null
+utf8=$(locale -a 2>/dev/null | awk 'tolower($0) ~ /utf-?8/ && !n++'); utf8=${utf8:-C}
+SECONDS=0; OUT=$(LC_ALL=$utf8 run); rc=$?; took=$SECONDS; kept "F one local tag among 6000 pushed"
+check "F only that one is counted" "$OUT" "1 only on local tags"
+check_eq "F 6000 tags take under 10 s (took $took)" "$((took < 10))" 1
+# With the remote's tags unreadable, a tag is not known to be pushed.
+reset; commit one; local_tag keep; git -C "$CLONE" push -q origin keep 2>/dev/null
+mkdir "$SANDBOX/shim"; real_git=$(command -v git)
+printf '#!/bin/sh\ncase " $* " in *" ls-remote "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$real_git" > "$SANDBOX/shim/git"; chmod +x "$SANDBOX/shim/git"
+OUT=$(PATH="$SANDBOX/shim:$PATH" run); rc=$?; kept "F unreadable remote tags"
+
+# A repository nested in the clone, committed as a gitlink: status is clean, and
+# the commit pushed holds only its SHA.
+nest() {
+  mkdir -p "$CLONE/$1"; git init -q "$CLONE/$1"; echo x > "$CLONE/$1/f"
+  git -C "$CLONE/$1" add f; git -C "$CLONE/$1" commit -qm nested
+}
+reset; nest "vendor/my dep"; git -C "$CLONE" add vendor 2>/dev/null; git -C "$CLONE" commit -qm "feat: vendor"
+OUT=$(run); rc=$?; kept "F a nested repository"
+check "F it is counted" "$OUT" "1 nested repositories"
+check "F it is listed" "$OUT" "NESTED_REPO=vendor/my dep"
+NESTED_OUT="$OUT"
+# In a cache directory, which the gitignored list leaves out.
+reset; echo .venv/ > "$CLONE/.gitignore"; git -C "$CLONE" add .gitignore; commit one; nest .venv/src/dep
+OUT=$(run); rc=$?; kept "F a nested repository in a cache"
+check "F it is listed too" "$OUT" "NESTED_REPO=.venv/src/dep"
+reset; commit one; for i in $(seq 25); do nest "n/$i"; done
+echo n/ >> "$CLONE/.git/info/exclude"
+OUT=$(run); rc=$?; kept "F many nested repositories"
+check_eq "F their list is bounded" "$(grep -c '^NESTED_REPO=' <<<"$OUT")" 20
+check "F their count is not" "$OUT" "25 nested repositories"
+
 # `git status` does not mention a gitignored file, and `git add <dir>` skips it.
 reset; printf '%s\n' 'tmp/' '*.log' node_modules/ __pycache__/ .DS_Store > "$CLONE/.gitignore"
 git -C "$CLONE" add .gitignore; commit one
@@ -246,7 +309,7 @@ fi
 
 # === H: structured-output contract ==============================================
 if [ -f "$CONTRACT" ]; then
-  for out in "$OK_OUT" "$EMPTY_OUT" "$WARN_OUT" "$IGNORED_OUT" "$USAGE_OUT"; do
+  for out in "$OK_OUT" "$EMPTY_OUT" "$WARN_OUT" "$NESTED_OUT" "$IGNORED_OUT" "$USAGE_OUT"; do
     V=$(bash "$CONTRACT" --validate - <<<"$out"); vrc=$?
     check_eq "H contract ($(grep -m1 '^STATUS=' <<<"$out")): $(grep -m1 '^REASON=' <<<"$V")" "$vrc" 0
   done
@@ -264,6 +327,7 @@ check_absent "I SKILL.md has no bare PR creation" "$skill" "gh pr create"
 check "I the clone waits for the verdict" "$skill" "CLONE_REMOVABLE=true"
 check "I promote.md: the commit is its own call" "$promote" "The commit runs as its own Bash call"
 check "I promote.md: its exit code is visible" "$promote" "exit code"
+check "I promote.md: a commit only the reflog holds is a stated limit" "$promote" "reflog"
 # The commit's fenced block holds the commit and nothing after it.
 after=$(awk '/^```/ {inside = !inside; hit = 0; next} inside && hit {print} / commit -m / {if (inside) hit = 1}' "$SKILL_DIR/SKILL.md")
 check_eq "I nothing follows the commit in its block" "$after" ""
