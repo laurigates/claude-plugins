@@ -98,7 +98,7 @@ const VERDICT_SCHEMA = {
   properties: {
     unit: { type: 'string' },
     verdict: { type: 'string', enum: ['pass', 'fix-needed', 'reject'] },
-    head_sha: { type: 'string', description: 'the commit you verified' },
+    head_sha: { type: 'string', description: 'the commit you verified: the SHA git rev-parse HEAD printed, never a branch name' },
     gates_reproduced: {
       type: 'array',
       items: {
@@ -200,10 +200,14 @@ const isolationOf = (ctx) => (ctx.worktrees ? {} : { isolation: 'worktree' })
 const worktreeAdd = (ctx, dir, args) => `git -C ${ctx.root} fetch origin -q && git -C ${ctx.root} worktree add ${args.replace('<path>', `${ctx.worktrees}/${dir}`)}`
 
 const listOr = (xs, none) => (xs.length ? xs.map((x) => `  - ${x}`).join('\n') : `  ${none}`)
+// A run's agents and its session share one scratch directory, so a fixed file
+// name there is overwritten by whoever writes it next (#4235).
+const SCRATCH = 'Make a directory of your own with `mktemp -d` and put every scratch file there (helper scripts, logs, snapshots, message drafts), naming it by its full path; other agents of this run write to the shared scratch directory.'
 const common = (ctx) => `Repository: ${ctx.repo}. Main checkout: ${ctx.root} — never edit it or change its branch.
 ${ctx.decisions.length ? `Decisions the user made for this run (relay as given):\n${listOr(ctx.decisions, '')}\n` : ''}${
   ctx.contract ? `Binding design/contract: ${ctx.contract}\n` : ''
 }${ctx.skills.length ? `Skills to use: ${ctx.skills.join(', ')}\n` : ''}Report every gate as the exact command and its exit code; never claim a gate you did not run.
+${SCRATCH}
 Do not ask questions. Anything that is the user's call goes in decisions_for_user with a recommendation.`
 
 const VERIFY_PROMPT = (ctx, u, claims) => `You are a FRESH, ADVERSARIAL VERIFIER of unit ${u.id} on branch \`${u.branch}\`.
@@ -275,6 +279,12 @@ Return pr_body: that body rewritten for the branch as it now stands. Keep its st
 ` : ''}${ctx.trailer ? `End every commit message with exactly these lines:\n${ctx.trailer}\n` : ''}Do not push or touch GitHub — a later sequential stage does that.
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
+
+// What a verdict leaves open besides its new_defects, as findings.
+const openItems = (v) => [
+  ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
+  ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+]
 
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
 
@@ -411,8 +421,7 @@ const ctxFor = (u) => ({ ...CTX, base: u.base })
 const hasCommitsOrRejections = (fix) => Boolean(fix && fix.head_sha && fix.status !== 'blocked')
 const repairFindings = (verdict) => [
   ...verdict.new_defects.filter((d) => !isReportOnly(d)),
-  ...verdict.claims_not_reproduced.map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
-  ...(verdict.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+  ...openItems(verdict),
 ]
 
 const got = await pipeline(

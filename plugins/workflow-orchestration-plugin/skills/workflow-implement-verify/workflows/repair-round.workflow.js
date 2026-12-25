@@ -22,6 +22,9 @@
  * Push and every GitHub mutation happen ONLY in the Finalise agent, never
  * inside a fanned-out agent.
  *
+ * A unit may carry its own `repo` and `root` (an absolute clone path), as in
+ * implement-verify, so one run can repair branches of several repositories.
+ *
  * The region between the `shared:` markers is byte-identical with
  * implement-verify.workflow.js; `scripts/tests/test-templates.sh` enforces it.
  */
@@ -58,24 +61,63 @@ const CTX = {
 const LAND = INPUT.land === 'local' ? 'local' : 'push'
 const REPAIR_ROUNDS = INPUT.repairRounds === 0 ? 0 : 1
 
+// The fixer answers per finding id, so a finding without one gets a number that is not taken.
+const withIds = (findings) => {
+  const taken = new Set(findings.map((f) => f.id))
+  return findings.map((f, j) => {
+    if (f.id) return f
+    let n = j + 1
+    while (taken.has(`F${n}`)) n++
+    taken.add(`F${n}`)
+    return { ...f, id: `F${n}` }
+  })
+}
+
 // Each unit: an existing branch and the findings to close. `findings` rows
 // accept a verifier's new_defects shape ({severity, where, problem, fix}) or a
 // review's ({id, severity, text}). A row that implement-verify did not land can be
 // passed whole, as { ...row, findings: <last verdict>.new_defects }: its `fix`
-// carries the PR draft into this run's row, for land-held.sh. With `fix` and no
-// findings the branch is only verified (a branch that moved, a dead verifier).
+// carries the PR draft into this run's row, for land-held.sh, and what its
+// verdict left open besides new_defects is added below. With `fix` and no findings the
+// branch is only verified (a branch that moved, a dead verifier).
 const UNITS = (INPUT.units ?? []).map((u, i) => ({
   id: String(u.id ?? u.unit ?? `unit-${i + 1}`),
+  // Optional per-unit repository: `repo` (owner/name) and `root` (absolute clone
+  // path) together, plus `base` and `setup` for that clone.
   repo: u.repo,
+  root: u.root,
+  setup: u.setup,
   labels: u.labels ?? [],
   fix: u.fix ?? null,
+  // A row passed without `findings` asks for a check only: its verdict adds none.
+  heldBy: u.findings && u.verdicts?.length ? u.verdicts[u.verdicts.length - 1] : null,
   branch: u.branch,
   base: u.base ?? CTX.base,
   issues: u.issues ?? [],
   brief: u.brief ?? '',
   gates: u.gates ?? [],
-  findings: (u.findings ?? []).map((f, j) => ({ id: f.id ?? `F${j + 1}`, ...f, text: f.text ?? f.problem ?? '' })),
+  findings: withIds((u.findings ?? []).map((f) => ({ ...f, text: f.text ?? f.problem ?? '' }))),
 }))
+
+const bareRoot = (root) => root.replace(/[\\/]+$/, '')
+// A row passed whole names its repository and clone even when they are the run's.
+const inRunClone = (u) => (!u.repo || u.repo === CTX.repo) && (!u.root || bareRoot(u.root) === bareRoot(CTX.root))
+// The context a unit's agents see. A unit in another clone makes its worktrees
+// there, and one in another repository drops the run's gates and setup.
+const ctxFor = (u) => {
+  if (inRunClone(u)) return { ...CTX, base: u.base, setup: u.setup ?? CTX.setup }
+  const same = u.repo === CTX.repo
+  return {
+    ...CTX,
+    repo: u.repo,
+    root: u.root,
+    base: u.base,
+    gates: same ? CTX.gates : [],
+    setup: u.setup ?? (same ? CTX.setup : []),
+    // Apart from implement-verify's, which may still hold the row's worktrees.
+    worktrees: `${bareRoot(u.root)}/.claude/worktrees/repair-round`,
+  }
+}
 
 // <shared:begin> — keep byte-identical with repair-round.workflow.js
 
@@ -88,7 +130,7 @@ const VERDICT_SCHEMA = {
   properties: {
     unit: { type: 'string' },
     verdict: { type: 'string', enum: ['pass', 'fix-needed', 'reject'] },
-    head_sha: { type: 'string', description: 'the commit you verified' },
+    head_sha: { type: 'string', description: 'the commit you verified: the SHA git rev-parse HEAD printed, never a branch name' },
     gates_reproduced: {
       type: 'array',
       items: {
@@ -190,10 +232,14 @@ const isolationOf = (ctx) => (ctx.worktrees ? {} : { isolation: 'worktree' })
 const worktreeAdd = (ctx, dir, args) => `git -C ${ctx.root} fetch origin -q && git -C ${ctx.root} worktree add ${args.replace('<path>', `${ctx.worktrees}/${dir}`)}`
 
 const listOr = (xs, none) => (xs.length ? xs.map((x) => `  - ${x}`).join('\n') : `  ${none}`)
+// A run's agents and its session share one scratch directory, so a fixed file
+// name there is overwritten by whoever writes it next (#4235).
+const SCRATCH = 'Make a directory of your own with `mktemp -d` and put every scratch file there (helper scripts, logs, snapshots, message drafts), naming it by its full path; other agents of this run write to the shared scratch directory.'
 const common = (ctx) => `Repository: ${ctx.repo}. Main checkout: ${ctx.root} — never edit it or change its branch.
 ${ctx.decisions.length ? `Decisions the user made for this run (relay as given):\n${listOr(ctx.decisions, '')}\n` : ''}${
   ctx.contract ? `Binding design/contract: ${ctx.contract}\n` : ''
 }${ctx.skills.length ? `Skills to use: ${ctx.skills.join(', ')}\n` : ''}Report every gate as the exact command and its exit code; never claim a gate you did not run.
+${SCRATCH}
 Do not ask questions. Anything that is the user's call goes in decisions_for_user with a recommendation.`
 
 const VERIFY_PROMPT = (ctx, u, claims) => `You are a FRESH, ADVERSARIAL VERIFIER of unit ${u.id} on branch \`${u.branch}\`.
@@ -266,6 +312,12 @@ Return pr_body: that body rewritten for the branch as it now stands. Keep its st
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
 
+// What a verdict leaves open besides its new_defects, as findings.
+const openItems = (v) => [
+  ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
+  ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+]
+
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
 
 // A null verdict is a dead verifier, never an approval.
@@ -314,8 +366,7 @@ const verifyStage = (ctx, phase) => async (u, claims, label) =>
 const repairStage = (ctx) => (u, verdict, prBody) => {
   const findings = [
     ...verdict.new_defects.filter((d) => !isReportOnly(d)),
-    ...verdict.claims_not_reproduced.map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
-    ...(verdict.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+    ...openItems(verdict),
   ]
   return agent(FIX_PROMPT(ctx, u, findings, prBody), {
     label: `repair:${u.id}`,
@@ -371,6 +422,14 @@ const repairThenReverify = (ctxOf, rounds) => async (r) => {
 
 // <shared:end>
 
+// A verdict can be fix-needed over an open item or an unreproduced claim alone,
+// so a held row's new_defects may be empty (#4237).
+for (const u of UNITS) {
+  if (u.heldBy?.verdict !== 'fix-needed') continue
+  const added = openItems(u.heldBy).filter((o) => !u.findings.some((f) => f.text === o.problem))
+  u.findings = withIds([...u.findings, ...added.map((o) => ({ ...o, text: o.problem }))])
+}
+
 // ---------------------------------------------------------------------------
 // Guards — each an explicit, named abort.
 // ---------------------------------------------------------------------------
@@ -388,7 +447,14 @@ if (UNITS.length > MAX_UNITS) {
   log(`${UNITS.length} units (> ${MAX_UNITS}) — split into several runs; abort without truncating`)
   return { abort: true, reason: 'over-cap', units: UNITS.map((u) => u.id) }
 }
-const dupBranches = UNITS.map((u) => u.branch).filter((b, i, a) => b && a.indexOf(b) !== i)
+// A unit names another repository with `repo` and `root` together, `root` absolute.
+const badRepo = UNITS.filter((u) => !inRunClone(u) && !(u.repo && u.root && /^(\/|[A-Za-z]:[\\/])/.test(u.root)))
+if (badRepo.length) {
+  log(`units need both repo and an absolute root, or neither: ${badRepo.map((u) => u.id).join(', ')} — abort`)
+  return { abort: true, reason: 'incomplete-repo', units: badRepo.map((u) => u.id) }
+}
+// Two repositories may use the same branch name; one repository may not.
+const dupBranches = UNITS.filter((u) => u.branch).map((u) => `${u.repo ?? CTX.repo}:${u.branch}`).filter((b, i, a) => a.indexOf(b) !== i)
 if (dupBranches.length) {
   log(`two units share a branch (${dupBranches.join(', ')}) — merge their findings into one unit; abort`)
   return { abort: true, reason: 'shared-branch', branches: dupBranches }
@@ -398,11 +464,6 @@ if (bad.length) {
   log(`units without a branch, or without findings and a fix to verify: ${bad.map((u) => u.id).join(', ')} — abort`)
   return { abort: true, reason: 'incomplete-units', units: bad.map((u) => u.id) }
 }
-const foreign = UNITS.filter((u) => u.repo && u.repo !== CTX.repo)
-if (foreign.length) {
-  log(`units of another repository than ${CTX.repo}: ${foreign.map((u) => u.id).join(', ')} — run them with that repo and root; abort`)
-  return { abort: true, reason: 'other-repository', units: foreign.map((u) => u.id) }
-}
 
 // ---------------------------------------------------------------------------
 // Fix → Verify → Repair → Re-verify, per unit, no barrier between stages.
@@ -411,7 +472,6 @@ if (foreign.length) {
 phase('Fix')
 log(`${UNITS.length} branches, repair rounds ${REPAIR_ROUNDS}, land ${LAND}`)
 
-const ctxFor = (u) => ({ ...CTX, base: u.base })
 // `blocked` (the branch's PR already merged or closed) reports the unchanged tip;
 // there is nothing for a verifier to check.
 const hasCommitsOrRejections = (fix) => Boolean(fix && fix.head_sha && fix.status !== 'blocked')
@@ -422,7 +482,7 @@ const fixAgent = (u) =>
     schema: FIX_SCHEMA,
     model: 'opus',
     effort: 'high',
-    isolation: 'worktree',
+    ...isolationOf(ctxFor(u)),
   })
 const verifyOnly = (u) => !u.findings.length
 const fixStage = async (u) => {
@@ -433,14 +493,17 @@ const fixStage = async (u) => {
   return mergeRepair({ pr_title, pr_body, fixes_issues, refs_issues }, fix)
 }
 // Verify only: the head is the commit the verifier names, because the report's
-// head may be older than the branch. A pass that names no commit clears nothing.
+// head may be older than the branch. A pass that names no commit clears nothing,
+// and a branch name is no commit: finalise would push whatever it points at then.
+// The same test as land-held.sh's commit_of.
+const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
 const verifyHead = async (u, fix) => {
   const verdict = await verifyStage(ctxFor(u), 'Verify')(u, { ...fix, head_sha: undefined }, `verify:${u.id}`)
-  if (verdict?.verdict === 'pass' && !verdict.head_sha) {
-    log(`${u.id}: the verifier passed it without naming a commit — UNVERIFIED`)
+  if (verdict?.verdict === 'pass' && !isSha(verdict.head_sha)) {
+    log(`${u.id}: the verifier passed it without naming a commit (head_sha: ${JSON.stringify(verdict.head_sha ?? '')}) — UNVERIFIED`)
     return { u, fix, verdict: null }
   }
-  return { u, fix: { ...fix, head_sha: verdict?.head_sha || fix.head_sha }, verdict }
+  return { u, fix: { ...fix, head_sha: isSha(verdict?.head_sha) ? verdict.head_sha : fix.head_sha }, verdict }
 }
 
 const got = await pipeline(
@@ -457,7 +520,8 @@ const got = await pipeline(
 
 const rows = got.map((r, j) => {
   const u = UNITS[j]
-  const unit = { unit: u.id, repo: CTX.repo, root: CTX.root, base: u.base, branch: u.branch, labels: u.labels }
+  const { repo, root, base } = ctxFor(u)
+  const unit = { unit: u.id, repo, root, base, branch: u.branch, labels: u.labels }
   if (!r) return { ...unit, status: 'FAILED', fix: null, verdicts: [] }
   return {
     ...unit,
@@ -472,6 +536,8 @@ const landable = rows.filter((r) => r.status === 'PASS' || r.status === 'REPAIRE
 const drafted = new Set(UNITS.filter((u) => u.fix).map((u) => u.id))
 const finalisePlan = landable.map((r) => ({
   unit: r.unit,
+  repo: r.repo,
+  root: r.root,
   branch: r.branch,
   head_sha: r.fix.head_sha,
   pr_body_note: drafted.has(r.unit) ? '' : (r.fix.pr_body ?? ''),
@@ -509,18 +575,20 @@ const PUSH_SCHEMA = {
 }
 const finalised = await agent(
   `You push verified repair commits to their existing branches, one at a time, in the order given.
-Repository ${CTX.repo}; run git from ${CTX.root} without changing its branch or files.
+Each entry names its repository (repo) and the clone to run git from (root); run every git command as git -C <root> without changing that clone's branch or files,
+and pass -R <repo> to every gh command.
+${SCRATCH}
 
 ${JSON.stringify(finalisePlan, null, 1)}
 
 For each entry, in order:
-1. gh pr list --head <branch> --state all --json number,state,headRefOid, and read every entry. An OPEN entry wins → continue.
-   Otherwise fetch each MERGED or CLOSED entry's head, which this clone may lack (git fetch origin -q pull/<number>/head). An entry whose headRefOid
-   and head_sha lie on one line of history (git merge-base --is-ancestor <headRefOid> <head_sha> or git merge-base --is-ancestor <head_sha> <headRefOid> exits 0),
+1. gh pr list -R <repo> --head <branch> --state all --json number,state,headRefOid, and read every entry. An OPEN entry wins → continue.
+   Otherwise fetch each MERGED or CLOSED entry's head, which this clone may lack (git -C <root> fetch origin -q pull/<number>/head). An entry whose headRefOid
+   and head_sha lie on one line of history (git -C <root> merge-base --is-ancestor <headRefOid> <head_sha> or git -C <root> merge-base --is-ancestor <head_sha> <headRefOid> exits 0),
    or whose head cannot be fetched → "skipped" (a merged branch cannot take new commits). One that fails the test is earlier work on a reused branch name: ignore it.
-2. git fetch origin <branch>. If origin/<branch> does not exist, the branch was never pushed (for example a FIX_NEEDED row from implement-verify): skip this check, push in step 3, and record "pushed" with detail "branch created — no PR open". Otherwise git log --oneline origin/<branch>..<head_sha> must list only new commits on top of the remote tip; if the remote moved or the history diverged, record "skipped" with the reason; do not rebase or force.
-3. git push origin <head_sha>:refs/heads/<branch>.
-4. If pr_body_note is non-empty, append it to the PR body (gh pr edit --body-file).
+2. git -C <root> fetch origin <branch>. If origin/<branch> does not exist, the branch was never pushed (for example a FIX_NEEDED row from implement-verify): skip this check, push in step 3, and record "pushed" with detail "branch created — no PR open". Otherwise git -C <root> log --oneline origin/<branch>..<head_sha> must list only new commits on top of the remote tip; if the remote moved or the history diverged, record "skipped" with the reason; do not rebase or force.
+3. git -C <root> push origin <head_sha>:refs/heads/<branch>.
+4. If pr_body_note is non-empty, append it to the PR body (gh pr edit -R <repo> <number> --body-file <file>).
 Do not merge or approve. Stop at the first failed push and mark the rest "skipped".`,
   { label: 'finalise', phase: 'Finalise', schema: PUSH_SCHEMA, model: 'opus', effort: 'medium' },
 )
