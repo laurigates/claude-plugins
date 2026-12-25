@@ -9,7 +9,7 @@ for tool in uv ffmpeg ffprobe; do
     command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
 done
 [[ $(ffmpeg -v error -encoders 2>/dev/null) == *libsvtav1* ]] || { echo "SKIP: ffmpeg has no libsvtav1"; exit 0; }
-font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' -print -quit 2>/dev/null || true)
+font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' ! -iname '*emoji*' -print -quit 2>/dev/null || true)
 [[ -n $font ]] || { echo "SKIP: no .ttf font found"; exit 0; }
 
 work=$(mktemp -d)

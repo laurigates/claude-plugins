@@ -7,6 +7,7 @@
 # each diff selects. Every "not selected" assertion is paired with a positive
 # control in the same case, so a selector that picked nothing, or everything,
 # cannot pass.
+# shellcheck disable=SC2016  # fixture scripts are planted with their $ unexpanded
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -145,6 +146,33 @@ for f in plugins/epsilon-plugin/hooks/nudge.sh plugins/epsilon-plugin/.claude-pl
 done
 out="$(select_for plugins/epsilon-plugin/README.md)"
 check "case 11: control: unread epsilon file does not select the delta shim" "no" "$(has plugins/delta-plugin/scripts/tests/test-delta.sh "$out")"
+
+# CASE 12: the workflow's select step, run with a stub selector. It installs the
+# video tools (`video`) unless the selection rules out every video-plugin test: a
+# selector that crashes leaves the mode empty, and the suite then runs in full.
+STEP="$WORK/select-step.sh"
+awk '/^      - name: / { on = ($0 ~ /Select tests for this pull request$/); body = 0; next }
+     on && body && /^ *$/ { print ""; next }
+     on && body && !/^          / { on = 0 }
+     on && body { print substr($0, 11) }
+     on && /^        run: \|$/ { body = 1 }' "$REPO_ROOT/.github/workflows/test-skill-scripts.yml" > "$STEP"
+check "case 12: the step was found" "1" "$(grep -c 'select-skill-tests.py' "$STEP")"
+mkdir "$WORK/shim" "$WORK/runner"
+printf '#!/bin/sh\nexit 0\n' > "$WORK/shim/git"
+printf '#!/bin/sh\nprintf "$STUB_OUT"\nexit "$STUB_RC"\n' > "$WORK/shim/python3"
+chmod +x "$WORK/shim/git" "$WORK/shim/python3"
+step() { # step <selector's output> <its exit code>: the step's outputs on one line
+    : > "$WORK/github-output"
+    STUB_OUT="$1" STUB_RC="$2" PATH="$WORK/shim:$PATH" RUNNER_TEMP="$WORK/runner" \
+        GITHUB_OUTPUT="$WORK/github-output" bash -e "$STEP" >/dev/null 2>&1
+    tr '\n' ' ' < "$WORK/github-output"
+}
+video_test=plugins/video-plugin/skills/x/scripts/tests/test-x.sh
+check "case 12: a crashed selector installs the video tools" "mode= video=true " "$(step 'Traceback\n' 1)"
+check "case 12: MODE=all does" "mode=all video=true " "$(step 'MODE=all\n' 0)"
+check "case 12: a selected video-plugin test does" "mode=scoped video=true " "$(step "MODE=scoped\nTEST=scripts/a.sh\nTEST=$video_test\n" 0)"
+check "case 12: other tests do not" "mode=scoped video=false " "$(step "MODE=scoped\nTEST=scripts/a.sh\nWHY=$video_test\n" 0)"
+check "case 12: MODE=none does not" "mode=none video=false " "$(step 'MODE=none\n' 0)"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # test-frame-review.sh — frame-review.sh with and without a font file, under the PATH's bash and the system
 # one: macOS ships bash 3.2, where an empty "${array[@]}" is an error under `set -u`, and where
-# the script then exited 0. Needs ffmpeg, ffprobe and ImageMagick 7; skipped without them.
+# the script then exited 0. Needs ffmpeg, ffprobe and ImageMagick; skipped without them.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/frame-review.sh"
-for tool in ffmpeg ffprobe magick; do
+for tool in ffmpeg ffprobe; do
     command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
 done
-font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' -print -quit 2>/dev/null || true)
+command -v magick >/dev/null 2>&1 || command -v montage >/dev/null 2>&1 || { echo "SKIP: ImageMagick not found"; exit 0; }
+font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' ! -iname '*emoji*' -print -quit 2>/dev/null || true)
 [[ -n $font ]] || { echo "SKIP: no .ttf font found"; exit 0; }
 
 work=$(mktemp -d)

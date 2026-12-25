@@ -74,6 +74,20 @@ plugins/hooks-plugin/hooks/test-bare-declaration-guard.sh
 # prose, and this fixture is the only thing that notices on a Renovate bump PR.
 plugins/prose-plugin/skills/prose-check/scripts/tests/test-prose-check-ai-tells.sh
 
+# ffmpeg and ImageMagick 7  (workflow: "Install ffmpeg and the ImageMagick
+# libraries", "Build ImageMagick")
+#
+# These render short clips and read the result back. test-trailer-render.sh never
+# ran here before #4237, and could not have passed: it fed ffmpeg its own list of
+# cases. The three card and sheet tests also hold the only check a Linux runner
+# has that no script expands an empty array the way bash 3.2 rejects.
+plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-render.sh
+plugins/video-plugin/skills/video-add-music/scripts/tests/test-add-music.sh
+plugins/video-plugin/skills/video-timeline-bar/scripts/tests/test-timeline-bar.sh
+plugins/video-plugin/skills/video-timeline-bar/scripts/tests/test-title-card.sh
+plugins/video-plugin/skills/video-frame-review/scripts/tests/test-frame-review.sh
+plugins/video-plugin/skills/video-thumbnail/scripts/tests/test-contact-sheet.sh
+
 # uv  (workflow: "Set up uv")
 plugins/blueprint-plugin/scripts/tests/test-check-manifest-schema.sh
 
@@ -229,6 +243,5 @@ scripts/tests/test-check-positional-references.sh
 # Playwright browser, which the workflow installs; nothing else would notice a broken cut or clock.
 plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-plan.sh
 plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-game.sh
-plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-render.sh
 plugins/video-plugin/skills/video-game-trailer/scripts/tests/test-film-page.sh
 plugins/video-plugin/skills/video-thumbnail/scripts/tests/test-picture-scripts.sh
