@@ -6,8 +6,9 @@
 #     the repository root's settings.local.json, lib/local-settings.sh)
 #   - plugin hooks: each installed plugin that is enabled here (enabledPlugins,
 #     or its manifest defaultEnabled when no scope sets it), read from the one
-#     install of it that loads here (installed_plugins.json), via its default
-#     hooks/hooks.json and the plugin.json "hooks" field
+#     install of it that loads here (installed_plugins.json, or the claude.ai
+#     synced tree, lib/synced-plugins.sh), via its default hooks/hooks.json and
+#     the plugin.json "hooks" field
 # Each handler is checked for a documented event name, a documented `type`, a
 # resolvable command (for `bash <script>`, the script must exist), and a sane
 # timeout.
@@ -261,6 +262,8 @@ scan_hooks_file() {
 # (lib/local-settings.sh, #3581), for a subdirectory or a linked worktree.
 # shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
 source "$(dirname "${BASH_SOURCE[0]}")/lib/local-settings.sh"
+# shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
+source "$(dirname "${BASH_SOURCE[0]}")/lib/synced-plugins.sh"
 settings_files=(
   "${home_dir}/.claude/settings.json"
   "${project_dir}/.claude/settings.json"
@@ -285,6 +288,8 @@ done
 # `defaultEnabled: false` (settings reference § enabledPlugins: a plugin with no
 # entry falls back to its defaultEnabled value, default true). This is the same
 # rule check-usage.sh applies, so both report the same PLUGINS_ENABLED.
+# Plugins synced from claude.ai (`<name>@synced`) have no install record;
+# lib/synced-plugins.sh adds them from disk (#3581).
 enabled_sources=("${settings_files[@]}")
 enabled_objects=""
 for settings_file in "${enabled_sources[@]}"; do
@@ -309,12 +314,13 @@ proj_physical=$(cd "$project_dir" 2>/dev/null && pwd -P || printf '%s' "$project
 # One install per plugin, so a plugin with several versions installed is counted
 # once: the project/local-scope entry for this project wins over the user-scope
 # entry (a project-scope install is what that project loads).
-registry_json='{}'
-[ -f "$registry_file" ] && registry_json=$(jq -c '.' "$registry_file" 2>/dev/null)
+# Synced plugins sort last: one is not loaded when an enabled plugin from
+# another origin has the same manifest name, so those names are needed first.
+registry_json=$(registry_with_synced "$registry_file" "$home_dir")
 [ -n "$registry_json" ] || registry_json='{}'
 plugin_rows=$(jq -r --argjson en "$merged_enabled" --arg p1 "$proj_logical" --arg p2 "$proj_physical" '
   ((.plugins // {}) | if type == "object" then . else {} end) as $reg
-  | [ $reg | to_entries[]
+  | [ $reg | to_entries | sort_by(.key | endswith("@synced")) | .[]
       | .key as $id
       | (.value | if type == "array" then . else [.] end | map(select(type == "object"))) as $e
       | ( [ $e[] | select((.scope == "project" or .scope == "local")
@@ -331,6 +337,7 @@ plugin_rows=$(jq -r --argjson en "$merged_enabled" --arg p1 "$proj_logical" --ar
       | . as $k | select(($found_ids | index($k)) == null) | ["U", $k] | join("\u001f") )
 ' <<<"$registry_json" 2>/dev/null | tr -d '\r')
 
+enabled_names=$'\n'
 while IFS="$FS" read -r row_kind plugin_key install_path enable_state; do
   [ -z "$plugin_key" ] && continue
   if [ "$row_kind" = "U" ] || [ -z "$install_path" ] || [ ! -d "$install_path" ]; then
@@ -347,6 +354,13 @@ while IFS="$FS" read -r row_kind plugin_key install_path enable_state; do
      && [ "$(jq -r '.defaultEnabled == false' "$manifest" 2>/dev/null)" = "true" ]; then
     continue
   fi
+  manifest_name=""
+  [ -f "$manifest" ] && manifest_name=$(jq -r '.name // "" | tostring' "$manifest" 2>/dev/null | tr -d '\r')
+  [ -n "$manifest_name" ] || manifest_name="${plugin_key%@*}"
+  if [[ "$plugin_key" == *@synced && "$enabled_names" == *$'\n'"$manifest_name"$'\n'* ]]; then
+    continue
+  fi
+  enabled_names="${enabled_names}${manifest_name}"$'\n'
   plugins_enabled=$((plugins_enabled + 1))
   source_label="plugin:${plugin_key}"
   default_hooks="${install_path}/hooks/hooks.json"

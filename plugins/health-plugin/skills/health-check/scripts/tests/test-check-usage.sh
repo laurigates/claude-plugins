@@ -25,6 +25,8 @@
 #      a Skill tool call, counts as fired (#3581).
 #  18. settings.local.json at the repository root sets enabledPlugins for a
 #      --project-dir in a subdirectory (#3581).
+#  19. Plugins synced from claude.ai (<home>/.claude/plugins/synced/<bucket>/),
+#      which have no install record, are inventoried (#3581).
 #
 # Hermetic: every path is a mktemp sandbox; HOME is never read (--home-dir and
 # --project-dir always point into the sandbox, CLAUDE_CODE_PLUGIN_CACHE_DIR is
@@ -532,6 +534,55 @@ out18="$(run_check --home-dir "$home18" --project-dir "${repo18}/sub")"
 [ "$(key_of "$out18" PLUGINS_ENABLED)" = "1" ] || fail "Case18 expected the root settings.local.json to enable lambda-plugin:\n$out18"
 pass "settings.local.json at the repository root applies to a subdirectory"
 rm -rf "$home18" "$repo18"
+
+# -----------------------------------------------------------------------------
+# Case 19: plugins synced from claude.ai are inventoried (#3581)
+# -----------------------------------------------------------------------------
+# sigma is synced in two buckets, tau has a same-named enabled marketplace
+# install (which loads instead), upsilon is set to false. The plugins root is
+# moved with --plugins-dir: synced/ stays under <home>/.claude/plugins.
+home19="$(sandbox)"; make_home "$home19"; proj19="$(sandbox)"; root19="$(sandbox)"
+make_synced() {  # $1 = <bucket>/<plugin>, remaining = skill names
+  local root="$home19/.claude/plugins/synced/$1" s
+  mkdir -p "${root}/.claude-plugin"
+  printf '{"name":"%s"}\n' "${1##*/}" > "${root}/.claude-plugin/plugin.json"
+  shift
+  for s in "$@"; do
+    mkdir -p "${root}/skills/${s}"
+    printf -- '---\ndescription: x\n---\nbody\n' > "${root}/skills/${s}/SKILL.md"
+  done
+}
+make_synced org_acct/sigma s1 s2
+make_synced org_other/sigma s1 s2
+make_synced org_acct/tau tau-synced
+make_synced org_acct/upsilon u1
+make_synced org_acct/.staging/half h1
+: > "$home19/.claude/plugins/synced/.bucket-org_acct"
+tau_root="$(cache_plugin "$home19" mk tau 1.0.0 "tau-own")"
+write_registry "$home19" "$(jq -n --arg t "$tau_root" '{"tau@mk": [{scope:"user", installPath:$t}]}')"
+mv "$home19/.claude/plugins/installed_plugins.json" "$root19/"
+write_settings "$home19/.claude/settings.json" '{"upsilon@synced": false}'
+skill_event "sigma:s1" > "$home19/.claude/projects/proj/a.jsonl"
+tool_event "Read" > "$home19/.claude/projects/proj/b.jsonl"
+out19="$(run_check --home-dir "$home19" --project-dir "$proj19" --plugins-dir "$root19" --verbose)"
+[ "$(key_of "$out19" PLUGINS_ENABLED)" = "2" ] || fail "Case19 expected PLUGINS_ENABLED=2 (sigma@synced, tau@mk):\n$out19"
+[ "$(key_of "$out19" SKILLS_ENABLED)" = "3" ] || fail "Case19 expected SKILLS_ENABLED=3 (s1, s2, tau-own):\n$out19"
+[ "$(key_of "$out19" SKILLS_FIRED)" = "1" ] || fail "Case19 expected sigma:s1 fired:\n$out19"
+never19="$(never_of "$out19")"
+in_list "$never19" "sigma:s2" || fail "Case19 expected sigma:s2 never-fired:\n$out19"
+in_list "$never19" "tau:tau-own" || fail "Case19 expected the installed tau to win over tau@synced:\n$out19"
+validate_block "Case19" "$out19"
+# With no installed_plugins.json at all the synced plugins still count.
+rm -f "$root19/installed_plugins.json"
+out19b="$(run_check --home-dir "$home19" --project-dir "$proj19" --plugins-dir "$root19")"
+[ "$(key_of "$out19b" PLUGINS_ENABLED)" = "2" ] || fail "Case19 expected sigma and tau synced without a registry file:\n$out19b"
+# A synced path that is not a directory reads as empty.
+rm -rf "$home19/.claude/plugins/synced" && : > "$home19/.claude/plugins/synced"
+out19c="$(run_check --home-dir "$home19" --project-dir "$proj19" --plugins-dir "$root19" 2>&1)"
+[ "$(key_of "$out19c" PLUGINS_ENABLED)" = "0" ] || fail "Case19 expected an unusable synced tree to read as empty:\n$out19c"
+validate_block "Case19 no tree" "$out19c"
+pass "synced plugins are inventoried as <name>@synced"
+rm -rf "$home19" "$proj19" "$root19"
 
 if [ "$fail_count" -gt 0 ]; then
   echo "FAILED: ${fail_count} assertion(s)" >&2
