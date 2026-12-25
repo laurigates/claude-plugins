@@ -246,6 +246,45 @@ else
   ok "no lsof and no /proc: process check not exercised"
 fi
 
+# A worktree git knows by another spelling of its path (#4237): a macOS volume
+# ignores letter case, so `cd ~/REPO` registers a path no process reports. A link
+# in the registered path gives two spellings on any file system; the letter-case
+# form runs where the volume allows it.
+respell() { echo "$2/.git" >"$(git -C "$1" rev-parse --absolute-git-dir)/gitdir"; }
+# other_spelling <desc> <n> <registered path>
+other_spelling() {
+  local n="$2" real="$WT/wt-$2"
+  respell "$real" "$3"
+  expect_has "fixture ($1): git lists the other spelling" "$(git -C "$C" worktree list --porcelain)" "^worktree $3\$"
+  OUT=$(cd "$real" && PATH="$T/blind:$PATH" bash "$CLEANUP" --root "$C" --prs "$n" --apply 2>&1)
+  expect_has "$1: the caller's directory is in use" "$(section "$n")" "^WORKTREE_REASON=in_use: the caller"
+  still_there "$1: it survives" "$real" "feat/$n"
+  OUT=$(cd "$T" && PATH="$T/blind:$PATH" bash "$CLEANUP" --root "$real" --prs "$n" --apply 2>&1)
+  expect_has "$1: --root is in use" "$(section "$n")" "^WORKTREE_REASON=in_use: it is the --root"
+  still_there "$1: --root survives" "$real" "feat/$n"
+  if command -v lsof >/dev/null 2>&1 || [ -d /proc/self/cwd ]; then
+    mkdir -p "$real/build/deep"
+    (cd "$real/build/deep" && exec sleep 60) &
+    SLEEPER=$!
+    sleep 0.3
+    run --prs "$n" --apply
+    kill "$SLEEPER" 2>/dev/null; wait "$SLEEPER" 2>/dev/null; SLEEPER=""
+    expect_has "$1: a process below it is seen" "$(section "$n")" "^WORKTREE_REASON=in_use: a process"
+    still_there "$1: the busy worktree survives" "$real" "feat/$n"
+  fi
+  run --prs "$n" --apply
+  gone "control ($1): idle, it is removed" "$real" "feat/$n"
+}
+ln -s "$WT" "$T/alias"
+mkpr 80
+other_spelling "linked path" 80 "$T/alias/wt-80"
+if [ -d "$WT/WT-15" ]; then
+  mkpr 81
+  other_spelling "letter case" 81 "$WT/WT-81"
+else
+  ok "case-sensitive volume: the letter-case form not exercised"
+fi
+
 # The PR branch checked out in the main checkout.
 git -C "$C" switch -q -c feat/17
 git -C "$C" commit -q --allow-empty -m "feat: 17"
