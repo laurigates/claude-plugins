@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.6.2...git-plugin-v3.7.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
 ## [3.6.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.6.1...git-plugin-v3.6.2) (2026-12-24)
 
 

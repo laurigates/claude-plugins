@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.53.0](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.14...blueprint-plugin-v3.53.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
 ## [3.52.14](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.13...blueprint-plugin-v3.52.14) (2026-12-24)
 
 

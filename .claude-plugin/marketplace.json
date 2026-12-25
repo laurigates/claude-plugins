@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.14",
+      "version": "3.53.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -288,7 +288,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.21",
+      "version": "1.16.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.54.3",
+      "version": "1.55.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -447,7 +447,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.23.1",
+      "version": "1.24.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.6.2",
+      "version": "3.7.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +585,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.25.0",
+      "version": "1.26.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -887,7 +887,7 @@
       "name": "project-plugin",
       "source": "./plugins/project-plugin",
       "description": "Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows",
-      "version": "1.21.20",
+      "version": "1.22.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.25.1",
+      "version": "1.26.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1063,7 +1063,7 @@
       "name": "taskwarrior-plugin",
       "source": "./plugins/taskwarrior-plugin",
       "description": "Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs",
-      "version": "1.18.0",
+      "version": "1.19.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1186,7 +1186,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.22.0",
+      "version": "1.23.0",
       "author": {
         "name": "Lauri Gates"
       },

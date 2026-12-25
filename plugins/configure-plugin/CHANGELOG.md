@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.55.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.3...configure-plugin-v1.55.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
 ## [1.54.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.2...configure-plugin-v1.54.3) (2026-12-24)
 
 
