@@ -42,7 +42,10 @@ font_args=()
 [[ -f $font ]] && font_args=(-font "$font")
 vf=${crop:+crop=$crop}
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# macOS bash 3.2 reports 0 when `set -u` stops a script that has an EXIT trap, so the trap fails
+# any run that did not reach the end.
+finished="" rc=0
+trap 'rc=$?; rm -rf "$work"; [[ -n $finished || $rc != 0 ]] || rc=1; exit "$rc"' EXIT
 
 tiles=()
 IFS=, read -ra offs <<<"$offsets"
@@ -60,7 +63,8 @@ for i in "${!offs[@]}"; do
 done
 
 mkdir -p "$(dirname "$out")"
-"${montage[@]}" "${font_args[@]}" -pointsize 20 -fill '#e6e9ef' -background '#0a0c10' \
+"${montage[@]}" ${font_args[@]+"${font_args[@]}"} -pointsize 20 -fill '#e6e9ef' -background '#0a0c10' \
     "${tiles[@]}" -tile "$tile" -geometry +4+4 "$out"
 echo "frame-review: $out, ${#offs[@]} frames around frame $center (fps $fps), crop ${crop:-none}," \
     "$("${identify[@]}" -format '%wx%h' "$out")"
+finished=1
