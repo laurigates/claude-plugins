@@ -1309,7 +1309,7 @@ assert_absent "configure-claude-plugins: the shipped templates raise no #3443 is
 assert_absent "configure-claude-plugins: the shipped skill raises no #3536 issue" "$out_ccp" "#3536"
 assert_absent "configure-claude-plugins: the shipped skill raises no #3728 issue" "$out_ccp" "#3728"
 
-for ccp_mutation in plugins-comment id-token bot-guard max-turns owner-constant probe broad-permission \
+for ccp_mutation in plugins-comment id-token bot-guard max-turns owner-constant probe broad-permission package-manager \
     candidate-step2 candidate-report; do
   rm -rf "${ccp_dir:?}" && mkdir -p "$ccp_dir" && cp -R "$tmp/ccp-orig/." "$ccp_dir/"
   python3 - "$ccp_dir" "$ccp_mutation" <<'PY'
@@ -1318,7 +1318,7 @@ import re
 import sys
 skill, mutation = sys.argv[1:3]
 path = os.path.join(skill, "references", "workflow-templates.md")
-if mutation == "broad-permission":
+if mutation in ("broad-permission", "package-manager"):
     path = os.path.join(skill, "references", "settings-json.md")
 elif mutation == "candidate-step2":
     path = os.path.join(skill, "SKILL.md")
@@ -1354,6 +1354,8 @@ elif mutation == "probe":
     text = text.replace(probe, "repos/acme/.github/contents/.github/workflows")
 elif mutation == "broad-permission":
     text = once('"Bash(git status *)"', '"Bash(git:*)"')
+elif mutation == "package-manager":
+    text = once('"Bash(cargo build *)"', '"Bash(cargo:*)"')
 elif mutation in ("candidate-step2", "candidate-report"):
     word = "candidate stack" if mutation == "candidate-step2" else "Candidate stacks"
     assert word in text, "fixture precondition: %r not in the shipped file" % word
@@ -1370,6 +1372,7 @@ PY
     owner-constant) ccp_needle="names a fixed owner" ;;
     probe) ccp_needle="must probe repos/<owner>/.github" ;;
     broad-permission) ccp_needle="broad permission 'Bash(git:*)'" ;;
+    package-manager) ccp_needle="broad permission 'Bash(cargo:*)'" ;;
     candidate-step2) ccp_needle="SKILL.md Step 2 must report one-level-down stack matches" ;;
     candidate-report) ccp_needle="report-template.md must carry a 'Candidate stacks' line" ;;
   esac

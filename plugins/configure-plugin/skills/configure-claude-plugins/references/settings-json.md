@@ -37,15 +37,15 @@ Add stack-specific entries based on detected project type:
 
 | Stack | Additional allow entries |
 |---|---|
-| Python (uv + ruff + ty) | `"Bash(uv:*)"`, `"Bash(uvx:*)"`, `"Bash(ruff:*)"`, `"Bash(ty:*)"`, `"Bash(pytest:*)"` |
-| Node / TypeScript | `"Bash(npm:*)"`, `"Bash(pnpm:*)"`, `"Bash(bun:*)"`, `"Bash(tsc:*)"`, `"Bash(eslint:*)"`, `"Bash(prettier:*)"`, `"Bash(vitest:*)"` |
+| Python (uv + ruff + ty) | `"Bash(uv sync *)"`, `"Bash(uv lock *)"`, `"Bash(uv run pytest *)"`, `"Bash(uv run ruff *)"`, `"Bash(uv run ty *)"`, `"Bash(ruff:*)"`, `"Bash(ty:*)"`, `"Bash(pytest:*)"` |
+| Node / TypeScript | the test, lint, type-check and build scripts of the detected package manager (npm: `"Bash(npm test *)"`, `"Bash(npm run lint *)"`, `"Bash(npm run typecheck *)"`, `"Bash(npm run build *)"`; the same four for pnpm; bun: `"Bash(bun test *)"`, `"Bash(bun run lint *)"`, `"Bash(bun run typecheck *)"`, `"Bash(bun run build *)"`), `"Bash(tsc:*)"`, `"Bash(eslint:*)"`, `"Bash(prettier:*)"`, `"Bash(vitest:*)"` |
 | Go | `"Bash(go:*)"`, `"Bash(gofmt:*)"`, `"Bash(golangci-lint:*)"` |
-| Rust | `"Bash(cargo:*)"`, `"Bash(rustc:*)"`, `"Bash(rustfmt:*)"` (`cargo` covers clippy) |
+| Rust | `"Bash(cargo build *)"`, `"Bash(cargo check *)"`, `"Bash(cargo test *)"`, `"Bash(cargo nextest run *)"`, `"Bash(cargo clippy *)"`, `"Bash(cargo fmt *)"`, `"Bash(rustfmt:*)"` |
 | C / C++ (CMake) | `"Bash(cmake:*)"`, `"Bash(ctest:*)"`, `"Bash(clang-format:*)"`, `"Bash(clang-tidy:*)"`, `"Bash(cppcheck:*)"`, `"Bash(make:*)"`, `"Bash(ninja:*)"` |
 | ESP-IDF / embedded | `"Bash(idf.py:*)"`, `"Bash(esptool:*)"`, `"Bash(clang-format:*)"`, `"Bash(cppcheck:*)"`, `"Bash(docker:*)"`, `"Bash(docker compose:*)"`, `"Bash(just:*)"`, `"Bash(make:*)"` |
-| ESPHome | `"Bash(esphome:*)"`, `"Bash(uv:*)"`, `"Bash(uvx:*)"` |
+| ESPHome | `"Bash(esphome:*)"`, `"Bash(uv sync *)"`, `"Bash(uv run esphome *)"` |
 
-Use narrow subcommand patterns only. Auto mode drops broad and interpreter allow rules (`Bash(bash *)`, a `python3` wildcard), so the baseline names the git and gh subcommands an agent runs most, and anything else falls through to the normal permission prompt or classifier.
+Use narrow subcommand patterns only. Auto mode drops broad and interpreter allow rules (`Bash(bash *)`, a `python3` wildcard), and a package-manager wildcard (`uv`, `npm`, `pnpm`, `bun`, `cargo`) also grants installing, publishing and running arbitrary code, so the baseline names the subcommands an agent runs most, and anything else falls through to the normal permission prompt or classifier.
 
 ## Applying the repo baseline policy
 

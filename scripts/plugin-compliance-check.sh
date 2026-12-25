@@ -783,9 +783,11 @@ check_skill_body() {
         issues+=("❌ ${plugin}/${skill_name}: references/workflow-templates.md must probe repos/<owner>/.github/contents/.github/workflows to choose caller or inline (issue #3536)")
         has_errors=true
       fi
-      for ccp_rule in 'Bash(git:*)' 'Bash(gh:*)' 'Bash(python3:*)'; do
+      # The package-manager wildcards were the epic's last leftover (#3869).
+      for ccp_rule in 'Bash(git:*)' 'Bash(gh:*)' 'Bash(python3:*)' \
+        'Bash(uv:*)' 'Bash(uvx:*)' 'Bash(npm:*)' 'Bash(pnpm:*)' 'Bash(bun:*)' 'Bash(cargo:*)'; do
         if grep -qF -- "$ccp_rule" "$skill_file" "$settings_ref"; then
-          issues+=("❌ ${plugin}/${skill_name}: the permissions baseline lists broad permission '${ccp_rule}' (git/gh wildcards grant every subcommand; auto mode drops interpreter wildcards); use narrow subcommand rules (issue #3536)")
+          issues+=("❌ ${plugin}/${skill_name}: the permissions baseline lists broad permission '${ccp_rule}' (git, gh and package-manager wildcards grant every subcommand; auto mode drops interpreter wildcards); use narrow subcommand rules (issue #3536)")
           has_errors=true
         fi
       done
