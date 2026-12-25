@@ -17,11 +17,15 @@
 # OUTCOME=   STATUS   exit  meaning
 #   OPENED     OK        0  PR read back and complete; CLONE_REMOVABLE=true
 #   OPENED     WARN      0  PR complete, but the clone holds other work: keep it.
-#                           IGNORED= lists gitignored files, the first 20
+#                           IGNORED= lists gitignored files and NESTED_REPO=
+#                           repositories inside the clone, the first 20 of each
 #   REFUSED    ERROR     1  nothing pushed: no commits over the base, changes
 #                           outside a commit, a default branch or a detached HEAD
 #   FAILED     ERROR     1  a push, PR or read-back step failed: keep the clone
 # A usage error exits 2.
+#
+# Limit: a commit that only the reflog still reaches (after a reset, an amend or a
+# deleted branch) is not reported. Every amend leaves one, so it is no sign of work.
 set -uo pipefail
 # A hook's exported git environment would answer for the wrong repository.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
@@ -131,6 +135,28 @@ field PR_COMMITS "${seen#* }"
 field OUTCOME OPENED
 # $head is on GitHub; a --single-branch clone has no tracking ref that says so.
 other=$(g rev-list --count --branches --not --remotes "$head")
+# A tag counts unless GitHub has the same object: `git tag` and a fetch look alike
+# here. With no answer from origin, every tag counts. One awk pass: matching each
+# tag against the whole list in the shell took 41 s for 2,399 tags on bash 3.2.
+remote_tags=$(g ls-remote --tags origin 2>/dev/null) || remote_tags=""
+local_tags=()
+while IFS= read -r ref; do
+  [ -z "$ref" ] || local_tags+=("$ref")
+done < <(awk 'NR == FNR { seen[$1]; next } !($1 in seen) { print $2 }' \
+  <(printf '%s\n' "$remote_tags") <(g for-each-ref --format='%(objectname) %(refname)' refs/tags))
+tagged=0
+tagged_objects=0
+if [ "${#local_tags[@]}" -gt 0 ]; then
+  tagged=$(g rev-list --count "${local_tags[@]}" --not --remotes --branches "$head")
+  # A tag on a file or a tree reaches no commit, so rev-list does not count it.
+  tagged_objects=$(printf '%s^{commit}\n' "${local_tags[@]}" | g cat-file --batch-check 2>/dev/null | grep -c ' missing$')
+fi
+# A nested repository's own commits are in none of the clone's refs, and a gitlink
+# to it leaves `git status` clean.
+nested=$(cd "$top" && find . -path ./.git -prune -o -name .git -print) || nested="${nested:+$nested$'\n'}./(find failed)/.git"
+while IFS= read -r line; do
+  [ -z "$line" ] || { line="${line#./}"; field NESTED_REPO "${line%/.git}"; }
+done < <(head -20 <<<"$nested")
 stashes=$(g stash list | grep -c .)
 worktrees=$(g worktree list --porcelain | grep -c '^worktree ')
 # Neither `git status` nor `git add <dir>` mentions an ignored file, so one that
@@ -142,7 +168,8 @@ done
 ignored=$(g ls-files --others --ignored --exclude-standard -- . "${caches[@]}" ':(exclude,glob)**/.DS_Store') \
   || ignored="(git ls-files failed)"
 while IFS= read -r line; do [ -z "$line" ] || field IGNORED "$line"; done < <(head -20 <<<"$ignored")
-if [ "$other" != 0 ] || [ "$stashes" != 0 ] || [ "$worktrees" != 1 ] || [ -n "$ignored" ]; then
-  finish WARN 0 false other_work "the clone also holds $other unpushed commits on other branches, $stashes stashes, $((worktrees - 1)) linked worktrees and $(grep -c . <<<"$ignored") gitignored files"
+if [ "$other" != 0 ] || [ "$stashes" != 0 ] || [ "$worktrees" != 1 ] || [ -n "$ignored" ] \
+  || [ "$tagged" != 0 ] || [ "$tagged_objects" != 0 ] || [ -n "$nested" ]; then
+  finish WARN 0 false other_work "the clone also holds $other unpushed commits on other branches, $tagged only on local tags, $tagged_objects local tags on a file or tree, $stashes stashes, $((worktrees - 1)) linked worktrees, $(grep -c . <<<"$nested") nested repositories and $(grep -c . <<<"$ignored") gitignored files"
 fi
 finish OK 0 true
