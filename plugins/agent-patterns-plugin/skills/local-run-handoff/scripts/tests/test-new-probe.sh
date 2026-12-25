@@ -106,8 +106,13 @@ assert_eq "clipboard holds summary" "$(cat "$sandbox/calls/clip" 2>/dev/null)" "
 assert_has "notify reported" "$(cat "$sandbox/out")" "NOTIFY_PR=sent o/r#7"
 
 # A secret-shaped string in results/ blocks every outbound channel.
+# The token is random and built here: gitleaks 8.30.1 ignores any match that holds
+# the whole alphabet (a stopword in its default config), and a literal token would
+# trip this repo's own scan.
+token="ghp_$(od -An -tx1 -N18 /dev/urandom | tr -d ' \n')"
+assert_eq "fixture token has the GitHub token length" "${#token}" "40"
 rm -f "$sandbox/calls/gh" "$sandbox/calls/clip"
-sed 's|^section RESULTS$|section RESULTS\necho "token ghp_abcdefghijklmnopqrstuvwxyz0123456789" > "$RESULTS/raw.txt"|' "$pdir/run.sh" >"$pdir/run.sh.new" && mv "$pdir/run.sh.new" "$pdir/run.sh" && chmod +x "$pdir/run.sh"
+sed 's|^section RESULTS$|section RESULTS\necho "token '"$token"'" > "$RESULTS/raw.txt"|' "$pdir/run.sh" >"$pdir/run.sh.new" && mv "$pdir/run.sh.new" "$pdir/run.sh" && chmod +x "$pdir/run.sh"
 rc=$(run_probe alpha --clip)
 assert_eq "secret run still exits 0" "$rc" "0"
 [ ! -f "$sandbox/calls/gh" ] && ok "secret blocks PR comment" || bad "secret blocks PR comment"
