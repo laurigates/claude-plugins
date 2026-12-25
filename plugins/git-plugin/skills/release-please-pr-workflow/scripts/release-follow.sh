@@ -462,10 +462,12 @@ merge_release_pr() {
 
 # --- 3. The release ------------------------------------------------------------
 # read_releases <sha> <merged_at>: RELEASES is the JSON list of published
-# releases cut at that commit, DRAFTS the tags that exist only as drafts.
-RELEASES='[]' DRAFTS=""
+# releases cut at that commit, DRAFTS the tags that exist only as drafts, and
+# TAGS_CUT the number of tags looked up when some were left out.
+RELEASES='[]' DRAFTS="" TAGS_CUT=""
 read_releases() {
   local j tag tags sha looked=0
+  TAGS_CUT=""
   # GitHub sorts releases by day only, so a page has to be a day older than the merge.
   # shellcheck disable=SC2016
   read_list "releases" "repos/$RF_REPO/releases" \
@@ -484,6 +486,7 @@ read_releases() {
     if [ "$looked" -ge "$RF_MAX_TAGS" ]; then
       [ "$RELEASES" != '[]' ] ||
         stop UNREADABLE ERROR window_exceeded "tags: none of the first $looked releases after $2 is at ${1:0:8} and there are more"
+      TAGS_CUT="$looked"
       return
     fi
     looked=$((looked + 1))
@@ -638,10 +641,18 @@ verify_artifacts() { # <sha>: one shared deadline; sets ART_BAD to missing | run
       IFS=$'\t' read -r tag line <<<"$(artifact_release "$name")"
       version="${version:-$line}"
       if [ -z "$tag" ] && { [ -z "$version" ] || [[ "$spec" == asset:* || "$name $version" == *'{tag}'* || "$version" == *'{version}'* ]]; }; then
-        issue ERROR version_ambiguous "$spec matches none or several of the releases; add @VERSION"
+        line="add @VERSION"
+        [[ "$spec" == asset:* ]] && line="without --artifact every asset is checked"
+        issue ERROR version_ambiguous "$spec matches none or several of the releases; $line"
         ART_BAD=missing; continue
       fi
-      if [ -z "$version" ] || { [ -z "$line" ] && [[ "$version" == *'{version}'* ]]; }; then
+      if [[ -z "$version" && "$spec" == asset:* ]]; then
+        # The address of an asset holds the tag, not the version.
+        if [[ "$name" == *'{version}'* ]]; then
+          issue ERROR version_unreadable "tag $tag has no x.y.z version to fill in; write the file name of $spec out"
+          ART_BAD=missing; continue
+        fi
+      elif [ -z "$version" ] || { [ -z "$line" ] && [[ "$version" == *'{version}'* ]]; }; then
         issue ERROR version_unreadable "tag $tag has no x.y.z version; add @VERSION to $spec"
         ART_BAD=missing; continue
       fi
@@ -717,6 +728,8 @@ wait_for_release "$P_SHA" "$P_MERGED_AT"
 kv RELEASES "$(jq -r '[.[].tag] | join(",")' <<<"$RELEASES")"
 RF_PUBLISH_FAILED=""
 [ "$RUN_STATE" = failed ] && RF_PUBLISH_FAILED="$RUN_URL"
+[ -z "$TAGS_CUT" ] ||
+  issue WARN window_exceeded "tags: looked up the first $TAGS_CUT releases after the merge and there are more, so another release of ${P_SHA:0:8} may be missing from RELEASES="
 verify_artifacts "$P_SHA"
 kv ARTIFACTS_FOUND "$ART_CHECKED"
 

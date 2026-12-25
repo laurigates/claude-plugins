@@ -430,6 +430,15 @@ reset; released; edit releases '.[0].target_commitish="main"'; put commit-v1.2.0
 line "a branch-target release is found behind 40 newer ones" "RESULT=SHIPPED"
 reset; released; edit releases '.[0].target_commitish="main"'; newer 40 2026-01-02T00:00:30Z main; follow --pr 8
 has "too many tags to look up is not a failed release" "^REASON=window_exceeded: tags"
+# The release is among the first 30 tags and more were not looked up: another
+# release of the same commit may be one of those (#4237).
+reset; released; edit releases '.[0].target_commitish="main"'; put commit-v1.2.0 <<<"{\"sha\":\"$STUB_REL_SHA\"}"; newer 30 2026-02-01T00:00:00Z main; follow --pr 8
+line "a release found before the tag limit still ships" "RESULT=SHIPPED"
+line "with a warning that tags were left out" "STATUS=WARN"
+has "and the reason" "^REASON=window_exceeded: tags: .*first 30 "
+line "the warning is given once, not per poll" "ISSUE_COUNT=1"
+reset; released; edit releases '.[0].target_commitish="main"'; put commit-v1.2.0 <<<"{\"sha\":\"$STUB_REL_SHA\"}"; newer 29 2026-02-01T00:00:00Z main; follow --pr 8
+line "control: exactly 30 tags are all looked up" "STATUS=OK"
 reset; released; run_json completed failure >"$STUB_STATE/runs-$STUB_REL_SHA.json"; follow --pr 8
 line "a red run whose artifacts are public still shipped" "RESULT=SHIPPED"
 line "with a warning" "STATUS=WARN"
@@ -453,6 +462,20 @@ http_ok https://ghcr.io/v2/acme/tool/manifests/v1.2.0
 follow --pr 8 --artifact 'asset:tool_{version}.tgz' --artifact pypi:My_Tool --artifact ghcr:Acme/tool --artifact 'ghcr:acme/tool@{tag}'
 line "asset, PyPI and GHCR addresses" "RESULT=SHIPPED"
 line "all four were found" "ARTIFACTS_FOUND=4"
+# An asset address needs the tag only, so a tag without x.y.z is no obstacle (#4237).
+reset; released; edit releases '.[0].tag_name="nightly"'
+http_ok https://github.com/o/r/releases/download/nightly/tool.zip 206
+http_ok https://github.com/o/r/releases/download/nightly/tool-nightly.zip 206
+follow --pr 8 --artifact asset:tool.zip --artifact 'asset:tool-{tag}.zip'
+line "an asset is checked by name when the tag has no version" "RESULT=SHIPPED"
+line "with {tag} filled in" "ARTIFACTS_FOUND=2"
+follow --pr 8 --artifact asset:gone.zip
+has "an absent one is MISSING" "^ARTIFACT=asset:gone.zip MISSING "
+follow --pr 8 --artifact 'asset:tool_{version}.zip'
+has "an asset name that needs the version is an error" "^REASON=version_unreadable"
+hasnt "which does not advise @VERSION, refused for assets" "@VERSION"
+follow --pr 8 --artifact npm:tool
+has "control: a package still needs @VERSION" "^REASON=version_unreadable: .*add @VERSION to npm:tool"
 reset; released; http_ok https://pypi.org/simple/tool/ 200 '{"versions":["1.1.0"]}'; follow --pr 8 --artifact pypi:tool
 line "an index without the version is MISSING" "RESULT=MISSING"
 has "and the version is named" "^ARTIFACT=pypi:tool MISSING .*1.2.0 is not in the index"
@@ -490,6 +513,9 @@ http_ok https://registry.npmjs.org/@acme%2Ftool/1.2.0; follow --pr 8 --artifact 
 line "with several releases the component picks the version" "RESULT=SHIPPED"
 follow --pr 8 --artifact npm:third
 has "no match is an error" "^REASON=version_ambiguous"
+follow --pr 8 --artifact asset:third.zip
+has "nor for an asset" "^REASON=version_ambiguous"
+hasnt "without advising @VERSION" "@VERSION"
 for spec in 'ghcr:acme/third@{tag}' 'ghcr:acme/third@{version}' 'ghcr:acme/{tag}@1.0.0'; do
   follow --pr 8 --artifact "$spec"
   has "a placeholder without a release is an error: $spec" "^REASON=version_ambiguous"
