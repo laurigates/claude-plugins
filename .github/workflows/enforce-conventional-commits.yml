@@ -2,6 +2,7 @@ name: "PR: Enforce conventional commits"
 
 on:
   pull_request:
+    # infra-compliance: paths-exempt (every PR title and commit is checked, whatever files it touches)
     types:
       - opened
       - edited

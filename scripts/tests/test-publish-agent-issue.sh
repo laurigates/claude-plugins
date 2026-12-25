@@ -26,6 +26,8 @@
 #   J. an unreadable issue listing is an ERROR and creates nothing
 #   K. usage errors exit 2 and make no API call
 #   L. GITHUB_OUTPUT receives action, number and url
+#   N. --update-body replaces the body of a reused issue, and only then; a
+#      failed replacement is an ERROR
 #   M. every output block passes the structured-output contract validator
 set -uo pipefail
 
@@ -61,6 +63,7 @@ trap 'rm -rf "$work"' EXIT
 #   STUB_LIST_FAIL=1           the open-issue listing fails
 #   STUB_CREATE=fail-before    the create fails and files nothing
 #   STUB_CREATE=fail-after     the create files the issue, then fails
+#   STUB_PATCH_FAIL=1          replacing an issue body fails
 #   STUB_DROP_LABELS=1         the label call "succeeds" but adds nothing
 #   STUB_DROP_ASSIGNEES=1      the assignee call succeeds and adds nobody (what
 #                              GitHub does for a login that cannot be assigned)
@@ -110,6 +113,13 @@ case "$method $endpoint" in
         "$STUB_DB" > "$STUB_DB.tmp" && mv "$STUB_DB.tmp" "$STUB_DB"
     fi
     jq -c --argjson n "$n" '.[] | select(.number == $n)' "$STUB_DB" | jq -r "$expr" ;;
+  "PATCH repos/"*"/issues/"*)
+    [ -n "${STUB_PATCH_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+    n="${endpoint##*/}"
+    jq --argjson n "$n" --slurpfile p "$input" \
+      'map(if .number == $n then . + $p[0] else . end)' \
+      "$STUB_DB" > "$STUB_DB.tmp" && mv "$STUB_DB.tmp" "$STUB_DB"
+    jq -c --argjson n "$n" '.[] | select(.number == $n)' "$STUB_DB" | jq -r "$expr" ;;
   "GET repos/"*"/issues/"*)
     n="${endpoint##*/}"
     jq -c --argjson n "$n" '.[] | select(.number == $n)' "$STUB_DB" | jq -r "$expr" ;;
@@ -126,7 +136,7 @@ reset() {
   : > "$work/log"
   rm -f "$work/sentinel" "$work/payload.json"
   : > "$work/ghout"
-  unset STUB_LIST_FAIL STUB_CREATE STUB_DROP_LABELS STUB_DROP_ASSIGNEES
+  unset STUB_PATCH_FAIL STUB_LIST_FAIL STUB_CREATE STUB_DROP_LABELS STUB_DROP_ASSIGNEES
 }
 run() {
   OUT="$(PATH="$work/bin:$PATH" STUB_DB="$work/db.json" STUB_LOG="$work/log" \
@@ -174,6 +184,26 @@ assert "B reused #12" "$(has_line "$OUT" 'ISSUE_NUMBER=12')"
 assert "B no create call" "$(eq "$(create_calls)" 0)"
 assert "B still one issue" "$(eq "$(issue_count)" 1)"
 assert "B labels applied to the reused issue" "$(has_line "$OUT" 'LABELS_APPLIED=agentic-audit,maintenance')"
+
+# --- N: --update-body on a reused issue -----------------------------------------
+OLD="{\"number\":12,\"title\":\"$TITLE\",\"state\":\"open\",\"html_url\":\"u12\",\"body\":\"old\",\"labels\":[],\"assignees\":[]}"
+body_of() { jq -r '.[] | select(.number == 12) | .body' "$work/db.json"; }
+reset "[$OTHER,$OLD]"
+run --repo o/r --title "$TITLE" --body-file "$work/body.md"
+assert "N without the flag the body is kept" "$(eq "$(body_of)" old)"
+run --repo o/r --title "$TITLE" --body-file "$work/body.md" --processing '## Processing' --update-body
+assert "N exits 0 (rc=$RC)" "$(eq "$RC" 0)"
+assert "N ACTION=updated" "$(has_line "$OUT" 'ACTION=updated')"
+assert "N the body is replaced" "$(has "$(body_of)" 'Findings.')"
+assert "N the new body has the processing section" "$(has "$(body_of)" '## Processing')"
+assert "N no create call" "$(eq "$(create_calls)" 0)"
+validate N
+reset "[$OTHER,$OLD]"
+export STUB_PATCH_FAIL=1
+run --repo o/r --title "$TITLE" --body-file "$work/body.md" --update-body
+assert "N a failed replacement exits 1 (rc=$RC)" "$(eq "$RC" 1)"
+assert "N a failed replacement is named" "$(has "$OUT" 'TYPE=update_failed')"
+validate N-failed
 
 # --- C: create files the issue, then fails: adopt, never retry ------------------
 reset "[$OTHER]"
@@ -247,7 +277,7 @@ assert "H exits 0 (rc=$RC)" "$(eq "$RC" 0)"
 assert "H published body ends with the processing section" \
   "$(eq "$(jq -r '.body' "$work/payload.json" | sed '/^$/d' | tail -1)" '- **Closes:** next month.')"
 assert "H published body keeps the agent's text" \
-  "$(jq -r '.body' "$work/payload.json" | grep -qxF 'Findings.' && echo true || echo false)"
+  "$(has_line "$(jq -r '.body' "$work/payload.json")" 'Findings.')"
 assert "H agent file is unchanged" "$(eq "$(cat "$work/body.md")" "$before")"
 
 # --- I: only an exact, open, non-PR title is reused -----------------------------

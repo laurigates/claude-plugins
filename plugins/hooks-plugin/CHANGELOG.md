@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.27.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.26.2...hooks-plugin-v2.27.0) (2026-12-24)
+
+
+### Features
+
+* **hooks-plugin:** ask before deleting a clone with a never-pushed branch ([58a1cdc](https://github.com/laurigates/claude-plugins/commit/58a1cdc8abffec9316acf7fd65baaca953947c16)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
+
+### Bug Fixes
+
+* **agent-patterns-plugin:** catalog the worktree flag, skip the hook for OpenCode ([f531091](https://github.com/laurigates/claude-plugins/commit/f531091624f318326a77529e2de0ff79d3d807fc)), refs [#2371](https://github.com/laurigates/claude-plugins/issues/2371)
+* **hooks-plugin:** close the gaps a review found in both warnings ([bd53c82](https://github.com/laurigates/claude-plugins/commit/bd53c8257a06f5450494e739d9dbc5a02a88c68a))
+
 ## [2.26.2](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.26.1...hooks-plugin-v2.26.2) (2026-12-24)
 
 

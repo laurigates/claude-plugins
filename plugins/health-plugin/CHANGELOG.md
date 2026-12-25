@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.18...health-plugin-v1.25.0) (2026-12-24)
+
+
+### Features
+
+* **repo:** apply nine research, changelog and audit reports ([#4229](https://github.com/laurigates/claude-plugins/issues/4229)) ([bb36302](https://github.com/laurigates/claude-plugins/commit/bb36302b3a58007f1e742b41cd8f06ff20e32162))
+
 ## [1.24.18](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.17...health-plugin-v1.24.18) (2026-12-24)
 
 

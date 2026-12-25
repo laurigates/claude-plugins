@@ -28,7 +28,7 @@
 # Usage:
 #   bash scripts/publish-agent-issue.sh --repo OWNER/REPO --title TITLE \
 #     --body-file PATH [--label "a,b"] [--assignee LOGIN] \
-#     [--processing TEXT] [--optional]
+#     [--processing TEXT] [--optional] [--update-body]
 #
 #   --label TEXT        Comma-separated labels, the same shape as
 #                       `gh issue create --label` (scripts/check-workflow-labels.sh
@@ -41,6 +41,9 @@
 #   --optional          A missing or empty body file means the agent had nothing
 #                       to report: exit 0 with ACTION=skipped. Without this flag
 #                       a missing body is an ERROR.
+#   --update-body       Replace the body of a reused issue (ACTION=updated).
+#                       Without it a reused issue keeps its body, and a re-run
+#                       that produced a fuller report is lost.
 #
 # Output follows .claude/rules/structured-script-output.md
 # (=== AGENT ISSUE PUBLISH === / ACTION= / STATUS= / ISSUE_COUNT=). When
@@ -54,7 +57,7 @@
 set -uo pipefail
 
 usage() {
-  echo "Usage: publish-agent-issue.sh --repo OWNER/REPO --title TITLE --body-file PATH [--label a,b] [--assignee LOGIN] [--processing TEXT] [--optional]" >&2
+  echo "Usage: publish-agent-issue.sh --repo OWNER/REPO --title TITLE --body-file PATH [--label a,b] [--assignee LOGIN] [--processing TEXT] [--optional] [--update-body]" >&2
 }
 
 repo=""
@@ -62,6 +65,7 @@ title=""
 body_file=""
 processing=""
 optional=false
+update_body=false
 labels=()
 assignees=()
 
@@ -89,6 +93,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2 ;;
     --optional) optional=true; shift ;;
+    --update-body) update_body=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
       echo "publish-agent-issue.sh: unknown argument: $1" >&2
@@ -234,6 +239,16 @@ if [ -n "$found" ]; then
   action="reused"
   number="${found%% *}"
   url="${found#* }"
+  if [ "$update_body" = true ]; then
+    jq -n --rawfile body "$work/body.md" '{body: $body}' > "$work/update.json"
+    if ! gh api -X PATCH "repos/$repo/issues/$number" --input "$work/update.json" \
+        --jq '.number' >/dev/null 2>"$work/update.err"; then
+      rows+=("SEVERITY=ERROR TYPE=update_failed MSG=issue #$number exists but its body could not be replaced: $(head -1 "$work/update.err")")
+      emit ERROR
+      exit 1
+    fi
+    action="updated"
+  fi
 else
   # --- Create, once -----------------------------------------------------------
   jq -n --arg title "$title" --rawfile body "$work/body.md" '{title: $title, body: $body}' > "$work/create.json"

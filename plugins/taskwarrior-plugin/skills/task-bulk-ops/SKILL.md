@@ -2,10 +2,10 @@
 name: task-bulk-ops
 description: Batch taskwarrior operations without the ID-renumbering and stdin foot-guns. Use when closing/triaging/modifying many tasks in one pass, bulk `task done` loops, or scripting task queries.
 args: "[filter]"
-allowed-tools: Bash(task *), Bash(jq *), Bash(xargs *), Bash(read *), AskUserQuestion, Read, TodoWrite
+allowed-tools: Bash(task *), Bash(jq *), Bash(xargs -I {} task *), Bash(read *), AskUserQuestion, Read, TodoWrite
 argument-hint: optional filter, e.g. project:foo +bulk or a status/tag filter
 created: 2026-07-05
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -56,7 +56,7 @@ op:
 ```sh
 # Loop over a set — UUIDs are read once, up front (they never shift)
 task status:pending project:foo export | jq -r '.[].uuid' \
-  | while IFS= read -r u; do task rc.confirmation=no "$u" done </dev/null; done
+  | xargs -I {} task rc.confirmation=no {} done
 ```
 
 ```sh
@@ -113,6 +113,11 @@ task project:foo +bulk status:pending export | jq -r '.[].uuid' \
 task project:foo +bulk status:pending export | jq -r '.[].uuid' \
   | xargs -I {} task rc.confirmation=no {} done
 ```
+
+Prefer Form B when one command per task is enough. The skill's grant covers
+exactly `xargs -I {} task …`, so it runs without a prompt. In the default
+permission mode Claude Code asks for a `while` loop even when each command in it
+is allowed, and `claude -p` refuses it (measured on 2.1.358).
 
 **`task config` has the same confirmation hazard — and it's worse.**
 `task config <name> <value>` prompts to confirm by default; non-interactively

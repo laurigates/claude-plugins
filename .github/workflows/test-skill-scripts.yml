@@ -323,9 +323,20 @@ jobs:
       - name: Install vale and its style packages
         run: |
           bash plugins/prose-plugin/skills/prose-check/scripts/install-prose-tools.sh vale
-          PROSE_CHECK_AUTO_INSTALL=0 bash plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh README.md \
-            | tee "$RUNNER_TEMP/prose.out" | grep '^VALE_'
-          grep -qx 'VALE_PACKAGES=house+write-good+proselint+avoid-ai-writing' "$RUNNER_TEMP/prose.out"
+          # The packages come from GitHub over the network and prose-check hides a
+          # failed sync, because it can run without them. Retry here, and run the
+          # sync in the open so the log says what failed.
+          for attempt in 1 2 3; do
+            PROSE_CHECK_AUTO_INSTALL=0 bash plugins/prose-plugin/skills/prose-check/scripts/prose-check.sh README.md \
+              | tee "$RUNNER_TEMP/prose.out" | grep '^VALE_'
+            if grep -qx 'VALE_PACKAGES=house+write-good+proselint+avoid-ai-writing' "$RUNNER_TEMP/prose.out"; then
+              exit 0
+            fi
+            echo "::warning::vale style packages missing after attempt $attempt of 3"
+            "$HOME/.local/bin/vale" --config plugins/prose-plugin/styles/.vale.ini sync || true
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Put installed tools on PATH
         run: |

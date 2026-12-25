@@ -87,3 +87,14 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 - Enterprise Admin Console organizations can supply hooks and a status line in managed settings, and managed hooks no longer get the organization's `ANTHROPIC_BASE_URL` (2.1.336).
 - Agent SDK `PreCompact` callback hooks: a block carries its reason (2.1.334).
 - Windows (2.1.339): temp paths use long names where `%TEMP%` is an 8.3 short name. A hook or permission rule that names the short path should name the long one.
+
+### 2.1.340–2.1.353
+
+- Input fields (2.1.345, 2.1.348), `SubagentStop` with `SubagentHandback` (2.1.353), async exit code 2 (2.1.345), frontmatter approvals in auto mode (2.1.345) and `CLAUDE_ENV_FILE` (2.1.347) are in the rule; `mcp_tool` failure handling (2.1.353, reversed in 2.1.354) is in `prompt-agent-hooks.md`.
+- `disableAllHooks` in user settings wins over a project's `.claude/settings.json`, not over `settings.local.json` (2.1.353).
+- `PostToolUse` gets little or no output from a command that was moved to the background: one with `sleep` (2.1.349), or one over a minute old when a subagent has a message, on third-party providers or with telemetry off (2.1.352). `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` avoids it and turns off all background tasks.
+- When a `PreToolUse` hook defers several calls in one reply (`-p`, SDK), the first stays deferred and Claude is told to retry the others (2.1.349).
+- `InstructionsLoaded` fires for a subfolder's `AGENTS.md` (2.1.346), after `/cd` (2.1.348), and for plugin hooks as `claude -p` starts (2.1.347).
+- Hooks in project settings get the correct `$CLAUDE_PROJECT_DIR` after `/cd`, and a `CLAUDE.md` that a `SessionStart` hook creates is read (2.1.345). `SessionStart` messages show after `/clear` (2.1.347).
+- `claude -p` warns on stderr when it continues although a managed hook could not run, timed out or returned invalid JSON (2.1.348).
+- HTTP hooks at `localhost` are no longer refused, and auto mode no longer refuses actions that a hook changed (2.1.340).

@@ -2,6 +2,7 @@ name: "Release: PR documentation audit"
 
 on:
   pull_request:
+    # infra-compliance: paths-exempt (the job runs only on release-please branches)
     types: [opened, synchronize, reopened]
 
 permissions:

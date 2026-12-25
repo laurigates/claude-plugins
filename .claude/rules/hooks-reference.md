@@ -233,6 +233,8 @@ When another enabled plugin has the same name, a plugin's hooks are left out; `/
 }
 ```
 
+Tool, permission and `Stop` hooks also get `model` and `context_window.context_window_size` (2.1.345). `UserPromptSubmit` gets `attachments`, the images and documents sent with the prompt, with a file path for each image (2.1.348).
+
 ### SessionStart (resume) — Input (2.1.251+)
 
 As of 2.1.251, a `SessionStart` hook firing with matcher `"resume"` receives additional input describing the session's staleness and the estimated cost of re-warming the prompt cache. The staleness field is `seconds_since_last_response`; the others are listed under [SessionStart input](https://code.claude.com/docs/en/hooks#sessionstart-input).
@@ -306,6 +308,8 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 `background_tasks` and `session_crons` were added in 2.1.145 — they let a `Stop` or `SubagentStop` hook see still-running background tasks and scheduled crons before deciding whether to block the turn (e.g. don't nag about "unfinished work" while a background build is mid-flight).
 
 Since 2.1.339 `last_assistant_message` no longer carries an earlier turn's reply when the turn ended with no text; treat it as possibly missing or empty.
+
+Since 2.1.353 `SubagentStop` can block a subagent that reports through `SubagentHandback`, up to the block cap below, and `last_assistant_message` holds that report. Before, a `SubagentStop` gate on such a subagent did nothing.
 
 ### Interrupt (2.1.335+)
 
@@ -730,7 +734,7 @@ With the Bash sandbox on, list each hook URL's host in `sandbox.network.allowedD
 
 ## Async Hooks
 
-Command hooks can run asynchronously with `async: true`. Async hooks fire-and-forget — they do not block the operation and their exit code is ignored.
+Command hooks can run asynchronously with `async: true`. Async hooks fire-and-forget — they do not block the operation. An async hook that exits with code 2 sends its message to Claude afterwards, and other failures are shown to the user (2.1.345; silent before).
 
 ```json
 {
@@ -769,6 +773,8 @@ Useful for `SessionStart` setup scripts or one-time validation checks. Since 2.1
 ## Hooks in Skill/Agent Frontmatter
 
 Skills and agents can define scoped hooks in their YAML frontmatter. These hooks are only active when the skill/agent is loaded. Skill hooks count toward the per-source cap of 1,024 hooks and 16,384 matcher characters (2.1.304; top of this file).
+
+**They cannot approve in auto mode** (2.1.345): an `allow` from a skill, command or agent hook is ignored there. Put an approving hook in `plugin.json` or settings; blocking still works from frontmatter.
 
 ### Skill Frontmatter Hooks
 
@@ -825,6 +831,8 @@ if [ -n "$CLAUDE_ENV_FILE" ]; then
 fi
 exit 0
 ```
+
+`SessionStart` also fires on resume and compaction. Before 2.1.347 an appending hook added its lines again each time, which could make every Bash command fail. Write lines that are safe to repeat, or check for the line first.
 
 ### `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` (2.1.74+)
 

@@ -6,7 +6,7 @@ argument-hint: "diff|PR|files to verify; optional --criteria <file> of acceptanc
 allowed-tools: Agent, Read, Glob, Grep, Bash(git diff *), Bash(git log *), Bash(git merge-base *), Bash(git worktree *), Bash(git rev-parse *), Bash(gh pr view *), Bash(npm *), Bash(npx *), Bash(uv run *), Bash(pytest *), Bash(cargo *), Bash(go test *), TodoWrite
 model: opus
 created: 2026-06-22
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-09-02
 ---
@@ -170,6 +170,7 @@ checklist:
 | Every `UNVERIFIED` row, by criterion | The verdict rests on fewer criteria than were listed |
 | Every suite / typecheck / lint step that was skipped, errored before running, or ran on a subset (filtered, `--bail`, `-k`) | Step 1 evidence is narrower than "the suite passed" implies |
 | Every row with `sequenceMatchesProduction: "no"` | A green test exists but does not cover the production path |
+| Every criterion the diff meets by clearing a lint or static-analysis warning (an added suppression, a changed or narrowed exception handler) with no test of the function's documented contract — docstring, type signature or spec — such as "this exception still propagates" | A clean lint run shows the warning is gone, not that the documented behaviour still holds |
 | Every `FAIL` or `PARTIAL` row whose `evidenceSpan` is `none` | The failure's cause was not located within the bound (Step 3b) |
 | Any caveat that would flip `pass` → `fail` if it proved true (flaky rerun, environment-only pass, stale evidence predating the last push) | The pass is conditional, and the reader must know on what |
 | Every step still running, timed out, or whose output is truncated or missing | The verdict describes a partial result as if it were complete |
