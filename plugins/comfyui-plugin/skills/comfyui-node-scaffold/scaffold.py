@@ -1310,20 +1310,20 @@ typecheck:
 lint:
     uv run ruff check .
     uv run ruff format --check .
-    bunx biome check
+    bunx --no-install biome check
 
 # Auto-format Python + TS/JSON.
 [group: "quality"]
 format:
     uv run ruff format .
     uv run ruff check --fix .
-    bunx biome check --write
+    bunx --no-install biome check --write
 
 # Run the full test suite (pytest + Vitest).
 [group: "quality"]
 test:
     uv run pytest -v
-    bun run test
+    bun run test:coverage
 
 # Vitest with the coverage thresholds from vitest.config.js, as CI runs it.
 [group: "quality"]
@@ -1335,9 +1335,14 @@ coverage:
 clean:
     rm -rf node_modules coverage .pytest_cache .ruff_cache .venv
 
+# Dead code, unused exports and unused dependencies.
+[group: "quality"]
+knip:
+    bun run knip
+
 # Typecheck + build + lint + test in one shot — the local CI gate.
 [group: "quality"]
-check: typecheck build lint test
+check: typecheck build lint test knip
 
 ##########
 # Assets
@@ -2271,6 +2276,8 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+        # The global `exclude` would skip this hook when a commit has only excluded files.
+        always_run: true
   # The project's own Ruff, so the hook and CI format the same way.
   - repo: local
     hooks:
@@ -2289,7 +2296,7 @@ repos:
     hooks:
       - id: biome-check
         name: biome check
-        entry: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
+        entry: bunx --no-install biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
         language: system
         types_or: [javascript, jsx, ts, tsx, json]
   - repo: https://github.com/rhysd/actionlint
@@ -2312,9 +2319,9 @@ node_modules/
 coverage/
 
 # Editor
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+**/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json
 .idea/
 *.swp
 *.swo
