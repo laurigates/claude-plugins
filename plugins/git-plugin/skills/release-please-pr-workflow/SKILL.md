@@ -1,6 +1,6 @@
 ---
 created: 2026-01-09
-modified: 2026-12-23
+modified: 2026-12-25
 reviewed: 2026-12-23
 name: release-please-pr-workflow
 description: "Merge release-please PRs and follow a release to its public artifact. Use when asked to merge the release or ship this version, or when release PRs pile up or conflict."

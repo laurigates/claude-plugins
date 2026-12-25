@@ -32,7 +32,9 @@ caller that chains on the exit code must read `RESULT=` as well.
 With `REASON=window_exceeded` the list is longer than what the script reads. It
 reads up to 3000 entries (1000 workflow runs or checks, 30 tags) and cannot say
 whether the release exists. For `closed PRs`, pass the release PR's own number as
-`--pr`. For `releases` or `tags`, look at the tag with `gh release view <tag>`.
+`--pr`. As a warning beside `SHIPPED`, it means the release was found and tags after
+the first 30 were not looked up, so another release of the same commit may be
+missing from `RELEASES=`. For `releases` or `tags`, look at the tag with `gh release view <tag>`.
 
 ## Artifacts
 
@@ -47,7 +49,10 @@ whether the release exists. For `closed PRs`, pass the release PR's own number a
 
 - `{version}` and `{tag}` come from the release. When one release PR makes several
   releases, the one whose component equals the artifact's name is used; otherwise
-  add `@<version>`.
+  add `@<version>`. An `asset:` takes no `@<version>`; leave out `--artifact` to
+  check every asset.
+- An `asset:` name without `{version}` also works for a tag that has no x.y.z
+  version, such as `nightly`.
 - PyPI rewrites pre-release versions (`1.0.0-beta.1` becomes `1.0.0b1`), so give
   those as `pypi:pkg@1.0.0b1`.
 - A private GHCR image reads as `MISSING`: a stranger cannot pull it. New GHCR
