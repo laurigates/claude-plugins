@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.22.0...workflow-orchestration-plugin-v1.23.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
 ## [1.22.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.21.0...workflow-orchestration-plugin-v1.22.0) (2026-12-24)
 
 
