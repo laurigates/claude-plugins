@@ -40,7 +40,12 @@
 #     lookup is ERROR; a same-repo stacked base is not checked (#3445).
 #   - a failed check whose job ran zero steps is REFUSED, not CI_RED; a job that
 #     cannot be read is red; --rerun-refused re-runs only such jobs (#4113).
-#   - the merge guard knows every value-taking flag this script accepts.
+#   - --advisory-check ignores a red or pending check by exact name, never a
+#     required one, and never when that cannot be determined (#4234).
+#     A red run of another check, hidden by a newer green run of it, still stops
+#     UNSTABLE; an ignored pending check alone does not end the CI wait.
+#   - --no-update-branch still updates a branch GitHub calls BEHIND (#4234).
+#   - the merge guard knows every flag this script accepts.
 #
 # Needs bash and jq.
 
@@ -148,6 +153,22 @@ case "$1 $2" in
     fi
     n=""; for a in "$@"; do case "$a" in number=*) n="${a#number=}" ;; esac; done
     [ -f "$(f "$n")" ] || { echo "GraphQL: Could not resolve to a PullRequest" >&2; exit 1; }
+    # The --advisory-check read: which contexts of the head are required.
+    # _required: names of the required ones; _required_read: how the read fails.
+    if [[ "$*" == *isRequired* ]]; then
+      case "$(jq -r '._required_read // "ok"' "$(f "$n")")" in
+        fail) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
+        partial) rq='null'; more=false; oid=.headRefOid ;;
+        truncated) rq='false'; more=true; oid=.headRefOid ;;
+        other_head) rq='false'; more=false; oid='"0000"' ;;
+        absent) echo '{"data": {"repository": {"pullRequest": {"commits": {"nodes": []}}}}}'; exit 0 ;;
+        *) rq='((.name // .context) as $c | $req | index($c) != null)'; more=false; oid=.headRefOid ;;
+      esac
+      jq "(._required // []) as \$req | {data: {repository: {pullRequest: {commits: {nodes: [{commit: {oid: $oid,
+          statusCheckRollup: {contexts: {pageInfo: {hasNextPage: $more},
+            nodes: [.statusCheckRollup[] | {name, context, isRequired: $rq}]}}}}]}}}}}" "$(f "$n")"
+      exit 0
+    fi
     if [ "$(jq -r '._fail_commits_read // false' "$(f "$n")")" = true ]; then
       echo "HTTP 502: Bad Gateway" >&2; exit 1
     fi
@@ -853,6 +874,139 @@ expect_line "re-run after the rest of the run finished -> MERGED" "$(section 101
 expect_line "two checks reads come before the re-run" \
   "$(sed '/run rerun/,$d' <<<"$LOG" | grep -c 'pr view 1011 .*statusCheckRollup')" "2"
 
+# ---- 7c. --advisory-check (#4234) --------------------------------------------
+echo "--advisory-check"
+# check <name> <conclusion|null> [status]
+check() { jq -nc --arg n "$1" --arg c "$2" --arg s "${3:-COMPLETED}" '{__typename: "CheckRun", name: $n, status: $s, conclusion: (if $c == "null" then null else $c end)}'; }
+GREEN=$(check test SUCCESS)
+AI="claude-review / review (opus)"
+RED_AI=".statusCheckRollup = [$GREEN, $(check "$AI" FAILURE)] | ._ms_after = \"UNSTABLE\""
+mkpr 1401 "$RED_AI"
+run_chain 1401
+expect_has "control: without the flag the red review check stops the PR" "$(section 1401)" "^REASON=check_failed: claude-review / review"
+mkpr 1401 "$RED_AI"
+mkpr 1402
+run_chain 1401,1402 --advisory-check "$AI"
+expect_line "a red advisory check does not stop the PR" "$(section 1401)" "STATUS=MERGED"
+expect_line "it is printed in the PR's section" "$(section 1401)" "ADVISORY=$AI (FAILURE)"
+expect_line "the chain goes on" "$(summary)" "MERGED=1401,1402"
+expect_no "a PR where nothing was ignored prints no ADVISORY" "$(section 1402)" "^ADVISORY="
+# Two required reads for #1401 (one per checks read), one late-commit read each.
+expect_line "the required read runs only when a check is to be ignored" "$(grep -c 'number=140[12]$' <<<"$LOG")" "4"
+validate_summary "summary with an ignored check passes the validator"
+
+mkpr 1403 ".statusCheckRollup = [$GREEN, $(check "$AI" null IN_PROGRESS)] | ._ms_after = \"UNSTABLE\""
+run_chain 1403 --timeout 30 --advisory-check "$AI"
+expect_line "a pending advisory check is not waited for" "$(section 1403)" "STATUS=MERGED"
+expect_line "and is printed as pending" "$(section 1403)" "ADVISORY=$AI (IN_PROGRESS)"
+mkpr 1404 ".statusCheckRollup = [$GREEN, {__typename: \"StatusContext\", context: \"bot/review\", state: \"ERROR\"}, $(check slow FAILURE)] | ._ms_after = \"UNSTABLE\""
+run_chain 1404 --advisory-check bot/review --advisory-check slow
+expect_line "the flag repeats, and covers a status context" "$(section 1404)" "STATUS=MERGED"
+expect_line "both are printed" "$(section 1404)" "ADVISORY=bot/review (ERROR), slow (FAILURE)"
+
+mkpr 1405 ".statusCheckRollup = [$(check test FAILURE), $(check "$AI" FAILURE)] | ._ms_after = \"UNSTABLE\""
+run_chain 1405 --advisory-check "$AI"
+expect_line "another red check still stops the PR" "$(section 1405)" "REASON=check_failed: test"
+for near in review "claude-review / review" "CLAUDE-REVIEW / REVIEW (OPUS)" 'claude-review / review (.*)'; do
+  mkpr 1406 "$RED_AI"
+  run_chain 1406 --advisory-check "$near"
+  expect_line "only the exact name counts, not '$near'" "$(section 1406)" "STATUS=CI_RED"
+done
+mkpr 1407 '._ms_after = "UNSTABLE"'
+run_chain 1407 --advisory-check "$AI"
+expect_has "UNSTABLE that no ignored check explains still stops" "$(section 1407)" "^REASON=unstable:"
+
+# The per-check dedupe keeps one run per (workflow, name), so a push run's red can
+# hide behind the pull_request run's green. The ignored check then does not
+# account for UNSTABLE on its own.
+# wfrun <name> <conclusion> <startedAt seconds> [job id]
+wfrun() { jq -nc --arg n "$1" --arg c "$2" --arg t "2026-10-27T09:00:$3Z" --arg j "${4:-1}" '{__typename: "CheckRun", workflowName: "CI", name: $n, status: "COMPLETED", conclusion: $c, startedAt: $t, completedAt: $t, detailsUrl: "https://github.com/o/r/actions/runs/7/job/\($j)"}'; }
+for hidden in FAILURE CANCELLED; do
+  mkpr 1408 ".statusCheckRollup = [$(wfrun test "$hidden" 01), $(wfrun test SUCCESS 02), $(wfrun review FAILURE 01)] | ._ms_after = \"UNSTABLE\""
+  run_chain 1408 --advisory-check review
+  expect_line "a red run hidden by a newer green one stops UNSTABLE ($hidden)" "$(section 1408)" "STATUS=CI_RED"
+  expect_has "the reason names it ($hidden)" "$(section 1408)" "^REASON=unstable: .*: test \($hidden\)$"
+  expect_no "and nothing is merged ($hidden)" "$LOG" "pr merge"
+done
+mkpr 1409 ".statusCheckRollup = [$(wfrun review FAILURE 01), $(wfrun review CANCELLED 02), $(wfrun test SUCCESS 02)] | ._ms_after = \"UNSTABLE\""
+run_chain 1409 --advisory-check review
+expect_line "several red runs of the ignored check are still ignored" "$(section 1409)" "STATUS=MERGED"
+# The old entry of a job this run re-ran is known to be superseded.
+echo '{"status": "completed", "steps": []}' >"$STUB_STATE/job-8101.json"
+mkpr 1416 ".statusCheckRollup = [$(wfrun test FAILURE 01 8101), $(wfrun review FAILURE 01 8102)] | ._ms_after = \"UNSTABLE\""
+jq -nc --argjson r "[$(wfrun test FAILURE 01 8101), $(wfrun test SUCCESS 09 8103), $(wfrun review FAILURE 01 8102)]" '{pr: 1416, rollups: [$r]}' >"$STUB_STATE/rerun-7.json"
+run_chain 1416 --advisory-check review --rerun-refused 1
+expect_line "the old entry of a re-run job does not stop UNSTABLE" "$(section 1416)" "STATUS=MERGED"
+expect_line "it was re-run once" "$(section 1416)" "RERUNS=1"
+
+# While only the ignored check has registered, its pending state holds the wait
+# open as it does without the flag: a check that registers late is still judged.
+ONLY_AI="[$(check "$AI" null IN_PROGRESS)]"
+mkpr 1417 "._rollup_seq = [$ONLY_AI, $ONLY_AI, $ONLY_AI, $ONLY_AI, $ONLY_AI, [$(check late FAILURE), $(check "$AI" null IN_PROGRESS)]] | ._ms_after = \"UNSTABLE\""
+run_chain 1417 --timeout 30 --advisory-check "$AI"
+expect_line "a check that registers after the ignored one is judged" "$(section 1417)" "REASON=check_failed: late"
+expect_no "and not merged over" "$LOG" "pr merge"
+mkpr 1418 ".statusCheckRollup = $ONLY_AI | ._ms_after = \"UNSTABLE\""
+run_chain 1418 --timeout 0 --advisory-check "$AI"
+expect_has "an ignored check alone and pending times out" "$(section 1418)" "^REASON=ci_timeout: 1 of 1 "
+mkpr 1419 ".statusCheckRollup = [$(check "$AI" FAILURE)] | ._ms_after = \"UNSTABLE\""
+run_chain 1419 --timeout 30 --advisory-check "$AI"
+expect_line "an ignored check alone and red is a PR without CI" "$(section 1419)" "STATUS=MERGED"
+
+# A required check blocks, whatever the flag says.
+mkpr 1410 "$RED_AI | ._required = [\"$AI\"]"
+run_chain 1410 --advisory-check "$AI"
+expect_line "a required red check -> CI_RED" "$(section 1410)" "STATUS=CI_RED"
+expect_line "the section says why the flag did not apply" "$(section 1410)" "ADVISORY_BLOCKING=$AI (FAILURE): required"
+expect_no "no merge over a required check" "$LOG" "pr merge"
+mkpr 1411 ".statusCheckRollup = [$GREEN, $(check "$AI" null QUEUED)] | ._required = [\"$AI\"]"
+run_chain 1411 --timeout 0 --advisory-check "$AI"
+expect_has "a required pending check is waited for" "$(section 1411)" "^REASON=ci_timeout: 1 of 2 "
+expect_no "and not merged" "$LOG" "pr merge"
+# Not proven optional blocks too: a failed read, a null isRequired, a cut list,
+# another head's list, and a reply without the commit.
+for how in fail partial truncated other_head absent; do
+  mkpr 1412 "$RED_AI | ._required_read = \"$how\""
+  run_chain 1412 --advisory-check "$AI"
+  expect_line "required unknown ($how) -> CI_RED" "$(section 1412)" "STATUS=CI_RED"
+  expect_line "the section says so ($how)" "$(section 1412)" "ADVISORY_BLOCKING=$AI (FAILURE): whether it is required could not be determined"
+  expect_no "no merge ($how)" "$LOG" "pr merge"
+done
+# GitHub has the last word: BLOCKED is never overridden.
+mkpr 1413 "$RED_AI | ._ms_after = \"BLOCKED\""
+run_chain 1413 --advisory-check "$AI"
+expect_line "BLOCKED stays DENIED" "$(section 1413)" "STATUS=DENIED"
+mkpr 1414 "$RED_AI | ._late = true"
+run_chain 1414 --advisory-check "$AI"
+expect_line "the late-commit guard still applies" "$(section 1414)" "STATUS=GUARD_LATE_COMMIT"
+mkpr 1415 ".statusCheckRollup = [$GREEN, $(acheck "$AI" 81 9001)] | ._ms_after = \"UNSTABLE\""
+run_chain 1415 --advisory-check "$AI" --rerun-refused 1
+expect_line "an advisory job that never ran is not REFUSED" "$(section 1415)" "STATUS=MERGED"
+expect_no "nor re-run" "$LOG" "run rerun"
+
+# ---- 7d. --no-update-branch (#4234) --------------------------------------------
+echo "--no-update-branch"
+mkpr 1501 '.mergeStateStatus = "CLEAN" | ._method = "rebase"'
+mkpr 1502 '.mergeStateStatus = "UNSTABLE"'"| .statusCheckRollup = [$GREEN, $(check "$AI" FAILURE)]"
+run_chain 1501,1502 --no-update-branch --advisory-check "$AI"
+expect_line "a PR GitHub does not call BEHIND merges as it is" "$(summary)" "MERGED=1501,1502"
+expect_no "no update-branch, so no CI is started again" "$LOG" "update-branch"
+expect_has "the merge is pinned to the unchanged head" "$LOG" "^STUB_GH pr merge 1501 -R o/r --rebase --delete-branch --match-head-commit f0+1501$"
+# BEHIND is GitHub's own statement that the base requires up-to-date branches.
+mkpr 1503
+run_chain 1503 --no-update-branch
+expect_line "a BEHIND PR is updated after all, then merged" "$(section 1503)" "STATUS=MERGED"
+expect_line "with one update" "$(grep -c 'pr update-branch 1503' <<<"$LOG")" "1"
+mkpr 1504 '._ms_after = "BEHIND"'
+run_chain 1504 --no-update-branch
+expect_has "always BEHIND still gives up" "$(section 1504)" "^REASON=still_behind: base moved during CI 3 times"
+mkpr 1505 '.mergeStateStatus = "DIRTY"'
+run_chain 1505 --no-update-branch
+expect_line "a conflict is still CONFLICT" "$(section 1505)" "STATUS=CONFLICT"
+mkpr 1506 '.mergeStateStatus = "CLEAN" | .commits += [{oid: "d6", committedDate: "2026-10-27T08:30:00Z", messageHeadline: "fix: late"}]'
+run_chain 1506 --no-update-branch
+expect_line "the late-commit guard still applies" "$(section 1506)" "STATUS=GUARD_LATE_COMMIT"
+
 # ---- 8. usage ---------------------------------------------------------------
 echo "usage"
 : >"$STUB_LOG"
@@ -869,6 +1023,11 @@ expect_line "no --method and no method command exits 2" "$RC" "2"
 
 OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --rerun-refused yes 2>&1); RC=$?
 expect_line "a non-numeric --rerun-refused exits 2" "$RC" "2"
+
+OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --advisory-check "" 2>&1); RC=$?
+expect_line "an empty --advisory-check exits 2" "$RC" "2"
+OUT=$(bash "$CHAIN" --repo o/r --prs 1 --review-ts "$TS" --advisory-check 2>&1); RC=$?
+expect_line "--advisory-check without a name exits 2" "$RC" "2"
 
 # A future --review-ts marks commits pushed after the run starts as reviewed,
 # switching the §6 guard off (#3400). It is refused before any gh call; up to
@@ -913,6 +1072,9 @@ if [ -f "$GUARD" ]; then
   guard_flags=$(sed -n 's/.*split("\([^"]*\)", cv, " ").*/\1/p' "$GUARD" | tr ' ' '\n' | sort)
   if [ -n "$chain_flags" ] && [ "$chain_flags" = "$guard_flags" ]; then ok "the merge guard knows exactly the script's value-taking flags"; else bad "merge-chain.sh and external-pr-merge-guard.sh disagree on the flags" "script: $chain_flags
 guard: $guard_flags"; fi
+  for flag in --include-bot-deps --no-update-branch; do
+    if grep -qF "    $flag)" "$CHAIN" && grep -qF "f == \"$flag\"" "$GUARD"; then ok "script and guard both know the bare $flag"; else bad "merge-chain.sh and external-pr-merge-guard.sh disagree on $flag"; fi
+  done
 fi
 # #4113: the triage reference asked for the same *check* red on main, SKILL.md §4
 # for the same *tests*. A check can be red on both for different reasons.

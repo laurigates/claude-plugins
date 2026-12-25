@@ -4,7 +4,8 @@
 # Usage:
 #   merge-chain.sh --repo OWNER/REPO --prs 219,220,227 --review-ts 2026-10-27T08:00:00Z \
 #                  [--method squash|merge|rebase] [--timeout SECONDS] [--fetch-dir PATH] \
-#                  [--include-bot-deps] [--rerun-refused N]
+#                  [--include-bot-deps] [--rerun-refused N] \
+#                  [--advisory-check NAME]... [--no-update-branch]
 #
 #   --repo       Repository the PRs belong to. Every gh call passes -R, which
 #                also stops `gh pr merge --delete-branch` from touching a local
@@ -36,10 +37,25 @@
 #   --rerun-refused N
 #                Re-run REFUSED jobs, at most N times per PR (default 0), with
 #                `gh run rerun <run> --failed`, once nothing else is pending.
+#   --advisory-check NAME
+#                A check whose verdict does not count, by its exact name (the
+#                context name for a commit status); repeatable. While it is red
+#                or pending it is neither CI_RED nor waited for, and it does not
+#                make UNSTABLE a stop. UNSTABLE still stops when any run of
+#                another check on the head is red, even one a newer run of the
+#                same name replaced. While no other check has registered, a
+#                pending one is waited for. GitHub is asked whether the check is
+#                required for this PR; one that is, or that cannot be shown not
+#                to be, blocks as if the flag were absent.
+#   --no-update-branch
+#                Do not run update-branch first, for PRs whose combined tree was
+#                already tested. A PR that GitHub reports BEHIND is updated all the
+#                same, because its base requires up-to-date branches.
 #   MERGE_CHAIN_POLL_SECONDS  CI poll interval (default 20).
 #   MERGE_CHAIN_METHOD_CMD    Replaces pr-merge-method.py (tests use a stub).
 #
-# Per PR, in order: read state and author; `gh pr update-branch`; unless gh said
+# Per PR, in order: read state and author; `gh pr update-branch` (see
+# --no-update-branch); unless gh said
 # the branch was already up-to-date, ignore reads that still show the pre-update
 # head (its checks are not the merging head's); wait until
 # every check on the head completes and two consecutive reads agree; read
@@ -63,7 +79,9 @@
 # billing or budget block, no runner), so it says nothing about the PR. One failed
 # check that did run, or whose job cannot be read, makes the PR CI_RED. REFUSED
 # always stops the chain, because the block usually covers the whole account.
-# RERUNS= counts the re-runs a PR got.
+# RERUNS= counts the re-runs a PR got. ADVISORY= names the checks that
+# --advisory-check left out of the judgement, each with its state, and
+# ADVISORY_BLOCKING= the ones it could not leave out, each with the reason.
 # ERROR is the fail-closed catch-all: a read that failed, an unexpected state,
 # or an unclassified merge error. An unreadable result never means "clean".
 #
@@ -100,6 +118,8 @@ MC_TIMEOUT=1800
 MC_FETCH_DIR=""
 MC_BOT_DEPS=false
 MC_RERUN_MAX=0
+MC_ADVISORY=()
+MC_NO_UPDATE=false
 MC_POLL="${MERGE_CHAIN_POLL_SECONDS:-20}"
 MC_MIN_EMPTY_POLLS=3   # reads with zero checks before "this repo has no CI"
 MC_MAX_UPDATES=3       # BEHIND again after CI settled: re-update at most this often
@@ -122,7 +142,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^# Exit:/p' "$0"; exit 0 ;;
     --include-bot-deps) MC_BOT_DEPS=true; shift; continue ;;
-    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--rerun-refused)
+    --no-update-branch) MC_NO_UPDATE=true; shift; continue ;;
+    --repo|--prs|--review-ts|--method|--timeout|--fetch-dir|--rerun-refused|--advisory-check)
       [ $# -ge 2 ] || usage_error "$1 needs a value" ;;
     *) usage_error "unknown argument $1" ;;
   esac
@@ -134,6 +155,9 @@ while [ $# -gt 0 ]; do
     --timeout) MC_TIMEOUT="$2" ;;
     --fetch-dir) MC_FETCH_DIR="$2" ;;
     --rerun-refused) MC_RERUN_MAX="$2" ;;
+    --advisory-check)
+      [ -n "$2" ] || usage_error "--advisory-check needs a check name"
+      MC_ADVISORY+=("$2") ;;
   esac
   shift 2
 done
@@ -171,6 +195,9 @@ done
 [ "${#MC_PR_LIST[@]}" -gt 0 ] || usage_error "--prs needs at least one PR number"
 command -v jq >/dev/null 2>&1 || usage_error "jq is required"
 command -v gh >/dev/null 2>&1 || usage_error "gh is required"
+MC_ADVISORY_JSON='[]'
+[ "${#MC_ADVISORY[@]}" -eq 0 ] || MC_ADVISORY_JSON=$(printf '%s\n' "${MC_ADVISORY[@]}" | jq -Rnc '[inputs]') ||
+  usage_error "--advisory-check names could not be encoded"
 [ -n "$MC_METHOD" ] || [ -x "$MC_METHOD_CMD" ] ||
   usage_error "pass --method, or make $MC_METHOD_CMD available to choose it per PR"
 
@@ -200,6 +227,19 @@ GUARD_QUERY='query($owner: String!, $name: String!, $number: Int!) {
       nodes { commit { oid committedDate messageHeadline parents { totalCount } committer { email } } } }
   } } }'
 
+# Whether each check on the PR's head is required for this PR, by rulesets and by
+# branch protection alike. The same field backs `gh pr checks --required`.
+# shellcheck disable=SC2016  # GraphQL variables, not shell
+REQUIRED_QUERY='query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 100) {
+      pageInfo { hasNextPage }
+      nodes {
+        ... on CheckRun { name isRequired(pullRequestNumber: $number) }
+        ... on StatusContext { context isRequired(pullRequestNumber: $number) }
+      } } } } } }
+  } } }'
+
 result() { PR_STATUS="$1"; PR_REASON="${2:-}"; }
 
 view() { gh pr view "$1" -R "$MC_REPO" --json "$2" 2>/dev/null; }
@@ -215,6 +255,65 @@ repo_meta() {
   MC_DEFAULT_BRANCH=$(jq -r '.default_branch // ""' <<<"$j") || return 1
   MC_PARENT=$(jq -r 'if .fork then (.parent.full_name // "") else "" end' <<<"$j") || return 1
   [ -n "$MC_DEFAULT_BRANCH" ]
+}
+
+# split_advisory <pr> <head> <checks JSON>: apply --advisory-check. Sets MC_CHECKS
+# to the checks JSON without the red and pending checks the flag names, and
+# MC_IGNORED to those (MC_IGNORED_NAMES as a JSON list, MC_IGNORED_PENDING how many
+# have not completed). A named check stays in, listed in MC_HELD, unless every
+# entry of that name on this head reads isRequired == false: a failed read, a
+# null, another head or a list cut at 100 entries proves nothing. Returns 1 when the
+# checks JSON cannot be evaluated.
+split_advisory() {
+  local open req="" split
+  MC_CHECKS="$3" MC_IGNORED="" MC_IGNORED_NAMES='[]' MC_IGNORED_PENDING=0 MC_HELD=""
+  [ "$MC_ADVISORY_JSON" != "[]" ] || return 0
+  open=$(jq -c --argjson names "$MC_ADVISORY_JSON" '[.statusCheckRollup[]
+      | {name: (.name // .context), status, conclusion: (.conclusion // ""), state}
+      | select(.name as $n | $names | index([$n]))
+      | (if .status then (if .status == "COMPLETED" then .conclusion else .status end) else .state end) as $s
+      | select($s | IN("SUCCESS", "NEUTRAL", "SKIPPED") | not)
+      | {name, label: "\(.name) (\($s // ""))",
+         pending: (if .status then .status != "COMPLETED" else (.state | IN("PENDING", "EXPECTED")) end)}]' <<<"$3") || return 1
+  [ "$open" != "[]" ] || return 0
+  req=$(gh api graphql -f query="$REQUIRED_QUERY" -F owner="${MC_REPO%%/*}" -F name="${MC_REPO#*/}" \
+          -F number="$1" 2>/dev/null) &&
+    req=$(jq -c --arg h "$2" '[.data.repository.pullRequest.commits.nodes[0].commit | select(.oid == $h)
+      | .statusCheckRollup.contexts | select(.pageInfo.hasNextPage == false)
+      | .nodes[] | {name: (.name // .context), isRequired}]' <<<"$req" 2>/dev/null) || req=""
+  split=$(jq -c --argjson open "$open" --argjson req "${req:-[]}" '
+      [$open[] | .name as $n | [$req[] | select(.name == $n) | .isRequired] as $r
+        | .why = (if any($r[]; . == true) then "required"
+                  elif ($r | length) > 0 and all($r[]; . == false) then ""
+                  else "whether it is required could not be determined" end)] as $o
+      | [$o[] | select(.why == "") | .name] as $drop
+      | {ignored: ([$o[] | select(.why == "") | .label] | join(", ")),
+         names: $drop, pending: ([$o[] | select(.why == "" and .pending)] | length),
+         held: ([$o[] | select(.why != "") | "\(.label): \(.why)"] | join(", ")),
+         checks: (.statusCheckRollup |= map(select((.name // .context) as $n | $drop | index([$n]) | not)))}' <<<"$3") || return 1
+  MC_CHECKS=$(jq -c .checks <<<"$split")
+  MC_IGNORED=$(jq -r .ignored <<<"$split")
+  MC_IGNORED_NAMES=$(jq -c .names <<<"$split")
+  MC_IGNORED_PENDING=$(jq -r .pending <<<"$split")
+  MC_HELD=$(jq -r .held <<<"$split")
+}
+
+# other_red: print the red entries of MC_ROLLUP, the rollup with every run still in
+# it, that --advisory-check does not ignore. wait_for_ci keeps one run per (workflow,
+# name), but a push run and a pull_request run of one workflow share that key, so
+# the red one can be hidden and still be what makes GitHub report UNSTABLE. The
+# rollup does not name the event, so every such entry counts, a run superseded
+# within one event too: that costs a stop, never a merge over a red check. Only the
+# old entries of jobs this script re-ran are known to be superseded.
+other_red() {
+  jq -r --argjson names "$MC_IGNORED_NAMES" --arg rerun "$MC_RERUN_JOBS" '[.statusCheckRollup // [] | .[]
+      | (.name // .context // "?") as $n
+      | select($names | index([$n]) | not)
+      | (([(.detailsUrl // "") | capture("/actions/runs/[0-9]+/job/(?<job>[0-9]+)")] | .[0].job) // "-") as $job
+      | select($rerun | contains(" \($job) ") | not)
+      | (if .status then (if .status == "COMPLETED" then (.conclusion // "") else .status end) else .state end) as $s
+      | select($s | IN("SUCCESS", "NEUTRAL", "SKIPPED") | not)
+      | "\($n) (\($s // ""))"] | unique | join(", ")' <<<"$MC_ROLLUP"
 }
 
 # job_never_ran <job id>: the Actions job completed with zero steps. A job that
@@ -318,9 +417,10 @@ wait_for_ci() {
       sleep "$MC_POLL"
       continue
     fi
+    MC_ROLLUP="$j"
     # The rollup lists every run of a check on the head, so a run cancelled by
-    # workflow concurrency sits beside the run that superseded it. GitHub counts
-    # only the latest, so keep the latest CheckRun per (workflowName, name). A run
+    # workflow concurrency sits beside the run that superseded it. Judge
+    # only the latest (other_red reads them all), so keep the latest CheckRun per (workflowName, name). A run
     # that has not completed sorts as newest; a completed run with no start time
     # (cancelled before it started) sorts as oldest; completedAt breaks a tie on
     # startedAt's one-second resolution. StatusContexts are already one per context.
@@ -333,6 +433,9 @@ wait_for_ci() {
                    | ((.completedAt // "") | if startswith("0001-") then "" else . end) as $c
                    | if (.status // "COMPLETED") != "COMPLETED" then ["9999", ""] else [$s, $c] end))))' <<<"$j") ||
       { result ERROR "read_failed: could not evaluate superseded check runs"; return 1; }
+    split_advisory "$n" "$head" "$j" ||
+      { result ERROR "read_failed: could not evaluate the advisory checks"; return 1; }
+    j="$MC_CHECKS"
     # CheckRun carries status/conclusion; StatusContext carries state.
     total=$(jq '[.statusCheckRollup // [] | .[]] | length' <<<"$j") || { result ERROR "read_failed: unparseable checks JSON"; return 1; }
     pending=$(jq '[.statusCheckRollup // [] | .[]
@@ -340,6 +443,11 @@ wait_for_ci() {
                  then (.state == "PENDING" or .state == "EXPECTED")
                  else (.status != "COMPLETED") end)] | length' <<<"$j") ||
       { result ERROR "read_failed: could not evaluate pending status checks"; return 1; }
+    # Only ignored checks have registered, and one is still pending: the others may
+    # not have registered yet, so it is not "no CI" and holds the wait open.
+    if [ "$total" -eq 0 ] && [ "$MC_IGNORED_PENDING" -gt 0 ]; then
+      total="$MC_IGNORED_PENDING" pending="$MC_IGNORED_PENDING"
+    fi
     # An allowlist: a completed run passes only on SUCCESS, NEUTRAL or SKIPPED, so
     # a null conclusion or one GitHub adds later reads red instead of green (#3771).
     failed=$(jq -r '[.statusCheckRollup // [] | .[]
@@ -387,9 +495,9 @@ wait_for_ci() {
 
 process_pr() {
   local n="$1" j state draft login is_bot head_ref out rc updates=0 late head mstate
-  local missing method pre_head stale_head base_ref up_head up_prs
+  local missing method red pre_head stale_head base_ref up_head up_prs
   PR_STATUS="" PR_REASON="" PR_HEAD="" PR_MERGE_COMMIT="" MC_SETTLED_HEAD="" MC_AUTO_MERGE="" MC_IS_DEP=false
-  MC_RERUNS=0 MC_RERUN_JOBS=" "
+  MC_RERUNS=0 MC_RERUN_JOBS=" " MC_IGNORED="" MC_HELD=""
 
   # 1. State, author, and whether auto-merge is on.
   j=$(view "$n" state,isDraft,author,headRefName,headRefOid,baseRefName,autoMergeRequest) ||
@@ -452,11 +560,16 @@ process_pr() {
     fi
   fi
 
+  # 1c. --no-update-branch: judge the head as it is. BEHIND, which GitHub reports
+  #     only where the base requires up-to-date branches, leads to an update below.
+  [ "$MC_NO_UPDATE" = false ] || updates=-1
+
   while :; do
     # 2. Bring the branch up to date with its base (no-op when already current).
     #    PR_HEAD is the head as last read (step 1, or the previous CI wait).
     pre_head="$PR_HEAD"
-    out=$(gh pr update-branch "$n" -R "$MC_REPO" 2>&1); rc=$?
+    if [ "$updates" -lt 0 ]; then out="already up-to-date" rc=0
+    else out=$(gh pr update-branch "$n" -R "$MC_REPO" 2>&1); rc=$?; fi
     if [ "$rc" -ne 0 ]; then
       if grep -qi 'conflict' <<<"$out"; then result CONFLICT "update_branch_conflict: $(oneline <<<"$out")"
       elif grep -qE "$PERMISSION_RE" <<<"$out"; then result DENIED "update_branch_denied: $(oneline <<<"$out")"
@@ -479,7 +592,15 @@ process_pr() {
         if [ "$updates" -ge "$MC_MAX_UPDATES" ]; then
           result CI_RED "still_behind: base moved during CI $updates times"; return
         fi ;;
-      UNSTABLE) result CI_RED "unstable: a non-required status is not passing (see SKILL.md §4)"; return ;;
+      UNSTABLE)
+        # The ignored check accounts for UNSTABLE only when nothing else in the
+        # rollup is red; wait_for_ci judged just the latest run per check.
+        if [ -n "$MC_IGNORED" ]; then
+          red=$(other_red) || { result ERROR "read_failed: could not evaluate the full check list"; return; }
+          [ -n "$red" ] || break
+          result CI_RED "unstable: a run hidden by a newer one is red: $red"; return
+        fi
+        result CI_RED "unstable: a non-required status is not passing (see SKILL.md §4)"; return ;;
       BLOCKED) result DENIED "blocked_by_protection: checks are green but branch protection refuses the merge (required review?)"; return ;;
       DRAFT) result SKIPPED "draft: PR is a draft"; return ;;
       *) result ERROR "unexpected_merge_state: mergeStateStatus=$MC_MS"; return ;;
@@ -594,6 +715,8 @@ else
     [ -n "$PR_HEAD" ] && echo "HEAD_SHA=$PR_HEAD"
     echo "STATUS=$PR_STATUS"
     [ -n "$PR_REASON" ] && echo "REASON=$(oneline <<<"$PR_REASON" | cut -c1-200)"
+    [ -n "$MC_IGNORED" ] && echo "ADVISORY=$MC_IGNORED"
+    [ -n "$MC_HELD" ] && echo "ADVISORY_BLOCKING=$MC_HELD"
     [ "$MC_RERUNS" -gt 0 ] && echo "RERUNS=$MC_RERUNS"
     [ -n "$PR_MERGE_COMMIT" ] && echo "MERGE_COMMIT=$PR_MERGE_COMMIT"
     [ -n "$MC_FETCH" ] && echo "FETCH=$MC_FETCH"

@@ -29,6 +29,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" --repo OWNER/REPO --prs 219,22
 | `--fetch-dir` | A clone to `git fetch origin` after each merge, so a conflict agent starts from current `main`. |
 | `--include-bot-deps` | [Bulk-merge dependency PRs](#bulk-merge-dependency-prs). |
 | `--rerun-refused N` | Re-run jobs that never started, at most N times per PR (default 0). Use it once the block is lifted; under a live billing or budget block the new attempt is refused too. |
+| `--advisory-check NAME` | A check whose verdict does not count, by exact name; repeatable. [Advisory checks](#advisory-checks). |
+| `--no-update-branch` | Skip the first `update-branch`, so CI does not start again on every PR. Only for PRs whose combined tree you already tested (a trial merge of all of them plus the affected suites): each one merges on checks that ran against an older base. A PR that GitHub reports `BEHIND` is updated anyway, because its base requires up-to-date branches. |
 
 Per PR the script reads state and author, runs `gh pr update-branch`, waits
 for the head to move off the pre-update head (unless gh reported the branch
@@ -41,6 +43,30 @@ back and requires `MERGED`.
 
 Several repositories in one sweep: one `merge-chain.sh` invocation per
 repository, run as background Bash. Do not dispatch one agent per repository.
+
+## Advisory checks
+
+`--advisory-check "<name>"` is for a check that is not required and gave no
+verdict, such as an AI review job that timed out. Read its log first: a review
+that did find something is not advisory (`github-actions-plugin:ai-review-max-turns`).
+Take the name from `gh pr checks <n> --json name`; it must match exactly.
+
+While that check is red or pending, the script neither stops on it nor waits for
+it, and lists it in the PR's `ADVISORY=` line. Every other check is judged as usual.
+
+- **`UNSTABLE` still stops on another red run.** A push run and a pull_request run
+  of one workflow share a check name, and the older one can be red behind a newer
+  green one. The script cannot tell that from a superseded run, so either stops the
+  PR as `CI_RED` with `REASON=unstable: a run hidden by a newer one is red: <names>`.
+  Re-run that check, or judge it and merge by hand (SKILL.md §4).
+- **A pending advisory check is waited for while it is the only check registered**,
+  because the others may not have registered yet. Once another check has
+  completed, the merge may come before a non-required check that registers later;
+  without the flag, the pending check would have held the wait open.
+
+The script asks GitHub whether the check is required for the PR. If it is, or if
+that cannot be determined, the check blocks as it would without the flag, and
+`ADVISORY_BLOCKING=` gives the reason.
 
 ## Bulk-merge dependency PRs
 
@@ -129,7 +155,7 @@ carries `REMAINING=`, the PRs still to merge, with the stopped PR first.
 | `MERGED` | continues | Nothing. `REASON=auto-merge: …` means the PR had auto-merge enabled and GitHub merged it during the CI wait, so the §6 guard never ran on it; read its commits if a branch-writing bot could have pushed after your review. A PR merged during the wait **without** auto-merge is `SKIPPED` (`already_merged`). |
 | `SKIPPED` | continues | Already merged or closed, a draft, release-please, Renovate without `--include-bot-deps`, or a non-self non-bot author. A release-please PR merges via `git-plugin:release-please-pr-workflow`. A stranger's PR is a review, not a merge: `git-plugin:external-pr-trust`. `REASON=base_is_upstream_pr_head` means `--repo` is a fork and the PR's base is the head of the open upstream PR it names, so merging would push into that PR: [fork-upstream-base.md](fork-upstream-base.md). |
 | `CONFLICT` | stops (continues for a dependency PR with `--include-bot-deps`) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
-| `CI_RED` | stops (same exception) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
+| `CI_RED` | stops (same exception) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks; a red check that gave no verdict: [Advisory checks](#advisory-checks)), or `still_behind`. |
 | `GUARD_LATE_COMMIT` | stops (same exception) | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
 | `REFUSED` | stops | Every failed check is a job that ran zero steps, so nothing about the PR failed; `REASON=job_never_ran:` quotes GitHub's annotation. No agent. Clear the cause (`github-actions-plugin:actions-billing-usage`), then re-run with `--rerun-refused 1`. |
 | `DENIED` | stops | A 403 or branch protection refused the update or merge. Report it and stop: [Denials](#denials). |
