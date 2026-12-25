@@ -381,6 +381,9 @@ hook falls back to `gh api repos/OWNER/REPO/pulls/N` and
 (or the MCP tool's `owner`/`repo`) and a numeric PR. Without `-R`, gh resolves
 the repository from remotes and its default setting, which the hook does not
 guess, so the merge stays denied; name the repository and retry.
+`gh pr merge` itself needs GraphQL, so a refusal that asks for literal values
+also names the REST merge, which is checked the same way (#4238): `gh api -X PUT
+repos/OWNER/REPO/pulls/<number>/merge -f sha=<head sha> -f merge_method=<squash|rebase>`.
 
 A lookup that fails is reported as a failed lookup, not as an authorship
 verdict (issue #3602). On an HTTP error `gh api` prints the error body on
@@ -446,6 +449,31 @@ body is scanned as commands, split at `;`, `&&`, `|` and parentheses like any
 command text, when a shell reads it (`bash <<EOF`) or when the command that
 owns the `<<` is a pipeline stage (`cat <<'EOF' | bash`, `| xargs sh -c '{}'`),
 since the pipe may hand it to a shell (#3533).
+A pipe into a shell that runs a script file (`echo '{}' | bash script.sh`,
+`| bash -euo pipefail "$DIR/run.sh" arg 2>&1`) is only data for that script and
+passes (#4233). This is an allow-list; a shell the hook recognises right after
+the `|` in any other form stays denied as reading its script from the pipe. A
+newline between the `|` and the shell hides that shell from the check:
+
+- The shell is `bash`, `sh`, `dash` or `zsh`, bare or in a standard `bin`
+  directory, behind at most `sudo`, `env`, `command`, `exec`, `nohup`, `nice`,
+  `time` or `timeout N` without options.
+- Its options are `-a -e -f -h -l -n -u -v -x`, `-o` with a common option name,
+  `--norc`, `--noprofile`, `--posix`, `--login` or `--`.
+- The script is a literal path (bare, or in one pair of quotes), a path under
+  `$HOME`, or, except for zsh, `"$NAME/literal"`. Its last component is not
+  `stdin` or a number.
+- Redirections are `>`, `>>` (with `1`, `2`, or, after the script, `&`) to a
+  literal path, and `2>&1` style copies. Later arguments are literals or plain
+  variables.
+- The rest of the command names the script file nowhere else (another
+  `bash script.sh` is fine), and has no `tee`, `dd`, `ln`, `mkfifo`, `alias`,
+  `eval`, `source`, `trap`, function definition or similar, no `BASH_ENV`,
+  `ENV=`, `PATH=` or `PS4`, no `stdin`, `/dev/fd` or `/proc/`, no variable as a
+  command word, and no `>` to a target the shell expands.
+
+A program that writes its input to the script file under a computed name
+(`| sort -o "$F" | bash x.sh`) is not recognised.
 MCP `owner`/`repo`/`pullNumber` values carrying a newline or the hook's
 internal `\036`/`\037` separators are denied.
 

@@ -1511,6 +1511,176 @@ ck "literal absolute cd, plain flags"  ALLOW "$(STUB_AUTHOR=laurigates run "$(ba
 ck "cd \"\$D\" stays refused"          DENY  "$(STUB_AUTHOR=laurigates run "$(bash_json 'cd "$D" && gh pr merge 5 --squash')")"
 ck "cd \$(…) stays refused"            DENY  "$(STUB_AUTHOR=laurigates run "$(bash_json 'cd $(git rev-parse --show-toplevel) && gh pr merge 5 --squash')")"
 
+echo "== data piped to a shell that runs a script file (issue #4233) =="
+# `… | bash script.sh` reads its script from script.sh; the pipe is only data.
+# The exemption is an allow-list: a form the hook does not model stays denied,
+# whether or not it runs the pipe in bash, dash or zsh. Columns: verdict, command.
+PIPE_CORPUS=$(cat <<'CORPUS'
+ALLOW	git merge --no-commit origin/main; echo '{}' | bash script.sh
+ALLOW	echo '{}' | bash merge-notes.sh
+ALLOW	git merge --no-commit origin/main
+ALLOW	echo '{}' | bash script.sh
+DENY	echo 'gh pr merge 4' | bash
+DENY	echo 'gh pr merge 4' | bash -s
+ALLOW	echo '{}' |& bash merge-notes.sh
+ALLOW	echo '{}' | sh ./merge-notes.sh a b
+ALLOW	echo '{}' | /bin/bash /tmp/merge-notes.sh -s
+ALLOW	echo '{}' | zsh ~/merge-notes.sh
+ALLOW	echo '{}' | timeout 5 bash merge-notes.sh
+ALLOW	echo '{}' | bash -x merge-notes.sh
+ALLOW	echo '{}' | bash -euo pipefail merge-notes.sh
+ALLOW	echo '{}' | bash --norc -o errexit merge-notes.sh
+ALLOW	echo '{}' | bash -norc merge-notes.sh
+ALLOW	echo '{}' | bash "$DIR/merge-notes.sh" "$X" '{"a":1}' >out.log 2>&1
+ALLOW	echo '{}' | bash merge-notes.sh; echo '[]' | bash merge-notes.sh
+ALLOW	D=$(mktemp -d); echo '{}' | bash "$D/merge-notes.sh"
+ALLOW	echo '{}' | bash -e -- merge-notes.sh
+ALLOW	echo '{}' | bash "merge notes.sh"
+ALLOW	echo '{}' | bash '/tmp/merge-notes.sh' "$X"
+ALLOW	echo '{}' | bash "$DIR/merge-notes.sh"
+ALLOW	echo '{}' | bash $HOME/merge-notes.sh
+ALLOW	echo '{}' | bash 2>/dev/null merge-notes.sh
+ALLOW	echo '{}' | bash 2> /dev/null merge-notes.sh
+ALLOW	echo '{}' | bash merge-notes.sh>/dev/null 2>&1
+ALLOW	echo '{}' | bash merge-notes.sh &>/dev/null
+ALLOW	echo '{}' | bash \@NL@  merge-notes.sh
+ALLOW	X=$(echo '{}' | bash merge-notes.sh)
+ALLOW	X="$(echo '{}' | bash merge-notes.sh)"
+ALLOW	echo '{}' | bash merge-notes.sh | tail -3
+ALLOW	echo '{}' | bash -c 'echo merge'
+ALLOW	echo '{}' | bash -x -c 'echo merge'
+DENY	echo 'gh pr merge 4' | bash -
+DENY	echo 'gh pr merge 4' | bash - merge-notes.sh
+DENY	echo 'gh pr merge 4' | bash --
+DENY	echo 'gh pr merge 4' | bash -s script.sh
+DENY	echo 'gh pr merge 4' | bash -es script.sh
+DENY	echo 'gh pr merge 4' | bash -se script.sh
+DENY	echo 'gh pr merge 4' | bash +s script.sh
+DENY	echo 'gh pr merge 4' | bash "-s" script.sh
+DENY	echo 'gh pr merge 4' | bash -x -s script.sh
+DENY	echo 'gh pr merge 4' | bash -s -- -c
+DENY	echo 'gh pr merge 4' | sh -sc true
+DENY	echo 'gh pr merge 4' | sh -c -s true
+DENY	echo 'gh pr merge 4' | bash /dev/stdin
+DENY	echo 'gh pr merge 4' | bash "/dev/stdin"
+DENY	echo 'gh pr merge 4' | bash //dev/./stdin
+DENY	echo 'gh pr merge 4' | bash /dev/std\@NL@in
+DENY	echo 'gh pr merge 4' | bash /dev/stdin>log
+DENY	echo 'gh pr merge 4' | bash /dev/fd/0
+DENY	echo 'gh pr merge 4' | bash 3<&0 /dev/fd/3
+DENY	echo 'gh pr merge 4' | bash /proc/self/fd/0
+DENY	cd /dev && echo 'gh pr merge 4' | bash stdin
+DENY	cd /dev/fd && echo 'gh pr merge 4' | bash 0
+DENY	ln -s /dev/stdin s.sh; echo 'gh pr merge 4' | bash s.sh
+DENY	echo 'gh pr merge 4' | BASH_ENV=/dev/stdin bash script.sh
+DENY	echo 'gh pr merge 4' | BASH_ENV="$F" bash script.sh
+DENY	echo 'gh pr merge 4' | bash <(cat)
+DENY	echo 'gh pr merge 4' | bash --rcfile <(cat)
+DENY	echo 'gh pr merge 4' | bash -o pipefail
+DENY	echo 'gh pr merge 4' | bash -eo pipefail
+DENY	echo 'gh pr merge 4' | bash -O extglob
+DENY	echo 'gh pr merge 4' | bash +O extglob
+DENY	echo 'gh pr merge 4' | bash -o 2>/dev/null pipefail
+DENY	echo 'gh pr merge 4' | bash --rcfile x
+DENY	echo 'gh pr merge 4' | bash --init-file x
+DENY	echo 'gh pr merge 4' | bash --norc --noprofile
+DENY	echo 'gh pr merge 4' | dash -o stdin script.sh
+DENY	echo 'gh pr merge 4' | zsh -o shin_stdin script.sh
+DENY	echo 'gh pr merge 4' | zsh -oshinstdin script.sh
+DENY	echo 'gh pr merge 4' | zsh --shin-stdin script.sh
+DENY	echo 'gh pr merge 4' | bash $S
+DENY	echo 'gh pr merge 4' | bash "$S"
+DENY	echo 'gh pr merge 4' | bash "$@"
+DENY	echo 'gh pr merge 4' | bash $D/script.sh
+DENY	echo 'gh pr merge 4' | bash "${S:-/dev/fd/0}"
+DENY	echo 'gh pr merge 4' | bash "$D/$S"
+DENY	echo 'gh pr merge 4' | bash "$(echo /dev/x.sh)"
+DENY	echo 'gh pr merge 4' | bash $OPTS script.sh
+DENY	echo 'gh pr merge 4' | bash "$OPT" script.sh
+DENY	echo 'gh pr merge 4' | bash -o "$OPT" script.sh
+DENY	echo 'gh pr merge 4' | bash s*
+DENY	echo 'gh pr merge 4' | bash {-s,script.sh}
+DENY	echo 'gh pr merge 4' | bash /dev/std$(echo in)
+DENY	echo 'gh pr merge 4' | bash /dev/std`echo in`
+DENY	echo 'gh pr merge 4' | bash ""
+DENY	echo 'gh pr merge 4' | bash # script.sh
+DENY	echo 'gh pr merge 4' | bash > script.sh
+DENY	echo 'gh pr merge 4' | bash &> log script.sh
+DENY	echo 'gh pr merge 4' | bash@NL@script.sh
+DENY	echo 'gh pr merge 4' | bash; script.sh
+DENY	echo 'gh pr merge 4' | xargs -I% bash %
+DENY	bash(){ command bash -s; }; echo 'gh pr merge 4' | bash script.sh
+DENY	bash -c "echo 'gh pr merge 4' | bash " "x"
+DENY	bash -c 'echo "gh pr merge 4" | bash /dev/std'"in"
+DENY	bash <<'EOF'@NL@bash -c "echo 'gh pr merge 4' | bash " "x"@NL@EOF
+DENY	echo 'gh pr merge 4' | bash 2>! err.log
+DENY	echo 'gh pr merge 4' | bash 2>>! f
+DENY	echo 'gh pr merge 4' | bash 2>>| f
+DENY	echo 'gh pr merge 4' | bash >! f
+DENY	echo 'gh pr merge 4' | bash 2>&! f
+DENY	echo 'gh pr merge 4' | bash >>& f
+DENY	echo 'gh pr merge 4' | bash >>&! f
+DENY	echo 'gh pr merge 4' | sudo bash 2>! f
+DENY	set -- -s /tmp; echo 'gh pr merge 4' | bash "$@/x.sh"
+DENY	set -- -s /tmp; echo 'gh pr merge 4' | bash "${@}/x.sh"
+DENY	A=(-s /tmp); echo 'gh pr merge 4' | bash "${A[@]}/x.sh"
+DENY	A=(-s /tmp); echo 'gh pr merge 4' | bash "${A[@]:0}/x.sh"
+DENY	D=(-s /tmp); echo 'gh pr merge 4' | bash "$D[@]/x.sh"
+DENY	D=(-s /tmp); echo 'gh pr merge 4' | bash "${(@)D}/x.sh"
+DENY	D='-s /tmp'; echo 'gh pr merge 4' | bash "${=D}/x.sh"
+DENY	A=(-s /tmp); declare -n D='A[@]'; echo 'gh pr merge 4' | bash "$D/x.sh"
+DENY	echo 'gh pr merge 4' | bash "$(echo "/a/b c" >&2; echo -s)"
+DENY	echo 'gh pr merge 4' | bash "`echo "/a/b c" >&2; echo -s`"
+DENY	echo 'gh pr merge 4' | tee y.sh | bash y.sh
+DENY	mkfifo p; echo 'gh pr merge 4' | tee p | bash p
+DENY	ln -s /dev/std?n s.sh; echo 'gh pr merge 4' | bash s.sh
+DENY	D=/dev; ln -s $D/stdin s.sh; echo 'gh pr merge 4' | bash s.sh
+DENY	cd /dev; ln -s $PWD/stdin /tmp/q.sh; echo 'gh pr merge 4' | bash /tmp/q.sh
+DENY	alias bash='bash -s'@NL@echo 'gh pr merge 4' | bash x.sh
+DENY	echo 'gh pr merge 4' | bash -norc
+DENY	echo 'gh pr merge 4' | bash -rcfile x.sh
+DENY	echo 'gh pr merge 4' | bash -restricted
+DENY	L=l; ${L}n -s /dev/std?n q.sh; echo 'gh pr merge 4' | bash q.sh
+DENY	echo 'gh pr merge 4' > y.sh | bash y.sh
+DENY	echo 'gh pr merge 4' | cat > "./y".sh | bash y.sh
+DENY	F=y; echo 'gh pr merge 4' | cat > $F.sh | bash y.sh
+DENY	echo 'gh pr merge 4' | bash y.sh > y.sh
+DENY	echo 'gh pr merge 4' | bash &> log x.sh
+DENY	echo 'gh pr merge 4' | bash &>! log
+DENY	echo 'gh pr merge 4' | bash &>>! log
+DENY	D=/dev; F=q; cp -s $D/stdin $F.sh; echo 'gh pr merge 4' | bash q.sh
+DENY	D=/dev; F=q; cp -as $D/std?n $F.sh; echo 'gh pr merge 4' | bash q.sh
+DENY	for i in 1 2; do X="$(echo 'gh pr merge 4' | bash y.sh)"; echo "$X"; export BASH_ENV=/dev/stdin; done
+DENY	echo 'gh pr merge 4' | bash +O extglob script.sh
+DENY	echo 'gh pr merge 4' | bash --rcfile rc.sh script.sh
+DENY	echo 'gh pr merge 4' | zsh "$D/x.sh"
+DENY	echo 'gh pr merge 4' | bash x.sh`echo`
+DENY	echo 'gh pr merge 4' | PS4='$(bash)' bash -x x.sh
+DENY	bash() { command bash -s; }; echo 'gh pr merge 4' | bash x.sh
+CORPUS
+)
+while IFS=$'\t' read -r want cmd; do
+    [ -n "$want" ] || continue
+    cmd="${cmd//@NL@/$'\n'}"
+    ck "#4233 $cmd" "$want" "$(STUB_AUTHOR=joshua-trustabl run "$(bash_json "$cmd")")"
+done <<< "$PIPE_CORPUS"
+# A piped merge-chain.sh is a script file too, so its PR list is checked.
+ck_chain "piped data, bash merge-chain.sh: own PRs" ALLOW "$MC_SELF" "echo x | bash ./merge-chain.sh $MC_ARGS"
+ck_chain "piped data, bash merge-chain.sh: a stranger" DENY "$MC_STRANGER" "echo x | bash ./merge-chain.sh $MC_ARGS"
+
+echo "== a refusal names the literal REST merge as well (issue #4238) =="
+# Where GraphQL is refused (Claude Code cloud sessions) gh pr merge cannot run.
+STUB_AUTHOR=laurigates run "$(bash_json 'R=repos/laurigates/claude-plugins; gh api -X PUT $R/pulls/42/merge -f merge_method=rebase')" >/dev/null
+ck "REST merge with a variable route" DENY "$LAST_VERDICT"
+REST_FORM='gh api -X PUT repos/OWNER/REPO/pulls/<number>/merge -f sha=<head sha> -f merge_method=<squash|rebase>'
+ck_reason "refusal names the REST form" "$REST_FORM"
+ck_reason "refusal still names gh pr merge" "gh pr merge <number> -R OWNER/REPO"
+# The advice must be a command this hook accepts for your own PR, and checks.
+REST_CMD="${REST_FORM/OWNER\/REPO/laurigates/claude-plugins}"
+REST_CMD="${REST_CMD/<number>/42}"; REST_CMD="${REST_CMD/<head sha>/0123abc}"; REST_CMD="${REST_CMD/<squash|rebase>/squash}"
+ck "advised REST form, own PR, GraphQL refused" ALLOW "$(STUB_GRAPHQL_FAIL=1 STUB_REST_LOGIN=laurigates run "$(bash_json "$REST_CMD")")"
+ck "advised REST form, a stranger" DENY "$(STUB_GRAPHQL_FAIL=1 STUB_REST_LOGIN=joshua-trustabl run "$(bash_json "$REST_CMD")")"
+
 echo "== operator escape hatch =="
 out=$(printf '%s' "$(bash_json 'gh pr merge 2231 --squash')" \
       | STUB_AUTHOR=joshua-trustabl CLAUDE_HOOKS_DISABLE_EXTERNAL_PR_MERGE=1 \
