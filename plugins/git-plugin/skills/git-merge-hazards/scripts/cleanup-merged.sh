@@ -140,8 +140,20 @@ elif [ -d /proc/self/cwd ]; then
   cm_cwds=$(for cm_l in /proc/[0-9]*/cwd; do readlink "$cm_l" 2>/dev/null; done | sort -u)
 fi
 
-# under <dir> <path>: path is dir, or below it.
-under() { [ "$2" = "$1" ] || [[ "$2" == "$1"/* ]]; }
+# under <dir> <path>: path is dir, or below it. Git can list a worktree by another
+# spelling than a process reports: a macOS volume ignores letter case, and pwd -P
+# keeps the case it was given. So when the strings differ, path and each directory
+# above it are compared with dir by device and inode (-ef).
+under() {
+  local p="$2"
+  if [ "$p" = "$1" ] || [[ "$p" == "$1"/* ]]; then return 0; fi
+  while [ -n "$p" ]; do
+    if [ "$p" -ef "$1" ]; then return 0; fi
+    [[ "$p" == */* ]] || return 1
+    p="${p%/*}"
+  done
+  return 1
+}
 
 cm_removed=0
 cm_deleted=0
