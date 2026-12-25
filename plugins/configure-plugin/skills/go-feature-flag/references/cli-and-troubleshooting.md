@@ -39,7 +39,7 @@ curl -s -X POST http://localhost:1031/admin/v1/flags/validate -H 'Content-Type: 
 ## Evaluate Against a Local Relay
 
 ```bash
-docker run --rm -p 1031:1031 -v "$PWD/goff-proxy.yaml:/goff/goff-proxy.yaml:ro" -v "$PWD/flags.goff.yaml:/goff/flags.goff.yaml:ro" gofeatureflag/go-feature-flag:v1.59.1
+docker run --rm -p 1031:1031 -v "$PWD/goff-proxy.yaml:/goff/goff-proxy.yaml:ro" -v "$PWD/flags.goff.yaml:/goff/flags.goff.yaml:ro" gofeatureflag/go-feature-flag:v1.60.0
 ```
 
 with `goff-proxy.yaml` pointing a `file` retriever at `/goff/flags.goff.yaml`. Then evaluate over OFREP; the context carries `targetingKey` plus any attributes your queries use:

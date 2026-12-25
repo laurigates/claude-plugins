@@ -72,7 +72,7 @@ Per-retriever detail: https://gofeatureflag.org/docs/integrations/store-flags-co
 # docker-compose.yaml
 services:
   goff-relay:
-    image: gofeatureflag/go-feature-flag:v1.59.1
+    image: gofeatureflag/go-feature-flag:v1.60.0
     ports:
       - "1031:1031"
     volumes:
@@ -118,7 +118,7 @@ spec:
     spec:
       containers:
         - name: relay
-          image: gofeatureflag/go-feature-flag:v1.59.1
+          image: gofeatureflag/go-feature-flag:v1.60.0
           ports:
             - name: http
               containerPort: 1031
