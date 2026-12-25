@@ -23,7 +23,9 @@
 # (case 12). ~/.claude/settings.local.json was read for every project, though it
 # is local scope for the home directory only (case 13). Cases 11-14 fail against
 # that version. Case 15 (#3581): the repository-root settings.local.json was
-# missed for a subdirectory or a linked worktree. Run any case set against any copy with
+# missed for a subdirectory or a linked worktree. Cases 16-17 (#3581): the hooks
+# of plugins synced from claude.ai (<home>/.claude/plugins/synced/<bucket>/),
+# which have no install record, were not read. Run any case set against any copy with
 #   CHECK_HOOKS_SCRIPT=/path/to/check-hooks.sh bash test-check-hooks.sh
 #
 # Hermetic: every run gets scratch --home-dir/--project-dir; the real HOME is
@@ -389,5 +391,80 @@ assert_has "main-checkout local read from a worktree" "^SETTINGS_HOOK_COUNT=1$" 
 out_root="$(bash "$check_script" --home-dir "$home_dir" --project-dir "$repo")"
 assert_has "root local counted once at the root" "^SETTINGS_HOOK_COUNT=1$" "$out_root"
 pass "settings.local.json at the repository root counts for a subdirectory and a worktree"
+
+# -----------------------------------------------------------------------------
+# Case 16: plugins synced from claude.ai are read as <name>@synced (issue #3581)
+# -----------------------------------------------------------------------------
+# Layout as on a real tree (2.1.358): a .bucket-<name> marker file beside the
+# bucket, and .staging/, manifest.json and <plugin>.meta.json inside it.
+bad_event_hooks='{"hooks":{"NoSuchEvent":[{"hooks":[{"type":"command","command":"bash ${CLAUDE_PLUGIN_ROOT}/scripts/ok.sh"}]}]}}'
+synced_dir="${home_dir}/.claude/plugins/synced"
+# make_synced <bucket>/<plugin> [manifest]: one synced plugin with one hook.
+make_synced() {
+  local root="${synced_dir}/$1" manifest="${2:-}"
+  [ -n "$manifest" ] || manifest="{\"name\":\"${1##*/}\"}"
+  mkdir -p "${root}/.claude-plugin" "${root}/hooks" "${root}/scripts"
+  printf '%s\n' "$manifest" > "${root}/.claude-plugin/plugin.json"
+  printf '%s\n' "$bad_event_hooks" > "${root}/hooks/hooks.json"
+  : > "${root}/scripts/ok.sh"
+}
+reset_sandbox
+make_synced org_acct/sync-one
+make_synced org_acct/.staging/half-done
+make_synced org_acct/not-a-plugin
+rm -rf "${synced_dir}/org_acct/not-a-plugin/.claude-plugin"
+: > "${synced_dir}/.bucket-org_acct"
+echo '{"plugins":[]}' > "${synced_dir}/org_acct/manifest.json"
+echo '{"installation_preference":"available"}' > "${synced_dir}/org_acct/sync-one.meta.json"
+out_sync="$(run_check)"
+assert_has "synced plugin with no install record is enabled" "^PLUGINS_ENABLED=1$" "$out_sync"
+assert_has "synced plugin hook counted" "^PLUGIN_HOOK_COUNT=1$" "$out_sync"
+assert_has "synced source label" "TYPE=unknown_event .*SOURCE=plugin:sync-one@synced" "$out_sync"
+assert_contract "synced" "$out_sync"
+# The same plugin in a second bucket (another account) counts once.
+make_synced org_other/sync-one
+assert_has "same id in two buckets counted once" "^PLUGIN_HOOK_COUNT=1$" "$(run_check)"
+# An explicit true resolves to the synced copy; false drops it.
+printf '%s' '{"enabledPlugins":{"sync-one@synced":true}}' > "${home_dir}/.claude/settings.json"
+out_sync_on="$(run_check)"
+assert_has "explicit true is resolved" "^PLUGINS_UNRESOLVED=0$" "$out_sync_on"
+assert_has "explicit true is enabled" "^PLUGINS_ENABLED=1$" "$out_sync_on"
+printf '%s' '{"enabledPlugins":{"sync-one@synced":false}}' > "${home_dir}/.claude/settings.json"
+assert_has "false drops the synced plugin" "^PLUGINS_ENABLED=0$" "$(run_check)"
+# An enabled plugin from another origin with the same manifest name loads
+# instead; with that one disabled, the synced copy loads.
+own_root=$(make_plugin entry-name 1.0.0 '{"name":"sync-one"}')
+write_registry "{\"entry-name@mk\": [{scope: \"user\", installPath: \"${own_root}\"}]}"
+rm -f "${home_dir}/.claude/settings.json"
+out_shadow="$(run_check)"
+assert_has "same-named installed plugin wins" "^PLUGINS_ENABLED=1$" "$out_shadow"
+assert_has "shadowed synced hooks not counted" "^PLUGIN_HOOK_COUNT=0$" "$out_shadow"
+printf '%s' '{"enabledPlugins":{"entry-name@mk":false}}' > "${home_dir}/.claude/settings.json"
+assert_has "synced copy loads when the other is disabled" "^PLUGIN_HOOK_COUNT=1$" "$(run_check)"
+pass "a synced plugin is inventoried as <name>@synced, under enabledPlugins and name precedence"
+
+# -----------------------------------------------------------------------------
+# Case 17: a missing, empty or unreadable synced tree reads as empty (#3581)
+# -----------------------------------------------------------------------------
+reset_sandbox
+assert_has "no synced tree" "^PLUGINS_ENABLED=0$" "$(run_check)"
+mkdir -p "$synced_dir"
+assert_has "empty synced tree" "^PLUGINS_ENABLED=0$" "$(run_check)"
+rmdir "$synced_dir" && : > "$synced_dir"
+out_notdir="$(run_check 2>&1)"
+assert_has "synced is not a directory" "^PLUGINS_ENABLED=0$" "$out_notdir"
+assert_has "synced is not a directory: OK" "^STATUS=OK$" "$out_notdir"
+rm -f "$synced_dir"
+if [ "$(id -u)" -ne 0 ]; then
+  make_synced org_acct/sync-one
+  chmod 000 "${synced_dir}/org_acct"
+  out_noperm="$(run_check 2>&1)"
+  chmod 755 "${synced_dir}/org_acct"
+  assert_has "unreadable bucket" "^PLUGINS_ENABLED=0$" "$out_noperm"
+  assert_has "unreadable bucket: OK" "^STATUS=OK$" "$out_noperm"
+else
+  echo "SKIP: the unreadable-bucket check needs a non-root user"
+fi
+pass "a missing, empty or unreadable synced tree is treated as empty"
 
 echo "ALL TESTS PASSED"

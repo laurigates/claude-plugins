@@ -24,7 +24,9 @@
 #   per installed version (old ones linger 14 days with .orphaned_at), and it
 #   holds disabled plugins too, so a recursive scan of <plugins>/ counts every
 #   version of every plugin: 5,756 "enabled" skills on a ~420-skill marketplace
-#   (measured 2026-11-10).
+#   (measured 2026-11-10). Plugins synced from claude.ai (`<name>@synced`) have
+#   no install record; lib/synced-plugins.sh adds them from
+#   <home>/.claude/plugins/synced/ (#3581).
 #   Legacy (--skills-dir <path>, INVENTORY_SOURCE=skills-dir): every SKILL.md
 #   and agents/*.md under <path>, deduplicated by name.
 #
@@ -80,6 +82,8 @@ done
 source "$(dirname "${BASH_SOURCE[0]}")/lib/retention.sh"
 # shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
 source "$(dirname "${BASH_SOURCE[0]}")/lib/local-settings.sh"
+# shellcheck disable=SC1091  # sibling lib; resolved relative to this script at runtime
+source "$(dirname "${BASH_SOURCE[0]}")/lib/synced-plugins.sh"
 
 echo "=== USAGE TELEMETRY ==="
 
@@ -439,22 +443,22 @@ else
   )
   [ -n "$merged_enabled" ] || merged_enabled='{}'
 
-  registry_rows=""
-  if [ -f "$inventory_where" ]; then
-    registry_rows=$(jq -r --arg pd "$project_dir" --argjson en "$merged_enabled" '
-      (.plugins // {}) | to_entries[]
-      | .key as $id
-      | (.value | if type == "array" then . else [.] end) as $recs
-      | ( [ $recs[] | select(type == "object" and .scope == "local" and .projectPath == $pd) ][0]
-          // [ $recs[] | select(type == "object" and .scope == "project" and .projectPath == $pd) ][0]
-          // [ $recs[] | select(type == "object" and .scope == "user") ][0] ) as $rec
-      | select($rec != null and ($rec.installPath | type) == "string" and $rec.installPath != "")
-      | ($en[$id]) as $state
-      | select($state != false)
-      | [$id, $rec.installPath, (if $state == true then "explicit" else "default" end)]
-      | @tsv' "$inventory_where" 2>/dev/null)
-  fi
+  # Synced plugins sort last: one is not loaded when an enabled plugin from
+  # another origin has the same manifest name, so those names are needed first.
+  registry_rows=$(jq -r --arg pd "$project_dir" --argjson en "$merged_enabled" '
+    (.plugins // {}) | to_entries | sort_by(.key | endswith("@synced")) | .[]
+    | .key as $id
+    | (.value | if type == "array" then . else [.] end) as $recs
+    | ( [ $recs[] | select(type == "object" and .scope == "local" and .projectPath == $pd) ][0]
+        // [ $recs[] | select(type == "object" and .scope == "project" and .projectPath == $pd) ][0]
+        // [ $recs[] | select(type == "object" and .scope == "user") ][0] ) as $rec
+    | select($rec != null and ($rec.installPath | type) == "string" and $rec.installPath != "")
+    | ($en[$id]) as $state
+    | select($state != false)
+    | [$id, $rec.installPath, (if $state == true then "explicit" else "default" end)]
+    | @tsv' <<<"$(registry_with_synced "$inventory_where" "$home_dir")" 2>/dev/null)
 
+  enabled_names=$'\n'
   while IFS=$'\t' read -r plugin_id install_path enable_state; do
     { [ -n "$plugin_id" ] && [ -d "$install_path" ]; } || continue
     manifest="${install_path}/.claude-plugin/plugin.json"
@@ -483,6 +487,10 @@ else
       # An absent enabledPlugins entry falls back to the manifest default.
       [ "$enable_state" = "default" ] && [ "$default_enabled" = "false" ] && continue
     fi
+    if [[ "$plugin_id" == *@synced && "$enabled_names" == *$'\n'"$plugin_name"$'\n'* ]]; then
+      continue
+    fi
+    enabled_names="${enabled_names}${plugin_name}"$'\n'
     plugins_enabled=$((plugins_enabled + 1))
 
     # Skills: default skills/ plus each manifest `skills` directory (adds).
