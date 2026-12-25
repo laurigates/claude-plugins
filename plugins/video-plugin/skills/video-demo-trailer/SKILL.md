@@ -125,8 +125,11 @@ raised the peak. If `true_peak` still fails, a loud sound starts at once: lower
 that cue's `db`, or give it a short `fade_in`.
 
 A trailer over `share_max_mb` that passes the rest gets a smaller copy,
-`trailer-share.mp4`, which replaces the one from an earlier cut. Without a
-storyboard, pass `--seconds 30-45`, `--lufs`, `--true-peak` and
+`trailer-share.mp4`, which replaces the one from an earlier cut. A file of that
+name that `check` did not make, such as a recording, is an error and is kept.
+Earlier versions of the script did not mark their copies, so `check` refuses
+one of those too: delete that `-share.mp4` by hand once.
+Without a storyboard, pass `--seconds 30-45`, `--lufs`, `--true-peak` and
 `--share-max-mb`.
 
 Both commands print `STATUS=OK|WARN|ERROR` and a `REASON`, and exit 1 on
