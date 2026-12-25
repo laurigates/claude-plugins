@@ -2,15 +2,16 @@
 # test-title-card.sh — title-card.sh with and without a font file, and --before a video with and
 # without sound, under the PATH's bash and the system one: macOS ships bash 3.2, where an empty
 # "${array[@]}" is an error under `set -u`, and where the script then exited 0.
-# Needs ImageMagick 7, jq, and ffmpeg with libsvtav1; skipped without them.
+# Needs ImageMagick, jq, and ffmpeg with libsvtav1; skipped without them.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/title-card.sh"
-for tool in magick jq ffmpeg ffprobe; do
+for tool in jq ffmpeg ffprobe; do
     command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
 done
+command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1 || { echo "SKIP: ImageMagick not found"; exit 0; }
 [[ $(ffmpeg -v error -encoders 2>/dev/null) == *libsvtav1* ]] || { echo "SKIP: ffmpeg has no libsvtav1"; exit 0; }
-font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' -print -quit 2>/dev/null || true)
+font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' ! -iname '*emoji*' -print -quit 2>/dev/null || true)
 [[ -n $font ]] || { echo "SKIP: no .ttf font found"; exit 0; }
 
 work=$(mktemp -d)
