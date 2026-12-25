@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.55.0",
+      "version": "1.55.1",
       "author": {
         "name": "Lauri Gates"
       },

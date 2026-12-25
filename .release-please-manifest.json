@@ -15,7 +15,7 @@
   "plugins/comfyui-plugin": "1.16.0",
   "plugins/communication-plugin": "1.2.8",
   "plugins/component-patterns-plugin": "1.5.6",
-  "plugins/configure-plugin": "1.55.0",
+  "plugins/configure-plugin": "1.55.1",
   "plugins/container-plugin": "2.12.3",
   "plugins/css-plugin": "1.2.5",
   "plugins/documentation-plugin": "1.16.8",
