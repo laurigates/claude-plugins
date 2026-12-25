@@ -10,8 +10,7 @@ import { basename } from 'node:path'
 const file = process.argv[2]
 const src = readFileSync(file, 'utf8').replace(/^export const meta/m, 'const meta')
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
-const makeBody = (s) => new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', s)
-const body = makeBody(src)
+const body = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', src)
 
 const pipeline = async (items, ...stages) =>
   Promise.all(
@@ -29,7 +28,7 @@ const pipeline = async (items, ...stages) =>
   )
 const parallel = async (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)))
 
-async function run(argsIn, script, runBody = body) {
+async function run(argsIn, script) {
   const calls = []
   const sent = {}
   const agent = async (prompt, opts) => {
@@ -40,7 +39,7 @@ async function run(argsIn, script, runBody = body) {
     const r = script(kind, unit)
     return r === undefined ? null : r
   }
-  const result = await runBody(agent, parallel, pipeline, () => {}, () => {}, argsIn)
+  const result = await body(agent, parallel, pipeline, () => {}, () => {}, argsIn)
   return { result, calls, sent }
 }
 
@@ -301,6 +300,18 @@ const units = (ids) =>
     check(`tracker "${bad}" aborts`, r.result.reason === 'bad-followups-tracker' && r.calls.length === 0, r.result)
   }
 }
+// 15. Every agent of a run shares the session's scratch directory, so a fixed
+// file name there is another agent's file too: each brief asks for a directory
+// of its own (#4235).
+{
+  const r = await run({ ...units(['a', 'b']) }, (k, u) =>
+    k === first ? fix(u) : k === 'verify' ? verdict(u, 'fix-needed') : k === 'repair' ? fix(u, { head_sha: 'def5678' })
+      : k === 'reverify' ? verdict(u, 'pass') : { prs: [], pushed: [] })
+  for (const l of [`${first}:a`, 'verify:a', 'repair:a', 'reverify:a', 'finalise']) {
+    check(`${l} brief: scratch files go in a directory of the agent's own`,
+      /`mktemp -d`[^\n]*every scratch file/.test(r.sent[l]?.prompt ?? ''), r.sent[l]?.prompt)
+  }
+}
 if (isImpl) {
   // 12. Finalise holds a unit whose clearing verdict flags the PR body (#3650,
   // decision option 3): the rewrite in the repair brief catches most stale
@@ -392,24 +403,6 @@ if (isImpl) {
   const m = await run(units(['a', 'b']), (k, u) =>
     k === 'fix' ? (u === 'a' ? fix(u, { status: 'blocked', commits: [] }) : fix(u)) : k === 'verify' ? verdict(u, 'pass') : { pushed: [] })
   check('blocked fixer → BLOCKED, unverified', statuses(m).a === 'BLOCKED' && !m.calls.includes('verify:a'), m.calls)
-  // 10. With ctx.worktrees set (an adaptation such as git-pr-sweep's pr-fix), the
-  // fixer and the repairer share FIX_PROMPT; each must get its own worktree path,
-  // or the repairer's `git worktree add` fails on the fixer's leftover (#3749).
-  // Same for the verifier and re-verifier.
-  const ctxLine = 'const ctxFor = (u) => ({ ...CTX, base: u.base })'
-  if (!src.includes(ctxLine)) {
-    check('repair-round ctxFor line found for the worktrees variant', false, ctxLine)
-  } else {
-    const wtBody = makeBody(src.replace(ctxLine, "const ctxFor = (u) => ({ ...CTX, base: u.base, worktrees: '/wt' })"))
-    const w = await run({ ...units(['a', 'b']), land: 'local' }, (k, u) =>
-      k === 'fix' ? fix(u) : k === 'verify' ? verdict(u, 'fix-needed') : k === 'repair' ? fix(u, { head_sha: 'def5678' }) : verdict(u, 'pass'), wtBody)
-    const path = (label) => ((w.sent[label]?.prompt ?? '').match(/worktree add (?:--detach )?(\S+)/) ?? [])[1]
-    const paths = ['fix:a', 'verify:a', 'repair:a', 'reverify:a'].map(path)
-    check('worktrees mode: fixer and repairer get different worktree paths',
-      paths[0] && paths[2] && paths[0] !== paths[2], paths)
-    check('worktrees mode: verifier and re-verifier get different worktree paths',
-      paths[1] && paths[3] && paths[1] !== paths[3], paths)
-  }
   // 11. A held implement-verify row is a unit: its PR draft reaches the fixer and
   // survives into the new row, which carries what land-held.sh needs.
   {
@@ -450,9 +443,105 @@ if (isImpl) {
       k === 'verify' ? verdict(u, 'fix-needed') : k === 'repair' ? fix(u, { head_sha: 'eee1111' }) : k === 'reverify' ? { ...verdict(u, 'pass'), head_sha: 'eee1111' } : { pushed: [] })
     check('verify only: fix-needed still gets its repair', statuses(bad).a === 'REPAIRED_PASS' && bad.result.rows[0].fix.head_sha === 'eee1111', bad.result.rows)
 
-    // 13. A row of another repository aborts: the run would work in the wrong clone.
-    const other = await go({ ...held, repo: 'other/r', findings: [{ text: 'x' }] }, passing)
-    check('a row of another repository aborts', other.result.reason === 'other-repository' && other.calls.length === 0, other.result)
+
+    // A verifier may name the branch instead of a commit (#4237). Finalise pushes
+    // head_sha, so only a hexadecimal SHA counts as one.
+    for (const name of ['fix/a', 'HEAD', 'origin/fix/a', 'abc12', 'def5678\n; true']) {
+      const n = await go({ ...held, findings: [] }, (k, u) => (k === 'verify' ? { ...verdict(u, 'pass'), head_sha: name } : passing(k, u)))
+      check(`verify only: a pass that names ${JSON.stringify(name)} is UNVERIFIED`,
+        statuses(n).a === 'UNVERIFIED' && n.result.finalisePlan.length === 0 && !n.calls.includes('finalise'), n.result)
+    }
+    const named = await go({ ...held, findings: [] }, (k, u) => (k === 'verify' ? { ...verdict(u, 'fix-needed'), head_sha: 'fix/a' } : null))
+    check('verify only: a fix-needed that names the branch keeps the report\'s head',
+      statuses(named).a === 'FIX_NEEDED' && named.result.rows[0].fix.head_sha === 'abc1234', named.result.rows)
+
+    // A verdict can hold a row over an open item or a claim alone (#4237): with
+    // `findings` from new_defects, those entries still reach the fixer and the verifier.
+    const open = { ...verdict('a', 'fix-needed'), new_defects: [], items_not_closed: ['OPEN-ITEM'], claims_not_reproduced: ['BAD-CLAIM'] }
+    const both = async (unit) => {
+      const o = await go(unit, passing)
+      return { o, fixer: o.sent['fix:a']?.prompt ?? '', verifier: o.sent['verify:a']?.prompt ?? '' }
+    }
+    const items = await both({ ...held, verdicts: [verdict('a', 'fix-needed'), open], findings: [] })
+    check('open items and claims of a held row are repaired', items.o.calls.join() === 'fix:a,verify:a,finalise', items.o.calls)
+    check('the fixer is told of them', /OPEN-ITEM/.test(items.fixer) && /BAD-CLAIM/.test(items.fixer), items.fixer)
+    check('the verifier is told of them', /OPEN-ITEM/.test(items.verifier) && /BAD-CLAIM/.test(items.verifier), items.verifier)
+    const mixed = await both({ ...held, verdicts: [open], findings: [{ severity: 'major', where: 'a.js:1', problem: 'CODE-DEFECT', fix: 'f' }] })
+    check('they are added to the defects passed as findings', /F1 [^\n]*CODE-DEFECT/.test(mixed.fixer) && /F2 [^\n]*BAD-CLAIM/.test(mixed.fixer) && /F3 [^\n]*OPEN-ITEM/.test(mixed.fixer), mixed.fixer)
+    const once = await both({ ...held, verdicts: [open], findings: [{ text: 'not closed: OPEN-ITEM' }] })
+    check('an entry the caller already passed is not repeated', once.fixer.split('OPEN-ITEM').length === 2 && /BAD-CLAIM/.test(once.fixer), once.fixer)
+    // The fixer answers per finding id, so two findings must not share one.
+    const idsOf = (prompt) => [...prompt.matchAll(/^ *(?:- )?(F\d+)\b/gm)].map((m) => m[1])
+    for (const given of [[{ id: 'F2', text: 'x' }], [{ id: 'F3', text: 'x' }, { text: 'y' }], [{ id: 'F2', text: 'x' }, { text: 'y' }]]) {
+      const ids = idsOf((await both({ ...held, verdicts: [open], findings: given })).fixer)
+      check(`finding ids are unique with ${JSON.stringify(given)}`, ids.length === given.length + 2 && new Set(ids).size === ids.length, ids)
+    }
+    const old = await both({ ...held, verdicts: [open, { ...verdict('a', 'pass'), head_sha: 'def5678' }], findings: [] })
+    check('only the last verdict counts, and only a fix-needed one', old.o.calls.join() === 'verify:a,finalise', old.o.calls)
+    // landing.md: a row passed without `findings` lacks only its check.
+    const asIs = await both({ ...held, verdicts: [open] })
+    check('a row passed without findings is still only verified', asIs.o.calls.join() === 'verify:a,finalise', asIs.o.calls)
+  }
+  // 13. Units in two repositories (#4235): each unit's repo, root and gates reach
+  // its own prompts and landing entry, as in implement-verify.
+  {
+    const two = {
+      repo: 'run/repo', root: '/clones/run', gates: ['bash run-gate.sh'], setup: ['run-setup'],
+      units: [
+        { id: 'a', branch: 'fix/a', repo: 'run/repo', root: '/clones/run', findings: [{ text: 'x' }] },
+        { id: 'b', branch: 'fix/a', repo: 'other/repo', root: '/clones/other/', base: 'origin/dev', setup: ['b-setup'], gates: ['bash b-gate.sh'], findings: [{ text: 'y' }] },
+      ],
+    }
+    const r = await run(two, (k, u) =>
+      k === 'fix' ? fix(u) : k === 'verify' ? verdict(u, u === 'b' ? 'fix-needed' : 'pass')
+        : k === 'repair' ? fix(u, { head_sha: 'def5678' }) : k === 'reverify' ? verdict(u, 'pass') : { pushed: [] })
+    const p = (label) => r.sent[label]?.prompt ?? ''
+    const iso = (label) => r.sent[label]?.opts.isolation
+    check('same branch name in two repos is allowed', statuses(r).a === 'PASS' && statuses(r).b === 'REPAIRED_PASS', r.result)
+    check('a row naming the run\'s own repo and root keeps harness isolation, gates and setup',
+      iso('fix:a') === 'worktree' && iso('verify:a') === 'worktree' && p('fix:a').includes('Repository: run/repo. Main checkout: /clones/run ')
+        && p('fix:a').includes('bash run-gate.sh') && p('fix:a').includes('run-setup') && !p('fix:a').includes('worktree add'), r.sent['fix:a'])
+    const foreign = ['fix:b', 'verify:b', 'repair:b', 'reverify:b']
+    check('foreign unit: no harness isolation on any of its agents', foreign.every((l) => r.sent[l] && iso(l) === undefined), r.calls)
+    check('foreign unit: own repo, root, base, gates and setup in every prompt',
+      foreign.every((l) => p(l).includes('Repository: other/repo. Main checkout: /clones/other/') && p(l).includes('bash b-gate.sh')
+        && p(l).includes('b-setup') && !p(l).includes('run-gate.sh') && !p(l).includes('run-setup'))
+        && p('verify:b').includes('origin/dev...fix/a') && p('fix:b').includes('gh pr list -R other/repo'), foreign.map(p))
+    const paths = foreign.map((l) => (p(l).match(/worktree add (?:--detach )?(\S+)/) ?? [])[1] ?? '')
+    // The repair round's agents must not reuse the fixer's or verifier's path (#3749), and
+    // implement-verify leaves its worktrees under .claude/worktrees/, so a row it
+    // held must not be repaired at a path that still exists.
+    check('foreign unit: four worktree paths under its root, apart from implement-verify\'s',
+      new Set(paths).size === 4 && paths.every((x) => x.startsWith('/clones/other/.claude/worktrees/repair-round/')), paths)
+    const plan = Object.fromEntries((r.result.finalisePlan ?? []).map((e) => [e.unit, e]))
+    check('landing plan names each unit\'s repository and clone',
+      plan.a?.repo === 'run/repo' && plan.a?.root === '/clones/run' && plan.b?.repo === 'other/repo' && plan.b?.root === '/clones/other/'
+        && plan.b?.head_sha === 'def5678', r.result.finalisePlan)
+    const row = r.result.rows?.find((x) => x.unit === 'b')
+    check('the row names the unit\'s repository, clone and base',
+      row?.repo === 'other/repo' && row?.root === '/clones/other/' && row?.base === 'origin/dev', row)
+    // No git or gh command in the brief may fall back to one run-level repository.
+    const f = p('finalise')
+    check('finalise runs git and gh per entry', f.includes('git -C <root> push origin <head_sha>:') && f.includes('gh pr list -R <repo>')
+      && f.includes('gh pr edit -R <repo>') && !/\bgit (?!-C <root>)(?:fetch|push|log|merge-base)\b/.test(f) && !/\bgh pr (?:list|edit) (?!-R <repo>)/.test(f), f)
+    // The run's own clone, spelled with or without a trailing slash (#4235).
+    for (const [runRoot, unit] of [
+      ['/clones/run', { root: '/clones/run/' }], ['/clones/run/', { root: '/clones/run' }],
+      ['/clones/run', { repo: 'run/repo', root: '/clones/run/' }],
+    ]) {
+      const s = await run({ ...two, root: runRoot, units: [{ ...two.units[0], repo: undefined, ...unit }] }, (k, u) => (k === 'fix' ? fix(u) : k === 'verify' ? verdict(u, 'pass') : { pushed: [] }))
+      check(`run root ${runRoot} and unit ${JSON.stringify(unit)} are one clone`,
+        s.result.rows?.[0].status === 'PASS' && s.result.rows[0].root === runRoot && s.sent['fix:a']?.opts.isolation === 'worktree', s.result)
+    }
+    const shared = await run({ ...two, units: two.units.map((u) => ({ ...u, repo: 'other/repo', root: '/clones/other' })) }, () => fix('x'))
+    check('one branch twice in one repository still aborts', shared.result.reason === 'shared-branch' && shared.calls.length === 0, shared.result)
+    // A run with no repo of its own takes each unit's.
+    const none = await run({ units: [{ ...two.units[1] }], land: 'local' }, (k, u) => (k === 'fix' ? fix(u) : verdict(u, 'pass')))
+    check('no run-level repo is needed when the unit names its own', none.result.rows?.[0].repo === 'other/repo' && none.result.rows[0].status === 'PASS', none.result)
+    for (const bad of [{ repo: 'other/repo' }, { root: '/clones/other' }, { repo: 'other/repo', root: 'clones/other' }]) {
+      const b = await run({ repo: 'run/repo', root: '/clones/run', units: [{ id: 'b', branch: 'fix/b', findings: [{ text: 'x' }], ...bad }] }, () => fix('x'))
+      check(`incomplete repo ${JSON.stringify(bad)} aborts`, b.result.reason === 'incomplete-repo' && b.calls.length === 0, b.result)
+    }
   }
 }
 

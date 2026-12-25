@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Bash(gh issue view *), Bash(gh pr *), Bash(git fetch *), Bash(git diff *), Bash(git merge-base *), Bash(git rev-parse *), Bash(git worktree *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/land-held.sh *), Read, TodoWrite
 model: opus
 created: 2026-10-26
-modified: 2026-12-23
+modified: 2026-12-25
 reviewed: 2026-12-23
 ---
 
@@ -60,10 +60,10 @@ or `issues: [n, …]` as shorthand for one unit per issue. `pr: { assignee, labe
 A `sonnet` or `haiku` implementer is acceptable only because an opus verifier follows it.
 
 A unit may name its own repository with `repo` (`owner/name`) and `root` (absolute clone path),
-both or neither, so one run can span several repositories. Inheritance, worktrees and the
-`repair-round` limit: [references/multi-repo.md](references/multi-repo.md).
+both or neither, so one run of either template can span several repositories. Inheritance and
+worktrees: [references/multi-repo.md](references/multi-repo.md).
 
-`repair-round` units: `{ id, branch, base?, findings: [{ id?, severity, where?, text | problem, fix? }], brief?, issues?, gates?, labels?, fix? }`.
+`repair-round` units: `{ id, branch, findings: [{ id?, severity, where?, text | problem, fix? }], brief?, issues?, gates?, labels?, repo?, root?, base?, setup?, fix? }`.
 `fix` is a held row's report; with it `findings` may be empty: [Refused units](references/landing.md#refused-units).
 
 Without the `gh` CLI (a cloud session), pass the GitHub MCP wording, such as
@@ -134,7 +134,7 @@ verifier is a fresh agent working from refs, never the author; (d) the Verify/Re
 byte-identical in both files (`scripts/tests/test-templates.sh`); (e) Finalise is the only
 barrier, because push order on one remote needs every unit's final verdict; (f) a unit in another
 repository gets its prompts, worktrees and landing from its own `repo` and `root`, never the
-run's (the two-repository scenario in `scripts/tests/run-template.mjs`).
+run's (the two-repository scenarios in `scripts/tests/run-template.mjs`).
 
 Never `Workflow({resumeFromRunId})` to retry a few failed worktree agents — a resume re-runs
 agents that already succeeded and opens duplicate PRs (#1868). Re-dispatch the failed units fresh
