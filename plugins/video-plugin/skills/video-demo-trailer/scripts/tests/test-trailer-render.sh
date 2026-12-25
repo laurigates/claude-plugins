@@ -104,12 +104,13 @@ read -r card_db shot_db silent_db <<<"$levels"
 
 # A capture that writes no frame while the screen is still: green from 0 s, yellow from 5 s, and
 # nothing between. The Matroska file has no frame after 5 s either, under 8 s of sound.
+# still <video> <frames to keep> <audio codec>
 still() {
     ffmpeg -v error -y -f lavfi -i color=lime:s=320x180:r=30:d=5 -f lavfi -i color=yellow:s=320x180:r=30:d=4 \
         -f lavfi -i sine=f=440:d=8 -filter_complex "[0][1]concat=n=2,select='$2'[v]" -map '[v]' -map 2:a \
         -fps_mode vfr -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a "$3" "$1"
 }
-# PCM in the Matroska file: some builds start the picture 23 ms late to make room for AAC's priming.
+# PCM in the Matroska file: AAC starts 23 ms early, and ffmpeg 6.1 then moves the picture 23 ms later.
 still "$work/still.mkv" 'eq(n,0)+eq(n,150)' pcm_s16le
 still "$work/still2.mp4" 'eq(n,0)+eq(n,150)+eq(n,240)' aac
 echo '{"t": 5, "event": "click"}' | tee "$work/still.jsonl" >"$work/still2.jsonl"
@@ -121,8 +122,9 @@ colour() {
     read -r r g b <<<"$(pixel "$1" "$2" 160 60)"
     if ((g > 200 && r < 60 && b < 60)); then echo green; elif ((g > 200 && r > 200)); then echo yellow; else echo "$r/$g/$b"; fi
 }
-# Shots at several offsets from the click: recording, from, to, then <time>=<colour> pairs.
-while read -r rec from to want; do
+# Shots at several offsets from the click: recording, from, to, then <time>=<colour> pairs. On
+# descriptor 3, because ffmpeg reads its standard input and would eat the lines that follow.
+while read -r rec from to want <&3; do
     echo "{\"size\": \"320x180\", \"parts\": [{\"recording\": \"$rec\", \"event\": \"click\", \"from\": $from, \"to\": $to}]}" >"$work/s.json"
     expect "$rec $from to $to: assemble" 0 '^STATUS=(OK|WARN)$' -- assemble "$work/s.json" --dir "$work" --out "$work/s.mp4" --preset ultrafast
     got=""
@@ -130,7 +132,7 @@ while read -r rec from to want; do
     n=$(frames "$work/s.mp4") planned=$(awk -v a="$from" -v b="$to" 'BEGIN { printf "%d", (b - a) * 30 + 0.5 }')
     [[ ${got# } == "$want" && $n == "$planned" ]] && ok "$rec $from to $to: the picture at each moment, all $n frames" ||
         bad "$rec $from to $to: wanted $want in $planned frames, got$got in $n"
-done <<'SHOTS'
+done 3<<'SHOTS'
 still -5 -2 0.1=green 2.3=green
 still -3 2 0.1=green 2.8=green 3.2=yellow
 still -0.1 2.7 0=green 0.3=yellow
@@ -160,6 +162,15 @@ expect "a recording whose sound starts late" 0 '^STATUS=OK$' -- \
 read -r before_db after_db <<<"$(level "$work/l.mp4" 0 0.8) $(level "$work/l.mp4" 1.2 1)"
 ((before_db < -60 && after_db > -30)) && ok "keeps its sound in place" || bad "wanted silence, tone; got $before_db $after_db dB"
 
+# A picture that starts 2 s into its recording turns blue at 5 s, 1 s into a shot from 4 s.
+ffmpeg -v error -y -itsoffset 2 -i "$work/game.mp4" -i "$work/game.mp4" -map 0:v -map 1:a -c copy -t 8 "$work/latepic.mkv"
+echo '{"size": "320x180", "parts": [{"recording": "latepic", "from": 4, "to": 7}]}' >"$work/latepic.json"
+expect "a recording whose picture starts late" 0 '^STATUS=OK$' -- \
+    assemble "$work/latepic.json" --dir "$work" --out "$work/p.mp4" --preset ultrafast
+got="$(pixel "$work/p.mp4" 0.6 160 60) $(pixel "$work/p.mp4" 1.4 160 60)"
+read -r r1 _ b1 r2 _ b2 <<<"$got"
+((r1 > 200 && b1 < 60 && r2 < 60 && b2 > 200)) && ok "keeps its picture in place" || bad "wanted red, then blue; got $got"
+
 # An ffmpeg that stops the picture of its finished video early, whatever the reason.
 mkdir "$work/bin"
 cat >"$work/bin/ffmpeg" <<STUB
@@ -181,10 +192,31 @@ expect "an output that would replace a recording is an error" 1 '^REASON=.*game\
 expect "so is one that would replace the storyboard" 1 '^REASON=.*sb\.json' -- \
     assemble "$work/sb.json" --dir "$work" --out "$work/sb.json"
 [[ $(cksum <"$work/game.mp4") == "$sum" ]] && ok "and the recording is untouched" || bad "game.mp4 was overwritten"
+sum=$(cksum <"$work/game.jsonl")
+expect "so is one that would replace an event log" 1 '^REASON=.*event log .*game\.jsonl' -- \
+    assemble "$work/sb.json" --dir "$work" --out "$work/game.jsonl"
+[[ $(cksum <"$work/game.jsonl") == "$sum" ]] && ok "and the log is untouched" || bad "game.jsonl was overwritten"
+echo '{"build": "abc123"}' >"$work/late.jsonl"
+expect "even a log no shot is anchored to" 1 '^REASON=.*event log .*late\.jsonl' -- \
+    assemble "$work/late.json" --dir "$work" --out "$work/late.jsonl"
 
 expect "the gate passes the trailer" 0 '^STATUS=OK$' -- check "$work/t.mp4" --storyboard "$work/sb.json"
 has "the gate reports loudness on target" '^LUFS=-1[56]\.|^LUFS=-17\.0'
 has "no share copy under the limit" '^SHARE_COPY=not_needed$'
+
+for cut in first second; do
+    expect "the $cut cut gets its smaller copy" 0 "^SHARE_COPY=$work/t-share\.mp4\$" -- check "$work/t.mp4" --share-max-mb 0.1
+done
+expect "a copy that is no longer needed" 0 '^SHARE_COPY=not_needed$' -- check "$work/t.mp4" --share-max-mb 5
+[[ ! -e $work/t-share.mp4 ]] && ok "is removed" || bad "t-share.mp4 of an earlier cut was kept"
+# A recording that has the name of the copy, over the limit and under it.
+for limit in 0.1 5; do
+    cp "$work/game.mp4" "$work/t-share.mp4"
+    expect "a recording named like the copy is an error (limit $limit MB)" 1 '^REASON=.*t-share\.mp4' -- \
+        check "$work/t.mp4" --share-max-mb "$limit"
+    cmp -s "$work/game.mp4" "$work/t-share.mp4" && ok "and it is untouched" || bad "t-share.mp4 was replaced"
+done
+rm -f "$work/t-share.mp4"
 
 expect "the gate fails a wrong duration" 1 'TYPE=duration' -- check "$work/t.mp4" --seconds 20-30
 expect "the gate fails an unexpected codec" 1 'TYPE=codec' -- check "$work/t.mp4" --codec av1
