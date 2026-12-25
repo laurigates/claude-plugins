@@ -127,6 +127,8 @@ Run:
 just install-antigravity-agents   # projects and installs all 21 marketplace subagents
 ```
 
+An agent of your own with the name of ours is left alone and listed as `KEPT=`.
+
 ### Frontmatter Mapping
 
 | Claude Code (`<name>.md`) | Antigravity CLI (`agent.md`) | Notes |

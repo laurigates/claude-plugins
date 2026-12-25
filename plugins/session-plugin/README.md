@@ -504,7 +504,7 @@ back to its LLM-re-read behaviour.
 |---|---|---|
 | `claude-code` | `<home>/.claude/projects/<slug>/<session-id>.jsonl` | Always tried first |
 | `pi` | The file named by `PI_SESSION_FILE` (`~/.pi/agent/sessions/--<cwd-slug>--/<ts>_<id>.jsonl`), whose line 1 is a `{"type":"session",…}` header | The Claude lookup found nothing |
-| `opencode` | `opencode export "$OPENCODE_SESSION_ID"`, run in the project dir; the OpenCode adapter sets the variable to the raw `ses_…` id | Neither the Claude lookup nor pi found anything, and `opencode` is on `PATH` |
+| `opencode` | `opencode export "$OPENCODE_SESSION_ID"` (`opencode session export` in OpenCode 2), run in the project dir; the OpenCode adapter, or OpenCode 2 itself, sets the variable to the raw `ses_…` id | Neither the Claude lookup nor pi found anything, and `opencode` is on `PATH` |
 
 The pi window is the sibling `*.jsonl` files in that directory, excluding any
 whose header carries `parentSession`: subagent, fork and `/new` sessions share
@@ -520,7 +520,7 @@ The OpenCode window comes from `opencode session list --format json -n <N>`,
 which lists the project's root sessions, so subagent sessions are left out; an
 export whose `info.parentID` is set is dropped as well. Each session is read
 with `opencode export <id>` and must report that `id` in `info.id`. Commands
-come from `bash` tool parts and hot files from `edit`/`write` tool parts with
+come from `bash` tool parts (`shell` in OpenCode 2) and hot files from `edit`/`write` tool parts with
 `state.status` `completed`, since a failed edit is recorded with status
 `error`. Every CLI call starts an OpenCode instance, so a full window costs one
 start per session. A failed listing leaves the current session as the whole

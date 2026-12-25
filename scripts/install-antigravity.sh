@@ -5,7 +5,8 @@
 #
 # Runs export-antigravity.sh into a disposable temp dir, then copies agents/
 # and hooks into <target>. The installation is ADDITIVE: the user's own
-# agents and hooks under <target> are preserved.
+# agents and hooks under <target> are preserved, also an agent with the name of
+# ours (KEPT=), through harness.py's install record.
 #
 # SKILLS ARE NOT INSTALLED VIA COPYING. They reach Antigravity CLI in place
 # via configure-antigravity.sh, which registers skills.json.
@@ -96,14 +97,10 @@ installed_hooks_count=0
 
 if [ "$install_agents" -eq 1 ] && [ -d "$install_tmp/agents" ]; then
     mkdir -p "$install_target/agents"
-    for agent_dir in "$install_tmp"/agents/*; do
-        if [ -d "$agent_dir" ]; then
-            name="$(basename "$agent_dir")"
-            mkdir -p "$install_target/agents/$name"
-            cp -R "$agent_dir/." "$install_target/agents/$name/"
-            installed_agents_count=$((installed_agents_count + 1))
-        fi
-    done
+    placed="$(python3 "$install_script_dir/harness.py" install agy "$install_tmp/agents" "$install_target/agents")"
+    printf '%s\n' "$placed"
+    kept="$(sed -n 's/^KEPT_COUNT=//p' <<<"$placed")"
+    installed_agents_count=$(( $(find "$install_tmp/agents" -name agent.md | wc -l) - kept ))
 fi
 
 if [ "$install_hooks" -eq 1 ] && [ -f "$install_tmp/hooks.json" ]; then

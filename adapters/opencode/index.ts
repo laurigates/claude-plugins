@@ -1,16 +1,21 @@
 /**
  * OpenCode binding for the skill-discovery core (ADR-0022, DESIGN §4, #2091).
+ * The default export serves both majors: this file is the OpenCode 1 half,
+ * v2.ts the OpenCode 2 half (#4173), shared.ts what they have in common.
  *
- * Consumer wiring (adapters/README.md): step 1 is always
+ * Consumer wiring (adapters/README.md): under OpenCode 1, step 1 is always
  * `cd <checkout>/adapters && bun install` — this file resolves
  * @opencode-ai/plugin from adapters/node_modules (OpenCode's
  * background-install into config dirs does not cover a checkout-resident
  * plugin). Then, in opencode.json:
  *
  *   {
- *     "plugin": [["<path-to>/adapters/opencode/index.ts", { "k": 5, "pins": [] }]],
+ *     "plugin": [["<path-to>/adapters/opencode", { "k": 5, "pins": [] }]],
  *     "permission": { "skill": "deny" }
  *   }
+ *
+ * OpenCode 2 accepts only a directory there, and still reads this OpenCode 1
+ * shape of `plugin` and `permission`.
  *
  * Native-listing suppression (§4.3): the PRIMARY mechanism is the
  * consumer-side `"permission": { "skill": "deny" }` line above — a
@@ -31,37 +36,24 @@
  * (session-nudges.ts, #2802).
  */
 
-import { basename, dirname, isAbsolute, resolve } from "node:path";
 import type { Hooks, Plugin, ToolDefinition } from "@opencode-ai/plugin";
-import {
-  type ClaudeEnvState,
-  createClaudeEnvState,
-  deriveSessionId,
-  realpathOrResolve,
-  recordSkillDir,
-  rewriteClaudeEnvCommand,
-} from "../core/claude-env.ts";
-import {
-  AVAILABLE_SKILLS_OPEN,
-  buildIndex,
-  DEFAULT_K,
-  isUnknownPluginWarning,
-  renderInjectedBlock,
-  renderToolResult,
-  SEARCH_SKILLS_TOOL_DESCRIPTION,
-  type SkillEntry,
-  type SkillIndex,
-  scanLocalSkills,
-  scanSkills,
-  stripAvailableSkillsBlocks,
-} from "../core/index.ts";
+import { SEARCH_SKILLS_TOOL_DESCRIPTION } from "../core/index.ts";
 import { DEFAULT_REPO_ROOT, type OpencodeBindingConfig, resolveOptions } from "./config.ts";
 import { createSessionNudges, type NudgeClient, nodeExec } from "./session-nudges.ts";
+import {
+  createSkillSource,
+  handleClaudeEnvToolExecute,
+  LOG_PREFIX,
+  resolvePins,
+  withoutNativeSkills,
+} from "./shared.ts";
+import { setup } from "./v2.ts";
 
-const LOG_PREFIX = "[skill-discovery]";
+/** OpenCode 2 lists and logs the plugin under this id. */
+const PLUGIN_ID = "claude-plugins.skill-discovery";
 
 /**
- * The one runtime dependency. Type-only imports above are erased at
+ * The one runtime dependency, needed under OpenCode 1 only. Type-only imports above are erased at
  * transpile time, so a missing adapters/node_modules surfaces exactly here —
  * rethrown with an explicit remedy instead of a bare resolution stack
  * (DESIGN §4.1).
@@ -80,128 +72,14 @@ export async function loadToolApi(
   }
 }
 
-/** Pins are ids ("plugin:skill") resolved against the index; unknown pins warn and skip (§3.4). */
-export function resolvePins(
-  ids: string[],
-  entries: SkillEntry[],
-): { pins: SkillEntry[]; unknown: string[] } {
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const pins: SkillEntry[] = [];
-  const unknown: string[] = [];
-  for (const id of ids) {
-    const entry = byId.get(id);
-    if (entry) pins.push(entry);
-    else unknown.push(id);
-  }
-  return { pins, unknown };
-}
-
-interface PluginState {
-  index: SkillIndex;
-  pins: SkillEntry[];
-}
-
-/** The harness name the unresolved-directory reason gives the model. */
-const HARNESS = "OpenCode";
-
-/**
- * tool.execute.before body for the Claude Code variables (core/claude-env.ts).
- * A `read` of a SKILL.md records its directory (OpenCode's read tool takes
- * `filePath` and resolves a relative one against the instance directory). A
- * `bash` call referencing a variable has `output.args.command` rewritten IN
- * PLACE: session/tools.ts (verified at v1.18.3) passes the same `args` object
- * to the trigger and then to `item.execute`, so reassigning `output.args` is
- * silently discarded. An unresolvable or ambiguous skill directory THROWS:
- * the trigger runs the hook inside `Effect.promise`, so the rejection fails
- * the tool call before it runs and the model receives the reason — the same
- * path OpenCode's documented env-protection example and the generated hook
- * plugins (scripts/generate-opencode-hook-plugins.py) use to block a call.
- *
- * Unlike pi, OpenCode keeps the mutated `args` as the tool part's input, so
- * the prepended `export` line is visible in the transcript. OpenCode's shell
- * permission scan collects only tree-sitter `command` nodes, and `export …`
- * parses as a `declaration_command`, so the line adds no permission pattern.
- */
-export function handleClaudeEnvToolExecute(
-  input: { tool: string; sessionID: string },
-  output: { args: Record<string, unknown> },
-  state: ClaudeEnvState,
-  indexedDirs: () => readonly string[],
-  directory: string,
-  exists?: (path: string) => boolean,
-  realpath: (path: string) => string = realpathOrResolve,
-): void {
-  const args = output.args;
-  if (input.tool === "read") {
-    const filePath = args?.filePath;
-    if (typeof filePath === "string" && basename(filePath) === "SKILL.md") {
-      const absolute = isAbsolute(filePath) ? filePath : resolve(directory, filePath);
-      recordSkillDir(state.readDirs, dirname(absolute));
-    }
-    return;
-  }
-  if (input.tool !== "bash") return;
-  const command = args?.command;
-  if (typeof command !== "string") return;
-  const rewrite = rewriteClaudeEnvCommand(
-    command,
-    state,
-    indexedDirs,
-    { sessionId: deriveSessionId(input.sessionID) },
-    HARNESS,
-    exists,
-    realpath,
-  );
-  if (rewrite === undefined) return;
-  if ("reason" in rewrite) throw new Error(rewrite.reason);
-  args.command = rewrite.command;
-}
-
-function collectIndexedDirs(repoRoot: string, projectRoot: string): string[] {
-  const dirs: string[] = [];
-  const seen = new Set<string>();
-  const add = (skillPath: string) => {
-    const dir = dirname(skillPath);
-    const key = realpathOrResolve(dir);
-    if (seen.has(key)) return;
-    seen.add(key);
-    dirs.push(dir);
-  };
-  for (const entry of scanLocalSkills(projectRoot).entries) add(entry.path);
-  for (const entry of scanSkills(repoRoot).entries) add(entry.path);
-  return dirs;
-}
-
-/**
- * Named Plugin export (§4.1): OpenCode resolves the path-like spec relative
- * to the declaring config file and calls every exported Plugin-typed const.
- */
+/** The OpenCode 1 plugin (§4.1), the `server` half of the default export. */
 export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
   const { config, warnings } = resolveOptions(options);
   for (const warning of warnings) console.warn(`${LOG_PREFIX} ${warning}`);
 
   const tool = await loadToolApi();
 
-  // Heavy work (index build) is lazy and memoized: the factory returns
-  // fast, and a build failure surfaces on first use, not at plugin load.
-  let statePromise: Promise<PluginState> | null = null;
-  const getState = (): Promise<PluginState> => {
-    statePromise ??= (async () => {
-      const index = await buildIndex({
-        repoRoot: config.repoRoot,
-        projectRoot: input.directory,
-        plugins: config.plugins,
-        embed: { endpoint: config.endpoint, model: config.model },
-      });
-      for (const warning of index.warnings.filter(isUnknownPluginWarning)) {
-        console.warn(`${LOG_PREFIX} ${warning}`);
-      }
-      const { pins, unknown } = resolvePins(config.pins, index.entries);
-      for (const id of unknown) console.warn(`${LOG_PREFIX} unknown pin "${id}" skipped`);
-      return { index, pins };
-    })();
-    return statePromise;
-  };
+  const skills = createSkillSource(config, input.directory);
 
   // §4.4 informational (non-gating) version probe: a user debugging
   // "why no injected block" gets an answer without us gating behavior on
@@ -224,21 +102,6 @@ export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
   // so the latest user-message text is captured in messages.transform
   // (which sees the full message array) into this closure slot.
   let latestUserMessage: string | null = null;
-  let pushFailureLogged = false;
-
-  // One plugin instance serves every session of an OpenCode instance, so the
-  // read history behind ${CLAUDE_SKILL_DIR} is keyed by session. The indexed
-  // skill directories (scan only, no embeddings) are built on first need.
-  const claudeEnvBySession = new Map<string, ClaudeEnvState>();
-  let indexedDirs: string[] | null = null;
-  const claudeEnvFor = (sessionID: string): ClaudeEnvState => {
-    let state = claudeEnvBySession.get(sessionID);
-    if (state === undefined) {
-      state = createClaudeEnvState();
-      claudeEnvBySession.set(sessionID, state);
-    }
-    return state;
-  };
 
   const sessionNudges = createSessionNudges({
     // The SDK client's methods are generic over request options; the nudges
@@ -263,24 +126,13 @@ export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
           k: tool.schema.number().int().min(1).max(20).optional(),
         },
         async execute(args, _ctx) {
-          const { index } = await getState();
-          const results = await index.search(args.query, args.k ?? DEFAULT_K);
-          return renderToolResult(results);
+          return skills.search(args.query, args.k);
         },
       }) satisfies ToolDefinition,
     },
 
     "tool.execute.before": async (toolInput, output) => {
-      handleClaudeEnvToolExecute(
-        toolInput,
-        output,
-        claudeEnvFor(toolInput.sessionID),
-        () => {
-          indexedDirs ??= collectIndexedDirs(config.repoRoot, input.directory);
-          return indexedDirs;
-        },
-        input.directory,
-      );
+      skills.rewriteToolCall(toolInput, output);
     },
 
     // Transcript hint for session-distill (#2725): distill-survey.sh reads the
@@ -327,55 +179,25 @@ export const SkillDiscoveryPlugin: Plugin = async (input, options) => {
       // `output.system` is silently discarded. Every change below mutates
       // the original array object (index writes / length=0 + push).
       //
-      // Defensive strip (§4.3 secondary): remove the native
-      // <available_skills>…</available_skills> span by SUBSTRING, keeping
-      // the rest of the element — upstream pre-joins the entire system
-      // prompt into ONE element before this hook fires, so dropping whole
-      // matching elements would delete the whole prompt. Elements that
-      // were nothing but the block are removed. v2-rewrite note:
-      // SkillGuidance drops <location> from the native block but keeps the
-      // <available_skills> tag this scan matches — re-check at cutover
-      // (#2094).
-      const kept: string[] = [];
-      for (const element of output.system) {
-        if (!element.includes(AVAILABLE_SKILLS_OPEN)) {
-          kept.push(element);
-          continue;
-        }
-        const stripped = stripAvailableSkillsBlocks(element);
-        if (stripped.trim().length > 0) kept.push(stripped);
-      }
+      // Defensive strip (§4.3 secondary) of the native skill listing.
+      const kept = output.system.flatMap((element) => withoutNativeSkills(element) ?? []);
       output.system.length = 0;
       output.system.push(...kept);
 
       // session-plugin's spinup context, until the session settles (#2802).
       sessionNudges.injectSpinup(transformInput.sessionID, output.system);
 
-      try {
-        const { index, pins } = await getState();
-        const ranked =
-          latestUserMessage === null
-            ? [] // first turn with no captured message: inject pins only
-            : await index.search(latestUserMessage, config.k, {
-                excludeIds: pins.map((pin) => pin.id),
-              });
-        // Nothing selected (no pins, no captured message or no ranked
-        // hits): inject nothing — an empty <available_skills> block with
-        // the "listed above" trailer would be self-contradictory, and
-        // search_skills remains the routing surface.
-        if (pins.length + ranked.length > 0) {
-          output.system.push(renderInjectedBlock(pins, ranked, config.k));
-        }
-      } catch (error) {
-        // Push is best-effort by design; the pull tool remains the recourse.
-        if (!pushFailureLogged) {
-          pushFailureLogged = true;
-          console.warn(`${LOG_PREFIX} push injection failed: ${String(error)}`);
-        }
-      }
+      const block = await skills.injectedBlock(latestUserMessage);
+      if (block !== undefined) output.system.push(block);
     },
   };
   return hooks;
 };
 
-export type { OpencodeBindingConfig };
+/**
+ * One entry for both majors: OpenCode 1 (1.18.29 and later) calls
+ * `server(input, options)`, OpenCode 2 calls `setup(ctx)`.
+ */
+export default { id: PLUGIN_ID, server: SkillDiscoveryPlugin, setup };
+
+export { handleClaudeEnvToolExecute, type OpencodeBindingConfig, resolvePins };

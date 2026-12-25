@@ -4,8 +4,8 @@
 #
 # Runs export-opencode.sh into a disposable temp dir, then copies agents/,
 # plugins/ (generated hook plugins), and hook-scripts/ into <target>. The copy
-# is ADDITIVE: the user's own agents/plugins under <target> are preserved
-# (no rm -rf of the target trees).
+# is ADDITIVE: the user's own agents/plugins under <target> are preserved, also
+# an agent with the name of ours (KEPT=), through harness.py's install record.
 #
 # SKILLS ARE NOT INSTALLED (#2094). They reach OpenCode through the adapter,
 # which configure-opencode.sh wires into opencode.json — see
@@ -94,16 +94,10 @@ trap 'rm -rf "$install_tmp"' EXIT
 
 "$install_script_dir/export-opencode.sh" "$install_tmp" ${install_plugin_args[@]+"${install_plugin_args[@]}"} >/dev/null
 
-mkdir -p "$install_target/agents"
-cp -R "$install_tmp/agents/." "$install_target/agents/"
-
 # Generated hook plugins (plugins/<plugin>-hooks.js) resolve their scripts via
-# ../hook-scripts/<plugin>/, so the two trees must travel together.
-if [ -d "$install_tmp/plugins" ]; then
-    mkdir -p "$install_target/plugins" "$install_target/hook-scripts"
-    cp -R "$install_tmp/plugins/." "$install_target/plugins/"
-    cp -R "$install_tmp/hook-scripts/." "$install_target/hook-scripts/"
-fi
+# ../hook-scripts/<plugin>/, so the two trees travel together in one install.
+mkdir -p "$install_target/agents"
+python3 "$install_script_dir/harness.py" install opencode "$install_tmp" "$install_target"
 
 install_agents="$(find "$install_target/agents" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
 # plugins/ is absent when no hook plugin was ever installed here; find's exit 1

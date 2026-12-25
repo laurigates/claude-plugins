@@ -961,8 +961,8 @@ make_named_skill() {
 # register script and the page that says what qualifies; that page keeps the two
 # gates (deny file, cold read) and never files an issue per finding.
 DISTILL_OK='Run distill-survey.sh. --process routes to .claude/skills/. Under
---orchestrated return DEFERRED: lines. Promote through
-git clone --depth 1 --single-branch, see shared-checkout-branch-isolation and
+--orchestrated return DEFERRED: lines. Promote
+through git clone --depth 1 --single-branch, see shared-checkout-branch-isolation and
 git-plugin:git-coworker-check. Record a [GAP] with coverage-gap-register.sh,
 per references/coverage-gaps.md.'
 GAPS_OK='Write the deny file, then run agent-patterns-plugin:cold-read-gate.'

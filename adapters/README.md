@@ -22,7 +22,7 @@ OpenCode binding (`opencode/`) in
 | `CUTOVER.md` | The #2093/#2094 gate: measurement procedure, the frozen threshold + provenance, the hybrid-integrity guards, and the refuted gate constructions |
 | `eval/` | `tasks.json` (committed golden task set, k=5), `run-eval.ts` runner, ranker seam (`hybrid \| bm25Only \| embeddingOnly \| random(seed) \| oracle \| nameSubstring \| descriptionSubstring`), baseline derivation (the export-opencode glob, computed offline; the pi arm reports `BASELINE_ARM=ABSENT` since #2093 removed `pi/tiers.yaml`), `results/` (gitignored per-run output) |
 | `pi/` | pi binding (#2090) — default-exported extension factory: `search_skills` pull tool + `before_agent_start` push injection, `AskUserQuestion` tool, `skill-discovery.json` config |
-| `opencode/` | OpenCode binding (#2091) — named `SkillDiscoveryPlugin` plugin: `search_skills` tool (pull), `experimental.chat.system.transform` push injection + defensive listing strip, `experimental.chat.messages.transform` ranking-input capture, `tool.execute.before` Claude Code variable rewrite (#2662), `[path, options]` tuple config |
+| `opencode/` | OpenCode binding (#2091); one default export serves OpenCode 1 (`index.ts`) and OpenCode 2 (`v2.ts`, #4173), with the common half in `shared.ts`. The OpenCode 1 plugin: `search_skills` tool (pull), `experimental.chat.system.transform` push injection + defensive listing strip, `experimental.chat.messages.transform` ranking-input capture, `tool.execute.before` Claude Code variable rewrite (#2662), `[path, options]` tuple config |
 | `tests/` | `bun test` suites: frontmatter diff vs `Bun.YAML`, BM25 goldens + committed `rank_bm25` fixture, indexer over the mini-marketplace fixture, cache, fusion, embeddings fallback matrix, eval meta-tests, the Claude-variable sweep over every foreign-visible skill (`claude-env.test.ts`) |
 
 There is **no build step**: `tsconfig.json` is `noEmit` and both harnesses
@@ -205,7 +205,8 @@ cd <checkout>/claude-plugins/adapters && bun install
 The plugin file resolves `@opencode-ai/plugin` from `adapters/node_modules`
 — OpenCode's background-install into config dirs does not cover a
 checkout-resident plugin. A missing install surfaces as an explicit
-"run `bun install` in `<checkout>/adapters`" error at plugin load.
+"run `bun install` in `<checkout>/adapters`" error at plugin load. OpenCode 2
+needs no install: its half of the binding imports nothing from OpenCode.
 
 Step 2 — wire the plugin (path-like specs resolve relative to the declaring
 config file; the tuple form carries the options):
@@ -213,7 +214,7 @@ config file; the tuple form carries the options):
 ```jsonc
 // opencode.json
 {
-  "plugin": [["./../claude-plugins/adapters/opencode/index.ts", { "k": 5, "pins": [] }]],
+  "plugin": [["./../claude-plugins/adapters/opencode", { "k": 5, "pins": [] }]],
   "permission": { "skill": "deny" }
 }
 ```
@@ -268,6 +269,11 @@ config file; the tuple form carries the options):
   `opencode export` to read the session (#2725).
   See [`docs/opencode-export.md`](../docs/opencode-export.md) § Claude Code
   variables in OpenCode.
+- **OpenCode 2** gets the same behaviour from `opencode/v2.ts`. The hook names
+  above are OpenCode 1's; there it is `ctx.tool.transform` for the tool (listed
+  directly, not only in Code Mode), `ctx.tool.hook("execute.before")` for the
+  rewrite and `ctx.session.hook("context")` for the push. That hook sees the
+  messages and the system prompt together, so the ranking is never a turn stale.
 
 ## Project-local skills
 

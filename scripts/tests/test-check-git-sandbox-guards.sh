@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2015  # file-level: `[ -n ] && [ -d ] || die` is a guard, not if-then-else (must precede the first command)
+# shellcheck disable=SC2015,SC2016  # file-level: a quoted $ is fixture text; `[ -n ] && [ -d ] || die` is a guard, not if-then-else (must precede the first command)
 # Regression tests for scripts/check-git-sandbox-guards.sh (issue #1692).
 #
 # Run: bash scripts/tests/test-check-git-sandbox-guards.sh
@@ -36,7 +36,7 @@ echo "=== check-git-sandbox-guards regression tests ==="
 
 # 1. Unguarded `mktemp -d` feeding `git -C "$VAR" init` → FLAGGED.
 d1="$WORK/unguarded"; mkdir -p "$d1"
-cat > "$d1/test-bad.sh" <<'EOF'
+cat > "$d1/bad.sh" <<'EOF'
 #!/usr/bin/env bash
 SBX=$(mktemp -d)
 git -C "$SBX" init -q -b main
@@ -45,7 +45,7 @@ assert_count "unguarded mktemp -d + git -C is flagged" 1 "$d1"
 
 # 2. Same script, but guarded on the assignment line → NOT flagged.
 d2="$WORK/guarded"; mkdir -p "$d2"
-cat > "$d2/test-good.sh" <<'EOF'
+cat > "$d2/good.sh" <<'EOF'
 #!/usr/bin/env bash
 SBX=$(mktemp -d) || { echo "mktemp -d failed" >&2; exit 1; }
 git -C "$SBX" init -q -b main
@@ -54,7 +54,7 @@ assert_count "guarded mktemp -d (|| exit) is not flagged" 0 "$d2"
 
 # 3. Guarded via a [ -n "$VAR" ] test on a following line → NOT flagged.
 d3="$WORK/guarded-test"; mkdir -p "$d3"
-cat > "$d3/test-good2.sh" <<'EOF'
+cat > "$d3/good2.sh" <<'EOF'
 #!/usr/bin/env bash
 SBX=$(mktemp -d)
 [ -n "$SBX" ] && [ -d "$SBX" ] || exit 1
@@ -64,7 +64,7 @@ assert_count "guarded mktemp -d ([ -n ] next line) is not flagged" 0 "$d3"
 
 # 4. A temp FILE (mktemp without -d) in a git script → NOT flagged (can't be a repo/cd target).
 d4="$WORK/tempfile"; mkdir -p "$d4"
-cat > "$d4/test-file.sh" <<'EOF'
+cat > "$d4/file.sh" <<'EOF'
 #!/usr/bin/env bash
 TMP=$(mktemp)
 git init -q
@@ -74,7 +74,7 @@ assert_count "unguarded mktemp (file, no -d) is not flagged" 0 "$d4"
 
 # 5. Unguarded `mktemp -d` in a script with NO git op at all → NOT flagged.
 d5="$WORK/nogit"; mkdir -p "$d5"
-cat > "$d5/test-nogit.sh" <<'EOF'
+cat > "$d5/nogit.sh" <<'EOF'
 #!/usr/bin/env bash
 SBX=$(mktemp -d)
 cp foo "$SBX/"
@@ -84,7 +84,7 @@ assert_count "unguarded mktemp -d with no git op is not flagged" 0 "$d5"
 # 6. Unguarded `mktemp -d` reaching git via a loop variable (indirection) → FLAGGED
 #    (the file-level gate catches this even though the var is used indirectly).
 d6="$WORK/indirect"; mkdir -p "$d6"
-cat > "$d6/test-indirect.sh" <<'EOF'
+cat > "$d6/indirect.sh" <<'EOF'
 #!/usr/bin/env bash
 A=$(mktemp -d)
 B=$(mktemp -d)
@@ -94,7 +94,7 @@ assert_count "unguarded mktemp -d reaching git via a loop var is flagged" 2 "$d6
 
 # 7. `git init --bare "$VAR"` with an unguarded dir → FLAGGED.
 d7="$WORK/bare"; mkdir -p "$d7"
-cat > "$d7/test-bare.sh" <<'EOF'
+cat > "$d7/bare.sh" <<'EOF'
 #!/usr/bin/env bash
 ORIGIN=$(mktemp -d)
 git init -q --bare "$ORIGIN"
@@ -148,15 +148,12 @@ assert_count "unset GIT_DIR after the first git command is flagged" 1 "$d11"
 d12="$WORK/r2-string"; mk_suite "$d12" test-x.sh 'assert_deny "git commit on main" "git commit -m x"'
 assert_count "git quoted in a test-case string is not flagged" 0 "$d12"
 
-# 13. A hook script named test-*.sh that the manifest registers → NOT flagged;
-#     the same file outside a plugin's hooks/ dir → NOT flagged (rule 2 is scoped).
+# 13. A hook script named test-*.sh that the manifest registers → NOT flagged.
 d13="$WORK/r2-registered"; mk_suite "$d13" test-verification.sh "$SBX_LINES"
 mkdir -p "$d13/plugins/hooks-plugin/.claude-plugin"
 printf '{"hooks":{"TaskCompleted":[{"hooks":[{"type":"command","command":"bash hooks/test-verification.sh"}]}]}}\n' \
   > "$d13/plugins/hooks-plugin/.claude-plugin/plugin.json"
-mkdir -p "$d13/plugins/other-plugin/scripts"
-printf '#!/usr/bin/env bash\n%s\n' "$SBX_LINES" > "$d13/plugins/other-plugin/scripts/test-y.sh"
-assert_count "registered hook script and out-of-scope suite are not flagged" 0 "$d13"
+assert_count "registered hook script is not flagged" 0 "$d13"
 
 # 14. A suite in a plugin other than hooks-plugin, no unset → FLAGGED (#3080).
 d14="$WORK/r2-other-plugin"; mk_suite "$d14" test-z.sh "$SBX_LINES" session-plugin
@@ -173,6 +170,38 @@ printf '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"bash hook
   > "$d16/plugins/git-plugin/hooks/hooks.json"
 assert_count "test-*.sh registered in another plugin's hooks.json is not flagged" 0 "$d16"
 
+# Rule 2 outside hooks/ (#4173): any test-*.sh suite that creates a repo.
+mk_other() { # mk_other <root> <path> <body>
+  mkdir -p "$1/$(dirname "$2")"
+  printf '#!/usr/bin/env bash\nset -euo pipefail\n%s\n' "$3" > "$1/$2"
+}
+UNSET='unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR'
+
+# 16a. Suites elsewhere, with no unset → FLAGGED, also inside a one-line function.
+d16a="$WORK/r2-anywhere"
+mk_other "$d16a" plugins/x-plugin/skills/y/scripts/tests/test-a.sh "$SBX_LINES"
+mk_other "$d16a" scripts/tests/test-b.sh 'repo() { mkdir -p "$1" && git -C "$1" -c init.defaultBranch=main init -q; }'
+mk_other "$d16a" scripts/tests/test-c.sh 'if git init -q "$1"; then :; fi'
+mk_other "$d16a" scripts/tests/test-d.sh 'until git clone -q "$1" "$2"; do sleep 1; done'
+assert_count "suites outside hooks/ creating a repo without unset are flagged" 4 "$d16a"
+
+# 16b. Unset first, itself or in a fixture file it sources, or per command → NOT flagged.
+d16b="$WORK/r2-anywhere-ok"
+mk_other "$d16b" scripts/tests/test-a.sh "$UNSET
+$SBX_LINES"
+mk_other "$d16b" scripts/tests/fixture.sh "$UNSET"
+mk_other "$d16b" scripts/tests/test-b.sh '. "$(dirname "$0")/fixture.sh"
+'"$SBX_LINES"
+mk_other "$d16b" scripts/tests/test-c.sh 'env -u GIT_DIR -u GIT_WORK_TREE git -C "$1" init -q'
+assert_count "suites that clear GIT_DIR themselves, by source or per command are not flagged" 0 "$d16b"
+
+# 16c. A suite that creates no repo, and one that only mentions `git init` → NOT flagged.
+d16c="$WORK/r2-anywhere-nogit"
+mk_other "$d16c" scripts/tests/test-a.sh 'git -C "$repo_root" log -1
+# then git init the fixture
+assert "tells the author to git init" true'
+assert_count "a suite that creates no repo is not flagged" 0 "$d16c"
+
 # 17. REASON= on ERROR names the first finding; absent on OK; both outputs satisfy
 #     the structured-output contract (#2760).
 CONTRACT="$SCRIPT_DIR/check-structured-output-contract.sh"
@@ -184,9 +213,9 @@ out_bad="$(bash "$LINTER" "$d6" 2>&1)"
 out_ok="$(bash "$LINTER" "$d2" 2>&1)"
 grep -q '^REASON=.*unguarded mktemp -d.* (+1 more)$' <<<"$out_bad" && r=true || r=false
 assert_true "ERROR output carries a bounded REASON= with the (+N more) suffix" "$r"
-grep -q '^REASON=unguarded_mktemp_dir: test-indirect.sh:2: unguarded mktemp -d' <<<"$out_bad" && r=true || r=false
+grep -q '^REASON=unguarded_mktemp_dir: indirect.sh:2: unguarded mktemp -d' <<<"$out_bad" && r=true || r=false
 assert_true "REASON= opens with the first row's TYPE= (#3165)" "$r"
-grep -q '^  - SEVERITY=ERROR TYPE=unguarded_mktemp_dir FILE=test-indirect.sh LINE=2 ' <<<"$out_bad" && r=true || r=false
+grep -q '^  - SEVERITY=ERROR TYPE=unguarded_mktemp_dir FILE=indirect.sh LINE=2 ' <<<"$out_bad" && r=true || r=false
 assert_true "rule-1 ISSUES rows carry TYPE=unguarded_mktemp_dir (#3165)" "$r"
 out_r2="$(bash "$LINTER" "$d9" 2>&1)"
 grep -q '^REASON=missing_git_dir_unset: plugins/hooks-plugin/hooks/test-x.sh:' <<<"$out_r2" && r=true || r=false

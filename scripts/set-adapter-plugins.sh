@@ -52,7 +52,7 @@ if [ "${sap_config#\~}" != "$sap_config" ]; then
 fi
 
 sap_plugins_json="$(printf '%s\n' "$@" | jq -R . | jq -sc 'map(select(length > 0))')"
-sap_entry="$sap_repo_root/adapters/opencode/index.ts"
+sap_entry="$sap_repo_root/adapters/opencode"
 
 echo "=== ADAPTER PLUGIN SCOPE ==="
 echo "HARNESS=$sap_harness"
