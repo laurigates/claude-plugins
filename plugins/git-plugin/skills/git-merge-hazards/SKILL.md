@@ -3,7 +3,7 @@ name: git-merge-hazards
 description: Traps in GitHub's merge machinery. Use when asked to merge a PR, merge the PRs, land a stacked or serial PR chain, merge over red CI, check a branch really landed, or clean up after merging.
 allowed-tools: Read, Grep, Glob, Bash(gh pr *), Bash(gh issue *), Bash(gh api *), Bash(git cherry *), Bash(git merge-tree *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git log *), Bash(git reflog *), Bash(git rebase *), Bash(git merge *), Bash(git checkout *), Bash(git worktree *), Bash(git diff *), Bash(git add *), Bash(git commit *), Bash(git -C *), Bash(git merge-base *), Bash(grep *), Bash(awk *), Bash(jq *), Bash(git push *), Bash(git fetch *), Bash(git cat-file *), Bash(sleep *), Bash(just *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh *), TodoWrite
 created: 2026-08-19
-modified: 2026-12-24
+modified: 2026-12-25
 reviewed: 2026-12-23
 ---
 
@@ -87,13 +87,14 @@ refused) from merely-present ones (`UNSTABLE` — plain `gh pr merge` works), so
 Merging over red needs **two** checks: `--json files` (config/docs can't break
 a compile) **and** the same tests already failing on `main`. Either alone is a
 guess — and a stale-green `main` lies, so check `createdAt` (2026-07: a "green"
-run was 21 days old; main hadn't compiled for three weeks).
+run was 21 days old; main hadn't compiled since).
 
 A `500` from the merge call may be GitHub, not the PR: run the stale-SHA control in
-[references/merge-endpoint-failures.md](references/merge-endpoint-failures.md) before changing the PR.
+[merge-endpoint-failures.md](references/merge-endpoint-failures.md) before changing the PR.
 
 Several PRs, ruleset requiring branches up to date: run `scripts/merge-chain.sh`
-(§6; Renovate PRs need `--include-bot-deps`); a plain merge leaves the rest `BEHIND`.
+(§6; Renovate PRs: `--include-bot-deps`; a red optional check: `--advisory-check`).
+A plain merge leaves the rest `BEHIND`.
 
 ## 5. A **negated** closing keyword still closes the issue
 
@@ -122,7 +123,7 @@ refuse post-review commits but GitHub's update-branch merge (2+ parents,
 committer `noreply@github.com`); your own `main` merge is an unreviewed
 resolution. Run `git rev-parse <ref>` as its own call; paste the
 full 40-character SHA into `--match-head-commit`
-(the merge guard refuses `$(…)`). A PR changing that bot goes last. See [references/serial-merge-chain.md](references/serial-merge-chain.md).
+(the merge guard refuses `$(…)`). A PR changing that bot goes last. See [serial-merge-chain.md](references/serial-merge-chain.md).
 
 ## Merge shepherd
 

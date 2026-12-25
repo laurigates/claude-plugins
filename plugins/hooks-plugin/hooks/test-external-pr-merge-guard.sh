@@ -1240,6 +1240,13 @@ ck_chain "bulk flags before the list, one stranger" DENY "$MC_STRANGER" "merge-c
 ck_chain "bulk flags without a PR list"      DENY "$MC_SELF" "merge-chain.sh --repo laurigates/claude-plugins --review-ts 2026-10-27T08:00:00Z $MC_BULK" "no --prs"
 ck_chain "--prs taken as the value of --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --rerun-refused --prs 219' "'219'"
 ck_chain "unquoted \$X after --rerun-refused" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 --rerun-refused $X' "unquoted"
+# --advisory-check and --no-update-branch (#4234) change how a listed PR merges, never whose.
+MC_ADV='--no-update-branch --advisory-check "claude-review / review (opus)" --advisory-check lint'
+ck_chain "advisory flags, self"              ALLOW "$MC_SELF" "merge-chain.sh $MC_ARGS $MC_ADV"
+ck_chain "advisory flags, one stranger"      DENY "$MC_STRANGER" "merge-chain.sh $MC_ADV $MC_ARGS" "#220"
+ck_chain "--prs taken as the value of --advisory-check" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --advisory-check --prs 219' "'219'"
+ck_chain "a PR list inside an advisory name" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --advisory-check "--prs 219"' "no --prs"
+ck_chain "unquoted \$X after --advisory-check" DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 --advisory-check $X' "unquoted"
 ck_chain "a flag neither side knows"         DENY "$MC_SELF" "merge-chain.sh $MC_ARGS --include-all yes" "not an argument"
 ck_chain "unquoted \$ARGS"                   DENY "$MC_SELF" 'merge-chain.sh --repo laurigates/claude-plugins --prs 219 $EXTRA' "unquoted"
 # An unquoted $HOME path is expanded since #3533 (see that section); any other
