@@ -10,6 +10,8 @@
 # The gather step is EXTRACTED from the workflow and run against a fixture tree.
 #
 # Usage: bash scripts/tests/test-golden-set-jobs.sh
+# The single-quoted strings are workflow expressions and Markdown to match literally.
+# shellcheck disable=SC2015,SC2016
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,7 +58,12 @@ facts = {
     "matrix": sweep["strategy"]["matrix"],
     "fail_fast": sweep["strategy"]["fail-fast"],
     "prompt_all": "canary_report" in claude["prompt"],
-    "prompt_one": "/evaluate:matrix ${{ matrix.skill }} " in claude["prompt"],
+    "prompt_one": "the canary `${{ matrix.skill }}`" in claude["prompt"],
+    "runs_one": '--skills "$SKILL"' in run(sweep, "run_model_matrix.py")
+                and step(sweep, "run_model_matrix.py")["env"]["SKILL"] == "${{ matrix.skill }}",
+    "capped": "--budget-usd " in run(sweep, "run_model_matrix.py"),
+    "no_credential": sweep["steps"][0]["with"]["persist-credentials"],
+    "claude_runs_nothing": not re.search(r"Task|Skill|Bash\((?!jq )", re.search(r'--allowedTools "([^"]*)"', claude["claude_args"]).group(1)),
     "names_per_job": all("matrix.slug" in n for n in uploads) and len(uploads) == 2,
     "result_name": uploads[0],
     "pattern": download[0]["pattern"],
@@ -75,7 +82,7 @@ facts = {
     "update_body": "--update-body" in run(report, "publish-agent-issue.sh"),
     "assert_if": step(report, "assert-issue-filed.sh")["if"],
     "close_if": step(report, "close-superseded-reports.sh")["if"],
-    "turns": int(re.search(r"--max-turns (\d+)", claude["claude_args"]).group(1)) >= 90,
+    "turns": int(re.search(r"--max-turns (\d+)", claude["claude_args"]).group(1)) >= 40,
     "sweep_issues": sweep["permissions"]["issues"],
     "sweep_publishes": publishes(sweep),
     "report_publishes": publishes(report),
@@ -107,6 +114,10 @@ check "slugs carry no slash" 0 "$(jq '[.include[].slug | select(contains("/"))] 
 check "sweep takes its matrix from gather" '${{ fromJSON(needs.gather.outputs.matrix) }}' "$(fact matrix)"
 check "one failed canary does not cancel the rest" false "$(fact fail_fast)"
 check "a sweep job is told its own canary" true "$(fact prompt_one)"
+check "the script runs that canary only" true "$(fact runs_one)"
+check "the script has a budget" true "$(fact capped)"
+check "the sessions find no GitHub credential" false "$(fact no_credential)"
+check "Claude only reads the results" true "$(fact claude_runs_nothing)"
 check "a sweep job is not given the whole canary table" false "$(fact prompt_all)"
 check "both artifacts are named per canary" true "$(fact names_per_job)"
 check "result artifact name" 'golden-result-${{ matrix.slug }}' "$(fact result_name)"
@@ -124,7 +135,7 @@ check "the join gets the previous report" true "$(fact previous_file)"
 check "a re-run updates the filed report" true "$(fact update_body)"
 check "the assertion skips only an updated report" "\${{ !cancelled() && steps.publish.outputs.action != 'updated' }}" "$(fact assert_if)"
 check "the old report closes only after a publish" 1 "$(fact close_if | grep -cF "steps.publish.outcome == 'success'")"
-check "each canary keeps at least 90 turns" true "$(fact turns)"
+check "each canary keeps at least 40 turns" true "$(fact turns)"
 check "sweep jobs cannot write issues" read "$(fact sweep_issues)"
 check "sweep jobs publish nothing" false "$(fact sweep_publishes)"
 check "the report job publishes" true "$(fact report_publishes)"

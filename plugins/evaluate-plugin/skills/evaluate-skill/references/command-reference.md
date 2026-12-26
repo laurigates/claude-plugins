@@ -18,5 +18,5 @@
 | `--create-evals` | Generate eval cases from SKILL.md analysis |
 | `--runs N` | Number of runs per eval case (default: 1) |
 | `--baseline` | Run without skill for comparison |
-| `--harness headless` | Real `claude -p` rollouts with the plugin loaded (default: `subagent`) |
+| `--harness subagent` | In-session subagent rollouts, for a machine where `claude -p` cannot run (default: `headless`, real `claude -p` children with the plugin loaded) |
 | `--triggers` / `--triggers-only` | Also / only run the `triggers` block's routing evals |

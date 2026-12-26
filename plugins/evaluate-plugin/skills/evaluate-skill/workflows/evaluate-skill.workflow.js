@@ -37,12 +37,12 @@
  *      an eval sweep that quietly evaluates 30 of 84 cells and reports a mean
  *      is worse than one that refuses.
  *
- * HARNESS. `args.harness` picks how a cell is rolled out: `subagent` (the
- * DEFAULT — the rollout agent performs the prompt itself with the SKILL.md as
- * context) or `headless` (opt-in — the rollout agent is a thin RUNNER that
- * calls rollout_headless.sh, which launches a real `claude -p` child with the
- * plugin loaded, so plugin loading, description routing, allowed-tools and
- * hooks are exercised). Either way it is one rollout agent per cell, so the
+ * HARNESS. `args.harness` picks how a cell is rolled out: `headless` (the
+ * DEFAULT — the rollout agent is a thin RUNNER that calls rollout_headless.sh,
+ * which launches a real `claude -p` child with the plugin loaded, so plugin
+ * loading, description routing, allowed-tools and hooks are exercised) or
+ * `subagent` (the rollout agent performs the prompt itself with the SKILL.md as
+ * context, for a machine where `claude -p` cannot run). Either way it is one rollout agent per cell, so the
  * agent budget is unchanged. Headless cells also yield a trace.json and a
  * workspace snapshot, which the grader passes to grade_deterministic.py so
  * trace/workspace checks are graded instead of harness-deferred.
@@ -84,11 +84,12 @@ const INLINE_FLOOR = 3
 const CONFIGS_WITH_BASELINE = ['with-skill', 'baseline']
 const CONFIGS_WITHOUT_BASELINE = ['with-skill']
 
-// The rollout harness. `subagent` stays the default; `headless` is opt-in
-// (`/evaluate:skill --harness headless`). Pass rates from the two are NOT
+// The rollout harness. `headless` is the default since the golden set has a
+// headless baseline (#2917); `subagent` is for a machine where `claude -p`
+// cannot run (`/evaluate:skill --harness subagent`). Pass rates from the two are NOT
 // comparable — record the harness in every result file.
 const HARNESSES = ['subagent', 'headless']
-const DEFAULT_HARNESS = 'subagent'
+const DEFAULT_HARNESS = 'headless'
 // The headless child's model and per-rollout spend cap. Haiku keeps a cell
 // cheap; rollout_headless.sh refuses to run uncapped without an explicit
 // EVAL_ALLOW_UNCAPPED=1.
@@ -500,7 +501,7 @@ if (pre.compliance === 'FAIL' || pre.compliance === 'ERROR') {
 // Headless needs `claude`, `jq` and `python3` on PATH. Refuse rather than
 // silently falling back to the subagent harness: a mixed run is not comparable.
 if (HARNESS === 'headless' && pre.headlessAvailable !== true) {
-  log('headless harness requested but `command -v claude jq python3` did not all resolve; abort')
+  log('headless harness: `command -v claude jq python3` did not all resolve; pass harness "subagent" to run without them; abort')
   return { abort: true, reason: 'headless-unavailable', harness: HARNESS }
 }
 

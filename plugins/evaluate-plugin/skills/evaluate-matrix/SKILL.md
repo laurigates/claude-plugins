@@ -1,13 +1,13 @@
 ---
 name: evaluate-matrix
 description: Cross-model skill evals with real execution and grading — the executability gate. Use when checking whether a weak model can actually do a skill, not just comprehend it.
-args: <plugin/skill-name> [--models opus,haiku] [--with-skill-only] [--runs N] [--harness subagent|headless]
+args: <plugin/skill-name> [--models opus,haiku] [--with-skill-only] [--runs N] [--harness headless|subagent]
 allowed-tools: Task, Read, Write, Edit, Glob, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_matrix_report.py *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh *), Bash(find *), TodoWrite
 argument-hint: "git-plugin/git-commit --models opus,haiku --with-skill-only"
 model: opus
 agent: general-purpose
 created: 2026-06-13
-modified: 2026-12-23
+modified: 2026-12-26
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -48,7 +48,7 @@ calls a follow-up. It reuses, without duplicating: `prepare_run.sh`,
 | `--models <list>` | `opus,haiku` | Comma-separated pinned aliases to run |
 | `--with-skill-only` | false | Skip the cached baseline side (with-skill runs only) |
 | `--runs N` | 1 | Runs per (model × eval × config) |
-| `--harness subagent\|headless` | `subagent` | Rollout harness; `headless` runs each cell as a real `claude -p` child with the plugin loaded (Step 2) |
+| `--harness headless\|subagent` | `headless` | Rollout harness; `headless` runs each cell as a real `claude -p` child with the plugin loaded, `subagent` is for a machine where that cannot run (Step 2) |
 
 Aliases float across model generations, so `--models` accepts either an alias
 or a full id; pass the **full id** when the run must be reproducible (the
@@ -89,7 +89,8 @@ combination:
    ```
    Parse `WORKDIR=`; the subagent operates there. Tear it down after the
    transcript is copied out (`--teardown "$WORKDIR"`).
-2. Dispatch **one `Task` subagent with the `model` field set to the loop
+2. `--harness subagent` only (by default the **Headless branch** replaces items 2-3):
+   dispatch **one `Task` subagent with the `model` field set to the loop
    model** (full `Bash`/`Edit` — it does real tool execution, not just reading):
    ```
    Task subagent_type: general-purpose
@@ -116,7 +117,7 @@ combination:
    size so the surface cannot regrow unseen.
 3. Write the subagent's produced artifact to `$RUN_DIR/transcript.md`.
 
-**Headless branch (`--harness headless`).** Replace items 2-3 with one **serial**
+**Headless branch (default).** Replace items 2-3 with one **serial**
 Bash call per combination; no subagent is dispatched and no SKILL.md is pasted.
 Write the eval prompt to `$RUN_DIR/prompt.txt`; use the fixture's `WORKDIR` (or
 `mktemp -d` outside the repo):
@@ -128,6 +129,8 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh \
 ```
 It writes `transcript.md`, `trace.json` and `workspace/` into `$RUN_DIR`. Omit
 `--effort` on haiku. `STATUS=ERROR` is an ERROR cell, not a 0% pass.
+When `claude`, `jq` or `python3` is missing, or the first child ends with `auth_failed`, stop
+and name `--harness subagent`; never switch by yourself.
 
 ### Step 3: Grade — deterministic first, judge only on deferral
 

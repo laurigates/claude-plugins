@@ -231,10 +231,10 @@ const {
   parallel: parallelArg,
   runs = 1,
   cap: capArg,
-  // Forwarded verbatim to every evaluate-skill child. `subagent` (the default)
-  // or `headless`; the child validates it and aborts on anything else. One
+  // Forwarded verbatim to every evaluate-skill child. `headless` (the default)
+  // or `subagent`; the child validates it and aborts on anything else. One
   // harness per batch, so every benchmark.json in the roll-up is comparable.
-  harness = 'subagent',
+  harness = 'headless',
 } = INPUT ?? {}
 
 if (!plugin) {

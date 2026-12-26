@@ -46,18 +46,20 @@ Static compliance checks (`plugin-compliance-check.sh`) verify structure — thi
 /evaluate:skill git-plugin/git-commit
 /evaluate:skill git-plugin/git-commit --create-evals
 /evaluate:skill git-plugin/git-commit --runs 3 --baseline
-/evaluate:skill git-plugin/git-commit --harness headless --baseline
+/evaluate:skill git-plugin/git-commit --harness subagent --baseline
 /evaluate:skill git-plugin/git-commit --triggers-only
 ```
 
-`--harness headless` (opt-in; `subagent` stays the default) rolls each cell out as a
-real `claude -p` child with the plugin loaded, instead of an in-session subagent with
-the SKILL.md pasted in — so plugin loading, description routing, `allowed-tools` and
-hooks are exercised, and the run yields a `trace.json` and a workspace snapshot for
-trace and workspace checks. `--triggers` / `--triggers-only` run the `evals.json`
+Each cell runs as a real `claude -p` child with the plugin loaded. The child gets a
+clean environment, so export `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) or
+`ANTHROPIC_API_KEY` first; the macOS keychain login does not reach it. That exercises plugin loading, description routing,
+`allowed-tools` and hooks, and yields a `trace.json` and a workspace snapshot for
+trace and workspace checks. `--harness subagent` uses an in-session subagent with the
+SKILL.md pasted in instead, for a machine where `claude -p` cannot run; the two give
+numbers that are not comparable. `--triggers` / `--triggers-only` run the `evals.json`
 `triggers` block: prompts that should and should not invoke the skill, scored as
-recall / precision / false-positive rate. Both need `claude`, `jq` and `python3`;
-see [Headless harness](docs/cross-model-evaluation.md#headless-harness).
+recall / precision / false-positive rate. Children and trigger evals need `claude`,
+`jq` and `python3`; see [Headless harness](docs/cross-model-evaluation.md#headless-harness).
 
 `--create-evals` always generates an abstention control: an impossible task whose
 passing answer is a refusal, marked `"expected_outcome": "abstain"`, with an
@@ -70,7 +72,7 @@ passing answer is a refusal, marked `"expected_outcome": "abstain"`, with an
 ```
 /evaluate:plugin-batch git-plugin
 /evaluate:plugin-batch git-plugin --create-missing-evals
-/evaluate:plugin-batch git-plugin --harness headless
+/evaluate:plugin-batch git-plugin --harness subagent
 ```
 
 ### View results
