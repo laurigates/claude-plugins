@@ -131,7 +131,10 @@ do. The headless harness tests those by running each cell as a real
 passes comparison on this harness from a script, so no model spends turns driving
 it. It stops before `--budget-usd` is passed and at a usage limit, and `--resume`
 runs only the missing cells. The with-skill prompt names the skill, so the result
-is about following the skill, not about routing to it. Plugins load from a copy
+is about following the skill, not about routing to it. A case without a fixture runs in an
+empty git repository, and both arms are told the project is not there. A cell whose
+skill failed to load, or that read the repository checkout, is an error, not a
+result. Plugins load from a copy
 without `model:` and `effort:` pins: a pinned skill would otherwise run on its own
 model in every column. The manual workflow
 `.github/workflows/model-comparison.yml` runs it with one job per skill.

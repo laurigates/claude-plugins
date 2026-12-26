@@ -11,6 +11,13 @@ plugin and gets the same prompt without that name. Naming the skill keeps
 routing out of the comparison (run_trigger_evals.py measures routing), and every
 cell records whether the skill really was invoked.
 
+A case without a `fixture` runs in an empty git repository, and both arms are
+told that the project is not on the machine. Without that, a skill whose context
+commands call git does not load, and the baseline looks for files that do not
+exist instead of answering. A with_skill cell whose skill failed to load, and a
+cell that read this repository's checkout (it holds the skills, which the
+baseline must not see), are errors rather than results.
+
 A skill can pin `model:` or `effort:` in its frontmatter, which overrides the
 session's: a "haiku" cell of such a skill would run on opus. The plugins are
 therefore loaded from a copy with those pins removed, and every cell records the
@@ -340,7 +347,9 @@ def rollout(run_dir, workdir, prompt, model, effort, cap, opts, extra=()) -> dic
 
 def prepare_workdir(case: dict, repo: Path) -> Path:
     if not case.get("fixture"):
-        return Path(tempfile.mkdtemp(prefix="eval-work."))
+        workdir = Path(tempfile.mkdtemp(prefix="eval-work."))
+        subprocess.run(["git", "init", "-q", str(workdir)], check=True)
+        return workdir
     done = subprocess.run(
         ["bash", str(FIXTURE), "--repo-root", str(repo)]
         + ["--fixture", json.dumps(case["fixture"])],
@@ -488,10 +497,27 @@ def run_judge(case, text, ran, deferred, run_dir, opts) -> tuple[list | None, di
 def cell_prompt(cell: dict, case: dict) -> str:
     # Both arms start with a sentence: a case that opens with `/configure:readme`
     # would otherwise be parsed as an unknown slash command and never reach a model.
+    opening = "Handle this request"
     if cell["arm"] == "with_skill":
         plugin, _, name = cell["skill"].partition("/")
-        return f"Use the {plugin}:{name} skill for this request:\n\n{case['prompt']}"
-    return f"Handle this request:\n\n{case['prompt']}"
+        opening = f"Use the {plugin}:{name} skill for this request"
+    if not case.get("fixture"):
+        opening += (
+            ". The project it is about is not on this machine, so answer from"
+            " the request alone"
+        )
+    return f"{opening}:\n\n{case['prompt']}"
+
+
+def invalid_reason(cell: dict, ran: dict, repo: Path) -> str:
+    """Why a finished session measured something else than its arm."""
+    if f"{repo}/" in ran["actions"]:
+        return "the session read the repository checkout"
+    name = re.escape(cell["skill"].replace("/", ":"))
+    calls = re.findall(rf"\] Skill: {name}\b.*", ran["actions"])
+    if calls and all(call.endswith("(error)") for call in calls):
+        return "the skill failed to load"
+    return ""
 
 
 def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, bool]:
@@ -537,7 +563,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             skill_invoked=any(
                 s.split(":")[-1] == cell["skill"].partition("/")[2] for s in invoked
             ),
-            output=text[:4000],
+            output=text[:20000],
             answer=ran["answer"][:4000] if text != ran["answer"] else None,
             actions=ran["actions"].strip()[:4000],
         )
@@ -547,6 +573,10 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
         if ran["stop"] != "completed":
             record["detail"] = ran["detail"]
             return record, record["cost_usd"], ran["blocked"]
+
+        if invalid := invalid_reason(cell, ran, repo):
+            record["detail"] = invalid
+            return record, record["cost_usd"], False
 
         graded = grade(repo, cell["skill"], case, text, ran, run_dir)
         assertions = [

@@ -17,6 +17,9 @@
 #       reported cost is charged its cap
 #   (g) a usage limit stops the run; --resume keeps graded cells and runs the rest
 #   (h) capped cells are left out of the pass rate and counted on their own
+#   (j) a case without a fixture gets a git repository and both arms the same
+#       note; a skill that fails to load and a session that read the checkout are
+#       errors, not results
 #   (i) a token in an answer never reaches the results file
 set -uo pipefail
 
@@ -111,12 +114,16 @@ else
   [ -z "${ANSWER:-}" ] || answer="$ANSWER"
   [ -z "${NO_COST:-}" ] || cost=""
   if [ -n "${CAP_MODEL:-}" ] && [ "$CAP_MODEL" = "$model" ]; then subtype=error_max_turns; is_error=true; fi
+  if ! git rev-parse --git-dir >/dev/null 2>&1; then answer="not a git repository"; fi
   if [ -n "${LIMIT:-}" ]; then answer="Claude usage limit reached."; is_error=true; fi
 fi
 jq -cn --arg m "$model" '{type:"system",subtype:"init",session_id:"s",model:$m,tools:[],plugins:[],skills:[],permissionMode:"default",claude_code_version:"0"}'
 if [ -n "$plugin" ]; then
   jq -cn --arg m "$model" '{type:"assistant",message:{model:$m,id:"m1",role:"assistant",content:[{type:"tool_use",id:"t1",name:"Skill",input:{skill:"demo-plugin:greet"}}]}}'
-  jq -cn '{type:"user",message:{role:"user",content:[{tool_use_id:"t1",type:"tool_result",content:"ok",is_error:false}]}}'
+  jq -cn --argjson e "${SKILL_ERROR:-false}" '{type:"user",message:{role:"user",content:[{tool_use_id:"t1",type:"tool_result",content:"ok",is_error:$e}]}}'
+fi
+if [ -n "${READS:-}" ] && [ "$kind" = task ]; then
+  jq -cn --arg m "$model" --arg f "$READS" '{type:"assistant",message:{model:$m,id:"m2",role:"assistant",content:[{type:"tool_use",id:"t2",name:"Read",input:{file_path:$f}}]}}'
 fi
 result="$(jq -cn --arg a "$answer" --arg s "$subtype" --arg m "$model" --argjson e "$is_error" \
   '{type:"result",subtype:$s,is_error:$e,result:$a,num_turns:2,session_id:"s",duration_ms:1000,usage:{input_tokens:5,output_tokens:7},modelUsage:{($m):{}}}')"
@@ -203,6 +210,16 @@ check "(h) pass rate of the graded model" "100%(2/2)" "$(row big with_skill 5)"
 check "(h) no pass rate from capped cells" "–" "$(row small with_skill 5)"
 check "(h) capped column" 2 "$(row small with_skill 8)"
 check "(h) per-skill table" yes "$(grep -q '^| demo-plugin/greet | 100% (2/2) / 100% (2/2) |' <<<"$summary" && echo yes || echo no)"
+
+# ---------------------------------------------------------------- (j) valid measurements
+run "SKILL_ERROR=true" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) a skill that did not load is an error" 2 "$(count "$results" '.arm == "with_skill" and .status == "error" and .detail == "the skill failed to load"')"
+check "(j) the baseline is unaffected" 2 "$(count "$results" '.arm == "baseline" and .passed')"
+check "(j) both arms get the note" 4 "$(grep -l 'not on this machine' "$log"/call.* | wc -l | tr -d ' ')"
+run "" --models big --budget-usd 50 --skills demo-plugin/save
+check "(j) a case with a fixture gets no note" 0 "$(grep -l 'not on this machine' "$log"/call.* | wc -l | tr -d ' ')"
+run "READS=$skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) reading the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
 
 # ---------------------------------------------------------------- (i) redaction
 fake_token="oauth-value-$RANDOM$RANDOM"
