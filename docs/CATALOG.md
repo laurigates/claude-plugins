@@ -60,7 +60,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [testing-plugin](../plugins/testing-plugin/) | 23 | 1 | Test execution, TDD workflow, and testing strategies |
+| [testing-plugin](../plugins/testing-plugin/) | 24 | 1 | Test execution, TDD workflow, and testing strategies |
 
 ## CI/CD
 
