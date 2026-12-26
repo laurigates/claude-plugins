@@ -1,0 +1,25 @@
+# Blocking hooks not yet migrated to hooks/lib/hook-block.sh (#3532).
+# Read by scripts/check-hook-version-marker.sh. One repo-relative path per line.
+# This list only shrinks: each per-plugin migration PR removes its own lines, and
+# a line for a migrated or removed hook fails the check. Do not add entries.
+plugins/blueprint-plugin/hooks/check-prp-readiness.sh
+plugins/feedback-plugin/hooks/check-open-pr.sh
+plugins/git-plugin/hooks/check-pr-merge-method.sh
+plugins/git-plugin/hooks/check-pr-metadata-on-push.sh
+plugins/git-plugin/hooks/validate-pr-issue-links.sh
+plugins/hooks-plugin/hooks/bare-declaration-guard.sh
+plugins/hooks-plugin/hooks/bash-antipatterns.sh
+plugins/hooks-plugin/hooks/bash-safety.sh
+plugins/hooks-plugin/hooks/branch-protection.sh
+plugins/hooks-plugin/hooks/external-pr-merge-guard.sh
+plugins/hooks-plugin/hooks/git-stash-reminder.sh
+plugins/hooks-plugin/hooks/no-calendar-estimates.sh
+plugins/hooks-plugin/hooks/repo-deletion-safety.sh
+plugins/hooks-plugin/hooks/secret-protection.sh
+plugins/hooks-plugin/hooks/task-completeness.sh
+plugins/hooks-plugin/hooks/test-verification.sh
+plugins/hooks-plugin/hooks/worktree-location-guard.sh
+plugins/kubernetes-plugin/hooks/validate-kubectl-context.sh
+plugins/session-plugin/hooks/session-end-nudge.sh
+plugins/terraform-plugin/hooks/terraform-lock-pipe-guard.sh
+plugins/terraform-plugin/hooks/validate-terraform-apply.sh

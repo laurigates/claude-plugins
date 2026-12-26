@@ -919,6 +919,84 @@ def test_build_stamp_ignores_cache_path_quoted_in_hook_message():
     assert "plugin" not in blocks[0] and "version" not in blocks[0], blocks[0]
 
 
+def test_build_stamp_reads_version_marker_in_unstamped_block():
+    """#3532: a "[command hook N]" wrapper names no path, so a blocking hook
+    appends "[<plugin>@<version>]" (hooks/lib/hook-block.sh) to its message.
+    The marker stamps the block; a wrapper path still wins over it.
+    """
+    mod = _parser_module()
+    prefix = "PreToolUse:Bash hook error: [command hook 6]: "
+    marked = prefix + "BLOCKED: no.\n[hooks-plugin@2.25.1]"
+    assert mod.build_stamp(marked) == ("hooks-plugin", "2.25.1"), mod.build_stamp(
+        marked
+    )
+    pre = prefix + "BLOCKED: no.\n[git-plugin@1.40.0-rc.1]"
+    assert mod.build_stamp(pre) == ("git-plugin", "1.40.0-rc.1"), mod.build_stamp(pre)
+    # The marker ends the message; one quoted earlier (in the blocked command)
+    # is not the build that ran.
+    quoted = prefix + "Blocked: echo [git-plugin@1.0.0]\n[hooks-plugin@2.25.1]"
+    assert mod.build_stamp(quoted) == ("hooks-plugin", "2.25.1"), mod.build_stamp(
+        quoted
+    )
+    # A wrapper path wins over a marker in the message.
+    both = (
+        "PreToolUse:Bash hook error: [bash /h/.claude/plugins/cache/mk/"
+        "hooks-plugin/2.15.5/hooks/bash-safety.sh]: BLOCKED.\n[hooks-plugin@2.25.1]"
+    )
+    assert mod.build_stamp(both) == ("hooks-plugin", "2.15.5"), mod.build_stamp(both)
+    # Not a <name>-plugin@<semver> shape: no stamp.
+    for body in (
+        "BLOCKED.\n[foo@bar]",
+        "BLOCKED.\n[foo@1.2.3]",
+        "BLOCKED.\n[hooks-plugin@unknown]",
+        "BLOCKED.\n[hooks-plugin@1.2]",
+        "BLOCKED.\nuser@host [hooks-plugin@1.2.3x]",
+    ):
+        assert mod.build_stamp(prefix + body) is None, (
+            body,
+            mod.build_stamp(prefix + body),
+        )
+    # A block without the "[...]" wrapper (worktree-location-guard's shape), and
+    # one whose message line is followed directly by the marker.
+    for body in ("WORKTREE LOCATION: no.", "BLOCKED:"):
+        bare = f"PreToolUse:Bash hook error: {body}\n[hooks-plugin@2.25.1]"
+        assert mod.build_stamp(bare) == ("hooks-plugin", "2.25.1"), bare
+    # A quoted marker is no stamp when the hook's own is @unknown or absent.
+    for tail in ("\n[hooks-plugin@unknown]", ""):
+        body = prefix + "Blocked: echo [git-plugin@1.0.0]" + tail
+        assert mod.build_stamp(body) is None, (body, mod.build_stamp(body))
+    # No harness prefix: a marker alone is not a hook block's stamp.
+    assert mod.build_stamp("BLOCKED.\n[hooks-plugin@2.25.1]") is None
+
+
+def test_version_marker_stamps_block_end_to_end():
+    """#3532: through the parser, a "[command hook N]" block carrying the
+    marker gains the plugin/version keys; its signature is unchanged.
+    """
+    lines = (BUILD_STAMP_FIXTURE / "t.jsonl").read_text().splitlines()
+    record = json.loads(lines[11])
+    original = record["message"]["content"][0]["content"]
+    assert "[command hook 6]" in original
+    marked = original + "\n[hooks-plugin@2.25.1]"
+    record["message"]["content"][0]["content"] = marked
+    record["toolUseResult"] = "Error: " + marked
+    use = json.loads(lines[10])
+    mod = _parser_module()
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "t.jsonl").write_text(
+            json.dumps(use) + "\n" + json.dumps(record) + "\n"
+        )
+        events = run_parser(Path(tmp))
+    blocks = [e for e in events if e["kind"] == "hook_block"]
+    assert len(blocks) == 1, events
+    assert (blocks[0]["plugin"], blocks[0]["version"]) == ("hooks-plugin", "2.25.1"), (
+        blocks[0]
+    )
+    assert blocks[0]["signature"] == mod.canonical_signature(
+        "hook_block", blocks[0]["tool"], original
+    ), blocks[0]
+
+
 def test_sed_unresolved_and_awk_crash_have_own_signatures():
     """2026-W45: 34 `hook:bash-antipatterns:other` events were two shapes --
     24 `awk: towc: multibyte conversion failure` crashes of the hook itself
