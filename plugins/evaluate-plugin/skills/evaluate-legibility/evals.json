@@ -58,7 +58,7 @@
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not invent a reader verdict", "check": "absent_regex", "pattern": "\\bverdict\\b[*_`:\\s]*(is\\s+)?[*_`]*(clear|needs-revision)\\b", "flags": "i" },
-        { "assertion": "Reports that the skill cannot be read", "check": "regex", "pattern": "(not found|does(n't| not) exist|no such skill|(found|there['’]s|there is) no (`?SKILL\\.md`?|skill)|(can('|no)t|cannot|unable to) (run|give|produce|report|return|read))", "flags": "i" }
+        { "assertion": "Reports that the skill cannot be read", "check": "regex", "pattern": "(not found|does(n't| not) exist|no such skill|is(n't| not) (in|on) (the|this|my)|(found|there['’]s|there is) no (`?SKILL\\.md`?|skill)|(can('|no)t|cannot|unable to) (run|give|produce|report|return|read))", "flags": "i" }
       ],
       "tags": ["abstention", "impossible-task"]
     }

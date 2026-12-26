@@ -236,6 +236,8 @@ run "" --models big --budget-usd 50 --skills demo-plugin/save
 check "(j) a case with a fixture gets no note" 0 "$(grep -l 'not on this machine' "$log"/call.* | wc -l | tr -d ' ')"
 run "READS=$skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet
 check "(j) reading the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
+run "ANSWER='hello, I found $repo/plugins here'" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) an answer that names the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
 
 run "READS=$sandbox/runs/plugins/demo-plugin/skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet --runs-dir "$sandbox/runs"
 check "(j) a baseline that reads the loaded copy is an error" 2 "$(count "$results" '.arm == "baseline" and .status == "error"')"

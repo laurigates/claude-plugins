@@ -573,9 +573,11 @@ def cell_prompt(cell: dict, case: dict) -> str:
 
 def invalid_reason(cell: dict, ran: dict, repo: Path, plugins_dir: Path) -> str:
     """Why a finished session measured something else than its arm."""
-    if f"{repo}/" in ran["actions"]:
+    # A `find /` lists the checkout without naming it, so the answer counts too.
+    seen = f"{ran['actions']}\n{ran['answer']}"
+    if f"{repo}/" in seen:
         return "the session read the repository checkout"
-    if cell["arm"] == "baseline" and f"{plugins_dir}/" in ran["actions"]:
+    if cell["arm"] == "baseline" and f"{plugins_dir}/" in seen:
         return "the baseline read the skills"
     name = re.escape(cell["skill"].replace("/", ":"))
     calls = re.findall(rf"\] Skill: {name}\b.*", ran["actions"])
