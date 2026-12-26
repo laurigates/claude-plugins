@@ -1,24 +1,27 @@
 """Cut a captioned trailer from recordings of an app, and check the file before it is shared.
 
     trailer.py assemble <storyboard.json> --dir <recordings> --out <out.mp4>
-                        [--dry-run] [--crf 18] [--preset medium]
+                        [--lang en] [--dry-run | --draft] [--crf 18] [--preset medium]
     trailer.py check <video> [--storyboard <storyboard.json>] [--seconds LO-HI] [--codec h264]
                      [--lufs -16] [--true-peak -1.5] [--share-max-mb N]
 
-assemble reads the storyboard (schema: this skill's SKILL.md) and, for every recording it names,
-<dir>/<name>.mp4 (or .webm, .mov, .mkv) and the event log <dir>/<name>.jsonl. Shots are cut
-relative to logged events, scaled and padded to the storyboard's size, captioned, and joined with
-the cards by crossfades; the recordings' own audio crossfades over the same spans and is
-normalised with two-pass loudnorm. Output: H.264 + AAC, one chapter per part.
+assemble reads the storyboard (schema: this skill's SKILL.md and references/storyboard.md) and, for
+every recording it names, <dir>/<name>.mp4 (or .webm, .mov, .mkv) and the event log
+<dir>/<name>.jsonl. Shots are cut relative to logged events, scaled and padded to the storyboard's
+size, captioned, and joined with cards and pictures by crossfades or hard cuts. The recordings' own
+sound, the cues and the voice are mixed and normalised with two-pass loudnorm. Output: H.264 + AAC,
+BT.709, one chapter per part, and one file per language when the storyboard has several.
+--draft renders fast and puts a slate or a warning where a file does not exist yet.
 
-check fails on duration, a picture that ends before the sound, codec, loudness and true peak. Over the size limit it writes a smaller
+check fails on duration, a picture that ends before the sound, codec, loudness and true peak. Over the
+size limit it writes a smaller
 copy, <video>-share.mp4, at up to 720 lines. The storyboard supplies the targets; flags override it.
 
 Cards come from video-timeline-bar's title-card.sh and captions from ImageMagick, both as images,
-because many ffmpeg builds have no drawtext. Font: $VIDEO_FONT (default macOS Helvetica).
-Prints KEY=VALUE lines, STATUS=OK|WARN|ERROR and, when not OK, a REASON. Exit 1 on ERROR, 2 on
-usage. Stdlib only (Python 3.9+); needs ffmpeg and ffprobe with libx264, and ImageMagick 7
-(`magick`) for cards and captions.
+because many ffmpeg builds have no drawtext. Font: the storyboard's style.font, else $VIDEO_FONT
+(default macOS Helvetica). Prints KEY=VALUE lines, STATUS=OK|WARN|ERROR and, when not OK, a REASON.
+Exit 1 on ERROR, 2 on usage. Stdlib only (Python 3.9+); needs ffmpeg and ffprobe with libx264, and
+ImageMagick (`magick`, or `convert` from version 6) for cards and captions.
 """
 
 from __future__ import annotations
@@ -36,28 +39,56 @@ from collections import Counter
 from pathlib import Path
 
 RATE = 48000
-END_FADE = 0.5  # the last part fades to black and silence over this many seconds
 READ_CPS = 15  # reading speed for captions and cards, characters per second
 PICTURE_TOLERANCE = 0.5  # how far the sound may run past the last frame, seconds
 LUFS_TOLERANCE = 1.0
 PEAK_TOLERANCE = 0.5  # AAC encoding raises the peak loudnorm limited
+VOICE_TOLERANCE = 0.05  # how far a voice recording may run past its slot, seconds
+CLICK = 0.004  # sound that starts or stops at a cut is ramped over this many seconds
 VIDEO_SUFFIXES = (".mp4", ".webm", ".mov", ".mkv")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+# RGB pictures become BT.709, which players assume at HD sizes, and the output says so.
+BT709 = "out_color_matrix=bt709:out_range=tv"
+TAGS = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv"
 TITLE_CARD = (
     Path(__file__).resolve().parents[2] / "video-timeline-bar/scripts/title-card.sh"
 )
 
 LOUDNESS = {"lufs": -16, "true_peak": -1.5}
-DEFAULTS = {"size": "1920x1080", "fps": 30, "fade": 0.4, "min_hold_seconds": 2.0}
+STYLE = {"text": "white", "panel": "#0a0c10b3", "position": "bottom", "size": 0.045}
+DEFAULTS = {
+    "size": "1920x1080",
+    "fps": 30,
+    "fade": 0.4,
+    "end_fade": 0.5,
+    "min_hold_seconds": 2.0,
+}
 TOP_KEYS = {
     *DEFAULTS,
-    "loudness",
-    "target_seconds",
-    "share_max_mb",
-    "parts",
-    "project",
+    *("loudness", "target_seconds", "share_max_mb", "languages", "style", "sources"),
+    *("parts", "captions", "overlays", "voice", "cues", "project"),
 }
-SHOT_KEYS = {"recording", "event", "nth", "from", "to", "caption"}
+PART_KEYS = {"id", "fade", "note", "staged"}
+SHOT_KEYS = {"recording", "event", "nth", "from", "to", "caption", "db"} | PART_KEYS
 CARD_KEYS = {"title", "subtitle", "detail", "accent", "background"}
+PLACED = {"part", "at", "until"}
+# What each timed list accepts, and what it needs.
+LISTS = {
+    "captions": (PLACED | {"text", "position"}, ("at", "until", "text")),
+    "overlays": (PLACED | {"file"}, ("file", "at")),
+    "voice": (
+        PLACED | {"file", "text", "caption", "position", "db"},
+        ("file", "at", "until", "text"),
+    ),
+    "cues": (
+        PLACED
+        | {"file", "event", "nth", "every", "min_gap", "loop"}
+        | {"hit", "skip", "db", "fade_in", "fade_out"},
+        ("file",),
+    ),
+}
+LOCAL_TEXT = {"caption", "text", "title", "subtitle", "detail"}
+LOCAL_FILES = {"file", "image", "recording"}
 
 
 class Fail(Exception):
@@ -81,9 +112,14 @@ def ffmpeg(*args):
     run(["ffmpeg", "-v", "error", "-y", *args])
 
 
+def imagemagick():
+    """`magick`, or version 6's `convert`, which Linux distributions still ship."""
+    return shutil.which("magick") or shutil.which("convert")
+
+
 def need(*tools):
     for tool in tools:
-        if not shutil.which(tool):
+        if not (imagemagick() if tool == "magick" else shutil.which(tool)):
             raise Fail(f"{tool} not found on PATH")
 
 
@@ -103,15 +139,28 @@ def check_keys(what, got, allowed, required=()):
             raise Fail(f"{what}: missing {key!r}")
 
 
-NUMBERS = {"from", "to", "seconds", "fade", "min_hold_seconds", "share_max_mb"} | {
-    *LOUDNESS
+NUMBERS = {
+    *("from", "to", "seconds", "fade", "end_fade", "min_hold_seconds", "share_max_mb"),
+    *("at", "until", "db", "hit", "skip", "fade_in", "fade_out", "min_gap"),
+    *LOUDNESS,
 }
 WHOLE = {"fps", "nth"}
-TEXT = {"recording", "event", "caption", "size"} | CARD_KEYS
+FLAGS = {"every", "loop"}
+TEXT = {
+    *("recording", "event", "size", "id", "note", "staged", "image", "file", "part"),
+    *("position", "sources"),
+    *CARD_KEYS,
+    *LOCAL_TEXT,
+}
+NOT_NEGATIVE = {"fade", "end_fade", "hit", "skip", "fade_in", "fade_out", "min_gap"}
 
 
 def check_types(what, got):
     for key, value in got.items():
+        if key in LOCAL_TEXT and isinstance(value, dict):
+            for text in value.values():
+                check_types(f"{what} {key}", {key: text})
+            continue
         for keys, kind, name in (
             (NUMBERS, (int, float), "a number"),
             (WHOLE, int, "a whole number"),
@@ -119,8 +168,83 @@ def check_types(what, got):
         ):
             if key in keys and (isinstance(value, bool) or not isinstance(value, kind)):
                 raise Fail(f"{what}: {key} must be {name}, got {value!r}")
+        if key in FLAGS and not isinstance(value, bool):
+            raise Fail(f"{what}: {key} must be true or false, got {value!r}")
         if isinstance(value, float) and not math.isfinite(value):
             raise Fail(f"{what}: {key} must be finite, got {value!r}")
+        if key in NOT_NEGATIVE and value < 0:
+            raise Fail(f"{what}: {key} must not be negative, got {value!r}")
+        if key == "position" and value not in ("top", "bottom"):
+            raise Fail(f"{what}: position must be top or bottom, got {value!r}")
+
+
+def check_part(what, part):
+    if isinstance(part, dict) and "card" in part:
+        check_keys(what, part, {"card", "seconds"} | PART_KEYS, ("seconds",))
+        check_keys(f"{what} card", part["card"], CARD_KEYS, ("title",))
+        check_types(f"{what} card", part["card"])
+    elif isinstance(part, dict) and "image" in part:
+        check_keys(
+            what, part, {"image", "seconds", "caption"} | PART_KEYS, ("seconds",)
+        )
+    else:
+        check_keys(what, part, SHOT_KEYS, ("recording", "from", "to"))
+    check_types(what, part)
+
+
+def check_lists(data):
+    """The timed lists, whose items name parts by id."""
+    ids = Counter(p["id"] for p in data["parts"] if "id" in p)
+    double = [name for name, n in ids.items() if n > 1]
+    if double:
+        raise Fail(f"storyboard: two parts have the id {double[0]!r}")
+    for name, (allowed, required) in LISTS.items():
+        items = data.get(name, [])
+        if not isinstance(items, list):
+            raise Fail(f"storyboard: {name!r} must be a list, got {items!r}")
+        for i, item in enumerate(items, 1):
+            what = f"{name} {i}"
+            check_keys(what, item, allowed, required)
+            if name == "voice" and "caption" in item:
+                if item["caption"] is not False:
+                    raise Fail(f"{what}: caption can only be false; its text is 'text'")
+                item = {k: v for k, v in item.items() if k != "caption"}
+            check_types(what, item)
+            if name == "cues":
+                if "at" not in item and "event" not in item:
+                    raise Fail(f"{what}: needs 'at' or 'event'")
+                extra = sorted({"every", "min_gap", "nth"} & set(item))
+                if extra and "event" not in item:
+                    raise Fail(f"{what}: {extra[0]!r} needs 'event'")
+                if item.get("every") and "nth" in item:
+                    raise Fail(f"{what}: 'every' and 'nth' exclude each other")
+                if item.get("hit", item.get("skip", 0)) < item.get("skip", 0):
+                    raise Fail(f"{what}: the hit is before the part that is played")
+            if "part" in item and item["part"] not in ids:
+                raise Fail(
+                    f"{what}: no part has the id {item['part']!r} (ids: {', '.join(ids) or 'none'})"
+                )
+
+
+def localised(node, lang, key=None):
+    """The storyboard in one language: its texts as plain strings, {lang} in file names filled in."""
+    if key in LOCAL_TEXT and isinstance(node, dict):
+        if lang is None:
+            raise Fail(
+                f"storyboard: {key} has several languages, but 'languages' is missing"
+            )
+        if lang not in node:
+            raise Fail(f"storyboard: {key} has no {lang!r} text: {node!r}")
+        return node[lang]
+    if key in LOCAL_FILES and isinstance(node, str) and lang:
+        return node.replace("{lang}", lang)
+    if isinstance(node, dict):
+        return {
+            k: v if k == "project" else localised(v, lang, k) for k, v in node.items()
+        }
+    if isinstance(node, list):
+        return [localised(v, lang) for v in node]
+    return node
 
 
 def load_storyboard(path):
@@ -133,22 +257,42 @@ def load_storyboard(path):
     if not isinstance(data["parts"], list) or not data["parts"]:
         raise Fail("storyboard: 'parts' must be a list with at least one part")
     for i, part in enumerate(data["parts"], 1):
-        what = f"part {i}"
-        if isinstance(part, dict) and "card" in part:
-            check_keys(what, part, {"card", "seconds"}, ("seconds",))
-            check_keys(f"{what} card", part["card"], CARD_KEYS, ("title",))
-            check_types(f"{what} card", part["card"])
-        else:
-            check_keys(what, part, SHOT_KEYS, ("recording", "from", "to"))
-        check_types(what, part)
+        check_part(f"part {i}", part)
+    check_lists(data)
     check_keys("loudness", data.get("loudness", {}), LOUDNESS)
     check_types("loudness", data.get("loudness", {}))
+    style = data.get("style", {})
+    check_keys("style", style, {*STYLE, "font"})
+    check_types("style", {k: v for k, v in style.items() if k == "position"})
+    size = style.get("size", STYLE["size"])
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 < size < 1:
+        raise Fail(
+            f"style: size is a share of the frame, above 0 and below 1, got {size!r}"
+        )
+    for key in ("font", "text", "panel"):
+        if key in style and not isinstance(style[key], str):
+            raise Fail(f"style: {key} must be text, got {style[key]!r}")
     target = data.get("target_seconds", [0, 0])
     if not (isinstance(target, list) and len(target) == 2):
         raise Fail(f"storyboard: target_seconds must be [low, high], got {target!r}")
     for value in target:
         check_types("target_seconds", {"seconds": value})
-    sb = {**DEFAULTS, **data, "loudness": {**LOUDNESS, **data.get("loudness", {})}}
+    languages = data.get("languages", [])
+    if not isinstance(languages, list) or not all(
+        isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9-]+", x) for x in languages
+    ):
+        raise Fail(
+            f"storyboard: languages must be a list such as ['en'], got {languages!r}"
+        )
+    for lang in languages or [None]:
+        localised(data, lang)
+    sb = {
+        **DEFAULTS,
+        **data,
+        "languages": languages,
+        "style": {**STYLE, **style},
+        "loudness": {**LOUDNESS, **data.get("loudness", {})},
+    }
     if sb["fps"] < 1:
         raise Fail(f"storyboard: fps must be at least 1, got {sb['fps']}")
     if not re.fullmatch(r"\d*[1-9]\d*x\d*[1-9]\d*", sb["size"]) or any(
@@ -196,18 +340,31 @@ def resolve_shot(shot, events, length):
     return start, end
 
 
-def timeline(lengths, fade):
-    """Start of each part and the total, all in frames, with parts overlapping by `fade`."""
-    for i, n in enumerate(lengths, 1):
-        if n <= 2 * fade:
-            raise Fail(
-                f"part {i} is {n} frames, too short for its {fade}-frame crossfades"
-            )
+def fade_frames(parts, default, fps):
+    """The crossfade into each part in frames; 0 is a hard cut. The first part has one only when it
+    asks for it, from black."""
+    frames = []
+    for i, part in enumerate(parts, 1):
+        seconds = part.get("fade", default if i > 1 else 0)
+        n = round(seconds * fps)
+        if seconds and not n:
+            raise Fail(f"part {i}: a fade is 0 or at least one frame ({1 / fps:.3f} s)")
+        frames.append(n)
+    return frames
+
+
+def timeline(lengths, fades):
+    """Start of each part and the total, all in frames; part i overlaps the one before by fades[i]."""
     starts, at = [], 0
-    for n in lengths:
+    for i, (n, fade, after) in enumerate(zip(lengths, fades, [*fades[1:], 0]), 1):
+        if n <= fade + after:
+            raise Fail(
+                f"part {i} is {n} frames, too short for its fades of {fade} and {after}"
+            )
+        at -= fade if i > 1 else 0
         starts.append(at)
-        at += n - fade
-    return starts, at + fade
+        at += n
+    return starts, at
 
 
 def reading_issue(text, hold, minimum):
@@ -227,7 +384,96 @@ def part_text(part):
 def chapter_title(part):
     if "card" in part:
         return part["card"]["title"]
-    return part.get("caption") or part.get("event") or part["recording"]
+    return (
+        part.get("caption")
+        or part.get("event")
+        or part.get("id")
+        or part.get("recording")
+        or Path(part["image"]).stem
+    )
+
+
+# ---------------------------------------------------------------- captions, voice and cues
+
+
+def place(item, what, origins, total, until=None):
+    """Film time from and to of a caption, overlay or voice line, in seconds. Its own times count from the
+    start of its part, or of the film."""
+    base = origins[item["part"]] if "part" in item else 0.0
+    start = base + item["at"]
+    end = (
+        base + item["until"] if "until" in item else (total if until is None else until)
+    )
+    if not -1e-6 <= start < end <= total + 0.05:
+        raise Fail(
+            f"{what}: {start:.2f}-{end:.2f} s of the film is outside 0-{total:.2f} s"
+        )
+    return max(start, 0.0), min(end, total)
+
+
+def overlaps(spans):
+    """Pairs of (start, end, position, text) that are on screen at the same place and time."""
+    spans = sorted(spans)
+    return [
+        (a[3], b[3])
+        for i, a in enumerate(spans)
+        for b in spans[i + 1 :]
+        if b[0] < a[1] - 1e-6 and a[2] == b[2]
+    ]
+
+
+def event_times(cue, what, parts, spans, starts, logs):
+    """Film times at which a cue's event is on screen, in order; `starts` in seconds."""
+    name = cue["event"]
+    times = []
+    for part, (a, b), start in zip(parts, spans, starts):
+        if part.get("recording") in logs and cue.get("part") in (None, part.get("id")):
+            times += [
+                start + t - a
+                for t, e in logs[part["recording"]]
+                if e == name and a <= t < b
+            ]
+    times.sort()
+    if cue.get("every"):
+        kept = []
+        for t in times:
+            if not kept or t - kept[-1] >= cue.get("min_gap", 0) - 1e-6:
+                kept.append(t)
+        return kept
+    nth = cue.get("nth", 1)
+    if not 1 <= nth <= len(times):
+        raise Fail(
+            f"{what}: event {name} #{nth} is not in the cut (it is there {len(times)} times)"
+        )
+    return [times[nth - 1]]
+
+
+def sound_span(cue, what, origin, seconds, total):
+    """Where one sound starts in the film, where in its file, and for how long. `hit` is the moment
+    in the file that lands on the cue's time. `seconds` is the file's length."""
+    at, skip = origin + cue.get("at", 0), cue.get("skip", 0)
+    start = at - (cue.get("hit", skip) - skip)
+    if start < 0:  # The file begins before the film: play it from inside.
+        start, skip = 0.0, skip - start
+    end = min(origin + cue["until"], total) if "until" in cue else total
+    length = end - start if cue.get("loop") else min(end - start, seconds - skip)
+    if not 0 <= at <= total or length <= 0:
+        raise Fail(f"{what}: nothing of {cue['file']} would be heard at {at:.2f} s")
+    return start, skip, length
+
+
+def unlisted(files, sources):
+    """Files whose name or folder does not appear in the text that records where they came from."""
+    return [
+        f
+        for f in dict.fromkeys(files)
+        if Path(f).name not in sources
+        and not any(
+            re.search(rf"(?<![\w./-]){re.escape(d.as_posix())}/(?![\w.{{-])", sources)
+            for d in Path(f).parents
+            if d.name
+        )
+    ]
 
 
 # ---------------------------------------------------------------- media
@@ -312,92 +558,230 @@ def magick_text(text):
     return f"\\{text}" if text.startswith("@") else text
 
 
-def draw_card(card, size, out):
+def draw_card(card, size, out, font=None):
     cmd = ["bash", TITLE_CARD, out, "--size", size]
     for key, value in card.items():
         cmd += [
             f"--{key}",
             value if key in ("accent", "background") else magick_text(value),
         ]
-    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+    env = {**os.environ, **({"VIDEO_FONT": str(font)} if font else {})}
+    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env)
     if r.returncode:
         raise Fail(f"title-card.sh: {(r.stdout + r.stderr).strip().splitlines()[-1]}")
 
 
-def draw_caption(text, width, height, out):
-    """White text on a translucent panel, wrapped at 80% of the frame width."""
-    font = os.environ.get("VIDEO_FONT", "/System/Library/Fonts/Helvetica.ttc")
-    points = round(min(width, height) * 0.045)
-    panel = "#0a0c10b3"
+def font_args(font):
+    font = font or os.environ.get("VIDEO_FONT", "/System/Library/Fonts/Helvetica.ttc")
+    return ["-font", font] if Path(font).is_file() else []
+
+
+def draw_caption(text, width, height, out, style=STYLE, font=None):
+    """Text on a translucent panel, wrapped at 80% of the frame width."""
+    points = round(min(width, height) * style["size"])
+    panel = style["panel"]
     run(
-        ["magick", *f"-background {panel} -fill white".split()]
-        + (["-font", font] if Path(font).is_file() else [])
+        [imagemagick(), "-background", panel, "-fill", style["text"]]
+        + font_args(font)
         + f"-pointsize {points} -size {round(width * 0.8)}x -gravity center".split()
         + [f"caption:{magick_text(text)}", "-trim", "+repage"]
-        + f"-bordercolor {panel} -compose Copy".split()
+        + ["-bordercolor", panel, "-compose", "Copy"]
         + ["-border", f"{points // 2}x{points // 3}", out]
+    )
+
+
+def draw_slate(part, width, height, out, font=None):
+    """What a draft shows in place of a recording or picture that does not exist yet."""
+    name = part.get("id") or part.get("recording") or part["image"]
+    text = f"[{name}]\n\n{part.get('note', 'not recorded yet')}"
+    points = round(min(width, height) * 0.05)
+    run(
+        [imagemagick(), "-background", "#3a3f4b", "-fill", "#e6e9ef"]
+        + font_args(font)
+        + f"-pointsize {points} -size {round(width * 0.8)}x -gravity center".split()
+        + [f"caption:{magick_text(text)}", "-extent", f"{width}x{height}", out]
     )
 
 
 # ---------------------------------------------------------------- assemble
 
 
-def video_graph(parts, spans, frames, starts, total, fade, sb):
-    """The filter graph for the picture. Inputs: one per part, then one caption image per captioned shot."""
+def shown(start, end, fps):
+    """An overlay's `enable`: on from the frame at `start` up to the frame before `end`."""
+    half = 0.5 / fps
+    return f"enable='gte(t,{start - half:.4f})*lt(t,{end - half:.4f})'"
+
+
+def video_graph(film, captions, overlays, timed):
+    """The filter graph for the picture. Inputs: one per part, then `captions` (one image for each
+    captioned part), `overlays` ((start, end, is it a still) of each file) and `timed` ((start, end,
+    position) of each caption image)."""
+    sb, fps = film["sb"], film["sb"]["fps"]
     w, h = sb["size"].split("x")
-    fps = sb["fps"]
-    chains, caption_input = [], len(parts)
-    for i, (part, (a, _), n) in enumerate(zip(parts, spans, frames)):
+    fades, starts, total = film["fades"], film["starts"], film["total"]
+    margin = {"bottom": "H-h-H*0.07", "top": "H*0.07"}
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos:{BT709}"
+    drawn = f"format=rgba,scale=iw:ih:{BT709},format=yuva420p"
+    n_in = len(film["parts"])
+    chains = []
+    for i, (part, (a, _), n) in enumerate(
+        zip(film["parts"], film["spans"], film["frames"])
+    ):
         # A screen capture may write no frame while nothing moves. fps and tpad repeat the last
         # one from 0 s on, and the shot is cut after that: seeking to its start would drop the
         # frame on screen at that moment.
         first = round(a * fps)
+        fitted = f"{fit},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
         chain = (
             f"[{i}:v]fps={fps}:start_time=0,tpad=stop=-1:stop_mode=clone,"
-            f"trim=start_frame={first}:end_frame={first + n},setpts=PTS-STARTPTS,"
-            f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,"
-            f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
+            f"trim=start_frame={first}:end_frame={first + n},setpts=PTS-STARTPTS,{fitted}"
         )
-        if part.get("caption"):
-            chain += f"[s{i}];[s{i}][{caption_input}:v]overlay=(W-w)/2:H-h-H*0.07,format=yuv420p"
-            caption_input += 1
+        if part.get("recording") not in film["media"]:
+            # Fitted first, from plain RGB: with a palette image, or after another filter, ffmpeg
+            # converts to YUV on its own, as BT.601.
+            chain = (
+                f"[{i}:v]format=rgb24,{fitted},fps={fps}:start_time=0,tpad=stop=-1:stop_mode=clone,"
+                f"trim=end_frame={n},setpts=PTS-STARTPTS"
+            )
+        if i in captions:
+            place_at = margin[sb["style"]["position"]]
+            chains.append(f"[{n_in}:v]{drawn}[t{i}]")
+            chain += f"[s{i}];[s{i}][t{i}]overlay=(W-w)/2:{place_at},format=yuv420p"
+            n_in += 1
         chains.append(f"{chain}[v{i}]")
-    prev = "v0"
-    for i in range(1, len(parts)):
-        offset = starts[i] / fps
+
+    # Parts joined by hard cuts become one stream; the streams are then crossfaded.
+    runs = []
+    for i, fade in enumerate(fades):
+        if i and not fade:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    prev = ""
+    for k, members in enumerate(runs):
+        links = "".join(f"[v{i}]" for i in members)
+        join = f"concat=n={len(members)}:v=1:a=0," if len(members) > 1 else ""
+        chains.append(f"{links}{join}fps={fps},settb=1/{fps}[r{k}]")
+        if k:
+            i = members[0]
+            chains.append(
+                f"[{prev}][r{k}]xfade=transition=fade:duration={fades[i] / fps:.6f}"
+                f":offset={starts[i] / fps:.6f}[x{k}]"
+            )
+        prev = f"x{k}" if k else "r0"
+
+    for k, (start, end, still) in enumerate(overlays):
+        timing = "" if still else f"fps={fps},setpts=PTS-STARTPTS+{start:.4f}/TB,"
         chains.append(
-            f"[{prev}][v{i}]xfade=transition=fade:duration={fade / fps:.6f}:offset={offset:.6f}[x{i}]"
+            f"[{n_in}:v]{timing}format=rgba,{fit},"
+            f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=yuva420p[p{k}]"
         )
-        prev = f"x{i}"
-    chains.append(
-        f"[{prev}]fade=t=out:st={total / fps - END_FADE:.4f}:d={END_FADE}[out]"
-    )
+        ends = "repeat" if still else "pass"
+        chains.append(
+            f"[{prev}][p{k}]overlay=eof_action={ends}:{shown(start, end, fps)}[q{k}]"
+        )
+        prev = f"q{k}"
+        n_in += 1
+    for k, (start, end, position) in enumerate(timed):
+        chains.append(f"[{n_in}:v]{drawn}[c{k}]")
+        chains.append(
+            f"[{prev}][c{k}]overlay=(W-w)/2:{margin[position]}:{shown(start, end, fps)}[z{k}]"
+        )
+        prev = f"z{k}"
+        n_in += 1
+
+    last = []
+    if fades[0]:
+        last.append(f"fade=t=in:st=0:d={fades[0] / fps:.4f}")
+    if sb["end_fade"]:
+        last.append(
+            f"fade=t=out:st={total / fps - sb['end_fade']:.4f}:d={sb['end_fade']}"
+        )
+    chains.append(f"[{prev}]{','.join([*last, 'format=yuv420p', TAGS])}[out]")
     return ";".join(chains)
 
 
-def audio_graph(parts, spans, frames, has_audio, total, fade, fps):
+def sound_chain(label, sounds, first_input, out):
+    """Every sound of one group at its place in the film, summed onto the stream `label`."""
+    chains, links = [], f"[{label}]"
+    by_input = {}
+    for s in sounds:
+        by_input.setdefault(s["input"], []).append(s)
+    k = 0
+    for number, uses in by_input.items():
+        source = f"[{first_input + number}:a:0]aresample={RATE},aformat=sample_fmts=fltp:channel_layouts=stereo"
+        names = [f"{out}{k + j}" for j in range(len(uses))]
+        chains.append(
+            f"{source},asplit={len(uses)}" + "".join(f"[{name}s]" for name in names)
+        )
+        for name, s in zip(names, uses):
+            fade_out = min(s["fade_out"], s["length"])
+            chains.append(
+                f"[{name}s]atrim=start={s['skip']:.4f}:duration={s['length']:.4f},asetpts=PTS-STARTPTS,"
+                f"volume={s['db']}dB,afade=t=in:d={s['fade_in']},"
+                f"afade=t=out:st={s['length'] - fade_out:.4f}:d={fade_out},"
+                f"adelay={round(s['start'] * RATE)}S:all=1[{name}]"
+            )
+            links += f"[{name}]"
+        k += len(uses)
+    chains.append(f"{links}amix=inputs={k + 1}:normalize=0:duration=first[{out}]")
+    return chains
+
+
+def audio_graph(film, has_audio, cues=(), voice=()):
+    """The filter graph for the sound. Inputs: one per part, then the files of the cues and the voice;
+    each sound's `input` counts from the first of those."""
+    parts, fps, total = film["parts"], film["sb"]["fps"], film["total"]
+    fades, end_fade = film["fades"], film["sb"]["end_fade"]
     chains = []
-    for i, (part, (a, _), n) in enumerate(zip(parts, spans, frames)):
+    for i, (part, (a, _), n) in enumerate(zip(parts, film["spans"], film["frames"])):
         first, samples = round(a * RATE), round(n * RATE / fps)
-        if "card" in part or not has_audio[part["recording"]]:
+        if not has_audio.get(part.get("recording")):
             chains.append(
-                f"anullsrc=r={RATE}:cl=stereo,atrim=end_sample={samples}[a{i}]"
+                f"anullsrc=r={RATE}:cl=stereo,atrim=end_sample={samples},"
+                f"aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}]"
             )
-        else:
-            chains.append(
-                f"[{i}:a:0]aresample={RATE}:async=1:first_pts=0,"
-                f"aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
-                f"atrim=start_sample={first}:end_sample={first + samples},asetpts=PTS-STARTPTS[a{i}]"
-            )
+            continue
+        # A hard cut inside a sound would click.
+        ramps = ""
+        if i and not fades[i]:
+            ramps += f",afade=t=in:d={CLICK}"
+        if i + 1 < len(parts) and not fades[i + 1]:
+            ramps += f",afade=t=out:st={n / fps - CLICK:.4f}:d={CLICK}"
+        chains.append(
+            f"[{i}:a:0]aresample={RATE}:async=1:first_pts=0,"
+            f"aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
+            f"atrim=start_sample={first}:end_sample={first + samples},asetpts=PTS-STARTPTS,"
+            f"volume={part.get('db', 0)}dB{ramps}[a{i}]"
+        )
     prev = "a0"
     for i in range(1, len(parts)):
-        chains.append(
-            f"[{prev}][a{i}]acrossfade=ns={round(fade * RATE / fps)}:c1=qsin:c2=qsin[y{i}]"
-        )
+        how = "concat=n=2:v=0:a=1"
+        if fades[i]:
+            how = f"acrossfade=ns={round(fades[i] * RATE / fps)}:c1=qsin:c2=qsin"
+        chains.append(f"[{prev}][a{i}]{how}[y{i}]")
         prev = f"y{i}"
-    chains.append(
-        f"[{prev}]afade=t=out:st={total / fps - END_FADE:.4f}:d={END_FADE}[out]"
-    )
+    if cues:
+        chains += sound_chain(prev, cues, len(parts), "bed")
+        prev = "bed"
+    if voice:
+        # Everything else makes room for the voice.
+        chains.append(
+            f"anullsrc=r={RATE}:cl=stereo,atrim=duration={total / fps:.4f}[quiet]"
+        )
+        chains += sound_chain("quiet", voice, len(parts), "say")
+        chains.append("[say]asplit[said][key]")
+        chains.append(
+            f"[{prev}][key]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=300[ducked]"
+        )
+        chains.append("[ducked][said]amix=inputs=2:normalize=0:duration=first[mixed]")
+        prev = "mixed"
+    last = ["anull"]
+    if fades[0]:
+        last.append(f"afade=t=in:d={fades[0] / fps:.4f}")
+    if end_fade:
+        last.append(f"afade=t=out:st={total / fps - end_fade:.4f}:d={end_fade}")
+    chains.append(f"[{prev}]{','.join(last)}[out]")
     return ";".join(chains)
 
 
@@ -429,110 +813,345 @@ def chapters(parts, starts, total, fps):
     return "\n".join(lines) + "\n"
 
 
-def assemble(args):
-    sb = load_storyboard(args.storyboard)
-    parts, fps = sb["parts"], sb["fps"]
-    fade = round(sb["fade"] * fps)
-    if fade < 1:
-        raise Fail(f"fade must be at least one frame ({1 / fps:.3f} s)")
-    drawn = any(part_text(p) for p in parts)
-    need("ffprobe", *([] if args.dry_run else ["ffmpeg"] + ["magick"] * drawn))
-
-    media, logs = {}, {}
-    if args.out.exists() and args.out.samefile(args.storyboard):
-        raise Fail(f"--out would replace the storyboard {args.storyboard}")
+def find_media(sb, args):
+    """The recordings' files, lengths and event logs. In a draft a missing recording is left out."""
+    media, logs, issues = {}, {}, []
+    parts = sb["parts"]
+    anchored = {p["recording"] for p in parts if "event" in p}
+    listening = any("event" in c for c in sb.get("cues", []))
     for name in dict.fromkeys(p["recording"] for p in parts if "recording" in p):
+        if args.draft and not any(
+            (args.dir / f"{name}{s}").is_file() for s in VIDEO_SUFFIXES
+        ):
+            issues.append(("not_recorded", f"recording {name} does not exist yet"))
+            continue
         path = find_recording(args.dir, name)
-        if args.out.exists() and args.out.samefile(path):
-            raise Fail(f"--out would replace the recording {path}")
         media[name] = {"path": path, **probe(path)}
-        if any(p.get("recording") == name and "event" in p for p in parts):
-            logs[name] = read_events(args.dir / f"{name}.jsonl")
+        log = args.dir / f"{name}.jsonl"
+        if name in anchored or (listening and log.is_file()):
+            logs[name] = read_events(log)
+    return media, logs, issues
 
-    spans, frames = [], []
+
+def plan_film(sb, media, logs):
+    """Every part's span in its source, and its place in the film in frames."""
+    parts, fps = sb["parts"], sb["fps"]
+    spans = []
     for part in parts:
-        if "card" in part:
+        if "recording" not in part:
             spans.append((0.0, part["seconds"]))
-        else:
+        elif part["recording"] in media:
             rec = part["recording"]
-            spans.append(
-                resolve_shot(part, logs.get(rec, []), media[rec]["picture_seconds"])
-            )
-        frames.append(round((spans[-1][1] - spans[-1][0]) * fps))
-    starts, total = timeline(frames, fade)
+            length = media[rec]["picture_seconds"]
+            spans.append(resolve_shot(part, logs.get(rec, []), length))
+        elif part["to"] > part["from"]:
+            spans.append((0.0, part["to"] - part["from"]))
+        else:
+            raise Fail(f"recording {part['recording']}: 'to' is not after 'from'")
+    frames = [round((b - a) * fps) for a, b in spans]
+    fades = fade_frames(parts, sb["fade"], fps)
+    starts, total = timeline(frames, fades)
+    if sb["end_fade"] * fps >= frames[-1]:
+        raise Fail(f"the last part is shorter than end_fade ({sb['end_fade']} s)")
+    return {
+        "sb": sb,
+        "media": media,
+        "parts": parts,
+        "spans": spans,
+        "frames": frames,
+        "fades": fades,
+        "starts": starts,
+        "total": total,
+    }
 
-    warnings = []
+
+def plan_texts(film, origins, seconds):
+    """Overlays, and the captions with times of their own, those of the voice included."""
+    sb, issues = film["sb"], []
+    overlays, timed = [], []
+    for i, item in enumerate(sb.get("overlays", []), 1):
+        start, end = place(item, f"overlays {i}", origins, seconds)
+        still = Path(item["file"]).suffix.lower() in IMAGE_SUFFIXES
+        overlays.append((start, end, still, item["file"]))
+    for name in ("captions", "voice"):
+        for i, item in enumerate(sb.get(name, []), 1):
+            if item.get("caption") is False:
+                continue
+            start, end = place(item, f"{name} {i}", origins, seconds)
+            position = item.get("position", sb["style"]["position"])
+            timed.append((start, end, position, item["text"]))
+            issue = reading_issue(item["text"], end - start, 0.8)
+            if issue:
+                issues.append(
+                    ("reading_time", f"{name} {i} ({item['text']}) is {issue}")
+                )
+    # Captions of neighbouring parts share their crossfade, so those count from its middle.
+    spans, position = list(timed), sb["style"]["position"]
+    after = [*film["fades"][1:], 0]
+    for part, start, n, a, b in zip(
+        film["parts"], film["starts"], film["frames"], film["fades"], after
+    ):
+        if part.get("caption"):
+            first, last = start + a / 2, start + n - b / 2
+            spans.append(
+                (first / sb["fps"], last / sb["fps"], position, part["caption"])
+            )
+    for one, other in overlaps(spans):
+        issues.append(("caption_overlap", f"on screen together: {one!r} and {other!r}"))
+    return overlays, sorted(timed), issues
+
+
+def plan_sounds(film, origins, seconds, logs, base, draft):
+    """The cues and voice lines as sounds with a place in the film, and their files."""
+    sb, issues, files = film["sb"], [], []
+    lengths = {}
+
+    def source(item, what):
+        """The number of the sound's input and its length; None for a file a draft can miss."""
+        path = base / item["file"]
+        if not path.is_file():
+            if not draft:
+                raise Fail(f"{what}: file not found: {path}")
+            issues.append(
+                ("not_recorded", f"{what}: {item['file']} does not exist yet")
+            )
+            return None
+        key = (path, bool(item.get("loop")))
+        if key not in files:
+            files.append(key)
+            r = run(
+                [
+                    *"ffprobe -v error -select_streams a -show_entries stream=codec_type:format=duration -of json".split(),
+                    path,
+                ],
+                text=True,
+            )
+            data = json.loads(r.stdout)
+            if not data.get("streams"):
+                raise Fail(f"{what}: no sound in {path}")
+            lengths[key] = float(data["format"]["duration"])
+        return files.index(key), lengths[key]
+
+    def sound(item, number, start, skip, length):
+        return {
+            "input": number,
+            "start": start,
+            "skip": skip,
+            "length": length,
+            "db": item.get("db", 0),
+            "fade_in": item.get("fade_in", CLICK),
+            "fade_out": item.get("fade_out", CLICK if "until" in item else 0) or CLICK,
+        }
+
+    cues, voice = [], []
+    starts = [s / sb["fps"] for s in film["starts"]]
+    logged = {e for events in logs.values() for _, e in events}
+    for i, cue in enumerate(sb.get("cues", []), 1):
+        what = f"cues {i}"
+        found = source(cue, what)
+        if "event" not in cue:
+            times = [origins[cue["part"]] if "part" in cue else 0.0]
+        elif cue["event"] not in logged and (cue.get("every") or draft):
+            issues.append(("unused_cue", f"{what}: no recording logged {cue['event']}"))
+            continue
+        else:
+            times = event_times(cue, what, film["parts"], film["spans"], starts, logs)
+        if found:
+            for t in times:
+                cues.append(
+                    sound(cue, found[0], *sound_span(cue, what, t, found[1], seconds))
+                )
+        at = ",".join(f"{t + cue.get('at', 0):.2f}" for t in times)
+        print(f"CUE={i} file={cue['file']} at={at}")
+    for i, line in enumerate(sb.get("voice", []), 1):
+        what = f"voice {i}"
+        start, end = place(line, what, origins, seconds)
+        found = source(line, what)
+        length = found[1] if found else len(line["text"]) / READ_CPS
+        late = start + length - end
+        print(f"VOICE={i} file={line['file']} at={start:.2f} spare={-late:.2f}")
+        if late > VOICE_TOLERANCE:
+            message = f"{what} ({line['text']}) ends {late:.2f} s after its slot"
+            if found and not draft:
+                raise Fail(message)
+            issues.append(
+                ("voice_overrun", message + ("" if found else ", at an estimate"))
+            )
+        if found:
+            voice.append(
+                sound(line, found[0], start, 0.0, min(length, seconds - start))
+            )
+    return cues, voice, files, issues
+
+
+def check_sources(sb, base):
+    """Files of the cut that the project's record of sources does not mention."""
+    if "sources" not in sb:
+        return []
+    path = base / sb["sources"]
+    if not path.is_file():
+        raise Fail(f"sources: file not found: {path}")
+    files = [p["image"] for p in sb["parts"] if "image" in p]
+    files += [
+        x["file"] for name in ("overlays", "voice", "cues") for x in sb.get(name, [])
+    ]
+    return [
+        ("unlisted_source", f"{f} is not in {sb['sources']}")
+        for f in unlisted(files, path.read_text(encoding="utf-8"))
+    ]
+
+
+def assemble(args):
+    board = load_storyboard(args.storyboard)
+    languages = board["languages"] or [None]
+    if args.lang:
+        if args.lang not in languages:
+            raise Fail(
+                f"--lang {args.lang}: the storyboard has {board['languages'] or 'no languages'}"
+            )
+        languages = [args.lang]
+    issues = []
+    for lang in languages:
+        out = args.out
+        if lang:
+            print(f"LANG={lang}")
+            out = out.with_name(f"{out.stem}-{lang}{out.suffix}")
+        found = assemble_one(localised(board, lang), args, out)
+        issues += [(kind, f"{lang}: {msg}" if lang else msg) for kind, msg in found]
+    return issues
+
+
+def assemble_one(sb, args, out):
+    parts, fps, base = sb["parts"], sb["fps"], args.storyboard.resolve().parent
+    texts = [part_text(p) for p in parts] + sb.get("captions", []) + sb.get("voice", [])
+    need("ffprobe", *([] if args.dry_run else ["ffmpeg"] + ["magick"] * any(texts)))
+
+    if out.exists() and out.samefile(args.storyboard):
+        raise Fail(f"--out would replace the storyboard {args.storyboard}")
+    media, logs, issues = find_media(sb, args)
+    for m in media.values():
+        if out.exists() and out.samefile(m["path"]):
+            raise Fail(f"--out would replace the recording {m['path']}")
+    font = None
+    if "font" in sb["style"]:
+        font = base / sb["style"]["font"]
+        if not font.is_file():
+            raise Fail(f"style: font not found: {font}")
+
+    film = plan_film(sb, media, logs)
+    spans, frames, fades = film["spans"], film["frames"], film["fades"]
+    starts, total = film["starts"], film["total"]
+    seconds = total / fps
     for i, (part, (a, b)) in enumerate(zip(parts, spans)):
-        edges = (fade / fps if i else 0) + (
-            fade / fps if i + 1 < len(parts) else END_FADE
-        )
-        issue = reading_issue(
-            part_text(part), frames[i] / fps - edges, sb["min_hold_seconds"]
-        )
+        after = fades[i + 1] / fps if i + 1 < len(parts) else sb["end_fade"]
+        hold = frames[i] / fps - fades[i] / fps - after
+        issue = reading_issue(part_text(part), hold, sb["min_hold_seconds"])
         if issue:
-            warnings.append(f"part {i + 1} ({chapter_title(part)}) is {issue}")
-        source = "card" if "card" in part else part["recording"]
+            issues.append(
+                ("reading_time", f"part {i + 1} ({chapter_title(part)}) is {issue}")
+            )
+        source = "card" if "card" in part else part.get("recording") or part["image"]
         print(
             f"PART={i + 1} source={source} start={starts[i] / fps:.2f} from={a:.2f} to={b:.2f}"
             f" text={part_text(part)}"
         )
-    print("CUTS=" + ",".join(f"{(s + fade / 2) / fps:.2f}" for s in starts[1:]))
-    print(f"SECONDS={total / fps:.2f}")
+        if part.get("staged"):
+            print(f"STAGED={i + 1} {part.get('id', source)}: {part['staged']}")
+    print(
+        "CUTS="
+        + ",".join(f"{(s + f / 2) / fps:.2f}" for s, f in zip(starts[1:], fades[1:]))
+    )
+    print(f"SECONDS={seconds:.2f}")
     if "target_seconds" in sb:
         lo, hi = sb["target_seconds"]
-        if not lo <= total / fps <= hi:
-            raise Fail(f"the trailer would be {total / fps:.2f} s, outside {lo}-{hi} s")
-    if args.dry_run:
-        return warnings
+        if not lo <= seconds <= hi:
+            message = f"the trailer would be {seconds:.2f} s, outside {lo}-{hi} s"
+            if not args.draft:
+                raise Fail(message)
+            issues.append(("duration", message))
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+    origins = {p["id"]: s / fps for p, s in zip(parts, starts) if "id" in p}
+    overlays, timed, found = plan_texts(film, origins, seconds)
+    issues += found
+    cues, voice, sound_files, found = plan_sounds(
+        film, origins, seconds, logs, base, args.draft
+    )
+    issues += found
+    if not args.draft:
+        issues += check_sources(sb, base)
+    pictures = [p["image"] for p in parts if "image" in p] + [o[3] for o in overlays]
+    for name in dict.fromkeys(pictures):
+        if not (base / name).is_file():
+            if not args.draft:
+                raise Fail(f"picture not found: {base / name}")
+            issues.append(("not_recorded", f"{name} does not exist yet"))
+    overlays = [o for o in overlays if (base / o[3]).is_file()]
+    if args.dry_run:
+        return issues
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    size = tuple(map(int, sb["size"].split("x")))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        inputs, captions = [], []
+        inputs, captions, extras = [], {}, []
         for i, (part, (_, b)) in enumerate(zip(parts, spans)):
-            if "card" in part:
-                draw_card(part["card"], sb["size"], work / f"card{i}.png")
-                inputs += f"-loop 1 -framerate {fps} -t {b} -i".split()
-                inputs.append(work / f"card{i}.png")
+            still = work / f"part{i}.png"
+            if part.get("recording") in media:
+                inputs += ["-i", media[part["recording"]]["path"]]
             else:
-                source = media[part["recording"]]["path"]
-                inputs += ["-i", source]
-                if part.get("caption"):
-                    image = work / f"caption{i}.png"
-                    draw_caption(
-                        part["caption"], *map(int, sb["size"].split("x")), image
-                    )
-                    captions += ["-i", image]
+                if "card" in part:
+                    draw_card(part["card"], sb["size"], still, font)
+                elif "image" in part and (base / part["image"]).is_file():
+                    still = base / part["image"]
+                else:
+                    draw_slate(part, *size, still, font)
+                inputs += [*f"-loop 1 -framerate {fps} -t {b} -i".split(), still]
+            if part.get("caption"):
+                captions[i] = work / f"caption{i}.png"
+                draw_caption(part["caption"], *size, captions[i], sb["style"], font)
+        for *_, name in overlays:
+            extras += ["-i", base / name]
+        for k, (*_, text) in enumerate(timed):
+            image = work / f"timed{k}.png"
+            draw_caption(text, *size, image, sb["style"], font)
+            extras += ["-i", image]
 
         has_audio = {name: bool(m["audio"]) for name, m in media.items()}
-        sources = [*inputs, *captions]
-        extra = len(parts) + len(captions) // 2
+        sources = [*inputs, *(x for c in captions.values() for x in ("-i", c)), *extras]
+        extra = sources.count("-i")
         maps = ["-map", "[out]"]
-        if any(has_audio.values()):
-            graph = audio_graph(parts, spans, frames, has_audio, total, fade, fps)
-            sources += ["-i", normalised_audio(inputs, graph, sb["loudness"], work)]
+        if any(has_audio.values()) or cues or voice:
+            sounds = list(inputs)
+            for path, loop in sound_files:
+                sounds += [*("-stream_loop", "-1") * loop, "-i", path]
+            graph = audio_graph(film, has_audio, cues, voice)
+            sources += ["-i", normalised_audio(sounds, graph, sb["loudness"], work)]
             maps += f"-map {extra}:a -c:a aac -b:a 192k".split()
             extra += 1
         meta = work / "chapters.txt"
         meta.write_text(chapters(parts, starts, total, fps), encoding="utf-8")
-        partial = args.out.with_name(f"{args.out.stem}.partial.mp4")
+        partial = out.with_name(f"{out.stem}.partial.mp4")
+        crf, preset = (28, "ultrafast") if args.draft else (args.crf, args.preset)
+        graph = video_graph(
+            film, captions, [o[:3] for o in overlays], [t[:3] for t in timed]
+        )
         try:
             ffmpeg(
                 *sources,
-                *("-f", "ffmetadata", "-i", meta, "-filter_complex"),
-                video_graph(parts, spans, frames, starts, total, fade, sb),
+                *("-f", "ffmetadata", "-i", meta, "-filter_complex", graph),
                 *maps,
-                *f"-map_metadata {extra} -map_chapters {extra} -t {total / fps:.4f}".split(),
-                *f"-c:v libx264 -preset {args.preset} -crf {args.crf} -g {2 * fps}".split(),
-                *("-pix_fmt", "yuv420p", "-movflags", "+faststart", partial),
+                *f"-map_metadata {extra} -map_chapters {extra} -t {seconds:.4f}".split(),
+                *f"-c:v libx264 -preset {preset} -crf {crf} -g {2 * fps}".split(),
+                *("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc"),
+                *("bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart", partial),
             )
-            need_picture(partial, total / fps, 1 / fps)
-            partial.replace(args.out)
+            need_picture(partial, seconds, 1 / fps)
+            partial.replace(out)
         finally:
             partial.unlink(missing_ok=True)
-    print(f"OUT={args.out}")
-    print(f"SIZE_MB={args.out.stat().st_size / 1e6:.2f}")
-    return warnings
+    print(f"OUT={out}")
+    print(f"SIZE_MB={out.stat().st_size / 1e6:.2f}")
+    return issues
 
 
 # ---------------------------------------------------------------- check
@@ -663,10 +1282,17 @@ def main():
         "--dir", type=Path, required=True, help="folder with the recordings and logs"
     )
     a.add_argument("--out", type=Path, required=True)
-    a.add_argument(
+    a.add_argument("--lang", help="only this one of the storyboard's languages")
+    how = a.add_mutually_exclusive_group()
+    how.add_argument(
         "--dry-run",
         action="store_true",
         help="resolve shots and timing, render nothing",
+    )
+    how.add_argument(
+        "--draft",
+        action="store_true",
+        help="render fast, with slates for recordings that do not exist yet",
     )
     a.add_argument("--crf", type=int, default=18)
     a.add_argument("--preset", default="medium", help="x264 preset")
@@ -686,7 +1312,7 @@ def main():
     print(f"=== TRAILER {args.command.upper()} ===")
     try:
         if args.command == "assemble":
-            issues = [("WARN", "reading_time", msg) for msg in assemble(args)]
+            issues = [("WARN", kind, msg) for kind, msg in assemble(args)]
         else:
             issues = [("ERROR", kind, msg) for kind, msg in check(args)]
     except (Fail, OSError, UnicodeDecodeError) as e:

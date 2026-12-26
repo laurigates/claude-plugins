@@ -72,13 +72,125 @@ class ResolveShot(unittest.TestCase):
 class Timeline(unittest.TestCase):
     def test_parts_overlap_by_the_fade(self):
         # 3 s card, 4 s shot, 3 s card, two 0.5 s crossfades: 9 s.
-        starts, total = trailer.timeline([90, 120, 90], 15)
+        starts, total = trailer.timeline([90, 120, 90], [0, 15, 15])
         self.assertEqual(starts, [0, 75, 180])
         self.assertEqual(total, 270)
 
     def test_a_part_shorter_than_its_fades_fails(self):
         with self.assertRaisesRegex(trailer.Fail, "part 2"):
-            trailer.timeline([90, 30, 90], 15)
+            trailer.timeline([90, 30, 90], [0, 15, 15])
+
+    def test_hard_cuts_do_not_overlap(self):
+        parts = [card(), shot(fade=0), {**card(), "fade": 1}]
+        fades = trailer.fade_frames(parts, 0.5, 30)
+        self.assertEqual(fades, [0, 0, 30])
+        self.assertEqual(trailer.timeline([90, 1, 90], [0, 0, 0]), ([0, 90, 91], 181))
+        self.assertEqual(trailer.timeline([90, 90, 90], fades), ([0, 90, 150], 240))
+
+    def test_only_the_first_part_that_asks_for_it_fades_from_black(self):
+        self.assertEqual(trailer.fade_frames([card()], 0.5, 30), [0])
+        self.assertEqual(trailer.fade_frames([{**card(), "fade": 0.5}], 0.5, 30), [15])
+
+    def test_a_fade_under_one_frame_is_an_error(self):
+        with self.assertRaisesRegex(trailer.Fail, "at least one frame"):
+            trailer.fade_frames([card(), {**card(), "fade": 0.01}], 0.5, 30)
+
+
+class Languages(unittest.TestCase):
+    BOARD = {
+        "languages": ["en", "fi"],
+        "parts": [
+            {
+                "image": "title-{lang}.png",
+                "seconds": 3,
+                "caption": {"en": "Hi", "fi": "Hei"},
+            },
+            {"recording": "run", "from": 0, "to": 3, "caption": "Oulu"},
+        ],
+        "project": {"caption": {"any": "thing"}},
+    }
+
+    def test_texts_and_file_names_follow_the_language(self):
+        got = trailer.localised(self.BOARD, "fi")
+        self.assertEqual(got["parts"][0]["image"], "title-fi.png")
+        self.assertEqual([p["caption"] for p in got["parts"]], ["Hei", "Oulu"])
+        self.assertEqual(got["project"], self.BOARD["project"])
+
+    def test_a_missing_language_is_an_error(self):
+        with self.assertRaisesRegex(trailer.Fail, "no 'sv' text"):
+            trailer.localised(self.BOARD, "sv")
+        with self.assertRaisesRegex(trailer.Fail, "'languages' is missing"):
+            trailer.localised(self.BOARD, None)
+
+
+class Sounds(unittest.TestCase):
+    PARTS = [{"recording": "run", "id": "a"}, card(), {"recording": "run", "id": "b"}]
+    SPANS = [(3.0, 5.0), (0.0, 3.0), (8.0, 11.0)]
+    STARTS = [0.0, 2.0, 5.0]
+    LOGS = {"run": [(4.0, "hit"), (4.2, "hit"), (6.0, "hit"), (10.0, "hit")]}
+
+    def times(self, **cue):
+        return trailer.event_times(
+            {"file": "x", "event": "hit", **cue},
+            "cue",
+            self.PARTS,
+            self.SPANS,
+            self.STARTS,
+            self.LOGS,
+        )
+
+    def test_events_move_with_their_shot_and_only_those_in_the_cut_count(self):
+        for got, want in zip(self.times(every=True), [1.0, 1.2, 7.0], strict=True):
+            self.assertAlmostEqual(got, want)
+        self.assertEqual(self.times(every=True, min_gap=0.5), [1.0, 7.0])
+        self.assertEqual(self.times(part="b"), [7.0])
+        self.assertEqual(self.times(nth=3), [7.0])
+
+    def test_an_event_outside_the_cut_is_an_error(self):
+        with self.assertRaisesRegex(trailer.Fail, "not in the cut"):
+            self.times(part="b", nth=2)
+
+    def test_the_hit_lands_on_the_cue(self):
+        span = trailer.sound_span
+        self.assertEqual(
+            span({"file": "x", "at": 4, "hit": 0.5}, "c", 1, 2, 20), (4.5, 0, 2)
+        )
+        self.assertEqual(
+            span(
+                {"file": "x", "at": 4, "hit": 1.5, "skip": 1, "until": 5}, "c", 1, 9, 20
+            ),
+            (4.5, 1, 1.5),
+        )
+        # The film starts inside the file.
+        self.assertEqual(
+            span({"file": "x", "at": 0, "hit": 0.5}, "c", 0, 2, 20), (0.0, 0.5, 1.5)
+        )
+
+    def test_a_loop_fills_its_place(self):
+        cue = {"file": "x", "at": 0, "loop": True}
+        self.assertEqual(trailer.sound_span(cue, "c", 0, 2, 20), (0, 0, 20))
+
+    def test_a_sound_nobody_would_hear_is_an_error(self):
+        with self.assertRaises(trailer.Fail):
+            trailer.sound_span({"file": "x", "at": 0, "skip": 3}, "c", 0, 2, 20)
+
+    def test_files_without_a_source_are_found(self):
+        listed = "| `thud.wav` | CC0 |\n| `voice/en/` | recorded by us |"
+        files = ["fx/thud.wav", "voice/en/where.wav", "voice/fi/where.wav", "tune.ogg"]
+        self.assertEqual(trailer.unlisted(files, listed), files[2:])
+
+
+class Overlaps(unittest.TestCase):
+    def test_same_place_and_time(self):
+        got = trailer.overlaps(
+            [
+                (2, 4, "bottom", "b"),
+                (0, 2, "bottom", "a"),
+                (3, 5, "bottom", "c"),
+                (0, 9, "top", "t"),
+            ]
+        )
+        self.assertEqual(got, [("b", "c")])
 
 
 class ReadingTime(unittest.TestCase):
@@ -133,6 +245,22 @@ class Storyboard(unittest.TestCase):
             board(card(subtitle=3)),
             board(shot(to="3")),
             board(shot(event="start", nth=1.5)),
+            board(
+                card(), captions=[{"part": "nope", "at": 0, "until": 1, "text": "x"}]
+            ),
+            board(card(), captions=[{"at": 0, "until": 1}]),
+            board(card(), cues=[{"file": "x.wav"}]),
+            board(card(), cues=[{"file": "x.wav", "at": 1, "every": True}]),
+            board(card(), cues=[{"file": "x.wav", "at": 1, "fade_in": -1}]),
+            board(card(), cues=[{"file": "x.wav", "event": "a", "every": 1}]),
+            board(card(), voice=[{"file": "x.wav", "at": 0, "until": 1}]),
+            board(card(subtitle={"en": "Hi"})),
+            board(card(subtitle={"en": "Hi"}), languages=["en", "fi"]),
+            board(card(), languages="en"),
+            board({**card(), "id": "a"}, {**card(), "id": "a"}),
+            board(card(), style={"position": "left"}),
+            board(card(), style={"size": 40}),
+            board(card(), end_fade=-1),
         ):
             with self.assertRaises(trailer.Fail):
                 self.load(bad)

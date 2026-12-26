@@ -3,8 +3,8 @@ name: video-demo-trailer
 description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, title cards, crossfades, output check. Use when making a trailer or showcase video of an app or game.
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/trailer.py *), Bash(ffmpeg *), Read, Write, Edit
 created: 2026-12-23
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-26
+reviewed: 2026-12-26
 ---
 
 # Demo Trailer From a Scripted Run
@@ -68,14 +68,32 @@ recording's own audio track.
 | `from`, `to` | Seconds after the anchor, negative for before it. Without `event`, seconds into the recording |
 | `caption` | Drawn at the bottom for the whole shot |
 | `card` | `title`, and optionally `subtitle`, `detail`, `accent`, `background`; allowed anywhere in the list |
-| `target_seconds`, `share_max_mb` | Optional limits; `share_max_mb` is in units of 1,000,000 bytes |
-| `min_hold_seconds` | Shortest time a part is fully visible before a warning (default 2) |
-| `project` | Free space for the recorder's own settings; ignored here |
+| `target_seconds`, `share_max_mb` | Optional limits |
 
 Any other key is an error, so a typo cannot drop a caption. The values shown for
 `size`, `fps`, `fade` and `loudness` are the defaults.
 
+[references/storyboard.md](references/storyboard.md) has every key. Read it for:
+
+| Need | Keys |
+|---|---|
+| Hard cuts, or one different transition | `fade` at the top or on a part |
+| A film per language | `languages`, `{"en": "…", "fi": "…"}`, `{lang}` in file names |
+| Title art made with the app's own look | An `image` part |
+| Captions that come and go within a shot | `captions` |
+| A narrator | `voice`: fails when a line overruns its slot, and the rest ducks under it |
+| Sound for a silent recording, music | `cues`, on a time or on every logged event |
+| Something laid over the picture | `overlays`, with transparency |
+| A record of what is staged and where sounds came from | `staged`, `sources` |
+
 ## Execution
+
+Before anything is recorded, watch the storyboard as a draft. Slates stand in for
+the shots, with the real lengths, captions and cuts:
+
+```bash
+python3 -I "${CLAUDE_SKILL_DIR}/scripts/trailer.py" assemble storyboard.json --dir recordings --out draft.mp4 --draft
+```
 
 Resolve the shots without rendering, and adjust the storyboard until it is `OK`:
 
@@ -119,6 +137,7 @@ judge pacing or sound.
 - **Thin overlapping sound effects.** A mix that works in play is noise in a
   trailer. In the recorder's mix, drop minor effects, keep one start of a sound
   per 0.5–1 s, and turn repeated ones down. The cut cannot separate them later.
+  With a silent recording and `cues`, `min_gap` and `db` do this in the cut.
 - **Record again after the app changes, and look at the result.** A seed that
   gave a good run can give a different one. A lost event stops the assembly with
   a list of the events that were logged. An event that moved to a duller moment
@@ -139,7 +158,7 @@ ffmpeg -i song.m4a -af loudnorm=I=-16:TP=-1.5 -ar 48000 song-level.wav
 
 Pass `--shortest` to `video-add-music` when the song is longer than the trailer;
 otherwise the check fails with `picture`. To keep the app's sound under music,
-mix the music into the recording.
+add the music as a cue instead.
 
 The trailer has one chapter per part, which `video-timeline-bar` can show. Its
 output is AV1, so check that with `--codec av1`.

@@ -10,7 +10,7 @@ output; the SKILL.md says when to run them and how to read the result.
 
 | Skill | Description |
 |-------|-------------|
-| [video-demo-trailer](skills/video-demo-trailer/SKILL.md) | Captioned trailer cut from scripted app recordings by a storyboard, and a check of its length, codec, loudness and size |
+| [video-demo-trailer](skills/video-demo-trailer/SKILL.md) | Captioned trailer cut from scripted app recordings by a storyboard, with languages, a narrator and sound cues, and a check of its length, codec, loudness and size |
 | [video-chapters-youtube](skills/video-chapters-youtube/SKILL.md) | An MP4's chapters as YouTube description lines: first at 0:00, three or more, each at least 10 s, short runs merged |
 | [video-add-music](skills/video-add-music/SKILL.md) | Mux a song under a video, keeping its chapters without a duplicate chapter track; reports a length mismatch |
 | [video-thumbnail](skills/video-thumbnail/SKILL.md) | Contact sheet of candidate frames, then a 16:9 crop at 1280x720 JPEG under 2 MB |
@@ -40,7 +40,7 @@ the thumbnail and the chapter lines.
 
 - `ffmpeg` and `ffprobe` with `libsvtav1` (renders encode AV1), and `libx264`
   for `video-demo-trailer`
-- ImageMagick 7 (`magick`) for title cards, captions, contact sheets and frame
+- ImageMagick (`magick`, or `convert` from version 6) for title cards, captions, contact sheets and frame
   review
 - [uv](https://docs.astral.sh/uv/) for the Python scripts (Pillow and numpy are
   pulled per run with `uv run --with`); `video-chapters-youtube` and
