@@ -370,6 +370,12 @@ repos:
         # their only automatic trigger.
         files: '^(plugins/evaluate-plugin/(scripts/(inspect_eval\.sh|tests/test-inspect-eval\.sh)|skills/[^/]+/(SKILL\.md|workflows/[^/]+\.js))|plugins/git-plugin/skills/git-commit/evals\.json)$'
         pass_filenames: false
+      - id: test-run-model-matrix
+        name: budgeted model comparison regression (#3116)
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-run-model-matrix.sh
+        language: system
+        files: '^plugins/evaluate-plugin/scripts/(run_model_matrix\.py|rollout_headless\.sh|parse_trace\.py|grade_deterministic\.py|apply_fixture\.sh|tests/test-run-model-matrix\.sh)$'
+        pass_filenames: false
       - id: test-render-matrix-harness
         name: matrix renderer mixed-harness warning regression
         entry: bash ./plugins/evaluate-plugin/scripts/tests/test-render-matrix-harness.sh

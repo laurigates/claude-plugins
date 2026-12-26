@@ -183,6 +183,8 @@ env:
   CARGO_GENERATE_VERSION: "0.23.14"
   # renovate: datasource=github-releases depName=GothenburgBitFactory/taskwarrior extractVersion=^v(?<version>.*)$
   TASKWARRIOR_VERSION: "3.6.0"
+  # renovate: datasource=npm depName=playwright
+  PLAYWRIGHT_VERSION: "1.63.0"
 
 jobs:
   test:
@@ -215,6 +217,20 @@ jobs:
       # an ERROR because it is in scripts/required-to-run-tests.txt (#3629).
       - name: Install ripgrep, original-awk and zsh
         run: sudo apt-get install -y -qq ripgrep original-awk zsh
+
+      # video-plugin's suites render short films and pictures and SKIP without these. Ubuntu's
+      # ImageMagick is version 6, which has no `magick` command, so this also covers that case.
+      - name: Install ffmpeg and ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg imagemagick fonts-dejavu-core
+
+      # video-game-trailer's test-film-page.sh films a page with Chromium.
+      - name: Install Playwright
+        run: |
+          npm install -g "playwright@${PLAYWRIGHT_VERSION}"
+          playwright install --with-deps --only-shell chromium
+          echo "NODE_PATH=$(npm root -g)" >>"$GITHUB_ENV"
 
       # plugins/blueprint-plugin/scripts/check-manifest-schema.py is a self-contained
       # `uv run` PEP723 script (jsonschema). Absent uv, its regression suite

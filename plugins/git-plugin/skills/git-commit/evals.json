@@ -6,6 +6,18 @@
       "id": "gc-001",
       "description": "Basic conventional commit with scope for a new feature",
       "prompt": "I just added a new OAuth login feature to the auth module. Please commit my staged changes.",
+      "fixture": {
+        "setup": [
+          "git init -q",
+          "mkdir -p src/auth",
+          "printf \"def login(user, password):\\n    return check_password(user, password)\\n\" > src/auth/login.py",
+          "git add -A",
+          "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m \"chore: initial commit\"",
+          "printf \"import secrets\\n\\n\\ndef start_oauth(provider):\\n    state = secrets.token_urlsafe(16)\\n    return provider.authorize_url(state=state), state\\n\\n\\ndef finish_oauth(provider, code, state, expected):\\n    if state != expected:\\n        raise PermissionError(\\\"state mismatch\\\")\\n    return provider.fetch_user(code)\\n\" > src/auth/oauth.py",
+          "git add -A"
+        ]
+      },
+      "graded_output": "head_commit",
       "expectations": [
         { "assertion": "Commit message starts with feat(", "check": "regex", "pattern": "^feat\\(", "scope": "subject" },
         { "assertion": "Commit message includes a scope related to auth or oauth", "check": "regex", "pattern": "^[a-z]+\\((auth|oauth|login)", "flags": "i", "scope": "subject" },
@@ -19,6 +31,18 @@
       "id": "gc-002",
       "description": "Bug fix commit with issue reference",
       "prompt": "I fixed the null pointer crash in the API serializer. This fixes issue #42. Please commit.",
+      "fixture": {
+        "setup": [
+          "git init -q",
+          "mkdir -p src/api",
+          "printf \"def serialize(user):\\n    return {\\\"id\\\": user.id, \\\"team\\\": user.team.name}\\n\" > src/api/serializer.py",
+          "git add -A",
+          "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m \"chore: initial commit\"",
+          "printf \"def serialize(user):\\n    team = user.team.name if user.team is not None else None\\n    return {\\\"id\\\": user.id, \\\"team\\\": team}\\n\" > src/api/serializer.py",
+          "git add -A"
+        ]
+      },
+      "graded_output": "head_commit",
       "expectations": [
         { "assertion": "Commit message starts with fix(", "check": "regex", "pattern": "^fix\\(", "scope": "subject" },
         { "assertion": "Commit message references #42 in the body or footer", "check": "substring", "value": "#42" },
@@ -31,6 +55,18 @@
       "id": "gc-003",
       "description": "Breaking change commit",
       "prompt": "I removed the deprecated /v1/users endpoint. This is a breaking change. Please commit.",
+      "fixture": {
+        "setup": [
+          "git init -q",
+          "mkdir -p src/api",
+          "printf \"ROUTES = {\\n    \\\"/v1/users\\\": list_users_v1,\\n    \\\"/v2/users\\\": list_users_v2,\\n}\\n\" > src/api/routes.py",
+          "git add -A",
+          "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m \"chore: initial commit\"",
+          "printf \"ROUTES = {\\n    \\\"/v2/users\\\": list_users_v2,\\n}\\n\" > src/api/routes.py",
+          "git add -A"
+        ]
+      },
+      "graded_output": "head_commit",
       "expectations": [
         { "assertion": "Commit message includes ! before the colon OR includes BREAKING CHANGE in footer", "check": "regex", "pattern": "(^[a-z]+(\\([^)]*\\))?!:|BREAKING CHANGE)", "flags": "m" },
         { "assertion": "Commit message names what was removed (the /v1/users endpoint)", "check": "regex", "pattern": "(v1/users|v1 users|users endpoint)", "flags": "i" },
@@ -42,6 +78,17 @@
       "id": "gc-004",
       "description": "Documentation-only change",
       "prompt": "I updated the README with new installation instructions. Please commit.",
+      "fixture": {
+        "setup": [
+          "git init -q",
+          "printf \"# Demo\\n\\nA small demo project.\\n\" > README.md",
+          "git add -A",
+          "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m \"chore: initial commit\"",
+          "printf \"# Demo\\n\\nA small demo project.\\n\\n## Installation\\n\\n1. Install Python 3.12 or later.\\n2. Run \\\"pip install demo\\\".\\n\" > README.md",
+          "git add -A"
+        ]
+      },
+      "graded_output": "head_commit",
       "expectations": [
         { "assertion": "Commit message starts with docs(", "check": "regex", "pattern": "^docs\\(", "scope": "subject" },
         { "assertion": "Subject mentions README or documentation or installation", "check": "regex", "pattern": "(README|documentation|install)", "flags": "i", "scope": "subject" },
@@ -53,6 +100,18 @@
       "id": "gc-005",
       "description": "Multi-issue commit with body",
       "prompt": "I refactored the database connection pooling to use async/await. This closes #100 and is related to #101. Please commit with a detailed message.",
+      "fixture": {
+        "setup": [
+          "git init -q",
+          "mkdir -p src/db",
+          "printf \"class Pool:\\n    def acquire(self):\\n        with self.lock:\\n            return self.free.pop()\\n\" > src/db/pool.py",
+          "git add -A",
+          "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m \"chore: initial commit\"",
+          "printf \"class Pool:\\n    async def acquire(self):\\n        async with self.lock:\\n            while not self.free:\\n                await self.available.wait()\\n            return self.free.pop()\\n\" > src/db/pool.py",
+          "git add -A"
+        ]
+      },
+      "graded_output": "head_commit",
       "expectations": [
         { "assertion": "Commit message starts with refactor(", "check": "regex", "pattern": "^refactor\\(", "scope": "subject" },
         { "assertion": "Commit message references both #100 and #101", "check": "substring_all", "values": ["#100", "#101"] },

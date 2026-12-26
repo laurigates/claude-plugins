@@ -466,14 +466,19 @@ def _base_track(track: str) -> str:
     return track.rsplit(":", 1)[-1]
 
 
+def _is_internal(track: str) -> bool:
+    """Internal testing on any form factor. Google's API docs call it 'qa'."""
+    return _base_track(track) in ("internal", "qa")
+
+
 def optin_url_ok(package: str, track: str, url: str) -> bool:
-    if _base_track(track) == "internal":
+    if _is_internal(track):
         return bool(INTERNAL_OPTIN_RE.fullmatch(url))
     return url == f"https://play.google.com/apps/testing/{package}"
 
 
 def optin_hint(package: str, track: str) -> str:
-    if _base_track(track) == "internal":
+    if _is_internal(track):
         return "internal testing uses https://play.google.com/apps/internaltest/<id> (Testers tab, Copy link)"
     return f"closed/open testing uses https://play.google.com/apps/testing/{package}"
 
@@ -872,7 +877,7 @@ def status_findings(
         )
     if play:
         tracks = {t["track"]: t for t in play["tracks"]}
-        if not any(t != "internal" and tracks[t]["releases"] for t in tracks):
+        if not any(not _is_internal(t) and tracks[t]["releases"] for t in tracks):
             found.append(
                 {
                     "severity": "action",

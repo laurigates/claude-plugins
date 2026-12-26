@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # test-trailer-render.sh — trailer.py end to end on short clips made with ffmpeg: assemble a
 # storyboard of cards and captioned shots, then put good and bad files through the output gate.
-# Needs python3, ffmpeg and ffprobe with libx264, and ImageMagick 7; skipped without them.
+# Needs python3, ffmpeg and ffprobe with libx264, and ImageMagick; skipped without them.
 # shellcheck disable=SC2015  # `check && ok || bad`: ok only echoes, so bad runs on failure alone
 set -euo pipefail
 
 TRAILER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/trailer.py"
-for tool in python3 ffmpeg ffprobe magick; do
+for tool in python3 ffmpeg ffprobe; do
     command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
 done
+command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1 || { echo "SKIP: ImageMagick not found"; exit 0; }
 [[ $(ffmpeg -v error -encoders 2>/dev/null) == *libx264* ]] || { echo "SKIP: ffmpeg has no libx264"; exit 0; }
 
 work=$(mktemp -d)
@@ -32,7 +33,7 @@ expect() {
 has() { if grep -qE "$2" <<<"$out"; then ok "$1"; else bad "$1: no line matching $2"; fi; }
 # pixel <video> <time> <x> <y> — "r g b" of one pixel.
 pixel() {
-    ffmpeg -v error -ss "$2" -i "$1" -frames:v 1 -vf "format=rgb24,crop=2:2:$3:$4" -f rawvideo - | od -An -tu1 -N3 | xargs
+    ffmpeg -nostdin -v error -ss "$2" -i "$1" -frames:v 1 -vf "format=rgb24,crop=2:2:$3:$4" -f rawvideo - | od -An -tu1 -N3 | xargs
 }
 
 # level <video> <from> <seconds> — mean volume in whole dB.
@@ -106,10 +107,11 @@ read -r card_db shot_db silent_db <<<"$levels"
 still() {
     ffmpeg -v error -y -f lavfi -i color=lime:s=320x180:r=30:d=5 -f lavfi -i color=yellow:s=320x180:r=30:d=4 \
         -f lavfi -i sine=f=440:d=8 -filter_complex "[0][1]concat=n=2,select='$2'[v]" -map '[v]' -map 2:a \
-        -fps_mode vfr -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$1"
+        -fps_mode vfr -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a "$3" "$1"
 }
-still "$work/still.mkv" 'eq(n,0)+eq(n,150)'
-still "$work/still2.mp4" 'eq(n,0)+eq(n,150)+eq(n,240)'
+# PCM in the Matroska file: some builds start the picture 23 ms late to make room for AAC's priming.
+still "$work/still.mkv" 'eq(n,0)+eq(n,150)' pcm_s16le
+still "$work/still2.mp4" 'eq(n,0)+eq(n,150)+eq(n,240)' aac
 echo '{"t": 5, "event": "click"}' | tee "$work/still.jsonl" >"$work/still2.jsonl"
 # frames <video> — how many pictures it holds.
 frames() { ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 "$1" | tr -d ','; }
