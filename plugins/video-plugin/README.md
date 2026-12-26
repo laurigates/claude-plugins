@@ -10,7 +10,8 @@ output; the SKILL.md says when to run them and how to read the result.
 
 | Skill | Description |
 |-------|-------------|
-| [video-demo-trailer](skills/video-demo-trailer/SKILL.md) | Captioned trailer cut from scripted app recordings by a storyboard, and a check of its length, codec, loudness and size |
+| [video-game-trailer](skills/video-game-trailer/SKILL.md) | A game's trailer from the story to the release: brief, draft without footage, frame-exact filming of browser games, review, rights |
+| [video-demo-trailer](skills/video-demo-trailer/SKILL.md) | Captioned trailer cut from scripted app recordings by a storyboard, with languages, a narrator and sound cues, and a check of its length, codec, loudness and size |
 | [video-chapters-youtube](skills/video-chapters-youtube/SKILL.md) | An MP4's chapters as YouTube description lines: first at 0:00, three or more, each at least 10 s, short runs merged |
 | [video-add-music](skills/video-add-music/SKILL.md) | Mux a song under a video, keeping its chapters without a duplicate chapter track; reports a length mismatch |
 | [video-thumbnail](skills/video-thumbnail/SKILL.md) | Contact sheet of candidate frames, then a 16:9 crop at 1280x720 JPEG under 2 MB |
@@ -23,6 +24,7 @@ output; the SKILL.md says when to run them and how to read the result.
 
 | Scenario | Skill |
 |----------|-------|
+| Making a game's trailer from nothing | `video-game-trailer` |
 | Making a trailer or demo video from recordings of an app | `video-demo-trailer` |
 | Writing a YouTube description for a chaptered video | `video-chapters-youtube` |
 | Putting a song under a video | `video-add-music` |
@@ -40,11 +42,13 @@ the thumbnail and the chapter lines.
 
 - `ffmpeg` and `ffprobe` with `libsvtav1` (renders encode AV1), and `libx264`
   for `video-demo-trailer`
-- ImageMagick 7 (`magick`) for title cards, captions, contact sheets and frame
+- ImageMagick (`magick`, or `convert` from version 6) for title cards, captions, contact sheets and frame
   review
 - [uv](https://docs.astral.sh/uv/) for the Python scripts (Pillow and numpy are
   pulled per run with `uv run --with`); `video-chapters-youtube` and
   `video-demo-trailer` need only `python3`
+- Node 20 or later and Playwright with a Chromium for filming a browser game in
+  `video-game-trailer`
 - `jq` for `title-card.sh --before`
 - Fonts default to macOS Helvetica and Menlo; elsewhere set `VIDEO_FONT` to a
   TrueType file (`timeline_bar.py` also takes `--font`)
@@ -73,6 +77,8 @@ just test-skill-scripts
 runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib),
 `video-timeline-bar` (uv, ffmpeg and a `.ttf` font; skipped without them),
 `video-beat-glow` (needs uv; node for the tuner check), `video-add-music`
-(ffmpeg; skipped without it) and `video-demo-trailer` (storyboard rules with
+(ffmpeg; skipped without it), `video-demo-trailer` (storyboard rules with
 the stdlib; the render and the output check on generated clips, skipped without
-ffmpeg and ImageMagick).
+ffmpeg and ImageMagick) and `video-game-trailer` (a generated page, filmed twice;
+skipped without Playwright). `video-thumbnail`'s suite also runs `video-frame-review`'s
+script (ffmpeg and ImageMagick). CI installs all of these.

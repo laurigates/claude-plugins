@@ -15,7 +15,7 @@
 #                           timeline bar drawn afterwards (timeline_bar.py) shows it. VIDEO's
 #                           audio, if any, is delayed by the same amount.
 # Font: $VIDEO_FONT (default macOS Helvetica). Prints KEY=VALUE lines and STATUS=OK|ERROR.
-# Needs ImageMagick 7 (`magick`), and ffmpeg/ffprobe with libsvtav1 (and jq for --before) for .mp4 output.
+# Needs ImageMagick (`magick`, or version 6's `convert`), and ffmpeg/ffprobe with libsvtav1 (and jq for --before) for .mp4 output.
 # Generalised from shoreline-recon's scripts/demo-video.sh.
 set -euo pipefail
 
@@ -51,7 +51,7 @@ done
 [[ -n $title ]] || usage
 case $out in *.png | *.mp4) ;; *) fail "output must end in .png or .mp4: $out" ;; esac
 [[ -z $before || $out == *.mp4 ]] || fail "--before needs an .mp4 output"
-command -v magick >/dev/null || fail "magick (ImageMagick 7) not found on PATH"
+magick=$(command -v magick || command -v convert) || fail "ImageMagick (magick or convert) not found on PATH"
 if [[ $out == *.mp4 ]]; then
     for tool in ffmpeg ffprobe; do command -v "$tool" >/dev/null || fail "$tool not found on PATH"; done
 fi
@@ -80,7 +80,7 @@ draw+=("${font_args[@]}" -fill white -pointsize "$(s 84)" -annotate "+$(s 200)+$
 [[ -n $subtitle ]] && draw+=(-fill 'rgb(205,210,220)' -pointsize "$(s 40)" -annotate "+$(s 200)+$((cy + $(s 40)))" "$subtitle")
 [[ -n $detail ]] && draw+=(-fill 'rgb(150,156,168)' -pointsize "$(s 30)" -annotate "+$(s 200)+$((cy + $(s 100)))" "$detail")
 card=$work/card.png
-magick -size "${W}x${H}" "xc:$background" "${draw[@]}" "$card"
+"$magick" -size "${W}x${H}" "xc:$background" "${draw[@]}" "$card"
 mkdir -p "$(dirname "$out")"
 
 if [[ $out == *.png ]]; then

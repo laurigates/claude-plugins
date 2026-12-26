@@ -1160,7 +1160,7 @@
     {
       "name": "video-plugin",
       "source": "./plugins/video-plugin",
-      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings",
+      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings, game trailers from story to release",
       "version": "2.1.0",
       "author": {
         "name": "Lauri Gates",

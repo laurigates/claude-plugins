@@ -11,7 +11,7 @@
 # quality is stepped down until the file is under --max-mb. YouTube accepts up to
 # 50 MB, but 2 MB for videos in the Movies category, so the default 2 fits every video.
 # When overlays would spoil something, export from the version of the video without them.
-# Prints KEY=VALUE lines and STATUS=OK|ERROR. Needs ffmpeg, ffprobe and ImageMagick 7.
+# Prints KEY=VALUE lines and STATUS=OK|ERROR. Needs ffmpeg, ffprobe and ImageMagick (7, or 6).
 set -euo pipefail
 
 usage() { echo "usage: $0 <video> <time> <out.jpg> [--crop W:H:X:Y] [--size 1280x720] [--quality 90] [--max-mb 2]" >&2; exit 2; }
@@ -29,7 +29,10 @@ while (($#)); do
     esac
 done
 [[ $max_mb =~ ^[1-9][0-9]*$ ]] || { echo "--max-mb takes a whole number of MB, got: $max_mb" >&2; usage; }
-for tool in ffmpeg ffprobe magick; do
+# ImageMagick 7 has one command; version 6, which Linux distributions still ship, one per tool.
+convert=(magick) identify=(magick identify)
+command -v magick >/dev/null || { convert=(convert); identify=(identify); }
+for tool in ffmpeg ffprobe "${convert[0]}"; do
     command -v "$tool" >/dev/null || { echo "STATUS=ERROR"; echo "REASON=$tool not found on PATH"; exit 1; }
 done
 [[ -f $video ]] || { echo "STATUS=ERROR"; echo "REASON=video not found: $video"; exit 1; }
@@ -49,7 +52,7 @@ ffmpeg -v error -y -ss "$t" -i "$video" -frames:v 1 -vf "crop=$crop,scale=${size
 mkdir -p "$(dirname "$out")"
 q=$quality
 while :; do
-    magick "$work/frame.png" -strip -sampling-factor 4:2:0 -quality "$q" "$out"
+    "${convert[@]}" "$work/frame.png" -strip -sampling-factor 4:2:0 -quality "$q" "$out"
     bytes=$(wc -c <"$out" | tr -d ' ')
     ((bytes < max_bytes || q <= 50)) && break
     q=$((q - 5))
@@ -58,7 +61,7 @@ done
 echo "OUT=$out"
 echo "SOURCE=${w}x${h}"
 echo "CROP=$crop"
-echo "SIZE=$(magick identify -format '%wx%h' "$out")"
+echo "SIZE=$("${identify[@]}" -format '%wx%h' "$out")"
 echo "QUALITY=$q"
 echo "BYTES=$bytes"
 if ((bytes >= max_bytes)); then

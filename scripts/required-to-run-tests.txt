@@ -224,3 +224,11 @@ plugins/evaluate-plugin/scripts/tests/test-apply-fixture.sh
 # helper via `uv run`, which both workflows install; the suite SKIPs without uv,
 # and a skip here would leave the ratchet's own regressions unexercised.
 scripts/tests/test-check-positional-references.sh
+
+# The trailer tools' suites check rendered films. They SKIP without ffmpeg, ImageMagick or a
+# Playwright browser, which the workflow installs; nothing else would notice a broken cut or clock.
+plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-plan.sh
+plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-game.sh
+plugins/video-plugin/skills/video-demo-trailer/scripts/tests/test-trailer-render.sh
+plugins/video-plugin/skills/video-game-trailer/scripts/tests/test-film-page.sh
+plugins/video-plugin/skills/video-thumbnail/scripts/tests/test-picture-scripts.sh
