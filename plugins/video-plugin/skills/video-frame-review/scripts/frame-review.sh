@@ -9,7 +9,7 @@
 # stacked into one image (--tile 1x: one column; 5x1: one row). Crop instead of scaling:
 # a downscaled strip of six whole frames is too small to read text or a thin edge in.
 # Font: $VIDEO_FONT (default macOS Helvetica; ImageMagick's default is used if it is missing).
-# Needs ffmpeg, ffprobe and ImageMagick 7 (`magick`).
+# Needs ffmpeg, ffprobe and ImageMagick (7, or 6).
 set -euo pipefail
 
 usage() { echo "usage: $0 <video> <time> <out.png> [--offsets -2,-1,0,1,2] [--crop W:H:X:Y] [--tile 1x]" >&2; exit 2; }
@@ -25,9 +25,13 @@ while (($#)); do
         *) usage ;;
     esac
 done
-for tool in ffmpeg ffprobe magick; do
+for tool in ffmpeg ffprobe; do
     command -v "$tool" >/dev/null || { echo "frame-review: $tool not found on PATH" >&2; exit 1; }
 done
+# ImageMagick 7 has one command; version 6, which Linux distributions still ship, one per tool.
+montage=(magick montage) identify=(magick identify)
+command -v magick >/dev/null || { montage=(montage) identify=(identify); }
+command -v "${montage[0]}" >/dev/null || { echo "frame-review: ImageMagick (magick or montage) not found on PATH" >&2; exit 1; }
 [[ -f $video ]] || { echo "frame-review: video not found: $video" >&2; exit 1; }
 
 rate=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$video")
@@ -56,7 +60,7 @@ for i in "${!offs[@]}"; do
 done
 
 mkdir -p "$(dirname "$out")"
-magick montage "${font_args[@]}" -pointsize 20 -fill '#e6e9ef' -background '#0a0c10' \
+"${montage[@]}" "${font_args[@]}" -pointsize 20 -fill '#e6e9ef' -background '#0a0c10' \
     "${tiles[@]}" -tile "$tile" -geometry +4+4 "$out"
 echo "frame-review: $out, ${#offs[@]} frames around frame $center (fps $fps), crop ${crop:-none}," \
-    "$(magick identify -format '%wx%h' "$out")"
+    "$("${identify[@]}" -format '%wx%h' "$out")"
