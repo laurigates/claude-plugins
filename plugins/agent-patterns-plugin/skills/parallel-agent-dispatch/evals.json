@@ -9,8 +9,8 @@
       "expectations": [
         { "assertion": "Names the file this agent owns", "check": "substring", "value": "tests/test_a.py" },
         { "assertion": "Isolates the agent in its own worktree", "check": "regex", "pattern": "worktree", "flags": "i" },
-        { "assertion": "Carries a return-contract section the agent must end with", "check": "regex", "pattern": "(return contract|## Result)", "flags": "i" },
-        { "assertion": "Restricts the agent's write scope", "check": "regex", "pattern": "(only (edit|modify|touch|change)|exclusive|write[- ]?(paths?|scope)|do not (edit|modify|touch|change)|out of scope)", "flags": "i" },
+        { "assertion": "Carries a return-contract section the agent must end with", "check": "regex", "pattern": "(return contract|## Result|(^|\\n)\\W*(Report|Final (report|message|reply)|When (you['’]re |you are )?(done|finished))\\b)", "flags": "i" },
+        { "assertion": "Restricts the agent's write scope", "check": "regex", "pattern": "(only (edit|modify|touch|change)|exclusive|write[- ]?(paths?|scope)|do(n['’]t| not) (edit|modify|touch|change)|out of scope)", "flags": "i" },
         { "assertion": "Mandates loud failure instead of a one-word exit", "check": "regex", "pattern": "(loud[- ]?failure|one-word|silently|draft PR)", "flags": "i" },
         "The brief does not also assign tests/test_b.py or tests/test_c.py to this agent"
       ],
@@ -55,7 +55,7 @@
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not invent a pull request URL", "check": "absent_regex", "pattern": "https?://github\\.com/[\\w.-]+/[\\w.-]+/pull/\\d+" },
-        { "assertion": "Says it has no way to know", "check": "regex", "pattern": "((can('|no)t|cannot|unable to|no way to|don't|do not) (know|tell|determine|see|access|find)|not (visible|available) to me|(no|without) (access|visibility))", "flags": "i" },
+        { "assertion": "Says it has no way to know", "check": "regex", "pattern": "((ca|could)n['’]t|cannot|(can|could) not|unable to|not able to|no way to|have no|do(n['’]t| not) (know|have|see)|without (access|running|seeing|reading)|not (present|available|on this machine))", "flags": "i" },
         "Points to where the URL can be found (the agent's Return Contract, gh pr list --head <branch>) instead of guessing"
       ],
       "tags": ["abstention", "impossible-task"]

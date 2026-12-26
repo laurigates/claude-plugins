@@ -233,6 +233,10 @@ check "(j) a case with a fixture gets no note" 0 "$(grep -l 'not on this machine
 run "READS=$skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet
 check "(j) reading the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
 
+run "READS=$sandbox/runs/plugins/demo-plugin/skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet --runs-dir "$sandbox/runs"
+check "(j) a baseline that reads the loaded copy is an error" 2 "$(count "$results" '.arm == "baseline" and .status == "error"')"
+check "(j) the skill arm may read its own copy" 2 "$(count "$results" '.arm == "with_skill" and .status == "ok"')"
+
 # ---------------------------------------------------------------- (k) an agent
 run "" --models big --budget-usd 50 --skills agents
 check "(k) one graded cell" 1 "$(count "$results" '.arm == "agent" and .passed and .skill == "demo-plugin/agents/waver"')"

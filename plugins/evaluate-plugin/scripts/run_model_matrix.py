@@ -554,10 +554,12 @@ def cell_prompt(cell: dict, case: dict) -> str:
     return f"{opening}:\n\n{case['prompt']}"
 
 
-def invalid_reason(cell: dict, ran: dict, repo: Path) -> str:
+def invalid_reason(cell: dict, ran: dict, repo: Path, plugins_dir: Path) -> str:
     """Why a finished session measured something else than its arm."""
     if f"{repo}/" in ran["actions"]:
         return "the session read the repository checkout"
+    if cell["arm"] == "baseline" and f"{plugins_dir}/" in ran["actions"]:
+        return "the baseline read the skills"
     name = re.escape(cell["skill"].replace("/", ":"))
     calls = re.findall(rf"\] Skill: {name}\b.*", ran["actions"])
     if calls and all(call.endswith("(error)") for call in calls):
@@ -617,7 +619,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             record["detail"] = ran["detail"]
             return record, record["cost_usd"], ran["blocked"]
 
-        if invalid := invalid_reason(cell, ran, repo):
+        if invalid := invalid_reason(cell, ran, repo, opts.plugins_dir):
             record["detail"] = invalid
             return record, record["cost_usd"], False
 
