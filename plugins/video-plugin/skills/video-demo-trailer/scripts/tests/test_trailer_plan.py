@@ -254,6 +254,15 @@ class Storyboard(unittest.TestCase):
             board(card(), cues=[{"file": "x.wav", "at": 1, "fade_in": -1}]),
             board(card(), cues=[{"file": "x.wav", "event": "a", "every": 1}]),
             board(card(), voice=[{"file": "x.wav", "at": 0, "until": 1}]),
+            board(card(), captions=[{"at": 0, "until_part": "no", "text": "x"}]),
+            board(
+                {**card(), "id": "a"},
+                captions=[{"at": 0, "until": 1, "until_part": "a", "text": "x"}],
+            ),
+            board(
+                {**card(), "id": "a"},
+                cues=[{"file": "x", "event": "e", "until_part": "a"}],
+            ),
             board(card(subtitle={"en": "Hi"})),
             board(card(subtitle={"en": "Hi"}), languages=["en", "fi"]),
             board(card(), languages="en"),
@@ -265,6 +274,30 @@ class Storyboard(unittest.TestCase):
         ):
             with self.assertRaises(trailer.Fail):
                 self.load(bad)
+
+
+class Ends(unittest.TestCase):
+    def ends(self, name, **item):
+        sb = {name: [item]}
+        trailer.set_ends(sb, {"b": 4.0}, {"b": 6.0, "c": 9.0}, 12.0, Path("/nowhere"))
+        return sb[name][0]
+
+    def test_until_the_end_of_a_part(self):
+        self.assertEqual(self.ends("cues", at=1, until_part="c")["until"], 9)
+        cue = self.ends("cues", part="b", at=1, until_part="c")
+        self.assertEqual(cue["until"], 5)
+        self.assertNotIn("until_part", cue)
+
+    def test_a_voice_line_ends_after_its_text_but_within_its_part(self):
+        line = {"file": "x.wav", "part": "b"}
+        short = self.ends("voice", **line, at=0.5, text="x" * 15)
+        self.assertAlmostEqual(short["until"], 1.85)
+        long = self.ends("voice", **line, at=0.5, text="x" * 60)
+        self.assertEqual(long["until"], 2)
+
+    def test_a_given_end_stays(self):
+        line = self.ends("voice", file="x.wav", at=0, until=3, text="x")
+        self.assertEqual(line["until"], 3)
 
 
 class Events(unittest.TestCase):

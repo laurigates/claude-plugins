@@ -33,7 +33,7 @@ storyboard that hangs on events survives a change of timing in the game.
 | The game | Method | Same film each time | Tried |
 |---|---|---|---|
 | Runs in a browser | `film-page.mjs`, no change to the game | Yes | Yes |
-| Bevy | A `--record` flag: `TimeUpdateStrategy::ManualDuration`, and a `Screenshot` of every frame | Yes | Yes |
+| Bevy | A film mode: `TimeUpdateStrategy::ManualDuration`, no window, the camera renders to an image, and its raw frames go to ffmpeg. Simpler and slower: a `Screenshot` of every frame | Yes | Yes |
 | SDL2 | A `--record` flag: one fixed step per frame, `SDL_RenderReadPixels` piped to ffmpeg | Yes | Yes |
 | Godot 4 | `godot --path . --write-movie out.avi --fixed-fps 30 --quit-after 180` ([docs](https://docs.godotengine.org/en/4.6/tutorials/animation/creating_movies.html)) | With a fixed seed and scripted input | From the docs only |
 | Unity | `Time.captureFramerate = 30`, and `ScreenCapture.CaptureScreenshot` each frame ([docs](https://docs.unity.com/en-us/engine/6000.3/manual/scripting/managing-time-and-frame-rate/time-capture-frame-rate)) | With a fixed seed and scripted input | From the docs only |
@@ -126,6 +126,10 @@ with a varying frame rate, such as those from `screenrecord`.
 A clip filmed on a held clock has no sound. The storyboard's `cues` add it: each
 `sound:` event is mapped to the game's own file, with a level and a smallest gap.
 That gives a better mix than the game's own, because every sound can be moved.
+
+For a narrator, record all lines in one take, so that voice and room stay the same,
+and cut it at the pauses. A speech recogniser with word times can find the cuts and
+check that each line says what the script says.
 
 ## Common Problems
 

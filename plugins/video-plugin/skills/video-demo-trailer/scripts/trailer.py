@@ -42,7 +42,12 @@ RATE = 48000
 READ_CPS = 15  # reading speed for captions and cards, characters per second
 PICTURE_TOLERANCE = 0.5  # how far the sound may run past the last frame, seconds
 LUFS_TOLERANCE = 1.0
+PEAK_AIM = 0.4  # how far over the target the cut may leave the encoded peak, dB
+AAC = "-c:a aac -b:a 192k".split()
 PEAK_TOLERANCE = 0.5  # AAC encoding raises the peak loudnorm limited
+VOICE_TAIL = (
+    0.35  # how long a line without an end keeps its caption and the ducking, seconds
+)
 VOICE_TOLERANCE = 0.05  # how far a voice recording may run past its slot, seconds
 CLICK = 0.004  # sound that starts or stops at a cut is ramped over this many seconds
 VIDEO_SUFFIXES = (".mp4", ".webm", ".mov", ".mkv")
@@ -77,14 +82,14 @@ TOP_KEYS = {
 PART_KEYS = {"id", "fade", "note", "staged"}
 SHOT_KEYS = {"recording", "event", "nth", "from", "to", "caption", "db"} | PART_KEYS
 CARD_KEYS = {"title", "subtitle", "detail", "accent", "background"}
-PLACED = {"part", "at", "until"}
+PLACED = {"part", "at", "until", "until_part"}
 # What each timed list accepts, and what it needs.
 LISTS = {
-    "captions": (PLACED | {"text", "position"}, ("at", "until", "text")),
+    "captions": (PLACED | {"text", "position"}, ("at", "text")),
     "overlays": (PLACED | {"file"}, ("file", "at")),
     "voice": (
         PLACED | {"file", "text", "caption", "position", "db"},
-        ("file", "at", "until", "text"),
+        ("file", "at", "text"),
     ),
     "cues": (
         PLACED
@@ -153,7 +158,18 @@ NUMBERS = {
 WHOLE = {"fps", "nth"}
 FLAGS = {"every", "loop"}
 TEXT = {
-    *("recording", "event", "size", "id", "note", "staged", "image", "file", "part"),
+    *(
+        "recording",
+        "event",
+        "size",
+        "id",
+        "note",
+        "staged",
+        "image",
+        "file",
+        "part",
+        "until_part",
+    ),
     *("position", "sources"),
     *CARD_KEYS,
     *LOCAL_TEXT,
@@ -226,10 +242,17 @@ def check_lists(data):
                     raise Fail(f"{what}: 'every' and 'nth' exclude each other")
                 if item.get("hit", item.get("skip", 0)) < item.get("skip", 0):
                     raise Fail(f"{what}: the hit is before the part that is played")
-            if "part" in item and item["part"] not in ids:
-                raise Fail(
-                    f"{what}: no part has the id {item['part']!r} (ids: {', '.join(ids) or 'none'})"
-                )
+            if "until" in item and "until_part" in item:
+                raise Fail(f"{what}: 'until' and 'until_part' exclude each other")
+            if name == "captions" and not {"until", "until_part"} & set(item):
+                raise Fail(f"{what}: needs 'until' or 'until_part'")
+            if "until_part" in item and "event" in item:
+                raise Fail(f"{what}: 'until_part' needs 'at', not 'event'")
+            for key in ("part", "until_part"):
+                if key in item and item[key] not in ids:
+                    raise Fail(
+                        f"{what}: no part has the id {item[key]!r} (ids: {', '.join(ids) or 'none'})"
+                    )
 
 
 def localised(node, lang, key=None):
@@ -403,6 +426,36 @@ def chapter_title(part):
 
 
 # ---------------------------------------------------------------- captions, voice and cues
+
+
+def sound_length(path, what):
+    """Seconds of a sound file."""
+    fields = "stream=codec_type:format=duration"
+    cmd = f"ffprobe -v error -select_streams a -show_entries {fields} -of json".split()
+    data = json.loads(run([*cmd, path], text=True).stdout)
+    if not data.get("streams"):
+        raise Fail(f"{what}: no sound in {path}")
+    return float(data["format"]["duration"])
+
+
+def set_ends(sb, origins, ends, total, base):
+    """Give the timed items their `until`: from `until_part`, and for a voice line without one from the
+    length of its file, or of its text while there is no file. It stays within the line's part."""
+    for name in LISTS:
+        for i, item in enumerate(sb.get(name, []), 1):
+            origin = origins[item["part"]] if "part" in item else 0.0
+            if "until_part" in item:
+                item["until"] = ends[item.pop("until_part")] - origin
+            elif name == "voice" and "until" not in item:
+                path = base / item["file"]
+                known = path.is_file()
+                length = (
+                    sound_length(path, f"voice {i}")
+                    if known
+                    else len(item["text"]) / READ_CPS
+                )
+                last = ends[item["part"]] if "part" in item else total
+                item["until"] = min(item["at"] + length + VOICE_TAIL, last - origin)
 
 
 def place(item, what, origins, total, until=None):
@@ -811,7 +864,21 @@ def normalised_audio(inputs, graph, target, work):
         f":offset={m['target_offset']}:linear=true"
     )
     ffmpeg("-i", raw, "-af", second_pass, "-ar", RATE, *pcm, out)
-    return out
+    # AAC can raise the peak, most of all where a loud sound starts at once. Turn the mix down by what
+    # is too much, as far as the loudness allows; `check` reports the rest.
+    trial, quieter = work / "trial.m4a", work / "quieter.wav"
+    ffmpeg("-i", out, *AAC, trial)
+    m = loudness(trial, lufs, peak)
+    over = float(m["input_tp"]) - peak
+    room = float(m["input_i"]) - (lufs - LUFS_TOLERANCE) - 0.2
+    if over <= PEAK_AIM or room <= 0:
+        return out
+    down = min(over - PEAK_AIM / 2, room)
+    print(
+        f"TURNED_DOWN={down:.2f} dB, because encoding left the peak {over:.2f} dB too high"
+    )
+    ffmpeg("-i", out, "-af", f"volume=-{down:.2f}dB", *pcm, quieter)
+    return quieter
 
 
 def chapters(parts, starts, total, fps):
@@ -929,17 +996,7 @@ def plan_sounds(film, origins, seconds, logs, base, draft):
         key = (path, bool(item.get("loop")))
         if key not in files:
             files.append(key)
-            r = run(
-                [
-                    *"ffprobe -v error -select_streams a -show_entries stream=codec_type:format=duration -of json".split(),
-                    path,
-                ],
-                text=True,
-            )
-            data = json.loads(r.stdout)
-            if not data.get("streams"):
-                raise Fail(f"{what}: no sound in {path}")
-            lengths[key] = float(data["format"]["duration"])
+            lengths[key] = sound_length(path, what)
         return files.index(key), lengths[key]
 
     def sound(item, number, start, skip, length):
@@ -1082,6 +1139,10 @@ def assemble_one(sb, args, out):
             issues.append(("duration", message))
 
     origins = {p["id"]: s / fps for p, s in zip(parts, starts) if "id" in p}
+    ends = {
+        p["id"]: (s + n) / fps for p, s, n in zip(parts, starts, frames) if "id" in p
+    }
+    set_ends(sb, origins, ends, seconds, base)
     overlays, timed, found = plan_texts(film, origins, seconds)
     issues += found
     cues, voice, sound_files, found = plan_sounds(
@@ -1137,7 +1198,7 @@ def assemble_one(sb, args, out):
                 sounds += [*("-stream_loop", "-1") * loop, "-i", path]
             graph = audio_graph(film, has_audio, cues, voice)
             sources += ["-i", normalised_audio(sounds, graph, sb["loudness"], work)]
-            maps += f"-map {extra}:a -c:a aac -b:a 192k".split()
+            maps += ["-map", f"{extra}:a", *AAC]
             extra += 1
         meta = work / "chapters.txt"
         meta.write_text(chapters(parts, starts, total, fps), encoding="utf-8")
@@ -1253,7 +1314,8 @@ def check(args):
     if not limit:
         print("SHARE_COPY=no_limit_set")
     elif issues:
-        print("SHARE_COPY=skipped")
+        failed = ", ".join(dict.fromkeys(kind for kind, _ in issues))
+        print(f"SHARE_COPY=skipped until this is fixed: {failed}")
     else:
         share.unlink(missing_ok=True)  # a copy of an earlier cut
         if size <= limit:

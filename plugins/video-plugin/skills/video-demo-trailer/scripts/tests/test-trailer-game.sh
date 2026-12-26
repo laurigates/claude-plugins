@@ -127,6 +127,25 @@ read -r one two three <<<"$(level "$v" 1.0 0.08 2000) $(level "$v" 2.5 0.08 2000
 read -r music voice under <<<"$(level "$v" 3.55 0.4 300) $(level "$v" 4.3 0.6 1000) $(level "$v" 4.3 0.6 300)"
 ((voice > -40 && under <= music - 4)) && ok "the music makes room for the voice" || bad "music $music dB, voice $voice dB, music under it $under dB"
 
+# A tone with short, harsh bursts that start at once: AAC raises the peak.
+make -f lavfi -i "aevalsrc='0.7*sgn(sin(2*PI*190*t)+sin(2*PI*1200*t)+sin(2*PI*3170*t))*between(mod(t,0.5),0.1,0.12)+0.2*sin(2*PI*300*t)':d=4:s=48000" "$work/fx/loud.wav"
+cat >"$work/loud.json" <<'JSON'
+{
+  "size": "320x180", "fade": 0, "end_fade": 0, "share_max_mb": 5,
+  "parts": [
+    {"id": "a", "recording": "run", "from": 0, "to": 2},
+    {"id": "b", "recording": "run", "from": 2, "to": 5},
+    {"id": "c", "recording": "run", "from": 0, "to": 1}
+  ],
+  "voice": [{"file": "voice/en/hello.wav", "part": "a", "at": 0.2, "text": "Hello"}],
+  "cues": [{"file": "fx/loud.wav", "at": 0, "loop": true, "until_part": "b"}]
+}
+JSON
+expect "a line and a tune find their own ends" 0 '^VOICE=1 .*spare=0\.35$' -- assemble "$work/loud.json" --dir "$work/rec" --out "$work/loud.mp4" --preset ultrafast
+expect "the encoded peak is within the limit" 0 '^STATUS=OK$' -- check "$work/loud.mp4" --storyboard "$work/loud.json"
+(($(level "$work/loud.mp4" 5.2 0.7 300) < $(level "$work/loud.mp4" 4.2 0.7 300) - 30)) && ok "the tune ends with its part" || bad "the tune plays on"
+expect "a skipped share copy says why" 1 '^SHARE_COPY=skipped .*duration$' -- check "$work/loud.mp4" --storyboard "$work/loud.json" --seconds 1-2
+
 # Before anything exists: the storyboard alone gives an animatic.
 cat >"$work/plan.json" <<'JSON'
 {

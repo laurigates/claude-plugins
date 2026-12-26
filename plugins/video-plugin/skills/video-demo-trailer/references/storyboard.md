@@ -43,6 +43,8 @@ All of them also take:
 
 Items in these lists have times of their own. `at` and `until` are seconds from
 the start of the part named in `part`, or from the start of the film without it.
+`until_part` in place of `until` ends the item with the part of that `id`, so music
+over several parts survives a change in their lengths.
 
 ```json
 "captions": [{"part": "flood", "at": 0.5, "until": 2.5, "text": "It has rained since Tuesday."}],
@@ -53,11 +55,11 @@ the start of the part named in `part`, or from the start of the film without it.
              {"file": "fx/step.wav", "event": "step", "every": true, "min_gap": 0.4, "db": -6}]
 ```
 
-| List | Keys beyond `part`, `at`, `until` |
+| List | Keys beyond `part`, `at`, `until`, `until_part` |
 |---|---|
 | `captions` | `text`, `position` |
 | `overlays` | `file`: a picture or a video, with its transparency, fitted to the frame |
-| `voice` | `file`, `text`, `db`, `position`. The text is shown as a caption unless `"caption": false`. A recording that runs past `until` is an error; the rest of the sound makes room for it |
+| `voice` | `file`, `text`, `db`, `position`. The text is shown as a caption unless `"caption": false`. Without an end, it is the recording's own plus 0.35 s, within its part. A recording that runs past the end is an error; the rest of the sound makes room for it |
 | `cues` | `file`, `db`, `fade_in`, `fade_out`, `loop`, `skip` (seconds to leave out at the start of the file), `hit` (the moment in the file that must land on the cue, such as the impact after a whoosh) |
 
 A cue takes its time from `at`, or from an event in the logs of the shots used:

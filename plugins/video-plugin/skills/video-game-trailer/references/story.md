@@ -24,8 +24,10 @@ story.
 
 Most viewers see the start without sound, so the first shots have to work muted.
 
-Write two or three stories from different angles before choosing. Judge them by
-the hook and the turn, not by how much of the game they cover.
+Write about four short drafts, each from a different angle: the player, the enemy,
+one object, the end first. Then have one judge pick the best beats and merge them
+into one script. Judge by the hook and the turn, not by how much of the game is
+covered. The cold read comes after the merge.
 
 For comedy: show the gag before any text names it, keep faces and words serious,
 let the joke land in silence, and never explain it. Laugh at situations, not at

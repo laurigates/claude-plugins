@@ -1,6 +1,6 @@
 ---
 name: video-demo-trailer
-description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, title cards, crossfades, output check. Use when cutting recordings of an app or game into a trailer or showcase video.
+description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, cards, crossfades, output check. Use when cutting recordings of an app or game into a trailer.
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/trailer.py *), Bash(ffmpeg *), Read, Write, Edit
 created: 2026-12-23
 modified: 2026-12-26
@@ -119,6 +119,10 @@ python3 -I "${CLAUDE_SKILL_DIR}/scripts/trailer.py" check trailer.mp4 --storyboa
 | `loudness`, `true_peak` | More than 1 LU off the target, or a peak over 0.5 dB above it |
 | `silent` | There is an audio track with nothing in it |
 | `share_size` | No 720-line copy fits `share_max_mb` |
+
+`assemble` prints `TURNED_DOWN=` when it lowered the sound because encoding had
+raised the peak. If `true_peak` still fails, a loud sound starts at once: lower
+that cue's `db`, or give it a short `fade_in`.
 
 A trailer over `share_max_mb` that passes the rest gets a smaller copy,
 `trailer-share.mp4`, which replaces the one from an earlier cut. Without a
