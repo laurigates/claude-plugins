@@ -943,6 +943,12 @@ repos:
         language: system
         files: '^scripts/(check-description-collisions\.py|audit-skill-descriptions\.py|tests/test-check-description-collisions\.sh)$'
         pass_filenames: false
+      - id: test-audit-skill-structure
+        name: skill-structure overlap report describes its clusters correctly
+        entry: bash ./scripts/tests/test-audit-skill-structure.sh
+        language: system
+        files: '^scripts/(audit-skill-structure\.py|tests/test-audit-skill-structure\.sh)$'
+        pass_filenames: false
       - id: test-check-description-discriminators
         name: description-discriminator pins fail on a missing or sibling phrase (#2244)
         entry: bash ./scripts/tests/test-check-description-discriminators.sh
