@@ -3,7 +3,7 @@
 # Regression test for render_matrix_report.py's harness reporting.
 #
 # A model-matrix.json can now hold rollouts from two harnesses: the in-session
-# Task subagent (the default; SKILL.md pasted in) and the headless `claude -p`
+# Task subagent (SKILL.md pasted in) and the headless `claude -p`
 # child (rollout_headless.sh; plugin loaded, description routing exercised).
 # Their pass rates are not comparable, so a file that mixes them must say so
 # loudly instead of rendering a delta table that reads across the boundary.

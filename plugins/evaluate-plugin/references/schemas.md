@@ -476,7 +476,7 @@ Aggregated across runs for a single skill. **Gitignored.**
     "num_evals": "number",
     "num_runs_per_eval": "number",
     "configurations": ["with_skill", "baseline"],
-    "harness": "string — subagent (default) | headless; pass rates from the two are not comparable"
+    "harness": "string — headless | subagent (when absent: a file from before the field); pass rates from the two are not comparable"
   },
   "results": [
     {

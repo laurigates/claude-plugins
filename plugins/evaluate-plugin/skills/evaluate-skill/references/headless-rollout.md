@@ -1,8 +1,10 @@
-# evaluate-skill: headless rollout branch (`--harness headless`)
+# evaluate-skill: headless rollout branch (default)
 
-**Headless branch (`--harness headless`).** First confirm `command -v claude jq python3`
-all resolve; if any is missing, report `headless-unavailable` and stop rather than
-falling back (subagent and headless numbers are not comparable). Then per eval case
+**Headless branch.** First confirm `command -v claude jq python3`
+all resolve; if any is missing, report `headless-unavailable`, name
+`--harness subagent` as the alternative, and stop rather than falling back (subagent
+and headless numbers are not comparable). Do the same when the first child ends with
+`auth_failed`; its message names the token to export. Then per eval case
 and run: `prepare_run.sh` as in item 1 of the subagent branch in
 [SKILL.md § Step 4](../SKILL.md#step-4-run-evaluations); write the case's `prompt` to
 `$RUN_DIR/prompt.txt`; apply its `fixture` (item 2), or `mktemp -d` an empty workdir

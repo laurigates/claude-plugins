@@ -3,7 +3,7 @@
 # test-grade-deterministic.sh); suppress the style nag rather than rewrite them.
 # shellcheck disable=SC2015
 #
-# Regression test for rollout_headless.sh (the opt-in headless rollout harness).
+# Regression test for rollout_headless.sh (the headless rollout harness).
 # Runs the script against fixtures/fake-claude.sh put first on PATH as `claude`,
 # so no test here makes a live API call.
 #

@@ -1,13 +1,13 @@
 ---
 name: evaluate-skill
 description: Evaluate a skill by running test cases and grading results. Use when testing whether a skill produces correct guidance, validating improvements, or benchmarking before release.
-args: <plugin/skill-name> [--create-evals] [--runs N] [--baseline] [--harness subagent|headless] [--triggers|--triggers-only]
+args: <plugin/skill-name> [--create-evals] [--runs N] [--baseline] [--harness headless|subagent] [--triggers|--triggers-only]
 allowed-tools: Task, Read, Write, Edit, Glob, Grep, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/prepare_run.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/apply_fixture.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rollout_headless.sh *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/grade_deterministic.py *), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/run_trigger_evals.py *), TodoWrite
-argument-hint: "git-plugin/git-commit [--runs 3] [--baseline] [--harness headless] [--triggers]"
+argument-hint: "git-plugin/git-commit [--runs 3] [--baseline] [--harness subagent] [--triggers]"
 agent: general-purpose
 context: fork
 created: 2026-03-04
-modified: 2026-12-22
+modified: 2026-12-26
 compatibility: claude-code
 reviewed: 2026-12-22
 ---
@@ -41,7 +41,7 @@ Parse these from `$ARGUMENTS`:
 | `--create-evals` | false | Generate eval cases if none exist |
 | `--runs N` | 1 | Number of runs per eval case |
 | `--baseline` | false | Also run without skill for comparison |
-| `--harness subagent\|headless` | `subagent` | How each cell is rolled out. `subagent`: an in-session Task subagent with the SKILL.md as context. `headless` (opt-in): a real `claude -p` child with the plugin loaded via `rollout_headless.sh`, so plugin loading, description routing, `allowed-tools` and hooks are exercised and trace/workspace checks can be graded. Needs `claude`, `jq`, `python3` |
+| `--harness headless\|subagent` | `headless` | How each cell is rolled out. `headless`: a real `claude -p` child with the plugin loaded via `rollout_headless.sh`, so plugin loading, description routing, `allowed-tools` and hooks are exercised and trace/workspace checks can be graded. Runs on haiku; needs `claude`, `jq`, `python3` and `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `subagent`: an in-session Task subagent with the SKILL.md as context, where `claude -p` cannot run |
 | `--triggers` | false | After the eval cases, also run the skill's trigger evals (Step 4b) |
 | `--triggers-only` | false | Run only the trigger evals (Step 4b); skip Step 4 and Steps 5-7 |
 
@@ -75,8 +75,8 @@ truncating.
 
 **Agent budget:** 2 + 2 x cells — preflight and aggregate, plus one rollout and one
 independent grader per cell (at most `cellCap` cells). The scale guard asks before
-every run, because the cell list is built at runtime. `args.harness: 'headless'`
-does not change it: the rollout agent becomes a thin runner that calls
+every run, because the cell list is built at runtime. `args.harness` does not change
+it: in the default `headless` the rollout agent is a thin runner that calls
 `rollout_headless.sh` (and never performs the task itself), still one per cell.
 
 **Skip the harness when:** the run is fewer than three cells - a one- or two-case spot
@@ -138,11 +138,11 @@ Look for `plugins/<plugin-name>/skills/<skill-name>/evals.json`.
 ### Step 4: Run evaluations
 
 Skip Step 4 and Steps 5-7 when `--triggers-only` is set (Step 4b still runs). Use the branch matching
-`--harness`; the subagent branch is the default.
+`--harness`; the headless branch is the default.
 
-**Headless branch (`--harness headless`).** Follow [references/headless-rollout.md](references/headless-rollout.md); missing `claude`/`jq`/`python3` means `headless-unavailable` and stop, never fall back.
+**Headless branch (default).** Follow [references/headless-rollout.md](references/headless-rollout.md). Missing `claude`/`jq`/`python3`, or a first child that ends with `auth_failed`, means `headless-unavailable`: stop and name `--harness subagent` as the way to run without them. Never switch by yourself.
 
-**Subagent branch (default).** For each eval case, for each run (up to `--runs N`):
+**Subagent branch (`--harness subagent`).** For each eval case, for each run (up to `--runs N`):
 
 1. Scaffold the run directory and record the start time by running:
    ```
@@ -200,4 +200,3 @@ Print a summary table laid out as in [references/report-format.md](references/re
 ## Agentic Optimizations
 
 Script commands and the flag quick reference: [references/command-reference.md](references/command-reference.md).
-
