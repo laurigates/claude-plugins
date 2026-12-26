@@ -12,6 +12,8 @@ pretty := "python3 '" + module_directory() + "/scripts/run-pretty.py'"
 ui := module_directory() + "/scripts/lib/ui.sh"
 # module_directory(), because a parent justfile mounts this one with `mod`.
 harness := "python3 '" + module_directory() + "/scripts/harness.py'"
+# The one version pre-commit and CI run (scripts/check-ruff-version-sync.sh).
+ruff_version := `sed -n '/ruff-pre-commit/,/rev:/s/.*rev: v//p' .pre-commit-config.yaml`
 
 # System-prompt override A/B testing harness (`just claude-probe::<recipe>`)
 mod claude-probe 'experiments/claude-probe'
@@ -121,6 +123,12 @@ lint-all:
     fi
     ui_ok "all ${#checks[@]} lint checks passed (full report: just <check>)"
 
+# Check Python and run every plugin lint; changes nothing
+[group: "lint"]
+lint: lint-all
+    uvx "ruff@{{ruff_version}}" check .
+    uvx "ruff@{{ruff_version}}" format --check .
+
 ####################
 # Generated docs and assets
 ####################
@@ -208,6 +216,10 @@ config-drift-calibrate *args:
 ####################
 # Testing
 ####################
+
+# Run the script tests, the adapter tests included
+[group: "test"]
+test: test-skill-scripts adapters-test
 
 # Run every skill-local regression test (**/skills/**/scripts/tests/test-*.sh). Usage: just test-skill-scripts [--jobs N] [--only <glob>]...
 [group: "test"]

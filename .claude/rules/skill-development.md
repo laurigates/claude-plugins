@@ -425,5 +425,3 @@ git commit -m "docs(blueprint-plugin): update skill README"
 | `chore` | Metadata updates (plugin.json, marketplace.json) |
 
 PR titles must also follow this format — they become the squash-merge commit message that drives release-please version bumps.
-
-

@@ -617,5 +617,3 @@ Measured on 2.1.200, 2.1.300 and 2.1.358 (#3677):
 - [ ] Context commands use `find` for file/directory discovery
 - [ ] Only necessary permissions are granted
 - [ ] Matches a standard permission set or documents why custom set is needed
-
-

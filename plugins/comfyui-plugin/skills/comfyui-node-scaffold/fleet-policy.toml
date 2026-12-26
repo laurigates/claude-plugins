@@ -101,17 +101,13 @@ reason = "Scheduled registry-listing health probe. Identical by construction acr
 policy = "managed"
 reason = "Dead-code detection config. Divergence means one pack's unused-export gate is weaker."
 
-[files."vitest.config.js"]
-policy = "managed"
-reason = "Vitest harness (jsdom/node environment, app.js alias). Divergence changes what the JS tests can even see."
-
 [files."biome.json"]
 policy = "managed"
-reason = "Lint/format rules AND the biome schema pin, which must stay in lockstep with .pre-commit-config.yaml, CI and the justfile. Stays managed BECAUSE of that pin. Measured 2026-08-13: the current 8/13 drift is pure formatter REFLOW (packs expand `\"complexity\": { ... }` across lines; the template collapses it) — the pin itself is a uniform 2.4.15 in 12 of 13 packs, with comfyui-touch-tooltips on 2.4.16 from the same Renovate bump noted under .pre-commit-config.yaml. Reflow is semantically inert: re-render the template through the pinned biome before assuming a rule changed."
+reason = "Lint/format rules and the biome schema version. Measured 2026-08-13: the 8/13 drift is formatter REFLOW (packs expand `\"complexity\": { ... }` across lines; the template collapses it), which is semantically inert: re-render the template through the pack's biome before assuming a rule changed."
 
 [files.".pre-commit-config.yaml"]
 policy = "managed"
-reason = "Carries the biome pin that must match biome.json/CI. comfyui-touch-tooltips is on 2.4.16 while the template pins 2.4.15 — a Renovate bump, i.e. the PACK is ahead. Reported, never auto-applied."
+reason = "Hook set. Ruff and Biome are local hooks that run the lockfile versions, so no pack-specific pin lives here; byte-identical across all 13 packs on 2026-12-24. Renovate still bumps the other hook revs per pack, so a pack can be AHEAD."
 
 [files."RELEASE-CHECKLIST.md"]
 policy = "managed"
@@ -141,6 +137,18 @@ reason = "Was `managed`, which reported 10 ERRORs for work the fleet had already
 policy = "shared"
 reason = "Fleet-consistency, not template identity. Measured 2026-09-23 (#2494): the web/dist comment reflow is on 9/13 packs and was back-ported. The 6/13 plurality also carries `package-lock.json linguist-generated`, a pre-#1528 leftover rather than a different package manager: all 13 packs track bun.lock and none tracks package-lock.json, so the template keeps its bun.lock line and those 6 packs are the laggards. That plurality surfaces as SHARED_SPLIT, not a BACKPORT (#2756)."
 
+[files.".editorconfig"]
+policy = "shared"
+reason = "Same base settings everywhere; packs append sections for file types only they have."
+
+[files.".vscode/settings.json"]
+policy = "shared"
+reason = "Same base settings everywhere; packs add language entries for file types only they have."
+
+[files.".vscode/extensions.json"]
+policy = "shared"
+reason = "Recommendations follow the file types a pack has, so byte-identity would be a false ERROR."
+
 # --------------------------------------------------------------------------- #
 # seed — template is a starting point only; never compared
 # --------------------------------------------------------------------------- #
@@ -148,6 +156,10 @@ reason = "Fleet-consistency, not template identity. Measured 2026-09-23 (#2494):
 [files."tests/js/__mocks__/app.js"]
 policy = "seed"
 reason = "Pack-owned test double. Every pack extends it for its own tests (comfyui-touch-manager models app.api + extensionManager for a jsdom modal test). Not drift."
+
+[files."vitest.config.js"]
+policy = "seed"
+reason = "Carries the pack's own coverage thresholds, set from what its tests cover. Was `managed` until coverage landed fleet-wide (2026-12-24)."
 
 [files.".github/workflows/ci.yml"]
 policy = "seed"

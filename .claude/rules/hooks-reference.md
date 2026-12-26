@@ -980,4 +980,3 @@ Exit code 2 blocks even when the hook's stdout JSON fails schema validation (2.1
 | `CwdChanged` | Misc | 2.1.83 |
 | `FileChanged` | Misc | 2.1.83 |
 | `DirectoryAdded` | Directory | 2.1.219 |
-
