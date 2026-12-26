@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.7.0...git-plugin-v3.8.0) (2026-12-26)
+
+
+### Features
+
+* **evaluate-plugin:** compare Claude models on the golden set under a budget ([#4253](https://github.com/laurigates/claude-plugins/issues/4253)) ([18f4b59](https://github.com/laurigates/claude-plugins/commit/18f4b5900e6fa93c553291ed9ac213ba58126b26)), refs [#3116](https://github.com/laurigates/claude-plugins/issues/3116) [#2917](https://github.com/laurigates/claude-plugins/issues/2917) [#3336](https://github.com/laurigates/claude-plugins/issues/3336)
+
 ## [3.7.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.6.2...git-plugin-v3.7.0) (2026-12-25)
 
 

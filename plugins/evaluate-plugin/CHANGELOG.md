@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.24.0...evaluate-plugin-v1.25.0) (2026-12-26)
+
+
+### Features
+
+* **evaluate-plugin:** compare Claude models on the golden set under a budget ([#4253](https://github.com/laurigates/claude-plugins/issues/4253)) ([18f4b59](https://github.com/laurigates/claude-plugins/commit/18f4b5900e6fa93c553291ed9ac213ba58126b26)), refs [#3116](https://github.com/laurigates/claude-plugins/issues/3116) [#2917](https://github.com/laurigates/claude-plugins/issues/2917) [#3336](https://github.com/laurigates/claude-plugins/issues/3336)
+
 ## [1.24.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.23.1...evaluate-plugin-v1.24.0) (2026-12-25)
 
 

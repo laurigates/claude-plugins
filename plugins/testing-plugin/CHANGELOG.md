@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.32.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.4...testing-plugin-v3.32.0) (2026-12-26)
+
+
+### Features
+
+* **testing-plugin:** add game-emergence skill ([#4250](https://github.com/laurigates/claude-plugins/issues/4250)) ([20b931b](https://github.com/laurigates/claude-plugins/commit/20b931bdc46bf6dc9a90ad2a7ecf2a3b74253aec))
+
 ## [3.31.4](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.3...testing-plugin-v3.31.4) (2026-12-24)
 
 
