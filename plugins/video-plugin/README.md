@@ -80,4 +80,5 @@ runs `scripts/tests/test-*.sh` for `video-chapters-youtube` (stdlib),
 (ffmpeg; skipped without it), `video-demo-trailer` (storyboard rules with
 the stdlib; the render and the output check on generated clips, skipped without
 ffmpeg and ImageMagick) and `video-game-trailer` (a generated page, filmed twice;
-skipped without Playwright).
+skipped without Playwright). `video-thumbnail`'s suite also runs `video-frame-review`'s
+script (ffmpeg and ImageMagick). CI installs all of these.
