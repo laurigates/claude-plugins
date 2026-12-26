@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.3.0...android-play-plugin-v1.3.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **android-play-plugin:** keep form-factor internal tracks out of the closed-test check ([#4242](https://github.com/laurigates/claude-plugins/issues/4242)) ([1e1330e](https://github.com/laurigates/claude-plugins/commit/1e1330e533f2e9ecbe98936125562b1e457d2d3f))
+
 ## [1.3.0](https://github.com/laurigates/claude-plugins/compare/android-play-plugin-v1.2.1...android-play-plugin-v1.3.0) (2026-12-23)
 
 
