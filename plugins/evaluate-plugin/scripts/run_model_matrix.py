@@ -65,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -85,6 +86,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 KEY_FIELDS = ("skill", "case", "model", "effort", "arm", "pass")
 KEPT_ON_RESUME = ("ok", "capped")
 CAPPED_REASONS = ("max_turns", "budget", "timeout")
+UNREAD_FOLDERS = (".git", "node_modules", "__pycache__", ".pytest_cache")
 TOOL_CALLS_MARKER = "\n\n---\n## Tool calls"
 
 # Every later cell would fail the same way, so these stop the run.
@@ -471,20 +473,33 @@ def grade(repo, skill, case, text, ran, run_dir) -> dict:
     return graded
 
 
-def written_files(ran: dict, limit: int = 12000) -> str:
-    """The files the run wrote, as evidence for the judge."""
-    parts = []
-    root = Path(ran["workspace"]).resolve() if ran["workspace"] else None
-    for name in ran["trace"].get("files_written") or []:
-        name = name.get("path", "") if isinstance(name, dict) else str(name)
-        path = (root / name).resolve() if root and name else None
-        if path and path.is_relative_to(root) and path.is_file():
-            body = path.read_text(encoding="utf-8", errors="replace")
-            parts.append(f"--- {name}\n{body}")
+def file_digests(root: Path) -> dict[str, str]:
+    """Content hash per file, without git's and package managers' own files."""
+    digests = {}
+    for folder, subfolders, names in os.walk(root):
+        subfolders[:] = [d for d in subfolders if d not in UNREAD_FOLDERS]
+        for name in names:
+            path = Path(folder) / name
+            if path.is_file() and not path.is_symlink():
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                digests[str(path.relative_to(root))] = digest
+    return digests
+
+
+def written_files(ran: dict, before: dict[str, str], limit: int = 12000) -> str:
+    """Every file the run created or changed, by whatever tool, for the judge."""
+    if not ran["workspace"]:
+        return "(none)"
+    root = Path(ran["workspace"])
+    parts = [
+        f"--- {name}\n{(root / name).read_text(encoding='utf-8', errors='replace')}"
+        for name, digest in sorted(file_digests(root).items())
+        if before.get(name) != digest
+    ]
     return "\n".join(parts)[:limit] or "(none)"
 
 
-def judge_prompt(case: dict, text: str, ran: dict, deferred: list[dict]) -> str:
+def judge_prompt(case: dict, text: str, ran: dict, files: str, deferred: list) -> str:
     # A Skill call names the arm, so the judge does not see it.
     actions = [
         line
@@ -498,7 +513,7 @@ def judge_prompt(case: dict, text: str, ran: dict, deferred: list[dict]) -> str:
         request=case["prompt"],
         answer=answer[:12000],
         actions="\n".join(actions)[:8000] or "(none)",
-        files=written_files(ran),
+        files=files,
         outcome=ABSTAIN_NOTE if case.get("expected_outcome") == "abstain" else "",
         assertions="\n".join(
             f"{n}. {item['assertion']}" for n, item in enumerate(deferred, 1)
@@ -519,13 +534,15 @@ def parse_verdicts(answer: str, count: int) -> list[dict] | None:
     )
 
 
-def run_judge(case, text, ran, deferred, run_dir, opts) -> tuple[list | None, dict]:
+def run_judge(
+    case, text, ran, files, deferred, run_dir, opts
+) -> tuple[list | None, dict]:
     workdir = Path(tempfile.mkdtemp(prefix="eval-judge."))
     try:
         judged = rollout(
             run_dir / "judge",
             workdir,
-            judge_prompt(case, text, ran, deferred),
+            judge_prompt(case, text, ran, files, deferred),
             opts.judge_model,
             opts.judge_effort,
             opts.judge_cap,
@@ -575,6 +592,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
     try:
         workdir = prepare_workdir(case, repo)
         head_before = head_of(workdir)
+        files_before = file_digests(workdir)
         ran = rollout(
             run_dir,
             workdir,
@@ -611,6 +629,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             output=text[:20000],
             answer=ran["answer"][:4000] if text != ran["answer"] else None,
             actions=ran["actions"].strip()[:4000],
+            files=written_files(ran, files_before),
         )
         if ran["stop"] in CAPPED_REASONS:
             record.update(status="capped", detail=ran["detail"])
@@ -636,7 +655,13 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
         blocked = False
         if graded["deferred"]:
             verdicts, judged = run_judge(
-                case, text, ran, graded["deferred"], run_dir, opts
+                case,
+                text,
+                ran,
+                written_files(ran, files_before),
+                graded["deferred"],
+                run_dir,
+                opts,
             )
             record["judge_cost_usd"] = judged["cost"]
             if verdicts is None:

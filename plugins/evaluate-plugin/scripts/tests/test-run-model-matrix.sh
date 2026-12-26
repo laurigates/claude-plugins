@@ -125,6 +125,7 @@ else
   esac
   [ -z "${ANSWER:-}" ] || answer="$ANSWER"
   [ -z "${NO_COST:-}" ] || cost=""
+  if [ -n "${WRITES:-}" ]; then echo "$WRITES" >note.txt; fi
   if [ -n "${CAP_MODEL:-}" ] && [ "$CAP_MODEL" = "$model" ]; then subtype=error_max_turns; is_error=true; fi
   if ! git rev-parse --git-dir >/dev/null 2>&1; then answer="not a git repository"; fi
   if [ -n "${LIMIT:-}" ]; then answer="Claude usage limit reached."; is_error=true; fi
@@ -186,6 +187,8 @@ judge_calls="$(grep -l '^KIND=judge' "$log"/call.*)"
 check "(e) one judge call per prose case" 4 "$(wc -l <<<"$judge_calls" | tr -d ' ')"
 # shellcheck disable=SC2086  # a list of mktemp paths
 check "(e) judge does not see the arm or model" 0 "$(cat $judge_calls | grep -vE '^(MODEL|ARGS)=' | grep -ciE 'skill|small|big' || true)"
+run "WRITES=from-the-shell" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(e) the judge sees a file written by a shell command" 2 "$(grep -l '^KIND=judge' "$log"/call.* | xargs grep -l '^from-the-shell' | wc -l | tr -d ' ')"
 run "VERDICT=false" --models big --budget-usd 50 --skills demo-plugin/greet
 check "(e) a failed verdict fails the case" 2 "$(count "$results" '.case == "g-1" and .status == "ok" and (.passed | not)')"
 
