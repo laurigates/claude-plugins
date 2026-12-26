@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-26
+reviewed: 2026-12-26
 allowed-tools: Task, TodoWrite
 args: "[path] [--watch] [--affected]"
 argument-hint: "[path] [--watch] [--affected]"
-description: "Unit tier only — skips slow, integration, and E2E tests for sub-30s feedback. Use when checking units after a change, running tests affected since the last commit, or unit watch mode."
+description: "Unit tier only, no integration or E2E, sub-30s: Use when checking units after a change or running tests affected since the last commit."
 name: test-quick
 ---
 
