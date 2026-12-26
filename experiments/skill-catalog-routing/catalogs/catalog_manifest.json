@@ -1,17 +1,17 @@
 {
-  "source_sha": "0ed1791a1abb10ba687ae115adf637b9f5b9cc59",
-  "skill_count": 406,
+  "source_sha": "9b64c060e001b317f410ee4d0bdf848b71cc65cb",
+  "skill_count": 523,
   "content_hashes": {
-    "names": "b0d50886f869b5d3",
-    "short": "9983f0600ed963c7",
-    "medium": "5f43577a3a79d1b3",
-    "full": "25e054d10d782563",
-    "domain-short": "eeb08427ca8aba26",
-    "domain-medium": "aa2cc8a6b57007ad",
-    "compact": "85019abf0390ac06"
+    "names": "7d21de982c3c8d44",
+    "short": "0749375c17313d8a",
+    "medium": "2a64e1faa0e0d16b",
+    "full": "fefad16675a85703",
+    "domain-short": "903cf675bfafeaf1",
+    "domain-medium": "ade8c6756bfcb975",
+    "compact": "a5517acb19d621a4"
   },
   "provenance_counts": {
-    "mechanical": 406
+    "mechanical": 523
   },
   "band_char_ceilings": {
     "short": 40,
@@ -34,9 +34,24 @@
       "full_len": 139
     },
     {
+      "id": "agent-patterns-plugin/agent-cli-worktree-safety",
+      "provenance": "mechanical",
+      "full_len": 200
+    },
+    {
       "id": "agent-patterns-plugin/agent-teams",
       "provenance": "mechanical",
       "full_len": 182
+    },
+    {
+      "id": "agent-patterns-plugin/agy-headless",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
+      "id": "agent-patterns-plugin/browser-secret-handoff",
+      "provenance": "mechanical",
+      "full_len": 175
     },
     {
       "id": "agent-patterns-plugin/cold-read-gate",
@@ -61,7 +76,22 @@
     {
       "id": "agent-patterns-plugin/expose-tunable-knob",
       "provenance": "mechanical",
-      "full_len": 233
+      "full_len": 188
+    },
+    {
+      "id": "agent-patterns-plugin/harness-tool-errors",
+      "provenance": "mechanical",
+      "full_len": 200
+    },
+    {
+      "id": "agent-patterns-plugin/in-app-feedback-loop",
+      "provenance": "mechanical",
+      "full_len": 177
+    },
+    {
+      "id": "agent-patterns-plugin/local-run-handoff",
+      "provenance": "mechanical",
+      "full_len": 176
     },
     {
       "id": "agent-patterns-plugin/mcp-code-execution",
@@ -71,12 +101,12 @@
     {
       "id": "agent-patterns-plugin/mcp-management",
       "provenance": "mechanical",
-      "full_len": 167
+      "full_len": 171
     },
     {
       "id": "agent-patterns-plugin/mcp-server-authoring",
       "provenance": "mechanical",
-      "full_len": 189
+      "full_len": 199
     },
     {
       "id": "agent-patterns-plugin/meta-assimilate",
@@ -94,6 +124,11 @@
       "full_len": 184
     },
     {
+      "id": "agent-patterns-plugin/meta-local-notes",
+      "provenance": "mechanical",
+      "full_len": 184
+    },
+    {
       "id": "agent-patterns-plugin/meta-promote",
       "provenance": "mechanical",
       "full_len": 175
@@ -101,7 +136,7 @@
     {
       "id": "agent-patterns-plugin/multi-model-delegation",
       "provenance": "mechanical",
-      "full_len": 149
+      "full_len": 177
     },
     {
       "id": "agent-patterns-plugin/parallel-agent-dispatch",
@@ -112,6 +147,21 @@
       "id": "agent-patterns-plugin/plugin-settings",
       "provenance": "mechanical",
       "full_len": 179
+    },
+    {
+      "id": "agent-patterns-plugin/probe-input-integrity",
+      "provenance": "mechanical",
+      "full_len": 188
+    },
+    {
+      "id": "agent-patterns-plugin/tool-result-traps",
+      "provenance": "mechanical",
+      "full_len": 197
+    },
+    {
+      "id": "agent-patterns-plugin/user-command-handoff",
+      "provenance": "mechanical",
+      "full_len": 187
     },
     {
       "id": "agent-patterns-plugin/verify-before-plan",
@@ -126,10 +176,50 @@
     {
       "id": "agents-plugin/agents-analyze",
       "provenance": "mechanical",
-      "full_len": 192
+      "full_len": 172
+    },
+    {
+      "id": "android-play-plugin/play-bootstrap",
+      "provenance": "mechanical",
+      "full_len": 182
+    },
+    {
+      "id": "android-play-plugin/play-console",
+      "provenance": "mechanical",
+      "full_len": 182
+    },
+    {
+      "id": "android-play-plugin/play-listing",
+      "provenance": "mechanical",
+      "full_len": 185
+    },
+    {
+      "id": "android-play-plugin/play-release",
+      "provenance": "mechanical",
+      "full_len": 179
+    },
+    {
+      "id": "android-play-plugin/play-status",
+      "provenance": "mechanical",
+      "full_len": 180
     },
     {
       "id": "api-plugin/api-testing",
+      "provenance": "mechanical",
+      "full_len": 171
+    },
+    {
+      "id": "api-plugin/web-form-replay",
+      "provenance": "mechanical",
+      "full_len": 200
+    },
+    {
+      "id": "audio-plugin/audio-local-generation",
+      "provenance": "mechanical",
+      "full_len": 178
+    },
+    {
+      "id": "audio-plugin/audio-mlx-eval",
       "provenance": "mechanical",
       "full_len": 171
     },
@@ -142,6 +232,41 @@
       "id": "bevy-plugin/bevy-game-engine",
       "provenance": "mechanical",
       "full_len": 177
+    },
+    {
+      "id": "bios-plugin/bios-capsule-install",
+      "provenance": "mechanical",
+      "full_len": 153
+    },
+    {
+      "id": "bios-plugin/bios-external-programmer",
+      "provenance": "mechanical",
+      "full_len": 168
+    },
+    {
+      "id": "bios-plugin/bios-firmware-fetch",
+      "provenance": "mechanical",
+      "full_len": 159
+    },
+    {
+      "id": "bios-plugin/bios-flash-protection-audit",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
+      "id": "bios-plugin/bios-setup-variables",
+      "provenance": "mechanical",
+      "full_len": 160
+    },
+    {
+      "id": "bios-plugin/bios-update-diff",
+      "provenance": "mechanical",
+      "full_len": 138
+    },
+    {
+      "id": "bios-plugin/ec-firmware-analysis",
+      "provenance": "mechanical",
+      "full_len": 151
     },
     {
       "id": "blog-plugin/blog-post",
@@ -181,12 +306,12 @@
     {
       "id": "blueprint-plugin/blueprint-claude-md",
       "provenance": "mechanical",
-      "full_len": 159
+      "full_len": 171
     },
     {
       "id": "blueprint-plugin/blueprint-curate-docs",
       "provenance": "mechanical",
-      "full_len": 141
+      "full_len": 167
     },
     {
       "id": "blueprint-plugin/blueprint-derive-plans",
@@ -206,12 +331,12 @@
     {
       "id": "blueprint-plugin/blueprint-development",
       "provenance": "mechanical",
-      "full_len": 157
+      "full_len": 200
     },
     {
       "id": "blueprint-plugin/blueprint-docs-currency",
       "provenance": "mechanical",
-      "full_len": 164
+      "full_len": 184
     },
     {
       "id": "blueprint-plugin/blueprint-docs-list",
@@ -236,7 +361,7 @@
     {
       "id": "blueprint-plugin/blueprint-generate-rules",
       "provenance": "mechanical",
-      "full_len": 151
+      "full_len": 197
     },
     {
       "id": "blueprint-plugin/blueprint-init",
@@ -266,7 +391,7 @@
     {
       "id": "blueprint-plugin/blueprint-rules",
       "provenance": "mechanical",
-      "full_len": 154
+      "full_len": 167
     },
     {
       "id": "blueprint-plugin/blueprint-status",
@@ -329,6 +454,11 @@
       "full_len": 163
     },
     {
+      "id": "cloud-plugin/gcp-throwaway-vm",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
       "id": "code-quality-plugin/ast-grep-search",
       "provenance": "mechanical",
       "full_len": 190
@@ -336,7 +466,7 @@
     {
       "id": "code-quality-plugin/bulk-sweep-classify",
       "provenance": "mechanical",
-      "full_len": 236
+      "full_len": 187
     },
     {
       "id": "code-quality-plugin/code-antipatterns",
@@ -349,6 +479,11 @@
       "full_len": 179
     },
     {
+      "id": "code-quality-plugin/code-context-leakage",
+      "provenance": "mechanical",
+      "full_len": 183
+    },
+    {
       "id": "code-quality-plugin/code-dead-code",
       "provenance": "mechanical",
       "full_len": 171
@@ -357,6 +492,11 @@
       "id": "code-quality-plugin/code-dep-audit",
       "provenance": "mechanical",
       "full_len": 175
+    },
+    {
+      "id": "code-quality-plugin/code-derived-facts",
+      "provenance": "mechanical",
+      "full_len": 186
     },
     {
       "id": "code-quality-plugin/code-docs-quality",
@@ -369,9 +509,14 @@
       "full_len": 184
     },
     {
+      "id": "code-quality-plugin/code-license-position",
+      "provenance": "mechanical",
+      "full_len": 159
+    },
+    {
       "id": "code-quality-plugin/code-lint",
       "provenance": "mechanical",
-      "full_len": 163
+      "full_len": 153
     },
     {
       "id": "code-quality-plugin/code-refactor",
@@ -389,14 +534,24 @@
       "full_len": 167
     },
     {
+      "id": "code-quality-plugin/code-scaffold-backport",
+      "provenance": "mechanical",
+      "full_len": 161
+    },
+    {
       "id": "code-quality-plugin/code-test-quality",
       "provenance": "mechanical",
       "full_len": 159
     },
     {
+      "id": "code-quality-plugin/code-vibe-check",
+      "provenance": "mechanical",
+      "full_len": 184
+    },
+    {
       "id": "code-quality-plugin/debugging-methodology",
       "provenance": "mechanical",
-      "full_len": 176
+      "full_len": 190
     },
     {
       "id": "code-quality-plugin/dry-consolidation",
@@ -461,7 +616,7 @@
     {
       "id": "comfyui-plugin/comfy-node",
       "provenance": "mechanical",
-      "full_len": 176
+      "full_len": 174
     },
     {
       "id": "comfyui-plugin/comfy-registry-lifecycle",
@@ -511,7 +666,7 @@
     {
       "id": "communication-plugin/ticket-drafting-guidelines",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 175
     },
     {
       "id": "component-patterns-plugin/components-version-badge",
@@ -526,7 +681,7 @@
     {
       "id": "configure-plugin/ci-workflows",
       "provenance": "mechanical",
-      "full_len": 161
+      "full_len": 184
     },
     {
       "id": "configure-plugin/claude-security-settings",
@@ -536,7 +691,7 @@
     {
       "id": "configure-plugin/config-sync",
       "provenance": "mechanical",
-      "full_len": 137
+      "full_len": 158
     },
     {
       "id": "configure-plugin/configure-all",
@@ -551,7 +706,7 @@
     {
       "id": "configure-plugin/configure-argocd-automerge",
       "provenance": "mechanical",
-      "full_len": 145
+      "full_len": 169
     },
     {
       "id": "configure-plugin/configure-cache-busting",
@@ -564,9 +719,14 @@
       "full_len": 197
     },
     {
+      "id": "configure-plugin/configure-completions",
+      "provenance": "mechanical",
+      "full_len": 177
+    },
+    {
       "id": "configure-plugin/configure-container",
       "provenance": "mechanical",
-      "full_len": 160
+      "full_len": 168
     },
     {
       "id": "configure-plugin/configure-coverage",
@@ -576,7 +736,7 @@
     {
       "id": "configure-plugin/configure-dead-code",
       "provenance": "mechanical",
-      "full_len": 150
+      "full_len": 194
     },
     {
       "id": "configure-plugin/configure-dockerfile",
@@ -591,7 +751,7 @@
     {
       "id": "configure-plugin/configure-editor",
       "provenance": "mechanical",
-      "full_len": 150
+      "full_len": 153
     },
     {
       "id": "configure-plugin/configure-feature-flags",
@@ -601,7 +761,7 @@
     {
       "id": "configure-plugin/configure-formatting",
       "provenance": "mechanical",
-      "full_len": 188
+      "full_len": 176
     },
     {
       "id": "configure-plugin/configure-gitattributes",
@@ -611,12 +771,12 @@
     {
       "id": "configure-plugin/configure-github-pages",
       "provenance": "mechanical",
-      "full_len": 146
+      "full_len": 170
     },
     {
       "id": "configure-plugin/configure-gitignore",
       "provenance": "mechanical",
-      "full_len": 150
+      "full_len": 170
     },
     {
       "id": "configure-plugin/configure-instrumentation",
@@ -636,7 +796,7 @@
     {
       "id": "configure-plugin/configure-linting",
       "provenance": "mechanical",
-      "full_len": 140
+      "full_len": 163
     },
     {
       "id": "configure-plugin/configure-load-tests",
@@ -671,17 +831,17 @@
     {
       "id": "configure-plugin/configure-pre-commit",
       "provenance": "mechanical",
-      "full_len": 151
+      "full_len": 171
     },
     {
       "id": "configure-plugin/configure-readme",
       "provenance": "mechanical",
-      "full_len": 143
+      "full_len": 168
     },
     {
       "id": "configure-plugin/configure-release-please",
       "provenance": "mechanical",
-      "full_len": 155
+      "full_len": 173
     },
     {
       "id": "configure-plugin/configure-repo",
@@ -691,17 +851,17 @@
     {
       "id": "configure-plugin/configure-reusable-workflows",
       "provenance": "mechanical",
-      "full_len": 149
+      "full_len": 178
     },
     {
       "id": "configure-plugin/configure-security",
       "provenance": "mechanical",
-      "full_len": 157
+      "full_len": 170
     },
     {
       "id": "configure-plugin/configure-select",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 171
     },
     {
       "id": "configure-plugin/configure-sentry",
@@ -741,7 +901,7 @@
     {
       "id": "configure-plugin/configure-workflows",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 188
     },
     {
       "id": "configure-plugin/configure-worktreeinclude",
@@ -766,7 +926,7 @@
     {
       "id": "container-plugin/container-development",
       "provenance": "mechanical",
-      "full_len": 199
+      "full_len": 192
     },
     {
       "id": "container-plugin/deploy-handoff",
@@ -791,7 +951,7 @@
     {
       "id": "container-plugin/python-containers",
       "provenance": "mechanical",
-      "full_len": 194
+      "full_len": 178
     },
     {
       "id": "container-plugin/skaffold-filesync",
@@ -824,9 +984,19 @@
       "full_len": 158
     },
     {
+      "id": "documentation-plugin/docs-claim-hygiene",
+      "provenance": "mechanical",
+      "full_len": 189
+    },
+    {
       "id": "documentation-plugin/docs-decommission",
       "provenance": "mechanical",
       "full_len": 157
+    },
+    {
+      "id": "documentation-plugin/docs-fetch-fallbacks",
+      "provenance": "mechanical",
+      "full_len": 222
     },
     {
       "id": "documentation-plugin/docs-generate",
@@ -839,9 +1009,39 @@
       "full_len": 167
     },
     {
+      "id": "documentation-plugin/docs-reference-check",
+      "provenance": "mechanical",
+      "full_len": 168
+    },
+    {
+      "id": "documentation-plugin/docs-single-source",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
       "id": "documentation-plugin/docs-sync",
       "provenance": "mechanical",
       "full_len": 163
+    },
+    {
+      "id": "documentation-plugin/docs-verify-machine-facts",
+      "provenance": "mechanical",
+      "full_len": 198
+    },
+    {
+      "id": "documentation-plugin/public-export-sanitization",
+      "provenance": "mechanical",
+      "full_len": 184
+    },
+    {
+      "id": "embedded-plugin/embedded-toolchain-verification",
+      "provenance": "mechanical",
+      "full_len": 154
+    },
+    {
+      "id": "evaluate-plugin/evaluate-context-engineering",
+      "provenance": "mechanical",
+      "full_len": 155
     },
     {
       "id": "evaluate-plugin/evaluate-improve",
@@ -889,6 +1089,11 @@
       "full_len": 149
     },
     {
+      "id": "finops-plugin/finops-cost-optimize",
+      "provenance": "mechanical",
+      "full_len": 183
+    },
+    {
       "id": "finops-plugin/finops-overview",
       "provenance": "mechanical",
       "full_len": 151
@@ -911,17 +1116,17 @@
     {
       "id": "finops-plugin/github-actions-finops",
       "provenance": "mechanical",
-      "full_len": 158
+      "full_len": 189
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module",
       "provenance": "mechanical",
-      "full_len": 165
+      "full_len": 171
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module-scaffold",
       "provenance": "mechanical",
-      "full_len": 176
+      "full_len": 186
     },
     {
       "id": "git-plugin/deadbranch",
@@ -929,14 +1134,14 @@
       "full_len": 195
     },
     {
-      "id": "git-plugin/gh-cli-agentic",
+      "id": "git-plugin/external-pr-trust",
       "provenance": "mechanical",
-      "full_len": 210
+      "full_len": 194
     },
     {
-      "id": "git-plugin/gh-workflow-monitoring",
+      "id": "git-plugin/gh-cli-agentic",
       "provenance": "mechanical",
-      "full_len": 199
+      "full_len": 190
     },
     {
       "id": "git-plugin/git-api-pr",
@@ -946,7 +1151,7 @@
     {
       "id": "git-plugin/git-branch-naming",
       "provenance": "mechanical",
-      "full_len": 149
+      "full_len": 161
     },
     {
       "id": "git-plugin/git-branch-pr-workflow",
@@ -956,12 +1161,12 @@
     {
       "id": "git-plugin/git-cli-agentic",
       "provenance": "mechanical",
-      "full_len": 199
+      "full_len": 194
     },
     {
       "id": "git-plugin/git-commit",
       "provenance": "mechanical",
-      "full_len": 177
+      "full_len": 196
     },
     {
       "id": "git-plugin/git-commit-push-pr",
@@ -971,17 +1176,17 @@
     {
       "id": "git-plugin/git-commit-trailers",
       "provenance": "mechanical",
-      "full_len": 161
+      "full_len": 185
     },
     {
       "id": "git-plugin/git-commit-workflow",
       "provenance": "mechanical",
-      "full_len": 161
+      "full_len": 193
     },
     {
       "id": "git-plugin/git-conflicts",
       "provenance": "mechanical",
-      "full_len": 151
+      "full_len": 171
     },
     {
       "id": "git-plugin/git-coworker-check",
@@ -996,7 +1201,7 @@
     {
       "id": "git-plugin/git-fix-pr",
       "provenance": "mechanical",
-      "full_len": 161
+      "full_len": 144
     },
     {
       "id": "git-plugin/git-fork-workflow",
@@ -1006,17 +1211,32 @@
     {
       "id": "git-plugin/git-issue",
       "provenance": "mechanical",
-      "full_len": 159
+      "full_len": 174
+    },
+    {
+      "id": "git-plugin/git-issue-converge",
+      "provenance": "mechanical",
+      "full_len": 178
     },
     {
       "id": "git-plugin/git-issue-hierarchy",
       "provenance": "mechanical",
-      "full_len": 155
+      "full_len": 195
     },
     {
       "id": "git-plugin/git-issue-manage",
       "provenance": "mechanical",
-      "full_len": 162
+      "full_len": 156
+    },
+    {
+      "id": "git-plugin/git-issue-scoping",
+      "provenance": "mechanical",
+      "full_len": 183
+    },
+    {
+      "id": "git-plugin/git-local-hazards",
+      "provenance": "mechanical",
+      "full_len": 193
     },
     {
       "id": "git-plugin/git-maintain",
@@ -1024,14 +1244,29 @@
       "full_len": 195
     },
     {
+      "id": "git-plugin/git-merge-driver",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
+      "id": "git-plugin/git-merge-hazards",
+      "provenance": "mechanical",
+      "full_len": 190
+    },
+    {
       "id": "git-plugin/git-pr",
       "provenance": "mechanical",
-      "full_len": 168
+      "full_len": 178
     },
     {
       "id": "git-plugin/git-pr-feedback",
       "provenance": "mechanical",
       "full_len": 159
+    },
+    {
+      "id": "git-plugin/git-pr-sweep",
+      "provenance": "mechanical",
+      "full_len": 141
     },
     {
       "id": "git-plugin/git-pr-sync-check",
@@ -1041,17 +1276,27 @@
     {
       "id": "git-plugin/git-pr-watch",
       "provenance": "mechanical",
-      "full_len": 173
+      "full_len": 192
     },
     {
       "id": "git-plugin/git-push",
       "provenance": "mechanical",
-      "full_len": 237
+      "full_len": 179
     },
     {
       "id": "git-plugin/git-rebase-patterns",
       "provenance": "mechanical",
       "full_len": 171
+    },
+    {
+      "id": "git-plugin/git-recover",
+      "provenance": "mechanical",
+      "full_len": 174
+    },
+    {
+      "id": "git-plugin/git-repo-delete-check",
+      "provenance": "mechanical",
+      "full_len": 168
     },
     {
       "id": "git-plugin/git-repo-detection",
@@ -1064,9 +1309,19 @@
       "full_len": 168
     },
     {
+      "id": "git-plugin/git-stacked-prs",
+      "provenance": "mechanical",
+      "full_len": 139
+    },
+    {
       "id": "git-plugin/git-triage",
       "provenance": "mechanical",
-      "full_len": 162
+      "full_len": 189
+    },
+    {
+      "id": "git-plugin/git-upstream-fix-check",
+      "provenance": "mechanical",
+      "full_len": 148
     },
     {
       "id": "git-plugin/git-upstream-pr",
@@ -1079,24 +1334,49 @@
       "full_len": 168
     },
     {
+      "id": "git-plugin/github-comment-content",
+      "provenance": "mechanical",
+      "full_len": 188
+    },
+    {
       "id": "git-plugin/github-issue-autodetect",
       "provenance": "mechanical",
-      "full_len": 230
+      "full_len": 178
+    },
+    {
+      "id": "git-plugin/github-issue-search",
+      "provenance": "mechanical",
+      "full_len": 163
     },
     {
       "id": "git-plugin/github-issue-writing",
       "provenance": "mechanical",
-      "full_len": 167
+      "full_len": 172
     },
     {
       "id": "git-plugin/github-labels",
       "provenance": "mechanical",
-      "full_len": 142
+      "full_len": 150
     },
     {
       "id": "git-plugin/github-pr-title",
       "provenance": "mechanical",
-      "full_len": 221
+      "full_len": 162
+    },
+    {
+      "id": "git-plugin/github-review-suggestions",
+      "provenance": "mechanical",
+      "full_len": 147
+    },
+    {
+      "id": "git-plugin/github-social-preview",
+      "provenance": "mechanical",
+      "full_len": 188
+    },
+    {
+      "id": "git-plugin/maintainer-lens",
+      "provenance": "mechanical",
+      "full_len": 162
     },
     {
       "id": "git-plugin/release-please-configuration",
@@ -1106,17 +1386,42 @@
     {
       "id": "git-plugin/release-please-pr-workflow",
       "provenance": "mechanical",
-      "full_len": 230
+      "full_len": 168
     },
     {
       "id": "git-plugin/release-please-protection",
       "provenance": "mechanical",
-      "full_len": 169
+      "full_len": 200
+    },
+    {
+      "id": "git-plugin/upstream-pr-contribution",
+      "provenance": "mechanical",
+      "full_len": 192
+    },
+    {
+      "id": "git-plugin/worktree-stale-base-merge",
+      "provenance": "mechanical",
+      "full_len": 189
+    },
+    {
+      "id": "github-actions-plugin/actions-billing-usage",
+      "provenance": "mechanical",
+      "full_len": 281
+    },
+    {
+      "id": "github-actions-plugin/ai-review-max-turns",
+      "provenance": "mechanical",
+      "full_len": 197
     },
     {
       "id": "github-actions-plugin/claude-code-github-workflows",
       "provenance": "mechanical",
       "full_len": 160
+    },
+    {
+      "id": "github-actions-plugin/gh-workflow-monitoring",
+      "provenance": "mechanical",
+      "full_len": 162
     },
     {
       "id": "github-actions-plugin/github-actions-auth-security",
@@ -1126,7 +1431,7 @@
     {
       "id": "github-actions-plugin/github-actions-inspection",
       "provenance": "mechanical",
-      "full_len": 159
+      "full_len": 178
     },
     {
       "id": "github-actions-plugin/github-actions-mcp-config",
@@ -1134,19 +1439,19 @@
       "full_len": 149
     },
     {
-      "id": "github-actions-plugin/github-issue-search",
-      "provenance": "mechanical",
-      "full_len": 163
-    },
-    {
-      "id": "github-actions-plugin/github-social-preview",
-      "provenance": "mechanical",
-      "full_len": 169
-    },
-    {
       "id": "github-actions-plugin/github-workflow-auto-fix",
       "provenance": "mechanical",
       "full_len": 185
+    },
+    {
+      "id": "github-actions-plugin/multirepo-ci-cd",
+      "provenance": "mechanical",
+      "full_len": 191
+    },
+    {
+      "id": "github-actions-plugin/release-artifact-verification",
+      "provenance": "mechanical",
+      "full_len": 189
     },
     {
       "id": "github-actions-plugin/workflow-dev",
@@ -1156,7 +1461,7 @@
     {
       "id": "health-plugin/health-agentic-audit",
       "provenance": "mechanical",
-      "full_len": 159
+      "full_len": 171
     },
     {
       "id": "health-plugin/health-audit",
@@ -1166,27 +1471,27 @@
     {
       "id": "health-plugin/health-check",
       "provenance": "mechanical",
-      "full_len": 200
+      "full_len": 191
     },
     {
       "id": "health-plugin/health-plugins",
       "provenance": "mechanical",
-      "full_len": 171
+      "full_len": 188
     },
     {
       "id": "health-plugin/health-skill-audit",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 193
     },
     {
       "id": "health-plugin/plugin-registry",
       "provenance": "mechanical",
-      "full_len": 169
+      "full_len": 180
     },
     {
       "id": "health-plugin/settings-configuration",
       "provenance": "mechanical",
-      "full_len": 173
+      "full_len": 147
     },
     {
       "id": "home-assistant-plugin/ha-automations",
@@ -1209,6 +1514,26 @@
       "full_len": 171
     },
     {
+      "id": "homebrew-plugin/homebrew-core-eligibility",
+      "provenance": "mechanical",
+      "full_len": 147
+    },
+    {
+      "id": "homebrew-plugin/homebrew-formula-authoring",
+      "provenance": "mechanical",
+      "full_len": 141
+    },
+    {
+      "id": "homebrew-plugin/homebrew-publish-from-ci",
+      "provenance": "mechanical",
+      "full_len": 144
+    },
+    {
+      "id": "homebrew-plugin/homebrew-tap",
+      "provenance": "mechanical",
+      "full_len": 150
+    },
+    {
       "id": "hooks-plugin/hooks-configuration",
       "provenance": "mechanical",
       "full_len": 173
@@ -1216,7 +1541,7 @@
     {
       "id": "hooks-plugin/hooks-permission-request-hook",
       "provenance": "mechanical",
-      "full_len": 164
+      "full_len": 166
     },
     {
       "id": "hooks-plugin/hooks-session-end-issue-hook",
@@ -1227,6 +1552,41 @@
       "id": "hooks-plugin/hooks-session-start-hook",
       "provenance": "mechanical",
       "full_len": 166
+    },
+    {
+      "id": "kernel-plugin/kernel-list-report",
+      "provenance": "mechanical",
+      "full_len": 148
+    },
+    {
+      "id": "kernel-plugin/kernel-lore-search",
+      "provenance": "mechanical",
+      "full_len": 140
+    },
+    {
+      "id": "kernel-plugin/kernel-repro-harness",
+      "provenance": "mechanical",
+      "full_len": 146
+    },
+    {
+      "id": "kernel-plugin/kernel-source-history",
+      "provenance": "mechanical",
+      "full_len": 141
+    },
+    {
+      "id": "kitty-plugin/kitty-remote-control",
+      "provenance": "mechanical",
+      "full_len": 153
+    },
+    {
+      "id": "kitty-plugin/kitty-session-persistence",
+      "provenance": "mechanical",
+      "full_len": 171
+    },
+    {
+      "id": "kitty-plugin/kitty-show-image",
+      "provenance": "mechanical",
+      "full_len": 162
     },
     {
       "id": "kubernetes-plugin/argocd-login",
@@ -1289,14 +1649,19 @@
       "full_len": 178
     },
     {
+      "id": "linux-plugin/linux-battery-drain",
+      "provenance": "mechanical",
+      "full_len": 192
+    },
+    {
+      "id": "linux-plugin/linux-disk-usage",
+      "provenance": "mechanical",
+      "full_len": 156
+    },
+    {
       "id": "macos-plugin/endpoint-security-cpu",
       "provenance": "mechanical",
       "full_len": 146
-    },
-    {
-      "id": "macos-plugin/kitty-session-persistence",
-      "provenance": "mechanical",
-      "full_len": 171
     },
     {
       "id": "macos-plugin/launchservices-health",
@@ -1321,12 +1686,12 @@
     {
       "id": "macos-plugin/macos-performance-triage",
       "provenance": "mechanical",
-      "full_len": 271
+      "full_len": 164
     },
     {
       "id": "macos-plugin/tui-keybinding-debug",
       "provenance": "mechanical",
-      "full_len": 183
+      "full_len": 200
     },
     {
       "id": "migration-patterns-plugin/black-to-ruff-format",
@@ -1359,6 +1724,11 @@
       "full_len": 180
     },
     {
+      "id": "migration-patterns-plugin/tool-migration-cutover",
+      "provenance": "mechanical",
+      "full_len": 189
+    },
+    {
       "id": "networking-plugin/dns-tools",
       "provenance": "mechanical",
       "full_len": 149
@@ -1387,6 +1757,11 @@
       "id": "networking-plugin/network-discovery",
       "provenance": "mechanical",
       "full_len": 148
+    },
+    {
+      "id": "networking-plugin/network-health-check",
+      "provenance": "mechanical",
+      "full_len": 147
     },
     {
       "id": "networking-plugin/network-monitoring",
@@ -1426,7 +1801,7 @@
     {
       "id": "obsidian-plugin/properties",
       "provenance": "mechanical",
-      "full_len": 144
+      "full_len": 150
     },
     {
       "id": "obsidian-plugin/publish-sync",
@@ -1441,7 +1816,7 @@
     {
       "id": "obsidian-plugin/tasks",
       "provenance": "mechanical",
-      "full_len": 142
+      "full_len": 160
     },
     {
       "id": "obsidian-plugin/templates",
@@ -1506,7 +1881,7 @@
     {
       "id": "project-plugin/project-continue",
       "provenance": "mechanical",
-      "full_len": 171
+      "full_len": 182
     },
     {
       "id": "project-plugin/project-discovery",
@@ -1531,12 +1906,17 @@
     {
       "id": "project-plugin/project-test-loop",
       "provenance": "mechanical",
-      "full_len": 154
+      "full_len": 185
     },
     {
       "id": "prompt-engineering-plugin/prompt-engineering-ground-response",
       "provenance": "mechanical",
       "full_len": 171
+    },
+    {
+      "id": "prose-plugin/prose-check",
+      "provenance": "mechanical",
+      "full_len": 191
     },
     {
       "id": "prose-plugin/prose-distill",
@@ -1594,6 +1974,11 @@
       "full_len": 167
     },
     {
+      "id": "python-plugin/typer-cli-completion",
+      "provenance": "mechanical",
+      "full_len": 197
+    },
+    {
       "id": "python-plugin/uv-advanced-dependencies",
       "provenance": "mechanical",
       "full_len": 179
@@ -1629,6 +2014,66 @@
       "full_len": 172
     },
     {
+      "id": "reverse-engineering-plugin/acpi-table-re",
+      "provenance": "mechanical",
+      "full_len": 277
+    },
+    {
+      "id": "reverse-engineering-plugin/device-passthrough-feasibility",
+      "provenance": "mechanical",
+      "full_len": 285
+    },
+    {
+      "id": "reverse-engineering-plugin/embedded-os-feasibility",
+      "provenance": "mechanical",
+      "full_len": 168
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-dump-region-map",
+      "provenance": "mechanical",
+      "full_len": 297
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-inplace-patch-safety",
+      "provenance": "mechanical",
+      "full_len": 172
+    },
+    {
+      "id": "reverse-engineering-plugin/ghidra-headless-decompile",
+      "provenance": "mechanical",
+      "full_len": 293
+    },
+    {
+      "id": "reverse-engineering-plugin/re-deterministic-examiner",
+      "provenance": "mechanical",
+      "full_len": 294
+    },
+    {
+      "id": "reverse-engineering-plugin/sgx-sealed-secret-recovery",
+      "provenance": "mechanical",
+      "full_len": 298
+    },
+    {
+      "id": "reverse-engineering-plugin/undocumented-isa-re",
+      "provenance": "mechanical",
+      "full_len": 162
+    },
+    {
+      "id": "reverse-engineering-plugin/zero-uart-live-probe",
+      "provenance": "mechanical",
+      "full_len": 176
+    },
+    {
+      "id": "rust-plugin/cargo-dist",
+      "provenance": "mechanical",
+      "full_len": 159
+    },
+    {
+      "id": "rust-plugin/cargo-generate",
+      "provenance": "mechanical",
+      "full_len": 141
+    },
+    {
       "id": "rust-plugin/cargo-llvm-cov",
       "provenance": "mechanical",
       "full_len": 166
@@ -1646,7 +2091,7 @@
     {
       "id": "rust-plugin/cargo-worktree-builds",
       "provenance": "mechanical",
-      "full_len": 275
+      "full_len": 191
     },
     {
       "id": "rust-plugin/clippy-advanced",
@@ -1656,7 +2101,7 @@
     {
       "id": "rust-plugin/mockito-http-mocking",
       "provenance": "mechanical",
-      "full_len": 288
+      "full_len": 199
     },
     {
       "id": "rust-plugin/rust-development",
@@ -1664,17 +2109,27 @@
       "full_len": 177
     },
     {
+      "id": "rust-plugin/rust-installable-cli",
+      "provenance": "mechanical",
+      "full_len": 150
+    },
+    {
       "id": "session-plugin/session-distill",
       "provenance": "mechanical",
-      "full_len": 262
+      "full_len": 186
     },
     {
       "id": "session-plugin/session-end",
       "provenance": "mechanical",
-      "full_len": 158
+      "full_len": 147
     },
     {
       "id": "session-plugin/session-spinup",
+      "provenance": "mechanical",
+      "full_len": 176
+    },
+    {
+      "id": "session-plugin/session-workflow-capture",
       "provenance": "mechanical",
       "full_len": 148
     },
@@ -1692,6 +2147,11 @@
       "id": "software-design-plugin/design-deep-modules",
       "provenance": "mechanical",
       "full_len": 162
+    },
+    {
+      "id": "software-design-plugin/design-diy-vs-dependency",
+      "provenance": "mechanical",
+      "full_len": 265
     },
     {
       "id": "software-design-plugin/design-legacy-seams",
@@ -1716,7 +2176,7 @@
     {
       "id": "taskwarrior-plugin/task-add",
       "provenance": "mechanical",
-      "full_len": 169
+      "full_len": 181
     },
     {
       "id": "taskwarrior-plugin/task-bulk-ops",
@@ -1754,6 +2214,11 @@
       "full_len": 174
     },
     {
+      "id": "taskwarrior-plugin/task-triage",
+      "provenance": "mechanical",
+      "full_len": 198
+    },
+    {
       "id": "terraform-plugin/infrastructure-terraform",
       "provenance": "mechanical",
       "full_len": 163
@@ -1781,12 +2246,27 @@
     {
       "id": "terraform-plugin/tfc-workspace-runs",
       "provenance": "mechanical",
-      "full_len": 159
+      "full_len": 151
+    },
+    {
+      "id": "testing-plugin/benchmark-controls",
+      "provenance": "mechanical",
+      "full_len": 170
+    },
+    {
+      "id": "testing-plugin/contract-fixture-mirror",
+      "provenance": "mechanical",
+      "full_len": 196
+    },
+    {
+      "id": "testing-plugin/measurement-controls",
+      "provenance": "mechanical",
+      "full_len": 192
     },
     {
       "id": "testing-plugin/mutation-testing",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 198
     },
     {
       "id": "testing-plugin/odiff-image-diffing",
@@ -1809,6 +2289,11 @@
       "full_len": 177
     },
     {
+      "id": "testing-plugin/service-test-doubles",
+      "provenance": "mechanical",
+      "full_len": 183
+    },
+    {
       "id": "testing-plugin/test-analyze",
       "provenance": "mechanical",
       "full_len": 191
@@ -1816,37 +2301,42 @@
     {
       "id": "testing-plugin/test-consult",
       "provenance": "mechanical",
-      "full_len": 173
+      "full_len": 195
     },
     {
       "id": "testing-plugin/test-focus",
       "provenance": "mechanical",
-      "full_len": 173
+      "full_len": 169
     },
     {
       "id": "testing-plugin/test-full",
       "provenance": "mechanical",
-      "full_len": 169
+      "full_len": 146
+    },
+    {
+      "id": "testing-plugin/test-pyramid-audit",
+      "provenance": "mechanical",
+      "full_len": 168
     },
     {
       "id": "testing-plugin/test-quality-analysis",
       "provenance": "mechanical",
-      "full_len": 165
+      "full_len": 184
     },
     {
       "id": "testing-plugin/test-quick",
       "provenance": "mechanical",
-      "full_len": 171
+      "full_len": 183
     },
     {
       "id": "testing-plugin/test-report",
       "provenance": "mechanical",
-      "full_len": 162
+      "full_len": 174
     },
     {
       "id": "testing-plugin/test-run",
       "provenance": "mechanical",
-      "full_len": 172
+      "full_len": 188
     },
     {
       "id": "testing-plugin/test-setup",
@@ -1861,12 +2351,22 @@
     {
       "id": "testing-plugin/test-tier-selection",
       "provenance": "mechanical",
-      "full_len": 166
+      "full_len": 167
+    },
+    {
+      "id": "testing-plugin/test-tripwire",
+      "provenance": "mechanical",
+      "full_len": 150
     },
     {
       "id": "testing-plugin/vitest-testing",
       "provenance": "mechanical",
       "full_len": 176
+    },
+    {
+      "id": "tools-plugin/apptainer",
+      "provenance": "mechanical",
+      "full_len": 191
     },
     {
       "id": "tools-plugin/binary-analysis",
@@ -1901,7 +2401,7 @@
     {
       "id": "tools-plugin/hf-downloads",
       "provenance": "mechanical",
-      "full_len": 228
+      "full_len": 224
     },
     {
       "id": "tools-plugin/imagemagick-conversion",
@@ -1939,14 +2439,24 @@
       "full_len": 160
     },
     {
+      "id": "tools-plugin/terminal-output-styling",
+      "provenance": "mechanical",
+      "full_len": 144
+    },
+    {
       "id": "tools-plugin/yq-yaml-processing",
       "provenance": "mechanical",
       "full_len": 158
     },
     {
+      "id": "tools-plugin/zsh-gotchas",
+      "provenance": "mechanical",
+      "full_len": 216
+    },
+    {
       "id": "typescript-plugin/biome-tooling",
       "provenance": "mechanical",
-      "full_len": 154
+      "full_len": 168
     },
     {
       "id": "typescript-plugin/bun-add",
@@ -2021,7 +2531,7 @@
     {
       "id": "typescript-plugin/typescript-sentry",
       "provenance": "mechanical",
-      "full_len": 239
+      "full_len": 260
     },
     {
       "id": "typescript-plugin/typescript-strict",
@@ -2029,14 +2539,79 @@
       "full_len": 170
     },
     {
+      "id": "typescript-plugin/typescript-temporal",
+      "provenance": "mechanical",
+      "full_len": 144
+    },
+    {
+      "id": "video-plugin/video-add-music",
+      "provenance": "mechanical",
+      "full_len": 158
+    },
+    {
+      "id": "video-plugin/video-beat-glow",
+      "provenance": "mechanical",
+      "full_len": 162
+    },
+    {
+      "id": "video-plugin/video-chapters-youtube",
+      "provenance": "mechanical",
+      "full_len": 155
+    },
+    {
+      "id": "video-plugin/video-demo-trailer",
+      "provenance": "mechanical",
+      "full_len": 190
+    },
+    {
+      "id": "video-plugin/video-frame-review",
+      "provenance": "mechanical",
+      "full_len": 171
+    },
+    {
+      "id": "video-plugin/video-karaoke",
+      "provenance": "mechanical",
+      "full_len": 166
+    },
+    {
+      "id": "video-plugin/video-thumbnail",
+      "provenance": "mechanical",
+      "full_len": 158
+    },
+    {
+      "id": "video-plugin/video-timeline-bar",
+      "provenance": "mechanical",
+      "full_len": 165
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-bake-off",
+      "provenance": "mechanical",
+      "full_len": 189
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-checkpoint-refactor",
       "provenance": "mechanical",
       "full_len": 179
     },
     {
+      "id": "workflow-orchestration-plugin/workflow-implement-verify",
+      "provenance": "mechanical",
+      "full_len": 188
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-interrupted-run-recovery",
+      "provenance": "mechanical",
+      "full_len": 197
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-preflight",
       "provenance": "mechanical",
-      "full_len": 167
+      "full_len": 188
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-scale-budget",
+      "provenance": "mechanical",
+      "full_len": 180
     },
     {
       "id": "workflow-orchestration-plugin/workflow-verify-before-filing",
@@ -2047,6 +2622,16 @@
       "id": "workflow-orchestration-plugin/workflow-wave-dispatch",
       "provenance": "mechanical",
       "full_len": 175
+    },
+    {
+      "id": "youtube-plugin/youtube-studio-share",
+      "provenance": "mechanical",
+      "full_len": 151
+    },
+    {
+      "id": "youtube-plugin/youtube-upload",
+      "provenance": "mechanical",
+      "full_len": 158
     }
   ]
 }
