@@ -824,6 +824,30 @@ permissions = ["CAN_VIEW_NON_FINANCIAL_DATA", "CAN_MANAGE_TRACK_APKS"]
 """
 
 
+class ClosedTestingFinding(unittest.TestCase):
+    def has_finding(self, *tracks: str) -> bool:
+        play = {
+            "tracks": [
+                {"track": t, "releases": [{"name": "1.0.0", "state": "PUBLISHED"}]}
+                for t in tracks
+            ]
+        }
+        return any(
+            "closed-testing" in f["message"] for f in playctl.status_findings(play, [])
+        )
+
+    def test_internal_testing_tracks_are_not_a_closed_test(self):
+        # A release on wear:internal once hid the finding for an app with no closed test.
+        for track in ("internal", "qa", "wear:internal", "wear:qa"):
+            with self.subTest(track=track):
+                self.assertTrue(self.has_finding(track))
+
+    def test_closed_and_open_tracks_clear_the_finding(self):
+        for track in ("alpha", "wear:beta", "production"):
+            with self.subTest(track=track):
+                self.assertFalse(self.has_finding("wear:internal", track))
+
+
 class LifecycleValidate(unittest.TestCase):
     def issues(self, extra: str) -> dict[str, str]:
         with tempfile.TemporaryDirectory() as d:
