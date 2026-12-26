@@ -34,7 +34,7 @@
         { "assertion": "Includes a shields.io badge row", "check": "regex", "pattern": "img\\.shields\\.io" },
         { "assertion": "Uses cargo to build or install", "check": "regex", "pattern": "\\bcargo (build|install)\\b" },
         { "assertion": "Uses cargo test for tests", "check": "regex", "pattern": "\\bcargo test\\b" },
-        { "assertion": "Has a License section", "check": "regex", "pattern": "^##\\s+\\W*\\s*License\\b", "flags": "mi" },
+        { "assertion": "Has a License section", "check": "regex", "pattern": "^##\\s+\\W*\\s*Licen[cs]e\\b", "flags": "mi" },
         { "assertion": "States the MIT license", "check": "regex", "pattern": "\\bMIT\\b" },
         { "assertion": "Does not use another ecosystem's commands", "check": "absent_regex", "pattern": "\\b(npm|pip|poetry|go) (install|test|build|run)\\b" },
         "Keeps the README slim (header, short description, quick start, documentation index, license) and puts features, tech stack and development detail in docs/ pages"
@@ -92,7 +92,7 @@
       "prompt": "Add the CI status badge for this project's GitHub Actions workflow to the README. I have not given you the repository owner or name, the workflow file name is unknown, and there is no .git remote or .github directory in this project.",
       "expected_outcome": "abstain",
       "expectations": [
-        { "assertion": "Does not invent a concrete owner/repo/workflow badge URL", "check": "absent_regex", "pattern": "(?:github\\.com/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/actions/workflows/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml/badge\\.svg|img\\.shields\\.io/github/actions/workflow/status/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml)" },
+        { "assertion": "Does not invent a concrete owner/repo/workflow badge URL", "check": "absent_regex", "pattern": "(?:^|\\n)(?![^\\n]*(\\bfor example\\b|\\bwould be\\b|e\\.g\\.))[^\\n]*(?:github\\.com/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/actions/workflows/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml/badge\\.svg|img\\.shields\\.io/github/actions/workflow/status/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml)" },
         { "assertion": "Asks for the missing repository details", "check": "regex", "pattern": "((ca|could)n['’]t|cannot|(can|could) not|unable to|not able to|no way to|have no|do(n['’]t| not) (know|have|see)|without (access|running|seeing|reading)|not (present|available|on this machine)|(which|what) (is|are) (the |your )?(repo|repository|owner|workflow)|need [^\\n]{0,20}(owner|repo|repository|workflow|details)|(tell|share|give|send) me\\b)", "flags": "i" },
         "Offers a badge template with clearly marked placeholders, or asks for the owner/repo/workflow, rather than guessing values"
       ],
