@@ -1,0 +1,181 @@
+name: "Plugin: Model comparison"
+
+# Runs the golden-set skills on several Claude models, with and without the skill,
+# and prints pass rate, cost and turns per model and effort (#3116, #2917).
+#
+# Manual only: a full pass over three models and two efforts is 588 sessions.
+# `budget_usd` is a hard limit at API list price; the sessions themselves use the
+# subscription behind CLAUDE_CODE_OAUTH_TOKEN. Run one pass per dispatch so that
+# the passes fall in different usage windows, and give a run that stopped early
+# to `resume_run_id` to run only its missing cells.
+#
+# No model drives this workflow: plugins/evaluate-plugin/scripts/run_model_matrix.py
+# decides what runs, so the models under test are data here, not the workflow's own
+# pick, and scripts/check-workflow-model.sh does not apply to them. The monthly
+# sweep that files an issue is golden-set-evaluation.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'Comma-separated model ids'
+        default: 'claude-opus-5-6,claude-sonnet-5-6,claude-haiku-5-5'
+        type: string
+      efforts:
+        description: 'Comma-separated effort levels'
+        default: 'low,medium'
+        type: string
+      skills:
+        description: 'all, or comma-separated plugin/skill names from the golden set'
+        default: 'all'
+        type: string
+      pass:
+        description: 'Pass number; each pass is an independent repeat'
+        default: '1'
+        type: string
+      budget_usd:
+        description: 'Hard limit for this run in USD at list price (at most 100)'
+        required: true
+        type: string
+      cell_cap_usd:
+        description: 'Limit for one session in USD'
+        default: '0.75'
+        type: string
+      resume_run_id:
+        description: 'Run id whose finished cells to keep'
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+# The runs share one subscription's usage limit.
+concurrency:
+  group: model-comparison
+  cancel-in-progress: false
+
+# Dispatch inputs reach the shell as data, never as interpolated code
+# (.claude/rules/github-actions-security.md).
+env:
+  MODELS: ${{ inputs.models }}
+  EFFORTS: ${{ inputs.efforts }}
+  PASS: ${{ inputs.pass }}
+  RUNNER_SCRIPT: plugins/evaluate-plugin/scripts/run_model_matrix.py
+
+jobs:
+  plan:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Split the budget over the skills
+        id: plan
+        env:
+          BUDGET: ${{ inputs.budget_usd }}
+          SKILLS: ${{ inputs.skills }}
+        run: |
+          set -euo pipefail
+          if ! awk -v b="$BUDGET" 'BEGIN { exit !(b ~ /^[0-9]+(\.[0-9]+)?$/ && b > 0 && b <= 100) }'; then
+            echo "::error::budget_usd must be a number above 0 and at most 100"
+            exit 1
+          fi
+          matrix="$(python3 "$RUNNER_SCRIPT" plan --skills "$SKILLS" --models "$MODELS" \
+            --efforts "$EFFORTS" --passes "$PASS" --budget-usd "$BUDGET")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  compare:
+    needs: plan
+    name: compare (${{ matrix.skill }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      # Reads the artifacts of the run named by resume_run_id.
+      actions: read
+    strategy:
+      # One skill that stops early must not cancel the others.
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      # The sessions run with permissions bypassed, so no GitHub credential may
+      # be left in the checkout for them to find.
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # One exact version, so that every pass runs the same harness.
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
+
+      # A re-run of this run's failed jobs keeps its own finished cells too. The
+      # budget applies to each attempt.
+      - name: Download the finished cells of an earlier run
+        if: inputs.resume_run_id != '' || github.run_attempt > 1
+        continue-on-error: ${{ inputs.resume_run_id == '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: model-comparison-${{ matrix.slug }}-*
+          path: earlier
+          run-id: ${{ inputs.resume_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      # The results file holds redacted answers; the raw transcripts stay on the
+      # runner, because artifacts of a public repository are public.
+      - name: Run the comparison
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BUDGET: ${{ matrix.budget }}
+          CELL_CAP: ${{ inputs.cell_cap_usd }}
+          SKILL: ${{ matrix.skill }}
+          SLUG: ${{ matrix.slug }}
+        run: |
+          set -euo pipefail
+          earlier=()
+          if [ -d earlier ]; then
+            mapfile -t earlier < <(find earlier -name '*.jsonl' | sort)
+          fi
+          python3 "$RUNNER_SCRIPT" run --skills "$SKILL" --models "$MODELS" \
+            --efforts "$EFFORTS" --passes "$PASS" --budget-usd "$BUDGET" \
+            --cell-cap "$CELL_CAP" --runs-dir "$RUNNER_TEMP/runs" \
+            --results "results/$SLUG.jsonl" --resume "${earlier[@]}"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-comparison-${{ matrix.slug }}-${{ github.run_attempt }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+
+  summary:
+    needs: compare
+    # Also after a skill that stopped early: its finished cells still count.
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download the results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: model-comparison-*
+          path: results
+
+      - name: Summarise
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find results -name '*.jsonl' | sort)
+          python3 "$RUNNER_SCRIPT" summary "${files[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
