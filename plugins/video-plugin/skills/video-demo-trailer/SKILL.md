@@ -1,6 +1,6 @@
 ---
 name: video-demo-trailer
-description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, title cards, crossfades, output check. Use when making a trailer or showcase video of an app or game.
+description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, title cards, crossfades, output check. Use when cutting recordings of an app or game into a trailer or showcase video.
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/trailer.py *), Bash(ffmpeg *), Read, Write, Edit
 created: 2026-12-23
 modified: 2026-12-26
@@ -20,6 +20,7 @@ survive retiming.
 |---|---|
 | Making a trailer or demo video from recordings of an app | A finished video only needs a title card or chapter bar — `video-timeline-bar` |
 | Re-cutting a trailer after the app or the script changed | Putting a song under a finished video — `video-add-music` |
+| Cutting to a script: hard cuts, captions in several languages, a narrator, sound cues | A game's whole trailer, from the story to the release — `video-game-trailer` |
 | Checking a video's length, codec, loudness and size before sharing | Checking what one moment looks like — `video-frame-review` |
 
 ## What the Project Provides
@@ -131,7 +132,7 @@ judge pacing or sound.
 ## Lessons to Apply
 
 - **Hold shots long enough to read.** Aim for 4 s a shot. The dry run warns when
-  a part is fully visible for less than `min_hold_seconds`, or for less than its
+  a part with text is fully visible for less than `min_hold_seconds`, or for less than its
   text takes at 15 characters a second. Shorten the caption or lengthen the
   shot.
 - **Thin overlapping sound effects.** A mix that works in play is noise in a

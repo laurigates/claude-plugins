@@ -13,10 +13,10 @@ which come from `--dir`.
 | `end_fade` | 0.5 | Fade to black at the end; 0 for none |
 | `target_seconds` | – | `[low, high]`: a cut outside it fails |
 | `share_max_mb` | – | Size limit in units of 1,000,000 bytes; `check` makes a smaller copy |
-| `min_hold_seconds` | 2 | Shortest time a part is fully visible before a warning |
+| `min_hold_seconds` | 2 | Shortest time a part with text is fully visible before a warning |
 | `loudness` | -16 LUFS, -1.5 dBTP | `{"lufs": -16, "true_peak": -1.5}` |
 | `languages` | – | `["en", "fi"]`: one film per language, `<out>-<lang>.mp4` |
-| `style` | – | Caption look: `text` and `panel` colours, `position` (`top`, `bottom`), `size` (share of the frame height, 0.045), `font` (a file) |
+| `style` | – | Caption look: `text` and `panel` colours, `position` (`top`, `bottom`), `size` and `margin` from that edge (shares of the frame height, 0.045 and 0.07; a larger margin clears a game's HUD), `font` (a file) |
 | `sources` | – | The project's record of where sounds and pictures came from. A file of the cut that it doesn't name, by file or by folder (`voice/en/`), is a warning |
 | `project` | – | Free space for the project's own settings; ignored |
 

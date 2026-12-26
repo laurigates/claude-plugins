@@ -260,6 +260,7 @@ class Storyboard(unittest.TestCase):
             board({**card(), "id": "a"}, {**card(), "id": "a"}),
             board(card(), style={"position": "left"}),
             board(card(), style={"size": 40}),
+            board(card(), style={"margin": "wide"}),
             board(card(), end_fade=-1),
         ):
             with self.assertRaises(trailer.Fail):

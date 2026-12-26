@@ -55,7 +55,13 @@ TITLE_CARD = (
 )
 
 LOUDNESS = {"lufs": -16, "true_peak": -1.5}
-STYLE = {"text": "white", "panel": "#0a0c10b3", "position": "bottom", "size": 0.045}
+STYLE = {
+    "text": "white",
+    "panel": "#0a0c10b3",
+    "position": "bottom",
+    "size": 0.045,
+    "margin": 0.07,
+}
 DEFAULTS = {
     "size": "1920x1080",
     "fps": 30,
@@ -264,11 +270,14 @@ def load_storyboard(path):
     style = data.get("style", {})
     check_keys("style", style, {*STYLE, "font"})
     check_types("style", {k: v for k, v in style.items() if k == "position"})
-    size = style.get("size", STYLE["size"])
-    if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 < size < 1:
-        raise Fail(
-            f"style: size is a share of the frame, above 0 and below 1, got {size!r}"
-        )
+    for key in ("size", "margin"):
+        share = style.get(key, STYLE[key])
+        if isinstance(share, bool) or not isinstance(share, (int, float)):
+            share = 0
+        if not 0 < share < 1:
+            raise Fail(
+                f"style: {key} is a share of the frame, above 0 and below 1, got {style[key]!r}"
+            )
     for key in ("font", "text", "panel"):
         if key in style and not isinstance(style[key], str):
             raise Fail(f"style: {key} must be text, got {style[key]!r}")
@@ -619,7 +628,8 @@ def video_graph(film, captions, overlays, timed):
     sb, fps = film["sb"], film["sb"]["fps"]
     w, h = sb["size"].split("x")
     fades, starts, total = film["fades"], film["starts"], film["total"]
-    margin = {"bottom": "H-h-H*0.07", "top": "H*0.07"}
+    edge = sb["style"]["margin"]
+    margin = {"bottom": f"H-h-H*{edge}", "top": f"H*{edge}"}
     fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos:{BT709}"
     drawn = f"format=rgba,scale=iw:ih:{BT709},format=yuva420p"
     n_in = len(film["parts"])
@@ -1045,7 +1055,8 @@ def assemble_one(sb, args, out):
     for i, (part, (a, b)) in enumerate(zip(parts, spans)):
         after = fades[i + 1] / fps if i + 1 < len(parts) else sb["end_fade"]
         hold = frames[i] / fps - fades[i] / fps - after
-        issue = reading_issue(part_text(part), hold, sb["min_hold_seconds"])
+        text = part_text(part)
+        issue = text and reading_issue(text, hold, sb["min_hold_seconds"])
         if issue:
             issues.append(
                 ("reading_time", f"part {i + 1} ({chapter_title(part)}) is {issue}")

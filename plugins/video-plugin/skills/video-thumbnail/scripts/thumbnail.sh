@@ -11,7 +11,7 @@
 # quality is stepped down until the file is under --max-mb. YouTube accepts up to
 # 50 MB, but 2 MB for videos in the Movies category, so the default 2 fits every video.
 # When overlays would spoil something, export from the version of the video without them.
-# Prints KEY=VALUE lines and STATUS=OK|ERROR. Needs ffmpeg, ffprobe and ImageMagick 7.
+# Prints KEY=VALUE lines and STATUS=OK|ERROR. Needs ffmpeg, ffprobe and ImageMagick (7, or 6).
 set -euo pipefail
 
 usage() { echo "usage: $0 <video> <time> <out.jpg> [--crop W:H:X:Y] [--size 1280x720] [--quality 90] [--max-mb 2]" >&2; exit 2; }

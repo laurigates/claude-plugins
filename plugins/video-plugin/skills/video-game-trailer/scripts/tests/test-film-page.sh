@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# test-film-page.sh — film-page.mjs on a small page that uses every clock a game may use. The film
+# must show each frame at its own time, twice the same, and log the sounds. Needs node, Playwright
+# with a Chromium, and ffmpeg with libx264; skipped without them.
+# shellcheck disable=SC2015  # `check && ok || bad`: ok only echoes, so bad runs on failure alone
+set -euo pipefail
+
+FILM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/film-page.mjs"
+for tool in node ffmpeg ffprobe python3; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
+done
+[[ $(ffmpeg -v error -encoders 2>/dev/null) == *libx264* ]] || { echo "SKIP: ffmpeg has no libx264"; exit 0; }
+node -e 'const { chromium } = require("playwright"); chromium.launch().then((b) => b.close())' >/dev/null 2>&1 ||
+    { echo "SKIP: Playwright has no browser to launch"; exit 0; }
+
+work=$(mktemp -d)
+server=""
+trap '[[ -z $server ]] || kill "$server" 2>/dev/null; rm -rf "$work"' EXIT
+fails=0
+ok() { echo "PASS: $1"; }
+bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
+
+ffmpeg -v error -f lavfi -i sine=f=440:d=0.2 "$work/ping.wav"
+# Nine bars on a 320x180 page. The first eight each follow one clock, at 100 px a second. The ninth is
+# as long as a random number says.
+cat >"$work/index.html" <<'HTML'
+<!doctype html>
+<style>
+  body { margin: 0; background: #000; overflow: hidden }
+  i { position: absolute; left: 0; height: 16px; width: 0; background: #fff }
+  @keyframes grow { to { width: 300px } }
+  #css { animation: grow 3s linear paused }
+  .go #css { animation-play-state: running }
+  #move { transition: width 3s linear }
+  .go #move { width: 300px }
+</style>
+<body></body>
+<script type="module">
+  const bars = ['raf', 'now', 'date', 'timeout', 'interval', 'css', 'move', 'audio', 'random'].map((id, i) => {
+    const bar = document.body.appendChild(document.createElement('i'));
+    bar.id = id;
+    bar.style.top = `${i * 20}px`;
+    return bar;
+  });
+  const [raf, now, date, timeout, interval, , , audio, random] = bars;
+  const context = new AudioContext();
+  const file = await fetch('ping.wav');
+  const ping = await context.decodeAudioData(await file.arrayBuffer());
+  const play = (when) => {
+    const source = context.createBufferSource();
+    source.buffer = ping;
+    source.connect(context.destination);
+    source.start(when);
+  };
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'g') return;
+    document.body.className = 'go';
+    const from = { now: performance.now(), date: Date.now(), audio: context.currentTime };
+    random.style.width = `${Math.floor(Math.random() * 300)}px`;
+    let ticks = 0;
+    setInterval(() => { interval.style.width = `${++ticks}px` }, 10);
+    let late = 0;
+    const again = async () => { await null; timeout.style.width = `${++late * 10}px`; setTimeout(again, 100) };
+    setTimeout(again, 100);
+    play(context.currentTime + 0.5);
+    setTimeout(() => window.__film?.event('landed'), 700);
+    let first = null;
+    const frame = (time) => {
+      first ??= time;
+      raf.style.width = `${(time - first) / 10}px`;
+      now.style.width = `${(performance.now() - from.now) / 10}px`;
+      date.style.width = `${(Date.now() - from.date) / 10}px`;
+      audio.style.width = `${(context.currentTime - from.audio) * 100}px`;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  window.isReady = true;
+</script>
+HTML
+# The game starts on a key that is pressed on the first frame.
+cat >"$work/drive.mjs" <<'JS'
+export async function frame({ page, film, i }) {
+  if (i === 0) await page.keyboard.press('g');
+  if (i === 6) await film.event('six');
+}
+JS
+cat >"$work/serve.py" <<'PY'
+import functools, http.server, sys
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+print(server.server_port, flush=True)
+server.serve_forever()
+PY
+python3 -I "$work/serve.py" "$work" >"$work/port" 2>/dev/null &
+server=$!
+for _ in {1..50}; do [[ -s $work/port ]] && break; sleep 0.1; done
+url="http://127.0.0.1:$(<"$work/port")/index.html"
+
+film() { # <name> [arguments]
+    local name=$1
+    shift
+    node "$FILM" --url "$url" --out "$work/$name.mp4" --size 320x180 --ready 'window.isReady' --drive "$work/drive.mjs" "$@" >"$work/$name.txt" 2>&1
+}
+film one --seconds 2 --build abc123 &
+one=$!
+film two --seconds 2 --build abc123 &
+two=$!
+film tail --seconds 1 --skip 1 --build abc123 &
+tail=$!
+film other --seconds 0.1 --seed 2 --png &
+other=$!
+for job in "$one one" "$two two" "$tail tail" "$other other"; do
+    wait "${job% *}" && ok "film ${job#* }" || { bad "film ${job#* }"; cat "$work/${job#* }.txt"; }
+done
+((fails == 0)) || exit 1
+
+grep -q '^STATUS=OK$' "$work/one.txt" && ok "STATUS=OK" || bad "status: $(<"$work/one.txt")"
+shape=$(ffprobe -v error -count_frames -select_streams v -show_entries stream=width,height,r_frame_rate,nb_read_frames,color_space -of csv=p=0 "$work/one.mp4")
+[[ $shape == 320,180,bt709,30/1,60* ]] && ok "60 frames of 320x180 at 30 fps, BT.709" || bad "stream: $shape"
+
+# bars <video> <frame> — the length of each bar.
+bars() {
+    ffmpeg -nostdin -v error -i "$1" -vf "select=eq(n\,$2),format=gray" -frames:v 1 -f rawvideo - |
+        python3 -I -c 'import sys; d = sys.stdin.buffer.read(); print(*(sum(p > 128 for p in d[(y * 20 + 8) * 320:(y * 20 + 8) * 320 + 320]) for y in range(9)))'
+}
+# At frame n every clock is at n/30 s. requestAnimationFrame starts from its first call, a frame later.
+for n in 15 45; do
+    read -r raf now date timeout interval css move audio _ <<<"$(bars "$work/one.mp4" "$n")"
+    want=$((n * 100 / 30))
+    for pair in "raf:$((raf + 3))" "now:$now" "date:$date" "timeout:$timeout" "interval:$interval" "css:$css" "move:$move" "audio:$audio"; do
+        got=${pair#*:}
+        ((got >= want - 10 && got <= want + 2)) && ok "frame $n: ${pair%:*}" || bad "frame $n: ${pair%:*} is at $got, wanted $want"
+    done
+done
+
+[[ $(ffmpeg -v error -i "$work/one.mp4" -f md5 -) == "$(ffmpeg -v error -i "$work/two.mp4" -f md5 -)" ]] && ok "a second run gives the same film" || bad "two runs differ"
+cmp -s "$work/one.jsonl" "$work/two.jsonl" && ok "and the same log" || bad "logs differ: $(diff "$work/one.jsonl" "$work/two.jsonl")"
+[[ $(bars "$work/tail.mp4" 10) == "$(bars "$work/one.mp4" 40)" ]] && ok "--skip films the same run from later on" || bad "skip: $(bars "$work/tail.mp4" 10), wanted $(bars "$work/one.mp4" 40)"
+[[ $(bars "$work/other.mp4" 2 | awk '{print $9}') != "$(bars "$work/one.mp4" 2 | awk '{print $9}')" ]] && ok "another seed gives other random numbers" || bad "the seed has no effect"
+
+log=$(<"$work/one.jsonl")
+[[ $(head -1 "$work/one.jsonl") == '{"build":"abc123","seed":1,"fps":30,"skip":0}' ]] && ok "the log starts with build and seed" || bad "log: $log"
+grep -q '{"t":0.5,"event":"sound:ping.wav"}' <<<"$log" && ok "a sound is logged at the time it is due" || bad "log: $log"
+grep -q '{"t":0.7,"event":"landed"}' <<<"$log" && ok "the page can log" || bad "log: $log"
+grep -Eq '\{"t":0\.1[67][0-9]*,"event":"six"\}' <<<"$log" && ok "the drive module can log" || bad "log: $log"
+
+# A WebGL page whose colour follows its clock, with something drawn in each frame over the clear.
+cat >"$work/gl.html" <<'HTML'
+<!doctype html><style>body { margin: 0 }</style><canvas width="320" height="180"></canvas>
+<script>
+  const gl = document.querySelector('canvas').getContext('webgl');
+  const compile = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s };
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(0, 0, 0, 1); gl_PointSize = 160.0; }'));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, 'precision mediump float; uniform float t; void main() { gl_FragColor = vec4(fract(t), 1, 1, 1); }'));
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  let longest = 0, last = null;
+  const frame = (time) => {
+    if (last !== null) longest = Math.max(longest, time - last);
+    last = time;
+    window.isReady = true;
+    document.title = longest;
+    gl.uniform1f(gl.getUniformLocation(program, 't'), time / 1000);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, 1);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+</script>
+HTML
+echo 'export async function setup({ film }) { await film.hold() }
+export async function frame({ page, film }) { if (Number(await page.title()) > 34.1) await film.event("long") }' >"$work/gl.mjs"
+films=()
+for flags in "--fps 30 --skip 0.5" "--fps 30 --skip 0.5 --skip-draws" "--fps 2" "--fps 30 --skip-draws"; do
+    n=${#films[@]}
+    # shellcheck disable=SC2086  # flags are words
+    node "$FILM" --url "${url%index.html}gl.html" --out "$work/gl$n.mp4" --seconds 0.5 --size 320x180 --ready window.isReady --drive "$work/gl.mjs" $flags >"$work/gl$n.txt" 2>&1 || bad "gl $flags: $(<"$work/gl$n.txt")"
+    films+=("$(ffmpeg -nostdin -v error -i "$work/gl$n.mp4" -vf 'crop=2:2:160:90,format=rgb24' -frames:v 1 -f rawvideo - | od -An -tu1 -N3 | xargs)")
+done
+read -r _ green _ <<<"${films[1]}"
+((green > 200)) && ok "a filmed frame is drawn with --skip-draws" || bad "colours: ${films[*]}"
+read -r _ green _ <<<"${films[3]}"
+((green > 200)) && ok "and so is the first one" || bad "colours: ${films[*]}"
+grep -q long "$work/gl2.jsonl" && bad "a slow frame rate gives the game long frames" || ok "a slow frame rate gives the game short frames"
+
+rc=0
+node "$FILM" --url "$url" --out "$work/x.mp4" --seconds nope >/dev/null 2>&1 || rc=$?
+((rc == 2)) && ok "a wrong number is a usage error" || bad "exit $rc"
+
+((fails == 0)) || { echo "$fails check(s) failed"; exit 1; }
+echo "All checks passed"

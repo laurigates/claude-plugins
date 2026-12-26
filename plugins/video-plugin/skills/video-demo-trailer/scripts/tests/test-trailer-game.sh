@@ -72,7 +72,7 @@ cat >"$work/SOURCES.md" <<'MD'
 MD
 cat >"$work/sb.json" <<'JSON'
 {
-  "size": "320x180", "fps": 30, "fade": 0, "end_fade": 0, "min_hold_seconds": 0,
+  "size": "320x180", "fps": 30, "fade": 0, "end_fade": 0,
   "languages": ["en", "fi"], "sources": "SOURCES.md",
   "parts": [
     {"id": "dry", "recording": "run", "from": 0, "to": 2, "staged": "the sky is grey"},
@@ -94,6 +94,7 @@ make -f lavfi -i sine=f=1000:d=1 "$work/voice/fi/hello.wav"
 expect "both languages" 0 '^LANG=fi$' -- assemble "$work/sb.json" --dir "$work/rec" --out "$work/t.mp4" --preset ultrafast
 has "hard cuts are listed" '^CUTS=2\.00,3\.50$'
 has "what is staged is listed" '^STAGED=1 dry: the sky is grey$'
+grep -q 'TYPE=reading_time' <<<"$out" && bad "a shot without text is held to a reading time" || ok "a shot without text may be short"
 has "every step in the cut has its cue" '^CUE=2 .*at=0\.50,1\.00,2\.50$'
 has "a file without a source is a warning" 'TYPE=unlisted_source MSG=en: flash\.mov'
 grep -q 'fx/' <<<"$(grep unlisted <<<"$out")" && bad "a listed file is reported" || ok "listed files are not"

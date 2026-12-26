@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 523 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 524 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -118,7 +118,7 @@
 | [health-plugin](../plugins/health-plugin/) | 7 | 0 | Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers |
 | [macos-plugin](../plugins/macos-plugin/) | 7 | 0 | macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift |
 | [tools-plugin](../plugins/tools-plugin/) | 18 | 0 | General utilities - fd, rg, jq, shell, imagemagick |
-| [video-plugin](../plugins/video-plugin/) | 8 | 0 | Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings |
+| [video-plugin](../plugins/video-plugin/) | 9 | 0 | Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings, game trailers from story to release |
 
 ## Game Development
 
