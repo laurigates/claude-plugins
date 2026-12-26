@@ -1,7 +1,7 @@
 {
   "variant": "domain-short",
-  "source_sha": "0ed1791a1abb10ba687ae115adf637b9f5b9cc59",
-  "skill_count": 406,
+  "source_sha": "9b64c060e001b317f410ee4d0bdf848b71cc65cb",
+  "skill_count": 523,
   "entries": [
     {
       "id": "accessibility-plugin/accessibility-implementation",
@@ -16,8 +16,20 @@
       "line": "agent-patterns-plugin/adversarial-review: Adversarial second-pass review that"
     },
     {
+      "id": "agent-patterns-plugin/agent-cli-worktree-safety",
+      "line": "agent-patterns-plugin/agent-cli-worktree-safety: Data-loss invariants for a CLI that runs"
+    },
+    {
       "id": "agent-patterns-plugin/agent-teams",
       "line": "agent-patterns-plugin/agent-teams: Configure Claude Code agent teams"
+    },
+    {
+      "id": "agent-patterns-plugin/agy-headless",
+      "line": "agent-patterns-plugin/agy-headless: Drive Antigravity CLI (agy) from Claude"
+    },
+    {
+      "id": "agent-patterns-plugin/browser-secret-handoff",
+      "line": "agent-patterns-plugin/browser-secret-handoff: Move a token a web UI shows once into"
     },
     {
       "id": "agent-patterns-plugin/cold-read-gate",
@@ -40,16 +52,28 @@
       "line": "agent-patterns-plugin/expose-tunable-knob: Expose a live-adjustable control instead"
     },
     {
+      "id": "agent-patterns-plugin/harness-tool-errors",
+      "line": "agent-patterns-plugin/harness-tool-errors: Claude Code harness tool errors \u2014 Read"
+    },
+    {
+      "id": "agent-patterns-plugin/in-app-feedback-loop",
+      "line": "agent-patterns-plugin/in-app-feedback-loop: In-app dev feedback loop - a hotkey"
+    },
+    {
+      "id": "agent-patterns-plugin/local-run-handoff",
+      "line": "agent-patterns-plugin/local-run-handoff: Hand a probe, test or repro"
+    },
+    {
       "id": "agent-patterns-plugin/mcp-code-execution",
       "line": "agent-patterns-plugin/mcp-code-execution: Scaffold the code execution pattern"
     },
     {
       "id": "agent-patterns-plugin/mcp-management",
-      "line": "agent-patterns-plugin/mcp-management: Install and configure MCP servers"
+      "line": "agent-patterns-plugin/mcp-management: Install, configure and troubleshoot MCP"
     },
     {
       "id": "agent-patterns-plugin/mcp-server-authoring",
-      "line": "agent-patterns-plugin/mcp-server-authoring: FastMCP authoring for Python MCP servers"
+      "line": "agent-patterns-plugin/mcp-server-authoring: MCPServer/FastMCP authoring for Python"
     },
     {
       "id": "agent-patterns-plugin/meta-assimilate",
@@ -64,12 +88,16 @@
       "line": "agent-patterns-plugin/meta-context-diet: Audit CLAUDE.md and .claude/rules"
     },
     {
+      "id": "agent-patterns-plugin/meta-local-notes",
+      "line": "agent-patterns-plugin/meta-local-notes: Audit a CLAUDE.local.md \u2014 verify each"
+    },
+    {
       "id": "agent-patterns-plugin/meta-promote",
       "line": "agent-patterns-plugin/meta-promote: Promote rules, skills, or agents from"
     },
     {
       "id": "agent-patterns-plugin/multi-model-delegation",
-      "line": "agent-patterns-plugin/multi-model-delegation: Multi-model design consults via PAL"
+      "line": "agent-patterns-plugin/multi-model-delegation: Ask external models via PAL (gemini"
     },
     {
       "id": "agent-patterns-plugin/parallel-agent-dispatch",
@@ -78,6 +106,18 @@
     {
       "id": "agent-patterns-plugin/plugin-settings",
       "line": "agent-patterns-plugin/plugin-settings: Configure per-project plugin settings"
+    },
+    {
+      "id": "agent-patterns-plugin/probe-input-integrity",
+      "line": "agent-patterns-plugin/probe-input-integrity: Take probe identifiers from the system"
+    },
+    {
+      "id": "agent-patterns-plugin/tool-result-traps",
+      "line": "agent-patterns-plugin/tool-result-traps: Tool results that mean other than they"
+    },
+    {
+      "id": "agent-patterns-plugin/user-command-handoff",
+      "line": "agent-patterns-plugin/user-command-handoff: Print shell commands for the user to run"
     },
     {
       "id": "agent-patterns-plugin/verify-before-plan",
@@ -92,8 +132,40 @@
       "line": "agents-plugin/agents-analyze: Audit plugins for sub-agent"
     },
     {
+      "id": "android-play-plugin/play-bootstrap",
+      "line": "android-play-plugin/play-bootstrap: Put an Android app's Google Play setup"
+    },
+    {
+      "id": "android-play-plugin/play-console",
+      "line": "android-play-plugin/play-console: Play Console steps with no API, done"
+    },
+    {
+      "id": "android-play-plugin/play-listing",
+      "line": "android-play-plugin/play-listing: Edit a Google Play listing, graphics"
+    },
+    {
+      "id": "android-play-plugin/play-release",
+      "line": "android-play-plugin/play-release: Ship an Android app via release-please"
+    },
+    {
+      "id": "android-play-plugin/play-status",
+      "line": "android-play-plugin/play-status: Check an app's Google Play state:"
+    },
+    {
       "id": "api-plugin/api-testing",
       "line": "api-plugin/api-testing: HTTP API testing with Supertest (TS)"
+    },
+    {
+      "id": "api-plugin/web-form-replay",
+      "line": "api-plugin/web-form-replay: Replay a server-rendered web form over"
+    },
+    {
+      "id": "audio-plugin/audio-local-generation",
+      "line": "audio-plugin/audio-local-generation: Generate sound effects and wordless"
+    },
+    {
+      "id": "audio-plugin/audio-mlx-eval",
+      "line": "audio-plugin/audio-mlx-eval: Evaluate a TTS or audio model on Apple"
     },
     {
       "id": "bevy-plugin/bevy-ecs-patterns",
@@ -102,6 +174,34 @@
     {
       "id": "bevy-plugin/bevy-game-engine",
       "line": "bevy-plugin/bevy-game-engine: Bevy game engine: ECS, rendering, input"
+    },
+    {
+      "id": "bios-plugin/bios-capsule-install",
+      "line": "bios-plugin/bios-capsule-install: Install a vendor UEFI capsule from Linux"
+    },
+    {
+      "id": "bios-plugin/bios-external-programmer",
+      "line": "bios-plugin/bios-external-programmer: Read or write a laptop's SPI flash"
+    },
+    {
+      "id": "bios-plugin/bios-firmware-fetch",
+      "line": "bios-plugin/bios-firmware-fetch: Fetch vendor BIOS/UEFI updates from"
+    },
+    {
+      "id": "bios-plugin/bios-flash-protection-audit",
+      "line": "bios-plugin/bios-flash-protection-audit: Audit Intel PCH SPI flash protection"
+    },
+    {
+      "id": "bios-plugin/bios-setup-variables",
+      "line": "bios-plugin/bios-setup-variables: Read or change hidden UEFI setup options"
+    },
+    {
+      "id": "bios-plugin/bios-update-diff",
+      "line": "bios-plugin/bios-update-diff: Find what a BIOS update changed"
+    },
+    {
+      "id": "bios-plugin/ec-firmware-analysis",
+      "line": "bios-plugin/ec-firmware-analysis: Locate, verify and reverse-engineer"
     },
     {
       "id": "blog-plugin/blog-post",
@@ -133,11 +233,11 @@
     },
     {
       "id": "blueprint-plugin/blueprint-claude-md",
-      "line": "blueprint-plugin/blueprint-claude-md: Generate or update CLAUDE.md from"
+      "line": "blueprint-plugin/blueprint-claude-md: CLAUDE.md and CLAUDE.local.md from"
     },
     {
       "id": "blueprint-plugin/blueprint-curate-docs",
-      "line": "blueprint-plugin/blueprint-curate-docs: Curate library gotchas and project"
+      "line": "blueprint-plugin/blueprint-curate-docs: Library gotchas from official docs"
     },
     {
       "id": "blueprint-plugin/blueprint-derive-plans",
@@ -153,7 +253,7 @@
     },
     {
       "id": "blueprint-plugin/blueprint-development",
-      "line": "blueprint-plugin/blueprint-development: Generate project-specific rules from"
+      "line": "blueprint-plugin/blueprint-development: Full Blueprint Development setup in one"
     },
     {
       "id": "blueprint-plugin/blueprint-docs-currency",
@@ -177,7 +277,7 @@
     },
     {
       "id": "blueprint-plugin/blueprint-generate-rules",
-      "line": "blueprint-plugin/blueprint-generate-rules: Generate project-specific rules from"
+      "line": "blueprint-plugin/blueprint-generate-rules: (Re)generate path-scoped rules from PRDs"
     },
     {
       "id": "blueprint-plugin/blueprint-init",
@@ -201,7 +301,7 @@
     },
     {
       "id": "blueprint-plugin/blueprint-rules",
-      "line": "blueprint-plugin/blueprint-rules: Manage modular rules in .claude/rules/"
+      "line": "blueprint-plugin/blueprint-rules: Rule files in .claude/rules/: add, edit"
     },
     {
       "id": "blueprint-plugin/blueprint-status",
@@ -252,12 +352,16 @@
       "line": "blueprint-plugin/feature-tracking: Track feature implementation against"
     },
     {
+      "id": "cloud-plugin/gcp-throwaway-vm",
+      "line": "cloud-plugin/gcp-throwaway-vm: Throwaway GCE VMs for benchmarks:"
+    },
+    {
       "id": "code-quality-plugin/ast-grep-search",
       "line": "code-quality-plugin/ast-grep-search: Find and replace code patterns"
     },
     {
       "id": "code-quality-plugin/bulk-sweep-classify",
-      "line": "code-quality-plugin/bulk-sweep-classify: Classify every regex match before a bulk"
+      "line": "code-quality-plugin/bulk-sweep-classify: Classify every match before a bulk"
     },
     {
       "id": "code-quality-plugin/code-antipatterns",
@@ -268,12 +372,20 @@
       "line": "code-quality-plugin/code-complexity: Analyze code complexity metrics"
     },
     {
+      "id": "code-quality-plugin/code-context-leakage",
+      "line": "code-quality-plugin/code-context-leakage: Audit a repo for names and defaults tied"
+    },
+    {
       "id": "code-quality-plugin/code-dead-code",
       "line": "code-quality-plugin/code-dead-code: Detect dead code, unused exports"
     },
     {
       "id": "code-quality-plugin/code-dep-audit",
       "line": "code-quality-plugin/code-dep-audit: Audit dependencies for security"
+    },
+    {
+      "id": "code-quality-plugin/code-derived-facts",
+      "line": "code-quality-plugin/code-derived-facts: Verify code facts by running code, not"
     },
     {
       "id": "code-quality-plugin/code-docs-quality",
@@ -284,8 +396,12 @@
       "line": "code-quality-plugin/code-hidden-failures: Scan for hidden failures: swallowed"
     },
     {
+      "id": "code-quality-plugin/code-license-position",
+      "line": "code-quality-plugin/code-license-position: Check a vendor's licence FAQ"
+    },
+    {
       "id": "code-quality-plugin/code-lint",
-      "line": "code-quality-plugin/code-lint: Universal linter that auto-detects"
+      "line": "code-quality-plugin/code-lint: Run the project's linters and formatters"
     },
     {
       "id": "code-quality-plugin/code-refactor",
@@ -300,12 +416,20 @@
       "line": "code-quality-plugin/code-review-checklist: Checklist for security, correctness,"
     },
     {
+      "id": "code-quality-plugin/code-scaffold-backport",
+      "line": "code-quality-plugin/code-scaffold-backport: Back-port an instance fix into"
+    },
+    {
       "id": "code-quality-plugin/code-test-quality",
       "line": "code-quality-plugin/code-test-quality: Analyze test quality: smells, empty"
     },
     {
+      "id": "code-quality-plugin/code-vibe-check",
+      "line": "code-quality-plugin/code-vibe-check: Score how AI-generated a repo looks"
+    },
+    {
       "id": "code-quality-plugin/debugging-methodology",
-      "line": "code-quality-plugin/debugging-methodology: Systematic debugging for memory"
+      "line": "code-quality-plugin/debugging-methodology: Debugging for memory, performance,"
     },
     {
       "id": "code-quality-plugin/dry-consolidation",
@@ -357,7 +481,7 @@
     },
     {
       "id": "comfyui-plugin/comfy-node",
-      "line": "comfyui-plugin/comfy-node: Orchestrate a ComfyUI node pack from"
+      "line": "comfyui-plugin/comfy-node: New ComfyUI node pack"
     },
     {
       "id": "comfyui-plugin/comfy-registry-lifecycle",
@@ -381,7 +505,7 @@
     },
     {
       "id": "comfyui-plugin/comfyui-node-scaffold",
-      "line": "comfyui-plugin/comfyui-node-scaffold: Scaffold a new ComfyUI custom-node repo"
+      "line": "comfyui-plugin/comfyui-node-scaffold: Local files only: a new ComfyUI node"
     },
     {
       "id": "comfyui-plugin/comfyui-pack-live-smoke",
@@ -397,7 +521,7 @@
     },
     {
       "id": "communication-plugin/ticket-drafting-guidelines",
-      "line": "communication-plugin/ticket-drafting-guidelines: Guidelines for drafting GitHub issues"
+      "line": "communication-plugin/ticket-drafting-guidelines: What/Why/How prose structure"
     },
     {
       "id": "component-patterns-plugin/components-version-badge",
@@ -409,7 +533,7 @@
     },
     {
       "id": "configure-plugin/ci-workflows",
-      "line": "configure-plugin/ci-workflows: GitHub Actions workflow standards"
+      "line": "configure-plugin/ci-workflows: Reference YAML for the canonical"
     },
     {
       "id": "configure-plugin/claude-security-settings",
@@ -417,7 +541,7 @@
     },
     {
       "id": "configure-plugin/config-sync",
-      "line": "configure-plugin/config-sync: Config sync across FVH repos: extract"
+      "line": "configure-plugin/config-sync: Config sync across sibling repos in one"
     },
     {
       "id": "configure-plugin/configure-all",
@@ -429,7 +553,7 @@
     },
     {
       "id": "configure-plugin/configure-argocd-automerge",
-      "line": "configure-plugin/configure-argocd-automerge: ArgoCD auto-merge: configure GitHub"
+      "line": "configure-plugin/configure-argocd-automerge: argocd-automerge.yml: auto-create"
     },
     {
       "id": "configure-plugin/configure-cache-busting",
@@ -440,8 +564,12 @@
       "line": "configure-plugin/configure-claude-plugins: Claude plugins marketplace setup:"
     },
     {
+      "id": "configure-plugin/configure-completions",
+      "line": "configure-plugin/configure-completions: Shell completions for a released CLI:"
+    },
+    {
       "id": "configure-plugin/configure-container",
-      "line": "configure-plugin/configure-container: Container infrastructure: GHCR builds"
+      "line": "configure-plugin/configure-container: GHCR image pipeline: multi-platform"
     },
     {
       "id": "configure-plugin/configure-coverage",
@@ -449,7 +577,7 @@
     },
     {
       "id": "configure-plugin/configure-dead-code",
-      "line": "configure-plugin/configure-dead-code: Dead-code detection: Knip, Vulture"
+      "line": "configure-plugin/configure-dead-code: Install and configure dead-code tooling"
     },
     {
       "id": "configure-plugin/configure-dockerfile",
@@ -461,7 +589,7 @@
     },
     {
       "id": "configure-plugin/configure-editor",
-      "line": "configure-plugin/configure-editor: EditorConfig and VS Code workspace"
+      "line": "configure-plugin/configure-editor: Set up .editorconfig and .vscode/"
     },
     {
       "id": "configure-plugin/configure-feature-flags",
@@ -469,7 +597,7 @@
     },
     {
       "id": "configure-plugin/configure-formatting",
-      "line": "configure-plugin/configure-formatting: Biome formatter for JS/TS/JSON/CSS \u2014"
+      "line": "configure-plugin/configure-formatting: Set up formatters (Biome, Ruff format"
     },
     {
       "id": "configure-plugin/configure-gitattributes",
@@ -477,11 +605,11 @@
     },
     {
       "id": "configure-plugin/configure-github-pages",
-      "line": "configure-plugin/configure-github-pages: GitHub Pages deployment workflows"
+      "line": "configure-plugin/configure-github-pages: actions/deploy-pages workflow publishing"
     },
     {
       "id": "configure-plugin/configure-gitignore",
-      "line": "configure-plugin/configure-gitignore: Manage .gitignore's Claude Code block \u2014"
+      "line": "configure-plugin/configure-gitignore: Manage .gitignore's managed blocks \u2014"
     },
     {
       "id": "configure-plugin/configure-instrumentation",
@@ -497,7 +625,7 @@
     },
     {
       "id": "configure-plugin/configure-linting",
-      "line": "configure-plugin/configure-linting: Modern linters: Biome, Ruff, Clippy"
+      "line": "configure-plugin/configure-linting: Set up linters (Biome, Ruff, Clippy)"
     },
     {
       "id": "configure-plugin/configure-load-tests",
@@ -525,15 +653,15 @@
     },
     {
       "id": "configure-plugin/configure-pre-commit",
-      "line": "configure-plugin/configure-pre-commit: pre-commit hooks setup and validation"
+      "line": "configure-plugin/configure-pre-commit: Set up .pre-commit-config.yaml: hooks"
     },
     {
       "id": "configure-plugin/configure-readme",
-      "line": "configure-plugin/configure-readme: README.md with logo, badges, features"
+      "line": "configure-plugin/configure-readme: Slim README.md (badges, quick start"
     },
     {
       "id": "configure-plugin/configure-release-please",
-      "line": "configure-plugin/configure-release-please: release-please workflow setup"
+      "line": "configure-plugin/configure-release-please: release-please workflow file, manifest"
     },
     {
       "id": "configure-plugin/configure-repo",
@@ -541,15 +669,15 @@
     },
     {
       "id": "configure-plugin/configure-reusable-workflows",
-      "line": "configure-plugin/configure-reusable-workflows: Reusable GitHub Actions workflows"
+      "line": "configure-plugin/configure-reusable-workflows: Pre-built Claude PR scans as"
     },
     {
       "id": "configure-plugin/configure-security",
-      "line": "configure-plugin/configure-security: Security scanning: dependency audits"
+      "line": "configure-plugin/configure-security: Security scanning: dependency"
     },
     {
       "id": "configure-plugin/configure-select",
-      "line": "configure-plugin/configure-select: Interactive selector for infrastructure"
+      "line": "configure-plugin/configure-select: Pick-a-component menu for infrastructure"
     },
     {
       "id": "configure-plugin/configure-sentry",
@@ -581,7 +709,7 @@
     },
     {
       "id": "configure-plugin/configure-workflows",
-      "line": "configure-plugin/configure-workflows: GitHub Actions CI/CD workflows"
+      "line": "configure-plugin/configure-workflows: Whole-repo audit of .github/workflows/ \u2014"
     },
     {
       "id": "configure-plugin/configure-worktreeinclude",
@@ -601,7 +729,7 @@
     },
     {
       "id": "container-plugin/container-development",
-      "line": "container-plugin/container-development: Container development \u2014 Docker"
+      "line": "container-plugin/container-development: Dockerfiles and containers \u2014 multi-stage"
     },
     {
       "id": "container-plugin/deploy-handoff",
@@ -648,8 +776,16 @@
       "line": "documentation-plugin/claude-blog-sources: Fetch Claude Blog and official Claude"
     },
     {
+      "id": "documentation-plugin/docs-claim-hygiene",
+      "line": "documentation-plugin/docs-claim-hygiene: Keep figures in docs true: cite"
+    },
+    {
       "id": "documentation-plugin/docs-decommission",
       "line": "documentation-plugin/docs-decommission: Generate DECOMMISSION-<service>.md"
+    },
+    {
+      "id": "documentation-plugin/docs-fetch-fallbacks",
+      "line": "documentation-plugin/docs-fetch-fallbacks: WebFetch 404/403/timeout/empty-SPA"
     },
     {
       "id": "documentation-plugin/docs-generate",
@@ -660,8 +796,32 @@
       "line": "documentation-plugin/docs-latex: Convert Markdown to LaTeX with TikZ"
     },
     {
+      "id": "documentation-plugin/docs-reference-check",
+      "line": "documentation-plugin/docs-reference-check: Dangling doc-reference gate: flag"
+    },
+    {
+      "id": "documentation-plugin/docs-single-source",
+      "line": "documentation-plugin/docs-single-source: Link docs to the single source of truth"
+    },
+    {
       "id": "documentation-plugin/docs-sync",
       "line": "documentation-plugin/docs-sync: Sync docs with actual skills, commands"
+    },
+    {
+      "id": "documentation-plugin/docs-verify-machine-facts",
+      "line": "documentation-plugin/docs-verify-machine-facts: Verify machine-read values (scutil"
+    },
+    {
+      "id": "documentation-plugin/public-export-sanitization",
+      "line": "documentation-plugin/public-export-sanitization: Sanitize internal content before it goes"
+    },
+    {
+      "id": "embedded-plugin/embedded-toolchain-verification",
+      "line": "embedded-plugin/embedded-toolchain-verification: Verify cross-compiled firmware"
+    },
+    {
+      "id": "evaluate-plugin/evaluate-context-engineering",
+      "line": "evaluate-plugin/evaluate-context-engineering: Context-engineering audit (C1-C6)"
     },
     {
       "id": "evaluate-plugin/evaluate-improve",
@@ -700,6 +860,10 @@
       "line": "finops-plugin/finops-compare: FinOps metrics comparison across repos"
     },
     {
+      "id": "finops-plugin/finops-cost-optimize",
+      "line": "finops-plugin/finops-cost-optimize: GitHub Actions cost-reduction pass"
+    },
+    {
       "id": "finops-plugin/finops-overview",
       "line": "finops-plugin/finops-overview: FinOps snapshot \u2014 org billing, workflow"
     },
@@ -717,27 +881,27 @@
     },
     {
       "id": "finops-plugin/github-actions-finops",
-      "line": "finops-plugin/github-actions-finops: GitHub Actions billing, workflow"
+      "line": "finops-plugin/github-actions-finops: One-pass GitHub Actions cost report"
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module",
-      "line": "foundryvtt-plugin/foundryvtt-module: FoundryVTT module idea to gitops-adopted"
+      "line": "foundryvtt-plugin/foundryvtt-module: New FoundryVTT module"
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module-scaffold",
-      "line": "foundryvtt-plugin/foundryvtt-module-scaffold: Scaffold a new FoundryVTT v13 module"
+      "line": "foundryvtt-plugin/foundryvtt-module-scaffold: Local files only: a new FoundryVTT v13"
     },
     {
       "id": "git-plugin/deadbranch",
       "line": "git-plugin/deadbranch: deadbranch CLI for stale-branch cleanup"
     },
     {
-      "id": "git-plugin/gh-cli-agentic",
-      "line": "git-plugin/gh-cli-agentic: gh CLI commands with JSON output"
+      "id": "git-plugin/external-pr-trust",
+      "line": "git-plugin/external-pr-trust: Authorship as a precondition of merging"
     },
     {
-      "id": "git-plugin/gh-workflow-monitoring",
-      "line": "git-plugin/gh-workflow-monitoring: Monitor GitHub Actions runs"
+      "id": "git-plugin/gh-cli-agentic",
+      "line": "git-plugin/gh-cli-agentic: gh CLI commands with JSON output"
     },
     {
       "id": "git-plugin/git-api-pr",
@@ -745,7 +909,7 @@
     },
     {
       "id": "git-plugin/git-branch-naming",
-      "line": "git-plugin/git-branch-naming: Git branch naming conventions \u2014 type"
+      "line": "git-plugin/git-branch-naming: Branch names: type prefix (feat/, fix/"
     },
     {
       "id": "git-plugin/git-branch-pr-workflow",
@@ -753,11 +917,11 @@
     },
     {
       "id": "git-plugin/git-cli-agentic",
-      "line": "git-plugin/git-cli-agentic: Git commands with porcelain"
+      "line": "git-plugin/git-cli-agentic: Machine-readable git output for scripts:"
     },
     {
       "id": "git-plugin/git-commit",
-      "line": "git-plugin/git-commit: Create commits with conventional"
+      "line": "git-plugin/git-commit: Local commits only: stage the changes"
     },
     {
       "id": "git-plugin/git-commit-push-pr",
@@ -765,11 +929,11 @@
     },
     {
       "id": "git-plugin/git-commit-trailers",
-      "line": "git-plugin/git-commit-trailers: Git commit trailer conventions \u2014"
+      "line": "git-plugin/git-commit-trailers: Commit trailer lines: BREAKING CHANGE"
     },
     {
       "id": "git-plugin/git-commit-workflow",
-      "line": "git-plugin/git-commit-workflow: Conventional commit format, staging,"
+      "line": "git-plugin/git-commit-workflow: Commit-message and staging conventions:"
     },
     {
       "id": "git-plugin/git-conflicts",
@@ -785,7 +949,7 @@
     },
     {
       "id": "git-plugin/git-fix-pr",
-      "line": "git-plugin/git-fix-pr: Analyze and fix failing PR checks"
+      "line": "git-plugin/git-fix-pr: Failing PR checks \u2014 reproduce locally"
     },
     {
       "id": "git-plugin/git-fork-workflow",
@@ -793,27 +957,51 @@
     },
     {
       "id": "git-plugin/git-issue",
-      "line": "git-plugin/git-issue: Process GitHub issues end-to-end"
+      "line": "git-plugin/git-issue: GitHub issue to PR end-to-end \u2014 branch"
+    },
+    {
+      "id": "git-plugin/git-issue-converge",
+      "line": "git-plugin/git-issue-converge: Shrink a growing issue backlog and keep"
     },
     {
       "id": "git-plugin/git-issue-hierarchy",
-      "line": "git-plugin/git-issue-hierarchy: Manage GitHub sub-issues"
+      "line": "git-plugin/git-issue-hierarchy: GitHub sub-issues and blocked_by links"
     },
     {
       "id": "git-plugin/git-issue-manage",
-      "line": "git-plugin/git-issue-manage: GitHub issue admin operations"
+      "line": "git-plugin/git-issue-manage: Transfer, pin, lock, or open a dev"
+    },
+    {
+      "id": "git-plugin/git-issue-scoping",
+      "line": "git-plugin/git-issue-scoping: Read an issue's full comment thread"
+    },
+    {
+      "id": "git-plugin/git-local-hazards",
+      "line": "git-plugin/git-local-hazards: Local git traps where a green command is"
     },
     {
       "id": "git-plugin/git-maintain",
       "line": "git-plugin/git-maintain: Repo maintenance \u2014 incremental repack"
     },
     {
+      "id": "git-plugin/git-merge-driver",
+      "line": "git-plugin/git-merge-driver: Write a custom git merge driver that"
+    },
+    {
+      "id": "git-plugin/git-merge-hazards",
+      "line": "git-plugin/git-merge-hazards: Traps in GitHub's merge machinery"
+    },
+    {
       "id": "git-plugin/git-pr",
-      "line": "git-plugin/git-pr: Create pull requests with descriptions"
+      "line": "git-plugin/git-pr: From an already-pushed branch: open"
     },
     {
       "id": "git-plugin/git-pr-feedback",
       "line": "git-plugin/git-pr-feedback: Address PR review comments and resolve"
+    },
+    {
+      "id": "git-plugin/git-pr-sweep",
+      "line": "git-plugin/git-pr-sweep: Review, fix, then merge one repo's open"
     },
     {
       "id": "git-plugin/git-pr-sync-check",
@@ -821,15 +1009,23 @@
     },
     {
       "id": "git-plugin/git-pr-watch",
-      "line": "git-plugin/git-pr-watch: Subscribe to a PR's activity and react"
+      "line": "git-plugin/git-pr-watch: Subscribe to a PR's activity; fix CI as"
     },
     {
       "id": "git-plugin/git-push",
-      "line": "git-plugin/git-push: Push local commits to remote \u2014 handles"
+      "line": "git-plugin/git-push: Existing commits only: push them"
     },
     {
       "id": "git-plugin/git-rebase-patterns",
       "line": "git-plugin/git-rebase-patterns: Advanced git rebase \u2014 linear history"
+    },
+    {
+      "id": "git-plugin/git-recover",
+      "line": "git-plugin/git-recover: Recover lost git work \u2014 vanished"
+    },
+    {
+      "id": "git-plugin/git-repo-delete-check",
+      "line": "git-plugin/git-repo-delete-check: Verify a repo's work survives deletion \u2014"
     },
     {
       "id": "git-plugin/git-repo-detection",
@@ -840,8 +1036,16 @@
       "line": "git-plugin/git-security-checks: Pre-commit security validation"
     },
     {
+      "id": "git-plugin/git-stacked-prs",
+      "line": "git-plugin/git-stacked-prs: GitHub native stacked PRs via gh stack"
+    },
+    {
       "id": "git-plugin/git-triage",
-      "line": "git-plugin/git-triage: Triage GitHub issues and PRs \u2014"
+      "line": "git-plugin/git-triage: Backlog sweep over open issues and PRs \u2014"
+    },
+    {
+      "id": "git-plugin/git-upstream-fix-check",
+      "line": "git-plugin/git-upstream-fix-check: Check upstream HEAD before patching"
     },
     {
       "id": "git-plugin/git-upstream-pr",
@@ -852,20 +1056,40 @@
       "line": "git-plugin/git-upstream-pr-diverged: Submit a diverged-fork commit"
     },
     {
+      "id": "git-plugin/github-comment-content",
+      "line": "git-plugin/github-comment-content: Decide what a PR or issue comment says \u2014"
+    },
+    {
       "id": "git-plugin/github-issue-autodetect",
-      "line": "git-plugin/github-issue-autodetect: Auto-detect GitHub issues that staged"
+      "line": "git-plugin/github-issue-autodetect: Which issues a change closes"
+    },
+    {
+      "id": "git-plugin/github-issue-search",
+      "line": "git-plugin/github-issue-search: Search GitHub issues for solutions"
     },
     {
       "id": "git-plugin/github-issue-writing",
-      "line": "git-plugin/github-issue-writing: Create well-structured GitHub issues"
+      "line": "git-plugin/github-issue-writing: GitHub issue body and `[Type]"
     },
     {
       "id": "git-plugin/github-labels",
-      "line": "git-plugin/github-labels: Discover and apply GitHub labels via gh"
+      "line": "git-plugin/github-labels: GitHub labels via gh CLI"
     },
     {
       "id": "git-plugin/github-pr-title",
-      "line": "git-plugin/github-pr-title: Craft PR titles using conventional"
+      "line": "git-plugin/github-pr-title: PR title only: the type(scope): subject"
+    },
+    {
+      "id": "git-plugin/github-review-suggestions",
+      "line": "git-plugin/github-review-suggestions: Post PR review change requests as GitHub"
+    },
+    {
+      "id": "git-plugin/github-social-preview",
+      "line": "git-plugin/github-social-preview: Generate 1280x640 PNG social preview"
+    },
+    {
+      "id": "git-plugin/maintainer-lens",
+      "line": "git-plugin/maintainer-lens: Red-team an upstream PR, patch or list"
     },
     {
       "id": "git-plugin/release-please-configuration",
@@ -873,15 +1097,35 @@
     },
     {
       "id": "git-plugin/release-please-pr-workflow",
-      "line": "git-plugin/release-please-pr-workflow: Manage release-please PR merging"
+      "line": "git-plugin/release-please-pr-workflow: Merge release-please PRs and follow"
     },
     {
       "id": "git-plugin/release-please-protection",
-      "line": "git-plugin/release-please-protection: Block manual edits to release-please"
+      "line": "git-plugin/release-please-protection: Stop hand edits to release-please files"
+    },
+    {
+      "id": "git-plugin/upstream-pr-contribution",
+      "line": "git-plugin/upstream-pr-contribution: Opening or updating a pull request"
+    },
+    {
+      "id": "git-plugin/worktree-stale-base-merge",
+      "line": "git-plugin/worktree-stale-base-merge: Merging a PR from a parallel"
+    },
+    {
+      "id": "github-actions-plugin/actions-billing-usage",
+      "line": "github-actions-plugin/actions-billing-usage: Measure GitHub Actions cost"
+    },
+    {
+      "id": "github-actions-plugin/ai-review-max-turns",
+      "line": "github-actions-plugin/ai-review-max-turns: Triage a red Claude-powered CI review"
     },
     {
       "id": "github-actions-plugin/claude-code-github-workflows",
       "line": "github-actions-plugin/claude-code-github-workflows: Claude Code GitHub Actions workflow"
+    },
+    {
+      "id": "github-actions-plugin/gh-workflow-monitoring",
+      "line": "github-actions-plugin/gh-workflow-monitoring: `gh run watch` \u2014 block until a GitHub"
     },
     {
       "id": "github-actions-plugin/github-actions-auth-security",
@@ -889,23 +1133,23 @@
     },
     {
       "id": "github-actions-plugin/github-actions-inspection",
-      "line": "github-actions-plugin/github-actions-inspection: Inspect GitHub Actions runs, analyze"
+      "line": "github-actions-plugin/github-actions-inspection: Failing step, stack trace, and test"
     },
     {
       "id": "github-actions-plugin/github-actions-mcp-config",
       "line": "github-actions-plugin/github-actions-mcp-config: MCP server config for GitHub Actions \u2014"
     },
     {
-      "id": "github-actions-plugin/github-issue-search",
-      "line": "github-actions-plugin/github-issue-search: Search GitHub issues for solutions"
-    },
-    {
-      "id": "github-actions-plugin/github-social-preview",
-      "line": "github-actions-plugin/github-social-preview: Generate 1280x640 PNG social preview"
-    },
-    {
       "id": "github-actions-plugin/github-workflow-auto-fix",
       "line": "github-actions-plugin/github-workflow-auto-fix: Set up automated CI fixing with Claude"
+    },
+    {
+      "id": "github-actions-plugin/multirepo-ci-cd",
+      "line": "github-actions-plugin/multirepo-ci-cd: Diagnose a CI failure or roll a workflow"
+    },
+    {
+      "id": "github-actions-plugin/release-artifact-verification",
+      "line": "github-actions-plugin/release-artifact-verification: Confirm a release shipped by fetching"
     },
     {
       "id": "github-actions-plugin/workflow-dev",
@@ -921,15 +1165,15 @@
     },
     {
       "id": "health-plugin/health-check",
-      "line": "health-plugin/health-check: Claude Code health check \u2014 scans"
+      "line": "health-plugin/health-check: Claude Code health check \u2014 every"
     },
     {
       "id": "health-plugin/health-plugins",
-      "line": "health-plugin/health-plugins: Diagnose and fix Claude Code plugin"
+      "line": "health-plugin/health-plugins: Run check-registry.sh"
     },
     {
       "id": "health-plugin/health-skill-audit",
-      "line": "health-plugin/health-skill-audit: Audit skill tree for overlap"
+      "line": "health-plugin/health-skill-audit: Skill-overlap report for a plugin repo \u2014"
     },
     {
       "id": "health-plugin/plugin-registry",
@@ -937,7 +1181,7 @@
     },
     {
       "id": "health-plugin/settings-configuration",
-      "line": "health-plugin/settings-configuration: Claude Code settings hierarchy"
+      "line": "health-plugin/settings-configuration: Claude Code settings precedence"
     },
     {
       "id": "home-assistant-plugin/ha-automations",
@@ -956,6 +1200,22 @@
       "line": "home-assistant-plugin/ha-validate: Validate Home Assistant YAML for syntax"
     },
     {
+      "id": "homebrew-plugin/homebrew-core-eligibility",
+      "line": "homebrew-plugin/homebrew-core-eligibility: Check a project against homebrew-core"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-formula-authoring",
+      "line": "homebrew-plugin/homebrew-formula-authoring: Homebrew formula Ruby: binary and source"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-publish-from-ci",
+      "line": "homebrew-plugin/homebrew-publish-from-ci: Publish Homebrew formulae to a tap from"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-tap",
+      "line": "homebrew-plugin/homebrew-tap: Homebrew tap repo: create and maintain"
+    },
+    {
       "id": "hooks-plugin/hooks-configuration",
       "line": "hooks-plugin/hooks-configuration: Claude Code hooks configuration"
     },
@@ -970,6 +1230,34 @@
     {
       "id": "hooks-plugin/hooks-session-start-hook",
       "line": "hooks-plugin/hooks-session-start-hook: Create a SessionStart hook for Claude"
+    },
+    {
+      "id": "kernel-plugin/kernel-list-report",
+      "line": "kernel-plugin/kernel-list-report: Write and send a report to a Linux"
+    },
+    {
+      "id": "kernel-plugin/kernel-lore-search",
+      "line": "kernel-plugin/kernel-lore-search: Search kernel mailing lists via lore git"
+    },
+    {
+      "id": "kernel-plugin/kernel-repro-harness",
+      "line": "kernel-plugin/kernel-repro-harness: Standalone kernel reproducer maintainers"
+    },
+    {
+      "id": "kernel-plugin/kernel-source-history",
+      "line": "kernel-plugin/kernel-source-history: Kernel source at a tag: diff functions"
+    },
+    {
+      "id": "kitty-plugin/kitty-remote-control",
+      "line": "kitty-plugin/kitty-remote-control: Safe kitty remote control from an agent"
+    },
+    {
+      "id": "kitty-plugin/kitty-session-persistence",
+      "line": "kitty-plugin/kitty-session-persistence: Snapshot and restore kitty terminal"
+    },
+    {
+      "id": "kitty-plugin/kitty-show-image",
+      "line": "kitty-plugin/kitty-show-image: Show the user an image with a note"
     },
     {
       "id": "kubernetes-plugin/argocd-login",
@@ -1020,12 +1308,16 @@
       "line": "langchain-plugin/langgraph-agents: LangGraph stateful AI agents"
     },
     {
-      "id": "macos-plugin/endpoint-security-cpu",
-      "line": "macos-plugin/endpoint-security-cpu: macOS EndpointSecurity/EDR high CPU &"
+      "id": "linux-plugin/linux-battery-drain",
+      "line": "linux-plugin/linux-battery-drain: Measure and diagnose laptop battery"
     },
     {
-      "id": "macos-plugin/kitty-session-persistence",
-      "line": "macos-plugin/kitty-session-persistence: Snapshot and restore kitty terminal"
+      "id": "linux-plugin/linux-disk-usage",
+      "line": "linux-plugin/linux-disk-usage: Linux disk-usage forensics and space"
+    },
+    {
+      "id": "macos-plugin/endpoint-security-cpu",
+      "line": "macos-plugin/endpoint-security-cpu: macOS EndpointSecurity/EDR high CPU &"
     },
     {
       "id": "macos-plugin/launchservices-health",
@@ -1045,7 +1337,7 @@
     },
     {
       "id": "macos-plugin/macos-performance-triage",
-      "line": "macos-plugin/macos-performance-triage: Live macOS/Apple-Silicon performance"
+      "line": "macos-plugin/macos-performance-triage: Live macOS performance triage \u2014"
     },
     {
       "id": "macos-plugin/tui-keybinding-debug",
@@ -1076,6 +1368,10 @@
       "line": "migration-patterns-plugin/shadow-mode: Shadow mode / dark-launch for validating"
     },
     {
+      "id": "migration-patterns-plugin/tool-migration-cutover",
+      "line": "migration-patterns-plugin/tool-migration-cutover: Migrating tools (Dependabot to Renovate"
+    },
+    {
       "id": "networking-plugin/dns-tools",
       "line": "networking-plugin/dns-tools: DNS resolution and propagation debugging"
     },
@@ -1098,6 +1394,10 @@
     {
       "id": "networking-plugin/network-discovery",
       "line": "networking-plugin/network-discovery: Network host and port discovery"
+    },
+    {
+      "id": "networking-plugin/network-health-check",
+      "line": "networking-plugin/network-health-check: Local network health and safety check"
     },
     {
       "id": "networking-plugin/network-monitoring",
@@ -1129,7 +1429,7 @@
     },
     {
       "id": "obsidian-plugin/properties",
-      "line": "obsidian-plugin/properties: Obsidian YAML frontmatter properties:"
+      "line": "obsidian-plugin/properties: Obsidian YAML frontmatter properties"
     },
     {
       "id": "obsidian-plugin/publish-sync",
@@ -1193,7 +1493,7 @@
     },
     {
       "id": "project-plugin/project-continue",
-      "line": "project-plugin/project-continue: Resume development from current project"
+      "line": "project-plugin/project-continue: Next task from the feature tracker"
     },
     {
       "id": "project-plugin/project-discovery",
@@ -1213,11 +1513,15 @@
     },
     {
       "id": "project-plugin/project-test-loop",
-      "line": "project-plugin/project-test-loop: Automated TDD test-fix-refactor cycle"
+      "line": "project-plugin/project-test-loop: Test-fix-refactor loop that edits code"
     },
     {
       "id": "prompt-engineering-plugin/prompt-engineering-ground-response",
       "line": "prompt-engineering-plugin/prompt-engineering-ground-response: Citation-backed responses with direct"
+    },
+    {
+      "id": "prose-plugin/prose-check",
+      "line": "prose-plugin/prose-check: Self-evaluate outward-bound prose"
     },
     {
       "id": "prose-plugin/prose-distill",
@@ -1264,6 +1568,10 @@
       "line": "python-plugin/ty-type-checking: ty: Astral's extremely fast Python type"
     },
     {
+      "id": "python-plugin/typer-cli-completion",
+      "line": "python-plugin/typer-cli-completion: Generate Typer/Click shell completions"
+    },
+    {
       "id": "python-plugin/uv-advanced-dependencies",
       "line": "python-plugin/uv-advanced-dependencies: Advanced uv dependencies: Git deps, path"
     },
@@ -1292,6 +1600,54 @@
       "line": "python-plugin/vulture-dead-code: Vulture and deadcode tools for detecting"
     },
     {
+      "id": "reverse-engineering-plugin/acpi-table-re",
+      "line": "reverse-engineering-plugin/acpi-table-re: Reverse-engineer ACPI tables (DSDT/SSDT)"
+    },
+    {
+      "id": "reverse-engineering-plugin/device-passthrough-feasibility",
+      "line": "reverse-engineering-plugin/device-passthrough-feasibility: Decide whether hardware or a physical"
+    },
+    {
+      "id": "reverse-engineering-plugin/embedded-os-feasibility",
+      "line": "reverse-engineering-plugin/embedded-os-feasibility: Assess feasibility of porting Linux"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-dump-region-map",
+      "line": "reverse-engineering-plugin/firmware-dump-region-map: Enumerate every region"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-inplace-patch-safety",
+      "line": "reverse-engineering-plugin/firmware-inplace-patch-safety: Design and validate surgical in-place"
+    },
+    {
+      "id": "reverse-engineering-plugin/ghidra-headless-decompile",
+      "line": "reverse-engineering-plugin/ghidra-headless-decompile: Batch-decompile a binary with Ghidra"
+    },
+    {
+      "id": "reverse-engineering-plugin/re-deterministic-examiner",
+      "line": "reverse-engineering-plugin/re-deterministic-examiner: Build a deterministic examiner"
+    },
+    {
+      "id": "reverse-engineering-plugin/sgx-sealed-secret-recovery",
+      "line": "reverse-engineering-plugin/sgx-sealed-secret-recovery: Reason about whether an SGX/TEE-sealed"
+    },
+    {
+      "id": "reverse-engineering-plugin/undocumented-isa-re",
+      "line": "reverse-engineering-plugin/undocumented-isa-re: Bootstrap disassembly for undocumented"
+    },
+    {
+      "id": "reverse-engineering-plugin/zero-uart-live-probe",
+      "line": "reverse-engineering-plugin/zero-uart-live-probe: Repurpose an existing network handler"
+    },
+    {
+      "id": "rust-plugin/cargo-dist",
+      "line": "rust-plugin/cargo-dist: cargo-dist (dist) release binaries"
+    },
+    {
+      "id": "rust-plugin/cargo-generate",
+      "line": "rust-plugin/cargo-generate: cargo-generate: scaffold a project from"
+    },
+    {
       "id": "rust-plugin/cargo-llvm-cov",
       "line": "rust-plugin/cargo-llvm-cov: cargo-llvm-cov: Rust code coverage"
     },
@@ -1305,7 +1661,7 @@
     },
     {
       "id": "rust-plugin/cargo-worktree-builds",
-      "line": "rust-plugin/cargo-worktree-builds: Share one CARGO_TARGET_DIR across"
+      "line": "rust-plugin/cargo-worktree-builds: Compile Rust deps once for parallel"
     },
     {
       "id": "rust-plugin/clippy-advanced",
@@ -1313,23 +1669,31 @@
     },
     {
       "id": "rust-plugin/mockito-http-mocking",
-      "line": "rust-plugin/mockito-http-mocking: mockito HTTP mocking for Rust"
+      "line": "rust-plugin/mockito-http-mocking: mockito HTTP mocking in Rust tests:"
     },
     {
       "id": "rust-plugin/rust-development",
       "line": "rust-plugin/rust-development: Rust development \u2014 cargo, clippy"
     },
     {
+      "id": "rust-plugin/rust-installable-cli",
+      "line": "rust-plugin/rust-installable-cli: Installable Rust CLI: embedded default"
+    },
+    {
       "id": "session-plugin/session-distill",
-      "line": "session-plugin/session-distill: Distill session insights into rules"
+      "line": "session-plugin/session-distill: This session's durable learnings, each"
     },
     {
       "id": "session-plugin/session-end",
-      "line": "session-plugin/session-end: End-of-session orchestrator. Previews"
+      "line": "session-plugin/session-end: End-of-session orchestrator. Runs"
     },
     {
       "id": "session-plugin/session-spinup",
       "line": "session-plugin/session-spinup: Read-only session-start briefing of open"
+    },
+    {
+      "id": "session-plugin/session-workflow-capture",
+      "line": "session-plugin/session-workflow-capture: Workflow-tool scripts and workflow"
     },
     {
       "id": "session-plugin/session-wrap",
@@ -1342,6 +1706,10 @@
     {
       "id": "software-design-plugin/design-deep-modules",
       "line": "software-design-plugin/design-deep-modules: Judge interface depth \u2014 deep modules"
+    },
+    {
+      "id": "software-design-plugin/design-diy-vs-dependency",
+      "line": "software-design-plugin/design-diy-vs-dependency: Evaluate a transparent DIY"
     },
     {
       "id": "software-design-plugin/design-legacy-seams",
@@ -1361,7 +1729,7 @@
     },
     {
       "id": "taskwarrior-plugin/task-add",
-      "line": "taskwarrior-plugin/task-add: Add a taskwarrior task with blueprint"
+      "line": "taskwarrior-plugin/task-add: File a taskwarrior task with a verified"
     },
     {
       "id": "taskwarrior-plugin/task-bulk-ops",
@@ -1392,6 +1760,10 @@
       "line": "taskwarrior-plugin/task-status: Read-only taskwarrior queue report \u2014"
     },
     {
+      "id": "taskwarrior-plugin/task-triage",
+      "line": "taskwarrior-plugin/task-triage: Judge every pending taskwarrior task"
+    },
+    {
       "id": "terraform-plugin/infrastructure-terraform",
       "line": "terraform-plugin/infrastructure-terraform: Terraform IaC: HCL, state management"
     },
@@ -1413,11 +1785,23 @@
     },
     {
       "id": "terraform-plugin/tfc-workspace-runs",
-      "line": "terraform-plugin/tfc-workspace-runs: List TFC runs across known workspaces"
+      "line": "terraform-plugin/tfc-workspace-runs: List TFC runs across a configured set"
+    },
+    {
+      "id": "testing-plugin/benchmark-controls",
+      "line": "testing-plugin/benchmark-controls: Benchmark control hazards: mutated"
+    },
+    {
+      "id": "testing-plugin/contract-fixture-mirror",
+      "line": "testing-plugin/contract-fixture-mirror: Cross-repo contract fixtures kept"
+    },
+    {
+      "id": "testing-plugin/measurement-controls",
+      "line": "testing-plugin/measurement-controls: Check a benchmark, A/B or eval metric"
     },
     {
       "id": "testing-plugin/mutation-testing",
-      "line": "testing-plugin/mutation-testing: Mutation testing with Stryker (TS/JS)"
+      "line": "testing-plugin/mutation-testing: Prove a new test can fail: run it"
     },
     {
       "id": "testing-plugin/odiff-image-diffing",
@@ -1436,20 +1820,28 @@
       "line": "testing-plugin/property-based-testing: Property-based testing with fast-check"
     },
     {
+      "id": "testing-plugin/service-test-doubles",
+      "line": "testing-plugin/service-test-doubles: Stub servers for outbound HTTP in tests:"
+    },
+    {
       "id": "testing-plugin/test-analyze",
       "line": "testing-plugin/test-analyze: Analyze test results and create a fix"
     },
     {
       "id": "testing-plugin/test-consult",
-      "line": "testing-plugin/test-consult: Consult the test-architecture agent"
+      "line": "testing-plugin/test-consult: Test-strategy advice from the repo:"
     },
     {
       "id": "testing-plugin/test-focus",
-      "line": "testing-plugin/test-focus: Run one test file fail-fast for rapid"
+      "line": "testing-plugin/test-focus: One test file, fail-fast \u2014 Playwright"
     },
     {
       "id": "testing-plugin/test-full",
-      "line": "testing-plugin/test-full: Run complete test suite in pyramid order"
+      "line": "testing-plugin/test-full: Every tier in pyramid order \u2014 unit, then"
+    },
+    {
+      "id": "testing-plugin/test-pyramid-audit",
+      "line": "testing-plugin/test-pyramid-audit: Test pyramid audit: tier shape (pyramid"
     },
     {
       "id": "testing-plugin/test-quality-analysis",
@@ -1457,15 +1849,15 @@
     },
     {
       "id": "testing-plugin/test-quick",
-      "line": "testing-plugin/test-quick: Run fast unit tests only, skip"
+      "line": "testing-plugin/test-quick: Unit tier only \u2014 skips slow"
     },
     {
       "id": "testing-plugin/test-report",
-      "line": "testing-plugin/test-report: Show cached test status without"
+      "line": "testing-plugin/test-report: Cached results from the last test run"
     },
     {
       "id": "testing-plugin/test-run",
-      "line": "testing-plugin/test-run: Universal test runner auto-detecting"
+      "line": "testing-plugin/test-run: Run the project's tests \u2014 auto-detects"
     },
     {
       "id": "testing-plugin/test-setup",
@@ -1477,11 +1869,19 @@
     },
     {
       "id": "testing-plugin/test-tier-selection",
-      "line": "testing-plugin/test-tier-selection: Auto-select test tiers based on change"
+      "line": "testing-plugin/test-tier-selection: Decide which test tier a change needs \u2014"
+    },
+    {
+      "id": "testing-plugin/test-tripwire",
+      "line": "testing-plugin/test-tripwire: Tripwire test for an unenforced code"
     },
     {
       "id": "testing-plugin/vitest-testing",
       "line": "testing-plugin/vitest-testing: Vitest test runner \u2014 Vite-native, ESM"
+    },
+    {
+      "id": "tools-plugin/apptainer",
+      "line": "tools-plugin/apptainer: Apptainer: run OCI images as rootless"
     },
     {
       "id": "tools-plugin/binary-analysis",
@@ -1540,12 +1940,20 @@
       "line": "tools-plugin/shell-expert: Shell scripting: bash, zsh, POSIX, CLI"
     },
     {
+      "id": "tools-plugin/terminal-output-styling",
+      "line": "tools-plugin/terminal-output-styling: Human-facing terminal output: colour"
+    },
+    {
       "id": "tools-plugin/yq-yaml-processing",
       "line": "tools-plugin/yq-yaml-processing: yq YAML processing: query, filter"
     },
     {
+      "id": "tools-plugin/zsh-gotchas",
+      "line": "tools-plugin/zsh-gotchas: Zsh expansions that rewrite a command:"
+    },
+    {
       "id": "typescript-plugin/biome-tooling",
-      "line": "typescript-plugin/biome-tooling: Biome all-in-one JS/TS formatter"
+      "line": "typescript-plugin/biome-tooling: Biome all-in-one JS/TS formatter, linter"
     },
     {
       "id": "typescript-plugin/bun-add",
@@ -1612,12 +2020,64 @@
       "line": "typescript-plugin/typescript-strict: TypeScript strict mode: tsconfig.json"
     },
     {
+      "id": "typescript-plugin/typescript-temporal",
+      "line": "typescript-plugin/typescript-temporal: Temporal API for TS/JS dates and times"
+    },
+    {
+      "id": "video-plugin/video-add-music",
+      "line": "video-plugin/video-add-music: Mux a song under a video with ffmpeg"
+    },
+    {
+      "id": "video-plugin/video-beat-glow",
+      "line": "video-plugin/video-beat-glow: Beat-synced edge glow for a video \u2014 beat"
+    },
+    {
+      "id": "video-plugin/video-chapters-youtube",
+      "line": "video-plugin/video-chapters-youtube: MP4 chapters to YouTube description"
+    },
+    {
+      "id": "video-plugin/video-demo-trailer",
+      "line": "video-plugin/video-demo-trailer: Captioned demo video or trailer cut from"
+    },
+    {
+      "id": "video-plugin/video-frame-review",
+      "line": "video-plugin/video-frame-review: Review a video render frame by frame"
+    },
+    {
+      "id": "video-plugin/video-karaoke",
+      "line": "video-plugin/video-karaoke: Burn word-timed karaoke lyrics into"
+    },
+    {
+      "id": "video-plugin/video-thumbnail",
+      "line": "video-plugin/video-thumbnail: YouTube thumbnail from a video frame \u2014"
+    },
+    {
+      "id": "video-plugin/video-timeline-bar",
+      "line": "video-plugin/video-timeline-bar: Chapter timeline bar under every frame"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-bake-off",
+      "line": "workflow-orchestration-plugin/workflow-bake-off: Workflow template for a bake-off \u2014 2\u20135"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-checkpoint-refactor",
       "line": "workflow-orchestration-plugin/workflow-checkpoint-refactor: Multi-phase refactoring with checkpoint"
     },
     {
+      "id": "workflow-orchestration-plugin/workflow-implement-verify",
+      "line": "workflow-orchestration-plugin/workflow-implement-verify: Workflow templates for 2\u20135 worktree"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-interrupted-run-recovery",
+      "line": "workflow-orchestration-plugin/workflow-interrupted-run-recovery: Recover a Workflow run killed"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-preflight",
       "line": "workflow-orchestration-plugin/workflow-preflight: Pre-work validation before"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-scale-budget",
+      "line": "workflow-orchestration-plugin/workflow-scale-budget: Size a Workflow run's agents, tally its"
     },
     {
       "id": "workflow-orchestration-plugin/workflow-verify-before-filing",
@@ -1626,6 +2086,14 @@
     {
       "id": "workflow-orchestration-plugin/workflow-wave-dispatch",
       "line": "workflow-orchestration-plugin/workflow-wave-dispatch: Sequential-wave dispatch for multi-agent"
+    },
+    {
+      "id": "youtube-plugin/youtube-studio-share",
+      "line": "youtube-plugin/youtube-studio-share: Share a private YouTube video"
+    },
+    {
+      "id": "youtube-plugin/youtube-upload",
+      "line": "youtube-plugin/youtube-upload: Upload a video to YouTube via the Data"
     }
   ]
 }

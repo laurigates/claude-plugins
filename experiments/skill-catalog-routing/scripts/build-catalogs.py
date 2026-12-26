@@ -5,7 +5,7 @@
 # ///
 """Build the skill-catalog variants used as experiment arms.
 
-Enumerates every `*-plugin/skills/*/SKILL.md` (the same 405-skill corpus the
+Enumerates every `plugins/*-plugin/skills/**/SKILL.md` (the same corpus the
 repo's `scripts/audit-skill-descriptions.py` audits), reads the FULL
 `description` from frontmatter (the audit's `--json` display-truncates it to
 ~100 chars — we must read the real text), and emits four catalog variants plus
@@ -68,9 +68,9 @@ _SCENARIO_SPLIT_RE = re.compile(r",|;|\bor\b", re.IGNORECASE)
 
 
 def find_skills(root: Path) -> list[Path]:
-    """All SKILL.md under *-plugin/skills/ (mirrors audit-skill-descriptions.py)."""
+    """All SKILL.md under plugins/*-plugin/skills/."""
     skills: list[Path] = []
-    for plugin_dir in sorted(root.glob("*-plugin")):
+    for plugin_dir in sorted((root / "plugins").glob("*-plugin")):
         if not plugin_dir.is_dir():
             continue
         skills_dir = plugin_dir / "skills"
@@ -108,7 +108,7 @@ def read_full_description(path: Path) -> str | None:
 
 
 def routing_id(path: Path) -> str:
-    rel = path.relative_to(REPO_ROOT)
+    rel = path.relative_to(REPO_ROOT / "plugins")
     return f"{rel.parts[0]}/{path.parent.name}"
 
 
@@ -411,6 +411,10 @@ def main() -> int:
     args = ap.parse_args()
 
     rows, sha = build()
+    if not rows:
+        print("FAIL: no skills found under plugins/*-plugin/skills/", file=sys.stderr)
+        return 1
+
     hashes = write_catalogs(rows, sha)
     write_manifest(rows, sha, hashes)
 

@@ -1,7 +1,7 @@
 {
   "variant": "medium",
-  "source_sha": "0ed1791a1abb10ba687ae115adf637b9f5b9cc59",
-  "skill_count": 406,
+  "source_sha": "9b64c060e001b317f410ee4d0bdf848b71cc65cb",
+  "skill_count": 523,
   "entries": [
     {
       "id": "accessibility-plugin/accessibility-implementation",
@@ -16,8 +16,20 @@
       "line": "agent-patterns-plugin/adversarial-review: Use when stakes are high and a normal review already ran"
     },
     {
+      "id": "agent-patterns-plugin/agent-cli-worktree-safety",
+      "line": "agent-patterns-plugin/agent-cli-worktree-safety: Use when building or reviewing such a CLI, or when an agent run reports \"no"
+    },
+    {
       "id": "agent-patterns-plugin/agent-teams",
       "line": "agent-patterns-plugin/agent-teams: Use when running parallel agents, coordinating with messaging, or setting up"
+    },
+    {
+      "id": "agent-patterns-plugin/agy-headless",
+      "line": "agent-patterns-plugin/agy-headless: Use when delegating a task to agy or reading an open agy session"
+    },
+    {
+      "id": "agent-patterns-plugin/browser-secret-handoff",
+      "line": "agent-patterns-plugin/browser-secret-handoff: Use when creating an API token in a browser"
     },
     {
       "id": "agent-patterns-plugin/cold-read-gate",
@@ -37,7 +49,19 @@
     },
     {
       "id": "agent-patterns-plugin/expose-tunable-knob",
-      "line": "agent-patterns-plugin/expose-tunable-knob: Use when tuning visual, audio, or UX output (color, size, position, timing"
+      "line": "agent-patterns-plugin/expose-tunable-knob: Use when tuning visual, audio or UX output (color, size, timing, volume) only"
+    },
+    {
+      "id": "agent-patterns-plugin/harness-tool-errors",
+      "line": "agent-patterns-plugin/harness-tool-errors: Use when a Read, Edit, Write or Bash call errors"
+    },
+    {
+      "id": "agent-patterns-plugin/in-app-feedback-loop",
+      "line": "agent-patterns-plugin/in-app-feedback-loop: Use when manually testing an app the agent is changing and bug reports are slow"
+    },
+    {
+      "id": "agent-patterns-plugin/local-run-handoff",
+      "line": "agent-patterns-plugin/local-run-handoff: Use when a check needs the user's workstation, OS, account or hardware"
     },
     {
       "id": "agent-patterns-plugin/mcp-code-execution",
@@ -45,7 +69,7 @@
     },
     {
       "id": "agent-patterns-plugin/mcp-management",
-      "line": "agent-patterns-plugin/mcp-management: Use when adding/enabling servers, updating .mcp.json, managing OAuth remote"
+      "line": "agent-patterns-plugin/mcp-management: Use when adding/enabling servers, editing .mcp.json, fixing OAuth, or when"
     },
     {
       "id": "agent-patterns-plugin/mcp-server-authoring",
@@ -64,12 +88,16 @@
       "line": "agent-patterns-plugin/meta-context-diet: Use when CLAUDE.md feels bloated, trimming context, or promoting a rule into"
     },
     {
+      "id": "agent-patterns-plugin/meta-local-notes",
+      "line": "agent-patterns-plugin/meta-local-notes: Use when local notes are stale, or before appending a finding"
+    },
+    {
       "id": "agent-patterns-plugin/meta-promote",
       "line": "agent-patterns-plugin/meta-promote: Use when reorganizing .claude/ directories or when sibling repos hold"
     },
     {
       "id": "agent-patterns-plugin/multi-model-delegation",
-      "line": "agent-patterns-plugin/multi-model-delegation: Use when asking other models to brainstorm a design or reconciling their split"
+      "line": "agent-patterns-plugin/multi-model-delegation: Use when told to have PAL or a named model review the PRs or a diff, brainstorm"
     },
     {
       "id": "agent-patterns-plugin/parallel-agent-dispatch",
@@ -78,6 +106,18 @@
     {
       "id": "agent-patterns-plugin/plugin-settings",
       "line": "agent-patterns-plugin/plugin-settings: Use when building plugins with user-configurable behavior, storing agent state"
+    },
+    {
+      "id": "agent-patterns-plugin/probe-input-integrity",
+      "line": "agent-patterns-plugin/probe-input-integrity: Use when probing an endpoint, id, path or test harness"
+    },
+    {
+      "id": "agent-patterns-plugin/tool-result-traps",
+      "line": "agent-patterns-plugin/tool-result-traps: Use when an empty result gates an action or a report"
+    },
+    {
+      "id": "agent-patterns-plugin/user-command-handoff",
+      "line": "agent-patterns-plugin/user-command-handoff: Use when telling the user to run two or more commands themselves"
     },
     {
       "id": "agent-patterns-plugin/verify-before-plan",
@@ -89,11 +129,43 @@
     },
     {
       "id": "agents-plugin/agents-analyze",
-      "line": "agents-plugin/agents-analyze: Use when reviewing where sub-agents would help or auditing agents against"
+      "line": "agents-plugin/agents-analyze: Use when reviewing where sub-agents would help or auditing agents' model tiers"
+    },
+    {
+      "id": "android-play-plugin/play-bootstrap",
+      "line": "android-play-plugin/play-bootstrap: Use when onboarding a repo to the playctl pipeline or setting up a new Play app"
+    },
+    {
+      "id": "android-play-plugin/play-console",
+      "line": "android-play-plugin/play-console: Use when play-doctor lists a CONSOLE step"
+    },
+    {
+      "id": "android-play-plugin/play-listing",
+      "line": "android-play-plugin/play-listing: Use when changing Play listing text, screenshots, icon, feature graphic"
+    },
+    {
+      "id": "android-play-plugin/play-release",
+      "line": "android-play-plugin/play-release: Use when releasing, promoting or rolling out a Play build"
+    },
+    {
+      "id": "android-play-plugin/play-status",
+      "line": "android-play-plugin/play-status: Use when asked for a Play check-up, release state or why an upload failed"
     },
     {
       "id": "api-plugin/api-testing",
       "line": "api-plugin/api-testing: Use when the user mentions API testing, Supertest, httpx, REST/GraphQL"
+    },
+    {
+      "id": "api-plugin/web-form-replay",
+      "line": "api-plugin/web-form-replay: Use when writing or fixing a client that posts to a web app"
+    },
+    {
+      "id": "audio-plugin/audio-local-generation",
+      "line": "audio-plugin/audio-local-generation: Use when making reproducible SFX or vocal bits for a game or app"
+    },
+    {
+      "id": "audio-plugin/audio-mlx-eval",
+      "line": "audio-plugin/audio-mlx-eval: Use when trying a big speech model on a Mac"
     },
     {
       "id": "bevy-plugin/bevy-ecs-patterns",
@@ -102,6 +174,34 @@
     {
       "id": "bevy-plugin/bevy-game-engine",
       "line": "bevy-plugin/bevy-game-engine: Use when building Bevy games, working with entities/components/systems,"
+    },
+    {
+      "id": "bios-plugin/bios-capsule-install",
+      "line": "bios-plugin/bios-capsule-install: Use when a vendor is not on LVFS and its BIOS update ships only as a Windows"
+    },
+    {
+      "id": "bios-plugin/bios-external-programmer",
+      "line": "bios-plugin/bios-external-programmer: Use when the OS cannot write the flash"
+    },
+    {
+      "id": "bios-plugin/bios-firmware-fetch",
+      "line": "bios-plugin/bios-firmware-fetch: Use when a support site no longer lists a model's BIOS, or a download needs"
+    },
+    {
+      "id": "bios-plugin/bios-flash-protection-audit",
+      "line": "bios-plugin/bios-flash-protection-audit: Use when planning a firmware patch or an external flash"
+    },
+    {
+      "id": "bios-plugin/bios-setup-variables",
+      "line": "bios-plugin/bios-setup-variables: Use when a BIOS option is hidden from the setup menu"
+    },
+    {
+      "id": "bios-plugin/bios-update-diff",
+      "line": "bios-plugin/bios-update-diff: Use when a BIOS changelog says nothing useful"
+    },
+    {
+      "id": "bios-plugin/ec-firmware-analysis",
+      "line": "bios-plugin/ec-firmware-analysis: Use when EC power, charging or wake behaviour needs explaining"
     },
     {
       "id": "blog-plugin/blog-post",
@@ -133,11 +233,11 @@
     },
     {
       "id": "blueprint-plugin/blueprint-claude-md",
-      "line": "blueprint-plugin/blueprint-claude-md: Use when adding team instructions, converting inline content to @imports,"
+      "line": "blueprint-plugin/blueprint-claude-md: Use when editing CLAUDE.md team instructions, converting inline content"
     },
     {
       "id": "blueprint-plugin/blueprint-curate-docs",
-      "line": "blueprint-plugin/blueprint-curate-docs: Use when documenting library knowledge for PRP reuse"
+      "line": "blueprint-plugin/blueprint-curate-docs: Use when recording a dependency's pitfalls or a codebase pattern for PRP reuse"
     },
     {
       "id": "blueprint-plugin/blueprint-derive-plans",
@@ -153,11 +253,11 @@
     },
     {
       "id": "blueprint-plugin/blueprint-development",
-      "line": "blueprint-plugin/blueprint-development: Use when generating architecture, testing, or quality rules from requirements"
+      "line": "blueprint-plugin/blueprint-development: Use when bootstrapping rules and commands together; for rules alone use"
     },
     {
       "id": "blueprint-plugin/blueprint-docs-currency",
-      "line": "blueprint-plugin/blueprint-docs-currency: Use when committing API/format changes, promoting research to docs/, or landing"
+      "line": "blueprint-plugin/blueprint-docs-currency: Use when committing API/format changes, finding docs a staged change affects"
     },
     {
       "id": "blueprint-plugin/blueprint-docs-list",
@@ -177,7 +277,7 @@
     },
     {
       "id": "blueprint-plugin/blueprint-generate-rules",
-      "line": "blueprint-plugin/blueprint-generate-rules: Use when auto-creating architecture, testing, or quality rules from docs/prds/"
+      "line": "blueprint-plugin/blueprint-generate-rules: Use when creating or refreshing rules from docs/prds/; for full setup use"
     },
     {
       "id": "blueprint-plugin/blueprint-init",
@@ -201,7 +301,7 @@
     },
     {
       "id": "blueprint-plugin/blueprint-rules",
-      "line": "blueprint-plugin/blueprint-rules: Use when adding or listing rules, syncing with CLAUDE.md, or validating path"
+      "line": "blueprint-plugin/blueprint-rules: Use when adding a path-scoped rule file, listing which rules load, or fixing"
     },
     {
       "id": "blueprint-plugin/blueprint-status",
@@ -252,12 +352,16 @@
       "line": "blueprint-plugin/feature-tracking: Use when linking features to PRDs or recalculating completion stats"
     },
     {
+      "id": "cloud-plugin/gcp-throwaway-vm",
+      "line": "cloud-plugin/gcp-throwaway-vm: Use when renting a GCP VM to run a test, then deleting it"
+    },
+    {
       "id": "code-quality-plugin/ast-grep-search",
       "line": "code-quality-plugin/ast-grep-search: Use when matching code by AST structure, finding functions with specific"
     },
     {
       "id": "code-quality-plugin/bulk-sweep-classify",
-      "line": "code-quality-plugin/bulk-sweep-classify: Use when bulk-renaming commands/tools/paths or migrating syntax across many"
+      "line": "code-quality-plugin/bulk-sweep-classify: Use when migrating syntax in many files, or retiring or renaming something other"
     },
     {
       "id": "code-quality-plugin/code-antipatterns",
@@ -268,12 +372,20 @@
       "line": "code-quality-plugin/code-complexity: Use when identifying refactoring targets, tracking codebase health, or reviewing"
     },
     {
+      "id": "code-quality-plugin/code-context-leakage",
+      "line": "code-quality-plugin/code-context-leakage: Use when preparing a project for reuse"
+    },
+    {
       "id": "code-quality-plugin/code-dead-code",
       "line": "code-quality-plugin/code-dead-code: Use when reducing maintenance burden, cleaning up after refactors, or auditing"
     },
     {
       "id": "code-quality-plugin/code-dep-audit",
       "line": "code-quality-plugin/code-dep-audit: Use when checking supply chain security, preparing releases, or responding"
+    },
+    {
+      "id": "code-quality-plugin/code-derived-facts",
+      "line": "code-quality-plugin/code-derived-facts: Use when auditing reachability or batch-editing source"
     },
     {
       "id": "code-quality-plugin/code-docs-quality",
@@ -284,8 +396,12 @@
       "line": "code-quality-plugin/code-hidden-failures: Use when failures vanish or success masks empty output"
     },
     {
+      "id": "code-quality-plugin/code-license-position",
+      "line": "code-quality-plugin/code-license-position: Use when a model or dependency licence seems to forbid use"
+    },
+    {
       "id": "code-quality-plugin/code-lint",
-      "line": "code-quality-plugin/code-lint: Use when linting code, auto-fixing, formatting, or running pre-commit checks"
+      "line": "code-quality-plugin/code-lint: Use when linting code, auto-fixing lint errors, or checking formatting"
     },
     {
       "id": "code-quality-plugin/code-refactor",
@@ -300,8 +416,16 @@
       "line": "code-quality-plugin/code-review-checklist: Use when reviewing PRs, checking for secrets/injection, verifying error"
     },
     {
+      "id": "code-quality-plugin/code-scaffold-backport",
+      "line": "code-quality-plugin/code-scaffold-backport: Use when fixing, reviewing, or auditing a generated file"
+    },
+    {
       "id": "code-quality-plugin/code-test-quality",
       "line": "code-quality-plugin/code-test-quality: Use when tests are unreliable, coverage is misleading, or after major refactors"
+    },
+    {
+      "id": "code-quality-plugin/code-vibe-check",
+      "line": "code-quality-plugin/code-vibe-check: Use when asked how vibecoded a project is, or vetting a repo before depending"
     },
     {
       "id": "code-quality-plugin/debugging-methodology",
@@ -357,7 +481,7 @@
     },
     {
       "id": "comfyui-plugin/comfy-node",
-      "line": "comfyui-plugin/comfy-node: Use when releasing or spinning up a new comfyui node pack"
+      "line": "comfyui-plugin/comfy-node: Use when standing up a new comfyui node pack end to end"
     },
     {
       "id": "comfyui-plugin/comfy-registry-lifecycle",
@@ -381,7 +505,7 @@
     },
     {
       "id": "comfyui-plugin/comfyui-node-scaffold",
-      "line": "comfyui-plugin/comfyui-node-scaffold: Use when bootstrapping or init-ing a comfyui node pack"
+      "line": "comfyui-plugin/comfyui-node-scaffold: Use when generating a new pack's files"
     },
     {
       "id": "comfyui-plugin/comfyui-pack-live-smoke",
@@ -397,7 +521,7 @@
     },
     {
       "id": "communication-plugin/ticket-drafting-guidelines",
-      "line": "communication-plugin/ticket-drafting-guidelines: Use when creating issues, drafting tickets, or writing bug reports with concise"
+      "line": "communication-plugin/ticket-drafting-guidelines: Use when wording a ticket body, tightening prose, or applying house tone"
     },
     {
       "id": "component-patterns-plugin/components-version-badge",
@@ -409,7 +533,7 @@
     },
     {
       "id": "configure-plugin/ci-workflows",
-      "line": "configure-plugin/ci-workflows: Use when checking CI/CD compliance, referencing canonical workflow shapes,"
+      "line": "configure-plugin/ci-workflows: Use when another skill or a review needs the standard shape to cite or diff"
     },
     {
       "id": "configure-plugin/claude-security-settings",
@@ -429,7 +553,7 @@
     },
     {
       "id": "configure-plugin/configure-argocd-automerge",
-      "line": "configure-plugin/configure-argocd-automerge: Use when setting up argocd-automerge.yml or verifying PAT permissions"
+      "line": "configure-plugin/configure-argocd-automerge: Use when setting up that workflow or checking its PAT permissions"
     },
     {
       "id": "configure-plugin/configure-cache-busting",
@@ -440,8 +564,12 @@
       "line": "configure-plugin/configure-claude-plugins: Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins"
     },
     {
+      "id": "configure-plugin/configure-completions",
+      "line": "configure-plugin/configure-completions: Use when a repo ships a CLI binary, to add or audit its completions"
+    },
+    {
       "id": "configure-plugin/configure-container",
-      "line": "configure-plugin/configure-container: Use when setting up multi-platform GHCR workflows or adding container scanning"
+      "line": "configure-plugin/configure-container: Use when setting up GHCR image publishing or adding image scanning to CI"
     },
     {
       "id": "configure-plugin/configure-coverage",
@@ -449,7 +577,7 @@
     },
     {
       "id": "configure-plugin/configure-dead-code",
-      "line": "configure-plugin/configure-dead-code: Use when setting up unused-code scanning, migrating tools, or adding dead-code"
+      "line": "configure-plugin/configure-dead-code: Use when setting up or migrating unused-code scanning; to run a scan use"
     },
     {
       "id": "configure-plugin/configure-dockerfile",
@@ -461,7 +589,7 @@
     },
     {
       "id": "configure-plugin/configure-editor",
-      "line": "configure-plugin/configure-editor: Use when setting up format-on-save, recommended extensions, or debug"
+      "line": "configure-plugin/configure-editor: Use when adding format-on-save, recommended extensions, or debug launch configs"
     },
     {
       "id": "configure-plugin/configure-feature-flags",
@@ -469,7 +597,7 @@
     },
     {
       "id": "configure-plugin/configure-formatting",
-      "line": "configure-plugin/configure-formatting: Use when setting up formatting, replacing Prettier, or wiring CI format checks"
+      "line": "configure-plugin/configure-formatting: Use when a repo has no formatter, replacing Prettier or Black, or unifying"
     },
     {
       "id": "configure-plugin/configure-gitattributes",
@@ -477,11 +605,11 @@
     },
     {
       "id": "configure-plugin/configure-github-pages",
-      "line": "configure-plugin/configure-github-pages: Use when setting up Pages, migrating to actions/deploy-pages, or auditing Pages"
+      "line": "configure-plugin/configure-github-pages: Use when setting up Pages or migrating off peaceiris/actions-gh-pages"
     },
     {
       "id": "configure-plugin/configure-gitignore",
-      "line": "configure-plugin/configure-gitignore: Use when onboarding a repo or .gitignore lacks Claude entries"
+      "line": "configure-plugin/configure-gitignore: Use when onboarding a repo or .gitignore lacks them"
     },
     {
       "id": "configure-plugin/configure-instrumentation",
@@ -497,7 +625,7 @@
     },
     {
       "id": "configure-plugin/configure-linting",
-      "line": "configure-plugin/configure-linting: Use when setting up linting, migrating ESLint/Prettier to Biome, or wiring lint"
+      "line": "configure-plugin/configure-linting: Use when a repo has no linter config, migrating ESLint to Biome, or auditing"
     },
     {
       "id": "configure-plugin/configure-load-tests",
@@ -525,15 +653,15 @@
     },
     {
       "id": "configure-plugin/configure-pre-commit",
-      "line": "configure-plugin/configure-pre-commit: Use when installing hooks, configuring frontend/infrastructure/python project"
+      "line": "configure-plugin/configure-pre-commit: Use when installing pre-commit in a repo, auditing stale hook revs, or migrating"
     },
     {
       "id": "configure-plugin/configure-readme",
-      "line": "configure-plugin/configure-readme: Use when creating a README, auditing missing sections, or adding shields.io"
+      "line": "configure-plugin/configure-readme: Use when creating or auditing a README, splitting a long one, or adding badges"
     },
     {
       "id": "configure-plugin/configure-release-please",
-      "line": "configure-plugin/configure-release-please: Use when configuring release-please, upgrading release-please-action, or adding"
+      "line": "configure-plugin/configure-release-please: Use when adding release-please or upgrading release-please-action"
     },
     {
       "id": "configure-plugin/configure-repo",
@@ -541,15 +669,15 @@
     },
     {
       "id": "configure-plugin/configure-reusable-workflows",
-      "line": "configure-plugin/configure-reusable-workflows: Use when adding OWASP/secret/code-smell scans or WCAG checks to PR pipelines"
+      "line": "configure-plugin/configure-reusable-workflows: Use when adding OWASP, secret, code-smell or WCAG review to pull requests"
     },
     {
       "id": "configure-plugin/configure-security",
-      "line": "configure-plugin/configure-security: Use when setting up Dependabot, CodeQL, or TruffleHog in CI, or creating"
+      "line": "configure-plugin/configure-security: Use when setting up Renovate/Dependabot, CodeQL, or TruffleHog in CI,"
     },
     {
       "id": "configure-plugin/configure-select",
-      "line": "configure-plugin/configure-select: Use when setting up specific components or building infrastructure incrementally"
+      "line": "configure-plugin/configure-select: Use when setting up one or a few named components (linting, CI, containers"
     },
     {
       "id": "configure-plugin/configure-sentry",
@@ -581,7 +709,7 @@
     },
     {
       "id": "configure-plugin/configure-workflows",
-      "line": "configure-plugin/configure-workflows: Use when updating outdated action versions, adding multi-platform builds,"
+      "line": "configure-plugin/configure-workflows: Use when reviewing a repo's CI as a set or bumping outdated action versions"
     },
     {
       "id": "configure-plugin/configure-worktreeinclude",
@@ -601,7 +729,7 @@
     },
     {
       "id": "container-plugin/container-development",
-      "line": "container-plugin/container-development: Use when working with Docker, Dockerfiles, docker-compose, or container"
+      "line": "container-plugin/container-development: Use when writing or patching a Dockerfile, docker-compose, or a container scan"
     },
     {
       "id": "container-plugin/deploy-handoff",
@@ -648,8 +776,16 @@
       "line": "documentation-plugin/claude-blog-sources: Use when researching Claude Code capabilities, CLAUDE.md optimization, memory"
     },
     {
+      "id": "documentation-plugin/docs-claim-hygiene",
+      "line": "documentation-plugin/docs-claim-hygiene: Use when writing a number into docs or correcting a finding"
+    },
+    {
       "id": "documentation-plugin/docs-decommission",
       "line": "documentation-plugin/docs-decommission: Use when decommissioning a service"
+    },
+    {
+      "id": "documentation-plugin/docs-fetch-fallbacks",
+      "line": "documentation-plugin/docs-fetch-fallbacks: Use when a doc or GitHub URL fetch fails or returns a page with no content"
     },
     {
       "id": "documentation-plugin/docs-generate",
@@ -660,8 +796,32 @@
       "line": "documentation-plugin/docs-latex: Use when wanting a presentation-quality PDF, a professional report"
     },
     {
+      "id": "documentation-plugin/docs-reference-check",
+      "line": "documentation-plugin/docs-reference-check: Use when docs cite moved/deleted files, or wiring a doc-drift lint"
+    },
+    {
+      "id": "documentation-plugin/docs-single-source",
+      "line": "documentation-plugin/docs-single-source: Use when writing or restructuring docs, editing a README/CLAUDE.md, or copying"
+    },
+    {
       "id": "documentation-plugin/docs-sync",
       "line": "documentation-plugin/docs-sync: Use when docs are out of sync, updating the skill catalog, or regenerating"
+    },
+    {
+      "id": "documentation-plugin/docs-verify-machine-facts",
+      "line": "documentation-plugin/docs-verify-machine-facts: Use when org docs quote DNS names, IPs, endpoints, or versions read off this"
+    },
+    {
+      "id": "documentation-plugin/public-export-sanitization",
+      "line": "documentation-plugin/public-export-sanitization: Use when publishing, to catch leaked project ids, service-account emails"
+    },
+    {
+      "id": "embedded-plugin/embedded-toolchain-verification",
+      "line": "embedded-plugin/embedded-toolchain-verification: Use when LSP diagnostics flag embedded code (ESP32, ARM) the build accepts"
+    },
+    {
+      "id": "evaluate-plugin/evaluate-context-engineering",
+      "line": "evaluate-plugin/evaluate-context-engineering: Use when trimming context bloat, auditing a plugin, or after a new Claude model"
     },
     {
       "id": "evaluate-plugin/evaluate-improve",
@@ -700,6 +860,10 @@
       "line": "finops-plugin/finops-compare: Use when benchmarking repos, identifying worst-performing ones, or doing"
     },
     {
+      "id": "finops-plugin/finops-cost-optimize",
+      "line": "finops-plugin/finops-cost-optimize: Use when Actions quota or overage is growing"
+    },
+    {
       "id": "finops-plugin/finops-overview",
       "line": "finops-plugin/finops-overview: Use when you want a high-level view of CI spending or workflow health before"
     },
@@ -717,27 +881,27 @@
     },
     {
       "id": "finops-plugin/github-actions-finops",
-      "line": "finops-plugin/github-actions-finops: Use when investigating CI/CD costs, wasted runs, or optimizing triggers"
+      "line": "finops-plugin/github-actions-finops: Use when investigating CI/CD costs; to fix one repo's waste use finops-waste"
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module",
-      "line": "foundryvtt-plugin/foundryvtt-module: Use when releasing or spinning up a new foundry module"
+      "line": "foundryvtt-plugin/foundryvtt-module: Use when standing up a new foundry module end to end"
     },
     {
       "id": "foundryvtt-plugin/foundryvtt-module-scaffold",
-      "line": "foundryvtt-plugin/foundryvtt-module-scaffold: Use when bootstrapping or init-ing a foundry module"
+      "line": "foundryvtt-plugin/foundryvtt-module-scaffold: Use when generating a new module's files"
     },
     {
       "id": "git-plugin/deadbranch",
       "line": "git-plugin/deadbranch: Use when asked to clean up branches, prune branches, or remove stale branches"
     },
     {
-      "id": "git-plugin/gh-cli-agentic",
-      "line": "git-plugin/gh-cli-agentic: Use when querying PRs, issues, workflow runs, or repo metadata; inspecting PR"
+      "id": "git-plugin/external-pr-trust",
+      "line": "git-plugin/external-pr-trust: Use when bulk-merging PRs, or when a merge is denied for a non-self author"
     },
     {
-      "id": "git-plugin/gh-workflow-monitoring",
-      "line": "git-plugin/gh-workflow-monitoring: Use when waiting for CI after push, following a workflow to completion,"
+      "id": "git-plugin/gh-cli-agentic",
+      "line": "git-plugin/gh-cli-agentic: Use when querying PRs, issues, runs, or repo metadata; inspecting PR checks"
     },
     {
       "id": "git-plugin/git-api-pr",
@@ -745,7 +909,7 @@
     },
     {
       "id": "git-plugin/git-branch-naming",
-      "line": "git-plugin/git-branch-naming: Use when creating branches or setting up repo conventions"
+      "line": "git-plugin/git-branch-naming: Use when picking a name for a new branch or setting a repo's branch-naming"
     },
     {
       "id": "git-plugin/git-branch-pr-workflow",
@@ -753,11 +917,11 @@
     },
     {
       "id": "git-plugin/git-cli-agentic",
-      "line": "git-plugin/git-cli-agentic: Use when scripting status/diff/log, porcelain=v2, --numstat counts, custom"
+      "line": "git-plugin/git-cli-agentic: Use when a script or agent parses git state, not to make a commit"
     },
     {
       "id": "git-plugin/git-commit",
-      "line": "git-plugin/git-commit: Use when user says \"commit\", \"save changes\", or \"stage and commit\". Local"
+      "line": "git-plugin/git-commit: Use when the user says \"commit\", \"save my work\", or \"stage and commit\". Pushing"
     },
     {
       "id": "git-plugin/git-commit-push-pr",
@@ -765,15 +929,15 @@
     },
     {
       "id": "git-plugin/git-commit-trailers",
-      "line": "git-plugin/git-commit-trailers: Use when composing messages with trailers or parsing via git interpret-trailers"
+      "line": "git-plugin/git-commit-trailers: Use when adding, auditing, or parsing trailers in a commit message"
     },
     {
       "id": "git-plugin/git-commit-workflow",
-      "line": "git-plugin/git-commit-workflow: Use when writing commit messages, staging files, grouping changes,"
+      "line": "git-plugin/git-commit-workflow: Use when deciding how to word a message or split changes"
     },
     {
       "id": "git-plugin/git-conflicts",
-      "line": "git-plugin/git-conflicts: Use when a merge/rebase has conflicts, a PR can't merge, \"fix conflicts\" is"
+      "line": "git-plugin/git-conflicts: Use when a merge, rebase, pull or autostash has conflicts, a PR can't merge"
     },
     {
       "id": "git-plugin/git-coworker-check",
@@ -785,7 +949,7 @@
     },
     {
       "id": "git-plugin/git-fix-pr",
-      "line": "git-plugin/git-fix-pr: Use when asked to fix a PR, resolve red CI checks, auto-fix lint/test failures"
+      "line": "git-plugin/git-fix-pr: Use when asked to fix a PR, resolve red CI, or auto-fix lint/test failures"
     },
     {
       "id": "git-plugin/git-fork-workflow",
@@ -793,27 +957,51 @@
     },
     {
       "id": "git-plugin/git-issue",
-      "line": "git-plugin/git-issue: Use when asked to work on an issue, fix issue #N, pick issues to tackle,"
+      "line": "git-plugin/git-issue: Use when asked to work on an issue, fix issue #N, or batch-process several"
+    },
+    {
+      "id": "git-plugin/git-issue-converge",
+      "line": "git-plugin/git-issue-converge: Use when open issues keep growing or follow-ups outpace closes"
     },
     {
       "id": "git-plugin/git-issue-hierarchy",
-      "line": "git-plugin/git-issue-hierarchy: Use when breaking issues into sub-tasks, checking progress, or viewing"
+      "line": "git-plugin/git-issue-hierarchy: Use when asked to file an epic with sub-issues from findings or a design, break"
     },
     {
       "id": "git-plugin/git-issue-manage",
-      "line": "git-plugin/git-issue-manage: Use when transferring issues, pinning, locking discussions, creating dev"
+      "line": "git-plugin/git-issue-manage: Use when moving an issue between repos, pinning or locking it, or bulk-editing"
+    },
+    {
+      "id": "git-plugin/git-issue-scoping",
+      "line": "git-plugin/git-issue-scoping: Use when scoping a PR or plan from a GitHub issue, or before filing or reversing"
+    },
+    {
+      "id": "git-plugin/git-local-hazards",
+      "line": "git-plugin/git-local-hazards: Use when branching after a squash-merge, cutting a PR branch, after a clean"
     },
     {
       "id": "git-plugin/git-maintain",
       "line": "git-plugin/git-maintain: Use when asked to clean up the repo, run git maintenance/gc, delete merged"
     },
     {
+      "id": "git-plugin/git-merge-driver",
+      "line": "git-plugin/git-merge-driver: Use when a tool-rewritten JSON/YAML/lock file keeps conflicting on mechanical"
+    },
+    {
+      "id": "git-plugin/git-merge-hazards",
+      "line": "git-plugin/git-merge-hazards: Use when asked to merge a PR, merge the PRs, land a stacked or serial PR chain"
+    },
+    {
       "id": "git-plugin/git-pr",
-      "line": "git-plugin/git-pr: Use when user says \"create PR\", \"open pull request\", or \"submit for review\""
+      "line": "git-plugin/git-pr: Use when the user says \"create PR\", \"open pull request\", or \"submit for review\""
     },
     {
       "id": "git-plugin/git-pr-feedback",
       "line": "git-plugin/git-pr-feedback: Use when CHANGES_REQUESTED is set, working through unresolved review threads,"
+    },
+    {
+      "id": "git-plugin/git-pr-sweep",
+      "line": "git-plugin/git-pr-sweep: Use when sweeping a repo's whole PR queue to merge"
     },
     {
       "id": "git-plugin/git-pr-sync-check",
@@ -825,11 +1013,19 @@
     },
     {
       "id": "git-plugin/git-push",
-      "line": "git-plugin/git-push: Use when user says \"push\", \"send to remote\", or \"update remote\". Pushes existing"
+      "line": "git-plugin/git-push: Use when the user says \"push\", \"send to remote\", or \"update remote\". Commits"
     },
     {
       "id": "git-plugin/git-rebase-patterns",
       "line": "git-plugin/git-rebase-patterns: Use when rebasing branches, cleaning history, managing PR stacks, or fixing"
+    },
+    {
+      "id": "git-plugin/git-recover",
+      "line": "git-plugin/git-recover: Use when edits disappear after a checkout, reset or stash pop"
+    },
+    {
+      "id": "git-plugin/git-repo-delete-check",
+      "line": "git-plugin/git-repo-delete-check: Use when asked to rm -rf, delete, or prune a git checkout"
     },
     {
       "id": "git-plugin/git-repo-detection",
@@ -840,8 +1036,16 @@
       "line": "git-plugin/git-security-checks: Use when scanning for secrets, setting up gitleaks, or configuring"
     },
     {
+      "id": "git-plugin/git-stacked-prs",
+      "line": "git-plugin/git-stacked-prs: Use when creating, syncing, rebasing or merging a PR stack, or choosing stacks"
+    },
+    {
       "id": "git-plugin/git-triage",
-      "line": "git-plugin/git-triage: Use when grooming the backlog, pre-release cleanup, or asked to triage"
+      "line": "git-plugin/git-triage: Use when grooming the backlog, deciding what to close, or pre-release cleanup"
+    },
+    {
+      "id": "git-plugin/git-upstream-fix-check",
+      "line": "git-plugin/git-upstream-fix-check: Use when patching a dependency, custom node, or fork you don't own"
     },
     {
       "id": "git-plugin/git-upstream-pr",
@@ -852,20 +1056,40 @@
       "line": "git-plugin/git-upstream-pr-diverged: Use when direct rebase fails"
     },
     {
+      "id": "git-plugin/github-comment-content",
+      "line": "git-plugin/github-comment-content: Use when writing a PR/issue comment, or briefing a cold-read gate on one"
+    },
+    {
       "id": "git-plugin/github-issue-autodetect",
-      "line": "git-plugin/github-issue-autodetect: Use when committing to ensure proper issue linkage"
+      "line": "git-plugin/github-issue-autodetect: Use when writing a commit message or PR body"
+    },
+    {
+      "id": "git-plugin/github-issue-search",
+      "line": "git-plugin/github-issue-search: Use when encountering errors with OSS libraries, finding upstream bug"
     },
     {
       "id": "git-plugin/github-issue-writing",
-      "line": "git-plugin/github-issue-writing: Use when filing bugs, requesting features, or structuring issue content"
+      "line": "git-plugin/github-issue-writing: Use when filing a bug, feature request or upstream issue with gh"
     },
     {
       "id": "git-plugin/github-labels",
-      "line": "git-plugin/github-labels: Use when asked to label a PR/issue, list available labels, or create new labels"
+      "line": "git-plugin/github-labels: Use when labeling a PR or issue, checking which labels a repo has, or creating"
     },
     {
       "id": "git-plugin/github-pr-title",
-      "line": "git-plugin/github-pr-title: Use when creating PRs or ensuring consistent PR naming. PR titles MUST follow"
+      "line": "git-plugin/github-pr-title: Use when writing, fixing, or validating the title of a PR"
+    },
+    {
+      "id": "git-plugin/github-review-suggestions",
+      "line": "git-plugin/github-review-suggestions: Use when reviewing someone else's PR"
+    },
+    {
+      "id": "git-plugin/github-social-preview",
+      "line": "git-plugin/github-social-preview: Use when asked for social preview, Open Graph image, or repo images for social"
+    },
+    {
+      "id": "git-plugin/maintainer-lens",
+      "line": "git-plugin/maintainer-lens: Use when a draft asks upstream for a change or API choice"
     },
     {
       "id": "git-plugin/release-please-configuration",
@@ -873,15 +1097,35 @@
     },
     {
       "id": "git-plugin/release-please-pr-workflow",
-      "line": "git-plugin/release-please-pr-workflow: Use when merging release PRs, handling PR conflicts, or managing release"
+      "line": "git-plugin/release-please-pr-workflow: Use when asked to merge the release or ship this version, or when release PRs"
     },
     {
       "id": "git-plugin/release-please-protection",
-      "line": "git-plugin/release-please-protection: Use when editing changelogs, bumping versions, or releasing to avoid conflicting"
+      "line": "git-plugin/release-please-protection: Use when editing changelogs, bumping versions, releasing, or feeding a version"
+    },
+    {
+      "id": "git-plugin/upstream-pr-contribution",
+      "line": "git-plugin/upstream-pr-contribution: Use when opening or pushing to one: read CONTRIBUTING.md in full, run the branch"
+    },
+    {
+      "id": "git-plugin/worktree-stale-base-merge",
+      "line": "git-plugin/worktree-stale-base-merge: Use when deciding whether a green CI check still means anything after sibling"
+    },
+    {
+      "id": "github-actions-plugin/actions-billing-usage",
+      "line": "github-actions-plugin/actions-billing-usage: Use when optimizing CI cost or speed, before removing a workflow as expensive"
+    },
+    {
+      "id": "github-actions-plugin/ai-review-max-turns",
+      "line": "github-actions-plugin/ai-review-max-turns: Use when an AI review job fails or flakes: tell a real unpublished finding from"
     },
     {
       "id": "github-actions-plugin/claude-code-github-workflows",
       "line": "github-actions-plugin/claude-code-github-workflows: Use when creating or modifying workflows that integrate Claude Code"
+    },
+    {
+      "id": "github-actions-plugin/gh-workflow-monitoring",
+      "line": "github-actions-plugin/gh-workflow-monitoring: Use when waiting for CI after a push or following a triggered workflow"
     },
     {
       "id": "github-actions-plugin/github-actions-auth-security",
@@ -889,23 +1133,23 @@
     },
     {
       "id": "github-actions-plugin/github-actions-inspection",
-      "line": "github-actions-plugin/github-actions-inspection: Use when investigating CI/CD failures, checking workflow status, or debugging"
+      "line": "github-actions-plugin/github-actions-inspection: Use when a CI check finished red and you need the error extracted from its log"
     },
     {
       "id": "github-actions-plugin/github-actions-mcp-config",
       "line": "github-actions-plugin/github-actions-mcp-config: Use when configuring MCP servers in GitHub Actions workflows"
     },
     {
-      "id": "github-actions-plugin/github-issue-search",
-      "line": "github-actions-plugin/github-issue-search: Use when encountering errors with OSS libraries, finding upstream bug"
-    },
-    {
-      "id": "github-actions-plugin/github-social-preview",
-      "line": "github-actions-plugin/github-social-preview: Use when asked for social preview, Open Graph image, or repo images for social"
-    },
-    {
       "id": "github-actions-plugin/github-workflow-auto-fix",
       "line": "github-actions-plugin/github-workflow-auto-fix: Use when adding a workflow that analyzes failures, applies fixes, and files"
+    },
+    {
+      "id": "github-actions-plugin/multirepo-ci-cd",
+      "line": "github-actions-plugin/multirepo-ci-cd: Use when debugging a red check in a multi-repo org, promoting a shared"
+    },
+    {
+      "id": "github-actions-plugin/release-artifact-verification",
+      "line": "github-actions-plugin/release-artifact-verification: Use when announcing a release or wiring a publish job"
     },
     {
       "id": "github-actions-plugin/workflow-dev",
@@ -921,7 +1165,7 @@
     },
     {
       "id": "health-plugin/health-check",
-      "line": "health-plugin/health-check: Use when checking project health or troubleshooting setup"
+      "line": "health-plugin/health-check: Use when asked for a health check, or the install misbehaves and the cause is"
     },
     {
       "id": "health-plugin/health-plugins",
@@ -929,15 +1173,15 @@
     },
     {
       "id": "health-plugin/health-skill-audit",
-      "line": "health-plugin/health-skill-audit: Use when finding confusing skill clusters or surfacing REFERENCE.md extraction"
+      "line": "health-plugin/health-skill-audit: Use when two skills seem to answer one request, or a long SKILL.md may need"
     },
     {
       "id": "health-plugin/plugin-registry",
-      "line": "health-plugin/plugin-registry: Use when troubleshooting plugin installation problems or manually fixing"
+      "line": "health-plugin/plugin-registry: Use when troubleshooting plugin problems, a stale plugin version in one project"
     },
     {
       "id": "health-plugin/settings-configuration",
-      "line": "health-plugin/settings-configuration: Use when setting up permissions, debugging settings issues, or understanding"
+      "line": "health-plugin/settings-configuration: Use when writing permissions or a setting won't apply"
     },
     {
       "id": "home-assistant-plugin/ha-automations",
@@ -956,12 +1200,28 @@
       "line": "home-assistant-plugin/ha-validate: Use when validating HA config, diagnosing YAML errors, or running hass"
     },
     {
+      "id": "homebrew-plugin/homebrew-core-eligibility",
+      "line": "homebrew-plugin/homebrew-core-eligibility: Use when asking homebrew-core or a tap"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-formula-authoring",
+      "line": "homebrew-plugin/homebrew-formula-authoring: Use when writing, fixing or reviewing a formula for a tap"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-publish-from-ci",
+      "line": "homebrew-plugin/homebrew-publish-from-ci: Use when wiring a dist publish job, or a formula push fails"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-tap",
+      "line": "homebrew-plugin/homebrew-tap: Use when starting a tap, auditing one, or writing its install steps"
+    },
+    {
       "id": "hooks-plugin/hooks-configuration",
       "line": "hooks-plugin/hooks-configuration: Use when the user mentions hooks, PreToolUse, PostToolUse, SessionStart"
     },
     {
       "id": "hooks-plugin/hooks-permission-request-hook",
-      "line": "hooks-plugin/hooks-permission-request-hook: Use when needing a safer alternative to --dangerouslySkipPermissions tailored"
+      "line": "hooks-plugin/hooks-permission-request-hook: Use when needing a safer alternative to --dangerously-skip-permissions tailored"
     },
     {
       "id": "hooks-plugin/hooks-session-end-issue-hook",
@@ -970,6 +1230,34 @@
     {
       "id": "hooks-plugin/hooks-session-start-hook",
       "line": "hooks-plugin/hooks-session-start-hook: Use when setting up a repo so dependencies install and tests/linters run"
+    },
+    {
+      "id": "kernel-plugin/kernel-list-report",
+      "line": "kernel-plugin/kernel-list-report: Use when reporting to linux-xfs, fsdevel or similar"
+    },
+    {
+      "id": "kernel-plugin/kernel-lore-search",
+      "line": "kernel-plugin/kernel-lore-search: Use when checking prior art before a report, verifying a quote, or finding"
+    },
+    {
+      "id": "kernel-plugin/kernel-repro-harness",
+      "line": "kernel-plugin/kernel-repro-harness: Use when reducing an app's kernel bug"
+    },
+    {
+      "id": "kernel-plugin/kernel-source-history",
+      "line": "kernel-plugin/kernel-source-history: Use when citing kernel line numbers or checking a path changed upstream"
+    },
+    {
+      "id": "kitty-plugin/kitty-remote-control",
+      "line": "kitty-plugin/kitty-remote-control: Use when running inside kitty"
+    },
+    {
+      "id": "kitty-plugin/kitty-session-persistence",
+      "line": "kitty-plugin/kitty-session-persistence: Use when surviving WindowServer hangs without losing tabs, configuring"
+    },
+    {
+      "id": "kitty-plugin/kitty-show-image",
+      "line": "kitty-plugin/kitty-show-image: Use when the user must see an image, or icat fails with no /dev/tty"
     },
     {
       "id": "kubernetes-plugin/argocd-login",
@@ -1020,12 +1308,16 @@
       "line": "langchain-plugin/langgraph-agents: Use when creating state-machine agents with checkpoints, human-in-the-loop"
     },
     {
-      "id": "macos-plugin/endpoint-security-cpu",
-      "line": "macos-plugin/endpoint-security-cpu: Use when Kandji ESF / XProtect pegs a core; trace the exec storm via"
+      "id": "linux-plugin/linux-battery-drain",
+      "line": "linux-plugin/linux-battery-drain: Use when a laptop's battery empties while off or in suspend, or runs down fast"
     },
     {
-      "id": "macos-plugin/kitty-session-persistence",
-      "line": "macos-plugin/kitty-session-persistence: Use when surviving WindowServer hangs without losing tabs, configuring"
+      "id": "linux-plugin/linux-disk-usage",
+      "line": "linux-plugin/linux-disk-usage: Use when a Linux disk is near-full, finding what eats space, or clearing caches"
+    },
+    {
+      "id": "macos-plugin/endpoint-security-cpu",
+      "line": "macos-plugin/endpoint-security-cpu: Use when Kandji ESF / XProtect pegs a core; trace the exec storm via"
     },
     {
       "id": "macos-plugin/launchservices-health",
@@ -1045,7 +1337,7 @@
     },
     {
       "id": "macos-plugin/macos-performance-triage",
-      "line": "macos-plugin/macos-performance-triage: Use when fans spin up, the Mac is hot/slow, or WindowServer/an app shows high"
+      "line": "macos-plugin/macos-performance-triage: Use when fans spin up, the Mac is hot or slow"
     },
     {
       "id": "macos-plugin/tui-keybinding-debug",
@@ -1076,6 +1368,10 @@
       "line": "migration-patterns-plugin/shadow-mode: Use when testing replacement services, comparing behavior, or planning traffic"
     },
     {
+      "id": "migration-patterns-plugin/tool-migration-cutover",
+      "line": "migration-patterns-plugin/tool-migration-cutover: Use when removing the incumbent, to verify the new one runs, or on whole-file"
+    },
+    {
       "id": "networking-plugin/dns-tools",
       "line": "networking-plugin/dns-tools: Use when looking up A/AAAA/MX/TXT records, verifying DNS changes across"
     },
@@ -1098,6 +1394,10 @@
     {
       "id": "networking-plugin/network-discovery",
       "line": "networking-plugin/network-discovery: Use when scanning TCP ports, enumerating hosts on a subnet, or identifying"
+    },
+    {
+      "id": "networking-plugin/network-health-check",
+      "line": "networking-plugin/network-health-check: Use when the network is slow, flaky or suspect"
     },
     {
       "id": "networking-plugin/network-monitoring",
@@ -1129,7 +1429,7 @@
     },
     {
       "id": "obsidian-plugin/properties",
-      "line": "obsidian-plugin/properties: Use when user mentions frontmatter, metadata, tags, aliases, status, or dates"
+      "line": "obsidian-plugin/properties: Use when user mentions frontmatter, metadata, aliases, status, or dates"
     },
     {
       "id": "obsidian-plugin/publish-sync",
@@ -1141,7 +1441,7 @@
     },
     {
       "id": "obsidian-plugin/tasks",
-      "line": "obsidian-plugin/tasks: Use when user mentions Obsidian tasks, todos, checklists, or completion"
+      "line": "obsidian-plugin/tasks: Use when user mentions Obsidian tasks, todos, or checklists"
     },
     {
       "id": "obsidian-plugin/templates",
@@ -1193,7 +1493,7 @@
     },
     {
       "id": "project-plugin/project-continue",
-      "line": "project-plugin/project-continue: Use when the user asks to continue work, pick up where we left off, find"
+      "line": "project-plugin/project-continue: Use when resuming coding in a blueprint project, picking the next tracker task"
     },
     {
       "id": "project-plugin/project-discovery",
@@ -1213,11 +1513,15 @@
     },
     {
       "id": "project-plugin/project-test-loop",
-      "line": "project-plugin/project-test-loop: Use when looping on failing tests, running a TDD cycle, or driving"
+      "line": "project-plugin/project-test-loop: Use when asked to make failing tests pass or drive a TDD RED/GREEN/REFACTOR"
     },
     {
       "id": "prompt-engineering-plugin/prompt-engineering-ground-response",
       "line": "prompt-engineering-plugin/prompt-engineering-ground-response: Use when analyzing long docs, answering codebase/spec questions, or when"
+    },
+    {
+      "id": "prose-plugin/prose-check",
+      "line": "prose-plugin/prose-check: Use when drafting a PR body, issue body, doc, rule, or commit body before it"
     },
     {
       "id": "prose-plugin/prose-distill",
@@ -1264,6 +1568,10 @@
       "line": "python-plugin/ty-type-checking: Use when checking Python types or setting up type checking. Triggers: ty, mypy"
     },
     {
+      "id": "python-plugin/typer-cli-completion",
+      "line": "python-plugin/typer-cli-completion: Use when `--install-completion` prints \"Shell None is not supported\", or when"
+    },
+    {
       "id": "python-plugin/uv-advanced-dependencies",
       "line": "python-plugin/uv-advanced-dependencies: Use when the user mentions git+https deps, editable installs, or private"
     },
@@ -1292,6 +1600,54 @@
       "line": "python-plugin/vulture-dead-code: Use when cleaning up codebases or removing dead code. Triggers vulture"
     },
     {
+      "id": "reverse-engineering-plugin/acpi-table-re",
+      "line": "reverse-engineering-plugin/acpi-table-re: Use when investigating a device's ACPI definition \u2014 find a device by _ADR/_HID"
+    },
+    {
+      "id": "reverse-engineering-plugin/device-passthrough-feasibility",
+      "line": "reverse-engineering-plugin/device-passthrough-feasibility: Use when asked \"can I pass through device X to a guest\" or \"alias physical"
+    },
+    {
+      "id": "reverse-engineering-plugin/embedded-os-feasibility",
+      "line": "reverse-engineering-plugin/embedded-os-feasibility: Use when auditing MMIO compatibility, closed driver blobs, or OS porting"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-dump-region-map",
+      "line": "reverse-engineering-plugin/firmware-dump-region-map: Use when handed a flash image and about to carve out the EC, a DXE driver"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-inplace-patch-safety",
+      "line": "reverse-engineering-plugin/firmware-inplace-patch-safety: Use when patching flash images, assembling hooks, or verifying invariants"
+    },
+    {
+      "id": "reverse-engineering-plugin/ghidra-headless-decompile",
+      "line": "reverse-engineering-plugin/ghidra-headless-decompile: Use when reverse-engineering a PE/ELF/firmware binary from the CLI \u2014 export"
+    },
+    {
+      "id": "reverse-engineering-plugin/re-deterministic-examiner",
+      "line": "reverse-engineering-plugin/re-deterministic-examiner: Use when reverse-engineering a packed/proprietary format and inferring a field"
+    },
+    {
+      "id": "reverse-engineering-plugin/sgx-sealed-secret-recovery",
+      "line": "reverse-engineering-plugin/sgx-sealed-secret-recovery: Use when reverse-engineering a feature whose key lives in an SGX enclave, when"
+    },
+    {
+      "id": "reverse-engineering-plugin/undocumented-isa-re",
+      "line": "reverse-engineering-plugin/undocumented-isa-re: Use when Ghidra or objdump fails on a secondary ISA or overlapping overlays"
+    },
+    {
+      "id": "reverse-engineering-plugin/zero-uart-live-probe",
+      "line": "reverse-engineering-plugin/zero-uart-live-probe: Use when UART, JTAG, or shell access is unavailable on a target device"
+    },
+    {
+      "id": "rust-plugin/cargo-dist",
+      "line": "rust-plugin/cargo-dist: Use when setting up dist-workspace.toml, pairing dist with release-please,"
+    },
+    {
+      "id": "rust-plugin/cargo-generate",
+      "line": "rust-plugin/cargo-generate: Use when bootstrapping a Rust or Bevy project from a template, or authoring one"
+    },
+    {
       "id": "rust-plugin/cargo-llvm-cov",
       "line": "rust-plugin/cargo-llvm-cov: Use when measuring coverage, enforcing thresholds, generating reports,"
     },
@@ -1305,7 +1661,7 @@
     },
     {
       "id": "rust-plugin/cargo-worktree-builds",
-      "line": "rust-plugin/cargo-worktree-builds: Use when running cargo/clippy/test in several worktrees concurrently, when"
+      "line": "rust-plugin/cargo-worktree-builds: Use when worktrees run cargo concurrently or rebuild deps N times"
     },
     {
       "id": "rust-plugin/clippy-advanced",
@@ -1313,15 +1669,19 @@
     },
     {
       "id": "rust-plugin/mockito-http-mocking",
-      "line": "rust-plugin/mockito-http-mocking: Use when mocking an HTTP API in Rust tests, when a wait-until-matched loop"
+      "line": "rust-plugin/mockito-http-mocking: Use when mocking an HTTP API, a matched() wait loop hangs, or tests hang under"
     },
     {
       "id": "rust-plugin/rust-development",
       "line": "rust-plugin/rust-development: Use when mentioning Rust, cargo, ownership, lifetimes, fearless concurrency,"
     },
     {
+      "id": "rust-plugin/rust-installable-cli",
+      "line": "rust-plugin/rust-installable-cli: Use when making a binary run outside its repo"
+    },
+    {
       "id": "session-plugin/session-distill",
-      "line": "session-plugin/session-distill: Use when capturing learnings, codifying workflow into .claude/rules,"
+      "line": "session-plugin/session-distill: Use when a session taught something worth keeping, or asked to distill or codify"
     },
     {
       "id": "session-plugin/session-end",
@@ -1330,6 +1690,10 @@
     {
       "id": "session-plugin/session-spinup",
       "line": "session-plugin/session-spinup: Use when user says spin up, what was I doing, or pick up where I left off"
+    },
+    {
+      "id": "session-plugin/session-workflow-capture",
+      "line": "session-plugin/session-workflow-capture: Use when a session ran Workflow scripts"
     },
     {
       "id": "session-plugin/session-wrap",
@@ -1342,6 +1706,10 @@
     {
       "id": "software-design-plugin/design-deep-modules",
       "line": "software-design-plugin/design-deep-modules: Use when designing a module/API, reviewing a class boundary, or reducing"
+    },
+    {
+      "id": "software-design-plugin/design-diy-vs-dependency",
+      "line": "software-design-plugin/design-diy-vs-dependency: Use when a task is about to install such a tool, or when auditing an existing"
     },
     {
       "id": "software-design-plugin/design-legacy-seams",
@@ -1361,7 +1729,7 @@
     },
     {
       "id": "taskwarrior-plugin/task-add",
-      "line": "taskwarrior-plugin/task-add: Use when adding coordination tasks, linking a blueprint WO, or mirroring"
+      "line": "taskwarrior-plugin/task-add: Use when logging cross-session follow-ups, confirming a project slug,"
     },
     {
       "id": "taskwarrior-plugin/task-bulk-ops",
@@ -1392,6 +1760,10 @@
       "line": "taskwarrior-plugin/task-status: Use when auditing queue health, orienting before a wave, or for standup"
     },
     {
+      "id": "taskwarrior-plugin/task-triage",
+      "line": "taskwarrior-plugin/task-triage: Use when triaging or cleaning up a large, outdated queue"
+    },
+    {
       "id": "terraform-plugin/infrastructure-terraform",
       "line": "terraform-plugin/infrastructure-terraform: Use when the user mentions Terraform, HCL, terraform plan/apply, tfstate, or IaC"
     },
@@ -1416,8 +1788,20 @@
       "line": "terraform-plugin/tfc-workspace-runs: Use when checking TFC status or listing runs by workspace. Requires TFE_TOKEN"
     },
     {
+      "id": "testing-plugin/benchmark-controls",
+      "line": "testing-plugin/benchmark-controls: Use when benchmarking, comparing timings, A/B runs, hyperfine"
+    },
+    {
+      "id": "testing-plugin/contract-fixture-mirror",
+      "line": "testing-plugin/contract-fixture-mirror: Use when two repos mirror a payload fixture or 'change both together' needs"
+    },
+    {
+      "id": "testing-plugin/measurement-controls",
+      "line": "testing-plugin/measurement-controls: Use when setting up an experiment or a metric says improved"
+    },
+    {
       "id": "testing-plugin/mutation-testing",
-      "line": "testing-plugin/mutation-testing: Use when finding weak tests that pass on mutated code, or improving test quality"
+      "line": "testing-plugin/mutation-testing: Use when checking that tests have teeth, or finding weak tests that pass"
     },
     {
       "id": "testing-plugin/odiff-image-diffing",
@@ -1436,36 +1820,44 @@
       "line": "testing-plugin/property-based-testing: Use when generating test data, finding edge cases, testing properties,"
     },
     {
+      "id": "testing-plugin/service-test-doubles",
+      "line": "testing-plugin/service-test-doubles: Use when code calls another service and tests hit the network or mock"
+    },
+    {
       "id": "testing-plugin/test-analyze",
       "line": "testing-plugin/test-analyze: Use when triaging failing tests, analyzing JUnit XML, planning fixes"
     },
     {
       "id": "testing-plugin/test-consult",
-      "line": "testing-plugin/test-consult: Use when asking about coverage gaps, test pyramid, framework selection"
+      "line": "testing-plugin/test-consult: Use when asking how to test X, about coverage gaps, or the test pyramid"
     },
     {
       "id": "testing-plugin/test-focus",
-      "line": "testing-plugin/test-focus: Use when iterating on a failing spec, headed/debug mode, or serial WebGL tests"
+      "line": "testing-plugin/test-focus: Use when running a single spec file, headed/debug mode, or serial single-worker"
     },
     {
       "id": "testing-plugin/test-full",
-      "line": "testing-plugin/test-full: Use when running all tests before a PR, generating coverage reports, or doing"
+      "line": "testing-plugin/test-full: Use when running all tests before a PR or commit, or generating a coverage"
+    },
+    {
+      "id": "testing-plugin/test-pyramid-audit",
+      "line": "testing-plugin/test-pyramid-audit: Use when auditing pyramid balance or an E2E-heavy suite"
     },
     {
       "id": "testing-plugin/test-quality-analysis",
-      "line": "testing-plugin/test-quality-analysis: Use when reviewing tests, improving test quality, or analyzing test"
+      "line": "testing-plugin/test-quality-analysis: Use when reviewing tests or analyzing test effectiveness and reliability"
     },
     {
       "id": "testing-plugin/test-quick",
-      "line": "testing-plugin/test-quick: Use when checking units after a change, running affected tests since last"
+      "line": "testing-plugin/test-quick: Use when checking units after a change, running tests affected since the last"
     },
     {
       "id": "testing-plugin/test-report",
-      "line": "testing-plugin/test-report: Use when checking test health, standup status, coverage summary, history,"
+      "line": "testing-plugin/test-report: Use when asked for current test status or standup health"
     },
     {
       "id": "testing-plugin/test-run",
-      "line": "testing-plugin/test-run: Use when running tests, targeting a file/pattern, running with coverage,"
+      "line": "testing-plugin/test-run: Use when asked to run the tests and no tier, single file, or fix cycle is named"
     },
     {
       "id": "testing-plugin/test-setup",
@@ -1477,11 +1869,19 @@
     },
     {
       "id": "testing-plugin/test-tier-selection",
-      "line": "testing-plugin/test-tier-selection: Use when running tests, discussing testing strategy, or after code"
+      "line": "testing-plugin/test-tier-selection: Use when deciding how much of the suite to run after a change"
+    },
+    {
+      "id": "testing-plugin/test-tripwire",
+      "line": "testing-plugin/test-tripwire: Use when deferring a fix until a list, limit or version changes \u2014 a failing test"
     },
     {
       "id": "testing-plugin/vitest-testing",
       "line": "testing-plugin/vitest-testing: Use when setting up tests for Vite projects, migrating from Jest, or needing"
+    },
+    {
+      "id": "tools-plugin/apptainer",
+      "line": "tools-plugin/apptainer: Use when running a CUDA tool without Docker, podman lacks GPU support, or a pull"
     },
     {
       "id": "tools-plugin/binary-analysis",
@@ -1540,12 +1940,20 @@
       "line": "tools-plugin/shell-expert: Use when writing shell scripts, pipes, command-line automation, or portable"
     },
     {
+      "id": "tools-plugin/terminal-output-styling",
+      "line": "tools-plugin/terminal-output-styling: Use when styling script, CLI, or TUI output"
+    },
+    {
       "id": "tools-plugin/yq-yaml-processing",
       "line": "tools-plugin/yq-yaml-processing: Use when parsing configs, modifying Kubernetes manifests or GitHub Actions"
     },
     {
+      "id": "tools-plugin/zsh-gotchas",
+      "line": "tools-plugin/zsh-gotchas: Use when a zsh command gives a wrong result, dumps variables or a tool seems"
+    },
+    {
       "id": "typescript-plugin/biome-tooling",
-      "line": "typescript-plugin/biome-tooling: Use when setting up formatting/linting or migrating from ESLint+Prettier"
+      "line": "typescript-plugin/biome-tooling: Use when setting up formatting/linting, moving a Biome 1.x config to 2.x,"
     },
     {
       "id": "typescript-plugin/bun-add",
@@ -1605,19 +2013,71 @@
     },
     {
       "id": "typescript-plugin/typescript-sentry",
-      "line": "typescript-plugin/typescript-sentry: Use when adding Sentry, instrumenting cron, or uploading sourcemaps"
+      "line": "typescript-plugin/typescript-sentry: Use when adding Sentry, upgrading it to v11, instrumenting cron, or uploading"
     },
     {
       "id": "typescript-plugin/typescript-strict",
       "line": "typescript-plugin/typescript-strict: Use when setting up TS or migrating to stricter type safety"
     },
     {
+      "id": "typescript-plugin/typescript-temporal",
+      "line": "typescript-plugin/typescript-temporal: Use when parsing, formatting or comparing dates, computing today, time zones"
+    },
+    {
+      "id": "video-plugin/video-add-music",
+      "line": "video-plugin/video-add-music: Use when adding music or a soundtrack to an MP4 without re-encoding video"
+    },
+    {
+      "id": "video-plugin/video-beat-glow",
+      "line": "video-plugin/video-beat-glow: Use when making a video's edges pulse to music"
+    },
+    {
+      "id": "video-plugin/video-chapters-youtube",
+      "line": "video-plugin/video-chapters-youtube: Use when writing a video's YouTube description"
+    },
+    {
+      "id": "video-plugin/video-demo-trailer",
+      "line": "video-plugin/video-demo-trailer: Use when making a trailer or showcase video of an app or game"
+    },
+    {
+      "id": "video-plugin/video-frame-review",
+      "line": "video-plugin/video-frame-review: Use when checking render timing or overlays"
+    },
+    {
+      "id": "video-plugin/video-karaoke",
+      "line": "video-plugin/video-karaoke: Use when adding sung lyrics with a hopping marker to a video"
+    },
+    {
+      "id": "video-plugin/video-thumbnail",
+      "line": "video-plugin/video-thumbnail: Use when choosing a video's thumbnail"
+    },
+    {
+      "id": "video-plugin/video-timeline-bar",
+      "line": "video-plugin/video-timeline-bar: Use when making a chaptered demo video seekable at a glance, or adding a title"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-bake-off",
+      "line": "workflow-orchestration-plugin/workflow-bake-off: Use when comparing competing designs or running A/B arms"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-checkpoint-refactor",
       "line": "workflow-orchestration-plugin/workflow-checkpoint-refactor: Use when refactoring spans 10+ files, needs phased rollout, or risks running out"
     },
     {
+      "id": "workflow-orchestration-plugin/workflow-implement-verify",
+      "line": "workflow-orchestration-plugin/workflow-implement-verify: Use when asked to implement several issues, a spec or milestones in parallel,"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-interrupted-run-recovery",
+      "line": "workflow-orchestration-plugin/workflow-interrupted-run-recovery: Use when a run reports agents_error after a session limit, kill, or crash"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-preflight",
-      "line": "workflow-orchestration-plugin/workflow-preflight: Use when starting an issue or fix to verify remote state, check for existing"
+      "line": "workflow-orchestration-plugin/workflow-preflight: Use when starting an issue or fix, or before fanning out agents, to check remote"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-scale-budget",
+      "line": "workflow-orchestration-plugin/workflow-scale-budget: Use when proposing a fan-out, or asked 'is the workflow stuck' or 'what did"
     },
     {
       "id": "workflow-orchestration-plugin/workflow-verify-before-filing",
@@ -1626,6 +2086,14 @@
     {
       "id": "workflow-orchestration-plugin/workflow-wave-dispatch",
       "line": "workflow-orchestration-plugin/workflow-wave-dispatch: Use when planning multi-step work, fixing parallel-dispatch order, or gating"
+    },
+    {
+      "id": "youtube-plugin/youtube-studio-share",
+      "line": "youtube-plugin/youtube-studio-share: Use when a video must be org-only"
+    },
+    {
+      "id": "youtube-plugin/youtube-upload",
+      "line": "youtube-plugin/youtube-upload: Use when publishing or retitling a YouTube video"
     }
   ]
 }

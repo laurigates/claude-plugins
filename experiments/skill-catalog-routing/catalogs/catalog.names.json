@@ -1,7 +1,7 @@
 {
   "variant": "names",
-  "source_sha": "0ed1791a1abb10ba687ae115adf637b9f5b9cc59",
-  "skill_count": 406,
+  "source_sha": "9b64c060e001b317f410ee4d0bdf848b71cc65cb",
+  "skill_count": 523,
   "entries": [
     {
       "id": "accessibility-plugin/accessibility-implementation",
@@ -16,8 +16,20 @@
       "line": "agent-patterns-plugin/adversarial-review"
     },
     {
+      "id": "agent-patterns-plugin/agent-cli-worktree-safety",
+      "line": "agent-patterns-plugin/agent-cli-worktree-safety"
+    },
+    {
       "id": "agent-patterns-plugin/agent-teams",
       "line": "agent-patterns-plugin/agent-teams"
+    },
+    {
+      "id": "agent-patterns-plugin/agy-headless",
+      "line": "agent-patterns-plugin/agy-headless"
+    },
+    {
+      "id": "agent-patterns-plugin/browser-secret-handoff",
+      "line": "agent-patterns-plugin/browser-secret-handoff"
     },
     {
       "id": "agent-patterns-plugin/cold-read-gate",
@@ -38,6 +50,18 @@
     {
       "id": "agent-patterns-plugin/expose-tunable-knob",
       "line": "agent-patterns-plugin/expose-tunable-knob"
+    },
+    {
+      "id": "agent-patterns-plugin/harness-tool-errors",
+      "line": "agent-patterns-plugin/harness-tool-errors"
+    },
+    {
+      "id": "agent-patterns-plugin/in-app-feedback-loop",
+      "line": "agent-patterns-plugin/in-app-feedback-loop"
+    },
+    {
+      "id": "agent-patterns-plugin/local-run-handoff",
+      "line": "agent-patterns-plugin/local-run-handoff"
     },
     {
       "id": "agent-patterns-plugin/mcp-code-execution",
@@ -64,6 +88,10 @@
       "line": "agent-patterns-plugin/meta-context-diet"
     },
     {
+      "id": "agent-patterns-plugin/meta-local-notes",
+      "line": "agent-patterns-plugin/meta-local-notes"
+    },
+    {
       "id": "agent-patterns-plugin/meta-promote",
       "line": "agent-patterns-plugin/meta-promote"
     },
@@ -80,6 +108,18 @@
       "line": "agent-patterns-plugin/plugin-settings"
     },
     {
+      "id": "agent-patterns-plugin/probe-input-integrity",
+      "line": "agent-patterns-plugin/probe-input-integrity"
+    },
+    {
+      "id": "agent-patterns-plugin/tool-result-traps",
+      "line": "agent-patterns-plugin/tool-result-traps"
+    },
+    {
+      "id": "agent-patterns-plugin/user-command-handoff",
+      "line": "agent-patterns-plugin/user-command-handoff"
+    },
+    {
       "id": "agent-patterns-plugin/verify-before-plan",
       "line": "agent-patterns-plugin/verify-before-plan"
     },
@@ -92,8 +132,40 @@
       "line": "agents-plugin/agents-analyze"
     },
     {
+      "id": "android-play-plugin/play-bootstrap",
+      "line": "android-play-plugin/play-bootstrap"
+    },
+    {
+      "id": "android-play-plugin/play-console",
+      "line": "android-play-plugin/play-console"
+    },
+    {
+      "id": "android-play-plugin/play-listing",
+      "line": "android-play-plugin/play-listing"
+    },
+    {
+      "id": "android-play-plugin/play-release",
+      "line": "android-play-plugin/play-release"
+    },
+    {
+      "id": "android-play-plugin/play-status",
+      "line": "android-play-plugin/play-status"
+    },
+    {
       "id": "api-plugin/api-testing",
       "line": "api-plugin/api-testing"
+    },
+    {
+      "id": "api-plugin/web-form-replay",
+      "line": "api-plugin/web-form-replay"
+    },
+    {
+      "id": "audio-plugin/audio-local-generation",
+      "line": "audio-plugin/audio-local-generation"
+    },
+    {
+      "id": "audio-plugin/audio-mlx-eval",
+      "line": "audio-plugin/audio-mlx-eval"
     },
     {
       "id": "bevy-plugin/bevy-ecs-patterns",
@@ -102,6 +174,34 @@
     {
       "id": "bevy-plugin/bevy-game-engine",
       "line": "bevy-plugin/bevy-game-engine"
+    },
+    {
+      "id": "bios-plugin/bios-capsule-install",
+      "line": "bios-plugin/bios-capsule-install"
+    },
+    {
+      "id": "bios-plugin/bios-external-programmer",
+      "line": "bios-plugin/bios-external-programmer"
+    },
+    {
+      "id": "bios-plugin/bios-firmware-fetch",
+      "line": "bios-plugin/bios-firmware-fetch"
+    },
+    {
+      "id": "bios-plugin/bios-flash-protection-audit",
+      "line": "bios-plugin/bios-flash-protection-audit"
+    },
+    {
+      "id": "bios-plugin/bios-setup-variables",
+      "line": "bios-plugin/bios-setup-variables"
+    },
+    {
+      "id": "bios-plugin/bios-update-diff",
+      "line": "bios-plugin/bios-update-diff"
+    },
+    {
+      "id": "bios-plugin/ec-firmware-analysis",
+      "line": "bios-plugin/ec-firmware-analysis"
     },
     {
       "id": "blog-plugin/blog-post",
@@ -252,6 +352,10 @@
       "line": "blueprint-plugin/feature-tracking"
     },
     {
+      "id": "cloud-plugin/gcp-throwaway-vm",
+      "line": "cloud-plugin/gcp-throwaway-vm"
+    },
+    {
       "id": "code-quality-plugin/ast-grep-search",
       "line": "code-quality-plugin/ast-grep-search"
     },
@@ -268,6 +372,10 @@
       "line": "code-quality-plugin/code-complexity"
     },
     {
+      "id": "code-quality-plugin/code-context-leakage",
+      "line": "code-quality-plugin/code-context-leakage"
+    },
+    {
       "id": "code-quality-plugin/code-dead-code",
       "line": "code-quality-plugin/code-dead-code"
     },
@@ -276,12 +384,20 @@
       "line": "code-quality-plugin/code-dep-audit"
     },
     {
+      "id": "code-quality-plugin/code-derived-facts",
+      "line": "code-quality-plugin/code-derived-facts"
+    },
+    {
       "id": "code-quality-plugin/code-docs-quality",
       "line": "code-quality-plugin/code-docs-quality"
     },
     {
       "id": "code-quality-plugin/code-hidden-failures",
       "line": "code-quality-plugin/code-hidden-failures"
+    },
+    {
+      "id": "code-quality-plugin/code-license-position",
+      "line": "code-quality-plugin/code-license-position"
     },
     {
       "id": "code-quality-plugin/code-lint",
@@ -300,8 +416,16 @@
       "line": "code-quality-plugin/code-review-checklist"
     },
     {
+      "id": "code-quality-plugin/code-scaffold-backport",
+      "line": "code-quality-plugin/code-scaffold-backport"
+    },
+    {
       "id": "code-quality-plugin/code-test-quality",
       "line": "code-quality-plugin/code-test-quality"
+    },
+    {
+      "id": "code-quality-plugin/code-vibe-check",
+      "line": "code-quality-plugin/code-vibe-check"
     },
     {
       "id": "code-quality-plugin/debugging-methodology",
@@ -438,6 +562,10 @@
     {
       "id": "configure-plugin/configure-claude-plugins",
       "line": "configure-plugin/configure-claude-plugins"
+    },
+    {
+      "id": "configure-plugin/configure-completions",
+      "line": "configure-plugin/configure-completions"
     },
     {
       "id": "configure-plugin/configure-container",
@@ -648,8 +776,16 @@
       "line": "documentation-plugin/claude-blog-sources"
     },
     {
+      "id": "documentation-plugin/docs-claim-hygiene",
+      "line": "documentation-plugin/docs-claim-hygiene"
+    },
+    {
       "id": "documentation-plugin/docs-decommission",
       "line": "documentation-plugin/docs-decommission"
+    },
+    {
+      "id": "documentation-plugin/docs-fetch-fallbacks",
+      "line": "documentation-plugin/docs-fetch-fallbacks"
     },
     {
       "id": "documentation-plugin/docs-generate",
@@ -660,8 +796,32 @@
       "line": "documentation-plugin/docs-latex"
     },
     {
+      "id": "documentation-plugin/docs-reference-check",
+      "line": "documentation-plugin/docs-reference-check"
+    },
+    {
+      "id": "documentation-plugin/docs-single-source",
+      "line": "documentation-plugin/docs-single-source"
+    },
+    {
       "id": "documentation-plugin/docs-sync",
       "line": "documentation-plugin/docs-sync"
+    },
+    {
+      "id": "documentation-plugin/docs-verify-machine-facts",
+      "line": "documentation-plugin/docs-verify-machine-facts"
+    },
+    {
+      "id": "documentation-plugin/public-export-sanitization",
+      "line": "documentation-plugin/public-export-sanitization"
+    },
+    {
+      "id": "embedded-plugin/embedded-toolchain-verification",
+      "line": "embedded-plugin/embedded-toolchain-verification"
+    },
+    {
+      "id": "evaluate-plugin/evaluate-context-engineering",
+      "line": "evaluate-plugin/evaluate-context-engineering"
     },
     {
       "id": "evaluate-plugin/evaluate-improve",
@@ -700,6 +860,10 @@
       "line": "finops-plugin/finops-compare"
     },
     {
+      "id": "finops-plugin/finops-cost-optimize",
+      "line": "finops-plugin/finops-cost-optimize"
+    },
+    {
       "id": "finops-plugin/finops-overview",
       "line": "finops-plugin/finops-overview"
     },
@@ -732,12 +896,12 @@
       "line": "git-plugin/deadbranch"
     },
     {
-      "id": "git-plugin/gh-cli-agentic",
-      "line": "git-plugin/gh-cli-agentic"
+      "id": "git-plugin/external-pr-trust",
+      "line": "git-plugin/external-pr-trust"
     },
     {
-      "id": "git-plugin/gh-workflow-monitoring",
-      "line": "git-plugin/gh-workflow-monitoring"
+      "id": "git-plugin/gh-cli-agentic",
+      "line": "git-plugin/gh-cli-agentic"
     },
     {
       "id": "git-plugin/git-api-pr",
@@ -796,6 +960,10 @@
       "line": "git-plugin/git-issue"
     },
     {
+      "id": "git-plugin/git-issue-converge",
+      "line": "git-plugin/git-issue-converge"
+    },
+    {
       "id": "git-plugin/git-issue-hierarchy",
       "line": "git-plugin/git-issue-hierarchy"
     },
@@ -804,8 +972,24 @@
       "line": "git-plugin/git-issue-manage"
     },
     {
+      "id": "git-plugin/git-issue-scoping",
+      "line": "git-plugin/git-issue-scoping"
+    },
+    {
+      "id": "git-plugin/git-local-hazards",
+      "line": "git-plugin/git-local-hazards"
+    },
+    {
       "id": "git-plugin/git-maintain",
       "line": "git-plugin/git-maintain"
+    },
+    {
+      "id": "git-plugin/git-merge-driver",
+      "line": "git-plugin/git-merge-driver"
+    },
+    {
+      "id": "git-plugin/git-merge-hazards",
+      "line": "git-plugin/git-merge-hazards"
     },
     {
       "id": "git-plugin/git-pr",
@@ -814,6 +998,10 @@
     {
       "id": "git-plugin/git-pr-feedback",
       "line": "git-plugin/git-pr-feedback"
+    },
+    {
+      "id": "git-plugin/git-pr-sweep",
+      "line": "git-plugin/git-pr-sweep"
     },
     {
       "id": "git-plugin/git-pr-sync-check",
@@ -832,6 +1020,14 @@
       "line": "git-plugin/git-rebase-patterns"
     },
     {
+      "id": "git-plugin/git-recover",
+      "line": "git-plugin/git-recover"
+    },
+    {
+      "id": "git-plugin/git-repo-delete-check",
+      "line": "git-plugin/git-repo-delete-check"
+    },
+    {
       "id": "git-plugin/git-repo-detection",
       "line": "git-plugin/git-repo-detection"
     },
@@ -840,8 +1036,16 @@
       "line": "git-plugin/git-security-checks"
     },
     {
+      "id": "git-plugin/git-stacked-prs",
+      "line": "git-plugin/git-stacked-prs"
+    },
+    {
       "id": "git-plugin/git-triage",
       "line": "git-plugin/git-triage"
+    },
+    {
+      "id": "git-plugin/git-upstream-fix-check",
+      "line": "git-plugin/git-upstream-fix-check"
     },
     {
       "id": "git-plugin/git-upstream-pr",
@@ -852,8 +1056,16 @@
       "line": "git-plugin/git-upstream-pr-diverged"
     },
     {
+      "id": "git-plugin/github-comment-content",
+      "line": "git-plugin/github-comment-content"
+    },
+    {
       "id": "git-plugin/github-issue-autodetect",
       "line": "git-plugin/github-issue-autodetect"
+    },
+    {
+      "id": "git-plugin/github-issue-search",
+      "line": "git-plugin/github-issue-search"
     },
     {
       "id": "git-plugin/github-issue-writing",
@@ -868,6 +1080,18 @@
       "line": "git-plugin/github-pr-title"
     },
     {
+      "id": "git-plugin/github-review-suggestions",
+      "line": "git-plugin/github-review-suggestions"
+    },
+    {
+      "id": "git-plugin/github-social-preview",
+      "line": "git-plugin/github-social-preview"
+    },
+    {
+      "id": "git-plugin/maintainer-lens",
+      "line": "git-plugin/maintainer-lens"
+    },
+    {
       "id": "git-plugin/release-please-configuration",
       "line": "git-plugin/release-please-configuration"
     },
@@ -880,8 +1104,28 @@
       "line": "git-plugin/release-please-protection"
     },
     {
+      "id": "git-plugin/upstream-pr-contribution",
+      "line": "git-plugin/upstream-pr-contribution"
+    },
+    {
+      "id": "git-plugin/worktree-stale-base-merge",
+      "line": "git-plugin/worktree-stale-base-merge"
+    },
+    {
+      "id": "github-actions-plugin/actions-billing-usage",
+      "line": "github-actions-plugin/actions-billing-usage"
+    },
+    {
+      "id": "github-actions-plugin/ai-review-max-turns",
+      "line": "github-actions-plugin/ai-review-max-turns"
+    },
+    {
       "id": "github-actions-plugin/claude-code-github-workflows",
       "line": "github-actions-plugin/claude-code-github-workflows"
+    },
+    {
+      "id": "github-actions-plugin/gh-workflow-monitoring",
+      "line": "github-actions-plugin/gh-workflow-monitoring"
     },
     {
       "id": "github-actions-plugin/github-actions-auth-security",
@@ -896,16 +1140,16 @@
       "line": "github-actions-plugin/github-actions-mcp-config"
     },
     {
-      "id": "github-actions-plugin/github-issue-search",
-      "line": "github-actions-plugin/github-issue-search"
-    },
-    {
-      "id": "github-actions-plugin/github-social-preview",
-      "line": "github-actions-plugin/github-social-preview"
-    },
-    {
       "id": "github-actions-plugin/github-workflow-auto-fix",
       "line": "github-actions-plugin/github-workflow-auto-fix"
+    },
+    {
+      "id": "github-actions-plugin/multirepo-ci-cd",
+      "line": "github-actions-plugin/multirepo-ci-cd"
+    },
+    {
+      "id": "github-actions-plugin/release-artifact-verification",
+      "line": "github-actions-plugin/release-artifact-verification"
     },
     {
       "id": "github-actions-plugin/workflow-dev",
@@ -956,6 +1200,22 @@
       "line": "home-assistant-plugin/ha-validate"
     },
     {
+      "id": "homebrew-plugin/homebrew-core-eligibility",
+      "line": "homebrew-plugin/homebrew-core-eligibility"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-formula-authoring",
+      "line": "homebrew-plugin/homebrew-formula-authoring"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-publish-from-ci",
+      "line": "homebrew-plugin/homebrew-publish-from-ci"
+    },
+    {
+      "id": "homebrew-plugin/homebrew-tap",
+      "line": "homebrew-plugin/homebrew-tap"
+    },
+    {
       "id": "hooks-plugin/hooks-configuration",
       "line": "hooks-plugin/hooks-configuration"
     },
@@ -970,6 +1230,34 @@
     {
       "id": "hooks-plugin/hooks-session-start-hook",
       "line": "hooks-plugin/hooks-session-start-hook"
+    },
+    {
+      "id": "kernel-plugin/kernel-list-report",
+      "line": "kernel-plugin/kernel-list-report"
+    },
+    {
+      "id": "kernel-plugin/kernel-lore-search",
+      "line": "kernel-plugin/kernel-lore-search"
+    },
+    {
+      "id": "kernel-plugin/kernel-repro-harness",
+      "line": "kernel-plugin/kernel-repro-harness"
+    },
+    {
+      "id": "kernel-plugin/kernel-source-history",
+      "line": "kernel-plugin/kernel-source-history"
+    },
+    {
+      "id": "kitty-plugin/kitty-remote-control",
+      "line": "kitty-plugin/kitty-remote-control"
+    },
+    {
+      "id": "kitty-plugin/kitty-session-persistence",
+      "line": "kitty-plugin/kitty-session-persistence"
+    },
+    {
+      "id": "kitty-plugin/kitty-show-image",
+      "line": "kitty-plugin/kitty-show-image"
     },
     {
       "id": "kubernetes-plugin/argocd-login",
@@ -1020,12 +1308,16 @@
       "line": "langchain-plugin/langgraph-agents"
     },
     {
-      "id": "macos-plugin/endpoint-security-cpu",
-      "line": "macos-plugin/endpoint-security-cpu"
+      "id": "linux-plugin/linux-battery-drain",
+      "line": "linux-plugin/linux-battery-drain"
     },
     {
-      "id": "macos-plugin/kitty-session-persistence",
-      "line": "macos-plugin/kitty-session-persistence"
+      "id": "linux-plugin/linux-disk-usage",
+      "line": "linux-plugin/linux-disk-usage"
+    },
+    {
+      "id": "macos-plugin/endpoint-security-cpu",
+      "line": "macos-plugin/endpoint-security-cpu"
     },
     {
       "id": "macos-plugin/launchservices-health",
@@ -1076,6 +1368,10 @@
       "line": "migration-patterns-plugin/shadow-mode"
     },
     {
+      "id": "migration-patterns-plugin/tool-migration-cutover",
+      "line": "migration-patterns-plugin/tool-migration-cutover"
+    },
+    {
       "id": "networking-plugin/dns-tools",
       "line": "networking-plugin/dns-tools"
     },
@@ -1098,6 +1394,10 @@
     {
       "id": "networking-plugin/network-discovery",
       "line": "networking-plugin/network-discovery"
+    },
+    {
+      "id": "networking-plugin/network-health-check",
+      "line": "networking-plugin/network-health-check"
     },
     {
       "id": "networking-plugin/network-monitoring",
@@ -1220,6 +1520,10 @@
       "line": "prompt-engineering-plugin/prompt-engineering-ground-response"
     },
     {
+      "id": "prose-plugin/prose-check",
+      "line": "prose-plugin/prose-check"
+    },
+    {
       "id": "prose-plugin/prose-distill",
       "line": "prose-plugin/prose-distill"
     },
@@ -1264,6 +1568,10 @@
       "line": "python-plugin/ty-type-checking"
     },
     {
+      "id": "python-plugin/typer-cli-completion",
+      "line": "python-plugin/typer-cli-completion"
+    },
+    {
       "id": "python-plugin/uv-advanced-dependencies",
       "line": "python-plugin/uv-advanced-dependencies"
     },
@@ -1290,6 +1598,54 @@
     {
       "id": "python-plugin/vulture-dead-code",
       "line": "python-plugin/vulture-dead-code"
+    },
+    {
+      "id": "reverse-engineering-plugin/acpi-table-re",
+      "line": "reverse-engineering-plugin/acpi-table-re"
+    },
+    {
+      "id": "reverse-engineering-plugin/device-passthrough-feasibility",
+      "line": "reverse-engineering-plugin/device-passthrough-feasibility"
+    },
+    {
+      "id": "reverse-engineering-plugin/embedded-os-feasibility",
+      "line": "reverse-engineering-plugin/embedded-os-feasibility"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-dump-region-map",
+      "line": "reverse-engineering-plugin/firmware-dump-region-map"
+    },
+    {
+      "id": "reverse-engineering-plugin/firmware-inplace-patch-safety",
+      "line": "reverse-engineering-plugin/firmware-inplace-patch-safety"
+    },
+    {
+      "id": "reverse-engineering-plugin/ghidra-headless-decompile",
+      "line": "reverse-engineering-plugin/ghidra-headless-decompile"
+    },
+    {
+      "id": "reverse-engineering-plugin/re-deterministic-examiner",
+      "line": "reverse-engineering-plugin/re-deterministic-examiner"
+    },
+    {
+      "id": "reverse-engineering-plugin/sgx-sealed-secret-recovery",
+      "line": "reverse-engineering-plugin/sgx-sealed-secret-recovery"
+    },
+    {
+      "id": "reverse-engineering-plugin/undocumented-isa-re",
+      "line": "reverse-engineering-plugin/undocumented-isa-re"
+    },
+    {
+      "id": "reverse-engineering-plugin/zero-uart-live-probe",
+      "line": "reverse-engineering-plugin/zero-uart-live-probe"
+    },
+    {
+      "id": "rust-plugin/cargo-dist",
+      "line": "rust-plugin/cargo-dist"
+    },
+    {
+      "id": "rust-plugin/cargo-generate",
+      "line": "rust-plugin/cargo-generate"
     },
     {
       "id": "rust-plugin/cargo-llvm-cov",
@@ -1320,6 +1676,10 @@
       "line": "rust-plugin/rust-development"
     },
     {
+      "id": "rust-plugin/rust-installable-cli",
+      "line": "rust-plugin/rust-installable-cli"
+    },
+    {
       "id": "session-plugin/session-distill",
       "line": "session-plugin/session-distill"
     },
@@ -1332,6 +1692,10 @@
       "line": "session-plugin/session-spinup"
     },
     {
+      "id": "session-plugin/session-workflow-capture",
+      "line": "session-plugin/session-workflow-capture"
+    },
+    {
       "id": "session-plugin/session-wrap",
       "line": "session-plugin/session-wrap"
     },
@@ -1342,6 +1706,10 @@
     {
       "id": "software-design-plugin/design-deep-modules",
       "line": "software-design-plugin/design-deep-modules"
+    },
+    {
+      "id": "software-design-plugin/design-diy-vs-dependency",
+      "line": "software-design-plugin/design-diy-vs-dependency"
     },
     {
       "id": "software-design-plugin/design-legacy-seams",
@@ -1392,6 +1760,10 @@
       "line": "taskwarrior-plugin/task-status"
     },
     {
+      "id": "taskwarrior-plugin/task-triage",
+      "line": "taskwarrior-plugin/task-triage"
+    },
+    {
       "id": "terraform-plugin/infrastructure-terraform",
       "line": "terraform-plugin/infrastructure-terraform"
     },
@@ -1416,6 +1788,18 @@
       "line": "terraform-plugin/tfc-workspace-runs"
     },
     {
+      "id": "testing-plugin/benchmark-controls",
+      "line": "testing-plugin/benchmark-controls"
+    },
+    {
+      "id": "testing-plugin/contract-fixture-mirror",
+      "line": "testing-plugin/contract-fixture-mirror"
+    },
+    {
+      "id": "testing-plugin/measurement-controls",
+      "line": "testing-plugin/measurement-controls"
+    },
+    {
       "id": "testing-plugin/mutation-testing",
       "line": "testing-plugin/mutation-testing"
     },
@@ -1436,6 +1820,10 @@
       "line": "testing-plugin/property-based-testing"
     },
     {
+      "id": "testing-plugin/service-test-doubles",
+      "line": "testing-plugin/service-test-doubles"
+    },
+    {
       "id": "testing-plugin/test-analyze",
       "line": "testing-plugin/test-analyze"
     },
@@ -1450,6 +1838,10 @@
     {
       "id": "testing-plugin/test-full",
       "line": "testing-plugin/test-full"
+    },
+    {
+      "id": "testing-plugin/test-pyramid-audit",
+      "line": "testing-plugin/test-pyramid-audit"
     },
     {
       "id": "testing-plugin/test-quality-analysis",
@@ -1480,8 +1872,16 @@
       "line": "testing-plugin/test-tier-selection"
     },
     {
+      "id": "testing-plugin/test-tripwire",
+      "line": "testing-plugin/test-tripwire"
+    },
+    {
       "id": "testing-plugin/vitest-testing",
       "line": "testing-plugin/vitest-testing"
+    },
+    {
+      "id": "tools-plugin/apptainer",
+      "line": "tools-plugin/apptainer"
     },
     {
       "id": "tools-plugin/binary-analysis",
@@ -1540,8 +1940,16 @@
       "line": "tools-plugin/shell-expert"
     },
     {
+      "id": "tools-plugin/terminal-output-styling",
+      "line": "tools-plugin/terminal-output-styling"
+    },
+    {
       "id": "tools-plugin/yq-yaml-processing",
       "line": "tools-plugin/yq-yaml-processing"
+    },
+    {
+      "id": "tools-plugin/zsh-gotchas",
+      "line": "tools-plugin/zsh-gotchas"
     },
     {
       "id": "typescript-plugin/biome-tooling",
@@ -1612,12 +2020,64 @@
       "line": "typescript-plugin/typescript-strict"
     },
     {
+      "id": "typescript-plugin/typescript-temporal",
+      "line": "typescript-plugin/typescript-temporal"
+    },
+    {
+      "id": "video-plugin/video-add-music",
+      "line": "video-plugin/video-add-music"
+    },
+    {
+      "id": "video-plugin/video-beat-glow",
+      "line": "video-plugin/video-beat-glow"
+    },
+    {
+      "id": "video-plugin/video-chapters-youtube",
+      "line": "video-plugin/video-chapters-youtube"
+    },
+    {
+      "id": "video-plugin/video-demo-trailer",
+      "line": "video-plugin/video-demo-trailer"
+    },
+    {
+      "id": "video-plugin/video-frame-review",
+      "line": "video-plugin/video-frame-review"
+    },
+    {
+      "id": "video-plugin/video-karaoke",
+      "line": "video-plugin/video-karaoke"
+    },
+    {
+      "id": "video-plugin/video-thumbnail",
+      "line": "video-plugin/video-thumbnail"
+    },
+    {
+      "id": "video-plugin/video-timeline-bar",
+      "line": "video-plugin/video-timeline-bar"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-bake-off",
+      "line": "workflow-orchestration-plugin/workflow-bake-off"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-checkpoint-refactor",
       "line": "workflow-orchestration-plugin/workflow-checkpoint-refactor"
     },
     {
+      "id": "workflow-orchestration-plugin/workflow-implement-verify",
+      "line": "workflow-orchestration-plugin/workflow-implement-verify"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-interrupted-run-recovery",
+      "line": "workflow-orchestration-plugin/workflow-interrupted-run-recovery"
+    },
+    {
       "id": "workflow-orchestration-plugin/workflow-preflight",
       "line": "workflow-orchestration-plugin/workflow-preflight"
+    },
+    {
+      "id": "workflow-orchestration-plugin/workflow-scale-budget",
+      "line": "workflow-orchestration-plugin/workflow-scale-budget"
     },
     {
       "id": "workflow-orchestration-plugin/workflow-verify-before-filing",
@@ -1626,6 +2086,14 @@
     {
       "id": "workflow-orchestration-plugin/workflow-wave-dispatch",
       "line": "workflow-orchestration-plugin/workflow-wave-dispatch"
+    },
+    {
+      "id": "youtube-plugin/youtube-studio-share",
+      "line": "youtube-plugin/youtube-studio-share"
+    },
+    {
+      "id": "youtube-plugin/youtube-upload",
+      "line": "youtube-plugin/youtube-upload"
     }
   ]
 }
