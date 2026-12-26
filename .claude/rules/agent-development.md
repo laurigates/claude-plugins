@@ -173,7 +173,7 @@ Distinct from nesting depth above, Claude Code also caps how many subagents may 
 
 ## Model Selection for Agents
 
-**Pick the model by task shape, and make the pick explicit.** The working premise is that on the 5.5 generation Sonnet and Haiku are close enough to Opus on bounded work that a blanket Opus minimum overpays for it. The old minimum rested on Opus at low effort beating Sonnet at high effort, measured on Opus 4.8 / Sonnet 4.6 and not re-measured on 5.5 (#3116 calibrates the tiers below). The concern behind it stays: a subagent's output re-enters the main loop as a tool result, so a weaker model's output needs a check that a wrong answer cannot pass. The tiers encode where that check exists.
+**Pick the model by task shape, and make the pick explicit.** On bounded work with a skill to follow, Sonnet 5.6 passed every golden-set run Opus 5.6 passed (294 of 294) at half the price, and Haiku 5.5 passed 98% at about 1/35 of it (2026-12, `docs/benchmarks/2026-12-model-tiers/`), so a blanket Opus minimum overpays there. Those cases were too easy to rank Sonnet against Opus, so they do not move the judgement tier. The concern behind the old minimum stays: a subagent's output re-enters the main loop as a tool result, so a weaker model's output needs a check that a wrong answer cannot pass. The tiers encode where that check exists.
 
 | Tier | Model | Fits | Requirement |
 |------|-------|------|-------------|
@@ -191,7 +191,7 @@ Distinct from nesting depth above, Claude Code also caps how many subagents may 
 - A **workflow `agent()` stage** that is mechanical and feeds a stronger stage or a script that would notice a bad result, with an explicit `effort` (`scripts/check-workflow-js-model.sh`). Noticing has to cover omission too: a stage whose dropped item never reaches a later stage (an extraction lane, a filter or triage that discards) stays on a stronger model, because nothing downstream can see what it left out.
 - `.github/workflows` invocations only per workflow, after a replay passes (`workflow-model-effort.md`).
 
-**Existing agents keep `model: opus`.** Moving one down a tier is a per-agent change backed by a Tier 2 matrix run or a replay against its opus output (`skill-evaluation.md`); the 2026-10 audit left `search-replace` and `test-runner` as needs-test. `effort:` remains a cost lever within any tier: `effort: low` for mechanical work on the model you picked.
+**Existing agents keep `model: opus`.** Moving one down a tier is a per-agent change backed by a Tier 2 matrix run or a replay against its opus output (`skill-evaluation.md`). Two were measured on Haiku 5.5 in 2026-12 (#3017): `test-runner` passed 36 of 36 runs, so a caller may dispatch it with `Agent(model: 'haiku')`; `search-replace` failed 6 of 30 while reporting success (it dropped a space beside the renamed name) and stays on opus. To cut cost, change the model first: `low` against `medium` effort saved 5% at most on short tasks. Higher levels were not measured.
 
 **`inherit` is not used for plugin agents.** It hides the pick and ties the agent's quality and cost to whatever session calls it. `scripts/check-agent-model.sh` accepts `opus`, `fable`, `sonnet` with an explicit `effort:`, and `haiku` in the lean-reader shape.
 

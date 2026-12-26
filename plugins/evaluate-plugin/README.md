@@ -193,6 +193,8 @@ To compare **models** rather than skills (which model to delegate a piece of
 work to, at what cost), use `scripts/model-compare/`. The 2026-10 run on Haiku,
 Sonnet and Opus 5.5 is written up in
 [`docs/benchmarks/2026-10-model-comparison/`](../../docs/benchmarks/2026-10-model-comparison/).
+The 2026-12 run of the golden set with `scripts/run_model_matrix.py` is in
+[`docs/benchmarks/2026-12-model-tiers/`](../../docs/benchmarks/2026-12-model-tiers/).
 
 The two weak-model gates are complementary: `/evaluate:legibility` reads a
 SKILL.md cold (comprehension), while `/evaluate:matrix` runs it on a weak model
