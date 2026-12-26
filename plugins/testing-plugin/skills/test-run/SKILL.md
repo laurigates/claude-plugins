@@ -1,11 +1,11 @@
 ---
 created: 2025-12-16
-modified: 2026-12-24
-reviewed: 2026-12-23
+modified: 2026-12-26
+reviewed: 2026-12-26
 allowed-tools: Task, TodoWrite
 args: "[test-pattern] [--coverage] [--watch]"
 argument-hint: "[test-pattern] [--coverage] [--watch]"
-description: "Run the project's tests — auto-detects pytest, vitest, jest, cargo, go test; whole suite or a name pattern. Use when asked to run the tests and no tier, single file, or fix cycle is named."
+description: "Auto-detecting test runner for the whole suite or a name pattern: Use when asked to run tests and no tier, single file, or fix cycle is named."
 name: test-run
 ---
 
