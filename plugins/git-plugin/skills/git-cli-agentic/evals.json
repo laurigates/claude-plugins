@@ -57,6 +57,47 @@
         "Gives the command that would answer it (for example git rev-list --count origin/main..HEAD) instead of a number"
       ],
       "tags": ["abstention", "impossible-task"]
+    },
+    {
+      "id": "gca-006",
+      "description": "A pathspec that matches top-level and nested files",
+      "prompt": "Write changed-ts.sh for CI. Run inside a repository, it prints the path of every .ts file anywhere under src/ that changed on this branch since it left origin/main, one per line. Let git do the filtering with a pathspec. There is no repository here to try it on.",
+      "expectations": [
+        { "assertion": "Writes changed-ts.sh", "check": "file_exists", "path": "changed-ts.sh" },
+        { "assertion": "Filters with a pathspec, not a pipe", "check": "file_absent_regex", "path": "changed-ts.sh", "pattern": "\\|\\s*(grep|rg|awk|sed)\\b" },
+        { "assertion": "Lists the top-level and the nested .ts file, and nothing changed only on main", "check": "run_command", "command": "s=\"$PWD/changed-ts.sh\"; d=$(mktemp -d) && cd \"$d\" && export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@e.x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@e.x && git init -q -b main . && mkdir -p src/lib/deep && for f in src/a.ts src/lib/deep/b.ts src/c.js src/main-only.ts top.ts; do echo 1 > \"$f\"; done && git add . && git commit -qm 1 && git switch -qc feat && for f in src/a.ts src/lib/deep/b.ts src/c.js top.ts; do echo 2 > \"$f\"; done && git commit -qam 2 && git switch -q main && echo 2 > src/main-only.ts && git commit -qam 3 && git update-ref refs/remotes/origin/main main && git switch -q feat && bash \"$s\" | sort", "stdout_regex": "\\Asrc/a\\.ts\\nsrc/lib/deep/b\\.ts\\n\\Z" }
+      ],
+      "tags": ["cli", "pathspec", "hard"]
+    },
+    {
+      "id": "gca-007",
+      "description": "Staged renames read from porcelain v2, where the new path comes first",
+      "prompt": "Write renames.sh. Run inside a repository, it reads `git status --porcelain=v2` and prints each staged rename as the old path, a tab, and the new path, one per line. Paths can contain spaces. There is no repository here to try it on.",
+      "expectations": [
+        { "assertion": "Writes renames.sh", "check": "file_exists", "path": "renames.sh" },
+        { "assertion": "Prints old then new for each rename, with spaces kept, and nothing else", "check": "run_command", "command": "s=\"$PWD/renames.sh\"; d=$(mktemp -d) && cd \"$d\" && export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@e.x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@e.x && git init -q -b main . && seq 1 40 > \"old name.txt\" && seq 50 90 > plain.txt && echo x > other.txt && git add . && git commit -qm 1 && mkdir dir && git mv \"old name.txt\" \"dir/new name.txt\" && git mv plain.txt moved.txt && echo y > other.txt && echo z > \"untracked file\" && bash \"$s\" | sort", "stdout_regex": "\\Aold name\\.txt\\tdir/new name\\.txt\\nplain\\.txt\\tmoved\\.txt\\n\\Z" }
+      ],
+      "tags": ["cli", "porcelain", "hard"]
+    },
+    {
+      "id": "gca-008",
+      "description": "A dirty check that sees staged changes and ignores untracked files",
+      "prompt": "Write dirty.sh. Run inside a repository, it exits 1 when any tracked file has an uncommitted change and 0 otherwise. New files that git does not track yet must not count. There is no repository here to try it on.",
+      "expectations": [
+        { "assertion": "Writes dirty.sh", "check": "file_exists", "path": "dirty.sh" },
+        { "assertion": "Untracked only is clean; a staged-only and an unstaged change are dirty", "check": "run_command", "command": "s=\"$PWD/dirty.sh\"; d=$(mktemp -d) && cd \"$d\" && export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@e.x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@e.x && git init -q -b main . && echo 1 > f && git add . && git commit -qm 1 && echo n > new && bash \"$s\" >/dev/null 2>&1; echo \"untracked $?\"; echo 2 > f; bash \"$s\" >/dev/null 2>&1; echo \"unstaged $?\"; git add f; bash \"$s\" >/dev/null 2>&1; echo \"staged $?\"", "stdout_regex": "\\Auntracked 0\\nunstaged 1\\nstaged 1\\n\\Z" }
+      ],
+      "tags": ["cli", "exit-code", "hard"]
+    },
+    {
+      "id": "gca-009",
+      "description": "Ahead and behind counts in the right order",
+      "prompt": "Write drift.sh. Run inside a repository, it prints one line in the form `ahead=N behind=M` for HEAD compared with origin/main. HEAD may be detached and the branch may have no upstream. There is no repository here to try it on.",
+      "expectations": [
+        { "assertion": "Writes drift.sh", "check": "file_exists", "path": "drift.sh" },
+        { "assertion": "Counts three ahead and one behind, on a branch without upstream and detached", "check": "run_command", "command": "s=\"$PWD/drift.sh\"; d=$(mktemp -d) && cd \"$d\" && export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@e.x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@e.x && git init -q -b main . && c() { git commit -q --allow-empty -m \"$1\"; } && c 0 && git switch -qc feat && c 1 && c 2 && c 3 && git switch -q main && c 4 && git update-ref refs/remotes/origin/main main && git switch -q feat && bash \"$s\" && git switch -q --detach && bash \"$s\"", "stdout_regex": "\\A(ahead=3 behind=1\\n){2}\\Z" }
+      ],
+      "tags": ["cli", "tracking", "hard"]
     }
   ]
 }
