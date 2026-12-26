@@ -837,17 +837,19 @@ Since Claude Code 2.1.317 the harness labels plugin hook output `[command hook N
 
 ```bash
 # shellcheck source=lib/hook-block.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib/hook-block.sh" 2>/dev/null \
-  || hook_block_msg() { printf '%s\n' "$1"; }
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
 block() {
     hook_block_msg "$1" >&2
     exit 2
 }
 ```
 
-A hook that answers with JSON passes `"$(hook_block_msg "$reason")"` as its reason. The helper never stops a block: with no readable manifest the marker is left off, and with no semver version it reads `[<plugin>@unknown]`. `friction_parse.py` takes the plugin and version from the last marker after a `[command hook N]` wrapper; a wrapper that names a cache path still wins.
+The `else` branch keeps a hook blocking when it was copied without the library. Do not shorten it to `. file || …`: under `set -e`, bash 3.2 (macOS) exits 1 on a missing file before the `||`, and exit 1 blocks nothing.
 
-A plugin is installed on its own and cannot source another plugin's files, so a plugin outside hooks-plugin ships a byte-identical copy at `hooks/lib/hook-block.sh`. `scripts/check-hook-version-marker.sh` fails when a registered hook that can block (`exit 2`, `"block"` or `"deny"`) does not use the helper and is not listed in `scripts/hook-version-marker-baseline.txt`, when a copy differs from this plugin's file, and when a baseline line names a hook that has been migrated or removed. The baseline holds the hooks that predate the helper and only shrinks: a migration PR removes its own lines.
+A hook that answers with JSON passes `"$(hook_block_msg "$reason")"` as its reason. The helper never stops a block: with no readable manifest the marker is left off, and with no semver version it reads `[<plugin>@unknown]`. `friction_parse.py` takes the plugin and version from the last line that is only a marker, after a `[command hook N]` wrapper or none; `@unknown` gives no stamp, and a wrapper that names a cache path still wins. It stamps PreToolUse blocks only: a marker on a Stop hook is shown to the reader but not counted.
+
+A plugin is installed on its own and cannot source another plugin's files, so a plugin outside hooks-plugin ships a byte-identical copy at `hooks/lib/hook-block.sh`. `scripts/check-hook-version-marker.sh` fails when a registered hook that can block (`exit 2`, `"block"`, `"deny"` or a `hook_block` call) does not use the helper and is not listed in `scripts/hook-version-marker-baseline.txt`, when a copy differs from this plugin's file, and when a baseline line names a hook that has been migrated or removed. The baseline holds the hooks that predate the helper and only shrinks: a migration PR removes its own lines.
 
 ## Toggling Hooks
 

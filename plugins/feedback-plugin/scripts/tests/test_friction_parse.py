@@ -956,7 +956,16 @@ def test_build_stamp_reads_version_marker_in_unstamped_block():
             body,
             mod.build_stamp(prefix + body),
         )
-    # No harness wrapper: a marker alone is not a hook block's stamp.
+    # A block without the "[...]" wrapper (worktree-location-guard's shape), and
+    # one whose message line is followed directly by the marker.
+    for body in ("WORKTREE LOCATION: no.", "BLOCKED:"):
+        bare = f"PreToolUse:Bash hook error: {body}\n[hooks-plugin@2.25.1]"
+        assert mod.build_stamp(bare) == ("hooks-plugin", "2.25.1"), bare
+    # A quoted marker is no stamp when the hook's own is @unknown or absent.
+    for tail in ("\n[hooks-plugin@unknown]", ""):
+        body = prefix + "Blocked: echo [git-plugin@1.0.0]" + tail
+        assert mod.build_stamp(body) is None, (body, mod.build_stamp(body))
+    # No harness prefix: a marker alone is not a hook block's stamp.
     assert mod.build_stamp("BLOCKED.\n[hooks-plugin@2.25.1]") is None
 
 

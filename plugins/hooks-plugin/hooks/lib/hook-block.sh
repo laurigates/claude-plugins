@@ -13,12 +13,17 @@
 # scripts/check-hook-version-marker.sh fails on a copy that differs):
 #
 #   # shellcheck source=lib/hook-block.sh
-#   . "$(dirname "${BASH_SOURCE[0]}")/lib/hook-block.sh" 2>/dev/null \
-#     || hook_block_msg() { printf '%s\n' "$1"; }
+#   _lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+#   if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
 #   block() {
 #       hook_block_msg "$1" >&2
 #       exit 2
 #   }
+#
+# Test for the file instead of writing `. file || …`: under `set -e`, bash 3.2
+# (macOS /bin/bash) exits 1 on a missing file before the `||`, and the hook then
+# blocks nothing. The fallback defines hook_block_msg only, so a hook that must
+# work without this file calls that, not hook_block.
 #
 # A JSON-decision hook passes "$(hook_block_msg "$reason")" as its reason.
 #

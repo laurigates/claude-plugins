@@ -132,6 +132,23 @@ else
 fi
 chmod 644 "$WORK/unreadable/.claude-plugin/plugin.json"
 
+echo "-- the documented sourcing lines, without the library"
+# The lines come from the library header, so the recipe that hooks copy is the
+# one tested. bash 3.2 (macOS) runs this suite too, where `. missing || …`
+# under set -e exits 1.
+recipe="$(sed -n -e 's/^#   \(_lib=.*\)/\1/p' -e 's/^#   \(if \[ -r .*\)/\1/p' "$LIB")"
+assert_eq "the header carries both sourcing lines" 2 "$(printf '%s\n' "$recipe" | wc -l | tr -d ' ')"
+mkdir -p "$WORK/copied"
+printf '%s\n' 'set -euo pipefail' "$recipe" 'hook_block_msg "BLOCKED: g." >&2' 'exit 2' > "$WORK/copied/guard.sh"
+rc=0; "$BASH" "$WORK/copied/guard.sh" >"$WORK/out" 2>"$WORK/err" || rc=$?
+assert_eq "no library: exit 2" 2 "$rc"
+assert_eq "no library: message without marker" "BLOCKED: g." "$(cat "$WORK/err")"
+make_plugin "$WORK/copied-lib" "$GOOD"
+cp "$WORK/copied/guard.sh" "$WORK/copied-lib/hooks/guard.sh"
+rc=0; env -u CLAUDE_PLUGIN_ROOT "$BASH" "$WORK/copied-lib/hooks/guard.sh" >"$WORK/out" 2>"$WORK/err" || rc=$?
+assert_eq "library present: exit 2" 2 "$rc"
+assert_eq "library present: message then marker" "$(printf 'BLOCKED: g.\n[demo-plugin@1.42.0]')" "$(cat "$WORK/err")"
+
 echo "-- no jq on PATH: the manifest is read without it"
 mkdir -p "$WORK/bin-nojq"
 for t in bash cat dirname env; do

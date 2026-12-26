@@ -15,7 +15,7 @@
 # A "blocking emitter" is a script that a plugin's hook JSON registers as a
 # command (${CLAUDE_PLUGIN_ROOT}/<path>, in plugins/*-plugin/hooks.json,
 # hooks/hooks.json or the inline hooks of .claude-plugin/plugin.json) and whose
-# text contains `exit 2`, "block" or "deny". Unregistered scripts (a usage
+# code contains `exit 2`, "block", "deny" or a hook_block call. Unregistered scripts (a usage
 # error that exits 2) are not judged. A script "uses the helper" when a
 # non-comment line sources hook-block.sh and another calls hook_block,
 # hook_block_msg or hook_version_marker.
@@ -74,10 +74,14 @@ import sys
 
 CANONICAL = "plugins/hooks-plugin/hooks/lib/hook-block.sh"
 BASELINE = "scripts/hook-version-marker-baseline.txt"
-BLOCK_RE = re.compile(r'\bexit 2\b|"(?:block|deny)"')
+# hook_block exits 2 itself, so a call to it blocks without a literal exit 2.
+BLOCK_RE = re.compile(
+    r"""\bexit\s+["']?2\b|\bexit\s*\(\s*2\s*\)|\\?"(?:block|deny)\\?"|\bhook_block\b(?!\s*\(\s*\))"""
+)
+HEREDOC_RE = re.compile(r"""<<(-?)[ \t]*(["']?)([A-Za-z_][A-Za-z0-9_]*)\2""")
 SOURCE_RE = re.compile(r'(?:^|[;&|(]|\s)(?:\.|source)\s+[^;&|\n]*hook-block\.sh\b')
 CALL_RE = re.compile(r'\bhook_(?:block|block_msg|version_marker)\b(?!\s*\(\s*\))')
-ROOT_RE = re.compile(r'\$\{?CLAUDE_PLUGIN_ROOT\}?/([^\s"\']+)')
+ROOT_RE = re.compile(r'\$\{?CLAUDE_PLUGIN_ROOT\}?["\']?/([^\s"\']+)')
 
 issues = []
 
@@ -94,38 +98,52 @@ def read(path):
         return None
 
 
-def strip_comment(line):
-    """Drop a shell comment from one line: a `#` outside quotes that starts a
-    word. A `#` inside "..." or '...' (an issue number in a message) is kept.
-    A backslash escapes the next character outside quotes and inside "...",
-    never inside '...'."""
-    quote = None
-    escaped = False
-    prev = " "
-    for i, ch in enumerate(line):
-        if escaped:
-            escaped = False
-        elif ch == "\\" and quote != "'":
-            escaped = True
-        elif quote:
-            if ch == quote:
-                quote = None
-        elif ch in "'\"":
-            quote = ch
-        elif ch == "#" and prev in " \t;|&(":
-            return line[:i]
-        prev = ch
-    return line
-
-
 def code_only(text):
     """Script text without shell comments, so a header that mentions `exit 2`
-    does not make a hook a blocking emitter."""
-    return "\n".join(strip_comment(ln) for ln in text.splitlines())
+    does not make a hook a blocking emitter.
+
+    A comment is a `#` outside quotes that starts a word. A `#` inside "..." or
+    '...' (an issue number in a message) is kept, also when the quoted text
+    spans lines. A backslash escapes the next character outside quotes and
+    inside "...", never inside '...'. Heredoc bodies are kept as they are: an
+    apostrophe in one opens no quote."""
+    out = []
+    quote = None
+    heredocs = []  # (delimiter, strip leading tabs) of bodies still to come
+    for line in text.splitlines():
+        if heredocs and quote is None:
+            word, dash = heredocs[0]
+            if (line.lstrip("\t") if dash else line) == word:
+                heredocs.pop(0)
+            out.append(line)
+            continue
+        escaped = False
+        prev = " "
+        end = len(line)
+        for i, ch in enumerate(line):
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote != "'":
+                escaped = True
+            elif quote:
+                if ch == quote:
+                    quote = None
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "#" and prev in " \t;|&(":
+                end = i
+                break
+            elif ch == "<" and prev != "<" and line[i + 2 : i + 3] != "<":
+                m = HEREDOC_RE.match(line, i)
+                if m:
+                    heredocs.append((m.group(3), bool(m.group(1))))
+            prev = ch
+        out.append(line[:end])
+    return "\n".join(out)
 
 
-def uses_helper(text):
-    lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
+def uses_helper(code):
+    lines = code.splitlines()
     sourced = [i for i, ln in enumerate(lines) if SOURCE_RE.search(ln)]
     called = [i for i, ln in enumerate(lines) if CALL_RE.search(ln) and not SOURCE_RE.search(ln)]
     return bool(sourced) and bool(called)
@@ -182,10 +200,11 @@ if canonical is not None:
 emitters, marked, unmarked = [], [], set()
 for rel in sorted(registered):
     text = read(rel)
-    if text is None or not BLOCK_RE.search(code_only(text)):
+    code = code_only(text) if text is not None else ""
+    if not BLOCK_RE.search(code):
         continue
     emitters.append(rel)
-    if uses_helper(text):
+    if uses_helper(code):
         marked.append(rel)
         plugin = rel.split("/")[1]
         if not os.path.isfile(f"plugins/{plugin}/hooks/lib/hook-block.sh"):

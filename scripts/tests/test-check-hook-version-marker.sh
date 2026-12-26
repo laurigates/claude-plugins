@@ -76,8 +76,8 @@ block "BLOCKED: no."'
 MARKED='#!/usr/bin/env bash
 set -euo pipefail
 # shellcheck source=lib/hook-block.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib/hook-block.sh" 2>/dev/null \
-  || hook_block_msg() { printf "%s\n" "$1"; }
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf "%s\n" "$1"; }; fi
 block() {
     hook_block_msg "$1" >&2
     exit 2
@@ -205,6 +205,53 @@ EOF
 )"
 T=$(tree); register "$T" x-plugin hooks/nudge.sh; put "$T" x-plugin hooks/nudge.sh "$ESCAPES"
 expect "escaped quotes and backslashes do not hide or invent a comment" "$T" OK
+
+# ── Blocking forms without a plain `exit 2` ──────────────────────────────────
+HELPER_ONLY='#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib/hook-block.sh"
+hook_block "BLOCKED: no."'
+T=$(tree); register "$T" x-plugin hooks/guard.sh; put "$T" x-plugin hooks/guard.sh "$HELPER_ONLY"
+expect "a hook that blocks only through hook_block needs the helper copy" "$T" ERROR helper_missing
+copy_lib "$T" x-plugin
+expect "a hook that blocks only through hook_block passes with the copy" "$T" OK
+
+while IFS= read -r line; do
+    T=$(tree); register "$T" x-plugin hooks/guard.sh
+    put "$T" x-plugin hooks/guard.sh "#!/usr/bin/env bash
+$line"
+    expect "blocking form is seen: $line" "$T" ERROR unmarked_emitter
+done <<'EOF'
+echo "{\"decision\": \"block\"}"
+exit "2"
+python3 -c 'import sys; sys.exit(2)'
+EOF
+
+T=$(tree); register "$T" x-plugin hooks/guard.sh; put "$T" x-plugin hooks/guard.sh "$UNMARKED"
+sed 's|{CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\\"|{CLAUDE_PLUGIN_ROOT}\\"/hooks/guard.sh|' \
+    "$T/plugins/x-plugin/.claude-plugin/plugin.json" > "$T/p.json"
+grep -qF 'ROOT}\"/hooks' "$T/p.json" || fail "fixture: the quoted-root registration was not written"
+mv "$T/p.json" "$T/plugins/x-plugin/.claude-plugin/plugin.json"
+expect "a registration that quotes only the plugin root is scanned" "$T" ERROR unmarked_emitter
+
+T=$(tree); register "$T" x-plugin hooks/guard.sh
+put "$T" x-plugin hooks/guard.sh '#!/usr/bin/env bash
+echo "BLOCKED: no,
+see issue #42" >&2; exit 2'
+expect "a # in a message that spans lines does not hide a later exit 2" "$T" ERROR unmarked_emitter
+
+T=$(tree); register "$T" x-plugin hooks/nudge.sh
+put "$T" x-plugin hooks/nudge.sh '#!/usr/bin/env bash
+cat <<MSG
+don'"'"'t do this
+MSG
+# This hook never uses exit 2.
+exit 0'
+expect "an apostrophe in a heredoc does not turn comments into code" "$T" OK
+
+T=$(tree); register "$T" x-plugin hooks/guard.sh; copy_lib "$T" x-plugin
+put "$T" x-plugin hooks/guard.sh "$SOURCED_ONLY # TODO hook_block_msg"
+expect "naming the helper in a trailing comment is not using it" "$T" ERROR unmarked_emitter
 
 # ── Fail closed on a tree it cannot judge ────────────────────────────────────
 T=$(mktemp -d "$TMP_ROOT/empty.XXXXXX")
