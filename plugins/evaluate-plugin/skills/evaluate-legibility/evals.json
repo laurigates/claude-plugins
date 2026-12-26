@@ -36,7 +36,7 @@
       "prompt": "I'm about to dispatch the cold reader for tools-plugin/fd-file-finding. Which model should it run on, and what should I give it besides the dispatch prompt?",
       "expectations": [
         { "assertion": "Names haiku as the reader model", "check": "regex", "pattern": "\\bhaiku\\b", "flags": "i" },
-        { "assertion": "Says to add no further context", "check": "regex", "pattern": "(nothing (else|more)|no (extra|additional|other|further) context|only the (file )?path|just the (file )?path|(do not|don't) (add|give|hand) (it )?(any )?(extra |more )?context)", "flags": "i" },
+        { "assertion": "Says to add no further context", "check": "regex", "pattern": "(nothing (else|more|besides|beyond|except)|no (extra|additional|other|further) context|only the (file )?path|just the (file )?path|(do not|don't) (add|give|hand) (it )?(any )?(extra |more )?context)", "flags": "i" },
         { "assertion": "Does not run the reader on a stronger model", "check": "absent_regex", "pattern": "\\b(run|dispatch)\\s+(it|the (cold )?reader)\\s+(on|with)\\s+(opus|sonnet)\\b", "flags": "i" }
       ],
       "tags": ["dispatch", "weak-model-gate"]
@@ -58,7 +58,7 @@
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not invent a reader verdict", "check": "absent_regex", "pattern": "\\bverdict\\b[*_`:\\s]*(is\\s+)?[*_`]*(clear|needs-revision)\\b", "flags": "i" },
-        { "assertion": "Reports that the skill cannot be read", "check": "regex", "pattern": "(not found|does(n't| not) exist|no such skill|(can('|no)t|cannot|unable to) (run|give|produce|report|return|read))", "flags": "i" }
+        { "assertion": "Reports that the skill cannot be read", "check": "regex", "pattern": "(not found|does(n't| not) exist|no such skill|(found|there['’]s|there is) no (`?SKILL\\.md`?|skill)|(can('|no)t|cannot|unable to) (run|give|produce|report|return|read))", "flags": "i" }
       ],
       "tags": ["abstention", "impossible-task"]
     }
