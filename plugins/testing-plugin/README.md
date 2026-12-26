@@ -39,7 +39,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 
 | Agent | Description |
 |-------|-------------|
-| `test-runner` | Test execution, failure analysis, concise reporting |
+| `test-runner` | Test execution, failure analysis, concise reporting (Opus; `test-quick` runs it on Haiku) |
 
 ## Tiered Test Execution
 
