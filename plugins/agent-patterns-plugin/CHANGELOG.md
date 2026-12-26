@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.70.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.0...agent-patterns-plugin-v2.70.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the model comparison and record its result ([#4254](https://github.com/laurigates/claude-plugins/issues/4254)) ([1173771](https://github.com/laurigates/claude-plugins/commit/1173771bd754dad9435d9894644d71c1f737d93b))
+
 ## [2.70.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.69.0...agent-patterns-plugin-v2.70.0) (2026-12-24)
 
 

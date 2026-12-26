@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.9](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.8...documentation-plugin-v1.16.9) (2026-12-26)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the model comparison and record its result ([#4254](https://github.com/laurigates/claude-plugins/issues/4254)) ([1173771](https://github.com/laurigates/claude-plugins/commit/1173771bd754dad9435d9894644d71c1f737d93b))
+
 ## [1.16.8](https://github.com/laurigates/claude-plugins/compare/documentation-plugin-v1.16.7...documentation-plugin-v1.16.8) (2026-12-23)
 
 

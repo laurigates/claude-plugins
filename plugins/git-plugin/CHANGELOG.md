@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.9.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.8.0...git-plugin-v3.9.0) (2026-12-26)
+
+
+### Features
+
+* **git-plugin:** let merge-chain ignore a named advisory check ([2bbbea2](https://github.com/laurigates/claude-plugins/commit/2bbbea2608796441b6c3bc5e9c7141071d5d1577)), refs [#4234](https://github.com/laurigates/claude-plugins/issues/4234)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the model comparison and record its result ([#4254](https://github.com/laurigates/claude-plugins/issues/4254)) ([1173771](https://github.com/laurigates/claude-plugins/commit/1173771bd754dad9435d9894644d71c1f737d93b))
+* **git-plugin:** report skipped tags and check versionless assets ([99fedce](https://github.com/laurigates/claude-plugins/commit/99fedce2b15752238666510ecbd5f6dfc4edc2d5)), refs [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+* **git-plugin:** see a worktree in use under another path spelling ([5b95332](https://github.com/laurigates/claude-plugins/commit/5b953326a511629c72c90db392cb8aff01125520)), refs [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+* **workflow-orchestration-plugin:** own scratch dirs, cross-repo and open-item repair rounds ([7a79cca](https://github.com/laurigates/claude-plugins/commit/7a79cca8aeed7085db3bd93a50bcb28609214e1e)), refs [#4235](https://github.com/laurigates/claude-plugins/issues/4235) [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+
 ## [3.8.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.7.0...git-plugin-v3.8.0) (2026-12-26)
 
 

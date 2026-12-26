@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.33.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.32.0...testing-plugin-v3.33.0) (2026-12-26)
+
+
+### Features
+
+* **testing-plugin:** shorten test-run and test-quick descriptions to the C5 shape ([#4248](https://github.com/laurigates/claude-plugins/issues/4248)) ([3aa11c7](https://github.com/laurigates/claude-plugins/commit/3aa11c7ee7fcc3145c17a67cdadd4efd622a1ac0))
+
 ## [3.32.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.4...testing-plugin-v3.32.0) (2026-12-26)
 
 

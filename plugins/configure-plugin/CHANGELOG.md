@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.55.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.1...configure-plugin-v1.55.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the model comparison and record its result ([#4254](https://github.com/laurigates/claude-plugins/issues/4254)) ([1173771](https://github.com/laurigates/claude-plugins/commit/1173771bd754dad9435d9894644d71c1f737d93b))
+
 ## [1.55.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.0...configure-plugin-v1.55.1) (2026-12-25)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.21.0...feedback-plugin-v1.22.0) (2026-12-26)
+
+
+### Features
+
+* **hooks-plugin:** add hook_block version-marker helper and guard ([#4206](https://github.com/laurigates/claude-plugins/issues/4206)) ([bbc41b8](https://github.com/laurigates/claude-plugins/commit/bbc41b8fa4e66bbe90fe3e5b0676e7e0a8b681af))
+
 ## [1.21.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.20.4...feedback-plugin-v1.21.0) (2026-12-24)
 
 
