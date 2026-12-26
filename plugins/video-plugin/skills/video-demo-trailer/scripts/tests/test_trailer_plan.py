@@ -84,7 +84,7 @@ class Timeline(unittest.TestCase):
         parts = [card(), shot(fade=0), {**card(), "fade": 1}]
         fades = trailer.fade_frames(parts, 0.5, 30)
         self.assertEqual(fades, [0, 0, 30])
-        self.assertEqual(trailer.timeline([90, 1, 90], [0, 0, 0]), ([0, 90, 91], 181))
+        self.assertEqual(trailer.timeline([90, 2, 90], [0, 0, 0]), ([0, 90, 92], 182))
         self.assertEqual(trailer.timeline([90, 90, 90], fades), ([0, 90, 150], 240))
 
     def test_only_the_first_part_that_asks_for_it_fades_from_black(self):
@@ -178,6 +178,27 @@ class Sounds(unittest.TestCase):
         listed = "| `thud.wav` | CC0 |\n| `voice/en/` | recorded by us |"
         files = ["fx/thud.wav", "voice/en/where.wav", "voice/fi/where.wav", "tune.ogg"]
         self.assertEqual(trailer.unlisted(files, listed), files[2:])
+
+    def test_a_file_is_not_listed_by_the_end_of_another_name(self):
+        self.assertEqual(
+            trailer.unlisted(["fx/beep.wav"], "footbeep.wav"), ["fx/beep.wav"]
+        )
+        self.assertEqual(trailer.unlisted(["fx/beep.wav"], "| beep.wav | me |"), [])
+
+    def test_colours_of_a_recording_without_tags(self):
+        assumed = ":in_color_matrix=bt709"
+        for height, space, want in [
+            (1080, None, assumed),
+            (720, "unknown", assumed),
+            (480, None, ""),
+            (1080, "smpte170m", ""),
+        ]:
+            picture = {"height": height, **({"color_space": space} if space else {})}
+            self.assertEqual(trailer.color_in(picture), want, picture)
+
+    def test_a_part_of_one_frame(self):
+        with self.assertRaisesRegex(trailer.Fail, "part 2 is 1 frame long"):
+            trailer.timeline([30, 1, 30], [0, 0, 0])
 
 
 class Overlaps(unittest.TestCase):

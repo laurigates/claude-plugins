@@ -20,13 +20,16 @@ which come from `--dir`.
 | `sources` | – | The project's record of where sounds and pictures came from. A file of the cut that it doesn't name, by file or by folder (`voice/en/`), is a warning |
 | `project` | – | Free space for the project's own settings; ignored |
 
+Recordings are converted to BT.709. One that names no colour matrix is taken as BT.709
+from 720 lines up, and as BT.601 below that.
+
 ## Parts
 
 The film is the parts in order. Each is one of:
 
 | Kind | Keys |
 |---|---|
-| Shot | `recording`, `from`, `to`, and optionally `event`, `nth`, `caption`, `db` (level of its own sound) |
+| Shot, 2 frames or longer | `recording`, `from`, `to`, and optionally `event`, `nth`, `caption`, `db` (level of its own sound) |
 | Card | `card` (`title`, optionally `subtitle`, `detail`, `accent`, `background`), `seconds` |
 | Picture | `image`, `seconds`, and optionally `caption`. Use it for title art made with the app's own look |
 
@@ -68,7 +71,7 @@ A cue takes its time from `at`, or from an event in the logs of the shots used:
 |---|---|
 | `event` | Play when this event is on screen. `at` is then an offset from it |
 | `nth` | Which one within the cut (default first) |
-| `every` | All of them. An event that nothing logged is a warning, not an error |
+| `every` | All of them. One whose sound would fall outside the film is left out. An event that nothing logged is a warning, not an error |
 | `min_gap` | With `every`: skip one that comes sooner than this after the last |
 
 This gives a silent recording its sound: log what the app would play, and map
@@ -86,4 +89,5 @@ either one string for all of them or `{"en": "…", "fi": "…"}`, and `{lang}` 
 `--draft` renders fast, at low quality, and needs no footage. A missing recording
 or picture becomes a slate with the part's `note`, a missing voice line is timed
 from its text at 15 characters a second, and a missing sound is left out. Each is
-a `not_recorded` warning. The length and voice slots are warnings too.
+a `not_recorded` warning. The length and voice slots are warnings too,
+and so is a cue whose event is in no recorded shot yet.

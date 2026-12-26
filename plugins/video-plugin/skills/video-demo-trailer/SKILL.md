@@ -1,6 +1,6 @@
 ---
 name: video-demo-trailer
-description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, cards, crossfades, output check. Use when cutting recordings of an app or game into a trailer.
+description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, cards, crossfades, output check. Use when cutting recordings of an app into a trailer.
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/trailer.py *), Bash(ffmpeg *), Read, Write, Edit
 created: 2026-12-23
 modified: 2026-12-26

@@ -146,6 +146,49 @@ expect "the encoded peak is within the limit" 0 '^STATUS=OK$' -- check "$work/lo
 (($(level "$work/loud.mp4" 5.2 0.7 300) < $(level "$work/loud.mp4" 4.2 0.7 300) - 30)) && ok "the tune ends with its part" || bad "the tune plays on"
 expect "a skipped share copy says why" 1 '^SHARE_COPY=skipped .*duration$' -- check "$work/loud.mp4" --storyboard "$work/loud.json" --seconds 1-2
 
+expect "an output that would replace a sound is an error" 1 '^REASON=.*would replace .*hello\.wav' -- assemble "$work/loud.json" --dir "$work/rec" --out "$work/voice/en/hello.wav" --dry-run
+
+# Looks and levels. The clip has a 300 Hz tone; one cue plays on every step a second and a half early,
+# so its first two are before the film. The WebM is clear outside its white square.
+make -i "$work/rec/run.mp4" -f lavfi -i sine=f=300:d=6 -c:v copy -c:a aac "$work/rec/tone.mp4"
+cp "$work/rec/run.jsonl" "$work/rec/tone.jsonl"
+make -i "$work/flash.mov" -c:v libvpx-vp9 -pix_fmt yuva420p "$work/flash.webm"
+"$im" -size 320x180 xc:none -fill white -draw 'rectangle 280,0 319,39' "$work/corner.png"
+make -f lavfi -i sine=f=2000:d=0.2 "$work/fx/tick.wav"
+make -f lavfi -i sine=f=5000:d=3 "$work/fx/rise.wav"
+cat >"$work/look.json" <<'JSON'
+{
+  "size": "320x180", "fade": 0, "end_fade": 0, "style": {"position": "top", "margin": 0.25},
+  "parts": [
+    {"id": "a", "recording": "tone", "from": 0, "to": 3, "fade": 0.5, "db": -20},
+    {"id": "b", "recording": "tone", "from": 3, "to": 6}
+  ],
+  "captions": [{"at": 1, "until": 2.5, "text": "Up here"}, {"at": 2, "until": 2.9, "text": "Me too"}],
+  "overlays": [{"file": "corner.png", "at": 1, "until": 2}, {"file": "flash.webm", "at": 3}],
+  "cues": [
+    {"file": "fx/tick.wav", "event": "step", "every": true, "at": -1.5},
+    {"file": "fx/rise.wav", "at": 3, "fade_in": 2, "db": -6},
+    {"file": "fx/tick.wav", "event": "flood", "every": true, "at": 60}
+  ]
+}
+JSON
+expect "a repeated cue that falls outside the film is left out" 0 '^CUE=1 .*at=1\.00,3\.00$' -- assemble "$work/look.json" --dir "$work/rec" --out "$work/look.mp4" --preset ultrafast
+has "a cue that is never heard is a warning" 'TYPE=unused_cue MSG=cues 3: fx/tick\.wav is never heard'
+has "two captions at once are a warning" "TYPE=caption_overlap MSG=.*'Up here' and 'Me too'"
+v=$work/look.mp4
+sees "the first part can come from black" "$v" 0 160 100 black
+sees "a picture as an overlay is not early" "$v" 29 300 20 red
+sees "and stays" "$v" 58 300 20 white
+sees "until its end" "$v" 60 300 20 blue
+sees "a WebM overlay is laid over the shot" "$v" 92 20 20 white
+sees "and is clear where it should be" "$v" 92 160 100 blue
+rows() { make -i "$1" -vf "select=eq(n\,$2),crop=320:$4:0:$3,format=gray" -frames:v 1 -f rawvideo - | od -An -v -tu1 | tr -s ' ' '\n' | awk '$1 > 150 { n++ } END { print n + 0 }'; }
+(($(rows "$v" 40 45 30) > 8 && $(rows "$v" 40 100 80) == 0)) && ok "style moves the captions" || bad "caption: $(rows "$v" 40 45 30) $(rows "$v" 40 100 80)"
+read -r low high <<<"$(level "$v" 1.5 1 300) $(level "$v" 4 1 300)"
+((high - low >= 18 && high - low <= 22)) && ok "a part's own sound has its level" || bad "300 Hz: $low, then $high dB"
+read -r low high <<<"$(level "$v" 3.1 0.2 5000) $(level "$v" 5.2 0.5 5000)"
+((high > low + 10)) && ok "a cue fades in" || bad "5 kHz: $low, then $high dB"
+
 # Before anything exists: the storyboard alone gives an animatic.
 cat >"$work/plan.json" <<'JSON'
 {
@@ -158,6 +201,17 @@ cat >"$work/plan.json" <<'JSON'
   "cues": [{"file": "fx/later.wav", "event": "splash"}]
 }
 JSON
+cat >"$work/half.json" <<'JSON'
+{
+  "size": "320x180", "fade": 0, "end_fade": 0,
+  "parts": [
+    {"id": "now", "recording": "run", "from": 0, "to": 2},
+    {"id": "later", "recording": "later", "from": 0, "to": 2, "note": "Later"}
+  ],
+  "cues": [{"file": "fx/tick.wav", "event": "step", "part": "later"}]
+}
+JSON
+expect "a draft can wait for a cue's shot" 0 'TYPE=unused_cue MSG=cues 1: event step #1 is not in the cut' -- assemble "$work/half.json" --dir "$work/rec" --out "$work/h.mp4" --draft
 expect "a draft without any footage" 0 '^SECONDS=4\.00$' -- assemble "$work/plan.json" --dir "$work/rec" --out "$work/d.mp4" --draft
 for want in 'not_recorded MSG=recording later' 'not_recorded MSG=voice 1' 'not_recorded MSG=later\.png' 'voice_overrun .*estimate' 'duration MSG='; do
     has "the draft reports: $want" "TYPE=$want"

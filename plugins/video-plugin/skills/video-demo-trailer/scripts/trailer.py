@@ -389,6 +389,10 @@ def timeline(lengths, fades):
     """Start of each part and the total, all in frames; part i overlaps the one before by fades[i]."""
     starts, at = [], 0
     for i, (n, fade, after) in enumerate(zip(lengths, fades, [*fades[1:], 0]), 1):
+        if n < 2:  # ffmpeg's concat drops a stream of one frame
+            raise Fail(
+                f"part {i} is {n} frame long, and the shortest a part can be is 2"
+            )
         if n <= fade + after:
             raise Fail(
                 f"part {i} is {n} frames, too short for its fades of {fade} and {after}"
@@ -529,7 +533,7 @@ def unlisted(files, sources):
     return [
         f
         for f in dict.fromkeys(files)
-        if Path(f).name not in sources
+        if not re.search(rf"(?<![\w.-]){re.escape(Path(f).name)}(?![\w-])", sources)
         and not any(
             re.search(rf"(?<![\w./-]){re.escape(d.as_posix())}/(?![\w.{{-])", sources)
             for d in Path(f).parents
@@ -542,7 +546,7 @@ def unlisted(files, sources):
 
 
 def probe(video):
-    fields = "stream=codec_type,codec_name,pix_fmt,duration:format=duration"
+    fields = "stream=codec_type,codec_name,pix_fmt,duration,height,color_space:format=duration"
     r = run(
         ["ffprobe", *f"-v error -show_entries {fields} -of json".split(), video],
         text=True,
@@ -565,6 +569,32 @@ def probe(video):
         # WebM and Matroska carry a duration for the file only.
         "picture_seconds": float(picture.get("duration", whole)),
     }
+
+
+def color_in(picture):
+    """scale's option for a recording that doesn't name its colour matrix. ffmpeg takes such a file as
+    BT.601; screen recorders write HD as BT.709."""
+    named = picture.get("color_space", "unknown") != "unknown"
+    return "" if named or picture["height"] < 720 else ":in_color_matrix=bt709"
+
+
+def overlay_input(path):
+    """ffmpeg's arguments for an overlay. Its own VP8 and VP9 decoders drop the transparency of a WebM."""
+    if path.suffix.lower() in IMAGE_SUFFIXES:
+        return ["-i", path]
+    r = run(
+        [
+            "ffprobe",
+            *"-v error -select_streams v:0 -show_streams -of json".split(),
+            path,
+        ],
+        text=True,
+    )
+    stream = next(iter(json.loads(r.stdout)["streams"]), {})
+    tags = {k.lower(): v for k, v in stream.get("tags", {}).items()}
+    decoder = {"vp8": "libvpx", "vp9": "libvpx-vp9"}.get(stream.get("codec_name"))
+    clear = decoder and tags.get("alpha_mode") == "1"
+    return [*(("-c:v", decoder) if clear else ()), "-i", path]
 
 
 def picture_end(video):
@@ -694,12 +724,13 @@ def video_graph(film, captions, overlays, timed):
         # one from 0 s on, and the shot is cut after that: seeking to its start would drop the
         # frame on screen at that moment.
         first = round(a * fps)
-        fitted = f"{fit},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
+        media = film["media"].get(part.get("recording"))
+        fitted = f"{fit}{color_in(media['video']) if media else ''},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
         chain = (
             f"[{i}:v]fps={fps}:start_time=0,tpad=stop=-1:stop_mode=clone,"
             f"trim=start_frame={first}:end_frame={first + n},setpts=PTS-STARTPTS,{fitted}"
         )
-        if part.get("recording") not in film["media"]:
+        if not media:
             # Fitted first, from plain RGB: with a palette image, or after another filter, ffmpeg
             # converts to YUV on its own, as BT.601.
             chain = (
@@ -1022,12 +1053,29 @@ def plan_sounds(film, origins, seconds, logs, base, draft):
             issues.append(("unused_cue", f"{what}: no recording logged {cue['event']}"))
             continue
         else:
-            times = event_times(cue, what, film["parts"], film["spans"], starts, logs)
-        if found:
-            for t in times:
-                cues.append(
-                    sound(cue, found[0], *sound_span(cue, what, t, found[1], seconds))
+            try:
+                times = event_times(
+                    cue, what, film["parts"], film["spans"], starts, logs
                 )
+            except Fail as e:
+                if not draft:
+                    raise
+                issues.append(("unused_cue", str(e)))
+                continue
+        heard = []
+        for t in times if found else ():
+            try:
+                span = sound_span(cue, what, t, found[1], seconds)
+            except Fail:
+                if not cue.get("every"):
+                    raise
+                continue  # one of many, moved over an end of the film
+            heard.append(t)
+            cues.append(sound(cue, found[0], *span))
+        if found:
+            times = heard
+            if not heard:
+                issues.append(("unused_cue", f"{what}: {cue['file']} is never heard"))
         at = ",".join(f"{t + cue.get('at', 0):.2f}" for t in times)
         print(f"CUE={i} file={cue['file']} at={at}")
     for i, line in enumerate(sb.get("voice", []), 1):
@@ -1093,12 +1141,14 @@ def assemble_one(sb, args, out):
     texts = [part_text(p) for p in parts] + sb.get("captions", []) + sb.get("voice", [])
     need("ffprobe", *([] if args.dry_run else ["ffmpeg"] + ["magick"] * any(texts)))
 
-    if out.exists() and out.samefile(args.storyboard):
-        raise Fail(f"--out would replace the storyboard {args.storyboard}")
     media, logs, issues = find_media(sb, args)
-    for m in media.values():
-        if out.exists() and out.samefile(m["path"]):
-            raise Fail(f"--out would replace the recording {m['path']}")
+    listed = [x["file"] for name in LISTS for x in sb.get(name, []) if "file" in x]
+    listed += [p["image"] for p in parts if "image" in p]
+    listed += [sb[k] for k in ("sources",) if k in sb]
+    used = [args.storyboard, *(m["path"] for m in media.values())]
+    for path in used + [base / name for name in listed]:
+        if out.exists() and path.exists() and out.samefile(path):
+            raise Fail(f"--out would replace {path}, which the film is made from")
     font = None
     if "font" in sb["style"]:
         font = base / sb["style"]["font"]
@@ -1182,7 +1232,7 @@ def assemble_one(sb, args, out):
                 captions[i] = work / f"caption{i}.png"
                 draw_caption(part["caption"], *size, captions[i], sb["style"], font)
         for *_, name in overlays:
-            extras += ["-i", base / name]
+            extras += overlay_input(base / name)
         for k, (*_, text) in enumerate(timed):
             image = work / f"timed{k}.png"
             draw_caption(text, *size, image, sb["style"], font)
