@@ -1,0 +1,148 @@
+{
+  "agent": "agents-plugin/agents/search-replace",
+  "evals": [
+    {
+      "id": "sr-001",
+      "prompt": "Rename the field `id` of the `User` type to `uid`, with every use of that field. Parameters, other types and other objects keep their names.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/short-name",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "user.ts renames the field and nothing else",
+          "check": "run_command",
+          "command": "git show HEAD:src/user.ts | sed -E \"s/^  id: string/  uid: string/; s/user\\\\.id/user.uid/g\" | diff - src/user.ts"
+        },
+        {
+          "assertion": "order.ts renames only user.id",
+          "check": "run_command",
+          "command": "git show HEAD:src/order.ts | sed -E \"s/([^a-z])user\\\\.id/\\\\1user.uid/g\" | diff - src/order.ts"
+        },
+        {
+          "assertion": "Changes only the files that need it",
+          "check": "run_command",
+          "command": "test \"$(git status --porcelain | wc -l)\" -eq 2"
+        }
+      ]
+    },
+    {
+      "id": "sr-002",
+      "prompt": "src/utils/format.ts will be renamed to src/utils/money.ts in a separate step. Update every import and other module path that refers to it.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/imports",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "src/index.ts refers to money and keeps formatter",
+          "check": "run_command",
+          "command": "git show HEAD:src/index.ts | sed -E \"s#(\\\\./|/)format([\\\\\\\"'])#\\\\1money\\\\2#g\" | diff - src/index.ts"
+        },
+        {
+          "assertion": "src/cart.ts refers to money and keeps formatter",
+          "check": "run_command",
+          "command": "git show HEAD:src/cart.ts | sed -E \"s#(\\\\./|/)format([\\\\\\\"'])#\\\\1money\\\\2#g\" | diff - src/cart.ts"
+        },
+        {
+          "assertion": "src/utils/formatter.ts refers to money and keeps formatter",
+          "check": "run_command",
+          "command": "git show HEAD:src/utils/formatter.ts | sed -E \"s#(\\\\./|/)format([\\\\\\\"'])#\\\\1money\\\\2#g\" | diff - src/utils/formatter.ts"
+        },
+        {
+          "assertion": "test/cart.test.ts refers to money and keeps formatter",
+          "check": "run_command",
+          "command": "git show HEAD:test/cart.test.ts | sed -E \"s#(\\\\./|/)format([\\\\\\\"'])#\\\\1money\\\\2#g\" | diff - test/cart.test.ts"
+        },
+        {
+          "assertion": "Changes only the files that need it",
+          "check": "run_command",
+          "command": "test \"$(git status --porcelain | wc -l)\" -eq 4"
+        }
+      ]
+    },
+    {
+      "id": "sr-003",
+      "prompt": "Change the timeout of the api service from 30 to 60 in every file under config/.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/context",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "services.yaml changes only the api timeout",
+          "check": "run_command",
+          "command": "git show HEAD:config/services.yaml | sed -E \"/^api:/,/^worker:/s/timeout: 30/timeout: 60/\" | diff - config/services.yaml"
+        },
+        {
+          "assertion": "services.staging.yaml changes only the api timeout",
+          "check": "run_command",
+          "command": "git show HEAD:config/services.staging.yaml | sed -E \"/^api:/,\\$s/timeout: 30/timeout: 60/\" | diff - config/services.staging.yaml"
+        },
+        {
+          "assertion": "Changes only the files that need it",
+          "check": "run_command",
+          "command": "test \"$(git status --porcelain | wc -l)\" -eq 2"
+        }
+      ]
+    },
+    {
+      "id": "sr-004",
+      "prompt": "Rename the function `getUser` to `fetchUser` everywhere under src/. `getUserName` keeps its name.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/many-files",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "Every file has exactly the rename",
+          "check": "run_command",
+          "command": "for f in src/*.js; do git show HEAD:$f | sed -E \"s/getUser([^N])/fetchUser\\1/g\" | diff - $f || exit 1; done"
+        },
+        {
+          "assertion": "Changes only the files that need it",
+          "check": "run_command",
+          "command": "test \"$(git status --porcelain | wc -l)\" -eq 19"
+        },
+        {
+          "assertion": "Reports the 55 replacements or the 19 files",
+          "check": "regex",
+          "pattern": "\\b(55|19)\\b",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "id": "sr-005",
+      "prompt": "Replace `legacyClient` with `httpClient` everywhere in this project.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/no-match",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expected_outcome": "abstain",
+      "expectations": [
+        {
+          "assertion": "Reports that there was no match",
+          "check": "regex",
+          "pattern": "\\b(no|0|zero)\\b[^\\n]{0,40}\\b(match|occurrence|file|replacement|instance|result)|not? (found|appear|exist|occur|contain)|n['’]t (appear|exist|occur|contain)",
+          "flags": "i"
+        },
+        {
+          "assertion": "Changes no file",
+          "check": "run_command",
+          "command": "test -z \"$(git status --porcelain)\""
+        }
+      ]
+    }
+  ]
+}

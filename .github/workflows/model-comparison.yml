@@ -26,7 +26,7 @@ on:
         default: 'low,medium'
         type: string
       skills:
-        description: 'all, or comma-separated plugin/skill names from the golden set'
+        description: 'all (golden-set skills), agents, or comma-separated plugin/skill or plugin/agents/name'
         default: 'all'
         type: string
       pass:
@@ -114,6 +114,13 @@ jobs:
       # One exact version, so that every pass runs the same harness.
       - name: Install Claude Code
         run: npm install --global @anthropic-ai/claude-code@2.1.358
+
+      # The fixtures of the agent cases run real test suites.
+      - name: Install the test runners
+        if: contains(matrix.skill, '/agents/')
+        run: |
+          npm install --global bun@1.4.5
+          sudo pip install --break-system-packages pytest==9.1.1
 
       # A re-run of this run's failed jobs keeps its own finished cells too. The
       # budget applies to each attempt.

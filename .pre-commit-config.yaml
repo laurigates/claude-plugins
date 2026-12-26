@@ -376,6 +376,12 @@ repos:
         language: system
         files: '^plugins/evaluate-plugin/scripts/(run_model_matrix\.py|rollout_headless\.sh|parse_trace\.py|grade_deterministic\.py|apply_fixture\.sh|tests/test-run-model-matrix\.sh)$'
         pass_filenames: false
+      - id: test-agent-evals
+        name: agent comparison cases against known answers (#3017)
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-agent-evals.sh
+        language: system
+        files: '^plugins/evaluate-plugin/(agent-evals/.*|scripts/(grade_deterministic\.py|apply_fixture\.sh|tests/test-agent-evals\.sh))$'
+        pass_filenames: false
       - id: test-render-matrix-harness
         name: matrix renderer mixed-harness warning regression
         entry: bash ./plugins/evaluate-plugin/scripts/tests/test-render-matrix-harness.sh

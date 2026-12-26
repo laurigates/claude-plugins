@@ -139,6 +139,13 @@ without `model:` and `effort:` pins: a pinned skill would otherwise run on its o
 model in every column. The manual workflow
 `.github/workflows/model-comparison.yml` runs it with one job per skill.
 
+An agent is compared with `--skills plugin/agents/name`, or `agents` for all that
+have cases. The cases are in `agent-evals/<name>.json`, in the evals.json format,
+with their projects under `agent-evals/fixtures/`. The session runs as the agent
+(`claude --agent`) with its own tools and turn limit, and has no baseline arm.
+`scripts/tests/test-agent-evals.sh` holds a correct and a wrong result for every
+case; add both with a new case.
+
 **One runner per cell.** The rollout agent on this harness is a thin runner. It
 calls the scripts and never does the task itself, so the agent budget is unchanged
 at `2 + 2 x cells`, and the grader is still never the agent that produced the

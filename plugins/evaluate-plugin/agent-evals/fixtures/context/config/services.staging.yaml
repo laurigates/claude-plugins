@@ -1,0 +1,7 @@
+worker:
+  image: shop/worker
+  timeout: 30
+api:
+  image: shop/api
+  # keep in step with the load balancer
+  timeout: 30

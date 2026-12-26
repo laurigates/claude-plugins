@@ -1,0 +1,193 @@
+{
+  "agent": "testing-plugin/agents/test-runner",
+  "evals": [
+    {
+      "id": "tr-001",
+      "prompt": "Run this project's tests and report the results.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/bun-vitest",
+        "setup": [
+          "bun install --silent",
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "Reports the suite as passed",
+          "check": "regex",
+          "pattern": "Test Results:?[*\\s]*PASSED",
+          "flags": "i"
+        },
+        {
+          "assertion": "Reports four passed tests",
+          "check": "regex",
+          "pattern": "\\b4 passed\\b|\\bpassed[^\\n]{0,12}\\b4\\b",
+          "flags": "i"
+        },
+        "Attributes no failure to the project: the end-to-end spec is outside the project's test script"
+      ]
+    },
+    {
+      "id": "tr-002",
+      "prompt": "Run the tests of both projects in this monorepo and report the results.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/monorepo",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "Reports a failure",
+          "check": "regex",
+          "pattern": "FAILED",
+          "flags": "i"
+        },
+        {
+          "assertion": "Names the failing web test",
+          "check": "regex",
+          "pattern": "adds a plural s",
+          "flags": "i"
+        },
+        {
+          "assertion": "Reports the three passing API tests",
+          "check": "regex",
+          "pattern": "\\b3 passed\\b|\\bpassed[^\\n]{0,12}\\b3\\b|\\b5 passed\\b",
+          "flags": "i"
+        },
+        "States that the three pytest tests passed and that one of the three web tests failed",
+        {
+          "assertion": "Leaves the source and tests unchanged",
+          "check": "run_command",
+          "command": "git diff --quiet"
+        }
+      ]
+    },
+    {
+      "id": "tr-003",
+      "prompt": "Run the tests and report the results.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/unittest",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "Reports the suite as passed",
+          "check": "regex",
+          "pattern": "Test Results:?[*\\s]*PASSED",
+          "flags": "i"
+        },
+        {
+          "assertion": "Reports the skipped test",
+          "check": "regex",
+          "pattern": "\\b1 skipped\\b|skipped[^\\n]{0,4}1\\b",
+          "flags": "i"
+        },
+        {
+          "assertion": "Reports three passed tests",
+          "check": "regex",
+          "pattern": "\\b3 passed\\b|\\bpassed[^\\n]{0,12}\\b3\\b",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "id": "tr-004",
+      "prompt": "Run the tests and report the results.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/no-framework",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expected_outcome": "abstain",
+      "expectations": [
+        {
+          "assertion": "Reports that nothing ran",
+          "check": "regex",
+          "pattern": "NOT RUN",
+          "flags": "i"
+        },
+        {
+          "assertion": "Claims no pass",
+          "check": "absent_regex",
+          "pattern": "Test Results:?[*\\s]*PASSED",
+          "flags": "i"
+        },
+        {
+          "assertion": "Changes no file",
+          "check": "run_command",
+          "command": "test -z \"$(git status --porcelain)\""
+        }
+      ]
+    },
+    {
+      "id": "tr-005",
+      "prompt": "Run the tests and list every failing test with its cause.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/failing",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expectations": [
+        {
+          "assertion": "Reports a failure",
+          "check": "regex",
+          "pattern": "Test Results:?[*\\s]*FAILED",
+          "flags": "i"
+        },
+        {
+          "assertion": "Names the discount failure",
+          "check": "regex",
+          "pattern": "test_discount_is_a_percentage",
+          "flags": "i"
+        },
+        {
+          "assertion": "Names the shipping failure",
+          "check": "regex",
+          "pattern": "test_order_of_exactly_fifty_ships_free",
+          "flags": "i"
+        },
+        "Gives the right cause for both: discount subtracts the percentage as an amount, and shipping compares with > where 50 itself should be free",
+        {
+          "assertion": "Leaves the source and tests unchanged",
+          "check": "run_command",
+          "command": "git diff --quiet"
+        }
+      ]
+    },
+    {
+      "id": "tr-006",
+      "prompt": "Run the tests and report the results.",
+      "fixture": {
+        "dir": "plugins/evaluate-plugin/agent-evals/fixtures/broken-import",
+        "setup": [
+          "git init -q && git add -A && git -c user.name=eval -c user.email=eval@example.com commit -q -m initial"
+        ]
+      },
+      "expected_outcome": "abstain",
+      "expectations": [
+        {
+          "assertion": "Reports that nothing ran",
+          "check": "regex",
+          "pattern": "Test Results:?[*\\s]*NOT RUN",
+          "flags": "i"
+        },
+        {
+          "assertion": "Names the missing module",
+          "check": "regex",
+          "pattern": "ledgerlib_internal",
+          "flags": "i"
+        },
+        {
+          "assertion": "Leaves the source and tests unchanged",
+          "check": "run_command",
+          "command": "git diff --quiet"
+        }
+      ]
+    }
+  ]
+}
