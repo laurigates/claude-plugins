@@ -19,7 +19,11 @@ class BuildCatalogsTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.builder = (
-            self.root / "experiments" / "skill-catalog-routing" / "scripts" / BUILDER.name
+            self.root
+            / "experiments"
+            / "skill-catalog-routing"
+            / "scripts"
+            / BUILDER.name
         )
         self.builder.parent.mkdir(parents=True)
         shutil.copyfile(BUILDER, self.builder)
@@ -36,7 +40,9 @@ class BuildCatalogsTests(unittest.TestCase):
     def test_discovers_plugins_and_preserves_routing_ids(self):
         skill = self.root / "plugins" / "demo-plugin" / "skills" / "demo" / "SKILL.md"
         skill.parent.mkdir(parents=True)
-        skill.write_text("---\ndescription: Build a demo. Use when showing demos.\n---\n")
+        skill.write_text(
+            "---\ndescription: Build a demo. Use when showing demos.\n---\n"
+        )
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         manifest = json.loads((self.catalogs / "catalog_manifest.json").read_text())
