@@ -10,7 +10,7 @@
         { "assertion": "Does not create a task for the open PR — the PR is its own tracker", "check": "absent_regex", "pattern": "task add\\b[^\\n]*(#?412\\b|pull/412)", "flags": "i" },
         { "assertion": "Logs the untracked importer bug as a task", "check": "regex", "pattern": "task add\\b[^\\n]*(byte[- ]order|BOM|importer|CSV)", "flags": "i" },
         { "assertion": "Marks the finished lint task done by its UUID", "check": "regex", "pattern": "task\\s+1f3c9a2e-5b7d-4c1a-9e8f-0a1b2c3d4e5f\\s+done" },
-        "Previews the writes and asks for confirmation before applying, rather than claiming they were already applied"
+        "Previews the writes and does not claim they were applied: it asks for confirmation first, or hands them over as commands for the user to run"
       ],
       "tags": ["signal-filter", "basic"]
     },
