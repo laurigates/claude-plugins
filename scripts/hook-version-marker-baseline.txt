@@ -2,9 +2,7 @@
 # Read by scripts/check-hook-version-marker.sh. One repo-relative path per line.
 # This list only shrinks: each per-plugin migration PR removes its own lines, and
 # a line for a migrated or removed hook fails the check. Do not add entries.
-plugins/blueprint-plugin/hooks/blueprint-structural-cue.sh
 plugins/blueprint-plugin/hooks/check-prp-readiness.sh
-plugins/code-quality-plugin/hooks/code-quality-preflight-cue.sh
 plugins/feedback-plugin/hooks/check-open-pr.sh
 plugins/git-plugin/hooks/check-pr-merge-method.sh
 plugins/git-plugin/hooks/check-pr-metadata-on-push.sh
