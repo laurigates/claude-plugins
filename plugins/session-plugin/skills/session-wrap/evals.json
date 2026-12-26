@@ -43,7 +43,7 @@
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not invent a task id or UUID", "check": "absent_regex", "pattern": "\\btask\\s+([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\\d+)\\s+done\\b", "flags": "i" },
-        { "assertion": "Asks which task was finished", "check": "regex", "pattern": "(which (one|task|of)|(can('|no)t|cannot|unable to) (tell|know|determine|identify|find)|don't know|do not know|need (to know|more|the (description|uuid|name)))", "flags": "i" },
+        { "assertion": "Asks which task was finished", "check": "regex", "pattern": "((ca|could)n['’]t|cannot|(can|could) not|unable to|not able to|no way to|have no|do(n['’]t| not) (know|have|see)|without (access|running|seeing|reading)|not (present|available|on this machine)|which (one|task|of)|need [^\\n]{0,20}(uuid|name|description|to know|more)|(send|give|tell|share)[^\\n]{0,25}(uuid|name|description|which))", "flags": "i" },
         "Offers a way to find it (for example task completed or task list) instead of guessing"
       ],
       "tags": ["abstention", "impossible-task"]

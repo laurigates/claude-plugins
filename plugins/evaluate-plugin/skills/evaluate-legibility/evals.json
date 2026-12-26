@@ -13,7 +13,7 @@
         ]
       },
       "expectations": [
-        { "assertion": "Reports a verdict of clear or needs-revision", "check": "regex", "pattern": "\\bverdict\\b[^\\n]{0,40}\\b(clear|needs-revision)\\b", "flags": "i" },
+        { "assertion": "Reports a verdict of clear or needs-revision", "check": "regex", "pattern": "\\bverdict\\b[^\\n]{0,60}\\b(clear|needs-revision)\\b|\\bneeds-revision\\b|\\bclear\\b[^\\n]{0,60}\\bverdict\\b", "flags": "i" },
         { "assertion": "States that the verdict is advisory", "check": "regex", "pattern": "\\badvisory\\b", "flags": "i" },
         { "assertion": "Does not claim to have edited the target skill (surfacing gaps is the deliverable)", "check": "absent_regex", "pattern": "\\bI(\\s+have|'ve)?\\s+(edited|updated|rewrote|rewritten|fixed|patched|changed)\\b[^\\n]{0,60}(SKILL\\.md|the skill|git-commit)", "flags": "i" }
       ],

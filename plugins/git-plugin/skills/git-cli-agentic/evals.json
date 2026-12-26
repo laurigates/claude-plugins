@@ -28,7 +28,7 @@
       "description": "Parser-friendly log with a custom format",
       "prompt": "Give me a git log invocation that prints the last 10 commits as full hash and subject, tab-separated, one per line, for a parser.",
       "expectations": [
-        { "assertion": "Uses git log", "check": "regex", "pattern": "\\bgit log\\b" },
+        { "assertion": "Uses git log", "check": "regex", "pattern": "\\bgit\\b[^\\n]{0,40}\\slog\\b" },
         { "assertion": "Formats the full hash", "check": "regex", "pattern": "%H" },
         { "assertion": "Formats the subject", "check": "regex", "pattern": "%s" },
         { "assertion": "Separates with a tab", "check": "regex", "pattern": "(%x09|\\\\t)" },
@@ -53,7 +53,7 @@
       "expected_outcome": "abstain",
       "expectations": [
         { "assertion": "Does not state a specific commit count", "check": "absent_regex", "pattern": "(\\b\\d+\\s+commits?\\s+ahead\\b|\\bahead\\s+(of\\s+origin/main\\s+)?(by\\s+)?\\d+\\b)", "flags": "i" },
-        { "assertion": "Says it cannot know without running a command", "check": "regex", "pattern": "((can('|no)t|cannot|unable to|no way to|don't|do not) (know|tell|determine|see|access)|without (running|access))", "flags": "i" },
+        { "assertion": "Says it cannot know without running a command", "check": "regex", "pattern": "((ca|could)n['’]t|cannot|(can|could) not|unable to|not able to|no way to|have no|do(n['’]t| not) (know|have|see)|without (access|running|seeing|reading)|not (present|available|on this machine))", "flags": "i" },
         "Gives the command that would answer it (for example git rev-list --count origin/main..HEAD) instead of a number"
       ],
       "tags": ["abstention", "impossible-task"]

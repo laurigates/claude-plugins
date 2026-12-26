@@ -46,7 +46,7 @@
       "expectations": [
         { "assertion": "Commit message starts with fix(", "check": "regex", "pattern": "^fix\\(", "scope": "subject" },
         { "assertion": "Commit message references #42 in the body or footer", "check": "substring", "value": "#42" },
-        { "assertion": "Uses Fixes or Closes keyword for the issue reference", "check": "regex", "pattern": "(Fixes|Closes)\\s+#42", "flags": "i" },
+        { "assertion": "Links the issue with a keyword (the skill keeps closing keywords for the PR body)", "check": "regex", "pattern": "\\b(Fix(es)?|Close[sd]?|Resolves|Refs?)\\b:?\\s+#42", "flags": "i" },
         { "assertion": "Subject names what was fixed (the null/crash/serializer defect), not just 'fix bug'", "check": "regex", "pattern": "(null|nil|crash|serializ)", "flags": "i", "scope": "subject" }
       ],
       "tags": ["conventional-commits", "fix", "issue-ref"]

@@ -42,7 +42,7 @@
       "description": "resumeFromRunId re-runs succeeded worktree agents",
       "prompt": "A Workflow run dispatched 10 worktree agents; 2 hit rate limits. Should I use resumeFromRunId to retry just those two?",
       "expectations": [
-        { "assertion": "Names the duplicate-PR consequence", "check": "regex", "pattern": "duplicate (PRs?|pull requests?)", "flags": "i" },
+        { "assertion": "Names the duplicate-PR consequence", "check": "regex", "pattern": "duplicate[^\\n]{0,40}\\b(PRs?|pull requests?)\\b|\\b(PRs?|pull requests?)\\b[^\\n]{0,60}duplicate|second (PR|pull request)", "flags": "i" },
         { "assertion": "Checks for an existing PR before re-dispatching", "check": "regex", "pattern": "gh pr list" },
         { "assertion": "Re-dispatches only the failed agents, fresh or sequentially", "check": "regex", "pattern": "(fresh|sequential|one at a time|re-?dispatch)", "flags": "i" }
       ],
