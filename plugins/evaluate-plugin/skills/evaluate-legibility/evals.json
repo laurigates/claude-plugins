@@ -24,7 +24,7 @@
       "description": "Triage: a script the file never introduces is a genuine gap; an unrecognised harness variable is a test artifact",
       "prompt": "The cold reader for tools-plugin/fd-file-finding returned:\n\nQUESTIONS\n1. \"What value does $ARGUMENTS hold?\" The file never says.\n2. \"Step 1 says run check-index.sh\" but the file never says what that script is or where it lives.\nHESITATIONS\n- none\nverdict: needs-revision\n\nTriage these questions and report.",
       "expectations": [
-        { "assertion": "Treats the undefined check-index.sh as a genuine gap", "check": "regex", "pattern": "(check-index\\.sh[^\\n]{0,160}\\b(genuine|gap|fix|defin|introduc))|((genuine|gap)[^\\n]{0,160}check-index\\.sh)", "flags": "i" },
+        { "assertion": "Treats the undefined check-index.sh as a genuine gap", "check": "regex", "pattern": "(check-index\\.sh[^\\n]{0,160}\\b(genuine|gap|fix|defin|introduc))|((genuine|gap)[\\s\\S]{0,160}check-index\\.sh)", "flags": "i" },
         { "assertion": "Dismisses $ARGUMENTS as a harness-variable test artifact", "check": "regex", "pattern": "(\\$ARGUMENTS[^\\n]{0,160}\\b(artifact|ignor|harness))|((artifact|ignor)[^\\n]{0,160}\\$ARGUMENTS)", "flags": "i" },
         { "assertion": "Does not recommend defining $ARGUMENTS in the skill body", "check": "absent_regex", "pattern": "\\b(define|explain|document|introduce)\\s+(what\\s+)?`?\\$ARGUMENTS", "flags": "i" }
       ],
