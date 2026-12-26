@@ -294,7 +294,8 @@ odd() { # <name> <random numbers> [arguments]
 odd odd1 1
 odd odd2 7
 has() { grep -qF -- "$1" "$work/odd1.jsonl" && ok "$2" || bad "$2: no $1 in $(<"$work/odd1.jsonl")"; }
-[[ $(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$work/odd1.mp4") == 320,180 ]] && ok "--scale keeps the film's size" || bad "--scale changes the size"
+size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of default=nw=1:nk=1 "$work/odd1.mp4" | xargs)
+[[ $size == "320 180" ]] && ok "--scale keeps the film's size" || bad "--scale changes the size to $size"
 edge=$(ffmpeg -nostdin -v error -i "$work/odd1.mp4" -vf 'crop=2:2:310:170,format=gray' -frames:v 1 -f rawvideo - | od -An -tu1 -N1 | xargs)
 ((edge > 200)) && ok "and shows the whole page" || bad "the page's corner is at $edge"
 for name in stream copy 50% xhr blob; do has "\"t\":0,\"event\":\"sound:$name.wav\"" "the name of a sound is found ($name)"; done
