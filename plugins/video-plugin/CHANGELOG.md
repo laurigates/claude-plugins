@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.1](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.2.0...video-plugin-v2.2.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **video-plugin:** keep trailer.py from replacing logs and recordings ([5342f40](https://github.com/laurigates/claude-plugins/commit/5342f401dc4b736d0eac5b0ab6f2b06f652ed97f)), refs [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+* **video-plugin:** run the card and sheet scripts on bash 3.2 ([0350000](https://github.com/laurigates/claude-plugins/commit/035000061923de7d9a64c59c25c1cd18e967b0d2)), refs [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+
 ## [2.2.0](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.1.0...video-plugin-v2.2.0) (2026-12-26)
 
 

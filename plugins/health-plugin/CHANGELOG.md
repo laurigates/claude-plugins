@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.1](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.26.0...health-plugin-v1.26.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **health-plugin:** inventory plugins synced from claude.ai ([5a5001d](https://github.com/laurigates/claude-plugins/commit/5a5001d459c478465d32647e57934dfde692f266)), refs [#3581](https://github.com/laurigates/claude-plugins/issues/3581)
+
 ## [1.26.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.25.0...health-plugin-v1.26.0) (2026-12-25)
 
 

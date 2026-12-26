@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.26.0...session-plugin-v1.26.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** correct the model comparison and record its result ([#4254](https://github.com/laurigates/claude-plugins/issues/4254)) ([1173771](https://github.com/laurigates/claude-plugins/commit/1173771bd754dad9435d9894644d71c1f737d93b))
+* **session-plugin:** keep a promote clone that holds local tags or nested repos ([5773795](https://github.com/laurigates/claude-plugins/commit/5773795804411b02f095030a4985ef2c1587ae32)), refs [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+
 ## [1.26.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.25.1...session-plugin-v1.26.0) (2026-12-25)
 
 

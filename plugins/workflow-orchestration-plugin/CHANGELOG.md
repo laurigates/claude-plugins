@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.1](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.23.0...workflow-orchestration-plugin-v1.23.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **workflow-orchestration-plugin:** own scratch dirs, cross-repo and open-item repair rounds ([7a79cca](https://github.com/laurigates/claude-plugins/commit/7a79cca8aeed7085db3bd93a50bcb28609214e1e)), refs [#4235](https://github.com/laurigates/claude-plugins/issues/4235) [#4237](https://github.com/laurigates/claude-plugins/issues/4237)
+
 ## [1.23.0](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.22.0...workflow-orchestration-plugin-v1.23.0) (2026-12-25)
 
 

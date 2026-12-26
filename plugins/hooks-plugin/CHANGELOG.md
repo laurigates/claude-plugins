@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.28.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.27.0...hooks-plugin-v2.28.0) (2026-12-26)
+
+
+### Features
+
+* **git-plugin:** let merge-chain ignore a named advisory check ([2bbbea2](https://github.com/laurigates/claude-plugins/commit/2bbbea2608796441b6c3bc5e9c7141071d5d1577)), refs [#4234](https://github.com/laurigates/claude-plugins/issues/4234)
+* **hooks-plugin:** add hook_block version-marker helper and guard ([#4206](https://github.com/laurigates/claude-plugins/issues/4206)) ([bbc41b8](https://github.com/laurigates/claude-plugins/commit/bbc41b8fa4e66bbe90fe3e5b0676e7e0a8b681af))
+
+
+### Bug Fixes
+
+* **hooks-plugin:** pass data piped to a script file and name the REST merge ([3140f5b](https://github.com/laurigates/claude-plugins/commit/3140f5b8ad364cdac648c6a6ea720d424014e154)), refs [#4233](https://github.com/laurigates/claude-plugins/issues/4233) [#4238](https://github.com/laurigates/claude-plugins/issues/4238)
+
 ## [2.27.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.26.2...hooks-plugin-v2.27.0) (2026-12-24)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.16.0...comfyui-plugin-v1.17.0) (2026-12-26)
+
+
+### Features
+
+* **comfyui-plugin:** scaffold packs with the shared tooling standard ([#4231](https://github.com/laurigates/claude-plugins/issues/4231)) ([d4d80d3](https://github.com/laurigates/claude-plugins/commit/d4d80d3833ce5685c25d4a6fc310c1584af0d9da))
+
 ## [1.16.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.15.21...comfyui-plugin-v1.16.0) (2026-12-25)
 
 
