@@ -153,6 +153,13 @@ out="$(run h)"; rc=$?
 assert "H exits 1" "$([ $rc -eq 1 ] && echo true || echo false)"
 assert "H names expected_outcome_invalid" "$(has "$out" 'expected_outcome_invalid')"
 
+echo "=== H2: a misspelled graded_output ==="
+stage h2
+edit h2 "$GC" 'd["evals"][0]["graded_output"]="head-commit"'
+out="$(run h2)"; rc=$?
+assert "H2 exits 1" "$([ $rc -eq 1 ] && echo true || echo false)"
+assert "H2 names graded_output_invalid" "$(has "$out" 'graded_output_invalid')"
+
 echo "=== I: coverage below the declared floor ==="
 stage i
 rm -f "$fx/i/$RG"
