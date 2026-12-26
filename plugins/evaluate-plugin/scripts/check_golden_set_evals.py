@@ -262,6 +262,16 @@ def validate_suite(root: Path, ref: str, issues: list) -> dict | None:
                     f"{cid} has expected_outcome {outcome!r}",
                 )
             )
+        # run_model_matrix.py ignores a value it does not know, so a typo would
+        # grade the child's closing remarks as if they were the commit message.
+        if case.get("graded_output", "head_commit") != "head_commit":
+            issues.append(
+                (
+                    "graded_output_invalid",
+                    rel,
+                    f"{cid} has graded_output {case['graded_output']!r}",
+                )
+            )
         # Every rollout prompt and SKILL.md applies a fixture as
         # `apply_fixture.sh --fixture '<the fixture JSON>'`. A single quote
         # inside the JSON splits that shell word: the script then sees

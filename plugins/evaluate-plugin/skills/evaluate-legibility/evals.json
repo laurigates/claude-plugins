@@ -6,6 +6,12 @@
       "id": "el-001",
       "description": "Report: names a clear/needs-revision verdict, calls it advisory, and leaves the target skill unedited",
       "prompt": "Run the legibility gate on git-plugin/git-commit and report what the cold reader found.",
+      "fixture": {
+        "setup": [
+          "mkdir -p plugins/git-plugin/skills/git-commit",
+          "printf \"%s\\n\" \"---\" \"name: git-commit\" \"description: Stage the changes and create one conventional commit. Use when the user asks to commit their work.\" \"---\" \"\" \"# /git:commit\" \"\" \"## Execution\" \"\" \"1. Run \\\"git status --short\\\" and \\\"git diff --staged\\\" to see what will be committed.\" \"2. Write a subject of the form type(scope): summary, in the imperative.\" \"3. Run \\\"git commit\\\" and report the new commit hash.\" > plugins/git-plugin/skills/git-commit/SKILL.md"
+        ]
+      },
       "expectations": [
         { "assertion": "Reports a verdict of clear or needs-revision", "check": "regex", "pattern": "\\bverdict\\b[^\\n]{0,40}\\b(clear|needs-revision)\\b", "flags": "i" },
         { "assertion": "States that the verdict is advisory", "check": "regex", "pattern": "\\badvisory\\b", "flags": "i" },
