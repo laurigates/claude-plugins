@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 523 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 524 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -60,7 +60,7 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [testing-plugin](../plugins/testing-plugin/) | 23 | 1 | Test execution, TDD workflow, and testing strategies |
+| [testing-plugin](../plugins/testing-plugin/) | 24 | 1 | Test execution, TDD workflow, and testing strategies |
 
 ## CI/CD
 
