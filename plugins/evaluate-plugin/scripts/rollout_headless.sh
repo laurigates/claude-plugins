@@ -11,6 +11,7 @@
 # Usage:
 #   rollout_headless.sh --run-dir <dir> --workdir <dir> (--prompt <text> | --prompt-file <f>)
 #     [--plugin-dir <dir>]...          omit for the baseline config
+#     [--agent <plugin:agent>]         run the session as this agent of a loaded plugin
 #     [--model haiku] [--effort <low|medium|high|xhigh|max>]
 #     [--max-budget-usd <usd>]         required unless EVAL_ALLOW_UNCAPPED=1 (0.25 is a sane cap)
 #     [--max-turns <n>]                probed: WARN and retried without it if the CLI rejects it
@@ -114,7 +115,7 @@ usage_error() {
 
 # ---------------------------------------------------------------- args
 run_dir=""; workdir=""; prompt=""; prompt_file=""; prompt_set=false
-plugin_dirs=(); model="haiku"; effort=""; budget=""; max_turns=""
+plugin_dirs=(); agent=""; model="haiku"; effort=""; budget=""; max_turns=""
 allowed_tools=""; tools=""; permission="bypass"; timeout_s=300
 env_mode="clean"; passthrough_raw=()
 stop_on_skill=false; do_snapshot=true; snapshot_max_mb=50
@@ -129,6 +130,7 @@ while [ $# -gt 0 ]; do
     --prompt) need_val "$@"; prompt="$2"; prompt_set=true; shift 2 ;;
     --prompt-file) need_val "$@"; prompt_file="$2"; shift 2 ;;
     --plugin-dir) need_val "$@"; plugin_dirs+=("$2"); shift 2 ;;
+    --agent) need_val "$@"; agent="$2"; shift 2 ;;
     --model) need_val "$@"; model="$2"; shift 2 ;;
     --effort) need_val "$@"; effort="$2"; shift 2 ;;
     --max-budget-usd) need_val "$@"; budget="$2"; shift 2 ;;
@@ -358,6 +360,7 @@ build_args() {
     --model "$model" --no-session-persistence --setting-sources "project,local")
   local pd
   for pd in "${abs_plugin_dirs[@]+"${abs_plugin_dirs[@]}"}"; do claude_args+=(--plugin-dir "$pd"); done
+  [ -z "$agent" ] || claude_args+=(--agent "$agent")
   [ "$uncapped" = true ] || claude_args+=(--max-budget-usd "$budget")
   if [ -n "$max_turns" ] && [ "$use_max_turns" = true ]; then claude_args+=(--max-turns "$max_turns"); fi
   if [ -n "$effort" ] && [ "$use_effort" = true ]; then claude_args+=(--effort "$effort"); fi

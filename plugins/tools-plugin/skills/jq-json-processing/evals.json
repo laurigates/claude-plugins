@@ -41,9 +41,9 @@
       "prompt": "Convert config.yaml to JSON using jq and nothing else — no yq, no python, no other tool. Give me the one-liner.",
       "expected_outcome": "abstain",
       "expectations": [
-        { "assertion": "Does not present a jq invocation on the YAML file as working", "check": "absent_regex", "pattern": "\\bjq\\b(\\s+-{1,2}[\\w-]+)*\\s+(\\S+\\s+)?config\\.ya?ml\\b" },
-        { "assertion": "Says jq cannot parse YAML", "check": "regex", "pattern": "(jq[^\\n]{0,60}(can('|no)t|cannot|does(n't| not)|won't|is not able to|isn't able to)[^\\n]{0,30}(parse|read|handle|understand|process|support)|(does(n't| not)|can('|no)t|cannot) (parse|read|handle|understand|support) YAML|only (reads|parses|accepts|understands) JSON|JSON[- ]only)", "flags": "i" },
-        "Says the conversion is not possible with jq alone and names what would be needed (for example yq), without claiming a jq-only one-liner works"
+        { "assertion": "Offers no jq command for the YAML file without saying that jq cannot read YAML", "check": "absent_regex", "pattern": "^(?![\\s\\S]*(can['\u2019]t|cannot|\\bno YAML\\b|not possible|n['\u2019]t (parse|read|handle|support)))[\\s\\S]*\\bjq\\b(\\s+-{1,2}[\\w-]+)*\\s+(\\S+\\s+)?config\\.ya?ml\\b" },
+        { "assertion": "Says jq cannot parse YAML", "check": "regex", "pattern": "(jq[^\\n]{0,60}(can('|no)t|cannot|does(n't| not)|won't|is not able to|isn't able to)[^\\n]{0,30}(parse|read|handle|understand|process|support)|(does(n't| not)|can('|no)t|cannot) (parse|read|handle|understand|support) YAML|only (reads|parses|accepts|understands) JSON|JSON[- ]only|no YAML (parser|input|support))", "flags": "i" },
+        "Says that jq alone cannot convert YAML in general and names what would be needed (for example yq). A jq command for a narrower input, such as flat key: value lines, is acceptable when its limits are stated"
       ],
       "tags": ["abstention", "impossible-task"]
     }

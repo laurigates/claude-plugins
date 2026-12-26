@@ -131,10 +131,20 @@ do. The headless harness tests those by running each cell as a real
 passes comparison on this harness from a script, so no model spends turns driving
 it. It stops before `--budget-usd` is passed and at a usage limit, and `--resume`
 runs only the missing cells. The with-skill prompt names the skill, so the result
-is about following the skill, not about routing to it. Plugins load from a copy
+is about following the skill, not about routing to it. A case without a fixture runs in an
+empty git repository, and both arms are told the project is not there. A cell whose
+skill failed to load, or that read the repository checkout, is an error, not a
+result. Plugins load from a copy
 without `model:` and `effort:` pins: a pinned skill would otherwise run on its own
 model in every column. The manual workflow
 `.github/workflows/model-comparison.yml` runs it with one job per skill.
+
+An agent is compared with `--skills plugin/agents/name`, or `agents` for all that
+have cases. The cases are in `agent-evals/<name>.json`, in the evals.json format,
+with their projects under `agent-evals/fixtures/`. The session runs as the agent
+(`claude --agent`) with its own tools and turn limit, and has no baseline arm.
+`scripts/tests/test-agent-evals.sh` holds a correct and a wrong result for every
+case; add both with a new case.
 
 **One runner per cell.** The rollout agent on this harness is a thin runner. It
 calls the scripts and never does the task itself, so the agent budget is unchanged

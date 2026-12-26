@@ -11,6 +11,17 @@ plugin and gets the same prompt without that name. Naming the skill keeps
 routing out of the comparison (run_trigger_evals.py measures routing), and every
 cell records whether the skill really was invoked.
 
+A case without a `fixture` runs in an empty git repository, and both arms are
+told that the project is not on the machine. Without that, a skill whose context
+commands call git does not load, and the baseline looks for files that do not
+exist instead of answering. A with_skill cell whose skill failed to load, and a
+cell that read this repository's checkout (it holds the skills, which the
+baseline must not see), are errors rather than results.
+
+An agent is compared the same way, named `plugin/agents/name`. Its cases are in
+evaluate-plugin's agent-evals/, the session runs as the agent, with the turn
+limit of its frontmatter, and there is one arm: an agent has no baseline.
+
 A skill can pin `model:` or `effort:` in its frontmatter, which overrides the
 session's: a "haiku" cell of such a skill would run on opus. The plugins are
 therefore loaded from a copy with those pins removed, and every cell records the
@@ -54,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -74,6 +86,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 KEY_FIELDS = ("skill", "case", "model", "effort", "arm", "pass")
 KEPT_ON_RESUME = ("ok", "capped")
 CAPPED_REASONS = ("max_turns", "budget", "timeout")
+UNREAD_FOLDERS = (".git", "node_modules", "__pycache__", ".pytest_cache")
 TOOL_CALLS_MARKER = "\n\n---\n## Tool calls"
 
 # Every later cell would fail the same way, so these stop the run.
@@ -175,8 +188,23 @@ def skill_dir(repo: Path, skill: str) -> Path:
     return repo / "plugins" / plugin / "skills" / name
 
 
+def is_agent(target: str) -> bool:
+    return "/agents/" in target
+
+
+def arms_of(target: str) -> tuple[str, ...]:
+    return ("agent",) if is_agent(target) else ARMS
+
+
+def evals_path(repo: Path, target: str) -> Path:
+    if is_agent(target):
+        name = target.rpartition("/")[2]
+        return repo / "plugins/evaluate-plugin/agent-evals" / f"{name}.json"
+    return skill_dir(repo, target) / "evals.json"
+
+
 def load_cases(repo: Path, skill: str) -> list[dict]:
-    path = skill_dir(repo, skill) / "evals.json"
+    path = evals_path(repo, skill)
     try:
         cases = json.loads(path.read_text(encoding="utf-8"))["evals"]
     except (OSError, ValueError, KeyError) as err:
@@ -197,15 +225,23 @@ def eval_ready(repo: Path) -> list[str]:
     ]
 
 
+def agents_with_evals(repo: Path) -> list[str]:
+    folder = repo / "plugins/evaluate-plugin/agent-evals"
+    return [
+        json.loads(path.read_text(encoding="utf-8"))["agent"]
+        for path in sorted(folder.glob("*.json"))
+    ]
+
+
 def resolve_skills(repo: Path, value: str) -> list[str]:
-    ready = eval_ready(repo)
-    if value == "all":
-        return ready
+    ready, agents = eval_ready(repo), agents_with_evals(repo)
+    if value in ("all", "agents"):
+        return ready if value == "all" else agents
     chosen = split_list(value)
-    unknown = [s for s in chosen if s not in ready]
+    unknown = [s for s in chosen if s not in ready + agents]
     if unknown or not chosen:
         raise UsageError(
-            f"not a golden-set skill with evals: {', '.join(unknown) or '(none given)'}"
+            f"not a golden-set skill or an agent with evals: {', '.join(unknown) or '(none given)'}"
         )
     return chosen
 
@@ -229,7 +265,7 @@ def build_cells(repo, skills, models, efforts, passes) -> list[tuple[dict, dict]
         for case in load_cases(repo, skill)
         for effort in efforts
         for model in models
-        for arm in ARMS
+        for arm in arms_of(skill)
     ]
 
 
@@ -340,7 +376,9 @@ def rollout(run_dir, workdir, prompt, model, effort, cap, opts, extra=()) -> dic
 
 def prepare_workdir(case: dict, repo: Path) -> Path:
     if not case.get("fixture"):
-        return Path(tempfile.mkdtemp(prefix="eval-work."))
+        workdir = Path(tempfile.mkdtemp(prefix="eval-work."))
+        subprocess.run(["git", "init", "-q", str(workdir)], check=True)
+        return workdir
     done = subprocess.run(
         ["bash", str(FIXTURE), "--repo-root", str(repo)]
         + ["--fixture", json.dumps(case["fixture"])],
@@ -355,7 +393,7 @@ def prepare_workdir(case: dict, repo: Path) -> Path:
 
 
 def unpin(markdown: str) -> str:
-    """Drop `model:` and `effort:` from a SKILL.md's frontmatter."""
+    """Drop `model:` and `effort:` from the frontmatter of a skill or agent."""
     parts = markdown.split("---\n", 2)
     if len(parts) < 3 or parts[0]:
         return markdown
@@ -366,9 +404,25 @@ def unpin(markdown: str) -> str:
 def copy_plugins(repo: Path, skills: list[str], target: Path) -> None:
     for plugin in {skill.partition("/")[0] for skill in skills}:
         shutil.copytree(repo / "plugins" / plugin, target / plugin, symlinks=True)
-        for path in (target / plugin / "skills").glob("*/SKILL.md"):
-            text = path.read_text(encoding="utf-8")
-            path.write_text(unpin(text), encoding="utf-8")
+        for pattern in ("skills/*/SKILL.md", "agents/*.md"):
+            for path in (target / plugin).glob(pattern):
+                text = path.read_text(encoding="utf-8")
+                path.write_text(unpin(text), encoding="utf-8")
+
+
+def session_options(cell: dict, plugins_dir: Path) -> tuple[str, ...]:
+    """What loads the skill or agent under test; the baseline loads nothing."""
+    plugin, _, name = cell["skill"].partition("/")
+    if cell["arm"] == "baseline":
+        return ()
+    loaded = ("--plugin-dir", str(plugins_dir / plugin))
+    if cell["arm"] == "with_skill":
+        return loaded
+    text = (plugins_dir / plugin / f"{name}.md").read_text(encoding="utf-8")
+    turns = re.search(r"^maxTurns: *(\d+)", text, re.MULTILINE)
+    agent = ("--agent", f"{plugin}:{name.rpartition('/')[2]}")
+    # A repeated option overrides the runner's own limit.
+    return (*loaded, *agent, *(("--max-turns", turns[1]) if turns else ()))
 
 
 def billed_models(run_dir: Path) -> list[str]:
@@ -403,7 +457,7 @@ def grade(repo, skill, case, text, ran, run_dir) -> dict:
     output = run_dir / "graded.txt"
     output.write_text(text, encoding="utf-8")
     command = [sys.executable, str(GRADER), "--json", "--allow-exec"]
-    command += ["--evals", str(skill_dir(repo, skill) / "evals.json")]
+    command += ["--evals", str(evals_path(repo, skill))]
     command += ["--eval-id", case["id"], "--output", str(output)]
     if ran["trace_path"]:
         command += ["--trace", ran["trace_path"]]
@@ -419,20 +473,33 @@ def grade(repo, skill, case, text, ran, run_dir) -> dict:
     return graded
 
 
-def written_files(ran: dict, limit: int = 12000) -> str:
-    """The files the run wrote, as evidence for the judge."""
-    parts = []
-    root = Path(ran["workspace"]).resolve() if ran["workspace"] else None
-    for name in ran["trace"].get("files_written") or []:
-        name = name.get("path", "") if isinstance(name, dict) else str(name)
-        path = (root / name).resolve() if root and name else None
-        if path and path.is_relative_to(root) and path.is_file():
-            body = path.read_text(encoding="utf-8", errors="replace")
-            parts.append(f"--- {name}\n{body}")
+def file_digests(root: Path) -> dict[str, str]:
+    """Content hash per file, without git's and package managers' own files."""
+    digests = {}
+    for folder, subfolders, names in os.walk(root):
+        subfolders[:] = [d for d in subfolders if d not in UNREAD_FOLDERS]
+        for name in names:
+            path = Path(folder) / name
+            if path.is_file() and not path.is_symlink():
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                digests[str(path.relative_to(root))] = digest
+    return digests
+
+
+def written_files(ran: dict, before: dict[str, str], limit: int = 12000) -> str:
+    """Every file the run created or changed, by whatever tool, for the judge."""
+    if not ran["workspace"]:
+        return "(none)"
+    root = Path(ran["workspace"])
+    parts = [
+        f"--- {name}\n{(root / name).read_text(encoding='utf-8', errors='replace')}"
+        for name, digest in sorted(file_digests(root).items())
+        if before.get(name) != digest
+    ]
     return "\n".join(parts)[:limit] or "(none)"
 
 
-def judge_prompt(case: dict, text: str, ran: dict, deferred: list[dict]) -> str:
+def judge_prompt(case: dict, text: str, ran: dict, files: str, deferred: list) -> str:
     # A Skill call names the arm, so the judge does not see it.
     actions = [
         line
@@ -446,7 +513,7 @@ def judge_prompt(case: dict, text: str, ran: dict, deferred: list[dict]) -> str:
         request=case["prompt"],
         answer=answer[:12000],
         actions="\n".join(actions)[:8000] or "(none)",
-        files=written_files(ran),
+        files=files,
         outcome=ABSTAIN_NOTE if case.get("expected_outcome") == "abstain" else "",
         assertions="\n".join(
             f"{n}. {item['assertion']}" for n, item in enumerate(deferred, 1)
@@ -467,13 +534,15 @@ def parse_verdicts(answer: str, count: int) -> list[dict] | None:
     )
 
 
-def run_judge(case, text, ran, deferred, run_dir, opts) -> tuple[list | None, dict]:
+def run_judge(
+    case, text, ran, files, deferred, run_dir, opts
+) -> tuple[list | None, dict]:
     workdir = Path(tempfile.mkdtemp(prefix="eval-judge."))
     try:
         judged = rollout(
             run_dir / "judge",
             workdir,
-            judge_prompt(case, text, ran, deferred),
+            judge_prompt(case, text, ran, files, deferred),
             opts.judge_model,
             opts.judge_effort,
             opts.judge_cap,
@@ -486,12 +555,35 @@ def run_judge(case, text, ran, deferred, run_dir, opts) -> tuple[list | None, di
 
 
 def cell_prompt(cell: dict, case: dict) -> str:
+    if cell["arm"] == "agent":
+        return case["prompt"]
     # Both arms start with a sentence: a case that opens with `/configure:readme`
     # would otherwise be parsed as an unknown slash command and never reach a model.
+    opening = "Handle this request"
     if cell["arm"] == "with_skill":
         plugin, _, name = cell["skill"].partition("/")
-        return f"Use the {plugin}:{name} skill for this request:\n\n{case['prompt']}"
-    return f"Handle this request:\n\n{case['prompt']}"
+        opening = f"Use the {plugin}:{name} skill for this request"
+    if not case.get("fixture"):
+        opening += (
+            ". The project it is about is not on this machine, so answer from"
+            " the request alone"
+        )
+    return f"{opening}:\n\n{case['prompt']}"
+
+
+def invalid_reason(cell: dict, ran: dict, repo: Path, plugins_dir: Path) -> str:
+    """Why a finished session measured something else than its arm."""
+    # A `find /` lists the checkout without naming it, so the answer counts too.
+    seen = f"{ran['actions']}\n{ran['answer']}"
+    if f"{repo}/" in seen:
+        return "the session read the repository checkout"
+    if cell["arm"] == "baseline" and f"{plugins_dir}/" in seen:
+        return "the baseline read the skills"
+    name = re.escape(cell["skill"].replace("/", ":"))
+    calls = re.findall(rf"\] Skill: {name}\b.*", ran["actions"])
+    if calls and all(call.endswith("(error)") for call in calls):
+        return "the skill failed to load"
+    return ""
 
 
 def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, bool]:
@@ -502,8 +594,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
     try:
         workdir = prepare_workdir(case, repo)
         head_before = head_of(workdir)
-        plugin = opts.plugins_dir / cell["skill"].partition("/")[0]
-        extra = ("--plugin-dir", str(plugin)) if cell["arm"] == "with_skill" else ()
+        files_before = file_digests(workdir)
         ran = rollout(
             run_dir,
             workdir,
@@ -512,7 +603,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             cell["effort"],
             opts.cell_cap,
             opts,
-            extra,
+            session_options(cell, opts.plugins_dir),
         )
         trace = ran["trace"]
         usage = trace.get("usage") or {}
@@ -537,9 +628,10 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             skill_invoked=any(
                 s.split(":")[-1] == cell["skill"].partition("/")[2] for s in invoked
             ),
-            output=text[:4000],
+            output=text[:20000],
             answer=ran["answer"][:4000] if text != ran["answer"] else None,
             actions=ran["actions"].strip()[:4000],
+            files=written_files(ran, files_before),
         )
         if ran["stop"] in CAPPED_REASONS:
             record.update(status="capped", detail=ran["detail"])
@@ -548,12 +640,17 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
             record["detail"] = ran["detail"]
             return record, record["cost_usd"], ran["blocked"]
 
+        if invalid := invalid_reason(cell, ran, repo, opts.plugins_dir):
+            record["detail"] = invalid
+            return record, record["cost_usd"], False
+
         graded = grade(repo, cell["skill"], case, text, ran, run_dir)
         assertions = [
             {
                 "assertion": r["assertion"],
                 "passed": bool(r.get("passed")),
                 "by": "check",
+                "evidence": str(r.get("evidence", ""))[:600],
             }
             for r in graded["deterministic"]
         ]
@@ -561,7 +658,13 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
         blocked = False
         if graded["deferred"]:
             verdicts, judged = run_judge(
-                case, text, ran, graded["deferred"], run_dir, opts
+                case,
+                text,
+                ran,
+                written_files(ran, files_before),
+                graded["deferred"],
+                run_dir,
+                opts,
             )
             record["judge_cost_usd"] = judged["cost"]
             if verdicts is None:
@@ -717,7 +820,8 @@ def cmd_plan(opts) -> int:
         for skill, size in sizes.items()
     ]
     print(json.dumps({"include": include}, separators=(",", ":")))
-    cells = total * len(split_list(opts.models)) * len(opts.efforts) * len(ARMS)
+    arms = sum(size * len(arms_of(skill)) for skill, size in sizes.items())
+    cells = arms * len(split_list(opts.models)) * len(opts.efforts)
     print(f"{cells * len(opts.passes)} cells", file=sys.stderr)
     return 0
 
@@ -764,8 +868,10 @@ def cmd_summary(opts) -> int:
     )
     print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for model, effort in groups:
-        for arm in ARMS:
+        for arm in (*ARMS, "agent"):
             rows = pick(model=model, effort=effort, arm=arm)
+            if not rows:
+                continue
             ran = [r for r in rows if r["status"] in KEPT_ON_RESUME]
             capped = sum(r["status"] == "capped" for r in rows)
             invoked = f"{sum(bool(r.get('skill_invoked')) for r in ran)}/{len(ran)}"
@@ -777,13 +883,14 @@ def cmd_summary(opts) -> int:
                 f"| {mean(ran, 'duration_ms', 1000)} |"
             )
 
-    print("\nCases passed with the skill / without it:\n")
-    print("| Skill | " + " | ".join(f"{m} {e}" for m, e in groups) + " |")
+    print("\nCases passed; for a skill, with it / without it:\n")
+    print("| Skill or agent | " + " | ".join(f"{m} {e}" for m, e in groups) + " |")
     print("|---|" + "---|" * len(groups))
     for skill in dict.fromkeys(r["skill"] for r in records):
         columns = [
             " / ".join(
-                rate(pick(skill=skill, model=m, effort=e, arm=arm)) for arm in ARMS
+                rate(pick(skill=skill, model=m, effort=e, arm=arm))
+                for arm in arms_of(skill)
             )
             for m, e in groups
         ]
@@ -820,7 +927,9 @@ def main(argv=None) -> int:
 
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--repo-root", default=".")
-    shared.add_argument("--skills", default="all", help="all, or plugin/skill,...")
+    shared.add_argument(
+        "--skills", default="all", help="all (golden-set skills), agents, or a list"
+    )
     shared.add_argument("--models", required=True)
     shared.add_argument("--efforts", type=efforts_arg, default=["low", "medium"])
     shared.add_argument("--passes", type=passes_arg, default=[1], help="e.g. 1,2,3")

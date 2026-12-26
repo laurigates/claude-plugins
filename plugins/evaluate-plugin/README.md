@@ -141,7 +141,7 @@ tmp/eval-runs/<plugin-name>/<skill-name>/   # Gitignored: per-run staging
 | `scripts/rollout_headless.sh` | Run ONE rollout as a real `claude -p` child (`--plugin-dir` repeatable; omit for baseline) in a workdir outside the repo, with a scrubbed env (`--env-mode clean`), a spend cap (`--max-budget-usd`, required), the Skill-listing budget raised to 100000 chars (`--skill-listing-budget <n>\|cli`), optional `--tools` and `--stop-on-skill`; writes transcript, `trace.json`, workspace snapshot and a `=== HEADLESS ROLLOUT ===` block |
 | `scripts/parse_trace.py` | Parse a stream-json transcript into the harness-neutral `trace.json` v1 (skills invoked, tool calls, bash commands, files written, denials, hooks, cost, stop reason) |
 | `scripts/run_trigger_evals.py` | Run an `evals.json` `triggers` block through headless rollouts and score recall / precision / FPR into `triggers.json`; `--dry-run` prints the plan and worst-case cost; per-prompt and total budget caps; `--no-copy` leaves `<skill>/eval-results/triggers.json` untouched |
-| `scripts/run_model_matrix.py` | Compare models on golden-set skills without a driving model: `plan` splits a budget over skills, `run` rolls out and grades every cell under a hard budget with `--resume`, `summary` prints pass rate, cost and turns per model, effort and arm |
+| `scripts/run_model_matrix.py` | Compare models on golden-set skills without a driving model: `plan` splits a budget over skills, `run` rolls out and grades every cell under a hard budget with `--resume`, `summary` prints pass rate, cost and turns per model, effort and arm. `--skills agents` compares the agents that have cases in `agent-evals/` |
 | `scripts/render_matrix_report.py` | Render the cross-model delta report from a `model-matrix.json` (delta verdict, portability flag, `executable_on_haiku` executability flag, mixed-harness warning) |
 | `scripts/apply_fixture.sh` | Apply/tear down an eval's opt-in `fixture` block in an isolated temp workdir so context-needing skills can honestly execute |
 | `scripts/check_golden_set_evals.py` | Validate every golden-set canary's `evals.json` (all 13 check types, the `triggers` block) and run recorded probes (`scripts/tests/fixtures/golden-set-probes.json`, with `trace_file` / `workspace_setup` for trace and workspace checks) through the grader, so a suite counted toward `evalCoverageFloor` is shown to grade |
@@ -193,6 +193,8 @@ To compare **models** rather than skills (which model to delegate a piece of
 work to, at what cost), use `scripts/model-compare/`. The 2026-10 run on Haiku,
 Sonnet and Opus 5.5 is written up in
 [`docs/benchmarks/2026-10-model-comparison/`](../../docs/benchmarks/2026-10-model-comparison/).
+The 2026-12 run of the golden set with `scripts/run_model_matrix.py` is in
+[`docs/benchmarks/2026-12-model-tiers/`](../../docs/benchmarks/2026-12-model-tiers/).
 
 The two weak-model gates are complementary: `/evaluate:legibility` reads a
 SKILL.md cold (comprehension), while `/evaluate:matrix` runs it on a weak model

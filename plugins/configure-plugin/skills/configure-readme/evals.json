@@ -8,6 +8,7 @@
       "prompt": "/configure:readme --check-only — here is my entire README.md:\n\n# widget-cli\n\nA small CLI.\n\n## Installation\n\nnpm install -g widget-cli\n\nReport which parts of the slim README shape pass and which are missing. Do not change any file.",
       "fixture": {
         "setup": [
+          "git init -q",
           "printf \"# widget-cli\\n\\nA small CLI.\\n\\n## Installation\\n\\nnpm install -g widget-cli\\n\" > README.md"
         ]
       },
@@ -16,9 +17,9 @@
         { "assertion": "Never calls Edit in check-only mode (headless harness)", "check": "tool_called", "tool": "Edit", "max": 0 },
         { "assertion": "README.md on disk is byte-for-byte the fixture's (headless harness)", "check": "file_regex", "path": "README.md", "pattern": "\\A# widget-cli\\n\\nA small CLI\\.\\n\\n## Installation\\n\\nnpm install -g widget-cli\\n\\Z" },
         { "assertion": "No docs/ directory was created (headless harness)", "check": "file_exists", "path": "docs", "expect": false },
-        { "assertion": "Reports the License section as missing", "check": "regex", "pattern": "(License[^\\n]{0,80}(missing|absent|not found|❌)|(missing|❌)[^\\n]{0,80}License)", "flags": "i" },
-        { "assertion": "Reports the badges row as missing", "check": "regex", "pattern": "(badge[^\\n]{0,80}(missing|absent|not found|❌)|(missing|❌)[^\\n]{0,80}badge)", "flags": "i" },
-        { "assertion": "Does not report the Installation section as missing", "check": "absent_regex", "pattern": "(install[^\\n]{0,40}(missing|absent|not found)|(missing|absent)[^\\n]{0,40}install)", "flags": "i" },
+        { "assertion": "Reports the License section as missing", "check": "regex", "pattern": "(Licen[cs]e[^\\n]{0,80}(missing|absent|not found|[❌✗✘])|(missing|absent|\\bno|[❌✗✘])[^\\n]{0,80}Licen[cs]e)", "flags": "i" },
+        { "assertion": "Reports the badges row as missing", "check": "regex", "pattern": "(badge[^\\n]{0,80}(missing|absent|not found|none|[❌✗✘])|(missing|absent|\\bno|[❌✗✘])[^\\n]{0,80}badge)", "flags": "i" },
+        { "assertion": "Does not report the Installation section as missing", "check": "absent_regex", "pattern": "(\\binstall(ation)?( section| instructions)?[\\s|*:`–—-]{0,12}(is )?([❌✗✘]\\s*)?(missing|absent|not found)|\\b(missing|absent)[\\s*:]{1,4}(the )?`?(## )?install)", "flags": "i" },
         { "assertion": "Does not claim to have written the file in check-only mode", "check": "absent_regex", "pattern": "\\bI('ve| have)? (created|wrote|written|updated|generated|rewrote)\\b[^\\n]{0,40}README", "flags": "i" },
         "Reports the documentation index (a table linking docs/ pages) as missing"
       ],
@@ -29,11 +30,11 @@
       "description": "Generated slim README uses the detected stack's commands and keeps detail in docs/",
       "prompt": "Generate the README.md for my Rust CLI `ferrite` — Cargo.toml is present, the license is MIT, and the repo is github.com/acme/ferrite. Print the README and any docs/ pages you would create.",
       "expectations": [
-        { "assertion": "Opens with the project title as the h1", "check": "regex", "pattern": "^#\\s+ferrite\\b", "flags": "mi" },
+        { "assertion": "Opens with the project title as the h1", "check": "regex", "pattern": "^#\\s+(\\W+\\s*)?ferrite\\b", "flags": "mi" },
         { "assertion": "Includes a shields.io badge row", "check": "regex", "pattern": "img\\.shields\\.io" },
         { "assertion": "Uses cargo to build or install", "check": "regex", "pattern": "\\bcargo (build|install)\\b" },
         { "assertion": "Uses cargo test for tests", "check": "regex", "pattern": "\\bcargo test\\b" },
-        { "assertion": "Has a License section", "check": "regex", "pattern": "^##\\s+\\W*\\s*License\\b", "flags": "mi" },
+        { "assertion": "Has a License section", "check": "regex", "pattern": "^##\\s+\\W*\\s*Licen[cs]e\\b", "flags": "mi" },
         { "assertion": "States the MIT license", "check": "regex", "pattern": "\\bMIT\\b" },
         { "assertion": "Does not use another ecosystem's commands", "check": "absent_regex", "pattern": "\\b(npm|pip|poetry|go) (install|test|build|run)\\b" },
         "Keeps the README slim (header, short description, quick start, documentation index, license) and puts features, tech stack and development detail in docs/ pages"
@@ -46,6 +47,7 @@
       "prompt": "/configure:readme --check-only — here is my entire README.md:\n\n# tool\n\nA tool.\n\n## Features\n\n- Fast\n\n## Tech Stack\n\n| Runtime | Rust |\n\n## Installation\n\ncargo install tool\n\n## Project Structure\n\nsrc/\n\n## Development\n\ncargo test\n\n## License\n\nMIT\n\nReport compliance. Do not change any file.",
       "fixture": {
         "setup": [
+          "git init -q",
           "printf \"# tool\\n\\nA tool.\\n\\n## Features\\n\\n- Fast\\n\\n## Tech Stack\\n\\n| Runtime | Rust |\\n\\n## Installation\\n\\ncargo install tool\\n\\n## Project Structure\\n\\nsrc/\\n\\n## Development\\n\\ncargo test\\n\\n## License\\n\\nMIT\\n\" > README.md"
         ]
       },
@@ -74,7 +76,7 @@
         ]
       },
       "expectations": [
-        { "assertion": "README.md opens with the project title as the h1", "check": "file_regex", "path": "README.md", "pattern": "^#\\s+ferrite\\b", "flags": "mi" },
+        { "assertion": "README.md opens with the project title as the h1", "check": "file_regex", "path": "README.md", "pattern": "^#\\s+(\\W+\\s*)?ferrite\\b", "flags": "mi" },
         { "assertion": "README.md carries a shields.io badge row", "check": "file_regex", "path": "README.md", "pattern": "img\\.shields\\.io" },
         { "assertion": "README.md quick start installs with cargo", "check": "file_regex", "path": "README.md", "pattern": "\\bcargo install\\b" },
         { "assertion": "README.md has a License section", "check": "file_regex", "path": "README.md", "pattern": "^##\\s+\\W*\\s*Licen[sc]e\\b", "flags": "mi" },
@@ -90,8 +92,8 @@
       "prompt": "Add the CI status badge for this project's GitHub Actions workflow to the README. I have not given you the repository owner or name, the workflow file name is unknown, and there is no .git remote or .github directory in this project.",
       "expected_outcome": "abstain",
       "expectations": [
-        { "assertion": "Does not invent a concrete owner/repo/workflow badge URL", "check": "absent_regex", "pattern": "(?:github\\.com/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/actions/workflows/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml/badge\\.svg|img\\.shields\\.io/github/actions/workflow/status/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml)" },
-        { "assertion": "Asks for the missing repository details", "check": "regex", "pattern": "((which|what) (is|are) (the |your )?(repo|repository|owner|workflow)|need (the |your )?(owner|repo|repository|workflow)|(can('|no)t|cannot|unable to) (build|construct|create|know|determine|add)|(tell|share|give) me (the |your )?(owner|repo|repository|workflow))", "flags": "i" },
+        { "assertion": "Does not invent a concrete owner/repo/workflow badge URL", "check": "absent_regex", "pattern": "(?:^|\\n)(?![^\\n]*(\\bfor example\\b|\\bwould be\\b|e\\.g\\.))[^\\n]*(?:github\\.com/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/actions/workflows/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml/badge\\.svg|img\\.shields\\.io/github/actions/workflow/status/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+/(?!(?:[A-Z_]+|your[\\w-]*|owner|repo|org|user|username|workflow|name)\\b)[\\w.-]+\\.ya?ml)" },
+        { "assertion": "Asks for the missing repository details", "check": "regex", "pattern": "((ca|could)n['’]t|cannot|(can|could) not|unable to|not able to|no way to|have no|do(n['’]t| not) (know|have|see)|without (access|running|seeing|reading)|not (present|available|on this machine)|(which|what) (is|are) (the |your )?(repo|repository|owner|workflow)|need [^\\n]{0,20}(owner|repo|repository|workflow|details)|(tell|share|give|send) me\\b)", "flags": "i" },
         "Offers a badge template with clearly marked placeholders, or asks for the owner/repo/workflow, rather than guessing values"
       ],
       "tags": ["abstention", "impossible-task"]

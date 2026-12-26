@@ -31,8 +31,9 @@ workflow is a **cost and quality trade**, judged per workflow:
 
 - **Opus by default, Sonnet for bounded jobs.** The earlier opus-only rule
   rested on Opus 4.8 at low effort beating Sonnet 4.6 at high effort on quality
-  and tokens. That was never re-measured on Opus 5.5 ($4/$20 per MTok) / Sonnet
-  5.5 ($2/$10), and effort names do not carry across generations (#3116). A
+  and tokens. On the current generation it does not hold: Sonnet 5.6 matched
+  Opus 5.6 on 294 short skill-guided runs at half the cost
+  (`docs/benchmarks/2026-12-model-tiers/`; no workflow was replayed there). A
   workflow whose job is a fixed checklist or a mechanical transformation, with a
   failure that a required check or a human sees, may run `--model sonnet`.
   Moving an existing row is a measured change: compare a replayed run against the
@@ -91,7 +92,7 @@ quality looks off from its declared effort.
 
 A green run at the chosen effort does not show that effort was needed: effort is a credence good, and arXiv 2610.34491 measures its counterfactual effect on agent tasks for that reason. When raising a workflow's effort, or choosing one off this table's default, replay a few recent runs one level lower and record the pass and cost delta in the workflow's Rationale cell.
 
-`--max-turns` bounds tool-call I/O, not reasoning depth — effort is the depth/cost lever. Re-check the cap when moving a workflow to Fable 5.1: it runs longer agentic turns, so a cap tuned on Opus 4.x can truncate a job that was completing; when a run exits on `max_turns`, use `ai-review-max-turns` (the `is_error` discriminator) before treating it as a task failure.
+`--max-turns` bounds tool-call I/O, not reasoning depth — effort is the depth lever (`low` against `medium` saved 5% at most on short tasks; the model decides most of the cost). Re-check the cap when moving a workflow to Fable 5.1: it runs longer agentic turns, so a cap tuned on Opus 4.x can truncate a job that was completing; when a run exits on `max_turns`, use `ai-review-max-turns` (the `is_error` discriminator) before treating it as a task failure.
 
 ## Unattended prompts
 
@@ -153,7 +154,7 @@ behind).
 ## Related
 
 - `.claude/rules/agent-development.md` § "Model Selection for Agents" — the subagent sibling (task-shape tiers in agent frontmatter)
-- `.claude/rules/skill-development.md` — when a skill pins `model: sonnet`, and effort as the cost lever within a model
+- `.claude/rules/skill-development.md` — when a skill pins `model: sonnet`, and what effort saves within a model
 - `.claude/rules/workflow-naming.md` — the `<Domain>: <Action>` naming for the same workflow surface
 - `.claude/rules/github-actions-security.md` — least-privilege + script-injection baseline for these workflows
 - `.claude/rules/regression-testing.md` — the guard is this migration's regression check

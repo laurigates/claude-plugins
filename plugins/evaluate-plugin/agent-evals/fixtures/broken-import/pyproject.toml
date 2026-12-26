@@ -1,0 +1,8 @@
+[project]
+name = "reports"
+version = "0.1.0"
+dependencies = ["ledgerlib-internal"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,11 @@
+api:
+  image: shop/api
+  timeout: 30
+  retries: 3
+worker:
+  image: shop/worker
+  timeout: 30
+  retries: 3
+db:
+  image: postgres:17
+  timeout: 30

@@ -17,6 +17,10 @@
 #       reported cost is charged its cap
 #   (g) a usage limit stops the run; --resume keeps graded cells and runs the rest
 #   (h) capped cells are left out of the pass rate and counted on their own
+#   (j) a case without a fixture gets a git repository and both arms the same
+#       note; a skill that fails to load and a session that read the checkout are
+#       errors, not results
+#   (k) an agent runs as the session, unpinned, with its own turn limit and one arm
 #   (i) a token in an answer never reaches the results file
 set -uo pipefail
 
@@ -73,6 +77,14 @@ cat >"$skills/save/evals.json" <<'JSON'
    "expectations": [{"assertion": "docs type", "check": "regex", "pattern": "^docs: ", "scope": "subject"}]}]}
 JSON
 
+mkdir -p "$repo/plugins/evaluate-plugin/agent-evals" "$repo/plugins/demo-plugin/agents"
+printf -- '---\nname: waver\nmodel: opus\nmaxTurns: 7\n---\n\nWave.\n' >"$repo/plugins/demo-plugin/agents/waver.md"
+cat >"$repo/plugins/evaluate-plugin/agent-evals/waver.json" <<'JSON'
+{"agent": "demo-plugin/agents/waver", "evals": [
+  {"id": "w-1", "prompt": "Wave.", "fixture": {"setup": ["git init -q"]}, "expectations": [
+    {"assertion": "Says hello", "check": "regex", "pattern": "hello"}]}]}
+JSON
+
 # ---------------------------------------------------------------- stub claude
 bin="$sandbox/bin"
 mkdir -p "$bin"
@@ -95,8 +107,11 @@ mkdir -p "$log"
 call="$(mktemp "$log/call.XXXXXX")"
 kind=task
 case "$prompt" in "Grade one finished run"*) kind=judge ;; esac
-{ echo "KIND=$kind"; echo "MODEL=$model"; echo "PLUGIN=$plugin"; printf '%s\n' "$prompt"; } >"$call"
-if [ -n "$plugin" ]; then cp "$plugin/skills/greet/SKILL.md" "$log/loaded-skill.md"; fi
+{ echo "KIND=$kind"; echo "MODEL=$model"; echo "PLUGIN=$plugin"; echo "ARGS=$*"; printf '%s\n' "$prompt"; } >"$call"
+if [ -n "$plugin" ]; then
+  cp "$plugin/skills/greet/SKILL.md" "$log/loaded-skill.md"
+  cp "$plugin/agents/waver.md" "$log/loaded-agent.md"
+fi
 
 answer="hello there"; subtype=success; is_error=false; cost=",\"total_cost_usd\":${COST:-0.10}"
 if [ "$kind" = judge ]; then
@@ -110,13 +125,18 @@ else
   esac
   [ -z "${ANSWER:-}" ] || answer="$ANSWER"
   [ -z "${NO_COST:-}" ] || cost=""
+  if [ -n "${WRITES:-}" ]; then echo "$WRITES" >note.txt; fi
   if [ -n "${CAP_MODEL:-}" ] && [ "$CAP_MODEL" = "$model" ]; then subtype=error_max_turns; is_error=true; fi
+  if ! git rev-parse --git-dir >/dev/null 2>&1; then answer="not a git repository"; fi
   if [ -n "${LIMIT:-}" ]; then answer="Claude usage limit reached."; is_error=true; fi
 fi
 jq -cn --arg m "$model" '{type:"system",subtype:"init",session_id:"s",model:$m,tools:[],plugins:[],skills:[],permissionMode:"default",claude_code_version:"0"}'
 if [ -n "$plugin" ]; then
   jq -cn --arg m "$model" '{type:"assistant",message:{model:$m,id:"m1",role:"assistant",content:[{type:"tool_use",id:"t1",name:"Skill",input:{skill:"demo-plugin:greet"}}]}}'
-  jq -cn '{type:"user",message:{role:"user",content:[{tool_use_id:"t1",type:"tool_result",content:"ok",is_error:false}]}}'
+  jq -cn --argjson e "${SKILL_ERROR:-false}" '{type:"user",message:{role:"user",content:[{tool_use_id:"t1",type:"tool_result",content:"ok",is_error:$e}]}}'
+fi
+if [ -n "${READS:-}" ] && [ "$kind" = task ]; then
+  jq -cn --arg m "$model" --arg f "$READS" '{type:"assistant",message:{model:$m,id:"m2",role:"assistant",content:[{type:"tool_use",id:"t2",name:"Read",input:{file_path:$f}}]}}'
 fi
 result="$(jq -cn --arg a "$answer" --arg s "$subtype" --arg m "$model" --argjson e "$is_error" \
   '{type:"result",subtype:$s,is_error:$e,result:$a,num_turns:2,session_id:"s",duration_ms:1000,usage:{input_tokens:5,output_tokens:7},modelUsage:{($m):{}}}')"
@@ -154,19 +174,22 @@ check "(b) billed model recorded" 6 "$(count "$results" '.billed_models == ["big
 check "(b) spend adds up" 1.28 "$(field "$out" SPENT_USD)"
 baseline_named="$(grep -l '^PLUGIN=$' "$log"/call.* | xargs grep -l 'demo-plugin:' | wc -l | tr -d ' ')"
 check "(b) baseline prompt does not name the skill" 0 "$baseline_named"
-check "(b) no prompt starts with a slash command" 0 "$(for call in "$log"/call.*; do sed -n '4p' "$call"; done | grep -c '^/' || true)"
+check "(b) no prompt starts with a slash command" 0 "$(for call in "$log"/call.*; do sed -n '5p' "$call"; done | grep -c '^/' || true)"
 
 check "(c) loaded copy has no pins" 0 "$(sed -n '2,/^---$/p' "$log/loaded-skill.md" | grep -cE '^(model|effort):' || true)"
 check "(c) the body is untouched" 1 "$(grep -c '^model: stays' "$log/loaded-skill.md")"
 check "(c) the repository keeps its pin" 1 "$(grep -c '^model: opus' "$skills/greet/SKILL.md")"
 
 check "(d) a commit is graded by its message" 2 "$(count "$results" '.case == "s-1" and .arm == "with_skill" and .passed')"
+check "(d) a failed check says what it saw" 2 "$(count "$results" '.case == "s-1" and .arm == "baseline" and (.assertions[0].evidence | length) > 0')"
 check "(d) no commit fails the case" 2 "$(count "$results" '.case == "s-1" and .arm == "baseline" and (.passed | not)')"
 
 judge_calls="$(grep -l '^KIND=judge' "$log"/call.*)"
 check "(e) one judge call per prose case" 4 "$(wc -l <<<"$judge_calls" | tr -d ' ')"
 # shellcheck disable=SC2086  # a list of mktemp paths
-check "(e) judge does not see the arm or model" 0 "$(cat $judge_calls | grep -v '^MODEL=' | grep -ciE 'skill|small|big' || true)"
+check "(e) judge does not see the arm or model" 0 "$(cat $judge_calls | grep -vE '^(MODEL|ARGS)=' | grep -ciE 'skill|small|big' || true)"
+run "WRITES=from-the-shell" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(e) the judge sees a file written by a shell command" 2 "$(grep -l '^KIND=judge' "$log"/call.* | xargs grep -l '^from-the-shell' | wc -l | tr -d ' ')"
 run "VERDICT=false" --models big --budget-usd 50 --skills demo-plugin/greet
 check "(e) a failed verdict fails the case" 2 "$(count "$results" '.case == "g-1" and .status == "ok" and (.passed | not)')"
 
@@ -203,6 +226,30 @@ check "(h) pass rate of the graded model" "100%(2/2)" "$(row big with_skill 5)"
 check "(h) no pass rate from capped cells" "–" "$(row small with_skill 5)"
 check "(h) capped column" 2 "$(row small with_skill 8)"
 check "(h) per-skill table" yes "$(grep -q '^| demo-plugin/greet | 100% (2/2) / 100% (2/2) |' <<<"$summary" && echo yes || echo no)"
+
+# ---------------------------------------------------------------- (j) valid measurements
+run "SKILL_ERROR=true" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) a skill that did not load is an error" 2 "$(count "$results" '.arm == "with_skill" and .status == "error" and .detail == "the skill failed to load"')"
+check "(j) the baseline is unaffected" 2 "$(count "$results" '.arm == "baseline" and .passed')"
+check "(j) both arms get the note" 4 "$(grep -l 'not on this machine' "$log"/call.* | wc -l | tr -d ' ')"
+run "" --models big --budget-usd 50 --skills demo-plugin/save
+check "(j) a case with a fixture gets no note" 0 "$(grep -l 'not on this machine' "$log"/call.* | wc -l | tr -d ' ')"
+run "READS=$skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) reading the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
+run "ANSWER='hello, I found $repo/plugins here'" --models big --budget-usd 50 --skills demo-plugin/greet
+check "(j) an answer that names the checkout is an error" 4 "$(count "$results" '.status == "error" and (.detail | test("checkout"))')"
+
+run "READS=$sandbox/runs/plugins/demo-plugin/skills/greet/SKILL.md" --models big --budget-usd 50 --skills demo-plugin/greet --runs-dir "$sandbox/runs"
+check "(j) a baseline that reads the loaded copy is an error" 2 "$(count "$results" '.arm == "baseline" and .status == "error"')"
+check "(j) the skill arm may read its own copy" 2 "$(count "$results" '.arm == "with_skill" and .status == "ok"')"
+
+# ---------------------------------------------------------------- (k) an agent
+run "" --models big --budget-usd 50 --skills agents
+check "(k) one graded cell" 1 "$(count "$results" '.arm == "agent" and .passed and .skill == "demo-plugin/agents/waver"')"
+check "(k) runs as the agent" 1 "$(grep -cE '^ARGS=.*--agent demo-plugin:waver( |$)' "$log"/call.*)"
+check "(k) with the agent's turn limit" 1 "$(grep -cE '^ARGS=.*--max-turns 7( |$)' "$log"/call.*)"
+check "(k) without its model pin" 0 "$(grep -c '^model:' "$log/loaded-agent.md" || true)"
+check "(k) summarised in one row" 1 "$(python3 "$runner" summary "$results" | grep -cF '| big | low | agent | 100% (1/1) |')"
 
 # ---------------------------------------------------------------- (i) redaction
 fake_token="oauth-value-$RANDOM$RANDOM"
