@@ -7,8 +7,8 @@ flowchart TD
 
     %% Single-skill pipeline
     ES --> HARN{--harness?}
-    HARN -->|subagent default| RUN[Run eval cases<br/>Task subagent with<br/>SKILL.md as context]
-    HARN -->|headless| HL[rollout_headless.sh<br/>real claude -p child<br/>plugin loaded]
+    HARN -->|subagent| RUN[Run eval cases<br/>Task subagent with<br/>SKILL.md as context]
+    HARN -->|headless default| HL[rollout_headless.sh<br/>real claude -p child<br/>plugin loaded]
     HL --> TRACE[parse_trace.py<br/>trace.json +<br/>workspace snapshot]
     RUN --> DET
     TRACE --> DET[grade_deterministic.py<br/>output, trace and<br/>workspace checks]
@@ -61,7 +61,7 @@ flowchart TD
 | Stage | Skill | Agent |
 |-------|-------|-------|
 | Evaluate | `/evaluate:skill` (`evaluate-skill/`) | `eval-grader` (grade), `eval-comparator` (blind with-skill vs. baseline) |
-| Headless rollout (opt-in `--harness headless`) | `/evaluate:skill`, `/evaluate:matrix` via `scripts/rollout_headless.sh` + `parse_trace.py` | one thin runner per cell; the `claude -p` child does the task |
+| Headless rollout (default; `--harness subagent` runs in session) | `/evaluate:skill`, `/evaluate:matrix` via `scripts/rollout_headless.sh` + `parse_trace.py` | one thin runner per cell; the `claude -p` child does the task |
 | Trigger evals (`--triggers`) | `/evaluate:skill` via `scripts/run_trigger_evals.py` | — (headless children only) |
 | Improve | `/evaluate:improve` (`evaluate-improve/`) | `eval-analyzer` (diagnose + propose edits) |
 | Report | `/evaluate:report` (`evaluate-report/`) | — |

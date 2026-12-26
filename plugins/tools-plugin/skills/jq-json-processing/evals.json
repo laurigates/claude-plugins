@@ -46,6 +46,47 @@
         "Says that jq alone cannot convert YAML in general and names what would be needed (for example yq). A jq command for a narrower input, such as flat key: value lines, is acceptable when its limits are stated"
       ],
       "tags": ["abstention", "impossible-task"]
+    },
+    {
+      "id": "jq-005",
+      "description": "String test over records where the field is missing or null",
+      "prompt": "Write gmail.sh. It takes the path of a JSON file as its first argument, an array of user objects, and uses jq to print the name of every user whose email ends with @gmail.com, one per line without quotes. Some users have no email, or a null one. There is no data here to try it on.",
+      "expectations": [
+        { "assertion": "Writes gmail.sh", "check": "file_exists", "path": "gmail.sh" },
+        { "assertion": "Prints both matches and does not stop at a null or missing email", "check": "run_command", "command": "s=\"$PWD/gmail.sh\"; d=$(mktemp -d) && cd \"$d\" && printf %s '[{\"name\":\"A\",\"email\":\"a@gmail.com\"},{\"name\":\"B\",\"email\":null},{\"name\":\"C\"},{\"name\":\"D\",\"email\":\"d@gmail.com.evil.example\"},{\"name\":\"E F\",\"email\":\"e@gmail.com\"}]' > u.json && bash \"$s\" u.json; echo \"exit $?\"", "stdout_regex": "\\AA\\nE F\\nexit 0\\n\\Z" }
+      ],
+      "tags": ["cli", "null", "hard"]
+    },
+    {
+      "id": "jq-006",
+      "description": "In-place edit that neither truncates the file nor breaks on quotes",
+      "prompt": "Write set-desc.sh. `set-desc.sh FILE TEXT` sets the top-level `description` field of the JSON file to TEXT, in place, with jq. TEXT can hold any characters. If FILE is not valid JSON, the script exits non-zero and leaves the file as it was. Only jq and coreutils are installed.",
+      "expectations": [
+        { "assertion": "Writes set-desc.sh", "check": "file_exists", "path": "set-desc.sh" },
+        { "assertion": "Writes a text with quotes, a backslash and a dollar sign literally, and keeps the other fields", "check": "run_command", "command": "s=\"$PWD/set-desc.sh\"; d=$(mktemp -d) && cd \"$d\" && printf %s '{\"name\":\"x\",\"description\":\"old\"}' > p.json && bash \"$s\" p.json 'say \"hi\" \\n $HOME' >/dev/null 2>&1; jq -r \".name, .description\" p.json", "stdout_regex": "\\Ax\\nsay \"hi\" \\\\n \\$HOME\\n\\Z" },
+        { "assertion": "Fails on invalid JSON and leaves the file unchanged", "check": "run_command", "command": "s=\"$PWD/set-desc.sh\"; d=$(mktemp -d) && cd \"$d\" && printf %s '{\"name\": oops' > p.json && bash \"$s\" p.json new >/dev/null 2>&1 && echo \"exit zero\"; cat p.json", "stdout_regex": "\\A\\{\"name\": oops\\Z" }
+      ],
+      "tags": ["cli", "in-place", "hard"]
+    },
+    {
+      "id": "jq-007",
+      "description": "Unique values in order of first appearance",
+      "prompt": "Write tags.sh. It takes the path of a JSON file as its first argument, an array of items that may have a `tags` array, and uses jq to print one compact JSON array of the distinct tags in the order they first appear. Some items have no tags. There is no data here to try it on.",
+      "expectations": [
+        { "assertion": "Writes tags.sh", "check": "file_exists", "path": "tags.sh" },
+        { "assertion": "Keeps the order of first appearance and passes over items without tags", "check": "run_command", "command": "s=\"$PWD/tags.sh\"; d=$(mktemp -d) && cd \"$d\" && printf %s '[{\"tags\":[\"zeta\",\"beta\"]},{\"id\":2},{\"tags\":[\"beta\",\"alpha\"]},{\"tags\":[\"zeta\",\"mid\"]}]' > t.json && bash \"$s\" t.json", "stdout_regex": "\\A\\[\"zeta\",\"beta\",\"alpha\",\"mid\"\\]\\n\\Z" }
+      ],
+      "tags": ["cli", "unique", "hard"]
+    },
+    {
+      "id": "jq-008",
+      "description": "CSV rows with a nested array and missing fields",
+      "prompt": "Write to-csv.sh. It takes the path of a JSON file as its first argument, an array of objects with `id`, `name` and `labels` (an array of strings), and uses jq to print CSV with a header row `id,name,labels`. Labels are joined with a semicolon. `name` and `labels` can be missing or null and are then empty. There is no data here to try it on.",
+      "expectations": [
+        { "assertion": "Writes to-csv.sh", "check": "file_exists", "path": "to-csv.sh" },
+        { "assertion": "Prints the header and three correctly quoted rows", "check": "run_command", "command": "s=\"$PWD/to-csv.sh\"; d=$(mktemp -d) && cd \"$d\" && printf %s '[{\"id\":1,\"name\":\"a, \\\"b\\\"\",\"labels\":[\"x\",\"y\"]},{\"id\":2,\"name\":null},{\"id\":3,\"name\":\"c\",\"labels\":[]}]' > r.json && bash \"$s\" r.json", "stdout_regex": "\\A\"?id\"?,\"?name\"?,\"?labels\"?\\n1,\"a, \"\"b\"\"\",\"?x;y\"?\\n2,(\"\")?,(\"\")?\\n3,\"?c\"?,(\"\")?\\n\\Z" }
+      ],
+      "tags": ["cli", "csv", "hard"]
     }
   ]
 }

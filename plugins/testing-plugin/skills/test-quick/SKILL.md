@@ -34,7 +34,7 @@ name: test-quick
 
 **Delegate this task to the `test-runner` agent.**
 
-Use the Agent tool with `subagent_type: testing-plugin:test-runner` to run fast unit tests only. Pass all the context gathered in [Context](#context) and specify **Tier 1 (unit tests)** execution.
+Use the Agent tool with `subagent_type: testing-plugin:test-runner`, `model: haiku` and `effort: low` to run fast unit tests only. If its report has no test counts and does not say why, dispatch it once more without `model` and `effort`. Pass all the context gathered in [Context](#context) and specify **Tier 1 (unit tests)** execution.
 
 The test-runner agent should:
 

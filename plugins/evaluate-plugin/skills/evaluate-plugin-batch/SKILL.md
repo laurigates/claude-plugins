@@ -1,12 +1,12 @@
 ---
 name: evaluate-plugin-batch
 description: Batch evaluate every skill in a plugin and produce a plugin-level report. Use when auditing an entire plugin's quality or validating before a release.
-args: <plugin-name> [--create-missing-evals] [--parallel N] [--harness subagent|headless]
+args: <plugin-name> [--create-missing-evals] [--parallel N] [--harness headless|subagent]
 allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/inspect_eval.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/aggregate_benchmark.sh *), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/eval_report.sh *), Bash(find *), Skill(evaluate-plugin:evaluate-skill *), Task, Read, Write, Glob, Grep
 argument-hint: "git-plugin [--create-missing-evals]"
 agent: general-purpose
 created: 2026-03-04
-modified: 2026-12-23
+modified: 2026-12-26
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -36,7 +36,7 @@ Parse these from `$ARGUMENTS`:
 | `<plugin-name>` | required | Name of the plugin to evaluate |
 | `--create-missing-evals` | false | Generate evals for skills that lack them |
 | `--parallel N` | 1 | Max concurrent skill evaluations |
-| `--harness subagent\|headless` | `subagent` | Rollout harness forwarded to every `/evaluate:skill` run (see that skill). One harness per batch, so the per-skill benchmarks stay comparable |
+| `--harness headless\|subagent` | `headless` | Rollout harness forwarded to every `/evaluate:skill` run (see that skill). One harness per batch, so the per-skill benchmarks stay comparable |
 
 ## Workflow harness (template)
 
@@ -199,4 +199,4 @@ Rank skills by pass rate. Flag any below 50% as needing attention.
 |------|-------------|
 | `--create-missing-evals` | Generate eval cases for skills without them |
 | `--parallel N` | Max concurrent evaluations (default: 1) |
-| `--harness headless` | Run every skill's rollouts through real `claude -p` children (default: `subagent`) |
+| `--harness subagent` | Run every skill's rollouts in session, where `claude -p` cannot run (default: `headless`) |

@@ -117,8 +117,10 @@ the skill *says*, but not whether the plugin loads, whether the description rout
 a real prompt to the skill, whether `allowed-tools` lets it run, or what its hooks
 do. The headless harness tests those by running each cell as a real
 `claude -p --output-format stream-json --verbose` child with `--plugin-dir`. It is
-**opt-in** (`--harness headless` on `/evaluate:skill`, `/evaluate:matrix` and
-`/evaluate:plugin-batch`); `subagent` stays the default.
+the **default** of `/evaluate:skill`, `/evaluate:matrix` and `/evaluate:plugin-batch`
+since the golden set has a headless baseline
+([2026-12](../../../docs/benchmarks/2026-12-model-tiers/), #2917). Pass
+`--harness subagent` where `claude -p` cannot run.
 
 | Piece | Role |
 |-------|------|
@@ -271,7 +273,7 @@ be worth not eyeballing.
 | Golden-set `evals.json` coverage | partial — 10 of 16 canaries (6 of 6 patterns; `weak-model-gate` via `evaluate-legibility`, #2748; `docs-generate` with workspace checks, #2917), `evalCoverageFloor` 10, each suite with an abstention case; `scripts/check_golden_set_evals.py` runs recorded probes through the grader (#2144) |
 | Fixture / scaffolding layer (`evals[].fixture`, `apply_fixture.sh`) | done — opt-in, isolated temp workdir, golden-set scope; dir-copy + teardown demonstrated in `scripts/tests/test-apply-fixture.sh` (same CI wiring as the grader suite, #2795) |
 | Cron / model-release trigger | done — `.github/workflows/golden-set-evaluation.yml` (monthly cron + `workflow_dispatch` for the on-model-release run) |
-| Headless harness (`rollout_headless.sh`, `parse_trace.py`) | done — opt-in `--harness headless`; env scrub measured live; fake-`claude` tests in `test-rollout-headless.sh` / `test-parse-trace.sh`, live smoke behind `EVAL_LIVE=1` |
+| Headless harness (`rollout_headless.sh`, `parse_trace.py`) | done — the default; `--harness subagent` is the alternative; env scrub measured live; fake-`claude` tests in `test-rollout-headless.sh` / `test-parse-trace.sh`, live smoke behind `EVAL_LIVE=1` |
 | Trace / workspace checks | done — 8 new check types, harness-deferred on subagent runs; gc-007 (and gc-006's `command_ran max:0`) probed with recorded traces and materialised workspaces |
 | Trigger evals (`triggers` block, `run_trigger_evals.py`) | done — git-commit carries 3 should / 3 should-not prompts; CI covers the maths with a stub rollout; the golden-set workflow does not run them yet |
 
