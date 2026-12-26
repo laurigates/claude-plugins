@@ -5,7 +5,7 @@
 | Who watches | |
 | Where | store page / social / event screen / internal |
 | Who may see it | public / internal, decided by |
-| What they do next | |
+| What they do next | One thing |
 | Length | |
 | Languages | |
 | Tone | One line, and a link to the tone guide |
@@ -36,4 +36,4 @@ else, or stage it and say so.
 
 ## Sound
 
-Music, effects and voice, and where each comes from.
+The music and where its turn is, the effects and the voice, and where each comes from.

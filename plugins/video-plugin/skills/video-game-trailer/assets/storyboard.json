@@ -18,5 +18,7 @@
     {"part": "rule", "at": 0.5, "until": 3.5, "text": {"en": "One short sentence."}}
   ],
   "voice": [],
-  "cues": []
+  "cues": [
+    {"file": "audio/music.ogg", "at": 0, "until_part": "title", "db": -6, "fade_out": 1}
+  ]
 }

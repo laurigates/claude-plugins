@@ -11,8 +11,8 @@ reviewed: 2026-12-26
 
 Six stages, each with a gate. The order matters: a weak story costs minutes to
 change as a draft and hours after filming. This skill covers the story, the
-filming and the release. The cut itself is `trailer.py` from
-`video-plugin:video-demo-trailer`.
+filming and the release. The cut itself is `trailer.py`: invoke the skill
+`video-plugin:video-demo-trailer` for its path, commands and storyboard keys.
 
 ## When to Use This Skill
 
@@ -45,15 +45,16 @@ repository uses `just`.
 Read the game's README, design documents and tone guide, and look at the running
 game. Fill in `BRIEF.md`; [references/story.md](references/story.md) has the
 rules for a story and its captions. List what the game shows today, because a
-trailer can only film that.
+trailer can only film that. Write about four short story drafts from different
+angles and merge the best beats.
 
 **Gate:** the story works told aloud, without captions. Show it to the user when
 the tone, the audience or who may see the film is not written down anywhere.
 
 ### Step 2: Draft
 
-Write `storyboard.json` with a `note` for each shot and render it with
-`trailer.py assemble … --draft`. Slates stand in for the shots, at the real
+Choose the music, if there will be any, and write `storyboard.json` to it, with a
+`note` for each shot. Render it with `trailer.py assemble … --draft`. Slates stand in for the shots, at the real
 lengths, with the real captions. Then run the cold read in
 [references/story.md](references/story.md#cold-read).
 
@@ -74,7 +75,8 @@ First look at a long stretch with `--fps 1 --skip-draws` and a contact sheet, an
 choose the moments. Film each shot as its own recording after that.
 
 **Gate:** each clip has its `.jsonl` with build and seed on the first line, and
-filming it twice gives the same log.
+filming it twice gives the same log. When it can't, as with a live server, hang
+every cut and cue on an event, and film again until the take is right.
 
 ### Step 4: Cut
 
@@ -103,9 +105,9 @@ the files, the staged list, and what is still open.
 - **A staged thing is written down.** Give the part a `staged` text when the game
   doesn't do by itself what the shot shows. `trailer.py` lists them. Prefer to
   build the thing into the game, or to film something else.
-- **Film the game's own screen first.** A film-only camera is fine for a shot or
-  two; a store trailer has to show what the player sees.
-- **No hooks beyond the game's needs.** A seed, a fixed clock and an event log
-  serve tests as well. A patch that only the trailer uses breaks with the next
-  change to the game.
+- **Film the game's own screen first.** A film-only camera or a hidden HUD is fine
+  for a shot or two, and counts as staged. A store trailer has to show what the
+  player sees.
+- **Run only drive modules from this repository.** They are code, and run with your
+  rights.
 - **Words last.** If a shot needs its caption to be understood, change the shot.

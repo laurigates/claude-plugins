@@ -5,6 +5,7 @@
 - [The Contract](#the-contract)
 - [Choose a Method](#choose-a-method)
 - [Browser Games](#browser-games)
+- [Games With a Server](#games-with-a-server)
 - [An Engine You Can Change](#an-engine-you-can-change)
 - [Real-Time Capture](#real-time-capture)
 - [Sound](#sound)
@@ -47,24 +48,38 @@ loads. After that, each picture moves the game's time by one frame, however long
 the picture takes. A drive module gets to the scene and plays it:
 
 ```js
+export async function before({ page }) {   // optional: before the page loads
+  await page.addInitScript(() => localStorage.setItem('tutorial', 'done'));
+}
 export async function setup({ page, film }) {
   await film.hold();                 // time stops: from here on every run is the same
   await page.keyboard.press('Enter');
   await film.step(2);                // two seconds of game, not filmed
 }
-export async function frame({ page, film, t, i }) {
-  if (i === 30) {
+let jumped = false;
+export async function frame({ page, film, t }) {
+  if (t >= 1 && !jumped) {           // by time, so that it also works at --fps 1
+    jumped = true;
     await page.keyboard.press('Space');
     await film.event('jump');
   }
 }
 ```
 
+The log gets `sound:<file name>` for every sound the page plays, without the
+module doing anything. `sound:unnamed` is one that the page made itself or loaded in
+a way that hides the file. Log an event for it if the film needs it.
+
+To hide a HUD for a shot, add a style in `setup`:
+`await page.addStyleTag({ content: '#hud { display: none }' })`.
+
 | Option | Use |
 |---|---|
 | `--ready '<js>'` | Wait until this expression is true before `setup` |
 | `--seed`, `--date` | The random numbers, and what the game thinks the date is |
 | `--scale 1.5` | Same picture size with a smaller window, so that the HUD is larger |
+| `--size 1080x1920` | A vertical film. Film it again; a crop loses the HUD |
+| `--build <id>` | The version for the log, when the current directory is not the game's repository |
 | `--skip 20` | Play 20 s first without filming. Several processes can film parts of one run |
 | `--fps 1 --skip-draws` | A quick look at a long stretch, to choose the moments |
 | `--browser <binary>` | Another Chromium, when the project's Playwright has no browser installed |
@@ -74,8 +89,10 @@ export async function frame({ page, film, t, i }) {
 A contact sheet of the quick look:
 
 ```bash
-ffmpeg -i look.mp4 -vf "select='not(mod(n,4))',scale=480:-1,tile=4x3" -frames:v 1 look.jpg
+ffmpeg -i look.mp4 -vf "scale=480:-1,tile=5x6" -frames:v 1 look.jpg
 ```
+
+That is 30 frames, so 30 s at `--fps 1`. A larger `tile` takes a longer look.
 
 Limits:
 
@@ -83,12 +100,28 @@ Limits:
   `page.waitForTimeout()` can wait for a clock that stands still. For a control
   drawn on a canvas, ask the game for its position.
 - A Web Worker keeps the real clock and its own random numbers. So does a server:
-  use a recorded or local one.
-- A `<video>` in the page plays in real time.
+  see [Games With a Server](#games-with-a-server).
+- A `<video>` in the page plays in real time. So does the end of a sound: a game that
+  waits for `ended` goes on at a moment that depends on the machine.
+- A page or iframe that loads while time is held joins the film when it is ready.
+  `WARN` tells. Load it in `setup`.
 - What the game counted while it loaded stays, such as an idle camera sway. Two films
   can differ there by a few pixels. Load a level after `film.hold()` to avoid it.
 - Without a GPU, a full 3D scene at 1280x720 takes about half a second a frame.
   Film short shots, in parallel, and use `--skip-draws`.
+
+## Games With a Server
+
+The page's clock stops between pictures, and a live server's doesn't: the world
+jumps ahead in every frame. In order of preference:
+
+1. **The server follows the film.** Give the local server a test mode where its tick
+   waits for a request such as `POST /advance?ms=33`. Call it from `frame()` before
+   each picture. Fix its seed as well. A test can use the same mode.
+2. **Replay.** Save the server's messages with their times once, and answer from the
+   file: `page.routeWebSocket()` and `page.route()` in `before()`, sending in `frame()`
+   what is due by `t`.
+3. **Live, for slow scenes.** Two films then differ. Hang every cut on an event.
 
 ## An Engine You Can Change
 
@@ -105,7 +138,8 @@ Add one flag, such as `--record <dir> --seconds <n>`, that does five things:
 
 Keep the flag's code beside the platform layer, and use it in a test as well: two
 runs with one seed must write the same log. For a shot with a camera of its own,
-put the camera path in the shot's file, not in the game's code.
+put the camera path in the shot's file, not in the game's code. A patch that only the
+trailer uses breaks with the next change to the game.
 
 Numbered pictures become a clip with:
 

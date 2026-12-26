@@ -11,16 +11,19 @@
 // and its random numbers. While the page loads, time runs. From the first frame on, it moves by
 // exactly 1/fps for every picture taken, so a slow machine gives the same film as a fast one.
 //
-// --build is the version in the log's first line, by default the current directory's commit.
+// --build is the version in the log's first line, by default the current directory's commit. --scale is
+// the device pixel ratio: with 2, a 1920x1080 film shows a 960x540 page.
 //
 // Output: a silent H.264 file and <out>.jsonl with the events trailer.py cuts on: every sound file the
 // page plays ("sound:<file name>"), and whatever the page or the drive module logs.
 //
 // --drive names a module with any of these exports:
+//   before({ page })              nothing is loaded yet: fill localStorage, answer network requests
 //   setup({ page, film })         the page is ready and time still runs: get to the scene
 //   frame({ page, film, t, i })   before frame i, at t seconds: press keys, move the mouse, log events
 // film.hold() stops time early, film.step(s) advances it unfilmed, film.event(name) logs an event.
-// In the page, window.__film?.event(name) does the same.
+// In the page, window.__film?.event(name) does the same. Decide in frame() by t, not by i, so that the
+// same module works at every --fps.
 //
 // A frame longer than 1/30 s is split, because games cap the time they accept for one. So --fps 2 is a
 // quick look at a long stretch. --skip-draws leaves out the WebGL drawing of every step that isn't
@@ -32,7 +35,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,7 +46,6 @@ import { parseArgs } from 'node:util';
 /** Runs in every frame of the page before its own scripts. */
 function installClock({ seed, epoch, skipDraws }) {
   const real = {
-    Date,
     setInterval: window.setInterval.bind(window),
     channel: new MessageChannel(),
   };
@@ -52,6 +54,7 @@ function installClock({ seed, epoch, skipDraws }) {
   let nextId = 1;
   let timers = new Map();
   let frames = new Map();
+  let calling = new Map(); // the animation frame callbacks of the frame that runs now
   const events = [];
 
   // A macrotask of the real event loop, so that promises and messages are handled in between.
@@ -75,7 +78,8 @@ function installClock({ seed, epoch, skipDraws }) {
 
   const addTimer = (callback, delay, args, every) => {
     const id = nextId++;
-    const wait = Math.max(Math.round((Number(delay) || 0) * 1024) / 1024, every ? 1 : 0);
+    // At least 1 ms: a timer that sets itself again with 0 would never let the clock pass it.
+    const wait = Math.max(Math.round((Number(delay) || 0) * 1024) / 1024, 1);
     timers.set(id, { at: now + wait, callback, args, every: every ? wait : null });
     return id;
   };
@@ -88,7 +92,10 @@ function installClock({ seed, epoch, skipDraws }) {
     frames.set(nextId, callback);
     return nextId++;
   };
-  window.cancelAnimationFrame = (id) => void frames.delete(id);
+  window.cancelAnimationFrame = (id) => {
+    frames.delete(id);
+    calling.delete(id);
+  };
   window.requestIdleCallback = (callback) =>
     addTimer(callback, 1, [{ didTimeout: false, timeRemaining: () => 10 }], false);
   window.cancelIdleCallback = drop;
@@ -96,15 +103,13 @@ function installClock({ seed, epoch, skipDraws }) {
   performance.now = () => now;
   Object.defineProperty(performance, 'timeOrigin', { value: epoch });
   Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => now });
-  window.Date = class extends real.Date {
-    constructor(...args) {
-      if (args.length) super(...args);
-      else super(epoch + now);
-    }
-    static now() {
-      return Math.floor(epoch + now);
-    }
-  };
+  const dateNow = () => Math.floor(epoch + now);
+  window.Date = new Proxy(Date, {
+    construct: (target, args, made) => Reflect.construct(target, args.length ? args : [dateNow()], made),
+    apply: (target) => new target(dateNow()).toString(),
+    get: (target, key) => (key === 'now' ? dateNow : target[key]),
+  });
+  Date.prototype.constructor = window.Date;
 
   let blind = false;
   if (skipDraws) {
@@ -140,55 +145,130 @@ function installClock({ seed, epoch, skipDraws }) {
     return hex.join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
   };
 
-  // CSS animations, transitions and element.animate(): paused, and moved along with the clock.
+  // CSS animations, transitions and element.animate(): paused, and moved along with the clock. `played`
+  // holds where each one is, `stopped` the ones that the page itself paused.
   const played = new WeakMap();
+  const stopped = new WeakSet();
+  const motion = Animation.prototype;
+  const { play: playMotion, pause: pauseMotion, reverse: reverseMotion } = motion;
+  const time = Object.getOwnPropertyDescriptor(motion, 'currentTime');
+  const endOf = (animation) => Number(animation.effect?.getComputedTiming().endTime ?? Infinity);
+  const timeOf = (animation) => {
+    const known = played.get(animation);
+    if (!known) return time.get.call(animation);
+    if (stopped.has(animation) || animation.playState === 'finished') return known.time;
+    return known.time + (now - known.at) * animation.playbackRate;
+  };
+  Object.defineProperty(motion, 'currentTime', {
+    ...time,
+    get() {
+      return played.has(this) ? timeOf(this) : time.get.call(this);
+    },
+    set(value) {
+      time.set.call(this, value);
+      if (value !== null) played.set(this, { at: now, time: Number(value) });
+    },
+  });
+  motion.pause = function () {
+    if (played.has(this)) played.set(this, { at: now, time: timeOf(this) });
+    stopped.add(this);
+    return pauseMotion.call(this);
+  };
+  for (const [name, start] of [
+    ['play', playMotion],
+    ['reverse', reverseMotion],
+  ]) {
+    motion[name] = function () {
+      const known = played.get(this);
+      const at = known && timeOf(this);
+      stopped.delete(this);
+      start.call(this);
+      if (!known) return;
+      // One that had come to its end starts over.
+      const over = this.playbackRate < 0 ? at <= 0 : at >= endOf(this);
+      played.set(this, { at: now, time: over ? (this.playbackRate < 0 ? endOf(this) : 0) : at });
+    };
+  }
+  // The pause made here outranks the style, so animation-play-state is read from the style.
+  const pausedByStyle = (animation) => {
+    if (!(animation instanceof CSSAnimation) || !animation.effect?.target) return false;
+    const style = getComputedStyle(animation.effect.target, animation.effect.pseudoElement);
+    const states = style.animationPlayState.split(', ');
+    const index = style.animationName.split(', ').indexOf(animation.animationName);
+    return index >= 0 && states[index % states.length] === 'paused';
+  };
   const moveAnimations = () => {
     for (const animation of document.getAnimations()) {
       const { playState } = animation;
-      if (playState === 'finished' || playState === 'idle') continue;
+      if (playState === 'finished' || playState === 'idle' || stopped.has(animation)) continue;
       const known = played.get(animation);
-      if (playState === 'paused' && !known) continue; // the page's own pause
-      let time = known ? known.time + (now - known.at) * animation.playbackRate : 0;
-      if (!known) {
-        // One that plays backwards starts at its end.
-        if (animation.playbackRate < 0) time = Number(animation.currentTime) || 0;
-        animation.pause();
-      } else if (playState === 'running') {
-        animation.pause(); // the page started it again
+      if (playState === 'paused' && !known) continue; // paused by its style from the start
+      if (known && pausedByStyle(animation)) {
+        played.set(animation, { at: now, time: known.time });
+        continue;
       }
-      const end = Number(animation.effect?.getComputedTiming().endTime ?? Infinity);
-      if (animation.playbackRate > 0 ? time >= end : time <= 0 && known) animation.finish();
-      else animation.currentTime = time;
-      played.set(animation, { at: now, time });
+      // A new one starts now: what it has run by itself is real time. One that plays backwards starts
+      // at its end.
+      let at = 0;
+      if (known) at = timeOf(animation);
+      else if (animation.playbackRate < 0) at = Number(time.get.call(animation)) || 0;
+      if (playState === 'running') pauseMotion.call(animation);
+      if (animation.playbackRate > 0 ? at >= endOf(animation) : at <= 0 && known) animation.finish();
+      else time.set.call(animation, at);
+      played.set(animation, { at: now, time: at });
     }
   };
 
   // Sounds: follow a file from its download to the moment it is played.
-  const log = (name, at = now) => events.push({ at, event: String(name) });
+  const log = (name, at = now) => events.push({ at, event: String(name).replace(/\s+/g, ' ').trim() });
   const from = new WeakMap();
+  const blobs = new Map(); // blob: URL to the name of the file in it
   const nameOf = (url) => {
+    if (String(url).startsWith('blob:')) return blobs.get(String(url)) ?? 'unnamed';
     const path = String(url).split(/[?#]/)[0];
-    return path.startsWith('data:') || !path ? 'inline' : decodeURIComponent(path.split('/').pop());
+    if (path.startsWith('data:') || !path) return 'inline';
+    const last = path.split('/').pop();
+    try {
+      return decodeURIComponent(last);
+    } catch {
+      return last; // a % that encodes nothing
+    }
   };
-  const { arrayBuffer } = Response.prototype;
-  Response.prototype.arrayBuffer = async function () {
-    const data = await arrayBuffer.call(this);
-    from.set(data, nameOf(this.url));
-    return data;
+  // Data that reached the decoder as a copy or through a stream: the one download of the same length.
+  performance.setResourceTimingBufferSize(100_000);
+  const nameBySize = (size) => {
+    const same = performance.getEntriesByType('resource').filter((entry) => entry.decodedBodySize === size);
+    const names = new Set(same.map((entry) => nameOf(entry.name)));
+    return names.size === 1 ? [...names][0] : undefined;
+  };
+  for (const kind of ['arrayBuffer', 'blob']) {
+    const read = Response.prototype[kind];
+    Response.prototype[kind] = async function () {
+      const data = await read.call(this);
+      if (this.url) from.set(data, nameOf(this.url));
+      return data;
+    };
+  }
+  const { createObjectURL } = URL;
+  URL.createObjectURL = (object) => {
+    const url = createObjectURL.call(URL, object);
+    const name = from.get(object) ?? (object instanceof Blob ? nameBySize(object.size) : undefined);
+    if (name) blobs.set(url, name);
+    return url;
   };
   const response = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response');
   Object.defineProperty(XMLHttpRequest.prototype, 'response', {
     ...response,
     get() {
       const data = response.get.call(this);
-      if (data instanceof ArrayBuffer) from.set(data, nameOf(this.responseURL));
+      if (data instanceof ArrayBuffer || data instanceof Blob) from.set(data, nameOf(this.responseURL));
       return data;
     },
   });
   if (window.BaseAudioContext) {
     const { decodeAudioData } = BaseAudioContext.prototype;
     BaseAudioContext.prototype.decodeAudioData = function (data, done, failed) {
-      const name = from.get(data);
+      const name = from.get(data) ?? nameBySize(data.byteLength);
       const decoded = decodeAudioData.call(this, data).then((buffer) => {
         if (name) from.set(buffer, name);
         return buffer;
@@ -237,9 +317,9 @@ function installClock({ seed, epoch, skipDraws }) {
     }
     now = target;
     moveAnimations();
-    const callbacks = frames;
+    calling = frames;
     frames = new Map();
-    for (const callback of callbacks.values()) run(callback, [now]);
+    for (const callback of calling.values()) run(callback, [now]);
     await breathe();
     moveAnimations(); // those that this frame started
   };
@@ -254,21 +334,34 @@ function installClock({ seed, epoch, skipDraws }) {
     });
   }, 1000 / 60);
 
+  const hold = async () => {
+    held = true;
+    await busy;
+    // On to a whole tenth, so that no fraction is left of how long loading took.
+    const tenth = Math.ceil(now / 100) * 100;
+    while (tenth - now > 1000 / 60 + 0.01) await advance(1000 / 60);
+    await advance(tenth - now);
+    now = tenth;
+    state = seed >>> 0; // loading takes a varying number of random numbers
+  };
+  /** The film's first picture shows the moment `ahead` ms from now. */
+  const begin = (ahead) => {
+    filmStart = now + ahead;
+    const later = events.filter(({ at }) => at >= filmStart); // sounds that were planned already
+    events.splice(0, events.length, ...later);
+  };
+
   Object.defineProperty(window, '__film', {
     value: {
-      event: (name) => log(name),
-      async hold() {
-        held = true;
-        await busy;
-        // On to a whole tenth, so that no fraction is left of how long loading took.
-        const tenth = Math.ceil(now / 100) * 100;
-        while (tenth - now > 1000 / 60 + 0.01) await advance(1000 / 60);
-        await advance(tenth - now);
-        now = tenth;
-        state = seed >>> 0; // loading takes a varying number of random numbers
-      },
-      /** One film frame; `seen` when a picture is taken after it. */
-      async step({ ms, seen }) {
+      event: (name, ahead = 0) => log(name, now + ahead),
+      hold,
+      begin,
+      /** One film frame; `seen` when a picture is taken after it, which is then `at` ms into the film.
+          Returns true in a document that was loaded after the clock was held. */
+      async step({ ms, seen, at }) {
+        const late = !held;
+        if (late) await hold();
+        if (seen && filmStart === null) begin(ms - at);
         const target = exact(now + ms);
         const parts = Math.max(1, Math.ceil(ms / 34));
         for (let i = 1; i <= parts; i++) {
@@ -276,16 +369,15 @@ function installClock({ seed, epoch, skipDraws }) {
           await advance(i < parts ? ms / parts : target - now);
         }
         blind = false;
+        return late;
       },
       settle: moveAnimations,
-      begin() {
-        filmStart = now;
+      take: () => {
+        const taken = events.splice(0);
+        if (filmStart === null) return [];
+        // What the drive module caused just before the first picture belongs to it.
+        return taken.map(({ at, event }) => ({ t: Math.max(0, at - filmStart) / 1000, event }));
       },
-      take: () =>
-        events
-          .splice(0)
-          .filter(({ at }) => filmStart !== null && at >= filmStart)
-          .map(({ at, event }) => ({ t: (at - filmStart) / 1000, event })),
     },
   });
 }
@@ -295,11 +387,11 @@ function installClock({ seed, epoch, skipDraws }) {
 class Fail extends Error {}
 
 const usage = (message) => {
-  console.error(message);
-  console.error(
+  if (message) console.error(message);
+  console[message ? 'error' : 'log'](
     'usage: film-page.mjs --url <url> --out <name.mp4> --seconds <n> [--fps 30] [--size 1920x1080] [--scale 1] [--seed 1] [--date <iso>] [--ready <js>] [--drive <module>] [--skip <s>] [--build <id>] [--skip-draws] [--png] [--headed] [--browser <binary>] [--browser-arg=<arg>]...',
   );
-  process.exit(2);
+  process.exit(message ? 2 : 0);
 };
 
 function options() {
@@ -324,12 +416,14 @@ function options() {
         png: { type: 'boolean', default: false },
         headed: { type: 'boolean', default: false },
         browser: text(),
+        help: { type: 'boolean', default: false },
         'browser-arg': { type: 'string', multiple: true, default: [] },
       },
     }));
   } catch (error) {
     usage(error.message);
   }
+  if (values.help) usage();
   for (const name of ['url', 'out', 'seconds']) if (!values[name]) usage(`--${name} is required`);
   if (!values.out.endsWith('.mp4')) usage('--out must end in .mp4');
   const number = (name, low) => {
@@ -394,17 +488,21 @@ function encoder(file, { fps, png }) {
   ];
   const child = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let said = '';
+  let over = false;
   child.stderr.on('data', (data) => {
     said += data;
   });
   child.stdin.on('error', () => {}); // the exit code tells
   const closed = new Promise((done) => {
     child.on('error', (error) => done(`ffmpeg: ${error.message}`));
-    child.on('close', (code) => done(code ? `ffmpeg: ${said.trim() || `exit ${code}`}` : null));
+    child.on('close', (code, signal) => {
+      over = true;
+      done(code === 0 ? null : `ffmpeg: ${said.trim() || `stopped by ${signal ?? `exit code ${code}`}`}`);
+    });
   });
   return {
     async write(picture) {
-      if (child.exitCode !== null) throw new Fail(await closed);
+      if (over) throw new Fail((await closed) ?? 'ffmpeg ended early');
       if (!child.stdin.write(picture)) await Promise.race([once(child.stdin, 'drain'), closed]);
     },
     async end() {
@@ -416,7 +514,40 @@ function encoder(file, { fps, png }) {
   };
 }
 
+/** The log's path, once it is sure that a log there may be written over. */
+function logFor(out) {
+  const log = out.replace(/\.mp4$/, '.jsonl');
+  if (!existsSync(log)) return log;
+  try {
+    const first = JSON.parse(readFileSync(log, 'utf8').split('\n')[0]);
+    if ('seed' in first && 'fps' in first && 'skip' in first) return log;
+  } catch {} // not JSON
+  throw new Fail(`${log} is there and was not written by this script; move it away first`);
+}
+
+async function open(page, { url, ready }) {
+  const response = await page.goto(url);
+  if (response && !response.ok()) throw new Fail(`${url} answered ${response.status()}`);
+  if (!ready) return;
+  // Polled from outside: a poll in the page would wait for the page's own clock.
+  const deadline = Date.now() + 120_000;
+  let said = 'it was false';
+  for (;;) {
+    try {
+      if (await page.evaluate(ready)) return;
+      said = 'it was false';
+    } catch (error) {
+      said = error.message.split('\n')[0]; // a variable that is not there yet, or a page that reloads
+      if (said.includes('SyntaxError')) throw new Fail(`--ready: ${said}`);
+    }
+    if (Date.now() > deadline) throw new Fail(`--ready was not true within 120 s (${said}): ${ready}`);
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
 async function film(opt) {
+  const log = logFor(opt.out);
+  const build = opt.build ?? commit();
   const drive = opt.drive ? await import(pathToFileURL(resolve(opt.drive)).href) : {};
   const { chromium } = findPlaywright();
   const browser = await chromium.launch({
@@ -429,17 +560,10 @@ async function film(opt) {
   try {
     const page = await browser.newPage({ viewport: opt.viewport, deviceScaleFactor: opt.scale });
     const problems = [];
-    page.on('pageerror', (error) => problems.push(error.message.split('\n')[0]));
+    page.on('pageerror', (error) => problems.push(`page error: ${error.message.split('\n')[0]}`));
     await page.addInitScript(installClock, { seed: opt.seed, epoch: opt.epoch, skipDraws: opt['skip-draws'] });
-    await page.goto(opt.url);
-    if (opt.ready) {
-      // Polled from outside: a poll in the page would wait for the page's own clock.
-      const deadline = Date.now() + 120_000;
-      while (!(await page.evaluate(opt.ready))) {
-        if (Date.now() > deadline) throw new Fail(`--ready was not true within 120 s: ${opt.ready}`);
-        await new Promise((done) => setTimeout(done, 50));
-      }
-    }
+    await drive.before?.({ page });
+    await open(page, opt);
 
     const everywhere = (what, arg) =>
       Promise.all(
@@ -450,7 +574,13 @@ async function film(opt) {
         ),
       );
     const events = [];
+    const frameMs = 1000 / opt.fps;
+    const step = async (arg) => {
+      const late = await everywhere('step', arg);
+      if (late.includes(true)) problems.push('a page or iframe loaded while time was held; when it appears depends on the machine');
+    };
     let held = false;
+    let ahead = 0; // from the page's clock to the picture that comes next
     const control = {
       async hold() {
         if (!held) await everywhere('hold');
@@ -458,9 +588,10 @@ async function film(opt) {
       },
       async step(seconds) {
         await control.hold();
-        for (let i = Math.round(seconds * opt.fps); i > 0; i--) await everywhere('step', { ms: 1000 / opt.fps, seen: false });
+        const steps = Math.ceil((seconds * 1000) / Math.min(frameMs, 1000 / 30) - 1e-6);
+        for (let i = 0; i < steps; i++) await step({ ms: (seconds * 1000) / steps, seen: false });
       },
-      event: (name) => page.evaluate((text) => window.__film.event(text), name),
+      event: (name) => page.evaluate(([text, ms]) => window.__film.event(text, ms), [name, ahead]),
     };
     await drive.setup?.({ page, film: control });
     await control.hold();
@@ -472,14 +603,18 @@ async function film(opt) {
     video = encoder(partial, opt);
     const started = Date.now();
     for (let i = 0; i < skipped + total; i++) {
-      if (i === skipped) await everywhere('begin');
+      ahead = i ? frameMs : 0;
+      if (i === skipped) await everywhere('begin', ahead);
       await drive.frame?.({ page, film: control, t: i / opt.fps, i });
-      if (i) await everywhere('step', { ms: 1000 / opt.fps, seen: i >= skipped });
-      else if (opt['skip-draws']) await everywhere('step', { ms: 0, seen: true }); // draw it, at last
+      const at = (i - skipped) * frameMs;
+      if (i) await step({ ms: frameMs, seen: i >= skipped, at });
+      else if (opt['skip-draws']) await step({ ms: 0, seen: true, at }); // draw it, at last
       else await everywhere('settle'); // animations that the drive module started just now
       if (i < skipped) continue;
       const { data } = await devtools.send('Page.captureScreenshot', {
         ...(opt.png ? { format: 'png' } : { format: 'jpeg', quality: 95 }),
+        // Without a scale of its own, a clip is taken in CSS pixels.
+        clip: { x: 0, y: 0, ...opt.viewport, scale: opt.scale },
         optimizeForSpeed: true,
       });
       await video.write(Buffer.from(data, 'base64'));
@@ -493,22 +628,23 @@ async function film(opt) {
       const info = gl?.getExtension('WEBGL_debug_renderer_info');
       return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'none';
     });
-    const header = { build: opt.build ?? commit(), seed: opt.seed, fps: opt.fps, skip: opt.skip };
+    const header = { build, seed: opt.seed, fps: opt.fps, skip: opt.skip };
     const lines = events
       .filter(({ t }) => t < total / opt.fps)
       .sort((a, b) => a.t - b.t)
       .map(({ t, event }) => ({ t: Number(t.toFixed(4)), event }));
     renameSync(partial, opt.out);
-    const log = opt.out.replace(/\.mp4$/, '.jsonl');
     writeFileSync(log, [header, ...lines].map((line) => `${JSON.stringify(line)}\n`).join(''));
 
     console.log(`OUT=${opt.out}\nLOG=${log}\nFRAMES=${total}\nSPEED=${speed.toFixed(2)} frames/s\nRENDERER=${renderer}`);
     const counts = {};
     for (const { event } of lines) counts[event] = (counts[event] ?? 0) + 1;
     for (const [event, n] of Object.entries(counts)) console.log(`EVENT=${event} x${n}`);
-    for (const problem of new Set(problems)) console.log(`WARN: page error: ${problem}`);
+    if (!build) problems.push('this is not a git repository, so the log names no version; pass --build');
+    const found = [...new Set(problems)];
+    for (const problem of found) console.log(`WARN: ${problem}`);
     console.log(`STATUS=${problems.length ? 'WARN' : 'OK'}`);
-    if (problems.length) console.log(`REASON=the page threw ${problems.length} error(s)`);
+    if (found.length) console.log(`REASON=${found[0]}${found.length > 1 ? ` (and ${found.length - 1} more)` : ''}`);
   } finally {
     video?.kill();
     rmSync(partial, { force: true });
