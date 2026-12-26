@@ -648,6 +648,7 @@ def run_cell(cell: dict, case: dict, run_dir: Path, opts) -> tuple[dict, float, 
                 "assertion": r["assertion"],
                 "passed": bool(r.get("passed")),
                 "by": "check",
+                "evidence": str(r.get("evidence", ""))[:600],
             }
             for r in graded["deterministic"]
         ]

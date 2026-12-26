@@ -181,6 +181,7 @@ check "(c) the body is untouched" 1 "$(grep -c '^model: stays' "$log/loaded-skil
 check "(c) the repository keeps its pin" 1 "$(grep -c '^model: opus' "$skills/greet/SKILL.md")"
 
 check "(d) a commit is graded by its message" 2 "$(count "$results" '.case == "s-1" and .arm == "with_skill" and .passed')"
+check "(d) a failed check says what it saw" 2 "$(count "$results" '.case == "s-1" and .arm == "baseline" and (.assertions[0].evidence | length) > 0')"
 check "(d) no commit fails the case" 2 "$(count "$results" '.case == "s-1" and .arm == "baseline" and (.passed | not)')"
 
 judge_calls="$(grep -l '^KIND=judge' "$log"/call.*)"
