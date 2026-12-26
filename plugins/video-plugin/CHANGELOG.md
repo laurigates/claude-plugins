@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.1.0...video-plugin-v2.2.0) (2026-12-26)
+
+
+### Features
+
+* **video-plugin:** make a game trailer from story to release ([#4246](https://github.com/laurigates/claude-plugins/issues/4246)) ([2852770](https://github.com/laurigates/claude-plugins/commit/2852770002dccce2eb934684cf61f4f714e524fb))
+
 ## [2.1.0](https://github.com/laurigates/claude-plugins/compare/video-plugin-v2.0.3...video-plugin-v2.1.0) (2026-12-24)
 
 

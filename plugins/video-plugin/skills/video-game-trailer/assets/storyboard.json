@@ -1,0 +1,24 @@
+{
+  "size": "1920x1080",
+  "fps": 30,
+  "fade": 0,
+  "target_seconds": [15, 30],
+  "share_max_mb": 25,
+  "languages": ["en"],
+  "sources": "SOURCES.md",
+  "parts": [
+    {"id": "hook", "recording": "hook", "from": 0, "to": 3, "note": "The game, already in trouble"},
+    {"id": "rule", "recording": "rule", "from": 0, "to": 4, "note": "The player does the one thing this game is about"},
+    {"id": "trouble", "recording": "trouble", "from": 0, "to": 4, "note": "It gets worse"},
+    {"id": "turn", "recording": "turn", "from": 0, "to": 3, "note": "What only this game has"},
+    {"id": "title", "card": {"title": "GAME", "subtitle": {"en": "Where to get it"}}, "seconds": 3, "fade": 0.4},
+    {"id": "button", "recording": "button", "from": 0, "to": 1.5, "note": "The hook pays off"}
+  ],
+  "captions": [
+    {"part": "rule", "at": 0.5, "until": 3.5, "text": {"en": "One short sentence."}}
+  ],
+  "voice": [],
+  "cues": [
+    {"file": "audio/music.ogg", "at": 0, "until_part": "title", "db": -6, "fade_out": 1}
+  ]
+}

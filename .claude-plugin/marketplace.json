@@ -447,7 +447,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.24.0",
+      "version": "1.25.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.7.0",
+      "version": "3.8.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1102,7 +1102,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.31.4",
+      "version": "3.32.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1160,8 +1160,8 @@
     {
       "name": "video-plugin",
       "source": "./plugins/video-plugin",
-      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings",
-      "version": "2.1.0",
+      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings, game trailers from story to release",
+      "version": "2.2.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"

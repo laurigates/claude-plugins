@@ -27,6 +27,7 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `test-tripwire` | A test that fails when an unenforced code assumption breaks — replaces an issue that defers a fix until a list, limit or version changes |
 | `benchmark-controls` | Benchmark control hazards — a fixture step that mutates the control, two timing harnesses that disagree, lock scaling exaggerated by a desktop-hypervisor VM, hyperfine 2.0's renamed export fields |
 | `measurement-controls` | Trust a measurement before it gates work — A/B arms that differ only in the variable, an oracle gated on a known-good case, pooled correlations and x/N rates, locating an event by scanning, per-axis metric authority, per-layer stems, per-stream guarantees |
+| `game-emergence` | Find what a game's rules do together that nobody planned: habits of play alone and in pairs on the same seeds, agents with a motive, a verdict for each finding, and a count of how much room is left |
 | `property-based-testing` | Property-based testing with fast-check (TS/JS) and Hypothesis (Python) |
 | `mutation-testing` | Prove a new test can fail (without the fix, or on mutated code); mutation testing with Stryker and mutmut |
 | `vitest-testing` | Vitest testing framework patterns; jsdom's limits and the DOM assertions that silently pass against the bug |

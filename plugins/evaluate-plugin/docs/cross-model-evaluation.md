@@ -127,6 +127,15 @@ do. The headless harness tests those by running each cell as a real
 | `grade_deterministic.py --trace/--workspace/--allow-exec` | Trace checks (`skill_triggered`, `tool_called`, `command_ran`) and workspace checks (`file_*`, `json_path`, `run_command`) |
 | `scripts/run_trigger_evals.py` | Trigger evals: does routing pick the skill, and only the skill? |
 
+**Many cells.** `scripts/run_model_matrix.py` runs a whole models × efforts ×
+passes comparison on this harness from a script, so no model spends turns driving
+it. It stops before `--budget-usd` is passed and at a usage limit, and `--resume`
+runs only the missing cells. The with-skill prompt names the skill, so the result
+is about following the skill, not about routing to it. Plugins load from a copy
+without `model:` and `effort:` pins: a pinned skill would otherwise run on its own
+model in every column. The manual workflow
+`.github/workflows/model-comparison.yml` runs it with one job per skill.
+
 **One runner per cell.** The rollout agent on this harness is a thin runner. It
 calls the scripts and never does the task itself, so the agent budget is unchanged
 at `2 + 2 x cells`, and the grader is still never the agent that produced the

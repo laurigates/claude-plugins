@@ -50,6 +50,7 @@ Defines test cases for a skill. Lives alongside the SKILL.md it tests. **Version
 | `evals[].expectations` | Yes | List of assertion strings (grader checks these) |
 | `evals[].context_files` | No | Files to include in evaluation context |
 | `evals[].fixture` | No | Opt-in execution scaffold (see below). Evals without it run unchanged |
+| `evals[].graded_output` | No | `head_commit`: `run_model_matrix.py` grades the output checks against the message of the commit the child made (empty when it made none) instead of its closing remarks. The other harnesses ignore it |
 | `evals[].tags` | No | Tags for filtering (e.g., `basic`, `edge-case`) |
 | `triggers` | No | Routing evals: prompts that should and should not invoke the skill — see [Trigger Evals](#trigger-evals-triggers-block) |
 

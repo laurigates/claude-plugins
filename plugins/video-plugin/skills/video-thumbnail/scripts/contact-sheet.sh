@@ -9,7 +9,7 @@
 # would give something away (lyrics, a reveal), pass the version without them: the times are
 # the same as long as both versions share a timeline.
 # Font: $VIDEO_FONT (default macOS Helvetica; ImageMagick's default is used if it is missing).
-# Needs ffmpeg and ImageMagick 7 (`magick`).
+# Needs ffmpeg and ImageMagick (7, or 6).
 set -euo pipefail
 
 usage() { echo "usage: $0 <video> <out.jpg> <time>... [--cols 3] [--tile-width 640]" >&2; exit 2; }
@@ -26,9 +26,11 @@ while (($#)); do
     esac
 done
 ((${#times[@]})) || usage
-for tool in ffmpeg magick; do
-    command -v "$tool" >/dev/null || { echo "contact-sheet: $tool not found on PATH" >&2; exit 1; }
-done
+command -v ffmpeg >/dev/null || { echo "contact-sheet: ffmpeg not found on PATH" >&2; exit 1; }
+# ImageMagick 7 has one command; version 6, which Linux distributions still ship, one per tool.
+montage=(magick montage) identify=(magick identify)
+command -v magick >/dev/null || { montage=(montage) identify=(identify); }
+command -v "${montage[0]}" >/dev/null || { echo "contact-sheet: ImageMagick (magick or montage) not found on PATH" >&2; exit 1; }
 [[ -f $video ]] || { echo "contact-sheet: video not found: $video" >&2; exit 1; }
 
 font=${VIDEO_FONT:-/System/Library/Fonts/Helvetica.ttc}
@@ -47,6 +49,6 @@ for i in "${!times[@]}"; do
 done
 
 mkdir -p "$(dirname "$out")"
-magick montage "${font_args[@]}" -pointsize 22 -fill '#e6e9ef' -background '#0a0c10' \
+"${montage[@]}" "${font_args[@]}" -pointsize 22 -fill '#e6e9ef' -background '#0a0c10' \
     "${tiles[@]}" -tile "${cols}x" -geometry "${tile_w}x+6+6" -quality 88 "$out"
-echo "contact-sheet: $out, ${#times[@]} frames ($(magick identify -format '%wx%h' "$out"))"
+echo "contact-sheet: $out, ${#times[@]} frames ($("${identify[@]}" -format '%wx%h' "$out"))"

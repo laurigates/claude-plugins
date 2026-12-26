@@ -45,7 +45,7 @@ Automated quality enforcement.
 
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
-| testing-plugin | 23 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors |
+| testing-plugin | 24 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors, emergent gameplay |
 | code-quality-plugin | 20 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dead code, dep audit, test quality, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
 | software-design-plugin | 6 | Deep modules, design by contract, GoF pattern selection, legacy seams, design by pseudocode |
 | documentation-plugin | 11 | API docs, README generation, LaTeX PDFs, single-source linking, machine-fact verification, doc-claim hygiene, dangling doc-reference gate, public-export sanitization, WebFetch fallbacks |
@@ -209,7 +209,7 @@ Install based on your project's tech stack and domain.
 | feedback-plugin | Capturing session skill feedback as GitHub issues |
 | tools-plugin | fd, rg, jq, shell, ImageMagick, d2 utilities |
 | audio-plugin | Generating SFX or wordless voice with local open models, or evaluating a TTS model on Apple Silicon with mlx-audio |
-| video-plugin | Preparing a chaptered video for YouTube (chapter lines, music, thumbnail) or adding a timeline bar, title card, beat glow or karaoke lyrics |
+| video-plugin | Preparing a chaptered video for YouTube (chapter lines, music, thumbnail) or adding a timeline bar, title card, beat glow or karaoke lyrics, or making a trailer of an app or a game |
 | taskwarrior-plugin | Multi-agent coordination via taskwarrior — parallel-safe queries, urgency scoring, optional GitHub issue/PR linkage |
 | workflow-orchestration-plugin | Preflight checks, checkpoint refactoring, sequential-wave agent dispatch, Workflow run recovery and budgeting |
 | migration-patterns-plugin | Safe database and system migration patterns — dual write, shadow mode, strangler fig; automated tooling migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) |
