@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.55.1](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.0...configure-plugin-v1.55.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **configure-plugin:** narrow the package-manager permission baseline ([#4239](https://github.com/laurigates/claude-plugins/issues/4239)) ([9003db2](https://github.com/laurigates/claude-plugins/commit/9003db2a4d396f949bf0ec86648666ff5a29fefe))
+* **configure-plugin:** run the GO Feature Flag examples on v1.60.0 ([#4241](https://github.com/laurigates/claude-plugins/issues/4241)) ([b01773b](https://github.com/laurigates/claude-plugins/commit/b01773b47e00f5622e628c506830af35bf8d4330))
+* **configure-plugin:** sync feature-flag skills with upstream releases (d00e3f178f7f) ([#4222](https://github.com/laurigates/claude-plugins/issues/4222)) ([4ed768d](https://github.com/laurigates/claude-plugins/commit/4ed768deb8d390eb09238c8695f0ea8d69da9c5d))
+
+## [1.55.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.3...configure-plugin-v1.55.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
+## [1.54.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.2...configure-plugin-v1.54.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
 ## [1.54.2](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.54.1...configure-plugin-v1.54.2) (2026-12-24)
 
 

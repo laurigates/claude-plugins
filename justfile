@@ -430,25 +430,25 @@ configure-opencode *plugins:
 # plugins are installed. With no names "plugins" is removed, so re-running
 # unscoped is really unscoped. configure-opencode keeps an existing opencode.json;
 # the adapter entry is then added to it.
-# Install + configure for OpenCode 1.x, then print the serve + run next steps; optional plugin names limit all three
+# Install + configure for OpenCode, then print the serve + run next steps; optional plugin names limit all three
 [group: "opencode"]
 [no-exit-message]
-setup-opencode *plugins: _opencode-1 (_require-plugins plugins) (configure-opencode plugins) && _opencode-next-steps
+setup-opencode *plugins: _opencode-version (_require-plugins plugins) (configure-opencode plugins) && _opencode-next-steps
     @OPENCODE_CONFIG="{{opencode_config}}" {{harness}} register opencode
     @{{pretty}} opencode-scope -- ./scripts/set-adapter-plugins.sh opencode "{{opencode_config}}/opencode.json" {{plugins}}
     @OPENCODE_CONFIG="{{opencode_config}}" {{harness}} sync opencode --offline
 
-# OpenCode 2 loads neither the adapter nor the hook plugins (docs/harness-sync.md).
+# The adapter and the hook plugins need the default export OpenCode 1.18.29 added.
 [private]
 [no-exit-message]
-_opencode-1:
+_opencode-version:
     #!/usr/bin/env bash
     set -euo pipefail
     . "{{ui}}"
     version="$(opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' || true)"
-    if [ "${version%%.*}" -ge 2 ] 2>/dev/null; then
-        ui_fail "OpenCode $version loads neither our skill adapter nor our hook plugins; nothing was installed"
-        ui_note "OpenCode 1: mise use -g npm:opencode-ai"
+    if [ -n "$version" ] && [ "$(printf '%s\n' 1.18.29 "$version" | sort -V | head -1)" != 1.18.29 ]; then
+        ui_fail "OpenCode $version is older than 1.18.29 and loads neither our skill adapter nor our hook plugins; nothing was installed"
+        ui_note "upgrade it: mise use -g npm:@opencode/cli"
         exit 1
     fi
 
@@ -556,8 +556,8 @@ export-pi-agents out="dist/pi" model="preserve" model_map="" *plugins:
         --model={{quote(model)}} ${map_args[@]+"${map_args[@]}"} ${flags[@]+"${flags[@]}"} \
         "{{module_directory()}}" "$out"
 
-# Additive: agents you wrote yourself under <target> are preserved — never an
-# rm -rf of a shared directory. No-op with a hint when @tintinweb/pi-subagents is
+# Additive: agents you wrote yourself under <target> are preserved, also one that
+# has the name of ours — never an rm -rf of a shared directory. No-op with a hint when @tintinweb/pi-subagents is
 # absent, because pi ignores .pi/agents/ entirely without it: installing anyway
 # would look like it worked and change nothing.
 # `model` and `model_map` are the same switches as export-pi-agents; trailing
@@ -594,9 +594,12 @@ install-pi-agents target=pi_agents_dir model="preserve" model_map="" *plugins: (
         ui_skip "no subagents in {{ if plugins == "" { "the marketplace" } else { plugins } }} — nothing installed in $target"
         exit 0
     fi
-    mkdir -p "$target"
-    cp "${exported[@]}" "$target/"
-    ui_ok "installed ${#exported[@]} subagent file(s) in $target"
+    placed="$({{harness}} install pi "$tmp/agents" "$target")"
+    kept="$(sed -n 's/^KEPT_COUNT=//p' <<<"$placed")"
+    ui_ok "installed $(( ${#exported[@]} - kept )) subagent file(s) in $target"
+    if [ "$kept" -gt 0 ]; then
+        ui_warn "not from this repo, left alone: $(sed -n 's/^KEPT=//p' <<<"$placed")"
+    fi
     ui_note "project scope .pi/agents/ overrides this; add one with: just install-pi-agents .pi/agents"
 
 # pi never evaluates a Claude Code hook manifest, so the marketplace's safety

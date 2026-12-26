@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-09-05
+modified: 2026-12-24
 reviewed: 2026-12-23
 allowed-tools: Task, TodoWrite
 args: "[--coverage] [--parallel] [--report]"
@@ -25,7 +25,6 @@ context: fork
 - Project files: !`find . -maxdepth 1 \( -name 'pyproject.toml' -o -name 'package.json' -o -name 'Cargo.toml' -o -name 'go.mod' \)`
 - Test directories: !`find . -type d \( -name "test*" -o -name "__tests__" \)`
 - E2E setup: !`find . -maxdepth 1 \( -name 'playwright.config.*' -o -name 'cypress.config.*' \)`
-- CI environment: !`echo "CI=$CI GITHUB_ACTIONS=$GITHUB_ACTIONS"`
 
 ## Parameters
 

@@ -4,7 +4,7 @@ description: Audit a CLAUDE.local.md — verify each claim live, fix drifted env
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(ssh *), Bash(gh api *), Bash(gh workflow *), Bash(git log *), Bash(git status *), Bash(git stash list *), Bash(ls *), Bash(wc *), TodoWrite
 model: opus
 created: 2026-08-13
-modified: 2026-12-20
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -111,6 +111,12 @@ steered wrong. Say so in the report.
 | **Drifted** | keep, **with the current value** |
 | **Superseded** | delete, leave a pointer to the canonical doc |
 | **Gone** | delete (the path, host, or artifact no longer exists) |
+| **Unordered** | two versions conflict and nothing shows which is newer: keep both with their sources, marked "unverified", until a live probe settles it |
+
+Newer text is not proof of a newer fact: a note can record an old observation
+late, or carry no date. When a claim is **Superseded** or **Drifted**, also
+re-check every claim that rests on it, because it can be wrong without any
+conflict of its own (arXiv 2612.24625).
 
 **Correct, do not merely delete.** A drifted environment fact still belongs in
 the file — with the right value. Deleting it forces the next session to

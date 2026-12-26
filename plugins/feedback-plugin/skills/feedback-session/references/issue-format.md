@@ -95,3 +95,4 @@ Print a summary:
 | Duplicates skipped | N |
 | Issues created | N |
 | Skipped by user | N |
+| Held by the leak scan | N |

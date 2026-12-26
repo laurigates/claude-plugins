@@ -1,11 +1,11 @@
 ---
 created: 2026-06-29
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: cargo-worktree-builds
 description: "Compile Rust deps once for parallel git-worktree agents by seeding each worktree's CARGO_TARGET_DIR from one pre-warmed dir. Use when worktrees run cargo concurrently or rebuild deps N times."
 user-invocable: false
-allowed-tools: Bash(git worktree list *), Bash(find *), Bash(mkdir *), Bash(du *), Bash(cargo build *), Bash(cargo test *), Bash(cargo clippy *), Bash(just check *), Read
+allowed-tools: Bash(printenv CARGO_TARGET_DIR), Bash(git worktree list *), Bash(find *), Bash(mkdir *), Bash(du *), Bash(cargo build *), Bash(cargo test *), Bash(cargo clippy *), Bash(just check *), Read
 ---
 
 # cargo-worktree-builds - Dependency Builds for Parallel Worktree Agents
@@ -32,7 +32,7 @@ cargo then reports one worktree's build and test results for another
 ## Context
 
 - Cargo.toml present: !`find . -maxdepth 1 -name 'Cargo.toml'`
-- CARGO_TARGET_DIR currently set: !`echo "${CARGO_TARGET_DIR:-<unset — each worktree uses its own ./target>}"`
+- CARGO_TARGET_DIR (empty: each worktree uses its own `./target`): !`printenv CARGO_TARGET_DIR || true`
 - Active git worktrees: !`git worktree list`
 
 ## The Pattern

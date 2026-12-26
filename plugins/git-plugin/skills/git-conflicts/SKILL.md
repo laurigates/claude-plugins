@@ -1,11 +1,11 @@
 ---
 name: git-conflicts
-description: "Resolve merge conflicts file-by-file. Use when a merge/rebase has conflicts, a PR can't merge, \"fix conflicts\" is requested, or branches have diverged."
-allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git -c core.editor=true rebase --continue), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
+description: "Resolve merge conflicts file-by-file. Use when a merge, rebase, pull or autostash has conflicts, a PR can't merge, \"fix conflicts\" is requested, or branches have diverged."
+allowed-tools: Bash(git status *), Bash(git fetch *), Bash(git diff *), Bash(git log *), Bash(git show *), Bash(git add *), Bash(git commit *), Bash(git push *), Bash(git merge *), Bash(git checkout *), Bash(git rebase *), Bash(git -c core.editor=true rebase --continue), Bash(git restore *), Bash(git config *), Bash(git rerere *), Bash(git stash store *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/autostash.sh *), Bash(gh pr *), Read, Edit, Grep, Glob, TodoWrite
 args: "[file-or-pr] [--ours] [--theirs] [--push]"
 argument-hint: file path, PR number, --ours, --theirs, or --push
 created: 2026-03-01
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -17,7 +17,7 @@ Resolve merge conflicts using modern git features.
 
 | Use this skill when... | Use git-ops agent instead when... |
 |------------------------|-----------------------------------|
-| Merge or rebase produced conflicts | Complex multi-branch cherry-pick across many commits |
+| Merge, rebase or pull produced conflicts | Complex multi-branch cherry-pick across many commits |
 | PR shows "can't merge" / "fix conflicts" | Conflicts require deep business logic understanding |
 | Config files (JSON, YAML, lockfiles) diverged | Interactive rebase with squash/fixup needed |
 | Need to accept one side wholesale (`--ours`/`--theirs`) | Architectural redesign spanning many files |
@@ -30,7 +30,6 @@ Resolve merge conflicts using modern git features.
 - Conflicted files: !`git diff --name-only --diff-filter=U`
 - Conflict style: !`git config --default '' merge.conflictStyle`
 - Rerere enabled: !`git config --default '' rerere.enabled`
-- Git version: !`git version`
 
 ## Parameters
 
@@ -48,7 +47,8 @@ Execute this conflict resolution workflow:
 ### Step 1: Assess the situation
 
 1. Check the merge state in context: `git status` says "You have unmerged paths", "All conflicts fixed but you are still merging", or "rebase in progress"
-2. If PR number provided and no active merge state:
+2. If there are unmerged paths, run `bash "${CLAUDE_SKILL_DIR}/scripts/autostash.sh" find`. `STATE=autostash` means a pull could not reapply the user's edits, and nothing is left to continue or commit: note `HASH` and follow [Autostash Conflicts](REFERENCE.md#autostash-conflicts) in place of the other steps
+3. If PR number provided and no active merge state:
    - Get PR details: `gh pr view <number> --json headRefName,baseRefName,mergeable`
    - Fetch base: `git fetch origin <base-branch>`
    - Pick the sync method:
@@ -60,11 +60,11 @@ Execute this conflict resolution workflow:
        branch is shared (someone else has commits on it, or another PR is based
        on it) or a rebase is not allowed to force-push.
    - If the sync succeeds cleanly, report "No conflicts" and exit
-3. If no PR number and no active merge state, detect from current branch:
+4. If no PR number and no active merge state, detect from current branch:
    - `gh pr list --head $(git branch --show-current) --json number,baseRefName,mergeable`
    - Use the detected PR number and base branch; proceed as above
-4. List conflicted files: `git diff --name-only --diff-filter=U`
-5. If no conflicted files found, report current status and exit
+5. List conflicted files: `git diff --name-only --diff-filter=U`
+6. If no conflicted files found, report current status and exit
 
 ### Step 2: Configure zdiff3 (if not set)
 

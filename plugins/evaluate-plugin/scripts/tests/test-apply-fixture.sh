@@ -24,6 +24,9 @@
 #     apply and teardown mode, rather than the "no fixture" no-op (#2915) — and
 #     so is an `--fixture @file` whose file is missing or unreadable.
 set -uo pipefail
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 apply="$(dirname "$script_dir")/apply_fixture.sh"

@@ -1,6 +1,6 @@
 ---
 created: 2026-02-25
-modified: 2026-12-03
+modified: 2026-12-24
 reviewed: 2026-09-23
 paths:
   - "**/agents/**"
@@ -163,7 +163,13 @@ The ceiling moved twice in quick succession, so a rule or skill citing 5 is read
 
 ### Concurrency Cap (2.1.217+)
 
-Distinct from nesting depth above, Claude Code also caps how many subagents may run **concurrently** in one session — default **20**, override with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. A `Workflow`/parallel fan-out beyond 20 waves queues rather than fails, but design large fan-outs (`agent-patterns-plugin:parallel-agent-dispatch`) with this ceiling in mind. `--max-budget-usd`, once hit, halts running background subagents and denies further spawns (2.1.217) — a budget-capped session's fan-out can die mid-wave for a reason unrelated to depth or concurrency.
+Distinct from nesting depth above, Claude Code also caps how many subagents may run **concurrently** in one session — default **64**, or **32** with 4 GB of memory or less (2.1.349; 20 before), override with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. A `Workflow`/parallel fan-out beyond the cap queues rather than fails, but design large fan-outs (`agent-patterns-plugin:parallel-agent-dispatch`) with this ceiling in mind. `--max-budget-usd`, once hit, halts running background subagents and denies further spawns (2.1.217) — a budget-capped session's fan-out can die mid-wave for a reason unrelated to depth or concurrency.
+
+### Subagent Fixes (2.1.340–2.1.353)
+
+- `claude --agent` with `model: opus` (or another family) steps down to an older model when that one is unavailable (2.1.352); it failed before.
+- Subagents can write `.md` files whose names start with report, summary, findings or analysis (2.1.347). On older clients, name the file otherwise or return the text.
+- A subagent no longer ends early, without a result, after starting a Monitor (2.1.346), and no longer restarts on a late message after being stopped (2.1.347).
 
 ## Model Selection for Agents
 
@@ -199,9 +205,13 @@ Subagents with their own model are no longer moved to the plan-mode model under 
 
 Model carry-over (2.1.327–2.1.330): a subagent launched without a model stays on its starting model when resumed, including after `/model`, and the first subagent on a model waits up to 1.5 s (10 s in `-p`) for that model's settings (2.1.327). A finished subagent no longer resumes on a messaging sibling's model or effort, and in-process teammates on a different model use their own context limit and model (2.1.327). A subagent resumed by a sibling's message follows the session's permission settings, so it may ask, or be refused where nobody can answer (2.1.327). A subagent's model fallback carries over: agents with no model, and the forks it starts, run on the fallback, and the agents they start use its Bedrock region; its own subagents and forks no longer run on the plan-mode model under `opusplan`/`haiku` (2.1.330). The Agent tool's `effort` parameter is honoured for named teammates in agent teams (2.1.329). A permission rule on a subagent's model, such as `Agent(model:*)`, no longer blocks Claude's follow-up message to a subagent started with no model named, and Claude is told when Agent-tool permission rules drop its queued message to a subagent that has already ended (2.1.331). A Bedrock subagent with no profile for its model in the parent's region uses the model's own profile, which can be outside that region (2.1.332). `--model default` and a Default pick step down to an older model instead of erroring (2.1.332). A subagent whose `disallowedTools` lists `Artifact` is no longer offered artifact tools (2.1.326).
 
+Since 2.1.339 Claude is less likely to pick a costlier model than the session's for a subagent unless asked. An agent that needs a stronger model than a cheap session must therefore say so in its `model:` frontmatter, or the dispatching skill must name it. A Haiku, Sonnet or Opus subagent model set in project settings applies in Desktop's Code tab too (2.1.334), and an in-process teammate with its own effort compacts at that effort, not the lead's (2.1.337).
+
 On an org account that restricts model choice, an agent's `model: opus` frontmatter steps down to the newest org-allowed model in the Opus family rather than falling back to the parent session's model (2.1.222); a hard-restricted request instead warns and runs the parent's model (2.1.223).
 
 > **Note (fast mode)**: Fast mode is available only on Opus 5.5, Opus 5 and Opus 4.8; Fable 5.1 has no fast mode. **Opus 4.8 fast mode is deprecated** as of 2026-10-30 and is removed on 2026-11-30 (2.1.316). After removal a fast-mode request on Opus 4.8 returns an error and does not fall back to standard Opus 4.8; migrate to Opus 5.5, and drop Opus 4.8 from this list after that date. The legacy fast-mode override env var has been a no-op since 2.1.160 — delete it from agent launch scripts.
+
+> **Mentions and listing (2.1.334–2.1.339)**: `@agent-name` works when a period follows (2.1.339) and for agents whose name contains `agent-` (2.1.334). `claude plugin details` lists agents that `plugin.json` names by file (2.1.334).
 
 ## Context Isolation
 

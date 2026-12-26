@@ -27,6 +27,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh" --repo OWNER/REPO --prs 219,22
 | `--method` | Overrides the method for every PR. Without it, each PR takes the `METHOD=` that `plugins/git-plugin/scripts/pr-merge-method.py` prints after `update-branch`: a branch that gained a merge commit squashes, and one that needed no update follows the rest of the rule table. |
 | `--timeout` | Per-PR budget for CI to settle, in seconds (default 1800). |
 | `--fetch-dir` | A clone to `git fetch origin` after each merge, so a conflict agent starts from current `main`. |
+| `--include-bot-deps` | [Bulk-merge dependency PRs](#bulk-merge-dependency-prs). |
+| `--rerun-refused N` | Re-run jobs that never started, at most N times per PR (default 0). Use it once the block is lifted; under a live billing or budget block the new attempt is refused too. |
 
 Per PR the script reads state and author, runs `gh pr update-branch`, waits
 for the head to move off the pre-update head (unless gh reported the branch
@@ -56,8 +58,8 @@ in the background; the repositories do not wait for each other.
 
 With the flag, a Renovate or Dependabot PR that ends `CONFLICT`, `CI_RED` or
 `GUARD_LATE_COMMIT` is listed in `LEFT_OPEN=` and the chain goes on. A listed PR whose
-base is that branch is `SKIPPED` with `REASON=base_left_open`. `DENIED`
-and `ERROR` still stop it, and so does any status of an ordinary PR. Renovate
+base is that branch is `SKIPPED` with `REASON=base_left_open`. `REFUSED`,
+`DENIED` and `ERROR` still stop it, and so does any status of an ordinary PR. Renovate
 rebases its own conflicting PRs, so re-run the list later instead of
 dispatching an agent. A `GUARD_LATE_COMMIT` here usually means Renovate
 rebased or bumped the PR after your review: read the new diff, then re-run
@@ -83,7 +85,8 @@ a minute after its required check finished):
 3. `mcp__github__enable_pr_auto_merge` with `mergeMethod` from
    `pr-merge-method.py`'s rule table. The tool does nothing when the PR is
    already mergeable (clean status); merge that PR with
-   `mcp__github__merge_pull_request` instead.
+   `mcp__github__merge_pull_request` instead, with `expectedHeadSha` set to
+   the head SHA read after step 2.
 4. Block until it lands: poll `git ls-remote origin refs/heads/main` every 10 s
    until the SHA changes from the previous merge's. There is no `gh pr checks`
    or `gh run watch` to block on, and polling `pull_request_read` adds every
@@ -128,6 +131,7 @@ carries `REMAINING=`, the PRs still to merge, with the stopped PR first.
 | `CONFLICT` | stops (continues for a dependency PR with `--include-bot-deps`) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). |
 | `CI_RED` | stops (same exception) | Dispatch one agent for this PR: [Dispatch only on CONFLICT or CI_RED](#dispatch-only-on-conflict-or-ci_red). `REASON=check_failed: <names>`, `ci_timeout`, `unstable` (§4: merging over red needs both checks), or `still_behind`. |
 | `GUARD_LATE_COMMIT` | stops (same exception) | A commit landed after your review, or the head moved after CI settled. Read the commits it names, and verify or revert them, before resuming. Recovery if any already merged: [serial-merge-chain.md](serial-merge-chain.md). |
+| `REFUSED` | stops | Every failed check is a job that ran zero steps, so nothing about the PR failed; `REASON=job_never_ran:` quotes GitHub's annotation. No agent. Clear the cause (`github-actions-plugin:actions-billing-usage`), then re-run with `--rerun-refused 1`. |
 | `DENIED` | stops | A 403 or branch protection refused the update or merge. Report it and stop: [Denials](#denials). |
 | `ERROR` | stops | Fail-closed: a read failed, a state was unexpected, or a merge error was unclassified. Fix the cause named in `REASON=`. Never treat it as clean. `head_not_updated` means `update-branch` reported an update but the head never moved within `--timeout`; check the PR's head on GitHub before re-running. |
 
@@ -151,7 +155,39 @@ carries `REMAINING=`, the PRs still to merge, with the stopped PR first.
    taken when that verification ended.
 
 The other stopping statuses do not get an agent. `GUARD_LATE_COMMIT` needs a
-reviewer, and `DENIED` needs the user.
+reviewer, and `DENIED` and `REFUSED` need the user.
+
+## Clean up after merging
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh" --root <clone> --prs 219,220
+bash "${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh" --root <clone> --prs 219,220 --apply
+```
+
+The first call is a dry run. For each PR that reads `MERGED`, the second removes
+the worktrees on its head branch (or detached at its head commit) with
+`git worktree remove`, never `--force`, and deletes the local branch only when its
+tip is the PR's head commit or an ancestor of it. `BRANCH_SHA=` is the deleted tip:
+`git branch <name> <sha>` restores it.
+
+Everything else is `KEPT` with a reason. Report those rows; do not force them.
+
+| Reason | What it means |
+|---|---|
+| `nested_repo` | Another worktree or git repository is inside it. `git worktree remove` deletes an ignored one without a word, even a locked one |
+| `ignored` | An ignored file is neither build output (by name) nor identical in the main checkout, such as an edited `.env`. Once the user has looked at it, `git worktree remove <path>` by hand is enough |
+| `dirty` | Changed or untracked files, or edits hidden by assume-unchanged or skip-worktree |
+| `in_use` | A process or the caller works in it, or a rebase, merge or bisect is in progress |
+| `moved` | The branch has commits the PR does not |
+| `protected` | A long-lived branch: the default branch, the PR's base, a common name (`develop`, `staging`, `release/*`), or one that another PR was merged into, so the parent of a stack is kept too |
+| `locked`, `main_checkout`, `not_merged`, `head_unavailable`, `missing`, `git_refused` | As named; the reason line has the detail |
+
+Read the dry run for `WORKTREE_REFLOG_ONLY=` too: those commits are named only by the
+worktree's own reflog, which goes with it. `BRANCH_STASHES=` counts stashes made on
+the branch; they stay in the clone.
+
+Then bring the default branch up to date where it is checked out:
+`git -C <clone> pull --ff-only`.
 
 ## Denials
 

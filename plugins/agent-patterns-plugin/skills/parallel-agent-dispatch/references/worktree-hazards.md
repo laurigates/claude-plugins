@@ -118,12 +118,21 @@ target_root=$(git -C "<target-dir>" rev-parse --show-toplevel)
 [ "$session_root" != "$target_root" ] && echo "nested repo — isolate target explicitly"
 ```
 
+`hooks/nested-repo-worktree-note.sh` in this plugin warns when an isolated
+dispatch from a folder with several repositories names an inner one (#2371). It
+reads the target from prose, so it can miss one.
+
+An isolated session cannot create its way out. On Claude Code 2.1.358, Edit,
+Write and every git command on the nested repository were refused, also on a
+worktree that already existed inside it. So the dispatch has to leave out
+`isolation: "worktree"`.
+
 ### Rules
 
 | Rule | Why |
 |------|-----|
 | When the target's enclosing repo ≠ the session repo, do not assume `isolation: "worktree"` isolated the target. | The harness worktrees the session repo; the nested repo is absent from it. |
-| (a) Create the **nested repo's** worktree explicitly off its own `origin/main` and point the agent at that path; **or** (b) brief the agent to `git -C <nested-repo> fetch && git -C <nested-repo> worktree add <nested-repo>/.claude/worktrees/<name> origin/main` as its first step (the path rule is in [§ Briefed worktree paths](#briefed-worktree-paths-belong-under-claudeworktrees-3436)). | Both give the agent a real isolated checkout of the repo it edits, instead of the blocked shared checkout. |
+| Dispatch **without** `isolation: "worktree"`, and (a) create the **nested repo's** worktree explicitly off its own `origin/main` and point the agent at that path; **or** (b) brief the agent to `git -C <nested-repo> fetch && git -C <nested-repo> worktree add <nested-repo>/.claude/worktrees/<name> origin/main` as its first step (the path rule is in [§ Briefed worktree paths](#briefed-worktree-paths-belong-under-claudeworktrees-3436)). | Both give the agent a real isolated checkout of the repo it edits, instead of the blocked shared checkout. |
 | Have the agent operate inside that nested-repo worktree (prefix `git -C "$WORKTREE"`, per the #1480 cwd-reset rule) and open its PR from there. | Keeps the work isolated and avoids the shared-checkout collisions `shared-checkout-branch-isolation.md` guards against. |
 
 ## Briefed worktree paths belong under `.claude/worktrees/` (#3436)

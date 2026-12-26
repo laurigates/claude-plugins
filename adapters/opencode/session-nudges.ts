@@ -21,7 +21,8 @@
  *   the latest user message so the extra turn runs where the user was.
  *
  * Event and message shapes: @opencode-ai/sdk 1.19.5 types and the upstream
- * publishers; not yet exercised in a live OpenCode session.
+ * publishers; not yet exercised in a live OpenCode 1 session. v2.ts maps
+ * OpenCode 2's events and messages onto these shapes.
  */
 
 import { execFile } from "node:child_process";
@@ -83,6 +84,11 @@ export interface SessionNudgeOptions {
   enabled: () => boolean;
   /** The plugin input's instance directory, used when a session names none. */
   directory: string;
+  /**
+   * Report every new root session as a launch. Without it, only the first one
+   * the instance sees is; a later one counts as /new.
+   */
+  everySessionStarts?: boolean;
   warn?: (message: string) => void;
 }
 
@@ -146,10 +152,13 @@ export function endSkillLoaded(messages: readonly OcMessage[]): boolean {
     for (const part of message.parts) {
       if (part.type !== "tool") continue;
       const input = part.state?.input ?? {};
-      if (part.tool === "read" && typeof input.filePath === "string") {
-        if (END_SKILL_FILE.test(input.filePath)) return true;
+      // OpenCode 2 renamed `filePath` to `path` and `name` to `id`.
+      const file = input.filePath ?? input.path;
+      if (part.tool === "read" && typeof file === "string" && END_SKILL_FILE.test(file)) {
+        return true;
       }
-      if (part.tool === "skill" && typeof input.name === "string" && END_SKILL.test(input.name)) {
+      const skill = input.name ?? input.id;
+      if (part.tool === "skill" && typeof skill === "string" && END_SKILL.test(skill)) {
         return true;
       }
     }
@@ -181,7 +190,7 @@ export function createSessionNudges(options: SessionNudgeOptions) {
     // OpenCode has no start reason. The first root session this instance sees
     // is the launch; a later one is /new, which pi and Claude Code (/clear)
     // both report as a continuation the hook stays silent on.
-    const source = rootSeen ? "clear" : "startup";
+    const source = rootSeen && !options.everySessionStarts ? "clear" : "startup";
     rootSeen = true;
     const result = await runSpinupHook(
       options.exec,

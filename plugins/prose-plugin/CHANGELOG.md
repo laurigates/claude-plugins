@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.8.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.2...prose-plugin-v1.8.0) (2026-12-24)
+
+
+### Features
+
+* **prose-plugin:** check drafts for 25 more AI-writing tells ([0c05a72](https://github.com/laurigates/claude-plugins/commit/0c05a7288afce69f286ab88ea4cb467b8e127a93)), refs [#3823](https://github.com/laurigates/claude-plugins/issues/3823)
+
+
+### Bug Fixes
+
+* **prose-plugin:** fetch the style packages again when their version changes ([b417c59](https://github.com/laurigates/claude-plugins/commit/b417c59cafa28136b0f6256aca43b5aa7dfacce2)), refs [#3823](https://github.com/laurigates/claude-plugins/issues/3823)
+* **prose-plugin:** stop an old vale on PATH from forcing a download every run ([0b5ae17](https://github.com/laurigates/claude-plugins/commit/0b5ae173bf730c78a39235ea1f7f6a1f9c638812)), refs [#3823](https://github.com/laurigates/claude-plugins/issues/3823)
+
 ## [1.7.2](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.1...prose-plugin-v1.7.2) (2026-12-23)
 
 

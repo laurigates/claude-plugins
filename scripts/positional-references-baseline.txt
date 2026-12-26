@@ -76,7 +76,7 @@ plugins/obsidian-plugin/skills/vault-wikilinks/SKILL.md	3
 plugins/prose-plugin/skills/prose-distill/SKILL.md	1
 plugins/python-plugin/skills/python-code-quality/SKILL.md	1
 plugins/rust-plugin/skills/cargo-generate/SKILL.md	1
-plugins/session-plugin/skills/session-distill/SKILL.md	2
+plugins/session-plugin/skills/session-distill/SKILL.md	1
 plugins/session-plugin/skills/session-end/SKILL.md	1
 plugins/session-plugin/skills/session-spinup/SKILL.md	2
 plugins/session-plugin/skills/session-wrap/SKILL.md	1

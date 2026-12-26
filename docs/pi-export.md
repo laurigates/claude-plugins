@@ -145,25 +145,27 @@ reads the hook and fails when they diverge.
 
 ## Asking the user
 
-pi has no `AskUserQuestion`, so a skill that asks follows its fallback sentence:
-plain text, then the end of the turn (#4006; the convention is
+pi has no question tool of its own. The adapter registers one under Claude
+Code's name, `AskUserQuestion`, with the same input (`adapters/pi/ask-user.ts`,
+#4006), so a skill that gates on it needs no rewording and the turn stays open
+while the user decides. Without the adapter, a skill follows its fallback
+sentence: plain text, then the end of the turn (the convention is
 `.claude/rules/skill-execution-structure.md` § Confirmation Gates).
 
-An extension can provide the tool. A throwaway extension on pi 1.11.0
-(2026-12-23, scripted model, tmux) showed:
-
-| Question | Result |
+| Case | Behaviour |
 |---|---|
-| Can a registered tool open a dialog mid-turn? | Yes. `ctx.ui.select()` waited for the answer, and the same turn streamed on after it |
-| Does an open dialog disturb a parallel tool? | No. A `bash` call from the same message kept updating behind it and finished |
-| Do the end-of-turn nudges race the question? | No. `agent_settled` fired only after the answer and the rest of the turn |
-| Is Claude Code's name accepted? | Yes. A tool registered as `AskUserQuestion` reaches the model under that name, so skills would need no rewording |
-| What happens without a UI (`-p`)? | `ctx.hasUI` is false, so the tool can return `{ "status": "no-ui", "questions": [...] }` at once and the model goes on |
+| Several questions | Asked one after another, numbered |
+| Single choice | pi's own selector |
+| `multiSelect` | A checklist in the TUI. RPC mode cannot show a custom component, so there the selector reopens after each toggle until `Done` |
+| A long checklist | Shows the options around the cursor and an `(n/total)` counter; the key hint stands above the list |
+| Another answer | Every question ends with `Other (type an answer)`. An empty or cancelled text field returns to the options, with the ticks kept |
+| Escape | The remaining questions are dropped, and the result says the user did not answer, with any earlier answers |
+| No UI (`-p`, json) | Returns `{ "status": "no-ui", "questions": [...] }` at once and tells the model to ask in its reply |
+| Two calls in one message | Queued, one dialog at a time. Other tools in the message keep running |
 
-`ctx.ui.select()` picks one option; `multiSelect` and several questions at once
-need `ctx.ui.custom()`, which works in the TUI only. pi's bundled
-`examples/extensions/questionnaire.ts` does several questions that way. The
-adapter ships no such tool yet.
+`agent_settled` fires only after the answer and the rest of the turn, so the
+end nudge (§ Session nudges) does not race an open question. Checked on pi
+1.11.0 with a scripted model (2026-12-24).
 
 ## Extension surfaces
 
@@ -394,8 +396,8 @@ just install-pi-agents ~/.pi/agent/agents preserve "" git-plugin   # only git-pl
 `install-pi-agents` self-skips with a hint when `@tintinweb/pi-subagents` is not
 installed — pi ignores `.pi/agents/` entirely without it, so installing anyway
 would look like it worked and change nothing. Re-running is safe: the copy is
-additive (your own agent files are never removed) and it takes its input from a
-fresh export in a temp dir.
+additive (your own agent files are never removed, and one with the name of ours
+is left alone and named) and it takes its input from a fresh export in a temp dir.
 
 ### What survives, and the two edges that do not
 

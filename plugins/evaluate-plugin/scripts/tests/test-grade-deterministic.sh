@@ -14,6 +14,9 @@
 # on bad output, (c) judge-typed assertions are deferred not graded, and
 # (d) the matrix renderer produces the delta table.
 set -uo pipefail
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scripts_dir="$(dirname "$script_dir")"
@@ -399,10 +402,13 @@ check "fifo: evidence" "true" "$(evidence_one "$e" "$no_trace_out" --workspace "
 ws_sparse="$tmp_root/ws-sparse"
 mkdir -p "$ws_sparse"
 truncate -s 300M "$ws_sparse/sparse.bin"
+# Private TMPDIR: suites running in parallel make grade-exec dirs in the shared one.
+sparse_tmp="$tmp_root/sparse-tmp"
+mkdir -p "$sparse_tmp"
 t_start=$SECONDS
-check "sparse: run_command FAILs" "FAIL" "$(grade_one "$e" "$no_trace_out" --workspace "$ws_sparse" --allow-exec)"
+check "sparse: run_command FAILs" "FAIL" "$(TMPDIR="$sparse_tmp" grade_one "$e" "$no_trace_out" --workspace "$ws_sparse" --allow-exec)"
 check "sparse: refused before copying (<10s)" "true" "$([ $((SECONDS - t_start)) -lt 10 ] && echo true || echo false)"
-check "sparse: no grade-exec dir left behind" "0" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'grade-exec-*' -newer "$ws_sparse/sparse.bin" 2>/dev/null | wc -l | tr -d ' ')"
+check "sparse: no grade-exec dir left behind" "0" "$(find "$sparse_tmp" -mindepth 1 -maxdepth 1 -name 'grade-exec-*' | wc -l | tr -d ' ')"
 # (3) A char device (/dev/zero) was read forever by copytree, before the
 #     timeout applied. Root only (mknod).
 if [ "$(id -u)" = "0" ] && mknod "$tmp_root/zdev-probe" c 1 5 2>/dev/null; then

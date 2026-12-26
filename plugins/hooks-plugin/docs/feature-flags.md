@@ -71,6 +71,12 @@ explicit action, not an env flag. Their own opt-out knobs are listed below.
 | `CLAUDE_HOOKS_DISABLE_BRANCH_SYNC` | PreToolUse nudge when a PR branch is behind / merged before commit/push | `plugins/git-plugin/hooks/check-branch-sync-on-push.sh` |
 | `CLAUDE_HOOKS_DISABLE_WORKTREES_IGNORE_NUDGE` | The `worktrees_not_ignored` SessionStart drift signal alone (main checkout's `.claude/worktrees/` not git-ignored; `CLAUDE_HOOKS_DISABLE_DRIFT_NUDGE` also silences it, via the aggregator) | `plugins/git-plugin/hooks/git-drift-probe.sh` |
 
+### agent-patterns-plugin
+
+| Flag | Disables | Source |
+|---|---|---|
+| `CLAUDE_HOOKS_DISABLE_NESTED_REPO_WORKTREE` | The warnings, at session start and on an isolated `Agent` call, that a worktree would come from the outer repository of a folder with several (#2371) | `plugins/agent-patterns-plugin/hooks/nested-repo-worktree-note.sh` |
+
 ### session-plugin
 
 | Flag | Disables | Source |

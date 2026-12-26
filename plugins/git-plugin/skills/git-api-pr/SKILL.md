@@ -6,7 +6,7 @@ allowed-tools: Bash(gh api *), Bash(gh pr *), Bash(gh repo *), Bash(base64 *), B
 argument-hint: '<files...> --title "type(scope): description"'
 disable-model-invocation: true
 created: 2026-02-15
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -23,7 +23,6 @@ reviewed: 2026-12-23
 ## Context
 
 - Repo: !`git remote -v`
-- Auth: !`gh auth status`
 - Working dir: !`pwd`
 
 ## Parameters
@@ -194,7 +193,7 @@ Remove any temp files created during execution.
 
 | Error | Recovery |
 |-------|----------|
-| `gh auth status` fails | "Run `gh auth login` first" |
+| A `gh api` call fails with HTTP 401 | "Run `gh auth login` first" |
 | Base branch SHA lookup fails | List branches: `gh api repos/$REPO/branches --jq '.[].name'` |
 | Blob creation fails | Report which file failed and the API error |
 | Branch already exists | Suggest `--branch <different-name>` |

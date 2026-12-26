@@ -7,7 +7,8 @@
  * tests exercise it without the harness package in play.
  */
 
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DEFAULT_ENDPOINT, DEFAULT_K, DEFAULT_MODEL } from "../core/index.ts";
 
 export interface OpencodeBindingConfig {
@@ -35,7 +36,7 @@ export interface OpencodeBindingConfig {
  * (adapters/opencode/config.ts → two dirs up), so the common case is
  * zero-config.
  */
-export const DEFAULT_REPO_ROOT = resolve(import.meta.dir, "..", "..");
+export const DEFAULT_REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const KNOWN_KEYS = new Set([
   "repoRoot",

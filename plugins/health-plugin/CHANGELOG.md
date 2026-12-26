@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.26.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.25.0...health-plugin-v1.26.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
+## [1.25.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.18...health-plugin-v1.25.0) (2026-12-24)
+
+
+### Features
+
+* **repo:** apply nine research, changelog and audit reports ([#4229](https://github.com/laurigates/claude-plugins/issues/4229)) ([bb36302](https://github.com/laurigates/claude-plugins/commit/bb36302b3a58007f1e742b41cd8f06ff20e32162))
+
+## [1.24.18](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.17...health-plugin-v1.24.18) (2026-12-24)
+
+
+### Bug Fixes
+
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
+## [1.24.17](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.16...health-plugin-v1.24.17) (2026-12-24)
+
+
+### Bug Fixes
+
+* **blueprint-plugin,code-quality-plugin:** show edit cues as advice and clear the [#3992](https://github.com/laurigates/claude-plugins/issues/3992) follow-ups ([#4221](https://github.com/laurigates/claude-plugins/issues/4221)) ([3d84cb3](https://github.com/laurigates/claude-plugins/commit/3d84cb3815ee085f4310f56cc8e8911c644967a7))
+
+## [1.24.16](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.15...health-plugin-v1.24.16) (2026-12-24)
+
+
+### Bug Fixes
+
+* **health-plugin:** accept the Interrupt hook event in the hook check ([636e543](https://github.com/laurigates/claude-plugins/commit/636e5435b05d8353ba19a04c7c965ad7f51755ad)), refs [#4020](https://github.com/laurigates/claude-plugins/issues/4020)
+
 ## [1.24.15](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.24.14...health-plugin-v1.24.15) (2026-12-23)
 
 

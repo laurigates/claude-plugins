@@ -1,6 +1,6 @@
 ---
 created: 2026-01-01
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: network-monitoring
 description: Real-time network traffic and per-process bandwidth monitoring. Use when finding which app consumes bandwidth, inspecting active connections, or capturing traffic samples.
@@ -177,8 +177,12 @@ sudo bandwhich -i en0
 ### Script-Friendly Monitoring
 
 ```bash
-# Capture 10 seconds of raw data
+# Capture 10 seconds of raw data (Linux)
 sudo timeout 10 bandwhich -r > /tmp/bandwidth.log
+
+# macOS ships no `timeout`; coreutils installs it as gtimeout
+brew install coreutils
+sudo gtimeout 10 bandwhich -r > /tmp/bandwidth.log
 
 # Count samples per process (the name is the first quoted field)
 grep '^process:' /tmp/bandwidth.log | cut -d'"' -f2 | sort | uniq -c | sort -rn
@@ -208,7 +212,7 @@ sudo bandwhich -r -n | grep -v "127.0.0.1" | head -20
 | Quick bandwidth check | `sudo bandwhich -n` (no DNS delay) |
 | Machine-readable output | `sudo bandwhich -r` |
 | Specific interface | `sudo bandwhich -i <iface> -n` |
-| Capture sample | `sudo timeout 5 bandwhich -r > /tmp/bw.log` |
+| Capture sample | `sudo timeout 5 bandwhich -r > /tmp/bw.log` (macOS: `gtimeout`) |
 | Parse top processes | `grep '^process:' /tmp/bw.log \| cut -d'"' -f2 \| sort \| uniq -c` |
 | JSON snapshot (rustnet, needs privileges) | `rustnet --headless --duration 10 --output json` |
 

@@ -161,6 +161,8 @@ done
 # and no call that omits --kind, takes this path.
 declare -a SCAN_FILES=("${FILES[@]}")
 EMAIL_TMP=""
+VALE_TMP=""
+trap 'rm -rf ${EMAIL_TMP:+"$EMAIL_TMP"} ${VALE_TMP:+"$VALE_TMP"}' EXIT
 if [ "$KIND" = "email" ]; then
     EMAIL_TMP="$(mktemp -d "${TMPDIR:-/tmp}/prose-check-email.XXXXXX")" || EMAIL_TMP=""
     if [ -z "$EMAIL_TMP" ] || [ ! -d "$EMAIL_TMP" ]; then
@@ -173,7 +175,6 @@ if [ "$KIND" = "email" ]; then
         echo "=== END PROSE CHECK ==="
         exit 1
     fi
-    trap 'rm -rf "$EMAIL_TMP"' EXIT
     for i in "${!FILES[@]}"; do
         # One subdir per file keeps the basename (vale picks its format from
         # the extension) without two same-named drafts colliding.
@@ -213,13 +214,16 @@ total_issues=0
 
 # ---------------------------------------------------------------- vale -------
 #
-# Config selection. `.vale.ini` declares `Packages = write-good, proselint`,
-# which vale fetches over the network; with those absent vale refuses to run at
-# all rather than running the rules it does have. So: use the full config when
-# the packages are present, try one `vale sync` when they are not, and fall back
-# to the House-only config when that fails. The House layer is the part that
-# encodes the actual rubric, so an offline run still checks the thing that
-# matters.
+# Config selection. `.vale.ini` declares the write-good, proselint and
+# AvoidAIWriting packages, which vale fetches over the network. With one absent
+# vale refuses to run at all rather than running the rules it does have.
+#
+# `vale sync` runs when a package is absent, and when the `Packages` line is not
+# the one last synced: a version bump leaves the old directory in place, so
+# presence alone would keep the old rules for good. When the sync fails, the run
+# uses what is on disk: the old packages, the full config without
+# AvoidAIWriting, or the House rules alone. The House layer encodes the actual
+# rubric, so an offline run still checks the thing that matters.
 echo "=== VALE ==="
 if [ -z "$VALE_BIN" ]; then
     echo "VALE_AVAILABLE=false"
@@ -246,17 +250,38 @@ else
             VALE_CONFIG="$STYLES_DIR/.vale.ini"
             VALE_FALLBACK="$STYLES_DIR/house-only.vale.ini"
         fi
-        if [ ! -d "$STYLES_DIR/write-good" ] || [ ! -d "$STYLES_DIR/proselint" ]; then
-            if ! "$VALE_BIN" --config "$VALE_CONFIG" sync >/dev/null 2>&1; then
+        packages="house+write-good+proselint+avoid-ai-writing"
+        packages_stale=false
+        base_present=true
+        [ -d "$STYLES_DIR/write-good" ] && [ -d "$STYLES_DIR/proselint" ] || base_present=false
+        stamp="$STYLES_DIR/.synced-packages"
+        wanted="$(grep '^Packages' "$VALE_CONFIG")"
+        if [ "$base_present" = false ] || [ ! -d "$STYLES_DIR/AvoidAIWriting" ] \
+            || [ "$(cat "$stamp" 2>/dev/null)" != "$wanted" ]; then
+            if "$VALE_BIN" --config "$VALE_CONFIG" sync >/dev/null 2>&1; then
+                printf '%s\n' "$wanted" > "$stamp" 2>/dev/null
+            elif [ "$base_present" = true ] && [ -d "$STYLES_DIR/AvoidAIWriting" ]; then
+                packages_stale=true
+            elif [ "$base_present" = true ] \
+                && VALE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/prose-check-vale.XXXXXX")" && [ -d "$VALE_TMP" ]; then
+                {
+                    printf 'StylesPath = %s\n' "$STYLES_DIR"
+                    grep -v -e '^StylesPath' -e '^Packages' -e '^AvoidAIWriting\.' "$VALE_CONFIG"
+                } > "$VALE_TMP/vale.ini"
+                VALE_CONFIG="$VALE_TMP/vale.ini"
+                packages="house+write-good+proselint"
+            else
                 VALE_CONFIG="$VALE_FALLBACK"
+                packages="house-only"
             fi
         fi
+        echo "VALE_CONFIG=$VALE_CONFIG"
+        echo "VALE_PACKAGES=$packages"
+        [ "$packages_stale" = false ] || echo "VALE_PACKAGES_STALE=true"
+    else
+        echo "VALE_CONFIG=$VALE_CONFIG"
+        echo "VALE_PACKAGES=custom"
     fi
-    echo "VALE_CONFIG=$VALE_CONFIG"
-    case "$(basename "$VALE_CONFIG")" in
-        .vale.ini|letter.vale.ini) echo "VALE_PACKAGES=house+write-good+proselint" ;;
-        *) echo "VALE_PACKAGES=house-only" ;;
-    esac
 
     # --no-exit keeps an error-level alert from ending the run; severity is
     # carried by STATUS= and the issue rows, not by vale's exit code.

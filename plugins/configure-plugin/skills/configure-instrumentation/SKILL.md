@@ -1,9 +1,9 @@
 ---
 created: 2026-07-05
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Observability instrumentation: OpenTelemetry traces/metrics, structured logging, Sentry. Use when wiring telemetry, tracing, or logging into a repo."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, Skill, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-instrumentation.sh *), Bash(npm install *), Bash(uv add *), Bash(npm *), Bash(bun *), Bash(uv *), AskUserQuestion, TodoWrite, Skill, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 argument-hint: "[--check-only] [--fix] [--type <otel|logging|metrics|sentry>]"
 name: configure-instrumentation
@@ -29,11 +29,11 @@ metrics, structured logging, and error tracking — against project standards.
 - Package.json: !`find . -maxdepth 1 -name 'package.json'`
 - Pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml' -type f`
-- OTel in package.json: !`find . -maxdepth 1 -name 'package.json' -exec grep -o '"@opentelemetry/[^"]*"' {} +`
-- OTel in pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep -o 'opentelemetry-[a-z-]*' {} +`
+- OTel in package.json: !`grep -so '"@opentelemetry/[^"]*"' package.json || true`
+- OTel in pyproject.toml: !`grep -so 'opentelemetry-[a-z-]*' pyproject.toml || true`
 - Init candidates: !`find . -maxdepth 2 -type f \( -name 'otel*' -o -name '*telemetry*' -o -name 'tracing*' -o -name 'instrumentation*' \) -not -path '*/node_modules/*'`
-- Structured loggers: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' \) -exec grep -oE '"(pino|winston)"|structlog|loguru' {} +`
-- Sentry SDK: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' \) -exec grep -oE '@sentry/[a-z-]*|sentry-sdk' {} +`
+- Structured loggers: !`grep -soE '"(pino|winston)"|structlog|loguru' package.json pyproject.toml || true`
+- Sentry SDK: !`grep -soE '@sentry/[a-z-]*|sentry-sdk' package.json pyproject.toml || true`
 
 ## Parameters
 

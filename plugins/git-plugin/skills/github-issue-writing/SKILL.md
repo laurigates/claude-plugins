@@ -3,7 +3,7 @@ created: 2026-01-30
 modified: 2026-12-23
 reviewed: 2026-12-23
 name: github-issue-writing
-description: "GitHub issue body and `[Type] Component:` title — bug/feature templates, repro steps, acceptance criteria. Use when filing a bug or feature request with gh."
+description: "GitHub issue body and `[Type] Component:` title — bug/feature templates, repro steps, acceptance criteria. Use when filing a bug, feature request or upstream issue with gh."
 user-invocable: false
 allowed-tools: Bash(gh issue *), Bash(gh label *), Bash(gh repo *), Read, Grep, Glob, TodoWrite
 ---
@@ -21,6 +21,9 @@ Create well-structured, actionable GitHub issues.
 | Choosing the `[Type] Component: Description` title format | Use `github-pr-title` to author the conventional title for the PR that fixes it |
 | Designing a feature-request issue before implementation begins | Use `git-issue-manage` for transfer/pin/lock/develop-branch admin operations |
 | Assembling the GitHub issue itself — title format, templates, `gh issue create` | Use `communication-plugin:ticket-drafting-guidelines` for the What/Why/How prose structure and house tone of the body text |
+
+An upstream issue, in a repo you do not own, follows that project's rules and is
+filed only on the user's approval: [references/upstream-issue.md](references/upstream-issue.md).
 
 ## Issue Title Format
 

@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-24
 reviewed: 2026-12-22
 description: "API contract testing: Pact, OpenAPI validation, JSON Schema/Zod. Use when adding consumer/provider contract tests or detecting breaking API changes in CI."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(bun add *), Bash(uv add *), AskUserQuestion, TodoWrite
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(bun add *), Bash(uv add *), AskUserQuestion, TodoWrite
 args: "[--check-only] [--fix] [--type <pact|openapi|schema>]"
 argument-hint: "[--check-only] [--fix] [--type <pact|openapi|schema>]"
 name: configure-api-tests
@@ -27,7 +27,7 @@ Check and configure API contract testing infrastructure for validating API contr
 
 - Project root: !`pwd`
 - Package files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' \)`
-- Pact deps: !`find . -maxdepth 1 \( -name package.json -o -name pyproject.toml \) -exec grep -l 'pact' {} +`
+- Pact deps: !`grep -ls 'pact' package.json pyproject.toml || true`
 - OpenAPI spec: !`find . -maxdepth 1 \( -name 'openapi.yaml' -o -name 'openapi.json' -o -name 'swagger.json' \)`
 - Pact dir: !`find . -maxdepth 1 -type d -name 'pacts'`
 - Contract tests: !`find . -path '*/tests/*' -maxdepth 3 -type d -name 'contract'`

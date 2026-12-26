@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Read, Glob, Grep, Agent, SendMessage, TaskStop
 model: opus
 created: 2026-04-21
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -102,10 +102,10 @@ neutralizes inherited env first:
 **Nested-repo workspaces — `isolation: "worktree"` isolates the *outer* repo (#1838).**
 The harness worktrees the **session's** repo, not the repo the agent was told to
 edit, so in a portfolio layout the target files are **absent** from the worktree
-and the agent's only path to them is the shared checkout — which the Edit-tool
-isolation guard correctly blocks. Detect it before dispatch:
+and Claude Code refuses the agent's edits and git commands on them.
+Detect it before dispatch:
 `git -C <target-dir> rev-parse --show-toplevel` ≠ `git rev-parse --show-toplevel`;
-when they differ, isolate the **nested** repo explicitly. See
+when they differ, drop `isolation` and give the agent a worktree of the **nested** repo. See
 [references/worktree-hazards.md → Nested-repo isolation](references/worktree-hazards.md#nested-repo-worktree-isolation-1838)
 for the detection script and rules.
 
@@ -262,26 +262,22 @@ post comments instead. See [Reviewer-agent verification](references/brief-templa
 
 ### 6. Cross-check a synthesis against its finders
 
-A fan-out that gathers findings from several finder agents and then has a
-**synthesis or judge stage** combine them can produce a synthesis verdict that
-*contradicts a finding one of its own finders already reported*. The synthesis
-generalizes, compresses, or re-derives — and silently inverts a specific,
-grounded claim a finder got right. Nothing flags it, because the finder output
-and the synthesis both read as confident.
+A **synthesis or judge stage** over several finders can *contradict a finding one
+of its own finders reported*: it compresses or re-derives, and silently inverts a
+specific claim a finder got right. Nothing flags it, because both read as
+confident. Before trusting a synthesis verdict:
 
-Before trusting a synthesis verdict, check it against the finder outputs it was
-built from. When the synthesis contradicts a finder's grounded claim — one that
-cites a file and line, a measurement, or a primary source — **the finder wins**:
-the synthesis saw a summary, the finder saw the artifact. Two ways to pin it:
-
-- Make the synthesis stage **cite the finder output backing each verdict**, so a
-  contradiction shows up in its own structured result.
-- Add a cheap **consistency pass** that re-reads each synthesis claim against the
-  finder it rests on.
-
-The tell that you skipped this: a later authority — a reviewer, a second run, or
-a direct re-derivation — reverses a synthesis verdict, and on looking back a
-finder in the same run had already contradicted it.
+- **The finder wins** when its claim cites a file and line, a measurement or a
+  primary source. The synthesis saw a summary, the finder saw the artifact.
+- **Cite the finder output behind each verdict**, so a contradiction shows in the
+  structured result, or re-read each claim against its finder in a cheap
+  consistency pass.
+- **Repetition is not corroboration.** Finders with the same brief repeat what
+  they all hold. Count them as one source, and list the claims only one finder
+  grounded instead of outvoting them (arXiv 2612.24280).
+- **Check that the synthesis builds on each finder** before widening a fan-out:
+  count the finder claims it carries forward. When some finders add none, use
+  fewer agents and an explicit integration pass (arXiv 2612.31265).
 
 ## Who Pushes?
 

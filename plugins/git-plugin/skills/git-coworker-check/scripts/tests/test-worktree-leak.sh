@@ -13,6 +13,9 @@
 # Run: bash plugins/git-plugin/skills/git-coworker-check/scripts/tests/test-worktree-leak.sh
 
 set -uo pipefail
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/../detect-coworkers.sh"

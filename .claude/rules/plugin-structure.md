@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-12-03
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -131,7 +131,7 @@ LSP servers declared via `lspServers` show up in `claude plugin details` and `/p
 
 > **`defaultEnabled` (2.1.154+)**: A plugin can declare `"defaultEnabled": false` in `plugin.json` (or in its marketplace entry) so it installs in a disabled state. Users opt in later via `/plugin` or `claude plugin enable <plugin>`. Use this for opt-in or heavyweight plugins that shouldn't activate on install.
 
-> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. No plugin in this marketplace declares it yet.
+> **`engines["claude-code"]` (2.1.323+)**: A version range in `plugin.json`. A plugin outside the stated range is not installed, updated or loaded, and install/update pick the newest version that fits. **Do not declare it here**: Claude Code 2.0.15 to 2.1.75 rejects a manifest that has the field with an `Unrecognized key` error, so the plugin stops loading there (code.claude.com/docs/en/plugins-reference, read 2026-12-24). State a version floor in the plugin's README instead.
 
 > **Deprecated keys (2.1.323, 2.1.325)**: A plugin's top-level `agent` setting is deprecated: it still applies, and warns at startup, in `claude plugin list` and in `claude plugin validate` (2.1.323). `pluginDigests` is deprecated and ignored (2.1.325); plugins of a remote marketplace that managed settings declare, enable and list in `prependPlugins`/`appendPlugins` count as the organization's. No plugin here uses either key.
 
@@ -279,6 +279,23 @@ Admins can set `pluginSuggestionMarketplaces` in managed settings to allowlist t
 A plugin MCP server with an unset config variable (e.g. `"args": ["--api-key", "${MY_API_KEY}"]` where `MY_API_KEY` is missing) now surfaces a "config issue" message with a copy-pasteable fix-it hint, instead of the generic "connection failed" error that obscured the root cause.
 
 Under reftable repositories, plugin marketplaces re-cloned on every refresh and git plugins showed version "unknown"; both were fixed in 2.1.302. The PowerShell tool finds commands in a plugin's `bin/` since 2.1.302.
+
+### Install, List and Cloud Loading (2.1.333–2.1.339)
+
+- `/plugin install` takes a `git@`, `https://` or `owner/repo` address (2.1.337), and `<name>@<marketplace>` installs at user scope right away (2.1.339). Open sessions load plugins installed elsewhere without `/reload-plugins`.
+- **`bin/`:** claude.ai refuses a plugin that ships files there. `claude plugin validate --strict` failed on them from 2.1.336 to 2.1.345; since 2.1.346 they are only a note. No plugin here ships `bin/`; keep helpers in `scripts/`.
+- `claude plugin validate` prints a `Runs` list of the commands and servers a plugin's files name (2.1.333).
+- **Cloud sessions load plugins and mods from a repository's `.claude/skills`** (2.1.335). There, a hook that reaches outside its plugin's folder with `../` fails and can block shell commands. `hooks/../scripts/` stays inside. The drift probes in blueprint, configure, evaluate and git-plugin also look for a sibling plugin above their own folder, so they do not work vendored that way.
+- Plugins fetched during a headless first start (`-p`, Agent SDK) may not load until a later start or an SDK reload (2.1.335). A CI job installs its plugins in a step before `claude -p`.
+- `claude plugin list --json` has `requiredByOrganization` (2.1.335). `claude plugin update` falls back to HTTPS without SSH (2.1.336). The `/plugin` usage page counts a plugin's skills and their context cost (2.1.337).
+
+### Loading and Validate Changes (2.1.340–2.1.353)
+
+- **A project's `enabledPlugins` no longer installs by itself (2.1.349):** with the project's `extraKnownMarketplaces` set up, interactive sessions stop loading plugins that are not installed. Run `claude plugin install`, or `/reload-plugins`.
+- `claude plugin validate --strict` fails a `commands`, `outputStyles` or `workflows` file whose extension means it never loads (2.1.353). Validate warns about a **marketplace entry** whose `hooks` is a file path or array, which never loads (2.1.349); `"hooks": "./hooks.json"` in `plugin.json` is unaffected.
+- Marketplace updates move unpushed changes in the marketplace folder to `~/.claude/plugins/.trash` (2.1.348); older clients deleted them.
+- Most edits to a third-party marketplace listing reach users only with a new version or a reinstall (2.1.340).
+- `pluginRedirects` (managed, 2.1.352) moves users from a plugin to a vetted copy.
 
 ## Plugin Dependency Enforcement (2.1.143+)
 

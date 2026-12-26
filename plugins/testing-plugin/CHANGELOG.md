@@ -1,5 +1,34 @@
 # Changelog
 
+## [3.31.4](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.3...testing-plugin-v3.31.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
+## [3.31.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.2...testing-plugin-v3.31.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** restore file modes and report every teeth-check error ([#4196](https://github.com/laurigates/claude-plugins/issues/4196)) ([236a880](https://github.com/laurigates/claude-plugins/commit/236a8807a55fb276ba1165ecfb0698b7e561f91f))
+
+## [3.31.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.1...testing-plugin-v3.31.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** never write through a link in teeth-check.py ([#4211](https://github.com/laurigates/claude-plugins/issues/4211)) ([dfca659](https://github.com/laurigates/claude-plugins/commit/dfca6592d3291b627d72e473398cdb4567697a13))
+
+## [3.31.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.31.0...testing-plugin-v3.31.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** keep every edit apart and leave linked files alone in teeth-check.py ([2393206](https://github.com/laurigates/claude-plugins/commit/23932069979b43c40e20677af6eefacb57051d7d))
+* **testing-plugin:** restore modes and keep truncating edits in teeth-check.py ([71bf89c](https://github.com/laurigates/claude-plugins/commit/71bf89c1785a74a8410a5bbb3627fe0f8ab1808a)), refs [#4186](https://github.com/laurigates/claude-plugins/issues/4186)
+
 ## [3.31.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.30.3...testing-plugin-v3.31.0) (2026-12-23)
 
 

@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Infrastructure compliance status (read-only). Use when checking overall compliance, generating a report, or reviewing project health without making changes."
-allowed-tools: Glob, Grep, Read, TodoWrite, Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-formatting/scripts/configure-formatting.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-instrumentation/scripts/configure-instrumentation.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-security/scripts/configure-security.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-ux-testing/scripts/configure-ux-testing.sh *)
+allowed-tools: Glob, Grep, Read, TodoWrite, Bash(grep *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-all/scripts/list-components.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-formatting/scripts/configure-formatting.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-instrumentation/scripts/configure-instrumentation.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-security/scripts/configure-security.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/../configure-ux-testing/scripts/configure-ux-testing.sh *)
 args: "[--verbose]"
 argument-hint: "[--verbose]"
 name: configure-status
@@ -28,9 +28,9 @@ Display infrastructure standards compliance status without making changes.
 ## Context
 
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml'`
-- Project type: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^project_type:" {} +`
-- Standards version: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^standards_version:" {} +`
-- Last configured: !`find . -maxdepth 1 -name '.project-standards.yaml' -exec grep -m1 "^last_configured:" {} +`
+- Project type: !`grep -m1 -s "^project_type:" .project-standards.yaml || true`
+- Standards version: !`grep -m1 -s "^standards_version:" .project-standards.yaml || true`
+- Last configured: !`grep -m1 -s "^last_configured:" .project-standards.yaml || true`
 - Pre-commit config: !`find . -maxdepth 1 -name '.pre-commit-config.yaml'`
 - Workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' \( -name '*.yml' -o -name '*.yaml' \)`
 - Has Dockerfile: !`find . -maxdepth 1 -name 'Dockerfile*' -print -quit`

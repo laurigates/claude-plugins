@@ -96,6 +96,15 @@
     },
     {
       "customType": "regex",
+      "description": "Vale style packages that prose-plugin's vale configs fetch as a zip from a GitHub release (`Packages = ..., https://github.com/<owner>/<repo>/releases/download/<tag>/<Style>.zip`). The default and the letter config carry the same URL and bump in one PR; check-prose-house-style.sh fails when they differ.",
+      "managerFilePatterns": ["/^plugins/prose-plugin/styles/[^/]*\\.?vale\\.ini$/"],
+      "matchStrings": [
+        "https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/releases/download/(?<currentValue>v[^/\\s]+)/[\\w.-]+\\.zip"
+      ],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
       "description": "Tool version pins in GitHub Actions workflow `env:` blocks, annotated with `# renovate: datasource=... depName=... [extractVersion=...]` above each <TOOL>_VERSION: \"x.y.z\" line. Covers binaries a workflow downloads from a GitHub release in a run step, which no built-in manager sees.",
       "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
       "matchStrings": [

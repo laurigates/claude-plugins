@@ -1,6 +1,6 @@
 ---
 created: 2026-04-29
-modified: 2026-12-03
+modified: 2026-12-24
 reviewed: 2026-11-06
 paths:
   - "**/skills/**"
@@ -176,6 +176,20 @@ In `-p` (non-interactive) mode there is no user to prompt — repeated blocks ab
 
 When a safety check declines to review an action or gives no answer, the action is denied once instead of retried in a loop; retries back off, and the turn stops after ten denials in a row (2.1.280). Since 2.1.296 such a call shows as a dim "Not run" row instead of a red error, and since 2.1.314 it is no longer reported as blocked. Blocked-call messages name the command and point to `/permissions`, and its recently-blocked list refuses to approve a call it cannot show in full (2.1.314). In Cowork cloud, a hook's allow of an MCP tool call counts as no answer (2.1.314).
 
+### When the Safety Check Cannot Run (2.1.336–2.1.339)
+
+- **Headless runs fail.** `claude -p` and SDK runs end with `is_error: true` and exit 1 when auto mode could not check an action (2.1.337). `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` opts out. In CI, grant what the job needs with `--allowedTools` instead of relying on the check.
+- **Interactive sessions ask** in more cases instead of refusing, about actions and about new hosts that sandboxed commands try to reach (2.1.339).
+- **The built-in check is ending** in direct-API and gateway sessions that do not get the server-side check; a warning says so (2.1.339). It also warns about hooks that edit tool input (`hooks-reference.md` § PreToolUse).
+- Auto mode reviews more Bash and PowerShell commands (2.1.336). Its one-time question before the first read outside the working directories is gone; `permissions.blockReadsOutsideWorkingDirectories` still blocks those reads (2.1.339).
+
+### Rules, Sandbox and Deletes (2.1.340–2.1.353)
+
+- Sandboxed Bash is checked like any other command: `sandbox.autoAllowBashIfSandboxed` no longer approves it, and an ask rule on all of `Bash` asks (2.1.345).
+- Claude is shown `permissions.deny`, `autoMode.soft_deny` and `autoMode.hard_deny` (2.1.353), so a deny rule also steers.
+- A recursive delete that the check flags is blocked even when an ask rule covers it (2.1.352). Browser and simulator actions from MCP servers are blocked when flagged, even when a rule allows them (2.1.340).
+- After a block, a prompt offers to allow the action once or always (2.1.347).
+
 ## Cost and Latency
 
 Each classifier check adds a round-trip. A local-classifier check also consumes tokens against the user's quota; the server-side classifier does not charge for it (see Availability). Reads and working-directory edits skip the local classifier, so the overhead lands mainly on shell commands and network operations; under the server-side classifier, read-only shell commands wait for review as well. Narrow `allow` rules in `settings.json` and skill `allowed-tools` reduce that overhead by short-circuiting step 1 of the decision order.
@@ -221,6 +235,8 @@ The auto-mode classifier handles approve/deny logic for most cases that previous
 - Cases where a 0% false-positive guarantee on a specific command matters
 
 `PermissionRequest` hooks coexist with auto mode. See [`plugins/hooks-plugin/skills/hooks-permission-request-hook`](../../plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md) for the generator and [`.claude/rules/hooks-reference.md`](hooks-reference.md) for hook event reference.
+
+Since 2.1.345 auto mode ignores approvals from the hooks of skills, commands and agents; hooks in settings and plugins still approve. It also checks Claude's edits to the scripts that `PreToolUse` and `PermissionRequest` hooks run (2.1.346).
 
 ## Mode Interaction Summary
 

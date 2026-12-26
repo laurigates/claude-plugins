@@ -132,6 +132,21 @@ expect "old harper: new path" "$out" "HARPER_BIN=$WORK/bin4/harper-cli"
 expect "newer vale: kept" "$out" "VALE_ACTION=present"
 expect "newer vale: kept path" "$out" "VALE_BIN=$WORK/old/vale"
 
+# 4b. An old binary first on PATH does not hide the pinned one installed in 4:
+# the next run uses it without a download, and --check agrees.
+run_old_first() {
+    env -i HOME="$WORK/home" PATH="$WORK/old:$base_path" PROSE_TOOLS_BIN="$WORK/bin4" TMPDIR="$WORK" bash "$INSTALLER" "$@"
+}
+: > "$WORK/curl.log"
+out="$(run_old_first harper)"
+expect "old harper on PATH, rerun: present" "$out" "HARPER_ACTION=present"
+expect "old harper on PATH, rerun: pinned path" "$out" "HARPER_BIN=$WORK/bin4/harper-cli"
+[ ! -s "$WORK/curl.log" ] && ok "old harper on PATH, rerun: no download" || ko "old harper on PATH, rerun: downloaded again"
+out="$(run_old_first --check harper)"; rc=$?
+[ "$rc" -eq 0 ] && ok "old harper on PATH, --check: exit 0" || ko "old harper on PATH, --check: exit $rc"
+out="$(env -i HOME="$WORK/home" PATH="$WORK/old:$base_path" PROSE_TOOLS_BIN="$WORK/none" TMPDIR="$WORK" bash "$INSTALLER" --check harper)"
+expect "only an old harper: --check names its version" "$out" "harper-cli 0.1.0 (minimum"
+
 # 5. A vale archive that fails its checksum is not installed.
 cp "$REL/vale_${vale_ver}_checksums.txt" "$WORK/sums.bak"
 sed -i.bak 's/^[0-9a-f]\{8\}/00000000/' "$REL/vale_${vale_ver}_checksums.txt" && rm -f "$REL/vale_${vale_ver}_checksums.txt.bak"

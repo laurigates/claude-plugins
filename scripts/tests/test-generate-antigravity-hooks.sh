@@ -21,6 +21,9 @@
 #      the rewritten command in the reason (never a silent allow of the original)
 #   K. ${CLAUDE_SKILL_DIR} that matches zero, several, or no path -> deny, never a guess
 set -euo pipefail
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 # Clear every exported hook toggle so the developer's shell cannot change what
 # the hook under test decides (#3146); cases that need one set it per-invocation.
@@ -164,6 +167,10 @@ stub_out="$fixture/stub-out"
 ask_output="$(run_agy "$stub_out" "$fixture" 'echo ASKME')"
 assert "hookSpecificOutput ask -> decision ask" \
   "$([ "$(field "$ask_output" decision)" = "ask" ] && [ "$(field "$ask_output" reason)" = "stub asks" ] && echo true || echo false)"
+
+both_output="$(run_agy "$stub_out" "$fixture" 'echo ASKME REWRITEME')"
+assert "an ask does not hide a later hook's deny" \
+  "$([ "$(field "$both_output" decision)" = "deny" ] && echo true || echo false)"
 
 rw_output="$(run_agy "$stub_out" "$fixture" 'echo REWRITEME')"
 assert "updatedInput.command -> deny naming the rewritten command" \

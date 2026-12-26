@@ -48,12 +48,20 @@
 #      reads, so the retried `rm -rf` succeeds on the next attempt with no
 #      override. That property is what keeps the same-session repeat-block rate
 #      near zero.
-#   7. Tier 2 (opt-in, `ask`): a remote-backed repo that still carries
+#   7. Never-pushed tier (default on, `ask`): a remote-backed repo with a local
+#      branch that was never pushed and holds commits no other ref carries
+#      (Lauri's decision on #3992). Evidence that a branch WAS pushed is a
+#      remote-tracking ref of its name, an upstream of its own name, or an
+#      upstream whose tracking ref is gone; commits on such a branch do not
+#      count, because after a squash merge they sit on no remote either and
+#      asking about every merged branch would be pure tax. An ask is held until
+#      all operands are checked, so it never masks a later operand's block.
+#   8. Tier 2 (opt-in, `ask`): a remote-backed repo that still carries
 #      uncommitted / unpushed / stashed work, where unpushed means a commit on
 #      HEAD or any local branch that no remote-tracking ref reaches, so a branch
 #      whose upstream is gone counts (#3801). Off by default — agents delete
-#      dirty clones and worktrees constantly and no *history* is at risk there,
-#      so a default-on prompt would be pure tax.
+#      dirty clones and worktrees constantly, so a default-on prompt for all of
+#      it would be pure tax.
 #
 # Fails OPEN by design. Never blocked: unresolvable operands — a $VAR that is
 # not assigned a literal earlier in the same command (inherited variables, a
@@ -83,17 +91,21 @@
 #       $TMPDIR (both as spelled and as `pwd -P` resolves it).
 #   CLAUDE_HOOKS_REPO_DELETION_WARN_DIRTY  (default 0) — 1 enables the tier-2
 #       `ask` on a remote-backed repo carrying uncommitted/unpushed/stashed work.
+#       It does not affect the never-pushed ask, which is always on.
 #
 # Matches: Bash
-# Exit codes: 0 = allow (or tier-2 envelope printed), 2 = block.
-# Tier 1 blocks through the standard block() convention. The opt-in tier 2
-# instead prints a PreToolUse permissionDecision:"ask" JSON envelope and exits
-# 0, so that path deliberately does not use the block() convention.
+# Exit codes: 0 = allow (or an `ask` envelope printed), 2 = block.
+# Tier 1 blocks through the standard block() convention. The two `ask` tiers
+# instead print a PreToolUse permissionDecision:"ask" JSON envelope and exit 0,
+# so that path deliberately does not use the block() convention.
 
 # Not `set -e`: git probes exit non-zero routinely (rev-parse on a non-repo,
 # remote/for-each-ref on an unrelated dir) and every substitution below is
 # individually guarded with `|| true` / `|| return 0`.
 set -uo pipefail
+
+# An inherited GIT_DIR would answer every probe for another repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_NAMESPACE
 
 # Human-operator escape hatch. Only honored from the exported shell
 # environment; see the header for why an inline prefix cannot reach it.
@@ -359,10 +371,67 @@ is_repo_root() {
     [ "$gd" = "$d/.git" ] || [ "$gd" = "$d" ]
 }
 
+# Read tagged lines and print each local branch of a repo as "never NAME" or
+# "pushed NAME". Tags: "remote R" and "ref REFNAME" (refs/remotes) come first,
+# then "merge branch.NAME.merge REF", then "head REFNAME [UPSTREAM]".
+#
+# `branch.NAME.merge` is read from the config as well as %(upstream), because a
+# single-branch clone's refspec maps only one branch: there a `push -u` leaves
+# neither a tracking ref nor an %(upstream), only the config entry.
+# shellcheck disable=SC2016  # awk program
+BRANCH_STATE_AWK='
+    $1 == "remote" { remotes[++nr] = $2; next }
+    $1 == "ref"    { refs[$2] = 1; next }
+    $1 == "merge"  { n = $2; sub(/^branch\./, "", n); sub(/\.merge$/, "", n); merge[n] = $3; next }
+    $1 == "head" {
+        n = $2; sub(/^refs\/heads\//, "", n)
+        state = "never"
+        # Its own name on the remote: only a push (or a checkout of a remote
+        # branch) sets that. Another name proves nothing: a branch cut from
+        # origin/main or origin/parent tracks that without being pushed.
+        if (n in merge && merge[n] == $2) state = "pushed"
+        for (i = 1; i <= nr; i++) if (("refs/remotes/" remotes[i] "/" n) in refs) state = "live"
+        print state, n
+    }'
+
+# Echo "never_pushed|N|NAMES" when repo root $1 has local branches that were
+# never pushed and hold commits which are on no remote-tracking ref and on no
+# branch that was pushed and has no tracking ref any more (merged and pruned).
+# A branch whose tracking ref is live excludes nothing itself: --remotes covers
+# what was pushed, and an unpushed merge into main is on no remote either.
+# Linked worktrees need no case here: their branches live in the main clone,
+# and is_repo_root() already passes the worktree folder.
+never_pushed() {
+    local d="$1" states never not_refs sources count names
+    states=$({
+        git -C "$d" remote | sed 's/^/remote /'
+        git -C "$d" for-each-ref --format='ref %(refname)' refs/remotes
+        git -C "$d" config --get-regexp '^branch\..*\.merge$' | sed 's/^/merge /'
+        git -C "$d" for-each-ref --format='head %(refname)' refs/heads
+    } 2>/dev/null | awk "$BRANCH_STATE_AWK" 2>/dev/null) || return 0
+    never=$(sed -n 's/^never /refs\/heads\//p' <<<"$states")
+    [ -n "$never" ] || return 0
+    not_refs=$(sed -n 's/^pushed /^refs\/heads\//p' <<<"$states")
+    # One walk for the count and the names: each line is the branch through
+    # which that commit was reached.
+    sources=$(git -C "$d" log --no-show-signature --format=%S --max-count="$FINDINGS_CAP" \
+        --stdin --not --remotes 2>/dev/null <<<"$never
+$not_refs") || return 0
+    [ -n "$sources" ] || return 0
+    count=$(grep -c . <<<"$sources")
+    names=$(awk '!seen[$0]++ {
+        if (++n > 5) { out = out ", …"; exit }
+        sub(/^refs\/heads\//, ""); out = out (n > 1 ? ", " : "") $0
+    } END { print out }' <<<"$sources")
+    echo "never_pushed|$(capped "$count")|$names"
+}
+
 # Echo a verdict token for repo root $1, or nothing when deletion is safe:
 #   (empty)              — history lives elsewhere, or a backup tarball exists
 #   no_remote            — tier 1a: no remote at all; this is the only copy
 #   remote_never_pushed  — tier 1b: a remote is configured but nothing reached it
+#   never_pushed|N|NAMES — remote-backed, but N commits are only on branches
+#                          that were never pushed
 #   dirty|U|P|S|B        — tier 2 (opt-in): remote-backed but work is unsaved
 classify() {
     local d="$1" base u p s b
@@ -379,13 +448,14 @@ classify() {
     [ -z "$(git -C "$d" for-each-ref --count=1 refs/remotes 2>/dev/null || true)" ] &&
         { echo "remote_never_pushed"; return 0; }
 
-    # TIER 2 — opt-in. History is on the remote; only local-only work is at risk.
+    # TIER 2 — opt-in, and checked before the never-pushed tier because its
+    # unpushed count covers those commits and its message says more.
     # Unpushed commits are counted on HEAD and every local branch against every
     # remote-tracking ref, not `@{u}..HEAD`: that read only the current branch,
     # so commits on a branch whose upstream was deleted and pruned
     # (`[origin/x: gone]`, the #3801 shape with origin/main still tracked) were
     # counted nowhere. Capped like the tier-1 probes.
-    [ "$WARN_DIRTY" = "1" ] || return 0
+    [ "$WARN_DIRTY" = "1" ] || { never_pushed "$d"; return 0; }
     u=$(git -C "$d" status --porcelain 2>/dev/null | wc -l | tr -d '[:space:]')
     p=$(git -C "$d" rev-list --count --max-count="$FINDINGS_CAP" HEAD --branches --not --remotes 2>/dev/null || true)
     s=$(git -C "$d" stash list 2>/dev/null | wc -l | tr -d '[:space:]')
@@ -404,9 +474,8 @@ classify() {
 # timeout there loses the decided block: before Claude Code 2.1.295 a timed-out
 # hook was non-blocking, so an unbounded `rev-list --all --count` over a large
 # object graph would turn the hard block into a deletion. With the
-# registration's `"onFailure": "block"` a timeout blocks instead, but
-# the plugin.json `timeout` (5000) is read as seconds, so in practice it
-# does not fire; the units are tracked separately. Each
+# registration's `"onFailure": "block"` a timeout (15 seconds) blocks instead,
+# without the findings. Each
 # probe below stops at FINDINGS_CAP, so the cost is bounded by the cap rather
 # than by repo size, and a capped value is rendered as "<cap>+".
 FINDINGS_CAP=500
@@ -478,13 +547,31 @@ so this message deliberately does not restate them.
 Do not self-serve CLAUDE_HOOKS_DISABLE_REPO_DELETION_SAFETY — it is honored only from the operator's shell environment."
 }
 
-emit_ask() {
+# Hold an ask until every operand is checked: printing it at once would exit
+# before a later operand's hard block.
+ASK_REASON=""
+defer_ask() { ASK_REASON+="${ASK_REASON:+
+
+}$1"; }
+
+ask_never_pushed() {
+    local abs="$1" rest="${2#never_pushed|}"
+    defer_ask "'$abs' has local branches with no sign of a push, and deleting it destroys their commits — they are on no remote-tracking ref:
+  commits:  ${rest%%|*}
+  branches: ${rest#*|}
+
+Approve if that work is disposable. Pushing the branches keeps it and clears this prompt:
+  git -C '$abs' push -u <remote> <branch>
+To keep it without pushing, see \`git-plugin:git-repo-delete-check\`."
+}
+
+ask_dirty() {
     local abs="$1" verdict="$2" rest u p s b
     rest="${verdict#dirty|}"
     u="${rest%%|*}"; rest="${rest#*|}"
     p="${rest%%|*}"; rest="${rest#*|}"
     s="${rest%%|*}"; b="${rest##*|}"
-    ask "'$abs' is a git repository backed by a remote, so its pushed history survives this deletion — but local-only work would not:
+    defer_ask "'$abs' is a git repository backed by a remote, so its pushed history survives this deletion — but local-only work would not:
   uncommitted changes (git status --porcelain): $u
   unpushed commits (git log --branches --not --remotes):  $p
   stashes (git stash list):                     $s
@@ -500,7 +587,8 @@ decide() {
     verdict=$(classify "$d")
     case "$verdict" in
         "") return 0 ;;
-        dirty\|*) emit_ask "$d" "$verdict" ;;
+        never_pushed\|*) ask_never_pushed "$d" "$verdict" ;;
+        dirty\|*) ask_dirty "$d" "$verdict" ;;
         *) emit_block "$d" "$verdict" ;;
     esac
 }
@@ -560,10 +648,8 @@ check_path() {
 
     # (b) the operand is a PARENT holding repos — bounded scan so a
     # `rm -rf ~/repos` over a large tree stays well inside the hook timeout. A
-    # timeout would block under `"onFailure": "block"` (Claude Code 2.1.295+)
-    # and pass on older clients, but the plugin.json `timeout` (5000) is read
-    # as seconds, so in practice it does not fire; the units are tracked
-    # separately.
+    # timeout (15 seconds) blocks under `"onFailure": "block"` (Claude Code
+    # 2.1.295+) and passes on older clients.
     while IFS= read -r gd; do
         [ -n "$gd" ] || continue
         root=$(dirname "$gd")
@@ -702,4 +788,5 @@ for stmt in ${STATEMENTS[@]+"${STATEMENTS[@]}"}; do
     while [ "$closes" -gt 0 ]; do close_scope; closes=$((closes - 1)); done
 done
 
+[ -z "$ASK_REASON" ] || ask "$ASK_REASON"
 exit 0

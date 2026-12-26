@@ -5,7 +5,7 @@ args: "[--tier=quick|standard|deep] [--only=<dim,...>] [--format=kv|json] [--bas
 argument-hint: "[--tier=quick|standard|deep] [--only=dns,latency] [--format=json] [--no-external]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/run.sh *), Bash(uname -s), Read
 created: 2026-12-17
-modified: 2026-12-17
+modified: 2026-12-24
 reviewed: 2026-12-23
 ---
 
@@ -81,7 +81,7 @@ Remediations are recommendations for the user to apply on their router, AP or ho
 
 ### Step 4: Report
 
-Print a table of dimensions with status and the one-line reason, then the WARN/ERROR findings with their remediation and sibling. Report a first-run baseline (`anom.baseline_drift` value `written`) as information, and an `anom.gateway_mac` WARN with its three explanations (new router, another network with the same addressing, ARP spoofing); an `anom.arp_conflicts` ERROR on the gateway IP is the most urgent finding. When the result came from `--format=json`, give the `RESULT_JSON` path. Leave out MAC addresses and hostnames from anything the user may paste elsewhere.
+Print a table of dimensions with status and the one-line reason, then the WARN/ERROR findings with their remediation and sibling. Report a first-run baseline (`anom.baseline_drift` value `written`) as information, and an `anom.gateway_mac` WARN with its three explanations (new router, another network with the same addressing, ARP spoofing). An `anom.baseline_drift` ERROR naming `DHCP_SERVER` means another DHCP server answered: a rogue one, a failover partner, or one the user moved. An `anom.arp_conflicts` ERROR on the gateway IP is the most urgent finding. When the result came from `--format=json`, give the `RESULT_JSON` path. Leave out MAC addresses and hostnames from anything the user may paste elsewhere.
 
 ## Safety Rules
 

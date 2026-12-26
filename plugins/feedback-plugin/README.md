@@ -14,6 +14,14 @@ Session feedback analysis — capture per-session skill bugs as GitHub issues, a
 |-------|-------------|
 | `/feedback:session` | Analyze session for skill feedback and create GitHub issues |
 
+Every draft is scanned for private detail before it is filed: secrets, home
+paths, session ids, email addresses, hosts, and the name of the repository the
+session ran in. A flagged draft is never filed unseen. The skill asks, or with
+`--confirmed` it holds the draft and returns it as a `DEFERRED:` line. To add
+your own terms, list them under `private_terms:` in the frontmatter of
+`~/.claude/session-plugin.local.md`. `scripts/check-issue-draft.sh` is a copy of
+session-plugin's; edit it there.
+
 ## Agents
 
 | Agent | Description |

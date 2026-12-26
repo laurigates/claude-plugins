@@ -437,7 +437,15 @@ jq -n --arg a "$OC_ID" --arg b "$OC_OLD" --arg c "$OC_CHILD" \
 cat > "$STUB/opencode" <<'OCSTUB'
 #!/usr/bin/env bash
 if [ -n "${OC_ARGV_LOG:-}" ]; then printf '%s|%s\n' "$PWD" "$*" >> "$OC_ARGV_LOG"; fi
+# OC_VERSION picks the major: version 2 renamed `export` to `session export`.
+oc_version="${OC_VERSION:-1.19.5}"
+if [ "$1 ${2:-}" = "session export" ] && [ "${oc_version%%.*}" -ge 2 ]; then
+  shift
+elif [ "$1" = export ] && [ "${oc_version%%.*}" -ge 2 ]; then
+  echo "opencode stub: unexpected argv: $*" >&2; exit 1
+fi
 case "$1" in
+  --version) [ "${oc_version%%.*}" -ge 2 ] && printf 'opencode v'; echo "$oc_version" ;;
   export)
     echo "Exporting session: $2" >&2
     f="$OC_FIXTURES/$2.json"
@@ -522,6 +530,32 @@ check "P6: Claude lookup stays authoritative" "$out" "TRANSCRIPT_FORMAT=claude-c
 # P7: PI_SESSION_FILE wins over OPENCODE_SESSION_ID when both are set.
 out=$(PI_SESSION_FILE="$PI_FILE" run_oc)
 check "P7: pi fallback is tried before OpenCode" "$out" "TRANSCRIPT_FORMAT=pi"
+
+# --- TEST P8: OpenCode 2 (#4173) -------------------------------------------------
+# `opencode session export` prints flat messages tagged by .type, with the parts
+# in .content and the tool under .name; the shell tool is `shell` and the file
+# tools take .path, here relative to the session directory. Shape taken from a
+# live 2.6.7 export.
+OC2_FIX="$SANDBOX/oc2-fixtures"
+mkdir -p "$OC2_FIX"
+cp "$OC_FIX/list.json" "$OC2_FIX/"
+for f in "$OC_FIX"/ses_0a*.json; do
+  jq '{
+    info: (.info | del(.directory) + {location: {directory: "/repo"}}),
+    messages: [{id: "msg_u", type: "user", text: "go", files: []},
+      {id: "msg_a", type: "assistant", agent: "build", content: (.messages[1].parts | map(
+        {type, id: .callID, name: (if .tool == "bash" then "shell" else .tool end),
+         state: {status: .state.status, content: [], input: (.state.input
+           | if .filePath then del(.filePath) + {path: (.filePath | ltrimstr("/repo/"))} else . end)}}))},
+      {id: "msg_i", type: "idle", outcome: "succeeded"}]}' "$f" > "$OC2_FIX/$(basename "$f")"
+done
+: > "$OC_ARGV_LOG"
+out=$(OC_VERSION=2.6.7 OC_FIX="$OC2_FIX" run_oc)
+check "P8: exported through 'session export'" "$(cat "$OC_ARGV_LOG")" "$PROJ|session export $OC_ID"
+check "P8: subagent session excluded from the window" "$out" "SESSIONS_SCANNED=2"
+check "P8: shell calls are candidates" "$out" "CANDIDATE_1=terraform apply -auto-approve"
+check "P8: a relative path is resolved against the session directory" "$out" "HOT_1_FILE=/repo/config.yaml"
+check "P8: failed edit excluded" "$out" "HOT_1_TOTAL=3"
 unset OC_ARGV_LOG
 
 # --- TEST Q: hand-rolled operations (HAND_ROLLED) ------------------------------

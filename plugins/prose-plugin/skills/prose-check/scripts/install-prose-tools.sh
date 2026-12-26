@@ -32,7 +32,8 @@ HARPER_VERSION="3.4.0"
 
 # Oldest versions known to work with prose-check.sh's flags. An older binary on
 # PATH is left in place and the pinned one is installed alongside it.
-VALE_MIN="3.0.0"
+# proselint asks for vale 3.28.1, AvoidAIWriting for 3.24.
+VALE_MIN="3.28.1"
 HARPER_MIN="3.4.0"
 
 BIN_DIR="${PROSE_TOOLS_BIN:-$HOME/.local/bin}"
@@ -54,23 +55,29 @@ version_ge() {
     [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]
 }
 
-# find_bin NAME -- PATH first, then the install dir, mise shims, brew prefixes.
-# Mirrors resolve_tool in prose-check.sh, plus BIN_DIR.
-find_bin() {
-    local name="$1" c
-    if command -v "$name" >/dev/null 2>&1; then
-        command -v "$name"; return
-    fi
-    for c in "$BIN_DIR/$name" \
-        "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/$name" \
-        /opt/homebrew/bin/"$name" /usr/local/bin/"$name"; do
-        [ -x "$c" ] && { printf '%s\n' "$c"; return; }
-    done
+# bin_version PATH -- bare x.y.z, or empty.
+bin_version() {
+    "$1" --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1
 }
 
-# bin_version TOOL PATH -- bare x.y.z, or empty.
-bin_version() {
-    "$2" --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1
+# find_bin NAME MIN -- "PATH<TAB>VERSION" of the first binary at or above MIN:
+# PATH first, then the install dir, mise shims, brew prefixes (the order of
+# resolve_tool in prose-check.sh). With none new enough, the first one found.
+# An old binary on PATH must not hide the pinned one in BIN_DIR, or every run
+# downloads it again.
+find_bin() {
+    local name="$1" min="$2" c ver first=""
+    for c in "$(command -v "$name" 2>/dev/null)" "$BIN_DIR/$name" \
+        "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/$name" \
+        /opt/homebrew/bin/"$name" /usr/local/bin/"$name"; do
+        [ -n "$c" ] && [ -x "$c" ] || continue
+        ver="$(bin_version "$c")"
+        if [ -n "$ver" ] && version_ge "$ver" "$min"; then
+            printf '%s\t%s\n' "$c" "$ver"; return
+        fi
+        [ -n "$first" ] || first="$(printf '%s\t%s' "$c" "$ver")"
+    done
+    [ -z "$first" ] || printf '%s\n' "$first"
 }
 
 # platform TOOL -- the release asset's platform part, or empty if unsupported.
@@ -156,9 +163,8 @@ for tool in "${TOOLS[@]}"; do
         vale) key=VALE; binname=vale; min="$VALE_MIN" ;;
         harper) key=HARPER; binname=harper-cli; min="$HARPER_MIN" ;;
     esac
-    bin="$(find_bin "$binname")"
-    ver=""; action=present; reason=""
-    [ -n "$bin" ] && ver="$(bin_version "$tool" "$bin")"
+    IFS=$'\t' read -r bin ver <<<"$(find_bin "$binname" "$min")"
+    action=present; reason=""
 
     if [ -z "$bin" ] || [ -z "$ver" ] || ! version_ge "$ver" "$min"; then
         if [ "$CHECK_ONLY" -eq 1 ]; then
@@ -167,7 +173,7 @@ for tool in "${TOOLS[@]}"; do
             issues+=("missing: $reason")
         elif reason="$(install_tool "$tool" 2>&1 >/dev/null)"; then
             bin="$BIN_DIR/$binname"
-            ver="$(bin_version "$tool" "$bin")"
+            ver="$(bin_version "$bin")"
             action=installed
         else
             action=failed; bin=""; ver=""; status=ERROR

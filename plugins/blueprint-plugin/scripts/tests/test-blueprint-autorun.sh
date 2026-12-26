@@ -19,6 +19,9 @@
 #   - the batched sweep builds the same id_registry as the per-document
 #     registration did, with a jq call count independent of doc count (#3169)
 set -u
+# As a commit hook in a linked worktree this inherits GIT_DIR, and `git init` in a
+# fixture would then re-initialise the real repository as bare (#4173).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUTORUN="${SCRIPT_DIR}/../blueprint-autorun.sh"

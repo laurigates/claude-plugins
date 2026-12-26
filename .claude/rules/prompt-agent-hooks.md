@@ -1,6 +1,6 @@
 ---
 created: 2026-02-27
-modified: 2026-12-03
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -60,7 +60,7 @@ Not all events support prompt/agent hooks.
 | `ElicitationResult` | Override MCP input results before sending |
 | `MessageDisplay` (2.1.152+) | Judgment-based redaction or rewriting of assistant message text before it is displayed |
 
-> **Note (2.1.152)**: `MessageDisplay` fires as an assistant message is about to be rendered and can transform or hide the displayed text (see `hooks-reference.md` § MessageDisplay). Because deciding *what* to redact or rewrite is often a judgment call, it belongs with the judgment-capable events above rather than the command-only list — though a deterministic redaction (regex over the text) is still a `type: "command"` job. Follow the decision tree: deterministic rule → `command`; needs judgment on the message text alone → `prompt`.
+> **Note (2.1.152)**: `MessageDisplay` fires as an assistant message is about to be rendered and can transform or hide the displayed text (see `docs/rules/hooks-reference.md`). Because deciding *what* to redact or rewrite is often a judgment call, it belongs with the judgment-capable events above rather than the command-only list — though a deterministic redaction (regex over the text) is still a `type: "command"` job. Follow the decision tree: deterministic rule → `command`; needs judgment on the message text alone → `prompt`.
 
 ### Events supporting only `type: "command"`
 
@@ -78,11 +78,11 @@ Not all events support prompt/agent hooks.
 | `Notification` | Notification routing is mechanical |
 | `DirectoryAdded` (2.1.219+) | Directory registration is mechanical, similar to WorktreeCreate/Remove — placed here by analogy; the changelog does not state its supported hook types explicitly, confirm against code.claude.com/docs |
 
-> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). Upstream does not say whether `prompt` or `agent` hooks run on it, so it is in neither table: use a `command` hook, whose check of a known command string is mechanical, until the docs confirm the other types. A settings file naming the event on 2.1.331 or older opens a dialog at start.
+> **`PreSkillShellCommand` (2.1.332)**: a new event that can refuse a skill's or command's inline `!` shell lines as the skill loads. It gives skill-embedded shell its own gate, separate from `UserPromptSubmit` (which runs before expansion and stops the whole prompt). It and `Interrupt` (2.1.335) take `command`, `http` and `mcp_tool` hooks, not `prompt` or `agent` ones. A `prompt` or `agent` hook on `PreSkillShellCommand` cannot run and blocks each command it matches.
 
 > **Note (2.1.142)**: Attempting to register a prompt- or agent-type hook for `SessionStart`, `Setup`, or `SubagentStart` now fails fast with a clear "use a command-type hook instead" error. Previously these registrations were silently dropped, making misconfiguration hard to diagnose. If you need LLM judgment at session start, run a command hook that shells out to `claude --print` or another deterministic invocation.
 
-> **Note (2.1.152)**: Although `SessionStart` is command-only, its command hooks gained two `hookSpecificOutput` fields — `reloadSkills: true` (re-scan skill directories mid-session) and `sessionTitle` (set the session title on startup/resume). See `hooks-reference.md` § SessionStart for the schema.
+> **Note (2.1.152)**: Although `SessionStart` is command-only, its command hooks gained two `hookSpecificOutput` fields — `reloadSkills: true` (re-scan skill directories mid-session) and `sessionTitle` (set the session title on startup/resume). See `docs/rules/hooks-reference.md` for the schema.
 
 ## Configuration Schema
 
@@ -140,7 +140,7 @@ An agent hook honours its `model` since 2.1.300: aliases such as `haiku` resolve
 
 Hooks can invoke an MCP tool directly via `type: "mcp_tool"` instead of running a shell command or an LLM evaluation. The changelog entry names the capability but not its field-level config shape (e.g. which fields identify the target server and tool, or how arguments are supplied) — confirm the exact schema against code.claude.com/docs before authoring one.
 
-On blocking events (`PreToolUse` etc.), an `mcp_tool` hook waits for a still-connecting MCP server, up to the MCP connect timeout (2.1.281). Before that it was skipped, so a gate backed by a slow-starting server silently passed.
+On blocking events (`PreToolUse` etc.), an `mcp_tool` hook waits for a still-connecting MCP server, up to the MCP connect timeout (2.1.281). Before that it was skipped, so a gate backed by a slow-starting server silently passed. When the server restarts or its connection keeps dropping, the hook is retried since 2.1.354, so it may run twice, and the action goes ahead if the retry fails. Set `"onFailure": "block"` on a gate. Only 2.1.353 blocked by default there.
 
 ## Response Schema
 

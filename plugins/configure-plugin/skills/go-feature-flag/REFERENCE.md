@@ -19,7 +19,7 @@ Upstream source for everything in this file: https://gofeatureflag.org/docs/conf
 | `trackEvents` | no | `false` stops exporting evaluation events for this flag (default `true`) |
 | `disable` | no | `true` serves the SDK default value |
 | `version` | no | Free-form version string, returned in metadata |
-| `metadata` | no | Free-form map, returned with evaluations (e.g. `description`, `issue-link`) |
+| `metadata` | no | Free-form map, returned with evaluations (e.g. `description`, `issue-link`); `updatedBy` names who changed the flag in Slack, Discord and Teams notifications |
 | `scheduledRollout` | no | Dated steps that override flag fields |
 | `experimentation` | no | `start` / `end`; outside the window the flag is inactive |
 | `bucketingKey` | no | Context attribute used for percentage bucketing instead of `targetingKey`; when the context lacks it, the SDK default is served |
@@ -158,4 +158,4 @@ Publishing is retriever-specific: with the `github`, `gitlab` or `bitbucket` ret
 
 ## Several Files and Environments
 
-A relay can list several retrievers; their flags are merged, and a later retriever's flag replaces an earlier one with the same key. Typical layouts: one retriever per environment pointed at `flags/<env>.goff.yaml`, or a shared base file plus an environment file listed after it. For per-team isolation, use relay **flag sets** (each with its own retrievers and API keys) — see https://gofeatureflag.org/docs/relay-proxy/configure-relay-proxy.
+A relay can list several retrievers; their flags are merged, and a later retriever's flag replaces an earlier one with the same key. Typical layouts: one retriever per environment pointed at `flags/<env>.goff.yaml`, or a shared base file plus an environment file listed after it. For per-team isolation, use relay **flag sets** (each with its own retrievers and API keys). `default` is reserved for the top-level configuration, so no flag set may use that name — see https://gofeatureflag.org/docs/relay-proxy/configure-relay-proxy.

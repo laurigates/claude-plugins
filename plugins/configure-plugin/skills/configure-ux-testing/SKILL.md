@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "UX testing: Playwright E2E, axe-core a11y, visual regression. Use when setting up E2E testing, screenshot assertions, browser automation, or a11y CI workflows."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-ux-testing.sh *), Bash(find *), Bash(bun add *), Bash(bunx playwright install *), Bash(bunx playwright test *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/configure-ux-testing.sh *), Bash(find *), Bash(bun add *), Bash(bunx playwright install *), Bash(bunx playwright test *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--a11y] [--visual]"
 argument-hint: "[--check-only] [--fix] [--a11y] [--visual]"
 name: configure-ux-testing
@@ -27,8 +27,8 @@ Check and configure UX testing infrastructure with Playwright as the primary too
 
 - Package manager: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'bun.lock' -o -name 'bun.lockb' \)`
 - Playwright config: !`find . -maxdepth 1 -name 'playwright.config.*'`
-- Playwright installed: !`find . -maxdepth 1 -name 'package.json' -exec grep -l '@playwright/test' {} +`
-- Axe-core installed: !`find . -maxdepth 1 -name 'package.json' -exec grep -l '@axe-core/playwright' {} +`
+- Playwright installed: !`grep -ls '@playwright/test' package.json || true`
+- Axe-core installed: !`grep -ls '@axe-core/playwright' package.json || true`
 - E2E test dir: !`find . -maxdepth 2 -type d \( -name 'e2e' -o -name 'tests' \)`
 - Visual snapshots: !`find . -maxdepth 5 -type d \( -name '*.spec.ts-snapshots' -o -name '__snapshots__' \) -not -path './node_modules/*'`
 - MCP config: !`find . -maxdepth 1 -name '.mcp.json'`

@@ -80,6 +80,17 @@ sed 's/^BasedOnStyles = House$/BasedOnStyles = House, write-good, proselint/' \
     && mv "$R/tmp" "$R/plugins/prose-plugin/styles/.vale.ini"
 expect "wholesale write-good load is caught" ERROR "$R"
 
+# --- 4b. the two full configs disagree about AvoidAIWriting ------------------
+R="$WORK/pkgdrift"; seed "$R"
+sed '/^Packages/s#/v[0-9.]*/#/v0.0.1/#' "$R/plugins/prose-plugin/styles/letter.vale.ini" > "$R/tmp" \
+    && mv "$R/tmp" "$R/plugins/prose-plugin/styles/letter.vale.ini"
+expect "a package version bumped in one config only is caught" ERROR "$R"
+
+R="$WORK/ruledrift"; seed "$R"
+grep -v '^AvoidAIWriting.Sycophancy' "$R/plugins/prose-plugin/styles/letter.vale.ini" > "$R/tmp" \
+    && mv "$R/tmp" "$R/plugins/prose-plugin/styles/letter.vale.ini"
+expect "an AvoidAIWriting rule missing from the letter config is caught" ERROR "$R"
+
 # --- 5. a House rule loses its link: back to the owning rule ---------------
 R="$WORK/link"; seed "$R"
 grep -v '^link:' "$R/plugins/prose-plugin/styles/House/Filler.yml" > "$R/tmp" \
@@ -189,6 +200,8 @@ type_cases=(
     "drift:marker_drift"
     "eprime:missing_token"
     "wholesale:third_party_style_loaded"
+    "pkgdrift:package_drift"
+    "ruledrift:allowlist_drift"
     "link:missing_rule_link"
     "block:blocking_hook"
     "gone:missing_token"

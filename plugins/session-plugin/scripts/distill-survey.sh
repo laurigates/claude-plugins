@@ -263,10 +263,11 @@ fi
 
 # ---------------------------------------------------------------------------
 # OpenCode fallback (#2725): engages only when neither the Claude lookup nor pi
-# found a transcript and the OpenCode adapter exported OPENCODE_SESSION_ID (its
-# shell.env hook sets the raw ses_… id on every bash call). OpenCode keeps
-# sessions in its own database, so transcripts come from its CLI:
+# found a transcript and OPENCODE_SESSION_ID holds the raw ses_… id (set by the
+# adapter's shell.env hook under OpenCode 1, by OpenCode itself from 2.0).
+# OpenCode keeps sessions in its own database, so transcripts come from its CLI:
 #   opencode export <id>                         {"info": Session, "messages": [{"info", "parts"}]}
+#   opencode session export <id>                 OpenCode 2: {"info", "messages": [{type, content}]}
 #   opencode session list --format json [-n N]   the project's ROOT sessions
 # Both run in the project dir, because the CLI scopes the listing to the
 # project of its cwd. Each CLI call starts an OpenCode instance, so a full
@@ -276,30 +277,42 @@ fi
 #   tool part, tool "edit"/"write", status "completed"
 #                                                -> toolUseResult {filePath, type}
 # A failed edit is a tool part with status "error", hence the status check. An
+# OpenCode 2 names the shell tool "shell", and its file tools take .path, which
+# may be relative to the session's directory. An
 # export whose info.parentID is set is a subagent session and stays out of the
 # window, like a pi parentSession sibling. Nothing maps to toolDenialKind.
 # ---------------------------------------------------------------------------
 oc_bin="${DISTILL_SURVEY_OPENCODE_BIN:-opencode}"
+# shellcheck disable=SC2016  # $ is jq's
 OC_TRANSLATE_JQ='
-  .messages[]? | select(type == "object")
-  | .parts[]? | select(type == "object" and .type == "tool")
-  | if .tool == "bash" then
+  (.info.location.directory // .info.directory // "") as $dir
+  | .messages[]? | select(type == "object")
+  | (.parts // .content // []) | if type == "array" then .[] else empty end
+  | select(type == "object" and .type == "tool")
+  | (.tool // .name) as $tool
+  | (.state.input.filePath // .state.input.path) as $file
+  | if $tool == "bash" or $tool == "shell" then
       {type: "assistant", message: {content: [{type: "tool_use", name: "Bash",
         input: {command: (.state.input.command | if type == "string" then . else "" end)}}]}}
-    elif (.tool == "edit" or .tool == "write")
+    elif ($tool == "edit" or $tool == "write")
          and .state.status == "completed"
-         and ((.state.input.filePath | type) == "string") then
-      {toolUseResult: {filePath: .state.input.filePath,
-        type: (if .tool == "edit" then "update" else "create" end)}}
+         and (($file | type) == "string") then
+      {toolUseResult: {
+        filePath: (if $dir == "" or ($file | startswith("/")) then $file else $dir + "/" + $file end),
+        type: (if $tool == "edit" then "update" else "create" end)}}
     else empty end
 '
+declare -a oc_export_cmd=(export)
 oc_export() {  # $1 = session id, $2 = out file; true when a valid export of that id was written
-  (cd "$project_dir" 2>/dev/null && "$oc_bin" export "$1" 2>/dev/null) > "$2" || return 1
+  (cd "$project_dir" 2>/dev/null && "$oc_bin" "${oc_export_cmd[@]}" "$1" 2>/dev/null) > "$2" || return 1
   jq -e --arg id "$1" '.info.id == $id and (.messages | type == "array")' "$2" >/dev/null 2>&1
 }
 oc_tmp=""
 if [ -z "$session_file" ] && [ "$transcript_format" = claude-code ] \
    && [ -n "${OPENCODE_SESSION_ID:-}" ] && have jq && have "$oc_bin"; then
+  # Version 1 prints "1.19.6", version 2 "opencode v2.6.7".
+  oc_version=$("$oc_bin" --version 2>/dev/null | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\..*/\1/p' | head -1)
+  [ "${oc_version:-1}" -ge 2 ] && oc_export_cmd=(session export)
   oc_tmp=$(mktemp -d 2>/dev/null || echo "")
   [ -n "$oc_tmp" ] && [ -d "$oc_tmp" ] && trap 'rm -rf "$oc_tmp"' EXIT
   if [ -n "$oc_tmp" ] && [ -d "$oc_tmp" ] && oc_export "$OPENCODE_SESSION_ID" "$oc_tmp/current.json"; then

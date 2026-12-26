@@ -67,9 +67,34 @@ Hook behaviour changes, by release window, that bear on how a hook is written or
 
 ### 2.1.331–2.1.332
 
-- **`PreSkillShellCommand` (2.1.332)** is a new event that can refuse a skill's or command's inline (`!`) shell lines while the skill loads. `UserPromptSubmit` still runs first, before skill and command expansion (2.1.299), so it gates the whole prompt while `PreSkillShellCommand` gates each embedded line. On 2.1.331 and older a settings file that names the event opens a dialog at start, so a hook config using it needs that version floor. Upstream does not state its input fields or whether `prompt`/`agent` hook types run on it; confirm against code.claude.com/docs before relying on either. `health-plugin`'s `check-hooks.sh` accepts the name.
+- **`PreSkillShellCommand` (2.1.332)** is a new event that can refuse a skill's or command's inline (`!`) shell lines while the skill loads. `UserPromptSubmit` still runs first, before skill and command expansion (2.1.299), so it gates the whole prompt while `PreSkillShellCommand` gates each embedded line. On 2.1.331 and older a settings file that names the event opens a dialog at start, so a hook config using it needs that version floor. It takes `command`, `http` and `mcp_tool` hooks; a `prompt` or `agent` hook cannot run, and every command it matches is blocked. Input fields and decisions: [`docs/rules/hooks-reference.md`](rules/hooks-reference.md). `health-plugin`'s `check-hooks.sh` accepts the name.
 - A `PermissionDenied` hook's `retry: true` tells Claude to make the refused call again only if it asked for that call (2.1.331).
 - Stop hooks that read the transcript no longer miss the last reply in Claude Desktop, and SubagentStop hooks wait for it too (2.1.331).
 - A blocking or failing hook's output over about 50,000 characters is shortened, and endless hook output no longer freezes the session or eats memory in most cases (2.1.332).
 - A PreToolUse hook's `ask` reason shows on terminal Read/Grep/Glob/Edit/Write prompts (2.1.332). A hook's reason for stopping a forked skill no longer shows twice (2.1.331).
 - Fixed: a freeze when a hook `if:` condition or permission rule with several wildcards was checked against a long command (2.1.332).
+
+### 2.1.333–2.1.339
+
+- **`Interrupt` (2.1.335)** is a new event; its input is in the rule. A hook config that names it needs that version floor, as with `PreSkillShellCommand` above. `health-plugin`'s `check-hooks.sh` accepts the name.
+- MCP server details that hooks receive have `built_in` (2.1.337): Claude Desktop sets it on its own servers, some of which run commands or control the computer. A hook that trusts a server by name should check it.
+- Managed `PostToolUse` rewrites (2.1.334): when a tool cannot use a rewrite, Claude gets an error that says so. Return the tool's own output shape.
+- Read's PDF page images (2.1.335): read them while the call and its `PostToolUse` hooks run, not afterwards.
+- `CwdChanged` / `FileChanged` (2.1.334): `watchPaths` from HTTP hooks is honoured, and a slower hook from an earlier `cd` no longer replaces a later one's paths.
+- Plugin `SessionStart` hooks are no longer skipped when the plugin finishes loading after the session starts (2.1.334); a mod on that event can hear it twice.
+- `TaskCompleted` hooks get the updated subject and description when the same update changes them (2.1.334).
+- A plugin's hooks are no longer sometimes dropped after `/reload-plugins` (2.1.336). `/hooks` shows plugin hooks whose matcher the event does not take (2.1.334).
+- Enterprise Admin Console organizations can supply hooks and a status line in managed settings, and managed hooks no longer get the organization's `ANTHROPIC_BASE_URL` (2.1.336).
+- Agent SDK `PreCompact` callback hooks: a block carries its reason (2.1.334).
+- Windows (2.1.339): temp paths use long names where `%TEMP%` is an 8.3 short name. A hook or permission rule that names the short path should name the long one.
+
+### 2.1.340–2.1.353
+
+- Input fields (2.1.345, 2.1.348), `SubagentStop` with `SubagentHandback` (2.1.353), async exit code 2 (2.1.345), frontmatter approvals in auto mode (2.1.345) and `CLAUDE_ENV_FILE` (2.1.347) are in the rule; `mcp_tool` failure handling (2.1.353, reversed in 2.1.354) is in `prompt-agent-hooks.md`.
+- `disableAllHooks` in user settings wins over a project's `.claude/settings.json`, not over `settings.local.json` (2.1.353).
+- `PostToolUse` gets little or no output from a command that was moved to the background: one with `sleep` (2.1.349), or one over a minute old when a subagent has a message, on third-party providers or with telemetry off (2.1.352). `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` avoids it and turns off all background tasks.
+- When a `PreToolUse` hook defers several calls in one reply (`-p`, SDK), the first stays deferred and Claude is told to retry the others (2.1.349).
+- `InstructionsLoaded` fires for a subfolder's `AGENTS.md` (2.1.346), after `/cd` (2.1.348), and for plugin hooks as `claude -p` starts (2.1.347).
+- Hooks in project settings get the correct `$CLAUDE_PROJECT_DIR` after `/cd`, and a `CLAUDE.md` that a `SessionStart` hook creates is read (2.1.345). `SessionStart` messages show after `/clear` (2.1.347).
+- `claude -p` warns on stderr when it continues although a managed hook could not run, timed out or returned invalid JSON (2.1.348).
+- HTTP hooks at `localhost` are no longer refused, and auto mode no longer refuses actions that a hook changed (2.1.340).

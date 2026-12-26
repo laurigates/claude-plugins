@@ -1,6 +1,6 @@
 ---
 created: 2026-02-05
-modified: 2026-12-23
+modified: 2026-12-24
 compatibility: claude-code
 reviewed: 2026-12-23
 user-invocable: false
@@ -53,7 +53,7 @@ Use the Context file lists (worktrees are pruned; each agent worktree is a full 
 
 This is the audit's primary finding. Read the execution and context sections of every file and match the commands against the Bare CLI Command Patterns table in [REFERENCE.md](REFERENCE.md). A command is a finding when it lacks the compact, fail-fast, or machine-readable flag its row names.
 
-Match only commands the reader is told to run: fenced shell blocks and `` !`…` `` context commands. Prose that quotes a command as an anti-pattern is not a finding. Context commands that read a whole file (`cat <file>`) go in the Context Section Issues list.
+Match only commands the reader is told to run: fenced shell blocks and `## Context` commands (an exclamation mark before a backticked command). Prose that quotes a command as an anti-pattern is not a finding. Context commands that read a whole file (`cat <file>`) go in the Context Section Issues list.
 
 ### Step 3: Note CLI-wrapper skills without an Agentic Optimizations table (INFO)
 

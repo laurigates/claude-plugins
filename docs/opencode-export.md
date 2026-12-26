@@ -3,9 +3,11 @@
 This repo's Claude Code skills, subagents, and hooks can run inside
 [OpenCode](https://opencode.ai) against a **local** model served with MLX.
 
-> **OpenCode 1.x only.** OpenCode 2 loads neither the adapter nor the generated
-> hook plugins (checked with 2.1.4 and 2.4.3; 1.19.3 loads the adapter). Install
-> the 1.x line with `mise use -g npm:opencode-ai`.
+> **OpenCode 1.18.29 and later, including 2.x.** One adapter entry and one set of
+> hook plugins serve both majors: each file's default export carries `server`
+> for OpenCode 1 and `setup` for OpenCode 2. Run live in 1.18.29, 1.19.6, 2.1.4
+> and 2.6.7 ([#4173](https://github.com/laurigates/claude-plugins/issues/4173)).
+> `opencode-ai` is the npm package of 1.x, `@opencode/cli` that of 2.x.
 
 Three surfaces, three mechanisms — they are not interchangeable:
 
@@ -33,7 +35,7 @@ flowchart LR
     src["claude-plugins<br/>agents + hooks"] -->|just export-opencode| dist["dist/opencode/<br/>{agents,plugins,hook-scripts}"]
     dist -->|just install-opencode| cfg["~/.config/opencode/<br/>or .opencode/"]
     gen["just configure-opencode"] -->|opencode.json + orchestrator.md| cfg
-    skills["claude-plugins<br/>~400 skills"] -.->|adapters/opencode/index.ts<br/>read in place| oc
+    skills["claude-plugins<br/>~400 skills"] -.->|adapters/opencode<br/>read in place| oc
     mlx["mlx_lm.server<br/>:8080 /v1"] -->|OpenAI-compatible| oc
     cfg --> oc["opencode (TUI)"]
     classDef step fill:#4a9eff,color:#fff
@@ -55,11 +57,16 @@ together in `opencode.json`:
 ```json
 {
   "plugin": [
-    ["/abs/path/to/claude-plugins/adapters/opencode/index.ts", { "k": 5, "pins": [] }]
+    ["/abs/path/to/claude-plugins/adapters/opencode", { "k": 5, "pins": [] }]
   ],
   "permission": { "skill": "deny" }
 }
 ```
+
+The entry names the **directory**. OpenCode 2 skips a file path, and
+`just harness-sync opencode` rewrites an older `…/opencode/index.ts` entry, keeping
+its options. OpenCode 2 also reads this OpenCode 1 shape of `plugin` and
+`permission`.
 
 - The **plugin entry** loads the binding: a `search_skills` tool the model can
   call, plus a per-turn injection of the top-`k` skills ranked against the
@@ -69,7 +76,7 @@ together in `opencode.json`:
   gets two competing skill surfaces and pays the full uncapped listing anyway —
   it is not optional polish.
 
-Prerequisite: `cd adapters && bun install` (the binding resolves
+Prerequisite for OpenCode 1: `cd adapters && bun install` (the binding resolves
 `@opencode-ai/plugin` from `adapters/node_modules`; OpenCode's own
 background-install does not cover a checkout-resident plugin).
 
@@ -132,10 +139,13 @@ Three OpenCode specifics:
   session through `opencode export` (#2725, see
   [`plugins/session-plugin/README.md`](../plugins/session-plugin/README.md#transcript-sources)).
 
+Under OpenCode 2 the shell tool is `shell`, `read` takes `path`, and
+`OPENCODE_SESSION_ID` is set by OpenCode itself; the rewrite is the same.
+
 Verified against the OpenCode v1.18.3 source (`session/tools.ts`,
-`tool/shell.ts`, `plugin/index.ts`) and the stubbed hook tests in
-`adapters/tests/opencode-binding.test.ts`; not yet exercised in a live
-OpenCode session.
+`tool/shell.ts`, `plugin/index.ts`), in live 1.18.29, 1.19.6, 2.1.4 and 2.6.7
+sessions, and by the stubbed hook tests in
+`adapters/tests/opencode-binding.test.ts` and `opencode-v2.test.ts`.
 
 ### Session nudges
 
@@ -161,10 +171,17 @@ off. `adapters/tests/opencode-session-nudges.test.ts` reads
 `session-end-nudge.sh` and fails when the phrase lists, thresholds or offer
 text diverge.
 
+OpenCode 2 loads a plugin after the first `session.created` event, so there the
+spinup hook runs on a session's first request (`ctx.session.hook("context")`), and
+every new root session counts as `startup`, because one background service
+outlives many launches. The end gates run when an execution ends
+(`session.execution.succeeded`, `failed` or `interrupted`), and the offer is a
+`ctx.session.synthetic` message.
+
 Verified against the OpenCode v1.18.3 and v1.19.5 source (`plugin/index.ts`,
 `session/status.ts`, `session/prompt.ts`) and the server docs'
-`/session/:id/prompt_async` route; not yet exercised in a live OpenCode
-session.
+`/session/:id/prompt_async` route, and in live 2.1.4 and 2.6.7 sessions; the end
+nudge is not yet exercised in a live OpenCode 1 session.
 
 ### Why the adapter rather than a copy — the measurement
 
@@ -258,18 +275,21 @@ pointer that escapes the plugin dir or names a missing file prints
 `PLUGIN=<name> POINTER-SKIP=<ref> reason=...`. Either one sets `STATUS=WARN`,
 counted in `PARSE_ERRORS=` and `POINTER_SKIPS=`.
 
-| Claude Code | OpenCode | Semantics |
+| Claude Code | OpenCode 1 (OpenCode 2) | Semantics |
 |-------------|----------|-----------|
-| `PreToolUse` command hook | `tool.execute.before` | exit 2 or JSON `permissionDecision: "deny"` → **throw** (blocks the call); `"ask"` → `console.warn` + allow (OpenCode has no prompt-from-hook) |
-| `PostToolUse` command hook | `tool.execute.after` | exit-2 stderr / JSON `decision: "block"` reason / `additionalContext` appended to the model-visible tool output |
+| `PreToolUse` command hook | `tool.execute.before` (`execute.before`) | exit 2 or JSON `permissionDecision: "deny"` → **throw** (blocks the call); `"ask"` → `console.warn` + allow (OpenCode has no prompt-from-hook) |
+| `PostToolUse` command hook | `tool.execute.after` (`execute.after`) | exit-2 stderr / JSON `decision: "block"` reason / `additionalContext` appended to the model-visible tool output |
 | `prompt` / `agent` hooks | — | skipped: OpenCode has no model-evaluation hook (by design) |
 | `SessionStart` / `PreCompact` | — | skipped: no context-injection equivalent. session-plugin's SessionStart and Stop nudges run from the adapter instead (§ [Session nudges](#session-nudges)) |
 
-Matchers translate too: bare tool names (`Bash` → `bash`), path-scoped forms
-(`Write(docs/prds/**)` → `write` + glob on `filePath`), and `Skill(name)`
+Matchers translate too: bare tool names (`Bash` → `bash`, `shell` in OpenCode
+2), path-scoped forms (`Write(docs/prds/**)` → `write` + glob on `filePath`,
+`path` in OpenCode 2), and `Skill(name)`
 (→ the `skill` tool). A bare name with no OpenCode tool (`SlashCommand`,
 `Workflow`) passes through verbatim and never matches; it is reported as a
-`NOTE` line. Everything that cannot export is reported per plugin on
+`NOTE` line. A hook about a Claude Code feature OpenCode lacks, such as
+agent-patterns-plugin's worktree warning, is skipped by name
+(`CLAUDE_CODE_ONLY_SCRIPTS` in the generator). Everything that cannot export is reported per plugin on
 the export output **and** in the generated file's header comment. A script
 that goes missing at runtime **fails open** (`console.error` + allow) rather
 than blocking every matched call.
@@ -283,8 +303,9 @@ asserts every referenced script resolves, blocking semantics survive, no
 literal `${CLAUDE_PLUGIN_ROOT}` reaches generated code, prompt hooks stay
 skipped, inline plugin.json hooks and `./hooks.json` pointers are both
 discovered, `lib/` and sibling helpers are copied (including hooks-plugin's
-`lib/command-views.sh` and `workflow-scale-estimate.py`), and a malformed
-`plugin.json` is reported without stopping the export.
+`lib/command-views.sh` and `workflow-scale-estimate.py`), a malformed
+`plugin.json` is reported without stopping the export, and a generated plugin
+blocks, annotates and fails open through both `server` and `setup`.
 
 ## 3. Serve the model
 
@@ -330,7 +351,7 @@ community quant, etc.). It is a recipe variable, not a fixed value.
   },
   "plugin": [
     "@openspoon/subtask2", "opencode-pty", "@tarquinen/opencode-dcp",
-    ["/abs/path/to/claude-plugins/adapters/opencode/index.ts", { "k": 5, "pins": [] }]
+    ["/abs/path/to/claude-plugins/adapters/opencode", { "k": 5, "pins": [] }]
   ],
   "permission": { "skill": "deny" },
   "model": "mlx-local/<model-id>",
@@ -353,6 +374,11 @@ community quant, etc.). It is a recipe variable, not a fixed value.
 
 Note the `plugin` array mixes **strings** (npm packages) and **`[path, config]`
 tuples** (checkout-resident plugins with options). Both forms are valid.
+
+OpenCode 2 (checked with 2.6.7) logs `failed to load plugin` for
+`@openspoon/subtask2` and `opencode-pty`, which export no version 2 plugin, and
+carries on. `OPENCODE_PLUGINS="@tarquinen/opencode-dcp" just setup-opencode`
+leaves them out of a new config.
 
 The `agent.build.permission.bash` block is a `{pattern: allow|ask|deny}` map
 (OpenCode's real shape — **not** `permissions`/`file_edits`/`{allow:[]}`, see
@@ -410,7 +436,8 @@ just setup-opencode git-plugin macos-plugin        # only these plugins
 ```
 
 `setup-opencode` = `install-opencode` (copies `agents/`, `plugins/`, and
-`hook-scripts/` **additively** — your own agents/plugins are preserved) +
+`hook-scripts/` **additively** — your own agents/plugins are preserved, also an
+agent with the name of ours, which is listed as `KEPT=`) +
 `configure-opencode`, then prints the serve + run next steps. The target
 directory comes from `OPENCODE_CONFIG`; the recipes take plugin names, not a
 positional target.

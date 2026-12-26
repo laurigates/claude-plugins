@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.19.0](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.18.0...taskwarrior-plugin-v1.19.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
+## [1.18.0](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.17.2...taskwarrior-plugin-v1.18.0) (2026-12-24)
+
+
+### Features
+
+* **repo:** apply nine research, changelog and audit reports ([#4229](https://github.com/laurigates/claude-plugins/issues/4229)) ([bb36302](https://github.com/laurigates/claude-plugins/commit/bb36302b3a58007f1e742b41cd8f06ff20e32162))
+
 ## [1.17.2](https://github.com/laurigates/claude-plugins/compare/taskwarrior-plugin-v1.17.1...taskwarrior-plugin-v1.17.2) (2026-12-23)
 
 

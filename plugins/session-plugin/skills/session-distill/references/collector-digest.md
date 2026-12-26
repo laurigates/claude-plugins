@@ -30,6 +30,7 @@ and reports `TRANSCRIPT_FORMAT=pi`. pi records no permission denials, so its
 `RULE_HINTS_FROM_TOOLING` carries `RULE_HINTS_RECORDED=false`: a zero there
 means "not recorded", not "none".
 
-Under OpenCode, the adapter sets `OPENCODE_SESSION_ID` and the collector reads
-the session through `opencode export`, reporting `TRANSCRIPT_FORMAT=opencode`
+Under OpenCode, `OPENCODE_SESSION_ID` names the session (the adapter sets it in
+OpenCode 1, OpenCode itself in 2) and the collector reads it through
+`opencode export` or, in OpenCode 2, `opencode session export`, reporting `TRANSCRIPT_FORMAT=opencode`
 and `RULE_HINTS_RECORDED=false` for the same reason.

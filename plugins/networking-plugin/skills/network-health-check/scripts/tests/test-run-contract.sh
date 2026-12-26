@@ -9,6 +9,7 @@
 #   - gateway missing from the cache: one ping, -W in each OS's unit
 #   - baseline: first run INFO, gateway MAC differing from a known network
 #     with the same addressing WARN, not ERROR (also with no DHCP server id),
+#     a DHCP server change behind the same gateway ERROR,
 #     accept re-baselines, randomized MACs stay out of inventory
 #   - valid=false (busy link, VPN on the default route) demotes to INFO and
 #     adds no perf.history row
@@ -120,6 +121,84 @@ ARP_FIXTURE="${SANDBOX}/arp_changed.txt" run_nhc --tier=quick --only=anomalies
 has "after accept the new gateway matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
 cleanup
 
+# --- 2a. DHCP server differs behind the same gateway -> ERROR, baseline held ----
+# The DHCP server id is part of NETWORK_ID, so a rogue DHCP server used to look
+# like an unknown network: "first run", exit 0, and its facts became the baseline.
+new_sandbox macos
+run_nhc --tier=quick --only=anomalies
+has "control: first run writes the baseline" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
+sed 's/^server_identifier (ip): 192.0.2.1$/server_identifier (ip): 192.0.2.66/' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_changed.txt"
+check "fixture edit changed the DHCP server" '! cmp -s "$FIXTURES/macos/ipconfig_getpacket.txt" "${SANDBOX}/dhcp_changed.txt"'
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "a changed DHCP server is an ERROR" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+has "the message names both servers" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.1 -> 192.0.2.66"
+has "the gateway MAC still matches" "$(section ANOMALIES)" "ANOM_GATEWAY_MAC=OK"
+validate_sections "DHCP server change"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "the ERROR repeats until accepted" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=standard --only=pre,perf,anomalies
+has "a held network with a speed test is still an ERROR" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+lacks "a held network's speed test prints no shell error" "$(cat "$SANDBOX/stderr")" "No such file"
+run_nhc --tier=quick --only=anomalies
+has "the original DHCP server still matches" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies --baseline=accept
+DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+has "after accept the new DHCP server matches" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
+# With two accepted servers, a third is compared with the newest baseline, and
+# whatever else changed is named with it.
+for b in "$XDG_CACHE_HOME"/network-health-check/*/baseline.env; do
+  if grep -q '192.0.2.66' "$b"; then touch -t 202601020000 "$b"; else touch -t 202601010000 "$b"; fi
+done
+for third in 77 78 79; do
+  sed "s/^server_identifier (ip): 192.0.2.1\$/server_identifier (ip): 192.0.2.${third}/" "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_third.txt"
+  DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
+  has "server .${third} is compared with the newest baseline" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.66 -> 192.0.2.${third}"
+done
+# Going back to the first server makes its baseline the last one used.
+run_nhc --tier=quick --only=anomalies
+DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
+has "after a return to the first server, that one is compared" "$(section ANOMALIES)" "DHCP_SERVER 192.0.2.1 -> 192.0.2.79"
+sed 's/\(nameserver\[0\] : \).*/\1198.51.100.99/' "$FIXTURES/macos/scutil_dns.txt" > "${SANDBOX}/dns_changed.txt"
+SCUTIL_DNS_FIXTURE="${SANDBOX}/dns_changed.txt" DHCP_FIXTURE="${SANDBOX}/dhcp_third.txt" run_nhc --tier=quick --only=anomalies
+has "a resolver changed with the DHCP server is named too" "$(section ANOMALIES)" "192.0.2.1 -> 192.0.2.79; RESOLVERS "
+cleanup
+
+# --- 2a2. Ordinary networks that must not raise the DHCP alarm --------------------
+other_network() { # <label>: the run is a first run, not an alarm
+  has "${1}: first run" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT_VALUE=written"
+  check "${1}: exits 0" '[ "$RC" -eq 0 ]' "rc=$RC"
+}
+new_sandbox macos
+sed 's/inet 192\.0\.2\.115 netmask 0xffffff00 broadcast 192\.0\.2\.255/inet 198.51.100.115 netmask 0xffffff00 broadcast 198.51.100.255/' "$FIXTURES/macos/ifconfig_en0.txt" > "${SANDBOX}/ifconfig_guest.txt"
+sed 's/^server_identifier (ip): 192.0.2.1$/server_identifier (ip): 192.0.2.66/' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_changed.txt"
+grep -v '^server_identifier' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_unknown.txt"
+sed 's/^\(? (192\.0\.2\.1) at \)[^ ]*/\102:00:5e:00:53:99/' "$FIXTURES/macos/arp_an.txt" > "${SANDBOX}/arp_other.txt"
+check "fixture edits took effect" '! cmp -s "$FIXTURES/macos/arp_an.txt" "${SANDBOX}/arp_other.txt" && grep -q 198.51.100.115 "${SANDBOX}/ifconfig_guest.txt" && ! cmp -s "$FIXTURES/macos/ipconfig_getpacket.txt" "${SANDBOX}/dhcp_unknown.txt"'
+run_nhc --tier=quick --only=anomalies
+IFCONFIG_FIXTURE="${SANDBOX}/ifconfig_guest.txt" DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+other_network "guest network behind the same gateway"
+lacks "another subnet is not called a known one" "$(section ANOMALIES)" "a known network also uses"
+ARP_FIXTURE="${SANDBOX}/arp_other.txt" DHCP_FIXTURE="${SANDBOX}/dhcp_changed.txt" run_nhc --tier=quick --only=anomalies
+other_network "another site with the same addressing"
+has "the first run says the subnet is already known" "$(section ANOMALIES)" "a known network also uses 192.0.2.0/24"
+DHCP_FIXTURE="${SANDBOX}/dhcp_unknown.txt" run_nhc --tier=quick --only=anomalies
+lacks "an unreadable DHCP server is not an ERROR" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=ERROR"
+cleanup
+new_sandbox macos
+grep -v '^server_identifier' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_unknown.txt"
+DHCP_FIXTURE="${SANDBOX}/dhcp_unknown.txt" run_nhc --tier=quick --only=anomalies
+run_nhc --tier=quick --only=anomalies
+other_network "DHCP server unknown before, known now"
+DHCP_FIXTURE="${SANDBOX}/dhcp_unknown.txt" run_nhc --tier=quick --only=anomalies
+has "DHCP server unknown again still matches its own baseline" "$(section ANOMALIES)" "ANOM_BASELINE_DRIFT=OK"
+cleanup
+new_sandbox macos
+grep -v '^server_identifier' "$FIXTURES/macos/ipconfig_getpacket.txt" > "${SANDBOX}/dhcp_unknown.txt"
+run_nhc --tier=quick --only=anomalies
+DHCP_FIXTURE="${SANDBOX}/dhcp_unknown.txt" run_nhc --tier=quick --only=anomalies
+other_network "DHCP server known before, unreadable now"
+cleanup
+
 # --- 2b. gateway missing from the cache: one ping, in each OS's -W unit ----------
 # macOS ping -W is milliseconds and Linux ping -W is seconds; -W 1 on macOS
 # waits 1 ms, misses the ARP reply and leaves GATEWAY_MAC and NETWORK_ID empty.
@@ -159,8 +238,8 @@ if command -v jq >/dev/null 2>&1 && [ -f "$rj" ]; then
   # The plan promises every third-party host the run would contact.
   plan_egress=",$(sed -n 's/^EGRESS_HOSTS=//p' <<<"$OUT"),"
   unplanned=$(jq -r '.checks[].egress[]?' "$rj" | sort -u | while read -r eg; do
-    case "$eg" in ""|192.0.2.*) continue ;; esac
-    case "$plan_egress" in *",$eg,"*) ;; *) echo "$eg" ;; esac
+    case "$eg" in (""|192.0.2.*) continue ;; esac
+    case "$plan_egress" in (*",$eg,"*) ;; (*) echo "$eg" ;; esac
   done)
   check "every recorded egress is in the plan's EGRESS_HOSTS" '[ -z "$unplanned" ]' "not in plan: $unplanned"
   has "the plan names the random-label NXDOMAIN lookups" "$plan_egress" "via-resolver:<random>.com"
@@ -348,6 +427,18 @@ has "no fping/ping -> skipped" "$(section LATENCY)" "TYPE=skipped CHECK=lat.gate
 validate_sections "missing tools"
 cleanup
 
+# --- 6b. Neither doggo nor curl: DoT is probed over TCP, DoH stays untested ---------
+new_sandbox linux
+rm -f "$STUB_BIN/doggo" "$STUB_BIN/curl"
+run_nhc --tier=quick --only=dns
+has "sentinel: the TCP probe seam ran, not /dev/tcp" "$(cat "$STUB_LOG")" "tcp-probe 1.1.1.1 853"
+has "DoT open without a DoH client is OK" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY=OK"
+has "DoH is untested, not blocked" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY_VALUE=DoT=yes,DoH=untested"
+TCP_PROBE_RC=1 run_nhc --tier=quick --only=dns
+has "DoT closed without a DoH client is WARN, not ERROR" "$(section DNS)" "DNS_ENCRYPTED_AVAILABILITY=WARN"
+validate_sections "no DoH client"
+cleanup
+
 # --- 7. Unsupported platform, usage errors, --plan -----------------------------------
 new_sandbox unsupported
 run_nhc --tier=quick
@@ -366,6 +457,16 @@ check "--plan exits 0" '[ "$RC" -eq 0 ]'
 has "--plan estimates seconds" "$OUT" "ESTIMATED_SECONDS="
 lacks "--plan runs no probe" "$OUT" "=== NETWORK HEALTH ROLLUP ==="
 cleanup
+
+# --- 8. The scripts parse on stock macOS bash 3.2 ------------------------------------
+# Bash 3.2 ends $( ) at the first unbalanced ")" of a case pattern. OLD_BASH names
+# a 3.2 binary elsewhere; without one this section checks nothing.
+old_bash="${OLD_BASH:-/bin/bash}"
+if [ "$("$old_bash" -c 'echo "${BASH_VERSINFO[0]}"')" = 3 ]; then
+  for f in "$TESTS_DIR"/../*.sh "$TESTS_DIR"/../lib/*.sh "$TESTS_DIR"/*.sh; do
+    check "bash 3.2 parses ${f##*/}" '"$old_bash" -n "$f"'
+  done
+fi
 
 echo "PASSED=${pass} FAILED=${fail}"
 [ "$fail" -eq 0 ]

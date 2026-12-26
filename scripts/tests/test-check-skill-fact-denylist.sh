@@ -183,6 +183,8 @@ run_case "gping --clear described as clearing on exit is clean" clean "$n" $'gpi
 run_case "corrected gping usage is clean" clean "$n" $'gping\n```bash\ngping -n 0.5 example.com\ngping -b 60 example.com\ngping --tcp --tcp-port 443 example.com\ngping --cmd "curl -s localhost:3000" "curl -s localhost:8080"\n```\n| `-b` | `--buffer` | Seconds of history in the graph (default 30) |\n| `-n` | `--watch-interval` | Interval in seconds |\n| Quick latency check | `ping -c 5 HOST` |'
 run_case "rustscan -q (no such flag)" flag "$n" $'RustScan\n| Suppress banners | `rustscan -a $IP -q -- -sV` |' rustscan-quiet-flag
 run_case "rustscan flag table: -q Quiet" flag "$n" $'RustScan\nrustscan -a 10.0.0.1\n| `-q` | Quiet mode |' rustscan-quiet-flag
+run_case "rustscan flag table with no rustscan command" flag "$n" $'### RustScan Flags\n| `-q` | Quiet mode |' rustscan-quiet-flag
+run_case "arping -q row in a skill that only names RustScan" clean "$n" $'Use network-discovery (RustScan) for ports.\n### arping Flags\n| `-q` | Quiet mode |'
 run_case "rustscan --ulimit default claimed" flag "$n" $'RustScan\nrustscan -a 10.0.0.1\n| `--ulimit` | Max file descriptors (default: 5000) |' rustscan-ulimit-semantics
 run_case "rustscan: reduce ulimit for too many open files" flag "$n" $'RustScan\n# Reduce ulimit and batch size\nrustscan -a $IP --ulimit 2000 --batch-size 1000' rustscan-ulimit-semantics
 run_case "arping -q beside a RustScan pointer is clean" clean "$n" $'| Scan open ports | | network-discovery (RustScan, nmap) |\n### arping Flags\n| `-q` | Quiet mode |'

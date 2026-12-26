@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 name: shell-expert
 description: "Shell scripting: bash, zsh, POSIX, CLI tools, cross-platform automation. Use when writing shell scripts, pipes, command-line automation, or portable shell code."
@@ -95,7 +95,7 @@ yq -o json config.yml                             # Convert to JSON
 ```bash
 fd 'pattern'                 # Find by pattern
 fd -e md                     # Find by extension
-fd -e sh -x shellcheck {}    # Find and execute
+fd -t f -e sh -E vendor      # Files only, with an exclusion
 ```
 
 **rg - Recursive Grep**

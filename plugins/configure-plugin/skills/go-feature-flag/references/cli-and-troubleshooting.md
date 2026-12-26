@@ -30,10 +30,16 @@ The file is positional. `--format` / `-f` names the **input** format (`yaml` def
     format: yaml
 ```
 
+A running relay validates a file with the same rules, without loading it: `POST /admin/v1/flags/validate` with the admin API key and a `Content-Type` of `application/json`, `application/yaml` or `application/toml`. It answers `200` when every flag is valid and `422` naming the invalid flags.
+
+```bash
+curl -s -X POST http://localhost:1031/admin/v1/flags/validate -H 'Content-Type: application/yaml' -H 'X-API-Key: <admin-key>' --data-binary @flags.goff.yaml | jq -c
+```
+
 ## Evaluate Against a Local Relay
 
 ```bash
-docker run --rm -p 1031:1031 -v "$PWD/goff-proxy.yaml:/goff/goff-proxy.yaml:ro" -v "$PWD/flags.goff.yaml:/goff/flags.goff.yaml:ro" gofeatureflag/go-feature-flag:v1.59.1
+docker run --rm -p 1031:1031 -v "$PWD/goff-proxy.yaml:/goff/goff-proxy.yaml:ro" -v "$PWD/flags.goff.yaml:/goff/flags.goff.yaml:ro" gofeatureflag/go-feature-flag:v1.60.0
 ```
 
 with `goff-proxy.yaml` pointing a `file` retriever at `/goff/flags.goff.yaml`. Then evaluate over OFREP; the context carries `targetingKey` plus any attributes your queries use:
@@ -55,6 +61,10 @@ With `authorizedKeys.evaluation` set, add `-H 'X-API-Key: <key>'`.
 3. A percentage flag that "ignores" the split for one user is working: bucketing is sticky per `targetingKey` (or `bucketingKey`).
 4. A missing `bucketingKey` attribute in the context makes the SDK return its default value.
 5. `reason: DISABLED` means `disable: true` on the flag, or an `experimentation` window that is not running.
+
+### The relay exits at startup
+
+`config file … is empty` or `… must not be null` means the config file is blank, comments-only, `{}`, or sets an API key list to `null`. The relay no longer falls back to environment variables in that case: fill the file, use `[]` for an empty key list, or delete the placeholder file for an env-only setup ([relay-proxy.md](relay-proxy.md#environment-variable-overrides)). A flag set named `default`, or an unnamed PostgreSQL flag set, is also rejected.
 
 ### The provider never becomes ready
 

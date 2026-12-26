@@ -15,7 +15,7 @@ Usage:
                    "expect" (a string or a list) is optional
   --replace        one literal mutant given on the command line
   --expect NAME    with --from-ref or --replace: text that a failing test's name
-                   must contain (repeatable)
+                   must contain (repeatable; --expect=NAME if it starts with a dash)
   --timeout SECS   limit for each run (default: 600 for the baseline, then five
                    times the baseline's own time, at least 30)
   --allow-dirty    run although a file has changes git does not hold; the snapshot
@@ -34,6 +34,7 @@ per failing test name found in the output, TEST_EXIT and LOG. MUTANT is one of:
   killed    a test failed
   survived  the tests passed: they do not pin this behaviour
   masked    tests failed, but not every expected one
+  unnamed   tests failed, but the output names none, so the expected one is unconfirmed
   broken    the source no longer parses or builds, so no test judged it
   timeout   the run hit the limit
 broken is recognised by a syntax check (.py, .sh, .bash) and by the messages of
@@ -54,6 +55,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -169,15 +171,32 @@ class Report:
         return status
 
 
+def mode_of(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def holds(path: Path, data: bytes) -> bool:
+    """False as well when the file is gone or unreadable."""
+    try:
+        return path.read_bytes() == data
+    except OSError:
+        return False
+
+
 class Snapshot:
-    """The original bytes of every target, in memory and on disk."""
+    """The original bytes and mode of every target, in memory and on disk."""
 
     def __init__(self, targets: list[Path], work: Path, report: Report) -> None:
         self.dir = work / "snapshot"
         self.dir.mkdir()
         self.report = report
         self.original = {path: path.read_bytes() for path in targets}
+        self.mode = {path: mode_of(path) for path in targets}
         self.expected = dict(self.original)
+        self.inode = {path: path.stat().st_ino for path in targets}
+        # Writes of ours that are unfinished, and the content each one replaces.
+        self.writing: dict[Path, bytes] = {}
+        self.kept = 0  # edits by others saved so far
         for number, path in enumerate(targets, 1):
             shutil.copy2(path, self.dir / f"{number}-{path.name}")
 
@@ -185,9 +204,29 @@ class Snapshot:
         # Build tools and Python's bytecode cache compare whole-second mtimes, so
         # every write moves the mtime on; otherwise a fast run reuses stale output.
         mtime = max(time.time(), path.stat().st_mtime + 1)
+        self.writing[path] = self.expected[path]
         self.expected[path] = data
         path.write_bytes(data)
         os.utime(path, (mtime, mtime))
+        del self.writing[path]
+
+    def is_shared(self, path: Path) -> bool:
+        """True when path was replaced by a link, so a write reaches another file."""
+        info = path.lstat()
+        return stat.S_ISLNK(info.st_mode) or (
+            stat.S_ISREG(info.st_mode)
+            and info.st_nlink > 1
+            and info.st_ino != self.inode[path]
+        )
+
+    def _is_ours(self, path: Path, current: bytes) -> bool:
+        """True when nobody else changed the file since our last write to it."""
+        if current == self.expected[path]:
+            return True
+        # A signal can stop our write before it starts or partway through.
+        return path in self.writing and (
+            current == self.writing[path] or self.expected[path].startswith(current)
+        )
 
     def apply(self, content: dict[Path, bytes]) -> None:
         for path, data in content.items():
@@ -196,28 +235,53 @@ class Snapshot:
             except OSError as exc:
                 raise self.report.abort("write_failed", f"{path}: {exc}") from exc
 
+    def _keep(self, path: Path, edit: bytes) -> Path:
+        """Save someone's edit under a name that no earlier edit has."""
+        self.kept += 1
+        kept = self.dir.parent / f"changed-{self.kept}-{path.name}"
+        kept.write_bytes(edit)
+        return kept
+
     def restore(self) -> bool:
         """Put every file back. Safe to call again after an interrupted call."""
         restored = True
         for path, original in self.original.items():
+            mode = self.mode[path]
             try:
-                current = path.read_bytes() if path.exists() else None
-                if current == original:
-                    self.expected[path] = original
-                    continue
-                # A prefix of our own bytes is a write that a signal cut short.
-                if current is not None and not self.expected[path].startswith(current):
-                    kept = self.dir.parent / f"changed-{path.name}"
-                    kept.write_bytes(current)
+                current = None
+                if os.path.lexists(path) and self.is_shared(path):
+                    path.unlink()
+                    self.report.add(
+                        "ERROR",
+                        "changed_during_run",
+                        f"{path} was replaced by a link to another file; the link is removed",
+                    )
+                if path.exists():
+                    # The tests may have made the file unreadable or read-only.
+                    if path.is_file() and mode_of(path) != mode:
+                        path.chmod(mode | 0o600)
+                    current = path.read_bytes()
+                if current is not None and not (
+                    current == original or self._is_ours(path, current)
+                ):
+                    kept = self._keep(path, current)
                     self.report.add(
                         "ERROR",
                         "changed_during_run",
                         f"{path} was edited while the tests ran; the edit is kept at {kept}",
                     )
                 if current is None:
-                    path.touch()
-                self._write(path, original)
-                restored = path.read_bytes() == original and restored
+                    self.expected[path] = b""
+                    path.touch(mode=0o600)
+                    self.inode[path] = path.stat().st_ino
+                if current == original:
+                    self.expected[path] = original
+                else:
+                    self._write(path, original)
+                if mode_of(path) != mode:
+                    path.chmod(mode)
+                same = path.read_bytes() == original and mode_of(path) == mode
+                restored = same and restored
             except OSError as exc:
                 restored = False
                 self.report.add("ERROR", "restore_failed", f"{path}: {exc}")
@@ -302,6 +366,8 @@ def verdict(mutant: Mutant, run: Run, baseline: Run) -> tuple[str, list[str]]:
         p.search(run.output) and not p.search(baseline.output) for p in patterns
     ):
         return "broken", names
+    if mutant.expect and not names:
+        return "unnamed", names
     if any(not any(want in name for name in names) for want in mutant.expect):
         return "masked", names
     return "killed", names
@@ -366,6 +432,25 @@ def load_table(path: str) -> list[dict]:
     return table
 
 
+def take_replacements(argv: list[str]) -> tuple[list[str], list[list[str]]]:
+    """Take the --replace triples out before argparse and the '--' split see them.
+
+    BEFORE and AFTER are literal source text and may start with '-' or be '--',
+    which argparse would read as options. Placeholders keep its usage checks.
+    """
+    rest: list[str] = []
+    triples: list[list[str]] = []
+    at = 0
+    while at < len(argv) and argv[at] != "--":
+        rest.append(argv[at])
+        at += 1
+        if rest[-1] == "--replace" and len(argv) - at >= 3:
+            triples.append(argv[at : at + 3])
+            rest += ["FILE", "BEFORE", "AFTER"]
+            at += 3
+    return rest + argv[at:], triples
+
+
 def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dict]]:
     parser = argparse.ArgumentParser(
         prog="teeth-check.py",
@@ -383,10 +468,13 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
     parser.add_argument("--expect", action="append", default=[], metavar="NAME")
     parser.add_argument("--timeout", type=float, metavar="SECS")
     parser.add_argument("--allow-dirty", action="store_true")
+    argv, replacements = take_replacements(argv)
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
     command = argv[split + 1 :]
     if not command:
+        if any(after == "--" for _, _, after in replacements):
+            parser.error("--replace took '--' as AFTER; give FILE BEFORE AFTER first")
         parser.error("put the test command after '--'")
     if bool(args.from_ref) != bool(args.files):
         parser.error("name the files to restore with --from-ref, and only then")
@@ -400,7 +488,7 @@ def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str], list[dic
             rows = load_table(args.mutants)
         except ValueError as exc:
             parser.error(str(exc))
-    for file, before, after in args.replace or []:
+    for file, before, after in replacements:
         if not before or before == after:
             parser.error("--replace needs a non-empty BEFORE that differs from AFTER")
         label = f"{before} -> {after}"
@@ -510,6 +598,7 @@ def run_baseline(command: list[str], work: Path, limit: float, report: Report) -
 MESSAGES = {
     "survived": "the tests pass with this change, so they do not pin it",
     "masked": "tests failed, but not every expected one",
+    "unnamed": "tests failed, but no test name was recognised; look in LOG for",
     "broken": "the source no longer parses or builds, so no test judged it",
     "timeout": "the run hit the time limit",
 }
@@ -524,10 +613,16 @@ def run_mutants(
     report: Report,
 ) -> None:
     baseline = run_baseline(command, work, timeout or BASELINE_TIMEOUT, report)
-    if any(p.read_bytes() != data for p, data in snapshot.original.items()):
-        raise report.abort(
-            "gate_edits_target", "the test command itself changes a target file"
-        )
+    for path, original in snapshot.original.items():
+        if (
+            not holds(path, original)
+            or mode_of(path) != snapshot.mode[path]
+            or snapshot.is_shared(path)
+        ):
+            raise report.abort(
+                "gate_edits_target",
+                f"the test command itself changes or removes {path}, or its mode",
+            )
     limit = timeout or max(30.0, 5 * baseline.seconds)
     totals = dict.fromkeys(("killed", *MESSAGES), 0)
     for number, mutant in enumerate(mutants, 1):
@@ -546,14 +641,14 @@ def run_mutants(
         totals[result] += 1
         emit("LABEL", mutant.label)
         emit("MUTANT", result)
-        if result in ("killed", "masked"):
+        if result in ("killed", "masked", "unnamed"):
             emit_names(names)
         if run:
             emit("TEST_EXIT", "timeout" if run.code is None else run.code)
             emit("LOG", run.log)
         if result in MESSAGES:
             why = MESSAGES[result]
-            if result == "masked":
+            if result in ("masked", "unnamed"):
                 why += f": {', '.join(mutant.expect)}"
             report.add("WARN", f"mutant_{result}", f"{mutant.label}: {why}")
     for result, count in totals.items():
@@ -600,6 +695,8 @@ def main(argv: list[str]) -> int:
             restored = snapshot.restore() if snapshot else None
     except Abort:
         pass
+    except OSError as exc:
+        report.add("ERROR", "file_error", str(exc))
     except Interrupted as stop:
         signum = stop.signum
         report.add("ERROR", "interrupted", f"stopped by {signal.Signals(signum).name}")

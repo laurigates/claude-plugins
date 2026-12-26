@@ -29,7 +29,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.66.2",
+      "version": "2.70.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -201,7 +201,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.52.12",
+      "version": "3.53.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -246,7 +246,7 @@
       "name": "code-quality-plugin",
       "source": "./plugins/code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.31.5",
+      "version": "1.32.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -288,7 +288,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.15.20",
+      "version": "1.16.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -328,7 +328,7 @@
       "name": "component-patterns-plugin",
       "source": "./plugins/component-patterns-plugin",
       "description": "Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte",
-      "version": "1.5.5",
+      "version": "1.5.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +349,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.54.2",
+      "version": "1.55.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -447,7 +447,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.23.0",
+      "version": "1.24.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -467,7 +467,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.20.4",
+      "version": "1.21.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -530,7 +530,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.5.1",
+      "version": "3.7.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -564,7 +564,7 @@
       "name": "github-actions-plugin",
       "source": "./plugins/github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +585,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.24.15",
+      "version": "1.26.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -656,7 +656,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.25.1",
+      "version": "2.27.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -837,7 +837,7 @@
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
       "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -887,7 +887,7 @@
       "name": "project-plugin",
       "source": "./plugins/project-plugin",
       "description": "Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows",
-      "version": "1.21.20",
+      "version": "1.22.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -927,7 +927,7 @@
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
       "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
-      "version": "1.7.2",
+      "version": "1.8.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1001,7 +1001,7 @@
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
       "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.10.2",
+      "version": "1.10.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1019,7 +1019,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.23.0",
+      "version": "1.26.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1063,7 +1063,7 @@
       "name": "taskwarrior-plugin",
       "source": "./plugins/taskwarrior-plugin",
       "description": "Coordination layer for multi-agent work using taskwarrior - parallel-safe queries, urgency scoring, and optional GitHub linkage via ghid/ghpr UDAs",
-      "version": "1.17.2",
+      "version": "1.19.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1084,7 +1084,7 @@
       "name": "terraform-plugin",
       "source": "./plugins/terraform-plugin",
       "description": "Terraform and Terraform Cloud - infrastructure as code",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1102,7 +1102,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.31.0",
+      "version": "3.31.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1124,7 +1124,7 @@
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
       "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.19.0",
+      "version": "2.19.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1160,8 +1160,8 @@
     {
       "name": "video-plugin",
       "source": "./plugins/video-plugin",
-      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics",
-      "version": "2.0.3",
+      "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings",
+      "version": "2.1.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -1186,7 +1186,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.21.0",
+      "version": "1.23.0",
       "author": {
         "name": "Lauri Gates"
       },

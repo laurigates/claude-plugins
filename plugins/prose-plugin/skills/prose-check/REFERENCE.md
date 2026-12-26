@@ -74,3 +74,25 @@ wholesale produced 37 E-Prime alerts out of 47 total on `communication.md` — 7
 noise from one rule that flags every form of "to be". The style packages are a
 **curated allowlist** in `styles/.vale.ini`, cherry-picked rule by rule. Add a
 rule there only when it maps to a criterion the rubric actually states.
+
+## The AvoidAIWriting Rules
+
+25 rules from avoid-ai-writing (MIT) are enabled one by one, from the release zip
+pinned in `Packages`. They were chosen by measurement on 289,000 words of
+committed docs, PR bodies and issue bodies (#3823): none had a hit there, so none
+had a false positive, and none repeats a rule already enabled. That text had
+mostly passed the house rules before, so the sample does not show how often they
+catch something in a fresh draft. Skill files were not in it: there, the rules
+give 7 hits, 2 of them `ParentheticalHedges` on a factual "(notably …)".
+
+- `HollowIntensifiers` stays out. `genuine` was often literal ("a genuine user
+  message"), so only `genuinely` and `truly` are used, as `House.Filler` tokens.
+- The word-list rules (`Tier1*`, `Tier2*`, `overuse/*`) stay out. They flag
+  ordinary technical words such as "harness".
+- `fixtures/ai-tells-control.md` holds one tripping sentence per rule, and
+  `scripts/tests/test-prose-check-ai-tells.sh` fails when an enabled rule does
+  not fire on it. CI runs it, so a Renovate bump that renames a rule is red.
+- `prose-check` runs `vale sync` again when the `Packages` line changes. If that
+  fails it uses the old packages and prints `VALE_PACKAGES_STALE=true`.
+- `.vale.ini` and `letter.vale.ini` name the same version and the same rules; the
+  letter config says `NO` where a rule would flag warmth.

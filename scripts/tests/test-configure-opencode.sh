@@ -162,14 +162,14 @@ bash "$configure" "$adapterfix" --plugins "" >/dev/null
 # the [path, config] plugin entry AND the native-listing suppression. Either
 # alone is a broken cutover — the entry without the deny double-lists skills,
 # the deny without the entry leaves the model with no skill surface at all.
-assert "adapter entry is a [path, config] tuple pointing at adapters/opencode/index.ts" \
+assert "adapter entry is a [path, config] tuple pointing at adapters/opencode" \
   "$(python3 - "$adapterfix/opencode.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 tuples = [p for p in d.get("plugin", []) if isinstance(p, list)]
 ok = (
     len(tuples) == 1
-    and tuples[0][0].endswith("/adapters/opencode/index.ts")
+    and tuples[0][0].endswith("/adapters/opencode")
     and isinstance(tuples[0][1], dict)
     and isinstance(tuples[0][1].get("k"), int)
     and tuples[0][1].get("pins") == []

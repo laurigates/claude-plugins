@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # check-issue-draft.sh — scan a drafted GitHub issue body before it is filed.
 #
-# session-workflow-capture runs this over every draft. A draft bound for a
+# This file ships twice, byte for byte: in session-plugin/scripts/ (edit here)
+# and in feedback-plugin/scripts/ (copy it over), because an installed plugin
+# cannot reach another plugin's files. scripts/tests/test-issue-draft-scan-copies.sh
+# fails when the two differ.
+#
+# session-workflow-capture and feedback-session run it over every draft. A draft bound for a
 # public, generic tracker (--audience public) must carry nothing tied to the
 # session, the machine or the calling repository; a draft bound for the calling
 # repository itself (--audience project) is checked for secrets and session
@@ -143,6 +148,9 @@ scan secret "$s_secret" 'xox[abprs]-[A-Za-z0-9-]{10,}' "Slack token" "" redact
 scan secret "$s_secret" 'AIza[0-9A-Za-z_-]{35}' "Google API key" "" redact
 scan secret "$s_secret" '-----BEGIN [A-Z ]*PRIVATE KEY-----' "private key block"
 scan secret "$s_secret" 'glpat-[A-Za-z0-9_-]{20,}' "GitLab token" "" redact
+# scheme://user:password@host. A password that starts like a placeholder
+# ($VAR, ${VAR}, <password>, ***) is not one.
+scan secret "$s_secret" '://[^/@:[:space:]]*:[^]$<{*/@[:space:]][^/@[:space:]]*@' "password in a URL" "" redact
 if have "$gitleaks_bin"; then
   gl_dir=$(mktemp -d) || gl_dir=""
   if [ -n "$gl_dir" ]; then
@@ -185,12 +193,14 @@ scan cloud_account "$s_cloud" 'account[ _-]?(id|number)?[^0-9A-Za-z]{1,5}[0-9]{1
 scan session_artifact "$s_sess" '(^|[^A-Za-z0-9_])wf_[0-9a-f]{6,}(-[0-9a-f]+)?' "Workflow run id"
 scan session_artifact "$s_sess" 'toolu_[A-Za-z0-9]{10,}' "tool-use id"
 s_mail=$(sev ERROR WARN)
-# A trailing ':' marks an SCP-style git remote (git@host:owner/repo), which the
-# calling-repo and host checks own; a line that already has a secret row is
-# skipped so a token used as a URL credential is never printed through this rule.
-mail_hits=$(grep -noiE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:?' "$draft" 2>/dev/null \
-  | grep -vE ':$' \
-  | grep -viE ':[^:]*(noreply|no-reply)@|@(example\.(com|org|net)|users\.noreply\.github\.com)$' || true)
+# Only git@<host>: is exempt (a git remote, or ssh's "git@github.com: Permission
+# denied"); the calling-repo and host checks own those. Any other user before a
+# ':' is a person or a login, as in alice@host:/path. $TOKEN@host is a variable,
+# not an address. A line that already has a secret row is skipped so a token
+# used as a URL credential is never printed through this rule.
+mail_hits=$(grep -noiE '[$]?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:?' "$draft" 2>/dev/null \
+  | grep -viE '^[0-9]+:(git@[^:]+:$|[$])' \
+  | grep -viE ':[^:]*(noreply|no-reply)@|@(example\.(com|org|net)|users\.noreply\.github\.com):?$' || true)
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   grep -q $'\tsecret\t'"${line%%:*}"$'\t' <<<"$findings" && continue
@@ -267,6 +277,9 @@ if [ "$same_repo" = false ]; then
     scan_literal remote_host "$(sev ERROR -)" "$calling_host" "private git host"
   fi
   checkout=$(basename "$project_dir")
+  # Outside a git checkout the name is a folder of repositories (repos, user),
+  # not something that identifies one.
+  git -C "$project_dir" rev-parse --git-dir >/dev/null 2>&1 || checkout=""
   if [ -n "$checkout" ] && [ "$(lower "$checkout")" != "$(lower "${calling_name:-}")" ]; then
     scan_literal checkout_dir "$(sev WARN -)" "$checkout" "checkout directory name"
   fi

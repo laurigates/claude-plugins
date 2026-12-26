@@ -33,7 +33,7 @@ make_stub() {
 link_system_tools() {
   local bin_dir="$1" tool real
   for tool in bash awk sed grep sort uniq head tail tr cut wc cat date mkdir rm mktemp sleep kill \
-              basename dirname paste xargs echo comm tee mv cp chmod env ls find cksum expr od jq printf true false; do
+              basename dirname paste xargs echo comm tee mv cp chmod env ls find cksum expr od jq printf touch true false; do
     # type -P finds the file even for builtins (echo, printf), where
     # command -v returns only the bare name
     real=$(type -P "$tool" 2>/dev/null) || continue
@@ -117,15 +117,17 @@ case "$*" in
   *-anv*) cat "$F/macos/netstat_listen.txt" ;;
 esac'
   make_stub "$b" networksetup 'cat "$F/macos/networksetup_ports.txt"'
-  make_stub "$b" ifconfig 'case "$1" in awdl0) cat "$F/macos/ifconfig_awdl0.txt" ;; *) cat "$F/macos/ifconfig_en0.txt" ;; esac'
-  # ARP_FIXTURE overrides the neighbour cache (conflict scenarios)
+  make_stub "$b" ifconfig 'case "$1" in awdl0) cat "$F/macos/ifconfig_awdl0.txt" ;; *) cat "${IFCONFIG_FIXTURE:-$F/macos/ifconfig_en0.txt}" ;; esac'
+  # ARP_FIXTURE overrides the neighbour cache (conflict scenarios);
+  # IFCONFIG_FIXTURE the main interface (another subnet)
   make_stub "$b" arp '
 fx="${ARP_FIXTURE:-$F/macos/arp_an.txt}"
 if [ "$1" = "-n" ]; then grep "($2)" "$fx"; else cat "$fx"; fi'
   make_stub "$b" ndp 'cat "$F/macos/ndp_rn.txt"'
-  make_stub "$b" ipconfig 'cat "$F/macos/ipconfig_getpacket.txt"'
+  # DHCP_FIXTURE overrides the DHCP lease (server-change scenarios)
+  make_stub "$b" ipconfig 'cat "${DHCP_FIXTURE:-$F/macos/ipconfig_getpacket.txt}"'
   # SCUTIL_PROXY_FIXTURE overrides `scutil --proxy` (proxy auto-discovery on)
-  make_stub "$b" scutil 'case "$1" in --dns) cat "$F/macos/scutil_dns.txt" ;; --proxy) cat "${SCUTIL_PROXY_FIXTURE:-$F/macos/scutil_proxy.txt}" ;; esac'
+  make_stub "$b" scutil 'case "$1" in --dns) cat "${SCUTIL_DNS_FIXTURE:-$F/macos/scutil_dns.txt}" ;; --proxy) cat "${SCUTIL_PROXY_FIXTURE:-$F/macos/scutil_proxy.txt}" ;; esac'
   make_stub "$b" system_profiler 'cat "$F/macos/sp_wifi.json"'
   make_stub "$b" networkQuality 'cat "$F/macos/networkquality.json"'
   make_stub "$b" sntp 'echo "+0.012000 +/- 0.003000 time.apple.com 192.0.2.53"'
@@ -192,6 +194,9 @@ new_sandbox() {
   export STUB_LOG NHC_OS_OVERRIDE="$os_name" NHC_SAMPLE_SECS=0
   export XDG_CACHE_HOME="${SANDBOX}/cache" TMPDIR="${SANDBOX}/tmp"
   export NHC_OUI_DB="${SANDBOX}/no-oui-db"
+  # Without this, nhc_tcp_open connects to the real 1.1.1.1:853 through /dev/tcp.
+  make_stub "$STUB_BIN" tcp-probe 'exit "${TCP_PROBE_RC:-0}"'
+  export NHC_TCP_PROBE="${STUB_BIN}/tcp-probe"
   unset NHC_TIER NHC_FORMAT NHC_BASELINE NHC_PEER NHC_SWEEP NHC_NO_EXTERNAL NHC_PRIVILEGED NHC_ONLY \
         NHC_PLAN_ONLY NHC_RECORDS NHC_RUN_DIR NHC_STATE_FILE NHC_OS NHC_LISTENER_ALLOW
 }

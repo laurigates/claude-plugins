@@ -112,8 +112,22 @@ fi
 # asserted rather than assumed.
 VALE_INI="$STYLES/.vale.ini"
 require "$VALE_INI" "write-good.E-Prime = NO" "E-Prime re-enabled or the explicit disable removed"
-if [ -f "$VALE_INI" ] && grep -qE '^BasedOnStyles\s*=.*(write-good|proselint)' "$VALE_INI"; then
-    fail "SEVERITY=ERROR TYPE=third_party_style_loaded FILE=${VALE_INI#"$ROOT_DIR"/} MSG=write-good/proselint loaded via BasedOnStyles; the third-party rules must stay a curated allowlist"
+if [ -f "$VALE_INI" ] && grep -qE '^BasedOnStyles\s*=.*(write-good|proselint|AvoidAIWriting)' "$VALE_INI"; then
+    fail "SEVERITY=ERROR TYPE=third_party_style_loaded FILE=${VALE_INI#"$ROOT_DIR"/} MSG=a third-party style is loaded via BasedOnStyles; the third-party rules must stay a curated allowlist"
+fi
+
+# The two full configs fetch into the same directory, so different package lists
+# would make a run's rules depend on which config synced last.
+LETTER_INI="$STYLES/letter.vale.ini"
+packages_of() { sed -n 's/^Packages *= *//p' "$1" 2>/dev/null; }
+if [ "$(packages_of "$VALE_INI")" != "$(packages_of "$LETTER_INI")" ]; then
+    fail "SEVERITY=ERROR TYPE=package_drift FILE=${LETTER_INI#"$ROOT_DIR"/} MSG=Packages differs from .vale.ini; both configs must name the same packages and versions"
+fi
+# `letter` states a level or NO for every AvoidAIWriting rule the default uses,
+# so a rule added to one config is a decision in the other, not an omission.
+rules_of() { sed -n 's/^\(AvoidAIWriting\.[A-Za-z0-9]*\) *=.*/\1/p' "$1" 2>/dev/null | sort; }
+if [ "$(rules_of "$VALE_INI")" != "$(rules_of "$LETTER_INI")" ]; then
+    fail "SEVERITY=ERROR TYPE=allowlist_drift FILE=${LETTER_INI#"$ROOT_DIR"/} MSG=AvoidAIWriting rules differ from .vale.ini; list every rule in both, with NO where a letter should not be scored on it"
 fi
 
 # --- 4. every House rule links back to its owning rule ----------------------

@@ -2,3 +2,6 @@
 # Third-party styles are fetched, never vendored.
 write-good/
 proselint/
+AvoidAIWriting/
+# The Packages line of the last successful sync, written by prose-check.sh.
+.synced-packages

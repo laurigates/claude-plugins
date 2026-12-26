@@ -1,6 +1,6 @@
 ---
 created: 2026-10-02
-modified: 2026-12-03
+modified: 2026-12-24
 reviewed: 2026-10-02
 paths:
   - "**/agents/**"
@@ -126,6 +126,20 @@ Agent tool with run_in_background: true
 - Later (2.1.323–2.1.325): a prompt that an app marks as not typed no longer reaches workflow agents as the user's request, and Desktop Code-tab workflows pause at a usage limit (2.1.323). Sessions on one machine can send each other about 100,000 messages without a prompt, up from about 20 (2.1.323). Code Mode, an experimental opt-in where Claude writes JavaScript to call its tools, arrived in 2.1.323; 2.1.325 fixed it ignoring `EnterWorktree`.
 - Agent teams (2.1.317): late messages no longer re-create a deleted inbox, an old shutdown approval no longer removes a re-created teammate, and tmux/iTerm2 teammates no longer start in auto mode under a manual-mode lead.
 
+- 2.1.333–2.1.339:
+  - Claude can stop one agent of a running workflow while the others continue (2.1.333), and a workflow's progress survives the session moving to another folder or worktree (2.1.334).
+  - A background subagent that waits on a Monitor wakes when the watch ends (2.1.337). A teammate's permission prompt can be answered over Remote Control (2.1.336).
+  - SDK sessions end background commands, monitors and wakeups once the host is gone and no subagent runs; `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` opts out (2.1.333).
+  - `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` lengthens the default limit of background shell commands in Agent SDK and cloud sessions (2.1.336).
+  - `CLAUDE_CODE_RETRY_WATCHDOG_MAX_SUBAGENT_MODEL_LIMIT_WAIT_MS` lets unattended retry mode end a subagent's wait at some usage limits (2.1.336).
+  - Code Mode has `/fork` and `/background` (2.1.339).
+
+- 2.1.340–2.1.353:
+  - Workflow agents continue from where they stopped after a usage-limit reset or a resume (2.1.352), and a failed or stopped workflow resumes with `p` in `/workflows` (2.1.345). Finished agents do not run again.
+  - `claude -p --output-format json` has `earlier_results`, the answers of earlier turns when background work starts another turn (2.1.353). A CI job that reads only `result` can miss them.
+  - Worktree sessions and subagents no longer refuse ordinary Bash such as loops and `source` (2.1.345).
+  - Claude asks before it uses a worktree of an untrusted repository, such as a submodule (2.1.341).
+
 > **Note (2.1.154)**: `claude agents` accepts `! <command>` to run a shell command as a background session (equivalently `claude --bg --exec '<command>'`). Use it to fire off a one-shot background job from the dashboard without a full interactive session.
 
 ### Dynamic Workflows (`/workflows`, 2.1.154+)
@@ -160,6 +174,10 @@ The background session then edits the working copy directly. Trade-off: concurre
 
 `ExitWorktree` now guards removal itself (2.1.326–2.1.330): it refuses removal while a background subagent or shell may still run in the worktree unless `discard_changes` is passed (2.1.326); it asks before removing a worktree that may hold unsaved work, and is refused in `dontAsk` mode or with nobody to answer unless an allow rule or auto/bypass mode allows it (2.1.327); it and the worktree exit dialog no longer delete a worktree another running session is working in (2.1.330). These match the never-force-remove-a-peer's-worktree rule in `agent-coworker-detection.md`; on an older client the harness offers none of these guards. Worktree-isolated subagents refuse, in any repository, Bash git commands that can rewrite branches shared with the checkout (2.1.326). Worktree creation, `/teleport` and IDE checkouts run git with a stricter `PATH`, so a git filter or helper may need its full path (2.1.326).
 
+
+Later fixes: a worktree is no longer removed when work was just saved in it, a workflow runs in it, or the session was launched in it (2.1.339). Remove at the exit question no longer deletes files or commits made while it was open, and resuming an unchanged worktree keeps an unpushed commit that only its branch holds (2.1.334). Older clients lose that work, so gate removal on the agent's completion (`agent-coworker-detection.md` § Cleanup). Starting several isolated agents at once no longer fails with "failed to read commondir" (2.1.335), and isolated sessions no longer refuse commands that name a path or branch such as `tests/eval` (2.1.337).
+
+A subagent's worktree is no longer deleted when a message arrives as it finishes, and no longer stays locked after its background work ends (2.1.345). Deleting a background session no longer deletes a worktree that another session uses (2.1.346), and removing a worktree no longer deletes the files of a disk or folder mounted inside it (Linux and WSL, 2.1.352).
 
 When `git worktree remove` fails (e.g., gitignored build artifacts or in-progress files in the worktree), the harness used to fall back to `rm -rf` — silently destroying any non-tracked work. As of 2.1.143, the fallback is gone: the cleanup logs the failure and leaves the worktree in place. Inspect manually with `git worktree list` and remove with `git worktree remove --force <path>` once you have rescued any wanted files.
 

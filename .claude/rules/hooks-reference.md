@@ -1,6 +1,6 @@
 ---
 created: 2026-02-26
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-09-16
 paths:
   - ".claude/hooks/**"
@@ -64,6 +64,7 @@ Comprehensive reference for Claude Code hook events, schemas, and patterns. This
 |-------|--------------|-----------------|
 | `Stop` | **Main agent** finishes responding | none |
 | `StopFailure` | The turn ends due to an API error (rate limit, auth failure, etc.) (2.1.78+) | none |
+| `Interrupt` | An interrupt ends the main conversation's turn, where `Stop` does not fire (2.1.335+) | source: `user`, `session`, `system` |
 | `SubagentStart` | A subagent (Task tool) is about to start | subagent type |
 | `SubagentStop` | A **subagent** finishes | none |
 
@@ -232,6 +233,8 @@ When another enabled plugin has the same name, a plugin's hooks are left out; `/
 }
 ```
 
+Tool, permission and `Stop` hooks also get `model` and `context_window.context_window_size` (2.1.345). `UserPromptSubmit` gets `attachments`, the images and documents sent with the prompt, with a file path for each image (2.1.348).
+
 ### SessionStart (resume) — Input (2.1.251+)
 
 As of 2.1.251, a `SessionStart` hook firing with matcher `"resume"` receives additional input describing the session's staleness and the estimated cost of re-warming the prompt cache. The staleness field is `seconds_since_last_response`; the others are listed under [SessionStart input](https://code.claude.com/docs/en/hooks#sessionstart-input).
@@ -303,6 +306,14 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 ```
 
 `background_tasks` and `session_crons` were added in 2.1.145 — they let a `Stop` or `SubagentStop` hook see still-running background tasks and scheduled crons before deciding whether to block the turn (e.g. don't nag about "unfinished work" while a background build is mid-flight).
+
+Since 2.1.339 `last_assistant_message` no longer carries an earlier turn's reply when the turn ended with no text; treat it as possibly missing or empty.
+
+Since 2.1.353 `SubagentStop` can block a subagent that reports through `SubagentHandback`, up to the block cap below, and `last_assistant_message` holds that report. Before, a `SubagentStop` gate on such a subagent did nothing.
+
+### Interrupt (2.1.335+)
+
+`source` is `user` (also when the request does not say who sent it), `session` (Claude in another session) or `system` (a hook, plugin, permission check or service). `reason` is `stop`, `permission_denied`, `rewind` or `other`; optional `via` is `terminal` or `client`. The hook cannot block: its output (except `terminalSequence`), its exit code, `async` and `asyncRewake` are ignored. Default timeout 30 s. It does not run while Claude Code exits, or when queued messages are sent with `Ctrl+Enter`.
 
 ### WorktreeCreate (2.1.50+)
 
@@ -521,6 +532,8 @@ Optionally modify the tool input before execution:
 
 > **Note (2.1.300)**: `updatedInput` from `PreToolUse` and `PermissionRequest` hooks is validated like Claude's own tool input: unknown keys are dropped, and input the tool rejects denies the call. A hook that rewrites input must emit a shape the tool accepts, or its rewrite becomes a denial.
 
+> **Note (2.1.339)**: Direct-API and gateway sessions may warn that hooks which edit tool input will behave differently once auto mode's built-in safety check ends. The changelog does not say what changes. Until it does, do not make a safety property depend on an `updatedInput` rewrite being accepted unreviewed: deny with a reason that names the safe form instead.
+
 ### PostToolUse -- Replace Tool Output (2.1.121+)
 
 `PostToolUse` hooks can replace tool output via `hookSpecificOutput.updatedToolOutput`.
@@ -571,58 +584,7 @@ cannot detect a contract change (`.claude/rules/regression-testing.md`).
 
 From a command hook, `{"decision": "block", "reason": "…"}` adds the reason next to the tool result and the turn continues; Claude still sees the original output. The tool has already run, so nothing is undone.
 
-`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). On the command hooks here that carry it, it has no documented effect.
-
-### Hook JSON Output — `terminalSequence` (2.1.141+)
-
-Any hook can emit a `terminalSequence` field to send a terminal control sequence to the user's display — desktop notifications (OSC 9), window titles (OSC 0/2), or bells (`\a`) — without a controlling terminal:
-
-```json
-{
-  "terminalSequence": "]9;Build finished"
-}
-```
-
-Useful for `Stop`, `SubagentStop`, and `TaskCompleted` hooks that want to surface completion to the user even when Claude Code is running in a daemonised or backgrounded process.
-
-### MessageDisplay — Transform or Hide a Message (2.1.152+)
-
-`MessageDisplay` hooks fire for each batch of text about to be rendered (`delta`, with `index` and `final`), letting a hook replace the displayed batch via `hookSpecificOutput`:
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "MessageDisplay",
-    "displayContent": "Redacted summary shown to the user"
-  }
-}
-```
-
-Return nothing (exit 0) to display the message unchanged. This affects only what the user sees — it does not alter the message in the transcript or what the model later replays.
-
-### PermissionRequest -- Auto Approve/Deny (2.1.50+)
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PermissionRequest",
-    "decision": {"behavior": "allow"}
-  }
-}
-```
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PermissionRequest",
-    "decision": {"behavior": "deny", "message": "Operation not permitted in this environment"}
-  }
-}
-```
-
-A top-level `{"decision": "approve"}` is ignored, and exit code 2 is not a decision on this event.
-
-> **Note (2.1.299, 2.1.300; Cowork)**: Under Cowork auto mode a `PermissionRequest` hook can no longer approve shell commands or subagents (2.1.299), and a `setMode` update in a `PermissionRequest` allow is ignored (2.1.300).
+`continueOnBlock` (2.1.139+) is documented for **prompt hooks** only: there an `ok: false` ends the turn unless `continueOnBlock: true` is set (`prompt-agent-hooks.md`). For advice on a tool call that succeeded, use `hookSpecificOutput.additionalContext` instead: the harness labels a block "hook blocking error".
 
 ### Stop / SubagentStop — Block or Allow
 
@@ -650,65 +612,12 @@ As of 2.1.163, `Stop` and `SubagentStop` hooks can return `hookSpecificOutput.ad
 
 Use it for soft nudges that should steer the next turn without the friction (and the `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` accounting) of a blocking decision. Like any model-visible output it replays each turn — keep it short and self-extinguishing (see Transcript Replay Cost).
 
-### SubagentStart — Add Context
+### Other Events
 
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SubagentStart",
-    "additionalContext": "Follow the security guidelines for this task"
-  }
-}
-```
+The output shapes of `terminalSequence` (any event), `MessageDisplay`, `PermissionRequest`, `SubagentStart`, `SessionStart` (including `reloadSkills` and `sessionTitle`), `TaskCompleted`, `Elicitation` and `PreSkillShellCommand` are in [`docs/rules/hooks-reference.md`](../../docs/rules/hooks-reference.md).
 
-The text is added before the subagent's first prompt. A hook cannot block the subagent or rewrite its prompt here.
-
-### SessionStart — Inject Context
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SessionStart",
-    "additionalContext": "Branch: main\nUncommitted: 0 files\nTests: passing"
-  }
-}
-```
-
-As of 2.1.152, `SessionStart` hooks accept two more `hookSpecificOutput` fields:
-
-```json
-{
-  "hookSpecificOutput": {
-    "hookEventName": "SessionStart",
-    "reloadSkills": true,
-    "sessionTitle": "Auth refactor — PR #482"
-  }
-}
-```
-
-| Field | Effect |
-|-------|--------|
-| `reloadSkills` | `true` re-scans skill directories in the same session — picks up skills installed or edited after the session began, without a restart |
-| `sessionTitle` | Sets the session title on startup and resume |
-
-### TaskCompleted — Gate Completion (2.1.50+)
-
-```json
-{
-  "decision": "block",
-  "reason": "Tests must pass before this task is accepted. Run: npm test"
-}
-```
-
-### Elicitation — Accept, Decline, or Cancel (2.1.76+)
-
-```json
-{ "action": "accept", "content": { } }
-{ "action": "decline" }
-{ "action": "cancel" }
-```
-
-Exit code 2 also declines. Return nothing to show dialog to user. `{"decision":"block"}` from an Elicitation or ElicitationResult hook declines too; before 2.1.284 it was ignored.
+- A `PermissionRequest` hook decides with `hookSpecificOutput.decision.behavior` (`allow` / `deny`). A top-level `{"decision": "approve"}` is ignored, and exit code 2 is not a decision on this event.
+- `PreSkillShellCommand` can only refuse a command: exit 2 or `permissionDecision: "deny"`. `ask`, `defer` and any `updatedInput` refuse it too.
 
 ---
 
@@ -817,11 +726,15 @@ HTTP hooks send hook data to a URL endpoint instead of executing a shell command
 
 The HTTP endpoint returns the same JSON schema as command hooks for the given event. Non-2xx responses are treated as hook failures.
 
+### Hosts under the Bash sandbox (2.1.339+)
+
+With the Bash sandbox on, list each hook URL's host in `sandbox.network.allowedDomains`. 2.1.339 changed how HTTP hooks are sent behind a company proxy, and on self-hosted runners with `--proxy-authorization-*`, so a hook whose host is missing there can stop working on upgrade.
+
 ---
 
 ## Async Hooks
 
-Command hooks can run asynchronously with `async: true`. Async hooks fire-and-forget — they do not block the operation and their exit code is ignored.
+Command hooks can run asynchronously with `async: true`. Async hooks fire-and-forget — they do not block the operation. An async hook that exits with code 2 sends its message to Claude afterwards, and other failures are shown to the user (2.1.345; silent before).
 
 ```json
 {
@@ -860,6 +773,8 @@ Useful for `SessionStart` setup scripts or one-time validation checks. Since 2.1
 ## Hooks in Skill/Agent Frontmatter
 
 Skills and agents can define scoped hooks in their YAML frontmatter. These hooks are only active when the skill/agent is loaded. Skill hooks count toward the per-source cap of 1,024 hooks and 16,384 matcher characters (2.1.304; top of this file).
+
+**They cannot approve in auto mode** (2.1.345): an `allow` from a skill, command or agent hook is ignored there. Put an approving hook in `plugin.json` or settings; blocking still works from frontmatter.
 
 ### Skill Frontmatter Hooks
 
@@ -916,6 +831,8 @@ if [ -n "$CLAUDE_ENV_FILE" ]; then
 fi
 exit 0
 ```
+
+`SessionStart` also fires on resume and compaction. Before 2.1.347 an appending hook added its lines again each time, which could make every Bash command fail. Write lines that are safe to repeat, or check for the line first.
 
 ### `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` (2.1.74+)
 
@@ -1045,6 +962,7 @@ Exit code 2 blocks even when the hook's stdout JSON fails schema validation (2.1
 | `PermissionRequest` | Tool | 2.1.50 |
 | `Stop` | Agent | |
 | `StopFailure` | Agent | 2.1.78 |
+| `Interrupt` | Agent | 2.1.335 |
 | `SubagentStart` | Agent | |
 | `SubagentStop` | Agent | |
 | `WorktreeCreate` | Worktree | 2.1.50 |

@@ -4,8 +4,8 @@ description: MCPServer/FastMCP authoring for Python MCP servers — tools, resou
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(uv *), Bash(pytest *)
 created: 2026-06-17
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-24
+reviewed: 2026-12-24
 ---
 
 # MCP Server Authoring
@@ -63,7 +63,14 @@ the [migration guide](https://py.sdk.modelcontextprotocol.io/v2/migration/).
 # src/my_server/__init__.py
 from mcp.server.mcpserver import MCPServer
 
-mcp = MCPServer("my-server")  # the name surfaced to the client
+mcp = MCPServer(
+    "my-server",  # the name surfaced to the client
+    instructions=(
+        "Product catalog. Search here for item ids, prices and stock. "
+        "Call list_item_ids before any tool that takes an item id. "
+        "Ask the user before the first write in a session."
+    ),
+)
 
 def main() -> None:
     mcp.run()  # defaults to stdio transport
@@ -74,17 +81,28 @@ not where logic lives. Keep business logic in plain, separately-tested modules
 the tools call. Decorators that accrete logic become untestable — you end up
 needing a live MCP client to exercise a pure computation.
 
+**Why `instructions=`**: it carries the rules that span tools (what the server is
+for, call order, when to ask the user), which no single tool description can.
+Clients that defer tool schemas load it at session start, so it also decides
+whether the model looks for your tools at all. Put the important part first:
+Claude Code cuts it at 4,096 characters (2,048 before 2.1.296).
+
 ### Step 3 — Add a tool
 
 A tool is an action or computation the model invokes. Write it as a typed,
 docstringed plain function, then decorate it:
 
 ```python
+from mcp.types import ToolAnnotations
+
 from my_server.catalog import list_items  # plain, tested module
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def list_catalog(active_only: bool = True) -> list[dict]:
-    """List catalog items, only the active ones by default."""
+    """List catalog items, only the active ones by default.
+
+    Not for stock levels: use get_stock.
+    """
     return list_items(active_only=active_only)
 ```
 
@@ -95,7 +113,33 @@ validate against, and an unannotated parameter is published as a string.
 
 **Why the docstring is user-facing**: the whole docstring becomes the description
 the model reads when *selecting* the tool. Open with the intent ("List catalog
-items") and keep implementation notes in comments.
+items"), say when *not* to use the tool and what to use instead, and keep
+implementation notes in comments.
+
+**Why annotations**: they let a client tell a lookup from a delete. Set them on
+every tool: unset, the spec reads a tool as destructive, but Claude Code reads an
+`always_ask` tool as not destructive.
+
+| Annotation | Set it when the tool | Claude Code uses it to |
+|---|---|---|
+| `read_only_hint=True` | Changes nothing | Run calls in parallel, repeat a call after a lost connection |
+| `destructive_hint=True` / `False` | May overwrite or delete / only adds | Send an `always_ask` tool's call to the Agent SDK callback instead of letting auto mode approve it (`True`) |
+| `idempotent_hint=True` | Can be called twice with the same arguments safely | Repeat a call after a lost connection |
+
+Annotations are hints that a client may ignore. A write that needs a check gets it
+on the server: a `preview_*` tool returns the change and a token, and `apply_*`
+refuses without it ([references/write-confirmation.md](references/write-confirmation.md)).
+
+**Why a `list_*` tool for every name the model would guess**: a guessed category
+or id that matches nothing returns an empty result, which reads as "there are
+none". Offer the valid values as a tool, and refuse an unknown name instead of
+returning zero rows.
+
+**Why a large result is not returned whole**: it fills the model's context, and
+clients cut it or move it to a file (Claude Code: over 25,000 tokens or 50,000
+characters). Return a summary with an id and a tool that narrows it, or a
+`ResourceLink` to the full data
+([REFERENCE.md](REFERENCE.md#large-results)).
 
 **Why you fail loudly**: raise `ToolError` with a message the model can act on.
 Returning a sentinel (`None`, `{"error": ...}`) forces the model to interpret an
@@ -107,6 +151,7 @@ from mcp.server.mcpserver.exceptions import ToolError  # standalone: fastmcp.exc
 raise ToolError(f"unknown category {name!r}; use one of {sorted(CATEGORIES)}")
 ```
 
+Name what to correct and where to find it, so the next call can succeed.
 SDK 2.x hides the text of an unexpected exception: the model sees only
 `Error executing tool <name>`, so a `ValueError` message never reaches it.
 
@@ -200,7 +245,12 @@ guards against:
 
 - [ ] Entrypoint is a console script (`uvx <server>` runs it) — else a consumer's `.mcp.json` can't launch it.
 - [ ] Every tool parameter and return is type-annotated — else the published schema calls every parameter a string.
-- [ ] Every tool's docstring opens with intent — else tool selection degrades.
+- [ ] Every tool's docstring opens with intent and says when not to use it — else tool selection degrades.
+- [ ] Every tool sets `ToolAnnotations` (`read_only_hint`, or `destructive_hint` and `idempotent_hint`) — else a client cannot tell a lookup from a delete.
+- [ ] Writes worth checking go through a `preview_*` / `apply_*` token pair, and approval waits fail closed — else the only gate is a client feature that may be missing ([references/write-confirmation.md](references/write-confirmation.md)).
+- [ ] `instructions=` states what the server is for and the rules that span tools — else no tool description can carry them.
+- [ ] Every name a tool takes can be listed, and an unknown one is refused — else a wrong guess reads as "no results".
+- [ ] Large results return an id or `ResourceLink` plus a narrowing tool — else the client truncates them.
 - [ ] Tools raise `ToolError` on bad input (no sentinel returns, no bare `ValueError`) — else the model gets ambiguous data or a masked error.
 - [ ] Unit tests cover the plain functions; the live-backend path is a single `integration`-marked test — else the fast gate is slow and flaky.
 - [ ] `uv run ruff check . && uv run pytest -m "not integration"` is green — the fast quality gate.
@@ -231,6 +281,9 @@ For the full primitive/transport reference, packaging, and the SDK inspector, se
 | Remote launch | `mcp.run(transport="streamable-http")` |
 | Input schema | Type hints on every parameter |
 | Tool description | The docstring |
+| Lookup or write | `@mcp.tool(annotations=ToolAnnotations(...))` |
+| Rules across tools | `MCPServer(name, instructions="…")` |
+| Checked write | `preview_*` + `apply_*(token)` |
 | Error the model can read | `raise ToolError("…")` |
 
 ## Related

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.24.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.23.1...evaluate-plugin-v1.24.0) (2026-12-25)
+
+
+### Features
+
+* **adapters:** support OpenCode 2 and keep user agents on install ([#4215](https://github.com/laurigates/claude-plugins/issues/4215)) ([dbff0e1](https://github.com/laurigates/claude-plugins/commit/dbff0e11c4957e9b8db4a5620c87addf049eba37))
+
+## [1.23.1](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.23.0...evaluate-plugin-v1.23.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing-plugin:** keep every edit apart and leave linked files alone in teeth-check.py ([2393206](https://github.com/laurigates/claude-plugins/commit/23932069979b43c40e20677af6eefacb57051d7d))
+
 ## [1.23.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.22.4...evaluate-plugin-v1.23.0) (2026-12-23)
 
 

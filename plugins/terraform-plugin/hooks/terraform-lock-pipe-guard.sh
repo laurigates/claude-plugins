@@ -23,7 +23,10 @@
 #   NUDGE (exit 0)  a wrapper (`just plan`, `make plan`, `mise run tf:plan`,
 #                   `terragrunt plan`, `task plan`) piped the same way. The
 #                   recipe body is not visible here, so the hook warns through
-#                   additionalContext and lets the command run.
+#                   additionalContext and lets the command run. A program this
+#                   hook does not know, given the command as plain words
+#                   (`somerunner tofu plan | head`), is nudged too: it may be a
+#                   runner, or the words may be data (#3992).
 #   ALLOW           everything else, silently.
 #
 # Not lock-taking, so never flagged: `-lock=false`, `state list|show|pull`,
@@ -50,9 +53,8 @@
 # Known gaps: a tofu stage that is not the last command of a group before the
 # pipe (`(tofu plan; echo done) | head`), process substitution (`grep -m1 x <(
 # tofu plan)`), readers other than head/sed/grep (`awk 'NR==5{exit}'`, `rg -m`),
-# a program name assembled from an expansion, and an unlisted runner that takes
-# its command without a `--` separator (`somerunner tofu plan | head`). The
-# `--` rule over-blocks `echo -- tofu plan | head`.
+# and a program name assembled from an expansion. The `--` rule over-blocks
+# `echo -- tofu plan | head`.
 #
 # FAIL OPEN where ast-grep is absent, as validate-terraform-apply.sh and
 # bash-antipatterns.sh do: a PreToolUse hook that hard-fails without its parser
@@ -72,8 +74,7 @@ COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT" 2>/dev/null || true)
 if [ -z "$COMMAND" ]; then exit 0; fi
 
 # Cheap text pre-filter: no `|`, or no tofu/terraform/wrapper word anywhere,
-# means nothing can match. The node-containment pass below is quadratic in the
-# number of command nodes, so a long unrelated script must not pay for it.
+# means nothing can match, so a long unrelated script skips the parse.
 case $COMMAND in *'|'*) ;; *) exit 0 ;; esac
 if ! [[ $COMMAND =~ tofu|terraform|terragrunt|just|make|mise|task ]]; then exit 0; fi
 
@@ -102,7 +103,7 @@ BACKSLASH=$'\\'
 command_ranges() {
     printf '%s' "$1" \
         | "$ASTGREP" scan --inline-rules "$AST_RULE" --stdin --json=compact 2>/dev/null \
-        | jq -r 'sort_by(.range.byteOffset.start) | .[] | "\(.range.byteOffset.start) \(.range.byteOffset.end)"' 2>/dev/null \
+        | jq -r 'sort_by(.range.byteOffset.start, -.range.byteOffset.end) | .[] | "\(.range.byteOffset.start) \(.range.byteOffset.end)"' 2>/dev/null \
         || true
 }
 
@@ -238,16 +239,29 @@ LOCK_SUB=""
 # command. So `echo tofu plan` and `find terraform -name plan` are data, while
 # `fnox exec --only TF_TOKEN -- tofu plan` is not.
 PREFIX_RUNNERS=" timeout env sudo doas nice ionice time command exec xargs watch nohup stdbuf chrt taskset fnox aws-vault doppler op dotenvx dotenv direnv sops chamber envchain with-contenv ssh docker podman vault-env gcloud-env "
+# Programs that take words as data, so `tofu plan` among their arguments runs
+# nothing. Any other unlisted program may be a runner: `lock_op any` drops the
+# command-position rule for it, and the caller nudges instead of blocking.
+DATA_PROGRAMS=" echo printf cat head tail less more bat find fd ls tree grep egrep fgrep rg ag ack ast-grep sg git gh sed awk jq yq sort uniq wc cut tr diff man tldr which type whereis hash alias touch mkdir cp mv rm ln cd pushd test [ : chmod chown chgrp stat file du df tar zip unzip rsync ps pgrep pkill kill basename dirname realpath kubectl export declare local readonly set unset read say notify-send brew apt apt-get dnf pacman "
 lock_op() {
+    local any=${1:-}
     local n=${#TOK_VAL[@]} i j k prog sub first=0 runner=0
     while [ "$first" -lt "$n" ] && [[ ${TOK_VAL[first]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
         first=$((first + 1))
     done
     [ "$first" -lt "$n" ] || return 1
     case $PREFIX_RUNNERS in *" ${TOK_VAL[first]##*/} "*) runner=1 ;; esac
+    if [ "$any" = any ]; then
+        case $DATA_PROGRAMS in *" ${TOK_VAL[first]##*/} "*) return 1 ;; esac
+        WRAP_PROG=${TOK_VAL[first]##*/}
+        # tree-sitter reads `X=1 2>/dev/null; tofu plan` as one command, so
+        # the first word can be a redirect target.
+        [[ $WRAP_PROG =~ ^[A-Za-z0-9_.+-]+$ ]] || WRAP_PROG="first"
+    fi
     for ((i = first; i < n; i++)); do
         [ "$i" -eq "$first" ] || [ "$runner" = 1 ] \
-            || [ "${TOK_VAL[i - 1]}" = "--" ] || continue
+            || [ "${TOK_VAL[i - 1]}" = "--" ] \
+            || { [ "$any" = any ] && [ "${TOK_Q[i]}" = 0 ]; } || continue
         prog=${TOK_VAL[i]##*/}
         if [ "$prog" != "tofu" ] && [ "$prog" != "terraform" ]; then continue; fi
         # Skip global options (-chdir=…).
@@ -398,7 +412,7 @@ REENTER=()
 scan_snippet() {
     local snip=$1
     local -a S=() E=() TXT=() CONT=()
-    local s e i j m n best len
+    local s e i j m n
     while read -r s e; do
         [ -n "$s" ] || continue
         S+=("$s")
@@ -408,21 +422,18 @@ scan_snippet() {
     m=${#S[@]}
     [ "$m" -gt 0 ] || return 0
 
-    # Innermost enclosing command node of each node, or -1.
+    # Innermost enclosing command node of each node, or -1. Nodes come sorted
+    # by start, wider first, and nodes of one tree nest or are disjoint, so the
+    # open ancestors form a stack and one pass finds every parent (#3992).
+    local -a STACK=()
+    local top=0
     for ((i = 0; i < m; i++)); do
-        best=-1
-        len=-1
-        for ((j = 0; j < m; j++)); do
-            [ "$j" -ne "$i" ] || continue
-            if [ "${S[j]}" -le "${S[i]}" ] && [ "${E[j]}" -ge "${E[i]}" ] \
-                && { [ "${S[j]}" -ne "${S[i]}" ] || [ "${E[j]}" -ne "${E[i]}" ]; }; then
-                if [ "$best" -eq -1 ] || [ $((E[j] - S[j])) -lt "$len" ]; then
-                    best=$j
-                    len=$((E[j] - S[j]))
-                fi
-            fi
+        while [ "$top" -gt 0 ] && [ "${E[STACK[top - 1]]}" -le "${S[i]}" ]; do
+            top=$((top - 1))
         done
-        CONT+=("$best")
+        if [ "$top" -gt 0 ]; then CONT+=("${STACK[top - 1]}"); else CONT+=(-1); fi
+        STACK[top]=$i
+        top=$((top + 1))
     done
 
     local kind stage cur next nxt
@@ -445,6 +456,8 @@ scan_snippet() {
         if lock_op; then
             kind="direct"
         elif wrapper_op; then
+            kind="wrapper"
+        elif lock_op any; then
             kind="wrapper"
         fi
         [ -n "$kind" ] || continue
@@ -489,7 +502,7 @@ for a lock whose Who is your own user@host. See terraform-plugin's
 infrastructure-terraform skill."
                 fi
                 if [ -z "$NUDGE_MSG" ]; then
-                    NUDGE_MSG="TERRAFORM STATE LOCK (nudge): '$stage' is piped into an early-closing reader ($READER). If that $WRAP_PROG recipe runs tofu/terraform plan, apply, refresh or import, the reader's early exit kills it with SIGPIPE mid-run and can orphan the remote state lock, which then blocks every later plan and CI apply until a manual force-unlock. This hook cannot see the recipe body, so the command runs. Safer: \`mkdir -p tmp && $stage > tmp/tf-output.txt 2>&1\`, then open tmp/tf-output.txt with the Read tool."
+                    NUDGE_MSG="TERRAFORM STATE LOCK (nudge): '$stage' is piped into an early-closing reader ($READER). If that $WRAP_PROG command runs tofu/terraform plan, apply, refresh or import, the reader's early exit kills it with SIGPIPE mid-run and can orphan the remote state lock, which then blocks every later plan and CI apply until a manual force-unlock. This hook cannot see what it runs, so the command is let through. Safer: \`mkdir -p tmp && $stage > tmp/tf-output.txt 2>&1\`, then open tmp/tf-output.txt with the Read tool."
                 fi
                 break
             fi

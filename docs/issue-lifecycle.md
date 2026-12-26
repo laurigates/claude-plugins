@@ -50,7 +50,9 @@ The three Claude-written monthly reports (`agentic-audit`, `golden-set-eval`,
 calls the run's Claude step was denied, or one line saying none were.
 [`scripts/claude-denials-section.sh`](../scripts/claude-denials-section.sh)
 writes it from the step's execution file, so the list stays readable after the
-45-day transcript artifact expires (#3661).
+45-day transcript artifact expires (#3661). The `golden-set-eval` report has one
+such list per canary, as `#### Denied tool calls` inside the canary's section,
+because each canary runs in a job of its own (#4031).
 
 ## How the supersede rule runs
 

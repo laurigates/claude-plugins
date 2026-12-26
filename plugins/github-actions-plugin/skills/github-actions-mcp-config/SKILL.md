@@ -25,7 +25,7 @@ Expert knowledge for configuring MCP (Model Context Protocol) servers in GitHub 
 | Rule | What happens otherwise |
 |------|------------------------|
 | Name the server's tools in `--allowedTools` (`mcp__<server>__*`) | The server starts, but each call waits on auto mode's safety review, or is denied under `acceptEdits`/`default` |
-| Quote each rule, or one comma-separated list: `--allowedTools 'Bash(npm *)' 'mcp__db__*'` | Unquoted, `Bash(npm *)` splits at the space |
+| Pass `--allowedTools` as one quoted, comma-separated value: `--allowedTools 'Bash(npm *),mcp__db__*'` | Unquoted, `Bash(npm *)` splits at the space; since Claude Code 2.1.333 some lists given as several values stop the launch |
 | Comments go on their own line | An inline `#` drops every later argument |
 | No apostrophe inside `--mcp-config '…'` JSON, secrets included | The quote ends early and the JSON breaks |
 | Inline JSON or a config file, not both | The action merges inline JSON with its own servers; a file path given beside it can be dropped |
@@ -53,7 +53,7 @@ Expert knowledge for configuring MCP (Model Context Protocol) servers in GitHub 
           }
         }
       }'
-      --allowedTools 'mcp__tracker__*' 'mcp__postgres__*'
+      --allowedTools 'mcp__tracker__*,mcp__postgres__*'
 ```
 
 Pass credentials through `env`, not `args`: arguments show in process listings.
@@ -90,7 +90,7 @@ covers.
 ```yaml
 claude_args: |
   --permission-mode acceptEdits
-  --allowedTools 'Bash(npm test *)' 'Bash(npm run lint *)' 'Bash(pre-commit run *)'
+  --allowedTools 'Bash(npm test *),Bash(npm run lint *),Bash(pre-commit run *)'
 ```
 
 ### Allow Build Commands with Restrictions
@@ -121,7 +121,7 @@ jobs:
           additional_permissions: |
             actions: read
           claude_args: |
-            --allowedTools 'Bash(gh run view *)' 'Bash(gh run list *)'
+            --allowedTools 'Bash(gh run view *),Bash(gh run list *)'
 ```
 
 ## Tool Permission Reference

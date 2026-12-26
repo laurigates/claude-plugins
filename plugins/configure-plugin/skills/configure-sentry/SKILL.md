@@ -1,9 +1,9 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2026-12-24
 reviewed: 2026-12-23
 description: "Sentry error tracking setup. Use when installing the Sentry SDK, fixing hardcoded DSNs, or adding source map upload for frontend, Next.js, Node, or Python."
-allowed-tools: Glob, Grep, Read, Write, Edit, Bash(find *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
+allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(rg *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--type <frontend|nextjs|python|node>]"
 argument-hint: "[--check-only] [--fix] [--type <frontend|nextjs|python|node>]"
 name: configure-sentry
@@ -32,12 +32,12 @@ Check and configure Sentry error tracking integration against project standards.
 - Pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml'`
 - Requirements.txt: !`find . -maxdepth 1 -name 'requirements.txt'`
 - Project standards: !`find . -maxdepth 1 -name '.project-standards.yaml' -type f`
-- Sentry in package.json: !`find . -maxdepth 1 -name 'package.json' -exec grep -o '"@sentry/[^"]*"' {} +`
-- Sentry in pyproject.toml: !`find . -maxdepth 1 -name 'pyproject.toml' -exec grep 'sentry' {} +`
+- Sentry in package.json: !`grep -so '"@sentry/[^"]*"' package.json || true`
+- Sentry in pyproject.toml: !`grep -s 'sentry' pyproject.toml || true`
 - Sentry init files: !`find . -maxdepth 3 -name "*sentry*" -type f`
 - Next.js config: !`find . -maxdepth 1 -name 'next.config.*'`
 - Instrumentation files: !`find . -maxdepth 2 -name 'instrument*' -not -path './node_modules/*' -type f`
-- Env files referencing DSN: !`find . \( -name '.env*' -o -path '*/.github/workflows/*' \) -type f -exec grep -l 'SENTRY_DSN' {} +`
+- Env files referencing DSN: !`grep -rls 'SENTRY_DSN' .env .env.example .env.local .env.production .github/workflows || true`
 - CI workflows: !`find . -maxdepth 3 -path '*/.github/workflows/*' -name '*.y*ml'`
 
 **Skills referenced**: `sentry` (MCP server for Sentry API)

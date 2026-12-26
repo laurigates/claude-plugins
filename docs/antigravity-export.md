@@ -127,6 +127,8 @@ Run:
 just install-antigravity-agents   # projects and installs all 21 marketplace subagents
 ```
 
+An agent of your own with the name of ours is left alone and listed as `KEPT=`.
+
 ### Frontmatter Mapping
 
 | Claude Code (`<name>.md`) | Antigravity CLI (`agent.md`) | Notes |
@@ -170,7 +172,7 @@ If the variable has no path after it, or the path exists in zero or several skil
 The hook runner sequentially evaluates the proven safety allowlist:
 - `branch-protection.sh`: Blocks direct commits and pushes on the default branch.
 - `secret-protection.sh`: Blocks reads and command dumps of secrets (`.env`, SSH keys, credentials).
-- `repo-deletion-safety.sh`: Blocks `rm -rf` on repos with uncommitted/unpushed work.
+- `repo-deletion-safety.sh`: Blocks `rm -rf` on repos whose history exists nowhere else, and asks when a local branch was never pushed.
 - `branch-base-guard.sh`: Confirms before branching off a stale base.
 - `validate-pr-issue-links.sh`: Enforces issue closing keywords.
 - `validate-terraform-apply.sh`: Blocks `-auto-approve` without saved plan.
