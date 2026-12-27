@@ -65,6 +65,31 @@ model passed those cases without it (one Haiku run apart). Either the skills add
 nothing to what the models know, or the cases do not ask for what they add. They
 are the first candidates for a cut-and-remeasure (#2144).
 
+## Shortening two skills
+
+Measured 2026-12-27 for #2144, at medium effort, on eight harder cases
+(`gca-006` to `gca-009`, `jq-005` to `jq-008`), three passes.
+
+Neither `git-cli-agentic` nor `jq-json-processing` changed a result: 143 of 143
+finished runs passed, with and without the skill, on all three models. One Opus
+run without the skill hit its cost cap. `git-cli-agentic` was then cut from 8,647
+to about 4,500 characters and run on all nine of its cases, three passes.
+All 80 graded runs passed; the grader failed on the other one, and three new
+runs of that case passed.
+
+Average list price per run of `git-cli-agentic` on the four harder cases, 12 runs each:
+
+| Model | No skill | Before the cut | After the cut |
+|---|---|---|---|
+| Opus 5.6 | $0.100 | $0.165 | $0.154 |
+| Sonnet 5.6 | $0.052 | $0.086 | $0.076 |
+| Haiku 5.5 | $0.0037 | $0.0055 | $0.0051 |
+
+The cut saves 7 to 11% of a run that loads the skill. Most of the extra cost
+over no skill remains, so for these tasks not loading the skill is
+the larger saving. Weaker local models (pi, OpenCode) were not tested, and they
+are where the skill may still help.
+
 ## Agents
 
 | Agent | Model | Effort | Passed | Cost per run | Seconds per run |
@@ -123,3 +148,12 @@ $141 at list price of the $250 approved.
 | [51959563573](https://github.com/laurigates/claude-plugins/actions/runs/51959563573) | Skills, pass 2 | $41.01 |
 | [51962704223](https://github.com/laurigates/claude-plugins/actions/runs/51962704223) | Skills, pass 3 | $41.11 |
 | [51958109443](https://github.com/laurigates/claude-plugins/actions/runs/51958109443), [51961649443](https://github.com/laurigates/claude-plugins/actions/runs/51961649443) | Agents, three passes | $4.31 |
+
+Shortening two skills: $18.88 of the $30 approved.
+
+| Run | Content | Cost |
+|---|---|---|
+| [52074285998](https://github.com/laurigates/claude-plugins/actions/runs/52074285998) | First pass, not counted: cases without a project folder | $3.12 |
+| [52075458092](https://github.com/laurigates/claude-plugins/actions/runs/52075458092) | With and without both skills, three passes | $9.59 |
+| [52088136082](https://github.com/laurigates/claude-plugins/actions/runs/52088136082) | Shortened `git-cli-agentic`, three passes | $5.74 |
+| [52089108242](https://github.com/laurigates/claude-plugins/actions/runs/52089108242) | One case again after a grader error | $0.43 |
