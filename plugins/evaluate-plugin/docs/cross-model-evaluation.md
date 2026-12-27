@@ -141,6 +141,10 @@ without `model:` and `effort:` pins: a pinned skill would otherwise run on its o
 model in every column. The manual workflow
 `.github/workflows/model-comparison.yml` runs it with one job per skill.
 
+To measure a cut to a skill, compare it with the version before it: run the
+shortened skill with `--arms with_skill`, because the baseline does not change,
+and use `--cases` to leave out cases that every arm passes.
+
 An agent is compared with `--skills plugin/agents/name`, or `agents` for all that
 have cases. The cases are in `agent-evals/<name>.json`, in the evals.json format,
 with their projects under `agent-evals/fixtures/`. The session runs as the agent

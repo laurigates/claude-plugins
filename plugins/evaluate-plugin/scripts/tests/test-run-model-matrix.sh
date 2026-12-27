@@ -21,6 +21,8 @@
 #       note; a skill that fails to load and a session that read the checkout are
 #       errors, not results
 #   (k) an agent runs as the session, unpinned, with its own turn limit and one arm
+#   (l) --arms and --cases run a part of the cells; a pattern that matches no
+#       case exits 2
 #   (i) a token in an answer never reaches the results file
 set -uo pipefail
 
@@ -260,6 +262,17 @@ unset CLAUDE_CODE_OAUTH_TOKEN
 check "(i) the run finished" 0 "$code"
 check "(i) the sign-in token is removed" 0 "$(grep -c "$fake_token" "$results" || true)"
 check "(i) a key after a newline is removed" 0 "$(grep -c "$shape" "$results" || true)"
+
+# ---------------------------------------------------------------- (l) filters
+dry() { python3 "$runner" run --repo-root "$repo" --models a --efforts low --budget-usd 1 --results "$sandbox/dry" --dry-run "$@" 2>&1; }
+first="$(jq -r '.evals[0].id' "$skills/greet/evals.json")"
+greet_cases="$(jq '.evals | length' "$skills/greet/evals.json")"
+check "(l) one arm runs each case once" "cells=$greet_cases kept=0 to_run=$greet_cases" "$(dry --skills demo-plugin/greet --arms with_skill)"
+check "(l) one case runs in both arms" "cells=2 kept=0 to_run=2" "$(dry --skills demo-plugin/greet --cases "$first")"
+dry --skills demo-plugin/greet --cases 'nope-*' >/dev/null; check "(l) a pattern without a case exits 2" 2 "$?"
+dry --arms agent >/dev/null; check "(l) an unknown arm exits 2" 2 "$?"
+check "(l) plan gives the budget to the chosen skill" "demo-plugin/greet true" \
+  "$(python3 "$runner" plan --repo-root "$repo" --skills demo-plugin/greet --cases "$first" --models a --budget-usd 10 2>/dev/null | jq -r '.include[] | "\(.skill) \(.budget == 10)"')"
 
 echo "$pass_count passed, $fail_count failed"
 [ "$fail_count" -eq 0 ]

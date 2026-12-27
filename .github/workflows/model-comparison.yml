@@ -29,6 +29,14 @@ on:
         description: 'all (golden-set skills), agents, or comma-separated plugin/skill or plugin/agents/name'
         default: 'all'
         type: string
+      arms:
+        description: 'with_skill, baseline or both, comma-separated'
+        default: 'with_skill,baseline'
+        type: string
+      cases:
+        description: 'Case ids or globs, comma-separated; empty for all'
+        default: ''
+        type: string
       pass:
         description: 'Pass number; each pass is an independent repeat'
         default: '1'
@@ -59,6 +67,8 @@ concurrency:
 env:
   MODELS: ${{ inputs.models }}
   EFFORTS: ${{ inputs.efforts }}
+  ARMS: ${{ inputs.arms }}
+  CASES: ${{ inputs.cases }}
   PASS: ${{ inputs.pass }}
   RUNNER_SCRIPT: plugins/evaluate-plugin/scripts/run_model_matrix.py
 
@@ -86,7 +96,8 @@ jobs:
             exit 1
           fi
           matrix="$(python3 "$RUNNER_SCRIPT" plan --skills "$SKILLS" --models "$MODELS" \
-            --efforts "$EFFORTS" --passes "$PASS" --budget-usd "$BUDGET")"
+            --efforts "$EFFORTS" --arms "$ARMS" --cases "$CASES" \
+            --passes "$PASS" --budget-usd "$BUDGET")"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   compare:
@@ -150,7 +161,8 @@ jobs:
             mapfile -t earlier < <(find earlier -name '*.jsonl' | sort)
           fi
           python3 "$RUNNER_SCRIPT" run --skills "$SKILL" --models "$MODELS" \
-            --efforts "$EFFORTS" --passes "$PASS" --budget-usd "$BUDGET" \
+            --efforts "$EFFORTS" --arms "$ARMS" --cases "$CASES" \
+            --passes "$PASS" --budget-usd "$BUDGET" \
             --cell-cap "$CELL_CAP" --runs-dir "$RUNNER_TEMP/runs" \
             --results "results/$SLUG.jsonl" --resume "${earlier[@]}"
 
