@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.33.0...testing-plugin-v3.34.0) (2026-12-27)
+
+
+### Features
+
+* **testing-plugin:** run the test-quick agent on Haiku ([86205b8](https://github.com/laurigates/claude-plugins/commit/86205b84dd9d64fbec0133b30c64506d9b79b49e)), refs [#3017](https://github.com/laurigates/claude-plugins/issues/3017)
+
 ## [3.33.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.32.0...testing-plugin-v3.33.0) (2026-12-26)
 
 

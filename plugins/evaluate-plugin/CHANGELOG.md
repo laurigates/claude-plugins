@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.25.1...evaluate-plugin-v1.26.0) (2026-12-27)
+
+
+### Features
+
+* **evaluate-plugin:** evaluate skills in real Claude sessions by default ([c33e22d](https://github.com/laurigates/claude-plugins/commit/c33e22d523a29505691a49248fbe93b62f87dbbf)), refs [#2917](https://github.com/laurigates/claude-plugins/issues/2917)
+* **evaluate-plugin:** run a part of the model comparison by case or arm ([5350686](https://github.com/laurigates/claude-plugins/commit/5350686857452445e2d480b6aad8b2e1c08d0fb2)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [1.25.1](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.25.0...evaluate-plugin-v1.25.1) (2026-12-26)
 
 
