@@ -36,6 +36,9 @@ Subcommands:
   run      Run the cells of some skills, one JSON line per finished cell.
   summary  Read results files and print the comparison as Markdown.
 
+--arms and --cases run a part of that. To measure a cut, run the shortened skill
+with --arms with_skill: its baseline does not change.
+
 Budget: every session has a --max-budget-usd cap, and a cell starts only while
 money spent + the caps of running cells + its own caps fit --budget-usd. A
 session that reports no cost is charged its cap. The CLI checks its cap between
@@ -65,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import fnmatch
 import hashlib
 import json
 import os
@@ -214,6 +218,24 @@ def load_cases(repo: Path, skill: str) -> list[dict]:
     return cases
 
 
+def select_cases(repo: Path, skill: str, patterns: list[str]) -> list[dict]:
+    """The cases whose id matches one of the patterns; all without patterns."""
+    cases = load_cases(repo, skill)
+    if not patterns:
+        return cases
+    chosen = [c for c in cases if any(fnmatch.fnmatch(c["id"], p) for p in patterns)]
+    if not chosen:
+        raise UsageError(f"{skill} has no case matching {', '.join(patterns)}")
+    return chosen
+
+
+def select_arms(target: str, arms: list[str]) -> tuple[str, ...]:
+    """An agent has one arm, whatever arms were asked for."""
+    if is_agent(target):
+        return arms_of(target)
+    return tuple(arm for arm in arms_of(target) if arm in arms)
+
+
 def eval_ready(repo: Path) -> list[str]:
     golden = json.loads(
         (repo / "plugins/evaluate-plugin/golden-set.json").read_text(encoding="utf-8")
@@ -246,7 +268,9 @@ def resolve_skills(repo: Path, value: str) -> list[str]:
     return chosen
 
 
-def build_cells(repo, skills, models, efforts, passes) -> list[tuple[dict, dict]]:
+def build_cells(
+    repo, skills, models, efforts, passes, arms=ARMS, cases=()
+) -> list[tuple[dict, dict]]:
     """Order cells so that a run stopped early has whole cases, not one model."""
     return [
         (
@@ -262,10 +286,10 @@ def build_cells(repo, skills, models, efforts, passes) -> list[tuple[dict, dict]
         )
         for number in passes
         for skill in skills
-        for case in load_cases(repo, skill)
+        for case in select_cases(repo, skill, cases)
         for effort in efforts
         for model in models
-        for arm in arms_of(skill)
+        for arm in select_arms(skill, arms)
     ]
 
 
@@ -701,7 +725,13 @@ def cmd_run(opts) -> int:
     opts.repo = Path(opts.repo_root).resolve()
     skills = resolve_skills(opts.repo, opts.skills)
     cells = build_cells(
-        opts.repo, skills, split_list(opts.models), opts.efforts, opts.passes
+        opts.repo,
+        skills,
+        split_list(opts.models),
+        opts.efforts,
+        opts.passes,
+        opts.arms,
+        split_list(opts.cases),
     )
     results_path = Path(opts.results)
     results_path.parent.mkdir(parents=True, exist_ok=True)
@@ -808,7 +838,8 @@ def cmd_run(opts) -> int:
 def cmd_plan(opts) -> int:
     repo = Path(opts.repo_root).resolve()
     skills = resolve_skills(repo, opts.skills)
-    sizes = {skill: len(load_cases(repo, skill)) for skill in skills}
+    patterns = split_list(opts.cases)
+    sizes = {skill: len(select_cases(repo, skill, patterns)) for skill in skills}
     total = sum(sizes.values())
     include = [
         {
@@ -820,7 +851,9 @@ def cmd_plan(opts) -> int:
         for skill, size in sizes.items()
     ]
     print(json.dumps({"include": include}, separators=(",", ":")))
-    arms = sum(size * len(arms_of(skill)) for skill, size in sizes.items())
+    arms = sum(
+        size * len(select_arms(skill, opts.arms)) for skill, size in sizes.items()
+    )
     cells = arms * len(split_list(opts.models)) * len(opts.efforts)
     print(f"{cells * len(opts.passes)} cells", file=sys.stderr)
     return 0
@@ -908,6 +941,13 @@ def efforts_arg(value: str) -> list[str]:
     return efforts
 
 
+def arms_arg(value: str) -> list[str]:
+    arms = split_list(value)
+    if not arms or any(a not in ARMS for a in arms):
+        raise argparse.ArgumentTypeError(f"expected some of {', '.join(ARMS)}")
+    return arms
+
+
 def passes_arg(value: str) -> list[int]:
     if not all(p.isdigit() and int(p) for p in split_list(value)) or not value.strip():
         raise argparse.ArgumentTypeError("expected pass numbers such as 1 or 1,2,3")
@@ -933,6 +973,14 @@ def main(argv=None) -> int:
     shared.add_argument("--models", required=True)
     shared.add_argument("--efforts", type=efforts_arg, default=["low", "medium"])
     shared.add_argument("--passes", type=passes_arg, default=[1], help="e.g. 1,2,3")
+    shared.add_argument(
+        "--arms", type=arms_arg, default=list(ARMS), help="with_skill, baseline or both"
+    )
+    shared.add_argument(
+        "--cases",
+        default="",
+        help="case ids or globs such as gca-00[6-9]; empty for all",
+    )
     shared.add_argument("--budget-usd", type=money, required=True)
 
     commands.add_parser("plan", parents=[shared]).set_defaults(handler=cmd_plan)
