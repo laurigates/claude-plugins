@@ -86,9 +86,30 @@ Average list price per run of `git-cli-agentic` on the four harder cases, 12 run
 | Haiku 5.5 | $0.0037 | $0.0055 | $0.0051 |
 
 The cut saves 7 to 11% of a run that loads the skill. Most of the extra cost
-over no skill remains, so for these tasks not loading the skill is
-the larger saving. Weaker local models (pi, OpenCode) were not tested, and they
-are where the skill may still help.
+over no skill remains, so on Claude models not loading the skill is the larger
+saving.
+
+### On a local model
+
+The same eight cases on qwen4 35b-a3b (nvfp4, Ollama 0.40.26 with MLX, M4 Pro
+with 48 GB), through pi 1.11.0 at its default thinking level, three passes. pi
+ran with no other skills, extensions or context files.
+
+| Cases | No skill | Before the cut | After the cut |
+|---|---|---|---|
+| Git, `gca-006` to `gca-009` | 8/12 | 11/12 | 12/12 |
+| jq, `jq-005` to `jq-008` | 11/12 | 11/12 | 12/12 |
+| Mean seconds, all eight | 154 | 88 | 96 |
+
+- The git skill helps this model. Without it, the rename case (`gca-007`) failed
+  all three times: two runs hit the 600-second limit, and one ended at exactly
+  16,384 output tokens without writing a script.
+- The jq skill made no difference that twelve runs can show. The failure without it
+  joined CSV fields with plain commas. The one with it printed `id` as text,
+  which is still valid CSV.
+- One run separates the old and the shortened git skill, so this does not show
+  that the shorter one is better, only that nothing was seen to get worse.
+- The shortened jq skill was run on this model only, not on Claude models.
 
 ## Agents
 
