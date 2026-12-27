@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.0...git-plugin-v3.9.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** make the script cases ask for a file on disk ([c63b63b](https://github.com/laurigates/claude-plugins/commit/c63b63b94e135a313cfae522d4681035a593d6c0)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [3.9.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.8.0...git-plugin-v3.9.0) (2026-12-26)
 
 

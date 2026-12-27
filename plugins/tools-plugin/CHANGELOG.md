@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.2...tools-plugin-v2.19.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** make the script cases ask for a file on disk ([c63b63b](https://github.com/laurigates/claude-plugins/commit/c63b63b94e135a313cfae522d4681035a593d6c0)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [2.19.2](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.1...tools-plugin-v2.19.2) (2026-12-26)
 
 
