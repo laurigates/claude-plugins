@@ -163,6 +163,112 @@ want_version="$(jq -r .version "$(dirname "$LIB")/../../.claude-plugin/plugin.js
 got="$(env -u CLAUDE_PLUGIN_ROOT bash -c ". \"$LIB\"; hook_version_marker")"
 assert_eq "canonical lib marker" "[hooks-plugin@$want_version]" "$got"
 
+# ── hooks-plugin's blocking hooks append the marker (#3532) ──────────────────
+# Each case feeds a real hook an input it blocks and checks two things: the
+# block message's last line is the marker, and its first line is the headline
+# the hook printed before the migration (friction_parse.py keys on it).
+# scripts/check-hook-version-marker.sh checks the rest statically.
+HOOKS_DIR="$(cd "$(dirname "$0")" && pwd)"
+MARKER="[hooks-plugin@$want_version]"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
+
+# run_hook <script> <json> [env assignments...]: runs the hook as installed
+# (no CLAUDE_PLUGIN_ROOT, so the marker comes from the lib's own location).
+# Sets HRC, and HMSG to the block message: stderr for an exit-2 hook, else the
+# reason of the JSON decision on stdout.
+run_hook() {
+  local script="$1" json="$2"; shift 2
+  HRC=0
+  printf '%s' "$json" | env -u CLAUDE_PLUGIN_ROOT "$@" bash "$script" >"$WORK/hout" 2>"$WORK/herr" || HRC=$?
+  if [ "$HRC" -eq 2 ]; then
+    HMSG="$(cat "$WORK/herr")"
+  else
+    HMSG="$(jq -r '.hookSpecificOutput.permissionDecisionReason // .reason // empty' "$WORK/hout" 2>/dev/null)"
+  fi
+}
+
+# assert_marked <label> <want-exit> <headline>: checks the last run_hook.
+assert_marked() {
+  assert_eq "$1: exit $2" "$2" "$HRC"
+  assert_eq "$1: headline unchanged" "$3" "$(printf '%s\n' "$HMSG" | head -n 1)"
+  assert_eq "$1: marker is the last line" "$MARKER" "$(printf '%s\n' "$HMSG" | tail -n 1)"
+}
+
+# mkrepo <dir> <file> : a repo on main with one commit of <file>.
+mkrepo() {
+  git init -q -b main "$1"
+  git -C "$1" config user.email t@example.com
+  git -C "$1" config user.name t
+  git -C "$1" config commit.gpgsign false
+  echo a >"$1/$2"
+  git -C "$1" add "$2"
+  git -C "$1" commit -qm init
+}
+
+echo "-- hooks-plugin blocking hooks end their message with $MARKER"
+
+run_hook "$HOOKS_DIR/bash-safety.sh" '{"tool_name":"Bash","tool_input":{"command":"git add -A"}}'
+assert_marked "bash-safety" 2 "REMINDER: Avoid broad staging commands like 'git add -A', 'git add --all', or 'git add .'."
+
+run_hook "$HOOKS_DIR/bash-antipatterns.sh" '{"tool_name":"Bash","tool_input":{"command":"timeout 10 ls"}}'
+assert_marked "bash-antipatterns" 2 "REMINDER: The 'timeout' command is usually unnecessary - the Bash tool has its own timeout parameter. Human approval time typically exceeds any timeout value anyway. Remove the timeout wrapper and use the command directly."
+
+run_hook "$HOOKS_DIR/secret-protection.sh" '{"tool_name":"Read","tool_input":{"file_path":"/home/u/proj/.env"}}'
+assert_marked "secret-protection" 2 "BLOCKED: Access to .env file '/home/u/proj/.env' denied. These files contain secrets."
+
+run_hook "$HOOKS_DIR/bare-declaration-guard.sh" \
+  "$(jq -nc --arg p "$WORK/x.sh" --arg c $'#!/usr/bin/env bash\nlocal $names\n' '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}')"
+assert_marked "bare-declaration-guard" 2 "Blocked: this edit adds a declaration that runs with no arguments when its expansions are empty:"
+
+mkrepo "$WORK/rm-target" a.txt
+run_hook "$HOOKS_DIR/repo-deletion-safety.sh" \
+  "$(jq -nc --arg c "$WORK" --arg p "$WORK/rm-target" '{tool_name:"Bash",cwd:$c,tool_input:{command:("rm -rf " + $p)}}')" \
+  CLAUDE_HOOKS_REPO_DELETION_TMP_EXEMPT=0
+assert_marked "repo-deletion-safety" 2 "BLOCKED: '$WORK/rm-target' is a git repository with no remote configured."
+
+mkrepo "$WORK/on-main" a.txt
+run_hook "$HOOKS_DIR/branch-protection.sh" \
+  "$(jq -nc --arg c "$WORK/on-main" '{tool_name:"Bash",cwd:$c,tool_input:{command:"git commit -m x"}}')"
+assert_marked "branch-protection (deny)" 0 "You're on 'main'. Create a feature branch first: git switch -c feature/your-change, then re-run 'git commit'. If committing directly to main is genuinely required (e.g. personal repo, dotfiles, main-branch-dev), delegate to the user per .claude/rules/handling-blocked-hooks.md — ask them to run it, or to export CLAUDE_HOOKS_DISABLE_BRANCH_PROTECTION=1 in their shell. Do not attempt to self-serve this bypass."
+
+mkrepo "$WORK/wt-repo" a.txt
+run_hook "$HOOKS_DIR/worktree-location-guard.sh" \
+  "$(jq -nc --arg c "$WORK/wt-repo" '{tool_name:"Bash",cwd:$c,tool_input:{command:"git worktree add /opt/elsewhere-wt"}}')"
+assert_marked "worktree-location-guard (deny)" 0 "WORKTREE LOCATION: '/opt/elsewhere-wt' resolves to /opt/elsewhere-wt, outside $WORK/wt-repo/.claude/worktrees."
+
+mkrepo "$WORK/todo" m.py
+echo '# TODO x' >>"$WORK/todo/m.py"
+run_hook "$HOOKS_DIR/task-completeness.sh" "$(jq -nc --arg c "$WORK/todo" '{cwd:$c}')"
+assert_marked "task-completeness (decision)" 0 "Found 1 TODO/FIXME/HACK/XXX marker(s) in uncommitted changes. Address or remove them before finishing."
+
+printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"This will take 3 hours."}]}}' >"$WORK/transcript.jsonl"
+run_hook "$HOOKS_DIR/no-calendar-estimates.sh" "$(jq -nc --arg t "$WORK/transcript.jsonl" '{transcript_path:$t}')" \
+  CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES=1
+assert_marked "no-calendar-estimates (decision)" 0 "Avoid quoting AI work in calendar time (hours, days, weeks, months) — it does not map to agent effort and consistently misleads. Restate the estimate as tokens consumed, effort tier (low / medium / high / xhigh / max), tool-call count, or files / lines to touch. Exception: external machine work you measured rather than paced yourself (a CI run, a build, a model download, a render, a long test suite) genuinely is wall-clock — state it as rate × quantity with the measurement named, e.g. \"3870 frames at a measured 1.0 s/frame, so about 65 minutes\". Waiting on external events with no measured rate (production traffic, scheduled jobs, human actions): state how many events are needed and what triggers them (e.g. \"3–5 production runs; triggering them manually gets there sooner\"), not a calendar span."
+
+if command -v just >/dev/null 2>&1; then
+  mkrepo "$WORK/failing-tests" a.txt
+  printf 'test-quick:\n\t@echo boom; exit 1\n' >"$WORK/failing-tests/justfile"
+  echo 'x = 1' >"$WORK/failing-tests/m.py"
+  run_hook "$HOOKS_DIR/test-verification.sh" "$(jq -nc --arg c "$WORK/failing-tests" '{cwd:$c,session_id:"hook-block-lib"}')"
+  assert_marked "test-verification (decision)" 0 "Test failures detected (just test-quick):"
+else
+  echo "  SKIP: test-verification (just not on PATH)"
+fi
+
+echo "-- a migrated hook still blocks when lib/hook-block.sh is missing"
+# bash-safety.sh is self-contained by design; task-completeness.sh is a
+# JSON-decision hook. Copied alone, each takes the fallback hook_block_msg.
+mkdir -p "$WORK/nolib/hooks"
+cp "$HOOKS_DIR/bash-safety.sh" "$HOOKS_DIR/task-completeness.sh" "$WORK/nolib/hooks/"
+run_hook "$WORK/nolib/hooks/bash-safety.sh" '{"tool_name":"Bash","tool_input":{"command":"git add -A"}}'
+assert_eq "no lib, bash-safety: exit 2" 2 "$HRC"
+assert_eq "no lib, bash-safety: last line is the message, no marker" "  git status --porcelain" "$(printf '%s\n' "$HMSG" | tail -n 1)"
+run_hook "$WORK/nolib/hooks/task-completeness.sh" "$(jq -nc --arg c "$WORK/todo" '{cwd:$c}')"
+assert_eq "no lib, task-completeness: still decides block" "block" "$(jq -r '.decision // empty' "$WORK/hout" 2>/dev/null)"
+assert_eq "no lib, task-completeness: reason without marker" \
+  "Found 1 TODO/FIXME/HACK/XXX marker(s) in uncommitted changes. Address or remove them before finishing." "$HMSG"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

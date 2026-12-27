@@ -104,6 +104,13 @@
 # individually guarded with `|| true` / `|| return 0`.
 set -uo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # An inherited GIT_DIR would answer every probe for another repository.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_NAMESPACE
 
@@ -143,7 +150,7 @@ PREFILTER_RE='(^|[;&|(]|&&|\|\||[[:space:]])(sudo[[:space:]]+|command[[:space:]]
 grep -Eq "$PREFILTER_RE" <<<"$COMMAND" || exit 0
 
 block() {
-    echo "$1" >&2
+    hook_block_msg "$1" >&2
     exit 2
 }
 

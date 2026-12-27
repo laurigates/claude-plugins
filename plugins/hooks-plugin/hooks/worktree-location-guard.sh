@@ -58,6 +58,13 @@
 # such probe here is guarded.
 set -uo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 [ "${CLAUDE_HOOKS_DISABLE_WORKTREE_LOCATION_GUARD:-}" = "1" ] && exit 0
 
 # Degrade silently when a dependency is missing — never fail the user's command.
@@ -82,7 +89,8 @@ esac
 
 deny() {
     local json_reason
-    json_reason=$(printf '%s' "$1" | jq -Rs .)
+    json_reason=$(hook_block_msg "$1")
+    json_reason=$(printf '%s' "$json_reason" | jq -Rs .)
     printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":%s}}\n' \
         "$json_reason"
     exit 0

@@ -4,6 +4,13 @@
 # output (see #1009). Uses deterministic heuristics instead of LLM judgment.
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # Allow disabling via environment variable
 if [ "${CLAUDE_HOOKS_DISABLE_TASK_COMPLETENESS:-0}" = "1" ]; then
     exit 0
@@ -85,7 +92,7 @@ DIFF_TODOS=$(printf '%s\n' "$RELEVANT_DIFF" | grep -cE '^\+.*(TODO|FIXME|HACK|XX
 
 if [ "${DIFF_TODOS:-0}" -gt 0 ]; then
     # shellcheck disable=SC2016  # jq expression, not shell expansion
-    jq -n --arg reason "Found ${DIFF_TODOS} TODO/FIXME/HACK/XXX marker(s) in uncommitted changes. Address or remove them before finishing." \
+    jq -n --arg reason "$(hook_block_msg "Found ${DIFF_TODOS} TODO/FIXME/HACK/XXX marker(s) in uncommitted changes. Address or remove them before finishing.")" \
         '{"decision": "block", "reason": $reason}'
     exit 0
 fi
@@ -111,7 +118,7 @@ done
 if [ "${#CONFLICT_FILES[@]}" -gt 0 ]; then
     FILE_LIST=$(printf '%s\n' "${CONFLICT_FILES[@]}" | head -5 | tr '\n' ', ' | sed 's/,$//')
     # shellcheck disable=SC2016  # jq expression, not shell expansion
-    jq -n --arg reason "Unresolved merge conflict markers found in: ${FILE_LIST}" \
+    jq -n --arg reason "$(hook_block_msg "Unresolved merge conflict markers found in: ${FILE_LIST}")" \
         '{"decision": "block", "reason": $reason}'
     exit 0
 fi
@@ -121,7 +128,7 @@ DEBUG_COUNT=$(printf '%s\n' "$RELEVANT_DIFF" | grep -cE '^\+.*(console\.log|debu
 
 if [ "${DEBUG_COUNT:-0}" -gt 0 ]; then
     # shellcheck disable=SC2016  # jq expression, not shell expansion
-    jq -n --arg reason "Found ${DEBUG_COUNT} debugging artifact(s) (console.log, debugger, breakpoint, etc.) in uncommitted changes. Clean up before finishing." \
+    jq -n --arg reason "$(hook_block_msg "Found ${DEBUG_COUNT} debugging artifact(s) (console.log, debugger, breakpoint, etc.) in uncommitted changes. Clean up before finishing.")" \
         '{"decision": "block", "reason": $reason}'
     exit 0
 fi

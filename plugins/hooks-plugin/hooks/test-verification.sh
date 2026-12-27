@@ -23,6 +23,13 @@
 # event. A timeout warns the user and lets the task complete.
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # Hard timeout in seconds - prevents hanging on slow test suites
 # The hook framework timeout (60s) doesn't reliably kill child processes,
 # so we enforce our own limit via the timeout command.
@@ -171,6 +178,6 @@ SUMMARY=$(echo "$TEST_OUTPUT" | tail -20)
 
 # Output block decision with proper JSON escaping via jq
 # shellcheck disable=SC2016  # jq expression, not shell expansion
-jq -n --arg reason "Test failures detected (${TEST_CMD}):
-${SUMMARY}" \
+jq -n --arg reason "$(hook_block_msg "Test failures detected (${TEST_CMD}):
+${SUMMARY}")" \
     '{"decision": "block", "reason": $reason}'

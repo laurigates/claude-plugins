@@ -12,6 +12,13 @@
 
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # One locale for the whole hook, set once in the main shell. The parsed
 # exemption below does byte arithmetic, so it needs C. Do NOT scope it with
 # `local LC_ALL=C` in a function: when such a function returns inside a
@@ -48,7 +55,7 @@ FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
 OVERRIDE_NOTE="If this is a false positive, delegate to the user per .claude/rules/handling-blocked-hooks.md — ask them to export CLAUDE_HOOKS_DISABLE_SECRET_PROTECTION=1 in their own shell (only honored there, not inline on a command). Do not attempt to self-serve this bypass."
 
 block() {
-  echo "$1" >&2
+  hook_block_msg "$1" >&2
   exit 2
 }
 
