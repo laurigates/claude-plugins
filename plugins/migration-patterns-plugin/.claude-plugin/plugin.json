@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "migration-patterns-plugin",
   "version": "1.7.5",
-  "description": "Migration patterns - dual write, shadow mode, and automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome)",
+  "description": "Automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) and when to remove the old tool",
   "author": {
     "name": "Lauri Gates"
   },
@@ -10,13 +10,6 @@
   "repository": "https://github.com/laurigates/claude-plugins",
   "keywords": [
     "migration",
-    "dual-write",
-    "double-write",
-    "shadow-mode",
-    "dark-launching",
-    "strangler-fig",
-    "database-migration",
-    "zero-downtime",
     "mypy",
     "ty",
     "ruff",
