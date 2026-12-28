@@ -133,7 +133,7 @@ assert "E names probe_unknown_case" "$(has "$out" 'probe_unknown_case')"
 
 echo "=== F: a suite with no probes at all ==="
 stage f
-edit f "$PROBES" 'd["probes"]=[p for p in d["probes"] if p["suite"]!="tools-plugin/jq-json-processing"]'
+edit f "$PROBES" 'd["probes"]=[p for p in d["probes"] if p["suite"]!="testing-plugin/test-tier-selection"]'
 out="$(run f)"; rc=$?
 assert "F exits 1" "$([ $rc -eq 1 ] && echo true || echo false)"
 assert "F names no_pass_probe" "$(has "$out" 'no_pass_probe')"
