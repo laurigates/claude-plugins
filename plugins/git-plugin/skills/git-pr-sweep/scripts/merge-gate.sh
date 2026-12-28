@@ -27,7 +27,7 @@
 # Gates, in order (the first failure is `gate`; `failed` lists every failure):
 #   G1 skip    sweep_skip is null (release-please and Renovate PRs have their own flow)
 #   G2 author  author_kind is self or bot (git-plugin:external-pr-trust)
-#   G3 wip     no WIP / DNM / do-not-merge / blocked marker
+#   G3 wip     no WIP / DNM / do-not-merge / blocked / needs:* hold marker
 #   G4 review  review status `reviewed`, no unverified finding, no dead verifier,
 #              and open[] empty, or the fix row PASS/REPAIRED_PASS and pushed
 #   G5 head    roster head_sha equals the expected head (fix push head, else the
