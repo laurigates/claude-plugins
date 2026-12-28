@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "software-design-plugin",
   "version": "1.2.1",
-  "description": "Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode",
+  "description": "Software design - evaluate a DIY reimplementation before taking on a heavy single-purpose dependency",
   "author": {
     "name": "Lauri Gates"
   },
@@ -10,17 +10,8 @@
   "repository": "https://github.com/laurigates/claude-plugins",
   "keywords": [
     "software-design",
-    "deep-modules",
-    "information-hiding",
-    "design-by-contract",
-    "preconditions",
-    "invariants",
-    "design-patterns",
-    "gang-of-four",
-    "legacy-code",
-    "characterization-tests",
-    "seams",
-    "pseudocode",
-    "stepwise-refinement"
+    "dependencies",
+    "build-vs-buy",
+    "diy"
   ]
 }
