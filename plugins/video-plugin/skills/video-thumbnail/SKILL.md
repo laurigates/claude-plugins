@@ -17,7 +17,7 @@ export the chosen frame as a thumbnail.
 | Use this skill when... | Use something else when... |
 |---|---|
 | A video needs a YouTube thumbnail taken from its own frames | Inspecting a render for defects — `video-frame-review` crops at full resolution |
-| Choosing among 6–12 candidate moments of a video | Designing a thumbnail from scratch — `tools-plugin:imagemagick-conversion` |
+| Choosing among 6–12 candidate moments of a video | Designing a thumbnail from scratch — `tools-plugin:generate-image` |
 
 ## Execution
 

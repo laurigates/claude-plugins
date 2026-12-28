@@ -257,15 +257,14 @@ gh run view <run-id> --log-failed | grep -E "FAIL|Error" -A 5
 
 ## Moved skills
 
-`github-social-preview` and `github-issue-search` moved to **git-plugin** (`git-plugin:github-social-preview`, `git-plugin:github-issue-search`). Install git-plugin to keep using them. The names are unchanged (#3899).
+`github-social-preview` moved to **git-plugin** (`git-plugin:github-social-preview`). Install git-plugin to keep using it. The name is unchanged (#3899). `github-issue-search` moved with it and has since been removed; use `gh search issues`.
 
 ## Integration
 
 This plugin works well with:
 
 - **git-plugin** - For Git operations and repository management; it also holds
-  `github-issue-search` (upstream issues for an error) and `github-social-preview`
-  (repository preview images), which moved there from this plugin
+  `github-social-preview` (repository preview images), which moved there from this plugin
 - **testing-plugin** - For test execution and analysis
 - **code-quality-plugin** - For linting and code quality checks
 - **python-plugin** / **typescript-plugin** - For language-specific workflows

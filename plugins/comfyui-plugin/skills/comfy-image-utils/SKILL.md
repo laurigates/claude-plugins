@@ -20,7 +20,7 @@ channels. Use a pack where the tables name one.
 
 | Use this skill when... | Use instead when... |
 |---|---|
-| Manipulating images/masks outside of model inference (resize, crop, tile, batch) | Converting or compressing files outside ComfyUI -> `tools-plugin:imagemagick-conversion` |
+| Manipulating images/masks outside of model inference (resize, crop, tile, batch) | Converting or compressing files outside ComfyUI -> `magick` directly |
 | Generating a caption/tag from an image (Florence-2, WD14, BLIP) | Extracting metadata already embedded in an output -> `comfy-metadata` |
 
 ## Node names

@@ -203,7 +203,7 @@ For a phase at the upper end of the 3-7 files, or one that has to be larger, del
 
 ## Related Skills
 
-- [code-review-checklist](../../../code-quality-plugin/skills/code-review-checklist/SKILL.md) - Review refactored code
+- [code-review](../../../code-quality-plugin/skills/code-review/SKILL.md) - Review refactored code
 - [code-refactor](../../../code-quality-plugin/skills/code-refactor/SKILL.md) - Refactoring techniques
 - [adversarial-review](../../../agent-patterns-plugin/skills/adversarial-review/SKILL.md) - The isolated verifier a judgement-based phase gate delegates to
 - [execution-grounded-review](../../../agent-patterns-plugin/skills/execution-grounded-review/SKILL.md) - The execution-grounded verifier for behaviour-based phase acceptance criteria
