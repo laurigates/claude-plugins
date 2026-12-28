@@ -21,8 +21,8 @@ Launch a script with Bun's debugger enabled for interactive debugging.
 |---|---|
 | Attaching an interactive debugger to a Bun script via `--inspect` | Diagnosing TypeScript compile errors or type mismatches |
 | Breaking at the first line of a fast-exiting script (`--inspect-brk`) | Setting up VSCode launch configurations for non-Bun runtimes |
-| Debugging Bun tests with `bun --inspect-brk test` | Use bun-test when you just want to run tests, not step through them |
-| Waiting for a debugger to attach before execution | Use bun-build when reproducing a build-time error |
+| Debugging Bun tests with `bun --inspect-brk test` | Run `bun test` when you just want to run tests, not step through them |
+| Waiting for a debugger to attach before execution | Run `bun build` when reproducing a build-time error |
 
 ## Parameters
 

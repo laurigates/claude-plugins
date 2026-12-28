@@ -20,7 +20,7 @@ Install all dependencies from package.json using Bun.
 | Bootstrapping a fresh checkout from existing package.json | Adding a new dependency to package.json |
 | Running a CI install with `--frozen-lockfile` | Installing a single package with version pinning |
 | Preparing a production deployment with `--production` | Updating an existing dependency (use bun-lockfile-update) |
-| Restoring node_modules after deletion | Auditing what could be upgraded (use bun-outdated) |
+| Restoring node_modules after deletion | Auditing what could be upgraded (run `bun outdated`) |
 
 ## Context
 
