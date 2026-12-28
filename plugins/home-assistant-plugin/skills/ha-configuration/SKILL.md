@@ -12,13 +12,13 @@ allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 
 ## When to Use This Skill
 
-| Use this skill when... | Use ha-automations instead when... |
-|------------------------|-----------------------------------|
-| Editing configuration.yaml | Creating automation rules |
-| Setting up integrations | Writing automation triggers/actions |
-| Managing secrets.yaml | Debugging automation logic |
-| Organizing with packages | Working with automation blueprints |
-| Troubleshooting config errors | Setting up device triggers |
+Use it when:
+
+- Editing configuration.yaml
+- Setting up integrations
+- Managing secrets.yaml
+- Organizing with packages
+- Troubleshooting config errors
 
 ## Core Configuration Files
 
