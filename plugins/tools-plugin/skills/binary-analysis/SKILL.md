@@ -4,7 +4,7 @@ description: "Binary analysis: strings, binwalk, hexdump, xxd, file, objdump. Us
 user-invocable: false
 allowed-tools: Bash(file *), Bash(xxd *), Bash(hexdump *), Bash(strings *), Bash(objdump *), Bash(readelf *), Bash(nm *), Bash(cut *), Bash(tail *), Read, Grep, Glob
 created: 2025-12-27
-modified: 2026-12-23
+modified: 2026-12-28
 reviewed: 2026-12-23
 ---
 
@@ -20,7 +20,7 @@ Tools for exploring and reverse engineering binary files, firmware, and unknown 
 | Extracting strings or symbols from compiled binaries / firmware | Auditing a repo's text-encoded files for hardcoded patterns |
 | Inspecting raw hex layout of an ELF, Mach-O, or `.bin` blob | The input is human-readable code or markdown |
 
-| Use this skill when... | Use jq-json-processing instead when... |
+| Use this skill when... | Use `jq` directly instead when... |
 |---|---|
 | Reverse-engineering an opaque binary format | The data is already structured JSON awaiting transformation |
 | Hunting embedded files with `binwalk -e` | A field needs extraction from a parsed JSON payload |

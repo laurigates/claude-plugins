@@ -4,15 +4,15 @@
   "corpus": [
     {
       "id": "git-plugin:git-commit",
-      "text": "git-commit Create commits with conventional messages and issue references. Use when user says \"commit\", \"save changes\", or \"stage and commit\". Local commits only \u2014 see git-push for remote."
+      "text": "git-commit Local commits only: stage the changes, write a conventional message, run pre-commit, create the commit. Use when the user says \\\"commit\\\", \\\"save my work\\\", or \\\"stage and commit\\\". Pushing is git-push."
     },
     {
       "id": "git-plugin:git-pr",
-      "text": "git-pr Create pull requests with descriptions, labels, and issue references. Use when user says \"create PR\", \"open pull request\", or \"submit for review\". From pushed branches."
+      "text": "git-pr From an already-pushed branch: open the pull request with body, labels, reviewers and issue refs. Use when the user says \\\"create PR\\\", \\\"open pull request\\\", or \\\"submit for review\\\"."
     },
     {
       "id": "git-plugin:git-push",
-      "text": "git-push Push local commits to remote \u2014 handles branch tracking, upstream setup, safe push patterns. Use when user says \"push\", \"send to remote\", or \"update remote\". Pushes existing commits \u2014 see git-commit for commits and git-pr for PR creation."
+      "text": "git-push Existing commits only: push them to the remote with upstream tracking and --force-with-lease. Use when the user says \\\"push\\\", \\\"send to remote\\\", or \\\"update remote\\\". Commits nothing."
     },
     {
       "id": "git-plugin:git-coworker-check",
@@ -20,11 +20,11 @@
     },
     {
       "id": "git-plugin:gh-cli-agentic",
-      "text": "gh-cli-agentic gh CLI commands with JSON output for agent workflows. Use when querying PRs, issues, workflow runs, or repo metadata; inspecting PR checks; fetching failed CI logs; or resolving a github.com URL to an API call."
+      "text": "gh-cli-agentic gh CLI commands with JSON output for agents. Use when querying PRs, issues, runs, or repo metadata; inspecting PR checks; fetching failed CI logs; or mapping a github.com URL to an API call."
     },
     {
-      "id": "tools-plugin:jq-json-processing",
-      "text": "jq-json-processing jq JSON processing: query, filter, transform JSON. Use when parsing JSON files, filtering arrays/objects, transforming structures, or extracting fields from JSON."
+      "id": "tools-plugin:yq-yaml-processing",
+      "text": "yq-yaml-processing yq YAML processing: query, filter, transform YAML. Use when parsing configs, modifying Kubernetes manifests or GitHub Actions workflows, or transforming YAML."
     },
     {
       "id": "tools-plugin:d2-diagrams",
@@ -40,11 +40,11 @@
     },
     {
       "id": "testing-plugin:test-quick",
-      "text": "test-quick Run fast unit tests only, skip slow/integration/E2E. Use when checking units after a change, running affected tests since last commit, watch mode TDD, or sub-30s feedback."
+      "text": "test-quick Unit tier only, no integration or E2E, sub-30s: Use when checking units after a change or running tests affected since the last commit."
     },
     {
       "id": "testing-plugin:mutation-testing",
-      "text": "mutation-testing Mutation testing with Stryker (TS/JS) and mutmut (Python). Use when finding weak tests that pass on mutated code, or improving test quality through mutation analysis."
+      "text": "mutation-testing Prove a new test can fail: run it without the fix or on mutated code. Mutation testing with Stryker, mutmut. Use when checking that tests have teeth, or finding weak tests that pass on mutated code."
     },
     {
       "id": "python-plugin:uv-run",
@@ -72,7 +72,7 @@
     },
     {
       "id": "container-plugin:python-containers",
-      "text": "python-containers Python container optimization \u2014 slim images (not Alpine), virtualenv, multi-stage, pip/poetry/uv, musl gotchas (1GB to ~120MB). Use when working with Python containers or optimizing image sizes."
+      "text": "python-containers Python container optimization \u2014 slim images (not Alpine), virtualenv, multi-stage, pip/poetry/uv, musl gotchas. Use when working with Python containers or optimizing image sizes."
     },
     {
       "id": "macos-plugin:macos-disk-usage",
@@ -89,19 +89,19 @@
       "expected_rank_order": [
         0,
         16,
-        3,
         9,
-        2,
+        3,
         14,
         4,
-        19,
-        18,
+        10,
         11,
+        2,
         6,
         12,
+        19,
+        17,
         1,
-        10,
-        17
+        18
       ]
     },
     {
@@ -109,47 +109,50 @@
       "expected_rank_order": [
         1,
         14,
-        3,
         4,
-        16,
-        19,
-        9,
-        18,
-        2,
         8,
         11,
+        13,
+        3,
+        9,
+        16,
+        19,
+        18,
         0,
-        13
+        10
       ]
     },
     {
       "query": "run the fast unit tests only",
       "expected_rank_order": [
         9,
-        11,
-        15,
+        10,
         0,
+        2,
+        11,
         8,
         12,
         14,
-        10
+        1,
+        15
       ]
     },
     {
       "query": "extract fields from a json file",
       "expected_rank_order": [
-        5,
         8,
         4,
         6,
-        1,
         15,
+        1,
         3,
+        9,
         16,
         19,
         14,
-        9,
-        18
+        18,
+        0,
+        10
       ]
     },
     {
@@ -158,11 +161,13 @@
         15,
         4,
         3,
+        9,
         16,
         19,
         14,
-        9,
-        18
+        18,
+        0,
+        10
       ]
     },
     {
@@ -178,14 +183,15 @@
         17,
         18,
         12,
-        10,
         11,
         3,
+        9,
         16,
         19,
         14,
-        9,
-        4
+        0,
+        4,
+        10
       ]
     },
     {
@@ -201,10 +207,11 @@
       "expected_rank_order": [
         11,
         17,
-        9,
-        12,
-        3,
         10,
+        12,
+        0,
+        3,
+        9,
         16,
         19,
         14,
@@ -216,8 +223,9 @@
       "query": "free up disk space on my mac",
       "expected_rank_order": [
         18,
-        16,
         10,
+        0,
+        16,
         13
       ]
     }

@@ -63,9 +63,9 @@ Passes per skill, both efforts together:
 `git-cli-agentic` and `jq-json-processing` showed no gain from the skill: every
 model passed those cases without it (one Haiku run apart). Either the skills add
 nothing to what the models know, or the cases do not ask for what they add. They
-are the first candidates for a cut-and-remeasure (#2144).
+were the first candidates for a cut-and-remeasure (#2144), described below.
 
-## Shortening two skills
+## Shortening one skill, removing another
 
 Measured 2026-12-27 for #2144, at medium effort, on eight harder cases
 (`gca-006` to `gca-009`, `jq-005` to `jq-008`), three passes.
@@ -110,6 +110,9 @@ ran with no other skills, extensions or context files.
 - One run separates the old and the shortened git skill, so this does not show
   that the shorter one is better, only that nothing was seen to get worse.
 - The shortened jq skill was run on this model only, not on Claude models.
+
+The git skill was shortened, and `jq-json-processing` was removed: it changed no
+result on Claude models and none that these runs can show on qwen4.
 
 ## Agents
 

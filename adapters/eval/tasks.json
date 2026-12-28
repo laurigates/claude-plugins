@@ -85,8 +85,8 @@
     {
       "id": "t-gen-008",
       "prompt": "I've got a huge API response saved to disk and need to pull a couple of nested keys out of every element of the list inside it.",
-      "expected_skills": ["tools-plugin:jq-json-processing"],
-      "acceptable_skills": ["tools-plugin:nushell-data-processing"],
+      "expected_skills": ["tools-plugin:nushell-data-processing"],
+      "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase"],
       "provenance": "paraphrased-from-description"

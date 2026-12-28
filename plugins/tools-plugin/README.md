@@ -28,7 +28,6 @@ Collection of general-purpose development utilities for file finding, text searc
 | Skill | Description |
 |-------|-------------|
 | `nushell-data-processing` | Structured data processing with native tables (JSON, YAML, CSV, TOML) |
-| `jq-json-processing` | JSON querying and transformation with jq |
 | `yq-yaml-processing` | YAML querying and transformation with yq |
 
 ### System
