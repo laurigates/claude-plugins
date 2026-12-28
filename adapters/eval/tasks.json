@@ -197,9 +197,7 @@
       "id": "t-dom-003",
       "prompt": "In our TypeScript app I want to know which source modules and package.json entries nothing actually references, so we can trim the bundle and make the pipeline fail when new ones sneak in.",
       "expected_skills": ["typescript-plugin:knip-dead-code"],
-      "acceptable_skills": [
-        "configure-plugin:configure-dead-code"
-      ],
+      "acceptable_skills": ["configure-plugin:configure-dead-code"],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
       "provenance": "SKILL.md description of plugins/typescript-plugin/skills/knip-dead-code, read 2026-07-19; prompt hand-paraphrased"
@@ -473,9 +471,7 @@
       "id": "t-amb-011",
       "prompt": "Hunt down unused exports, unreferenced files, and dependencies we no longer need in this TypeScript codebase.",
       "expected_skills": ["typescript-plugin:knip-dead-code"],
-      "acceptable_skills": [
-        "configure-plugin:configure-dead-code"
-      ],
+      "acceptable_skills": ["configure-plugin:configure-dead-code"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:dead-code"],
       "provenance": "ambiguity-pair"
@@ -514,9 +510,7 @@
       "id": "t-amb-015",
       "prompt": "This Python repo still formats with black — switch the formatting stack over to ruff and clean up the leftover config.",
       "expected_skills": ["migration-patterns-plugin:black-to-ruff-format"],
-      "acceptable_skills": [
-        "configure-plugin:configure-formatting"
-      ],
+      "acceptable_skills": ["configure-plugin:configure-formatting"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:formatting"],
       "provenance": "ambiguity-pair"
