@@ -18,7 +18,7 @@ Run a draft through the house prose rubric before it ships.
 | Use this skill when... | Use something else when... |
 |---|---|
 | A PR body, issue body, doc, rule, or commit body is drafted and about to ship | The text is already written and just needs shortening — use `prose-distill` |
-| Checking whether a draft carries the three tics `communication.md` says to cut | Turning notes into a plan — use `prose-synthesize` |
+| Checking whether a draft carries the three tics `communication.md` says to cut | Turning notes into a plan — ask for the plan, no skill needed |
 | A long answer needs a TL;DR (ELI5) footer decision | The artifact must survive a zero-context reader — use `agent-patterns-plugin:cold-read-gate` |
 | Wording a ticket body in the neutral register | Assembling the GitHub issue itself — use `git-plugin:github-issue-writing` |
 

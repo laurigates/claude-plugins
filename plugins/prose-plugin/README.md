@@ -1,17 +1,16 @@
 # Prose Plugin
 
-Prose transformation and style control for Claude Code. Synthesize, distill, tune, and enforce prose standards.
+Prose transformation and style control for Claude Code. Distill, tune, and enforce prose standards.
 
 ## Overview
 
-This plugin provides skills for transforming and controlling written output — synthesizing unstructured thinking into plans, tightening verbose text, enforcing consistent tone, and maintaining stylistic discipline across documents.
+This plugin provides skills for transforming and controlling written output — tightening verbose text, enforcing consistent tone, and maintaining stylistic discipline across documents.
 
 ## Skills
 
 | Skill | Description |
 |-------|-------------|
 | `prose-distill` | Compress verbose text to its essence. Lossless condensation — precis, verbal economy, Strunk & White's "omit needless words" as executable practice. |
-| `prose-synthesize` | Synthesize unstructured thinking into a structured, actionable plan. Takes stream-of-consciousness thoughts and imposes order — goals, actions, priorities, open questions. |
 | `prose-check` | Self-evaluate a draft against the house rubric before it ships — the three tics from `communication.md`, end-on-the-fact, the TL;DR footer. Runs vale, harper, and a positional-tic script; every finding is a candidate for judgment, not a defect. `--kind letter` scores prose written to a person instead, dropping the terseness rules that in that register flag the warmth. |
 
 ## Planned Skills
@@ -27,16 +26,6 @@ This plugin provides skills for transforming and controlling written output — 
 | `prose-audience` | Adapt text for a target audience (developer, executive, end-user) |
 
 ## Usage
-
-### Synthesize
-
-Turn stream-of-consciousness thinking into a structured plan:
-
-```
-/prose:synthesize I need to fix the auth system, tests are broken, maybe move to JWT, deployment keeps failing, Sarah mentioned rate limiting, should do a security audit, docs are out of date
-```
-
-Result: structured plan with objective, key decisions, ordered actions, dependencies, and open questions.
 
 ### Check
 
@@ -90,9 +79,7 @@ plugins/prose-plugin/
 │   │       ├── positional-tics.py   # PEP 723; pysbd
 │   │       ├── prose-check.sh       # orchestrator
 │   │       └── tests/
-│   ├── prose-distill/
-│   │   └── SKILL.md
-│   └── prose-synthesize/
+│   └── prose-distill/
 │       └── SKILL.md
 └── README.md
 ```
