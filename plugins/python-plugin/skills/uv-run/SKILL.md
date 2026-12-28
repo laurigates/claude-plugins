@@ -17,7 +17,7 @@ Run Python scripts with uv - no manual venv activation needed.
 | Use this skill when... | Use a focused sibling instead when... |
 |---|---|
 | Running a one-off script with `uv run script.py` and no project context | Adding a long-lived dependency to a project — use uv-project-management |
-| Embedding PEP 723 inline metadata or `--with` deps into a self-contained script | Installing a global CLI tool (`uv tool install` / `uvx`) — use uv-tool-management |
+| Embedding PEP 723 inline metadata or `--with` deps into a self-contained script | Installing a global CLI tool — run `uv tool install` or `uvx` directly |
 | Executing project commands inside the project venv without manual activation | Authoring the project's pyproject.toml or lockfile — use uv-project-management |
 
 ## Core Capabilities
@@ -205,8 +205,6 @@ uv run --with scalene scalene view --cli
 ## See Also
 
 - **uv-project-management** - Project dependencies and lockfiles
-- **uv-tool-management** - Installing CLI tools globally
-- **python-development** - Core Python language patterns
 
 ## References
 

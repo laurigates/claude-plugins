@@ -15,7 +15,6 @@ Comprehensive Python development support with modern Astral tooling: uv for pack
 | `uv-project-management` | Project setup and configuration with uv |
 | `uv-python-versions` | Manage Python versions with uv |
 | `uv-advanced-dependencies` | Advanced dependency management |
-| `uv-tool-management` | Manage tools with uv |
 | `uv-run` | Run Python scripts with uv |
 | `uv-workspaces` | Manage Python workspaces |
 
@@ -24,7 +23,6 @@ Comprehensive Python development support with modern Astral tooling: uv for pack
 | Skill | Description |
 |-------|-------------|
 | `ruff-linting` | Python linting with ruff; editor/pre-commit/CI/Docker integration in its `REFERENCE.md` |
-| `ruff-formatting` | Python formatting with ruff |
 
 ### Testing
 
@@ -44,8 +42,6 @@ Comprehensive Python development support with modern Astral tooling: uv for pack
 
 | Skill | Description |
 |-------|-------------|
-| `python-development` | Python development patterns and best practices |
-| `python-code-quality` | Code quality tools and patterns |
 | `python-packaging` | Package creation and distribution |
 | `typer-cli-completion` | Ship shell completion from a Typer/Click CLI that works outside an interactive shell |
 | `vulture-dead-code` | Detect dead Python code |

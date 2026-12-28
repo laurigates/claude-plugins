@@ -793,9 +793,8 @@ uv does not expand `${VAR}` inside an index URL; it sends the text literally.
 - **uv-python-versions** - Installing and managing Python interpreters
 - **uv-workspaces** - Monorepo and multi-package management
 - **uv-advanced-dependencies** - Git, path, and constraint dependencies
-- **uv-tool-management** - Global tool installation
 - **python-testing** - Testing with pytest
-- **python-code-quality** - Linting and formatting
+- **ruff-linting** - Linting with ruff
 - **python-packaging** - Building and publishing packages
 
 ---
