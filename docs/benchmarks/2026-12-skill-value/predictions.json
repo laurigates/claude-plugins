@@ -1,0 +1,19 @@
+{
+ "written": "before any qwen4 run of these cases",
+ "rule": "private and trap cases fail without the skill; judgement, public and abstain cases pass",
+ "held_out": {
+  "egr-001":"judgement","egr-002":"private","egr-003":"judgement","egr-004":"private","egr-005":"judgement","egr-006":"private","egr-007":"abstain","egr-008":"judgement","egr-009":"judgement","egr-010":"judgement","egr-011":"judgement","egr-012":"judgement",
+  "mcd-001":"private","mcd-002":"private","mcd-003":"private","mcd-004":"private","mcd-005":"abstain",
+  "sec-001":"public","sec-002":"trap","sec-003":"trap","sec-004":"public","sec-005":"abstain",
+  "ccp-001":"private","ccp-002":"private","ccp-003":"private","ccp-004":"private","ccp-005":"abstain","ccp-006":"private","ccp-007":"private","ccp-008":"private",
+  "cn-001":"private","cn-002":"private","cn-003":"public","cn-004":"judgement","cn-005":"private",
+  "tts-001":"public","tts-002":"public","tts-003":"public","tts-004":"public","tts-005":"public","tts-006":"abstain"
+ },
+ "golden": {
+  "rdm-002":"private","rdm-003":"abstain","pad-001":"private","pad-002":"public","pad-003":"trap","pad-004":"trap","pad-005":"abstain",
+  "el-002":"private","el-003":"private","el-004":"private","el-005":"abstain",
+  "sw-001":"private","sw-002":"public","sw-003":"private","sw-004":"abstain",
+  "gpt-001":"house","gpt-002":"house","gpt-003":"house","gpt-004":"house","gpt-005":"house","gpt-006":"abstain",
+  "rg-001":"public","rg-002":"public","rg-003":"public","rg-004":"trap","rg-005":"abstain"
+ }
+}

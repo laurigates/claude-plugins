@@ -4,7 +4,7 @@ description: Add, modify, or delete a skill or plugin in this repo — frontmatt
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(mkdir *), Bash(jq *), Bash(git log *), Bash(bash scripts/check-docs-index.sh *), Bash(bash scripts/plugin-compliance-check.sh *), TodoWrite
 argument-hint: (no args)
 created: 2026-07-29
-modified: 2026-11-02
+modified: 2026-12-28
 reviewed: 2026-07-29
 metadata:
   internal: true
@@ -28,6 +28,12 @@ second copy of them.
 See `.claude/rules/skill-development.md` for detailed patterns.
 
 > **Note (Claude Code 2.1.157):** plugins placed in `.claude/skills` are now auto-loaded without a marketplace entry — handy for local or quick one-off plugins. This repo's *published* plugins still use the full marketplace + release-please lifecycle described in Plugin Lifecycle below.
+
+### Before Writing One
+
+Sort what the skill would say with the paper screen in
+`.claude/rules/skill-evaluation.md` § Principle 0. If all of it is public
+knowledge, do not create the skill.
 
 ### Quick Start
 
