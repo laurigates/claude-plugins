@@ -26,7 +26,7 @@ compiled and tested against clap 4.6 and toml 1.2.
 |------------------------|---------------------|
 | The binary must work from any directory after install | Building and publishing release archives, installers or a formula: `rust-plugin:cargo-dist` |
 | Moving default config out of the repo and into the binary | Shell completions for the installed binary: `configure-plugin:configure-completions` |
-| Adding a user config file or a cache directory | Everyday Rust language and cargo work: `rust-plugin:rust-development` |
+| Adding a user config file or a cache directory | Everyday Rust language and cargo work |
 | A positional input and subcommands must share one `clap` parser | Starting a new crate from a template: `rust-plugin:cargo-generate` |
 
 ## Take project facts from the project, or ask

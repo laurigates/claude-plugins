@@ -16,15 +16,6 @@ This plugin provides expert knowledge for Rust development with a focus on:
 
 ### Skills
 
-**rust-development** - Core Rust development
-- Cargo build system and package management
-- Rustc compiler optimization and cross-compilation
-- Clippy linting and rustfmt formatting
-- Ownership patterns and memory safety
-- Async programming with Tokio
-- Error handling and type safety
-- Testing and benchmarking
-
 **clippy-advanced** - Advanced Clippy configuration
 - Comprehensive lint categories and rules
 - Custom clippy.toml configuration

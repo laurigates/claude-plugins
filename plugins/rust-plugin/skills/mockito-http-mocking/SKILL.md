@@ -21,7 +21,7 @@ re-requests an endpoint in a loop, such as a long-polling bot.
 | Use this skill when... | Use sibling skill instead when... |
 |---|---|
 | Mocking an HTTP API (Bot APIs, REST backends) in integration tests | Running/parallelizing the tests -- use `cargo-nextest` |
-| A `matched()` wait loop hangs or a mock "never gets hit" | Authoring async test code in general -- use `rust-development` |
+| A `matched()` wait loop hangs or a mock "never gets hit" | Authoring async test code in general |
 | Tests pass alone but hang/flake when the suite runs concurrently | Measuring coverage of the tests -- use `cargo-llvm-cov` |
 | Layering specific and catch-all mocks on one path | |
 
