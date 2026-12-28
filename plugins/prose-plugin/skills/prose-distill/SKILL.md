@@ -18,7 +18,7 @@ Distill verbose text to its concentrated essence — the art of compression with
 | Use this skill when... | Use something else when... |
 |------------------------|---------------------------|
 | Text is wordy and needs tightening | Checking a draft against the house rubric before it ships → `/prose:check` |
-| Redundant phrases need removing | Turning scattered notes into a plan → `/prose:synthesize` |
+| Redundant phrases need removing | Turning scattered notes into a plan: ask for the plan, no skill needed |
 | User says "condense", "tighten", "shorten" | The request is for another tone, structure or audience: rewrite, not distill |
 | Preserving all meaning while reducing length | Summarizing (lossy) rather than distilling (lossless) |
 
