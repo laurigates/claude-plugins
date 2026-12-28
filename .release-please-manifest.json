@@ -50,7 +50,6 @@
   "plugins/tools-plugin": "3.0.0",
   "plugins/typescript-plugin": "1.10.7",
   "plugins/session-plugin": "1.26.1",
-  "plugins/software-design-plugin": "1.2.1",
   "plugins/video-plugin": "2.2.1",
   "plugins/workflow-orchestration-plugin": "1.23.1",
   "plugins/youtube-plugin": "1.1.3",

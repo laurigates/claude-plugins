@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 56 plugins and 380+ skills. Start here.
+Navigation guide for 55 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -46,8 +46,7 @@ Automated quality enforcement.
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
 | testing-plugin | 24 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors, emergent gameplay |
-| code-quality-plugin | 17 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dep audit, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
-| software-design-plugin | 1 | DIY reimplementation vs. a heavy single-purpose dependency |
+| code-quality-plugin | 18 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dep audit, DIY vs. dependency, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
 | documentation-plugin | 11 | API docs, README generation, LaTeX PDFs, single-source linking, machine-fact verification, doc-claim hygiene, dangling doc-reference gate, public-export sanitization, WebFetch fallbacks |
 | evaluate-plugin | 7 + 3 agents | Skill evaluation, benchmarking, quality improvement |
 
@@ -171,8 +170,7 @@ Install based on your project's tech stack and domain.
 | Plugin | Install when... |
 |--------|-----------------|
 | codebase-attributes-plugin | You want structured health attributes, severity-based agent routing, or a health dashboard |
-| code-quality-plugin | You want code review, refactoring, linting, dependency auditing, complexity metrics, or scaffold back-porting |
-| software-design-plugin | You're about to install a heavy single-purpose tool and want to know if a small reimplementation is enough |
+| code-quality-plugin | You want code review, refactoring, linting, dependency auditing, a check before taking on a heavy tool, complexity metrics, or scaffold back-porting |
 | documentation-plugin | You need generated docs, LaTeX PDFs, or guardrails that keep published docs from drifting |
 | typescript-plugin | Project uses TypeScript or JavaScript |
 | python-plugin | Project uses Python |
