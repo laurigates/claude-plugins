@@ -21,7 +21,7 @@ reviewed: 2026-12-23
 | Debugging network requests with verbose fetch | Yes | N/A |
 | Setting up sourcemaps for debugging | Yes | `bun-development` for build-time sourcemap flags |
 | Monitoring errors in production | No - use `typescript-sentry` | N/A |
-| Running tests to find failures | No - use `bun-development` | `bun-test` for quick test runs |
+| Running tests to find failures | No - use `bun-development` | N/A |
 
 ## Core Expertise
 
