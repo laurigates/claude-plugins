@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-24
+modified: 2026-12-28
 reviewed: 2026-12-23
 name: shell-expert
 description: "Shell scripting: bash, zsh, POSIX, CLI tools, cross-platform automation. Use when writing shell scripts, pipes, command-line automation, or portable shell code."
@@ -20,7 +20,7 @@ Expert knowledge for shell scripting, command-line tools, and automation with fo
 | Composing pipelines and one-off automation logic | Standardising entry points across a team or repo |
 | Hardening scripts with `set -euo pipefail`, traps, and quoting | Defining cross-platform commands without writing shell glue |
 
-| Use this skill when... | Use jq-json-processing instead when... |
+| Use this skill when... | Use `jq` directly instead when... |
 |---|---|
 | Glue logic that wires together CLI tools | The work is purely transforming JSON input |
 | Writing reusable functions, argument parsing, or signal handling | A single jq expression can replace a chain of shell commands |

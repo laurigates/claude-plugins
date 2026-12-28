@@ -1,6 +1,6 @@
 ---
 created: 2025-12-25
-modified: 2026-12-23
+modified: 2026-12-28
 reviewed: 2026-12-23
 name: nushell-data-processing
 description: Structured data processing with nushell — native tables, multi-format parsing (JSON/YAML/TOML/CSV/XML), pipelines, group-by. Use when running multi-step cross-format transforms awkward in jq.
@@ -15,7 +15,7 @@ Expert knowledge for structured data processing using nushell, a shell that trea
 
 ## When to Use This Skill
 
-| Use this skill when... | Use jq-json-processing instead when... |
+| Use this skill when... | Use `jq` directly instead when... |
 |---|---|
 | Performing multi-step transforms across JSON, YAML, CSV, TOML | The input is JSON only and a single jq expression suffices |
 | Aggregating, grouping, or visually exploring tabular data | The pipeline runs in CI on a minimal image without nushell |

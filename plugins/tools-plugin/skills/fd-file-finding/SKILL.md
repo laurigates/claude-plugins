@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-24
+modified: 2026-12-28
 reviewed: 2026-12-23
 name: fd-file-finding
 description: "fd fast file finding: smart defaults, gitignore-aware, parallel. Use when searching for files by name, extension, or pattern across directories."
@@ -21,7 +21,7 @@ Expert knowledge for using `fd` as a fast, user-friendly alternative to `find` w
 | Filtering by mtime (`--changed-within`) or size (`--size`) | Filtering matches by file type (`-t py`, `-t js`) |
 | Locating files to feed into `-x` / `-X` execution | Auditing source code for patterns across many files |
 
-| Use this skill when... | Use jq-json-processing instead when... |
+| Use this skill when... | Use `jq` directly instead when... |
 |---|---|
 | Discovering JSON, YAML, or other files on disk | Querying or transforming the contents of those files |
 | Building a file list for downstream batch processing | Extracting fields, filtering arrays, or reshaping JSON |
