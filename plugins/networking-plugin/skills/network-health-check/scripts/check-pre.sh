@@ -60,10 +60,10 @@ if [ -n "${IFACE_COUNTERS:-}" ]; then
   [ "$total_pkts" -gt 0 ] && err_ppm=$(( total_errs * 1000000 / total_pkts ))
   if [ "$err_ppm" -gt 1000 ]; then
     nhc_record "$D" pre.interface_errors ERROR "$total_errs" "errors" ">0.1% of packets = ERROR" "IEEE 802.3 autonegotiation behaviour; heuristic rate" netstat "" true 0 \
-      "${total_errs} interface errors over ${total_pkts} packets (${err_ppm} ppm)" "replace the cable/port or check duplex (interface-state, layer2-discovery)"
+      "${total_errs} interface errors over ${total_pkts} packets (${err_ppm} ppm)" "replace the cable/port or check duplex (ip -s link, layer2-discovery)"
   elif [ "$total_errs" -gt 0 ]; then
     nhc_record "$D" pre.interface_errors WARN "$total_errs" "errors" "0 errors" "heuristic" netstat "" true 0 \
-      "${total_errs} interface errors over ${total_pkts} packets since boot" "watch whether the count grows (interface-state)"
+      "${total_errs} interface errors over ${total_pkts} packets since boot" "watch whether the count grows (ip -s link)"
   else
     nhc_record "$D" pre.interface_errors OK 0 "errors" "0 errors" "heuristic" netstat "" true 0 "no interface errors since boot" ""
   fi
