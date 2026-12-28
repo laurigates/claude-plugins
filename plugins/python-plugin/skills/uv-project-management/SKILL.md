@@ -179,9 +179,8 @@ uv sync
 - **uv-python-versions** - Managing Python interpreter versions
 - **uv-workspaces** - Monorepo and multi-package projects
 - **uv-advanced-dependencies** - Git, path, and constraint dependencies
-- **uv-tool-management** - Installing CLI tools globally
 - **python-testing** - Running tests with pytest
-- **python-code-quality** - Linting and formatting with ruff
+- **ruff-linting** - Linting with ruff
 
 ## References
 

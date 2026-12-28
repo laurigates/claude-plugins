@@ -246,7 +246,6 @@ State the licence in `[project] license = "MIT"` (an SPDX expression), not in a
 ## See Also
 
 - `uv-project-management` - Project setup and dependencies
-- `python-development` - Core Python patterns
 - `uv-workspaces` - Building workspace packages
 
 ## References

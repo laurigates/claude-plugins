@@ -319,8 +319,7 @@ uv run pytest  # All tests pass
 ## See Also
 
 - `uv-project-management` - Adding pytest to projects
-- `python-code-quality` - Combining tests with linting
-- `python-development` - Core Python development patterns
+- `ruff-linting` - Linting with ruff
 
 ## References
 
