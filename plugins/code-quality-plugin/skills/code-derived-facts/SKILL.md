@@ -19,7 +19,7 @@ success without writing. Each produces a clean report over a broken system.
 
 | Use this skill when... | Use something else when... |
 |---|---|
-| Deciding whether a script, module, endpoint or flag is still used | Finding unused exports with a dead-code tool → `code-dead-code` |
+| Deciding whether a script, module, endpoint or flag is still used | Finding unused exports with a dead-code tool → `typescript-plugin:knip-dead-code`, `python-plugin:vulture-dead-code` |
 | Writing a table of "which items need X" from a scan | Errors swallowed by `\|\| true` or empty `catch` → `code-hidden-failures` |
 | Adding a second kind of thing to a registry, enum, tag list or wire format | Classifying matches before a bulk rename → `bulk-sweep-classify` |
 | Editing many sites in a large source file with a throwaway script | Replacing code by AST shape → `ast-grep-search` |
@@ -153,7 +153,7 @@ neither the interpreter nor a linter is the gate; the program's own checks are.
 
 - [REFERENCE.md](REFERENCE.md) — length-bounded patterns, hand-listed subsets,
   parallel numbering systems
-- `code-dead-code` — tool-driven unused-code detection
+- `typescript-plugin:knip-dead-code`, `python-plugin:vulture-dead-code` — tool-driven unused-code detection
 - `code-hidden-failures` — swallowed errors and success on zero results
 - `bulk-sweep-classify` — which matches to change in a sweep
 - `testing-plugin:measurement-controls` — a check that cannot fail has tested
