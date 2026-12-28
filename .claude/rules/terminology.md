@@ -14,7 +14,7 @@ live in [`docs/terminology.md`](../../docs/terminology.md).
 
 | Term | Definition | Use when | Owner / not to be confused with |
 |------|------------|----------|---------------------------------|
-| Set the seam | Name the boundary where this change stops and the next begins | Adjacent work tempts scope creep | A scope boundary — not the *test* seam of `software-design-plugin:design-legacy-seams` |
+| Set the seam | Name the boundary where this change stops and the next begins | Adjacent work tempts scope creep | A scope boundary — not the *test* seam where a fake replaces a dependency |
 | Define done | Make acceptance criteria explicit before starting | "Done" is ambiguous and the team needs alignment | In a loop it is the exit condition, judged by someone other than the worker (`.claude/rules/loop-integrity.md`) |
 | Park | Defer with intent to return, capturing enough state to resume | Higher-priority work pre-empts current task | `taskwarrior-plugin:task-release` — stops the clock without closing the task |
 | Pick up where we left off | Resume with looser continuity — reload the gist and proceed | Time has passed; some re-grounding is needed | `session-plugin:session-spinup`; exact resume of tracker work is `project-plugin:project-continue` |
