@@ -1,6 +1,6 @@
 ---
 created: 2026-05-29
-modified: 2026-11-02
+modified: 2026-12-28
 reviewed: 2026-07-29
 paths:
   - "**/SKILL.md"
@@ -15,6 +15,9 @@ overlapping pair, or deleting a redundant skill — three failure modes recur.
 This rule is the checklist that avoids them. Companion to
 `skill-development.md` (creating skills), `skill-quality.md` (size/description),
 and `skill-naming.md` (namespacing).
+
+Whether a skill is worth keeping at all is decided first, by the paper screen in
+`skill-evaluation.md` § Principle 0.
 
 ## 1. Verify the consolidation premise against the code first
 

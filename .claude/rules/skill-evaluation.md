@@ -1,6 +1,6 @@
 ---
 created: 2026-05-30
-modified: 2026-12-24
+modified: 2026-12-28
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -16,6 +16,41 @@ the full design is
 `regression-testing.md` keeps a *fixed* bug from recurring. This rule measures
 whether a skill still *adds value* — a different question that the static
 compliance checks (structure, description length, size) can't answer.
+
+## Principle 0 — screen on paper before testing
+
+A skill earns its place when it tells the model **something it could not know**.
+Neither the tool nor the complexity decides that. Sort the skill's statements by
+what they supply; only traps need a run.
+
+| The statement supplies | Passed without the skill: Claude / qwen4 | Do |
+|---|---|---|
+| **Private**: own formats, names, facts, scripts | 6% / 17% | Keep while the convention is wanted |
+| **House**: a choice among common conventions | 47% / 80% | Keep, as short as the choice itself |
+| **Trap**: a tool behaves unexpectedly, often without an error | 43% / 40% | Test it, then keep or cut |
+| **Public**: documented usage, ordinary craft, judgement from facts in the request | 89% / 95% | Leave out |
+| **Abstain**: say so when it cannot be done | 97% / 95% | Leave out |
+
+The qwen4 figures count correct answers that a check rejected as passes. Method
+and limits: [`2026-12-skill-value`](../../docs/benchmarks/2026-12-skill-value/README.md).
+
+1. List what the skill tells the model to do differently, and give each a kind.
+2. **Only public and abstain:** do not write the skill. If it exists, delete it
+   (`skill-consolidation.md` § 3).
+3. **Private or house:** ask whether the convention is still wanted. A pass rate
+   cannot answer that, because its test checks for the convention itself.
+4. **Trap:** write one task that hits the hardest one and run it three times on
+   the benchmark model **without** the skill, with tools off or the skill files
+   out of reach. Three passes: cut the statement. Otherwise keep it. Read each
+   failure first: a strict pattern rejects correct answers.
+
+**The benchmark model is qwen4 35b-a3b**, the local model used through pi. Claude
+models cannot stand in for it: in #2144 they passed every hard git and jq case
+without the skill, and qwen4 failed five of 24 runs.
+
+**Complexity counts in one case.** A documented format that takes many steps to
+work out is a trap for a small model: qwen4 hit its limits on the rename line of
+`git status --porcelain=v2`. If one `--help` call answers it, it is public.
 
 ## The tiered cost model
 
