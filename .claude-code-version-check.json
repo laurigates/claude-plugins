@@ -1,6 +1,6 @@
 {
-  "lastCheckedVersion": "2.1.353",
-  "lastCheckedDate": "2026-12-21",
+  "lastCheckedVersion": "2.1.358",
+  "lastCheckedDate": "2026-12-28",
   "rewindNote": "Rewound from 2.1.257 to 2.1.185 on 2026-09-03. The excerpt is sliced from lastCheckedVersion forward, so the pointer must name the last version a review actually covered. 2.1.257 was written by the Fable 5.1 adaptation sweep (docs/audits/fable-5.1-adaptation-2026-09-02.md), whose declared window was 2.1.232-2.1.257 -- it advanced the pointer past 46 versions it never read. The automated changelog review had already gone silent after 2.1.185: 22 successful runs, 13 consecutive filing nothing, last tracking issue #1733 (2026-06-21). The blind spot's confirmed casualty was the subagent nesting ceiling in .claude/rules/agent-development.md, which instructed 5 levels after 2.1.217 disabled nesting by default and 2.1.219 set it to 3. CORRECTED 2026-09-16: that line was already fixed on 2026-09-02 (the file now carries a depth-3 default with a per-version history table); the fix and this note crossed in flight, so the 2.1.241 entry's claim that the rule 'still claims 5 levels' was stale when written. The rewind itself was still correct -- the unread ranges were real, and reviewing them found 6 further stale assertions the pointer had hidden.",
   "knownUnreviewedRanges": [
     {
@@ -30,6 +30,39 @@
   ],
   "changelogUrl": "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md",
   "reviewedChanges": [
+    {
+      "version": "2.1.358",
+      "date": "2026-12-28",
+      "windowed": false,
+      "relevantChanges": [
+        "HIGH (stale assertion): SubagentStop blocking SubagentHandback / reading it in last_assistant_message (added 2.1.353) reverted in 2.1.354; use a PreToolUse hook on StructuredOutput. hooks-reference.md:312 still documents the 2.1.353 behaviour",
+        "HIGH (reversal): mcp_tool hooks now retry (may run twice) instead of blocking when their server restarts or drops; \"onFailure\": \"block\" blocks if the retry fails (2.1.354) - reverses the 2.1.353 fail-closed default recorded last run",
+        "HIGH (stale assertion): Opus 5.6 (claude-opus-5-6, $4/$20, 1M) and Sonnet 5.6 (claude-sonnet-5-6, $2/$10, 1M) are the new default opus/sonnet on most plans and providers; Bedrock sonnet/opusplan -> 5.6 in most regions, Foundry default Sonnet 5.6, apps gateway and Enterprise default stay on 5.5 (2.1.354). agent-development.md:92/181/212, skill-development.md:253, context-engineering.md:64 and workflow-model-effort.md:61 still name 5.5 as current",
+        "HIGH (breaking): Sonnet 5.6 errors if CLAUDE_CODE_EXTRA_BODY sets thinking to disabled or between_tools (2.1.354)",
+        "HIGH: Opus 5.6 / Sonnet 5.6 start at medium effort; saved 5.5 effort and auto-compact levels don't carry over (2.1.354)",
+        "HIGH: managed PostToolUse hooks rewriting a failed tool call's output can no longer turn it into a success (2.1.354)",
+        "MEDIUM: skills/commands with model: opus|sonnet|haiku on Bedrock, Agent Platform and Foundry use the session's version of that family; skill one-turn model no longer sticks after background/--resume (2.1.354)",
+        "MEDIUM: new sandbox.filesystem.ask setting; 'Sandbox blocked' input line removed (2.1.354)",
+        "MEDIUM: enforceAvailableModels keeps the previous default; @-mentions skip out-of-project symlinks without a Read allow rule; Claude told when a saved rule won't work (2.1.354)",
+        "MEDIUM: plugins installed from npm need npm 7+ (2.1.354); managed-settings plugin enable fix in VS Code/Desktop (2.1.354)",
+        "MEDIUM: worktree safety fixes (background-session delete, resumed subagent editing main checkout, leftover worktrees, Remote Control failed start) and claude -p background-work lifetime fixes (2.1.354)",
+        "MEDIUM: subagents less likely to work around declined tool calls, told files may have changed after a usage-limit resume, queued past the concurrency limit without asking (2.1.354); /goal 8,000 chars (2.1.354); /loop no longer runs twice across two windows (2.1.354)",
+        "MEDIUM: Windows auto mode checks rm with unwritten targets (cd out && rm -rf *) instead of asking (2.1.358); Bedrock sessions moved to Sonnet 5.6 start in auto mode unless disableAutoMode is \"disable\" (2.1.354)",
+        "No deprecated identifiers referenced in repo code; 2.1.355-2.1.357 are bug-fix-only releases"
+      ],
+      "actionsRequired": [
+        "See issue #4268 for the rule update plan",
+        "No rule files were edited by this triage run; the tracking issue groups the bullets by file",
+        "Remove the reverted SubagentStop/SubagentHandback paragraph at .claude/rules/hooks-reference.md:312 and restate mcp_tool onFailure as retry-then-optional-block; add the managed PostToolUse failure-stays-error change",
+        "Update model aliases, prices, fast-mode list and effort defaults for Opus 5.6 / Sonnet 5.6 in .claude/rules/agent-development.md (lines 92, 181, 212), .claude/rules/skill-development.md:253, .claude/rules/context-engineering.md:64 and .claude/rules/workflow-model-effort.md:61; drop the past-due Opus 4.8 fast-mode entry",
+        "Document the Sonnet 5.6 CLAUDE_CODE_EXTRA_BODY thinking breaking change and the skill model-family resolution on third-party providers in agent-development.md / skill-development.md",
+        "Update .claude/rules/agent-runtime.md for the worktree safety and claude -p background-lifetime fixes, /loop single-run and /goal changes",
+        "Update .claude/rules/agentic-permissions.md (and cross-check auto-mode.md) for enforceAvailableModels, @-mention symlinks, rule-won't-work notice and auto-mode changes (2.1.354, 2.1.358)",
+        "Update .claude/rules/plugin-structure.md for the npm 7 requirement, and .claude/rules/sandbox-guidance.md for sandbox.filesystem.ask and the removed 'Sandbox blocked' line",
+        "Check .github/workflows that pin the opus/sonnet alias: they now resolve to 5.6 at medium effort",
+        "Tracking issue #4268, as read back by the workflow: labels present: changelog-review, maintenance; assignee laurigates present"
+      ]
+    },
     {
       "version": "2.1.353",
       "date": "2026-12-21",
