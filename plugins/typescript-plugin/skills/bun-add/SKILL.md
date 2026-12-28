@@ -21,7 +21,7 @@ Add a package to dependencies using Bun.
 | Adding a dev dependency | Yes | N/A |
 | Pinning an exact package version | Yes | N/A |
 | Installing all project dependencies | No - use `bun-install` | `bun install` |
-| Removing or updating packages | No - use `bun-lockfile-update` | `bun remove`, `bun update` |
+| Removing or updating packages | No - use `bun-lockfile-update` | N/A |
 | Managing workspace dependencies | No | `bun add <package> --cwd <workspace>` |
 
 ## Parameters

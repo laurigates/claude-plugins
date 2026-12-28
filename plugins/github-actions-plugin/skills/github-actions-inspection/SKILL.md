@@ -15,7 +15,7 @@ allowed-tools: Bash(gh run view *), Bash(gh run list *), Bash(gh run rerun *), B
 | Use this skill when... | Use the linked sibling instead when... |
 |---|---|
 | Pulling status, logs, and conclusions from `gh run` for a failing workflow | Authoring or modifying a workflow YAML file — see claude-code-github-workflows |
-| Diagnosing flaky tests, timeouts, or auth-permission errors in a CI run | Searching upstream OSS issues for a library bug — run `gh search issues` |
+| Diagnosing flaky tests, timeouts, or auth-permission errors in a CI run | Searching upstream OSS issues for a library bug — GitHub issue search, no skill needed |
 | Rerunning failed jobs or extracting error lines from a completed run | Use `gh-workflow-monitoring` to block until an in-progress run finishes, or `git-plugin:git-fix-pr` to patch and push the fix |
 
 Expert knowledge for inspecting, debugging, and troubleshooting GitHub Actions workflow runs using gh CLI and GitHub API.
