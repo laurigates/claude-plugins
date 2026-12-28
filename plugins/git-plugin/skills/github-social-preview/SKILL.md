@@ -189,12 +189,11 @@ magick social-preview.png -quality 85 preview.jpg
 | Use this skill when... | Use other skills instead when... |
 |---|---|
 | Creating or refreshing a repository's social preview image | Generating arbitrary images from a text prompt — use `tools-plugin:generate-image` |
-| Producing project thumbnails for documentation | Resizing or optimizing an existing image — use `imagemagick-conversion` |
+| Producing project thumbnails for documentation | Resizing or optimizing an existing image — run `magick` directly |
 | Generating Open Graph images for GitHub Pages | Producing complex illustrations or pixel-perfect layouts (use a dedicated design tool) |
 | You want repo metadata (name, language, description) auto-fed into the prompt | Producing animated GIF previews (use video editing tools) |
 
 ## Related Skills
 
 - **tools-plugin:generate-image** - Image generation from a text prompt (costs API credit)
-- **imagemagick-conversion** - Image resizing and optimization
 - **git-repo-detection** - Detect repository context for automated prompts
