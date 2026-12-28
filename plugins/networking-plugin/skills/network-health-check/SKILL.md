@@ -72,8 +72,8 @@ For each dimension that is not OK, give the finding, the remediation from its `_
 |-----------|-------------------|
 | `dns` | `networking-plugin:dns-tools` |
 | `latency`, `perf` | `networking-plugin:network-diagnostics` (path, per-hop loss) |
-| `quality` | `networking-plugin:interface-state` (link, counters); Wi-Fi findings are placement/channel changes on the AP |
-| `addressing` | `networking-plugin:interface-state` (routes, neighbour cache) |
+| `quality` | `ip -s link`, `ethtool` (link, counters); Wi-Fi findings are placement/channel changes on the AP |
+| `addressing` | `ip route`, `ip neigh` (routes, neighbour cache) |
 | `security` | `networking-plugin:network-discovery` (services), `networking-plugin:layer2-discovery` (who owns a MAC) |
 | `anomalies` | `networking-plugin:layer2-discovery` (gateway MAC, new devices), `networking-plugin:network-monitoring` (unexpected traffic) |
 

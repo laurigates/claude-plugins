@@ -24,7 +24,7 @@ reviewed: 2026-12-23
 | Resolve DNS records for a domain | | dns-tools (doggo, dig) |
 | Stress test an HTTP endpoint under load | | http-load-testing (oha) |
 | Monitor which process is using bandwidth | | network-monitoring (bandwhich) |
-| Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |
+| Inspect or configure the host's own IPs, links, or routes | | `ip` directly |
 
 ## Core Expertise
 

@@ -24,7 +24,7 @@ allowed-tools: Bash(oha *), Bash(vegeta *), Bash(hey *), Bash(ab *), Bash(wrk *)
 | Scan for open ports on a host | | network-discovery (RustScan, nmap) |
 | See which process is consuming bandwidth | | network-monitoring (bandwhich) |
 | Map physical switch topology | | layer2-discovery (LLDP, ARP) |
-| Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |
+| Inspect or configure the host's own IPs, links, or routes | | `ip` directly |
 
 Expert knowledge for HTTP load testing using oha, a Rust-based load generator with real-time TUI visualization and proper latency measurement.
 
