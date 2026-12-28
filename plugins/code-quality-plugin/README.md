@@ -20,6 +20,7 @@ This plugin provides comprehensive code quality tools including automated code r
 | `/code:hidden-failures` | Detect hidden failures — swallowed errors (empty catch, `\|\| true`, `2>/dev/null`, floating promises, ignored Go/Rust errors) and silent degradation (ops succeed with zero results); `--track errors\|degradation\|both` |
 | `code-derived-facts` | Code facts from execution, not text — a mention is not a caller, a derived fact belongs in its consumer, a registry gaining a second kind, scripted multi-anchor source edits |
 | `/code:dep-audit` | Audit dependencies for security vulnerabilities, outdated packages, and license compliance |
+| `design-diy-vs-dependency` | Before taking on a heavy single-purpose tool, check whether a small reimplementation is enough; `/code:dep-audit` covers the dependencies you already have |
 | `code-license-position` | Check a vendor's licence FAQ, discussion threads, and commit authors before calling a `LICENSE` restriction a blocker |
 | `/code:complexity` | Analyze code complexity metrics — cyclomatic, cognitive, function length, coupling |
 | `/code-quality-plugin:code-context-leakage` | Audit a repo for names and defaults tied to one person's setup — home paths, personal channels, dated run tags, time-of-day recipe names, OS-only commands, stale self-references — classify each, then rename the approved ones behind a `--name … --strict` gate |

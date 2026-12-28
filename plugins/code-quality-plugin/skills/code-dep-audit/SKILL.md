@@ -5,7 +5,7 @@ args: "[--type <security|outdated|licenses|all>] [--fix]"
 argument-hint: --type security to check vulnerabilities, --type outdated for updates
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/code-dep-audit.sh *), Bash(npm audit *), Bash(npm outdated *), Bash(bun audit *), Bash(bun outdated *), Bash(npx --yes license-checker-rseidelsohn *), Bash(pip-audit *), Bash(uv lock *), Bash(uv tree *), Bash(cargo audit *), Bash(cargo update *), Bash(govulncheck *), Bash(go list *), Read, Grep, Glob, TodoWrite
 created: 2026-04-10
-modified: 2026-12-23
+modified: 2026-12-28
 reviewed: 2026-12-23
 ---
 
@@ -21,6 +21,7 @@ Audit project dependencies for vulnerabilities and freshness.
 | Preparing a release and need dep health check | Looking for code-level security issues → /code:antipatterns |
 | Responding to a vulnerability advisory | Reviewing code quality → /code:review |
 | Auditing license compliance | Configuring dependency management → /configure:package-management |
+| Checking which dependencies are outdated | Deciding whether to take on a heavy single-purpose tool at all → design-diy-vs-dependency |
 
 ## Context
 
