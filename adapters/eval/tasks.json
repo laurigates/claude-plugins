@@ -158,36 +158,9 @@
       "provenance": "paraphrased-from-description"
     },
     {
-      "id": "t-gen-016",
-      "prompt": "I have to change an old module that nothing exercises — how do I make it safe to modify without rewriting the whole thing first?",
-      "expected_skills": ["software-design-plugin:design-legacy-seams"],
-      "acceptable_skills": [],
-      "negative": false,
-      "tags": ["stratum:paraphrase"],
-      "provenance": "paraphrased-from-description"
-    },
-    {
-      "id": "t-gen-017",
-      "prompt": "We're moving the persistence layer from one database to another and can't lose records — what's the approach for keeping both in agreement during the changeover?",
-      "expected_skills": ["migration-patterns-plugin:dual-write"],
-      "acceptable_skills": ["migration-patterns-plugin:shadow-mode"],
-      "negative": false,
-      "tags": ["stratum:paraphrase"],
-      "provenance": "paraphrased-from-description"
-    },
-    {
       "id": "t-gen-018",
       "prompt": "Before I write any code for this ticket, make sure nobody already has a branch underway or an open change addressing it.",
       "expected_skills": ["workflow-orchestration-plugin:workflow-preflight"],
-      "acceptable_skills": [],
-      "negative": false,
-      "tags": ["stratum:paraphrase"],
-      "provenance": "paraphrased-from-description"
-    },
-    {
-      "id": "t-gen-019",
-      "prompt": "Here's a rambling voice-memo transcript of everything on my mind about the project — shape it into an organized set of next steps.",
-      "expected_skills": ["prose-plugin:prose-synthesize"],
       "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase"],
@@ -215,7 +188,7 @@
       "id": "t-dom-002",
       "prompt": "Our Python repo has years of cruft — I'm sure there are whole functions and classes nobody references anymore. Help me find them and strip them out safely.",
       "expected_skills": ["python-plugin:vulture-dead-code"],
-      "acceptable_skills": ["code-quality-plugin:code-dead-code"],
+      "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:lang"],
       "provenance": "SKILL.md description of plugins/python-plugin/skills/vulture-dead-code, read 2026-07-19; prompt hand-paraphrased"
@@ -225,7 +198,6 @@
       "prompt": "In our TypeScript app I want to know which source modules and package.json entries nothing actually references, so we can trim the bundle and make the pipeline fail when new ones sneak in.",
       "expected_skills": ["typescript-plugin:knip-dead-code"],
       "acceptable_skills": [
-        "code-quality-plugin:code-dead-code",
         "configure-plugin:configure-dead-code"
       ],
       "negative": false,
@@ -236,7 +208,7 @@
       "id": "t-dom-004",
       "prompt": "our rust test suite takes forever and a couple of cases fail randomly in CI, sort it out",
       "expected_skills": ["rust-plugin:cargo-nextest"],
-      "acceptable_skills": ["testing-plugin:test-run", "rust-plugin:rust-development"],
+      "acceptable_skills": ["testing-plugin:test-run"],
       "negative": false,
       "tags": ["stratum:terse", "domain:lang"],
       "provenance": "SKILL.md description of plugins/rust-plugin/skills/cargo-nextest, read 2026-07-19; prompt hand-paraphrased (terse variant)"
@@ -271,11 +243,11 @@
     {
       "id": "t-dom-008",
       "prompt": "Our dropdown menu can't be operated without a mouse and VoiceOver announces nothing useful when it opens — fix it so we meet the conformance level our public-sector client requires.",
-      "expected_skills": ["accessibility-plugin:accessibility-implementation"],
-      "acceptable_skills": ["configure-plugin:configure-ux-testing"],
+      "expected_skills": ["configure-plugin:configure-ux-testing"],
+      "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:paraphrase", "domain:frontend"],
-      "provenance": "SKILL.md description of plugins/accessibility-plugin/skills/accessibility-implementation, read 2026-07-19; prompt hand-paraphrased"
+      "provenance": "SKILL.md description of the removed accessibility-implementation skill, read 2026-07-19; prompt hand-paraphrased; retargeted 2026-12-28"
     },
     {
       "id": "t-dom-009",
@@ -408,7 +380,7 @@
       "id": "t-amb-001",
       "prompt": "This is a Python repo — go over src/ with the linter, flag any code-quality problems, and apply the safe auto-fixes.",
       "expected_skills": ["python-plugin:ruff-linting"],
-      "acceptable_skills": ["code-quality-plugin:code-lint", "python-plugin:python-code-quality"],
+      "acceptable_skills": ["code-quality-plugin:code-lint"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:linting"],
       "provenance": "ambiguity-pair"
@@ -434,8 +406,8 @@
     {
       "id": "t-amb-004",
       "prompt": "This project runs on Bun — run its test suite and emit JUnit XML so CI can pick up the results.",
-      "expected_skills": ["typescript-plugin:bun-test"],
-      "acceptable_skills": ["testing-plugin:test-run", "typescript-plugin:bun-development"],
+      "expected_skills": ["typescript-plugin:bun-development"],
+      "acceptable_skills": ["testing-plugin:test-run"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:testing"],
       "provenance": "ambiguity-pair"
@@ -502,7 +474,6 @@
       "prompt": "Hunt down unused exports, unreferenced files, and dependencies we no longer need in this TypeScript codebase.",
       "expected_skills": ["typescript-plugin:knip-dead-code"],
       "acceptable_skills": [
-        "code-quality-plugin:code-dead-code",
         "configure-plugin:configure-dead-code"
       ],
       "negative": false,
@@ -513,7 +484,7 @@
       "id": "t-amb-012",
       "prompt": "mypy is dragging this project down — move our type checking over to Astral's ty, config and pre-commit hook included.",
       "expected_skills": ["migration-patterns-plugin:mypy-to-ty"],
-      "acceptable_skills": ["python-plugin:ty-type-checking", "python-plugin:python-code-quality"],
+      "acceptable_skills": ["python-plugin:ty-type-checking"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:type-checking"],
       "provenance": "ambiguity-pair"
@@ -534,7 +505,7 @@
       "id": "t-amb-014",
       "prompt": "Fresh checkout of this Bun project — install the dependencies exactly the way CI would, without touching the lockfile.",
       "expected_skills": ["typescript-plugin:bun-install"],
-      "acceptable_skills": ["tools-plugin:deps-install", "typescript-plugin:bun-package-manager"],
+      "acceptable_skills": ["tools-plugin:deps-install"],
       "negative": false,
       "tags": ["stratum:ambiguity", "domain:dependencies"],
       "provenance": "ambiguity-pair"
@@ -544,7 +515,6 @@
       "prompt": "This Python repo still formats with black — switch the formatting stack over to ruff and clean up the leftover config.",
       "expected_skills": ["migration-patterns-plugin:black-to-ruff-format"],
       "acceptable_skills": [
-        "python-plugin:ruff-formatting",
         "configure-plugin:configure-formatting"
       ],
       "negative": false,
@@ -653,7 +623,7 @@
     {
       "id": "t-exc-004",
       "prompt": "In my Home Assistant setup I want the balcony lights to come on at sunset and switch off at midnight — write the automation for me.",
-      "expected_skills": ["home-assistant-plugin:ha-automations"],
+      "expected_skills": ["home-assistant-plugin:ha-configuration"],
       "acceptable_skills": [],
       "negative": false,
       "tags": ["stratum:excluded"],

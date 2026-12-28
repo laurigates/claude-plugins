@@ -9,7 +9,7 @@
     {
       "name": "accessibility-plugin",
       "source": "./plugins/accessibility-plugin",
-      "description": "Accessibility and UX implementation - WCAG, ARIA, design tokens",
+      "description": "Design tokens - CSS custom properties, themes, Tailwind integration",
       "version": "2.3.9",
       "author": {
         "name": "Lauri Gates"
@@ -18,9 +18,6 @@
       "repository": "https://github.com/laurigates/claude-plugins",
       "keywords": [
         "accessibility",
-        "wcag",
-        "aria",
-        "ux",
         "design-tokens"
       ],
       "category": "ux"
@@ -257,9 +254,7 @@
         "refactoring",
         "linting",
         "analysis",
-        "dead-code",
         "dependency-audit",
-        "test-quality",
         "complexity"
       ],
       "category": "quality"
@@ -555,7 +550,6 @@
         "custom-fields",
         "fork",
         "upstream",
-        "issue-search",
         "social-preview"
       ],
       "category": "development"
@@ -608,7 +602,7 @@
     {
       "name": "home-assistant-plugin",
       "source": "./plugins/home-assistant-plugin",
-      "description": "Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations",
+      "description": "Home Assistant configuration management - YAML configuration, entity management, and validation for Home Assistant installations",
       "version": "1.4.4",
       "author": {
         "name": "Lauri Gates"
@@ -619,12 +613,8 @@
         "home-assistant",
         "smart-home",
         "yaml-configuration",
-        "automations",
-        "scripts",
-        "scenes",
         "entities",
         "integrations",
-        "blueprints",
         "iot"
       ],
       "category": "development"
@@ -815,7 +805,7 @@
     {
       "name": "migration-patterns-plugin",
       "source": "./plugins/migration-patterns-plugin",
-      "description": "Safe database and system migration patterns - dual write, shadow mode, strangler fig",
+      "description": "Automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) and when to remove the old tool",
       "version": "1.7.5",
       "author": {
         "name": "Lauri Gates"
@@ -823,20 +813,14 @@
       "license": "MIT",
       "repository": "https://github.com/laurigates/claude-plugins",
       "keywords": [
-        "migration",
-        "dual-write",
-        "shadow-mode",
-        "dark-launching",
-        "strangler-fig",
-        "database-migration",
-        "zero-downtime"
+        "migration"
       ],
       "category": "infrastructure"
     },
     {
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
-      "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
+      "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check - trippy, gping, ss, RustScan, nmap, bandwhich, sniffnet, oha, fping, networkQuality",
       "version": "1.5.2",
       "author": {
         "name": "Lauri Gates",
@@ -926,7 +910,7 @@
     {
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
-      "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
+      "description": "Prose transformation and style control - distillation, tone, voice, clarity, and consistency for written text",
       "version": "1.8.0",
       "author": {
         "name": "Lauri Gates"
@@ -937,9 +921,6 @@
         "prose",
         "writing",
         "style",
-        "synthesis",
-        "planning",
-        "structure",
         "distillation",
         "concision",
         "tone",
@@ -1000,7 +981,7 @@
     {
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
-      "description": "Rust development - cargo, clippy, testing, memory safety",
+      "description": "Rust development - clippy, testing, coverage, dependencies, releases",
       "version": "1.10.3",
       "author": {
         "name": "Lauri Gates"
@@ -1010,8 +991,7 @@
       "keywords": [
         "rust",
         "cargo",
-        "clippy",
-        "memory-safety"
+        "clippy"
       ],
       "category": "language"
     },
@@ -1034,28 +1014,6 @@
         "distill",
         "knowledge-capture",
         "orchestrator"
-      ],
-      "category": "development"
-    },
-    {
-      "name": "software-design-plugin",
-      "source": "./plugins/software-design-plugin",
-      "description": "Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode",
-      "version": "1.2.1",
-      "author": {
-        "name": "Lauri Gates"
-      },
-      "license": "MIT",
-      "repository": "https://github.com/laurigates/claude-plugins",
-      "keywords": [
-        "software-design",
-        "deep-modules",
-        "design-by-contract",
-        "design-patterns",
-        "gang-of-four",
-        "legacy-code",
-        "characterization-tests",
-        "pseudocode"
       ],
       "category": "development"
     },
@@ -1123,7 +1081,7 @@
     {
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
-      "description": "General utilities - fd, rg, jq, shell, imagemagick",
+      "description": "General utilities - fd, rg, jq, yq, nushell, shell, mermaid, d2",
       "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"

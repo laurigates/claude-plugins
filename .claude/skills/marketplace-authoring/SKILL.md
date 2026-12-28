@@ -54,7 +54,7 @@ See `.claude/rules/skill-development.md` for detailed patterns.
 | Single skill | Operations are related and share context |
 | Multiple skills | Distinct workflows, different user intents |
 
-Example: `bun-package-manager` (deps) vs `bun-development` (run/test/build)
+Example: `bun-lockfile-update` (deps) vs `bun-development` (run/test/build)
 
 ## Creating User-Invocable Skills
 
