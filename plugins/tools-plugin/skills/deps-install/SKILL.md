@@ -64,7 +64,7 @@ manifest alone only narrows the ecosystem.
 | `go.sum` / `go.mod` | `go` |
 | `pyproject.toml` with no lock file | `uv` |
 | `requirements.txt` and no `pyproject.toml` | `uv`, requirements form (see the note under Step 2) |
-| `package.json` with no lock file | `bun` (this portfolio's default — see `bun-package-manager`) |
+| `package.json` with no lock file | `bun` (this portfolio's default) |
 
 - **Several matches** in one repo (a polyglot monorepo) → run the matching row for
   each ecosystem, then report them together.
