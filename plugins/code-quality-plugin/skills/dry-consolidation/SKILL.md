@@ -180,4 +180,4 @@ Compact command forms (clone scan, shape confirm, scoped runs, fast verify) are 
 ## See Also
 
 Sibling skills (`/code:refactor`, `/code:antipatterns`, `ast-grep-search`) and follow-ups
-(`/code:dead-code`, `/code:complexity`) are listed in [references/related.md](references/related.md).
+(`/code:complexity`) are listed in [references/related.md](references/related.md).

@@ -31,7 +31,7 @@ the scripts chose, and those answers are reported beside the scores, never folde
 | Use this skill when… | Use another when… |
 |---|---|
 | Asked "how vibecoded is this?" or to vet a repo before adopting it | Reviewing a diff or PR → `code-review` |
-| Comparing several candidate dependencies on engineering quality | Hunting one class of defect → `code-hidden-failures`, `code-test-quality` |
+| Comparing several candidate dependencies on engineering quality | Hunting one class of defect → `code-hidden-failures`, `testing-plugin:test-quality-analysis` |
 
 ## Execution
 

@@ -8,5 +8,5 @@
 
 ## Related Skills
 
-- If dead code detected during consolidation → `/code:dead-code`
+- If dead code detected during consolidation → `typescript-plugin:knip-dead-code`, `python-plugin:vulture-dead-code`
 - If complexity is high after consolidation → `/code:complexity`
