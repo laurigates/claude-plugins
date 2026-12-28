@@ -57,7 +57,7 @@ Bulk sub-operations: `label`, `assign`, `close`, `reopen`
 | Transferring issues between repos | Creating new issues (`github-issue-writing`) |
 | Pinning/unpinning important issues | Implementing issue fixes (`git:issue`) |
 | Locking resolved discussions | Managing sub-issues/deps (`git:issue-hierarchy`) |
-| Creating dev branches from issues | Searching for issues (`gh search issues`) |
+| Creating dev branches from issues | Searching for issues (GitHub issue search) |
 | Bulk labeling/assigning/closing | Auto-detecting related issues (`github-issue-autodetect`) |
 | Setting custom field values | |
 
