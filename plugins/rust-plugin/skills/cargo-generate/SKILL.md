@@ -19,7 +19,7 @@ tool — Bevy, wasm-pack, and most framework starters ship templates for it.
 
 | Use this skill when... | Use the alternative instead when... |
 |---|---|
-| Starting from a published template (`bevy_new_2d`, `wasm-pack-template`) | Starting a plain binary or library — `cargo new` is enough (see `rust-development`) |
+| Starting from a published template (`bevy_new_2d`, `wasm-pack-template`) | Starting a plain binary or library — `cargo new` is enough |
 | Authoring a template so a project shape can be reproduced | Applying standards to an **existing** repo — cargo-generate only generates once (see `configure-plugin`) |
 | A scaffold needs prompts, variants, or derived values | The scaffold is a fixed file set with no substitution — copy it |
 

@@ -19,7 +19,7 @@ cargo-llvm-cov provides accurate code coverage for Rust using LLVM's instrumenta
 | Measuring line / branch coverage with LLVM instrumentation | Just running tests fast in parallel -- use `cargo-nextest` |
 | Generating HTML / lcov / codecov reports | Auditing unused dependencies -- use `cargo-machete` |
 | Enforcing coverage thresholds in CI | Configuring lint rules -- use `clippy-advanced` |
-| Wiring codecov.io or coveralls upload | Writing the tests themselves -- use `rust-development` |
+| Wiring codecov.io or coveralls upload | Writing the tests themselves |
 
 ## Installation
 
