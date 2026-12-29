@@ -4,7 +4,20 @@ The always-loaded rule [`.claude/rules/bash-tool-replacements.md`](../../.claude
 keeps what a turn needs: which read is blocked, what passes, and the
 replacement table. This page holds the hook mechanics, the friction
 measurements and the demotion history behind it, moved here verbatim on
-2026-11-24 so they no longer load on every turn.
+2026-11-24 so they no longer load on every turn, and the write-guard details,
+moved verbatim on 2026-12-29.
+
+## Write guards in the same hook (detail)
+
+- **`cat` writes and `sed -i`** guard file *mutation*, so they still fire inside
+  a compound command. Scratch writes pass: `/tmp`, a `mktemp -d` dir, a
+  git-ignored project `tmp/`, the harness scratchpad (`sed -i`), or a file
+  copied with `cp` earlier in the same command.
+- **`echo`/`printf` writes** get a non-blocking nudge toward `Write`.
+- **Remote-exec reads** (`ssh host 'cat /r/f'`, `kubectl exec … -- cat`) are
+  never detected: the structural parse sees them as strings, not commands
+  (#1900, #2008). The safety blocks in `bash-safety.sh` are pure regex and still
+  fire there.
 
 ## Demotions of the `find`, `grep`/`rg`, `ls` and long-pipeline blocks
 
