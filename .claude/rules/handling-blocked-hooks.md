@@ -1,6 +1,6 @@
 ---
 created: 2026-01-01
-modified: 2026-12-16
+modified: 2026-12-29
 reviewed: 2026-12-05
 ---
 
@@ -13,7 +13,9 @@ Unscoped on purpose: a block can land on any command in any session, which no
 
 ## How Hook Blocks Work
 
-Hooks block commands with exit code 2. The block is definitive - use the suggested alternative or delegate to the user.
+Hooks block commands with exit code 2. The block is definitive: read the hook
+message for the reason and the alternative it names (a different tool, a safer
+flag, a different workflow), and use that alternative.
 
 ## A Timeout Is Not a Block
 
@@ -35,26 +37,9 @@ entries, a formatter rewrites files.
 Recovery mechanics and the 2026-12-05 incident:
 [`docs/rules/handling-blocked-hooks.md`](../../docs/rules/handling-blocked-hooks.md#a-timeout-is-not-a-block).
 
-## Decision Process
+## When Alternatives Are Insufficient
 
-### Step 1: Read the Hook Message
-
-The blocking message explains:
-- Why the command was blocked
-- What alternatives to use instead
-- When the command might be legitimate
-
-### Step 2: Use the Suggested Alternative
-
-| Hook suggests... | Action |
-|------------------|--------|
-| Use a different tool | Use that tool (e.g., Read instead of cat) |
-| Use a safer flag | Modify the command accordingly |
-| A different workflow | Follow the suggested workflow |
-
-### Step 3: When Alternatives Are Insufficient
-
-When the blocked command is genuinely required and alternatives are insufficient:
+When the blocked command is genuinely required and no alternative works:
 
 1. Explain to the user why the command is needed
 2. Describe what alternatives you considered
@@ -69,14 +54,11 @@ The `branch-protection.sh` hook in `hooks-plugin` blocks writes on `main`/`maste
 
 1. **Create a feature branch**: `git switch -c feature/your-change`, then re-run the command.
 2. **Explicit-refspec push** (for `git push` only): `git push origin main:feature/your-change` is allowed by the hook and is the right way to move local `main` commits onto a remote feature branch.
-3. **Delegate to the user** per Step 3 above.
+3. **Delegate to the user** per § When Alternatives Are Insufficient above.
 
 Do **not** attempt to prefix commands with `CLAUDE_HOOKS_DISABLE_BRANCH_PROTECTION=1` as a self-serve override. The hook only honors that variable when the **human operator** has exported it in their shell environment — inline prefixes on an agent-emitted command are intentionally ignored. If the repo legitimately uses main-branch-dev (personal repo, dotfiles), ask the user to export the variable for their session rather than injecting it into the command.
 
 ## Key Points
 
-- Hooks protect against common mistakes - the suggested alternative is usually correct
-- For edge cases, delegate to the user with the exact command
-- Explain what you tried and why the command is needed
 - A block is on the *hazard*, not the spelling. Take the hook's suggested alternative if it offers one; otherwise do not re-issue the same operation in a different form (split into pieces, reordered flags, quoting, `$(…)` or `bash -c` wrapping, a wrapper script) to get past it — treat a second block on a variant as confirmation to delegate.
 - Never restate authorization the user did not literally give. Quoting or paraphrasing "the user approved this" to a hook, classifier, or subagent when the transcript does not contain it is fabrication; auto mode blocks it regardless.
