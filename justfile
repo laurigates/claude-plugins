@@ -730,22 +730,22 @@ install-antigravity-hooks *plugins:
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
     {{pretty}} install-antigravity-hooks -- ./scripts/install-antigravity.sh "{{agy_config}}" --hooks-only ${flags[@]+"${flags[@]}"}
 
-# Register marketplace skills in-place via skills.json (zero copying, zero drift); optional plugin names limit it
+# Register marketplace skills in-place via skills.json (zero copying, zero drift); optional plugin or <plugin>/<skill> names limit it
 [group: "antigravity"]
 [no-exit-message]
 configure-antigravity *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
-    flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
+    flags=(); for p in {{plugins}}; do case "$p" in */*) flags+=(--skill "$p") ;; *) flags+=(--plugin "$p") ;; esac; done
     {{pretty}} configure-antigravity -- ./scripts/configure-antigravity.sh "{{agy_config}}" ${flags[@]+"${flags[@]}"}
 
-# Unregister marketplace skills from skills.json; optional plugin names limit it
+# Unregister marketplace skills from skills.json; optional plugin or <plugin>/<skill> names limit it
 [group: "antigravity"]
 [no-exit-message]
 unconfigure-antigravity *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
-    flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
+    flags=(); for p in {{plugins}}; do case "$p" in */*) flags+=(--skill "$p") ;; *) flags+=(--plugin "$p") ;; esac; done
     {{pretty}} unconfigure-antigravity -- ./scripts/configure-antigravity.sh "{{agy_config}}" --remove ${flags[@]+"${flags[@]}"}
 
 # The agy part of `just harness-check`.

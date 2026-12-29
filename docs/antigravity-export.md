@@ -73,13 +73,24 @@ just unconfigure-antigravity     # removes them cleanly
 ```
 
 Both take optional plugin names to register or remove only those plugins'
-skills dirs; an unknown name exits 2 and writes nothing. The target directory
+skills dirs, or `<plugin>/<skill>` names for single skills; an unknown name
+exits 2 and writes nothing. The target directory
 comes from the `AGY_CONFIG` environment variable (default `~/.gemini/config`):
 
 ```bash
 just configure-antigravity macos-plugin git-plugin
-AGY_CONFIG=/abs/path/to/project/.agents just setup-antigravity macos-plugin   # project-scoped
+just configure-antigravity macos-plugin/macos-disk-usage   # one skill
 ```
+
+A setup of only single skills records an empty plugin scope, so
+`just harness-sync` leaves it as it is and installs no subagents or hooks.
+
+**A project's `.agents/skills.json` cannot point at this checkout.** Since agy
+1.5.2 a workspace `skills.json` loads skills only from inside the workspace or
+its repository root; entries that lead elsewhere through an absolute path, `../`
+or a symbolic link are skipped (`agy changelog`). `AGY_CONFIG=<project>/.agents`
+therefore registers skills that agy does not load, unless the project contains
+this checkout. Use the global target.
 
 This generates:
 ```json
@@ -113,6 +124,7 @@ agy plugin install https://github.com/laurigates/claude-plugins/tree/main/plugin
 That is a copy, so it does not track the repo; re-run it to update. A URL to a
 single skill directory (`.../plugins/macos-plugin/skills/<skill>`) is rejected with
 `could not detect plugin structure`: the smallest unit agy installs is a plugin.
+For one skill, register it in place from a checkout (above).
 
 ---
 
