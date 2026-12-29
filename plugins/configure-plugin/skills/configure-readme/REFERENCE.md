@@ -195,7 +195,7 @@ link in the project's Markdown files (README.md, `docs/`, and any other `*.md`,
 such as skills that cite README sections). It skips external URLs, code spans,
 fenced code, and `node_modules`/`vendor`/`target`/`dist`/`build`/`.venv`.
 Inside a git work tree it reads only tracked and untracked-but-not-ignored
-files (`git ls-files --cached --others --exclude-standard`), so git-ignored
+files (the script asks git for its file list), so git-ignored
 vendored trees such as `managed_components/` are not scanned; outside git it
 walks the directory.
 
