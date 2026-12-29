@@ -1,6 +1,6 @@
 ---
 created: 2026-02-14
-modified: 2026-10-26
+modified: 2026-12-29
 reviewed: 2026-08-07
 ---
 
@@ -44,18 +44,12 @@ Three inputs, routinely conflated:
 
 `release-please-config.json` is a manifest keyed by plugin
 directory, so a commit is routed to **every package whose directory it
-touches**. A scope matching no package does *not* suppress the release:
-
-| Commit | Released |
-|--------|----------|
-| `fix(testing-plugin): …` (#2196) | code-quality-plugin, documentation-plugin, testing-plugin — patch |
-| `feat(scripts): …` (#2254) | comfyui-plugin, migration-patterns-plugin, testing-plugin — minor |
-| `feat(repo): …` (#1971) | all five plugin dirs it touched — minor |
+touches**. A scope matching no package does *not* suppress the release
+(incidents: [`docs/rules/conventional-commits.md`](../../docs/rules/conventional-commits.md)).
 
 Still write the scope as the plugin directory name: it is what readers see, and
-a wrong one mislabels every package the commit touched (`code-quality-plugin`
-1.22.1 carries `**testing-plugin:**`). But do not rely on it to *contain* a
-release. To keep a plugin unpublished, change no files under its directory, or
+a wrong one mislabels every package the commit touched. But do not rely on it
+to *contain* a release. To keep a plugin unpublished, change no files under its directory, or
 use a type that does not bump.
 
 ## Merge method decides which text is parsed
@@ -73,11 +67,9 @@ correction, a bot or release PR).
 So every commit on a PR branch must be conventional and correctly scoped (it
 lands as-is under rebase), the PR title must be too (it lands under squash),
 and the PR body is written as a commit body (prose + footers, no checklists).
-This repo squashes with `COMMIT_MESSAGES`, set in laurigates/gitops `main.tf`
-for every release-please repo; laurigates/gitops#318 moves it to `PR_BODY`
-once release-please-action ships the fix for laurigates/.github#40, and the
-body then lands verbatim. Details, the repo settings, and post-merge repair
-are in the same file.
+Details, the repo settings, and post-merge repair are in the same file; the
+planned `COMMIT_MESSAGES` → `PR_BODY` switch is in
+[`docs/rules/conventional-commits.md`](../../docs/rules/conventional-commits.md).
 
 ## Issue references
 
