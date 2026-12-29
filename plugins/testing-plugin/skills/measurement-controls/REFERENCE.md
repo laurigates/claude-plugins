@@ -62,6 +62,11 @@ Extends SKILL.md § 1.
 - **A control that cannot pass** is the same defect with the other sign. Judge
   only the arms actually exercised and name the rest. Prefer widening the input
   to lowering the bar, and mutation-test both directions.
+- **A decay check is one-sided.** Warming caches make later runs faster, so a
+  band that also fails on a speed-up fails the control arm too (observed
+  2026-11: last/first time ratio 0.70 with the change, 0.74 without). Fail on
+  slowing down only, and check whether the control arm shows the same signal
+  before blaming the variable.
 - **Ground truth comes from the artifact's own record** (a plan file, a
   manifest, a lockfile), not the current tree. Refuse on mismatch.
 - **Byte-identical intermediates across arms** mean the probe measured
