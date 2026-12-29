@@ -18,7 +18,7 @@ Comprehensive reference for Claude Code hook events, schemas, and patterns. This
 
 > **Note (2.1.281)**: `claude --bg` asks for workspace trust before running project hooks.
 
-> **Fail-closed (2.1.288, 2.1.295)**: Since 2.1.288, a `PreToolUse` or `PermissionRequest` call is **blocked** when matching its hooks fails or the tool input cannot be serialized to JSON; before, the hook was silently skipped. Every other command and HTTP hook still fails open unless it sets `onFailure: "block"` (2.1.295), which blocks the action when the hook cannot start, times out, or exits with an unexpected code. Set it only on safety hooks: a nudge that fails closed dead-ends work (`.claude/rules/hook-block-vs-nudge.md`). Since 2.1.296, a managed-settings `PreToolUse` hook denying with `"continue": false`, or a managed `prompt` hook that blocks, also ends the turn; before, it refused the call and the turn went on.
+> **Fail-closed (2.1.288, 2.1.295)**: Since 2.1.288, a `PreToolUse` or `PermissionRequest` call is **blocked** when matching its hooks fails or the tool input cannot be serialized to JSON; before, the hook was silently skipped. Every other command and HTTP hook still fails open unless it sets `onFailure: "block"` (2.1.295), which blocks the action when the hook cannot start, times out, or exits with an unexpected code. An `mcp_tool` hook whose server restarts or keeps dropping is retried instead and may run twice (2.1.354); `onFailure: "block"` blocks if the retry fails (`prompt-agent-hooks.md`). Set it only on safety hooks: a nudge that fails closed dead-ends work (`.claude/rules/hook-block-vs-nudge.md`). Since 2.1.296, a managed-settings `PreToolUse` hook denying with `"continue": false`, or a managed `prompt` hook that blocks, also ends the turn; before, it refused the call and the turn went on.
 
 > **Plugin-hook fail-closed (2.1.299)**: Extends the notes above. An action a plugin hook can block is **refused** when the hook cannot be handed the action or cannot hand back its answer, and a tool that already ran has its result withheld. Values nested deeper than 28,000 levels are refused; before, plugin hooks were skipped on very deeply nested tool input.
 
@@ -309,7 +309,7 @@ Event field: `tool_calls`, an array of `{tool_name, tool_input, tool_use_id, too
 
 Since 2.1.339 `last_assistant_message` no longer carries an earlier turn's reply when the turn ended with no text; treat it as possibly missing or empty.
 
-Since 2.1.353 `SubagentStop` can block a subagent that reports through `SubagentHandback`, up to the block cap below, and `last_assistant_message` holds that report. Before, a `SubagentStop` gate on such a subagent did nothing.
+`SubagentStop` cannot block a subagent's `SubagentHandback` report or read it in `last_assistant_message`: 2.1.353 allowed both and 2.1.354 reverted it. Gate the report with a `PreToolUse` hook on `StructuredOutput`.
 
 ### Interrupt (2.1.335+)
 
@@ -576,6 +576,8 @@ jq -n --argjson orig "$tool_response" --arg out "$augmented" \
 **no free-text field**, and `content` is the file's actual content, so a banner
 appended there makes the model believe the banner was written to disk. For a cue
 on `Write`/`Edit`, use the block-with-reason channel below instead.
+
+A managed `PostToolUse` hook that rewrites a failed call's output cannot turn it into a success; the call stays an error (2.1.354).
 
 Pin the shape with an executable test, not a version comment — a version note
 cannot detect a contract change (`.claude/rules/regression-testing.md`).
