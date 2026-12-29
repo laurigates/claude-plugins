@@ -42,8 +42,9 @@
  *   On a guard: {abort: true, reason}.
  *
  * The region between the `rr-shared:` markers is repair-round's shared region
- * with its three stage helpers removed (they would hide agent() calls from the
- * scale guard); scripts/tests/run-workflows.mjs pins it byte-identical.
+ * with its stage helpers removed (three would hide agent() calls from the
+ * scale guard, two serve a check that is stricter here);
+ * scripts/tests/run-workflows.mjs pins it byte-identical.
  */
 
 export const meta = {
@@ -280,10 +281,18 @@ Return pr_body: that body rewritten for the branch as it now stands. Keep its st
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
 
-// What a verdict leaves open besides its new_defects, as findings.
+// What a verdict leaves open besides its new_defects, as findings: everything
+// settleVerdict counts as a reason to repair, or the fixer never hears of it.
 const openItems = (v) => [
   ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
   ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+  ...(v.gates_reproduced ?? [])
+    .filter((g) => !g.matches_claim)
+    .map((g) => ({ severity: 'major', problem: `gate did not match its claim: ${g.command} exited ${g.exit_code}` })),
+  ...(v.mutant_replays ?? [])
+    .filter((m) => !m.killed)
+    .map((m) => ({ severity: 'major', problem: `no test fails for this mutant: ${m.mutant}` })),
+  ...(v.sweep_gaps ?? []).map((g) => ({ severity: 'major', problem: `same defect left at another site: ${g}` })),
 ]
 
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
