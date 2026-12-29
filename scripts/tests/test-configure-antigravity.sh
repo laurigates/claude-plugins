@@ -20,6 +20,8 @@
 #   I. install --plugin installs only the named plugins' safety hooks: none for
 #      a plugin that ships none (macos-plugin), git-plugin's alone for git-plugin
 #   L. configure drops entries for this checkout's plugins that no longer exist
+#   N. --skill registers and removes one skill directory, without widening the
+#      scope `just harness-sync` refreshes
 #   M. install records the plugin scope in its receipt, for `just harness-sync`
 set -euo pipefail
 
@@ -266,6 +268,48 @@ scope_is "so is an old full one" "all"
 bash "$configure" "$target_m" --remove --plugin git-plugin >/dev/null
 assert "removing one plugin from all names the others" \
   "$(case " $(receipt_scope "$target_m") " in *" git-plugin "*) echo false ;; *" macos-plugin "*) echo true ;; *) echo false ;; esac)"
+
+echo "=== TEST N: --skill registers one skill directory ==="
+entry_paths() { python3 -c 'import json,sys; print(" ".join(sorted(e["path"].split("/plugins/")[-1] for e in json.load(open(sys.argv[1]))["entries"])))' "$1/skills.json"; }
+paths_are() { # paths_are <description> <target> <expected>
+  assert "$1 (got '$(entry_paths "$2")')" "$([ "$(entry_paths "$2")" = "$3" ] && echo true || echo false)"
+}
+target_n="$fixture/target_n"
+disk_usage="macos-plugin/skills/macos-disk-usage"
+bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
+paths_are "--skill registers exactly that skill" "$target_n" "$disk_usage"
+for surface in skills agents hooks; do
+  assert "a skill-only setup records an empty $surface scope, so sync adds nothing" \
+    "$(grep -qx "${surface}_scope=" "$target_n/.claude-plugins-antigravity-receipt" && echo true || echo false)"
+done
+out_n="$(bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage)"
+assert "a second --skill run adds nothing" "$(grep -qx 'ADDED_ENTRIES=0' <<<"$out_n" && echo true || echo false)"
+bash "$configure" "$target_n" --plugin git-plugin >/dev/null
+paths_are "a plugin joins it, and the live skill is not pruned" "$target_n" "git-plugin/skills $disk_usage"
+out_n="$(bash "$configure" "$target_n" --skill git-plugin/git-push)"
+assert "a skill of a registered plugin is reported as covered" \
+  "$(grep -q '^ALREADY_COVERED=.*/git-push$' <<<"$out_n" && echo true || echo false)"
+assert "--skill leaves the recorded plugin scope alone" \
+  "$([ "$(receipt_scope "$target_n")" = "git-plugin" ] && echo true || echo false)"
+bash "$configure" "$target_n" --remove --skill macos-plugin/macos-disk-usage >/dev/null
+paths_are "--remove --skill removes only that skill" "$target_n" "git-plugin/skills"
+bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
+bash "$configure" "$target_n" --remove --plugin macos-plugin >/dev/null
+paths_are "removing a plugin removes its single skills" "$target_n" "git-plugin/skills"
+bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
+bash "$configure" "$target_n" --remove >/dev/null
+paths_are "a full remove takes single skills too" "$target_n" ""
+printf '{"entries":[{"path":"%s/plugins/macos-plugin/skills/gone-skill"},{"path":"/elsewhere/skills/mine"}]}\n' "$repo_root" >"$target_n/skills.json"
+bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
+assert "a deleted skill is pruned and the user's own entry stays" \
+  "$(! grep -q gone-skill "$target_n/skills.json" && grep -q /elsewhere/skills/mine "$target_n/skills.json" && echo true || echo false)"
+for bad in macos-plugin macos-plugin/ macos-plugin/no-such-skill no-such-plugin/x macos-plugin/a/b ../x; do
+  bash "$configure" "$fixture/target_n2" --skill "$bad" >/dev/null 2>&1 && rc_n=0 || rc_n=$?
+  assert "--skill $bad exits 2 and writes nothing" \
+    "$([ "$rc_n" -eq 2 ] && [ ! -e "$fixture/target_n2" ] && echo true || echo false)"
+done
+bash "$configure" "$fixture/target_n2" --all-surfaces --skill macos-plugin/macos-disk-usage >/dev/null 2>&1 && rc_n=0 || rc_n=$?
+assert "--all-surfaces with --skill exits 2" "$([ "$rc_n" -eq 2 ] && echo true || echo false)"
 
 echo ""
 echo "=== SUMMARY ==="
