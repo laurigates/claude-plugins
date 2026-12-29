@@ -471,6 +471,22 @@ session	ALLOW	ALLOW	-	echo "gh pr merge>x 5 -R acme/ext"
 session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 >/dev/nullx
 session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 >/dev/null/../x
 session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 |& tail -3
+own	ALLOW	ALLOW	-	gh pr merge 5 && gh pr view 5 --json state -q '.state'
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash && gh pr view 5 --json state -q '.state'
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash; gh pr view 5 --json state,mergedAt -q ".state"
+session	ALLOW	DENY	FLIP	cd @WS@/own && gh pr merge 5 --squash 2>&1 | tail -3 && gh pr checks 5 && gh pr view 5 -q '.a | .b'
+session	DENY	DENY	-	cd @WS@/ext && gh pr merge 5 --squash && gh pr view 5 --json state -q '.state'
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 && gh pr view 5 -q "$(gh pr merge 5 -R acme/ext)"
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 && gh pr view 5 -q "`gh pr merge 5 -R acme/ext`"
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 && gh pr view 5 -q "$Q"
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 '-R' acme/ext && gh pr view 5 -q '.state'
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 -b ' && gh pr view 5' -R acme/ext
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 -b 'x && gh pr view 5 -q '"'-R' acme/ext"
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 -? acme/ext && gh pr view 5 -q '.state'
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 && gh pr merge 5 -R acme/ext && gh pr view 5 -q '.state'
+session	DENY	DENY	-	cd @WS@/own && cd @WS@/ext && gh pr merge 5 && gh pr view 5 -q '.state'
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 & gh pr view 5 -q '.state'
+session	DENY	DENY	-	cd @WS@/own && gh pr merge 5 && gh pr view 5 -q '.state' & cd @WS@/ext
 CORPUS
 )
 
@@ -1674,6 +1690,193 @@ done <<< "$PIPE_CORPUS"
 # A piped merge-chain.sh is a script file too, so its PR list is checked.
 ck_chain "piped data, bash merge-chain.sh: own PRs" ALLOW "$MC_SELF" "echo x | bash ./merge-chain.sh $MC_ARGS"
 ck_chain "piped data, bash merge-chain.sh: a stranger" DENY "$MC_STRANGER" "echo x | bash ./merge-chain.sh $MC_ARGS"
+
+echo "== pipes into a shell that is not right after the '|' (issue #4243) =="
+# verdict TAB command. A leading `P |` stands for `echo 'gh pr merge 4' |`, and
+# @NL@ for a newline. The DENY rows merge a stranger's PR when bash or zsh runs
+# them; the ALLOW rows only pass data, or only read a file.
+# Read straight from the heredoc: bash 3.2 cannot parse these rows in a $(…).
+while IFS=$'\t' read -r want cmd; do
+    [ -n "$want" ] || continue
+    cmd="${cmd//@NL@/$'\n'}"
+    cmd="${cmd//P |/echo 'gh pr merge 4' |}"
+    ck "#4243 ${cmd//$'\n'/\\n}" "$want" "$(STUB_AUTHOR=joshua-trustabl run "$(bash_json "$cmd")")"
+done <<'SHELL_CORPUS'
+DENY	P |@NL@ bash
+DENY	P |@NL@@NL@	bash -s
+DENY	P | # run it@NL@ bash
+DENY	P | # a; b | c@NL@ bash
+DENY	P |& @NL@ bash
+DENY	# don't@NL@P | bash
+DENY	true # it's `odd@NL@P | bash
+DENY	true;# don't@NL@gh pr merge 5
+DENY	P | bash # -c
+DENY	P | (bash)
+DENY	P | ( cat; bash )
+DENY	P | { bash; }
+DENY	P | {@NL@bash@NL@}
+DENY	P | if true; then bash; fi
+DENY	P | if bash; then :; fi
+DENY	P | while true; do bash; break; done
+DENY	P | for i in 1; do bash; done
+DENY	P | case x in x) bash;; esac
+DENY	P | (if true; then (bash); fi)
+DENY	P | (true; if true; then echo; fi; bash)
+DENY	P | ! bash
+DENY	P | time bash
+DENY	P | echo $(bash)
+DENY	P | echo `bash`
+DENY	P | source /dev/stdin
+DENY	P | . /dev/stdin
+DENY	P | builtin source /dev/fd/0
+DENY	P | . /dev/fd/0
+DENY	source /dev/stdin <<< "gh pr merge 4"
+DENY	P | sudo -u ci bash
+DENY	P | sudo -n bash
+DENY	P | env -u A bash -s
+DENY	P | env -i A=1 bash
+DENY	P | timeout -s KILL 5 bash -s
+DENY	P | ssh host bash
+DENY	P | nice -n 5 sh
+DENY	P | bash -c sh
+DENY	P | bash -c -- sh
+DENY	P | bash -c "bash -s"
+DENY	P | bash -c 'cat | sh'
+DENY	P | bash"$@"
+DENY	P | $SHELL
+DENY	P | "${SHELL}"
+DENY	P | bash /dev/stdin -c
+DENY	P | bash x$(echo)y -c
+DENY	P | env "bash"
+DENY	P | env 'bash' -s
+DENY	P | env "A=b" bash
+DENY	P | "bash"
+DENY	P | sudo -u $(whoami) bash
+DENY	P | bash -O extglob -s
+DENY	f() { git show "origin/main:$1"; "$@"; }; f gh pr merge 4
+DENY	f() { git show $1; }; f() { "$@"; }; f gh pr merge 4
+DENY	git() { "$@"; }; f() { git show $1 $2; }; f gh pr merge 4
+DENY	f() { git show $1; }; function f { "$@"; }; f gh pr merge 4
+DENY	f() { cat $(gh pr merge 4); }; f merge
+DENY	f() { bash $1; }; f x/merge-chain.sh --prs 4
+DENY	f() { git show $1 | sh; }; f gh pr merge
+DENY	g() { cat $1; }; g y/merge-chain.sh | bash
+DENY	alias git=eval; f() { git show $1; }; f merge
+ALLOW	g() { git show origin/main:$1; }; g plugins/x/merge-chain.sh | grep -n foo
+ALLOW	g() { git show "origin/main:$1"; }; g plugins/x/merge-chain.sh | head -5
+ALLOW	g() {@NL@  git show origin/main:$1@NL@}@NL@g x/merge-chain.sh
+ALLOW	# don't merge yet@NL@echo '{}' | bash x.sh
+ALLOW	echo '{}' |@NL@ bash merge-notes.sh
+ALLOW	echo '{}' | (bash merge-notes.sh)
+ALLOW	gh pr list --json number | while read -r n; do bash merge-notes.sh "$n"; done
+ALLOW	gh pr list | while read -r n; do echo "$n"; done; bash "$D"/merge-$X.sh {a,b}
+ALLOW	gh pr list | (cat); bash $D/merge-notes.sh
+ALLOW	echo '{}' | sudo -u ci bash merge-notes.sh
+ALLOW	echo '{}' | timeout -k 5 60 bash merge-notes.sh
+ALLOW	echo merge | xargs -I{} sh -c 'echo "$1"' sh {}
+ALLOW	echo merge | xargs grep -l bash
+ALLOW	echo merge | xargs -n1 bash -c 'bash merge-notes.sh'
+ALLOW	echo merge | sudo tee bash
+ALLOW	echo merge | grep bash
+ALLOW	echo merge | source ./env.sh
+ALLOW	echo merge | source env.sh && git merge x
+ALLOW	echo '{}' | bash -c 'echo merge' bash
+ALLOW	echo '{}' | bash -c 'echo merge' # -s
+ALLOW	echo '{}' | bash -o pipefail -c 'echo merge'
+ALLOW	gh pr list | while read n; do gh api graphql -f query='{viewer{login}}'; done
+ALLOW	git log | cat || bash "$X" merge
+DENY	f() { cat $1 }; "$@"; }; f gh pr merge 4
+DENY	f() { cat $1}; "$@"; }; f gh pr merge 4
+DENY	f() { cat x }; gh $1 $2 $3; }; f pr merge 4
+DENY	f() { cat x } | $1 $2 $3 $4; }; f gh pr merge 4
+DENY	f() { cat $1 }@NL@$1 $2 $3 $4; }; f gh pr merge 4
+DENY	f() { cat $1; }; f g() { "$@"; }; f gh pr merge 4
+DENY	f() { cat $1; }; function g f { "$@"; }; f gh pr merge 4
+DENY	f() { cat $1; }@NL@"f"() { "$@"; }@NL@f gh pr merge 4
+DENY	f() { cat $1; }; f$x() { "$@"; }; f gh pr merge 4
+DENY	"cat"() { "$@"; }; f() { cat $1 $2 $3 $4; }; f gh pr merge 4
+DENY	cat g() { "$@"; }; f() { cat $1 $2 $3 $4; }; f gh pr merge 4
+DENY	f() { cat $1; }; trap 'f() { "$@"; }' DEBUG; f gh pr merge 4
+DENY	echo 'f() { "$@"; }' > l.sh; f() { cat $1; }; . ./l.sh; f gh pr merge 4
+DENY	f() { cat $1; }; $'\x65val' 'f() { $@; }'; f gh pr merge 4
+DENY	BASH_CMDS[cat]=$(which gh); f() { cat $1 $2 $3; }; f pr merge 4
+DENY	shopt -s expand_aliases@NL@BASH_ALIASES[cat]=command@NL@f() { cat $1 $2 $3 $4; }@NL@f gh pr merge 4
+DENY	f() { git diff $1 $2; }; git config diff.external 'gh pr merge 4; true'; f -- merge
+DENY	f() { cat $1; }; f x && gh pr merge 4
+DENY	P | sudo -u ci env bash
+DENY	P | sudo -u ci timeout 5 bash
+DENY	P | sudo -u ci nice -n 5 bash
+DENY	P | env -u A timeout 5 bash
+DENY	P | timeout -k 1 5s sudo -u x env A=1 bash
+DENY	P | timeout ${T:-5} bash
+DENY	P | timeout "${T:-5}" bash
+DENY	P | timeout $T5 5 bash
+DENY	P | timeout "$(echo 5)" bash
+DENY	P | GH_TOKEN=$(cat x) bash
+DENY	P | X=`true` bash
+DENY	P | X=$((1+1)) bash
+DENY	P | X=(a b) bash
+DENY	P | X+=1 bash
+DENY	X+=1 gh pr merge 4
+DENY	P | echo "$(bash)"
+DENY	P | echo "`bash`"
+DENY	P | x="$(bash)"
+DENY	P | [ -n "$(bash)" ]
+DENY	P | echo "${x:-$(bash)}"
+DENY	P | if [ "$(bash)" ]; then :; fi
+DENY	P | cat <<< "$(bash)"
+DENY	P | cat <<E@NL@$(bash)@NL@E
+DENY	P | { f() { :; }; bash; }
+DENY	P | { f() { echo; }@NL@ bash@NL@}
+DENY	P | { cat <<'E'@NL@}@NL@E@NL@bash; }
+DENY	P | case x in (x) bash;; esac
+DENY	P | for ((i=0;i<1;i++)) { bash; }
+DENY	P | while (true) { bash; break }
+DENY	P | () { bash }
+DENY	P | . -- /dev/stdin
+DENY	P | source -- /dev/stdin
+DENY	P | ${SHELL:-bash}
+DENY	P | ${SHELL-bash}
+DENY	P | $0
+DENY	P | runuser -u root bash
+DENY	P | setpriv bash
+DENY	P | unshare bash
+DENY	P | setarch x86_64 bash
+DENY	P | dbus-run-session bash
+DENY	P | { read a; eval "$a"; }
+DENY	P | { eval "$(cat)"; }
+DENY	P | { eval bash; }
+DENY	P | while read -r f; do bash "$g"; done
+DENY	P | bash "$f"; read -r f;
+DENY	P | while read -r f; do bash "$f" -s; bash; done
+DENY	P | { bash </dev/null; bash; }
+DENY	P | bash </dev/null <&3
+DENY	P | bash 3</dev/null
+DENY	P | bash -n +n
+ALLOW	git ls-files '*merge*.sh' | while read f; do bash -n "$f" && echo ok; done
+ALLOW	git ls-files '*merge*.sh' | while IFS= read -r f; do timeout 60 bash "$f"; done
+ALLOW	git ls-files '*merge*.sh' | while read -r f; do env FOO=1 bash "$f" --x; done
+ALLOW	ls *.sh | while read -r f; do bash "$f"; done; git merge x
+ALLOW	cat x | while read b; do bash merge.sh "$b" < /dev/null; done
+ALLOW	cat x | while read b; do bash $D/merge.sh "$b" </dev/null; done
+ALLOW	git branch --merged | while read -r b; do eval "git log $b"; done
+ALLOW	cat x | { read a; eval "merge=$a"; }
+ALLOW	yes | sudo -u "$USER" bash ./merge-install.sh
+ALLOW	ls | flock /tmp/l bash merge.sh
+ALLOW	ls | uv run bash merge.sh
+ALLOW	ls | uv run python merge.py --shell bash
+ALLOW	ls | npx tsx merge.ts --shell bash
+ALLOW	cat x | timeout 5 find . -name bash -o -name merge
+ALLOW	cat x | while read b; do nix-shell -p git --run "git merge $b"; done
+ALLOW	g() { git show origin/main:$1; }; g plugins/x/merge-chain.sh 2>/dev/null | grep -n 'foo bar' && wc -l merge.txt
+DENY	P | while read b; do bash $D/merge.sh "$(cat <&0)" </dev/null; bash; done
+DENY	P | { bash "x" </dev/null -s; bash; }
+DENY	P | { cat <<'E'@NL@)@NL@E@NL@bash; }
+DENY	P | ( cat <<E@NL@)@NL@E@NL@bash )
+DENY	P | { eval "`cat`"; }
+ALLOW	cat <<'EOF' | gh pr comment 5 -F -@NL@run bash run.sh, then merge@NL@bash -s@NL@}@NL@EOF
+ALLOW	git commit -F - <<'EOF'@NL@merge | the@NL@bash@NL@EOF@NL@echo done
+SHELL_CORPUS
 
 echo "== a refusal names the literal REST merge as well (issue #4238) =="
 # Where GraphQL is refused (Claude Code cloud sessions) gh pr merge cannot run.
