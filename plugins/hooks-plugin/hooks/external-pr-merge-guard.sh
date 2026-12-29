@@ -454,8 +454,17 @@ case "$TOOL_NAME" in
       # piped: the statement reads a pipe on stdin. A GraphQL call whose stdin
       # is a pipe, a heredoc, a herestring or a `<` redirection (other than
       # /dev/null) may take its query from there, which this hook cannot read.
-      function api_scan(i0, nt, gpos, dynw, piped,   j, txt, qdyn, lt, t, p, found, pp, stdin, rt, skipn) {
-        txt = ""; qdyn = 0; stdin = piped; skipn = 0
+      # isgh: the command is `gh api`, whose -f/-F fields other than `query`
+      # are GraphQL variables. A variable cannot supply the query, so its value
+      # is left out of the file test (`-F body=@reply.md`); every other `@`
+      # stays in, and so does a word that can expand to several.
+      function var_field(prev) {
+        if (SUDYN || SGLOB || tolower(SV) ~ /^[^=]*(=[^=]*)?query[^=]*=/) return 0
+        if (prev ~ /^(-[fF]|--field|--raw-field)$/) return (SV ~ /^[A-Za-z_][A-Za-z0-9_]*=/)
+        return (SV ~ /^(-[fF]|--field=|--raw-field=)[A-Za-z_][A-Za-z0-9_]*=/)
+      }
+      function api_scan(i0, nt, gpos, dynw, piped, isgh,   prev, ftxt, j, txt, qdyn, lt, t, p, found, pp, stdin, rt, skipn) {
+        txt = ""; ftxt = ""; prev = ""; qdyn = 0; stdin = piped; skipn = 0
         for (j = i0; j <= nt; j++) {
           scan(TO[j]); if (SCOMMENT) break
           if (skipn) { skipn = 0; if (SV != "/dev/null") stdin = 1 }
@@ -464,13 +473,15 @@ case "$TOOL_NAME" in
             else { rt = TO[j]; sub("^" RED, "", rt); scan(rt); if (SV != "/dev/null") stdin = 1; scan(TO[j]) }
           }
           txt = txt " " SV
+          if (!(isgh && var_field(prev))) ftxt = ftxt " " SV
+          prev = SV
           if (SDYN && tolower(SV) ~ /query/) qdyn = 1
         }
         lt = tolower(txt)
         if (lt ~ /graphql/) {
           if (dynw) { emit_other("graphql", "", "", "", "cmdword", gpos); return 1 }
           if (lt ~ /mergepullrequest|enablepullrequestautomerge/) { emit_other("graphql", "", "", "", "mutation", gpos); return 1 }
-          if (txt ~ /(=|[ \t])@/ || lt ~ /--input/) { emit_other("graphql", "", "", "", "file", gpos); return 1 }
+          if (ftxt ~ /(=|[ \t])@/ || lt ~ /--input/) { emit_other("graphql", "", "", "", "file", gpos); return 1 }
           if (stdin) { emit_other("graphql", "", "", "", "stdin", gpos); return 1 }
           if (qdyn) { emit_other("graphql", "", "", "", "dyn", gpos); return 1 }
         }
@@ -1144,9 +1155,9 @@ case "$TOOL_NAME" in
               # behind it is unverifiable — it used to emit nothing at all.
               # It may also be an argument of a wrapper (`sudo -u "$U" gh pr merge
               # …`), so keep reading past it unless it reached an API route.
-              if (wdyn) { if (api_scan(i, nt, gpos, 1, piped)) break; continue }
-              if (SUB1 == "api") { api_scan(i, nt, gpos, 0, piped); break }
-            } else if (w in API) { api_scan(i, nt, gpos, 0, piped); break }
+              if (wdyn) { if (api_scan(i, nt, gpos, 1, piped, 0)) break; continue }
+              if (SUB1 == "api") { api_scan(i, nt, gpos, 0, piped, 1); break }
+            } else if (w in API) { api_scan(i, nt, gpos, 0, piped, 0); break }
           }
         }
         if (hasbg) print "BG\0371"
