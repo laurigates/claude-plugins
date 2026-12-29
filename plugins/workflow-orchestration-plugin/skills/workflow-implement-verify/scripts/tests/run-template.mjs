@@ -312,6 +312,36 @@ const units = (ids) =>
       /`mktemp -d`[^\n]*every scratch file/.test(r.sent[l]?.prompt ?? ''), r.sent[l]?.prompt)
   }
 }
+// 16. head_sha from an author or repairer that names its branch (#4243): the
+// commit the last verifier checked replaces it, and with none the unit is not landed.
+for (const [at, name] of [[first, 'fix/a'], [first, 'HEAD'], ['repair', 'fix/a']]) {
+  const go = (sha) => run({ ...units(['a', 'b']), land: 'local' }, (k, u) => {
+    const head = k === at && u === 'a' ? { head_sha: name } : {}
+    if (k === first || k === 'repair') return fix(u, head)
+    return { ...verdict(u, k === 'verify' && at === 'repair' ? 'fix-needed' : 'pass'), ...sha }
+  })
+  const none = await go({})
+  check(`${at} names ${name}, verifier names no commit → UNVERIFIED, not landed`,
+    statuses(none).a === 'UNVERIFIED' && !none.result.finalisePlan.some((p) => p.unit === 'a') && none.result.finalisePlan.length === 1, none.result)
+  const pinned = await go({ head_sha: 'def5678' })
+  check(`${at} names ${name}, verifier names a commit → that commit is landed`,
+    pinned.result.finalisePlan.find((p) => p.unit === 'a')?.head_sha === 'def5678', pinned.result)
+  check(`${at} names ${name}: a real SHA in the other unit is kept`,
+    pinned.result.finalisePlan.find((p) => p.unit === 'b')?.head_sha === 'abc1234', pinned.result)
+}
+// 17. A fix-needed verdict that rests only on a gate, a mutant or a sweep gap
+// tells the repairer what it is (#4243).
+const LONE = {
+  gate: { gates_reproduced: [{ command: 'LONE-GATE', exit_code: 1, matches_claim: false }, { command: 'GOOD-GATE', exit_code: 0, matches_claim: true }] },
+  mutant: { mutant_replays: [{ mutant: 'LONE-MUTANT', killed: false }, { mutant: 'GOOD-MUTANT', killed: true }] },
+  sweep: { sweep_gaps: ['LONE-SWEEP'] },
+}
+for (const [what, v] of Object.entries(LONE)) {
+  const r = await run({ ...units(['a', 'b']), land: 'local' }, (k, u) =>
+    k === first || k === 'repair' ? fix(u) : k === 'verify' ? { ...verdict(u, 'fix-needed'), new_defects: [], ...v } : verdict(u, 'pass'))
+  const p = (r.sent['repair:a']?.prompt ?? '').split('Findings to close')[1] ?? ''
+  check(`repair brief lists a lone ${what}, and not one that is fine`, /LONE-/.test(p) && !/GOOD-/.test(p), p)
+}
 if (isImpl) {
   // 12. Finalise holds a unit whose clearing verdict flags the PR body (#3650,
   // decision option 3): the rewrite in the repair brief catches most stale
@@ -466,6 +496,11 @@ if (isImpl) {
     check('open items and claims of a held row are repaired', items.o.calls.join() === 'fix:a,verify:a,finalise', items.o.calls)
     check('the fixer is told of them', /OPEN-ITEM/.test(items.fixer) && /BAD-CLAIM/.test(items.fixer), items.fixer)
     check('the verifier is told of them', /OPEN-ITEM/.test(items.verifier) && /BAD-CLAIM/.test(items.verifier), items.verifier)
+    for (const [what, v] of Object.entries(LONE)) {
+      const l = await both({ ...held, verdicts: [{ ...verdict('a', 'fix-needed'), new_defects: [], ...v }], findings: [] })
+      check(`a row held only over a ${what} is repaired, with the reason`,
+        l.o.calls[0] === 'fix:a' && /LONE-/.test(l.fixer) && /LONE-/.test(l.verifier) && !/GOOD-/.test(l.fixer), l.fixer)
+    }
     const mixed = await both({ ...held, verdicts: [open], findings: [{ severity: 'major', where: 'a.js:1', problem: 'CODE-DEFECT', fix: 'f' }] })
     check('they are added to the defects passed as findings', /F1 [^\n]*CODE-DEFECT/.test(mixed.fixer) && /F2 [^\n]*BAD-CLAIM/.test(mixed.fixer) && /F3 [^\n]*OPEN-ITEM/.test(mixed.fixer), mixed.fixer)
     const once = await both({ ...held, verdicts: [open], findings: [{ text: 'not closed: OPEN-ITEM' }] })
