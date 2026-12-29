@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run ONE eval rollout through a real headless `claude -p` child, so plugin
+# Run ONE eval rollout through a real headless `claude -p` child (or pi or
+# OpenCode, see --harness), so plugin
 # loading, description routing, allowed-tools and hooks are exercised the way a
 # user's session exercises them (the in-session Task-subagent harness pastes the
 # SKILL.md in and tests none of that).
@@ -19,6 +20,25 @@
 #     [--env-mode clean|inherit] [--passthrough-env NAME[,NAME...]]...
 #     [--stop-on-skill] [--no-snapshot] [--snapshot-max-mb 50]
 #     [--skill-listing-budget <chars>|cli]   default $EVAL_SKILL_LISTING_BUDGET or 100000
+#     [--harness claude-code|pi|opencode] [--adapter <index.ts>] [--harness-config <file>]
+#
+# --harness pi|opencode (#2916) runs `pi -p --mode json` or `opencode run
+# --format json` instead, with the same guards, env scrub, snapshot and output
+# block. What differs:
+#   - --model is required and is <provider>/<id>. harness_home.py copies that one
+#     provider's config and credential from the user's setup into the fake HOME
+#     (--harness-config names another file). A key the config takes from the
+#     environment needs --passthrough-env.
+#   - --plugin-dir loads the skill adapter (adapters/<harness>/index.ts of the
+#     plugin's marketplace checkout, or --adapter), scoped to those plugins.
+#   - --tools takes the Claude Code names below; Skill means search_skills plus
+#     read. --allowed-tools has no effect: the child is never asked.
+#     --permission default leaves OpenCode on its own defaults; pi has no
+#     permission system, so both values are the same there.
+#   - --max-budget-usd and --max-turns are enforced here, from the cost and the
+#     turns in the stream, since neither CLI has the flags. A local model costs 0.
+#   - --effort is pi's --thinking and OpenCode's --variant.
+#   - --agent, --env-mode inherit and --skill-listing-budget are Claude Code only.
 #
 # Skill listing budget: the CLI caps the characters it spends on the Skill
 # tool's listing (SLASH_COMMAND_TOOL_CHAR_BUDGET, scaled to the context window
@@ -91,7 +111,7 @@ CLEAN_ALLOWLIST=(
   NODE_EXTRA_CA_CERTS SSL_CERT_FILE REQUESTS_CA_BUNDLE CURL_CA_BUNDLE GIT_SSL_CAINFO
 )
 
-usage() { sed -n '2,68p' "$0"; }
+usage() { sed -n '2,/^set -uo/{/^set -uo/d;p;}' "$0"; }
 
 # ---------------------------------------------------------------- output helpers
 issues=()      # "SEVERITY|TYPE|MSG"
@@ -118,6 +138,7 @@ run_dir=""; workdir=""; prompt=""; prompt_file=""; prompt_set=false
 plugin_dirs=(); agent=""; model="haiku"; effort=""; budget=""; max_turns=""
 allowed_tools=""; tools=""; permission="bypass"; timeout_s=300
 env_mode="clean"; passthrough_raw=()
+harness="claude-code"; adapter=""; harness_config=""; model_set=false; budget_listing_set=false
 stop_on_skill=false; do_snapshot=true; snapshot_max_mb=50
 skill_listing_budget="${EVAL_SKILL_LISTING_BUDGET:-100000}"
 
@@ -131,7 +152,10 @@ while [ $# -gt 0 ]; do
     --prompt-file) need_val "$@"; prompt_file="$2"; shift 2 ;;
     --plugin-dir) need_val "$@"; plugin_dirs+=("$2"); shift 2 ;;
     --agent) need_val "$@"; agent="$2"; shift 2 ;;
-    --model) need_val "$@"; model="$2"; shift 2 ;;
+    --model) need_val "$@"; model="$2"; model_set=true; shift 2 ;;
+    --harness) need_val "$@"; harness="$2"; shift 2 ;;
+    --adapter) need_val "$@"; adapter="$2"; shift 2 ;;
+    --harness-config) need_val "$@"; harness_config="$2"; shift 2 ;;
     --effort) need_val "$@"; effort="$2"; shift 2 ;;
     --max-budget-usd) need_val "$@"; budget="$2"; shift 2 ;;
     --max-turns) need_val "$@"; max_turns="$2"; shift 2 ;;
@@ -144,7 +168,7 @@ while [ $# -gt 0 ]; do
     --stop-on-skill) stop_on_skill=true; shift ;;
     --no-snapshot) do_snapshot=false; shift ;;
     --snapshot-max-mb) need_val "$@"; snapshot_max_mb="$2"; shift 2 ;;
-    --skill-listing-budget) need_val "$@"; skill_listing_budget="$2"; shift 2 ;;
+    --skill-listing-budget) need_val "$@"; skill_listing_budget="$2"; budget_listing_set=true; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) usage_error "unknown argument: $1" ;;
   esac
@@ -163,11 +187,48 @@ elif [ "$prompt_set" != true ]; then
 fi
 [ -n "$prompt" ] || usage_error "the prompt is empty"
 
+# Native tools for one Claude Code tool name, or nothing when there is none.
+native_tools() {
+  case "$harness:$1" in
+    *:Skill) echo "search_skills read" ;;
+    *:Bash|*:Read|*:Write|*:Edit|*:Grep) printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' ;;
+    pi:Glob) echo "find" ;;
+    opencode:Glob) echo "glob" ;;
+    pi:WebFetch) echo "web_fetch" ;;
+    pi:WebSearch) echo "web_search" ;;
+    opencode:WebFetch|opencode:WebSearch) printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' ;;
+  esac
+}
+case "$harness" in
+  claude-code)
+    [ -z "$adapter$harness_config" ] || usage_error "--adapter and --harness-config need --harness pi or opencode" ;;
+  pi|opencode)
+    [ "$model_set" = true ] || usage_error "--harness $harness needs --model <provider>/<id>"
+    [[ "$model" == ?*/?* ]] || usage_error "--harness $harness needs --model <provider>/<id>, got: $model"
+    [ -z "$agent" ] || usage_error "--agent is supported with --harness claude-code only"
+    [ "$env_mode" = clean ] || usage_error "--env-mode inherit is supported with --harness claude-code only"
+    [ "$budget_listing_set" = false ] || usage_error "--skill-listing-budget is supported with --harness claude-code only"
+    skill_listing_budget=""
+    [ -z "$harness_config" ] || [ -f "$harness_config" ] || usage_error "harness config not found: $harness_config" ;;
+  *) usage_error "--harness must be claude-code, pi or opencode" ;;
+esac
+allow_native=()
+if [ "$harness" != claude-code ] && [ -n "$tools" ]; then
+  IFS=', ' read -r -a parts <<<"$tools"
+  for t in "${parts[@]}"; do
+    [ -n "$t" ] || continue
+    native="$(native_tools "$t")"
+    [ -n "$native" ] || usage_error "--tools: $t has no $harness equivalent"
+    read -r -a natives <<<"$native"
+    allow_native+=("${natives[@]}")
+  done
+fi
+
 case "$permission" in bypass|default) ;; *) usage_error "--permission must be bypass or default" ;; esac
 case "$env_mode" in clean|inherit) ;; *) usage_error "--env-mode must be clean or inherit" ;; esac
 [[ "$timeout_s" =~ ^[1-9][0-9]*$ ]] || usage_error "--timeout must be a positive integer (seconds)"
 [[ "$snapshot_max_mb" =~ ^[1-9][0-9]*$ ]] || usage_error "--snapshot-max-mb must be a positive integer"
-if [ "$skill_listing_budget" != cli ] && ! [[ "$skill_listing_budget" =~ ^[1-9][0-9]*$ ]]; then
+if [ "$harness" = claude-code ] && [ "$skill_listing_budget" != cli ] && ! [[ "$skill_listing_budget" =~ ^[1-9][0-9]*$ ]]; then
   usage_error "--skill-listing-budget must be a positive integer (characters) or 'cli'"
 fi
 if [ -n "$max_turns" ] && ! [[ "$max_turns" =~ ^[1-9][0-9]*$ ]]; then
@@ -249,8 +310,10 @@ for pd in "${plugin_dirs[@]+"${plugin_dirs[@]}"}"; do
   [ -d "$pd" ] || usage_error "plugin dir not found: $pd"
 done
 
-claude_bin="$(command -v claude || true)"
-[ -n "$claude_bin" ] || usage_error "claude CLI not found on PATH"
+child_cli="$harness"
+[ "$harness" != claude-code ] || child_cli="claude"
+child_bin="$(command -v "$child_cli" || true)"
+[ -n "$child_bin" ] || usage_error "$child_cli CLI not found on PATH"
 command -v jq >/dev/null 2>&1 || usage_error "jq not found on PATH"
 command -v python3 >/dev/null 2>&1 || usage_error "python3 not found on PATH"
 timeout_bin="$(command -v timeout || command -v gtimeout || true)"
@@ -260,6 +323,32 @@ abs_plugin_dirs=()
 for pd in "${plugin_dirs[@]+"${plugin_dirs[@]}"}"; do
   abs_plugin_dirs+=("$(cd "$pd" && pwd -P)")
 done
+
+# The skill adapter lives in the marketplace checkout, not in this plugin: look
+# from the first plugin dir (<root>/plugins/<name>), then from this script.
+adapter_plugins=()
+if [ "$harness" != claude-code ]; then
+  if [ "${#abs_plugin_dirs[@]}" -eq 0 ]; then
+    [ -z "$adapter" ] || usage_error "--adapter without --plugin-dir: the baseline runs without the adapter"
+  else
+    if [ -z "$adapter" ]; then
+      for root in "${abs_plugin_dirs[0]}/../.." "$script_dir/../../.."; do
+        [ -f "$root/adapters/$harness/index.ts" ] && { adapter="$root/adapters/$harness/index.ts"; break; }
+      done
+      [ -n "$adapter" ] || usage_error "no adapters/$harness/index.ts in the plugin's marketplace checkout; name it with --adapter"
+    fi
+    [ -f "$adapter" ] || usage_error "adapter not found: $adapter"
+    adapter="$(cd "$(dirname "$adapter")" && pwd -P)/$(basename "$adapter")"
+    # The adapter indexes its own checkout, so a plugin dir from anywhere else
+    # would be dropped without a word and the run would measure nothing.
+    adapter_root="$(cd "$(dirname "$adapter")/../.." && pwd -P)"
+    for pd in "${abs_plugin_dirs[@]}"; do
+      [ "$(dirname "$pd")" = "$adapter_root/plugins" ] || \
+        usage_error "plugin dir $pd is not in the checkout the adapter indexes ($adapter_root/plugins)"
+      adapter_plugins+=("$(basename "$pd")")
+    done
+  fi
+fi
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
@@ -285,6 +374,17 @@ jq -n '{hasCompletedOnboarding: true}' >"$fake_home/.claude.json"
 printf '[user]\n\tname = Eval Runner\n\temail = eval-runner@example.invalid\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' \
   >"$fake_home/.gitconfig"
 
+if [ "$harness" != claude-code ]; then
+  home_args=(--harness "$harness" --home "$fake_home" --model "$model")
+  [ -z "$harness_config" ] || home_args+=(--config "$harness_config")
+  [ -z "$adapter" ] || home_args+=(--adapter "$adapter")
+  for p in "${adapter_plugins[@]+"${adapter_plugins[@]}"}"; do home_args+=(--plugin "$p"); done
+  for t in "${allow_native[@]+"${allow_native[@]}"}"; do home_args+=(--allow "$t"); done
+  if [ "$permission" = bypass ]; then home_args+=(--bypass); fi
+  python3 "$script_dir/harness_home.py" "${home_args[@]}" >"$scratch/home.out" 2>"$scratch/home.err" \
+    || usage_error "$(one_line "$(cat "$scratch/home.err")")"
+fi
+
 # The clean child authenticates with CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY
 # from this run's environment: export it for the run, or inject it per command
 # (e.g. `fnox exec --only CLAUDE_CODE_OAUTH_TOKEN -- <this script> ...`).
@@ -292,7 +392,7 @@ printf '[user]\n\tname = Eval Runner\n\temail = eval-runner@example.invalid\n[co
 # The fake HOME has no login. A user logged in via /login keeps the OAuth
 # credential in ~/.claude/.credentials.json (Linux; macOS uses the keychain):
 # copy ONLY that file in, so clean mode authenticates without the real HOME.
-if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] \
+if [ "$harness" = claude-code ] && [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] \
    && [ -f "${HOME:-/nonexistent}/.claude/.credentials.json" ]; then
   (umask 077 && cp "$HOME/.claude/.credentials.json" "$fake_home/.claude/.credentials.json") 2>/dev/null || true
 fi
@@ -312,6 +412,7 @@ build_env() {
   child_env=(); child_unset=(); passed_names=()
   if [ "$mode" = clean ]; then
     for v in "${CLEAN_ALLOWLIST[@]}"; do
+      case "$harness:$v" in pi:CLAUDE*|pi:ANTHROPIC*|opencode:CLAUDE*|opencode:ANTHROPIC*) continue ;; esac
       [ -n "${!v+x}" ] && child_env+=("$v=${!v}")
     done
     if [ -n "${CLAUDE_CODE_REMOTE:-}" ]; then
@@ -335,6 +436,15 @@ build_env() {
   for v in "${passthrough[@]+"${passthrough[@]}"}"; do
     if [ -n "${!v+x}" ]; then child_env+=("$v=${!v}"); passed_names+=("$v"); fi
   done
+  if [ "$harness" = opencode ]; then
+    # OpenCode installs @opencode-ai/plugin into every fresh config dir before it
+    # starts, which hung in a cloud session (1.19.6). The adapter brings its own
+    # copy, so point npm at a closed port: the install fails at once and the run
+    # goes on.
+    child_env+=(npm_config_registry=http://127.0.0.1:9 npm_config_fetch_retries=0
+      OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1)
+  fi
+  [ "$harness" = claude-code ] || return 0
   # After the passthrough names, so the explicit budget wins over a passed-through
   # value (env applies the last NAME=VALUE).
   if [ "$skill_listing_budget" = cli ]; then
@@ -354,30 +464,74 @@ build_env() {
 
 # ---------------------------------------------------------------- child argv
 use_max_turns=true; use_effort=true
+build_foreign_args() {
+  local t list=""
+  case "$harness" in
+    pi)
+      child_args=(-p --mode json --no-session --offline --model "$model"
+        --no-extensions --no-skills --no-mcp --no-approve)
+      [ -z "$adapter" ] || child_args+=(-e "$adapter")
+      for t in "${allow_native[@]+"${allow_native[@]}"}"; do list+="${list:+,}$t"; done
+      [ -z "$list" ] || child_args+=(--tools "$list")
+      [ -z "$effort" ] || child_args+=(--thinking "$effort") ;;
+    opencode)
+      child_args=(run --format json --model "$model")
+      if [ "$permission" = bypass ]; then child_args+=(--auto); fi
+      [ -z "$effort" ] || child_args+=(--variant "$effort") ;;
+  esac
+}
 build_args() {
+  if [ "$harness" != claude-code ]; then build_foreign_args; return; fi
   # -p with no positional prompt: the prompt is read from stdin (run_child).
-  claude_args=(-p --output-format stream-json --verbose
+  child_args=(-p --output-format stream-json --verbose
     --model "$model" --no-session-persistence --setting-sources "project,local")
   local pd
-  for pd in "${abs_plugin_dirs[@]+"${abs_plugin_dirs[@]}"}"; do claude_args+=(--plugin-dir "$pd"); done
-  [ -z "$agent" ] || claude_args+=(--agent "$agent")
-  [ "$uncapped" = true ] || claude_args+=(--max-budget-usd "$budget")
-  if [ -n "$max_turns" ] && [ "$use_max_turns" = true ]; then claude_args+=(--max-turns "$max_turns"); fi
-  if [ -n "$effort" ] && [ "$use_effort" = true ]; then claude_args+=(--effort "$effort"); fi
-  [ -n "$allowed_tools" ] && claude_args+=(--allowedTools "$allowed_tools")
-  [ -n "$tools" ] && claude_args+=(--tools "$tools")
+  for pd in "${abs_plugin_dirs[@]+"${abs_plugin_dirs[@]}"}"; do child_args+=(--plugin-dir "$pd"); done
+  [ -z "$agent" ] || child_args+=(--agent "$agent")
+  [ "$uncapped" = true ] || child_args+=(--max-budget-usd "$budget")
+  if [ -n "$max_turns" ] && [ "$use_max_turns" = true ]; then child_args+=(--max-turns "$max_turns"); fi
+  if [ -n "$effort" ] && [ "$use_effort" = true ]; then child_args+=(--effort "$effort"); fi
+  [ -n "$allowed_tools" ] && child_args+=(--allowedTools "$allowed_tools")
+  [ -n "$tools" ] && child_args+=(--tools "$tools")
   if [ "$permission" = bypass ]; then
-    claude_args+=(--dangerously-skip-permissions)
+    child_args+=(--dangerously-skip-permissions)
   else
-    claude_args+=(--permission-mode default)
+    child_args+=(--permission-mode default)
   fi
 }
 
 transcript="$run_dir/transcript.jsonl"
 stderr_log="$run_dir/stderr.log"
 
+# pi and OpenCode have no --max-turns or --max-budget-usd, so count both from the
+# stream. Prints the reason to stop the child, or nothing.
+turns_seen=0; cost_seen=0
+watch_foreign_line() {
+  local cost=""
+  watch_stop=""
+  case "$harness:$1" in
+    'pi:{"type":"turn_start"'*|'opencode:{"type":"step_start"'*)
+      if [ -n "$max_turns" ] && [ "$turns_seen" -ge "$max_turns" ]; then watch_stop=max_turns; return; fi
+      turns_seen=$((turns_seen + 1)) ;;
+    'pi:{"type":"message_end"'*)
+      cost="$(printf '%s\n' "$1" | jq -r '.message.usage.cost.total // empty' 2>/dev/null)" ;;
+    'opencode:{"type":"step_finish"'*)
+      cost="$(printf '%s\n' "$1" | jq -r '.part.cost // empty' 2>/dev/null)" ;;
+  esac
+  [ -n "$cost" ] || return
+  cost_seen="$(awk -v a="$cost_seen" -v b="$cost" 'BEGIN { printf "%.8f", a + b }')"
+  if [ "$uncapped" = false ] && awk -v c="$cost_seen" -v b="$budget" 'BEGIN { exit !(c >= b) }'; then
+    watch_stop=budget
+  fi
+}
+
 # A Skill tool_use on an assistant line. Cheap substring pre-filter, jq confirms.
 is_skill_line() {
+  case "$harness:$1" in
+    'pi:{"type":"tool_execution_start"'*SKILL.md*|'opencode:{"type":"tool_use"'*SKILL.md*|'opencode:{"type":"tool_use"'*'"tool":"skill"'*)
+      printf '%s\n' "$1" | python3 "$parse_trace" --input - --harness "$harness" --is-skill-load; return ;;
+    pi:*|opencode:*) return 1 ;;
+  esac
   case "$1" in
     *'"type":"assistant"'*'"Skill"'*|*'"type": "assistant"'*'"Skill"'*) ;;
     *) return 1 ;;
@@ -389,24 +543,24 @@ is_skill_line() {
 prompt_path="$scratch/prompt.txt"
 printf '%s' "$prompt" >"$prompt_path"
 
-child_exit=0; stopped=false; timed_out=false
+child_exit=0; stopped=false; timed_out=false; cut_off=""
 run_child() {
   local mode="$1" fifo="$scratch/stream.fifo" line
   build_env "$mode"
   build_args
   : >"$transcript"; : >"$stderr_log"
   rm -f "$fifo"; mkfifo "$fifo" || return 1
-  stopped=false; timed_out=false
+  stopped=false; timed_out=false; cut_off=""; turns_seen=0; cost_seen=0
   local tcmd=()
   [ -n "$timeout_bin" ] && tcmd=("$timeout_bin" --kill-after=10 "$timeout_s")
   if [ "$mode" = clean ]; then
-    ( cd "$workdir" && exec env -i "${child_env[@]}" "${tcmd[@]+"${tcmd[@]}"}" "$claude_bin" "${claude_args[@]}" ) \
+    ( cd "$workdir" && exec env -i "${child_env[@]}" "${tcmd[@]+"${tcmd[@]}"}" "$child_bin" "${child_args[@]}" ) \
       >"$fifo" 2>"$stderr_log" <"$prompt_path" &
   else
     local unset_args=() u
     for u in "${child_unset[@]+"${child_unset[@]}"}"; do unset_args+=(-u "$u"); done
     ( cd "$workdir" && exec env "${unset_args[@]+"${unset_args[@]}"}" "${child_env[@]+"${child_env[@]}"}" \
-        "${tcmd[@]+"${tcmd[@]}"}" "$claude_bin" "${claude_args[@]}" ) \
+        "${tcmd[@]+"${tcmd[@]}"}" "$child_bin" "${child_args[@]}" ) \
       >"$fifo" 2>"$stderr_log" <"$prompt_path" &
   fi
   child_pid=$!
@@ -416,11 +570,18 @@ run_child() {
       stopped=true
       kill -TERM "$child_pid" 2>/dev/null
     fi
+    if [ "$harness" != claude-code ] && [ "$stopped$cut_off" = false ]; then
+      watch_foreign_line "$line"
+      if [ -n "$watch_stop" ]; then
+        cut_off="$watch_stop"
+        kill -TERM "$child_pid" 2>/dev/null
+      fi
+    fi
   done <"$fifo"
   wait "$child_pid"; child_exit=$?
   child_pid=""
   rm -f "$fifo"
-  if [ "$stopped" = false ] && { [ "$child_exit" -eq 124 ] || [ "$child_exit" -eq 137 ]; } && [ -n "$timeout_bin" ]; then
+  if [ "$stopped$cut_off" = false ] && { [ "$child_exit" -eq 124 ] || [ "$child_exit" -eq 137 ]; } && [ -n "$timeout_bin" ]; then
     timed_out=true
   fi
   return 0
@@ -450,19 +611,19 @@ effective_env_mode="$env_mode"
 run_child "$effective_env_mode"
 
 # Probed flags: retry once without a flag the CLI rejects.
-if [ -n "$max_turns" ] && rejected_flag --max-turns; then
+if [ "$harness" = claude-code ] && [ -n "$max_turns" ] && rejected_flag --max-turns; then
   use_max_turns=false
   add_issue WARN max_turns_rejected "the claude CLI rejected --max-turns; ran without it (budget/timeout/--stop-on-skill still cap the run)"
   run_child "$effective_env_mode"
 fi
-if [ -n "$effort" ] && rejected_flag --effort; then
+if [ "$harness" = claude-code ] && [ -n "$effort" ] && rejected_flag --effort; then
   use_effort=false
   add_issue WARN effort_rejected "the claude CLI rejected --effort; ran without it"
   run_child "$effective_env_mode"
 fi
 # No automatic inherit fallback: retrying a bypass-permission child with the
 # parent's env and real HOME would hand it every credential the user holds.
-if auth_failed; then
+if [ "$harness" = claude-code ] && auth_failed; then
   if [ "$effective_env_mode" = clean ]; then
     add_issue ERROR auth_failed "the clean-env child could not authenticate: provide CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY in this run's environment, exported for the run or injected per command (e.g. fnox exec --only CLAUDE_CODE_OAUTH_TOKEN -- <script>); --env-mode inherit is an explicit opt-in"
   else
@@ -485,7 +646,7 @@ if [ ! -s "$transcript" ]; then
 elif [ ! -f "$parse_trace" ]; then
   add_issue ERROR parse_trace_missing "parser not found: $parse_trace"
 else
-  python3 "$parse_trace" --input "$transcript" --harness claude-code --output "$trace" --workdir "$workdir" \
+  python3 "$parse_trace" --input "$transcript" --harness "$harness" --output "$trace" --workdir "$workdir" \
     >"$scratch/parse.out" 2>"$scratch/parse.err"
   parse_exit=$?
   if [ "$parse_exit" -eq 0 ] && jq -e 'type == "object"' "$trace" >/dev/null 2>&1; then
@@ -496,6 +657,11 @@ else
 fi
 
 tj() { [ "$parse_ok" = true ] && jq -r "$1" "$trace" 2>/dev/null; }
+# OpenCode's stream does not name the model.
+if [ "$parse_ok" = true ] && [ "$harness" = opencode ]; then
+  jq --arg m "$model" --arg cwd "$workdir" '.model_id = $m | .cwd = $cwd' "$trace" >"$scratch/trace.json" \
+    && cp "$scratch/trace.json" "$trace"
+fi
 model_id="$(tj '.model_id // ""')"
 cost_usd="$(tj '.cost_usd // "" | tostring')"
 [ "$cost_usd" = "null" ] && cost_usd=""
@@ -509,6 +675,12 @@ child_session="$(tj '.session_id // ""')"
 # ---------------------------------------------------------------- stop reason
 if [ "$stopped" = true ]; then
   stop_reason="stopped_on_skill"
+elif [ "$cut_off" = max_turns ]; then
+  stop_reason="max_turns"
+  add_issue WARN max_turns "the child hit --max-turns $max_turns before finishing"
+elif [ "$cut_off" = budget ]; then
+  stop_reason="budget"
+  add_issue WARN budget "the child hit --max-budget-usd $budget before finishing (spent $cost_seen)"
 elif [ "$timed_out" = true ]; then
   stop_reason="timeout"
   add_issue ERROR timeout "the child exceeded --timeout ${timeout_s}s and was killed"
@@ -524,11 +696,17 @@ else
     incomplete) stop_reason="error"
       add_issue ERROR truncated_stream "the stream ended without a result event (child exit $child_exit)" ;;
     *) stop_reason="error"
-      add_issue ERROR child_error "the child reported an error result (child exit $child_exit)" ;;
+      child_message=""
+      [ "$harness" = claude-code ] || child_message="$(jq -r '.message.errorMessage // .error.data.message // empty' "$transcript" 2>/dev/null | tail -1)"
+      add_issue ERROR child_error "the child reported an error result (child exit $child_exit)${child_message:+: $(one_line "$child_message" 120)}" ;;
   esac
 fi
 if [ "$stop_reason" = completed ] && [ "$child_exit" -ne 0 ]; then
   add_issue WARN child_exit_nonzero "result event says completed but the child exited $child_exit"
+fi
+
+if [ "$harness" = pi ] && grep -q 'degraded to BM25-only' "$stderr_log"; then
+  add_issue WARN retrieval_degraded "the skill adapter reached no embedding endpoint and ranked with BM25 only"
 fi
 
 # ---------------------------------------------------------------- leak checks
@@ -604,26 +782,26 @@ fi
 
 # ---------------------------------------------------------------- timing + meta
 jq -n --arg s "$started_at" --arg e "$ended_at" --argjson d "$duration_ms" \
-  --arg cost "$cost_usd" --arg turns "$num_turns" \
-  '{started_at: $s, ended_at: $e, duration_ms: $d, durationMs: $d, harness: "claude-code",
+  --arg cost "$cost_usd" --arg turns "$num_turns" --arg harness "$harness" \
+  '{started_at: $s, ended_at: $e, duration_ms: $d, durationMs: $d, harness: $harness,
     total_cost_usd: (if $cost == "" then null else ($cost | tonumber) end),
     num_turns: (if $turns == "" then null else ($turns | tonumber) end)}' >"$run_dir/timing.json"
 
 prompt_sha="$(printf '%s' "$prompt" | sha256_of)"
 # The prompt is on stdin, so argv carries no prompt text to redact.
-redacted_args=("${claude_args[@]}")
+redacted_args=("${child_args[@]}")
 plugin_json="$(printf '%s\n' "${abs_plugin_dirs[@]+"${abs_plugin_dirs[@]}"}" | jq -R . | jq -s 'map(select(length > 0))')"
 passed_json="$(printf '%s\n' "${passed_names[@]+"${passed_names[@]}"}" | jq -R . | jq -s 'map(select(length > 0))')"
 denied_json="$(printf '%s\n' "${denied_passthrough[@]+"${denied_passthrough[@]}"}" | jq -R . | jq -s 'map(select(length > 0))')"
 stripped_json="$(printf '%s\n' "${stripped_creds[@]+"${stripped_creds[@]}"}" | jq -R . | jq -s 'map(select(length > 0))')"
 argv_json="$(printf '%s\n' "${redacted_args[@]}" | jq -R . | jq -s .)"
-jq -n --arg sha "$prompt_sha" --arg model "$model" --arg effort "$effort" --arg budget "$budget" \
+jq -n --arg harness "$harness" --arg adapter "$adapter" --arg sha "$prompt_sha" --arg model "$model" --arg effort "$effort" --arg budget "$budget" \
   --arg max_turns "$max_turns" --arg allowed "$allowed_tools" --arg tools "$tools" --arg perm "$permission" \
   --argjson timeout "$timeout_s" --arg env_req "$env_mode" --arg env_eff "$effective_env_mode" \
   --argjson stop "$stop_on_skill" --argjson plugins "$plugin_json" --argjson passed "$passed_json" \
   --argjson denied "$denied_json" --argjson stripped "$stripped_json" --argjson argv "$argv_json" --arg workdir "$workdir" --arg slb "$skill_listing_budget" \
   --argjson mt_ok "$use_max_turns" --argjson eff_ok "$use_effort" --argjson remote "$([ -n "${CLAUDE_CODE_REMOTE:-}" ] && echo true || echo false)" \
-  '{harness: "claude-code", prompt_sha256: $sha, model: $model,
+  '{harness: $harness, prompt_sha256: $sha, model: $model,
     effort: (if $effort == "" then null else $effort end),
     max_budget_usd: (if $budget == "" then null else ($budget | tonumber) end),
     max_turns: (if $max_turns == "" then null else ($max_turns | tonumber) end),
@@ -635,8 +813,10 @@ jq -n --arg sha "$prompt_sha" --arg model "$model" --arg effort "$effort" --arg 
     env_mode_requested: $env_req, env_mode: $env_eff, cloud_remote: $remote,
     passthrough_env_names: $passed, passthrough_env_denied: $denied,
     inherit_stripped_env: $stripped,
-    skill_listing_budget: (if $slb == "cli" then "cli" else ($slb | tonumber) end),
-    plugin_dirs: $plugins, workdir: $workdir, claude_argv: $argv}' >"$run_dir/rollout-meta.json"
+    skill_listing_budget: (if $slb == "cli" then "cli" elif $slb == "" then null else ($slb | tonumber) end),
+    plugin_dirs: $plugins, workdir: $workdir}
+    + (if $harness == "claude-code" then {claude_argv: $argv}
+       else {child_argv: $argv, adapter: (if $adapter == "" then null else $adapter end)} end)' >"$run_dir/rollout-meta.json"
 
 # ---------------------------------------------------------------- report
 has_error=false; has_warn=false
@@ -654,6 +834,7 @@ echo "TRANSCRIPT_JSONL=$transcript"
 echo "TRANSCRIPT_MD=$transcript_md"
 echo "TRACE=$([ "$parse_ok" = true ] && echo "$trace")"
 echo "WORKSPACE=$workspace"
+echo "HARNESS=$harness"
 echo "MODEL_ID=$model_id"
 echo "COST_USD=$cost_usd"
 echo "NUM_TURNS=$num_turns"

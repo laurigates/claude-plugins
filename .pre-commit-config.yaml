@@ -368,6 +368,12 @@ repos:
         language: system
         files: '^plugins/evaluate-plugin/scripts/(rollout_headless\.sh|parse_trace\.py|tests/test-rollout-headless\.sh|tests/fixtures/(fake-claude\.sh|stream-[a-z-]+\.jsonl))$'
         pass_filenames: false
+      - id: test-rollout-foreign
+        name: pi and OpenCode rollout regression (fake HOME, argv, cut-offs)
+        entry: bash ./plugins/evaluate-plugin/scripts/tests/test-rollout-foreign.sh
+        language: system
+        files: '^plugins/evaluate-plugin/scripts/(rollout_headless\.sh|harness_home\.py|parse_trace\.py|run_trigger_evals\.py|tests/test-rollout-foreign\.sh|tests/fixtures/(fake-claude\.sh|stream-(pi|opencode)-[a-z-]+\.jsonl))$'
+        pass_filenames: false
       - id: test-trigger-evals
         name: trigger-eval runner regression (maths, budget abort, validation)
         entry: bash ./plugins/evaluate-plugin/scripts/tests/test-trigger-evals.sh
