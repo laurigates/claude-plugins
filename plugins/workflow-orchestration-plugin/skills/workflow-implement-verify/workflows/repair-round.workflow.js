@@ -312,13 +312,34 @@ Return pr_body: that body rewritten for the branch as it now stands. Keep its st
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
 
-// What a verdict leaves open besides its new_defects, as findings.
+// What a verdict leaves open besides its new_defects, as findings: everything
+// settleVerdict counts as a reason to repair, or the fixer never hears of it.
 const openItems = (v) => [
   ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
   ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+  ...(v.gates_reproduced ?? [])
+    .filter((g) => !g.matches_claim)
+    .map((g) => ({ severity: 'major', problem: `gate did not match its claim: ${g.command} exited ${g.exit_code}` })),
+  ...(v.mutant_replays ?? [])
+    .filter((m) => !m.killed)
+    .map((m) => ({ severity: 'major', problem: `no test fails for this mutant: ${m.mutant}` })),
+  ...(v.sweep_gaps ?? []).map((g) => ({ severity: 'major', problem: `same defect left at another site: ${g}` })),
 ]
 
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
+
+// Finalise pushes head_sha, and a branch name is no commit: it would push whatever
+// the branch points at by then. The same test as land-held.sh's commit_of.
+const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
+
+// An author may report the branch name as head_sha (#4243). A pass then lands the
+// commit the verifier names; when neither names one, the pass clears nothing.
+const settleHead = (r) => {
+  if (r.final?.verdict !== 'pass' || !hasCommits(r.merged) || isSha(r.merged.head_sha)) return r
+  if (isSha(r.final.head_sha)) return { ...r, merged: { ...r.merged, head_sha: r.final.head_sha } }
+  log(`${r.u.id}: passed, but neither the author nor the verifier named a commit (head_sha: ${JSON.stringify(r.merged.head_sha)}) — UNVERIFIED`)
+  return { ...r, final: null }
+}
 
 // A null verdict is a dead verifier, never an approval.
 const rowStatus = (fix, verdict, repaired) => {
@@ -409,7 +430,7 @@ const repairThenReverify = (ctxOf, rounds) => async (r) => {
   // so the repairer and re-verifier never reuse the fixer's or the verifier's
   // path, which may still exist (#3749).
   const ctx = base.worktrees ? { ...base, worktrees: `${base.worktrees}/round2` } : base
-  if (!rounds || verdict?.verdict !== 'fix-needed') return { ...r, merged: fix, repaired: false, final: verdict }
+  if (!rounds || verdict?.verdict !== 'fix-needed') return settleHead({ ...r, merged: fix, repaired: false, final: verdict })
   const rep = await repairStage(ctx)(u, verdict, fix.pr_body)
   if (!rep) return { ...r, merged: fix, repaired: false, final: verdict }
   const merged = mergeRepair(fix, rep)
@@ -417,7 +438,7 @@ const repairThenReverify = (ctxOf, rounds) => async (r) => {
   // the row is BLOCKED, and re-verifying an unchanged branch spends an agent.
   if (rep.status === 'blocked') return { ...r, merged, repaired: true, final: null }
   const final = await verifyStage(ctx, 'Repair')(u, merged, `reverify:${u.id}`)
-  return { ...r, merged, repaired: true, final }
+  return settleHead({ ...r, merged, repaired: true, final })
 }
 
 // <shared:end>
@@ -493,10 +514,7 @@ const fixStage = async (u) => {
   return mergeRepair({ pr_title, pr_body, fixes_issues, refs_issues }, fix)
 }
 // Verify only: the head is the commit the verifier names, because the report's
-// head may be older than the branch. A pass that names no commit clears nothing,
-// and a branch name is no commit: finalise would push whatever it points at then.
-// The same test as land-held.sh's commit_of.
-const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
+// head may be older than the branch. A pass that names no commit clears nothing.
 const verifyHead = async (u, fix) => {
   const verdict = await verifyStage(ctxFor(u), 'Verify')(u, { ...fix, head_sha: undefined }, `verify:${u.id}`)
   if (verdict?.verdict === 'pass' && !isSha(verdict.head_sha)) {
