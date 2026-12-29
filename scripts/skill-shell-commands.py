@@ -729,7 +729,9 @@ def fold_assignments(seg: str) -> str:
             return seg  # an assignment alone
         value = seg[start:j]
         gap = len(seg[j:]) - len(seg[j:].lstrip())
-        out += m.group() + ("_" if re.search(r"\s", value) else value) + seg[j : j + gap]
+        out += (
+            m.group() + ("_" if re.search(r"\s", value) else value) + seg[j : j + gap]
+        )
         i = j + gap
     return out + seg[i:]
 
@@ -1254,7 +1256,9 @@ def collect(skill_dir: str, title: str) -> tuple[Inventory, int]:
             # console-style fence only a `$ ` prompt line is a command.
             tops, nested = split_segments(text)
             for seg in [s for s, _ in tops] + nested:
-                inv.match_tokens.extend(token_variants(tokens_of(fold_assignments(seg))))
+                inv.match_tokens.extend(
+                    token_variants(tokens_of(fold_assignments(seg)))
+                )
         for idx, seg in enumerate(ordered_segments(text)):
             seg = seg.replace("\t", " ")
             seg_text[(unit_id, idx)] = seg
