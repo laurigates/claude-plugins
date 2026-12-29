@@ -1,6 +1,6 @@
 ---
 created: 2026-03-03
-modified: 2026-12-24
+modified: 2026-12-29
 reviewed: 2026-09-16
 paths:
   - "**/skills/**"
@@ -211,6 +211,10 @@ macOS-only — the setting has no effect in the Linux web sandbox.
 ### Disabling Filesystem Isolation Only — `sandbox.filesystem.disabled` (2.1.216+)
 
 `sandbox.filesystem.disabled: true` skips filesystem sandboxing while keeping network egress control active — useful when a skill needs unrestricted local file access (e.g. tooling that writes outside the working directory) but should still have its outbound network traffic gated.
+
+### Ask Before Opening a Path — `sandbox.filesystem.ask` (2.1.354+)
+
+`sandbox.filesystem.ask` lists paths that sandboxed commands cannot open until the user allows them on a prompt. It sits between `denyRead` (never) and the default (no prompt).
 
 ### Deny Rule Matching and Violation Detail (2.1.224+)
 
