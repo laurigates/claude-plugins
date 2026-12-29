@@ -118,7 +118,7 @@ JSDOM_VERSION = "^29.0.0"
 # failed the typecheck-build job on every PR across the fleet the day the
 # runner picked up the new release. Renovate's bun-version manager bumps
 # the file; whoever lands the bump rebuilds web/dist in the same commit.
-BUN_VERSION = "1.4.2"
+BUN_VERSION = "1.4.5"
 
 
 # --------------------------------------------------------------------------- #
