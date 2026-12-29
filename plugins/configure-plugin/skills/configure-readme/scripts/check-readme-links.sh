@@ -16,6 +16,11 @@
 # scheme: http, https, mailto …), links inside code spans and fenced code
 # blocks, and vendored or build directories are skipped.
 #
+# Inside a git work tree the file list comes from git (tracked plus untracked
+# files, minus anything .gitignore excludes), so git-ignored vendored trees
+# such as managed_components/ are not scanned. Outside git, or without git,
+# the directory is walked. Both paths also skip the fixed SKIP_DIRS names.
+#
 # Usage:
 #   bash check-readme-links.sh [--project-dir DIR]
 #
@@ -60,6 +65,7 @@ fi
 python3 - "$proj_dir" <<'PY'
 import os
 import re
+import subprocess
 import sys
 from urllib.parse import unquote
 
@@ -81,13 +87,48 @@ SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 MD_LINK_TEXT = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
+GIT_ENV_OVERRIDES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                     "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
+def git_listed_files():
+    """Tracked + untracked-but-not-ignored files under root, or None outside git."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV_OVERRIDES}
+    try:
+        inside = subprocess.run(
+            ["git", "-C", root, "rev-parse", "--is-inside-work-tree"],
+            capture_output=True, text=True, env=env)
+        if inside.returncode != 0 or inside.stdout.strip() != "true":
+            return None
+        listed = subprocess.run(
+            ["git", "-C", root, "ls-files", "-z", "--cached", "--others",
+             "--exclude-standard"],
+            capture_output=True, env=env)
+    except OSError:
+        return None
+    if listed.returncode != 0:
+        return None
+    names = listed.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+    return sorted({n for n in names if n})
+
+
 def markdown_files():
     found = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
-        for fn in sorted(filenames):
-            if fn.lower().endswith(".md"):
-                found.append(os.path.join(dirpath, fn))
+    listed = git_listed_files()
+    if listed is not None:
+        for rel in listed:
+            parts = rel.split("/")
+            if any(p in SKIP_DIRS for p in parts[:-1]):
+                continue
+            full = os.path.join(root, *parts)
+            if parts[-1].lower().endswith(".md") and os.path.isfile(full):
+                found.append(full)
+    else:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            for fn in sorted(filenames):
+                if fn.lower().endswith(".md"):
+                    found.append(os.path.join(dirpath, fn))
     readme = os.path.join(root, "README.md")
     found.sort(key=lambda p: (p != readme, os.path.relpath(p, root)))
     return found
