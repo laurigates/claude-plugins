@@ -1,10 +1,10 @@
 /**
  * InvocationProbe seam (DESIGN §5.4).
  *
- * Only RetrievalProxyProbe is implemented — the live-quant probe (pi headless
- * against the mlx quant, OpenCode equivalent) is a seam, not code (§8).
- * Future live grading is deterministic (transcript grep for the SKILL.md
- * read / `/skill:name` invocation) — no LLM judge.
+ * Only RetrievalProxyProbe is implemented here (§8). The live probe is
+ * evaluate-plugin's `rollout_headless.sh --harness pi|opencode` and
+ * `run_trigger_evals.py --harness` (#2916): it runs the real CLI with the
+ * adapter and grades the SKILL.md read deterministically, without an LLM judge.
  */
 
 import type { Ranker } from "../core/types.ts";
