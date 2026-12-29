@@ -1876,6 +1876,39 @@ DENY	P | ( cat <<E@NL@)@NL@E@NL@bash )
 DENY	P | { eval "`cat`"; }
 ALLOW	cat <<'EOF' | gh pr comment 5 -F -@NL@run bash run.sh, then merge@NL@bash -s@NL@}@NL@EOF
 ALLOW	git commit -F - <<'EOF'@NL@merge | the@NL@bash@NL@EOF@NL@echo done
+DENY	P | bash < /dev/null
+DENY	P | sudo bash </dev/null
+DENY	P | bash # < /dev/null
+DENY	P | { bash # </dev/null@NL@}
+DENY	P | script -qec bash /dev/null
+DENY	P | script -q -c bash out.log
+DENY	P | sudo script -q --command bash out.log
+DENY	P | nix-shell -p gh --run bash
+DENY	P | nix-shell -p gh --command sh
+DENY	P | sudo -u bash /bin/zsh
+DENY	P | exec -a sh bash
+DENY	P | flock bash zsh
+DENY	P | runuser -s /bin/bash root
+DENY	P | runuser --shell /bin/bash root
+DENY	nocorrect() { cat x.sh; }; nocorrect gh pr merge 5
+DENY	P | while read -r l; do eval "timeout 60 $l"; done
+DENY	P | while read -r l; do eval "sudo $l"; done
+DENY	P | while read -r l; do eval "set -x; $l"; done
+DENY	P | while read -r l; do eval "cd . && $l"; done
+DENY	P | while read -r l; do eval -- "$l"; done
+DENY	P | while read -r l; do eval time $l; done
+DENY	P | { l=$(cat); eval "set -e@NL@$l"; }
+DENY	P | while read -r f; do bash /dev/$f; done
+DENY	P | while read -r n; do bash y.sh "$n" | tee y.sh; done
+ALLOW	git ls-files 'tests/*merge*' | while read -r t; do bash "tests/$t"; done
+ALLOW	git ls-files 'tests/*merge*' | while read -r t; do bash "$DIR/$t"; done
+ALLOW	git ls-files 'tests/*merge*' | while read -r f; do bash ./test-$f.sh; done
+ALLOW	gh pr list --json number,mergeable | while read -r n; do bash scripts/check.sh "$n" | tee -a log; done
+ALLOW	git ls-files '*merge*' | while read -r f; do bash "$f" | tee -a log; done
+ALLOW	gh pr list --json number,mergeable | while read -r n s; do bash "$s" "$n"; done
+ALLOW	git ls-files '*merge*' | (read -r f; bash "$f")
+ALLOW	gh pr list --json mergeable | while read -r n; do bash x.sh "$n" </dev/null 2>&1; done
+DENY	P | while read -r f; do bash "/dev/$f"; done
 SHELL_CORPUS
 
 echo "== a refusal names the literal REST merge as well (issue #4238) =="

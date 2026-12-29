@@ -463,8 +463,9 @@ shell named by any other variable or a glob (`S=bash; … | $S`, `| /bin/b?sh`),
 started by a function (`f(){ bash; }; … | f`), by `sudo -s`, `ssh host` or
 `env -Sbash`, inside a zsh-only loop (`repeat`, `foreach`), fed the pipe as an
 argument (`| bash -c "$(cat)"`), or fed without a `|` (`bash < file`,
-`> >(bash)`). `bash -n file`, a shell with `< /dev/null`, and an `eval` in a
-loop or group whose text does not start with an expansion do not read the pipe.
+`> >(bash)`). `bash -n file` does not read the pipe. Inside a loop or group,
+neither does a shell with `< /dev/null`, nor an `eval` of one simple command
+with a literal first word (`eval "git log $b"`).
 A piped shell passes when:
 
 - The shell is `bash`, `sh`, `dash` or `zsh`, bare or in a standard `bin`
@@ -473,8 +474,9 @@ A piped shell passes when:
 - Its options are `-a -e -f -h -l -n -u -v -x`, `-o` with a common option name,
   `--norc`, `--noprofile`, `--posix`, `--login` or `--`.
 - The script is a literal path (bare, or in one pair of quotes), a path under
-  `$HOME`, or, except for zsh, `"$NAME/literal"`, or `"$f"` inside a loop or
-  group where `read -r f` fills it. Its last component is not
+  `$HOME`, or, except for zsh, `"$NAME/literal"`, or, inside a loop or group,
+  `"$f"` where `read -r f` fills it, or a path that holds variables
+  (`"tests/$t"`, `./test-$f.sh`). Its last component is not
   `stdin` or a number.
 - Redirections are `>`, `>>` (with `1`, `2`, or, after the script, `&`) to a
   literal path, and `2>&1` style copies. Later arguments are literals or plain

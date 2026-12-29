@@ -199,7 +199,7 @@ case "$TOOL_NAME" in
         END {
           q = sprintf("%c", 39); gsub(q "[^" q "]*" q, "Q", t); gsub(/"[^"]*"/, "Q", t)
           split("git cat head tail grep wc ls", r, " "); for (k in r) ok[r[k]] = 1
-          split("if then else elif fi do done while until for select case esac time function coproc eval exec source command builtin trap alias", b, " ")
+          split("if then else elif fi do done while until for select case esac time function coproc eval exec source command builtin trap alias nocorrect noglob repeat foreach end declare typeset local export readonly integer float", b, " ")
           for (k in b) bad[b[k]] = 1
           u = t
           while (match(u, /[A-Za-z_][A-Za-z0-9_]* ?[(][)]/)) {
@@ -753,7 +753,7 @@ case "$TOOL_NAME" in
       # every character from the start of the statement to its end must match a
       # form named here, and quiet_context must hold for the rest of the
       # command. Anything else returns 0 and stays a shell reading a pipe.
-      function script_file(a, off, t1, inner,   w, bl, plain, var, redir, redir2, opt, arg, sp, at, op, name) {
+      function script_file(a, off, t1, inner,   looped, w, bl, plain, var, redir, redir2, opt, arg, sp, at, op, name) {
         w = base(t1)
         if (t1 !~ /^((\/usr(\/local)?|\/opt\/homebrew)?\/bin\/)?(bash|sh|dash|zsh)$/) return 0
         bl = "[ \t]+(\\\\\n[ \t]*)*"
@@ -766,6 +766,9 @@ case "$TOOL_NAME" in
         arg = "([A-Za-z0-9_./@+:,=%~-]|" SQ "[^" SQ "]*" SQ "|" var "|" DQ "([^" DQ "\\\\$" BT "]|" var "|\\$@)*" DQ ")+"
         # In front of the shell: keywords, wrappers, their options and values.
         if (substr(buf, a, off) !~ ("^[ \t]*(([A-Za-z0-9_./:@%+=,-]+|[{!]|" DQ "([A-Za-z0-9_./:@%+=,-]|" var ")*" DQ ")[ \t]+)*$")) return 0
+        # `script -qec bash /dev/null`, `runuser -s /bin/bash root`: the shell
+        # is the value of an option, and what follows is not its script.
+        if (substr(buf, a, off) ~ /(^|[ \t])(-[A-Za-z]*c|--command|--run|-s|--shell)[ \t]/) return 0
         LEFT = substr(buf, a + off + length(t1)); GOT = ""
         while (1) {
           if (!eat(bl)) return 0
@@ -778,15 +781,20 @@ case "$TOOL_NAME" in
         # with it). A last component that names a file descriptor is the pipe.
         at = n - length(LEFT)
         LEFT = home_word(LEFT)
-        if (!eat("(~/)?[A-Za-z0-9_./]" plain) && !eat(SQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" SQ) \
+        # Inside a loop or group a path may hold variables after its first
+        # character (`"tests/$t"`, `./test-$f.sh`).
+        looped = (inner && eat("[A-Za-z0-9_./]" plain var "([A-Za-z0-9_./@+-]|" var ")*"))
+        if (!looped && !eat("(~/)?[A-Za-z0-9_./]" plain) && !eat(SQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" SQ) \
             && !eat(DQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" DQ) \
             && !(w != "zsh" && eat(DQ var "/[A-Za-z0-9_./@+ -]+" DQ)) \
-            && !(w != "zsh" && inner && eat(DQ var DQ) && loop_var(GOT))) return 0
+            && !(inner && (looped = ((w != "zsh" && eat(DQ var DQ) && loop_var(GOT)) \
+                 || eat(DQ "([A-Za-z0-9_./]" plain "|" var "/)([A-Za-z0-9_./@+ -]|" var ")*" DQ))))) return 0
         if (!word_over()) return 0
         op = tolower(dequote(GOT)); name = op; sub(/.*\//, "", name)
-        if (op ~ /^[$]/ && op !~ /\//) return loop_quiet(OUTERPRE buf)
+        if (name in shcmd) return 0
+        if (looped) return loop_quiet(OUTERPRE buf)
         if (name !~ /[a-z]/ || name == "stdin") return 0
-        if (!quiet_context(OUTERPRE substr(buf, 1, at) " " LEFT, op, name)) return 0
+        if (!quiet_context(OUTERPRE substr(buf, 1, at) " " LEFT, op, name, inner)) return 0
         while (1) {
           sp = eat(bl)
           if (LEFT == "" || (sp && LEFT ~ /^#/) || (index("\n;&|)", substr(LEFT, 1, 1)) && LEFT !~ /^&>/)) return 1
@@ -800,11 +808,11 @@ case "$TOOL_NAME" in
       # command, never directly after the pipe.
       function loop_var(v) {
         gsub(/[^A-Za-z0-9_]/, "", v)
-        return (buf ~ ("(^|[ \t;\n])read[ \t]+(-r[ \t]+)?" v "[ \t]*[;\n]"))
+        return (buf ~ ("(^|[ \t;(\n])read[ \t]+(-r[ \t]+)?([A-Za-z_][A-Za-z0-9_]*[ \t]+)*" v "([ \t]+[A-Za-z_][A-Za-z0-9_]*)*[ \t]*[;\n]"))
       }
       function loop_quiet(t) {
         t = tolower(dequote(t))
-        return (t !~ /stdin|\/dev\/[.\/]*fd|\/proc\/|bash_env|bash_func|shellopts|(^|[^a-z0-9_-])(env|path)[+]?=|(^|[^a-z0-9_-])(alias|function|trap|enable|hash|tee|ln|mkfifo)([^a-z0-9_-]|$)|[(][ \t\n]*[)]/)
+        return (t !~ /stdin|\/dev\/[.\/]*(fd|[$])|\/proc\/|bash_env|bash_func|shellopts|(^|[^a-z0-9_-])(env|path)[+]?=|(^|[^a-z0-9_-])(alias|function|trap|enable|hash|ln|mkfifo)([^a-z0-9_-]|$)|[(][ \t\n]*[)]/)
       }
       # quiet_context(t, op, name): nothing in t, the command text around the
       # operand op, can make that file the pipe, or make the shell word mean
@@ -813,12 +821,15 @@ case "$TOOL_NAME" in
       # an open descriptor, no command word or `>` target the shell expands,
       # and no other mention of the file name (`tee y.sh | bash y.sh`), except
       # as the script of another shell.
-      function quiet_context(t, op, name,   k) {
+      function quiet_context(t, op, name, inner,   k) {
         if (index(t, "$" SQ)) return 0
         # Inside a loop the text after a substitution, which this scan does not
         # see, runs before its next iteration.
         if (OUTERPRE ~ /(^|[^A-Za-z0-9_-])do([^A-Za-z0-9_-]|$)/) return 0
         gsub(/\\\n/, "", t); t = tolower(dequote(t))
+        # In a loop, `bash x.sh "$n" | tee -a log`: a literal target is judged by
+        # the file-name test below.
+        if (inner && t !~ /tee[ \t]+(-a[ \t]+)?[^a-z0-9_.\/-]/) gsub(/[|][ \t]*tee[ \t]/, "| cat ", t)
         if (t ~ /(^|[^a-z0-9_-])(tee|dd|sponge|ln|link|mkfifo|mknod|mount|alias|function|hash|enable|trap|eval|source|coproc|zmodload)([^a-z0-9_-]|$)/) return 0
         if (t ~ /(^|[^a-z0-9_-])[.][ \t]|[(][ \t\n]*[)]|(aliases|functions|commands)([[]|[+]?=)/) return 0
         if (t ~ /(^|[^a-z0-9_-])(declare|typeset|local)[ \t]+[-+]/) return 0
@@ -879,7 +890,7 @@ case "$TOOL_NAME" in
             gsub(/\$([{][^}]*[}]|[A-Za-z_][A-Za-z0-9_]*|[0-9@*])/, "", w)
           }
           # `--shell bash`, `find -name bash`: a value, not the command.
-          if ((base(w) in shcmd) && last !~ /^--?(shell|i?name|i?path)$/) return k
+          if ((base(w) in shcmd) && (!pos || last !~ /^--?(shell|i?name|i?path)$/)) return k
           last = SV
           if (!wrapped) return 0
           if (pos) continue
@@ -895,8 +906,8 @@ case "$TOOL_NAME" in
       # own_stdin(p): the simple command at buf offset p reads /dev/null, not
       # the pipe, or is `bash -n file`, which runs nothing. Its quoted words are
       # dropped first; one that holds a substitution or an escape gives 0.
-      function own_stdin(p,   t, c, hd) {
-        t = substr(buf, p)
+      function own_stdin(p, direct,   t, c, hd) {
+        t = substr(buf, p); gsub(/[12]?>&[12]/, "", t)
         while (match(t, "^[^\n;&|()<" SQ DQ "\\\\" BT "]*(" SQ "[^" SQ "]*" SQ "|" DQ "[^" DQ "\\\\" BT "]*" DQ ")")) {
           c = substr(t, 1, RLENGTH); if (index(c, "$(")) return 0
           t = substr(t, RLENGTH + 1); c = substr(c, 1, match(c, "[" SQ DQ "]") - 1) "Q"; hd = hd c
@@ -906,9 +917,24 @@ case "$TOOL_NAME" in
           if (substr(t, RSTART, 1) !~ /[\n;&|)]/) return 0
           t = substr(t, 1, RSTART - 1)
         }
+        if (t ~ /(^|[ \t])#/) return 0
         c = t
-        if (gsub(/</, "", c) == 1 && t ~ /[ \t]0?<[ \t]*\/dev\/null[ \t]*$/) return 1
+        # zsh (MULTIOS) reads the file AND a pipe directly before the command.
+        if (!direct && gsub(/</, "", c) == 1 && t ~ /[ \t]0?<[ \t]*\/dev\/null[ \t]*$/) return 1
         return (t ~ /^[ \t]*((do|then|else|if|while|until|!)[ \t]+)*(bash|sh|dash|zsh)[ \t]+-n[ \t]+[^-+ \t]/)
+      }
+      # eval_plain(t): eval reads no input, so inside a loop or group it is only
+      # refused when what `read` or `cat` took can be the command: its text must
+      # be one simple command that starts with a literal word that runs no other.
+      function eval_plain(t,   qc, w) {
+        sub(/^[ \t]+/, "", t); qc = substr(t, 1, 1)
+        if (qc == DQ || qc == SQ) { t = substr(t, 2); if (!index(t, qc)) return 0; t = substr(t, 1, index(t, qc) - 1) }
+        else sub(/[;&|)\n].*/, "", t)
+        if (t ~ ("[;&|\n\\\\" BT "]")) return 0
+        if (t ~ /^[ \t]*[A-Za-z_][A-Za-z0-9_]*=[^ \t]*[ \t]*$/) return 1
+        if (!match(t, /^[ \t]*[A-Za-z0-9_.\/][A-Za-z0-9_.\/-]*([ \t]|$)/)) return 0
+        w = substr(t, 1, RLENGTH); gsub(/[ \t]/, "", w); w = base(w)
+        return !((w in WRAP) || (w in shcmd) || (w in RUNNER) || (w in strrun) || (w in API) || w ~ /^(do|then|else|elif|if|while|until|time|for|case)$/)
       }
       function ppush(kind, inh) { PD++; PK[PD] = kind; PI[PD] = inh; PS[PD] = curs; PC[PD] = curp; curs = 0; curp = 0; pend = 0 }
       function ppop(d) { curs = PS[d]; curp = PC[d]; PD = d - 1; pend = 0 }
@@ -1337,15 +1363,15 @@ case "$TOOL_NAME" in
           sepc = (a > 1) ? substr(m, a - 1, 1) : ""; sepp = (a > 2) ? substr(m, a - 2, 1) : ""
           piped = ((sepc == "|" && sepp != "|") || (sepc == "&" && sepp == "|"))
           si = PIPED[s] ? shell_at(nt, substr(so, 1, off)) : 0
-          if (si && stplain[s] && own_stdin(a)) si = 0
+          if (si && stplain[s] && own_stdin(a, piped)) si = 0
           if (si) {
             scan(TO[si]); w = base(SV)
             if (w == "eval" || w == "nix-shell") {
               hasc = 0
               for (i = si + 1; i <= nt; i++) { scan(TO[i]); if (SCOMMENT) break; if (SV ~ /^-[A-Za-z]*c|^--(run|command)$/) hasc = 1 }
-              # eval reads no input: inside a loop or group only text that
-              # starts with an expansion can be what `read` or `cat` took.
-              if (w == "eval" && !piped && substr(buf, a + off + TP[si] + length(TO[si]) - 1) !~ ("^[ \t]*[" DQ SQ "]?[ \t]*[$" BT "]")) hasc = 1
+              # `--run bash` starts a shell on the same input.
+              if (w == "nix-shell") for (i = si + 1; i < nt; i++) { scan(TO[i]); if (SV ~ /^--(run|command)$/) { scan(TO[i + 1]); if (SDYN || (base(SV) in shcmd)) hasc = 0 } }
+              if (w == "eval" && !piped && eval_plain(substr(buf, a + off + TP[si] + length(TO[si]) - 1))) hasc = 1
             } else hasc = has_c(si, nt)
             if (!hasc && !(stplain[s] && script_file(a, off + TP[si] - 1, TO[si], !piped))) { emit_merge("merge", "", "", "stdin", a + off, a, wrapped, trunc); continue }
           }
