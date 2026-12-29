@@ -35,6 +35,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
 import sys
@@ -110,6 +111,23 @@ def build_quietly(module: Any, ctx: dict[str, str], variant: str, widgets: list[
     """
     with contextlib.redirect_stderr(io.StringIO()):
         return module.build_file_map(ctx, variant, widgets)
+
+
+def same_content(rel: str, body: str | None, template: str) -> bool:
+    """Whether a pack's managed file says what the template says.
+
+    A `.json` file is compared as data: a formatter that puts an array on one
+    line or on three changes no setting, and reporting it hides the packs whose
+    settings do differ. A body that does not parse is compared as text.
+    """
+    if body == template:
+        return True
+    if body is None or not rel.endswith(".json"):
+        return False
+    try:
+        return json.loads(body) == json.loads(template)
+    except ValueError:
+        return False
 
 
 def render(module: Any, probe: dict[str, Any], variant: str) -> dict[str, str]:
@@ -455,7 +473,9 @@ def main(argv: list[str] | None = None) -> int:
             files_compared += 1
             key = "<<absent>>" if body is None else body
             fleet_bodies[rel][key].append(pack.name)
-            if entry["policy"] == "managed" and key != templates[rel]:
+            if entry["policy"] == "managed" and not same_content(
+                rel, body, templates[rel]
+            ):
                 reason = "absent" if body is None else "differs"
                 managed_drift.append(f"{pack.name}|{rel}|{reason}")
 

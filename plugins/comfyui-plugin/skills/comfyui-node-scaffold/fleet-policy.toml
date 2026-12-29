@@ -30,7 +30,8 @@
 # --------
 #   managed  Template is authoritative for byte-identity. Any divergence is an
 #            ERROR to reconcile — in EITHER direction. It does not mean
-#            "overwrite the pack".
+#            "overwrite the pack". A `.json` file is compared as parsed data,
+#            so formatter reflow is not drift.
 #   seed     Template is only a starting point. Never compared.
 #   shared   Must be consistent ACROSS PACKS, but the fleet leads and the
 #            template back-ports. Packs are compared to each other: a pack
@@ -103,7 +104,7 @@ reason = "Dead-code detection config. Divergence means one pack's unused-export 
 
 [files."biome.json"]
 policy = "managed"
-reason = "Lint/format rules and the biome schema version. Measured 2026-08-13: the 8/13 drift is formatter REFLOW (packs expand `\"complexity\": { ... }` across lines; the template collapses it), which is semantically inert: re-render the template through the pack's biome before assuming a rule changed."
+reason = "Lint/format rules and the biome schema version. Compared as parsed JSON, so formatter reflow is not reported. Measured 2026-12-29: 6 packs lack the template's web/data entry in `files.includes`, 2 add their own tests/e2e files there, and 1 is on a newer biome schema."
 
 [files.".pre-commit-config.yaml"]
 policy = "managed"
@@ -111,7 +112,7 @@ reason = "Hook set. Ruff and Biome are local hooks that run the lockfile version
 
 [files."RELEASE-CHECKLIST.md"]
 policy = "managed"
-reason = "Release procedure. Currently 13/13 drift with the TEMPLATE ahead (packs predate the finishing-pass section) — the clearest template-leads case in the fleet."
+reason = "Release procedure. Measured before the 2026-12-31 pack PRs: 13/13 drift with the TEMPLATE ahead (packs predate the finishing-pass section) — the clearest template-leads case in the fleet."
 
 [files.".github/workflows/publish.yml"]
 policy = "managed"
