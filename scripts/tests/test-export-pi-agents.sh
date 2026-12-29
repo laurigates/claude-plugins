@@ -28,6 +28,8 @@
 #      Write/Edit is REPORTED in READONLY_WIDENED=, and the real corpus's cohort
 #      equals the table in docs/pi-export.md § Subagents, so no agent joins the
 #      cohort (gains an unscoped shell in pi) without being listed there
+#   N. no exported agent carries an `ext:` selector (#2647), which would hide the
+#      adapter's search_skills, and the adapter keeps the selector name the docs give
 #   M. --plugin NAME (repeatable) exports only those plugins' agents; a plugin
 #      with no agents exports zero with STATUS=OK; an unknown or malformed name
 #      exits 2 before anything is written; the justfile threads the names
@@ -419,6 +421,28 @@ assert "export-pi-agents recipe takes model_map=\"\" and passes --model-map" \
   "$(grep -qE '^export-pi-agents .*model_map=""' "$justfile" && grep -A 10 '^export-pi-agents' "$justfile" | grep -q -- '--model-map' && echo true || echo false)"
 assert "install-pi-agents recipe takes model_map=\"\" and passes --model-map" \
   "$(grep -qE '^install-pi-agents .*model_map=""' "$justfile" && grep -A 28 '^install-pi-agents' "$justfile" | grep -q -- '--model-map' && echo true || echo false)"
+
+echo "=== TEST N: no ext: selector, and a stable adapter name (#2647) ==="
+# One `ext:` entry turns an agent's extension tools into an allowlist, so an
+# exported web selector would hide the adapter's search_skills.
+python3 "$exporter" "$repo_root" "$fixture/out-ext" >/dev/null 2>&1
+assert "research is exported" "$([ -s "$fixture/out-ext/agents/research.md" ] && echo true || echo false)"
+assert "no exported agent has an ext: selector" \
+  "$(grep -lE '^tools:.*ext:' "$fixture"/out-ext/agents/*.md >/dev/null 2>&1 && echo false || echo true)"
+# pi-subagents names an extension after the package that declares its entry file;
+# docs/pi-export.md tells hand-written agents to select it by that name.
+assert "adapters/package.json declares pi/index.ts under the documented name" \
+  "$(python3 - "$repo_root" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+pkg = json.loads((root / "adapters/package.json").read_text())
+short = pkg["name"].rsplit("/", 1)[-1]
+doc = (root / "docs/pi-export.md").read_text()
+ok = "./pi/index.ts" in pkg["pi"]["extensions"] and f"ext:{short}," in doc
+print("true" if ok else "false")
+PY
+)"
 
 echo "=== TEST L: read-only widening cohort (#2645) ==="
 # A separate source tree, so the counts asserted above stay unchanged.
