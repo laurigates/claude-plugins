@@ -470,6 +470,32 @@ assert_exit \
     "non-kubectl command is allowed" 0 \
     '{"tool_name":"Bash","tool_input":{"command":"git status"}}'
 
+# ── Version marker (#3532) ──────────────────────────────────────────────────
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). A copy of the hook
+# without lib/ still blocks, with no marker.
+echo ""
+echo "Version marker:"
+MARKER="$(jq -r '"[\(.name)@\(.version)]"' "$(dirname "$HOOK")/../.claude-plugin/plugin.json")"
+BLOCKED_JSON='{"tool_name":"Bash","tool_input":{"command":"kubectl get pods"}}'
+NOLIB=$(mktemp -d) || { echo "mktemp -d failed" >&2; exit 1; }
+trap 'rm -rf "$NOLIB"' EXIT
+cp "$HOOK" "$NOLIB/hook.sh"
+rc=0
+out=$(printf '%s' "$BLOCKED_JSON" | env -u CLAUDE_PLUGIN_ROOT bash "$HOOK" 2>&1 >/dev/null) || rc=$?
+if [ "$rc" -eq 2 ] && [ "$(tail -n 1 <<<"$out")" = "$MARKER" ]; then
+    printf "  PASS: a block ends with %s\n" "$MARKER"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: a block ends with %s (exit %d: %s)\n" "$MARKER" "$rc" "$out"; FAIL=$((FAIL + 1))
+fi
+rc=0
+out=$(printf '%s' "$BLOCKED_JSON" | bash "$NOLIB/hook.sh" 2>&1 >/dev/null) || rc=$?
+if [ "$rc" -eq 2 ] && ! grep -qF "$MARKER" <<<"$out"; then
+    printf "  PASS: without lib/ it still blocks, unmarked\n"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: without lib/ it still blocks, unmarked (exit %d: %s)\n" "$rc" "$out"; FAIL=$((FAIL + 1))
+fi
+
 # ── Summary ──────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
