@@ -26,6 +26,8 @@ FAIL=0
 
 WORK="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 if [ -z "$WORK" ] || [ ! -d "$WORK" ]; then echo "mktemp -d failed" >&2; exit 1; fi
+# Hooks print pwd -P paths; on macOS mktemp returns /var/..., a symlink to /private/var.
+WORK=$(cd -P -- "$WORK" && pwd -P) || { echo "cannot resolve $WORK" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
 ok() { PASS=$((PASS + 1)); echo "  PASS: $1"; }
