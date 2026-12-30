@@ -40,7 +40,7 @@
          "author": {"login": "octo-self", "__typename": "User"}, "headRefName": "exp/dnm", "headRefOid": "1101010101010101010101010101010101010101", "baseRefName": "main"},
         {"number": 111, "title": "feat: labelled do-not-merge and blocked", "url": "https://github.com/acme/widgets/pull/111", "isDraft": false,
          "author": {"login": "octo-self", "__typename": "User"}, "headRefName": "feat/labels", "headRefOid": "1111111111111111111111111111111111111111", "baseRefName": "main",
-         "labels": {"nodes": [{"name": "do-not-merge"}, {"name": "Blocked"}, {"name": "needs:human"}, {"name": "work in progress"}, {"name": "needs:triage"}]}}
+         "labels": {"nodes": [{"name": "do-not-merge"}, {"name": "Blocked"}, {"name": "needs:human"}, {"name": "needs:decision"}, {"name": "needs:hardware"}, {"name": "work in progress"}, {"name": "needs:triage"}]}}
       ]
     }
   }}},
