@@ -106,7 +106,7 @@ assert_eq "title [WIP]" '["title:[WIP]"]' "$(pr 107 .wip_markers)"
 assert_eq "title WIP:" 'true' "$(pr 108 .wip)"
 assert_eq "title 'wipe ...' is not WIP" 'false' "$(pr 109 .wip)"
 assert_eq "title DNM, case-insensitive" '["title:dnm"]' "$(pr 110 .wip_markers)"
-assert_eq "labels do-not-merge + Blocked; 'work in progress' is not a marker" '["label:do-not-merge","label:Blocked"]' "$(pr 111 .wip_markers)"
+assert_eq "labels do-not-merge + Blocked + the three needs: hold labels; 'work in progress' and needs:triage are not markers" '["label:do-not-merge","label:Blocked","label:needs:human","label:needs:decision","label:needs:hardware"]' "$(pr 111 .wip_markers)"
 
 # Regression: no fixture title started with "[DNM]", so dropping \[dnm\] from the
 # wip_markers regex kept the suite green while "[DNM] foo" stopped being WIP (D4).
