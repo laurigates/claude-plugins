@@ -36,6 +36,13 @@
 
 set -uo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 input_json=$(cat)
 
 tool_name=$(printf '%s' "$input_json" | jq -r '.tool_name // empty')
@@ -151,7 +158,7 @@ fi
 # as tool feedback, so it names the remedy rather than asking a question.
 reason="Unconditional force push to '${target_branch}', which has open PR #${open_pr}. This overwrites any commit pushed to the branch since your last fetch (reviewer suggestion, CI auto-fix, coworker agent) with no way to recover it from the remote. Re-run with --force-with-lease instead: it performs the same rewrite but refuses if the remote ref moved. If the lease then fails, fetch and inspect what landed rather than forcing over it."
 
-jq -n --arg reason "$reason" '{
+jq -n --arg reason "$(hook_block_msg "$reason")" '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
