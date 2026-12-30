@@ -5,6 +5,13 @@
 
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # Check for bypass
 if [ "${BLUEPRINT_SKIP_HOOKS:-0}" = "1" ]; then
     exit 0
@@ -43,7 +50,7 @@ PRP_PATH="docs/prps/${PRP_NAME}.md"
 
 # Function to output blocking error (exit code 2)
 block() {
-    echo "$1" >&2
+    hook_block_msg "$1" >&2
     exit 2
 }
 
