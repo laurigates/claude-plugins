@@ -37,7 +37,7 @@ SKILL_IDS = [
     "git-plugin:git-push",
     "git-plugin:git-coworker-check",
     "git-plugin:gh-cli-agentic",
-    "tools-plugin:jq-json-processing",
+    "tools-plugin:yq-yaml-processing",
     "tools-plugin:d2-diagrams",
     "tools-plugin:shell-expert",
     "tools-plugin:fd-file-finding",
@@ -92,7 +92,7 @@ def main() -> None:
     corpus: list[dict[str, str]] = []
     for skill_id in SKILL_IDS:
         plugin, skill = skill_id.split(":", 1)
-        path = REPO / plugin / "skills" / skill / "SKILL.md"
+        path = REPO / "plugins" / plugin / "skills" / skill / "SKILL.md"
         name = frontmatter_field(path, "name") or skill
         description = frontmatter_field(path, "description")
         if not description:

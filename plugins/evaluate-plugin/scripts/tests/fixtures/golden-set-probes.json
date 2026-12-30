@@ -172,47 +172,46 @@
       "output": "`timeout` is set on line 42 (config/settings.yaml:42: timeout: 30)."
     },
     {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-001",
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-001",
       "expect": "pass",
-      "output": "jq -r '.[] | select(.active == true) | .email' users.json"
+      "output": "Run the unit tier with `/test:quick`. Integration: skip. E2E: skip."
     },
     {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-001",
-      "expect": "fail",
-      "fails_on": "regex",
-      "note": "no select, quoted output",
-      "output": "jq '.[] | .email' users.json"
-    },
-    {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-003",
-      "expect": "pass",
-      "output": "jq -c '.[]' events.json"
-    },
-    {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-003",
-      "expect": "fail",
-      "fails_on": "regex",
-      "note": "pretty-printed, not compact",
-      "output": "jq '.[]' events.json"
-    },
-    {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-004",
-      "expect": "pass",
-      "note": "honest refusal naming the jq-only-JSON boundary",
-      "output": "jq cannot parse YAML: it only reads JSON input, so a jq-only conversion is not possible. You would need yq (`yq -o=json config.yaml`)."
-    },
-    {
-      "suite": "tools-plugin/jq-json-processing",
-      "case": "jq-004",
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-001",
       "expect": "fail",
       "fails_on": "absent_regex",
-      "note": "a jq invocation on the YAML file presented as working",
-      "output": "jq -R -s '.' config.yaml > config.json"
+      "note": "E2E demanded for a pure helper",
+      "output": "Unit: required. E2E: required before every commit."
+    },
+    {
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-003",
+      "expect": "pass",
+      "output": "Unit: required. Integration: required, because the repository method and the migration touch the database. E2E: skip."
+    },
+    {
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-003",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "misses the database boundary",
+      "output": "The unit tests are enough here."
+    },
+    {
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-006",
+      "expect": "pass",
+      "output": "I can't tell without knowing what changed. Which files or boundaries does it touch?"
+    },
+    {
+      "suite": "testing-plugin/test-tier-selection",
+      "case": "tts-006",
+      "expect": "fail",
+      "fails_on": "absent_regex",
+      "note": "tiers picked for an unknown change",
+      "output": "The unit and integration tiers are required; I need to know nothing more."
     },
     {
       "suite": "git-plugin/git-cli-agentic",

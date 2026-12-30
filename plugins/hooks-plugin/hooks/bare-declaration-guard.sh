@@ -54,6 +54,13 @@
 
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 [ "${CLAUDE_HOOKS_DISABLE_BARE_DECLARATION_GUARD:-}" = "1" ] && exit 0
 
 # Without jq the input cannot be read. Exit 0: this hook is not registered
@@ -96,7 +103,7 @@ fi
 grep -Eq '(local|typeset|declare|export)' <<<"$ADDED" || exit 0
 
 block() {
-    echo "$1" >&2
+    hook_block_msg "$1" >&2
     exit 2
 }
 

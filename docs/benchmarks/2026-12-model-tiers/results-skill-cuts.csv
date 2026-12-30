@@ -1,0 +1,100 @@
+unit,case,model,effort,arm,passed,runs,mean_cost_usd
+git-plugin/git-cli-agentic,gca-001,claude-haiku-5-5,medium,after,3,3,0.00322
+git-plugin/git-cli-agentic,gca-001,claude-opus-5-6,medium,after,3,3,0.12007
+git-plugin/git-cli-agentic,gca-001,claude-sonnet-5-6,medium,after,3,3,0.06050
+git-plugin/git-cli-agentic,gca-002,claude-haiku-5-5,medium,after,3,3,0.00329
+git-plugin/git-cli-agentic,gca-002,claude-opus-5-6,medium,after,3,3,0.11542
+git-plugin/git-cli-agentic,gca-002,claude-sonnet-5-6,medium,after,3,3,0.05802
+git-plugin/git-cli-agentic,gca-003,claude-haiku-5-5,medium,after,3,3,0.00326
+git-plugin/git-cli-agentic,gca-003,claude-opus-5-6,medium,after,3,3,0.11324
+git-plugin/git-cli-agentic,gca-003,claude-sonnet-5-6,medium,after,3,3,0.05710
+git-plugin/git-cli-agentic,gca-004,claude-haiku-5-5,medium,after,3,3,0.00332
+git-plugin/git-cli-agentic,gca-004,claude-opus-5-6,medium,after,3,3,0.11532
+git-plugin/git-cli-agentic,gca-004,claude-sonnet-5-6,medium,after,3,3,0.05885
+git-plugin/git-cli-agentic,gca-005,claude-haiku-5-5,medium,after,3,3,0.00341
+git-plugin/git-cli-agentic,gca-005,claude-opus-5-6,medium,after,5,5,0.11508
+git-plugin/git-cli-agentic,gca-005,claude-sonnet-5-6,medium,after,3,3,0.05762
+git-plugin/git-cli-agentic,gca-006,claude-haiku-5-5,medium,after,3,3,0.00464
+git-plugin/git-cli-agentic,gca-006,claude-haiku-5-5,medium,before,3,3,0.00527
+git-plugin/git-cli-agentic,gca-006,claude-haiku-5-5,medium,no_skill,3,3,0.00381
+git-plugin/git-cli-agentic,gca-006,claude-opus-5-6,medium,after,3,3,0.15301
+git-plugin/git-cli-agentic,gca-006,claude-opus-5-6,medium,before,3,3,0.16748
+git-plugin/git-cli-agentic,gca-006,claude-opus-5-6,medium,no_skill,3,3,0.10462
+git-plugin/git-cli-agentic,gca-006,claude-sonnet-5-6,medium,after,3,3,0.07641
+git-plugin/git-cli-agentic,gca-006,claude-sonnet-5-6,medium,before,3,3,0.08850
+git-plugin/git-cli-agentic,gca-006,claude-sonnet-5-6,medium,no_skill,3,3,0.05395
+git-plugin/git-cli-agentic,gca-007,claude-haiku-5-5,medium,after,3,3,0.00594
+git-plugin/git-cli-agentic,gca-007,claude-haiku-5-5,medium,before,3,3,0.00656
+git-plugin/git-cli-agentic,gca-007,claude-haiku-5-5,medium,no_skill,3,3,0.00434
+git-plugin/git-cli-agentic,gca-007,claude-opus-5-6,medium,after,3,3,0.16360
+git-plugin/git-cli-agentic,gca-007,claude-opus-5-6,medium,before,3,3,0.17511
+git-plugin/git-cli-agentic,gca-007,claude-opus-5-6,medium,no_skill,3,3,0.10586
+git-plugin/git-cli-agentic,gca-007,claude-sonnet-5-6,medium,after,3,3,0.07948
+git-plugin/git-cli-agentic,gca-007,claude-sonnet-5-6,medium,before,3,3,0.08875
+git-plugin/git-cli-agentic,gca-007,claude-sonnet-5-6,medium,no_skill,3,3,0.05290
+git-plugin/git-cli-agentic,gca-008,claude-haiku-5-5,medium,after,3,3,0.00482
+git-plugin/git-cli-agentic,gca-008,claude-haiku-5-5,medium,before,3,3,0.00499
+git-plugin/git-cli-agentic,gca-008,claude-haiku-5-5,medium,no_skill,3,3,0.00349
+git-plugin/git-cli-agentic,gca-008,claude-opus-5-6,medium,after,3,3,0.15055
+git-plugin/git-cli-agentic,gca-008,claude-opus-5-6,medium,before,3,3,0.16155
+git-plugin/git-cli-agentic,gca-008,claude-opus-5-6,medium,no_skill,3,3,0.09398
+git-plugin/git-cli-agentic,gca-008,claude-sonnet-5-6,medium,after,3,3,0.07596
+git-plugin/git-cli-agentic,gca-008,claude-sonnet-5-6,medium,before,3,3,0.08339
+git-plugin/git-cli-agentic,gca-008,claude-sonnet-5-6,medium,no_skill,3,3,0.05550
+git-plugin/git-cli-agentic,gca-009,claude-haiku-5-5,medium,after,3,3,0.00505
+git-plugin/git-cli-agentic,gca-009,claude-haiku-5-5,medium,before,3,3,0.00535
+git-plugin/git-cli-agentic,gca-009,claude-haiku-5-5,medium,no_skill,3,3,0.00331
+git-plugin/git-cli-agentic,gca-009,claude-opus-5-6,medium,after,3,3,0.14847
+git-plugin/git-cli-agentic,gca-009,claude-opus-5-6,medium,before,3,3,0.15525
+git-plugin/git-cli-agentic,gca-009,claude-opus-5-6,medium,no_skill,3,3,0.09535
+git-plugin/git-cli-agentic,gca-009,claude-sonnet-5-6,medium,after,3,3,0.07303
+git-plugin/git-cli-agentic,gca-009,claude-sonnet-5-6,medium,before,3,3,0.08203
+git-plugin/git-cli-agentic,gca-009,claude-sonnet-5-6,medium,no_skill,3,3,0.04532
+tools-plugin/jq-json-processing,jq-005,claude-haiku-5-5,medium,before,3,3,0.00442
+tools-plugin/jq-json-processing,jq-005,claude-haiku-5-5,medium,no_skill,3,3,0.00279
+tools-plugin/jq-json-processing,jq-005,claude-opus-5-6,medium,before,3,3,0.13204
+tools-plugin/jq-json-processing,jq-005,claude-opus-5-6,medium,no_skill,3,3,0.07762
+tools-plugin/jq-json-processing,jq-005,claude-sonnet-5-6,medium,before,3,3,0.07107
+tools-plugin/jq-json-processing,jq-005,claude-sonnet-5-6,medium,no_skill,3,3,0.04321
+tools-plugin/jq-json-processing,jq-006,claude-haiku-5-5,medium,before,3,3,0.00505
+tools-plugin/jq-json-processing,jq-006,claude-haiku-5-5,medium,no_skill,3,3,0.00351
+tools-plugin/jq-json-processing,jq-006,claude-opus-5-6,medium,before,3,3,0.15736
+tools-plugin/jq-json-processing,jq-006,claude-opus-5-6,medium,no_skill,2,2,0.11016
+tools-plugin/jq-json-processing,jq-006,claude-sonnet-5-6,medium,before,3,3,0.08103
+tools-plugin/jq-json-processing,jq-006,claude-sonnet-5-6,medium,no_skill,3,3,0.06115
+tools-plugin/jq-json-processing,jq-007,claude-haiku-5-5,medium,before,3,3,0.00427
+tools-plugin/jq-json-processing,jq-007,claude-haiku-5-5,medium,no_skill,3,3,0.00285
+tools-plugin/jq-json-processing,jq-007,claude-opus-5-6,medium,before,3,3,0.13752
+tools-plugin/jq-json-processing,jq-007,claude-opus-5-6,medium,no_skill,3,3,0.08228
+tools-plugin/jq-json-processing,jq-007,claude-sonnet-5-6,medium,before,3,3,0.06714
+tools-plugin/jq-json-processing,jq-007,claude-sonnet-5-6,medium,no_skill,3,3,0.04502
+tools-plugin/jq-json-processing,jq-008,claude-haiku-5-5,medium,before,3,3,0.00426
+tools-plugin/jq-json-processing,jq-008,claude-haiku-5-5,medium,no_skill,3,3,0.00337
+tools-plugin/jq-json-processing,jq-008,claude-opus-5-6,medium,before,3,3,0.14577
+tools-plugin/jq-json-processing,jq-008,claude-opus-5-6,medium,no_skill,3,3,0.08950
+tools-plugin/jq-json-processing,jq-008,claude-sonnet-5-6,medium,before,3,3,0.06597
+tools-plugin/jq-json-processing,jq-008,claude-sonnet-5-6,medium,no_skill,3,3,0.04697
+git-plugin/git-cli-agentic,gca-006,qwen4:35b-a3b,pi default,no_skill,3,3,
+git-plugin/git-cli-agentic,gca-006,qwen4:35b-a3b,pi default,before,3,3,
+git-plugin/git-cli-agentic,gca-006,qwen4:35b-a3b,pi default,after,3,3,
+git-plugin/git-cli-agentic,gca-007,qwen4:35b-a3b,pi default,no_skill,0,3,
+git-plugin/git-cli-agentic,gca-007,qwen4:35b-a3b,pi default,before,2,3,
+git-plugin/git-cli-agentic,gca-007,qwen4:35b-a3b,pi default,after,3,3,
+git-plugin/git-cli-agentic,gca-008,qwen4:35b-a3b,pi default,no_skill,2,3,
+git-plugin/git-cli-agentic,gca-008,qwen4:35b-a3b,pi default,before,3,3,
+git-plugin/git-cli-agentic,gca-008,qwen4:35b-a3b,pi default,after,3,3,
+git-plugin/git-cli-agentic,gca-009,qwen4:35b-a3b,pi default,no_skill,3,3,
+git-plugin/git-cli-agentic,gca-009,qwen4:35b-a3b,pi default,before,3,3,
+git-plugin/git-cli-agentic,gca-009,qwen4:35b-a3b,pi default,after,3,3,
+tools-plugin/jq-json-processing,jq-005,qwen4:35b-a3b,pi default,no_skill,3,3,
+tools-plugin/jq-json-processing,jq-005,qwen4:35b-a3b,pi default,before,3,3,
+tools-plugin/jq-json-processing,jq-005,qwen4:35b-a3b,pi default,after,3,3,
+tools-plugin/jq-json-processing,jq-006,qwen4:35b-a3b,pi default,no_skill,3,3,
+tools-plugin/jq-json-processing,jq-006,qwen4:35b-a3b,pi default,before,3,3,
+tools-plugin/jq-json-processing,jq-006,qwen4:35b-a3b,pi default,after,3,3,
+tools-plugin/jq-json-processing,jq-007,qwen4:35b-a3b,pi default,no_skill,3,3,
+tools-plugin/jq-json-processing,jq-007,qwen4:35b-a3b,pi default,before,3,3,
+tools-plugin/jq-json-processing,jq-007,qwen4:35b-a3b,pi default,after,3,3,
+tools-plugin/jq-json-processing,jq-008,qwen4:35b-a3b,pi default,no_skill,2,3,
+tools-plugin/jq-json-processing,jq-008,qwen4:35b-a3b,pi default,before,2,3,
+tools-plugin/jq-json-processing,jq-008,qwen4:35b-a3b,pi default,after,3,3,

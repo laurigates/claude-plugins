@@ -39,6 +39,13 @@
 # Opt-in: set CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES=1 to enable.
 set -uo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # Opt-in guard — disabled by default
 if [ "${CLAUDE_HOOKS_ENABLE_CALENDAR_ESTIMATES:-0}" != "1" ]; then
     exit 0
@@ -180,7 +187,7 @@ if grep -qiE "$PATTERN_FUTURE|$PATTERN_MARKER" <<<"$LAST_RESPONSE"; then
     fi
 
     # shellcheck disable=SC2016  # jq expression, not shell expansion
-    jq -n --arg reason "$REASON" '{"decision": "block", "reason": $reason}'
+    jq -n --arg reason "$(hook_block_msg "$REASON")" '{"decision": "block", "reason": $reason}'
     exit 0
 fi
 

@@ -63,7 +63,59 @@ Passes per skill, both efforts together:
 `git-cli-agentic` and `jq-json-processing` showed no gain from the skill: every
 model passed those cases without it (one Haiku run apart). Either the skills add
 nothing to what the models know, or the cases do not ask for what they add. They
-are the first candidates for a cut-and-remeasure (#2144).
+were the first candidates for a cut-and-remeasure (#2144), described below.
+
+## Shortening one skill, removing another
+
+Measured 2026-12-27 for #2144, at medium effort, on eight harder cases
+(`gca-006` to `gca-009`, `jq-005` to `jq-008`), three passes.
+
+Neither `git-cli-agentic` nor `jq-json-processing` changed a result: 143 of 143
+finished runs passed, with and without the skill, on all three models. One Opus
+run without the skill hit its cost cap. `git-cli-agentic` was then cut from 8,647
+to about 4,500 characters and run on all nine of its cases, three passes.
+All 80 graded runs passed; the grader failed on the other one, and three new
+runs of that case passed.
+
+Average list price per run of `git-cli-agentic` on the four harder cases, 12 runs each:
+
+| Model | No skill | Before the cut | After the cut |
+|---|---|---|---|
+| Opus 5.6 | $0.100 | $0.1648 | $0.1539 |
+| Sonnet 5.6 | $0.052 | $0.0857 | $0.0762 |
+| Haiku 5.5 | $0.0037 | $0.00554 | $0.00511 |
+
+The per-case numbers, qwen4 included, are in
+[`results-skill-cuts.csv`](results-skill-cuts.csv).
+
+The cut saves 7 to 11% of a run that loads the skill. Most of the extra cost
+over no skill remains, so on Claude models not loading the skill is the larger
+saving.
+
+### On a local model
+
+The same eight cases on qwen4 35b-a3b (nvfp4, Ollama 0.40.26 with MLX, M4 Pro
+with 48 GB), through pi 1.11.0 at its default thinking level, three passes. pi
+ran with no other skills, extensions or context files.
+
+| Cases | No skill | Before the cut | After the cut |
+|---|---|---|---|
+| Git, `gca-006` to `gca-009` | 8/12 | 11/12 | 12/12 |
+| jq, `jq-005` to `jq-008` | 11/12 | 11/12 | 12/12 |
+| Mean seconds, all eight | 154 | 88 | 96 |
+
+- The git skill helps this model. Without it, the rename case (`gca-007`) failed
+  all three times: two runs hit the 600-second limit, and one ended at exactly
+  16,384 output tokens without writing a script.
+- The jq skill made no difference that twelve runs can show. The failure without it
+  joined CSV fields with plain commas. The one with it printed `id` as text,
+  which is still valid CSV.
+- One run separates the old and the shortened git skill, so this does not show
+  that the shorter one is better, only that nothing was seen to get worse.
+- The shortened jq skill was run on this model only, not on Claude models.
+
+The git skill was shortened, and `jq-json-processing` was removed: it changed no
+result on Claude models and none that these runs can show on qwen4.
 
 ## Agents
 
@@ -123,3 +175,12 @@ $141 at list price of the $250 approved.
 | [51959563573](https://github.com/laurigates/claude-plugins/actions/runs/51959563573) | Skills, pass 2 | $41.01 |
 | [51962704223](https://github.com/laurigates/claude-plugins/actions/runs/51962704223) | Skills, pass 3 | $41.11 |
 | [51958109443](https://github.com/laurigates/claude-plugins/actions/runs/51958109443), [51961649443](https://github.com/laurigates/claude-plugins/actions/runs/51961649443) | Agents, three passes | $4.31 |
+
+Shortening two skills: $18.88 of the $30 approved.
+
+| Run | Content | Cost |
+|---|---|---|
+| [52074285998](https://github.com/laurigates/claude-plugins/actions/runs/52074285998) | First pass, not counted: cases without a project folder | $3.12 |
+| [52075458092](https://github.com/laurigates/claude-plugins/actions/runs/52075458092) | With and without both skills, three passes | $9.59 |
+| [52088136082](https://github.com/laurigates/claude-plugins/actions/runs/52088136082) | Shortened `git-cli-agentic`, three passes | $5.74 |
+| [52089108242](https://github.com/laurigates/claude-plugins/actions/runs/52089108242) | One case again after a grader error | $0.43 |

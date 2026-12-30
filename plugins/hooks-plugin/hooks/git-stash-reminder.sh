@@ -120,6 +120,13 @@
 # convention in repo-deletion-safety.sh and its ten siblings.
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 # Opt out (#2686). Checked first so a disabled hook costs nothing.
 if [ "${CLAUDE_HOOKS_DISABLE_GIT_STASH_REMINDER:-}" = "1" ]; then
   exit 0
@@ -516,4 +523,4 @@ REASON="${REASON}\nEach stash is reported once per session, so reviewing and kee
 # Output block decision with proper JSON escaping via jq
 FORMATTED_REASON=$(printf '%b' "$REASON")
 # shellcheck disable=SC2016  # jq expression, not shell expansion
-jq -n --arg reason "$FORMATTED_REASON" '{"decision": "block", "reason": $reason}'
+jq -n --arg reason "$(hook_block_msg "$FORMATTED_REASON")" '{"decision": "block", "reason": $reason}'
