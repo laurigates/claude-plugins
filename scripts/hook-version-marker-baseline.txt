@@ -5,5 +5,3 @@
 plugins/blueprint-plugin/hooks/check-prp-readiness.sh
 plugins/feedback-plugin/hooks/check-open-pr.sh
 plugins/session-plugin/hooks/session-end-nudge.sh
-plugins/terraform-plugin/hooks/terraform-lock-pipe-guard.sh
-plugins/terraform-plugin/hooks/validate-terraform-apply.sh
