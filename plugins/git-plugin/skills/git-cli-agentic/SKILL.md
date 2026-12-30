@@ -4,7 +4,7 @@ description: "Machine-readable git output for scripts: status --porcelain=v2, di
 user-invocable: false
 allowed-tools: Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git branch *), Bash(git rev-list *), Bash(git rev-parse *), Bash(git add *), Bash(git push *), Read
 created: 2025-01-16
-modified: 2026-12-27
+modified: 2026-12-30
 reviewed: 2026-12-27
 ---
 
@@ -16,7 +16,7 @@ reviewed: 2026-12-27
 |---|---|
 | Writing scriptable `git status/diff/log` calls in porcelain or `--format` mode | Use `gh-cli-agentic` for `gh` JSON queries against the GitHub API |
 | Needing `--porcelain=v2` status, `--numstat` diff counts, or custom `--format` log placeholders | Use `git-commit-workflow` for staging conventions and commit message structure |
-| Reading branch tracking info or main-branch-development push patterns | Use `git-branch-pr-workflow` for the broader branch + PR design choices |
+| Reading ahead/behind counts and other branch tracking info | Use `git-branch-pr-workflow` for the broader branch + PR design choices |
 | Producing deterministic output for parsers and downstream tooling | Use `git-derive-docs` to mine commit history for rules/PRDs/ADRs/PRPs |
 
 This skill holds only what is easy to get wrong. It leaves out ordinary git usage.
@@ -41,7 +41,7 @@ u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
 
 | Question | Command |
 |---|---|
-| Any change, untracked files included? | `git status --porcelain` prints something |
+| Any change, untracked files included? | `git status --porcelain --untracked-files=normal` prints something; without the flag, `status.showUntrackedFiles=no` hides new files |
 | Any change to tracked files, staged or not? | `git diff --quiet HEAD` exits 1 |
 
 Plain `git diff --quiet` misses staged changes.
