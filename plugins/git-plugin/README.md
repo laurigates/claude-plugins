@@ -329,7 +329,7 @@ Commands use machine-readable output formats:
 | Git log | Custom format | `git log --format='%h %s' -n 10` |
 | GH CLI | JSON + jq | `gh pr checks $N --json name,state,bucket` |
 
-See the `git-cli-agentic` and `gh-cli-agentic` skills for complete reference.
+See the `gh-cli-agentic` skill for the full reference, and `git-cli-agentic` for the git output that is easy to get wrong.
 
 ## Moved skills
 

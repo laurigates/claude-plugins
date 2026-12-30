@@ -20,7 +20,8 @@ tests are authoritative.
 A PR carries a WIP marker when, compared case-insensitively:
 
 - its title starts with `WIP`, `[WIP]`, `DNM` or `[DNM]`; or
-- it has the label `wip`, `do-not-merge` or `blocked`.
+- it has the label `wip`, `do-not-merge`, `blocked`, `needs:human`,
+  `needs:decision` or `needs:hardware`.
 
 Labels spelled `do not merge` or `work in progress` do not count; a test pins that.
 

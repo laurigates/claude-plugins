@@ -40,7 +40,7 @@ Score each axis `ok` / `gap` / `n/a` with one evidence phrase. A skill is a
 | 9 | **Cross-context refs** | A target in another repo/dir/branch isn't addressable when the skill's job implies it. |
 
 `n/a` is a first-class verdict. A `user-invocable: false` reference skill (a CLI
-knowledge base like `tools-plugin:jq-json-processing`) has no argument surface —
+knowledge base like `tools-plugin:yq-yaml-processing`) has no argument surface —
 **most axes are `n/a` and the verdict is `matches`.** Do not invent a
 hypothetical invocable form to score it against (see the haiku failure mode
 below).

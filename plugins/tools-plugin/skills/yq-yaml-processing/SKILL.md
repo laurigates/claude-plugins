@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
+modified: 2026-12-28
 reviewed: 2026-12-22
 name: yq-yaml-processing
 description: "yq YAML processing: query, filter, transform YAML. Use when parsing configs, modifying Kubernetes manifests or GitHub Actions workflows, or transforming YAML."
@@ -30,7 +30,7 @@ Expert knowledge for processing, querying, and transforming YAML data using yq v
 
 | Use this skill when... | Use another skill instead when... |
 |------------------------|----------------------------------|
-| Querying or modifying YAML files | The input is JSON only — use `jq-json-processing` |
+| Querying or modifying YAML files | The input is JSON only — use `jq` directly |
 | Editing YAML in place while preserving comments and key order | Multi-step transforms spanning YAML, JSON, CSV, TOML — use `nushell-data-processing` |
 | Targeted updates to a Kubernetes manifest or Actions workflow | Full Kubernetes management (use kubectl); XML (use xmlstarlet) |
 | Merging YAML configurations | Aggregating or grouping across many files — use `nushell-data-processing` |

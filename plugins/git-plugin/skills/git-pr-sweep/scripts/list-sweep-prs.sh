@@ -34,7 +34,8 @@
 #                 app/*) | external
 #   sweep_skip    release_please | renovate | cross_repo_head | null
 #   wip           title prefix WIP / [WIP] / DNM / [DNM] (case-insensitive) or a
-#                 label wip / do-not-merge / blocked (case-insensitive)
+#                 label wip / do-not-merge / blocked / needs:human /
+#                 needs:decision / needs:hardware (case-insensitive)
 #   draft_class   not_draft | wip | no_section | no_blocker_urls | blocked |
 #                 blockers_unresolved | ready_candidate (first match, in order)
 #   ci            red | pending | green | none, latest CheckRun per
@@ -244,7 +245,7 @@ def sweep_skip:
     elif (.isCrossRepository // false) then "cross_repo_head"
     else null end;
 def wip_markers:
-  ([(.labels.nodes // [])[] | .name | select(lc as $n | ["wip", "do-not-merge", "blocked"] | index($n)) | "label:" + .])
+  ([(.labels.nodes // [])[] | .name | select(lc as $n | ["wip", "do-not-merge", "blocked", "needs:human", "needs:decision", "needs:hardware"] | index($n)) | "label:" + .])
   + [(.title // "") | capture("^\\s*(?<m>\\[wip\\]|\\[dnm\\]|wip\\b|dnm\\b)"; "i") | "title:" + .m];
 # Latest CheckRun per (workflow, name): a run cancelled by concurrency sits beside
 # the run that superseded it, and only the latest counts (merge-chain.sh wait_for_ci).
