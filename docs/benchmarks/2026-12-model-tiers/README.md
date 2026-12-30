@@ -81,9 +81,12 @@ Average list price per run of `git-cli-agentic` on the four harder cases, 12 run
 
 | Model | No skill | Before the cut | After the cut |
 |---|---|---|---|
-| Opus 5.6 | $0.100 | $0.165 | $0.154 |
-| Sonnet 5.6 | $0.052 | $0.086 | $0.076 |
-| Haiku 5.5 | $0.0037 | $0.0055 | $0.0051 |
+| Opus 5.6 | $0.100 | $0.1648 | $0.1539 |
+| Sonnet 5.6 | $0.052 | $0.0857 | $0.0762 |
+| Haiku 5.5 | $0.0037 | $0.00554 | $0.00511 |
+
+The per-case numbers, qwen4 included, are in
+[`results-skill-cuts.csv`](results-skill-cuts.csv).
 
 The cut saves 7 to 11% of a run that loads the skill. Most of the extra cost
 over no skill remains, so on Claude models not loading the skill is the larger
