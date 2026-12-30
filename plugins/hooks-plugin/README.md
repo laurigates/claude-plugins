@@ -434,6 +434,7 @@ the refusal points at GraphQL variables instead, a literal query with the value
 passed as its own field (`-f query='mutation($id:ID!){…}' -f id="$ID"`), which
 is checked and passes unless it merges (#3298). Such a field may read its value
 from a file (`-F body=@reply.md`), because a variable cannot supply the query.
+The field name must not contain `query`.
 Command substitutions inside double quotes and inside an unquoted heredoc
 (`<<EOF`, where markdown backticks execute) are scanned as commands; a `<<<`
 herestring is a plain redirection, so the lines after it are still scanned.

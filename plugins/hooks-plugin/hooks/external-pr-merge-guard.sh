@@ -457,9 +457,12 @@ case "$TOOL_NAME" in
       # isgh: the command is `gh api`, whose -f/-F fields other than `query`
       # are GraphQL variables. A variable cannot supply the query, so its value
       # is left out of the file test (`-F body=@reply.md`); every other `@`
-      # stays in, and so does a word that can expand to several.
+      # stays in, and so does a word that can expand to several, which a quoted
+      # "$@" or "${a[@]}" does too: any @ after a $ counts. A field whose name
+      # only contains "query" also stays in, on the side of refusing.
       function var_field(prev) {
-        if (SUDYN || SGLOB || tolower(SV) ~ /^[^=]*(=[^=]*)?query[^=]*=/) return 0
+        if (SUDYN || SGLOB || (SDYN && SV ~ /[$].*@/)) return 0
+        if (tolower(SV) ~ /^[^=]*(=[^=]*)?query[^=]*=/) return 0
         if (prev ~ /^(-[fF]|--field|--raw-field)$/) return (SV ~ /^[A-Za-z_][A-Za-z0-9_]*=/)
         return (SV ~ /^(-[fF]|--field=|--raw-field=)[A-Za-z_][A-Za-z0-9_]*=/)
       }
