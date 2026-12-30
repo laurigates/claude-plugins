@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.9.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.1...git-plugin-v3.9.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **git-plugin:** hold needs:* labelled PRs in git-pr-sweep ([#4262](https://github.com/laurigates/claude-plugins/issues/4262)) ([3c54295](https://github.com/laurigates/claude-plugins/commit/3c54295b0067d1df62f005fa50cf387025c7f5a3))
+* **git-plugin:** make the untracked-files check independent of user config ([a7adee7](https://github.com/laurigates/claude-plugins/commit/a7adee720ab85b624a6cfa3c0b4f23712717bb60)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
+
+### Performance
+
+* **git-plugin:** load half as much text with git-cli-agentic ([b7b50b6](https://github.com/laurigates/claude-plugins/commit/b7b50b6af60fdee93c28b0b48d0bc4888efe317b)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
+
+### Code Refactoring
+
+* **git-plugin:** cut git-cli-agentic to what is easy to get wrong ([61f3f42](https://github.com/laurigates/claude-plugins/commit/61f3f42e8fede0ecb19ed73336a28384ccf31e4c)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [3.9.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.0...git-plugin-v3.9.1) (2026-12-27)
 
 
