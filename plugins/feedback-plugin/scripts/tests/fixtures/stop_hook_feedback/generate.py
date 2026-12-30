@@ -132,7 +132,14 @@ def task_completeness_bodies() -> list[str]:
     env = {"DIFF_TODOS": "2", "FILE_LIST": "src/app.py", "DEBUG_COUNT": "3"}
     lines = _lines_matching(TASK_COMPLETENESS, r'--arg reason "')
     assert len(lines) == 3, f"expected 3 task-completeness reasons, found {len(lines)}"
-    return [_expand(_dq_literal(ln, '--arg reason "'), env) for ln in lines]
+    # The reasons go through hook_block_msg (#3532), which appends the version
+    # marker at run time; the fixture carries the literal message only, as the
+    # REASON= extractions below do.
+    wrapped = '--arg reason "$(hook_block_msg "'
+    return [
+        _expand(_dq_literal(ln, wrapped if wrapped in ln else '--arg reason "'), env)
+        for ln in lines
+    ]
 
 
 def calendar_bodies() -> list[str]:
