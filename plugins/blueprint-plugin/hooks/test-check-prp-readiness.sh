@@ -106,5 +106,17 @@ check "another skill whose args name a missing PRP passes untouched" 0 "" bluepr
 check "no args lets the skill report the error" 0 "" blueprint-plugin:blueprint-prp-execute ""
 check "BLUEPRINT_SKIP_HOOKS=1 bypasses the gate" 0 "" blueprint-plugin:blueprint-prp-execute nonexistent BLUEPRINT_SKIP_HOOKS=1
 
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). A copy of the hook
+# without lib/ still blocks, with no marker.
+marker="$(jq -r '"[\(.name)@\(.version)]"' "$(dirname "$HOOK")/../.claude-plugin/plugin.json")"
+payload='{"tool_name":"Skill","tool_input":{"skill":"prp-execute","args":"nonexistent"}}'
+cp "$HOOK" "$PROJ/hook-without-lib.sh"
+out=$(cd "$PROJ" && printf '%s' "$payload" | env -u CLAUDE_PLUGIN_ROOT bash "$HOOK" 2>&1 >/dev/null)
+if [ "$(tail -n 1 <<<"$out")" = "$marker" ]; then ok "a block ends with $marker"; else notok "a block ends with $marker ($out)"; fi
+out=$(cd "$PROJ" && printf '%s' "$payload" | bash "$PROJ/hook-without-lib.sh" 2>&1 >/dev/null)
+rc=$?
+if [ "$rc" -eq 2 ] && ! grep -qF "$marker" <<<"$out"; then ok "without lib/ it still blocks, unmarked"; else notok "without lib/ it still blocks, unmarked (exit $rc: $out)"; fi
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
