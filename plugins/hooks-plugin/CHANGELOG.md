@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.29.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.28.0...hooks-plugin-v2.29.0) (2026-12-30)
+
+
+### Features
+
+* **hooks-plugin:** append the version marker to every blocking hook's message ([#4259](https://github.com/laurigates/claude-plugins/issues/4259)) ([8957ce2](https://github.com/laurigates/claude-plugins/commit/8957ce28eedd007af58bf14557a046213055c819))
+
+
+### Bug Fixes
+
+* **hooks-plugin:** allow file-fed graphql variables in the merge guard, fix overlap report ([#4255](https://github.com/laurigates/claude-plugins/issues/4255)) ([d6bb0b8](https://github.com/laurigates/claude-plugins/commit/d6bb0b89855ff81e2359704d784f4d99e9bc7602))
+
 ## [2.28.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.27.0...hooks-plugin-v2.28.0) (2026-12-26)
 
 
