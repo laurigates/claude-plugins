@@ -23,6 +23,13 @@
 #     Genuine-user-line filtering + the in-progress guard prevent both.
 set -euo pipefail
 
+# Block messages end with this plugin's version marker (#3532). Without the
+# library the fallback prints the message alone, and the hook still blocks.
+_lib="$(dirname "${BASH_SOURCE[0]}")/lib"
+# shellcheck source=lib/hook-block.sh
+# shellcheck disable=SC1091  # path resolves at runtime, relative to this hook
+if [ -r "$_lib/hook-block.sh" ]; then . "$_lib/hook-block.sh"; else hook_block_msg() { printf '%s\n' "$1"; }; fi
+
 input=$(cat)
 
 # Hard exits — never loop or run without the data we need
@@ -115,4 +122,4 @@ touch "$state_file"
 
 reason="The user is winding down the session. Briefly offer to run the session-plugin:session-end orchestrator — it surveys the session once, runs the reversible end-of-session passes (session-wrap loose-thread capture, session-distill durable learnings, updates to tasks the session touched, /feedback:session issues) and asks once at the end for outward-facing items such as journal entries or cross-repo PRs. Offer only — never run it without explicit user confirmation. If nothing follow-up-worthy surfaced this session, acknowledge the wind-down and end."
 
-jq -nc --arg r "$reason" '{decision: "block", reason: $r}'
+jq -nc --arg r "$(hook_block_msg "$reason")" '{decision: "block", reason: $r}'
