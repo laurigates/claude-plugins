@@ -170,6 +170,26 @@ write_gh_with_pr
 out=$(run_hook "$shim" "$(bash_payload 'git push --force origin feature/other')")
 assert_empty "force push to an unrelated branch passes silently" "$out"
 
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). A copy of the hook
+# without lib/ still blocks, with no marker.
+write_gh_with_pr
+write_git "feature/foo" "feat: something"
+marker="$(jq -r '"[\(.name)@\(.version)]"' "$here/../.claude-plugin/plugin.json")"
+force_push="$(bash_payload 'git push --force origin feature/foo')"
+out=$(unset CLAUDE_PLUGIN_ROOT; run_hook "$shim" "$force_push")
+last=$(jq -r '.hookSpecificOutput.permissionDecisionReason' <<<"$out" | tail -n 1)
+if [ "$last" = "$marker" ]; then
+  printf 'PASS a deny reason ends with %s\n' "$marker"
+  pass=$((pass + 1))
+else
+  printf 'FAIL a deny reason ends with %s, got: %s\n' "$marker" "$out"
+  fail=$((fail + 1))
+fi
+cp "$hook" "$shim/hook-without-lib.sh"
+out=$(PATH="$shim:$PATH" bash "$shim/hook-without-lib.sh" <<<"$force_push")
+assert_deny "without lib/ it still denies" "$out"
+
 rm -rf "$shim"
 
 total=$((pass + fail))
