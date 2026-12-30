@@ -704,6 +704,7 @@ own	ALLOW	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComm
 own	ALLOW	gh api graphql --raw-field query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' --field b=@reply.md
 own	ALLOW	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' --field=b=@reply.md -Fd=@id.txt
 own	ALLOW	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@$BODY_FILE"
+own	ALLOW	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${BODY_FILE}"
 own	ALLOW	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -f b='thanks @octocat, a=@b'
 own	DENY	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F b=@reply.md -F query=@m.graphql
 own	DENY	gh api graphql -F b=@reply.md -F "query"=@m.graphql
@@ -721,6 +722,12 @@ own	DENY	set -- x -Fquery=@m.graphql; gh api graphql -f query='mutation($d:ID!,$
 own	DENY	set -- x -Fquery=@m.graphql; gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${@:1}"
 own	DENY	a=(x -Fquery=@m.graphql); gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${a[@]}"
 own	DENY	a=(x -Fquery=@m.graphql); gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@$a[@]"
+own	DENY	x="x -Fquery=@m.graphql"; gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${=x}"
+own	DENY	x="x -Fquery=@m.graphql"; gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@$=x"
+own	DENY	x="x -Fquery=@m.graphql"; gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${(s: :)x}"
+own	DENY	a=(x -Fquery=@m.graphql); v="a[@]"; gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${!v}"
+own	DENY	a=(x -Fquery=@m.graphql); gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@${^a}"
+own	DENY	a=(x -Fquery=@m.graphql); gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F "b=@$a[(r)*]"
 own	DENY	gh api graphql -f query='mutation($d:ID!,$b:String!){addDiscussionComment(input:{discussionId:$d,body:$b}){comment{url}}}' -F user_query=@reply.md
 own	DENY	gh api graphql -F b=@reply.md --input m.json
 own	DENY	gh api graphql -F b=@reply.md < m.json
