@@ -4,9 +4,6 @@
 # a line for a migrated or removed hook fails the check. Do not add entries.
 plugins/blueprint-plugin/hooks/check-prp-readiness.sh
 plugins/feedback-plugin/hooks/check-open-pr.sh
-plugins/git-plugin/hooks/check-pr-merge-method.sh
-plugins/git-plugin/hooks/check-pr-metadata-on-push.sh
-plugins/git-plugin/hooks/validate-pr-issue-links.sh
 plugins/kubernetes-plugin/hooks/validate-kubectl-context.sh
 plugins/session-plugin/hooks/session-end-nudge.sh
 plugins/terraform-plugin/hooks/terraform-lock-pipe-guard.sh
