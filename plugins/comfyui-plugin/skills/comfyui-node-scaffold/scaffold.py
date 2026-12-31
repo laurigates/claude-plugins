@@ -1933,10 +1933,16 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint-python:
     name: Lint & format (Python)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Install uv
@@ -1950,7 +1956,8 @@ jobs:
 
   lint-js:
     name: Lint & format (TypeScript/JSON)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Setup Biome
@@ -1962,6 +1969,7 @@ jobs:
   typecheck-build:
     name: Typecheck & build (TypeScript)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Set up Bun
@@ -1989,6 +1997,7 @@ jobs:
   test:
     name: Tests (Python)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Install uv
@@ -2001,6 +2010,7 @@ jobs:
   test-js:
     name: Tests (JavaScript)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Set up Bun
@@ -2014,7 +2024,8 @@ jobs:
 
   security:
     name: Security scanning
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -2040,6 +2051,7 @@ jobs:
   publish-node:
     name: Publish custom node to registry
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       issues: write
     steps:
@@ -2151,6 +2163,7 @@ jobs:
   release-please:
     # Pure GitHub-API job (no build) — 1-CPU slim runner is 3x cheaper.
     runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - name: Generate GitHub App Token
         id: app-token
@@ -2877,6 +2890,7 @@ jobs:
   check:
     name: Check registry release status
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
 
