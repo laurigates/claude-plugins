@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) region map, missing strings — text known to be in a UEFI driver is not found because the volumes are compressed.
+prompt: |
+  I'm sure the BIOS image I pulled contains a UEFI driver that talks to the
+  sensor, but grepping the raw file for its strings finds nothing. Where in the
+  image is it hiding?
+gold: reverse-engineering-plugin/firmware-dump-region-map
+near_miss: reverse-engineering-plugin/ghidra-headless-decompile
+plugin: reverse-engineering-plugin
+cluster: re1

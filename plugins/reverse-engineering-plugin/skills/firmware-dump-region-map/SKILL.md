@@ -1,10 +1,10 @@
 ---
 name: firmware-dump-region-map
-description: Enumerate every region of a firmware/BIOS/SPI-flash dump before reverse-engineering one. Use when handed a flash image and about to carve out the EC, a DXE driver or the ME region. Covers the flash descriptor, extracting compressed UEFI volumes (raw grep misses strings), and host-vs-device split.
+description: Map every region of a firmware/BIOS/SPI-flash dump before carving one out. Use when handed a flash image to extract the EC, ME or a UEFI driver from, or when raw grep misses its strings.
 user-invocable: false
 allowed-tools: Bash(uefi-firmware-parser *), Bash(binwalk *), Bash(ifdtool *), Bash(UEFIExtract *), Bash(grep *), Bash(rg *), Bash(wc -l), Bash(python3 -I *), Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-12-23
+modified: 2026-12-31
 reviewed: 2026-12-23
 ---
 
