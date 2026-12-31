@@ -60,7 +60,7 @@ With `authorizedKeys.evaluation` set, add `-H 'X-API-Key: <key>'`.
 2. `reason: DEFAULT` with targeting rules present means no query matched: check attribute names (case-sensitive) and string quoting in the query.
 3. A percentage flag that "ignores" the split for one user is working: bucketing is sticky per `targetingKey` (or `bucketingKey`).
 4. A missing `bucketingKey` attribute in the context makes the SDK return its default value.
-5. `reason: DISABLED` means `disable: true` on the flag, or an `experimentation` window that is not running.
+5. `reason: DISABLED` means `disable: true` on the flag, an `experimentation` window that is not running, or an unmet `dependsOn` parent (`metadata.unmetDependsOnFlagName` names it).
 
 ### The relay exits at startup
 

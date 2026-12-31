@@ -23,6 +23,7 @@ Upstream source for everything in this file: https://gofeatureflag.org/docs/conf
 | `scheduledRollout` | no | Dated steps that override flag fields |
 | `experimentation` | no | `start` / `end`; outside the window the flag is inactive |
 | `bucketingKey` | no | Context attribute used for percentage bucketing instead of `targetingKey`; when the context lacks it, the SDK default is served |
+| `dependsOn` | no | List of parent flags (`flag` + `variation` name) that must all serve the named variation; otherwise this flag is served as disabled. See [Flag Dependencies](#flag-dependencies) |
 
 ## Rule Fields
 
@@ -129,6 +130,25 @@ checkout-experiment:
 ```
 
 Outside the window the flag is inactive and the SDK default is served. Pair it with an exporter to know which user saw which variation.
+
+## Flag Dependencies
+
+`dependsOn` gates a child flag on one or more parents. Each item names the parent `flag` and the `variation` **name** (not value) it must serve; all listed parents must match. Each parent is evaluated with the child's evaluation context and its own rules.
+
+```yaml
+express-payment:
+  variations: {enabled: true, disabled: false}
+  defaultRule:
+    variation: enabled
+  dependsOn:
+    - flag: new-checkout
+      variation: enabled
+```
+
+- An unmet parent makes the child behave as disabled: the app's default value, reason `DISABLED`, and metadata `unmetDependsOnFlagName` / `unmetDependsOnReason` (`variation not met`, `parent disabled`, `parent not found`, `parent errored`).
+- The child is invalid, not loaded, and evaluates to `FLAG_NOT_FOUND` when: an item lacks `flag` or `variation`; the parent has its own `dependsOn` (one level only) or is the flag itself; a parent is listed twice; the parent does not define the variation; or a `scheduledRollout` step contains `dependsOn`. A parent that does not exist leaves the child loaded but always disabled (`parent not found`), and `lint` does not report it.
+- Parents must be in the same flag set (another file or retriever is fine). Percentage splits are independent per flag, so 50% of a 50% parent reaches about 25% of users.
+- A GOFF version without `dependsOn` support ignores the field and serves the child unconditionally. Upgrade the relay before using it, and with in-process evaluation also the provider (or switch to remote evaluation).
 
 ## GitOps: Lint and Publish Flags
 

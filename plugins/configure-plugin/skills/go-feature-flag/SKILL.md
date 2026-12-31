@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-24
-reviewed: 2026-12-24
+modified: 2026-12-31
+reviewed: 2026-12-31
 name: go-feature-flag
 description: GO Feature Flag (GOFF) self-hosted feature flags with OpenFeature integration — config, relay proxy, targeting, rollouts. Use when working with GOFF or flags.goff.yaml.
 user-invocable: false
@@ -57,7 +57,7 @@ flag-name:
     variation: disabled
 ```
 
-A rule (targeting or `defaultRule`) must serve one of `variation`, `percentage` or `progressiveRollout`; when several are set, `progressiveRollout` > `percentage` > `variation`. A targeting rule also needs `query`. String, number and object flags, and the full field list, are in [REFERENCE.md](REFERENCE.md).
+A rule (targeting or `defaultRule`) must serve one of `variation`, `percentage` or `progressiveRollout`; when several are set, `progressiveRollout` > `percentage` > `variation`. A targeting rule also needs `query`. String, number and object flags, and the full field list, are in [REFERENCE.md](REFERENCE.md), as is `dependsOn`, which serves a flag only when its parent flags serve a named variation ([Flag Dependencies](REFERENCE.md#flag-dependencies)).
 
 ## Targeting Queries
 
