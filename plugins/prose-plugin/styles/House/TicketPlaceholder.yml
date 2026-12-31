@@ -20,7 +20,8 @@
 # sees the text. The bracket and bare-word forms below cover what survives.
 #
 # `XXX` and `TODO` are left to proselint.Annotations, which is enabled at error
-# level in .vale.ini and already covers them.
+# level in .vale.ini and already covers them there. `--kind ticket` runs the
+# House rules alone (#4249), so it does not report those two.
 extends: existence
 message: "Unfilled placeholder '%s' — fill it in or delete the section."
 link: https://github.com/laurigates/claude-plugins/blob/main/plugins/git-plugin/skills/github-issue-writing/SKILL.md

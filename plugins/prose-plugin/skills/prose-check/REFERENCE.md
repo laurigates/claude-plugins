@@ -35,12 +35,18 @@ that encodes the rubric.
 harper's hits pass through `scripts/filter-harper-hits.sh` before they are
 counted. It drops `SentenceCapitalization` on a Markdown list item (`-`, `*`,
 `+` or `N.`, any indent) whose first token starts with `**` or a backtick, such
-as `- **pre-commit:** adds …`, for every `--kind` (#3990). harper reads the
+as `- **pre-commit:** adds …`, for every `--kind` that runs harper (#3990). harper reads the
 label as a lowercase sentence start, so a ticket body of label-led bullets
 otherwise yields one hit per bullet. Other rules on those lines, and the rule
 on any other line, are still reported. harper-cli prints each file's basename,
 so the filter is given the scanned paths to find the source line; a hit it
 cannot tie to exactly one file is kept.
+
+`--kind ticket` skips harper and the fetched vale packages, and runs
+`styles/house-only.vale.ini` plus the script layer (#4249). In one session the
+nudge on PR bodies listed 138 candidates, 110 of them from six write-good and
+harper rules, and none led to an edit. An allowlist of the house rules also
+keeps out a rule that a package bump makes noisy.
 
 ## Three Mechanics That Bite
 
