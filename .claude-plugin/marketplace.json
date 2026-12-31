@@ -283,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.17.1",
+      "version": "1.17.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -442,7 +442,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.26.1",
+      "version": "1.27.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -525,7 +525,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -579,7 +579,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.26.2",
+      "version": "1.27.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -958,7 +958,7 @@
       "name": "reverse-engineering-plugin",
       "source": "./plugins/reverse-engineering-plugin",
       "description": "Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1060,7 +1060,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.34.1",
+      "version": "3.34.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1144,7 +1144,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.23.2",
+      "version": "1.23.3",
       "author": {
         "name": "Lauri Gates"
       },

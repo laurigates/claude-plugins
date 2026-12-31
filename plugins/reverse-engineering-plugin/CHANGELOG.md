@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.2.1...reverse-engineering-plugin-v1.2.2) (2026-12-31)
+
+
+### Documentation
+
+* **reverse-engineering-plugin:** shorten the two longest descriptions ([504b9a2](https://github.com/laurigates/claude-plugins/commit/504b9a29006443eee5ab14f34db744a3efb345c4)), refs [#2119](https://github.com/laurigates/claude-plugins/issues/2119)
+
 ## [1.2.1](https://github.com/laurigates/claude-plugins/compare/reverse-engineering-plugin-v1.2.0...reverse-engineering-plugin-v1.2.1) (2026-12-23)
 
 
