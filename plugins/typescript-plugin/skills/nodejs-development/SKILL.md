@@ -20,8 +20,8 @@ Expert knowledge for modern JavaScript/TypeScript development with focus on high
 | Configuring Vite build and dev server | Yes | N/A |
 | Working with Vue 3 Composition API and Pinia | Yes | N/A |
 | General Node.js/Bun runtime guidance | Yes | `bun-development` for Bun-specific features |
-| Running Bun scripts, tests, or builds | No - use `bun-development` | `bun-test`, `bun-build` for quick invocations |
-| Managing npm/Bun dependencies | No - use `bun-package-manager` | `bun-add` for quick additions |
+| Running Bun scripts, tests, or builds | No - use `bun-development` | N/A |
+| Managing npm/Bun dependencies | No - use `bun-install` or `bun-lockfile-update` | `bun-add` for quick additions |
 | Debugging TypeScript/JS applications | No - use `typescript-debugging` | N/A |
 | Error monitoring with Sentry | No - use `typescript-sentry` | N/A |
 | Date and time handling (dates, time zones, durations) | No - use `typescript-temporal` | N/A |

@@ -2021,44 +2021,6 @@
         }
       ]
     },
-    "plugins/software-design-plugin": {
-      "component": "software-design-plugin",
-      "release-type": "simple",
-      "extra-files": [
-        {
-          "type": "json",
-          "path": ".claude-plugin/plugin.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "/.claude-plugin/marketplace.json",
-          "jsonpath": "$.plugins[?(@.name=='software-design-plugin')].version"
-        }
-      ],
-      "changelog-sections": [
-        {
-          "type": "feat",
-          "section": "Features"
-        },
-        {
-          "type": "fix",
-          "section": "Bug Fixes"
-        },
-        {
-          "type": "perf",
-          "section": "Performance"
-        },
-        {
-          "type": "refactor",
-          "section": "Code Refactoring"
-        },
-        {
-          "type": "docs",
-          "section": "Documentation"
-        }
-      ]
-    },
     "plugins/youtube-plugin": {
       "component": "youtube-plugin",
       "release-type": "simple",

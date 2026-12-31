@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "tools-plugin",
-  "version": "2.19.3",
-  "description": "General utilities - fd, rg, jq, yq, nushell, shell, imagemagick, mermaid, d2",
+  "version": "4.0.0",
+  "description": "General utilities - fd, rg, jq, yq, nushell, shell, mermaid, d2",
   "author": {
     "name": "Lauri Gates"
   },
@@ -20,7 +20,6 @@
     "terminal",
     "ansi",
     "no-color",
-    "imagemagick",
     "mermaid",
     "d2",
     "diagrams"

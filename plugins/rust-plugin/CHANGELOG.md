@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.10.3...rust-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rust-plugin:** rust-plugin:rust-development is gone. Toolchain pinning is in clippy-advanced.
+
+### Features
+
+* **rust-plugin:** remove the rust-development skill ([dcb270b](https://github.com/laurigates/claude-plugins/commit/dcb270b5211c9aec3dbb410998fe8da87bddd9af))
+
 ## [1.10.3](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v1.10.2...rust-plugin-v1.10.3) (2026-12-24)
 
 

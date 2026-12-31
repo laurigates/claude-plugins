@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.32.1...code-quality-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **code-quality-plugin:** code-dead-code, code-review-checklist and code-test-quality are gone. Use typescript-plugin:knip-dead-code, python-plugin:vulture-dead-code or rust-plugin:cargo-machete, code-review, and testing-plugin:test-quality-analysis.
+
+### Features
+
+* **code-quality-plugin:** add design-diy-vs-dependency, moved from software-design-plugin ([86970fa](https://github.com/laurigates/claude-plugins/commit/86970fa141614d6562ccecc650e20ac433fbc32f))
+* **code-quality-plugin:** remove three review skills ([6ce2e2b](https://github.com/laurigates/claude-plugins/commit/6ce2e2bf02d0b5161d49288154110fb1df15d3c7))
+
 ## [1.32.1](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.32.0...code-quality-plugin-v1.32.1) (2026-12-24)
 
 

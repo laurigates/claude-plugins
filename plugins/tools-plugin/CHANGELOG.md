@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.0.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v3.0.0...tools-plugin-v4.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tools-plugin:** tools-plugin:imagemagick-conversion is gone. Use magick directly.
+
+### Features
+
+* **tools-plugin:** remove the imagemagick-conversion skill ([638b07c](https://github.com/laurigates/claude-plugins/commit/638b07ceb29cda136a5cad8280aae0cd25ddc047))
+
+
+### Documentation
+
+* **rules:** separate a documented trap from public knowledge ([9390f51](https://github.com/laurigates/claude-plugins/commit/9390f514a9f9951617244d04ad1449926ec2e014)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
+## [3.0.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.3...tools-plugin-v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tools-plugin:** tools-plugin:jq-json-processing is gone. Use jq directly, or
+
+### Features
+
+* **tools-plugin:** remove the jq-json-processing skill ([51e7b17](https://github.com/laurigates/claude-plugins/commit/51e7b17e44e1e6c210567a1f6de860450faad910)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [2.19.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.2...tools-plugin-v2.19.3) (2026-12-27)
 
 

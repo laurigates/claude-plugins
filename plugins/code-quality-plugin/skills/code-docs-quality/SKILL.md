@@ -16,7 +16,7 @@ Analyze and validate documentation quality for a codebase, ensuring PRDs, ADRs, 
 | Use this skill when... | Use something else instead when... |
 |------------------------|------------------------------------|
 | Auditing PRD/ADR/PRP/CLAUDE.md/rules for staleness, frontmatter, structure | Reviewing source code quality and architecture → `code-review` |
-| Scoring whether CLAUDE.md still matches recent code changes | Detecting unused/dead code in source → `code-dead-code` |
+| Scoring whether CLAUDE.md still matches recent code changes | Detecting unused/dead code in source → `typescript-plugin:knip-dead-code`, `python-plugin:vulture-dead-code` |
 | Validating `.claude/rules/` markdown structure and metadata | Refactoring source modules → `code-refactor` |
 | Cataloging missing or orphaned ADRs / PRDs | Auditing dependencies and licensing → `code-dep-audit` |
 

@@ -126,8 +126,8 @@ is_version_shaped_ref() {
 # would turn a correctness guard into a style opinion on files the reporting PR
 # never touched. Add an action here when its floating default is a real gate-
 # stability hazard — a candidate observed while writing this check is
-# `astral-sh/setup-uv` (plugins/python-plugin/skills/python-development/REFERENCE.md
-# pins the ref but leaves `version: "latest"`), left out pending a decision.
+# `astral-sh/setup-uv` with the ref pinned but `version: "latest"`, left out
+# pending a decision.
 declare -a INSTALLER_ACTIONS=(
   "Connorrmcd6/surface"
 )

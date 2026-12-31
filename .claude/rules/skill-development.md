@@ -331,7 +331,7 @@ Follow this structure for consistency:
 | Pattern | Example |
 |---------|---------|
 | Tool-focused | `fd-file-finding`, `rg-code-search` |
-| Workflow-focused | `bun-development`, `bun-package-manager` |
+| Workflow-focused | `bun-development`, `bun-lockfile-update` |
 | Framework-focused | `biome-tooling`, `typescript-strict` |
 
 A skill is found by the `name` in its SKILL.md even when the folder name differs, and the listing shows both (2.1.290). A `name` over 256 characters is ignored (2.1.292). Before 2.1.312 one command with an invalid name stopped every command from loading, and `claude -p` could end with no output; on older clients, an invalid name anywhere in the loaded set looks like a global outage.

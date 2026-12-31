@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.5...migration-patterns-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **migration-patterns-plugin:** migration-patterns-plugin:dual-write and shadow-mode are gone, without a replacement.
+
+### Features
+
+* **migration-patterns-plugin:** remove the dual-write and shadow-mode skills ([6ed23f9](https://github.com/laurigates/claude-plugins/commit/6ed23f9a0d6581df77680c7df9563656957d78c9))
+
 ## [1.7.5](https://github.com/laurigates/claude-plugins/compare/migration-patterns-plugin-v1.7.4...migration-patterns-plugin-v1.7.5) (2026-12-23)
 
 

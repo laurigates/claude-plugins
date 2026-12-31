@@ -5,7 +5,7 @@ args: "[tool-or-dependency]"
 argument-hint: "the tool about to be depended on; omit to evaluate the current change's new dependencies"
 allowed-tools: Read, Grep, Glob, WebFetch, WebSearch, Bash(git diff *), TodoWrite
 created: 2026-08-11
-modified: 2026-12-23
+modified: 2026-12-28
 reviewed: 2026-12-23
 ---
 

@@ -1,16 +1,15 @@
 # Home Assistant Plugin
 
-Home Assistant configuration management for Claude Code - YAML configuration, automations, scripts, scenes, and entity management.
+Home Assistant configuration management for Claude Code - YAML configuration, entity management, and validation.
 
 ## Overview
 
 This plugin provides skills and commands for managing Home Assistant installations through configuration files. It covers:
 
 - Core YAML configuration patterns
-- Automation rules, triggers, conditions, and actions
 - Entity management and customization
 - Template entities and sensors
-- Scripts, scenes, and groups
+- Groups
 - Configuration validation
 
 ## Skills
@@ -18,7 +17,6 @@ This plugin provides skills and commands for managing Home Assistant installatio
 | Skill | Description |
 |-------|-------------|
 | `ha-configuration` | Core YAML configuration, secrets, packages, integrations |
-| `ha-automations` | Automation rules, triggers, conditions, actions, scripts, scenes |
 | `ha-entities` | Entity domains, device classes, customization, template entities |
 | `ha-validate` | Validate YAML configuration files for syntax and structure errors |
 
@@ -32,15 +30,6 @@ Ask Claude to help with:
 - "Create a package for climate control"
 - "Set up secrets management for my API keys"
 - "Configure the recorder to exclude noisy entities"
-
-### Automation Creation
-
-Ask Claude to help with:
-
-- "Create a motion-activated light automation"
-- "Set up a presence-based thermostat automation"
-- "Write an automation that sends notifications when the door is left open"
-- "Create a sunrise/sunset based lighting automation"
 
 ### Entity Management
 

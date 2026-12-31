@@ -13,7 +13,7 @@ Generate images using Google's Nano Banana Pro (Gemini 3 Pro Image) model.
 
 ## When to Use This Skill
 
-| Use this skill when... | Use imagemagick-conversion instead when... |
+| Use this skill when... | Run `magick` directly instead when... |
 |---|---|
 | Producing a brand-new image from a text prompt | Converting, resizing, or compressing an existing image |
 | Generating cinematic, product, or portrait artwork | Building thumbnails or batch-processing many files |

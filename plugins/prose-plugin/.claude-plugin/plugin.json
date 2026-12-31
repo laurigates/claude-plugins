@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "prose-plugin",
-  "version": "1.8.0",
-  "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
+  "version": "2.0.0",
+  "description": "Prose transformation and style control - distillation, tone, voice, clarity, and consistency for written text",
   "author": {
     "name": "Lauri Gates"
   },
@@ -12,11 +12,6 @@
     "prose",
     "writing",
     "style",
-    "synthesis",
-    "synthesize",
-    "planning",
-    "structure",
-    "organize",
     "distillation",
     "precis",
     "condensation",

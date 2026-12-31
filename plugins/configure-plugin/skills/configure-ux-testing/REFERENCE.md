@@ -466,5 +466,5 @@ Next Steps:
 Documentation:
   - Playwright: https://playwright.dev
   - axe-core: https://www.deque.com/axe
-  - Skill: playwright-testing, accessibility-implementation
+  - Skill: playwright-testing
 ```

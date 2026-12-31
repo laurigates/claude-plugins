@@ -20,8 +20,8 @@ reviewed: 2026-12-23
 | Configuring provenance signing | Yes | N/A |
 | Setting up release-please automation | Yes | N/A |
 | Validating tarball contents before publish | Yes | N/A |
-| Installing or updating dependencies | No - use `bun-package-manager` | `bun-add` for quick additions |
-| Building/bundling before publish | No - use `bun-development` | `bun-build` for quick builds |
+| Installing or updating dependencies | No - use `bun-install` or `bun-lockfile-update` | `bun-add` for quick additions |
+| Building/bundling before publish | No - use `bun-development` | N/A |
 
 ## Core Expertise
 

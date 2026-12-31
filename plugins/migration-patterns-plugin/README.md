@@ -1,15 +1,8 @@
 # migration-patterns-plugin
 
-Migration patterns for safe, zero-downtime transitions — both data migrations and tooling migrations.
+Moving a project from one tool to another: when to remove the old one, and automated migrations for linters, formatters and type checkers.
 
 ## Skills
-
-### Data Migration Patterns
-
-| Skill | Description |
-|-------|-------------|
-| `dual-write` | Dual write (double write) pattern for keeping two data stores in sync during migration |
-| `shadow-mode` | Shadow mode (dark launching) pattern for validating new systems under production traffic |
 
 ### Migration Discipline
 
@@ -25,27 +18,6 @@ Migration patterns for safe, zero-downtime transitions — both data migrations 
 | `black-to-ruff-format` | `/migration-patterns:black-to-ruff-format` | Migrate from black to ruff's formatter |
 | `flake8-to-ruff` | `/migration-patterns:flake8-to-ruff` | Migrate from flake8/isort to ruff linting |
 | `eslint-to-biome` | `/migration-patterns:eslint-to-biome` | Migrate from ESLint/Prettier to Biome |
-
-## Data Migration Patterns
-
-### Dual Write
-
-During a database migration, the application writes to both the old and new system simultaneously. Reads can be compared between them to validate consistency before cutting over.
-
-**Use when:** Migrating databases, switching storage backends, zero-downtime schema changes.
-
-### Shadow Mode
-
-Production requests are mirrored to a shadow deployment in the background. The shadow's responses are discarded (only the production response reaches the user), but responses are logged and compared to verify the new system behaves correctly under real traffic.
-
-**Use when:** Validating replacement services, testing under production load, comparing response correctness.
-
-### Combined Usage
-
-These patterns are complementary tactics within the Strangler Fig migration strategy:
-- Shadow mode validates read behavior
-- Dual write keeps both systems in sync
-- Together they enable safe, gradual migration with rollback at every phase
 
 ## Tooling Migration Skills
 

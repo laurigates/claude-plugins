@@ -9,8 +9,8 @@
     {
       "name": "accessibility-plugin",
       "source": "./plugins/accessibility-plugin",
-      "description": "Accessibility and UX implementation - WCAG, ARIA, design tokens",
-      "version": "2.3.9",
+      "description": "Design tokens - CSS custom properties, themes, Tailwind integration",
+      "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -18,9 +18,6 @@
       "repository": "https://github.com/laurigates/claude-plugins",
       "keywords": [
         "accessibility",
-        "wcag",
-        "aria",
-        "ux",
         "design-tokens"
       ],
       "category": "ux"
@@ -29,7 +26,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.70.1",
+      "version": "2.70.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -246,7 +243,7 @@
       "name": "code-quality-plugin",
       "source": "./plugins/code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "1.32.1",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -257,9 +254,7 @@
         "refactoring",
         "linting",
         "analysis",
-        "dead-code",
         "dependency-audit",
-        "test-quality",
         "complexity"
       ],
       "category": "quality"
@@ -288,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.17.0",
+      "version": "1.17.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -349,7 +344,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.55.2",
+      "version": "1.55.3",
       "author": {
         "name": "Lauri Gates"
       },
@@ -447,7 +442,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.26.0",
+      "version": "1.26.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -467,7 +462,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.22.0",
+      "version": "1.23.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -530,7 +525,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "3.9.1",
+      "version": "4.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -555,7 +550,6 @@
         "custom-fields",
         "fork",
         "upstream",
-        "issue-search",
         "social-preview"
       ],
       "category": "development"
@@ -564,7 +558,7 @@
       "name": "github-actions-plugin",
       "source": "./plugins/github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -585,7 +579,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.26.1",
+      "version": "1.26.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -608,8 +602,8 @@
     {
       "name": "home-assistant-plugin",
       "source": "./plugins/home-assistant-plugin",
-      "description": "Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations",
-      "version": "1.4.4",
+      "description": "Home Assistant configuration management - YAML configuration, entity management, and validation for Home Assistant installations",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -619,12 +613,8 @@
         "home-assistant",
         "smart-home",
         "yaml-configuration",
-        "automations",
-        "scripts",
-        "scenes",
         "entities",
         "integrations",
-        "blueprints",
         "iot"
       ],
       "category": "development"
@@ -656,7 +646,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.28.0",
+      "version": "2.29.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -678,7 +668,7 @@
       "name": "kernel-plugin",
       "source": "./plugins/kernel-plugin",
       "description": "Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -815,29 +805,23 @@
     {
       "name": "migration-patterns-plugin",
       "source": "./plugins/migration-patterns-plugin",
-      "description": "Safe database and system migration patterns - dual write, shadow mode, strangler fig",
-      "version": "1.7.5",
+      "description": "Automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) and when to remove the old tool",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
       "license": "MIT",
       "repository": "https://github.com/laurigates/claude-plugins",
       "keywords": [
-        "migration",
-        "dual-write",
-        "shadow-mode",
-        "dark-launching",
-        "strangler-fig",
-        "database-migration",
-        "zero-downtime"
+        "migration"
       ],
       "category": "infrastructure"
     },
     {
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
-      "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check",
-      "version": "1.5.2",
+      "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check - trippy, gping, ss, RustScan, nmap, bandwhich, sniffnet, oha, fping, networkQuality",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -908,7 +892,7 @@
       "name": "prompt-engineering-plugin",
       "source": "./plugins/prompt-engineering-plugin",
       "description": "Prompt engineering techniques for accurate, grounded Claude responses — anti-hallucination workflow with citation-backed analysis",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "author": {
         "name": "Lauri Gates"
       },
@@ -926,8 +910,8 @@
     {
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
-      "description": "Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text",
-      "version": "1.8.0",
+      "description": "Prose transformation and style control - distillation, tone, voice, clarity, and consistency for written text",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -937,9 +921,6 @@
         "prose",
         "writing",
         "style",
-        "synthesis",
-        "planning",
-        "structure",
         "distillation",
         "concision",
         "tone",
@@ -958,7 +939,7 @@
       "name": "python-plugin",
       "source": "./plugins/python-plugin",
       "description": "Python development ecosystem - uv, ruff, pytest, packaging",
-      "version": "1.5.15",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1000,8 +981,8 @@
     {
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
-      "description": "Rust development - cargo, clippy, testing, memory safety",
-      "version": "1.10.3",
+      "description": "Rust development - clippy, testing, coverage, dependencies, releases",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1010,8 +991,7 @@
       "keywords": [
         "rust",
         "cargo",
-        "clippy",
-        "memory-safety"
+        "clippy"
       ],
       "category": "language"
     },
@@ -1034,28 +1014,6 @@
         "distill",
         "knowledge-capture",
         "orchestrator"
-      ],
-      "category": "development"
-    },
-    {
-      "name": "software-design-plugin",
-      "source": "./plugins/software-design-plugin",
-      "description": "Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode",
-      "version": "1.2.1",
-      "author": {
-        "name": "Lauri Gates"
-      },
-      "license": "MIT",
-      "repository": "https://github.com/laurigates/claude-plugins",
-      "keywords": [
-        "software-design",
-        "deep-modules",
-        "design-by-contract",
-        "design-patterns",
-        "gang-of-four",
-        "legacy-code",
-        "characterization-tests",
-        "pseudocode"
       ],
       "category": "development"
     },
@@ -1102,7 +1060,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.34.0",
+      "version": "3.34.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1123,8 +1081,8 @@
     {
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
-      "description": "General utilities - fd, rg, jq, shell, imagemagick",
-      "version": "2.19.3",
+      "description": "General utilities - fd, rg, jq, yq, nushell, shell, mermaid, d2",
+      "version": "4.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1144,7 +1102,7 @@
       "name": "typescript-plugin",
       "source": "./plugins/typescript-plugin",
       "description": "TypeScript development - strict types, Biome, Bun",
-      "version": "1.10.7",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1161,7 +1119,7 @@
       "name": "video-plugin",
       "source": "./plugins/video-plugin",
       "description": "Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings, game trailers from story to release",
-      "version": "2.2.1",
+      "version": "2.2.2",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -1186,7 +1144,7 @@
       "name": "workflow-orchestration-plugin",
       "source": "./plugins/workflow-orchestration-plugin",
       "description": "Workflow orchestration - preflight checks, checkpoint refactoring, wave dispatch, run recovery and budgeting",
-      "version": "1.23.1",
+      "version": "1.23.2",
       "author": {
         "name": "Lauri Gates"
       },

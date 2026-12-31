@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "home-assistant-plugin",
-  "version": "1.4.4",
-  "description": "Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations",
+  "version": "2.0.0",
+  "description": "Home Assistant configuration management - YAML configuration, entity management, and validation for Home Assistant installations",
   "author": {
     "name": "Lauri Gates"
   },
@@ -12,12 +12,8 @@
     "home-assistant",
     "smart-home",
     "yaml-configuration",
-    "automations",
-    "scripts",
-    "scenes",
     "entities",
     "integrations",
-    "blueprints",
     "iot",
     "home-automation"
   ]

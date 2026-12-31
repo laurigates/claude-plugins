@@ -16,9 +16,9 @@ context: fork
 
 | Use this skill when... | Use something else instead when... |
 |------------------------|------------------------------------|
-| Running an end-to-end review across quality, security, perf, and tests | Walking a manual security/correctness checklist → `code-review-checklist` |
+| Running an end-to-end review across quality, security, perf, and tests | A second pass that tries to break the change → `agent-patterns-plugin:adversarial-review` |
 | Auditing a directory or PR delta with delegated agent analysis | Specifically scanning for code smells → `code-antipatterns` |
-| Spotting missing test cases or weak assertions | Auditing test code quality on its own → `code-test-quality` |
+| Spotting missing test cases or weak assertions | Auditing test code quality on its own → `testing-plugin:test-quality-analysis` |
 | Producing a consolidated review report | Refactoring after the review surfaces issues → `code-refactor` |
 
 ## Context

@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-56 plugins, 525 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+55 plugins, 500 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -26,8 +26,8 @@
 | [comfyui-plugin](../plugins/comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
 | [embedded-plugin](../plugins/embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
 | [foundryvtt-plugin](../plugins/foundryvtt-plugin/) | 2 | 0 | FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR |
-| [git-plugin](../plugins/git-plugin/) | 55 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
-| [home-assistant-plugin](../plugins/home-assistant-plugin/) | 4 | 0 | Home Assistant configuration management - YAML configuration, automations, scripts, scenes, and entity management for Home Assistant installations |
+| [git-plugin](../plugins/git-plugin/) | 54 | 1 | Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management |
+| [home-assistant-plugin](../plugins/home-assistant-plugin/) | 3 | 0 | Home Assistant configuration management - YAML configuration, entity management, and validation for Home Assistant installations |
 | [homebrew-plugin](../plugins/homebrew-plugin/) | 4 | 0 | Homebrew distribution workflows - tap repositories, formula authoring, publishing formulae from CI with a GitHub App token, and homebrew-core eligibility checks |
 | [kernel-plugin](../plugins/kernel-plugin/) | 4 | 0 | Linux kernel development workflows - source history across tags, lore mailing-list research, standalone reproducers, and reporting to kernel lists |
 | [kitty-plugin](../plugins/kitty-plugin/) | 3 | 0 | kitty terminal for agents — safe read-only remote control, showing images to the user in a labelled tab, and macOS session snapshot/restore |
@@ -36,22 +36,21 @@
 | [project-plugin](../plugins/project-plugin/) | 7 | 0 | Project initialization, management, and maintenance - setup, changelog review, and continuous development workflows |
 | [reverse-engineering-plugin](../plugins/reverse-engineering-plugin/) | 10 | 0 | Low-level reverse-engineering workflows - headless Ghidra decompilation, firmware-dump region mapping, deterministic binary-format examiners, ACPI table RE, SGX/TEE-sealed-secret recovery reasoning, and device/physical-memory passthrough feasibility |
 | [session-plugin](../plugins/session-plugin/) | 5 | 0 | Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture |
-| [software-design-plugin](../plugins/software-design-plugin/) | 6 | 0 | Software design methodology - deep modules, design by contract, GoF pattern selection, legacy code seams, and design by pseudocode |
 
 ## Languages
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
 | [css-plugin](../plugins/css-plugin/) | 2 | 0 | CSS tooling - Lightning CSS transpilation/minification, UnoCSS atomic utility generation |
-| [python-plugin](../plugins/python-plugin/) | 17 | 0 | Python development ecosystem - uv, ruff, pytest, packaging |
-| [rust-plugin](../plugins/rust-plugin/) | 10 | 0 | Rust development - cargo, clippy, testing, memory safety |
-| [typescript-plugin](../plugins/typescript-plugin/) | 18 | 0 | TypeScript development - strict types, Biome, Bun |
+| [python-plugin](../plugins/python-plugin/) | 13 | 0 | Python development ecosystem - uv, ruff, pytest, packaging |
+| [rust-plugin](../plugins/rust-plugin/) | 9 | 0 | Rust development - clippy, testing, coverage, dependencies, releases |
+| [typescript-plugin](../plugins/typescript-plugin/) | 14 | 0 | TypeScript development - strict types, Biome, Bun |
 
 ## Quality
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [code-quality-plugin](../plugins/code-quality-plugin/) | 20 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
+| [code-quality-plugin](../plugins/code-quality-plugin/) | 18 | 0 | Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis |
 | [codebase-attributes-plugin](../plugins/codebase-attributes-plugin/) | 3 | 0 | Structured codebase health attributes with severity-based agent routing and dashboard |
 | [evaluate-plugin](../plugins/evaluate-plugin/) | 7 | 3 | Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements |
 | [feedback-plugin](../plugins/feedback-plugin/) | 1 | 1 | Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions |
@@ -77,8 +76,8 @@
 | [configure-plugin](../plugins/configure-plugin/) | 49 | 0 | Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration |
 | [container-plugin](../plugins/container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
 | [kubernetes-plugin](../plugins/kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
-| [migration-patterns-plugin](../plugins/migration-patterns-plugin/) | 7 | 0 | Safe database and system migration patterns - dual write, shadow mode, strangler fig |
-| [networking-plugin](../plugins/networking-plugin/) | 8 | 0 | Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check |
+| [migration-patterns-plugin](../plugins/migration-patterns-plugin/) | 5 | 0 | Automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) and when to remove the old tool |
+| [networking-plugin](../plugins/networking-plugin/) | 7 | 0 | Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check - trippy, gping, ss, RustScan, nmap, bandwhich, sniffnet, oha, fping, networkQuality |
 | [terraform-plugin](../plugins/terraform-plugin/) | 6 | 1 | Terraform and Terraform Cloud - infrastructure as code |
 
 ## Documentation
@@ -93,14 +92,14 @@
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
 | [communication-plugin](../plugins/communication-plugin/) | 2 | 0 | External communication formatting - Google Chat, ticket drafting |
-| [prose-plugin](../plugins/prose-plugin/) | 3 | 0 | Prose transformation and style control - synthesis, distillation, tone, voice, clarity, and consistency for written text |
+| [prose-plugin](../plugins/prose-plugin/) | 2 | 0 | Prose transformation and style control - distillation, tone, voice, clarity, and consistency for written text |
 | [youtube-plugin](../plugins/youtube-plugin/) | 2 | 0 | YouTube publishing - Data API v3 upload, metadata edits and thumbnails, plus YouTube Studio browser scripting for org-only sharing |
 
 ## UX & Components
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [accessibility-plugin](../plugins/accessibility-plugin/) | 2 | 0 | Accessibility and UX implementation - WCAG, ARIA, design tokens |
+| [accessibility-plugin](../plugins/accessibility-plugin/) | 1 | 0 | Design tokens - CSS custom properties, themes, Tailwind integration |
 | [component-patterns-plugin](../plugins/component-patterns-plugin/) | 2 | 0 | Reusable UI component patterns - version badge, tooltips, and common UI elements for React, Vue, Svelte |
 
 ## Automation
@@ -117,7 +116,7 @@
 |--------|-------:|-------:|-------------|
 | [health-plugin](../plugins/health-plugin/) | 7 | 0 | Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers |
 | [macos-plugin](../plugins/macos-plugin/) | 7 | 0 | macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift |
-| [tools-plugin](../plugins/tools-plugin/) | 17 | 0 | General utilities - fd, rg, jq, shell, imagemagick |
+| [tools-plugin](../plugins/tools-plugin/) | 16 | 0 | General utilities - fd, rg, jq, yq, nushell, shell, mermaid, d2 |
 | [video-plugin](../plugins/video-plugin/) | 9 | 0 | Video post-production with ffmpeg - YouTube chapter lines, music muxing that keeps chapters, thumbnails, frame review, chapter timeline bar and title card, beat-synced edge glow, karaoke lyrics, captioned demo trailers from app recordings, game trailers from story to release |
 
 ## Game Development

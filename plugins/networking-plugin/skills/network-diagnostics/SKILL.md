@@ -23,7 +23,7 @@ allowed-tools: Bash(trip *), Bash(gping *), Bash(ss *), Bash(netstat *), Bash(ls
 | Scan all open ports on a remote host | | network-discovery (RustScan, nmap) |
 | Look up DNS records or check propagation | | dns-tools (doggo, dig) |
 | Enumerate hosts on the local L2 segment | | layer2-discovery (ARP/LLDP) |
-| Inspect or configure the host's own IPs, links, or routes | | interface-state (ip) |
+| Inspect or configure the host's own IPs, links, or routes | | `ip` directly |
 | Benchmark HTTP endpoint throughput | | http-load-testing (oha) |
 | See real-time per-process bandwidth consumption | | network-monitoring (bandwhich) |
 

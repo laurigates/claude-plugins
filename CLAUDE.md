@@ -54,7 +54,7 @@ Claude Code plugin collection providing skills and agents for development workfl
 | `.claude/rules/skill-fork-context.md` | When to set `context: fork` and `agent:` on skills |
 | `.claude/rules/workflow-vs-skill.md` | When a bundled workflow `.js` earns its agents; the `workflows/` layout |
 | `.claude/rules/regression-testing.md` | **Required**: add a script check for every skill bug fixed |
-| `.claude/rules/skill-evaluation.md` | Measuring skill effectiveness: tiered cost, grading, cross-model delta |
+| `.claude/rules/skill-evaluation.md` | Which kinds of skill are worth having; measuring them: tiered cost, grading, cross-model delta |
 | `.claude/rules/context-engineering.md` | Always-loaded budget, `paths:` scoping, splitting large skills |
 | `.claude/rules/sandbox-guidance.md` | Sandbox constraints and remote/local skill patterns |
 | `.claude/rules/plugin-flow-diagrams.md` | When and how to add Mermaid flow diagrams |

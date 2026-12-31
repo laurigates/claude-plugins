@@ -85,7 +85,7 @@ checklist rather than restating it**:
 
 | Target type | Lens / attack vocabulary | Delegate the checklist to |
 |---|---|---|
-| Code, diff, PR | Logic errors, edge cases, race conditions, error-swallowing | `code-quality-plugin:code-review`, `code-review-checklist` |
+| Code, diff, PR | Logic errors, edge cases, race conditions, error-swallowing | `code-quality-plugin:code-review` |
 | Security surface | Injection, authz gaps, secret exposure, trust boundaries | `agents-plugin` security-audit, `/security-review` |
 | Architecture / ADR | Coupling, failure domains, blast radius, reversibility | `blueprint-plugin:blueprint-adr-validate`, `blueprint-plugin:adr-relationships` |
 | Plan / wave premise | Premise truth, stale facts, name≠behaviour | `agent-patterns-plugin:verify-before-plan` |

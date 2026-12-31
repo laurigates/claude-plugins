@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.4...home-assistant-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **home-assistant-plugin:** home-assistant-plugin:ha-automations is gone, without a replacement.
+
+### Features
+
+* **home-assistant-plugin:** remove the ha-automations skill ([e05010b](https://github.com/laurigates/claude-plugins/commit/e05010b634d604a914399cfeb4ec8e7b431efb1b))
+
 ## [1.4.4](https://github.com/laurigates/claude-plugins/compare/home-assistant-plugin-v1.4.3...home-assistant-plugin-v1.4.4) (2026-12-23)
 
 

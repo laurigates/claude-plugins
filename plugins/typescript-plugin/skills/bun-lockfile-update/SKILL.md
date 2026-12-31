@@ -13,7 +13,7 @@ Comprehensive guidance for updating Bun lockfiles (`bun.lock`) with proper depen
 
 ## When to Use This Skill
 
-| Use this skill when... | Use bun-outdated instead when... |
+| Use this skill when... | Run `bun outdated` instead when... |
 |---|---|
 | Running `bun update` to refresh dependencies | Auditing what is outdated without changing anything |
 | Resolving a `bun.lock` merge conflict by regenerating | Reviewing major version gaps before deciding to upgrade |
@@ -316,7 +316,7 @@ bun test
 ## Related Skills
 
 - `nodejs-development`: Vite, Vue and Node.js patterns
-- `bun-package-manager`: adding, removing and inspecting packages
+- `bun-add`, `bun-install`: adding packages and installing from the lockfile
 - `git-plugin:git-branch-pr-workflow`: managing dependency update PRs
 - `github-actions-plugin:github-actions-inspection`: failed lockfile checks in CI
 

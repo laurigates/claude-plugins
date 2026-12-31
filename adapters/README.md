@@ -325,7 +325,7 @@ in-repo).
 ```
 
 The two strata are pinned to the task set's own `stratum:` tags, never derived
-from `pi/tiers.yaml` — `RETRIEVAL_MAIN` is paraphrase + ambiguity + terse (55
+from `pi/tiers.yaml` — `RETRIEVAL_MAIN` is paraphrase + ambiguity + terse (52
 tasks), `RETRIEVAL_HEADROOM` is `stratum:excluded` (8). `MAIN` means exactly
 *retrieval quality on the main positives* and asserts nothing about any
 baseline. The threshold is hybrid-scoped, so the BM25-only CI run reports

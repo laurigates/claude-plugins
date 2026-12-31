@@ -589,11 +589,15 @@ def render_overlap_clusters(clusters: list[Cluster]) -> str:
     if not clusters:
         out.append("_No clusters flagged._")
         return "\n".join(out)
+    with_pairs = sum(1 for c in clusters if c.pairs)
     out.append(
-        "Clusters are groups of skills sharing a name prefix or suffix where "
-        "at least one pair has Jaccard token similarity ≥ "
-        f"{OVERLAP_SIMILARITY:.2f} or an identical first-sentence description."
+        "Clusters are groups of skills whose names share a component; their "
+        "descriptions need not be alike. Within a cluster, a pair is flagged "
+        f"when its Jaccard token similarity is ≥ {OVERLAP_SIMILARITY:.2f} or "
+        "its first sentences are identical."
     )
+    out.append("")
+    out.append(f"Clusters with a flagged pair: {with_pairs} of {len(clusters)}.")
     out.append("")
     for cluster in sorted(clusters, key=lambda c: (-len(c.pairs), c.key)):
         out.append(f"## `{cluster.key}` ({cluster.basis})")
@@ -607,10 +611,13 @@ def render_overlap_clusters(clusters: list[Cluster]) -> str:
             preview = preview.replace("|", "\\|")
             out.append(f"| `{s.rel_path}` | {preview} |")
         out.append("")
-        out.append("**Flagged pairs:**")
-        out.append("")
-        out.append("| A | B | Similarity | Identical first sentence |")
-        out.append("|---|---|-----------:|:------------------------:|")
+        if cluster.pairs:
+            out.append("**Flagged pairs:**")
+            out.append("")
+            out.append("| A | B | Similarity | Identical first sentence |")
+            out.append("|---|---|-----------:|:------------------------:|")
+        else:
+            out.append("**Flagged pairs:** none")
         for pair in sorted(cluster.pairs, key=lambda p: -p["similarity"]):
             out.append(
                 f"| `{pair['a']}` | `{pair['b']}` | {pair['similarity']} "

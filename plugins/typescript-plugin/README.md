@@ -15,14 +15,13 @@ TypeScript development support with modern tooling: strict type configuration, B
 | `typescript-sentry` | Error monitoring and performance tracking with Sentry |
 | `typescript-temporal` | Dates and times with the `Temporal` API instead of `Date` |
 | `biome-tooling` | Biome linter and formatter |
-| `bun-package-manager` | Fast package management with Bun |
 | `bun-development` | Bun runtime, testing, and bundling |
 | `bun-publishing` | Publish packages to npm with Bun build |
 | `knip-dead-code` | Detect dead code in TypeScript/JavaScript projects |
 | `nodejs-development` | Node.js, Vite, Vue 3 and Pinia patterns |
 | `bun-lockfile-update` | Update or regenerate `bun.lock`, resolve its conflicts, audit |
-| `/bun:install`, `/bun:add`, `/bun:outdated` | Dependency commands |
-| `/bun:test`, `/bun:build`, `/bun:debug` | Test, bundle and debug commands |
+| `/bun:install`, `/bun:add` | Dependency commands |
+| `/bun:debug` | Debug command |
 | `/bun:publish` | Publish to npm; runs only when you type it |
 
 ## Usage Examples
@@ -52,11 +51,8 @@ bunx biome format --write .
 ```bash
 /bun:install           # Install dependencies
 /bun:add lodash        # Add package
-/bun:test              # Run tests with compact output
-/bun:build ./src/index.ts  # Bundle for production
 /bun:debug script.ts   # Debug with inspector
 /bun:debug --brk app.ts # Break at first line
-/bun:outdated          # Check for updates
 /bun:publish           # Publish to npm
 /bun:publish --dry-run # Preview publish
 ```

@@ -44,7 +44,7 @@
    "b": "plugins/typescript-plugin/skills/bun-publish/SKILL.md",
    "a_hash": "8c9d64eb639b5256",
    "b_hash": "dbe9d5d35815d740",
-   "reason": "A deliberate quick-command/reference pair, the typescript-plugin convention (bun-test beside bun-development): bun-publish runs a publish, bun-publishing covers package configuration and release automation, and bun-publish routes to bun-publishing in its When to Use table.",
+   "reason": "A deliberate quick-command/reference pair, bun-publish runs a publish, bun-publishing covers package configuration and release automation, and bun-publish routes to bun-publishing in its When to Use table.",
    "finding": "semantic_overlap_skill_skill: skill bun-publishing and skill bun-publish are 92% semantically similar"
   }
  ]
