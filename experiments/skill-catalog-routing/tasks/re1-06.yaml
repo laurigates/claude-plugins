@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) region map near miss — changing bytes in a flash image is the patch-safety skill, not the map.
+prompt: |
+  I know exactly which check I want to change in the flash image. The module is
+  LZMA-packed, and I must not move anything after it. How do I alter those few
+  bytes without bricking the board?
+gold: reverse-engineering-plugin/firmware-inplace-patch-safety
+near_miss: reverse-engineering-plugin/firmware-dump-region-map
+plugin: reverse-engineering-plugin
+cluster: re1

@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) sgx recovery, no product name — feature key inside a trusted enclave, asking whether extraction is realistic.
+prompt: |
+  The fingerprint reader's session key is generated and held inside a trusted
+  Intel enclave, and the driver only passes ciphertext in and out. Before I
+  spend a week on it: can that key realistically be got out at all?
+gold: reverse-engineering-plugin/sgx-sealed-secret-recovery
+near_miss: reverse-engineering-plugin/re-deterministic-examiner
+plugin: reverse-engineering-plugin
+cluster: re1

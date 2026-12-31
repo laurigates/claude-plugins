@@ -1,10 +1,10 @@
 ---
 name: sgx-sealed-secret-recovery
-description: Reason about whether an SGX/TEE-sealed secret is recoverable. Use when reverse-engineering a feature whose key lives in an SGX enclave, when a driver links sgx_urts, or deciding if a sealed blob unseals off-platform. Covers the CPU+MRSIGNER binding, the created-on-device inference, and what works.
+description: Judge whether an SGX/TEE-sealed secret is recoverable. Use when a key lives in an SGX enclave, a driver links sgx_urts, or a sealed blob must be unsealed on another machine.
 user-invocable: false
 allowed-tools: Read, Grep, Glob
 created: 2026-11-17
-modified: 2026-12-23
+modified: 2026-12-31
 reviewed: 2026-12-23
 ---
 

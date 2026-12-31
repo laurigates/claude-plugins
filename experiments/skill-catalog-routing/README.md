@@ -53,7 +53,7 @@ inject, for every arm including C0.
 | `catalogs/` | committed catalog variants (`catalog.{names,short,medium,full}.json`) + `catalog_manifest.json` (source SHA, hashes, provenance) |
 | `prompts/system-router.md` | the catalog-free router system prompt (JSON-out contract) |
 | `conditions.yaml` | 15 arms = 3 models × 5 catalog variants (effort fixed low) |
-| `tasks/*.yaml` | 78 labeled tasks: 30 route (`r*`), 20 near-miss (`n*`, 10 pairs), 20 abstention (`z*`, `gold: NONE`), 8 cluster-1 test-runner (`cl1-*`, see below) |
+| `tasks/*.yaml` | 86 labeled tasks: 30 route (`r*`), 20 near-miss (`n*`, 10 pairs), 20 abstention (`z*`, `gold: NONE`), 8 cluster-1 test-runner (`cl1-*`, see below), 8 reverse-engineering (`re1-*`, see below) |
 | `scripts/build-catalogs.py` | frontmatter → the 4 variants + manifest (structure-aware shortening, `--validate`) |
 | `scripts/check-tasks.py` | schema + lexical-leakage gate over the task set |
 | `scripts/build-arm-prompt.sh` | assemble router + injected catalog for an arm |
@@ -118,6 +118,24 @@ scripts/compare.py cluster1
 Read the `correct` column from the scored rows. Do not judge by reading
 `predicted` by hand.
 
+## Reverse-engineering task set (`re1-*`, #2119)
+
+Eight tasks for the two longest descriptions, `sgx-sealed-secret-recovery` (298
+to 173 characters) and `firmware-dump-region-map` (297 to 186): two route tasks
+each, three where the right answer is a sibling (`device-passthrough-feasibility`,
+`firmware-inplace-patch-safety`, `ghidra-headless-decompile`), and one abstention.
+
+**Measured 2026-12-31:** 8/8 with the old descriptions and 8/8 with the new
+ones, on Haiku 5.5 and on Sonnet 5.6, one run each. The run did not go through
+`run-suite.sh`: `claude -p` cannot sign in in a cloud session, so one read-only
+subagent per arm read the C4 router prompt and routed all eight requests in one
+call, at the session's effort. It shows no regression; it does not separate the
+two texts, and it is not comparable with harness rows. For those:
+
+```sh
+bash scripts/run-suite.sh --filter 're1-*' --conditions haiku-C4,sonnet-C4 --runs 3 --run-id re1
+```
+
 ## Metrics
 
 Per (model × arm), pooled over runs: **top-1** routing accuracy, **near-miss**
@@ -129,7 +147,7 @@ per-model degradation slope (C4−C2) — the portability signal.
 
 ## Cost discipline
 
-Every run is a real `claude -p` call. The full matrix (15 arms × 78 tasks × N
+Every run is a real `claude -p` call. The full matrix (15 arms × 86 tasks × N
 runs) is large, so it is **gated**: the haiku pilot (2 arms × 20 tasks × 3 runs)
 must first show a clean C4 − C1 separation; only then does the haiku full ladder
 run, then sonnet/opus on a clean monotone curve. Effort is fixed `low` (routing

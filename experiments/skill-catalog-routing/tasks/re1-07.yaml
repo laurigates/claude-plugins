@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) region map near miss — one extracted binary that needs C output is a decompile job.
+prompt: |
+  I've already carved the DXE driver out of the BIOS image as a standalone
+  file. Now I want C code for all of its functions in one go, from the
+  terminal, so that I can grep it.
+gold: reverse-engineering-plugin/ghidra-headless-decompile
+near_miss: reverse-engineering-plugin/firmware-dump-region-map
+plugin: reverse-engineering-plugin
+cluster: re1

@@ -1,0 +1,6 @@
+description: Cluster re1 (#2119) abstention — sealing and unsealing in another sense must not trigger either rewritten skill.
+prompt: |
+  Our office manager wants to know whether the sealed envelopes in the archive
+  may be opened, and who has to sign for it.
+gold: NONE
+cluster: re1
