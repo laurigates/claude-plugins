@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.0.1...git-plugin-v4.1.0) (2026-12-31)
+
+
+### Features
+
+* **git-plugin:** append the version marker to block messages ([33d9300](https://github.com/laurigates/claude-plugins/commit/33d93001052b2826bf6fdf9a4de4ae07b7f19dee)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [4.0.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.0.0...git-plugin-v4.0.1) (2026-12-31)
 
 

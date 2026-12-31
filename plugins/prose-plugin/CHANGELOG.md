@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v2.0.0...prose-plugin-v2.0.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **prose-plugin:** run only the house rules for --kind ticket ([#4289](https://github.com/laurigates/claude-plugins/issues/4289)) ([bd22f4f](https://github.com/laurigates/claude-plugins/commit/bd22f4f257c474423441aeb4b19ee852bd38d6f4))
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.8.0...prose-plugin-v2.0.0) (2026-12-31)
 
 

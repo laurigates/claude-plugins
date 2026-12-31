@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.1.1...github-actions-plugin-v2.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **github-actions-plugin:** wait for a required check before a --required watch ([#4273](https://github.com/laurigates/claude-plugins/issues/4273)) ([74231f3](https://github.com/laurigates/claude-plugins/commit/74231f307f40720ae787cee8e7e504f86749a02b))
+
 ## [2.1.1](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.1.0...github-actions-plugin-v2.1.1) (2026-12-31)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.7...kubernetes-plugin-v1.11.0) (2026-12-31)
+
+
+### Features
+
+* **kubernetes-plugin:** append the version marker to block messages ([45ec8cc](https://github.com/laurigates/claude-plugins/commit/45ec8ccd5fc06e60a3ac849d2963f3820cf1df28)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [1.10.7](https://github.com/laurigates/claude-plugins/compare/kubernetes-plugin-v1.10.6...kubernetes-plugin-v1.10.7) (2026-12-23)
 
 

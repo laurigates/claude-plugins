@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.27.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.26.1...session-plugin-v1.27.0) (2026-12-31)
+
+
+### Features
+
+* **session-plugin:** append the version marker to block messages ([d7197a8](https://github.com/laurigates/claude-plugins/commit/d7197a80c3bb9278c361f0a0bdbea9829ace6773)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
+
+### Bug Fixes
+
+* **session-plugin:** pass the build:&lt;plugin&gt; label in session-distill's PR hand-off ([#4286](https://github.com/laurigates/claude-plugins/issues/4286)) ([26262aa](https://github.com/laurigates/claude-plugins/commit/26262aaea6dbe1c4b36b10d614375c7764523bac))
+
 ## [1.26.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.26.0...session-plugin-v1.26.1) (2026-12-26)
 
 

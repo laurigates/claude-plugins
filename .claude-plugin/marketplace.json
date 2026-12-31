@@ -26,7 +26,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.70.2",
+      "version": "2.71.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -198,7 +198,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.53.0",
+      "version": "3.54.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -283,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.17.2",
+      "version": "1.18.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -344,7 +344,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.55.3",
+      "version": "1.55.4",
       "author": {
         "name": "Lauri Gates"
       },
@@ -462,7 +462,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.23.0",
+      "version": "1.24.0",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -525,7 +525,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -558,7 +558,7 @@
       "name": "github-actions-plugin",
       "source": "./plugins/github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -646,7 +646,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.29.0",
+      "version": "2.29.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -713,7 +713,7 @@
       "name": "kubernetes-plugin",
       "source": "./plugins/kubernetes-plugin",
       "description": "Kubernetes and Helm operations - deployments, charts, releases",
-      "version": "1.10.7",
+      "version": "1.11.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -911,7 +911,7 @@
       "name": "prose-plugin",
       "source": "./plugins/prose-plugin",
       "description": "Prose transformation and style control - distillation, tone, voice, clarity, and consistency for written text",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -999,7 +999,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.26.1",
+      "version": "1.27.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1042,7 +1042,7 @@
       "name": "terraform-plugin",
       "source": "./plugins/terraform-plugin",
       "description": "Terraform and Terraform Cloud - infrastructure as code",
-      "version": "1.8.4",
+      "version": "1.9.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1060,7 +1060,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.34.2",
+      "version": "3.34.3",
       "author": {
         "name": "Lauri Gates"
       },
