@@ -5,7 +5,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *),
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
-modified: 2026-12-24
+modified: 2026-12-31
 reviewed: 2026-12-23
 ---
 
@@ -202,7 +202,7 @@ When the commit exited 0, hand off with the script, which pushes, opens the PR
 and reads it back:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/../../scripts/promote-push.sh" --clone <work>/claude-plugins --title "<conventional title>" --body-file <work>/pr-body.md --label <plugin>
+bash "${CLAUDE_SKILL_DIR}/../../scripts/promote-push.sh" --clone <work>/claude-plugins --title "<conventional title>" --body-file <work>/pr-body.md --label build:<plugin>
 ```
 
 The clone is the only copy of the work. Remove it (`rm -rf <work>`) only when

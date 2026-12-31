@@ -331,6 +331,13 @@ check "I promote.md: a commit only the reflog holds is a stated limit" "$promote
 # The commit's fenced block holds the commit and nothing after it.
 after=$(awk '/^```/ {inside = !inside; hit = 0; next} inside && hit {print} / commit -m / {if (inside) hit = 1}' "$SKILL_DIR/SKILL.md")
 check_eq "I nothing follows the commit in its block" "$after" ""
+# The repo routes PRs with build:<plugin> labels; a bare <plugin> label does not
+# exist, so gh pr create fails, and creating it adds a duplicate (#4283).
+check "I SKILL.md passes the build:<plugin> label" "$skill" "--label build:<plugin>"
+check_absent "I SKILL.md passes no bare <plugin> label" "$skill" "--label <plugin>"
+# shellcheck disable=SC2016  # literal backticks in the expected text
+check "I promote.md names the build:<plugin> label" "$promote" '`build:<plugin>` routing label'
+check_absent "I promote.md does not create a missing label" "$promote" "create it if missing"
 
 echo ""
 echo "promote-push: $pass passed, $fail failed"

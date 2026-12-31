@@ -46,7 +46,8 @@ merges. Match the repo's conventions: skills are auto-discovered (add
 update the plugin README's skill catalog, keep `!`-context commands free of pipes/
 redirects, use a conventional commit (`feat(<plugin>):` for a new skill,
 `docs(<plugin>):` for an edit — release-please versions from it), and apply the
-`<plugin>` routing label (create it if missing).
+existing `build:<plugin>` routing label (a bare `<plugin>` label does not exist,
+so opening the PR fails on it).
 
 ## Why a throwaway clone (issue #2113)
 
