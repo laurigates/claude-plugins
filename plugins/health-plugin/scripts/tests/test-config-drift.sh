@@ -841,7 +841,9 @@ items = [
 if len(sys.argv) > 5:
     mod.EMBED_MODEL = sys.argv[5]
 
-mod.check_semantic_dupes(items, mod.Waivers({}), pathlib.Path(cache_path))
+mod.check_semantic_dupes(
+    items, mod.Waivers({}), lambda docs: mod._embed_matrix(docs, pathlib.Path(cache_path))
+)
 print("CACHE_KEYS=%d" % len(json.loads(pathlib.Path(cache_path).read_text())))
 PYDRIVER
 
@@ -2340,8 +2342,8 @@ print("UNGUARDED %s" % (",".join(sorted(k for k in planted | model_only if not g
 PYSWEEP
 out=$(python3 "$FIXROOT/sweep.py" "$ANALYZER" "$PLANTED" "$MODEL_ONLY" 2>&1)
 # FIXTURE VALIDITY: an AST walk that found no kinds satisfies "none uncovered".
-assert_contains "FIXTURE: the kind derivation found every construction site" "$out" "KINDS_N 17"
-assert_contains "FIXTURE: the exemptions were read out of the analyzer"      "$out" "EXEMPT_N 7"
+assert_contains "FIXTURE: the kind derivation found every construction site" "$out" "KINDS_N 18"
+assert_contains "FIXTURE: the exemptions were read out of the analyzer"      "$out" "EXEMPT_N 8"
 assert_contains "no finding kind silently bypasses the waiver mechanism"     "$out" "UNCOVERED NONE"
 assert_contains "no kind is both waivable and declared exempt"               "$out" "OVERLAP NONE"
 assert_contains "the test's tables name no kind the analyzer cannot emit"    "$out" "STALE_TABLE_ROWS NONE"
@@ -2809,6 +2811,7 @@ assert_eq "CONTROL: a pure rename still dates to the content" \
 # (b) A timed-out walk is unknown, not the partial run. The stand-in for git
 # prints two commits sharing one blob, then hangs until the timer kills it; the
 # unfixed walk returned the second commit's date.
+# shellcheck disable=SC2016  # $0 is expanded by the inner sh
 assert_eq "a walk killed by the timeout returns an unknown date" \
     "$(PYTHONPATH="$LIB_PARENT" python3 -c 'import importlib.util, subprocess, sys
 from pathlib import Path
@@ -2970,6 +2973,82 @@ assert_eq "CONTROL: a known last-change date is cached" \
     "$(review_cache_after 2026-03-01)" '{"/x/doc.md:h1": "2026-03-01"}'
 rm -rf "$MROOT"
 unset -f mg_ mg_at last_change run_m_fast m_stale review_cache_after
+
+# --- shared corpus index (#2529) ------------------------------------------
+# The writer and the freshness check are stdlib, so they run here with made-up
+# vectors. A stale index must be an ERROR with SEMANTIC_PASS=stale: a sweep over
+# old vectors, or a silently skipped one, would read as a clean corpus.
+IXROOT=$(mktemp -d)
+if [ -z "$IXROOT" ] || [ ! -d "$IXROOT" ]; then
+    echo "FAIL: could not create index fixture root"
+    exit 1
+fi
+mkdir -p "$IXROOT/home/.claude/rules" "$IXROOT/proj/a-plugin/skills/one" "$IXROOT/proj/.claude/rules"
+printf -- '---\nname: one\ndescription: First. Use when testing.\n---\n# One\n' \
+    > "$IXROOT/proj/a-plugin/skills/one/SKILL.md"
+printf '# Local rule\n\nText.\n' > "$IXROOT/proj/.claude/rules/local.md"
+printf '# Home rule\n\nText.\n' > "$IXROOT/home/.claude/rules/homerule.md"
+ix_write() {  # write an index for the fixture through the analyzer's own collect()
+    HOME="$IXROOT/home" XDG_CACHE_HOME="$IXROOT/cache" PYTHONPATH="$LIB_PARENT" python3 -c '
+import importlib.util, os, sys
+from pathlib import Path
+from lib import corpus_index
+spec = importlib.util.spec_from_file_location("config_drift", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = m
+spec.loader.exec_module(m)
+root = Path(sys.argv[2]).resolve()
+docs = [d for kind in m.collect(root)[0].values() for d in kind]
+if os.environ.get("IX_EDIT"):
+    with open(os.environ["IX_EDIT"], "a") as f: f.write("edited during the build\n")
+corpus_index.write(corpus_index.default_dir(root), root, docs, [[1.0, 0.0]] * len(docs),
+                   model=m.EMBED_MODEL, prefix_scheme=m.EMBED_PREFIXES, embed_text=m.EMBED_TEXT)
+print(len(docs))' "$ANALYZER" "$IXROOT/proj"
+}
+ix_run() {
+    HOME="$IXROOT/home" XDG_CACHE_HOME="$IXROOT/cache" python3 "$ANALYZER" \
+        --root "$IXROOT/proj" --fast --index --format=json 2>/dev/null
+}
+# "<semantic_pass> <number of corpus_index_stale findings> <its severity>"
+ix_verdict() {
+    ix_run | jq -r '[.findings[] | select(.kind == "corpus_index_stale")] as $f
+        | "\(.counts.semantic_pass) \($f | length) \($f[0].severity // "-")"'
+}
+assert_eq "index: an absent one is an error, not a skipped pass" "$(ix_verdict)" "stale 1 error"
+assert_eq "index: the writer covers every kind" "$(ix_write)" "3"
+assert_eq "index: a fresh one is accepted" "$(ix_verdict)" "on 0 -"
+printf '# Later rule\n\nText.\n' > "$IXROOT/proj/.claude/rules/later.md"
+assert_eq "index: a new document makes it stale" "$(ix_verdict)" "stale 1 error"
+assert_contains "index: the finding names the document" "$(ix_run)" "not in the index: .claude/rules/later.md"
+rm "$IXROOT/proj/.claude/rules/later.md"
+assert_eq "CONTROL: without the new document it is fresh again" "$(ix_verdict)" "on 0 -"
+printf 'edit\n' >> "$IXROOT/home/.claude/rules/homerule.md"
+assert_eq "index: an edited user-global rule makes it stale" "$(ix_verdict)" "stale 1 error"
+ix_write >/dev/null
+printf '{}\n' >> "$(find "$IXROOT/cache" -name corpus.jsonl)"
+assert_contains "index: a torn rebuild is refused" "$(ix_run)" "corpus_sha256 is"
+for meta in '[]' 'null' '"x"'; do
+    printf '%s\n' "$meta" > "$(find "$IXROOT/cache" -name meta.json)"
+    assert_contains "index: a meta.json of $meta is a finding" "$(ix_run)" "meta.json holds no object"
+done
+ix_write >/dev/null
+ix_meta=$(find "$IXROOT/cache" -name meta.json)
+jq 'del(.dimensions)' "$ix_meta" > "$IXROOT/meta" && cp "$IXROOT/meta" "$ix_meta"
+assert_contains "index: a meta.json without dimensions is a finding" "$(ix_run)" "dimensions is None"
+# An edit between reading the corpus and writing the index: the vector is of the
+# old text, so the new file's hash must not make it look fresh.
+IX_EDIT="$IXROOT/proj/.claude/rules/local.md" ix_write >/dev/null
+assert_eq "index: a document edited during the build is stale" "$(ix_verdict)" "stale 1 error"
+assert_contains "index: the finding names that document" "$(ix_run)" "changed since the index was built: .claude/rules/local.md"
+printf '# CRLF rule\r\n\r\nText.\r\n' > "$IXROOT/proj/.claude/rules/local.md"
+ix_write >/dev/null
+assert_eq "CONTROL: an unedited CRLF document is fresh" "$(ix_verdict)" "on 0 -"
+mkdir "$IXROOT/empty" "$IXROOT/nohome"
+ix_empty=$(HOME="$IXROOT/nohome" XDG_CACHE_HOME="$IXROOT/cache" python3 "$ANALYZER" \
+    --root "$IXROOT/empty" --write-index 2>&1) && ix_rc=0 || ix_rc=$?
+assert_eq "index: an empty corpus is a plain error" "$ix_rc $(printf '%s\n' "$ix_empty" | cut -d' ' -f1-4)" "3 no documents to index"
+rm -rf "$IXROOT"
+unset -f ix_write ix_run ix_verdict
 
 echo
 echo "=== CONFIG DRIFT TESTS ==="

@@ -3,7 +3,7 @@ name: measurement-controls
 description: "Check a benchmark, A/B or eval metric measures what it claims: control arms, oracles that can fail, pooled correlations, small x/N. Use when setting up an experiment or a metric says improved."
 allowed-tools: Read, Grep, Glob, TodoWrite
 created: 2026-11-06
-modified: 2026-11-07
+modified: 2026-12-29
 reviewed: 2026-12-23
 ---
 

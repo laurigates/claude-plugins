@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.6](https://github.com/laurigates/claude-plugins/compare/prompt-engineering-plugin-v1.1.5...prompt-engineering-plugin-v1.1.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop routing to skills that are being removed ([db5fbf2](https://github.com/laurigates/claude-plugins/commit/db5fbf247c0f1e340f7a129e6048e7bd087bf2cd))
+
 ## [1.1.5](https://github.com/laurigates/claude-plugins/compare/prompt-engineering-plugin-v1.1.4...prompt-engineering-plugin-v1.1.5) (2026-12-23)
 
 

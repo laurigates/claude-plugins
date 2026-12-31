@@ -365,6 +365,16 @@ for (const [name, a, reason] of [
   const both = await go([rep, { ...rep, where: 'a.js:1', problem: 'CODE-DEFECT' }])
   const brief = both.calls.find((c) => c.label === 'repair:pr-1')?.prompt ?? ''
   check('pr-fix repairer gets the branch defect, not the report-only one', /CODE-DEFECT/.test(brief) && !/STALE-ENTRY/.test(brief), brief)
+  // A verdict that is fix-needed over a gate, mutant or sweep gap alone still tells the repairer why (#4243).
+  const bare = await run(fixWf, { ...FBASE, units: [unit(1)] }, (label) =>
+    label.startsWith('fix:') || label.startsWith('repair:') ? fixRes('pr-1') : label.startsWith('verify:') ? {
+      ...verdictRes('pr-1', 'fix-needed'), new_defects: [],
+      gates_reproduced: [{ command: 'GATE-CMD', exit_code: 1, matches_claim: false }],
+      mutant_replays: [{ finding: '', mutant: 'LIVE-MUTANT', killed: false }],
+      sweep_gaps: ['OTHER-SITE'],
+    } : label.startsWith('reverify:') ? verdictRes('pr-1', 'pass') : { pushed: [] })
+  const bareBrief = bare.calls.find((c) => c.label === 'repair:pr-1')?.prompt ?? ''
+  check('pr-fix repairer is told an unmatched gate, a surviving mutant and a sweep gap', ['GATE-CMD', 'LIVE-MUTANT', 'OTHER-SITE'].every((s) => bareBrief.includes(s)), bareBrief)
 }
 
 {

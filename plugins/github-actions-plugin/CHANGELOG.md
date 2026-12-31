@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.1](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.1.0...github-actions-plugin-v2.1.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop routing to skills that are being removed ([db5fbf2](https://github.com/laurigates/claude-plugins/commit/db5fbf247c0f1e340f7a129e6048e7bd087bf2cd))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [2.1.0](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.0.3...github-actions-plugin-v2.1.0) (2026-12-24)
 
 

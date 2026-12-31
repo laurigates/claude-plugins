@@ -18,15 +18,16 @@ import {
   saveCache,
 } from "./cache.ts";
 import { realpathOrResolve } from "./claude-env.ts";
+import { corpusEmbedText, corpusIndexDir, loadCorpusVectors } from "./corpus-index.ts";
 import {
   BATCH_TIMEOUT_MS,
-  DEFAULT_DIMENSIONS,
   DEFAULT_ENDPOINT,
   DEFAULT_MODEL,
   dotRow,
   type EmbedOptions,
   embedDocuments,
   embedQuery,
+  modelDefaults,
   normalizeVector,
   prefixSchemeString,
   probeEndpoint,
@@ -58,6 +59,8 @@ export class SkillIndex {
    * threshold can never be frozen from a partly-BM25 run.
    */
   degradedQueries = 0;
+  /** Where the vectors came from; null in bm25-only mode. */
+  vectorSource: "ollama" | "shared-index" | null = null;
   /** Message of the most recent per-query embedding failure (diagnosis aid). */
   lastDegradeReason: string | null = null;
 
@@ -217,13 +220,15 @@ export class SkillIndex {
  */
 export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
   const target = opts.target ?? "foreign";
+  const model = opts.embed?.model ?? DEFAULT_MODEL;
+  const defaults = modelDefaults(model);
   const embedOpts: EmbedOptions = {
     endpoint: opts.embed?.endpoint ?? DEFAULT_ENDPOINT,
-    model: opts.embed?.model ?? DEFAULT_MODEL,
+    model,
+    prefixScheme: opts.embed?.prefixScheme ?? defaults.prefixScheme,
     ...(opts.embed?.dimensions !== undefined ? { dimensions: opts.embed.dimensions } : {}),
-    ...(opts.embed?.prefixScheme !== undefined ? { prefixScheme: opts.embed.prefixScheme } : {}),
   };
-  const dims = opts.embed?.dimensions ?? DEFAULT_DIMENSIONS;
+  const dims = opts.embed?.dimensions ?? defaults.dimensions;
 
   let entries: SkillEntry[] = [];
   let warnings: string[] = [];
@@ -253,21 +258,45 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
       return new SkillIndex(entries, warnings, "bm25-only", null, null, dims);
     }
 
+    // The shared index covers the marketplace skills only. Its vectors come
+    // from a longer text than documentText, so project-local skills are then
+    // embedded from that same text: one index never ranks the two against
+    // each other. All or nothing: one stale skill and every vector is our own.
+    const marketplace = entries.slice(0, entries.length - localEntries.length);
+    const shared =
+      opts.corpusIndexDir === null
+        ? null
+        : loadCorpusVectors(
+            opts.corpusIndexDir ?? corpusIndexDir(opts.repoRoot),
+            opts.repoRoot,
+            marketplace,
+            { model, dimensions: dims, prefixScheme: prefixSchemeString(embedOpts.prefixScheme) },
+          );
+    if (shared?.problem !== undefined) warnings = [...warnings, shared.problem];
+    const sharedRows = shared?.vectors ?? null;
+    const texts = entries.map((entry) =>
+      sharedRows === null ? documentText(entry) : corpusEmbedText(entry),
+    );
+
     const filePath = cacheFilePath(opts.repoRoot, opts.cacheDir);
     const cached = loadCache(filePath);
     const cacheValid = cacheMatches(cached, embedOpts.model, dims);
-    const keys = entries.map((entry) =>
+    const keys = entries.map((entry, i) =>
       entryKey({
         model: embedOpts.model,
         dims,
         prefixScheme: prefixSchemeString(embedOpts.prefixScheme),
         skillName: entry.name,
-        description: entry.description,
+        description: sharedRows === null ? entry.description : (texts[i] as string),
       }),
     );
 
-    const rows: Array<number[] | null> = keys.map((key) =>
-      cacheValid ? ((cached as NonNullable<typeof cached>).entries[key] ?? null) : null,
+    const rows: Array<number[] | null> = keys.map((key, i) =>
+      sharedRows !== null && i < sharedRows.length
+        ? (sharedRows[i] as number[])
+        : cacheValid
+          ? ((cached as NonNullable<typeof cached>).entries[key] ?? null)
+          : null,
     );
     const missIdx: number[] = [];
     rows.forEach((row, i) => {
@@ -275,14 +304,21 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
     });
     if (missIdx.length > 0) {
       const embedded = await embedDocuments(
-        missIdx.map((i) => documentText(entries[i] as SkillEntry)),
+        missIdx.map((i) => texts[i] as string),
         embedOpts,
       );
       missIdx.forEach((entryIdx, j) => {
         rows[entryIdx] = embedded[j] ?? null;
       });
     }
-    if (rows.some((row) => row === null || row.length !== dims)) {
+    const wrong = rows.find((row) => row !== null && row.length !== dims);
+    if (wrong) {
+      warnings = [
+        ...warnings,
+        `embeddings not used: ${model} returns vectors of ${wrong.length} dimensions, expected ${dims}; ranking by keyword only`,
+      ];
+    }
+    if (wrong || rows.some((row) => row === null)) {
       // Includes the width guard: a cache entry or fresh row whose length
       // differs from the expected dims must not reach the truncating matrix
       // build — degrade to BM25-only instead.
@@ -296,7 +332,9 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
     // valid cache instead. The cache is re-read here, after embedding, so
     // entries another session saved in the meantime are merged rather than
     // overwritten (a narrow read-merge-write, not a lock).
-    const preserveExistingCache = filtered || localEntries.length > 0;
+    // Rows from the shared index are not copied into the cache, and a build
+    // that uses them must not prune what a build without them needs.
+    const preserveExistingCache = filtered || localEntries.length > 0 || sharedRows !== null;
     let nextEntries: Record<string, number[]> = {};
     if (preserveExistingCache) {
       const latest = loadCache(filePath);
@@ -305,6 +343,7 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
       }
     }
     keys.forEach((key, i) => {
+      if (sharedRows !== null && i < sharedRows.length) return;
       nextEntries[key] = rows[i] as number[];
     });
     saveCache(filePath, {
@@ -315,7 +354,9 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
     });
 
     const matrix = toNormalizedMatrix(rows as number[][], dims);
-    return new SkillIndex(entries, warnings, "hybrid", embedOpts, matrix, dims);
+    const index = new SkillIndex(entries, warnings, "hybrid", embedOpts, matrix, dims);
+    index.vectorSource = sharedRows === null ? "ollama" : "shared-index";
+    return index;
   } catch (error) {
     // Scan failure, batch-embed, or cache failure: degrade gracefully.
     const message = error instanceof Error ? error.message : String(error);

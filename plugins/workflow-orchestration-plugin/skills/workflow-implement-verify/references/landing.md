@@ -37,9 +37,9 @@ Do not edit the result to get past a refusal. Pass the whole row to a `repair-ro
 several repositories can share one), then run `land-held.sh` on that run's id:
 
 - To close its defects, the unit is `{ ...row, findings: <last verdict>.new_defects }`, also when
-  `new_defects` is empty. The template adds that verdict's `items_not_closed`,
-  `claims_not_reproduced`, unmatched gates, surviving mutants and `sweep_gaps` as findings, so the
-  fixer and the verifier are told of them.
+  `new_defects` is empty. The template adds whatever else held the row as findings, so the fixer and
+  the verifier are told of it: `items_not_closed`, `claims_not_reproduced`, unmatched gates,
+  surviving mutants and `sweep_gaps`.
 - When only the check is missing (the branch moved, no verdict, no commit in the verdict), the unit is
   the row itself. With no `findings` field the branch is verified, and repaired only on `fix-needed`.
   The verdict must name a hexadecimal commit SHA; a pass that names a branch is `UNVERIFIED`.

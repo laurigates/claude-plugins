@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.7...typescript-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **typescript-plugin:** bun-build, bun-outdated, bun-package-manager and bun-test are gone. bun-development and bun-install stay.
+
+### Features
+
+* **typescript-plugin:** remove four bun skills ([f333dbf](https://github.com/laurigates/claude-plugins/commit/f333dbf2a016e0f4a671f521e2146d707ab092d6))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [1.10.7](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.6...typescript-plugin-v1.10.7) (2026-12-23)
 
 

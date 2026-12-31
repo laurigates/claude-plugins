@@ -26,12 +26,11 @@ both are reported rather than adjusted silently:
   2. **Claude-Code-only tools are dropped**, because no pi built-in exists for
      them: `TodoWrite`, `WebFetch`, `WebSearch`, `NotebookEdit`.
      They are reported as `DROPPED_TOOLS=` per agent.
-     `WebFetch`/`WebSearch` *could* be reached as `ext:` selectors (the tool is
-     provided by the optional `pi-web-search` extension), but a single `ext:`
-     entry flips pi's extension tools into explicit-allowlist mode — the agent
-     would silently lose everything else the adapter exposes (`search_skills`
-     among it) — so that is left as an explicit opt-in for a human, not applied
-     here.
+     An exported agent still reaches the web once the optional `pi-web-search`
+     extension is installed: with no `ext:` entry in `tools:`, pi-subagents
+     grants the tools of every loaded extension. Emitting an `ext:` selector
+     would turn that into an allowlist and hide the adapter's `search_skills`,
+     so none is emitted (#2647; docs/pi-export.md § Web tools).
 
 Tool mapping (`pi` 0.84.1: `BUILTIN_TOOL_NAMES` = `createCodingTools` +
 `createReadOnlyTools` = read, bash, edit, write, grep, find, ls):

@@ -1,6 +1,6 @@
 ---
 created: 2026-06-22
-modified: 2026-12-24
+modified: 2026-12-29
 reviewed: 2026-09-16
 paths:
   - ".github/workflows/**"
@@ -58,8 +58,9 @@ main loop. The tiers are a cost and quality trade, judged per workflow.
 `--effort <level>` is passed in the `claude_args` string (for
 `anthropics/claude-code-action@v1`) or as a raw flag to `npx @anthropic-ai/claude-code`.
 Valid levels: `low`, `medium`, `high`, `xhigh`, `max`. The default differs by
-model (Opus 5 `high`, Opus 5.5 `medium` at the API) and has moved between
-releases, so effort must be set *explicitly* or the pick is not ours (this is
+model (Opus 5 `high`; Opus 5.5 `medium` at the API; Opus 5.6 and Sonnet 5.6
+`medium`, and a level saved for 5.5 does not carry over, 2.1.354) and has moved
+between releases, so effort must be set *explicitly* or the pick is not ours (this is
 what the guard's `missing_effort` check enforces). Since 2.1.280 an effort saved
 before `/effort` became per-model no longer applies to new models, and Opus
 4.7/4.8 and Fable 5 no longer hold their launch default over `-p` / settings

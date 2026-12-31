@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "rust-plugin",
-  "version": "1.10.3",
+  "version": "2.0.0",
   "description": "Rust development - clippy, testing, coverage, dependencies, releases",
   "author": {
     "name": "Lauri Gates"

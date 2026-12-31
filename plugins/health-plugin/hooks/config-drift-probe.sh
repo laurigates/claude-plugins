@@ -290,6 +290,7 @@ config_compute() {
          "broken_pointer_stub":          "/agent-patterns:meta-promote",
          "coverage_metric_broken":       "/health:check",
          "corpus_unreadable":            "/health:check",
+         "corpus_index_stale":           "/health:check",
          "duplicate_rule_lexical":       "/agent-patterns:meta-promote",
          "duplicate_agent_lexical":      "/agents:analyze",
          "duplicate_claude_md_lexical":  "/agent-patterns:meta-context-diet",

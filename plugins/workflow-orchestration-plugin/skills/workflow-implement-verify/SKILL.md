@@ -5,7 +5,7 @@ user-invocable: false
 allowed-tools: Bash(gh issue view *), Bash(gh pr *), Bash(git fetch *), Bash(git diff *), Bash(git merge-base *), Bash(git rev-parse *), Bash(git worktree *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/land-held.sh *), Read, TodoWrite
 model: opus
 created: 2026-10-26
-modified: 2026-12-25
+modified: 2026-12-29
 reviewed: 2026-12-23
 ---
 
@@ -79,7 +79,7 @@ session then pushes and opens the PRs ([references/landing.md](references/landin
 | `HELD_PR_BODY` | `implement-verify` only: passed, but the clearing verdict lists a defect whose `where` starts with the PR body (`pr_body`, `PR body`, `PR description`; not a pr-body file path); fix the body, then [`land-held.sh`](references/landing.md#held-units) | no |
 | `FIX_NEEDED` | still failing after the allowed rounds; feed it to `repair-round` | no |
 | `REJECTED` | verifier judged the approach wrong; a human decides | no |
-| `UNVERIFIED` | no verdict, or no commit SHA named | no |
+| `UNVERIFIED` | no verifier answer or no matching SHA | no |
 | `NO_CHANGE` | already correct at `base`, with evidence | no |
 | `BLOCKED` / `FAILED` | the author could not proceed (including a repairer that found the branch's PR already merged or closed), or returned nothing | no |
 

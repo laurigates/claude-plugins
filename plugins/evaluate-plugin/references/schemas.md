@@ -309,7 +309,7 @@ plumbing run never overwrites the skill's genuine result.
   "version": 1,
   "harness": "claude-code — the agent CLI, as in trace.json",
   "skill": "git-plugin:git-commit", "skill_dir": "string",
-  "model": "haiku", "model_id": "string | null — the full id that ran",
+  "model": "haiku (<provider>/<id> for pi and opencode)", "model_id": "string | null — the full id that ran",
   "runs_per_prompt": 1, "max_budget_usd_per_prompt": 0.05, "total_budget_usd": 1.0,
   "max_turns": "number | null",
   "thresholds": { "min_recall": 0.66, "max_false_positives": 0, "trigger_rate_min": 0.5 },
@@ -353,11 +353,11 @@ and a null value prints as an empty `KEY=`.
 
 ## trace.json — Headless Rollout Trace
 
-Written by `scripts/parse_trace.py` from a `claude -p --output-format stream-json
---verbose` transcript; `rollout_headless.sh` calls it for every rollout. The file
-is **harness-neutral**: only the parser knows stream-json, and every grader and
-runner reads this shape. `harness` here names the agent CLI (`claude-code`), not
-the rollout harness. **Gitignored** (lives in the run dir).
+Written by `scripts/parse_trace.py` from the event stream of `claude -p`, `pi -p` or
+`opencode run`; `rollout_headless.sh` calls it for every rollout. The file
+is **harness-neutral**: only the parser knows the streams, and every grader and
+runner reads this shape. `harness` here names the agent CLI (`claude-code`, `pi`,
+`opencode`), not the rollout harness. **Gitignored** (lives in the run dir).
 
 | Field | Shape |
 |-------|-------|
@@ -379,6 +379,17 @@ the rollout harness. **Gitignored** (lives in the run dir).
 | `is_error` | From the result event; `true` when it is missing |
 | `parse_warnings` | `{malformed_lines, missing_init, missing_result}` |
 
+**pi and OpenCode.** The fields are the same, with these differences:
+
+| Field | pi, OpenCode |
+|-------|--------------|
+| `tool_calls[].name` | The Claude Code name of the tool, so one `tool_called` check fits every harness. `native_name` holds the harness's own name. A tool without an equivalent (`search_skills`) keeps its name |
+| `skills_invoked[]` | A `read` of `<plugin>/skills/<skill>/SKILL.md`, which is how the skill adapter delivers a skill, or OpenCode's own `skill` tool. `args` is null. A SKILL.md printed with a shell command is not seen |
+| `model_id` | `<provider>/<id>`. OpenCode's stream does not name it; `rollout_headless.sh` fills in the requested model |
+| `cost_usd`, `usage`, `duration_ms` | Summed over the turns in the stream, so a cut-off run has the cost up to that point. `usage` has the four token counts only |
+| `stop_reason` | From the last turn: neither stream has a result event. `max_turns` and `budget` are in the rollout block, not here |
+| `harness_version`, `permission_mode`, `plugins_loaded[]`, `skills_available[]`, `hooks_fired[]`, `duration_api_ms` | Not in the stream: null or empty |
+
 A turn is one distinct top-level assistant `message.id`, counted from 1 (matches
 `num_turns`); events before the first assistant message are turn 0. Exit 0 when
 anything parsed (partially is still 0, with `parse_warnings` set); 2 when the input
@@ -394,7 +405,7 @@ is empty, unreadable, or holds no parseable event.
 | `transcript.md` | `final_text`, then a `\n\n---\n## Tool calls` appendix (output checks stop at it) |
 | `timing.json` | `{started_at, ended_at, duration_ms, durationMs, harness, total_cost_usd, num_turns}`; `total_cost_usd` null when no result event arrived (a stop-on-skill, timeout or truncated run); `num_turns` copies trace.json, so it is the counted turns then, and null only when the trace did not parse |
 | `workspace/` | Snapshot of the workdir (50 MB cap by apparent size, so a sparse file counts at full size; `--no-snapshot` to skip) — what workspace checks grade |
-| `rollout-meta.json` | Flags as run (model, effort, budget, max_turns and whether the CLI accepted it, `tools`, permission, env mode requested/effective, `skill_listing_budget` as a number or `"cli"`), the prompt as **sha256 only** (it is sent on stdin, never argv), passthrough env **names only**, `inherit_stripped_env` (credential var **names** stripped in inherit mode), plugin dirs, argv |
+| `rollout-meta.json` | Flags as run (model, effort, budget, max_turns and whether the CLI accepted it, `tools`, permission, env mode requested/effective, `skill_listing_budget` as a number or `"cli"`), the prompt as **sha256 only** (it is sent on stdin, never argv), passthrough env **names only**, `inherit_stripped_env` (credential var **names** stripped in inherit mode), plugin dirs, argv (`claude_argv`; `child_argv` and `adapter` for pi and OpenCode) |
 
 ## Golden-set probes
 
