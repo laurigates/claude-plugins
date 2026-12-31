@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.3](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.23.2...workflow-orchestration-plugin-v1.23.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **workflow-orchestration-plugin:** do not land a commit the verifier did not check ([2b5316a](https://github.com/laurigates/claude-plugins/commit/2b5316aa848cbdadceff8a5f794849139a4669da)), refs [#4243](https://github.com/laurigates/claude-plugins/issues/4243)
+* **workflow-orchestration-plugin:** land only named commits and tell the repairer every reason ([80803b7](https://github.com/laurigates/claude-plugins/commit/80803b7b3a1c0e53d3ba1d0e89408fa8791d86b3)), refs [#4243](https://github.com/laurigates/claude-plugins/issues/4243)
+
 ## [1.23.2](https://github.com/laurigates/claude-plugins/compare/workflow-orchestration-plugin-v1.23.1...workflow-orchestration-plugin-v1.23.2) (2026-12-31)
 
 

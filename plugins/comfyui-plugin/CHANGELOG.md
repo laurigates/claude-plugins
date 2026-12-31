@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.2](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.1...comfyui-plugin-v1.17.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** say in the scaffold when a pack is published and how ([0fb8b75](https://github.com/laurigates/claude-plugins/commit/0fb8b7579df507056b6e1a3074fe1822168b804e)), refs [#4270](https://github.com/laurigates/claude-plugins/issues/4270)
+* **comfyui-plugin:** take the fleet's bun and compare managed JSON as data ([6e0898d](https://github.com/laurigates/claude-plugins/commit/6e0898d30646b9c9c6dcb44337197cc23be909b2)), refs [#4270](https://github.com/laurigates/claude-plugins/issues/4270)
+
 ## [1.17.1](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.0...comfyui-plugin-v1.17.1) (2026-12-31)
 
 

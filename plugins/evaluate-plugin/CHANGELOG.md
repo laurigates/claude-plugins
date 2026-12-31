@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.27.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.26.1...evaluate-plugin-v1.27.0) (2026-12-31)
+
+
+### Features
+
+* **evaluate-plugin:** run evals in pi and OpenCode with the skill adapter ([bdae4a7](https://github.com/laurigates/claude-plugins/commit/bdae4a7759dcce69aa4801bfcf6492a1daf63b33)), refs [#2916](https://github.com/laurigates/claude-plugins/issues/2916)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** let an opencode run with --tools read the skills it finds ([10dcbdf](https://github.com/laurigates/claude-plugins/commit/10dcbdf7a4afd3805c2ce05a83d7e424f9408775)), refs [#2916](https://github.com/laurigates/claude-plugins/issues/2916)
+
 ## [1.26.1](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.26.0...evaluate-plugin-v1.26.1) (2026-12-31)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.1...testing-plugin-v3.34.2) (2026-12-31)
+
+
+### Documentation
+
+* **testing-plugin:** add the one-sided decay check to measurement-controls ([d586a6c](https://github.com/laurigates/claude-plugins/commit/d586a6c737298b882acb9700aae2baacbbdfa071)), refs [#2843](https://github.com/laurigates/claude-plugins/issues/2843)
+
 ## [3.34.1](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.0...testing-plugin-v3.34.1) (2026-12-31)
 
 
