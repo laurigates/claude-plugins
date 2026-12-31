@@ -314,7 +314,8 @@ client's 30-second limit, and it takes no task prefixes
 library does not carry it; this is a third-party GGUF whose vectors matched
 BAAI's ONNX weights (lowest cosine 0.9999986 over 59 descriptions). A config that
 still sets `"model": "nomic-embed-text"` keeps working, with nomic's 768
-dimensions and prefixes.
+dimensions and prefixes. Any other `model` must return 384 dimensions: one that
+does not is ranked by keyword only, with a warning that names both widths.
 
 When the
 endpoint is unreachable, times out, or errors, the index degrades to

@@ -2192,6 +2192,9 @@ def main() -> int:
     )
     if args.write_index:
         docs = [d for kind in corpus.values() for d in kind]
+        if not docs:
+            print(f"no documents to index under {root}", file=sys.stderr)
+            return 3
         meta = corpus_index.write(
             index_dir,
             root,

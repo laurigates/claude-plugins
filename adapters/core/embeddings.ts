@@ -30,7 +30,7 @@ export const DEFAULT_PREFIX_SCHEME: PrefixSchemeName = "none";
 /**
  * Width and prefix scheme for a model name; the tag is ignored. Any model
  * other than nomic-embed-text gets the defaults, and a different real width
- * then degrades the index to BM25-only unless `dimensions` is set.
+ * then degrades the index to BM25-only, with a warning, unless `dimensions` is set.
  */
 export function modelDefaults(model: string): {
   dimensions: number;
