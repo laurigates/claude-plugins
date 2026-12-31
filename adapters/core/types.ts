@@ -74,17 +74,23 @@ export interface IndexOptions {
   embed?: {
     /** Default "http://localhost:11434". */
     endpoint?: string;
-    /** Default "nomic-embed-text". */
+    /** Default bge-small-en-v1.5, as `DEFAULT_MODEL` in core/embeddings.ts. */
     model?: string;
-    /** Default 768; Matryoshka knob (512/256/128/64) — one line of config, else YAGNI. */
+    /** Default from `modelDefaults(model)`: 384, or 768 for nomic-embed-text. */
     dimensions?: number;
-    /** Default "nomic". Part of the cache key, so switching schemes re-embeds. */
+    /** Default from `modelDefaults(model)`. Part of the cache key, so switching schemes re-embeds. */
     prefixScheme?: PrefixSchemeName;
     /** Force BM25-only (eval smoke mode). */
     disabled?: boolean;
   };
   /** Default: XDG recipe (core/cache.ts). */
   cacheDir?: string;
+  /**
+   * Shared corpus index written by config-drift.py (core/corpus-index.ts).
+   * Default: this checkout's directory under $XDG_CACHE_HOME, used when it
+   * exists; null = never read one.
+   */
+  corpusIndexDir?: string | null;
 }
 
 /**

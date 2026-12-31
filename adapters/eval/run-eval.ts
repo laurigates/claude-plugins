@@ -251,6 +251,7 @@ export interface EvalRun {
   main: StratumMetrics;
   headroom: StratumMetrics;
   degradedQueries: number;
+  vectorSource: SkillIndex["vectorSource"];
   negMargins: number[];
   posMargins: number[];
   baselinePiTokens: number | null;
@@ -350,6 +351,12 @@ export async function runEval(options: {
   embedModel?: string;
   embedDimensions?: number;
   prefixScheme?: PrefixSchemeName;
+  /**
+   * Take the corpus vectors from the shared index (core/corpus-index.ts).
+   * Off by default: the frozen threshold was measured on this package's own
+   * vectors, and a run must not change with what is in the user's cache.
+   */
+  corpusIndex?: boolean;
   /** Override the XDG embedding cache (tests keep mock vectors out of it). */
   cacheDir?: string;
 }): Promise<EvalRun> {
@@ -372,7 +379,12 @@ export async function runEval(options: {
       ...(options.prefixScheme !== undefined ? { prefixScheme: options.prefixScheme } : {}),
     },
     ...(options.cacheDir !== undefined ? { cacheDir: options.cacheDir } : {}),
+    ...(options.corpusIndex === true ? {} : { corpusIndexDir: null }),
   });
+  if (options.corpusIndex === true && index.vectorSource !== "shared-index") {
+    const why = index.warnings.find((w) => w.startsWith("shared corpus index"));
+    gateIssues.push(`--corpus-index requested but not used: ${why ?? "no index found"}`);
+  }
   if (index.entries.length === 0) gateIssues.push("index built with zero entries");
   if (!options.withEmbeddings && index.mode !== "bm25-only") {
     gateIssues.push(`smoke mode invariant violated: mode=${index.mode}`);
@@ -462,6 +474,7 @@ export async function runEval(options: {
     main: mainMetrics,
     headroom: aggregate(headroomScores),
     degradedQueries: index.degradedQueries,
+    vectorSource: index.vectorSource,
     negMargins: negative.map((s) => s.top1Margin).filter((m): m is number => m !== null),
     posMargins: positive.map((s) => s.top1Margin).filter((m): m is number => m !== null),
     baselinePiTokens,
@@ -486,7 +499,7 @@ export function renderReport(run: EvalRun): string {
   );
   const p = run.provenance;
   lines.push(
-    `=== EMBEDDING === MODEL=${p.embedding_model ?? "NA"} DIGEST=${p.embedding_model_digest ?? "NA"} DIMENSIONS=${p.embedding_dimensions ?? "NA"} PREFIX_SCHEME=${p.prefix_scheme === null ? "NA" : JSON.stringify(p.prefix_scheme)}`,
+    `=== EMBEDDING === MODEL=${p.embedding_model ?? "NA"} DIGEST=${p.embedding_model_digest ?? "NA"} DIMENSIONS=${p.embedding_dimensions ?? "NA"} PREFIX_SCHEME=${p.prefix_scheme === null ? "NA" : JSON.stringify(p.prefix_scheme)} VECTORS=${run.vectorSource ?? "NA"}`,
   );
   lines.push(
     `=== RETRIEVAL_MAIN === HIT_AT_1=${fmt(run.main.hitAt1)} HIT_AT_K=${fmt(run.main.hitAtK)} MRR=${fmt(run.main.mrr)} TASKS=${run.main.taskCount}`,
@@ -532,6 +545,7 @@ export interface CliOptions {
   embedModel?: string;
   embedDimensions?: number;
   prefixScheme?: PrefixSchemeName;
+  corpusIndex?: boolean;
 }
 
 /**
@@ -549,10 +563,11 @@ export function parseCliArgs(argv: string[]): CliOptions {
       "embed-model": { type: "string" },
       "embed-dimensions": { type: "string" },
       "prefix-scheme": { type: "string" },
+      "corpus-index": { type: "boolean" },
     },
   });
   const options: CliOptions = { withEmbeddings: values["with-embeddings"] === true };
-  const embedFlags = ["embed-model", "embed-dimensions", "prefix-scheme"] as const;
+  const embedFlags = ["embed-model", "embed-dimensions", "prefix-scheme", "corpus-index"] as const;
   const given = embedFlags.filter((flag) => values[flag] !== undefined);
   if (given.length > 0 && !options.withEmbeddings) {
     throw new Error(`--${given[0]} requires --with-embeddings`);
@@ -578,6 +593,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     }
     options.prefixScheme = scheme as PrefixSchemeName;
   }
+  if (values["corpus-index"] === true) options.corpusIndex = true;
   return options;
 }
 

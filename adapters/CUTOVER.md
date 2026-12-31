@@ -24,10 +24,18 @@ calibration, since `BASELINE_OC_TOKENS_ESTIMATED` was a pi-template proxy.
 **Measured 2026-08-24**: 89.3 tok/skill against a 90.5 proxy (+1.4%), inside
 the ±20% band. See §8.
 
+**Refrozen 2026-12-31** at `main_hit_at_k_min = 0.60`, measured 0.7059 over the
+51 main tasks and 458 corpus entries at commit `6c94ce01`, when the default model
+changed from nomic-embed-text to bge-small-en-v1.5
+([#2529](https://github.com/laurigates/claude-plugins/issues/2529)). The two
+numbers are not comparable: 26 skills and four main-stratum tasks were removed in
+between. On one corpus the models are level (0.6364 nomic, 0.6727 bge, both on
+2026-12-29).
+
 ## 1. The measurement
 
 ```
-ollama pull nomic-embed-text
+ollama pull hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16
 cd adapters && bun eval/run-eval.ts --with-embeddings
 ```
 
@@ -68,7 +76,7 @@ jq '{model, dims, n: (.entries|length)}' "${XDG_CACHE_HOME:-$HOME/.cache}/claude
 ## 3. Derive the threshold
 
 **`floor((measured − 0.10) × 100) / 100`** on the main stratum. Floor, not
-round. At the freeze: `floor((0.6727 − 0.10) × 100) / 100 = 0.57`.
+round. At the 2026-12-31 freeze: `floor((0.7059 − 0.10) × 100) / 100 = 0.60`.
 
 ## 4. Freeze it
 
@@ -119,7 +127,7 @@ Pinning to the task set's own `stratum:` tags redefines both strata:
 
 | | tiers.yaml-derived (retired) | tag-pinned (current) |
 |---|---|---|
-| main / in-tier | 27 tasks | **55** (paraphrase 32 + ambiguity 15 + terse 8) |
+| main / in-tier | 27 tasks | **55** at the 2026-07-22 freeze (paraphrase 32 + ambiguity 15 + terse 8) |
 | headroom / excluded | 36 tasks | **8** (`stratum:excluded`) |
 
 `RETRIEVAL_MAIN` now means exactly *hybrid retrieval quality on the main
