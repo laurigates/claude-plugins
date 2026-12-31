@@ -381,13 +381,12 @@ for (const [name, a, reason] of [
   // The shared region equals repair-round's, minus its three stage helpers.
   const rr = readFileSync(rrFile, 'utf8')
   const region = rr.slice(rr.indexOf('\n', rr.indexOf('// <shared:begin>')) + 1, rr.indexOf('// <shared:end>'))
-  // isSha and settleHead: pr-fix has a stricter check of its own (FULL_SHA).
-  const drop = ['const verifyStage =', 'const repairStage =', 'const repairThenReverify =', 'const isSha =', 'const settleHead =']
+  const drop = ['const verifyStage =', 'const repairStage =', 'const repairThenReverify =']
   const blocks = region.split('\n\n')
   const expected = blocks.filter((b) => !drop.some((d) => b.includes(d))).join('\n\n')
   const src = fixWf.src
   const mine = src.slice(src.indexOf('\n', src.indexOf('// <rr-shared:begin>')) + 1, src.indexOf('// <rr-shared:end>'))
-  check('pr-fix rr-shared region is byte-identical with repair-round (helpers removed)', blocks.length - drop.length === blocks.filter((b) => !drop.some((d) => b.includes(d))).length && mine === expected,
+  check('pr-fix rr-shared region is byte-identical with repair-round (helpers removed)', blocks.length - 3 === blocks.filter((b) => !drop.some((d) => b.includes(d))).length && mine === expected,
     { blocks: blocks.length, mineLen: mine.length, expectedLen: expected.length })
 }
 

@@ -42,9 +42,8 @@
  *   On a guard: {abort: true, reason}.
  *
  * The region between the `rr-shared:` markers is repair-round's shared region
- * with its stage helpers removed (three would hide agent() calls from the
- * scale guard, two serve a check that is stricter here);
- * scripts/tests/run-workflows.mjs pins it byte-identical.
+ * with its three stage helpers removed (they would hide agent() calls from the
+ * scale guard); scripts/tests/run-workflows.mjs pins it byte-identical.
  */
 
 export const meta = {
@@ -281,8 +280,7 @@ Return pr_body: that body rewritten for the branch as it now stands. Keep its st
 Finally run \`git switch --detach\` so this worktree no longer holds the branch.
 Return one items[] row per finding.`
 
-// What a verdict leaves open besides its new_defects, as findings: everything
-// settleVerdict counts as a reason to repair, or the fixer never hears of it.
+// What a verdict leaves open besides its new_defects, as findings.
 const openItems = (v) => [
   ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
   ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
@@ -296,6 +294,9 @@ const openItems = (v) => [
 
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
 
+// Finalise pushes head_sha, so a branch name there would push whatever the branch
+// points at by then. The same test as land-held.sh's commit_of.
+const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
 // An author that names its branch gets the commit its last verifier checked (#4243).
 const pinHead = (fix, verdict) => (fix && !isSha(fix.head_sha) && isSha(verdict?.head_sha) ? { ...fix, head_sha: verdict.head_sha } : fix)
 // The author's commit and the verifier's are different ones, so what would land
@@ -362,10 +363,6 @@ const mergeRepair = (fix, rep) => ({
 })
 
 // <rr-shared:end>
-
-// rowStatus and its helpers call this. It sits outside the region because the
-// parity test leaves repair-round's isSha block out; FULL_SHA is stricter still.
-const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
 
 // ---------------------------------------------------------------------------
 // Guards — each an explicit, named abort that spawns no agent.

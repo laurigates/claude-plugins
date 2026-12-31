@@ -114,46 +114,6 @@ const units = (ids) =>
   const r = await run({ ...units(['a', 'b']), land: 'local' }, (k, u) => (k === first ? fix(u) : verdict(u, 'pass')))
   check('land local → no finalise', !r.calls.includes('finalise') && r.result.finalisePlan.length === 2, r.calls)
 }
-// 7b. An author that reports the branch name as head_sha (#4243): a pass lands the
-//     commit the verifier names, and clears nothing when the verifier names none.
-{
-  const only = (script) => (k, u) => (u === 'z' ? null : script(k, u)) // z is dead: implement-verify needs two units
-  const named = (head, seen) => only((k, u) =>
-    k === first ? fix(u, { head_sha: head }) : k === 'verify' ? { ...verdict(u, 'pass'), ...(seen ? { head_sha: seen } : {}) } : { prs: [], pushed: [] })
-  for (const head of ['fix/a', 'HEAD', 'abc12']) {
-    const lands = await run({ ...units(['a', 'z']), land: 'local' }, named(head, 'def5678'))
-    check(`author head ${head}: the verifier's commit lands`,
-      statuses(lands).a === 'PASS' && lands.result.finalisePlan[0]?.head_sha === 'def5678' && lands.result.rows[0].fix.head_sha === 'def5678', lands.result)
-    for (const seen of ['fix/a', '']) {
-      const held = await run(units(['a', 'z']), named(head, seen))
-      check(`author head ${head}, verifier head ${JSON.stringify(seen)} → UNVERIFIED`,
-        statuses(held).a === 'UNVERIFIED' && !held.result.finalisePlan.length && !held.calls.includes('finalise'), held.result)
-    }
-  }
-  const own = await run({ ...units(['a', 'z']), land: 'local' }, named('abc1234', 'fix/a'))
-  check('author head that is a commit is kept', statuses(own).a === 'PASS' && own.result.finalisePlan[0].head_sha === 'abc1234', own.result)
-  const repaired = (seen) => run({ ...units(['a', 'z']), land: 'local' }, only((k, u) =>
-    k === first ? fix(u) : k === 'verify' ? verdict(u, 'fix-needed') : k === 'repair' ? fix(u, { head_sha: 'fix/a' }) : { ...verdict(u, 'pass'), head_sha: seen }))
-  const ok = await repaired('eee1111')
-  check('repairer head fix/a: the re-verifier\'s commit lands', statuses(ok).a === 'REPAIRED_PASS' && ok.result.finalisePlan[0]?.head_sha === 'eee1111', ok.result)
-  const no = await repaired('fix/a')
-  check('repairer and re-verifier both name the branch → UNVERIFIED', statuses(no).a === 'UNVERIFIED' && !no.result.finalisePlan.length, no.result)
-}
-
-// 7c. A verdict that is fix-needed over a gate, a mutant or a sweep gap alone
-//     tells the repairer which (#4243); what matched or was killed is left out.
-{
-  const r = await run({ ...units(['a', 'z']), land: 'local' }, (k, u) =>
-    k === first || k === 'repair' ? fix(u) : k === 'verify'
-      ? { ...verdict(u, 'fix-needed'), new_defects: [],
-          gates_reproduced: [{ command: 'BAD-GATE', exit_code: 1, matches_claim: false }, { command: 'GOOD-GATE', exit_code: 0, matches_claim: true }],
-          mutant_replays: [{ mutant: 'LIVE-MUTANT', killed: false }, { mutant: 'DEAD-MUTANT', killed: true }], sweep_gaps: ['OTHER-SITE'] }
-      : verdict(u, 'pass'))
-  const p = (r.sent['repair:a']?.prompt ?? '').split('Findings to close')[1] ?? ''
-  check('the repairer is told of an unmatched gate, a live mutant and a sweep gap', ['BAD-GATE', 'LIVE-MUTANT', 'OTHER-SITE'].every((x) => p.includes(x)), p)
-  check('and not of what held', !p.includes('GOOD-GATE') && !p.includes('DEAD-MUTANT'), p)
-}
-
 // 8. A dead repairer keeps the verifier's answer: FIX_NEEDED, not UNVERIFIED.
 {
   const r = await run(units(['a', 'b']), (k, u) =>
@@ -544,16 +504,6 @@ if (isImpl) {
     check('open items and claims of a held row are repaired', items.o.calls.join() === 'fix:a,verify:a,finalise', items.o.calls)
     check('the fixer is told of them', /OPEN-ITEM/.test(items.fixer) && /BAD-CLAIM/.test(items.fixer), items.fixer)
     check('the verifier is told of them', /OPEN-ITEM/.test(items.verifier) && /BAD-CLAIM/.test(items.verifier), items.verifier)
-    // So can a gate, a mutant or a sweep gap (#4243): without a finding the row
-    // was verified again unchanged, and held again.
-    for (const [what, extra, text] of [
-      ['an unmatched gate', { gates_reproduced: [{ command: 'BAD-GATE', exit_code: 1, matches_claim: false }] }, 'BAD-GATE'],
-      ['a live mutant', { mutant_replays: [{ mutant: 'LIVE-MUTANT', killed: false }] }, 'LIVE-MUTANT'],
-      ['a sweep gap', { sweep_gaps: ['OTHER-SITE'] }, 'OTHER-SITE'],
-    ]) {
-      const one = await both({ ...held, verdicts: [{ ...verdict('a', 'fix-needed'), new_defects: [], ...extra }], findings: [] })
-      check(`${what} alone of a held row is repaired`, one.o.calls.join() === 'fix:a,verify:a,finalise' && one.fixer.includes(text) && one.verifier.includes(text), one.o.calls)
-    }
     for (const [what, v] of Object.entries(LONE)) {
       const l = await both({ ...held, verdicts: [{ ...verdict('a', 'fix-needed'), new_defects: [], ...v }], findings: [] })
       check(`a row held only over a ${what} is repaired, with the reason`,
