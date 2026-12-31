@@ -625,6 +625,53 @@ for g in 'Bash(uv run --with rich report.py *)' 'Bash(uv run --quiet --script to
 done
 
 ##########
+# R. The parser gaps left by #3670 (checklist #3992): `+` options, options with
+#    an argument, a VAR=$(cmd with blanks) prefix, a hazard verb past the second
+#    subcommand. Each group has a control that must not change.
+##########
+echo "=== R: parser gaps ==="
+gap="$sandbox/gaps"
+mkdir -p "$gap"
+cat > "$gap/SKILL.md" <<'MD'
+---
+name: gaps
+description: fixture
+allowed-tools: Read
+---
+```bash
+ROOT=$(git rev-parse --show-toplevel) make build
+NOTE="it's two words" NAME='a b' terraform validate
+ONLY=$(date +%s)
+gcloud compute instances delete vm-1
+gcloud compute disks list
+bash -eo pipefail run.sh
+python3 -Wdefault report.py
+python3 -mpytest tests
+zsh -o extendedglob -c 'ls'
+deno eval 'console.log(1)'
+```
+MD
+run "$gap"
+for p in 'CANDIDATE=Bash(make build *)' 'CANDIDATE=Bash(git rev-parse *)' 'CANDIDATE=Bash(terraform validate *)' \
+         'CANDIDATE=Bash(date *)' 'CANDIDATE=Bash(gcloud compute disks *)' 'CANDIDATE=Bash(bash -eo pipefail run.sh *)' \
+         'CANDIDATE=Bash(python3 -Wdefault report.py *)' 'CANDIDATE=Bash(python3 -mpytest *)'; do
+  assert "R1 listed: $p" "$(has "$p")"
+done
+assert "R2 a verb in the third position is a REVIEW row" "$(hasre '^REVIEW=Bash\(gcloud compute instances delete \*\) ')"
+assert "R3 an inline flag after an option's argument is DROPPED" "$(hasre '^DROPPED=Bash\(zsh -o extendedglob -c \*\) WHY=inline code')"
+assert "R4 deno eval is DROPPED as inline code" "$(hasre '^DROPPED=Bash\(deno eval \*\) WHY=inline code')"
+for g in 'bash +e *' 'bash +s *' 'bash -o pipefail *' 'bash +O extglob *' 'python3 -W error *' 'zsh -o extendedglob -c *' 'deno eval *'; do
+  set_grants "$gap" "Bash($g), Read"
+  run "$gap" --check --grants-only
+  assert "R5 Bash($g) is TYPE=arbitrary_code_grant" "$(hasre 'SEVERITY=ERROR TYPE=arbitrary_code_grant MSG=')"
+done
+for g in 'make build *' 'bash -eo pipefail run.sh *' 'python3 -Wdefault report.py *' 'python3 -mpytest *' 'terraform validate *'; do
+  set_grants "$gap" "Bash($g), Read"
+  run "$gap" --check --grants-only
+  assert "R6 Bash($g) passes (control)" "$(is "$(field STATUS)" OK)"
+done
+
+##########
 # M. The docstring states what the anchors rest on and the known limits
 #    (#3464 round 4 R3); --help prints it
 ##########
@@ -634,7 +681,7 @@ assert "M1 --help exits 0" "$(is "$RC" 0)"
 assert "M2 the anchors cite the #3634 measurement" \
   "$( [ "$(hasre '#3634')" = true ] && [ "$(hasre '0dbf67d')" = true ] && [ "$(hasre 'CLAUDE_SKILL_DIR\}/\.\./<sibling>')" = true ] && echo true || echo false)"
 assert "M3 a Known limits list names each limit" \
-  "$( [ "$(hasre '^Known limits')" = true ] && [ "$(hasre 'VAR=\$\(cmd with spaces\)')" = true ] && [ "$(hasre 'gcloud compute instances delete')" = true ] && [ "$(hasre 'SKILL_DIR\}/x\.sh')" = true ] && [ "$(hasre 'npx')" = true ] && [ "$(hasre 'fd -x, ssh, strace')" = true ] && echo true || echo false)"
+  "$( [ "$(hasre '^Known limits')" = true ] && [ "$(hasre 'gcloud --quiet compute instances delete')" = true ] && [ "$(hasre 'NEXT_ARG')" = true ] && [ "$(hasre 'SKILL_DIR\}/x\.sh')" = true ] && [ "$(hasre 'npx')" = true ] && [ "$(hasre 'fd -x, ssh, strace')" = true ] && echo true || echo false)"
 
 ##########
 # F. A missing shared library is exit 2, never a clean or a findings result
