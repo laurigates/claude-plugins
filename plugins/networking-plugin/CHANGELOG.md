@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.2...networking-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **networking-plugin:** networking-plugin:interface-state is gone. Use the ip command.
+
+### Features
+
+* **networking-plugin:** remove the interface-state skill ([4907132](https://github.com/laurigates/claude-plugins/commit/490713276002b29f53ef277c0f9d8403790c7792))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [1.5.2](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.1...networking-plugin-v1.5.2) (2026-12-24)
 
 

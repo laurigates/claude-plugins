@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.70.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.1...agent-patterns-plugin-v2.70.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop routing to skills that are being removed ([db5fbf2](https://github.com/laurigates/claude-plugins/commit/db5fbf247c0f1e340f7a129e6048e7bd087bf2cd))
+
 ## [2.70.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.0...agent-patterns-plugin-v2.70.1) (2026-12-26)
 
 

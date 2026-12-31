@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.2](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.2.1...kernel-plugin-v1.2.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop routing to skills that are being removed ([db5fbf2](https://github.com/laurigates/claude-plugins/commit/db5fbf247c0f1e340f7a129e6048e7bd087bf2cd))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [1.2.1](https://github.com/laurigates/claude-plugins/compare/kernel-plugin-v1.2.0...kernel-plugin-v1.2.1) (2026-12-23)
 
 
