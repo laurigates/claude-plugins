@@ -141,6 +141,10 @@ go sync agy
 assert "U: unregistered skills stay unregistered" is AGY_SKILLS SKIP
 assert "U: with none in skills.json" jq -e '.entries == []' "$home/agy/skills.json"
 assert "U: but the hooks agy still runs are kept current" is AGY_SAFETY_HOOKS FIXED
+bash "$configure" "$home/agy" --skill git-plugin/git-push >/dev/null
+go check agy
+assert "U: a skill registered on its own is not called unregistered" \
+  grep -q '^AGY_SKILLS=OK (1 registered one by one' <<<"$out"
 use u2
 jq -n '{entries: [{path: "/Volumes/away/team-plugin/skills", include_only: ["x"]}, {path: "/gone/git-plugin/skills"}]}' >"$home/agy/skills.json"
 go sync agy

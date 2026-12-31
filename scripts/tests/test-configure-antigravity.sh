@@ -278,14 +278,26 @@ target_n="$fixture/target_n"
 disk_usage="macos-plugin/skills/macos-disk-usage"
 bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
 paths_are "--skill registers exactly that skill" "$target_n" "$disk_usage"
+sync_scope() { bash -c '. "$1"; agy_scope_read "$2" "$3" "$4"' _ "$repo_root/scripts/lib/agy-scope.sh" "$1" "$repo_root" "$2"; }
 for surface in skills agents hooks; do
-  assert "a skill-only setup records an empty $surface scope, so sync adds nothing" \
-    "$(grep -qx "${surface}_scope=" "$target_n/.claude-plugins-antigravity-receipt" && echo true || echo false)"
+  assert "a skill-only setup leaves an empty $surface scope, so sync adds nothing" \
+    "$([ -z "$(sync_scope "$target_n" "$surface")" ] && echo true || echo false)"
 done
 out_n="$(bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage)"
 assert "a second --skill run adds nothing" "$(grep -qx 'ADDED_ENTRIES=0' <<<"$out_n" && echo true || echo false)"
 bash "$configure" "$target_n" --plugin git-plugin >/dev/null
 paths_are "a plugin joins it, and the live skill is not pruned" "$target_n" "git-plugin/skills $disk_usage"
+for surface in agents hooks; do
+  assert "$surface follow the skills scope once a plugin is added" \
+    "$([ "$(sync_scope "$target_n" "$surface")" = git-plugin ] && echo true || echo false)"
+done
+bash "$configure" "$target_n" --plugin macos-plugin >/dev/null
+paths_are "registering the plugin replaces its skill's own entry" "$target_n" "git-plugin/skills macos-plugin/skills"
+out_n="$(bash "$configure" "$target_n" --remove --skill macos-plugin/macos-disk-usage)"
+assert "removing a skill of a registered plugin says it stays" \
+  "$(grep -q '^STILL_COVERED=.*/macos-disk-usage ' <<<"$out_n" && echo true || echo false)"
+bash "$configure" "$target_n" --remove --plugin macos-plugin >/dev/null
+bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
 out_n="$(bash "$configure" "$target_n" --skill git-plugin/git-push)"
 assert "a skill of a registered plugin is reported as covered" \
   "$(grep -q '^ALREADY_COVERED=.*/git-push$' <<<"$out_n" && echo true || echo false)"
@@ -299,7 +311,7 @@ paths_are "removing a plugin removes its single skills" "$target_n" "git-plugin/
 bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
 bash "$configure" "$target_n" --remove >/dev/null
 paths_are "a full remove takes single skills too" "$target_n" ""
-printf '{"entries":[{"path":"%s/plugins/macos-plugin/skills/gone-skill"},{"path":"/elsewhere/skills/mine"}]}\n' "$repo_root" >"$target_n/skills.json"
+printf '{"entries":[{"path":"%s/plugins/macos-plugin/skills/gone-skill"},{"path":"%s/plugins/gone-plugin/skills/gone-skill"},{"path":"/no-checkout/plugins/git-plugin/skills/gone-skill"},{"path":"/elsewhere/skills/mine"}]}\n' "$repo_root" "$repo_root" >"$target_n/skills.json"
 bash "$configure" "$target_n" --skill macos-plugin/macos-disk-usage >/dev/null
 assert "a deleted skill is pruned and the user's own entry stays" \
   "$(! grep -q gone-skill "$target_n/skills.json" && grep -q /elsewhere/skills/mine "$target_n/skills.json" && echo true || echo false)"

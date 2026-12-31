@@ -15,7 +15,7 @@
 #   Each --skill registers (or removes) one skill directory. agy loads an entry
 #   that points at a single skill (checked with `agy plugin validate`, 1.6.5).
 #   A setup of only single skills records an empty scope, so `just harness-sync`
-#   does not widen it.
+#   does not widen it. Registering its plugin replaces a skill's own entry.
 set -euo pipefail
 
 config_script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -94,11 +94,8 @@ echo "SKILLS=${config_skills[*]:-none}"
 # Read the scope before the edit below changes what it may be inferred from.
 if [ "$config_skills_only" -eq 1 ]; then
     config_scope="$(agy_scope_prior "$config_target" "$config_repo_root" skills)"
-    if [ "$config_scope" = new ]; then
-        config_scope=""
-        agy_scope_write "$config_target" agents ""
-        agy_scope_write "$config_target" hooks ""
-    fi
+    # agents and hooks follow the empty skills scope until plugins are added.
+    if [ "$config_scope" = new ]; then config_scope=""; fi
 else
     config_scope="$(agy_scope_after "$config_target" "$config_repo_root" skills "$config_action" ${config_plugins[@]+"${config_plugins[@]}"})"
 fi
@@ -169,6 +166,13 @@ def is_single_skill(path):
     return isinstance(path, str) and str(Path(path).parent) in plugin_dirs
 
 
+def dead_single_skill(path):
+    # Also one whose whole plugin directory, or whose checkout, is gone.
+    if not isinstance(path, str) or Path(path).is_dir():
+        return False
+    return is_single_skill(path) or dead_skills_path(str(Path(path).parent), repo_root)
+
+
 def removed(path):
     # Removing a plugin also removes its skills that were registered one by one.
     return path in mp_set or path in skill_paths or (is_single_skill(path) and str(Path(path).parent) in mp_set)
@@ -179,6 +183,10 @@ if action == "remove":
     new_entries = [e for e in existing_entries if isinstance(e, dict) and not removed(e.get("path"))]
     current_data["entries"] = new_entries
     skills_json_path.write_text(json.dumps(current_data, indent=2) + "\n", encoding="utf-8")
+    kept_paths = {e.get("path") for e in new_entries}
+    for skill_path in skill_paths:
+        if str(Path(skill_path).parent) in kept_paths:
+            print(f"STILL_COVERED={skill_path} (its whole plugin is registered)")
     print(f"REMOVED_ENTRIES={len(existing_entries) - len(new_entries)}")
     print(f"REMAINING_ENTRIES={len(new_entries)}")
 else:
@@ -200,8 +208,8 @@ else:
     kept_entries = []
     for entry in new_entries:
         path = entry.get("path") if isinstance(entry, dict) else None
-        gone_skill = is_single_skill(path) and not Path(path).is_dir()
-        if gone_skill or (path not in plugin_dirs and dead_skills_path(path, repo_root)):
+        covered = is_single_skill(path) and str(Path(path).parent) in existing_paths
+        if covered or dead_single_skill(path) or (path not in plugin_dirs and dead_skills_path(path, repo_root)):
             print(f"PRUNED_PATH={path}")
         else:
             kept_entries.append(entry)
