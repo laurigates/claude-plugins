@@ -1032,6 +1032,10 @@ def test_unstamped_command_hook_wrapper_still_classifies():
         "REMINDER: Use the Edit tool instead of 'sed -i'.": "hook:bash-antipatterns:sed-inplace",
         # 2026-W52: 3 of the 4 unclassified hook blocks.
         "REMINDER: Parsing test output with grep chains is fragile. Better alternatives:": "hook:bash-antipatterns:test-grep-chain",
+        # 2026-W53: 7 of the 14 unclassified hook blocks.
+        "REMINDER: Use HEREDOC directly in git commit:\n\ngit commit -m \"$(cat <<'EOF'\ntype(scope): description\n": "hook:bash-antipatterns:commit-heredoc",
+        # cat-write has no detector key: unstamped, it must still reach `:other`.
+        "REMINDER: Use the Write tool instead of 'cat > file' to create files. The Write tool is the proper way to write file contents.": "hook:bash-antipatterns:other",
         "Some unrelated hook said no.": "hook:unclassified",
     }
     for body, expected in cases.items():

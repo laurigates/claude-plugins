@@ -232,6 +232,8 @@ _UNSTAMPED_BA_NEEDLES = (
     "instead of 'awk'",
     "piping network content directly to a shell",
     "parsing test output with grep chains",
+    "use heredoc directly in git commit",
+    "use the write tool instead of",
 )
 
 
