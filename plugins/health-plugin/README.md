@@ -106,6 +106,7 @@ one document shape, and each check names the kinds it applies to explicitly:
 | `always_loaded_budget` | WARN | rule, claude_md | The every-turn surface creeping past its ceiling |
 | `review_staleness` | WARN | all four | An artifact's text changed after its declared `reviewed:` date. The last change is the oldest commit in the unbroken run whose copy of the file is identical to the newest one, following renames, so a pure move (`R100`) or a mode change does not re-date it |
 | `shallow_clone` | WARN | all four | Documents `review_staleness` skipped because their last-change date is a shallow-clone boundary commit (the clone depth, not the history); unshallow the clone to evaluate them |
+| `corpus_index_stale` | ERROR | all four | `--index` only: the shared index is absent, damaged, or older than a file the semantic tier reads, so that tier did not run |
 | `frontmatter_coverage` | INFO | rule | Rules with no `reviewed:` date, so staleness cannot be tracked. Stamp each with the date its text last changed (`git log --follow`), not the date of a bulk move. The stamping commit then becomes the rule's last change, so any date more than 120 days (`STALE_DAYS`) old trips `review_staleness` once that commit lands |
 
 `duplicate_claude_md_lexical` is INFO rather than WARN because a CLAUDE.md pair
@@ -163,6 +164,15 @@ config-drift.py --fast --no-embed --format=json    # 0.33s, pure stdlib, no git 
 config-drift.py --format=report                    # + embeddings, scheduled use
 ```
 
+**Shared index.** `--write-index` embeds all four kinds and writes `corpus.jsonl`,
+`vectors.f32` and `meta.json` to one directory per `--root`
+(`$XDG_CACHE_HOME/claude-plugins-corpus-index/<hash>/`, or `--index-dir`).
+`--index` reads the vectors from there instead of loading a model, and the pi /
+OpenCode adapters read the same files. Each document's SHA-256 is compared with
+the file on disk first: any difference is `corpus_index_stale` with
+`SEMANTIC_PASS=stale`, never a clean result. The layout and its reasons are in
+`scripts/lib/corpus_index.py`; `just corpus-index` builds it in this repo.
+
 `--fast` reads cached last-change dates only; the cache is keyed by **content
 hash**, never mtime, so it cannot go stale and cannot be invalidated by a
 checkout that rewrites timestamps.
@@ -199,7 +209,7 @@ a committed, reviewed file at `plugins/health-plugin/config-drift-waivers.json`,
 
 A relative path resolves against `--root`, which is what makes the committed
 file mean the same thing on a CI runner; absolute and `~/` paths are unchanged.
-Seven kinds are aggregates or probe-health signals with no file to hash, and are
+Eight kinds are aggregates or probe-health signals with no file to hash, and are
 declared unwaivable in `WAIVER_EXEMPT_KINDS` with their reasons.
 
 Hashes are never written by hand. `--format=waivers` prints a draft entry, hash

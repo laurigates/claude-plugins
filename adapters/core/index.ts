@@ -13,6 +13,7 @@ export {
   loadCache,
   saveCache,
 } from "./cache.ts";
+export { corpusIndexDir, loadCorpusVectors } from "./corpus-index.ts";
 export {
   DEFAULT_DIMENSIONS,
   DEFAULT_ENDPOINT,
@@ -23,7 +24,7 @@ export {
   embedBatch,
   embedDocuments,
   embedQuery,
-  PREFIX_SCHEME,
+  modelDefaults,
   prefixSchemeString,
   probeEndpoint,
   QUERY_PREFIX,

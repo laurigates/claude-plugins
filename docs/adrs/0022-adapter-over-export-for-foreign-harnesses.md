@@ -229,6 +229,16 @@ refuted gate constructions now live in `adapters/CUTOVER.md` — previously they
 existed only in an ephemeral scratchpad while shipped source cited them as
 "DESIGN §5.6".
 
+## Amendment (2026-12-31) — one embedding model and a shared index
+
+The default model is bge-small-en-v1.5 (384 dimensions, no task prefixes), the
+one `config-drift.py` already used, and the gate is refrozen on it
+(`adapters/CUTOVER.md`). The adapter can also read document vectors from an
+index `config-drift.py` writes, after checking each skill's content hash; it
+falls back to embedding the corpus itself, and to BM25 without ollama. The
+interface is three files, so the no-build TypeScript and the single-file Python
+script stay as they are ([#2529](https://github.com/laurigates/claude-plugins/issues/2529)).
+
 ## References
 
 - `adapters/CUTOVER.md` — the cutover gate procedure, frozen threshold, and

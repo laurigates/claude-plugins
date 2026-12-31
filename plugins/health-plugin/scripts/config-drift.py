@@ -50,6 +50,7 @@ from pathlib import Path
 # `lib.probe`, not `probe`: sys.path[0] is this script's directory, and PEP 420
 # implicit namespace packages resolve the dotted form from there. Do not add an
 # __init__.py and do not touch sys.path.
+from lib import corpus_index
 from lib.probe import (
     Finding,
     Waivers,
@@ -64,6 +65,11 @@ INSTALLED_PLUGINS = Path.home() / ".claude" / "plugins" / "installed_plugins.jso
 SKIP_PARTS = {"node_modules", "dist", "worktrees", ".git", "__pycache__", "tmp"}
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 EMBED_CHARS = 2000
+# What one vector is computed from, and the task prefixes the model takes (none).
+# Both are recorded in the shared index (lib/corpus_index.py), whose readers
+# refuse vectors made from another text.
+EMBED_TEXT = f"title\\ndescription\\nbody[:{EMBED_CHARS}]"
+EMBED_PREFIXES = "/"
 
 # Scope sentinel for the kinds that are NOT promotable. A skill and an agent are
 # namespaced by their plugin, not scoped to a directory tree, so "promote it to
@@ -124,6 +130,7 @@ WAIVER_EXEMPT_KINDS = {
     "agent_discovery_misfire": "the probe misfired; waiving it would hide a broken run",
     "coverage_metric_broken": "the metric failed its own control; waiving it would hide that",
     "semantic_pass_unavailable": "the expensive tier did not run; waiving it would report a pass that never happened",
+    "corpus_index_stale": "the semantic pass did not run; waiving it would report a pass that never happened",
     "shallow_clone": "staleness was not evaluated for these files; waiving it would hide a check that never ran",
 }
 
@@ -1763,6 +1770,21 @@ def _ancestor_scope(parent: dict, child: dict) -> bool:
     return cs.startswith(ps + "/")
 
 
+def _embed_text(it: dict) -> str:
+    """The text a document's vector is computed from; `EMBED_TEXT` names it."""
+    return f"{it['title']}\n{it.get('desc', '')}\n{it['body'][:EMBED_CHARS]}"
+
+
+def _index_matrix(items, index: dict, root: Path):
+    """`_embed_matrix`, but from an index `main` has already found fresh."""
+    import numpy as np
+
+    vectors, problems = corpus_index.rows_for(index, items, root)
+    if problems:
+        raise corpus_index.IndexUnusable(problems[0])
+    return np.array(vectors, dtype="float32")
+
+
 def _embed_matrix(items, cache_path: Path):
     """Normalized embedding vectors for `items`, warmed through the disk cache.
 
@@ -1804,10 +1826,7 @@ def _embed_matrix(items, cache_path: Path):
     # input to the vector. Keyed on text alone, swapping the model served the
     # previous model's vectors and every cosine was then computed across two
     # embedding spaces -- the same defect one level up, and silent.
-    embed_texts = [
-        f"{it['title']}\n{it.get('desc', '')}\n{it['body'][:EMBED_CHARS]}"
-        for it in items
-    ]
+    embed_texts = [_embed_text(it) for it in items]
     keys = [sha(f"{EMBED_MODEL}\n{t}") for t in embed_texts]
     need: dict[str, str] = {k: t for k, t in zip(keys, embed_texts) if k not in cache}
     if need:
@@ -1823,8 +1842,8 @@ def _embed_matrix(items, cache_path: Path):
     return vecs
 
 
-def cosine_sim_fn(items, cache_path: Path):
-    """A `sim(a, b) -> float` callable over `items`, backed by the embed cache.
+def cosine_sim_fn(items, matrix_fn):
+    """A `sim(a, b) -> float` callable over `items`; `matrix_fn` gives the vectors.
 
     The promotion pass filters on rank, ancestry and length BEFORE it needs a
     score, so a lazy per-pair dot product is both cheaper and smaller than the
@@ -1833,7 +1852,7 @@ def cosine_sim_fn(items, cache_path: Path):
     in this corpus can be byte-identical (that is precisely the promotion shape
     being looked for), so a content hash is not a unique row key here.
     """
-    vecs = _embed_matrix(items, cache_path)
+    vecs = matrix_fn(items)
     row = {id(it): i for i, it in enumerate(items)}
 
     def sim(a: dict, b: dict) -> float:
@@ -1871,10 +1890,10 @@ def fixture_sim_fn(fixture_path: Path):
     return sim
 
 
-def check_semantic_dupes(items, waivers, cache_path: Path) -> list[Finding]:
+def check_semantic_dupes(items, waivers, matrix_fn) -> list[Finding]:
     import numpy as np
 
-    vecs = _embed_matrix(items, cache_path)
+    vecs = matrix_fn(items)
     sim = vecs @ vecs.T
     out = []
     for i, j in zip(*np.triu_indices(len(items), k=1)):
@@ -1942,7 +1961,7 @@ def emit_calibration(corpus, cache_path: Path, root: Path) -> None:
     removes anyway.
     """
     docs = [d for k in PROMOTION_KINDS for d in corpus[k]]
-    sim = cosine_sim_fn(docs, cache_path)
+    sim = cosine_sim_fn(docs, lambda items: _embed_matrix(items, cache_path))
 
     raw: dict[str, list[float]] = {}
     novel: dict[str, list[float]] = {}
@@ -2137,9 +2156,25 @@ def main() -> int:
         action="store_true",
         help="dev-only: print the promotion-band distribution and exit. Needs the model.",
     )
+    ap.add_argument(
+        "--write-index",
+        action="store_true",
+        help="embed all four kinds, write the shared index (lib/corpus_index.py) and exit",
+    )
+    ap.add_argument(
+        "--index",
+        action="store_true",
+        help="semantic tier: read the shared index instead of a model; a stale one is an error",
+    )
+    ap.add_argument(
+        "--index-dir",
+        help="shared index directory (default: one per --root under $XDG_CACHE_HOME)",
+    )
     # Hidden: a TEST SEAM, not an operator flag. See `fixture_sim_fn`.
     ap.add_argument("--sim-fixture", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.index and args.no_embed:
+        ap.error("--index selects the semantic tier's vectors; --no-embed turns it off")
 
     root = Path(args.root).expanduser().resolve()
     if not root.is_dir():
@@ -2149,6 +2184,29 @@ def main() -> int:
     corpus, unreadable, templates_excluded, agent_dirs = collect(root)
     if args.calibrate:
         emit_calibration(corpus, Path(args.cache).expanduser(), root)
+        return 0
+    index_dir = (
+        Path(args.index_dir).expanduser()
+        if args.index_dir
+        else corpus_index.default_dir(root)
+    )
+    if args.write_index:
+        docs = [d for kind in corpus.values() for d in kind]
+        meta = corpus_index.write(
+            index_dir,
+            root,
+            docs,
+            _embed_matrix(docs, Path(args.cache).expanduser()),
+            model=EMBED_MODEL,
+            prefix_scheme=EMBED_PREFIXES,
+            embed_text=EMBED_TEXT,
+        )
+        print("=== CORPUS INDEX ===")
+        print(f"INDEX_DIR={index_dir}")
+        for key in ("documents", "model", "dimensions", "built_at"):
+            print(f"{key.upper()}={meta[key]}")
+        print("STATUS=OK")
+        print("=== END CORPUS INDEX ===")
         return 0
     rules = corpus["rule"]
     skills = corpus["skill"]
@@ -2221,7 +2279,42 @@ def main() -> int:
             "hierarchies_declared": declared,
         }
 
-    if not args.no_embed:
+    # `--index`: every document either semantic check reads must be in the index
+    # with the bytes that are on disk now. Otherwise the pass does not run and
+    # that is an ERROR: a sweep over stale vectors would read as a clean corpus.
+    semantic_pass = "off" if args.no_embed else "on"
+    index = None
+    if args.index:
+        needed = [
+            d
+            for k in dict.fromkeys(SEMANTIC_KINDS + PROMOTION_KINDS)
+            for d in corpus[k]
+        ]
+        try:
+            index = corpus_index.load(
+                index_dir, model=EMBED_MODEL, embed_text=EMBED_TEXT
+            )
+            _, problems = corpus_index.rows_for(index, needed, root)
+        except corpus_index.IndexUnusable as exc:
+            problems = [str(exc)]
+        if problems:
+            semantic_pass = "stale"
+            more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+            findings.append(
+                Finding(
+                    "error",
+                    "corpus_index_stale",
+                    f"semantic pass skipped, shared index out of date: "
+                    f"{problems[0]}{more}. Rebuild it with --write-index",
+                )
+            )
+
+    def matrix_fn(items):
+        if index is not None:
+            return _index_matrix(items, index, root)
+        return _embed_matrix(items, Path(args.cache).expanduser())
+
+    if semantic_pass == "on":
         try:
             # SEMANTIC_KINDS, not `rules + skills` spelled out: the exclusion of
             # agents and CLAUDE.md is a calibration decision (see the constant),
@@ -2230,7 +2323,7 @@ def main() -> int:
             findings += check_semantic_dupes(
                 [d for k in SEMANTIC_KINDS for d in corpus[k]],
                 waivers,
-                Path(args.cache).expanduser(),
+                matrix_fn,
             )
             # PROMOTION_KINDS is a DIFFERENT set from SEMANTIC_KINDS, so this is
             # a second embedding pass rather than a filter over the first. It is
@@ -2240,7 +2333,7 @@ def main() -> int:
             if not args.sim_fixture:
                 promo, considered, declared = check_promotion_candidates(
                     promotable,
-                    cosine_sim_fn(promotable, Path(args.cache).expanduser()),
+                    cosine_sim_fn(promotable, matrix_fn),
                     waivers,
                 )
                 findings += promo
@@ -2332,7 +2425,7 @@ def main() -> int:
         "waivers_active": len(waivers),
         "waivers_matched": waivers.matched,
         "waivers_skipped": len(waivers.problems),
-        "semantic_pass": "off" if args.no_embed else "on",
+        "semantic_pass": semantic_pass,
         # Present only when the promotion pass ran -- see the comment above
         # `promotion_counts`. PROMOTION_PAIRS_CONSIDERED is the pair UNIVERSE
         # (both kinds promotable, neither rank None), counted BEFORE the tie

@@ -4,11 +4,12 @@
  * - POST {endpoint}/api/embed with {"model", "input": string[]} — batch is
  *   native; response `embeddings: number[][]` in input order (always
  *   array-of-arrays). Never the legacy /api/embeddings (superseded).
- * - Task prefixes are mandatory for nomic-embed-text: corpus texts embed as
- *   `search_document: <text>`, queries as `search_query: <text>`. That is the
- *   default "nomic" scheme; "none" sends raw text for prefix-free models such
- *   as bge-small-en-v1.5. The prefix scheme string is part of the cache key
- *   so a prefix change invalidates.
+ * - Task prefixes: the default bge-small-en-v1.5 takes raw text (scheme
+ *   "none"). nomic-embed-text needs `search_document: <text>` for the corpus
+ *   and `search_query: <text>` for queries (scheme "nomic"). The prefix scheme
+ *   string is part of the cache key so a prefix change invalidates.
+ * - `modelDefaults` supplies the width and scheme a model needs, so a config
+ *   that names only `model` still gets matching vectors.
  * - Fallback contract: fetch rejection (ECONNREFUSED etc.), non-2xx status,
  *   JSON `error` body (e.g. model not pulled), or AbortSignal.timeout expiry
  *   all signal "embeddings unavailable" — the index degrades to BM25-only.
@@ -17,13 +18,28 @@
 import type { PrefixSchemeName } from "./types.ts";
 
 export const DEFAULT_ENDPOINT = "http://localhost:11434";
-export const DEFAULT_MODEL = "nomic-embed-text";
-export const DEFAULT_DIMENSIONS = 768;
+/** The model config-drift.py runs through fastembed, as a GGUF ollama can pull (#2529). */
+export const DEFAULT_MODEL = "hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16";
+export const DEFAULT_DIMENSIONS = 384;
 
 export const DOCUMENT_PREFIX = "search_document: ";
 export const QUERY_PREFIX = "search_query: ";
 
-export const DEFAULT_PREFIX_SCHEME: PrefixSchemeName = "nomic";
+export const DEFAULT_PREFIX_SCHEME: PrefixSchemeName = "none";
+
+/**
+ * Width and prefix scheme for a model name; the tag is ignored. Any model
+ * other than nomic-embed-text gets the defaults, and a different real width
+ * then degrades the index to BM25-only unless `dimensions` is set.
+ */
+export function modelDefaults(model: string): {
+  dimensions: number;
+  prefixScheme: PrefixSchemeName;
+} {
+  return /(^|\/)nomic-embed-text(:|$)/.test(model)
+    ? { dimensions: 768, prefixScheme: "nomic" }
+    : { dimensions: DEFAULT_DIMENSIONS, prefixScheme: DEFAULT_PREFIX_SCHEME };
+}
 
 const PREFIXES: Record<PrefixSchemeName, { document: string; query: string }> = {
   nomic: { document: DOCUMENT_PREFIX, query: QUERY_PREFIX },
@@ -33,15 +49,12 @@ const PREFIXES: Record<PrefixSchemeName, { document: string; query: string }> = 
 /**
  * The scheme as recorded in the cache key and in eval provenance; derived
  * from the actual prefixes so any prefix edit auto-invalidates cached vectors
- * (one source of truth). "nomic" yields the string tasks.json froze.
+ * (one source of truth). "none" yields "/", the string tasks.json froze.
  */
 export function prefixSchemeString(scheme: PrefixSchemeName = DEFAULT_PREFIX_SCHEME): string {
   const { document, query } = PREFIXES[scheme];
   return `${document}/${query}`;
 }
-
-/** The default ("nomic") scheme string. */
-export const PREFIX_SCHEME = prefixSchemeString("nomic");
 
 /** 15 s on the initial probe (embed one short string at build; handles Ollama cold-load). */
 export const PROBE_TIMEOUT_MS = 15_000;
@@ -52,12 +65,12 @@ export interface EmbedOptions {
   endpoint: string;
   model: string;
   dimensions?: number;
-  /** Default "nomic". */
+  /** Default: what `modelDefaults(model)` says. */
   prefixScheme?: PrefixSchemeName;
 }
 
 function prefixesFor(opts: EmbedOptions): { document: string; query: string } {
-  return PREFIXES[opts.prefixScheme ?? DEFAULT_PREFIX_SCHEME];
+  return PREFIXES[opts.prefixScheme ?? modelDefaults(opts.model).prefixScheme];
 }
 
 /** Thrown on any unavailability condition; callers degrade to BM25-only. */

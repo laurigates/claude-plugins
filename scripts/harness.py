@@ -62,7 +62,7 @@ INSTALL_HINT = {
 }
 # The adapters' own defaults (adapters/core/embeddings.ts).
 EMBED_ENDPOINT = "http://localhost:11434"
-EMBED_MODEL = "nomic-embed-text"
+EMBED_MODEL = "hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16"
 # The first OpenCode 1 that loads a plugin with a default export object.
 OC_MIN_VERSION = "1.18.29"
 OC_RECEIPT = ".claude-plugins-opencode-receipt"

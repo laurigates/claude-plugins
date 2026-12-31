@@ -205,6 +205,18 @@ brand-assets:
 config-drift-semantic *args:
     uv run --script ./plugins/health-plugin/scripts/config-drift.py --format=report --waivers plugins/health-plugin/config-drift-waivers.json "$@"
 
+# Embed every rule, skill, agent and CLAUDE.md of this checkout into the shared
+# corpus index (#2529): corpus.jsonl, vectors.f32 and meta.json in
+# $XDG_CACHE_HOME/claude-plugins-corpus-index/<hash of the checkout path>/. The
+# pi / OpenCode adapters then need ollama for the query only, and `just
+# config-drift-semantic --index` needs no model. Both refuse an index that no
+# longer matches the files on disk, so rerun this after a pull. About a minute
+# and a half on 4 CPU cores with nothing cached; later runs embed only what changed.
+# Build the shared embedding index the adapters and config-drift read
+[group: "lint"]
+corpus-index *args:
+    uv run --script ./plugins/health-plugin/scripts/config-drift.py --write-index "$@"
+
 # Re-derive the T_PROMOTE distribution over a corpus (dev-only; see the
 # constant's comment for the numbers this produced on 2026-08-29). Point --root
 # at a wider tree to calibrate against it: `just config-drift-calibrate --root ~/repos`

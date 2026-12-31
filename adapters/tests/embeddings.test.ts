@@ -11,11 +11,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CACHE_FILE_VERSION, cacheFilePath, loadCache, saveCache } from "../core/cache.ts";
 import {
+  DEFAULT_MODEL,
   EmbedUnavailableError,
   embedBatch,
   embedDocuments,
   embedQuery,
-  PREFIX_SCHEME,
+  modelDefaults,
   PROBE_TIMEOUT_MS,
   prefixSchemeString,
   probeEndpoint,
@@ -88,11 +89,12 @@ afterAll(() => {
 const opts = () => ({ endpoint, model: "mock-embed", dimensions: DIMS });
 
 describe("prefix correctness", () => {
-  test("documents are sent with search_document: and queries with search_query:", async () => {
+  test("scheme `nomic` sends search_document: for documents and search_query: for queries", async () => {
     state.mode = "ok";
     state.receivedInputs = [];
-    await embedDocuments(["alpha skill", "beta skill"], opts());
-    await embedQuery("do the thing", opts());
+    const nomic = { ...opts(), prefixScheme: "nomic" as const };
+    await embedDocuments(["alpha skill", "beta skill"], nomic);
+    await embedQuery("do the thing", nomic);
     expect(state.receivedInputs[0]).toEqual([
       "search_document: alpha skill",
       "search_document: beta skill",
@@ -102,10 +104,10 @@ describe("prefix correctness", () => {
 
   // #2529: bge-small-en-v1.5 takes no task prefixes, so measuring it with
   // nomic's `search_document: ` would compare a mis-fed model.
-  test("prefix scheme `none` sends raw text for documents, queries, and the probe", async () => {
+  test("the default sends raw text for documents, queries, and the probe", async () => {
     state.mode = "ok";
     state.receivedInputs = [];
-    const raw = { ...opts(), prefixScheme: "none" as const };
+    const raw = opts();
     await embedDocuments(["alpha skill", "beta skill"], raw);
     await embedQuery("do the thing", raw);
     expect(await probeEndpoint(raw)).toBe(true);
@@ -116,10 +118,22 @@ describe("prefix correctness", () => {
     ]);
   });
 
-  test("the nomic scheme string is unchanged (tasks.json's frozen prefix_scheme) and `none` differs", () => {
+  test("scheme strings: the default is `none`, the form tasks.json froze", () => {
+    expect(prefixSchemeString()).toBe("/");
+    expect(prefixSchemeString("none")).toBe("/");
     expect(prefixSchemeString("nomic")).toBe("search_document: /search_query: ");
-    expect(prefixSchemeString("nomic")).toBe(PREFIX_SCHEME);
-    expect(prefixSchemeString("none")).not.toBe(PREFIX_SCHEME);
+  });
+
+  // A pi or OpenCode config can set `model` but not the width or the scheme,
+  // so a config that still names nomic must get nomic's.
+  test("modelDefaults: nomic keeps 768 and its prefixes, anything else gets the bge defaults", () => {
+    const nomic = { dimensions: 768, prefixScheme: "nomic" as const };
+    const bge = { dimensions: 384, prefixScheme: "none" as const };
+    expect(modelDefaults("nomic-embed-text")).toEqual(nomic);
+    expect(modelDefaults("nomic-embed-text:latest")).toEqual(nomic);
+    expect(modelDefaults("library/nomic-embed-text:v1.5")).toEqual(nomic);
+    expect(modelDefaults("nomic-embed-text-v2-moe")).toEqual(bge);
+    expect(modelDefaults(DEFAULT_MODEL)).toEqual(bge);
   });
 });
 
@@ -239,7 +253,7 @@ describe("hybrid happy path", () => {
     expect(newBatches).toEqual([]);
   });
 
-  test("switching the prefix scheme to `none` is a cache miss that re-embeds raw text", async () => {
+  test("switching the prefix scheme is a cache miss that re-embeds the corpus", async () => {
     state.mode = "ok";
     const freshCache = mkdtempSync(join(tmpdir(), "adapters-embed-cache3-"));
     const embed = { endpoint, model: "mock-embed", dimensions: DIMS };
@@ -248,19 +262,19 @@ describe("hybrid happy path", () => {
     state.receivedInputs = [];
     const index = await buildIndex({
       repoRoot: fixtureRoot,
-      embed: { ...embed, prefixScheme: "none" },
+      embed: { ...embed, prefixScheme: "nomic" },
       cacheDir: freshCache,
     });
     expect(index.mode).toBe("hybrid");
-    expect(index.embeddingInfo()?.prefixScheme).toBe(prefixSchemeString("none"));
+    expect(index.embeddingInfo()?.prefixScheme).toBe(prefixSchemeString("nomic"));
     const batches = state.receivedInputs.filter((batch) => batch.length > 1);
     expect(batches).toHaveLength(1);
     expect(batches[0]).toHaveLength(4);
-    expect(batches[0]?.some((text) => text.startsWith("search_document: "))).toBe(false);
+    expect(batches[0]?.every((text) => text.startsWith("search_document: "))).toBe(true);
 
     state.receivedInputs = [];
     await index.search("commit staged changes", 3);
-    expect(state.receivedInputs).toEqual([["commit staged changes"]]);
+    expect(state.receivedInputs).toEqual([["search_query: commit staged changes"]]);
   });
 });
 
@@ -275,8 +289,8 @@ describe("plugin-filtered builds and the cache", () => {
       .filter((text) => !text.endsWith("probe"))
       .sort();
   const GAMMA_DOCS = [
-    "search_document: folded-description Render architecture diagrams from text sources. Use when documenting system topology.",
-    "search_document: quoted-description Debug HTTP APIs: trace requests, inspect headers. Use when a request fails: check status first.",
+    "folded-description Render architecture diagrams from text sources. Use when documenting system topology.",
+    "quoted-description Debug HTTP APIs: trace requests, inspect headers. Use when a request fails: check status first.",
   ];
 
   test("a filtered build indexes and embeds only the named plugins", async () => {
