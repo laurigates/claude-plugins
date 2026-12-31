@@ -1,7 +1,7 @@
 ---
 created: 2025-12-16
-modified: 2026-12-22
-reviewed: 2026-12-22
+modified: 2026-12-30
+reviewed: 2026-12-30
 name: playwright-testing
 description: "Playwright E2E testing — cross-browser, visual regression, API testing, mobile emulation. Use when writing E2E tests or setting up automated UI testing for web apps."
 user-invocable: false
@@ -158,6 +158,8 @@ Set `['html', { open: 'never' }]` or pass another `--reporter`.
 For detailed examples, advanced patterns, and best practices, see [REFERENCE.md](REFERENCE.md).
 
 Testing a WebGL app (CesiumJS, three.js, MapLibre) on a GPU-less CI runner: see [WebGL Apps in GPU-less CI](REFERENCE.md#webgl-apps-in-gpu-less-ci) for the SwiftShader flags, the lhci `chromeFlags` string trap, and frame-rate capping.
+
+A test that fails only on a slow CI runner: see [Fails only on a slow CI runner](REFERENCE.md#fails-only-on-a-slow-ci-runner) for reproducing it with a CPU limit.
 
 ## References
 

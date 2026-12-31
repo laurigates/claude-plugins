@@ -485,6 +485,33 @@ At ~140 ms (local) to ~500 ms (CI) per frame, a render loop that redraws while t
 
 Apply such a cap only in the CI measurement build, record it alongside the renderer, and treat the resulting performance numbers as a CI-to-CI trend, not as what users with a GPU see.
 
+### Software frames can starve clicks
+
+The same loop blocks input: clicks on visible, enabled controls time out on a slow
+runner and pass locally. Cap the frame rate in the shared fixture, only when the
+renderer is a software one, so that a local GPU run stays uncapped:
+
+```typescript
+export const test = base.extend<{ softwareFrameCap: boolean; frameCap: void }>({
+  softwareFrameCap: [true, { option: true }],
+  frameCap: [
+    async ({ page, softwareFrameCap }, use) => {
+      if (softwareFrameCap) await page.addInitScript(capSoftwareFrames);
+      await use();
+    },
+    { auto: true },
+  ],
+});
+```
+
+`capSoftwareFrames` stands for the app-specific part: when the viewer is created, read
+`UNMASKED_RENDERER_WEBGL` and set its frame rate if the name matches
+`/swiftshader|llvmpipe/i` (CesiumJS: `viewer.targetFrameRate = 0.5`).
+
+Tiles load more slowly under the cap, so a test that waits for all of them opts out with
+`test.use({ softwareFrameCap: false })`. In one CesiumJS suite the capped shard took
+124 s and passed; without the cap it took 816 s and failed.
+
 ## Best Practices
 
 ### Use Built-in Locators
@@ -569,6 +596,32 @@ bunx playwright test --repeat-each=10
 # Retry failed tests
 bunx playwright test --retries=3
 ```
+
+#### Fails only on a slow CI runner
+
+Reproduce the slowness before changing the test. Raised timeouts and retries hide the cause.
+
+1. **Group the failures** by error text and location, over all shards. A click or
+   hover that times out although the log says the element is `visible, enabled and
+   stable` points at a blocked main thread, not at the locator.
+2. **Compare the same shard's duration** in a passing and a failing run. A shard
+   that takes several times longer ran on a starved machine.
+3. **Limit the CPU** in the Playwright image of the project's own release:
+
+   ```bash
+   docker run --rm --ipc=host --cpus=1 -e CI=true -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v<version>-noble node node_modules/@playwright/test/cli.js test <spec> --retries=0 --repeat-each=3
+   ```
+
+   Run it again with `--cpus=2` as the control. If only one CPU fails, the cause is
+   load. A dev server on the host is not on the container's `localhost`.
+4. **Find what holds the main thread.** For a page that draws WebGL in software, cap
+   its frame rate in the test fixture: [Software frames can starve clicks](#software-frames-can-starve-clicks).
+   For a click that lands beside a moving element, read the trace: `trace.zip` holds
+   `.trace` files with one JSON object per line, so a script can list each action's
+   time and the element's position before and after it. Wait for the animation to
+   finish instead of a fixed time.
+5. **Fix it in the shared fixture, not per spec.** The specs that did not fail this
+   time run on the same starved machine. Let the exception opt out with `test.use()`.
 
 ### Element Not Found
 
