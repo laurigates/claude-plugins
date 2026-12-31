@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.71.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.2...agent-patterns-plugin-v2.71.0) (2026-12-31)
+
+
+### Features
+
+* **agent-patterns-plugin:** add cloud-session-handoff skill ([#4276](https://github.com/laurigates/claude-plugins/issues/4276)) ([bf1e7d2](https://github.com/laurigates/claude-plugins/commit/bf1e7d28aa1e4fecdbb43fae04d776e8158faf8e))
+
 ## [2.70.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.1...agent-patterns-plugin-v2.70.2) (2026-12-31)
 
 

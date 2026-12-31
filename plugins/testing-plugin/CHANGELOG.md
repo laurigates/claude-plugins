@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.2...testing-plugin-v3.34.3) (2026-12-31)
+
+
+### Documentation
+
+* **testing-plugin:** diagnose Playwright failures on slow CI runners ([#4282](https://github.com/laurigates/claude-plugins/issues/4282)) ([c487ec6](https://github.com/laurigates/claude-plugins/commit/c487ec69ceca0daffddd614361414efbd8269b25))
+
 ## [3.34.2](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.1...testing-plugin-v3.34.2) (2026-12-31)
 
 

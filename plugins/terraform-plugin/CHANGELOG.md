@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.8.4...terraform-plugin-v1.9.0) (2026-12-31)
+
+
+### Features
+
+* **terraform-plugin:** append the version marker to block messages ([2b7067b](https://github.com/laurigates/claude-plugins/commit/2b7067be0410124ae9b5abec2ef23a183b803883)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [1.8.4](https://github.com/laurigates/claude-plugins/compare/terraform-plugin-v1.8.3...terraform-plugin-v1.8.4) (2026-12-24)
 
 

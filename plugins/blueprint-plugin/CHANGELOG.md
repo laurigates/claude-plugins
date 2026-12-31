@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.54.0](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.53.0...blueprint-plugin-v3.54.0) (2026-12-31)
+
+
+### Features
+
+* **blueprint-plugin:** append the version marker to block messages ([4cdfe9a](https://github.com/laurigates/claude-plugins/commit/4cdfe9a2614dcd2260ba355657c84787ea7772f8)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [3.53.0](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.52.14...blueprint-plugin-v3.53.0) (2026-12-25)
 
 

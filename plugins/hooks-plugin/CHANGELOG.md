@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.29.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.29.0...hooks-plugin-v2.29.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** close merge-guard pipe gaps ([#4278](https://github.com/laurigates/claude-plugins/issues/4278)) ([22fd17a](https://github.com/laurigates/claude-plugins/commit/22fd17a14a1eba08399828962f894f03497daa2d))
+
 ## [2.29.0](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.28.0...hooks-plugin-v2.29.0) (2026-12-30)
 
 

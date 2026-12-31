@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.55.4](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.3...configure-plugin-v1.55.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **configure-plugin:** skip git-ignored files in check-readme-links ([0d5fd43](https://github.com/laurigates/claude-plugins/commit/0d5fd4398aa46a467bb9514ffeb387c8988aba21)), refs [#4266](https://github.com/laurigates/claude-plugins/issues/4266)
+* **configure-plugin:** sync feature-flag skills with upstream releases (a31013b025b6) ([#4290](https://github.com/laurigates/claude-plugins/issues/4290)) ([19198ca](https://github.com/laurigates/claude-plugins/commit/19198caeeee40e8906e5c19e5759fa8dd4c5662e))
+
+
+### Documentation
+
+* **configure-plugin:** describe the git file list without showing the command ([751032c](https://github.com/laurigates/claude-plugins/commit/751032c2681ff74e6a7625639d9d4c8750333683)), refs [#4266](https://github.com/laurigates/claude-plugins/issues/4266)
+
 ## [1.55.3](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.2...configure-plugin-v1.55.3) (2026-12-31)
 
 

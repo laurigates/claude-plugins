@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.24.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.23.0...feedback-plugin-v1.24.0) (2026-12-31)
+
+
+### Features
+
+* **feedback-plugin:** append the version marker to block messages ([0d2206a](https://github.com/laurigates/claude-plugins/commit/0d2206adfa54f9c909ba5f9e666fe43cd274ac8e)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
+
+### Bug Fixes
+
+* **feedback-plugin:** classify unstamped commit-heredoc reminder in friction parser ([#4263](https://github.com/laurigates/claude-plugins/issues/4263)) ([9e76037](https://github.com/laurigates/claude-plugins/commit/9e760376c8e3cef3728361a3166f572362d81a47)), refs [#3532](https://github.com/laurigates/claude-plugins/issues/3532)
+
 ## [1.23.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.22.0...feedback-plugin-v1.23.0) (2026-12-30)
 
 

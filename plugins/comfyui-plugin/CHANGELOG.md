@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.2...comfyui-plugin-v1.18.0) (2026-12-31)
+
+
+### Features
+
+* **comfyui-plugin:** scaffold packs with job timeouts and small runners ([11fc1b5](https://github.com/laurigates/claude-plugins/commit/11fc1b5655655978c0d66c1f7953b5239e703210))
+
 ## [1.17.2](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.1...comfyui-plugin-v1.17.2) (2026-12-31)
 
 
