@@ -421,12 +421,14 @@ glob, brace or zsh extglob (`-? x`, `{-R,x}`, `-@(R) x`), a variable command
 word in front of any merge route — `$GH pr merge`, `$GH api …/pulls/N/merge`,
 `$CURL -X PUT …/pulls/N/merge`, and any `$GH api graphql` call —
 xargs/parallel (they add arguments at run time), a shell
-reading its script from a pipe (`echo '…' | bash`) or a process substitution
+reading its script from a pipe (`echo '…' | bash`, `… | source /dev/stdin`) or a process substitution
 (`bash <(…)`, `source <(…)`, `bash < <(…)`, zsh `=(…)`), a call to a shell
 function defined in the same command (`f(){ "$@"; }; f gh pr merge 5`, a zsh
 anonymous `() { … } gh pr merge 5`, or a `gh()` function) whose arguments hold
 `merge`, a `pulls/N/merge` route, GraphQL or a `--prs` list — its body decides
-what runs, including an extra `-R` — nested shell text whose
+what runs, including an extra `-R`; a command made only of readers (`git
+show`, `diff`, `log`, `cat-file` or `blame`, `cat`, `head`, `tail`, `grep`,
+`wc`, `ls`) and functions that wrap one of them passes (#4243) — nested shell text whose
 quoting leaves a literal quote or a dangling `-R` (`bash -c "… \"-R\" x"`,
 `eval "… -R" "x"`), a GraphQL merge mutation (it names the PR by node id), a
 GraphQL query read from `@file`/`--input`, a variable, or stdin (a pipe, a
@@ -454,17 +456,30 @@ owns the `<<` is a pipeline stage (`cat <<'EOF' | bash`, `| xargs sh -c '{}'`),
 since the pipe may hand it to a shell (#3533).
 A pipe into a shell that runs a script file (`echo '{}' | bash script.sh`,
 `| bash -euo pipefail "$DIR/run.sh" arg 2>&1`) is only data for that script and
-passes (#4233). This is an allow-list; a shell the hook recognises right after
-the `|` in any other form stays denied as reading its script from the pipe. A
-newline between the `|` and the shell hides that shell from the check:
+passes (#4233). This is an allow-list; a shell in any other form stays denied
+as reading its script from the pipe. The hook looks for that shell past
+newlines and comments after the `|`, inside `( … )`, `{ …; }`, `if`, `while`,
+`until`, `for` and `case`, in a substitution or a `-c` text that inherits the
+pipe, as `$SHELL` or `$BASH`, and behind wrappers with options
+(`sudo -u ci env bash`, `timeout -s KILL 5 bash`) (#4243). It does not find a
+shell named by any other variable or a glob (`S=bash; … | $S`, `| /bin/b?sh`),
+started by a function (`f(){ bash; }; … | f`), by `sudo -s`, `ssh host` or
+`env -Sbash`, inside a zsh-only loop (`repeat`, `foreach`), fed the pipe as an
+argument (`| bash -c "$(cat)"`), or fed without a `|` (`bash < file`,
+`> >(bash)`). `bash -n file` does not read the pipe. Inside a loop or group,
+neither does a shell with `< /dev/null`, nor an `eval` of one simple command
+with a literal first word (`eval "git log $b"`).
+A piped shell passes when:
 
 - The shell is `bash`, `sh`, `dash` or `zsh`, bare or in a standard `bin`
-  directory, behind at most `sudo`, `env`, `command`, `exec`, `nohup`, `nice`,
-  `time` or `timeout N` without options.
+  directory, behind wrappers whose options and values are literals or
+  double-quoted plain variables.
 - Its options are `-a -e -f -h -l -n -u -v -x`, `-o` with a common option name,
   `--norc`, `--noprofile`, `--posix`, `--login` or `--`.
 - The script is a literal path (bare, or in one pair of quotes), a path under
-  `$HOME`, or, except for zsh, `"$NAME/literal"`. Its last component is not
+  `$HOME`, or, except for zsh, `"$NAME/literal"`, or, inside a loop or group,
+  `"$f"` where `read -r f` fills it, or a path that holds variables
+  (`"tests/$t"`, `./test-$f.sh`). Its last component is not
   `stdin` or a number.
 - Redirections are `>`, `>>` (with `1`, `2`, or, after the script, `&`) to a
   literal path, and `2>&1` style copies. Later arguments are literals or plain
@@ -547,6 +562,7 @@ while gh merged someone else's).
 |-----------------------------|--------|
 | `cd /abs/path && gh pr merge 5`, also `./…`, `../…`, `~/…` — one plain literal operand, the cd first and the merge second, joined by `&&`, the only merge in the command | Looked up in the cd target, if it exists and resolves to the same directory logically and physically |
 | The same with an output-only suffix at the end: `2>&1`, `>/dev/null`, `2>/dev/null`, then at most one pipe into `tail`, `head` (`-3`, `-n 3`) or `cat` | Looked up in the cd target (#4137) |
+| The same followed by `gh pr view …` or `gh pr checks …` after `&&` or `;`, its quotes holding no `$`, backtick or backslash (`&& gh pr view 5 --json state -q '.state'`) | Looked up in the cd target (#4243) |
 | Any other cd shape (`cd x; gh pr merge`, `cd x \|\| …`, `cd -P x`, `cd "x"`, `cd $X`, `pushd`, `(cd x && …)`, `bash -c 'cd x && …'`, a cd inside a loop), `env -C`, `sudo -D`, `find -execdir`, `GIT_DIR`/`GIT_WORK_TREE`, `git remote`/`config`/`worktree`/`clone`/`init`, `gh repo set-default`, a `gh` function or alias, `source`/`.`, `ssh`, a redirection into a `.git` path, or a lone backgrounding `&` anywhere in the command | **Denied** — retry with `-R OWNER/REPO` as its own command |
 | `GH_REPO` set inline, exported earlier, or through an environment entry whose name is a variable | **Denied** — gh obeys an explicit `-R` over `GH_REPO`, so name the repo with `-R` |
 | `git checkout`/`switch` or `gh pr checkout`, for a merge with no PR selector | **Denied** — the current-branch PR the hook can see is not the one gh merges |

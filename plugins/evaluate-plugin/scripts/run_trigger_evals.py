@@ -25,6 +25,12 @@ With ``--runs N`` each prompt gets a trigger RATE over its non-error runs and
 counts as triggered when the rate is >= 0.5. A prompt whose every run errored is
 an ERROR row and is excluded from tp/fp/fn/tn.
 
+``--harness pi|opencode`` runs the prompts through that CLI and the skill adapter
+instead (see rollout_headless.sh), with ``--model <provider>/<id>``. A row
+triggered when the model loaded the skill: it read the SKILL.md the adapter
+offered. ``--harness-config`` and ``--passthrough-env`` are forwarded. Compare
+such a file only with one from the same harness.
+
 Budget: every run is capped at ``--max-budget-usd-per-prompt``. A run whose cost
 is unknown -- the child was killed (stop-on-skill, timeout) before its result
 event, or it errored -- is CHARGED AT THAT CAP. Before each run the runner
@@ -54,7 +60,8 @@ Usage:
   run_trigger_evals.py --skill-dir <dir> [--model haiku] [--runs 1]
     [--max-budget-usd-per-prompt 0.05] [--total-budget-usd 1.00] [--only <id>]...
     [--min-recall 0.66] [--max-false-positives 0] [--skill-listing-budget <n>|cli]
-    [--output <file>] [--no-copy] [--dry-run]
+    [--harness claude-code|pi|opencode] [--harness-config <file>]
+    [--passthrough-env <NAME[,NAME...]>] [--output <file>] [--no-copy] [--dry-run]
 
 Output follows .claude/rules/structured-script-output.md
 (``=== TRIGGER EVALS ===`` block).
@@ -302,6 +309,7 @@ def run_one(
     cap: float,
     max_turns: int | None,
     skill_listing_budget: str | None = None,
+    harness_args: tuple[str, ...] = (),
 ) -> dict:
     """One headless rollout. Returns a run record (cost_charged always set)."""
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -334,6 +342,7 @@ def run_one(
         cmd += ["--max-turns", str(max_turns)]
     if skill_listing_budget is not None:
         cmd += ["--skill-listing-budget", skill_listing_budget]
+    cmd += harness_args
     rec: dict = {
         "run_dir": str(run_dir),
         "status": "ERROR",
@@ -422,7 +431,14 @@ def run_one(
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--skill-dir", required=True)
-    ap.add_argument("--model", default="haiku")
+    ap.add_argument(
+        "--model", help="default haiku; <provider>/<id> for pi and opencode"
+    )
+    ap.add_argument(
+        "--harness", default="claude-code", choices=["claude-code", "pi", "opencode"]
+    )
+    ap.add_argument("--harness-config", help="forwarded to rollout_headless.sh")
+    ap.add_argument("--passthrough-env", help="forwarded to rollout_headless.sh")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--max-budget-usd-per-prompt", type=float, default=0.05)
     ap.add_argument("--total-budget-usd", type=float, default=1.00)
@@ -498,6 +514,21 @@ def run(args) -> int:
     slb = args.skill_listing_budget
     if slb is not None and slb != "cli" and not (slb.isdigit() and int(slb) > 0):
         raise UsageError("--skill-listing-budget must be a positive integer or 'cli'")
+    harness_args: tuple[str, ...] = ()
+    if args.harness == "claude-code":
+        args.model = args.model or "haiku"
+        if args.harness_config:
+            raise UsageError("--harness-config needs --harness pi or opencode")
+    else:
+        if "/" not in (args.model or ""):
+            raise UsageError(f"--harness {args.harness} needs --model <provider>/<id>")
+        if slb is not None:
+            raise UsageError("--skill-listing-budget is for --harness claude-code only")
+        harness_args += ("--harness", args.harness)
+        if args.harness_config:
+            harness_args += ("--harness-config", args.harness_config)
+    if args.passthrough_env:
+        harness_args += ("--passthrough-env", args.passthrough_env)
     if not args.total_budget_usd > 0:
         raise UsageError("--total-budget-usd must be > 0")
     if not 0 <= args.min_recall <= 1:
@@ -578,6 +609,7 @@ def run(args) -> int:
     common = [
         ("SKILL", target),
         ("SKILL_DIR", skill_dir),
+        ("HARNESS", args.harness),
         ("MODEL", args.model),
         ("PLUGIN_DIRS", ",".join(str(p) for p in plugin_dirs)),
         ("PROMPTS", len(prompts)),
@@ -683,6 +715,7 @@ def run(args) -> int:
                 cap,
                 max_turns,
                 args.skill_listing_budget,
+                harness_args,
             )
             spent = round(spent + rec["cost_charged"], 6)
             invoked = rec.pop("_invoked", [])
@@ -812,7 +845,7 @@ def run(args) -> int:
 
     result = {
         "version": 1,
-        "harness": "claude-code",
+        "harness": args.harness,
         "skill": target,
         "skill_dir": str(skill_dir),
         "model": args.model,

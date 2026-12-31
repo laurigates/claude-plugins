@@ -167,5 +167,30 @@ export CLAUDE_HOOKS_PARSED_TRIGGER_NO_ASTGREP=1
 suite
 unset CLAUDE_HOOKS_PARSED_TRIGGER_NO_ASTGREP
 
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). Without the library the
+# hook still blocks, with no marker.
+echo "=== version marker ==="
+MARKER_JSON=$(payload 'gh pr merge 5 --squash')
+MARKER="$(jq -r '"[\(.name)@\(.version)]"' "$(dirname "$HOOK")/../.claude-plugin/plugin.json")"
+NOLIB="$TMPDIR/without-hook-block"
+mkdir -p "$NOLIB/lib"
+cp "$HOOK" "$NOLIB/hook.sh"
+cp "$(dirname "$HOOK")/lib/parsed-commands.sh" "$NOLIB/lib/"
+rc=0
+out=$(printf '%s' "$MARKER_JSON" | env -u CLAUDE_PLUGIN_ROOT STUB_METHOD=rebase bash "$HOOK" 2>&1 >/dev/null) || rc=$?
+if [ "$rc" -eq 2 ] && [ "$(tail -n 1 <<<"$out")" = "$MARKER" ]; then
+    printf "  PASS: a block ends with %s\n" "$MARKER"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: a block ends with %s (exit %d: %s)\n" "$MARKER" "$rc" "$out"; FAIL=$((FAIL + 1))
+fi
+rc=0
+out=$(printf '%s' "$MARKER_JSON" | env STUB_METHOD=rebase bash "$NOLIB/hook.sh" 2>&1 >/dev/null) || rc=$?
+if [ "$rc" -eq 2 ] && ! grep -qF "$MARKER" <<<"$out"; then
+    printf "  PASS: without hook-block.sh it still blocks, unmarked\n"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: without hook-block.sh it still blocks, unmarked (exit %d: %s)\n" "$rc" "$out"; FAIL=$((FAIL + 1))
+fi
+
 echo "PASSED=$PASS FAILED=$FAIL SKIPPED=$SKIP"
 [ "$FAIL" -eq 0 ]

@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """Parse a headless-harness event stream into a harness-neutral trace.json.
 
-This is the ONLY component of evaluate-plugin that knows the Claude Code
-``stream-json`` event shapes (design decision D6). Everything downstream --
-``grade_deterministic.py`` trace checks, ``rollout_headless.sh``'s stdout
-block, the matrix report -- reads ``trace.json`` and never the raw stream, so a
-second harness (pi, OpenCode) only needs a second parser branch here.
+This is the ONLY component of evaluate-plugin that knows the harnesses' event
+shapes (design decision D6). Everything downstream -- ``grade_deterministic.py``
+trace checks, ``rollout_headless.sh``'s stdout block, the matrix report -- reads
+``trace.json`` and never the raw stream, so a harness is one parser here.
 
-Input: the JSONL written by
-``claude -p --output-format stream-json --verbose`` (one event per line).
+Input, one JSON event per line, by --harness:
+  claude-code  ``claude -p --output-format stream-json --verbose``
+  pi           ``pi -p --mode json``          (event shapes of pi 1.12.0)
+  opencode     ``opencode run --format json`` (event shapes of 1.19.6)
 
 Usage:
-  parse_trace.py --input <transcript.jsonl|-> [--harness claude-code]
+  parse_trace.py --input <transcript.jsonl|-> [--harness claude-code|pi|opencode]
                  [--output trace.json] [--workdir DIR]
 
   --input     path to the stream (``-`` reads stdin)
-  --harness   stream dialect; only ``claude-code`` is implemented
+  --harness   stream dialect (default ``claude-code``)
+  --is-skill-load   write nothing; exit 0 when the event on stdin loads a skill
   --output    write trace.json here (default: JSON to stdout). When given, a
               ``=== PARSE TRACE ===`` KEY=VALUE block is printed on stdout;
               without it the block goes to stderr so stdout stays pure JSON.
   --workdir   directory that ``files_written[].path`` is made relative to;
-              defaults to the ``cwd`` reported by the init event. Paths outside
-              it stay absolute.
+              defaults to the ``cwd`` reported by the init event (OpenCode
+              reports none). Paths outside it stay absolute.
 
 trace.json (version 1):
   identity   harness, harness_version, model_id, session_id, cwd,
@@ -54,6 +56,18 @@ tool_result was seen (a truncated stream). ``denied`` is true when a
 
 stop_reason: completed | max_turns | budget | error | incomplete (no result
 event). A stream with no result event also reports ``is_error: true``.
+
+pi and OpenCode (#2916). Their tools are named after the Claude Code tool the
+checks name (``bash`` -> ``Bash``, ``read`` -> ``Read``), and each
+``tool_calls[]`` row gains ``native_name``. Neither has a Skill tool: the skill
+adapter (``adapters/``) hands the model a SKILL.md path to read. A ``read`` of
+``.../<plugin>/skills/<skill>/SKILL.md`` is therefore the invocation, recorded as
+``<plugin>:<skill>`` (bare ``<skill>`` when the path names no plugin), as is a
+call of OpenCode's own ``skill`` tool. A skill that was only ranked or listed is
+not invoked, and a SKILL.md printed with a shell command is not seen. ``usage``
+is ``{input_tokens, output_tokens, cache_read_input_tokens,
+cache_creation_input_tokens}`` summed over the turns. Hooks, plugins, available
+skills and the permission mode are not in either stream and stay empty.
 
 Exit codes: 0 when parsed (even partially: malformed lines, missing init or
 result are recorded in parse_warnings); 2 when the input is empty, unreadable,
@@ -98,6 +112,29 @@ SUMMARY_KEYS = {
     "Agent": "description",
 }
 
+# pi and OpenCode tool names -> the Claude Code name that checks use.
+NATIVE_TOOLS = {
+    "bash": "Bash",
+    "read": "Read",
+    "write": "Write",
+    "edit": "Edit",
+    "grep": "Grep",
+    "glob": "Glob",
+    "find": "Glob",
+    "skill": "Skill",
+    "task": "Agent",
+    "webfetch": "WebFetch",
+    "web_fetch": "WebFetch",
+    "websearch": "WebSearch",
+    "web_search": "WebSearch",
+}
+
+SKILL_PATH_RE = re.compile(r"(?:(?P<parent>[^/]+)/)?skills/(?P<skill>[^/]+)/SKILL\.md$")
+
+OPENCODE_DENIED_RE = re.compile(
+    r"rejected permission|rule which prevents you from using", re.IGNORECASE
+)
+
 
 def _one_line(text: str, cap: int = SUMMARY_CAP) -> str:
     text = re.sub(r"\s+", " ", text).strip()
@@ -122,11 +159,23 @@ def _cap_input(inp: Any) -> Any:
     return _cap_value(inp)
 
 
+def _input_path(inp: dict, key: str) -> str | None:
+    """The call's file path: Claude Code's key, then OpenCode's, then pi's."""
+    for k in (key, "filePath", "path"):
+        if isinstance(inp.get(k), str) and inp[k]:
+            return inp[k]
+    return None
+
+
 def _summarise(name: str, inp: Any) -> str:
     if not isinstance(inp, dict):
         return _one_line(json.dumps(inp, ensure_ascii=False)) if inp is not None else ""
     key = SUMMARY_KEYS.get(name)
-    if key and isinstance(inp.get(key), str):
+    if key == "file_path":
+        path = _input_path(inp, key)
+        if path:
+            return _one_line(path)
+    elif key and isinstance(inp.get(key), str):
         return _one_line(inp[key])
     for v in inp.values():
         if isinstance(v, str) and v:
@@ -188,6 +237,69 @@ def read_events(stream) -> tuple[list[dict], int, int]:
             continue
         events.append(obj)
     return events, malformed, non_blank
+
+
+def _activity(calls: list[dict], base: str | None) -> tuple[list, list, list, list]:
+    """Derive (tool_calls, skills_invoked, bash_commands, files_written).
+
+    ``calls`` are the parsers' internal records: turn, tool_use_id, name, input,
+    is_error, denied, plus ``native_name`` when the harness has its own tool
+    names and ``skill`` when the parser recognised a skill load.
+    """
+    bases: list[str] = []
+    if base:
+        for b in (os.path.normpath(os.path.abspath(base)), os.path.realpath(base)):
+            if b not in bases:
+                bases.append(b)
+
+    tool_calls, skills_invoked, bash_commands, files_written = [], [], [], []
+    seen_writes: set[tuple[str, str]] = set()
+    for rec in calls:
+        name = rec["name"]
+        inp = rec["input"]
+        row = {
+            "turn": rec["turn"],
+            "tool_use_id": rec["tool_use_id"],
+            "name": name,
+            "input_summary": _summarise(name, inp),
+            "input": _cap_input(inp),
+            "is_error": rec["is_error"],
+            "denied": rec["denied"],
+        }
+        if "native_name" in rec:
+            row["native_name"] = rec["native_name"]
+        tool_calls.append(row)
+        if not isinstance(inp, dict):
+            continue
+        if name == "Skill" or rec.get("skill"):
+            skills_invoked.append(
+                {
+                    "skill": rec.get("skill") or inp.get("skill"),
+                    "args": inp.get("args"),
+                    "turn": rec["turn"],
+                    "tool_use_id": rec["tool_use_id"],
+                    "denied": rec["denied"],
+                    "is_error": rec["is_error"],
+                }
+            )
+        elif name == "Bash":
+            bash_commands.append(
+                {
+                    "turn": rec["turn"],
+                    "command": inp.get("command"),
+                    "is_error": rec["is_error"],
+                    "denied": rec["denied"],
+                }
+            )
+        if name in WRITE_TOOLS and not rec["denied"] and rec["is_error"] is False:
+            path = _input_path(inp, WRITE_TOOLS[name])
+            if path:
+                rel = _relativize(path, bases)
+                key = (rel, name)
+                if key not in seen_writes:
+                    seen_writes.add(key)
+                    files_written.append({"path": rel, "tool": name})
+    return tool_calls, skills_invoked, bash_commands, files_written
 
 
 def parse_claude_code(events: list[dict], malformed: int, workdir: str | None) -> dict:
@@ -354,60 +466,9 @@ def parse_claude_code(events: list[dict], malformed: int, workdir: str | None) -
         if rec["tool_use_id"] in denied_ids:
             rec["denied"] = True
 
-    # ---- derived activity views -------------------------------------------
-    bases: list[str] = []
-    base = workdir or (init or {}).get("cwd")
-    if base:
-        for b in (os.path.normpath(os.path.abspath(base)), os.path.realpath(base)):
-            if b not in bases:
-                bases.append(b)
-
-    tool_calls, skills_invoked, bash_commands, files_written = [], [], [], []
-    seen_writes: set[tuple[str, str]] = set()
-    for rec in calls:
-        name = rec["name"]
-        inp = rec["input"]
-        tool_calls.append(
-            {
-                "turn": rec["turn"],
-                "tool_use_id": rec["tool_use_id"],
-                "name": name,
-                "input_summary": _summarise(name, inp),
-                "input": _cap_input(inp),
-                "is_error": rec["is_error"],
-                "denied": rec["denied"],
-            }
-        )
-        if not isinstance(inp, dict):
-            continue
-        if name == "Skill":
-            skills_invoked.append(
-                {
-                    "skill": inp.get("skill"),
-                    "args": inp.get("args"),
-                    "turn": rec["turn"],
-                    "tool_use_id": rec["tool_use_id"],
-                    "denied": rec["denied"],
-                    "is_error": rec["is_error"],
-                }
-            )
-        elif name == "Bash":
-            bash_commands.append(
-                {
-                    "turn": rec["turn"],
-                    "command": inp.get("command"),
-                    "is_error": rec["is_error"],
-                    "denied": rec["denied"],
-                }
-            )
-        if name in WRITE_TOOLS and not rec["denied"] and rec["is_error"] is False:
-            path = inp.get(WRITE_TOOLS[name])
-            if isinstance(path, str) and path:
-                rel = _relativize(path, bases)
-                key = (rel, name)
-                if key not in seen_writes:
-                    seen_writes.add(key)
-                    files_written.append({"path": rel, "tool": name})
+    tool_calls, skills_invoked, bash_commands, files_written = _activity(
+        calls, workdir or (init or {}).get("cwd")
+    )
 
     # ---- identity / totals / outcome --------------------------------------
     init = init or {}
@@ -467,7 +528,301 @@ def parse_claude_code(events: list[dict], malformed: int, workdir: str | None) -
     }
 
 
-PARSERS = {"claude-code": parse_claude_code}
+# ---- pi and OpenCode -------------------------------------------------------
+
+
+def _tool_name(native: Any) -> Any:
+    return NATIVE_TOOLS.get(native, native) if isinstance(native, str) else native
+
+
+def _skill_of(native: Any, inp: Any) -> str | None:
+    """The skill a pi/OpenCode call loads, or None (see the module docstring)."""
+    if not isinstance(inp, dict):
+        return None
+    if native == "skill":
+        name = inp.get("name")
+        return name if isinstance(name, str) and name else None
+    if native != "read":
+        return None
+    m = SKILL_PATH_RE.search(_input_path(inp, "file_path") or "")
+    if not m:
+        return None
+    parent = m.group("parent")
+    # .claude/skills/x, .agents/skills/x: a project skill, not a plugin's.
+    if not parent or parent.startswith("."):
+        return m.group("skill")
+    return f"{parent}:{m.group('skill')}"
+
+
+def _foreign_trace(harness: str, malformed: int, workdir: str | None, **f: Any) -> dict:
+    """Assemble trace.json for a harness whose stream has no init/result event."""
+    calls = f["calls"]
+    tool_calls, skills_invoked, bash_commands, files_written = _activity(
+        calls, workdir or f["cwd"]
+    )
+    return {
+        "version": TRACE_VERSION,
+        "harness": harness,
+        "harness_version": None,
+        "model_id": f["model_id"],
+        "session_id": f["session_id"],
+        "cwd": f["cwd"],
+        "permission_mode": None,
+        "plugins_loaded": [],
+        "skills_available": [],
+        "skills_invoked": skills_invoked,
+        "tool_calls": tool_calls,
+        "bash_commands": bash_commands,
+        "files_written": files_written,
+        "permission_denied": [
+            {
+                "turn": c["turn"],
+                "tool_name": c["name"],
+                "tool_use_id": c["tool_use_id"],
+                "message": c.get("message"),
+            }
+            for c in calls
+            if c["denied"]
+        ],
+        "hooks_fired": [],
+        "num_turns": f["num_turns"],
+        "cost_usd": f["cost_usd"],
+        "usage": f["usage"],
+        "duration_ms": f["duration_ms"],
+        "duration_api_ms": None,
+        "final_text": f["final_text"],
+        "stop_reason": f["stop_reason"],
+        "is_error": f["stop_reason"] != "completed",
+        "parse_warnings": {
+            "malformed_lines": malformed,
+            "missing_init": f["session_id"] is None,
+            "missing_result": f["stop_reason"] == "incomplete",
+        },
+    }
+
+
+class _Totals:
+    """Cost and token sums over the turns; None until a turn reports any."""
+
+    def __init__(self) -> None:
+        self.cost: float | None = None
+        self.usage: dict | None = None
+
+    def add(self, cost: Any, **tokens: Any) -> None:
+        if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+            self.cost = round((self.cost or 0) + cost, 8)
+        if self.usage is None:
+            self.usage = dict.fromkeys(tokens, 0)
+        for k, v in tokens.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                self.usage[k] += v
+
+
+def _loads_skill(ev: dict) -> bool:
+    """True for a pi tool_execution_start or OpenCode tool_use that loads a skill."""
+    part = _dict(ev.get("part"))
+    return bool(
+        _skill_of(ev.get("toolName"), ev.get("args"))
+        or _skill_of(part.get("tool"), _dict(part.get("state")).get("input"))
+    )
+
+
+def _dict(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def parse_pi(events: list[dict], malformed: int, workdir: str | None) -> dict:
+    session: dict = {}
+    model_id = None
+    turn = 0
+    calls: list[dict] = []
+    by_id: dict[str, dict] = {}
+    totals = _Totals()
+    text_parts: list[str] = []
+    last_stop = None
+    ended = False
+    aborted = False
+    stamps: list[float] = []
+
+    for ev in events:
+        etype = ev.get("type")
+        if etype == "session" and not session:
+            session = ev
+        elif etype == "agent_start":
+            ended = False  # an automatic retry starts the agent again
+        elif etype == "message_end":
+            msg = _dict(ev.get("message"))
+            if isinstance(msg.get("timestamp"), (int, float)):
+                stamps.append(msg["timestamp"])
+            if msg.get("role") != "assistant":
+                continue
+            turn += 1
+            last_stop = msg.get("stopReason")
+            if model_id is None and isinstance(msg.get("model"), str):
+                provider = msg.get("provider")
+                model_id = f"{provider}/{msg['model']}" if provider else msg["model"]
+            usage = _dict(msg.get("usage"))
+            totals.add(
+                _dict(usage.get("cost")).get("total"),
+                input_tokens=usage.get("input"),
+                output_tokens=usage.get("output"),
+                cache_read_input_tokens=usage.get("cacheRead"),
+                cache_creation_input_tokens=usage.get("cacheWrite"),
+            )
+            texts = []
+            for block in msg.get("content") or []:
+                block = _dict(block)
+                if block.get("type") == "text" and block.get("text"):
+                    texts.append(block["text"])
+                elif block.get("type") == "toolCall":
+                    native = block.get("name")
+                    inp = block.get("arguments")
+                    rec = {
+                        "turn": turn,
+                        "tool_use_id": block.get("id"),
+                        "name": _tool_name(native),
+                        "native_name": native,
+                        "input": inp if inp is not None else {},
+                        "is_error": None,
+                        "denied": False,
+                        "skill": _skill_of(native, inp),
+                    }
+                    calls.append(rec)
+                    if rec["tool_use_id"]:
+                        by_id[rec["tool_use_id"]] = rec
+            if texts:
+                text_parts = texts
+        elif etype == "tool_execution_end":
+            rec = by_id.get(ev.get("toolCallId"))
+            if rec is not None:
+                rec["is_error"] = bool(ev.get("isError", False))
+        elif etype == "agent_end":
+            ended = True
+        elif etype == "agent_settled":
+            aborted = bool(ev.get("aborted"))
+
+    if not ended:
+        stop = "incomplete"
+    elif last_stop == "stop" and not aborted:
+        stop = "completed"
+    else:  # error, aborted, length
+        stop = "error"
+    return _foreign_trace(
+        "pi",
+        malformed,
+        workdir,
+        calls=calls,
+        model_id=model_id,
+        session_id=session.get("id"),
+        cwd=session.get("cwd"),
+        num_turns=turn,
+        cost_usd=totals.cost,
+        usage=totals.usage,
+        duration_ms=int(max(stamps) - min(stamps)) if stamps else None,
+        final_text="\n\n".join(text_parts),
+        stop_reason=stop,
+    )
+
+
+def parse_opencode(events: list[dict], malformed: int, workdir: str | None) -> dict:
+    session_id = None
+    turn = 0
+    seen_messages: set[str] = set()
+    calls: list[dict] = []
+    totals = _Totals()
+    text_turn = -1
+    text_parts: list[str] = []
+    last_finish = None
+    errored = False
+    stamps: list[float] = []
+
+    for ev in events:
+        etype = ev.get("type")
+        part = _dict(ev.get("part"))
+        if session_id is None and isinstance(ev.get("sessionID"), str):
+            session_id = ev["sessionID"]
+        if isinstance(ev.get("timestamp"), (int, float)):
+            stamps.append(ev["timestamp"])
+        mid = part.get("messageID")
+        if mid and mid not in seen_messages:
+            seen_messages.add(mid)
+            turn += 1
+            last_finish = None
+
+        if etype == "error":
+            errored = True
+        elif etype == "tool_use":
+            state = _dict(part.get("state"))
+            native = part.get("tool")
+            inp = state.get("input")
+            message = state.get("error")
+            failed = state.get("status") == "error"
+            denied = failed and bool(OPENCODE_DENIED_RE.search(str(message or "")))
+            # A shell command that ran and failed is "completed" with its exit code.
+            exit_code = _dict(state.get("metadata")).get("exit")
+            calls.append(
+                {
+                    "turn": turn,
+                    "tool_use_id": part.get("callID"),
+                    "name": _tool_name(native),
+                    "native_name": native,
+                    "input": inp if inp is not None else {},
+                    "is_error": failed
+                    or (native == "bash" and exit_code not in (0, None)),
+                    "denied": denied,
+                    "message": message if denied else None,
+                    "skill": _skill_of(native, inp),
+                }
+            )
+        elif etype == "text" and part.get("text"):
+            if turn != text_turn:
+                text_turn, text_parts = turn, []
+            text_parts.append(part["text"])
+        elif etype == "step_finish":
+            last_finish = part.get("reason")
+            tokens = _dict(part.get("tokens"))
+            cache = _dict(tokens.get("cache"))
+            totals.add(
+                part.get("cost"),
+                input_tokens=tokens.get("input"),
+                output_tokens=tokens.get("output"),
+                cache_read_input_tokens=cache.get("read"),
+                cache_creation_input_tokens=cache.get("write"),
+            )
+
+    # The stream has no closing event: a finished run is one whose last step
+    # ended for a reason other than more tool calls. A refused permission ends
+    # the run on that step, so it is an error and not a truncated stream.
+    if errored or (last_finish == "tool-calls" and calls and calls[-1]["denied"]):
+        stop = "error"
+    elif last_finish == "stop":
+        stop = "completed"
+    elif last_finish in (None, "tool-calls"):
+        stop = "incomplete"
+    else:  # length, content-filter, error, other
+        stop = "error"
+    return _foreign_trace(
+        "opencode",
+        malformed,
+        workdir,
+        calls=calls,
+        model_id=None,  # not in the stream; rollout_headless.sh fills it in
+        session_id=session_id,
+        cwd=None,
+        num_turns=turn,
+        cost_usd=totals.cost,
+        usage=totals.usage,
+        duration_ms=int(max(stamps) - min(stamps)) if stamps else None,
+        final_text="\n\n".join(text_parts),
+        stop_reason=stop,
+    )
+
+
+PARSERS = {
+    "claude-code": parse_claude_code,
+    "pi": parse_pi,
+    "opencode": parse_opencode,
+}
 
 
 def _emit_block(out, fields: dict, status: str, issues: list[tuple[str, str]]) -> None:
@@ -492,13 +847,18 @@ def _emit_block(out, fields: dict, status: str, issues: list[tuple[str, str]]) -
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument(
-        "--input", required=True, help="stream-json JSONL path, or - for stdin"
-    )
+    ap.add_argument("--input", required=True, help="JSONL event stream, or - for stdin")
     ap.add_argument("--harness", default="claude-code", choices=sorted(PARSERS))
     ap.add_argument("--output", help="write trace.json here (default: stdout)")
     ap.add_argument("--workdir", help="relativize files_written paths against this dir")
+    ap.add_argument(
+        "--is-skill-load",
+        action="store_true",
+        help="exit 0 when the one event on --input loads a skill, else 1 (pi, opencode)",
+    )
     args = ap.parse_args(argv)
+    if args.is_skill_load:
+        return 0 if any(map(_loads_skill, read_events(sys.stdin)[0])) else 1
 
     block_out = sys.stdout if args.output else sys.stderr
 
@@ -545,7 +905,7 @@ def main(argv: list[str] | None = None) -> int:
         issues.append(
             (
                 "missing_init",
-                "no system/init event; identity and catalogue fields are empty",
+                "no session or init event; identity and catalogue fields are empty",
             )
         )
     if pw["malformed_lines"]:

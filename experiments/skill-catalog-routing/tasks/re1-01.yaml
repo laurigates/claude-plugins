@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) sgx recovery, off-platform unseal — a protected blob copied to another PC is a seal-binding question, not a decompile job.
+prompt: |
+  The vendor's Windows driver loads sgx_urts.dll and keeps its pairing key in
+  an encrypted blob on disk. I copied that blob to a second PC. Is there any
+  way to decrypt it there, or is the plan dead before I start?
+gold: reverse-engineering-plugin/sgx-sealed-secret-recovery
+near_miss: reverse-engineering-plugin/ghidra-headless-decompile
+plugin: reverse-engineering-plugin
+cluster: re1

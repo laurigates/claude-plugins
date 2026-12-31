@@ -4,8 +4,8 @@ description: "`gh run watch` — block until a GitHub Actions run finishes, no p
 user-invocable: false
 allowed-tools: Bash(gh run *), Bash(gh workflow *), Bash(gh pr *), Read
 created: 2025-01-16
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2026-12-29
+reviewed: 2026-12-29
 ---
 
 # GitHub Workflow Monitoring
@@ -229,6 +229,36 @@ until [ "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$sha" ] \
 done
 gh pr checks "$PR" --watch
 ```
+
+**With `--required`**, other checks can be listed while no required one is,
+so the any-check count passes and `gh pr checks <n> --required --watch`
+returns at once. In gh 2.89.0's source (`pkg/cmd/pr/checks/checks.go`),
+`--required` with no required check registered exits 1 with *"no required
+checks reported on the '<branch>' branch"*. The observed early return's
+message and exit code were not captured, so that is the likely cause, not a
+confirmed one. Count required checks instead. The same error makes the
+`--json` call exit 1, which the fallback reads as 0. Stop if the PR merges or
+closes meanwhile:
+
+```bash
+sha=$(git rev-parse HEAD)
+deadline=$(( $(date +%s) + 300 ))
+until [ "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$sha" ] \
+  && [ "$(gh pr checks "$PR" --required --json name --jq length 2>/dev/null || echo 0)" -gt 0 ]; do
+  case "$(gh pr view "$PR" --json state --jq .state)" in
+    MERGED|CLOSED) echo "PR $PR is no longer open; nothing to watch" >&2; exit 0 ;;
+  esac
+  [ "$(date +%s)" -lt "$deadline" ] || { echo "no required check registered after 5 min" >&2; exit 1; }
+  sleep 10
+done
+gh pr checks "$PR" --required --watch --fail-fast
+```
+
+The alternative signal is `mergeStateStatus`: poll
+`gh pr view "$PR" --json state,mergeStateStatus` until it leaves `BLOCKED`.
+That worked on the PR behind #4265, but a missing review or another
+branch-protection rule also holds it at `BLOCKED`, and a merged PR reports
+`UNKNOWN`, so keep the same deadline and the `MERGED`/`CLOSED` escape.
 
 **After `gh run rerun <id>`**, `gh run watch <id>` returns the previous
 attempt's conclusion while the run still shows `completed`. Record

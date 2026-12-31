@@ -118,7 +118,7 @@ JSDOM_VERSION = "^29.0.0"
 # failed the typecheck-build job on every PR across the fleet the day the
 # runner picked up the new release. Renovate's bun-version manager bumps
 # the file; whoever lands the bump rebuilds web/dist in the same commit.
-BUN_VERSION = "1.4.2"
+BUN_VERSION = "1.4.5"
 
 
 # --------------------------------------------------------------------------- #
@@ -1199,7 +1199,7 @@ CLAUDE_MD = """\
 @@BACKEND_LAYOUT_ROW@@| `web/dist/` | **Generated** by `bun run build`, committed (tracked) so git clone/update carries it. ComfyUI serves it at `/extensions/@@NAME@@/`. |
 | `pyproject.toml` | Comfy Registry metadata. `PublisherId` + `version` are the fields you touch; `[tool.comfy] includes = ["web/dist"]` force-ships the built output. |
 | `tsconfig.json` / `biome.json` / `knip.json` | Strict TS config, Biome lint/format, knip dead-code. |
-| `.github/workflows/` | `ci.yml` (tsc+build/biome/vitest/ruff/pytest/gitleaks), `publish.yml` (builds then publishes on version bump), `release-please.yml`. |
+| `.github/workflows/` | `ci.yml` (tsc+build/biome/vitest/ruff/pytest/gitleaks), `publish.yml` (builds then publishes when a GitHub release is published), `release-please.yml`. |
 | `tests/js/` | Vitest suite importing the `.ts` source directly.@@PYTEST_LAYOUT_NOTE@@ |
 | `justfile` | `build`, `lint`, `format`, `test`, `check` recipes — the local CI gate. |
 
@@ -1933,10 +1933,16 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint-python:
     name: Lint & format (Python)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Install uv
@@ -1950,7 +1956,8 @@ jobs:
 
   lint-js:
     name: Lint & format (TypeScript/JSON)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Setup Biome
@@ -1962,6 +1969,7 @@ jobs:
   typecheck-build:
     name: Typecheck & build (TypeScript)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Set up Bun
@@ -1989,6 +1997,7 @@ jobs:
   test:
     name: Tests (Python)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Install uv
@@ -2001,6 +2010,7 @@ jobs:
   test-js:
     name: Tests (JavaScript)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - name: Set up Bun
@@ -2014,7 +2024,8 @@ jobs:
 
   security:
     name: Security scanning
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -2040,6 +2051,7 @@ jobs:
   publish-node:
     name: Publish custom node to registry
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       issues: write
     steps:
@@ -2151,6 +2163,7 @@ jobs:
   release-please:
     # Pure GitHub-API job (no build) — 1-CPU slim runner is 3x cheaper.
     runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - name: Generate GitHub App Token
         id: app-token
@@ -2573,8 +2586,8 @@ python3 <claude-plugins>/plugins/comfyui-plugin/skills/comfyui-node-scaffold/sca
 - [ ] Publishing the GitHub release (release-please does this on merge)
       triggers `publish.yml`, which runs `bun install && bun run build` before
       `publish-node-action` so the built `web/dist/` exists at publish time →
-      Comfy Registry. A follow-up step sets the registry version changelog
-      ("Updates" section) from the release notes.
+      Comfy Registry. The same step sends the release notes as the version's
+      changelog (the "Updates" section on the registry).
 - [ ] Verify the new version appears on registry.comfy.org.
 """
 
@@ -2877,6 +2890,7 @@ jobs:
   check:
     name: Check registry release status
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
 

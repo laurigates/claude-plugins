@@ -50,6 +50,8 @@ Usage: prose-check.sh [OPTIONS] FILE...
   --kind doc|answer|ticket|email|letter
                              what the draft is (default: doc)
                              `answer` adds the TL;DR (ELI5) footer check
+                             `ticket` runs the house rules only: no write-good,
+                             proselint, AI-tell or harper hits
                              `email` scores only the author's own text: skips
                              the leading header block, the "On ... wrote:"
                              attribution, `>` lines, and the `-- ` signature
@@ -125,7 +127,9 @@ HARPER_INSTALL=""
 VALE_INSTALL_REASON=""
 HARPER_INSTALL_REASON=""
 if [ "${PROSE_CHECK_AUTO_INSTALL:-1}" != "0" ]; then
-    install_out="$(bash "$SCRIPT_DIR/install-prose-tools.sh" vale harper 2>/dev/null)"
+    declare -a wanted_tools=(vale)
+    [ "$KIND" = "ticket" ] || wanted_tools+=(harper)
+    install_out="$(bash "$SCRIPT_DIR/install-prose-tools.sh" "${wanted_tools[@]}" 2>/dev/null)"
     install_field() { printf '%s\n' "$install_out" | sed -n "s/^$1=//p" | head -1; }
     installed_bin="$(install_field VALE_BIN)"
     VALE_BIN="${installed_bin:-$VALE_BIN}"
@@ -242,7 +246,14 @@ else
     # shares the default one. Each has its own offline fallback, because falling
     # a letter back to house-only.vale.ini would re-enable the two House rules
     # letter.vale.ini exists to switch off.
-    if [ -z "$VALE_CONFIG" ]; then
+    #
+    # A `ticket` runs the House rules alone, by choice and not as a fallback
+    # (#4249): general style hits on PR and issue bodies led to no edits.
+    if [ -z "$VALE_CONFIG" ] && [ "$KIND" = "ticket" ]; then
+        VALE_CONFIG="$STYLES_DIR/house-only.vale.ini"
+        echo "VALE_CONFIG=$VALE_CONFIG"
+        echo "VALE_PACKAGES=house-only"
+    elif [ -z "$VALE_CONFIG" ]; then
         if [ "$KIND" = "letter" ]; then
             VALE_CONFIG="$STYLES_DIR/letter.vale.ini"
             VALE_FALLBACK="$STYLES_DIR/letter-house-only.vale.ini"
@@ -311,10 +322,16 @@ echo "=== END VALE ==="
 #
 # filter-harper-hits.sh then drops SentenceCapitalization on list items that
 # open with a bold or code label (`- **pre-commit:** ...`), for every --kind
+# that runs harper
 # (#3990). It runs before unmap, so in email mode it reads the stripped copy,
 # whose line numbers match the draft's.
 echo "=== HARPER ==="
-if [ -z "$HARPER_BIN" ]; then
+if [ "$KIND" = "ticket" ]; then
+    echo "HARPER_SKIPPED=true"
+    echo "MSG=--kind ticket runs the house rules only (#4249)."
+    echo "STATUS=OK"
+    echo "ISSUE_COUNT=0"
+elif [ -z "$HARPER_BIN" ]; then
     echo "HARPER_AVAILABLE=false"
     [ -n "$HARPER_INSTALL" ] && echo "HARPER_INSTALL=$HARPER_INSTALL"
     [ -n "$HARPER_INSTALL_REASON" ] && echo "HARPER_INSTALL_REASON=$HARPER_INSTALL_REASON"

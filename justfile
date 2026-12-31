@@ -205,6 +205,18 @@ brand-assets:
 config-drift-semantic *args:
     uv run --script ./plugins/health-plugin/scripts/config-drift.py --format=report --waivers plugins/health-plugin/config-drift-waivers.json "$@"
 
+# Embed every rule, skill, agent and CLAUDE.md of this checkout into the shared
+# corpus index (#2529): corpus.jsonl, vectors.f32 and meta.json in
+# $XDG_CACHE_HOME/claude-plugins-corpus-index/<hash of the checkout path>/. The
+# pi / OpenCode adapters then need ollama for the query only, and `just
+# config-drift-semantic --index` needs no model. Both refuse an index that no
+# longer matches the files on disk, so rerun this after a pull. About a minute
+# and a half on 4 CPU cores with nothing cached; later runs embed only what changed.
+# Build the shared embedding index the adapters and config-drift read
+[group: "lint"]
+corpus-index *args:
+    uv run --script ./plugins/health-plugin/scripts/config-drift.py --write-index "$@"
+
 # Re-derive the T_PROMOTE distribution over a corpus (dev-only; see the
 # constant's comment for the numbers this produced on 2026-08-29). Point --root
 # at a wider tree to calibrate against it: `just config-drift-calibrate --root ~/repos`
@@ -730,22 +742,22 @@ install-antigravity-hooks *plugins:
     flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
     {{pretty}} install-antigravity-hooks -- ./scripts/install-antigravity.sh "{{agy_config}}" --hooks-only ${flags[@]+"${flags[@]}"}
 
-# Register marketplace skills in-place via skills.json (zero copying, zero drift); optional plugin names limit it
+# Register marketplace skills in-place via skills.json (zero copying, zero drift); optional plugin or <plugin>/<skill> names limit it
 [group: "antigravity"]
 [no-exit-message]
 configure-antigravity *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
-    flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
+    flags=(); for p in {{plugins}}; do case "$p" in */*) flags+=(--skill "$p") ;; *) flags+=(--plugin "$p") ;; esac; done
     {{pretty}} configure-antigravity -- ./scripts/configure-antigravity.sh "{{agy_config}}" ${flags[@]+"${flags[@]}"}
 
-# Unregister marketplace skills from skills.json; optional plugin names limit it
+# Unregister marketplace skills from skills.json; optional plugin or <plugin>/<skill> names limit it
 [group: "antigravity"]
 [no-exit-message]
 unconfigure-antigravity *plugins:
     #!/usr/bin/env bash
     set -euo pipefail
-    flags=(); for p in {{plugins}}; do flags+=(--plugin "$p"); done
+    flags=(); for p in {{plugins}}; do case "$p" in */*) flags+=(--skill "$p") ;; *) flags+=(--plugin "$p") ;; esac; done
     {{pretty}} unconfigure-antigravity -- ./scripts/configure-antigravity.sh "{{agy_config}}" --remove ${flags[@]+"${flags[@]}"}
 
 # The agy part of `just harness-check`.

@@ -32,7 +32,8 @@
 #     -s/-m/-r/-d are booleans, -A is --author-email.
 #   - The repository is the -R/--repo value; without one, the hook's cwd —
 #     except when the command is exactly `cd <literal dir> && gh pr merge …`
-#     (issue #2872), resolved in that directory. Without -R, anything earlier
+#     (issue #2872), plus at most trailing `gh pr view`/`gh pr checks` calls
+#     (issue #4243), resolved in that directory. Without -R, anything earlier
 #     in the command that changes which repository gh resolves — GH_REPO, any
 #     other cd/pushd/env -C/GIT_DIR, a git remote/config change, gh repo
 #     set-default, a gh function, a redirection into .git, a background `&` —
@@ -41,10 +42,13 @@
 #     unquoted glob/brace/extglob), a variable command word in front of any
 #     merge route (`$GH pr merge`, `$GH api …/pulls/N/merge`, `$GH api
 #     graphql`), xargs/parallel, a piped `| bash` (`| bash script.sh` reads
-#     its script from the file and passes, issue #4233), a shell whose script is a
+#     its script from the file and passes, issue #4233; the shell is found
+#     past a newline, a comment, a compound command and wrapper options, and
+#     `source /dev/stdin` counts as one, issue #4243), a shell whose script is a
 #     process substitution (`bash <(…)`, `source <(…)`, zsh `=(…)`), a call to
 #     a shell function defined in the same command (`f(){ "$@"; }; f gh pr
-#     merge …`, zsh `() { … } gh pr merge …`) given merge or --prs arguments,
+#     merge …`, zsh `() { … } gh pr merge …`) given merge or --prs arguments
+#     (unless the whole command holds only readers such as `git show`),
 #     GraphQL merge mutations, and GraphQL queries fed on stdin are DENIED as
 #     unverifiable (issue #3262 for the process-substitution and function
 #     forms). An unquoted `eval gh pr merge …` is scanned as nested command
@@ -195,6 +199,29 @@ case "$TOOL_NAME" in
     fi
     trap fail_closed_on_crash EXIT
 
+    # ro_names TEXT: every function TEXT defines has a name that is no shell
+    # word, and every command word that is not a reader is one of them.
+    ro_names() {
+      printf '%s' "$1" | awk '
+        { t = (NR > 1 ? t "\n" $0 : $0) }
+        END {
+          q = sprintf("%c", 39); gsub(q "[^" q "]*" q, "Q", t); gsub(/"[^"]*"/, "Q", t)
+          split("git cat head tail grep wc ls", r, " "); for (k in r) ok[r[k]] = 1
+          split("if then else elif fi do done while until for select case esac time function coproc eval exec source command builtin trap alias nocorrect noglob repeat foreach end declare typeset local export readonly integer float", b, " ")
+          for (k in b) bad[b[k]] = 1
+          u = t
+          while (match(u, /[A-Za-z_][A-Za-z0-9_]* ?[(][)]/)) {
+            d = substr(u, RSTART, RLENGTH); sub(/ ?[(][)]$/, "", d); u = substr(u, RSTART + RLENGTH)
+            if ((d in ok) || (d in bad)) exit 1
+            ok[d] = 1
+          }
+          gsub(/2>&1/, "", t); gsub(/[A-Za-z_][A-Za-z0-9_]* ?[(][)] ?[{]/, ";", t); gsub(/[}]/, ";", t)
+          nw = split(t, w, /[;|&\n]+/)
+          for (k = 1; k <= nw; k++) { split(w[k], x, " "); if (x[1] != "" && !(x[1] in ok)) exit 1 }
+          exit 0
+        }'
+    }
+
     # -----------------------------------------------------------------------
     # Structural pass (issue #2307). The old code grepped the raw command text,
     # so ANY mention of the phrase read as a merge: `echo "docs: … gh pr merge"`
@@ -234,7 +261,7 @@ case "$TOOL_NAME" in
     # awk is POSIX-guaranteed, so there is one path and it is always structural.
     # -----------------------------------------------------------------------
     # The scan, as a function of (text, enclosing prefix, enclosing background
-    # flag, 1 to read `&>` as a POSIX sh does) so it can be re-run over command substitutions it hands back.
+    # flag, 1 to read `&>` as a POSIX sh does, 1 to read comments) so it can be re-run over command substitutions it hands back.
     # The operator's HOME, for expanding a `$HOME/…/merge-chain.sh` path
     # (issue #3533): only an absolute value made of characters that neither
     # split nor glob, so the expansion is exactly one literal word.
@@ -242,7 +269,7 @@ case "$TOOL_NAME" in
     SAFEHOME_RE='^/[A-Za-z0-9._/@,:%=+-]*$'
     if [[ "${HOME:-}" =~ $SAFEHOME_RE ]]; then SAFEHOME="$HOME"; fi
     detect_scan() {
-      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" SHREAD="${4:-}" SAFEHOME="$SAFEHOME" awk '
+      printf '%s' "$1" | OUTERPRE="$2" OUTERBG="$3" INPIPE="${INPIPE:-0}" SHREAD="${4:-}" CMTREAD="${5:-}" SAFEHOME="$SAFEHOME" awk '
       # scan(t): read one shell word the way the shell would, WITHOUT running
       # anything. Sets SV (the word with quotes and escapes removed — what the
       # program receives when nothing expands), SDYN (a `$` or backtick outside
@@ -347,7 +374,7 @@ case "$TOOL_NAME" in
         # The recursive scan owns everything up to e — a backtick inside a
         # quoted heredoc inside this $(…) is prose there, not a substitution.
         capend = e
-        nsub++; subt[nsub] = substr(buf, i, e - i); subp[nsub] = substr(buf, 1, i - 1)
+        nsub++; subs[nsub] = ns; subt[nsub] = substr(buf, i, e - i); subp[nsub] = substr(buf, 1, i - 1)
       }
       function bad_word() { return SDYN ? "dyn" : (SGLOB ? "glob" : (SV ~ QCH ? "quote" : "")) }
       # ghparse(i0, nt): read `gh …` from token i0 the way gh (cobra/pflag)
@@ -756,10 +783,9 @@ case "$TOOL_NAME" in
       # every character from the start of the statement to its end must match a
       # form named here, and quiet_context must hold for the rest of the
       # command. Anything else returns 0 and stays a shell reading a pipe.
-      function script_file(a, off, t1,   w, bl, plain, var, redir, redir2, opt, arg, sp, at, op, name) {
+      function script_file(a, off, t1, inner,   looped, w, bl, plain, var, redir, redir2, opt, arg, sp, at, op, name) {
         w = base(t1)
         if (t1 !~ /^((\/usr(\/local)?|\/opt\/homebrew)?\/bin\/)?(bash|sh|dash|zsh)$/) return 0
-        if (substr(buf, a, off) !~ /^[ \t]*((sudo|env|command|exec|nohup|nice|time|timeout[ \t]+[0-9]+[smhd]?)[ \t]+)*$/) return 0
         bl = "[ \t]+(\\\\\n[ \t]*)*"
         plain = "[A-Za-z0-9_./@+-]*"
         var = "\\$([A-Za-z][A-Za-z0-9_]*|[{][A-Za-z][A-Za-z0-9_]*[}])"
@@ -768,6 +794,11 @@ case "$TOOL_NAME" in
         redir2 = redir "|&>>?[ \t]*[A-Za-z0-9_./]" plain
         opt = "--|--?(norc|noprofile)|--(posix|login)|-[aefhlnuvx]+|-[aefhlnuvx]*o[ \t]+(pipefail|errexit|nounset|xtrace|verbose|noglob|allexport|posix)"
         arg = "([A-Za-z0-9_./@+:,=%~-]|" SQ "[^" SQ "]*" SQ "|" var "|" DQ "([^" DQ "\\\\$" BT "]|" var "|\\$@)*" DQ ")+"
+        # In front of the shell: keywords, wrappers, their options and values.
+        if (substr(buf, a, off) !~ ("^[ \t]*(([A-Za-z0-9_./:@%+=,-]+|[{!]|" DQ "([A-Za-z0-9_./:@%+=,-]|" var ")*" DQ ")[ \t]+)*$")) return 0
+        # `script -qec bash /dev/null`, `runuser -s /bin/bash root`: the shell
+        # is the value of an option, and what follows is not its script.
+        if (substr(buf, a, off) ~ /(^|[ \t])(-[A-Za-z]*c|--command|--run|-s|--shell)[ \t]/) return 0
         LEFT = substr(buf, a + off + length(t1)); GOT = ""
         while (1) {
           if (!eat(bl)) return 0
@@ -780,19 +811,38 @@ case "$TOOL_NAME" in
         # with it). A last component that names a file descriptor is the pipe.
         at = n - length(LEFT)
         LEFT = home_word(LEFT)
-        if (!eat("(~/)?[A-Za-z0-9_./]" plain) && !eat(SQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" SQ) \
+        # Inside a loop or group a path may hold variables after its first
+        # character (`"tests/$t"`, `./test-$f.sh`).
+        looped = (inner && eat("[A-Za-z0-9_./]" plain var "([A-Za-z0-9_./@+-]|" var ")*"))
+        if (!looped && !eat("(~/)?[A-Za-z0-9_./]" plain) && !eat(SQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" SQ) \
             && !eat(DQ "[A-Za-z0-9_./][A-Za-z0-9_./@+ -]*" DQ) \
-            && !(w != "zsh" && eat(DQ var "/[A-Za-z0-9_./@+ -]+" DQ))) return 0
+            && !(w != "zsh" && eat(DQ var "/[A-Za-z0-9_./@+ -]+" DQ)) \
+            && !(inner && (looped = ((w != "zsh" && eat(DQ var DQ) && loop_var(GOT)) \
+                 || eat(DQ "([A-Za-z0-9_./]" plain "|" var "/)([A-Za-z0-9_./@+ -]|" var ")*" DQ))))) return 0
         if (!word_over()) return 0
         op = tolower(dequote(GOT)); name = op; sub(/.*\//, "", name)
+        if (name in shcmd) return 0
+        if (looped) return loop_quiet(OUTERPRE buf)
         if (name !~ /[a-z]/ || name == "stdin") return 0
-        if (!quiet_context(OUTERPRE substr(buf, 1, at) " " LEFT, op, name)) return 0
+        if (!quiet_context(OUTERPRE substr(buf, 1, at) " " LEFT, op, name, inner)) return 0
         while (1) {
           sp = eat(bl)
           if (LEFT == "" || (sp && LEFT ~ /^#/) || (index("\n;&|)", substr(LEFT, 1, 1)) && LEFT !~ /^&>/)) return 1
           if (!eat(redir2) && !(sp && eat(arg))) return 0
           if (!word_over()) return 0
         }
+      }
+      # loop_var(v): v is `"$f"` for an f that a `read` in this command fills, as
+      # in `git ls-files | while read -r f; do bash "$f"; done`: one file name per
+      # line, and `read` takes the pipe. Only for a shell inside a compound
+      # command, never directly after the pipe.
+      function loop_var(v) {
+        gsub(/[^A-Za-z0-9_]/, "", v)
+        return (buf ~ ("(^|[ \t;(\n])read[ \t]+(-r[ \t]+)?([A-Za-z_][A-Za-z0-9_]*[ \t]+)*" v "([ \t]+[A-Za-z_][A-Za-z0-9_]*)*[ \t]*[;\n]"))
+      }
+      function loop_quiet(t) {
+        t = tolower(dequote(t))
+        return (t !~ /stdin|\/dev\/[.\/]*(fd|[$])|\/proc\/|bash_env|bash_func|shellopts|(^|[^a-z0-9_-])(env|path)[+]?=|(^|[^a-z0-9_-])(alias|function|trap|enable|hash|ln|mkfifo)([^a-z0-9_-]|$)|[(][ \t\n]*[)]/)
       }
       # quiet_context(t, op, name): nothing in t, the command text around the
       # operand op, can make that file the pipe, or make the shell word mean
@@ -801,12 +851,15 @@ case "$TOOL_NAME" in
       # an open descriptor, no command word or `>` target the shell expands,
       # and no other mention of the file name (`tee y.sh | bash y.sh`), except
       # as the script of another shell.
-      function quiet_context(t, op, name,   k) {
+      function quiet_context(t, op, name, inner,   k) {
         if (index(t, "$" SQ)) return 0
         # Inside a loop the text after a substitution, which this scan does not
         # see, runs before its next iteration.
         if (OUTERPRE ~ /(^|[^A-Za-z0-9_-])do([^A-Za-z0-9_-]|$)/) return 0
         gsub(/\\\n/, "", t); t = tolower(dequote(t))
+        # In a loop, `bash x.sh "$n" | tee -a log`: a literal target is judged by
+        # the file-name test below.
+        if (inner && t !~ /tee[ \t]+(-a[ \t]+)?[^a-z0-9_.\/-]/) gsub(/[|][ \t]*tee[ \t]/, "| cat ", t)
         if (t ~ /(^|[^a-z0-9_-])(tee|dd|sponge|ln|link|mkfifo|mknod|mount|alias|function|hash|enable|trap|eval|source|coproc|zmodload)([^a-z0-9_-]|$)/) return 0
         if (t ~ /(^|[^a-z0-9_-])[.][ \t]|[(][ \t\n]*[)]|(aliases|functions|commands)([[]|[+]?=)/) return 0
         if (t ~ /(^|[^a-z0-9_-])(declare|typeset|local)[ \t]+[-+]/) return 0
@@ -818,25 +871,183 @@ case "$TOOL_NAME" in
         gsub(/>[>|&]?[ \t]*[a-z0-9_.\/~-][a-z0-9_.\/@+-]*/, "\001", t)
         return (t !~ />/ && t !~ ("\001[^ \t\n;&|()<\001]"))
       }
-      # has_c(nt): a word after the shell in TO[1] holds -c, and no option
-      # before the first operand holds -s (`bash -s -- -c` and dash `-sc` read
-      # the pipe). The long options bash also takes with one dash (`-norc`,
-      # `-rcfile x`) are not a cluster that holds c.
-      function has_c(nt,   k, v, need, c, opts) {
+      # has_c(i0, nt): the shell in TO[i0] is given -c before its first operand,
+      # and no option holds -s (`bash -s -- -c` and dash `-sc` read the pipe).
+      # A -c after the operand or in a comment is no option (issue #4243). The
+      # long options bash also takes with one dash (`-norc`, `-rcfile x`) are
+      # not a cluster that holds c. A -c script that is itself a shell
+      # (`bash -c sh`) reads the same pipe, so it does not count either.
+      function has_c(i0, nt,   k, v, need, c, opts, sw) {
         need = 0; c = 0; opts = 1
-        for (k = 2; k <= nt; k++) {
+        for (k = i0 + 1; k <= nt; k++) {
           if (TM[k] ~ ("^" RED)) { if (TM[k] ~ ("^" RED "$")) k++; continue }
           scan(TO[k]); v = SV
+          if (SCOMMENT) break
           if (need) { need--; continue }
           if (opts && v ~ /^--?(rcfile|init-file)$/) { need = 1; continue }
-          if (v ~ /^-(norc|restricted|noprofile|posix)$/) continue
-          if (v ~ /^-[A-Za-z]*c/) c = 1
-          if (v == "-" || v == "--" || (v !~ /^[-+]/ && !SUDYN)) opts = 0
-          if (!opts || v !~ /^[-+][A-Za-z]/) continue
-          if (v ~ /^[-+][A-Za-z]*s/) return 0
-          need = gsub(/[oO]/, "", v)
+          if (opts && v ~ /^-(norc|restricted|noprofile|posix)$/) continue
+          if (opts && (v == "-" || v == "--")) { opts = 0; continue }
+          if (opts && v ~ /^[-+]/) {
+            if (v !~ /^[-+][A-Za-z]/) continue
+            if (v ~ /^-[A-Za-z]*c/) c = 1
+            if (v ~ /^[-+][A-Za-z]*s/) return 0
+            need = gsub(/[oO]/, "", v)
+            continue
+          }
+          # An unquoted variable can expand to options, or to nothing.
+          if (opts && !c && SUDYN) continue
+          if (!c) return 0
+          split(v, sw, /[ \t\n]+/); v = base(sw[1])
+          return !((v in shcmd) || v == "source" || v == ".")
         }
         return c
+      }
+      # shell_at(nt, pre): the token that is the shell a piped statement runs,
+      # or 0. pre is the text already stripped in front of TO[1]. Behind a
+      # wrapper the command word follows options and their values
+      # (`sudo -u ci bash`, `timeout -s KILL 5 bash`): a word after an option
+      # may be its value, any other word is the command and ends the search.
+      # A wrapper that takes operands of its own (POSWRAP) gets every word read.
+      function shell_at(nt, pre,   k, w, popt, pos, last, dyn) {
+        popt = (pre ~ /(^|[ \t])-[^ \t]*[ \t]+$/); pos = (pre ~ POSWRAP); last = ""
+        for (k = 1; k <= nt; k++) {
+          if (TM[k] ~ ("^" RED)) { if (TM[k] ~ ("^" RED "$")) k++; continue }
+          scan(TO[k]); if (SCOMMENT) return 0
+          w = SV; dyn = SDYN
+          # `bash"$@"` runs bash when there are no arguments; $SHELL is a shell.
+          if (SDYN) {
+            if (w ~ /^\$(SHELL|BASH|0|[{](SHELL|BASH)(:?-[^}]*)?[}])$/) return k
+            gsub(/\$([{][^}]*[}]|[A-Za-z_][A-Za-z0-9_]*|[0-9@*])/, "", w)
+          }
+          # `--shell bash`, `find -name bash`: a value, not the command.
+          if ((base(w) in shcmd) && (!pos || last !~ /^--?(shell|i?name|i?path)$/)) return k
+          last = SV
+          if (!wrapped) return 0
+          if (pos) continue
+          if (dyn) { popt = 0; continue }                  # may be a value
+          if ((" " base(SV) " ") ~ POSWRAP) { pos = 1; continue }
+          if (SV ~ /^-/ || (base(SV) in WRAP)) { popt = (SV ~ /^-/); continue }
+          if (SV ~ /^[0-9.]+[smhd]?$/ || SV ~ /^[A-Za-z_][A-Za-z0-9_]*[+]?=/) { popt = 0; continue }
+          if (!popt) return 0
+          popt = 0
+        }
+        return 0
+      }
+      # own_stdin(p): the simple command at buf offset p reads /dev/null, not
+      # the pipe, or is `bash -n file`, which runs nothing. Its quoted words are
+      # dropped first; one that holds a substitution or an escape gives 0.
+      function own_stdin(p, direct,   t, c, hd) {
+        t = substr(buf, p); gsub(/[12]?>&[12]/, "", t)
+        while (match(t, "^[^\n;&|()<" SQ DQ "\\\\" BT "]*(" SQ "[^" SQ "]*" SQ "|" DQ "[^" DQ "\\\\" BT "]*" DQ ")")) {
+          c = substr(t, 1, RLENGTH); if (index(c, "$(")) return 0
+          t = substr(t, RLENGTH + 1); c = substr(c, 1, match(c, "[" SQ DQ "]") - 1) "Q"; hd = hd c
+        }
+        t = hd t
+        if (match(t, "[\n;&|()" SQ DQ "\\\\" BT "]")) {
+          if (substr(t, RSTART, 1) !~ /[\n;&|)]/) return 0
+          t = substr(t, 1, RSTART - 1)
+        }
+        if (t ~ /(^|[ \t])#/) return 0
+        c = t
+        # zsh (MULTIOS) reads the file AND a pipe directly before the command.
+        if (!direct && gsub(/</, "", c) == 1 && t ~ /[ \t]0?<[ \t]*\/dev\/null[ \t]*$/) return 1
+        return (t ~ /^[ \t]*((do|then|else|if|while|until|!)[ \t]+)*(bash|sh|dash|zsh)[ \t]+-n[ \t]+[^-+ \t]/)
+      }
+      # eval_plain(t): eval reads no input, so inside a loop or group it is only
+      # refused when what `read` or `cat` took can be the command: its text must
+      # be one simple command that starts with a literal word that runs no other.
+      function eval_plain(t,   qc, w) {
+        sub(/^[ \t]+/, "", t); qc = substr(t, 1, 1)
+        if (qc == DQ || qc == SQ) { t = substr(t, 2); if (!index(t, qc)) return 0; t = substr(t, 1, index(t, qc) - 1) }
+        else sub(/[;&|)\n].*/, "", t)
+        if (t ~ ("[;&|\n\\\\" BT "]")) return 0
+        if (t ~ /^[ \t]*[A-Za-z_][A-Za-z0-9_]*=[^ \t]*[ \t]*$/) return 1
+        if (!match(t, /^[ \t]*[A-Za-z0-9_.\/][A-Za-z0-9_.\/-]*([ \t]|$)/)) return 0
+        w = substr(t, 1, RLENGTH); gsub(/[ \t]/, "", w); w = base(w)
+        return !((w in WRAP) || (w in shcmd) || (w in RUNNER) || (w in strrun) || (w in API) || w ~ /^(do|then|else|elif|if|while|until|time|for|case)$/)
+      }
+      function ppush(kind, inh) { PD++; PK[PD] = kind; PI[PD] = inh; PS[PD] = curs; PC[PD] = curp; curs = 0; curp = 0; pend = 0 }
+      function ppop(d) { curs = PS[d]; curp = PC[d]; PD = d - 1; pend = 0 }
+      # cont_runs(s): more words follow a quote or a substitution inside
+      # statement s, and one can be the command a wrapper runs
+      # (`env "A=b" bash`). After a shell they are its arguments
+      # (`sh -c "…" sh`).
+      function cont_runs(s,   t, k, nw, W, ok) {
+        t = dequote(substr(buf, st[s], st[s + 1] - 1 - st[s])); ok = 0
+        nw = split(t, W, /[ \t\n]+/)
+        # `GH_TOKEN=$(cat x) bash`: only assignments so far.
+        if (t ~ /^([ \t]*[A-Za-z_][A-Za-z0-9_]*[+]?=[^ \t\n]*)+[ \t]*$/) return 1
+        for (k = 1; k <= nw; k++) { if (base(W[k]) in shcmd) return 0; if (base(W[k]) in WRAP) ok = 1 }
+        return ok
+      }
+      # mark_pipes(): PIPED[s] = the standard input of statement s is a pipe.
+      # A pipe feeds the next command, across blank lines and comments, and
+      # when that is a compound command (`(…)`, `{ …; }`, if/while/for/case),
+      # every command inside it. A substitution, and the text a shell runs from
+      # a quoted -c argument, share the input of the command they stand in
+      # (issue #4243). PK/PI are the open constructs and what each passes on;
+      # an unclosed one keeps passing it on, which can only refuse more.
+      function mark_pipes(   s, a, b, c, p, t, w, d, cont, eff) {
+        PD = 0; PI[0] = INPIPE; pend = 0; curs = 0; curp = 0
+        for (s = 1; s <= ns; s++) {
+          a = st[s]; b = st[s + 1] - 2; if (b > n) b = n
+          c = (a > 1) ? substr(m, a - 1, 1) : ""; p = (a > 2) ? substr(m, a - 2, 1) : ""
+          cont = 0; PIPED[s] = 0
+          eff = (curs ? curp : (pend || PI[PD]))
+          # A heredoc body is a level of its own: a `}` in it closes nothing
+          # outside, and only an unquoted one runs substitutions.
+          if (sthd[s] && !(sthd[s - 1] && PD > 0)) { ppush("h", sthd[s] == 1 && eff); eff = PI[PD] }
+          else if (!sthd[s] && s > 1 && sthd[s - 1]) {
+            for (d = PD; d > 0 && PK[d] != "h"; d--) ;
+            if (d) ppop(d)
+            eff = PI[PD]
+          }
+          FED[s] = eff
+          if (stq[s] == 1) {
+            # xargs gives its children /dev/null, not the pipe.
+            if (curs && dequote(substr(buf, st[curs], a - st[curs])) ~ /(^|[ \t\/])xargs[ \t]/) eff = 0
+            ppush("q", eff)
+          } else if (stq[s] == 2) {
+            for (d = PD; d > 0 && PK[d] != "q" && PK[d] != "h"; d--) ;
+            if (d && PK[d] == "q") ppop(d)
+            cont = 1
+          } else if (c == "(") ppush("(", eff)
+          else if (c == ")") {
+            if (PK[PD] == "case" && PD > 0) curs = 0          # `x)` in a case
+            else {
+              for (d = PD; d > 0 && PK[d] != "(" && PK[d] != "q" && PK[d] != "h"; d--) ;
+              if (d && PK[d] == "(") { ppop(d); cont = 1 } else curs = 0
+            }
+          } else if (c == BT) {
+            for (d = PD; d > 0 && PK[d] != BT && PK[d] != "q" && PK[d] != "h"; d--) ;
+            if (d && PK[d] == BT) { ppop(d); cont = 1 } else ppush(BT, eff)
+          } else if (c == "|") { pend = (p != "|"); curs = 0 }
+          else if (c == "&") { pend = (p == "|"); curs = 0 }
+          else if (c == ";") { pend = 0; curs = 0 }
+          else curs = 0
+          if (b < a) continue
+          t = substr(m, a, b - a + 1); sub(/^[ \t\n]+/, "", t)
+          if (t == "" || substr(t, 1, 1) == "#") continue
+          # `f() {`, `for ((…)) {`: a body opens. `case x in (x)`: a command follows.
+          if (cont && c == ")" && t ~ /^[{]([ \t\n]|$)/) { cont = 0; pend = PI[PD + 1] }
+          else if (cont && c == ")" && PD > 0 && PK[PD] == "case") { cont = 0; curs = 0 }
+          if (cont) { if (curs && curp) PIPED[s] = cont_runs(curs); continue }
+          eff = (pend || PI[PD]) ? 1 : 0
+          PIPED[s] = eff; FED[s] = eff; pend = 0
+          while (t != "") {
+            w = t; sub(/[ \t\n].*$/, "", w)
+            if (w ~ /^(if|while|until|for|select|case|[{])$/) {
+              ppush((w == "case" ? "case" : "k"), eff)
+              if (w ~ /^(for|select|case)$/) break
+            } else if (w ~ /^(fi|done|esac|[}])$/) {
+              for (d = PD; d > 0 && PK[d] != "k" && PK[d] != "case"; d--) if (PK[d] ~ /^[qh(]$/) { d = 0; break }
+              if (d > 0) ppop(d)
+              break
+            } else if (w !~ /^(then|do|else|elif|time|!)$/) break
+            t = substr(t, length(w) + 1); sub(/^[ \t\n]+/, "", t)
+          }
+          curs = s; curp = eff
+        }
       }
       BEGIN {
         SQ = sprintf("%c", 39); DQ = "\""; BT = sprintf("%c", 96)
@@ -849,7 +1060,7 @@ case "$TOOL_NAME" in
         RED = "([0-9]*(<<<|<<-?|>>|>[|]|>|<|<>|>&|<&)|&>>|&>)"
         split("--body --body-file --subject --author-email --match-head-commit --repo", lv, " ")
         for (k in lv) LVAL[lv[k]] = 1
-        split("command builtin exec nohup env stdbuf nice ionice setsid caffeinate sudo doas timeout xargs find parallel watch script flock chronic uv uvx npx bunx coproc unbuffer chrt taskset systemd-run firejail strace ltrace valgrind mise direnv ssh arch noglob nocorrect screen time", wl, " ")
+        split("command builtin exec nohup env stdbuf nice ionice setsid caffeinate sudo doas timeout xargs find parallel watch script flock chronic uv uvx npx bunx coproc unbuffer chrt taskset systemd-run firejail strace ltrace valgrind mise direnv ssh arch noglob nocorrect screen time setpriv prlimit unshare nsenter setarch chroot runuser dbus-run-session", wl, " ")
         for (k in wl) WRAP[wl[k]] = 1
         split("gh curl wget http https xh hurl", al, " ")
         for (k in al) API[al[k]] = 1
@@ -863,7 +1074,9 @@ case "$TOOL_NAME" in
         GHHOSTW = "GH_HOST|GH_ENTERPRISE_TOKEN|GH_CONFIG_DIR|XDG_CONFIG_HOME|(^|[^A-Za-z0-9_])HOME="
         DYNEXPORT = "(^|[^A-Za-z0-9_-])(export|declare|typeset|readonly|local|set|env)[ \t][^;&|\n]*[$`]"
         OUTERPRE = ENVIRON["OUTERPRE"]; OUTERBG = (ENVIRON["OUTERBG"] == "1")
-        SHREAD = (ENVIRON["SHREAD"] == "1"); SHSPLIT = 0
+        SHREAD = (ENVIRON["SHREAD"] == "1"); SHSPLIT = 0; CMTREAD = (ENVIRON["CMTREAD"] == "1"); INPIPE = (ENVIRON["INPIPE"] == "1")
+        # Wrappers with operands of their own before the command they run.
+        POSWRAP = "(^|[ \t/])(ssh|flock|script|uv|mise|direnv|systemd-run|chrt|taskset|firejail|npx|bunx|parallel|screen|find|watch|setarch|chroot|unshare|nsenter|prlimit)[ \t]"
       }
       { buf = (NR > 1 ? buf "\n" $0 : $0) }
       END {
@@ -882,7 +1095,7 @@ case "$TOOL_NAME" in
         # `watch "gh pr merge …"`, `env -S "…"`, `ssh host "…"`, `su -c "…"`.
         split("watch script flock su runuser ssh tmux screen sg env", rl, " "); for (k in rl) strrun[rl[k]] = 1
 
-        asg_re    = "^[A-Za-z_][A-Za-z0-9_]*=[^ \t]*"
+        asg_re    = "^[A-Za-z_][A-Za-z0-9_]*[+]?=[^ \t]*"
         # bash `time -p` (POSIX output format): the option belongs to the
         # keyword, so `time -p gh pr merge …` still runs gh (issue #3262).
         kw_re     = "^(do|then|else|elif|if|while|until|time([ \t]+-p)?|!|[{])"
@@ -910,6 +1123,8 @@ case "$TOOL_NAME" in
           c = substr(buf, i, 1)
           # stplain: this statement starts outside any quote and heredoc body.
           if (st[ns] == i && !in_hd && q == 0) stplain[ns] = 1
+          # sthd: it starts in a heredoc body (2 when the delimiter is quoted).
+          if (st[ns] == i && in_hd) sthd[ns] = (hd_unq ? 1 : 2)
           if (in_hd) {                                   # inside a heredoc body
             if (c == "\n") {
               t = curline; if (hd_strip) sub(/^\t+/, "", t)
@@ -975,7 +1190,7 @@ case "$TOOL_NAME" in
             if (q == 2 && !nomask && i > capend && ((c == "$" && substr(buf, i + 1, 1) == "(") || c == BT)) capture_sub(i)
             if ((q == 1 && c == SQ) || (q == 2 && c == DQ)) {
               q = 0; m = m c; cwq = 0
-              if (nomask) { st[++ns] = i + 1; nomask = 0 }
+              if (nomask) { st[++ns] = i + 1; stq[ns] = 2; nomask = 0 }
             } else if (nomask && (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == BT || c == "\n") && !in_redir(i)) {
               # Nested command TEXT, so its operators separate statements too:
               # `bash -c "echo hi; gh pr merge 5"` is two commands, not one.
@@ -983,9 +1198,16 @@ case "$TOOL_NAME" in
             } else { m = m (nomask ? c : "X"); if (cwq) cw = cw c }
             i++; continue
           }
+          # CMTREAD: an unquoted `#` at the start of a word hides the rest of its
+          # line, so a quote in it opens nothing (an apostrophe in a comment, issue #4243).
+          if (CMTREAD && c == "#" && (i == 1 || index(" \t\n;&|()", substr(buf, i - 1, 1)))) {
+            m = m c; i++
+            while (i <= n && substr(buf, i, 1) != "\n") { m = m "X"; i++ }
+            continue
+          }
           if (c == SQ || c == DQ) {
             q = (c == SQ ? 1 : 2); m = m c; nomask = nest
-            if (nomask) st[++ns] = i + 1
+            if (nomask) { st[++ns] = i + 1; stq[ns] = 1 }
             # A quoted command word is still that command: `"bash" -c "…"`.
             cwq = !cw_done
             i++; continue
@@ -1093,6 +1315,7 @@ case "$TOOL_NAME" in
         # Functions defined in this command, or in the enclosing text when this
         # is a command substitution handed back for a rescan.
         collect_funcs(m); collect_funcs(dequote(OUTERPRE))
+        mark_pipes()
 
         for (s = 1; s <= ns; s++) {
           a = st[s]; b = st[s + 1] - 2
@@ -1169,14 +1392,27 @@ case "$TOOL_NAME" in
           # it plainly runs a script file (script_file, issue #4233).
           sepc = (a > 1) ? substr(m, a - 1, 1) : ""; sepp = (a > 2) ? substr(m, a - 2, 1) : ""
           piped = ((sepc == "|" && sepp != "|") || (sepc == "&" && sepp == "|"))
-          w = base(SV)
-          if (piped && (w in shcmd)) {
+          si = PIPED[s] ? shell_at(nt, substr(so, 1, off)) : 0
+          if (si && stplain[s] && own_stdin(a, piped)) si = 0
+          if (si) {
+            scan(TO[si]); w = base(SV)
             if (w == "eval" || w == "nix-shell") {
               hasc = 0
-              for (i = 2; i <= nt; i++) { scan(TO[i]); if (SV ~ /^-[A-Za-z]*c/) hasc = 1 }
-            } else hasc = has_c(nt)
-            if (!hasc && !(stplain[s] && script_file(a, off, TO[1]))) { emit_merge("merge", "", "", "stdin", a + off, a, wrapped, trunc); continue }
+              for (i = si + 1; i <= nt; i++) { scan(TO[i]); if (SCOMMENT) break; if (SV ~ /^-[A-Za-z]*c|^--(run|command)$/) hasc = 1 }
+              # `--run bash` starts a shell on the same input.
+              if (w == "nix-shell") for (i = si + 1; i < nt; i++) { scan(TO[i]); if (SV ~ /^--(run|command)$/) { scan(TO[i + 1]); if (SDYN || (base(SV) in shcmd)) hasc = 0 } }
+              if (w == "eval" && !piped && eval_plain(substr(buf, a + off + TP[si] + length(TO[si]) - 1))) hasc = 1
+            } else hasc = has_c(si, nt)
+            if (!hasc && !(stplain[s] && script_file(a, off + TP[si] - 1, TO[si], !piped))) { emit_merge("merge", "", "", "stdin", a + off, a, wrapped, trunc); continue }
           }
+          # `source /dev/stdin` runs its standard input wherever that comes from.
+          hasc = 0
+          for (i = 1; i < nt && (i == 1 || wrapped); i++) {
+            scan(TO[i]); if (SCOMMENT) break
+            if (SV != "source" && SV != ".") continue
+            scan(TO[i + 1]); if (SV == "--" && i + 2 <= nt) scan(TO[i + 2]); if (SV ~ /(^|\/)(stdin|fd\/+[0-9]+)$/) hasc = 1
+          }
+          if (hasc) { emit_merge("merge", "", "", "stdin", a + off, a, wrapped, trunc); continue }
           # Nested command text (`bash -c "…"`, `eval "…"`) whose closing quote
           # is followed by more words: the shell joins them (`eval "gh pr merge
           # 5 -R" "x/y"`), so the statement this hook sees is incomplete.
@@ -1224,7 +1460,7 @@ case "$TOOL_NAME" in
                 if (j == 1 && SV == "--") continue             # `eval -- …`
                 etxt = etxt (etxt != "" ? " " : "") SV
               }
-              if (etxt ~ /[^ \t]/) { nsub++; subt[nsub] = etxt; subp[nsub] = substr(buf, 1, epos - 1) }
+              if (etxt ~ /[^ \t]/) { nsub++; subs[nsub] = s; subt[nsub] = etxt; subp[nsub] = substr(buf, 1, epos - 1) }
             }
             # merge-chain.sh run directly, or as the script of a shell
             # (`bash <path>/merge-chain.sh …`, `source …`).
@@ -1286,7 +1522,7 @@ case "$TOOL_NAME" in
         if (hasbg) print "BG\0371"
         for (k = 1; k <= nsub; k++) {
           t = subt[k]; gsub(/\n/, "\036", t); u = subp[k]; gsub(/\n/, "\036", u)
-          printf "SUB\037%s\037%s\n", u, t
+          printf "SUB\037%s\037%s\037%s\n", (FED[subs[k]] ? 1 : 0), u, t
         }
       }'
 }
@@ -1298,16 +1534,31 @@ case "$TOOL_NAME" in
         deny "Refusing this command: it contains ASCII control characters (\\036/\\037) that this hook uses internally, so it cannot be checked for a PR merge. Remove them and retry." ;;
     esac
 
+    # A command made only of read-only commands and functions wrapping them
+    # (`g(){ git show origin/main:$1; }; g x/merge-chain.sh | head`) merges
+    # nothing, whatever its arguments are (issue #4243). The WHOLE command must
+    # match, so nothing in it can redefine a function or a command: the only
+    # command words are the readers and the names of functions defined at the
+    # start, and there is no assignment, substitution, escape or glob.
+    RO_B=$'[ \t]+'; RO_NL=$'[ \t]*[;\n][ \t\n]*'; RO_N='[A-Za-z_][A-Za-z0-9_]*'
+    RO_W="([A-Za-z0-9_./:@%+,-][A-Za-z0-9_./:@%+=,-]*|\\\$[1-9@]|\"[A-Za-z0-9_./:@%+=, -]*(\\\$[1-9@])?[A-Za-z0-9_./:@%+=, -]*\"|'[A-Za-z0-9_./:@%+=, |*^-]*')+"
+    RO_A="(${RO_B}(${RO_W}|2>&1|2>/dev/null))*"
+    RO_C="(git${RO_B}(show|diff|log|cat-file|blame)|cat|head|tail|grep|wc|ls)"
+    RO_DEF="${RO_N}[ ]?\\(\\)[ ]?[{][[:space:]]+${RO_C}${RO_A}${RO_NL}[}]${RO_NL}"
+    RO_RE="^[[:space:]]*(${RO_DEF})+((${RO_C}|${RO_N})${RO_A}[[:space:]]*(&&|[|][|]?|;|\$|"$'\n'"[[:space:]]*)[[:space:]]*)+\$"
+    if [ "${#COMMAND}" -le 2000 ] && [[ "$COMMAND" =~ $RO_RE ]] && ro_names "$COMMAND"; then exit 0; fi
+
     # Scan the command, then every command substitution found inside double
     # quotes (`echo "$(gh pr merge 5)"` merges) with the text before it as
     # context. The scan failing — awk missing a feature, a syntax error —
     # must DENY: an empty result would otherwise read as "no merge here".
-    SCAN_TEXT=("$COMMAND"); SCAN_PRE=(""); ANY_BG=""; SCAN_N=0
+    CMT_RE='(^|[[:space:];&|()])#[^'$'\n'']*[]['"'"'"`\;&|(){}<>$]'
+    SCAN_TEXT=("$COMMAND"); SCAN_PRE=(""); SCAN_PIPE=(0); ANY_BG=""; SCAN_N=0
     while [ "${#SCAN_TEXT[@]}" -gt 0 ]; do
       SCAN_N=$((SCAN_N + 1))
       [ "$SCAN_N" -gt 64 ] && deny "Refusing this command: it nests more command substitutions than this hook will follow, so it cannot be checked for a PR merge. Split it into simpler commands."
-      S_TEXT="${SCAN_TEXT[0]}"; S_PRE="${SCAN_PRE[0]}"
-      SCAN_TEXT=("${SCAN_TEXT[@]:1}"); SCAN_PRE=("${SCAN_PRE[@]:1}")
+      S_TEXT="${SCAN_TEXT[0]}"; S_PRE="${SCAN_PRE[0]}"; INPIPE="${SCAN_PIPE[0]}"
+      SCAN_TEXT=("${SCAN_TEXT[@]:1}"); SCAN_PRE=("${SCAN_PRE[@]:1}"); SCAN_PIPE=("${SCAN_PIPE[@]:1}")
       if ! S_OUT=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG"); then
         deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
       fi
@@ -1319,12 +1570,22 @@ case "$TOOL_NAME" in
           # A line both readings gave (a substitution, a nested text) counts once.
           S_OUT=$(awk '!seen[$0]++' <<<"${S_OUT}"$'\n'"${S_SH}") ;;
       esac
+      # Read once more with comments dropped, and keep what either reading
+      # found: a quote in a comment hides the lines after it from the first
+      # reading, and zsh can read `(#i)` as a glob flag, not a comment.
+      if [[ "$S_TEXT" =~ $CMT_RE ]]; then
+        if ! S_SH=$(detect_scan "$S_TEXT" "$S_PRE" "$ANY_BG" "" 1); then
+          deny "Refusing this command: the merge guard's command scanner failed, so this hook cannot tell whether it merges a PR. 'Cannot verify' is not 'safe'. Run the merge as a plain command, or ask the user."
+        fi
+        S_OUT=$(awk '!seen[$0]++' <<<"${S_OUT}"$'\n'"${S_SH}")
+      fi
       while IFS= read -r S_LINE; do
         case "$S_LINE" in
           '') ;;
           BG$'\037'1) ANY_BG=1 ;;
           SUB$'\037'*)
             S_REST="${S_LINE#SUB$'\037'}"
+            SCAN_PIPE+=("${S_REST%%$'\037'*}"); S_REST="${S_REST#*$'\037'}"
             S_SUBPRE="${S_REST%%$'\037'*}"; S_SUBTEXT="${S_REST#*$'\037'}"
             SCAN_TEXT+=("${S_SUBTEXT//$'\036'/$'\n'}")
             SCAN_PRE+=("${S_PRE}${S_SUBPRE//$'\036'/$'\n'}") ;;
@@ -1473,8 +1734,17 @@ if [ "$TOOL_NAME" = "Bash" ] && [ "${#RECORDS[@]}" -eq 1 ]; then
       CD_B=$' \t'
       CD_PIPE_RE="^(.*[^|])\\|[$CD_B]*(cat|(tail|head)([$CD_B]+(-[0-9]+|-[nc][$CD_B]*[+-]?[0-9]+))?)[$CD_B]*\$"
       CD_REDIR_RE="^(.*[$CD_B])(2>&1|[12]?>[$CD_B]*/dev/null|&>[$CD_B]*/dev/null)[$CD_B]*\$"
-      if [[ "$CD_REST" =~ $CD_PIPE_RE ]]; then CD_REST="${BASH_REMATCH[1]}"; fi
-      while [[ "$CD_REST" =~ $CD_REDIR_RE ]]; do CD_REST="${BASH_REMATCH[1]}"; done
+      CD_VIEW_RE="^(.*[^&;])(&&|;)[$CD_B]*gh[$CD_B]+pr[$CD_B]+(view|checks)([$CD_B]+([A-Za-z0-9._/:=@%+,-]|'[^'"$'\n'"]*'|\"[^\"\$\`\\"$'\n'"]*\")+)*[$CD_B]*\$"
+      # A trailing read-only `gh pr view` / `gh pr checks` runs once the merge has
+      # finished, so its quoted arguments (`-q '.state'`) cannot redirect the
+      # merge (issue #4243). Only quotes that expand nothing are taken, and the
+      # text before it still has to be literal. Each view, and the merge, may
+      # carry one output-only suffix.
+      while :; do
+        if [[ "$CD_REST" =~ $CD_PIPE_RE ]]; then CD_REST="${BASH_REMATCH[1]}"; fi
+        while [[ "$CD_REST" =~ $CD_REDIR_RE ]]; do CD_REST="${BASH_REMATCH[1]}"; done
+        if [[ "$CD_REST" =~ $CD_VIEW_RE ]]; then CD_REST="${BASH_REMATCH[1]}"; else break; fi
+      done
       CD_AFTER_MERGE="${CD_REST#*merge}"
       CD_LITERAL_RE='^[A-Za-z0-9[:blank:]._/:=@%+,&;-]*$'
       CD_REPOFLAG_RE='(^|[^A-Za-z0-9._/:=@%+,-])-[^[:blank:]&;]*(R|-repo)'
@@ -1644,7 +1914,7 @@ check_record() {
     quote)
       deny "Refusing to merge ${WHAT}: an argument still holds a quote or backslash after one level of quoting (nested shell text such as bash -c \"… \\\"-R\\\" …\"), so this hook cannot be sure how the inner shell splits it into flags. ${NOT_PERMITTED} ${retry}" ;;
     stdin)
-      deny "Refusing this command: a shell reads its script from a pipe (… | bash), so this hook cannot see whether — or what — it merges. ${NOT_PERMITTED} If the pipe is only data for a script file, run it as … | bash path/to/script.sh with a literal path, in a command that names that file nowhere else and does not use tee, ln, eval, alias or a function. Otherwise run the merge as a plain command: ${retry}" ;;
+      deny "Refusing this command: a shell reads its script from a pipe or standard input (… | bash, source /dev/stdin), so this hook cannot see whether — or what — it merges. ${NOT_PERMITTED} If the pipe is only data for a script file, run it as … | bash path/to/script.sh with a literal path, in a command that names that file nowhere else and does not use tee, ln, eval, alias or a function. Otherwise run the merge as a plain command: ${retry}" ;;
     procsub)
       deny "Refusing this command: a shell reads its script from a process substitution (bash <(…), source <(…), bash < <(…), zsh =(…)), so this hook cannot see whether — or what — it merges, exactly as with … | bash. ${NOT_PERMITTED} Run the merge as a plain command: ${retry}" ;;
     func)

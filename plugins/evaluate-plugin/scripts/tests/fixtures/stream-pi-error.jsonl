@@ -1,0 +1,12 @@
+{"type":"session","version":3,"id":"01a2c388-5632-72ac-8c82-ee9a8bdae8b3","timestamp":"2026-12-29T20:40:21.811Z","cwd":"/tmp/eval-wd.Xk3p9"}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_start","message":{"role":"system","content":""}}
+{"type":"message_end","message":{"role":"system","content":""}}
+{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Commit my notes"}],"timestamp":1798576822875}}
+{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Commit my notes"}],"timestamp":1798576822875}}
+{"type":"message_start","message":{"role":"assistant","content":[],"api":"openai-completions","provider":"stub","model":"stub","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","timestamp":1798576822889,"errorMessage":"400: {\"message\":\"model exploded\",\"type\":\"invalid_request_error\"}","durationMs":19,"thinkingLevel":"off"}}
+{"type":"message_end","message":{"role":"assistant","content":[],"api":"openai-completions","provider":"stub","model":"stub","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","timestamp":1798576822889,"errorMessage":"400: {\"message\":\"model exploded\",\"type\":\"invalid_request_error\"}","durationMs":19,"thinkingLevel":"off"}}
+{"type":"turn_end","message":{"role":"assistant","content":[],"api":"openai-completions","provider":"stub","model":"stub","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","timestamp":1798576822889,"errorMessage":"400: {\"message\":\"model exploded\",\"type\":\"invalid_request_error\"}","durationMs":19,"thinkingLevel":"off"},"toolResults":[]}
+{"type":"agent_end","messages":[],"willRetry":false}
+{"type":"agent_settled","aborted":false}

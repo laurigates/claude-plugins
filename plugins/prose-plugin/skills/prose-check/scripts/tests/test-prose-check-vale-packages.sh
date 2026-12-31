@@ -87,6 +87,26 @@ run
 [ "$SYNCS" -eq 1 ] && ok "bump, online: synced again" || ko "bump, online: $SYNCS syncs"
 lacks "bump, online: not stale" "$OUT" "VALE_PACKAGES_STALE"
 
+# 5. A ticket runs the House rules alone, with every package on disk and harper
+# installed, and never syncs (#4249). The doc run is the control: the same draft
+# and stubs do report the harper hit.
+cat > "$WORK/stubs/harper-cli" <<'EOF'
+#!/bin/sh
+echo "draft.md:1:1: OxfordComma: stub hit"
+EOF
+chmod +x "$WORK/stubs/harper-cli"
+run doc
+has "doc control: full config" "$OUT" "$FULL"
+if grep -q OxfordComma <<<"$OUT"; then ok "doc control: harper hit listed"; else ko "doc control: no harper hit"; fi
+rm "$STYLES/.synced-packages"
+run ticket
+has "ticket: House rules only" "$OUT" "VALE_PACKAGES=house-only"
+[ "$(cat "$WORK/used.ini")" = "$(cat "$STYLES/house-only.vale.ini")" ] \
+    && ok "ticket: vale got house-only.vale.ini" || ko "ticket: vale got another config"
+[ "$SYNCS" -eq 0 ] && ok "ticket: no package sync" || ko "ticket: $SYNCS syncs"
+lacks "ticket: no harper hit" "$OUT" "OxfordComma"
+has "ticket: harper reported as skipped" "$OUT" "HARPER_SKIPPED=true"
+
 echo
 echo "Passed: $pass, Failed: $fail"
 [ "$fail" -eq 0 ]

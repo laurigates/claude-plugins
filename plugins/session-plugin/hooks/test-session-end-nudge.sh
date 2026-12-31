@@ -320,6 +320,22 @@ else
 fi
 rm -f "$TRANSCRIPT"
 
+# ── Version marker (#3532) ──────────────────────────────────────────────────
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). A copy of the hook
+# without lib/ still blocks, with no marker.
+echo ""
+echo "version marker:"
+MARKER="$(jq -r '"[\(.name)@\(.version)]"' "$(dirname "$HOOK")/../.claude-plugin/plugin.json")"
+TRANSCRIPT=$(make_transcript 10 "wrap up for the day")
+output=$(unset CLAUDE_PLUGIN_ROOT; run_hook_output "sess-marker" "$REPO_WITH_RULES" "$TRANSCRIPT")
+if [ "$(jq -r .reason <<<"$output" | tail -n 1)" = "$MARKER" ]; then
+    printf "  PASS: the reason ends with %s\n" "$MARKER"; PASS=$((PASS + 1))
+else
+    printf "  FAIL: the reason ends with %s (got: %s)\n" "$MARKER" "$output"; FAIL=$((FAIL + 1))
+fi
+rm -f "$TRANSCRIPT"
+
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
 [ "$FAIL" -gt 0 ] && exit 1

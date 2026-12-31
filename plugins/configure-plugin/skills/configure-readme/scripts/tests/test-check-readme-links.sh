@@ -22,6 +22,7 @@ pass() { echo "PASS: $1"; }
 command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not available"; exit 0; }
 
 work="$(mktemp -d)"
+[ -n "$work" ] && [ -d "$work" ] || fail "mktemp -d failed"
 trap 'rm -rf "$work"' EXIT
 
 validate() {
@@ -181,5 +182,49 @@ pass "F: missing README.md is an ERROR"
 bash "$check_script" --bogus >/dev/null 2>&1; rcG=$?
 [ "$rcG" -eq 2 ] || fail "G: expected exit 2 on an unknown argument, got $rcG"
 pass "G: unknown argument exits 2"
+
+# -----------------------------------------------------------------------------
+# Cases H/I: inside a git work tree, git-ignored Markdown is not scanned
+# (issue #4266). A vendored tree such as ESP-IDF managed_components/ holds
+# Markdown the repo does not own; its broken links must not fail the check.
+# I is the control: the same broken link IS reported when nothing ignores it.
+# -----------------------------------------------------------------------------
+if command -v git >/dev/null 2>&1; then
+  # pre-commit exports GIT_INDEX_FILE / GIT_DIR, which override `git -C`.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+
+  make_vendored_repo() {
+    local d="$1"
+    make_slim "$d"
+    git -C "$d" init -q || fail "git init failed in $d"
+    mkdir -p "$d/managed_components/espressif__led"
+    printf '[gone](does-not-exist.md)\n' > "$d/managed_components/espressif__led/README.md"
+    # Track README.md and docs/usage.md; leave docs/development.md untracked
+    # (but not ignored), so both git file sets are exercised.
+    git -C "$d" add README.md docs/usage.md || fail "git add failed in $d"
+  }
+
+  h="$work/h"; make_vendored_repo "$h"
+  printf 'managed_components/\n' > "$h/.gitignore"
+  outH="$(bash "$check_script" --project-dir "$h")"; rcH=$?
+  [ "$rcH" -eq 0 ] || fail "H: expected exit 0 with the vendored tree ignored, got $rcH:\n$outH"
+  grep -q '^STATUS=OK$' <<<"$outH" || fail "H: expected STATUS=OK:\n$outH"
+  grep -q 'managed_components' <<<"$outH" && fail "H: ignored managed_components/ must not be scanned:\n$outH"
+  # README.md (tracked), docs/usage.md (tracked), docs/development.md (untracked).
+  grep -q '^FILES_SCANNED=3$' <<<"$outH" || fail "H: expected FILES_SCANNED=3 (tracked + untracked, ignored excluded):\n$outH"
+  validate "$outH" "H"
+  pass "H: git-ignored vendored Markdown is skipped; tracked and untracked files are scanned"
+
+  i="$work/i"; make_vendored_repo "$i"
+  outI="$(bash "$check_script" --project-dir "$i")"; rcI=$?
+  [ "$rcI" -eq 1 ] || fail "I: expected exit 1 when the vendored tree is not ignored, got $rcI:\n$outI"
+  grep -q 'TYPE=broken_link FILE=managed_components/espressif__led/README.md' <<<"$outI" \
+    || fail "I: expected the un-ignored vendored broken link to be reported:\n$outI"
+  grep -q '^FILES_SCANNED=4$' <<<"$outI" || fail "I: expected FILES_SCANNED=4:\n$outI"
+  validate "$outI" "I"
+  pass "I: control - the same broken link is reported when the directory is not ignored"
+else
+  echo "SKIP: H/I need git"
+fi
 
 echo "ALL PASS"

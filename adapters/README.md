@@ -18,7 +18,7 @@ OpenCode binding (`opencode/`) in
 
 | Path | What |
 |------|------|
-| `core/` | Indexer (marketplace scan + project-local scan + DIY frontmatter parse + compatibility filter), BM25 (Lucene IDF, k1=1.2, b=0.75), ollama `/api/embed` client (`search_document:`/`search_query:` prefixes, BM25 fallback), RRF fusion (k=60), L2-normalized Float32Array vector index, XDG content-hash embedding cache, shared render templates, the Claude Code variable resolver both bindings share (`claude-env.ts`) |
+| `core/` | Indexer (marketplace scan + project-local scan + DIY frontmatter parse + compatibility filter), BM25 (Lucene IDF, k1=1.2, b=0.75), ollama `/api/embed` client (BM25 fallback), shared corpus index reader (`corpus-index.ts`), RRF fusion (k=60), L2-normalized Float32Array vector index, XDG content-hash embedding cache, shared render templates, the Claude Code variable resolver both bindings share (`claude-env.ts`) |
 | `CUTOVER.md` | The #2093/#2094 gate: measurement procedure, the frozen threshold + provenance, the hybrid-integrity guards, and the refuted gate constructions |
 | `eval/` | `tasks.json` (committed golden task set, k=5), `run-eval.ts` runner, ranker seam (`hybrid \| bm25Only \| embeddingOnly \| random(seed) \| oracle \| nameSubstring \| descriptionSubstring`), baseline derivation (the export-opencode glob, computed offline; the pi arm reports `BASELINE_ARM=ABSENT` since #2093 removed `pi/tiers.yaml`), `results/` (gitignored per-run output) |
 | `pi/` | pi binding (#2090) — default-exported extension factory: `search_skills` pull tool + `before_agent_start` push injection, `AskUserQuestion` tool, `skill-discovery.json` config |
@@ -154,7 +154,7 @@ the Trust caveat below — global is preferred). Equivalent by hand:
   "repoRoot": "/abs/path/to/claude-plugins", // marketplace checkout to index
   "k": 5,                                    // push top-k (and search_skills default)
   "endpoint": "http://localhost:11434",      // embedding endpoint
-  "model": "nomic-embed-text",               // embedding model
+  "model": "hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16", // embedding model
   "pins": ["git-plugin:git-commit"],         // always injected (also accepts "project:<name>"); ranked results fill k after pins
   "plugins": ["git-plugin"],                 // filter marketplace plugins; absent/[] = every plugin (project-local skills always included)
   "push": true,                              // false = pull-only (debug/ablation)
@@ -230,7 +230,7 @@ config file; the tuple form carries the options):
 - Options (all optional): `repoRoot` (default: this checkout, derived from
   the plugin file's location), `k` (push top-k, default 5), `endpoint` /
   `model` (embeddings; default `http://localhost:11434` /
-  `nomic-embed-text`), `pins` (skill ids always injected first, including
+  `hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16`), `pins` (skill ids always injected first, including
   `project:<name>` local skills; unknown ids warn and skip), `plugins`
   (marketplace plugin names to index, e.g. `["git-plugin"]`; absent or empty
   indexes every plugin, while project-local skills are always included; a name
@@ -302,12 +302,44 @@ appear in per-turn push injection, `search_skills`, `pins`, and the
 ## Embeddings (soft dependency)
 
 Hybrid ranking needs a local [ollama](https://ollama.com) with
-`nomic-embed-text` pulled (`ollama pull nomic-embed-text`). When the
+bge-small-en-v1.5 pulled:
+
+```
+ollama pull hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16
+```
+
+It is the model `config-drift.py` uses, it embeds the corpus on a CPU within the
+client's 30-second limit, and it takes no task prefixes
+([#2529](https://github.com/laurigates/claude-plugins/issues/2529)). Ollama's own
+library does not carry it; this is a third-party GGUF whose vectors matched
+BAAI's ONNX weights (lowest cosine 0.9999986 over 59 descriptions). A config that
+still sets `"model": "nomic-embed-text"` keeps working, with nomic's 768
+dimensions and prefixes. Any other `model` must return 384 dimensions: one that
+does not is ranked by keyword only, with a warning that names both widths.
+
+When the
 endpoint is unreachable, times out, or errors, the index degrades to
 BM25-only for the session — search never hard-fails on the embedding side.
 Embeddings are cached content-addressed under
 `${XDG_CACHE_HOME:-~/.cache}/claude-plugins-adapters/embeddings/` (never
 in-repo).
+
+### Shared corpus index
+
+`just corpus-index` embeds the checkout's rules, skills, agents and CLAUDE.md
+files once, without ollama, for this package and for `config-drift.py`
+([layout](../plugins/health-plugin/scripts/lib/corpus_index.py)). When that index
+exists for the checkout and every indexed skill still has the recorded content
+hash, its vectors are used and ollama embeds only the query and any
+project-local skills. Otherwise the build warns `STALE` once, names the first
+file that differs, and embeds the corpus itself as before. With no index at all
+nothing changes. `just pi-adapter-status` prints which one was used as
+`VECTORS=shared-index|ollama`.
+
+The index's vectors come from the title, the description and the first 2,000
+characters of `SKILL.md`, not from name and description. On 2026-12-31 both
+retrieved an expected skill in the top 5 for 42 of the 59 positive tasks
+(main 34 of 51 and headroom 8 of 8 with the index, 36 and 6 without).
 
 ## Eval harness
 
@@ -315,7 +347,7 @@ in-repo).
 
 ```
 === EVAL === MODE=hybrid|bm25-only K= TASKS= DEGRADED_QUERIES=
-=== EMBEDDING === MODEL= DIGEST= DIMENSIONS= PREFIX_SCHEME=   (NA in a bm25-only run)
+=== EMBEDDING === MODEL= DIGEST= DIMENSIONS= PREFIX_SCHEME= VECTORS=ollama|shared-index   (NA in a bm25-only run)
 === RETRIEVAL_MAIN === HIT_AT_1= HIT_AT_K= MRR= TASKS=
 === RETRIEVAL_HEADROOM === HIT_AT_1= HIT_AT_K= MRR= TASKS=
 === NEGATIVES === TOP1_MARGIN_NEG_P50= ... (report-only)
@@ -343,18 +375,19 @@ measured, inside the ±20% band) — see [`CUTOVER.md`](CUTOVER.md) §8.
 
 ### Comparing embedding models
 
-Three flags select the embedding side of a `--with-embeddings` run. Passing
+Four flags select the embedding side of a `--with-embeddings` run. Passing
 one without `--with-embeddings`, an unknown flag, or an invalid value exits 2
 before anything runs.
 
 | Flag | Default | Notes |
 |---|---|---|
-| `--embed-model <name>` | `nomic-embed-text` | Any model in the local ollama |
-| `--embed-dimensions <n>` | `768` | Must equal the model's output width, or the index degrades to BM25 and the gate fails |
-| `--prefix-scheme nomic\|none` | `nomic` | `nomic` sends `search_document: ` / `search_query: `; `none` sends raw text, for prefix-free models such as bge-small-en-v1.5 |
+| `--embed-model <name>` | `hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16` | Any model in the local ollama |
+| `--embed-dimensions <n>` | `384`, or `768` for `nomic-embed-text` | Must equal the model's output width, or the index degrades to BM25 and the gate fails |
+| `--prefix-scheme nomic\|none` | `none`, or `nomic` for `nomic-embed-text` | `nomic` sends `search_document: ` / `search_query: `; `none` sends raw text, for prefix-free models such as bge-small-en-v1.5 |
+| `--corpus-index` | off | Read the corpus vectors from the shared index; the gate fails when it is absent or stale. The frozen threshold is for runs without it |
 
 ```
-cd adapters && bun eval/run-eval.ts --with-embeddings --embed-model <model> --embed-dimensions 384 --prefix-scheme none
+cd adapters && bun eval/run-eval.ts --with-embeddings --embed-model nomic-embed-text
 ```
 
 Every results file records what produced its vectors in a `provenance` block
@@ -368,11 +401,11 @@ switching it re-embeds the corpus.
 ## Freezing the cutover threshold
 
 Full procedure, guards, and the refuted constructions:
-[`CUTOVER.md`](CUTOVER.md). Frozen 2026-07-22 at `main_hit_at_k_min = 0.57`
-(measured 0.6727 hybrid). The measurement:
+[`CUTOVER.md`](CUTOVER.md). Frozen 2026-12-31 at `main_hit_at_k_min = 0.60`
+(measured 0.7059 hybrid). The measurement:
 
 ```
-ollama pull nomic-embed-text
+ollama pull hf.co/CompendiumLabs/bge-small-en-v1.5-gguf:F16
 mv "${XDG_CACHE_HOME:-$HOME/.cache}/claude-plugins-adapters/embeddings" /tmp/emb-bak
 cd adapters && bun eval/run-eval.ts --with-embeddings
 ```

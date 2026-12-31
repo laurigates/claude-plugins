@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) region map, first contact — a whole SPI image where only one component is wanted.
+prompt: |
+  I read the 16 MB SPI chip off this laptop with a clip programmer. I only care
+  about the embedded controller's code. What should I do with the image before I
+  start cutting that part out?
+gold: reverse-engineering-plugin/firmware-dump-region-map
+near_miss: reverse-engineering-plugin/ghidra-headless-decompile
+plugin: reverse-engineering-plugin
+cluster: re1

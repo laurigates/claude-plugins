@@ -125,7 +125,7 @@ since the golden set has a headless baseline
 | Piece | Role |
 |-------|------|
 | `scripts/rollout_headless.sh` | Launches one child in a workdir outside the repo, records the stream, snapshots the workdir, prints `=== HEADLESS ROLLOUT ===` |
-| `scripts/parse_trace.py` | Turns the stream into a harness-neutral `trace.json`. It is the only code that reads stream-json |
+| `scripts/parse_trace.py` | Turns the stream into a harness-neutral `trace.json`. It is the only code that reads a harness's stream |
 | `grade_deterministic.py --trace/--workspace/--allow-exec` | Trace checks (`skill_triggered`, `tool_called`, `command_ran`) and workspace checks (`file_*`, `json_path`, `run_command`) |
 | `scripts/run_trigger_evals.py` | Trigger evals: does routing pick the skill, and only the skill? |
 
@@ -220,6 +220,28 @@ them. On a subagent run, trace and workspace checks are `HARNESS_DEFERRED`: they
 are excluded from the pass rate and never judged, so a subagent run never
 false-fails on them.
 
+**pi and OpenCode.** `rollout_headless.sh --harness pi|opencode --model
+<provider>/<id>` runs the same case in that CLI, with the skill adapter
+(`adapters/`) in place of the Skill tool, and the same checks grade it.
+`adapters/eval` measures whether the right skill is ranked; this measures whether
+the model then reads it and follows it:
+
+```
+bash plugins/evaluate-plugin/scripts/rollout_headless.sh --harness pi \
+  --model ollama/<model> --run-dir "$RUN_DIR" --workdir "$WORKDIR" \
+  --prompt-file "$RUN_DIR/prompt.txt" --plugin-dir plugins/git-plugin --max-budget-usd 0.25
+python3 plugins/evaluate-plugin/scripts/run_trigger_evals.py --harness opencode \
+  --model mlx-local/<model> --skill-dir plugins/git-plugin/skills/git-commit --runs 3
+```
+
+The provider block comes from the user's own `~/.pi/agent/models.json` or
+OpenCode config, and nothing else of that setup reaches the child. pi rollouts
+warn `retrieval_degraded` when no embedding endpoint answers, because the ranking
+is then BM25 only. The parsers and the runner were tested against pi 1.12.0 and
+OpenCode 1.19.6 with a scripted stub model. No result with a real model is
+recorded yet. The numbers are not comparable with Claude Code's: the tools, the
+system prompt and the way a skill is offered all differ.
+
 **Live smoke.** `EVAL_LIVE=1 bash plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh`
 runs gc-007 with and without the skill, grades both, runs git-commit's trigger
 evals (capped at $0.60), and asserts the env-leak invariants and a total spend of
@@ -277,7 +299,7 @@ be worth not eyeballing.
 | Golden-set `evals.json` coverage | partial — 10 of 16 canaries (6 of 6 patterns; `weak-model-gate` via `evaluate-legibility`, #2748; `docs-generate` with workspace checks, #2917), `evalCoverageFloor` 10, each suite with an abstention case; `scripts/check_golden_set_evals.py` runs recorded probes through the grader (#2144) |
 | Fixture / scaffolding layer (`evals[].fixture`, `apply_fixture.sh`) | done — opt-in, isolated temp workdir, golden-set scope; dir-copy + teardown demonstrated in `scripts/tests/test-apply-fixture.sh` (same CI wiring as the grader suite, #2795) |
 | Cron / model-release trigger | done — `.github/workflows/golden-set-evaluation.yml` (monthly cron + `workflow_dispatch` for the on-model-release run) |
-| Headless harness (`rollout_headless.sh`, `parse_trace.py`) | done — the default; `--harness subagent` is the alternative; env scrub measured live; fake-`claude` tests in `test-rollout-headless.sh` / `test-parse-trace.sh`, live smoke behind `EVAL_LIVE=1` |
+| Headless harness (`rollout_headless.sh`, `parse_trace.py`) | done — the default; `--harness subagent` is the alternative; env scrub measured live; fake-`claude` tests in `test-rollout-headless.sh` / `test-parse-trace.sh`, live smoke behind `EVAL_LIVE=1`; pi and OpenCode through `--harness` (#2916), tested on recorded streams in `test-rollout-foreign.sh` |
 | Trace / workspace checks | done — 8 new check types, harness-deferred on subagent runs; gc-007 (and gc-006's `command_ran max:0`) probed with recorded traces and materialised workspaces |
 | Trigger evals (`triggers` block, `run_trigger_evals.py`) | done — git-commit carries 3 should / 3 should-not prompts; CI covers the maths with a stub rollout; the golden-set workflow does not run them yet |
 

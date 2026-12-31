@@ -113,6 +113,7 @@ const entries: readonly SkillEntry[] = index.entries;
 const projectSkills = entries.filter((entry) => entry.id.startsWith("project:"));
 
 line("MODE", index.mode);
+line("VECTORS", index.vectorSource ?? "-");
 line("INDEXED", entries.length);
 line("MARKETPLACE", entries.length - projectSkills.length);
 line(

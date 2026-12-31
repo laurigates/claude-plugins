@@ -213,11 +213,10 @@ It differs from Claude Code in four places:
 
 A subagent reaches the proxy through the extension's name, which pi-subagents
 takes from the package directory: `pi-mcp-adapter`, not the `mcp` used in
-pi-subagents' README examples. `tools: "*, ext:pi-mcp-adapter/mcp"` grants it,
-but any `ext:` entry switches the agent's extension tools to an explicit
-allowlist, which hides `search_skills` unless that is listed too. No marketplace
-agent grants an MCP tool, so the exporter emits no such selector; #2647 tracks
-the adapter's selector name, which an agent needs before it can list both.
+pi-subagents' README examples. An exported agent needs no selector for it, for
+the reason under [Web tools](#web-tools-webfetch-websearch). An agent you write
+yourself with an `ext:` entry must name every extension it should keep:
+`tools: "*, ext:pi-mcp-adapter/mcp, ext:claude-plugins-adapters"`.
 
 ## Pipeline
 
@@ -415,7 +414,8 @@ rename (`maxTurns` → `max_turns`) rather than a loss:
 | `skills: [a, b]` | `skills: a, b` | both preload; pi's list form also drops the inherited rest |
 | `model` | `model`, per `--model` and `--model-map` | `preserve` (default) emits the source `model: opus`; `inherit` emits no `model:` key; any other value replaces the pin on every agent; `--model-map` sends each pinned tier to its own target — see [The model pin](#the-model-pin) |
 | `color`, `thinking`, `maxTurns` | same, `max_turns` | |
-| `TodoWrite`, `TaskOutput`, `WebFetch`, `WebSearch` | *dropped* | no pi built-in exists |
+| `TodoWrite`, `TaskOutput` | *dropped* | no pi built-in exists |
+| `WebFetch`, `WebSearch` | *dropped* | no pi built-in exists; the tools come from an extension, see [Web tools](#web-tools-webfetch-websearch) |
 | `context: fork` | *dropped* | a skill field that Claude Code ignores on an agent (#2646), removed from every marketplace agent (#2722); an agent that regains it is reported under `DROPPED_KEYS=`, because `inherit_context:` would hand the pi agent the parent conversation, which the source agent never had |
 
 The exporter reports rather than silently adjusts. On the corpus today it prints
@@ -454,10 +454,34 @@ ships. A command-scoped `tools:` entry upstream in pi-subagents is the only fix
 that keeps both the posture and the capability; until then, prefer running
 these agents on trusted input in pi.
 
-`WebFetch`/`WebSearch` *can* be reached as `ext:pi-web-search/web_search`, but a
-single `ext:` entry flips pi's extension tools into explicit-allowlist mode — the
-agent would silently lose everything else the adapter exposes, `search_skills`
-among it — so it is left to a human as an opt-in rather than applied here.
+#### Web tools (`WebFetch`, `WebSearch`)
+
+Install [`@ollama/pi-web-search`](https://www.npmjs.com/package/@ollama/pi-web-search)
+(it needs a running ollama) and every exported agent, `research` included, can
+call `web_search` and `web_fetch`:
+
+```
+pi install npm:@ollama/pi-web-search
+```
+
+The exporter adds nothing for this. In pi-subagents the plain names in `tools:`
+limit the built-ins only, and an agent without an `ext:` entry gets the tools of
+every loaded extension. One `ext:` entry turns that into an allowlist, so
+`tools: find, read, ext:pi-web-search/web_search` would take `search_skills`
+away. The tools each agent was offered, recorded from pi 1.12.0 with
+pi-subagents 0.27.0, pi-web-search 0.0.5 and this adapter (#2647):
+
+| `tools:` | Extension tools offered |
+|---|---|
+| `find, read` (what the exporter emits) | `search_skills`, `AskUserQuestion`, `web_search`, `web_fetch` |
+| `find, read, ext:pi-web-search/web_search` | `web_search` |
+| `find, read, ext:claude-plugins-adapters, ext:pi-web-search/web_search, ext:pi-web-search/web_fetch` | `search_skills`, `AskUserQuestion`, `web_search`, `web_fetch` |
+
+The ranked skills were in the agent's system prompt in all three, because an
+extension's handlers run even when its tools are hidden. The adapter answers to
+two selector names: `claude-plugins-adapters`, from `adapters/package.json`, and
+`pi`, from its directory. Use the first. A selector for an extension that is not
+installed grants nothing and leaves the others working.
 
 ### The model pin
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-04-21
-modified: 2026-12-24
+modified: 2026-12-29
 reviewed: 2026-10-02
 ---
 
@@ -9,12 +9,6 @@ reviewed: 2026-10-02
 How an agent detects that another agent is already working in the same repository clone, and how it avoids destroying that coworker's in-flight changes.
 
 Unscoped on purpose: the hazard fires on a git **command** (`stash`, `reset`, `add -A`, `worktree remove`), not on editing a file of a known shape, so a `paths:` glob cannot scope it (`.claude/rules/context-engineering.md`).
-
-## The Problem
-
-When two agents run concurrently in the **same checkout** (rather than separate worktrees), they observe each other's uncommitted changes through `git status`. A naive agent sees files it did not touch, assumes the tree is dirty, and runs `git stash`, `git restore`, or `git checkout -- .` to "clean up". The coworker then finds its work has disappeared and may attempt its own recovery, compounding the loss.
-
-The root cause is missing coordination: each agent assumes it is the sole writer in the working tree.
 
 ## Detection Signals
 
@@ -41,36 +35,16 @@ When any signal reports a coworker:
 
 When no signal reports a coworker, still prefer explicit paths over bulk staging — the detection is best-effort, not a guarantee.
 
-### Cleanup: never force-remove worktrees you don't own (issue: 2026-06-28)
+### Cleanup: never force-remove worktrees you don't own
 
-A prune that removes **every worktree whose branch is not on origin** sweeps up
-*other sessions'* in-flight worktrees — local-only branches are exactly what an
-active peer is mid-work on — and `git worktree remove --force` then **discards
-their uncommitted changes** with no recovery path.
-
-**The rule:** scope worktree pruning to **your own session's** worktrees by name
-(e.g. only `wf_<this-run-id>-*`, or paths you created this session). Never
-`--force`-remove a worktree whose branch you did not create. To reclaim space
-safely, prefer `git worktree prune` (removes only entries whose directory is
-already gone) over enumerating-and-force-removing live ones. When unsure who owns
-a worktree, leave it — a stale worktree costs disk; a force-removed one can cost a
-coworker their afternoon.
-
-**Correct scoping is not sufficient — "all PRs merged" is not the completion
-signal.** A non-force remove refuses on a dirty tree, so it cannot lose data, but
-an agent whose PR has merged may still be mid-rebase or messaging a peer, and
-`SendMessage` to a removed worktree fails permanently, so the peer cannot even be
-warned.
-
-- **Gate removal on the agent-completion notification, never on PR state.** The
-  harness reports each agent's completion; merged PRs say nothing about whether
-  the agent has more to do.
-- **Announce before removing shared state**, or simply don't — worktree cleanup
-  is never urgent, and deferring it to the next session costs only disk.
-- A `locked` worktree is a live-work signal. Leave it. Before 2.1.345 the lock
-  could also outlive the work, so on an old client it does not prove a live agent.
-
-The incidents behind this section (~24 force-removed peer worktrees; the 2026-08-15 non-force cleanup that still killed two live peers) are recorded in `agent-patterns-plugin:parallel-agent-dispatch` `references/worktree-hazards.md` § Remedy.
+Scope worktree pruning to **your own session's** worktrees by name (only
+`wf_<this-run-id>-*`, or paths you created this session); never
+`git worktree remove --force` a worktree whose branch you did not create; prefer
+`git worktree prune`, which removes only entries whose directory is already
+gone. Gate removal on the **agent-completion notification**, never on PR state:
+an agent whose PR merged may still be mid-rebase or messaging a peer. A `locked`
+worktree is a live-work signal; leave it. When unsure who owns a worktree, leave
+it: cleanup is never urgent.
 
 The anti-pattern table, the limits of detection and the related rules:
 [`docs/rules/agent-coworker-detection.md`](../../docs/rules/agent-coworker-detection.md).

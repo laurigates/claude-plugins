@@ -4,12 +4,12 @@
 # Harper's SentenceCapitalization fired on every Markdown list item that opens
 # with a bold or code label (`- **pre-commit:** adds ...`), so a ticket body of
 # label-led bullets produced nothing but those hits. filter-harper-hits.sh drops
-# that rule on those lines, for every --kind.
+# that rule on those lines, for every --kind that runs harper.
 #
 # Two layers:
 #   1. the filter on canned harper output -- needs no harper, always runs
 #   2. prose-check.sh end to end with real harper-cli -- SKIPs without it, and
-#      proves the filter is wired in for each --kind
+#      proves the filter is wired in for each such --kind
 #
 # The fixture lays the cases out on known lines:
 #   3-8   label-led list items (-, *, +, N., nested) -> SentenceCapitalization dropped
@@ -130,7 +130,13 @@ else
             in_h && /^  - / { print }
         '
     }
-    for kind in doc answer ticket email letter; do
+    # A ticket runs the house rules only, so no harper hit at all (#4249).
+    if [ -z "$(harper_hits ticket)" ]; then
+        ok "--kind ticket: harper not run"
+    else
+        ko "--kind ticket: harper hits listed"
+    fi
+    for kind in doc answer email letter; do
         hits="$(harper_hits "$kind")"
         leaked=0
         while IFS= read -r hit; do

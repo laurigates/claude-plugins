@@ -316,11 +316,31 @@ Return one items[] row per finding.`
 const openItems = (v) => [
   ...(v.claims_not_reproduced ?? []).map((c) => ({ severity: 'major', problem: `claim did not reproduce: ${c}` })),
   ...(v.items_not_closed ?? []).map((c) => ({ severity: 'major', problem: `not closed: ${c}` })),
+  // Each of these alone can make a verdict fix-needed, so a repairer must be told (#4243).
+  ...(v.gates_reproduced ?? []).filter((g) => !g.matches_claim)
+    .map((g) => ({ severity: 'major', problem: `gate result differs from the author's claim: \`${g.command}\` exited ${g.exit_code}` })),
+  ...(v.mutant_replays ?? []).filter((m) => !m.killed)
+    .map((m) => ({ severity: 'major', problem: `no test fails for this mutant: ${m.finding ? `${m.finding}: ` : ''}${m.mutant}` })),
+  ...(v.sweep_gaps ?? []).map((c) => ({ severity: 'minor', problem: `same defect left at another site: ${c}` })),
 ]
 
 const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'blocked'].includes(fix.status))
 
-// A null verdict is a dead verifier, never an approval.
+// Finalise pushes head_sha, so a branch name there would push whatever the branch
+// points at by then. The same test as land-held.sh's commit_of.
+const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
+// An author that names its branch gets the commit its last verifier checked (#4243).
+const pinHead = (fix, verdict) => (fix && !isSha(fix.head_sha) && isSha(verdict?.head_sha) ? { ...fix, head_sha: verdict.head_sha } : fix)
+// The author's commit and the verifier's are different ones, so what would land
+// is not what was checked. Either may be an abbreviation of the other.
+const headMoved = (fix, verdict) => {
+  if (!isSha(fix?.head_sha) || !isSha(verdict?.head_sha)) return false
+  const [a, b] = [fix.head_sha.toLowerCase(), verdict.head_sha.toLowerCase()]
+  return !a.startsWith(b) && !b.startsWith(a)
+}
+
+// A null verdict is a dead verifier, never an approval, and neither is a pass on
+// a head that nobody named as a commit or on another commit than the author's.
 const rowStatus = (fix, verdict, repaired) => {
   if (!fix) return 'FAILED'
   if (fix.status === 'no-change') return 'NO_CHANGE'
@@ -328,6 +348,7 @@ const rowStatus = (fix, verdict, repaired) => {
   if (!verdict) return 'UNVERIFIED'
   if (verdict.verdict === 'reject') return 'REJECTED'
   if (verdict.verdict === 'fix-needed') return 'FIX_NEEDED'
+  if (!isSha(pinHead(fix, verdict).head_sha) || headMoved(fix, verdict)) return 'UNVERIFIED'
   return repaired ? 'REPAIRED_PASS' : 'PASS'
 }
 
@@ -422,7 +443,8 @@ const repairThenReverify = (ctxOf, rounds) => async (r) => {
 
 // <shared:end>
 
-// A verdict can be fix-needed over an open item or an unreproduced claim alone,
+// A verdict can be fix-needed over an open item, an unreproduced claim, an
+// unmatched gate, a surviving mutant or a sweep gap alone,
 // so a held row's new_defects may be empty (#4237).
 for (const u of UNITS) {
   if (u.heldBy?.verdict !== 'fix-needed') continue
@@ -494,9 +516,7 @@ const fixStage = async (u) => {
 }
 // Verify only: the head is the commit the verifier names, because the report's
 // head may be older than the branch. A pass that names no commit clears nothing,
-// and a branch name is no commit: finalise would push whatever it points at then.
-// The same test as land-held.sh's commit_of.
-const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
+// and a branch name is no commit.
 const verifyHead = async (u, fix) => {
   const verdict = await verifyStage(ctxFor(u), 'Verify')(u, { ...fix, head_sha: undefined }, `verify:${u.id}`)
   if (verdict?.verdict === 'pass' && !isSha(verdict.head_sha)) {
@@ -526,7 +546,7 @@ const rows = got.map((r, j) => {
   return {
     ...unit,
     status: rowStatus(r.merged, r.final, r.repaired),
-    fix: r.merged,
+    fix: pinHead(r.merged, r.final),
     verdicts: [r.verdict, r.repaired ? r.final : null].filter(Boolean),
   }
 })

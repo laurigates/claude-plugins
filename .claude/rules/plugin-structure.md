@@ -1,6 +1,6 @@
 ---
 created: 2025-12-23
-modified: 2026-12-24
+modified: 2026-12-29
 reviewed: 2026-09-16
 paths:
   - "**/.claude-plugin/**"
@@ -343,7 +343,7 @@ This prevents the previous "I disabled a base plugin and now its dependents fail
 |--------|----------|
 | `github` / `git` | Standard git clone — see § HTTPS Clone Override below for the SSH/HTTPS toggle and LFS skip |
 | `archive` (2.1.224+) | Install from a zip over HTTPS, no git or npm required; `pinDigest: sha256:...` optional |
-| npm (2.1.275+) | Fetched with `npm pack --ignore-scripts` and integrity-verified, so a package's install scripts no longer run. Since 2.1.286 an npm source that is a git repository or folder is refused, and plugin dependencies install only from registry packages |
+| npm (2.1.275+) | Fetched with `npm pack --ignore-scripts` and integrity-verified, so a package's install scripts no longer run. Since 2.1.286 an npm source that is a git repository or folder is refused, and plugin dependencies install only from registry packages. Needs npm 7 or later; a wrapper around `npm` must pass on `NODE_OPTIONS` and stay in the same folder (2.1.354) |
 | marketplace `command` (2.1.229+) | A local command (e.g. an IDE) prints the plugin directory, re-resolved every session; `mode: "link"` uses the printed path directly |
 
 `headersHelper` on a `url` marketplace or catalog entry (2.1.238+) runs a command that mints HTTP headers (e.g. a short-lived token) for catalog and same-origin archive fetches. A catalog entry's helper runs only on install/update, after its command is shown, gated by a `[y/N]` prompt (`-y` to skip). Helpers run without inherited credential env vars.

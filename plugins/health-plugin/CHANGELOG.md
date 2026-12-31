@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.27.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.26.2...health-plugin-v1.27.0) (2026-12-31)
+
+
+### Features
+
+* **health-plugin:** share one embedding index with the pi and OpenCode adapters ([2acacf1](https://github.com/laurigates/claude-plugins/commit/2acacf1cd918b8af51728a72425cb4ed3b52421c)), refs [#2529](https://github.com/laurigates/claude-plugins/issues/2529)
+
+
+### Bug Fixes
+
+* **health-plugin:** keep a document edited during an index build stale ([c949b7a](https://github.com/laurigates/claude-plugins/commit/c949b7a5918b41016748586ae7fbed7b6a6aab3c)), refs [#2529](https://github.com/laurigates/claude-plugins/issues/2529)
+
 ## [1.26.2](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.26.1...health-plugin-v1.26.2) (2026-12-31)
 
 

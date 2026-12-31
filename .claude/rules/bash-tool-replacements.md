@@ -1,6 +1,6 @@
 ---
 created: 2026-05-11
-modified: 2026-11-24
+modified: 2026-12-29
 reviewed: 2026-07-10
 ---
 
@@ -38,15 +38,9 @@ broad sweep when the session has them.
 
 ## Write guards in the same hook
 
-- **`cat` writes and `sed -i`** guard file *mutation*, so they still fire inside
-  a compound command. Scratch writes pass: `/tmp`, a `mktemp -d` dir, a
-  git-ignored project `tmp/`, the harness scratchpad (`sed -i`), or a file
-  copied with `cp` earlier in the same command.
-- **`echo`/`printf` writes** get a non-blocking nudge toward `Write`.
-- **Remote-exec reads** (`ssh host 'cat /r/f'`, `kubectl exec … -- cat`) are
-  never detected: the structural parse sees them as strings, not commands
-  (#1900, #2008). The safety blocks in `bash-safety.sh` are pure regex and still
-  fire there.
+`cat` writes and `sed -i` are blocked even inside a compound command, except on
+scratch paths; `echo`/`printf` writes get a non-blocking nudge toward `Write`.
+The exempt scratch paths and the remote-exec gap are in the doc linked below.
 
 ## When `grep` / `rg` in Bash is the right tool
 

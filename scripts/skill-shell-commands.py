@@ -163,11 +163,9 @@ DEFAULT OUTPUT (one row per distinct command, sorted):
 --grants-only     --check the grants alone, without ungranted_command
 
 Known limits (both modes; read the body as well):
-  - A VAR=$(cmd with spaces) assignment prefix mis-lists the command after
-    it: `ROOT=$(git rev-parse --show-toplevel) make build` lists `rev-parse`
-    and not `make`.
-  - Hazard verbs are read only in the first two subcommand positions, so
-    `gcloud compute instances delete` gets no REVIEW row.
+  - Hazard verbs are read among the leading plain words only: a verb after an
+    option (`gcloud --quiet compute instances delete`) or inside a hyphenated
+    one (`aws ec2 delete-volume`) gets no REVIEW row.
   - A path on a variable other than the two anchors (`${SKILL_DIR}/x.sh`) is
     offered as an ordinary candidate.
   - Exec-capable tools (fd -x, ssh, strace, command) pass both the listing
@@ -178,8 +176,8 @@ Known limits (both modes; read the body as well):
     (Bash(uv run pytest *)), and drops the pattern when an option comes first
     or an interpreter runs inline code. An option's own argument reads as the
     command: Bash(uv run --with x python *) passes.
-  - An interpreter option that takes an argument, other than python's -m, is
-    read as the script: `bash -o pipefail x.sh` gives Bash(bash -o pipefail *).
+  - The interpreter options that take an argument are a fixed table (NEXT_ARG,
+    ATTACHED_ARG); the argument of one it lacks is read as the script.
 
 Usage:
   python3 scripts/skill-shell-commands.py <skill-dir>
@@ -317,7 +315,26 @@ INLINE_LETTERS = {
     "ruby": "e",
 }
 INLINE_LONG = {"node": {"--eval", "--print"}}
-CLUSTER = re.compile(r"^-[A-Za-z]+$")
+# Letters whose argument is the rest of the word (`python3 -Wdefault`,
+# `perl -MSocket`), so what follows them is no option letter.
+ATTACHED_ARG = {"python": "WXm", "python3": "WXm", "perl": "IMm", "ruby": "rI"}
+# Options whose argument is the next word when they end theirs
+# (`bash -eo pipefail x.sh`, `python3 -W error x.py`).
+NEXT_ARG = {
+    "bash": "oO",
+    "sh": "o",
+    "zsh": "o",
+    "python": "WX",
+    "python3": "WX",
+    "perl": "I",
+    "ruby": "rI",
+    "node": "rC",
+}
+NEXT_ARG_LONG = {"--rcfile", "--init-file", "--require", "--import"}
+SHELLS = {"bash", "sh", "zsh"}  # their `+x` form is an option too
+# A multi-level CLI's subcommand that takes code. `bun -e` is a runner wildcard
+# already (lib/allowed_tools.py).
+INLINE_CLI = {("deno", "eval")}
 # Options after which the interpreter prints and exits before it runs any code
 # (checked here: bash 5.2, Python 3.13, node 22, perl 5), so a grant ending in
 # one is not open-ended. `bash -n` is not one: `bash -n +n -c 'cmd'` runs cmd.
@@ -494,7 +511,7 @@ HAZARD_SUBS3 = {
     ("gh", "pr", "merge"): "outward: merges a pull request",
     ("gh", "workflow", "run"): "outward: triggers a workflow run",
 }
-# A verb in the first two subcommand positions, whatever the CLI.
+# A verb among the leading subcommand words, whatever the CLI.
 HAZARD_VERBS = {
     "publish": "outward: publishes",
     "deploy": "outward: deploys",
@@ -679,13 +696,55 @@ def strip_keywords(seg: str) -> str:
     return seg
 
 
+def fold_assignments(seg: str) -> str:
+    """Replace a leading VAR=<value with blanks> by VAR=_ when a command follows.
+
+    `ROOT=$(git rev-parse --show-toplevel) make build` runs `make`; splitting
+    the segment on blanks would read `rev-parse` as the command. The body of
+    the substitution is listed on its own (split_segments).
+    """
+    m = re.match(r"\s*(?:\$\s+)?(?:sudo\s+)?", seg)
+    out, i = seg[: m.end()], m.end()
+    while m := re.match(r"[A-Za-z_][A-Za-z0-9_]*=(?!\()", seg[i:]):
+        start = j = i + m.end()
+        quote = None
+        while j < len(seg) and (quote or not seg[j].isspace()):
+            if quote == "'":
+                quote = None if seg[j] == "'" else quote
+            elif seg[j] == "\\":
+                j += 1
+            elif seg.startswith("$(", j):
+                j = _paren_body(seg, j + 2)[1]
+                continue
+            elif seg[j] == "`":
+                end = seg.find("`", j + 1)
+                j = len(seg) if end == -1 else end + 1
+                continue
+            elif seg[j] == '"':
+                quote = None if quote else '"'
+            elif seg[j] == "'" and not quote:
+                quote = "'"
+            j += 1
+        if not seg[j:].strip():
+            return seg  # an assignment alone
+        value = seg[start:j]
+        gap = len(seg[j:]) - len(seg[j:].lstrip())
+        out += (
+            m.group() + ("_" if re.search(r"\s", value) else value) + seg[j : j + gap]
+        )
+        i = j + gap
+    return out + seg[i:]
+
+
 def ordered_segments(text: str) -> list[str]:
     """Segment 0 is the line's first real command; later ones follow."""
     tops, nested = split_segments(text)
     real = [
-        strip_keywords(seg) for seg, masked in tops if not ASSIGN_ONLY.match(masked)
+        fold_assignments(strip_keywords(seg))
+        for seg, masked in tops
+        if not ASSIGN_ONLY.match(masked)
     ]
-    nested = [strip_keywords(seg) for seg in nested]
+    nested = [fold_assignments(strip_keywords(seg)) for seg in nested]
     if real:
         return real + nested
     return nested
@@ -781,12 +840,46 @@ def head_name(word: str) -> str:
     return word
 
 
+def option_letters(interp: str, word: str) -> str:
+    """The option letters of `-abc`/`+abc`, without an argument attached to one."""
+    if not word.startswith(("-", "+")) or word.startswith("--"):
+        return ""
+    letters = ""
+    for ch in word[1:]:
+        if not ch.isalpha():
+            break
+        letters += ch
+        if ch in ATTACHED_ARG.get(interp, ""):
+            break
+    return letters
+
+
+def is_option(interp: str, word: str) -> bool:
+    return word.startswith("-") or (interp in SHELLS and word.startswith("+"))
+
+
 def inline_flag(interp: str, word: str) -> bool:
-    """`word` makes `interp` run inline or stdin code: `-c`, `-lc`, `-`, `-s`, `-pe`."""
+    """`word` makes `interp` run inline or stdin code: `-c`, `-lc`, `-`, `-s`, `-pe`.
+
+    Code attached to the flag counts (`python3 -cprint(1)`), and so does a
+    shell's `+s`.
+    """
     if word == "-" or word in INLINE_LONG.get(interp, ()):
         return True
-    letters = INLINE_LETTERS.get(interp, "")
-    return bool(CLUSTER.match(word)) and any(ch in letters for ch in word[1:])
+    if not is_option(interp, word):
+        return False
+    inline = "s" if word.startswith("+") else INLINE_LETTERS.get(interp, "")
+    return any(ch in inline for ch in option_letters(interp, word))
+
+
+def takes_next(interp: str, word: str) -> bool:
+    """The word after `word` is its argument, not the script."""
+    if word in NEXT_ARG_LONG:
+        return True
+    letters = option_letters(interp, word)
+    return len(letters) == len(word) - 1 and letters[-1:] in tuple(
+        NEXT_ARG.get(interp, "")
+    )
 
 
 def interpreter_scan(interp: str, rest: list[str]) -> tuple[int, str]:
@@ -795,9 +888,7 @@ def interpreter_scan(interp: str, rest: list[str]) -> tuple[int, str]:
     Returns (n, kind): kind is "inline" when rest[n - 1] is an inline-code or
     stdin flag, "operand" when rest[:n] ends at the script (or python's
     `-m <module>`) or at an option that prints and exits (`--version`), and
-    "options" when every word is an option (n = len(rest)). An option that
-    takes an argument other than `-m` is not known, so in
-    `bash -o pipefail x.sh` the operand read is `pipefail`.
+    "options" when every word is an option or its argument (n = len(rest)).
     """
     i = 0
     while i < len(rest):
@@ -806,11 +897,13 @@ def interpreter_scan(interp: str, rest: list[str]) -> tuple[int, str]:
             return i + 1, "inline"
         if word in EXITING or word in EXITING_SHORT.get(interp, ()):
             return i + 1, "operand"
-        if not word.startswith("-"):
+        if not is_option(interp, word):
             return i + 1, "operand"
         if word == "-m" and interp.startswith("python") and i + 1 < len(rest):
             return i + 2, "operand"
-        i += 1
+        if interp.startswith("python") and re.match(r"^-[a-zA-Z]*?m.", word):
+            return i + 1, "operand"  # `-mpytest`
+        i += 2 if takes_next(interp, word) else 1
     return len(rest), "options"
 
 
@@ -836,6 +929,8 @@ def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
         if kind == "options":
             return words, OPTIONS_ONLY % " ".join(words)
         return words, None
+    if tuple(toks[:2]) in INLINE_CLI:
+        return toks[:2], "inline code: a prefix grant on it admits arbitrary code"
     if head in MULTI_LEVEL:
         if len(toks) == 1:
             return [head], NO_SUBCOMMAND % head
@@ -857,6 +952,15 @@ def grant_words(toks: list[str]) -> tuple[list[str], str | None]:
                 and PLAIN.match(toks[2])
             ):
                 words.append(toks[2])
+                if subs is None:
+                    # The verb can sit deeper (`gcloud compute instances
+                    # delete`): pin through it, so the row is a REVIEW.
+                    for n in range(3, len(toks)):
+                        if not PLAIN.match(toks[n]):
+                            break
+                        if toks[n] in HAZARD_VERBS:
+                            words = toks[: n + 1]
+                            break
             return words, None
         if t1.startswith("-"):
             if runner_open(toks[:2]):
@@ -899,6 +1003,11 @@ def grant_class(words: list[str]) -> tuple[str, str] | None:
             return ARB, "inline code: Bash(%s *) runs any code it is given" % shown
         if kind == "options":
             return ARB, OPTIONS_ONLY % shown
+    if (head, *rest[:1]) in INLINE_CLI:
+        return ARB, "inline code: Bash(%s %s *) runs any code it is given" % (
+            head,
+            rest[0],
+        )
     if head in RUNNERS:
         i = 0
         while i < len(rest) and _runner_arg(rest[i]):
@@ -921,7 +1030,9 @@ def grant_class(words: list[str]) -> tuple[str, str] | None:
         return HAZ, HAZARD_SUBS3[key[:3]]
     if len(key) >= 2 and key[:2] in HAZARD_SUBS:
         return HAZ, HAZARD_SUBS[key[:2]]
-    for word in rest[:2]:
+    for i, word in enumerate(rest):
+        if i > 1 and not PLAIN.match(word):
+            break
         if word in HAZARD_VERBS:
             return HAZ, HAZARD_VERBS[word]
     return None
@@ -1145,7 +1256,9 @@ def collect(skill_dir: str, title: str) -> tuple[Inventory, int]:
             # console-style fence only a `$ ` prompt line is a command.
             tops, nested = split_segments(text)
             for seg in [s for s, _ in tops] + nested:
-                inv.match_tokens.extend(token_variants(tokens_of(seg)))
+                inv.match_tokens.extend(
+                    token_variants(tokens_of(fold_assignments(seg)))
+                )
         for idx, seg in enumerate(ordered_segments(text)):
             seg = seg.replace("\t", " ")
             seg_text[(unit_id, idx)] = seg

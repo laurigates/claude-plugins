@@ -1,12 +1,33 @@
 # PR-Branch Sync: hook mechanics and related paths
 
 The always-loaded rule [`.claude/rules/pr-branch-sync.md`](../../.claude/rules/pr-branch-sync.md)
-keeps the drifts, the guard trio and the verdict table. This page holds how
+keeps the invariant and the two hard-stop verdicts. This page holds the three
+drifts, the guard trio and the hook opt-outs (moved here on 2026-12-29; the
+verdict-to-action table lives in `git-plugin:git-pr-sync-check`), how
 `check-branch-sync-on-push.sh` decides `behind` after a rebase, which branch it
 evaluates, the field-name discipline and the watch path, moved here verbatim on
 2026-11-24 so they no longer load on every turn, and the gated-sibling
 authoring rule, moved on 2026-12-01 (`skill-quality.md` states it for skill
 edits).
+
+## The three drifts
+
+| Drift | What happened | Symptom if unguarded |
+|-------|---------------|----------------------|
+| **Stale PR branch** | An earlier request opened a PR; it merged; a later request keeps committing here | New work never reaches a PR |
+| **Branch drift** | A teammate, another agent, or a CI auto-fix pushed since last sync | Rejected push, or a needless conflict |
+| **Unseen reviews** | Review comments / `CHANGES_REQUESTED` landed | Unrelated work piles on top of unaddressed feedback |
+
+## The guard trio (all in `git-plugin`)
+
+| Layer | Mechanism | Fires |
+|-------|-----------|-------|
+| **Advisory** | `/git:pr-sync-check` skill — read-only, fetches, emits a `VERDICT` | Before building on a PR branch |
+| **Automatic** | `check-branch-sync-on-push.sh` PreToolUse hook — nudges (`ask`, never a hard deny) before `git commit`/`git push` when behind or the PR merged/closed | Before the mutating command |
+| **Resume** | `git-drift-probe.sh` SessionStart probe → `drift-aggregator` nudge | Session start / resume |
+
+Opt out of the hook with `CLAUDE_HOOKS_DISABLE_BRANCH_SYNC=1`; tune its TTL with
+`CLAUDE_HOOKS_BRANCH_SYNC_TTL` (seconds, default 300).
 
 ## `behind` after a rebase is not a coworker push (#2672)
 

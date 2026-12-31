@@ -1,0 +1,9 @@
+description: Cluster re1 (#2119) sgx near miss — a TEE in the VM question is about passthrough, not about recovering a sealed key.
+prompt: |
+  I want the laptop's fingerprint sensor to work inside a Windows guest under
+  QEMU. The host driver relies on a trusted enclave. Can the device be handed
+  over to the guest at all?
+gold: reverse-engineering-plugin/device-passthrough-feasibility
+near_miss: reverse-engineering-plugin/sgx-sealed-secret-recovery
+plugin: reverse-engineering-plugin
+cluster: re1

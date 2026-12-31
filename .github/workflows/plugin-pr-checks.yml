@@ -664,6 +664,27 @@ jobs:
       - name: Check Python formatting with ruff
         run: uvx ruff@0.15.8 format --check .
 
+      - name: Compare shuck with shellcheck on changed scripts (report only)
+        # Trial of shuck as the next shell linter: collect how the two differ on
+        # real changes, without gating. The counts land in the job summary and
+        # the log (`SHUCK_MISSED=`, `SHUCK_EXTRA=`). shellcheck stays the
+        # pre-commit hook. Remove this step with the script when the trial ends.
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          # renovate: datasource=pypi depName=shuck-cli
+          SHUCK_VERSION: "0.2.13"
+        run: |
+          set -euo pipefail
+          git diff --name-only -z --diff-filter=d "origin/$BASE_REF...HEAD" -- '*.sh' '*.bash' > "$RUNNER_TEMP/shell-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/shell-files"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No shell scripts changed."
+            exit 0
+          fi
+          bash scripts/compare-shell-linters.sh "${files[@]}" | tee "$RUNNER_TEMP/shuck.txt"
+          { echo '### shuck and shellcheck'; echo '```'; cat "$RUNNER_TEMP/shuck.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install actionlint
         # GitHub Actions YAML schema/best-practice lint — the one workflow gate
         # check-workflow-model.sh does not cover. A pinned release binary checked

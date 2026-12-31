@@ -327,6 +327,20 @@ for legacy_case in 'echo hello' 'terraform apply tfplan' 'terraform plan -out=tf
     fi
 done
 
+# The block message ends with this plugin's version marker, so the weekly
+# friction report can tell which build blocked (#3532). A copy of the hook
+# without lib/ still blocks, with no marker.
+MARKER="$(jq -r '"[\(.name)@\(.version)]"' "$(dirname "$HOOK")/../.claude-plugin/plugin.json")"
+MARKER_JSON=$(jq -n --arg c 'terraform apply -auto-approve' '{tool_input: {command: $c}}')
+NOLIB=$(mktemp -d) || { echo "mktemp -d failed" >&2; exit 1; }
+trap 'rm -rf "$NOLIB"' EXIT
+cp "$HOOK" "$NOLIB/hook.sh"
+OUT=$(printf '%s' "$MARKER_JSON" | env -u CLAUDE_PLUGIN_ROOT bash "$HOOK" 2>&1 >/dev/null)
+if [ "$(tail -n 1 <<<"$OUT")" = "$MARKER" ]; then pass; else fail "a block must end with $MARKER: $OUT"; fi
+OUT=$(printf '%s' "$MARKER_JSON" | bash "$NOLIB/hook.sh" 2>&1 >/dev/null)
+RC=$?
+if [ "$RC" -eq 2 ] && ! grep -qF "$MARKER" <<<"$OUT"; then pass; else fail "without lib/ it must still block, unmarked, got $RC: $OUT"; fi
+
 echo
 echo "Passed: $PASS, Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -96,6 +96,8 @@ func initFlags(ctx context.Context) error {
 //   enabled, _ := client.BooleanValue(ctx, "new-feature", false, evalCtx)
 ```
 
+For a request-scoped context (e.g. set in HTTP middleware), embed it in the `context.Context` with `openfeature.ContextWithEvaluationContext(ctx, evalCtx)` and read it back with `openfeature.EvaluationContextFromContext(ctx)`; these replace the deprecated `WithTransactionContext` and `TransactionContext`.
+
 ## Java
 
 Maven coordinates (take the current version from Maven Central):

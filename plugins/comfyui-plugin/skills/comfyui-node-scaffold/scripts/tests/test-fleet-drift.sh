@@ -41,6 +41,8 @@
 #       template -> exactly one SHARED_SPLIT and NO BACKPORT; a 7/13 majority
 #       -> BACKPORT and no split; a 4/13 plurality that matches the template
 #       -> still a SHARED_SPLIT
+#   15. a managed `.json` file is compared as data: reflow is not drift, a
+#       changed setting is, and a file that does not parse is
 #
 # Requires python3 (>= 3.11 for tomllib); SKIPs cleanly when unavailable.
 
@@ -561,6 +563,26 @@ check "14d: the issue body names the split file and its largest group" "1" \
 check "14d: the issue body carries no back-port section for a split" "0" \
     "$(grep -c 'template should back-port' "$OUT")"
 
+
+# 15. A managed JSON file is compared as data (#4270): 8 of the 71 managed rows
+# in the 2026-12-29 sweep were formatter reflow, next to the ones that mattered.
+json_rows() { # json_rows <case>: checker rows for PACK1's renovate.json
+    local out="${WORK}/out15$1.txt"
+    run_checker "$out" >/dev/null
+    grep -c '^MANAGED_DRIFT=comfyui-fixture-one|renovate\.json|' "$out"
+}
+cp "${PACK1}/renovate.json" "${WORK}/renovate.orig"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); open(p,"w").write(json.dumps(d, indent=8))' \
+    "${PACK1}/renovate.json"
+check "15: the fixture really was reflowed" "1" \
+    "$(cmp -s "${PACK1}/renovate.json" "${WORK}/renovate.orig"; echo $?)"
+check "15a: reflowed JSON is not drift" "0" "$(json_rows a)"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["extra"]=True; open(p,"w").write(json.dumps(d))' \
+    "${PACK1}/renovate.json"
+check "15b: a changed setting is drift" "1" "$(json_rows b)"
+printf '{ not json\n' >"${PACK1}/renovate.json"
+check "15c: unparseable JSON is drift" "1" "$(json_rows c)"
+cp "${WORK}/renovate.orig" "${PACK1}/renovate.json"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

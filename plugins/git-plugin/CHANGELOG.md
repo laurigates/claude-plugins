@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.0.0...git-plugin-v4.0.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **git-plugin:** give pr-fix's repairer every reason of a fix-needed verdict ([fba3b3b](https://github.com/laurigates/claude-plugins/commit/fba3b3b60420dba1968c9401483522d63baeb3ae)), refs [#4243](https://github.com/laurigates/claude-plugins/issues/4243)
+* **workflow-orchestration-plugin:** do not land a commit the verifier did not check ([2b5316a](https://github.com/laurigates/claude-plugins/commit/2b5316aa848cbdadceff8a5f794849139a4669da)), refs [#4243](https://github.com/laurigates/claude-plugins/issues/4243)
+
 ## [4.0.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.2...git-plugin-v4.0.0) (2026-12-31)
 
 

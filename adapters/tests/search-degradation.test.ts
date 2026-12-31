@@ -74,7 +74,8 @@ describe("per-query embedding degradation", () => {
     failQueries = true;
     const index = await buildIndex({
       repoRoot: fixtureRoot,
-      embed: { endpoint, dimensions: DEFAULT_DIMENSIONS },
+      // nomic's prefixes are how the stub tells a query from a document.
+      embed: { endpoint, dimensions: DEFAULT_DIMENSIONS, prefixScheme: "nomic" },
       cacheDir,
     });
 
@@ -98,7 +99,8 @@ describe("per-query embedding degradation", () => {
     failQueries = false;
     const index = await buildIndex({
       repoRoot: fixtureRoot,
-      embed: { endpoint, dimensions: DEFAULT_DIMENSIONS },
+      // nomic's prefixes are how the stub tells a query from a document.
+      embed: { endpoint, dimensions: DEFAULT_DIMENSIONS, prefixScheme: "nomic" },
       cacheDir,
     });
 

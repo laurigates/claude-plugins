@@ -35,9 +35,9 @@ Run a draft through the house rubric before it ships:
 /prose:check --kind ticket /tmp/pr-body.md
 ```
 
-Result: a `STATUS=` / `ISSUE_COUNT=` rollup over three layers — vale token
-rules, harper grammar, and paragraph-final tic detection — with each flagged
-sentence quoted. Read the rollup first; open a layer only when the count is
+Result: a `STATUS=` / `ISSUE_COUNT=` rollup with each flagged sentence quoted.
+`--kind ticket` runs the house rules and paragraph-final tic detection; the
+default `--kind doc` adds general style rules and harper grammar. Read the rollup first; open a layer only when the count is
 non-zero.
 
 ### Distill
@@ -58,7 +58,7 @@ plugins/prose-plugin/
 │   └── plugin.json
 ├── styles/                      # vale style package (House = derived rubric)
 │   ├── .vale.ini                # curated third-party allowlist; E-Prime OFF
-│   ├── house-only.vale.ini      # offline fallback, no downloaded packages
+│   ├── house-only.vale.ini      # --kind ticket, and the offline fallback
 │   ├── letter.vale.ini          # --kind letter: terseness rules off
 │   ├── letter-house-only.vale.ini  # its offline fallback
 │   └── House/

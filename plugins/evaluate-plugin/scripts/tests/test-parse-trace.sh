@@ -6,7 +6,7 @@
 # shellcheck disable=SC2015,SC2002,SC2016
 #
 # Regression test for parse_trace.py -- the only component of evaluate-plugin
-# that reads Claude Code stream-json (design decision D6). Every trace.json
+# that reads a harness's event stream (design decision D6). Every trace.json
 # field is asserted on three fixtures:
 #
 #   stream-skill-commit.jsonl  happy path: Skill + Bash git commit + Writes,
@@ -17,6 +17,8 @@
 #                              result.permission_denials
 #   stream-truncated.jsonl     no result event, one malformed (cut-off) line,
 #                              a tool_use with no tool_result, an unanswered hook
+#
+#   stream-{pi,opencode}-*.jsonl   recordings of the other two harnesses (#2916)
 #
 # plus the exit-2 paths (empty / missing / all-malformed input), the
 # max_turns / budget / error stop_reason mapping, stdin input, and the
@@ -205,6 +207,75 @@ check "map: success" "completed true" "$(stop_for success false)"
 check "map: error_max_turns" "max_turns true" "$(stop_for error_max_turns true)"
 check "map: error_max_budget_usd" "budget true" "$(stop_for error_max_budget_usd true)"
 check "map: error_during_execution" "error true" "$(stop_for error_during_execution true)"
+
+# ---------------------------------------------------------------------------
+# pi and OpenCode (#2916). The fixtures are recordings of the real CLIs (pi
+# 1.12.0, OpenCode 1.19.6) with adapters/ loaded and a stub model that followed a
+# script: search_skills, read the git-commit SKILL.md, write a file, `exit 3`,
+# read a missing file, commit. Long strings are cut to 300 characters, and pi's
+# message_update events, system prompt and agent_end message list are dropped.
+echo "=== TEST: stream-pi-skill / stream-opencode-skill ==="
+for h in pi opencode; do
+  t="$tmp_dir/$h.json"
+  out="$(python3 "$parser" --harness "$h" --input "$fixtures/stream-$h-skill.jsonl" --output "$t" --workdir "$wd")"
+  check "$h: exit code" "0" "$?"
+  check "$h: block STATUS" "OK" "$(field "$out" STATUS)"
+  check "$h: block HARNESS" "$h" "$(field "$out" HARNESS)"
+  check "$h: skills_invoked is the SKILL.md read" '[["git-plugin:git-commit","call_X",false,false]]' \
+    "$(jf "$t" '[[s["skill"], "call_X", s["denied"], s["is_error"]] for s in t["skills_invoked"]]')"
+  check "$h: tool_calls (name,native_name,is_error)" \
+    '[["search_skills","search_skills",false],["Read","read",false],["Write","write",false],["Bash","bash",true],["Read","read",true],["Bash","bash",false]]' \
+    "$(jf "$t" '[[c["name"], c["native_name"], c["is_error"]] for c in t["tool_calls"]]')"
+  check "$h: turns" '[1,2,3,3,4,5]' "$(jf "$t" '[c["turn"] for c in t["tool_calls"]]')"
+  check "$h: num_turns" "6" "$(jf "$t" 't["num_turns"]')"
+  check "$h: input_summary is the path" "\"$wd/docs/NOTES.md\"" "$(jf "$t" 't["tool_calls"][2]["input_summary"]')"
+  check "$h: bash_commands" '[["exit 3",true],["git add docs/NOTES.md && git commit -qm '"'docs: add notes'"'",false]]' \
+    "$(jf "$t" '[[b["command"], b["is_error"]] for b in t["bash_commands"]]')"
+  check "$h: files_written" '[{"path":"docs/NOTES.md","tool":"Write"}]' "$(jf "$t" 't["files_written"]')"
+  check "$h: usage is summed over the turns" \
+    '{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":600,"output_tokens":60}' "$(jf "$t" 't["usage"]')"
+  check "$h: cost_usd" "0" "$(jf "$t" 't["cost_usd"]')"
+  check "$h: final_text" '"Committed as docs: add notes."' "$(jf "$t" 't["final_text"]')"
+  check "$h: outcome" '["completed",false]' "$(jf "$t" '[t["stop_reason"], t["is_error"]]')"
+  # The same top-level fields as a Claude Code trace, so no reader needs a branch.
+  check "$h: same fields as claude-code" "$(jf "$tmp_dir/commit.json" 'sorted(t)')" "$(jf "$t" 'sorted(t)')"
+
+  # Cut before the last turn: the run did not finish.
+  sed '$d' "$fixtures/stream-$h-skill.jsonl" | sed '$d' | sed '$d' | sed '$d' >"$tmp_dir/$h-cut.jsonl"
+  check "$h: a cut stream is incomplete" "incomplete" \
+    "$(python3 "$parser" --harness "$h" --input "$tmp_dir/$h-cut.jsonl" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["stop_reason"])')"
+  check "$h: a model error is an error" "error True" \
+    "$(python3 "$parser" --harness "$h" --input "$fixtures/stream-$h-error.jsonl" 2>/dev/null | python3 -c 'import json,sys; t=json.load(sys.stdin); print(t["stop_reason"], t["is_error"])')"
+done
+check "pi: model_id" '"stub/stub"' "$(jf "$tmp_dir/pi.json" 't["model_id"]')"
+check "pi: cwd" "\"$wd\"" "$(jf "$tmp_dir/pi.json" 't["cwd"]')"
+
+echo "=== TEST: stream-opencode-denied ==="
+# `git commit*` is denied by a rule, then `write` asks and nobody answers.
+t="$tmp_dir/oc-denied.json"
+python3 "$parser" --harness opencode --input "$fixtures/stream-opencode-denied.jsonl" --output "$t" >/dev/null
+check "oc-denied: denied calls" '[["Read",false],["Bash",true],["Write",true]]' "$(jf "$t" '[[c["name"], c["denied"]] for c in t["tool_calls"]]')"
+check "oc-denied: permission_denied" '["Bash","Write"]' "$(jf "$t" '[d["tool_name"] for d in t["permission_denied"]]')"
+check "oc-denied: denied bash keeps denied" "true" "$(jf "$t" 't["bash_commands"][0]["denied"]')"
+check "oc-denied: files_written" "[]" "$(jf "$t" 't["files_written"]')"
+check "oc-denied: a refusal ends the run as an error" '"error"' "$(jf "$t" 't["stop_reason"]')"
+
+echo "=== TEST: which calls load a skill ==="
+loads() {  # loads <tool> <key> <value> -> the skill a pi and an OpenCode call name
+  local pi oc
+  pi="$(printf '{"type":"message_end","message":{"role":"assistant","content":[{"type":"toolCall","id":"c","name":"%s","arguments":{"%s":"%s"}}]}}\n' "$1" "$2" "$3" \
+    | python3 "$parser" --harness pi --input - 2>/dev/null | jq -r '[.skills_invoked[].skill] | join(",")')"
+  oc="$(printf '{"type":"tool_use","part":{"messageID":"m","callID":"c","tool":"%s","state":{"status":"completed","input":{"%s":"%s"}}}}\n' "$1" "$2" "$3" \
+    | python3 "$parser" --harness opencode --input - 2>/dev/null | jq -r '[.skills_invoked[].skill] | join(",")')"
+  [ "$pi" = "$oc" ] && echo "$pi" || echo "pi=$pi opencode=$oc"
+}
+check "loads: plugin skill" "git-plugin:git-commit" "$(loads read path /r/plugins/git-plugin/skills/git-commit/SKILL.md)"
+check "loads: OpenCode's path key" "git-plugin:git-commit" "$(loads read filePath /r/plugins/git-plugin/skills/git-commit/SKILL.md)"
+check "loads: project skill is bare" "deploy" "$(loads read path /w/.claude/skills/deploy/SKILL.md)"
+check "loads: native skill tool" "deploy" "$(loads skill name deploy)"
+check "loads: a skill's other files do not count" "" "$(loads read path /r/plugins/git-plugin/skills/git-commit/REFERENCE.md)"
+check "loads: writing a SKILL.md does not count" "" "$(loads write path /r/plugins/git-plugin/skills/git-commit/SKILL.md)"
+check "loads: a search does not count" "" "$(loads search_skills query skills/git-commit/SKILL.md)"
 
 # ---------------------------------------------------------------------------
 echo "=== TEST: exit 2 on empty / unreadable input ==="
