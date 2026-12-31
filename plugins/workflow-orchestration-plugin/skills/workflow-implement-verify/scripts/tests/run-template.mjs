@@ -315,19 +315,27 @@ const units = (ids) =>
 // 16. head_sha from an author or repairer that names its branch (#4243): the
 // commit the last verifier checked replaces it, and with none the unit is not landed.
 for (const [at, name] of [[first, 'fix/a'], [first, 'HEAD'], ['repair', 'fix/a']]) {
-  const go = (sha) => run({ ...units(['a', 'b']), land: 'local' }, (k, u) => {
+  const go = (sha, of = ['a', 'b']) => run({ ...units(['a', 'b']), land: 'local' }, (k, u) => {
     const head = k === at && u === 'a' ? { head_sha: name } : {}
     if (k === first || k === 'repair') return fix(u, head)
-    return { ...verdict(u, k === 'verify' && at === 'repair' ? 'fix-needed' : 'pass'), ...sha }
+    return { ...verdict(u, k === 'verify' && at === 'repair' ? 'fix-needed' : 'pass'), ...(of.includes(u) ? sha : {}) }
   })
   const none = await go({})
   check(`${at} names ${name}, verifier names no commit → UNVERIFIED, not landed`,
     statuses(none).a === 'UNVERIFIED' && !none.result.finalisePlan.some((p) => p.unit === 'a') && none.result.finalisePlan.length === 1, none.result)
-  const pinned = await go({ head_sha: 'def5678' })
+  const pinned = await go({ head_sha: 'def5678' }, ['a'])
   check(`${at} names ${name}, verifier names a commit → that commit is landed`,
     pinned.result.finalisePlan.find((p) => p.unit === 'a')?.head_sha === 'def5678', pinned.result)
   check(`${at} names ${name}: a real SHA in the other unit is kept`,
     pinned.result.finalisePlan.find((p) => p.unit === 'b')?.head_sha === 'abc1234', pinned.result)
+}
+// The verifier checked another commit than the one the author names: landing the
+// author's would land something nobody verified. An abbreviation is the same commit.
+for (const [sha, lands] of [['def5678', false], ['ABC1234' + '0'.repeat(33), true]]) {
+  const r = await run({ ...units(['a', 'b']), land: 'local' }, (k, u) =>
+    k === first ? fix(u) : { ...verdict(u, 'pass'), ...(u === 'a' ? { head_sha: sha } : {}) })
+  check(`verifier checked ${sha.slice(0, 12)}, author names abc1234 → ${lands ? 'landed' : 'UNVERIFIED'}`,
+    statuses(r).a === (lands ? 'PASS' : 'UNVERIFIED') && r.result.finalisePlan.length === (lands ? 2 : 1), r.result)
 }
 // 17. A fix-needed verdict that rests only on a gate, a mutant or a sweep gap
 // tells the repairer what it is (#4243).
@@ -458,7 +466,7 @@ if (isImpl) {
     const dead = await go({ ...held, findings: [{ text: 'x' }] }, () => null)
     check('a dead fixer is still FAILED, and its row carries repo and root',
       dead.result.rows[0].status === 'FAILED' && dead.result.rows[0].repo === 'o/r' && dead.result.rows[0].root === '/c', dead.result.rows)
-    const same = await go({ ...held, findings: [{ text: 'x' }] }, (k, u) => (k === 'fix' ? fix(u, { status: 'no-change' }) : passing(k, u)))
+    const same = await go({ ...held, findings: [{ text: 'x' }] }, (k, u) => (k === 'fix' ? fix(u, { status: 'no-change', head_sha: 'def5678' }) : passing(k, u)))
     check('a fixer that rejects every finding of a held row leaves it landable', same.result.rows[0].status === 'PASS', same.result.rows)
 
     // 12. No findings: only verify. The row's head is the commit the verifier named.

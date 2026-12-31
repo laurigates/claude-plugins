@@ -299,9 +299,16 @@ const hasCommits = (fix) => Boolean(fix && fix.head_sha && !['no-change', 'block
 const isSha = (s) => /^[0-9a-f]{7,64}$/i.test(s ?? '')
 // An author that names its branch gets the commit its last verifier checked (#4243).
 const pinHead = (fix, verdict) => (fix && !isSha(fix.head_sha) && isSha(verdict?.head_sha) ? { ...fix, head_sha: verdict.head_sha } : fix)
+// The author's commit and the verifier's are different ones, so what would land
+// is not what was checked. Either may be an abbreviation of the other.
+const headMoved = (fix, verdict) => {
+  if (!isSha(fix?.head_sha) || !isSha(verdict?.head_sha)) return false
+  const [a, b] = [fix.head_sha.toLowerCase(), verdict.head_sha.toLowerCase()]
+  return !a.startsWith(b) && !b.startsWith(a)
+}
 
 // A null verdict is a dead verifier, never an approval, and neither is a pass on
-// a head that nobody named as a commit.
+// a head that nobody named as a commit or on another commit than the author's.
 const rowStatus = (fix, verdict, repaired) => {
   if (!fix) return 'FAILED'
   if (fix.status === 'no-change') return 'NO_CHANGE'
@@ -309,7 +316,7 @@ const rowStatus = (fix, verdict, repaired) => {
   if (!verdict) return 'UNVERIFIED'
   if (verdict.verdict === 'reject') return 'REJECTED'
   if (verdict.verdict === 'fix-needed') return 'FIX_NEEDED'
-  if (!isSha(pinHead(fix, verdict).head_sha)) return 'UNVERIFIED'
+  if (!isSha(pinHead(fix, verdict).head_sha) || headMoved(fix, verdict)) return 'UNVERIFIED'
   return repaired ? 'REPAIRED_PASS' : 'PASS'
 }
 
