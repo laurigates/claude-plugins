@@ -2990,7 +2990,7 @@ printf '# Local rule\n\nText.\n' > "$IXROOT/proj/.claude/rules/local.md"
 printf '# Home rule\n\nText.\n' > "$IXROOT/home/.claude/rules/homerule.md"
 ix_write() {  # write an index for the fixture through the analyzer's own collect()
     HOME="$IXROOT/home" XDG_CACHE_HOME="$IXROOT/cache" PYTHONPATH="$LIB_PARENT" python3 -c '
-import importlib.util, sys
+import importlib.util, os, sys
 from pathlib import Path
 from lib import corpus_index
 spec = importlib.util.spec_from_file_location("config_drift", sys.argv[1])
@@ -2999,6 +2999,8 @@ sys.modules[spec.name] = m
 spec.loader.exec_module(m)
 root = Path(sys.argv[2]).resolve()
 docs = [d for kind in m.collect(root)[0].values() for d in kind]
+if os.environ.get("IX_EDIT"):
+    with open(os.environ["IX_EDIT"], "a") as f: f.write("edited during the build\n")
 corpus_index.write(corpus_index.default_dir(root), root, docs, [[1.0, 0.0]] * len(docs),
                    model=m.EMBED_MODEL, prefix_scheme=m.EMBED_PREFIXES, embed_text=m.EMBED_TEXT)
 print(len(docs))' "$ANALYZER" "$IXROOT/proj"
@@ -3025,6 +3027,26 @@ assert_eq "index: an edited user-global rule makes it stale" "$(ix_verdict)" "st
 ix_write >/dev/null
 printf '{}\n' >> "$(find "$IXROOT/cache" -name corpus.jsonl)"
 assert_contains "index: a torn rebuild is refused" "$(ix_run)" "corpus_sha256 is"
+for meta in '[]' 'null' '"x"'; do
+    printf '%s\n' "$meta" > "$(find "$IXROOT/cache" -name meta.json)"
+    assert_contains "index: a meta.json of $meta is a finding" "$(ix_run)" "meta.json holds no object"
+done
+ix_write >/dev/null
+ix_meta=$(find "$IXROOT/cache" -name meta.json)
+jq 'del(.dimensions)' "$ix_meta" > "$IXROOT/meta" && cp "$IXROOT/meta" "$ix_meta"
+assert_contains "index: a meta.json without dimensions is a finding" "$(ix_run)" "dimensions is None"
+# An edit between reading the corpus and writing the index: the vector is of the
+# old text, so the new file's hash must not make it look fresh.
+IX_EDIT="$IXROOT/proj/.claude/rules/local.md" ix_write >/dev/null
+assert_eq "index: a document edited during the build is stale" "$(ix_verdict)" "stale 1 error"
+assert_contains "index: the finding names that document" "$(ix_run)" "changed since the index was built: .claude/rules/local.md"
+printf '# CRLF rule\r\n\r\nText.\r\n' > "$IXROOT/proj/.claude/rules/local.md"
+ix_write >/dev/null
+assert_eq "CONTROL: an unedited CRLF document is fresh" "$(ix_verdict)" "on 0 -"
+mkdir "$IXROOT/empty" "$IXROOT/nohome"
+ix_empty=$(HOME="$IXROOT/nohome" XDG_CACHE_HOME="$IXROOT/cache" python3 "$ANALYZER" \
+    --root "$IXROOT/empty" --write-index 2>&1) && ix_rc=0 || ix_rc=$?
+assert_eq "index: an empty corpus is a plain error" "$ix_rc $(printf '%s\n' "$ix_empty" | cut -d' ' -f1-4)" "3 no documents to index"
 rm -rf "$IXROOT"
 unset -f ix_write ix_run ix_verdict
 

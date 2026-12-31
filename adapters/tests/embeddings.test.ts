@@ -189,6 +189,18 @@ describe("fallback matrix", () => {
     state.mode = "ok";
   });
 
+  // The mock returns DIMS (8) values for a model whose expected width is 384.
+  test("a model of another width is named in a warning, not dropped silently", async () => {
+    const index = await buildIndex({
+      repoRoot: fixtureRoot,
+      embed: { endpoint, model: "mock-embed" },
+      cacheDir,
+      corpusIndexDir: null,
+    });
+    expect(index.mode).toBe("bm25-only");
+    expect(index.warnings.some((w) => w.includes(`${DIMS} dimensions, expected 384`))).toBe(true);
+  });
+
   test("embed.disabled forces bm25-only with zero network", async () => {
     state.receivedInputs = [];
     const index = await buildIndex({

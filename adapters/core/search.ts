@@ -311,7 +311,14 @@ export async function buildIndex(opts: IndexOptions): Promise<SkillIndex> {
         rows[entryIdx] = embedded[j] ?? null;
       });
     }
-    if (rows.some((row) => row === null || row.length !== dims)) {
+    const wrong = rows.find((row) => row !== null && row.length !== dims);
+    if (wrong) {
+      warnings = [
+        ...warnings,
+        `embeddings not used: ${model} returns vectors of ${wrong.length} dimensions, expected ${dims}; ranking by keyword only`,
+      ];
+    }
+    if (wrong || rows.some((row) => row === null)) {
       // Includes the width guard: a cache entry or fresh row whose length
       // differs from the expected dims must not reach the truncating matrix
       // build — degrade to BM25-only instead.

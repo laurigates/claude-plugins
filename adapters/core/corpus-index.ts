@@ -67,14 +67,15 @@ export function corpusEmbedText(entry: SkillEntry): string {
   return `${basename(dirname(entry.path))}\n${entry.description}\n${head}`;
 }
 
-/** Null when there is no index at `dir`. */
+/** Null when there is no index at `dir`, or none is ever built for this model. */
 export function loadCorpusVectors(
   dir: string,
   repoRoot: string,
   entries: SkillEntry[],
   want: { model: string; dimensions: number; prefixScheme: string },
 ): CorpusVectors | null {
-  if (!existsSync(join(dir, "meta.json"))) return null;
+  const builderModel = BUILDER_MODELS[want.model];
+  if (builderModel === undefined || !existsSync(join(dir, "meta.json"))) return null;
   const unusable = (reason: string): CorpusVectors => ({
     problem: `shared corpus index not used (STALE): ${reason}; rebuild it with \`just corpus-index\``,
   });
@@ -82,9 +83,9 @@ export function loadCorpusVectors(
     const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")) as CorpusMeta;
     const corpus = readFileSync(join(dir, "corpus.jsonl"));
     const packed = readFileSync(join(dir, "vectors.f32"));
-    const expected: Array<[keyof CorpusMeta, string | number | undefined]> = [
+    const expected: Array<[keyof CorpusMeta, string | number]> = [
       ["schema_version", CORPUS_INDEX_SCHEMA_VERSION],
-      ["model", BUILDER_MODELS[want.model]],
+      ["model", builderModel],
       ["dimensions", want.dimensions],
       ["prefix_scheme", want.prefixScheme],
       ["embed_text", CORPUS_EMBED_TEXT],

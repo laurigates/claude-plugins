@@ -55,6 +55,24 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _embedded_sha256(doc: dict) -> str:
+    """The hash of the bytes `doc` was read from, or "" when the file has changed.
+
+    Embedding a corpus takes minutes, so the file on disk may already be newer
+    than the text the vector was made from. "" matches no file, which leaves the
+    row stale; the new file's hash would pass an old vector off as fresh.
+    """
+    try:
+        data = Path(doc["path"]).read_bytes()
+    except OSError:
+        return ""
+    # As read_text() decodes it: universal newlines, bad bytes replaced.
+    text = data.decode("utf-8", errors="replace")
+    if text.replace("\r\n", "\n").replace("\r", "\n") != doc["body"]:
+        return ""
+    return hashlib.sha256(data).hexdigest()
+
+
 def _relative(path: str, root: Path) -> str:
     """Root-relative POSIX path; absolute for a document outside the root."""
     try:
@@ -110,7 +128,7 @@ def write(
             "name": d["name"],
             "description": d["desc"],
             "frontmatter": d["fm"],
-            "sha256": file_sha256(Path(d["path"])),
+            "sha256": _embedded_sha256(d),
         }
         for d in docs
     ]
@@ -153,6 +171,8 @@ def load(index_dir: Path, *, model: str, embed_text: str) -> dict:
         packed = (index_dir / VECTORS_FILE).read_bytes()
     except (OSError, ValueError) as exc:
         raise IndexUnusable(f"cannot read {index_dir}: {exc}") from exc
+    if not isinstance(meta, dict):
+        raise IndexUnusable(f"{META_FILE} holds no object")
     for key, want in (
         ("schema_version", SCHEMA_VERSION),
         ("model", model),
@@ -167,7 +187,9 @@ def load(index_dir: Path, *, model: str, embed_text: str) -> dict:
     if sys.byteorder == "big":
         flat.byteswap()
     lines = corpus.decode().splitlines()
-    dims = meta["dimensions"]
+    dims = meta.get("dimensions")
+    if not isinstance(dims, int):
+        raise IndexUnusable(f"dimensions is {dims!r}, expected a number")
     if len(flat) != len(lines) * dims:
         raise IndexUnusable(f"{len(lines)} rows but {len(flat)} values of width {dims}")
     rows = {}

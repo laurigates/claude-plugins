@@ -150,13 +150,24 @@ describe("shared corpus index", () => {
     expect(index.warnings.some((w) => w.includes("vectors_sha256"))).toBe(true);
   });
 
-  test("an index for another model is refused", async () => {
+  test("an index built with another model is refused", async () => {
+    writeIndex();
+    const file = join(indexDir, "meta.json");
+    const meta = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...meta, model: "other-model" }));
+    const index = await build();
+    expect(index.vectorSource).toBe("ollama");
+    expect(index.warnings.some((w) => w.includes("model is other-model"))).toBe(true);
+  });
+
+  // No index is ever built for such a model, so "rebuild it" would be wrong.
+  test("a configured model with no builder skips the index without a warning", async () => {
     writeIndex();
     const index = await build({
       embed: { endpoint: `http://localhost:${server.port}`, model: "other-model" },
     });
     expect(index.vectorSource).toBe("ollama");
-    expect(index.warnings.some((w) => w.includes("model is"))).toBe(true);
+    expect(index.warnings.some((w) => w.includes("shared corpus index"))).toBe(false);
   });
 
   test("no index is normal (no warning), and null never reads one", async () => {
