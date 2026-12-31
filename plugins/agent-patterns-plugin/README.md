@@ -283,6 +283,13 @@ Hand a probe, test or bug repro to the user's own machine as a one-command bundl
 - Return channels behind a secret scan: PR comment, `SendMessage` to a local session, opt-in `--clip`
 - `just list` and `just archive` (decided probes older than 14 days), `REQUIRES_OS` guard for Mac vs Linux
 
+#### `cloud-session-handoff`
+Run the local steps a cloud session asks for and report back: reach it by the title `ListAgents` shows, have it post its steps as a `LOCAL-STEPS:` PR comment, and re-read the PR state before each outward step.
+
+**When to use:**
+- A cloud session needs a push, cross-repo `gh`, or a local tool only this machine has
+- The local session must send results or instructions to a cloud session
+
 #### `browser-secret-handoff`
 Move a token a web UI shows once into the secret store through the page's Copy button and the clipboard, so the value never appears in a tool result, command line or screenshot.
 

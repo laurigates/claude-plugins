@@ -3,13 +3,13 @@
 
 # Plugin Catalog
 
-55 plugins, 499 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+55 plugins, 500 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [agent-patterns-plugin](../plugins/agent-patterns-plugin/) | 29 | 0 | Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns |
+| [agent-patterns-plugin](../plugins/agent-patterns-plugin/) | 30 | 0 | Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns |
 | [agents-plugin](../plugins/agents-plugin/) | 1 | 13 | Task-focused agents with teammate and subagent role guidance for test, review, debug, docs, CI, security, refactoring, research, and performance |
 | [langchain-plugin](../plugins/langchain-plugin/) | 4 | 0 | LangChain JS/TS development - agents, chains, LangGraph workflows, and Deep Agents patterns |
 | [prompt-engineering-plugin](../plugins/prompt-engineering-plugin/) | 1 | 0 | Prompt engineering techniques for accurate, grounded Claude responses — anti-hallucination workflow with citation-backed analysis |
