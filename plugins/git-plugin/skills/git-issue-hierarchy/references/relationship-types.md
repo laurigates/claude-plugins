@@ -9,7 +9,7 @@ Moved verbatim from `SKILL.md`. Read when unsure whether a link should be a sub-
 | Breaking issues into sub-tasks | Creating standalone issues (`github-issue-writing`) |
 | Checking sub-issue completion progress | Implementing/processing issues (`git:issue`) |
 | Recording `blocked_by` / `blocking` dependencies | Auto-detecting related issues (`github-issue-autodetect`) |
-| Viewing a blocker graph before picking work | Searching for OSS solutions (`github-issue-search`) |
+| Viewing a blocker graph before picking work | Searching for OSS solutions (GitHub issue search) |
 
 ### Sub-issues vs. dependencies vs. "related to"
 

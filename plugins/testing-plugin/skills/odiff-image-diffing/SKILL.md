@@ -19,7 +19,7 @@ model: sonnet
 |------------------------|----------------------------------|
 | Comparing two PNG/JPEG screenshots on disk | Asserting Playwright snapshots in a test suite (use playwright-testing) |
 | Detecting visual regressions between before/after renders | Configuring a Playwright snapshot workflow from scratch (use configure-ux-testing) |
-| Diffing rendered output against a golden file | Transforming, resizing, or converting images (use imagemagick-conversion) |
+| Diffing rendered output against a golden file | Transforming, resizing, or converting images (run `magick` directly) |
 | Validating that a CSS or template change is visually neutral | Generating a new image from a prompt (use generate-image) |
 | Failing CI on pixel drift with a machine-readable exit code | Producing the screenshot itself (use playwright-cli) |
 
@@ -202,7 +202,7 @@ esac
 
 - **playwright-cli** — produces the PNG screenshots that odiff consumes
 - **playwright-testing** — Playwright's own `toHaveScreenshot()` snapshot assertions for in-test diffing
-- **imagemagick-conversion** — pre-process images (resize, normalize format) before diffing
+- `magick` — pre-process images (resize, normalize format) before diffing
 - **configure-ux-testing** — set up a full visual-regression pipeline with snapshot directories
 - Official site: https://odiff.opa.dev
 - Repository: https://github.com/dmtrKovalenko/odiff

@@ -53,7 +53,7 @@ n_def=$(sed '/^$/d' <<<"$phys_defaults" | wc -l | tr -d ' ')
 if [ "$n_def" -gt 1 ]; then
   nhc_record "$D" addr.routing_sanity WARN "$n_def" routes "one physical default route" "heuristic" \
     "$( [ "$NHC_OS" = macos ] && echo netstat || echo ip)" "" true 0 \
-    "default routes on $(paste -sd, - <<<"$phys_defaults"); traffic may leave by an unexpected interface" "disconnect the unused interface or set service order (interface-state)"
+    "default routes on $(paste -sd, - <<<"$phys_defaults"); traffic may leave by an unexpected interface" "disconnect the unused interface or set service order (ip route)"
 else
   nhc_record "$D" addr.routing_sanity OK "$n_def" routes "one physical default route" "heuristic" \
     "$( [ "$NHC_OS" = macos ] && echo netstat || echo ip)" "" true 0 "single default route via ${IFACE:-?}" ""

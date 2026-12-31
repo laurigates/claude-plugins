@@ -46,7 +46,7 @@ SKILL_IDS = [
     "python-plugin:uv-run",
     "python-plugin:ruff-linting",
     "typescript-plugin:knip-dead-code",
-    "typescript-plugin:bun-test",
+    "typescript-plugin:bun-development",
     "kubernetes-plugin:helm-release-recovery",
     "networking-plugin:dns-tools",
     "container-plugin:python-containers",

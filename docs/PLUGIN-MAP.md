@@ -1,6 +1,6 @@
 # Plugin Navigation Map
 
-Navigation guide for 56 plugins and 380+ skills. Start here.
+Navigation guide for 55 plugins and 380+ skills. Start here.
 
 ## Quick Start
 
@@ -34,7 +34,7 @@ The development loop: plan, code, commit, ship.
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
 | blueprint-plugin | 35 | PRD/ADR/PRP/TRP methodology, `/blueprint:execute` auto-pilot, ambient autonomy levels (`/blueprint:autopilot`, `/blueprint:autonomy-level3`), monorepo portfolio tracking, story-audit/reconcile |
-| git-plugin | 55 + 1 agent | Commits, branches, PRs, issues, review suggestions, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
+| git-plugin | 54 + 1 agent | Commits, branches, PRs, issues, review suggestions, backlog convergence, forks, worktrees, release-please, merge hazards, issue scoping, upstream-fix and repo-deletion checks, upstream issue search, social preview images |
 | project-plugin | 7 | Project init, modernization, maintenance |
 | session-plugin | 5 | Session bookends: spinup briefing, wrap capture, end orchestrator, distill, Workflow-script capture |
 | agents-plugin | 1 + 13 agents | Task delegation to specialized agents |
@@ -46,8 +46,7 @@ Automated quality enforcement.
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
 | testing-plugin | 24 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors, emergent gameplay |
-| code-quality-plugin | 20 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dead code, dep audit, test quality, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
-| software-design-plugin | 6 | Deep modules, design by contract, GoF pattern selection, legacy seams, design by pseudocode |
+| code-quality-plugin | 18 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dep audit, DIY vs. dependency, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
 | documentation-plugin | 11 | API docs, README generation, LaTeX PDFs, single-source linking, machine-fact verification, doc-claim hygiene, dangling doc-reference gate, public-export sanitization, WebFetch fallbacks |
 | evaluate-plugin | 7 + 3 agents | Skill evaluation, benchmarking, quality improvement |
 
@@ -171,8 +170,7 @@ Install based on your project's tech stack and domain.
 | Plugin | Install when... |
 |--------|-----------------|
 | codebase-attributes-plugin | You want structured health attributes, severity-based agent routing, or a health dashboard |
-| code-quality-plugin | You want code review, refactoring, linting, dead code detection, dependency auditing, test quality analysis, complexity metrics, or scaffold back-porting |
-| software-design-plugin | You're designing a module/API, placing contracts, selecting a design pattern, taming legacy code, or refining a routine before coding |
+| code-quality-plugin | You want code review, refactoring, linting, dependency auditing, a check before taking on a heavy tool, complexity metrics, or scaffold back-porting |
 | documentation-plugin | You need generated docs, LaTeX PDFs, or guardrails that keep published docs from drifting |
 | typescript-plugin | Project uses TypeScript or JavaScript |
 | python-plugin | Project uses Python |
@@ -203,7 +201,7 @@ Install based on your project's tech stack and domain.
 | youtube-plugin | Uploading and editing YouTube videos via the Data API v3, and org-only sharing in YouTube Studio |
 | communication-plugin | Formatting for Google Chat or ticket drafting |
 | css-plugin | Lightning CSS transpilation, UnoCSS atomic utility generation for style tooling |
-| accessibility-plugin | WCAG compliance and ARIA patterns |
+| accessibility-plugin | Design tokens and themes |
 | component-patterns-plugin | Reusable UI component patterns |
 | evaluate-plugin | Behavioral skill evaluation, benchmarking, and quality improvement |
 | feedback-plugin | Capturing session skill feedback as GitHub issues |
@@ -212,7 +210,7 @@ Install based on your project's tech stack and domain.
 | video-plugin | Preparing a chaptered video for YouTube (chapter lines, music, thumbnail) or adding a timeline bar, title card, beat glow or karaoke lyrics, or making a trailer of an app or a game |
 | taskwarrior-plugin | Multi-agent coordination via taskwarrior — parallel-safe queries, urgency scoring, optional GitHub issue/PR linkage |
 | workflow-orchestration-plugin | Preflight checks, checkpoint refactoring, sequential-wave agent dispatch, Workflow run recovery and budgeting |
-| migration-patterns-plugin | Safe database and system migration patterns — dual write, shadow mode, strangler fig; automated tooling migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) |
+| migration-patterns-plugin | Automated tooling migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) |
 | prompt-engineering-plugin | Anti-hallucination workflow — grounded, citation-backed analysis from source documents |
 | prose-plugin | Prose style control — distillation, tone, voice, clarity, consistency |
 | obsidian-plugin | Obsidian CLI vault management — files, search, properties, tasks, publish, sync |

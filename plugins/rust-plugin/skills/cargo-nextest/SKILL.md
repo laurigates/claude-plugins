@@ -19,7 +19,7 @@ cargo-nextest is a faster, more reliable test runner for Rust that executes each
 | Running tests in parallel with process isolation | Measuring code coverage -- use `cargo-llvm-cov` |
 | Filtering tests by package, name, or pattern | Linting test code style -- use `clippy-advanced` |
 | Setting up flaky-test retries in CI | Auditing unused test deps -- use `cargo-machete` |
-| Optimizing test runtime via partitioning | Authoring tests / async patterns -- use `rust-development` |
+| Optimizing test runtime via partitioning | Authoring tests / async patterns |
 
 ## Installation
 

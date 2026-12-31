@@ -39,7 +39,6 @@ Collection of general-purpose development utilities for file finding, text searc
 | `justfile-expert` | Just command runner and recipe development |
 | `terminal-output-styling` | Human-facing terminal output — colour only on a TTY, `NO_COLOR`/`FORCE_COLOR`, one meaning per colour, aligned blocks and a closing tally, tests with a teeth check |
 | `cli-smoke-recipes` | Advisory pattern for exposing transforming modules via CLI plus a bulk-smoke justfile recipe — decoders, codecs, parsers, formatters |
-| `imagemagick-conversion` | Image conversion and manipulation |
 | `hf-downloads` | Disk-safe Hugging Face model downloads — HF_HOME cache redirection, gated-repo auth, staging pattern |
 | `apptainer` | Run OCI images as rootless batch jobs on a Linux GPU box — `--nv` passthrough, digest-pinned SIF files, cache off the root disk |
 

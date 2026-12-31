@@ -223,4 +223,3 @@ Provide:
 - `/configure:pre-commit` - Pre-commit hook configuration
 - **biome-tooling** skill for TypeScript/JavaScript
 - **ruff-linting** skill for Python
-- **rust-development** skill for Rust

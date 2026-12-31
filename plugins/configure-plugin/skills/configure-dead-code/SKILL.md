@@ -2,7 +2,7 @@
 created: 2025-12-16
 modified: 2026-12-24
 reviewed: 2026-12-22
-description: "Install and configure dead-code tooling (Knip, Vulture, cargo-machete, deadcode): config, pre-commit, CI. Use when setting up or migrating unused-code scanning; to run a scan use code-dead-code."
+description: "Install and configure dead-code tooling (Knip, Vulture, cargo-machete, deadcode): config, pre-commit, CI. Use when setting up or migrating unused-code scanning; to run a scan use knip-dead-code or vulture-dead-code."
 allowed-tools: Glob, Grep, Read, Write, Edit, Bash(grep *), Bash(find *), Bash(bun add *), Bash(npm install *), Bash(uv add *), Bash(npx knip *), Bash(npm run knip *), Bash(vulture *), Bash(uv run vulture *), Bash(uv run deadcode *), Bash(cargo machete *), AskUserQuestion, TodoWrite, WebSearch, WebFetch
 args: "[--check-only] [--fix] [--tool <knip|vulture|deadcode|machete>]"
 argument-hint: "[--check-only] [--fix] [--tool <knip|vulture|deadcode|machete>]"
@@ -17,7 +17,7 @@ Check and configure dead code detection tools.
 
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
-| Setting up dead code detection for a new project | Finding and reporting dead code in this repo now, with whatever tool is there (`code-quality-plugin:code-dead-code`) |
+| Setting up dead code detection for a new project | Finding and reporting dead code in this repo now, with one tool (`typescript-plugin:knip-dead-code`, `python-plugin:vulture-dead-code`, `rust-plugin:cargo-machete`) |
 | Auditing whether Knip, Vulture, or cargo-machete is configured correctly | Manually removing specific unused exports or imports |
 | Migrating between dead code detection tools | Debugging why a specific file is flagged as unused |
 | Adding dead code checks to CI/CD pipelines | Reviewing dead code findings one by one |

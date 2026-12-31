@@ -28,7 +28,7 @@ Why one skill covers both tracks: [references/history.md](references/history.md)
 | Scripts/CI report success but real work failed | `/code:antipatterns` — broad multi-category scan |
 | `\|\| true`, `2>/dev/null`, empty `catch {}`, `except: pass` suspected (errors track) | `/code:review` — prose code review |
 | A feature reports success but produces nothing (degradation track) | `/code:lint` — a linter already flags the issue |
-| Scans return 0 results / success banners on empty outcomes | `/code:dead-code` — you suspect code never runs |
+| Scans return 0 results / success banners on empty outcomes | `typescript-plugin:knip-dead-code` or `python-plugin:vulture-dead-code` — you suspect code never runs |
 | You need severity classification + a surfacing recommendation | — |
 
 ## Context

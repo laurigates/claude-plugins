@@ -19,7 +19,7 @@ Produce a grounded, citation-backed response — every claim traced to a source 
 |------------------------|---------------------------|
 | You need factual accuracy grounded in source documents | Text needs style/tone adjustment → `/prose:distill` |
 | Analyzing long documents (>20k tokens) where hallucination risk is high | You need code review → `/code-quality:code-review` |
-| User asks to "cite sources" or "verify claims" | You need to synthesize scattered notes → `/prose:synthesize` |
+| User asks to "cite sources" or "verify claims" | Turning scattered notes into a plan: just ask for the plan |
 | Answering questions about specs, policies, or technical docs | General coding task with no source verification needed |
 | User wants auditable, traceable answers | Creative writing or brainstorming (accuracy not the goal) |
 

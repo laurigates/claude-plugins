@@ -20,9 +20,9 @@ Add a package to dependencies using Bun.
 | Quickly adding a single package | Yes | N/A |
 | Adding a dev dependency | Yes | N/A |
 | Pinning an exact package version | Yes | N/A |
-| Installing all project dependencies | No - use `bun-package-manager` | `bun install` |
-| Removing or updating packages | No - use `bun-package-manager` | N/A |
-| Managing workspace dependencies | No - use `bun-package-manager` | N/A |
+| Installing all project dependencies | No - use `bun-install` | `bun install` |
+| Removing or updating packages | No - use `bun-lockfile-update` | N/A |
+| Managing workspace dependencies | No | `bun add <package> --cwd <workspace>` |
 
 ## Parameters
 

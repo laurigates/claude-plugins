@@ -12,13 +12,13 @@ allowed-tools: Read, Edit, Write, Grep, Glob, TodoWrite
 
 ## When to Use This Skill
 
-| Use this skill when... | Use ha-automations instead when... |
-|------------------------|-----------------------------------|
-| Understanding entity domains | Creating automation rules |
-| Customizing entities | Working with triggers/actions |
-| Creating template sensors | Writing automation conditions |
-| Setting up groups | Working with scripts/scenes |
-| Working with device classes | Handling events |
+Use it when:
+
+- Understanding entity domains
+- Customizing entities
+- Creating template sensors
+- Setting up groups
+- Working with device classes
 
 ## Entity ID Structure
 

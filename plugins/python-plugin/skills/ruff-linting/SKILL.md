@@ -16,8 +16,8 @@ Expert knowledge for using `ruff check` as an extremely fast Python linter with 
 
 | Use this skill when... | Use a focused sibling instead when... |
 |---|---|
-| Running `ruff check`, selecting rule sets, or auto-fixing lint violations | Running `ruff format` to enforce code style — use ruff-formatting |
-| Configuring `[tool.ruff.lint]` rules and per-file ignores in pyproject.toml | Comparing ruff against type-checkers and formatters at a stack level — use python-code-quality |
+| Running `ruff check`, selecting rule sets, or auto-fixing lint violations | Running `ruff format` to enforce code style — no skill needed; leaving Black: `migration-patterns-plugin:black-to-ruff-format` |
+| Configuring `[tool.ruff.lint]` rules and per-file ignores in pyproject.toml | Type checking — use ty-type-checking or basedpyright-type-checking |
 | Wiring ruff into editors, pre-commit, CI/CD, Docker, or build systems | See the quick forms in [CI/CD Integration](#cicd-integration) below; full editor/CI/Docker/migration recipes in [REFERENCE.md](REFERENCE.md) |
 
 ## Core Expertise

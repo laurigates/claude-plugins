@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.3...tools-plugin-v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tools-plugin:** tools-plugin:jq-json-processing is gone. Use jq directly, or
+
+### Features
+
+* **tools-plugin:** remove the jq-json-processing skill ([51e7b17](https://github.com/laurigates/claude-plugins/commit/51e7b17e44e1e6c210567a1f6de860450faad910)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [2.19.3](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v2.19.2...tools-plugin-v2.19.3) (2026-12-27)
 
 

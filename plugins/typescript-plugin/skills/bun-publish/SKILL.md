@@ -20,7 +20,7 @@ Publish package to npm registry after building with Bun.
 |---|---|
 | Executing a single `npm publish` action with the right flags | Looking up broader npm publishing workflow guidance and conventions |
 | Previewing a publish with `--dry-run` before releasing | Configuring `publishConfig`, scoped-package access, or provenance setup |
-| Releasing a scoped package with `--access public` | Use bun-build when you need to produce build artifacts before publishing |
+| Releasing a scoped package with `--access public` | No skill needed when you need to produce build artifacts before publishing |
 | Enabling supply-chain `--provenance` signing on a release | Use bun-lockfile-update when bumping dependencies before a release |
 
 ## Parameters

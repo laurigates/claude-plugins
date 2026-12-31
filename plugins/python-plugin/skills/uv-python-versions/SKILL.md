@@ -17,7 +17,7 @@ Quick reference for installing and managing Python interpreter versions with UV.
 | Use this skill when... | Use a focused sibling instead when... |
 |---|---|
 | Installing a specific CPython or PyPy interpreter with `uv python install` | Adding a Python library to a project — use uv-project-management |
-| Pinning a project to a Python version via `.python-version` or `requires-python` | Installing a global Python CLI tool — use uv-tool-management |
+| Pinning a project to a Python version via `.python-version` or `requires-python` | Installing a global Python CLI tool — no skill needed |
 | Switching between multiple installed interpreters for testing | Running a script with auto-managed Python — use uv-run |
 
 ## When This Skill Applies

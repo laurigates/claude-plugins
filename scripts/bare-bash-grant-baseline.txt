@@ -2,7 +2,6 @@
 # path<TAB>type<TAB>token: full-shell allowed-tools grants that predate
 # the lint and wait for migration (#3464, #3668). Entries may only be removed;
 # rewrite with --update-baseline, which never adds one.
-plugins/accessibility-plugin/skills/accessibility-implementation/SKILL.md	broad_shell_grant	Bash(npx *)
 plugins/accessibility-plugin/skills/design-tokens/SKILL.md	broad_shell_grant	Bash(npx *)
 plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md	broad_shell_grant	Bash(npx *)
 plugins/agent-patterns-plugin/skills/execution-grounded-review/SKILL.md	broad_shell_grant	Bash(uv run *)

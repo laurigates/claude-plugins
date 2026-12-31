@@ -377,14 +377,6 @@
       ],
       "renamed_from": "session-plugin"
     },
-    "software-design-plugin": {
-      "description": "The software-design-plugin plugin",
-      "color": "1d76db",
-      "paths": [
-        "plugins/software-design-plugin/**"
-      ],
-      "renamed_from": "software-design-plugin"
-    },
     "taskwarrior-plugin": {
       "description": "The taskwarrior-plugin plugin",
       "color": "1d76db",

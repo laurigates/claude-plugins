@@ -407,8 +407,6 @@ ty check src/
 
 - **basedpyright-type-checking** - Alternative type checker with stricter defaults
 - **ruff-linting** - Fast linting from same ecosystem
-- **ruff-formatting** - Fast formatting from same ecosystem
-- **python-development** - General Python development patterns
 
 ## References
 

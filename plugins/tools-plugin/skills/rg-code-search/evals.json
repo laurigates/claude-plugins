@@ -22,7 +22,7 @@
       "expectations": [
         { "assertion": "Uses rg", "check": "regex", "pattern": "\\brg\\s" },
         { "assertion": "Lists matching files only", "check": "regex", "pattern": "(\\s-l\\b|--files-with-matches)" },
-        { "assertion": "Restricts to TypeScript", "check": "regex", "pattern": "(-t\\s*ts\\b|--type[= ]ts\\b|-g\\s*['\\\"]?\\*\\.tsx?\\b|-g\\s*['\\\"]?\\*\\.\\{ts)" },
+        { "assertion": "Restricts to TypeScript", "check": "regex", "pattern": "(-t\\s*ts\\b|--type[= ]ts\\b|(-g|--glob)[= ]?\\s*['\\\"]?\\*\\.(tsx?\\b|\\{(tsx?|[mc]ts)(,(tsx?|[mc]ts))*\\}))" },
         "Relies on rg honouring .gitignore (or excludes node_modules explicitly) rather than scanning dependencies"
       ],
       "tags": ["cli", "files-only"]

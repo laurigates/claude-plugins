@@ -250,6 +250,6 @@ For the results report format, see [REFERENCE.md](REFERENCE.md).
 
 - `/configure:tests` - Unit and integration testing configuration
 - `/configure:all` - Run all compliance checks
-- **Skills**: `testing-plugin:playwright-testing`, `testing-plugin:playwright-cli`, `accessibility-plugin:accessibility-implementation`
+- **Skills**: `testing-plugin:playwright-testing`, `testing-plugin:playwright-cli`
 - **Playwright documentation**: https://playwright.dev
 - **axe-core documentation**: https://www.deque.com/axe
