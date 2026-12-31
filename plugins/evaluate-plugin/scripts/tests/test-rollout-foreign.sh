@@ -150,7 +150,8 @@ for h in pi opencode; do
   if [ "$h" = pi ]; then
     check "pi: --tools Skill" "yes" "$(logged $'ARG\tsearch_skills\\,read')"
   else
-    check "opencode: --tools Skill" '{"*":"deny","search_skills":"allow","read":"allow","skill":"deny"}' "$(conf opencode .permission)"
+    # Without external_directory every read of a found SKILL.md is refused.
+    check "opencode: --tools Skill" "{\"*\":\"deny\",\"search_skills\":\"allow\",\"read\":\"allow\",\"external_directory\":{\"$market/**\":\"allow\"},\"skill\":\"deny\"}" "$(conf opencode .permission)"
   fi
   # The same stream from a paid model: 0.06 a turn against a cap of 0.1.
   sed 's/"total":0,"totalFromProvider"/"total":0.06,"totalFromProvider"/; s/"cost":0}/"cost":0.06}/' \

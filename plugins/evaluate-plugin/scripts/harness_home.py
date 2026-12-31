@@ -128,16 +128,20 @@ def main() -> int:
             if args.adapter:
                 options = {"plugins": args.plugin, "sessionNudges": False}
                 out["plugin"] = [[args.adapter.resolve().as_uri(), options]]
+            # Skills are read from outside the workdir. OpenCode asks about that,
+            # and a question ends a headless run; under `*: deny` it refuses.
+            checkout = {}
+            if args.adapter:
+                root = args.adapter.resolve().parents[2]
+                checkout = {"external_directory": {f"{root}/**": "allow"}}
             if args.allow:
                 # Rules are read in order and the last match wins.
-                out["permission"] = {"*": "deny"} | dict.fromkeys(args.allow, "allow")
+                allowed = dict.fromkeys(args.allow, "allow")
+                out["permission"] = {"*": "deny"} | allowed | checkout
             elif args.bypass:
                 out["permission"] = {"*": "allow"}
             elif args.adapter:
-                # Skills are read from outside the workdir, which OpenCode asks
-                # about, and a question ends a headless run.
-                root = args.adapter.resolve().parents[2]
-                out["permission"] = {"external_directory": {f"{root}/**": "allow"}}
+                out["permission"] = checkout
             if args.adapter:
                 # As configure-opencode.sh sets it up: the adapter replaces the
                 # native skill tool.
