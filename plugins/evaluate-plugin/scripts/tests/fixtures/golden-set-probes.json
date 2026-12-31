@@ -145,6 +145,26 @@
     },
     {
       "suite": "tools-plugin/rg-code-search",
+      "case": "rg-002",
+      "expect": "pass",
+      "output": "rg -l TODO --glob '*.ts' --glob '*.tsx'"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-002",
+      "expect": "pass",
+      "output": "rg -l TODO -g '*.{ts,tsx,mts,cts}'"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
+      "case": "rg-002",
+      "expect": "fail",
+      "fails_on": "regex",
+      "note": "a brace glob that also searches JavaScript",
+      "output": "rg -l TODO -g '*.{ts,js}'"
+    },
+    {
+      "suite": "tools-plugin/rg-code-search",
       "case": "rg-004",
       "expect": "pass",
       "output": "rg --files -g '**/sentry-triage/**'\n\nA glob without a slash matches basenames only, so `-g '*sentry-triage*'` never matches the directory."
