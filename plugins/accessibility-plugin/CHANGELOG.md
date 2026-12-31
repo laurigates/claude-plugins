@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.9...accessibility-plugin-v3.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **accessibility-plugin:** accessibility-plugin:accessibility-implementation is gone. For test setup use configure-plugin:configure-ux-testing.
+
+### Features
+
+* **accessibility-plugin:** remove the accessibility-implementation skill ([e22d476](https://github.com/laurigates/claude-plugins/commit/e22d4761761bf8a9d4d993029acedaea91c1e8e4))
+
 ## [2.3.9](https://github.com/laurigates/claude-plugins/compare/accessibility-plugin-v2.3.8...accessibility-plugin-v2.3.9) (2026-12-23)
 
 

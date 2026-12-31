@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.1](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.26.0...evaluate-plugin-v1.26.1) (2026-12-31)
+
+
+### Documentation
+
+* **rules:** separate a documented trap from public knowledge ([9390f51](https://github.com/laurigates/claude-plugins/commit/9390f514a9f9951617244d04ad1449926ec2e014)), refs [#2144](https://github.com/laurigates/claude-plugins/issues/2144)
+
 ## [1.26.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.25.1...evaluate-plugin-v1.26.0) (2026-12-27)
 
 

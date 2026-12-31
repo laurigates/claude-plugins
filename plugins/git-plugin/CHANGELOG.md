@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.0.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.2...git-plugin-v4.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **git-plugin:** git-plugin:github-issue-search is gone. Use gh search issues.
+
+### Features
+
+* **git-plugin:** remove the github-issue-search skill ([450d9b1](https://github.com/laurigates/claude-plugins/commit/450d9b13df20aa421def09859d431e38827532c8))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [3.9.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v3.9.1...git-plugin-v3.9.2) (2026-12-30)
 
 

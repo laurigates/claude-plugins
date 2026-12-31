@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.8.0...prose-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **prose-plugin:** prose-plugin:prose-synthesize is gone. Ask for a plan in plain words.
+
+### Features
+
+* **prose-plugin:** remove the prose-synthesize skill ([d4c69b2](https://github.com/laurigates/claude-plugins/commit/d4c69b21bf3111f43720330c86b280c430992119))
+
 ## [1.8.0](https://github.com/laurigates/claude-plugins/compare/prose-plugin-v1.7.2...prose-plugin-v1.8.0) (2026-12-24)
 
 

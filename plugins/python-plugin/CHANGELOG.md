@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.15...python-plugin-v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **python-plugin:** python-development, python-code-quality, ruff-formatting and uv-tool-management are gone. Leaving Black is covered by migration-patterns-plugin:black-to-ruff-format.
+
+### Features
+
+* **python-plugin:** remove four general Python skills ([2b79f03](https://github.com/laurigates/claude-plugins/commit/2b79f0329e2ac8e9817b8037c02d410fbff35e79))
+
+
+### Documentation
+
+* name alternatives without showing commands the skills cannot run ([076543e](https://github.com/laurigates/claude-plugins/commit/076543e518eb199af347358a2ca368cb41ef1717))
+
 ## [1.5.15](https://github.com/laurigates/claude-plugins/compare/python-plugin-v1.5.14...python-plugin-v1.5.15) (2026-12-23)
 
 

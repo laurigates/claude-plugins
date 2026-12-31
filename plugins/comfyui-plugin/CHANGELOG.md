@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.1](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.0...comfyui-plugin-v1.17.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop routing to skills that are being removed ([db5fbf2](https://github.com/laurigates/claude-plugins/commit/db5fbf247c0f1e340f7a129e6048e7bd087bf2cd))
+
 ## [1.17.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.16.0...comfyui-plugin-v1.17.0) (2026-12-26)
 
 
