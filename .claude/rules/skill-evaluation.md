@@ -1,6 +1,6 @@
 ---
 created: 2026-05-30
-modified: 2026-12-28
+modified: 2026-12-31
 reviewed: 2026-09-02
 paths:
   - "**/skills/**"
@@ -49,8 +49,10 @@ models cannot stand in for it: in #2144 they passed every hard git and jq case
 without the skill, and qwen4 failed five of 24 runs.
 
 **Complexity counts in one case.** A documented format that takes many steps to
-work out is a trap for a small model: qwen4 hit its limits on the rename line of
-`git status --porcelain=v2`. If one `--help` call answers it, it is public.
+work out is a trap for a small model, so test it as one: without the skill, qwen4
+hit its limits on the rename line of `git status --porcelain=v2`, although
+`git status --help` documents it. A flag or field that can be used as soon as its
+documentation is read stays public.
 
 ## The tiered cost model
 
