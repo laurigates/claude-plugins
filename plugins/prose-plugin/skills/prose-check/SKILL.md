@@ -1,6 +1,6 @@
 ---
 created: 2026-08-27
-modified: 2026-12-24
+modified: 2026-12-31
 reviewed: 2026-12-24
 name: prose-check
 description: "Self-evaluate outward-bound prose against the house rubric — the three tics, end-on-the-fact, TL;DR footer. Use when drafting a PR body, issue body, doc, rule, or commit body before it ships."
@@ -82,7 +82,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/prose-check.sh --kind doc path/to/draft.md
 |---|---|
 | `--kind doc` | default; the three tics plus token, AI-tell and grammar layers |
 | `--kind answer` | adds the TL;DR (ELI5) footer check for a complex answer |
-| `--kind ticket` | same checks; ticket rules (`TicketHype`, `TicketPlaceholder`) carry their own weight |
+| `--kind ticket` | PR and issue bodies: the three tics and the `House` rules only. No write-good, proselint, AI-tell or harper hits, so a doubled word or a grammar slip is not reported; use `--kind doc` for those |
 | `--kind letter` | prose written TO A PERSON — cold contact, a note to a stranger, condolence, apology. Keeps the three tics, `ThroatClearing` and the defect rules; drops the terseness rules (`House.Filler`, `House.Hedge`, `write-good.So`, `TooWordy`, `Weasel`, `proselint.Hedging`, `Very`, `Apologizing`) and five AI-tell rules. Explicit only |
 | `--kind email` | scores only the author's text in a plain-text mail draft: skips the leading header block (to the first blank line, folded lines included), the `On <date>, X wrote:` attribution, lines starting with `>`, and everything after a `-- ` signature line. Line numbers still match the draft. Explicit only, never auto-detected |
 | `--long-words N` | paragraph-final sentence word threshold (default 40) |
