@@ -1007,6 +1007,14 @@ class Session:
         entries = list_value(read_json(path), "entries", path)
         paths = {entry.get("path") for entry in entries if isinstance(entry, dict)}
         if self.agy_scope_names("skills") is None:
+            plugin_dirs = set(self.root.glob("plugins/*-plugin/skills"))
+            single = [
+                item
+                for item in paths
+                if isinstance(item, str) and Path(item).parent in plugin_dirs
+            ]
+            if single:
+                return Result("ok", f"{len(single)} registered one by one, no plugin")
             return Result(
                 "skip", "unregistered; `just setup-antigravity` registers them again"
             )
