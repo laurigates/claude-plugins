@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v2.0.0...code-quality-plugin-v2.0.1) (2027-01-01)
+
+
+### Documentation
+
+* **code-quality-plugin:** record the code-lint review ([92c4e25](https://github.com/laurigates/claude-plugins/commit/92c4e251252f2b718e19b97e31850bd90380ed6a)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/code-quality-plugin-v1.32.1...code-quality-plugin-v2.0.0) (2026-12-31)
 
 

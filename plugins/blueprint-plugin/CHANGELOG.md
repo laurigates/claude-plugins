@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.54.1](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.54.0...blueprint-plugin-v3.54.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **blueprint-plugin:** keep missing frontmatter an error in the commit gate ([fc4d70a](https://github.com/laurigates/claude-plugins/commit/fc4d70a3421b1f8ae3478a08994b8a4063938fba)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+* **blueprint-plugin:** warn on documents that never had frontmatter ([601cc75](https://github.com/laurigates/claude-plugins/commit/601cc753d2ffd487fc0cad91d4d4b36bfd5a4cac)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
+
+### Documentation
+
+* **blueprint-plugin:** describe --strict in the schema checker's contract ([7e9543b](https://github.com/laurigates/claude-plugins/commit/7e9543bcb582bd847f99507a2620eda8ca711a48)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+
 ## [3.54.0](https://github.com/laurigates/claude-plugins/compare/blueprint-plugin-v3.53.0...blueprint-plugin-v3.54.0) (2026-12-31)
 
 

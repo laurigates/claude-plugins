@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v2.0.0...typescript-plugin-v2.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **typescript-plugin:** give bun's junit reporter its output file ([f38a485](https://github.com/laurigates/claude-plugins/commit/f38a4854b4b8bab9fabd7bf0f9c23e09a6b21769)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/typescript-plugin-v1.10.7...typescript-plugin-v2.0.0) (2026-12-31)
 
 
