@@ -2504,10 +2504,10 @@ assert_stderr_contains \
     "git's analogue of gh --body-file" \
     "$gitcommit_slurp_cmd"
 
-# hook-message-pin: Use --reporter=json (Bun, Vitest, Jest) and parse with jq
+# hook-message-pin: Use --reporter=json (Vitest) or --json (Jest) and parse with jq
 assert_stderr_contains \
     "test-output grep chain block prescribes --reporter=json (#2727)" \
-    "Use --reporter=json (Bun, Vitest, Jest) and parse with jq" \
+    "Use --reporter=json (Vitest) or --json (Jest) and parse with jq" \
     "bun test 2>&1 | grep FAIL | grep -v skip | sed s/x/y/"
 
 # ── unquoted non-ASCII input is not rejected (issue #3313) ───────────────────
