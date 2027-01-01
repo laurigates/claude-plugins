@@ -18,7 +18,6 @@ plugins/hooks-plugin/skills/hooks-permission-request-hook/SKILL.md	scripts/test-
 plugins/hooks-plugin/skills/hooks-session-start-hook/SKILL.md	scripts/claude-session-start.sh
 #
 # Illustrative paths (an example layout, a glob demo, a hypothetical claim):
-plugins/agent-patterns-plugin/skills/verify-before-plan/SKILL.md	agents/git-repo-agent/SKILL.md
 plugins/tools-plugin/skills/rg-code-search/SKILL.md	skills/name/SKILL.md
 #
 # Scripts from the external ComfyUI toolkit these skills were ported from. The
