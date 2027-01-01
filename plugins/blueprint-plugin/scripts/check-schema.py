@@ -72,6 +72,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -138,17 +139,23 @@ def never_had_frontmatter(path: str, content: str) -> bool:
 
     Such a repo records ids in the body or the registry (#3951), so the missing
     block is not something this change did. Without git, or for an uncommitted
-    document, the answer is False and the failure stays an ERROR.
+    document, the answer is False and the failure stays an ERROR. Only an
+    edit-time check can ask this: once a change is committed, HEAD is the change
+    itself, so --strict never calls it.
     """
     if DISPLACED_BLOCK_RE.search(content):
         return False
     target = Path(path)
+    # In a git hook these point at the repository of the commit, and in a linked
+    # worktree GIT_DIR makes `git -C <subdir>` take the subdir as its root.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
         shown = subprocess.run(
             ["git", "-C", str(target.parent), "show", f"HEAD:./{target.name}"],
             capture_output=True,
             text=True,
             timeout=10,
+            env=env,
         )
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
@@ -345,6 +352,11 @@ def main() -> int:
         action="store_true",
         help="read a PreToolUse payload on stdin; block with exit 2",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="commit gate: a missing frontmatter block is always an ERROR",
+    )
     args = parser.parse_args()
 
     if not args.kind and not args.schema:
@@ -427,7 +439,8 @@ def main() -> int:
         if frontmatter_text is None:
             lines.append("SCHEMA_APPLICABLE=true")
             lines.append("FRONTMATTER=absent")
-            severity = "WARN" if never_had_frontmatter(source, content) else "ERROR"
+            legacy = not args.strict and never_had_frontmatter(source, content)
+            severity = "WARN" if legacy else "ERROR"
             return emit(
                 section,
                 lines,

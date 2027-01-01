@@ -83,7 +83,9 @@ for doc in "$@"; do
     esac
     [ -f "$doc" ] || continue
 
-    out=$(run_checker --kind "$kind" --file "$doc" 2>&1)
+    checker_args=(--kind "$kind" --file "$doc")
+    [ "$STRICT" = "0" ] || checker_args+=(--strict)
+    out=$(run_checker "${checker_args[@]}" 2>&1)
     doc_rc=$?
     if grep -q '^SOURCE=.*:no_validator$' <<<"$out"; then
         [ "$STRICT" = "1" ] || continue
