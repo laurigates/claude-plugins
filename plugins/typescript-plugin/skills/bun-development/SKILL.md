@@ -4,7 +4,7 @@ description: Bun runtime workflows for running scripts, testing, building, and i
 user-invocable: false
 allowed-tools: Bash(bun test *), Bash(bun build *), Bash(bun init *), Read, Write, Edit, Grep, Glob, TodoWrite
 created: 2025-12-20
-modified: 2026-12-23
+modified: 2027-01-01
 reviewed: 2026-12-23
 ---
 
@@ -262,7 +262,7 @@ bun create <user>/<repo> destination
 | `--bail` / `--bail=N` | Stop after N failures |
 | `--coverage` | Enable coverage |
 | `--timeout=<ms>` | Per-test timeout |
-| `--reporter=junit` | JUnit XML output |
+| `--reporter=junit --reporter-outfile=<file>` | JUnit XML output (Bun errors without the outfile) |
 | `-t <pattern>` | Filter by test name |
 | `--concurrent` | Parallel async tests |
 
