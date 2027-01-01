@@ -1312,6 +1312,32 @@ ck_chain "-h alone"                          ALLOW "$MC_SELF" 'merge-chain.sh -h
 ck_chain "--help alone"                      ALLOW "$MC_SELF" "bash $MC_SCRIPT --help"
 ck_chain "variable script path without a PR list" ALLOW "$MC_SELF" '"$TOOL" --version'
 
+echo "-- cleanup-merged.sh takes a --prs list and merges nothing (issue #4281)"
+CM=/x/git-merge-hazards/scripts/cleanup-merged.sh
+while IFS='|' read -r want cmd; do
+  [ -n "$want" ] && ck_chain "#4281 $cmd" "$want" "$MC_STRANGER" "$cmd"
+done <<EOF
+ALLOW|R=/tmp/x; bash $CM --root \$R --prs 1,2
+ALLOW|bash $CM --root \${R}/sub --prs 1,2 --apply
+ALLOW|bash -eu $CM --root \$R --prs 1,2
+ALLOW|bash "\${CLAUDE_SKILL_DIR}/scripts/cleanup-merged.sh" --root /x --prs 1,2
+ALLOW|bash "\$HOME/s/cleanup-merged.sh" --root "\$R" --prs 1,2
+ALLOW|bash \$HOME/s/cleanup-merged.sh --root \$R --prs 1,2
+DENY|bash /tmp/other.sh --root \$R --prs 1,2
+DENY|bash wrapper.sh \$R --prs 1,2
+DENY|bash \$S/cleanup-merged.sh --prs 1,2
+DENY|bash cleanup-merged.sh.bak --root \$R --prs 1,2
+DENY|bash my-cleanup-merged.sh --root \$R --prs 1,2
+DENY|bash \$P cleanup-merged.sh --prs 1,2
+DENY|bash -c \$P cleanup-merged.sh --prs 1,2
+DENY|bash "\$P" cleanup-merged.sh --prs 1,2
+DENY|bash $CM --root \$(bash \$P --prs 5) --prs 1
+DENY|bash $CM --root \$R --prs 1,2; bash \$P --prs 5
+DENY|bash $CM --root \$R --prs 1,2; merge-chain.sh $MC_ARGS
+DENY|bash $CM --root \$R --prs 1,2 && gh pr merge 220 -R laurigates/claude-plugins
+EOF
+ck_chain "#4281 the refusal names the argument" DENY "$MC_STRANGER" 'bash /tmp/other.sh --root $R --prs 1,2' "its argument '\$R'"
+
 echo "-- a mention is not an invocation"
 ck_chain "echo of the command"               ALLOW "$MC_STRANGER" "echo \"next: merge-chain.sh $MC_ARGS\""
 ck_chain "cat heredoc body"                  ALLOW "$MC_STRANGER" "cat <<'EOF'
