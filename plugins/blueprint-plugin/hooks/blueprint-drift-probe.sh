@@ -71,9 +71,20 @@ MANIFEST="${DRIFT_CWD}/docs/blueprint/manifest.json"
 manifest_version=$(jq -r '.format_version // empty' "$MANIFEST" 2>/dev/null || echo "")
 if [ -n "$manifest_version" ] && [ "$manifest_version" != "$CURRENT_FORMAT_VERSION" ]; then
     # Lexical compare is enough for "differs"; we don't try to order versions.
+    # The 3.5.0 upgrade reconciles id_registry once; say what that removes (#3951).
+    prune_note=""
+    prunes=$(bash "${SCRIPT_DIR}/../scripts/blueprint-autorun.sh" \
+        --registry-reconcile --check --project-dir "$DRIFT_CWD" 2>/dev/null \
+        | sed -n 's/^[[:space:]]*- ACTION=prune ID=\([^ ]*\).*/\1/p')
+    if [ -n "$prunes" ]; then
+        prune_count=$(printf '%s\n' "$prunes" | wc -l | tr -d ' ')
+        prune_ids=$(printf '%s\n' "$prunes" | head -n 5 | paste -sd ' ' -)
+        [ "$prune_count" -gt 5 ] && prune_ids="${prune_ids} ..."
+        prune_note="; the upgrade removes ${prune_count} id_registry entry(ies) whose document no longer carries the id: ${prune_ids}"
+    fi
     drift_add_finding warn \
         format_version_drift \
-        "manifest format_version ${manifest_version} != plugin ${CURRENT_FORMAT_VERSION}" \
+        "manifest format_version ${manifest_version} != plugin ${CURRENT_FORMAT_VERSION}${prune_note}" \
         "/blueprint:upgrade"
 fi
 

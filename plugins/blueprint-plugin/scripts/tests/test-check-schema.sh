@@ -192,6 +192,29 @@ has_issue "$out" "frontmatter_missing" \
     || notok "defect 3: a block below the H1 must be rejected -- got: $out"
 
 # ==========================================================================
+# #3992: a document that never had frontmatter warns; losing it is an ERROR
+# ==========================================================================
+legacy="$WORK/legacy"
+mkdir -p "$legacy"
+printf '# ADR-0001: Old\n\n**ID:** ADR-0001\n\n---\n\n## Context\n' > "$legacy/old.md"
+cp "$WORK/good.md" "$legacy/had.md"
+cp "$WORK/below.md" "$legacy/below.md"
+git -C "$legacy" init -q
+git -C "$legacy" add -A
+git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qm init
+printf '\nOne more line.\n' >> "$legacy/old.md"
+printf '# ADR-0099: Title\n' > "$legacy/had.md"
+printf '# ADR-0002: New\n' > "$legacy/new.md"
+for case in "old WARN" "had ERROR" "below ERROR" "new ERROR"; do
+    doc="${case% *}"
+    want="${case#* }"
+    got="$(severity_of "$(run adr "$legacy/$doc.md")" "frontmatter_missing")"
+    [ "$got" = "$want" ] \
+        && ok "#3992: frontmatter_missing on $doc.md is $want" \
+        || notok "#3992: frontmatter_missing on $doc.md must be $want -- got: '$got'"
+done
+
+# ==========================================================================
 # Severity lives in the schema, not the hook
 # ==========================================================================
 # A `sed` that matches nothing still exits 0, so a renamed or absent heading

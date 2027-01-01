@@ -415,6 +415,7 @@ nudge rather than block (`.claude/rules/hook-block-vs-nudge.md`):
 | Finding | Severity | Why |
 |---|---|---|
 | Unknown `status`, bad `id` pattern, missing required field, no line-1 frontmatter | ERROR (blocks) | The document is malformed or unparseable |
+| No frontmatter now and none in the committed version | WARN | The change did not remove it; such repos keep ids in the body or the registry. `/blueprint:sync-ids` adds a block. A block below the H1 stays an ERROR |
 | Missing `## ` section | WARN | Blocking an edit until someone back-writes a section the ADR never had is hostile. ADR-0023 narrowed the required set to the three load-bearing sections, taking the corpus from 45 section warnings to 5; the other two come from `templates/adr-template.md`, not from any check |
 | `Superseded` with no `superseded-by` | WARN | A decision can be marked superseded before its replacement is numbered |
 | Deprecated spelling (`superseded_by`, `status: completed`) | WARN | Named so it can be migrated, accepted so downstream documents keep validating |
