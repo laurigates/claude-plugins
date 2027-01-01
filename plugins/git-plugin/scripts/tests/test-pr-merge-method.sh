@@ -9,8 +9,8 @@
 #
 # pr-*.json are real claude-plugins PRs captured with --emit-fixture; the
 # expected method for each is the hand label from the calibration over the last
-# 400 merged PRs (claude-plugins squashes with COMMIT_MESSAGES, so their bodies
-# are never linted). synthetic-*.json mutate pr-2940 (four independent fixes, so
+# 400 merged PRs (claude-plugins squashed with COMMIT_MESSAGES then, so their
+# bodies are never linted). synthetic-*.json mutate pr-2940 (four independent fixes, so
 # rebase-eligible) to reach one rule each.
 #
 # The no-commits control matters most: a failed or empty fetch must come back
@@ -61,6 +61,8 @@ echo "=== rule 8 ignores convention files (#3373) ==="
 # (2/4 files, the PR #3370 false positive) stay rebase; real code overlap still
 # flags; a merge=union path counts as convention only when .gitattributes lists it.
 expect synthetic-shared-docs rebase independent_commits
+# The same files where they live since the move into plugins/ and the ledger split.
+expect synthetic-shared-docs-plugins-dir rebase independent_commits
 expect synthetic-shared-docs-code-overlap squash in_pr_correction
 expect synthetic-union-path rebase independent_commits
 expect synthetic-union-path-unlisted squash in_pr_correction
