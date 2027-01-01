@@ -1,6 +1,6 @@
 ---
 created: 2026-07-26
-modified: 2026-12-29
+modified: 2027-01-01
 reviewed: 2026-09-16
 paths:
   - "**/SKILL.md"
@@ -54,6 +54,16 @@ surfaces are not comparable:
 The post's ">80% removed, no measurable loss" figure is about an always-loaded
 system prompt. A 20,000-char skill body is a smaller problem than a 5,000-char
 unscoped rule.
+
+Tokens are not the only price. In
+[Think Long, Read Once](https://huggingface.co/papers/2612.46915) (arXiv
+2612.46915), adding candidate facts cut multi-hop accuracy by 10.4–24.0 points
+across four reasoning models, and length- and position-matched controls traced
+the drop to the number of candidates rather than to token length. The paper
+measured fact retrieval, not rule-following, so applying it here is an
+inference: count each always-loaded directive competing for attention as a
+cost alongside its tokens. `paths:` scoping and merging overlapping rules then
+pay off even where the token saving is small.
 
 A 1M-context model is not always a 1M-context budget in practice:
 `CLAUDE_CODE_DISABLE_1M_CONTEXT` (2.1.223+) forces every model with a native
