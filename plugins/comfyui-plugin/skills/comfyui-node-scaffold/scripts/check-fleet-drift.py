@@ -37,6 +37,7 @@ import difflib
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -149,23 +150,28 @@ def level_newer_pins(body: str, template: str) -> tuple[str, list[str]]:
     """Rewrite each pin that is at or ahead of the template's to the template's.
 
     Renovate bumps pins per pack, so a pack AHEAD of the template is not drift
-    to reconcile. A pin BEHIND the template, or one whose version cannot be
-    read (a bare SHA), is left alone and stays visible. Also returns one
+    to reconcile. A pin BEHIND the template, one whose version cannot be read (a
+    bare SHA), or one that names the template's version at another SHA is left
+    alone and stays visible. Also returns one
     `name:pack>template` entry per pin that is really ahead.
     """
-    wanted: dict[str, tuple[str, str]] = {}
+    wanted: dict[str, tuple[str, str, str]] = {}
     for match in PIN_RE.finditer(template):
         name, version = pin_parts(match)
-        wanted.setdefault(name, (match[0], version))
+        wanted.setdefault(name, (match[0], version, match["ref"] or ""))
     ahead: list[str] = []
 
     def level(match: re.Match[str]) -> str:
         name, version = pin_parts(match)
         if name not in wanted:
             return match[0]
-        text, template_version = wanted[name]
+        text, template_version, template_ref = wanted[name]
         have, want = version_key(version), version_key(template_version)
         if have is None or want is None or have < want:
+            return match[0]
+        ref = match["ref"] or ""
+        both_shas = SHA_RE.fullmatch(ref) and SHA_RE.fullmatch(template_ref)
+        if have == want and both_shas and ref != template_ref:
             return match[0]
         if have > want:
             label = name.removeprefix("uses: ")
@@ -207,13 +213,9 @@ def compare(rel: str, body: str | None, template: str) -> tuple[str, str, list[s
     have, ahead = level_newer_pins(canonical(rel, body), want)
     if have == want:
         return have, "", ahead
-    changed = [
-        line
-        for line in difflib.unified_diff(
-            want.splitlines(), have.splitlines(), lineterm="", n=0
-        )
-        if not line.startswith(("---", "+++", "@@"))
-    ]
+    # The two file headers come first; a changed line can start with `---` too.
+    diff = difflib.unified_diff(want.splitlines(), have.splitlines(), lineterm="", n=0)
+    changed = [x for x in itertools.islice(diff, 2, None) if not x.startswith("@@")]
     digest = hashlib.sha256("\n".join(changed).encode()).hexdigest()
     return have, digest[:12], ahead
 
