@@ -44,7 +44,7 @@
 #   15. a managed `.json` file is compared as data: reflow is not drift, a
 #       changed setting is, and a file that does not parse is
 #   16. a version pin ahead of the template is PACK_AHEAD, not drift; one behind
-#       it, or a bare SHA, is drift
+#       it, a bare SHA, or another SHA at the same version, is drift
 #   17. an [[accepted]] difference is not counted, comes back when it changes,
 #       and is STALE_ACCEPTED when it is gone; an incomplete entry is an ERROR
 #   18. a reflowed comment in .gitattributes is not drift, a changed rule is
@@ -608,6 +608,20 @@ check "16b: a SHA with a newer version comment is ahead" "0/1" \
 check "16c: an older tag is drift" "1/0" "$(pin_case v1)"
 check "16d: a bare SHA is drift" "1/0" "$(pin_case "$SHA")"
 cp "${WORK}/publish.orig" "$PUBLISH"
+# The app-token action is a SHA with a version comment in the template as well.
+# The file is `shared` and the fixture fleet has two packs, so the row can name
+# either one; what matters is that the two bodies are told apart.
+RELEASE="${PACK1}/.github/workflows/release-please.yml"
+cp "$RELEASE" "${WORK}/release.orig"
+release_rows() {
+    run_checker "${WORK}/out16e.txt" >/dev/null
+    grep -cE '^SHARED_MINORITY=[^|]+\|\.github/workflows/release-please\.yml\|' "${WORK}/out16e.txt"
+}
+check "16e: the same SHA is not drift" "0" "$(release_rows)"
+sed -E "s|(actions/create-github-app-token@)[0-9a-f]{40} #|\\1${SHA} #|" "${WORK}/release.orig" >"$RELEASE"
+check "16e: the template pins this action to a SHA" "1" "$(grep -c "@${SHA} # v" "$RELEASE")"
+check "16e: another SHA under the same version comment is drift" "1" "$(release_rows)"
+cp "${WORK}/release.orig" "$RELEASE"
 
 # 17. An accepted difference.
 KNIP="${PACK1}/knip.json"
@@ -638,6 +652,27 @@ check "17b: a changed difference is an error again" "1" "$(run_accepted "$OUT")"
 check "17b: as drift, with the entry reported stale" "1/0/1" \
     "$(field "$OUT" MANAGED_DRIFT_COUNT)/$(field "$OUT" ACCEPTED_DRIFT_COUNT)/$(field "$OUT" STALE_ACCEPTED_COUNT)"
 cp "${WORK}/knip.orig" "$KNIP"
+# A changed line that itself starts with `--` or `++` is part of the difference.
+fingerprint() { # fingerprint <template> <body>
+    python3 - "$CHECKER" "$1" "$2" <<'PY'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("drift", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+sys.modules["drift"] = mod
+spec.loader.exec_module(mod)
+print(mod.compare("x.md", sys.argv[3], sys.argv[2])[1])
+PY
+}
+for line in "++ added" "-- added"; do
+    check "17e: a line starting '${line%% *}' changes the fingerprint" "differs" \
+        "$([ "$(fingerprint "a" "b")" != "$(fingerprint "a" "b
+$line")" ] && echo differs)"
+    check "17e: and so does removing it" "differs" \
+        "$([ "$(fingerprint "a" "b")" != "$(fingerprint "a
+$line" "b")" ] && echo differs)"
+done
 OUT="${WORK}/out17c.txt"
 check "17c: an entry with nothing to accept is a warning" "0" "$(run_accepted "$OUT")"
 check "17c: and is named" "1" \

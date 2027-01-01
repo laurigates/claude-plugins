@@ -79,7 +79,7 @@ Three kinds of difference are left out of the count, so that a row means work:
 
 | Row | What it is |
 |-----|------------|
-| `PACK_AHEAD=<pack>\|<file>\|<pin>` | A version pin (an action, the biome schema) on which the pack is ahead of the template. Renovate does this per pack. A pin behind the template, or a bare SHA with no version comment, is still drift |
+| `PACK_AHEAD=<pack>\|<file>\|<pin>` | A version pin (an action, the biome schema) on which the pack is ahead of the template. Renovate does this per pack. A pin behind the template, a bare SHA with no version comment, or another SHA under the same version comment, is still drift |
 | `ACCEPTED_DRIFT=<pack>\|<file>\|diff=<id>` | A difference that belongs to the pack, declared in an `[[accepted]]` entry with its reason |
 | (no row) | Comments and blank lines in `.gitattributes`, `.gitignore` and `.editorconfig`, and the formatting of a `.json` file |
 
