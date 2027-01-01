@@ -54,7 +54,8 @@ Never mutates. Stays quiet rather than wrong:
   jsonschema or PyYAML missing   -> STATUS=WARN SOURCE=...:no_validator
                                     (nothing was validated, so never OK; exit 0)
   unreadable schema              -> STATUS=ERROR
-  no frontmatter now or at HEAD  -> STATUS=WARN (the change did not remove it)
+  no frontmatter now or at HEAD  -> STATUS=WARN (the change did not remove it);
+                                    STATUS=ERROR with --strict
   Edit whose old_string is absent-> STATUS=OK   (cannot reconstruct; fail open)
 
 Exit codes:
@@ -65,6 +66,7 @@ Usage:
   check-schema.py --kind adr --file docs/adrs/0001-x.md
   check-schema.py --schema schemas/feature-tracker.schema.json --json-file docs/blueprint/feature-tracker.json
   check-schema.py --kind prd --hook            # PreToolUse JSON on stdin
+  check-schema.py --kind adr --file docs/adrs/0001-x.md --strict   # commit gate
 """
 
 from __future__ import annotations
