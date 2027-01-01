@@ -83,7 +83,9 @@ def _inserted_yaml_keys(base: list[str], side: list[str]) -> set[tuple[str, str]
     return {m.groups() for line in added if (m := YAML_KEY.match(line))}
 
 
-def _repeats_yaml_key(path: str, base: list[str], ours: list[str], theirs: list[str]) -> bool:
+def _repeats_yaml_key(
+    path: str, base: list[str], ours: list[str], theirs: list[str]
+) -> bool:
     """True when both sides insert the same key at the same indent of a YAML file.
 
     The union would keep both lines: a duplicate key, which GitHub rejects in a
