@@ -70,7 +70,7 @@ exist so the right choice is visible in the merge box.
 
 | Rule that fired | Fix, then re-run the script |
 |-----------------|-----------------------------|
-| 4 (merge commit) | `git rebase origin/main` and `git push --force-with-lease`. Sync PR branches by rebase, not by merging `main` in (`git-conflicts`) |
+| 4 (merge commit) | `git rebase origin/main` and `git push --force-with-lease`. Sync PR branches by rebase, not by merging `main` in (`git-conflicts`). A conflict-resolving workflow should rebase too, except a branch that already has a merge commit |
 | 5 (fixup or churn) | `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main` folds `fixup!` commits into the commits they fix without opening an editor; reword churn commits into `fixup!` form first |
 | 8 (in-PR correction) | `REASON` names the earlier commit; `git commit --fixup <sha>` for the correction, then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main` |
 

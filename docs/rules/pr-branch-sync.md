@@ -64,6 +64,17 @@ token `$(git`) falls back to HEAD. Adopting such a token verbatim would silence
 the guard entirely: there is no ref to fetch, no `origin/<token>` so the behind
 count is 0, and no PR to look up.
 
+## After the conflict fixer rebased the branch
+
+`auto-resolve-conflicts.yml` rebases a conflicting PR branch and force-pushes it
+with a lease (#3234), so a checkout of that branch still holds the old commits.
+Its PR comment names the previous head. Without commits of your own since then:
+`git fetch origin && git reset --hard origin/<branch>`. With some:
+`git rebase --onto origin/<branch> <previous head>`, which replays only yours. Do
+not merge or `git pull --rebase` the remote branch: either can bring the old
+commits back. A branch that already has a merge commit still gets a merge of its
+base and needs none of this.
+
 ## Field-name discipline
 
 PR state is read from the `state` enum (`MERGED`/`OPEN`/`CLOSED`) and `mergedAt`
