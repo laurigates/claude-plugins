@@ -18,9 +18,6 @@ PARSER = HERE.parent / "friction_parse.py"
 FIXTURES = HERE / "fixtures"
 REPO_ROOT = HERE.parents[3]
 
-sys.path.insert(0, str(PARSER.parent))
-from friction_parse import redact
-
 HOOK_SCRIPT = REPO_ROOT / "plugins" / "hooks-plugin" / "hooks" / "bash-antipatterns.sh"
 
 
@@ -1413,7 +1410,7 @@ def test_dual_parser_stop_feedback_is_purely_additive():
             def comparable(events: list[dict]) -> list[dict]:
                 return [
                     {
-                        k: redact(v)[:600] if k == "evidence" else v
+                        k: _parser_module().redact(v)[:600] if k == "evidence" else v
                         for k, v in e.items()
                         if k not in BUILD_STAMP_KEYS
                     }
@@ -1473,6 +1470,7 @@ GIT_SHA = "0123456789abcdef0123456789abcdef01234567"
 def test_redact_cuts_tokens_and_keeps_git_shas():
     """#4284: runs of 32 to 40 characters, a classic GitHub token among them,
     used to come back unchanged."""
+    redact = _parser_module().redact
     assert len(GH_TOKEN_40) == 40 and len(GIT_SHA) == 40
     for secret in (
         GH_TOKEN_40,
