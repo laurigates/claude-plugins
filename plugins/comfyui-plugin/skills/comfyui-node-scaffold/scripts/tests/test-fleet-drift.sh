@@ -43,6 +43,11 @@
 #       -> still a SHARED_SPLIT
 #   15. a managed `.json` file is compared as data: reflow is not drift, a
 #       changed setting is, and a file that does not parse is
+#   16. a version pin ahead of the template is PACK_AHEAD, not drift; one behind
+#       it, or a bare SHA, is drift
+#   17. an [[accepted]] difference is not counted, comes back when it changes,
+#       and is STALE_ACCEPTED when it is gone; an incomplete entry is an ERROR
+#   18. a reflowed comment in .gitattributes is not drift, a changed rule is
 #
 # Requires python3 (>= 3.11 for tomllib); SKIPs cleanly when unavailable.
 
@@ -193,7 +198,7 @@ rc="$(run_checker "$OUT")"
 check "2: managed drift exits 1" "1" "$rc"
 check "2: managed drift STATUS=ERROR" "ERROR" "$(field "$OUT" STATUS)"
 check "2: exactly one managed drift row" "1" "$(field "$OUT" MANAGED_DRIFT_COUNT)"
-managed_row="$(grep -c '^MANAGED_DRIFT=comfyui-fixture-one|tests/test_publish_hygiene.py|differs$' "$OUT")"
+managed_row="$(grep -c '^MANAGED_DRIFT=comfyui-fixture-one|tests/test_publish_hygiene.py|differs|diff=[0-9a-f]*$' "$OUT")"
 check "2: the row names the mutated pack AND file" "1" "$managed_row"
 # The untouched sibling must not be implicated.
 check "2: the clean sibling is not reported" "0" \
@@ -227,7 +232,7 @@ check "3: seed workflow never appears in the report" "0" \
 # 4. A shared file mutated identically fleet-wide -> BACKPORT, not a defect
 # --------------------------------------------------------------------------- #
 for pack in "$PACK1" "$PACK2"; do
-    printf '\n# fleet-wide convention the template has not caught up with\n' \
+    printf '\nfleet-wide-convention/\n' \
         >>"${pack}/.gitignore"
 done
 OUT="${WORK}/shared-consensus.txt"
@@ -244,7 +249,7 @@ check "4: a shared file is never managed drift" "0" \
     "$(field "$OUT" MANAGED_DRIFT_COUNT)"
 
 # 4b. One pack diverging from the fleet -> SHARED_MINORITY on that pack.
-printf '\n# one-pack-only divergence\n' >>"${PACK2}/.gitignore"
+printf '\none-pack-only/\n' >>"${PACK2}/.gitignore"
 OUT="${WORK}/shared-minority.txt"
 rc="$(run_checker "$OUT")"
 check "4b: minority divergence exits 0" "0" "$rc"
@@ -263,8 +268,8 @@ python3 - "$PACK1" "$PACK2" <<'PY'
 import sys
 from pathlib import Path
 marks = [
-    "\n# fleet-wide convention the template has not caught up with\n",
-    "\n# one-pack-only divergence\n",
+    "\nfleet-wide-convention/\n",
+    "\none-pack-only/\n",
 ]
 for root in sys.argv[1:]:
     p = Path(root) / ".gitignore"
@@ -488,7 +493,7 @@ PRISTINE_GITIGNORE="${WORK}/pristine.gitignore"
 cp "${FLEET13}/comfyui-fleet-01/.gitignore" "$PRISTINE_GITIGNORE"
 
 # shape_gitignore <variant per pack, 13 words>: `t` keeps the template body,
-# any other word appends a marker naming it, so equal words = identical bodies.
+# any other word appends a rule naming it, so equal words = identical bodies.
 shape_gitignore() {
     local i=0 variant
     for variant in "$@"; do
@@ -497,7 +502,7 @@ shape_gitignore() {
         target="${FLEET13}/comfyui-fleet-$(printf '%02d' "$i")/.gitignore"
         cp "$PRISTINE_GITIGNORE" "$target"
         if [ "$variant" != "t" ]; then
-            printf '\n# variant %s\n' "$variant" >>"$target"
+            printf '\nvariant-%s/\n' "$variant" >>"$target"
         fi
     done
 }
@@ -583,6 +588,81 @@ check "15b: a changed setting is drift" "1" "$(json_rows b)"
 printf '{ not json\n' >"${PACK1}/renovate.json"
 check "15c: unparseable JSON is drift" "1" "$(json_rows c)"
 cp "${WORK}/renovate.orig" "${PACK1}/renovate.json"
+
+# 16. Renovate bumps pins per pack, so a pack ahead of the template is listed but
+# not counted (#4270). Behind, or unreadable, stays drift.
+# Case 9 leaves PACK1 with a changed Assets block; the cases below need a clean pack.
+cp "${PACK2}/justfile" "${PACK1}/justfile"
+PUBLISH="${PACK1}/.github/workflows/publish.yml"
+cp "$PUBLISH" "${WORK}/publish.orig"
+pin_case() { # pin_case <ref as written after actions/checkout@>
+    sed -E "s|(actions/checkout@)[^[:space:]]+.*|\1$1|" "${WORK}/publish.orig" >"$PUBLISH"
+    OUT="${WORK}/out16.txt"
+    run_checker "$OUT" >/dev/null
+    printf '%s/%s' "$(field "$OUT" MANAGED_DRIFT_COUNT)" "$(field "$OUT" PACK_AHEAD_COUNT)"
+}
+SHA=0123456789abcdef0123456789abcdef01234567
+check "16a: a newer tag is ahead, not drift" "0/1" "$(pin_case v99.0.1)"
+check "16b: a SHA with a newer version comment is ahead" "0/1" \
+    "$(pin_case "${SHA} # v99.0.1")"
+check "16c: an older tag is drift" "1/0" "$(pin_case v1)"
+check "16d: a bare SHA is drift" "1/0" "$(pin_case "$SHA")"
+cp "${WORK}/publish.orig" "$PUBLISH"
+
+# 17. An accepted difference.
+KNIP="${PACK1}/knip.json"
+cp "$KNIP" "${WORK}/knip.orig"
+set_entry() { # set_entry <entry file>
+    python3 -c 'import json,sys; p,e=sys.argv[1:]; d=json.load(open(p)); d["entry"]=[e]; open(p,"w").write(json.dumps(d))' \
+        "$KNIP" "$1"
+}
+POLICY_ACC="${WORK}/fleet-policy-accepted.toml"
+run_accepted() { # run_accepted <outfile>
+    run_checker "$1" --policy "$POLICY_ACC"
+}
+set_entry src/own.ts
+run_checker "${WORK}/out17.txt" >/dev/null
+DIFF="$(sed -n 's/^MANAGED_DRIFT=comfyui-fixture-one|knip\.json|differs|diff=//p' "${WORK}/out17.txt")"
+check "17: the drift row prints a fingerprint" "12" "${#DIFF}"
+{
+    cat "$POLICY_FIXTURE"
+    printf '\n[[accepted]]\nfile = "knip.json"\npacks = ["comfyui-fixture-one"]\ndiff = "%s"\nreason = "own entry"\n' "$DIFF"
+} >"$POLICY_ACC"
+OUT="${WORK}/out17a.txt"
+check "17a: an accepted difference exits 0" "0" "$(run_accepted "$OUT")"
+check "17a: and is not counted" "0/1/0" \
+    "$(field "$OUT" ISSUE_COUNT)/$(field "$OUT" ACCEPTED_DRIFT_COUNT)/$(field "$OUT" STALE_ACCEPTED_COUNT)"
+set_entry src/other.ts
+OUT="${WORK}/out17b.txt"
+check "17b: a changed difference is an error again" "1" "$(run_accepted "$OUT")"
+check "17b: as drift, with the entry reported stale" "1/0/1" \
+    "$(field "$OUT" MANAGED_DRIFT_COUNT)/$(field "$OUT" ACCEPTED_DRIFT_COUNT)/$(field "$OUT" STALE_ACCEPTED_COUNT)"
+cp "${WORK}/knip.orig" "$KNIP"
+OUT="${WORK}/out17c.txt"
+check "17c: an entry with nothing to accept is a warning" "0" "$(run_accepted "$OUT")"
+check "17c: and is named" "1" \
+    "$(grep -c '^STALE_ACCEPTED=comfyui-fixture-one|knip\.json$' "$OUT")"
+python3 "$CHECKER" --fleet-root "$FLEET" --policy "$POLICY_ACC" --issue-body \
+    >"${WORK}/out17c.md" 2>/dev/null
+check "17c: the issue body names it too" "1" \
+    "$(grep -cF "\`knip.json\` in comfyui-fixture-one" "${WORK}/out17c.md")"
+sed 's/^reason = "own entry"$//' "$POLICY_ACC" >"${POLICY_ACC}.bad"
+OUT="${WORK}/out17d.txt"
+check "17d: an entry without a reason is an error" "1" \
+    "$(run_checker "$OUT" --policy "${POLICY_ACC}.bad")"
+
+# 18. Comments in .gitattributes change nothing for git.
+ATTR="${PACK1}/.gitattributes"
+cp "$ATTR" "${WORK}/attr.orig"
+{ printf '# a reflowed comment\n\n'; cat "${WORK}/attr.orig"; } >"$ATTR"
+OUT="${WORK}/out18.txt"
+run_checker "$OUT" >/dev/null
+check "18a: a comment is not drift" "0" "$(field "$OUT" ISSUE_COUNT)"
+printf '*.bin binary\n' >>"$ATTR"
+run_checker "$OUT" >/dev/null
+check "18b: a changed rule is" "1" \
+    "$([ "$(field "$OUT" SHARED_MINORITY_COUNT)" -gt 0 ] && echo 1)"
+cp "${WORK}/attr.orig" "$ATTR"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

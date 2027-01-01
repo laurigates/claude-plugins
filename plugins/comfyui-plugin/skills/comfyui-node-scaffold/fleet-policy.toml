@@ -31,7 +31,10 @@
 #   managed  Template is authoritative for byte-identity. Any divergence is an
 #            ERROR to reconcile — in EITHER direction. It does not mean
 #            "overwrite the pack". A `.json` file is compared as parsed data,
-#            so formatter reflow is not drift.
+#            so formatter reflow is not drift. Comments and blank lines in
+#            .gitattributes, .gitignore and .editorconfig are not compared
+#            either, and a version pin on which a pack is AHEAD of the template
+#            is listed as PACK_AHEAD without counting.
 #   seed     Template is only a starting point. Never compared.
 #   shared   Must be consistent ACROSS PACKS, but the fleet leads and the
 #            template back-ports. Packs are compared to each other: a pack
@@ -182,6 +185,124 @@ reason = "The pack's own loader smoke test, extended as the pack grows a backend
 policy = "block"
 block = "Assets"
 reason = "The `assets` recipe rasterizes icon.svg/banner.svg to the PNGs the registry serves. A stale copy silently distorted banner artwork in one pack for months — the original bug. The rest of the justfile carries @@NAME@@/@@BIOME_VERSION@@ and pack-specific recipes, so whole-file comparison is too noisy; the Assets block itself is placeholder-free and byte-comparable."
+
+# --------------------------------------------------------------------------- #
+# accepted — differences that belong to a pack
+# --------------------------------------------------------------------------- #
+#
+# `diff` is the fingerprint the checker prints on the drift row. It covers only
+# the lines that differ, so the entry survives edits elsewhere in the file, and
+# the row comes back when the difference itself changes. An entry that matches
+# nothing is reported as STALE_ACCEPTED. Accept a row only after reading the
+# difference; a pack that merely lags gets fixed instead.
+
+[[accepted]]
+file = ".comfyignore"
+packs = ["comfyui-gallery-loader", "comfyui-image-browser"]
+diff = "91dbac711d96"
+reason = "These packs have a .node-version file, which must not ship to the registry."
+
+[[accepted]]
+file = "RELEASE-CHECKLIST.md"
+packs = ["comfyui-gallery-loader"]
+diff = "f0af5872ba7d"
+reason = "Names its own README sections, and the command that publishes the current version again."
+
+[[accepted]]
+file = "RELEASE-CHECKLIST.md"
+packs = ["comfyui-sampler-info"]
+diff = "ca100928bc8a"
+reason = "Adds the command that publishes the current version again."
+
+[[accepted]]
+file = "RELEASE-CHECKLIST.md"
+packs = ["comfyui-touch-numeric"]
+diff = "02be709b0b24"
+reason = "Adds the variable its own comfy-compat.yml reads."
+
+[[accepted]]
+file = "biome.json"
+packs = ["comfyui-gallery-loader", "comfyui-image-browser"]
+diff = "3449dc5ed2ae"
+reason = "Lints the browser suite in tests/e2e, which only these packs have."
+
+[[accepted]]
+file = "knip.json"
+packs = ["comfyui-gallery-loader"]
+diff = "618ce3dfa2b5"
+reason = "Entry points for its test and browser suites."
+
+[[accepted]]
+file = "knip.json"
+packs = ["comfyui-image-browser"]
+diff = "6a92c18ccb73"
+reason = "Entry points for its browser suite."
+
+[[accepted]]
+file = "knip.json"
+packs = ["comfyui-model-gallery"]
+diff = "573bda922042"
+reason = "Its entry file is src/model-gallery.ts, and the served URL carries that name."
+
+[[accepted]]
+file = "renovate.json"
+packs = ["comfyui-touch-numeric"]
+diff = "1b277bd976d0"
+reason = "comfy-compat.yml typechecks against the frontend types, so their range has to move with each release."
+
+[[accepted]]
+file = ".editorconfig"
+packs = ["comfyui-filename-prefix", "comfyui-touch-shim"]
+diff = "4851b4dcb9af"
+reason = "These packs have no shell files."
+
+[[accepted]]
+file = ".editorconfig"
+packs = ["comfyui-image-browser"]
+diff = "95cf6ee16349"
+reason = "Adds a section for its HTML fixture."
+
+[[accepted]]
+file = ".editorconfig"
+packs = ["comfyui-gallery-loader"]
+diff = "15f077589922"
+reason = "Adds a section for its HTML and CSS files."
+
+[[accepted]]
+file = ".vscode/extensions.json"
+packs = ["comfyui-filename-prefix", "comfyui-touch-shim"]
+diff = "894bd916f136"
+reason = "These packs have no shell files, so no shellcheck extension."
+
+[[accepted]]
+file = ".gitattributes"
+packs = ["comfyui-model-gallery", "comfyui-prompt-editor", "comfyui-touch-connect", "comfyui-touch-numeric", "comfyui-touch-resize", "comfyui-touch-tooltips"]
+diff = "6362b086234e"
+reason = "A line for package-lock.json, which no pack has, and bun.lock marked on another line. Same effect as the template."
+
+[[accepted]]
+file = ".gitattributes"
+packs = ["comfyui-gallery-loader", "comfyui-sampler-info"]
+diff = "edcba6cfe31a"
+reason = "Older layout: LF for shell files, and only docs/*.png marked binary. Lock files and web/dist are marked as in the template."
+
+[[accepted]]
+file = ".gitignore"
+packs = ["comfyui-gallery-loader", "comfyui-image-browser"]
+diff = "09b8aafa493c"
+reason = "Ignores the results of the browser suite."
+
+[[accepted]]
+file = ".gitignore"
+packs = ["comfyui-sampler-info"]
+diff = "ac1542a6c6bc"
+reason = "Ignores its corpus check output and the blueprint work orders."
+
+[[accepted]]
+file = ".github/workflows/release-please.yml"
+packs = ["comfyui-gallery-loader", "comfyui-sampler-info"]
+diff = "52a676284488"
+reason = "Adds a manual start and job outputs. The release steps equal the template."
 
 # ---------------------------------------------------------------------------
 # SUB-FAMILY ACCENT
