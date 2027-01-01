@@ -97,7 +97,25 @@ CLASSIFIER_REASON_NEEDLES = (
     ("destructive or unwanted", "destructive-or-unwanted"),
     ("unauthorized access", "unauthorized-access"),
 )
-SECRET_RE = re.compile(r"\b[A-Za-z0-9_\-]{32,}\b")
+# Secrets are cut to their first 6 characters before evidence leaves the parser
+# (#4284). Known prefixes match at any plausible length, because some of these
+# keys are short (an AWS key id is 20 characters). Anything else of 32 or more
+# characters is cut too, except a 40-character git SHA.
+SECRET_PREFIX_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"gh[pousr]_[A-Za-z0-9]{16,}"
+    r"|github_pat_[A-Za-z0-9_]{16,}"
+    r"|glpat-[A-Za-z0-9_\-]{16,}"
+    r"|sk-[A-Za-z0-9_\-]{16,}"
+    r"|xox[abeoprs]-[A-Za-z0-9\-]{10,}"
+    r"|(?:AKIA|ASIA)[A-Z0-9]{16}"
+    r"|AIza[A-Za-z0-9_\-]{16,}"
+    r"|hf_[A-Za-z0-9]{16,}"
+    r"|npm_[A-Za-z0-9]{16,}"
+    r")"
+)
+SECRET_RE = re.compile(r"[A-Za-z0-9_\-]{32,}")
+GIT_SHA_RE = re.compile(r"[0-9a-f]{40}")
 
 # Hook output that is NOT a PreToolUse block reaches the transcript as a meta
 # user record rather than a tool_result: `isMeta: true`, string content
@@ -183,14 +201,21 @@ QA_CONTAINS_RE = re.compile(
 
 
 def redact(text: str) -> str:
-    """Strip $HOME paths and token-looking strings."""
+    """Strip $HOME paths and token-looking strings.
+
+    Call it on the whole text and truncate afterwards: a token cut at the
+    evidence limit can be too short to recognise.
+    """
     if not text:
         return text
     text = text.replace(str(HOME), "$HOME")
-    text = SECRET_RE.sub(
-        lambda m: m.group(0)[:6] + "…" if len(m.group(0)) > 40 else m.group(0), text
+    text = SECRET_PREFIX_RE.sub(lambda m: m.group(0)[:6] + "…", text)
+    return SECRET_RE.sub(
+        lambda m: m.group(0)
+        if GIT_SHA_RE.fullmatch(m.group(0))
+        else m.group(0)[:6] + "…",
+        text,
     )
-    return text
 
 
 def first_text(content) -> str:
@@ -720,7 +745,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                 "kind": kind,
                 "tool": "-",
                 "signature": signature,
-                "evidence": redact(evidence[:EVIDENCE_MAX_CHARS]),
+                "evidence": redact(evidence)[:EVIDENCE_MAX_CHARS],
             }
             continue
 
@@ -736,7 +761,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                     "kind": "user_interrupt",
                     "tool": "-",
                     "signature": "interrupt:user",
-                    "evidence": redact(text[:EVIDENCE_MAX_CHARS]),
+                    "evidence": redact(text)[:EVIDENCE_MAX_CHARS],
                 }
                 continue
             # Tool results embedded in user messages carry is_error
@@ -754,7 +779,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
             )
             if is_error:
                 tool = lookup_tool_name(rec, tool_index)
-                body = text or json.dumps(tur)[:EVIDENCE_MAX_CHARS]
+                body = text or redact(json.dumps(tur))[:EVIDENCE_MAX_CHARS]
                 if CLASSIFIER_DENIAL_RE.match(body):
                     kind = "classifier_denial"
                 elif HOOK_BLOCK_RE.search(body):
@@ -775,7 +800,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                     "kind": kind,
                     "tool": tool,
                     "signature": canonical_signature(kind, tool, body),
-                    "evidence": redact(body[:EVIDENCE_MAX_CHARS]),
+                    "evidence": redact(body)[:EVIDENCE_MAX_CHARS],
                 }
                 # Only stamped hook blocks gain the two keys, so every other
                 # event stays byte-identical to the pre-#3220 parser's output.
@@ -803,7 +828,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                                 "signature": canonical_signature(
                                     kind, "ExitPlanMode", plan
                                 ),
-                                "evidence": redact(str(plan)[:EVIDENCE_MAX_CHARS]),
+                                "evidence": redact(str(plan))[:EVIDENCE_MAX_CHARS],
                             }
 
 

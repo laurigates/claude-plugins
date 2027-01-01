@@ -419,7 +419,7 @@ Clusters found: 7 (3 actionable)
 - **Never auto-merge**. The agent only opens the PR; a human reviews evidence.
 - **Close only what a PR cites**. The one issue mutation this agent makes is closing a `positive-feedback` issue cited in an opened PR (Step 6). No PR, no close.
 - **Verification is read-only**. Never execute a mutating command to reproduce or verify a fix; hook-block reproductions rely on the hook's exit-2 preventing execution. Stay within the tool allowlist — outside it, record `NOT_REPRODUCIBLE`.
-- **Redact**. Strip absolute paths from `$HOME` downwards, and any token-looking strings matching `[A-Za-z0-9_-]{32,}`, before embedding evidence in PR bodies.
+- **Redact**. Strip absolute paths from `$HOME` downwards, strings with a known secret prefix (`ghp_`, `sk-`, `AKIA`, …) and any other string matching `[A-Za-z0-9_-]{32,}` except a 40-character git SHA, before embedding evidence in PR bodies.
 - **Quiet windows**. If fewer than 5 friction events total, print the report to stdout and do NOT open a PR.
 - **Min-count gate**. Default `--min-count 3`. Clusters below the threshold are listed as "watch" items only.
 - **Scope per user instruction**. If the user named target repos, only open PRs there. If they did not, default to the current repo's upstream and print a warning.

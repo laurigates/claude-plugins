@@ -17,6 +17,10 @@ HERE = Path(__file__).resolve().parent
 PARSER = HERE.parent / "friction_parse.py"
 FIXTURES = HERE / "fixtures"
 REPO_ROOT = HERE.parents[3]
+
+sys.path.insert(0, str(PARSER.parent))
+from friction_parse import redact
+
 HOOK_SCRIPT = REPO_ROOT / "plugins" / "hooks-plugin" / "hooks" / "bash-antipatterns.sh"
 
 
@@ -1360,7 +1364,7 @@ def test_list_prefixes_flags_prefixes_without_a_dedicated_branch():
 
 def test_dual_parser_stop_feedback_is_purely_additive():
     """The issue's identical-input criterion: old and new parser over the SAME
-    fixtures. Every event the baseline emits must survive byte-for-byte, and
+    fixtures. Every event the baseline emits must survive unaltered, and
     the only new events may be the meta hook-record kinds.
 
     `meta_prompt_pollution` is excluded by design: it pins the one intended
@@ -1404,14 +1408,20 @@ def test_dual_parser_stop_feedback_is_purely_additive():
             # Build stamps (#3220) are additive keys on hook blocks; drop them
             # from both sides so the comparison stays about kind/signature/
             # evidence, whichever side of that merge the baseline is on.
-            old = [
-                {k: v for k, v in e.items() if k not in BUILD_STAMP_KEYS}
-                for e in _run_parser_at(baseline, d)
-            ]
-            new = [
-                {k: v for k, v in e.items() if k not in BUILD_STAMP_KEYS}
-                for e in run_parser(d)
-            ]
+            # Evidence is compared redacted, and by its first half: a stricter
+            # redaction shortens the text, so the two sides end at other places.
+            def comparable(events: list[dict]) -> list[dict]:
+                return [
+                    {
+                        k: redact(v)[:600] if k == "evidence" else v
+                        for k, v in e.items()
+                        if k not in BUILD_STAMP_KEYS
+                    }
+                    for e in events
+                ]
+
+            old = comparable(_run_parser_at(baseline, d))
+            new = comparable(run_parser(d))
             remaining = [json.dumps(e, sort_keys=True) for e in new]
             for ev in old:
                 key = json.dumps(ev, sort_keys=True)
@@ -1453,6 +1463,77 @@ def test_dual_parser_stop_feedback_is_purely_additive():
         assert len(extras) == 15, (
             f"expected 12 + 3 meta hook events to be new, saw {len(extras)}"
         )
+
+
+# Synthetic secrets, assembled at run time so that no scanner sees a literal.
+GH_TOKEN_40 = "ghp" + "_" + "a1B2" * 9
+GIT_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_redact_cuts_tokens_and_keeps_git_shas():
+    """#4284: runs of 32 to 40 characters, a classic GitHub token among them,
+    used to come back unchanged."""
+    assert len(GH_TOKEN_40) == 40 and len(GIT_SHA) == 40
+    for secret in (
+        GH_TOKEN_40,
+        "AKIA" + "Q7" * 8,  # 20 characters: only the prefix gives it away
+        "sk-" + "ant-" + "x9" * 10,
+        "github" + "_pat_" + "Z8" * 11,
+        "AIza" + "Sy4" * 7,
+        "k3Yz" * 8,  # 32 characters, no known prefix
+        "K3YZ" * 10,  # 40 characters, not hex
+    ):
+        for text in (f"token={secret} end", f'"{secret}"', f"x_{secret}"):
+            out = redact(text)
+            assert secret not in out and secret[8:] not in out, out
+            assert "…" in out, out
+    for kept in (
+        f"commit {GIT_SHA} on main",
+        "sk-learn and hf_hub are names",
+        "task-runner-with-a-plain-name",
+    ):
+        assert redact(kept) == kept, redact(kept)
+    once = redact(f"{GH_TOKEN_40} {GIT_SHA}")
+    assert redact(once) == once
+
+
+def test_token_at_the_evidence_limit_is_redacted():
+    """Truncating first left the head of the token, too short to recognise."""
+    for visible in (12, 20, 36):
+        pad = "x " * ((1200 - visible) // 2)
+        rows = [
+            {
+                "type": "user",
+                "timestamp": "2026-12-31T00:00:00Z",
+                "message": {"role": "user", "content": []},
+                "toolUseResult": {"is_error": True, "content": pad + GH_TOKEN_40},
+            },
+            {
+                "type": "user",
+                "timestamp": "2026-12-31T00:00:01Z",
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "t1",
+                            "is_error": True,
+                            "content": pad + GH_TOKEN_40,
+                        }
+                    ],
+                },
+                "toolUseResult": "Error",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "t.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+            )
+            events = run_parser(Path(tmp))
+        assert len(events) == 2, events
+        for ev in events:
+            assert GH_TOKEN_40[:8] not in ev["evidence"], ev["evidence"][-60:]
+            assert len(ev["evidence"]) <= 1200
 
 
 def main() -> int:
