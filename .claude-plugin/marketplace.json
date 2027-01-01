@@ -26,7 +26,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.71.0",
+      "version": "2.71.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -198,7 +198,7 @@
       "name": "blueprint-plugin",
       "source": "./plugins/blueprint-plugin",
       "description": "Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking",
-      "version": "3.54.0",
+      "version": "3.54.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -243,7 +243,7 @@
       "name": "code-quality-plugin",
       "source": "./plugins/code-quality-plugin",
       "description": "Code review, refactoring, linting, dependency auditing, dead code detection, test quality, complexity metrics, and static analysis",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -283,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.18.0",
+      "version": "1.19.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -442,7 +442,7 @@
       "name": "evaluate-plugin",
       "source": "./plugins/evaluate-plugin",
       "description": "Skill evaluation and benchmarking - test skill effectiveness with behavioral eval cases, grade results, and track quality improvements",
-      "version": "1.27.0",
+      "version": "1.27.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -462,7 +462,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.24.0",
+      "version": "1.24.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -525,7 +525,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "4.1.0",
+      "version": "4.1.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -579,7 +579,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.27.0",
+      "version": "1.27.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -646,7 +646,7 @@
       "name": "hooks-plugin",
       "source": "./plugins/hooks-plugin",
       "description": "Claude Code hooks for enforcing best practices and workflow automation",
-      "version": "2.29.1",
+      "version": "2.29.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -999,7 +999,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.27.0",
+      "version": "1.27.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1102,7 +1102,7 @@
       "name": "typescript-plugin",
       "source": "./plugins/typescript-plugin",
       "description": "TypeScript development - strict types, Biome, Bun",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates"
       },

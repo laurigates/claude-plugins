@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.1.0...git-plugin-v4.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **git-plugin:** describe the squash body setting as it is now ([432d7f9](https://github.com/laurigates/claude-plugins/commit/432d7f9258b7be10582cdeec1a585d59efb482ba)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [4.1.0](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.0.1...git-plugin-v4.1.0) (2026-12-31)
 
 

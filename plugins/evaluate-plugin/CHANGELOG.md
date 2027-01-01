@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.27.0...evaluate-plugin-v1.27.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **evaluate-plugin:** let OpenCode rollouts start at once and keep their commits visible ([4689e96](https://github.com/laurigates/claude-plugins/commit/4689e966a05c55fae28930f834c0ce66d7f48fdb)), refs [#2916](https://github.com/laurigates/claude-plugins/issues/2916)
+
 ## [1.27.0](https://github.com/laurigates/claude-plugins/compare/evaluate-plugin-v1.26.1...evaluate-plugin-v1.27.0) (2026-12-31)
 
 

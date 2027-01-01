@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.1](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.24.0...feedback-plugin-v1.24.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** say which runner needs --reporter-outfile ([e246fcf](https://github.com/laurigates/claude-plugins/commit/e246fcfbe25bf9256a5b1852069ca0889016d0a5)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+
 ## [1.24.0](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.23.0...feedback-plugin-v1.24.0) (2026-12-31)
 
 

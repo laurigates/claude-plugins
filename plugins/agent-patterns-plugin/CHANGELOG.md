@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.71.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.71.0...agent-patterns-plugin-v2.71.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **agent-patterns-plugin:** grant verify-before-plan the commands it runs ([bc14576](https://github.com/laurigates/claude-plugins/commit/bc145760738acafc583cbad79b27aff497f1c1d5)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [2.71.0](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.70.2...agent-patterns-plugin-v2.71.0) (2026-12-31)
 
 
