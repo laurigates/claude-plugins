@@ -151,8 +151,8 @@ def level_newer_pins(body: str, template: str) -> tuple[str, list[str]]:
 
     Renovate bumps pins per pack, so a pack AHEAD of the template is not drift
     to reconcile. A pin BEHIND the template, one whose version cannot be read (a
-    bare SHA), or one that names the template's version at another SHA is left
-    alone and stays visible. Also returns one
+    bare SHA), or one that names the template's version at another SHA or by tag
+    where the template has a SHA, is left alone and stays visible. Also returns one
     `name:pack>template` entry per pin that is really ahead.
     """
     wanted: dict[str, tuple[str, str, str]] = {}
@@ -170,8 +170,8 @@ def level_newer_pins(body: str, template: str) -> tuple[str, list[str]]:
         if have is None or want is None or have < want:
             return match[0]
         ref = match["ref"] or ""
-        both_shas = SHA_RE.fullmatch(ref) and SHA_RE.fullmatch(template_ref)
-        if have == want and both_shas and ref != template_ref:
+        # A tag can move, so only the template's own SHA matches a SHA pin.
+        if have == want and SHA_RE.fullmatch(template_ref) and ref != template_ref:
             return match[0]
         if have > want:
             label = name.removeprefix("uses: ")

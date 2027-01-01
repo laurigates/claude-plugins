@@ -618,9 +618,18 @@ release_rows() {
     grep -cE '^SHARED_MINORITY=[^|]+\|\.github/workflows/release-please\.yml\|' "${WORK}/out16e.txt"
 }
 check "16e: the same SHA is not drift" "0" "$(release_rows)"
-sed -E "s|(actions/create-github-app-token@)[0-9a-f]{40} #|\\1${SHA} #|" "${WORK}/release.orig" >"$RELEASE"
+token_pin() { # token_pin <ref as written after actions/create-github-app-token@>
+    sed -E "s|(actions/create-github-app-token@)[^[:space:]]+.*|\\1$1|" "${WORK}/release.orig" >"$RELEASE"
+}
+TOKEN_VERSION="$(sed -nE 's|.*create-github-app-token@[0-9a-f]{40} # (v[0-9.]+).*|\1|p' "${WORK}/release.orig" | head -1)"
+token_pin "${SHA} # ${TOKEN_VERSION}"
 check "16e: the template pins this action to a SHA" "1" "$(grep -c "@${SHA} # v" "$RELEASE")"
 check "16e: another SHA under the same version comment is drift" "1" "$(release_rows)"
+token_pin "$TOKEN_VERSION"
+check "16f: a tag in place of the template's SHA is drift" "1" "$(release_rows)"
+token_pin "${SHA} # v99.0.1"
+check "16g: a newer version at its own SHA is not drift" "0" "$(release_rows)"
+check "16g: and is listed as ahead" "1" "$(field "${WORK}/out16e.txt" PACK_AHEAD_COUNT)"
 cp "${WORK}/release.orig" "$RELEASE"
 
 # 17. An accepted difference.
