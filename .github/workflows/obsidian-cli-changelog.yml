@@ -478,7 +478,7 @@ jobs:
                 --repo "$GITHUB_REPOSITORY" \
                 --title "$title" \
                 --body-file "$RUNNER_TEMP/issue-body.md" \
-                --label "obsidian-cli-review" \
+                --label "obsidian-cli-review,maintenance,build:obsidian-plugin" \
                 --processing "$PROCESSING"); then
               echo "$out"
               exit 1

@@ -42,7 +42,7 @@ jobs:
 
       # Provisioning stays in THIS file because the attach site does: the
       # "Publish the workflow-model audit issue" step below runs
-      # `publish-agent-issue.sh --label "workflow-model-audit,maintenance"`.
+      # `publish-agent-issue.sh --label "workflow-model-audit,maintenance,core:ci"`.
       # `scripts/check-workflow-labels.sh` verifies that pairing per file, so
       # moving this into the composite would leave that attach site
       # unprovisioned as far as the guard can see.
@@ -402,7 +402,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "$TITLE" \
             --body-file workflow-model-audit-issue-body.md \
-            --label "workflow-model-audit,maintenance" \
+            --label "workflow-model-audit,maintenance,core:ci" \
             --assignee laurigates \
             --processing "$PROCESSING"
 

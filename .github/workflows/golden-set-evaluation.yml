@@ -563,7 +563,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "Golden-set cross-model sweep: ${MONTH}" \
             --body-file golden-set-issue-body.md \
-            --label "golden-set-eval,maintenance" \
+            --label "golden-set-eval,maintenance,build:evaluate-plugin" \
             --assignee laurigates \
             --processing "$PROCESSING" \
             --update-body

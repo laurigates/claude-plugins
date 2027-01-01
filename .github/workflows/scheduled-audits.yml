@@ -39,6 +39,7 @@ jobs:
           script: bash scripts/blueprint-health-check.sh
           title: 'Monthly Blueprint Health: {date}'
           title-prefix: 'Monthly Blueprint Health:'
+          extra-labels: maintenance,core:docs
           supersede: 'true'
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
           processing: |
@@ -82,6 +83,7 @@ jobs:
           script: bash scripts/infra-compliance-check.sh
           title: 'Infrastructure Compliance Dashboard: {month}'
           title-prefix: 'Infrastructure Compliance Dashboard:'
+          extra-labels: maintenance,core:ci
           supersede: 'true'
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
           processing: |
@@ -118,7 +120,7 @@ jobs:
 
       # Provisioning stays in THIS file because the attach site does: the
       # "Publish the agentic audit issue" step below runs
-      # `publish-agent-issue.sh --label "agentic-audit,maintenance"`.
+      # `publish-agent-issue.sh --label "agentic-audit,maintenance,core:quality"`.
       # `scripts/check-workflow-labels.sh` verifies that pairing per file, so
       # moving this into the composite would leave that attach site
       # unprovisioned as far as the guard can see.
@@ -347,7 +349,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "$TITLE" \
             --body-file agentic-audit-issue-body.md \
-            --label "agentic-audit,maintenance" \
+            --label "agentic-audit,maintenance,core:quality" \
             --assignee laurigates \
             --processing "$PROCESSING"
 
@@ -492,6 +494,7 @@ jobs:
           script: bash scripts/check-audit-liveness.sh --issue-body
           title: 'Scheduled audit filing nothing: {month}'
           title-prefix: 'Scheduled audit filing nothing:'
+          extra-labels: maintenance,core:ci
           supersede: 'true'
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
           processing: |
@@ -539,6 +542,7 @@ jobs:
           script: bash scripts/check-docs-index.sh --issue-body
           title: 'Top-level docs drift (Layer 1): {month}'
           title-prefix: 'Top-level docs drift (Layer 1):'
+          extra-labels: maintenance,core:docs
           supersede: 'true'
           # The report's lifecycle (#3346, docs/issue-lifecycle.md).
           processing: |

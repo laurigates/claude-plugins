@@ -390,7 +390,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "Research radar: ${WEEK}" \
             --body-file research-radar-issue-body.md \
-            --label "research-radar" \
+            --label "research-radar,maintenance,core:agent" \
             --assignee laurigates \
             --processing "$PROCESSING" \
             --optional

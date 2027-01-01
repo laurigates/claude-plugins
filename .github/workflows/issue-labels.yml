@@ -49,3 +49,7 @@ jobs:
     with:
       mode: ${{ inputs.mode || 'audit' }}
       dry-run: ${{ inputs.dry-run || false }}
+      # The script's default list, plus two labels that serve as the type here
+      # (#4082): `maintenance` on machine-filed reports, `positive-feedback`
+      # from feedback-plugin.
+      type-labels: bug,enhancement,chore,docs,security,refactor,maintenance,positive-feedback
