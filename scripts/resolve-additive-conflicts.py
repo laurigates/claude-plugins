@@ -28,6 +28,7 @@ field is the signal a caller checks to decide whether to invoke the LLM.
 from __future__ import annotations
 
 import difflib
+import re
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,34 @@ def _is_addition_only(base: list[str], side: list[str]) -> bool:
     """
     matcher = difflib.SequenceMatcher(a=base, b=side, autojunk=False)
     return all(tag in ("equal", "insert") for tag, *_ in matcher.get_opcodes())
+
+
+# An indented `key:` in YAML. A list item (`- name: x`) opens a new mapping, so
+# two of them are not a repeated key and the pattern leaves them out.
+YAML_KEY = re.compile(r"""^(\s*)(["']?[\w.$/-]+["']?)\s*:(?:\s|$)""")
+
+
+def _inserted_yaml_keys(base: list[str], side: list[str]) -> set[tuple[str, str]]:
+    matcher = difflib.SequenceMatcher(a=base, b=side, autojunk=False)
+    added = (
+        line
+        for tag, _, _, start, end in matcher.get_opcodes()
+        if tag == "insert"
+        for line in side[start:end]
+    )
+    return {m.groups() for line in added if (m := YAML_KEY.match(line))}
+
+
+def _repeats_yaml_key(path: str, base: list[str], ours: list[str], theirs: list[str]) -> bool:
+    """True when both sides insert the same key at the same indent of a YAML file.
+
+    The union would keep both lines: a duplicate key, which GitHub rejects in a
+    workflow (PR #4295). Two new steps that both set `run:` also match; they go
+    to the LLM needlessly, which costs a run and breaks nothing.
+    """
+    if not path.endswith((".yml", ".yaml")):
+        return False
+    return bool(_inserted_yaml_keys(base, ours) & _inserted_yaml_keys(base, theirs))
 
 
 def _union_merge(base: str, ours: str, theirs: str) -> str:
@@ -119,6 +148,10 @@ def resolve(paths: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
             and _is_addition_only(base_lines, theirs_lines)
         ):
             remaining.append((path, "non-additive"))
+            continue
+
+        if _repeats_yaml_key(path, base_lines, ours_lines, theirs_lines):
+            remaining.append((path, "repeated-yaml-key"))
             continue
 
         merged = _union_merge(base, ours, theirs)
