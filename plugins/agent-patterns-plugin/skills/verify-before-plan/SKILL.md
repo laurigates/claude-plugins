@@ -1,12 +1,12 @@
 ---
 name: verify-before-plan
 description: Verify orchestrator premises (file counts, build state, artefact presence) before dispatching parallel subagents. Use when a wave's briefs cite a number, path, or behaviour not yet checked.
-allowed-tools: Read, Glob, Grep, Bash(git status *), Bash(git diff *), Bash(gh pr view *), TodoWrite
+allowed-tools: Read, Glob, Grep, Bash(git status *), Bash(git diff *), Bash(git log *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh run list *), TodoWrite
 model: opus
 created: 2026-05-14
-modified: 2026-12-23
+modified: 2027-01-01
 compatibility: claude-code
-reviewed: 2026-05-14
+reviewed: 2027-01-01
 ---
 
 # Verify Before Plan
@@ -100,7 +100,7 @@ dispatch.
 | Premise | How it fails | Verifier |
 |---|---|---|
 | "There are 41 SKILL.md files needing edits" | Actual was 28 — some plugins have no skills; 13 agents had empty briefs | `Glob("**/SKILL.md")` then count |
-| "git-repo-agent supports X" (from the name) | Name ≠ behaviour; agent did not implement X | Read `agents/git-repo-agent/SKILL.md` |
+| "git-repo-agent supports X" (from the name) | Name ≠ behaviour; agent did not implement X | Read the agent's own definition file |
 | "The user says the bug is X" | Bug was a config typo two layers up; the X patch did nothing | Read the failing log / repro |
 | "The plan says clear stuck Jobs" | Real root cause was an IdP password mismatch in ConfigMap; jobs were a symptom | Re-spelunk with one read-only agent |
 | "Manifest counter is at WO-012" | Counter was bumped by a coworker mid-session | `Read` the manifest as the last act before allocation |
