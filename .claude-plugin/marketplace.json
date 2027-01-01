@@ -175,6 +175,31 @@
       "category": "development"
     },
     {
+      "name": "blender-plugin",
+      "source": "./plugins/blender-plugin",
+      "description": "Headless Blender 5.x from Python: scripted scenes and geometry nodes, rigid bodies and cloth, Mantaflow liquid and fire, hair and fur with dynamics, animation of production character rigs, and voice-driven lip sync with gestures",
+      "version": "1.0.0",
+      "author": {
+        "name": "Lauri Gates",
+        "url": "https://github.com/laurigates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "blender",
+        "bpy",
+        "geometry-nodes",
+        "physics",
+        "cloth",
+        "mantaflow",
+        "fluid",
+        "hair",
+        "fur",
+        "rigging"
+      ],
+      "category": "development"
+    },
+    {
       "name": "blog-plugin",
       "source": "./plugins/blog-plugin",
       "description": "Blog post creation - project logs, technical write-ups, personal documentation",

@@ -65,6 +65,14 @@
       ],
       "renamed_from": "bios-plugin"
     },
+    "blender-plugin": {
+      "description": "The blender-plugin plugin",
+      "color": "1d76db",
+      "paths": [
+        "plugins/blender-plugin/**"
+      ],
+      "renamed_from": null
+    },
     "blog-plugin": {
       "description": "The blog-plugin plugin",
       "color": "1d76db",

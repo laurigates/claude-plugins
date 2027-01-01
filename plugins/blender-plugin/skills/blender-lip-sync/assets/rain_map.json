@@ -1,0 +1,28 @@
+{
+  "rig": "RIG-rain",
+  "head_mesh": "GEO-rain-head",
+  "setup": {"Properties_IKFK": {"ik_arm_left": 0.0, "ik_arm_right": 0.0}},
+  "mouth": {
+    "A": {"MSTR-Jaw.rx": 0.015, "ACT-Lip_Roll_Upper.rx": 0.5, "ACT-Lip_Roll_Lower.rx": 0.5},
+    "B": {"MSTR-Jaw.rx": 0.06, "ACT-Lips_Corner.z": 0.007, "MSTR-UpperLip.y": 0.002},
+    "C": {"MSTR-Jaw.rx": 0.15, "ACT-Lips_Corner.z": 0.004},
+    "D": {"MSTR-Jaw.rx": 0.25},
+    "E": {"MSTR-Jaw.rx": 0.14, "ACT-Lips_Corner.z": -0.012},
+    "F": {"MSTR-Jaw.rx": 0.06, "ACT-Lips_Corner.z": -0.025},
+    "G": {"MSTR-Jaw.rx": 0.04, "ACT-Lip_Roll_Lower.rx": 1.1, "MSTR-UpperLip.y": 0.005},
+    "H": {"MSTR-Jaw.rx": 0.14, "Tongue_Root.rx": -0.3},
+    "X": {"ACT-Lips_Corner.y": 0.003}
+  },
+  "blink": {"ACT-Eyelid_Upper.y": -0.04, "ACT-Eyelid_Lower.y": 0.004},
+  "brow_raise": {"MSTR-Eyebrow.y": 0.012},
+  "gaze": "TGT-Eyes",
+  "head": "FK-Head",
+  "neck": "FK-Neck",
+  "chest": "MSTR-Chest",
+  "hips": "MSTR-Hips",
+  "upper_arm": "FK-Upperarm",
+  "forearm": "FK-Forearm",
+  "hand": "FK-Hand",
+  "finger": "FK-{finger}{joint}",
+  "hair": [["FK-Hair_Ponytail1", "FK-Hair_Ponytail2", "FK-Hair_Ponytail3", "FK-Hair_Ponytail4"], ["FK-Hair_Strand1", "FK-Hair_Strand2"]]
+}

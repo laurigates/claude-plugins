@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-55 plugins, 500 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+56 plugins, 506 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -22,6 +22,7 @@
 | [api-plugin](../plugins/api-plugin/) | 2 | 0 | API integration and testing - REST endpoints, client generation |
 | [audio-plugin](../plugins/audio-plugin/) | 2 | 0 | Local audio generation and evaluation - reproducible SFX and wordless voice from open models (MOSS-SoundEffect, Dia2), TTS model evaluation on Apple Silicon with mlx-audio |
 | [bios-plugin](../plugins/bios-plugin/) | 7 | 0 | BIOS/UEFI firmware workflows - fetch vendor firmware from the vendor's own update service, install UEFI capsules from Linux via fwupd, change hidden setup options, audit and back up the SPI flash, write it with an external programmer, and analyse EC firmware |
+| [blender-plugin](../plugins/blender-plugin/) | 6 | 0 | Headless Blender 5.x from Python: scripted scenes and geometry nodes, rigid bodies and cloth, Mantaflow liquid and fire, hair and fur with dynamics, animation of production character rigs, and voice-driven lip sync with gestures |
 | [blueprint-plugin](../plugins/blueprint-plugin/) | 35 | 0 | Blueprint Development methodology - PRD/PRP workflow with version tracking, modular rules, CLAUDE.md management, and monorepo portfolio tracking |
 | [comfyui-plugin](../plugins/comfyui-plugin/) | 17 | 0 | ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots |
 | [embedded-plugin](../plugins/embedded-plugin/) | 1 | 0 | Embedded and firmware development workflows - verifying cross-compiled code with the real cross-toolchain instead of the host language server |
