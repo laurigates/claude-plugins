@@ -211,9 +211,9 @@ def redact(text: str) -> str:
     text = text.replace(str(HOME), "$HOME")
     text = SECRET_PREFIX_RE.sub(lambda m: m.group(0)[:6] + "…", text)
     return SECRET_RE.sub(
-        lambda m: m.group(0)
-        if GIT_SHA_RE.fullmatch(m.group(0))
-        else m.group(0)[:6] + "…",
+        lambda m: (
+            m.group(0) if GIT_SHA_RE.fullmatch(m.group(0)) else m.group(0)[:6] + "…"
+        ),
         text,
     )
 
