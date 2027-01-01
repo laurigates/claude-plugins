@@ -1,7 +1,7 @@
 ---
 created: 2025-12-20
 modified: 2026-12-16
-reviewed: 2026-04-21
+reviewed: 2027-01-01
 ---
 
 # claude-plugins

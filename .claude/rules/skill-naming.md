@@ -1,7 +1,7 @@
 ---
 created: 2025-12-23
 modified: 2026-12-03
-reviewed: 2026-02-06
+reviewed: 2027-01-01
 paths:
   - "**/skills/**"
 ---

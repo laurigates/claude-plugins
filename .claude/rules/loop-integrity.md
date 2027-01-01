@@ -1,7 +1,7 @@
 ---
 created: 2026-06-22
 modified: 2026-12-16
-reviewed: 2026-07-04
+reviewed: 2027-01-01
 ---
 
 # Loop Integrity

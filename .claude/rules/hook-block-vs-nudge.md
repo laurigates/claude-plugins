@@ -1,7 +1,7 @@
 ---
 created: 2026-06-29
 modified: 2026-11-24
-reviewed: 2026-07-04
+reviewed: 2027-01-01
 paths:
   - "**/hooks/**"
   - "**/*hook*.sh"

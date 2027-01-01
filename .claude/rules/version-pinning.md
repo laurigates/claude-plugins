@@ -1,7 +1,7 @@
 ---
 created: 2026-06-03
 modified: 2026-08-07
-reviewed: 2026-08-07
+reviewed: 2027-01-01
 paths:
   - "**/SKILL.md"
   - "**/REFERENCE.md"
