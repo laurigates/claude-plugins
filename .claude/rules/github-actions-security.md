@@ -1,7 +1,7 @@
 ---
 created: 2026-06-15
 modified: 2026-08-23
-reviewed: 2026-07-04
+reviewed: 2027-01-01
 paths:
   - ".github/workflows/**"
 ---

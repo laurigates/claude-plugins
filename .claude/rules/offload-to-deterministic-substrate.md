@@ -1,7 +1,7 @@
 ---
 created: 2026-06-25
-modified: 2026-11-24
-reviewed: 2026-07-04
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - "**/SKILL.md"
   - "**/skills/**"
@@ -14,7 +14,7 @@ paths:
 
 The canonical statement of this principle is the global rule
 `~/.claude/rules/offload-to-deterministic-substrate.md` (chezmoi source:
-`exact_dot_claude/rules/offload-to-deterministic-substrate.md`). Read it first
+`exact_dot_claude/exact_rules/offload-to-deterministic-substrate.md`). Read it first
 — this file holds only what is specific to authoring plugins, skills, and hooks
 in *this* repo, and names the children that already implement the law here.
 
