@@ -1,7 +1,7 @@
 ---
 created: 2025-12-20
-modified: 2026-11-06
-reviewed: 2025-12-20
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - "**/skills/**"
   - "**/SKILL.md"
@@ -24,7 +24,7 @@ When creating skills for CLI tools, optimize for AI agent consumption.
 
 | Tool | Compact Flag | Description |
 |------|--------------|-------------|
-| Bun | `--dots` | `.` pass, `F` fail |
+| Bun | `--dots` | Passing tests become dots; failures print in full |
 | Vitest | `--reporter=dot` | Minimal dots |
 | Playwright | `--reporter=line` | One line per test |
 | Jest | `--silent` | Suppress console |
@@ -53,13 +53,13 @@ When creating skills for CLI tools, optimize for AI agent consumption.
 | Bun test | `--bail` or `--bail=N` | Stop after N failures |
 | Vitest | `--bail=1` | Stop on first failure |
 | pytest | `-x` | Exit on first error |
-| npm test | `--bail` | Stop on failure |
+| npm test | `-- --bail=1` | Passed to the runner (Vitest, Jest); without `--`, npm keeps the flag and the runner never sees it |
 
 ## CI-Friendly Reporters
 
 | Tool | CI Flag | Output |
 |------|---------|--------|
-| Bun test | `--reporter=junit` | XML for CI systems |
+| Bun test | `--reporter=junit --reporter-outfile=junit.xml` | XML for CI systems; Bun refuses the reporter without an outfile |
 | Vitest | `--reporter=github-actions` | GH annotations |
 | Biome | `--reporter=github` | GH annotations |
 | Playwright | `--reporter=github` | GH annotations |
@@ -76,8 +76,9 @@ command | head -N
 -C 2  # 2 lines around
 
 # Max results
---max-results=10
---max-filesize=1M
+rg --max-count=10      # per file
+rg --max-filesize=1M
+fd --max-results=10
 ```
 
 ## Structured Output
@@ -92,8 +93,8 @@ jq -c '.'
 jq -r '.field'
 
 # Tool-specific
-bun pm ls --json
-npm ls --json
+npm ls --json        # `bun pm ls` has no --json
+bun pm view <pkg> --json
 ```
 
 ## Skill Documentation Pattern
@@ -106,7 +107,7 @@ Where the commands are the payload (CLI wrappers), include an "Agentic Optimizat
 | Context | Command |
 |---------|---------|
 | Quick test | `bun test --dots --bail=1` |
-| CI test | `bun test --reporter=junit` |
+| CI test | `bun test --reporter=junit --reporter-outfile=junit.xml` |
 | Errors only | `biome check --diagnostic-level=error` |
 ```
 
@@ -132,7 +133,7 @@ arrives at once and the selection is left as an exercise (issue #2265).
 
 | Environment | Install | Test reporter |
 |---|---|---|
-| CI (`$CI` is set) | `bun install --frozen-lockfile` | `bun test --reporter=junit` |
+| CI (`$CI` is set) | `bun install --frozen-lockfile` | `bun test --reporter=junit --reporter-outfile=junit.xml` |
 | Local | `bun install` | `bun test --dots` |
 
 Detect it once, then run the matching row. A real shell conditional is fine when

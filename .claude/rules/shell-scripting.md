@@ -1,7 +1,7 @@
 ---
 created: 2026-01-18
-modified: 2026-11-24
-reviewed: 2026-08-08
+modified: 2027-01-01
+reviewed: 2027-01-01
 requires: bash 5+
 paths:
   - "**/*.sh"
@@ -21,9 +21,9 @@ These variables are read-only or have special meaning in bash/zsh. Use prefixed 
 | `status` | zsh | Read-only exit status | `item_status`, `doc_status` |
 | `name` | both | Common collision | `item_name`, `file_name` |
 | `type` | both | Common collision | `item_type`, `doc_type` |
-| `path` | both | Common collision | `file_path`, `doc_path` |
-| `PWD` | both | Read-only current directory | - |
-| `OLDPWD` | both | Read-only previous directory | - |
+| `path` | zsh | Tied to `PATH`: assigning it breaks command lookup | `file_path`, `doc_path` |
+| `PWD` | both | Overwritten by every `cd` | - |
+| `OLDPWD` | both | Overwritten by every `cd` | - |
 | `UID` | both | Read-only user ID | - |
 | `EUID` | both | Read-only effective user ID | - |
 | `PPID` | both | Read-only parent process ID | - |
@@ -368,7 +368,9 @@ As of Claude Code 2.1.51, the BashTool skips the login shell `-l` flag by defaul
 
 ## Bash Version Requirement
 
-Scripts require **bash 5+**. macOS ships bash 3.2 (GPLv2); install a modern version via Homebrew:
+Scripts require **bash 5+**, with one exception: a hook that fails closed
+(`"onFailure": "block"`) must also parse and exit 0 on macOS `/bin/bash` 3.2
+where it does not apply (`hook-block-vs-nudge.md`). macOS ships bash 3.2 (GPLv2); install a modern version via Homebrew:
 
 ```bash
 brew install bash
@@ -378,7 +380,7 @@ Homebrew bash installs to `/opt/homebrew/bin/bash` and takes priority in `$PATH`
 
 ### Bash 5+ Features Available
 
-These features are safe to use in all project scripts:
+These features are safe to use in every script outside that exception:
 
 | Feature | Example |
 |---------|---------|

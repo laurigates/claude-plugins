@@ -75,6 +75,21 @@ not the fleet: on 2026-09-23 a 6-of-13 group carrying a pre-#1528
 `package-lock.json` line was reported as the fleet majority, and following that
 `BACKPORT` would have regressed the template (#2756).
 
+Three kinds of difference are left out of the count, so that a row means work:
+
+| Row | What it is |
+|-----|------------|
+| `PACK_AHEAD=<pack>\|<file>\|<pin>` | A version pin (an action, the biome schema) on which the pack is ahead of the template. Renovate does this per pack. A pin behind the template, a bare SHA with no version comment, or another SHA or a tag where the template pins the same version by SHA, is still drift |
+| `ACCEPTED_DRIFT=<pack>\|<file>\|diff=<id>` | A difference that belongs to the pack, declared in an `[[accepted]]` entry with its reason |
+| (no row) | Comments and blank lines in `.gitattributes`, `.gitignore` and `.editorconfig`, and the formatting of a `.json` file |
+
+To accept a difference, read it, then copy the `diff=` value from its drift row
+into an `[[accepted]]` entry (`file`, `packs`, `diff`, `reason`). The value
+covers only the changed lines, not where they sit, so a line that moves to
+another job keeps its entry. When the difference changes, its drift row comes
+back and the entry is reported as `STALE_ACCEPTED`. Do not accept a row because
+the pack lags: fix the pack.
+
 **It reports; it never writes to a pack.** Drift is *bidirectional*: all 13
 packs were ahead of the template on `release-please.yml` (`ubuntu-slim` +
 `release-please-action@v5`) until #2494 back-ported it, the template is ahead

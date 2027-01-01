@@ -1229,10 +1229,10 @@ if [ "$IS_LOG_STREAM" = false ] && \
    [ "$IS_SOURCE_FILE_GREP" = false ] && \
    [ "$IS_TEST_OUTPUT_GREP_CHAIN" = true ]; then
     block "REMINDER: Parsing test output with grep chains is fragile. Better alternatives:
-- Use --reporter=json (Bun, Vitest, Jest) and parse with jq
-- Use --reporter=junit for CI-style XML output
+- Use --reporter=json (Vitest) or --json (Jest) and parse with jq
+- Use --reporter=junit for CI-style XML output (Bun also needs --reporter-outfile=<file>)
 - Check test runner docs for built-in failure grouping options
-- For Bun: 'bun test --reporter=json 2>&1 | jq .testResults'"
+- For Bun: 'bun test --dots' prints only the failures in full"
 fi
 
 # If we get here, the command is allowed. A pending non-blocking nudge goes to

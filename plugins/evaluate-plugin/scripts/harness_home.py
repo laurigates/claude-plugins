@@ -123,6 +123,9 @@ def main() -> int:
                 "autoupdate": False,
                 "share": "disabled",
                 "small_model": args.model,
+                # Naming the session is a model call no grader reads. A local
+                # reasoning model spent five minutes on it before the task.
+                "agent": {"title": {"disable": True}},
                 "provider": providers,
             }
             if args.adapter:
@@ -142,6 +145,10 @@ def main() -> int:
                 out["permission"] = {"*": "allow"}
             elif args.adapter:
                 out["permission"] = checkout
+            if not args.allow:
+                # `opencode run` does not report a subagent's tool calls, so a
+                # commit made by one would grade as "git commit never ran".
+                out.setdefault("permission", {})["task"] = "deny"
             if args.adapter:
                 # As configure-opencode.sh sets it up: the adapter replaces the
                 # native skill tool.

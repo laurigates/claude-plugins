@@ -4,8 +4,8 @@ description: Add, modify, or delete a skill or plugin in this repo — frontmatt
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(mkdir *), Bash(jq *), Bash(git log *), Bash(bash scripts/check-docs-index.sh *), Bash(bash scripts/plugin-compliance-check.sh *), TodoWrite
 argument-hint: (no args)
 created: 2026-07-29
-modified: 2026-12-28
-reviewed: 2026-07-29
+modified: 2027-01-01
+reviewed: 2027-01-01
 metadata:
   internal: true
 ---
@@ -38,7 +38,7 @@ knowledge, do not create the skill.
 ### Quick Start
 
 1. Create skill directory: `mkdir -p plugins/<plugin>/skills/<skill-name>`
-2. Create `skill.md` with YAML frontmatter:
+2. Create `SKILL.md` with YAML frontmatter:
    ```yaml
    ---
    name: <Skill Name>
@@ -90,8 +90,8 @@ When creating, modifying, or deleting a plugin, update these files:
 
 | File | Location | Action |
 |------|----------|--------|
-| `plugin.json` | `<plugin>/.claude-plugin/plugin.json` | Create/update plugin manifest |
-| `README.md` | `<plugin>/README.md` | Create/update plugin documentation |
+| `plugin.json` | `plugins/<plugin>/.claude-plugin/plugin.json` | Create/update plugin manifest |
+| `README.md` | `plugins/<plugin>/README.md` | Create/update plugin documentation |
 | `marketplace.json` | `.claude-plugin/marketplace.json` | Add/update/remove plugin entry |
 | `release-please-config.json` | Root | Add/remove plugin package config |
 | `.release-please-manifest.json` | Root | Add/remove plugin version entry |
@@ -106,7 +106,7 @@ is not on this list: the `generate-catalog` pre-commit hook rewrites it, or run
 
 > **Quick scaffold (Claude Code 2.1.157):** `claude plugin init <name>` scaffolds a new plugin in `.claude/skills` (auto-loaded, no marketplace entry needed). Use it for local/quick plugins; for plugins published from this repo, follow the full marketplace + release-please steps below.
 
-1. Create plugin directory structure (see Project Structure in `CLAUDE.md`)
+1. Create the plugin directory under `plugins/` (see Project Structure in `CLAUDE.md`)
 2. Create `.claude-plugin/plugin.json`:
    ```json
    {
@@ -128,7 +128,7 @@ is not on this list: the `generate-catalog` pre-commit hook rewrites it, or run
    ```json
    {
      "name": "new-plugin",
-     "source": "./new-plugin",
+     "source": "./plugins/new-plugin",
      "description": "Plugin description",
      "version": "1.0.0",
      "author": {
@@ -143,7 +143,7 @@ is not on this list: the `generate-catalog` pre-commit hook rewrites it, or run
    Note: marketplace.json has structure `{ "name": "...", "plugins": [...] }` — add to the `plugins` array. `python3 scripts/sync-plugin-configs.py --fix` generates this entry from the manifest.
 5. Add to `release-please-config.json`:
    ```json
-   "new-plugin": {
+   "plugins/new-plugin": {
      "component": "new-plugin",
      "release-type": "simple",
      "extra-files": [
@@ -161,7 +161,7 @@ is not on this list: the `generate-catalog` pre-commit hook rewrites it, or run
    ```
 6. Add to `.release-please-manifest.json`:
    ```json
-   "new-plugin": "1.0.0"
+   "plugins/new-plugin": "1.0.0"
    ```
 7. Enable it in `.claude/settings.json` so the repo dogfoods it:
    ```json

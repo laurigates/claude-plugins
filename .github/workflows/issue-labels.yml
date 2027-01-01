@@ -53,3 +53,6 @@ jobs:
       # (#4082): `maintenance` on machine-filed reports, `positive-feedback`
       # from feedback-plugin.
       type-labels: bug,enhancement,chore,docs,security,refactor,maintenance,positive-feedback
+      # feedback-plugin files positive-feedback issues here; without it each one
+      # is reported as missing a type label (#3892).
+      type-labels: bug,enhancement,chore,docs,security,refactor,positive-feedback

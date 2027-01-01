@@ -132,7 +132,9 @@ with no direction implied), and `block`
 (a named section of a placeholder-carrying template — the justfile's `Assets`
 recipe). Output follows the `STATUS=` / `ISSUE_COUNT=` convention; a template
 with no policy entry is itself an ERROR, so the manifest cannot fall behind the
-scaffold.
+scaffold. A difference that belongs to one pack is declared in an `[[accepted]]`
+entry with its reason, and a version pin on which a pack is ahead is listed
+without counting.
 
 It **reports and never writes**, because drift is bidirectional: all 13 packs
 are ahead of the template on `release-please.yml`, the template is ahead on

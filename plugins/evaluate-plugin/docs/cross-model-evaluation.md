@@ -237,10 +237,30 @@ python3 plugins/evaluate-plugin/scripts/run_trigger_evals.py --harness opencode 
 The provider block comes from the user's own `~/.pi/agent/models.json` or
 OpenCode config, and nothing else of that setup reaches the child. pi rollouts
 warn `retrieval_degraded` when no embedding endpoint answers, because the ranking
-is then BM25 only. The parsers and the runner were tested against pi 1.12.0 and
-OpenCode 1.19.6 with a scripted stub model. No result with a real model is
-recorded yet. The numbers are not comparable with Claude Code's: the tools, the
+is then BM25 only. The numbers are not comparable with Claude Code's: the tools, the
 system prompt and the way a skill is offered all differ.
+
+OpenCode rollouts turn off two things. Session naming is a model call before the
+task, which took a local reasoning model five minutes. Subagents (`task`) are
+denied because `opencode run` does not report their tool calls, so a commit made
+by one grades as "git commit never ran".
+
+First result with a real model, 2027-01-01: `qwen3.5:4b` in Ollama on 4 CPU
+cores, pi 1.12.0 and OpenCode 1.19.6, context 16,384, bge-small ranking.
+
+| | pi | OpenCode |
+|---|---|---|
+| gc-007 with the skill, all trace and workspace checks pass | 3 of 3 | 3 of 3 |
+| gc-007 without it | 0 of 3 | 1 of 3 |
+| Runs with the skill that read `SKILL.md` | 3 of 3 | 0 of 3 |
+| git-commit trigger prompts right (1 run each) | 6 of 6 | 5 of 6 |
+
+`HARNESS_DEFERRED` was 0 in every run. Without the skill pi committed with a
+subject like "Add README". In OpenCode the model called `git-plugin:git-commit` as
+if it were a tool, was refused, and committed from the listed description alone;
+a trailer saying that a skill is a file and not a tool changed nothing in three
+more runs. The trigger runs hide this, because they leave only `search_skills`
+and `read` to call. A 4B model is a floor, not a model to choose by.
 
 **Live smoke.** `EVAL_LIVE=1 bash plugins/evaluate-plugin/scripts/tests/live/smoke-headless.sh`
 runs gc-007 with and without the skill, grades both, runs git-commit's trigger
