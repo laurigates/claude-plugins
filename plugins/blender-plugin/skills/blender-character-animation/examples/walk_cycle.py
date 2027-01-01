@@ -120,7 +120,14 @@ for curve in kit.fcurves_of(rig):
                 point.interpolation = "LINEAR"
 
 kit.spring_chain(
-    rig, [f"FK-Hair_Ponytail{i}" for i in (1, 2, 3, 4)], "FK-Head", 1, END, loop=True
+    rig,
+    [f"FK-Hair_Ponytail{i}" for i in (1, 2, 3, 4)],
+    "FK-Head",
+    1,
+    END,
+    gain=120,
+    loop=True,
+    droop=17,
 )
 kit.spring_chain(
     rig, ["FK-Hair_Strand1", "FK-Hair_Strand2"], "FK-Head", 1, END, gain=120, loop=True

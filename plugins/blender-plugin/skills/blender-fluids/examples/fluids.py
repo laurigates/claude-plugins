@@ -73,7 +73,7 @@ def liquid():
     tank.data.materials.append(water)
     tank.data.shade_smooth()
 
-    column = box("Column", (0.8, 1.16, 1.25), (-1.07, 0, 0.66))
+    column = box("Column", (0.8, 1.16, 0.95), (-1.07, 0, 0.51))
     flow = fluid(column, "FLOW")
     flow.flow_type, flow.flow_behavior = "LIQUID", "GEOMETRY"
     column.hide_render = True
@@ -90,8 +90,11 @@ def liquid():
     head.data.materials.append(kit.material("Clay", (0.75, 0.2, 0.05), 0.45))
     fluid(head, "EFFECTOR").effector_type = "COLLISION"
 
-    glass = box("Glass", (size[0] + 0.06, size[1] + 0.06, size[2]), (0, 0, size[2] / 2))
-    for face in [f for f in glass.data.polygons if f.normal.z > 0.9]:
+    glass = box(
+        "Glass", (size[0] + 0.06, size[1] + 0.06, size[2]), (0, 0, size[2] / 2 + 0.004)
+    )
+    # No glass at the top, nor at the bottom: glass lying on the floor renders black.
+    for face in [f for f in glass.data.polygons if abs(f.normal.z) > 0.9]:
         face.material_index = 1
     glass.data.materials.append(
         kit.material("Glass", (1, 1, 1), 0.0, IOR=1.1, Transmission_Weight=1.0)

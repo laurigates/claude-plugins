@@ -28,6 +28,10 @@ Count the baked files afterwards: `du -sh DIR/cache_*`.
 - **Do not render every particle system on the domain.** One is named `Liquid`: the
   particles the surface is built from. Given a render object it fills the water with
   specks. Set its `render_type` to `NONE` and style only `Spray + Foam`.
+- **Glass resting on a floor renders black.** Leave the tank open at the bottom and
+  raise it a few millimetres.
+- **A bake writes `waveletNoiseTile.bin` into the working directory**, whatever
+  `cache_directory` says. Delete it, and do not commit it.
 - **Set `cache_directory` yourself.** The default is a temporary folder.
 - `bake_all` needs the domain as active object:
   `temp_override(object=d, active_object=d, selected_objects=[d])`.

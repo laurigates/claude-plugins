@@ -56,7 +56,8 @@ Arms that swing use FK, feet that stand use IK. Set the switches before the firs
 `examples/walk_cycle.py` blocks contact, down, passing and up poses in one table per step
 and mirrors it. Torso against hips, head against torso, each joint of the arm a frame
 later than its parent. The ponytail is a damped spring driven by the head
-(`kit.spring_chain`), run twice so that it loops.
+(`kit.spring_chain`), run twice so that it loops. Rain's ponytail is modelled
+sticking out, so `droop` turns each link down to let it hang.
 
 **Measure the feet.** The script logs how far the planted sole moves and how deep it goes
 into the floor: 0.0 mm and 0.9 mm here. New keys get `AUTO_CLAMPED` handles, which hold a

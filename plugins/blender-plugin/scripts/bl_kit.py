@@ -330,10 +330,20 @@ def key_pose(bone, frame, move=(0, 0, 0), turn=(0, 0, 0), order="XYZ"):
 
 
 def spring_chain(
-    rig, chain, driver, start, end, gain=260, stiffness=0.30, damping=0.22, loop=False
+    rig,
+    chain,
+    driver,
+    start,
+    end,
+    gain=260,
+    stiffness=0.30,
+    damping=0.22,
+    loop=False,
+    droop=0,
 ):
     """Key a hair or cloth chain that lags behind a bone's motion, link after link.
 
+    `droop` is a constant turn in degrees per link, for a chain modelled sticking out.
     `loop` runs the spring twice and keys the second pass, for a cycle.
     """
     scene = bpy.context.scene
@@ -354,7 +364,11 @@ def spring_chain(
         for offset in range(len(travel)):
             source = offset - index * 2
             x, y, z = swing[source if loop or source > 0 else 0]
-            turn = (float(np.clip(1.6 * z - y, -28, 28)), 0, float(np.clip(x, -25, 25)))
+            turn = (
+                float(np.clip(1.6 * z - y, -28, 28)) - droop,
+                0,
+                float(np.clip(x, -25, 25)),
+            )
             key_pose(rig.pose.bones[name], start + offset, turn=turn)
 
 
