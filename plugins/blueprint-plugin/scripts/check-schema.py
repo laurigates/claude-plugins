@@ -54,6 +54,7 @@ Never mutates. Stays quiet rather than wrong:
   jsonschema or PyYAML missing   -> STATUS=WARN SOURCE=...:no_validator
                                     (nothing was validated, so never OK; exit 0)
   unreadable schema              -> STATUS=ERROR
+  no frontmatter now or at HEAD  -> STATUS=WARN (the change did not remove it)
   Edit whose old_string is absent-> STATUS=OK   (cannot reconstruct; fail open)
 
 Exit codes:
@@ -72,11 +73,16 @@ import argparse
 import datetime as _dt
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
 SECTION = "BLUEPRINT SCHEMA"
+# A metadata block somewhere other than line 1: misplaced, not absent.
+DISPLACED_BLOCK_RE = re.compile(
+    r"^---[ \t]*\n(?:[A-Za-z_][\w-]*:.*\n(?:[ \t-].*\n)*)+---[ \t]*$", re.MULTILINE
+)
 HEADING_RE = re.compile(r"^##\s+(.*?)\s*$")
 
 
@@ -125,6 +131,32 @@ def split_frontmatter(content: str) -> tuple[str | None, str]:
         if lines[idx].strip() == "---":
             return "\n".join(lines[1:idx]), "\n".join(lines[idx + 1 :])
     return None, content
+
+
+def never_had_frontmatter(path: str, content: str) -> bool:
+    """True when the committed document has no metadata block either.
+
+    Such a repo records ids in the body or the registry (#3951), so the missing
+    block is not something this change did. Without git, or for an uncommitted
+    document, the answer is False and the failure stays an ERROR.
+    """
+    if DISPLACED_BLOCK_RE.search(content):
+        return False
+    target = Path(path)
+    try:
+        shown = subprocess.run(
+            ["git", "-C", str(target.parent), "show", f"HEAD:./{target.name}"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    if shown.returncode != 0:
+        return False
+    return split_frontmatter(shown.stdout)[0] is None and not DISPLACED_BLOCK_RE.search(
+        shown.stdout
+    )
 
 
 def collect_sections(body: str) -> dict[str, int]:
@@ -395,13 +427,14 @@ def main() -> int:
         if frontmatter_text is None:
             lines.append("SCHEMA_APPLICABLE=true")
             lines.append("FRONTMATTER=absent")
+            severity = "WARN" if never_had_frontmatter(source, content) else "ERROR"
             return emit(
                 section,
                 lines,
-                "ERROR",
+                severity,
                 [
                     (
-                        "ERROR",
+                        severity,
                         "frontmatter_missing",
                         "AT=/ DETAIL=no YAML frontmatter at line 1 — the document must open with a "
                         "`---` fence before any heading, so standard parsers can read it",
