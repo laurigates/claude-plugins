@@ -112,10 +112,10 @@ user how they manage them when the repo does not say.
 | `allow_squash_merge` | `true` |
 | `allow_merge_commit` | `false` (the ruleset also requires linear history) |
 | `squash_merge_commit_title` | `PR_TITLE` |
-| `squash_merge_commit_message` | `PR_BODY`; on a release-please repo only with release-please-action v5.0.2 or later, `COMMIT_MESSAGES` until then |
+| `squash_merge_commit_message` | `PR_BODY`; `COMMIT_MESSAGES` on a release-please repo whose action is older than v5.0.2 |
 
-The squash body follows `squash_merge_commit_message`. `COMMIT_MESSAGES` is the
-safer value on a release-please repo with an older action: release-please's parser threw on
+The squash body follows `squash_merge_commit_message`. `COMMIT_MESSAGES` was the
+safer value on release-please repos because release-please's parser threw on
 parentheses inside a fenced block in a `PR_BODY` squash body and silently
 dropped every commit in the range (found in laurigates/.github#40). The upstream fix,
 googleapis/release-please#2936, shipped in release-please 17.12.0, which
@@ -137,7 +137,7 @@ default branch**, and the merge method decides which text becomes those commits.
 | Method | Commits on `main` | Subject comes from | Body comes from | PR title matters? | PR body matters? |
 |--------|-------------------|--------------------|-----------------|-------------------|------------------|
 | **Squash** (`PR_TITLE` / `PR_BODY`) | 1 | PR title (+ ` (#N)`) | PR body | **Yes — decides type/bump** | **Yes — parsed for footers** |
-| **Squash** (`PR_TITLE` / `COMMIT_MESSAGES`, release-please repos on an older action) | 1 | PR title (+ ` (#N)`) | Concatenated commit messages | **Yes — decides type/bump** | No (commit messages are used, footers included) |
+| **Squash** (`PR_TITLE` / `COMMIT_MESSAGES`) | 1 | PR title (+ ` (#N)`) | Concatenated commit messages | **Yes — decides type/bump** | No (commit messages are used, footers included) |
 | Squash, GitHub default settings (`COMMIT_OR_PR_TITLE` / `COMMIT_MESSAGES`) | 1 | PR title, **or the lone commit's subject when the PR has one commit** | Concatenated commit messages | Only for multi-commit PRs | No (commit messages are used) |
 | **Rebase** | N (one per PR commit) | Each commit's subject | Each commit's body | **No** | **No** |
 | Merge commit | N + `Merge pull request #N …` | Each commit's subject | Each commit's body | No (merge commit is non-conventional, ignored) | No |

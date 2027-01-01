@@ -22,7 +22,13 @@ A wrong scope mislabels every package the commit touched: `code-quality-plugin`
 
 ## Squash commit message setting
 
-This repo squashes with `PR_BODY`, set in laurigates/gitops `main.tf`, so the PR
-body lands verbatim. It used `COMMIT_MESSAGES` until release-please-action
-shipped the fix for laurigates/.github#40, where a code fence in a PR body made
-release-please drop the release without an error.
+This repo squashes with `PR_BODY`: the PR body lands verbatim as the commit
+body. Until late 2026 laurigates/gitops set `COMMIT_MESSAGES` on every
+release-please repo, because release-please's parser dropped commits on some
+bodies (laurigates/.github#40). The fix reached release-please-action in v5.0.2,
+and laurigates/gitops#318 tracked the switch. Read on 2027-01-01, ten laurigates
+repos, release-please ones included, all had `PR_BODY`. Read the live value with:
+
+```bash
+gh api repos/{owner}/{repo} --jq .squash_merge_commit_message
+```

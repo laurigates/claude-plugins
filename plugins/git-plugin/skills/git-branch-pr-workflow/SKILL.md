@@ -1,6 +1,6 @@
 ---
 created: 2025-12-16
-modified: 2026-12-23
+modified: 2027-01-01
 reviewed: 2026-12-23
 name: git-branch-pr-workflow
 description: "Branch management and PR workflows — git switch/restore, GitHub MCP. Use when creating branches, opening PRs, or working with feature branches."
@@ -204,7 +204,7 @@ Use conventional commit format in PR titles:
 ### PR Body Template
 
 Write the body as a commit body. On repos whose `squash_merge_commit_message`
-is `PR_BODY` (every laurigates repo except the release-please ones, see
+is `PR_BODY` (the recommended value, see
 [merge-strategies.md](../github-pr-title/merge-strategies.md#repo-settings)), a
 squash-merged PR's body becomes the commit body. No headings,
 checklists or HTML comments:

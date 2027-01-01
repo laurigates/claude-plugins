@@ -62,8 +62,8 @@ WORK="$(mktemp -d)" || { echo "FATAL: mktemp failed" >&2; exit 1; }
 [ -n "$WORK" ] && [ -d "$WORK" ] || { echo "FATAL: bad mktemp dir" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
-run() { # <kind> <file>
-    uv run --quiet --script "$CHECKER" --kind "$1" --file "$2" 2>&1
+run() { # <kind> <file> [extra args]
+    uv run --quiet --script "$CHECKER" --kind "$1" --file "$2" "${@:3}" 2>&1
 }
 
 has_issue() { # <output> <substring> -- literal, never a regex
@@ -190,6 +190,57 @@ out="$(run adr "$WORK/below.md")"
 has_issue "$out" "frontmatter_missing" \
     && ok "defect 3: a metadata block below the H1 is rejected" \
     || notok "defect 3: a block below the H1 must be rejected -- got: $out"
+
+# ==========================================================================
+# #3992: a document that never had frontmatter warns; losing it is an ERROR
+# ==========================================================================
+legacy="$WORK/legacy"
+mkdir -p "$legacy"
+printf '# ADR-0001: Old\n\n**ID:** ADR-0001\n\n---\n\n## Context\n' > "$legacy/old.md"
+cp "$WORK/good.md" "$legacy/had.md"
+cp "$WORK/below.md" "$legacy/below.md"
+git -C "$legacy" init -q
+git -C "$legacy" add -A
+git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qm init
+printf '\nOne more line.\n' >> "$legacy/old.md"
+printf '# ADR-0099: Title\n' > "$legacy/had.md"
+printf '# ADR-0002: New\n' > "$legacy/new.md"
+for case in "old WARN" "had ERROR" "below ERROR" "new ERROR"; do
+    doc="${case% *}"
+    want="${case#* }"
+    got="$(severity_of "$(run adr "$legacy/$doc.md")" "frontmatter_missing")"
+    [ "$got" = "$want" ] \
+        && ok "#3992: frontmatter_missing on $doc.md is $want" \
+        || notok "#3992: frontmatter_missing on $doc.md must be $want -- got: '$got'"
+done
+# In CI the change is already in HEAD, so the commit gate must not ask HEAD.
+git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qam "drop the block"
+for case in "WARN" "ERROR --strict"; do
+    read -r want flag <<<"$case"
+    got="$(severity_of "$(run adr "$legacy/had.md" ${flag:+"$flag"})" "frontmatter_missing")"
+    [ "$got" = "$want" ] \
+        && ok "#3992: a committed removal is $want ${flag:-at edit time}" \
+        || notok "#3992: a committed removal must be $want ${flag:-at edit time} -- got: '$got'"
+done
+mkdir -p "$legacy/docs/adrs"
+cp "$legacy/old.md" "$legacy/docs/adrs/0001-old.md"
+git -C "$legacy" add docs
+git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qm docs
+# A subdirectory, because that is where GIT_DIR misleads `git -C`.
+git -C "$legacy" worktree add -q "$WORK/legacy-wt" >/dev/null 2>&1
+got="$(GIT_DIR="$legacy/.git/worktrees/legacy-wt" run adr "$WORK/legacy-wt/docs/adrs/0001-old.md")"
+[ "$(severity_of "$got" "frontmatter_missing")" = "WARN" ] \
+    && ok "#3992: the lookup works with the GIT_DIR git exports in a linked worktree" \
+    || notok "#3992: GIT_DIR of a linked worktree must not hide the committed version -- got: $got"
+if command -v uv >/dev/null 2>&1; then
+    gate="${HOOK_DIR}/validate-frontmatter.sh"
+    (cd "$legacy" && bash "$gate" docs/adrs/0001-old.md) >/dev/null 2>&1 \
+        && ok "#3992: the edit-time hook passes a document that never had frontmatter" \
+        || notok "#3992: the edit-time hook must pass a document that never had frontmatter"
+    (cd "$legacy" && bash "$gate" --strict docs/adrs/0001-old.md) >/dev/null 2>&1 \
+        && notok "#3992: the commit gate must fail on a committed document without frontmatter" \
+        || ok "#3992: the commit gate fails on a committed document without frontmatter"
+fi
 
 # ==========================================================================
 # Severity lives in the schema, not the hook

@@ -1,7 +1,7 @@
 ---
 created: 2026-05-11
 modified: 2026-11-24
-reviewed: 2026-07-29
+reviewed: 2027-01-01
 ---
 
 # `gh --json` Field Names

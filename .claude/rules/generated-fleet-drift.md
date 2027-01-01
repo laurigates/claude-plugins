@@ -1,7 +1,7 @@
 ---
 created: 2026-07-31
-modified: 2026-07-31
-reviewed: 2026-07-31
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - "**/*fleet*"
   - "**/*scaffold*"
@@ -67,6 +67,10 @@ each instance against its own declaration** rather than against the template.
 [subfamily]
 comfyui-sampler-info = "info"   # now checkable: its icon AND banner must be blue
 ```
+
+For a file compared as a whole, `[[accepted]]` declares one instance's own
+difference with its reason and a fingerprint of the changed lines. The row comes
+back when the difference changes, so acceptance does not turn the check off.
 
 An instance missing from the declaration is an **ERROR**, not a skip — otherwise
 a new instance silently opts out of the check.

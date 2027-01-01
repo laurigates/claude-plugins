@@ -1,7 +1,7 @@
 ---
 created: 2026-05-14
-modified: 2026-10-22
-reviewed: 2026-07-04
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - "**/*.sh"
   - "scripts/**"
@@ -151,8 +151,7 @@ ISSUE_COUNT=0
 === END SETTINGS FILES ===
 ```
 
-With issues, in the shape the contract requires (the health-check
-scripts predate `REASON=`):
+With issues, in the shape the contract requires:
 
 ```
 === HOOKS CONFIGURATION ===
