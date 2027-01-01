@@ -674,8 +674,8 @@ def main(argv: list[str]) -> int:
                 json.dump(pr, f, indent=1)
         d = decide(pr, files_for)
         # Lint the body only where it lands: a squash, on a repo whose squash
-        # body is the PR body (gitops sets COMMIT_MESSAGES on release-please
-        # repos), of a human PR (a bot regenerates its own body).
+        # body is the PR body (squash_merge_commit_message: PR_BODY), of a
+        # human PR (a bot regenerates its own body).
         squash_body = pr.get("squashMergeCommitMessage") or "PR_BODY"
         lands = d.method == "squash" and d.rule != 2 and squash_body == "PR_BODY"
         lint = lint_body(pr) if lands else {}
