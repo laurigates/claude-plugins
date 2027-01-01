@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1493,6 +1494,63 @@ def test_redact_cuts_tokens_and_keeps_git_shas():
         assert redact(kept) == kept, redact(kept)
     once = redact(f"{GH_TOKEN_40} {GIT_SHA}")
     assert redact(once) == once
+
+
+def _with_gitleaks(script: str | None, evidence: str) -> tuple[str, str]:
+    """redact_events() with PATH holding only ``script`` as gitleaks (None: no
+    gitleaks). Returns (redacted evidence, redactor)."""
+    mod = _parser_module()
+    events = [{"evidence": evidence}]
+    old = os.environ["PATH"]
+    with tempfile.TemporaryDirectory() as tmp:
+        if script is not None:
+            exe = Path(tmp) / "gitleaks"
+            exe.write_text(f"#!{sys.executable}\n{script}", encoding="utf-8")
+            exe.chmod(0o755)
+        os.environ["PATH"] = tmp
+        try:
+            used = mod.redact_events(events)
+        finally:
+            os.environ["PATH"] = old
+    return events[0]["evidence"], used
+
+
+LONG_NAME = "test_evidence_budget_reaches_hook_tail"  # 38 characters
+
+
+def test_gitleaks_findings_are_cut_and_names_stay_readable():
+    """A secret only gitleaks recognises goes; a 38-character name stays."""
+    assert 32 <= len(LONG_NAME) <= 40
+    report = (
+        "import json, sys\nsys.stdin.read()\n"
+        "print(json.dumps([{'Secret': 'hunter2-hunter2'}]))\n"
+    )
+    out, used = _with_gitleaks(
+        report, f"password=hunter2-hunter2 in {LONG_NAME} with {GH_TOKEN_40}"
+    )
+    assert used == "gitleaks"
+    assert "hunter2" not in out and GH_TOKEN_40[6:] not in out, out
+    assert LONG_NAME in out, out
+    out, _ = _with_gitleaks("print('[]')\n", "q7" * 25)
+    assert out == "q7q7q7…", out
+
+
+def test_missing_or_failing_gitleaks_redacts_strictly():
+    for script in (None, "raise SystemExit(2)\n", "print('not json')\n"):
+        out, used = _with_gitleaks(script, f"{LONG_NAME} {GIT_SHA}")
+        assert used == "patterns", script
+        assert LONG_NAME not in out and GIT_SHA in out, out
+
+
+def test_installed_gitleaks_accepts_the_flags():
+    """The stubs above accept any flag; the real binary does not."""
+    mod = _parser_module()
+    if shutil.which("gitleaks") is None:
+        print("  SKIP: gitleaks is not installed")
+        return
+    token = "ghp" + "_" + "Zx9Kq2Lw7R" + "t4Vb8Nm3Hs" + "6Jd1Fg5Pc0YaUeIo"
+    assert mod.gitleaks_secrets(f"see {token} end") == [token]
+    assert mod.gitleaks_secrets(f"see {LONG_NAME} end") == []
 
 
 def test_token_at_the_evidence_limit_is_redacted():
