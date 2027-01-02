@@ -25,7 +25,7 @@ first match wins:
 | 5 | Any `fixup!`, `squash!` or `amend!` subject, or a review-churn subject: `address review`, `review findings`, `review gaps`, `review issues`, `after/from/per (code) review`, `apply suggestion`, `wip` (case-insensitive, anywhere in the subject) | squash | The churn would land as its own commits |
 | 6 | Any non-conventional subject | squash | release-please silently skips non-conventional commits |
 | 7 | Every commit has the same `(type, scope)` | squash | Single concern; one commit says it |
-| 8 | In-PR correction: a later commit (a) of type `fix`, `style`, `chore`, `refactor`, `test` or `docs` touches only files an earlier commit in the PR already changed, or (b) is a `fix` with the same scope as earlier commits that already changed at least half of its files. Neither (a) nor (b) counts the files every fix touches by convention: `docs/regression-ledger.md`, a top-level `<dir>/README.md`, and any path `.gitattributes` marks `merge=union`. A PR over 50 commits also squashes, because file overlap is not checked past 50 | squash | A fix to code not yet on `main` would become a phantom changelog line. `docs` counts too (#4127): a commit that touches only files this PR already changed is read as a correction, not a second concern. Without the convention-file exclusion, two independent same-scope fixes that each add a ledger row and a README line share half their files and read as a fixup (#3373) |
+| 8 | In-PR correction: a later commit (a) of type `fix`, `style`, `chore`, `refactor`, `test` or `docs` touches only files an earlier commit in the PR already changed, or (b) is a `fix` with the same scope as earlier commits that already changed at least half of its files. Neither (a) nor (b) counts the files every fix touches by convention: `docs/regression-ledger.md` and the files of `docs/regression-ledger/`, a `<dir>/README.md` at the top level or in `plugins/`, and any path `.gitattributes` marks `merge=union`. A PR over 50 commits also squashes, because file overlap is not checked past 50 | squash | A fix to code not yet on `main` would become a phantom changelog line. `docs` counts too (#4127): a commit that touches only files this PR already changed is read as a correction, not a second concern. Without the convention-file exclusion, two independent same-scope fixes that each add a ledger row and a README line share half their files and read as a fixup (#3373) |
 | 9 | Otherwise | rebase | Two or more clean, independent conventional commits |
 
 Rules 4, 5 and 8 are heuristics calibrated against the last 400 merged
@@ -37,6 +37,12 @@ at least one of those 14 to rebase: PR #3132, whose correction re-placed a
 ledger row an earlier commit added. Adding `docs` to (a)
 (#4127) moves PR #3108 to squash. A `merge:*` label overrides a call you
 disagree with.
+
+A second look at the 914 human-authored PRs merged from 2026-10-26 to
+2026-12-31 in eight repos found the script and the merge method agreeing on 861
+(table in #3234). Most differences are PRs rebased although rule 8 had named a
+correction (28). Rule 4 decided 336, nearly all of them for merges of `main`
+into the branch.
 
 ### Running it
 

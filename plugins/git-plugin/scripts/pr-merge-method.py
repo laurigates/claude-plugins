@@ -64,7 +64,9 @@ METHOD_FILE = ".github/merge-method"
 # plugin's top-level README. Rule 8 leaves them, and any merge=union path from
 # .gitattributes, out of its overlap count, or two independent same-scope fixes
 # share half their files and read as a fixup.
-CONVENTION_FILE = re.compile(r"^(docs/regression-ledger\.md|[^/]+/README\.md)$")
+CONVENTION_FILE = re.compile(
+    r"^(docs/regression-ledger(\.md|/[^/]+\.md)|(plugins/)?[^/]+/README\.md)$"
+)
 UNION_ATTR = re.compile(r"(^|\s)merge=union(\s|$)")
 
 CONVENTIONAL = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?!?: \S")
