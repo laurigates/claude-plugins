@@ -283,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "1.19.0",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -982,7 +982,7 @@
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
       "description": "Rust development - clippy, testing, coverage, dependencies, releases",
-      "version": "2.0.0",
+      "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"
       },
