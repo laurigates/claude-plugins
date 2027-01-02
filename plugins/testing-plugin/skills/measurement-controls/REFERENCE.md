@@ -36,6 +36,16 @@ broken in a way that still produces numbers.
   first run's output. Disable the cache, or gate on wall time: a re-run under
   half its twin's time is VACUOUS.
 
+## An AI judge that passed the broken case
+
+Observed 2026-12
+(Suno's `audio-listen`, judging game-music loop seams): one run flagged 5
+of 6 seams. A re-run with a hidden uncut slice and a deliberately broken
+splice rated all 8 "natural", the broken one included. The same listener's
+speech transcriptions held up when cross-checked. The loops were accepted
+on construction (whole-bar length at a measured tempo) and left for a human
+to check by ear.
+
 ## Build-time checks that silently cannot fail
 
 Extends SKILL.md § 1.
