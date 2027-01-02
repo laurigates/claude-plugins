@@ -1803,7 +1803,7 @@ check_skill_body() {
       done
     fi
 
-    # Regression: github-actions-auth-security must document the GitHub Actions
+    # Regression: github-actions-hardening must document the GitHub Actions
     # script-injection mitigation (distinct from Claude *prompt* injection):
     # untrusted run-context values bound to an intermediate `env:` variable and
     # referenced as a quoted shell variable, never interpolated `${{ … }}`
@@ -1812,7 +1812,7 @@ check_skill_body() {
     # that "tightens" the security section and drops the env-var indirection
     # example would silently restore the injection footgun, so assert both the
     # section heading and the concrete corrected-pattern token survive.
-    if [ "$skill_name" = "github-actions-auth-security" ]; then
+    if [ "$skill_name" = "github-actions-hardening" ]; then
       for token in "Script Injection" "PR_TITLE"; do
         if ! grep -qF "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain script-injection token '${token}' (env-var indirection for untrusted workflow input — see .claude/rules/github-actions-security.md)")
