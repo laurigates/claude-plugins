@@ -128,8 +128,9 @@ for h in pi opencode; do
   else
     check "opencode: adapter and scope" "[[\"file://$market/adapters/opencode/index.ts\",[\"git-plugin\"]]]" \
       "$(conf opencode '[.plugin[] | [.[0], .[1].plugins]]')"
-    check "opencode: bypass, adapter replaces the skill tool" '{"*":"allow","skill":"deny"}' "$(conf opencode .permission)"
+    check "opencode: bypass, adapter replaces the skill tool, no subagents" '{"*":"allow","task":"deny","skill":"deny"}' "$(conf opencode .permission)"
     check "opencode: effort" "yes yes" "$(logged $'ARG\t--variant') $(logged $'ARG\thigh')"
+    check "opencode: no title request" '{"title":{"disable":true}}' "$(conf opencode .agent)"
     check "opencode: no npm install at start" "yes" "$(logged npm_config_registry=http://127.0.0.1:9)"
   fi
 
@@ -137,6 +138,7 @@ for h in pi opencode; do
   run "$h" --model stub/m
   check "$h baseline: exit" "0" "$rc"
   check "$h baseline: no adapter" "no" "$(grep -rqF adapters/ "$log" "$homes" && echo yes || echo no)"
+  [ "$h" = opencode ] && check "opencode baseline: no subagents" '{"*":"allow","task":"deny"}' "$(conf opencode .permission)"
   check "$h baseline: meta" "null" "$(jq -c .adapter "$run_dir/rollout-meta.json")"
 
   echo "=== TEST: $h cut-offs ==="
@@ -170,7 +172,7 @@ done
 echo "=== TEST: OpenCode's own permission defaults ==="
 make_cli opencode "FAKE_CLAUDE_FIXTURE=$fixtures/stream-opencode-skill.jsonl"
 run opencode --model stub/m --plugin-dir "$plugin" --permission default
-check "default: the checkout is readable, --auto is off" "{\"external_directory\":{\"$market/**\":\"allow\"},\"skill\":\"deny\"} no" \
+check "default: the checkout is readable, --auto is off" "{\"external_directory\":{\"$market/**\":\"allow\"},\"task\":\"deny\",\"skill\":\"deny\"} no" \
   "$(conf opencode .permission) $(logged $'ARG\t--auto')"
 
 echo "=== TEST: usage errors ==="

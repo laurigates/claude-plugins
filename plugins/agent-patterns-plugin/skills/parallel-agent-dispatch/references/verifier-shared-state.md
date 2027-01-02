@@ -118,7 +118,7 @@ None was dishonest. Each is the ordinary failure of checking your own work.
   it. Every mutation after the first then runs against a tree containing no fix
   at all, goes red for that reason, and reads exactly like a test with teeth.
   Restore from a snapshot taken with the fix in place. Run each mutation through
-  `teeth-check.py` from `testing-plugin:mutation-testing`, which takes that
+  `teeth-check.py` from `testing-plugin:test-teeth-check`, which takes that
   snapshot, makes the change, runs the gate, and restores the file on every exit
   path (gate pass, gate fail, gate killed, script interrupted):
 

@@ -14,7 +14,7 @@ allowed-tools: Bash(gh pr view *), Read, Write, Edit, Grep, Glob, WebFetch, mcp_
 
 | Use this skill when... | Use the linked sibling instead when... |
 |---|---|
-| Designing a new `anthropics/claude-code-action@v1` workflow (PR review, issue triage, CI auto-fix) | Configuring the auth method or hardening permissions — see github-actions-auth-security |
+| Designing a new `anthropics/claude-code-action@v1` workflow (PR review, issue triage, CI auto-fix) | Configuring the auth method — see github-actions-claude-auth; hardening permissions — see github-actions-hardening |
 | Choosing trigger events (`issue_comment`, `pull_request`, `workflow_run`) and `if:` guards | Wiring MCP servers and `--allowedTools` patterns — see github-actions-mcp-config |
 | Adding path filters, custom trigger phrases, or external-contributor flows | Debugging a failing workflow run — see github-actions-inspection |
 | Authoring the `prompt:` block (review focus areas, triage labelling, auto-fix instructions) | Building a self-hosted reusable auto-fix workflow — see github-workflow-auto-fix `--reusable` |
@@ -230,4 +230,4 @@ covering code standards, workflow, commit messages, testing and security is in
 - The actor does not have write access: see `allowed_non_write_users` in the automation patterns
 - Check the job's `permissions:` (contents, pull-requests, issues) and branch protection rules
 
-For advanced configuration including MCP servers, tool permissions, and authentication methods, see the github-actions-mcp-config and github-actions-auth-security skills.
+For advanced configuration including MCP servers, tool permissions, and authentication methods, see the github-actions-mcp-config, github-actions-hardening and github-actions-claude-auth skills.

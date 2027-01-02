@@ -1,0 +1,76 @@
+[project]
+name = "{{ project-name }}"
+description = "{{ description }}"
+version = "0.1.0"
+license = { text = "MIT" }
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "{{ author_name }}" }]
+keywords = ["comfyui", "comfyui-nodes", "ui", "picker", "mobile", "touch"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: JavaScript",
+    "Topic :: Multimedia :: Graphics",
+]
+
+# {% if shape == "gesture" -%}
+Floor tied to the modern Vue canvas/pointer model.
+{%- elsif shape == "shim" -%}
+Floor tied to the registerExtension boolean-settings API.
+{%- elsif shape == "standalone" -%}
+Floor tied to the Touch Tools hub API (`makeHubEntry` / `installHubButton` / `registerHubEntry`), added in kit 0.11.0.
+{%- else -%}
+Floor tied to widget.onPointerDown availability.
+{%- endif %} {% if variant == "backend" -%}
+Backend uses ComfyUI-bundled libs only (aiohttp, folder_paths, server).
+{%- else -%}
+Frontend-only pack — no runtime Python deps.
+{%- endif %}
+dependencies = [
+    "comfyui-frontend-package>=1.40.0",
+]
+
+[project.urls]
+Repository = "https://github.com/{{ publisher }}/{{ project-name }}"
+Issues = "https://github.com/{{ publisher }}/{{ project-name }}/issues"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.11",
+    "pytest>=8",
+    "pre-commit>=4",
+    # tests/test_publish_hygiene.py mirrors comfy-cli's .comfyignore matching
+    "pathspec>=0.12",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+{% if variant == "backend" %}# importlib mode avoids pytest treating the pack-root __init__.py
+# (with its relative import) as a discovered package.
+addopts = "--import-mode=importlib"
+{% endif %}
+[tool.comfy]
+PublisherId = "{{ publisher }}"
+DisplayName = "{{ display_name }}"
+# Registry display assets. The registry fetches these by URL from the repo's
+# default branch, so the PNGs must exist at the repo root on `main`. The scaffold
+# ships icon.svg / banner.svg (source form); run `just assets` (rsvg-convert) to
+# rasterize them to icon.png / banner.png and commit those before publishing.
+Icon = "https://raw.githubusercontent.com/{{ publisher }}/{{ project-name }}/main/icon.png"
+Banner = "https://raw.githubusercontent.com/{{ publisher }}/{{ project-name }}/main/banner.png"
+# The built frontend (web/dist/) is committed (tracked) — emitted by `bun run build`.
+# publish-node-action honors [tool.comfy] includes to force-add otherwise-
+# ignored paths into the published tarball. See ADR-0001.
+includes = ["web/dist"]

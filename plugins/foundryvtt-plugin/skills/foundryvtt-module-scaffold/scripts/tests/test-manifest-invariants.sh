@@ -11,13 +11,13 @@
 # proves the gate that closes that hole actually fires.
 #
 # SEMANTIC, not syntactic (the #1417 lesson): it EXECUTES the generator and
-# `--verify` against real trees rather than grepping scaffold.py for the text of
-# a check. Both halves are asserted — that each defect is reported as an ERROR
+# verify-module.py against real trees rather than grepping the script for the
+# text of a check. Both halves are asserted — that each defect is reported as an ERROR
 # with exit 1 (the gate has teeth), AND that a satisfied module reports
 # STATUS=OK with exit 0 (a gate hardwired to ERROR would pass the first half
 # alone).
 #
-# Requires python3; SKIPs cleanly when it is unavailable.
+# Requires python3 and cargo-generate; SKIPs when either is unavailable.
 
 set -uo pipefail
 
@@ -27,8 +27,9 @@ set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
-TEMPLATE_TEST="${SCRIPT_DIR}/../../../../templates/foundryvtt-module/tests/manifest.test.ts"
+VERIFY="${SCRIPT_DIR}/../verify-module.py"
+# shellcheck source=lib-generate.sh
+. "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -42,12 +43,9 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
+require_generator
+if [ ! -f "$VERIFY" ]; then
+    echo "FAIL: verify-module.py not found at $VERIFY" >&2
     exit 1
 fi
 
@@ -62,22 +60,19 @@ MODULE_NAME="foundryvtt-verify-probe"
 MODULE_ID="verify-probe"
 
 scaffold() { # scaffold <parent-dir> <variant>
-    python3 "$SCAFFOLD" \
-        --name "$MODULE_NAME" --display "Verify Probe" \
-        --desc "A module used to prove the finishing-pass gate fires." \
-        --variant "$2" --dir "$1" >"${1}/scaffold.log" 2>&1
+    generate "$1" "$MODULE_NAME" "$2" >"${1}/scaffold.log" 2>&1
 }
 
 VERIFY_OUT=""
 VERIFY_RC=0
 run_verify() { # run_verify <module-dir>
-    VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$1" 2>&1)"
+    VERIFY_OUT="$(python3 "$VERIFY" "$1" 2>&1)"
     VERIFY_RC=$?
 }
 
 # Here-strings, not pipes: `grep -m1` closes stdin on the first match, which
 # under `pipefail` would report the pipeline as 141 even on a hit.
-field() { # field <KEY> — the value of KEY= in the last --verify output
+field() { # field <KEY> — the value of KEY= in the last verify-module.py output
     grep -m1 "^${1}=" <<<"$VERIFY_OUT" | cut -d= -f2-
 }
 
@@ -98,24 +93,13 @@ echo "=== SCAFFOLD ==="
 
 mkdir -p "${WORK}/pristine"
 if ! scaffold "${WORK}/pristine" basic; then
-    echo "FAIL: scaffold.py failed" >&2
+    echo "FAIL: the template did not generate" >&2
     tail -5 "${WORK}/pristine/scaffold.log" >&2
     exit 1
 fi
 PRISTINE="${WORK}/pristine/${MODULE_NAME}"
 check "emits tests/manifest.test.ts" "yes" \
     "$([ -f "${PRISTINE}/tests/manifest.test.ts" ] && echo yes || echo no)"
-
-# The emitted test carries no template placeholders, so the cargo-generate port
-# must ship a byte-identical copy. test-template-parity.sh cannot see this while
-# cargo-generate is unavailable (it SKIPs), and the file is exactly the kind that
-# would drift unnoticed.
-if [ -f "$TEMPLATE_TEST" ]; then
-    check "cargo-generate template ships the identical test" "identical" \
-        "$(diff -q "${PRISTINE}/tests/manifest.test.ts" "$TEMPLATE_TEST" >/dev/null 2>&1 && echo identical || echo diverged)"
-else
-    check "cargo-generate template ships the test" "present" "absent"
-fi
 
 echo "=== EMITTED WORKFLOWS (no repo-local Renovate runner, #2708) ==="
 
@@ -124,26 +108,24 @@ echo "=== EMITTED WORKFLOWS (no repo-local Renovate runner, #2708) ==="
 # laurigates-renovate, and Renovate finds its dependency dashboard only among
 # issues its own identity created, so every module carried two dashboards
 # indefinitely. Fixed for the ComfyUI fleet on 2026-08-16 and for this repo in
-# #2707; this pins the foundry generator to match. renovate.json is what the
+# #2707; this pins the foundry template to match. renovate.json is what the
 # surviving App reads, so it must STILL be emitted.
 emitted() { # emitted <path-relative-to-module> -> present|absent
     [ -f "${PRISTINE}/$1" ] && echo present || echo absent
 }
 check "no renovate.yml workflow emitted" "absent" "$(emitted .github/workflows/renovate.yml)"
 # Guard integrity: without these, the absence check above would also pass
-# against a generator that stopped writing .github/ (or anything) at all.
+# against a template that stopped writing .github/ (or anything) at all.
 check "renovate.json still emitted" "present" "$(emitted renovate.json)"
 check "ci.yml still emitted" "present" "$(emitted .github/workflows/ci.yml)"
 check "release-please.yml still emitted" "present" "$(emitted .github/workflows/release-please.yml)"
 
 echo "=== UTC DATES (#2804) ==="
 
-# scaffold.py must stamp the UTC date, as cargo-generate's `system::date()`
-# does. test-template-parity.sh asserts the two agree, but it SKIPs wherever
-# cargo-generate is absent, so this half runs on python3 alone. Kiritimati
-# (UTC+14) and Etc/GMT+12 (UTC-12) are 26 hours apart: at any hour at least one
-# of them is on a different calendar day from UTC, so a local-date regression
-# fails here whenever the test runs.
+# The ADR date and the LICENSE year come from `system::date()` in the template's
+# pre-hook, which is UTC. Kiritimati (UTC+14) and Etc/GMT+12 (UTC-12) are 26 hours
+# apart: at any hour at least one of them is on a different calendar day from UTC,
+# so a switch to the local date fails here whenever the test runs.
 check "TZ pair resolves to different local dates (tzdata present)" "differ" \
     "$([ "$(TZ=Pacific/Kiritimati date +%F)" != "$(TZ=Etc/GMT+12 date +%F)" ] && echo differ || echo same)"
 
@@ -166,52 +148,6 @@ for tz in Pacific/Kiritimati Etc/GMT+12; do
     check "TZ=${tz}: ADR date is the UTC date" "$utc_day_before" "$adr_date"
     check "TZ=${tz}: LICENSE year is the UTC year" "$utc_year_before" "$license_year"
 done
-
-echo "=== RENOVATE SEES EVERY SCAFFOLD PIN ==="
-
-# scaffold.py's *_VERSION constants duplicate the template's package.json pins,
-# and test-template-parity.sh fails the moment they differ. Renovate's npm
-# manager bumps only package.json; the constants are bumped by the scaffold.py
-# regex customManager in renovate.json, keyed on a `# renovate:` comment above
-# each one. A constant added without that comment, or a manager pattern that
-# stops matching the path, would let the next bump break parity again. So this
-# applies renovate.json's own patterns to scaffold.py and requires every
-# constant to be extracted, under the depName and value package.json uses.
-RENOVATE_JSON="${SCRIPT_DIR}/../../../../../../renovate.json"
-TEMPLATE_PKG="${SCRIPT_DIR}/../../../../templates/foundryvtt-module/package.json"
-renovate_view="$(python3 - "$RENOVATE_JSON" "$SCAFFOLD" "$TEMPLATE_PKG" <<'PY'
-import json, re, sys
-from pathlib import Path
-
-renovate, scaffold, pkg = (Path(p).resolve() for p in sys.argv[1:4])
-rel = str(scaffold.relative_to(renovate.parent))
-src = scaffold.read_text()
-
-def js_to_py(rx):  # named groups only differ in syntax
-    return rx.replace("(?<", "(?P<")
-
-extracted = {}
-for mgr in json.loads(renovate.read_text()).get("customManagers", []):
-    if not any(re.search(p.strip("/"), rel) for p in mgr.get("managerFilePatterns", [])):
-        continue
-    for ms in mgr["matchStrings"]:
-        for m in re.finditer(js_to_py(ms), src):
-            extracted[m.group("depName")] = m.group("currentValue")
-
-constants = re.findall(r'^[A-Z_]+_VERSION = "', src, re.M)
-dev = json.loads(pkg.read_text())["devDependencies"]
-print(f"CONSTANTS={len(constants)}")
-print(f"EXTRACTED={len(extracted)}")
-print("MATCHES_TEMPLATE=" + ("yes" if extracted == dev else f"no extracted={extracted} template={dev}"))
-PY
-)"
-check "scaffold.py declares version constants" "yes" \
-    "$([ "$(grep -m1 '^CONSTANTS=' <<<"$renovate_view" | cut -d= -f2)" -gt 0 ] 2>/dev/null && echo yes || echo no)"
-check "renovate.json extracts every scaffold.py version constant" \
-    "$(grep -m1 '^CONSTANTS=' <<<"$renovate_view" | cut -d= -f2)" \
-    "$(grep -m1 '^EXTRACTED=' <<<"$renovate_view" | cut -d= -f2)"
-check "extracted pins equal the template's devDependencies" "yes" \
-    "$(grep -m1 '^MATCHES_TEMPLATE=' <<<"$renovate_view" | cut -d= -f2-)"
 
 echo "=== FRESH SCAFFOLD (no ERROR by construction) ==="
 
@@ -314,15 +250,13 @@ check "dev server answers for the built entry" "yes" \
 echo "=== TEXT VALUES: quoting ==="
 
 mkdir -p "${WORK}/quotes"
-python3 "$SCAFFOLD" --name foundryvtt-gm --display "GM's Tools" --desc "The GM's." \
-    --dir "${WORK}/quotes" >/dev/null 2>&1
+generate "${WORK}/quotes" foundryvtt-gm basic "GM's Tools" "The GM's." >/dev/null 2>&1
 check "apostrophe in the title stays valid TypeScript" 'export const MODULE_TITLE = "GM'"'"'s Tools";' \
     "$(grep MODULE_TITLE "${WORK}/quotes/foundryvtt-gm/src/constants.ts")"
-python3 "$SCAFFOLD" --name foundryvtt-dq --display 'The "X"' --desc "d" \
-    --dir "${WORK}/quotes" >/dev/null 2>&1
-check "a double quote is refused (it would break module.json)" "2" "$?"
-check "nothing is written for it" "absent" \
-    "$([ -e "${WORK}/quotes/foundryvtt-dq" ] && echo present || echo absent)"
+generate "${WORK}/quotes" foundryvtt-dq basic 'The "X"' "d" >/dev/null 2>&1
+check "a double quote is refused (it would break module.json)" "1" "$?"
+check "no file is written for it" "0" \
+    "$(find "${WORK}/quotes/foundryvtt-dq" -type f 2>/dev/null | wc -l | tr -d ' ')"
 
 echo "=== SUMMARY ==="
 echo "PASS_COUNT=${pass}"

@@ -5,7 +5,7 @@ allowed-tools: Bash(bash scripts/check-docs-index.sh *), Bash(d2 *), Bash(tmp/d2
 argument-hint: (no args)
 created: 2026-06-13
 modified: 2026-11-07
-reviewed: 2026-06-13
+reviewed: 2027-01-01
 metadata:
   internal: true
 ---

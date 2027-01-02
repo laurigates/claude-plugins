@@ -1,7 +1,7 @@
 ---
 created: 2026-02-14
-modified: 2026-12-29
-reviewed: 2026-08-07
+modified: 2027-01-01
+reviewed: 2027-01-01
 ---
 
 # Conventional Commits Standards
@@ -61,23 +61,23 @@ correction, a bot or release PR).
 
 | Method | release-please reads | PR title | PR body |
 |--------|---------------------|----------|---------|
-| Squash | One commit: title as subject, the branch commits' messages as body (this repo's `squash_merge_commit_message` is `COMMIT_MESSAGES`) | Decides the bump | Ignored here; parsed on `PR_BODY` repos, where `BREAKING CHANGE:`, `Release-As:`, and footer lines like `fix(x): …` all take effect |
+| Squash | One commit: title as subject, the PR body as body (`squash_merge_commit_message` is `PR_BODY` here and in the other laurigates repos) | Decides the bump | Parsed: `BREAKING CHANGE:`, `Release-As:`, and footer lines like `fix(x): …` all take effect |
 | Rebase | Every branch commit individually | Ignored | Ignored |
 
 So every commit on a PR branch must be conventional and correctly scoped (it
 lands as-is under rebase), the PR title must be too (it lands under squash),
 and the PR body is written as a commit body (prose + footers, no checklists).
-Details, the repo settings, and post-merge repair are in the same file; the
-planned `COMMIT_MESSAGES` → `PR_BODY` switch is in
+Details, the repo settings, and post-merge repair are in the same file; when
+the squash setting changed is in
 [`docs/rules/conventional-commits.md`](../../docs/rules/conventional-commits.md).
 
 ## Issue references
 
 **Closing keywords go in the PR body, never in a commit message.** GitHub
 closes an issue when a commit carrying `close`/`fix`/`resolve` (any form) plus
-a reference lands on `main`, whatever the PR body says, and under
-`COMMIT_MESSAGES` squash every branch commit message lands in the squash body
-(#3801 closed that way under a `Refs` PR body).
+a reference lands on `main`, whatever the PR body says. A rebase merge lands
+every branch commit as it is; a `COMMIT_MESSAGES` squash carries their messages
+too (#3801 closed that way under a `Refs` PR body).
 
 | Where | Keyword | Effect |
 |-------|---------|--------|

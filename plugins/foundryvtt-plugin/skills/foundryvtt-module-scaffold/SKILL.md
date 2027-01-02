@@ -1,15 +1,15 @@
 ---
 created: 2026-06-26
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2027-01-02
+reviewed: 2027-01-02
 name: foundryvtt-module-scaffold
 description: >-
   Local files only: a new FoundryVTT v13 module tree (Vite + TS + bun + biome,
   CI, release-please), basic/app/libwrapper variants; no GitHub repo. Use when
   generating a new module's files.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scaffold.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(bun install), Bash(bun add -d fvtt-types), Bash(npm view fvtt-types *), Bash(just check *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-parity.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-manifest-invariants.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-app-biome-format.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-fleet-drift.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-biome-markdown-off.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
-args: "[--name <repo>] [--display <title>] [--desc <text>] [--variant <basic|app|libwrapper>] [--publisher <owner>] [--author <name>]"
-argument-hint: --name foundryvtt-x --display "X" --desc "…" --publisher <owner> --author "<name>"
+allowed-tools: Bash(cargo-generate generate *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/verify-module.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(bun install), Bash(bun add -d fvtt-types), Bash(npm view fvtt-types *), Bash(just check *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-smoke.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-manifest-invariants.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-app-biome-format.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-fleet-drift.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-biome-markdown-off.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
+args: "[repo-name] [title] [description] [basic|app|libwrapper]"
+argument-hint: foundryvtt-x "<title>" "<description>" [basic|app|libwrapper]
 ---
 
 # foundryvtt-module-scaffold
@@ -64,39 +64,53 @@ start from the closest one and add the rest by hand.
 
 ## How to run
 
-`scaffold.py` is stdlib-only. Run from the directory where the module should
-land (the one holding the user's other module clones), or pass `--dir`.
+The module is generated from a [cargo-generate](https://cargo-generate.github.io/cargo-generate/)
+template, [`templates/foundryvtt-module/`](../../templates/README.md). It needs
+`cargo-generate`, a Homebrew formula and a crate. When it is missing, ask the
+user to install it.
 
-Pass the repo owner and author from context (the git remote, a sibling
-module's `module.json`, or `gh api user`); the built-in defaults are one
-maintainer's account and would land in `module.json`'s
-`url`/`manifest`/`download` and `authors`:
+Run it from the directory where the module should land (the one holding the
+user's other module clones), or add `--destination <parent-dir>`. Take `<owner>`
+(the GitHub account) and `<author>` from context: the git remote, a sibling
+module's `module.json`, or `gh api user`. They end up in `module.json`'s
+`url`/`manifest`/`download` and `authors`, and in `LICENSE`.
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name foundryvtt-initiative-tweaks --display "Initiative Tweaks" --desc "Small quality-of-life tweaks to the combat initiative tracker." --publisher <owner> --author "<author>"
+cargo-generate generate --path ${CLAUDE_SKILL_DIR}/../../templates/foundryvtt-module --name foundryvtt-initiative-tweaks --vcs none --silent --define "display_name=Initiative Tweaks" --define "description=Small quality-of-life tweaks to the combat initiative tracker." --define variant=basic --define "github_owner=<owner>" --define "author_name=<author>"
 ```
 
-Add `--variant app` or `--variant libwrapper` for the other variants.
-
-Flags: `--name` (GitHub repo, e.g. `foundryvtt-x`), `--id` (Foundry module id;
-default = `--name` minus the leading `foundryvtt-`), `--display` (title),
-`--desc`, `--variant {basic,app,libwrapper}`, `--fvtt-min` / `--fvtt-verified`
-(compatibility, default `12` / `13`), `--publisher` (repo owner), `--author`,
-`--dir` (parent dir, default cwd). The text values may not contain double quotes
-or backslashes.
+| Value | Meaning |
+|-------|---------|
+| `--name` | The GitHub repo, `foundryvtt-<kebab>`. The Foundry module id is this name without the leading `foundryvtt-`. |
+| `display_name`, `description` | `module.json` `title` and `description` |
+| `variant` | `basic`, `app` or `libwrapper` |
+| `github_owner`, `author_name` | Required; there is no default |
+| `fvtt_min`, `fvtt_verified` | Optional `module.json` compatibility, default `12` and `13` |
 
 Foundry v14 is the current stable release. The templates were written for v13,
-so pass `--fvtt-verified 14` only once the module has been tested on v14.
+so add `--define fvtt_verified=14` only once the module has been tested on v14.
 
-It refuses to overwrite an existing directory.
+What to know when it fails or surprises:
 
-### Verifying a module (`--verify`)
+- **Keep `--silent`.** Without it every missing value, optional ones included,
+  is prompted for, and with no terminal that fails with `not a terminal`. With it, a missing
+  required value is an error that names the value.
+- **A value may not contain a double quote or a backslash.** The run is refused.
+- **A refused run leaves an empty directory**, and the next run then stops with
+  `Target directory ... already exists`. Remove the empty directory first. An
+  existing module is never overwritten.
+- **A misspelled `--define` name is ignored without a message**, so an optional
+  value silently keeps its default.
+- **A repo name that is not kebab-case is changed**, not refused:
+  `foundryvtt-Bad_Id` becomes `foundryvtt-bad-id`.
+
+### Verifying a module
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --verify foundryvtt-initiative-tweaks
+python3 ${CLAUDE_SKILL_DIR}/scripts/verify-module.py foundryvtt-initiative-tweaks
 ```
 
-Re-runs the finishing-pass audit against an **existing** module and emits a
+Audits an **existing** module and emits a
 machine verdict (`MODULE_ID_MATCH=`, `ESMODULES=`, `MANIFEST_URL=`,
 `DOWNLOAD_URL=`, `RELEASE_ZIP=`, `DECLARED_ASSETS=`, `LOCKFILE=`, then
 `ISSUE_COUNT=` and `STATUS=`). Exit 1 on ERROR.
@@ -117,17 +131,13 @@ places the module id appears fails a PR, not a user's install.
 reports (never fixes) template-vs-module drift; see
 [references/fleet-drift.md](references/fleet-drift.md).
 
-### Alternative: the cargo-generate template (pilot)
-
-`scaffold.py` remains the default. To edit the scaffold itself or try the cargo-generate port (`templates/foundryvtt-module/`), see [references/cargo-generate-template.md](references/cargo-generate-template.md).
-
 ## What you get
 
 A repo where `just check` passes from the first commit; the full file list per variant is in [references/generated-repo.md](references/generated-repo.md#what-you-get).
 
 ## After scaffolding
 
-The generator prints the exact next steps. In order:
+In order:
 
 ```sh
 cd foundryvtt-<name>
@@ -156,8 +166,8 @@ chains scaffold → `gh repo create` → seed `main` → the gitops PR.
 ## Hard rules baked into the output
 
 - **`id` is the single source of truth.** `module.json` `id`, the install
-  folder, and the release zip name all derive from `--id`. Lowercase kebab-case
-  only.
+  folder, and the release zip name all derive from the repo name. Lowercase
+  kebab-case only.
 - **ESM-only, paths byte-match the manifest.** `esmodules` references
   `<id>.mjs`; the Vite output filename is pinned to match. A mismatch is a silent
   load failure — `tests/manifest.test.ts` fails the PR that introduces it.
@@ -176,10 +186,10 @@ chains scaffold → `gh repo create` → seed `main` → the gitops PR.
 
 | Context | Command |
 |---------|---------|
-| Scaffold a module | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name foundryvtt-X --display "X" --desc "…" --publisher <owner> --author "<author>" [--variant app]` |
+| Scaffold a module | The command in [How to run](#how-to-run) |
 | Verify a generated module | `cd foundryvtt-X && bun install && just check` |
-| Gate the finishing pass (machine verdict) | `python3 ${CLAUDE_SKILL_DIR}/scaffold.py --verify foundryvtt-X` |
-| Check the pilot still matches scaffold.py | `bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-parity.sh` |
+| Gate the finishing pass (machine verdict) | `python3 ${CLAUDE_SKILL_DIR}/scripts/verify-module.py foundryvtt-X` |
+| Test the template and the printed command | `bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-smoke.sh` |
 | Prove the finishing-pass gate still fires | `bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-manifest-invariants.sh` |
 | Prove the app variant passes biome at any module-id length | `bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-app-biome-format.sh` |
 | Test the fleet-drift checker | `bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-fleet-drift.sh` |

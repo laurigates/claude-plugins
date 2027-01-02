@@ -1,11 +1,11 @@
 ---
 name: session-wrap
 description: End-of-session capture to taskwarrior, optional journal, GitHub issues. Use when user says wrap up, session wrap, or done for now.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task *), Bash(gh issue create *), Bash(gh pr view *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Write, Edit, AskUserQuestion, TodoWrite
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/session-survey.sh *), Bash(task *), Bash(gh issue create *), Bash(gh pr view *), Bash(gh pr edit *), mcp__github__list_issues, mcp__github__list_pull_requests, Read, Write, Edit, AskUserQuestion, TodoWrite
 args: "[--orchestrated]"
 argument-hint: "--orchestrated (set by session-end)"
 created: 2026-05-12
-modified: 2026-12-23
+modified: 2027-01-01
 reviewed: 2026-12-23
 ---
 

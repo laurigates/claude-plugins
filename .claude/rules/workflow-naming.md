@@ -1,7 +1,7 @@
 ---
 created: 2026-04-29
-modified: 2026-06-24
-reviewed: 2026-07-04
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - ".github/workflows/**"
 ---
@@ -25,7 +25,7 @@ Every workflow's `name:` follows:
 - **Target** — kebab-case identifier (script, plugin, target name) when relevant.
 - **Quote the value** — colons must be quoted in YAML scalars: `name: "Plugin: Lint skills"`.
 
-A genuinely standalone workflow with no domain peers may go un-prefixed. Bias toward picking a domain — a one-off becomes a peer the moment a sibling workflow lands. (This repo has no un-prefixed workflow today; `Renovate` was the last one, removed with the workflow itself.)
+A genuinely standalone workflow with no domain peers may go un-prefixed. Bias toward picking a domain — a one-off becomes a peer the moment a sibling workflow lands. (The un-prefixed ones here are thin callers of `laurigates/.github` reusable workflows, which carry the same name in every repo.)
 
 ## Domains in this repo
 
@@ -34,9 +34,11 @@ A genuinely standalone workflow with no domain peers may go un-prefixed. Bias to
 | `Claude:` | Claude Code-driven workflows (PR reviews, @-mentions, scheduled reviews) |
 | `Plugin:` | Plugin infrastructure — PR checks, config validation, skill operations, scheduled audits |
 | `Release:` | release-please ecosystem — version bumps, changelog, release-PR doc audit, conflict repair |
-| `PR:` | Cross-cutting PR governance — conflict resolution, conventional-commit enforcement |
+| `PR:` | Cross-cutting PR governance — conflict resolution, conventional-commit enforcement, secret scanning |
 | `Auto-fix:` | Autonomous CI failure remediation triggered by `workflow_run` |
-| _(none)_ | Standalones with no obvious domain peer — none in this repo today |
+| `Test:` | Repo test suites: skill scripts, adapters |
+| `Sync:` | Cross-repo artifact sync |
+| _(none)_ | Callers of `laurigates/.github` reusable workflows, named alike in every repo: `Issue labels`, `Merge Method`, `OpenCode review` |
 
 The canonical list of current names lives in `.github/workflows/README.md`. Update both that file and any affected `workflow_run.workflows` references when a `name:` changes.
 

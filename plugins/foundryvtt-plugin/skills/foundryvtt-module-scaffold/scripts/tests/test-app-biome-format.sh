@@ -10,21 +10,20 @@
 # short enough to fit on one line for any realistic id.
 #
 # Two layers:
-#   1. STATIC, runs everywhere: the emitted `#onRefresh` signature is a single
-#      line, in both scaffold.py's output and the cargo-generate template.
+#   1. STATIC: the emitted `#onRefresh` signature is a single line.
 #   2. BIOME, runs when the pinned biome can be fetched: `biome check
 #      src/app.ts` over a short-id and a long-id app scaffold. SKIPs (exit 0,
 #      a `SKIP:` line) when bunx/npx, biome, or the network is unavailable.
 #
-# Requires python3; SKIPs cleanly when it is unavailable.
+# Requires python3 and cargo-generate; SKIPs when either is unavailable.
 
 set -uo pipefail
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
-TEMPLATE_APP="${SCRIPT_DIR}/../../../../templates/foundryvtt-module/src/app.ts"
+# shellcheck source=lib-generate.sh
+. "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -38,14 +37,7 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK=$(mktemp -d) || { echo "FAIL: mktemp failed" >&2; exit 1; }
 if [ -z "$WORK" ] || [ ! -d "$WORK" ]; then
@@ -76,8 +68,7 @@ echo "=== STATIC: #onRefresh signature is one line ==="
 
 for name in "${NAMES[@]}"; do
     mkdir -p "${WORK}/${name}"
-    if ! python3 "$SCAFFOLD" --name "$name" --display "Probe" --desc "x" \
-        --variant app --dir "${WORK}/${name}" >"${WORK}/${name}.log" 2>&1; then
+    if ! generate "${WORK}/${name}" "$name" app >"${WORK}/${name}.log" 2>&1; then
         check "${name}: app variant scaffolds" "ok" "failed"
         tail -5 "${WORK}/${name}.log" >&2
         continue
@@ -89,16 +80,10 @@ for name in "${NAMES[@]}"; do
         "$(grep -q 'refresh: [A-Za-z]*App\.#onRefresh,' "$app" && echo yes || echo no)"
 done
 
-if [ -f "$TEMPLATE_APP" ]; then
-    check "cargo-generate template #onRefresh signature" "single-line" "$(signature_shape "$TEMPLATE_APP")"
-else
-    check "cargo-generate template ships src/app.ts" "present" "absent"
-fi
-
 echo "=== BIOME: pinned biome check src/app.ts ==="
 
-BIOME_VERSION="$(sed -n 's/^BIOME_VERSION = "\([^"]*\)".*/\1/p' "$SCAFFOLD")"
-check "BIOME_VERSION is readable from scaffold.py" "yes" "$([ -n "$BIOME_VERSION" ] && echo yes || echo no)"
+BIOME_VERSION="$(template_biome_version)"
+check "the template's package.json pins biome" "yes" "$([ -n "$BIOME_VERSION" ] && echo yes || echo no)"
 
 runner=()
 if command -v bunx >/dev/null 2>&1; then

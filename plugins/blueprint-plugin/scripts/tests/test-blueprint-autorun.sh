@@ -971,6 +971,30 @@ reconcile "$sb" >/dev/null
     || notok "R11: after the edit PRP-001 is $(reg_get "$sb" '.id_registry.documents["PRP-001"]')"
 rm -rf "$sb"
 
+# --- R12: the drift probe names what the 3.5.0 reconcile would prune (#3992) ---
+probe_message() {
+    # probe_message <project> — the format_version_drift message the probe emits
+    jq -nc --arg cwd "$1" '{session_id: "r12", cwd: $cwd}' \
+        | CLAUDE_DRIFT_SIGNALS_DIR="$1/signals" bash "$PLUGIN_ROOT/hooks/blueprint-drift-probe.sh" >/dev/null 2>&1
+    jq -r '.findings[] | tostring' "$1/signals/r12/blueprint-plugin.json" 2>/dev/null
+}
+sb=$(make_sandbox)
+mkdir -p "$sb/docs/blueprint" "$sb/docs/adrs"
+printf -- '---\nid: ADR-0002\n---\n# Re-numbered\n' > "$sb/docs/adrs/0002-x.md"
+jq -n '{format_version: "3.4.0", id_registry: {documents: {"ADR-0001": {path: "docs/adrs/0002-x.md"}}}}' \
+    > "$sb/docs/blueprint/manifest.json"
+cp "$sb/docs/blueprint/manifest.json" "$sb/before.json"
+msg=$(probe_message "$sb")
+assert_contains "R12: the probe names the entry the upgrade removes" "removes 1 id_registry entry(ies) whose document no longer carries the id: ADR-0001" "$msg"
+cmp -s "$sb/before.json" "$sb/docs/blueprint/manifest.json" \
+    && ok "R12: the probe writes nothing" || notok "R12: the probe changed the manifest"
+jq -n '{format_version: "3.4.0", id_registry: {documents: {"ADR-0002": {path: "docs/adrs/0002-x.md"}}}}' \
+    > "$sb/docs/blueprint/manifest.json"
+msg=$(probe_message "$sb")
+assert_contains "R12: drift is still reported with nothing to prune" "3.4.0 != plugin" "$msg"
+assert_not_contains "R12: no removal is announced when there is none" "removes" "$msg"
+rm -rf "$sb"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1
 exit 0

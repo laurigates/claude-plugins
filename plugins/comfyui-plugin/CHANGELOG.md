@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.19.0...comfyui-plugin-v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **comfyui-plugin:** `comfyui-node-scaffold/scaffold.py` is gone. Generate a pack with cargo-generate, and audit one with `scripts/verify-pack.py <pack>`.
+
+### Features
+
+* **comfyui-plugin:** generate packs from a cargo-generate template ([#4311](https://github.com/laurigates/claude-plugins/issues/4311)) ([5eb4c5e](https://github.com/laurigates/claude-plugins/commit/5eb4c5e53609dca81641af51b932e3c16c4f1970))
+
+## [1.19.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.18.0...comfyui-plugin-v1.19.0) (2027-01-01)
+
+
+### Features
+
+* **comfyui-plugin:** let the fleet drift report accept a pack's own differences ([ad61dc7](https://github.com/laurigates/claude-plugins/commit/ad61dc7283aab37eb5610d1aac577a50c094eced)), refs [#4270](https://github.com/laurigates/claude-plugins/issues/4270)
+
+
+### Bug Fixes
+
+* **comfyui-plugin:** report a tag where the template pins a SHA ([0873091](https://github.com/laurigates/claude-plugins/commit/0873091bf5282cc455c5774a10c17d25e6d951c0)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+* **comfyui-plugin:** report another SHA under the same version comment ([6794f7b](https://github.com/laurigates/claude-plugins/commit/6794f7b6d60793df5d369a3efb0b2f5fd9956b4c)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+
 ## [1.18.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.17.2...comfyui-plugin-v1.18.0) (2026-12-31)
 
 

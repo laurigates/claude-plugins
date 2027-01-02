@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.29.2](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.29.1...hooks-plugin-v2.29.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **hooks-plugin:** say which runner needs --reporter-outfile ([e246fcf](https://github.com/laurigates/claude-plugins/commit/e246fcfbe25bf9256a5b1852069ca0889016d0a5)), refs [#4299](https://github.com/laurigates/claude-plugins/issues/4299)
+* **hooks-plugin:** stop naming reporters bun does not have ([9424299](https://github.com/laurigates/claude-plugins/commit/942429910b8d296feaf56ef2ea243747dd73bad0)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [2.29.1](https://github.com/laurigates/claude-plugins/compare/hooks-plugin-v2.29.0...hooks-plugin-v2.29.1) (2026-12-31)
 
 

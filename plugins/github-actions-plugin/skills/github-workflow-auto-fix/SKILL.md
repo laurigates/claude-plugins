@@ -6,7 +6,7 @@ args: "[--setup] [--reusable] [--caller] [--workflows <names>] [--dry-run]"
 argument-hint: --setup for single-repo inline, --reusable for a workflow_call template
 disable-model-invocation: true
 created: 2026-02-18
-modified: 2026-12-23
+modified: 2027-01-02
 reviewed: 2026-12-23
 ---
 
@@ -46,8 +46,6 @@ Parse from `$ARGUMENTS`:
 - `--caller`: Create the thin caller workflow in `.github/workflows/auto-fix.yml` that invokes the reusable definition (see Step 5)
 - `--workflows <names>`: Comma-separated workflow names to monitor (default: auto-detect CI workflows)
 - `--dry-run`: Show what would be created without writing files
-
-Default (no `--reusable`/`--caller`) generates the single-repo inline workflow described in Steps 1–4. `--reusable`/`--caller` switch to the reusable variant in Step 5.
 
 ## Execution
 
@@ -203,39 +201,10 @@ When `--reusable` or `--caller` is passed, generate the `workflow_call` shape in
 2. **`--caller`** — create `.github/workflows/auto-fix.yml` from [REFERENCE.md](REFERENCE.md) § Caller Workflow. Customize:
    - The monitored workflow `name:` strings in the `workflows:` list (display names — must match each target's `name:` exactly)
    - `auto_fixable_criteria` / `verification_commands` overrides for the project's tools, with `verification_tools` covering each command
-3. **Display-name convention** — the caller's `name:` follows `<Domain>: <Action>` (`Auto-fix: CI failures` is canonical; the reusable definition itself uses `Reusable: CI auto-fix`). Quote values containing colons.
+3. **Display names**: quoted, `<Domain>: <Action>` (`Auto-fix: CI failures` for the caller, `Reusable: CI auto-fix` for the definition).
 4. Validate both YAML files, list the monitored workflows, and confirm `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` exists.
 
-The reusable variant adds dedup (3 open auto-fix PRs by default), `workflow_dispatch` with a `pr_number` input, and fan-out — see § Architecture and § Safety Guards.
-
-## Architecture
-
-Single-repo inline (default):
-
-```
-workflow_run (failure)
-        |
-        v
-  Gather logs & context
-        |
-        v
-  Claude analyzes failure
-        |
-    +---+---+
-    |       |
-    v       v
-  Fixable  Complex/External
-    |       |
-    v       v
-  Fix &    Open issue
-  push     with analysis
-    |       |
-    v       v
-  Comment  Comment on PR
-  on PR    linking issue
-```
-
-The reusable variant wraps the same analyze→fix/issue core in a `workflow_call` definition fronted by a thin caller (`workflow_run` + `workflow_dispatch` with fan-out and a dedup gate). See [REFERENCE.md](REFERENCE.md) § Reusable Workflow and § Cross-Repository Usage for the full templates.
+The reusable variant adds dedup (3 open auto-fix PRs by default), `workflow_dispatch` with a `pr_number` input, and fan-out; see § Safety Guards. Flow diagram: [REFERENCE.md](REFERENCE.md#architecture).
 
 ## Safety Guards
 
@@ -257,9 +226,7 @@ The reusable variant wraps the same analyze→fix/issue core in a `workflow_call
 |-------------|---------------|
 | `CLAUDE_CODE_OAUTH_TOKEN` | Repository secret; create the token with `claude setup-token`. For an API key, set `anthropic_api_key` instead |
 | Claude GitHub App | Installed on the repository; its pushes trigger CI, which pushes with `GITHUB_TOKEN` do not |
-| `contents: write` permission | Included in workflow permissions |
-| `pull-requests: write` permission | Included in workflow permissions |
-| `issues: write` permission | For creating issues on complex failures |
+| `contents`, `pull-requests` and `issues: write` | Included in the workflow permissions |
 
 ## Agentic Optimizations
 
@@ -267,6 +234,5 @@ The reusable variant wraps the same analyze→fix/issue core in a `workflow_call
 |---------|---------|
 | Check recent failures | `gh run list --status failure --json name,headBranch,conclusion -L 10` |
 | Get failed logs | `gh run view <id> --log-failed` |
-| Run summary | `gh run view <id> --json conclusion,status,jobs` |
 | Find associated PR | `gh pr list --head <branch> --json number --jq '.[0].number'` |
 | List workflow names | `grep -rh '^name:' .github/workflows` |

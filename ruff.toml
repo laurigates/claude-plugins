@@ -11,4 +11,10 @@
 # planted bugs, and grader bodies that only run once make_tasks.py prepends
 # their shared header (so they reference names ruff cannot see). b8's grader
 # also pins line numbers inside its fixture.
-exclude = ["test-fixtures", "plugins/evaluate-plugin/scripts/model-compare/hard/src"]
+# The ComfyUI pack template holds Liquid placeholders, so its .py and .toml files
+# parse only once rendered; test-generated-packs-pass-checks.sh lints the result.
+exclude = [
+    "test-fixtures",
+    "plugins/evaluate-plugin/scripts/model-compare/hard/src",
+    "plugins/comfyui-plugin/templates",
+]

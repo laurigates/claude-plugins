@@ -9,26 +9,25 @@
 # the module id, so no template text can satisfy it; the formatter also
 # mangles YAML frontmatter (.claude/rules/biome-markdown.md). The fix is the
 # `"markdown": { "formatter": { "enabled": false }, "linter": { "enabled":
-# false } }` block, in scaffold.py's BIOME_JSON and the cargo-generate template.
+# false } }` block in the template's biome.json.
 #
 # Two layers:
-#   1. STATIC, runs everywhere: the biome.json emitted for every variant
-#      (basic/app/libwrapper), and the cargo-generate template's biome.json,
-#      parse as JSON with markdown.formatter.enabled and
+#   1. STATIC: the biome.json emitted for every variant (basic/app/libwrapper)
+#      parses as JSON with markdown.formatter.enabled and
 #      markdown.linter.enabled both false.
 #   2. BIOME, runs when the pinned biome can be fetched: `biome check .` over
 #      each generated variant. SKIPs (exit 0, a `SKIP:` line) when bunx/npx,
 #      biome, or the network is unavailable.
 #
-# Requires python3; SKIPs cleanly when it is unavailable.
+# Requires python3 and cargo-generate; SKIPs when either is unavailable.
 
 set -uo pipefail
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
-TEMPLATE_BIOME="${SCRIPT_DIR}/../../../../templates/foundryvtt-module/biome.json"
+# shellcheck source=lib-generate.sh
+. "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -42,14 +41,7 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK=$(mktemp -d) || { echo "FAIL: mktemp failed" >&2; exit 1; }
 if [ -z "$WORK" ] || [ ! -d "$WORK" ]; then
@@ -79,8 +71,7 @@ echo "=== STATIC: biome.json disables Markdown ==="
 for variant in "${VARIANTS[@]}"; do
     dir="${WORK}/${variant}"
     mkdir -p "$dir"
-    if ! python3 "$SCAFFOLD" --name "$NAME" --display "Probe Module" --desc "Probe" \
-        --variant "$variant" --dir "$dir" >"${dir}.log" 2>&1; then
+    if ! generate "$dir" "$NAME" "$variant" >"${dir}.log" 2>&1; then
         check "${variant}: scaffolds" "ok" "failed"
         tail -5 "${dir}.log" >&2
         continue
@@ -89,17 +80,10 @@ for variant in "${VARIANTS[@]}"; do
         "$(markdown_state "${dir}/${NAME}/biome.json")"
 done
 
-if [ -f "$TEMPLATE_BIOME" ]; then
-    check "cargo-generate template biome.json markdown block" "formatter=false linter=false" \
-        "$(markdown_state "$TEMPLATE_BIOME")"
-else
-    check "cargo-generate template ships biome.json" "present" "absent"
-fi
-
 echo "=== BIOME: pinned biome check . ==="
 
-BIOME_VERSION="$(sed -n 's/^BIOME_VERSION = "\([^"]*\)".*/\1/p' "$SCAFFOLD")"
-check "BIOME_VERSION is readable from scaffold.py" "yes" "$([ -n "$BIOME_VERSION" ] && echo yes || echo no)"
+BIOME_VERSION="$(template_biome_version)"
+check "the template's package.json pins biome" "yes" "$([ -n "$BIOME_VERSION" ] && echo yes || echo no)"
 
 runner=()
 if command -v bunx >/dev/null 2>&1; then

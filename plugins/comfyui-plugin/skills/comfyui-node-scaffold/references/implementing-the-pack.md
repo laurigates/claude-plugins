@@ -62,18 +62,18 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   `docs/blueprint/` PRD/ADR set (beyond the single migration ADR) are **not**
   generated — they are heavy and pack-specific. Add them later (the
   `comfyui-screenshot-pipeline` skill wires the screenshots). The
-  finishing-pass audit at the end of a scaffold flags this so it isn't silently
+  finishing-pass audit (`verify-pack.py`) flags this so it isn't silently
   forgotten (issue #1877).
 - Icon/banner ship as **source SVGs** in the pack-family spec (400×400 dark
   inset tile `rect 28,28,344,344 rx76` + one accent glyph; 1344×576 family
   banner) — canonical spec in `comfy-registry-lifecycle` "Icon design system".
   The emitted glyph is a **placeholder letter**: replace it with a bespoke
   pictogram (no sibling pack ships a letter) in the family accent — pass
-  `--subfamily touch` (default, `#ffb02e`) or `--subfamily info` (`#6ba6ff`)
+  `subfamily=touch` (default, `#ffb02e`) or `subfamily=info` (`#6ba6ff`)
   and BOTH the icon and the banner are emitted in that accent. Before this
-  flag both templates hardcoded orange, so an info/gallery pack silently
+  value existed both files hardcoded orange, so an info/gallery pack silently
   started off-spec and had to be recoloured by hand. The PNGs the registry serves are produced by
-  `just assets` (rsvg-convert), not at scaffold time (stdlib-only generator);
+  `just assets` (rsvg-convert), not at scaffold time;
   that recipe also **gates framing** — the tile must trim to `346×346+27+27` on
   a 400×400 canvas, which catches an icon that drifted off-spec (the trap that
   left `comfyui-touch-shim` shipping the raw 512×512 full-bleed placeholder).
@@ -81,10 +81,9 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
 - Action/tool versions in the generated workflows mirror the reference packs as
   of scaffolding; Renovate bumps them. The pre-commit
   hooks, CI and the justfile run the Ruff and Biome versions from `uv.lock` and
-  `bun.lock`, so commit both lockfiles. `scaffold.py`'s `BIOME_VERSION` sets only
-  the biome.json schema and the package.json floor (a guard in
-  `scripts/plugin-compliance-check.sh` enforces this).
-- **bun is pinned by `.bun-version`** (from `scaffold.py`'s `BUN_VERSION`), and
+  `bun.lock`, so commit both lockfiles. The biome version in
+  the template sets only the biome.json schema and the package.json floor.
+- **bun is pinned by `.bun-version`** , and
   every `setup-bun` step reads it via `bun-version-file`. CI diffs the committed
   `web/dist` against a fresh build, and bun's bundler output changes between
   releases (1.3.14 to 1.4.2 renamed bundled identifiers and failed the whole
@@ -101,3 +100,18 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   pytest + vitest gate covers pure helpers only; modal DOM is otherwise left to
   the manual browser smoke matrix — which is exactly the gap that let an
   empty-modal bug ship green. (`vitest --environment jsdom`.)
+
+## What to fill in per variant
+
+- **Standalone modal**: keep the Touch Tools hub wiring intact and swap the
+  placeholder `pi pi-th-large` icon for a fitting PrimeIcon; see
+  [variants.md](variants.md) § "The Touch Tools hub contract".
+- **`backend`**: fill in `<module>.py`'s node and endpoints. Widen
+  `ALLOWED_EXTENSIONS` explicitly for any new file type read off disk.
+- **`gesture`**: tune the pointer layer
+  (`selectedNodes`/`nodeScreenRect`/`hitHandle`/`resizedGeometry`) and re-measure
+  `CONFIG.handleHitRadius` against this pack's handle placement, keeping the
+  gesture recognizable on the first `pointerdown` per the contract in
+  [variants.md](variants.md).
+- **`shim`**: replace the placeholder `SHIMS` entry. Link the upstream issue,
+  point the selector at a stable `data-testid`, and keep each shim fail-soft.

@@ -107,7 +107,8 @@ All three share the decorators (`@mcp.tool()`, `@mcp.resource()`,
 transport settings moved too, so port with the
 [migration guide](https://py.sdk.modelcontextprotocol.io/v2/migration/). Pin one
 package and its major in `pyproject.toml`; mixing them in one project is a source
-of confusing import errors.
+of confusing import errors. An unpinned `mcp` dependency on a 1.x server breaks at
+the next lock: `mcp.server.fastmcp` is gone in 2.x (`ModuleNotFoundError`).
 
 ## Transport & registration
 
@@ -152,7 +153,13 @@ A common, well-supported Python toolchain for a server:
 **Integration marker convention**: tests that hit a live backend (a real API, a
 database, a local model) are marked `integration` and excluded from the fast
 quality gate so the inner loop stays deterministic. Run them explicitly with
-`uv run pytest -m integration` in CI or before a release.
+`uv run pytest -m integration` in CI or before a release. Register the marker in
+`pyproject.toml`, or pytest warns about it on every run:
+
+```toml
+[tool.pytest.ini_options]
+markers = ["integration: needs a live backend"]
+```
 
 ## Inspecting a server
 

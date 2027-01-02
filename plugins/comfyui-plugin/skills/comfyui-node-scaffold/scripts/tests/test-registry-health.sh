@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # the issue body's literal markdown backticks are matched verbatim
 # test-registry-health.sh — regression test for the registry-health.yml
-# "Evaluate registry status" step that scaffold.py emits (REGISTRY_HEALTH_YML).
+# "Evaluate registry status" step in the template's registry-health.yml.
 #
 # The step reports a pack's registry verdict as a commit status and a tracking
 # issue. Its Flagged arm used to say "Clean installs resolve to an older version
@@ -90,7 +90,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR \
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-SCAFFOLD="${SKILL_DIR}/scaffold.py"
+REGISTRY_HEALTH="$(cd "${SKILL_DIR}/../../templates/comfyui-node-pack" && pwd)/.github/workflows/registry-health.yml"
 
 pass=0
 fail=0
@@ -111,7 +111,7 @@ for tool in python3 jq; do
         exit 0
     fi
 done
-[ -f "$SCAFFOLD" ] || { echo "FAIL: missing $SCAFFOLD" >&2; exit 1; }
+[ -f "$REGISTRY_HEALTH" ] || { echo "FAIL: missing $REGISTRY_HEALTH" >&2; exit 1; }
 
 WORK="$(mktemp -d)"
 if [ -z "$WORK" ] || [ ! -d "$WORK" ]; then
@@ -124,13 +124,10 @@ trap 'rm -rf "$WORK"' EXIT
 # Extract the shipped step (never a retyped copy).
 # --------------------------------------------------------------------------- #
 STEP="${WORK}/step.sh"
-python3 - "$SCAFFOLD" "$STEP" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("scaffold", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = mod  # before exec_module (#3805)
-spec.loader.exec_module(mod)
-lines = mod.REGISTRY_HEALTH_YML.splitlines()
+python3 - "$REGISTRY_HEALTH" "$STEP" <<'PY'
+import sys
+workflow = open(sys.argv[1], encoding="utf-8").read()
+lines = workflow.splitlines()
 start = next(i for i, l in enumerate(lines) if l.strip() == "- name: Evaluate registry status")
 run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
 indent = len(lines[run + 1]) - len(lines[run + 1].lstrip())
@@ -651,19 +648,16 @@ check "15: ...and says /install still serves the deleted version" "1" \
 #     schedule could both read "no matching marker" and both comment. A top-level
 #     concurrency group that queues (never cancels) serialises them.
 # --------------------------------------------------------------------------- #
-CONC_OUT="$(python3 - "$SCAFFOLD" <<'PY'
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("scaffold", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = mod  # before exec_module (#3805)
-spec.loader.exec_module(mod)
+CONC_OUT="$(python3 - "$REGISTRY_HEALTH" <<'PY'
+import json, sys
+workflow = open(sys.argv[1], encoding="utf-8").read()
 try:
     import yaml
-    doc = yaml.safe_load(mod.REGISTRY_HEALTH_YML)
+    doc = yaml.safe_load(workflow)
     print(json.dumps(doc.get("concurrency"), sort_keys=True))
 except ImportError:
     # No PyYAML: read the unindented block textually.
-    lines = mod.REGISTRY_HEALTH_YML.splitlines()
+    lines = workflow.splitlines()
     try:
         i = lines.index("concurrency:")
     except ValueError:

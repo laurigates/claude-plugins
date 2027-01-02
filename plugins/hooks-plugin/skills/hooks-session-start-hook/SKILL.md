@@ -6,9 +6,9 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash(find *), Bash(chmod *), TodoW
 argument-hint: "--remote-only to only run in web sessions, --no-verify to skip test verification"
 disable-model-invocation: true
 created: 2026-02-07
-modified: 2026-12-22
+modified: 2027-01-01
 compatibility: claude-code
-reviewed: 2026-03-30
+reviewed: 2027-01-01
 ---
 
 # /hooks:session-start-hook
@@ -28,10 +28,10 @@ Generate a `SessionStart` hook that prepares your repository for Claude Code on 
 
 Detect project stack:
 
-- Lockfiles: !`find . -maxdepth 1 \( -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'bun.lockb' -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Cargo.lock' -o -name 'go.sum' -o -name 'Gemfile.lock' \)`
-- Project files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'requirements.txt' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'Gemfile' -o -name 'pom.xml' \) -o -maxdepth 1 -name 'build.gradle*'`
+- Lockfiles: !`find . -maxdepth 1 \( -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' -o -name 'bun.lock' -o -name 'bun.lockb' -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Cargo.lock' -o -name 'go.sum' -o -name 'Gemfile.lock' \)`
+- Project files: !`find . -maxdepth 1 \( -name 'package.json' -o -name 'pyproject.toml' -o -name 'requirements.txt' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'Gemfile' -o -name 'pom.xml' -o -name 'build.gradle*' \)`
 - Linter configs: !`find . -maxdepth 1 \( -name 'biome.json' -o -name 'biome.jsonc' -o -name '.eslintrc*' -o -name 'eslint.config.*' \)`
-- Existing settings: !`find . -path '*/.claude/settings.json' -maxdepth 3 -type f`
+- Existing settings: !`find . -maxdepth 3 -path '*/.claude/settings.json' -type f`
 - Existing hooks dir: !`find . -maxdepth 2 -type d -name 'scripts'`
 
 ## Parameters
@@ -51,7 +51,7 @@ Identify all languages and tooling from the values in [Context](#context).
 
 | File Present | Language | Package Manager (from lockfile) |
 |---|---|---|
-| `package.json` | Node.js | npm (`package-lock.json`), yarn (`yarn.lock`), pnpm (`pnpm-lock.yaml`), bun (`bun.lockb`) |
+| `package.json` | Node.js | npm (`package-lock.json`), yarn (`yarn.lock`), pnpm (`pnpm-lock.yaml`), bun (`bun.lock`, or the older binary `bun.lockb`) |
 | `pyproject.toml` | Python | poetry (`poetry.lock`), uv (`uv.lock`), pip (fallback) |
 | `requirements.txt` | Python | pip |
 | `Cargo.toml` | Rust | cargo |
@@ -155,6 +155,7 @@ After generating the hook:
 | `"resume"` | Session is resumed |
 | `"clear"` | After `/clear` command |
 | `"compact"` | After context compaction |
+| `"fork"` | Session begins as a fork (2.1.214+; before that it reported `"resume"`) |
 | `""` (empty) | All SessionStart events |
 
 ## Agentic Optimizations

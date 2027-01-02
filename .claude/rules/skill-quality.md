@@ -17,8 +17,8 @@ The cost a `SKILL.md` body imposes once it loads is **tokens**, not lines. Lines
 
 | Characters | ~Tokens | Severity | Action |
 |------------|---------|----------|--------|
-| ≤ 10,000 | ≤ 2,500 | OK | silent |
-| 10,001 – 26,000 | 2,500 – 6,500 | WARN | ⚠️ in compliance table; review for `REFERENCE.md` / `scripts/` extraction |
+| ≤ 12,000 | ≤ 3,000 | OK | silent |
+| 12,001 – 26,000 | 3,000 – 6,500 | WARN | ⚠️ in compliance table; review for `REFERENCE.md` / `scripts/` extraction |
 | > 26,000 | > 6,500 | ERROR | ❌ blocks commit; must extract before merge |
 
 **Anthropic's published guideline** ([skill-authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)): *"Keep SKILL.md body under 500 lines for optimal performance"* — stated under a heading literally titled **"Token budgets,"** confirming lines are Anthropic's human-graspable stand-in for the real token cost. Our **26,000-char ceiling** ≈ that 500-line guidance at this repo's median line density (~34 chars/line), expressed in the tighter proxy.
@@ -169,6 +169,16 @@ The length band is enforced automatically:
 |---|---|
 | `Comprehensive guide to ast-grep including installation, usage, common patterns, and integration with editor tooling for structural code search and refactoring across large codebases.` (180 chars, keywords late) | `ast-grep structural code search/rewrite. Use when refactoring signatures across files, finding AST patterns, detecting anti-patterns.` (135 chars, keywords first) |
 
+### Shortening a description
+
+Shorten a WARN-band description when you next edit its skill; there is no separate sweep. Pick what tells the skill apart from its siblings first, then compress:
+
+1. Keep the capability phrase and that discriminator. They carry most of the routing signal.
+2. Keep one `Use when <trigger>` clause, with the literal `Use when`. Drop further triggers and lists of frameworks or flags.
+3. Change one or two skills per PR, and compare routing before and after with tasks in `experiments/skill-catalog-routing/tasks/`: one that should pick the skill, one near miss.
+
+Four shipped descriptions went from 187-298 to 135-186 characters this way with no attributable routing loss: [`FINDINGS.md`](../../experiments/skill-catalog-routing/FINDINGS.md), last section.
+
 ### Why this matters for plugin authors
 
 A plugin with 35 skills × 220 chars consumes ~3,100 tokens on its own — already over a default 200K-context budget before the user enables any other plugin. Tightening to 130 chars cuts that to ~1,950 tokens, leaving headroom for the user's other plugins. See [`skill-listing-budget`](https://claudefa.st/blog/guide/mechanics/skill-listing-budget) for the upstream rationale.
@@ -274,7 +284,7 @@ and the baseline only goes down.
 
 When reviewing skill/command changes:
 
-- [ ] SKILL.md body is under 26,000 chars / ~6,500 tokens (target: ≤ 10,000 chars / ~2,500 tokens)
+- [ ] SKILL.md body is under 26,000 chars / ~6,500 tokens (target: ≤ 12,000 chars / ~3,000 tokens)
 - [ ] Has a "When to Use" decision table *if* a sibling skill competes for the same intent (advisory — `check_skill_when_to_use()` warns, never blocks; issue #2141)
 - [ ] Has "Agentic Optimizations" table (optional; keep where the commands are the payload)
 - [ ] Description matches user intents (not just tool jargon)

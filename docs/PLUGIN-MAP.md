@@ -24,7 +24,7 @@ Install these first. They configure the environment other plugins rely on.
 |--------|--------|---------|
 | health-plugin | 7 | Diagnose config issues, audit plugin selection |
 | hooks-plugin | 4 | Enforce best practices via lifecycle hooks |
-| configure-plugin | 49 | Infrastructure standards (CI, linting, testing, Docker, repo onboarding) |
+| configure-plugin | 48 | Infrastructure standards (CI, linting, testing, Docker, repo onboarding) |
 | agent-patterns-plugin | 30 | Agent orchestration, MCP management, delegation |
 
 ### Tier 1 - Core Workflow
@@ -45,7 +45,7 @@ Automated quality enforcement.
 
 | Plugin | Skills | Purpose |
 |--------|--------|---------|
-| testing-plugin | 24 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors, emergent gameplay |
+| testing-plugin | 25 | Test execution, TDD, Vitest, Playwright, Playwright CLI, mutation testing, tripwire tests, pyramid audit, benchmark controls, measurement controls, service stubs, contract fixture mirrors, emergent gameplay |
 | code-quality-plugin | 18 | Review, refactoring, linting, ast-grep, debugging, silent degradation, dep audit, DIY vs. dependency, complexity, bulk-sweep classification, scaffold back-port, licence position, code-derived facts, context leakage, vibe check |
 | documentation-plugin | 11 | API docs, README generation, LaTeX PDFs, single-source linking, machine-fact verification, doc-claim hygiene, dangling doc-reference gate, public-export sanitization, WebFetch fallbacks |
 | evaluate-plugin | 7 + 3 agents | Skill evaluation, benchmarking, quality improvement |

@@ -9,11 +9,11 @@ ignore = ["hooks"]
 # template value, so keeping Liquid away from it is safer and clearer than
 # escaping every expression.
 #
-# There is deliberately no repo-local renovate.yml (#2708): the default owner
-# is the laurigates account, which the gitops autodiscover Renovate App already
-# covers, and a second runner kept a second dependency dashboard under a second
-# bot identity. renovate.json is what that App reads, so it is still emitted.
-# A module published under another owner needs its own Renovate setup.
+# There is deliberately no repo-local renovate.yml (#2708): an account-wide
+# Renovate App that discovers repositories by itself already covers the module,
+# and a second runner kept a second dependency dashboard under a second bot
+# identity. renovate.json is what that App reads, so it is still emitted. An
+# owner without such an App needs their own Renovate setup.
 #
 # release-please.yml DOES carry the module id (zip name), so it is rendered —
 # its `${{ }}` expressions are wrapped in `{% raw %}` in the file itself.
@@ -22,10 +22,12 @@ exclude = [
 ]
 
 [hooks]
-# Derives `module_id` from the repo name (foundryvtt-x -> x) and validates it,
-# mirroring scaffold.py's `--id` default.
+# Derives `module_id` from the repo name (foundryvtt-x -> x) and validates it.
 pre = ["hooks/derive-module-id.rhai"]
 
+# No default for github_owner or author_name: both are written into module.json
+# and LICENSE, and with --silent a default would put someone else's account there
+# without a word (#3308, #3658). Without one, leaving either out is an error.
 [placeholders]
 display_name = { type = "string", prompt = "Human-readable module title (module.json `title`)", regex = "^[^\"\\\\\\n]+$" }
 description = { type = "string", prompt = "One-line description", regex = "^[^\"\\\\\\n]+$" }
@@ -34,8 +36,8 @@ variant = { type = "string", prompt = "Module shape", choices = [
   "app",
   "libwrapper",
 ], default = "basic" }
-github_owner = { type = "string", prompt = "GitHub owner", default = "laurigates" }
-author_name = { type = "string", prompt = "Author name (module.json `authors[0].name`)", default = "Lauri Gates", regex = "^[^\"\\\\\\n]+$" }
+github_owner = { type = "string", prompt = "GitHub owner", regex = "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$" }
+author_name = { type = "string", prompt = "Author name (module.json `authors[0].name`)", regex = "^[^\"\\\\\\n]+$" }
 fvtt_min = { type = "string", prompt = "compatibility.minimum", default = "12" }
 fvtt_verified = { type = "string", prompt = "compatibility.verified", default = "13" }
 

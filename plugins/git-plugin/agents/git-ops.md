@@ -12,8 +12,8 @@ skills:
   - git-commit
 maxTurns: 20
 created: 2026-01-24
-modified: 2026-12-23
-reviewed: 2026-08-07
+modified: 2027-01-01
+reviewed: 2027-01-01
 ---
 
 # Git Ops Agent
@@ -22,7 +22,7 @@ reviewed: 2026-08-07
 
 ## Tool Selection
 
-The harness blocks several common bash idioms — use the dedicated tool instead. These rules track measurable friction in agent threads (issue #1109); following them keeps the run fast and avoids hook-block round-trips.
+`hooks-plugin` blocks a whole-command `cat`/`head`/`tail`, a `cat >` write outside scratch paths, and bulk `git add`. The `find` and `grep` rows are preferences: those commands run, so use them when `Glob` or `Grep` is not in the session (issue #1109).
 
 | Avoid | Use instead |
 |-------|-------------|

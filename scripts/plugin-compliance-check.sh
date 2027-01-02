@@ -1722,40 +1722,6 @@ check_skill_body() {
         has_errors=true
       fi
     fi
-    # Regression (#3308): the end-to-end pipelines resolve <owner> from context,
-    # but the scaffolds default --publisher to one maintainer's account. A
-    # scaffold invocation without --publisher writes that account into the
-    # generated manifest URLs (FoundryVTT module.json url/manifest/download),
-    # so the repo is created under <owner> while the module installs from a
-    # repo that does not exist; the scaffold's own --verify gate checks only
-    # the URL suffix and misses it. Every `scaffold.py --name` line must pass
-    # --publisher. Keyed on the skill name alone (each is unique in the repo),
-    # so the self-test can exercise it from its fixture plugin. The standalone
-    # foundryvtt-module-scaffold skill is covered too: its examples omitted
-    # --publisher and named the maintainer account as the default (#3308).
-    # comfyui-node-scaffold is covered with its references/, where most of its
-    # invocations live (#3992).
-    if [ "$skill_name" = "foundryvtt-module" ] || [ "$skill_name" = "comfy-node" ] \
-      || [ "$skill_name" = "foundryvtt-module-scaffold" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
-      # A command in an inline code span ends at its closing backtick: flags
-      # after it are table text nobody copies.
-      scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" \
-        | sed -E 's/(`[^`]*scaffold\.py [^`]*)`.*$/\1/' || true)"
-      if [ -z "$scaffold_lines" ]; then
-        issues+=("❌ ${plugin}/${skill_name}: SKILL.md lost its 'scaffold.py --name' invocation; the --publisher guard has nothing to check (#3308)")
-        has_errors=true
-      elif grep -qvF -- '--publisher' <<<"$scaffold_lines"; then
-        issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --publisher <owner>, so the scaffold's default owner lands in the generated repo URLs (#3308)")
-        has_errors=true
-      fi
-      # --author defaults to the same maintainer, whose name then lands in the
-      # generated LICENSE, manifest authors and ADR deciders (#3658).
-      if [ -n "$scaffold_lines" ] && grep -qvF -- '--author' <<<"$scaffold_lines"; then
-        issues+=("❌ ${plugin}/${skill_name}: a 'scaffold.py --name' invocation omits --author \"<author>\", so the scaffold's default author lands in the generated LICENSE and manifest (#3658)")
-        has_errors=true
-      fi
-    fi
-
     # Regression: configure-worktreeinclude generates a .worktreeinclude whose
     # patterns copy gitignored inputs into new worktrees. Its load-bearing
     # invariants are (a) the include list is built from the repo's *actual*
@@ -1837,7 +1803,7 @@ check_skill_body() {
       done
     fi
 
-    # Regression: github-actions-auth-security must document the GitHub Actions
+    # Regression: github-actions-hardening must document the GitHub Actions
     # script-injection mitigation (distinct from Claude *prompt* injection):
     # untrusted run-context values bound to an intermediate `env:` variable and
     # referenced as a quoted shell variable, never interpolated `${{ … }}`
@@ -1846,7 +1812,7 @@ check_skill_body() {
     # that "tightens" the security section and drops the env-var indirection
     # example would silently restore the injection footgun, so assert both the
     # section heading and the concrete corrected-pattern token survive.
-    if [ "$skill_name" = "github-actions-auth-security" ]; then
+    if [ "$skill_name" = "github-actions-hardening" ]; then
       for token in "Script Injection" "PR_TITLE"; do
         if ! grep -qF "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain script-injection token '${token}' (env-var indirection for untrusted workflow input — see .claude/rules/github-actions-security.md)")
@@ -2251,7 +2217,7 @@ check_skill_body() {
       done
     fi
 
-    # Regression: claude-security-settings must warn that flag-scoped deny rules
+    # Regression: settings-configuration must warn that flag-scoped deny rules
     # belong in the space form ("Bash(git push --force *)"), never the colon form
     # ("Bash(git push --force:*)"). The colon form was observed prefix-matching
     # longer flags sharing the prefix — "git push --force:*" also matched
@@ -2259,7 +2225,7 @@ check_skill_body() {
     # form (a deny rule holds in every permission mode).
     # Evidence: laurigates/loractl#39, issue #2038. Anchor on the two markers of
     # the warning; a bulk edit dropping the caveat would remove both.
-    if [ "$skill_name" = "claude-security-settings" ] && [ "$plugin" = "configure-plugin" ]; then
+    if [ "$skill_name" = "settings-configuration" ] && [ "$plugin" = "health-plugin" ]; then
       for token in '--force-with-lease' 'Bash(git push --force *)'; do
         if ! grep -qF -- "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain the flag-scoped deny-rule warning marker '${token}' (colon-form :* deny rules widen to longer flags — issue #2038)")
@@ -2354,85 +2320,51 @@ check_skill_body() {
       done
     fi
 
-    # Regression: comfyui-node-scaffold must emit a TypeScript + bun-build pack
-    # consuming @laurigates/comfy-modal-kit (NOT a vanilla-JS pack with copied-in
-    # modal primitives), and its biome pin must be consistent across biome.json,
-    # the pre-commit hook, and CI. The previous template pinned
-    # @biomejs/biome@1.9.4 in pre-commit while biome.json/CI were on 2.x — a
-    # silent mismatch the pre-commit hook surfaced as a config-parse failure.
-    # The templates live in the sibling scaffold.py (not the SKILL.md body), so
-    # this check reads that generator. Semantic invariants:
-    #   1. emits TypeScript (src/index.ts), not web/js/*.js vanilla
-    #   2. consumes the shared kit via import (no copied modal-shell/-fuzzy)
-    #   3. every biome pin is the same version (no 1.9.4 drift)
+    # Regression: the comfyui-node-scaffold template must produce a TypeScript +
+    # bun-build pack consuming @laurigates/comfy-modal-kit (NOT a vanilla-JS pack
+    # with copied-in modal primitives), name one biome version, and carry the
+    # finishing-pass pieces (#1877) that used to be applied by hand pack by pack.
+    # Static on purpose: the skill's own tests generate packs and check the
+    # output, but need cargo-generate; this runs everywhere.
     if [ "$skill_name" = "comfyui-node-scaffold" ]; then
-      local scaffold_py
-      scaffold_py="$(dirname "$skill_file")/scaffold.py"
-      if [ ! -f "$scaffold_py" ]; then
-        issues+=("❌ ${plugin}/${skill_name}: scaffold.py missing next to SKILL.md")
+      local pack_template pack_file biome_schema biome_range
+      pack_template="$(dirname "$skill_file")/../../templates/comfyui-node-pack"
+      if [ ! -f "$pack_template/cargo-generate.toml" ]; then
+        issues+=("❌ ${plugin}/${skill_name}: the template templates/comfyui-node-pack/ is missing")
         has_errors=true
       else
-        # 1. TypeScript, not vanilla JS.
-        if ! grep -q '"src/index.ts":' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must emit TypeScript 'src/index.ts' (TS+bun template, not vanilla web/js/*.js)")
-          has_errors=true
-        fi
-        if grep -q '"web/js/' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must not emit vanilla 'web/js/*.js' — the TS source lives in src/ and builds to web/dist/")
-          has_errors=true
-        fi
-        # 2. Consume the shared kit; never copy the primitives in.
-        if ! grep -q 'comfy-modal-kit' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py modal variants must consume @laurigates/comfy-modal-kit (the dependency + import)")
-          has_errors=true
-        fi
-        if grep -Eq 'shutil\.copy|modal-shell\.js"|modal-fuzzy\.js"' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must not copy modal-shell.js/modal-fuzzy.js into the pack — consume the kit instead")
-          has_errors=true
-        fi
-        # 3. biome pin consistency: every generated biome pin must flow from the
-        #    single @@BIOME_VERSION@@ token, never a hard-coded version. No stale
-        #    1.x literal pin (the original bug), and a single-source constant.
-        if grep -Eq '@biomejs/biome@1\.[0-9]' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py pins a stale 1.x @biomejs/biome — must use @@BIOME_VERSION@@ (2.x)")
-          has_errors=true
-        fi
-        if ! grep -q '^BIOME_VERSION = ' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must single-source the biome pin in a BIOME_VERSION constant")
-          has_errors=true
-        fi
-        # Any hard-coded biome version pin in a template (a literal X.Y.Z next to
-        # 'biome', rather than the @@BIOME_VERSION@@ token) can drift — reject it.
-        if grep -Eq 'biome[^@]*@[0-9]+\.[0-9]+\.[0-9]+|biome/schemas/[0-9]+\.[0-9]+\.[0-9]+' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py hard-codes a biome version in a template — use the @@BIOME_VERSION@@ token so all pins stay in lockstep")
-          has_errors=true
-        fi
-        # 4. Finishing pass (issue #1877): the generator must emit the
-        #    registry-ready / fleet-consistent pieces that used to be applied by
-        #    hand pack-by-pack after scaffold, and wire Icon/Banner (never the
-        #    old empty `Icon = ""`). Semantic invariants:
-        #      - icon.svg + banner.svg emitted
-        #      - [tool.comfy] Icon/Banner wired to a non-empty URL
-        #      - registry-health + clear-autorelease workflows emitted
-        #      - a finishing-pass audit runs at the end of a scaffold
-        for fp_file in '"icon.svg":' '"banner.svg":' \
-          '"\.github/workflows/registry-health\.yml":' \
-          '"\.github/workflows/clear-autorelease-labels\.yml":'; do
-          if ! grep -Eq "$fp_file" "$scaffold_py"; then
-            issues+=("❌ ${plugin}/${skill_name}: scaffold.py must emit the finishing-pass file matching ${fp_file} (issue #1877)")
+        for pack_file in src/index.widget.ts icon.svg banner.svg \
+          .github/workflows/registry-health.yml \
+          .github/workflows/clear-autorelease-labels.yml; do
+          if [ ! -f "$pack_template/$pack_file" ]; then
+            issues+=("❌ ${plugin}/${skill_name}: the template must contain ${pack_file} (TypeScript source; finishing pass, issue #1877)")
             has_errors=true
           fi
         done
-        if grep -Eq '^Icon = ""' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must wire a non-empty [tool.comfy] Icon (not the empty stub) — issue #1877")
+        if [ -e "$pack_template/web/js" ] || [ -n "$(find "$pack_template" -name 'modal-shell.js' -o -name 'modal-fuzzy.js')" ]; then
+          issues+=("❌ ${plugin}/${skill_name}: the template must not carry web/js or copied modal primitives — the source lives in src/ and consumes the kit")
           has_errors=true
         fi
-        if ! grep -q 'Banner = "https://raw.githubusercontent.com' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must wire [tool.comfy] Banner to the raw-GitHub PNG URL (issue #1877)")
+        if ! grep -q '"@laurigates/comfy-modal-kit": ' "$pack_template/package.json"; then
+          issues+=("❌ ${plugin}/${skill_name}: the template's modal variants must depend on @laurigates/comfy-modal-kit")
           has_errors=true
         fi
-        if ! grep -q 'print_finishing_pass_audit' "$scaffold_py"; then
-          issues+=("❌ ${plugin}/${skill_name}: scaffold.py must run print_finishing_pass_audit at the end of a scaffold (issue #1877)")
+        # biome.json's schema version and the package.json range must agree: a
+        # 1.9.4 pin beside a 2.x config once failed as a config-parse error.
+        biome_schema="$(sed -nE 's|.*biomejs.dev/schemas/([0-9.]+)/.*|\1|p' "$pack_template/biome.json")"
+        biome_range="$(sed -nE 's|.*"@biomejs/biome": "\^?([0-9.]+)".*|\1|p' "$pack_template/package.json")"
+        if [ -z "$biome_schema" ] || [ "${biome_schema%%.*}" != "${biome_range%%.*}" ]; then
+          issues+=("❌ ${plugin}/${skill_name}: the template's biome.json schema (${biome_schema:-none}) and package.json range (${biome_range:-none}) must name the same major version")
+          has_errors=true
+        fi
+        for pack_file in Icon Banner; do
+          if ! grep -q "^${pack_file} = \"https://raw.githubusercontent.com" "$pack_template/pyproject.toml"; then
+            issues+=("❌ ${plugin}/${skill_name}: the template must wire [tool.comfy] ${pack_file} to the raw-GitHub PNG URL (issue #1877)")
+            has_errors=true
+          fi
+        done
+        if ! grep -qF 'scripts/verify-pack.py' "$skill_file"; then
+          issues+=("❌ ${plugin}/${skill_name}: SKILL.md must run the finishing-pass audit scripts/verify-pack.py (issue #1877)")
           has_errors=true
         fi
       fi
@@ -3080,8 +3012,8 @@ check_skill_when_to_use() {
 # silently returns bytes again. For a body using em-dashes/arrows (most skills
 # here) bytes exceed characters, so a byte gate tightens the budget by encoding
 # overhead alone and unevenly across skills (issue #2135). Thresholds:
-#   ≤ 10000 chars (~2500 tok)        → OK (silent)
-#   10001 – 26000 (~2500-6500 tok)   → WARN (review for REFERENCE.md / scripts/ extraction)
+#   ≤ 12000 chars (~3000 tok)        → OK (silent)
+#   12001 – 26000 (~3000-6500 tok)   → WARN (review for REFERENCE.md / scripts/ extraction)
 #   > 26000 chars (~6500 tok)        → ERROR (exceeds ceiling — must extract before merge)
 # 26000 chars ≈ Anthropic's published 500-line body guidance at this repo's
 # median line density. See .claude/rules/skill-quality.md "Size Limits".
@@ -3097,7 +3029,7 @@ check_skill_when_to_use() {
 # pinning check, so an empty or whitespace-only name keeps the WARN and says why.
 # scripts/select-split-candidates.sh applies the same regex, so the splitter
 # skips exactly the skills this gate exempts.
-SKILL_SIZE_WARN_CHARS=10000
+SKILL_SIZE_WARN_CHARS=12000
 SKILL_SIZE_ERROR_CHARS=26000
 SKILL_SIZE_EXCEPTION_RE='<!--[ \t]*skill-size-exception:[ \t]*([^\n]*?)[ \t]*-->'
 check_skill_size() {

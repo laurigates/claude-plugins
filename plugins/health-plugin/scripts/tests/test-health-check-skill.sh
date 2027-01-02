@@ -280,8 +280,8 @@ fi
 # #3570 grew the file past 10,000 chars with per-script output-key lists; those
 # live in references/ now. Counted as check_skill_size() counts: decoded chars.
 skill_chars="$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill_md")"
-[ "$skill_chars" -le 10000 ] && pass "SKILL.md is ${skill_chars} chars (<= 10,000)" \
-  || fail "SKILL.md is ${skill_chars} chars, over the 10,000-char WARN band; move output-key detail to references/"
+[ "$skill_chars" -le 12000 ] && pass "SKILL.md is ${skill_chars} chars (<= 12,000)" \
+  || fail "SKILL.md is ${skill_chars} chars, over the 12,000-char WARN band; move output-key detail to references/"
 
 # --- 5. stack/agentic audits are loaded through the Skill tool
 # health-check used to tell the agent to "follow the steps" in

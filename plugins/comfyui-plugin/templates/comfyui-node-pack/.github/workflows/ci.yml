@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint-python:
+    name: Lint & format (Python)
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Ruff check
+        run: uv run --locked --only-group dev ruff check .
+      - name: Ruff format check
+        run: uv run --locked --only-group dev ruff format --check .
+
+  lint-js:
+    name: Lint & format (TypeScript/JSON)
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup Biome
+        # Installs the version bun.lock resolves, so CI, the hook and `bun run lint` agree.
+        uses: biomejs/setup-biome@v2
+      - name: Biome check
+        run: biome check .
+
+  typecheck-build:
+    name: Typecheck & build (TypeScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          # web/dist is committed and the step below diffs it against this
+          # job's build, so the bundler must be the one that produced it: bun's
+          # output changes between releases (1.3.14 -> 1.4.2 renamed bundled
+          # identifiers), and an unpinned setup-bun fails every PR the day a new
+          # bun ships. Bump .bun-version and rebuild web/dist in the same commit.
+          bun-version-file: .bun-version
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Build
+        run: bun run build
+      - name: Verify committed web/dist is up to date
+        run: |
+          if ! git diff --exit-code -- web/dist; then
+            echo "::error::web/dist is stale vs src/. Run 'bun run build' and commit web/dist."
+            exit 1
+          fi
+
+  test:
+    name: Tests (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Run tests
+        run: uv run --group dev pytest -v
+
+  test-js:
+    name: Tests (JavaScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Run Vitest
+        run: bun run test:coverage
+
+  security:
+    name: Security scanning
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # gitleaks scans <prev>^..<head>; the parent commit must be present
+          # locally, so a shallow clone fails with "stderr is not empty".
+          fetch-depth: 0
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

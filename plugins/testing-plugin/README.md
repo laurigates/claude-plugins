@@ -29,7 +29,8 @@ This plugin provides comprehensive testing support including test runners, TDD w
 | `measurement-controls` | Trust a measurement before it gates work — A/B arms that differ only in the variable, an oracle gated on a known-good case, pooled correlations and x/N rates, locating an event by scanning, per-axis metric authority, per-layer stems, per-stream guarantees |
 | `game-emergence` | Find what a game's rules do together that nobody planned: habits of play alone and in pairs on the same seeds, agents with a motive, a verdict for each finding, and a count of how much room is left |
 | `property-based-testing` | Property-based testing with fast-check (TS/JS) and Hypothesis (Python) |
-| `mutation-testing` | Prove a new test can fail (without the fix, or on mutated code); mutation testing with Stryker and mutmut |
+| `mutation-testing` | Mutation testing over a codebase with Stryker and mutmut; triaging survivors |
+| `test-teeth-check` | Prove a new test can fail: run it without the fix, or on a mutated line, and restore the source |
 | `vitest-testing` | Vitest testing framework patterns; jsdom's limits and the DOM assertions that silently pass against the bug |
 | `playwright-testing` | Playwright E2E testing framework patterns |
 | `playwright-cli` | Playwright CLI browser automation for AI agents |

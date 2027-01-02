@@ -7,7 +7,7 @@
 # `wc -l` (PR mode: changed SKILL.md sorted by lines; `all` mode: >300 lines and
 # no REFERENCE.md), while the size gate, check_skill_size() in
 # scripts/plugin-compliance-check.sh, measures decoded UTF-8 characters and
-# warns above 10000 (.claude/rules/skill-quality.md "Size Limits", #2135). So
+# warns above 12000 (.claude/rules/skill-quality.md "Size Limits", #2135). So
 # the splitter processed a different set from the one the gate warns about, and
 # 37 skills with a REFERENCE.md that were still over the gate were never
 # selected. Separately, a dispatch run committed on the dispatched ref (main)
@@ -26,11 +26,11 @@
 # ref or to another PR's branch.
 #
 # Guards:
-#   A. a dense 40-line skill over 10000 chars IS selected (a >300-line rule misses it)
-#   B. a sparse 400-line skill under 10000 chars is NOT selected (a >300-line rule picks it)
-#   C. a skill over 10000 chars that already has a REFERENCE.md IS selected
-#   D. multibyte text: >10000 BYTES but <=10000 CHARACTERS is NOT selected
-#   E. the boundary matches the gate's `-gt`: 10000 chars no, 10001 yes
+#   A. a dense 40-line skill over 12000 chars IS selected (a >300-line rule misses it)
+#   B. a sparse 400-line skill under 12000 chars is NOT selected (a >300-line rule picks it)
+#   C. a skill over 12000 chars that already has a REFERENCE.md IS selected
+#   D. multibyte text: >12000 BYTES but <=12000 CHARACTERS is NOT selected
+#   E. the boundary matches the gate's `-gt`: 12000 chars no, 12001 yes
 #   F. a lowercase skill.md is counted (the gate uses -iname)
 #   G. --all covers only `plugins/*-plugin/skills/**`, as the gate does (.claude/skills excluded)
 #   H. output is largest first; --limit truncates after sorting
@@ -114,23 +114,23 @@ mkdir -p "$root/scripts"
 cp "$selector" "$root/scripts/"
 cp "$gate" "$root/scripts/"
 
-write_skill "$root/plugins/a-plugin/skills/dense/SKILL.md" 12000 40
+write_skill "$root/plugins/a-plugin/skills/dense/SKILL.md" 14000 40
 write_skill "$root/plugins/a-plugin/skills/sparse/SKILL.md" 4000 400
 write_skill "$root/plugins/a-plugin/skills/has-ref/SKILL.md" 15000 30
 echo "# ref" > "$root/plugins/a-plugin/skills/has-ref/REFERENCE.md"
-write_skill "$root/plugins/a-plugin/skills/exact/SKILL.md" 10000 50
-write_skill "$root/plugins/b-plugin/skills/over-by-one/SKILL.md" 10001 50
-write_skill "$root/plugins/b-plugin/skills/multibyte/SKILL.md" 4000 20 "—"
-write_skill "$root/plugins/b-plugin/skills/lowercase/skill.md" 11000 20
+write_skill "$root/plugins/a-plugin/skills/exact/SKILL.md" 12000 50
+write_skill "$root/plugins/b-plugin/skills/over-by-one/SKILL.md" 12001 50
+write_skill "$root/plugins/b-plugin/skills/multibyte/SKILL.md" 5000 20 "—"
+write_skill "$root/plugins/b-plugin/skills/lowercase/skill.md" 13000 20
 write_skill "$root/.claude/skills/local/SKILL.md" 20000 20
 
 run_sel() { (cd "$root" && bash scripts/select-split-candidates.sh "$@" 2>/dev/null); }
 
 echo "=== select-split-candidates.sh ==="
 
-# D precondition: the multibyte fixture really is over 10000 bytes.
+# D precondition: the multibyte fixture really is over 12000 bytes.
 bytes=$(wc -c < "$root/plugins/b-plugin/skills/multibyte/SKILL.md" | tr -d ' ')
-if [ "$bytes" -gt 10000 ]; then
+if [ "$bytes" -gt 12000 ]; then
   echo "  PASS: D precondition — multibyte fixture is $bytes bytes"; pass=$((pass + 1))
 else
   echo "  FAIL: D precondition — multibyte fixture only $bytes bytes"; fail=$((fail + 1))
@@ -161,7 +161,7 @@ assert_eq "J. empty --stdin prints nothing" "$empty_out" ""
 real_threshold=$(sed -n 's/^SKILL_SIZE_WARN_CHARS=\([0-9][0-9]*\)$/\1/p' "$gate")
 assert_eq "K. --print-threshold equals the gate's SKILL_SIZE_WARN_CHARS" \
   "$(bash "$selector" --print-threshold 2>/dev/null)" "$real_threshold"
-assert_eq "K. the gate's warn threshold is still 10000 (update the fixtures if it moves)" "$real_threshold" "10000"
+assert_eq "K. the gate's warn threshold is still 12000 (update the fixtures if it moves)" "$real_threshold" "12000"
 
 size_fn="$tmp/check_skill_size.txt"
 sed -n '/^check_skill_size() {/,/^}/p' "$gate" > "$size_fn"
@@ -180,7 +180,7 @@ write_skill "$root/plugins/c-plugin/skills/marked/SKILL.md" 14000 30
 printf '<!-- skill-size-exception: scripts/check-loop-integrity.sh -->\n' >> "$root/plugins/c-plugin/skills/marked/SKILL.md"
 write_skill "$root/plugins/c-plugin/skills/empty-marker/SKILL.md" 13000 30
 printf '<!-- skill-size-exception: -->\n' >> "$root/plugins/c-plugin/skills/empty-marker/SKILL.md"
-write_skill "$root/plugins/c-plugin/skills/unmarked/SKILL.md" 12000 30
+write_skill "$root/plugins/c-plugin/skills/unmarked/SKILL.md" 13000 30
 assert_eq "P. a marked skill is skipped; empty-marker and unmarked skills are selected" \
   "$(run_sel --plugin c-plugin)" \
   "$(printf '%s\n' plugins/c-plugin/skills/empty-marker/SKILL.md plugins/c-plugin/skills/unmarked/SKILL.md)"

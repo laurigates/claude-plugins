@@ -1,7 +1,7 @@
 ---
 created: 2026-05-11
 modified: 2026-12-29
-reviewed: 2026-07-10
+reviewed: 2027-01-01
 ---
 
 # Bash → Tool Replacements

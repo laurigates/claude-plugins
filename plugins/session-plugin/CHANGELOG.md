@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.27.0...session-plugin-v1.27.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **session-plugin:** grant session-wrap the gh pr edit it runs ([fb2a2dd](https://github.com/laurigates/claude-plugins/commit/fb2a2ddcdbd2a60345ee61e495d3dc84840c30f9)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [1.27.0](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.26.1...session-plugin-v1.27.0) (2026-12-31)
 
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Report drift between the generated FoundryVTT modules and the scaffold.
 
-`scaffold.py` generates the module repos; this script reads them from the fleet
+The cargo-generate template in `templates/foundryvtt-module/` generates the
+module repos; this script reads them from the fleet
 root (`--fleet-root`, else `$FOUNDRYVTT_FLEET_ROOT`, else the current
 directory). The files it emits drift over time
 and nothing reported it (#2761): the duplicate Renovate runner of #2708 sat in
@@ -17,9 +18,9 @@ behind.
 Per-file authority comes from `fleet-policy.toml` (managed / seed / shared /
 absent); see that file for the semantics and the per-entry rationale.
 
-The comparable file set is DERIVED from the generator: import `scaffold.py`,
-render `build_file_map` for every variant and two distinct module names, and
-keep the paths that render under BOTH names with one identical body. A derived
+The comparable file set is DERIVED from the template: run `cargo generate` for
+every variant and two distinct module names, and keep the paths that render under
+BOTH names with one identical body. So the script needs `cargo-generate`. A derived
 template with no policy entry is an ERROR, so the manifest cannot silently fall
 behind the scaffold.
 
@@ -35,18 +36,18 @@ Exit 0 on OK/WARN, 1 on ERROR, 2 on an unknown argument.
 from __future__ import annotations
 
 import argparse
-import contextlib
-import importlib.util
-import io
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import tomllib
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-SCAFFOLD_PY = SKILL_DIR / "scaffold.py"
+TEMPLATE_DIR = SKILL_DIR.parent.parent / "templates" / "foundryvtt-module"
 DEFAULT_POLICY = SKILL_DIR / "fleet-policy.toml"
 # The fleet root comes from context: --fleet-root, else $FOUNDRYVTT_FLEET_ROOT,
 # else the current directory (where the module clones sit side by side).
@@ -71,57 +72,82 @@ VALID_POLICIES = {"managed", "seed", "shared", "absent"}
 PROBE_CONTEXTS = (
     {
         "name": "foundryvtt-probe-alpha",
-        "DISPLAY": "Probe Alpha",
-        "DESC": "Alpha probe description.",
-        "PUBLISHER": "probe-publisher-a",
-        "AUTHOR": "Probe Author A",
-        "FVTT_MIN": "12",
-        "FVTT_VERIFIED": "13",
-        "YEAR": "2026",
-        "DATE": "2026-01-01",
+        "display_name": "Probe Alpha",
+        "description": "Alpha probe description.",
+        "github_owner": "probe-owner-a",
+        "author_name": "Probe Author A",
+        "fvtt_min": "12",
+        "fvtt_verified": "13",
     },
     {
         "name": "foundryvtt-zzz-beta",
-        "DISPLAY": "Zed Beta",
-        "DESC": "Beta probe description, deliberately different.",
-        "PUBLISHER": "probe-publisher-b",
-        "AUTHOR": "Probe Author B",
-        "FVTT_MIN": "11",
-        "FVTT_VERIFIED": "14",
-        "YEAR": "2027",
-        "DATE": "2027-02-02",
+        "display_name": "Zed Beta",
+        "description": "Beta probe description, deliberately different.",
+        "github_owner": "probe-owner-b",
+        "author_name": "Probe Author B",
+        "fvtt_min": "11",
+        "fvtt_verified": "14",
     },
 )
 
 
-def load_scaffold() -> Any:
-    spec = importlib.util.spec_from_file_location("foundry_scaffold", SCAFFOLD_PY)
-    if spec is None or spec.loader is None:  # pragma: no cover - import plumbing
-        raise RuntimeError(f"cannot import {SCAFFOLD_PY}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # before exec_module (#3805)
-    spec.loader.exec_module(module)
-    return module
+class TemplateError(Exception):
+    """The template could not be read or rendered."""
 
 
-def render(module: Any, probe: dict[str, str], variant: str) -> dict[str, str]:
-    # derive() warns on stderr for unconventional names; the probes are
-    # conventional, but keep the report clean regardless.
-    with contextlib.redirect_stderr(io.StringIO()):
-        ctx = module.derive(probe["name"], None)
-        ctx.update({k: v for k, v in probe.items() if k != "name"})
-        return module.build_file_map(ctx, variant)
+def template_variants() -> list[str]:
+    config = tomllib.loads(
+        (TEMPLATE_DIR / "cargo-generate.toml").read_text(encoding="utf-8")
+    )
+    return list(config["placeholders"]["variant"]["choices"])
 
 
-def derive_invariant_templates(module: Any) -> dict[str, str]:
+def render(probe: dict[str, str], variant: str) -> dict[str, str]:
+    """Every file the template emits for one probe, as {relative path: body}."""
+    defines = {k: v for k, v in probe.items() if k != "name"} | {"variant": variant}
+    with tempfile.TemporaryDirectory(prefix="fleet-drift-") as tmp:
+        command = ["cargo-generate", "generate", "--silent", "--vcs", "none"]
+        command += ["--path", str(TEMPLATE_DIR), "--destination", tmp]
+        command += ["--name", probe["name"]]
+        for key, value in defines.items():
+            command += ["--define", f"{key}={value}"]
+        result = subprocess.run(
+            command, capture_output=True, text=True, stdin=subprocess.DEVNULL
+        )
+        if result.returncode != 0:
+            detail = " ".join((result.stderr or result.stdout).split())[-300:]
+            raise TemplateError(f"cargo-generate failed for {variant}: {detail}")
+        root = Path(tmp) / probe["name"]
+        return {
+            path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
+            for path in root.rglob("*")
+            if path.is_file()
+        }
+
+
+def render_all() -> list[tuple[int, dict[str, str]]]:
+    """(probe index, files) for every probe and variant."""
+    if shutil.which("cargo-generate") is None:
+        raise TemplateError(
+            "cargo-generate is not installed (cargo install cargo-generate --locked)"
+        )
+    return [
+        (index, render(probe, variant))
+        for index, probe in enumerate(PROBE_CONTEXTS)
+        for variant in template_variants()
+    ]
+
+
+def derive_invariant_templates(
+    renders: list[tuple[int, dict[str, str]]],
+) -> dict[str, str]:
     """Paths rendered under both probe names with one identical body."""
     bodies: dict[str, set[str]] = defaultdict(set)
     probes_seen: dict[str, set[int]] = defaultdict(set)
-    for index, probe in enumerate(PROBE_CONTEXTS):
-        for variant in module.VALID_VARIANTS:
-            for path, body in render(module, probe, variant).items():
-                bodies[path].add(body)
-                probes_seen[path].add(index)
+    for index, files in renders:
+        for path, body in files.items():
+            bodies[path].add(body)
+            probes_seen[path].add(index)
     return {
         path: next(iter(vals))
         for path, vals in bodies.items()
@@ -334,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "emit a markdown issue body instead of the KEY=VALUE report, and "
-            "NOTHING when the fleet is clean. Always exits 0."
+            "NOTHING when the fleet is clean. Exits 0 unless the template "
+            "cannot be rendered."
         ),
     )
     # argparse exits 2 with usage on an unknown argument. Never swallow one: a
@@ -348,16 +375,29 @@ def main(argv: list[str] | None = None) -> int:
         else default_fleet_root().expanduser().resolve()
     )
     policy, policy_problems = load_policy(args.policy.expanduser())
-    module = load_scaffold()
-    templates = derive_invariant_templates(module)
+    try:
+        renders = render_all()
+    except TemplateError as exc:
+        # stderr as well: a sweep that reads only the --issue-body stdout would
+        # take an empty body for a clean fleet.
+        print(f"error: {exc}", file=sys.stderr)
+        if not args.issue_body:
+            print("=== FLEET DRIFT ===")
+            print("STATUS=ERROR")
+            print(f"REASON={exc}")
+            print("ISSUE_COUNT=1")
+            print("ISSUES:")
+            print(f"  - SEVERITY=ERROR TYPE=template_unrendered MSG={exc}")
+            print("=== END FLEET DRIFT ===")
+        return 1
+    templates = derive_invariant_templates(renders)
     modules = discover_modules(fleet_root, args.module)
 
     # An `absent` path is checked against everything the scaffold emits, not
-    # only the invariant set: the generator must not emit it under any variant.
+    # only the invariant set: no variant may emit it.
     emitted: set[str] = set()
-    for probe in PROBE_CONTEXTS:
-        for variant in module.VALID_VARIANTS:
-            emitted.update(render(module, probe, variant))
+    for _index, files in renders:
+        emitted.update(files)
     for rel, entry in sorted(policy.items()):
         if entry["policy"] == "absent" and rel in emitted:
             policy_problems.append(f"{rel}: policy=absent but the scaffold emits it")

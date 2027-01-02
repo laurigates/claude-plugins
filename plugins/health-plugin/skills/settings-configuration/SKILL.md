@@ -1,10 +1,10 @@
 ---
 name: settings-configuration
-description: "Claude Code settings precedence and permission rules: allow/ask/deny, modes, Bash wildcards. Use when writing permissions or a setting won't apply."
+description: "Claude Code settings precedence and permission rules: allow/ask/deny, modes, Bash wildcards, hardening. Use when writing or auditing permissions, or a setting won't apply."
 user-invocable: false
 allowed-tools: Bash(jq *), Bash(claude auto-mode *), Bash(git check-ignore *), Bash(git ls-files *), Read, Write, Edit, Glob, Grep
 created: 2026-02-04
-modified: 2026-12-24
+modified: 2027-01-02
 compatibility: claude-code
 reviewed: 2026-12-23
 ---
@@ -15,10 +15,10 @@ reviewed: 2026-12-23
 
 | Use this skill when... | Use something else when... |
 |------------------------|---------------------------|
-| Writing `allow` / `ask` / `deny` rules or choosing a scope for a key | Auditing or hardening an existing `.claude/settings.json` (`configure-plugin:claude-security-settings`) |
-| A setting or rule does not apply, or a command still prompts | Running every environment check at once (`health-plugin:health-check`) |
-| Picking a permission mode or `defaultMode` | Configuring hooks (`hooks-plugin:hooks-configuration`) |
-| Writing a skill's `allowed-tools` | Adding or fixing MCP servers (`agent-patterns-plugin:mcp-management`, `configure-plugin:configure-mcp`) |
+| Writing `allow` / `ask` / `deny` rules or choosing a scope for a key | Enabling the plugin marketplace in a project (`configure-plugin:configure-claude-plugins`) |
+| Auditing or hardening an existing `.claude/settings.json` | Running every environment check at once (`health-plugin:health-check`) |
+| A setting or rule does not apply, or a command still prompts | Configuring hooks (`hooks-plugin:hooks-configuration`) |
+| Picking a permission mode, or a skill's `allowed-tools` | Adding or fixing MCP servers (`agent-patterns-plugin:mcp-management`, `configure-plugin:configure-mcp`) |
 | | Plugin registry or install-scope problems (`health-plugin:plugin-registry`) |
 
 ## Settings Sources and Precedence
@@ -112,6 +112,15 @@ Path patterns use gitignore syntax. `//path` is absolute, `~/path` is home-relat
 ## Skill `allowed-tools`
 
 A skill's `allowed-tools` pre-approves the listed tools for the turn that invokes it; the grant clears on the next user message. It restricts nothing: unlisted tools stay callable under the normal permission rules. List narrow patterns for the commands the skill runs (`Bash(git status *)`); a bare `Bash` pre-approves every shell command. `disallowed-tools` removes tools while the skill is active.
+
+## Hardening Settings
+
+- **Put a guarantee in `deny`, at the widest level you control** (managed settings for an organization). Under auto mode a prompt is not guaranteed, so a destructive command that relies on one needs a `deny` rule.
+- **Write a flag-scoped deny in the space form**: `Bash(git push --force *)`, `Bash(git push -f *)`. The colon form `Bash(git push --force:*)` has been observed to match `--force-with-lease` as well, which blocks the safe push in every mode (laurigates/claude-plugins#2038). Rewrite any deny that ends in a flag plus `:*`.
+- **Remove broad allow rules** (`Bash(*)`, `Bash(python*)`): auto mode drops them, and the other modes run anything they match.
+- **Allow a script, not its parts**, for a fixed sequence: `Bash(./scripts/deploy.sh *)`.
+- An output redirect (`>`, `>>`) is checked against the `Edit` rules separately: `Bash(git commit *)` does not allow the file it is redirected to.
+- There is no `:ask` suffix: `Bash(git push *):ask` is ignored. Use the `ask` list.
 
 ## Inspecting Settings
 

@@ -36,13 +36,13 @@ Renovate App under a second bot identity.
 
 ## How the compared set is derived
 
-The checker imports `scaffold.py` and renders `build_file_map` for every variant
-and two distinct module names. It keeps a path only when the path renders under
+The checker runs `cargo-generate` on the template for every variant and two
+distinct module names, and exits 1 when that is not possible. It keeps a path only when the path renders under
 **both** names with one identical body, so `styles/<id>.css` (whose path carries
 the id) and anything with a substituted placeholder drop out. A kept path with
 no policy entry is an `UNCLASSIFIED_TEMPLATE` ERROR, and a policy entry the
 scaffold no longer emits is a `STALE_POLICY_ENTRY` WARN, so the manifest cannot
-silently fall behind the generator.
+silently fall behind the template.
 
 ## Relationship to the ComfyUI checker
 

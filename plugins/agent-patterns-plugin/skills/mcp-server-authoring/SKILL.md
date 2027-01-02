@@ -4,7 +4,7 @@ description: MCPServer/FastMCP authoring for Python MCP servers — tools, resou
 user-invocable: false
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(uv *), Bash(pytest *)
 created: 2026-06-17
-modified: 2026-12-24
+modified: 2027-01-02
 reviewed: 2026-12-24
 ---
 
@@ -29,8 +29,7 @@ see the table below.
 
 ## The Build Path
 
-Build a server in this order. Each step's *why* is the load-bearing part — it is
-what lets you generalize past the example.
+Build a server in this order.
 
 ### Step 1 — Scaffold the project
 
@@ -41,21 +40,17 @@ uv add --group dev pytest ruff ty
 ```
 
 **Why `uv init --package`**: it lays down a `src/` package + `pyproject.toml`
-with a console-script entrypoint, so the server installs as a real command
-(`uvx my-server`) rather than a loose script. That is what a consumer's
-`.mcp.json` will invoke.
+with a console-script entrypoint, so the server installs as the command
+(`uvx my-server`) that a consumer's `.mcp.json` invokes.
 
-**Why one dependency choice up front**: the high-level API ships two ways — in the
-official `mcp` SDK (`from mcp.server.mcpserver import MCPServer`) and as the
-standalone `fastmcp` package (`from fastmcp import FastMCP`). They share the
-decorators this skill uses; pick one and pin its major version, because the import
-path moves between majors. Prefer the official SDK unless you need a
-standalone-only feature.
+**Why one dependency choice up front**: the official `mcp` SDK
+(`from mcp.server.mcpserver import MCPServer`) and the standalone `fastmcp`
+package (`from fastmcp import FastMCP`) share the decorators this skill uses, and
+the import path moves between majors. Pin the major version, and prefer the
+official SDK unless you need a standalone-only feature.
 
-**An existing server on SDK 1.x** imports `FastMCP` from `mcp.server.fastmcp`.
-That module is gone in 2.x (`ModuleNotFoundError`), so an unpinned `mcp`
-dependency breaks at the next lock. Keep it on `mcp[cli]>=1,<2`, or port it with
-the [migration guide](https://py.sdk.modelcontextprotocol.io/v2/migration/).
+For a server still on SDK 1.x, see
+[REFERENCE.md](REFERENCE.md#official-sdk-vs-standalone-fastmcp).
 
 ### Step 2 — Write the entrypoint as a thin shim
 
@@ -76,10 +71,9 @@ def main() -> None:
     mcp.run()  # defaults to stdio transport
 ```
 
-**Why a thin shim**: the `MCPServer` instance + `mcp.run()` is the MCP *boundary*,
-not where logic lives. Keep business logic in plain, separately-tested modules
-the tools call. Decorators that accrete logic become untestable — you end up
-needing a live MCP client to exercise a pure computation.
+**Why a thin shim**: this is the MCP *boundary*, not where logic lives. Logic in a
+decorated function needs a live MCP client to test; keep it in plain modules the
+tools call.
 
 **Why `instructions=`**: it carries the rules that span tools (what the server is
 for, call order, when to ask the user), which no single tool description can.
@@ -169,10 +163,9 @@ def get_item(item_id: str) -> dict:
     return load_item(item_id)
 ```
 
-**Why the split matters**: a *tool* is a verb the model calls to act; a *resource*
-is a noun the client reads by URI without model action. Modeling read-only data as
-a resource keeps it out of the tool-selection surface, so the model isn't offered a
-"tool" whose only job is to fetch. See `REFERENCE.md` for the full primitive table.
+A tool is a verb the model calls; a resource is a noun the client reads without
+model action, which keeps read-only data out of tool selection. Full primitive
+table: [REFERENCE.md](REFERENCE.md#primitives-in-full).
 
 ### Step 5 — Test the function, not the decorator (TDD)
 
@@ -189,36 +182,17 @@ def test_list_catalog_filters_inactive(monkeypatch):
     assert [i["id"] for i in list_items(active_only=True)] == [1]
 ```
 
-1. Write the failing test against the plain function.
-2. Implement the minimum logic; decorate it with `@mcp.tool()`.
-3. Refactor while green.
-
-**Why test the plain function**: the decorator is a thin registration wrapper —
-exercising it needs an MCP client session and tests the SDK, not your logic. Testing
-the underlying function is fast and deterministic. Reserve a single
-`integration`-marked end-to-end test for the live-backend path (a real API,
-Ollama, a database), and exclude it from the fast quality gate. Register the
-marker in `pyproject.toml`, or pytest warns about it on every run:
-
-```toml
-[tool.pytest.ini_options]
-markers = ["integration: needs a live backend"]
-```
+**Why test the plain function**: going through the decorator needs an MCP client
+session and tests the SDK, not your logic. Keep one `integration`-marked
+end-to-end test for the live backend, outside the fast gate; the marker goes in
+`pyproject.toml` ([REFERENCE.md](REFERENCE.md#toolchain-rationale)).
 
 ### Step 6 — Wire lint, types, and release
 
-| Concern | Tool | Command |
-|---------|------|---------|
-| Deps / venv | `uv` + `pyproject.toml` + `uv.lock` | `uv sync --group dev` |
-| Lint + format | `ruff` | `uv run ruff check . && uv run ruff format .` |
-| Type check | `ty` (or `mypy`) | `uv run ty check .` |
-| Tests | `pytest` | `uv run pytest -m "not integration"` |
-| Release | release-please (conventional commits) | automated on push to `main` |
-
-**Why conventional commits**: they drive release-please's version bumps —
-`feat:` minor, `fix:` patch, `feat!:` major. Hand-editing `CHANGELOG.md` or the
-`version` field fights the automation; let the commit history be the source of
-truth.
+Use `uv` for dependencies, `ruff` for lint and format, `ty` or `mypy` for types,
+`pytest` for tests, and release-please driven by conventional commits for
+versions and `CHANGELOG.md`, which nobody edits by hand. Why each:
+[REFERENCE.md](REFERENCE.md#toolchain-rationale).
 
 ### Step 7 — Report progress from any tool that can run long
 
@@ -226,17 +200,10 @@ A tool that can run long takes a `Context` and calls `ctx.report_progress`. Patt
 
 ### Step 8 — Choose transport before you ship
 
-| Transport | When | Run |
-|-----------|------|-----|
-| **stdio** | Local servers the client launches as a subprocess | `mcp.run()` or `mcp.run(transport="stdio")` |
-| **HTTP** | Remote / shared servers reachable over the network | `mcp.run(transport="streamable-http")` |
-
-**Why stdio is the default**: a locally-launched server needs no network, no auth,
-and no port — the client owns its lifecycle over stdin/stdout. Reach for HTTP only
-when the server must be *shared* (multiple clients, a remote host), which then pulls
-in auth and deployment concerns stdio avoids. Consumers register a stdio server in
-`.mcp.json` with `command` + `args` and `${VAR}` env references (never hardcoded
-secrets) — see `mcp-management` for the consumer side.
+Stdio (`mcp.run()`) is the default: no network, no auth, no port, and the client
+owns the server's lifecycle. Use HTTP
+(`mcp.run(transport="streamable-http")`) only when several clients or a remote
+host must share the server. Consumer side: `mcp-management`.
 
 ## Shipping Checklist
 
@@ -269,22 +236,6 @@ For the full primitive/transport reference, packaging, and the SDK inspector, se
 | Single tool's tests | `uv run pytest tests/test_<tool>.py -q` |
 | Fail fast | `uv run pytest -x -q -m "not integration"` |
 | Inspect a server's tools | `uv run mcp dev src/my_server/__init__.py` (needs Node: runs the inspector through `npx`) |
-
-## Quick Reference
-
-| Need | Pattern |
-|------|---------|
-| New action tool | `@mcp.tool()` on a typed, docstringed function |
-| Read-only data by URI | `@mcp.resource("scheme://{id}")` |
-| Reusable prompt | `@mcp.prompt()` returning a string/message list |
-| Local launch | `mcp.run()` (stdio default) |
-| Remote launch | `mcp.run(transport="streamable-http")` |
-| Input schema | Type hints on every parameter |
-| Tool description | The docstring |
-| Lookup or write | `@mcp.tool(annotations=ToolAnnotations(...))` |
-| Rules across tools | `MCPServer(name, instructions="…")` |
-| Checked write | `preview_*` + `apply_*(token)` |
-| Error the model can read | `raise ToolError("…")` |
 
 ## Related
 

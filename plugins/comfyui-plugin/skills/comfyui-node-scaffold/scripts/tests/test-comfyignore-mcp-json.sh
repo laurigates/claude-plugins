@@ -6,7 +6,7 @@
 # comfy-cli ships every git-tracked file .comfyignore does not match, so the
 # generated tests/test_publish_hygiene.py failed with "Files would ship in the
 # registry tarball that are not classified as runtime content: ['.mcp.json']".
-# The packs were fixed by hand; this pins the scaffold back-port. It EXECUTES
+# The packs were fixed by hand; this pins the template back-port. It EXECUTES
 # the generator for every variant and asserts:
 #   1. .comfyignore lists `.mcp.json` as its own line (syntactic floor)
 #   2. the generated hygiene test, run against a pack with a git-tracked
@@ -15,7 +15,7 @@
 #   3. the same test FAILS when .mcp.json is removed from .comfyignore
 #      (paired control: proves (2) is not passing vacuously)
 #
-# Requires python3 and git; SKIPs cleanly without them. Checks 2-3 need the
+# Requires python3, cargo-generate and git; SKIPs cleanly without them. Checks 2-3 need the
 # `pathspec` module (or `uv` to supply it) and SKIP without either.
 
 set -uo pipefail
@@ -24,7 +24,8 @@ set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -37,13 +38,10 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
-    echo "SKIP: python3 or git not available" >&2
+require_generator
+if ! command -v git >/dev/null 2>&1; then
+    echo "SKIP: git not available" >&2
     exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
 fi
 
 WORK="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
@@ -74,8 +72,7 @@ t.test_only_expected_runtime_paths_ship()
 
 for variant in frontend backend gesture shim; do
     name="comfyui-mcpjson-${variant}"
-    python3 "$SCAFFOLD" --name "$name" --display "Mcpjson ${variant}" \
-        --desc "x" --variant "$variant" --dir "$WORK" >/dev/null 2>&1
+    generate "$WORK" "$name" "$variant" "display_name=Mcpjson ${variant}" "description=x" >/dev/null 2>&1
     P="$WORK/$name"
 
     if grep -qx '\.mcp\.json' "$P/.comfyignore" 2>/dev/null; then

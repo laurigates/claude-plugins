@@ -75,7 +75,7 @@ Other shapes the same pattern takes:
 A tripwire that cannot fail is an issue nobody reads in a different place. Break
 the assumption on purpose and watch the test go red.
 
-Run the probe through `teeth-check.py` from `testing-plugin:mutation-testing`
+Run the probe through `teeth-check.py` from `testing-plugin:test-teeth-check`
 (§ Prove a new test can fail). It runs the tripwire on the unmodified file first
 and stops if that is red, makes one literal change, runs the tripwire again, and
 restores the file on every exit path, including a failed or interrupted run. A
@@ -87,8 +87,8 @@ restore step is skipped.
    tripwire:
 
    ```bash
-   python3 "${CLAUDE_SKILL_DIR}/../mutation-testing/scripts/teeth-check.py" --replace <file> '<before>' '<after>' -- <tripwire command>
-   python3 "${CLAUDE_SKILL_DIR}/../mutation-testing/scripts/teeth-check.py" --replace src/limits.ts 'LIST_LIMIT = 10' 'LIST_LIMIT = 4' -- bunx vitest run src/limits.test.ts -t "fits within LIST_LIMIT"
+   python3 "${CLAUDE_SKILL_DIR}/../test-teeth-check/scripts/teeth-check.py" --replace <file> '<before>' '<after>' -- <tripwire command>
+   python3 "${CLAUDE_SKILL_DIR}/../test-teeth-check/scripts/teeth-check.py" --replace src/limits.ts 'LIST_LIMIT = 10' 'LIST_LIMIT = 4' -- bunx vitest run src/limits.test.ts -t "fits within LIST_LIMIT"
    ```
 
 2. Read the verdict. `MUTANT=killed` means the tripwire can fail.

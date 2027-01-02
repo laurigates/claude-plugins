@@ -3,7 +3,7 @@ name: measurement-controls
 description: "Check a benchmark, A/B or eval metric measures what it claims: control arms, oracles that can fail, pooled correlations, small x/N. Use when setting up an experiment or a metric says improved."
 allowed-tools: Read, Grep, Glob, TodoWrite
 created: 2026-11-06
-modified: 2026-12-29
+modified: 2027-01-02
 reviewed: 2026-12-23
 ---
 
@@ -86,14 +86,9 @@ project chasing a defect has examples where the thing worked.
 7. **Give a pass/fail oracle a known-bad case too.** A known-good case only
    shows the oracle can say "pass". Hide a deliberate defect among the real
    cases, unlabelled. If the oracle passes it, discard its verdicts in both
-   directions, not just its failures. An AI judge is an oracle like any other,
-   and can be reliable at one task and useless at another. Observed 2026-12
-   (Suno's `audio-listen`, judging game-music loop seams): one run flagged 5
-   of 6 seams. A re-run with a hidden uncut slice and a deliberately broken
-   splice rated all 8 "natural", the broken one included. The same listener's
-   speech transcriptions held up when cross-checked. The loops were accepted
-   on construction (whole-bar length at a measured tempo) and left for a human
-   to check by ear.
+   directions, not just its failures. An AI judge is an oracle too:
+   one rated a broken splice "natural"
+   ([REFERENCE.md](REFERENCE.md#an-ai-judge-that-passed-the-broken-case)).
 
 ## 3. A pooled correlation or rate can be a grouping artifact
 
@@ -215,7 +210,7 @@ code actually copies.** Name which stream, and measure the others.
 - [REFERENCE.md](REFERENCE.md) — the instrument as an arm, checks that cannot
   fail, calibration, and where each law bites outside media
 - `benchmark-controls` — timing-specific control hazards
-- `mutation-testing` — the mutation table that proves a check can fail
+- `test-teeth-check` — the mutation table that proves a check can fail
 - `agent-patterns-plugin:tool-result-traps` — empty or well-formed tool output
   that is not the answer it looks like
 - `documentation-plugin:docs-claim-hygiene` — writing a measurement down with

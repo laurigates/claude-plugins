@@ -15,12 +15,12 @@ repos:
         exclude: (^|/)fixtures?/|\.patch$|^experiments/|(^|/)CHANGELOG\.md$
       - id: end-of-file-fixer
         exclude: (^|/)fixtures?/|\.patch$|^experiments/|(^|/)CHANGELOG\.md$
-      # The foundryvtt templates hold cookiecutter-style placeholders.
+      # The cargo-generate templates hold Liquid placeholders.
       - id: check-yaml
         args: [--allow-multiple-documents]
-        exclude: ^plugins/foundryvtt-plugin/templates/
+        exclude: ^plugins/(comfyui|foundryvtt)-plugin/templates/
       - id: check-json
-        exclude: ^plugins/foundryvtt-plugin/templates/
+        exclude: ^plugins/(comfyui|foundryvtt)-plugin/templates/
       - id: check-merge-conflict
       - id: check-added-large-files
   - repo: https://github.com/astral-sh/ruff-pre-commit

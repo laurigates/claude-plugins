@@ -1,15 +1,15 @@
 # comfyui-node-scaffold — Variant and Modal Shape
 
 Detail behind the variant table in [`../SKILL.md`](../SKILL.md) § "Four
-variants": what the `--widgets` switch changes about the emitted modal, and what
+variants": what the `widgets` value changes about the emitted modal, and what
 the `gesture` and `shim` skeletons actually contain.
 
-## The `--widgets` switch
+## The `widgets` value
 
-**The `--widgets` switch picks the modal shape.** On a modal variant
-(`frontend` / `backend`), passing `--widgets a,b` emits the **widget-intercept**
+**The `widgets` value picks the modal shape.** On a modal variant
+(`frontend` / `backend`), `--define widgets=a,b` emits the **widget-intercept**
 `src/index.ts` (`TARGET_WIDGETS` + `openPicker` + `widget.onPointerDown`).
-**Omitting `--widgets`** emits a **standalone-modal** `src/index.ts` instead — a
+**Leaving `widgets` out** emits a **standalone-modal** `src/index.ts` instead — a
 `registerExtension` skeleton wired to the **Touch Tools hub** via the kit's
 `makeHubEntry` + `installHubButton` + `registerHubEntry`, calling an exported
 `openShell()` (no `TARGET_WIDGETS`, no per-widget hook). Use the standalone

@@ -848,6 +848,10 @@ UNDISCOVERED_ALLOWLIST=(
     "plugins/health-plugin/scripts/tests/compare-ref-output.sh"
     # Fixture helper: the stub-tool sandbox the network-health-check suites source.
     "plugins/networking-plugin/skills/network-health-check/scripts/tests/stubs.sh"
+    # Helper the foundryvtt-module-scaffold suites source to generate a module.
+    "plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/lib-generate.sh"
+    # Its comfyui-node-scaffold counterpart, which generates a pack.
+    "plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/lib-generate.sh"
 )
 
 is_allowlisted() {

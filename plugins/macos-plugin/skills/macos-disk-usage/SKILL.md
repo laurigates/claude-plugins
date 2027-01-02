@@ -4,7 +4,7 @@ description: macOS disk-usage forensics and space recovery on APFS. Use when df 
 user-invocable: false
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh *), Bash(uname *), Bash(df *), Bash(du *), Bash(diskutil *), Bash(tmutil *), Bash(docker system df *), Bash(docker volume ls *), Bash(brew *), Bash(go *), Bash(pip *), Bash(uv cache *), Bash(dust *), Bash(dua *), Bash(gdu *), Bash(ncdu *), Bash(mise *), Bash(find *), Bash(uv *), Bash(grep *), Bash(head *), Bash(ls *), Bash(jq *), AskUserQuestion, Read, Grep, Glob, TodoWrite
 created: 2026-06-21
-modified: 2026-12-23
+modified: 2027-01-02
 reviewed: 2026-12-23
 ---
 
@@ -52,17 +52,15 @@ du -hx -d1 / 2>/dev/null | sort -h
 du -hx -d1 ~ 2>/dev/null | sort -h
 ```
 
-**Leave `/System` out of a whole-disk breakdown.** `du -skx /System` descends into the data volume under `/System/Volumes/Data` (both report the same device number, so `-x` does not stop there): it reported 818G of a 926G disk in one session, double-counting everything else. Size `/Applications`, `/Library`, `/private/var`, `/opt/homebrew` and the home folder instead.
+**Leave `/System` out of a whole-disk breakdown.** `du -skx /System` descends into the data volume under `/System/Volumes/Data` (both report the same device number, so `-x` does not stop there) and double-counts everything. Size `/Applications`, `/Library`, `/private/var`, `/opt/homebrew` and the home folder instead.
 
-**Read `df` right before each cleanup step, not once at the start.** Other processes keep writing during a session (free space dropped 12G between two steps in one), so a delta against an old baseline misattributes the change.
+**Read `df` right before each cleanup step, not once at the start.** Other processes keep writing during a session, so a delta against an old baseline misattributes the change.
 
 BSD `du` counts **allocated blocks**, so it reports the real on-disk size of sparse files (e.g. OrbStack's `data.img.raw` reads its true 33 GB, not its apparent size). Trust the number *for sparse files* — but not as a general rule: allocated blocks are also what makes `du` over-count clones (below), and they never include purgeable snapshot space.
 
 When a size gates a decision ("how much will this free?"), or `df` barely moves after a delete, open [references/cow-clones.md](references/cow-clones.md) for the measured clone over-count, the per-package-manager table, and the `df`-delta recipe.
 
 ### Purgeable snapshot space (the thing `du` hides)
-
-When `du` totals and `df` free space disagree, local Time Machine snapshots are the usual cause:
 
 ```bash
 # List local snapshots holding purgeable space
@@ -84,20 +82,13 @@ bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --home-dir "$HOME" --root "$
 bash "${CLAUDE_SKILL_DIR}/scripts/scan-suspects.sh" --root ~/repos --min-mb 1000
 ```
 
-Besides the catalog, the scan reports any directory holding a `CACHEDIR.TAG` with the [spec signature](https://bford.info/cachedir/) as `id=cachedir-tag`: cargo `target/` folders kept outside a repo, and other build-tool caches no catalog row names. It is `tier=safe`, except a tagged folder that is the home folder or a scan root, or sits directly under one, which is `tier=decision`: its removal would take a whole top-level tree.
-
 Output follows the structured `SUSPECT id=… tier=… size_kb=… cmd="…"` convention, plus a ranked human table and per-tier totals (`TIER_SAFE_KB=…`, `RECLAIMABLE_SAFE=…`). Work the tiers exactly as Step 4 — exhaust `safe` before `decision`, never blind-delete `userdata`.
 
 ⚠️ Those totals are `du` sums, so they are an **upper bound** wherever CoW clones apply, e.g. the `node_modules` / `.venv` suspects, which `uv` and `bun` clone from a global cache. Treat `RECLAIMABLE_*` as "at most this much"; confirm with a `df` delta. See [CoW clones](references/cow-clones.md).
 
 **This augments Step 1, it does not replace it.** The scan only measures. The agent still reads `Avail` rather than `Capacity %`, checks snapshots when `du` and `df` disagree, and decides *which* `decision`/`userdata` items to remove.
 
-**The `UNKNOWN` lines are the feedback loop.** Any big directory *not* in the catalog is surfaced as `UNKNOWN size_kb=… path=…`. When one recurs, add it to `suspects.tsv` **as a pattern** (never a machine-specific path — this repo is public) and open a PR; the catalog grows from real findings. Catalog columns and placeholders (`{dir}`, `{parent}`) are documented in the file's header. An `UNKNOWN` inside a git repo is usually a git-ignored build artifact; size and trace it with [references/repo-artifacts.md](references/repo-artifacts.md).
-
-Two operational notes:
-
-- **Runtime scales with disk size** — `du` walks every tree; `--root "$HOME"` on a near-full 1 TB disk ran for more than 10 minutes. Start it in the background and show a quick `du -skx` of the top-level folders meanwhile, or bound it with `--root <project-dir>` and `--min-mb`, or use `dust` (Step 3) for a parallel walk.
-- **The catalog is the shared artifact; the scan *output* is machine-specific** — keep it in scratch, never commit it.
+`UNKNOWN size_kb=… path=…` lines are big directories the catalog does not name; inside a git repo that is usually a git-ignored build artifact ([repo-artifacts](references/repo-artifacts.md)). Adding a catalog row, the `CACHEDIR.TAG` rows and bounding a slow scan: [references/suspect-scan.md](references/suspect-scan.md). A scan of a whole near-full 1 TB home can take more than 10 minutes, so start it in the background or bound it with `--root` and `--min-mb`.
 
 ## Step 2: The OrbStack / Docker recovery play
 
@@ -111,9 +102,7 @@ docker system df
 docker system prune -a -f
 ```
 
-A real session reclaimed **85 GB** this way (159 images / 57 GB reclaimable, 42 GB build cache), after which OrbStack auto-shrank the host image **103 GB → 33 GB**.
-
-**OrbStack Linux machines live in the same image.** When `data.img.raw` (its `du` size) is much larger than the `docker system df` total, list the machines: `orb list` prints each with its size. One session found a 23 GB Ubuntu machine accounting for the whole gap. Removing one (`orb delete <name>`) destroys its filesystem, so it is a user decision.
+**OrbStack Linux machines live in the same image.** When `data.img.raw` (its `du` size) is much larger than the `docker system df` total, list the machines: `orb list` prints each with its size. Removing one (`orb delete <name>`) destroys its filesystem, so it is a user decision.
 
 ### Never blind-prune named volumes
 
@@ -151,17 +140,8 @@ Work top-down — exhaust the safe tier before touching anything that needs a de
 
 ### Let the user pick
 
-Once the targets are known, let the user tick them instead of ending on a table and an open question. Call `AskUserQuestion` with one question per tier that has targets (`safe`, `decision`, `userdata`), each with `multiSelect: true`:
+Once the targets are known, call `AskUserQuestion` with one `multiSelect` question per tier that has targets, instead of ending on a table and an open question. Each option names the target and its size, and describes the cleanup command and what is lost. Mark "(Recommended)" only in the `safe` tier. Option layout, splitting a large tier and the numbered-list fallback: [references/user-pick.md](references/user-pick.md).
 
-| Part | Content |
-|------|---------|
-| Question | The tier and its total: "Safe to clear (rebuilt on next use), up to 14 GB. Which?" |
-| Option label | Target and size: `uv cache, 6.1 GB`. In the `safe` tier add "(Recommended)", because the tool cannot pre-tick; never in `decision` or `userdata` |
-| Option description | The cleanup command, and what is lost (`regen` and `note` in the `suspects.tsv` row), plus "upper bound" where CoW clones apply |
-
-- A question takes 2 to 4 options and a call takes 4 questions. Split a larger tier over the free questions, largest targets first. A tier with one target gets a second option, "Leave it".
-- **Fallback:** when the tiers need more than 4 questions, or the tool is missing, print a numbered list grouped by tier (number, size, target, command) and ask for the numbers.
-- A row whose command only lists or previews, holds a `<placeholder>` or reads `(review)` frees nothing. Run its listing before asking, and offer the concrete items with the command that deletes them.
 - Run only the selected commands. Read `df` before and after **each**, and report that delta next to the scanned size.
 - No answer means nothing runs. A ticked `userdata` item is the explicit yes for that item only.
 - Snapshots and Docker images from the earlier steps are `decision` targets; a named Docker volume is `userdata`.

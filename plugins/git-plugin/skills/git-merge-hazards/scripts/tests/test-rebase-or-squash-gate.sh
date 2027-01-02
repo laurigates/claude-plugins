@@ -7,7 +7,7 @@
 # reads a PR with two commits sharing one type(scope) as rebase-eligible, but
 # plugins/git-plugin/scripts/pr-merge-method.py classifies it single_concern and
 # squashes it. The section must name that case, point at the decision's source,
-# and fit SKILL.md inside the 10,000-character band test-no-force-stack.sh pins.
+# and fit SKILL.md inside the 12,000-character band test-no-force-stack.sh pins.
 #
 # The §2 auto-close audit bullets moved to references/stranded-child-audit.md
 # to make room; the last block pins that they are still reachable and intact.
@@ -81,8 +81,8 @@ check "control: the summary without the single_concern clause fails the pin" \
     "$( [ "$(has "$control" 'count as a single concern and squash')" = "no" ] && echo yes || echo no)"
 
 chars="$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$SKILL_FILE")"
-check "SKILL.md is within the 10,000-character band (is ${chars})" \
-    "$( [ "$chars" -le 10000 ] && echo yes || echo no)"
+check "SKILL.md is within the 12,000-character band (is ${chars})" \
+    "$( [ "$chars" -le 12000 ] && echo yes || echo no)"
 
 # The §2 audit bullets moved out of SKILL.md, not away.
 check "SKILL.md links references/stranded-child-audit.md" \

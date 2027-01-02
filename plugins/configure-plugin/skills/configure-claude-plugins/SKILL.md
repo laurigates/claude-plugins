@@ -1,6 +1,6 @@
 ---
 created: 2026-01-23
-modified: 2026-12-23
+modified: 2027-01-02
 compatibility: claude-code
 reviewed: 2026-12-23
 description: "Claude plugins marketplace setup: .claude/settings.json, GitHub Actions, plugin pinning. Use when onboarding to claude-plugins, setting up claude.yml, pinning plugins, or overriding global plugins."
@@ -19,9 +19,7 @@ Configure a project to use the `laurigates/claude-plugins` Claude Code plugin ma
 | Use this skill when... | Use another approach when... |
 |------------------------|------------------------------|
 | Onboarding a new project to use Claude Code plugins | Configuring Claude Code settings unrelated to plugins |
-| Setting up `claude.yml` and `claude-code-review.yml` workflows | Creating general GitHub Actions workflows (`/configure:workflows`) |
-| Adding the `laurigates/claude-plugins` marketplace to a repo | Installing individual plugins manually |
-| Merging plugin permissions into existing `.claude/settings.json` | Debugging Claude Code action failures (check GitHub Actions logs) |
+| Setting up `claude.yml` and `claude-code-review.yml` | Creating general GitHub Actions workflows (`/configure:workflows`) |
 | Selecting recommended plugins based on project type | Developing new plugins (see CLAUDE.md plugin lifecycle) |
 
 ## Context
@@ -42,9 +40,9 @@ Parse from command arguments:
 | `--check-only` | Report current configuration status without changes |
 | `--fix` | Apply configuration automatically |
 | `--plugins` | Comma-separated list of plugins to install (default: all recommended) |
-| `--exhaustive` | Pin every marketplace plugin as explicit `true`/`false` (see Flags) |
-| `--workflows` | Force-scaffold workflows without a git remote (see Flags) |
-| `--no-workflows` | Skip workflow scaffolding (see Flags) |
+| `--exhaustive` | Pin every marketplace plugin as explicit `true`/`false`, so the project overrides global toggles. Triggered by "pin plugins" / "override global plugins for this project" |
+| `--workflows` | Scaffold `claude.yml` / `claude-code-review.yml` even without a git remote |
+| `--no-workflows` | Skip workflow scaffolding even with a git remote (local-only or vendored projects) |
 
 ## Execution
 
@@ -77,7 +75,7 @@ Pick the mode: the default writes only the recommended plugins as `true` (lean, 
 2. **Policy floor + `enabledPlugins`** — deep-merge the [policy's](../../policy/repo-baseline.json) `settings.floor`, then add the selected plugins as `<plugin>@laurigates-claude-plugins: true` ([merge rules](references/settings-json.md#applying-the-repo-baseline-policy)).
 3. **Exhaustive mode** (`--exhaustive` only) — enumerate both marketplaces, derive each boolean from repo context, preserve existing project values, and show the diff before writing. Signal table, baseline set, LSP list, diff format: [references/exhaustive-mode.md](references/exhaustive-mode.md).
 
-4. **MCP consistency** — every name in `enabledMcpjsonServers` must be defined by a `.mcp.json` the repo carries. The floor names `pal`, `context7` and `sequential-thinking`; if `.mcp.json` is absent, add the policy's `mcpServers` entries (env-var references only, via `/configure:mcp`). A name the repo adds beyond the floor (a project server such as `foundryvtt`) is allowed only when something real defines it: list the names and say which file supplies each. A parent directory's `.mcp.json` supplies them in a nested checkout but not in a clone, and the web.
+4. **MCP consistency** — every name in `enabledMcpjsonServers` must be defined by a `.mcp.json` the repo carries. The floor names `pal`, `context7` and `sequential-thinking`; if `.mcp.json` is absent, add the policy's `mcpServers` entries (env-var references only, via `/configure:mcp`). For a name beyond the floor, say which file supplies it; a parent directory's `.mcp.json` does not count, because a clone or a web session lacks it.
 
 If `.claude/settings.json` already exists, **MERGE** without duplicating entries. Preserve any existing `hooks`, `env`, or other fields.
 
@@ -103,16 +101,14 @@ When the decision is **scaffold**, create `.github/workflows/claude.yml` in the 
 
 **Apply the same git-remote gate from Step 4.** Reuse the user's answer (or the `--workflows` / `--no-workflows` flag) — do not re-prompt. If Step 4 skipped, skip Step 5 as well and record `STATUS=SKIPPED (no git remote)`.
 
-When the decision is **scaffold**, create `.github/workflows/claude-code-review.yml` for automatic PR reviews in the layout the Step 1 probe chose: a caller of `<owner>/.github`'s `reusable-claude-review.yml`, or the standalone inline template with `--max-turns 50`, from [references/workflow-templates.md](references/workflow-templates.md#claude-code-reviewyml-step-5). The reusable workflow skips release-please and bot-authored PRs by default; the standalone inline template keeps a job-level `if: github.event.pull_request.user.type != 'Bot'` for the same reason (claude-code-action fails on a Bot-authored PR unless the bot is in `allowed_bots`).
+When the decision is **scaffold**, create `.github/workflows/claude-code-review.yml` for automatic PR reviews in the layout the Step 1 probe chose: a caller of `<owner>/.github`'s `reusable-claude-review.yml`, or the standalone inline template with `--max-turns 50`, from [references/workflow-templates.md](references/workflow-templates.md#claude-code-reviewyml-step-5). The reusable workflow skips release-please and bot-authored PRs by default; the standalone inline template keeps a job-level `if: github.event.pull_request.user.type != 'Bot'`, because claude-code-action fails on a Bot-authored PR unless the bot is in `allowed_bots`.
 
 ### Step 6: Update standards tracking and report
 
 When `.project-standards.yaml` exists, set `checked.claude-plugins` to today's
 date (`YYYY-MM-DD`), on `--check-only` too; create the `checked:` block if it
 is missing. Leave the file alone when it does not exist. The session-start
-drift probe reads this date and also reports when `enabledPlugins` lacks a
-plugin of a [policy](../../policy/repo-baseline.json) stack the repo matches
-([probe findings](../configure-all/REFERENCE.md#drift-probe)).
+drift probe reads this date ([probe findings](../configure-all/REFERENCE.md#drift-probe)).
 
 Print the status report (settings, git remote, each workflow's status incl. `SKIPPED` reasons, next steps) from [references/report-template.md](references/report-template.md).
 
@@ -127,20 +123,6 @@ Print the status report (settings, git remote, each workflow's status incl. `SKI
 | Settings only (local-only repo) | `/configure:claude-plugins --fix --no-workflows` |
 | Pre-stage workflows before remote exists | `/configure:claude-plugins --fix --workflows` |
 | List marketplace plugin names | `jq -r '.plugins[].name' .claude-plugin/marketplace.json` |
-| Verify settings exist | `find .claude -maxdepth 1 -name 'settings.json'` |
-| List Claude workflows | `find .github/workflows -name 'claude*.yml'` |
-| Check for git remote | `git remote -v` |
-
-## Flags
-
-| Flag | Description |
-|------|-------------|
-| `--check-only` | Report current status without making changes |
-| `--fix` | Apply all configuration automatically |
-| `--plugins` | Override automatic plugin selection |
-| `--exhaustive` | Enumerate every marketplace plugin as an explicit `true`/`false` so the project fully overrides global toggles. Triggered by "pin plugins" / "override global plugins for this project". |
-| `--workflows` | Force-scaffold the `claude.yml` / `claude-code-review.yml` workflows even when no git remote is detected. |
-| `--no-workflows` | Skip workflow scaffolding even when a git remote is present. Useful for local-only or vendored projects. |
 
 ## Important Notes
 
@@ -152,4 +134,4 @@ Print the status report (settings, git remote, each workflow's status incl. `SKI
 - `/configure:repo` - Full end-to-end driver (runs this skill + web-session + health check)
 - `/configure:web-session` - SessionStart hook for infrastructure tools
 - `/configure:all` - Run all compliance checks
-- `claude-security-settings` skill - Claude Code security settings
+- `health-plugin:settings-configuration` - Permission rules, settings precedence and hardening

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.27.0...health-plugin-v1.27.1) (2027-01-01)
+
+
+### Documentation
+
+* **health-plugin:** renew the config drift waivers ([85dd8d2](https://github.com/laurigates/claude-plugins/commit/85dd8d297cf217fc2843ff3826196ef0b2d382a8)), refs [#2853](https://github.com/laurigates/claude-plugins/issues/2853)
+
 ## [1.27.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.26.2...health-plugin-v1.27.0) (2026-12-31)
 
 

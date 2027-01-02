@@ -1,7 +1,7 @@
 ---
 created: 2026-08-15
-modified: 2026-08-20
-reviewed: 2026-08-20
+modified: 2027-01-01
+reviewed: 2027-01-01
 paths:
   - "plugins/health-plugin/**"
   - "plugins/evaluate-plugin/**"
@@ -59,9 +59,10 @@ than any use of the plugin.
 
 ## Nothing in this repo reads it — keep it that way
 
-A repo-wide search for `pluginUsage` / `usageCount` across `*.md`, `*.sh`,
-`*.py`, and `*.json` returns **zero** hits. In particular
-`health-plugin:health-check` does **not** consume it:
+No script in this repo reads `pluginUsage` / `usageCount`; the only mentions are
+this rule, its index row and the two `health-plugin:health-check` notes that
+forbid it. Check with `rg -l 'pluginUsage|usageCount' -g '*.sh' -g '*.py'`, which
+must stay empty. The `health-check` scopes read instead:
 
 | Scope | Reads |
 |---|---|

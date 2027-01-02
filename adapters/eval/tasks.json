@@ -150,6 +150,7 @@
       "prompt": "The suite is all green but I suspect the assertions wouldn't trip on a genuine defect — deliberately sabotage the source and see whether anything complains.",
       "expected_skills": ["testing-plugin:mutation-testing"],
       "acceptable_skills": [
+        "testing-plugin:test-teeth-check",
         "testing-plugin:test-quality-analysis",
         "testing-plugin:test-strategy-review"
       ],

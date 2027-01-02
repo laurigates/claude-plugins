@@ -93,3 +93,13 @@ again: it reuses the pushed branch and an open PR.
 The PR body should cite the session as evidence (what the pattern is, why it's
 reusable, where it was used) — the additive analogue of the friction loop's
 evidence summary.
+
+## The shared-checkout hazard the clone avoids
+
+Related checks:
+`repos/.claude/rules/shared-checkout-branch-isolation.md` (the
+`git log --oneline origin/main..HEAD` check — a branch must contain only your own
+commits; the script lists them as `COMMIT=` lines), `repos/.claude/rules/concurrent-session-pr-check.md`
+(before recreating work that "vanished", check whether a peer session already
+opened a PR for it — never pop a shared stash), and `git-plugin:git-coworker-check`
+(run it before any operation that genuinely must touch a shared checkout).

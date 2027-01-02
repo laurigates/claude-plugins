@@ -1576,115 +1576,49 @@ assert_absent "feedback-session: granted gh repo view raises no grant issue" \
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # ============================================================================
-# Regression (#3308): the end-to-end pipelines (foundryvtt-module, comfy-node)
-# resolve <owner> from context, but each scaffold defaults --publisher to one
-# maintainer's account. A `scaffold.py --name` line without --publisher writes
-# that account into module.json's url/manifest/download while the repo is
-# created under <owner>. The guard keys on the skill directory name, so the
-# fixture is named literally "foundryvtt-module" and carries the #2142
-# owner-reference token so that unrelated rule stays green.
+# comfyui-node-scaffold: the static checks read the pack template beside the
+# skill. Each case breaks one thing in a copy of the real template.
 # ============================================================================
-make_pipeline_skill() {
-  # make_pipeline_skill <scaffold-line-or-empty> [<extra-body-line>] [<skill-name>]
-  local skill="${3:-foundryvtt-module}"
-  local dir="$root/plugins/$PLUGIN/skills/$skill"
+make_scaffold_skill() {
+  local dir="$root/plugins/$PLUGIN/skills/comfyui-node-scaffold"
   rm -rf "$dir"
   mkdir -p "$dir"
   {
     printf -- '---\n'
-    printf 'name: %s\n' "$skill"
-    printf 'description: Fixture pipeline. Use when exercising the compliance self-test.\n'
+    printf 'name: comfyui-node-scaffold\n'
+    printf 'description: Fixture scaffold. Use when exercising the compliance self-test.\n'
     printf 'allowed-tools: Read\n'
     printf 'created: 2026-11-13\n'
     printf 'modified: 2026-11-13\n'
     printf 'reviewed: 2026-11-13\n'
     printf -- '---\n\n'
-    printf '# Fixture %s\n\n' "$skill"
-    printf 'Phases 3 to 5 are owned by comfyui-plugin:comfy-node.\n\n'
-    if [ -n "$1" ]; then
-      printf '```sh\n%s\n```\n\n' "$1"
-    fi
-    if [ -n "${2:-}" ]; then
-      printf '%s\n' "$2"
-    fi
+    printf '# Fixture\n\nRun scripts/verify-pack.py on the pack.\n'
   } > "$dir/SKILL.md"
 }
-PIPE_BASE='python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py --name foundryvtt-x --display "X" --desc "X." --variant basic'
-
-# --- The pre-fix shape: no --publisher on the scaffold line must FAIL --------
-make_pipeline_skill "$PIPE_BASE"
-run_check; out_pub1="$OUT"; rc_pub1="$RC"
-assert_eq "pipeline: scaffold line without --publisher exits 1" "$rc_pub1" "1"
-assert_contains "pipeline: missing --publisher is named (#3308)" \
-  "$out_pub1" "invocation omits --publisher <owner>"
-
-# --- Guard integrity: --publisher in prose only must still FAIL --------------
-make_pipeline_skill "$PIPE_BASE" 'Pass --publisher <owner> to the scaffold.'
-run_check; out_pub2="$OUT"; rc_pub2="$RC"
-assert_eq "pipeline: --publisher in prose only exits 1" "$rc_pub2" "1"
-assert_contains "pipeline: prose-only --publisher still flags the line" \
-  "$out_pub2" "invocation omits --publisher <owner>"
-
-# --- Guard integrity: losing the scaffold line entirely must FAIL ------------
-make_pipeline_skill ""
-run_check; out_pub3="$OUT"; rc_pub3="$RC"
-assert_eq "pipeline: no scaffold invocation at all exits 1" "$rc_pub3" "1"
-assert_contains "pipeline: missing scaffold invocation is named" \
-  "$out_pub3" "lost its 'scaffold.py --name' invocation"
-
-# --- --publisher without --author must FAIL (#3658) -------------------------
-# The scaffolds also default --author to one maintainer's name, which lands in
-# the generated LICENSE, manifest and ADR deciders.
-make_pipeline_skill "$PIPE_BASE --publisher <owner>"
-run_check; out_auth1="$OUT"; rc_auth1="$RC"
-assert_eq "pipeline: scaffold line without --author exits 1" "$rc_auth1" "1"
-assert_contains "pipeline: missing --author is named (#3658)" \
-  "$out_auth1" "invocation omits --author"
-
-# --- The fix: --publisher <owner> on the scaffold line PASSES ----------------
-make_pipeline_skill "$PIPE_BASE --publisher <owner> --author \"<author>\""
-run_check; out_pub4="$OUT"; rc_pub4="$RC"
-assert_eq "pipeline: scaffold line with --publisher exits 0" "$rc_pub4" "0"
-assert_absent "pipeline: compliant shape raises no #3308 issue" \
-  "$out_pub4" "#3308"
-rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module"
-
-# --- The standalone scaffold skill is guarded too (#3308) -------------------
-# foundryvtt-module-scaffold's own examples omitted --publisher, so following
-# that skill directly wrote the default owner into module.json.
-SCAF_BASE='python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name foundryvtt-x --display "X" --desc "X."'
-make_pipeline_skill "$SCAF_BASE" "" foundryvtt-module-scaffold
-run_check; out_pub5="$OUT"; rc_pub5="$RC"
-assert_eq "scaffold skill: scaffold line without --publisher exits 1" "$rc_pub5" "1"
-assert_contains "scaffold skill: missing --publisher is named (#3308)" \
-  "$out_pub5" "foundryvtt-module-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
-make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" "" foundryvtt-module-scaffold
-run_check; out_pub6="$OUT"; rc_pub6="$RC"
-assert_eq "scaffold skill: scaffold line with --publisher exits 0" "$rc_pub6" "0"
-assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
-  "$out_pub6" "#3308"
-rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module-scaffold"
-
-# comfyui-node-scaffold keeps most invocations in references/, so its sidecars
-# are read too (#3992).
-make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" "" comfyui-node-scaffold
-mkdir -p "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references"
-printf '%s\n' "$SCAF_BASE" > "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references/invocation.md"
-run_check; out_pub7="$OUT"
-assert_contains "comfyui scaffold: a sidecar line without --publisher is named (#3992)" \
-  "$out_pub7" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
-rm -rf "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold/references"
-make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
-  "| Scaffold | \`$SCAF_BASE\` | --publisher <owner> --author \"<author>\"" comfyui-node-scaffold
-run_check; out_pub9="$OUT"
-assert_contains "comfyui scaffold: flags after the closing backtick do not count" \
-  "$out_pub9" "comfyui-node-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
-make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" \
-  "| Scaffold | \`$SCAF_BASE --publisher <owner> --author \"<author>\"\` |" comfyui-node-scaffold
-# Other pins on this skill's real content fail on the fixture, so the exit code
-# is not the verdict here.
-run_check; out_pub8="$OUT"
-assert_absent "comfyui scaffold: compliant invocations raise no #3308 issue" "$out_pub8" "#3308"
+PACK_TEMPLATE="$root/plugins/$PLUGIN/templates/comfyui-node-pack"
+fresh_template() {
+  rm -rf "$PACK_TEMPLATE"
+  mkdir -p "$(dirname "$PACK_TEMPLATE")"
+  cp -R "$REPO_ROOT/plugins/comfyui-plugin/templates/comfyui-node-pack" "$PACK_TEMPLATE"
+}
+make_scaffold_skill
+run_check
+assert_contains "comfyui scaffold: a missing template is named" "$OUT" "templates/comfyui-node-pack/ is missing"
+fresh_template
+run_check
+assert_absent "comfyui scaffold: the real template raises no issue" "$OUT" "comfyui-node-scaffold: the template"
+rm "$PACK_TEMPLATE/icon.svg"
+run_check
+assert_contains "comfyui scaffold: a missing finishing-pass file is named (#1877)" "$OUT" "the template must contain icon.svg"
+fresh_template
+sed -i.bak 's/^Icon = .*/Icon = ""/' "$PACK_TEMPLATE/pyproject.toml"
+run_check
+assert_contains "comfyui scaffold: an empty Icon is named (#1877)" "$OUT" "must wire [tool.comfy] Icon"
+fresh_template
+sed -i.bak 's|"@biomejs/biome": "^2|"@biomejs/biome": "^1|' "$PACK_TEMPLATE/package.json"
+run_check
+assert_contains "comfyui scaffold: two biome majors are named" "$OUT" "must name the same major version"
+rm -rf "$PACK_TEMPLATE"
 
 # --- `computer-use` is a reserved skill name (#3934, #3992) ------------------
 mv "$root/plugins/$PLUGIN/skills/comfyui-node-scaffold" "$root/plugins/$PLUGIN/skills/computer-use"
