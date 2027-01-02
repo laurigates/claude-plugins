@@ -982,7 +982,7 @@
       "name": "rust-plugin",
       "source": "./plugins/rust-plugin",
       "description": "Rust development - clippy, testing, coverage, dependencies, releases",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "author": {
         "name": "Lauri Gates"
       },

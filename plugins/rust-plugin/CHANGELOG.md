@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.0.0](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v3.0.0...rust-plugin-v4.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **comfyui-plugin:** `comfyui-node-scaffold/scaffold.py` is gone. Generate a pack with cargo-generate, and audit one with `scripts/verify-pack.py <pack>`.
+* **rust-plugin:** rust-plugin:rust-development is gone. Toolchain pinning is in clippy-advanced.
+
+### Features
+
+* **comfyui-plugin:** generate packs from a cargo-generate template ([#4311](https://github.com/laurigates/claude-plugins/issues/4311)) ([5eb4c5e](https://github.com/laurigates/claude-plugins/commit/5eb4c5e53609dca81641af51b932e3c16c4f1970))
+* **rust-plugin:** remove the rust-development skill ([dcb270b](https://github.com/laurigates/claude-plugins/commit/dcb270b5211c9aec3dbb410998fe8da87bddd9af))
+
+
+### Bug Fixes
+
+* **rust-plugin:** correct the plugin content against current docs ([e4a63fe](https://github.com/laurigates/claude-plugins/commit/e4a63fe3d8f6342a2555cf7cfac1d1068781f4e3))
+* **skills:** stop 34 skills failing to load, and report exec-capable grants ([#4225](https://github.com/laurigates/claude-plugins/issues/4225)) ([5533a8a](https://github.com/laurigates/claude-plugins/commit/5533a8a703338780a47ee6f5d2ff534d80d83823))
+
 ## [3.0.0](https://github.com/laurigates/claude-plugins/compare/rust-plugin-v2.0.0...rust-plugin-v3.0.0) (2027-01-02)
 
 

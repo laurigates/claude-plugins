@@ -43,7 +43,7 @@
   "plugins/prompt-engineering-plugin": "1.1.6",
   "plugins/prose-plugin": "2.0.1",
   "plugins/python-plugin": "2.0.0",
-  "plugins/rust-plugin": "3.0.0",
+  "plugins/rust-plugin": "4.0.0",
   "plugins/taskwarrior-plugin": "1.19.0",
   "plugins/terraform-plugin": "1.9.0",
   "plugins/testing-plugin": "3.34.3",
