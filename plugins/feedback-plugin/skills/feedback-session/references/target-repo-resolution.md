@@ -63,3 +63,18 @@ Options:
 Under `--confirmed` this prompt counts as "Step 1 would need AskUserQuestion": file nothing and return each finding as a `DEFERRED: <finding>` line.
 
 `session-plugin`'s `session-survey.sh` reports the same condition as `REPO_CONFIDENCE=low`; feedback-session runs the check itself because the two plugins install independently.
+
+## Looking up the repo that owns a plugin
+
+Step B needs the `<owner>/<repo>` of each plugin it finds. Installed plugins are cached at `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`, so find the `<marketplace>` directory that holds `<plugin>`, then read that marketplace's `source.repo` in `~/.claude/plugins/known_marketplaces.json`. If the marketplace has no `source.repo` (a local directory, for example), use the `repository` URL in the cached `.claude-plugin/plugin.json`. Skip a reference that resolves to neither.
+
+## Mismatch options
+
+For the Step D "Mismatch detected" question:
+
+1. **`$SUGGESTED_REPO`** (plugin source, dominant this session): set `$TARGET_REPO` and append `-R $TARGET_REPO` to all remaining `gh` commands.
+2. **`$CWD_REPO`** (the application repo): no `-R` needed.
+3. **Enter a different `owner/repo`**: validate it and set `$TARGET_REPO`.
+4. **Abort**: exit the skill.
+
+Continue to Step 1b once the choice is resolved.

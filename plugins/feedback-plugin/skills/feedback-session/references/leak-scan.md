@@ -17,6 +17,11 @@ the repository. Terms that always apply go under `private_terms:` in the
 frontmatter of `~/.claude/session-plugin.local.md`, which this copy of the script
 reads too.
 
+## Before the first scan
+
+- Audience: `project` only when `gh repo view <owner/repo> --json visibility` says `PRIVATE` or `INTERNAL`; otherwise, also when it cannot be read, `public`. `<owner/repo>` is `$TARGET_REPO`, or `$CWD_REPO` when that is unset.
+- Once per run, write `$BODY_DIR/terms`, one per line: every private repository `gh repo list <calling owner> --visibility private --json nameWithOwner --jq '.[].nameWithOwner' --limit 1000` prints, plus the people, codenames, hosts and private repository names this session mentioned.
+
 ## Outcomes
 
 | Result | With `--confirmed` | Without it |
