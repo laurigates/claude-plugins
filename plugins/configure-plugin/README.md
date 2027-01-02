@@ -41,7 +41,6 @@ The domain grouping below mirrors the authoritative manifest
 | Skill | Description |
 |-------|-------------|
 | `ci-workflows` | Canonical YAML for the container-build, test, release-please and auto-fix workflows that `configure-workflows` audits against |
-| `claude-security-settings` | Claude Code security settings and wildcard permissions |
 | `openfeature` | OpenFeature vendor-agnostic feature-flag SDK reference |
 | `go-feature-flag` | GO Feature Flag (GOFF) provider reference |
 

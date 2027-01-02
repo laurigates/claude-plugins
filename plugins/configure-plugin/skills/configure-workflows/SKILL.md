@@ -31,7 +31,7 @@ Check and configure GitHub Actions CI/CD workflows against project standards.
 - Dockerfile: !`find . -maxdepth 1 -name 'Dockerfile*'`
 - Release-please config: !`find . -maxdepth 1 -name 'release-please-config.json'`
 
-**Skills referenced**: `ci-workflows`, `github-actions-auth-security`
+**Skills referenced**: `ci-workflows`, `github-actions-hardening`, `github-actions-claude-auth`
 
 **Display name convention**: Every generated or repaired workflow's `name:` follows `<Domain>: <Action> [<target>]` (quoted, since YAML treats `:` as a key separator), for example `"Container: Build"`, `"Test: Suite"`, `"Release: release-please"`, `"Auto-fix: CI failures"`. Before renaming an existing workflow, update every `on.workflow_run.workflows` entry that names it.
 

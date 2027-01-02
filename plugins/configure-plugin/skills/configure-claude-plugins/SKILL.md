@@ -152,4 +152,4 @@ Print the status report (settings, git remote, each workflow's status incl. `SKI
 - `/configure:repo` - Full end-to-end driver (runs this skill + web-session + health check)
 - `/configure:web-session` - SessionStart hook for infrastructure tools
 - `/configure:all` - Run all compliance checks
-- `claude-security-settings` skill - Claude Code security settings
+- `health-plugin:settings-configuration` - Permission rules, settings precedence and hardening
