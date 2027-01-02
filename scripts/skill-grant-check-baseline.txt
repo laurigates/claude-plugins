@@ -635,7 +635,6 @@ plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Ba
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(bun run dev *)
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(bun run lint *)
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(bun run typecheck *)
-plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(cargo generate *)
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(cd *)
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(gh api user *)
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold	ungranted_command	Bash(gh repo create *)

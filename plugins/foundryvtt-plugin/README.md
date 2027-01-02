@@ -37,8 +37,8 @@ Scaffold a new FoundryVTT v13 module repository ready for implementation, in the
   `esmodules` naming the file Vite actually emits, declared asset paths that
   exist, and install URLs resolving to the assets the release job uploads. None
   of that is visible to lint, typecheck, build, or the smoke suite, and a drift
-  ships a module Foundry loads to nothing. `scaffold.py --verify <module-dir>`
-  re-runs the same audit from outside and emits `STATUS=OK|WARN|ERROR`
+  ships a module Foundry loads to nothing. `scripts/verify-module.py <module-dir>`
+  runs the same audit from outside and emits `STATUS=OK|WARN|ERROR`
   (exit 1 on ERROR)
 - CI + release-please GitHub Actions, plus a `renovate.json` read by the
   account-wide Renovate App (no repo-local runner); release-please bumps both
@@ -47,7 +47,7 @@ Scaffold a new FoundryVTT v13 module repository ready for implementation, in the
 - localization, scoped CSS, `CLAUDE.md`, `README.md`, `LICENSE`, and a toolchain ADR
 
 `scripts/check-fleet-drift.py` audits the modules the scaffold has already
-generated: it derives the comparable file set from `scaffold.py`, compares each
+generated: it derives the comparable file set from the template, compares each
 module against the per-file policy in `fleet-policy.toml`
 (`managed` / `shared` / `seed` / `absent`), and reports drift in both
 directions as `STATUS=OK|WARN|ERROR` without writing to any module. An `absent`
@@ -63,11 +63,9 @@ Three variants:
 
 **Use when** bootstrapping / init-ing a new FoundryVTT module repo.
 
-The generator is `scaffold.py`. A [cargo-generate](https://cargo-generate.github.io/cargo-generate/)
-port of it lives in [`templates/foundryvtt-module/`](templates/README.md) as a
-pilot — byte-identical output, enforced by a parity test — evaluating whether a
-template of real files beats a generator of Python strings. `scaffold.py`
-remains the default.
+The generator is a [cargo-generate](https://cargo-generate.github.io/cargo-generate/)
+template of real files in [`templates/foundryvtt-module/`](templates/README.md),
+so `cargo-generate` has to be installed.
 
 ### foundryvtt-module
 

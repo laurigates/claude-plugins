@@ -1,13 +1,13 @@
 ---
 created: 2026-06-26
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2027-01-02
+reviewed: 2027-01-02
 name: foundryvtt-module
 description: >-
   New FoundryVTT module to a gitops-adopted repo: scaffold, create + seed the
   GitHub repo, open the gitops adoption PR. Use when standing up a new foundry
   module end to end.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py *), Bash(gh repo view *), Bash(git init -b main), Bash(bun install), Bash(git remote get-url *), Bash(git config user.name), Bash(just check *), Bash(gh api *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
+allowed-tools: Bash(cargo-generate generate *), Bash(python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scripts/verify-module.py *), Bash(gh repo view *), Bash(git init -b main), Bash(bun install), Bash(git remote get-url *), Bash(git config user.name), Bash(just check *), Bash(gh api *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
 ---
 
 # foundryvtt-module
@@ -57,10 +57,11 @@ what you do in Phase 2 below:
   sibling module's `git remote get-url origin`, else `gh api user --jq .login`;
   `iac_repo:` / `iac_dir:` come from `.claude/foundryvtt-plugin.local.md` (when
   unset, ask once and offer to save it).
-- `<owner>` is also the scaffold's `--publisher`, which writes the `module.json`
-  `url`, `manifest` and `download`; without it the scaffold's default owner
-  lands there. `<author>` (`--author`) is a sibling module's
-  `authors[0].name`, else `git config user.name`.
+- `<owner>` is also the scaffold's `github_owner`, which writes the `module.json`
+  `url`, `manifest` and `download`. `<author>` (`author_name`) is a sibling
+  module's `authors[0].name`, else `git config user.name`. Both are required.
+- `cargo-generate` is installed (a Homebrew formula and a crate); ask the user to
+  install it when it is missing.
 - The remaining preconditions (a **personal** `gh auth` that may create repos, and
   an uncommitted-change-free gitops clone) are stated once in the owner skill —
   satisfy them before Phase 3.
@@ -72,11 +73,11 @@ From the idea, derive and **show the user** before creating anything external:
 | Field | How to derive | Example |
 |-------|---------------|---------|
 | `--name` | `foundryvtt-<kebab>` (the GitHub repo). | `foundryvtt-initiative-tweaks` |
-| `--id` | Foundry module id; default = `--name` minus `foundryvtt-`. | `initiative-tweaks` |
-| `--display` | Title-case. | `Initiative Tweaks` |
-| `--desc` | One line, manifest-facing. | `Small quality-of-life tweaks to the combat initiative tracker.` |
-| `--variant` | `app` for a UI window; `libwrapper` to patch a core method; else `basic`. | `basic` |
-| `--fvtt-verified` | The major Foundry version you test on (the scaffold defaults to 13; v14 is the current stable). | `13` |
+| module id | Not a separate value: the repo name minus `foundryvtt-`. | `initiative-tweaks` |
+| `display_name` | Title-case. | `Initiative Tweaks` |
+| `description` | One line, manifest-facing. | `Small quality-of-life tweaks to the combat initiative tracker.` |
+| `variant` | `app` for a UI window; `libwrapper` to patch a core method; else `basic`. | `basic` |
+| `fvtt_verified` | The major Foundry version you test on (the scaffold defaults to 13; v14 is the current stable). | `13` |
 | topics | `["foundryvtt", "module", …]` + facet tags. | `…,"combat","initiative"` |
 
 Get explicit user sign-off on **name, id, and variant** — renaming any of the
@@ -104,7 +105,7 @@ gh repo view <owner>/foundryvtt-initiative-tweaks >/dev/null 2>&1 && echo "githu
 ## Phase 2 — Scaffold, init, and get to green
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py --name foundryvtt-initiative-tweaks --display "Initiative Tweaks" --desc "Small quality-of-life tweaks to the combat initiative tracker." --variant basic --publisher <owner> --author "<author>"
+cargo-generate generate --path ${CLAUDE_SKILL_DIR}/../../templates/foundryvtt-module --name foundryvtt-initiative-tweaks --vcs none --silent --define "display_name=Initiative Tweaks" --define "description=Small quality-of-life tweaks to the combat initiative tracker." --define variant=basic --define "github_owner=<owner>" --define "author_name=<author>"
 ```
 
 ```sh
@@ -125,6 +126,8 @@ just check
 
 Notes specific to this stack:
 
+- What a refused scaffold run leaves behind, and the optional values, are in
+  `foundryvtt-module-scaffold` § How to run.
 - **`git init -b main` precedes `bun install`** — the install step wires git
   tooling and expects a repository to already be present.
 - **`bun.lock` belongs in the seed commit.** `bun install` writes it and CI runs
@@ -168,7 +171,7 @@ pack's `comfy_registry`. `release_please = true` is the whole adoption surface.
 **Run the gate before declaring done** — do not close on a self-authored summary:
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py --verify foundryvtt-initiative-tweaks
+python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scripts/verify-module.py foundryvtt-initiative-tweaks
 ```
 
 Read `STATUS=`; the exit code is 1 on ERROR.

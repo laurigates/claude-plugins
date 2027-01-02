@@ -31,7 +31,7 @@ on:
       - 'plugins/*-plugin/hooks/**'
       # Generator templates live OUTSIDE skills/ (plugins/foundryvtt-plugin/templates/
       # foundryvtt-module/), so a PR editing only the template — precisely what
-      # the parity gate exists to catch — matched no trigger (#2221). Kept
+      # the template tests exist to catch — matched no trigger (#2221). Kept
       # generic: other plugins will grow template directories too.
       - 'plugins/*-plugin/templates/**'
       # test-prose-check-ai-tells.sh reads the vale configs, where Renovate bumps
@@ -258,14 +258,13 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
 
-      # cargo-generate powers the foundryvtt-module-scaffold template-parity
-      # acceptance gate — it runs scaffold.py and the cargo-generate port of it
-      # over the same inputs and requires byte-identical trees. Absent, that
-      # test SKIPs; installed, the gate actually runs (#2221).
+      # cargo-generate is the generator behind foundryvtt-module-scaffold, so
+      # every test of that skill generates modules with it. Absent, they SKIP;
+      # installed, they actually run (#2221).
       #
       # Prebuilt release binary, NOT `cargo install cargo-generate --locked`:
       # the from-source build compiles several hundred crates and costs minutes
-      # on every run, for one test. Upstream publishes no checksum file
+      # on every run. Upstream publishes no checksum file
       # alongside these assets, so the pinned version tag is the anchor —
       # Renovate keeps it fresh via the customManager in renovate.json.
       #

@@ -1722,21 +1722,18 @@ check_skill_body() {
         has_errors=true
       fi
     fi
-    # Regression (#3308): the end-to-end pipelines resolve <owner> from context,
-    # but the scaffolds default --publisher to one maintainer's account. A
-    # scaffold invocation without --publisher writes that account into the
-    # generated manifest URLs (FoundryVTT module.json url/manifest/download),
-    # so the repo is created under <owner> while the module installs from a
-    # repo that does not exist; the scaffold's own --verify gate checks only
-    # the URL suffix and misses it. Every `scaffold.py --name` line must pass
+    # Regression (#3308): the end-to-end pipeline resolves <owner> from context,
+    # but the scaffold defaults --publisher to one maintainer's account. An
+    # invocation without --publisher writes that account into the generated
+    # repo URLs, so the repo is created under <owner> while its metadata points
+    # at a repo that does not exist. Every `scaffold.py --name` line must pass
     # --publisher. Keyed on the skill name alone (each is unique in the repo),
-    # so the self-test can exercise it from its fixture plugin. The standalone
-    # foundryvtt-module-scaffold skill is covered too: its examples omitted
-    # --publisher and named the maintainer account as the default (#3308).
+    # so the self-test can exercise it from its fixture plugin.
     # comfyui-node-scaffold is covered with its references/, where most of its
-    # invocations live (#3992).
-    if [ "$skill_name" = "foundryvtt-module" ] || [ "$skill_name" = "comfy-node" ] \
-      || [ "$skill_name" = "foundryvtt-module-scaffold" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
+    # invocations live (#3992). The two foundryvtt skills left this guard in
+    # #2223: their template has no default owner or author, and
+    # test-template-smoke.sh runs the commands they print.
+    if [ "$skill_name" = "comfy-node" ] || [ "$skill_name" = "comfyui-node-scaffold" ]; then
       # A command in an inline code span ends at its closing backtick: flags
       # after it are table text nobody copies.
       scaffold_lines="$(grep -E 'scaffold\.py .*--name ' <<<"$skill_corpus_text" \

@@ -2,7 +2,7 @@
 //
 // The id becomes module.json `id`, the Foundry install folder, and the release
 // zip name — all three must byte-match, so it is derived from one source rather
-// than prompted for separately. Mirrors scaffold.py's `--id` default.
+// than prompted for separately.
 
 let name = variable::get("project-name");
 let module_id = name;
@@ -37,6 +37,7 @@ variable::set("module_id", module_id);
 
 // Date-derived values. Prompting for these would invite a stale copyright year
 // or a hand-typed ADR date that disagrees with the commit that adds it.
+// `system::date()` is UTC.
 // `variable::set` takes strings only — passing the i64 from `system::date()`
 // directly fails with "Function not found: variable::set (…, i64)".
 let now = system::date();

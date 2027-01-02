@@ -1,70 +1,59 @@
 # foundryvtt-plugin templates
 
-## `foundryvtt-module/` — cargo-generate pilot
+## `foundryvtt-module/`
 
-A [cargo-generate](https://cargo-generate.github.io/cargo-generate/) port of
-`skills/foundryvtt-module-scaffold/scaffold.py`, evaluating whether a template
-of **real files** beats a generator of **Python strings** for this repo's
-scaffolding skills.
+The [cargo-generate](https://cargo-generate.github.io/cargo-generate/) template
+behind `skills/foundryvtt-module-scaffold`. It replaced a Python generator in
+January 2027, after a module generated from it loaded in FoundryVTT 14.369
+(issue #2223).
 
-`scaffold.py` remains the default. The template is the candidate replacement,
-and it does not become the default until it has generated at least one real
-module repo end to end.
-
-### Why a template repo instead of a generator script
+### Why a template instead of a generator script
 
 The emitted TypeScript, JSON, and YAML live in the template as the files they
-will become — so `tsc`, `biome`, `actionlint`, and Renovate can all see them.
-Inside `scaffold.py` the same content is Python string literals: nothing can
-typecheck it, and the only proof it is valid is running the generator.
+will become, so Renovate reads the pins in `package.json` and the workflows
+directly, and an editor treats each file as what it is. In the Python generator
+the same content was string literals, and every pin existed twice.
 
 ### Running it
 
 ```bash
 cargo install cargo-generate --locked
 
-cargo generate --path plugins/foundryvtt-plugin/templates/foundryvtt-module \
+cargo-generate generate --path plugins/foundryvtt-plugin/templates/foundryvtt-module \
   --name foundryvtt-initiative-tweaks --vcs none \
   --define 'display_name=Initiative Tweaks' \
   --define 'description=Tweaks initiative rolls.' \
-  --define variant=app
+  --define variant=app \
+  --define 'github_owner=<owner>' \
+  --define 'author_name=<author>'
 ```
 
-`--define` supplies values non-interactively; omit any of them to be prompted.
-`--vcs none` matches `scaffold.py`, which leaves the tree un-initialised.
+In a terminal, leave out a `--define` to be prompted for it. Without a terminal
+add `--silent`: optional values then take their default, and a missing required
+one is an error. `--vcs none` leaves the tree un-initialised, because the skill
+creates the repository itself.
 
-### Parity
+### Tests
 
-`skills/foundryvtt-module-scaffold/scripts/tests/test-template-parity.sh` runs
-both generators over the same inputs and requires byte-identical output across
-all three variants, with defaults and with every value non-default. It SKIPs on
-a machine without `cargo-generate` — but **not in CI**: the `Test: Skill
-scripts` workflow installs the binary from its release tarball, and the test is
-listed in [`scripts/required-to-run-tests.txt`](../../../scripts/required-to-run-tests.txt),
-where a SKIP is an error rather than a green log. It ran nowhere for weeks
-before that (issue #2221); this directory is also a path trigger for that
-workflow, so editing the template alone runs the gate.
+`skills/foundryvtt-module-scaffold/scripts/tests/test-template-smoke.sh`
+generates all three variants and asserts the file list, the substituted values,
+the refused inputs, and that the commands printed in the two skills run as
+written. The sibling tests check the manifest, the biome configuration and the
+fleet drift report. All of them SKIP on a machine without `cargo-generate` but
+**not in CI**: the `Test: Skill scripts` workflow installs the binary, and the
+tests are listed in
+[`scripts/required-to-run-tests.txt`](../../../scripts/required-to-run-tests.txt),
+where a SKIP is an error (issue #2221).
 
-The non-default half of that matrix is load-bearing: the first parity run used
-defaults throughout and passed while two fields were still hardcoded in the
-template.
-
-### Known divergence from `scaffold.py`
-
-| Input | `scaffold.py` | cargo-generate |
-|---|---|---|
-| A name that is not kebab-case (`foundryvtt-Bad_Id`) | exits 2 and tells the author to fix it | kebab-cases it to `foundryvtt-bad-id` before any hook runs, and proceeds |
-
-Both end at a valid Foundry id, but cargo-generate renames the author's repo
-rather than making them choose again. The parity test asserts this so it cannot
-change silently.
+The smoke test uses no default value where it checks substitution. An earlier
+test ran on defaults throughout and passed while two fields were hardcoded.
 
 ### Template structure
 
 | Path | Role |
 |---|---|
 | `cargo-generate.toml` | Placeholders, per-variant `[conditional]` blocks, `exclude`d files, the pre-hook |
-| `hooks/derive-module-id.rhai` | Derives `module_id` from the repo name; sets the copyright year and ADR date from `system::date()`, which is UTC (`scaffold.py` reads the UTC date to match) |
+| `hooks/derive-module-id.rhai` | Derives `module_id` from the repo name; sets the copyright year and ADR date from `system::date()`, which is UTC |
 | everything else | The module tree, with Liquid expressions where values vary |
 
 `module_id` is derived rather than prompted because it must byte-match across
@@ -101,8 +90,3 @@ Only the opening `{{` needs escaping — a bare `}}` means nothing to Liquid.
 `variable::set` accepts strings only. Passing the `i64` from `system::date()`
 straight through fails with `Function not found: variable::set (…, i64)`;
 concatenate with `""` first.
-
-### Follow-ups if the pilot is adopted
-
-- **Retiring `scaffold.py`** once a real module repo has shipped from the
-  template, at which point the parity test becomes a template-only smoke test.
