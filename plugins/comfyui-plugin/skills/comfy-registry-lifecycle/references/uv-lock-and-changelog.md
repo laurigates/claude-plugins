@@ -40,7 +40,7 @@ To repair an already-drifted lock once: `uv lock` regenerates it to match
 specifier normalization like `>=1.40` → `>=1.40.0`).
 
 **New packs are born with it.** `comfyui-node-scaffold` emits this updater in
-the pack's `release-please-config.json`, and `scaffold.py --verify <pack>`
+the pack's `release-please-config.json`, and its `verify-pack.py <pack>`
 grades an existing pack's wiring as `RELEASE_PLEASE_UVLOCK=wired|unwired|
 mistargeted` (issue #2187). Packs scaffolded before that still need the `extra-files`
 updater added by hand.

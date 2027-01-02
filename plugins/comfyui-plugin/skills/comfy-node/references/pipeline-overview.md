@@ -6,7 +6,7 @@ The end-to-end shape this orchestrator automates, as a diagram, and where its si
 
 ```mermaid
 flowchart LR
-  idea["idea"] --> sc["scaffold.py"] --> gh["gh repo create<br/>+ seed main"] --> gop["gitops PR<br/>(entry + import block)"]
+  idea["idea"] --> sc["cargo-generate<br/>template"] --> gh["gh repo create<br/>+ seed main"] --> gop["gitops PR<br/>(entry + import block)"]
   gop --> gate["👤 merge gitops PR"] --> apply["tofu-apply on release:<br/>adopt + secrets + protection"] --> rm["remove import block"] --> impl["implement + release"]
   classDef g fill:#1b4332,stroke:#2d6a4f,color:#fff
   classDef m fill:#6a040f,stroke:#9d0208,color:#fff

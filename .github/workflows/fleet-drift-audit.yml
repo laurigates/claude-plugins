@@ -36,9 +36,13 @@ concurrency:
   group: fleet-drift-audit
   cancel-in-progress: false
 
+env:
+  # renovate: datasource=github-releases depName=cargo-generate/cargo-generate extractVersion=^v(?<version>.*)$
+  CARGO_GENERATE_VERSION: "0.23.14"
+
 jobs:
   fleet-drift:
-    # Orchestration only (git clone + a stdlib python script) — 1-CPU slim
+    # Orchestration only (git clone + a python script) — 1-CPU slim
     # runner is 3x cheaper.
     runs-on: ubuntu-slim
     timeout-minutes: 10
@@ -50,6 +54,18 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'  # tomllib needs >= 3.11
+
+      # The audit renders the template to compare the packs with. Same release
+      # binary as test-skill-scripts.yml, where the choice is explained.
+      - name: Install cargo-generate
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          tmp_dir="$(mktemp -d)"
+          curl -fsSL -o "$tmp_dir/cargo-generate.tar.gz" \
+            "https://github.com/cargo-generate/cargo-generate/releases/download/v${CARGO_GENERATE_VERSION}/cargo-generate-v${CARGO_GENERATE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          tar -xzf "$tmp_dir/cargo-generate.tar.gz" -C "$HOME/.local/bin" cargo-generate
+          rm -rf "$tmp_dir"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       # Guard-only: this job has to clone the fleet and run its own bespoke audit
       # step (below) between the guard and the issue creation, so the composite
@@ -128,7 +144,7 @@ jobs:
           # In --issue-body mode the script returns 0 on EVERY classified outcome
           # (including STATUS=ERROR — the verdict travels in the issue body, not
           # the exit code, per .claude/rules/shell-scripting.md). So a non-zero
-          # exit here can only be a crash, and must fail the step rather than
+          # exit here is a crash or a template that could not be rendered, and must fail the step rather than
           # become a third silent-green path.
           AUDIT_RC=0
           python3 plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/check-fleet-drift.py \
@@ -136,7 +152,7 @@ jobs:
             > "${RUNNER_TEMP}/audit-body.md" 2> "${RUNNER_TEMP}/audit.err" || AUDIT_RC=$?
           cat "${RUNNER_TEMP}/audit.err" >&2 || true
           if [ "$AUDIT_RC" -ne 0 ]; then
-            echo "::error::check-fleet-drift.py exited ${AUDIT_RC} in --issue-body mode (only a crash can do that)"
+            echo "::error::check-fleet-drift.py exited ${AUDIT_RC} in --issue-body mode (a crash, or the template could not be rendered)"
             exit 1
           fi
           echo "--- issue body (empty means a clean fleet) ---"

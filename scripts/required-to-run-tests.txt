@@ -32,6 +32,18 @@ plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-m
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-app-biome-format.sh
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-biome-markdown-off.sh
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-fleet-drift.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-bun-pin.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-comfyignore-mcp-json.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-finishing-pass.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-fleet-drift.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-registry-health.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-shim-variant.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-standalone-variant.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-template-smoke.sh
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-text-flags.sh
+
+# bun and uv, and cargo-generate  (workflow: "Install bun", "Set up uv" and "Install cargo-generate")
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-generated-packs-pass-checks.sh
 
 # ast-grep  (workflow: "Install ast-grep")
 plugins/code-quality-plugin/skills/code-antipatterns/scripts/tests/test-rules-project.sh

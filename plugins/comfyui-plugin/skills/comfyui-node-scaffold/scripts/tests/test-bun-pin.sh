@@ -21,7 +21,8 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -34,14 +35,7 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK="$(mktemp -d)"
 [ -n "$WORK" ] || { echo "mktemp failed" >&2; exit 1; }
@@ -76,8 +70,7 @@ PY
 
 for variant in frontend backend gesture shim; do
     name="comfyui-bunpin-${variant}"
-    python3 "$SCAFFOLD" --name "$name" --display "Bunpin ${variant}" \
-        --desc "x" --variant "$variant" --dir "$WORK" >/dev/null 2>&1
+    generate "$WORK" "$name" "$variant" "display_name=Bunpin ${variant}" "description=x" >/dev/null 2>&1
     P="$WORK/$name"
 
     ver="$(tr -d '\n' < "$P/.bun-version" 2>/dev/null || echo MISSING)"

@@ -11,16 +11,17 @@
 #      removeCssShim, NO comfy-modal-kit import, NO openModalShell); package.json
 #      has NO comfy-modal-kit dependency but DOES add the jsdom devDep; the
 #      vitest suite asserts the shim <style> lifecycle
-#   2. frontend + --widgets → the widget-intercept index.ts is UNCHANGED (has
+#   2. frontend + widgets → the widget-intercept index.ts is UNCHANGED (has
 #      `const TARGET_WIDGETS`, no SHIMS, no jsdom) — guards against the shim
 #      branch over-applying to the modal variants
 #
-# Requires python3; SKIPs cleanly when it is unavailable.
+# Requires python3 and cargo-generate; SKIPs when either is unavailable.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -33,22 +34,14 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK="$(mktemp -d)"
 [ -n "$WORK" ] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
 # 1. Shim variant.
-python3 "$SCAFFOLD" --name comfyui-shim-probe --display "Shim Probe" \
-    --desc "x" --variant shim --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-shim-probe shim "display_name=Shim Probe" "description=x" >/dev/null 2>&1
 SH="$WORK/comfyui-shim-probe"
 SH_INDEX="$SH/src/index.ts"
 SH_TEST="$SH/tests/js/index.test.js"
@@ -132,8 +125,8 @@ else
 fi
 
 # 2. Frontend + widgets: the shim branch must NOT over-apply.
-python3 "$SCAFFOLD" --name comfyui-widget-probe --display "Widget Probe" \
-    --desc "x" --variant frontend --widgets ckpt_name --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-widget-probe frontend "display_name=Widget Probe" \
+    "description=x" "widgets=ckpt_name" >/dev/null 2>&1
 WG="$WORK/comfyui-widget-probe"
 WG_INDEX="$WG/src/index.ts"
 WG_PKG="$WG/package.json"

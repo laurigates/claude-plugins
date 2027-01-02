@@ -2,7 +2,7 @@
 # test-standalone-variant.sh — regression test for the standalone-modal scaffold
 # variant (issue #1806).
 #
-# Before the fix, `scaffold.py --variant backend` with NO --widgets emitted the
+# Before the fix, a backend pack with no widgets emitted the
 # per-widget intercept "vein" (TARGET_WIDGETS / openPicker / enhanceNode /
 # widget.onPointerDown) — wrong for a backend pack whose UI is a standalone
 # modal opened from a toolbar button / command. This test EXECUTES the generator
@@ -14,12 +14,13 @@
 #      (has `const TARGET_WIDGETS`, no `openShell`, no jsdom) — guards against
 #      the standalone branch over-applying
 #
-# Requires python3; SKIPs cleanly when it is unavailable.
+# Requires python3 and cargo-generate; SKIPs when either is unavailable.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -32,22 +33,15 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK="$(mktemp -d)"
 [ -n "$WORK" ] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
-# 1. Standalone variant: backend, no --widgets.
-python3 "$SCAFFOLD" --name comfyui-sb-standalone --display "SB Standalone" \
-    --desc "x" --variant backend --dir "$WORK" >/dev/null 2>&1
+# 1. Standalone variant: backend, no widgets.
+generate "$WORK" comfyui-sb-standalone backend "display_name=SB Standalone" \
+    "description=x" >/dev/null 2>&1
 SB="$WORK/comfyui-sb-standalone"
 SB_INDEX="$SB/src/index.ts"
 SB_TEST="$SB/tests/js/index.test.js"
@@ -86,9 +80,9 @@ else
     check "standalone package.json declares jsdom devDependency" "present" "absent"
 fi
 
-# 2. Widget variant: backend WITH --widgets. The standalone branch must NOT apply.
-python3 "$SCAFFOLD" --name comfyui-sb-widget --display "SB Widget" \
-    --desc "x" --variant backend --widgets ckpt_name --dir "$WORK" >/dev/null 2>&1
+# 2. Widget variant: backend WITH widgets. The standalone branch must NOT apply.
+generate "$WORK" comfyui-sb-widget backend "display_name=SB Widget" "description=x" \
+    "widgets=ckpt_name" >/dev/null 2>&1
 WG="$WORK/comfyui-sb-widget"
 WG_INDEX="$WG/src/index.ts"
 WG_PKG="$WG/package.json"

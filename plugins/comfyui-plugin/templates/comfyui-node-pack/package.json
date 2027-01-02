@@ -1,0 +1,31 @@
+{
+  "name": "{{ project-name }}",
+  "private": true,
+  "type": "module",
+  "description": "{{ description }} TypeScript source in src/, built to web/dist/ via bun build.{% if modal == "yes" %} The @laurigates/comfy-modal-kit primitives are inlined by bun build.{% endif %} See ADR-0001.",
+  "scripts": {
+    "build": "bun build ./src/index.ts --target browser --format esm --banner '{% if modal == "yes" -%}
+/* web/dist bundle built by bun from src/ in this repository (see package.json). Inlines @laurigates/comfy-modal-kit (MIT) - a first-party library by the same publisher, published to npm with provenance attestation: https://www.npmjs.com/package/@laurigates/comfy-modal-kit */
+{%- else -%}
+/* web/dist bundle built by bun from src/ in this repository (see package.json). No third-party code is bundled. */
+{%- endif %}' --outdir web/dist --external '/scripts/*'",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "lint": "biome check",
+    "knip": "knip"
+  },{% if modal == "yes" %}
+  "dependencies": {
+    "@laurigates/comfy-modal-kit": "^0.14.0"
+  },{% endif %}
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@comfyorg/comfyui-frontend-types": "^1.60.0",
+    "@biomejs/biome": "^2.4.15",
+    "vitest": "^4.1.7",
+    "@vitest/coverage-v8": "^4.1.7",{% if shape == "shim" or shape == "standalone" %}
+    "jsdom": "^29.0.0",{% endif %}
+    "knip": "^5.0.0"
+  }
+}

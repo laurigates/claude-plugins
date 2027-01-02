@@ -17,8 +17,8 @@ on the dark tile), delete the marker, then run it.
 ## The finishing pass
 
 A pack whose code is green is not yet a registry-ready, fleet-consistent one. The scaffold
-**emits** the deterministic finishing-pass pieces and **audits + warns** (at the
-end of every run) for the two it can't do from stdlib alone (issue #1877):
+**ships** the deterministic finishing-pass pieces, and `verify-pack.py` **audits**
+the ones it cannot do by itself (issue #1877):
 
 | Piece | Severity if absent | Follow-up |
 |-------|--------------------|-----------|
@@ -28,11 +28,11 @@ end of every run) for the two it can't do from stdlib alone (issue #1877):
 | Renovate (not dependabot) + registry workflows | WARN | emitted by the scaffold; a gap means drift |
 | Screenshot pipeline / README prose | WARN — pack-specific, deferrable | run `comfyui-screenshot-pipeline`, then `just screenshots` |
 
-**Ask the generator; do not read this table for status.** The audit is
+**Run the audit; do not read this table for status.** The audit is
 re-runnable against any existing pack, and it is the authority:
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/scaffold.py --verify path/to/comfyui-<name>
+python3 ${CLAUDE_SKILL_DIR}/scripts/verify-pack.py path/to/comfyui-<name>
 ```
 
 It emits `ICON_PNG=`, `PLACEHOLDER_GLYPH=`, `SCREENSHOTS=`, a `SIBLING_GAP_COUNT=`

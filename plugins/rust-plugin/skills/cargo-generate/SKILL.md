@@ -205,5 +205,7 @@ emitted as `x.rs`. To ship a literal `.liquid` file, double the extension.
 
 `plugins/foundryvtt-plugin/templates/foundryvtt-module/` is a worked example — three
 variants via `[conditional]`, a derived id via a Rhai pre-hook, both brace
-collisions above, and a parity test against the generator it ports. See
+collisions above, and a smoke test that runs the documented command. See
 [`plugins/foundryvtt-plugin/templates/README.md`](../../../foundryvtt-plugin/templates/README.md).
+`plugins/comfyui-plugin/templates/comfyui-node-pack/` is the larger one: its hook
+picks one source file per pack shape and cuts the banner tagline to fit.

@@ -1,24 +1,23 @@
 # comfyui-node-scaffold — Template Upkeep
 
-Maintaining the generator itself: the two pins it owns that rot silently, and
+Maintaining the template itself: the two things in it that rot silently, and
 the fleet sweep that answers whether the 13 generated packs have drifted from
 this template and from each other. Entry point: [`../SKILL.md`](../SKILL.md) §
 "Agentic Optimizations".
 
-## Two pins the generator owns
+## Two things the template owns
 
 - **`uv.lock`** — release-please bumps `pyproject.toml` but has no native
   `uv.lock` support, so without an explicit updater the lock's self-version
   trails the manifest on **every** release (#2187). The emitted
   `release-please-config.json` carries the `toml` `extra-files` updater, and
-  `--verify` grades it as `RELEASE_PLEASE_UVLOCK=`.
+  `verify-pack.py` grades it as `RELEASE_PLEASE_UVLOCK=`.
   `comfyui-plugin:comfy-registry-lifecycle` §1 owns the detail — including the
   two jsonpath forms that leave the lock stale while *looking* configured.
-- **`MODAL_KIT_VERSION`** — not Renovate-managed: the repo's `scaffold.py`
-  manager reads only constants under a `# renovate:` annotation, and this one
-  has none. That is how it sat four minors behind the published kit until #2186.
-  Refresh it with `npm view @laurigates/comfy-modal-kit version`. `test-finishing-pass.sh` prints an
-  advisory NOTE when the published latest falls outside the pinned range.
+- **The `@laurigates/comfy-modal-kit` range** in `package.json` — once sat four
+  minors behind the published kit (#2186). A Renovate custom manager in this
+  repository now reads the template's npm ranges, and `test-finishing-pass.sh`
+  prints an advisory NOTE when the published latest falls outside the range.
 
 ## The committed-bundle gate depends on a Renovate rule outside the pack
 
@@ -35,14 +34,14 @@ built against a global config that applies such a rule to repositories matching
 
 Check which Renovate runs on your packs and whether it has that rule. Without
 it, or for a pack outside the rule's repository selector, every Renovate PR that
-touches a bundled dependency fails the gate. `derive()` only warns when a name
-lacks the `comfyui-` prefix, so nothing here stops such a pack being generated.
+touches a bundled dependency fails the gate. The template's hook only warns
+when a name lacks the `comfyui-` prefix, so nothing here stops such a pack being generated.
 Keep new pack names inside the selector, or widen the selector in the same
 change that adds the pack.
 
 ## Fleet drift (the packs vs this template)
 
-`--verify` grades **one** pack's finishing pass. The complementary question —
+`verify-pack.py` grades **one** pack's finishing pass. The complementary question —
 *have the 13 generated packs drifted apart from this template, and from each
 other?* — is answered by:
 
@@ -50,8 +49,9 @@ other?* — is answered by:
 python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py
 ```
 
-It imports this generator, derives the context-invariant templates from
-`build_file_map` (never a hand-copied list), and compares them against every
+It renders the template with `cargo-generate` for every variant and two pack
+names, takes the files that come out the same each time as the comparable set
+(never a hand-copied list), and compares them against every
 pack under `--fleet-root` (default `$COMFYUI_FLEET_ROOT`, else the current
 directory; `--pack <name>` scopes it). Per-file authority lives in
 [`fleet-policy.toml`](../fleet-policy.toml) — `managed` (byte-identity, ERROR),

@@ -54,6 +54,14 @@
     },
     {
       "customType": "regex",
+      "description": "npm ranges in the ComfyUI pack template's package.json. Its kit and jsdom entries are conditional Liquid, so the file is JSON only once rendered and the npm manager cannot read it.",
+      "managerFilePatterns": ["/^plugins/comfyui-plugin/templates/comfyui-node-pack/package\\.json$/"],
+      "matchStrings": ["\"(?<depName>(?:@[\\w.-]+/)?[\\w.-]+)\": \"(?<currentValue>\\^[0-9]+\\.[0-9]+\\.[0-9]+)\""],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    },
+    {
+      "customType": "regex",
       "description": "Docker base images in skill markdown (FROM image:tag). Matches tag and tag@sha256 digest forms.",
       "managerFilePatterns": ["/(^|/)[^/]+/skills/.+\\.md$/"],
       "matchStrings": [
@@ -145,8 +153,11 @@
       "pinDigests": true
     },
     {
-      "description": "Keep the foundry module template's caret ranges as ranges. The global rangeStrategy `pin` would turn them into exact pins, which every generated module would then start from.",
-      "matchFileNames": ["plugins/foundryvtt-plugin/templates/foundryvtt-module/package.json"],
+      "description": "Keep the generator templates' caret ranges as ranges. The global rangeStrategy `pin` would turn them into exact pins, which every generated repo would then start from.",
+      "matchFileNames": [
+        "plugins/foundryvtt-plugin/templates/foundryvtt-module/package.json",
+        "plugins/comfyui-plugin/templates/comfyui-node-pack/package.json"
+      ],
       "rangeStrategy": "replace"
     },
     {
