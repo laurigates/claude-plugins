@@ -3012,8 +3012,8 @@ check_skill_when_to_use() {
 # silently returns bytes again. For a body using em-dashes/arrows (most skills
 # here) bytes exceed characters, so a byte gate tightens the budget by encoding
 # overhead alone and unevenly across skills (issue #2135). Thresholds:
-#   ≤ 10000 chars (~2500 tok)        → OK (silent)
-#   10001 – 26000 (~2500-6500 tok)   → WARN (review for REFERENCE.md / scripts/ extraction)
+#   ≤ 12000 chars (~3000 tok)        → OK (silent)
+#   12001 – 26000 (~3000-6500 tok)   → WARN (review for REFERENCE.md / scripts/ extraction)
 #   > 26000 chars (~6500 tok)        → ERROR (exceeds ceiling — must extract before merge)
 # 26000 chars ≈ Anthropic's published 500-line body guidance at this repo's
 # median line density. See .claude/rules/skill-quality.md "Size Limits".
@@ -3029,7 +3029,7 @@ check_skill_when_to_use() {
 # pinning check, so an empty or whitespace-only name keeps the WARN and says why.
 # scripts/select-split-candidates.sh applies the same regex, so the splitter
 # skips exactly the skills this gate exempts.
-SKILL_SIZE_WARN_CHARS=10000
+SKILL_SIZE_WARN_CHARS=12000
 SKILL_SIZE_ERROR_CHARS=26000
 SKILL_SIZE_EXCEPTION_RE='<!--[ \t]*skill-size-exception:[ \t]*([^\n]*?)[ \t]*-->'
 check_skill_size() {

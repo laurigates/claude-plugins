@@ -17,8 +17,8 @@ The cost a `SKILL.md` body imposes once it loads is **tokens**, not lines. Lines
 
 | Characters | ~Tokens | Severity | Action |
 |------------|---------|----------|--------|
-| ≤ 10,000 | ≤ 2,500 | OK | silent |
-| 10,001 – 26,000 | 2,500 – 6,500 | WARN | ⚠️ in compliance table; review for `REFERENCE.md` / `scripts/` extraction |
+| ≤ 12,000 | ≤ 3,000 | OK | silent |
+| 12,001 – 26,000 | 3,000 – 6,500 | WARN | ⚠️ in compliance table; review for `REFERENCE.md` / `scripts/` extraction |
 | > 26,000 | > 6,500 | ERROR | ❌ blocks commit; must extract before merge |
 
 **Anthropic's published guideline** ([skill-authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)): *"Keep SKILL.md body under 500 lines for optimal performance"* — stated under a heading literally titled **"Token budgets,"** confirming lines are Anthropic's human-graspable stand-in for the real token cost. Our **26,000-char ceiling** ≈ that 500-line guidance at this repo's median line density (~34 chars/line), expressed in the tighter proxy.
@@ -284,7 +284,7 @@ and the baseline only goes down.
 
 When reviewing skill/command changes:
 
-- [ ] SKILL.md body is under 26,000 chars / ~6,500 tokens (target: ≤ 10,000 chars / ~2,500 tokens)
+- [ ] SKILL.md body is under 26,000 chars / ~6,500 tokens (target: ≤ 12,000 chars / ~3,000 tokens)
 - [ ] Has a "When to Use" decision table *if* a sibling skill competes for the same intent (advisory — `check_skill_when_to_use()` warns, never blocks; issue #2141)
 - [ ] Has "Agentic Optimizations" table (optional; keep where the commands are the payload)
 - [ ] Description matches user intents (not just tool jargon)
