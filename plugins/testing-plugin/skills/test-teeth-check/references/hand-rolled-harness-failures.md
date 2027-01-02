@@ -1,4 +1,4 @@
-# Mutation Testing — Four Ways a Hand-Rolled Harness Misreports
+# Test Teeth Check — Four Ways a Hand-Rolled Harness Misreports
 
 Detail for [SKILL.md](../SKILL.md) § Hand-rolled harnesses report LESS than Stryker and mutmut do. §1–§3 are false CAUGHT results; §4 is a false MISSED.
 

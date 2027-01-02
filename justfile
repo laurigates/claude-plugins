@@ -243,7 +243,7 @@ test-skill-scripts *args:
 [group: "test"]
 [no-exit-message]
 teeth-check *args:
-    @{{pretty}} teeth-check -- ./plugins/testing-plugin/skills/mutation-testing/scripts/teeth-check.py "$@"
+    @{{pretty}} teeth-check -- ./plugins/testing-plugin/skills/test-teeth-check/scripts/teeth-check.py "$@"
 
 ####################
 # GitHub

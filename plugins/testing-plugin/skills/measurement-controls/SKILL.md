@@ -215,7 +215,7 @@ code actually copies.** Name which stream, and measure the others.
 - [REFERENCE.md](REFERENCE.md) — the instrument as an arm, checks that cannot
   fail, calibration, and where each law bites outside media
 - `benchmark-controls` — timing-specific control hazards
-- `mutation-testing` — the mutation table that proves a check can fail
+- `test-teeth-check` — the mutation table that proves a check can fail
 - `agent-patterns-plugin:tool-result-traps` — empty or well-formed tool output
   that is not the answer it looks like
 - `documentation-plugin:docs-claim-hygiene` — writing a measurement down with

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for plugins/testing-plugin/skills/mutation-testing/scripts/teeth-check.py,
+# Tests for plugins/testing-plugin/skills/test-teeth-check/scripts/teeth-check.py,
 # which replaced agent-patterns-plugin's mutation-check.sh (#3043).
 #
 # The load-bearing property is that every target file is byte-identical after the
@@ -10,7 +10,7 @@
 # Only stub runners and python3's own unittest are used. TEETH_CHECK_SCRIPT
 # overrides the script under test, so a broken copy can prove these cases can fail.
 #
-# Run: bash plugins/testing-plugin/skills/mutation-testing/scripts/tests/test-teeth-check.sh
+# Run: bash plugins/testing-plugin/skills/test-teeth-check/scripts/tests/test-teeth-check.sh
 
 # shellcheck disable=SC2016 # stub commands are single-quoted on purpose
 
