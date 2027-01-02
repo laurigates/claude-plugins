@@ -5,7 +5,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/../../scripts/distill-survey.sh *),
 argument-hint: "--rules | --skills | --recipes | --process | --all | --dry-run | --orchestrated"
 args: "[--rules] [--skills] [--recipes] [--process] [--all] [--dry-run] [--orchestrated]"
 created: 2026-02-11
-modified: 2026-12-31
+modified: 2027-01-02
 reviewed: 2026-12-23
 ---
 
@@ -173,7 +173,8 @@ conventions — listed in [references/promote.md](references/promote.md#plugin-r
 **Do the whole promote in a throwaway clone, never in a long-lived local
 checkout of the plugins repo.** A concurrent session can move `HEAD` under a shared
 checkout and silently drop the edit (issue #2113 — see
-[references/promote.md](references/promote.md#why-a-throwaway-clone-issue-2113)). `git worktree add` is **not** equivalent — it
+[references/promote.md](references/promote.md#why-a-throwaway-clone-issue-2113)). The hazard is the `shared-checkout-branch-isolation` rule's; before touching
+such a checkout run `git-plugin:git-coworker-check`. `git worktree add` is **not** equivalent — it
 registers in the shared checkout's `.git` and was itself observed failing
 (`already used by worktree`) once `HEAD` had moved.
 
@@ -208,14 +209,6 @@ bash "${CLAUDE_SKILL_DIR}/../../scripts/promote-push.sh" --clone <work>/claude-p
 The clone is the only copy of the work. Remove it (`rm -rf <work>`) only when
 the script printed `CLONE_REMOVABLE=true`; on anything else keep it, fix what
 `REASON=` names and run the script again.
-
-Cross-references for the shared-checkout hazard this avoids:
-`repos/.claude/rules/shared-checkout-branch-isolation.md` (the
-`git log --oneline origin/main..HEAD` check — a branch must contain only your own
-commits; the script lists them as `COMMIT=` lines), `repos/.claude/rules/concurrent-session-pr-check.md`
-(before recreating work that "vanished", check whether a peer session already
-opened a PR for it — never pop a shared stash), and `git-plugin:git-coworker-check`
-(run it before any operation that genuinely must touch a shared checkout).
 
 Write the PR body per [references/promote.md](references/promote.md#pr-body).
 
