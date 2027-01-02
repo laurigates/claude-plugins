@@ -177,7 +177,7 @@
     {
       "name": "blender-plugin",
       "source": "./plugins/blender-plugin",
-      "description": "Headless Blender 5.x from Python: scripted scenes and geometry nodes, rigid bodies and cloth, Mantaflow liquid and fire, hair and fur with dynamics, animation of production character rigs, and voice-driven lip sync with gestures",
+      "description": "Headless Blender 5.x from Python: geometry nodes, physics and cloth, liquid and fire, hair and fur, character animation and lip sync, camera work and lighting, Grease Pencil 2D animation, and game assets baked to GLB",
       "version": "1.0.0",
       "author": {
         "name": "Lauri Gates",
@@ -195,7 +195,9 @@
         "fluid",
         "hair",
         "fur",
-        "rigging"
+        "rigging",
+        "grease-pencil",
+        "gltf"
       ],
       "category": "development"
     },

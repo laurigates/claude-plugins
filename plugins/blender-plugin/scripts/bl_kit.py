@@ -260,6 +260,69 @@ def asset_group(name):
     raise KeyError(f"no bundled node group {name!r}")
 
 
+class Tree:
+    """Build a geometry-nodes tree in few lines.
+
+    `add(kind, {input: value})` makes a node. A value is a constant, a socket or a
+    node (its first output). Inputs are found by name or index among the enabled
+    sockets, so set modes (`data_type=`) as keywords: they are applied first.
+    """
+
+    def __init__(self, name, **inputs):
+        self.group = bpy.data.node_groups.new(name, "GeometryNodeTree")
+        face = self.group.interface
+        face.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        for label, default in inputs.items():
+            socket = face.new_socket(
+                label.replace("_", " "), in_out="INPUT", socket_type="NodeSocketFloat"
+            )
+            socket.default_value = default
+        self.inputs = self.group.nodes.new("NodeGroupInput").outputs
+
+    @staticmethod
+    def output(value):
+        if isinstance(value, bpy.types.Node):
+            return next(s for s in value.outputs if s.enabled)
+        return value
+
+    def add(self, kind, inputs=None, **props):
+        node = self.group.nodes.new(kind)
+        for prop, value in props.items():
+            setattr(node, prop, value)
+        for label, value in (inputs or {}).items():
+            enabled = [s for s in node.inputs if s.enabled]
+            if isinstance(label, int):
+                socket = enabled[label]
+            else:
+                socket = next((s for s in enabled if s.name == label), None)
+            if socket is None:
+                raise KeyError(
+                    f"{kind}: no input {label!r} in {[s.name for s in enabled]}"
+                )
+            value = self.output(value)
+            if isinstance(value, bpy.types.NodeSocket):
+                self.group.links.new(value, socket)
+            else:
+                socket.default_value = value
+        return node
+
+    def math(self, operation, *values):
+        return self.output(
+            self.add("ShaderNodeMath", dict(enumerate(values)), operation=operation)
+        )
+
+    def vector(self, operation, *values):
+        return self.output(
+            self.add(
+                "ShaderNodeVectorMath", dict(enumerate(values)), operation=operation
+            )
+        )
+
+    def finish(self, geometry):
+        self.add("NodeGroupOutput", {0: geometry})
+        return self.group
+
+
 def add_nodes(obj, group, **values):
     """Add a geometry-nodes modifier and set inputs by name (`_` for spaces).
 

@@ -207,7 +207,7 @@ Install based on your project's tech stack and domain.
 | feedback-plugin | Capturing session skill feedback as GitHub issues |
 | tools-plugin | fd, rg, jq, shell, ImageMagick, d2 utilities |
 | audio-plugin | Generating SFX or wordless voice with local open models, or evaluating a TTS model on Apple Silicon with mlx-audio |
-| blender-plugin | Building, simulating, animating or rendering anything in Blender from Python: geometry nodes, physics, fluids, fur, character rigs, lip sync to a voice |
+| blender-plugin | Building, simulating, animating or rendering anything in Blender from Python: geometry nodes, physics, fluids, fur, character rigs, lip sync to a voice, camera work, drawn 2D animation, game assets |
 | video-plugin | Preparing a chaptered video for YouTube (chapter lines, music, thumbnail) or adding a timeline bar, title card, beat glow or karaoke lyrics, or making a trailer of an app or a game |
 | taskwarrior-plugin | Multi-agent coordination via taskwarrior — parallel-safe queries, urgency scoring, optional GitHub issue/PR linkage |
 | workflow-orchestration-plugin | Preflight checks, checkpoint refactoring, sequential-wave agent dispatch, Workflow run recovery and budgeting |

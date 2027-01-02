@@ -95,6 +95,32 @@ class Kit(unittest.TestCase):
         bpy.context.view_layer.update()
         self.assertLess(abs(arm.tail.y), 0.01)
 
+    def test_tree_builds_a_modifier(self):
+        t = kit.Tree("Lift", Height=2.0)
+        raised = t.add(
+            "GeometryNodeSetPosition",
+            {
+                "Geometry": t.add("GeometryNodeMeshCube"),
+                "Offset": t.add(
+                    "ShaderNodeCombineXYZ", {"Z": t.math("ADD", t.inputs["Height"], 1)}
+                ),
+            },
+        )
+        t.finish(raised)
+        obj = mesh_object()
+        kit.add_nodes(obj, t.group)
+        shape = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        self.assertEqual(len(shape.vertices), 8)
+        self.assertAlmostEqual(max(v.co.z for v in shape.vertices), 3.5)
+        with self.assertRaises(KeyError):
+            t.add("GeometryNodeMeshCube", {"Missing": 1})
+
+    def test_new_strokes_have_no_fill(self):
+        pencil = bpy.data.grease_pencils.new("P")
+        drawing = pencil.layers.new("L").frames.new(1).drawing
+        drawing.add_strokes([3])
+        self.assertEqual(drawing.strokes[-1].fill_id, 0)
+
 
 result = unittest.TextTestRunner(verbosity=1).run(
     unittest.defaultTestLoader.loadTestsFromTestCase(Kit)
